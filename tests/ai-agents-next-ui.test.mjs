@@ -296,6 +296,12 @@ test("хаб v2: тихая шапка с итогами за 7 дней и по
   assert.match(hub, /<label class="sr-only" for="[^"]+">Поручение агенту<\/label><textarea[^>]*placeholder="Что поручить\?"/u);
   assert.match(hub, /<label class="sr-only" for="[^"]+">Кому поручить<\/label>/u);
   assert.deepEqual(optionsOf(hub), [["sales", "Продажи (Closer)"], ["director", "Директор / Аналитик"], ["curator-my", "Куратор Малайзия"], ["curator-cn", "Куратор Китай"]]);
+  // Плитка агента в «Кому поручить» (0,5rem + 1,5rem) стоит в отступе поля (2,5rem) и не закрывает начало имени («ıодажи»,
+  // отзыв 29.11.2026): отступ набора перебит (`pl-10` вместо `pl-3`), а не сложен с логическим `ps-*`, который мог бы проиграть.
+  const select = hub.match(/<select[^>]*data-testid="v3-aia-hub-agent"[^>]*>/u)[0];
+  assert.match(select, /\bpl-10\b/u);
+  assert.doesNotMatch(select, /\bpl-3\b|\bps-\d/u);
+  assert.match(hub, /<span aria-hidden="true" data-glyph="chat" class="[^"]*\bsize-6\b[^"]*\bstart-2\b/u);
   const chips = [...(hub.match(/<ul[^>]*data-testid="v3-aia-chips"[\s\S]*?<\/ul>/u)?.[0] ?? "").matchAll(/<button[^>]*>[\s\S]*?<\/button>/gu)].map((match) => textOf(match[0]));
   assert.deepEqual(chips, [...AI_AGENT_STARTERS.sales], "примеры «Продаж»");
   const send = hub.match(/<button[^>]*data-testid="v3-aia-hub-send"[^>]*>/u)[0];
@@ -311,6 +317,10 @@ test("хаб v2: тихая шапка с итогами за 7 дней и по
   assert.equal(hrefOf(anchorOf(hub, "v3-aia-error-curator-cn")), "/ai-agents/curator-cn?tab=runs");
   assert.match(textOf(rowOf(hub, "curator-cn")), /Посмотреть ошибку: Куратор Китай/u, "имя действия называет агента");
   assert.match(rowOf(hub, "sales"), /Поручить<span class="sr-only">: Продажи \(Closer\)<\/span>/u, "имя «Поручить» называет агента");
+  // Колонки состояния и «N ждут» не уже своего слова: «Остановлен по лимиту» и «Нужно внимание» не наезжают на «Поручить», уступает имя.
+  assert.match(rowOf(hub, "sales"), /@2xl:grid-cols-\[2\.5rem_minmax\(0,1fr\)_minmax\(6\.25rem,max-content\)_7\.5rem_minmax\(4\.25rem,max-content\)_1\.125rem\]/u);
+  // Ссылка в фокусе прокручивается выше плавающего островка и панели вкладок.
+  assert.match(hub, /<section[^>]*class="[^"]*\[&amp;_a\]:scroll-mb-\[calc\(var\(--shell-tabbar,0px\)\+var\(--shell-safe-bottom,0px\)\+9\.5rem\)\][^"]*"[^>]*data-testid="v3-aia-agents"/u);
   // Агенты без правил — одной строкой; «Написать правила» — в правила первого из них.
   const rules = hub.match(/<li[^>]*data-testid="v3-aia-rules-row"[\s\S]*?<\/li>/u)[0];
   assert.match(textOf(rules), /^Европа, ОАЭ, Турция Правил пока нет — выключены Написать правила/u);
@@ -400,6 +410,7 @@ test("хаб v2, строка агента говорит правду: что �
   // Выключен, не готов, ни разу не запускался, нужно внимание.
   const off = hub(F.LIST_OFF);
   assert.match(textOf(rowOf(off, "sales")), /Выключен/u);
+  assert.doesNotMatch(textOf(rowOf(off, "sales")), /Выключен ·/u, "телефон: «Выключен · сегодня, 13:10» читалось бы как «выключили сегодня»");
   assert.doesNotMatch(off, /data-testid="v3-aia-composer"/u, "выключенным не поручают");
   const unsynced = hub(F.LIST_UNSYNCED);
   assert.equal(lineOf(unsynced, "sales"), "Нужна синхронизация");

@@ -39,13 +39,15 @@ function RowAction({ row }: Readonly<{ row: HubRow }>) {
  * Строка агента на хабе v2 (холст владельца 27.11.2026): плитка, имя (ссылка на «Обзор» на всю строку), «Авто», что делает
  * или когда работал, состояние словом, «Поручить», «N ждут», шеврон. Компьютер — сетка из шести колонок (`@2xl`), телефон —
  * плитка, имя и одна строка «состояние · когда», справа число ждущих. Рамка фокуса — у всей строки (`.v3-queue-row`).
+ * Колонки состояния и «N ждут» не уже холста, но и не уже своего слова: «Остановлен по лимиту» и «Нужно внимание» не
+ * наезжают на «Поручить», уступает имя.
  */
 export function NextHubRow({ row, divider }: Readonly<{ row: HubRow; divider: boolean }>) {
   const waitingWord = pluralRu(row.waiting, ["ждёт", "ждут", "ждут"]);
   return (
     <li
       data-testid={`v3-aia-row-${row.key}`}
-      className="v3-queue-row group/row relative flex min-h-[66px] items-center gap-3 px-4 py-[11px] transition-colors duration-150 hover:bg-bg motion-reduce:transition-none @2xl:grid @2xl:min-h-[72px] @2xl:grid-cols-[2.5rem_minmax(0,1fr)_6.25rem_7.5rem_4.25rem_1.125rem] @2xl:gap-x-4 @2xl:py-0 @2xl:ps-[1.125rem] @2xl:pe-4"
+      className="v3-queue-row group/row relative flex min-h-[66px] items-center gap-3 px-4 py-[11px] transition-colors duration-150 hover:bg-bg motion-reduce:transition-none @2xl:grid @2xl:min-h-[72px] @2xl:grid-cols-[2.5rem_minmax(0,1fr)_minmax(6.25rem,max-content)_7.5rem_minmax(4.25rem,max-content)_1.125rem] @2xl:gap-x-4 @2xl:py-0 @2xl:ps-[1.125rem] @2xl:pe-4"
     >
       {divider ? <span aria-hidden="true" className="absolute inset-x-0 top-0 ms-[4.25rem] h-px bg-border @2xl:ms-[4.625rem]" /> : null}
       <NextHubTile glyph={row.glyph} />

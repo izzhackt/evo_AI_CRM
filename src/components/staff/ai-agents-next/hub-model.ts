@@ -29,7 +29,7 @@ export type HubRow = Readonly<{
   status: HubStatus | null;
   /** Вторая строка на компьютере: что делает или когда работал. */
   line: string;
-  /** На телефоне — после слова состояния. */
+  /** На телефоне — после слова состояния; у выключенного — нет («Выключен · вчера, 18:05» читалось бы как «выключили вчера»). */
   tail: string | null;
   waiting: number;
 }>;
@@ -90,7 +90,7 @@ function rowWords(agent: AiAgentListItem, now: string, running: HubRunning): Pic
   }
   const lastWhen = stats.lastRunAt ? dayTimeRu(stats.lastRunAt, now) : null;
   const lastLine = lastWhen ? `Последний запуск ${lastWhen}` : "Ещё не запускался";
-  if (!agent.enabled) return { status: { word: "Выключен", tone: "neutral", icon: "off" }, line: lastLine, tail: lastWhen };
+  if (!agent.enabled) return { status: { word: "Выключен", tone: "neutral", icon: "off" }, line: lastLine, tail: null };
   if (!aiAgentIsRunnable(agent.sync)) {
     const state = aiAgentStateChip({ enabled: true, hasInstructions: true, syncStatus: agent.sync.status, needsSync: false });
     const broken = state.tone === "danger";

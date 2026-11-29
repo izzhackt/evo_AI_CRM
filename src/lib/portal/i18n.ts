@@ -557,6 +557,33 @@ const profileKy: Readonly<Record<ProfileKey, string>> = {
 };
 
 /**
+ * Приложение EVO для iPhone в App Store (29.11.2026): строка под формой входа и карточка «Профиля». Приложение для тех, у кого
+ * уже есть аккаунт EVO, регистрации в нём нет (только личная ссылка менеджера), поэтому «скачайте и зарегистрируйтесь» не
+ * пишем. О других платформах слов нет: приложений для них нет. Значок Apple русский; для кыргызского у Apple значка нет,
+ * берётся русский (components/AppStoreBadge.tsx).
+ */
+const appStoreRu = {
+  heading: "Приложение EVO для iPhone",
+  hint: "Входите с логином и паролем кабинета.",
+  // Имя ссылки начинается словами со значка («Загрузите в App Store»): видимый текст входит в имя (WCAG 2.5.3). Ссылка
+  // открывается в новой вкладке, как остальные внешние ссылки кабинета.
+  linkLabel: "Загрузите в App Store: приложение EVO для iPhone (в новой вкладке)",
+  // Строка Apple об авторских правах (правила значка: один раз на сайт, там, где стоят юридические пометки): в «Профиле», на входе её нет.
+  // Называет все знаки Apple в тексте: Apple, логотип, iPhone и App Store. Неразрывные пробелы: «Apple Inc.», «App Store» и тире не рвутся.
+  credit: "Apple, логотип Apple и iPhone — товарные знаки Apple Inc., зарегистрированные в США и других странах. App Store — знак обслуживания Apple Inc., зарегистрированный в США и других странах.",
+} as const;
+
+type AppStoreKey = keyof typeof appStoreRu;
+
+const appStoreKy: Readonly<Record<AppStoreKey, string>> = {
+  heading: "iPhone үчүн EVO колдонмосу", // KY: needs native proofreading (в credit — термины закона: товардык белги, тейлөө белгиси)
+  hint: "Кабинеттеги логин жана сырсөз менен кириңиз.",
+  // Как и русское имя, начинается словами со значка (значок русский и для кыргызского): видимый текст входит в имя.
+  linkLabel: "Загрузите в App Store: iPhone үчүн EVO колдонмосун жүктөп алуу (жаңы өтмөктө)",
+  credit: "Apple, Apple логотиби жана iPhone — Apple Inc. товардык белгилери. App Store — Apple Inc. тейлөө белгиси.",
+};
+
+/**
  * «Запрос консультации» (PORT-5b, план §6 «Консультация»): кнопка в карточке
  * вуза и в профиле, форма с необязательной заметкой, честное состояние
  * «Запрос отправлен — менеджер свяжется» и история своих запросов.
@@ -3546,6 +3573,7 @@ export const PORTAL_DICTIONARIES = {
   universities: { ru: universitiesRu, ky: universitiesKy },
   favorites: { ru: favoritesRu, ky: favoritesKy },
   profile: { ru: profileRu, ky: profileKy },
+  appStore: { ru: appStoreRu, ky: appStoreKy },
   consultation: { ru: consultationRu, ky: consultationKy },
   english: { ru: englishRu, ky: englishKy },
   csca: { ru: cscaRu, ky: cscaKy },

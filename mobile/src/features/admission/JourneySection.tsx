@@ -4,7 +4,7 @@
 // приходят из src/content/timelines/*.json через общий разбор веба (набор bundled, работает без сети); здесь только вид.
 import { Calendar, Check, ChevronDown, ExternalLink, Info } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Pressable, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import type { CountryChoiceSource } from "@web/lib/portal/country-choice";
 import type { CountryTimelineView, TimelineStepProgress, TimelineViewStep } from "@web/lib/portal/country-timeline";
 import { journeyStrip } from "@web/lib/portal/journey-strip";
@@ -393,12 +393,22 @@ export function JourneyHead({
   return (
     <View testID="journey" style={[cardEdge(tokens, scheme, edge), { overflow: "hidden" }]}>
       <View testID="home-hero" style={{ overflow: "hidden", borderTopWidth: 3, borderTopColor: tokens.brandRed, backgroundColor: tokens.heroBg }}>
-        {/* Красные пятна лежат под фото: пока оно грузится или не загрузилось, видна плашка. */}
-        <HeroWash />
-        {shownPhoto ? <HeroPhotoLayer key={shownPhoto.urls.original} urls={shownPhoto.urls} onFailed={() => setFailedPhoto(shownPhoto.urls.original)} /> : null}
+        {/* Слои шапки лежат в постоянных обёртках, а не прямо в шапке: фото, отсчёт и «©» приходят позже первой отрисовки, и вставка
+            нового вида между уже смонтированными (красные пятна, содержимое) на iPhone ложилась в нативном дереве на чужое место
+            (Fabric: индекс вставки меньше ожидаемого на число пятен и содержимого перед ней). Из-за этого фото оказывалось под красными
+            пятнами, а в отладочной сборке React Native обрывал приложение на «Attempt to unmount a view which has a different index».
+            Обёртки смонтированы всегда и стоят в одном порядке: пятна, слой фото, содержимое; фото входит и уходит внутри своей обёртки. */}
+        <View testID="hero-wash-layer" pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {/* Красные пятна лежат под фото: пока оно грузится или не загрузилось, видна плашка. */}
+          <HeroWash />
+        </View>
+        <View testID="hero-photo-layer" pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {shownPhoto ? <HeroPhotoLayer key={shownPhoto.urls.original} urls={shownPhoto.urls} onFailed={() => setFailedPhoto(shownPhoto.urls.original)} /> : null}
+        </View>
         {/* Низ шапки 52 всегда, с фото и без (веб: `.pt-journey-head[data-hero]` на узкой шапке): фото приходит позже индекса каталога,
-            и шапка не должна вырасти на 32 после первой отрисовки; под «©» и так нужно место. */}
-        <View testID="hero-content" style={{ gap: 16, paddingHorizontal: 16, paddingTop: 22, paddingBottom: HERO_BOTTOM }}>
+            и шапка не должна вырасти на 32 после первой отрисовки; под «©» и так нужно место. `collapsable={false}`: содержимое
+            лежит внутри этого вида, а не поднимается в шапку к соседям (так отсчёт и «©» не делят список с красными пятнами и фото). */}
+        <View testID="hero-content" collapsable={false} style={{ gap: 16, paddingHorizontal: 16, paddingTop: 22, paddingBottom: HERO_BOTTOM }}>
           {/* Приветствие первым, за ним заголовок пути (веб: h1 приветствия, затем скрытый h2). Заголовок лежит в левом нижнем
               углу блока приветствия: и по порядку в разметке, и по месту на экране он идёт после приветствия, отсчёта и «страны». */}
           <View>

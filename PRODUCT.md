@@ -55,7 +55,7 @@ This later owner decision supersedes the sequential web-then-iPhone order
 recorded in PR #859. Both surfaces cover discovery, preparation and full client
 accompaniment, including documents, tasks and communication.
 
-The owner-selected app name is **EVO admissions**, using the original EVO logo.
+The owner-selected app name is **EVO Admissions** (capital A since 29 Nov 2026), using the original EVO logo.
 The web portal remains at `https://app.evoadmissions.com`; staff continue at
 `https://crm.evoadmissions.com`. Parallel delivery does not create another
 production dataset or a replacement portal domain.

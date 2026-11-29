@@ -48,7 +48,7 @@ export function MenuSheet({ visible, tier, cscaAvailable, active, onSelect, onSi
           <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
             <EvoMark size={28} color="#ffffff" />
             <Text variant="heading" style={{ color: t.text, flex: 1 }}>
-              EVO admissions
+              EVO Admissions
             </Text>
             <Pressable accessibilityRole="button" accessibilityLabel={m("shell.menuClose")} onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
               <X size={22} strokeWidth={1.75} color={t.text} />

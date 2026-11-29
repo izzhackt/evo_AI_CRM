@@ -1,11 +1,19 @@
 // «ИИ-агенты»: каждая роль видит и поручает только своим агентам (решение владельца 27.11.2026, повторено 29.11.2026).
 // Один помощник на сервере (`src/lib/server/ai-agents/agent-access.ts`) решает по живому снимку сотрудника: системная роль,
-// права и области назначений. Сотрудники, права и назначения здесь выдуманы.
+// права и области назначений. Правило держат хаб, страница агента (и её `?run=`), поручение и каждое действие по id запуска
+// или черновика: разговор, остановка, опрос, хроника, решение по черновику. Сотрудники, права, назначения, запуски и
+// черновики здесь выдуманы; база, Claude и service — подставные (tests/ai-agents-fakes.mjs).
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/ai-agents-role-access.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { build } from "esbuild";
 
 import { AI_AGENT_CATALOG, AI_AGENT_KEYS } from "../src/lib/ai-agents/contract.ts";
 import {
@@ -15,7 +23,16 @@ import {
   aiAgentKeysFor,
   aiAgentsAccess,
 } from "../src/lib/server/ai-agents/agent-access.ts";
-import { aiAgentsListOnly } from "../src/lib/v3/ai-agents-view.ts";
+import {
+  decideAiAgentDraft,
+  followUpAiAgentRun,
+  interruptAiAgentRun,
+  loadAiAgentRunTranscript,
+  pollAiAgentRun,
+  startAiAgentRun,
+} from "../src/lib/server/ai-agents/runtime.ts";
+import { AI_AGENTS_IDLE, aiAgentRunOnly, aiAgentsErrorCopy, aiAgentsListOnly } from "../src/lib/v3/ai-agents-view.ts";
+import { CLAUDE_TEST_KEY, ORG, fakeClaude, fakeRpc, runtimeDeps } from "./ai-agents-fakes.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const uuid = (n) => `11111111-2222-4333-8444-${String(n).padStart(12, "0")}`;
@@ -123,4 +140,283 @@ test("помощник серверный, и правило применяют 
   const start = actions.slice(actions.indexOf("export async function startAiAgentRunAction"), actions.indexOf("export async function followUpAiAgentRunAction"));
   assert.ok(start.indexOf('if (!aiAgentAllowedFor(access.actor, key)) return failed("forbidden", requestId);') > 0, "поручение чужому агенту — отказ");
   assert.ok(start.indexOf("aiAgentAllowedFor(access.actor, key)") < start.indexOf("startAiAgentRun(access.ctx"), "отказ до базы и Claude");
+  // Действия по id запуска или черновика: контекст рантайма всегда несёт агентов роли — и у записи, и у чтения (опрос, хроника).
+  assert.match(actions, /async function sectionContext\(actor: ActivePlatformActor\): Promise<AiAgentsStaffContext> \{\s*return \{ staffClient: await createSupabaseServerClient\(\), actor, agentKeys: aiAgentKeysFor\(actor\) \};\s*\}/u);
+  assert.match(actions, /return \{ ok: true, actor, ctx: await sectionContext\(actor\) \};/u, "запись: authorize()");
+  assert.match(actions, /pollAiAgentRun\(await sectionContext\(result\.actor\), \{ runId, cursor \}\)/u, "опрос");
+  assert.match(actions, /loadAiAgentRunTranscript\(await sectionContext\(result\.actor\), \{ runId \}\)/u, "хроника");
+  assert.equal((actions.match(/createSupabaseServerClient\(\)/gu) ?? []).length, 1, "контекста без агентов роли в действиях нет");
+  // Страница агента: `?run=` — только запуск этого агента, до того как свойства уйдут в браузер.
+  assert.match(page, /\(tab === "runs" \|\| chat\) && route\.runId \? readAiAgentRun\(actor, route\.runId\)\.then\(\(read\) => aiAgentRunOnly\(read, key\)\) : Promise\.resolve\(null\)/u);
+  assert.equal((page.match(/readAiAgentRun\(/gu) ?? []).length, 1, "других чтений запуска на странице нет");
+});
+
+test("?run= страницы агента: запуск другого агента — «такого нет»; свой запуск и отказы базы — как прочитаны", () => {
+  const run = (agentKey) => ({ status: "available", data: { run: { id: uuid(700), agentKey }, actions: [{ id: "a1" }], drafts: [{ id: "d1" }] } });
+  assert.deepEqual(aiAgentRunOnly(run("director"), "sales"), { status: "missing" }, "хроника, действия и черновики чужого запуска не идут дальше");
+  assert.deepEqual(aiAgentRunOnly(run("curator-my"), "curator-cn"), { status: "missing" }, "соседняя страна — тоже чужой агент");
+  const own = run("sales");
+  assert.equal(aiAgentRunOnly(own, "sales"), own);
+  for (const status of ["missing", "denied", "unavailable", "not_ready"]) assert.deepEqual(aiAgentRunOnly({ status }, "sales"), { status });
+});
+
+/* ---------------------------------------- рантайм: агент самой записи (запуска, черновика) против агентов роли */
+
+const RUN = uuid(700);
+const DRAFT = uuid(710);
+const REQUEST = uuid(720);
+/** Сотрудник для рантайма: снимок роли (права и назначения выше) и то, что рантайм кладёт в вызовы базы. */
+const person = (role, n) => ({
+  authUserId: uuid(600 + n), profileId: uuid(620 + n), membershipId: uuid(640 + n), organizationId: ORG, platformAccessVersion: 1,
+  displayName: `Сотрудник синтетический ${n}`, email: `staff-${n}@example.test`, ...role,
+});
+const SALES_PERSON = person(SALESPERSON, 1);
+const CURATOR_CHINA = person(CURATOR_CN, 2);
+const PREVIEW_SALES = person({ ...ADMIN, presentationRole: "sales" }, 3);
+const ADMIN_PERSON = person(ADMIN, 4);
+
+const runOf = (agentKey) => ({
+  id: RUN, agentKey, status: "completed", triggerKind: "command", startedAt: "2026-11-29T09:00:00.000Z", endedAt: "2026-11-29T09:01:00.000Z",
+  durationSeconds: 60, promptPreview: "Поручение синтетическое", summary: "Итог синтетический", errorCode: null, errorMessage: null,
+  model: "claude-sonnet-5-5", agentVersion: 1, sessionId: "sesn_role_1", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costCents: 0,
+  sendAuthority: false, startedByName: "Сотрудник синтетический 1", actionsCount: 0, draftsCount: 0,
+});
+
+/** Подставные база сотрудника, service и Claude: запуск `RUN` и черновик `DRAFT` агента `agentKey`; все вызовы записываются. */
+function world(agentKey, { draftRead } = {}) {
+  const staffRpc = fakeRpc({
+    ai_agents_run_get_v1: () => ({ data: { run: runOf(agentKey), actions: [], drafts: [] } }),
+    ai_agents_run_authorize_v1: () => ({ data: {
+      agentKey, title: "Агент синтетический", enabled: true, autoSend: false, model: "claude-sonnet-5-5", runBudgetUsd: 5, membershipId: uuid(641),
+      claude: { agentId: "agent_role_1", agentVersion: 1, environmentId: "env_role_1", vaultId: "vlt_role_1" },
+    } }),
+    ai_agents_draft_decide_v1: () => ({ data: {
+      draftId: DRAFT, agentKey, channel: "portal", status: "approved", text: "Здравствуйте!", conversationId: null, studentCaseId: uuid(730), approverMembershipId: uuid(642),
+    } }),
+  });
+  const service = fakeRpc({
+    ai_agent_runtime_draft_get_v1: draftRead ?? (() => ({ data: { id: DRAFT, agentKey, channel: "portal", status: "pending", failureCode: null } })),
+    ai_agent_runtime_portal_send_v1: () => ({ data: { messageId: "m-role-1", sequenceId: 1 } }),
+    ai_agent_runtime_run_reserve_v1: () => ({ data: { reserved: true, runId: RUN } }),
+    ai_agent_runtime_run_update_v1: () => ({ data: { ok: true } }),
+  });
+  const claude = fakeClaude({
+    "POST /v1/sessions": { id: "sesn_role_1", status: "running" },
+    "GET /v1/sessions/sesn_role_1": { id: "sesn_role_1", status: "idle" },
+    "GET /v1/sessions/sesn_role_1/events": { data: [], next_page: null },
+    "POST /v1/sessions/sesn_role_1/events": { data: [] },
+  });
+  return { staffRpc, service, claude, deps: runtimeDeps({ claude, service }).deps };
+}
+/** Контекст, как его собирают действия раздела: клиент сотрудника, актор и агенты его роли. */
+const roleCtx = (actor, w) => ({ staffClient: w.staffRpc.client, actor, agentKeys: aiAgentKeysFor(actor) });
+const fnsOf = (rpc) => [...new Set(rpc.calls.map((call) => call.fn))];
+
+test("рантайм: разговор, остановка, опрос и хроника запуска агента не своей роли — forbidden по агенту самого запуска, до Claude и до записи", async () => {
+  for (const [label, actor, foreign] of [
+    ["продажник", SALES_PERSON, ["director", "curator-cn", "curator-my"]],
+    ["куратор Китая", CURATOR_CHINA, ["sales", "director", "curator-my"]],
+    ["просмотр роли «Продажи»", PREVIEW_SALES, ["director", "curator-cn"]],
+  ]) {
+    for (const agentKey of foreign) {
+      const w = world(agentKey);
+      const ctx = roleCtx(actor, w);
+      const name = `${label} → ${agentKey}`;
+      const followUp = await followUpAiAgentRun(ctx, { runId: RUN, text: "Ещё вопрос", requestId: REQUEST }, w.deps);
+      const interrupt = await interruptAiAgentRun(ctx, { runId: RUN }, w.deps);
+      // Просмотр роли ничего не меняет и отказан раньше; читать он может — и чтение держит то же правило.
+      const writes = actor === PREVIEW_SALES ? "preview_read_only" : "forbidden";
+      assert.deepEqual([followUp.ok, followUp.code], [false, writes], `${name}: продолжение разговора`);
+      assert.deepEqual([interrupt.ok, interrupt.code], [false, writes], `${name}: остановка`);
+      assert.deepEqual(await pollAiAgentRun(ctx, { runId: RUN, cursor: null }, w.deps), { ok: false, code: "forbidden" }, `${name}: опрос`);
+      assert.deepEqual(await loadAiAgentRunTranscript(ctx, { runId: RUN }, w.deps), { ok: false, code: "forbidden" }, `${name}: хроника`);
+      assert.equal(w.claude.calls.length, 0, `${name}: Claude не вызывается`);
+      assert.equal(w.service.calls.length, 0, `${name}: записи нет`);
+      assert.deepEqual(fnsOf(w.staffRpc), ["ai_agents_run_get_v1"], `${name}: только чтение запуска, без права на запуск`);
+    }
+  }
+});
+
+test("рантайм: свой агент и администратор — прежний путь; без агентов роли в контексте (кнопки карточки дела) решает база, как раньше", async () => {
+  const sales = world("sales");
+  const ctx = roleCtx(SALES_PERSON, sales);
+  assert.deepEqual(await followUpAiAgentRun(ctx, { runId: RUN, text: "Ещё вопрос", requestId: REQUEST }, sales.deps), { ok: true });
+  assert.equal(sales.staffRpc.called("ai_agents_run_authorize_v1")[0].args.p_key, "sales", "право на запуск по-прежнему решает база");
+  assert.deepEqual(await interruptAiAgentRun(ctx, { runId: RUN }, sales.deps), { ok: true });
+  const polled = await pollAiAgentRun(ctx, { runId: RUN, cursor: null }, sales.deps);
+  assert.deepEqual([polled.ok, polled.poll?.run.agentKey], [true, "sales"]);
+  assert.deepEqual(await loadAiAgentRunTranscript(ctx, { runId: RUN }, sales.deps), { ok: true, events: [], truncated: false });
+
+  const director = world("director");
+  assert.deepEqual(await followUpAiAgentRun(roleCtx(ADMIN_PERSON, director), { runId: RUN, text: "Ещё вопрос", requestId: REQUEST }, director.deps), { ok: true }, "администратор — любой агент");
+
+  // Опрос кнопок карточки дела («Агент думает…»): контекст без агентов роли — агента выбирает дело, право решает база.
+  const caseCard = world("curator-my");
+  const polledCase = await pollAiAgentRun({ staffClient: caseCard.staffRpc.client, actor: CURATOR_CHINA }, { runId: RUN, cursor: null }, caseCard.deps);
+  assert.equal(polledCase.ok, true);
+});
+
+test("рантайм: поручение агенту не своей роли — forbidden до базы и Claude; своему — прежний путь", async () => {
+  const w = world("director");
+  const refused = await startAiAgentRun(roleCtx(SALES_PERSON, w), { key: "director", text: "Покажи отчёт", sendAuthority: false, requestId: REQUEST }, w.deps);
+  assert.deepEqual([refused.ok, refused.code], [false, "forbidden"]);
+  assert.equal(w.staffRpc.calls.length + w.service.calls.length + w.claude.calls.length, 0);
+  const own = world("sales");
+  assert.deepEqual(await startAiAgentRun(roleCtx(SALES_PERSON, own), { key: "sales", text: "Покажи отчёт", sendAuthority: false, requestId: REQUEST }, own.deps), { ok: true, runId: RUN });
+});
+
+test("рантайм: одобрить, одобрить с правкой и отклонить черновик агента не своей роли — forbidden по агенту черновика, до решения и до отправки", async () => {
+  const decisions = [
+    ["одобрить", { decision: "approve" }],
+    ["одобрить с правкой", { decision: "approve", editedText: "Здравствуйте! Текст поправлен." }],
+    ["отклонить", { decision: "discard" }],
+  ];
+  for (const [label, actor, foreign] of [["куратор Китая", CURATOR_CHINA, ["sales", "director", "curator-my"]], ["продажник", SALES_PERSON, ["curator-cn", "director"]]]) {
+    for (const agentKey of foreign) {
+      for (const [what, input] of decisions) {
+        const w = world(agentKey);
+        const result = await decideAiAgentDraft(roleCtx(actor, w), { draftId: DRAFT, requestId: REQUEST, ...input }, w.deps);
+        const name = `${label} → ${agentKey}: ${what}`;
+        assert.deepEqual([result.ok, result.code], [false, "forbidden"], name);
+        assert.deepEqual(fnsOf(w.service), ["ai_agent_runtime_draft_get_v1"], `${name}: только чтение черновика, отправки нет`);
+        assert.deepEqual(w.service.called("ai_agent_runtime_draft_get_v1")[0].args, { p_organization_id: ORG, p_draft_id: DRAFT });
+        assert.equal(w.staffRpc.calls.length, 0, `${name}: решения в базе нет`);
+      }
+    }
+  }
+  // Агент черновика неизвестен — тоже отказ: правило не угадывает.
+  const odd = world("sales", { draftRead: () => ({ data: { id: DRAFT, agentKey: "nobody", channel: "portal", status: "pending" } }) });
+  assert.equal((await decideAiAgentDraft(roleCtx(CURATOR_CHINA, odd), { draftId: DRAFT, decision: "discard", requestId: REQUEST }, odd.deps)).code, "forbidden");
+  // Своего агента — решение и отправка, как прежде.
+  const own = world("curator-cn");
+  assert.deepEqual(await decideAiAgentDraft(roleCtx(CURATOR_CHINA, own), { draftId: DRAFT, decision: "approve", requestId: REQUEST }, own.deps), { ok: true, status: "sent", failureCode: null });
+  assert.equal(own.staffRpc.called("ai_agents_draft_decide_v1").length, 1);
+  // Черновик не прочитался (нет такого, база недоступна) — решения нет: неизвестно, чей он.
+  for (const error of [{ code: "P0002", message: "ai_agent_draft_not_found" }, { code: "XX000", message: "db" }]) {
+    const broken = world("curator-cn", { draftRead: () => ({ error }) });
+    const result = await decideAiAgentDraft(roleCtx(CURATOR_CHINA, broken), { draftId: DRAFT, decision: "discard", requestId: REQUEST }, broken.deps);
+    assert.deepEqual([result.ok, result.code], [false, "unavailable"], error.code);
+    assert.equal(broken.staffRpc.calls.length, 0, `${error.code}: решения в базе нет`);
+  }
+  // Без агентов роли в контексте — как прежде: сразу решение базы, лишнего чтения нет.
+  const plain = world("sales");
+  assert.deepEqual(await decideAiAgentDraft({ staffClient: plain.staffRpc.client, actor: CURATOR_CHINA }, { draftId: DRAFT, decision: "discard", requestId: REQUEST }, plain.deps), { ok: true, status: "discarded", failureCode: null });
+  assert.equal(plain.service.calls.length, 0);
+});
+
+/* ------------------------------------- настоящие серверные действия раздела (подменены только границы) */
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+/** Вход сотрудника, клиент базы сотрудника, service-клиент и кеш Next — подставные; действия, рантайм и правило ролей — настоящие. */
+const BOUNDARIES = {
+  "next-cache": "export function revalidatePath() {}",
+  "platform-auth": "export async function resolvePlatformActor() { return { status: \"authenticated\", actor: globalThis.__aia.actor }; }",
+  "supabase-server": "export async function createSupabaseServerClient() { return globalThis.__aia.staff.client; }",
+  "service-config": "export function getPlatformSupabaseBackendConfig() { return {}; }",
+  "service-client": "export function createPlatformSupabaseServiceClient() { return globalThis.__aia.service.client; }",
+};
+let sectionActionsModule;
+async function sectionActions() {
+  if (sectionActionsModule) return sectionActionsModule;
+  const dir = mkdtempSync(join(tmpdir(), "aia-role-actions-"));
+  try {
+    writeFileSync(join(dir, "entry.ts"), `export * from ${JSON.stringify(join(ROOT, "src/lib/platform-ai-agents-actions.ts"))};`);
+    const outfile = join(dir, "out.cjs");
+    await build({
+      entryPoints: [join(dir, "entry.ts")], outfile, bundle: true, platform: "node", format: "cjs", tsconfig: join(ROOT, "tsconfig.json"),
+      absWorkingDir: ROOT, nodePaths: [join(ROOT, "node_modules")], logLevel: "silent",
+      plugins: [{
+        name: "aia-role-actions",
+        setup(b) {
+          b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
+          b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
+          const boundary = (filter, name) => b.onResolve({ filter }, () => ({ path: name, namespace: "aia-boundary" }));
+          boundary(/^next\/cache$/, "next-cache");
+          boundary(/(^|\/)platform-auth(\.ts)?$/, "platform-auth");
+          boundary(/(^|\/)supabase\/server(\.ts)?$/, "supabase-server");
+          boundary(/platform-supabase-backend-config(\.ts)?$/, "service-config");
+          boundary(/platform-supabase-service-client(\.ts)?$/, "service-client");
+          b.onLoad({ filter: /.*/, namespace: "aia-boundary" }, (args) => ({ contents: BOUNDARIES[args.path], loader: "js" }));
+        },
+      }],
+    });
+    sectionActionsModule = createRequire(join(ROOT, "package.json"))(outfile);
+    return sectionActionsModule;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Один вызов действий от имени `actor` в мире `w`: ключ Claude (тестовый) и fetch Claude подставлены только на время вызова. */
+async function asStaff(actor, w, call) {
+  const key = process.env.EVO_ANTHROPIC_API_KEY;
+  const fetch = globalThis.fetch;
+  globalThis.__aia = { actor, staff: w.staffRpc, service: w.service };
+  process.env.EVO_ANTHROPIC_API_KEY = CLAUDE_TEST_KEY;
+  globalThis.fetch = w.claude.fetch;
+  try {
+    return await call();
+  } finally {
+    if (key === undefined) delete process.env.EVO_ANTHROPIC_API_KEY; else process.env.EVO_ANTHROPIC_API_KEY = key;
+    globalThis.fetch = fetch;
+    delete globalThis.__aia;
+  }
+}
+const formOf = (fields) => {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return form;
+};
+
+test("действия раздела по id запуска и черновика: агент не своей роли — «Нет права на это действие.» (тот же отказ, что у поручения), до Claude, решения и отправки", async () => {
+  const actions = await sectionActions();
+  const forbidden = aiAgentsErrorCopy("forbidden");
+  const refused = { status: "failed", code: "forbidden", message: forbidden, requestId: REQUEST };
+  for (const [label, actor, agentKey] of [
+    ["продажник → Директор", SALES_PERSON, "director"], ["продажник → Куратор Китай", SALES_PERSON, "curator-cn"],
+    ["куратор Китая → Продажи", CURATOR_CHINA, "sales"], ["куратор Китая → Куратор Малайзия", CURATOR_CHINA, "curator-my"],
+  ]) {
+    const w = world(agentKey);
+    const outcomes = await asStaff(actor, w, async () => ({
+      start: await actions.startAiAgentRunAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, key: agentKey, text: "Покажи отчёт", send_authority: "0" })),
+      followUp: await actions.followUpAiAgentRunAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, run_id: RUN, text: "Ещё вопрос" })),
+      interrupt: await actions.interruptAiAgentRunAction(RUN),
+      poll: await actions.pollAiAgentRunAction(RUN, null),
+      transcript: await actions.loadAiAgentRunTranscriptAction(RUN),
+      approve: await actions.decideAiAgentDraftAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, draft_id: DRAFT, decision: "approve", edited_text: "" })),
+      edit: await actions.decideAiAgentDraftAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, draft_id: DRAFT, decision: "approve", edited_text: "Здравствуйте! Текст поправлен." })),
+      discard: await actions.decideAiAgentDraftAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, draft_id: DRAFT, decision: "discard", edited_text: "" })),
+    }));
+    for (const name of ["start", "followUp", "approve", "edit", "discard"]) assert.deepEqual(outcomes[name], refused, `${label}: ${name}`);
+    assert.deepEqual(outcomes.interrupt, { ok: false, code: "forbidden", message: forbidden }, `${label}: остановка`);
+    assert.deepEqual(outcomes.poll, { ok: false, code: "forbidden" }, `${label}: опрос`);
+    assert.deepEqual(outcomes.transcript, { ok: false, code: "forbidden" }, `${label}: хроника`);
+    assert.equal(w.claude.calls.length, 0, `${label}: Claude не вызывается`);
+    assert.deepEqual(fnsOf(w.staffRpc), ["ai_agents_run_get_v1"], `${label}: из базы сотрудника — только чтение запуска`);
+    assert.deepEqual(fnsOf(w.service), ["ai_agent_runtime_draft_get_v1"], `${label}: service — только чтение черновика`);
+  }
+  // Просмотр роли «Продажи»: запись отказана раньше, а чтение чужого агента держит то же правило.
+  const preview = world("curator-cn");
+  const seen = await asStaff(PREVIEW_SALES, preview, async () => ({
+    followUp: await actions.followUpAiAgentRunAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, run_id: RUN, text: "Ещё вопрос" })),
+    poll: await actions.pollAiAgentRunAction(RUN, null),
+    transcript: await actions.loadAiAgentRunTranscriptAction(RUN),
+  }));
+  assert.equal(seen.followUp.code, "preview_read_only");
+  assert.deepEqual([seen.poll, seen.transcript], [{ ok: false, code: "forbidden" }, { ok: false, code: "forbidden" }]);
+  assert.equal(preview.claude.calls.length, 0);
+});
+
+test("действия раздела: свой агент — прежний путь (опрос, хроника, решение по черновику)", async () => {
+  const actions = await sectionActions();
+  const own = world("sales");
+  const mine = await asStaff(SALES_PERSON, own, async () => ({
+    poll: await actions.pollAiAgentRunAction(RUN, null),
+    transcript: await actions.loadAiAgentRunTranscriptAction(RUN),
+    discard: await actions.decideAiAgentDraftAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, draft_id: DRAFT, decision: "discard", edited_text: "" })),
+  }));
+  assert.deepEqual([mine.poll.ok, mine.poll.poll?.run.agentKey], [true, "sales"]);
+  assert.deepEqual(mine.transcript, { ok: true, events: [], truncated: false });
+  assert.deepEqual([mine.discard.status, mine.discard.message, mine.discard.draftStatus], ["saved", "Черновик отклонён.", "discarded"]);
+  assert.equal(own.staffRpc.called("ai_agents_draft_decide_v1").length, 1);
 });

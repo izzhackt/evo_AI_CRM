@@ -27,6 +27,7 @@ import {
   isRecord,
   numberOr,
   resolveDeps,
+  staffContextAllows,
   stringOrNull,
   truncate,
   UUID_PATTERN,
@@ -341,7 +342,11 @@ export function toRunRow(value: unknown): AiAgentRunRow | null {
 
 type LoadedRun = Readonly<{ ok: true; run: AiAgentRunRow }> | Readonly<{ ok: false; code: "not_found" | "forbidden" | "unavailable" }>;
 
-/** Запуск глазами сотрудника: право `ai.agent.use` проверяет `ai_agents_run_get_v1`. */
+/**
+ * Запуск глазами сотрудника: право `ai.agent.use` проверяет `ai_agents_run_get_v1`, а правило ролей (агенты роли в контексте) —
+ * агент самого запуска из этого чтения. Чужой агент — тот же отказ, что у базы: разговор, остановка, опрос и хроника на нём
+ * обрываются до Claude и до записи.
+ */
 async function loadRunForStaff(ctx: AiAgentsStaffContext, runId: string): Promise<LoadedRun> {
   if (!UUID_PATTERN.test(runId)) return { ok: false, code: "not_found" };
   const outcome = await callRpc(ctx.staffClient, AI_AGENT_STAFF_RPC.runGet, {
@@ -354,7 +359,8 @@ async function loadRunForStaff(ctx: AiAgentsStaffContext, runId: string): Promis
     return { ok: false, code: "unavailable" };
   }
   const row = toRunRow(isRecord(outcome.data) ? outcome.data.run : null);
-  return row ? { ok: true, run: row } : { ok: false, code: "unavailable" };
+  if (!row) return { ok: false, code: "unavailable" };
+  return staffContextAllows(ctx, row.agentKey) ? { ok: true, run: row } : { ok: false, code: "forbidden" };
 }
 
 /* ------------------------------------------------------------------------- старт */
@@ -366,6 +372,7 @@ export async function startAiAgentRunImpl(
 ): Promise<AiAgentStartRunResult> {
   if (isStaffPreview(ctx.actor)) return fail("preview_read_only");
   if (!isAiAgentKey(input.key) || !validText(input.text) || !UUID_PATTERN.test(input.requestId)) return fail("invalid_input");
+  if (!staffContextAllows(ctx, input.key)) return fail("forbidden");
   const deps = resolveDeps(overrides);
   const anthropic = deps.anthropic();
   if (!anthropic) return fail("api_key_missing");

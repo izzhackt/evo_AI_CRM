@@ -1514,6 +1514,20 @@ export function aiAgentsListOnly(list: AiAgentsListResult, keys: readonly AiAgen
   };
 }
 
+/** Прочитанный запуск (`readAiAgentRun`): данные или слово, почему их нет. */
+type AiAgentRunRead =
+  | Readonly<{ status: "available"; data: AiAgentRunGetResult }>
+  | Readonly<{ status: "not_ready" | "denied" | "missing" | "unavailable" }>;
+
+/**
+ * Запуск по `?run=` на странице агента — только запуск этого агента (правило владельца 27.11.2026: каждая роль работает только
+ * со своими агентами; страница уже проверила, что её агент — агент роли). Запуск другого агента для неё — «Такого запуска нет»:
+ * «История работы» его не рисует, «Чат» не продолжает, а его хроника, действия и черновики дальше сервера не уходят.
+ */
+export function aiAgentRunOnly(read: AiAgentRunRead, key: AiAgentKey): AiAgentRunRead {
+  return read.status === "available" && read.data.run.agentKey !== key ? { status: "missing" } : read;
+}
+
 export function parseAiAgentDigests(raw: unknown): AiAgentDigestsListResult {
   const row = rec(raw, "digests");
   return { digests: arr(row.digests, "digests.digests").map((item, index) => parseDigestRow(item, `digests.digests[${index}]`)) };

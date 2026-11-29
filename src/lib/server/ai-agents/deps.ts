@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { AiAgentKey } from "../../ai-agents/contract.ts";
 import type { ActivePlatformActor } from "../../platform-auth.ts";
 import type { PlatformProviderRpcClient } from "../../platform-provider-workflows.ts";
 import { createAnthropicClient, type AnthropicClient } from "./anthropic.ts";
@@ -15,8 +16,16 @@ import { readAnthropicApiKey, readAnthropicBaseUrl, type Env } from "./env.ts";
  * подставляют их частично (`Partial<AiAgentsRuntimeDeps>`).
  */
 
-/** Контекст сотрудника: его серверный клиент Supabase и проверенный актор. */
-export type AiAgentsStaffContext = Readonly<{ staffClient: SupabaseClient; actor: ActivePlatformActor }>;
+/**
+ * Контекст сотрудника: его серверный клиент Supabase и проверенный актор. `agentKeys` — агенты его роли (`aiAgentKeysFor`,
+ * правило владельца 27.11.2026). Задан — рантайм отказывает (`forbidden`) в поручении, разговоре, опросе, хронике и решении
+ * по черновику агента не из этого списка: сразу, как прочитал, чей это запуск или черновик, — до Claude и до записи. Его
+ * задают действия раздела «ИИ-агенты»; кнопки карточки дела (агент-куратор дела) и сверка запусков — нет.
+ */
+export type AiAgentsStaffContext = Readonly<{ staffClient: SupabaseClient; actor: ActivePlatformActor; agentKeys?: readonly AiAgentKey[] }>;
+
+/** Агент разрешён контексту: списка агентов роли нет — решает база, как прежде. */
+export const staffContextAllows = (ctx: AiAgentsStaffContext, key: AiAgentKey): boolean => !ctx.agentKeys || ctx.agentKeys.includes(key);
 
 export type ServiceClient = PlatformProviderRpcClient;
 

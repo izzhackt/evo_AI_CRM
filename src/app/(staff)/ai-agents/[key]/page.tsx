@@ -17,6 +17,7 @@ import { aiAgentsRuntimeAvailability, aiAgentsWhatsappDailyCapCents, readAiAgent
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   aiAgentNeedsSync,
+  aiAgentRunOnly,
   AI_AGENT_CONVERSATIONS_MAX,
   AI_AGENT_CONVERSATIONS_READ,
   ownCommandRuns,
@@ -64,6 +65,7 @@ const TWELVE_HOURS = 12 * 60 * 60 * 1000;
  * «Новый вид» — единственный вид (#1327). Менять переключатели, правила, расписание и синхронизацию может только настоящий
  * администратор вне просмотра роли (`canEdit`); остальные сотрудники и просмотр роли видят те же вкладки только для чтения.
  * Агент не своей роли (правило владельца 27.11.2026, `aiAgentAllowedFor`) не рисуется: страница уводит на хаб до любого чтения.
+ * `?run=` — только запуск этого агента (`aiAgentRunOnly`): запуск другого агента — «Такого запуска нет», в браузер он не уходит.
  */
 export default async function AiAgentPage({
   params,
@@ -111,7 +113,8 @@ export default async function AiAgentPage({
   const [digestsRead, runsRead, runRead, draftsRead, conversationsRead, agentsRead, chatDraftsRead] = await Promise.all([
     tab === "overview" ? readAiAgentDigests(actor, { key, limit: 6 }) : Promise.resolve(null),
     tab === "runs" && !route.runId ? readAiAgentRuns(actor, key, { limit: route.runsLimit + 1 }) : Promise.resolve(null),
-    (tab === "runs" || chat) && route.runId ? readAiAgentRun(actor, route.runId) : Promise.resolve(null),
+    // Запуск по ссылке — только этого агента: запуск другого агента дальше этой строки не идёт («Такого запуска нет»).
+    (tab === "runs" || chat) && route.runId ? readAiAgentRun(actor, route.runId).then((read) => aiAgentRunOnly(read, key)) : Promise.resolve(null),
     tab === "drafts" ? readAiAgentDrafts(actor, { key, status: route.draftsFilter === "pending" ? "pending" : null, limit: 50 }) : Promise.resolve(null),
     // «Мои разговоры» — собственные поручения сотрудника этому агенту (RPC без изменений: фильтр здесь).
     chat ? readAiAgentRuns(actor, key, { limit: AI_AGENT_CONVERSATIONS_READ }) : Promise.resolve(null),

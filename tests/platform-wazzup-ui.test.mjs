@@ -467,20 +467,34 @@ function sourcesUnder(dir) {
   });
 }
 
+/** Код файла без комментариев: упоминание действия в пояснении — не вызов. */
+const codeOf = (text) => text.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/^\s*\/\/.*$/gmu, "");
+
 test("«Новый вид»: WhatsApp из EVO уходит только теми же воротами - карточкой черновика и серверным решением; своего пути отправки нет", () => {
   const newViewDirs = ["src/components/staff/ai-agents-next", "src/components/staff/profile/next", "src/components/staff/requests-next", "src/components/staff/tasks/next", "src/components/kit"];
   const files = newViewDirs.flatMap(sourcesUnder);
   assert.ok(files.length > 60, "the scan sees the new view");
   const draftCardUsers = [];
+  const deciders = [];
   for (const file of files) {
     const text = read(file);
     // Ни поля ответа чата, ни действия отправки WhatsApp, ни прямого вызова провайдера.
     assert.doesNotMatch(text, /InboxChat|sendPlatformWhatsAppMessageAction|reconcilePlatformWhatsAppSendAction|platform-provider-actions|platform-wazzup|platform-waha|WhatsAppTransportCard/u, file);
-    // Решение по черновику принимает действие `decideAiAgentDraftAction` и только карточка черновика.
-    assert.doesNotMatch(text, /decideAiAgentDraftAction/u, file);
+    // Решение по черновику принимает действие `decideAiAgentDraftAction` и только карточка черновика: очередь берёт общую
+    // `DraftCard`, а ответ агента в чате (холст «Чат C v2», 28.11.2026) — свою карточку черновика с тем же правилом receive_only.
+    if (/\bdecideAiAgentDraftAction\b/u.test(codeOf(text))) deciders.push(file);
     if (/@\/components\/staff\/ai-agents\/DraftCard/u.test(text)) draftCardUsers.push(file);
   }
   assert.deepEqual(draftCardUsers, ["src/components/staff/ai-agents-next/NextDrafts.tsx"], "the queue panel reuses the one card with the receive_only rule");
+  assert.deepEqual(deciders, ["src/components/staff/ai-agents-next/NextChatDraft.tsx"], "in the new view only the chat's draft card decides");
+  // Черновик в чате: то же серверное решение и то же правило «только чтение», что у `DraftCard`, — и «Скопировать текст».
+  const chatDraft = read("src/components/staff/ai-agents-next/NextChatDraft.tsx");
+  assert.match(chatDraft, /import \{ decideAiAgentDraftAction \} from "@\/lib\/platform-ai-agents-actions";/u);
+  assert.match(chatDraft, /useAgentsAction\(decideAiAgentDraftAction\)/u);
+  assert.match(chatDraft, /const receiveOnly = open && isReceiveOnlyDraft\(draft\.channel, failure\);/u);
+  assert.match(chatDraft, /\{receiveOnly \? <p [^>]*data-testid="v3-aia-draft-readonly">\{WAZZUP_READ_ONLY_LINE\}<\/p> : null\}/u);
+  assert.match(chatDraft, /<NextChatDraftActions[\s\S]*?receiveOnly=\{receiveOnly\}/u);
+  assert.match(read("src/components/staff/ai-agents-next/NextChatDraftActions.tsx"), /\{receiveOnly \? <span [^>]*><CopyTextButton text=\{text\} \/><\/span> : null\}/u);
   const drafts = read("src/components/staff/ai-agents-next/NextDrafts.tsx");
   assert.match(drafts, /<DraftCard key=\{current\.id\} draft=\{current\} canManage=\{canManage\} now=\{now\} bare \/>/u);
   // Строка очереди читает то же правило, что карточка.

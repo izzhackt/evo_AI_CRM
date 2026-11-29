@@ -277,6 +277,24 @@ test("страница агента не своей роли не рисуетс
   assert.match(strip(await agentPage(world(STAFF, "next", STAFF_LIST), "sales", {})), /data-testid="v3-aia-workspace"/u, "продажник открывает чат «Продаж»");
 });
 
+test("?run= запуска другого агента на странице агента: «Такого запуска нет», чат его не продолжает, и в браузер запуск не уходит", async () => {
+  const { agentPage, agentElement } = await views();
+  // Подменённое чтение запуска отдаёт запуск «Директора» (F.RUN_DETAIL, черновик `dr-run-1`): для страницы «Продаж» он чужой.
+  const run = "11111111-1111-4111-8111-000000000001";
+  for (const [label, world_] of [["администратор", world(ADMIN, "next")], ["продажник", world(STAFF, "next", STAFF_LIST)]]) {
+    const runs = strip(await agentPage(world_, "sales", { tab: "runs", run }));
+    assert.match(runs, /data-testid="v3-aia-run-missing"/u, `${label}: «История работы» — «Такого запуска нет»`);
+    assert.doesNotMatch(runs, /data-testid="v3-aia-run-detail"/u, label);
+    assert.deepEqual((await agentElement(world_, "sales", { tab: "runs", run })).props.run, { status: "missing" }, `${label}: в свойствах страницы запуска нет`);
+    const chat = (await agentElement(world_, "sales", { run })).props;
+    assert.deepEqual([chat.run, chat.resume.runId], [{ status: "missing" }, null], `${label}: чат не продолжает чужой разговор`);
+    assert.doesNotMatch(JSON.stringify(chat), /dr-run-1|"actions":\[\{/u, `${label}: черновики и действия чужого запуска в браузер не уходят`);
+  }
+  // Запуск своего агента открывается, как прежде.
+  assert.match(strip(await agentPage(world(ADMIN, "next"), "director", { tab: "runs", run })), /data-testid="v3-aia-run-detail"/u);
+  assert.equal((await agentElement(world(ADMIN, "next"), "director", { run })).props.resume.runId, run);
+});
+
 /* ------------------------------------------------------------------ хаб C «Старт как ChatGPT» (выбор владельца 29.11.2026) */
 
 const textOf = (markup) => markup.replace(/<[^>]*>/gu, " ").replace(/&amp;/gu, "&").replace(/\s+/gu, " ").trim();

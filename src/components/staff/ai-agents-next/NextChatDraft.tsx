@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CheckIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon } from "lucide-react";
 
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
 import { Textarea } from "@/components/ui/textarea";
@@ -108,8 +108,8 @@ export function NextChatDraft({ draft, canDecide, now }: Readonly<{ draft: AiAge
         ) : null}
         {state.status === "failed" || state.draftStatus === "pending" ? <ActionMessage state={state} testId="v3-aia-draft-result" /> : null}
         {sent && href ? (
-          <Link href={href} className="-my-2 inline-flex min-h-11 w-fit items-center t-label text-fg underline underline-offset-4" data-testid="v3-aia-draft-open">
-            {draft.channel === "whatsapp" ? "Открыть чат" : "Открыть переписку"}<span className="sr-only">: {who}</span>
+          <Link href={href} className="-my-2 inline-flex min-h-11 w-fit items-center gap-1 t-label text-fg underline-offset-4 hover:underline focus-visible:underline" data-testid="v3-aia-draft-open">
+            {draft.channel === "whatsapp" ? "Открыть чат" : "Открыть переписку"}<span className="sr-only">: {who}</span><ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
           </Link>
         ) : null}
       </div>

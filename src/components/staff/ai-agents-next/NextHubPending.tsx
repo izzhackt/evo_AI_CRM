@@ -33,7 +33,7 @@ export function NextHubPending({ total, href, faces, className }: Readonly<{ tot
         <span className="font-semibold tabular-nums">{total}</span> {pluralRu(total, ["ждёт", "ждут", "ждут"])} решения
       </span>
       <span aria-hidden="true" className="text-fg-3">·</span>
-      <span className="t-item whitespace-nowrap underline decoration-1 underline-offset-4 group-hover/pending:decoration-2">Разобрать</span>
+      <span className="t-item whitespace-nowrap underline-offset-4 group-hover/pending:underline group-focus-visible/pending:underline">Разобрать</span>
       <ArrowRightIcon aria-hidden="true" className="-ms-1 size-4 shrink-0" strokeWidth={2} />
     </Link>
   );

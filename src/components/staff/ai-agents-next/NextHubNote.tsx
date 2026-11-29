@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRightIcon } from "lucide-react";
 
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
 
@@ -24,8 +25,8 @@ export function NextHubNote({ pick }: Readonly<{ pick: HubPick }>) {
         <>
           <span className="min-w-0 truncate">{pick.note.words}</span>
           <span aria-hidden="true">·</span>
-          <Link href={pick.note.href} className="inline-flex min-h-11 shrink-0 items-center t-caption text-fg underline underline-offset-[3px]" data-testid="v3-aia-note-link">
-            Посмотреть<span className="sr-only"> {pick.note.target}</span>
+          <Link href={pick.note.href} className="inline-flex min-h-11 shrink-0 items-center gap-0.5 t-caption font-medium text-fg underline-offset-[3px] hover:underline focus-visible:underline" data-testid="v3-aia-note-link">
+            Посмотреть<span className="sr-only"> {pick.note.target}</span><ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" strokeWidth={2.25} />
           </Link>
         </>
       ) : (

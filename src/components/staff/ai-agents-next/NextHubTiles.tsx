@@ -49,7 +49,7 @@ function RulesTile({ rules }: Readonly<{ rules: NonNullable<HubStart["rules"]> }
         <span className="mt-2.5 block max-w-full truncate t-caption text-fg-2">
           {rules.label}<span className="sr-only">: правил пока нет, {rules.count === 1 ? "выключен" : "выключены"}.</span>
         </span>
-        <span className="mt-0.5 t-caption text-fg underline underline-offset-[3px]">Написать правила</span>
+        <span className="mt-0.5 t-caption font-medium text-fg underline-offset-[3px] group-hover/rules:underline">Написать правила</span>
       </Link>
     </>
   );

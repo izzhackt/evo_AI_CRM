@@ -1,17 +1,24 @@
 import Link from "next/link";
-import { EyeIcon } from "lucide-react";
+import { ArrowRightIcon, EyeIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 /** Помощник Gemini в чате WhatsApp — не агент каталога, своя страница `/ai-agent`. */
 const GEMINI_HREF = "/ai-agent";
 const GEMINI = "Помощник в чате WhatsApp";
-/** Тихая ссылка: подчёркнута всегда (красного у ссылок нет), под курсором темнеет. */
-export const QUIET_LINK = "inline-flex min-h-11 items-center whitespace-nowrap underline decoration-fg-3 underline-offset-4 hover:text-fg hover:decoration-fg";
+/**
+ * Тихая ссылка (решение Айвара 29.11.2026: без постоянного подчёркивания): отдельно стоящая ссылка узнаётся по стрелке «→»
+ * после текста (не только по цвету), подчёркивание — под курсором и при фокусе. Ссылки внутри предложения остаются подчёркнутыми.
+ */
+export const QUIET_LINK = "inline-flex min-h-11 items-center gap-1 whitespace-nowrap underline-offset-4 hover:text-fg hover:underline focus-visible:underline";
+/** Стрелка тихой ссылки — рисунок, читалке не нужна. */
+export function QuietArrow() {
+  return <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />;
+}
 
 /** Ссылка на помощника в чате WhatsApp: в верхней строке на компьютере, внизу хаба на телефоне. */
 export function NextHubGemini({ className, testId }: Readonly<{ className?: string; testId: string }>) {
-  return <Link href={GEMINI_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>{GEMINI}</Link>;
+  return <Link href={GEMINI_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>{GEMINI}<QuietArrow /></Link>;
 }
 
 /** Просмотр роли администратором: маленький нейтральный чип вместо плашки — кнопки действий отключены. */

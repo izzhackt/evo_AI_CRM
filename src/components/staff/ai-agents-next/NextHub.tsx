@@ -7,7 +7,7 @@ import type { NextAgentsHasDefault } from "./agent-defaults";
 import { hubWeekLine, type HubRunning } from "./hub-model";
 import { HUB_ALL_HREF, hubStart } from "./hub-start";
 import { NextHubAsk } from "./NextHubAsk";
-import { NextHubGemini, NextHubHeader, QUIET_LINK } from "./NextHubHeader";
+import { NextHubGemini, NextHubHeader, QUIET_LINK, QuietArrow } from "./NextHubHeader";
 import { NextHubKeyMissing } from "./NextHubParts";
 import { NextHubPending } from "./NextHubPending";
 import { NextHubTiles } from "./NextHubTiles";
@@ -58,7 +58,7 @@ export function NextHub({ list, running, faces, runtimeConfigured, preview, prev
           ) : null}
           <div className={cn("flex flex-wrap justify-center gap-x-3 @2xl:gap-x-4", start.waiting ? null : "mt-4 @2xl:mt-6")}>
             {/* На телефоне обе ссылки — одной строкой, как на холсте: кегль подписи, на компьютере — подписи поля. */}
-            <Link href={HUB_ALL_HREF} data-testid="v3-aia-all" className={cn(QUIET_LINK, "text-xs font-medium text-fg-2 @2xl:px-1.5 @2xl:text-sm")}>Все агенты и&nbsp;их&nbsp;работа</Link>
+            <Link href={HUB_ALL_HREF} data-testid="v3-aia-all" className={cn(QUIET_LINK, "text-xs font-medium text-fg-2 @2xl:px-1.5 @2xl:text-sm")}>Все агенты и&nbsp;их&nbsp;работа<QuietArrow /></Link>
             <NextHubGemini testId="v3-aia-gemini-phone" className="text-xs font-medium text-fg-2 @2xl:hidden" />
           </div>
         </div>

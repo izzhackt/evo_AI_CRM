@@ -10,6 +10,7 @@ import ts from "typescript";
 
 import { APPLE_APP_SITE_ASSOCIATION } from "../src/lib/app-links.ts";
 import { APP_STORE_APP_ID, APP_STORE_URL, smartAppBannerForHost } from "../src/lib/portal/app-store.ts";
+import * as consentGate from "../src/lib/portal/consent-gate.ts";
 import * as portalI18n from "../src/lib/portal/i18n.ts";
 
 // 29.11.2026: приложение «EVO Admissions» в App Store. Две вещи: тихая запись «Загрузите в App Store» (вход и «Профиль»)
@@ -18,6 +19,8 @@ import * as portalI18n from "../src/lib/portal/i18n.ts";
 const ROOT = new URL("..", import.meta.url).pathname;
 const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const require = createRequire(import.meta.url);
+/** Код без комментариев: комментарии объясняют прежнее поведение (`next/image`, ссылка без страны), код его содержать не должен. */
+const code = (path) => read(path).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, "");
 
 /** Настоящий файл из src/, собранный TypeScript'ом в CJS; `boundary` подменяет только границы (next/*, картинки, стили). */
 function compile(path, boundary) {
@@ -30,6 +33,7 @@ function compile(path, boundary) {
     if (stub !== undefined) return stub;
     if (id === "@/lib/portal/i18n") return portalI18n;
     if (id === "@/lib/portal/app-store") return appStoreModule;
+    if (id === "@/lib/portal/consent-gate") return consentGate;
     return require(id);
   };
   new Function("require", "module", "exports", code)(resolve, compiled, compiled.exports);
@@ -37,33 +41,49 @@ function compile(path, boundary) {
 }
 const appStoreModule = { APP_STORE_APP_ID, APP_STORE_URL, smartAppBannerForHost };
 
-const BADGES = {
-  "download-on-the-app-store-black-ru.svg": "27f35c64f2a984ecb4546982889d5514a46666b7aba55909d052e4036862e725",
-  "download-on-the-app-store-white-ru.svg": "3dc87b9b0f7e6fc5c286688578428ac8fbd9fa2385634b40f6881fa9437a558f",
-  "download-on-the-app-store-black-en.svg": "a26fc5b38380272c92e9019a2eb8b45542a66814b3e2b203772db8904b9fb99f",
-  "download-on-the-app-store-white-en.svg": "056de2f81ff61b778a0c192dbb098f9b0416e7e8f79b119e43d11248155e597f",
-};
+/** Единственный файл значка в репозитории: официальный чёрный русский значок Apple (Marketing Tools, 29.11.2026). */
+const BADGE_FILE = "download-on-the-app-store-black-ru.svg";
+const BADGE_SHA256 = "27f35c64f2a984ecb4546982889d5514a46666b7aba55909d052e4036862e725";
+
+const PORTAL = "app.evoadmissions.com";
+const INVITE_PARAM = "a1B2".repeat(8); // выдуманное значение из 32 знаков base64url, как у личной ссылки регистрации
 
 // --- Баннер Safari ------------------------------------------------------------------------------------------------
 
 test("the Smart App Banner is for the student portal host only: never staff, local, look-alike or unknown hosts", () => {
-  assert.deepEqual(smartAppBannerForHost("app.evoadmissions.com"), { appId: "6832879886" });
+  assert.deepEqual(smartAppBannerForHost(PORTAL), { appId: "6832879886" });
   for (const host of [
     "crm.evoadmissions.com", "localhost", "localhost:3000", "127.0.0.1:3000", "app.evoadmissions.com:3000",
     "app.evoadmissions.com.evil.example", "evil-app.evoadmissions.com", "evoadmissions.com", "www.evoadmissions.com",
     "evo-crm.72.62.119.112.sslip.io", "", null,
   ]) {
     assert.equal(smartAppBannerForHost(host), null, String(host));
+    assert.equal(smartAppBannerForHost(host, `/apply?invite=${INVITE_PARAM}`), null, `${host}: a path never turns the banner on`);
   }
   // `app-argument` нет: приложение разбирает один адрес, личную ссылку регистрации (см. тест ниже).
-  assert.deepEqual(Object.keys(smartAppBannerForHost("app.evoadmissions.com")), ["appId"]);
+  assert.deepEqual(Object.keys(smartAppBannerForHost(PORTAL)), ["appId"]);
 });
 
-test("the App Store id is the one the app was submitted under (mobile/eas.json) and the link has no storefront", () => {
+test("/apply without invite= gets no banner (the app would only ask to paste a link); with invite= and everywhere else it stays", () => {
+  for (const path of ["/apply", "/apply/", "/apply?edit=1", "/apply?invite=", "/apply?invite=%20", "/apply?utm=x&invite=", "/apply?other=1"]) {
+    assert.equal(smartAppBannerForHost(PORTAL, path), null, path);
+  }
+  for (const path of [`/apply?invite=${INVITE_PARAM}`, `/apply/?invite=${INVITE_PARAM}`, `/apply?edit=1&invite=${INVITE_PARAM}`, "/apply/status", "/login", "/auth/forgot-password",
+    "/portal", "/portal/profile", "/applyx", "/apply-now", "/other/apply", "/", null]) {
+    assert.deepEqual(smartAppBannerForHost(PORTAL, path), { appId: "6832879886" }, String(path));
+  }
+  // Заголовок с путём ставит только прокси; layout читает его по имени, общему с «Конфиденциальностью».
+  assert.equal(consentGate.CONSENT_GATE_PATH_HEADER, "x-evo-pathname");
+  assert.match(read("src/proxy.ts"), /requestHeaders\.set\("x-evo-pathname", `\$\{request\.nextUrl\.pathname\}\$\{request\.nextUrl\.search\}`\.slice\(0, 600\)\);/u);
+});
+
+test("the App Store id is the one the app was submitted under (mobile/eas.json) and the link names the storefront", () => {
   const ascAppId = JSON.parse(read("mobile/eas.json")).submit.production.ios.ascAppId;
   assert.equal(APP_STORE_APP_ID, ascAppId);
-  assert.equal(APP_STORE_URL, "https://apps.apple.com/app/id6832879886");
-  assert.doesNotMatch(APP_STORE_URL, /apps\.apple\.com\/[a-z]{2}\//u, "no country in the link: Apple routes the visitor to their own store");
+  // Без страны (`apps.apple.com/app/id…`) Apple отправляет не-iPhone в магазин США, где приложения нет: 404 (проверено 29.11.2026).
+  assert.equal(APP_STORE_URL, "https://apps.apple.com/kg/app/id6832879886");
+  assert.match(APP_STORE_URL, /^https:\/\/apps\.apple\.com\/kg\/app\/id\d+$/u);
+  assert.doesNotMatch(code("src/lib/portal/app-store.ts") + read("public/brand/app-store/README.md"), /apps\.apple\.com\/app\/id/u);
 });
 
 test("app-argument stays out: the app opens exactly one web address, the personal invite link", () => {
@@ -79,26 +99,33 @@ test("app-argument stays out: the app opens exactly one web address, the persona
   }
 });
 
-test("the root layout asks the one rule for the host and adds the itunes metadata only when it answers", async () => {
+test("the root layout asks the one rule for the host and the path and adds the itunes metadata only when it answers", async () => {
   const source = read("src/app/layout.tsx");
   assert.doesNotMatch(source, /export const metadata/u, "metadata is built per request now");
-  assert.match(source, /const itunes = smartAppBannerForHost\(\(await headers\(\)\)\.get\("host"\)\);/u);
+  assert.match(source, /const requestHeaders = await headers\(\);\n\s+const itunes = smartAppBannerForHost\(requestHeaders\.get\("host"\), requestHeaders\.get\(CONSENT_GATE_PATH_HEADER\)\);/u);
   assert.match(source, /\.\.\.\(itunes \? \{ itunes \} : \{\}\),/u);
 
   // Настоящая generateMetadata настоящего layout: подменены только next/headers, стили и словарь локали.
-  const layout = (host) => compile("src/app/layout.tsx", (id) => {
-    if (id === "next/headers") return { headers: async () => new Headers(host === null ? {} : { host }) };
+  const layout = (headers) => compile("src/app/layout.tsx", (id) => {
+    if (id === "next/headers") return { headers: async () => new Headers(headers) };
     if (id.endsWith(".css")) return {};
     if (id === "@/lib/i18n") return { getLocale: async () => "ru" };
     if (id === "@/lib/theme-server") return { readRequestTheme: async () => "light" };
     return undefined;
   });
-  const portal = await layout("app.evoadmissions.com").generateMetadata();
-  assert.deepEqual(portal.itunes, { appId: "6832879886" });
+  const metadata = (host, path) => layout({ ...(host === null ? {} : { host }), ...(path === null ? {} : { "x-evo-pathname": path }) }).generateMetadata();
+  for (const path of ["/login", `/apply?invite=${INVITE_PARAM}`, "/portal/profile", null]) {
+    assert.deepEqual((await metadata(PORTAL, path)).itunes, { appId: "6832879886" }, `portal ${path}`);
+  }
+  for (const path of ["/apply", "/apply?edit=1", "/apply?invite="]) {
+    assert.equal(Object.hasOwn(await metadata(PORTAL, path), "itunes"), false, `portal ${path}: no invite, no banner`);
+  }
   for (const host of ["crm.evoadmissions.com", "localhost:3000", "app.evoadmissions.com.evil.example", null]) {
-    const metadata = await layout(host).generateMetadata();
-    assert.equal(Object.hasOwn(metadata, "itunes"), false, `${host}: staff and unknown hosts keep the old markup`);
-    assert.deepEqual(metadata.title, { default: "EVO Admissions CRM", template: "%s | EVO Admissions CRM" });
+    for (const path of ["/login", `/apply?invite=${INVITE_PARAM}`, null]) {
+      const result = await metadata(host, path);
+      assert.equal(Object.hasOwn(result, "itunes"), false, `${host} ${path}: staff and unknown hosts keep the old markup`);
+      assert.deepEqual(result.title, { default: "EVO Admissions CRM", template: "%s | EVO Admissions CRM" });
+    }
   }
 });
 
@@ -122,11 +149,8 @@ test("no other page or layout sets the banner: it is not duplicated and no custo
 
 // --- Значок и ссылка ----------------------------------------------------------------------------------------------
 
-const imageStub = ({ src, ...props }) => createElement("img", { ...props, src: src.src });
 const badge = () => compile("src/components/AppStoreBadge.tsx", (id) => {
-  if (id === "next/image") return { default: imageStub };
-  if (id.endsWith("download-on-the-app-store-black-ru.svg")) return { default: { src: "/media/black-ru.svg", width: 120, height: 40 } };
-  if (id.endsWith("download-on-the-app-store-white-ru.svg")) return { default: { src: "/media/white-ru.svg", width: 120, height: 40 } };
+  if (id.endsWith(BADGE_FILE)) return { default: { src: "/media/black-ru.svg", width: 120, height: 40 } };
   return undefined;
 }).AppStoreBadge;
 
@@ -141,67 +165,61 @@ test("the badge links to the exact App Store address in a new tab with noopener,
   for (const locale of ["ru", "ky", "en"]) {
     const html = renderToStaticMarkup(createElement(AppStoreBadge, { locale }));
     const [link] = tag(html, "a");
-    assert.equal(link.href, "https://apps.apple.com/app/id6832879886");
+    assert.equal(link.href, "https://apps.apple.com/kg/app/id6832879886");
     assert.equal(link.target, "_blank");
     assert.ok(link.rel.split(" ").includes("noopener"), `${locale}: rel has noopener`);
     assert.ok(link.rel.split(" ").includes("noreferrer"), `${locale}: rel has noreferrer`);
     // Имя ссылки — готовая строка словаря; `en` кабинета читается как русский.
     assert.equal(link["aria-label"], portalI18n.getPortalStrings("appStore", locale).linkLabel);
     assert.equal(link["data-testid"], "app-store-link");
-    // Картинки — украшение: имя даёт ссылка, диктор не читает значок второй раз.
-    assert.ok(tag(html, "img").every((image) => image.alt === ""), `${locale}: images are decorative`);
+    // Картинка — украшение: имя даёт ссылка, диктор не читает значок второй раз.
+    assert.ok(tag(html, "img").every((image) => image.alt === ""), `${locale}: the image is decorative`);
   }
-  const ru = portalI18n.getPortalStrings("appStore", "ru").linkLabel;
-  assert.ok(ru.startsWith("Загрузите в App Store"), "the name starts with the words on the badge (WCAG 2.5.3)");
-  assert.match(ru, /\(в новой вкладке\)$/u);
-  assert.match(portalI18n.getPortalStrings("appStore", "ky").linkLabel, /^App Store: .*\(жаңы өтмөктө\)$/u);
+  // Имя начинается словами со значка («Загрузите в App Store») на обоих языках: видимый текст входит в имя (WCAG 2.5.3).
+  assert.equal(portalI18n.getPortalStrings("appStore", "ru").linkLabel, "Загрузите в App Store: приложение EVO для iPhone (в новой вкладке)");
+  assert.equal(portalI18n.getPortalStrings("appStore", "ky").linkLabel, "Загрузите в App Store: iPhone үчүн EVO колдонмосун жүктөп алуу (жаңы өтмөктө)");
   assert.equal(portalI18n.getPortalStrings("appStore", "en"), portalI18n.PORTAL_DICTIONARIES.appStore.ru);
 });
 
-test("the badge art is the Apple files as they are: Russian for ru, ky and en, black always, white only for the dark theme", () => {
+test("one black Apple badge in every language and theme, drawn by a plain <img> of fixed size, with nothing that changes it", () => {
   const AppStoreBadge = badge();
   for (const locale of ["ru", "ky", "en"]) {
-    const login = tag(renderToStaticMarkup(createElement(AppStoreBadge, { locale })), "img");
-    assert.deepEqual(login.map((image) => image.src), ["/media/black-ru.svg"], `${locale}: the sign-in page is light only, so one black badge`);
-    const cabinet = tag(renderToStaticMarkup(createElement(AppStoreBadge, { locale, themed: true })), "img");
-    assert.deepEqual(cabinet.map((image) => image.src), ["/media/black-ru.svg", "/media/white-ru.svg"]);
-    assert.match(cabinet[0].class, /\bevo-appstore-art-light\b/u);
-    assert.match(cabinet[1].class, /\bevo-appstore-art-dark\b/u);
-    for (const image of cabinet) {
-      // 44 px не меньше 40 px, которые требует Apple, и равно размеру касания; ширина по пропорциям файла. Размер задан в
-      // самом компоненте: ни одна таблица стилей его не изменит.
-      assert.equal(image.style, "height:44px;width:auto");
-    }
+    const images = tag(renderToStaticMarkup(createElement(AppStoreBadge, { locale })), "img");
+    assert.equal(images.length, 1, `${locale}: one badge per layout (Apple)`);
+    assert.equal(images[0].src, "/media/black-ru.svg", `${locale}: Russian art for ru, ky and en`);
+    // 44 px не меньше 40 px, которые требует Apple, и равно размеру касания; ширина по пропорциям файла. Размер задан в
+    // самом компоненте: ни одна таблица стилей его не изменит.
+    assert.equal(images[0].style, "height:44px;width:auto");
+    assert.deepEqual([images[0].width, images[0].height, images[0].loading, images[0].decoding], ["120", "40", "lazy", "async"]);
   }
   const source = read("src/components/AppStoreBadge.tsx");
-  assert.deepEqual([...source.matchAll(/public\/brand\/app-store\/([a-z-]+\.svg)"/gu)].map((match) => match[1]).sort(),
-    ["download-on-the-app-store-black-ru.svg", "download-on-the-app-store-white-ru.svg"]);
-  // Apple: значок нельзя менять, наклонять и оживлять. В разметке, в классах и в правилах portal.css нет ничего такого.
-  const markup = renderToStaticMarkup(createElement(AppStoreBadge, { locale: "ru", themed: true }));
+  // Серверный компонент без `next/image`: тот тянул чанк JS (около 31 КБ) и на вход сотрудников, где значка нет.
+  assert.doesNotMatch(code("src/components/AppStoreBadge.tsx"), /next\/image|["']use client["']/u);
+  assert.match(source, /\{\/\* eslint-disable-next-line @next\/next\/no-img-element -- [^*]+\*\/\}\n\s+<img\n/u);
+  assert.match(source, /src=\{blackBadge\.src\}/u);
+  assert.deepEqual([...source.matchAll(/public\/brand\/app-store\/([a-z-]+\.svg)"/gu)].map((match) => match[1]), [BADGE_FILE]);
+  assert.doesNotMatch(code("src/components/AppStoreBadge.tsx"), /themed|white|dark/u, "no dark-theme variant: the grey frame of the black badge holds it on a dark card");
+  // Apple: значок нельзя менять, наклонять и оживлять. В разметке нет ничего такого, а ни одна таблица стилей его не знает.
+  const markup = renderToStaticMarkup(createElement(AppStoreBadge, { locale: "ru" }));
   assert.deepEqual([...new Set([...markup.matchAll(/style="([^"]*)"/gu)].map((match) => match[1]))].sort(),
     ["display:inline-flex;flex-shrink:0;border-radius:8px", "height:44px;width:auto"], "geometry only");
-  assert.doesNotMatch(markup, /filter|opacity|rotate|transform|animat|shadow|transition/u);
-  const css = read("src/app/(portal)/portal.css");
-  const rules = [...css.matchAll(/(?:^|\n)((?::root\[data-theme="dark"\] )?\.evo-appstore[^{]*)\{([^}]*)\}/gu)];
-  assert.equal(rules.length, 3, "three small rules: the dark art is hidden by default, the theme swaps which one shows");
-  for (const [, selector, body] of rules) {
-    assert.deepEqual(body.match(/[a-z-]+(?=:)/gu), ["display"], `${selector.trim()} only switches display`);
+  assert.doesNotMatch(markup, /filter|opacity|rotate|transform|animat|shadow|transition|class=/u);
+  for (const css of ["src/app/(portal)/portal.css", "src/app/globals.css"]) {
+    assert.doesNotMatch(read(css), /evo-appstore|apple-badge|app-store-link/u, `${css}: no rule touches the badge`);
   }
-  assert.doesNotMatch(css.slice(css.indexOf("Значок — официальный файл Apple")), /\.evo-appstore[^{]*:(?:hover|active)/u);
 });
 
-test("the badge files are Apple's own artwork, byte for byte, with only vector paths inside and the source written down", () => {
-  for (const [name, sha256] of Object.entries(BADGES)) {
-    const bytes = readFileSync(join(ROOT, "public/brand/app-store", name));
-    assert.equal(createHash("sha256").update(bytes).digest("hex"), sha256, `${name} was changed or redrawn`);
-    const svg = bytes.toString("utf8");
-    assert.match(svg, /^<svg id="livetype" xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="119\.66407" height="40" viewBox="0 0 119\.66407 40">/u);
-    assert.deepEqual([...new Set(svg.match(/<[a-zA-Z]+/gu))].sort(), ["<g", "<path", "<svg", "<title"], `${name}: vector paths only`);
-    assert.doesNotMatch(svg, /script|href|url\(|on[a-z]+=|javascript:/iu);
-    assert.match(svg, new RegExp(`Download_on_the_App_Store_Badge_(?:RU|US-UK)_RGB_(?:blk|wht)`, "u"));
-  }
+test("the badge file is Apple's own artwork, byte for byte, the only one in the repository, with the source written down", () => {
+  assert.deepEqual(readdirSync(join(ROOT, "public/brand/app-store")).sort(), [BADGE_FILE, "README.md"].sort(), "no unused or redrawn variants");
+  const bytes = readFileSync(join(ROOT, "public/brand/app-store", BADGE_FILE));
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), BADGE_SHA256, `${BADGE_FILE} was changed or redrawn`);
+  const svg = bytes.toString("utf8");
+  assert.match(svg, /^<svg id="livetype" xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="119\.66407" height="40" viewBox="0 0 119\.66407 40">/u);
+  assert.deepEqual([...new Set(svg.match(/<[a-zA-Z]+/gu))].sort(), ["<g", "<path", "<svg", "<title"], "vector paths only");
+  assert.doesNotMatch(svg, /script|href|url\(|on[a-z]+=|javascript:/iu);
+  assert.match(svg, /Download_on_the_App_Store_Badge_RU_RGB_blk/u);
   const note = read("public/brand/app-store/README.md");
-  assert.match(note, /toolbox\.marketingtools\.apple\.com\/api\/v2\/badges\/download-on-the-app-store/u);
+  assert.match(note, /toolbox\.marketingtools\.apple\.com\/api\/v2\/badges\/download-on-the-app-store\/black\/ru-ru/u);
   assert.match(note, /29\.11\.2026/u);
   assert.match(note, /developer\.apple\.com\/app-store\/marketing\/guidelines/u);
 });
@@ -222,16 +240,31 @@ test("the app-store strings exist in both portal languages, say nothing about An
       assert.equal(typeof value, "string", key);
       assert.notEqual(value.trim(), "", key);
       assert.doesNotMatch(value, /android|андроид/iu, `${key}: the Android app is not released`);
-      assert.doesNotMatch(value, /регистр|катталуу|каттал/iu, `${key}: the app is for people who already have an EVO account`);
       assert.doesNotMatch(value, /скоро|жакында|везде|всех стран|бесплатно/iu, `${key}: no promises`);
+      // Юридическая строка Apple говорит «зарегистрированные знаки»: приглашения «зарегистрироваться» ищем в остальных текстах.
+      if (key !== "credit") assert.doesNotMatch(value, /регистр|катталуу|каттал/iu, `${key}: the app is for people who already have an EVO account`);
     }
     assert.match(dictionary.heading, /iPhone/u);
-    // «Apple Inc.», «App Store» и тире связаны неразрывными пробелами: строка не рвётся посреди названия.
-    assert.match(dictionary.credit, /Apple\u00a0Inc\./u);
-    assert.match(dictionary.credit, /App\u00a0Store\u00a0— /u);
   }
   assert.equal(ru.heading, "Приложение EVO для iPhone");
   assert.equal(ru.hint, "Входите с логином и паролем кабинета.");
+});
+
+test("the Apple credit line names every Apple mark in the text and is pinned whole, with no-break spaces", () => {
+  const { ru, ky } = portalI18n.PORTAL_DICTIONARIES.appStore;
+  // «Apple Inc.», «App Store» и тире связаны неразрывными пробелами (U+00A0): строка не рвётся посреди названия.
+  assert.equal(ru.credit,
+    "Apple, логотип Apple и iPhone — товарные знаки Apple Inc., зарегистрированные в США и других странах. "
+    + "App Store — знак обслуживания Apple Inc., зарегистрированный в США и других странах.");
+  assert.equal(ky.credit,
+    "Apple, Apple логотиби жана iPhone — Apple Inc. товардык белгилери. App Store — Apple Inc. тейлөө белгиси.");
+  for (const credit of [ru.credit, ky.credit]) {
+    for (const mark of ["Apple", "iPhone", "App Store"]) assert.ok(credit.includes(mark), mark);
+    assert.equal((credit.match(/ /gu) ?? []).length, 5);
+  }
+  // Строка одна, в «Профиле»; на входе её нет (там нет юридических пометок, и она шумела бы).
+  assert.match(read("src/app/(portal)/portal/profile/page.tsx"), /<p className="pt-app-credit">\{appStoreStrings\.credit\}<\/p>/u);
+  assert.doesNotMatch(read("src/app/login/page.tsx"), /credit|товарные знаки/u);
 });
 
 test("Android is not mentioned anywhere this change touches", () => {
@@ -248,11 +281,12 @@ test("Android is not mentioned anywhere this change touches", () => {
 
 // --- Где стоит ----------------------------------------------------------------------------------------------------
 
-test("sign-in: one quiet row under the student form, outside the card, never for staff; the badge is the plain light one", () => {
+test("sign-in: one quiet row under the student form, outside the card, never for staff, whose markup stays exactly as before", () => {
   const login = read("src/app/login/page.tsx");
   assert.equal((login.match(/<AppStoreBadge\b/gu) ?? []).length, 1);
   assert.match(login, /\{audience !== "staff" && \(\n\s+<div className="relative z-10 flex w-full max-w-\[440px\] items-center justify-between gap-4">\n\s+<p className="min-w-0 text-sm leading-5 text-fg-2">\{appStore\.heading\}<\/p>\n\s+<AppStoreBadge locale=\{locale\} \/>/u);
-  assert.doesNotMatch(login, /<AppStoreBadge[^>]*themed/u, "the sign-in page is light only");
+  // Для сотрудников класс колонки прежний слово в слово; `flex-col` и промежуток есть только у строки под карточкой.
+  assert.match(login, /className=\{audience === "staff" \? "flex flex-1 items-center justify-center py-8 sm:py-12" : "flex flex-1 flex-col items-center justify-center gap-4 py-8 sm:py-12"\}/u);
   // Строка после карточки: ни одного значка внутри формы и до ссылки «Вход для сотрудников».
   assert.ok(login.indexOf("{audienceCopy.otherSignIn}") < login.indexOf("<AppStoreBadge"));
   assert.ok(login.indexOf("<LoginForm") < login.indexOf("<AppStoreBadge"));
@@ -261,7 +295,7 @@ test("sign-in: one quiet row under the student form, outside the card, never for
 test("cabinet: one card in the profile between Password and Privacy, with the credit line; no entry in the menu or on Home", () => {
   const page = read("src/app/(portal)/portal/profile/page.tsx");
   assert.equal((page.match(/<AppStoreBadge\b/gu) ?? []).length, 1);
-  assert.match(page, /<AppStoreBadge locale=\{locale\} themed \/>/u);
+  assert.match(page, /<AppStoreBadge locale=\{locale\} \/>/u);
   assert.match(page, /<ProfileIcon name="app" \/>\n\s+\{appStoreStrings\.heading\}/u);
   assert.match(page, /<p className="pt-app-credit">\{appStoreStrings\.credit\}<\/p>/u);
   const password = page.indexOf('aria-labelledby="portal-profile-password"');

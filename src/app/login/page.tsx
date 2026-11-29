@@ -197,7 +197,8 @@ export default async function LoginPage({
       <div className="relative flex flex-col overflow-hidden px-4 py-6 sm:px-6 lg:px-12">
         {/* Узор logobook (Pattern No. 1) в правом нижнем углу: для страницы входа он и сделан; под карточкой с текстом его не видно. */}
         <EvoIsometricField opacity={0.1} />
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 sm:py-12">
+        {/* Для сотрудников класс прежний слово в слово: колонка и промежуток нужны только строке приложения под карточкой. */}
+        <div className={audience === "staff" ? "flex flex-1 items-center justify-center py-8 sm:py-12" : "flex flex-1 flex-col items-center justify-center gap-4 py-8 sm:py-12"}>
         <div className="relative z-10 w-full max-w-[440px] rounded-card border border-border bg-surface p-6 sm:p-9">
           <h1 id="login-title" className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-[32px]">
             {copy.title}

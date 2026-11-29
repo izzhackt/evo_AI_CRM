@@ -568,8 +568,9 @@ const appStoreRu = {
   // Имя ссылки начинается словами со значка («Загрузите в App Store»): видимый текст входит в имя (WCAG 2.5.3). Ссылка
   // открывается в новой вкладке, как остальные внешние ссылки кабинета.
   linkLabel: "Загрузите в App Store: приложение EVO для iPhone (в новой вкладке)",
-  // Строка Apple об авторских правах (правила значка: один раз на сайт, там, где стоят юридические пометки): в «Профиле».
-  credit: "Apple и логотип Apple — товарные знаки Apple Inc. App Store — знак обслуживания Apple Inc.",
+  // Строка Apple об авторских правах (правила значка: один раз на сайт, там, где стоят юридические пометки): в «Профиле», на входе её нет.
+  // Называет все знаки Apple в тексте: Apple, логотип, iPhone и App Store. Неразрывные пробелы: «Apple Inc.», «App Store» и тире не рвутся.
+  credit: "Apple, логотип Apple и iPhone — товарные знаки Apple Inc., зарегистрированные в США и других странах. App Store — знак обслуживания Apple Inc., зарегистрированный в США и других странах.",
 } as const;
 
 type AppStoreKey = keyof typeof appStoreRu;
@@ -577,8 +578,9 @@ type AppStoreKey = keyof typeof appStoreRu;
 const appStoreKy: Readonly<Record<AppStoreKey, string>> = {
   heading: "iPhone үчүн EVO колдонмосу", // KY: needs native proofreading (в credit — термины закона: товардык белги, тейлөө белгиси)
   hint: "Кабинеттеги логин жана сырсөз менен кириңиз.",
-  linkLabel: "App Store: iPhone үчүн EVO колдонмосун жүктөп алуу (жаңы өтмөктө)",
-  credit: "Apple жана Apple логотиби — Apple Inc. товардык белгилери. App Store — Apple Inc. тейлөө белгиси.",
+  // Как и русское имя, начинается словами со значка (значок русский и для кыргызского): видимый текст входит в имя.
+  linkLabel: "Загрузите в App Store: iPhone үчүн EVO колдонмосун жүктөп алуу (жаңы өтмөктө)",
+  credit: "Apple, Apple логотиби жана iPhone — Apple Inc. товардык белгилери. App Store — Apple Inc. тейлөө белгиси.",
 };
 
 /**

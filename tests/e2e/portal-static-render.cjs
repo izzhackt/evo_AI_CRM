@@ -1195,8 +1195,7 @@ const surfaces = [
     ),
   },
   // «Профиль → Приложение EVO для iPhone» (29.11.2026): карточка с официальным значком App Store и строкой Apple об авторских
-  // правах, на русском и на кыргызском. Чёрный значок светлой темы и белый тёмной переключает portal.css по <html data-theme>:
-  // спека гоняет обе темы.
+  // правах, на русском и на кыргызском. Значок один, чёрный с серой рамкой, в обеих темах: спека гоняет обе.
   {
     name: "profile-app-store",
     html: renderSurface(
@@ -1223,7 +1222,7 @@ const surfaces = [
                 "div",
                 { className: "pt-app-row" },
                 createElement("p", { className: "pt-profile-hint" }, strings.hint),
-                createElement(AppStoreBadge, { locale, themed: true }),
+                createElement(AppStoreBadge, { locale }),
               ),
               createElement("p", { className: "pt-app-credit" }, strings.credit),
             );

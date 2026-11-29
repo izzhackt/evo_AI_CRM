@@ -270,7 +270,7 @@ export default async function ProfilePage() {
               </h2>
               <div className="pt-app-row">
                 <p className="pt-profile-hint">{appStoreStrings.hint}</p>
-                <AppStoreBadge locale={locale} themed />
+                <AppStoreBadge locale={locale} />
               </div>
               <p className="pt-app-credit">{appStoreStrings.credit}</p>
             </section>

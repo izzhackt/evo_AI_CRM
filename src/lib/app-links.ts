@@ -1,6 +1,6 @@
 /**
  * Universal links (iOS) and App Links (Android) for the student app
- * «EVO admissions». Spec and verification: docs/mobile/APP_LINKS.md.
+ * «EVO Admissions». Spec and verification: docs/mobile/APP_LINKS.md.
  * Everything here is PUBLIC (Team ID, bundle id, certificate fingerprints).
  */
 

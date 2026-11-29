@@ -11,7 +11,7 @@ name: Ссылка регистрации с неверным токеном
       id: login-input
     timeout: 120000
 - openLink: evoadmissions://apply?invite=not-a-real-token
-# iOS спрашивает «Open in EVO admissions?» для своей схемы; на Android вопроса нет.
+# iOS спрашивает «Open in EVO Admissions?» для своей схемы; на Android вопроса нет.
 - runFlow:
     when:
       visible: "Open"

@@ -1,6 +1,6 @@
 {
-  "ios": "ce95ec0be4d7e40741ef650fc6df42c890882c0a",
-  "android": "009631b2b9a69dfccc15812028ec192c7b6ef87f",
-  "builtAt": "2026-11-25",
-  "note": "Отпечатки Expo (runtimeVersion) сборки 2.1.0 (6), которая стоит у студентов; значения совпали с main 4e7a17ea3. EAS Update доходит только до сборок с таким же отпечатком: менять замок только вместе с новой сборкой в магазинах. / Fingerprints (runtimeVersion) of the store build 2.1.0 (6) students have installed; the values matched main 4e7a17ea3. Change only together with a new store build. AGENTS.md, «Кабинет и приложение идут вместе»."
+  "ios": "7cb2028204fff0d86d6703394ff8447be1dd0938",
+  "android": "00979d204839ca5f118d1ac98457734e123fb642",
+  "builtAt": "2026-11-29",
+  "note": "Отпечатки Expo (runtimeVersion) сборки 2.1.0 (7) для магазина: имя «EVO Admissions» (решение владельца 29.11.2026) изменило нативный отпечаток; TestFlight 2.1.0 (6) с прежним ce95ec0b обновлений по воздуху больше не получит. / Fingerprints of the store build 2.1.0 (7): the app name «EVO Admissions» (owner, 2026-11-29) changed them; TestFlight 2.1.0 (6) keeps ce95ec0b and gets no more EAS Updates. Change only with a new store build."
 }

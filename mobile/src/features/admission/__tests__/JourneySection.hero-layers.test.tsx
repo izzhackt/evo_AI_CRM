@@ -6,6 +6,7 @@
 // Нативного дерева в Jest нет, поэтому тест держит свойство, от которого зависит исправление: состав и порядок прямых видов
 // шапки не зависят от того, есть ли фото, и фото и «©» никогда не стоят среди них.
 import { fireEvent, screen, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { selectCountryTimeline } from "@web/lib/portal/country-timeline";
 
 import { JourneySection } from "@/features/admission/JourneySection";
@@ -72,5 +73,11 @@ describe("слои шапки: состав и порядок не завися�
     // кнопки лежат в содержимом, которое стоит над обоими слоями
     expect(within(screen.getByTestId("hero-content")).getByTestId("change-country")).toBeTruthy();
     expect(within(screen.getByTestId("hero-content")).getByTestId("journey-fold")).toBeTruthy();
+    // содержимое - настоящий вид (`collapsable={false}`): его дети лежат внутри него, а не поднимаются в шапку к пятнам и фото
+    expect(screen.getByTestId("hero-content").props.collapsable).toBe(false);
+    // оба слоя растянуты на всю шапку (absoluteFill), иначе пятна и фото перестали бы её закрывать
+    for (const id of ["hero-wash-layer", "hero-photo-layer"]) {
+      expect(StyleSheet.flatten(screen.getByTestId(id).props.style)).toMatchObject({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 });
+    }
   });
 });

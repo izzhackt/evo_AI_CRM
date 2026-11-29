@@ -1,22 +1,28 @@
 import { SkeletonBlock } from "@/components/ui";
 
 /**
- * Пока читается хаб: заготовки по форме хаба v2 (холст владельца 27.11.2026) в той же колонке 720 px — шапка, карточка
- * «Что поручить?» и панель строк агентов.
+ * Пока читается хаб: заготовки по форме старта хаба C (выбор владельца 29.11.2026) — тихая строка итогов сверху, по центру
+ * заголовок, ряд плиток агентов и поле поручения. Заголовок страницы для читалки — «ИИ-агенты» (как у вкладки браузера):
+ * что откроется — старт или «Все агенты», — заготовка не знает.
  */
 export default function Loading() {
   return (
-    <main data-testid="v3-ai-agents-loading" className="mx-auto w-full max-w-[48rem] px-4 py-8 sm:px-6">
-      <div className="flex items-center justify-between gap-6">
-        <div className="flex min-w-0 items-center">
-          <h1 className="t-page-title text-fg">ИИ-агенты</h1>
-        </div>
+    <main
+      data-testid="v3-ai-agents-loading"
+      aria-busy="true"
+      className="@container flex min-h-[calc(100svh-var(--shell-top,0px)-var(--shell-tabbar,0px)-var(--shell-safe-bottom,0px))] w-full flex-col px-4 pt-3.5 pb-2 @2xl:px-8 @2xl:pt-6 @2xl:pb-6"
+    >
+      <h1 className="t-page-title sr-only">ИИ-агенты</h1>
+      <div className="flex justify-center @2xl:min-h-11 @2xl:items-center @2xl:justify-end">
+        <SkeletonBlock className="h-4 w-60" />
       </div>
-      <div className="mt-4 grid gap-6" aria-busy="true">
-        <SkeletonBlock className="h-36 rounded-[20px]" />
-        <div className="grid gap-3">
-          <SkeletonBlock className="h-6 w-24" />
-          <SkeletonBlock className="h-72 rounded-[20px]" />
+      <div className="flex flex-1 flex-col items-center justify-center pt-6 pb-2 @2xl:pb-[8.5rem]">
+        <div className="flex w-full max-w-[49rem] flex-col items-center">
+          <SkeletonBlock className="h-8 w-72 max-w-full @2xl:h-10 @2xl:w-[26rem]" />
+          <div className="mt-6 flex gap-8 @2xl:mt-8 @2xl:gap-24">
+            {[0, 1, 2].map((index) => <SkeletonBlock key={index} className="size-12 rounded-2xl @2xl:size-[3.25rem]" />)}
+          </div>
+          <SkeletonBlock className="mt-10 h-[7.5rem] w-full rounded-[22px] @2xl:mt-12 @2xl:rounded-3xl" />
         </div>
       </div>
     </main>

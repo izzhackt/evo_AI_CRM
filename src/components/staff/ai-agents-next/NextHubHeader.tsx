@@ -1,41 +1,42 @@
 import Link from "next/link";
-import { ChevronRightIcon } from "lucide-react";
+import { EyeIcon } from "lucide-react";
+
+import { cn } from "@/lib/utils";
 
 /** Помощник Gemini в чате WhatsApp — не агент каталога, своя страница `/ai-agent`. */
 const GEMINI_HREF = "/ai-agent";
 const GEMINI = "Помощник в чате WhatsApp";
+/** Тихая ссылка: подчёркнута всегда (красного у ссылок нет), под курсором темнеет. */
+export const QUIET_LINK = "inline-flex min-h-11 items-center whitespace-nowrap underline decoration-fg-3 underline-offset-4 hover:text-fg hover:decoration-fg";
 
-/**
- * Тихая шапка хаба v2 (холст владельца 27.11.2026): «ИИ-агенты» слева, справа одна строка итогов за 7 дней по агентам роли и
- * ссылка на помощника в чате WhatsApp. На телефоне строка итогов уходит под заголовок, а ссылка — под список агентов.
- * Разметка шапки — как у `PageHeader` (`main > div > div > h1.t-page-title`): на неё опираются отступ и правила оболочки.
- */
-export function NextHubHeader({ week }: Readonly<{ week: string | null }>) {
+/** Ссылка на помощника в чате WhatsApp: в верхней строке на компьютере, внизу хаба на телефоне. */
+export function NextHubGemini({ className, testId }: Readonly<{ className?: string; testId: string }>) {
+  return <Link href={GEMINI_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>{GEMINI}</Link>;
+}
+
+/** Просмотр роли администратором: маленький нейтральный чип вместо плашки — кнопки действий отключены. */
+export function NextHubPreviewChip({ role }: Readonly<{ role: string | null }>) {
   return (
-    <div data-slot="page-header" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-0.5 @2xl:ps-[1.125rem] @2xl:pe-4">
-      <div className="flex min-w-0 items-center">
-        <h1 className="t-page-title text-fg">ИИ-агенты</h1>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4">
-        {week ? <p className="t-meta text-fg-3 tabular-nums" data-testid="v3-aia-week-line">{week}</p> : null}
-        <Link href={GEMINI_HREF} data-testid="v3-aia-gemini" className="hidden min-h-11 items-center t-caption text-fg underline underline-offset-4 @2xl:inline-flex">
-          {GEMINI}
-        </Link>
-      </div>
-    </div>
+    <p className="inline-flex min-h-8 max-w-full items-center gap-2 rounded-full border border-border ps-2.5 pe-3 t-caption text-fg-2" data-testid="v3-aia-preview">
+      <EyeIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      <span className="min-w-0">{role ? `Глазами роли «${role}»` : "Глазами роли"} · действия отключены</span>
+    </p>
   );
 }
 
-/** Та же ссылка на телефоне: строка с шевроном под списком агентов. */
-export function NextHubGeminiPhone() {
+/**
+ * Верхняя строка старта хаба C (холст владельца 29.11.2026): слева — чип просмотра роли (только в просмотре), справа — итоги
+ * за 7 дней по агентам роли и помощник в чате WhatsApp. Своего заголовка у строки нет: единственный h1 — «Что поручить
+ * агентам?» по центру. На телефоне чип и итоги — по центру одна под другой, помощник уходит в ссылки внизу.
+ */
+export function NextHubHeader({ week, preview, previewRole }: Readonly<{ week: string | null; preview: boolean; previewRole: string | null }>) {
   return (
-    <Link
-      href={GEMINI_HREF}
-      data-testid="v3-aia-gemini-phone"
-      className="flex min-h-12 items-center justify-between gap-2 ps-1 pe-3 t-label text-fg-2 hover:text-fg @2xl:hidden"
-    >
-      {GEMINI}
-      <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-    </Link>
+    <div className="flex flex-col items-center gap-2 @2xl:min-h-11 @2xl:flex-row @2xl:flex-wrap @2xl:justify-between @2xl:gap-x-6">
+      {preview ? <NextHubPreviewChip role={previewRole} /> : null}
+      <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-5 @2xl:ms-auto">
+        {week ? <p className="text-center t-meta text-fg-3 tabular-nums" data-testid="v3-aia-week-line">{week}</p> : null}
+        <NextHubGemini testId="v3-aia-gemini" className="hidden t-caption text-fg @2xl:inline-flex" />
+      </div>
+    </div>
   );
 }

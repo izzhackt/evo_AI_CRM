@@ -8,8 +8,8 @@ import {
 import type { NextAgentsHasDefault } from "./agent-defaults";
 
 /**
- * Модель хаба «ИИ-агенты» v2 (холст владельца «тихая шапка», 27.11.2026): из прочитанного списка агентов роли — строки,
- * строка «правил пока нет», варианты поля «Что поручить?» и островок. Чистые функции, без React; слова — из словарей раздела.
+ * Модель хаба «ИИ-агенты» (вид v2, 27.11.2026; с 29.11.2026 его строки — вид «Все агенты» хаба C): из прочитанного списка
+ * агентов роли — строки, строка «правил пока нет» и «N ждут решения». Чистые функции, без React; слова — из словарей раздела.
  */
 export type HubRunning = Readonly<Partial<Record<AiAgentKey, Readonly<{ triggerKind: AiAgentTriggerKind; startedAt: string }>>>>;
 /** Значок плитки: пузырь чата — продажи, стрелка роста — аналитика, две буквы страны — куратор. */
@@ -33,13 +33,10 @@ export type HubRow = Readonly<{
   tail: string | null;
   waiting: number;
 }>;
-export type HubOption = Readonly<{ key: AiAgentKey; title: string; glyph: HubGlyph }>;
 export type HubModel = Readonly<{
   rows: readonly HubRow[];
   /** Агенты без правил — одной строкой; `href` — «Написать правила» (только администратору). */
   rules: Readonly<{ label: string; count: number; href: string | null }> | null;
-  /** Кому можно поручить из поля: агенты роли, готовые к запуску. */
-  options: readonly HubOption[];
   /** «N ждут решения»: куда ведёт «Разобрать» — к агенту, у которого их больше всего. */
   waiting: Readonly<{ total: number; href: string }> | null;
 }>;
@@ -75,7 +72,7 @@ const LAST = {
   interrupted: { tone: "neutral", icon: null, line: "прерван" },
 } as const;
 
-function rowWords(agent: AiAgentListItem, now: string, running: HubRunning): Pick<HubRow, "status" | "line" | "tail"> {
+export function rowWords(agent: AiAgentListItem, now: string, running: HubRunning): Pick<HubRow, "status" | "line" | "tail"> {
   const { stats } = agent;
   if (stats.runsRunning > 0) {
     const run = running[agent.key];
@@ -111,18 +108,19 @@ function rowWords(agent: AiAgentListItem, now: string, running: HubRunning): Pic
 /** У кого больше ждут решения — выше; дальше порядок каталога. */
 const byAttention = (a: AiAgentListItem, b: AiAgentListItem) => b.stats.draftsPending - a.stats.draftsPending || a.sortOrder - b.sortOrder;
 
-export function hubModel(input: Readonly<{
-  list: AiAgentsListResult;
-  running: HubRunning;
-  runtimeConfigured: boolean;
-  preview: boolean;
-  hasDefault: NextAgentsHasDefault;
-}>): HubModel {
+export type HubInput = Readonly<{ list: AiAgentsListResult; running: HubRunning; runtimeConfigured: boolean; preview: boolean; hasDefault: NextAgentsHasDefault }>;
+
+/** Правила у агента есть: свои или по умолчанию из каталога. */
+export const hubHasRules = (agent: AiAgentListItem, hasDefault: NextAgentsHasDefault): boolean => agent.hasInstructionsOverride || hasDefault[agent.key];
+/** Сам агент берёт поручение: включён и синхронизирован; Директору — только администратор (ключ Claude и правила — отдельно). */
+export const hubAgentUsable = (agent: AiAgentListItem, isAdmin: boolean): boolean =>
+  agent.enabled && aiAgentIsRunnable(agent.sync) && !(agent.key === "director" && !isAdmin);
+
+export function hubModel(input: HubInput): HubModel {
   const { list, running, runtimeConfigured, preview, hasDefault } = input;
-  const hasRules = (agent: AiAgentListItem) => agent.hasInstructionsOverride || hasDefault[agent.key];
+  const hasRules = (agent: AiAgentListItem) => hubHasRules(agent, hasDefault);
   // Готов принять поручение: ключ Claude задан, правила есть, агент включён и синхронизирован; Директору — только администратор.
-  const ready = (agent: AiAgentListItem) => runtimeConfigured && hasRules(agent) && agent.enabled && aiAgentIsRunnable(agent.sync)
-    && !(agent.key === "director" && !list.isAdmin);
+  const ready = (agent: AiAgentListItem) => runtimeConfigured && hasRules(agent) && hubAgentUsable(agent, list.isAdmin);
   const ruled = list.agents.filter(hasRules).sort(byAttention);
   const rows = ruled.map((agent): HubRow => {
     const words = rowWords(agent, list.now, running);
@@ -143,7 +141,6 @@ export function hubModel(input: Readonly<{
       count: bare.length,
       href: list.isAdmin && !preview ? aiAgentHref(bare[0].key, { tab: "instructions" }) : null,
     },
-    options: ruled.filter(ready).map((agent) => ({ key: agent.key, title: agent.title, glyph: hubGlyph(agent) })),
     waiting: list.summary.draftsPending > 0 && top ? { total: list.summary.draftsPending, href: aiAgentHref(top.key, { tab: "drafts" }) } : null,
   };
 }

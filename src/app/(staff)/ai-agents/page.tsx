@@ -8,18 +8,23 @@ import { nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { aiAgentsRuntimeAvailability, reconcileAiAgentRuns } from "@/lib/server/ai-agents/runtime";
 import { readAiAgents, readAiAgentsHubNow } from "@/lib/v3/ai-agents-source";
+import { roleTitle } from "@/lib/v3/wording";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "ИИ-агенты" };
 
+type Query = Record<string, string | string[] | undefined>;
+
 /**
- * «ИИ-агенты» (решение владельца 22.10.2026, docs/design/ai-agents/contract.md §D.3; вид v2 «тихая шапка» — холст владельца
- * 27.11.2026): поле «Что поручить?», список агентов одной панелью и тёмный островок «N ждут решения». Все сотрудники (право
- * ai.agent.use), но каждый видит только агентов своей роли: список фильтрует `readAiAgents` (правило владельца 27.11.2026).
- * Чтения — RPC сотрудника, сверка запусков — через рантайм (не бросает). Просмотр роли видит то же, что роль, и ничего не меняет.
- * Каталог текстов агентов остаётся на сервере: новому виду уходит только «есть ли инструкция» (`nextAgentsHasDefault`).
+ * «ИИ-агенты» (решение владельца 22.10.2026, docs/design/ai-agents/contract.md §D.3; хаб C «Старт как ChatGPT» — выбор
+ * владельца 29.11.2026): старт «Что поручить агентам?» — плитки агентов, поле поручения, «N ждут решения»; `?view=all` —
+ * «Все агенты и их работа» (строки агентов вида v2). Все сотрудники (право ai.agent.use), но каждый видит только агентов своей
+ * роли: список фильтрует `readAiAgents` (правило владельца 27.11.2026). Чтения — RPC сотрудника, сверка запусков — через
+ * рантайм (не бросает). Просмотр роли видит то же, что роль, и ничего не меняет. Каталог текстов агентов остаётся на сервере:
+ * новому виду уходит только «есть ли инструкция» (`nextAgentsHasDefault`).
  */
-export default async function AiAgentsPage() {
+export default async function AiAgentsPage({ searchParams }: Readonly<{ searchParams: Promise<Query> }>) {
+  const { view } = await searchParams;
   const actor = await requireV3PageActor("/ai-agents");
   const preview = isStaffPreview(actor);
   const runtime = aiAgentsRuntimeAvailability();
@@ -29,15 +34,17 @@ export default async function AiAgentsPage() {
   }
   const list = await readAiAgents(actor);
   const now = list.status === "available" ? await readAiAgentsHubNow(actor, list.data) : null;
-  // Островок называет людей только инициалами: имена клиентов в браузер не уходят.
+  // «N ждут решения» называет людей только инициалами: имена клиентов в браузер не уходят.
   const faces = (now?.waitingTargets ?? []).map(personInitials).filter(Boolean);
   return (
     <NextAgentsViewLazy
       read={list}
+      view={view === "all" ? "all" : "start"}
       running={now?.running ?? {}}
       faces={faces}
       runtimeConfigured={runtime.configured}
       preview={preview}
+      previewRole={preview ? roleTitle(actor.presentationRole) : null}
       hasDefault={nextAgentsHasDefault()}
     />
   );

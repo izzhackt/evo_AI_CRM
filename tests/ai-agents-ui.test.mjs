@@ -599,17 +599,18 @@ test("вкладки «Поручить», «Запуски», «Чернови�
   const auto = body(bodyProps({ tab: "command", detail: { ...DETAIL, autoSend: true } }));
   assert.match(auto, /Авто вкл<\/span> · агент отправляет клиентам сам/u);
   assert.doesNotMatch(auto, /data-testid="v3-aia-direct"/u, "при включённом «Авто» выбирать «Без черновика» нечего");
-  // «Мои разговоры»: колонка со ссылкой на «Запуски» и пустым словом; «Поручить» — рабочая область окна
-  assert.match(command, /<nav aria-label="Мои разговоры с агентом"[^>]*data-testid="v3-aia-conversations"/u);
-  assert.match(command, /Здесь появятся ваши разговоры с агентом\./u);
-  assert.match(command, /href="\/ai-agents\/director\?tab=runs"[^>]*>Вся история работы|data-testid="v3-aia-all-runs" href="\/ai-agents\/director\?tab=runs"/u);
-  assert.match(command, /data-aia-workspace/u);
+  // Свои разговоры — в боковой панели чата (холст «Чат C v2»): «← ИИ-агенты», «Новый чат», пустое слово; «Чат» — на весь экран
+  assert.match(command, /<nav aria-label="Разговоры с агентом"[^>]*data-testid="v3-aia-sidebar"/u);
+  assert.match(command, /data-testid="v3-aia-conversations-empty">Здесь появятся ваши разговоры с агентом\./u);
+  assert.match(command, /data-testid="v3-aia-chat-back" href="\/ai-agents"/u, "выход из чата — на хаб");
+  assert.match(command, /aria-label="Ещё" data-testid="v3-aia-more"/u, "«Страница агента» — в меню «⋯»");
+  assert.match(command, /data-testid="v3-aia-workspace"/u);
   assert.doesNotMatch(command, /aria-label="Разделы агента/u, "на «Поручить» вкладки стоят в строке шапки страницы (`AgentChatShell`), второго ряда в содержимом нет");
   assert.match(body(bodyProps({ tab: "runs", runs: { status: "available", data: { runs: [], hasMore: false } } })), /<nav[^>]*aria-label="Разделы агента «Директор \/ Аналитик»"/u, "остальные вкладки — ряд над содержимым, как был");
   assert.match(command, /<h2[^>]*class="sr-only">Чат: Директор \/ Аналитик<\/h2>/u, "заголовок раздела остаётся для читалки");
   assert.doesNotMatch(command, /<h2[^>]*class="t-section text-fg">Поручить<\/h2>/u, "видимого «Поручить» над полем больше нет");
   assert.doesNotMatch(command, /Считает продажи, воронку и поступление/u, "строка роли — один раз, под заголовком страницы, а не ещё раз в пустом чате");
-  assert.match(command, /data-testid="v3-aia-new"[^>]*>[\s\S]*?Новый<\/button>/u, "«Новый разговор» — компактная кнопка, а не во всю ширину");
+  assert.match(command, /data-testid="v3-aia-new"[^>]*>[\s\S]*?Новый чат(?:<\/span>)?<\/button>/u, "«Новый чат» — над списком разговоров");
 
   const run = { id: "11111111-1111-4111-8111-111111111111", agentKey: "director", status: "failed", triggerKind: "schedule", startedAt: NOW, endedAt: null,
     durationSeconds: 8, promptPreview: null, summary: null, errorCode: "mcp_auth_failed", errorMessage: null, model: "claude-sonnet-5-5", agentVersion: 3,
@@ -904,11 +905,11 @@ test("«Поручить» при открытии на запуске: разм
 
   const active = command(resumeRun());
   assert.match(active, /data-testid="v3-aia-progress"/u, "работа идёт — сказано");
-  assert.match(active, /data-testid="v3-aia-working">Думает…/u, "инструмент не вызван — «Думает…»");
+  assert.match(active, /data-testid="v3-aia-working"><span class="sr-only">[^<]*работает: <\/span>Думает…/u, "инструмент не вызван — «Думает…»");
   assert.match(active, /Покажи студентов с просроченными документами/u, "видно, что поручили");
-  assert.match(active, /placeholder="Уточнение или следующий вопрос…"/u);
+  assert.match(active, /placeholder="Что ещё поручить\?"/u);
   assert.doesNotMatch(active, /<textarea[^>]*\sdisabled=""/u, "пока агент работает, следующее сообщение можно готовить");
-  assert.match(active, /<button[^>]*aria-label="Остановить агента"[^>]*data-testid="v3-aia-stop"/u, "круглая кнопка — «Остановить агента»");
+  assert.match(active, /<button[^>]*aria-label="Остановить"[^>]*data-testid="v3-aia-stop"/u, "круглая кнопка — графитовая «Остановить»");
   assert.doesNotMatch(active, /data-testid="v3-aia-send"/u);
   assert.doesNotMatch(active, /data-testid="v3-aia-direct"/u, "«Без черновика» задаётся при старте, не в начатом разговоре");
 
@@ -920,7 +921,7 @@ test("«Поручить» при открытии на запуске: разм
   assert.match(done, /data-testid="v3-aia-copy"/u, "под ответом есть «Скопировать»");
   assert.match(done, /data-testid="v3-aia-run-meta">1 мин 00 с · 0,11[^<]*\$<\/span>/u, "под последним ответом закончившегося запуска — длительность и расход из строки запуска");
   assert.doesNotMatch(done, /Разговор закончен/u);
-  assert.match(done, /data-testid="v3-aia-new"/u, "«Новый разговор» всегда в колонке разговоров");
+  assert.match(done, /data-testid="v3-aia-new"/u, "«Новый чат» всегда в панели разговоров");
   assert.doesNotMatch(done, /<textarea[^>]*\sdisabled=""/u, "после конца можно продолжить сообщением");
   assert.doesNotMatch(done, /data-testid="v3-aia-stop"/u);
   assert.match(done, /<button[^>]*aria-label="Отправить"[^>]*data-testid="v3-aia-send"/u);
@@ -941,30 +942,33 @@ test("«Поручить» при открытии на запуске: разм
   // Восстановления нет там, где писать нельзя, и когда разговора нет.
   const locked = body(bodyProps({ tab: "command", runtimeConfigured: false, resume: { runId: RESUME_RUN_ID, sendAuthority: false, run: resumeRun() }, conversations: [resumeRun()] }));
   assert.doesNotMatch(locked, /v3-aia-progress|Покажи студентов с просроченными/u);
-  assert.doesNotMatch(locked, /v3-aia-conversations|v3-aia-new/u, "заперто — списка разговоров и поля нет, только объяснение");
-  assert.match(locked, /<a aria-label="[^"]+ — к разделам агента"[^>]*data-testid="v3-aia-back" href="\/ai-agents\/director\?tab=overview"/u, "на телефоне шапки страницы нет: у запертого состояния остаётся выход к разделам агента, с именем агента (13.11.2026)");
+  assert.doesNotMatch(locked, /data-testid="v3-aia-conversations"|data-testid="v3-aia-new"|data-testid="v3-aia-input"/u, "заперто — списка разговоров и поля нет, только объяснение");
+  assert.match(locked, /data-testid="v3-aia-chat-back" href="\/ai-agents"/u, "у запертого чата есть выход: «← ИИ-агенты» в панели");
+  assert.match(locked, /aria-label="Ещё" data-testid="v3-aia-more"/u, "и «Страница агента» в меню «⋯»");
   const fresh = body(bodyProps({ tab: "command" }));
   assert.doesNotMatch(fresh, /v3-aia-progress/u);
   assert.match(fresh, /placeholder="Что поручить\?"/u);
 });
 
-test("«Мои разговоры»: список из своих запусков, выбранный отмечен, слова состояния и расход", async () => {
+test("свои разговоры: по дням «Сегодня» · «Вчера» · «Ранее», одна строка, открытый отмечен, слово — только у идущего и ошибки", async () => {
   const { body } = await views();
   const mine = [
     resumeRun({ id: "aaaaaaaa-1111-4111-8111-111111111111", status: "failed", startedAt: "2026-10-21T12:05:00.000Z", promptPreview: "Старое поручение", costCents: 0 }),
     resumeRun({ id: RESUME_RUN_ID, status: "running", startedAt: "2026-10-22T10:20:00.000Z", costCents: 11 }),
     resumeRun({ id: "bbbbbbbb-1111-4111-8111-111111111111", status: "completed", startedAt: "2026-10-22T08:05:00.000Z", promptPreview: "Закончено", costCents: 250 }),
+    resumeRun({ id: "cccccccc-1111-4111-8111-111111111111", status: "completed", startedAt: "2026-10-12T08:05:00.000Z", promptPreview: "Давнее", costCents: 0 }),
   ];
   const html = body(bodyProps({ tab: "command", conversations: mine, resume: { runId: RESUME_RUN_ID, sendAuthority: false, run: mine[1] } }));
-  const list = html.slice(html.indexOf('data-testid="v3-aia-conversations"'));
-  assert.equal((list.match(/data-testid="v3-aia-conversation-item"/gu) ?? []).length, 3);
-  assert.ok(list.indexOf("Покажи студентов") < list.indexOf("Закончено") && list.indexOf("Закончено") < list.indexOf("Старое поручение"), "новые выше");
-  assert.match(list, /aria-current="true"[^>]*data-testid="v3-aia-conversation-item"[^>]*>[\s\S]*?Покажи студентов с просроченными документами/u, "открытый разговор отмечен");
-  assert.equal((list.match(/aria-current="true"/gu) ?? []).length, 1);
-  assert.match(list, /Сегодня 16:20[\s\S]*?v3-aia-working-dot[\s\S]*?Идёт[\s\S]*?0,11/u, "время (Бишкек), «Идёт» с точкой, расход");
-  assert.match(list, /Вчера 18:05[\s\S]*?text-danger[^>]*>[\s\S]*?Ошибка/u, "ошибка — красным и словом");
-  assert.doesNotMatch(list.slice(list.indexOf("Закончено"), list.indexOf("Старое поручение")), /Готово|Идёт|Ошибка/u, "обычный «Готово» не подписывается");
-  assert.match(html, /<span class="tabular-nums text-fg-3">3<\/span>/u, "в узкой шапке у «Разговоры» — число");
+  const list = html.slice(html.indexOf('data-testid="v3-aia-conversations"'), html.indexOf("</nav>"));
+  assert.equal((list.match(/data-testid="v3-aia-conversation-item"/gu) ?? []).length, 4);
+  assert.deepEqual([...list.matchAll(/<h2[^>]*>([^<]+)<\/h2>/gu)].map((match) => match[1]), ["Сегодня", "Вчера", "Ранее"], "группы по дню начала (Бишкек)");
+  assert.ok(list.indexOf("Покажи студентов") < list.indexOf("Закончено") && list.indexOf("Закончено") < list.indexOf("Старое поручение") && list.indexOf("Старое поручение") < list.indexOf("Давнее"), "новые выше");
+  assert.match(list, /<a href="\/ai-agents\/director\?run=[^"]+" aria-current="page"[^>]*data-testid="v3-aia-conversation-item"[^>]*>[\s\S]*?Покажи студентов с просроченными документами/u, "открытый разговор отмечен, строка — ссылка ?run=");
+  assert.equal((list.match(/aria-current="page"/gu) ?? []).length, 1);
+  assert.match(list, /v3-aia-working-dot[\s\S]*?идёт/u, "идущий — «идёт» с точкой");
+  assert.match(list, /text-danger[^>]*>[\s\S]*?ошибка/u, "ошибка — красным и словом");
+  assert.doesNotMatch(list.slice(list.indexOf("Закончено"), list.indexOf("Старое поручение")), /Готово|идёт|ошибка/u, "обычный «Готово» не подписывается");
+  assert.doesNotMatch(list, /0,11|2,50|Сегодня 16:20/u, "в строке одна линия — без времени и расхода");
 });
 
 test("первый клик: кнопки синхронизации заперты, пока страница не гидратирована, и не теряют нажатие молча", async () => {
@@ -1167,14 +1171,14 @@ test("браузер: перезагрузка во время поручени�
     ]);
     await page.evaluate(() => window.__release());
     await page.waitForSelector("[data-testid=v3-aia-progress]");
-    await page.waitForFunction(() => document.querySelector("[data-testid=v3-aia-working]")?.textContent?.startsWith("Сейчас: смотрит задачи"), null, { timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector("[data-testid=v3-aia-working]")?.textContent?.endsWith("Смотрит задачи…"), null, { timeout: 8000 });
     await page.waitForFunction(() => document.querySelector("[data-testid=v3-aia-console]").innerText.includes("Итог: у троих"), null, { timeout: 8000 });
     // Итог уже пришёл, а последний опрос (`done`) ещё нет: статус «Готово» — значит, строка хода уже снята.
     assert.equal(await page.evaluate(() => window.__fake.calls.filter((name) => name === "poll").length), 3, "четвёртый опрос ещё не прошёл");
     assert.equal(await page.locator("[data-testid=v3-aia-progress]").count(), 0, "работа закончилась — строка хода снята, не ждёт последнего опроса");
     await page.waitForFunction(() => window.__fake.calls.filter((name) => name === "poll").length >= 4, null, { timeout: 8000 });
     const done = await consoleText(page);
-    assert.doesNotMatch(done, /Думает…|Сейчас:/u);
+    assert.doesNotMatch(done, /Думает…|Смотрит задачи…/u);
     assert.equal(await page.locator("[data-testid=v3-aia-tool-row]").count(), 1, "вызов инструмента из хроники Claude показан");
     assert.equal(await page.locator("[data-testid=v3-aia-steps]").count(), 1, "вызовы свёрнуты в один блок «Ход работы»");
     assert.match(await page.locator("[data-testid=v3-aia-steps] > summary").innerText(), /^Ход работы · 1 шаг/u);
@@ -1254,18 +1258,18 @@ test("браузер: пример кладёт текст в поле и не �
     await page.waitForSelector("[data-testid=v3-aia-stop]");
     assert.deepEqual(await page.evaluate(() => window.__fake.sent.map((one) => [one.name, one.text, one.authority, one.runId])), [["start", "первая строка\nвторая", "0", null]]);
     assert.equal(await page.inputValue("[data-testid=v3-aia-input]"), "", "после отправки поле пусто");
-    assert.equal(await page.getAttribute("[data-testid=v3-aia-stop]", "aria-label"), "Остановить агента");
+    assert.equal(await page.getAttribute("[data-testid=v3-aia-stop]", "aria-label"), "Остановить");
     assert.equal(await page.isEnabled("[data-testid=v3-aia-input]"), true, "поле доступно: следующее сообщение можно готовить");
-    assert.equal(await page.getAttribute("[data-testid=v3-aia-input]", "placeholder"), "Уточнение или следующий вопрос…");
+    assert.equal(await page.getAttribute("[data-testid=v3-aia-input]", "placeholder"), "Что ещё поручить?");
 
     // Разговор появился в списке сразу — «Идёт», адрес стал ?run=…
-    await page.waitForFunction(() => document.querySelector("[data-testid=v3-aia-working]")?.textContent === "Сейчас: ищет клиента", null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector("[data-testid=v3-aia-working]")?.textContent?.endsWith("Ищет клиента…"), null, { timeout: 5000 });
     const item = page.locator("[data-testid=v3-aia-conversation-item]");
     assert.equal(await item.count(), 1);
-    assert.match(await item.innerText(), /первая строка\s+вторая[\s\S]*Идёт/u);
-    assert.equal(await item.getAttribute("aria-current"), "true");
+    assert.match(await item.innerText(), /первая строка\s+вторая[\s\S]*идёт/u);
+    assert.equal(await item.getAttribute("aria-current"), "page");
     assert.equal(new URL(page.url()).search, `?run=${NEW_RUN_ID}`);
-    assert.match(await page.locator("[data-testid=v3-aia-steps] > summary").innerText(), /^Ход работы · шаг 1 · ищет клиента…/u);
+    assert.equal(await page.locator("[data-testid=v3-aia-steps]").count(), 0, "пока агент работает, ход — одна строка внизу: второй строки «Ход работы · шаг 1 · ищет клиента…» нет");
     assert.match(await page.locator("[data-testid=v3-aia-progress]").innerText(), /· 0:0\d/u, "время хода идёт");
 
     // Пока агент работает, Enter ничего не отправляет и не вставляет строку.
@@ -1320,19 +1324,22 @@ test("браузер: выбор разговора в списке и лист 
     await page.evaluate(({ id }) => {
       window.__fake.pollScript = [{ ok: true, poll: { run: { id, status: "completed", sendAuthority: false, startedAt: "2026-10-21T12:05:00.000Z", endedAt: "2026-10-21T12:06:00.000Z", durationSeconds: 60, costCents: 0, actionsCount: 0 }, events: [], cursor: null, done: true, pollAfterMs: 0 } }];
     }, { id: other.id });
-    assert.equal(await page.locator("[data-testid=v3-aia-conversation-item][aria-current=true]").innerText().then((text) => text.includes("Покажи студентов")), true);
-    // Лист узкого экрана: открывается модально, строка выбирает разговор и закрывает лист, фокус возвращается на «Разговоры».
+    assert.equal(await page.locator("[data-testid=v3-aia-sidebar] [data-testid=v3-aia-conversation-item][aria-current=page]").innerText().then((text) => text.includes("Покажи студентов")), true);
+    assert.equal(await page.locator("[data-testid=v3-aia-chat-title]").innerText(), "Покажи студентов с просроченными документами", "название разговора — h1 шапки");
+    // Телефон: «≡» открывает лист (модальный диалог), строка выбирает разговор и закрывает лист, фокус возвращается на «≡».
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.click("[data-testid=v3-aia-conversations-open]");
-    await page.waitForSelector("dialog[open][data-testid=v3-aia-conversations-sheet]");
-    assert.equal(await page.evaluate(() => document.querySelector("dialog[data-testid=v3-aia-conversations-sheet]").matches(":modal")), true);
-    await page.click("dialog[open] [data-testid=v3-aia-conversation-item]:has-text('Вчерашнее поручение')");
-    await page.waitForSelector("dialog[open]", { state: "detached" });
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), "v3-aia-conversations-open");
+    await page.waitForSelector("[role=dialog][data-testid=v3-aia-conversations-sheet]");
+    await page.click("[data-testid=v3-aia-conversations-sheet] [data-testid=v3-aia-conversation-item]:has-text('Вчерашнее поручение')");
+    await page.waitForSelector("[data-testid=v3-aia-conversations-sheet]", { state: "detached" });
+    // Лист закрывается, а фокус Radix возвращает следующим тиком — ждём его на «≡».
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "v3-aia-conversations-open", null, { timeout: 3000 });
     await page.waitForFunction(() => document.querySelector("[data-testid=v3-aia-console]").innerText.includes("Вчерашний итог"), null, { timeout: 5000 });
     const consoleNow = await consoleText(page);
     assert.doesNotMatch(consoleNow, /Сегодняшний итог/u, "в чате — выбранный разговор, а не прежний");
     assert.equal(new URL(page.url()).search, `?run=${other.id}`);
-    assert.equal(await page.locator("aside [data-testid=v3-aia-conversation-item][aria-current=true]").innerText().then((text) => text.includes("Вчерашнее поручение")), true, "выделена выбранная строка");
+    assert.equal(await page.locator("[data-testid=v3-aia-chat-title]").innerText(), "Вчерашнее поручение");
+    assert.equal(await page.locator("[data-testid=v3-aia-sidebar] [data-testid=v3-aia-conversation-item][aria-current=page]").textContent().then((text) => text.includes("Вчерашнее поручение")), true, "выделена выбранная строка");
     // Сервер перерисовал страницу с другим «последним» разговором: выбор вкладки не меняется.
     await page.evaluate((resume) => window.__rerender({ resume }), { runId: RESUME_RUN_ID, sendAuthority: false, run: current });
     await page.waitForTimeout(200);
@@ -1340,10 +1347,17 @@ test("браузер: выбор разговора в списке и лист 
 
     // Esc закрывает лист и возвращает фокус.
     await page.click("[data-testid=v3-aia-conversations-open]");
-    await page.waitForSelector("dialog[open]");
+    await page.waitForSelector("[data-testid=v3-aia-conversations-sheet]");
     await page.keyboard.press("Escape");
-    await page.waitForSelector("dialog[open]", { state: "detached" });
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), "v3-aia-conversations-open");
+    await page.waitForSelector("[data-testid=v3-aia-conversations-sheet]", { state: "detached" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "v3-aia-conversations-open", null, { timeout: 3000 });
+    // «Новый чат» из листа: лист закрыт, фокус — в поле.
+    await page.click("[data-testid=v3-aia-conversations-open]");
+    await page.waitForSelector("[data-testid=v3-aia-conversations-sheet]");
+    await page.click("[data-testid=v3-aia-conversations-sheet] [data-testid=v3-aia-new]");
+    await page.waitForSelector("[data-testid=v3-aia-conversations-sheet]", { state: "detached" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "v3-aia-input", null, { timeout: 3000 });
+    assert.equal(new URL(page.url()).search, "?new=1");
   } finally { await context.close(); }
 });
 
@@ -1372,14 +1386,13 @@ test("браузер: продолжение закончившегося раз
     });
     await page.evaluate(() => window.__release());
     await page.waitForFunction(() => window.__fake.calls.filter((name) => name === "poll").length >= 1 && !document.querySelector("[data-testid=v3-aia-input]").readOnly, null, { timeout: 8000 });
-    assert.doesNotMatch(await page.locator("[data-testid=v3-aia-conversation-item]").innerText(), /Идёт/u);
+    assert.doesNotMatch(await page.locator("[data-testid=v3-aia-conversation-item]").innerText(), /идёт/u);
 
     await page.click("[data-testid=v3-aia-input]");
     await page.keyboard.type("Уточни по двум");
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => /Идёт/u.test(document.querySelector("[data-testid=v3-aia-conversation-item]")?.innerText ?? ""), null, { timeout: 5000 });
-    assert.match(await page.locator("[data-testid=v3-aia-conversation-item]").innerText(), /0,09/u, "расход из опроса виден в строке списка");
-    assert.equal(await page.locator("[data-testid=v3-aia-working]").innerText(), "Думает…", "вызов из прошлого оборота не идёт");
+    await page.waitForFunction(() => /идёт/u.test(document.querySelector("[data-testid=v3-aia-conversation-item]")?.innerText ?? ""), null, { timeout: 5000 });
+    assert.match(await page.locator("[data-testid=v3-aia-working]").innerText(), /Думает…$/u, "вызов из прошлого оборота не идёт");
     assert.match(await page.locator("[data-testid=v3-aia-steps] > summary").innerText(), /^Ход работы · 1 шаг$/u, "и серия не говорит, что вызов ещё идёт");
     await page.waitForFunction(() => /· 0:\d\d$/u.test(document.querySelector("[data-testid=v3-aia-progress]")?.innerText ?? ""), null, { timeout: 5000 });
   } finally { await context.close(); }
@@ -1397,14 +1410,14 @@ test("браузер: продолжение закончившегося раз
   } finally { await reopened.context.close(); }
 });
 
-test("исходники: меню страницы не прячет фокус на телефоне, поле поручения следит за шириной, запертое состояние не тупик", () => {
-  const css = read("src/app/(staff)/staff.css");
-  assert.equal((css.match(/> :not\(:last-child\):not\(:focus-within\)/gu) ?? []).length, 2, "скрытая шапка и полоса вкладок показываются, пока в них фокус");
+test("исходники: поле поручения следит за шириной, запертое состояние не тупик", () => {
   const composer = read("src/components/staff/ai-agents/AgentComposer.tsx");
   assert.match(composer, /new ResizeObserver/u, "высота поля пересчитывается и при смене ширины");
   assert.match(composer, /@max-md:flex-wrap/u);
   assert.match(composer, /bg-warn-weak text-warn @max-md:basis-full/u, "нажатая «Без черновика» на узком экране занимает свою строку");
-  assert.match(read("src/components/staff/ai-agents/CommandWorkspace.tsx"), /data-testid="v3-aia-back"/u);
+  // Запертый чат — не тупик: в панели чата «← ИИ-агенты», в шапке — «Страница агента» в меню.
+  assert.match(read("src/components/staff/ai-agents-next/NextChatSidebar.tsx"), /href=\{AI_AGENTS_HUB_HREF\}[\s\S]*data-testid="v3-aia-chat-back"/u);
+  assert.match(read("src/components/staff/ai-agents/CommandWorkspace.tsx"), /pageHref=\{aiAgentHref\(agentKey, \{ tab: "overview" \}\)\}/u);
 });
 
 test("браузер: кнопка «Синхронизировать» после гидратации работает с первого нажатия", async (t) => {
@@ -1771,7 +1784,7 @@ test("исходники: нет сырого HTML и service-клиента в 
   assert.match(page, /export const dynamic = "force-dynamic"/u);
   const agentPage = read("src/app/(staff)/ai-agents/[key]/page.tsx");
   assert.match(agentPage, /isAiAgentKey\(key\)\) notFound\(\)/u);
-  assert.match(agentPage, /parseAiAgentRoute\(await searchParams\);\s*if \(!route\) notFound\(\)/u);
+  assert.match(agentPage, /const query = await searchParams;\s*const route = parseAiAgentRoute\(query\);\s*if \(!route\) notFound\(\)/u);
   assert.match(agentPage, /requireV3PageActor\("\/ai-agents"\)/u);
 });
 

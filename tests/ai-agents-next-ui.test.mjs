@@ -234,14 +234,17 @@ test("страница агента: на каждой вкладке новый
     assertFlightProps((await agentElement(world(ADMIN, "next"), "director", search)).props, `NextAgentPageLazy ${JSON.stringify(search)}`);
     assert.match(on, new RegExp(`data-testid="${marker}`, "u"), `${JSON.stringify(search)}: вкладка на месте`);
     assert.match(on, /data-slot="(?:card|switch|button)"/u, `${JSON.stringify(search)}: виджеты набора`);
-    assert.match(on, /data-testid="v3-aia-switch-enabled"/u, `${JSON.stringify(search)}: администратор — настоящий переключатель`);
+    // «Чат» — на весь экран без шапки страницы (холст «Чат C v2»): переключатели «Включён» и «Авто» — на «Странице агента».
+    const chat = marker === "v3-aia-workspace";
+    if (chat) assert.doesNotMatch(on, /role="switch"/u, "в чате переключателей нет");
+    else assert.match(on, /data-testid="v3-aia-switch-enabled"/u, `${JSON.stringify(search)}: администратор — настоящий переключатель`);
     // Продажник и просмотр роли «Продажи» открывают своего агента — «Продажи (Closer)».
     for (const [label, world_] of [["продажник", world(STAFF, "next")], ["продажник без cookie", world(STAFF, undefined)], ["просмотр роли", world(PREVIEW, "next")]]) {
       const other = strip(await agentPage(world_, "sales", search));
       assert.match(other, new RegExp(`data-testid="${marker}`, "u"), `${JSON.stringify(search)}: ${label}: вкладка на месте`);
       assert.match(other, /data-slot="(?:card|switch|button)"/u, `${JSON.stringify(search)}: ${label}: новый вид`);
       // Переключатели «Включён» и «Авто» меняет только настоящий администратор: остальные видят их только для чтения.
-      assert.match(other, /data-testid="v3-aia-switch-enabled-readonly"/u, `${JSON.stringify(search)}: ${label}: «Включён» — только просмотр`);
+      if (!chat) assert.match(other, /data-testid="v3-aia-switch-enabled-readonly"/u, `${JSON.stringify(search)}: ${label}: «Включён» — только просмотр`);
       assert.doesNotMatch(other, /data-testid="v3-aia-switch-enabled"/u, `${JSON.stringify(search)}: ${label}: переключателя нет`);
     }
   }
@@ -587,18 +590,17 @@ test("«Обзор» и «История работы» после #1451: «За
 });
 
 
-test("маскоты — декоративные картинки: пустое `alt` и `aria-hidden` (сами или предком) в шапке страницы агента, в пустом и закрытом чате; на хабе их нет (решение владельца)", async () => {
+test("маскоты — декоративные картинки: пустое `alt` и `aria-hidden` (сами или предком) в шапке страницы агента; на хабе и в чате их нет (решение владельца)", async () => {
   const { nextHub, nextPage } = await views();
   assert.deepEqual(imagesOf(strip(nextHub(F.available(F.LIST), true, false))), [], "хаб v2 без маскотов");
   const overview = imagesOf(strip(nextPage(F.bodyProps("overview"))));
   const chat = imagesOf(strip(nextPage(F.bodyProps("command"))));
   const emptyChat = imagesOf(strip(nextPage(F.bodyProps("command", { resume: { runId: null, sendAuthority: false, run: null }, conversations: [] }))));
   const locked = imagesOf(strip(nextPage(F.bodyProps("command", { detail: F.detail("curator-eu", { hasInstructionsOverride: false, enabled: false }), resume: { runId: null, sendAuthority: false, run: null } }))));
-  assert.ok(overview.length >= 1 && chat.length >= 1, "маскот в шапке каждой вкладки");
-  assert.ok(emptyChat.length >= 2 && locked.length >= 2, "в пустом и закрытом чате ещё и крупный");
-  for (const [name, images] of [["обзор", overview], ["чат", chat], ["пустой чат", emptyChat], ["закрытый чат", locked]]) {
-    for (const image of images) assert.deepEqual(image, { alt: "", hidden: true }, `${name}: маскот декоративен`);
-  }
+  assert.ok(overview.length >= 1, "маскот в шапке вкладок «Страницы агента»");
+  // Чат на весь экран (холст «Чат C v2»): вместо маскота — плитка агента со значком, картинок нет ни в разговоре, ни в пустом и закрытом чате.
+  for (const [name, images] of [["чат", chat], ["пустой чат", emptyChat], ["закрытый чат", locked]]) assert.deepEqual(images, [], `${name}: без маскотов`);
+  for (const image of overview) assert.deepEqual(image, { alt: "", hidden: true }, "обзор: маскот декоративен");
   // Шапка с маскотом не уходит «?» на отдельную строку: ряд не переносится, название сужается само; на телефоне маскот 32 px.
   const header = strip(nextPage(F.bodyProps("overview")));
   assert.match(header, /<div class="flex min-w-0 items-center gap-x-2 gap-y-1 flex-nowrap"><a aria-label="Все ИИ-агенты"[^>]*sm:hidden"[^>]*>[\s\S]*?<\/a><img [^>]*class="v3-aia-mascot shrink-0 object-contain size-8 sm:size-10"[^>]*\/><h1 class="t-page-title text-fg min-w-0">/u);
@@ -646,8 +648,9 @@ test("шапка страницы агента: «?» с ролью, «Вклю�
   assert.equal((page.match(/role="switch"/gu) ?? []).length, 2, "ровно два переключателя: «Включён» и «Авто»");
   assert.match(page, /data-testid="v3-aia-switch-enabled"/u);
   assert.match(page, /data-testid="v3-aia-switch-auto"/u);
-  for (const [label, tab] of [["Чат", null], ["Обзор", "overview"], ["История работы", "runs"], ["На одобрение", "drafts"], ["Правила агента", "instructions"], ["Настройки", "settings"]]) {
-    const href = tab ? `/ai-agents/director?tab=${tab}` : "/ai-agents/director";
+  // «Чат» — явным `?tab=command`: адрес без вкладки у агента, которому нельзя дать задачу, открывает «Обзор» (владелец 27.11.2026).
+  for (const [label, tab] of [["Чат", "command"], ["Обзор", "overview"], ["История работы", "runs"], ["На одобрение", "drafts"], ["Правила агента", "instructions"], ["Настройки", "settings"]]) {
+    const href = `/ai-agents/director?tab=${tab}`;
     assert.match(page, new RegExp(`<a[^>]*href="${href.replace(/[?]/gu, "\\?")}"[^>]*>(?:<svg[\\s\\S]*?</svg>)?(?:<span[^>]*>)?${label}`, "u"), label);
   }
   assert.match(page, /aria-current="page"[^>]*>(?:<svg[\s\S]*?<\/svg>)?(?:<span[^>]*>)?Обзор/u, "вкладка со значком раздела (13.11.2026)");
@@ -677,9 +680,10 @@ test("предупреждения остаются на виду во всех 
     const html = strip(nextPage(F.bodyProps(tab, { runtimeConfigured: false })));
     assert.equal((html.match(/Ключ Claude API не задан/gu) ?? []).length, 1, `${tab}: фраза о ключе один раз`);
   }
-  // В чате на телефоне плашки скрыты (staff.css): причина в пустом чате остаётся только там.
-  const chat = strip(nextPage(F.bodyProps("command", { runtimeConfigured: false })));
-  assert.match(chat, /<p class="[^"]*md:hidden">Ключ Claude API не задан в CRM — его добавляет администратор\.<\/p>/u);
+  // В чате на весь экран плашка стоит над лентой на любой ширине: пустой чат ту же причину не повторяет.
+  const chat = strip(nextPage(F.bodyProps("command", { runtimeConfigured: false, resume: { runId: null, sendAuthority: false, run: null } })));
+  assert.match(chat, /data-testid="v3-aia-chat-window"[\s\S]*data-testid="v3-aia-key-missing"[\s\S]*Писать агенту пока нельзя/u);
+  assert.doesNotMatch(chat, /Ключ Claude API не задан в CRM — его добавляет администратор\./u, "причина сказана плашкой — второй раз не повторяется");
   const preview = strip(nextPage(F.bodyProps("overview", { preview: true, canEdit: false })));
   assert.match(preview, /Вы смотрите раздел глазами роли/u);
   const failed = F.bodyProps("overview", { detail: F.detail("director", { sync: F.sync({ status: "error", error: "сбой сети" }) }) });
@@ -943,16 +947,36 @@ test("рамка страницы агента — `PageShell` набора со
   for (const cls of ["aria-disabled:cursor-not-allowed", "aria-disabled:border-border", "aria-disabled:bg-surface-2", "aria-disabled:data-checked:bg-fg-3"]) assert.ok(sw.includes(cls), `переключатель с aria-disabled выглядит запертым: ${cls}`);
 });
 
-test("«Чат»: прежний `CommandWorkspace` без изменений в рамке набора; шапка в одну строку с «?», переключателями и «На весь экран»", async () => {
+test("«Чат» на весь экран (холст «Чат C v2»): панель «← ИИ-агенты», агент, «Новый чат», разговоры по дням; шапка с названием и «⋯», фон Эви, черновики в ответе", async () => {
   const { nextPage } = await views();
-  const chat = strip(nextPage(F.bodyProps("command")));
-  assert.match(chat, /data-aia-workspace=""/u);
-  assert.match(chat, /data-testid="v3-aia-chat-header"/u);
-  assert.match(chat, /aria-label="Все ИИ-агенты"/u);
-  assert.match(chat, /data-aia-chat=""/u, "обёртка, на которую опираются правила staff.css");
+  const agents = [
+    { key: "director", title: "Директор / Аналитик", glyph: { kind: "trend" }, status: { word: "Готово", tone: "neutral", icon: "check" }, href: "/ai-agents/director" },
+    { key: "sales", title: "Продажи (Closer)", glyph: { kind: "chat" }, status: { word: "Работает", tone: "working", icon: "bars" }, href: "/ai-agents/sales" },
+  ];
+  const chat = strip(nextPage(F.bodyProps("command", { chat: { agents, drafts: F.RUN_DETAIL.drafts } })));
+  assert.match(chat, /<main data-testid="v3-ai-agent-page" data-aia-full=""/u, "рамка на весь экран: оболочка прячет меню (staff.css)");
+  assert.match(chat, /<nav aria-label="Разговоры с агентом"[^>]*data-testid="v3-aia-sidebar"/u);
+  assert.match(chat, /data-testid="v3-aia-chat-back" href="\/ai-agents"/u, "«← ИИ-агенты» — на хаб");
+  assert.match(chat, /data-testid="v3-aia-agent-switch"/u, "агентов роли больше одного — меню агентов");
+  assert.match(chat, /data-testid="v3-aia-new"/u);
+  assert.match(chat, /<h2[^>]*>Сегодня<\/h2>/u, "свои разговоры по дням");
+  assert.match(chat, /class="v3-evi-bg /u, "окно чата — на фоне Эви");
   assert.equal((chat.match(/<h1/gu) ?? []).length, 1);
-  assert.match(chat, /data-testid="v3-aia-conversations"/u);
+  assert.match(chat, /<h1 class="min-w-0 truncate t-page-title text-fg" data-testid="v3-aia-chat-title">Подготовь недельный отчёт за прошлую неделю<\/h1>/u, "h1 — название разговора (первое сообщение)");
+  assert.match(chat, /aria-label="Ещё" data-testid="v3-aia-more"/u);
   assert.match(chat, /data-testid="v3-aia-send"/u);
+  assert.match(chat, /<ul aria-label="Черновики ответов"[\s\S]*data-testid="v3-aia-draft"[\s\S]*Клиент Синтетический 1[\s\S]*Одобрить и отправить/u, "черновик разговора — в ответе агента");
+  assert.doesNotMatch(chat, /role="switch"|data-testid="v3-aia-tabs"|v3-aia-focus-toggle|<img/u, "без шапки страницы агента, кнопки «На весь экран» и маскотов");
+  // Агент роли один — меню нет, остаётся строка с агентом.
+  const single = strip(nextPage(F.bodyProps("command", { chat: { agents: agents.slice(0, 1), drafts: [] } })));
+  assert.doesNotMatch(single, /data-testid="v3-aia-agent-switch"/u);
+  assert.match(single, /data-testid="v3-aia-agent-current"/u);
+  // Новый чат: шапка без названия, h1 — имя агента, его роль одним предложением, примеры поручений.
+  const fresh = strip(nextPage(F.bodyProps("command", { resume: { runId: null, sendAuthority: false, run: null }, chat: { agents, drafts: [] } })));
+  assert.equal((fresh.match(/<h1/gu) ?? []).length, 1);
+  assert.match(fresh, /data-testid="v3-aia-intro"[\s\S]*<h1 class="t-page-title text-fg">Директор \/ Аналитик<\/h1>/u);
+  assert.match(fresh, /data-testid="v3-aia-starters"/u);
+  assert.match(fresh, /aria-current="true"[^>]*data-testid="v3-aia-new"/u, "«Новый чат» отмечен");
 });
 
 /* ------------------------------------------------------------------ переключатели и права */
@@ -1105,4 +1129,17 @@ test("исходники: каждый файл нового вида ≤150 с�
   for (const name of ["NextAgentsView", "NextAgentPage", "NextAgentUnavailable"]) assert.match(lazy, new RegExp(`import\\("\\./${name}"\\)\\.then\\(\\(module\\) => module\\.${name}\\)`, "u"));
   assert.doesNotMatch(agentPage, /<AgentBody|<AgentChatShell|<AgentSwitches/u, "прежней разметки в странице нет");
   assert.match(agentPage, /const canEdit = actor\.systemRole === "admin" && !preview;/u, "менять может только настоящий администратор вне просмотра роли");
+});
+
+test("«Чат»: агенту, которому сейчас нельзя дать задачу, адрес без `?tab=` открывает «Обзор»; явный «Чат» — запертый чат с причиной (владелец 27.11.2026)", async () => {
+  const { agentPage } = await views();
+  const noKey = world(ADMIN, "next", { configured: false });
+  for (const search of [{}, { new: "1" }]) {
+    await assert.rejects(agentPage(noKey, "director", search), /^Error: NEXT_REDIRECT:\/ai-agents\/director\?tab=overview$/u, `${JSON.stringify(search)}: на «Обзор»`);
+  }
+  const explicit = strip(await agentPage(noKey, "director", { tab: "command" }));
+  assert.match(explicit, /data-aia-full=""[\s\S]*Писать агенту пока нельзя/u, "явный «Чат» — запертый чат со словами причины");
+  assert.match(strip(await agentPage(noKey, "director", { run: "11111111-1111-4111-8111-000000000001" })), /data-aia-full=""/u, "разговор по ссылке `?run=` открывается в чате");
+  // Просмотр роли считается как сама роль: агент роли готов — чат (запертый словами «в просмотре роли»), а не «Обзор».
+  assert.match(strip(await agentPage(world(PREVIEW, "next"), "sales", {})), /data-aia-full=""[\s\S]*В просмотре роли писать агенту нельзя\./u);
 });

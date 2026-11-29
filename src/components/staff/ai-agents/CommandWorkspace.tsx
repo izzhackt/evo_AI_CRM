@@ -1,24 +1,27 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { XIcon } from "lucide-react";
 
-import { Icon } from "@/components/icons";
-import type { AiAgentKey, AiAgentRunRow } from "@/lib/ai-agents/contract";
+import type { ChatAgentOption } from "@/components/staff/ai-agents-next/chat-model";
+import type { HubGlyph } from "@/components/staff/ai-agents-next/hub-model";
+import { NextChatHeader } from "@/components/staff/ai-agents-next/NextChatHeader";
+import { NextChatSidebar } from "@/components/staff/ai-agents-next/NextChatSidebar";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import type { AiAgentDraftRow, AiAgentKey, AiAgentRunRow } from "@/lib/ai-agents/contract";
 import {
   AI_AGENT_CONVERSATIONS_MAX,
   aiAgentConsoleRestore,
   aiAgentHref,
   conversationPatch,
   conversationPatchChanged,
+  conversationPrompt,
   mergeConversations,
   type AiAgentConversationPatch,
   type AiAgentConversationRow,
 } from "@/lib/v3/ai-agents-view";
 
-import { NextAgentMascot } from "@/components/staff/ai-agents-next/NextAgentMascot";
 import { Console } from "./Console";
-import { ConversationList } from "./ConversationList";
 
 /** Адрес вкладки обновляется без перехода: Next связывает `history.replaceState` с `useSearchParams`, страница не перерисовывается сервером. */
 function replaceUrl(href: string) {
@@ -30,7 +33,7 @@ function replaceUrl(href: string) {
 }
 
 type Opened = Readonly<{
-  /** Ключ `Console`: растёт только по явному выбору разговора или «Новому разговору». */
+  /** Ключ `Console`: растёт только по явному выбору разговора или «Новому чату». */
   n: number;
   runId: string | null;
   authority: boolean;
@@ -38,54 +41,18 @@ type Opened = Readonly<{
   focus: boolean;
 }>;
 
-/**
- * Лист «Мои разговоры» на узком экране: модальное окно слева (фокус внутри,
- * Esc и щелчок по затемнению закрывают). Закрытие — смена состояния у владельца
- * листа, окно закрывается при размонтировании.
- */
-function ConversationSheet({ onClose, children }: Readonly<{ onClose: () => void; children: ReactNode }>) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const headingId = useId();
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return undefined;
-    if (!dialog.open) dialog.showModal();
-    return () => { if (dialog.open) dialog.close(); };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby={headingId}
-      onClose={onClose}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-      className="v3-aia-sheet fixed inset-y-0 start-0 end-auto m-0 h-dvh max-h-none w-[min(22rem,calc(100vw-3rem))] max-w-none flex-col overflow-hidden border-0 border-e border-border bg-surface p-0 text-fg shadow-evo-lg backdrop:bg-black/40 open:flex"
-      data-testid="v3-aia-conversations-sheet"
-    >
-      <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border ps-4 pe-2">
-        <h2 id={headingId} className="t-section min-w-0 flex-1 truncate text-fg">Мои разговоры</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Закрыть"
-          className="flex size-11 shrink-0 items-center justify-center rounded-nav text-fg-2 hover:bg-surface-2 hover:text-fg"
-        >
-          <Icon name="x" size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
+const NO_AGENTS: readonly ChatAgentOption[] = [];
+const NO_DRAFTS: readonly AiAgentDraftRow[] = [];
+const CHAT_GLYPH: HubGlyph = { kind: "chat" };
 
 /**
- * «Поручить» — рабочая область из двух частей (решение владельца 23.10.2026):
- * слева «Мои разговоры», справа чат. Это белый лист с волосяной рамкой во
- * всю высоту окна; на узком экране список уходит в лист «Разговоры», а над чатом
- * остаётся одна строка с ним и «Новым разговором».
+ * Чат с агентом на весь экран (решение владельца 27.11.2026, холст «Чат C v2» 28.11.2026, как у ChatGPT): слева панель на
+ * цвете стола — «← ИИ-агенты», агент и его меню, «Новый чат», свои разговоры по дням; справа белое окно с фоном Эви — шапка
+ * с названием разговора и «⋯», плашки того, что требует внимания, лента и поле. На телефоне панель уходит в лист за «≡».
  *
  * Здесь живёт то, что нельзя терять при перерисовке страницы сервером
  * (`revalidatePath` после действий): какой разговор открыт и ключ `Console`.
- * Ключ меняется только по явному выбору строки или «Новому разговору» — ни
+ * Ключ меняется только по явному выбору строки или «Новому чату» — ни
  * адрес, ни свойства от сервера его не трогают (#1293: идущий разговор не
  * должен сбрасываться). Адрес обновляется на месте через `replaceState`, без
  * записей в истории: «Назад» уходит из вкладки, а не листает выбор. Строки
@@ -93,26 +60,15 @@ function ConversationSheet({ onClose, children }: Readonly<{ onClose: () => void
  * разговором (сразу «Идёт») и свежей строкой запуска из опроса.
  */
 export function CommandWorkspace({
-  agentKey,
-  agentTitle,
-  autoSend,
-  canRun,
-  blockedNote,
-  noteAbove = false,
-  canDirect,
-  canMakeTasks,
-  now,
-  conversations,
-  resume,
-  starters,
-  nextStep,
+  agentKey, agentTitle, autoSend, canRun, blockedNote, noteAbove = false, canDirect, canMakeTasks, now, conversations, resume, starters, nextStep,
+  glyph = CHAT_GLYPH, roleLine = "", agents = NO_AGENTS, drafts = NO_DRAFTS, canDecideDrafts = false, alerts = null, onDraftsChanged,
 }: Readonly<{
   agentKey: AiAgentKey;
   agentTitle: string;
   autoSend: boolean;
   canRun: boolean;
   blockedNote: string | null;
-  /** Та же причина уже сказана плашкой над чатом; на телефоне плашки скрыты, поэтому там она остаётся. */
+  /** Та же причина уже сказана плашкой над лентой: в пустом чате она не повторяется. */
   noteAbove?: boolean;
   canDirect: boolean;
   canMakeTasks: boolean;
@@ -124,6 +80,17 @@ export function CommandWorkspace({
   starters: readonly string[];
   /** Действие первого несделанного шага запуска агента (запертый чат); null — шагов нет. */
   nextStep: ReactNode;
+  glyph?: HubGlyph;
+  /** Одно предложение о том, что агент делает (пустой чат). */
+  roleLine?: string;
+  /** Агенты роли для переключателя (`aiAgentKeysFor`); один — меню нет. */
+  agents?: readonly ChatAgentOption[];
+  /** Черновики своих разговоров: в ленте — у ответа агента. */
+  drafts?: readonly AiAgentDraftRow[];
+  canDecideDrafts?: boolean;
+  /** Плашки того, что требует внимания (ключ Claude, синхронизация, просмотр роли): над лентой. */
+  alerts?: ReactNode;
+  onDraftsChanged?: () => void;
 }>) {
   const [opened, setOpened] = useState<Opened>(() => ({
     n: 0,
@@ -137,27 +104,19 @@ export function CommandWorkspace({
   const [local, setLocal] = useState<Readonly<Record<string, AiAgentConversationRow>>>({});
   const [patches, setPatches] = useState<Readonly<Record<string, AiAgentConversationPatch>>>({});
   const [sheet, setSheet] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const sheetWas = useRef(false);
-  // «Новый разговор» из листа отдаёт фокус полю, а не кнопке «Разговоры».
-  const returnToTrigger = useRef(true);
-
-  // Лист закрыт (Esc, крестик, выбор строки): фокус возвращается на «Разговоры».
-  useEffect(() => {
-    if (sheetWas.current && !sheet && returnToTrigger.current && trigger.current?.isConnected) trigger.current.focus();
-    if (!sheet) returnToTrigger.current = true;
-    sheetWas.current = sheet;
-  }, [sheet]);
+  // «Новый чат» из листа отдаёт фокус полю, а не кнопке «≡», которая лист открыла.
+  const toField = useRef(false);
 
   // Открытый разговор опрашивается прямо сейчас: его строка из опроса главнее строки сервера (продолжение «Идёт»).
   const rows = useMemo(
     () => mergeConversations(conversations, local, patches, AI_AGENT_CONVERSATIONS_MAX, activeId),
     [conversations, local, patches, activeId],
   );
-  const runsHref = aiAgentHref(agentKey, { tab: "runs" });
   const locked = !canRun;
+  const activeRow = activeId ? rows.find((one) => one.id === activeId) ?? (opened.run?.id === activeId ? opened.run : null) : null;
 
   function select(runId: string) {
+    setSheet(false);
     if (runId === activeId) return;
     const row = rows.find((one) => one.id === runId);
     if (!row) return;
@@ -174,9 +133,10 @@ export function CommandWorkspace({
   }
 
   function startNew() {
+    if (sheet) toField.current = true;
+    setSheet(false);
     if (activeId === null && opened.runId === null) {
-      // Разговор уже пустой: сбрасывать нечего (набранное осталось бы без поля), фокус — в поле
-      // (после закрытия листа: пока он открыт, остальная страница недоступна).
+      // Чат уже пустой: сбрасывать нечего (набранное осталось бы без поля), фокус — в поле (после закрытия листа).
       setTimeout(() => document.getElementById(`aia-text-${agentKey}`)?.focus(), 0);
       return;
     }
@@ -201,101 +161,62 @@ export function CommandWorkspace({
     setPatches((previous) => (conversationPatchChanged(previous[run.id], next) ? { ...previous, [run.id]: next } : previous));
   }
 
-  // На телефоне шапка страницы скрыта (staff.css): строка над чатом называет агента и ведёт к его разделам (13.11.2026).
-  const back = (
-    <Link
-      href={aiAgentHref(agentKey, { tab: "overview" })}
-      aria-label={`${agentTitle} — к разделам агента`}
-      title="К разделам агента"
-      className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-ctl px-2 t-label text-fg hover:bg-surface-2 md:hidden"
-      data-testid="v3-aia-back"
-    >
-      <Icon name="arrow-left" size={18} className="shrink-0 text-fg-2" />
-      <NextAgentMascot agentKey={agentKey} size="sm" />
-      <span className="truncate">{agentTitle}</span>
-    </Link>
-  );
+  // Новые черновики разговора дочитывает сервер: черновики открытого разговора он берёт из самого запуска по адресу `?run=`.
+  // У разговора, открытого без него (последний за 12 часов), адрес сначала уточняется — иначе черновик старше 50 последних
+  // черновиков агента не нашёлся бы.
+  function draftsChanged() {
+    if (activeId) replaceUrl(aiAgentHref(agentKey, { tab: "command", run: activeId }));
+    onDraftsChanged?.();
+  }
 
-  const chat = (
-    <Console
-      key={opened.n}
-      agentKey={agentKey}
-      agentTitle={agentTitle}
-      autoSend={autoSend}
-      canRun={canRun}
-      blockedNote={blockedNote}
-      noteAbove={noteAbove}
-      canDirect={canDirect}
-      canMakeTasks={canMakeTasks}
-      initialRunId={opened.runId}
-      initialRunAuthority={opened.authority}
-      initialRun={opened.run}
-      restore={opened.run ? aiAgentConsoleRestore(opened.run) : null}
-      starters={starters}
-      nextStep={nextStep}
-      autoFocus={opened.focus}
-      onStarted={started}
-      onRunUpdate={updated}
+  const current = { key: agentKey, title: agentTitle, glyph, status: agents.find((agent) => agent.key === agentKey)?.status ?? null };
+  const sidebar = (close: ReactNode) => (
+    <NextChatSidebar
+      current={current} agents={agents} rows={rows} activeId={activeId} now={now} fresh={activeId === null} locked={locked}
+      hrefOf={(runId) => aiAgentHref(agentKey, { run: runId })} onSelect={select} onNew={startNew} close={close}
     />
   );
 
   return (
-    <div className="@container flex min-h-[28rem] flex-1 flex-col" data-aia-workspace="" data-testid="v3-aia-workspace">
-      <div data-aia-sheet="" className="flex min-h-0 flex-1 overflow-hidden rounded-card border border-border bg-surface">
-        {locked ? null : (
-          <aside className="hidden w-[280px] shrink-0 flex-col border-e border-border @4xl:flex" aria-label="Разговоры">
-            <ConversationList rows={rows} activeId={activeId} now={now} runsHref={runsHref} onSelect={select} onNew={startNew} />
-          </aside>
-        )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {locked ? (
-            // Чат закрыт, а шапка страницы на телефоне скрыта (staff.css): без этой строки выхода к разделам агента нет.
-            <div className="flex shrink-0 items-center border-b border-border bg-surface px-2 md:hidden">{back}</div>
-          ) : (
-            <div className="flex shrink-0 items-center gap-1 border-b border-border bg-surface px-2 @4xl:hidden">
-              {back}
-              <button
-                ref={trigger}
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => setSheet(true)}
-                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-ctl px-2.5 t-label text-fg-2 hover:bg-surface-2 hover:text-fg"
-                data-testid="v3-aia-conversations-open"
-              >
-                <Icon name="messages-square" size={18} className="shrink-0" />
-                {/* На телефоне в строке — имя агента, «Разговоры» остаются словом для читалки и на планшете. */}
-                <span className="max-md:sr-only">Разговоры</span>
-                {rows.length > 0 ? <span className="tabular-nums text-fg-3">{rows.length}</span> : null}
-              </button>
-              <span className="flex-1" />
-              <button
-                type="button"
-                onClick={startNew}
-                aria-label="Новый разговор"
-                title="Новый разговор"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-fg-2 hover:bg-surface-2 hover:text-fg"
-                data-testid="v3-aia-new-compact"
-              >
-                <Icon name="plus" size={20} />
-              </button>
-            </div>
-          )}
-          {chat}
-        </div>
+    <div className="flex min-h-0 min-w-0 flex-1" data-testid="v3-aia-workspace">
+      <nav aria-label="Разговоры с агентом" className="hidden w-[260px] shrink-0 flex-col md:flex" data-testid="v3-aia-sidebar">{sidebar(null)}</nav>
+      <div className="v3-evi-bg flex min-h-0 min-w-0 flex-1 flex-col md:my-2 md:me-2 md:rounded-xl md:border md:border-border" data-testid="v3-aia-chat-window">
+        <NextChatHeader
+          title={activeRow ? conversationPrompt(activeRow) : null} agentTitle={agentTitle} pageHref={aiAgentHref(agentKey, { tab: "overview" })}
+          locked={locked} onNew={startNew} onSheet={() => setSheet(true)} sheetTriggerId={`aia-sheet-open-${agentKey}`}
+        />
+        {alerts ? <div className="relative z-10 shrink-0 px-4 pt-3 md:px-6"><div className="mx-auto grid w-full max-w-[45rem] gap-2">{alerts}</div></div> : null}
+        <Console
+          key={opened.n}
+          agentKey={agentKey} agentTitle={agentTitle} autoSend={autoSend} canRun={canRun} blockedNote={blockedNote} noteAbove={noteAbove}
+          canDirect={canDirect} canMakeTasks={canMakeTasks} initialRunId={opened.runId} initialRunAuthority={opened.authority} initialRun={opened.run}
+          restore={opened.run ? aiAgentConsoleRestore(opened.run) : null} starters={starters} nextStep={nextStep} autoFocus={opened.focus}
+          onStarted={started} onRunUpdate={updated} glyph={glyph} roleLine={roleLine} drafts={drafts} canDecideDrafts={canDecideDrafts} now={now}
+          onDraftsChanged={draftsChanged}
+        />
       </div>
-      {sheet && !locked ? (
-        <ConversationSheet onClose={() => setSheet(false)}>
-          <ConversationList
-            rows={rows}
-            activeId={activeId}
-            now={now}
-            runsHref={runsHref}
-            showHeading={false}
-            onSelect={(runId) => { select(runId); setSheet(false); }}
-            onNew={() => { returnToTrigger.current = false; startNew(); setSheet(false); }}
-          />
-        </ConversationSheet>
-      ) : null}
+      <Sheet open={sheet} onOpenChange={setSheet}>
+        <SheetContent
+          side="left" showCloseButton={false} aria-describedby={undefined} data-testid="v3-aia-conversations-sheet"
+          onCloseAutoFocus={(event) => {
+            // Лист открывает обычная кнопка «≡», а не `SheetTrigger`: фокус возвращаем сами — ей, а после «Нового чата» — полю.
+            event.preventDefault();
+            const target = toField.current ? `aia-text-${agentKey}` : `aia-sheet-open-${agentKey}`;
+            toField.current = false;
+            document.getElementById(target)?.focus();
+          }}
+          className="bg-bg p-0 data-[side=left]:w-[min(20rem,calc(100vw-3rem))] data-[side=left]:sm:max-w-none md:hidden"
+        >
+          <SheetTitle className="sr-only">Разговоры с агентом</SheetTitle>
+          <nav aria-label="Разговоры с агентом" className="flex min-h-0 flex-1 flex-col">
+            {sidebar(
+              <SheetClose className="inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="Закрыть">
+                <XIcon aria-hidden="true" className="size-5" />
+              </SheetClose>,
+            )}
+          </nav>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

@@ -139,3 +139,13 @@
     line-height: var(--type-record-title-leading);
   }
 }
+
+/*
+ * Чат на весь экран (холст «Чат C v2», 29.11.2026): название разговора в шапке — единственный h1 страницы (роль
+ * `t-page-title`), но кеглем заголовка раздела, как на холсте: шапка окна — тонкая строка 60 px, не заголовок страницы.
+ */
+.v3-world[data-surface="staff"] [data-testid="v3-aia-chat-header"] h1.t-page-title {
+  font-size: var(--type-section);
+  line-height: var(--type-section-leading);
+  text-wrap: nowrap;
+}

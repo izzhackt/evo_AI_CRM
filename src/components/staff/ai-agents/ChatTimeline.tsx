@@ -42,7 +42,7 @@ function ToolRow({ item }: Readonly<{ item: ToolChatItem }>) {
 }
 
 /** «Ход работы · 5 шагов»: серия вызовов одной строкой; раскрытая — тот же список строк вызовов. Идущая серия говорит, что делает сейчас. */
-function StepsGroup({ steps, working }: Readonly<{ steps: readonly ToolChatItem[]; working: boolean }>) {
+export function StepsGroup({ steps, working }: Readonly<{ steps: readonly ToolChatItem[]; working: boolean }>) {
   const summary = stepsSummary(steps, working);
   const icon = summary.running ? "clock" : summary.errors ? "alert" : "check";
   return (
@@ -67,7 +67,7 @@ function StepsGroup({ steps, working }: Readonly<{ steps: readonly ToolChatItem[
  * при разрешённом движении) решается один раз — когда строка создана: уже
  * показанная история не оживает заново, когда `animate` позже включают.
  */
-function Entry({ kind, animate, className, children }: Readonly<{ kind: string; animate: boolean; className?: string; children: ReactNode }>) {
+export function Entry({ kind, animate, className, children }: Readonly<{ kind: string; animate: boolean; className?: string; children: ReactNode }>) {
   const [fresh] = useState(animate);
   return <li data-kind={kind} className={cn(className, fresh && "v3-aia-in")}>{children}</li>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type RefObject } from "react";
+import { ArrowUpIcon } from "lucide-react";
 
 import { Icon } from "@/components/icons";
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
@@ -12,12 +13,10 @@ const COUNTER_FROM = 6000;
 const DIRECT_NOTE = "Агент отправит сообщения клиентам сразу, без вашего одобрения, на время этого разговора.";
 
 /**
- * Поле поручения «Поручить» (решение владельца 23.10.2026): та же грамматика,
- * что у поля ответа WhatsApp (`InboxComposer`) — одна рамка, слева «Без
- * черновика» (как «Шаблон»), поле растёт до десяти строк, справа круглая
- * кнопка 44 px. Пока агент не работает, это «Отправить» — единственная
- * сплошная красная кнопка и только когда есть что отправлять; пока работает —
- * нейтральная «Остановить агента», а поле остаётся доступным: следующее
+ * Поле поручения чата с агентом (решение владельца 23.10.2026, вид — холст «Чат C v2» 28.11.2026): белая «таблетка» над
+ * фоном чата, слева «Без черновика» (только у `ai.agent.manage` и при выключенном «Авто»), поле растёт до десяти строк,
+ * справа круглая кнопка 44 px. Пока агент не работает, это красная «Отправить» — единственная сплошная красная кнопка и
+ * только когда есть что отправлять; пока работает — графитовая «Остановить», а поле остаётся доступным: следующее
  * сообщение можно готовить заранее, но отправить его нельзя.
  *
  * Клавиши: Enter или Ctrl/⌘+Enter отправляют, Shift+Enter — новая строка; на
@@ -108,19 +107,22 @@ export function AgentComposer({
 
   return (
     <form
-      className="shrink-0 border-t border-border bg-surface px-3 pb-3 pt-2.5 @2xl:px-4"
+      className="shrink-0 px-4 pb-4 md:px-6 md:pb-6"
       aria-label="Поручение агенту"
       onSubmit={(event) => {
         event.preventDefault();
         if (canSend) onSend();
       }}
     >
-      <div className="mx-auto w-full max-w-[46rem]">
+      <div className="mx-auto w-full max-w-[45rem]">
         {/* Условие выбора видно, когда «Без черновика» нажата, и всегда доступно кнопке через aria-describedby. */}
-        {choosing ? <p id={noteId} className={direct ? "mb-2 t-meta text-warn" : "sr-only"}>{DIRECT_NOTE}</p> : null}
-        {error ? <p role="alert" className="mb-2 t-body-compact text-danger">{error}</p> : null}
-        {/* Фокус поля рисует рамка (одна полоса фокуса мира вокруг всего поля), а не сам textarea внутри неё. */}
-        <div className="flex items-end gap-1 rounded-card border border-border bg-surface p-1 @max-md:flex-wrap focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
+        {choosing ? <p id={noteId} className={direct ? "mb-2 px-1 t-meta text-warn" : "sr-only"}>{DIRECT_NOTE}</p> : null}
+        {error ? <p role="alert" className="mb-2 px-1 t-body-compact text-danger">{error}</p> : null}
+        {/*
+          Поле — белая «таблетка» с мягкой тенью над фоном чата (холст «Чат C v2»). Фокус поля рисует её рамка (одна полоса
+          фокуса мира вокруг всего поля), а не сам textarea внутри неё.
+        */}
+        <div className="v3-aia-composer flex items-end gap-1 rounded-[26px] border border-border bg-surface ps-1.5 pe-[7px] pb-[7px] md:rounded-[22px] md:pe-[9px] md:pb-[9px] @max-md:flex-wrap focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
           {choosing ? (
             <button
               type="button"
@@ -128,7 +130,7 @@ export function AgentComposer({
               aria-describedby={noteId}
               onClick={() => onDirectChange(!direct)}
               disabled={sending}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-ctl px-2.5 t-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed ${direct ? "bg-warn-weak text-warn @max-md:basis-full" : "text-fg-2 hover:bg-surface-2 hover:text-fg @max-md:w-11 @max-md:justify-center @max-md:px-0"}`}
+              className={`mt-[7px] inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 t-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed md:mt-[9px] ${direct ? "bg-warn-weak text-warn @max-md:basis-full" : "text-fg-2 hover:bg-surface-2 hover:text-fg @max-md:w-11 @max-md:justify-center @max-md:px-0"}`}
               data-testid="v3-aia-direct"
             >
               <Icon name="file-text" size={18} className="shrink-0" />
@@ -147,7 +149,7 @@ export function AgentComposer({
             placeholder={placeholder}
             aria-invalid={over || undefined}
             aria-busy={sending || undefined}
-            className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3"
+            className="mt-[7px] min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 ps-3.5 pe-1 t-body text-fg outline-none placeholder:text-fg-3 md:mt-[9px] md:ps-[1.125rem]"
             onChange={(event) => onChange(event.target.value)}
             onCompositionStart={() => { composing.current = true; }}
             onCompositionEnd={() => { composing.current = false; }}
@@ -164,32 +166,33 @@ export function AgentComposer({
             data-testid="v3-aia-input"
           />
           {/*
-            Одна кнопка на оба дела: «Отправить» и «Остановить агента» сменяют друг друга
-            плавным наложением значков (120 мс, без движения — сразу), фокус остаётся на месте.
+            Одна кнопка на оба дела: красная «Отправить» (стрелка вверх) и графитовая «Остановить» (настоящая остановка
+            запуска, `interruptAiAgentRunAction`) сменяют друг друга плавным наложением значков (120 мс, без движения — сразу),
+            фокус остаётся на месте.
           */}
           <button
             type={working ? "button" : "submit"}
             disabled={working ? false : !canSend}
-            aria-label={working ? "Остановить агента" : "Отправить"}
+            aria-label={working ? "Остановить" : "Отправить"}
             aria-busy={sending || undefined}
             onClick={working ? onStop : undefined}
-            className={`relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none ${working ? "bg-fg text-surface hover:bg-fg-2" : "bg-accent text-on-accent hover:bg-accent-text disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3"}`}
+            className={`relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none ${working ? "bg-fg text-surface hover:bg-fg-2" : "bg-accent text-on-accent hover:bg-accent-2 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3"}`}
             data-testid={working ? "v3-aia-stop" : "v3-aia-send"}
           >
             <span aria-hidden="true" className={`absolute inset-0 flex items-center justify-center transition-opacity duration-[120ms] motion-reduce:transition-none ${working || sending ? "opacity-0" : "opacity-100"}`}>
-              <Icon name="send" size={20} className="shrink-0" />
+              <ArrowUpIcon className="size-5 shrink-0" strokeWidth={2} />
             </span>
             <span aria-hidden="true" className={`absolute inset-0 flex items-center justify-center transition-opacity duration-[120ms] motion-reduce:transition-none ${sending ? "opacity-100" : "opacity-0"}`}>
               <Icon name="refresh" size={20} className="shrink-0 motion-safe:animate-spin" />
             </span>
             <span aria-hidden="true" className={`absolute inset-0 flex items-center justify-center transition-opacity duration-[120ms] motion-reduce:transition-none ${working && !sending ? "opacity-100" : "opacity-0"}`}>
-              <span className="size-3 rounded-[3px] bg-current" />
+              <span className="size-3.5 rounded-[3px] bg-current" />
             </span>
           </button>
         </div>
-        {/* Постоянной строки «Авто выкл · …» нет: состояние «Авто» — в шапке страницы. Здесь только то, что отличается от нормы. */}
+        {/* Постоянной строки «Авто выкл · …» нет. Здесь только то, что отличается от нормы: «Авто» и «Без черновика» — риск, они на виду. */}
         {autoSend || (hasRun && runAuthority) || length > COUNTER_FROM ? (
-          <div className="mt-1.5 flex items-center justify-between gap-3 t-meta text-fg-3">
+          <div className="mt-1.5 flex items-center justify-between gap-3 px-2 t-meta text-fg-3">
             <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
               {autoSend ? <span><span className="text-warn">Авто вкл</span> · агент отправляет клиентам сам</span> : null}
               {hasRun && runAuthority ? <StatusChip label="Без черновика" tone="warn" /> : null}

@@ -9,7 +9,7 @@
  * проверяются вёрстка, токены нового вида, адаптив, клавиатура, доступность и то, что кнопки зовут те же действия.
  *
  *   node tests/e2e/ai-agents-next-static-render.cjs --screenshots [outDir] [--build-only]
- *     → снимки Playwright Chromium 1440×900, 1280×800, 390×844 (хаб; «Чат», «Обзор», «История работы», запуск,
+ *     → снимки Playwright Chromium 1440×900, 1280×800, 390×844 (хаб; «Чат» на весь экран, «Обзор», «История работы», запуск,
  *       «На одобрение», «Правила агента», «Настройки»; панели запуска и черновика) и проверки (JSON-строки, при нарушении
  *       код 1): нет ошибок консоли, нет горизонтальной прокрутки, нажимаемые ≥ 44 px, axe без нарушений, панели рисуются
  *       внутри корня нового вида, Esc закрывает, фокус возвращается на строку; «Одобрить», «Авто», «Сохранить» зовут
@@ -124,6 +124,7 @@ import { NextAgentPage } from "@/components/staff/ai-agents-next/NextAgentPage";
 import { AI_AGENT_CATALOG } from "@/lib/ai-agents/contract";
 import { nextAgentDefaults, nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
 import { aiAgentsListOnly } from "@/lib/v3/ai-agents-view";
+import { chatAgentOptions } from "@/components/staff/ai-agents-next/chat-model";
 const { makeFixtures } = require(${JSON.stringify(join(ROOT, "tests/e2e/ai-agents-next-fixtures.cjs"))});
 const h = React.createElement;
 const F = makeFixtures(AI_AGENT_CATALOG);
@@ -157,7 +158,9 @@ if (fixture.name === "hub") {
   const base = F.detail(agent ?? "director");
   const detail = drafts ? { ...base, stats: { ...base.stats, draftsPending: Number(drafts) } } : base;
   const props = F.bodyProps(tab, agent || drafts ? { ...over, detail } : over);
-  page = h(NextAgentPage, { ...props, defaults: nextAgentDefaults(props.detail.key, tab) });
+  // «Чат» получает от страницы агентов роли для переключателя и черновики своих разговоров (здесь — администратор, черновик разговора 1).
+  const chat = tab === "command" ? { agents: chatAgentOptions(F.LIST, { runtimeConfigured: true, preview: false, hasDefault: nextAgentsHasDefault() }), drafts: F.RUN_DETAIL.drafts } : undefined;
+  page = h(NextAgentPage, { ...props, chat, defaults: nextAgentDefaults(props.detail.key, tab) });
 }
 createRoot(document.getElementById("root")).render(
   h(AppRouterContext.Provider, { value: router },
@@ -192,12 +195,12 @@ function smallTargets(rootSelector) {
 }
 
 /**
- * Вкладки шапки «Чата»: влезают ли все шесть в свой ряд. Ряд (`nav[data-testid=v3-aia-tabs]`) прокручивается, и если ему тесно, последняя
+ * Вкладки шапки страницы агента: влезают ли все шесть в свой ряд. Ряд (`nav[data-testid=v3-aia-tabs]`) прокручивается, и если ему тесно, последняя
  * вкладка («Настройки») уходит за край: `overflow` — на сколько px содержимое шире ряда, `hidden` — вкладки, правый край которых за краем ряда,
  * `rows` — сколько строк в шапке (1 — всё в одну линию). Выполняется в странице: `page.evaluate(tabStripClip)`.
  */
 function tabStripClip() {
-  const header = document.querySelector("[data-testid=v3-aia-chat-header]");
+  const header = document.querySelector("[data-testid=v3-aia-head]");
   const strip = header.querySelector("nav[data-testid=v3-aia-tabs]");
   const box = strip.getBoundingClientRect();
   const hidden = [...strip.querySelectorAll("a")].filter((link) => link.getBoundingClientRect().right > box.right + 1).map((link) => link.textContent.trim().replace(/\s+/gu, " "));
@@ -630,8 +633,9 @@ async function main() {
     report("d1280/switches: «Включён» sends {enabled:false}", (await calls(page)).filter((call) => call.name === "update")[1].fields.patch === '{"enabled":false}', null);
     report("d1280/overview: the tools button carries no bare number", (await page.getByRole("button", { name: "Что делает агент", exact: true }).count()) === 1, null);
     // Заперто — выглядит запертым: бледная дорожка и курсор «нельзя» (`aria-disabled` у переключателя набора), включённый — серой дорожкой.
-    // Запись ещё идёт: переключатель в этот миг сам `aria-disabled` — ждём конца, чтобы «живой» вид был живым.
-    await page.waitForFunction(() => !document.querySelector("[data-testid=v3-aia-switch-auto]").hasAttribute("aria-disabled") && !document.querySelector("[data-testid=v3-aia-switch-enabled]").hasAttribute("aria-disabled"));
+    // Запись ещё идёт: переключатель в этот миг сам `aria-disabled` — ждём конца, чтобы «живой» вид был живым. «Авто» у выключенного
+    // агента гаснет и заперт по-настоящему (#1620): его конца не ждём — он и «живой» уже заперт.
+    await page.waitForFunction(() => !document.querySelector("[data-testid=v3-aia-switch-enabled]").hasAttribute("aria-disabled"));
     const locked = await page.evaluate(() => {
       const probe = (variable) => { const node = document.createElement("div"); node.style.background = `var(${variable})`; document.querySelector(".v3-world").append(node); const color = getComputedStyle(node).backgroundColor; node.remove(); return color; };
       const read = (testId) => {
@@ -647,7 +651,7 @@ async function main() {
       };
       return { enabled: read("v3-aia-switch-enabled"), auto: read("v3-aia-switch-auto"), surface2: probe("--surface-2"), text3: probe("--text-3"), border: probe("--border") };
     });
-    report("d1280/switches: aria-disabled switch looks locked (pale track, not-allowed cursor), unchecked and checked", locked.enabled.checked === "false" && locked.auto.checked === "true" && [locked.enabled, locked.auto].every((one) => one.locked.cursor === "not-allowed" && one.live.cursor !== "not-allowed" && one.locked.border === locked.border) && locked.enabled.locked.bg === locked.surface2 && locked.auto.locked.bg === locked.text3, locked);
+    report("d1280/switches: aria-disabled switch looks locked (pale track, not-allowed cursor); «Авто» of a switched-off agent is off and locked", locked.enabled.checked === "false" && locked.enabled.locked.cursor === "not-allowed" && locked.enabled.live.cursor !== "not-allowed" && locked.enabled.locked.border === locked.border && locked.enabled.locked.bg === locked.surface2 && locked.auto.checked === "false" && locked.auto.live.cursor === "not-allowed" && locked.auto.live.bg === locked.surface2, locked);
     await page.getByRole("button", { name: "Что делает агент" }).click();
     const tools = page.getByRole("dialog");
     await tools.waitFor();
@@ -728,19 +732,35 @@ async function main() {
     await context.close();
   }
 
-  // 9. «Чат»: прежнее поведение разговора (восстановление, отправка в тот же разговор), шапка набора; на телефоне — лист «Разговоры».
+  // 9. «Чат» на весь экран (холст «Чат C v2»): прежнее поведение разговора (восстановление, отправка в тот же разговор), панель с агентом
+  // и разговорами, шапка с названием и «⋯», черновик в ответе; меню CRM спрятано (на телефоне — строка логотипа и панель вкладок); лист «Разговоры».
   for (const key of ["d1440", "m390"]) {
     const { context, page, errors } = await open("chat", key);
-    report(`${key}/chat: one h1 with the agent name`, (await page.locator("h1").count()) === 1 && (await page.locator("h1").innerText()) === "Директор / Аналитик", null);
+    const shown = (selector) => page.evaluate((css) => { const element = document.querySelector(css); return Boolean(element) && getComputedStyle(element).display !== "none"; }, selector);
+    report(`${key}/chat: one h1 — the conversation title`, (await page.locator("h1").count()) === 1 && (await page.locator("h1").innerText()) === "Подготовь недельный отчёт за прошлую неделю", null);
     report(`${key}/chat: resumed conversation shows the answer`, (await page.getByText("Готово: ").count()) >= 1 && (await page.locator("[data-testid=v3-aia-timeline]").count()) === 1, null);
+    report(`${key}/chat: the conversation's draft sits in the agent's answer`, (await page.locator("[data-testid=v3-aia-timeline] [data-testid=v3-aia-draft]").count()) === 1, null);
+    report(`${key}/chat: no page header switches, tabs or mascots`, (await page.locator("main [role=switch], main [data-testid=v3-aia-tabs], main img").count()) === 0, null);
     if (key === "d1440") {
-      report("d1440/chat: tabs are links in the header", (await page.locator("[data-testid=v3-aia-chat-header] a", { hasText: "История работы" }).getAttribute("href")) === "/ai-agents/director?tab=runs", null);
-      report("d1440/chat: header is one line of the new-view widgets", (await page.locator("[data-testid=v3-aia-chat-header] [role=switch]").count()) === 2 && (await page.getByRole("button", { name: "На весь экран" }).count()) === 1, null);
+      report("d1440/chat: full screen — the CRM side menu is hidden", !(await shown("[data-shell-menu]")), null);
+      report("d1440/chat: the panel leads back to the hub", (await page.getByTestId("v3-aia-chat-back").getAttribute("href")) === "/ai-agents" && (await shown("[data-testid=v3-aia-sidebar]")), null);
+      await page.getByTestId("v3-aia-agent-switch").click();
+      await page.getByRole("menu").waitFor();
+      report("d1440/chat: the agent switcher lists the role's agents, the current one marked", (await page.locator("[role=menu] a[aria-current=page]").getAttribute("href")) === "/ai-agents/director" && (await page.locator("[role=menu] [role=menuitem]").count()) === 4, null);
+      await expectOverlay(page, "d1440/chat agent switcher", "[role=menu]");
+      await page.keyboard.press("Escape");
+      await page.getByTestId("v3-aia-more").click();
+      await page.getByRole("menu").waitFor();
+      report("d1440/chat: «⋯» opens the agent page (Обзор)", (await page.getByRole("menuitem", { name: "Страница агента" }).getAttribute("href")) === "/ai-agents/director?tab=overview", null);
+      await page.keyboard.press("Escape");
     } else {
+      report("m390/chat: full screen — no logo row and no tab bar", !(await shown("[data-testid=v3-shell-topbar]")) && !(await shown("[data-testid=v3-shell-tabbar]")), null);
       await page.getByTestId("v3-aia-conversations-open").click();
       await page.getByTestId("v3-aia-conversations-sheet").waitFor();
-      report("m390/chat: conversations sheet opens", (await page.getByTestId("v3-aia-conversation-item").count()) >= 1, null);
+      report("m390/chat: conversations sheet opens", (await page.locator("[data-testid=v3-aia-conversations-sheet] [data-testid=v3-aia-conversation-item]").count()) >= 1, null);
+      await expectOverlay(page, "m390/chat conversations sheet", "[data-testid=v3-aia-conversations-sheet]");
       await page.keyboard.press("Escape");
+      await page.getByTestId("v3-aia-conversations-sheet").waitFor({ state: "detached" });
     }
     await page.getByTestId("v3-aia-input").fill("Проверка связи");
     if (key === "d1440") await page.keyboard.press("Enter"); else await page.getByTestId("v3-aia-send").click();
@@ -751,9 +771,8 @@ async function main() {
     await context.close();
   }
 
-  // 10. Маскот агента не ломает шапку: на настольных ширинах «Чата» название любого из семи агентов помещается целиком и «?» стоит
-  // рядом с ним; в одну тонкую строку шапка собирается там, где ей хватает ширины; на телефоне шапка вкладок не растёт из-за картинки,
-  // а «?» не уходит на отдельную строку. Маскоты — декоративные картинки: пустое `alt` и `aria-hidden`.
+  // 10. «Чат» на любой ширине: панель и окно помещаются без прокрутки вбок для любого из семи агентов. Вкладки живут в шапке
+  // остальных вкладок страницы агента: все шесть видны от 1280 px, и с трёхзначным числом на «На одобрение».
   {
     const { context, page } = await open("chat", "w1280");
     report("chat: the catalog still holds the seven agents this section walks through", JSON.stringify(await page.evaluate(() => window.__harness.agentKeys)) === JSON.stringify(AGENT_KEYS), null);
@@ -762,32 +781,26 @@ async function main() {
   for (const key of Object.keys(WIDE)) {
     const bad = [];
     const cut = [];
-    const heights = {};
     for (const agent of AGENT_KEYS) {
       const { context, page } = await open("chat", key, { query: `agent=${agent}` });
-      const header = await page.evaluate(() => {
-        const box = document.querySelector("[data-testid=v3-aia-chat-header]");
-        const title = box.querySelector("h1");
-        const help = box.querySelector("[aria-label^=Пояснение]");
-        return { title: title.textContent, clipped: title.scrollWidth > title.clientWidth, helpBelow: help.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 2, height: Math.round(box.getBoundingClientRect().height) };
-      });
-      const clip = await page.evaluate(tabStripClip);
-      heights[agent] = header.height;
-      if (header.clipped || header.helpBelow) bad.push(header);
-      // Ряд вкладок прокручивается, пока колонка уже 643 px (окно уже ~950 px): так и задумано; от 1280 px все шесть вкладок видны целиком.
-      if (WIDE[key].viewport.width >= 1280 && (clip.overflow > 1 || clip.hidden.length > 0)) cut.push({ agent, ...clip });
+      const fits = await page.evaluate((width) => document.documentElement.scrollWidth <= width + 1, WIDE[key].viewport.width);
+      if (!fits) bad.push(agent);
       await context.close();
+      if (WIDE[key].viewport.width >= 1280) {
+        const overview = await open("overview", key, { query: `agent=${agent}` });
+        const clip = await overview.page.evaluate(tabStripClip);
+        if (clip.overflow > 1 || clip.hidden.length > 0) cut.push({ agent, ...clip });
+        await overview.context.close();
+      }
     }
-    report(`${key}/chat: the full title of all seven agents fits the header and its «?» stays beside it`, bad.length === 0, bad);
-    if (WIDE[key].viewport.width >= 1280) report(`${key}/chat: all six tabs fit their strip, none is cut off or scrolled`, cut.length === 0, cut);
-    // От 100rem рабочей колонки (окно 1908 px и шире) шапка — одна тонкая строка, как у прежней рамки; уже — вкладки второй строкой.
-    if (key === "w1920") report(`${key}/chat: the header is one thin line for every agent`, Object.values(heights).every((height) => height <= 56), heights); // вкладки в рамке: 44 px + поля 4 px + рамка — 54 px; две строки — больше 100
+    report(`${key}/chat: the full-screen chat fits the window for all seven agents`, bad.length === 0, bad);
+    if (WIDE[key].viewport.width >= 1280) report(`${key}/overview: all six tabs fit their strip, none is cut off or scrolled`, cut.length === 0, cut);
   }
-  // Число на «На одобрение» шире — трёхзначное: вкладкам по-прежнему хватает места и в одной строке, и во второй.
+  // Число на «На одобрение» шире — трёхзначное: вкладкам по-прежнему хватает места.
   for (const key of ["w1668", "w1760", "w1900", "w1920"]) {
-    const { context, page } = await open("chat", key, { query: "agent=director&drafts=140" });
+    const { context, page } = await open("overview", key, { query: "agent=director&drafts=140" });
     const clip = await page.evaluate(tabStripClip);
-    report(`${key}/chat: six tabs with a three-digit count still fit their strip`, clip.overflow <= 1 && clip.hidden.length === 0, clip);
+    report(`${key}/overview: six tabs with a three-digit count still fit their strip`, clip.overflow <= 1 && clip.hidden.length === 0, clip);
     await context.close();
   }
   for (const key of Object.keys(NARROW).concat("m390")) {
@@ -809,7 +822,9 @@ async function main() {
   for (const [name, key, query] of [["chat", "w1280", "agent=sales"], ["overview", "m390", "agent=curator-my"]]) {
     const { context, page } = await open(name, key, { query });
     const images = await page.evaluate(() => [...document.querySelectorAll("main img")].map((image) => ({ alt: image.getAttribute("alt"), hidden: image.getAttribute("aria-hidden") === "true" || Boolean(image.closest("[aria-hidden=true]")) })));
-    report(`${key}/${name}: mascots are decorative images (empty alt, hidden from the accessibility tree)`, images.length > 0 && images.every((image) => image.alt === "" && image.hidden), images);
+    // Чат — без маскотов (плитка агента со значком, холст «Чат C v2»); в шапке страницы агента маскот пока остаётся — декоративным.
+    if (name === "chat") report(`${key}/chat: no mascots in the full-screen chat`, images.length === 0, images);
+    else report(`${key}/${name}: mascots are decorative images (empty alt, hidden from the accessibility tree)`, images.length > 0 && images.every((image) => image.alt === "" && image.hidden), images);
     await context.close();
   }
 

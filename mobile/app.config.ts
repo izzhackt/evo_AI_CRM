@@ -8,7 +8,7 @@ const easProjectId = process.env.EAS_PROJECT_ID?.trim() || "21f3b073-9ba6-47dd-a
 // Конфиг сборки. Значения Supabase и портала сюда НЕ попадают: они читаются
 // только из EXPO_PUBLIC_* в src/config.ts (см. .env.example).
 const config: ExpoConfig = {
-  name: "EVO admissions",
+  name: "EVO Admissions",
   slug: "evo-admissions",
   // Проект EAS принадлежит команде EVO в Expo, не личному аккаунту.
   owner: "izzhackts-team",

@@ -1,17 +1,19 @@
 # Тексты для App Store и Google Play
 
-Состояние 16.11.2026: всё ниже внесено в App Store Connect (версия 2.0.0, русская и английская карточки, App Privacy
-опубликована, 39 стран, выпуск сразу после одобрения). Осталось владельцу: создать кабинет демо-студенту, вписать логин
-и пароль в App Review Information и нажать «Add for Review». Аккаунта Google Play ещё нет. Приложение: «EVO admissions» (`com.evoadmissions.app`,
-iOS и Android), версия 2.0.0. Языки магазинов: русский (основной) и английский. Цены, гарантии и юридические
-формулировки в тексты не вынесены сознательно: любое их добавление требует подтверждения владельца.
+Состояние 29.11.2026: версия 2.0.0 одобрена Apple и вышла в App Store (внесена 16.11: русская и английская карточки,
+App Privacy опубликована, 39 стран). Решение владельца 29.11: с версией 2.1.0 название становится «EVO Admissions»
+(заглавная A), английский подзаголовок — «Study-abroad consultancy». В таблице ниже уже новые значения; в App Store
+Connect их вносят при создании версии 2.1.0 (название приложения там меняется только вместе с новой версией).
+Аккаунта Google Play ещё нет. Приложение: «EVO Admissions» (`com.evoadmissions.app`, iOS и Android). Языки магазинов:
+русский (основной) и английский. Цены, гарантии и юридические формулировки в тексты не вынесены сознательно: любое их
+добавление требует подтверждения владельца.
 
 ## 1. Название, подзаголовок, категория
 
 | Поле | Русский | English |
 |---|---|---|
-| Название (до 30 знаков) | EVO admissions | EVO admissions |
-| Подзаголовок App Store (до 30) | Поступление за рубеж | Study abroad admissions |
+| Название (до 30 знаков) | EVO Admissions | EVO Admissions |
+| Подзаголовок App Store (до 30) | Поступление за рубеж | Study-abroad consultancy |
 | Краткое описание Google Play (до 80) | Ваше поступление за рубеж: документы, чат с куратором, вузы, CSCA. | Your study-abroad admission: documents, curator chat, universities, CSCA prep. |
 | Категория | Образование (Education) | Education |
 | Вторая категория App Store (необязательно) | Справочники (Reference) | Reference |
@@ -20,7 +22,7 @@ iOS и Android), версия 2.0.0. Языки магазинов: русски
 
 ### Русский
 
-EVO admissions — кабинет студента компании EVO Admissions. Приложение для тех, кто уже работает с командой EVO над
+EVO Admissions — кабинет студента. Приложение для тех, кто уже работает с командой EVO над
 поступлением в университеты за рубежом. Вход по логину и паролю, который выдала компания; регистрация только по личной
 ссылке от менеджера.
 
@@ -43,7 +45,7 @@ EVO (Anthropic, Google); согласие можно отозвать в про�
 
 ### English
 
-EVO admissions is the student portal of EVO Admissions. It is for students who already work with the EVO team on
+EVO Admissions is the student portal of the EVO study-abroad consultancy. It is for students who already work with the EVO team on
 applying to universities abroad. Sign in with the login and password issued by the company; registration is only
 available through a personal link from your manager.
 
@@ -250,7 +252,7 @@ App Store, не клиент). Логин будет `demo.student`. Кабин�
 
 Текст заметки (English):
 
-> EVO admissions is the client portal of EVO Admissions, an education consultancy. Accounts are issued by the company
+> EVO Admissions is the client portal of EVO Admissions LLC, a study-abroad consultancy. Accounts are issued by the company
 > to its students; there is no public sign-up (registration works only through a personal invitation link
 > sent by a manager). Please sign in with the demo account above. It contains sample documents, a contract, a
 > chat with a curator and the university catalogue. No payment is taken inside the app. Before the portal opens, the

@@ -4,11 +4,10 @@ import { SearchXIcon } from "lucide-react";
 import { EmptyState } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { spentTodayCents } from "@/lib/ai-agents/daily-cap";
-import { AI_AGENT_STARTERS, aiAgentHref } from "@/lib/v3/ai-agents-view";
+import { aiAgentHref } from "@/lib/v3/ai-agents-view";
 
 import type { TabRead } from "@/components/staff/ai-agents/AgentBody";
-import { AgentSetup, SetupAction } from "@/components/staff/ai-agents/AgentSetup";
-import { CommandWorkspace } from "@/components/staff/ai-agents/CommandWorkspace";
+import { AgentSetup } from "@/components/staff/ai-agents/AgentSetup";
 import type { NextAgentPageProps } from "./agent-defaults";
 import type { AgentGate } from "./agent-gate";
 import { AgentAlert, NextNotReady, NextUnavailable } from "./NextNotices";
@@ -39,16 +38,8 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
     case "overview":
       return <NextOverview detail={detail} digests={props.digests?.status === "available" ? props.digests.data.digests : []} now={now} canRun={canRun} setup={setup} canMakeTasks={Boolean(props.canMakeTasks) && !preview} />;
     case "command":
-      // Разговор живёт в состоянии `CommandWorkspace`, а не в адресе: после действий страница перерисовывается сервером (#1293).
-      // Нет ключа Claude — это уже сказано плашкой над чатом: на компьютере пустой чат ту же фразу не повторяет, на телефоне плашка скрыта (13.11.2026).
-      return (
-        <CommandWorkspace
-          agentKey={key} agentTitle={detail.title} autoSend={detail.autoSend} canRun={canRun} blockedNote={blockedNote} noteAbove={!runtimeConfigured}
-          canDirect={canManage && !preview} canMakeTasks={Boolean(props.canMakeTasks) && !preview} now={now}
-          conversations={props.conversations ?? []} resume={props.resume} starters={AI_AGENT_STARTERS[key]}
-          nextStep={step ? <SetupAction step={step} agentKey={key} configVersion={detail.configVersion} /> : null}
-        />
-      );
+      // «Чат» рисует полноэкранная рамка `NextChat` (холст «Чат C v2»), а не тело вкладки.
+      return null;
     case "runs": {
       const retry = aiAgentHref(key, { tab: "runs", run: props.runId });
       if (props.runId) {
@@ -75,7 +66,7 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
       const read = props.drafts;
       if (!read) return null;
       return read.status === "available"
-        ? <NextDrafts agentKey={key} drafts={read.data.drafts} counts={read.data.counts} filter={props.draftsFilter} canManage={canManage && !preview} now={now} />
+        ? <NextDrafts agentKey={key} drafts={read.data.drafts} counts={read.data.counts} filter={props.draftsFilter} canManage={canManage && !preview} now={now} elsewhere={props.elsewhere} />
         : failure(read, "черновики", aiAgentHref(key, { tab: "drafts", show: props.draftsFilter === "all" ? "all" : null }));
     }
     case "instructions":

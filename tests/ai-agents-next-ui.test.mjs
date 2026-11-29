@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 import { AI_AGENT_CATALOG } from "../src/lib/ai-agents/contract.ts";
-import { AI_AGENT_PENDING_TEXT_MAX, aiAgentLastRun, pendingRowsOf } from "../src/lib/v3/ai-agents-view.ts";
+import { AI_AGENT_STARTERS, dayTimeRu, nextScheduledRunRu } from "../src/lib/v3/ai-agents-view.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path) => readFileSync(root(path), "utf8");
@@ -45,17 +45,22 @@ export const aiAgentsWhatsappDailyCapCents = () => 1000;
 export const readAiAgentWhatsappCap = async () => ({ spentCents: 230, reservedCents: 0 });
 export const reconcileAiAgentRuns = async () => undefined;`,
   "@/lib/v3/ai-agents-source": `import { AI_AGENT_CATALOG } from "@/lib/ai-agents/contract";
+import { aiAgentKeysFor } from "@/lib/server/ai-agents/agent-access";
+import { aiAgentsListOnly } from "@/lib/v3/ai-agents-view";
 import fixtures from ${JSON.stringify(FIXTURES_PATH)};
 const F = fixtures.makeFixtures(AI_AGENT_CATALOG);
-export const readAiAgents = async () => globalThis.__world.list ?? F.available(F.LIST);
+// Как настоящий readAiAgents: база отдаёт всех семь агентов, дальше сервера уходят только агенты роли (настоящий aiAgentKeysFor).
+export const readAiAgents = async (actor) => { const read = globalThis.__world.list ?? F.available(F.LIST); return read.status === "available" ? F.available(aiAgentsListOnly(read.data, aiAgentKeysFor(actor))) : read; };
 export const readAiAgent = async (_actor, key) => F.available(F.detail(key));
 export const readAiAgentDigests = async () => F.available({ digests: F.DIGESTS });
 export const readAiAgentRuns = async () => F.available({ runs: F.RUNS, hasMore: false });
 export const readAiAgentRun = async () => F.available(F.RUN_DETAIL);
 export const readAiAgentDrafts = async () => F.available(F.DRAFTS);
-// Чтение «Ждут решения» записывает свои вызовы (globalThis.__pendingCalls) и отдаёт то, что отдаёт сервер: строки без лишних полей.
-export const readAiAgentsPending = async (...args) => { (globalThis.__pendingCalls ??= []).push(args); return globalThis.__world.pending ?? F.PENDING; };`,
-  "next/navigation": `export function notFound() { throw new Error("NEXT_NOT_FOUND"); }`,
+// Дочитывание хаба записывает свои вызовы (globalThis.__nowCalls) и отдаёт то, что отдаёт сервер.
+export const readAiAgentsHubNow = async (...args) => { (globalThis.__nowCalls ??= []).push(args); return globalThis.__world.now ?? F.HUB_NOW; };`,
+  "next/navigation": `export function notFound() { throw new Error("NEXT_NOT_FOUND"); }
+export function redirect(url) { throw new Error("NEXT_REDIRECT:" + url); }
+export function useRouter() { return { push() {}, replace() {}, refresh() {}, back() {}, prefetch() {} }; }`,
 };
 
 const ENTRY = `
@@ -71,7 +76,12 @@ import { NextSettings } from "@/components/staff/ai-agents-next/NextSettings";
 import { NextRunSheetBody } from "@/components/staff/ai-agents-next/NextRunSheet";
 import { DraftCard } from "@/components/staff/ai-agents/DraftCard";
 import { agentGate as realAgentGate } from "@/components/staff/ai-agents-next/agent-gate";
+import { hubStart } from "@/components/staff/ai-agents-next/hub-start";
 import { nextAgentDefaults, nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
+import { AI_AGENT_KEYS } from "@/lib/ai-agents/contract";
+import { aiAgentsListOnly } from "@/lib/v3/ai-agents-view";
+// Список так, как его отдаёт сервер (readAiAgents): сводка за 7 дней — суммы агентов списка.
+const served = (read) => (read.status === "available" ? { ...read, data: aiAgentsListOnly(read.data, AI_AGENT_KEYS) } : read);
 // Новый вид страницы подгружают лениво (\`NextAgentsViewLazy\`, \`NextAgentPageLazy\`): модуль приходит асинхронно, поэтому рисуем, пока
 // разметка не устоится (две отдачи подряд совпали); у прежнего вида это те же две отдачи.
 const settle = async (render) => {
@@ -86,14 +96,16 @@ const settle = async (render) => {
   throw new Error("разметка не устоялась");
 };
 export const html = {
-  hubPage: async (world) => { globalThis.__world = world; const element = await HubPage(); return settle(() => renderToStaticMarkup(element)); },
-  hubElement: async (world) => { globalThis.__world = world; return HubPage(); },
+  hubPage: async (world, search = {}) => { globalThis.__world = world; const element = await HubPage({ searchParams: Promise.resolve(search) }); return settle(() => renderToStaticMarkup(element)); },
+  hubElement: async (world, search = {}) => { globalThis.__world = world; return HubPage({ searchParams: Promise.resolve(search) }); },
   agentPage: async (world, key, search = {}) => { globalThis.__world = world; const element = await AgentPage({ params: Promise.resolve({ key }), searchParams: Promise.resolve(search) }); return settle(() => renderToStaticMarkup(element)); },
   agentElement: async (world, key, search = {}) => { globalThis.__world = world; return AgentPage({ params: Promise.resolve({ key }), searchParams: Promise.resolve(search) }); },
   legacyBody: (props) => renderToStaticMarkup(<AgentBody {...props} />),
   // Каталог текстов читает сервер (страница): новому виду он приходит готовым, как в страницах ai-agents.
   nextPage: (props) => renderToStaticMarkup(<NextAgentPage {...props} defaults={nextAgentDefaults(props.detail.key, props.tab)} />),
-  nextHub: (read, runtimeConfigured, preview, pending = null) => renderToStaticMarkup(<NextAgentsView read={read} pending={pending} runtimeConfigured={runtimeConfigured} preview={preview} hasDefault={nextAgentsHasDefault()} />),
+  nextHub: (read, runtimeConfigured, preview, extra = {}) => renderToStaticMarkup(<NextAgentsView read={served(read)} view={extra.view} running={extra.running} faces={extra.faces} runtimeConfigured={runtimeConfigured} preview={preview} previewRole={extra.previewRole} hasDefault={extra.hasDefault ?? nextAgentsHasDefault()} />),
+  // Модель старта хаба C на списке, как его отдаёт сервер.
+  start: (list, extra = {}) => hubStart({ list: aiAgentsListOnly(list, AI_AGENT_KEYS), running: {}, runtimeConfigured: true, preview: false, hasDefault: nextAgentsHasDefault(), ...extra }),
   switches: (props) => renderToStaticMarkup(<NextAgentSwitches {...props} />),
   overview: (props) => renderToStaticMarkup(<NextOverview {...props} />),
   settings: (props) => renderToStaticMarkup(<NextSettings {...props} />),
@@ -141,23 +153,23 @@ async function views() {
   }
 }
 
-/** Клиент вошедшего сотрудника для настоящего `ai-agents-source.ts`: записывает вызов RPC и отдаёт то, что положил тест (globalThis.__pendingRpc). */
+/** Клиент вошедшего сотрудника для настоящего `ai-agents-source.ts`: записывает вызов RPC и отвечает тем, что положил тест для этого RPC (globalThis.__rpc.map). */
 const FAKE_SUPABASE = `exports.createSupabaseServerClient = async () => ({
-  schema: (schema) => ({ rpc: async (name, args) => { globalThis.__pendingRpc.calls.push({ schema, name, args }); const next = globalThis.__pendingRpc.next; if (next instanceof Error) throw next; return next; } }),
+  schema: (schema) => ({ rpc: async (name, args) => { globalThis.__rpc.calls.push({ schema, name, args }); const answer = globalThis.__rpc.map[name]; return answer ? answer(args) : { data: null, error: { code: "XX000", message: "нет ответа" } }; } }),
 });`;
-let realPendingModule;
-/** НАСТОЯЩИЙ `readAiAgentsPending` из `src/lib/v3/ai-agents-source.ts`: подменены только `server-only` и клиент базы. */
-async function realPending() {
-  if (realPendingModule) return realPendingModule;
-  const dir = mkdtempSync(join(tmpdir(), "aia-pending-"));
+let realSourceModule;
+/** НАСТОЯЩИЕ `readAiAgents` и `readAiAgentsHubNow` из `src/lib/v3/ai-agents-source.ts` (с настоящим правилом роли): подменены только `server-only` и клиент базы. */
+async function realSource() {
+  if (realSourceModule) return realSourceModule;
+  const dir = mkdtempSync(join(tmpdir(), "aia-source-"));
   try {
-    writeFileSync(join(dir, "entry.ts"), `export { readAiAgentsPending } from ${JSON.stringify(root("src/lib/v3/ai-agents-source.ts"))};`);
+    writeFileSync(join(dir, "entry.ts"), `export { readAiAgents, readAiAgentsHubNow } from ${JSON.stringify(root("src/lib/v3/ai-agents-source.ts"))};`);
     const outfile = join(dir, "out.cjs");
     await build({
       entryPoints: [join(dir, "entry.ts")], outfile, bundle: true, platform: "node", format: "cjs", tsconfig: root("tsconfig.json"),
       absWorkingDir: root(""), nodePaths: [root("node_modules")], logLevel: "silent",
       plugins: [{
-        name: "aia-pending-real",
+        name: "aia-source-real",
         setup(b) {
           b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
           b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
@@ -166,36 +178,54 @@ async function realPending() {
         },
       }],
     });
-    realPendingModule = createRequire(root("package.json"))(outfile);
-    return realPendingModule;
+    realSourceModule = createRequire(root("package.json"))(outfile);
+    return realSourceModule;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
 const ADMIN = ACTOR;
-const STAFF = { ...ACTOR, systemRole: "staff", presentationRole: null, displayName: "Сотрудник Синтетический", permissionKeys: ["ai.agent.use", "ai.agent.manage"] };
+const assignment = (n, kind, key = null) => ({
+  id: `cccccccc-5555-4555-8555-${String(n).padStart(12, "0")}`, roleId: `cccccccc-6666-4666-8666-${String(n).padStart(12, "0")}`,
+  label: `Роль синтетическая ${n}`, bundleId: `cccccccc-7777-4777-8777-${String(n).padStart(12, "0")}`, bundleVersion: 1, scope: { kind, key, resourceKind: null },
+});
+/** Продажник: «Работа с лидами» (шаблон Sales миграции 173); просмотр лидов есть и у куратора и роль не различает. */
+const STAFF = { ...ACTOR, systemRole: "staff", presentationRole: null, displayName: "Сотрудник Синтетический", permissionKeys: ["ai.agent.use", "ai.agent.manage", "lead.read", "lead.sales.workflow.manage"], assignments: [assignment(1, "own")] };
+/** Куратор Китая: полный просмотр дела, назначение с областью «направление CN». */
+const CURATOR = { ...ACTOR, systemRole: "staff", presentationRole: null, displayName: "Куратор Синтетический", permissionKeys: ["ai.agent.use", "lead.read", "case.read.full", "profile.read.full"], assignments: [assignment(2, "direction", "CN")] };
+/** Куратор своих дел: направления в назначениях нет. */
+const CURATOR_OWN = { ...CURATOR, assignments: [assignment(3, "own")] };
+/** Сотрудник без роли продаж и сопровождения. */
+const ACCOUNTANT = { ...ACTOR, systemRole: "staff", presentationRole: null, displayName: "Бухгалтер Синтетический", permissionKeys: ["ai.agent.use", "finance.read.full"], assignments: [assignment(4, "organization", ACTOR.organizationId)] };
 const PREVIEW = { ...ACTOR, presentationRole: "sales" };
+const PREVIEW_CURATOR = { ...ACTOR, presentationRole: "admissions" };
+/** Не администратору база отдаёт `isAdmin: false`: «Написать правила» и «Поручить» Директору — только администратору. */
+const STAFF_LIST = { list: F.available({ ...F.LIST, isAdmin: false, canManage: false }) };
 const world = (actor, cookie, extra = {}) => ({ actor, cookie, ...extra });
 const strip = (markup) => markup.replace(/<!-- -->/gu, "");
 
 /* ------------------------------------------------------------------ новый вид — единственный */
 
-test("хаб: новый вид у каждой роли — администратор с cookie и без, сотрудник, просмотр роли (#1327)", async () => {
+test("хаб: новый вид у каждой роли — администратор с cookie и без, продажник, куратор, просмотр роли (#1327)", async () => {
   const { hubPage, hubElement } = await views();
   const on = strip(await hubPage(world(ADMIN, "next")));
   // Свойства, которые страница отдаёт ленивому входу, проходят границу сервер → клиент: данные, не функции и не объекты классов.
   assertFlightProps((await hubElement(world(ADMIN, "next"))).props, "NextAgentsViewLazy");
-  assert.match(on, /data-testid="v3-aia-now"/u, "11.11.2026, образец Molar AI: первая карточка — «Сейчас»");
   assert.match(on, /data-testid="v3-aia-hub"/u);
+  assert.match(on, /data-testid="v3-aia-composer"/u, "поле «Что поручить?»");
   for (const [index, markup] of [
     strip(await hubPage(world(ADMIN, undefined))),
-    strip(await hubPage(world(STAFF, "next"))),
-    strip(await hubPage(world(STAFF, undefined))),
+    strip(await hubPage(world(STAFF, "next", STAFF_LIST))),
+    strip(await hubPage(world(STAFF, undefined, STAFF_LIST))),
+    strip(await hubPage(world(CURATOR, "next", STAFF_LIST))),
     strip(await hubPage(world(PREVIEW, "next"))),
   ].entries()) {
-    assert.match(markup, /data-testid="v3-aia-summary"/u, `итоги за 7 дней у каждой роли (${index})`);
+    // Числа недели — своей страницей (решение Айвара 29.11.2026): на старте у каждой роли только ссылка на неё.
+    assert.equal(hrefOf(anchorOf(markup, "v3-aia-week-link")), "/ai-agents?view=week", `«Работа за 7 дней» у каждой роли (${index})`);
+    assert.doesNotMatch(markup, /v3-aia-week-line|За 7 дней:/u, `чисел недели над стартом нет (${index})`);
     assert.match(markup, /data-testid="v3-aia-hub"/u);
+    assert.equal((markup.match(/<h1/gu) ?? []).length, 1, `один h1 (${index})`);
   }
 });
 
@@ -209,13 +239,17 @@ test("страница агента: на каждой вкладке новый
     assertFlightProps((await agentElement(world(ADMIN, "next"), "director", search)).props, `NextAgentPageLazy ${JSON.stringify(search)}`);
     assert.match(on, new RegExp(`data-testid="${marker}`, "u"), `${JSON.stringify(search)}: вкладка на месте`);
     assert.match(on, /data-slot="(?:card|switch|button)"/u, `${JSON.stringify(search)}: виджеты набора`);
-    assert.match(on, /data-testid="v3-aia-switch-enabled"/u, `${JSON.stringify(search)}: администратор — настоящий переключатель`);
-    for (const [label, world_] of [["сотрудник", world(STAFF, "next")], ["сотрудник без cookie", world(STAFF, undefined)], ["просмотр роли", world(PREVIEW, "next")]]) {
-      const other = strip(await agentPage(world_, "director", search));
+    // «Чат» — на весь экран без шапки страницы (холст «Чат C v2»): переключатели «Включён» и «Авто» — на «Странице агента».
+    const chat = marker === "v3-aia-workspace";
+    if (chat) assert.doesNotMatch(on, /role="switch"/u, "в чате переключателей нет");
+    else assert.match(on, /data-testid="v3-aia-switch-enabled"/u, `${JSON.stringify(search)}: администратор — настоящий переключатель`);
+    // Продажник и просмотр роли «Продажи» открывают своего агента — «Продажи (Closer)».
+    for (const [label, world_] of [["продажник", world(STAFF, "next")], ["продажник без cookie", world(STAFF, undefined)], ["просмотр роли", world(PREVIEW, "next")]]) {
+      const other = strip(await agentPage(world_, "sales", search));
       assert.match(other, new RegExp(`data-testid="${marker}`, "u"), `${JSON.stringify(search)}: ${label}: вкладка на месте`);
       assert.match(other, /data-slot="(?:card|switch|button)"/u, `${JSON.stringify(search)}: ${label}: новый вид`);
       // Переключатели «Включён» и «Авто» меняет только настоящий администратор: остальные видят их только для чтения.
-      assert.match(other, /data-testid="v3-aia-switch-enabled-readonly"/u, `${JSON.stringify(search)}: ${label}: «Включён» — только просмотр`);
+      if (!chat) assert.match(other, /data-testid="v3-aia-switch-enabled-readonly"/u, `${JSON.stringify(search)}: ${label}: «Включён» — только просмотр`);
       assert.doesNotMatch(other, /data-testid="v3-aia-switch-enabled"/u, `${JSON.stringify(search)}: ${label}: переключателя нет`);
     }
   }
@@ -228,63 +262,766 @@ test("страница агента: на каждой вкладке новый
   await assert.rejects(agentPage(world(ADMIN, "next"), "nope", {}), /NEXT_NOT_FOUND/u);
 });
 
-/* ------------------------------------------------------------------ хаб */
-
-test("хаб по образцу Molar AI: «Сейчас» с итогами, без ленты и «Спросить агента», список агентов по трём группам со ссылками и «?», «Правила» у агентов без правил, Gemini; пояснения за «?»", async () => {
-  const { nextHub } = await views();
-  const next = strip(nextHub(F.available(F.LIST), true, false));
-  assert.doesNotMatch(next, /data-slot="stat-tile"/u, "11.11.2026: крупных плиток нет, итоги — в карточке «Сейчас»");
-  assert.match(next, /data-testid="v3-aia-now"/u);
-  // 13.11.2026: «за 7 дней» — один раз над числами, а не в каждой подписи (на телефоне подписи ломались).
-  assert.match(next, /id="aia-now-period"[^>]*>За 7 дней</u);
-  for (const label of ["Запусков", "Без ошибок", "Расход"]) assert.match(next, new RegExp(`<dt[^>]*>${label}</dt>`, "u"), label);
-  for (const gone of ["Включено агентов", "Действий", "инструментов за 7 дней"]) assert.doesNotMatch(next, new RegExp(gone, "u"), `11.11.2026: «${gone}» — второй ряд чисел убран, экран был перегружен`);
-  // Отзыв владельца к #1449 (12.11.2026): ленты «Что сделали агенты» и отдельного «Спросить агента» на главной нет.
-  for (const gone of ["Что сделали агенты", "Спросить агента", "data-testid=\"v3-aia-askbox\""]) assert.doesNotMatch(next, new RegExp(gone, "u"), `12.11.2026: «${gone}» убрано`);
-  assert.doesNotMatch(next, /data-testid="v3-aia-pending-partial"/u);
-  const asks = [...next.matchAll(/<a[^>]*data-testid="v3-aia-ask-[^"]+"[^>]*>/gu)].map((match) => match[0]);
-  assert.ok(asks.length > 0, "у готового агента в строке есть «Поручить»");
-  for (const ask of asks) assert.match(ask, /href="\/ai-agents\/[a-z-]+"/u, "«Поручить» сразу ведёт в чат агента (вкладка по умолчанию)");
-  for (const group of ["sales", "analytics", "curators"]) assert.match(next, new RegExp(`data-testid="v3-aia-group-${group}"`, "u"));
-  for (const key of ["director", "sales", "curator-cn", "curator-my", "curator-eu", "curator-ae", "curator-tr"]) assert.match(next, new RegExp(`data-testid="v3-aia-card-${key}"`, "u"), key);
-  assert.match(next, /href="\/ai-agents\/director\?tab=drafts"/u, "очередь черновиков — ссылкой с карточки");
-  assert.match(next, /href="\/ai-agents\/sales"/u);
-  assert.match(next, /data-testid="v3-aia-rules-curator-eu"[^>]*>Правила</u, "агент без правил — в своей группе со ссылкой «Правила» вместо ряда «Не настроены»");
-  assert.match(next, /aria-label="Пояснение: Директор \/ Аналитик"/u, "роль агента — за «?»");
-  // Режем: пояснения и украшения не на экране.
-  for (const gone of ["Считает продажи, воронку и поступление", "Подсказывает ответ, сам ничего не отправляет.", "Запуски, 14 дней", "data-testid=\"v3-aia-sparkline\""]) {
-    assert.doesNotMatch(next, new RegExp(gone.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "u"), `новый вид: «${gone}» убрано с экрана`);
+test("страница агента не своей роли не рисуется: продажник, куратор, просмотр роли и сотрудник без роли уходят на хаб; своего агента открывают", async () => {
+  const { agentPage } = await views();
+  for (const [label, actor, key] of [
+    ["продажник → Директор", STAFF, "director"], ["продажник → Куратор Китай", STAFF, "curator-cn"],
+    ["куратор Китая → Продажи", CURATOR, "sales"], ["куратор Китая → Директор", CURATOR, "director"], ["куратор Китая → Куратор Малайзия", CURATOR, "curator-my"],
+    ["просмотр «Продажи» → Куратор Китай", PREVIEW, "curator-cn"], ["просмотр «Сопровождение» → Продажи", PREVIEW_CURATOR, "sales"],
+    ["просмотр «Сопровождение» → Директор", PREVIEW_CURATOR, "director"], ["сотрудник без роли → Продажи", ACCOUNTANT, "sales"],
+  ]) {
+    for (const search of [{}, { tab: "overview" }, { tab: "drafts" }, { tab: "runs", run: "11111111-1111-4111-8111-000000000001" }]) {
+      await assert.rejects(agentPage(world(actor, "next", STAFF_LIST), key, search), /^Error: NEXT_REDIRECT:\/ai-agents$/u, `${label} ${JSON.stringify(search)}`);
+    }
   }
-  // Те же данные: число «ждут решения» по каждому агенту.
-  assert.match(next, /7 черновиков ждут решения/u);
-  assert.match(next, /3 черновика ждут решения/u);
+  assert.match(strip(await agentPage(world(CURATOR, "next", STAFF_LIST), "curator-cn", { tab: "overview" })), /data-testid="v3-aia-overview/u, "куратор Китая открывает «Куратора Китай»");
+  assert.match(strip(await agentPage(world(PREVIEW_CURATOR, "next"), "curator-my", { tab: "overview" })), /data-testid="v3-aia-overview/u, "просмотр «Сопровождение» — любой агент-куратор");
+  assert.match(strip(await agentPage(world(STAFF, "next", STAFF_LIST), "sales", {})), /data-testid="v3-aia-workspace"/u, "продажник открывает чат «Продаж»");
 });
 
-test("хаб, предупреждения остаются: ключ Claude не задан, просмотр роли, «Раздел готовится», отказ", async () => {
-  const { nextHub } = await views();
-  // 25.11.2026: о ключе на хабе говорит одна тёмная полоса «Сейчас», жёлтой плашки над ней нет.
-  const noKeyHub = nextHub(F.available(F.LIST), false, false);
-  assert.match(noKeyHub, /Запуски недоступны: не задан ключ Claude[\s\S]*data-testid="v3-aia-now-key"[^>]*>Его добавляет администратор\./u);
-  assert.doesNotMatch(noKeyHub, /data-testid="v3-aia-key-missing"/u, "плашка не повторяет полосу");
-  assert.equal((noKeyHub.match(/ключ Claude/giu) ?? []).length, 1, "о ключе — один раз");
-  assert.doesNotMatch(nextHub(F.available(F.LIST), false, false), /data-testid="v3-aia-ask-/u, "без ключа «Поручить» не предлагается");
-  assert.match(nextHub(F.available(F.LIST), true, true), /Вы смотрите раздел глазами роли: кнопки действий отключены\./u);
-  assert.doesNotMatch(nextHub(F.available(F.LIST), true, true), /data-testid="v3-aia-ask-/u, "в просмотре роли «Поручить» нет");
-  assert.match(nextHub({ status: "not_ready" }, true, false), /Раздел готовится/u);
-  const denied = nextHub({ status: "denied" }, true, false);
-  assert.match(denied, /Нет доступа к этому разделу\./u);
-  assert.doesNotMatch(denied, /Повторить/u);
-  assert.match(nextHub({ status: "unavailable" }, true, false), /Не удалось загрузить агентов\.[\s\S]*Повторить/u);
+test("?run= запуска другого агента на странице агента: «Такого запуска нет», чат его не продолжает, и в браузер запуск не уходит", async () => {
+  const { agentPage, agentElement } = await views();
+  // Подменённое чтение запуска отдаёт запуск «Директора» (F.RUN_DETAIL, черновик `dr-run-1`): для страницы «Продаж» он чужой.
+  const run = "11111111-1111-4111-8111-000000000001";
+  for (const [label, world_] of [["администратор", world(ADMIN, "next")], ["продажник", world(STAFF, "next", STAFF_LIST)]]) {
+    const runs = strip(await agentPage(world_, "sales", { tab: "runs", run }));
+    assert.match(runs, /data-testid="v3-aia-run-missing"/u, `${label}: «История работы» — «Такого запуска нет»`);
+    assert.doesNotMatch(runs, /data-testid="v3-aia-run-detail"/u, label);
+    assert.deepEqual((await agentElement(world_, "sales", { tab: "runs", run })).props.run, { status: "missing" }, `${label}: в свойствах страницы запуска нет`);
+    const chat = (await agentElement(world_, "sales", { run })).props;
+    assert.deepEqual([chat.run, chat.resume.runId], [{ status: "missing" }, null], `${label}: чат не продолжает чужой разговор`);
+    assert.doesNotMatch(JSON.stringify(chat), /dr-run-1|"actions":\[\{/u, `${label}: черновики и действия чужого запуска в браузер не уходят`);
+  }
+  // Запуск своего агента открывается, как прежде.
+  assert.match(strip(await agentPage(world(ADMIN, "next"), "director", { tab: "runs", run })), /data-testid="v3-aia-run-detail"/u);
+  assert.equal((await agentElement(world(ADMIN, "next"), "director", { run })).props.resume.runId, run);
 });
 
-/* ------------------------------------------------------------------ хаб: исправления по независимому ревью #1449–#1451 (14.11.2026) */
+/* ------------------------------------------------------------------ хаб C «Старт как ChatGPT» (выбор владельца 29.11.2026) */
 
 const textOf = (markup) => markup.replace(/<[^>]*>/gu, " ").replace(/&amp;/gu, "&").replace(/\s+/gu, " ").trim();
-const cardOf = (markup, key) => markup.match(new RegExp(`<li data-testid="v3-aia-card-${key}"[\\s\\S]*?</li>`, "u"))?.[0] ?? "";
+const rowOf = (markup, key) => markup.match(new RegExp(`<li[^>]*data-testid="v3-aia-row-${key}"[\\s\\S]*?</li>`, "u"))?.[0] ?? "";
 const anchorOf = (markup, testid) => markup.match(new RegExp(`<a\\b[^>]*data-testid="${testid}"[^>]*>`, "u"))?.[0] ?? "";
-const moreOf = (markup) => markup.match(/<div[^>]*data-testid="v3-aia-pending-more"[^>]*>([\s\S]*?)<\/div>/u)?.[1] ?? null;
-/** Остаток черновиков называть по агентам нечем: у каждого агента показаны все его ждущие черновики. */
-const NO_QUEUE_LEFT = F.listVariant({ sales: { stats: { draftsPending: 2 } }, director: { stats: { draftsPending: 1 } }, "curator-my": { stats: { draftsPending: 1 } } });
+const rowKeys = (markup) => [...markup.matchAll(/data-testid="v3-aia-row-([a-z-]+)"/gu)].map((match) => match[1]);
+const hrefOf = (tag) => tag.match(/href="([^"]+)"/u)?.[1] ?? null;
+const lineOf = (markup, key) => textOf(markup.match(new RegExp(`data-testid="v3-aia-line-${key}">([^<]*)<`, "u"))?.[1] ?? "");
+/** Плитки старта по порядку: ключ, тег (кнопка выбора или пункт списка без выбора) и `aria-pressed`. */
+const picksOf = (markup) => [...markup.matchAll(/<(button|div)\b([^>]*)data-testid="v3-aia-pick-([a-z-]+)"([^>]*)>/gu)]
+  .map((match) => ({ key: match[3], tag: match[1], pressed: /aria-pressed="(true|false)"/u.exec(`${match[2]}${match[4]}`)?.[1] ?? null }));
+const pickKeys = (markup) => picksOf(markup).map((pick) => pick.key);
+const tileOf = (markup, key) => markup.match(new RegExp(`<(button|div)\\b[^>]*data-testid="v3-aia-pick-${key}"[^>]*>[\\s\\S]*?</\\1>`, "u"))?.[0] ?? "";
+const pendingOf = (markup) => markup.match(/<a[^>]*data-testid="v3-aia-pending"[\s\S]*?<\/a>/u)?.[0] ?? null;
+/** «Работа агентов за 7 дней»: итоги парами «подпись — число», ключи строк агентов по порядку и строка агента целиком. */
+const totalsOf = (markup) => [...(markup.match(/<dl[^>]*data-testid="v3-aia-week-totals"[\s\S]*?<\/dl>/u)?.[0] ?? "").matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/gu)]
+  .map((match) => [match[1], match[2].replace(/ /gu, " ")]);
+const weekKeys = (markup) => [...markup.matchAll(/data-testid="v3-aia-week-row-([a-z-]+)"/gu)].map((match) => match[1]);
+const weekRowOf = (markup, key) => markup.match(new RegExp(`<li[^>]*data-testid="v3-aia-week-row-${key}"[\\s\\S]*?</li>`, "u"))?.[0] ?? "";
+const quietOf = (markup) => textOf(markup.match(/<li[^>]*data-testid="v3-aia-week-quiet"[\s\S]*?<\/li>/u)?.[0] ?? "");
+/** Хаб в состоянии «агенты дочитаны»: повод идущего запуска и инициалы «N ждут решения», как отдаёт страница. */
+const NOW_VIEW = { running: F.HUB_NOW.running, faces: ["АТ", "ЭС", "НБ"] };
+
+test("хаб C: старт «Что поручить агентам?» — тихая строка сверху, плитки агентов роли кнопками, поле выбранному агенту, «N ждут решения» и «Все агенты»; строк списка на старте нет", async () => {
+  const { nextHub } = await views();
+  const hub = strip(nextHub(F.available(F.LIST), true, false, NOW_VIEW));
+  assert.equal((hub.match(/<h1/gu) ?? []).length, 1);
+  assert.match(hub, /<h1 class="v3-aia-title t-page-title text-center text-fg">Что поручить агентам\?<\/h1>/u, "единственный h1 — вопрос по центру");
+  // Холст P3 «Премиум» (выбор владельца 29.11.2026): фон — узор Эви, как у чата агента; сверху на компьютере — три тихие ссылки
+  // «Все агенты →», «Работа за 7 дней →», «Помощник в чате WhatsApp →»; на телефоне их строки нет, под примерами — одна «Все агенты →».
+  assert.match(hub, /<main data-testid="v3-ai-agents" data-aia-view="start" class="v3-evi-bg /u, "фон старта — тот же узор, что у чата агента");
+  assert.doesNotMatch(hub, /v3-aia-week-line|За 7 дней:|запусков ·|без ошибок/u, "строки чисел за 7 дней над стартом нет");
+  assert.match(hub, /<div class="hidden min-w-0 flex-wrap items-center gap-x-6 @2xl:ms-auto @2xl:flex"><a\b[^>]*data-testid="v3-aia-all"[^>]*>Все агенты<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><\/a><a\b[^>]*data-testid="v3-aia-week-link"[^>]*>Работа за 7 дней<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><\/a><a\b[^>]*data-testid="v3-aia-gemini"/u, "в верхней строке компьютера — три тихие ссылки со стрелкой");
+  assert.equal(hrefOf(anchorOf(hub, "v3-aia-week-link")), "/ai-agents?view=week");
+  assert.match(anchorOf(hub, "v3-aia-gemini"), /href="\/ai-agent"/u, "помощник в чате WhatsApp — в верхней строке");
+  for (const gone of ["v3-aia-week-link-phone", "v3-aia-gemini-phone"]) assert.equal(anchorOf(hub, gone), "", `${gone}: на телефоне старта ссылки нет («без перегруза»)`);
+  assert.equal(hrefOf(anchorOf(hub, "v3-aia-all-phone")), "/ai-agents?view=all", "на телефоне — одна «Все агенты →» под примерами");
+  assert.match(hub, /<div class="mt-2 self-stretch px-1 @2xl:hidden"><a\b[^>]*data-testid="v3-aia-all-phone"/u);
+  assert.doesNotMatch(hub, /data-testid="v3-aia-preview"/u, "вне просмотра роли чипа нет");
+  // Плитки — настоящие кнопки `aria-pressed` в группе «Кому поручить»; порядок постоянный (продажи, аналитика, кураторы); выбран первый готовый.
+  assert.match(hub, /<div role="group" aria-label="Кому поручить"/u);
+  assert.deepEqual(picksOf(hub), [
+    { key: "sales", tag: "button", pressed: "true" }, { key: "director", tag: "button", pressed: "false" },
+    { key: "curator-cn", tag: "button", pressed: "false" }, { key: "curator-my", tag: "button", pressed: "false" },
+  ]);
+  for (const key of pickKeys(hub)) assert.match(tileOf(hub, key), /type="button"/u, `${key}: кнопка, а не отправка формы`);
+  // Имя: для читалки полное, глазами до `@4xl` (телефон и окно 1024 px — пять плиток и «+» в один ряд) — короткое (входит в полное), шире — полное.
+  assert.match(tileOf(hub, "curator-my"), /<span class="sr-only">Куратор Малайзия<\/span><span aria-hidden="true" class="@4xl:hidden">Малайзия<\/span><span aria-hidden="true" class="hidden @4xl:inline">Куратор Малайзия<\/span>/u);
+  assert.match(tileOf(hub, "sales"), /<span aria-hidden="true" class="@4xl:hidden">Продажи<\/span>/u);
+  assert.match(tileOf(hub, "director"), /<span aria-hidden="true" class="@4xl:hidden">Директор<\/span>/u);
+  // Ячейка не уже 96 px от `@2xl` (короткие имена) и 136 px от `@4xl` (полные); плитка готового агента — белая, не серая.
+  assert.match(tileOf(hub, "sales"), /@2xl:min-w-\[6rem\][^"]*@4xl:min-w-\[8\.5rem\]/u);
+  for (const key of pickKeys(hub)) assert.doesNotMatch(tileOf(hub, key), /data-muted/u, `${key}: включён и синхронизирован — плитка живая`);
+  // Слов под плитками нет (решение Айвара 29.11.2026): знак в правом нижнем углу — только когда он важен. Неудачный запуск —
+  // «!» на красном круге (форма, а не только цвет), слова — в имени кнопки и подсказке; готовым — ни знака, ни слов.
+  assert.doesNotMatch(hub, /v3-aia-word-/u, "слова состояния под плитками нет");
+  const failedTile = tileOf(hub, "curator-cn");
+  const sign = failedTile.match(/<span class="relative"><span aria-hidden="true" data-glyph="CN"[^>]*>[\s\S]*?<\/span><span aria-hidden="true" data-testid="v3-aia-sign-curator-cn" data-sign="problem" class="([^"]*)"><svg[^>]*>[\s\S]*?<\/svg><\/span><span aria-hidden="true" data-testid="v3-aia-check"/u);
+  assert.ok(sign, "«!» — в углу самой плитки, рисунком");
+  for (const token of ["absolute", "-bottom-[7px]", "-end-[7px]", "rounded-full", "bg-danger", "text-on-accent", "border-surface"]) assert.ok(sign[1].split(" ").includes(token), `знак «!»: ${token}`);
+  assert.match(failedTile, /title="Куратор Китай — последний запуск не удался"/u, "подсказка под курсором");
+  assert.match(failedTile, /<span class="sr-only">Куратор Китай — последний запуск не удался<\/span>/u, "имя кнопки для читалки — со словами");
+  for (const key of ["sales", "director", "curator-my"]) {
+    assert.doesNotMatch(tileOf(hub, key), /v3-aia-sign-/u, `${key}: готовому — без знака`);
+    assert.doesNotMatch(tileOf(hub, key), / — /u, `${key}: и без слов состояния`);
+  }
+  // Выбранная плитка — тёмное кольцо (контур) и графитовая галочка в правом верхнем углу; галочка — рисунок, видна только у нажатой.
+  const check = tileOf(hub, "sales").match(/<span aria-hidden="true" data-testid="v3-aia-check" class="([^"]*)">/u);
+  assert.ok(check, "галочка выбора — в углу плитки");
+  for (const token of ["absolute", "-top-2.5", "-end-2.5", "hidden", "group-aria-pressed/tile:flex", "bg-fg", "text-surface"]) assert.ok(check[1].split(" ").includes(token), `галочка: ${token}`);
+  assert.match(tileOf(hub, "sales"), /data-glyph="chat" class="[^"]*\bv3-aia-tile size-14 rounded-\[18px\][^"]*group-aria-pressed\/tile:outline-fg/u, "плитка 56 px, скругление 18 px, кольцо выбранной — контуром");
+  // «+» агентов без правил — администратору, за чертой; ведёт в «Правила агента» первого из них; на телефоне его нет.
+  const rules = hub.match(/<a\b[^>]*data-testid="v3-aia-rules-pick"[\s\S]*?<\/a>/u)[0];
+  assert.equal(hrefOf(rules), "/ai-agents/curator-eu?tab=instructions");
+  assert.match(textOf(rules), /^Европа, ОАЭ, Турция ?: правил пока нет, выключены\. Написать правила$/u);
+  assert.match(rules, /class="[^"]*\bhidden\b[^"]*@2xl:flex/u);
+  // Поле — выбранному агенту: упоминание «@ Агент ×» в поле (короткое имя на телефоне), подпись с его именем, «Авто вкл» строкой
+  // внизу, «Поручить» заперта, пока поле пустое, примеры этого агента строками со значком ↳.
+  const mention = hub.match(/<span[^>]*data-testid="v3-aia-mention"[\s\S]*?<\/button><\/span>/u)?.[0] ?? "";
+  assert.match(mention, /<span aria-hidden="true" class="me-1 text-fg-2">@<\/span><span aria-hidden="true" class="min-w-0 truncate @2xl:hidden">Продажи<\/span><span aria-hidden="true" class="hidden min-w-0 truncate @2xl:inline">Продажи \(Closer\)<\/span>/u, "упоминание — рисунок, агент назван в подписи поля");
+  const clear = mention.match(/<button[^>]*data-testid="v3-aia-mention-clear"[^>]*>/u)?.[0] ?? "";
+  assert.match(clear, /type="button"/u);
+  assert.match(clear, /aria-label="Убрать агента: Продажи \(Closer\)"/u, "«×» называет, кого убирает");
+  assert.match(clear, /class="[^"]*\bsize-11\b/u, "«×» — цель 44 px");
+  assert.match(hub, /<label class="sr-only" for="[^"]+">Поручение агенту «Продажи \(Closer\)»<\/label><textarea[^>]*placeholder="Текст поручения"/u);
+  // «Авто вкл»: на телефоне ярлык со смыслом словами («Авто · без одобрения»), на компьютере — «Авто вкл · пишет клиентам без одобрения»;
+  // читалке одна фраза, и поле поручения ссылается на неё `aria-describedby`. Беды у «Продаж» нет — строки беды нет.
+  const autoSpan = hub.match(/<span id="[^"]+"[^>]*data-testid="v3-aia-note-auto"[\s\S]*?Авто включён[^<]*<\/span><\/span>/u)[0];
+  assert.equal(textOf(autoSpan), "Авто · без одобрения Авто вкл · пишет клиентам без одобрения Авто включён: агент пишет клиентам без одобрения.");
+  assert.match(autoSpan, /<span aria-hidden="true" class="[^"]*\bbg-warn-weak\b[^"]*\btext-warn\b[^"]*"><span class="@2xl:hidden">Авто · без одобрения<\/span><span class="hidden @2xl:inline">Авто вкл<\/span><\/span>/u, "телефон: тёплый ярлык со смыслом словами, компьютер — «Авто вкл»");
+  assert.match(autoSpan, /<span aria-hidden="true" class="hidden min-w-0 truncate[^"]*@2xl:inline">пишет клиентам без одобрения<\/span>/u, "компьютер: смысл рядом словами");
+  assert.match(autoSpan, /<span class="sr-only">Авто включён: агент пишет клиентам без одобрения\.<\/span>/u, "читалке — одна фраза");
+  assert.match(autoSpan, /title="Агент пишет клиентам без одобрения"/u, "и подсказка под курсором");
+  const autoId = autoSpan.match(/^<span id="([^"]+)"/u)[1];
+  assert.match(hub, new RegExp(`<textarea[^>]*aria-describedby="${autoId.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}"`, "u"), "поле ссылается на «Авто вкл» aria-describedby");
+  assert.doesNotMatch(hub, /data-testid="v3-aia-note"/u, "у «Продаж» беды нет — строки беды нет");
+  const send = hub.match(/<button[^>]*data-testid="v3-aia-hub-send"[^>]*>/u)[0];
+  assert.match(send, /aria-label="Поручить"/u);
+  assert.match(send, /disabled=""/u, "пустое поле — отправлять нечего");
+  const chips = [...(hub.match(/<ul[^>]*data-testid="v3-aia-chips"[\s\S]*?<\/ul>/u)?.[0] ?? "").matchAll(/<button[^>]*>[\s\S]*?<\/button>/gu)].map((match) => textOf(match[0]));
+  assert.deepEqual(chips, [...AI_AGENT_STARTERS.sales], "примеры «Продаж»");
+  assert.match(hub, /data-testid="v3-aia-chips"[^>]*><li class="flex min-w-0"><button[^>]*><svg[^>]*lucide-corner-down-right[^>]*aria-hidden="true"|data-testid="v3-aia-chips"[^>]*><li class="flex min-w-0"><button[^>]*><svg[^>]*aria-hidden="true"[^>]*lucide-corner-down-right/u, "пример — строка со значком ↳");
+  // «[13] ждут решения →» над заголовком (вариант V2): 13 черновиков (7 + 3 + 3), ведёт к «Продажам», у них больше всех; без инициалов.
+  const pending = pendingOf(hub);
+  assert.equal(hrefOf(pending), "/ai-agents/sales?tab=drafts");
+  // Число — у всех агентов роли, ссылка открывает очередь одного: он назван серым рядом и числом (7 из 13), имя для читалки — полное.
+  assert.equal(textOf(pending), "13 ждут решения · Продажи 7 : очередь «Продажи (Closer)», 7 из 13");
+  assert.match(pending, /<span aria-hidden="true" class="[^"]*text-fg-2" data-testid="v3-aia-pending-agent"><span>·<\/span><span class="min-w-0 truncate">Продажи 7<\/span><\/span>/u, "агент и его число — рисунок рядом с общим числом");
+  assert.match(pending, /<span class="sr-only">: очередь «Продажи \(Closer\)», 7 из 13<\/span>/u, "читалке — полное имя и счёт");
+  assert.doesNotMatch(pending, /АТ|ЭС|НБ|Разобрать/u, "чип без инициалов и без «Разобрать»");
+  assert.match(pending, /<span class="inline-flex h-6 min-w-\[1\.625rem\] shrink-0 items-center justify-center rounded-full bg-fg [^"]*text-surface tabular-nums">13<\/span>/u, "число — белыми цифрами в графитовом круге, не красным");
+  assert.match(pending, /\bmin-h-11\b/u);
+  assert.ok(hub.indexOf('data-testid="v3-aia-pending"') < hub.indexOf("<h1"), "чип — над заголовком");
+  assert.equal(hrefOf(anchorOf(hub, "v3-aia-all")), "/ai-agents?view=all", "«Все агенты и их работа» — подробный список");
+  // Подробный список — только на «Всех агентах»: на старте нет ни строк, ни островка, ни маскотов, ни плашки, ни плиток-сводок.
+  assert.deepEqual(rowKeys(hub), []);
+  for (const gone of ["v3-aia-island", "v3-aia-agents", "v3-aia-rules-row", "v3-aia-ask-", "v3-aia-hub-agent", "<img", "v3-aia-now", "data-slot=\"stat-tile\"", "Вы смотрите раздел"]) {
+    assert.doesNotMatch(hub, new RegExp(gone.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "u"), `«${gone}» на старте нет`);
+  }
+  for (const raw of ["website_lead", "completed", "curator-cn<", ">sales<"]) assert.doesNotMatch(hub, new RegExp(raw, "u"), `ключ базы «${raw}» на экран не попадает`);
+});
+
+test("хаб C, «Все агенты и их работа» (`view=all`): своя шапка с возвратом, строки вида v2, «правил пока нет» строкой, «N ждут решения»; поля и плиток нет", async () => {
+  const { nextHub } = await views();
+  const all = strip(nextHub(F.available(F.LIST), true, false, { ...NOW_VIEW, view: "all" }));
+  assert.equal((all.match(/<h1/gu) ?? []).length, 1);
+  assert.match(all, /<h1 class="t-page-title text-fg">Все агенты<\/h1>/u);
+  assert.equal(hrefOf(anchorOf(all, "v3-aia-back")), "/ai-agents", "возврат — на старт");
+  assert.doesNotMatch(all, /v3-aia-week-line|За 7 дней:/u, "числа недели — на своей странице");
+  assert.match(all, /<h1 class="t-page-title text-fg">Все агенты<\/h1><\/div><div class="flex flex-wrap items-center gap-x-5"><a\b[^>]*data-testid="v3-aia-week-link"[^>]*>Работа за 7 дней<svg[\s\S]*?<\/a><a\b[^>]*data-testid="v3-aia-gemini"[^>]*>Помощник в чате WhatsApp<svg/u, "в шапке рядом с заголовком — тихие ссылки «Работа за 7 дней →» и «Помощник в чате WhatsApp →» (на телефоне старта их нет)");
+  assert.equal(hrefOf(anchorOf(all, "v3-aia-week-link")), "/ai-agents?view=week");
+  assert.equal(hrefOf(anchorOf(all, "v3-aia-gemini")), "/ai-agent");
+  assert.doesNotMatch(all, /class="v3-evi-bg/u, "«Все агенты» — на обычном столе");
+  assert.doesNotMatch(all, /data-testid="v3-aia-composer"|data-testid="v3-aia-pick-/u, "поле и плитки — на старте");
+  // Строки: больше всего ждут решения — выше, дальше каталог; у каждой — имя ссылкой на «Обзор», «Поручить» — в новый разговор.
+  assert.match(all, /<ul aria-label="Агенты"[^>]*data-testid="v3-aia-agents"/u);
+  assert.deepEqual(rowKeys(all), ["sales", "director", "curator-my", "curator-cn"]);
+  for (const key of rowKeys(all)) {
+    assert.equal(hrefOf(rowOf(all, key).match(/<a\b[^>]*data-queue-open=""[^>]*>/u)?.[0] ?? ""), `/ai-agents/${key}?tab=overview`, `${key}: вся строка ведёт на «Обзор»`);
+  }
+  for (const key of ["sales", "director", "curator-my"]) assert.equal(hrefOf(anchorOf(all, `v3-aia-ask-${key}`)), `/ai-agents/${key}?new=1`, `${key}: «Поручить» — новый разговор`);
+  assert.equal(anchorOf(all, "v3-aia-ask-curator-cn"), "", "у запуска с ошибкой — «Посмотреть», а не «Поручить»");
+  assert.equal(hrefOf(anchorOf(all, "v3-aia-error-curator-cn")), "/ai-agents/curator-cn?tab=runs");
+  assert.match(textOf(rowOf(all, "curator-cn")), /Посмотреть ошибку: Куратор Китай/u, "имя действия называет агента");
+  assert.match(rowOf(all, "sales"), /Поручить<span class="sr-only">: Продажи \(Closer\)<\/span>/u, "имя «Поручить» называет агента");
+  // Колонки состояния и «N ждут» не уже своего слова: «Остановлен по лимиту» и «Нужно внимание» не наезжают на «Поручить», уступает имя.
+  assert.match(rowOf(all, "sales"), /@2xl:grid-cols-\[2\.5rem_minmax\(0,1fr\)_minmax\(6\.25rem,max-content\)_7\.5rem_minmax\(4\.25rem,max-content\)_1\.125rem\]/u);
+  // Ссылка в фокусе прокручивается выше панели вкладок телефона.
+  assert.match(all, /<ul[^>]*class="[^"]*\[&amp;_a\]:scroll-mb-\[calc\(var\(--shell-tabbar,0px\)\+var\(--shell-safe-bottom,0px\)\+1rem\)\][^"]*"[^>]*data-testid="v3-aia-agents"/u);
+  // Агенты без правил — одной строкой; «Написать правила» — в правила первого из них.
+  const rules = all.match(/<li[^>]*data-testid="v3-aia-rules-row"[\s\S]*?<\/li>/u)[0];
+  assert.match(textOf(rules), /^Европа, ОАЭ, Турция Правил пока нет — выключены Написать правила/u);
+  assert.equal(hrefOf(anchorOf(all, "v3-aia-write-rules")), "/ai-agents/curator-eu?tab=instructions");
+  for (const key of ["curator-eu", "curator-ae", "curator-tr"]) assert.doesNotMatch(all, new RegExp(`v3-aia-row-${key}`, "u"), `${key}: не отдельной строкой`);
+  assert.equal(textOf(pendingOf(all)), "АТ ЭС НБ 13 ждут решения · Разобрать : Продажи (Closer)", "«Разобрать» называет для читалки, чью очередь открывает (7 из 13 — на самой вкладке)");
+  assert.doesNotMatch(all, /v3-aia-island|<img|Считает продажи, воронку/u, "без островка, маскотов и строки роли агента");
+});
+
+test("хаб C, «Все агенты»: строка агента говорит правду — что делает или когда работал, состояние словом, «Авто» — только у включённого, кто пишет сам", async () => {
+  const { nextHub } = await views();
+  const hub = (list, extra = {}, configured = true) => strip(nextHub(F.available(list), configured, false, { view: "all", ...extra }));
+  const idle = hub(F.LIST, NOW_VIEW);
+  assert.equal(lineOf(idle, "sales"), "Последний запуск сегодня, 13:10");
+  assert.equal(lineOf(idle, "director"), "Следующий запуск: пн, 2 ноя, 09:00", "расписание «по понедельникам в 09:00» — когда следующий");
+  assert.equal(lineOf(idle, "curator-cn"), "Запуск 3 ч назад не удался");
+  assert.match(textOf(rowOf(idle, "curator-cn")), /Ошибка/u);
+  assert.match(rowOf(idle, "curator-cn"), /class="inline-flex shrink-0 items-center gap-2 t-label text-danger"/u, "ошибка — красным словом");
+  assert.match(textOf(rowOf(idle, "director")), /Готово/u);
+  // Идёт запуск: повод и начало из дочитанного; без него — то, что знает список.
+  const running = hub(F.LIST_RUNNING, NOW_VIEW);
+  assert.equal(lineOf(running, "sales"), "Новая заявка с сайта · начал в 16:18");
+  assert.equal(lineOf(running, "director"), "По расписанию · начал в 16:00");
+  assert.match(textOf(rowOf(running, "sales")), /Работает · с 16:18/u, "телефон: состояние и время одной строкой");
+  assert.match(rowOf(running, "sales"), /<span aria-hidden="true" class="v3-aia-bars/u, "полоски «Работает» — рисунок");
+  assert.equal(lineOf(hub(F.LIST_RUNNING), "sales"), "Выполняет поручение");
+  // Выключен, не готов, ни разу не запускался, нужно внимание.
+  const off = hub(F.LIST_OFF);
+  assert.match(textOf(rowOf(off, "sales")), /Выключен/u);
+  assert.doesNotMatch(textOf(rowOf(off, "sales")), /Выключен ·/u, "телефон: «Выключен · сегодня, 13:10» читалось бы как «выключили сегодня»");
+  const unsynced = hub(F.LIST_UNSYNCED);
+  assert.equal(lineOf(unsynced, "sales"), "Нужна синхронизация");
+  assert.match(textOf(rowOf(unsynced, "sales")), /Не готов/u);
+  const broken = hub(F.listVariant({ sales: { sync: F.sync({ status: "error", error: "сбой", claudeAgentId: null, agentVersion: null, environmentId: null, vaultId: null }) } }));
+  assert.equal(lineOf(broken, "sales"), "Ошибка синхронизации");
+  const never = hub(F.listVariant({ "curator-my": { stats: { lastRunAt: null, lastRunStatus: null } } }));
+  assert.equal(lineOf(never, "curator-my"), "Ещё не запускался");
+  assert.doesNotMatch(rowOf(never, "curator-my"), /text-danger|text-warn/u);
+  const attention = hub(F.listVariant({ "curator-my": { stats: { lastRunStatus: "needs_attention" } } }));
+  assert.equal(lineOf(attention, "curator-my"), "Запуск 3 ч назад требует внимания");
+  assert.match(textOf(rowOf(attention, "curator-my")), /Нужно внимание/u);
+  // «Авто» — только у включённого агента с «Авто»: выключенный ничего никому не пишет.
+  assert.match(rowOf(idle, "sales"), /data-testid="v3-aia-auto-sales"><span class="v3-chip t-caption" data-tone="warn" title="Агент сам пишет клиентам без одобрения">Авто<\/span><span class="sr-only">: пишет клиентам без одобрения<\/span>/u);
+  assert.equal((idle.match(/data-testid="v3-aia-auto-/gu) ?? []).length, 1);
+  assert.equal((off.match(/data-testid="v3-aia-auto-/gu) ?? []).length, 0);
+  assert.match(hub(F.listVariant({ director: { autoSend: true } })), /data-testid="v3-aia-auto-director"/u);
+  // Ссылки строки — цели не меньше 44 px (пилюля 34 px внутри); на старте — тихие ссылки и «Посмотреть» в поле.
+  for (const testid of ["v3-aia-ask-sales", "v3-aia-error-curator-cn", "v3-aia-write-rules"]) assert.match(anchorOf(idle, testid), /\bmin-h-1[12]\b/u, `${testid}: цель не ниже 44 px`);
+  const start = strip(nextHub(F.available(F.LIST), true, false, NOW_VIEW));
+  for (const testid of ["v3-aia-gemini", "v3-aia-week-link", "v3-aia-all", "v3-aia-all-phone", "v3-aia-pending"]) assert.match(anchorOf(start, testid), /\bmin-h-11\b/u, `${testid}: цель не ниже 44 px`);
+  assert.match(anchorOf(idle, "v3-aia-week-link"), /\bmin-h-11\b/u, "«Работа за 7 дней» в шапке «Всех агентов»: цель не ниже 44 px");
+  // Последний запуск выбранного агента не удался: в поле — «Посмотреть» (тоже 44 px) в «Историю работы», читалке — чья ошибка.
+  const failed = strip(nextHub(F.available(F.listVariant({ sales: { stats: { lastRunStatus: "failed" } } })), true, false));
+  const look = failed.match(/<a\b[^>]*data-testid="v3-aia-note-link"[\s\S]*?<\/a>/u)[0];
+  assert.match(look, /\bmin-h-11\b/u);
+  assert.equal(hrefOf(look), "/ai-agents/sales?tab=runs");
+  const trouble = failed.match(/<p[^>]*data-testid="v3-aia-note"[\s\S]*?<\/p>/u)[0];
+  assert.equal(textOf(trouble), "· Запуск 3 ч назад не удался · Посмотреть ошибку: Продажи (Closer)", "беда — своя строка рядом с «Авто вкл», которое остаётся (ярлык со смыслом и для читалки)");
+  // Телефон: беда — отдельная строка на всю ширину НАД «Авто» и кнопкой, без точек (они только на компьютере), слова переносятся.
+  assert.match(trouble.match(/^<p[^>]*>/u)[0], /class="order-first flex basis-full flex-wrap [^"]*@2xl:order-none[^"]*@2xl:flex-1[^"]*@2xl:whitespace-nowrap"/u);
+  assert.equal((trouble.match(/<span aria-hidden="true" class="hidden @2xl:inline">·<\/span>/gu) ?? []).length, 2, "обе точки — только на компьютере");
+  assert.match(textOf(failed.match(/<span id="[^"]+"[^>]*data-testid="v3-aia-note-auto"[\s\S]*?<\/span><\/span>(?=<p)/u)[0]), /^Авто · без одобрения/u, "«Авто» — до беды в разметке, но выше её на телефоне порядок отдаёт беде");
+  const described = failed.match(/<textarea[^>]*aria-describedby="([^"]+)"/u)[1].split(" ");
+  assert.equal(described.length, 2, "поле ссылается и на «Авто», и на строку беды");
+  for (const id of described) assert.match(failed, new RegExp(`id="${id.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}"`, "u"));
+});
+
+test("хаб C, честные состояния: без ключа Claude — одна строка вместо поля, агенты списком; поручить некому — так и сказано; просмотр роли — чип и поле без отправки; «Раздел готовится», отказ, «агентов нет»", async () => {
+  const { nextHub } = await views();
+  const noKey = strip(nextHub(F.available(F.LIST), false, false));
+  assert.equal((noKey.match(/data-testid="v3-aia-key-missing"/gu) ?? []).length, 1, "о ключе — одна строка");
+  assert.match(textOf(noKey.match(/<p[^>]*data-testid="v3-aia-key-missing"[\s\S]*?<\/p>/u)[0]), /Ключ Claude не задан: агенты не запустятся\. Его добавляет администратор\./u);
+  assert.doesNotMatch(noKey, /data-testid="v3-aia-composer"|aria-pressed=/u, "без ключа поручить некому: ни поля, ни выбора");
+  assert.match(noKey, /<div role="list" aria-label="Агенты"/u, "агенты остаются на виду — списком");
+  assert.deepEqual(picksOf(noKey).map((pick) => `${pick.tag}:${pick.key}`), ["div:sales", "div:director", "div:curator-cn", "div:curator-my"]);
+  assert.match(tileOf(noKey, "curator-cn"), /title="Куратор Китай — последний запуск не удался"[\s\S]*data-sign="problem"[\s\S]*<span class="sr-only">Куратор Китай — последний запуск не удался<\/span>/u, "со своим знаком и словами");
+  assert.doesNotMatch(strip(nextHub(F.available(F.LIST), true, false)), /v3-aia-key-missing|v3-aia-nobody/u);
+  const noKeyAll = strip(nextHub(F.available(F.LIST), false, false, { view: "all" }));
+  assert.equal((noKeyAll.match(/data-testid="v3-aia-key-missing"/gu) ?? []).length, 1, "и на «Всех агентах» — одна строка");
+  assert.doesNotMatch(noKeyAll, /data-testid="v3-aia-ask-/u);
+  assert.deepEqual(rowKeys(noKeyAll), ["sales", "director", "curator-my", "curator-cn"], "агенты остаются на виду");
+  // Ни один агент роли сейчас не берёт поручение — слова вместо поля, плитки говорят почему.
+  const off = strip(nextHub(F.available(F.LIST_OFF), true, false));
+  assert.match(off, /data-testid="v3-aia-nobody">Сейчас поручить некому: агенты выключены или не готовы\.</u);
+  assert.doesNotMatch(off, /data-testid="v3-aia-composer"|aria-pressed=/u, "выключенным не поручают");
+  for (const key of pickKeys(off)) {
+    // Выключен — не беда и не работа: знака нет, «выключен» — в имени и подсказке плитки, почему поручить некому — строкой ниже.
+    assert.match(tileOf(off, key), /title="[^"]+ — выключен"[\s\S]*<span class="sr-only">[^<]+ — выключен<\/span>/u, `${key}: «выключен» в имени и подсказке`);
+    assert.doesNotMatch(tileOf(off, key), /v3-aia-sign-/u, `${key}: без знака`);
+  }
+  assert.match(tileOf(strip(nextHub(F.available(F.LIST_UNSYNCED), true, false)), "sales"), /<span class="sr-only">Продажи \(Closer\) — нужна синхронизация<\/span>/u);
+  // Один выключен, остальные готовы: его плитка выбирается (поле скажет почему), сначала выбран первый готовый.
+  const mixed = strip(nextHub(F.available(F.listVariant({ sales: { enabled: false } })), true, false));
+  assert.deepEqual(picksOf(mixed).slice(0, 2), [{ key: "sales", tag: "button", pressed: "false" }, { key: "director", tag: "button", pressed: "true" }]);
+  assert.match(tileOf(mixed, "sales"), /title="Продажи \(Closer\) — выключен"/u);
+  // Просмотр роли: маленький чип вместо плашки, то же поле, но отправить нельзя; без «+».
+  const preview = strip(nextHub(F.available(F.LIST), true, true, { previewRole: "Продажи" }));
+  assert.equal(textOf(preview.match(/<p[^>]*data-testid="v3-aia-preview"[\s\S]*?<\/p>/u)[0]), "Глазами роли «Продажи» · действия отключены");
+  assert.doesNotMatch(preview, /Вы смотрите раздел глазами роли/u, "большой плашки нет");
+  assert.match(preview, /data-testid="v3-aia-composer"/u, "просмотр видит то же поле, что роль");
+  assert.match(preview.match(/<button[^>]*data-testid="v3-aia-hub-send"[^>]*>/u)[0], /disabled=""/u, "но отправить нельзя");
+  assert.doesNotMatch(preview, /data-testid="v3-aia-rules-pick"/u, "в просмотре роли «+» нет");
+  const previewAll = strip(nextHub(F.available(F.LIST), true, true, { view: "all", previewRole: "Продажи" }));
+  assert.match(previewAll, /data-testid="v3-aia-preview"/u);
+  assert.doesNotMatch(previewAll, /data-testid="v3-aia-ask-|data-testid="v3-aia-write-rules"/u, "ни «Поручить», ни «Написать правила»");
+  // Не прочиталось — заголовок «ИИ-агенты» и слова; поле и плитки не рисуются.
+  const notReady = nextHub({ status: "not_ready" }, true, false);
+  assert.match(notReady, /<h1 class="t-page-title text-fg">ИИ-агенты<\/h1>/u);
+  assert.match(notReady, /Раздел готовится/u);
+  const denied = nextHub({ status: "denied" }, true, false);
+  assert.match(denied, /Нет доступа к этому разделу\./u);
+  assert.doesNotMatch(denied, /Повторить|v3-aia-week-line|v3-aia-composer/u);
+  assert.match(nextHub({ status: "unavailable" }, true, false), /Не удалось загрузить агентов\.[\s\S]*href="\/ai-agents"[^>]*>Повторить/u);
+  assert.match(nextHub({ status: "unavailable" }, true, false, { view: "all" }), /href="\/ai-agents\?view=all"[^>]*>Повторить/u, "повтор — тот же вид");
+  // Сотрудник без агентов роли — честное «нет», без поля и «N ждут».
+  const none = strip(nextHub(F.available({ ...F.LIST, agents: [], summary: { enabled: 0, runs7d: 0, costCents7d: 0, draftsPending: 0 } }), true, false));
+  assert.match(none, /Для вашей роли ИИ-агентов нет\./u);
+  assert.doesNotMatch(none, /v3-aia-composer|v3-aia-pending|v3-aia-week-line|v3-aia-pick-/u);
+});
+
+test("хаб C по ролям (правило владельца 27.11.2026): плитки, «+», числа и «N ждут» — только агентов своей роли; на «Всех агентах» — те же агенты строками", async () => {
+  const { hubPage } = await views();
+  const admin = strip(await hubPage(world(ADMIN, "next")));
+  assert.deepEqual(pickKeys(admin), ["sales", "director", "curator-cn", "curator-my"]);
+  assert.match(admin, /data-testid="v3-aia-rules-pick"/u, "администратору — «+» агентов без правил");
+  const adminAll = strip(await hubPage(world(ADMIN, "next"), { view: "all" }));
+  assert.deepEqual(rowKeys(adminAll), ["sales", "director", "curator-my", "curator-cn"]);
+  assert.match(adminAll, /data-testid="v3-aia-rules-row"/u);
+  // Агент роли один (решение владельца 30.11.2026): ряда плиток и «×» нет, агент назван подписью «@ Продажи» в поле; «N ждут» не называет агента.
+  const sales = strip(await hubPage(world(STAFF, "next", STAFF_LIST)));
+  assert.deepEqual(pickKeys(sales), [], "у роли с одним агентом плиток нет");
+  assert.doesNotMatch(sales, /data-testid="v3-aia-picks"|aria-label="Кому поручить"|v3-aia-mention-clear|Убрать агента/u, "ни ряда, ни «×»");
+  assert.match(sales, /<label class="sr-only" for="[^"]+">Поручение агенту «Продажи \(Closer\)»<\/label>/u, "поручение по-прежнему «Продажам»");
+  assert.match(sales.match(/<span[^>]*data-testid="v3-aia-mention"[\s\S]*?<\/span><\/span>/u)[0], /<span aria-hidden="true" class="me-1 text-fg-2">@<\/span><span aria-hidden="true" class="min-w-0 truncate @2xl:hidden">Продажи<\/span><span aria-hidden="true" class="hidden min-w-0 truncate @2xl:inline">Продажи \(Closer\)<\/span>/u, "одна подпись «@ Продажи (Closer)»");
+  assert.match(sales, /<span[^>]*data-testid="v3-aia-mention"[^>]*class="[^"]*\bpe-2\.5\b/u, "без «×» правый отступ подписи свой");
+  assert.doesNotMatch(sales, /v3-aia-rules-pick|Директор|Куратор/u, "ни Директора, ни кураторов, ни их «+»");
+  assert.equal(textOf(pendingOf(sales)), "7 ждут решения", "«N ждут» — только «Продаж»; агент роли один — называть нечего");
+  const salesAll = strip(await hubPage(world(STAFF, "next", STAFF_LIST), { view: "all" }));
+  assert.deepEqual(rowKeys(salesAll), ["sales"]);
+  assert.doesNotMatch(salesAll, /v3-aia-rules-row|Директор|Куратор/u);
+  const curator = strip(await hubPage(world(CURATOR, "next", STAFF_LIST)));
+  assert.deepEqual(pickKeys(curator), [], "куратор Китая — агент один: плиток нет");
+  assert.match(curator, /<label class="sr-only" for="[^"]+">Поручение агенту «Куратор Китай»<\/label>/u, "куратор Китая — только «Куратор Китай»");
+  assert.doesNotMatch(curator, /Продажи|Директор|Малайзия/u);
+  assert.equal(pendingOf(curator), null, "у «Куратора Китай» ничего не ждёт — строки нет");
+  assert.match(curator, /data-testid="v3-aia-chips"[\s\S]*У каких студентов просрочены документы или задачи\?/u, "примеры куратора");
+  assert.match(textOf(curator.match(/<p[^>]*data-testid="v3-aia-note"[\s\S]*?<\/p>/u)[0]), /^Запуск 3 ч назад не удался · Посмотреть ошибку: Куратор Китай$/u, "строка поля — о неудачном запуске");
+  const curatorNote = curator.match(/<p[^>]*data-testid="v3-aia-note"[\s\S]*?<\/p>/u)[0];
+  assert.doesNotMatch(curatorNote.match(/^<p[^>]*>/u)[0], /(?<![@:\w-])whitespace-nowrap/u, "на телефоне строка беды переносится, а не обрезается");
+  assert.equal(curator.match(/<textarea[^>]*aria-describedby="([^"]+)"/u)?.[1].split(" ").length, 1, "поле ссылается на строку беды (Авто у куратора нет)");
+  assert.match(curatorNote, /<span class="min-w-0 @2xl:truncate">Запуск 3 ч назад не удался<\/span>/u, "слова беды обрезаются многоточием только на компьютере");
+  const own = strip(await hubPage(world(CURATOR_OWN, "next", STAFF_LIST)));
+  assert.deepEqual(pickKeys(own), ["curator-cn", "curator-my"], "направления в данных нет — все кураторы");
+  assert.doesNotMatch(own, /v3-aia-rules-pick|Продажи \(Closer\)|Директор/u, "без «+»: правила пишет администратор");
+  const ownAll = strip(await hubPage(world(CURATOR_OWN, "next", STAFF_LIST), { view: "all" }));
+  assert.match(textOf(ownAll.match(/<li[^>]*data-testid="v3-aia-rules-row"[\s\S]*?<\/li>/u)[0]), /^Европа, ОАЭ, Турция Правил пока нет — выключены$/u, "без «Написать правила»");
+  // Куратор Европы: его агенту правил ещё не написали — тупик не изображаем вопросом: заголовок «ИИ-агенты», что случилось и чей ход,
+  // пустого ряда плиток и поля нет, агент — в «Всех агентах»; ссылки «Написать правила» у не администратора нет.
+  const europe = strip(await hubPage(world({ ...CURATOR, assignments: [assignment(4, "direction", "EUROPE")] }, "next", STAFF_LIST)));
+  assert.doesNotMatch(europe, /data-testid="v3-aia-picks"|data-testid="v3-aia-composer"|role="list" aria-label="Агенты"|Что поручить агентам|v3-aia-nobody|выключены или не готовы/u);
+  assert.deepEqual(europe.match(/<h1[^>]*>[^<]*<\/h1>/gu), ['<h1 class="t-page-title text-center text-fg">ИИ-агенты</h1>']);
+  assert.equal(textOf(europe.match(/<div[^>]*data-testid="v3-aia-unset"[\s\S]*?<\/p>/u)[0]), "ИИ-агенты Для вашего направления агент ещё не настроен. Правила пишет администратор.");
+  assert.equal(anchorOf(europe, "v3-aia-rules-link"), "", "правила пишет администратор — не ему и ссылки нет");
+  assert.equal(hrefOf(anchorOf(europe, "v3-aia-all")), "/ai-agents?view=all");
+  const previewSales = strip(await hubPage(world(PREVIEW, "next")));
+  assert.deepEqual(pickKeys(previewSales), [], "просмотр роли «Продажи»: агент один — плиток нет");
+  assert.match(previewSales, /<label class="sr-only" for="[^"]+">Поручение агенту «Продажи \(Closer\)»<\/label>/u);
+  assert.match(previewSales, /Глазами роли «Продажи» · действия отключены/u);
+  const previewCurator = strip(await hubPage(world(PREVIEW_CURATOR, "next")));
+  assert.deepEqual(pickKeys(previewCurator), ["curator-cn", "curator-my"]);
+  assert.match(previewCurator, /Глазами роли «Приёмная» · действия отключены/u);
+  assert.deepEqual(rowKeys(strip(await hubPage(world(PREVIEW_CURATOR, "next"), { view: "all" }))), ["curator-my", "curator-cn"]);
+  assert.match(strip(await hubPage(world(ACCOUNTANT, "next", STAFF_LIST))), /Для вашей роли ИИ-агентов нет\./u);
+  // Незнакомый вид — старт.
+  assert.match(strip(await hubPage(world(ADMIN, "next"), { view: "nope" })), /Что поручить агентам\?/u);
+});
+
+test("«Работа агентов за 7 дней» (`?view=week`, решение Айвара 29.11.2026): возврат на старт, один h1, три итога, строка на каждого работавшего агента роли, кто не работал — одной строкой; без графиков и таблиц", async () => {
+  const { nextHub } = await views();
+  const week = strip(nextHub(F.available(F.LIST), true, false, { view: "week" }));
+  assert.equal((week.match(/<h1/gu) ?? []).length, 1);
+  assert.match(week, /<main data-testid="v3-ai-agents" data-aia-view="week" class="@container mx-auto w-full max-w-\[48rem\]/u, "колонкой 720 px, как «Все агенты»");
+  assert.match(week, /<h1 class="t-page-title text-fg">Работа агентов за 7 дней<\/h1>/u);
+  assert.equal(hrefOf(anchorOf(week, "v3-aia-back")), "/ai-agents", "возврат — на старт");
+  assert.equal(textOf(week.match(/<a\b[^>]*data-testid="v3-aia-back"[\s\S]*?<\/a>/u)[0]), "ИИ-агенты");
+  // Итоги — по агентам роли (у администратора — все): 4 × 17 запусков, 4 × 2 ошибки (у агентов без запусков ошибок не бывает), 4 × 4,12 $.
+  assert.deepEqual(totalsOf(week), [["Запусков", "68"], ["Без ошибок", "88%"], ["Расход", "16,48 $"]]);
+  assert.match(week, /<dd class="t-figure text-fg">68<\/dd>/u, "итог — крупной цифрой");
+  // Строки — те, кто работал, в постоянном порядке старта; имя — ссылка на «Обзор» на всю строку; когда последний запуск; три числа.
+  assert.match(week, /<ul aria-label="Агенты"[^>]*data-testid="v3-aia-week-agents"/u);
+  assert.deepEqual(weekKeys(week), ["sales", "director", "curator-cn", "curator-my"]);
+  for (const key of weekKeys(week)) assert.equal(hrefOf(weekRowOf(week, key).match(/<a\b[^>]*data-queue-open=""[^>]*>/u)?.[0] ?? ""), `/ai-agents/${key}?tab=overview`, `${key}: строка ведёт на «Обзор»`);
+  const sales = weekRowOf(week, "sales");
+  assert.equal(textOf(sales), "Продажи (Closer) 17 запусков · 2 с ошибкой · расход 4,12 $ Последний запуск сегодня, 13:10 17 запусков 2 с ошибкой расход 4,12 $");
+  assert.match(sales, /<span class="t-body-compact text-fg-2 tabular-nums @2xl:hidden">17 запусков · 2 с ошибкой · /u, "телефон: числа одной строкой под именем");
+  assert.equal((sales.match(/<span class="hidden justify-self-end t-body-compact whitespace-nowrap text-fg-2 tabular-nums @2xl:block">/gu) ?? []).length, 3, "компьютер: три числа — своими колонками");
+  assert.match(sales, /@2xl:grid-cols-\[2\.5rem_minmax\(0,1fr\)_6\.5rem_6\.5rem_4\.5rem_1\.125rem\]/u);
+  // Кто не запускался за 7 дней — одной строкой, коротко; без ссылки.
+  assert.equal(quietOf(week), "Европа, ОАЭ, Турция Запусков за 7 дней не было");
+  assert.doesNotMatch(week.match(/<li[^>]*data-testid="v3-aia-week-quiet"[\s\S]*?<\/li>/u)[0], /<a\b/u);
+  // Ни графиков, ни таблиц, ни поля поручения, ни плиток старта.
+  assert.doesNotMatch(week, /<table|v3-aia-day-bars|data-testid="v3-aia-composer"|data-testid="v3-aia-pick-|data-testid="v3-aia-pending"|data-testid="v3-aia-week-link/u);
+  for (const raw of ["failed", "completed", "curator-cn<", ">sales<"]) assert.doesNotMatch(week, new RegExp(raw, "u"), `ключ базы «${raw}» на экран не попадает`);
+  // Без ошибок — так и сказано; один без запусков — полным именем; ошибок не больше запусков.
+  const three = F.LIST.agents.filter((agent) => ["sales", "director", "curator-my"].includes(agent.key));
+  const variant = strip(nextHub(F.available({ ...F.LIST, agents: three.map((agent) => (agent.key === "director" ? { ...agent, stats: { ...agent.stats, failed7d: 0 } } : agent.key === "curator-my" ? { ...agent, stats: { ...agent.stats, runs7d: 0, costCents7d: 0 } } : agent)) }), true, false, { view: "week" }));
+  assert.deepEqual(weekKeys(variant), ["sales", "director"]);
+  assert.match(textOf(weekRowOf(variant, "director")), /^Директор \/ Аналитик 17 запусков · без ошибок · расход 4,12 \$ /u);
+  assert.equal(quietOf(variant), "Куратор Малайзия Запусков за 7 дней не было");
+  assert.deepEqual(totalsOf(variant), [["Запусков", "34"], ["Без ошибок", "94%"], ["Расход", "8,24 $"]]);
+  // Запусков за 7 дней не было — честное пустое состояние, без нулевых итогов и строк.
+  const idle = Object.fromEntries(F.LIST.agents.map((agent) => [agent.key, { stats: { runs7d: 0, failed7d: 0, costCents7d: 0 } }]));
+  const none = strip(nextHub(F.available(F.listVariant(idle)), true, false, { view: "week" }));
+  assert.match(none, /data-testid="v3-aia-week-empty"[\s\S]*За 7 дней запусков не было\./u);
+  assert.doesNotMatch(none, /v3-aia-week-totals|v3-aia-week-row-|v3-aia-week-quiet/u);
+  assert.equal((none.match(/<h1/gu) ?? []).length, 1);
+  // Просмотр роли — тот же чип; не прочиталось — те же слова, «Повторить» — на эту же страницу.
+  assert.match(strip(nextHub(F.available(F.LIST), true, true, { view: "week", previewRole: "Продажи" })), /Глазами роли «Продажи» · действия отключены/u);
+  assert.match(nextHub({ status: "unavailable" }, true, false, { view: "week" }), /Не удалось загрузить агентов\.[\s\S]*href="\/ai-agents\?view=week"[^>]*>Повторить/u);
+  assert.match(nextHub({ status: "not_ready" }, true, false, { view: "week" }), /Раздел готовится/u);
+});
+
+test("«Работа агентов за 7 дней» по ролям (правило владельца 27.11.2026): итоги и строки — только агентов своей роли", async () => {
+  const { hubPage } = await views();
+  const admin = strip(await hubPage(world(ADMIN, "next"), { view: "week" }));
+  assert.deepEqual(weekKeys(admin), ["sales", "director", "curator-cn", "curator-my"]);
+  assert.equal(quietOf(admin), "Европа, ОАЭ, Турция Запусков за 7 дней не было");
+  const sales = strip(await hubPage(world(STAFF, "next", STAFF_LIST), { view: "week" }));
+  assert.deepEqual(weekKeys(sales), ["sales"]);
+  assert.deepEqual(totalsOf(sales), [["Запусков", "17"], ["Без ошибок", "88%"], ["Расход", "4,12 $"]], "итоги — только «Продаж»");
+  assert.doesNotMatch(sales, /Директор|Куратор|v3-aia-week-quiet/u, "ни Директора, ни кураторов");
+  const curator = strip(await hubPage(world(CURATOR, "next", STAFF_LIST), { view: "week" }));
+  assert.deepEqual(weekKeys(curator), ["curator-cn"], "куратор Китая — только «Куратор Китай»");
+  assert.doesNotMatch(curator, /Продажи|Директор|Малайзия/u);
+  const previewSales = strip(await hubPage(world(PREVIEW, "next"), { view: "week" }));
+  assert.deepEqual(weekKeys(previewSales), ["sales"]);
+  assert.match(previewSales, /Глазами роли «Продажи» · действия отключены/u);
+  const previewCurator = strip(await hubPage(world(PREVIEW_CURATOR, "next"), { view: "week" }));
+  assert.deepEqual(weekKeys(previewCurator), ["curator-cn", "curator-my"]);
+  assert.deepEqual(totalsOf(previewCurator), [["Запусков", "34"], ["Без ошибок", "88%"], ["Расход", "8,24 $"]]);
+  assert.equal(quietOf(previewCurator), "Европа, ОАЭ, Турция Запусков за 7 дней не было");
+  assert.match(previewCurator, /Глазами роли «Приёмная» · действия отключены/u);
+  assert.match(strip(await hubPage(world(ACCOUNTANT, "next", STAFF_LIST), { view: "week" })), /Для вашей роли ИИ-агентов нет\./u);
+});
+
+test("хаб C, модель плиток (`hubStart`): порядок и короткие имена, слово только когда оно меняет дело, строка поля и кто берёт поручение", async () => {
+  const { start } = await views();
+  const by = (model) => Object.fromEntries(model.picks.map((pick) => [pick.key, pick]));
+  const idle = start(F.LIST);
+  assert.deepEqual(idle.picks.map((pick) => [pick.key, pick.short]), [["sales", "Продажи"], ["director", "Директор"], ["curator-cn", "Китай"], ["curator-my", "Малайзия"]]);
+  assert.deepEqual(idle.picks.map((pick) => pick.status?.word ?? null), [null, null, "Ошибка", null], "«Готово» — без слова");
+  // Знак в углу — только когда важен: «!» у неудачного запуска; слова — для имени и подсказки (решение Айвара 29.11.2026).
+  assert.deepEqual(idle.picks.map((pick) => [pick.sign, pick.state]), [[null, null], [null, null], ["problem", "последний запуск не удался"], [null, null]]);
+  assert.deepEqual(by(idle)["curator-cn"].note, { words: "Запуск 3 ч назад не удался", href: "/ai-agents/curator-cn?tab=runs", target: "ошибку: Куратор Китай" });
+  assert.equal(by(idle).sales.auto, true);
+  assert.equal(by(idle).sales.note, null, "у «Продаж» сказать нечего, кроме «Авто»");
+  assert.ok(idle.picks.every((pick) => pick.ready && pick.usable), "ключ задан, все включены и синхронизированы");
+  assert.deepEqual(idle.rules, { label: "Европа, ОАЭ, Турция", count: 3, href: "/ai-agents/curator-eu?tab=instructions" });
+  // Число — у всех агентов роли; ссылка открывает «Продажи», у них 7 — агент назван, чтобы 13 не обманывало.
+  assert.deepEqual(idle.waiting, { total: 13, href: "/ai-agents/sales?tab=drafts", agent: { title: "Продажи (Closer)", short: "Продажи", count: 7 } });
+  assert.equal(start({ ...F.LIST, agents: F.LIST.agents.filter((agent) => agent.key === "sales") }).waiting?.agent, null, "агент роли один — называть нечего");
+  const running = by(start(F.LIST_RUNNING));
+  assert.deepEqual([running.sales.status?.word, running.sales.status?.tone, running.sales.status?.icon], ["Работает", "working", "bars"]);
+  assert.deepEqual([running.sales.sign, running.sales.state], ["working", "работает"], "работает — спокойная точка");
+  const attention = by(start(F.listVariant({ "curator-my": { stats: { lastRunStatus: "needs_attention" } }, director: { stats: { lastRunStatus: "interrupted" } } })));
+  assert.deepEqual([attention["curator-my"].status?.word, attention["curator-my"].status?.tone], ["Нужно внимание", "warn"]);
+  assert.deepEqual(attention["curator-my"].note, { words: "Запуск 3 ч назад требует внимания", href: "/ai-agents/curator-my?tab=runs", target: "запуск: Куратор Малайзия" });
+  assert.deepEqual([attention["curator-my"].sign, attention["curator-my"].state], ["problem", "последний запуск требует внимания"]);
+  assert.equal(attention.director.status, null, "«Прерван» дела не меняет — без слова");
+  assert.deepEqual([attention.director.sign, attention.director.state], [null, null], "и без знака");
+  const budget = by(start(F.listVariant({ "curator-my": { stats: { lastRunStatus: "budget_reached" } } })));
+  assert.deepEqual([budget["curator-my"].sign, budget["curator-my"].state], ["problem", "последний запуск остановлен по лимиту"]);
+  const off = by(start(F.listVariant({ sales: { enabled: false } })));
+  assert.equal(off.sales.status?.word, "Выключен");
+  assert.deepEqual([off.sales.sign, off.sales.state], [null, "выключен"], "выключен — без знака, словами в имени");
+  assert.equal(off.sales.ready, false);
+  assert.equal(off.sales.usable, false, "выключенный сам поручения не берёт — плитка серая");
+  assert.equal(off.sales.auto, false, "выключенный никому не пишет");
+  assert.deepEqual(off.sales.note, { words: "Агент выключен", href: "/ai-agents/sales?tab=overview", target: "агента: Продажи (Closer)" });
+  const unsynced = by(start(F.LIST_UNSYNCED));
+  assert.equal(unsynced.sales.status?.word, "Не готов");
+  assert.equal(unsynced.sales.usable, false, "не синхронизирован — плитка серая");
+  assert.deepEqual([unsynced.sales.sign, unsynced.sales.state], [null, "нужна синхронизация"]);
+  assert.equal(unsynced.sales.note?.words, "Нужна синхронизация");
+  const broken = by(start(F.listVariant({ sales: { sync: F.sync({ status: "error", error: "сбой", claudeAgentId: null, agentVersion: null, environmentId: null, vaultId: null }) } })));
+  assert.deepEqual([broken.sales.status?.word, broken.sales.sign, broken.sales.state], ["Ошибка", "problem", "ошибка синхронизации"], "ошибка синхронизации — тоже «!»");
+  assert.ok(start(F.LIST, { runtimeConfigured: false }).picks.every((pick) => !pick.ready && pick.usable), "без ключа Claude поручение не берёт никто, но сами агенты в порядке — плитки живые");
+  assert.equal(start(F.LIST, { preview: true }).rules, null, "в просмотре роли «+» нет");
+  assert.equal(start({ ...F.LIST, isAdmin: false }).rules, null, "не администратору «+» нет");
+});
+
+test("хаб C, «N ждут решения»: число — черновики агентов роли, чип ведёт в «На одобрение» агента, у кого их больше всего; нечего ждать — чипа нет", async () => {
+  const { nextHub } = await views();
+  const of = (list, extra = {}) => pendingOf(strip(nextHub(F.available(list), true, false, extra)));
+  const moved = of(F.listVariant({ sales: { stats: { draftsPending: 0 } }, director: { stats: { draftsPending: 1 } }, "curator-my": { stats: { draftsPending: 4 } } }));
+  assert.equal(hrefOf(moved), "/ai-agents/curator-my?tab=drafts");
+  assert.equal(textOf(moved), "5 ждут решения · Малайзия 4 : очередь «Куратор Малайзия», 4 из 5", "5 у роли, у «Малайзии» 4: ссылка называет, куда ведёт, и счёт");
+  // Все ждущие — у одного агента: число совпадает с его очередью, второго числа нет; имя всё равно называет, куда ведёт ссылка.
+  const allOne = of(F.listVariant({ sales: { stats: { draftsPending: 0 } }, director: { stats: { draftsPending: 0 } }, "curator-cn": { stats: { draftsPending: 0 } }, "curator-my": { stats: { draftsPending: 6 } } }));
+  assert.equal(textOf(allOne), "6 ждут решения · Малайзия : очередь «Куратор Малайзия»");
+  assert.match(textOf(of(F.listVariant({ sales: { stats: { draftsPending: 0 } }, director: { stats: { draftsPending: 1 } }, "curator-my": { stats: { draftsPending: 0 } } }))), /^1 ждёт решения/u);
+  assert.equal(of(F.listVariant(Object.fromEntries(F.LIST.agents.map((agent) => [agent.key, { stats: { draftsPending: 0 } }])))), null);
+  // Чип старта — тихий: белый, волосяная рамка, полное скругление, без тени и инициалов (холст P3, вариант V2).
+  const pending = of(F.LIST, NOW_VIEW);
+  assert.doesNotMatch(pending, /\bsticky\b|\bshadow|АТ|ЭС|НБ/u, "тихий чип, а не тёмный островок; инициалов нет");
+  assert.match(pending, /<span class="inline-flex h-9 max-w-full items-center gap-2 rounded-full border border-border bg-surface /u, "видимый чип 36 px внутри ссылки 44 px");
+  // На «Всех агентах» — прежняя строка «N ждут решения · Разобрать» с инициалами (рисунок), в узкой области — без них.
+  const all = pendingOf(strip(nextHub(F.available(F.LIST), true, false, { ...NOW_VIEW, view: "all" })));
+  assert.equal(textOf(all), "АТ ЭС НБ 13 ждут решения · Разобрать : Продажи (Closer)");
+  assert.match(all, /<span aria-hidden="true" class="hidden shrink-0 items-center @min-\[21rem\]:flex">/u, "в узкой области инициалов нет — строка не переносится");
+});
+
+test("хаб C, роль с одним агентом (решение владельца 30.11.2026): ни ряда плиток, ни «×» — только подпись «@ Агент»; у администратора с «+» ряд остаётся", async () => {
+  const { nextHub } = await views();
+  const only = (key, extra = {}) => F.available({ ...F.LIST, isAdmin: false, canManage: false, agents: F.LIST.agents.filter((agent) => agent.key === key), ...extra });
+  const one = strip(nextHub(only("sales"), true, false));
+  assert.doesNotMatch(one, /data-testid="v3-aia-picks"|data-testid="v3-aia-pick-|aria-pressed|aria-label="Кому поручить"|v3-aia-mention-clear/u, "ряда выбора и «×» нет");
+  assert.match(one, /<span[^>]*data-testid="v3-aia-mention"/u, "подпись агента в поле остаётся");
+  assert.match(one, /<label class="sr-only" for="[^"]+">Поручение агенту «Продажи \(Closer\)»<\/label>/u, "поле по-прежнему адресовано агенту");
+  assert.match(one, /data-testid="v3-aia-hub-send"/u);
+  // Куратор одной страны — то же.
+  const cn = strip(nextHub(only("curator-cn"), true, false));
+  assert.doesNotMatch(cn, /data-testid="v3-aia-picks"|v3-aia-mention-clear/u);
+  assert.match(cn, /Поручение агенту «Куратор Китай»/u);
+  // Два агента — ряд и «×» есть.
+  const two = strip(nextHub(F.available({ ...F.LIST, agents: F.LIST.agents.filter((agent) => ["sales", "director"].includes(agent.key)) }), true, false));
+  assert.deepEqual(pickKeys(two), ["sales", "director"]);
+  assert.match(two, /data-testid="v3-aia-mention-clear"/u);
+  // Один агент с правилами, но у администратора есть и агенты без правил («+»): ряд остаётся — в нём ссылка «Написать правила».
+  const withRules = strip(nextHub(F.available({ ...F.LIST, agents: F.LIST.agents.filter((agent) => ["sales", "curator-eu"].includes(agent.key)) }), true, false));
+  assert.deepEqual(pickKeys(withRules), ["sales"]);
+  assert.match(withRules, /data-testid="v3-aia-rules-pick"/u);
+  assert.match(withRules, /data-testid="v3-aia-mention-clear"/u, "«×» остаётся: назад к «+»");
+  // Единственный агент не берёт поручение: поля нет, плитка (со знаком и состоянием) остаётся — она единственное, что о нём говорит.
+  const off = strip(nextHub(only("sales", { agents: F.LIST_OFF.agents.filter((agent) => agent.key === "sales") }), true, false));
+  assert.deepEqual(pickKeys(off), ["sales"]);
+  assert.match(off, /data-testid="v3-aia-nobody"/u);
+});
+
+test("хаб C, плитка агента, который не берёт поручение (выключен, не синхронизирован), — плоская, пунктиром, имя серым; живая — белая; сплошными токенами, без прозрачности", async () => {
+  const { nextHub } = await views();
+  const mixed = strip(nextHub(F.available(F.listVariant({ sales: { enabled: false } })), true, false));
+  const salesTile = tileOf(mixed, "sales");
+  assert.match(salesTile, /<span aria-hidden="true" data-glyph="chat" data-muted="" class="[^"]*\btext-fg-3\b[^"]*\bborder-dashed\b[^"]*\bborder-border-strong\b[^"]*\bbg-transparent\b/u, "значок серым, рамка пунктиром, подложки нет");
+  assert.doesNotMatch(salesTile, /data-glyph="chat"[^>]*class="[^"]*\b(?:text-fg|bg-surface|border-border)\b(?!-)/u, "прежних токенов живой плитки у серой нет");
+  assert.match(salesTile, /<span class="mt-4 block max-w-full truncate text-sm leading-5 font-medium group-aria-pressed\/tile:font-semibold group-aria-pressed\/tile:text-fg text-fg-3">/u, "имя — серым токеном (текст не просвечивает)");
+  assert.match(salesTile, /<span class="sr-only">Продажи \(Closer\) — выключен<\/span>/u, "слова состояния для читалки остаются");
+  for (const key of ["director", "curator-cn", "curator-my"]) assert.doesNotMatch(tileOf(mixed, key), /data-muted/u, `${key}: живая плитка`);
+  // Знак беды у серой плитки остаётся: не синхронизирован с ошибкой — «!» и пунктир вместе.
+  const broken = strip(nextHub(F.available(F.listVariant({ sales: { sync: F.sync({ status: "error", error: "сбой", claudeAgentId: null, agentVersion: null, environmentId: null, vaultId: null }) } })), true, false));
+  assert.match(tileOf(broken, "sales"), /data-muted=""[\s\S]*data-testid="v3-aia-sign-sales" data-sign="problem"/u);
+  // Ни один из агентов не включён — все плитки серые (списком, без выбора); нет ключа Claude — плитки живые: агенты в порядке.
+  for (const key of pickKeys(strip(nextHub(F.available(F.LIST_OFF), true, false)))) assert.match(tileOf(strip(nextHub(F.available(F.LIST_OFF), true, false)), key), /data-muted=""/u, key);
+  for (const key of pickKeys(strip(nextHub(F.available(F.LIST), false, false)))) assert.doesNotMatch(tileOf(strip(nextHub(F.available(F.LIST), false, false)), key), /data-muted/u, key);
+  // Тень серой плитки снимает правило ai-agents.css (утилита её не перебьёт: тень плитки задана классом `.v3-aia-tile`).
+  assert.match(read("src/app/(staff)/ai-agents.css"), /\.v3-world \.v3-aia-tile\[data-muted\] \{\n {2}box-shadow: none;\n\}/u);
+});
+
+test("хаб C, тупик: у роли агенты без правил — «ИИ-агенты», «Для вашего направления агент ещё не настроен…» и ссылка «Написать правила» только администратору", async () => {
+  const { nextHub } = await views();
+  // Администратор, правил нет ни у одного: слова те же, ссылка — в правила первого агента (его ход).
+  const bare = F.listVariant(Object.fromEntries(F.LIST.agents.map((agent) => [agent.key, { hasInstructionsOverride: false }])));
+  const admin = strip(nextHub(F.available(bare), true, false, { hasDefault: {} }));
+  assert.deepEqual(admin.match(/<h1[^>]*>[^<]*<\/h1>/gu), ['<h1 class="t-page-title text-center text-fg">ИИ-агенты</h1>'], "один h1, вопроса нет");
+  assert.equal(textOf(admin.match(/<div[^>]*data-testid="v3-aia-unset"[\s\S]*?<\/svg><\/a>/u)[0]), "ИИ-агенты Для вашего направления агент ещё не настроен. Правила пишет администратор. Написать правила");
+  assert.equal(hrefOf(anchorOf(admin, "v3-aia-rules-link")), "/ai-agents/director?tab=instructions");
+  assert.match(anchorOf(admin, "v3-aia-rules-link"), /\bmin-h-11\b/u, "цель не ниже 44 px");
+  assert.doesNotMatch(admin, /Что поручить агентам|выключены или не готовы|data-testid="v3-aia-(?:picks|composer|nobody)"/u);
+  // Не администратор и просмотр роли: те же слова, ссылки нет.
+  const staff = strip(nextHub(F.available({ ...bare, isAdmin: false, canManage: false }), true, false, { hasDefault: {} }));
+  assert.match(staff, /data-testid="v3-aia-unset"/u);
+  assert.equal(anchorOf(staff, "v3-aia-rules-link"), "");
+  const preview = strip(nextHub(F.available(bare), true, true, { hasDefault: {}, previewRole: "Приёмная" }));
+  assert.match(preview, /data-testid="v3-aia-unset"/u);
+  assert.equal(anchorOf(preview, "v3-aia-rules-link"), "", "в просмотре роли действий нет");
+  // Ключ Claude не задан — для тупика это ничего не меняет: сказано главное, строки о ключе нет.
+  assert.doesNotMatch(strip(nextHub(F.available(bare), false, false, { hasDefault: {} })), /v3-aia-key-missing/u);
+  // Есть агент с правилами — обычный старт.
+  assert.match(strip(nextHub(F.available(F.LIST), true, false)), /Что поручить агентам\?/u);
+});
+
+test("«На одобрение»: внизу «Ещё N у других агентов» ссылками (как на `main`); число «ждут решения» старта называет, чью очередь открывает", async () => {
+  const { nextPage, agentElement } = await views();
+  const elsewhere = [{ key: "director", title: "Директор / Аналитик", count: 3 }, { key: "curator-my", title: "Куратор Малайзия", count: 3 }];
+  const page = strip(nextPage(F.bodyProps("drafts", { elsewhere })));
+  const line = page.match(/<div[^>]*data-testid="v3-aia-drafts-elsewhere"[\s\S]*?<\/ul><\/div>/u)?.[0] ?? "";
+  assert.equal(textOf(line), "Ещё 6 черновиков у других агентов: Директор / Аналитик · 3 Куратор Малайзия · 3");
+  assert.deepEqual([...line.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/gu)].map((match) => match[1]), ["/ai-agents/director?tab=drafts", "/ai-agents/curator-my?tab=drafts"]);
+  for (const link of line.matchAll(/<a\b[^>]*>/gu)) assert.match(link[0], /\bmin-h-11\b[^"]*\bunderline\b/u, "цель 44 px, подчёркнута (как прежде на главной)");
+  assert.ok(page.indexOf("v3-aia-drafts-elsewhere") > page.indexOf("data-testid=\"v3-aia-drafts\""), "строка — под таблицей");
+  // «Все» — это про этого агента: строки нет; других ждущих нет — строки нет; один «Ещё 1 черновик».
+  assert.doesNotMatch(strip(nextPage(F.bodyProps("drafts", { elsewhere, draftsFilter: "all" }))), /v3-aia-drafts-elsewhere/u);
+  assert.doesNotMatch(strip(nextPage(F.bodyProps("drafts", { elsewhere: [] }))), /v3-aia-drafts-elsewhere/u);
+  assert.doesNotMatch(strip(nextPage(F.bodyProps("drafts"))), /v3-aia-drafts-elsewhere/u);
+  assert.match(textOf(strip(nextPage(F.bodyProps("drafts", { elsewhere: [elsewhere[0]].map((one) => ({ ...one, count: 1 })) })))), /Ещё 1 черновик у других агентов: Директор \/ Аналитик · 1/u);
+  // Страница агента отдаёт её только на вкладке «На одобрение» и только про агентов роли: «Продажам» и «Куратору Китая» чужих нет.
+  const props = async (actor, key, tab, extra = {}) => (await agentElement(world(actor, "next", extra), key, { tab })).props.elsewhere;
+  assert.deepEqual(await props(ADMIN, "sales", "drafts"), elsewhere, "у кого ждут больше — выше, дальше каталог; у «Куратора Китай» не ждёт ничего — его нет");
+  assert.equal(await props(ADMIN, "sales", "overview"), undefined, "на других вкладках список не нужен");
+  assert.deepEqual(await props(STAFF, "sales", "drafts", STAFF_LIST), [], "продажник — своего агента, чужих нет");
+  assert.deepEqual(await props(CURATOR, "curator-cn", "drafts", STAFF_LIST), []);
+  assert.deepEqual(await props(CURATOR_OWN, "curator-cn", "drafts", STAFF_LIST), [elsewhere[1]], "два агента-куратора роли: у второго ждут — он назван, Директора и «Продаж» нет");
+  // Читается один раз и только для «На одобрение» (как переключатель агента — для «Чата»).
+  const source = read("src/app/(staff)/ai-agents/[key]/page.tsx");
+  assert.match(source, /chat \|\| tab === "drafts" \? readAiAgents\(actor\) : Promise\.resolve\(null\)/u);
+  assert.match(source, /elsewhere: tab === "drafts" && agentsRead\?\.status === "available" \? waitingElsewhere\(agentsRead\.data, key\) : undefined/u);
+});
+
+test("хаб C на токенах: текст ≥4,5:1 (имена под плитками, «!» знака, строка поля, «N ждут», инициалы, итоги недели), знаки, кольцо выбранной плитки и рамка фокуса ≥3:1; крупный заголовок — правилом ai-agents.css; заготовка загрузки — форма старта", () => {
+  const staff = read("src/app/(staff)/staff.css");
+  const base = staff.match(/\.v3-world \{[\s\S]*?\n\}/u)[0];
+  const token = (block, name) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`, "u"))?.[1];
+  const look = staff.match(/\.v3-world\[data-surface="staff"\] \{\n {2}--bg: #f3f1ec;[\s\S]*?\n\}/u)[0];
+  const channel = (hex) => { const value = parseInt(hex.slice(1), 16); return [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((part) => { const c = part / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); };
+  const luminance = (hex) => { const [r, g, b] = channel(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrast = (a, b) => { const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (light + 0.05) / (dark + 0.05); };
+  const [text, text2, text3, surface, surface2, ok, warn, danger, onAccent] = ["text", "text-2", "text-3", "surface", "surface-2", "ok", "warn", "danger", "on-accent"].map((name) => token(base, name));
+  const [bg, ring] = [token(look, "bg"), token(look, "focus-ring")];
+  const warnWeak = token(base, "warn-weak");
+  // Старт стоит на фоне чата агента (белый лист с узором Эви `--chat-watermark`): текст проверяется и на листе, и на узоре.
+  const watermark = staff.match(/\.v3-world\[data-surface="staff"\] \{\n {2}--chat-watermark: (#[0-9a-f]{6});/u)?.[1];
+  assert.ok(watermark, "узор чата — свой токен");
+  for (const [what, fg, backs] of [
+    ["имя под плиткой", text2, [surface, watermark]], ["имя серой плитки (агент не берёт поручение)", text3, [surface, watermark]], ["выбранное имя", text, [surface, watermark]], ["«Работает» на столе", ok, [bg]], ["«Ошибка» на столе", danger, [bg]],
+    ["«Нужно внимание» на столе", warn, [bg]], ["строка поля на листе", text2, [surface]], ["«ждут решения» в чипе", text, [surface]], ["число чипа — белым на графите", surface, [text]],
+    ["инициалы", text2, [surface2]], ["упоминание агента в поле", text, [surface2]], ["«@» упоминания", text2, [surface2]], ["ярлык «Авто вкл»", warn, [warnWeak, surface]],
+    ["пример поручения", text2, [surface, watermark, surface2]], ["тихие ссылки старта", text, [surface, watermark]], ["«Все агенты» на телефоне", text2, [surface, watermark]],
+    ["вторая строка «Всех агентов» на листе", text3, [surface]], ["«!» знака на красном круге", onAccent, [danger]], ["подпись итога недели на листе", text3, [surface]],
+    ["итог недели на листе", text, [surface]], ["числа агента за неделю на листе", text2, [surface]], ["тихая ссылка «Работа за 7 дней» на столе", text, [bg]],
+  ]) for (const back of backs) assert.ok(contrast(fg, back) >= 4.5, `${what} на ${back}: ${contrast(fg, back).toFixed(2)}:1`);
+  // Знаки в углу плитки — рисунок (SC 1.4.11, ≥3:1) и на фоне старта, и на белой плитке, которую они перекрывают.
+  for (const [what, fill] of [["красный круг «!»", danger], ["зелёная точка «работает»", ok], ["графитовая галочка выбора", text], ["значок серой плитки", text3]]) {
+    for (const [where, back] of [["на узоре", watermark], ["на плитке", surface]]) assert.ok(contrast(fill, back) >= 3, `${what} ${where}: ${contrast(fill, back).toFixed(2)}:1`);
+  }
+  for (const back of [surface, watermark]) {
+    assert.ok(contrast(text, back) >= 3, `кольцо выбранной плитки: ${contrast(text, back).toFixed(2)}:1`);
+    assert.ok(contrast(ring, back) >= 3, `рамка фокуса плитки: ${contrast(ring, back).toFixed(2)}:1`);
+  }
+  // Заголовок старта — роль `t-page-title`, но крупнее (холст): правило в ai-agents.css по ширине области, а не утилиты поверх роли.
+  const css = read("src/app/(staff)/ai-agents.css");
+  assert.match(css, /\.v3-world \.v3-aia-title \{\n {2}font-size: 30px;\n {2}line-height: 36px;/u);
+  assert.match(css, /@container \(width >= 42rem\) \{\n {2}\.v3-world \.v3-aia-title \{\n {4}font-size: 40px;\n {4}line-height: 44px;/u);
+  // Тёмной полосы «Сейчас» и островка больше нет: их стили ушли вместе с ними.
+  assert.doesNotMatch(css, /v3-aia-hero|v3-aia-island/u);
+  // Низкое окно: отступы старта ужаты только на компьютере (контейнер от 42rem) и только по высоте окна; на обычной высоте — отступы холста.
+  const low = css.match(/@media \(max-height: 44rem\) \{\n {2}@container \(width >= 42rem\) \{([\s\S]*?)\n {2}\}\n\}/u)?.[1] ?? "";
+  for (const [hook, rule] of [["top", "min-height: 3rem"], ["stage", "padding-top: 0.5rem"], ["wait", "margin-bottom: 0.5rem"], ["picks", "margin-top: 1.25rem"], ["field", "margin-top: 1.25rem"]]) {
+    assert.match(low, new RegExp(`\\.v3-world \\.v3-aia-${hook} \\{\\n {6}[^}]*${rule.replace(/[.]/gu, "\\.")}`, "u"), `низкое окно: .v3-aia-${hook} — ${rule}`);
+  }
+  // «Поручить» в строке «Всех агентов» видна без наведения и на устройстве с касанием (не только `hover: none`).
+  assert.match(css, /@media \(hover: none\), \(any-pointer: coarse\) \{\n {2}\.v3-world \.v3-aia-ask \{\n {4}opacity: 1;/u);
+  // Заготовка загрузки — форма старта: та же высота области, заголовок для читалки, плитки и поле.
+  const loading = read("src/app/(staff)/ai-agents/loading.tsx");
+  const fill = "min-h-[calc(100svh-var(--shell-top,0px)-var(--shell-tabbar,0px)-var(--shell-safe-bottom,0px))]";
+  assert.ok(loading.includes(fill) && read("src/components/staff/ai-agents-next/NextHub.tsx").includes(fill), "старт и заготовка — на высоту окна без строки и панели вкладок");
+  assert.equal((loading.match(/<h1/gu) ?? []).length, 1);
+  assert.match(loading, /<h1 className="t-page-title sr-only">ИИ-агенты<\/h1>/u, "роль заголовка страницы — и у заголовка для читалки");
+  assert.match(read("src/components/staff/ai-agents-next/NextHubAll.tsx"), /max-w-\[48rem\]/u, "«Все агенты» — колонкой 720 px, как список v2");
+  assert.match(read("src/components/staff/ai-agents-next/NextHubWeek.tsx"), /max-w-\[48rem\]/u, "«Работа за 7 дней» — той же колонкой");
+  // Сверху на заготовке — тихие ссылки только на компьютере: на телефоне строки чисел больше нет, ссылки внизу.
+  assert.match(loading, /<div className="hidden @2xl:flex @2xl:min-h-11 @2xl:items-center @2xl:justify-end">/u);
+});
+
+test("главная дочитывает хаб (`readAiAgentsHubNow`) один раз — списком роли; список недоступен — не дочитывает; в браузер уходят инициалы, а не имена", async () => {
+  const { hubPage, hubElement } = await views();
+  globalThis.__nowCalls = [];
+  await hubPage(world(STAFF, "next", STAFF_LIST));
+  assert.equal(globalThis.__nowCalls.length, 1, "одно чтение на страницу");
+  const [actor, list, options] = globalThis.__nowCalls[0];
+  assert.deepEqual(actor, STAFF, "от имени вошедшего сотрудника");
+  assert.deepEqual(list.agents.map((agent) => agent.key), ["sales"], "только агенты роли");
+  assert.deepEqual(options, { faces: false }, "старт инициалов не рисует — черновики для них не читаются");
+  for (const status of ["denied", "unavailable", "not_ready", "missing"]) {
+    globalThis.__nowCalls = [];
+    await hubPage(world(ADMIN, "next", { list: { status } }));
+    assert.deepEqual(globalThis.__nowCalls, [], `список агентов «${status}»: не дочитывается`);
+  }
+  const props = (await hubElement(world(ADMIN, "next"))).props;
+  assert.deepEqual(props.running, F.HUB_NOW.running);
+  assert.deepEqual(props.faces, [], "старт инициалов не рисует — в браузер они не уходят");
+  assert.deepEqual(Object.keys(props.hasDefault).sort(), ["curator-ae", "curator-cn", "curator-eu", "curator-my", "curator-tr", "director", "sales"], "администратору — про всех семь агентов");
+  assert.equal(JSON.stringify(props).includes("Синтетический"), false, "имена адресатов в браузер не уходят");
+  // «Все агенты» — единственный вид с инициалами: черновики читаются только для него, имена клиентов в браузер не уходят.
+  globalThis.__nowCalls = [];
+  const allProps = (await hubElement(world(ADMIN, "next"), { view: "all" })).props;
+  assert.deepEqual(globalThis.__nowCalls[0][2], { faces: true });
+  assert.deepEqual(allProps.faces, ["КС", "КС", "КС"], "«Клиент Синтетический 1» → «КС»");
+  assert.equal(JSON.stringify(allProps).includes("Синтетический"), false);
+  // Роль получает булево «есть ли правила по умолчанию» только про своих агентов: про чужих браузеру не говорят ничего.
+  assert.deepEqual(Object.keys((await hubElement(world(STAFF, "next", STAFF_LIST))).props.hasDefault), ["sales"], "продажнику — только «Продажи»");
+  assert.deepEqual(Object.keys((await hubElement(world(CURATOR, "next", STAFF_LIST))).props.hasDefault), ["curator-cn"], "куратору Китая — только «Куратор Китай»");
+  assert.deepEqual(Object.keys((await hubElement(world(PREVIEW, "next"))).props.hasDefault), ["sales"], "просмотру роли «Продажи» — как самой роли");
+  assert.deepEqual(Object.keys((await hubElement(world(ACCOUNTANT, "next", STAFF_LIST))).props.hasDefault), [], "без агентов — пусто");
+  // Вид (`?view=all` — «Все агенты») и чьими глазами смотрит администратор — тоже простые данные.
+  assert.equal(props.view, "start");
+  assert.equal(props.previewRole, null);
+  assert.equal((await hubElement(world(ADMIN, "next"), { view: "all" })).props.view, "all");
+  assert.equal((await hubElement(world(ADMIN, "next"), { view: "week" })).props.view, "week");
+  assert.equal((await hubElement(world(ADMIN, "next"), { view: ["all", "all"] })).props.view, "start", "повтор параметра — старт");
+  assert.equal((await hubElement(world(ADMIN, "next"), { view: ["week", "week"] })).props.view, "start");
+  // «Работе за 7 дней» хватает чисел списка: она не дочитывает, чем заняты агенты и кому черновики.
+  globalThis.__nowCalls = [];
+  const week = (await hubElement(world(STAFF, "next", STAFF_LIST), { view: "week" })).props;
+  assert.deepEqual(globalThis.__nowCalls, [], "без дочитывания");
+  assert.deepEqual([week.running, week.faces], [{}, []]);
+  assert.equal((await hubElement(world(PREVIEW_CURATOR, "next"))).props.previewRole, "Приёмная");
+});
+
+test("настоящие `readAiAgents` и `readAiAgentsHubNow` с подставным клиентом: дальше сервера — только агенты роли; хаб дочитывает только нужное и только своё; сбой не роняет хаб", async () => {
+  const { readAiAgents, readAiAgentsHubNow } = await realSource();
+  const answer = (map) => { globalThis.__rpc = { calls: [], map }; };
+  answer({ ai_agents_list_v1: () => ({ data: F.LIST, error: null }) });
+  const all = await readAiAgents(ADMIN);
+  assert.equal(all.status, "available");
+  assert.equal(all.data.agents.length, 7);
+  assert.deepEqual(globalThis.__rpc.calls, [{ schema: "platform", name: "ai_agents_list_v1", args: { p_organization_id: ADMIN.organizationId } }]);
+  const sales = await readAiAgents(STAFF);
+  assert.deepEqual(sales.data.agents.map((agent) => agent.key), ["sales"]);
+  assert.deepEqual(sales.data.summary, { enabled: 1, runs7d: 17, costCents7d: 412, draftsPending: 7 }, "сводка — по агентам роли, не по всем семи");
+  assert.deepEqual((await readAiAgents(CURATOR)).data.agents.map((agent) => agent.key), ["curator-cn"]);
+  assert.deepEqual((await readAiAgents(ACCOUNTANT)).data.agents, []);
+  answer({ ai_agents_list_v1: () => ({ data: null, error: { code: "42501", message: "ai_agent_forbidden" } }) });
+  assert.deepEqual(await readAiAgents(STAFF), { status: "denied" });
+  // Дочитывание: последний запуск — только у агента, чей последний запуск идёт; черновики — только у агентов, где они ждут.
+  const RUNNING = F.listVariant({ sales: { stats: { runsRunning: 1, lastRunStatus: "running" } }, director: { stats: { runsRunning: 1, lastRunStatus: "running" } } });
+  const drafts = { sales: [["Клиент А", 40], ["Клиент Б", 90]], director: [["Клиент В", 10]], "curator-my": [["Клиент Г", 60]] };
+  const draftRow = (key, [label, minutes], index) => ({ ...F.DRAFTS_ALL.drafts[0], id: `dr-${key}-${index}`, agentKey: key, targetLabel: label, createdAt: new Date(Date.parse(F.NOW) - minutes * 60_000).toISOString() });
+  answer({
+    ai_agents_runs_list_v1: (args) => ({ data: { runs: [{ ...F.RUNS[7], agentKey: args.p_key, status: args.p_key === "sales" ? "running" : "completed", triggerKind: "website_lead" }], hasMore: true }, error: null }),
+    ai_agents_drafts_list_v1: (args) => ({ data: { drafts: (drafts[args.p_key] ?? []).map((row, index) => draftRow(args.p_key, row, index)), counts: F.DRAFTS_ALL.counts }, error: null }),
+  });
+  // Черновики (инициалы «Всех агентов») читаются только по просьбе `faces`: старту они не нужны — ни чтений, ни чужих имён.
+  const bare = await readAiAgentsHubNow(ADMIN, RUNNING);
+  assert.deepEqual(globalThis.__rpc.calls.map((call) => call.name).sort(), ["ai_agents_runs_list_v1", "ai_agents_runs_list_v1"], "без `faces` — только запуски идущих агентов");
+  assert.deepEqual(bare.waitingTargets, []);
+  assert.deepEqual(Object.keys(bare.running).sort(), ["sales"]);
+  globalThis.__rpc.calls = [];
+  const now = await readAiAgentsHubNow(ADMIN, RUNNING, { faces: true });
+  const calls = globalThis.__rpc.calls.map((call) => [call.name, call.args.p_key, call.args.p_limit, call.args.p_status ?? null]);
+  assert.deepEqual(calls.sort(), [
+    ["ai_agents_drafts_list_v1", "curator-my", 3, "pending"], ["ai_agents_drafts_list_v1", "director", 3, "pending"], ["ai_agents_drafts_list_v1", "sales", 3, "pending"],
+    ["ai_agents_runs_list_v1", "director", 1, null], ["ai_agents_runs_list_v1", "sales", 1, null],
+  ]);
+  assert.deepEqual(now, { running: { sales: { triggerKind: "website_lead", startedAt: F.RUNS[7].startedAt } }, waitingTargets: ["Клиент В", "Клиент А", "Клиент Г"] }, "закончившийся запуск Директора — не «работает»; адресаты — три самых свежих");
+  for (const leak of ["Здравствуйте", "sourceMessage", "reason", "conversationId"]) assert.equal(JSON.stringify(now).includes(leak), false, `наружу не уходит «${leak}»`);
+  // Список роли продажника — чтения только его агента.
+  globalThis.__rpc.calls = [];
+  await readAiAgentsHubNow(STAFF, { ...RUNNING, agents: RUNNING.agents.filter((agent) => agent.key === "sales") }, { faces: true });
+  assert.deepEqual(globalThis.__rpc.calls.map((call) => call.args.p_key), ["sales", "sales"]);
+  // Фильтр роли — свой: пришёл список всех семи (как бы ни собрал его вызывающий) — читаются только агенты роли, чужие имена не уходят.
+  globalThis.__rpc.calls = [];
+  const wide = await readAiAgentsHubNow(STAFF, RUNNING, { faces: true });
+  assert.deepEqual(globalThis.__rpc.calls.map((call) => call.args.p_key), ["sales", "sales"], "продажник — только «Продажи», хотя в списке и Директор, и кураторы");
+  assert.deepEqual(Object.keys(wide.running), ["sales"]);
+  assert.deepEqual(wide.waitingTargets, ["Клиент А", "Клиент Б"], "ни «Клиент В» (Директор), ни «Клиент Г» (Куратор Малайзия)");
+  globalThis.__rpc.calls = [];
+  await readAiAgentsHubNow(ACCOUNTANT, RUNNING, { faces: true });
+  assert.deepEqual(globalThis.__rpc.calls, [], "сотрудник без агентов — ни одного чтения");
+  // Отказ любого чтения — пусто, без исключения.
+  answer({ ai_agents_runs_list_v1: () => ({ data: null, error: { code: "XX000", message: "boom" } }), ai_agents_drafts_list_v1: () => { throw new Error("сеть"); } });
+  assert.deepEqual(await readAiAgentsHubNow(ADMIN, RUNNING), { running: {}, waitingTargets: [] });
+});
+
+test("`nextScheduledRunRu` и `dayTimeRu`: следующий запуск по простому плану расписания временем Бишкека; сложное расписание не угадываем", () => {
+  const NOW = F.NOW; // вторник, 27 окт 2026, 16:30 по Бишкеку
+  assert.equal(nextScheduledRunRu("0 9 * * 1", "Asia/Bishkek", NOW), "пн, 2 ноя, 09:00");
+  assert.equal(nextScheduledRunRu("30 20 * * *", "Asia/Bishkek", NOW), "вт, 27 окт, 20:30", "сегодня, если время ещё не прошло");
+  assert.equal(nextScheduledRunRu("0 9 * * *", "Asia/Bishkek", NOW), "ср, 28 окт, 09:00");
+  assert.equal(nextScheduledRunRu("0 9 * * 1-5", "Asia/Bishkek", "2026-10-30T10:00:00.000Z"), "пн, 2 ноя, 09:00", "по будням: после пятницы — понедельник");
+  assert.equal(nextScheduledRunRu("0 9 * * *", "Europe/Istanbul", NOW), "ср, 28 окт, 12:00", "09:00 Стамбула — 12:00 Бишкека");
+  for (const cron of [null, "", "*/15 * * * *", "0 9 1 * *"]) assert.equal(nextScheduledRunRu(cron, "Asia/Bishkek", NOW), null, String(cron));
+  assert.equal(dayTimeRu("2026-10-27T07:10:00.000Z", NOW), "сегодня, 13:10");
+  assert.equal(dayTimeRu("2026-10-26T12:05:00.000Z", NOW), "вчера, 18:05");
+  assert.equal(dayTimeRu("2026-10-20T03:00:00.000Z", NOW), "20 окт, 09:00");
+  assert.equal(dayTimeRu(null, NOW), "—");
+});
 
 /** Картинки разметки и скрыты ли они от читалки: сами (`aria-hidden`) или предком. Разметка React вложена правильно, хватает стека тегов. */
 function imagesOf(markup) {
@@ -302,275 +1039,6 @@ function imagesOf(markup) {
   return found;
 }
 
-test("хаб, «Ждут решения»: строки с адресатом, «Ещё N» со ссылкой в очередь каждого агента, у кого остались черновики; без числа или без черновиков — без «Ещё»; сбой чтения — слово о неполном списке", async () => {
-  const { nextHub } = await views();
-  const hub = (pending, list = F.LIST) => strip(nextHub(F.available(list), true, false, pending));
-  const on = hub(F.PENDING);
-  const rows = on.match(/<ul[^>]*data-testid="v3-aia-pending">([\s\S]*?)<\/ul>/u)[1];
-  assert.equal((rows.match(/<li>/gu) ?? []).length, 4, "четыре строки");
-  assert.match(textOf(rows), /^Продажи \(Closer\) → Клиент Синтетический 1 Здравствуйте! Подтверждаю.*Директор \/ Аналитик → Клиент Синтетический 2 Отчёт за неделю.*Куратор Малайзия → Клиент Синтетический 3 Добрый день.*Продажи \(Closer\) → Клиент Синтетический 4 Спасибо за ответ/u, "адресат и текст на строку");
-  assert.deepEqual([...rows.matchAll(/<a[^>]*href="([^"]+)"/gu)].map((link) => link[1]), ["/ai-agents/sales?tab=drafts", "/ai-agents/director?tab=drafts", "/ai-agents/curator-my?tab=drafts", "/ai-agents/sales?tab=drafts"], "строка ведёт в «На одобрение» своего агента");
-  // 13 ждут, 4 показаны: «Продаж» осталось 7 − 2, у «Директора» и «Куратора Малайзии» по 3 − 1; больше всего — первым, ссылки ведут в очереди.
-  const more = moreOf(on);
-  assert.equal(textOf(more), "Ещё 9 черновиков: Продажи (Closer) · 5 Директор / Аналитик · 2 Куратор Малайзия · 2");
-  assert.deepEqual([...more.matchAll(/<a[^>]*href="([^"]+)"/gu)].map((link) => link[1]), ["/ai-agents/sales?tab=drafts", "/ai-agents/director?tab=drafts", "/ai-agents/curator-my?tab=drafts"]);
-  assert.match(more, /<a[^>]*class="[^"]*\bmin-h-11\b/u, "ссылка «Ещё» — цель не меньше 44 px");
-  assert.match(textOf(moreOf(hub({ ...F.PENDING, total: 5 }))), /^Ещё 1 черновик:/u, "слово по числу: 1");
-  assert.match(textOf(moreOf(hub({ ...F.PENDING, total: 6 }))), /^Ещё 2 черновика:/u, "слово по числу: 2");
-  // Остаток есть, а назвать его по агентам нечем: одно слово без двоеточия и ссылок.
-  const unnamed = moreOf(hub(F.PENDING, NO_QUEUE_LEFT));
-  assert.equal(textOf(unnamed), "Ещё 9 черновиков");
-  assert.doesNotMatch(unnamed, /<a /u);
-  // Числа нет или показано всё: строки «Ещё» нет.
-  assert.equal(moreOf(hub({ ...F.PENDING, total: null })), null, "числа нет — «Ещё» не придумываем");
-  assert.equal(moreOf(hub({ ...F.PENDING, total: 4 })), null, "всё показано");
-  // Черновиков нет или чтение не удалось.
-  for (const pending of [null, { drafts: [], total: 0, partial: false }]) {
-    const none = hub(pending);
-    assert.doesNotMatch(none, /data-testid="v3-aia-pending"|Ждут решения/u, "блока нет");
-    assert.doesNotMatch(none, /v3-aia-pending-partial/u);
-  }
-  const partial = hub({ drafts: [], total: null, partial: true });
-  assert.match(partial, /data-testid="v3-aia-pending-partial"[^>]*>Черновики не загрузились — список «Ждут решения» может быть неполным\./u);
-  assert.doesNotMatch(partial, /data-testid="v3-aia-pending">/u);
-});
-
-test("главная зовёт `readAiAgentsPending` с вошедшим сотрудником и `{ limit: 4 }`; список агентов недоступен — этого чтения нет; браузеру уходят только id, агент, текст и адресат", async () => {
-  const { hubPage, hubElement } = await views();
-  globalThis.__pendingCalls = [];
-  await hubPage(world(ADMIN, "next"));
-  assert.equal(globalThis.__pendingCalls.length, 1, "одно чтение на страницу");
-  const [actor, options] = globalThis.__pendingCalls[0];
-  assert.deepEqual(actor, ADMIN, "от имени вошедшего сотрудника");
-  assert.deepEqual(options, { limit: 4 }, "четыре строки");
-  for (const status of ["denied", "unavailable", "not_ready", "missing"]) {
-    globalThis.__pendingCalls = [];
-    await hubPage(world(ADMIN, "next", { list: { status } }));
-    assert.deepEqual(globalThis.__pendingCalls, [], `список агентов «${status}»: черновики не читаются`);
-  }
-  const props = (await hubElement(world(ADMIN, "next"))).props;
-  assert.deepEqual(props.pending, F.PENDING);
-  assert.equal(props.pending.total, 13);
-  for (const row of props.pending.drafts) assert.deepEqual(Object.keys(row).sort(), ["agentKey", "id", "targetLabel", "text"], "в строке нет ни входящего сообщения клиента, ни причины агента");
-  const flight = JSON.stringify(props.pending);
-  for (const secret of ["sourceMessage", "reason", "failureCode", "conversationId", "studentCaseId", "leadId"]) assert.equal(flight.includes(secret), false, secret);
-});
-
-test("`pendingRowsOf`: от черновика остаются id, агент, текст (правка сотрудника — вместо исходного, до 320 знаков) и адресат; «всего ждёт» — из счётчика, не из длины списка", () => {
-  const rich = { ...F.DRAFTS_ALL.drafts[0], editedText: "Правка сотрудника", sourceMessage: { text: "Секретное сообщение клиента", at: F.NOW }, reason: "Причина агента", failureCode: "whatsapp_unavailable" };
-  const plain = { ...F.DRAFTS_ALL.drafts[1], editedText: null };
-  // Срез на границе пары суррогатов: 318 букв, смайлик (две единицы UTF-16) и хвост. По кодовым точкам смайлик остаётся целым.
-  const long = { ...F.DRAFTS_ALL.drafts[2], editedText: null, text: `${"я".repeat(318)}😀${"x".repeat(5)}` };
-  const { drafts, total } = pendingRowsOf({ drafts: [rich, plain, long], counts: { ...F.DRAFTS_ALL.counts, pending: 13 } });
-  assert.deepEqual(drafts[0], { id: rich.id, agentKey: "sales", text: "Правка сотрудника", targetLabel: rich.targetLabel });
-  assert.deepEqual(drafts[1], { id: plain.id, agentKey: "sales", text: plain.text, targetLabel: plain.targetLabel }, "короткий текст — как есть");
-  assert.equal(drafts[2].text, `${"я".repeat(318)}😀…`);
-  assert.equal(Array.from(drafts[2].text).length, AI_AGENT_PENDING_TEXT_MAX);
-  assert.equal(/[\ud800-\udfff]/u.test(drafts[2].text), false, "обрезка не оставляет половину пары суррогатов");
-  assert.equal(total, 13, "всего ждёт — счётчик чтения, строк в списке три");
-  assert.equal(pendingRowsOf({ drafts: [rich, plain, long], counts: { ...F.DRAFTS_ALL.counts, pending: 1 } }).total, 3, "счётчик не бывает меньше показанных");
-  assert.deepEqual(pendingRowsOf({ drafts: [], counts: { ...F.DRAFTS_ALL.counts, pending: 0 } }), { drafts: [], total: 0 });
-});
-
-test("настоящий `readAiAgentsPending` с подставным клиентом: наружу уходят только agentKey, id, targetLabel и text; «всего» — счётчик, не меньше показанных; любой отказ чтения — `total: null, partial: true`", async () => {
-  const { readAiAgentsPending } = await realPending();
-  const INCOMING = "ВХОДЯЩЕЕ-сообщение-клиента";
-  const REASON = "ПРИЧИНА-агента";
-  // Сырые строки так, как их отдаёт RPC: со входящим сообщением клиента, причиной агента, кодом отказа, идентификаторами дела и разговора.
-  const raw = (count, pending) => ({
-    drafts: F.DRAFTS_ALL.drafts.slice(0, count).map((draft, index) => ({ ...draft, sourceMessage: { text: `${INCOMING}-${index}`, at: F.NOW }, reason: `${REASON}-${index}`, failureCode: "whatsapp_unavailable", studentCaseId: `case-${index}`, leadId: `lead-${index}` })),
-    counts: { ...F.DRAFTS_ALL.counts, pending },
-  });
-  const run = async (next) => {
-    globalThis.__pendingRpc = { calls: [], next };
-    const out = await readAiAgentsPending(ADMIN, { limit: 4 });
-    return { out, calls: globalThis.__pendingRpc.calls };
-  };
-  // Четыре строки из тринадцати.
-  const four = raw(4, 13);
-  assert.ok(Object.keys(four.drafts[0]).includes("sourceMessage") && Object.keys(four.drafts[0]).includes("reason"), "в сыром ответе лишние поля есть");
-  const ok = await run({ data: four, error: null });
-  assert.deepEqual(ok.calls, [{ schema: "platform", name: "ai_agents_drafts_list_v1", args: { p_organization_id: ADMIN.organizationId, p_key: null, p_status: "pending", p_limit: 4 } }], "одно чтение: все агенты, только ждущие, четыре строки, от имени сотрудника");
-  assert.deepEqual(Object.keys(ok.out).sort(), ["drafts", "partial", "total"]);
-  assert.equal(ok.out.drafts.length, 4);
-  for (const row of ok.out.drafts) assert.deepEqual(Object.keys(row).sort(), ["agentKey", "id", "targetLabel", "text"], "в строке ничего лишнего");
-  assert.deepEqual(ok.out.drafts.map((row) => row.id), four.drafts.map((draft) => draft.id));
-  assert.equal(ok.out.total, 13);
-  assert.equal(ok.out.partial, false);
-  const flat = JSON.stringify(ok.out);
-  for (const leak of [INCOMING, REASON, "sourceMessage", "reason", "failureCode", "conversationId", "studentCaseId", "leadId", "case-0", "lead-0", "editedText", "runId", "channel", "expiresAt", "createdAt", "decidedByName"]) assert.equal(flat.includes(leak), false, `наружу не уходит «${leak}»`);
-  // Правка сотрудника — вместо исходного текста; длинный текст обрезан по кодовым точкам.
-  const edited = raw(2, 2);
-  edited.drafts[0] = { ...edited.drafts[0], editedText: "Правка сотрудника" };
-  edited.drafts[1] = { ...edited.drafts[1], text: `${"я".repeat(318)}😀${"x".repeat(5)}` };
-  const trimmed = (await run({ data: edited, error: null })).out.drafts;
-  assert.equal(trimmed[0].text, "Правка сотрудника");
-  assert.equal(trimmed[1].text, `${"я".repeat(318)}😀…`);
-  // Всего: счётчик чтения, но не меньше показанных (счётчик отстал); пусто — 0 без выдуманного.
-  assert.equal((await run({ data: raw(4, 2), error: null })).out.total, 4, "max(счётчик, показано)");
-  assert.equal((await run({ data: raw(4, 4), error: null })).out.total, 4);
-  assert.deepEqual((await run({ data: raw(0, 0), error: null })).out, { drafts: [], total: 0, partial: false });
-  // Любой отказ чтения — слово о неполном списке и никакого числа: ответ с ошибкой базы, «нет доступа», «функции нет», кривая форма, исключение клиента.
-  const failed = { drafts: [], total: null, partial: true };
-  for (const [name, next] of [
-    ["ошибка базы", { data: null, error: { code: "XX000", message: "boom" } }],
-    ["нет доступа", { data: null, error: { code: "42501", message: "ai_agent_forbidden" } }],
-    ["функции нет (миграция не применена)", { data: null, error: { code: "PGRST202", message: "Could not find the function platform.ai_agents_drafts_list_v1" } }],
-    ["кривая форма ответа", { data: { drafts: "не список" }, error: null }],
-    ["клиент бросил исключение", new Error("сеть")],
-  ]) assert.deepEqual((await run(next)).out, failed, name);
-});
-
-test("хаб: «Правила» — только настоящему администратору (не сотруднику и не просмотру роли); Директору «Поручить» — только администратору; без ключа Claude «Поручить» нет ни у кого", async () => {
-  const { nextHub } = await views();
-  const hub = (list, configured = true, preview = false) => strip(nextHub(F.available(list), configured, preview));
-  const staffList = { ...F.LIST, isAdmin: false, canManage: false };
-  const admin = hub(F.LIST);
-  for (const key of ["curator-eu", "curator-ae", "curator-tr"]) assert.match(admin, new RegExp(`data-testid="v3-aia-rules-${key}"`, "u"), `администратору — «Правила» у ${key}`);
-  assert.match(admin, /data-testid="v3-aia-ask-director"/u, "Директору поручает администратор");
-  const staff = hub(staffList);
-  assert.doesNotMatch(staff, /data-testid="v3-aia-rules-/u, "сотруднику «Правила» не предлагаются");
-  assert.doesNotMatch(staff, /data-testid="v3-aia-ask-director"/u, "Директору сотрудник не поручает");
-  assert.match(staff, /data-testid="v3-aia-ask-sales"/u, "остальным агентам — поручает");
-  assert.match(staff, /data-testid="v3-aia-card-director"/u, "карточка Директора на месте");
-  const preview = hub(F.LIST, true, true);
-  assert.doesNotMatch(preview, /data-testid="v3-aia-rules-|data-testid="v3-aia-ask-/u, "в просмотре роли ни «Правил», ни «Поручить»");
-  for (const [label, list, previewing] of [["администратор", F.LIST, false], ["сотрудник", staffList, false], ["просмотр роли", F.LIST, true]]) {
-    assert.doesNotMatch(hub(list, false, previewing), /data-testid="v3-aia-ask-/u, `ключ Claude не задан (${label}): «Поручить» нет ни у кого`);
-  }
-});
-
-test("карточка агента в хабе: «Авто: вкл» словом у того, кто пишет сам, и слово итога последнего запуска («3 ч назад · Готово», ошибка — красным); у агента без правил времени и итога нет", async () => {
-  const { nextHub } = await views();
-  const hub = strip(nextHub(F.available(F.LIST), true, false));
-  assert.match(cardOf(hub, "sales"), /<span class="v3-chip t-caption" data-tone="warn" data-size="sm" title="Агент сам пишет клиентам и студентам без одобрения">Авто: вкл<\/span>/u, "чип со словом и подсказкой, тон только подкрепляет");
-  assert.equal((hub.match(/Авто: вкл/gu) ?? []).length, 1, "«Авто: вкл» — только у «Продаж» (autoSend); у остальных его нет, «Авто: выкл» не рисуется");
-  // Чип — только у ВКЛЮЧЁННОГО агента с «Авто»: выключенный ничего никому не пишет, даже если «Авто» когда-то включили; у второго включённого с «Авто» чип есть.
-  const offAuto = strip(nextHub(F.available(F.listVariant({ sales: { enabled: false } })), true, false));
-  assert.doesNotMatch(cardOf(offAuto, "sales"), /Авто: вкл/u, "выключенный агент с «Авто» — без чипа");
-  assert.match(cardOf(offAuto, "sales"), /Выключен/u, "состояние — словом «Выключен»");
-  assert.equal((offAuto.match(/Авто: вкл/gu) ?? []).length, 0);
-  assert.equal((strip(nextHub(F.available(F.LIST_OFF), true, false)).match(/Авто: вкл/gu) ?? []).length, 0, "все выключены — чипа нет нигде, хотя у «Продаж» «Авто» включён");
-  const twoAuto = strip(nextHub(F.available(F.listVariant({ director: { autoSend: true } })), true, false));
-  assert.match(cardOf(twoAuto, "director"), /Авто: вкл/u);
-  assert.match(cardOf(twoAuto, "sales"), /Авто: вкл/u);
-  assert.equal((strip(nextHub(F.available(F.listVariant({ sales: { autoSend: false } })), true, false)).match(/Авто: вкл/gu) ?? []).length, 0, "«Авто» выключен — чипа нет");
-  assert.match(textOf(cardOf(hub, "director")), /Последний запуск: 3 ч назад · Готово/u, "время и итог словами; «Последний запуск» — для читалки");
-  assert.match(cardOf(hub, "director"), /<span class="sr-only">Последний запуск: <\/span>3 ч назад/u);
-  assert.match(cardOf(hub, "curator-cn"), /3 ч назад · <span class="font-medium text-danger">Ошибка<\/span>/u, "ошибка — словом, красным");
-  for (const key of ["curator-eu", "curator-ae", "curator-tr"]) assert.doesNotMatch(cardOf(hub, key), /v3-aia-last-|назад|не запускался/u, `${key}: правил нет — нет и «когда работал»`);
-  // Ссылки карточки — цели 44 px. «N черновиков ждут решения» берёт их в зазоре над собой и в поле под собой (отрицательные поля равны `gap-2` и `p-3`
-  // тела карточки), поэтому карточка выше на 8 px, а не на 28.
-  for (const testid of ["v3-aia-drafts-sales", "v3-aia-ask-sales", "v3-aia-rules-curator-eu"]) assert.match(anchorOf(hub, testid), /\bmin-h-11\b/u, `${testid}: цель не ниже 44 px`);
-  assert.match(anchorOf(hub, "v3-aia-drafts-sales"), /-mb-3 -mt-2 inline-flex min-h-11/u);
-  assert.match(cardOf(hub, "sales"), /<span class="grid flex-1 content-start gap-2 p-3">/u, "поля ссылки равны зазору и полю тела карточки");
-  const never = strip(nextHub(F.available(F.listVariant({ "curator-my": { stats: { lastRunAt: null, lastRunStatus: null } } })), true, false));
-  assert.match(textOf(cardOf(never, "curator-my")), /ещё не запускался/u);
-  assert.doesNotMatch(cardOf(never, "curator-my"), /text-danger|text-warn/u);
-});
-
-test("`aiAgentLastRun`: время и слово итога из тех же подписей, что у «Истории работы»; красное слово — только ошибка, жёлтое — «нужно внимание» и лимит", () => {
-  const NOW = F.NOW;
-  const at = (status) => aiAgentLastRun({ lastRunAt: new Date(Date.parse(NOW) - 200 * 60_000).toISOString(), lastRunStatus: status }, NOW);
-  assert.deepEqual(at("completed"), { when: "3 ч назад", result: "Готово", tone: "ok" });
-  assert.deepEqual(at("failed"), { when: "3 ч назад", result: "Ошибка", tone: "danger" });
-  assert.deepEqual(at("running"), { when: "3 ч назад", result: "Работает", tone: "info" });
-  assert.deepEqual(at("budget_reached"), { when: "3 ч назад", result: "Остановлен по лимиту", tone: "warn" });
-  assert.deepEqual(at("needs_attention"), { when: "3 ч назад", result: "Нужно внимание", tone: "warn" });
-  assert.deepEqual(at("interrupted"), { when: "3 ч назад", result: "Прерван", tone: "neutral" });
-  assert.deepEqual(at(null), { when: "3 ч назад", result: null, tone: "neutral" }, "итога нет — только время");
-  assert.deepEqual(aiAgentLastRun({ lastRunAt: null, lastRunStatus: null }, NOW), { when: "ещё не запускался", result: null, tone: "neutral" });
-});
-
-test("полоса «Сейчас» говорит правду: «на связи» — при ключе Claude и готовом к запуску включённом агенте, «в работе» — пока идёт запуск; иначе «не подключены», «выключены» или «ждут настройки»; Директор без ссылки не администратору", async () => {
-  const { nextHub, hubPage } = await views();
-  const hub = (list, configured = true) => strip(nextHub(F.available(list), configured, false));
-  const strip_ = (markup) => textOf(markup.match(/<section[^>]*data-testid="v3-aia-now"[\s\S]*?<\/section>/u)[0]);
-  const idle = hub(F.LIST);
-  assert.match(idle, /data-testid="v3-aia-now" data-mode="idle"/u);
-  assert.match(strip_(idle), /^ИИ-агенты · на связи Сегодня 24 запуска, сейчас никто не занят За 7 дней Запусков 64 Без ошибок 78% Расход 17,90 \$$/u, "«Без ошибок» — общая `successShare`: (64 − 14) / 64");
-  assert.doesNotMatch(idle, /aria-label="Кто работает"/u, "никто не работает — списка нет");
-  const working = hub(F.LIST_RUNNING);
-  assert.match(working, /data-mode="working"/u);
-  assert.match(strip_(working), /^ИИ-агенты · в работе Выполняют 2 поручения прямо сейчас Директор \/ Аналитик Продажи \(Closer\) /u);
-  assert.deepEqual([...working.match(/<ul[^>]*aria-label="Кто работает">([\s\S]*?)<\/ul>/u)[1].matchAll(/<a[^>]*href="([^"]+)"/gu)].map((link) => link[1]), ["/ai-agents/director?tab=runs", "/ai-agents/sales?tab=runs"], "администратор открывает «Историю работы» обоих");
-  for (const link of working.match(/<ul[^>]*aria-label="Кто работает">([\s\S]*?)<\/ul>/u)[1].match(/<a [^>]*>/gu)) assert.match(link, /\bmin-h-11\b/u, "ссылка в полосе — цель 44 px");
-  assert.match(working, /<ul class="-mb-3 -mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 t-meta" aria-label="Кто работает">/u, "ряд занимает зазор над собой и поле полосы под собой; имена без ссылок встают по центру ряда");
-  // Не администратор: «История работы» Директора ему закрыта — имя без ссылки; остальные ссылки остаются.
-  const staffWorking = strip(await hubPage(world(STAFF, "next", { list: F.available({ ...F.LIST_RUNNING, isAdmin: false, canManage: false }) })));
-  const who = staffWorking.match(/<ul[^>]*aria-label="Кто работает">([\s\S]*?)<\/ul>/u)[1];
-  assert.deepEqual([...who.matchAll(/<a[^>]*href="([^"]+)"/gu)].map((link) => link[1]), ["/ai-agents/sales?tab=runs"], "ссылка только у «Продаж»");
-  assert.match(textOf(who), /^Директор \/ Аналитик Продажи \(Closer\)$/u, "Директор назван, но не ссылкой");
-  assert.doesNotMatch(who, /director/u);
-  // Нет ключа Claude: ни «на связи», ни «в работе», ни списка «Кто работает», даже если запуски числятся идущими.
-  const noKey = hub(F.LIST_RUNNING, false);
-  assert.match(noKey, /data-mode="key"/u);
-  assert.match(strip_(noKey), /^ИИ-агенты · не подключены Запуски недоступны: не задан ключ Claude /u);
-  assert.doesNotMatch(strip_(noKey), /на связи|в работе|прямо сейчас/u);
-  assert.doesNotMatch(noKey, /aria-label="Кто работает"/u);
-  assert.doesNotMatch(noKey, /data-testid="v3-aia-key-missing"/u, "о ключе говорит только полоса (25.11.2026)");
-  // Ни один агент не включён.
-  const off = hub(F.LIST_OFF);
-  assert.match(off, /data-mode="off"/u);
-  assert.match(strip_(off), /^ИИ-агенты · выключены Ни один агент не включён /u);
-  assert.doesNotMatch(strip_(off), /на связи|в работе/u);
-  // Включённые агенты есть, но ни один не готов к запуску: не синхронизирован, либо синхронизация не удалась и рабочей настройки нет — не «на связи».
-  const ENABLED = ["director", "sales", "curator-cn", "curator-my"];
-  const NOT_SYNCED = { sync: F.sync({ status: "never", claudeAgentId: null, agentVersion: null, environmentId: null, vaultId: null, configHash: null }) };
-  const unsynced = hub(F.LIST_UNSYNCED);
-  assert.match(unsynced, /data-mode="setup"/u);
-  assert.match(strip_(unsynced), /^ИИ-агенты · ждут настройки Включённые агенты не готовы: нужна синхронизация с Claude /u);
-  assert.doesNotMatch(strip_(unsynced), /на связи|в работе/u);
-  assert.doesNotMatch(unsynced, /aria-label="Кто работает"/u);
-  const failedNoSetup = F.listVariant(Object.fromEntries(ENABLED.map((key) => [key, { sync: F.sync({ status: "error", error: "сбой сети", claudeAgentId: null, agentVersion: null, environmentId: null, vaultId: null }) }])));
-  assert.match(hub(failedNoSetup), /data-mode="setup"/u, "синхронизация не удалась и рабочей настройки нет — не готов");
-  // Хоть один включённый готов — «на связи»; ошибка синхронизации при сохранённой рабочей настройке — тоже готов (как `aiAgentIsRunnable`).
-  const oneReady = hub(F.listVariant(Object.fromEntries(ENABLED.map((key) => [key, key === "curator-my" ? {} : NOT_SYNCED]))));
-  assert.match(oneReady, /data-mode="idle"/u);
-  assert.match(strip_(oneReady), /^ИИ-агенты · на связи /u);
-  assert.match(hub(F.listVariant(Object.fromEntries(ENABLED.map((key) => [key, { sync: F.sync({ status: "error", error: "сбой сети" }) }])))), /data-mode="idle"/u, "ошибка синхронизации при рабочей прежней настройке — готов");
-  // Готов только включённый: синхронизированный, но выключенный агент не в счёт. Идущий запуск — «в работе», даже когда новых принять некому.
-  assert.match(hub(F.listVariant(Object.fromEntries(ENABLED.map((key) => [key, key === "curator-my" ? { enabled: false } : NOT_SYNCED])))), /data-mode="setup"/u, "curator-my синхронизирован, но выключен");
-  assert.match(hub(F.listVariant(Object.fromEntries(ENABLED.map((key) => [key, key === "sales" ? { ...NOT_SYNCED, stats: { runsRunning: 1 } } : NOT_SYNCED])))), /data-mode="working"/u);
-  // Доля без ошибок — общая `successShare`, а не своя копия: пока запусков нет, число — «—».
-  assert.match(strip_(hub({ ...F.LIST, summary: { ...F.LIST.summary, runs7d: 0 } })), /Без ошибок — /u);
-});
-
-test("хаб: заголовки групп на виду (не `sr-only`), группа из одного агента — одна колонка рядом с такой же, длинная — на всю ширину; сетка 2 / 3 / 5 колонок, та же в заготовке загрузки", async () => {
-  const { nextHub } = await views();
-  const hub = strip(nextHub(F.available(F.LIST), true, false));
-  for (const [group, label] of [["sales", "Продажи"], ["analytics", "Аналитика"], ["curators", "Кураторы"]]) {
-    const heading = hub.match(new RegExp(`<h3 id="aia-group-${group}" class="([^"]*)">${label}</h3>`, "u"));
-    assert.ok(heading, `заголовок «${label}» на месте`);
-    assert.doesNotMatch(heading[1], /sr-only/u, `заголовок «${label}» виден глазами, а не только читалке`);
-  }
-  assert.match(hub, /<section aria-labelledby="aia-group-sales" data-testid="v3-aia-group-sales" class="grid content-start gap-2">/u, "«Продажи» — одна колонка");
-  assert.match(hub, /<section aria-labelledby="aia-group-analytics" data-testid="v3-aia-group-analytics" class="grid content-start gap-2">/u, "«Аналитика» — одна колонка рядом с «Продажами»");
-  assert.match(hub, /<section aria-labelledby="aia-group-curators" data-testid="v3-aia-group-curators" class="col-span-full grid gap-2">/u, "«Кураторы» — на всю ширину");
-  const COLUMNS = "grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-5";
-  assert.equal(hub.split(COLUMNS).length - 1, 2, "внешняя сетка и сетка кураторов — одни колонки: карточки везде одной ширины");
-  assert.doesNotMatch(hub, /@3xl:grid-cols-3 @5xl:grid-cols-4/u, "четыре колонки оставляли на ноутбуке последнюю карточку одну в ряду");
-  const loading = read("src/app/(staff)/ai-agents/loading.tsx");
-  for (const column of COLUMNS.split(" ")) assert.ok(loading.includes(column), `заготовка загрузки — та же сетка (${column})`);
-  assert.doesNotMatch(loading, /@4xl:grid-cols-4/u, "четырёх плиток в заготовке больше нет");
-});
-
-test("кольцо фокуса в тёмной полосе «Сейчас» белое: общее графитовое было 1,09:1 на её фоне, нужно не меньше 3:1", () => {
-  const css = read("src/app/(staff)/ai-agents.css");
-  const staff = read("src/app/(staff)/staff.css");
-  const channel = (hex) => { const value = parseInt(hex.slice(1), 16); return [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((part) => { const c = part / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); };
-  const luminance = (hex) => { const [r, g, b] = channel(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const contrast = (a, b) => { const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (light + 0.05) / (dark + 0.05); };
-  const ink = css.match(/--aia-hero-ink: (#[0-9a-f]{6});/u)[1];
-  const hero = css.match(/\.v3-world \.v3-aia-hero \{[\s\S]*?\n\}/u)[0];
-  const base = [...hero.matchAll(/#[0-9a-f]{6}\b/gu)].map((match) => match[0]).at(-1);
-  const generalRing = staff.match(/\.v3-world\[data-surface="staff"\] \{\n {2}--bg: #f3f1ec;[\s\S]*?--focus-ring: (#[0-9a-f]{6});/u)[1];
-  assert.equal(base, "#17181c", "основа полосы — графит");
-  assert.equal(generalRing, "#202020", "общее кольцо staff CRM — графитовое");
-  assert.ok(contrast(generalRing, base) < 1.2, `общее кольцо ${generalRing} на графите полосы невидимо (${contrast(generalRing, base).toFixed(2)}:1)`);
-  assert.match(css, /\.v3-world \.v3-aia-hero :focus-visible \{\n {2}outline-color: var\(--aia-hero-ink\);\n\}/u, "внутри полосы кольцо — цвет её текста");
-  assert.ok(contrast(ink, base) >= 3, `белое кольцо на графите: ${contrast(ink, base).toFixed(1)}:1`);
-});
 
 test("«Обзор» и «История работы» после #1451: «За 7 дней» — числа над графиками; «идёт»; «Итог будет, когда агент закончит» и «Без итога»", async () => {
   const { nextPage } = await views();
@@ -599,22 +1067,21 @@ test("«Обзор» и «История работы» после #1451: «За
   assert.doesNotMatch(textOf(rows[1]), /—/u, "неизвестное время не рисуется прочерком");
 });
 
-test("маскоты — декоративные картинки: пустое `alt` и `aria-hidden` (сами или предком) на хабе, в шапке страницы агента, в пустом и закрытом чате", async () => {
+
+test("маскоты — декоративные картинки: пустое `alt` и `aria-hidden` (сами или предком) в шапке страницы агента; на хабе и в чате их нет (решение владельца)", async () => {
   const { nextHub, nextPage } = await views();
-  const hub = imagesOf(strip(nextHub(F.available(F.LIST), true, false)));
-  assert.equal(hub.length, 7, "по маскоту на каждого из семи агентов");
+  assert.deepEqual(imagesOf(strip(nextHub(F.available(F.LIST), true, false))), [], "хаб v2 без маскотов");
   const overview = imagesOf(strip(nextPage(F.bodyProps("overview"))));
   const chat = imagesOf(strip(nextPage(F.bodyProps("command"))));
   const emptyChat = imagesOf(strip(nextPage(F.bodyProps("command", { resume: { runId: null, sendAuthority: false, run: null }, conversations: [] }))));
   const locked = imagesOf(strip(nextPage(F.bodyProps("command", { detail: F.detail("curator-eu", { hasInstructionsOverride: false, enabled: false }), resume: { runId: null, sendAuthority: false, run: null } }))));
-  assert.ok(overview.length >= 1 && chat.length >= 1, "маскот в шапке каждой вкладки");
-  assert.ok(emptyChat.length >= 2 && locked.length >= 2, "в пустом и закрытом чате ещё и крупный");
-  for (const [name, images] of [["хаб", hub], ["обзор", overview], ["чат", chat], ["пустой чат", emptyChat], ["закрытый чат", locked]]) {
-    for (const image of images) assert.deepEqual(image, { alt: "", hidden: true }, `${name}: маскот декоративен`);
-  }
+  assert.ok(overview.length >= 1, "маскот в шапке вкладок «Страницы агента»");
+  // Чат на весь экран (холст «Чат C v2»): вместо маскота — плитка агента со значком, картинок нет ни в разговоре, ни в пустом и закрытом чате.
+  for (const [name, images] of [["чат", chat], ["пустой чат", emptyChat], ["закрытый чат", locked]]) assert.deepEqual(images, [], `${name}: без маскотов`);
+  for (const image of overview) assert.deepEqual(image, { alt: "", hidden: true }, "обзор: маскот декоративен");
   // Шапка с маскотом не уходит «?» на отдельную строку: ряд не переносится, название сужается само; на телефоне маскот 32 px.
   const header = strip(nextPage(F.bodyProps("overview")));
-  assert.match(header, /<div class="flex min-w-0 items-center gap-x-2 gap-y-1 flex-nowrap"><a aria-label="Все ИИ-агенты"[^>]*sm:hidden"[^>]*>[\s\S]*?<\/a><img [^>]*class="v3-aia-mascot shrink-0 object-contain size-8 sm:size-10"[^>]*\/><h1 class="t-page-title text-fg min-w-0">/u);
+  assert.match(header, /<div class="flex min-w-0 items-center gap-x-2 gap-y-1 flex-nowrap"><a aria-label="ИИ-агенты"[^>]*sm:hidden"[^>]*>[\s\S]*?<\/a><img [^>]*class="v3-aia-mascot shrink-0 object-contain size-8 sm:size-10"[^>]*\/><h1 class="t-page-title text-fg min-w-0">/u);
 });
 
 /* ------------------------------------------------------------------ условия запуска: те же, что у прежнего AgentBody */
@@ -659,8 +1126,9 @@ test("шапка страницы агента: «?» с ролью, «Вклю�
   assert.equal((page.match(/role="switch"/gu) ?? []).length, 2, "ровно два переключателя: «Включён» и «Авто»");
   assert.match(page, /data-testid="v3-aia-switch-enabled"/u);
   assert.match(page, /data-testid="v3-aia-switch-auto"/u);
-  for (const [label, tab] of [["Чат", null], ["Обзор", "overview"], ["История работы", "runs"], ["На одобрение", "drafts"], ["Правила агента", "instructions"], ["Настройки", "settings"]]) {
-    const href = tab ? `/ai-agents/director?tab=${tab}` : "/ai-agents/director";
+  // «Чат» — явным `?tab=command`: адрес без вкладки у агента, которому нельзя дать задачу, открывает «Обзор» (владелец 27.11.2026).
+  for (const [label, tab] of [["Чат", "command"], ["Обзор", "overview"], ["История работы", "runs"], ["На одобрение", "drafts"], ["Правила агента", "instructions"], ["Настройки", "settings"]]) {
+    const href = `/ai-agents/director?tab=${tab}`;
     assert.match(page, new RegExp(`<a[^>]*href="${href.replace(/[?]/gu, "\\?")}"[^>]*>(?:<svg[\\s\\S]*?</svg>)?(?:<span[^>]*>)?${label}`, "u"), label);
   }
   assert.match(page, /aria-current="page"[^>]*>(?:<svg[\s\S]*?<\/svg>)?(?:<span[^>]*>)?Обзор/u, "вкладка со значком раздела (13.11.2026)");
@@ -674,7 +1142,8 @@ test("шапка страницы агента: «?» с ролью, «Вклю�
   assert.match(page, /data-testid="v3-aia-head"[\s\S]*data-testid="v3-aia-head-row"[\s\S]*data-aia-card-tabs=""[\s\S]*data-testid="v3-aia-tabs"/u);
   assert.match(page, /class="[^"]*min-w-0 overflow-hidden rounded-card border border-border bg-surface sm:contents"[^>]*data-testid="v3-aia-head"/u);
   assert.match(read("src/components/staff/ai-agents-next/NextAgentTabs.tsx"), /max-sm:border-0 max-sm:bg-transparent/u);
-  assert.match(page, /href="\/ai-agents"[^>]*>[\s\S]*Все ИИ-агенты/u, "возврат к списку");
+  assert.match(page, /<a[^>]*href="\/ai-agents"[^>]*><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg> ИИ-агенты<\/a>/u, "возврат на старт называется как страница, куда ведёт: «← ИИ-агенты»");
+  assert.doesNotMatch(page, /Все ИИ-агенты/u, "«Все ИИ-агенты» обещало список, а открывался старт");
   // Не администратор видит состояние словом, а не переключатели.
   const staff = strip(nextPage(F.bodyProps("overview", { canEdit: false })));
   assert.equal((staff.match(/role="switch"/gu) ?? []).length, 0);
@@ -690,9 +1159,10 @@ test("предупреждения остаются на виду во всех 
     const html = strip(nextPage(F.bodyProps(tab, { runtimeConfigured: false })));
     assert.equal((html.match(/Ключ Claude API не задан/gu) ?? []).length, 1, `${tab}: фраза о ключе один раз`);
   }
-  // В чате на телефоне плашки скрыты (staff.css): причина в пустом чате остаётся только там.
-  const chat = strip(nextPage(F.bodyProps("command", { runtimeConfigured: false })));
-  assert.match(chat, /<p class="[^"]*md:hidden">Ключ Claude API не задан в CRM — его добавляет администратор\.<\/p>/u);
+  // В чате на весь экран плашка стоит над лентой на любой ширине: пустой чат ту же причину не повторяет.
+  const chat = strip(nextPage(F.bodyProps("command", { runtimeConfigured: false, resume: { runId: null, sendAuthority: false, run: null } })));
+  assert.match(chat, /data-testid="v3-aia-chat-window"[\s\S]*data-testid="v3-aia-key-missing"[\s\S]*Писать агенту пока нельзя/u);
+  assert.doesNotMatch(chat, /Ключ Claude API не задан в CRM — его добавляет администратор\./u, "причина сказана плашкой — второй раз не повторяется");
   const preview = strip(nextPage(F.bodyProps("overview", { preview: true, canEdit: false })));
   assert.match(preview, /Вы смотрите раздел глазами роли/u);
   const failed = F.bodyProps("overview", { detail: F.detail("director", { sync: F.sync({ status: "error", error: "сбой сети" }) }) });
@@ -948,7 +1418,7 @@ test("Wazzup (только чтение): черновик с `receive_only` в 
 test("рамка страницы агента — `PageShell` набора со слотом `back`; ключевые утилиты переключателя запертого вида в наборе", async () => {
   const { nextPage } = await views();
   const page = strip(nextPage(F.bodyProps("overview")));
-  assert.match(page, /<main data-testid="v3-ai-agent-page" class="mx-auto w-full px-4 py-8 sm:px-6 max-w-\[1240px\]"><a[^>]*href="\/ai-agents"[^>]*>[\s\S]*Все ИИ-агенты<\/a><div data-slot="page-header"/u, "возврат стоит над шапкой в той же рамке, что хаб");
+  assert.match(page, /<main data-testid="v3-ai-agent-page" class="mx-auto w-full px-4 py-8 sm:px-6 max-w-\[1240px\]"><a[^>]*href="\/ai-agents"[^>]*>[\s\S]*ИИ-агенты<\/a><div data-slot="page-header"/u, "возврат стоит над шапкой в той же рамке, что хаб");
   assert.match(read("src/components/staff/ai-agents-next/NextAgentPage.tsx"), /<PageShell[\s\S]*?back=\{<NextBackLink phone="arrow" \/>\}/u, "на телефоне возврат стрелкой перед маскотом");
   assert.match(read("src/components/staff/ai-agents-next/NextAgentUnavailable.tsx"), /<PageShell[^>]*back=\{<NextBackLink \/>\}/u);
   assert.doesNotMatch(read("src/components/staff/ai-agents-next/NextAgentPage.tsx") + read("src/components/staff/ai-agents-next/NextAgentUnavailable.tsx"), /<main\b/u, "своей рамки <main> у страниц нет");
@@ -956,16 +1426,46 @@ test("рамка страницы агента — `PageShell` набора со
   for (const cls of ["aria-disabled:cursor-not-allowed", "aria-disabled:border-border", "aria-disabled:bg-surface-2", "aria-disabled:data-checked:bg-fg-3"]) assert.ok(sw.includes(cls), `переключатель с aria-disabled выглядит запертым: ${cls}`);
 });
 
-test("«Чат»: прежний `CommandWorkspace` без изменений в рамке набора; шапка в одну строку с «?», переключателями и «На весь экран»", async () => {
+test("«Чат» на весь экран (холст «Чат C v2»): панель «← ИИ-агенты», агент, «Новый чат», разговоры по дням; шапка с названием и «⋯», фон Эви, черновики в ответе", async () => {
   const { nextPage } = await views();
-  const chat = strip(nextPage(F.bodyProps("command")));
-  assert.match(chat, /data-aia-workspace=""/u);
-  assert.match(chat, /data-testid="v3-aia-chat-header"/u);
-  assert.match(chat, /aria-label="Все ИИ-агенты"/u);
-  assert.match(chat, /data-aia-chat=""/u, "обёртка, на которую опираются правила staff.css");
+  const agents = [
+    { key: "director", title: "Директор / Аналитик", glyph: { kind: "trend" }, status: { word: "Готово", tone: "neutral", icon: "check" }, href: "/ai-agents/director" },
+    { key: "sales", title: "Продажи (Closer)", glyph: { kind: "chat" }, status: { word: "Работает", tone: "working", icon: "bars" }, href: "/ai-agents/sales" },
+  ];
+  const chat = strip(nextPage(F.bodyProps("command", { chat: { agents, drafts: F.RUN_DETAIL.drafts } })));
+  assert.match(chat, /<main data-testid="v3-ai-agent-page" data-aia-full=""/u, "рамка на весь экран: оболочка прячет меню (staff.css)");
+  assert.match(chat, /<nav aria-label="Разговоры с агентом"[^>]*data-testid="v3-aia-sidebar"/u);
+  assert.match(chat, /data-testid="v3-aia-chat-back" href="\/ai-agents"/u, "«← ИИ-агенты» — на хаб");
+  assert.match(chat, /data-testid="v3-aia-agent-switch"/u, "агентов роли больше одного — меню агентов");
+  assert.match(chat, /data-testid="v3-aia-new"/u);
+  assert.match(chat, /<h2[^>]*>Сегодня<\/h2>/u, "свои разговоры по дням");
+  assert.match(chat, /class="v3-evi-bg /u, "окно чата — на фоне Эви");
   assert.equal((chat.match(/<h1/gu) ?? []).length, 1);
-  assert.match(chat, /data-testid="v3-aia-conversations"/u);
+  assert.match(chat, /<h1 class="min-w-0 truncate t-page-title text-fg" data-testid="v3-aia-chat-title">Подготовь недельный отчёт за прошлую неделю<\/h1>/u, "h1 — название разговора (первое сообщение)");
+  assert.match(chat, /aria-label="Ещё" data-testid="v3-aia-more"/u);
   assert.match(chat, /data-testid="v3-aia-send"/u);
+  assert.match(chat, /<ul aria-label="Черновики ответов"[\s\S]*data-testid="v3-aia-draft"[\s\S]*Клиент Синтетический 1[\s\S]*Одобрить и отправить/u, "черновик разговора — в ответе агента");
+  assert.doesNotMatch(chat, /role="switch"|data-testid="v3-aia-tabs"|v3-aia-focus-toggle|<img/u, "без шапки страницы агента, кнопки «На весь экран» и маскотов");
+  // Результат решения («Отправлено», «Отклонён») — «живая» строка, куда уходит фокус, пока кнопки исчезают: не <body>.
+  const sentDraft = { ...F.RUN_DETAIL.drafts[0], status: "sent", sentAt: F.RUN_DETAIL.drafts[0].createdAt, decidedByName: "Менеджер Синтетический" };
+  const sentChat = strip(nextPage(F.bodyProps("command", { chat: { agents, drafts: [sentDraft] } })));
+  assert.match(sentChat, /<p tabindex="-1" role="status" class="[^"]*text-ok" data-testid="v3-aia-draft-sent">/u, "«Отправлено» — role=status, принимает фокус программно");
+  const discarded = strip(nextPage(F.bodyProps("command", { chat: { agents, drafts: [{ ...sentDraft, status: "discarded", sentAt: null }] } })));
+  assert.match(discarded, /<p tabindex="-1" role="status" class="[^"]*" data-testid="v3-aia-draft-state">/u, "состояние отклонённого — тоже");
+  const draftSource = read("src/components/staff/ai-agents-next/NextChatDraft.tsx");
+  assert.match(draftSource, /regain\.current = Boolean\(card\.current\?\.contains\(document\.activeElement\)\);/u, "фокус запоминается, только если он был в карточке");
+  assert.match(draftSource, /result\.current \?\? card\.current\?\.querySelector<HTMLElement>\('\[data-testid="v3-aia-approve"\]'\)/u, "результат — на строку, отказ — снова на «Одобрить и отправить»");
+  assert.doesNotMatch(draftSource, /next\.focus|nextElementSibling/u, "следующий черновик фокус сам не получает: второе «Enter» не отправило бы его без чтения");
+  // Агент роли один — меню нет, остаётся строка с агентом.
+  const single = strip(nextPage(F.bodyProps("command", { chat: { agents: agents.slice(0, 1), drafts: [] } })));
+  assert.doesNotMatch(single, /data-testid="v3-aia-agent-switch"/u);
+  assert.match(single, /data-testid="v3-aia-agent-current"/u);
+  // Новый чат: шапка без названия, h1 — имя агента, его роль одним предложением, примеры поручений.
+  const fresh = strip(nextPage(F.bodyProps("command", { resume: { runId: null, sendAuthority: false, run: null }, chat: { agents, drafts: [] } })));
+  assert.equal((fresh.match(/<h1/gu) ?? []).length, 1);
+  assert.match(fresh, /data-testid="v3-aia-intro"[\s\S]*<h1 class="t-page-title text-fg">Директор \/ Аналитик<\/h1>/u);
+  assert.match(fresh, /data-testid="v3-aia-starters"/u);
+  assert.match(fresh, /aria-current="true"[^>]*data-testid="v3-aia-new"/u, "«Новый чат» отмечен");
 });
 
 /* ------------------------------------------------------------------ переключатели и права */
@@ -1022,7 +1522,7 @@ function clientGraph(entry) {
 
 test("клиентский граф нового вида «ИИ-агентов» не содержит каталог текстов агентов (он остаётся на сервере)", () => {
   const graph = clientGraph("src/components/staff/ai-agents-next/NextAgentsLazy.tsx");
-  for (const file of ["NextAgentsHub.tsx", "NextAgentTab.tsx", "NextRules.tsx", "NextSettings.tsx", "agent-gate.ts"]) assert.ok(graph.has(`src/components/staff/ai-agents-next/${file}`), `обход графа дошёл до ${file}`);
+  for (const file of ["NextHub.tsx", "NextHubComposer.tsx", "NextAgentTab.tsx", "NextRules.tsx", "NextSettings.tsx", "agent-gate.ts"]) assert.ok(graph.has(`src/components/staff/ai-agents-next/${file}`), `обход графа дошёл до ${file}`);
   assert.ok(graph.size > 40, `граф разобран (${graph.size} файлов)`);
   const leaked = [...graph].filter((file) => file.startsWith("src/content/ai-agents/") || file.includes("next-defaults"));
   assert.deepEqual(leaked, [], "каталог текстов (30 КБ gzip) уходил бы в публичный /_next/static: страница отдаёт новому виду только нужное вкладке");
@@ -1102,6 +1602,9 @@ test("исходники: каждый файл нового вида ≤150 с�
     assert.doesNotMatch(text, /from "\.\.\//u, `${file}: прежние компоненты — по @/-адресу`);
     assert.doesNotMatch(text, /\bopacity-\d|\/\d{2}\b(?=[ "`])/u, `${file}: без прозрачности текста и фонов`);
     assert.doesNotMatch(text, /<button\b|<input\b|<select\b|<textarea\b/u, `${file}: формы и кнопки — примитивы набора, не сырые теги`);
+    // Шкала раздела — 12/14/16/20/24/28 px (`text-xs`/`text-sm`/`text-base`/`text-xl`, роли `t-*`): без 13, 15, 17, 18 px; без разрядки.
+    assert.doesNotMatch(text, /\btext-\[[\d.]+(?:px|rem)\]|\btext-lg\b/u, `${file}: кегль не со шкалы раздела`);
+    assert.doesNotMatch(text, /\btracking-\[|\bindent-\[/u, `${file}: разрядки у текста нет`);
   }
   // Прежний каталог содержит только файлы (его читает прежний тест на сырой HTML) — новые виджеты лежат рядом.
   for (const entry of readdirSync(root("src/components/staff/ai-agents"), { withFileTypes: true })) assert.equal(entry.isFile(), true, entry.name);
@@ -1118,4 +1621,35 @@ test("исходники: каждый файл нового вида ≤150 с�
   for (const name of ["NextAgentsView", "NextAgentPage", "NextAgentUnavailable"]) assert.match(lazy, new RegExp(`import\\("\\./${name}"\\)\\.then\\(\\(module\\) => module\\.${name}\\)`, "u"));
   assert.doesNotMatch(agentPage, /<AgentBody|<AgentChatShell|<AgentSwitches/u, "прежней разметки в странице нет");
   assert.match(agentPage, /const canEdit = actor\.systemRole === "admin" && !preview;/u, "менять может только настоящий администратор вне просмотра роли");
+});
+
+test("фокус (ревью 30.11): курсор в поле старта и пустого чата — только с мышью или тачпадом; «Остановить» с клавиатуры возвращает его в поле; тихие ссылки остаются перед полем", async () => {
+  const { nextHub } = await views();
+  const pointer = read("src/components/staff/ai-agents-next/pointer.ts");
+  assert.match(pointer, /window\.matchMedia\("\(pointer: fine\)"\)\.matches/u);
+  const composer = read("src/components/staff/ai-agents-next/NextHubComposer.tsx");
+  assert.match(composer, /if \(opened\.current\) return;\s*opened\.current = true;\s*if \(!disabled && pick\?\.ready && hasFinePointer\(\)\) field\.current\?\.focus\(\{ preventScroll: true \}\);/u, "старт: один раз, поле доступно, мышь есть");
+  assert.doesNotMatch(composer, /autoFocus/u, "атрибут autofocus не нужен: он сработал бы и на телефоне");
+  // Порядок Tab: тихие ссылки сверху, пилюля, плитки — раньше поля в разметке (курсор в поле ничего не отнимает).
+  const hub = strip(nextHub(F.available(F.LIST), true, false, NOW_VIEW));
+  assert.ok(["v3-aia-all", "v3-aia-week-link", "v3-aia-gemini", "v3-aia-pending", "v3-aia-picks", "v3-aia-hub-input"].map((id) => hub.indexOf(`data-testid="${id}"`)).every((at, index, all) => at > (all[index - 1] ?? -1)), "ссылки → пилюля → плитки → поле");
+  const workspace = read("src/components/staff/ai-agents/CommandWorkspace.tsx");
+  assert.match(workspace, /focus: canRun && resume\.runId === null && hasFinePointer\(\),/u, "пустой чат, куда можно писать: курсор в поле; открытый разговор — нет");
+  const field = read("src/components/staff/ai-agents/AgentComposer.tsx");
+  assert.match(field, /if \(wasWorking\.current && !working && keepFocus\.current\) \{\s*keepFocus\.current = false;\s*textareaRef\.current\?\.focus\(\{ preventScroll: true \}\);/u, "кончил работать — курсор в поле");
+  assert.match(field, /onFocus=\{\(event\) => \{ keepFocus\.current = working && event\.currentTarget\.matches\(":focus-visible"\); \}\}/u, "запоминаем только фокус с клавиатуры: мышью и пальцем его не отнимаем");
+  assert.match(field, /onBlur=\{\(\) => \{ if \(working\) keepFocus\.current = false; \}\}/u, "ушёл с кнопки, пока агент работал, — не возвращаем");
+});
+
+test("«Чат»: агенту, которому сейчас нельзя дать задачу, адрес без `?tab=` открывает «Обзор»; явный «Чат» — запертый чат с причиной (владелец 27.11.2026)", async () => {
+  const { agentPage } = await views();
+  const noKey = world(ADMIN, "next", { configured: false });
+  for (const search of [{}, { new: "1" }]) {
+    await assert.rejects(agentPage(noKey, "director", search), /^Error: NEXT_REDIRECT:\/ai-agents\/director\?tab=overview$/u, `${JSON.stringify(search)}: на «Обзор»`);
+  }
+  const explicit = strip(await agentPage(noKey, "director", { tab: "command" }));
+  assert.match(explicit, /data-aia-full=""[\s\S]*Писать агенту пока нельзя/u, "явный «Чат» — запертый чат со словами причины");
+  assert.match(strip(await agentPage(noKey, "director", { run: "11111111-1111-4111-8111-000000000001" })), /data-aia-full=""/u, "разговор по ссылке `?run=` открывается в чате");
+  // Просмотр роли считается как сама роль: агент роли готов — чат (запертый словами «в просмотре роли»), а не «Обзор».
+  assert.match(strip(await agentPage(world(PREVIEW, "next"), "sales", {})), /data-aia-full=""[\s\S]*В просмотре роли писать агенту нельзя\./u);
 });

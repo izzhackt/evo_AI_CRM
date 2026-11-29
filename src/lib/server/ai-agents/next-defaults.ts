@@ -19,7 +19,10 @@ export function nextAgentDefaults(key: AiAgentKey, tab: AiAgentTab): NextAgentDe
   };
 }
 
-/** Хаб: есть ли у каждого агента инструкция по умолчанию. */
-export function nextAgentsHasDefault(): NextAgentsHasDefault {
-  return Object.fromEntries(AI_AGENT_KEYS.map((key) => [key, AI_AGENT_DEFAULTS[key].hasInstructions])) as NextAgentsHasDefault;
+/**
+ * Хаб: есть ли инструкция по умолчанию у агентов `keys` (без списка — у всех). Хабу роли отдают только её агентов
+ * (`aiAgentKeysFor`): булево про чужого агента в браузер не уходит.
+ */
+export function nextAgentsHasDefault(keys: readonly AiAgentKey[] = AI_AGENT_KEYS): NextAgentsHasDefault {
+  return Object.fromEntries(keys.map((key) => [key, AI_AGENT_DEFAULTS[key].hasInstructions])) as NextAgentsHasDefault;
 }

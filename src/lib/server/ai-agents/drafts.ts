@@ -4,12 +4,15 @@ import {
   AI_AGENT_LIMITS,
   AI_AGENT_RUNTIME_RPC,
   AI_AGENT_STAFF_RPC,
+  isAiAgentKey,
   type AiAgentDraftDecisionResult,
   type AiAgentDraftStatus,
   AI_AGENT_DRAFT_STATUSES,
 } from "../../ai-agents/contract.ts";
 import { isStaffPreview } from "../../platform-access.ts";
-import { callRpc, failureHas, isRecord, resolveDeps, stringOrNull, UUID_PATTERN, type AiAgentsRuntimeDeps, type AiAgentsStaffContext } from "./deps.ts";
+import {
+  callRpc, failureHas, isRecord, resolveDeps, staffContextAllows, stringOrNull, UUID_PATTERN, type AiAgentsRuntimeDeps, type AiAgentsStaffContext,
+} from "./deps.ts";
 import { aiAgentSendStepId, sendAiAgentWhatsAppDraft, type AiAgentWhatsAppSendDependencies, type AiAgentWhatsAppSendInput, type AiAgentWhatsAppSendResult } from "./whatsapp-send.ts";
 
 /*
@@ -54,7 +57,23 @@ export async function decideAiAgentDraftImpl(
   const deps = resolveDeps(overrides);
   const organizationId = ctx.actor.organizationId;
 
-  // 1. Решение — RPC сотрудника: право, срок и состояние проверяет база.
+  // 1. Правило ролей (агенты роли в контексте): чей черновик — по его записи в базе. Чтения сотрудника по id черновика нет, а
+  //    решение уже меняет запись, поэтому агента черновика читает рантайм и до решения: агент не роли — отказ, не прочиталось —
+  //    решения нет (неизвестно, чей черновик). Наружу из этого чтения ничего не уходит.
+  if (ctx.agentKeys) {
+    const owner = await callRpc(await deps.serviceClient(), AI_AGENT_RUNTIME_RPC.draftGet, {
+      p_organization_id: organizationId,
+      p_draft_id: input.draftId,
+    });
+    if (!owner.ok) {
+      deps.log({ op: "draft_owner", status: "error", code: owner.code });
+      return bad("unavailable", "Не удалось сохранить решение. Повторите позже");
+    }
+    const agentKey = isRecord(owner.data) ? owner.data.agentKey : null;
+    if (!isAiAgentKey(agentKey) || !staffContextAllows(ctx, agentKey)) return bad("forbidden", "Нет права решать по сообщениям ИИ-агентов");
+  }
+
+  // 2. Решение — RPC сотрудника: право, срок и состояние проверяет база.
   const decided = await callRpc(ctx.staffClient, AI_AGENT_STAFF_RPC.draftDecide, {
     p_organization_id: organizationId,
     p_draft_id: input.draftId,
@@ -75,7 +94,7 @@ export async function decideAiAgentDraftImpl(
   const channel = result.channel;
   const approver = stringOrNull(result.approverMembershipId) ?? ctx.actor.membershipId;
 
-  // 2. Одобренное уходит сразу.
+  // 3. Одобренное уходит сразу.
   if (channel === "portal") {
     const sent = await callRpc(await deps.serviceClient(), AI_AGENT_RUNTIME_RPC.portalSend, {
       p_organization_id: organizationId,

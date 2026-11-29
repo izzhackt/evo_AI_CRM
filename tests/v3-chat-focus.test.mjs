@@ -1,6 +1,7 @@
-// «ИИ-агенты → Поручить» на всю рабочую область и «На весь экран» (решение владельца 26.10.2026):
-// чистые правила режима (запоминание, Esc, маршрут), исходники рамки и оболочки, а в настоящем Chromium —
-// оболочка CRM с кнопкой, как на странице: серверная разметка гидратируется, меню прячется и возвращается.
+// «ИИ-агенты → Чат» на весь экран (решение владельца 26.10.2026; с 27.11.2026 — всегда, как у ChatGPT, холст «Чат C v2»):
+// чистые правила прежнего режима (запоминание, Esc, маршрут), исходники рамки и оболочки, а в настоящем Chromium —
+// оболочка CRM с рамкой чата и настоящим правилом staff.css: меню, строка логотипа и панель вкладок спрятаны уже в
+// серверной разметке (до скриптов), а экраны без рамки чата остаются с меню.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/v3-chat-focus.test.mjs
 import assert from "node:assert/strict";
@@ -201,30 +202,30 @@ test("исходники: меню только скрывается, кнопк
   assert.match(lib, /try \{\s*return typeof window === "undefined" \? null : window\.localStorage;\s*\} catch/u, "доступ к хранилищу обёрнут в try/catch");
 });
 
-test("исходники: «Поручить» — рамка без потолка 1240 px и без второй шапки, остальные вкладки прежние", () => {
-  const chat = read("src/components/staff/ai-agents-next/NextChatShell.tsx");
-  assert.doesNotMatch(chat, /max-w-\[1240px\]|mx-auto/u, "рабочая область на всю ширину колонки");
-  assert.match(chat, /<h1 className="t-page-title/u, "один h1 страницы — название агента");
-  assert.match(chat, /<ChatFocusToggle \/>/u);
-  assert.match(chat, /aria-label="Все ИИ-агенты"/u, "стрелка к списку агентов называет себя");
-  assert.match(chat, /group-data-\[chat-focus\]\/shell:px-3/u, "поля вокруг чата тоньше при «На весь экран»");
-  assert.match(chat, /md:min-h-0 md:flex-1/u, "колонка оболочки высотой в окно отдаёт странице всю высоту");
-  assert.doesNotMatch(chat, /order-last/u, "вкладки не прыгают вверх-вниз для клавиатуры: порядок Tab идёт по строкам шапки");
-  assert.match(chat, /<h1[\s\S]*\{switches\}\s*<ChatFocusToggle \/>[\s\S]*\{tabs\}/u, "в разметке вкладки последние: название, переключатели, «На весь экран», вкладки");
-  assert.match(chat, /@\[100rem\]:order-2[\s\S]*@\[100rem\]:order-1/u, "в широкой строке вкладки рисуются между названием и переключателями");
-  assert.match(chat, /@\[100rem\]:w-auto @\[100rem\]:flex-\[1_1_51rem\]/u, "вкладкам в одной строке — 51rem (816 px): шесть вкладок со значками занимают до 816 px, а строка собирается от 100rem колонки");
-  assert.match(chat, /<div className="flex min-w-0 max-w-\[25rem\] items-center gap-1">/u, "название агента с маскотом не режется: «Директор / Аналитик» с маскотом — 370 px");
+test("исходники: «Чат» — рамка на весь экран без шапки страницы; оболочка прячет своё правилом staff.css, остальные вкладки прежние", () => {
+  const chat = read("src/components/staff/ai-agents-next/NextChat.tsx");
+  assert.match(chat, /<main data-testid="v3-ai-agent-page" data-aia-full="" className="flex h-dvh min-h-0 w-full min-w-0 bg-bg">/u, "рамка чата на высоту окна несёт метку полноэкранного чата");
+  assert.match(chat, /<CommandWorkspace/u);
+  assert.doesNotMatch(chat, /ChatFocusToggle|max-w-\[1240px\]/u, "кнопки «На весь экран» и потолка ширины больше нет: чат всегда на весь экран");
+  const page = read("src/components/staff/ai-agents-next/NextAgentPage.tsx");
+  assert.match(page, /if \(chat\) return <NextChat props=\{props\} gate=\{gate\}/u, "«Чат» рисует полноэкранная рамка, а не шапка страницы агента");
+
+  const css = read("src/app/(staff)/staff.css");
+  assert.match(css, /@media \(width >= 48rem\) \{\n {2}\.v3-world\[data-surface="staff"\] \[data-testid="v3-shell"\]:has\(\[data-aia-full\]\) > \[data-shell-menu\] \{\n {4}display: none;/u, "компьютер: боковое меню спрятано, пока на экране рамка чата");
+  assert.match(css, /\.v3-world\[data-surface="staff"\]:has\(\[data-aia-full\]\) \{\n {4}--shell-top: 0px;\n {4}--shell-tabbar: 0px;/u, "телефон: высоты строки логотипа и панели вкладок — ноль");
+  assert.match(css, /:has\(\[data-aia-full\]\) > :is\(\[data-testid="v3-shell-topbar"\], \[data-testid="v3-shell-tabbar"\]\) \{\n {4}display: none;/u, "телефон: строка логотипа и панель вкладок спрятаны");
+  assert.doesNotMatch(css, /data-aia-workspace|data-aia-chat/u, "правил прежней рамки «Поручить» на телефоне больше нет");
 
   const tabs = read("src/components/staff/queue/QueueViewTabs.tsx");
   // 14.11.2026: линии под рядом вкладок нет нигде — любой ряд ровно по высоте вкладки, рамка фокуса всегда внутри.
   assert.match(tabs, /<ul className="flex min-w-max items-center gap-1" data-tab-ring="inset">/u);
-  assert.match(read("src/app/(staff)/staff.css"), /\.v3-world \[data-tab-ring="inset"\] \.v3-choice:focus-visible \{\n {2}outline-offset: -2px;\n\}/u, "ряд вкладок ровно по высоте вкладки — рамка фокуса внутри, а не обрезана");
+  assert.match(css, /\.v3-world \[data-tab-ring="inset"\] \.v3-choice:focus-visible \{\n {2}outline-offset: -2px;\n\}/u, "ряд вкладок ровно по высоте вкладки — рамка фокуса внутри, а не обрезана");
 
-  const page = read("src/app/(staff)/ai-agents/[key]/page.tsx");
+  const pageSource = read("src/app/(staff)/ai-agents/[key]/page.tsx");
   // С #1327 рамку чата и шапку остальных вкладок рисует «Новый вид» (NextAgentPage), страница передаёт ему те же свойства.
-  assert.doesNotMatch(page, /<AgentChatShell|<PartShell/u);
-  assert.match(page, /<NextAgentPageLazy \{\.\.\.bodyProps\}/u);
-  assert.doesNotMatch(page, /fill=\{tab === "command"\}/u);
+  assert.doesNotMatch(pageSource, /<AgentChatShell|<PartShell/u);
+  assert.match(pageSource, /<NextAgentPageLazy \{\.\.\.bodyProps\}/u);
+  assert.doesNotMatch(pageSource, /fill=\{tab === "command"\}/u);
 
   const body = read("src/components/staff/ai-agents/AgentBody.tsx");
   assert.match(body, /\{chat \? null : <AgentTabs /u, "на «Поручить» вкладки стоят в шапке, второго ряда нет");
@@ -264,8 +265,6 @@ import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks
 import { ImageConfigContext } from "next/dist/shared/lib/image-config-context.shared-runtime";
 import { imageConfigDefault } from "next/dist/shared/lib/image-config";
 import { AppShell } from "@/components/staff/AppShell";
-import { NextChatShell } from "@/components/staff/ai-agents-next/NextChatShell";
-import { AgentTabs } from "@/components/staff/ai-agents/AgentTabs";
 
 const ACTOR = {
   authUserId: "bbbbbbbb-7777-4777-8777-000000000001", profileId: "bbbbbbbb-7777-4777-8777-000000000002",
@@ -277,16 +276,15 @@ function Page({ search, pathname }) {
   // Страница агента без ?tab= — «Чат» (вкладка по умолчанию); другие страницы — не чат.
   const agentPage = pathname.startsWith("/ai-agents/") && !pathname.slice("/ai-agents/".length).includes("/");
   const tab = agentPage ? params.get("tab") ?? "command" : null;
-  // «broken» — страница чата без рамки, как экран «агент недоступен»: адрес чата, а кнопки нет.
+  // «broken» — страница чата без рамки, как экран «агент недоступен»: адрес чата, а рамки чата нет.
   if (tab !== "command" || params.get("broken")) return <main data-testid="other-tab"><h1>Запуски</h1></main>;
+  // Рамка чата, как у \`NextChat\`: метка полноэкранного чата и выход «← ИИ-агенты» в её панели.
   return (
-    <NextChatShell
-      testId="v3-ai-agent-page" title="Директор / Аналитик" roleLine="Считает продажи и воронку"
-      tabs={<AgentTabs bare agentKey="director" title="Директор / Аналитик" tab="command" draftsPending={0} />}
-      switches={<span>Включён</span>}
-    >
-      <div data-aia-workspace="" className="flex min-h-0 flex-1"><textarea data-testid="field" /></div>
-    </NextChatShell>
+    <main data-testid="v3-ai-agent-page" data-aia-full="" className="flex h-dvh min-h-0 w-full min-w-0 bg-bg">
+      <nav aria-label="Разговоры с агентом"><a href="/ai-agents" data-testid="v3-aia-chat-back">ИИ-агенты</a></nav>
+      <h1>Директор / Аналитик</h1>
+      <textarea data-testid="field" aria-label="Поручение агенту" />
+    </main>
   );
 }
 export function App({ initial }) {
@@ -370,8 +368,12 @@ function browserKit() {
     }
     const { render } = createRequire(import.meta.url)(join(dir, "ssr.cjs"));
     const clientJs = readFileSync(join(dir, "client.js"), "utf8");
-    // Правила staff.css, на которые опирается раскладка: виден ли пункт, что скрыто на телефоне.
-    const css = `.hidden{display:none}@media (width >= 48rem){.md\\:hidden{display:none}.md\\:flex{display:flex}}@media (width < 48rem){.max-md\\:hidden{display:none}}`;
+    // Утилиты, на которые опирается раскладка (виден ли пункт, что скрыто на телефоне), и настоящее правило staff.css
+    // для полноэкранного чата — блок от его комментария до фона Эви.
+    const staffCss = readFileSync(root("src/app/(staff)/staff.css"), "utf8");
+    const fullChat = staffCss.slice(staffCss.indexOf("@media (width >= 48rem) {\n  .v3-world[data-surface=\"staff\"] [data-testid=\"v3-shell\"]:has([data-aia-full])"), staffCss.indexOf("/*\n * Фон чата с агентом «как у Эви»"));
+    if (!fullChat.includes("data-aia-full")) throw new Error("правило полноэкранного чата не найдено в staff.css");
+    const css = `.hidden{display:none}@media (width >= 48rem){.md\\:hidden{display:none}.md\\:flex{display:flex}}@media (width < 48rem){.max-md\\:hidden{display:none}}${fullChat}`;
     const html = new Map();
     // Ленивые куски нового вида («?» — `HelpTip`) подгружаются асинхронно: первая отдача рисует заглушку в границе Suspense, и такая
     // разметка не гидратируется без ошибки React #419. Сборка Next отдаёт уже загруженные куски; здесь рендерим, пока две отдачи
@@ -419,82 +421,47 @@ function browserKit() {
   return browserKitPromise;
 }
 const COMMAND = "/ai-agents/director";
-const menuShown = (page) => page.evaluate(() => getComputedStyle(document.querySelector("[data-shell-menu]")).display !== "none");
+const shown = (page, selector) => page.evaluate((css) => { const element = document.querySelector(css); return Boolean(element) && getComputedStyle(element).display !== "none"; }, selector);
+const menuShown = (page) => shown(page, "[data-shell-menu]");
 
-test("браузер: серверная разметка с меню, кнопка прячет его и возвращает, выбор переживает перезагрузку", async (t) => {
+test("браузер: чат на весь экран уже в серверной разметке — меню спрятано до скриптов, без мигания и без кнопки", async (t) => {
   const kit = await browserKit();
   if (kit.skip) return t.skip(kit.skip);
   const { page, context } = await kit.open(COMMAND);
   try {
     const server = kit.html.get(COMMAND);
-    assert.match(server, /data-shell-menu/u);
-    assert.match(server, /md:flex/u, "до выбора разметка сервера — с меню");
-    assert.doesNotMatch(server, /md:hidden[^"]*"[^>]*data-shell-menu|data-chat-focus/u);
-    assert.doesNotMatch(server, /aria-pressed/u, "кнопка без aria-pressed: состояние говорит её имя");
+    assert.match(server, /data-shell-menu/u, "меню остаётся в разметке: уведомления и их опрос не пропадают");
+    assert.match(server, /data-aia-full=""/u);
+    assert.doesNotMatch(server, /v3-aia-focus-toggle|data-chat-focus/u, "кнопки «На весь экран» больше нет — режим включён всегда");
     assert.deepEqual(await page.evaluate(() => window.__errors), [], "гидратация без ошибок");
-    const toggle = page.locator("[data-testid=v3-aia-focus-toggle]");
-    assert.equal(await menuShown(page), true);
-    assert.equal((await toggle.innerText()).trim(), "На весь экран");
-    // Размер цели — классы кнопки очереди (`min-h-11` = 44 px); живой размер на настоящих стилях меряет снимок раскладки.
-    assert.match(server, /<button[^>]*class="[^"]*\bmin-h-11\b[^"]*"[^>]*data-testid="v3-aia-focus-toggle"|<button[^>]*data-testid="v3-aia-focus-toggle"[^>]*class="[^"]*\bmin-h-11\b/u);
-
-    await toggle.click();
-    assert.equal(await menuShown(page), false, "меню спрятано");
-    assert.equal(await toggle.getAttribute("aria-pressed"), null);
-    assert.equal((await toggle.innerText()).trim(), "Свернуть");
-    assert.equal(await page.evaluate(() => document.querySelector("[data-testid=v3-shell]").hasAttribute("data-chat-focus")), true);
-    assert.equal(await page.evaluate((key) => localStorage.getItem(key), CHAT_FOCUS_STORAGE_KEY), "1");
-
-    // Esc в поле ввода не сворачивает; вне поля — сворачивает и забывает выбор.
-    await page.click("[data-testid=field]");
-    await page.keyboard.press("Escape");
-    assert.equal(await menuShown(page), false, "Esc в поле принадлежит полю");
-    await page.evaluate(() => document.activeElement?.blur());
-    await page.keyboard.press("Escape");
-    assert.equal(await menuShown(page), true);
-    assert.equal((await toggle.innerText()).trim(), "На весь экран");
-    assert.equal(await page.evaluate((key) => localStorage.getItem(key), CHAT_FOCUS_STORAGE_KEY), null);
-
-    // С клавиатуры: Enter и Пробел.
-    await toggle.focus();
-    await page.keyboard.press("Enter");
-    assert.equal(await menuShown(page), false);
-    await page.keyboard.press("Space");
-    assert.equal(await menuShown(page), true);
-    assert.deepEqual(await page.evaluate(() => window.__errors), []);
+    assert.equal(await menuShown(page), false, "боковое меню спрятано");
+    assert.equal(await shown(page, "[data-testid=v3-aia-chat-back]"), true, "выход — «← ИИ-агенты» в панели чата");
+    // Без скриптов (только серверная разметка и CSS) меню тоже спрятано: при загрузке оно не мигает.
+    const bare = await context.newPage();
+    await bare.route("**/client.js", (route) => route.abort());
+    await bare.goto(page.url());
+    assert.equal(await menuShown(bare), false, "серверная разметка без скриптов — уже без меню");
+    await bare.close();
   } finally { await context.close(); }
 });
 
-test("браузер: запомненный выбор применяется после гидратации; другие вкладки и страницы без кнопки возвращают меню", async (t) => {
+test("браузер: другие вкладки, страницы и экран без рамки чата — с меню; вернулись в чат — снова на весь экран", async (t) => {
   const kit = await browserKit();
   if (kit.skip) return t.skip(kit.skip);
-  const { page, context } = await kit.open(COMMAND, { stored: "1" });
+  const { page, context } = await kit.open(COMMAND);
   try {
-    // Сервер ничего не знает о выборе: разметка с меню, и гидратация с ней согласна.
-    assert.equal(await page.evaluate(() => window.__errors.length), 0, "серверная и первая клиентская отрисовка совпали");
-    await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-shell-menu]")).display === "none");
-    assert.equal((await page.locator("[data-testid=v3-aia-focus-toggle]").innerText()).trim(), "Свернуть");
-
-    // «Запуски» — меню на месте, кнопки нет; выбор помнится и возвращается вместе с «Поручить».
     await page.evaluate(() => window.__go("/ai-agents/director?tab=runs"));
     await page.waitForSelector("[data-testid=other-tab]");
-    assert.equal(await menuShown(page), true, "вкладка «Запуски» — с меню");
-    assert.equal(await page.locator("[data-testid=v3-aia-focus-toggle]").count(), 0);
-    assert.equal(await page.evaluate((key) => localStorage.getItem(key), CHAT_FOCUS_STORAGE_KEY), "1", "выбор не потерян");
-    await page.evaluate(() => window.__go("/ai-agents/director?tab=command"));
-    await page.waitForSelector("[data-testid=v3-aia-focus-toggle]");
-    assert.equal(await menuShown(page), false, "вернулись в «Чат» по старой ссылке ?tab=command — снова на весь экран");
-    // Адреса чата после отправки и «Нового разговора» — без `?tab=`: режим не выключается посреди разговора.
-    for (const path of ["/ai-agents/director?run=33333333-3333-4333-8333-333333333333", "/ai-agents/director?new=1", "/ai-agents/director"]) {
+    assert.equal(await menuShown(page), true, "вкладка «История работы» — с меню");
+    for (const path of ["/ai-agents/director?tab=command", "/ai-agents/director?run=33333333-3333-4333-8333-333333333333", "/ai-agents/director?new=1", "/ai-agents/director"]) {
       await page.evaluate((to) => window.__go(to), path);
-      await page.waitForSelector("[data-testid=v3-aia-focus-toggle]");
-      assert.equal(await menuShown(page), false, `${path} — по-прежнему на весь экран`);
+      await page.waitForSelector("[data-aia-full]");
+      assert.equal(await menuShown(page), false, `${path} — на весь экран`);
     }
-
-    // Адрес чата, но кнопки на экране нет (агент недоступен, не найден): выбор не оставляет сотрудника без меню.
+    // Адрес чата, а рамки чата нет (агент недоступен, не найден): меню на месте — сотрудник не остаётся без выхода.
     await page.evaluate(() => window.__go("/ai-agents/director?tab=command&broken=1"));
     await page.waitForSelector("[data-testid=other-tab]");
-    assert.equal(await menuShown(page), true, "без кнопки меню не прячется");
+    assert.equal(await menuShown(page), true, "без рамки чата меню не прячется");
     await page.evaluate(() => window.__go("/tasks"));
     await page.waitForSelector("[data-testid=other-tab]");
     assert.equal(await menuShown(page), true);
@@ -502,14 +469,19 @@ test("браузер: запомненный выбор применяется �
   } finally { await context.close(); }
 });
 
-test("браузер: на телефоне кнопки нет и оболочка прежняя", async (t) => {
+test("браузер: на телефоне чат без строки логотипа и панели вкладок; без рамки чата оболочка прежняя", async (t) => {
   const kit = await browserKit();
   if (kit.skip) return t.skip(kit.skip);
-  const { page, context } = await kit.open(COMMAND, { stored: "1", viewport: { width: 390, height: 844 } });
+  const { page, context } = await kit.open(COMMAND, { viewport: { width: 390, height: 844 } });
   try {
-    assert.equal(await page.locator("[data-testid=v3-aia-focus-toggle]").isVisible(), false, "кнопка скрыта на телефоне");
-    assert.equal(await page.locator("[data-testid=v3-shell-tabbar]").isVisible(), true, "нижняя панель вкладок на месте");
-    assert.equal(await menuShown(page), false, "меню телефона — лист «Ещё», закрыт, как и без режима");
+    assert.equal(await shown(page, "[data-testid=v3-shell-topbar]"), false, "строки с логотипом нет");
+    assert.equal(await shown(page, "[data-testid=v3-shell-tabbar]"), false, "панели вкладок нет");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".v3-world")).getPropertyValue("--shell-tabbar").trim()), "0px", "отступ под панель вкладок — ноль");
+    assert.equal(await menuShown(page), false, "меню телефона — лист «Ещё», закрыт");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    await page.evaluate(() => window.__go("/ai-agents/director?tab=runs"));
+    await page.waitForSelector("[data-testid=other-tab]");
+    assert.equal(await shown(page, "[data-testid=v3-shell-topbar]"), true, "другая вкладка — строка с логотипом на месте");
+    assert.equal(await shown(page, "[data-testid=v3-shell-tabbar]"), true, "и панель вкладок");
   } finally { await context.close(); }
 });

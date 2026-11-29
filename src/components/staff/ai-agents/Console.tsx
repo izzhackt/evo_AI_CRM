@@ -3,8 +3,13 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
-import { NextAgentMascot } from "@/components/staff/ai-agents-next/NextAgentMascot";
-import type { AiAgentKey, AiAgentRunRow, AiAgentRunStatus, AiAgentUiEvent } from "@/lib/ai-agents/contract";
+import type { HubGlyph } from "@/components/staff/ai-agents-next/hub-model";
+import { NextChatIntro } from "@/components/staff/ai-agents-next/NextChatIntro";
+import { NextChatStarters } from "@/components/staff/ai-agents-next/NextChatStarters";
+import { NextChatStep } from "@/components/staff/ai-agents-next/NextChatStep";
+import { NextChatThread } from "@/components/staff/ai-agents-next/NextChatThread";
+import { cn } from "@/lib/utils";
+import type { AiAgentDraftRow, AiAgentKey, AiAgentRunRow, AiAgentRunStatus, AiAgentUiEvent } from "@/lib/ai-agents/contract";
 import {
   followUpAiAgentRunAction,
   interruptAiAgentRunAction,
@@ -17,8 +22,6 @@ import {
   aiAgentsErrorCopy,
   answerRunMeta,
   buildChatItems,
-  elapsedClock,
-  lowerFirst,
   runningToolWord,
   type AiAgentConsoleRestore,
   type AiAgentConversationRow,
@@ -28,43 +31,17 @@ import {
 } from "@/lib/v3/ai-agents-view";
 
 import { AgentComposer } from "./AgentComposer";
-import { ChatTimeline } from "./ChatTimeline";
 
 const MAX_CHARS = 8000;
 const CLOSED = new Set<AiAgentRunStatus>(["completed", "failed", "budget_reached", "interrupted", "needs_attention"]);
+const FALLBACK_GLYPH: HubGlyph = { kind: "chat" };
+const NO_DRAFTS: readonly AiAgentDraftRow[] = [];
 
 /**
- * Живая строка хода работы под хроникой: «Сейчас: ищет клиента» или «Думает…»
- * и время с последнего сообщения сотрудника, раз в секунду. Сама она не
- * «живой регион» (иначе читалка зачитывала бы секунды) — о ходе вслух говорит
- * общая строка `announce` у `Console`. Время считается только в браузере:
- * в серверной разметке его нет, чтобы разметка не расходилась при гидратации.
- */
-function ProgressRow({ agentKey, word, since }: Readonly<{ agentKey: string; word: string | null; since: () => number }>) {
-  const [elapsed, setElapsed] = useState<number | null>(null);
-  // Начало работы читается на каждом тике у свежей `since`: у разговора, открытого посреди продолжения,
-  // последнее сообщение сотрудника становится известно только после первого опроса, а не при монтировании.
-  const sinceRef = useRef(since);
-  useEffect(() => { sinceRef.current = since; });
-  useEffect(() => {
-    const tick = () => setElapsed(Math.max(0, Date.now() - sinceRef.current()));
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return (
-    <p className="mt-4 flex items-center gap-2 t-meta text-fg-3" data-testid="v3-aia-progress">
-      {/* Маскот агента покачивается, пока агент работает (12.11.2026); без маскота — прежняя точка. */}
-      <NextAgentMascot agentKey={agentKey} size="md" working />
-      <span data-testid="v3-aia-working">{word ? `Сейчас: ${lowerFirst(word)}` : "Думает…"}</span>
-      {elapsed !== null ? <span className="tabular-nums">· {elapsedClock(elapsed)}</span> : null}
-    </p>
-  );
-}
-
-/**
- * Чат с агентом (вкладка «Поручить», контракт §D.4, п. 2): хроника на столе,
- * живая строка хода работы и поле поручения внизу. Сообщение сотрудника
+ * Чат с агентом (вкладка «Чат», контракт §D.4, п. 2; вид — холст «Чат C v2», 28.11.2026): лента на фоне Эви, одна тихая
+ * строка хода работы и поле поручения внизу; пустой чат — плитка и имя агента, его роль, поле по центру и примеры.
+ * Черновики ответов клиентам, привязанные к запуску, стоят прямо в ответе агента; когда опрос видит у запуска новые
+ * черновики, чат просит страницу перечитать их (`onDraftsChanged`). Сообщение сотрудника
  * создаёт сессию Claude (или продолжает прежнюю), вкладка опрашивает события
  * раз в `pollIntervalMs`, пока она видна и работа идёт; опрос один за раз, при
  * потере связи тихо повторяется («Нет связи, повторяю…»). Хроника не копируется
@@ -99,6 +76,12 @@ export function Console({
   autoFocus,
   onStarted,
   onRunUpdate,
+  glyph = FALLBACK_GLYPH,
+  roleLine = "",
+  drafts = NO_DRAFTS,
+  canDecideDrafts = false,
+  now,
+  onDraftsChanged,
 }: Readonly<{
   agentKey: AiAgentKey;
   agentTitle: string;
@@ -107,7 +90,7 @@ export function Console({
   canRun: boolean;
   /** Почему писать пока нельзя (вместо поля ввода). */
   blockedNote: string | null;
-  /** Причина уже на виду плашкой над чатом (не на телефоне): тогда на компьютере она здесь не повторяется. */
+  /** Причина уже на виду плашкой над лентой (на любой ширине): здесь она не повторяется. */
   noteAbove?: boolean;
   /** Право `ai.agent.manage`: можно отправлять клиентам без черновика. */
   canDirect: boolean;
@@ -128,6 +111,18 @@ export function Console({
   onStarted?: (started: Readonly<{ runId: string; prompt: string; authority: boolean; background: boolean }>) => void;
   /** Опрос принёс свежую строку запуска. */
   onRunUpdate?: (run: AiAgentRunRow) => void;
+  /** Плитка агента: у ответов, в строке хода работы и в пустом чате. */
+  glyph?: HubGlyph;
+  /** Одно предложение о том, что агент делает (пустой чат). */
+  roleLine?: string;
+  /** Черновики разговоров сотрудника (страница отдаёт только привязанные к ним); здесь показываются черновики открытого запуска. */
+  drafts?: readonly AiAgentDraftRow[];
+  /** `ai.agent.manage` вне просмотра роли: решения по черновикам прямо в чате. */
+  canDecideDrafts?: boolean;
+  /** Часы сервера: «12 мин назад» у черновиков. */
+  now?: string;
+  /** Опрос увидел у запуска черновики, которых страница ещё не прочитала. */
+  onDraftsChanged?: () => void;
 }>) {
   const [runId, setRunId] = useState<string | null>(initialRunId);
   const [runAuthority, setRunAuthority] = useState(initialRunAuthority);
@@ -161,12 +156,12 @@ export function Console({
   const [starterTick, setStarterTick] = useState(0);
   const workSince = useRef<number | null>(null);
   const alive = useRef(true);
-  const callbacks = useRef({ onStarted, onRunUpdate });
+  const callbacks = useRef({ onStarted, onRunUpdate, onDraftsChanged });
   const headingId = useId();
   // Объявлять «агент закончил» имеет смысл только о работе, которую вкладка видела идущей.
   const sawActive = useRef(restore ? restore.working : initialRunId !== null);
 
-  useEffect(() => { callbacks.current = { onStarted, onRunUpdate }; });
+  useEffect(() => { callbacks.current = { onStarted, onRunUpdate, onDraftsChanged }; });
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; };
@@ -178,6 +173,9 @@ export function Console({
     return [...built, { id: "pending:user", at: pending.at, kind: "user", text: pending.text }];
   }, [built, pending]);
   const toolSteps = useMemo(() => items.filter((item) => item.kind === "tool").length, [items]);
+  const runDrafts = useMemo(() => (runId ? drafts.filter((draft) => draft.runId === runId) : NO_DRAFTS), [drafts, runId]);
+  const draftsSeen = useRef(runDrafts.length);
+  useEffect(() => { draftsSeen.current = Math.max(draftsSeen.current, runDrafts.length); }, [runDrafts.length]);
 
   // Текст, набранный до гидратации, лежит в DOM, но не в состоянии: «Отправить» остался бы запертым, а
   // первая же перерисовка стёрла бы набранное. Подхватываем его, пока состояние ещё не успело разойтись с полем.
@@ -234,6 +232,11 @@ export function Console({
         setStatus(poll.run.status);
         setRunRow(poll.run);
         callbacks.current.onRunUpdate?.(poll.run);
+        // Агент подготовил черновики, которых страница ещё не прочитала: просим перечитать — один раз на каждое новое число.
+        if (poll.run.draftsCount > draftsSeen.current) {
+          draftsSeen.current = poll.run.draftsCount;
+          callbacks.current.onDraftsChanged?.();
+        }
         setRunAuthority(poll.run.sendAuthority);
         setStaticIds((previous) => previous ?? new Set(buildChatItems(fresh).map((item) => item.id)));
         // Реплика, которую сотрудник только что отправил, уже на экране (`pending`): её настоящее событие встаёт
@@ -358,56 +361,46 @@ export function Console({
   const retry = canRun && !working && !sending && lastUserText && lastItem?.kind === "error" && !AI_AGENT_AMBIGUOUS_RUN_ERRORS.has(lastItem.code)
     ? () => void send(lastUserText) : undefined;
 
+  // Новый чат, куда можно писать: на компьютере имя агента, поле и примеры стоят вместе по центру (холст «Чат C v2»),
+  // на телефоне имя — по центру, примеры и поле — внизу. Поле в разметке одно и не пересоздаётся при первой реплике.
+  const fresh = empty && !locked;
+  const pickStarter = (starter: string) => { setText(starter); setStarterTick((tick) => tick + 1); };
+  const step = working ? <NextChatStep key={runId ?? "new"} glyph={glyph} agentTitle={agentTitle} word={runningToolWord(items)} since={since} /> : null;
+
   return (
-    <section aria-labelledby={headingId} className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="v3-aia-console">
+    <section
+      aria-labelledby={headingId}
+      className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col", fresh && "md:justify-center md:pb-[12vh]")}
+      data-testid="v3-aia-console"
+      data-empty={empty ? "" : undefined}
+    >
       <h2 id={headingId} className="sr-only">Чат: {agentTitle}</h2>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="v3-aia-announce">{announce}</p>
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className={cn("relative flex min-h-0 flex-col", fresh ? "flex-1 md:flex-none" : "flex-1")}>
         <div
           ref={scroller}
           onScroll={onScroll}
           tabIndex={0}
           role="region"
-          aria-label="Хроника разговора с агентом"
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+          aria-label="Переписка с агентом"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
           data-testid="v3-aia-scroller"
         >
-          <div className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col px-4 py-5 @2xl:px-6">
+          <div className={cn("mx-auto flex min-h-full w-full max-w-[45rem] flex-col px-4 md:px-6", fresh ? "py-6 md:pt-0 md:pb-8" : "pt-6 pb-5 md:pt-10 md:pb-8")}>
             {empty ? (
               <div className="my-auto py-6">
-                {locked ? (
-                  <div className="mx-auto grid max-w-[52ch] justify-items-center text-center">
-                    <NextAgentMascot agentKey={agentKey} size="lg" />
-                    <p className="mt-2 t-item text-fg">Писать агенту пока нельзя</p>
-                    <p className={`mt-1 t-body-compact text-fg-2${noteAbove ? " md:hidden" : ""}`}>{blockedNote}</p>
-                    {nextStep ? <div className="mt-4 flex justify-center">{nextStep}</div> : null}
-                  </div>
-                ) : starters.length > 0 ? (
-                  <div className="mx-auto w-full max-w-[34rem]">
-                    <div className="mb-4 flex justify-center"><NextAgentMascot agentKey={agentKey} size="lg" /></div>
-                    <p className="t-meta text-fg-3">Примеры поручений</p>
-                    <ul className="mt-2 flex flex-col gap-1.5" aria-label="Примеры поручений">
-                      {starters.map((starter) => (
-                        <li key={starter} className="flex">
-                          <button
-                            type="button"
-                            className="v3-choice flex min-h-11 w-full items-center justify-between gap-3 rounded-ctl border border-border bg-surface px-3 py-2 text-start t-body-compact text-fg hover:bg-surface-2"
-                            onClick={() => { setText(starter); setStarterTick((tick) => tick + 1); }}
-                          >
-                            <span className="min-w-0">{starter}</span>
-                            <Icon name="arrow-right" size={16} className="shrink-0 text-fg-3" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
+                <NextChatIntro
+                  glyph={glyph} agentTitle={agentTitle} roleLine={roleLine} heading={runId === null}
+                  locked={locked ? { note: noteAbove ? null : blockedNote, action: nextStep } : null}
+                />
               </div>
             ) : (
-              <ChatTimeline items={items} agentLabel={agentTitle} agentAvatar={<NextAgentMascot agentKey={agentKey} size="sm" />} runMeta={meta} allowTask={canMakeTasks} working={working} staticIds={staticIds} onRetry={retry} />
+              <NextChatThread
+                items={items} glyph={glyph} agentTitle={agentTitle} runMeta={meta} allowTask={canMakeTasks} working={working} staticIds={staticIds}
+                onRetry={retry} drafts={runDrafts} canDecide={canDecideDrafts} now={now ?? new Date(0).toISOString()} tail={step}
+              />
             )}
-            {working ? <ProgressRow key={runId ?? "new"} agentKey={agentKey} word={runningToolWord(items)} since={since} /> : null}
             {offline ? <p role="status" className="mt-3 t-meta text-warn">Нет связи, повторяю…</p> : null}
             {fatal ? <p role="alert" className="mt-3 t-body-compact text-danger">{fatal}</p> : null}
           </div>
@@ -426,32 +419,38 @@ export function Console({
       </div>
 
       {locked ? (
-        empty ? null : (
-          <div className="shrink-0 space-y-3 border-t border-border bg-surface px-4 py-3" data-testid="v3-aia-blocked">
-            <p className={`t-body-compact text-fg-2${noteAbove ? " md:hidden" : ""}`}>{blockedNote}</p>
-            {nextStep}
+        empty || (noteAbove && !nextStep) ? null : (
+          <div className="shrink-0 px-4 pb-4 md:px-6 md:pb-6" data-testid="v3-aia-blocked">
+            <div className="mx-auto grid w-full max-w-[45rem] gap-3 rounded-card border border-border bg-surface px-4 py-3">
+              {noteAbove ? null : <p className="t-body-compact text-fg-2">{blockedNote}</p>}
+              {nextStep}
+            </div>
           </div>
         )
       ) : (
-        <AgentComposer
-          fieldId={`aia-text-${agentKey}`}
-          textareaRef={input}
-          value={text}
-          onChange={setText}
-          onSend={() => void send()}
-          onStop={() => void stop()}
-          maxChars={MAX_CHARS}
-          placeholder={runId ? "Уточнение или следующий вопрос…" : "Что поручить?"}
-          working={working}
-          sending={sending}
-          hasRun={runId !== null}
-          autoSend={autoSend}
-          canDirect={canDirect}
-          direct={direct}
-          onDirectChange={setDirect}
-          runAuthority={runAuthority}
-          error={sendState.status === "failed" ? sendState.message : null}
-        />
+        <>
+          {fresh ? <NextChatStarters starters={starters} onPick={pickStarter} phone /> : null}
+          <AgentComposer
+            fieldId={`aia-text-${agentKey}`}
+            textareaRef={input}
+            value={text}
+            onChange={setText}
+            onSend={() => void send()}
+            onStop={() => void stop()}
+            maxChars={MAX_CHARS}
+            placeholder={runId ? "Что ещё поручить?" : "Что поручить?"}
+            working={working}
+            sending={sending}
+            hasRun={runId !== null}
+            autoSend={autoSend}
+            canDirect={canDirect}
+            direct={direct}
+            onDirectChange={setDirect}
+            runAuthority={runAuthority}
+            error={sendState.status === "failed" ? sendState.message : null}
+          />
+          {fresh ? <NextChatStarters starters={starters} onPick={pickStarter} /> : null}
+        </>
       )}
     </section>
   );

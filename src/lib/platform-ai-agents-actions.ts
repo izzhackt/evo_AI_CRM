@@ -14,6 +14,7 @@ import { AI_AGENT_DEFAULTS, effectiveAiAgentInstructions } from "../content/ai-a
 import { isStaffPreview, staffCanAccessRoute } from "./platform-access.ts";
 import { resolvePlatformActor, type ActivePlatformActor } from "./platform-auth";
 import { exactActionStringFields } from "./server/action-form-fields";
+import { aiAgentAllowedFor, aiAgentKeysFor } from "./server/ai-agents/agent-access.ts";
 import {
   aiAgentsRuntimeAvailability,
   decideAiAgentDraft,
@@ -47,6 +48,11 @@ import { readAiAgent } from "./v3/ai-agents-source.ts";
  * Запись — с id запроса, замороженным при повторе: на `unavailable` действие
  * возвращает тот же id, и форма повторяет им, а база отвечает прежней
  * квитанцией (как `postCaseChatMessageAction`).
+ *
+ * Каждая роль работает только со своими агентами (правило владельца
+ * 27.11.2026, `agent-access.ts`): поручение проверяется по ключу формы, а
+ * действия по id запуска или черновика — в рантайме по агенту самой записи
+ * (контекст несёт агентов роли, `sectionContext`). Чужой агент — `forbidden`.
  */
 
 const SECTION = "/ai-agents";
@@ -63,13 +69,18 @@ type Authorized =
   | Readonly<{ ok: true; actor: ActivePlatformActor; ctx: AiAgentsStaffContext }>
   | Readonly<{ ok: false; code: "forbidden" | "preview_read_only" }>;
 
+/** Контекст рантайма для действий раздела: клиент сотрудника, актор и агенты его роли — по ним рантайм отказывает чужому агенту. */
+async function sectionContext(actor: ActivePlatformActor): Promise<AiAgentsStaffContext> {
+  return { staffClient: await createSupabaseServerClient(), actor, agentKeys: aiAgentKeysFor(actor) };
+}
+
 async function authorize(): Promise<Authorized> {
   const result = await resolvePlatformActor();
   if (result.status !== "authenticated") return { ok: false, code: "forbidden" };
   const actor = result.actor;
   if (isStaffPreview(actor)) return { ok: false, code: "preview_read_only" };
   if (!staffCanAccessRoute(actor, SECTION)) return { ok: false, code: "forbidden" };
-  return { ok: true, actor, ctx: { staffClient: await createSupabaseServerClient(), actor } };
+  return { ok: true, actor, ctx: await sectionContext(actor) };
 }
 
 const failed = (code: string, requestId: string | null, extra: Partial<AiAgentsActionState> = {}): AiAgentsActionState =>
@@ -275,6 +286,8 @@ export async function startAiAgentRunAction(_previous: AiAgentsActionState, form
     }
     const access = await authorize();
     if (!access.ok) return failed(access.code, requestId);
+    // Поручают только агентам своей роли (правило владельца 27.11.2026): чужой агент — отказ до базы и Claude.
+    if (!aiAgentAllowedFor(access.actor, key)) return failed("forbidden", requestId);
     const result = await startAiAgentRun(access.ctx, { key, text, sendAuthority: authority === "1", requestId });
     if (!result.ok) return startFailed(result, requestId);
     return { status: "saved", code: null, message: null, requestId, runId: result.runId };
@@ -314,8 +327,7 @@ export async function pollAiAgentRunAction(runId: string, cursor: string | null)
     if (!isAiAgentUuid(runId) || (cursor !== null && (typeof cursor !== "string" || cursor.length > 2000))) return { ok: false, code: "invalid_input" };
     const result = await resolvePlatformActor();
     if (result.status !== "authenticated" || !staffCanAccessRoute(result.actor, SECTION)) return { ok: false, code: "forbidden" };
-    const ctx = { staffClient: await createSupabaseServerClient(), actor: result.actor };
-    const polled = await pollAiAgentRun(ctx, { runId, cursor });
+    const polled = await pollAiAgentRun(await sectionContext(result.actor), { runId, cursor });
     return polled.ok ? { ok: true, poll: polled.poll } : { ok: false, code: polled.code };
   } catch {
     return { ok: false, code: "unavailable" };
@@ -344,8 +356,7 @@ export async function loadAiAgentRunTranscriptAction(runId: string): Promise<AiA
     if (!isAiAgentUuid(runId)) return { ok: false, code: "invalid_input" };
     const result = await resolvePlatformActor();
     if (result.status !== "authenticated" || !staffCanAccessRoute(result.actor, SECTION)) return { ok: false, code: "forbidden" };
-    const ctx = { staffClient: await createSupabaseServerClient(), actor: result.actor };
-    const loaded = await loadAiAgentRunTranscript(ctx, { runId });
+    const loaded = await loadAiAgentRunTranscript(await sectionContext(result.actor), { runId });
     return loaded.ok ? { ok: true, events: loaded.events, truncated: loaded.truncated } : { ok: false, code: loaded.code };
   } catch {
     return { ok: false, code: "unavailable" };

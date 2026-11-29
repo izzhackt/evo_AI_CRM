@@ -43,7 +43,9 @@ export function NextAgentTabs({ agentKey, title, tab, draftsPending, bare = fals
           return (
             <li key={one.key}>
               <Link
-                href={aiAgentHref(agentKey, { tab: one.key })}
+                // «Чат» — явным `?tab=command`: адрес без вкладки у агента, которому сейчас нельзя дать задачу, открывает «Обзор»
+                // (владелец 27.11.2026), а вкладка должна показать запертый чат с причиной.
+                href={one.key === "command" ? `${aiAgentHref(agentKey)}?tab=command` : aiAgentHref(agentKey, { tab: one.key })}
                 scroll={false}
                 aria-current={current ? "page" : undefined}
                 // `relative` — опора для `sr-only` у числа черновиков: без неё скрытая подпись ставится от страницы, а не от

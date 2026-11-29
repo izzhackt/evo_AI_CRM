@@ -8,14 +8,15 @@ import { NextBackArrow, NextBackLink } from "./NextBackLink";
 import { NextAgentSwitches } from "./NextAgentSwitches";
 import { NextAgentTab } from "./NextAgentTab";
 import { NextAgentTabs } from "./NextAgentTabs";
-import { NextChatShell } from "./NextChatShell";
+import { NextChat } from "./NextChat";
 import { NextAgentMascot } from "./NextAgentMascot";
 import { NextAgentStatus } from "./NextAgentStatus";
 import { AgentAlert, NextApiKeyMissing, NextPreviewLine } from "./NextNotices";
 
 /**
  * Страница агента в «Новом виде»: шапка набора с «Включён» и «Авто», плашки о том, что требует внимания (ключ Claude,
- * синхронизация), шесть вкладок-ссылок `?tab=` и выбранная вкладка. «Чат» — на всю рабочую область (`NextChatShell`).
+ * синхронизация), шесть вкладок-ссылок `?tab=` и выбранная вкладка. «Чат» — на весь экран, как у ChatGPT (`NextChat`, холст
+ * «Чат C v2»): своей шапки страницы у него нет — переключатели и вкладки на «Странице агента», плашки — над лентой чата.
  * Принимает те же свойства, что `AgentBody` прежнего вида: страница читает данные один раз и передаёт их тому виду, который включён.
  * Тексты по умолчанию из каталога (`@/content/ai-agents`) приходят готовыми в `defaults`: каталога в клиентском коде нет.
  */
@@ -60,16 +61,7 @@ export function NextAgentPage(props: NextAgentPageProps) {
     </div>
   );
 
-  if (chat) {
-    return (
-      <NextChatShell testId="v3-ai-agent-page" title={detail.title} leading={mascot} roleLine={roleLine} tabs={tabs(true)} switches={switches}>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 [&>:not(:last-child)]:shrink-0" data-testid="v3-aia-agent" data-tab={tab} data-aia-chat="">
-          {alerts}
-          <div className="flex min-h-0 flex-1 flex-col">{body}</div>
-        </div>
-      </NextChatShell>
-    );
-  }
+  if (chat) return <NextChat props={props} gate={gate} alerts={preview || !runtimeConfigured || gate.syncProblem || needsSync ? alerts : null} />;
   return (
     <PageShell title={detail.title} leading={<><NextBackArrow />{mascot}</>} help={roleLine} testId="v3-ai-agent-page" back={<NextBackLink phone="arrow" />}>
       <div className="grid min-w-0 gap-4" data-testid="v3-aia-agent" data-tab={tab}>

@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 
 import { DataTable, DetailSheet, EmptyState, SectionTabs, StatusBadge, type DataTableColumn } from "@/components/kit";
 import { AI_AGENT_DRAFT_CHANNEL_LABELS, type AiAgentDraftRow, type AiAgentDraftStatus, type AiAgentKey } from "@/lib/ai-agents/contract";
-import { aiAgentHref, draftStatusWords, formatDateTimeRu, plainPreview, relativeTimeRu } from "@/lib/v3/ai-agents-view";
+import { aiAgentHref, draftStatusWords, formatDateTimeRu, plainPreview, pluralRu, relativeTimeRu } from "@/lib/v3/ai-agents-view";
 import { WAZZUP_READ_ONLY_LINE, isReceiveOnlyDraft } from "@/lib/v3/wazzup-words";
 
 import { FEW_ROWS } from "./buttons";
+import type { HubElsewhere } from "./hub-wait";
 import { NextAgentMascot } from "./NextAgentMascot";
 import { AgentAlert } from "./NextNotices";
 import { DraftCard } from "@/components/staff/ai-agents/DraftCard";
@@ -63,12 +65,15 @@ function columnsFor(now: string): DataTableColumn<AiAgentDraftRow>[] {
  * Выбранный черновик держится в состоянии: после решения сервер уже не вернёт его в «Ждут решения», а панель
  * остаётся со словом результата («Отправлено»), пока сотрудник её не закроет. Закрытие с правкой спрашивает.
  * Сервер отдаёт не больше последних 50 черновиков: таблица показывает их все без страниц и без «из N», а когда в очереди
- * больше, так и говорит — «Показаны последние 50 из 140»; поиск тогда назван поиском среди показанных.
+ * больше, так и говорит — «Показаны последние 50 из 140»; поиск тогда назван поиском среди показанных. У «Ждут решения» внизу —
+ * «Ещё N у других агентов: …» ссылками (`elsewhere`, как было на главной `main`): общей очереди нет, а «N ждут решения» на
+ * старте считает всех агентов роли, поэтому остальное не теряется за очередью одного.
  */
 export function NextDrafts({
-  agentKey, drafts, counts, filter, canManage, now,
-}: Readonly<{ agentKey: AiAgentKey; drafts: readonly AiAgentDraftRow[]; counts: Readonly<Record<AiAgentDraftStatus, number>>; filter: "pending" | "all"; canManage: boolean; now: string }>) {
+  agentKey, drafts, counts, filter, canManage, now, elsewhere = [],
+}: Readonly<{ agentKey: AiAgentKey; drafts: readonly AiAgentDraftRow[]; counts: Readonly<Record<AiAgentDraftStatus, number>>; filter: "pending" | "all"; canManage: boolean; now: string; elsewhere?: readonly HubElsewhere[] }>) {
   const all = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const more = elsewhere.reduce((sum, agent) => sum + agent.count, 0);
   const total = filter === "pending" ? counts.pending : all;
   const capped = total > drafts.length;
   const columns = useMemo(() => columnsFor(now), [now]);
@@ -114,6 +119,18 @@ export function NextDrafts({
         )}
       />
       {capped ? <p className="t-meta text-fg-3" data-testid="v3-aia-drafts-capped">Показаны последние {drafts.length} из {total}</p> : null}
+      {filter === "pending" && more > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-4 t-meta text-fg-3" data-testid="v3-aia-drafts-elsewhere">
+          <span className="inline-flex min-h-11 items-center">Ещё {more} {pluralRu(more, ["черновик", "черновика", "черновиков"])} у других агентов:</span>
+          <ul aria-label="Черновики других агентов" className="flex flex-wrap gap-x-4">
+            {elsewhere.map((agent) => (
+              <li key={agent.key}>
+                <Link href={aiAgentHref(agent.key, { tab: "drafts" })} className="inline-flex min-h-11 items-center text-fg underline underline-offset-4">{agent.title} · {agent.count}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <DetailSheet open={open} onOpenChange={onOpenChange} title={current ? target(current) : "Черновик"} description={current ? `Создан ${relativeTimeRu(current.createdAt, now)}` : undefined}>
         <div ref={body}>{current ? <DraftCard key={current.id} draft={current} canManage={canManage} now={now} bare /> : null}</div>
       </DetailSheet>

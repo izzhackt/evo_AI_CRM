@@ -195,49 +195,58 @@
 }
 
 /*
- * «ИИ-агенты → Поручить» на телефоне (решение владельца 23.10.2026): чат —
- * как открытый чат WhatsApp: рабочая область забирает экран между строкой
- * логотипа и панелью вкладок, лента прокручивается сама, поле поручения всегда
- * внизу над вкладками. Шапка страницы и полоса вкладок агента остаются только
- * для читалки; к разделам агента ведёт стрелка над чатом. От 768 px высоту даёт
- * колонка оболочки (`isFillRoute`).
- *
- * Скрытое остаётся в порядке табуляции, поэтому, пока в блоке стоит фокус
- * (`:focus-within`), он показывается: невидимый переключатель «Авто» нельзя
- * нажать вслепую. Без фокуса блок свёрнут в точку.
+ * «ИИ-агенты → Чат» на весь экран (решение владельца 27.11.2026, холст «Чат C v2» 28.11.2026, как у ChatGPT). Пока на
+ * экране рамка чата (`data-aia-full`, `NextChat`), оболочка прячет боковое меню CRM, а на телефоне — строку с логотипом и
+ * панель вкладок; выход — «← ИИ-агенты» в панели самого чата. Это прежний режим «На весь экран», только включённый всегда
+ * и решённый разметкой, а не скриптом: сервер сразу отдаёт чат без меню (меню не мигает при загрузке; у заготовки загрузки
+ * «Чата» та же метка — `NextChatLoading`), а экраны «агент недоступен» и «не найден» (рамки чата нет) остаются с меню. Меню
+ * остаётся в DOM: уведомления и их опрос живут.
  */
+@media (width >= 48rem) {
+  .v3-world[data-surface="staff"] [data-testid="v3-shell"]:has([data-aia-full]) > [data-shell-menu] {
+    display: none;
+  }
+}
+
 @media (width < 48rem) {
-  .v3-world[data-surface="staff"] [data-shell-content] main:has([data-aia-workspace]) {
-    padding: 0;
+  .v3-world[data-surface="staff"]:has([data-aia-full]) {
+    --shell-top: 0px;
+    --shell-tabbar: 0px;
   }
-  .v3-world[data-surface="staff"] [data-shell-content] main:has([data-aia-workspace]) > :not(:last-child):not(:focus-within),
-  .v3-world[data-surface="staff"] [data-shell-content] main [data-aia-chat] > :not(:last-child):not(:focus-within) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .v3-world[data-surface="staff"] [data-testid="v3-shell"]:has([data-aia-full]) > :is([data-testid="v3-shell-topbar"], [data-testid="v3-shell-tabbar"]) {
+    display: none;
   }
-  .v3-world[data-surface="staff"] [data-shell-content] main:has([data-aia-workspace]) > :not(:last-child):focus-within,
-  .v3-world[data-surface="staff"] [data-shell-content] main [data-aia-chat] > :not(:last-child):focus-within {
-    /* Главный `main` без полей (чат во весь экран): показанному блоку поля возвращаются. */
-    padding: 0.5rem 1rem;
-  }
-  .v3-world[data-surface="staff"] [data-shell-content] main:has([data-aia-workspace]) > :last-child {
-    margin-top: 0;
-  }
-  .v3-world[data-surface="staff"] [data-aia-workspace] {
-    /* `flex-1` would size it to its content in the page's column. */
-    flex: none;
-    min-height: 0;
-    height: calc(100dvh - var(--shell-top) - var(--shell-tabbar) - var(--shell-safe-bottom));
-  }
-  .v3-world[data-surface="staff"] [data-aia-sheet] {
-    border-radius: 0;
-    border-inline: 0;
-    border-top: 0;
-  }
+}
+
+/*
+ * Фон чата с агентом «как у Эви» (кабинет студента, `.pt-evi` в portal.css; владелец 27.11.2026): белое окно с водяными
+ * знаками logobook EVO — знак, выпускная шапка, карандаш, бумажный самолётик — ровными рядами кирпичиком, слой повёрнут на
+ * −20°, одним сплошным цветом на белом. В чате узор на ступень светлее, чем у Эви (`--chat-watermark`, решение 28.11.2026
+ * «фон спокойнее»): 1.08:1 к белому — только рисунок, текст на него не опирается. Узор стоит на месте, лента прокручивается
+ * поверх; шапка разговора и поле — свои белые поверхности над ним.
+ */
+.v3-world[data-surface="staff"] {
+  --chat-watermark: #f5f6f7;
+}
+
+.v3-world .v3-evi-bg {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.v3-world .v3-evi-bg::before {
+  --evi-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='384' height='168'%3E%3Cdefs%3E%3Cg id='s'%3E%3Cpath d='M0 91 156 180 312 91 312 270 156 361 0 270Z'/%3E%3Cpath d='M0 91 156 0 156 12 10 97Z'/%3E%3Cpath d='M74 133 228 43 228 55 84 139Z'/%3E%3C/g%3E%3Cg id='c'%3E%3Cpath d='M0 90 160 10 320 90 160 170Z'/%3E%3Cpath d='M60 140 160 190 260 140 260 222Q160 272 60 222Z'/%3E%3Cpath d='M292 104 302 99 302 220 292 220Z'/%3E%3Cpath d='M283 216 311 216 316 262 278 262Z'/%3E%3C/g%3E%3Cg id='p'%3E%3Cpath d='M64 0 270 0 270 60 64 60Z'/%3E%3Cpath d='M284 0 340 30 284 60Z'/%3E%3Cpath d='M18 0 50 0 50 60 18 60Q4 60 4 46L4 14Q4 0 18 0Z'/%3E%3C/g%3E%3Cg id='a'%3E%3Cpath d='M0 118 310 0 112 150Z'/%3E%3Cpath d='M128 160 310 6 236 236Z'/%3E%3Cpath d='M112 168 140 182 104 226Z'/%3E%3C/g%3E%3C/defs%3E%3Cg stroke='%23000' stroke-width='6' stroke-linejoin='round'%3E%3Cuse href='%23s' transform='translate(30.5 21.8) scale(0.112)'/%3E%3Cuse href='%23c' transform='translate(121.6 22.3) scale(0.14)'/%3E%3Cuse href='%23p' transform='translate(213.9 37.5) scale(0.15)'/%3E%3Cuse href='%23a' transform='translate(315.9 26.7) scale(0.13)'/%3E%3Cuse href='%23p' transform='translate(69.9 121.5) scale(0.15)'/%3E%3Cuse href='%23a' transform='translate(171.8 110.7) scale(0.13)'/%3E%3Cuse href='%23s' transform='translate(270.5 105.8) scale(0.112)'/%3E%3Cuse href='%23c' transform='translate(361.6 106.3) scale(0.14)'/%3E%3Cuse href='%23c' transform='translate(-22.4 106.3) scale(0.14)'/%3E%3C/g%3E%3C/svg%3E");
+  content: "";
+  position: absolute;
+  inset: -50%;
+  z-index: -1;
+  background: var(--chat-watermark);
+  -webkit-mask: var(--evi-pattern) 0 0 / 384px 168px repeat;
+  mask: var(--evi-pattern) 0 0 / 384px 168px repeat;
+  transform: rotate(-20deg);
+  pointer-events: none;
 }
 
 /*

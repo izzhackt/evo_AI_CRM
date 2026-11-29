@@ -1,17 +1,26 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "@fontsource-variable/golos-text/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./globals.css";
 import { getLocale } from "@/lib/i18n";
+import { smartAppBannerForHost } from "@/lib/portal/app-store";
 import { readRequestTheme } from "@/lib/theme-server";
 
-export const metadata: Metadata = {
-  title: {
-    default: "EVO Admissions CRM",
-    template: "%s | EVO Admissions CRM",
-  },
-  description: "EVO Admissions CRM для студентов, заявок в вузы, документов, виз, задач и финансов",
-};
+// Баннер Safari «Открыть в приложении» (29.11.2026): метатег `apple-itunes-app` только на хосте кабинета студента
+// (app.evoadmissions.com), то есть на входе, анкете, страницах auth и в кабинете. На хосте сотрудников и на любом другом
+// метатега нет и разметка прежняя. Правило и причина, почему нет `app-argument`: lib/portal/app-store.ts.
+export async function generateMetadata(): Promise<Metadata> {
+  const itunes = smartAppBannerForHost((await headers()).get("host"));
+  return {
+    title: {
+      default: "EVO Admissions CRM",
+      template: "%s | EVO Admissions CRM",
+    },
+    description: "EVO Admissions CRM для студентов, заявок в вузы, документов, виз, задач и финансов",
+    ...(itunes ? { itunes } : {}),
+  };
+}
 
 export default async function RootLayout({
   children,

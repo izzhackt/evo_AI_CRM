@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 
+import { AppStoreBadge } from "@/components/AppStoreBadge";
 import { LoginForm } from "@/components/AuthForms";
 import { EvoMark } from "@/components/platform/brand/EvoMark";
 import { EvoIsometricField } from "@/components/platform/brand/EvoIsometricField";
 import { LangSwitcher } from "@/components/LangSwitcher";
 import { getLocale } from "@/lib/i18n";
+import { getPortalStrings } from "@/lib/portal/i18n";
 import { getPasswordRecoveryStrings } from "@/lib/portal/password-recovery-i18n";
 import { STUDENT_PASSWORD_FORGOT_PATH } from "@/lib/student-password-recovery-contract";
 import type { Locale } from "@/lib/i18n-data";
@@ -146,6 +148,7 @@ export default async function LoginPage({
   // «Вход для сотрудников». На неизвестном хосте (локально, предпросмотр) тоже студенческая, не общая.
   const audienceCopy = AUDIENCE_COPY[locale][audience ?? "student"];
   const copy = { ...COPY[locale], ...audienceCopy };
+  const appStore = getPortalStrings("appStore", locale);
   const query = await searchParams;
   const error = firstQueryValue(query.error);
   // Удаление аккаунта (280, ревью п. 4): /auth/account-deleted вышел из
@@ -194,7 +197,7 @@ export default async function LoginPage({
       <div className="relative flex flex-col overflow-hidden px-4 py-6 sm:px-6 lg:px-12">
         {/* Узор logobook (Pattern No. 1) в правом нижнем углу: для страницы входа он и сделан; под карточкой с текстом его не видно. */}
         <EvoIsometricField opacity={0.1} />
-        <div className="flex flex-1 items-center justify-center py-8 sm:py-12">
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 sm:py-12">
         <div className="relative z-10 w-full max-w-[440px] rounded-card border border-border bg-surface p-6 sm:p-9">
           <h1 id="login-title" className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-[32px]">
             {copy.title}
@@ -224,6 +227,15 @@ export default async function LoginPage({
             {audienceCopy.otherSignIn}
           </a>
         </div>
+        {/* 29.11.2026: приложение для iPhone — одна тихая строка под карточкой, вне формы (вход остаётся главным делом
+            страницы). Только студенческий вход: у сотрудников приложения нет. Баннер Safari «Открыть в приложении» живёт
+            в метатеге корневого layout и только на хосте кабинета. Вход светлый всегда, поэтому значок чёрный. */}
+        {audience !== "staff" && (
+          <div className="relative z-10 flex w-full max-w-[440px] items-center justify-between gap-4">
+            <p className="min-w-0 text-sm leading-5 text-fg-2">{appStore.heading}</p>
+            <AppStoreBadge locale={locale} />
+          </div>
+        )}
         </div>
       </div>
     </main>

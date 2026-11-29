@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { AppStoreBadge } from "@/components/AppStoreBadge";
 import { AiConsentSettingsRow } from "@/components/portal/consent/AiConsent";
 import { ConsultationRequest } from "@/components/portal/consultation/ConsultationRequest";
 import { AccountDeletionPanel } from "@/components/account-deletion/AccountDeletionPanel";
@@ -115,6 +116,7 @@ export default async function ProfilePage() {
   const deletionStrings = getPortalStrings("accountDeletion", locale);
   const aiConsentStrings = getPortalStrings("aiConsent", locale);
   const applyStrings = getPortalStrings("apply", locale);
+  const appStoreStrings = getPortalStrings("appStore", locale);
 
   // Четыре независимых чтения — одним заходом (план A, 16.10.2026).
   // Запрос консультации (PORT-5b): история и открытый запрос читаются
@@ -256,6 +258,21 @@ export default async function ProfilePage() {
                 {strings.passwordHeading}
               </h2>
               <PasswordChangeForm strings={strings} />
+            </section>
+
+            {/* 29.11.2026: приложение для iPhone — одна карточка с официальным значком App Store (в «Меню» и на «Главной»
+                ссылки нет: рабочие экраны остаются чистыми). Она же держит строку Apple об авторских правах. Баннер Safari
+                «Открыть в приложении» — метатег корневого layout, не часть страницы. */}
+            <section aria-labelledby="portal-profile-app" className="pt-profile-card" data-testid="profile-app-section">
+              <h2 id="portal-profile-app" className="pt-section-title">
+                <ProfileIcon name="app" />
+                {appStoreStrings.heading}
+              </h2>
+              <div className="pt-app-row">
+                <p className="pt-profile-hint">{appStoreStrings.hint}</p>
+                <AppStoreBadge locale={locale} themed />
+              </div>
+              <p className="pt-app-credit">{appStoreStrings.credit}</p>
             </section>
 
             <section aria-labelledby="portal-profile-privacy" className="pt-profile-card" data-testid="profile-privacy-section">

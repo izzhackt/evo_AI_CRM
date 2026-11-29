@@ -46,6 +46,11 @@ Module._extensions[".webp"] = (module, filename) => {
   module.exports = { src: `data:image/webp;base64,${readFileSync(filename).toString("base64")}`, width: 720, height: 405 };
 };
 
+// Значок App Store (SVG, как у Next StaticImageData 120 × 40): тоже встроенным data-URI, чтобы прогон был со значком.
+Module._extensions[".svg"] = (module, filename) => {
+  module.exports = { src: `data:image/svg+xml;base64,${readFileSync(filename).toString("base64")}`, width: 120, height: 40 };
+};
+
 // --- alias "@/..." → src/... (tsconfig paths) --------------------------------
 const originalResolve = Module._resolveFilename;
 Module._resolveFilename = function patchedResolve(request, ...rest) {
@@ -83,6 +88,7 @@ const { EviRobot } = require(join(ROOT, "src/components/portal/evi/EviRobot.tsx"
 const { LanguageSwitch } = require(join(ROOT, "src/components/portal/LanguageSwitch.tsx"));
 const { ProfileHero } = require(join(ROOT, "src/components/portal/profile/ProfileHero.tsx"));
 const { ProfileIcon } = require(join(ROOT, "src/components/portal/profile/ProfileIcon.tsx"));
+const { AppStoreBadge } = require(join(ROOT, "src/components/AppStoreBadge.tsx"));
 const { AccountDeletionPanel } = require(join(ROOT, "src/components/account-deletion/AccountDeletionPanel.tsx"));
 const { ConsultationRequest } = require(join(ROOT, "src/components/portal/consultation/ConsultationRequest.tsx"));
 const { TestsCatalog } = require(join(ROOT, "src/components/portal/tests/TestsCatalog.tsx"));
@@ -1184,6 +1190,44 @@ const surfaces = [
                 ),
               )),
           ),
+        ),
+      ),
+    ),
+  },
+  // «Профиль → Приложение EVO для iPhone» (29.11.2026): карточка с официальным значком App Store и строкой Apple об авторских
+  // правах, на русском и на кыргызском. Чёрный значок светлой темы и белый тёмной переключает portal.css по <html data-theme>:
+  // спека гоняет обе темы.
+  {
+    name: "profile-app-store",
+    html: renderSurface(
+      "Профиль — Приложение для iPhone — a11y",
+      pageShell(
+        null,
+        profileStrings.title,
+        null,
+        createElement(
+          "div",
+          { className: "pt-profile-sections" },
+          ...["ru", "ky"].map((locale) => {
+            const strings = getPortalStrings("appStore", locale);
+            return createElement(
+              "section",
+              { key: locale, lang: locale, "aria-labelledby": `portal-profile-app-${locale}`, className: "pt-profile-card" },
+              createElement(
+                "h2",
+                { id: `portal-profile-app-${locale}`, className: "pt-section-title" },
+                createElement(ProfileIcon, { name: "app" }),
+                strings.heading,
+              ),
+              createElement(
+                "div",
+                { className: "pt-app-row" },
+                createElement("p", { className: "pt-profile-hint" }, strings.hint),
+                createElement(AppStoreBadge, { locale, themed: true }),
+              ),
+              createElement("p", { className: "pt-app-credit" }, strings.credit),
+            );
+          }),
         ),
       ),
     ),

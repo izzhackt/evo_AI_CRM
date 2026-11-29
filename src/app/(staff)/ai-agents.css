@@ -66,6 +66,11 @@
   box-shadow: 0 2px 6px rgb(28 28 27 / 0.07);
 }
 
+/* Агент, который сейчас не берёт поручение (выключен, не синхронизирован): плитка плоская — без тени, пунктиром, значок серым. */
+.v3-world .v3-aia-tile[data-muted] {
+  box-shadow: none;
+}
+
 /* Круглая «Поручить»: у примитивов набора своё скругление контрола (`rounded-ctl`), утилита его не перебивает. */
 .v3-world .v3-aia-pill {
   border-radius: 999px;
@@ -81,7 +86,8 @@
   transform: none;
 }
 
-@media (hover: none) {
+/* Без наведения: сенсорный экран (`hover: none`) и любое устройство с касанием (ноутбук с сенсорным экраном) — видна всегда. */
+@media (hover: none), (any-pointer: coarse) {
   .v3-world .v3-aia-ask {
     opacity: 1;
     transform: none;
@@ -132,6 +138,32 @@
   .v3-world .v3-aia-title {
     font-size: 40px;
     line-height: 44px;
+  }
+}
+
+/*
+ * Низкое окно (ноутбук 1366×657 и 1280×620; семь агентов — плитки в два ряда): поле поручения и «Поручить» остаются на
+ * первом экране — верхние отступы старта ужаты. Только на компьютере (старт шире 42rem) и только по высоте окна: на обычном
+ * окне отступы холста те же.
+ */
+@media (max-height: 44rem) {
+  @container (width >= 42rem) {
+    .v3-world .v3-aia-top {
+      min-height: 3rem;
+    }
+    .v3-world .v3-aia-stage {
+      padding-top: 0.5rem;
+      padding-bottom: 1.5rem;
+    }
+    .v3-world .v3-aia-wait {
+      margin-bottom: 0.5rem;
+    }
+    .v3-world .v3-aia-picks {
+      margin-top: 1.25rem;
+    }
+    .v3-world .v3-aia-field {
+      margin-top: 1.25rem;
+    }
   }
 }
 

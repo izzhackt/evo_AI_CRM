@@ -66,6 +66,8 @@ export function AgentComposer({
   error: string | null;
 }>) {
   const composing = useRef(false);
+  const keepFocus = useRef(false);
+  const wasWorking = useRef(working);
   const noteId = useId();
   const length = value.length;
   const over = length > maxChars;
@@ -86,6 +88,15 @@ export function AgentComposer({
     field.style.overflowY = field.scrollHeight > next ? "auto" : "hidden";
   }, [textareaRef]);
   useLayoutEffect(() => { fit(); }, [fit, value, placeholder]);
+  // «Остановить» и «Отправить» — одна кнопка: когда агент закончил, она запирается (поле пусто) и фокус с неё уходит на <body>.
+  // Кто остановил агента с клавиатуры, получает курсор в поле — писать дальше; нажавшему мышью или пальцем фокус не отнимаем.
+  useLayoutEffect(() => {
+    if (wasWorking.current && !working && keepFocus.current) {
+      keepFocus.current = false;
+      textareaRef.current?.focus({ preventScroll: true });
+    }
+    wasWorking.current = working;
+  }, [working, textareaRef]);
   // Ширина поля меняется и без набора (поворот, окно, нажатая «Без черновика»): число строк текста и подсказки
   // меняется вместе с ней, а высота иначе осталась бы прежней и обрезала бы текст. Высота на ширину не влияет,
   // поэтому следим только за шириной (так же — поле ответа командного чата), а пересчёт откладываем на кадр.
@@ -176,6 +187,8 @@ export function AgentComposer({
             aria-label={working ? "Остановить" : "Отправить"}
             aria-busy={sending || undefined}
             onClick={working ? onStop : undefined}
+            onFocus={(event) => { keepFocus.current = working && event.currentTarget.matches(":focus-visible"); }}
+            onBlur={() => { if (working) keepFocus.current = false; }}
             className={`relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none ${working ? "bg-fg text-surface hover:bg-fg-2" : "bg-accent text-on-accent hover:bg-accent-2 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3"}`}
             data-testid={working ? "v3-aia-stop" : "v3-aia-send"}
           >

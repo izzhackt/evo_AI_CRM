@@ -134,7 +134,7 @@ test("переключатель агента: только агенты рол�
 test("исходники: чат берёт агентов из чтения роли, чужой агент уводит на хаб до чтений, нельзя дать задачу — «Обзор»", () => {
   const page = read("src/app/(staff)/ai-agents/[key]/page.tsx");
   assert.ok(page.indexOf("if (!aiAgentAllowedFor(actor, key)) redirect(AI_AGENTS_HUB_HREF);") < page.indexOf("await readAiAgent(actor, key)"), "правило роли — до любого чтения агента");
-  assert.match(page, /chat \? readAiAgents\(actor\) : Promise\.resolve\(null\)/u, "переключатель — из `readAiAgents` (агенты роли)");
+  assert.match(page, /chat \|\| tab === "drafts" \? readAiAgents\(actor\) : Promise\.resolve\(null\)/u, "переключатель (чат) и «Ещё N у других агентов» («На одобрение») — из `readAiAgents` (агенты роли)");
   assert.match(page, /chatAgentOptions\(agentsRead\.data,/u);
   assert.match(page, /route\.tab === "command" && query\.tab === undefined && !route\.runId[\s\S]{0,260}if \(!forRole\.canRun\) redirect\(aiAgentHref\(key, \{ tab: "overview" \}\)\);/u, "без `?tab=` — «Обзор», если задачу дать нельзя");
   assert.match(page, /agentGate\(\{ detail, canEdit, preview: false,/u, "просмотр роли считается как сама роль");

@@ -7,6 +7,7 @@ import type { ChatAgentOption } from "@/components/staff/ai-agents-next/chat-mod
 import type { HubGlyph } from "@/components/staff/ai-agents-next/hub-model";
 import { NextChatHeader } from "@/components/staff/ai-agents-next/NextChatHeader";
 import { NextChatSidebar } from "@/components/staff/ai-agents-next/NextChatSidebar";
+import { hasFinePointer } from "@/components/staff/ai-agents-next/pointer";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { AiAgentDraftRow, AiAgentKey, AiAgentRunRow } from "@/lib/ai-agents/contract";
 import {
@@ -97,7 +98,8 @@ export function CommandWorkspace({
     runId: canRun ? resume.runId : null,
     authority: resume.sendAuthority,
     run: canRun && resume.runId ? resume.run ?? null : null,
-    focus: false,
+    // Пустой чат, куда можно писать, открывается с курсором в поле, если есть мышь или тачпад (на телефоне фокус открыл бы клавиатуру).
+    focus: canRun && resume.runId === null && hasFinePointer(),
   }));
   // Выделенная строка списка: открытый разговор, а разговор, начатый в этой вкладке, получает номер без смены ключа.
   const [activeId, setActiveId] = useState<string | null>(opened.runId);

@@ -1,10 +1,12 @@
-import { DIRECTION_LABELS } from "@/components/staff/profile/admissions-view";
 import type { AiAgentKey, AiAgentListItem } from "@/lib/ai-agents/contract";
 import { AI_AGENTS_HUB_HREF, aiAgentHref, aiAgentIsRunnable, aiAgentStateChip, lowerFirst } from "@/lib/v3/ai-agents-view";
 
 import {
-  hubAgentUsable, hubGlyph, hubHasRules, hubModel, lastRunTrouble, rowWords, type HubGlyph, type HubInput, type HubModel, type HubSign, type HubStatus,
+  hubAgentUsable, hubGlyph, hubHasRules, hubModel, lastRunTrouble, rowWords, type HubGlyph, type HubInput, type HubSign, type HubStatus,
 } from "./hub-model";
+import { hubShortTitle, type HubWaiting } from "./hub-wait";
+
+export { hubShortTitle };
 
 /**
  * Модель старта хаба C «Старт как ChatGPT» (выбор владельца 29.11.2026): плитки агентов роли над полем поручения, строка
@@ -37,7 +39,9 @@ export type HubPick = Readonly<{
   auto: boolean;
   /** Строка поля: что с последним запуском или почему агент сейчас не берёт поручение; «Посмотреть» ведёт туда, где видно. */
   note: Readonly<{ words: string; href: string; target: string }> | null;
-  /** Берёт поручение: ключ Claude задан, агент включён и синхронизирован; Директору — только администратор. */
+  /** Сам агент берёт поручение: включён и синхронизирован; Директору — только администратор. Нет — плитка серая, пунктиром. */
+  usable: boolean;
+  /** Берёт поручение: к этому ещё ключ Claude задан. */
   ready: boolean;
 }>;
 
@@ -45,18 +49,12 @@ export type HubStart = Readonly<{
   picks: readonly HubPick[];
   /** «+» агентов без правил — только администратору вне просмотра роли (`href` у модели строк есть только у него). */
   rules: Readonly<{ label: string; count: number; href: string }> | null;
-  waiting: HubModel["waiting"];
+  waiting: HubWaiting | null;
 }>;
 
 const GROUP_ORDER: Readonly<Record<string, number>> = { sales: 0, analytics: 1, curators: 2 };
 /** Постоянный порядок агентов: продажи, аналитика, кураторы (внутри — каталог). */
 export const hubByPlace = (a: AiAgentListItem, b: AiAgentListItem) => (GROUP_ORDER[a.groupKey] ?? 3) - (GROUP_ORDER[b.groupKey] ?? 3) || a.sortOrder - b.sortOrder;
-
-/** «Продажи (Closer)» → «Продажи», «Директор / Аналитик» → «Директор», куратор — его направление. */
-export function hubShortTitle(agent: AiAgentListItem): string {
-  if (agent.groupKey === "curators" && agent.direction) return DIRECTION_LABELS[agent.direction];
-  return agent.title.split(/\s+[(/]/u)[0] || agent.title;
-}
 
 /** Знак плитки по слову состояния: «!» у красного и жёлтого (ошибка, внимание, лимит), точка у «Работает». */
 function hubSign(status: HubStatus | null): HubSign | null {
@@ -104,6 +102,7 @@ function pickOf(agent: AiAgentListItem, input: HubInput): HubPick {
       : problem
         ? { words: words.line, href: aiAgentHref(agent.key, { tab: "runs" }), target: `${agent.stats.lastRunStatus === "failed" ? "ошибку" : "запуск"}: ${agent.title}` }
         : null,
+    usable,
     ready: runtimeConfigured && usable,
   };
 }

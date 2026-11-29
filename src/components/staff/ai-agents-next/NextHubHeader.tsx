@@ -65,12 +65,12 @@ export function NextHubAllLink({ className, testId }: Readonly<{ className?: str
  */
 export function NextHubHeader({ preview, previewRole }: Readonly<{ preview: boolean; previewRole: string | null }>) {
   return (
-    <div className="flex flex-col items-center gap-2 @2xl:min-h-16 @2xl:flex-row @2xl:flex-wrap @2xl:justify-between @2xl:gap-x-6">
+    <div className="v3-aia-top flex flex-col items-center gap-2 @2xl:min-h-16 @2xl:flex-row @2xl:flex-wrap @2xl:justify-between @2xl:gap-x-6">
       {preview ? <NextHubPreviewChip role={previewRole} /> : null}
       <div className="hidden min-w-0 flex-wrap items-center gap-x-6 @2xl:ms-auto @2xl:flex">
-        <NextHubAllLink testId="v3-aia-all" className="text-[13px] leading-5 font-medium text-fg" />
-        <NextHubWeekLink testId="v3-aia-week-link" className="text-[13px] leading-5 font-medium text-fg" />
-        <NextHubGemini testId="v3-aia-gemini" className="text-[13px] leading-5 font-medium text-fg" />
+        <NextHubAllLink testId="v3-aia-all" className="text-sm leading-5 font-medium text-fg" />
+        <NextHubWeekLink testId="v3-aia-week-link" className="text-sm leading-5 font-medium text-fg" />
+        <NextHubGemini testId="v3-aia-gemini" className="text-sm leading-5 font-medium text-fg" />
       </div>
     </div>
   );

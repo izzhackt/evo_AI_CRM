@@ -2,6 +2,7 @@ import type { AgentBodyProps } from "@/components/staff/ai-agents/AgentBody";
 import type { AiAgentKey } from "@/lib/ai-agents/contract";
 
 import type { NextChatData } from "./chat-model";
+import type { HubElsewhere } from "./hub-wait";
 
 /**
  * Тексты агентов по умолчанию (`@/content/ai-agents`) на сервере: ленивый вход «Нового вида» — клиентский модуль, и всё, что он
@@ -20,9 +21,12 @@ export type NextAgentDefaults = Readonly<{
 
 /**
  * Свойства страницы агента в «Новом виде»: те же, что у `AgentBody`, плюс то, что она берёт из каталога текстов, и — только у
- * «Чата» — агенты роли для переключателя и черновики своих разговоров.
+ * «Чата» — агенты роли для переключателя и черновики своих разговоров, у «На одобрение» — у каких ещё агентов роли ждут решения.
  */
-export type NextAgentPageProps = AgentBodyProps & Readonly<{ defaults: NextAgentDefaults; chat?: NextChatData }>;
+export type NextAgentPageProps = AgentBodyProps & Readonly<{ defaults: NextAgentDefaults; chat?: NextChatData; elsewhere?: readonly HubElsewhere[] }>;
 
-/** Хаб: у какого агента есть инструкция по умолчанию (по ключу). Тексты на клиент не идут. */
-export type NextAgentsHasDefault = Readonly<Record<AiAgentKey, boolean>>;
+/**
+ * Хаб: у какого агента есть инструкция по умолчанию (по ключу). Только у агентов, которых роль видит: про остальных браузеру
+ * не говорят ничего (`nextAgentsHasDefault(keys)`). Тексты на клиент не идут.
+ */
+export type NextAgentsHasDefault = Readonly<Partial<Record<AiAgentKey, boolean>>>;

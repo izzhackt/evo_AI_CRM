@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRightIcon, CheckIcon } from "lucide-react";
 
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
@@ -25,12 +25,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * сообщение есть в данных), «Черновик» и решение. Действия и слова — те же, что у карточки «На одобрение» (`DraftCard`):
  * `decideAiAgentDraftAction` с правкой текста, «Отправлено» и причины словами, WhatsApp только на чтение, «действует до»,
  * пока срок близок. Решать может только держатель `ai.agent.manage` вне просмотра роли — остальные видят состояние словом.
+ * Результат («Отправлено», «Отклонён») — «живая» строка (`role="status"`), и фокус не пропадает вместе с кнопками: кто решал
+ * с клавиатуры, оказывается на ней (при отказе — снова на «Одобрить и отправить»), а не на <body>; следующий черновик сам
+ * фокус не получает — случайное второе «Enter» не отправило бы его без чтения.
  */
 export function NextChatDraft({ draft, canDecide, now }: Readonly<{ draft: AiAgentDraftRow; canDecide: boolean; now: string }>) {
   const original = draft.editedText ?? draft.text;
   const [text, setText] = useState(original);
   const [editing, setEditing] = useState(false);
   const { state, pending, submit } = useAgentsAction(decideAiAgentDraftAction);
+  const card = useRef<HTMLLIElement>(null);
+  const result = useRef<HTMLParagraphElement>(null);
+  const regain = useRef(false);
+  const wasPending = useRef(false);
   const outcome = state.draftStatus && state.draftStatus !== "pending" ? state.draftStatus : null;
   const open = draft.status === "pending" && outcome === null;
   const edited = text.trim() !== draft.text.trim();
@@ -44,13 +51,24 @@ export function NextChatDraft({ draft, canDecide, now }: Readonly<{ draft: AiAge
   const soon = open && Date.parse(draft.expiresAt) - Date.parse(now) < DAY_MS;
   const max = draft.channel === "whatsapp" ? AI_AGENT_LIMITS.whatsappTextMaxChars : AI_AGENT_LIMITS.portalTextMaxChars;
 
+  // Решение принято (или отказано): кнопки, на которых стоял фокус, заперты или исчезли — возвращаем его в карточку.
+  useEffect(() => {
+    const settled = wasPending.current && !pending;
+    wasPending.current = pending;
+    if (!settled || !regain.current) return;
+    regain.current = false;
+    const target = result.current ?? card.current?.querySelector<HTMLElement>('[data-testid="v3-aia-approve"]');
+    target?.focus({ preventScroll: true });
+  }, [pending]);
+
   function decide(decision: "approve" | "discard") {
+    regain.current = Boolean(card.current?.contains(document.activeElement));
     setEditing(false);
     submit({ draft_id: draft.id, decision, edited_text: decision === "approve" && edited ? text : "" });
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 md:grid md:grid-cols-[2rem_minmax(0,1fr)] md:gap-x-3 md:pe-[1.125rem] md:pb-4" data-testid="v3-aia-draft" data-status={outcome ?? draft.status}>
+    <li ref={card} className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 md:grid md:grid-cols-[2rem_minmax(0,1fr)] md:gap-x-3 md:pe-[1.125rem] md:pb-4" data-testid="v3-aia-draft" data-status={outcome ?? draft.status}>
       <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-3 md:contents">
         <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-bg t-caption text-fg md:size-8">{personInitials(who) || "?"}</span>
         <p className="min-w-0 t-body-compact text-fg-3 md:hidden">
@@ -93,12 +111,12 @@ export function NextChatDraft({ draft, canDecide, now }: Readonly<{ draft: AiAge
             onEdit={() => { if (editing) setText(original); setEditing(!editing); }}
           />
         ) : sent ? (
-          <p className="flex min-h-6 items-center gap-1.5 t-item text-ok" data-testid="v3-aia-draft-sent">
+          <p ref={result} tabIndex={-1} role="status" className="flex min-h-6 items-center gap-1.5 t-item text-ok" data-testid="v3-aia-draft-sent">
             <CheckIcon aria-hidden="true" className="size-4" strokeWidth={2.25} />
             Отправлено{draft.sentByAgent && !outcome ? <span className="t-meta text-fg-3">· агент сам (Авто)</span> : null}
           </p>
         ) : (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p ref={result} tabIndex={-1} role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="v3-aia-draft-state">
             <StatusChip label={words.label} tone={words.tone} />
             {words.note && !receiveOnly ? <span className="t-body-compact text-fg-2">{words.note}</span> : null}
           </p>

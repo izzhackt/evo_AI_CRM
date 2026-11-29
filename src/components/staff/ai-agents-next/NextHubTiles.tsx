@@ -12,32 +12,33 @@ import { NextHubCheck, NextHubSign, NextHubTile } from "./NextHubParts";
 import { useScrollable } from "./use-scrollable";
 
 /**
- * Ячейка ряда (холст P3 «Премиум»): 86 px на телефоне — четыре агента в одну строку на 393 px, не уже 136 px на компьютере.
+ * Ячейка ряда (холст P3 «Премиум»): 86 px на телефоне — четыре агента в одну строку на 393 px; на компьютере не уже 96 px
+ * (короткие имена: пять плиток и «+» ложатся в одну строку и на окне 1024 px), от `@4xl` — не уже 136 px (полные имена).
  * Плитка по центру, имя под ней. Скругление 16 px — по нему идёт рамка фокуса всей ячейки.
  */
-const CELL = "flex w-[5.375rem] flex-none flex-col items-center rounded-2xl px-1 pt-2 pb-1 text-center @2xl:w-auto @2xl:min-w-[8.5rem] @2xl:max-w-[11rem] @2xl:px-2";
+const CELL = "flex w-[5.375rem] flex-none flex-col items-center rounded-2xl px-1 pt-2 pb-1 text-center @2xl:w-auto @2xl:min-w-[6rem] @2xl:max-w-[11rem] @2xl:px-2 @4xl:min-w-[8.5rem]";
 
 /** Имя плитки целиком — для читалки и подсказки под курсором: «Куратор Китай — последний запуск не удался». */
 const labelOf = (pick: HubPick) => (pick.state ? `${pick.title} — ${pick.state}` : pick.title);
 
 /**
  * Плитка со знаком в углу и имя (решение Айвара 29.11.2026: слова состояния под плитками нагружали страницу). Имя для
- * читалки — полное и с состоянием («Куратор Китай — последний запуск не удался»), глазами на телефоне — короткое («Китай»):
+ * читалки — полное и с состоянием («Куратор Китай — последний запуск не удался»), глазами до `@4xl` — короткое («Китай»):
  * видимое слово входит в имя кнопки. Знак — рисунок: что он значит, сказано в имени, подсказке, строке поля выбранного агента и
- * на «Всех агентах».
+ * на «Всех агентах». Агент, который сейчас не берёт поручение, — плоская плитка пунктиром и серое имя (сплошными токенами).
  */
 function Face({ pick }: Readonly<{ pick: HubPick }>) {
   return (
     <>
       <span className="relative">
-        <NextHubTile glyph={pick.glyph} size="pick" />
+        <NextHubTile glyph={pick.glyph} size="pick" muted={!pick.usable} />
         {pick.sign ? <NextHubSign sign={pick.sign} testId={`v3-aia-sign-${pick.key}`} /> : null}
         <NextHubCheck />
       </span>
-      <span className="mt-4 block max-w-full truncate text-[13px] leading-[18px] font-medium text-fg-2 group-aria-pressed/tile:font-semibold group-aria-pressed/tile:text-fg">
+      <span className={cn("mt-4 block max-w-full truncate text-sm leading-5 font-medium group-aria-pressed/tile:font-semibold group-aria-pressed/tile:text-fg", pick.usable ? "text-fg-2" : "text-fg-3")}>
         <span className="sr-only">{labelOf(pick)}</span>
-        <span aria-hidden="true" className="@2xl:hidden">{pick.short}</span>
-        <span aria-hidden="true" className="hidden @2xl:inline">{pick.title}</span>
+        <span aria-hidden="true" className="@4xl:hidden">{pick.short}</span>
+        <span aria-hidden="true" className="hidden @4xl:inline">{pick.title}</span>
       </span>
     </>
   );
@@ -52,7 +53,7 @@ function RulesTile({ rules }: Readonly<{ rules: NonNullable<HubStart["rules"]> }
         <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-[18px] border border-dashed border-border-strong text-fg-3 transition-colors duration-150 group-hover/rules:border-control-edge group-hover/rules:text-fg motion-reduce:transition-none">
           <PlusIcon className="size-5" strokeWidth={1.75} />
         </span>
-        <span className="mt-4 block max-w-full truncate text-[13px] leading-[18px] font-medium text-fg-2">
+        <span className="mt-4 block max-w-full truncate text-sm leading-5 font-medium text-fg-2">
           {rules.label}<span className="sr-only">: правил пока нет, {rules.count === 1 ? "выключен" : "выключены"}.</span>
         </span>
         <span className="mt-0.5 t-caption font-medium text-fg underline-offset-[3px] group-hover/rules:underline">Написать правила</span>
@@ -76,7 +77,7 @@ export function NextHubTiles({ picks, rules, selected, onSelect }: Readonly<{
 }>) {
   const [row, scrolls] = useScrollable<HTMLDivElement>(picks.map((pick) => pick.key).join());
   return (
-    <div className="mt-8 flex w-full items-start justify-center self-stretch @2xl:mt-10" data-testid="v3-aia-picks">
+    <div className="v3-aia-picks mt-8 flex w-full items-start justify-center self-stretch @2xl:mt-10" data-testid="v3-aia-picks">
       <div
         ref={row}
         role={onSelect ? "group" : "list"}

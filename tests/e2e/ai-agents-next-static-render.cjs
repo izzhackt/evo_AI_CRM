@@ -19,9 +19,13 @@
  *       `--build-only` — только собрать страницы и пакет (для снимков вручную), без проверок.
  *
  * Главная и страница агента открываются и в других состояниях — параметрами адреса страницы: `?hub=<состояние>` (waiting — по
- * умолчанию, plain, running, running-staff, key, off, unsynced, preview, no-runs, unavailable, denied, not-ready), `?view=all`
- * (главная — «Все агенты и их работа»), `?view=week` («Работа агентов за 7 дней»), `?agent=<ключ>` и `?drafts=<число ждущих>`;
- * `fixture.search` сцены (`tab`, `run`, `view`) остаётся прежним.
+ * умолчанию, plain, running, running-staff, key, off, unsynced, preview, no-runs, unavailable, denied, not-ready; ещё many — все
+ * семь агентов с правилами, many5 — пять с правилами и «+», muted — «Продажи» выключены, cur1 — куратор одной страны (роль с одним
+ * агентом), preview-sales — просмотр роли «Продажи», unset — правил нет ни у кого (администратор), unset-staff — куратор Европы
+ * (правил у его агента нет)), `?view=all`
+ * (главная — «Все агенты и их работа»), `?view=week` («Работа агентов за 7 дней»), `?agent=<ключ>`, `?drafts=<число ждущих>`,
+ * `?fresh=1` (пустой «Чат») и `?poll=working` (опрос отвечает «идёт работа», пока не нажата «Остановить»); `fixture.search`
+ * сцены (`tab`, `run`, `view`) остаётся прежним.
  * Нажимаемая цель ссылки-названия карточки (`after:absolute after:inset-0`) — вся карточка, если псевдоэлемент закрывает её целиком.
  * Известный отказ: «Кто запустил» на 972 px в «Истории работы» (так и на main); остальные проверки проходят.
  */
@@ -39,6 +43,12 @@ const VIEWPORTS = {
   d1440: { viewport: { width: 1440, height: 900 } },
   d1280: { viewport: { width: 1280, height: 800 } },
   m390: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+};
+// Окна, где хаб тесен (раздел 2d): планшет и ноутбуки с невысоким окном; остальные проверки идут на `VIEWPORTS`.
+const TIGHT = {
+  d1024: { viewport: { width: 1024, height: 768 } },
+  l1366x657: { viewport: { width: 1366, height: 657 } },
+  l1280x620: { viewport: { width: 1280, height: 620 } },
 };
 // Узкие телефоны: только измерение шапок карточек (раздел 1b), остальные проверки идут на `VIEWPORTS`.
 const NARROW = {
@@ -102,12 +112,19 @@ export async function saveAiAgentInstructionsAction(_p, form) { rec("saveInstruc
 export async function syncAiAgentAction(_p, form) { rec("sync", form); await wait(120); return saved(form, "Агент синхронизирован с Claude."); }
 export async function startAiAgentRunAction(_p, form) { rec("start", form); await wait(120); return saved(form, null, { runId: "11111111-1111-4111-8111-000000000099" }); }
 export async function followUpAiAgentRunAction(_p, form) { rec("followUp", form); await wait(120); return saved(form, null, { runId: form.get("run_id") }); }
+// ?poll=working: опрос отвечает «идёт работа», пока не вызвана «Остановить» (interruptAiAgentRunAction), потом — «закончил».
+let stopped = false;
 export async function pollAiAgentRunAction(runId, cursor) {
   rec("poll", { runId, cursor });
   await wait(60);
+  if (new URLSearchParams(location.search).get("poll") === "working" && !stopped) {
+    // События — «только что»: счётчик хода работы в чате считает от последнего сообщения, а не от даты стенда.
+    const fresh = EVENTS.slice(0, 2).map((event, index) => ({ ...event, at: new Date(Date.now() - 12000 + index * 2000).toISOString() }));
+    return { ok: true, poll: { run: { id: runId, status: "running", sendAuthority: false }, events: cursor ? [] : fresh, cursor: "c1", done: false, pollAfterMs: 60000 } };
+  }
   return { ok: true, poll: { run: { id: runId, status: "completed", sendAuthority: false }, events: cursor ? [] : EVENTS, cursor: "c1", done: true, pollAfterMs: 0 } };
 }
-export async function interruptAiAgentRunAction(runId) { rec("interrupt", { runId }); return { ok: true }; }
+export async function interruptAiAgentRunAction(runId) { rec("interrupt", { runId }); stopped = true; return { ok: true }; }
 export async function loadAiAgentRunTranscriptAction(runId) { rec("transcript", { runId }); await wait(80); return { ok: true, events: EVENTS, truncated: false }; }
 export async function decideAiAgentDraftAction(_p, form) {
   rec("decide", form); await wait(150);
@@ -130,6 +147,7 @@ import { AI_AGENT_CATALOG } from "@/lib/ai-agents/contract";
 import { nextAgentDefaults, nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
 import { aiAgentsListOnly } from "@/lib/v3/ai-agents-view";
 import { chatAgentOptions } from "@/components/staff/ai-agents-next/chat-model";
+import { waitingElsewhere } from "@/components/staff/ai-agents-next/hub-wait";
 const { makeFixtures } = require(${JSON.stringify(join(ROOT, "tests/e2e/ai-agents-next-fixtures.cjs"))});
 const h = React.createElement;
 const F = makeFixtures(AI_AGENT_CATALOG);
@@ -148,31 +166,42 @@ const runId = params.get("run");
 const query = new URLSearchParams(location.search);
 const agent = query.get("agent");
 const drafts = query.get("drafts");
+const fresh = query.get("fresh") === "1";
 const hubMode = query.get("hub") ?? "waiting";
 const viewParam = query.get("view") ?? params.get("view");
 const hubView = viewParam === "all" || viewParam === "week" ? viewParam : "start";
 // Данные сцены: запуск целиком; «последние 30 и есть ещё»; вкладка «Все» черновиков (по умолчанию — только ждущие, как отдаёт сервер).
-const over = runId ? { runId, run: F.available(F.RUN_DETAIL), runs: null } : fixture.name === "drafts-wazzup" ? { drafts: F.available(F.DRAFTS_RECEIVE_ONLY) } : fixture.name === "runs-more" ? { runs: F.available({ runs: F.RUNS_MANY, hasMore: true }) } : params.get("show") === "all" ? { draftsFilter: "all" } : {};
+const NEW_CHAT = { resume: { runId: null, sendAuthority: false, run: null }, conversations: [] };
+const over = fresh ? NEW_CHAT : runId ? { runId, run: F.available(F.RUN_DETAIL), runs: null } : fixture.name === "drafts-wazzup" ? { drafts: F.available(F.DRAFTS_RECEIVE_ONLY) } : fixture.name === "runs-more" ? { runs: F.available({ runs: F.RUNS_MANY, hasMore: true }) } : params.get("show") === "all" ? { draftsFilter: "all" } : {};
 let page;
 // Каталог текстов читает сервер (страницы ai-agents): новому виду он приходит готовым, как и в сборке.
 if (fixture.path === "/ai-agents") {
+  // Правила и работа у «лишних» агентов (Европа, ОАЭ, Турция): many — у всех трёх, many5 — у Европы.
+  const ruled = (keys) => Object.fromEntries(keys.map((key) => [key, { enabled: true, hasInstructionsOverride: true, sync: F.sync(), stats: F.stats({ draftsPending: 0 }) }]));
   const base = hubMode.startsWith("running") ? F.LIST_RUNNING : hubMode === "off" ? F.LIST_OFF : hubMode === "unsynced" ? F.LIST_UNSYNCED
     : hubMode === "plain" ? F.listVariant(Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, { stats: { draftsPending: 0 } }])))
-      : hubMode === "no-runs" ? F.listVariant(Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, { stats: { runs7d: 0, failed7d: 0, costCents7d: 0 } }]))) : F.LIST;
+      : hubMode === "no-runs" ? F.listVariant(Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, { stats: { runs7d: 0, failed7d: 0, costCents7d: 0 } }])))
+        : hubMode === "many" ? F.listVariant(ruled(["curator-eu", "curator-ae", "curator-tr"])) : hubMode === "many5" ? F.listVariant(ruled(["curator-eu"]))
+          : hubMode === "muted" ? F.listVariant({ sales: { enabled: false } })
+            : hubMode === "unset" ? F.listVariant(Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, { hasInstructionsOverride: false }]))) : F.LIST;
   // Как отдаёт сервер (readAiAgents): сводка — суммы агентов списка; каждый видит только агентов своей роли: продажник — «Продажи»,
-  // просмотр роли «Приёмная» — агентов-кураторов (и тех, у кого правил ещё нет).
-  const keys = hubMode === "running-staff" ? ["sales"]
+  // куратор одной страны — «Куратор Китай» (cur1) или «Куратор Европа», у которого правил ещё нет (unset-staff); просмотр роли
+  // «Приёмная» — агентов-кураторов (и тех, у кого правил ещё нет).
+  const keys = hubMode === "running-staff" || hubMode === "preview-sales" ? ["sales"] : hubMode === "cur1" ? ["curator-cn"] : hubMode === "unset-staff" ? ["curator-eu"]
     : AI_AGENT_CATALOG.filter((entry) => hubMode !== "preview" || entry.groupKey === "curators").map((entry) => entry.key);
-  const list = aiAgentsListOnly(hubMode === "running-staff" ? { ...base, isAdmin: false, canManage: false } : base, keys);
+  const notAdmin = ["running-staff", "cur1", "unset-staff"].includes(hubMode);
+  const list = aiAgentsListOnly(notAdmin ? { ...base, isAdmin: false, canManage: false } : base, keys);
   const failure = { unavailable: "unavailable", denied: "denied", "not-ready": "not_ready" }[hubMode];
   page = h(NextAgentsView, {
     read: failure ? { status: failure } : F.available(list), view: hubView, running: F.HUB_NOW.running, faces: ["АТ", "ЭС", "НБ"],
-    runtimeConfigured: hubMode !== "key", preview: hubMode === "preview", previewRole: hubMode === "preview" ? "Приёмная" : null, hasDefault: nextAgentsHasDefault(),
+    runtimeConfigured: hubMode !== "key", preview: hubMode.startsWith("preview"), previewRole: hubMode === "preview" ? "Приёмная" : hubMode === "preview-sales" ? "Продажи" : null,
+    hasDefault: hubMode === "unset" ? {} : nextAgentsHasDefault(keys),
   });
 } else {
   const base = F.detail(agent ?? "director");
   const detail = drafts ? { ...base, stats: { ...base.stats, draftsPending: Number(drafts) } } : base;
-  const props = F.bodyProps(tab, agent || drafts ? { ...over, detail } : over);
+  // «На одобрение» несёт «Ещё N у других агентов» (страница агента читает список роли): здесь — администратор, все агенты.
+  const props = F.bodyProps(tab, { ...(agent || drafts ? { ...over, detail } : over), ...(tab === "drafts" ? { elsewhere: waitingElsewhere(F.LIST, detail.key) } : {}) });
   // «Чат» получает от страницы агентов роли для переключателя и черновики своих разговоров (здесь — администратор, черновик разговора 1).
   const chat = tab === "command" ? { agents: chatAgentOptions(F.LIST, { runtimeConfigured: true, preview: false, hasDefault: nextAgentsHasDefault() }), drafts: F.RUN_DETAIL.drafts } : undefined;
   page = h(NextAgentPage, { ...props, chat, defaults: nextAgentDefaults(props.detail.key, tab) });
@@ -298,7 +327,7 @@ async function main() {
   };
 
   async function open(name, key, options = {}) {
-    const context = await browser.newContext({ ...(VIEWPORTS[key] ?? NARROW[key] ?? WIDE[key]), reducedMotion: "reduce" });
+    const context = await browser.newContext({ ...(VIEWPORTS[key] ?? NARROW[key] ?? WIDE[key] ?? TIGHT[key]), ...(options.context ?? {}), reducedMotion: "reduce" });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
@@ -362,6 +391,18 @@ async function main() {
   for (const key of ["d1280", "m390"]) {
     const { context, page, errors } = await open("hub", key);
     const phone = key === "m390";
+    // Курсор в поле, если есть мышь или тачпад (`pointer: fine`); на телефоне фокус открыл бы клавиатуру — поле берут по нажатию.
+    const caret = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName);
+    report(`${key}/hub: ${phone ? "the phone does not open the keyboard by itself" : "the caret is in the field when the start opens"}`, phone ? caret !== "v3-aia-hub-input" : caret === "v3-aia-hub-input", caret);
+    if (!phone) {
+      // Курсор в поле не отнимает ничего: Shift+Tab ведёт назад — через упоминание и плитки к «N ждут решения» и трём тихим ссылкам сверху.
+      const seen = new Set();
+      for (let step = 0; step < 14; step += 1) {
+        await page.keyboard.press("Shift+Tab");
+        seen.add(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName));
+      }
+      report(`${key}/hub: with the caret in the field, Shift+Tab still reaches the pill, the tiles and the three quiet links`, ["v3-aia-pending", "v3-aia-pick-sales", "v3-aia-gemini", "v3-aia-week-link", "v3-aia-all"].every((id) => seen.has(id)), [...seen]);
+    }
     report(`${key}/hub: the start has no agent rows, island, stat tiles, dark strip or mascots`, (await page.locator("[data-testid^=v3-aia-row-], [data-testid=v3-aia-island], [data-slot=stat-tile], [data-testid=v3-aia-now], main img").count()) === 0, null);
     const headings = (await page.locator("h1").allInnerTexts()).map((text) => text.trim());
     report(`${key}/hub: the one h1 is «Что поручить агентам?»`, JSON.stringify(headings) === JSON.stringify(["Что поручить агентам?"]), headings);
@@ -395,6 +436,10 @@ async function main() {
     const picks = await picksOf(page);
     report(`${key}/hub: tiles of the role's agents in a fixed order, the first ready one pressed`, JSON.stringify(picks) === JSON.stringify([{ key: "sales", pressed: "true" }, { key: "director", pressed: "false" }, { key: "curator-cn", pressed: "false" }, { key: "curator-my", pressed: "false" }]), picks);
     report(`${key}/hub: the field is for the pressed agent, «Авто» on its line`, (await placeholderOf(page)) === "Поручение агенту «Продажи (Closer)»" && (await page.locator("[data-testid=v3-aia-note-auto]").count()) === 1, await placeholderOf(page));
+    // «Авто вкл» на телефоне — со смыслом словами («Авто · без одобрения»), не голым ярлыком; поле ссылается на неё `aria-describedby`.
+    const autoSaid = (await page.locator("[data-testid=v3-aia-note-auto]").innerText()).split("Авто включён")[0].replace(/\s+/gu, " ").trim();
+    const described = await page.locator("[data-testid=v3-aia-hub-input]").evaluate((field) => (field.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" "));
+    report(`${key}/hub: «Авто» says what it means (${phone ? "«Авто · без одобрения»" : "«Авто вкл · пишет клиентам без одобрения»"}) and the field is described by it`, autoSaid === (phone ? "Авто · без одобрения" : "Авто вкл · пишет клиентам без одобрения") && /Авто включён: агент пишет клиентам без одобрения/u.test(described), { autoSaid, described });
     // «+» агентов без правил — только администратору и только на компьютере: за чертой, в «Правила агента» первого из них.
     const rulesTile = page.locator("[data-testid=v3-aia-rules-pick]");
     report(`${key}/hub: «+» of the agents without rules ${phone ? "is not on the phone" : "opens the first one's rules"}`, phone ? !(await rulesTile.isVisible()) : (await rulesTile.isVisible()) && (await rulesTile.getAttribute("href")) === "/ai-agents/curator-eu?tab=instructions", null);
@@ -402,6 +447,18 @@ async function main() {
     await page.locator("[data-testid=v3-aia-pick-curator-cn]").click();
     const failedLink = page.locator("[data-testid=v3-aia-note-link]");
     report(`${key}/hub: a tile press picks the agent; its failed last run is said under the field with «Посмотреть»`, (await pressedOf(page, "curator-cn")) === "true" && (await pressedOf(page, "sales")) === "false" && (await placeholderOf(page)) === "Поручение агенту «Куратор Китай»" && (await failedLink.getAttribute("href")) === "/ai-agents/curator-cn?tab=runs", await placeholderOf(page));
+    // Беда выбранного агента: на телефоне — отдельная строка на всю ширину над кнопкой, в одну строку и без точек-разделителей; на компьютере — рядом.
+    const trouble = await page.evaluate(() => {
+      const row = document.querySelector("[data-testid=v3-aia-note]");
+      const box = row.getBoundingClientRect();
+      const form = row.closest("form").getBoundingClientRect();
+      const send = document.querySelector("[data-testid=v3-aia-hub-send]").getBoundingClientRect();
+      const dots = [...row.children].filter((child) => child.getAttribute("aria-hidden") === "true" && getComputedStyle(child).display !== "none").length;
+      return { width: Math.round(box.width), form: Math.round(form.width), above: box.bottom <= send.top + 1, height: Math.round(box.height), dots };
+    });
+    report(`${key}/hub: the failed run ${phone ? "is its own full-width line above the button, on one line, without a stray «·»" : "stands beside the button with one «·» before «Посмотреть»"}`, phone
+      ? trouble.width >= trouble.form - 44 && trouble.above && trouble.height <= 48 && trouble.dots === 0
+      : !trouble.above && trouble.dots === 1, trouble);
     // Упоминание в поле — «@ Китай ×» на телефоне, «@ Куратор Китай ×» на компьютере; «×» снимает выбор и ведёт фокус к плиткам.
     const mention = (await page.locator("[data-testid=v3-aia-mention]").innerText()).replace(/\s+/gu, " ").trim();
     await page.locator("[data-testid=v3-aia-mention-clear]").click();
@@ -428,6 +485,7 @@ async function main() {
     report(`${key}/hub: send starts a run like the agent chat and opens its conversation`, JSON.stringify(sent) === JSON.stringify({ calls: [{ request_id: true, key: "sales", text: "Покажи неотвеченные чаты WhatsApp и подготовь ответы", send_authority: "0" }], pushes: ["/ai-agents/sales?run=11111111-1111-4111-8111-000000000099"] }), sent);
     const pending = page.locator("[data-testid=v3-aia-pending]");
     report(`${key}/hub: «N ждут решения» counts the waiting drafts and opens the busiest agent's queue`, (await pending.innerText()).replace(/\s+/gu, " ").includes("13 ждут решения") && (await pending.getAttribute("href")) === "/ai-agents/sales?tab=drafts", await pending.innerText());
+    report(`${key}/hub: the pill names the agent whose queue it opens and how many are there («Продажи 7» of 13), in one line`, (await page.locator("[data-testid=v3-aia-pending-agent]").innerText()).replace(/\s+/gu, " ") === "· Продажи 7" && (await pending.evaluate((link) => link.getBoundingClientRect().height)) <= 48, await page.locator("[data-testid=v3-aia-pending-agent]").innerText());
     report(`${key}/hub: «Все агенты и их работа» opens the detailed list`, (await page.locator("[data-testid=v3-aia-all]").getAttribute("href")) === "/ai-agents?view=all", null);
     report(`${key}/hub: console clean`, errors.length === 0, errors);
     await context.close();
@@ -505,6 +563,8 @@ async function main() {
     ["running", "идёт работа"], ["running-staff", "идёт работа, зритель — продажник"], ["key", "ключ Claude не задан"], ["off", "ни один агент не включён"],
     ["unsynced", "включённые агенты не синхронизированы"], ["plain", "черновиков нет"], ["preview", "просмотр роли «Приёмная»"],
     ["no-runs", "за 7 дней запусков не было"], ["unavailable", "список агентов не прочитался"], ["denied", "нет доступа"], ["not-ready", "раздел готовится"],
+    ["many", "все семь агентов с правилами"], ["many5", "пять агентов с правилами и «+»"], ["muted", "«Продажи» выключены"], ["cur1", "куратор одной страны"],
+    ["unset", "правил нет ни у кого (администратор)"], ["unset-staff", "куратор Европы: правил у его агента нет"],
   ];
   const viewsOf = { running: ["start", "all"], "running-staff": ["start", "all", "week"], preview: ["start", "all", "week"], "no-runs": ["week"], unavailable: ["start", "all", "week"] };
   for (const key of ["d1440", "d1280", "m390"]) {
@@ -530,8 +590,10 @@ async function main() {
         } else if (mode === "running") {
           report(`${name}: the rows say what the agents are doing`, text.includes("Новая заявка с сайта · начал в 16:18") || text.includes("Работает · с 16:18"), { text });
         } else if (mode === "running-staff") {
-          const only = week ? "[data-testid=v3-aia-week-row-sales]" : all ? "[data-testid=v3-aia-row-sales]" : "[data-testid=v3-aia-pick-sales]";
-          report(`${name}: a salesperson sees only «Продажи (Closer)»`, (all || week ? rows : tiles) === 1 && (await page.locator(only).count()) === 1 && !/Директор|Куратор/u.test(text), { text });
+          // Агент роли один (решение владельца 30.11.2026): на старте ни ряда плиток, ни «×» — подпись «@ Продажи» в поле; в списках — одна строка.
+          const only = week ? "[data-testid=v3-aia-week-row-sales]" : "[data-testid=v3-aia-row-sales]";
+          const alone = all || week ? null : (await page.locator("[data-testid=v3-aia-picks], [data-testid^=v3-aia-pick-], [data-testid=v3-aia-mention-clear]").count()) === 0 && (await placeholderOf(page)) === "Поручение агенту «Продажи (Closer)»" && (await page.locator("[data-testid=v3-aia-mention]").count()) === 1;
+          report(`${name}: a salesperson sees only «Продажи (Closer)»${all || week ? "" : " — a label in the field, no tiles, no «×»"}`, (all || week ? rows === 1 && (await page.locator(only).count()) === 1 : alone) && !/Директор|Куратор/u.test(text), { text });
         } else if (mode === "key") {
           report(`${name}: one line about the key, no field; the tiles stay on view as a list`, (await page.locator("[data-testid=v3-aia-key-missing]").count()) === 1 && composer === 0 && tiles === 4 && (await page.locator("button[data-testid^=v3-aia-pick-]").count()) === 0, null);
         } else if (mode === "off" || mode === "unsynced") {
@@ -556,6 +618,26 @@ async function main() {
           report(`${name}: «Нет доступа к этому разделу.» without a retry`, tiles + rows === 0 && (await page.locator("[data-testid=v3-aia-unavailable]").innerText()).includes("Нет доступа к этому разделу.") && (await page.locator("[data-testid=v3-aia-unavailable] a").count()) === 0, null);
         } else if (mode === "not-ready") {
           report(`${name}: «Раздел готовится»`, tiles + rows === 0 && (await page.locator("[data-testid=v3-aia-not-ready]").innerText()).includes("Раздел готовится"), null);
+        } else if (mode === "many") {
+          report(`${name}: seven tiles in the row, the field for the first`, tiles === 7 && composer === 1 && (await page.locator("[data-testid=v3-aia-rules-pick]").count()) === 0, { tiles });
+        } else if (mode === "many5") {
+          report(`${name}: five tiles and the «+» of the two agents without rules`, tiles === 5 && composer === 1 && (await page.locator("[data-testid=v3-aia-rules-pick]").count()) === 1, { tiles });
+        } else if (mode === "muted") {
+          // Выключенный агент — плоская плитка пунктиром (рядом с живыми она не выглядит готовой); живые — сплошной белой рамкой.
+          const look = await page.evaluate(() => Object.fromEntries(["sales", "director"].map((key) => {
+            const glyph = document.querySelector(`[data-testid=v3-aia-pick-${key}] [data-glyph]`);
+            const style = getComputedStyle(glyph);
+            return [key, { muted: glyph.hasAttribute("data-muted"), border: style.borderTopStyle, shadow: style.boxShadow === "none" }];
+          })));
+          report(`${name}: the switched-off agent is a flat dashed tile, the live one is solid and lifted; the first live agent is pressed`, look.sales.muted && look.sales.border === "dashed" && look.sales.shadow && !look.director.muted && look.director.border === "solid" && !look.director.shadow && (await pressedOf(page, "director")) === "true", look);
+        } else if (mode === "cur1") {
+          report(`${name}: one agent of the role — a label «@ Куратор Китай» in the field, no tiles and no «×»`, tiles === 0 && composer === 1 && (await page.locator("[data-testid=v3-aia-mention-clear]").count()) === 0 && (await placeholderOf(page)) === "Поручение агенту «Куратор Китай»", { text });
+        } else if (mode === "unset" || mode === "unset-staff") {
+          // Тупик: вместо вопроса — «ИИ-агенты», что случилось и чей ход; ссылка «Написать правила» — только администратору.
+          const headingText = (await page.locator("h1").allInnerTexts()).map((one) => one.trim());
+          const link = page.locator("[data-testid=v3-aia-rules-link]");
+          report(`${name}: no question — the h1 «ИИ-агенты», the words about the missing rules${mode === "unset" ? " and «Написать правила» for the administrator" : ", no link (the rules are the administrator's)"}`, JSON.stringify(headingText) === JSON.stringify(["ИИ-агенты"]) && text.includes("Для вашего направления агент ещё не настроен. Правила пишет администратор.") && composer === 0 && tiles === 0
+            && !text.includes("Что поручить агентам") && !text.includes("выключены или не готовы") && (await link.count()) === (mode === "unset" ? 1 : 0) && (mode !== "unset" || (await link.getAttribute("href")) === "/ai-agents/director?tab=instructions"), { headingText, text });
         }
         const headings = await page.locator("h1").count();
         report(`${name}: one h1`, headings === 1, headings);
@@ -567,6 +649,49 @@ async function main() {
         await context.close();
       }
     }
+  }
+
+  // 2d. Тесные окна. Планшет 1024 px: плитки и «+» в один ряд с короткими именами (имена полные — от окна 1156 px); низкое окно ноутбука
+  // (1366×657, 1280×620) — даже при семи агентах в два ряда поле и «Поручить» на первом экране, без прокрутки; на обычной высоте отступы холста прежние.
+  for (const mode of ["waiting", "many5"]) {
+    const { context, page } = await open("hub", "d1024", { query: `hub=${mode}` });
+    const row = await page.evaluate(() => {
+      const picks = [...document.querySelectorAll("[data-testid^=v3-aia-pick-]")];
+      const cells = [...picks, ...document.querySelectorAll("[data-testid=v3-aia-rules-pick]")];
+      const shown = (cell) => [...cell.querySelectorAll("span[aria-hidden=true]")].filter((span) => getComputedStyle(span).display !== "none" && !span.hasAttribute("data-glyph") && !span.getAttribute("data-testid") && span.textContent.trim()).map((span) => span.textContent.trim()).join("");
+      return { cells: cells.length, rows: new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().top))).size, names: picks.map(shown), scroll: document.documentElement.scrollWidth };
+    });
+    report(`d1024/hub[${mode}]: ${row.cells - 1} tiles and the «+» in one row with short names`, row.rows === 1 && row.scroll <= 1024 && row.names.every((name) => name && !name.startsWith("Куратор") && !name.includes("(")), row);
+    await context.close();
+  }
+  {
+    const { context, page } = await open("hub", "d1280");
+    const margins = await page.evaluate(() => Object.fromEntries([["picks", ".v3-aia-picks"], ["field", ".v3-aia-field"], ["wait", ".v3-aia-wait"]].map(([name, selector]) => [name, getComputedStyle(document.querySelector(selector)).marginTop === "0px" ? getComputedStyle(document.querySelector(selector)).marginBottom : getComputedStyle(document.querySelector(selector)).marginTop])));
+    report("d1280/hub: at a normal window height the canvas spacing stays (tiles 40px, field 32px, pill 20px)", margins.picks === "40px" && margins.field === "32px" && margins.wait === "20px", margins);
+    const names = await page.evaluate(() => [...document.querySelectorAll("[data-testid^=v3-aia-pick-]")].map((cell) => [...cell.querySelectorAll("span[aria-hidden=true]")].filter((span) => getComputedStyle(span).display !== "none" && !span.hasAttribute("data-glyph") && !span.getAttribute("data-testid") && span.textContent.trim()).map((span) => span.textContent.trim()).join("")));
+    report("d1280/hub: from a 1156px window the tile names are full", JSON.stringify(names) === JSON.stringify(["Продажи (Closer)", "Директор / Аналитик", "Куратор Китай", "Куратор Малайзия"]), names);
+    await context.close();
+  }
+  for (const key of ["l1366x657", "l1280x620"]) {
+    for (const mode of ["waiting", "many"]) {
+      const { context, page } = await open("hub", key, { query: `hub=${mode}` });
+      const fit = await page.evaluate(() => ({ sendBottom: Math.round(document.querySelector("[data-testid=v3-aia-hub-send]").getBoundingClientRect().bottom), height: window.innerHeight, picks: getComputedStyle(document.querySelector(".v3-aia-picks")).marginTop }));
+      report(`${key}/hub[${mode}]: the field and «Поручить» are inside the window without scrolling (${fit.sendBottom} ≤ ${fit.height})`, fit.sendBottom <= fit.height && fit.picks === "20px", fit);
+      await context.close();
+    }
+  }
+  // «Поручить» в строке «Всех агентов»: скрыта в покое, видна под курсором, при фокусе внутри строки и на любом устройстве с касанием.
+  {
+    const { context, page } = await open("hub-all", "d1280");
+    const opacity = () => page.locator("[data-testid=v3-aia-ask-director]").evaluate((element) => getComputedStyle(element).opacity);
+    const rest = await opacity();
+    await page.locator("[data-testid=v3-aia-row-director] a[data-queue-open]").focus();
+    await page.waitForTimeout(250);
+    report("d1280/hub-all: «Поручить» is hidden at rest and shows when the row has the focus", rest === "0" && (await opacity()) === "1", { rest, focused: await opacity() });
+    await context.close();
+    const touch = await open("hub-all", "d1280", { context: { hasTouch: true } });
+    report("d1280/hub-all: on a device with touch «Поручить» is always visible", (await touch.page.locator("[data-testid=v3-aia-ask-director]").evaluate((element) => getComputedStyle(element).opacity)) === "1", null);
+    await touch.context.close();
   }
 
   // 3. «История работы»: строка → панель запуска → Esc; с клавиатуры — кнопка «Открыть: …» в строке, фокус на название панели и назад.
@@ -696,6 +821,10 @@ async function main() {
       const { problems, rows, controls } = await rowA11yProblems(page);
       report(`${key}/drafts: rows are not tab stops and every focusable element in them has a role and a name`, problems.length === 0 && rows > 1 && controls >= 3, { problems, rows, controls });
     }
+    // «Ещё N у других агентов»: число старта считает всех агентов роли, поэтому остальные очереди названы ссылками внизу, как было на главной `main`.
+    const elsewhere = page.locator("[data-testid=v3-aia-drafts-elsewhere]");
+    report(`${key}/drafts: «Ещё N у других агентов» names the other agents with links to their queues`, (await elsewhere.innerText()).replace(/\s+/gu, " ") === "Ещё 10 черновиков у других агентов: Продажи (Closer) · 7 Куратор Малайзия · 3"
+      && JSON.stringify(await elsewhere.locator("a").evaluateAll((links) => links.map((link) => link.getAttribute("href")))) === JSON.stringify(["/ai-agents/sales?tab=drafts", "/ai-agents/curator-my?tab=drafts"]), await elsewhere.innerText());
     report(`${key}/drafts: failed-send note sits in the row`, /Остаётся в очереди: WhatsApp сейчас не подключён/u.test(await list.nth(1).innerText()) && (await list.nth(0).locator("[data-testid=v3-aia-draft-note]").count()) === 0, await list.nth(1).innerText());
     report(`${key}/drafts: «действует до» sits in the row of a draft that expires within a day`, /действует до/u.test(await list.nth(2).innerText()) && (await list.nth(0).locator("[data-testid=v3-aia-draft-expires]").count()) === 0, null);
     if (key === "m390") {
@@ -930,6 +1059,48 @@ async function main() {
     report(`${key}/chat: send goes through the existing follow-up action`, sent.name === "followUp" && sent.fields.text === "Проверка связи", sent);
     report(`${key}/chat: console clean`, errors.length === 0, errors);
     await context.close();
+  }
+
+  // 9b. Фокус не теряется. Пустой чат на компьютере открывается с курсором в поле (на телефоне — нет, клавиатуру открывает нажатие); открытый
+  // разговор фокус не забирает; «Остановить» с клавиатуры возвращает курсор в поле, когда агент закончил, а мышью — не отнимает; решение по
+  // черновику с клавиатуры оставляет фокус на «живой» строке результата («Отправлено», role=status), а не на <body>.
+  {
+    const where = (page) => page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName);
+    for (const [key, fresh, expected] of [["d1440", "fresh=1", true], ["m390", "fresh=1", false], ["d1440", "", false]]) {
+      const { context, page } = await open("chat", key, { query: fresh });
+      const at = await where(page);
+      report(`${key}/chat: ${fresh ? "an empty chat" : "an opened conversation"} ${expected ? "opens with the caret in the field" : "does not take the focus"}`, (at === "v3-aia-input") === expected, at);
+      await context.close();
+    }
+    for (const how of ["keyboard", "mouse"]) {
+      const { context, page } = await open("chat", "d1440", { query: "poll=working" });
+      const stop = page.locator("[data-testid=v3-aia-stop]");
+      await stop.waitFor();
+      if (how === "keyboard") {
+        await stop.focus();
+        await page.keyboard.press("Enter");
+      } else {
+        await stop.click();
+      }
+      await page.waitForFunction(() => !document.querySelector("[data-testid=v3-aia-stop]"), null, { timeout: 5000 });
+      await page.waitForTimeout(150);
+      const at = await where(page);
+      report(`d1440/chat: after «Остановить» ${how === "keyboard" ? "from the keyboard the caret is back in the field" : "by mouse the focus is not taken"}`, (at === "v3-aia-input") === (how === "keyboard"), at);
+      await context.close();
+    }
+    {
+      const { context, page } = await open("chat", "d1440");
+      // Первый опрос заменяет заготовку ленты настоящей хроникой и пересоздаёт карточки: решаем уже в устоявшейся ленте.
+      await page.waitForFunction(() => window.__harness.calls.some((call) => call.name === "poll"));
+      await page.waitForTimeout(300);
+      await page.locator("[data-testid=v3-aia-approve]").first().focus();
+      await page.keyboard.press("Enter");
+      await page.locator("[data-testid=v3-aia-draft-sent]").waitFor();
+      await page.waitForTimeout(100);
+      const landed = await page.evaluate(() => ({ testid: document.activeElement?.getAttribute("data-testid"), role: document.activeElement?.getAttribute("role"), text: document.activeElement?.textContent?.trim() }));
+      report("d1440/chat: after «Одобрить и отправить» from the keyboard the focus is on the live «Отправлено» line, not on <body>", landed.testid === "v3-aia-draft-sent" && landed.role === "status" && landed.text === "Отправлено", landed);
+      await context.close();
+    }
   }
 
   // 10. «Чат» на любой ширине: панель и окно помещаются без прокрутки вбок для любого из семи агентов. Вкладки живут в шапке

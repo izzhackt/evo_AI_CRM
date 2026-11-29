@@ -66,7 +66,7 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
       const read = props.drafts;
       if (!read) return null;
       return read.status === "available"
-        ? <NextDrafts agentKey={key} drafts={read.data.drafts} counts={read.data.counts} filter={props.draftsFilter} canManage={canManage && !preview} now={now} />
+        ? <NextDrafts agentKey={key} drafts={read.data.drafts} counts={read.data.counts} filter={props.draftsFilter} canManage={canManage && !preview} now={now} elsewhere={props.elsewhere} />
         : failure(read, "черновики", aiAgentHref(key, { tab: "drafts", show: props.draftsFilter === "all" ? "all" : null }));
     }
     case "instructions":

@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { NextAgentPageLazy, NextAgentUnavailableLazy } from "@/components/staff/ai-agents-next/NextAgentsLazy";
 import { agentGate } from "@/components/staff/ai-agents-next/agent-gate";
 import { chatAgentOptions, chatDraftsFor, type NextChatData } from "@/components/staff/ai-agents-next/chat-model";
+import { waitingElsewhere } from "@/components/staff/ai-agents-next/hub-wait";
 import { taskComposerAccess } from "@/components/staff/tasks/task-composer-access";
 import { AI_AGENT_CATALOG, isAiAgentKey } from "@/lib/ai-agents/contract";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
@@ -118,8 +119,8 @@ export default async function AiAgentPage({
     tab === "drafts" ? readAiAgentDrafts(actor, { key, status: route.draftsFilter === "pending" ? "pending" : null, limit: 50 }) : Promise.resolve(null),
     // «Мои разговоры» — собственные поручения сотрудника этому агенту (RPC без изменений: фильтр здесь).
     chat ? readAiAgentRuns(actor, key, { limit: AI_AGENT_CONVERSATIONS_READ }) : Promise.resolve(null),
-    // Переключатель агента в чате — только агенты роли (`readAiAgents` фильтрует `aiAgentKeysFor`).
-    chat ? readAiAgents(actor) : Promise.resolve(null),
+    // Переключатель агента в чате и «Ещё N у других агентов» на «На одобрение» — только агенты роли (`readAiAgents` фильтрует `aiAgentKeysFor`).
+    chat || tab === "drafts" ? readAiAgents(actor) : Promise.resolve(null),
     // Черновики в ленте чата: последние черновики агента, дальше — только привязанные к своим разговорам (`chatDraftsFor`).
     chat ? readAiAgentDrafts(actor, { key, status: null, limit: 50 }) : Promise.resolve(null),
   ]);
@@ -179,6 +180,8 @@ export default async function AiAgentPage({
     whatsappDailyCapCents: aiAgentsWhatsappDailyCapCents(),
     whatsappCapState,
     chat: chatData,
+    // «На одобрение»: у каких ещё агентов роли ждут решения (чужих агентов в списке нет — они не называются).
+    elsewhere: tab === "drafts" && agentsRead?.status === "available" ? waitingElsewhere(agentsRead.data, key) : undefined,
   };
   // Тексты по умолчанию — только то, что нужно вкладке (как у `AgentBody`): каталог в файлы для браузера не попадает.
   return <NextAgentPageLazy {...bodyProps} defaults={nextAgentDefaults(key, tab)} />;

@@ -14,20 +14,24 @@ const TILE = {
 } as const;
 const ICON = {
   row: { chat: "size-[22px]", trend: "size-6", code: "t-caption" },
-  pick: { chat: "size-6", trend: "size-[26px]", code: "text-[15px] leading-4 font-semibold" },
+  // Без разрядки: положительный `letter-spacing` в разделе запрещён (tests/v3-brand-design.test.mjs); кегль — со шкалы раздела.
+  pick: { chat: "size-6", trend: "size-[26px]", code: "text-sm leading-4 font-semibold" },
 } as const;
 
 /**
  * Плитка агента: пузырь чата у продаж, стрелка роста у аналитики, две буквы страны у куратора. Рисунок: имя агента написано
  * рядом, плитка скрыта от читалки. `row` — 40 px в строке «Всех агентов», `pick` — 56 px в ряду выбора на старте хаба C.
+ * `muted` — агент сейчас не берёт поручение (выключен, не синхронизирован): плитка плоская, пунктиром, значок серым —
+ * сплошными токенами, без прозрачности (`.v3-aia-tile[data-muted]` в ai-agents.css снимает тень).
  */
-export function NextHubTile({ glyph, size = "row", className }: Readonly<{ glyph: HubGlyph; size?: keyof typeof TILE; className?: string }>) {
+export function NextHubTile({ glyph, size = "row", muted = false, className }: Readonly<{ glyph: HubGlyph; size?: keyof typeof TILE; muted?: boolean; className?: string }>) {
   const icon = ICON[size];
   return (
     <span
       aria-hidden="true"
       data-glyph={glyph.kind === "code" ? glyph.code : glyph.kind}
-      className={cn("flex shrink-0 items-center justify-center text-fg", TILE[size], className)}
+      data-muted={muted ? "" : undefined}
+      className={cn("flex shrink-0 items-center justify-center", muted ? "text-fg-3" : "text-fg", TILE[size], muted && "border-dashed border-border-strong bg-transparent", className)}
     >
       {glyph.kind === "chat" ? <MessageCircleMoreIcon className={icon.chat} strokeWidth={1.75} />
         : glyph.kind === "trend" ? <TrendingUpIcon className={icon.trend} strokeWidth={1.6} />

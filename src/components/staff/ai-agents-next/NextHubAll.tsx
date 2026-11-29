@@ -40,7 +40,7 @@ export function NextHubAll({ list, running, faces, runtimeConfigured, preview, p
         {runtimeConfigured ? null : <NextHubKeyMissing className="px-1" />}
         <NextHubAgents rows={model.rows} rules={model.rules} />
         {model.waiting ? (
-          <NextHubPending total={model.waiting.total} href={model.waiting.href} faces={faces} className="justify-self-center" />
+          <NextHubPending waiting={model.waiting} faces={faces} className="justify-self-center" />
         ) : null}
       </div>
     </main>

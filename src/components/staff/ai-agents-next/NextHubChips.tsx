@@ -20,7 +20,7 @@ export function NextHubChips({ starters, onPick }: Readonly<{ starters: readonly
             type="button"
             variant="ghost"
             onClick={() => onPick(starter)}
-            className="h-auto min-h-11 w-full min-w-0 justify-start gap-3 rounded-xl border-0 bg-transparent px-3.5 py-2.5 text-start text-sm leading-5 font-medium text-fg-2 hover:bg-surface-2 hover:text-fg active:scale-100 @2xl:text-[15px] @2xl:leading-[22px]"
+            className="h-auto min-h-11 w-full min-w-0 justify-start gap-3 rounded-xl border-0 bg-transparent px-3.5 py-2.5 text-start text-sm leading-5 font-medium text-fg-2 hover:bg-surface-2 hover:text-fg active:scale-100"
           >
             <CornerDownRightIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" strokeWidth={1.9} />
             <span className="min-w-0 truncate @2xl:whitespace-normal">{starter}</span>

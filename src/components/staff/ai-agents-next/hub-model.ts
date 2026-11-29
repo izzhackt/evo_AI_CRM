@@ -6,6 +6,7 @@ import {
 import { aiAgentHref, aiAgentIsRunnable, aiAgentRunIsActive, aiAgentStateChip, dayTimeRu, lowerFirst, nextScheduledRunRu, relativeTimeRu } from "@/lib/v3/ai-agents-view";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
+import { byAttention, hubWaiting, type HubWaiting } from "./hub-wait";
 
 /**
  * Модель хаба «ИИ-агенты» (вид v2, 27.11.2026; с 29.11.2026 его строки — вид «Все агенты» хаба C): из прочитанного списка
@@ -39,8 +40,7 @@ export type HubModel = Readonly<{
   rows: readonly HubRow[];
   /** Агенты без правил — одной строкой; `href` — «Написать правила» (только администратору). */
   rules: Readonly<{ label: string; count: number; href: string | null }> | null;
-  /** «N ждут решения»: куда ведёт «Разобрать» — к агенту, у которого их больше всего. */
-  waiting: Readonly<{ total: number; href: string }> | null;
+  waiting: HubWaiting | null;
 }>;
 
 const CODES: Readonly<Record<string, string>> = { CN: "CN", MY: "MY", EUROPE: "EU", AE: "AE", TR: "TR" };
@@ -103,13 +103,10 @@ export function rowWords(agent: AiAgentListItem, now: string, running: HubRunnin
   return { status: status ? { word: AI_AGENT_RUN_STATUS_LABELS[status], tone: "neutral", icon: null } : null, line, tail: status ? lastWhen : null };
 }
 
-/** У кого больше ждут решения — выше; дальше порядок каталога. */
-const byAttention = (a: AiAgentListItem, b: AiAgentListItem) => b.stats.draftsPending - a.stats.draftsPending || a.sortOrder - b.sortOrder;
-
 export type HubInput = Readonly<{ list: AiAgentsListResult; running: HubRunning; runtimeConfigured: boolean; preview: boolean; hasDefault: NextAgentsHasDefault }>;
 
 /** Правила у агента есть: свои или по умолчанию из каталога. */
-export const hubHasRules = (agent: AiAgentListItem, hasDefault: NextAgentsHasDefault): boolean => agent.hasInstructionsOverride || hasDefault[agent.key];
+export const hubHasRules = (agent: AiAgentListItem, hasDefault: NextAgentsHasDefault): boolean => agent.hasInstructionsOverride || hasDefault[agent.key] === true;
 /** Сам агент берёт поручение: включён и синхронизирован; Директору — только администратор (ключ Claude и правила — отдельно). */
 export const hubAgentUsable = (agent: AiAgentListItem, isAdmin: boolean): boolean =>
   agent.enabled && aiAgentIsRunnable(agent.sync) && !(agent.key === "director" && !isAdmin);
@@ -131,7 +128,6 @@ export function hubModel(input: HubInput): HubModel {
   });
   const bare = list.agents.filter((agent) => !hasRules(agent)).sort((a, b) => a.sortOrder - b.sortOrder);
   const short = (agent: AiAgentListItem) => (agent.groupKey === "curators" && agent.direction ? DIRECTION_LABELS[agent.direction] : agent.title);
-  const top = [...list.agents].sort(byAttention)[0];
   return {
     rows,
     rules: bare.length === 0 ? null : {
@@ -139,6 +135,6 @@ export function hubModel(input: HubInput): HubModel {
       count: bare.length,
       href: list.isAdmin && !preview ? aiAgentHref(bare[0].key, { tab: "instructions" }) : null,
     },
-    waiting: list.summary.draftsPending > 0 && top ? { total: list.summary.draftsPending, href: aiAgentHref(top.key, { tab: "drafts" }) } : null,
+    waiting: hubWaiting(list),
   };
 }

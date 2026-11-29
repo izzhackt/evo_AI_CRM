@@ -8,15 +8,14 @@ import type { AiAgentKey } from "@/lib/ai-agents/contract";
 import { cn } from "@/lib/utils";
 
 import type { HubPick, HubStart } from "./hub-start";
-import { NextHubSign, NextHubTile } from "./NextHubParts";
+import { NextHubCheck, NextHubSign, NextHubTile } from "./NextHubParts";
 import { useScrollable } from "./use-scrollable";
 
 /**
- * Ячейка ряда: 84 px на телефоне, 148 px на широком экране (холст), 136 px между ними — чтобы четыре агента и «+» стояли одной
- * строкой и в окне 1024 px. Плитка по центру, имя под ней. Скругление — контрола набора (`rounded-ctl` у `Button`): по нему
- * идёт рамка фокуса всей ячейки.
+ * Ячейка ряда (холст P3 «Премиум»): 86 px на телефоне — четыре агента в одну строку на 393 px, не уже 136 px на компьютере.
+ * Плитка по центру, имя под ней. Скругление 16 px — по нему идёт рамка фокуса всей ячейки.
  */
-const CELL = "flex w-[5.25rem] flex-none flex-col items-center rounded-ctl px-1 pt-1.5 pb-0.5 text-center @2xl:w-[8.5rem] @4xl:w-[9.25rem]";
+const CELL = "flex w-[5.375rem] flex-none flex-col items-center rounded-2xl px-1 pt-2 pb-1 text-center @2xl:w-auto @2xl:min-w-[8.5rem] @2xl:max-w-[11rem] @2xl:px-2";
 
 /** Имя плитки целиком — для читалки и подсказки под курсором: «Куратор Китай — последний запуск не удался». */
 const labelOf = (pick: HubPick) => (pick.state ? `${pick.title} — ${pick.state}` : pick.title);
@@ -33,8 +32,9 @@ function Face({ pick }: Readonly<{ pick: HubPick }>) {
       <span className="relative">
         <NextHubTile glyph={pick.glyph} size="pick" />
         {pick.sign ? <NextHubSign sign={pick.sign} testId={`v3-aia-sign-${pick.key}`} /> : null}
+        <NextHubCheck />
       </span>
-      <span className="mt-2.5 block max-w-full truncate t-caption text-fg-2 group-aria-pressed/tile:font-semibold group-aria-pressed/tile:text-fg">
+      <span className="mt-4 block max-w-full truncate text-[13px] leading-[18px] font-medium text-fg-2 group-aria-pressed/tile:font-semibold group-aria-pressed/tile:text-fg">
         <span className="sr-only">{labelOf(pick)}</span>
         <span aria-hidden="true" className="@2xl:hidden">{pick.short}</span>
         <span aria-hidden="true" className="hidden @2xl:inline">{pick.title}</span>
@@ -47,12 +47,12 @@ function Face({ pick }: Readonly<{ pick: HubPick }>) {
 function RulesTile({ rules }: Readonly<{ rules: NonNullable<HubStart["rules"]> }>) {
   return (
     <>
-      <span aria-hidden="true" className="mx-2 mt-3 hidden h-10 w-px shrink-0 bg-border @2xl:block" />
+      <span aria-hidden="true" className="mx-2 mt-4 hidden h-10 w-px shrink-0 bg-border @2xl:block" />
       <Link href={rules.href} data-testid="v3-aia-rules-pick" className={cn(CELL, "group/rules hidden text-fg @2xl:flex")}>
-        <span aria-hidden="true" className="flex size-[3.25rem] items-center justify-center rounded-2xl border-[1.5px] border-dashed border-border-strong text-fg-3 transition-colors duration-150 group-hover/rules:border-control-edge group-hover/rules:text-fg motion-reduce:transition-none">
+        <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-[18px] border border-dashed border-border-strong text-fg-3 transition-colors duration-150 group-hover/rules:border-control-edge group-hover/rules:text-fg motion-reduce:transition-none">
           <PlusIcon className="size-5" strokeWidth={1.75} />
         </span>
-        <span className="mt-2.5 block max-w-full truncate t-caption text-fg-2">
+        <span className="mt-4 block max-w-full truncate text-[13px] leading-[18px] font-medium text-fg-2">
           {rules.label}<span className="sr-only">: правил пока нет, {rules.count === 1 ? "выключен" : "выключены"}.</span>
         </span>
         <span className="mt-0.5 t-caption font-medium text-fg underline-offset-[3px] group-hover/rules:underline">Написать правила</span>
@@ -70,18 +70,19 @@ function RulesTile({ rules }: Readonly<{ rules: NonNullable<HubStart["rules"]> }
 export function NextHubTiles({ picks, rules, selected, onSelect }: Readonly<{
   picks: readonly HubPick[];
   rules: HubStart["rules"];
+  /** Выбранный агент; после «×» у упоминания в поле — никто (`undefined`), ни одна плитка не нажата. */
   selected?: AiAgentKey;
   onSelect?: (key: AiAgentKey) => void;
 }>) {
   const [row, scrolls] = useScrollable<HTMLDivElement>(picks.map((pick) => pick.key).join());
   return (
-    <div className="mt-5 flex w-full items-start justify-center self-stretch @2xl:mt-7" data-testid="v3-aia-picks">
+    <div className="mt-8 flex w-full items-start justify-center self-stretch @2xl:mt-10" data-testid="v3-aia-picks">
       <div
         ref={row}
         role={onSelect ? "group" : "list"}
         aria-label={onSelect ? "Кому поручить" : "Агенты"}
         tabIndex={scrolls ? 0 : undefined}
-        className="-mx-4 flex min-w-0 flex-1 justify-center-safe gap-0.5 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] focus-visible:-outline-offset-2 @2xl:mx-0 @2xl:flex-initial @2xl:flex-wrap @2xl:gap-x-0 @2xl:gap-y-3 @2xl:overflow-visible @2xl:p-0 [&::-webkit-scrollbar]:hidden"
+        className="-mx-4 flex min-w-0 flex-1 justify-center-safe gap-0 overflow-x-auto px-4 py-2 [scrollbar-width:none] focus-visible:-outline-offset-2 @2xl:mx-0 @2xl:flex-initial @2xl:flex-wrap @2xl:gap-x-2 @2xl:gap-y-4 @2xl:overflow-visible @2xl:p-0 [&::-webkit-scrollbar]:hidden"
       >
         {picks.map((pick) => (onSelect ? (
           <Button

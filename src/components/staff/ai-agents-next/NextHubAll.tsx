@@ -3,15 +3,15 @@ import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
 import type { NextAgentsHasDefault } from "./agent-defaults";
 import { hubModel, type HubRunning } from "./hub-model";
 import { NextHubAgents } from "./NextHubAgents";
-import { NextHubBack, NextHubPreviewChip, NextHubWeekLink } from "./NextHubHeader";
+import { NextHubBack, NextHubGemini, NextHubPreviewChip, NextHubWeekLink } from "./NextHubHeader";
 import { NextHubKeyMissing } from "./NextHubParts";
 import { NextHubPending } from "./NextHubPending";
 
 /**
  * «Все агенты и их работа» (`/ai-agents?view=all`, хаб C, 29.11.2026): подробный список агентов роли — строки вида v2
  * (`NextHubRow`: что делает или когда работал, состояние словом, «Поручить», «N ждут»), агенты без правил одной строкой и
- * «N ждут решения». Своя небольшая шапка «Все агенты» с возвратом на старт и тихой ссылкой «Работа за 7 дней» (числа недели —
- * на своей странице, решение Айвара 29.11.2026); поля поручения здесь нет — оно на старте.
+ * «N ждут решения». Своя небольшая шапка «Все агенты» с возвратом на старт и тихими ссылками «Работа за 7 дней» (числа недели —
+ * на своей странице, решение Айвара 29.11.2026) и «Помощник в чате WhatsApp» (на телефоне старта их нет); поля поручения здесь нет — оно на старте.
  */
 export function NextHubAll({ list, running, faces, runtimeConfigured, preview, previewRole, hasDefault }: Readonly<{
   list: AiAgentsListResult;
@@ -30,7 +30,10 @@ export function NextHubAll({ list, running, faces, runtimeConfigured, preview, p
         <div className="flex min-w-0 items-center">
           <h1 className="t-page-title text-fg">Все агенты</h1>
         </div>
-        <NextHubWeekLink testId="v3-aia-week-link" className="t-caption text-fg" />
+        <div className="flex flex-wrap items-center gap-x-5">
+          <NextHubWeekLink testId="v3-aia-week-link" className="t-caption text-fg" />
+          <NextHubGemini testId="v3-aia-gemini" className="t-caption text-fg" />
+        </div>
       </div>
       <div className="mt-4 grid min-w-0 gap-4" data-testid="v3-aia-hub">
         {preview ? <div><NextHubPreviewChip role={previewRole} /></div> : null}

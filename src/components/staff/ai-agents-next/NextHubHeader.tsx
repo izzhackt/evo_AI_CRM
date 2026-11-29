@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { AI_AGENTS_HUB_HREF } from "@/lib/v3/ai-agents-view";
 import { cn } from "@/lib/utils";
 
-import { HUB_WEEK_HREF } from "./hub-start";
+import { HUB_ALL_HREF, HUB_WEEK_HREF } from "./hub-start";
 
 /** Помощник Gemini в чате WhatsApp — не агент каталога, своя страница `/ai-agent`. */
 const GEMINI_HREF = "/ai-agent";
@@ -20,14 +20,14 @@ export function QuietArrow() {
   return <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />;
 }
 
-/** Ссылка на помощника в чате WhatsApp: в верхней строке на компьютере, внизу хаба на телефоне. */
+/** Ссылка на помощника в чате WhatsApp: в верхней строке старта на компьютере и в шапке «Всех агентов». */
 export function NextHubGemini({ className, testId }: Readonly<{ className?: string; testId: string }>) {
   return <Link href={GEMINI_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>{GEMINI}<QuietArrow /></Link>;
 }
 
 /**
- * «Работа за 7 дней →» — страница итогов недели (`?view=week`, решение Айвара 29.11.2026): в верхней строке старта рядом с
- * помощником (на телефоне — в ссылках внизу) и в шапке «Всех агентов». Без чисел: они на своей странице.
+ * «Работа за 7 дней →» — страница итогов недели (`?view=week`, решение Айвара 29.11.2026): в верхней строке старта на
+ * компьютере и в шапке «Всех агентов». Без чисел: они на своей странице.
  */
 export function NextHubWeekLink({ className, testId }: Readonly<{ className?: string; testId: string }>) {
   return <Link href={HUB_WEEK_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>Работа за 7 дней<QuietArrow /></Link>;
@@ -52,18 +52,25 @@ export function NextHubPreviewChip({ role }: Readonly<{ role: string | null }>) 
   );
 }
 
+/** «Все агенты →» — подробный список (`?view=all`): справа в верхней строке старта, на телефоне — одна под примерами. */
+export function NextHubAllLink({ className, testId }: Readonly<{ className?: string; testId: string }>) {
+  return <Link href={HUB_ALL_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>Все агенты<QuietArrow /></Link>;
+}
+
 /**
- * Верхняя строка старта хаба C (холст владельца 29.11.2026): слева — чип просмотра роли (только в просмотре), справа — тихие
- * ссылки «Работа за 7 дней» и «Помощник в чате WhatsApp» (числа недели — на своей странице, решение Айвара 29.11.2026). Своего
- * заголовка у строки нет: единственный h1 — «Что поручить агентам?» по центру. На телефоне здесь только чип: обе ссылки — внизу.
+ * Верхняя строка старта хаба C (холст P3 «Премиум» 29.11.2026): слева — чип просмотра роли (только в просмотре), справа — тихие
+ * ссылки «Все агенты», «Работа за 7 дней» и «Помощник в чате WhatsApp». Своего заголовка у строки нет: единственный h1 —
+ * «Что поручить агентам?» по центру. На телефоне здесь только чип: «Все агенты» — под примерами, «Работа за 7 дней» и помощник —
+ * в шапке «Всех агентов» («без перегруза»).
  */
 export function NextHubHeader({ preview, previewRole }: Readonly<{ preview: boolean; previewRole: string | null }>) {
   return (
-    <div className="flex flex-col items-center gap-2 @2xl:min-h-11 @2xl:flex-row @2xl:flex-wrap @2xl:justify-between @2xl:gap-x-6">
+    <div className="flex flex-col items-center gap-2 @2xl:min-h-16 @2xl:flex-row @2xl:flex-wrap @2xl:justify-between @2xl:gap-x-6">
       {preview ? <NextHubPreviewChip role={previewRole} /> : null}
-      <div className="hidden min-w-0 flex-wrap items-center gap-x-5 @2xl:ms-auto @2xl:flex">
-        <NextHubWeekLink testId="v3-aia-week-link" className="t-caption text-fg" />
-        <NextHubGemini testId="v3-aia-gemini" className="t-caption text-fg" />
+      <div className="hidden min-w-0 flex-wrap items-center gap-x-6 @2xl:ms-auto @2xl:flex">
+        <NextHubAllLink testId="v3-aia-all" className="text-[13px] leading-5 font-medium text-fg" />
+        <NextHubWeekLink testId="v3-aia-week-link" className="text-[13px] leading-5 font-medium text-fg" />
+        <NextHubGemini testId="v3-aia-gemini" className="text-[13px] leading-5 font-medium text-fg" />
       </div>
     </div>
   );

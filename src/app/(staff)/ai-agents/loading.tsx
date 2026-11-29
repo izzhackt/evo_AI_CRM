@@ -2,7 +2,7 @@ import { SkeletonBlock } from "@/components/ui";
 
 /**
  * Пока читается хаб: заготовки по форме старта хаба C (выбор владельца 29.11.2026) — тихие ссылки сверху (только на
- * компьютере: на телефоне они внизу), по центру заголовок, ряд плиток агентов и поле поручения. Заголовок страницы для
+ * компьютере), по центру заголовок, ряд плиток агентов и поле поручения. Заголовок страницы для
  * читалки — «ИИ-агенты» (как у вкладки браузера): что откроется — старт, «Все агенты» или «Работа за 7 дней», — заготовка не знает.
  */
 export default function Loading() {
@@ -20,9 +20,9 @@ export default function Loading() {
         <div className="flex w-full max-w-[49rem] flex-col items-center">
           <SkeletonBlock className="h-8 w-72 max-w-full @2xl:h-10 @2xl:w-[26rem]" />
           <div className="mt-6 flex gap-8 @2xl:mt-8 @2xl:gap-24">
-            {[0, 1, 2].map((index) => <SkeletonBlock key={index} className="size-12 rounded-2xl @2xl:size-[3.25rem]" />)}
+            {[0, 1, 2].map((index) => <SkeletonBlock key={index} className="size-14 rounded-[18px]" />)}
           </div>
-          <SkeletonBlock className="mt-10 h-[7.5rem] w-full rounded-[22px] @2xl:mt-12 @2xl:rounded-3xl" />
+          <SkeletonBlock className="mt-10 h-[6.5rem] w-full rounded-[28px] @2xl:mt-12 @2xl:h-[9.5rem]" />
         </div>
       </div>
     </main>

@@ -38,3 +38,21 @@ export function NextHubPending({ total, href, faces, className }: Readonly<{ tot
     </Link>
   );
 }
+
+/**
+ * «[10] ждут решения →» над заголовком старта (холст P3 «Премиум», вариант V2 «Над заголовком», выбор владельца 29.11.2026):
+ * тихий белый чип 36 px внутри ссылки 44 px, волосяная рамка, полное скругление, число — белыми цифрами в графитовом круге
+ * (не красный: это не беда, а работа), без тени и без инициалов. Ведёт в «На одобрение» агента, у которого их больше всего.
+ * Ждать нечего — чипа нет.
+ */
+export function NextHubWaitChip({ total, href }: Readonly<{ total: number; href: string }>) {
+  return (
+    <Link href={href} data-testid="v3-aia-pending" className="group/pending mb-5 inline-flex min-h-11 max-w-full items-center text-fg">
+      <span className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface ps-1.5 pe-3.5 t-label whitespace-nowrap transition-colors duration-150 group-hover/pending:border-border-strong motion-reduce:transition-none">
+        <span className="inline-flex h-6 min-w-[1.625rem] items-center justify-center rounded-full bg-fg px-[7px] text-xs leading-4 font-semibold text-surface tabular-nums">{total}</span>
+        <span className="underline-offset-4 group-hover/pending:underline group-focus-visible/pending:underline">{pluralRu(total, ["ждёт", "ждут", "ждут"])} решения</span>
+        <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+      </span>
+    </Link>
+  );
+}

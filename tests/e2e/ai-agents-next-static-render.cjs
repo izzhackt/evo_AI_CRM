@@ -356,7 +356,8 @@ async function main() {
   // 2. Старт хаба C «Старт как ChatGPT» (выбор владельца 29.11.2026): тихая строка сверху, единственный h1 «Что поручить агентам?»,
   // плитки агентов роли — кнопки выбора, поле поручения выбранному агенту с его примерами, «N ждут решения», «Все агенты и их работа».
   const picksOf = (page) => page.locator("[data-testid^=v3-aia-pick-]").evaluateAll((items) => items.map((item) => ({ key: item.getAttribute("data-testid").slice("v3-aia-pick-".length), pressed: item.getAttribute("aria-pressed") })));
-  const placeholderOf = (page) => page.locator("[data-testid=v3-aia-hub-input]").getAttribute("placeholder");
+  // Кому уйдёт поручение — подпись поля («Поручение агенту «…»»); глазами — упоминание «@ Агент ×» в поле (холст P3 «Премиум»).
+  const placeholderOf = (page) => page.locator("[data-testid=v3-aia-hub-input]").evaluate((field) => field.labels?.[0]?.textContent ?? null);
   const pressedOf = (page, agent) => page.locator(`[data-testid=v3-aia-pick-${agent}]`).getAttribute("aria-pressed");
   for (const key of ["d1280", "m390"]) {
     const { context, page, errors } = await open("hub", key);
@@ -364,41 +365,56 @@ async function main() {
     report(`${key}/hub: the start has no agent rows, island, stat tiles, dark strip or mascots`, (await page.locator("[data-testid^=v3-aia-row-], [data-testid=v3-aia-island], [data-slot=stat-tile], [data-testid=v3-aia-now], main img").count()) === 0, null);
     const headings = (await page.locator("h1").allInnerTexts()).map((text) => text.trim());
     report(`${key}/hub: the one h1 is «Что поручить агентам?»`, JSON.stringify(headings) === JSON.stringify(["Что поручить агентам?"]), headings);
-    // Числа недели — своей страницей (решение Айвара 29.11.2026): на старте только тихая ссылка «Работа за 7 дней →» — в верхней
-    // строке рядом с помощником на компьютере, в ссылках внизу на телефоне.
-    const weekLink = page.locator(`[data-testid=${phone ? "v3-aia-week-link-phone" : "v3-aia-week-link"}]`);
+    // Числа недели — своей страницей (решение Айвара 29.11.2026): на компьютере сверху три тихие ссылки («Все агенты», «Работа за
+    // 7 дней», помощник); на телефоне («без перегруза», холст P3) — только «Все агенты →» под примерами.
+    const weekLink = page.locator("[data-testid=v3-aia-week-link]");
     const startText = (await page.locator("[data-testid=v3-ai-agents]").innerText()).replace(/\s+/gu, " ");
-    report(`${key}/hub: no 7-day numbers on the start; «Работа за 7 дней» ${phone ? "is in the links below" : "is in the top bar"} and opens ?view=week`, !/За 7 дней:|без ошибок|\d+ запуск/u.test(startText) && (await weekLink.isVisible()) && (await weekLink.innerText()).trim() === "Работа за 7 дней" && (await weekLink.getAttribute("href")) === "/ai-agents?view=week" && !(await page.locator(`[data-testid=${phone ? "v3-aia-week-link" : "v3-aia-week-link-phone"}]`).isVisible()), startText.slice(0, 200));
+    const quiet = await Promise.all(["v3-aia-all", "v3-aia-week-link", "v3-aia-gemini", "v3-aia-all-phone"].map((testid) => page.locator(`[data-testid=${testid}]`).isVisible()));
+    report(`${key}/hub: no 7-day numbers on the start; ${phone ? "only «Все агенты →» below the starters" : "«Все агенты», «Работа за 7 дней», помощник in the top bar"}`, !/За 7 дней:|без ошибок|\d+ запуск/u.test(startText) && JSON.stringify(quiet) === JSON.stringify(phone ? [false, false, false, true] : [true, true, true, false]) && (phone || ((await weekLink.innerText()).trim() === "Работа за 7 дней" && (await weekLink.getAttribute("href")) === "/ai-agents?view=week")), { quiet, text: startText.slice(0, 120) });
+    // Фон старта — тот же узор Эви, что у чата агента; «[N] ждут решения →» — чип над заголовком (вариант V2).
+    const look = await page.evaluate(() => {
+      const main = document.querySelector("[data-testid=v3-ai-agents]");
+      const chip = document.querySelector("[data-testid=v3-aia-pending]").getBoundingClientRect();
+      return { evi: main.classList.contains("v3-evi-bg") && getComputedStyle(main, "::before").maskImage !== "none", chipAbove: chip.bottom <= document.querySelector("h1").getBoundingClientRect().top, chipHeight: Math.round(chip.height) };
+    });
+    report(`${key}/hub: the start has the chat's Эви background and the «ждут решения» chip above the h1`, look.evi && look.chipAbove && look.chipHeight >= 44, look);
     // Слов под плитками нет: знак в углу — только у того, у кого беда («!» на красном круге); слова — в имени кнопки и подсказке.
     const signs = await page.locator("[data-testid^=v3-aia-sign-]").evaluateAll((items) => items.map((item) => `${item.getAttribute("data-testid").slice("v3-aia-sign-".length)}:${item.getAttribute("data-sign")}`));
     report(`${key}/hub: no words under the tiles; only the failed agent has a sign («!»)`, JSON.stringify(signs) === JSON.stringify(["curator-cn:problem"]) && (await page.locator("[data-testid^=v3-aia-word-]").count()) === 0, signs);
     const corner = await page.evaluate(() => {
       const sign = document.querySelector("[data-testid=v3-aia-sign-curator-cn]");
-      const tile = sign.previousElementSibling.getBoundingClientRect();
+      const tile = sign.closest(".relative").firstElementChild.getBoundingClientRect();
       const cell = sign.closest("[data-testid^=v3-aia-pick-]").getBoundingClientRect();
       const box = sign.getBoundingClientRect();
       const fill = getComputedStyle(sign).backgroundColor;
-      return { dx: Math.round(box.left + box.width / 2 - tile.right), dy: Math.round(box.top + box.height / 2 - tile.top), inCell: box.top >= cell.top - 0.5 && box.right <= cell.right + 0.5, size: Math.round(box.width), fill, glyph: Boolean(sign.querySelector("svg")) };
+      return { dx: Math.round(box.left + box.width / 2 - tile.right), dy: Math.round(box.top + box.height / 2 - tile.bottom), inCell: box.bottom <= cell.bottom + 0.5 && box.right <= cell.right + 0.5, size: Math.round(box.width), fill, glyph: Boolean(sign.querySelector("svg")) };
     });
-    report(`${key}/hub: the «!» sits on the tile's top-right corner inside its cell, red with a white glyph`, Math.abs(corner.dx) <= 6 && Math.abs(corner.dy) <= 6 && corner.inCell && corner.size >= 16 && corner.fill === "rgb(180, 35, 24)" && corner.glyph, corner);
+    report(`${key}/hub: the «!» sits on the tile's bottom-right corner inside its cell, red with a white glyph`, Math.abs(corner.dx) <= 6 && Math.abs(corner.dy) <= 6 && corner.inCell && corner.size >= 16 && corner.fill === "rgb(180, 35, 24)" && corner.glyph, corner);
     const failedTile = page.locator("[data-testid=v3-aia-pick-curator-cn]");
     report(`${key}/hub: the failed tile says it in its name and tooltip`, (await failedTile.getAttribute("title")) === "Куратор Китай — последний запуск не удался" && (await page.getByRole("button", { name: "Куратор Китай — последний запуск не удался" }).count()) === 1, await failedTile.getAttribute("title"));
     const picks = await picksOf(page);
     report(`${key}/hub: tiles of the role's agents in a fixed order, the first ready one pressed`, JSON.stringify(picks) === JSON.stringify([{ key: "sales", pressed: "true" }, { key: "director", pressed: "false" }, { key: "curator-cn", pressed: "false" }, { key: "curator-my", pressed: "false" }]), picks);
-    report(`${key}/hub: the field is for the pressed agent, «Авто» on its line`, (await placeholderOf(page)) === "Поручение для «Продажи (Closer)»" && (await page.locator("[data-testid=v3-aia-note-auto]").count()) === 1, await placeholderOf(page));
+    report(`${key}/hub: the field is for the pressed agent, «Авто» on its line`, (await placeholderOf(page)) === "Поручение агенту «Продажи (Closer)»" && (await page.locator("[data-testid=v3-aia-note-auto]").count()) === 1, await placeholderOf(page));
     // «+» агентов без правил — только администратору и только на компьютере: за чертой, в «Правила агента» первого из них.
     const rulesTile = page.locator("[data-testid=v3-aia-rules-pick]");
     report(`${key}/hub: «+» of the agents without rules ${phone ? "is not on the phone" : "opens the first one's rules"}`, phone ? !(await rulesTile.isVisible()) : (await rulesTile.isVisible()) && (await rulesTile.getAttribute("href")) === "/ai-agents/curator-eu?tab=instructions", null);
     // Выбор плитки: нажатием (на телефоне — касанием) и с клавиатуры; поле и строка под ним — о выбранном агенте.
     await page.locator("[data-testid=v3-aia-pick-curator-cn]").click();
     const failedLink = page.locator("[data-testid=v3-aia-note-link]");
-    report(`${key}/hub: a tile press picks the agent; its failed last run is said under the field with «Посмотреть»`, (await pressedOf(page, "curator-cn")) === "true" && (await pressedOf(page, "sales")) === "false" && (await placeholderOf(page)) === "Поручение для «Куратор Китай»" && (await failedLink.getAttribute("href")) === "/ai-agents/curator-cn?tab=runs", await placeholderOf(page));
+    report(`${key}/hub: a tile press picks the agent; its failed last run is said under the field with «Посмотреть»`, (await pressedOf(page, "curator-cn")) === "true" && (await pressedOf(page, "sales")) === "false" && (await placeholderOf(page)) === "Поручение агенту «Куратор Китай»" && (await failedLink.getAttribute("href")) === "/ai-agents/curator-cn?tab=runs", await placeholderOf(page));
+    // Упоминание в поле — «@ Китай ×» на телефоне, «@ Куратор Китай ×» на компьютере; «×» снимает выбор и ведёт фокус к плиткам.
+    const mention = (await page.locator("[data-testid=v3-aia-mention]").innerText()).replace(/\s+/gu, " ").trim();
+    await page.locator("[data-testid=v3-aia-mention-clear]").click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid")?.startsWith("v3-aia-pick-"), null, { timeout: 2000 }).catch(() => null);
+    const cleared = await page.evaluate(() => ({ pressed: document.querySelectorAll("[data-testid^=v3-aia-pick-][aria-pressed=true]").length, mention: Boolean(document.querySelector("[data-testid=v3-aia-mention]")), send: document.querySelector("[data-testid=v3-aia-hub-send]").disabled, focus: document.activeElement?.getAttribute("data-testid") }));
+    report(`${key}/hub: the field shows «@ agent ×»; × clears the pick back to the tiles`, mention === (phone ? "@ Китай" : "@ Куратор Китай") && cleared.pressed === 0 && !cleared.mention && cleared.send && /^v3-aia-pick-/u.test(cleared.focus ?? ""), { mention, cleared });
+    await page.locator("[data-testid=v3-aia-pick-curator-cn]").click();
     if (phone) {
       await page.locator("[data-testid=v3-aia-pick-sales]").click();
     } else {
       await page.locator("[data-testid=v3-aia-pick-director]").focus();
       await page.keyboard.press("Enter");
-      report(`${key}/hub: Enter on a focused tile picks it`, (await pressedOf(page, "director")) === "true" && (await placeholderOf(page)) === "Поручение для «Директор / Аналитик»" && (await page.locator("[data-testid=v3-aia-note]").count()) === 0, await placeholderOf(page));
+      report(`${key}/hub: Enter on a focused tile picks it`, (await pressedOf(page, "director")) === "true" && (await placeholderOf(page)) === "Поручение агенту «Директор / Аналитик»" && (await page.locator("[data-testid=v3-aia-note]").count()) === 0, await placeholderOf(page));
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Space");
       report(`${key}/hub: Shift+Tab reaches the previous tile and Space picks it`, (await pressedOf(page, "sales")) === "true" && (await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))) === "v3-aia-pick-sales", null);

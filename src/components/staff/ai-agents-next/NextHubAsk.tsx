@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { AiAgentKey } from "@/lib/ai-agents/contract";
 
@@ -10,16 +10,22 @@ import { NextHubTiles } from "./NextHubTiles";
 
 /**
  * Выбор агента и поле поручения на старте хаба C: плитка, на которую нажали, — та, кому уйдёт поручение (состояние клиента,
- * без перехода). Сначала выбран первый агент в порядке каталога, который сейчас берёт поручение.
+ * без перехода); в поле она — упоминание «@ Агент ×» (холст P3 «Премиум», 29.11.2026). Сначала выбран первый агент в порядке
+ * каталога, который сейчас берёт поручение. «×» снимает выбор: ни одна плитка не нажата, отправить некому, фокус — на ряд плиток.
  */
 export function NextHubAsk({ picks, rules, disabled }: Readonly<{ picks: readonly HubPick[]; rules: HubStart["rules"]; disabled: boolean }>) {
-  const [key, setKey] = useState<AiAgentKey | undefined>(() => (picks.find((pick) => pick.ready) ?? picks[0])?.key);
-  const pick = picks.find((one) => one.key === key) ?? picks[0];
-  if (!pick) return null;
+  const [key, setKey] = useState<AiAgentKey | null>(() => (picks.find((pick) => pick.ready) ?? picks[0])?.key ?? null);
+  const box = useRef<HTMLDivElement>(null);
+  const pick = picks.find((one) => one.key === key) ?? null;
+  if (picks.length === 0) return null;
+  function clear() {
+    setKey(null);
+    requestAnimationFrame(() => box.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus());
+  }
   return (
-    <>
-      <NextHubTiles picks={picks} rules={rules} selected={pick.key} onSelect={setKey} />
-      <NextHubComposer pick={pick} disabled={disabled} />
-    </>
+    <div ref={box} className="contents">
+      <NextHubTiles picks={picks} rules={rules} selected={pick?.key} onSelect={setKey} />
+      <NextHubComposer pick={pick} onClear={clear} disabled={disabled} />
+    </div>
   );
 }

@@ -7,18 +7,19 @@ import type { HubGlyph, HubSign, HubStatus } from "./hub-model";
 const TILE = {
   // Строка «Всех агентов»: тёплая подложка стола; под курсором строки темнеет (`group/row`).
   row: "size-10 rounded-xl bg-bg transition-colors duration-150 group-hover/row:bg-surface-2 motion-reduce:transition-none",
-  // Плитка выбора на старте: белая с волосяной рамкой; выбранная — тёмное кольцо через полосу стола (контур, а не тень:
-  // в режиме высокой контрастности тень пропадает, контур остаётся).
-  pick: "size-12 rounded-[15px] border border-border bg-surface transition-colors duration-150 group-hover/tile:border-border-strong group-aria-pressed/tile:outline-2 group-aria-pressed/tile:outline-offset-[3px] group-aria-pressed/tile:outline-fg motion-reduce:transition-none @2xl:size-[3.25rem] @2xl:rounded-2xl",
+  // Плитка выбора на старте (P3 «Премиум», 29.11.2026): белая 56 px, скругление 18 px, волосяная рамка и мягкая тень
+  // (`.v3-aia-tile`); выбранная — тёмное кольцо через полосу листа (контур, а не тень: в режиме высокой контрастности тень
+  // пропадает, контур остаётся).
+  pick: "v3-aia-tile size-14 rounded-[18px] border border-border bg-surface transition-[border-color,transform] duration-150 group-hover/tile:-translate-y-px group-hover/tile:border-border-strong group-aria-pressed/tile:outline-2 group-aria-pressed/tile:outline-offset-[3px] group-aria-pressed/tile:outline-fg motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0",
 } as const;
 const ICON = {
   row: { chat: "size-[22px]", trend: "size-6", code: "t-caption" },
-  pick: { chat: "size-6 @2xl:size-[26px]", trend: "size-[26px] @2xl:size-7", code: "t-item" },
+  pick: { chat: "size-6", trend: "size-[26px]", code: "text-[15px] leading-4 font-semibold tracking-[0.06em] indent-[0.06em]" },
 } as const;
 
 /**
  * Плитка агента: пузырь чата у продаж, стрелка роста у аналитики, две буквы страны у куратора. Рисунок: имя агента написано
- * рядом, плитка скрыта от читалки. `row` — 40 px в строке «Всех агентов», `pick` — 48 px (на компьютере 52 px) в ряду выбора на старте хаба C.
+ * рядом, плитка скрыта от читалки. `row` — 40 px в строке «Всех агентов», `pick` — 56 px в ряду выбора на старте хаба C.
  */
 export function NextHubTile({ glyph, size = "row", className }: Readonly<{ glyph: HubGlyph; size?: keyof typeof TILE; className?: string }>) {
   const icon = ICON[size];
@@ -36,23 +37,36 @@ export function NextHubTile({ glyph, size = "row", className }: Readonly<{ glyph
 }
 
 /**
- * Знак в правом верхнем углу плитки старта — только когда он важен (решение Айвара 29.11.2026: слова под плитками нагружали
- * страницу): «!» на красном круге — беда (последний запуск не удался, нужно внимание, остановлен по лимиту, ошибка
- * синхронизации) — форма, а не только цвет; спокойная зелёная точка — работает. Слова — в имени плитки и подсказке, знак —
- * рисунок. Кольцо цвета стола отделяет его от рамки плитки и кольца выбранной.
+ * Знак в правом нижнем углу плитки старта — только когда он важен (решение Айвара 29.11.2026: слова под плитками нагружали
+ * страницу; угол — по холсту P3 «Премиум», верхний занят галочкой выбора): «!» на красном круге — беда (последний запуск не
+ * удался, нужно внимание, остановлен по лимиту, ошибка синхронизации) — форма, а не только цвет; спокойная зелёная точка —
+ * работает. Слова — в имени плитки и подсказке, знак — рисунок. Кольцо цвета листа отделяет его от рамки плитки.
  */
 export function NextHubSign({ sign, testId }: Readonly<{ sign: HubSign; testId: string }>) {
   if (sign === "working") {
-    return <span aria-hidden="true" data-testid={testId} data-sign={sign} className="absolute -end-0.5 -top-0.5 size-3 rounded-full border-2 border-bg bg-ok" />;
+    return <span aria-hidden="true" data-testid={testId} data-sign={sign} className="absolute -end-[5px] -bottom-[5px] size-3.5 rounded-full border-2 border-surface bg-ok" />;
   }
   return (
     <span
       aria-hidden="true"
       data-testid={testId}
       data-sign={sign}
-      className="absolute -end-1.5 -top-1.5 flex size-[1.125rem] items-center justify-center rounded-full border-2 border-bg bg-danger text-on-accent"
+      className="absolute -end-[7px] -bottom-[7px] flex size-[1.375rem] items-center justify-center rounded-full border-2 border-surface bg-danger text-on-accent"
     >
       <svg viewBox="0 0 12 12" className="size-2.5" fill="currentColor"><rect x="5" y="1" width="2" height="6.5" rx="1" /><circle cx="6" cy="10" r="1.25" /></svg>
+    </span>
+  );
+}
+
+/** Галочка выбранной плитки — графитовый круг в правом верхнем углу; видна только у нажатой (`aria-pressed`), рисунок. */
+export function NextHubCheck() {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="v3-aia-check"
+      className="absolute -end-2.5 -top-2.5 hidden size-[1.375rem] items-center justify-center rounded-full border-2 border-surface bg-fg text-surface group-aria-pressed/tile:flex"
+    >
+      <CheckIcon className="size-3" strokeWidth={3} />
     </span>
   );
 }

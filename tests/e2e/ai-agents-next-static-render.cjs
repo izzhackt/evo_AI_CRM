@@ -9,7 +9,8 @@
  * проверяются вёрстка, токены нового вида, адаптив, клавиатура, доступность и то, что кнопки зовут те же действия.
  *
  *   node tests/e2e/ai-agents-next-static-render.cjs --screenshots [outDir] [--build-only]
- *     → снимки Playwright Chromium 1440×900, 1280×800, 390×844 (старт хаба C и «Все агенты» `?view=all`; «Чат» на весь
+ *     → снимки Playwright Chromium 1440×900, 1280×800, 390×844 (старт хаба C, «Все агенты» `?view=all` и «Работа агентов за
+ *       7 дней» `?view=week`; «Чат» на весь
  *       экран, «Обзор», «История работы», запуск, «На одобрение», «Правила агента», «Настройки»; панели запуска и черновика)
  *       и проверки (JSON-строки, при нарушении код 1): нет ошибок консоли, нет горизонтальной прокрутки, нажимаемые ≥ 44 px,
  *       axe без нарушений, панели рисуются внутри корня нового вида, Esc закрывает, фокус возвращается на строку;
@@ -18,8 +19,9 @@
  *       `--build-only` — только собрать страницы и пакет (для снимков вручную), без проверок.
  *
  * Главная и страница агента открываются и в других состояниях — параметрами адреса страницы: `?hub=<состояние>` (waiting — по
- * умолчанию, plain, running, running-staff, key, off, unsynced, preview, unavailable, denied, not-ready), `?view=all` (главная —
- * «Все агенты и их работа»), `?agent=<ключ>` и `?drafts=<число ждущих>`; `fixture.search` сцены (`tab`, `run`, `view`) остаётся прежним.
+ * умолчанию, plain, running, running-staff, key, off, unsynced, preview, no-runs, unavailable, denied, not-ready), `?view=all`
+ * (главная — «Все агенты и их работа»), `?view=week` («Работа агентов за 7 дней»), `?agent=<ключ>` и `?drafts=<число ждущих>`;
+ * `fixture.search` сцены (`tab`, `run`, `view`) остаётся прежним.
  * Нажимаемая цель ссылки-названия карточки (`after:absolute after:inset-0`) — вся карточка, если псевдоэлемент закрывает её целиком.
  * Известный отказ: «Кто запустил» на 972 px в «Истории работы» (так и на main); остальные проверки проходят.
  */
@@ -50,6 +52,7 @@ const AGENT_KEYS = ["director", "sales", "curator-cn", "curator-my", "curator-eu
 const SCENES = [
   { name: "hub", path: "/ai-agents", search: "" },
   { name: "hub-all", path: "/ai-agents", search: "view=all" },
+  { name: "hub-week", path: "/ai-agents", search: "view=week" },
   { name: "chat", path: "/ai-agents/director", search: "" },
   { name: "overview", path: "/ai-agents/director", search: "tab=overview" },
   { name: "runs", path: "/ai-agents/director", search: "tab=runs" },
@@ -140,20 +143,22 @@ const runId = params.get("run");
 // waiting (по умолчанию: строка «13 ждут решения» с инициалами), plain (черновиков нет — строки нет),
 // running / running-staff (идёт работа; второе — не администратор), key (ключ Claude не задан), off (ни один агент не включён),
 // unsynced (агенты включены, но ни один не синхронизирован),
-// preview (просмотр роли «Приёмная»), unavailable / denied / not-ready (список агентов не прочитался, нет доступа, раздел готовится);
-// ?view=all — «Все агенты и их работа» вместо старта.
+// preview (просмотр роли «Приёмная»), no-runs (за 7 дней агенты не запускались), unavailable / denied / not-ready (список агентов
+// не прочитался, нет доступа, раздел готовится); ?view=all — «Все агенты и их работа», ?view=week — «Работа агентов за 7 дней».
 const query = new URLSearchParams(location.search);
 const agent = query.get("agent");
 const drafts = query.get("drafts");
 const hubMode = query.get("hub") ?? "waiting";
-const hubView = (query.get("view") ?? params.get("view")) === "all" ? "all" : "start";
+const viewParam = query.get("view") ?? params.get("view");
+const hubView = viewParam === "all" || viewParam === "week" ? viewParam : "start";
 // Данные сцены: запуск целиком; «последние 30 и есть ещё»; вкладка «Все» черновиков (по умолчанию — только ждущие, как отдаёт сервер).
 const over = runId ? { runId, run: F.available(F.RUN_DETAIL), runs: null } : fixture.name === "drafts-wazzup" ? { drafts: F.available(F.DRAFTS_RECEIVE_ONLY) } : fixture.name === "runs-more" ? { runs: F.available({ runs: F.RUNS_MANY, hasMore: true }) } : params.get("show") === "all" ? { draftsFilter: "all" } : {};
 let page;
 // Каталог текстов читает сервер (страницы ai-agents): новому виду он приходит готовым, как и в сборке.
 if (fixture.path === "/ai-agents") {
   const base = hubMode.startsWith("running") ? F.LIST_RUNNING : hubMode === "off" ? F.LIST_OFF : hubMode === "unsynced" ? F.LIST_UNSYNCED
-    : hubMode === "plain" ? F.listVariant(Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, { stats: { draftsPending: 0 } }]))) : F.LIST;
+    : hubMode === "plain" ? F.listVariant(Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, { stats: { draftsPending: 0 } }])))
+      : hubMode === "no-runs" ? F.listVariant(Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, { stats: { runs7d: 0, failed7d: 0, costCents7d: 0 } }]))) : F.LIST;
   // Как отдаёт сервер (readAiAgents): сводка — суммы агентов списка; каждый видит только агентов своей роли: продажник — «Продажи»,
   // просмотр роли «Приёмная» — агентов-кураторов (и тех, у кого правил ещё нет).
   const keys = hubMode === "running-staff" ? ["sales"]
@@ -359,7 +364,25 @@ async function main() {
     report(`${key}/hub: the start has no agent rows, island, stat tiles, dark strip or mascots`, (await page.locator("[data-testid^=v3-aia-row-], [data-testid=v3-aia-island], [data-slot=stat-tile], [data-testid=v3-aia-now], main img").count()) === 0, null);
     const headings = (await page.locator("h1").allInnerTexts()).map((text) => text.trim());
     report(`${key}/hub: the one h1 is «Что поручить агентам?»`, JSON.stringify(headings) === JSON.stringify(["Что поручить агентам?"]), headings);
-    report(`${key}/hub: one quiet line with the 7-day numbers`, /^За 7 дней: 68 запусков · 79% без ошибок · 16,48\s\$$/u.test(await page.locator("[data-testid=v3-aia-week-line]").innerText()), null);
+    // Числа недели — своей страницей (решение Айвара 29.11.2026): на старте только тихая ссылка «Работа за 7 дней →» — в верхней
+    // строке рядом с помощником на компьютере, в ссылках внизу на телефоне.
+    const weekLink = page.locator(`[data-testid=${phone ? "v3-aia-week-link-phone" : "v3-aia-week-link"}]`);
+    const startText = (await page.locator("[data-testid=v3-ai-agents]").innerText()).replace(/\s+/gu, " ");
+    report(`${key}/hub: no 7-day numbers on the start; «Работа за 7 дней» ${phone ? "is in the links below" : "is in the top bar"} and opens ?view=week`, !/За 7 дней:|без ошибок|\d+ запуск/u.test(startText) && (await weekLink.isVisible()) && (await weekLink.innerText()).trim() === "Работа за 7 дней" && (await weekLink.getAttribute("href")) === "/ai-agents?view=week" && !(await page.locator(`[data-testid=${phone ? "v3-aia-week-link" : "v3-aia-week-link-phone"}]`).isVisible()), startText.slice(0, 200));
+    // Слов под плитками нет: знак в углу — только у того, у кого беда («!» на красном круге); слова — в имени кнопки и подсказке.
+    const signs = await page.locator("[data-testid^=v3-aia-sign-]").evaluateAll((items) => items.map((item) => `${item.getAttribute("data-testid").slice("v3-aia-sign-".length)}:${item.getAttribute("data-sign")}`));
+    report(`${key}/hub: no words under the tiles; only the failed agent has a sign («!»)`, JSON.stringify(signs) === JSON.stringify(["curator-cn:problem"]) && (await page.locator("[data-testid^=v3-aia-word-]").count()) === 0, signs);
+    const corner = await page.evaluate(() => {
+      const sign = document.querySelector("[data-testid=v3-aia-sign-curator-cn]");
+      const tile = sign.previousElementSibling.getBoundingClientRect();
+      const cell = sign.closest("[data-testid^=v3-aia-pick-]").getBoundingClientRect();
+      const box = sign.getBoundingClientRect();
+      const fill = getComputedStyle(sign).backgroundColor;
+      return { dx: Math.round(box.left + box.width / 2 - tile.right), dy: Math.round(box.top + box.height / 2 - tile.top), inCell: box.top >= cell.top - 0.5 && box.right <= cell.right + 0.5, size: Math.round(box.width), fill, glyph: Boolean(sign.querySelector("svg")) };
+    });
+    report(`${key}/hub: the «!» sits on the tile's top-right corner inside its cell, red with a white glyph`, Math.abs(corner.dx) <= 6 && Math.abs(corner.dy) <= 6 && corner.inCell && corner.size >= 16 && corner.fill === "rgb(180, 35, 24)" && corner.glyph, corner);
+    const failedTile = page.locator("[data-testid=v3-aia-pick-curator-cn]");
+    report(`${key}/hub: the failed tile says it in its name and tooltip`, (await failedTile.getAttribute("title")) === "Куратор Китай — последний запуск не удался" && (await page.getByRole("button", { name: "Куратор Китай — последний запуск не удался" }).count()) === 1, await failedTile.getAttribute("title"));
     const picks = await picksOf(page);
     report(`${key}/hub: tiles of the role's agents in a fixed order, the first ready one pressed`, JSON.stringify(picks) === JSON.stringify([{ key: "sales", pressed: "true" }, { key: "director", pressed: "false" }, { key: "curator-cn", pressed: "false" }, { key: "curator-my", pressed: "false" }]), picks);
     report(`${key}/hub: the field is for the pressed agent, «Авто» on its line`, (await placeholderOf(page)) === "Поручение для «Продажи (Closer)»" && (await page.locator("[data-testid=v3-aia-note-auto]").count()) === 1, await placeholderOf(page));
@@ -402,6 +425,8 @@ async function main() {
     const headings = (await page.locator("h1").allInnerTexts()).map((text) => text.trim());
     report(`${key}/hub-all: the one h1 is «Все агенты», the back link returns to the start`, JSON.stringify(headings) === JSON.stringify(["Все агенты"]) && (await page.locator("[data-testid=v3-aia-back]").getAttribute("href")) === "/ai-agents", headings);
     report(`${key}/hub-all: no field and no tiles`, (await page.locator("[data-testid=v3-aia-composer], [data-testid^=v3-aia-pick-]").count()) === 0, null);
+    const allWeek = page.locator("[data-testid=v3-aia-week-link]");
+    report(`${key}/hub-all: the header has «Работа за 7 дней →» instead of the numbers`, (await allWeek.isVisible()) && (await allWeek.getAttribute("href")) === "/ai-agents?view=week" && !(await page.locator("[data-testid=v3-ai-agents]").innerText()).includes("За 7 дней:"), null);
     const rows = await page.locator("[data-testid^=v3-aia-row-]").evaluateAll((items) => items.map((item) => item.getAttribute("data-testid").slice("v3-aia-row-".length)));
     report(`${key}/hub-all: agents are one list, most waiting first`, JSON.stringify(rows) === JSON.stringify(["sales", "director", "curator-my", "curator-cn"]), rows);
     const title = page.locator("[data-testid=v3-aia-row-director] a[data-queue-open]");
@@ -423,48 +448,94 @@ async function main() {
     await context.close();
   }
 
-  // 2b. Хаб в каждом состоянии — старт и, где строкам есть что сказать, «Все агенты»: честные слова; на 1440, 1280 и 390 нет
-  // горизонтальной прокрутки, нарушений axe и целей меньше 44 px.
+  // 2b. «Работа агентов за 7 дней» (`?view=week`, решение Айвара 29.11.2026): возврат на старт, один h1, три итога (на компьютере —
+  // колонками, на телефоне — строками одна под другой), строки работавших агентов с тремя числами, кто не работал — одной строкой;
+  // ни графиков, ни таблиц.
+  for (const key of ["d1280", "m390"]) {
+    const { context, page, errors } = await open("hub-week", key);
+    const phone = key === "m390";
+    const headings = (await page.locator("h1").allInnerTexts()).map((text) => text.trim());
+    report(`${key}/hub-week: the one h1 is «Работа агентов за 7 дней», the back link returns to the start`, JSON.stringify(headings) === JSON.stringify(["Работа агентов за 7 дней"]) && (await page.locator("[data-testid=v3-aia-back]").getAttribute("href")) === "/ai-agents", headings);
+    const totals = await page.locator("[data-testid=v3-aia-week-totals] > div").evaluateAll((items) => items.map((item) => {
+      const box = item.getBoundingClientRect();
+      return [item.querySelector("dt").textContent.trim(), item.querySelector("dd").textContent.replace(/ /gu, " ").trim(), Math.round(box.top), Math.round(box.left)];
+    }));
+    const oneRow = new Set(totals.map((total) => total[2])).size === 1;
+    const oneColumn = new Set(totals.map((total) => total[3])).size === 1;
+    report(`${key}/hub-week: three totals ${phone ? "stacked" : "side by side"}`, JSON.stringify(totals.map(([label, value]) => [label, value])) === JSON.stringify([["Запусков", "68"], ["Без ошибок", "88%"], ["Расход", "16,48 $"]]) && (phone ? oneColumn && !oneRow : oneRow), totals);
+    const rows = await page.locator("[data-testid^=v3-aia-week-row-]").evaluateAll((items) => items.map((item) => item.getAttribute("data-testid").slice("v3-aia-week-row-".length)));
+    report(`${key}/hub-week: the agents who worked, in the start's order`, JSON.stringify(rows) === JSON.stringify(["sales", "director", "curator-cn", "curator-my"]), rows);
+    const sales = page.locator("[data-testid=v3-aia-week-row-sales]");
+    report(`${key}/hub-week: the row name opens the agent overview`, (await sales.locator("a[data-queue-open]").getAttribute("href")) === "/ai-agents/sales?tab=overview", null);
+    const shown = (await sales.innerText()).replace(/\s+/gu, " ").trim();
+    report(`${key}/hub-week: the row shows the last run and three numbers ${phone ? "in one line under the name" : "in columns"}`, shown === (phone
+      ? "Продажи (Closer) 17 запусков · 2 с ошибкой · расход 4,12 $ Последний запуск сегодня, 13:10"
+      : "Продажи (Closer) Последний запуск сегодня, 13:10 17 запусков 2 с ошибкой расход 4,12 $"), shown);
+    if (!phone) {
+      const edges = await page.locator("[data-testid^=v3-aia-week-row-]").evaluateAll((items) => items.map((item) => [...item.children]
+        .filter((child) => child.tagName === "SPAN" && /\bjustify-self-end\b/u.test(child.className) && getComputedStyle(child).display !== "none")
+        .map((child) => Math.round(child.getBoundingClientRect().right))));
+      report(`${key}/hub-week: the numbers of every agent stand in the same three columns`, edges.length === 4 && edges[0].length === 3 && edges.every((row) => JSON.stringify(row) === JSON.stringify(edges[0])), edges);
+    }
+    report(`${key}/hub-week: agents without runs are one line`, (await page.locator("[data-testid=v3-aia-week-quiet]").innerText()).replace(/\s+/gu, " ").trim() === "Европа, ОАЭ, Турция Запусков за 7 дней не было", null);
+    report(`${key}/hub-week: no charts, tables, field or tiles`, (await page.locator("[data-testid=v3-ai-agents] :is(table, canvas, .v3-aia-hatch), [data-testid=v3-aia-composer], [data-testid^=v3-aia-pick-]").count()) === 0, null);
+    report(`${key}/hub-week: console clean`, errors.length === 0, errors);
+    await context.close();
+  }
+
+  // 2c. Хаб в каждом состоянии — старт и, где им есть что сказать, «Все агенты» и «Работа за 7 дней»: честные слова; на 1440, 1280
+  // и 390 нет горизонтальной прокрутки, нарушений axe и целей меньше 44 px.
   const modes = [
     ["running", "идёт работа"], ["running-staff", "идёт работа, зритель — продажник"], ["key", "ключ Claude не задан"], ["off", "ни один агент не включён"],
     ["unsynced", "включённые агенты не синхронизированы"], ["plain", "черновиков нет"], ["preview", "просмотр роли «Приёмная»"],
-    ["unavailable", "список агентов не прочитался"], ["denied", "нет доступа"], ["not-ready", "раздел готовится"],
+    ["no-runs", "за 7 дней запусков не было"], ["unavailable", "список агентов не прочитался"], ["denied", "нет доступа"], ["not-ready", "раздел готовится"],
   ];
-  const listModes = new Set(["running", "running-staff", "preview", "unavailable"]);
+  const viewsOf = { running: ["start", "all"], "running-staff": ["start", "all", "week"], preview: ["start", "all", "week"], "no-runs": ["week"], unavailable: ["start", "all", "week"] };
   for (const key of ["d1440", "d1280", "m390"]) {
     for (const [mode, label] of modes) {
-      for (const view of listModes.has(mode) ? ["start", "all"] : ["start"]) {
+      for (const view of viewsOf[mode] ?? ["start"]) {
         const all = view === "all";
-        const name = `${key}/hub${all ? "-all" : ""}[${label}]`;
-        const { context, page, errors } = await open("hub", key, { query: `hub=${mode}${all ? "&view=all" : ""}` });
+        const week = view === "week";
+        const name = `${key}/hub${view === "start" ? "" : `-${view}`}[${label}]`;
+        const { context, page, errors } = await open("hub", key, { query: `hub=${mode}${view === "start" ? "" : `&view=${view}`}` });
         const text = (await page.locator("[data-testid=v3-ai-agents]").innerText()).replace(/\s+/gu, " ");
         const tiles = await page.locator("[data-testid^=v3-aia-pick-]").count();
-        const rows = await page.locator("[data-testid^=v3-aia-row-]").count();
+        const rows = await page.locator(week ? "[data-testid^=v3-aia-week-row-]" : "[data-testid^=v3-aia-row-]").count();
         const composer = await page.locator("[data-testid=v3-aia-composer]").count();
-        const word = async (agent) => {
-          const element = page.locator(`[data-testid=v3-aia-word-${agent}]`);
-          return (await element.count()) ? (await element.innerText()).trim() : null;
+        // Состояние плитки: знак в углу (`data-sign`) и слова в подсказке; под плиткой слов больше нет.
+        const sign = async (agent) => {
+          const element = page.locator(`[data-testid=v3-aia-sign-${agent}]`);
+          return (await element.count()) ? element.getAttribute("data-sign") : null;
         };
+        const said = (agent) => page.locator(`[data-testid=v3-aia-pick-${agent}]`).getAttribute("title");
         if (mode === "running" && !all) {
-          report(`${name}: the tiles of the working agents say «Работает»`, (await word("sales")) === "Работает" && (await word("director")) === "Работает", { sales: await word("sales"), director: await word("director") });
+          const seen = { sales: [await sign("sales"), await said("sales")], director: [await sign("director"), await said("director")] };
+          report(`${name}: the tiles of the working agents carry a calm dot and say «работает» in their name`, JSON.stringify(seen) === JSON.stringify({ sales: ["working", "Продажи (Closer) — работает"], director: ["working", "Директор / Аналитик — работает"] }) && (await page.locator("[data-testid^=v3-aia-word-], [data-testid^=v3-aia-pick-] .v3-aia-bars").count()) === 0, seen);
         } else if (mode === "running") {
           report(`${name}: the rows say what the agents are doing`, text.includes("Новая заявка с сайта · начал в 16:18") || text.includes("Работает · с 16:18"), { text });
         } else if (mode === "running-staff") {
-          report(`${name}: a salesperson sees only «Продажи (Closer)»`, (all ? rows : tiles) === 1 && (await page.locator(all ? "[data-testid=v3-aia-row-sales]" : "[data-testid=v3-aia-pick-sales]").count()) === 1 && !/Директор|Куратор/u.test(text), { text });
+          const only = week ? "[data-testid=v3-aia-week-row-sales]" : all ? "[data-testid=v3-aia-row-sales]" : "[data-testid=v3-aia-pick-sales]";
+          report(`${name}: a salesperson sees only «Продажи (Closer)»`, (all || week ? rows : tiles) === 1 && (await page.locator(only).count()) === 1 && !/Директор|Куратор/u.test(text), { text });
         } else if (mode === "key") {
           report(`${name}: one line about the key, no field; the tiles stay on view as a list`, (await page.locator("[data-testid=v3-aia-key-missing]").count()) === 1 && composer === 0 && tiles === 4 && (await page.locator("button[data-testid^=v3-aia-pick-]").count()) === 0, null);
         } else if (mode === "off" || mode === "unsynced") {
-          report(`${name}: nobody to command — no field, the line and the tiles say why`, composer === 0 && (await page.locator("[data-testid=v3-aia-nobody]").count()) === 1 && (mode === "off" ? (await word("sales")) === "Выключен" && !text.includes("Авто") : (await word("sales")) === "Не готов"), { text, sales: await word("sales") });
+          const sales = [await sign("sales"), await said("sales")];
+          report(`${name}: nobody to command — no field, the line says why, the tiles say it in their names (no sign)`, composer === 0 && (await page.locator("[data-testid=v3-aia-nobody]").count()) === 1 && JSON.stringify(sales) === JSON.stringify([null, mode === "off" ? "Продажи (Closer) — выключен" : "Продажи (Closer) — нужна синхронизация"]) && (mode !== "off" || !text.includes("Авто")), { text, sales });
         } else if (mode === "plain") {
           report(`${name}: nothing waits — no «ждут решения» line, the field stays`, (await page.locator("[data-testid=v3-aia-pending]").count()) === 0 && composer === 1, null);
         } else if (mode === "preview") {
           const chip = /Глазами роли «Приёмная» · действия отключены/u.test(await page.locator("[data-testid=v3-aia-preview]").innerText());
-          report(`${name}: the preview chip; ${all ? "no «Поручить» and no «Написать правила»" : "only the curators, the field cannot send, no «+»"}`, chip && (all
-            ? (await page.locator("[data-testid^=v3-aia-ask-], [data-testid=v3-aia-write-rules]").count()) === 0 && rows === 2
-            : tiles === 2 && (await page.locator("[data-testid=v3-aia-hub-send]").isDisabled()) && (await page.locator("[data-testid=v3-aia-rules-pick]").count()) === 0), { text });
+          const what = week ? "only the curators' week, the rest in one line" : all ? "no «Поручить» and no «Написать правила»" : "only the curators, the field cannot send, no «+»";
+          report(`${name}: the preview chip; ${what}`, chip && (week
+            ? rows === 2 && (await page.locator("[data-testid=v3-aia-week-quiet]").innerText()).replace(/\s+/gu, " ").startsWith("Европа, ОАЭ, Турция") && !/Продажи|Директор/u.test(text)
+            : all
+              ? (await page.locator("[data-testid^=v3-aia-ask-], [data-testid=v3-aia-write-rules]").count()) === 0 && rows === 2
+              : tiles === 2 && (await page.locator("[data-testid=v3-aia-hub-send]").isDisabled()) && (await page.locator("[data-testid=v3-aia-rules-pick]").count()) === 0), { text });
+        } else if (mode === "no-runs") {
+          report(`${name}: an honest «За 7 дней запусков не было.» — no zero totals, no rows`, (await page.locator("[data-testid=v3-aia-week-empty]").innerText()).includes("За 7 дней запусков не было.") && (await page.locator("[data-testid=v3-aia-week-totals], [data-testid=v3-aia-week-quiet]").count()) === 0 && rows === 0, { text });
         } else if (mode === "unavailable") {
           const retry = page.locator("[data-testid=v3-aia-unavailable] a", { hasText: "Повторить" });
-          report(`${name}: the failure is a word and a retry link back to the same view`, tiles + rows === 0 && (await page.locator("[data-testid=v3-aia-unavailable]").innerText()).includes("Не удалось загрузить агентов.") && (await retry.getAttribute("href")) === (all ? "/ai-agents?view=all" : "/ai-agents"), null);
+          report(`${name}: the failure is a word and a retry link back to the same view`, tiles + rows === 0 && (await page.locator("[data-testid=v3-aia-unavailable]").innerText()).includes("Не удалось загрузить агентов.") && (await retry.getAttribute("href")) === (view === "start" ? "/ai-agents" : `/ai-agents?view=${view}`), null);
         } else if (mode === "denied") {
           report(`${name}: «Нет доступа к этому разделу.» without a retry`, tiles + rows === 0 && (await page.locator("[data-testid=v3-aia-unavailable]").innerText()).includes("Нет доступа к этому разделу.") && (await page.locator("[data-testid=v3-aia-unavailable] a").count()) === 0, null);
         } else if (mode === "not-ready") {

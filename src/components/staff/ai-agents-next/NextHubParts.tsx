@@ -2,7 +2,7 @@ import { CheckIcon, MessageCircleMoreIcon, PowerOffIcon, TrendingUpIcon, Triangl
 
 import { cn } from "@/lib/utils";
 
-import type { HubGlyph, HubStatus } from "./hub-model";
+import type { HubGlyph, HubSign, HubStatus } from "./hub-model";
 
 const TILE = {
   // Строка «Всех агентов»: тёплая подложка стола; под курсором строки темнеет (`group/row`).
@@ -35,6 +35,28 @@ export function NextHubTile({ glyph, size = "row", className }: Readonly<{ glyph
   );
 }
 
+/**
+ * Знак в правом верхнем углу плитки старта — только когда он важен (решение Айвара 29.11.2026: слова под плитками нагружали
+ * страницу): «!» на красном круге — беда (последний запуск не удался, нужно внимание, остановлен по лимиту, ошибка
+ * синхронизации) — форма, а не только цвет; спокойная зелёная точка — работает. Слова — в имени плитки и подсказке, знак —
+ * рисунок. Кольцо цвета стола отделяет его от рамки плитки и кольца выбранной.
+ */
+export function NextHubSign({ sign, testId }: Readonly<{ sign: HubSign; testId: string }>) {
+  if (sign === "working") {
+    return <span aria-hidden="true" data-testid={testId} data-sign={sign} className="absolute -end-0.5 -top-0.5 size-3 rounded-full border-2 border-bg bg-ok" />;
+  }
+  return (
+    <span
+      aria-hidden="true"
+      data-testid={testId}
+      data-sign={sign}
+      className="absolute -end-1.5 -top-1.5 flex size-[1.125rem] items-center justify-center rounded-full border-2 border-bg bg-danger text-on-accent"
+    >
+      <svg viewBox="0 0 12 12" className="size-2.5" fill="currentColor"><rect x="5" y="1" width="2" height="6.5" rx="1" /><circle cx="6" cy="10" r="1.25" /></svg>
+    </span>
+  );
+}
+
 /** Три полоски «Работает»: движутся, только если движение разрешено (`.v3-aia-bars` в ai-agents.css). */
 function Bars() {
   return (
@@ -48,7 +70,8 @@ const TONE = { working: "text-ok", danger: "text-danger", warn: "text-warn", neu
 
 /**
  * Состояние агента словом со значком (слово обязательно, цвет его подкрепляет; красный — только проблема): «Работает» —
- * зелёные полоски, «Ошибка» — треугольник, «Готово» — галочка, «Выключен» — значок питания. `compact` — под плиткой и в строке телефона.
+ * зелёные полоски, «Ошибка» — треугольник, «Готово» — галочка, «Выключен» — значок питания. `compact` — в строке телефона и в
+ * переключателе агентов чата; под плитками старта слова нет — там знак (`NextHubSign`).
  */
 export function NextHubStatus({ status, compact = false, className }: Readonly<{ status: HubStatus; compact?: boolean; className?: string }>) {
   const icon = compact ? "size-3.5" : "size-4";

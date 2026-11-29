@@ -4,18 +4,19 @@ import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
 import { cn } from "@/lib/utils";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
-import { hubWeekLine, type HubRunning } from "./hub-model";
+import type { HubRunning } from "./hub-model";
 import { HUB_ALL_HREF, hubStart } from "./hub-start";
 import { NextHubAsk } from "./NextHubAsk";
-import { NextHubGemini, NextHubHeader, QUIET_LINK, QuietArrow } from "./NextHubHeader";
+import { NextHubGemini, NextHubHeader, NextHubWeekLink, QUIET_LINK, QuietArrow } from "./NextHubHeader";
 import { NextHubKeyMissing } from "./NextHubParts";
 import { NextHubPending } from "./NextHubPending";
 import { NextHubTiles } from "./NextHubTiles";
 
 /**
  * Старт «ИИ-агентов» — хаб C «Старт как ChatGPT» (выбор владельца 29.11.2026): тихая верхняя строка, по центру «Что поручить
- * агентам?», плитки агентов роли, поле поручения выбранному агенту с его примерами, «N ждут решения · Разобрать» и «Все агенты
- * и их работа» — подробный список на `?view=all`. Список уже отфильтрован сервером по роли (`readAiAgents`). Без ключа Claude
+ * агентам?», плитки агентов роли (со знаком в углу, только когда он важен), поле поручения выбранному агенту с его примерами,
+ * «N ждут решения · Разобрать», «Все агенты и их работа» — подробный список на `?view=all` — и «Работа за 7 дней» — числа недели
+ * на `?view=week` (решение Айвара 29.11.2026). Список уже отфильтрован сервером по роли (`readAiAgents`). Без ключа Claude
  * поле не рисуется — одна строка о ключе, плитки остаются на виду со своим состоянием (списком, без выбора); так же, когда
  * ни один агент роли сейчас не берёт поручение. Просмотр роли видит то же поле, но отправить не может.
  */
@@ -36,7 +37,7 @@ export function NextHub({ list, running, faces, runtimeConfigured, preview, prev
       data-aia-view="start"
       className="@container flex min-h-[calc(100svh-var(--shell-top,0px)-var(--shell-tabbar,0px)-var(--shell-safe-bottom,0px))] w-full flex-col px-4 pt-3.5 pb-2 @2xl:px-8 @2xl:pt-6 @2xl:pb-6"
     >
-      <NextHubHeader week={hubWeekLine(list)} preview={preview} previewRole={previewRole} />
+      <NextHubHeader preview={preview} previewRole={previewRole} />
       <div className="flex flex-1 flex-col items-center justify-center pt-6 pb-2 @2xl:pb-[8.5rem]" data-testid="v3-aia-hub">
         <div className="flex w-full max-w-[49rem] flex-col items-center">
           <h1 className="v3-aia-title t-page-title text-center text-fg">Что поручить агентам?</h1>
@@ -57,8 +58,9 @@ export function NextHub({ list, running, faces, runtimeConfigured, preview, prev
             <NextHubPending total={start.waiting.total} href={start.waiting.href} faces={faces} className="mt-[1.125rem] @2xl:mt-8" />
           ) : null}
           <div className={cn("flex flex-wrap justify-center gap-x-3 @2xl:gap-x-4", start.waiting ? null : "mt-4 @2xl:mt-6")}>
-            {/* На телефоне обе ссылки — одной строкой, как на холсте: кегль подписи, на компьютере — подписи поля. */}
+            {/* На телефоне здесь все тихие ссылки (верхней строки у него нет): кегль подписи, на компьютере — подписи поля. */}
             <Link href={HUB_ALL_HREF} data-testid="v3-aia-all" className={cn(QUIET_LINK, "text-xs font-medium text-fg-2 @2xl:px-1.5 @2xl:text-sm")}>Все агенты и&nbsp;их&nbsp;работа<QuietArrow /></Link>
+            <NextHubWeekLink testId="v3-aia-week-link-phone" className="text-xs font-medium text-fg-2 @2xl:hidden" />
             <NextHubGemini testId="v3-aia-gemini-phone" className="text-xs font-medium text-fg-2 @2xl:hidden" />
           </div>
         </div>

@@ -1,7 +1,11 @@
 import Link from "next/link";
-import { ArrowRightIcon, EyeIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, EyeIcon } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import { AI_AGENTS_HUB_HREF } from "@/lib/v3/ai-agents-view";
 import { cn } from "@/lib/utils";
+
+import { HUB_WEEK_HREF } from "./hub-start";
 
 /** Помощник Gemini в чате WhatsApp — не агент каталога, своя страница `/ai-agent`. */
 const GEMINI_HREF = "/ai-agent";
@@ -21,6 +25,23 @@ export function NextHubGemini({ className, testId }: Readonly<{ className?: stri
   return <Link href={GEMINI_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>{GEMINI}<QuietArrow /></Link>;
 }
 
+/**
+ * «Работа за 7 дней →» — страница итогов недели (`?view=week`, решение Айвара 29.11.2026): в верхней строке старта рядом с
+ * помощником (на телефоне — в ссылках внизу) и в шапке «Всех агентов». Без чисел: они на своей странице.
+ */
+export function NextHubWeekLink({ className, testId }: Readonly<{ className?: string; testId: string }>) {
+  return <Link href={HUB_WEEK_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>Работа за 7 дней<QuietArrow /></Link>;
+}
+
+/** «← ИИ-агенты» над заголовком «Всех агентов» и «Работы агентов за 7 дней»: назад на старт. */
+export function NextHubBack() {
+  return (
+    <Button variant="ghost" asChild className="-ms-3 mb-2 @2xl:ms-0.5">
+      <Link href={AI_AGENTS_HUB_HREF} data-testid="v3-aia-back"><ArrowLeftIcon aria-hidden="true" /> ИИ-агенты</Link>
+    </Button>
+  );
+}
+
 /** Просмотр роли администратором: маленький нейтральный чип вместо плашки — кнопки действий отключены. */
 export function NextHubPreviewChip({ role }: Readonly<{ role: string | null }>) {
   return (
@@ -32,17 +53,17 @@ export function NextHubPreviewChip({ role }: Readonly<{ role: string | null }>) 
 }
 
 /**
- * Верхняя строка старта хаба C (холст владельца 29.11.2026): слева — чип просмотра роли (только в просмотре), справа — итоги
- * за 7 дней по агентам роли и помощник в чате WhatsApp. Своего заголовка у строки нет: единственный h1 — «Что поручить
- * агентам?» по центру. На телефоне чип и итоги — по центру одна под другой, помощник уходит в ссылки внизу.
+ * Верхняя строка старта хаба C (холст владельца 29.11.2026): слева — чип просмотра роли (только в просмотре), справа — тихие
+ * ссылки «Работа за 7 дней» и «Помощник в чате WhatsApp» (числа недели — на своей странице, решение Айвара 29.11.2026). Своего
+ * заголовка у строки нет: единственный h1 — «Что поручить агентам?» по центру. На телефоне здесь только чип: обе ссылки — внизу.
  */
-export function NextHubHeader({ week, preview, previewRole }: Readonly<{ week: string | null; preview: boolean; previewRole: string | null }>) {
+export function NextHubHeader({ preview, previewRole }: Readonly<{ preview: boolean; previewRole: string | null }>) {
   return (
     <div className="flex flex-col items-center gap-2 @2xl:min-h-11 @2xl:flex-row @2xl:flex-wrap @2xl:justify-between @2xl:gap-x-6">
       {preview ? <NextHubPreviewChip role={previewRole} /> : null}
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-5 @2xl:ms-auto">
-        {week ? <p className="text-center t-meta text-fg-3 tabular-nums" data-testid="v3-aia-week-line">{week}</p> : null}
-        <NextHubGemini testId="v3-aia-gemini" className="hidden t-caption text-fg @2xl:inline-flex" />
+      <div className="hidden min-w-0 flex-wrap items-center gap-x-5 @2xl:ms-auto @2xl:flex">
+        <NextHubWeekLink testId="v3-aia-week-link" className="t-caption text-fg" />
+        <NextHubGemini testId="v3-aia-gemini" className="t-caption text-fg" />
       </div>
     </div>
   );

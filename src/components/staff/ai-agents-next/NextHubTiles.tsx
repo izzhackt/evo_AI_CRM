@@ -8,31 +8,37 @@ import type { AiAgentKey } from "@/lib/ai-agents/contract";
 import { cn } from "@/lib/utils";
 
 import type { HubPick, HubStart } from "./hub-start";
-import { NextHubStatus, NextHubTile } from "./NextHubParts";
+import { NextHubSign, NextHubTile } from "./NextHubParts";
 import { useScrollable } from "./use-scrollable";
 
 /**
  * Ячейка ряда: 84 px на телефоне, 148 px на широком экране (холст), 136 px между ними — чтобы четыре агента и «+» стояли одной
- * строкой и в окне 1024 px. Плитка по центру, имя и слово состояния под ней. Скругление — контрола набора (`rounded-ctl` у
- * `Button`): по нему идёт рамка фокуса всей ячейки.
+ * строкой и в окне 1024 px. Плитка по центру, имя под ней. Скругление — контрола набора (`rounded-ctl` у `Button`): по нему
+ * идёт рамка фокуса всей ячейки.
  */
 const CELL = "flex w-[5.25rem] flex-none flex-col items-center rounded-ctl px-1 pt-1.5 pb-0.5 text-center @2xl:w-[8.5rem] @4xl:w-[9.25rem]";
 
+/** Имя плитки целиком — для читалки и подсказки под курсором: «Куратор Китай — последний запуск не удался». */
+const labelOf = (pick: HubPick) => (pick.state ? `${pick.title} — ${pick.state}` : pick.title);
+
 /**
- * Плитка, имя и слово состояния. Имя для читалки — полное («Куратор Китай»), на телефоне глазами — короткое («Китай»):
- * видимое слово входит в имя кнопки. Слово состояния (полужирное, как на холсте) — часть имени кнопки: читалка слышит
- * «Продажи (Closer) Работает».
+ * Плитка со знаком в углу и имя (решение Айвара 29.11.2026: слова состояния под плитками нагружали страницу). Имя для
+ * читалки — полное и с состоянием («Куратор Китай — последний запуск не удался»), глазами на телефоне — короткое («Китай»):
+ * видимое слово входит в имя кнопки. Знак — рисунок: что он значит, сказано в имени, подсказке, строке поля выбранного агента и
+ * на «Всех агентах».
  */
 function Face({ pick }: Readonly<{ pick: HubPick }>) {
   return (
     <>
-      <NextHubTile glyph={pick.glyph} size="pick" />
+      <span className="relative">
+        <NextHubTile glyph={pick.glyph} size="pick" />
+        {pick.sign ? <NextHubSign sign={pick.sign} testId={`v3-aia-sign-${pick.key}`} /> : null}
+      </span>
       <span className="mt-2.5 block max-w-full truncate t-caption text-fg-2 group-aria-pressed/tile:font-semibold group-aria-pressed/tile:text-fg">
-        <span className="sr-only">{pick.title}</span>
+        <span className="sr-only">{labelOf(pick)}</span>
         <span aria-hidden="true" className="@2xl:hidden">{pick.short}</span>
         <span aria-hidden="true" className="hidden @2xl:inline">{pick.title}</span>
       </span>
-      {pick.status ? <span className="mt-0.5 t-caption" data-testid={`v3-aia-word-${pick.key}`}><NextHubStatus status={pick.status} compact className="font-semibold" /></span> : null}
     </>
   );
 }
@@ -84,13 +90,14 @@ export function NextHubTiles({ picks, rules, selected, onSelect }: Readonly<{
             variant="ghost"
             aria-pressed={pick.key === selected}
             onClick={() => onSelect(pick.key)}
+            title={labelOf(pick)}
             data-testid={`v3-aia-pick-${pick.key}`}
             className={cn(CELL, "group/tile h-auto min-w-0 justify-start gap-0 border-0 bg-transparent whitespace-normal hover:bg-transparent")}
           >
             <Face pick={pick} />
           </Button>
         ) : (
-          <div key={pick.key} role="listitem" className={CELL} data-testid={`v3-aia-pick-${pick.key}`}>
+          <div key={pick.key} role="listitem" title={labelOf(pick)} className={CELL} data-testid={`v3-aia-pick-${pick.key}`}>
             <Face pick={pick} />
           </div>
         )))}

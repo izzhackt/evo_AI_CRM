@@ -1,9 +1,9 @@
 import { DIRECTION_LABELS } from "@/components/staff/profile/admissions-view";
-import { AI_AGENT_RUN_STATUS_LABELS, AI_AGENT_TRIGGER_LABELS, type AiAgentKey, type AiAgentListItem, type AiAgentsListResult, type AiAgentTriggerKind } from "@/lib/ai-agents/contract";
 import {
-  aiAgentHref, aiAgentIsRunnable, aiAgentRunIsActive, aiAgentStateChip, dayTimeRu, formatUsdCents, lowerFirst, nextScheduledRunRu, pluralRu,
-  relativeTimeRu, successShare,
-} from "@/lib/v3/ai-agents-view";
+  AI_AGENT_RUN_STATUS_LABELS, AI_AGENT_TRIGGER_LABELS, type AiAgentKey, type AiAgentListItem, type AiAgentRunStatus, type AiAgentsListResult,
+  type AiAgentTriggerKind,
+} from "@/lib/ai-agents/contract";
+import { aiAgentHref, aiAgentIsRunnable, aiAgentRunIsActive, aiAgentStateChip, dayTimeRu, lowerFirst, nextScheduledRunRu, relativeTimeRu } from "@/lib/v3/ai-agents-view";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
 
@@ -15,6 +15,8 @@ export type HubRunning = Readonly<Partial<Record<AiAgentKey, Readonly<{ triggerK
 /** Значок плитки: пузырь чата — продажи, стрелка роста — аналитика, две буквы страны — куратор. */
 export type HubGlyph = Readonly<{ kind: "chat" } | { kind: "trend" } | { kind: "code"; code: string }>;
 export type HubStatus = Readonly<{ word: string; tone: "working" | "danger" | "warn" | "neutral"; icon: "bars" | "alert" | "check" | "off" | null }>;
+/** Знак в углу плитки старта: «!» — беда (красное и жёлтое слово состояния), точка — работает; остальным знака нет. */
+export type HubSign = "problem" | "working";
 export type HubRow = Readonly<{
   key: AiAgentKey;
   title: string;
@@ -49,16 +51,6 @@ export function hubGlyph(agent: Pick<AiAgentListItem, "groupKey" | "direction">)
   return { kind: "code", code: (agent.direction && CODES[agent.direction]) || "AI" };
 }
 
-/** «За 7 дней: 64 запуска · 94% без ошибок · 17,90 $» по агентам роли; запусков не было — так и сказано. */
-export function hubWeekLine(list: AiAgentsListResult): string | null {
-  if (list.agents.length === 0) return null;
-  const runs = list.summary.runs7d;
-  if (runs <= 0) return "За 7 дней запусков не было";
-  const failed = list.agents.reduce((total, agent) => total + agent.stats.failed7d, 0);
-  const share = successShare({ runs7d: runs, failed7d: failed });
-  return `За 7 дней: ${runs} ${pluralRu(runs, ["запуск", "запуска", "запусков"])} · ${share ?? 0}% без ошибок · ${formatUsdCents(list.summary.costCents7d)}`;
-}
-
 /** «в 14:18», «вчера в 23:10», «27 ноя в 09:00». */
 const startedWords = (iso: string, now: string) => {
   const at = dayTimeRu(iso, now);
@@ -71,6 +63,12 @@ const LAST = {
   budget_reached: { tone: "warn", icon: "alert", line: "остановлен по лимиту" },
   interrupted: { tone: "neutral", icon: null, line: "прерван" },
 } as const;
+
+/** Чем плох последний запуск, без времени: «не удался», «требует внимания», «остановлен по лимиту»; не беда — null. */
+export function lastRunTrouble(status: AiAgentRunStatus | null): string | null {
+  const last = status && status in LAST ? LAST[status as keyof typeof LAST] : null;
+  return last && last.tone !== "neutral" ? last.line : null;
+}
 
 export function rowWords(agent: AiAgentListItem, now: string, running: HubRunning): Pick<HubRow, "status" | "line" | "tail"> {
   const { stats } = agent;

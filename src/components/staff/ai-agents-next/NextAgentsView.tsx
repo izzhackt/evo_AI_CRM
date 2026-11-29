@@ -6,11 +6,16 @@ import { AI_AGENTS_HUB_HREF } from "@/lib/v3/ai-agents-view";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
 import type { HubRunning } from "./hub-model";
-import { HUB_ALL_HREF } from "./hub-start";
+import { HUB_ALL_HREF, HUB_WEEK_HREF } from "./hub-start";
 import { NextHub } from "./NextHub";
 import { NextHubAll } from "./NextHubAll";
 import { NextHubGemini, NextHubPreviewChip } from "./NextHubHeader";
+import { NextHubWeek } from "./NextHubWeek";
 import { NextNotReady, NextUnavailable } from "./NextNotices";
+
+/** Вид страницы `/ai-agents`: старт, «Все агенты» (`?view=all`) или «Работа агентов за 7 дней» (`?view=week`). */
+export type NextHubView = "start" | "all" | "week";
+const RETRY: Readonly<Record<NextHubView, string>> = { start: AI_AGENTS_HUB_HREF, all: HUB_ALL_HREF, week: HUB_WEEK_HREF };
 
 /** Страница без агентов (не прочиталось или агентов роли нет): заголовок «ИИ-агенты» и то, что случилось, — колонкой 720 px. */
 function Plain({ preview, previewRole, children }: Readonly<{ preview: boolean; previewRole: string | null; children: React.ReactNode }>) {
@@ -30,9 +35,10 @@ function Plain({ preview, previewRole, children }: Readonly<{ preview: boolean; 
 }
 
 /**
- * Страница «ИИ-агенты»: старт хаба C «Старт как ChatGPT» (выбор владельца 29.11.2026, `NextHub`) или подробный список
- * «Все агенты» (`view="all"`, `?view=all`, `NextHubAll`); не прочиталось — «Раздел готовится» или отказ; агентов роли нет —
- * честное «нет». Раскладка телефона и компьютера — по ширине области (`@container`, порог `@2xl`), а не окна.
+ * Страница «ИИ-агенты»: старт хаба C «Старт как ChatGPT» (выбор владельца 29.11.2026, `NextHub`), подробный список
+ * «Все агенты» (`view="all"`, `?view=all`, `NextHubAll`) или «Работа агентов за 7 дней» (`view="week"`, `?view=week`,
+ * `NextHubWeek`); не прочиталось — «Раздел готовится» или отказ; агентов роли нет — честное «нет». Раскладка телефона и
+ * компьютера — по ширине области (`@container`, порог `@2xl`), а не окна.
  */
 export function NextAgentsView({
   read,
@@ -45,8 +51,8 @@ export function NextAgentsView({
   hasDefault,
 }: Readonly<{
   read: Readonly<{ status: "available"; data: AiAgentsListResult }> | Readonly<{ status: "not_ready" | "denied" | "missing" | "unavailable" }>;
-  /** `all` — «Все агенты и их работа»; иначе старт с полем поручения. */
-  view?: "start" | "all";
+  /** `all` — «Все агенты и их работа», `week` — «Работа агентов за 7 дней»; иначе старт с полем поручения. */
+  view?: NextHubView;
   /** Чем занят работающий агент (повод и начало запуска); пусто — строка говорит то, что знает список. */
   running?: HubRunning;
   /** Инициалы адресатов свежих черновиков для строки «N ждут решения». */
@@ -61,7 +67,7 @@ export function NextAgentsView({
     return (
       <Plain preview={preview} previewRole={previewRole}>
         {read.status === "not_ready" ? <NextNotReady />
-          : <NextUnavailable what="агентов" retryHref={view === "all" ? HUB_ALL_HREF : AI_AGENTS_HUB_HREF} denied={read.status === "denied"} />}
+          : <NextUnavailable what="агентов" retryHref={RETRY[view]} denied={read.status === "denied"} />}
       </Plain>
     );
   }
@@ -76,6 +82,7 @@ export function NextAgentsView({
       </Plain>
     );
   }
+  if (view === "week") return <NextHubWeek list={list} preview={preview} previewRole={previewRole} />;
   const props = { list, running, faces, runtimeConfigured, preview, previewRole, hasDefault };
   return view === "all" ? <NextHubAll {...props} /> : <NextHub {...props} />;
 }

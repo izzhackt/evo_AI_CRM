@@ -4,7 +4,6 @@ import {
   AI_AGENT_DRAFT_STATUSES,
   AI_AGENT_GROUPS,
   AI_AGENT_KEYS,
-  AI_AGENT_RUN_STATUS_LABELS,
   AI_AGENT_RUN_STATUSES,
   AI_AGENT_SYNC_STATUSES,
   AI_AGENT_TOOL_LABELS,
@@ -253,6 +252,57 @@ export function cronFromPlan(plan: SchedulePlan): string | null {
   return plan.kind === "daily" ? `${head} *` : plan.kind === "weekdays" ? `${head} 1-5` : `${head} ${plan.weekday % 7}`;
 }
 
+const WEEKDAYS_SHORT = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"] as const;
+
+/** Смещение часового пояса в минутах в данный момент (`Intl`: те же пояса, что у расписания агента). */
+function zoneOffsetMinutes(tz: string, ms: number): number | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23",
+    }).formatToParts(new Date(ms));
+    const pick = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    return Math.round((Date.UTC(pick("year"), pick("month") - 1, pick("day"), pick("hour"), pick("minute")) - ms) / 60_000);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Следующий запуск по расписанию агента словами «пн, 30 ноя, 09:00» (время Бишкека, как у остальных времён раздела); null —
+ * расписания нет или оно сложнее простого плана (каждый день, по будням, раз в неделю): тогда его не угадываем.
+ */
+export function nextScheduledRunRu(cron: string | null, tz: string, nowIso: string): string | null {
+  const plan = parseCronPlan(cron);
+  const now = Date.parse(nowIso);
+  if (plan === "custom" || plan.kind === "none" || !Number.isFinite(now)) return null;
+  const [hour, minute] = plan.time.split(":").map(Number);
+  const offset = zoneOffsetMinutes(tz, now);
+  if (offset === null) return null;
+  const today = new Date(now + offset * 60_000);
+  for (let add = 0; add <= 7; add += 1) {
+    const day = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + add, hour, minute));
+    const weekday = day.getUTCDay();
+    if ((plan.kind === "weekdays" && (weekday === 0 || weekday === 6)) || (plan.kind === "weekly" && weekday !== plan.weekday)) continue;
+    const at = day.getTime() - (zoneOffsetMinutes(tz, day.getTime() - offset * 60_000) ?? offset) * 60_000;
+    if (at <= now) continue;
+    const local = zoned(new Date(at).toISOString());
+    if (!local) return null;
+    return `${WEEKDAYS_SHORT[new Date(Date.UTC(local.y, local.mo - 1, local.d)).getUTCDay()]}, ${local.d} ${MONTHS_SHORT[local.mo - 1]}, ${two(local.h)}:${two(local.mi)}`;
+  }
+  return null;
+}
+
+/** «сегодня, 14:05», «вчера, 18:05», иначе «27 ноя, 18:05» (Бишкек). */
+export function dayTimeRu(iso: string | null, nowIso: string): string {
+  const at = iso ? zoned(iso) : null;
+  const now = zoned(nowIso);
+  if (!at || !now) return "—";
+  const dayOf = (value: Readonly<{ y: number; mo: number; d: number }>) => Date.UTC(value.y, value.mo - 1, value.d);
+  const days = Math.round((dayOf(now) - dayOf(at)) / 86_400_000);
+  const clock = `${two(at.h)}:${two(at.mi)}`;
+  return days === 0 ? `сегодня, ${clock}` : days === 1 ? `вчера, ${clock}` : formatDateTimeRu(iso, nowIso);
+}
+
 /** «Каждый понедельник в 09:00, Бишкек»; нет расписания — «Без расписания». */
 export function describeSchedule(cron: string | null, tz: string): string {
   const plan = parseCronPlan(cron);
@@ -348,16 +398,6 @@ export function runStatusTone(status: AiAgentRunRow["status"]): AiAgentChipTone 
     case "needs_attention": return "warn";
     default: return "neutral";
   }
-}
-
-/**
- * Последний запуск агента на карточке хаба: «3 ч назад · Готово» (слово итога — то же, что на «Истории работы»),
- * не запускался — «ещё не запускался». Итог называется словом; тон только подкрепляет его (красный — ошибка).
- */
-export function aiAgentLastRun(stats: Pick<AiAgentStats, "lastRunAt" | "lastRunStatus">, nowIso: string): Readonly<{ when: string; result: string | null; tone: AiAgentChipTone }> {
-  if (!stats.lastRunAt) return { when: "ещё не запускался", result: null, tone: "neutral" };
-  const status = stats.lastRunStatus;
-  return { when: relativeTimeRu(stats.lastRunAt, nowIso), result: status ? AI_AGENT_RUN_STATUS_LABELS[status] : null, tone: status ? runStatusTone(status) : "neutral" };
 }
 
 export function successShare(stats: Pick<AiAgentStats, "runs7d" | "failed7d">): number | null {
@@ -1453,23 +1493,25 @@ export function parseAiAgentDrafts(raw: unknown): AiAgentDraftsListResult {
   };
 }
 
-/** Строка «Ждут решения» на главной: только то, что на экране, — адресат и текст. Входящее сообщение клиента и причина в браузер не уходят. */
-export type AiAgentPendingRow = Readonly<{ id: string; agentKey: AiAgentKey; text: string; targetLabel: string | null }>;
-
-/** Длина текста в строке главной (кодовых точек): две строки на самой широкой раскладке, остальное обрезает `line-clamp`. */
-export const AI_AGENT_PENDING_TEXT_MAX = 320;
-
 /**
- * Черновики, ждущие решения, для главной: по одному тексту (правка сотрудника — вместо исходного) и адресату на строку,
- * и сколько их всего ждёт (счётчик того же чтения `counts.pending`, а не длина урезанного списка).
+ * Список агентов роли (правило владельца 27.11.2026: каждая роль видит только своих агентов): только `keys`, сводка
+ * пересчитана по ним теми же суммами, что считает база (`ai_agents_list_v1` складывает `stats` агентов). У администратора
+ * ключи все, и сводка та же, что у базы.
  */
-export function pendingRowsOf(result: AiAgentDraftsListResult): Readonly<{ drafts: readonly AiAgentPendingRow[]; total: number }> {
-  const drafts = result.drafts.map((draft) => {
-    const chars = Array.from(draft.editedText ?? draft.text);
-    const text = chars.length > AI_AGENT_PENDING_TEXT_MAX ? `${chars.slice(0, AI_AGENT_PENDING_TEXT_MAX - 1).join("").trimEnd()}…` : chars.join("");
-    return { id: draft.id, agentKey: draft.agentKey, text, targetLabel: draft.targetLabel };
-  });
-  return { drafts, total: Math.max(result.counts.pending, drafts.length) };
+export function aiAgentsListOnly(list: AiAgentsListResult, keys: readonly AiAgentKey[]): AiAgentsListResult {
+  const allowed = new Set(keys);
+  const agents = list.agents.filter((agent) => allowed.has(agent.key));
+  const sum = (pick: (stats: AiAgentStats) => number) => agents.reduce((total, agent) => total + pick(agent.stats), 0);
+  return {
+    ...list,
+    agents,
+    summary: {
+      enabled: agents.filter((agent) => agent.enabled).length,
+      runs7d: sum((stats) => stats.runs7d),
+      costCents7d: sum((stats) => stats.costCents7d),
+      draftsPending: sum((stats) => stats.draftsPending),
+    },
+  };
 }
 
 export function parseAiAgentDigests(raw: unknown): AiAgentDigestsListResult {

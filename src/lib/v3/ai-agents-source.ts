@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ActivePlatformActor } from "../platform-auth.ts";
+import { aiAgentKeysFor } from "../server/ai-agents/agent-access.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
 import {
   AI_AGENT_STAFF_RPC,
@@ -12,8 +13,11 @@ import {
   type AiAgentRunGetResult,
   type AiAgentRunsListResult,
   type AiAgentsListResult,
+  type AiAgentTriggerKind,
 } from "../ai-agents/contract.ts";
 import {
+  aiAgentRunIsActive,
+  aiAgentsListOnly,
   mapAiAgentsDbError,
   parseAiAgentDetail,
   parseAiAgentDigests,
@@ -21,8 +25,6 @@ import {
   parseAiAgentRun,
   parseAiAgentRuns,
   parseAiAgentsList,
-  pendingRowsOf,
-  type AiAgentPendingRow,
 } from "./ai-agents-view.ts";
 
 /**
@@ -57,8 +59,13 @@ async function read<T>(name: string, args: Record<string, unknown>, parse: (valu
   }
 }
 
-export function readAiAgents(actor: ActivePlatformActor): Promise<AiAgentsRead<AiAgentsListResult>> {
-  return read(AI_AGENT_STAFF_RPC.list, { p_organization_id: actor.organizationId }, parseAiAgentsList);
+/**
+ * Хаб: агенты роли сотрудника (`aiAgentKeysFor`, правило владельца 27.11.2026) — база отдаёт всех семь каждому с правом
+ * `ai.agent.use`, а дальше сервера уходят только разрешённые; сводка за 7 дней пересчитана по ним же.
+ */
+export async function readAiAgents(actor: ActivePlatformActor): Promise<AiAgentsRead<AiAgentsListResult>> {
+  const list = await read(AI_AGENT_STAFF_RPC.list, { p_organization_id: actor.organizationId }, parseAiAgentsList);
+  return list.status === "available" ? { status: "available", data: aiAgentsListOnly(list.data, aiAgentKeysFor(actor)) } : list;
 }
 
 export function readAiAgent(actor: ActivePlatformActor, key: AiAgentKey): Promise<AiAgentsRead<AiAgentDetail>> {
@@ -97,24 +104,41 @@ export function readAiAgentDigests(
   }, parseAiAgentDigests);
 }
 
-/** «Ждут решения» на главной «ИИ-агентов»: ровно то, что рисуется, и сколько черновиков ждёт всего. */
-export type AiAgentsPending = Readonly<{
-  /** Свежие черновики, ждущие решения, всех агентов — только текст и адресат (`AiAgentPendingRow`). */
-  drafts: readonly AiAgentPendingRow[];
-  /** Сколько черновиков ждёт решения всего (больше, чем строк); null — чтение не удалось, числа нет. */
-  total: number | null;
-  /** Чтение не удалось (любой отказ, не только сбой): список может быть неполным — говорим словом, не молчим. */
-  partial: boolean;
+/** Что хаб показывает сверх списка агентов: чем занят работающий агент и кому адресованы свежие черновики. */
+export type AiAgentsHubNow = Readonly<{
+  /** Агент, чей последний запуск ещё идёт: повод этого запуска и когда он начат. */
+  running: Readonly<Partial<Record<AiAgentKey, Readonly<{ triggerKind: AiAgentTriggerKind; startedAt: string }>>>>;
+  /** Адресаты самых свежих черновиков, ждущих решения у агентов роли (до трёх): только имена — для инициалов островка. */
+  waitingTargets: readonly string[];
 }>;
 
+const HUB_FACES = 3;
+
 /**
- * «Ждут решения» на главной «ИИ-агентов» (12.11.2026, по отзыву владельца к #1449): то же чтение черновиков, что у
- * вкладки агента, по всем агентам сразу. Страница отдаёт браузеру не строки базы, а `AiAgentPendingRow`: входящие
- * сообщения клиентов и причины агента на главной не показываются и поэтому не уходят в браузер. Сбой не роняет страницу:
- * при любом исходе, кроме «прочитано», — `partial` и без числа (раньше «нет доступа» и «раздел готовится» молчали и блок просто пропадал).
+ * Дочитывает хаб по уже отфильтрованному списку (`readAiAgents`): одно чтение последнего запуска у агента, который сейчас
+ * работает, и свежие ждущие черновики у агентов, где они есть, — только агентов роли. Сбой любого чтения не роняет хаб:
+ * строка агента говорит то, что знает список, а островок остаётся без инициалов.
  */
-export async function readAiAgentsPending(actor: ActivePlatformActor, options: Readonly<{ limit: number }>): Promise<AiAgentsPending> {
-  const read = await readAiAgentDrafts(actor, { key: null, status: "pending", limit: options.limit });
-  if (read.status !== "available") return { drafts: [], total: null, partial: true };
-  return { ...pendingRowsOf(read.data), partial: false };
+export async function readAiAgentsHubNow(actor: ActivePlatformActor, list: AiAgentsListResult): Promise<AiAgentsHubNow> {
+  const runningKeys = list.agents
+    .filter((agent) => agent.stats.runsRunning > 0 && agent.stats.lastRunStatus !== null && aiAgentRunIsActive(agent.stats.lastRunStatus))
+    .map((agent) => agent.key);
+  const waitingKeys = list.agents.filter((agent) => agent.stats.draftsPending > 0).map((agent) => agent.key);
+  const [runs, drafts] = await Promise.all([
+    Promise.all(runningKeys.map((key) => readAiAgentRuns(actor, key, { limit: 1 }))),
+    Promise.all(waitingKeys.map((key) => readAiAgentDrafts(actor, { key, status: "pending", limit: HUB_FACES }))),
+  ]);
+  const running: Partial<Record<AiAgentKey, Readonly<{ triggerKind: AiAgentTriggerKind; startedAt: string }>>> = {};
+  runningKeys.forEach((key, index) => {
+    const answer = runs[index];
+    const run = answer.status === "available" ? answer.data.runs[0] : undefined;
+    if (run && run.agentKey === key && aiAgentRunIsActive(run.status)) running[key] = { triggerKind: run.triggerKind, startedAt: run.startedAt };
+  });
+  const waitingTargets = drafts
+    .flatMap((answer) => (answer.status === "available" ? answer.data.drafts : []))
+    .filter((draft) => draft.status === "pending" && waitingKeys.includes(draft.agentKey) && draft.targetLabel?.trim())
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, HUB_FACES)
+    .map((draft) => (draft.targetLabel ?? "").trim());
+  return { running, waitingTargets };
 }

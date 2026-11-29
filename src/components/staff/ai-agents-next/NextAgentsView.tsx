@@ -1,37 +1,48 @@
-import { PageShell } from "@/components/kit";
 import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
-import type { AiAgentsPending } from "@/lib/v3/ai-agents-source";
 import { AI_AGENTS_HUB_HREF } from "@/lib/v3/ai-agents-view";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
-import { NextAgentsHub } from "./NextAgentsHub";
+import { hubWeekLine, type HubRunning } from "./hub-model";
+import { NextHub } from "./NextHub";
+import { NextHubHeader } from "./NextHubHeader";
 import { NextNotReady, NextPreviewLine, NextUnavailable } from "./NextNotices";
 
-/** Страница «ИИ-агенты» в «Новом виде»: рамка набора и то, что прочиталось (хаб, «раздел готовится» или отказ). */
+/**
+ * Страница «ИИ-агенты» (вид v2 «тихая шапка», холст владельца 27.11.2026): колонка 720 px по центру рабочей области, тихая
+ * шапка и то, что прочиталось, — хаб, «раздел готовится» или отказ. Раскладка телефона и компьютера — по ширине колонки
+ * (`@container`, порог `@2xl`), а не окна: меню слева забирает свою ширину.
+ */
 export function NextAgentsView({
   read,
-  pending = null,
+  running = {},
+  faces = [],
   runtimeConfigured,
   preview,
   hasDefault,
 }: Readonly<{
-  /** Черновики «Ждут решения» главной; null — не читались (раздел недоступен). */
-  pending?: AiAgentsPending | null;
   read: Readonly<{ status: "available"; data: AiAgentsListResult }> | Readonly<{ status: "not_ready" | "denied" | "missing" | "unavailable" }>;
+  /** Чем занят работающий агент (повод и начало запуска); пусто — строка говорит то, что знает список. */
+  running?: HubRunning;
+  /** Инициалы адресатов свежих черновиков для островка. */
+  faces?: readonly string[];
   runtimeConfigured: boolean;
   preview: boolean;
   hasDefault: NextAgentsHasDefault;
 }>) {
+  const list = read.status === "available" ? read.data : null;
   return (
-    <PageShell title="ИИ-агенты" testId="v3-ai-agents">
-      {preview ? <NextPreviewLine /> : null}
-      {read.status === "available" ? (
-        <NextAgentsHub list={read.data} pending={pending} runtimeConfigured={runtimeConfigured} preview={preview} hasDefault={hasDefault} />
-      ) : read.status === "not_ready" ? (
-        <NextNotReady />
-      ) : (
-        <NextUnavailable what="агентов" retryHref={AI_AGENTS_HUB_HREF} denied={read.status === "denied"} />
-      )}
-    </PageShell>
+    <main data-testid="v3-ai-agents" className="@container mx-auto w-full max-w-[48rem] px-4 py-8 sm:px-6">
+      <NextHubHeader week={list ? hubWeekLine(list) : null} />
+      <div className="mt-4 grid min-w-0 gap-4">
+        {preview ? <NextPreviewLine /> : null}
+        {list ? (
+          <NextHub list={list} running={running} faces={faces} runtimeConfigured={runtimeConfigured} preview={preview} hasDefault={hasDefault} />
+        ) : read.status === "not_ready" ? (
+          <NextNotReady />
+        ) : (
+          <NextUnavailable what="агентов" retryHref={AI_AGENTS_HUB_HREF} denied={read.status === "denied"} />
+        )}
+      </div>
+    </main>
   );
 }

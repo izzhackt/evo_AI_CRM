@@ -63,19 +63,12 @@ function makeFixtures(catalog) {
   const LIST_UNSYNCED = listVariant(Object.fromEntries(LIST.agents.filter((agent) => agent.enabled).map((agent) => [agent.key, NOT_SYNCED])));
 
   /**
-   * «Ждут решения» на хабе (`AiAgentsPending`): четыре свежих черновика из тринадцати, которые ждут по всем агентам
-   * (7 у «Продаж», по 3 у «Директора» и «Куратора Малайзии» — как в `LIST`). Строки — только текст и адресат, как отдаёт сервер.
+   * Что хаб дочитывает к списку (`readAiAgentsHubNow`): повод и начало идущего запуска (нужны, только когда у агента
+   * `runsRunning > 0`, — `LIST_RUNNING`) и адресаты свежих черновиков, ждущих решения, — для инициалов островка.
    */
-  const pendingRow = (n, agentKey, text) => ({ id: `dr-hub-${n}`, agentKey, text, targetLabel: `Клиент Синтетический ${n}` });
-  const PENDING = {
-    drafts: [
-      pendingRow(1, "sales", "Здравствуйте! Подтверждаю, что документы можно подать до конца ноября. Если нужно, пришлю список."),
-      pendingRow(2, "director", "Отчёт за неделю готов: заявок 48, оплат 6. Прислать подробности по странам?"),
-      pendingRow(3, "curator-my", "Добрый день! Для визы нужен паспорт со сроком действия не менее 18 месяцев, пришлите, пожалуйста, скан."),
-      pendingRow(4, "sales", "Спасибо за ответ! Записала вас на консультацию в четверг в 15:00."),
-    ],
-    total: 13,
-    partial: false,
+  const HUB_NOW = {
+    running: { sales: { triggerKind: "website_lead", startedAt: ago(12) }, director: { triggerKind: "schedule", startedAt: ago(30) } },
+    waitingTargets: ["Клиент Синтетический 1", "Клиент Синтетический 2", "Клиент Синтетический 3"],
   };
 
   const digest = (id, title, minutes, over = {}) => ({
@@ -174,7 +167,7 @@ function makeFixtures(catalog) {
     whatsappCapState: { spentCents: 230, reservedCents: 0 },
     ...over,
   });
-  return { NOW, ACTOR, LIST, LIST_RUNNING, LIST_OFF, LIST_UNSYNCED, listVariant, PENDING, detail, DIGESTS, RUNS, RUNS_MANY, RUN_DETAIL, DRAFTS, DRAFTS_ALL, DRAFTS_RECEIVE_ONLY, draftsFor, conversations, bodyProps, available, sync, stats };
+  return { NOW, ACTOR, LIST, LIST_RUNNING, LIST_OFF, LIST_UNSYNCED, listVariant, HUB_NOW, detail, DIGESTS, RUNS, RUNS_MANY, RUN_DETAIL, DRAFTS, DRAFTS_ALL, DRAFTS_RECEIVE_ONLY, draftsFor, conversations, bodyProps, available, sync, stats };
 }
 
 module.exports = { makeFixtures, NOW, ACTOR };

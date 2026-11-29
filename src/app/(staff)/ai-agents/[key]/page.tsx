@@ -1,6 +1,6 @@
 import "../../ai-agents.css";
 
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { NextAgentPageLazy, NextAgentUnavailableLazy } from "@/components/staff/ai-agents-next/NextAgentsLazy";
 import { taskComposerAccess } from "@/components/staff/tasks/task-composer-access";
@@ -8,6 +8,7 @@ import { AI_AGENT_CATALOG, isAiAgentKey } from "@/lib/ai-agents/contract";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { v3SectionTitle } from "@/lib/v3/navigation";
+import { aiAgentAllowedFor } from "@/lib/server/ai-agents/agent-access";
 import { computeAiAgentConfigHash, resolveAiAgentsMcpUrl } from "@/lib/server/ai-agents/config-hash";
 import { nextAgentDefaults } from "@/lib/server/ai-agents/next-defaults";
 import { aiAgentsRuntimeAvailability, aiAgentsWhatsappDailyCapCents, readAiAgentWhatsappCap, reconcileAiAgentRuns } from "@/lib/server/ai-agents/runtime";
@@ -20,6 +21,7 @@ import {
   toConversationRow,
   type AiAgentConversationRow,
   parseAiAgentRoute,
+  AI_AGENTS_HUB_HREF,
 } from "@/lib/v3/ai-agents-view";
 import {
   readAiAgent,
@@ -55,6 +57,7 @@ const TWELVE_HOURS = 12 * 60 * 60 * 1000;
  * потолка 1240 px, высота окна) и получает собственные разговоры сотрудника.
  * «Новый вид» — единственный вид (#1327). Менять переключатели, правила, расписание и синхронизацию может только настоящий
  * администратор вне просмотра роли (`canEdit`); остальные сотрудники и просмотр роли видят те же вкладки только для чтения.
+ * Агент не своей роли (правило владельца 27.11.2026, `aiAgentAllowedFor`) не рисуется: страница уводит на хаб до любого чтения.
  */
 export default async function AiAgentPage({
   params,
@@ -65,6 +68,7 @@ export default async function AiAgentPage({
   const route = parseAiAgentRoute(await searchParams);
   if (!route) notFound();
   const actor = await requireV3PageActor("/ai-agents");
+  if (!aiAgentAllowedFor(actor, key)) redirect(AI_AGENTS_HUB_HREF);
   const preview = isStaffPreview(actor);
   const runtime = aiAgentsRuntimeAvailability();
   if (runtime.configured && !preview) {

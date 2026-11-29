@@ -14,6 +14,7 @@ import { AI_AGENT_DEFAULTS, effectiveAiAgentInstructions } from "../content/ai-a
 import { isStaffPreview, staffCanAccessRoute } from "./platform-access.ts";
 import { resolvePlatformActor, type ActivePlatformActor } from "./platform-auth";
 import { exactActionStringFields } from "./server/action-form-fields";
+import { aiAgentAllowedFor } from "./server/ai-agents/agent-access.ts";
 import {
   aiAgentsRuntimeAvailability,
   decideAiAgentDraft,
@@ -275,6 +276,8 @@ export async function startAiAgentRunAction(_previous: AiAgentsActionState, form
     }
     const access = await authorize();
     if (!access.ok) return failed(access.code, requestId);
+    // Поручают только агентам своей роли (правило владельца 27.11.2026): чужой агент — отказ до базы и Claude.
+    if (!aiAgentAllowedFor(access.actor, key)) return failed("forbidden", requestId);
     const result = await startAiAgentRun(access.ctx, { key, text, sendAuthority: authority === "1", requestId });
     if (!result.ok) return startFailed(result, requestId);
     return { status: "saved", code: null, message: null, requestId, runId: result.runId };

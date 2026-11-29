@@ -14,7 +14,7 @@ const TILE = {
 } as const;
 const ICON = {
   row: { chat: "size-[22px]", trend: "size-6", code: "t-caption" },
-  pick: { chat: "size-6", trend: "size-[26px]", code: "text-[15px] leading-4 font-semibold tracking-[0.06em] indent-[0.06em]" },
+  pick: { chat: "size-6", trend: "size-[26px]", code: "text-[15px] leading-4 font-semibold" },
 } as const;
 
 /**

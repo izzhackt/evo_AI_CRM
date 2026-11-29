@@ -20,7 +20,8 @@ import { readAnthropicApiKey, readAnthropicBaseUrl, type Env } from "./env.ts";
  * Контекст сотрудника: его серверный клиент Supabase и проверенный актор. `agentKeys` — агенты его роли (`aiAgentKeysFor`,
  * правило владельца 27.11.2026). Задан — рантайм отказывает (`forbidden`) в поручении, разговоре, опросе, хронике и решении
  * по черновику агента не из этого списка: сразу, как прочитал, чей это запуск или черновик, — до Claude и до записи. Его
- * задают действия раздела «ИИ-агенты»; кнопки карточки дела (агент-куратор дела) и сверка запусков — нет.
+ * задают действия раздела «ИИ-агенты» (агенты роли) и кнопки карточки дела (только агенты-кураторы,
+ * `AI_AGENTS_CURATOR_KEYS`); сверка запусков — служебная, без списка.
  */
 export type AiAgentsStaffContext = Readonly<{ staffClient: SupabaseClient; actor: ActivePlatformActor; agentKeys?: readonly AiAgentKey[] }>;
 

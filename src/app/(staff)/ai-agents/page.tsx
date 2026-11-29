@@ -4,6 +4,7 @@ import { NextAgentsViewLazy } from "@/components/staff/ai-agents-next/NextAgents
 import { personInitials } from "@/components/staff/queue/person-name";
 import { isStaffPreview } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
+import { aiAgentKeysFor } from "@/lib/server/ai-agents/agent-access";
 import { nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { aiAgentsRuntimeAvailability, reconcileAiAgentRuns } from "@/lib/server/ai-agents/runtime";
@@ -22,7 +23,8 @@ type Query = Record<string, string | string[] | undefined>;
  * решение Айвара 29.11.2026). Все сотрудники (право ai.agent.use), но каждый видит только агентов своей
  * роли: список фильтрует `readAiAgents` (правило владельца 27.11.2026). Чтения — RPC сотрудника, сверка запусков — через
  * рантайм (не бросает). Просмотр роли видит то же, что роль, и ничего не меняет. Каталог текстов агентов остаётся на сервере:
- * новому виду уходит только «есть ли инструкция» (`nextAgentsHasDefault`).
+ * новому виду уходит только «есть ли инструкция» — и только про агентов роли (`nextAgentsHasDefault`). Адресаты ждущих
+ * черновиков (инициалы) читаются и уходят в браузер только для «Всех агентов»: старту и «Работе за 7 дней» они не нужны.
  */
 export default async function AiAgentsPage({ searchParams }: Readonly<{ searchParams: Promise<Query> }>) {
   const { view } = await searchParams;
@@ -35,10 +37,11 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
     try { await reconcileAiAgentRuns({ staffClient: await createSupabaseServerClient(), actor }, {}); } catch { /* сверка ленивая */ }
   }
   const list = await readAiAgents(actor);
-  // «Работе за 7 дней» хватает чисел списка: чем занят агент и кому черновики, она не дочитывает.
-  const now = list.status === "available" && hubView !== "week" ? await readAiAgentsHubNow(actor, list.data) : null;
+  // «Работе за 7 дней» хватает чисел списка: чем занят агент и кому черновики, она не дочитывает. Кому черновики (инициалы) —
+  // только «Всем агентам»: старт их не рисует, и семь лишних чтений ему ни к чему.
+  const now = list.status === "available" && hubView !== "week" ? await readAiAgentsHubNow(actor, list.data, { faces: hubView === "all" }) : null;
   // «N ждут решения» называет людей только инициалами: имена клиентов в браузер не уходят.
-  const faces = (now?.waitingTargets ?? []).map(personInitials).filter(Boolean);
+  const faces = hubView === "all" ? (now?.waitingTargets ?? []).map(personInitials).filter(Boolean) : [];
   return (
     <NextAgentsViewLazy
       read={list}
@@ -48,7 +51,7 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
       runtimeConfigured={runtime.configured}
       preview={preview}
       previewRole={preview ? roleTitle(actor.presentationRole) : null}
-      hasDefault={nextAgentsHasDefault()}
+      hasDefault={nextAgentsHasDefault(aiAgentKeysFor(actor))}
     />
   );
 }

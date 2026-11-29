@@ -19,6 +19,7 @@ import { AgentSuggestionError, decideAgentSuggestion } from "./platform-agent-su
 import { agentWorkFailed, runAgentWork, type AgentWorkActionState } from "./platform-agent-work";
 import { parseExpectedAdmissionsVersion, parseQueueUuid } from "./platform-student-case-queue-contract.ts";
 import { exactActionStringFields } from "./server/action-form-fields";
+import { AI_AGENTS_CURATOR_KEYS } from "./server/ai-agents/agent-access.ts";
 import { pollAiAgentRun, type AiAgentsStaffContext } from "./server/ai-agents/runtime.ts";
 import { createSupabaseServerClient } from "./supabase/server";
 import { agentSuggestionOutcome } from "./v3/wording";
@@ -39,7 +40,8 @@ async function authorize(): Promise<Authorized> {
   if (isStaffPreview(actor)) return { ok: false, code: "preview_read_only" };
   // Те же держатели, что у записи шага дела; саму запись и право на дело решает база.
   if (!staffCan(actor, "admissions.write")) return { ok: false, code: "forbidden" };
-  return { ok: true, actor, ctx: { staffClient: await createSupabaseServerClient(), actor } };
+  // Кнопки карточки дела поручают только агентам-кураторам (агента выбирает дело): остальные агенты контексту закрыты.
+  return { ok: true, actor, ctx: { staffClient: await createSupabaseServerClient(), actor, agentKeys: AI_AGENTS_CURATOR_KEYS } };
 }
 
 /**
@@ -75,8 +77,9 @@ export async function pollAgentWorkAction(runId: string): Promise<AgentWorkPoll>
   try {
     if (!parseQueueUuid(runId)) return { state: "unavailable" };
     const result = await resolvePlatformActor();
-    if (result.status !== "authenticated") return { state: "unavailable" };
-    const polled = await pollAiAgentRun({ staffClient: await createSupabaseServerClient(), actor: result.actor }, { runId, cursor: null });
+    // Опрос — тех же держателей, что запуск по кнопке, и только запусков агентов-кураторов: чужой запуск (Директор, Продажи) — «нет».
+    if (result.status !== "authenticated" || !staffCan(result.actor, "admissions.write")) return { state: "unavailable" };
+    const polled = await pollAiAgentRun({ staffClient: await createSupabaseServerClient(), actor: result.actor, agentKeys: AI_AGENTS_CURATOR_KEYS }, { runId, cursor: null });
     if (!polled.ok) return { state: "unavailable" };
     const { run, done } = polled.poll;
     if (run.status === "failed" || run.status === "needs_attention" || run.status === "budget_reached" || run.status === "interrupted") {

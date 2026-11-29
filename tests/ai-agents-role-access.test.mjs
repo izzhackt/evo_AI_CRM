@@ -1,8 +1,10 @@
 // «ИИ-агенты»: каждая роль видит и поручает только своим агентам (решение владельца 27.11.2026, повторено 29.11.2026).
-// Один помощник на сервере (`src/lib/server/ai-agents/agent-access.ts`) решает по живому снимку сотрудника: системная роль,
+// Один помощник в приложении (`src/lib/server/ai-agents/agent-access.ts`) решает по живому снимку сотрудника: системная роль,
 // права и области назначений. Правило держат хаб, страница агента (и её `?run=`), поручение и каждое действие по id запуска
-// или черновика: разговор, остановка, опрос, хроника, решение по черновику. Сотрудники, права, назначения, запуски и
-// черновики здесь выдуманы; база, Claude и service — подставные (tests/ai-agents-fakes.mjs).
+// или черновика: разговор, остановка, опрос, хроника, решение по черновику; кнопки карточки дела — только агентов-кураторов.
+// Правило держит приложение, а не база: RPC `platform.ai_agents_*_v1` агента роли не проверяют (известный недочёт, отдельная
+// задача) — эти тесты проверяют приложение, а не границу данных. Сотрудники, права, назначения, запуски и черновики здесь
+// выдуманы; база, Claude и service — подставные (tests/ai-agents-fakes.mjs).
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/ai-agents-role-access.test.mjs
 import assert from "node:assert/strict";
@@ -17,6 +19,7 @@ import { build } from "esbuild";
 
 import { AI_AGENT_CATALOG, AI_AGENT_KEYS } from "../src/lib/ai-agents/contract.ts";
 import {
+  AI_AGENTS_CURATOR_KEYS,
   AI_AGENTS_CURATOR_PERMISSIONS,
   AI_AGENTS_SALES_PERMISSION,
   aiAgentAllowedFor,
@@ -237,7 +240,7 @@ test("рантайм: разговор, остановка, опрос и хро
   }
 });
 
-test("рантайм: свой агент и администратор — прежний путь; без агентов роли в контексте (кнопки карточки дела) решает база, как раньше", async () => {
+test("рантайм: свой агент и администратор — прежний путь; без агентов роли в контексте (сверка запусков — служебная) решает база, как раньше", async () => {
   const sales = world("sales");
   const ctx = roleCtx(SALES_PERSON, sales);
   assert.deepEqual(await followUpAiAgentRun(ctx, { runId: RUN, text: "Ещё вопрос", requestId: REQUEST }, sales.deps), { ok: true });
@@ -250,10 +253,11 @@ test("рантайм: свой агент и администратор — пр
   const director = world("director");
   assert.deepEqual(await followUpAiAgentRun(roleCtx(ADMIN_PERSON, director), { runId: RUN, text: "Ещё вопрос", requestId: REQUEST }, director.deps), { ok: true }, "администратор — любой агент");
 
-  // Опрос кнопок карточки дела («Агент думает…»): контекст без агентов роли — агента выбирает дело, право решает база.
-  const caseCard = world("curator-my");
-  const polledCase = await pollAiAgentRun({ staffClient: caseCard.staffRpc.client, actor: CURATOR_CHINA }, { runId: RUN, cursor: null }, caseCard.deps);
-  assert.equal(polledCase.ok, true);
+  // Контекст без списка агентов (сверка запусков, служебная; свои запуски она сотруднику не показывает) решает база. Кнопки карточки
+  // дела («Агент думает…») так не ходят: их контекст несёт агентов-кураторов — тест «кнопки карточки дела» ниже.
+  const service = world("curator-my");
+  const polledService = await pollAiAgentRun({ staffClient: service.staffRpc.client, actor: CURATOR_CHINA }, { runId: RUN, cursor: null }, service.deps);
+  assert.equal(polledService.ok, true);
 });
 
 test("рантайм: поручение агенту не своей роли — forbidden до базы и Claude; своему — прежний путь", async () => {
@@ -315,12 +319,14 @@ const BOUNDARIES = {
   "service-config": "export function getPlatformSupabaseBackendConfig() { return {}; }",
   "service-client": "export function createPlatformSupabaseServiceClient() { return globalThis.__aia.service.client; }",
 };
-let sectionActionsModule;
-async function sectionActions() {
-  if (sectionActionsModule) return sectionActionsModule;
+const actionModules = new Map();
+const sectionActions = () => actionsOf("src/lib/platform-ai-agents-actions.ts");
+const caseCardActions = () => actionsOf("src/lib/platform-agent-suggestions-actions.ts");
+async function actionsOf(file) {
+  if (actionModules.has(file)) return actionModules.get(file);
   const dir = mkdtempSync(join(tmpdir(), "aia-role-actions-"));
   try {
-    writeFileSync(join(dir, "entry.ts"), `export * from ${JSON.stringify(join(ROOT, "src/lib/platform-ai-agents-actions.ts"))};`);
+    writeFileSync(join(dir, "entry.ts"), `export * from ${JSON.stringify(join(ROOT, file))};`);
     const outfile = join(dir, "out.cjs");
     await build({
       entryPoints: [join(dir, "entry.ts")], outfile, bundle: true, platform: "node", format: "cjs", tsconfig: join(ROOT, "tsconfig.json"),
@@ -340,8 +346,9 @@ async function sectionActions() {
         },
       }],
     });
-    sectionActionsModule = createRequire(join(ROOT, "package.json"))(outfile);
-    return sectionActionsModule;
+    const loaded = createRequire(join(ROOT, "package.json"))(outfile);
+    actionModules.set(file, loaded);
+    return loaded;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -419,4 +426,53 @@ test("действия раздела: свой агент — прежний п
   assert.deepEqual(mine.transcript, { ok: true, events: [], truncated: false });
   assert.deepEqual([mine.discard.status, mine.discard.message, mine.discard.draftStatus], ["saved", "Черновик отклонён.", "discarded"]);
   assert.equal(own.staffRpc.called("ai_agents_draft_decide_v1").length, 1);
+});
+
+/* ---------------------------------- кнопки карточки дела: агентов выбирает дело, но контекст несёт только агентов-кураторов */
+
+test("кнопки карточки дела: опрос «Агент думает…» отказан для запуска не куратора (Директор, Продажи) и без права записи шага дела; свой куратор — как прежде", async () => {
+  assert.deepEqual([...AI_AGENTS_CURATOR_KEYS], CURATORS, "агенты-кураторы — в порядке каталога, без «Продаж» и «Директора»");
+  const actions = await caseCardActions();
+  const poll = (actor, agentKey) => {
+    const w = world(agentKey);
+    return asStaff(actor, w, () => actions.pollAgentWorkAction(RUN)).then((state) => ({ state, w }));
+  };
+  // Куратор Китая (шаг дела он писать вправе) опрашивает чужой по роли запуск: Директор, Продажи — «нет», только чтение запуска, Claude не вызывается.
+  for (const agentKey of ["director", "sales"]) {
+    const { state, w } = await poll(CURATOR_CHINA, agentKey);
+    assert.deepEqual(state, { state: "unavailable" }, `куратор → ${agentKey}`);
+    assert.deepEqual(fnsOf(w.staffRpc), ["ai_agents_run_get_v1"], `куратор → ${agentKey}: из базы — только чтение запуска`);
+    assert.equal(w.claude.calls.length, 0, `куратор → ${agentKey}: Claude не вызывается`);
+  }
+  // Продажник шага дела писать не вправе: опроса нет и для запуска своего агента — кнопок карточки дела у него нет; базы не касаемся вовсе.
+  for (const agentKey of ["sales", "curator-cn", "director"]) {
+    const { state, w } = await poll(SALES_PERSON, agentKey);
+    assert.deepEqual(state, { state: "unavailable" }, `продажник → ${agentKey}`);
+    assert.equal(w.staffRpc.calls.length + w.claude.calls.length, 0, `продажник → ${agentKey}: ни базы, ни Claude`);
+  }
+  // Свой куратор — прежний путь: запуск прочитан, опрос дошёл до конца.
+  const own = await poll(CURATOR_CHINA, "curator-cn");
+  assert.deepEqual(own.state, { state: "done" }, "куратор → свой запуск");
+  assert.deepEqual(fnsOf(own.w.staffRpc), ["ai_agents_run_get_v1"]);
+  // Администратор: все запуски агентов-кураторов, но не Директора (его запуск — через хаб).
+  assert.deepEqual((await poll(ADMIN_PERSON, "curator-my")).state, { state: "done" });
+  assert.deepEqual((await poll(ADMIN_PERSON, "director")).state, { state: "unavailable" }, "кнопки дела Директору не поручают — и опроса его запусков через них нет");
+  // Опрос чужого запуска не выдаёт ни слов ошибки, ни состояния: у запуска Директора с ошибкой куратор не видит даже её текста.
+  const failed = world("director");
+  failed.staffRpc.client.schema = ((original) => (name) => {
+    const api = original(name);
+    return { rpc: (fn, args) => (fn === "ai_agents_run_get_v1" ? Promise.resolve({ data: { run: { ...runOf("director"), status: "failed", errorCode: "mcp_unreachable", errorMessage: "секрет сбоя" }, actions: [], drafts: [] }, error: null }) : api.rpc(fn, args)) };
+  })(failed.staffRpc.client.schema.bind(failed.staffRpc.client));
+  assert.deepEqual(await asStaff(CURATOR_CHINA, failed, () => actions.pollAgentWorkAction(RUN)), { state: "unavailable" });
+
+  // Запуск по кнопке: контекст несёт агентов-кураторов (агента выбирает дело — только куратор), и опрос тоже; контекста без агентов в действиях нет.
+  const source = read("src/lib/platform-agent-suggestions-actions.ts");
+  assert.equal((source.match(/createSupabaseServerClient\(\)/gu) ?? []).length, 2, "контекста два: запуск и опрос");
+  assert.equal((source.match(/staffClient: await createSupabaseServerClient\(\), actor(?:: result\.actor)?, agentKeys: AI_AGENTS_CURATOR_KEYS \}/gu) ?? []).length, 2, "и оба — с агентами-кураторами");
+  assert.match(source, /if \(result\.status !== "authenticated" \|\| !staffCan\(result\.actor, "admissions\.write"\)\) return \{ state: "unavailable" \};/u, "опрос — тех же держателей, что запуск");
+  const start = world("curator-cn");
+  const started = await asStaff(CURATOR_CHINA, start, () => actions.requestAgentWorkAction({}, formOf({ student_case_id: uuid(740), kind: "next_step", request_id: REQUEST })));
+  // Дело перечитывает база (`agent_case_target_v1` в подставной базе нет): отказ дела — слово, а не падение; Claude не вызван.
+  assert.equal(started.status, "failed");
+  assert.equal(start.claude.calls.length, 0);
 });

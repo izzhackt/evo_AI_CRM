@@ -19,6 +19,7 @@ import { open, universityRoute } from "@/features/universities/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { CardSkeleton, MIN_TARGET } from "@/ui/CardParts";
+import { Money } from "@/ui/Money";
 import { Text } from "@/ui/Text";
 import { useAnnouncer } from "@/ui/useAnnouncer";
 
@@ -118,10 +119,11 @@ function ProgramCard({ row, favorites }: { row: ProfessionProgramRow; favorites:
   // Состояние избранного - то же, что у карточки вуза: строки одного вуза его делят; пока список не прочитан - как в строке.
   const favored = id === null ? false : (favorites.isFavored(id) ?? row.favored);
   const missing = p.valueMissing;
-  const facts: readonly [string, string][] = [
-    [p.colCountry, row.countryName ? row.countryName[lang] : missing],
-    [p.colCost, row.tuition ? tuitionLabel(row.tuition, lang, p.approx) : missing],
-    [p.colIntake, row.nextStartMonth ? monthLabel(row.nextStartMonth, lang) : missing],
+  // Третье - сумма: стоимость пишется моноширинным, как все суммы приложения (`ui/Money.tsx`); «нет данных» - обычный текст.
+  const facts: readonly [string, string, boolean][] = [
+    [p.colCountry, row.countryName ? row.countryName[lang] : missing, false],
+    [p.colCost, row.tuition ? tuitionLabel(row.tuition, lang, p.approx) : missing, row.tuition !== null],
+    [p.colIntake, row.nextStartMonth ? monthLabel(row.nextStartMonth, lang) : missing, false],
   ];
   return (
     <View testID={`program-${row.ref.institution_photo_key}`} style={{ gap: 8, padding: 14, borderRadius: tokens.radiusCard, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.surface }}>
@@ -149,14 +151,18 @@ function ProgramCard({ row, favorites }: { row: ProfessionProgramRow; favorites:
           ) : null}
         </View>
       </View>
-      {facts.map(([label, value]) => (
+      {facts.map(([label, value, money]) => (
         <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
           <Text variant="caption" tone="text2" style={{ flexShrink: 0 }}>
             {label}
           </Text>
-          <Text variant="secondary" style={{ flex: 1, textAlign: "right" }}>
-            {value}
-          </Text>
+          {money ? (
+            <Money style={{ flex: 1, textAlign: "right" }}>{value}</Money>
+          ) : (
+            <Text variant="secondary" style={{ flex: 1, textAlign: "right" }}>
+              {value}
+            </Text>
+          )}
         </View>
       ))}
       {id !== null ? (

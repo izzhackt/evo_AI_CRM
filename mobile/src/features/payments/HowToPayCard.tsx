@@ -20,6 +20,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { FULL_QR_CARD_PAD, fullQrSize } from "@/features/payments/qr-size";
 import { Button } from "@/ui/Button";
 import { CardHead, LinkButton, MIN_TARGET } from "@/ui/CardParts";
+import { Money } from "@/ui/Money";
 import { Card } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
@@ -111,9 +112,15 @@ export function HowToPayCard({ details, amount = null, io }: { details: PaymentD
                 {strings[FIELD_LABEL[row.key]]}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <Text variant="body" bold selectable style={{ flexShrink: 1 }} testID={`how-to-pay-${row.key}-value`}>
-                  {row.value}
-                </Text>
+                {row.key === "amount" ? (
+                  <Money weight="bold" size={tokens.sizeBody} selectable style={{ flexShrink: 1 }} testID={`how-to-pay-${row.key}-value`}>
+                    {row.value}
+                  </Money>
+                ) : (
+                  <Text variant="body" bold selectable style={{ flexShrink: 1 }} testID={`how-to-pay-${row.key}-value`}>
+                    {row.value}
+                  </Text>
+                )}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={copyLabel}

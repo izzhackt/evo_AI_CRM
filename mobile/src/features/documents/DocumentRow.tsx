@@ -27,7 +27,6 @@ import { UploadController, type UploadErrorKey } from "@/features/documents/uplo
 import { tint } from "@/features/learning/csca/tint";
 import { useLang } from "@/i18n/LangProvider";
 import type { MobileStringKey } from "@/i18n";
-import { now as clockNow } from "@/lib/server-clock";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
@@ -39,7 +38,7 @@ type Notice = Readonly<{ kind: "camera"; canAskAgain: boolean }> | Readonly<{ ki
 /** Миниатюра строки: 54×70, как лист документа. */
 const THUMB = { width: 54, height: 70, radius: 10 } as const;
 
-export function DocumentRow({ document, io, country = null }: { document: StudentPortalDocument; io: DocumentsIo; /** Страна дела строки: по ней справка «Пример» берёт образцы страны. */ country?: string | null }) {
+export function DocumentRow({ document, io, now, country = null }: { document: StudentPortalDocument; io: DocumentsIo; /** «Сейчас» по часам сервера (`useHomeNow` экрана): срок «просрочено» меняется, когда время проходит, а не при случайной перерисовке. */ now: Date; /** Страна дела строки: по ней справка «Пример» берёт образцы страны. */ country?: string | null }) {
   const { lang, m, t, format } = useLang();
   const { tokens, scheme } = useTheme();
   const api = usePortalApi();
@@ -63,9 +62,10 @@ export function DocumentRow({ document, io, country = null }: { document: Studen
   // Своя инструкция куратора важнее общей подсказки (веб: DocumentsView.tsx). В строке - первая фраза, целиком - в листе.
   const hint = document.instructions ?? defaultDocumentHint(document.requirementLabel, lang);
   const uploadedOn = document.documentVersionId ? formatPortalDeadline(document.submittedAt) : null;
-  // Срок по часам сервера (как «просрочено» на «Главной»): у непринятого он важнее даты загрузки и подсказки.
+  // Срок по часам сервера (как «просрочено» на «Главной»; `now` приходит с экрана, часов при отрисовке здесь нет): у непринятого он важнее
+  // даты загрузки и подсказки.
   const deadline = formatPortalDeadline(document.deadline);
-  const due = deadline ? documentDue(document, clockNow().getTime()) : null;
+  const due = deadline ? documentDue(document, now.getTime()) : null;
   const dueLine = deadline && due?.inRow ? format(m(due.overdue ? "docs.overdue" : "docs.dueBy"), { date: deadline }) : null;
   const line = dueLine ?? (uploadedOn ? format(m("docs.uploadedOn"), { date: uploadedOn }) : hint ? firstSentence(hint) : null);
   const fileLabel = document.originalFilename ?? strings.lastFileFallback;

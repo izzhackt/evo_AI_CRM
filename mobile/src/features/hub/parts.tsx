@@ -57,7 +57,8 @@ export function Chevron() {
 }
 
 /**
- * Заголовок секции (19 pt), серый круглый счётчик рядом, когда число есть, и ссылка справа («Все тесты»), когда её передали. Ссылка
+ * Заголовок секции (19 pt), серый круглый счётчик рядом, когда число есть (минимум 24 pt, а не ровно 24: при крупном шрифте цифра растёт, и
+ * жёсткая высота её обрезала бы), и ссылка справа («Все тесты»), когда её передали. Ссылка
  * выше строки заголовка (цель 44 pt): строка растёт до неё, а отступы сверху и снизу на столько же меньше - заголовок стоит на месте.
  */
 export function SectionHeading({ title, count = null, action = null }: { title: string; count?: number | null; action?: ReactNode }) {
@@ -68,7 +69,7 @@ export function SectionHeading({ title, count = null, action = null }: { title: 
         {title}
       </Text>
       {count !== null ? (
-        <View style={{ minWidth: 24, height: 24, paddingHorizontal: 7, borderRadius: tokens.radiusChip, backgroundColor: tokens.line, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ minWidth: 24, minHeight: 24, paddingHorizontal: 7, borderRadius: tokens.radiusChip, backgroundColor: tokens.line, alignItems: "center", justifyContent: "center" }}>
           <Text variant="caption" tone="text2" bold style={{ fontVariant: ["tabular-nums"] }}>
             {count}
           </Text>

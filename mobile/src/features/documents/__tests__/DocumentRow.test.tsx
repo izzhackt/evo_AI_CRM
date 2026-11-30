@@ -1,13 +1,14 @@
 // Строка чек-листа, новый вид (вариант B «Живой EVO», 30.11.2026): круглая кнопка загрузки 48×48 справа, спокойная на
 // сером; у строк «исправить» (нужно исправить, отклонён) карточка тёплая, а кнопка красная с белой стрелкой. Миниатюра
 // образца открывает справку «Пример»; сплошная красная «Загрузить» в справке осталась. Данные синтетические.
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { formatPortalDeadline } from "@/domain/presentation";
 import { tint } from "@/features/learning/csca/tint";
 import { lightTokens } from "@/theme/tokens.generated";
 import { DOCUMENT_ROW_EMPTY, PHOTO, S_PASSPORT, S_PHOTO, SAMPLES, openGuide, renderDocs, row, slot } from "@/test-fixtures/document-guide";
+import { moveNow, restoreNow, setNow } from "@/test-fixtures/home";
 import { DOCUMENT_ROW_CORRECTION } from "@/test-fixtures/rpc-rows";
 
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
@@ -185,5 +186,19 @@ describe("Документы: правки QA нового вида (30.11.2026)
     expect(flat(screen.getByTestId("source-sheet-thumb", { includeHiddenElements: true }))).toMatchObject({ width: 112, height: 70 });
     const scheme = screen.getByTestId("source-sheet-thumb-scheme", { includeHiddenElements: true });
     expect([scheme.props.width, scheme.props.height]).toEqual([110, 68]);
+  });
+});
+
+describe("Документы: срок идёт по часам сервера, а не по случайной перерисовке (код-ревью #1633: часы читались при отрисовке)", () => {
+  afterEach(restoreNow);
+
+  it("срок через секунду: сначала «До …», когда время пришло - «Просрочено» появляется само, без новых данных и перерисовки родителя", async () => {
+    setNow("2026-09-08T05:00:00Z");
+    await renderDocs([{ ...DOCUMENT_ROW_EMPTY, deadline: "2026-09-08T05:00:01Z" }]);
+    const line = () => screen.getByTestId(`line-${S_PASSPORT}`);
+    expect(await screen.findByTestId(`line-${S_PASSPORT}`)).toHaveTextContent("До 08.09.2026");
+    moveNow("2026-09-08T05:00:03Z");
+    await waitFor(() => expect(line()).toHaveTextContent("Просрочено, срок был 08.09.2026"), { timeout: 4000 });
+    expect(flat(line()).color).toBe(lightTokens.warn);
   });
 });

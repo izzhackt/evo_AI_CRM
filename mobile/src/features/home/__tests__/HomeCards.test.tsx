@@ -140,7 +140,8 @@ describe("«Что сделать сейчас»: дела строками", ()
     // остаток к оплате крупно шрифтом Golos с цифрами одной ширины (не моноширинным), срок - «до 06.09.2026» рядом с пилюлей
     const amount = screen.getByTestId("case-primary-amount");
     expect(amount).toHaveTextContent(formatPortalMoney(PAYMENT_ROW.outstanding_minor, "USD"));
-    expect(flat(amount)).toMatchObject({ fontSize: 26, fontFamily: "GolosText-Bold", fontVariant: ["tabular-nums"] });
+    // сумма - моноширинным, как все суммы приложения (`ui/Money.tsx`, решение владельца)
+    expect(flat(amount)).toMatchObject({ fontSize: 26, fontFamily: "JetBrainsMono-Bold" });
     expect(within(primary).getByText("до 06.09.2026")).toBeTruthy();
     expect(screen.queryByText("Сумма:")).toBeNull();
     expect(screen.queryByText("Срок:")).toBeNull();

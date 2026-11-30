@@ -38,6 +38,17 @@ const PACKAGE_ROW = { ...NOTIFICATION_ROW, notification_id: "66666666-6666-4666-
 const HELP_ROW = { ...NOTIFICATION_ROW, notification_id: "66666666-6666-4666-8666-666666666669", category: "case", event_code: "case_help_answer", subject_label: "Ответ куратора", detail: "Принесите справку", created_at: "2026-09-07T07:00:00+00:00" };
 
 describe("Что нового", () => {
+  it("точка стоит только у непрочитанной карточки; у прочитанной места под неё нет, название у левого края (QA 30.11.2026, D9)", async () => {
+    const read = { ...CHAT_ROW, read_at: "2026-09-07T10:00:00+00:00" };
+    const { transport } = fakeTransport({ student_portal_notifications_v2: [NOTIFICATION_ROW, read] });
+    await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
+    expect(await screen.findByTestId(`update-dot-${NOTIFICATION_ID}`)).toBeTruthy();
+    expect(screen.queryByTestId(`update-dot-${read.notification_id}`)).toBeNull();
+    // название прочитанной - первый вид своей строки, ничего перед ним не стоит
+    const titleRow = screen.getByText("Новое сообщение от команды EVO").parent!;
+    expect(titleRow.children[0]).toBe(screen.getByText("Новое сообщение от команды EVO"));
+  });
+
   it("одно название; непрочитанное нажатием отмечается детерминированным id и ведёт в документы", async () => {
     const { transport, calls } = fakeTransport({ student_portal_notifications_v2: [NOTIFICATION_ROW], mark_own_student_portal_notification_read_v2: { notification_id: NOTIFICATION_ID, is_read: true } });
     const api = testApi(transport, { userKey: AUTH });

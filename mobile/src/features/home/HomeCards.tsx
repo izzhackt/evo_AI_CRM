@@ -34,6 +34,7 @@ import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
 import { CardSkeleton, EmptyBlock, InlineAlert, LinkButton, MIN_TARGET } from "@/ui/CardParts";
+import { Money } from "@/ui/Money";
 import { StatusPill } from "@/ui/StatusPill";
 import { Text } from "@/ui/Text";
 
@@ -98,9 +99,9 @@ function PrimaryTerms({ action, now }: { action: StudentPortalAction; now: Date 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8 }}>
       {action.kind === "payment" ? (
-        <Text testID="case-primary-amount" maxFontSizeMultiplier={1.4} style={{ fontFamily: sansFont("bold"), fontSize: AMOUNT_SIZE, lineHeight: AMOUNT_SIZE * 1.15, fontVariant: ["tabular-nums"], color: tokens.text }}>
+        <Money testID="case-primary-amount" weight="bold" size={AMOUNT_SIZE} maxFontSizeMultiplier={1.4}>
           {formatPortalMoney(action.amountMinor, action.currency)}
-        </Text>
+        </Money>
       ) : null}
       {due && action.dueAt ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
@@ -117,7 +118,7 @@ function PrimaryTerms({ action, now }: { action: StudentPortalAction; now: Date 
   );
 }
 
-/** Сумма главного дела (макет: 26 pt жирным, Golos с цифрами одной ширины). */
+/** Сумма главного дела (макет: 26 pt жирным; моноширинным, как все суммы: `ui/Money.tsx`). */
 const AMOUNT_SIZE = 26;
 
 export function CaseCard({ overview, load, now }: { overview: StudentPortalOverview | null; load: Load | null; now: Date }) {

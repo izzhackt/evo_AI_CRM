@@ -17,7 +17,7 @@ import { PrimaryButton, StatusChip } from "@/features/hub/controls";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { HubCard, HubTitle, ListRow, ProgressLine, RowLine, font } from "@/features/hub/parts";
 import { LESSON_COVERS } from "@/features/learning/english/covers";
-import { LessonTileCover } from "@/features/learning/english/LessonCover";
+import { COVER_PHOTO_FILL, LessonTileCover } from "@/features/learning/english/LessonCover";
 import { useEnglishModules, useEnglishReview } from "@/features/learning/queries-english";
 import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
@@ -41,7 +41,7 @@ function TileCover({ lesson, width }: { lesson: LearningLessonSummary; width: nu
   return (
     // Фото режет своя рамка 4:3 (`overflow: hidden`, явная высота): иначе на вебе оно растягивалось на всю плитку и уходило под подписи.
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`lesson-cover-${lesson.lessonKey}`} style={{ position: "relative", width: "100%", height: Math.round((width * 3) / 4), overflow: "hidden", backgroundColor: tokens.skeleton }}>
-      <Image source={cover.photo} accessibilityIgnoresInvertColors resizeMode="cover" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} testID="lesson-cover-photo" />
+      <Image source={cover.photo} accessibilityIgnoresInvertColors resizeMode="cover" style={COVER_PHOTO_FILL} testID="lesson-cover-photo" />
       <View testID="lesson-topic" style={{ position: "absolute", left: 8, bottom: 8, maxWidth: width - 16, paddingHorizontal: 9, paddingVertical: 3, borderRadius: tokens.radiusChip, backgroundColor: tokens.surface }}>
         <Text variant="tab" numberOfLines={1} accessibilityLanguage="en" style={{ color: tokens.text, fontFamily: sansFont("semibold") }}>
           {cover.label}

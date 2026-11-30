@@ -16,6 +16,7 @@ import { Panel, SectionHead } from "@/features/documents/DocumentsParts";
 import { DocumentsSummary } from "@/features/documents/DocumentsSummary";
 import { useGuideCountry } from "@/features/documents/guide-country";
 import { nativeDocumentsIo, type DocumentsIo } from "@/features/documents/io";
+import { useHomeNow } from "@/features/home/useHomeNow";
 import { go } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
 import { NotificationBell } from "@/shell/NotificationBell";
@@ -48,6 +49,9 @@ export function DocumentsScreen({ io = nativeDocumentsIo }: { io?: DocumentsIo }
   }, [client, userKey]);
 
   const list = documents.data;
+  // «Сейчас» по часам сервера для сроков в строках: пересчитывается в полночь по Бишкеку, в час ближайшего срока, при возврате в приложение
+  // и на вкладку (`useHomeNow`), поэтому «Просрочено» появляется, когда срок прошёл, а не когда экран случайно перерисуют.
+  const now = useHomeNow((list ?? []).map((document) => document.deadline));
   const groupTitle: Readonly<Record<ChecklistGroup, string>> = {
     fix: strings["docStatus.correction_required"],
     review: strings["docStatus.submitted"],
@@ -64,7 +68,7 @@ export function DocumentsScreen({ io = nativeDocumentsIo }: { io?: DocumentsIo }
       order += 1;
       checklist.push(
         <EnterItem key={document.documentSlotId} index={order}>
-          <DocumentRow document={document} io={io} country={guideCountryOf(document.caseId)} />
+          <DocumentRow document={document} io={io} now={now} country={guideCountryOf(document.caseId)} />
         </EnterItem>,
       );
     }

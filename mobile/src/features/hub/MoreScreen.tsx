@@ -16,6 +16,7 @@ import { heroSub } from "@/domain/home-model";
 import { howToPayAmount } from "@/domain/payments-model";
 import { Chevron, HubCard, HubTitle, IconTile, ListRow, NavCard, RowLine, SectionHeading, font } from "@/features/hub/parts";
 import { usePortalRefresh } from "@/features/hub/use-portal-refresh";
+import { useHomeNow } from "@/features/home/useHomeNow";
 import { useEviEntry } from "@/features/learning/evi/hooks";
 import { useLang } from "@/i18n/LangProvider";
 import { useSession } from "@/session/SessionProvider";
@@ -23,6 +24,7 @@ import { useOpenSection } from "@/shell/open-section";
 import { isAllowed } from "@/shell/sections";
 import { useTheme } from "@/theme/ThemeProvider";
 import { ThemeToggle } from "@/theme/ThemeToggle";
+import { Money } from "@/ui/Money";
 import { EnterItem } from "@/ui/motion";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
@@ -39,8 +41,10 @@ function ProfileCard() {
   const choice = useCountryChoice();
   const country = choice.data?.country ?? null;
   const studyCountry = country !== null && isStudyCountryCode(country) ? studyCountryName(country, lang) : null;
-  // Набор считается так же, как в шапке «Главной»: путь страны на сегодня; без выбранной страны строки нет.
-  const intake = country ? (selectStudentJourney({ country, stage: undefined, locale: lang, now: new Date() }).view?.intake.label ?? null) : null;
+  // Набор считается так же, как в шапке «Главной»: путь страны на сегодня (часы сервера, `useHomeNow`: новый день пересчитает набор);
+  // без выбранной страны строки нет.
+  const now = useHomeNow();
+  const intake = country ? (selectStudentJourney({ country, stage: undefined, locale: lang, now }).view?.intake.label ?? null) : null;
   const sub = heroSub({ studyCountry, intake, home: t("home") });
   return (
     <NavCard label={[shell["nav.profile"], displayName, sub].filter(Boolean).join(". ")} onPress={() => router.navigate("/profile")} testID="more-profile">
@@ -79,9 +83,9 @@ function PaymentsCard() {
       </Text>
       {next ? (
         <View style={{ alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" }} testID="more-payments-next">
-          <Text variant="body" style={{ ...font.rowTitle, fontVariant: ["tabular-nums"] }}>
+          <Money weight="semibold" size={16} maxFontSizeMultiplier={1.4}>
             {next.display}
-          </Text>
+          </Money>
           {due ? (
             <Text variant="caption" tone={next.overdue ? "error" : "text2"} style={{ fontSize: 12.5, lineHeight: 16, textAlign: "right", fontVariant: ["tabular-nums"] }}>
               {due}

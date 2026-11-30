@@ -3,13 +3,20 @@
 // сильнее правила фото) и английской плашкой темы справа снизу; шапка страницы урока с тем же фото. Цвета плашки и чипа - поверхность
 // и текст темы (в тёмной теме тёмная плашка со светлым текстом, а не светлый текст на тёмной подложке).
 // Нет фото у урока (новый модуль до выпуска обложек): номер и линейный рисунок на тоне бумаги.
-import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, View, useWindowDimensions } from "react-native";
 
 import { LESSON_COVERS } from "@/features/learning/english/covers";
 import { LessonArt } from "@/features/learning/english/LessonArt";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Text } from "@/ui/Text";
+
+/**
+ * Фото обложки на всю свою рамку: явные `width` и `height` 100%, а не `StyleSheet.absoluteFill` (четыре отступа). Изображение React Native
+ * с четырьмя отступами рисовалось натуральным размером от левого верха рамки, и `resizeMode="cover"` не действовал: на странице урока
+ * видна была увеличенная в три раза размытая часть фото (QA 30.11.2026, D5). С явным размером фото вписывается в рамку целиком.
+ */
+export const COVER_PHOTO_FILL = { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" } as const;
 
 /** Поля обложки без фото по бокам и просвет между цифрой и рисунком (веб, телефон: `padding: 14px 18px` сужен до 12, `gap: 12`). */
 const FALLBACK_PAD_X = 12;
@@ -55,7 +62,7 @@ export function LessonTileCover({ lessonKey, orderIndex, done, width }: { lesson
     >
       {cover ? (
         <>
-          <Image source={cover.photo} accessibilityIgnoresInvertColors resizeMode="cover" style={StyleSheet.absoluteFill} testID="lesson-cover-photo" />
+          <Image source={cover.photo} accessibilityIgnoresInvertColors resizeMode="cover" style={COVER_PHOTO_FILL} testID="lesson-cover-photo" />
           <View testID="lesson-number" style={{ position: "absolute", left: 8, top: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: tokens.radiusChip, backgroundColor: tokens.surface }}>
             <Text variant="tab" bold tone={done ? "ok" : "text"} style={{ fontVariant: ["tabular-nums"] }} testID="lesson-number-text">
               {num}
@@ -92,7 +99,7 @@ export function LessonHero({ lessonKey }: { lessonKey: string }) {
   if (!cover) return null;
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="lesson-hero" style={{ height: lessonHeroHeight(width), borderRadius: tokens.radiusCard, overflow: "hidden", backgroundColor: tokens.skeleton }}>
-      <Image source={cover.photo} accessibilityIgnoresInvertColors resizeMode="cover" style={StyleSheet.absoluteFill} testID="lesson-hero-photo" />
+      <Image source={cover.photo} accessibilityIgnoresInvertColors resizeMode="cover" style={COVER_PHOTO_FILL} testID="lesson-hero-photo" />
       <Plaque label={cover.label} size="label" inset={12} />
     </View>
   );

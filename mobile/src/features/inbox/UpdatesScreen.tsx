@@ -144,7 +144,8 @@ export function UpdatesScreen() {
                   style={{ minHeight: MIN_TARGET, padding: 12, gap: 4 }}
                 >
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isUnread ? tokens.accent : "transparent" }} />
+                    {/* Точка только у непрочитанной: у прочитанной место под неё не держится, название стоит у левого края, как текст ниже. */}
+                    {isUnread ? <View testID={`update-dot-${item.notificationId}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.accent }} /> : null}
                     <Text variant="body" bold={isUnread} style={{ flex: 1 }}>
                       {text.title}
                     </Text>

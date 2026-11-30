@@ -4,6 +4,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { StyleSheet } from "react-native";
+import * as studentJourney from "@web/lib/portal/student-journey";
 
 import { MoreScreen, nameInitial } from "@/features/hub/MoreScreen";
 import { lightTokens } from "@/theme/tokens.generated";
@@ -13,6 +14,12 @@ import { paymentCenterRow, paymentDueRow } from "@/test-fixtures/rpc-rows";
 import { fakeTransport } from "@/test-fixtures/universities";
 
 let mockSignOut: jest.Mock = jest.fn(async () => undefined);
+// «Сейчас» экрана - `useHomeNow` (часы сервера); по умолчанию он отдаёт настоящие часы теста, а одна проверка подменяет его значение.
+const mockUseHomeNow = jest.fn();
+jest.mock("@/features/home/useHomeNow", () => {
+  const actual = jest.requireActual<typeof import("@/features/home/useHomeNow")>("@/features/home/useHomeNow");
+  return { ...actual, useHomeNow: (...args: Parameters<typeof actual.useHomeNow>) => mockUseHomeNow(...args) };
+});
 jest.mock("@/session/SessionProvider", () => ({ useSession: () => ({ signOut: (...args: unknown[]) => mockSignOut(...args) }) }));
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
@@ -28,6 +35,7 @@ const DECLINED = { ...GRANTED, status: "declined" };
 let eviAvailable: unknown = true;
 const realFetch = globalThis.fetch;
 beforeEach(() => {
+  mockUseHomeNow.mockImplementation(() => new Date("2026-09-08T05:00:00Z"));
   setNow("2026-09-08T05:00:00Z");
   eviAvailable = true;
   jest.mocked(router.navigate).mockClear();
@@ -95,7 +103,8 @@ describe("«Оплата» (только сопровождаемый)", () => {
     await open();
     const next = within(await screen.findByTestId("more-payments-next"));
     // Остаток 60 USD минус чек на 40 на проверке = 20 к оплате.
-    expect(flat(next.getByText(/^20\s\$$/))).toMatchObject({ fontFamily: "GolosText-SemiBold", fontVariant: ["tabular-nums"] });
+    // сумма - моноширинным (JetBrains Mono), как все суммы приложения; срок под ней - обычный текст
+    expect(flat(next.getByText(/^20\s\$$/))).toMatchObject({ fontFamily: "JetBrainsMono-Medium" });
     expect(next.getByText("до 01.12.2026")).toBeTruthy();
     expect(flat(next.getByText("до 01.12.2026")).color).toBe(lightTokens.text2);
     await fireEvent.press(screen.getByTestId("more-payments"));
@@ -193,5 +202,21 @@ describe("«Выйти» и тема в «Ещё» (#1360, решение 02.10)
     expect(toggle.props.accessibilityState).toMatchObject({ checked: false });
     await fireEvent.press(toggle);
     expect(screen.getByTestId("theme-toggle").props.accessibilityState).toMatchObject({ checked: true });
+  });
+});
+
+describe("«Ещё»: набор считается по часам сервера, а не по часам при отрисовке (код-ревью #1633)", () => {
+  it("в расчёт набора уходит `Date`, который держит `useHomeNow`, а не новый `new Date()` с каждой отрисовкой", async () => {
+    const held = new Date("2026-09-08T05:00:00Z");
+    mockUseHomeNow.mockReturnValue(held);
+    const spy = jest.spyOn(studentJourney, "selectStudentJourney");
+    try {
+      await open();
+      const nows = spy.mock.calls.map(([input]) => input.now);
+      expect(nows.length).toBeGreaterThan(0);
+      for (const now of nows) expect(now).toBe(held);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

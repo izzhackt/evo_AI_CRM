@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 
 import type { PaymentsIo } from "@/features/payments/io";
 import type { ProofAttempt } from "@/features/payments/proof-upload";
@@ -170,6 +170,17 @@ describe("Оплата: страница как на сайте (#1452)", () => 
     expect(screen.getByText("Оплачено")).toBeTruthy();
     expect(screen.getByText("Осталось")).toBeTruthy();
     expect(screen.getByTestId("payment-0-next")).toHaveTextContent("Следующий шаг: Оплатить остаток");
+  });
+
+  it("все суммы страницы - моноширинным (JetBrains Mono), включая плитки: у них `bold` прежде менял гарнитуру на Golos", async () => {
+    const { transport } = center({ details: { text: "Банк: KICB (Kyrgyz Commercial Bank)\nПолучатель: Test Recipient", has_qr: false, qr_id: null, updated_at: "2026-11-01T08:00:00+00:00" } });
+    await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
+    const family = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).fontFamily;
+    for (const id of ["amount-toPay-0", "amount-paid-0", "amount-outstanding-0"]) expect({ id, family: await screen.findByTestId(id).then(() => family(id)) }).toEqual({ id, family: "JetBrainsMono-Bold" });
+    expect(family("how-to-pay-amount-value")).toBe("JetBrainsMono-Bold");
+    expect(family("payment-0-entry-0-amount")).toBe("JetBrainsMono-Regular");
+    // не сумма остаётся обычным шрифтом: банк и получатель
+    expect(family("how-to-pay-bank-value")).toBe("GolosText-SemiBold");
   });
 
   it("корень раздела: строка «‹ Ещё» над заголовком ведёт в «Ещё» (то же место, что «Назад» Android; `shell/sections.ts`)", async () => {

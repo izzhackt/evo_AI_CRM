@@ -1,5 +1,5 @@
 import { Tabs, usePathname } from "expo-router";
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
@@ -9,6 +9,7 @@ import { getConfig } from "@/config";
 import { EviMemoryProvider } from "@/features/learning/evi/EviMemory";
 import { UniversityIndexWarmup } from "@/features/universities/IndexWarmup";
 import { getSupabase, platformTransport } from "@/lib/supabase";
+import { setCurrentPath } from "@/shell/current-path";
 import { PollFailureNotice } from "@/shell/PollFailureNotice";
 import { SECTIONS, isAllowed } from "@/shell/sections";
 import { TabBar } from "@/shell/TabBar";
@@ -73,6 +74,9 @@ export default function AppLayout() {
  * Безопасная зона сверху - у каждого экрана своя (`sceneStyle`), а не одна полоса над вкладками: у «Главной» её нет (фото под строкой
  * состояния), и общая полоса меняла высоту в начале смены вкладки - уходящий и приходящий экраны дёргались на высоту строки состояния.
  * Пока стоит карточка, отступ сверху даёт она, экраны начинаются сразу под ней.
+ * У сцены свой фон - фон страницы (`tokens.bg`): отступ безопасной зоны над содержимым иначе красится серым цветом навигатора по
+ * умолчанию, и в тёмной теме над страницей встаёт светлая полоса (QA 30.11.2026, D1). Тот же фон навигатору даёт его тема
+ * (`theme/NavigationThemeProvider.tsx`): им закрыта и подложка между сценами при смене вкладки.
  */
 function CabinetColumn({ tier }: { tier: AccessTier }) {
   const pathname = usePathname();
@@ -83,6 +87,11 @@ function CabinetColumn({ tier }: { tier: AccessTier }) {
   const noticeShown = useTopNoticeShown();
   // Над белой шапкой беседы полоса строки состояния тоже белая, а не цвета страницы.
   const chat = pathname === "/messages/chat";
+  // `go()` ставит переходу с «Главной» в раздел метку `from=home` (`shell/sections.ts`): для этого ему нужен путь открытого экрана.
+  useEffect(() => {
+    setCurrentPath(pathname);
+    return () => setCurrentPath(null);
+  }, [pathname]);
   return (
     <View style={{ flex: 1 }}>
       <PollFailureNotice topInset={safeTop} />
@@ -98,7 +107,7 @@ function CabinetColumn({ tier }: { tier: AccessTier }) {
             animation: motionless ? "none" : "fade",
             sceneStyle: {
               paddingTop: route.name === "home" || noticeShown ? 0 : safeTop,
-              ...(route.name === "messages" && chat && theme ? { backgroundColor: theme.tokens.surface } : null),
+              ...(theme ? { backgroundColor: route.name === "messages" && chat ? theme.tokens.surface : theme.tokens.bg } : null),
             },
           })}
         >

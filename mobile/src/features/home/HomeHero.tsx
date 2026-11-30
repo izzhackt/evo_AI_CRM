@@ -46,6 +46,20 @@ const HERO_GRADIENT: readonly (readonly [number, number])[] = [
   [1, 0.92],
 ];
 
+/**
+ * Тёмная подложка под строкой состояния на фото шапки (QA 30.11.2026, D3): белые значки и часы читаются на любом небе фото. Высота -
+ * безопасная зона сверху и ещё `TOP_SCRIM_REACH`, дальше подложка прозрачна. Над значками (первые две трети строки) она держится
+ * плотной: на светлых облаках Малайзии контраст белых значков был 3,0:1, а на самых ярких местах 2,1:1. К общему градиенту шапки
+ * (`HERO_GRADIENT`) она добавляется сверху (цвет - токен `heroBg`, своих цветов нет).
+ */
+const TOP_SCRIM_REACH = 24;
+const TOP_SCRIM: readonly (readonly [number, number])[] = [
+  [0, 0.5],
+  [0.5, 0.42],
+  [0.8, 0.12],
+  [1, 0],
+];
+
 /** Высота шапки «Главной» вместе с краем, на который заходит лист (макет: около 360 pt); крупный шрифт её растит. */
 const HERO_HEIGHT = 380;
 /** Знак EVO на тёмном: высота 30 pt, пропорции файла 1843 x 842. */
@@ -247,6 +261,25 @@ function HeroGradient() {
   );
 }
 
+/** Подложка под строкой состояния (`TOP_SCRIM`): отдельный слой высотой в безопасную зону сверху плюс запас, лежит над фото. */
+function HeroTopScrim() {
+  const { tokens } = useTheme();
+  // Без SafeAreaProvider (тесты частей) отступа нет, а не ошибка.
+  const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  return (
+    <Svg width="100%" height={insetTop + TOP_SCRIM_REACH} viewBox="0 0 1 1" preserveAspectRatio="none" pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0 }} testID="hero-top-scrim">
+      <Defs>
+        <LinearGradient id="homeHeroTopScrim" x1={0} y1={0} x2={0} y2={1}>
+          {TOP_SCRIM.map(([offset, opacity]) => (
+            <Stop key={offset} offset={offset} stopColor={tokens.heroBg} stopOpacity={opacity} />
+          ))}
+        </LinearGradient>
+      </Defs>
+      <Rect x={0} y={0} width={1} height={1} fill="url(#homeHeroTopScrim)" />
+    </Svg>
+  );
+}
+
 /**
  * Фото на всю шапку под тёмной подложкой: ровной (шапка пути) или градиентом снизу (`scrim="bottom"`, «Главная»). Копия нужной
  * ширины, при отказе оригинал, при отказе обоих `onFailed`: шапка остаётся плашкой, «©» не к чему.
@@ -268,7 +301,14 @@ export function HeroPhotoLayer({ urls, onFailed, scrim = "flat" }: { urls: Photo
         onError={() => (stage === "sized" && urls.sized ? setStage("original") : onFailed())}
         style={StyleSheet.absoluteFill}
       />
-      {scrim === "bottom" ? <HeroGradient /> : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: PHOTO_SCRIM }]} />}
+      {scrim === "bottom" ? (
+        <>
+          <HeroGradient />
+          <HeroTopScrim />
+        </>
+      ) : (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: PHOTO_SCRIM }]} />
+      )}
     </>
   );
 }

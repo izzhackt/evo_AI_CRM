@@ -1,13 +1,17 @@
 // Строка состояния «Главной» (QA 30.11.2026): шапка - тёмное фото под строкой состояния, поэтому, пока она под значками, они
 // светлые; когда шапку прокрутили и под значками лист, они цвета темы (на светлой теме белые часы ложились на светлый лист и
 // пропадали). Уход с вкладки возвращает цвет темы, возврат на неё ставит стиль по тому месту, где список стоит сейчас.
+// Когда лист доходит до строки состояния, под ней проявляется подложка цвета страницы (`heroBackingOpacity`), и карточки
+// не ложатся на часы и остров (QA 30.11.2026, D2). Пока вверху стоит карточка «Не удалось обновить уведомления», строка состояния
+// стоит на её фоне, а не на фото: значки цвета темы, подложки нет.
 import { setStatusBarStyle } from "expo-status-bar";
-import { useCallback, useEffect, useRef } from "react";
-import type { LayoutChangeEvent } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, type LayoutChangeEvent } from "react-native";
 
 import { SHEET_OVERLAP } from "@/features/home/sheet";
 import { useFocusEffect } from "@/lib/focus";
 import { useCabinetStatusBarOption } from "@/lib/status-bar-option";
+import { useReducedMotion } from "@/ui/motion";
 
 type Scheme = "light" | "dark";
 export type BarStyle = "light" | "dark";
@@ -22,8 +26,29 @@ export function themeBarStyle(scheme: Scheme): BarStyle {
  * (`insetTop / 2`); пока это место выше листа (`sheetTop` - низ шапки без захода листа), под значками шапка, и они светлые.
  * Место листа ещё неизвестно (шапка не разложена) - экран открывается у верха, под значками шапка.
  */
-export function heroBarStyle({ scrollY, sheetTop, insetTop, scheme }: Readonly<{ scrollY: number; sheetTop: number | null; insetTop: number; scheme: Scheme }>): BarStyle {
+export function heroBarStyle({ scrollY, sheetTop, insetTop, scheme, covered = false }: Readonly<{ scrollY: number; sheetTop: number | null; insetTop: number; scheme: Scheme; covered?: boolean }>): BarStyle {
+  // Карточка сверху (`covered`) закрыла и фото: под значками её фон цвета страницы.
+  if (covered) return themeBarStyle(scheme);
   return sheetTop === null || scrollY + insetTop / 2 < sheetTop ? "light" : themeBarStyle(scheme);
+}
+
+/** За сколько pt до строки состояния верх листа начинает проявлять подложку: фото над ним ещё целое, подложка пока прозрачна. */
+const BACKING_LEAD = 16;
+
+/**
+ * Непрозрачность подложки цвета страницы под строкой состояния. Верх листа стоит на `sheetTop - scrollY` от верха экрана. Пока он
+ * ниже строки состояния и запаса `BACKING_LEAD`, под значками целое фото и подложки нет (0). Лист идёт вверх, подложка проявляется
+ * вместе с ним и становится сплошной (1), когда верх листа на трети высоты строки: заголовок первого блока стоит на 16 pt ниже верха
+ * листа и к этому моменту ещё не дошёл до часов. С «Уменьшить движение» (`stepped`) подложка появляется сразу, в тот же миг, когда
+ * значки меняют цвет (середина строки). Карточка сверху (`covered`) строку состояния уже закрыла: подложки нет.
+ */
+export function heroBackingOpacity({ scrollY, sheetTop, insetTop, covered = false, stepped = false }: Readonly<{ scrollY: number; sheetTop: number | null; insetTop: number; covered?: boolean; stepped?: boolean }>): number {
+  if (covered || sheetTop === null || insetTop <= 0) return 0;
+  const edge = sheetTop - scrollY;
+  if (stepped) return edge <= insetTop / 2 ? 1 : 0;
+  const from = insetTop + BACKING_LEAD;
+  const to = insetTop / 3;
+  return Math.min(1, Math.max(0, (from - edge) / (from - to)));
 }
 
 /**
@@ -31,10 +56,14 @@ export function heroBarStyle({ scrollY, sheetTop, insetTop, scheme }: Readonly<{
  * шапки в списке (`onHeroLayout`). Строку трогаем только при смене стиля и только пока вкладка в фокусе: события прокрутки идут
  * каждые 16 мс, а инерция прокрутки может договорить и после ухода на другую вкладку.
  */
-export function useHeroStatusBar({ scheme, insetTop }: Readonly<{ scheme: Scheme; insetTop: number }>) {
+export function useHeroStatusBar({ scheme, insetTop, covered = false }: Readonly<{ scheme: Scheme; insetTop: number; /** Сверху стоит карточка: строка состояния на её фоне, а не на фото. */ covered?: boolean }>) {
   const scrollY = useRef(0);
   const sheetTop = useRef<number | null>(null);
   const focused = useRef(false);
+  const stepped = useReducedMotion();
+  // Подложка под строкой состояния: значение идёт по прокрутке (каждое событие), поэтому это Animated.Value, а не состояние экрана.
+  const [backing] = useState(() => new Animated.Value(0));
+  const backingNow = useRef(0);
   // Стиль, который «Главная» поставила в этот заход на вкладку; `null` - ещё не ставила.
   const shown = useRef<BarStyle | null>(null);
   const setOption = useCabinetStatusBarOption();
@@ -49,11 +78,20 @@ export function useHeroStatusBar({ scheme, insetTop }: Readonly<{ scheme: Scheme
 
   const apply = useCallback(() => {
     if (!focused.current) return;
-    const next = heroBarStyle({ scrollY: scrollY.current, sheetTop: sheetTop.current, insetTop, scheme });
+    const opacity = heroBackingOpacity({ scrollY: scrollY.current, sheetTop: sheetTop.current, insetTop, covered, stepped });
+    if (opacity !== backingNow.current) {
+      backingNow.current = opacity;
+      backing.setValue(opacity);
+    }
+    const next = heroBarStyle({ scrollY: scrollY.current, sheetTop: sheetTop.current, insetTop, scheme, covered });
     if (next === shown.current) return;
     shown.current = next;
     setBar(next);
-  }, [insetTop, scheme, setBar]);
+  }, [backing, covered, insetTop, scheme, setBar, stepped]);
+
+  // Карточка сверху встала или ушла, «Уменьшить движение» включили, отступ сверху сменился: подложка и значки пересчитываются на месте,
+  // без ожидания следующего события прокрутки (`apply` ничего не делает, пока вкладка не в фокусе).
+  useEffect(() => apply(), [apply]);
 
   useFocusEffect(
     useCallback(() => {
@@ -91,5 +129,5 @@ export function useHeroStatusBar({ scheme, insetTop }: Readonly<{ scheme: Scheme
     },
     [apply],
   );
-  return { onScrollY, onHeroLayout };
+  return { onScrollY, onHeroLayout, backing };
 }

@@ -15,6 +15,7 @@ import { LangProvider, useLang } from "@/i18n/LangProvider";
 import { bindAutoRefresh, getSupabase } from "@/lib/supabase";
 import { SessionProvider, useSession } from "@/session/SessionProvider";
 import { FONT_FILES } from "@/theme/fonts";
+import { NavigationThemeProvider } from "@/theme/NavigationThemeProvider";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { primeReducedMotion } from "@/ui/motion";
 import { Text } from "@/ui/Text";
@@ -104,7 +105,7 @@ function Routes({ fontsLoaded, preferencesReady }: { fontsLoaded: boolean; prefe
   const gate = !signedOut && !mustSetPassword && state.kind !== "active" && state.kind !== "needsConsent";
 
   return (
-    <>
+    <NavigationThemeProvider>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Stack screenOptions={{ statusBarStyle: scheme === "dark" ? "light" : "dark", headerShown: false, animation: "fade", contentStyle: { backgroundColor: tokens.bg } }}>
         <Stack.Screen name="index" />
@@ -126,6 +127,6 @@ function Routes({ fontsLoaded, preferencesReady }: { fontsLoaded: boolean; prefe
       </Stack>
       {/* Обновление скачано: предложить перезапуск (G4). Без обновлений и в разработке карточки нет. */}
       <UpdatePrompt />
-    </>
+    </NavigationThemeProvider>
   );
 }

@@ -16,6 +16,10 @@ jest.mock("@/lib/focus", () => ({
   useFocusEffect: (effect: () => void | (() => void)) => require("react").useEffect(effect, [effect]),
 }));
 jest.mock("@/lib/status-bar-option", () => ({ useCabinetStatusBarOption: () => () => undefined }));
+ ({ useSectionEntry: () => ({ entry: true, from: undefined }) }));
+=>=> ({ useSectionEntry: () => ({ entry: true, from: undefined }) }));
+// Тема навигатора - обёртка корневого макета над настоящим expo-router; тесты с подменённым `expo-router` её не рисуют.
+jest.mock("@/theme/NavigationThemeProvider", () => ({ NavigationThemeProvider: ({ children }: { children: unknown }) => children }));
 
 // Движение в тестах выключено, как при «Уменьшить движение» в системе: тесты проверяют состояние экрана, а не кадры.
 // Тест движения включает его сам: `setReducedMotionForTests(false)`.

@@ -5,12 +5,13 @@
 //
 // Новый экран `(app)/<имя>` вне меню: добавить `<Tabs.Screen name="<имя>" options={{ title: "<имя>" }} />` в оболочку и запись в
 // `HIDDEN` ниже (пример пути и файлы маршрута).
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { type ComponentType, type ReactNode } from "react";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import AppLayout from "@/app/(app)/_layout";
@@ -22,6 +23,7 @@ import { LangProvider } from "@/i18n/LangProvider";
 import type { RpcTransport } from "@/lib/rpc";
 import { SECTIONS } from "@/shell/sections";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { darkTokens, lightTokens } from "@/theme/tokens.generated";
 import { initializeReceipt, starterReadiness, uninitializedReadiness } from "@/test-fixtures/preparations";
 import { failure, fakeTransport, preparationRow, uuidN } from "@/test-fixtures/universities";
 
@@ -284,5 +286,33 @@ describe("«Требования программы» в оболочке: ст�
     await go(`/preparations/${PROGRAM_B}`);
     expect(await screen.findByTestId("prep-title")).toBeTruthy();
     expect(screen.queryByTestId("prep-error")).toBeNull();
+  });
+});
+
+describe("фон сцены вкладок (QA 30.11.2026, D1): над содержимым нет серой полосы навигатора", () => {
+  type Json = { props?: { style?: unknown }; children?: (Json | string)[] | null };
+  /** Сцены вкладок: у каждой есть отступ безопасной зоны сверху (в этом тесте он 0: expo-router ставит свою зону без вырезов) и свой фон. */
+  function scenes(): Record<string, unknown>[] {
+    const found: Record<string, unknown>[] = [];
+    const walk = (node: Json | string | null | undefined) => {
+      if (!node || typeof node === "string") return;
+      const style = StyleSheet.flatten(node.props?.style as never) as Record<string, unknown> | undefined;
+      if (style && style.paddingTop !== undefined && style.flex === 1) found.push(style);
+      for (const child of node.children ?? []) walk(child);
+    };
+    const tree = screen.toJSON();
+    for (const root of Array.isArray(tree) ? tree : [tree]) walk(root as Json | null);
+    return found;
+  }
+
+  it.each([
+    ["light", lightTokens],
+    ["dark", darkTokens],
+  ] as const)("%s: у сцены вкладки фон страницы своей темы (а не `rgb(242, 242, 242)` навигатора по умолчанию)", async (choice, tokens) => {
+    await AsyncStorage.setItem("evo.theme", choice);
+    await mount("/more");
+    await waitFor(() => expect(scenes().length).toBeGreaterThan(0));
+    await waitFor(() => expect(scenes().every((style) => style.backgroundColor === tokens.bg)).toBe(true));
+    await AsyncStorage.removeItem("evo.theme");
   });
 });

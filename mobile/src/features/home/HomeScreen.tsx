@@ -25,6 +25,7 @@ import { capitalGeographyPhoto } from "@/features/home/capital-photo";
 import { HomeHero, type HeroStep } from "@/features/home/HomeHero";
 import { HomeList } from "@/features/home/HomeList";
 import { SHEET_OVERLAP, SheetCard, sheetCardStyle } from "@/features/home/sheet";
+import { StatusBarBacking } from "@/features/home/StatusBarBacking";
 import { useHeroStatusBar } from "@/features/home/useHeroStatusBar";
 import { useHomeNow } from "@/features/home/useHomeNow";
 import { CountryChoiceCard, CountryPicker } from "@/features/portal/CountryChoiceCard";
@@ -34,6 +35,7 @@ import { geographyUrls, usePhotoPixels } from "@/features/universities/parts";
 import { geographyPhotoCredit } from "@/features/universities/photos";
 import { useLang } from "@/i18n/LangProvider";
 import { useFocusEffect } from "@/lib/focus";
+import { useTopNoticeShown } from "@/shell/top-chrome";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useReducedMotion } from "@/ui/a11y";
@@ -143,10 +145,12 @@ export function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const reducedMotion = useReducedMotion();
 
-  // Шапка - тёмное фото под строкой состояния: пока она под значками, они светлые; прокрутили на лист - цвета темы; уход с
-  // вкладки возвращает цвет темы. Без SafeAreaProvider (тесты частей) отступа нет, а не ошибка.
+  // Шапка - тёмное фото под строкой состояния: пока она под значками, они светлые; прокрутили на лист - цвета темы, и под строкой
+  // проявляется подложка цвета страницы; уход с вкладки возвращает цвет темы. Пока вверху стоит карточка сбоя опроса, строка состояния
+  // на её фоне, а не на фото. Без SafeAreaProvider (тесты частей) отступа нет, а не ошибка.
   const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
-  const statusBar = useHeroStatusBar({ scheme, insetTop });
+  const noticeShown = useTopNoticeShown();
+  const statusBar = useHeroStatusBar({ scheme, insetTop, covered: noticeShown });
 
   // Вкладка «Мой список» и раскрытый путь: из ссылок (`?list=programs`, `?path=open`, в том числе из старого /overview)
   // и из нажатий на самом экране.
@@ -408,18 +412,21 @@ export function HomeScreen() {
   }
 
   return (
-    <Screen
-      topInset={false}
-      tabBar
-      onRefresh={() => void refresh()}
-      refreshing={refreshing}
-      scrollRef={scroller}
-      onScrollY={(y) => {
-        scrollY.current = y;
-        statusBar.onScrollY(y);
-      }}
-    >
-      {blocks}
-    </Screen>
+    <View style={{ flex: 1 }}>
+      <Screen
+        topInset={false}
+        tabBar
+        onRefresh={() => void refresh()}
+        refreshing={refreshing}
+        scrollRef={scroller}
+        onScrollY={(y) => {
+          scrollY.current = y;
+          statusBar.onScrollY(y);
+        }}
+      >
+        {blocks}
+      </Screen>
+      <StatusBarBacking opacity={statusBar.backing} height={insetTop} />
+    </View>
   );
 }

@@ -7,6 +7,8 @@
 //  - обработчик панели подписан один раз и не обгоняет обработчики экранов (защита выхода из теста, Эви из «Чатов»), что бы ни
 //    перерисовало оболочку: карточка сбоя опроса, смена вкладки (код P1-2);
 //  - `useOpenSection` сводит стек раздела к корню, прежде чем в него войти (проверка склейки, не только чистых функций);
+//  - строка «‹ …» стоит у экрана-входа и не пропадает с корня, когда поверх него открыт урок, страна или карточка вуза (повторное
+//    код-ревью 01.12, P2-1): под открытым экраном корень остаётся смонтированным, и потеря строки сдвигала его содержимое на 44 pt;
 //  - доступ по уровню: approved по ссылке на «Документы», «Оплату» и беседу попадает на «Главную» (`Tabs.Protected`).
 import { router, useNavigation } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
@@ -131,6 +133,19 @@ const section = (name: string) =>
       </>
     );
   };
+/**
+ * Экран глубже корня раздела (урок, страна, карточка вуза) с настоящей строкой «‹ …»: у настоящих экранов строки на нём нет (у них своя
+ * стрелка или её роль у стрелки пути), и тест видит, если она там вдруг окажется.
+ */
+const deeper = (name: string, section: string) =>
+  function DeeperScreen() {
+    return (
+      <>
+        <SectionBackRow section={section} testID={`${name}-back`} />
+        <Text testID={`route-${name}`}>{name}</Text>
+      </>
+    );
+  };
 /** Оглавление «Ещё»: кнопка входа в «Английский» с начала, как у «Учёбы» (`useOpenSection`). */
 function StudyHub() {
   const open = useOpenSection();
@@ -199,13 +214,13 @@ function files() {
     "(app)/tests/[key]": RunnerWithLeaveGuard,
     "(app)/english/_layout": EnglishLayoutModule as never,
     "(app)/english/index": section("english"),
-    "(app)/english/lesson/[lessonId]": marker("lesson"),
+    "(app)/english/lesson/[lessonId]": deeper("lesson", "english"),
     "(app)/csca/_layout": CscaLayoutModule as never,
     "(app)/csca/index": section("csca"),
     "(app)/universities/_layout": UniversitiesLayoutModule as never,
     "(app)/universities/index": section("universities"),
-    "(app)/universities/[id]": marker("university"),
-    "(app)/universities/country/[code]/index": marker("country"),
+    "(app)/universities/[id]": deeper("university", "universities"),
+    "(app)/universities/country/[code]/index": deeper("country", "universities"),
   };
 }
 async function mount(url: string, tier: "assisted" | "approved" = "assisted") {
@@ -399,6 +414,74 @@ describe("раздел из оглавления открывается с на�
     expect(stackOf(view.getRouterState() as never, "english")).toEqual(["index"]);
     expect(await pressBack()).toBe("TabBar");
     expect(view.getPathname()).toBe("/study");
+  });
+});
+
+// Повторное код-ревью 01.12, P2-1. `state.index` стека - номер ОТКРЫТОГО экрана, а не этого: у корня, накрытого уроком, прежняя проверка
+// `state.index === 0` давала «не вход». Строка исчезала в том же кадре, где урок ложился поверх (корень при этом ещё на экране, идёт
+// переход), содержимое корня прыгало вверх на 44 pt и вниз при возврате. Верно сверять ключ СВОЕГО маршрута с первым в стеке.
+describe("строка «‹ …» у входа в раздел: корень, накрытый более глубоким экраном, её не теряет, а сам глубокий экран её не получает", () => {
+  const hidden = { includeHiddenElements: true } as const;
+  const LESSON_STACK = ["index", "lesson/[lessonId]"];
+
+  it("раздел из оглавления: урок поверх «Английского» - у корня строка «‹ Учёба» остаётся, а при возврате она одна и на месте", async () => {
+    const view = await mount("/study");
+    await fireEvent.press(screen.getByTestId("open-english"));
+    expect(screen.getByTestId("english-back")).toHaveAccessibleName("Назад: Учёба");
+    await open("/english/lesson/l1");
+    expect(view.getPathname()).toBe("/english/lesson/l1");
+    expect(stackOf(view.getRouterState() as never, "english")).toEqual(LESSON_STACK);
+    // корень под уроком остаётся на экране, пока идёт переход: его раскладка не должна меняться
+    expect(screen.getByTestId("english-back", hidden)).toHaveAccessibleName("Назад: Учёба");
+    expect(await pressBack()).toBe("container");
+    expect(view.getPathname()).toBe("/english");
+    expect(screen.getAllByTestId("english-back", hidden)).toHaveLength(1);
+    expect(screen.getByTestId("english-back")).toHaveAccessibleName("Назад: Учёба");
+  });
+
+  it("раздел, открытый с «Главной» (контроль: метка держала строку и раньше): под уроком у корня «‹ Главная»", async () => {
+    const view = await mount("/home");
+    await goFromScreen("/english");
+    expect(screen.getByTestId("english-back")).toHaveAccessibleName("Назад: Главная");
+    await open("/english/lesson/l1");
+    expect(stackOf(view.getRouterState() as never, "english")).toEqual(LESSON_STACK);
+    expect(screen.getByTestId("english-back", hidden)).toHaveAccessibleName("Назад: Главная");
+  });
+
+  it("глубже корня строки нет: ни у урока, ни у страны, ни у карточки вуза, и когда их накрывает ещё один экран", async () => {
+    const view = await mount("/study");
+    await fireEvent.press(screen.getByTestId("open-english"));
+    await open("/english/lesson/l1");
+    expect(screen.getByTestId("route-lesson")).toBeTruthy();
+    expect(screen.queryByTestId("lesson-back", hidden)).toBeNull();
+
+    await open("/more");
+    await fireEvent.press(screen.getByTestId("open-universities"));
+    await open("/universities/country/cn");
+    await open("/universities/00000000-0000-4000-8000-000000000001");
+    expect(stackOf(view.getRouterState() as never, "universities")).toEqual(["index", "country/[code]/index", "[id]"]);
+    // экраны на месте (без них проверка пуста), строки у них нет, и у страны, накрытой карточкой, тоже
+    expect(screen.getByTestId("route-university")).toBeTruthy();
+    expect(screen.getByTestId("route-country", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("university-back", hidden)).toBeNull();
+    expect(screen.queryByTestId("country-back", hidden)).toBeNull();
+  });
+
+  it("заход с «Главной» поверх забытого стека раздела: верхний экран - вход, у него «‹ Главная»; корень в основании остаётся «‹ Учёба»", async () => {
+    const view = await mount("/study");
+    await fireEvent.press(screen.getByTestId("open-english"));
+    await open("/english/lesson/l1");
+    await open("/home");
+    await goFromScreen("/english");
+    // `navigate` не возвращается к корню забытого стека, а кладёт второй список поверх урока (`shell/open-section.ts`)
+    expect(stackOf(view.getRouterState() as never, "english")).toEqual([...LESSON_STACK, "index"]);
+    expect(view.getSearchParams()).toMatchObject({ from: "home" });
+    expect(selectedTab()).toEqual(["home"]);
+    // верхний экран не первый в стеке, но заход начат им с «Главной»: строка у него есть и ведёт на неё
+    expect(screen.getByTestId("english-back")).toHaveAccessibleName("Назад: Главная");
+    expect(screen.getAllByTestId("english-back", hidden).map((row) => row.props.accessibilityLabel)).toEqual(["Назад: Учёба", "Назад: Главная"]);
+    await fireEvent.press(screen.getByTestId("english-back"));
+    expect(view.getPathname()).toBe("/home");
   });
 });
 

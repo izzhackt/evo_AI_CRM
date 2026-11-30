@@ -21,6 +21,7 @@ import { usePortalApi } from "@/api/PortalApi";
 import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useNotifications, useOverview, usePreparations, useRefetchOnFocus } from "@/api/queries";
 import { JourneyBody, useJourney, type Journey } from "@/features/admission/JourneySection";
 import { ApplicationCard, CaseCard, CscaCard, DatesCard, EvoTaskCard, NewsCard } from "@/features/home/HomeCards";
+import { campusHeroPhoto } from "@/features/home/campus-photo";
 import { capitalGeographyPhoto } from "@/features/home/capital-photo";
 import { HomeHero, type HeroStep } from "@/features/home/HomeHero";
 import { HomeList } from "@/features/home/HomeList";
@@ -265,7 +266,10 @@ export function HomeScreen() {
   // Фото столицы выбранной страны: нет индекса, столицы или фото (или оно не загрузилось) - шапка на графитовой плашке.
   const capital = journey.view ? capitalGeographyPhoto(index, country) : null;
   const capitalUrls = capital ? geographyUrls(capital, photoPixels) : null;
-  const photo = capital && capitalUrls && failedPhoto !== capitalUrls.original ? { urls: capitalUrls, credit: geographyPhotoCredit(capital) } : null;
+  // Китай - кадр кампуса из сборки (макет B); не загрузился - фото столицы, как у остальных стран.
+  const campus = journey.view ? campusHeroPhoto(country) : null;
+  const capitalPhoto = capital && capitalUrls && failedPhoto !== capitalUrls.original ? { urls: capitalUrls, credit: geographyPhotoCredit(capital) } : null;
+  const photo = campus && failedPhoto !== campus.urls.original ? campus : capitalPhoto;
   const view = journeyState.view;
   // Заголовок пути («Путь поступления: Китай»; «Пока не решил» - без страны): скрытый заголовок шапки и название карточки шагов.
   const pathTitle = view ? (view.countryName ? format(timeline.headingCountry, { country: view.countryName }) : timeline.heading) : null;

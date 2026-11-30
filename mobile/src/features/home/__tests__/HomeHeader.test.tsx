@@ -176,13 +176,24 @@ describe("шапка на фото столицы", () => {
     expect(screen.getByTestId("hero-credit")).toBeTruthy();
   });
 
-  it("нет фото столицы (у Китая в тестовом каталоге нет ни Пекина, ни фото страны) - плашка без «©»", async () => {
+  it("Китай: кампус в Сямэне из сборки (макет B), даже когда фото столицы в каталоге нет; «©» с автором кадра", async () => {
     const { transport } = fakeTransport(homeHandlers("CN"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-sub");
+    const photo = screen.getByTestId("hero-photo", { includeHiddenElements: true });
+    // кадр из сборки (файл обзора CSCA), а не адрес каталога
+    expect(JSON.stringify(photo.props.source)).toContain("campus-xiamen");
+    expect(screen.getByTestId("hero-credit")).toBeTruthy();
+    expect(screen.getByTestId("hero-sub")).toHaveTextContent(/^Китай · набор на сентябрь 2027 года$/);
+  });
+
+  it("Китай: кадр кампуса не загрузился - шапка без фото (у Китая в тестовом каталоге нет ни Пекина, ни фото страны)", async () => {
+    const { transport } = fakeTransport(homeHandlers("CN"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    await screen.findByTestId("hero-sub");
+    await fireEvent(screen.getByTestId("hero-photo", { includeHiddenElements: true }), "error", { nativeEvent: { error: "load failed" } });
     expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByTestId("hero-credit")).toBeNull();
-    expect(screen.getByTestId("hero-sub")).toHaveTextContent(/^Китай · набор на сентябрь 2027 года$/);
   });
 
   it("индекс каталога не прочитался - шапка без фото, страница не падает", async () => {

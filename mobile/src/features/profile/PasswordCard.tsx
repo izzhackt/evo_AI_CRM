@@ -14,11 +14,15 @@ import { Card } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 
-export function PasswordCard() {
+/**
+ * `startOpen` и `onClose` - для «Настроек» «Профиля» (новый вид, 30.11.2026): строка «Сменить пароль» сразу открывает форму, а
+ * «Свернуть» убирает карточку целиком, а не оставляет вторую кнопку «Сменить пароль».
+ */
+export function PasswordCard({ startOpen = false, onClose }: { startOpen?: boolean; onClose?: () => void } = {}) {
   const { m, profile } = useLang();
   const { portalAuth, signOut } = useSession();
   const { getAccessToken, refreshAccessToken } = usePortalApi();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -58,6 +62,7 @@ export function PasswordCard() {
     setConfirm("");
     setStatus("idle");
     setOpen(false);
+    onClose?.();
   };
 
   const key = webMessageKey(status);

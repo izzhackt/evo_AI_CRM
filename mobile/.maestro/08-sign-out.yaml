@@ -2,13 +2,16 @@ appId: com.evoadmissions.app
 name: Выход очищает локальные данные
 ---
 - runFlow: subflows/fresh-login.yaml
-# «Выйти» - в «Профиле» (новый вид, 30.11.2026: меню ☰ больше нет): вкладка «Ещё» → профиль → «Выйти».
-- runFlow:
-    file: subflows/open-section.yaml
-    env:
-      SECTION: profile
+# «Выйти» - внизу вкладки «Ещё» (новый вид, 30.11.2026: меню ☰ больше нет; в «Профиле» он тоже есть, в части «Настройки»).
 - tapOn:
-    id: sign-out
+    id: tab-more
+- scrollUntilVisible:
+    element:
+      id: more-sign-out
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: more-sign-out
 - extendedWaitUntil:
     visible:
       id: login-input

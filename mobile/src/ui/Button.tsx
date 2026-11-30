@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react-native";
 import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
 import { sansFont } from "@/theme/fonts";
@@ -8,6 +9,8 @@ type Props = {
   label: string;
   onPress: () => void;
   variant?: "primary" | "ghost" | "danger" | "dangerSolid";
+  /** Значок lucide перед подписью, цветом подписи (как svg в `.pt-btn` веба). Пока `busy`, вместо значка и подписи индикатор. */
+  icon?: LucideIcon;
   busy?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -15,12 +18,13 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-/** `.pt-btn` / `.pt-btn-ghost`: высота 44, радиус 8, вес 600. */
-export function Button({ label, onPress, variant = "primary", busy = false, disabled = false, style, testID, accessibilityLabel }: Props) {
+/** `.pt-btn` / `.pt-btn-ghost`: высота 44, радиус 8, вес 600; значок 16 с линией 1.6 через 6 от подписи (как svg `.pt-doc-pick`). */
+export function Button({ label, onPress, variant = "primary", icon: Icon, busy = false, disabled = false, style, testID, accessibilityLabel }: Props) {
   const { tokens } = useTheme();
   const primary = variant === "primary";
   const solid = primary || variant === "dangerSolid";
   const danger = variant === "danger" || variant === "dangerSolid";
+  const tone = solid ? "onAccent" : variant === "danger" ? "error" : "text";
   const inactive = disabled || busy;
   return (
     <Pressable
@@ -32,6 +36,7 @@ export function Button({ label, onPress, variant = "primary", busy = false, disa
       testID={testID}
       style={({ pressed }) => [
         styles.base,
+        Icon ? styles.row : null,
         {
           borderRadius: tokens.radiusControl,
           backgroundColor: primary ? tokens.accent : variant === "dangerSolid" ? tokens.error : tokens.surface,
@@ -45,9 +50,12 @@ export function Button({ label, onPress, variant = "primary", busy = false, disa
       {busy ? (
         <ActivityIndicator color={solid ? tokens.onAccent : tokens.text} />
       ) : (
-        <Text variant="body" tone={solid ? "onAccent" : variant === "danger" ? "error" : "text"} style={{ fontFamily: sansFont("semibold") }}>
-          {label}
-        </Text>
+        <>
+          {Icon ? <Icon size={16} strokeWidth={1.6} color={tokens[tone]} /> : null}
+          <Text variant="body" tone={tone} style={Icon ? [styles.label, styles.shrink] : styles.label}>
+            {label}
+          </Text>
+        </>
       )}
     </Pressable>
   );
@@ -55,4 +63,8 @@ export function Button({ label, onPress, variant = "primary", busy = false, disa
 
 const styles = StyleSheet.create({
   base: { minHeight: 44, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+  label: { fontFamily: sansFont("semibold") },
+  // Значок и подпись в ряд; подпись при крупном шрифте переносится, а не вылезает из кнопки.
+  row: { flexDirection: "row", gap: 6 },
+  shrink: { flexShrink: 1 },
 });

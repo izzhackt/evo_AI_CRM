@@ -9,6 +9,7 @@ import { useCountryChoice } from "@/api/queries";
 
 import { useLang } from "@/i18n/LangProvider";
 import { CardSkeleton } from "@/ui/CardParts";
+import { EnterItem } from "@/ui/motion";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
@@ -80,8 +81,11 @@ export function UniversitiesScreen() {
             />
             {found === null ? (
               <View style={{ gap: 16 }} accessibilityLabel={strings.countriesHeading}>
-                {countryCards(index, strings, lang).map((card) => (
-                  <CountryCardView key={card.code} card={card} strings={strings} />
+                {/* Карточки стран входят по очереди (веб `.pt-place-grid > :nth-child(-n + 6)`). */}
+                {countryCards(index, strings, lang).map((card, position) => (
+                  <EnterItem key={card.code} index={position}>
+                    <CountryCardView card={card} strings={strings} />
+                  </EnterItem>
                 ))}
               </View>
             ) : (

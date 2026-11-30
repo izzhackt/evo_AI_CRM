@@ -2,7 +2,7 @@
 // Образец: DocumentsView.tsx + PortalDocumentControls.tsx (веб). Один вход загрузки
 // на строку (#1361): «Загрузить» / «Заменить» открывает лист «файл, фото, камера».
 import { randomUUID } from "expo-crypto";
-import { AlertTriangle, Check, Clock, FileText } from "lucide-react-native";
+import { AlertTriangle, Check, Clock, FileText, Upload } from "lucide-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Linking, Platform, View } from "react-native";
 import { defaultDocumentHint } from "@web/lib/portal/document-hints";
@@ -203,8 +203,10 @@ export function DocumentRow({ document, io, country = null, first = false, highl
           ) : busy ? (
             <Button variant="ghost" label={m("docs.cancelUpload")} onPress={() => controller.cancel()} testID={`cancel-${document.documentSlotId}`} />
           ) : (
+            // Как в списке веба (`pt-btn-ghost pt-doc-pick`): спокойная кнопка со стрелкой в любом статусе; сплошная красная только в листе «Пример».
             <Button
-              variant={document.status === "required" || document.status === "correction_required" || document.status === "rejected" ? "primary" : "ghost"}
+              variant="ghost"
+              icon={Upload}
               label={document.documentVersionId ? strings.replaceButton : strings.uploadButton}
               onPress={() => setSheet(true)}
               testID={`upload-${document.documentSlotId}`}

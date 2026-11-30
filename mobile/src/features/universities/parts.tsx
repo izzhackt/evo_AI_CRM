@@ -11,6 +11,7 @@ import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { MIN_TARGET } from "@/ui/CardParts";
+import { Pop } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 
 import { PhotoCredit, type CreditPlacement } from "./PhotoCredit";
@@ -174,12 +175,17 @@ export function geographyUrls(photo: Parameters<typeof geographyPhotoUrls>[0], p
  */
 export function FavoriteHeart({ favored, name, onToggle, strings, onPhoto = false }: { favored: boolean; name: string; onToggle: () => void; strings: UniversityStrings; onPhoto?: boolean }) {
   const { tokens, scheme } = useTheme();
+  // Сколько раз студент добавил вуз нажатием: каждое добавление - отклик сердечка (веб: `data-pop` из обработчика клика).
+  const [pops, setPops] = useState(0);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${favored ? strings.favoriteRemove : strings.favoriteAdd}: ${name}`}
       accessibilityState={{ selected: favored }}
-      onPress={onToggle}
+      onPress={() => {
+        if (!favored) setPops((count) => count + 1);
+        onToggle();
+      }}
       hitSlop={onPhoto ? 0 : 4}
       testID={`heart-${name}`}
       style={{
@@ -190,7 +196,10 @@ export function FavoriteHeart({ favored, name, onToggle, strings, onPhoto = fals
         ...(onPhoto ? { borderRadius: MIN_TARGET / 2, backgroundColor: tokens.surface, boxShadow: scheme === "dark" ? undefined : tokens.shadowCard } : null),
       }}
     >
-      <Heart size={22} strokeWidth={1.75} color={favored ? tokens.accent : tokens.text2} fill={favored ? tokens.accent : "none"} />
+      {/* Добавили в избранное нажатием - сердечко «подпрыгивает» (веб `pt-heart-pop`); пришедшее с сервера не играет. */}
+      <Pop trigger={pops}>
+        <Heart size={22} strokeWidth={1.75} color={favored ? tokens.accent : tokens.text2} fill={favored ? tokens.accent : "none"} />
+      </Pop>
     </Pressable>
   );
 }

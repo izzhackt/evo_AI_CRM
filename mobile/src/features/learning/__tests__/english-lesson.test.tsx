@@ -8,7 +8,7 @@ import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet } from "react-nat
 
 import { EnglishLessonScreen } from "@/features/learning/english/EnglishLessonScreen";
 import { announceSignOut } from "@/session/sign-out-signal";
-import { CHAT_FAB_CLEARANCE, TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
+import { TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
 import { lightTokens } from "@/theme/tokens.generated";
 import { ATTEMPT_ID, MODULE_ID, NEW_ATTEMPT_ID, attemptEntry, attemptFixture, exerciseId, lessonId, lessonView, saveResult } from "@/test-fixtures/english";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -492,11 +492,11 @@ describe("итог урока (G55)", () => {
 });
 
 describe("нижний запас страницы урока", () => {
-  it("как у `Screen`: безопасная зона плюс плавающая панель вкладок плюс место под «Написать EVO» (раньше 32, и последняя кнопка пряталась под панелью)", async () => {
+  it("как у `Screen`: безопасная зона плюс плавающая панель вкладок (раньше 32, и последняя кнопка пряталась под панелью)", async () => {
     await open();
     const content = screen.getByTestId("english-lesson-screen-scroll").props.contentContainerStyle as { paddingBottom: number };
-    // В тестовом окружении нижняя безопасная зона 34 pt, уровень assisted: панель и кнопка чата есть.
-    expect(content.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE + CHAT_FAB_CLEARANCE);
+    // В тестовом окружении нижняя безопасная зона 34 pt, уровень assisted: панель есть, кнопка чата стоит в её ряду и запаса не просит.
+    expect(content.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE);
     expect(content.paddingBottom).toBeGreaterThan(TAB_BAR_CLEARANCE);
   });
 

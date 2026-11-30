@@ -12,7 +12,7 @@ import { AccessibilityInfo, ScrollView, StyleSheet } from "react-native";
 import { TestScreen } from "@/features/learning/test-runner/TestScreen";
 import { announceSignOut, flushBeforeSignOut, SIGN_OUT_FLUSH_MS } from "@/session/sign-out-signal";
 import type { RpcTransport, RpcTransportResult } from "@/lib/rpc";
-import { CHAT_FAB_CLEARANCE, TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
+import { TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
@@ -833,6 +833,6 @@ describe("запас под плавающую панель", () => {
   it("у теста на время тот же запас, что у любой страницы стека «Учёбы»: прежнего явного запаса 32 pt поверх запаса под панель нет", async () => {
     await openRunning();
     const content = StyleSheet.flatten(screen.getByTestId("test-screen-scroll").props.contentContainerStyle) as { paddingBottom: number };
-    expect(content.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE + CHAT_FAB_CLEARANCE); // 34 pt - нижняя безопасная зона телефона в тестах
+    expect(content.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE); // 34 pt - нижняя безопасная зона телефона в тестах
   });
 });

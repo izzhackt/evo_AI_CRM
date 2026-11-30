@@ -1,20 +1,29 @@
-import { fireEvent, render, within } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LangProvider } from "@/i18n/LangProvider";
 import { BADGE_MAX_FONT_SCALE } from "@/shell/badge";
+import { ChatFab } from "@/shell/ChatFab";
+import { CHAT_FAB_GAP, CHAT_FAB_MAX, DOCK_EDGE, TAB_BAR_BODY } from "@/shell/chat-fab-rules";
 import { TabBar } from "@/shell/TabBar";
 import { reportTabBarHeight, useMeasuredTabBarHeight } from "@/shell/tab-bar-metrics";
 import { TAB_BAR_CLEARANCE, useTabBarClearance } from "@/shell/useTabBarClearance";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { PortalApiProvider } from "@/api/PortalApi";
 import { testApi } from "@/test-fixtures/render";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
-jest.mock("expo-router", () => ({ usePathname: () => "/home" }));
+let mockPathname = "/home";
+jest.mock("expo-router", () => ({ usePathname: () => mockPathname }));
 let mockUnread: number | null = null;
 jest.mock("@/api/PortalPoll", () => ({ usePortalUnread: () => mockUnread }));
+// Уровень с панелью, но без чата (сегодня такого нет: у approved одна вкладка): панель без кнопки рядом.
+let mockApprovedTabBar = false;
+jest.mock("@/shell/sections", () => {
+  const actual = jest.requireActual("@/shell/sections");
+  return { ...actual, hasTabBar: (tier: string) => (tier === "approved" && mockApprovedTabBar) || actual.hasTabBar(tier) };
+});
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const routes = ["home", "documents", "messages"].map((name) => ({ key: name, name }));
@@ -24,16 +33,22 @@ function Clearance() {
   return <Text testID="clearance">{String(useTabBarClearance())}</Text>;
 }
 
-async function renderWith(tier: "approved" | "assisted", ui: React.ReactElement) {
-  return await render(
+const apis = { approved: testApi(async () => ({ data: null, error: null, status: 200 }), { tier: "approved" }), assisted: testApi(async () => ({ data: null, error: null, status: 200 }), { tier: "assisted" }) };
+
+function wrapFor(tier: "approved" | "assisted", ui: React.ReactElement) {
+  return (
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider>
         <LangProvider initial="ru">
-          <PortalApiProvider api={testApi(async () => ({ data: null, error: null, status: 200 }), { tier })}>{ui}</PortalApiProvider>
+          <PortalApiProvider api={apis[tier]}>{ui}</PortalApiProvider>
         </LangProvider>
       </ThemeProvider>
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
   );
+}
+
+async function renderWith(tier: "approved" | "assisted", ui: React.ReactElement) {
+  return await render(wrapFor(tier, ui));
 }
 
 describe("панель вкладок и нижний запас: одно правило hasTabBar", () => {
@@ -113,7 +128,7 @@ describe("вкладка «Входящие»: число непрочитанн
   });
 });
 
-describe("высота панели уходит кнопке «Написать EVO»", () => {
+describe("высота панели уходит кнопке «Написать EVO» (диаметр и место по центру)", () => {
   afterEach(() => reportTabBarHeight(0));
   const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 366, height } } });
   function Height() {
@@ -147,6 +162,92 @@ describe("высота панели уходит кнопке «Написать
       </>,
     );
     expect(view.getByTestId("measured")).toHaveTextContent("0");
+  });
+});
+
+describe("панель оставляет справа место под кнопку «Написать EVO»", () => {
+  afterEach(async () => {
+    // панель и кнопка ещё на экране и подписаны на высоту: сброс будит их, поэтому внутри act
+    await act(async () => reportTabBarHeight(0));
+    mockPathname = "/home";
+    mockApprovedTabBar = false;
+  });
+  const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 288, height } } });
+  const box = (view: Awaited<ReturnType<typeof renderWith>>, testID: string) => StyleSheet.flatten(view.getByTestId(testID).props.style) as { left?: number; right: number; bottom: number; width?: number };
+  const shell = (tier: "approved" | "assisted") =>
+    renderWith(
+      tier,
+      <>
+        <TabBar {...props} />
+        <ChatFab />
+      </>,
+    );
+
+  it("кнопка есть: справа у панели место под кнопку и зазор 8, кнопка встаёт ровно в него и по центру панели", async () => {
+    const view = await shell("assisted");
+    // до раскладки: обычная высота панели и такой же диаметр
+    expect(box(view, "tab-bar-anchor")).toMatchObject({ position: "absolute", left: DOCK_EDGE, right: DOCK_EDGE + TAB_BAR_BODY + CHAT_FAB_GAP, bottom: 34 });
+    for (const height of [TAB_BAR_BODY, 80]) {
+      await fireEvent(view.getByTestId("tab-bar"), "layout", layout(height));
+      const bar = box(view, "tab-bar-anchor");
+      const anchor = box(view, "chat-fab-anchor");
+      const size = box(view, "chat-fab").width ?? 0;
+      expect(size).toBe(Math.min(height, CHAT_FAB_MAX));
+      expect(anchor.right).toBe(DOCK_EDGE);
+      expect(bar.right - (anchor.right + size)).toBe(CHAT_FAB_GAP); // правый край панели за 8 до кнопки: не накладываются
+      expect(anchor.bottom + size / 2).toBe(bar.bottom + height / 2); // центр кнопки на центре панели
+    }
+  });
+
+  it.each(["/messages", "/messages/updates"])("на %s кнопки нет, как на сайте: панель занимает её место справа", async (path) => {
+    mockPathname = path;
+    const inbox = await shell("assisted");
+    expect(box(inbox, "tab-bar-anchor")).toMatchObject({ left: DOCK_EDGE, right: DOCK_EDGE, bottom: 34 });
+    expect(inbox.queryByTestId("chat-fab")).toBeNull();
+  });
+
+  it("смена вкладки на «Входящие» и обратно: панель меняет ширину на месте, кнопка возвращается в своё место", async () => {
+    const view = await shell("assisted");
+    const reserved = DOCK_EDGE + TAB_BAR_BODY + CHAT_FAB_GAP;
+    expect(box(view, "tab-bar-anchor").right).toBe(reserved);
+    mockPathname = "/messages";
+    await view.rerender(
+      wrapFor(
+        "assisted",
+        <>
+          <TabBar {...props} />
+          <ChatFab />
+        </>,
+      ),
+    );
+    expect(box(view, "tab-bar-anchor").right).toBe(DOCK_EDGE);
+    expect(view.queryByTestId("chat-fab")).toBeNull();
+    mockPathname = "/home";
+    await view.rerender(
+      wrapFor(
+        "assisted",
+        <>
+          <TabBar {...props} />
+          <ChatFab />
+        </>,
+      ),
+    );
+    expect(box(view, "tab-bar-anchor").right).toBe(reserved);
+    expect(view.getByRole("button", { name: "Написать EVO" })).toBeTruthy();
+  });
+
+  it("кнопки нет: панель во всю ширину, места справа не оставляет", async () => {
+    mockApprovedTabBar = true;
+    const view = await shell("approved");
+    expect(box(view, "tab-bar-anchor")).toMatchObject({ left: DOCK_EDGE, right: DOCK_EDGE, bottom: 34 });
+    expect(view.queryByTestId("chat-fab")).toBeNull();
+  });
+
+  it("в беседе нет ни панели, ни кнопки", async () => {
+    mockPathname = "/messages/chat";
+    const view = await shell("assisted");
+    expect(view.queryByTestId("tab-bar")).toBeNull();
+    expect(view.queryByTestId("chat-fab")).toBeNull();
   });
 });
 

@@ -1,13 +1,13 @@
 // Рамка экранов решения во «Входящих» (ответ куратора, решение по документу, решение по комплекту): стрелка назад, заголовок
 // и прокрутка. Экраны лежат в стеке «Входящих» (`app/(app)/messages/...`), поэтому «назад» возвращает в ленту «Что нового», а
-// не на другую вкладку. Нижний запас: панель вкладок и кнопка «Написать EVO» (на этих экранах, как в вебе, она есть).
+// не на другую вкладку. Нижний запас - под панель вкладок (кнопка «Написать EVO» стоит в её ряду и своего запаса не просит).
 import { useRouter } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useChatFabClearance, useTabBarClearance } from "@/shell/useTabBarClearance";
+import { useTabBarClearance } from "@/shell/useTabBarClearance";
 import { useTheme } from "@/theme/ThemeProvider";
 import { MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
@@ -17,7 +17,6 @@ export function DetailFrame({ title, backLabel, children, testID }: { title: str
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const fabClearance = useChatFabClearance();
   const back = () => (router.canGoBack() ? router.back() : router.navigate("/messages/updates"));
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }} testID={testID}>
@@ -29,7 +28,7 @@ export function DetailFrame({ title, backLabel, children, testID }: { title: str
           {title}
         </Text>
       </View>
-      <ScrollView testID="detail-scroll" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: Math.max(insets.bottom, 16) + clearance + fabClearance }}>
+      <ScrollView testID="detail-scroll" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: Math.max(insets.bottom, 16) + clearance }}>
         {children}
       </ScrollView>
     </View>

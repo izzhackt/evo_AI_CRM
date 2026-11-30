@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { Pressable, View } from "react-native";
+import { Animated, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePortalUnread } from "@/api/PortalPoll";
@@ -10,17 +10,18 @@ import { usePortalApi } from "@/api/PortalApi";
 import { useLang } from "@/i18n/LangProvider";
 import { SECTION_ICONS } from "@/shell/icons";
 import { BADGE_MAX_FONT_SCALE, BADGE_MIN_SIZE } from "@/shell/badge";
-import { isConversationPath } from "@/shell/chat-fab-rules";
+import { tabBarDock, tabBarShown } from "@/shell/chat-fab-rules";
 import { inboxStackOf, inboxToListActions } from "@/shell/inbox-stack";
-import { PHONE_TABS, SECTIONS, hasTabBar } from "@/shell/sections";
-import { reportTabBarHeight } from "@/shell/tab-bar-metrics";
+import { PHONE_TABS, SECTIONS } from "@/shell/sections";
+import { reportTabBarHeight, useMeasuredTabBarHeight } from "@/shell/tab-bar-metrics";
 import { hasUnsentChat } from "@/shell/unsent-chat";
 import { useTheme } from "@/theme/ThemeProvider";
+import { bezierOf, useReducedMotion } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 
 export { TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
 
-/** Плавающая панель: отступ 12, радиус 20, поверхность + линия + тень, вкладка >= 52. */
+/** Плавающая панель: отступ 12, радиус 20, поверхность + линия + тень, вкладка >= 52; справа от неё кнопка «Написать EVO». */
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const { tokens, scheme } = useTheme();
   const { shell, format } = useLang();
@@ -29,26 +30,37 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
   const pathname = usePathname();
   const { tier } = usePortalApi();
   const cabinet = useQueryClient();
-  const hidden = isConversationPath(pathname) || !hasTabBar(tier);
+  const measured = useMeasuredTabBarHeight();
+  const shown = tabBarShown(tier, pathname);
+  const motionless = useReducedMotion();
+  // Справа панель оставляет место под кнопку «Написать EVO»: те же размеры, что у самой кнопки (`tabBarDock`). Где кнопки нет
+  // («Входящие»), панель плавно занимает её место за `motionBase`, а не прыгает при смене вкладки.
+  const { bar } = tabBarDock(tier, pathname, measured, insets);
+  const [right] = useState(() => new Animated.Value(bar.right));
+  useEffect(() => {
+    if (motionless) {
+      right.setValue(bar.right);
+      return undefined;
+    }
+    const animation = Animated.timing(right, { toValue: bar.right, duration: tokens.motionBase, easing: bezierOf(tokens.easeOut), useNativeDriver: false });
+    animation.start();
+    return () => animation.stop();
+  }, [bar.right, motionless, right, tokens.easeOut, tokens.motionBase]);
   // Панели нет (беседа, approved) или она ушла: высота для кнопки «Написать EVO» снова «неизвестна» (tab-bar-metrics.ts).
   useEffect(() => {
-    if (hidden) reportTabBarHeight(0);
-  }, [hidden]);
+    if (!shown) reportTabBarHeight(0);
+  }, [shown]);
   useEffect(() => () => reportTabBarHeight(0), []);
-  // В беседе (с командой и с Эви) панель убрана: поле ввода и клавиатура получают весь низ экрана.
-  if (isConversationPath(pathname)) return null;
-  // Одна вкладка (approved) - не панель: остаётся шапка с ☰ (веб Shell.tsx, `tabSections.length > 1`).
-  if (!hasTabBar(tier)) return null;
+  // В беседе (с командой и с Эви) панель убрана: поле ввода и клавиатура получают весь низ экрана. Одна вкладка (approved) - не
+  // панель: остаётся шапка с ☰ (веб Shell.tsx, `tabSections.length > 1`).
+  if (!shown) return null;
   const visible = state.routes.filter((r) => (PHONE_TABS as readonly string[]).includes(r.name));
   return (
-    <View
-      pointerEvents="box-none"
-      style={{ position: "absolute", left: 12, right: 12, bottom: Math.max(insets.bottom, 12) }}
-    >
+    <Animated.View pointerEvents="box-none" testID="tab-bar-anchor" style={{ position: "absolute", left: bar.left, right, bottom: bar.bottom }}>
       <View
         accessibilityRole="tablist"
         testID="tab-bar"
-        // Настоящая высота панели уходит кнопке «Написать EVO»: она стоит над верхом панели, а не над предполагаемым.
+        // Настоящая высота панели уходит кнопке «Написать EVO»: по ней диаметр кнопки и её место по центру панели.
         onLayout={(event) => reportTabBarHeight(event.nativeEvent.layout.height)}
         style={{
           flexDirection: "row",
@@ -100,13 +112,14 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
                   </View>
                 ) : null}
               </View>
-              <Text variant="tab" bold={focused} style={{ color }} numberOfLines={1}>
+              {/* Длинные подписи (KY «Келген каттар») на узкой панели ужимаются, а не обрезаются многоточием. */}
+              <Text variant="tab" bold={focused} style={{ color }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {shell[section.navKey]}
               </Text>
             </Pressable>
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }

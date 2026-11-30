@@ -16,6 +16,7 @@ import { SECTIONS, isAllowed, type SectionId } from "@/shell/sections";
 import { TabBar } from "@/shell/TabBar";
 import { TopBar } from "@/shell/TopBar";
 import { useSession } from "@/session/SessionProvider";
+import { useReducedMotion } from "@/ui/motion";
 
 function activeSection(pathname: string): SectionId | null {
   // Первый сегмент: у вложенных разделов («Университеты») путь длиннее одного имени.
@@ -37,6 +38,7 @@ function AppMenu(props: Omit<ComponentProps<typeof MenuSheet>, "cscaAvailable">)
 export default function AppLayout() {
   const { state, signOut } = useSession();
   const pathname = usePathname();
+  const motionless = useReducedMotion();
   const [menuOpen, setMenuOpen] = useState(false);
   const session = state.kind === "active" ? state.session : null;
   // Транспорт и кэш чтений живут, пока открыт кабинет; после выхода пересоздаются.
@@ -78,7 +80,9 @@ export default function AppLayout() {
         <TopBar onMenu={() => setMenuOpen(true)} />
         <PollFailureNotice />
         <View style={{ flex: 1 }}>
-          <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+          {/* Смена вкладки - мягкая смена кадров самим навигатором (а не вход страницы `pt-enter-page` веба: экраны на телефоне
+              двигает навигатор, docs/mobile/PLAN.md). При «Уменьшить движение» вкладки меняются сразу. */}
+          <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, animation: motionless ? "none" : "fade" }}>
             {SECTIONS.map((section) => (
               <Tabs.Protected key={section.id} guard={isAllowed(section.id, tier)}>
                 <Tabs.Screen name={section.id} options={{ title: section.id }} />
@@ -90,7 +94,7 @@ export default function AppLayout() {
           </Tabs>
         </View>
       </View>
-      {/* Одна кнопка к команде EVO с любого экрана кабинета; не рисуется на «Входящих» и в беседе. */}
+      {/* Одна кнопка к команде EVO: справа от панели вкладок на каждом экране с панелью; в беседе нет ни панели, ни кнопки. */}
       <ChatFab />
       </PortalPoll>
       </EviMemoryProvider>

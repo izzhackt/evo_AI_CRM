@@ -6,17 +6,17 @@ import type { ReactNode, RefObject } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useChatFabClearance, useTabBarClearance } from "@/shell/useTabBarClearance";
+import { useTabBarClearance } from "@/shell/useTabBarClearance";
 import { useTheme } from "@/theme/ThemeProvider";
 import type { ScrollTarget } from "@/ui/Screen";
 
 /**
- * Нижний запас такой же, как у `Screen`: безопасная зона плюс высота плавающей панели вкладок плюс место под кнопку «Написать EVO»
- * (те же хуки, а не число). Без этого последняя кнопка урока в конце прокрутки оказывалась наполовину под панелью.
+ * Нижний запас такой же, как у `Screen`: безопасная зона плюс высота плавающей панели вкладок (тот же хук, а не число; кнопка
+ * «Написать EVO» стоит в ряду панели). Без этого последняя кнопка урока в конце прокрутки оказывалась наполовину под панелью.
  */
 export function useLessonPageBottomPadding(): number {
   const insets = useSafeAreaInsets();
-  return Math.max(insets.bottom, 16) + useTabBarClearance() + useChatFabClearance();
+  return Math.max(insets.bottom, 16) + useTabBarClearance();
 }
 
 export function LessonPage({ children, header, scrollRef, testID }: { children: ReactNode; header: ReactNode; scrollRef?: RefObject<ScrollTarget | null>; testID?: string }) {

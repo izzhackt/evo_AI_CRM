@@ -30,6 +30,8 @@ function wrap(ui: ReactElement) {
 const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
 /** Первый вложенный элемент (сама цветная полоска сегмента или заливка цельной полосы). */
 const firstChildStyle = (element: { children: unknown[] }) => flat((element.children[0] as { props: { style: unknown } }).props.style);
+/** Заливка цельной полосы: внутри обёртки роста (`GrowX`), поэтому по своему testID, а не первым ребёнком дорожки. */
+const fillStyle = (barTestId: string) => flat(screen.getByTestId(`${barTestId}-fill`).props.style);
 
 const FIVE: SegmentState[] = ["done", "ok", "bad", "current", "todo"];
 const labels = FIVE.map((_, i) => `Задание ${i + 1} из 5`);
@@ -201,7 +203,7 @@ describe("SegmentBar: цельная полоса для длинных тест
     const track = flat(screen.getByTestId("bar").props.style);
     expect(track).toMatchObject({ height: 8, backgroundColor: lightTokens.line, overflow: "hidden" });
     expect(track.borderRadius).toBe(lightTokens.radiusChip);
-    expect(firstChildStyle(screen.getByTestId("bar"))).toMatchObject({ width: "25%", height: 8, backgroundColor: lightTokens.accent });
+    expect(fillStyle("bar")).toMatchObject({ width: "25%", height: 8, backgroundColor: lightTokens.accent });
   });
 
   it("в счёт идут верно, неверно и готово; текущий и ещё не начатый нет", async () => {
@@ -210,7 +212,7 @@ describe("SegmentBar: цельная полоса для длинных тест
     expect(answeredSegments([])).toBe(0);
     await render(wrap(<SegmentBar testID="bar" variant="continuous" states={states} summaryLabel="Ответили на 3 из 5" />));
     expect(screen.getByTestId("bar")).toHaveAccessibilityValue({ min: 0, max: 5, now: 3 });
-    expect(firstChildStyle(screen.getByTestId("bar")).width).toBe("60%");
+    expect(fillStyle("bar").width).toBe("60%");
   });
 
   it("нажатия и подписи сегментов игнорируются: перехода по шагам у цельной полосы нет", async () => {
@@ -246,8 +248,8 @@ describe("SegmentBar: цельная полоса для длинных тест
         </>,
       ),
     );
-    expect(firstChildStyle(screen.getByTestId("full")).width).toBe("100%");
+    expect(fillStyle("full").width).toBe("100%");
     expect(screen.getByTestId("none")).toHaveAccessibilityValue({ min: 0, max: 1, now: 0 });
-    expect(firstChildStyle(screen.getByTestId("none")).width).toBe("0%");
+    expect(fillStyle("none").width).toBe("0%");
   });
 });

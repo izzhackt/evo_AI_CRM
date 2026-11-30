@@ -1,14 +1,14 @@
 // Строка состояния «Главной» (QA 30.11.2026): шапка - тёмное фото под строкой состояния, поэтому, пока она под значками, они
 // светлые; когда шапку прокрутили и под значками лист, они цвета темы (на светлой теме белые часы ложились на светлый лист и
 // пропадали). Уход с вкладки возвращает цвет темы, возврат на неё ставит стиль по тому месту, где список стоит сейчас.
-// Когда лист доходит до строки состояния, под ней проявляется подложка цвета страницы (`heroBackingOpacity`), и карточки
-// не ложатся на часы и остров (QA 30.11.2026, D2). Пока вверху стоит карточка «Не удалось обновить уведомления», строка состояния
-// стоит на её фоне, а не на фото: значки цвета темы, подложки нет.
+// Как только шапка идёт под строку состояния, под ней проявляется подложка цвета страницы (`heroBackingOpacity`), и ни шапка, ни
+// карточки листа не ложатся на часы и остров (QA 30.11.2026, D2). Пока вверху стоит карточка «Не удалось обновить уведомления»,
+// строка состояния стоит на её фоне, а не на фото: значки цвета темы, подложки нет.
 import { setStatusBarStyle } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, type LayoutChangeEvent } from "react-native";
+import { Animated } from "react-native";
 
-import { HERO_BOTTOM_GAP, HERO_PILL_HEIGHT, SHEET_OVERLAP } from "@/features/home/sheet";
+import { HERO_TOP_GAP } from "@/features/home/sheet";
 import { useFocusEffect } from "@/lib/focus";
 import { useCabinetStatusBarOption } from "@/lib/status-bar-option";
 import { useReducedMotion } from "@/ui/motion";
@@ -22,55 +22,53 @@ export function themeBarStyle(scheme: Scheme): BarStyle {
 }
 
 /**
- * Подложка под строкой состояния и цвет значков идут от одного места: верха листа на экране (`sheetTop - scrollY`). Нижнее и самое
- * заметное в шапке - белая пилюля шага: её верх стоит на `PILL_ABOVE_SHEET` выше верха листа. Когда лист поднялся настолько, что
- * верх пилюли вошёл в строку состояния (верх листа выше `insetTop + PILL_ABOVE_SHEET` от верха экрана), подложка начинает
- * проявляться; когда пилюля ушла в строку целиком (верх листа выше `insetTop + HERO_BOTTOM_GAP`), подложка сплошная: часы и значки
- * не лежат на пилюле, а заголовок первого блока листа (на 16 pt ниже верха листа) приходит уже под сплошную подложку. На середине
- * проявления (подложка наполовину) значки меняют цвет на цвета темы.
+ * Подложка под строкой состояния и цвет значков идут от одной величины: сколько шапка уже зашла под строку состояния. Первым под
+ * неё входит ряд логотипа и колокольчика (он стоит на `HERO_TOP_GAP` ниже строки), за ним заголовок, обратный отсчёт, пилюля шага
+ * и лист. Пока подложки нет, всё это идёт под часами и значками, и текст ложится на «9:41» (QA 30.11.2026, D2; снимки симулятора
+ * 01.12.2026). Поэтому подложка проявляется на первых же пунктах прокрутки: от `HERO_TOP_GAP` (ряд логотипа коснулся строки) до
+ * половины высоты строки состояния (ряд ушёл за значки). У верха прокрутки подложки нет, фото шапки идёт до самого верха.
  */
-const PILL_ABOVE_SHEET = HERO_BOTTOM_GAP + HERO_PILL_HEIGHT;
-
-/** Положение верха листа, при котором подложка ещё прозрачна (`clear`), наполовину (`half`: значки меняют цвет) и уже сплошная (`solid`). */
-function backingStops(insetTop: number): Readonly<{ clear: number; half: number; solid: number }> {
-  const clear = insetTop + PILL_ABOVE_SHEET;
-  const solid = insetTop + HERO_BOTTOM_GAP;
-  return { clear, half: (clear + solid) / 2, solid };
+function backingProgress(scrollY: number, insetTop: number): number {
+  return Math.min(1, Math.max(0, (scrollY - HERO_TOP_GAP) / Math.max(insetTop / 2, 1)));
 }
 
 /**
- * Что под значками строки состояния. Верх окна стоит на `scrollY` пунктов от начала списка; пока верх листа (`sheetTop` - низ
- * шапки без захода листа) ниже середины проявления подложки, под значками шапка, и они светлые. Место листа ещё неизвестно (шапка
- * не разложена) - экран открывается у верха, под значками шапка.
+ * С какой доли проявления подложки значки меняют цвет на цвета темы. На фото под затемнением (`HeroTopScrim`) белые значки читаются
+ * не хуже 4,5:1; подложка светлая, и чем она гуще, тем хуже белые и лучше тёмные. Равны они при проявлении около четверти: на
+ * снимках верха «Главной» всех шести стран (смешение цветов в sRGB) в худшем месте худшего фото белые значки перед сменой не хуже
+ * 3,5:1, а тёмные после неё не хуже 3,8:1; дальше от этой точки в любую сторону читается лучше тот цвет, что стоит.
  */
-export function heroBarStyle({ scrollY, sheetTop, insetTop, scheme, covered = false }: Readonly<{ scrollY: number; sheetTop: number | null; insetTop: number; scheme: Scheme; covered?: boolean }>): BarStyle {
+const ICONS_FLIP_AT = 0.25;
+
+/**
+ * Что под значками строки состояния. Верх окна стоит на `scrollY` пунктов от начала списка; пока подложка проявилась меньше, чем
+ * на `ICONS_FLIP_AT`, под значками тёмное фото шапки, и они светлые; дальше - цвета темы.
+ */
+export function heroBarStyle({ scrollY, insetTop, scheme, covered = false }: Readonly<{ scrollY: number; insetTop: number; scheme: Scheme; covered?: boolean }>): BarStyle {
   // Карточка сверху (`covered`) закрыла и фото: под значками её фон цвета страницы.
   if (covered) return themeBarStyle(scheme);
-  return sheetTop === null || scrollY + backingStops(insetTop).half < sheetTop ? "light" : themeBarStyle(scheme);
+  return backingProgress(scrollY, insetTop) >= ICONS_FLIP_AT ? themeBarStyle(scheme) : "light";
 }
 
 /**
- * Непрозрачность подложки цвета страницы под строкой состояния (QA 30.11.2026, D2): 0, пока верх пилюли ещё ниже строки состояния
- * (фото во всю ширину, у верха прокрутки подложки нет); растёт вместе с подъёмом листа; 1, когда пилюля целиком под строкой. С
- * «Уменьшить движение» (`stepped`) подложка появляется сразу, в тот же миг, когда значки меняют цвет. Карточка сверху (`covered`)
- * строку состояния уже закрыла: подложки нет.
+ * Непрозрачность подложки цвета страницы под строкой состояния (QA 30.11.2026, D2): 0 у верха прокрутки (фото во всю ширину) и на
+ * «резинке» вниз; растёт вместе с прокруткой, пока ряд логотипа и колокольчика уходит за значки; 1, когда он ушёл. С «Уменьшить
+ * движение» (`stepped`) подложка появляется сразу, в тот же миг, когда значки меняют цвет. Карточка сверху (`covered`) строку
+ * состояния уже закрыла: подложки нет.
  */
-export function heroBackingOpacity({ scrollY, sheetTop, insetTop, covered = false, stepped = false }: Readonly<{ scrollY: number; sheetTop: number | null; insetTop: number; covered?: boolean; stepped?: boolean }>): number {
-  if (covered || sheetTop === null || insetTop <= 0) return 0;
-  const edge = sheetTop - scrollY;
-  const { clear, half, solid } = backingStops(insetTop);
-  if (stepped) return edge <= half ? 1 : 0;
-  return Math.min(1, Math.max(0, (clear - edge) / (clear - solid)));
+export function heroBackingOpacity({ scrollY, insetTop, covered = false, stepped = false }: Readonly<{ scrollY: number; insetTop: number; covered?: boolean; stepped?: boolean }>): number {
+  if (covered || insetTop <= 0) return 0;
+  const progress = backingProgress(scrollY, insetTop);
+  return stepped ? (progress >= ICONS_FLIP_AT ? 1 : 0) : progress;
 }
 
 /**
- * Стиль строки состояния по прокрутке «Главной». Экран отдаёт сюда положение прокрутки (`onScrollY` списка) и раскладку блока
- * шапки в списке (`onHeroLayout`). Строку трогаем только при смене стиля и только пока вкладка в фокусе: события прокрутки идут
- * каждые 16 мс, а инерция прокрутки может договорить и после ухода на другую вкладку.
+ * Стиль строки состояния и подложка по прокрутке «Главной». Экран отдаёт сюда положение прокрутки (`onScrollY` списка). Строку
+ * трогаем только при смене стиля и только пока вкладка в фокусе: события прокрутки идут каждые 16 мс, а инерция прокрутки может
+ * договорить и после ухода на другую вкладку.
  */
 export function useHeroStatusBar({ scheme, insetTop, covered = false }: Readonly<{ scheme: Scheme; insetTop: number; /** Сверху стоит карточка: строка состояния на её фоне, а не на фото. */ covered?: boolean }>) {
   const scrollY = useRef(0);
-  const sheetTop = useRef<number | null>(null);
   const focused = useRef(false);
   const stepped = useReducedMotion();
   // Подложка под строкой состояния: значение идёт по прокрутке (каждое событие), поэтому это Animated.Value, а не состояние экрана.
@@ -90,12 +88,12 @@ export function useHeroStatusBar({ scheme, insetTop, covered = false }: Readonly
 
   const apply = useCallback(() => {
     if (!focused.current) return;
-    const opacity = heroBackingOpacity({ scrollY: scrollY.current, sheetTop: sheetTop.current, insetTop, covered, stepped });
+    const opacity = heroBackingOpacity({ scrollY: scrollY.current, insetTop, covered, stepped });
     if (opacity !== backingNow.current) {
       backingNow.current = opacity;
       backing.setValue(opacity);
     }
-    const next = heroBarStyle({ scrollY: scrollY.current, sheetTop: sheetTop.current, insetTop, scheme, covered });
+    const next = heroBarStyle({ scrollY: scrollY.current, insetTop, scheme, covered });
     if (next === shown.current) return;
     shown.current = next;
     setBar(next);
@@ -133,13 +131,5 @@ export function useHeroStatusBar({ scheme, insetTop, covered = false }: Readonly
     },
     [apply],
   );
-  const onHeroLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const { y, height } = event.nativeEvent.layout;
-      sheetTop.current = y + height - SHEET_OVERLAP;
-      apply();
-    },
-    [apply],
-  );
-  return { onScrollY, onHeroLayout, backing };
+  return { onScrollY, backing };
 }

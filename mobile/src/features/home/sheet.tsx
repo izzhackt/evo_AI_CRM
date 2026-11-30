@@ -14,9 +14,8 @@ export const SHEET_CARD_RADIUS = 22;
 /** Скругление верха листа под фото и на сколько лист заходит на фото. */
 export const SHEET_RADIUS = 28;
 export const SHEET_OVERLAP = 28;
-/** Шапка «Главной»: отступ от низа её содержимого (пилюли шага) до края листа сверх захода листа, и высота пилюли (HomeHero). */
-export const HERO_BOTTOM_GAP = 18;
-export const HERO_PILL_HEIGHT = 48;
+/** Шапка «Главной»: на сколько ряд логотипа и колокольчика стоит ниже строки состояния (HomeHero); с этой прокрутки он заходит под неё. */
+export const HERO_TOP_GAP = 8;
 /** Кнопки на карточках листа (макет): главная красная 52 pt со скруглением 16, второстепенные 48 и 14. */
 export const SHEET_PRIMARY_BUTTON = { minHeight: 52, borderRadius: 16 } as const;
 export const SHEET_GHOST_BUTTON = { minHeight: 48, borderRadius: 14 } as const;

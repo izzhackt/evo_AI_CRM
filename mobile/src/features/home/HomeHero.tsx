@@ -15,7 +15,7 @@ import { homeDayMonth } from "@web/lib/portal/home-dates";
 import { universityDateLabel } from "@web/lib/portal/universities";
 
 import { countdownWhen, heroSub, type HomeCountdown } from "@/domain/home-model";
-import { HERO_BOTTOM_GAP, HERO_PILL_HEIGHT, SHEET_OVERLAP, SHEET_RADIUS } from "@/features/home/sheet";
+import { HERO_TOP_GAP, SHEET_OVERLAP, SHEET_RADIUS } from "@/features/home/sheet";
 import { goStamped } from "@/features/portal/navigation";
 import { creditSourceUrl } from "@/features/universities/credit";
 import { creditLine } from "@/features/universities/parts";
@@ -84,7 +84,7 @@ const COUNT_TEXT_BASIS = 180;
 const GREETING_LINES = 2;
 const GREETING_MIN_SCALE = 0.6;
 /** Пилюля текущего шага: высота 48, скругление 24 (макет). */
-const PILL_HEIGHT = HERO_PILL_HEIGHT;
+const PILL_HEIGHT = 48;
 
 export type HeroContentProps = Readonly<{
   displayName: string;
@@ -484,7 +484,7 @@ export function HomeHero({
       <View testID="hero-photo-layer" pointerEvents="none" style={StyleSheet.absoluteFill}>
         {photo ? <HeroPhotoLayer key={photo.urls.original} urls={photo.urls} onFailed={() => onPhotoFailed(photo.urls.original)} scrim="bottom" /> : null}
       </View>
-      <View testID="hero-content" collapsable={false} style={{ flexGrow: 1, paddingTop: insetTop + 8, paddingHorizontal: 16, paddingBottom: SHEET_OVERLAP + HERO_BOTTOM_GAP }}>
+      <View testID="hero-content" collapsable={false} style={{ flexGrow: 1, paddingTop: insetTop + HERO_TOP_GAP, paddingHorizontal: 16, paddingBottom: SHEET_OVERLAP + 18 }}>
         <View style={{ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Image
             source={EVO_LOGO_ON_DARK}

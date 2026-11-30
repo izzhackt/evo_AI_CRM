@@ -1,8 +1,8 @@
-// «Главная»: карточки не ложатся на часы и остров, когда лист доходит до строки состояния (QA 30.11.2026, D2). Под строкой состояния
-// проявляется полоса цвета страницы высотой с безопасную зону сверху; у верха прокрутки она прозрачна, и фото шапки остаётся во всю
-// ширину. Прокрутку ведёт `useHeroStatusBar` (чистые правила - в `useHeroStatusBar.test.tsx`), здесь - то, что видит экран: полоса
-// стоит всегда, не ловит нажатий, красится токеном страницы текущей темы, идёт за прокруткой и гаснет, когда сверху стоит карточка
-// сбоя опроса (строку состояния тогда закрыла сама карточка).
+// «Главная»: ни шапка, ни карточки листа не ложатся на часы и остров, когда прокрутка уводит их под строку состояния (QA 30.11.2026,
+// D2). Под строкой состояния проявляется полоса цвета страницы высотой с безопасную зону сверху; у верха прокрутки она прозрачна, и
+// фото шапки остаётся во всю ширину. Прокрутку ведёт `useHeroStatusBar` (чистые правила - в `useHeroStatusBar.test.tsx`), здесь -
+// то, что видит экран: полоса стоит всегда, не ловит нажатий, красится токеном страницы текущей темы, идёт за прокруткой и гаснет,
+// когда сверху стоит карточка сбоя опроса (строку состояния тогда закрыла сама карточка).
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
@@ -22,8 +22,6 @@ jest.mock("expo-file-system", () => jest.requireActual("@/test-fixtures/memory-f
 const backing = () => screen.getByTestId("home-status-backing", { includeHiddenElements: true });
 const style = () => StyleSheet.flatten(backing().props.style) as Record<string, unknown>;
 const scrollTo = (y: number) => act(async () => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } }));
-/** Раскладка шапки: 380 pt, лист начинается на 352 (как на устройстве). */
-const layoutHero = () => act(async () => fireEvent(screen.getByTestId("home-screen"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 380 } } }));
 
 beforeEach(async () => {
   jest.requireMock("expo-file-system").__files.clear();
@@ -55,14 +53,13 @@ describe("подложка под строкой состояния «Главн
     await waitFor(() => expect(style().backgroundColor).toBe(darkTokens.bg));
   });
 
-  it("лист дошёл до строки состояния: полоса становится сплошной, вернулись к верху - снова прозрачна (при «Уменьшить движение» ступенькой)", async () => {
+  it("шапка пошла под строку состояния: полоса становится сплошной, вернулись к верху - снова прозрачна (при «Уменьшить движение» ступенькой)", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-photo", { includeHiddenElements: true });
-    await layoutHero();
-    await scrollTo(200);
+    await scrollTo(6); // ряд логотипа ещё не коснулся строки состояния (8 pt)
     expect(style().opacity).toBe(0);
-    await scrollTo(270);
+    await scrollTo(60);
     expect(style().opacity).toBe(1);
     await scrollTo(900);
     expect(style().opacity).toBe(1);
@@ -76,8 +73,7 @@ describe("подложка под строкой состояния «Главн
       const { transport } = fakeTransport(homeHandlers("MY"));
       const view = await renderPortal(<HomeScreen />, testApi(transport));
       await screen.findByTestId("hero-photo", { includeHiddenElements: true });
-      await layoutHero();
-      await scrollTo(250);
+      await scrollTo(20);
       const partial = style().opacity as number;
       expect(partial).toBeGreaterThan(0);
       expect(partial).toBeLessThan(1);
@@ -93,7 +89,6 @@ describe("подложка под строкой состояния «Главн
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-photo", { includeHiddenElements: true });
-    await layoutHero();
     await scrollTo(900);
     expect(style().opacity).toBe(1);
     await act(async () => reportTopNoticeHeight(40));

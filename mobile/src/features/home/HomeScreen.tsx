@@ -145,9 +145,9 @@ export function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const reducedMotion = useReducedMotion();
 
-  // Шапка - тёмное фото под строкой состояния: пока она под значками, они светлые; прокрутили на лист - цвета темы, и под строкой
-  // проявляется подложка цвета страницы; уход с вкладки возвращает цвет темы. Пока вверху стоит карточка сбоя опроса, строка состояния
-  // на её фоне, а не на фото. Без SafeAreaProvider (тесты частей) отступа нет, а не ошибка.
+  // Шапка - тёмное фото под строкой состояния: у верха прокрутки она под значками, и они светлые; шапка пошла под строку состояния -
+  // под ней проявляется подложка цвета страницы, и значки цвета темы; уход с вкладки возвращает цвет темы. Пока вверху стоит карточка
+  // сбоя опроса, строка состояния на её фоне, а не на фото. Без SafeAreaProvider (тесты частей) отступа нет, а не ошибка.
   const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const noticeShown = useTopNoticeShown();
   const statusBar = useHeroStatusBar({ scheme, insetTop, covered: noticeShown });
@@ -332,7 +332,7 @@ export function HomeScreen() {
   // Блоки списка экрана: шапка за полями экрана (от верха и во всю ширину), под ней на листе выбор страны, весь путь (пока он
   // раскрыт) и блоки «Главной». Первый блок листа стоит на 16 ниже его скруглённого верха, остальные - через BLOCK_GAP.
   const blocks: ReactElement[] = [
-    <View key="home-hero" testID="home-screen" onLayout={statusBar.onHeroLayout} style={{ marginTop: -16, marginHorizontal: -16 }}>
+    <View key="home-hero" testID="home-screen" style={{ marginTop: -16, marginHorizontal: -16 }}>
       <HomeHero
         content={{
           displayName,

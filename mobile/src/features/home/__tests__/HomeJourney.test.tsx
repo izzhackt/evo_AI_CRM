@@ -117,20 +117,18 @@ describe("блоки экрана: шапка за полями экрана, п
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
   });
 
-  it("прокрутили шапку - под значками светлый лист, они цвета темы; вернулись к шапке - снова светлые (QA 30.11.2026)", async () => {
+  it("прокрутили - шапка под строкой состояния, значки цвета темы; вернулись к верху - снова светлые (QA 30.11.2026)", async () => {
     const { setStatusBarStyle } = jest.requireMock("expo-status-bar") as { setStatusBarStyle: jest.Mock };
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("slot-news");
-    // шапка 380 от верха списка: лист заходит на неё на 28 и начинается на 352; значки меняют цвет, когда подложка проявилась наполовину
-    // (верх листа на 47 + 42 = 89 pt от верха экрана: пилюля шага, стоящая на 66 pt выше листа, уже наполовину ушла в строку состояния)
-    await fireEvent(screen.getByTestId("home-screen"), "layout", layout(380));
+    // безопасная зона 47 (рамка теста): подложка проявляется на прокрутке от 8 до 31,5, значки меняют цвет на четверти: 8 + 5,875
     setStatusBarStyle.mockClear();
     const scrollTop = (y: number) => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } });
-    await scrollTop(200);
-    await scrollTop(262); // 262 + 89 < 352: подложка ещё не проявилась наполовину, под значками фото
+    await scrollTop(6);
+    await scrollTop(13); // 13 < 13,875: подложка ещё не проявилась на четверть, под значками фото
     expect(setStatusBarStyle).not.toHaveBeenCalled();
-    await scrollTop(263);
+    await scrollTop(14);
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
     await scrollTop(700);
     await scrollTop(1400);
@@ -139,20 +137,6 @@ describe("блоки экрана: шапка за полями экрана, п
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("light");
     await scrollTop(-40); // «резинка» iPhone у верха: шапка по-прежнему под значками
     expect(setStatusBarStyle).toHaveBeenCalledTimes(2);
-  });
-
-  it("шапка выше (крупный шрифт, перенос): значки темнеют позже, по её настоящей высоте", async () => {
-    const { setStatusBarStyle } = jest.requireMock("expo-status-bar") as { setStatusBarStyle: jest.Mock };
-    const { transport } = fakeTransport(homeHandlers("MY"));
-    await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("slot-news");
-    await fireEvent(screen.getByTestId("home-screen"), "layout", layout(460));
-    setStatusBarStyle.mockClear();
-    const scrollTop = (y: number) => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } });
-    await scrollTop(342);
-    expect(setStatusBarStyle).not.toHaveBeenCalled();
-    await scrollTop(343); // 460 - 28 - 89 = 343
-    expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
   });
 });
 

@@ -30,6 +30,9 @@
 `study-csca-open` (только у студента с выбором «Китай»), `study-tests-all`. «Ещё»: `more-payments` (только `assisted`),
 `more-universities`, `more-professions`, `more-profile`, `more-sign-out`. Выбор раздела по этим строкам собран в подпотоке
 `subflows/open-section.yaml` (`SECTION: english | csca | tests | payments | universities | professions | profile | messages | documents | home`).
+На корне каждого раздела стоит строка возврата «‹ Учёба», «‹ Ещё» или «‹ Главная»: `english-back`, `csca-back`, `tests-back`, `payments-back`,
+`universities-back`, `professions-back`, `profile-back`, `application-back` (у «Университетов» на странице страны это стрелка `path-back`). Раздел,
+открытый с «Главной», подписан «‹ Главная»; ни один из потоков 01-11 эти строки пока не проверяет.
 
 **Прогон 30.11.2026 на ветке нового вида** (head `fd7f42f0f`, iPhone 17 Pro и 17e, iOS 26.5, Maestro 2.12.1, локальный стенд): потоки 01-06, 08-10
 прошли (05 со второго раза: первый запуск оборвался при входе из-за драйвера), потоки 07 и 11 падали по вине самих потоков, не

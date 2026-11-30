@@ -1,6 +1,6 @@
-import { fireEvent, render, within } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { Text } from "react-native";
+import { BackHandler, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { PortalApiProvider } from "@/api/PortalApi";
@@ -73,10 +73,15 @@ describe("панель-капсула: вкладки по уровню (нов�
   });
 
   it("в беседе (с командой и с Эви) панели нет", async () => {
+    // Сначала проверка не пуста: на обычном экране панель по этому же ключу находится (прежняя проверка `queryByRole("tablist")` не находила её нигде).
+    const shown = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+    expect(shown.getByTestId("tab-bar")).toBeTruthy();
+    await shown.unmount();
     for (const path of ["/messages/chat", "/professions/evi"]) {
       mockPathname = path;
       const bar = await renderWith("assisted", <TabBar {...propsAt("messages")} />);
-      expect(bar.queryByRole("tablist")).toBeNull();
+      expect(bar.queryByTestId("tab-bar")).toBeNull();
+      expect(bar.queryByTestId("tab-home")).toBeNull();
       await bar.unmount();
     }
   });
@@ -92,6 +97,23 @@ describe("открытая вкладка: тёмная плашка с подп
     expect(bar.getByTestId("tab-more")).toHaveAccessibleName("Ещё");
     expect(bar.getByTestId("tab-home").props.accessibilityState).toMatchObject({ selected: true });
     expect(bar.getByTestId("tab-icon-home-filled")).toBeTruthy();
+  });
+
+  it("подпись открытой вкладки растёт с крупным шрифтом не больше, чем у прежней панели (1.3), а не вдвое", async () => {
+    const bar = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+    expect(bar.getByTestId("tab-home-label").props.maxFontSizeMultiplier).toBe(1.3);
+  });
+
+  it("раздел, открытый с «Главной» (`from=home`), оставляет горящей «Главную», а не «Ещё»", async () => {
+    mockPathname = "/payments";
+    const fromHome = [...routes.slice(0, 6), { key: "payments-key", name: "payments", params: { from: "home" } }];
+    const bar = await renderWith("assisted", <TabBar {...({ state: { index: 6, routes: fromHome }, navigateToTab: jest.fn(), descriptors: {} } as unknown as BottomTabBarProps)} />);
+    expect(bar.getByTestId("tab-home").props.accessibilityState).toMatchObject({ selected: true });
+    expect(bar.getByTestId("tab-more").props.accessibilityState).toMatchObject({ selected: false });
+    expect(bar.getByTestId("tab-home-label")).toHaveTextContent("Главная");
+    // то же место, из оглавления: «Ещё»
+    const fromMore = await renderWith("assisted", <TabBar {...propsAt("payments")} />);
+    expect(fromMore.getByTestId("tab-more").props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it("разделы «Учёбы» и «Ещё» подсвечивают свою вкладку", async () => {
@@ -161,5 +183,69 @@ describe("узкий телефон (iPhone SE, 320 pt)", () => {
     expect(bar.getByTestId("tab-icon-documents-filled")).toBeTruthy();
     expect(bar.getByTestId("tab-documents")).toHaveAccessibleName("Документы");
     expect(bar.getByTestId("tab-documents").props.accessibilityState).toMatchObject({ selected: true });
+  });
+});
+
+describe("«Назад» Android: обработчик панели подписан один раз", () => {
+  it("перерисовка с новой `navigateToTab` (как у expo-router 58 при каждой смене состояния оболочки) подписку не повторяет; размонтирование её снимает", async () => {
+    const remove = jest.fn();
+    const spy = jest.spyOn(BackHandler, "addEventListener").mockImplementation((() => ({ remove })) as never);
+    try {
+      const view = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+      await act(async () => undefined);
+      expect(spy).toHaveBeenCalledTimes(1);
+      for (let at = 0; at < 3; at += 1) {
+        await view.rerender(
+          <SafeAreaProvider initialMetrics={metrics}>
+            <ThemeProvider>
+              <LangProvider initial="ru">
+                <PortalApiProvider api={apis.assisted}>
+                  <TabBar {...propsAt("more", jest.fn())} />
+                </PortalApiProvider>
+              </LangProvider>
+            </ThemeProvider>
+          </SafeAreaProvider>,
+        );
+        await act(async () => undefined);
+      }
+      expect(spy).toHaveBeenCalledTimes(1);
+      await view.unmount();
+      expect(remove).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("обработчик берёт СВЕЖИЕ `state` и `navigateToTab`: с раздела «Ещё» ведёт в «Ещё» через актуальную функцию, а не через ту, что была при подписке", async () => {
+    let handler: () => boolean = () => false;
+    const spy = jest.spyOn(BackHandler, "addEventListener").mockImplementation(((_event: string, fn: () => boolean) => {
+      handler = fn;
+      return { remove: () => undefined };
+    }) as never);
+    try {
+      const first = jest.fn();
+      const view = await renderWith("assisted", <TabBar {...propsAt("home", first)} />);
+      await act(async () => undefined);
+      expect(handler()).toBe(false); // «Главная»: решает навигатор
+      const second = jest.fn();
+      mockPathname = "/payments";
+      await view.rerender(
+        <SafeAreaProvider initialMetrics={metrics}>
+          <ThemeProvider>
+            <LangProvider initial="ru">
+              <PortalApiProvider api={apis.assisted}>
+                <TabBar {...propsAt("payments", second)} />
+              </PortalApiProvider>
+            </LangProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+      await act(async () => undefined);
+      expect(handler()).toBe(true);
+      expect(second).toHaveBeenCalledWith("more-key");
+      expect(first).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

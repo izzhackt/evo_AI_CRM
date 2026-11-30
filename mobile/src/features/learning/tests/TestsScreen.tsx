@@ -6,6 +6,7 @@ import { View } from "react-native";
 import type { StudentAssessmentKey } from "@web/lib/student-assessment-contract";
 
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { useAssessmentCatalog } from "@/features/learning/tests/queries";
 import { assessmentDateLabel } from "@/features/learning/tests/dates";
 import { Chip } from "@/features/learning/ui";
@@ -31,9 +32,12 @@ export function TestsScreen() {
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="tests-screen">
-        <Text variant="display" accessibilityRole="header" testID="title-tests">
-          {s.title}
-        </Text>
+        <View>
+          <SectionBackRow section="tests" />
+          <Text variant="display" accessibilityRole="header" testID="title-tests">
+            {s.title}
+          </Text>
+        </View>
         {!data ? (
           catalog.status === "error" ? (
             <InlineAlert message={m(loadErrorKey(catalog.error))} retryLabel={m("gate.retry")} onRetry={() => void catalog.refetch()} testID="tests-error" />

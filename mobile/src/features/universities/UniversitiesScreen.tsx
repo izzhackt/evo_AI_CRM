@@ -15,6 +15,7 @@ import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 
 import { FavoritesLink } from "@/features/home/FavoritesLink";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 
 import { CatalogFrame } from "./CatalogFrame";
 import { useEntryRedirect } from "./useEntryRedirect";
@@ -34,11 +35,11 @@ export function UniversitiesScreen() {
   const favorites = useFavoriteState();
   const now = useMemo(() => new Date(), []);
   // Каталог открывается на стране студента; «Все страны» (`?all=1`) и отсутствие страны дают этот экран.
-  const params = useLocalSearchParams<{ all?: string }>();
+  const params = useLocalSearchParams<{ all?: string; from?: string }>();
   const all = params.all === "1";
   const choice = useCountryChoice();
   const ownCountry = universitiesEntryCountry({ query: "", all }, choice.data ?? null);
-  useEntryRedirect(ownCountry);
+  useEntryRedirect(ownCountry, params.from);
   // Сбой чтения выбора не ждёт повторов запроса: сразу общий список.
   if (!all && ((choice.isLoading && !choice.isError && choice.failureCount === 0) || ownCountry !== null)) {
     return (
@@ -51,6 +52,7 @@ export function UniversitiesScreen() {
     <CatalogFrame
       header={
         <View style={{ gap: 4 }}>
+          <SectionBackRow section="universities" />
           <Text variant="title" accessibilityRole="header">
             {strings.title}
           </Text>

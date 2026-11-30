@@ -76,6 +76,24 @@ function transport(extra: Record<string, unknown> = {}) {
 }
 
 describe("Университеты", () => {
+  it("корень каталога: строка «‹ Ещё» над заголовком ведёт в «Ещё»; стрелка пути на экране страны (первом в стеке) уходит туда же, а не «назад» по истории (`shell/sections.ts`)", async () => {
+    (router.navigate as jest.Mock).mockClear();
+    (router.back as jest.Mock).mockClear();
+    const { transport: t } = transport();
+    await renderPortal(<UniversitiesScreen />, testApi(t));
+    const back = await screen.findByTestId("universities-back");
+    expect(back).toHaveAccessibleName("Назад: Ещё");
+    await fireEvent.press(back);
+    expect(router.navigate).toHaveBeenCalledWith("/more");
+    mockParams.current = { code: "cn" };
+    await renderPortal(<CountryScreen />, testApi(transport().transport));
+    const arrow = await screen.findByTestId("path-back");
+    expect(arrow).toHaveAccessibleName("Назад: Ещё");
+    await fireEvent.press(arrow);
+    expect(router.navigate).toHaveBeenLastCalledWith("/more");
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it("шесть стран; поиск по названию показывает вузы и «ничего не нашлось»", async () => {
     const { transport: t } = transport();
     await renderPortal(<UniversitiesScreen />, testApi(t));

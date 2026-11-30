@@ -8,6 +8,7 @@ import { PixelRatio, Pressable, View, useWindowDimensions } from "react-native";
 
 import { getConfig } from "@/config";
 import { useLang } from "@/i18n/LangProvider";
+import { useSectionBack } from "@/shell/useSectionBack";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { MIN_TARGET } from "@/ui/CardParts";
@@ -210,17 +211,20 @@ export type Crumb = Readonly<{ label: string; href: string | null }>;
 /**
  * Строка пути (веб: Breadcrumbs в Places.tsx): назад и ссылки «Университеты › Страна › Город › Вуз». Предки нажимаются
  * (цель 44), текущая страница - обычный текст. Первое звено «Университеты» ведёт на список стран и ставится само.
+ * Стрелка на экране-входе раздела (первый в стеке или открытый с «Главной») уходит из раздела туда, откуда его открыли («Ещё» или
+ * «Главная»: `useSectionBack`, то же место, что у «Назад» Android); глубже в стеке она возвращает на шаг назад.
  */
 export function PathRow({ crumbs, strings }: { crumbs: readonly Crumb[]; strings: UniversityStrings }) {
   const { tokens } = useTheme();
   const { m } = useLang();
+  const leave = useSectionBack("universities");
   const all: readonly Crumb[] = [{ label: strings.title, href: ALL_COUNTRIES_ROUTE }, ...crumbs];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", marginLeft: -8 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={m("uni.back")}
-        onPress={() => (router.canGoBack() ? router.back() : open(ALL_COUNTRIES_ROUTE))}
+        accessibilityLabel={leave?.accessibilityLabel ?? m("uni.back")}
+        onPress={() => (leave ? leave.onPress() : router.canGoBack() ? router.back() : open(ALL_COUNTRIES_ROUTE))}
         style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}
         testID="path-back"
       >

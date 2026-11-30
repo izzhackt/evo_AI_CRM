@@ -13,7 +13,8 @@ import type { LearningLessonSummary, LearningModule } from "@web/lib/portal/lear
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
-import { BackRow, PrimaryButton, StatusChip } from "@/features/hub/controls";
+import { PrimaryButton, StatusChip } from "@/features/hub/controls";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { HubCard, HubTitle, ListRow, ProgressLine, RowLine, font } from "@/features/hub/parts";
 import { LESSON_COVERS } from "@/features/learning/english/covers";
 import { LessonTileCover } from "@/features/learning/english/LessonCover";
@@ -176,13 +177,12 @@ export function EnglishScreen() {
       .finally(() => setPulling(false));
   };
   const list = modules.data;
-  const study = m("shell.tabStudy");
   return (
     <Screen topInset={false} tabBar onRefresh={refresh} refreshing={pulling}>
       <View style={{ gap: 16 }} testID="english-screen">
         <View>
-          {/* Назад - всегда к оглавлению «Учёба» (вкладка раздела), а не по стеку: подпись обещает именно его. */}
-          <BackRow label={study} accessibilityLabel={`${m("learn.back")}: ${study}`} onPress={() => router.navigate("/study")} testID="english-back" />
+          {/* Назад - к месту, откуда раздел открыли («Учёба» или «Главная»), а не по стеку: подпись обещает именно его. */}
+          <SectionBackRow section="english" />
           <HubTitle testID="title-english">{e.title}</HubTitle>
         </View>
         {!list ? (

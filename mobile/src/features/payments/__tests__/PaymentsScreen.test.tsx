@@ -172,6 +172,15 @@ describe("Оплата: страница как на сайте (#1452)", () => 
     expect(screen.getByTestId("payment-0-next")).toHaveTextContent("Следующий шаг: Оплатить остаток");
   });
 
+  it("корень раздела: строка «‹ Ещё» над заголовком ведёт в «Ещё» (то же место, что «Назад» Android; `shell/sections.ts`)", async () => {
+    const { transport } = center();
+    await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
+    const back = await screen.findByTestId("payments-back");
+    expect(back).toHaveAccessibleName("Назад: Ещё");
+    await fireEvent.press(back);
+    expect(navigate).toHaveBeenCalledWith("/more");
+  });
+
   it("«Возвращено» появляется, только когда есть возврат; возврат в таблице со знаком минус", async () => {
     const refund = paymentEntryRow({ kind: "refund", status: "accepted", entry_id: ENTRY_ID(31), amount_minor: 1000, on_date: "2026-10-20", file_kind: null, file_id: null, filename: null });
     const { transport } = center({ dues: [paymentDueRow({ paid_minor: 6000, refunded_minor: 1000, outstanding_minor: 5000, entries: [refund] })] });

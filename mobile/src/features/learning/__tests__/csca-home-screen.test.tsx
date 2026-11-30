@@ -52,6 +52,14 @@ beforeEach(() => {
 });
 
 describe("вкладки: как на вебе", () => {
+  it("корень раздела: строка «‹ Учёба» над заголовком ведёт в «Учёбу» (то же место, что «Назад» Android; `shell/sections.ts`)", async () => {
+    await open();
+    const back = await screen.findByTestId("csca-back");
+    expect(back).toHaveAccessibleName("Назад: Учёба");
+    await fireEvent.press(back);
+    expect(router.navigate).toHaveBeenCalledWith("/study");
+  });
+
   it("без параметра открыта «Об экзамене», выбор вкладки не запоминается", async () => {
     await open();
     expect(await screen.findByTestId("csca-overview")).toBeTruthy();

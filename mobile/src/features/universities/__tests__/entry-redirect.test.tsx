@@ -12,8 +12,8 @@ jest.mock("expo-router", () => ({
   router: { replace: jest.fn(), dismissTo: jest.fn() },
 }));
 
-function Probe({ country }: { country: string | null }) {
-  useEntryRedirect(country);
+function Probe({ country, from }: { country: string | null; from?: string }) {
+  useEntryRedirect(country, from);
   return null;
 }
 
@@ -43,4 +43,14 @@ it("другая страна в стеке не считается: replace; б
   await render(<Probe country={null} />);
   expect(router.replace).toHaveBeenCalledTimes(1);
   expect(router.dismissTo).not.toHaveBeenCalled();
+});
+
+it("каталог открыт с «Главной» (`from=home`): метка переходит на экран страны, он и есть вход в раздел (`shell/sections.ts`)", async () => {
+  stack.routes = [{ name: "index" }];
+  await render(<Probe country="MY" from="home" />);
+  expect(router.replace).toHaveBeenCalledWith("/universities/country/my?from=home");
+  // чужие значения метки не переносятся
+  (router.replace as jest.Mock).mockClear();
+  await render(<Probe country="MY" from="chats" />);
+  expect(router.replace).toHaveBeenCalledWith("/universities/country/my");
 });

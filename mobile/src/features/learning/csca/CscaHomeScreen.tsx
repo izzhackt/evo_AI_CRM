@@ -12,6 +12,7 @@ import { Linking, View } from "react-native";
 import { CSCA_OVERVIEW } from "@web/lib/portal/csca-overview";
 
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { LessonsView } from "@/features/learning/csca/LessonsView";
 import { OverviewSection } from "@/features/learning/csca/OverviewSection";
 import { SessionPicker } from "@/features/learning/csca/SessionPicker";
@@ -105,13 +106,16 @@ export function CscaHomeScreen() {
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing} scrollRef={scroller}>
       <View style={{ gap: 16 }} testID="csca-screen" onLayout={(event) => (offsets.current.root = event.nativeEvent.layout.y)}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 14, rowGap: 4 }}>
-          <Text variant="display" accessibilityRole="header" testID="title-csca">
-            {CSCA_OVERVIEW.exam.short}
-          </Text>
-          <Text variant="secondary" tone="text2" accessibilityLanguage="en">
-            {CSCA_OVERVIEW.exam.nameEn}
-          </Text>
+        <View>
+          <SectionBackRow section="csca" />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 14, rowGap: 4 }}>
+            <Text variant="display" accessibilityRole="header" testID="title-csca">
+              {CSCA_OVERVIEW.exam.short}
+            </Text>
+            <Text variant="secondary" tone="text2" accessibilityLanguage="en">
+              {CSCA_OVERVIEW.exam.nameEn}
+            </Text>
+          </View>
         </View>
         <Segmented
           value={tab}

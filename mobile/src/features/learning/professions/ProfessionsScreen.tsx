@@ -12,6 +12,7 @@ import { ORVIS_SCALE_IDS, type OrvisScaleId, type ProfessionCardSummary } from "
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { useEviEntry } from "@/features/learning/evi/hooks";
 import { useOpenEvi } from "@/features/learning/evi/navigation";
 import { readProfessionCards } from "@/features/learning/professions/api";
@@ -64,9 +65,12 @@ export function ProfessionsScreen() {
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="professions-screen">
-        <Text variant="display" accessibilityRole="header" testID="title-professions">
-          {p.title}
-        </Text>
+        <View>
+          <SectionBackRow section="professions" />
+          <Text variant="display" accessibilityRole="header" testID="title-professions">
+            {p.title}
+          </Text>
+        </View>
         {entry.shown ? <EviHero strings={p} onOpen={openEvi} /> : <TestHero strings={p} state={testState} onOpen={openTest} />}
 
         {matches.length > 0 ? (

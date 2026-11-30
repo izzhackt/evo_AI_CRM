@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { BackHandler, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,7 +10,7 @@ import { usePortalApi } from "@/api/PortalApi";
 import { useLang } from "@/i18n/LangProvider";
 import { BADGE_MAX_FONT_SCALE, BADGE_MIN_SIZE } from "@/shell/badge";
 import { inboxStackOf, inboxToListActions } from "@/shell/inbox-stack";
-import { hubBackTarget, tabIdsFor, tabOfPath, type TabId } from "@/shell/sections";
+import { activeTabOf, hubBackTarget, tabIdsFor, type TabId } from "@/shell/sections";
 import { TabIcon } from "@/shell/tab-icons";
 import { TAB_BAR_HEIGHT, tabBarBottom, tabBarShown } from "@/shell/tab-bar-rules";
 import { hasUnsentChat } from "@/shell/unsent-chat";
@@ -19,10 +19,14 @@ import { Text } from "@/ui/Text";
 
 export { TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
 
+/** Подпись открытой вкладки растёт с крупным шрифтом системы не больше, чем подписи прежней панели (`variant="tab"`: 1.3): плашка узкая. */
+const TAB_LABEL_MAX_FONT_SCALE = 1.3;
+
 /**
  * Нижняя панель-капсула (новый вид приложения, 30.11.2026): плавающая белая капсула с рамкой и объёмным низом, у открытой вкладки
  * тёмная плашка «залитый значок + подпись», у остальных только значок (подпись - в `accessibilityLabel`). Разделы «Учёбы» и «Ещё»
- * подсвечивают свою вкладку (`tabOfPath`). Значок с числом новых - у «Чатов» (то же число, что было у «Входящих»).
+ * подсвечивают свою вкладку, а раздел, открытый с «Главной», оставляет горящей «Главную» (`activeTabOf`). Значок с числом новых - у
+ * «Чатов» (то же число, что было у «Входящих»).
  */
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const { tokens, scheme } = useTheme();
@@ -35,20 +39,40 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
   // Узкий телефон (iPhone SE, 320 pt): пяти вкладкам и подписи не хватает места, подпись обрезалась бы до «До…». Там у открытой
   // вкладки только залитый значок на тёмной плашке; имя вкладки по-прежнему в `accessibilityLabel`.
   const compact = useWindowDimensions().width < 360;
-  // «Назад» Android с корня раздела «Учёбы» или «Ещё» - в оглавление вкладки (оттуда раздел и открывают), а не на «Главную». Обработчики
-  // экранов (лист, панель эмодзи, Эви из «Чатов») подписаны позже и срабатывают раньше этого.
+  // «Назад» Android с экрана-входа раздела уходит из раздела: в оглавление вкладки («Учёба», «Ещё»), откуда раздел открыли, или на
+  // «Главную», если открыли с неё (`hubBackTarget`). Android опрашивает подписчиков с последнего и берёт первого, кто ответил `true`, а
+  // порядок нужен такой: контейнер навигации (его `goBack` уводит вкладки на «Главную»), затем панель, затем экраны (защита выхода из
+  // теста, панель эмодзи, Эви из «Чатов»: они подписываются при фокусе, позже). Поэтому обработчик ставится ОДИН раз и после первой
+  // отрисовки: контейнер подписывает свой `goBack` в эффекте, а эффекты детей идут раньше эффектов родителей, и прямая подписка в
+  // эффекте панели встала бы РАНЬШЕ контейнера, то есть опрашивалась бы после него. Раньше панель подписывалась заново при каждой
+  // перерисовке (`navigateToTab` в expo-router 58 каждый раз новая функция): порядок «контейнер, панель» получался случайно, а
+  // обработчик панели обгонял экранные (проверка код-ревью #1633). Свежие `state` и `navigateToTab` обработчик берёт из `ref`.
+  const latest = useRef({ state, navigateToTab });
   useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      const target = hubBackTarget(state.routes, state.index);
-      if (!target) return false;
-      navigateToTab(target);
-      return true;
+    latest.current = { state, navigateToTab };
+  });
+  useEffect(() => {
+    let subscription: { remove: () => void } | null = null;
+    let cancelled = false;
+    // Продолжение промиса идёт после всех эффектов первой отрисовки (и эффекта контейнера), но раньше любого нажатия.
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        const live = latest.current;
+        const target = hubBackTarget(live.state.routes, live.state.index);
+        if (!target) return false;
+        live.navigateToTab(target);
+        return true;
+      });
     });
-    return () => sub.remove();
-  }, [state, navigateToTab]);
+    return () => {
+      cancelled = true;
+      subscription?.remove();
+    };
+  }, []);
   // В беседе (с командой и с Эви) панели нет: поле ввода и клавиатура получают весь низ экрана.
   if (!tabBarShown(tier, pathname)) return null;
-  const active = tabOfPath(pathname);
+  const active = activeTabOf(state.routes, state.index);
   const current = state.routes[state.index]?.name;
   const label: Record<TabId, string> = {
     home: shell["nav.home"],
@@ -150,7 +174,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
               </View>
               {/* Подпись - только у открытой вкладки. Длинные (KY) ужимаются, а не обрезаются многоточием. */}
               {focused && !compact ? (
-                <Text bold style={{ color: tokens.surface, fontSize: 15, lineHeight: 20, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} testID={`tab-${id}-label`}>
+                <Text bold maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE} style={{ color: tokens.surface, fontSize: 15, lineHeight: 20, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} testID={`tab-${id}-label`}>
                   {label[id]}
                 </Text>
               ) : null}

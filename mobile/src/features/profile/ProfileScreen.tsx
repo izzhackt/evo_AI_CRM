@@ -6,7 +6,6 @@
 // Телефон не меняется: на вебе такой строки нет (меняет куратор), поэтому и здесь только чтение имени и почты.
 import { useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { router } from "expo-router";
 import { KeyRound, Languages, LifeBuoy, ListChecks, LogOut, ShieldCheck, SunMoon } from "lucide-react-native";
 import { useCallback, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -16,7 +15,7 @@ import { usePortalApi } from "@/api/PortalApi";
 import { useCountryChoice, useOverview } from "@/api/queries";
 import { stageLabel } from "@/domain/presentation";
 import { ConsultationCard } from "@/features/consultation/ConsultationCard";
-import { BackRow } from "@/features/hub/controls";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { nameInitial } from "@/features/hub/MoreScreen";
 import { HubCard, HubTitle, ListRow, RowLine } from "@/features/hub/parts";
 import { go, WRITE_EVO_ROUTE } from "@/features/portal/navigation";
@@ -149,7 +148,6 @@ export function ProfileScreen() {
     if (!(await openExternal(url))) setLinkFailed(true);
   };
 
-  const more = m("shell.tabMore");
   const data = (
     <>
       <HubCard style={{ overflow: "hidden" }}>
@@ -268,7 +266,7 @@ export function ProfileScreen() {
     <Screen topInset={false} tabBar onRefresh={() => void refresh()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="profile-screen">
         <View style={{ marginBottom: -10 }}>
-          <BackRow label={more} accessibilityLabel={`${m("learn.back")}: ${more}`} onPress={() => router.navigate("/more")} testID="profile-back" />
+          <SectionBackRow section="profile" />
         </View>
         <HubTitle>{web.title}</HubTitle>
         <Identity name={name} chips={chips} />

@@ -104,6 +104,13 @@ describe("«Перед началом» (G54)", () => {
     expect(flat(screen.getByTestId("lesson-hero", hidden)).height).toBe(132);
   });
 
+  it("фото темы вписано в рамку явными 100% по ширине и высоте (ревью #1633, S6): с одним `absoluteFill` изображение React Native рисовалось натуральным размером от левого верха и показывало размытый кусок", async () => {
+    await open();
+    const photo = screen.getByTestId("lesson-hero-photo", hidden);
+    expect(flat(photo)).toMatchObject({ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" });
+    expect(photo.props.resizeMode).toBe("cover");
+  });
+
   it("широкий экран (планшет): фото 180 pt", async () => {
     setWindow(700);
     await open();

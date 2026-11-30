@@ -229,6 +229,13 @@ describe("плитки уроков (G52)", () => {
     expect(within(screen.getByTestId("english-lesson-en-m1-l04")).queryByText(/Верно/)).toBeNull();
   });
 
+
+  it("фото плитки вписано в рамку явными 100% по ширине и высоте (ревью #1633, S6): с одним `absoluteFill` изображение React Native рисовалось натуральным размером от левого верха", async () => {
+    await open({});
+    const photo = within(screen.getByTestId("english-lesson-en-m1-l01")).getByTestId("lesson-cover-photo", hidden);
+    expect(flat(photo)).toMatchObject({ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" });
+    expect(photo.props.resizeMode).toBe("cover");
+  });
   it("название до трёх строк 14,5 pt (в две длинное резалось «…»), «Урок N» и серая строка 12,5 pt вторым цветом", async () => {
     await open({});
     const first = within(screen.getByTestId("english-lesson-en-m1-l01"));

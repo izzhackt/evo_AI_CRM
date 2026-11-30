@@ -104,7 +104,8 @@ export function NavCard({ label, onPress, testID, children }: { label: string; o
 }
 
 /** Строка списка внутри карточки: значок, название, значение справа и шеврон; линия-разделитель рисует `RowLine`. */
-export function ListRow({ icon, title, value = null, label, onPress, inset = 16, testID }: { icon: LucideIcon; title: string; value?: string | null; label?: string; onPress: () => void; inset?: number; testID?: string }) {
+/** `chevron={false}` - действие на месте («Выйти»), а не переход: стрелки нет. */
+export function ListRow({ icon, title, value = null, label, onPress, inset = 16, chevron = true, testID }: { icon: LucideIcon; title: string; value?: string | null; label?: string; onPress: () => void; inset?: number; chevron?: boolean; testID?: string }) {
   const { tokens } = useTheme();
   return (
     <Pressable
@@ -127,7 +128,7 @@ export function ListRow({ icon, title, value = null, label, onPress, inset = 16,
           </Text>
         ) : null}
       </View>
-      <Chevron />
+      {chevron ? <Chevron /> : null}
     </Pressable>
   );
 }

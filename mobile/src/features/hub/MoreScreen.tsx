@@ -1,8 +1,10 @@
 // Вкладка «Ещё» (новый вид приложения, 30.11.2026): разделы, что были в меню ☰. Карточка профиля (имя, страна и набор, как в шапке
 // «Главной»), «Оплата» со следующим платежом (только у сопровождаемого: ту же сумму и срок показывает «Как оплатить») и группа
-// «Выбор»: университеты (сколько в избранном) и профессии («Подбор с Эви», где Эви доступна). Выход, язык и тема - в «Профиле».
+// «Выбор»: университеты (сколько в избранном) и профессии («Подбор с Эви», где Эви доступна). Внизу «Выйти» (#1360: выход есть в меню,
+// а не только в «Профиле»), рядом с заголовком кнопка темы (решение 02.10: смена темы одним нажатием). Язык и три варианта темы - в «Профиле».
 import { router } from "expo-router";
-import { BriefcaseBusiness, Landmark, Wallet } from "lucide-react-native";
+import { BriefcaseBusiness, Landmark, LogOut, Wallet } from "lucide-react-native";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { selectStudentJourney } from "@web/lib/portal/student-journey";
@@ -16,9 +18,11 @@ import { Chevron, HubCard, HubTitle, IconTile, ListRow, NavCard, RowLine, Sectio
 import { usePortalRefresh } from "@/features/hub/use-portal-refresh";
 import { useEviEntry } from "@/features/learning/evi/hooks";
 import { useLang } from "@/i18n/LangProvider";
+import { useSession } from "@/session/SessionProvider";
 import { useOpenSection } from "@/shell/open-section";
 import { isAllowed } from "@/shell/sections";
 import { useTheme } from "@/theme/ThemeProvider";
+import { ThemeToggle } from "@/theme/ThemeToggle";
 import { EnterItem } from "@/ui/motion";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
@@ -109,16 +113,51 @@ function ChoiceGroup() {
   );
 }
 
+/** «Выйти» внизу «Ещё», как было в меню ☰ (#1360). Пока выход идёт, строка говорит «Выходим…» и второе нажатие ничего не делает. */
+function SignOutRow() {
+  const { shell, m } = useLang();
+  const { signOut } = useSession();
+  const [busy, setBusy] = useState(false);
+  return (
+    <HubCard style={{ overflow: "hidden" }}>
+      <ListRow
+        icon={LogOut}
+        title={busy ? m("profile.signingOut") : shell.logout}
+        chevron={false}
+        onPress={() => {
+          if (busy) return;
+          setBusy(true);
+          void signOut().finally(() => setBusy(false));
+        }}
+        testID="more-sign-out"
+      />
+    </HubCard>
+  );
+}
+
+/** Кнопка темы в белом круге, как колокольчик у заголовка «Документов». */
+function ThemeButton() {
+  const { tokens, scheme } = useTheme();
+  return (
+    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tokens.surface, alignItems: "center", justifyContent: "center", boxShadow: scheme === "light" ? tokens.shadowCard : undefined }}>
+      <ThemeToggle />
+    </View>
+  );
+}
+
 export function MoreScreen() {
   const { m } = useLang();
   const { tier } = usePortalApi();
   useRefetchOnFocus();
   const { refreshing, refresh } = usePortalRefresh();
-  const blocks = [<ProfileCard key="profile" />, ...(isAllowed("payments", tier) ? [<PaymentsCard key="payments" />] : []), <ChoiceGroup key="choice" />];
+  const blocks = [<ProfileCard key="profile" />, ...(isAllowed("payments", tier) ? [<PaymentsCard key="payments" />] : []), <ChoiceGroup key="choice" />, <SignOutRow key="sign-out" />];
   return (
     <Screen topInset={false} tabBar onRefresh={refresh} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="more-screen">
-        <HubTitle testID="title-more">{m("shell.tabMore")}</HubTitle>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <HubTitle testID="title-more">{m("shell.tabMore")}</HubTitle>
+          <ThemeButton />
+        </View>
         {blocks.map((block, index) => (
           <EnterItem key={block.key} index={index}>
             {block}

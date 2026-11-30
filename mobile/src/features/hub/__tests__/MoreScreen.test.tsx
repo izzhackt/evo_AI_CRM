@@ -12,6 +12,8 @@ import { renderPortal, testApi } from "@/test-fixtures/render";
 import { paymentCenterRow, paymentDueRow } from "@/test-fixtures/rpc-rows";
 import { fakeTransport } from "@/test-fixtures/universities";
 
+let mockSignOut: jest.Mock = jest.fn(async () => undefined);
+jest.mock("@/session/SessionProvider", () => ({ useSession: () => ({ signOut: (...args: unknown[]) => mockSignOut(...args) }) }));
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
   router: { navigate: jest.fn() },
@@ -59,12 +61,14 @@ async function open(extra: Record<string, unknown> = {}, tier: "assisted" | "app
 }
 
 describe("оглавление «Ещё»", () => {
-  it("крупный заголовок «Ещё»; выхода, языка и темы здесь нет (они в «Профиле»)", async () => {
+  it("крупный заголовок «Ещё»; язык и три варианта темы - в «Профиле», здесь только кнопка темы и «Выйти»", async () => {
     await open();
     expect(screen.getByTestId("title-more")).toHaveTextContent("Ещё");
     expect(flat(screen.getByTestId("title-more"))).toMatchObject({ fontSize: 30, fontFamily: "GolosText-Bold" });
-    expect(screen.queryByText("Выйти")).toBeNull();
+    // Кнопка «Выйти» «Профиля» (`sign-out`) здесь не повторяется: в «Ещё» своя строка `more-sign-out`.
     expect(screen.queryByTestId("sign-out")).toBeNull();
+    expect(screen.getByTestId("more-sign-out")).toBeTruthy();
+    expect(screen.getByTestId("theme-toggle")).toBeTruthy();
   });
 
   it("профиль: круг 58 цветом текста с белой буквой имени, имя и «Китай · набор на …» как в шапке «Главной»; ведёт в «Профиль»", async () => {
@@ -163,5 +167,31 @@ describe("«Выбор»", () => {
     await open({}, "assisted", "ky");
     expect(screen.getByTestId("title-more")).toHaveTextContent("Дагы");
     expect(await screen.findByText("Тандалмаларда: 2")).toBeTruthy();
+  });
+});
+
+describe("«Выйти» и тема в «Ещё» (#1360, решение 02.10)", () => {
+  it("«Выйти» - последняя строка, без стрелки; нажатие выходит, пока выход идёт - «Выходим…» и второе нажатие ничего не делает", async () => {
+    let finish: () => void = () => undefined;
+    mockSignOut = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    await open();
+    const row = screen.getByTestId("more-sign-out");
+    expect(row).toHaveAccessibleName("Выйти");
+    await fireEvent.press(row);
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("more-sign-out")).toHaveAccessibleName("Выходим…");
+    await fireEvent.press(screen.getByTestId("more-sign-out"));
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(screen.getByTestId("more-sign-out")).toHaveAccessibleName("Выйти");
+  });
+
+  it("у заголовка кнопка темы: одно нажатие - тёмная тема, без захода в «Профиль»", async () => {
+    await open();
+    const toggle = screen.getByTestId("theme-toggle");
+    expect(toggle).toHaveAccessibleName("Тёмная тема");
+    expect(toggle.props.accessibilityState).toMatchObject({ checked: false });
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId("theme-toggle").props.accessibilityState).toMatchObject({ checked: true });
   });
 });

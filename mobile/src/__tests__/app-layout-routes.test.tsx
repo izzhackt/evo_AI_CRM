@@ -40,8 +40,6 @@ jest.mock("@/api/PortalPoll", () => ({
 }));
 jest.mock("@/features/universities/IndexWarmup", () => ({ UniversityIndexWarmup: () => null }));
 jest.mock("@/features/learning/csca/useCscaAccess", () => ({ useCscaAccess: () => ({ available: false }) }));
-jest.mock("@/shell/ChatFab", () => ({ ChatFab: () => null }));
-jest.mock("@/shell/MenuSheet", () => ({ MenuSheet: () => null }));
 
 const PROGRAM_A = uuidN(1, "bbbbbbbb");
 const PROGRAM_B = uuidN(2, "bbbbbbbb");
@@ -72,6 +70,9 @@ const marker = (name: string) => function Marker() {
 
 /** Экраны кабинета вне меню ☰: путь для проверки и файлы маршрута (у `preparations` свой стек, он настоящий). */
 const HIDDEN: Record<string, { url: string; files: Record<string, ComponentType> }> = {
+  // Оглавления вкладок «Учёба» и «Ещё» (новый вид, 30.11.2026): не разделы меню, а свои экраны панели.
+  study: { url: "/study", files: { "(app)/study": marker("study") } },
+  more: { url: "/more", files: { "(app)/more": marker("more") } },
   application: { url: "/application", files: { "(app)/application": marker("application") } },
   preparations: {
     url: `/preparations/${PROGRAM_A}`,
@@ -163,15 +164,17 @@ describe("каждый экран кабинета объявлен в обол�
     expect(screen.queryByTestId(`route-${name}`)).toBeTruthy();
   });
 
-  it("панель вкладок рисует три вкладки и ничего для скрытых экранов; на скрытом экране панель цела", async () => {
+  it("панель-капсула: пять вкладок; на экранах вне панели она цела, а «Учёба» и «Ещё» горят на своих оглавлениях", async () => {
     await mount("/home");
-    for (const id of ["home", "documents", "messages"]) expect(screen.getByTestId(`tab-${id}`)).toBeTruthy();
+    for (const id of ["home", "documents", "messages", "study", "more"]) expect(screen.getByTestId(`tab-${id}`)).toBeTruthy();
+    // открытая вкладка на каждом экране вне меню: оглавления - свои, заявка и требования программы - «Ещё»
+    const expected: Record<string, string> = { study: "study", more: "more", application: "more", preparations: "more" };
     for (const [name, entry] of Object.entries(HIDDEN)) {
       await go(entry.url);
-      expect(screen.queryByTestId(`tab-${name}`)).toBeNull();
       expect(screen.getByTestId("tab-home")).toBeTruthy();
-      // ни одна из трёх вкладок не выглядит выбранной на скрытом экране
-      for (const id of ["home", "documents", "messages"]) expect(screen.getByTestId(`tab-${id}`).props.accessibilityState).toMatchObject({ selected: false });
+      for (const id of ["home", "documents", "messages", "study", "more"]) {
+        expect({ name, id, selected: screen.getByTestId(`tab-${id}`).props.accessibilityState.selected }).toEqual({ name, id, selected: id === expected[name] });
+      }
     }
   });
 });

@@ -21,8 +21,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useForegroundUpdateCheck } from "@/features/app/update-check";
 import { useLang } from "@/i18n/LangProvider";
-import { useSession } from "@/session/SessionProvider";
-import { TOP_BAR_HEIGHT } from "@/shell/top-bar-metrics";
 import { reportUpdatePromptVisible } from "@/shell/update-prompt-visibility";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
@@ -46,7 +44,6 @@ function UpdatePromptCard() {
   const { tokens, scheme } = useTheme();
   const { m } = useLang();
   const insets = useSafeAreaInsets();
-  const { state } = useSession();
   // Хук читает состояние нативного модуля; при выключенных обновлениях он возвращает пустое состояние.
   const { isUpdatePending, isDownloading, isRestarting } = Updates.useUpdates();
   useForegroundUpdateCheck();
@@ -92,7 +89,8 @@ function UpdatePromptCard() {
 
   // Верхняя полоса есть у всего кабинета (`header` его вкладок), и только у него: под ней карточка не закрывает ☰, кнопку темы и
   // то, что появится справа; на экранах без полосы (вход, анкета, шлюз) она у верха безопасной зоны.
-  const top = insets.top + (state.kind === "active" ? TOP_BAR_HEIGHT : 0) + 8;
+  // Верхней полосы с ☰ больше нет (новый вид, 30.11.2026): карточка стоит сразу под безопасной зоной.
+  const top = insets.top + 8;
 
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top, paddingHorizontal: 16 }} testID="update-prompt-host">

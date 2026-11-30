@@ -32,8 +32,6 @@ jest.mock("@/api/PortalPoll", () => ({
 }));
 jest.mock("@/features/universities/IndexWarmup", () => ({ UniversityIndexWarmup: () => null }));
 jest.mock("@/features/learning/csca/useCscaAccess", () => ({ useCscaAccess: () => ({ available: false }) }));
-jest.mock("@/shell/ChatFab", () => ({ ChatFab: () => null }));
-jest.mock("@/shell/MenuSheet", () => ({ MenuSheet: () => null }));
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 function Wrapper({ children }: { children: ReactNode }) {
@@ -135,10 +133,10 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe("карточка сбоя опроса в раскладке кабинета (QA#2, D4)", () => {
-  it("сбой опроса: верхняя полоса, затем карточка, затем вкладки; карточка не вложена в экран и стоит в той же колонке", async () => {
+  it("сбой опроса: безопасная зона сверху, затем карточка, затем вкладки; карточка не вложена в экран и стоит в той же колонке", async () => {
     mockPoll.failed = true;
     await mount();
-    const bar = pathTo("topbar-row");
+    const bar = pathTo("safe-top");
     const card = pathTo("poll-failure-anchor");
     const screenContent = pathTo("top-control");
     expect(bar && card && screenContent).toBeTruthy();
@@ -170,21 +168,21 @@ describe("карточка сбоя опроса в раскладке каби�
     expect(onTopControl).toHaveBeenCalledTimes(1);
   });
 
-  it("карточка обновления приложения на виду: карточки сбоя нет, верх экрана сразу под полосой; убрали («Позже») - карточка сбоя снова в потоке", async () => {
+  it("карточка обновления приложения на виду: карточки сбоя нет, верх экрана сразу под безопасной зоной; убрали («Позже») - карточка сбоя снова в потоке", async () => {
     mockPoll.failed = true;
     await mount();
     expect(screen.queryByTestId("poll-failure")).not.toBeNull();
     await act(async () => reportUpdatePromptVisible(true));
     expect(screen.queryByTestId("poll-failure")).toBeNull();
-    expect(precedes(pathTo("topbar-row")!, pathTo("top-control")!)).toBe(true);
+    expect(precedes(pathTo("safe-top")!, pathTo("top-control")!)).toBe(true);
     await act(async () => reportUpdatePromptVisible(false));
-    expect(precedes(pathTo("topbar-row")!, pathTo("poll-failure-anchor")!)).toBe(true);
+    expect(precedes(pathTo("safe-top")!, pathTo("poll-failure-anchor")!)).toBe(true);
     expect(precedes(pathTo("poll-failure-anchor")!, pathTo("top-control")!)).toBe(true);
   });
 
-  it("опрос в порядке: карточки нет, экран сразу под верхней полосой", async () => {
+  it("опрос в порядке: карточки нет, экран сразу под безопасной зоной (верхней полосы с ☰ больше нет)", async () => {
     await mount();
     expect(screen.queryByTestId("poll-failure-anchor")).toBeNull();
-    expect(precedes(pathTo("topbar-row")!, pathTo("top-control")!)).toBe(true);
+    expect(precedes(pathTo("safe-top")!, pathTo("top-control")!)).toBe(true);
   });
 });

@@ -86,12 +86,12 @@ describe("карточка «Не удалось обновить уведомл
     it("после раскладки карточка сообщает высоту; ушла - сообщает 0", async () => {
       mockFailed = true;
       const view = await render(withChrome());
-      expect(chrome()).toBe("99"); // 47 + 52, раскладки ещё не было
+      expect(chrome()).toBe("47"); // только безопасная зона: верхней полосы нет, раскладки ещё не было
       await fireEvent(screen.getByTestId("poll-failure-anchor"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 60 } } });
-      expect(chrome()).toBe("159");
+      expect(chrome()).toBe("107");
       await act(async () => reportUpdatePromptVisible(true)); // уступила карточке обновления
       expect(screen.queryByTestId("poll-failure")).toBeNull();
-      expect(chrome()).toBe("99");
+      expect(chrome()).toBe("47"); // карточка ушла: только безопасная зона
       await view.unmount();
     });
 
@@ -105,7 +105,7 @@ describe("карточка «Не удалось обновить уведомл
           <Chrome />
         </SafeAreaProvider>,
       );
-      expect(probe.getByTestId("chrome")).toHaveTextContent("99");
+      expect(probe.getByTestId("chrome")).toHaveTextContent("47");
     });
   });
 

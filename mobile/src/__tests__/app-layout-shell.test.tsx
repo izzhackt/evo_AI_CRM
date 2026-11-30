@@ -23,10 +23,7 @@ jest.mock("@/api/PortalPoll", () => ({
 }));
 jest.mock("@/features/universities/IndexWarmup", () => ({ UniversityIndexWarmup: () => null }));
 jest.mock("@/features/learning/csca/useCscaAccess", () => ({ useCscaAccess: () => ({ available: false }) }));
-jest.mock("@/shell/ChatFab", () => ({ ChatFab: () => null }));
-jest.mock("@/shell/MenuSheet", () => ({ MenuSheet: () => null }));
 jest.mock("@/shell/TabBar", () => ({ TabBar: () => null }));
-jest.mock("@/shell/TopBar", () => ({ TopBar: () => null }));
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const active = {

@@ -45,8 +45,6 @@ jest.mock("@/api/PortalPoll", () => ({
 }));
 jest.mock("@/features/universities/IndexWarmup", () => ({ UniversityIndexWarmup: () => null }));
 jest.mock("@/features/learning/csca/useCscaAccess", () => ({ useCscaAccess: () => ({ available: false }) }));
-jest.mock("@/shell/ChatFab", () => ({ ChatFab: () => null }));
-jest.mock("@/shell/MenuSheet", () => ({ MenuSheet: () => null }));
 
 // Подписи, которые настоящий `useInboxBack` отдал экранам с последнего сброса: по записи на каждый кадр каждого экрана.
 const mockRendered: string[] = [];
@@ -156,7 +154,9 @@ const visible = (testID: string) => screen.queryByTestId(testID) !== null;
 const labelOf = (testID: string) => screen.getByTestId(testID).props.accessibilityLabel;
 /** Какой экран «Входящих» или «Главной» на виду (по одному на проверку: остальные не показаны). */
 const shown = () => ["route-home", "route-inbox", "updates-screen", "chat-screen", "route-reply"].filter(visible).join(",");
-const bell = () => screen.findByTestId("notification-bell");
+// Лента «Что нового» снаружи вкладки «Чаты»: колокольчик на «Главной» и «Документах» (новый вид, 30.11.2026, верхней полосы
+// с ☰ больше нет) делает то же, что `NotificationBell`: переход на `/messages/updates`.
+const openFeedFromOutside = () => act(async () => router.navigate("/messages/updates"));
 /** «Входящие» с «Главной»: в стеке настоящее основание - список. */
 async function openList(lang: Lang = "ru") {
   await mount("/home", lang);
@@ -177,7 +177,7 @@ describe("лента «Что нового»: подпись стрелки ве
   it("колокольчик на «Главной»: под лентой списка нет - «Назад», и стрелка ведёт на «Главную»", async () => {
     await mount("/home");
     forgetFrames();
-    await fireEvent.press(await bell());
+    await openFeedFromOutside();
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(framesSince()).toEqual(["Назад"]);
     expect(labelOf("updates-back")).toBe("Назад");
@@ -229,7 +229,7 @@ describe("лента «Что нового»: подпись стрелки ве
   it("кыргызский язык, вход с колокольчика: «Артка»", async () => {
     await mount("/home", "ky");
     forgetFrames();
-    await fireEvent.press(await bell());
+    await openFeedFromOutside();
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(framesSince()).toEqual(["Артка"]);
     expect(labelOf("updates-back")).toBe("Артка");

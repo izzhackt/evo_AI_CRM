@@ -6,11 +6,16 @@
 // Соглашение: каждая новая KY-строка получает в конце пометку `// KY: needs native proofreading`.
 
 export const SHELL_RU = {
-  // Пока пусто: строки добавляет срез.
+  // Нижняя панель-капсула (новый вид приложения, 30.11.2026): пять вкладок вместо трёх вкладок и меню ☰.
+  "shell.tabChats": "Чаты",
+  "shell.tabStudy": "Учёба",
+  "shell.tabMore": "Ещё",
 } as const;
 
 export type ShellStringKey = keyof typeof SHELL_RU;
 
 export const SHELL_KY: Readonly<Record<ShellStringKey, string>> = {
-  // Пока пусто: см. соглашение в шапке.
+  "shell.tabChats": "Чаттар", // KY: needs native proofreading
+  "shell.tabStudy": "Окуу",
+  "shell.tabMore": "Дагы", // KY: needs native proofreading
 };

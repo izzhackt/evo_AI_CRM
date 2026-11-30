@@ -1,5 +1,5 @@
-// Чат: смещение клавиатуры на iPhone равно отступу безопасной зоны плюс высота верхней полосы кабинета. Высота берётся из общей меры
-// `shell/top-bar-metrics`, а не своим числом (разбор ревью #1566): тест подменяет меру и видит, что экран идёт за ней.
+// Чат: смещение клавиатуры на iPhone равно отступу безопасной зоны (верхней полосы с ☰ больше нет, новый вид 30.11.2026)
+// плюс карточка «Не удалось обновить уведомления», пока она стоит в потоке над экраном (`shell/top-chrome.ts`).
 import { screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
@@ -29,29 +29,21 @@ jest.mock("react-native/Libraries/Components/Keyboard/KeyboardAvoidingView", () 
     default: ({ children, ...props }: Record<string, unknown> & { children?: React.ReactNode }) => React.createElement(View, props as never, children),
   };
 });
-let mockBarHeight = 52;
-jest.mock("@/shell/top-bar-metrics", () => ({
-  get TOP_BAR_HEIGHT() {
-    return mockBarHeight;
-  },
-}));
 
 afterEach(() => reportTopNoticeHeight(0));
 
 describe("Чат: смещение клавиатуры", () => {
-  it("iPhone: отступ безопасной зоны (47) + общая мера высоты верхней полосы, а не число в экране", async () => {
-    mockBarHeight = 64;
+  it("iPhone: смещение - отступ безопасной зоны (47), верхней полосы нет", async () => {
     const { transport } = fakeTransport({ portal_case_chat_page_v1: chatPage([chatMessage(MSG_A, "11", false, "Здравствуйте")]), mark_own_case_chat_notifications_read_v1: null });
     await renderPortal(<ChatScreen />, testApi(transport));
     expect(Platform.OS).toBe("ios");
-    expect((await screen.findByTestId("chat-screen")).props.keyboardVerticalOffset).toBe(47 + 64);
+    expect((await screen.findByTestId("chat-screen")).props.keyboardVerticalOffset).toBe(47);
   });
 
   it("карточка «Не удалось обновить уведомления» стоит в потоке над экраном: её высота входит в смещение (иначе поле ввода остаётся под клавиатурой)", async () => {
-    mockBarHeight = 64;
     reportTopNoticeHeight(60);
     const { transport } = fakeTransport({ portal_case_chat_page_v1: chatPage([chatMessage(MSG_A, "11", false, "Здравствуйте")]), mark_own_case_chat_notifications_read_v1: null });
     await renderPortal(<ChatScreen />, testApi(transport));
-    expect((await screen.findByTestId("chat-screen")).props.keyboardVerticalOffset).toBe(47 + 64 + 60);
+    expect((await screen.findByTestId("chat-screen")).props.keyboardVerticalOffset).toBe(47 + 60);
   });
 });

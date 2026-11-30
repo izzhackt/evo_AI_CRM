@@ -1,45 +1,33 @@
-import { router, Tabs, usePathname, type Href } from "expo-router";
-import { useMemo, useState, type ComponentProps } from "react";
+import { Tabs, usePathname } from "expo-router";
+import { useContext, useMemo } from "react";
 import { View } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { PortalPoll } from "@/api/PortalPoll";
 import { PortalApiProvider, type PortalApi } from "@/api/PortalApi";
 import { getConfig } from "@/config";
-import { useCscaAccess } from "@/features/learning/csca/useCscaAccess";
 import { EviMemoryProvider } from "@/features/learning/evi/EviMemory";
 import { UniversityIndexWarmup } from "@/features/universities/IndexWarmup";
 import { getSupabase, platformTransport } from "@/lib/supabase";
-import { ChatFab } from "@/shell/ChatFab";
-import { MenuSheet } from "@/shell/MenuSheet";
 import { PollFailureNotice } from "@/shell/PollFailureNotice";
-import { SECTIONS, isAllowed, type SectionId } from "@/shell/sections";
+import { SECTIONS, isAllowed, tabOfPath } from "@/shell/sections";
 import { TabBar } from "@/shell/TabBar";
-import { TopBar } from "@/shell/TopBar";
 import { useSession } from "@/session/SessionProvider";
 import { useReducedMotion } from "@/ui/motion";
 
-function activeSection(pathname: string): SectionId | null {
-  // Первый сегмент: у вложенных разделов («Университеты») путь длиннее одного имени.
-  const name = pathname.split("/").filter(Boolean)[0] ?? "home";
-  return SECTIONS.find((s) => s.id === name)?.id ?? null;
-}
-
-/** Меню ☰ внутри провайдера: CSCA в нём только у студента с выбором «Китай». */
-function AppMenu(props: Omit<ComponentProps<typeof MenuSheet>, "cscaAvailable">) {
-  return <MenuSheet {...props} cscaAvailable={useCscaAccess().available} />;
-}
-
 /**
- * Оболочка кабинета (веб #1412, #1355): плавающая панель на 3 вкладки (Главная, Документы, Входящие;
- * у approved вкладка одна, панель не рисуется), меню ☰ со всеми разделами уровня и «Выйти». Разделы вне уровня
- * закрыты Tabs.Protected, поэтому на них нельзя попасть ни по ссылке, ни из меню. Всё, что кабинет держит в памяти (кэш
- * чтений, разговор с Эви), живёт, пока открыта эта оболочка: выход размонтирует её (`session` пуст), и чужого не остаётся.
+ * Оболочка кабинета (новый вид приложения, 30.11.2026): плавающая панель-капсула на пять вкладок («Главная», «Документы», «Чаты»,
+ * «Учёба», «Ещё»; у approved три), без верхней полосы с ☰ и без кнопки «Написать EVO» - чат стал вкладкой, разделы меню открываются
+ * из «Учёбы» и «Ещё». Сверху только безопасная зона (кроме «Главной»: её фото уходит под строку состояния). Разделы вне уровня
+ * закрыты Tabs.Protected, поэтому на них нельзя попасть по ссылке. Всё, что кабинет держит в памяти (кэш чтений, разговор с Эви),
+ * живёт, пока открыта эта оболочка: выход размонтирует её (`session` пуст), и чужого не остаётся.
  */
 export default function AppLayout() {
-  const { state, signOut } = useSession();
+  const { state } = useSession();
   const pathname = usePathname();
   const motionless = useReducedMotion();
-  const [menuOpen, setMenuOpen] = useState(false);
+  // Без SafeAreaProvider (тесты раскладки) отступа нет, а не ошибка.
+  const safeTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const session = state.kind === "active" ? state.session : null;
   // Транспорт и кэш чтений живут, пока открыт кабинет; после выхода пересоздаются.
   const api = useMemo<PortalApi | null>(
@@ -73,11 +61,10 @@ export default function AppLayout() {
       <EviMemoryProvider>
       <PortalPoll>
       <UniversityIndexWarmup />
-      {/* Колонка кабинета: верхняя полоса, «Не удалось обновить уведомления» (пока последний опрос не удался, веб) и вкладки. Карточка
-          стоит в потоке, а не поверх: экраны ниже сдвигаются, и она не закрывает их верх (QA#2, D4). Полоса вне `header` вкладок:
-          у вкладок свои шапки по одной на раздел, а карточке нужна одна на всех. */}
+      {/* Колонка кабинета: безопасная зона сверху (у «Главной» её нет: фото под строкой состояния), «Не удалось обновить уведомления»
+          (пока последний опрос не удался) и вкладки. Карточка стоит в потоке, а не поверх: экраны ниже сдвигаются (QA#2, D4). */}
       <View style={{ flex: 1 }}>
-        <TopBar onMenu={() => setMenuOpen(true)} />
+        <View testID="safe-top" style={{ height: tabOfPath(pathname) === "home" && pathname.split("/").filter(Boolean).length <= 1 ? 0 : safeTop }} />
         <PollFailureNotice />
         <View style={{ flex: 1 }}>
           {/* Смена вкладки - мягкая смена кадров самим навигатором (а не вход страницы `pt-enter-page` веба: экраны на телефоне
@@ -88,30 +75,17 @@ export default function AppLayout() {
                 <Tabs.Screen name={section.id} options={{ title: section.id }} />
               </Tabs.Protected>
             ))}
-            {/* Экраны кабинета вне меню ☰ и вне панели: без объявления вкладка не показывается, а переход на неё уходит на «Главную». */}
+            {/* Оглавления вкладок «Учёба» и «Ещё»: разделы, что раньше были в меню ☰. */}
+            <Tabs.Screen name="study" options={{ title: "study" }} />
+            <Tabs.Screen name="more" options={{ title: "more" }} />
+            {/* Экраны кабинета вне панели: без объявления вкладка не показывается, а переход на неё уходит на «Главную». */}
             <Tabs.Screen name="application" options={{ title: "application" }} />
             <Tabs.Screen name="preparations" options={{ title: "preparations" }} />
           </Tabs>
         </View>
       </View>
-      {/* Одна кнопка к команде EVO: справа от панели вкладок на каждом экране с панелью; в беседе нет ни панели, ни кнопки. */}
-      <ChatFab />
       </PortalPoll>
       </EviMemoryProvider>
-      <AppMenu
-        visible={menuOpen}
-        tier={tier}
-        active={activeSection(pathname)}
-        onClose={() => setMenuOpen(false)}
-        onSignOut={() => {
-          setMenuOpen(false);
-          void signOut();
-        }}
-        onSelect={(id) => {
-          setMenuOpen(false);
-          router.navigate(`/${id}` as Href);
-        }}
-      />
     </PortalApiProvider>
   );
 }

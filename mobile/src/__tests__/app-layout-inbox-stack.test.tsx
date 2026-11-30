@@ -43,8 +43,6 @@ jest.mock("@/api/PortalPoll", () => ({
 }));
 jest.mock("@/features/universities/IndexWarmup", () => ({ UniversityIndexWarmup: () => null }));
 jest.mock("@/features/learning/csca/useCscaAccess", () => ({ useCscaAccess: () => ({ available: false }) }));
-jest.mock("@/shell/ChatFab", () => ({ ChatFab: () => null }));
-jest.mock("@/shell/MenuSheet", () => ({ MenuSheet: () => null }));
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 function Wrapper({ children }: { children: ReactNode }) {
@@ -120,7 +118,9 @@ const visible = (testID: string) => screen.queryByTestId(testID) !== null;
 function shown(): string {
   return ["route-home", "route-inbox", "updates-screen", "chat-screen", "route-reply"].filter(visible).join(",");
 }
-const bell = () => screen.findByTestId("notification-bell");
+// Лента «Что нового» снаружи вкладки «Чаты»: колокольчик на «Главной» и «Документах» (новый вид, 30.11.2026, верхней полосы
+// с ☰ больше нет) делает то же, что `NotificationBell`: переход на `/messages/updates`.
+const openFeedFromOutside = () => act(async () => router.navigate("/messages/updates"));
 
 beforeEach(() => {
   mockTransport = unavailable;
@@ -131,7 +131,7 @@ afterEach(() => jest.restoreAllMocks());
 describe("вкладка «Входящие» после входа снаружи (QA#2, D2)", () => {
   it("колокольчик на «Главной» → лента → «назад» на «Главную» → вкладка «Входящие» открывает СПИСОК, а не ленту", async () => {
     await mount("/home");
-    await fireEvent.press(await bell());
+    await openFeedFromOutside();
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(screen.getByTestId("updates-back").props.accessibilityLabel).toBe("Назад"); // под лентой списка нет: «назад» ведёт, откуда пришли
     await press("updates-back");
@@ -142,7 +142,7 @@ describe("вкладка «Входящие» после входа снаруж
 
   it("лента из колокольчика, студент уходит на другую вкладку (не «назад»): «Входящие» всё равно открывают список", async () => {
     await mount("/home");
-    await fireEvent.press(await bell());
+    await openFeedFromOutside();
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     await press("tab-documents");
     await waitFor(() => expect(screen.queryByTestId("route-documents")).not.toBeNull());
@@ -152,7 +152,7 @@ describe("вкладка «Входящие» после входа снаруж
 
   it("глубже: лента из колокольчика → решение из ленты → другая вкладка: «Входящие» открывают список, а не решение", async () => {
     await mount("/home");
-    await fireEvent.press(await bell());
+    await openFeedFromOutside();
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     await act(async () => router.navigate("/messages/reply/66666666-6666-4666-8666-666666666666")); // строка ленты ведёт на экран решения
     await waitFor(() => expect(shown()).toBe("route-reply"));
@@ -164,7 +164,7 @@ describe("вкладка «Входящие» после входа снаруж
 
   it("нажатие на уже открытую вкладку «Входящие» возвращает из ленты, открытой колокольчиком, к списку", async () => {
     await mount("/home");
-    await fireEvent.press(await bell());
+    await openFeedFromOutside();
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     await press("tab-messages");
     await waitFor(() => expect(shown()).toBe("route-inbox"));
@@ -346,7 +346,7 @@ describe("беседа с неотправленным не закрываетс
     serveChat();
     await openChat();
     await typeIntoChat("Черновик под лентой");
-    await fireEvent.press(await bell());
+    await openFeedFromOutside();
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     await press("tab-messages"); // вкладка уже открыта: возврат к списку закрыл бы беседу и унёс черновик
     expect(shown()).toBe("updates-screen");
@@ -371,7 +371,7 @@ describe("беседа с неотправленным не закрываетс
   it("беседа без неотправленного под лентой: нажатие на открытую вкладку по-прежнему возвращает к списку (D2)", async () => {
     serveChat();
     await openChat();
-    await fireEvent.press(await bell());
+    await openFeedFromOutside();
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     await press("tab-messages");
     await waitFor(() => expect(shown()).toBe("route-inbox"));

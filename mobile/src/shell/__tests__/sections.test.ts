@@ -1,17 +1,17 @@
-import { PHONE_TABS, SECTIONS, allowedFor, hasTabBar, isAllowed, menuFor, tabsFor } from "@/shell/sections";
+import { SECTIONS, TAB_ORDER, allowedFor, hasTabBar, isAllowed, menuFor, tabIdsFor, tabOfPath } from "@/shell/sections";
 
 describe("разделы по уровню (Shell.tsx веба, #1355)", () => {
-  it("assisted: три вкладки Главная, Документы, Входящие", () => {
-    expect(tabsFor("assisted").map((s) => s.id)).toEqual(["home", "documents", "messages"]);
-    expect(PHONE_TABS).toEqual(["home", "documents", "messages"]);
+  it("assisted: пять вкладок капсулы - Главная, Документы, Чаты, Учёба, Ещё (новый вид, 30.11.2026)", () => {
+    expect(tabIdsFor("assisted")).toEqual(["home", "documents", "messages", "study", "more"]);
+    expect(TAB_ORDER).toEqual(["home", "documents", "messages", "study", "more"]);
     expect(hasTabBar("assisted")).toBe(true);
   });
   it("«Поступления» как раздела нет", () => {
     expect(SECTIONS.map((s) => s.id as string)).not.toContain("overview");
   });
-  it("approved: одна вкладка «Главная», панель не рисуется; Документы, Оплата и Входящие закрыты", () => {
-    expect(tabsFor("approved").map((s) => s.id)).toEqual(["home"]);
-    expect(hasTabBar("approved")).toBe(false);
+  it("approved: три вкладки - Главная, Учёба, Ещё; Документы, Оплата и Входящие закрыты", () => {
+    expect(tabIdsFor("approved")).toEqual(["home", "study", "more"]);
+    expect(hasTabBar("approved")).toBe(true);
     for (const id of ["documents", "payments", "messages"] as const) expect(isAllowed(id, "approved")).toBe(false);
   });
   it("assisted видит всё, approved — всё кроме Документов, Оплаты и Входящих", () => {
@@ -32,5 +32,13 @@ describe("разделы по уровню (Shell.tsx веба, #1355)", () => {
     expect(blocks[0]?.sections.map((s) => s.id)).toEqual(["home", "documents", "payments", "messages"]);
     expect(blocks[3]?.sections.map((s) => s.id)).toEqual(["profile"]);
     expect(menuFor("approved", true)[0]?.sections.map((s) => s.id)).toEqual(["home"]);
+  });
+  it("вкладка по пути: разделы «Учёбы» и «Ещё» подсвечивают свою вкладку", () => {
+    expect(tabOfPath("/")).toBe("home");
+    expect(tabOfPath("/home")).toBe("home");
+    expect(tabOfPath("/documents")).toBe("documents");
+    expect(tabOfPath("/messages/chat")).toBe("messages");
+    for (const path of ["/study", "/english", "/english/lesson/1", "/csca", "/tests/career"]) expect(tabOfPath(path)).toBe("study");
+    for (const path of ["/more", "/payments", "/universities/cn", "/professions", "/professions/evi", "/profile", "/application", "/preparations/1"]) expect(tabOfPath(path)).toBe("more");
   });
 });

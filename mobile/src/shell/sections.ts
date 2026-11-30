@@ -57,17 +57,38 @@ export const SECTIONS: readonly Section[] = [
   { id: "profile", navKey: "nav.profile", icon: "CircleUserRound", tiers: BOTH, group: null, milestone: "M6" },
 ];
 
-/** Три вкладки телефона (PHONE_TABS в Shell.tsx, #1355: «Поступления» больше нет). */
-export const PHONE_TABS: readonly SectionId[] = ["home", "documents", "messages"];
-
 export const allowedFor = (tier: AccessTier): readonly Section[] => SECTIONS.filter((s) => s.tiers.includes(tier));
 
-/** Вкладки нижней панели: у approved остаётся одна «Главная». */
-export const tabsFor = (tier: AccessTier): readonly Section[] =>
-  allowedFor(tier).filter((s) => PHONE_TABS.includes(s.id));
+/**
+ * Вкладки нижней панели-капсулы (новый вид приложения, 30.11.2026): «Главная», «Документы», «Чаты», «Учёба», «Ещё» вместо трёх
+ * вкладок и меню ☰. «Учёба» и «Ещё» — свои экраны-оглавления (`app/(app)/study.tsx`, `more.tsx`): разделы, что раньше лежали в ☰,
+ * открываются из них. У approved нет «Документов» и «Чатов» (разделы только у сопровождаемого), панель из трёх вкладок.
+ */
+export type TabId = "home" | "documents" | "messages" | "study" | "more";
 
-/** Одна вкладка — не панель (Shell.tsx: `tabSections.length > 1`): у approved панель не рисуется, остаётся ☰. */
-export const hasTabBar = (tier: AccessTier): boolean => tabsFor(tier).length > 1;
+export const TAB_ORDER: readonly TabId[] = ["home", "documents", "messages", "study", "more"];
+
+const ASSISTED_ONLY_TABS: readonly TabId[] = ["documents", "messages"];
+
+export const tabIdsFor = (tier: AccessTier): readonly TabId[] =>
+  TAB_ORDER.filter((id) => tier === "assisted" || !ASSISTED_ONLY_TABS.includes(id));
+
+// Разделы, которые открываются из «Учёбы» и «Ещё»: на них горит своя вкладка, а не «Главная».
+const STUDY_ROUTES: readonly string[] = ["study", "english", "csca", "tests"];
+const MORE_ROUTES: readonly string[] = ["more", "payments", "universities", "professions", "profile", "application", "preparations"];
+
+/** Какая вкладка открыта на этом пути (первый сегмент): разделы «Учёбы» и «Ещё» подсвечивают свою вкладку. */
+export function tabOfPath(pathname: string): TabId {
+  const first = pathname.split("/").filter(Boolean)[0] ?? "home";
+  if (first === "documents") return "documents";
+  if (first === "messages") return "messages";
+  if (STUDY_ROUTES.includes(first)) return "study";
+  if (MORE_ROUTES.includes(first)) return "more";
+  return "home";
+}
+
+/** Панель есть у обоих уровней: у сопровождаемого пять вкладок, у approved три. */
+export const hasTabBar = (tier: AccessTier): boolean => tabIdsFor(tier).length > 1;
 
 export const isAllowed = (id: SectionId, tier: AccessTier): boolean =>
   SECTIONS.some((s) => s.id === id && s.tiers.includes(tier));

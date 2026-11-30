@@ -6,7 +6,6 @@
 import { useSyncExternalStore } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { TOP_BAR_HEIGHT } from "@/shell/top-bar-metrics";
 
 let noticeHeight = 0;
 const listeners = new Set<() => void>();
@@ -26,9 +25,9 @@ export function reportTopNoticeHeight(next: number): void {
   for (const listener of [...listeners]) listener();
 }
 
-/** Отступ безопасной зоны + верхняя полоса + карточка сбоя опроса (если она сейчас стоит): расстояние от верха экрана до экранов. */
+/** Отступ безопасной зоны + карточка сбоя опроса (если она сейчас стоит): расстояние от верха экрана до экранов (верхней полосы с ☰ больше нет). */
 export function useTopChromeHeight(): number {
   const insets = useSafeAreaInsets();
   const notice = useSyncExternalStore(subscribe, () => noticeHeight, () => 0);
-  return insets.top + TOP_BAR_HEIGHT + notice;
+  return insets.top + notice;
 }

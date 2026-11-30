@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Languages, ListChecks, Redo2 } from "lucide-react-native";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 
 import type { LearningLessonSummary, LearningModule } from "@web/lib/portal/learning";
 
@@ -37,8 +37,9 @@ function TileCover({ lesson, width }: { lesson: LearningLessonSummary; width: nu
   const cover = LESSON_COVERS[lesson.lessonKey];
   if (!cover) return <LessonTileCover lessonKey={lesson.lessonKey} orderIndex={lesson.orderIndex} done={lesson.completed} width={width} />;
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`lesson-cover-${lesson.lessonKey}`} style={{ width: "100%", aspectRatio: 4 / 3, backgroundColor: tokens.skeleton }}>
-      <Image source={cover.photo} accessibilityIgnoresInvertColors resizeMode="cover" style={StyleSheet.absoluteFill} testID="lesson-cover-photo" />
+    // Фото режет своя рамка 4:3 (`overflow: hidden`, явная высота): иначе на вебе оно растягивалось на всю плитку и уходило под подписи.
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`lesson-cover-${lesson.lessonKey}`} style={{ position: "relative", width: "100%", height: Math.round((width * 3) / 4), overflow: "hidden", backgroundColor: tokens.skeleton }}>
+      <Image source={cover.photo} accessibilityIgnoresInvertColors resizeMode="cover" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} testID="lesson-cover-photo" />
       <View testID="lesson-topic" style={{ position: "absolute", left: 8, bottom: 8, maxWidth: width - 16, paddingHorizontal: 9, paddingVertical: 3, borderRadius: tokens.radiusChip, backgroundColor: tokens.surface }}>
         <Text variant="tab" numberOfLines={1} accessibilityLanguage="en" style={{ color: tokens.text, fontFamily: sansFont("semibold") }}>
           {cover.label}
@@ -73,7 +74,8 @@ function LessonTile({ lesson, width }: { lesson: LearningLessonSummary; width: n
         style={{ flexGrow: 1, borderRadius: TILE_RADIUS, overflow: "hidden" }}
       >
         <TileCover lesson={lesson} width={width} />
-        <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12, gap: 6 }}>
+        {/* Подписи на сплошной поверхности плитки: фото кончается над ними. */}
+        <View testID={`english-tile-text-${lesson.lessonKey}`} style={{ flexGrow: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12, gap: 6, backgroundColor: tokens.surface }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, minHeight: 22 }}>
             <Text variant="caption" tone="text2" style={{ fontFamily: sansFont("semibold"), fontSize: 12.5, lineHeight: 16, flexShrink: 1 }}>
               {number}

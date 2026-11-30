@@ -410,3 +410,16 @@ describe("обложка (G52, G56)", () => {
     expect(flat(screen.getByTestId("lesson-number", hidden)).backgroundColor).toBe(darkTokens.surface);
   });
 });
+
+describe("плитка урока: фото только в рамке 4:3, подписи на поверхности", () => {
+  it("рамка обложки режет фото (overflow hidden, высота 3/4 ширины), подписи на сплошном фоне плитки", async () => {
+    await open({});
+    const cover = screen.getByTestId("lesson-cover-en-m1-l01", hidden);
+    const style = StyleSheet.flatten(cover.props.style) as { overflow?: string; height?: number };
+    expect(style.overflow).toBe("hidden");
+    const tileWidth = (StyleSheet.flatten(screen.getByTestId("english-tile-en-m1-l01").props.style) as { width: number }).width;
+    expect(style.height).toBe(Math.round((tileWidth * 3) / 4));
+    const text = StyleSheet.flatten(screen.getByTestId("english-tile-text-en-m1-l01").props.style) as { backgroundColor?: string };
+    expect(text.backgroundColor).toBe(lightTokens.surface);
+  });
+});

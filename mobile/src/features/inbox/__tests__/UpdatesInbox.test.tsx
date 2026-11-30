@@ -2,13 +2,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-
 import { router } from "expo-router";
 import { AccessibilityInfo } from "react-native";
 
-import { InboxScreen } from "@/features/inbox/InboxScreen";
 import { applyReadOutcome } from "@/features/inbox/read-failures";
 import { UpdatesScreen } from "@/features/inbox/UpdatesScreen";
 import { useScreenVisible } from "@/features/inbox/visibility";
 import { notificationReadRequestId } from "@/domain/inbox-model";
-import { MSG_A, chatMessage, chatPage } from "@/test-fixtures/inbox";
-import { helpPageRow } from "@/test-fixtures/program-decisions";
 import { NOTIFICATION_ID, NOTIFICATION_ROW } from "@/test-fixtures/rpc-rows";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
@@ -295,30 +292,5 @@ describe("Что нового", () => {
     const { transport } = fakeTransport({ student_portal_notifications_v2: [] });
     await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
     expect(await screen.findByText("Новых уведомлений нет")).toBeTruthy();
-  });
-});
-
-describe("Входящие: список", () => {
-  it("две беседы: счётчик непрочитанного у «Что нового», последнее сообщение у чата", async () => {
-    const { transport } = fakeTransport({
-      student_portal_notifications_v2: [NOTIFICATION_ROW, CHAT_ROW],
-      portal_case_chat_page_v1: chatPage([chatMessage(MSG_A, "11", false, "Принесите оригинал", "2020-01-01T08:00:00+00:00")]),
-      case_help_workspace_v1: helpPageRow([]),
-    });
-    await renderPortal(<InboxScreen />, testApi(transport, { userKey: AUTH }));
-    expect(await screen.findByText("Принесите оригинал")).toBeTruthy();
-    // время последнего сообщения стоит за любой день, не только за сегодняшний (веб: chatTime), 08:00 UTC = 14:00 в Бишкеке
-    expect(screen.getByText("14:00")).toBeTruthy();
-    // список назван для читалки (веб: InboxList aria-label = listAria)
-    expect(screen.getByLabelText("Переписка и новости")).toBeTruthy();
-    // без прежних обращений блока «Прежние вопросы куратору» нет (веб: CaseHelpPanel возвращает null)
-    expect(screen.queryByTestId("help-foot")).toBeNull();
-    // счётчик читается другим запросом (уведомления), чем последнее сообщение (чат): ждём его отдельно
-    expect(await screen.findByTestId("inbox-updates-badge")).toBeTruthy();
-    expect(await screen.findByText("2")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("inbox-chat"));
-    expect(navigate).toHaveBeenCalledWith("/messages/chat");
-    await fireEvent.press(screen.getByTestId("inbox-updates"));
-    expect(navigate).toHaveBeenCalledWith("/messages/updates");
   });
 });

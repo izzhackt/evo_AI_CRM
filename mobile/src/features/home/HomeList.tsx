@@ -1,9 +1,10 @@
-// «Мой список» на «Главной» (HomeList.tsx, веб #1355): вкладки «Вузы» и «Мои программы» с числом
-// и полные списки под ними. Числа стоят прямо во вкладках: прежних плиток «Поступления» нет.
+// «Мой список» на «Главной» (HomeList.tsx, веб #1355): вкладки «Вузы» и «Программы» с числом и полные списки под ними.
+// Числа стоят прямо во вкладках: прежних плиток «Поступления» нет. Новый вид (вариант B «Живой EVO», 30.11.2026): заголовок
+// раздела и вкладки-чипы в одной строке, под ними лента вузов карточками с фото 280 x 180 прямо на листе.
 // Чтения общие с «Главной» (избранное читается один раз), сбой одного списка не трогает второй.
 import { router } from "expo-router";
 import { Landmark } from "lucide-react-native";
-import { PixelRatio, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import type { CatalogPreparation } from "@web/lib/portal/catalog-preparations";
 import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 import { universityCountryLabel } from "@web/lib/portal/universities";
@@ -13,18 +14,18 @@ import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey, useFavorites, usePreparations } from "@/api/queries";
 import { FavoritesAll } from "@/features/home/FavoritesAll";
 import { nearestIntakeLine } from "@/features/home/HomeCards";
+import { SHEET_GHOST_BUTTON, SectionHead, SheetCard } from "@/features/home/sheet";
 import { go } from "@/features/portal/navigation";
 import { PendingPackagesLink } from "@/features/preparations/PendingPackagesLink";
 import { preparationHref } from "@/features/preparations/routes";
 import { RemotePhoto, universityUrls } from "@/features/universities/parts";
 import { useLang } from "@/i18n/LangProvider";
+import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
-import { CardHead, CardSkeleton, EmptyBlock, InlineAlert, LinkButton, MIN_TARGET } from "@/ui/CardParts";
-import { Card } from "@/ui/Screen";
+import { CardSkeleton, EmptyBlock, InlineAlert, LinkButton, MIN_TARGET } from "@/ui/CardParts";
 import { announce } from "@/ui/a11y";
 import { Enter, PressableScale } from "@/ui/motion";
-import { Segmented } from "@/ui/Segmented";
 import { Text } from "@/ui/Text";
 
 /**
@@ -42,7 +43,7 @@ function ProgramRow({ item, first }: { item: CatalogPreparation; first: boolean 
   const open = () => router.navigate(preparationHref(item.applicationId));
   return (
     <View
-      style={{ gap: 12, paddingVertical: 16, borderTopWidth: first ? 0 : 1, borderTopColor: tokens.line }}
+      style={{ gap: 12, paddingVertical: 16, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: tokens.line }}
       testID={`program-${item.applicationId}`}
     >
       <View style={{ gap: 2 }}>
@@ -71,20 +72,22 @@ function ProgramRow({ item, first }: { item: CatalogPreparation; first: boolean 
           </Text>
         ) : null}
       </View>
-      <Button variant="ghost" label={preparations.open} accessibilityLabel={`${preparations.open}: ${title}`} onPress={open} testID={`program-open-${item.applicationId}`} />
+      <Button variant="ghost" label={preparations.open} accessibilityLabel={`${preparations.open}: ${title}`} onPress={open} testID={`program-open-${item.applicationId}`} style={SHEET_GHOST_BUTTON} />
     </View>
   );
 }
 
 /**
- * Лента вбок (веб, 18.11.2026: на телефоне вузы - лента, карточка на 78% ширины, край следующей виден). Лента доходит
- * до краёв карточки «Мой список»: поля карточки по 16, поэтому лента тянется на них и держит свой отступ.
+ * Лента вбок (веб, 18.11.2026: на телефоне вузы - лента, карточка на 78% ширины, край следующей виден; макет нового вида: фото
+ * около 280 x 180). Лента идёт от края до края листа и держит отступ листа.
  */
 const STRIP_SHARE = 0.78;
 const STRIP_GAP = 12;
 const STRIP_MAX_CARD = 320;
-/** Фото карточки одной высоты при любой ширине: `aspect-ratio: 16 / 10`. */
-const FAV_PHOTO_RATIO = 10 / 16;
+/** Фото карточки одной высоты при любой ширине: 280 x 180 у макета. */
+const FAV_PHOTO_RATIO = 180 / 280;
+/** Скругление фото карточки вуза (макет). */
+const FAV_PHOTO_RADIUS = 18;
 /** Сколько первых карточек ленты входят по очереди. */
 const FAV_ENTER_LIMIT = 6;
 
@@ -119,22 +122,25 @@ function FavoriteCard({ item, width, now, index }: { item: PublishedUniversity; 
       style={{ width, minHeight: MIN_TARGET }}
     >
       <View style={{ gap: 4 }}>
-        <RemotePhoto
-          urls={universityUrls(item.content.photoKey, Math.round(width * PixelRatio.get()))}
-          height={Math.round(width * FAV_PHOTO_RATIO)}
-          label={item.content.name}
-          strings={universities}
-          quiet
-          testID={`fav-photo-${item.id}`}
-        />
-        <Text variant="body" bold style={{ marginTop: 4 }}>
+        <View style={{ borderRadius: FAV_PHOTO_RADIUS, overflow: "hidden" }}>
+          <RemotePhoto
+            urls={universityUrls(item.content.photoKey, Math.round(width * PixelRatio.get()))}
+            height={Math.round(width * FAV_PHOTO_RATIO)}
+            label={item.content.name}
+            strings={universities}
+            rounded={false}
+            quiet
+            testID={`fav-photo-${item.id}`}
+          />
+        </View>
+        <Text variant="body" numberOfLines={2} style={{ marginTop: 8, fontFamily: sansFont("bold"), fontSize: 17, lineHeight: 22 }}>
           {item.content.name}
         </Text>
-        <Text variant="caption" tone="text2">
+        <Text variant="secondary" tone="text2" style={{ fontSize: 14, lineHeight: 19 }}>
           {place}
         </Text>
         {intake !== null ? (
-          <Text variant="caption" bold testID={`fav-intake-${item.id}`}>
+          <Text variant="secondary" testID={`fav-intake-${item.id}`} style={{ fontSize: 14, lineHeight: 19, fontFamily: sansFont("semibold") }}>
             {intake}
           </Text>
         ) : null}
@@ -188,6 +194,59 @@ function ProgramsTab({ preparations }: { preparations: ReturnType<typeof usePrep
   );
 }
 
+/**
+ * Вкладки «Мой список» чипами справа от заголовка (макет: выбранная - тёмная, вторая - белая с рамкой). Смысл тот же, что у
+ * вкладок веба (`role="tablist"`, `aria-selected`): группа с именем, у чипа роль вкладки и состояние «выбрано».
+ */
+function ListTabs({ tab, onChange, counts }: { tab: HomeListTab; onChange: (tab: HomeListTab) => void; counts: Readonly<Record<HomeListTab, number | null>> }) {
+  const { m, t } = useLang();
+  const { tokens } = useTheme();
+  const admission = t("admission");
+  const options: readonly { value: HomeListTab; label: string }[] = [
+    { value: "universities", label: admission["tab.universities"] },
+    { value: "programs", label: m("home.tabPrograms") },
+  ];
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={admission.tabsLabel} testID="tab-group" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8 }}>
+      {options.map((option) => {
+        const active = option.value === tab;
+        const count = counts[option.value];
+        const label = count !== null ? `${option.label} ${count}` : option.label;
+        return (
+          // Цель нажатия 44 по высоте, сам чип 36 (макет): запас прозрачный.
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={label}
+            onPress={() => onChange(option.value)}
+            testID={`tab-${option.value}`}
+            style={({ pressed }) => ({ minHeight: MIN_TARGET, justifyContent: "center", opacity: pressed ? 0.8 : 1 })}
+          >
+            <View
+              testID={`tab-chip-${option.value}`}
+              style={{
+                minHeight: 36,
+                paddingHorizontal: 14,
+                borderRadius: tokens.radiusChip,
+                borderWidth: 1,
+                borderColor: active ? tokens.text : tokens.line,
+                backgroundColor: active ? tokens.text : tokens.surface,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text variant="secondary" numberOfLines={1} style={{ color: active ? tokens.surface : tokens.text, fontFamily: sansFont("semibold"), fontVariant: ["tabular-nums"] }}>
+                {label}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function HomeList({
   tab,
   onTabChange,
@@ -206,7 +265,6 @@ export function HomeList({
   const favorites = useFavorites();
   const preparations = usePreparations();
   const home = t("home");
-  const admission = t("admission");
   const favoritesStrings = t("favorites");
   const favoritesCount = favorites.data?.total ?? null;
   const { width } = useWindowDimensions();
@@ -214,79 +272,73 @@ export function HomeList({
   const programsCount = preparations.data?.length ?? null;
 
   return (
-    <Card>
-      <CardHead title={home.listHeading} />
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <SectionHead title={home.listHeading} />
+        <ListTabs tab={tab} onChange={onTabChange} counts={{ universities: favoritesCount, programs: programsCount }} />
+      </View>
       {/* Оборванная отправка комплекта видна на любой вкладке списка, как в вебе (#1341). */}
       <PendingPackagesLink />
-      <Segmented<HomeListTab>
-        value={tab}
-        onChange={onTabChange}
-        testIDPrefix="tab"
-        // Веб `<nav aria-label={admission.tabsLabel}>` с вкладками «Вузы» и «Мои программы» (`tab.programs`) и числом в каждой.
-        accessibilityLabel={admission.tabsLabel}
-        semantics="tabs"
-        options={[
-          { value: "universities", label: favoritesCount !== null ? `${admission["tab.universities"]} ${favoritesCount}` : admission["tab.universities"] },
-          { value: "programs", label: programsCount !== null ? `${admission["tab.programs"]} ${programsCount}` : admission["tab.programs"] },
-        ]}
-      />
       {tab === "universities" ? (
         favorites.data === undefined ? (
-          favorites.status === "error" ? (
-            <InlineAlert message={m(loadErrorKey(favorites.error))} retryLabel={m("gate.retry")} onRetry={() => void favorites.refetch()} testID="favorites-error" />
-          ) : (
-            <CardSkeleton label={`${favoritesStrings.title}. ${m("state.loading")}`} />
-          )
-        ) : favorites.data.items.length === 0 ? (
-          <EmptyBlock
-            icon={Landmark}
-            title={favoritesStrings.emptyTitle}
-            body={favoritesStrings.emptyBody}
-            action={<Button variant="ghost" label={favoritesStrings.emptyAction} onPress={() => go("/universities")} testID="favorites-open-catalog" />}
-          />
-        ) : (
-          <>
-            {favoritesAll ? (
-              <FavoritesAll now={now} />
+          <SheetCard>
+            {favorites.status === "error" ? (
+              <InlineAlert message={m(loadErrorKey(favorites.error))} retryLabel={m("gate.retry")} onRetry={() => void favorites.refetch()} testID="favorites-error" />
             ) : (
-              <>
-                <ScrollView
-                  horizontal
-                  accessibilityRole="list"
-                  showsHorizontalScrollIndicator={false}
-                  decelerationRate="fast"
-                  snapToInterval={cardWidth + STRIP_GAP}
-                  snapToAlignment="start"
-                  testID="home-favorites"
-                  style={{ marginHorizontal: -16 }}
-                  contentContainerStyle={{ gap: STRIP_GAP, paddingHorizontal: 16, paddingVertical: 6 }}
-                >
-                  {favorites.data.items.slice(0, HOME_FAVORITES_LIMIT).map((item, index) => (
-                    <FavoriteCard key={item.id} item={item} width={cardWidth} now={now} index={index} />
-                  ))}
-                </ScrollView>
-                {/* Всегда, когда в избранном что-то есть (веб: `total > 0`): полный список со сравнением. */}
-                {favorites.data.total > 0 ? (
-                  <LinkButton
-                    label={home.favoritesAll}
-                    onPress={() => {
-                      // Нажатая кнопка исчезает вместе с лентой, на её месте встаёт полный список, а фокус читалки сам не переходит:
-                      // сообщаем о новом виде («Всё избранное. Сохранено: N»).
-                      announce(`${home.favoritesAll}. ${format(favoritesStrings.savedCount, { count: String(favoritesCount ?? 0) })}`);
-                      onFavoritesAll(true);
-                    }}
-                    testID="favorites-all"
-                  />
-                ) : null}
-              </>
+              <CardSkeleton label={`${favoritesStrings.title}. ${m("state.loading")}`} />
             )}
-          </>
+          </SheetCard>
+        ) : favorites.data.items.length === 0 ? (
+          <SheetCard>
+            <EmptyBlock
+              icon={Landmark}
+              title={favoritesStrings.emptyTitle}
+              body={favoritesStrings.emptyBody}
+              action={<Button variant="ghost" label={favoritesStrings.emptyAction} onPress={() => go("/universities")} testID="favorites-open-catalog" style={SHEET_GHOST_BUTTON} />}
+            />
+          </SheetCard>
+        ) : favoritesAll ? (
+          <SheetCard>
+            <FavoritesAll now={now} />
+          </SheetCard>
+        ) : (
+          <View style={{ gap: 4 }}>
+            <ScrollView
+              horizontal
+              accessibilityRole="list"
+              showsHorizontalScrollIndicator={false}
+              decelerationRate="fast"
+              snapToInterval={cardWidth + STRIP_GAP}
+              snapToAlignment="start"
+              testID="home-favorites"
+              style={{ marginHorizontal: -16 }}
+              contentContainerStyle={{ gap: STRIP_GAP, paddingHorizontal: 16, paddingVertical: 4 }}
+            >
+              {favorites.data.items.slice(0, HOME_FAVORITES_LIMIT).map((item, index) => (
+                <FavoriteCard key={item.id} item={item} width={cardWidth} now={now} index={index} />
+              ))}
+            </ScrollView>
+            {/* Всегда, когда в избранном что-то есть (веб: `total > 0`): полный список со сравнением. */}
+            {favorites.data.total > 0 ? (
+              <LinkButton
+                label={home.favoritesAll}
+                onPress={() => {
+                  // Нажатая кнопка исчезает вместе с лентой, на её месте встаёт полный список, а фокус читалки сам не переходит:
+                  // сообщаем о новом виде («Всё избранное. Сохранено: N»).
+                  announce(`${home.favoritesAll}. ${format(favoritesStrings.savedCount, { count: String(favoritesCount ?? 0) })}`);
+                  onFavoritesAll(true);
+                }}
+                testID="favorites-all"
+              />
+            ) : null}
+          </View>
         )
       ) : (
         // Чтение одно на «Главную» и вкладку (наблюдатель стоит в HomeList): смена вкладки не перечитывает сбойный источник.
-        <ProgramsTab preparations={preparations} />
+        <SheetCard>
+          <ProgramsTab preparations={preparations} />
+        </SheetCard>
       )}
-      {/* TODO(M2): незавершённые отправки пакетов (веб PendingPackagesLink) - вместе с отправкой пакета программы. */}
-    </Card>
+    </View>
   );
 }

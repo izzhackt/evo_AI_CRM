@@ -52,7 +52,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
           alignItems: "center",
           justifyContent: "space-between",
           minHeight: TAB_BAR_HEIGHT,
-          paddingHorizontal: 8,
+          paddingHorizontal: 6,
           paddingVertical: 6,
           borderRadius: TAB_BAR_HEIGHT / 2,
           backgroundColor: tokens.surface,
@@ -92,15 +92,16 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
               testID={`tab-${id}`}
               style={{
                 minHeight: 48,
-                minWidth: 48,
+                // 44 - цель нажатия; узкие значки оставляют место подписи открытой вкладки («Документы», KY длиннее)
+                minWidth: 44,
                 flexShrink: focused ? 1 : 0,
                 borderRadius: 24,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 8,
-                paddingLeft: focused ? 14 : 0,
-                paddingRight: focused ? 18 : 0,
+                gap: 6,
+                paddingLeft: focused ? 12 : 0,
+                paddingRight: focused ? 14 : 0,
                 backgroundColor: focused ? tokens.text : "transparent",
               }}
             >

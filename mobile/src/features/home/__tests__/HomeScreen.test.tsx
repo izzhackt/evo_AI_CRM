@@ -30,8 +30,9 @@ describe("Главная: assisted", () => {
     await screen.findByTestId("slot-news");
     const order = screen.getAllByTestId(/^slot-/).map((node) => node.props.testID);
     expect(order).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-news"]);
-    // шапка и путь - один блок над ними
-    expect(screen.getByTestId("journey")).toBeTruthy();
+    // над ними шапка с пилюлей пути; сам путь свёрнут до неё
+    expect(screen.getByTestId("journey-now")).toBeTruthy();
+    expect(screen.queryByTestId("journey")).toBeNull();
     expect(screen.queryByTestId("csca-open")).toBeNull();
     expect(screen.getByText("Здравствуйте, Тест Студентов")).toBeTruthy();
   });
@@ -40,7 +41,10 @@ describe("Главная: assisted", () => {
     const { transport } = fakeTransport(assistedHandlers());
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByTestId("case-open")).toBeTruthy();
-    expect(within(screen.getByTestId("case-primary")).getByText("Замените документ: Паспорт")).toBeTruthy();
+    // главное дело: слово дела над названием, читалка слышит их одной фразой
+    expect(within(screen.getByTestId("case-primary")).getByText("Замените документ")).toBeTruthy();
+    expect(within(screen.getByTestId("case-primary")).getByText("Паспорт")).toBeTruthy();
+    expect(screen.getByTestId("case-primary-title").props.accessibilityLabel).toBe("Замените документ: Паспорт");
     expect(screen.getByText("Что сделать сейчас")).toBeTruthy();
     // число дел стоит у заголовка; срок первого дела - словом в пилюле
     expect(within(screen.getByTestId("slot-case")).getByText("2")).toBeTruthy();
@@ -77,15 +81,15 @@ describe("Главная: assisted", () => {
     expect(screen.getByTestId("hero-sub")).toHaveTextContent("Малайзия · от даты интейка выбранного вуза");
   });
 
-  it("строка текущего шага под шапкой: «Шаг 2 из 7 · дальше — …»; карточки «Путь: страна» нет; «Все шаги» раскрывают путь на этом же экране", async () => {
+  it("пилюля текущего шага в шапке: «2 из 7» и название; читалка слышит «Шаг 2 из 7, дальше — …»; путь раскрывается на этом же экране", async () => {
     const { transport } = fakeTransport(assistedHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByTestId("journey-title")).toHaveTextContent("Договор и документы");
+    expect(within(screen.getByTestId("journey-chip", { includeHiddenElements: true })).getByText("2 из 7", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByText("Путь: Малайзия")).toBeNull();
-    expect(screen.getByTestId("journey-sub")).toHaveTextContent("Шаг 2 из 7 · дальше — Подача в вуз, Offer Letter и первые платежи");
     expect(screen.getByTestId("journey-now").props.accessibilityLabel).toBe("Договор и документы. Шаг 2 из 7, дальше — Подача в вуз, Offer Letter и первые платежи");
     expect(screen.queryByTestId("journey-body")).toBeNull();
-    await fireEvent.press(screen.getByTestId("journey-fold"));
+    await fireEvent.press(screen.getByTestId("journey-now"));
     expect(await screen.findByTestId("journey-body")).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -183,13 +187,13 @@ describe("Главная: выбор страны", () => {
     );
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByText("Выберите страну")).toBeTruthy();
-    // без страны - тёмная плашка с приветствием и выбор страны; шапки пути на фото ещё нет
+    // без страны - графитовая плашка с приветствием и выбор страны; пилюли пути ещё нет
     expect(screen.getByTestId("home-hero")).toBeTruthy();
-    expect(screen.queryByTestId("journey")).toBeNull();
+    expect(screen.queryByTestId("journey-now")).toBeNull();
     expect(screen.queryByTestId("hero-sub")).toBeNull();
     expect(screen.getAllByTestId(/^country-[A-Z]+$/)).toHaveLength(7); // шесть стран и «Пока не решил»
     await fireEvent.press(screen.getByTestId("country-MY"));
-    await screen.findByTestId("journey");
+    await screen.findByTestId("journey-now");
     expect(screen.queryByText("Выберите страну")).toBeNull();
     const write = calls.find((c) => c.name === "set_student_country_choice_v1");
     expect(write?.args).toMatchObject({ p_country: "MY" });
@@ -198,11 +202,11 @@ describe("Главная: выбор страны", () => {
     expect(await screen.findByTestId("hero-sub")).toHaveTextContent(/^Малайзия · /);
   });
 
-  it("«Пока не решил» показывает общий путь: строка шага есть, названия страны в шапке нет", async () => {
+  it("«Пока не решил» показывает общий путь: пилюля шага есть, названия страны в шапке нет", async () => {
     const { transport } = fakeTransport(assistedHandlers("UNDECIDED"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    expect(await screen.findByTestId("journey")).toBeTruthy();
-    expect(await screen.findByTestId("journey-sub")).toHaveTextContent(/^Шаг \d+ из \d+/);
+    expect(await screen.findByTestId("journey-now")).toBeTruthy();
+    expect(screen.getByTestId("journey-now").props.accessibilityLabel).toMatch(/Шаг \d+ из \d+/);
     expect(screen.queryByTestId("hero-sub")).toBeNull();
   });
 
@@ -237,7 +241,7 @@ describe("Главная: approved", () => {
   it("«Ваша анкета» вместо дела, без новостей, чтения дела не вызываются", async () => {
     const { transport, calls } = fakeTransport(assistedHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport, { tier: "approved" }));
-    await screen.findByTestId("journey");
+    await screen.findByTestId("journey-all");
     await screen.findByText("Университет 1");
     const order = screen.getAllByTestId(/^slot-/).map((node) => node.props.testID);
     // Малайзия без раздела CSCA: список стоит после дат (веб `listInColumn`)
@@ -272,7 +276,8 @@ describe("Главная: загрузка и ошибки", () => {
     expect(within(alert).getByText("Сервис временно недоступен. Повторите позже.")).toBeTruthy();
     // остальные карточки на месте
     expect(await screen.findByText("Университет 1")).toBeTruthy();
-    expect(screen.getByTestId("journey")).toBeTruthy();
+    // путь на месте: без прочитанного дела у него нет прогресса, на пилюле «Все шаги»
+    expect(screen.getByTestId("journey-all")).toBeTruthy();
     // текст ошибки сервера не показывается
     expect(screen.queryByText(/503/)).toBeNull();
     await fireEvent.press(within(alert).getByText("Повторить"));
@@ -313,7 +318,10 @@ describe("Главная: кыргызский и доступность", () =>
     // Блоки приходят из разных запросов: после первого блока остальные могут ещё не нарисоваться
     // (в полном прогоне под нагрузкой тест иногда падал на синхронном getByText), поэтому ждём каждый.
     expect(await screen.findByText("Менин тизмем", {}, { timeout: 5000 })).toBeTruthy();
-    expect(await screen.findByText("7 кадамдын 2-кадамы", { exact: false }, { timeout: 5000 })).toBeTruthy();
+    // пилюля шага: кружок «2/7» и для читалки полное «7 кадамдын 2-кадамы» из словаря веба
+    const pill = await screen.findByTestId("journey-now", {}, { timeout: 5000 });
+    expect(pill.props.accessibilityLabel).toContain("7 кадамдын 2-кадамы");
+    expect(within(screen.getByTestId("journey-chip", { includeHiddenElements: true })).getByText("2/7", { includeHiddenElements: true })).toBeTruthy();
     expect(await screen.findByText("Жакынкы даталар", {}, { timeout: 5000 })).toBeTruthy();
   });
 

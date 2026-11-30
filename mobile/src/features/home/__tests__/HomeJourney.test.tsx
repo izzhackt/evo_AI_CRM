@@ -1,12 +1,14 @@
-// Блок пути на «Главной» как часть списка экрана (веб #1489): строка текущего шага закрепляется, карточка складывается из
-// блоков, шапка с красными пятнами, прокрутка к текущему шагу, вход блоков по очереди.
+// Путь на «Главной» в новом виде (вариант B «Живой EVO», 30.11.2026): белая пилюля текущего шага в шапке открывает весь путь
+// карточкой первой на листе, прокрутка к текущему шагу, «Свернуть» возвращает к карточке, шапка на фото под градиентом, вход
+// блоков по очереди. Правила закрепления и рамок частей пути (JourneySection) проверяются здесь же: ими живёт шапка пути.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { AccessibilityInfo, Animated, Dimensions, ScrollView } from "react-native";
+import { AccessibilityInfo, Animated, ScrollView } from "react-native";
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
-import { PIN_MAX_SHARE, ROW_SLACK, cardEdge, journeyEdges, rowPinned } from "@/features/admission/JourneySection";
+import { PIN_MAX_SHARE, cardEdge, journeyEdges, rowPinned } from "@/features/admission/JourneySection";
 import { HomeScreen } from "@/features/home/HomeScreen";
+import { SHEET_OVERLAP } from "@/features/home/sheet";
 import { lightTokens } from "@/theme/tokens.generated";
 import { setReducedMotionForTests } from "@/ui/motion";
 import { homeHandlers, moveNow, restoreNow, saved, setNow } from "@/test-fixtures/home";
@@ -16,6 +18,7 @@ import { fakeTransport } from "@/test-fixtures/universities";
 jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhost:46421", supabasePublishableKey: "k", portalBaseUrl: "http://localhost:46430" }) }));
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
 jest.mock("expo-file-system", () => jest.requireActual("@/test-fixtures/memory-file-system").memoryFileSystem());
+jest.mock("expo-status-bar", () => ({ setStatusBarStyle: jest.fn(), StatusBar: () => null }));
 
 const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
 const flat = (node: { props: { style?: unknown } }) => Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)) as Record<string, unknown>;
@@ -25,7 +28,7 @@ const layout = (height: number, y = 0) => ({ nativeEvent: { layout: { x: 0, y, w
 function scrollBlocks() {
   const scroll = screen.getByTestId("screen-scroll");
   const content = (scroll.children as { children: { props: { testID?: string } }[] }[])[1];
-  return { ids: content.children.map((child) => child.props.testID), sticky: scroll.props.stickyHeaderIndices as number[] };
+  return { ids: content.children.map((child) => child.props.testID), sticky: scroll.props.stickyHeaderIndices as number[] | undefined };
 }
 
 beforeEach(async () => {
@@ -41,169 +44,77 @@ afterEach(() => {
   setReducedMotionForTests(true);
 });
 
-describe("строка текущего шага закреплена, а порядок блоков и запас под ней зависят от пути и шрифта", () => {
-  /** Запас под строкой стоит на ней самой: у заглушки Jest закреплённые блоки не оборачиваются (настоящий ScrollView - в HomeJourneySticky). */
-  const slack = () => flat(screen.getByTestId("journey-now-row")).marginBottom;
-  /** Обратный отступ у нулевого блока: он убирает видимую щель, которую оставил бы запас под строкой. */
-  const pullBack = () => flat(screen.getByTestId("journey-end", { includeHiddenElements: true })).marginBottom;
-
-  it("свёрнутый путь (по умолчанию у всех): строка и нулевой блок закреплены, блок сразу за строкой, у строки запас; дальше блоки экрана", async () => {
+describe("блоки экрана: шапка за полями экрана, под ней лист; путь открывает пилюля", () => {
+  it("свёрнутый путь (по умолчанию у всех): шапка, затем блоки листа; строки шага и закреплённых блоков нет", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("slot-news");
     const { ids, sticky } = scrollBlocks();
-    expect(ids.slice(0, 3)).toEqual(["home-screen", "journey-now-row", "journey-end"]);
-    expect(sticky.map((index) => ids[index])).toEqual(["journey-now-row", "journey-end"]);
-    // блок за путём невидим и не занимает места: он только выталкивает строку, когда карточка пути кончается
-    expect(flat(screen.getByTestId("journey-end", { includeHiddenElements: true })).height).toBe(0);
-    // ровно у нижнего края строки React Native её не отпускает (левая и правая часть неравенства равны): под строкой запас
-    expect(slack()).toBe(ROW_SLACK);
-    // а видимой щели нет: нулевой блок тянет следующий за ним блок обратно на тот же запас, в сумме отступы дают ноль
-    expect(pullBack()).toBe(-ROW_SLACK);
-    expect((slack() as number) + (pullBack() as number)).toBe(0);
+    expect(ids.slice(0, 3)).toEqual(["home-screen", "slot-evo", "slot-case"]);
+    expect(sticky).toBeUndefined();
+    expect(screen.queryByTestId("journey-now-row")).toBeNull();
+    expect(screen.queryByTestId("journey-end", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("запас под строкой не меньше пункта: меньший оставляет застрявшие раскладки (стенд ревьюера: 0,05 pt - 316 из 1000, 0,2 pt - 145, 2 pt - ни одной)", () => {
-    expect(ROW_SLACK).toBeGreaterThanOrEqual(1);
-  });
-
-  it("раскрытый путь: шаги стоят между строкой и нулевым блоком, закрепление охватывает их, запаса у строки нет", async () => {
+  it("шапка выходит за поля экрана (от верха и во всю ширину), первый блок листа - на 16 ниже его скруглённого верха", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
-    const { ids, sticky } = scrollBlocks();
-    expect(ids.slice(0, 4)).toEqual(["home-screen", "journey-now-row", "journey-body", "journey-end"]);
-    expect(sticky.map((index) => ids[index])).toEqual(["journey-now-row", "journey-end"]);
-    expect(slack()).toBeUndefined();
-    expect(pullBack()).toBeUndefined(); // шаги между строкой и блоком: запаса нет, тянуть нечего
+    await screen.findByTestId("slot-news");
+    expect(flat(screen.getByTestId("home-screen"))).toMatchObject({ marginTop: -16, marginHorizontal: -16 });
+    expect(flat(screen.getByTestId("home-sheet-edge", { includeHiddenElements: true }))).toMatchObject({ height: SHEET_OVERLAP, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: lightTokens.bg, bottom: 0 });
+    expect(flat(screen.getByTestId("slot-evo")).marginTop).toBe(16 - SHEET_OVERLAP);
+    expect(flat(screen.getByTestId("slot-case")).marginTop).toBe(24);
   });
 
-  it("свернуть и раскрыть: строка и нулевой блок закреплены всегда, меняются место нулевого блока и запас", async () => {
+  it("пилюля «2 из 7» раскрывает путь карточкой первой на листе; «Свернуть» в карточке сворачивает его", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId("journey-fold"));
+    const pill = await screen.findByTestId("journey-now");
+    expect(pill.props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(pill);
     await screen.findByTestId("journey-body");
-    const pinnedIds = () => scrollBlocks().sticky.map((index) => scrollBlocks().ids[index]);
-    expect(pinnedIds()).toEqual(["journey-now-row", "journey-end"]);
+    expect(scrollBlocks().ids.slice(0, 3)).toEqual(["home-screen", "journey", "slot-evo"]);
+    expect(screen.getByTestId("journey-card-title")).toHaveTextContent("Путь поступления: Малайзия");
+    expect(flat(screen.getByTestId("journey")).marginTop).toBe(16 - SHEET_OVERLAP);
+    expect(flat(screen.getByTestId("slot-evo")).marginTop).toBe(24); // первым на листе теперь путь
+    expect(screen.getByTestId("journey-now").props.accessibilityState).toMatchObject({ expanded: true });
     await fireEvent.press(screen.getByTestId("journey-fold"));
     await waitFor(() => expect(screen.queryByTestId("journey-body")).toBeNull());
-    expect(pinnedIds()).toEqual(["journey-now-row", "journey-end"]); // как и при раскрытом пути: закрепление не выключается
-    expect(slack()).toBe(ROW_SLACK);
-    expect(pullBack()).toBe(-ROW_SLACK);
-    await fireEvent.press(screen.getByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
-    expect(pinnedIds()).toEqual(["journey-now-row", "journey-end"]);
-    expect(slack()).toBeUndefined();
+    expect(scrollBlocks().ids.slice(0, 2)).toEqual(["home-screen", "slot-evo"]);
   });
 
-  it("между закреплённой строкой и нулевым блоком стоят шаги: React Native отпускает строку по строгому неравенству, а не по равенству", async () => {
-    const { transport } = fakeTransport(homeHandlers("MY"));
-    await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
-    const { ids, sticky } = scrollBlocks();
-    const [row, end] = sticky;
-    // тело шагов между ними: `nextHeaderLayoutY - layoutHeight` больше `layoutY` на высоту тела, а не равно ему
-    expect(end - row).toBeGreaterThan(1);
-    expect(ids.slice(row, end + 1)).toEqual(["journey-now-row", "journey-body", "journey-end"]);
-  });
-
-  describe("крупный шрифт: строка выше 40% окна не держится, а блоки лишь переставляются", () => {
-    const WINDOW = { width: 402, height: 874, scale: 3, fontScale: 1 };
-    const THRESHOLD = WINDOW.height * PIN_MAX_SHARE;
-    beforeEach(() => {
-      jest.spyOn(Dimensions, "get").mockReturnValue(WINDOW);
-    });
-
-    async function openedPath() {
-      const { transport } = fakeTransport(homeHandlers("MY"));
-      await renderPortal(<HomeScreen />, testApi(transport));
-      await fireEvent.press(await screen.findByTestId("journey-fold"));
-      await screen.findByTestId("journey-body");
-    }
-    /** Держится ли строка: нулевой блок за шагами (да) или сразу за строкой (нет). */
-    const held = () => {
-      const { ids } = scrollBlocks();
-      return ids.indexOf("journey-end") > ids.indexOf("journey-body");
-    };
-
-    it("строка 374 pt на окне 874 pt (43%, iPhone Dynamic Type Accessibility Large): не держится, нулевой блок сразу за ней, шаги остаются", async () => {
-      await openedPath();
-      expect(held()).toBe(true); // до первой раскладки высота неизвестна: считаем строку держащейся
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(374));
-      await waitFor(() => expect(held()).toBe(false));
-      const { ids, sticky } = scrollBlocks();
-      expect(ids.slice(0, 4)).toEqual(["home-screen", "journey-now-row", "journey-end", "journey-body"]);
-      expect(sticky.map((index) => ids[index])).toEqual(["journey-now-row", "journey-end"]); // закреплены по-прежнему оба
-      expect(flat(screen.getByTestId("journey-now-row")).marginBottom).toBe(ROW_SLACK);
-      expect(pullBack()).toBe(-ROW_SLACK); // и шаги под высокой строкой встают вплотную, без щели в карточке
-    });
-
-    it("строка 340 pt (39%): держится; ровно 40% (349,6 pt) - ещё держится, на пункт больше - нет", async () => {
-      await openedPath();
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(340));
-      expect(held()).toBe(true);
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(THRESHOLD));
-      expect(held()).toBe(true);
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(THRESHOLD + 1));
-      await waitFor(() => expect(held()).toBe(false));
-    });
-
-    it("доли пикселя при пересчёте раскладки решения не меняют: 349,5 -> 349,7 через порог 349,6 строка продолжает держаться", async () => {
-      await openedPath();
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(THRESHOLD - 0.1)); // 349,5
-      expect(held()).toBe(true);
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(THRESHOLD + 0.1)); // 349,7: перешагнул порог на 0,2 pt
-      expect(held()).toBe(true); // сдвиг меньше половины пункта не считается изменением, закрепление не мигает
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(THRESHOLD + 0.6)); // 350,2: сдвиг от прежних 349,5 больше 0,5
-      await waitFor(() => expect(held()).toBe(false));
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(THRESHOLD + 0.3)); // 349,9: снова меньше пункта
-      expect(held()).toBe(false); // и обратно не мигает
-    });
-
-    it("после смены раскладки строка снова невысокая - держится опять", async () => {
-      await openedPath();
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(374));
-      await waitFor(() => expect(held()).toBe(false));
-      await fireEvent(screen.getByTestId("journey-now-row"), "layout", layout(120));
-      await waitFor(() => expect(held()).toBe(true));
-      expect(flat(screen.getByTestId("journey-now-row")).marginBottom).toBeUndefined();
-    });
-
-    it("«Шаг N из M» под не держащейся строкой: шаг встаёт на 12 pt от верха, а не на высоту строки ниже", async () => {
-      setReducedMotionForTests(false); // плавная прокрутка (после #1555 при «Уменьшить движение» она мгновенная, а в тестах оно включено)
-      const stepsLabel = getPortalStrings("timeline", "ru").stepsLabel;
-      const { transport } = fakeTransport(homeHandlers("MY"));
-      await renderPortal(<HomeScreen />, testApi(transport));
-      await fireEvent(await screen.findByTestId("journey-now-row"), "layout", layout(374)); // высокая строка: не держится
-      await fireEvent.press(screen.getByTestId("journey-now"));
-      await fireEvent(await screen.findByTestId("journey-body"), "layout", layout(700, 400));
-      await fireEvent(screen.getByLabelText(stepsLabel), "layout", layout(500, 60));
-      await fireEvent(screen.getByTestId("step-my-2-documents"), "layout", layout(120, 120));
-      // 400 (блок) + 60 (список) + 120 (шаг) - 12: высоту строки не вычитаем, под ней ничего не держится
-      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ y: 568, animated: true }));
-    });
-  });
-
-  it("без прогресса (approved) строки шага нет, закреплять нечего", async () => {
+  it("без прогресса (approved): на пилюле «Все шаги», она раскрывает путь", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport, { tier: "approved" }));
-    await screen.findByTestId("journey-fold");
-    const { ids, sticky } = scrollBlocks();
-    expect(ids).not.toContain("journey-now-row");
-    expect(ids).not.toContain("journey-end");
-    expect(sticky).toEqual([]);
+    const pill = await screen.findByTestId("journey-all");
+    expect(pill.props.accessibilityLabel).toBe("Все шаги");
+    expect(screen.queryByTestId("journey-now")).toBeNull();
+    await fireEvent.press(pill);
+    expect(await screen.findByTestId("journey-body")).toBeTruthy();
   });
 
-  it("страны нет: тёмная плашка и выбор страны, закреплённых блоков нет", async () => {
+  it("страны нет: плашка без пилюли и без фото, выбор страны первым блоком листа", async () => {
     const { transport } = fakeTransport(homeHandlers("MY", { student_country_choice_v1: { country: null, source: "none", savedAt: null } }));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByText("Выберите страну");
     const { ids, sticky } = scrollBlocks();
     expect(ids[0]).toBe("home-screen");
-    expect(ids).not.toContain("journey-now-row");
-    expect(sticky).toEqual([]);
+    expect(sticky).toBeUndefined();
+    expect(screen.queryByTestId("journey-now")).toBeNull();
+    expect(screen.queryByTestId("journey-all")).toBeNull();
+    expect(screen.queryByTestId("change-country")).toBeNull();
+    expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("пока «Главная» на экране, значки строки состояния светлые (фото под ними); уход возвращает цвет темы", async () => {
+    const { setStatusBarStyle } = jest.requireMock("expo-status-bar") as { setStatusBarStyle: jest.Mock };
+    setStatusBarStyle.mockClear();
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    const { unmount } = await renderPortal(<HomeScreen />, testApi(transport));
+    await screen.findByTestId("slot-news");
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith("light");
+    await unmount();
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
   });
 });
 
@@ -250,35 +161,44 @@ describe("карточка пути из нескольких блоков", () 
     expect(cardEdge(lightTokens as never, "light", "first").boxShadow).toBe(lightTokens.shadowCard);
   });
 
-  it("на экране: свёрнутый путь закрыт строкой шага, раскрытый - шагами", async () => {
+  it("на экране путь - одна карточка листа: скругление 22 и тень, рамки нет; у шагов внутри ни рамки, ни тени", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("journey-now-row");
-    expect(flat(screen.getByTestId("journey")).borderBottomWidth).toBe(0); // шапка не закрывает карточку
-    expect(flat(screen.getByTestId("journey-now-row"))).toMatchObject({ borderBottomWidth: 1, borderBottomLeftRadius: lightTokens.radiusCard });
-    await fireEvent.press(screen.getByTestId("journey-fold"));
+    await fireEvent.press(await screen.findByTestId("journey-now"));
     const body = await screen.findByTestId("journey-body");
-    expect(flat(screen.getByTestId("journey-now-row"))).toMatchObject({ borderBottomWidth: 1, borderBottomLeftRadius: 0 }); // теперь это линия между строкой и шагами
-    expect(flat(body)).toMatchObject({ borderBottomWidth: 1, borderBottomLeftRadius: lightTokens.radiusCard });
+    expect(flat(screen.getByTestId("journey"))).toMatchObject({ borderRadius: 22, backgroundColor: lightTokens.surface, boxShadow: lightTokens.shadowCard, overflow: "hidden" });
+    expect(flat(screen.getByTestId("journey")).borderWidth).toBeUndefined();
+    expect(flat(body)).toMatchObject({ borderLeftWidth: 0, borderRightWidth: 0, borderTopWidth: 0, borderBottomWidth: 0, boxShadow: undefined });
   });
 });
 
-describe("шапка пути и плашка", () => {
-  it("красные пятна лежат под шапкой пути; знак EVO - только у плашки без страны", async () => {
+describe("шапка на фото и плашка", () => {
+  it("фото столицы под тёмным градиентом снизу; красных пятен и знака EVO у новой шапки нет", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-photo", { includeHiddenElements: true });
-    expect(screen.getByTestId("hero-wash", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId("hero-gradient", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("hero-wash", { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByTestId("hero-mark", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("плашка без страны: красные пятна и знак EVO, тень карточки", async () => {
+  it("плашка без страны ровная: графит токена, без пятен, знака и тени", async () => {
     const { transport } = fakeTransport(homeHandlers("MY", { student_country_choice_v1: { country: null, source: "none", savedAt: null } }));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByText("Выберите страну");
-    expect(screen.getByTestId("hero-wash", { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByTestId("hero-mark", { includeHiddenElements: true })).toBeTruthy();
-    expect(flat(screen.getByTestId("home-hero")).boxShadow).toBe(lightTokens.shadowCard);
+    expect(flat(screen.getByTestId("home-hero"))).toMatchObject({ backgroundColor: lightTokens.heroBg, overflow: "hidden" });
+    expect(flat(screen.getByTestId("home-hero")).boxShadow).toBeUndefined();
+    expect(screen.queryByTestId("hero-wash", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("hero-gradient", { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("сверху знак EVO на тёмном (30 pt) и колокольчик в белом круге 44", async () => {
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    await screen.findByTestId("hero-sub");
+    expect(flat(screen.getByTestId("hero-logo", { includeHiddenElements: true })).height).toBe(30);
+    expect(flat(screen.getByTestId("hero-bell"))).toMatchObject({ width: 44, height: 44, borderRadius: 22, backgroundColor: lightTokens.surface });
+    expect(screen.getByTestId("notification-bell").props.accessibilityRole).toBe("link");
   });
 
   it("заголовок пути для читалки: «Путь поступления: страна» скрытым заголовком, приветствие остаётся единственным видимым", async () => {
@@ -304,12 +224,13 @@ describe("шапка пути и плашка", () => {
 
   it.each([
     ["MY", "с фото столицы"],
-    ["CN", "без фото (тёмная плашка)"],
-  ])("низ шапки пути 52 всегда, %s: когда фото приходит позже индекса каталога, шапка не вырастает (веб: `padding-bottom: 52px`)", async (country) => {
+    ["CN", "без фото (плашка)"],
+  ])("низ шапки одинаков, %s: когда фото приходит позже индекса каталога, шапка не вырастает; лист заходит на запас под текстом", async (country) => {
     const { transport } = fakeTransport(homeHandlers(country));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-sub");
-    expect(flat(screen.getByTestId("hero-content"))).toMatchObject({ paddingTop: 22, paddingBottom: 52 });
+    expect(flat(screen.getByTestId("hero-content"))).toMatchObject({ paddingBottom: SHEET_OVERLAP + 18 });
+    expect(flat(screen.getByTestId("home-hero")).minHeight).toBeGreaterThanOrEqual(360);
   });
 
   it("после сохранения страны читалка называет новый заголовок пути; тот же выбор ничего не объявляет", async () => {
@@ -339,127 +260,135 @@ describe("шапка пути и плашка", () => {
   });
 });
 
-describe("«Шаг N из M» ведёт к текущему шагу", () => {
+describe("пилюля «N из M» ведёт к текущему шагу", () => {
   const stepsLabel = getPortalStrings("timeline", "ru").stepsLabel;
+  /** Раскладка открытой карточки пути: место карточки в списке, шагов в карточке, списка в шагах и текущего шага. */
+  async function placeSteps(card: number, body: number, list: number, step: number) {
+    await fireEvent(await screen.findByTestId("journey"), "layout", layout(900, card));
+    await fireEvent(screen.getByTestId("journey-body"), "layout", layout(700, body));
+    await fireEvent(screen.getByLabelText(stepsLabel), "layout", layout(500, list));
+    await fireEvent(screen.getByTestId("step-my-2-documents"), "layout", layout(120, step));
+  }
 
-  it("раскрывает путь и текущий шаг и прокручивает его под закреплённую строку: место блоков, высота строки и 12 px", async () => {
+  it("раскрывает путь и текущий шаг и прокручивает к нему: место карточки, шагов в ней, списка, шага и 12 px", async () => {
     setReducedMotionForTests(false); // плавная прокрутка; при «Уменьшить движение» она мгновенная (тест ниже)
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent(await screen.findByTestId("journey-now-row"), "layout", layout(90));
-    await fireEvent.press(screen.getByTestId("journey-now"));
-    // шаги появились: блок шагов, список в нём и сам шаг получают место
-    await fireEvent(await screen.findByTestId("journey-body"), "layout", layout(700, 400));
+    await fireEvent.press(await screen.findByTestId("journey-now"));
+    // шаги появились: карточка, шаги в ней, список и сам шаг получают место; прокрутка ждёт места шага
+    await fireEvent(await screen.findByTestId("journey"), "layout", layout(900, 360));
+    await fireEvent(screen.getByTestId("journey-body"), "layout", layout(700, 56));
     await fireEvent(screen.getByLabelText(stepsLabel), "layout", layout(500, 60));
     expect(scrollTo).not.toHaveBeenCalled();
     await fireEvent(screen.getByTestId("step-my-2-documents"), "layout", layout(120, 120));
-    // 400 (блок) + 60 (список) + 120 (шаг) - 90 (строка) - 12
-    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ y: 478, animated: true }));
+    // 360 (карточка) + 56 (шаги в ней) + 60 (список) + 120 (шаг) - 12
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ y: 584, animated: true }));
     expect(screen.getByTestId("step-toggle-my-2-documents").props.accessibilityState).toMatchObject({ expanded: true });
+  });
+
+  it("место шагов не зависит от того, какое событие раскладки пришло первым: шаги раньше карточки", async () => {
+    setReducedMotionForTests(false);
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    await fireEvent.press(await screen.findByTestId("journey-now"));
+    await fireEvent(await screen.findByTestId("journey-body"), "layout", layout(700, 56));
+    await fireEvent(screen.getByTestId("journey"), "layout", layout(900, 360));
+    await fireEvent(screen.getByLabelText(stepsLabel), "layout", layout(500, 60));
+    await fireEvent(screen.getByTestId("step-my-2-documents"), "layout", layout(120, 120));
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ y: 584, animated: true }));
   });
 
   it("путь уже на экране - прокрутка сразу, без ожидания раскладки", async () => {
     setReducedMotionForTests(false);
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent(await screen.findByTestId("journey-now-row"), "layout", layout(90));
-    await fireEvent.press(screen.getByTestId("journey-fold")); // студент сам раскрыл весь путь
-    await fireEvent(await screen.findByTestId("journey-body"), "layout", layout(700, 400));
-    await fireEvent(screen.getByLabelText(stepsLabel), "layout", layout(500, 60));
-    await fireEvent(screen.getByTestId("step-my-2-documents"), "layout", layout(120, 120));
+    await fireEvent.press(await screen.findByTestId("journey-now"));
+    await placeSteps(360, 56, 60, 120);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
     scrollTo.mockClear();
     await fireEvent.press(screen.getByTestId("journey-now"));
-    expect(scrollTo).toHaveBeenCalledWith({ y: 478, animated: true });
+    expect(scrollTo).toHaveBeenCalledWith({ y: 584, animated: true });
   });
 
   it("при «Уменьшить движение» прокрутка к текущему шагу мгновенная (веб: `behavior: auto`)", async () => {
     setReducedMotionForTests(true);
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent(await screen.findByTestId("journey-now-row"), "layout", layout(90));
-    await fireEvent.press(screen.getByTestId("journey-fold"));
-    await fireEvent(await screen.findByTestId("journey-body"), "layout", layout(700, 400));
-    await fireEvent(screen.getByLabelText(stepsLabel), "layout", layout(500, 60));
-    await fireEvent(screen.getByTestId("step-my-2-documents"), "layout", layout(120, 120));
-    scrollTo.mockClear();
-    await fireEvent.press(screen.getByTestId("journey-now"));
-    expect(scrollTo).toHaveBeenCalledWith({ y: 478, animated: false });
+    await fireEvent.press(await screen.findByTestId("journey-now"));
+    await placeSteps(360, 56, 60, 120);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ y: 584, animated: false }));
   });
 
   it("шаг у самого верха не уходит в минус", async () => {
     setReducedMotionForTests(false);
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent(await screen.findByTestId("journey-now-row"), "layout", layout(90));
-    await fireEvent.press(screen.getByTestId("journey-fold"));
-    await fireEvent(await screen.findByTestId("journey-body"), "layout", layout(700, 0));
-    await fireEvent(screen.getByLabelText(stepsLabel), "layout", layout(500, 0));
-    await fireEvent(screen.getByTestId("step-my-2-documents"), "layout", layout(120, 10));
-    await fireEvent.press(screen.getByTestId("journey-now"));
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: true });
+    await fireEvent.press(await screen.findByTestId("journey-now"));
+    await placeSteps(0, 0, 0, 10);
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: true }));
+  });
+
+  it("«Все шаги» (без прогресса) ведёт к карточке пути, когда её место известно", async () => {
+    setReducedMotionForTests(false);
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport, { tier: "approved" }));
+    await fireEvent.press(await screen.findByTestId("journey-all"));
+    expect(scrollTo).not.toHaveBeenCalled();
+    await fireEvent(await screen.findByTestId("journey"), "layout", layout(900, 360));
+    expect(scrollTo).toHaveBeenCalledWith({ y: 360, animated: true });
+    // путь уже открыт: пилюля ведёт к нему сразу
+    scrollTo.mockClear();
+    await fireEvent.press(screen.getByTestId("journey-all"));
+    expect(scrollTo).toHaveBeenCalledWith({ y: 360, animated: true });
   });
 });
 
 describe("«Свернуть» возвращает экран к карточке пути", () => {
-  // QA 25.11.2026: «Свернуть» на закреплённой строке глубоко в пути оставляло прежний сдвиг прокрутки, и экран оказывался на ~1500 pt
-  // ниже карточки: шаги под строкой пропали, а сдвиг остался. Ревью: у самого верха страницы (карточка на 16 pt ниже края) возврат
-  // сдвигал страницу на эти 16 pt, поэтому возвращаем только когда экран ниже верха карточки.
-  /** Сообщить карточке пути её место на экране: до того, как путь отрисован, на её месте стоит плашка без `onLayout`. */
-  async function placeCard(y: number) {
-    await screen.findByTestId("journey");
-    await fireEvent(screen.getByTestId("home-screen"), "layout", layout(420, y));
+  // QA 25.11.2026: «Свернуть» глубоко в пути оставляло прежний сдвиг прокрутки, и экран оказывался на ~1500 pt ниже карточки:
+  // шаги пропали, а сдвиг остался. Ревью: у самого верха страницы возврат сдвигал страницу, поэтому возвращаем только когда экран
+  // ниже верха карточки. В новом виде путь открывает пилюля шапки, сворачивает «Свернуть» в карточке пути.
+  /** Открыть путь пилюлей и сообщить карточке её место в списке экрана. */
+  async function openAt(y: number, pill = "journey-now") {
+    await fireEvent.press(await screen.findByTestId(pill));
+    await fireEvent(await screen.findByTestId("journey"), "layout", layout(900, y));
+    scrollTo.mockClear();
   }
   /** Прокрутка списка: верх окна стоит на `y` пунктов от начала содержимого. */
   const scrollTop = (y: number) => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } });
 
-  it("свернули глубоко в пути - экран сразу, без анимации, встаёт на верх карточки; раскрытие экран не двигает", async () => {
+  it("свернули глубоко в пути - экран сразу, без анимации, встаёт на верх карточки", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await placeCard(24);
-    await fireEvent.press(await screen.findByTestId("journey-fold")); // раскрыли весь путь
-    await screen.findByTestId("journey-body");
-    expect(scrollTo).not.toHaveBeenCalled();
+    await openAt(360);
     await scrollTop(1500); // ушли вглубь пути
-    await fireEvent.press(screen.getByTestId("journey-fold")); // свернули со строки шага
-    expect(scrollTo).toHaveBeenCalledTimes(1);
-    expect(scrollTo).toHaveBeenCalledWith({ y: 24, animated: false });
-    await waitFor(() => expect(screen.queryByTestId("journey-body")).toBeNull());
-    // и снова раскрыли: прокрутки нет
-    scrollTo.mockClear();
     await fireEvent.press(screen.getByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
-    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 360, animated: false });
+    await waitFor(() => expect(screen.queryByTestId("journey-body")).toBeNull());
   });
 
-  it("у самого верха страницы «Свернуть» её не двигает: на верху карточки и выше (в том числе отрицательный сдвиг iPhone) прокрутки нет", async () => {
+  it("экран на карточке или выше неё (в том числе отрицательный сдвиг iPhone) - «Свернуть» его не двигает", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await placeCard(16); // верх карточки на 16 pt: боковой отступ содержимого
-    await fireEvent.press(await screen.findByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
     const foldAt = async (y: number) => {
+      await openAt(360);
       await scrollTop(y);
-      scrollTo.mockClear();
-      await fireEvent.press(screen.getByTestId("journey-fold")); // свернуть
+      await fireEvent.press(screen.getByTestId("journey-fold"));
       const called = scrollTo.mock.calls.length;
       await waitFor(() => expect(screen.queryByTestId("journey-body")).toBeNull());
-      await fireEvent.press(screen.getByTestId("journey-fold")); // раскрыть обратно для следующего прогона
-      await screen.findByTestId("journey-body");
       return called;
     };
     expect(await foldAt(0)).toBe(0); // страница у самого верха: двигать нечего
     expect(await foldAt(-30)).toBe(0); // «резинка» iPhone: сдвиг отрицательный
-    expect(await foldAt(16)).toBe(0); // ровно на верху карточки
-    expect(await foldAt(16.5)).toBe(1); // чуть ниже карточки: возвращаем
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 16, animated: false });
+    expect(await foldAt(360)).toBe(0); // ровно на верху карточки
+    expect(await foldAt(360.5)).toBe(1); // чуть ниже карточки: возвращаем
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 360, animated: false });
   });
 
   it("верх карточки выше края (минус от раскладки): возврат не уходит в минус", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await placeCard(-3);
-    await fireEvent.press(await screen.findByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
+    await openAt(-3);
     await scrollTop(300);
     await fireEvent.press(screen.getByTestId("journey-fold"));
     expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
@@ -468,7 +397,7 @@ describe("«Свернуть» возвращает экран к карточк
   it("место карточки ещё не известно (раскладки не было): путь сворачивается без прокрутки", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId("journey-fold"));
+    await fireEvent.press(await screen.findByTestId("journey-now"));
     await screen.findByTestId("journey-body");
     await scrollTop(300);
     await fireEvent.press(screen.getByTestId("journey-fold"));
@@ -479,23 +408,19 @@ describe("«Свернуть» возвращает экран к карточк
   it("положение прокрутки не знают, пока список не прокручивали: считается верх страницы, прокрутки нет", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await placeCard(24);
-    await fireEvent.press(await screen.findByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
+    await openAt(360);
     await fireEvent.press(screen.getByTestId("journey-fold")); // событий прокрутки не было
     await waitFor(() => expect(screen.queryByTestId("journey-body")).toBeNull());
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it("«Свернуть» в шапке (без строки шага, approved) тоже возвращает к карточке, если экран ниже неё", async () => {
+  it("без строки шага (approved) «Свернуть» тоже возвращает к карточке, если экран ниже неё", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport, { tier: "approved" }));
-    await placeCard(8);
-    await fireEvent.press(await screen.findByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
-    await scrollTop(300);
+    await openAt(320, "journey-all");
+    await scrollTop(900);
     await fireEvent.press(screen.getByTestId("journey-fold"));
-    expect(scrollTo).toHaveBeenCalledWith({ y: 8, animated: false });
+    expect(scrollTo).toHaveBeenCalledWith({ y: 320, animated: false });
   });
 
   it("список сообщает положение прокрутки: событие каждые 16 мс, обработчик только у экрана, которому он нужен", async () => {
@@ -521,17 +446,6 @@ describe("блоки входят по очереди", () => {
     for (const slot of [0, 1, 2, 3, 4]) expect(delays.has(slot * lightTokens.stagger)).toBe(true);
     expect(flat(screen.getByTestId("slot-dates")).opacity).toBe(0);
     expect(flat(screen.getByTestId("slot-evo")).opacity).toBeUndefined(); // обычный блок, без входа
-  });
-
-  it("полоса шагов растёт один раз: scaleX с нуля", async () => {
-    setReducedMotionForTests(false);
-    jest.spyOn(Animated, "timing").mockImplementation(() => ({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() }) as never);
-    const { transport } = fakeTransport(homeHandlers("MY"));
-    await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("journey-now-row");
-    const meter = screen.getByTestId("journey-meter");
-    expect(flat(meter).transformOrigin).toBe("left center");
-    expect(JSON.stringify(flat(meter).transform)).toContain('"scaleX":0');
   });
 
   it("при «Уменьшить движение» всё стоит на месте сразу", async () => {

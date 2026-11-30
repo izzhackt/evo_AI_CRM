@@ -500,11 +500,11 @@ describe("нижний запас страницы урока", () => {
     expect(content.paddingBottom).toBeGreaterThan(TAB_BAR_CLEARANCE);
   });
 
-  it("у клиента без панели вкладок (approved) запаса под неё нет", async () => {
+  it("у approved тоже панель-капсула (Главная, Учёба, Ещё): запас под неё есть", async () => {
     const fake = fakeTransport({ [READ]: lessonView(SPEC), [START]: attemptFixture(1) });
     await renderPortal(<EnglishLessonScreen lessonId={lessonId(1)} />, testApi(fake.transport, { tier: "approved" }));
     await screen.findByTestId("english-lesson-title");
     const content = screen.getByTestId("english-lesson-screen-scroll").props.contentContainerStyle as { paddingBottom: number };
-    expect(content.paddingBottom).toBe(34);
+    expect(content.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE); // у approved теперь тоже капсула вкладок (новый вид, 30.11.2026)
   });
 });

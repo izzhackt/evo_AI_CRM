@@ -1,0 +1,158 @@
+// Вкладка «Ещё» нового вида (30.11.2026): карточка профиля (буква имени, имя, страна и набор как в шапке «Главной»), «Оплата» со
+// следующим платежом только у сопровождаемого, группа «Выбор»: университеты со счётом избранного и профессии с «Подбор с Эви», где
+// Эви доступна. Чтения идут по настоящему пути приложения на поддельном транспорте (ключ Эви - подменённый `fetch`); данные синтетические.
+import { act, fireEvent, screen, within } from "@testing-library/react-native";
+import { router } from "expo-router";
+import { StyleSheet } from "react-native";
+
+import { MoreScreen, nameInitial } from "@/features/hub/MoreScreen";
+import { lightTokens } from "@/theme/tokens.generated";
+import { byIds, favorites, restoreNow, saved, setNow } from "@/test-fixtures/home";
+import { renderPortal, testApi } from "@/test-fixtures/render";
+import { paymentCenterRow, paymentDueRow } from "@/test-fixtures/rpc-rows";
+import { fakeTransport } from "@/test-fixtures/universities";
+
+jest.mock("expo-router", () => ({
+  router: { navigate: jest.fn() },
+  useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }),
+}));
+
+const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
+const GRANTED = { status: "granted", policyVersion: "2026-10-25", decidedAt: "2026-11-01T10:00:00Z", currentPolicyVersion: "2026-10-25" };
+const DECLINED = { ...GRANTED, status: "declined" };
+
+// Есть ли у сервера ключ Эви: ответ GET маршрута Эви. Сети нет - подмена `fetch` на границе приложения.
+let eviAvailable: unknown = true;
+const realFetch = globalThis.fetch;
+beforeEach(() => {
+  setNow("2026-09-08T05:00:00Z");
+  eviAvailable = true;
+  jest.mocked(router.navigate).mockClear();
+  globalThis.fetch = jest.fn(async () => new Response(JSON.stringify({ available: eviAvailable }), { status: 200 })) as unknown as typeof fetch;
+});
+afterEach(async () => {
+  // Запросы, которые экран не дожидался (ключ Эви), доигрывают внутри act, пока экран ещё на месте.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  globalThis.fetch = realFetch;
+  restoreNow();
+});
+
+function handlers(extra: Record<string, unknown> = {}) {
+  return {
+    student_country_choice_v1: saved("CN"),
+    student_university_favorites_v1: favorites(2),
+    student_university_catalog_by_ids_v1: byIds,
+    student_portal_payment_center_v1: paymentCenterRow(),
+    portal_ai_consent_get_v1: GRANTED,
+    ...extra,
+  };
+}
+
+async function open(extra: Record<string, unknown> = {}, tier: "assisted" | "approved" = "assisted", lang: "ru" | "ky" = "ru") {
+  const fake = fakeTransport(handlers(extra));
+  const view = await renderPortal(<MoreScreen />, testApi(fake.transport, { tier }), lang);
+  await screen.findByTestId("more-profile-sub");
+  return { ...fake, ...view };
+}
+
+describe("оглавление «Ещё»", () => {
+  it("крупный заголовок «Ещё»; выхода, языка и темы здесь нет (они в «Профиле»)", async () => {
+    await open();
+    expect(screen.getByTestId("title-more")).toHaveTextContent("Ещё");
+    expect(flat(screen.getByTestId("title-more"))).toMatchObject({ fontSize: 30, fontFamily: "GolosText-Bold" });
+    expect(screen.queryByText("Выйти")).toBeNull();
+    expect(screen.queryByTestId("sign-out")).toBeNull();
+  });
+
+  it("профиль: круг 58 цветом текста с белой буквой имени, имя и «Китай · набор на …» как в шапке «Главной»; ведёт в «Профиль»", async () => {
+    await open();
+    const card = screen.getByTestId("more-profile");
+    // Круг декоративный (имя читается рядом), поэтому поиск со скрытыми от читалки элементами.
+    const letter = within(card).getByText("Т", { includeHiddenElements: true });
+    expect(flat(letter)).toMatchObject({ color: lightTokens.surface, fontSize: 22, fontFamily: "GolosText-Bold" });
+    expect(screen.getByTestId("more-profile-name")).toHaveTextContent("Тест Студентов");
+    expect(screen.getByTestId("more-profile-sub")).toHaveTextContent(/^Китай · набор на сентябрь 2027 года$/);
+    expect(card.props.accessibilityLabel).toBe("Профиль. Тест Студентов. Китай · набор на сентябрь 2027 года");
+    await fireEvent.press(card);
+    expect(router.navigate).toHaveBeenCalledWith("/profile");
+  });
+
+  it("первая буква имени для круга: заглавная, пустое имя - «?»", () => {
+    expect(nameInitial("айбек Токтогулов")).toBe("А");
+    expect(nameInitial("  ")).toBe("?");
+  });
+});
+
+describe("«Оплата» (только сопровождаемый)", () => {
+  it("сумма к оплате и срок следующего транша, как в «Как оплатить»; ведёт в «Оплату»", async () => {
+    await open();
+    const next = within(await screen.findByTestId("more-payments-next"));
+    // Остаток 60 USD минус чек на 40 на проверке = 20 к оплате.
+    expect(flat(next.getByText(/^20\s\$$/))).toMatchObject({ fontFamily: "GolosText-SemiBold", fontVariant: ["tabular-nums"] });
+    expect(next.getByText("до 01.12.2026")).toBeTruthy();
+    expect(flat(next.getByText("до 01.12.2026")).color).toBe(lightTokens.text2);
+    await fireEvent.press(screen.getByTestId("more-payments"));
+    expect(router.navigate).toHaveBeenCalledWith("/payments");
+  });
+
+  it("просрочено: срок словом «просрочено» цветом ошибки", async () => {
+    await open({ student_portal_payment_center_v1: paymentCenterRow({ dues: [paymentDueRow({ overdue: true })] }) });
+    const due = within(await screen.findByTestId("more-payments-next")).getByText("просрочено, срок был 01.12.2026");
+    expect(flat(due).color).toBe(lightTokens.error);
+  });
+
+  it("платежей нет: строка остаётся переходом без суммы", async () => {
+    await open({ student_portal_payment_center_v1: paymentCenterRow({ dues: [] }) });
+    expect(screen.getByTestId("more-payments")).toBeTruthy();
+    expect(screen.queryByTestId("more-payments-next")).toBeNull();
+  });
+
+  it("approved: строки «Оплата» нет и платежи не читаются", async () => {
+    const { calls } = await open({}, "approved");
+    expect(screen.queryByTestId("more-payments")).toBeNull();
+    expect(calls.some((call) => call.name === "student_portal_payment_center_v1")).toBe(false);
+  });
+});
+
+describe("«Выбор»", () => {
+  it("«Университеты»: «2 в списке» по избранному; «Профессии»: «Подбор с Эви»; строки ведут в разделы", async () => {
+    await open();
+    expect(screen.getByText("Выбор").props.accessibilityRole).toBe("header");
+    const universities = screen.getByTestId("more-universities");
+    expect(await within(universities).findByText("2 в списке")).toBeTruthy();
+    expect(universities.props.accessibilityLabel).toBe("Университеты. 2 в списке");
+    const professions = screen.getByTestId("more-professions");
+    expect(within(professions).getByText("Подбор с Эви")).toBeTruthy();
+    await fireEvent.press(universities);
+    expect(router.navigate).toHaveBeenCalledWith("/universities");
+    await fireEvent.press(professions);
+    expect(router.navigate).toHaveBeenCalledWith("/professions");
+  });
+
+  it("избранного нет: у «Университетов» значения нет", async () => {
+    await open({ student_university_favorites_v1: [] });
+    expect(screen.getByTestId("more-universities").props.accessibilityLabel).toBe("Университеты");
+  });
+
+  it("согласие на ИИ отозвано или у сервера нет ключа Эви: «Подбор с Эви» не обещается", async () => {
+    await open({ portal_ai_consent_get_v1: DECLINED });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(within(screen.getByTestId("more-professions")).queryByText("Подбор с Эви")).toBeNull();
+    eviAvailable = false;
+    await open();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(within(screen.getByTestId("more-professions")).queryByText("Подбор с Эви")).toBeNull();
+  });
+
+  it("кыргызский: подписи из словарей", async () => {
+    await open({}, "assisted", "ky");
+    expect(screen.getByTestId("title-more")).toHaveTextContent("Дагы");
+    expect(await screen.findByText("Тизмеде: 2")).toBeTruthy();
+  });
+});

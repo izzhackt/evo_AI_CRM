@@ -1,5 +1,5 @@
-// Шапка «Главной» (веб #1489): фото столицы с «©», «страна · набор», отсчёт до ближайшей даты, тёмная плашка без фото
-// и без страны, светлая и тёмная темы.
+// Шапка «Главной» (веб #1489, новый вид 30.11.2026): фото столицы с «©», «страна · набор» (открывает смену страны), отсчёт до
+// ближайшей даты крупным числом, белая пилюля шага, графитовая плашка без фото и без страны, светлая и тёмная темы.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
@@ -73,13 +73,14 @@ describe("шапка на фото столицы", () => {
     open.mockRestore();
   });
 
-  it("раскрытая подпись «©» не закрывает кнопки шапки: стоит в потоке под ними, а кнопка «©» лежит в углу", async () => {
+  it("раскрытая подпись «©» не закрывает пилюлю шага: стоит в потоке под ней, а кнопка «©» лежит справа от пилюли", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-photo", { includeHiddenElements: true });
-    // кнопка «©» - в правом нижнем углу шапки, в запасе под кнопками (нижний отступ шапки 52 pt, кнопка 44 pt)
+    // кнопка «©» - справа внизу колонки текста, на уровне пилюли (пилюля 48, кнопка 44), а пилюля не заходит под неё
     const button = screen.getByTestId("hero-credit");
-    expect(flat(button)).toMatchObject({ position: "absolute", right: 2, bottom: 6, width: 44, height: 44 });
+    expect(flat(button)).toMatchObject({ position: "absolute", right: -10, bottom: 2, width: 44, height: 44 });
+    expect(flat(screen.getByTestId("journey-now").parent!).paddingRight).toBe(44);
     await fireEvent.press(button);
     const text = screen.getByTestId("hero-credit-text");
     // подпись не абсолютная и не лежит ни в одном абсолютном блоке до самой шапки: она в потоке, значит не поверх чего-либо
@@ -90,17 +91,43 @@ describe("шапка на фото столицы", () => {
       ancestors += 1;
     }
     expect(ancestors).toBeGreaterThan(0); // обход действительно прошёл по предкам, а не стоял на месте
-    // и она идёт в колонке шапки ПОСЛЕ кнопок «Все шаги» / «Сменить страну»: ниже них, а не над ними
-    const column = columnOf(screen.toJSON(), "change-country", "hero-credit-text");
+    // и она идёт в колонке шапки ПОСЛЕ пилюли шага, а пилюля - после приветствия, страны и отсчёта
+    const column = columnOf(screen.toJSON(), "journey-now", "hero-credit-text");
     expect(column).not.toBeNull();
     const children = column!.children as JsonNode[];
     const at = (testID: string) => children.findIndex((child) => containsTestId(child, testID));
-    expect(at("hero-credit-text")).toBeGreaterThan(at("change-country"));
-    expect(at("change-country")).toBeGreaterThan(at("hero-countdown"));
+    expect(at("hero-credit-text")).toBeGreaterThan(at("journey-now"));
+    expect(at("journey-now")).toBeGreaterThan(at("change-country"));
+    expect(at("change-country")).toBe(at("hero-countdown"));
     // повторное нажатие сворачивает подпись, шапка возвращается к прежней высоте
     await fireEvent.press(button);
     expect(screen.queryByTestId("hero-credit-text")).toBeNull();
     expect(screen.getByTestId("hero-credit").props.accessibilityState).toMatchObject({ expanded: false });
+  });
+
+  it("строка «страна · набор ⌄» - кнопка смены страны: открывает выбор под шапкой и закрывает его", async () => {
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    const line = await screen.findByTestId("change-country");
+    expect(line.props.accessibilityRole).toBe("button");
+    expect(line.props.accessibilityLabel).toMatch(/^Малайзия · .+\. Сменить страну$/);
+    expect(line.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(within(line).getByTestId("hero-sub")).toHaveTextContent(/^Малайзия · /);
+    await fireEvent.press(line);
+    expect(await screen.findByTestId("country-picker")).toBeTruthy();
+    expect(screen.getByTestId("change-country").props.accessibilityState).toMatchObject({ expanded: true });
+    await fireEvent.press(screen.getByTestId("change-country"));
+    await waitFor(() => expect(screen.queryByTestId("country-picker")).toBeNull());
+  });
+
+  it("«Пока не решил»: строки страны нет, на её месте «Сменить страну» - выбор страны остаётся доступен", async () => {
+    const { transport } = fakeTransport(homeHandlers("UNDECIDED"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    const line = await screen.findByTestId("change-country");
+    expect(screen.queryByTestId("hero-sub")).toBeNull();
+    expect(within(line).getByText("Сменить страну")).toBeTruthy();
+    await fireEvent.press(line);
+    expect(await screen.findByTestId("country-picker")).toBeTruthy();
   });
 
   it("копия не загрузилась - оригинал; и он не загрузился - тёмная плашка без «©»", async () => {
@@ -164,10 +191,10 @@ describe("шапка на фото столицы", () => {
     await screen.findByTestId("hero-sub");
     await screen.findByTestId("case-open");
     expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
-    expect(screen.getByTestId("journey")).toBeTruthy();
+    expect(screen.getByTestId("journey-now")).toBeTruthy(); // путь на месте: пилюля шага есть
   });
 
-  it("без страны - тёмная плашка с приветствием и отсчётом, фото и «©» нет", async () => {
+  it("без страны - графитовая плашка с приветствием и отсчётом, фото, «©» и пилюли нет", async () => {
     const { transport } = fakeTransport(homeHandlers("MY", { student_country_choice_v1: { country: null, source: "none", savedAt: null } }));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByText("Выберите страну");
@@ -175,6 +202,8 @@ describe("шапка на фото столицы", () => {
     expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByTestId("hero-sub")).toBeNull();
     expect(await screen.findByTestId("hero-countdown")).toBeTruthy(); // отсчёт есть и у тёмной плашки (веб #1489)
+    expect(screen.queryByTestId("change-country")).toBeNull(); // выбор страны - карточкой на листе
+    expect(screen.queryByTestId("journey-now")).toBeNull();
   });
 });
 
@@ -189,6 +218,8 @@ describe("приветствие", () => {
     expect(greeting.props.minimumFontScale).toBe(0.6);
     // шрифт системы растёт не больше, чем на 20%: заголовок не вытесняет остальную шапку
     expect(greeting.props.maxFontSizeMultiplier).toBe(1.2);
+    // макет: 24 pt жирным, белым на фото в обеих темах
+    expect(flat(greeting)).toMatchObject({ fontSize: 24, color: lightTokens.heroInk });
   });
 
   it("у тёмной плашки без страны приветствие устроено так же", async () => {
@@ -258,22 +289,33 @@ describe("отсчёт до ближайшей даты", () => {
     expect(navigate).toHaveBeenCalledWith(`/documents?focus=${SLOT_ID}`);
   });
 
-  // QA 25.11.2026: слово «Просрочено» рисовалось размером числа (44 pt) и занимало три четверти строки, число - размером слова.
+  // QA 25.11.2026: слово «Просрочено» рисовалось размером числа и занимало три четверти строки. Новый вид: число 72, слово 32.
   it.each([
-    ["2026-09-08T05:00:00Z", "4", lightTokens.sizeDisplay * 1.375, lightTokens.sizeDisplay * 1.375], // число: крупно, интерлиньяж 1
-    ["2026-09-12T02:00:00Z", "Сегодня", lightTokens.sizeTitle, lightTokens.sizeTitle * 1.2],
-    ["2026-09-11T05:00:00Z", "Завтра", lightTokens.sizeTitle, lightTokens.sizeTitle * 1.2],
-    ["2026-09-20T05:00:00Z", "Просрочено", lightTokens.sizeTitle, lightTokens.sizeTitle * 1.2],
+    ["2026-09-08T05:00:00Z", "4", 72, 72 * 1.05], // число: крупно, интерлиньяж почти 1
+    ["2026-09-12T02:00:00Z", "Сегодня", lightTokens.sizeDisplay, lightTokens.sizeDisplay * 1.2],
+    ["2026-09-11T05:00:00Z", "Завтра", lightTokens.sizeDisplay, lightTokens.sizeDisplay * 1.2],
+    ["2026-09-20T05:00:00Z", "Просрочено", lightTokens.sizeDisplay, lightTokens.sizeDisplay * 1.2],
   ])("при «сегодня» %s «%s» набрано размером %s, интерлиньяж %s: слово мельче числа", async (today, text, fontSize, lineHeight) => {
     moveNow(today);
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-countdown");
     const big = within(screen.getByTestId("hero-countdown-big", { includeHiddenElements: true })).getByText(text, { includeHiddenElements: true });
-    expect(flat(big)).toMatchObject({ fontSize, lineHeight });
+    expect(flat(big)).toMatchObject({ fontSize, lineHeight, fontVariant: ["tabular-nums"] });
     // система не раздувает ни число, ни слово больше, чем на 20%: иначе при крупном шрифте плашка выходит за шапку
     expect(big.props.maxFontSizeMultiplier).toBe(1.2);
     expect(big.props.numberOfLines).toBeUndefined(); // «Просрочено» не обрезается
+  });
+
+  it("рядом с числом две строки: «дня до 12 сент.» 22 pt жирным и дело обычным текстом, обе шрифтом Golos, а не моноширинным", async () => {
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    const count = await screen.findByTestId("hero-countdown");
+    const line = within(count).getByText("дня до 12 сент.", { includeHiddenElements: true });
+    expect(flat(line)).toMatchObject({ fontSize: 22, fontFamily: "GolosText-Bold" });
+    const title = within(count).getByText("Замените документ: Паспорт", { includeHiddenElements: true });
+    expect(String(flat(title).fontFamily)).toMatch(/^GolosText/);
+    expect(String(flat(within(count).getByText("4", { includeHiddenElements: true })).fontFamily)).toBe("GolosText-Bold");
   });
 
   it("строка отсчёта переносится: дата и дело остаются рядом с числом, пока им хватает 180 pt, иначе уходят строкой ниже на всю ширину", async () => {
@@ -281,12 +323,12 @@ describe("отсчёт до ближайшей даты", () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     const count = await screen.findByTestId("hero-countdown");
-    expect(flat(count)).toMatchObject({ flexDirection: "row", flexWrap: "wrap", columnGap: 10 });
+    expect(flat(count)).toMatchObject({ flexDirection: "row", flexWrap: "wrap", columnGap: 12 });
     const text = screen.getByTestId("hero-countdown-text", { includeHiddenElements: true });
     // столбец подписи растёт на остаток строки, сжимается и не требует меньше 180 pt; нулевой минимум - чтобы название не распирало шапку
     expect(flat(text)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0 });
-    // название дела в одну строку с многоточием (как на вебе), дата - над ним
-    expect(within(text).getByText("Замените документ: Паспорт", { includeHiddenElements: true }).props.numberOfLines).toBe(1);
+    // название дела не длиннее двух строк, дата - над ним
+    expect(within(text).getByText("Замените документ: Паспорт", { includeHiddenElements: true }).props.numberOfLines).toBe(2);
   });
 
   it("дат на 60 дней нет - отсчёта нет", async () => {
@@ -310,18 +352,23 @@ describe("отсчёт до ближайшей даты", () => {
 });
 
 describe("светлая и тёмная тема", () => {
-  it("шапка одинакова в обеих темах (графит с белым текстом), остальное берёт токены темы", async () => {
+  it("шапка одинакова в обеих темах (графит с белым текстом, белая пилюля), лист и карточки берут токены темы", async () => {
     await AsyncStorage.setItem("evo.theme", "dark");
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-sub");
-    await waitFor(() => expect(flat(screen.getByTestId("journey")).backgroundColor).toBe(darkTokens.surface));
-    // шапка: графит и красная кромка не зависят от темы
+    await waitFor(() => expect(flat(screen.getByTestId("home-sheet-edge", { includeHiddenElements: true })).backgroundColor).toBe(darkTokens.bg));
+    // шапка: графит и белая пилюля не зависят от темы
     expect(flat(screen.getByTestId("home-hero")).backgroundColor).toBe(darkTokens.heroBg);
-    expect(flat(screen.getByTestId("home-hero")).borderTopColor).toBe(darkTokens.brandRed);
-    // строка шага и карточки - цвета тёмной темы
-    expect(flat(screen.getByTestId("journey-now-row")).borderColor).toBe(darkTokens.line);
-    expect(flat(screen.getByTestId("journey-now-row")).backgroundColor).toBe(darkTokens.surface);
+    expect(flat(screen.getByTestId("journey-now"))).toMatchObject({ backgroundColor: darkTokens.heroInk, minHeight: 48, borderRadius: 24 });
+    expect(flat(screen.getByTestId("journey-chip", { includeHiddenElements: true })).backgroundColor).toBe(darkTokens.heroBg);
+    // колокольчик - на круге поверхности темы
+    expect(flat(screen.getByTestId("hero-bell")).backgroundColor).toBe(darkTokens.surface);
+    // путь раскрыт - карточка цвета тёмной темы и без тени
+    await fireEvent.press(screen.getByTestId("journey-now"));
+    const card = await screen.findByTestId("journey");
+    expect(flat(card).backgroundColor).toBe(darkTokens.surface);
+    expect(flat(card).boxShadow).toBeUndefined();
     expect(darkTokens.heroBg).toBe(lightTokens.heroBg);
     expect(darkTokens.surface).not.toBe(lightTokens.surface);
   });

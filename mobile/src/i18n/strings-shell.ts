@@ -10,6 +10,13 @@ export const SHELL_RU = {
   "shell.tabChats": "Чаты",
   "shell.tabStudy": "Учёба",
   "shell.tabMore": "Ещё",
+  // Оглавление «Учёба» (новый вид, 30.11.2026): карточка CSCA и строка английского.
+  "shell.studyExam": "Экзамен {date}",
+  "shell.studyToExam": "{unit} до экзамена",
+  "shell.studyPlan": "План до экзамена",
+  "shell.studyEnglishLessons": "Уроки английского",
+  // Оглавление «Ещё»: сколько вузов в избранном у строки «Университеты».
+  "shell.moreFavorites": "{count} в списке",
 } as const;
 
 export type ShellStringKey = keyof typeof SHELL_RU;
@@ -18,4 +25,9 @@ export const SHELL_KY: Readonly<Record<ShellStringKey, string>> = {
   "shell.tabChats": "Чаттар", // KY: needs native proofreading
   "shell.tabStudy": "Окуу",
   "shell.tabMore": "Дагы", // KY: needs native proofreading
+  "shell.studyExam": "Экзамен: {date}", // KY: needs native proofreading
+  "shell.studyToExam": "{unit} экзаменге чейин", // KY: needs native proofreading
+  "shell.studyPlan": "Экзаменге чейинки план", // KY: needs native proofreading
+  "shell.studyEnglishLessons": "Англис тили сабактары", // KY: needs native proofreading
+  "shell.moreFavorites": "Тизмеде: {count}", // KY: needs native proofreading
 };

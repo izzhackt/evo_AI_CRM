@@ -3,6 +3,8 @@
 import { fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 
+import { formatPortalMoney } from "@/domain/presentation";
+import { lightTokens } from "@/theme/tokens.generated";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { stripCardWidth } from "@/features/home/HomeList";
 import { OVERVIEW_ROW_EMPTY, PAYMENT_ROW, SLOT_ID } from "@/test-fixtures/rpc-rows";
@@ -130,9 +132,21 @@ describe("«Что сделать сейчас»: дела строками", ()
     await screen.findByTestId("case-open");
     // всего пять дел: число у заголовка, первое с суммой, красная кнопка только одна
     expect(within(screen.getByTestId("slot-case")).getByText("5")).toBeTruthy();
-    expect(within(screen.getByTestId("case-primary")).getByText("Оплата: Взнос 1")).toBeTruthy();
-    expect(screen.getByText("Сумма:")).toBeTruthy();
+    // главное дело (новый вид): слово дела мелко над названием, читалка слышит «Оплата: Взнос 1» одной фразой
+    const primary = screen.getByTestId("case-primary");
+    expect(within(primary).getByText("Оплата")).toBeTruthy();
+    expect(within(primary).getByText("Взнос 1")).toBeTruthy();
+    expect(screen.getByTestId("case-primary-title").props.accessibilityLabel).toBe("Оплата: Взнос 1");
+    // остаток к оплате крупно шрифтом Golos с цифрами одной ширины (не моноширинным), срок - «до 06.09.2026» рядом с пилюлей
+    const amount = screen.getByTestId("case-primary-amount");
+    expect(amount).toHaveTextContent(formatPortalMoney(PAYMENT_ROW.outstanding_minor, "USD"));
+    expect(flat(amount)).toMatchObject({ fontSize: 26, fontFamily: "GolosText-Bold", fontVariant: ["tabular-nums"] });
+    expect(within(primary).getByText("до 06.09.2026")).toBeTruthy();
+    expect(screen.queryByText("Сумма:")).toBeNull();
+    expect(screen.queryByText("Срок:")).toBeNull();
+    // одна красная кнопка 52 pt со скруглением 16
     expect(screen.getAllByTestId(/^case-open$/)).toHaveLength(1);
+    expect(flat(screen.getByTestId("case-open"))).toMatchObject({ minHeight: 52, borderRadius: 16 });
     expect(screen.getByTestId("case-next-0")).toBeTruthy();
     expect(screen.getByTestId("case-next-1")).toBeTruthy();
     expect(screen.queryByTestId("case-next-2")).toBeNull();
@@ -199,7 +213,22 @@ describe("«Что сделать сейчас»: дела строками", ()
     await screen.findByTestId("case-open");
     expect(screen.queryByTestId("case-primary-due")).toBeNull();
     expect(screen.queryByText(/не указан/)).toBeNull();
-    expect(screen.getByText("Сумма:")).toBeTruthy();
+    expect(screen.queryByText(/^до /)).toBeNull();
+    expect(screen.getByTestId("case-primary-amount")).toHaveTextContent(formatPortalMoney(PAYMENT_ROW.outstanding_minor, "USD"));
+  });
+
+  it("заголовок раздела над карточкой: 20 pt жирным, число в сером кружке; карточка без рамки, скругление 22 и мягкая тень", async () => {
+    const { transport } = fakeTransport(homeHandlers("MY", five));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    await screen.findByTestId("case-open");
+    const heading = within(screen.getByTestId("slot-case")).getByText("Что сделать сейчас");
+    expect(heading.props.accessibilityRole).toBe("header");
+    expect(flat(heading)).toMatchObject({ fontSize: 20, fontFamily: "GolosText-Bold" });
+    const count = within(screen.getByTestId("slot-case")).getByText("5");
+    expect(flat(count.parent!)).toMatchObject({ backgroundColor: lightTokens.line, borderRadius: 13 });
+    const card = screen.getByTestId("case-primary").parent!;
+    expect(flat(card)).toMatchObject({ backgroundColor: lightTokens.surface, borderRadius: 22, boxShadow: lightTokens.shadowCard });
+    expect(flat(card).borderWidth).toBeUndefined();
   });
 
   it("сбой чтения дела: плашка с повтором вместо числа и «?»", async () => {
@@ -231,6 +260,28 @@ describe("«Мои вузы» лентой", () => {
     // срок подачи тем же текстом, что у карточек каталога, с заглавной буквы
     expect(within(card).getByTestId(`fav-intake-${uuidN(1)}`)).toHaveTextContent("Подача до 1 мая 2027 г.");
     expect(screen.getByTestId(`fav-${uuidN(3)}`)).toBeTruthy();
+    // новый вид: фото 280 x 180 со скруглением 18, название 17 жирным, место и срок 14
+    const photo = within(card).getByTestId(new RegExp(`^fav-photo-${uuidN(1)}`), { includeHiddenElements: true });
+    expect(flat(photo).height).toBe(Math.round((width * 180) / 280));
+    expect(flat(photo.parent!)).toMatchObject({ borderRadius: 18, overflow: "hidden" });
+    expect(flat(within(card).getByText("Университет 1"))).toMatchObject({ fontSize: 17, fontFamily: "GolosText-Bold" });
+    expect(flat(within(card).getByText("Куала-Лумпур · Малайзия")).fontSize).toBe(14);
+    expect(flat(within(card).getByTestId(`fav-intake-${uuidN(1)}`))).toMatchObject({ fontSize: 14, fontFamily: "GolosText-SemiBold" });
+  });
+
+  it("«Мой список»: вкладки-чипы справа от заголовка - выбранная тёмная, вторая на поверхности с рамкой; цель нажатия 44", async () => {
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    await screen.findByTestId(`fav-${uuidN(1)}`);
+    const universities = screen.getByTestId("tab-chip-universities");
+    const programs = screen.getByTestId("tab-chip-programs");
+    expect(flat(universities)).toMatchObject({ backgroundColor: lightTokens.text, borderColor: lightTokens.text, borderRadius: lightTokens.radiusChip });
+    expect(flat(programs)).toMatchObject({ backgroundColor: lightTokens.surface, borderColor: lightTokens.line });
+    expect(flat(within(universities).getByText("Вузы 2")).color).toBe(lightTokens.surface);
+    expect(flat(screen.getByTestId("tab-programs")).minHeight).toBe(44);
+    await fireEvent.press(screen.getByTestId("tab-programs"));
+    expect(flat(screen.getByTestId("tab-chip-programs")).backgroundColor).toBe(lightTokens.text);
+    expect(flat(screen.getByTestId("tab-chip-universities")).backgroundColor).toBe(lightTokens.surface);
   });
 
   it("у вуза без открытого набора строки набора нет (веб HomeFavorites); нажатие ведёт на карточку вуза", async () => {

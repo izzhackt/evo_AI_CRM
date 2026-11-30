@@ -1,15 +1,14 @@
-// Закрепление строки «Шаг N из M» на НАСТОЯЩЕМ ScrollView React Native (не на заглушке Jest, которая закреплённые блоки не
-// оборачивает): строка закреплена всегда, а «Свернуть» и «Все шаги» не пересоздают её. Ревью #1577: прежний вариант убирал строку из
-// закреплённых при свёрнутом пути, и каждый переключатель пересоздавал блок (полоса шагов росла заново, стрелка не поворачивалась,
-// кнопка с фокусом читалки пропадала). Здесь же настоящий `ScrollViewStickyHeader` с числами, снятыми на телефоне.
+// «Главная» на НАСТОЯЩЕМ ScrollView React Native (не на заглушке Jest). В новом виде (вариант B, 30.11.2026) строки «Шаг N из M»
+// под шапкой нет: текущий шаг - белая пилюля в шапке, и экран ничего не закрепляет. Ревью #1577 остаётся в силе для пилюли:
+// открыть и свернуть путь не пересоздают её (кнопка с фокусом читалки не пропадает). Ниже - настоящий `ScrollViewStickyHeader` с
+// числами, снятыми на телефоне: правило запаса ROW_SLACK шапки пути (JourneySection), которым живёт закреплённая строка там.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ComponentType, ReactNode } from "react";
-import { Animated, Dimensions, View } from "react-native";
+import { Animated, View } from "react-native";
 
 import { PIN_MAX_SHARE, ROW_SLACK } from "@/features/admission/JourneySection";
 import { HomeScreen } from "@/features/home/HomeScreen";
-import { lightTokens } from "@/theme/tokens.generated";
 import { setReducedMotionForTests } from "@/ui/motion";
 import { homeHandlers, restoreNow, setNow } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -20,7 +19,6 @@ jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhos
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
 jest.mock("expo-file-system", () => jest.requireActual("@/test-fixtures/memory-file-system").memoryFileSystem());
 
-const flat = (node: { props: { style?: unknown } }) => Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)) as Record<string, unknown>;
 const layout = (height: number, y = 0) => ({ nativeEvent: { layout: { x: 0, y, width: 358, height } } });
 type Config = { inputRange: number[]; outputRange: number[] };
 
@@ -38,58 +36,29 @@ afterEach(() => {
 async function openHome() {
   const { transport } = fakeTransport(homeHandlers("MY"));
   await renderPortal(<HomeScreen />, testApi(transport));
-  return screen.findByTestId("journey-now-row");
+  return screen.findByTestId("journey-now");
 }
-/** Обёртка закреплённого блока, которую рисует ScrollView: родитель корня блока. */
-const wrapperOf = (testID: string) => screen.getByTestId(testID, { includeHiddenElements: true }).parent!;
 
-describe("строка закреплена и при свёрнутом, и при раскрытом пути; переключатель её не пересоздаёт", () => {
-  it("строка и нулевой блок лежат в обёртках закреплённых блоков в обоих состояниях", async () => {
+describe("новый вид: экран ничего не закрепляет, пилюля шага не пересоздаётся", () => {
+  it("у настоящего ScrollView нет закреплённых блоков ни при свёрнутом, ни при раскрытом пути", async () => {
     await openHome();
-    for (const testID of ["journey-now-row", "journey-end"]) expect(wrapperOf(testID).type).toBe("View");
-    // свёрнутый путь: обёртка есть, у строки запас под ней, нулевой блок сразу за ней и тянет следующий блок обратно на тот же запас
-    expect(flat(wrapperOf("journey-now-row")).marginBottom).toBe(ROW_SLACK);
-    expect(flat(wrapperOf("journey-end")).marginBottom).toBe(-ROW_SLACK);
-    await fireEvent.press(screen.getByTestId("journey-fold"));
+    expect(screen.getByTestId("screen-scroll").props.stickyHeaderIndices).toBeUndefined();
+    await fireEvent.press(screen.getByTestId("journey-now"));
     await screen.findByTestId("journey-body");
-    // раскрытый путь: обёртки те же, запаса нет (между строкой и нулевым блоком шаги)
-    expect(wrapperOf("journey-now-row")).toBeTruthy();
-    expect(wrapperOf("journey-end")).toBeTruthy();
-    expect(flat(wrapperOf("journey-now-row")).marginBottom).toBeUndefined();
-    expect(flat(wrapperOf("journey-end")).marginBottom).toBeUndefined();
+    expect(screen.getByTestId("screen-scroll").props.stickyHeaderIndices).toBeUndefined();
   });
 
-  it("свернуть и раскрыть три раза: строка и кнопка остаются теми же узлами (читалка не теряет фокус), полоса шагов не перезапускается", async () => {
-    setReducedMotionForTests(false);
-    const timing = jest.spyOn(Animated, "timing").mockImplementation(() => ({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() }) as never);
-    const row = await openHome();
-    const fold = screen.getByTestId("journey-fold");
-    const meterGrowths = () => timing.mock.calls.filter((call) => (call[1] as Animated.TimingAnimationConfig).duration === lightTokens.motionSlow).length;
-    const before = meterGrowths();
-    expect(before).toBe(1); // полоса вырастает при первом показе
+  it("открыть и свернуть путь три раза: пилюля и шапка остаются теми же узлами (читалка не теряет фокус)", async () => {
+    const pill = await openHome();
+    const hero = screen.getByTestId("home-hero");
     for (let turn = 0; turn < 3; turn += 1) {
+      await fireEvent.press(screen.getByTestId("journey-now"));
+      await screen.findByTestId("journey-body");
       await fireEvent.press(screen.getByTestId("journey-fold"));
-      await waitFor(() => expect(screen.getByTestId("journey-fold").props.accessibilityLabel).toBe(turn % 2 === 0 ? "Свернуть" : "Все шаги"));
-      expect(screen.getByTestId("journey-now-row")).toBe(row);
-      expect(screen.getByTestId("journey-fold")).toBe(fold);
+      await waitFor(() => expect(screen.queryByTestId("journey-body")).toBeNull());
+      expect(screen.getByTestId("journey-now")).toBe(pill);
+      expect(screen.getByTestId("home-hero")).toBe(hero);
     }
-    expect(meterGrowths()).toBe(before); // 1 -> 1 -> 1 -> 1, а не 1 -> 2 -> 3
-  });
-
-  it("кнопка «Все шаги» / «Свернуть» не пересоздаётся и у высокой строки (крупный шрифт): блоки лишь переставляются", async () => {
-    jest.spyOn(Dimensions, "get").mockReturnValue({ width: 402, height: 874, scale: 3, fontScale: 1 });
-    const row = await openHome();
-    const fold = screen.getByTestId("journey-fold");
-    await fireEvent.press(fold);
-    await screen.findByTestId("journey-body");
-    await fireEvent(row, "layout", layout(374)); // 43% окна: строка не держится
-    await waitFor(() => expect(flat(wrapperOf("journey-now-row")).marginBottom).toBe(ROW_SLACK));
-    expect(screen.getByTestId("journey-now-row")).toBe(row);
-    expect(screen.getByTestId("journey-fold")).toBe(fold);
-    await fireEvent(row, "layout", layout(120)); // шрифт уменьшили: строка снова держится
-    await waitFor(() => expect(flat(wrapperOf("journey-now-row")).marginBottom).toBeUndefined());
-    expect(screen.getByTestId("journey-now-row")).toBe(row);
-    expect(screen.getByTestId("journey-fold")).toBe(fold);
   });
 });
 
@@ -153,33 +122,7 @@ describe("настоящий ScrollViewStickyHeader отпускает стро�
     expect(stuckWithout).toBeGreaterThan(0); // класс дефекта настоящий: на части раскладок равенство ломается в худшую сторону
   });
 
-  it("на самом экране: обёртки строки и нулевого блока с настоящей раскладкой отпускают строку при свёрнутом и при раскрытом пути", async () => {
-    const interpolate = jest.spyOn(Animated.Value.prototype, "interpolate");
-    await openHome();
-    const margin = () => (flat(wrapperOf("journey-now-row")).marginBottom as number | undefined) ?? 0;
-    const settle = async (rowBox: { y: number; height: number }, endY: number) => {
-      interpolate.mockClear();
-      await fireEvent(wrapperOf("journey-now-row"), "layout", layout(rowBox.height, rowBox.y));
-      await fireEvent(wrapperOf("journey-end"), "layout", layout(0, endY));
-      const configs = interpolate.mock.calls.map((call) => call[0] as Config).filter((config) => config.inputRange.includes(rowBox.y));
-      const { outputRange } = configs.at(-1)!;
-      return { released: outputRange.at(-1) === outputRange.at(-2), travel: outputRange.at(-1)! };
-    };
-    // свёрнутый путь: блок за строкой стоит у нижнего края строки плюс её запас (отступ под обёрткой)
-    const folded = await settle(ROW, Math.fround(ROW.y + ROW.height) + margin());
-    expect(margin()).toBe(ROW_SLACK);
-    expect(folded.released).toBe(true);
-    expect(folded.travel).toBeCloseTo(ROW_SLACK, 3);
-    // раскрытый путь: тело шагов между ними (700 pt), запаса нет
-    await fireEvent.press(screen.getByTestId("journey-fold"));
-    await screen.findByTestId("journey-body");
-    expect(margin()).toBe(0);
-    const unfolded = await settle(ROW, Math.fround(ROW.y + ROW.height) + 700);
-    expect(unfolded.released).toBe(true);
-    expect(unfolded.travel).toBeGreaterThanOrEqual(700 - 1e-3);
-  });
-
-  it("то же без запаса на экране: ровно у нижнего края строка не отпускается (порча: запас убран)", async () => {
+  it("без запаса ровно у нижнего края строка не отпускается (порча: запас убран)", async () => {
     // страховка самого теста: при нулевом запасе настоящая раскладка телефона даёт «держится навсегда»
     expect(PIN_MAX_SHARE).toBe(0.4);
     expect((await rowBehaviour(ROW, END_Y)).released).toBe(false);

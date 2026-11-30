@@ -1,15 +1,21 @@
 // Чат с командой EVO: Telegram-подобная лента, поле ввода всегда над клавиатурой.
 // Образец: MessagesThread.tsx (веб #1412). Вложений в веб-чате нет (только подпись
-// документа в сообщении команды), поэтому и здесь только текст. Как у веба (PORT-6a): лента названа для читалки
+// документа в сообщении команды), поэтому и здесь студент шлёт только текст. Как у веба (PORT-6a): лента названа для читалки
 // (`threadAria`), новое входящее объявляется («Новое сообщение от …»), под полем ввода «Отправляем…» и «Сообщение отправлено.»,
 // сбой обновления говорит «Не удалось обновить переписку.» с «Повторить».
-import { ArrowLeft, ArrowUp, MessagesSquare } from "lucide-react-native";
+// Новый вид (30.11.2026): шапка - белая полоса со стрелкой, аватаром и подписью; лента на обоях с узором EVO (`ChatWallpaper`);
+// пузыри, разделитель дня и карточка документа - `ChatThreadParts`; поле ввода с эмодзи - `ChatComposer`.
+import { ChevronLeft, MessagesSquare } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { PORTAL_CASE_MESSAGE_BODY_LIMIT, type OutboxItem, type PortalCaseMessage } from "@/domain/inbox-model";
-import { dayKey, dayLabel, timeLabel } from "@/features/inbox/format";
+import type { OutboxItem, PortalCaseMessage } from "@/domain/inbox-model";
+import { ChatAvatar } from "@/features/inbox/ChatAvatar";
+import { ChatComposer } from "@/features/inbox/ChatComposer";
+import { DayPill, MessageBubble, OnWallpaper, OutboxBubble } from "@/features/inbox/ChatThreadParts";
+import { ChatWallpaper } from "@/features/inbox/ChatWallpaper";
+import { dayKey, dayLabel } from "@/features/inbox/format";
 import { useAnnounceOnAppear } from "@/features/inbox/useAnnounceOnAppear";
 import { useChatThread } from "@/features/inbox/useChatThread";
 import { useInboxBack } from "@/features/inbox/useInboxBack";
@@ -26,7 +32,8 @@ import { Text } from "@/ui/Text";
 
 type Entry =
   | { kind: "day"; key: string; label: string }
-  | { kind: "message"; key: string; message: PortalCaseMessage }
+  /** `groupStart` - первое сообщение подряд идущих от одного автора: отступ сверху и имя отправителя у входящего. */
+  | { kind: "message"; key: string; message: PortalCaseMessage; groupStart: boolean }
   | { kind: "outbox"; key: string; item: OutboxItem };
 
 /** Записи по возрастанию времени с разделителями дней; очередь отправки в конце. */
@@ -34,8 +41,8 @@ export function buildEntries(messages: readonly PortalCaseMessage[], outbox: rea
   const out: Entry[] = [];
   const today = dayKey(now);
   let previous: string | null = null;
-  const stamped = [
-    ...messages.map((message) => ({ at: message.createdAt, entry: { kind: "message", key: `m-${message.sequenceId}`, message } as Entry })),
+  const stamped: { at: string; entry: Entry }[] = [
+    ...messages.map((message) => ({ at: message.createdAt, entry: { kind: "message", key: `m-${message.sequenceId}`, message, groupStart: true } as Entry })),
     ...outbox.map((item) => ({ at: item.createdAt, entry: { kind: "outbox", key: `o-${item.requestId}`, item } as Entry })),
   ];
   for (const { at, entry } of stamped) {
@@ -44,33 +51,16 @@ export function buildEntries(messages: readonly PortalCaseMessage[], outbox: rea
       out.push({ kind: "day", key: `d-${day}`, label: day === today ? todayLabel : dayLabel(at, lang) });
       previous = day;
     }
-    out.push(entry);
+    if (entry.kind === "message") {
+      // Группа рвётся на разделителе дня и на смене стороны или автора.
+      const before = out[out.length - 1];
+      const sameGroup = before?.kind === "message" && before.message.mine === entry.message.mine && before.message.authorName === entry.message.authorName;
+      out.push({ ...entry, groupStart: !sameGroup });
+    } else {
+      out.push(entry);
+    }
   }
   return out;
-}
-
-function Bubble({ mine, children, failed = false }: { mine: boolean; children: React.ReactNode; failed?: boolean }) {
-  const { tokens } = useTheme();
-  return (
-    <View style={{ alignItems: mine ? "flex-end" : "flex-start", paddingHorizontal: 12, paddingVertical: 3 }}>
-      <View
-        style={{
-          maxWidth: "84%",
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-          borderRadius: 16,
-          borderBottomRightRadius: mine ? 4 : 16,
-          borderBottomLeftRadius: mine ? 16 : 4,
-          backgroundColor: mine ? tokens.accent : tokens.surface,
-          borderWidth: mine && !failed ? 0 : 1,
-          borderColor: failed ? tokens.error : tokens.line,
-          gap: 2,
-        }}
-      >
-        {children}
-      </View>
-    </View>
-  );
 }
 
 export function ChatScreen() {
@@ -124,20 +114,28 @@ export function ChatScreen() {
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? topChrome : 0}
-      style={{ flex: 1, backgroundColor: tokens.bg, paddingBottom: keyboard > 0 ? keyboard + insets.bottom : 0 }}
+      style={{ flex: 1, backgroundColor: tokens.surface, paddingBottom: keyboard > 0 ? keyboard + insets.bottom : 0 }}
       testID="chat-screen"
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: tokens.line }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingLeft: 4,
+          paddingRight: 16,
+          paddingVertical: 6,
+          backgroundColor: tokens.surface,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: tokens.line,
+        }}
+      >
         <Pressable accessibilityRole="button" accessibilityLabel={back.label} onPress={back.onPress} testID="chat-back" hitSlop={4} style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}>
-          <ArrowLeft size={22} strokeWidth={1.75} color={tokens.text} />
+          <ChevronLeft size={28} strokeWidth={2} color={tokens.text} />
         </Pressable>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: tokens.accent, alignItems: "center", justifyContent: "center" }}>
-          <Text variant="caption" tone="onAccent" bold>
-            EVO
-          </Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text variant="body" bold accessibilityRole="header" numberOfLines={1}>
+        <ChatAvatar kind="team" size={42} />
+        <View style={{ flex: 1, marginLeft: 2 }}>
+          <Text variant="body" accessibilityRole="header" numberOfLines={1} style={{ fontFamily: sansFont("bold"), fontSize: 17, lineHeight: 22 }}>
             {strings.chatTitle}
           </Text>
           <Text variant="caption" tone="text2" numberOfLines={1}>
@@ -147,25 +145,30 @@ export function ChatScreen() {
       </View>
 
       {thread.awaitState === "awaiting_student" ? (
-        <View accessibilityRole="alert" style={{ padding: 10, backgroundColor: tokens.accentSoft }} testID="chat-awaiting">
+        <View accessibilityRole="alert" style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: tokens.accentSoft }} testID="chat-awaiting">
           <Text variant="secondary">{strings.awaitingYou}</Text>
         </View>
       ) : null}
 
       <View style={{ flex: 1 }}>
+        <ChatWallpaper />
         {thread.query.data === undefined && thread.query.status === "error" ? (
           <View style={{ padding: 16 }}>
             <InlineAlert message={`${strings.unavailable}`} retryLabel={m("gate.retry")} onRetry={() => void thread.query.refetch()} testID="chat-error" />
           </View>
         ) : thread.query.data === undefined ? (
           <View style={{ padding: 16 }}>
-            <Text variant="secondary" tone="text2" accessibilityLiveRegion="polite">
-              {m("state.loading")}
-            </Text>
+            <OnWallpaper compact>
+              <Text variant="secondary" tone="text2" accessibilityLiveRegion="polite" style={{ paddingVertical: 4 }}>
+                {m("state.loading")}
+              </Text>
+            </OnWallpaper>
           </View>
         ) : entries.length === 0 ? (
           <View style={{ padding: 16 }}>
-            <EmptyBlock icon={MessagesSquare} title={strings.emptyTitle} body={strings.emptyBody} />
+            <OnWallpaper>
+              <EmptyBlock icon={MessagesSquare} title={strings.emptyTitle} body={strings.emptyBody} />
+            </OnWallpaper>
           </View>
         ) : (
           <FlatList
@@ -180,73 +183,31 @@ export function ChatScreen() {
             ListFooterComponent={
               thread.hasEarlier ? (
                 <View style={{ alignItems: "center", paddingVertical: 8 }}>
-                  <LinkButton label={thread.earlierBusy ? strings.loadingEarlier : strings.loadEarlier} onPress={() => void thread.loadEarlier()} testID="chat-earlier" />
-                  {thread.earlierFailed ? (
-                    <Text variant="caption" tone="error" accessibilityRole="alert">
-                      {strings.loadEarlierError}
-                    </Text>
-                  ) : null}
+                  <OnWallpaper compact>
+                    <LinkButton label={thread.earlierBusy ? strings.loadingEarlier : strings.loadEarlier} onPress={() => void thread.loadEarlier()} testID="chat-earlier" />
+                    {thread.earlierFailed ? (
+                      <Text variant="caption" tone="error" accessibilityRole="alert" style={{ paddingBottom: 6 }}>
+                        {strings.loadEarlierError}
+                      </Text>
+                    ) : null}
+                  </OnWallpaper>
                 </View>
               ) : undefined
             }
             renderItem={({ item }) => {
-              if (item.kind === "day") {
-                return (
-                  <View style={{ alignItems: "center", paddingVertical: 8 }}>
-                    <Text variant="caption" tone="text2" bold>
-                      {item.label}
-                    </Text>
-                  </View>
-                );
-              }
+              if (item.kind === "day") return <DayPill label={item.label} />;
               if (item.kind === "outbox") {
-                const failed = item.item.status === "failed";
                 return (
-                  <View testID={`outbox-${item.item.status}`}>
-                    <Bubble mine failed={failed}>
-                      <Text variant="body" tone={failed ? "text" : "onAccent"}>
-                        {item.item.body}
-                      </Text>
-                      <Text variant="caption" tone={failed ? "error" : "onAccent"} style={{ alignSelf: "flex-end" }}>
-                        {failed ? m("inbox.failedLabel") : strings.sending}
-                      </Text>
-                    </Bubble>
-                    {failed ? (
-                      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 16, paddingHorizontal: 12 }}>
-                        <LinkButton label={strings.retry} onPress={() => thread.retry(item.item.requestId)} testID="chat-retry" />
-                        <LinkButton label={m("inbox.discard")} onPress={() => thread.discard(item.item.requestId)} testID="chat-discard" />
-                      </View>
-                    ) : null}
+                  <View style={{ paddingTop: 6 }}>
+                    <OutboxBubble item={item.item} onRetry={() => thread.retry(item.item.requestId)} onDiscard={() => thread.discard(item.item.requestId)} />
                   </View>
                 );
               }
-              const message = item.message;
+              // Внутри группы пузыри стоят плотно, между группами - шире (как в Telegram).
               return (
-                <Bubble mine={message.mine}>
-                  {message.mine ? null : (
-                    <Text variant="caption" tone="accent" bold>
-                      {message.authorName}
-                    </Text>
-                  )}
-                  {message.quotedBodyPreview !== null ? (
-                    <Text variant="caption" tone={message.mine ? "onAccent" : "text2"}>
-                      {format(strings.quotedPrefix, { preview: message.quotedBodyPreview })}
-                    </Text>
-                  ) : null}
-                  {message.body !== "" ? (
-                    <Text variant="body" tone={message.mine ? "onAccent" : "text"} selectable>
-                      {message.body}
-                    </Text>
-                  ) : null}
-                  {message.attachmentKind === "document" ? (
-                    <Text variant="secondary" tone={message.mine ? "onAccent" : "text2"}>
-                      {format(strings.attachmentDocument, { label: message.attachmentLabel ?? "—" })}
-                    </Text>
-                  ) : null}
-                  <Text variant="caption" tone={message.mine ? "onAccent" : "text2"} style={{ alignSelf: "flex-end" }}>
-                    {timeLabel(message.createdAt, lang)}
-                  </Text>
-                </Bubble>
+                <View style={{ paddingTop: item.groupStart ? 8 : 2 }}>
+                  <MessageBubble message={item.message} showAuthor={item.groupStart && !item.message.mine} lang={lang} />
+                </View>
               );
             }}
           />
@@ -254,73 +215,20 @@ export function ChatScreen() {
       </View>
 
       {thread.query.isError && thread.query.data !== undefined ? (
-        <View style={{ paddingHorizontal: 12 }}>
+        <View style={{ paddingHorizontal: 12, paddingVertical: 6 }}>
           <InlineAlert message={strings.refreshError} retryLabel={strings.retry} onRetry={() => void thread.query.refetch()} testID="chat-refresh-error" />
         </View>
       ) : null}
-      {thread.sendErrorKey ? (
-        <View style={{ paddingHorizontal: 12 }} accessibilityRole="alert">
-          <Text variant="caption" tone="error" testID="chat-send-error">
-            {strings.sendError}
-          </Text>
-        </View>
-      ) : null}
 
-      <View
-        style={{
-          paddingHorizontal: 12,
-          paddingTop: 8,
-          paddingBottom: keyboard > 0 ? 8 : Math.max(insets.bottom, 8),
-          borderTopWidth: 1,
-          borderTopColor: tokens.line,
-          backgroundColor: tokens.bg,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-          <TextInput
-            testID="chat-input"
-            accessibilityLabel={strings.composerLabel}
-            accessibilityHint={strings.limitHint}
-            placeholder={strings.composerPlaceholder}
-            placeholderTextColor={tokens.text2}
-            value={draft}
-            onChangeText={setDraft}
-            multiline
-            maxLength={PORTAL_CASE_MESSAGE_BODY_LIMIT}
-            style={{
-              flex: 1,
-              minHeight: 44,
-              maxHeight: 120,
-              paddingHorizontal: 14,
-              paddingTop: 11,
-              paddingBottom: 11,
-              borderRadius: 22,
-              borderWidth: 1,
-              borderColor: tokens.controlEdge,
-              backgroundColor: tokens.surface,
-              color: tokens.text,
-              fontFamily: sansFont(),
-              fontSize: tokens.sizeBody,
-            }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={m("inbox.sendLabel")}
-            accessibilityState={{ disabled: !canSend }}
-            disabled={!canSend}
-            onPress={submit}
-            testID="chat-send"
-            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tokens.accent, opacity: canSend ? 1 : 0.5, alignItems: "center", justifyContent: "center" }}
-          >
-            <ArrowUp size={22} strokeWidth={2} color={tokens.onAccent} />
-          </Pressable>
-        </View>
-        {sendStatus ? (
-          <Text variant="caption" tone="text2" style={{ marginTop: 4 }} testID="chat-send-status">
-            {sendStatus}
-          </Text>
-        ) : null}
-      </View>
+      <ChatComposer
+        draft={draft}
+        onChangeDraft={setDraft}
+        canSend={canSend}
+        onSend={submit}
+        sendStatus={sendStatus}
+        sendError={thread.sendErrorKey ? strings.sendError : null}
+        bottomPadding={keyboard > 0 ? 8 : Math.max(insets.bottom, 8)}
+      />
     </KeyboardAvoidingView>
   );
 }

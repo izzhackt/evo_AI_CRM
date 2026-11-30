@@ -130,13 +130,17 @@ describe("Чат: отправка", () => {
     expect(screen.getByTestId("chat-input").props.value).toBe("");
   });
 
-  it("пустой текст не отправляется, кнопка отключена", async () => {
+  it("«Отправить» появляется, только когда есть что отправить: пустое поле и одни пробелы - кнопки нет", async () => {
     const { transport, calls } = fakeTransport({ portal_case_chat_page_v1: PAGE, mark_own_case_chat_notifications_read_v1: null });
     await renderPortal(<ChatScreen />, testApi(transport));
     await screen.findByText("Здравствуйте");
+    expect(screen.queryByTestId("chat-send")).toBeNull();
     await fireEvent.changeText(screen.getByTestId("chat-input"), "   ");
-    expect(screen.getByTestId("chat-send").props.accessibilityState).toMatchObject({ disabled: true });
-    await fireEvent.press(screen.getByTestId("chat-send"));
+    expect(screen.queryByTestId("chat-send")).toBeNull();
+    await fireEvent.changeText(screen.getByTestId("chat-input"), "Добрый день");
+    expect(screen.getByTestId("chat-send").props.accessibilityLabel).toBe("Отправить сообщение");
+    await fireEvent.changeText(screen.getByTestId("chat-input"), "");
+    expect(screen.queryByTestId("chat-send")).toBeNull();
     expect(calls.some((c) => c.name === "portal_case_chat_post_v1")).toBe(false);
   });
 

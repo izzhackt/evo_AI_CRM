@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import type { DocumentsIo } from "@/features/documents/io";
@@ -21,6 +21,7 @@ jest.mock("@/features/documents/native", () => ({
 
 const navigate = router.navigate as jest.Mock;
 const SLOT_2 = "44444444-4444-4444-8444-444444444445";
+const SLOT_3 = "44444444-4444-4444-8444-444444444446";
 const APPROVED = { ...DOCUMENT_ROW_CORRECTION, document_slot_id: SLOT_2, requirement_label: "Фото", slot_status: "approved", review_decision: "approved", rework_reason: null, instructions: null, deadline: null };
 const receipt = { document: { documentSlotId: SLOT_ID, documentVersionId: VERSION_ID, versionNumber: 3, originalFilename: "new.pdf", declaredMimeType: "application/pdf", byteSize: 1000 } };
 
@@ -49,20 +50,91 @@ const handlers = (docs: unknown[], files: unknown[] = []) => ({ student_portal_d
 
 beforeEach(() => navigate.mockClear());
 
+const ATTESTAT = { ...DOCUMENT_ROW_EMPTY, document_slot_id: SLOT_3, requirement_key: null, requirement_label: "Аттестат или транскрипт" };
+
 describe("Документы: чек-лист", () => {
-  it("статусы, замечание проверяющего, счётчик и действия по статусу", async () => {
-    const { transport, calls } = fakeTransport(handlers([DOCUMENT_ROW_CORRECTION, { ...DOCUMENT_ROW_EMPTY, document_slot_id: "44444444-4444-4444-8444-444444444446", requirement_label: "Аттестат" }, APPROVED]));
+  it("шапка: крупный заголовок и колокольчик «Что нового» на круглой подложке", async () => {
+    const { transport } = fakeTransport(handlers([DOCUMENT_ROW_EMPTY]));
     await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport));
-    expect(await screen.findByText("Что нужно исправить")).toBeTruthy();
-    expect(screen.getByText("Фото не видно")).toBeTruthy();
-    expect(screen.getByTestId("checklist-share").props.accessibilityLabel).toBe("Принято 1 из 3");
-    // загруженный слот: «Заменить» и «Скачать»; пустой: «Загрузить» без «Скачать»; принятый: замок вместо загрузки
-    expect(screen.getByTestId(`upload-${SLOT_ID}`)).toBeTruthy();
-    expect(screen.getByText("Заменить")).toBeTruthy();
-    expect(screen.getByTestId(`download-${SLOT_ID}`)).toBeTruthy();
-    expect(screen.queryByTestId(`upload-${SLOT_2}`)).toBeNull();
-    expect(screen.getByText("Принятый документ доступен только для скачивания.")).toBeTruthy();
+    expect(await screen.findByTestId("title-documents")).toHaveTextContent("Документы");
+    expect(screen.getByTestId("notification-bell")).toBeTruthy();
+    // подзаголовка прежней шапки нет
+    expect(screen.queryByText("Команда EVO проверяет каждый файл перед подачей в вуз.")).toBeNull();
+  });
+
+  it("сводка кольцом: по дуге на документ (принято, исправить, не загружено), «1/3» в центре и легенда из трёх строк", async () => {
+    const { transport, calls } = fakeTransport(handlers([DOCUMENT_ROW_CORRECTION, ATTESTAT, APPROVED]));
+    await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport));
+    const share = await screen.findByTestId("checklist-share");
+    expect(share.props.accessibilityLabel).toBe("Принято 1 из 3");
+    expect(within(share).getByText("1/3")).toBeTruthy();
+    expect(within(share).getByText("принято")).toBeTruthy();
+    // кольцо читалке не видно (его читает подпись центра), поэтому ищем со скрытыми
+    expect(screen.getAllByTestId(/^ring-arc-/, { includeHiddenElements: true }).map((node) => node.props.testID)).toEqual(["ring-arc-approved", "ring-arc-fix", "ring-arc-missing"]);
+    expect(screen.getByTestId("legend-review").props.accessibilityLabel).toBe("На проверке: 0");
+    expect(screen.getByTestId("legend-fix").props.accessibilityLabel).toBe("Исправить: 1");
+    expect(screen.getByTestId("legend-missing").props.accessibilityLabel).toBe("Не загружено: 1");
     expect(calls.find((c) => c.name === "student_portal_documents")?.get).toBe(true);
+  });
+
+  it("группы со счётчиками по порядку, пустая не рисуется; в строке одна серая строка и круглая кнопка; замечание - в листе", async () => {
+    const { transport } = fakeTransport(handlers([ATTESTAT, APPROVED, DOCUMENT_ROW_CORRECTION]));
+    await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport));
+    const checklist = await screen.findByTestId("checklist");
+    expect(within(checklist).getAllByTestId(/^group-[a-z]+$/).map((node) => node.props.accessibilityLabel)).toEqual(["Нужно исправить, 1", "Не загружено, 1", "Принято, 1"]);
+    // загруженный - «Загружен дата» (по Бишкеку), не загруженный - первая фраза подсказки
+    expect(screen.getByTestId(`line-${SLOT_ID}`)).toHaveTextContent("Загружен 05.09.2026");
+    expect(screen.getByTestId(`line-${SLOT_3}`)).toHaveTextContent("Все страницы с оценками.");
+    expect(screen.queryByText(/Если ещё учитесь/)).toBeNull();
+    // плашки статуса, повторяющие группу, «Пример» под названием, формат и блок замечания из строк убраны
+    expect(screen.queryByTestId(`status-${SLOT_ID}`)).toBeNull();
+    expect(screen.queryByText("Фото не видно")).toBeNull();
+    expect(screen.queryByText("Что нужно исправить")).toBeNull();
+    expect(screen.queryByText("PDF, JPG или PNG, до 25 МБ.")).toBeNull();
+    expect(screen.queryByText("Принятый документ доступен только для скачивания.")).toBeNull();
+    // справа: «Заменить» у загруженного, «Загрузить» у пустого, у принятого вместо загрузки «Скачать»
+    expect(screen.getByTestId(`upload-${SLOT_ID}`).props.accessibilityLabel).toBe("Заменить Загранпаспорт");
+    expect(screen.getByTestId(`upload-${SLOT_3}`).props.accessibilityLabel).toBe("Загрузить Аттестат или транскрипт");
+    expect(screen.queryByTestId(`upload-${SLOT_2}`)).toBeNull();
+    expect(screen.getByTestId(`download-${SLOT_2}`).props.accessibilityLabel).toBe("Скачать passport.pdf");
+  });
+
+  it("лист загрузки документа «исправить»: название, замечание куратора, образец, полная подсказка, формат и три способа", async () => {
+    const { transport } = fakeTransport(handlers([DOCUMENT_ROW_CORRECTION]));
+    await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport));
+    await fireEvent.press(await screen.findByTestId(`upload-${SLOT_ID}`));
+    const sheet = screen.getByTestId("source-sheet");
+    expect(within(sheet).getByRole("header", { name: "Загранпаспорт" })).toBeTruthy();
+    expect(within(sheet).getByTestId("source-sheet-reason").props.accessibilityLabel).toBe("Что нужно исправить: Фото не видно");
+    expect(within(sheet).getByText("Фото не видно")).toBeTruthy();
+    expect(within(sheet).getByTestId("source-sheet-deadline")).toHaveTextContent("Срок 20.09.2026");
+    expect(within(sheet).getByTestId("source-sheet-sample").props.accessibilityLabel).toBe("Пример: Загранпаспорт");
+    expect(within(sheet).getByTestId("source-sheet-hint")).toHaveTextContent("Разворот с фото");
+    expect(within(sheet).getByText("PDF, JPG или PNG, до 25 МБ.")).toBeTruthy();
+    expect(within(sheet).getByTestId("pick-camera")).toHaveTextContent("Снять камерой");
+    expect(within(sheet).getByTestId("pick-photo")).toHaveTextContent("Фото из галереи");
+    expect(within(sheet).getByTestId("pick-file")).toHaveTextContent("Выбрать файл");
+    expect(within(sheet).getByTestId(`download-${SLOT_ID}`)).toBeTruthy();
+    await fireEvent.press(within(sheet).getByTestId("pick-cancel"));
+    expect(screen.queryByTestId("source-sheet")).toBeNull();
+  });
+
+  it("образец в листе загрузки закрывает лист и открывает справку «Пример» этого документа", async () => {
+    const { transport } = fakeTransport(handlers([DOCUMENT_ROW_EMPTY]));
+    await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport));
+    jest.useFakeTimers();
+    try {
+      await fireEvent.press(await screen.findByTestId(`upload-${SLOT_ID}`));
+      expect(screen.queryByTestId("source-sheet-reason")).toBeNull();
+      await fireEvent.press(screen.getByTestId("source-sheet-sample"));
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(screen.queryByTestId("source-sheet")).toBeNull();
+      expect(await screen.findByTestId(`guide-${SLOT_ID}-sheet`)).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("пустой список не тупик: объяснение и «Написать EVO» ведёт в чат", async () => {
@@ -170,11 +242,29 @@ describe("Документы: загрузка из строки", () => {
 });
 
 describe("Документы: скачивание", () => {
-  it("свой файл: bearer-скачивание и открытие", async () => {
+  it("свой файл из листа загрузки: лист закрывается, затем bearer-скачивание и открытие", async () => {
     const { io, opened } = makeIo();
     const { transport } = fakeTransport(handlers([DOCUMENT_ROW_CORRECTION]));
     await renderPortal(<DocumentsScreen io={io} />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId(`download-${SLOT_ID}`));
+    jest.useFakeTimers();
+    try {
+      await fireEvent.press(await screen.findByTestId(`upload-${SLOT_ID}`));
+      await fireEvent.press(screen.getByTestId(`download-${SLOT_ID}`));
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(screen.queryByTestId("source-sheet")).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+    await waitFor(() => expect(opened).toEqual(["file:///cache/passport.pdf"]));
+  });
+
+  it("принятый: круглая «Скачать» в строке скачивает сразу", async () => {
+    const { io, opened } = makeIo();
+    const { transport } = fakeTransport(handlers([APPROVED]));
+    await renderPortal(<DocumentsScreen io={io} />, testApi(transport));
+    await fireEvent.press(await screen.findByTestId(`download-${SLOT_2}`));
     await waitFor(() => expect(opened).toEqual(["file:///cache/passport.pdf"]));
   });
 });

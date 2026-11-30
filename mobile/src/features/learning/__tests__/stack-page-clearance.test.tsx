@@ -32,9 +32,9 @@ describe("нижний отступ страницы стека равен от�
     expect(bottomOf("stack-scroll")).toBe(root);
   });
 
-  it("approved (одна вкладка, панели нет): запаса под неё нет, остаётся безопасная зона", async () => {
+  it("approved: у него тоже панель-капсула (Главная, Учёба, Ещё), запас под неё есть (новый вид, 30.11.2026)", async () => {
     await render(<StackPage header={null} testID="stack">{null}</StackPage>, "approved");
-    expect(bottomOf("stack-scroll")).toBe(INSET_BOTTOM);
+    expect(bottomOf("stack-scroll")).toBe(INSET_BOTTOM + TAB_BAR_CLEARANCE);
   });
 
   it("свой дополнительный запас (`bottomPad`) прибавляется сверху", async () => {
@@ -47,6 +47,6 @@ describe("нижний отступ страницы стека равен от�
     expect(bottomOf("runner-scroll")).toBe(INSET_BOTTOM + TAB_BAR_CLEARANCE);
     await screen.unmount?.();
     await render(<RunnerPage header={null} testID="runner">{null}</RunnerPage>, "approved");
-    expect(bottomOf("runner-scroll")).toBe(INSET_BOTTOM);
+    expect(bottomOf("runner-scroll")).toBe(INSET_BOTTOM + TAB_BAR_CLEARANCE);
   });
 });

@@ -252,7 +252,12 @@ describe("«Главная» приложения читается так же, 
       const web = fragmentsOf(section(webView(world, lang), "pt-home-case"));
       const { now } = appInputs(world, lang);
       const app = await appFragments(<CaseCard overview={world.overview ?? null} load={null} now={now} />, lang);
-      expect(app).toEqual(web);
+      // Новый вид приложения (30.11.2026): в карточке нет подписей «Срок:» и «Сумма:», глагол («Оплата») стоит строкой над
+      // названием, срок - «до {дата}». Поэтому сверяются сведения, а не порядок слов: каждое значение веба (без подписей,
+      // кончающихся двоеточием; «Глагол: название» - по частям) есть в карточке приложения.
+      const shown = app.join(" ");
+      const facts = web.filter((fragment) => !fragment.trim().endsWith(":")).flatMap((fragment) => fragment.split(": "));
+      expect(facts.filter((fact) => !shown.includes(fact.trim()))).toEqual([]);
     });
   });
 

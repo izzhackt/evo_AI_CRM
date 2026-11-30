@@ -18,6 +18,11 @@ export const INBOX_RU = {
   "inbox.helpOlder": "Более ранние обращения",
   "inbox.helpLatest": "Последние обращения",
   "inbox.helpOlderError": "Не удалось прочитать обращения. Проверьте доступ и повторите.",
+  // «Чаты» (новый вид 30.11.2026): метка у Эви, точка «есть новые» у беседы с командой, панель эмодзи у поля ввода.
+  "inbox.aiChip": "ИИ",
+  "inbox.chatUnread": "Есть новые сообщения",
+  "inbox.emojiOpen": "Эмодзи",
+  "inbox.emojiClose": "Клавиатура",
 } as const;
 
 export type InboxStringKey = keyof typeof INBOX_RU;
@@ -35,4 +40,8 @@ export const INBOX_KY: Readonly<Record<InboxStringKey, string>> = {
   "inbox.helpOlder": "Мурунку кайрылуулар", // KY: needs native proofreading
   "inbox.helpLatest": "Акыркы кайрылуулар", // KY: needs native proofreading
   "inbox.helpOlderError": "Кайрылуулар окулган жок. Мүмкүнчүлүктү текшерип, кайра аракет кылыңыз.", // KY: needs native proofreading
+  "inbox.aiChip": "ЖИ", // KY: needs native proofreading
+  "inbox.chatUnread": "Жаңы билдирүүлөр бар", // KY: needs native proofreading
+  "inbox.emojiOpen": "Эмодзи", // KY: needs native proofreading
+  "inbox.emojiClose": "Баскычтоп", // KY: needs native proofreading
 };

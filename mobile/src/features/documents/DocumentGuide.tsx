@@ -8,8 +8,8 @@
 // вебе лист под ним остаётся открытым). Пока она открыта, лист скрыт от читалки (`accessibilityElementsHidden`);
 // `accessibilityViewIsModal` внутри Modal не ставим (ломал дерево доступности после закрытия, #1488).
 import { Download, X } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type HostInstance } from "react-native";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { AccessibilityInfo, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type HostInstance, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { documentGuideView, type DocumentGuideView } from "@web/lib/portal/document-guides";
 
@@ -49,6 +49,9 @@ export function guideFor(label: string, requirementKey: string | null, lang: "ru
   return documentGuideView({ requirementKey, label }, lang, country);
 }
 
+/** Открыть лист «Пример» снаружи: образец в листе загрузки ведёт сюда (новый вид «Документов», 30.11.2026). */
+export type GuideHandle = Readonly<{ open: () => void }>;
+
 /** Через сколько после закрытия окна читалке возвращают фокус на кнопку, с которой лист открыли (мс). */
 const FOCUS_DELAY = 350;
 /** Сколько ждём бланк (PDF около 360 КБ), мс: дольше - запрос отменяется и лист говорит, что связи нет. */
@@ -58,6 +61,8 @@ const BLANK_TIMEOUT_MS = 30_000;
  * Кнопка «Пример» рядом со статусом документа. `action` - главное действие в листе (загрузить, заменить или скачать):
  * лист закрывается, действие выполняется после закрытия (на iOS два окна подряд иначе не открываются). `io` нужен для
  * бланка («Скачать бланк»): пустой PDF качается в кэш и открывается системным просмотром, как остальные файлы.
+ * `children` - своя кнопка вместо подписи «Пример» (миниатюра образца в строке «Документов»), `handle` - открыть лист
+ * снаружи (образец в листе загрузки).
  */
 export function DocumentGuideButton({
   label,
@@ -68,6 +73,9 @@ export function DocumentGuideButton({
   action = null,
   io,
   testID,
+  children,
+  triggerStyle,
+  handle,
 }: {
   label: string;
   requirementKey: string | null;
@@ -77,6 +85,9 @@ export function DocumentGuideButton({
   action?: GuideAction | null;
   io: DocumentsIo;
   testID?: string;
+  children?: ReactNode;
+  triggerStyle?: StyleProp<ViewStyle>;
+  handle?: Ref<GuideHandle>;
 }) {
   const { lang, t, format } = useLang();
   const { tokens } = useTheme();
@@ -170,6 +181,7 @@ export function DocumentGuideButton({
     setBlank({ status: "idle" });
     setOpen(true);
   };
+  useImperativeHandle(handle, () => ({ open: openSheet }));
 
   const blankHref = guide ? (guideBlank(guide)?.href ?? null) : null;
   const downloadBlank = async () => {
@@ -212,14 +224,22 @@ export function DocumentGuideButton({
         accessibilityRole="button"
         accessibilityLabel={format(strings.guideButtonAria, { name: label })}
         onPress={openSheet}
-        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+        hitSlop={children ? undefined : { top: 8, bottom: 8, left: 4, right: 4 }}
         testID={`${id}-open`}
-        style={({ pressed }) => ({ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32, paddingLeft: 3, paddingRight: 11, borderRadius: tokens.radiusChip, backgroundColor: tokens.bg, borderWidth: 1, borderColor: pressed ? tokens.controlEdge : tokens.line, transform: [{ scale: pressed ? tokens.pressScale : 1 }] })}
+        style={({ pressed }) =>
+          children
+            ? [triggerStyle, { transform: [{ scale: pressed ? tokens.pressScale : 1 }] }]
+            : { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32, paddingLeft: 3, paddingRight: 11, borderRadius: tokens.radiusChip, backgroundColor: tokens.bg, borderWidth: 1, borderColor: pressed ? tokens.controlEdge : tokens.line, transform: [{ scale: pressed ? tokens.pressScale : 1 }] }
+        }
       >
-        <GuideMark />
-        <Text variant="caption" bold>
-          {strings.guideButton}
-        </Text>
+        {children ?? (
+          <>
+            <GuideMark />
+            <Text variant="caption" bold>
+              {strings.guideButton}
+            </Text>
+          </>
+        )}
       </Pressable>
       <Modal testID={`${id}-modal`} visible={open} transparent animationType="slide" onRequestClose={() => (enlarged ? shrink() : close())} onDismiss={flush} statusBarTranslucent>
         <View style={{ flex: 1 }}>

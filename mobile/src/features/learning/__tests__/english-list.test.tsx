@@ -1,20 +1,22 @@
-// «Английский» как на сайте (G52, G53, G56 и ревью #1567): плитки по две в ряд с обложкой, номером и английской плашкой, блок модуля
-// без описаний, «Повторить ошибки» по банку ошибок, все модули, обложка без фото, цвета в тёмной теме. Чтения идут по настоящему пути
-// приложения на поддельном транспорте; данные синтетические.
+// «Английский» (G52, G53, G56, ревью #1567; новый вид «Живой EVO» 30.11.2026): «‹ Учёба» и крупный заголовок, карточка модуля без
+// описаний с полосой, «Продолжить · Урок N» и строками «Повторить ошибки» (по банку ошибок) и «Тест по английскому», плитки по две в
+// ряд с фото, темой чипом, «Урок N» и чипом состояния, все модули, обложка без фото, цвета в тёмной теме. Чтения идут по настоящему
+// пути приложения на поддельном транспорте; данные синтетические.
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Dimensions, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { EnglishScreen } from "@/features/learning/english/EnglishScreen";
-import { ACTIONS_GAP, BUTTON_CHROME, WORD_EM, actionsStacked, longestWordLength } from "@/features/learning/english/module-actions";
+import { PortalApiProvider } from "@/api/PortalApi";
+import { EnglishScreen, firstUnfinished } from "@/features/learning/english/EnglishScreen";
 import { LessonTileCover, fallbackArtWidth, lessonHeroHeight } from "@/features/learning/english/LessonCover";
+import { LangProvider } from "@/i18n/LangProvider";
 import { LESSON_ART_KEYS, LessonArt } from "@/features/learning/english/LessonArt";
 import { LESSON_COVERS } from "@/features/learning/english/covers";
 import { darkTokens, lightTokens } from "@/theme/tokens.generated";
 import { ThemeProvider } from "@/theme/ThemeProvider";
-import { MODULE_ID, modulesFixture, reviewItems } from "@/test-fixtures/english";
-import { renderPortal, testApi } from "@/test-fixtures/render";
+import { MODULE_ID, lessonId, lessonSummary, modulesFixture, reviewItems } from "@/test-fixtures/english";
+import { renderPortal, testApi, testClient } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
 jest.mock("expo-router", () => ({
@@ -91,88 +93,57 @@ describe("блок модуля (G52)", () => {
     expect(hasHostType(screen.toJSON(), "RNSVGSvgView")).toBe(true);
   });
 
-  it("кнопки модуля в одной строке поровну: когда банк ошибок прочитан и появляется вторая, строка не переносится и плитки не сдвигаются вниз", async () => {
+  it("«‹ Учёба» над крупным заголовком ведёт к оглавлению вкладки, а не по стеку", async () => {
+    await open({});
+    const back = screen.getByTestId("english-back");
+    expect(back.props.accessibilityRole).toBe("button");
+    expect(back.props.accessibilityLabel).toBe("Назад: Учёба");
+    expect(within(back).getByText("Учёба")).toBeTruthy();
+    expect(screen.getByTestId("title-english")).toHaveTextContent("Английский");
+    expect(flat(screen.getByTestId("title-english"))).toMatchObject({ fontSize: 30, fontFamily: "GolosText-Bold" });
+    await fireEvent.press(back);
+    expect(router.navigate).toHaveBeenCalledWith("/study");
+  });
+
+  it("полоса нового вида: 8 pt, радиус 4, заливка цветом текста по доле пройденного", async () => {
+    await open({});
+    expect(flat(screen.getByTestId("english-progress-bar"))).toMatchObject({ height: 8, borderRadius: 4, backgroundColor: lightTokens.line });
+    expect(flat(screen.getByTestId("english-progress-bar-fill"))).toMatchObject({ width: "50%", backgroundColor: lightTokens.text });
+  });
+
+  it("красная «Продолжить · Урок 3» ведёт к первому непройденному уроку (начатый третий, а не новый четвёртый)", async () => {
+    await open({});
+    const next = screen.getByTestId("english-continue");
+    expect(next).toHaveTextContent("Продолжить · Урок 3");
+    expect(flat(next)).toMatchObject({ backgroundColor: lightTokens.accent, borderRadius: 14, minHeight: 50 });
+    await fireEvent.press(next);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/english/lesson/[lessonId]", params: { lessonId: lessonId(3) } });
+  });
+
+  it("все уроки модуля пройдены: красной кнопки нет, строки повторения и теста остаются", async () => {
+    await open({ learning_modules_v1: modulesFixture([{ n: 1, completed: true }, { n: 2, completed: true }]), learning_review_v1: reviewItems(1, 2) });
+    await screen.findByTestId("english-review-open");
+    expect(screen.queryByTestId("english-continue")).toBeNull();
+    expect(screen.getByTestId("english-test-open")).toBeTruthy();
+  });
+
+  it("первый непройденный - по порядку уроков, даже если список пришёл вперемешку; всё пройдено - никакого", () => {
+    const lessons = [lessonSummary({ n: 3 }), lessonSummary({ n: 1, completed: true }), lessonSummary({ n: 2 })];
+    expect(firstUnfinished(lessons)?.orderIndex).toBe(2);
+    expect(firstUnfinished([lessonSummary({ n: 1, completed: true })])).toBeNull();
+    expect(firstUnfinished([])).toBeNull();
+  });
+
+  it("строки «Повторить ошибки» и «Тест по английскому»: кнопки на всю строку не ниже 44 pt, с названием для читалки", async () => {
     await open({ learning_review_v1: reviewItems(1, 2) });
     const review = await screen.findByTestId("english-review-open");
-    for (const button of [review, screen.getByTestId("english-test-open")]) expect(flat(button).flex).toBe(1);
-    const row = flat(screen.getByTestId("english-module-actions"));
-    expect(row.flexDirection).toBe("row");
-    expect(row.flexWrap).not.toBe("wrap");
-  });
-});
-
-describe("две кнопки модуля: вместе в строке или одна под другой (ревью #1567, мелочь 3)", () => {
-  const setFontScale = (fontScale: number) => Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale }, screen: { width: 390, height: 844, scale: 3, fontScale } });
-  const measureActions = (width: number) => fireEvent(screen.getByTestId("english-module-actions"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height: 0 } } });
-  const REVIEW = "Повторить ошибки";
-  const TEST = "Тест по английскому";
-  /** «Повторить ошибки» появляется, когда банк ошибок прочитан (отдельное чтение): без неё в строке одна кнопка и колонки нет. */
-  async function openWithReview() {
-    await open({ learning_review_v1: reviewItems(1, 2) });
-    await screen.findByTestId("english-review-open");
-  }
-
-  it("правило: самое длинное слово подписи («английскому», 11 букв) должно помещаться в половину строки; ширина строки и масштаб шрифта измерены, не угаданы", () => {
-    expect(longestWordLength([REVIEW, TEST])).toBe(11);
-    expect(longestWordLength(["Каталарды кайталоо", "Англис тили боюнча тест"])).toBe(9);
-    const stacked = (rowWidth: number, fontScale: number, labels: readonly string[] = [REVIEW, TEST]) => actionsStacked({ rowWidth, labels, fontSize: 17, fontScale });
-    // Экран 390 pt (строка 358): обычный шрифт в строке, шрифт крупнее 1,5 в колонке.
-    expect(stacked(358, 1)).toBe(false);
-    expect(stacked(358, 1.5)).toBe(true);
-    // Экран 430 pt (строка 398) держит чуть больший шрифт, но не крупнейший.
-    expect(stacked(398, 1.2)).toBe(false);
-    expect(stacked(398, 2)).toBe(true);
-    // Узкий экран 300 pt при обычном шрифте уже в колонке: половина строки уже слова.
-    expect(stacked(268, 1)).toBe(true);
-    // Строка ещё не измерена или кнопка одна: колонки нет.
-    expect(stacked(0, 2)).toBe(false);
-    expect(stacked(100, 2, [TEST])).toBe(false);
-    // Шрифт мельче обычного ширину слова не уменьшает (запас по обычному размеру), больше двух раз не растёт (предел `Text`).
-    expect(stacked(358, 0.8)).toBe(stacked(358, 1));
-    expect(stacked(358, 5)).toBe(stacked(358, 2));
-    // Кыргызские подписи короче по самому длинному слову.
-    expect(stacked(320, 1.2, ["Каталарды кайталоо", "Англис тили боюнча тест"])).toBe(false);
-  });
-
-  it("порог точный: слово с полями кнопки должно поместиться в половину строки без зазора между кнопками (зазор 8 pt входит в расчёт, ревью #1594)", () => {
-    const labels = [REVIEW, TEST];
-    const fontSize = 17;
-    const stackedAt = (rowWidth: number) => actionsStacked({ rowWidth, labels, fontSize, fontScale: 1 });
-    // Ширина строки, при которой слово («английскому») с полями кнопки ровно занимает половину строки: 2 * слово + зазор.
-    const exact = 2 * (longestWordLength(labels) * WORD_EM * fontSize + BUTTON_CHROME) + ACTIONS_GAP;
-    expect(ACTIONS_GAP).toBe(8);
-    expect(stackedAt(Math.floor(exact))).toBe(true); // на пиксель уже: слово не помещается
-    expect(stackedAt(Math.ceil(exact))).toBe(false); // на пиксель шире: помещается
-    // Без зазора порог лёг бы на 8 pt ниже, и строка в `exact - 4` осталась бы строкой.
-    expect(stackedAt(Math.floor(exact) - ACTIONS_GAP / 2)).toBe(true);
-  });
-
-  it("строка 358 pt при обычном шрифте: кнопки в одной строке поровну", async () => {
-    await openWithReview();
-    await measureActions(358);
-    expect(flat(screen.getByTestId("english-module-actions")).flexDirection).toBe("row");
-    for (const id of ["english-review-open", "english-test-open"]) expect(flat(screen.getByTestId(id)).flex).toBe(1);
-  });
-
-  it("крупный шрифт системы: кнопки одна под другой на всю ширину, а не по половине (длинное слово не ломается посреди)", async () => {
-    setFontScale(1.6);
-    await openWithReview();
-    await measureActions(358);
-    expect(flat(screen.getByTestId("english-module-actions")).flexDirection).toBe("column");
-    for (const id of ["english-review-open", "english-test-open"]) expect(flat(screen.getByTestId(id)).flex).toBeUndefined();
-  });
-
-  it("узкий экран (320 pt, строка 288) при обычном шрифте: одна под другой", async () => {
-    await openWithReview();
-    await measureActions(288);
-    expect(flat(screen.getByTestId("english-module-actions")).flexDirection).toBe("column");
-  });
-
-  it("кнопка одна (банк ошибок пуст): строка остаётся строкой при любом шрифте", async () => {
-    setFontScale(2);
-    await open({});
-    await measureActions(288);
-    expect(flat(screen.getByTestId("english-module-actions")).flexDirection).toBe("row");
+    const test = screen.getByTestId("english-test-open");
+    expect(review.props.accessibilityLabel).toBe("Повторить ошибки");
+    expect(test.props.accessibilityLabel).toBe("Тест по английскому");
+    for (const row of [review, test]) {
+      expect(row.props.accessibilityRole).toBe("button");
+      expect(flat(row).minHeight).toBeGreaterThanOrEqual(44);
+    }
   });
 });
 
@@ -203,12 +174,13 @@ describe("плитки уроков (G52)", () => {
     expect(screen.getByTestId("english-tile-en-m1-l01")).toBeTruthy();
   });
 
-  it("рамка, фон и тень на одном растянутом по ряду блоке, нажимаемая область заполняет его (раньше у плитки ниже соседа под рамкой оставалась полоса фона)", async () => {
+  it("фон и тень на одном растянутом по ряду блоке без рамки (радиус 18), нажимаемая область заполняет его (у плитки ниже соседа не остаётся полосы фона)", async () => {
     await open({});
     for (const key of ["en-m1-l01", "en-m1-l04"]) {
       const tile = flat(screen.getByTestId(`english-tile-${key}`));
-      expect(tile).toMatchObject({ borderWidth: 1, borderColor: lightTokens.line, backgroundColor: lightTokens.surface });
+      expect(tile).toMatchObject({ borderRadius: 18, backgroundColor: lightTokens.surface });
       expect(tile.boxShadow).toBe(lightTokens.shadowCard);
+      expect(tile.borderWidth).toBeUndefined();
       // Блок не задаёт высоту сам: ряд растягивает его по самой высокой плитке (alignItems по умолчанию stretch).
       expect(tile.height).toBeUndefined();
       expect(tile.alignSelf).toBeUndefined();
@@ -220,41 +192,52 @@ describe("плитки уроков (G52)", () => {
     }
   });
 
-  it("плитка: обложка с номером и английской плашкой, название, число заданий; подпись состояния только у начатого и пройденного", async () => {
+  it("плитка: фото с английской темой, «Урок N», название; чип состояния только у пройденного и начатого (без «Верно» и числа заданий на виду)", async () => {
     await open({});
     const first = within(screen.getByTestId("english-lesson-en-m1-l01"));
-    expect(first.getByText("01", hidden)).toBeTruthy();
+    expect(first.getByTestId("lesson-cover-photo", hidden)).toBeTruthy();
     expect(first.getByText(LESSON_COVERS["en-m1-l01"].label, hidden)).toBeTruthy();
+    expect(first.getByText("Урок 1")).toBeTruthy();
     expect(first.getByText("Урок номер 1")).toBeTruthy();
-    expect(first.getByText("Заданий: 8")).toBeTruthy();
-    expect(first.getByText("Пройден · Верно: 7 из 8")).toBeTruthy();
-    expect(within(screen.getByTestId("english-lesson-en-m1-l03")).getByText("В процессе")).toBeTruthy();
-    // У нового урока подписи нет вовсе («Не начат» была только в приложении), как на сайте.
+    expect(within(screen.getByTestId("english-state-en-m1-l01")).getByText("Пройден")).toBeTruthy();
+    expect(first.queryByText("Заданий: 8")).toBeNull();
+    expect(first.queryByText(/Верно/)).toBeNull();
+    // На фото номера нет: он стоит словом под фото.
+    expect(first.queryByText("01", hidden)).toBeNull();
+    expect(within(screen.getByTestId("english-state-en-m1-l03")).getByText("В процессе")).toBeTruthy();
+    // У нового урока подписи нет вовсе, как на сайте.
     expect(screen.queryByTestId("english-state-en-m1-l04")).toBeNull();
     expect(screen.queryByText("Не начат")).toBeNull();
   });
 
-  it("подпись состояния нейтральная, как `.pt-chip` сайта (цвета у пройденного и начатого нет); число заданий 13, подпись 12", async () => {
+  it("название в две строки 14,5 pt, «Урок N» 12,5 pt вторым цветом", async () => {
     await open({});
-    for (const key of ["en-m1-l01", "en-m1-l03"]) {
-      const chip = flat(screen.getByTestId(`english-state-${key}`));
-      expect(chip).toMatchObject({ backgroundColor: lightTokens.bg, borderColor: lightTokens.line, borderWidth: 1 });
-      expect(chip.minHeight).toBe(26);
-    }
-    const chipText = within(screen.getByTestId("english-state-en-m1-l01")).getByText("Пройден · Верно: 7 из 8");
-    expect(flat(chipText)).toMatchObject({ fontSize: lightTokens.sizeTab, color: lightTokens.text2 });
-    const count = within(screen.getByTestId("english-lesson-en-m1-l01")).getByText("Заданий: 8");
-    expect(flat(count)).toMatchObject({ fontSize: lightTokens.sizeCaption, color: lightTokens.text2 });
-    expect(lightTokens.sizeCaption).toBeGreaterThan(lightTokens.sizeTab);
+    const first = within(screen.getByTestId("english-lesson-en-m1-l01"));
+    const title = first.getByText("Урок номер 1");
+    expect(title.props.numberOfLines).toBe(2);
+    expect(flat(title)).toMatchObject({ fontSize: 14.5, fontFamily: "GolosText-SemiBold", color: lightTokens.text });
+    expect(flat(first.getByText("Урок 1"))).toMatchObject({ fontSize: 12.5, fontFamily: "GolosText-SemiBold", color: lightTokens.text2 });
   });
 
-  it("номер на обложке у пройденного урока зелёный, у остальных цвета текста (правило `[data-state=done]` сайта сильнее правила фото)", async () => {
+  it("чип «Пройден» зелёный: сплошной зелёный текст на зелёном оттенке (прозрачность только у заливки); «В процессе» нейтральный", async () => {
     await open({});
+    const done = screen.getByTestId("english-state-en-m1-l01");
+    expect(flat(done)).toMatchObject({ borderRadius: lightTokens.radiusChip, overflow: "hidden" });
+    expect(flat(screen.getByTestId("english-state-en-m1-l01-tint"))).toMatchObject({ backgroundColor: lightTokens.ok, opacity: 0.12 });
+    const doneText = within(done).getByText("Пройден");
+    expect(flat(doneText).color).toBe(lightTokens.ok);
+    expect(flat(doneText).opacity).toBeUndefined();
+    const draft = screen.getByTestId("english-state-en-m1-l03");
+    expect(flat(draft).backgroundColor).toBe(lightTokens.bg);
+    expect(screen.queryByTestId("english-state-en-m1-l03-tint")).toBeNull();
+    expect(flat(within(draft).getByText("В процессе")).color).toBe(lightTokens.text2);
+  });
+
+  it("у урока без фото прежняя обложка: номер у пройденного зелёный, у остальных вторым цветом", async () => {
+    await open({ learning_modules_v1: modulesFixture([{ n: 8, key: "en-m9-l98", completed: true }, { n: 9, key: "en-m9-l99" }]) });
     const colour = (key: string) => flat(within(screen.getByTestId(`lesson-cover-${key}`, hidden)).getByTestId("lesson-number-text", hidden)).color;
-    expect(colour("en-m1-l01")).toBe(lightTokens.ok);
-    expect(colour("en-m1-l02")).toBe(lightTokens.ok);
-    expect(colour("en-m1-l03")).toBe(lightTokens.text);
-    expect(colour("en-m1-l04")).toBe(lightTokens.text);
+    expect(colour("en-m9-l98")).toBe(lightTokens.ok);
+    expect(colour("en-m9-l99")).toBe(lightTokens.text2);
   });
 
   it("читалка слышит одно имя плитки: номер, название, число заданий и состояние", async () => {
@@ -271,11 +254,15 @@ describe("плитки уроков (G52)", () => {
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/english/lesson/[lessonId]", params: { lessonId: "bbbbbbbb-0000-4000-8000-000000000002" } });
   });
 
-  it("кыргызский: названия уроков и подписи состояний из словаря", async () => {
+  it("кыргызский: названия уроков, «Урок N», подписи состояний и кнопка из словаря", async () => {
     await open({}, "ky");
     const first = within(screen.getByTestId("english-lesson-en-m1-l01"));
     expect(first.getByText("1-сабак (ky)")).toBeTruthy();
-    expect(first.getByText("Өтүлдү · Туура: 8 ичинен 7")).toBeTruthy();
+    expect(first.getByText("1-сабак")).toBeTruthy();
+    expect(first.getByText("Өтүлдү")).toBeTruthy();
+    expect(screen.getByTestId("english-lesson-en-m1-l01").props.accessibilityLabel).toContain("Өтүлдү · Туура: 8 ичинен 7");
+    expect(screen.getByTestId("english-continue")).toHaveTextContent("Улантуу · 3-сабак");
+    expect(screen.getByTestId("english-back").props.accessibilityLabel).toBe("Артка: Окуу");
   });
 });
 
@@ -331,11 +318,39 @@ describe("обложка (G52, G56)", () => {
     expect(flat(numeral).fontSize).toBe(44);
   });
 
-  it("плашка темы жирным начертанием (800 сайта у приложения самое жирное из шрифтов, 700), заглавными", async () => {
+  it("тема на фото: белый чип слева снизу, полужирная и как написана (без заглавных), одной строкой", async () => {
     await open({});
-    const label = screen.getByText(LESSON_COVERS["en-m1-l01"].label, hidden);
-    expect(flat(label).fontFamily).toBe("GolosText-Bold");
-    expect(flat(label).textTransform).toBe("uppercase");
+    const chip = within(screen.getByTestId("lesson-cover-en-m1-l01", hidden)).getByTestId("lesson-topic", hidden);
+    expect(flat(chip)).toMatchObject({ position: "absolute", left: 8, bottom: 8, backgroundColor: lightTokens.surface, borderRadius: lightTokens.radiusChip });
+    const label = within(chip).getByText(LESSON_COVERS["en-m1-l01"].label, hidden);
+    expect(flat(label)).toMatchObject({ fontFamily: "GolosText-SemiBold", color: lightTokens.text });
+    expect(flat(label).textTransform).toBeUndefined();
+    expect(label.props.numberOfLines).toBe(1);
+    expect(label.props.accessibilityLanguage).toBe("en");
+  });
+
+  it("тёмная тема экрана: чип темы и плитка в цветах темы, без тени (поверхность и так светлее фона)", async () => {
+    const fake = fakeTransport({ learning_modules_v1: modulesFixture(LESSONS), learning_review_v1: reviewItems(1, 0) });
+    await render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <ThemeProvider initial="dark">
+          <LangProvider initial="ru">
+            <PortalApiProvider api={testApi(fake.transport)} client={testClient()}>
+              <EnglishScreen />
+            </PortalApiProvider>
+          </LangProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    await screen.findAllByTestId("english-grid");
+    await layoutGrids();
+    const chip = within(screen.getByTestId("lesson-cover-en-m1-l01", hidden)).getByTestId("lesson-topic", hidden);
+    expect(flat(chip).backgroundColor).toBe(darkTokens.surface);
+    expect(flat(within(chip).getByText(LESSON_COVERS["en-m1-l01"].label, hidden)).color).toBe(darkTokens.text);
+    const tile = flat(screen.getByTestId("english-tile-en-m1-l01"));
+    expect(tile.backgroundColor).toBe(darkTokens.surface);
+    expect(tile.boxShadow).toBeUndefined();
+    expect(flat(screen.getByTestId("english-continue")).backgroundColor).toBe(darkTokens.accent);
   });
 
   it("рисунок без фото не шире места рядом с цифрой и просветом на экранах 320, 375 и 430 pt (раньше на 35, 24 и 14 pt вылезал за обложку)", () => {

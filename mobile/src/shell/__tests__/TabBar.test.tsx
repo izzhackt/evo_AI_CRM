@@ -1,5 +1,6 @@
 import { act, fireEvent, render, within } from "@testing-library/react-native";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
+import { useEffect, useSyncExternalStore } from "react";
 import { BackHandler, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -8,6 +9,7 @@ import { LangProvider } from "@/i18n/LangProvider";
 import { TabBar } from "@/shell/TabBar";
 import { TAB_BAR_CLEARANCE, useTabBarClearance } from "@/shell/useTabBarClearance";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { createSignal } from "@/test-fixtures/reactive-signal";
 import { testApi } from "@/test-fixtures/render";
 
 let mockPathname = "/home";
@@ -244,6 +246,44 @@ describe("«Назад» Android: обработчик панели подпис
       expect(handler()).toBe(true);
       expect(second).toHaveBeenCalledWith("more-key");
       expect(first).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  // Подписка идёт после первой отрисовки, в продолжении промиса (`TabBar.tsx`). Панель, которую убрали раньше, чем оно сработало (выход
+  // из кабинета, смена корневого экрана в том же проходе эффектов), не должна оставить за собой подписчика: он ответил бы `true` на
+  // «Назад» уже без панели (код-ревью 01.12, мутация N31: защиту `cancelled` никто не проверял).
+  it("панель убрана до продолжения промиса: подписчик не остаётся, а при обычной жизни подписывается ровно один раз", async () => {
+    // Панель с родителем, который убирает её в том же проходе эффектов: эффект ребёнка (подписка в очереди) идёт раньше эффекта родителя.
+    const removed = createSignal();
+    function BarGoneAfterMount() {
+      const version = useSyncExternalStore(removed.subscribe, removed.version);
+      useEffect(() => removed.emit(), []);
+      return version > 0 ? null : <TabBar {...propsAt("home")} />;
+    }
+    const flushPromises = async () => {
+      await act(async () => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    const remove = jest.fn();
+    const spy = jest.spyOn(BackHandler, "addEventListener").mockImplementation((() => ({ remove })) as never);
+    try {
+      // контроль: на месте панель подписывается один раз и снимает подписку, когда её убирают
+      const living = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+      await flushPromises();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(remove).not.toHaveBeenCalled();
+      await living.unmount();
+      expect(remove).toHaveBeenCalledTimes(1);
+
+      spy.mockClear();
+      remove.mockClear();
+      const gone = await renderWith("assisted", <BarGoneAfterMount />);
+      expect(gone.queryByTestId("tab-bar")).toBeNull();
+      await flushPromises();
+      expect(spy).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
     }

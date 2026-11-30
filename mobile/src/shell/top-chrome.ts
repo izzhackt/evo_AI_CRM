@@ -31,3 +31,11 @@ export function useTopChromeHeight(): number {
   const notice = useSyncExternalStore(subscribe, () => noticeHeight, () => 0);
   return insets.top + notice;
 }
+
+/**
+ * Стоит ли сейчас карточка сбоя опроса: раскладка кабинета тогда снимает безопасную зону с экранов (её даёт карточка, `(app)/_layout.tsx`).
+ * Верится сообщению самой карточки после раскладки: если карточка не отрисовалась (сбой отрисовки прячет её), экраны свой отступ не теряют.
+ */
+export function useTopNoticeShown(): boolean {
+  return useSyncExternalStore(subscribe, () => noticeHeight > 0, () => false);
+}

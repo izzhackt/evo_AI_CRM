@@ -8,6 +8,7 @@ import type { CscaHome } from "@web/lib/portal/csca";
 import { parseCscaHome } from "@web/lib/portal/csca";
 
 import { cscaStudyView, englishTotals, studyTestRows } from "@/features/hub/study-model";
+import { SHELL_KY, SHELL_RU } from "@/i18n/strings-shell";
 import { ATTEMPT_ID, OTHER_ATTEMPT_ID, catalogFixture } from "@/test-fixtures/assessment";
 
 const raw = () => JSON.parse(readFileSync(path.join(__dirname, "../../../test-fixtures/csca/csca_home_after.json"), "utf8"));
@@ -16,25 +17,33 @@ const home = (change: (value: Record<string, any>) => void = () => undefined): C
   change(value);
   return parseCscaHome(value);
 };
-const RU = { exam: "Экзамен {date}", toExam: "{unit} до экзамена" };
+const RU = { exam: SHELL_RU["shell.studyExam"], toExam: SHELL_RU["shell.studyToExam"], topicsDone: SHELL_RU["shell.studyTopicsDone"] };
+const KY = { exam: SHELL_KY["shell.studyExam"], toExam: SHELL_KY["shell.studyToExam"], topicsDone: SHELL_KY["shell.studyTopicsDone"] };
 const c = getPortalStrings("csca", "ru");
-const MOCK_KEY = (raw().tests as { formId: string; formKey: string }[]).find((test) => test.formId === "7b2be4a6-09b7-535e-860f-b7c9237ef813")?.formKey;
+const MOCK_ID = "7b2be4a6-09b7-535e-860f-b7c9237ef813";
+const MOCK_KEY = (raw().tests as { formId: string; formKey: string }[]).find((test) => test.formId === MOCK_ID)?.formKey;
+const DIAGNOSTIC = (raw().tests as { formId: string; formKey: string }[]).find((test) => test.formKey === "csca-math-diagnostic-1");
 
 describe("карточка CSCA: cscaStudyView", () => {
-  it("ближайшая ещё не начавшаяся сессия: дата, число дней и слово в нужной форме", () => {
+  it("сессия студента не выбрана или выбрана ближайшая: дата, число дней и слово в нужной форме", () => {
     expect(cscaStudyView(home(), "ru", c, RU)).toMatchObject({ examLine: "Экзамен 14 ноября", countdown: { value: "29", label: "дней до экзамена" } });
+    expect(cscaStudyView(home((v) => (v.targetSessionKey = null)), "ru", c, RU)).toMatchObject({ examLine: "Экзамен 14 ноября", countdown: { value: "29" } });
     expect(cscaStudyView(home((v) => (v.today = "2026-11-12")), "ru", c, RU).countdown).toEqual({ value: "2", label: "дня до экзамена" });
     expect(cscaStudyView(home((v) => (v.today = "2026-11-13")), "ru", c, RU).countdown).toEqual({ value: "1", label: "день до экзамена" });
     // Кыргызский: одна форма слова «күн».
-    const ky = cscaStudyView(home(), "ky", getPortalStrings("csca", "ky"), { exam: "Экзамен: {date}", toExam: "{unit} экзаменге чейин" });
+    const ky = cscaStudyView(home(), "ky", getPortalStrings("csca", "ky"), KY);
     expect(ky.countdown).toEqual({ value: "29", label: "күн экзаменге чейин" });
+  });
+
+  it("отсчёт до ближайшей сессии, как на «Главной» и в плитке «Ближайший экзамен»: выбор «Готовлюсь к этой» число не меняет", () => {
+    expect(cscaStudyView(home((v) => (v.targetSessionKey = "2027-03")), "ru", c, RU).countdown).toEqual(cscaStudyView(home((v) => (v.targetSessionKey = null)), "ru", c, RU).countdown);
   });
 
   it("этап: модуль следующего урока; у теста и повторения - сам шаг; шагов нет - «пройдены»", () => {
     expect(cscaStudyView(home(), "ru", c, RU).stage).toBe("Модуль 2 · Функции");
-    const test = cscaStudyView(home((v) => (v.nextStep = { kind: "test", formId: "7b2be4a6-09b7-535e-860f-b7c9237ef813", formKey: MOCK_KEY })), "ru", c, RU);
+    const test = cscaStudyView(home((v) => (v.nextStep = { kind: "test", formId: MOCK_ID, formKey: MOCK_KEY })), "ru", c, RU);
     expect(test.stage).toBe("Пробный тест");
-    expect(test.next).toEqual({ kind: "test", formId: "7b2be4a6-09b7-535e-860f-b7c9237ef813" });
+    expect(test.next).toEqual({ kind: "test", formId: MOCK_ID });
     const review = cscaStudyView(home((v) => (v.nextStep = { kind: "review" })), "ru", c, RU);
     expect(review.stage).toBe("Повторить ошибки");
     expect(review.next).toEqual({ kind: "review" });
@@ -43,8 +52,23 @@ describe("карточка CSCA: cscaStudyView", () => {
     expect(none.next).toBeNull();
   });
 
-  it("пройдено: темы с пройденным уроком из всех тем программы", () => {
-    expect(cscaStudyView(home(), "ru", c, RU)).toMatchObject({ done: 1, total: 28, doneLabel: "Пройдено 1 из 28" });
+  it("подпись главной кнопки - как у «Следующего шага» раздела: не начатое начинают, начатое продолжают; шагов нет - «Продолжить»", () => {
+    // Следующий шаг фикстуры - практика, которую ещё не открывали.
+    expect(cscaStudyView(home(), "ru", c, RU).actionLabel).toBe("Начать практику");
+    expect(cscaStudyView(home((v) => (v.nextStep = { kind: "test", formId: DIAGNOSTIC?.formId, formKey: DIAGNOSTIC?.formKey })), "ru", c, RU).actionLabel).toBe("Начать тест");
+    expect(cscaStudyView(home((v) => (v.nextStep = { kind: "test", formId: MOCK_ID, formKey: MOCK_KEY })), "ru", c, RU).actionLabel).toBe("Продолжить тест");
+    expect(cscaStudyView(home((v) => (v.nextStep = null)), "ru", c, RU).actionLabel).toBe("Продолжить");
+  });
+
+  it("«Повторить ошибки» только когда на сегодня есть что повторять и главная кнопка ведёт не к повторению", () => {
+    expect(cscaStudyView(home(), "ru", c, RU).showReview).toBe(false);
+    expect(cscaStudyView(home((v) => (v.review.dueCount = 3)), "ru", c, RU).showReview).toBe(true);
+    expect(cscaStudyView(home((v) => ((v.review.dueCount = 3), (v.nextStep = { kind: "review" }))), "ru", c, RU).showReview).toBe(false);
+  });
+
+  it("пройдено: темы с пройденным уроком из всех тем программы, со словом «тем» (как плитка «Темы» раздела)", () => {
+    expect(cscaStudyView(home(), "ru", c, RU)).toMatchObject({ done: 1, total: 28, doneLabel: "Пройдено тем: 1 из 28" });
+    expect(cscaStudyView(home(), "ky", getPortalStrings("csca", "ky"), KY).doneLabel).toBe("Өтүлгөн темалар: 28 ичинен 1");
   });
 });
 

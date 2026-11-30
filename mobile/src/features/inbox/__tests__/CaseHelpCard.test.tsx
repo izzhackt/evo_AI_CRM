@@ -6,7 +6,7 @@ import { helpPageRow, helpRequestRow } from "@/test-fixtures/program-decisions";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
-jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }), usePathname: () => "/messages" }));
+jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }), useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }), usePathname: () => "/messages" }));
 
 const base = { student_portal_notifications_v2: [], portal_case_chat_page_v1: chatPage([chatMessage(MSG_A, "11", false, "Здравствуйте", "2026-09-07T08:00:00+00:00")]) };
 const ANSWERED = helpRequestRow();

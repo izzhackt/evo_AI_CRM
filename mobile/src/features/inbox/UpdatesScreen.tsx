@@ -8,6 +8,7 @@
 import { ArrowLeft, Bell } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { usePortalApi } from "@/api/PortalApi";
@@ -20,7 +21,7 @@ import { useNotificationRead } from "@/features/inbox/useNotificationRead";
 import { useScreenVisible } from "@/features/inbox/visibility";
 import { go } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
-import { TAB_BAR_CLEARANCE } from "@/shell/TabBar";
+import { useTabBarClearance } from "@/shell/useTabBarClearance";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
 import { Button } from "@/ui/Button";
@@ -30,11 +31,20 @@ import { Text } from "@/ui/Text";
 export function UpdatesScreen() {
   const { m, t } = useLang();
   const { tokens } = useTheme();
+  // Последняя карточка над панелью-капсулой: запас под панель сверх нижней безопасной зоны (как DetailFrame), а не голые 80 pt.
+  const insets = useSafeAreaInsets();
+  const clearance = useTabBarClearance();
   const { userKey } = usePortalApi();
   const client = useQueryClient();
   useRefetchOnFocus();
   const messages = t("messages");
   const admission = t("admission");
+  // Текст строки ленты. Пояснение у сообщения команды в вебе зовёт во «Входящие», а в приложении беседа во вкладке «Чаты»:
+  // его заменяет строка приложения (QA 30.11, C1).
+  const notificationText = (item: StudentPortalNotification) => {
+    const text = portalNotificationText(item, admission);
+    return item.eventCode === "case_chat_message" ? { ...text, detail: m("inbox.chatNotificationDetail") } : text;
+  };
   const notifications = useNotifications();
   const visible = useScreenVisible();
   // iPhone сам не читает accessibilityRole="alert": сбой записи озвучивается, пока лента на виду.
@@ -100,7 +110,7 @@ export function UpdatesScreen() {
           keyExtractor={(n) => n.notificationId}
           refreshing={refreshing}
           onRefresh={() => void refresh()}
-          contentContainerStyle={{ padding: 16, paddingBottom: TAB_BAR_CLEARANCE, gap: 8 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16) + clearance, gap: 8 }}
           ListHeaderComponent={
             <View style={{ gap: 8, marginBottom: 8 }}>
               <Text variant="caption" tone="text2">
@@ -116,7 +126,7 @@ export function UpdatesScreen() {
           }
           renderItem={({ item }) => {
             const isUnread = item.readAt === null;
-            const text = portalNotificationText(item, admission);
+            const text = notificationText(item);
             const created = formatPortalTimestamp(item.createdAt);
             const due = formatPortalDeadline(item.dueAt);
             const targetLabel = notificationTargetLabel(item, admission);

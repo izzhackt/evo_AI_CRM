@@ -1,8 +1,9 @@
 // Шапка «Главной» в новом виде (вариант B «Живой EVO», одобрен владельцем 30.11.2026): фото столицы во всю ширину от самого
 // верха экрана, под строкой состояния, с тёмным градиентом снизу (нет фото - ровная графитовая плашка). Сверху знак EVO и
-// колокольчик, внизу слева белым: приветствие, «страна · набор» (открывает смену страны вместо прежней кнопки), отсчёт до
-// ближайшей даты крупным числом и белая пилюля текущего шага (открывает все шаги). Тексты те же, что у шапки веба (#1412,
-// #1489): сверку держит src/domain/__tests__/home-web-parity.test.tsx. HeroWash, HeroPhotoLayer и HeroCredit берут и другие
+// колокольчик (только у клиента с сопровождением: у approved ленты «Что нового» нет), внизу слева белым: приветствие,
+// «страна · набор» (открывает смену страны вместо прежней кнопки), отсчёт до ближайшей даты крупным числом и белая пилюля
+// текущего шага (открывает все шаги). Тексты те же, что у шапки веба (#1412, #1489): сверку держит
+// src/domain/__tests__/home-web-parity.test.tsx. HeroWash, HeroPhotoLayer и HeroCredit берут и другие
 // экраны (шапка пути JourneySection, карточка программы), поэтому их прежний вид по умолчанию не меняется.
 import { Image } from "expo-image";
 import { Check, ChevronDown, ChevronRight, ListOrdered } from "lucide-react-native";
@@ -95,6 +96,8 @@ export function HeroContent({ displayName, studyCountry, intake, countdown, coun
   // «Сегодня», «Завтра» и «Просрочено» стоят на месте числа и мельче: у числа `when.word` - единица («дней до»), у слова он пуст.
   const bigIsWord = when !== null && !when.word;
   const bigSize = bigIsWord ? tokens.sizeDisplay : BIG_NUMBER;
+  // Запас до цели нажатия 44 вокруг одной строки «страна · набор» (вторичный текст: 15 pt, интерлиньяж 1.45).
+  const subPad = Math.max(0, (MIN_TARGET - tokens.sizeSecondary * tokens.leading) / 2);
   const subText = sub ? (
     <Text variant="secondary" testID="hero-sub" style={{ flexShrink: 1, color: ink, fontFamily: sansFont("medium") }}>
       {sub}
@@ -118,15 +121,16 @@ export function HeroContent({ displayName, studyCountry, intake, countdown, coun
         </Text>
         {country ? (
           // Строка «Китай · набор на …» с ⌄ открывает выбор страны под шапкой. Цель нажатия 44, а строка стоит так же плотно под
-          // приветствием: запас по высоте съедают отрицательные поля. У «Пока не решил» строки страны нет: на её месте «Сменить
-          // страну», иначе сменить страну было бы негде.
+          // приветствием: запас по высоте съедают отрицательные поля. Запас - отступы вокруг текста, а не высота строки: строка,
+          // перенесённая на вторую (кыргызский «… кабыл алуу», крупный шрифт), растёт вниз и не наезжает на приветствие (QA
+          // 30.11.2026). У «Пока не решил» строки страны нет: на её месте «Сменить страну», иначе сменить страну было бы негде.
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={sub ? `${sub}. ${timeline.changeCountry}` : timeline.changeCountry}
             accessibilityState={{ expanded: country.open }}
             onPress={country.onPress}
             testID="change-country"
-            style={({ pressed }) => ({ alignSelf: "flex-start", maxWidth: "100%", minHeight: MIN_TARGET, marginVertical: -8, flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.8 : 1 })}
+            style={({ pressed }) => ({ alignSelf: "flex-start", maxWidth: "100%", minHeight: MIN_TARGET, paddingVertical: subPad, marginVertical: -8, flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.8 : 1 })}
           >
             {subText ?? (
               <Text variant="secondary" style={{ flexShrink: 1, color: ink, fontFamily: sansFont("medium") }}>
@@ -410,6 +414,7 @@ function StepPill({ step, open, onPress }: { step: HeroStep; open: boolean; onPr
  */
 export function HomeHero({
   content,
+  bell,
   photo,
   onPhotoFailed,
   step,
@@ -418,6 +423,8 @@ export function HomeHero({
   pathHeading,
 }: {
   content: HeroContentProps;
+  /** Колокольчик «Что нового» справа от знака EVO: только у клиента с сопровождением (у approved ленты нет, как у прежней верхней полосы). */
+  bell: boolean;
   /** Фото столицы выбранной страны (уже без того, что не загрузилось); `null` - ровная плашка. */
   photo: HeroPhoto | null;
   onPhotoFailed: (original: string) => void;
@@ -447,9 +454,12 @@ export function HomeHero({
             importantForAccessibility="no-hide-descendants"
             style={{ width: Math.round(LOGO_HEIGHT * LOGO_RATIO), height: LOGO_HEIGHT }}
           />
-          <View testID="hero-bell" style={{ width: MIN_TARGET, height: MIN_TARGET, borderRadius: MIN_TARGET / 2, backgroundColor: tokens.surface }}>
-            <NotificationBell />
-          </View>
+          {/* Без колокольчика строка той же высоты (44): знак EVO и текст ниже не сдвигаются. */}
+          {bell ? (
+            <View testID="hero-bell" style={{ width: MIN_TARGET, height: MIN_TARGET, borderRadius: MIN_TARGET / 2, backgroundColor: tokens.surface }}>
+              <NotificationBell />
+            </View>
+          ) : null}
         </View>
         {/* Запас между верхней строкой и текстом растягивается: текст стоит внизу шапки, слева. */}
         <View style={{ flexGrow: 1, minHeight: 28 }} />

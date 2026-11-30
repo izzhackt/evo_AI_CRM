@@ -15,6 +15,7 @@ jest.mock("expo-crypto", () => ({
 jest.mock("@/lib/focus", () => ({
   useFocusEffect: (effect: () => void | (() => void)) => require("react").useEffect(effect, [effect]),
 }));
+jest.mock("@/lib/status-bar-option", () => ({ useCabinetStatusBarOption: () => () => undefined }));
 
 // Движение в тестах выключено, как при «Уменьшить движение» в системе: тесты проверяют состояние экрана, а не кадры.
 // Тест движения включает его сам: `setReducedMotionForTests(false)`.

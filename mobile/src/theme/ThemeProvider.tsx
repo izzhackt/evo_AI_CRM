@@ -79,6 +79,11 @@ export function ThemeProvider({ children, initial = DEFAULT_THEME_CHOICE }: { ch
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+/** Тема, если провайдер есть (оболочка кабинета рисуется и в тестах раскладки без него). */
+export function useOptionalTheme(): ThemeContextValue | null {
+  return useContext(ThemeContext);
+}
+
 export function useTheme(): ThemeContextValue {
   const value = useContext(ThemeContext);
   if (!value) throw new Error("useTheme вне ThemeProvider");

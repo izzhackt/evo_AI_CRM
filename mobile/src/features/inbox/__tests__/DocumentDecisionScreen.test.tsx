@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { AccessibilityInfo } from "react-native";
 
@@ -65,6 +65,26 @@ describe("Решение по документу программы (веб: /po
     expect(navigate).toHaveBeenCalledWith({ pathname: "/preparations/[applicationId]", params: { applicationId: APPLICATION_ID } });
   });
 
+  it("в конце экрана «Написать EVO»: открывает беседу с командой (прежде - плавающая кнопка)", async () => {
+    const { transport } = fakeTransport({ student_application_document_notification_v1: documentNotificationRow() });
+    await render(transport);
+    await screen.findByText("passport.pdf");
+    const write = screen.getByTestId("detail-write-evo");
+    expect(write).toHaveTextContent("Написать EVO");
+    // последнее на экране: под решением, ссылкой на программу и всем остальным
+    const ids = within(screen.getByTestId("detail-scroll")).queryAllByTestId(/./).map((node) => node.props.testID as string);
+    expect(ids.at(-1)).toBe("detail-write-evo");
+    await fireEvent.press(write);
+    expect(navigate).toHaveBeenCalledWith("/messages/chat");
+  });
+
+  it("студент без сопровождения: беседы с командой нет, и «Написать EVO» не показывается", async () => {
+    const { transport } = fakeTransport({ student_application_document_notification_v1: documentNotificationRow() });
+    await renderPortal(<DocumentDecisionScreen notificationId={DOCUMENT_NOTIFICATION_ID} />, testApi(transport, { userKey: AUTH, tier: "approved" }));
+    expect(await screen.findByTestId("detail-title")).toBeTruthy();
+    expect(screen.queryByTestId("detail-write-evo")).toBeNull();
+  });
+
   it("сбой чтения: слова веба «readUnavailable» и кнопка «Обновить документы»; повтор читает снова", async () => {
     let reads = 0;
     const { transport } = fakeTransport({ student_application_document_notification_v1: () => (++reads === 1 ? failure(null, 503) : documentNotificationRow()) });
@@ -103,5 +123,6 @@ describe("Решение по документу программы (веб: /po
     await render(transport, "ky");
     expect(await screen.findByText("Жөнөтүлгөн документ")).toBeTruthy();
     expect(screen.getByTestId("review-word")).toHaveTextContent("Оңдоо керек");
+    expect(screen.getByTestId("detail-write-evo")).toHaveTextContent("EVO'го жазуу", { exact: false });
   });
 });

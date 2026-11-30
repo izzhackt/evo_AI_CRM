@@ -8,8 +8,8 @@ import type { AssessmentCatalog, StudentAssessmentKey } from "@web/lib/student-a
 import { cscaOnLabelSafe } from "@/features/learning/csca/format";
 import { dayUnit, nearestSession, nextStepModel, type CscaLang, type NextStepTarget } from "@/features/learning/csca/home-model";
 
-/** Строки приложения, которые карточке нужны сверх словаря CSCA веба: «Экзамен {date}» и «{unit} до экзамена». */
-export type CscaStudyWords = Readonly<{ exam: string; toExam: string }>;
+/** Строки приложения, которые карточке нужны сверх словаря CSCA веба: «Экзамен {date}», «{unit} до экзамена», «Пройдено тем: …». */
+export type CscaStudyWords = Readonly<{ exam: string; toExam: string; topicsDone: string }>;
 
 export type CscaStudyView = Readonly<{
   /** «Экзамен 14 ноября»; будущих сессий нет - «Даты не опубликованы». */
@@ -21,13 +21,18 @@ export type CscaStudyView = Readonly<{
   /** Темы с пройденным уроком из всех тем программы (та же доля, что у плитки «Темы» в разделе). */
   done: number;
   total: number;
-  /** «Пройдено 1 из 28». */
+  /** «Пройдено тем: 1 из 28». */
   doneLabel: string;
-  /** Куда ведёт «Продолжить»: следующий шаг раздела; шагов нет - `null` (кнопка открывает «Занятия»). */
+  /** Куда ведёт главная кнопка: следующий шаг раздела; шагов нет - `null` (кнопка открывает «Занятия»). */
   next: NextStepTarget | null;
+  /** Подпись главной кнопки - та же, что у «Следующего шага» в разделе («Начать тест», «Продолжить»…); шагов нет - «Продолжить». */
+  actionLabel: string;
+  /** «Повторить ошибки» только когда на сегодня есть что повторять и главная кнопка ведёт не туда же. */
+  showReview: boolean;
 }>;
 
 export function cscaStudyView(home: CscaHome, lang: CscaLang, c: PortalStrings<"csca">, words: CscaStudyWords): CscaStudyView {
+  // Та же сессия, что у карточки CSCA на «Главной» и плитки «Ближайший экзамен» (веб `nearestCscaSession`): одно число дней везде.
   const session = nearestSession(home);
   const days = session ? daysBetween(home.today, session.examFrom) : null;
   const examLine = session ? formatPortalString(words.exam, { date: cscaOnLabelSafe(session.examFrom, lang) }) : c["tile.examNone"];
@@ -45,8 +50,10 @@ export function cscaStudyView(home: CscaHome, lang: CscaLang, c: PortalStrings<"
     stage: section ? `${formatPortalString(c.sectionLabel, { n: String(section.section) })} · ${lang === "ky" ? section.title_ky : section.title_ru}` : step.title,
     done,
     total,
-    doneLabel: formatPortalString(c.moduleDone, { done: String(done), total: String(total) }),
+    doneLabel: formatPortalString(words.topicsDone, { done: String(done), total: String(total) }),
     next: step.action?.target ?? null,
+    actionLabel: step.action?.label ?? c.continue,
+    showReview: home.review.dueCount > 0 && step.action?.target.kind !== "review",
   };
 }
 

@@ -1,6 +1,7 @@
 // «Чаты» (новый вид 30.11.2026): список бесед, как в Telegram. «Команда EVO» - беседа с куратором, «Что нового» - лента новостей
 // по делу (веб InboxList), «Эви» - ИИ-профориентатор: строка есть только там, где приложение и так пускает к Эви (согласие на
 // ИИ-помощников не отозвано, ключ на сервере есть или не узнан: `useEviEntry`, то же решение, что у входа на «Профессиях»).
+// Превью беседы - последнее сообщение (своё - с «Вы: »), у Эви - её роль («ИИ-профориентатор EVO»): переписки с ней здесь нет.
 // Время беседы - время последнего сообщения за любой день (веб `chatTime`), у ленты - время последней новости. Число у ленты -
 // непрочитанные уведомления. У беседы числа нет: сервер держит одно непрочитанное уведомление о сообщениях на дело (миграция
 // 330), поэтому строка беседы показывает точку «есть новые», а не число, которое было бы выдумкой.
@@ -20,6 +21,7 @@ import { useEviEntry } from "@/features/learning/evi/hooks";
 import { go } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
 import { BADGE_MAX_FONT_SCALE } from "@/shell/badge";
+import { useOpenSection } from "@/shell/open-section";
 import { EVI_ROUTE } from "@/shell/tab-bar-rules";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -141,10 +143,13 @@ export function InboxScreen() {
   const latestMessage = chat.data?.messages[0] ?? null;
   const updatesPreview = latestUpdate ? portalNotificationText(latestUpdate, admission).title : messages.updatesSubline;
   const updatesTime = latestUpdate ? timeLabel(latestUpdate.createdAt, lang) : null;
-  const chatPreview = latestMessage ? latestMessage.body || latestMessage.attachmentLabel || messages.chatSubline : messages.chatSubline;
+  const lastText = latestMessage ? latestMessage.body || latestMessage.attachmentLabel || null : null;
+  // Своё последнее сообщение подписано «Вы: …»: по превью видно, кто написал последним (Telegram).
+  const chatPreview = lastText === null ? messages.chatSubline : latestMessage?.mine ? format(m("inbox.youPrefix"), { text: lastText }) : lastText;
   const chatTime = latestMessage ? timeLabel(latestMessage.createdAt, lang) : null;
   const failed = notifications.status === "error" && notifications.data === undefined ? notifications.error : chat.status === "error" && chat.data === undefined ? chat.error : null;
 
+  const openSection = useOpenSection();
   const rows: Omit<RowProps, "divider">[] = [
     {
       avatar: <ChatAvatar kind="team" size={AVATAR} />,
@@ -172,9 +177,13 @@ export function InboxScreen() {
       avatar: <ChatAvatar kind="evi" size={AVATAR} />,
       title: professions["evi.name"],
       chip: m("inbox.aiChip"),
-      preview: professions["evi.greeting"],
-      onPress: () => go(EVI_ROUTE),
-      label: `${professions["evi.name"]}, ${m("inbox.aiChip")}. ${professions["evi.greeting"]}`,
+      // Переписка с Эви живёт только в памяти разговора, последнего сообщения здесь нет: под именем - кто она, а не приветствие,
+      // которое читалось бы как последнее сообщение.
+      preview: professions["evi.role"],
+      // `from=chats`: стрелка Эви подписана «Чаты» и ведёт сюда, а не в каталог «Профессий». Стек «Профессий» сначала сводится к
+      // каталогу: оставшаяся там прежняя Эви не окажется второй в стеке (`shell/open-section.ts`).
+      onPress: () => openSection("professions", `${EVI_ROUTE}?from=chats`),
+      label: `${professions["evi.name"]}, ${m("inbox.aiChip")}. ${professions["evi.role"]}`,
       testID: "inbox-evi",
     });
   }

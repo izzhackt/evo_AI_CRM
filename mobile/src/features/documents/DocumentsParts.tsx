@@ -7,7 +7,7 @@ import { SvgXml } from "react-native-svg";
 import type { DocumentGuideView } from "@web/lib/portal/document-guides";
 
 import { SampleImage } from "@/features/documents/GuideImages";
-import { currentSample, FIRST_PAGE, sampleUrl } from "@/features/documents/guide-model";
+import { currentSample, FIRST_PAGE, pageAspect, sampleUrl } from "@/features/documents/guide-model";
 import { SCHEME_RATIO, schemeXml } from "@/features/documents/GuideScheme";
 import { tint } from "@/features/learning/csca/tint";
 import { sansFont } from "@/theme/fonts";
@@ -61,16 +61,33 @@ export function RoundButton({ icon: Icon, label, onPress, red = false, busy = fa
   );
 }
 
+type Size = Readonly<{ width: number; height: number }>;
+
+/**
+ * Рамка образца в листе загрузки по пропорциям того, что в ней нарисуется (правка QA, 30.11.2026: схема стояла маленькой в
+ * высокой пустой рамке): страница образца - по размерам из сборки, нарисованная схема - SCHEME_RATIO. Рамка вписана в `box`;
+ * пропорции неизвестны (образец новее сборки) или рисовать нечего - рамка `box`, страница заполняет её (`cover`).
+ */
+export function sampleFrame(guide: DocumentGuideView, base: string, box: Size): Size {
+  const page = currentSample(guide, FIRST_PAGE)?.page ?? null;
+  const uri = page ? sampleUrl(base, page.src) : null;
+  const ratio = page && uri ? pageAspect(page.src) : schemeXml(guide.sampleSrc) ? SCHEME_RATIO : null;
+  if (!ratio) return box;
+  return ratio >= box.width / box.height ? { width: box.width, height: Math.round(box.width / ratio) } : { width: Math.round(box.height * ratio), height: box.height };
+}
+
 /**
  * Миниатюра документа: настоящий образец справки «Пример» по адресу портала (`thumb` в строке, полный файл в листе), без
- * образца - нарисованная схема (`drawn`) или значок файла. Превью своего загруженного файла не рисуется: файл закрыт
- * входом, а PDF картинкой не показать.
+ * образца - нарисованная схема (`drawn`, во всю рамку) или значок файла. Превью своего загруженного файла не рисуется: файл
+ * закрыт входом, а PDF картинкой не показать.
  */
 export function DocumentThumb({ guide, base, width, height, radius, full = false, drawn = false, testID }: { guide: DocumentGuideView | null; base: string; width: number; height: number; radius: number; full?: boolean; drawn?: boolean; testID?: string }) {
   const { tokens } = useTheme();
   const page = guide ? (currentSample(guide, FIRST_PAGE)?.page ?? null) : null;
   const uri = page ? sampleUrl(base, full ? page.src : page.thumb) : null;
   const placeholder = page && full ? sampleUrl(base, page.thumb) : null;
+  // Миниатюра декоративная (рамка скрыта от читалки): подпись схемы `role`/`aria-label` из файла образца не нужна, а на вебе
+  // SvgXml отдаёт её в DOM как `ariaLabel` (предупреждение React «Invalid ARIA attribute»).
   const xml = !uri && drawn && guide ? schemeXml(guide.sampleSrc) : null;
   const icon = <FileText size={Math.round(width * 0.36)} strokeWidth={1.6} color={tokens.text2} />;
   return (
@@ -83,7 +100,7 @@ export function DocumentThumb({ guide, base, width, height, radius, full = false
       {uri ? (
         <SampleImage uri={uri} placeholderUri={placeholder} fit="cover" fallback={icon} style={{ width: width - 2, height: height - 2 }} testID={testID ? `${testID}-image` : undefined} />
       ) : xml ? (
-        <SvgXml xml={xml} width={width - 12} height={(width - 12) / SCHEME_RATIO} />
+        <SvgXml xml={xml} width={width - 2} height={height - 2} testID={testID ? `${testID}-scheme` : undefined} />
       ) : (
         icon
       )}

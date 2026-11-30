@@ -1,7 +1,43 @@
-# Открыть раздел через меню ☰ (работает для любого раздела); SECTION = id раздела (documents, csca, ...).
+# Открыть раздел (новый вид приложения, 30.11.2026: меню ☰ больше нет). SECTION = id раздела.
+# Главная, Документы, Чаты - вкладки панели; Английский, CSCA, Тесты - из вкладки «Учёба»; Оплата, Университеты, Профессии,
+# Профиль - из вкладки «Ещё».
 appId: com.evoadmissions.app
 ---
-- tapOn:
-    id: menu-button
-- tapOn:
-    id: menu-${SECTION}
+- runFlow:
+    when:
+      true: ${SECTION == 'home' || SECTION == 'documents' || SECTION == 'messages'}
+    commands:
+      - tapOn:
+          id: tab-${SECTION}
+- runFlow:
+    when:
+      true: ${SECTION == 'english'}
+    commands:
+      - tapOn:
+          id: tab-study
+      - tapOn:
+          id: study-english
+- runFlow:
+    when:
+      true: ${SECTION == 'csca'}
+    commands:
+      - tapOn:
+          id: tab-study
+      - tapOn:
+          id: study-csca-open
+- runFlow:
+    when:
+      true: ${SECTION == 'tests'}
+    commands:
+      - tapOn:
+          id: tab-study
+      - tapOn:
+          id: study-tests-all
+- runFlow:
+    when:
+      true: ${SECTION == 'payments' || SECTION == 'universities' || SECTION == 'professions' || SECTION == 'profile'}
+    commands:
+      - tapOn:
+          id: tab-more
+      - tapOn:
+          id: more-${SECTION}

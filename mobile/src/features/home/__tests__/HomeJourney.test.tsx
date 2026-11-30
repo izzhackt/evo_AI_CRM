@@ -116,6 +116,43 @@ describe("блоки экрана: шапка за полями экрана, п
     await unmount();
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
   });
+
+  it("прокрутили шапку - под значками светлый лист, они цвета темы; вернулись к шапке - снова светлые (QA 30.11.2026)", async () => {
+    const { setStatusBarStyle } = jest.requireMock("expo-status-bar") as { setStatusBarStyle: jest.Mock };
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    await screen.findByTestId("slot-news");
+    // шапка 380 от верха списка: лист заходит на неё на 28 и начинается на 352; значки - на середине строки состояния (47 / 2)
+    await fireEvent(screen.getByTestId("home-screen"), "layout", layout(380));
+    setStatusBarStyle.mockClear();
+    const scrollTop = (y: number) => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } });
+    await scrollTop(200);
+    await scrollTop(328); // 328 + 23.5 < 352: под значками ещё шапка
+    expect(setStatusBarStyle).not.toHaveBeenCalled();
+    await scrollTop(329);
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
+    await scrollTop(700);
+    await scrollTop(1400);
+    expect(setStatusBarStyle).toHaveBeenCalledTimes(1); // строку трогают при смене, а не на каждое событие прокрутки
+    await scrollTop(0);
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith("light");
+    await scrollTop(-40); // «резинка» iPhone у верха: шапка по-прежнему под значками
+    expect(setStatusBarStyle).toHaveBeenCalledTimes(2);
+  });
+
+  it("шапка выше (крупный шрифт, перенос): значки темнеют позже, по её настоящей высоте", async () => {
+    const { setStatusBarStyle } = jest.requireMock("expo-status-bar") as { setStatusBarStyle: jest.Mock };
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    await screen.findByTestId("slot-news");
+    await fireEvent(screen.getByTestId("home-screen"), "layout", layout(460));
+    setStatusBarStyle.mockClear();
+    const scrollTop = (y: number) => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } });
+    await scrollTop(400);
+    expect(setStatusBarStyle).not.toHaveBeenCalled();
+    await scrollTop(409); // 460 - 28 - 23.5 = 408.5
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
+  });
 });
 
 describe("правило закрепления строки шага", () => {
@@ -199,6 +236,15 @@ describe("шапка на фото и плашка", () => {
     expect(flat(screen.getByTestId("hero-logo", { includeHiddenElements: true })).height).toBe(30);
     expect(flat(screen.getByTestId("hero-bell"))).toMatchObject({ width: 44, height: 44, borderRadius: 22, backgroundColor: lightTokens.surface });
     expect(screen.getByTestId("notification-bell").props.accessibilityRole).toBe("link");
+  });
+
+  it("approved: ленты «Что нового» нет - колокольчика в шапке нет, знак EVO на месте (как у прежней верхней полосы)", async () => {
+    const { transport } = fakeTransport(homeHandlers("MY"));
+    await renderPortal(<HomeScreen />, testApi(transport, { tier: "approved" }));
+    await screen.findByTestId("hero-sub");
+    expect(screen.queryByTestId("hero-bell", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("notification-bell", { includeHiddenElements: true })).toBeNull();
+    expect(flat(screen.getByTestId("hero-logo", { includeHiddenElements: true })).height).toBe(30);
   });
 
   it("заголовок пути для читалки: «Путь поступления: страна» скрытым заголовком, приветствие остаётся единственным видимым", async () => {

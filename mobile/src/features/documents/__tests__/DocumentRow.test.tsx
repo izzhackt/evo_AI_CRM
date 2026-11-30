@@ -4,9 +4,10 @@
 import { fireEvent, screen, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
+import { formatPortalDeadline } from "@/domain/presentation";
 import { tint } from "@/features/learning/csca/tint";
 import { lightTokens } from "@/theme/tokens.generated";
-import { DOCUMENT_ROW_EMPTY, S_PASSPORT, SAMPLES, openGuide, renderDocs, row, slot } from "@/test-fixtures/document-guide";
+import { DOCUMENT_ROW_EMPTY, PHOTO, S_PASSPORT, S_PHOTO, SAMPLES, openGuide, renderDocs, row, slot } from "@/test-fixtures/document-guide";
 import { DOCUMENT_ROW_CORRECTION } from "@/test-fixtures/rpc-rows";
 
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
@@ -99,5 +100,90 @@ describe("Документы: строка нового вида", () => {
     const action = await screen.findByTestId(`guide-upload-${S_PASSPORT}`);
     expect(flat(action)).toMatchObject({ backgroundColor: lightTokens.accent, borderColor: lightTokens.accent });
     expect(action).toHaveTextContent("Загрузить");
+  });
+});
+
+describe("Документы: правки QA нового вида (30.11.2026)", () => {
+  const S_REVIEW_LATER = slot(85);
+  const S_ACCEPTED = slot(86);
+  /** Срок через месяц от настоящего «сейчас»: тест не стареет. Срок фикстуры (20.09.2026) уже прошёл. */
+  const FUTURE = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  const FUTURE_LABEL = formatPortalDeadline(FUTURE)!;
+  const submitted = { slot_status: "submitted", review_decision: null, rework_reason: null, reviewed_at: null };
+
+  it("срок в серой строке: «До …» у непринятого, прошедший у ждущего файла - тёплым «Просрочено», на проверке после срока - дата загрузки, у принятого срока нет", async () => {
+    await renderDocs([
+      { ...DOCUMENT_ROW_EMPTY, deadline: FUTURE },
+      { ...DOCUMENT_ROW_CORRECTION, document_slot_id: S_CORRECTION, requirement_label: "Аттестат" },
+      { ...DOCUMENT_ROW_CORRECTION, document_slot_id: S_SUBMITTED, requirement_label: "Анкета", ...submitted },
+      { ...DOCUMENT_ROW_CORRECTION, document_slot_id: S_REVIEW_LATER, requirement_label: "Справка", ...submitted, deadline: FUTURE },
+      { ...DOCUMENT_ROW_CORRECTION, document_slot_id: S_ACCEPTED, requirement_label: "Диплом", slot_status: "approved", review_decision: "approved", rework_reason: null },
+    ]);
+    const line = async (id: string) => screen.findByTestId(`line-${id}`);
+    expect(await line(S_PASSPORT)).toHaveTextContent(`До ${FUTURE_LABEL}`);
+    expect(flat(await line(S_PASSPORT)).color).toBe(lightTokens.text2);
+    expect(await line(S_CORRECTION)).toHaveTextContent("Просрочено, срок был 20.09.2026");
+    expect(flat(await line(S_CORRECTION)).color).toBe(lightTokens.warn);
+    // файл на проверке прислан: прошедший срок не тревожит, строка - дата загрузки; впереди срок - он
+    expect(await line(S_SUBMITTED)).toHaveTextContent("Загружен 05.09.2026");
+    expect(await line(S_REVIEW_LATER)).toHaveTextContent(`До ${FUTURE_LABEL}`);
+    expect(await line(S_ACCEPTED)).toHaveTextContent("Загружен 05.09.2026");
+    // причина исправления в строку не выводится (решение владельца): она только в листе
+    expect(screen.queryByText("Фото не видно")).toBeNull();
+  });
+
+  it("лист: статус словом (у отклонённого «Отклонён»), «Решение EVO», если оно не повторяет статус; у загруженного над способами «Заменить файл»", async () => {
+    await renderDocs([
+      DOCUMENT_ROW_EMPTY,
+      ROWS[2]!,
+      { ...DOCUMENT_ROW_CORRECTION, document_slot_id: S_CORRECTION, requirement_label: "Аттестат", review_decision: "rejected" },
+    ]);
+    await fireEvent.press(await screen.findByTestId(`upload-${S_REJECTED}`));
+    let sheet = screen.getByTestId("source-sheet");
+    const pill = within(sheet).getByTestId("source-sheet-status");
+    expect(pill).toHaveTextContent("Отклонён");
+    expect(flat(pill)).toMatchObject({ borderColor: lightTokens.error });
+    // решение «отклонён» повторило бы статус - отдельной строки нет
+    expect(within(sheet).queryByTestId("source-sheet-decision")).toBeNull();
+    expect(within(sheet).getByRole("header", { name: "Заменить файл" })).toBeTruthy();
+    await fireEvent.press(within(sheet).getByTestId("pick-cancel"));
+
+    await fireEvent.press(screen.getByTestId(`upload-${S_CORRECTION}`));
+    sheet = screen.getByTestId("source-sheet");
+    expect(within(sheet).getByTestId("source-sheet-status")).toHaveTextContent("Нужно исправить");
+    expect(within(sheet).getByTestId("source-sheet-decision")).toHaveTextContent("Решение EVO отклонён");
+    expect(flat(within(sheet).getByTestId("source-sheet-deadline")).color).toBe(lightTokens.warn);
+    await fireEvent.press(within(sheet).getByTestId("pick-cancel"));
+
+    // первая загрузка: «Не загружен», заголовка замены нет
+    await fireEvent.press(screen.getByTestId(`upload-${S_PASSPORT}`));
+    sheet = screen.getByTestId("source-sheet");
+    expect(within(sheet).getByTestId("source-sheet-status")).toHaveTextContent("Не загружен");
+    expect(within(sheet).queryByTestId("source-sheet-replace")).toBeNull();
+  });
+
+  it("миниатюра: образец только у незагруженного («что загрузить»); у загруженного - нейтральный значок файла, и она всё так же открывает «Пример»", async () => {
+    await renderDocs(ROWS);
+    await screen.findByTestId(`guide-${S_PASSPORT}-open`);
+    expect(screen.getByTestId(`thumb-${S_PASSPORT}-image`, { includeHiddenElements: true })).toBeTruthy();
+    for (const id of [S_CORRECTION, S_REJECTED, S_SUBMITTED]) {
+      const thumb = within(screen.getByTestId(`guide-${id}-open`)).getByTestId(`thumb-${id}`, { includeHiddenElements: true });
+      expect(screen.queryByTestId(`thumb-${id}-image`, { includeHiddenElements: true })).toBeNull();
+      expect(icons(thumb)[0]?.props).toMatchObject({ className: "lucide lucide-file-text", stroke: lightTokens.text2 });
+    }
+  });
+
+  it("рамка образца в листе - по пропорциям картинки: страница паспорта альбомная, схема фото во всю рамку", async () => {
+    await renderDocs([DOCUMENT_ROW_EMPTY, PHOTO]);
+    await fireEvent.press(await screen.findByTestId(`upload-${S_PASSPORT}`));
+    // passport-1.jpg 1300×926: рамка 112 по ширине, страница целиком
+    expect(flat(screen.getByTestId("source-sheet-thumb", { includeHiddenElements: true }))).toMatchObject({ width: 112, height: 80 });
+    expect(flat(screen.getByTestId("source-sheet-thumb-image", { includeHiddenElements: true }))).toMatchObject({ width: 110, height: 78 });
+    await fireEvent.press(screen.getByTestId("pick-cancel"));
+    // у фото страниц-образцов нет: схема 640×400 заполняет рамку 112×70, а не стоит маленькой в высокой
+    await fireEvent.press(screen.getByTestId(`upload-${S_PHOTO}`));
+    expect(flat(screen.getByTestId("source-sheet-thumb", { includeHiddenElements: true }))).toMatchObject({ width: 112, height: 70 });
+    const scheme = screen.getByTestId("source-sheet-thumb-scheme", { includeHiddenElements: true });
+    expect([scheme.props.width, scheme.props.height]).toEqual([110, 68]);
   });
 });

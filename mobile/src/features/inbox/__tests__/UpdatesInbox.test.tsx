@@ -59,9 +59,20 @@ describe("Что нового", () => {
     const { transport, calls } = fakeTransport({ student_portal_notifications_v2: [read] });
     await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
     expect(await screen.findByText("Новое сообщение от команды EVO")).toBeTruthy(); // подпись на языке студента, не русский текст из базы
+    // пояснение зовёт в «Чаты»: «Входящих» и меню ☰ в приложении нет (QA 30.11, C1)
+    expect(screen.getByText("Откройте переписку в «Чатах», чтобы прочитать.")).toBeTruthy();
+    expect(screen.queryByText(/Входящ/)).toBeNull();
+    expect(screen.getByTestId(`update-${read.notification_id}`).props.accessibilityLabel).toContain("Откройте переписку в «Чатах»");
     await fireEvent.press(screen.getByTestId(`update-${read.notification_id}`));
     expect(navigate).toHaveBeenCalledWith("/messages/chat");
     expect(calls.some((c) => c.name === "mark_own_student_portal_notification_read_v2")).toBe(false);
+  });
+
+  it("кыргызский язык: пояснение у сообщения команды зовёт в «Чаттар», а не в «Келген каттар»", async () => {
+    const { transport } = fakeTransport({ student_portal_notifications_v2: [{ ...CHAT_ROW, read_at: "2026-09-07T10:00:00+00:00" }] });
+    await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }), "ky");
+    expect(await screen.findByText("Окуу үчүн «Чаттардагы» кат алышууну ачыңыз.")).toBeTruthy();
+    expect(screen.queryByText(/Келген кат/)).toBeNull();
   });
 
   it("ответ куратора ведёт на свой экран с подписью ссылки, строка не раскрывается на месте", async () => {

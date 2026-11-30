@@ -168,7 +168,7 @@ describe("каждый экран кабинета объявлен в обол�
     await mount("/home");
     for (const id of ["home", "documents", "messages", "study", "more"]) expect(screen.getByTestId(`tab-${id}`)).toBeTruthy();
     // открытая вкладка на каждом экране вне меню: оглавления - свои, заявка и требования программы - «Ещё»
-    const expected: Record<string, string> = { study: "study", more: "more", application: "more", preparations: "more" };
+    const expected: Record<string, string> = { study: "study", more: "more", application: "home", preparations: "home" };
     for (const [name, entry] of Object.entries(HIDDEN)) {
       await go(entry.url);
       expect(screen.getByTestId("tab-home")).toBeTruthy();

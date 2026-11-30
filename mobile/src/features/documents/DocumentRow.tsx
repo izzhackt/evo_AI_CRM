@@ -3,6 +3,9 @@
 // полная подсказка, образец и способы загрузки - в листе «Как добавить файл» (SourceSheet), один вход загрузки на строку
 // (#1361). Строки «исправить» лежат на тёплой карточке, и кнопка у них красная. Миниатюра открывает справку «Пример»
 // (веб: DocumentGuide.tsx); принятый документ заменить нельзя - справа «Скачать».
+// Правки QA (30.11.2026): у непринятого документа со сроком серая строка - срок («До …», просроченный - тёплым); образец в
+// миниатюре только у незагруженного (это «что загрузить»), у загруженного - нейтральный значок файла, чтобы образец не
+// выглядел своим файлом. Причина исправления в строку не выводится (решение владельца): она в листе.
 import { randomUUID } from "expo-crypto";
 import { Download, Upload } from "lucide-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
@@ -11,10 +14,10 @@ import { defaultDocumentHint } from "@web/lib/portal/document-hints";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { useInvalidateAfterUpload } from "@/api/queries";
-import { documentStatusLabel, documentStatusTone, type PickSource } from "@/domain/documents-model";
+import { documentReviewText, documentStatusLabel, documentStatusTone, type PickSource } from "@/domain/documents-model";
 import type { StudentPortalDocument } from "@/domain/portal-source";
 import { formatPortalDeadline } from "@/domain/presentation";
-import { firstSentence, groupOf } from "@/features/documents/checklist-groups";
+import { documentDue, firstSentence, groupOf } from "@/features/documents/checklist-groups";
 import { DocumentGuideButton, guideFor, type GuideAction, type GuideHandle } from "@/features/documents/DocumentGuide";
 import { DocumentThumb, RoundButton } from "@/features/documents/DocumentsParts";
 import { downloadFile, type DownloadErrorKey } from "@/features/documents/download";
@@ -24,6 +27,7 @@ import { UploadController, type UploadErrorKey } from "@/features/documents/uplo
 import { tint } from "@/features/learning/csca/tint";
 import { useLang } from "@/i18n/LangProvider";
 import type { MobileStringKey } from "@/i18n";
+import { now as clockNow } from "@/lib/server-clock";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
@@ -51,14 +55,19 @@ export function DocumentRow({ document, io, country = null }: { document: Studen
 
   const id = document.documentSlotId;
   const busy = upload.status === "uploading" || upload.status === "confirming";
-  const fix = groupOf(document.status) === "fix";
+  const group = groupOf(document.status);
+  const fix = group === "fix";
   const approved = document.status === "approved";
   const status = documentStatusLabel(document.status, strings);
   const guide = guideFor(document.requirementLabel, document.requirementKey, lang, country);
   // Своя инструкция куратора важнее общей подсказки (веб: DocumentsView.tsx). В строке - первая фраза, целиком - в листе.
   const hint = document.instructions ?? defaultDocumentHint(document.requirementLabel, lang);
   const uploadedOn = document.documentVersionId ? formatPortalDeadline(document.submittedAt) : null;
-  const line = uploadedOn ? format(m("docs.uploadedOn"), { date: uploadedOn }) : hint ? firstSentence(hint) : null;
+  // Срок по часам сервера (как «просрочено» на «Главной»): у непринятого он важнее даты загрузки и подсказки.
+  const deadline = formatPortalDeadline(document.deadline);
+  const due = deadline ? documentDue(document, clockNow().getTime()) : null;
+  const dueLine = deadline && due?.inRow ? format(m(due.overdue ? "docs.overdue" : "docs.dueBy"), { date: deadline }) : null;
+  const line = dueLine ?? (uploadedOn ? format(m("docs.uploadedOn"), { date: uploadedOn }) : hint ? firstSentence(hint) : null);
   const fileLabel = document.originalFilename ?? strings.lastFileFallback;
   const text = (key: UploadErrorKey | DownloadErrorKey): string => (key.startsWith("docs.") ? m(key as MobileStringKey) : (strings as Record<string, string>)[key] ?? strings.errorUnavailable);
 
@@ -138,7 +147,9 @@ export function DocumentRow({ document, io, country = null }: { document: Studen
   const settings = notice?.kind === "camera" && !notice.canAskAgain;
   const extra = busy || feedback !== null || retry || upload.status === "cancelled" || settings;
 
-  const thumb = <DocumentThumb guide={guide} base={api.portalBaseUrl} width={THUMB.width} height={THUMB.height} radius={THUMB.radius} testID={`thumb-${id}`} />;
+  // Образец - «что загрузить», поэтому он только у незагруженного; у загруженного нейтральный значок файла (миниатюра всё так же
+  // открывает справку «Пример»).
+  const thumb = <DocumentThumb guide={group === "missing" ? guide : null} base={api.portalBaseUrl} width={THUMB.width} height={THUMB.height} radius={THUMB.radius} testID={`thumb-${id}`} />;
 
   return (
     // Тёплая карточка «исправить» - оттенок warn поверх белого листа (оттенок рассчитан на поверхность карточки).
@@ -171,7 +182,7 @@ export function DocumentRow({ document, io, country = null }: { document: Studen
               {document.requirementLabel}
             </Text>
             {line ? (
-              <Text variant="secondary" tone="text2" numberOfLines={2} style={{ fontSize: 13.5, lineHeight: 18, fontVariant: ["tabular-nums"] }} testID={`line-${id}`}>
+              <Text variant="secondary" tone="text2" numberOfLines={2} style={[{ fontSize: 13.5, lineHeight: 18, fontVariant: ["tabular-nums"] }, dueLine && due?.overdue ? { color: tokens.warn } : null]} testID={`line-${id}`}>
                 {line}
               </Text>
             ) : null}
@@ -216,9 +227,13 @@ export function DocumentRow({ document, io, country = null }: { document: Studen
       <SourceSheet
         visible={sheet}
         title={document.requirementLabel}
+        status={{ label: status, tone: documentStatusTone(document.status) }}
+        decision={documentReviewText(document, strings)}
         reason={fix ? document.reworkReason : null}
         nextAction={document.nextAction}
-        deadline={formatPortalDeadline(document.deadline)}
+        deadline={deadline}
+        overdue={due?.overdue ?? false}
+        replacing={document.documentVersionId !== null}
         hint={hint}
         guide={guide}
         onOpenSample={() => closeThen(() => guideHandle.current?.open())}

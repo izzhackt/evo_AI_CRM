@@ -28,6 +28,11 @@ export const DOCS_RU = {
   "docs.uploadedOn": "Загружен {date}",
   "docs.uploadAria": "Загрузить {name}",
   "docs.replaceAria": "Заменить {name}",
+  // Правки QA нового вида (30.11.2026): срок документа в серой строке (слова те же, что у срока оплаты) и заголовок способов
+  // в листе загрузки, когда файл уже есть.
+  "docs.dueBy": "До {date}",
+  "docs.overdue": "Просрочено, срок был {date}",
+  "docs.replaceTitle": "Заменить файл",
 } as const;
 
 /** Ключи, которые намеренно пусты, пока не пришёл текст владельца (сейчас таких нет: «Как оплатить» читается с сервера). */
@@ -61,4 +66,7 @@ export const DOCS_KY: Readonly<Record<DocsStringKey, string>> = {
   "docs.uploadedOn": "Жүктөлдү: {date}", // KY: needs native proofreading
   "docs.uploadAria": "{name} жүктөө", // KY: needs native proofreading
   "docs.replaceAria": "{name} алмаштыруу", // KY: needs native proofreading
+  "docs.dueBy": "{date} чейин", // KY: needs native proofreading
+  "docs.overdue": "Мөөнөтү өтүп кетти, мөөнөтү {date} болчу", // KY: needs native proofreading
+  "docs.replaceTitle": "Файлды алмаштыруу", // KY: needs native proofreading
 };

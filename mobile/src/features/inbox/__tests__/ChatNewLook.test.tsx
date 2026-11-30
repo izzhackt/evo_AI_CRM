@@ -2,12 +2,14 @@
 // ввода с панелью эмодзи. Поведение отправки, «прочитано» и читалки проверено в ChatScreen.test.tsx.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { StyleSheet } from "react-native";
 
 import { buildEntries, ChatScreen } from "@/features/inbox/ChatScreen";
 import { EMOJI, insertEmoji } from "@/features/inbox/ChatComposer";
 import { MSG_A, MSG_B, MSG_C, chatMessage, chatPage } from "@/test-fixtures/inbox";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport } from "@/test-fixtures/universities";
+import { tokensFor } from "@/theme/ThemeProvider";
 
 jest.mock("@/features/inbox/useInboxBack", () => ({ useInboxBack: () => ({ label: "Назад", onPress: () => undefined }) }));
 jest.mock("expo-router", () => ({
@@ -37,6 +39,22 @@ describe("Чат: шапка и обои", () => {
     const wallpaper = screen.getByTestId("chat-wallpaper", { includeHiddenElements: true });
     expect(wallpaper.props.pointerEvents).toBe("none");
     expect(wallpaper.props.accessibilityElementsHidden).toBe(true);
+  });
+
+  it("шапка без зазора сверху: экран и шапка цвета поверхности, без отступа над шапкой; снизу одна волосяная линия цвета линии", async () => {
+    await open();
+    await screen.findByText("Здравствуйте");
+    const tokens = tokensFor("light");
+    const chat = StyleSheet.flatten(screen.getByTestId("chat-screen").props.style);
+    expect(chat.backgroundColor).toBe(tokens.surface);
+    expect(chat.paddingTop ?? 0).toBe(0);
+    expect(chat.marginTop ?? 0).toBe(0);
+    const header = StyleSheet.flatten(screen.getByTestId("chat-header").props.style);
+    expect(header.backgroundColor).toBe(tokens.surface);
+    expect(header.marginTop ?? 0).toBe(0);
+    expect(header.borderTopWidth ?? 0).toBe(0);
+    expect(header.borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+    expect(header.borderBottomColor).toBe(tokens.line);
   });
 });
 

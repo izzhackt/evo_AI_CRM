@@ -228,6 +228,24 @@ describe("приветствие", () => {
     const greeting = await screen.findByText("Здравствуйте, Тест Студентов");
     expect(greeting.props).toMatchObject({ numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.6, maxFontSizeMultiplier: 1.2 });
   });
+
+  // QA 30.11.2026: в кыргызском «Кытай · 2027-жылдын сентябрындагы кабыл алуу» переносится, и прежняя строка высотой 44 с полями
+  // -8 поднимала две строки текста на приветствие - четыре строки читались одним блоком.
+  it("«страна · набор» в две строки (кыргызский) не наезжает на приветствие: запас до 44 - отступы вокруг текста", async () => {
+    const { transport } = fakeTransport(homeHandlers("CN"));
+    await renderPortal(<HomeScreen />, testApi(transport), "ky");
+    const line = await screen.findByTestId("change-country");
+    const lineHeight = flat(within(line).getByTestId("hero-sub")).lineHeight as number; // 15 pt, интерлиньяж 1.45
+    const style = flat(line);
+    // одна строка с отступами - та же цель нажатия 44
+    expect(style.minHeight).toBe(44);
+    expect(lineHeight + 2 * (style.paddingVertical as number)).toBeCloseTo(44);
+    // текст начинается на верхнем отступе, а не по центру высоты 44: промежуток колонки, поле и отступ отделяют его от приветствия
+    // одинаково при одной и двух строках (перенос растит строку вниз)
+    const clearance = (flat(line.parent!).gap as number) + (style.marginVertical as number) + (style.paddingVertical as number);
+    expect(clearance).toBeCloseTo(4 - 8 + (44 - lineHeight) / 2);
+    expect(clearance).toBeGreaterThan(0);
+  });
 });
 
 describe("отсчёт до ближайшей даты", () => {

@@ -179,7 +179,8 @@ describe("«Занятия»", () => {
     expect(meta.getByText("5 мин")).toBeTruthy();
     expect(meta.getByText("Заданий: 3")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("next-step-action"));
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: "22f0395c-b56d-5da0-8667-adec8f92a4e2" } });
+    // С якорем: шаг открывают и из «Учёбы», под уроком должна лежать главная CSCA.
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: "22f0395c-b56d-5da0-8667-adec8f92a4e2" } }, { withAnchor: true });
     expect(screen.getByTestId("next-step-action")).toHaveTextContent("Начать практику");
   });
 

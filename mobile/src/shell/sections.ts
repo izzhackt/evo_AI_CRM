@@ -75,7 +75,9 @@ export const tabIdsFor = (tier: AccessTier): readonly TabId[] =>
 
 // Разделы, которые открываются из «Учёбы» и «Ещё»: на них горит своя вкладка, а не «Главная».
 const STUDY_ROUTES: readonly string[] = ["study", "english", "csca", "tests"];
-const MORE_ROUTES: readonly string[] = ["more", "payments", "universities", "professions", "profile", "application", "preparations"];
+// Анкета (`/application`) и требования программы (`/preparations`) открываются с «Главной» («Открыть анкету», «Мой список»), в «Ещё»
+// таких строк нет: на них горит «Главная».
+const MORE_ROUTES: readonly string[] = ["more", "payments", "universities", "professions", "profile"];
 
 /** Какая вкладка открыта на этом пути (первый сегмент): разделы «Учёбы» и «Ещё» подсвечивают свою вкладку. */
 export function tabOfPath(pathname: string): TabId {
@@ -85,6 +87,29 @@ export function tabOfPath(pathname: string): TabId {
   if (STUDY_ROUTES.includes(first)) return "study";
   if (MORE_ROUTES.includes(first)) return "more";
   return "home";
+}
+
+/** Оглавление, в которое ведёт «Назад» Android с корня раздела «Учёбы» или «Ещё» (`null` - вкладка или раздел без оглавления). */
+export function hubOfRoute(name: string): "study" | "more" | null {
+  if (name === "study" || name === "more") return null;
+  if (STUDY_ROUTES.includes(name)) return "study";
+  if (MORE_ROUTES.includes(name)) return "more";
+  return null;
+}
+
+type TabsRoute = Readonly<{ key: string; name: string; state?: unknown }>;
+
+/**
+ * «Назад» Android на корне раздела, открытого из «Учёбы» или «Ещё» (новый вид, 30.11.2026): ключ вкладки-оглавления, куда вернуться.
+ * `null` - решает навигатор: в стеке раздела есть куда вернуться, или это не раздел оглавления (тогда, как и раньше, на «Главную»).
+ */
+export function hubBackTarget(routes: readonly TabsRoute[], index: number): string | null {
+  const route = routes[index];
+  if (!route) return null;
+  const hub = hubOfRoute(route.name);
+  const nested = route.state as { index?: unknown } | undefined;
+  if (!hub || (typeof nested?.index === "number" && nested.index > 0)) return null;
+  return routes.find((entry) => entry.name === hub)?.key ?? null;
 }
 
 /** Панель есть у обоих уровней: у сопровождаемого пять вкладок, у approved три. */

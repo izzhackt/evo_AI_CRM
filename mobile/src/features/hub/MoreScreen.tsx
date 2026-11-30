@@ -16,6 +16,7 @@ import { Chevron, HubCard, HubTitle, IconTile, ListRow, NavCard, RowLine, Sectio
 import { usePortalRefresh } from "@/features/hub/use-portal-refresh";
 import { useEviEntry } from "@/features/learning/evi/hooks";
 import { useLang } from "@/i18n/LangProvider";
+import { useOpenSection } from "@/shell/open-section";
 import { isAllowed } from "@/shell/sections";
 import { useTheme } from "@/theme/ThemeProvider";
 import { EnterItem } from "@/ui/motion";
@@ -94,13 +95,15 @@ function ChoiceGroup() {
   const favorites = useFavorites();
   const evi = useEviEntry();
   const count = favorites.data?.total ?? 0;
+  // Раздел с начала: вуз или карточка профессии, оставшиеся в стеке раздела с прошлого раза, не встают под каталог (`shell/open-section.ts`).
+  const openSection = useOpenSection();
   return (
     <View style={{ gap: 10 }}>
       <SectionHeading title={shell["nav.groupChoice"]} />
       <HubCard style={{ overflow: "hidden" }}>
-        <ListRow icon={Landmark} title={shell["nav.universities"]} value={count > 0 ? format(m("shell.moreFavorites"), { count: String(count) }) : null} onPress={() => router.navigate("/universities")} testID="more-universities" />
+        <ListRow icon={Landmark} title={shell["nav.universities"]} value={count > 0 ? format(m("shell.moreFavorites"), { count: String(count) }) : null} onPress={() => openSection("universities", "/universities")} testID="more-universities" />
         <RowLine />
-        <ListRow icon={BriefcaseBusiness} title={shell["nav.professions"]} value={evi.shown ? t("professions")["tab.evi"] : null} onPress={() => router.navigate("/professions")} testID="more-professions" />
+        <ListRow icon={BriefcaseBusiness} title={shell["nav.professions"]} value={evi.shown ? t("professions")["tab.evi"] : null} onPress={() => openSection("professions", "/professions")} testID="more-professions" />
       </HubCard>
     </View>
   );

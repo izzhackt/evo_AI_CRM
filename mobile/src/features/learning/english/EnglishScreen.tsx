@@ -1,7 +1,8 @@
 // «Английский» в новом виде приложения («Живой EVO», 30.11.2026): строка «‹ Учёба» к оглавлению вкладки, крупный заголовок, у каждого
-// модуля карточка (название, «Пройдено уроков: N из M», полоса, красная «Продолжить · Урок N» к первому непройденному уроку, строки
-// «Повторить ошибки» - только когда банк ошибок не пуст - и «Тест по английскому»), под ней плитки уроков по две в ряд: фото 4:3 с
-// английской темой белым чипом, «Урок N» с чипом состояния (только у пройденного и начатого) и название в две строки.
+// модуля карточка (название, «Пройдено уроков: N из M», полоса, красная «Продолжить · Урок N» к первому непройденному уроку - у
+// нетронутого модуля «Начать · Урок 1», строки «Повторить ошибки» - только когда банк ошибок не пуст - и «Тест по английскому»), под
+// ней плитки уроков по две в ряд: фото 4:3 с английской темой белым чипом, «Урок N» с чипом состояния (только у пройденного и
+// начатого), название до трёх строк и серая строка «Заданий: N» (у пройденного «Верно: N из M»).
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Languages, ListChecks, Redo2 } from "lucide-react-native";
@@ -59,11 +60,13 @@ function LessonTile({ lesson, width }: { lesson: LearningLessonSummary; width: n
   const e = t("english");
   const title = lang === "ky" ? lesson.metadata.title_ky : lesson.metadata.title_ru;
   const number = format(e.lessonLabel, { n: String(lesson.orderIndex) });
-  // Состояние словом только у пройденного и начатого урока (как на сайте); «Верно: N из M» и число заданий слышит читалка.
+  // Состояние словом только у пройденного и начатого урока (как на сайте); читалка слышит номер, название, число заданий и итог одной строкой.
   const state = lesson.completed ? e.statusCompleted : lesson.draftAttemptId ? e.statusDraft : null;
   const last = lesson.lastResult ? format(e.lastResult, { correct: String(lesson.lastResult.correctCount), total: String(lesson.lastResult.exercisesTotal) }) : null;
   const count = format(e.exercisesCount, { count: String(lesson.exercisesTotal) });
   const spoken = state ? (last ? `${state} · ${last}` : state) : null;
+  // Одна серая строка под названием: у пройденного урока «Верно: N из M» последней попытки, у остальных «Заданий: N».
+  const detail = lesson.completed && last ? last : count;
   return (
     <View testID={`english-tile-${lesson.lessonKey}`} style={{ width, borderRadius: TILE_RADIUS, backgroundColor: tokens.surface, boxShadow: scheme === "dark" ? undefined : tokens.shadowCard }}>
       <Pressable
@@ -82,8 +85,11 @@ function LessonTile({ lesson, width }: { lesson: LearningLessonSummary; width: n
             </Text>
             {state ? <StatusChip label={state} tone={lesson.completed ? "ok" : "neutral"} testID={`english-state-${lesson.lessonKey}`} /> : null}
           </View>
-          <Text variant="secondary" numberOfLines={2} style={{ fontFamily: sansFont("semibold"), fontSize: 14.5, lineHeight: 19 }}>
+          <Text variant="secondary" numberOfLines={3} style={{ fontFamily: sansFont("semibold"), fontSize: 14.5, lineHeight: 19 }}>
             {title}
+          </Text>
+          <Text variant="caption" tone="text2" style={{ fontSize: 12.5, lineHeight: 16 }} testID={`english-detail-${lesson.lessonKey}`}>
+            {detail}
           </Text>
         </View>
       </Pressable>
@@ -115,6 +121,9 @@ function ModuleBlock({ module, index }: { module: LearningModule; index: number 
   const hasReview = (review.data?.length ?? 0) > 0;
   const progress = format(e.progress, { done: String(module.lessonsCompleted), total: String(module.lessonsTotal) });
   const next = firstUnfinished(module.lessons);
+  // Ни одного урока модуля не начинали (нет ни пройденного, ни черновика): «Начать · Урок 1», иначе «Продолжить · Урок N».
+  const fresh = module.lessons.every((lesson) => !lesson.completed && !lesson.draftAttemptId);
+  const verb = fresh ? t("tests").cardStart : e.continueLesson;
   return (
     <EnterItem index={index}>
       <View style={{ gap: 16 }} testID={`english-module-${module.moduleKey}`}>
@@ -128,7 +137,7 @@ function ModuleBlock({ module, index }: { module: LearningModule; index: number 
           <ProgressLine done={module.lessonsCompleted} total={module.lessonsTotal} label={progress} testID="english-progress-bar" />
           {next ? (
             <PrimaryButton
-              label={`${e.continueLesson} · ${format(e.lessonLabel, { n: String(next.orderIndex) })}`}
+              label={`${verb} · ${format(e.lessonLabel, { n: String(next.orderIndex) })}`}
               onPress={() => router.navigate({ pathname: "/english/lesson/[lessonId]", params: { lessonId: next.lessonId } })}
               style={{ marginTop: 6 }}
               testID="english-continue"

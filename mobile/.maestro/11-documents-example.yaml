@@ -42,10 +42,10 @@ name: "Документы, «Пример»: лист, просмотр, зак�
     id: "guide-.*-close"
 - waitForAnimationToEnd:
     timeout: 8000
-# #1488: меню ☰ после листа показывает свои пункты.
+# #1488: после листа навигация работает (новый вид, 30.11.2026: вместо меню ☰ - вкладка «Ещё» со своими пунктами).
 - tapOn:
-    id: menu-button
+    id: tab-more
 - assertVisible:
-    id: menu-payments
+    id: more-payments
 - assertVisible:
-    id: menu-professions
+    id: more-professions

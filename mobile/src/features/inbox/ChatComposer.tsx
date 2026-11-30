@@ -3,8 +3,8 @@
 // Эмодзи - простая панель из 40 частых значков на месте клавиатуры, без пакетов: значок встаёт в черновик там, где курсор, и не
 // выводит текст за предел длины. Нажатие на поле возвращает клавиатуру и закрывает панель.
 import { ArrowUp, Keyboard as KeyboardIcon, Smile } from "lucide-react-native";
-import { useRef, useState, type ComponentRef } from "react";
-import { Keyboard, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { BackHandler, Keyboard, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { PORTAL_CASE_MESSAGE_BODY_LIMIT } from "@/domain/inbox-model";
 import { useLang } from "@/i18n/LangProvider";
@@ -57,6 +57,15 @@ export function ChatComposer({
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const selection = useRef<Selection | null>(null);
   const [panel, setPanel] = useState(false);
+  // Панель стоит вместо клавиатуры: «Назад» Android закрывает её, как закрыл бы клавиатуру, а не уводит из беседы с набранным.
+  useEffect(() => {
+    if (!panel) return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setPanel(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [panel]);
 
   const togglePanel = () => {
     if (panel) {

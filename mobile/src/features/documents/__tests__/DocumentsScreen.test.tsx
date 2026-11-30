@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { StyleSheet } from "react-native";
 
 import type { DocumentsIo } from "@/features/documents/io";
 import type { UploadAttempt, UploadResponse } from "@/features/documents/upload-controller";
@@ -77,8 +78,20 @@ describe("Документы: чек-лист", () => {
     expect(calls.find((c) => c.name === "student_portal_documents")?.get).toBe(true);
   });
 
+  it("подпись в кольце - одна строка текста с точкой внутри: длинная KY «кабыл алынды» переносится по центру круга, а не в кольцо", async () => {
+    const { transport } = fakeTransport(handlers([DOCUMENT_ROW_CORRECTION, ATTESTAT]));
+    await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport), "ky");
+    const label = await screen.findByTestId("checklist-share-label");
+    expect(label).toHaveTextContent("кабыл алынды");
+    expect(label.props.numberOfLines).toBe(2);
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ maxWidth: 68, textAlign: "center" });
+    // точка - вложенный View той же строки, поэтому она держится у первого слова, а не стоит сбоку от двух строк
+    expect(StyleSheet.flatten(within(label).getByTestId("checklist-share-dot").props.style)).toMatchObject({ width: 7, height: 7 });
+  });
+
   it("группы со счётчиками по порядку, пустая не рисуется; в строке одна серая строка и круглая кнопка; замечание - в листе", async () => {
-    const { transport } = fakeTransport(handlers([ATTESTAT, APPROVED, DOCUMENT_ROW_CORRECTION]));
+    // без срока: срок занял бы серую строку (его правила - в DocumentRow.test.tsx)
+    const { transport } = fakeTransport(handlers([ATTESTAT, APPROVED, { ...DOCUMENT_ROW_CORRECTION, deadline: null }]));
     await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport));
     const checklist = await screen.findByTestId("checklist");
     expect(within(checklist).getAllByTestId(/^group-[a-z]+$/).map((node) => node.props.accessibilityLabel)).toEqual(["Нужно исправить, 1", "Не загружено, 1", "Принято, 1"]);
@@ -107,7 +120,8 @@ describe("Документы: чек-лист", () => {
     expect(within(sheet).getByRole("header", { name: "Загранпаспорт" })).toBeTruthy();
     expect(within(sheet).getByTestId("source-sheet-reason").props.accessibilityLabel).toBe("Что нужно исправить: Фото не видно");
     expect(within(sheet).getByText("Фото не видно")).toBeTruthy();
-    expect(within(sheet).getByTestId("source-sheet-deadline")).toHaveTextContent("Срок 20.09.2026");
+    // срок 20.09.2026 прошёл, а исправленный файл ещё ждут: просроченный срок словами и тёплым
+    expect(within(sheet).getByTestId("source-sheet-deadline")).toHaveTextContent("Просрочено, срок был 20.09.2026");
     expect(within(sheet).getByTestId("source-sheet-sample").props.accessibilityLabel).toBe("Пример: Загранпаспорт");
     expect(within(sheet).getByTestId("source-sheet-hint")).toHaveTextContent("Разворот с фото");
     expect(within(sheet).getByText("PDF, JPG или PNG, до 25 МБ.")).toBeTruthy();

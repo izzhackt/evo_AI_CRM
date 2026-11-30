@@ -4,15 +4,19 @@
 // в стеке, и «Все тесты» открываются при любом входе. Если тест открыли с карточки «Профессий», после каталога открывается она.
 import { router } from "expo-router";
 
-/** Откуда открыт тест; в ссылке `/tests/orvis92?from=professions`. Остальные входы (каталог, «Английский», ссылка снаружи) ведут в «Все тесты». */
-export type TestsOrigin = "professions";
+/**
+ * Откуда открыт тест; в ссылке `/tests/orvis92?from=professions` или `from=study` (строка теста в «Учёбе», новый вид 30.11.2026).
+ * Остальные входы (каталог, «Английский», ссылка снаружи) ведут в «Все тесты».
+ */
+export type TestsOrigin = "professions" | "study";
 
 /** Значение `from` из ссылки: чужие и повторные значения - не откуда. */
 export function testsOrigin(value: string | string[] | undefined | null): TestsOrigin | null {
-  return value === "professions" ? "professions" : null;
+  return value === "professions" || value === "study" ? value : null;
 }
 
 export function leaveTests(origin: TestsOrigin | null): void {
   router.dismissTo("/tests");
   if (origin === "professions") router.navigate("/professions");
+  else if (origin === "study") router.navigate("/study");
 }

@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-
 import { router } from "expo-router";
 
 import { InboxScreen } from "@/features/inbox/InboxScreen";
-import { MSG_A, chatMessage, chatPage } from "@/test-fixtures/inbox";
+import { MSG_A, MSG_B, chatMessage, chatPage } from "@/test-fixtures/inbox";
 import { helpPageRow } from "@/test-fixtures/program-decisions";
 import { NOTIFICATION_ROW } from "@/test-fixtures/rpc-rows";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -12,6 +12,7 @@ import { fakeTransport } from "@/test-fixtures/universities";
 
 jest.mock("expo-router", () => ({
   router: { navigate: jest.fn() },
+  useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }),
   usePathname: () => "/messages",
 }));
@@ -92,15 +93,37 @@ describe("Чаты: список бесед", () => {
     expect(navigate).toHaveBeenCalledWith("/messages/updates");
   });
 
-  it("Эви: имя с меткой «ИИ», приветствие Эви вместо превью, ведёт в разговор с Эви", async () => {
+  it("своё последнее сообщение в превью беседы подписано «Вы: »; сообщение команды - без подписи", async () => {
+    const page = chatPage([chatMessage(MSG_B, "12", true, "Спасибо, принесу", "2020-01-01T09:00:00+00:00"), chatMessage(MSG_A, "11", false, "Принесите оригинал", "2020-01-01T08:00:00+00:00")]);
+    const { transport } = fakeTransport(handlers({ portal_case_chat_page_v1: page }));
+    await renderPortal(<InboxScreen />, testApi(transport, { userKey: AUTH }));
+    const row = await screen.findByTestId("inbox-chat");
+    expect(await within(row).findByText("Вы: Спасибо, принесу")).toBeTruthy();
+    expect(within(row).queryByText("Принесите оригинал")).toBeNull();
+    // точка «есть новые» читается другим запросом (уведомления): ждём её, прежде чем читать подпись целиком
+    expect(await screen.findByTestId("inbox-chat-dot")).toBeTruthy();
+    expect(screen.getByTestId("inbox-chat").props.accessibilityLabel).toBe("Команда EVO. Вы: Спасибо, принесу. Есть новые сообщения");
+  });
+
+  it("кыргызский язык: своё последнее сообщение подписано «Сиз: »", async () => {
+    const page = chatPage([chatMessage(MSG_B, "12", true, "Рахмат", "2020-01-01T09:00:00+00:00")]);
+    const { transport } = fakeTransport(handlers({ portal_case_chat_page_v1: page }));
+    await renderPortal(<InboxScreen />, testApi(transport, { userKey: AUTH }), "ky");
+    expect(await within(await screen.findByTestId("inbox-chat")).findByText("Сиз: Рахмат")).toBeTruthy();
+  });
+
+  it("Эви: имя с меткой «ИИ», под именем её роль, а не приветствие (оно читалось бы как последнее сообщение); ведёт в разговор с Эви", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<InboxScreen />, testApi(transport, { userKey: AUTH }));
     const row = await screen.findByTestId("inbox-evi");
     expect(within(row).getByText("Эви")).toBeTruthy();
     expect(within(row).getByText("ИИ")).toBeTruthy();
-    expect(within(row).getByText(/^Привет! Я Эви\./)).toBeTruthy();
+    expect(within(row).getByText("ИИ-профориентатор EVO")).toBeTruthy();
+    expect(within(row).queryByText(/^Привет! Я Эви\./)).toBeNull();
+    expect(row.props.accessibilityLabel).toBe("Эви, ИИ. ИИ-профориентатор EVO");
     await fireEvent.press(row);
-    expect(navigate).toHaveBeenCalledWith("/professions/evi");
+    // `from=chats`: стрелка Эви подписана «Чаты» и возвращает сюда (app/(app)/professions/evi.tsx).
+    expect(navigate).toHaveBeenCalledWith("/professions/evi?from=chats");
   });
 
   it("согласие на ИИ-помощников отозвано: строки Эви нет", async () => {

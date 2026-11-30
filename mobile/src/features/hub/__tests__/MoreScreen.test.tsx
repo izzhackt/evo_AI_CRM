@@ -13,6 +13,7 @@ import { paymentCenterRow, paymentDueRow } from "@/test-fixtures/rpc-rows";
 import { fakeTransport } from "@/test-fixtures/universities";
 
 jest.mock("expo-router", () => ({
+  useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
   router: { navigate: jest.fn() },
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }),
 }));
@@ -117,12 +118,13 @@ describe("«Оплата» (только сопровождаемый)", () => {
 });
 
 describe("«Выбор»", () => {
-  it("«Университеты»: «2 в списке» по избранному; «Профессии»: «Подбор с Эви»; строки ведут в разделы", async () => {
+  it("«Университеты»: «В избранном: 2» (счёт, а не обещание списка: строка ведёт в каталог); «Профессии»: «Подбор с Эви»; строки ведут в разделы", async () => {
     await open();
     expect(screen.getByText("Выбор").props.accessibilityRole).toBe("header");
     const universities = screen.getByTestId("more-universities");
-    expect(await within(universities).findByText("2 в списке")).toBeTruthy();
-    expect(universities.props.accessibilityLabel).toBe("Университеты. 2 в списке");
+    expect(await within(universities).findByText("В избранном: 2")).toBeTruthy();
+    expect(within(universities).queryByText(/в списке/)).toBeNull();
+    expect(universities.props.accessibilityLabel).toBe("Университеты. В избранном: 2");
     const professions = screen.getByTestId("more-professions");
     expect(within(professions).getByText("Подбор с Эви")).toBeTruthy();
     await fireEvent.press(universities);
@@ -134,6 +136,13 @@ describe("«Выбор»", () => {
   it("избранного нет: у «Университетов» значения нет", async () => {
     await open({ student_university_favorites_v1: [] });
     expect(screen.getByTestId("more-universities").props.accessibilityLabel).toBe("Университеты");
+  });
+
+  it("значение стоит справа от названия, а на узком экране (320 pt) уходит строкой под него, не разрываясь посередине", async () => {
+    await open();
+    await within(screen.getByTestId("more-universities")).findByText("В избранном: 2");
+    expect(flat(screen.getByTestId("more-universities-text"))).toMatchObject({ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" });
+    expect(flat(within(screen.getByTestId("more-universities")).getByText("В избранном: 2")).textAlign).toBeUndefined();
   });
 
   it("согласие на ИИ отозвано или у сервера нет ключа Эви: «Подбор с Эви» не обещается", async () => {
@@ -153,6 +162,6 @@ describe("«Выбор»", () => {
   it("кыргызский: подписи из словарей", async () => {
     await open({}, "assisted", "ky");
     expect(screen.getByTestId("title-more")).toHaveTextContent("Дагы");
-    expect(await screen.findByText("Тизмеде: 2")).toBeTruthy();
+    expect(await screen.findByText("Тандалмаларда: 2")).toBeTruthy();
   });
 });

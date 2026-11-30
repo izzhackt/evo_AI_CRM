@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { Pressable, View } from "react-native";
+import { useEffect } from "react";
+import { BackHandler, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePortalUnread } from "@/api/PortalPoll";
@@ -9,7 +10,7 @@ import { usePortalApi } from "@/api/PortalApi";
 import { useLang } from "@/i18n/LangProvider";
 import { BADGE_MAX_FONT_SCALE, BADGE_MIN_SIZE } from "@/shell/badge";
 import { inboxStackOf, inboxToListActions } from "@/shell/inbox-stack";
-import { tabIdsFor, tabOfPath, type TabId } from "@/shell/sections";
+import { hubBackTarget, tabIdsFor, tabOfPath, type TabId } from "@/shell/sections";
 import { TabIcon } from "@/shell/tab-icons";
 import { TAB_BAR_HEIGHT, tabBarBottom, tabBarShown } from "@/shell/tab-bar-rules";
 import { hasUnsentChat } from "@/shell/unsent-chat";
@@ -31,6 +32,20 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
   const pathname = usePathname();
   const { tier } = usePortalApi();
   const cabinet = useQueryClient();
+  // Узкий телефон (iPhone SE, 320 pt): пяти вкладкам и подписи не хватает места, подпись обрезалась бы до «До…». Там у открытой
+  // вкладки только залитый значок на тёмной плашке; имя вкладки по-прежнему в `accessibilityLabel`.
+  const compact = useWindowDimensions().width < 360;
+  // «Назад» Android с корня раздела «Учёбы» или «Ещё» - в оглавление вкладки (оттуда раздел и открывают), а не на «Главную». Обработчики
+  // экранов (лист, панель эмодзи, Эви из «Чатов») подписаны позже и срабатывают раньше этого.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      const target = hubBackTarget(state.routes, state.index);
+      if (!target) return false;
+      navigateToTab(target);
+      return true;
+    });
+    return () => sub.remove();
+  }, [state, navigateToTab]);
   // В беседе (с командой и с Эви) панели нет: поле ввода и клавиатура получают весь низ экрана.
   if (!tabBarShown(tier, pathname)) return null;
   const active = tabOfPath(pathname);
@@ -99,9 +114,9 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 6,
-                paddingLeft: focused ? 12 : 0,
-                paddingRight: focused ? 14 : 0,
+                gap: badge && focused ? 12 : 6,
+                paddingLeft: focused && !compact ? 12 : 0,
+                paddingRight: focused && !compact ? 14 : 0,
                 backgroundColor: focused ? tokens.text : "transparent",
               }}
             >
@@ -134,7 +149,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
                 ) : null}
               </View>
               {/* Подпись - только у открытой вкладки. Длинные (KY) ужимаются, а не обрезаются многоточием. */}
-              {focused ? (
+              {focused && !compact ? (
                 <Text bold style={{ color: tokens.surface, fontSize: 15, lineHeight: 20, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} testID={`tab-${id}-label`}>
                   {label[id]}
                 </Text>

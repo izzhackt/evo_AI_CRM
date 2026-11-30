@@ -2,31 +2,46 @@
 // шапка - название документа и круглая «Закрыть»; у документа «исправить» замечание куратора в тёплой плашке; образец с
 // подписью «Пример» (нажатие открывает полную справку «Пример») и полная подсказка с форматом; «Снять камерой» красной
 // кнопкой, «Фото из галереи» и «Выбрать файл» в ряд. Загруженный файл скачивается отсюда же.
+// Правки QA (30.11.2026): под названием статус словом (у отклонённого «Отклонён», группа его не называет), срок (просроченный -
+// тёплым) и «Решение EVO», если оно не повторяет статус; у загруженного над способами заголовок «Заменить файл»; рамка образца
+// по пропорциям картинки.
 import { AlertTriangle, Camera, Download, Image as ImageIcon, Paperclip, X, type LucideIcon } from "lucide-react-native";
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { DocumentGuideView } from "@web/lib/portal/document-guides";
 
 import { usePortalApi } from "@/api/PortalApi";
-import type { PickSource } from "@/domain/documents-model";
-import { DocumentThumb } from "@/features/documents/DocumentsParts";
+import type { PickSource, PortalTone } from "@/domain/documents-model";
+import { DocumentThumb, sampleFrame } from "@/features/documents/DocumentsParts";
 import { tint } from "@/features/learning/csca/tint";
 import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
+import { StatusPill } from "@/ui/StatusPill";
 import { Text } from "@/ui/Text";
 
 export type SheetDownload = Readonly<{ label: string; accessibilityLabel: string; fileName: string; busy: boolean; onPress: () => void; testID: string }>;
 
+/** Место под образец: портретная страница встаёт по высоте, альбомная и схема - по ширине. */
+const SAMPLE_BOX = { width: 112, height: 140 } as const;
+
 type Props = {
   visible: boolean;
   title: string;
+  /** Статус документа словом и тоном: группа списка «Нужно исправить» не отличает «исправить» от «отклонён». */
+  status?: Readonly<{ label: string; tone: PortalTone }> | null;
+  /** «Решение EVO» словом; `null`, если его нет или оно повторяет статус (documentReviewText). */
+  decision?: string | null;
   /** Замечание куратора у документа «исправить». */
   reason?: string | null;
   nextAction?: string | null;
   /** Срок готовой строкой (дата по Бишкеку). */
   deadline?: string | null;
+  /** Срок прошёл, а файл ещё ждут от студента (documentDue): вместо «Срок …» тёплое «Просрочено, срок был …». */
+  overdue?: boolean;
+  /** Файл уже загружен: новый заменит его, над способами заголовок «Заменить файл». */
+  replacing?: boolean;
   /** Полная подсказка: своя инструкция куратора или общая подсказка документа. */
   hint?: string | null;
   /** Справка «Пример» документа: есть - блок образца, нажатие открывает её; нет - только подсказка. */
@@ -69,13 +84,31 @@ function SheetButton({ icon: Icon, label, onPress, primary = false, testID }: { 
   );
 }
 
-export function SourceSheet({ visible, title, reason = null, nextAction = null, deadline = null, hint = null, guide = null, onOpenSample, download = null, onPick, onClose, onDismissed }: Props) {
+export function SourceSheet({
+  visible,
+  title,
+  status = null,
+  decision = null,
+  reason = null,
+  nextAction = null,
+  deadline = null,
+  overdue = false,
+  replacing = false,
+  hint = null,
+  guide = null,
+  onOpenSample,
+  download = null,
+  onPick,
+  onClose,
+  onDismissed,
+}: Props) {
   const { tokens } = useTheme();
   const { m, t, format } = useLang();
   const strings = t("admission");
   const api = usePortalApi();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const frame = guide ? sampleFrame(guide, api.portalBaseUrl, SAMPLE_BOX) : null;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismissed} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
@@ -84,13 +117,23 @@ export function SourceSheet({ visible, title, reason = null, nextAction = null, 
           <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 16 }}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: tokens.line }} />
             <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-              <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flex: 1, gap: 8 }}>
                 <Text variant="title" accessibilityRole="header" style={{ fontSize: 22, lineHeight: 27, fontFamily: sansFont("bold") }}>
                   {title}
                 </Text>
-                {deadline ? (
-                  <Text variant="secondary" tone="text2" style={{ fontVariant: ["tabular-nums"] }} testID="source-sheet-deadline">
-                    {strings.deadlineTerm} {deadline}
+                {status || deadline ? (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 6 }}>
+                    {status ? <StatusPill label={status.label} tone={status.tone} testID="source-sheet-status" /> : null}
+                    {deadline ? (
+                      <Text variant="secondary" tone="text2" style={[{ fontVariant: ["tabular-nums"] }, overdue ? { color: tokens.warn } : null]} testID="source-sheet-deadline">
+                        {overdue ? format(m("docs.overdue"), { date: deadline }) : `${strings.deadlineTerm} ${deadline}`}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+                {decision ? (
+                  <Text variant="secondary" tone="text2" testID="source-sheet-decision">
+                    {strings.decisionTerm} {decision}
                   </Text>
                 ) : null}
               </View>
@@ -130,7 +173,7 @@ export function SourceSheet({ visible, title, reason = null, nextAction = null, 
             ) : null}
 
             <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 14 }}>
-              {guide ? (
+              {guide && frame ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={format(strings.guideButtonAria, { name: title })}
@@ -138,7 +181,7 @@ export function SourceSheet({ visible, title, reason = null, nextAction = null, 
                   testID="source-sheet-sample"
                   style={({ pressed }) => ({ alignItems: "center", gap: 6, transform: [{ scale: pressed ? tokens.pressScale : 1 }] })}
                 >
-                  <DocumentThumb guide={guide} base={api.portalBaseUrl} width={104} height={132} radius={12} full drawn testID="source-sheet-thumb" />
+                  <DocumentThumb guide={guide} base={api.portalBaseUrl} width={frame.width} height={frame.height} radius={12} full drawn testID="source-sheet-thumb" />
                   <Text variant="caption" tone="text2" bold>
                     {strings.guideButton}
                   </Text>
@@ -157,6 +200,11 @@ export function SourceSheet({ visible, title, reason = null, nextAction = null, 
             </View>
 
             <View style={{ gap: 10 }}>
+              {replacing ? (
+                <Text variant="body" accessibilityRole="header" style={{ fontSize: 17, lineHeight: 22, fontFamily: sansFont("bold") }} testID="source-sheet-replace">
+                  {m("docs.replaceTitle")}
+                </Text>
+              ) : null}
               <SheetButton primary icon={Camera} label={m("docs.pickCamera")} onPress={() => onPick("camera")} testID="pick-camera" />
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <SheetButton icon={ImageIcon} label={m("docs.pickPhoto")} onPress={() => onPick("photo")} testID="pick-photo" />

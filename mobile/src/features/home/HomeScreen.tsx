@@ -1,6 +1,6 @@
 // Главная: единственный домашний экран (#1355, веб HomeView.tsx на /portal; отдельного «Поступления» больше нет).
 // Новый вид (вариант B «Живой EVO», одобрен владельцем 30.11.2026): сверху шапка на фото столицы страны во всю ширину, от самого
-// верха экрана (HomeHero: знак EVO, колокольчик, приветствие, «страна · набор», отсчёт и белая пилюля текущего шага); пока страны
+// верха экрана (HomeHero: знак EVO, колокольчик у assisted, приветствие, «страна · набор», отсчёт и белая пилюля шага); пока страны
 // нет - графитовая плашка и выбор страны. Ниже лист со скруглённым верхом, который заходит на фото, и на нём блоки из
 // domain/home-model.ts: задача EVO, «Что сделать сейчас» (у approved «Ваша анкета»), «Мой список» (вузы лентой и программы),
 // даты (дела, программы, избранное, CSCA), «Что нового» (assisted), CSCA (Китай); блоки входят по очереди. Пилюля шага
@@ -8,10 +8,10 @@
 // Все блоки - прямые блоки списка ScrollView: их места (onLayout) - места в прокрутке, к ним ведут ссылки и пилюля.
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { setStatusBarStyle } from "expo-status-bar";
 import { ChevronUp } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactElement } from "react";
 import { AccessibilityInfo, BackHandler, Pressable, View, type LayoutChangeEvent } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { cscaAvailableFor, cscaHomeDates, selectCscaHomeCard } from "@web/lib/portal/csca-home-card";
 import { selectStudentJourney } from "@web/lib/portal/student-journey";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
@@ -25,6 +25,7 @@ import { capitalGeographyPhoto } from "@/features/home/capital-photo";
 import { HomeHero, type HeroStep } from "@/features/home/HomeHero";
 import { HomeList } from "@/features/home/HomeList";
 import { SHEET_OVERLAP, SheetCard, sheetCardStyle } from "@/features/home/sheet";
+import { useHeroStatusBar } from "@/features/home/useHeroStatusBar";
 import { useHomeNow } from "@/features/home/useHomeNow";
 import { CountryChoiceCard, CountryPicker } from "@/features/portal/CountryChoiceCard";
 import { loadOf } from "@/features/portal/load";
@@ -142,13 +143,10 @@ export function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const reducedMotion = useReducedMotion();
 
-  // Шапка - фото под строкой состояния: пока «Главная» на экране, значки строки светлые; уход возвращает цвет темы.
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle("light");
-      return () => setStatusBarStyle(scheme === "dark" ? "light" : "dark");
-    }, [scheme]),
-  );
+  // Шапка - тёмное фото под строкой состояния: пока она под значками, они светлые; прокрутили на лист - цвета темы; уход с
+  // вкладки возвращает цвет темы. Без SafeAreaProvider (тесты частей) отступа нет, а не ошибка.
+  const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const statusBar = useHeroStatusBar({ scheme, insetTop });
 
   // Вкладка «Мой список» и раскрытый путь: из ссылок (`?list=programs`, `?path=open`, в том числе из старого /overview)
   // и из нажатий на самом экране.
@@ -330,7 +328,7 @@ export function HomeScreen() {
   // Блоки списка экрана: шапка за полями экрана (от верха и во всю ширину), под ней на листе выбор страны, весь путь (пока он
   // раскрыт) и блоки «Главной». Первый блок листа стоит на 16 ниже его скруглённого верха, остальные - через BLOCK_GAP.
   const blocks: ReactElement[] = [
-    <View key="home-hero" testID="home-screen" style={{ marginTop: -16, marginHorizontal: -16 }}>
+    <View key="home-hero" testID="home-screen" onLayout={statusBar.onHeroLayout} style={{ marginTop: -16, marginHorizontal: -16 }}>
       <HomeHero
         content={{
           displayName,
@@ -339,6 +337,7 @@ export function HomeScreen() {
           countdown,
           country: view ? { open: pickerOpen, onPress: () => setPickerOpen(!pickerOpen) } : null,
         }}
+        bell={assisted}
         photo={photo}
         onPhotoFailed={setFailedPhoto}
         step={heroStep(journeyState)}
@@ -417,6 +416,7 @@ export function HomeScreen() {
       scrollRef={scroller}
       onScrollY={(y) => {
         scrollY.current = y;
+        statusBar.onScrollY(y);
       }}
     >
       {blocks}

@@ -31,10 +31,15 @@ import { MIN_TARGET } from "@/ui/CardParts";
 import { Card } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
+/**
+ * Следующий шаг занятий. С якорем (`withAnchor`): шаг открывают и из другой вкладки (карточка CSCA в «Учёбе»), и без якоря урок
+ * оказывался в стеке CSCA один - стрелка «CSCA» уводила на прошлую вкладку. С якорем под ним главная CSCA (`anchor: "index"`).
+ */
 export function openNextStep(target: NextStepTarget) {
-  if (target.kind === "test") router.navigate({ pathname: "/csca/test/[formId]", params: { formId: target.formId } });
-  else if (target.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: target.lessonId } });
-  else router.navigate("/csca/review");
+  const anchor = { withAnchor: true } as const;
+  if (target.kind === "test") router.navigate({ pathname: "/csca/test/[formId]", params: { formId: target.formId } }, anchor);
+  else if (target.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: target.lessonId } }, anchor);
+  else router.navigate("/csca/review", anchor);
 }
 
 /** Поверхность без внутренних полей: модуль программы с заголовком и строками до края. */

@@ -117,7 +117,10 @@ export function ChatScreen() {
       style={{ flex: 1, backgroundColor: tokens.surface, paddingBottom: keyboard > 0 ? keyboard + insets.bottom : 0 }}
       testID="chat-screen"
     >
+      {/* Шапка - первое в экране, без своего отступа сверху: над ней только полоса строки состояния, которую оболочка на беседе
+          красит тем же `surface` (`app/(app)/_layout.tsx`, `safe-top`). Снизу одна волосяная линия `line`, как над полем ввода. */}
       <View
+        testID="chat-header"
         style={{
           flexDirection: "row",
           alignItems: "center",

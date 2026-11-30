@@ -1,4 +1,5 @@
-// Строки среза «Входящие» (M3), которых нет в общих словарях веба (messages, admission).
+// Строки среза «Чаты» (бывшие «Входящие», M3), которых нет в общих словарях веба (messages, admission), и мобильные замены
+// веб-строк, которые говорят про «Входящие» или меню ☰ (их в приложении нет).
 // Файл ведёт срез «Главная, входящие, оболочка» (владелец: docs/mobile/PLAN.md, «Волна 0 паритета»), префикс `inbox.`.
 // Закрывает G25-G28 аудита паритета 25.11.2026.
 // KY: needs native proofreading.
@@ -23,6 +24,10 @@ export const INBOX_RU = {
   "inbox.chatUnread": "Есть новые сообщения",
   "inbox.emojiOpen": "Эмодзи",
   "inbox.emojiClose": "Клавиатура",
+  // Своё последнее сообщение в превью беседы «Команда EVO»: видно, кто написал последним (QA 30.11, C5).
+  "inbox.youPrefix": "Вы: {text}",
+  // Пояснение уведомления о сообщении команды в «Что нового»: веб говорит про «Входящие», а в приложении это вкладка «Чаты» (QA 30.11, C1).
+  "inbox.chatNotificationDetail": "Откройте переписку в «Чатах», чтобы прочитать.",
 } as const;
 
 export type InboxStringKey = keyof typeof INBOX_RU;
@@ -44,4 +49,6 @@ export const INBOX_KY: Readonly<Record<InboxStringKey, string>> = {
   "inbox.chatUnread": "Жаңы билдирүүлөр бар", // KY: needs native proofreading
   "inbox.emojiOpen": "Эмодзи", // KY: needs native proofreading
   "inbox.emojiClose": "Баскычтоп", // KY: needs native proofreading
+  "inbox.youPrefix": "Сиз: {text}", // KY: needs native proofreading
+  "inbox.chatNotificationDetail": "Окуу үчүн «Чаттардагы» кат алышууну ачыңыз.", // KY: needs native proofreading
 };

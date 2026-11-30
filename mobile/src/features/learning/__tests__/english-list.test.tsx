@@ -1,7 +1,8 @@
 // «Английский» (G52, G53, G56, ревью #1567; новый вид «Живой EVO» 30.11.2026): «‹ Учёба» и крупный заголовок, карточка модуля без
-// описаний с полосой, «Продолжить · Урок N» и строками «Повторить ошибки» (по банку ошибок) и «Тест по английскому», плитки по две в
-// ряд с фото, темой чипом, «Урок N» и чипом состояния, все модули, обложка без фото, цвета в тёмной теме. Чтения идут по настоящему
-// пути приложения на поддельном транспорте; данные синтетические.
+// описаний с полосой, «Продолжить · Урок N» («Начать · Урок 1» у нетронутого модуля) и строками «Повторить ошибки» (по банку ошибок)
+// и «Тест по английскому», плитки по две в ряд с фото, темой чипом, «Урок N» с чипом состояния, названием до трёх строк и серой
+// строкой «Заданий: N» / «Верно: N из M», все модули, обложка без фото, цвета в тёмной теме. Чтения идут по настоящему пути
+// приложения на поддельном транспорте; данные синтетические.
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Dimensions, StyleSheet } from "react-native";
@@ -120,6 +121,21 @@ describe("блок модуля (G52)", () => {
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/english/lesson/[lessonId]", params: { lessonId: lessonId(3) } });
   });
 
+  it("ни один урок модуля не начат: «Начать · Урок 1» (а не «Продолжить»), ведёт к первому уроку; по-кыргызски из словарей", async () => {
+    await open({ learning_modules_v1: modulesFixture([{ n: 1 }, { n: 2 }, { n: 3 }]) });
+    const next = screen.getByTestId("english-continue");
+    expect(next).toHaveTextContent("Начать · Урок 1");
+    await fireEvent.press(next);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/english/lesson/[lessonId]", params: { lessonId: lessonId(1) } });
+    await open({ learning_modules_v1: modulesFixture([{ n: 1 }, { n: 2 }]) }, "ky");
+    expect(screen.getByTestId("english-continue")).toHaveTextContent("Баштоо · 1-сабак");
+  });
+
+  it("начат только черновик первого урока: это уже «Продолжить · Урок 1»", async () => {
+    await open({ learning_modules_v1: modulesFixture([{ n: 1, draft: true }, { n: 2 }]) });
+    expect(screen.getByTestId("english-continue")).toHaveTextContent("Продолжить · Урок 1");
+  });
+
   it("все уроки модуля пройдены: красной кнопки нет, строки повторения и теста остаются", async () => {
     await open({ learning_modules_v1: modulesFixture([{ n: 1, completed: true }, { n: 2, completed: true }]), learning_review_v1: reviewItems(1, 2) });
     await screen.findByTestId("english-review-open");
@@ -192,7 +208,7 @@ describe("плитки уроков (G52)", () => {
     }
   });
 
-  it("плитка: фото с английской темой, «Урок N», название; чип состояния только у пройденного и начатого (без «Верно» и числа заданий на виду)", async () => {
+  it("плитка: фото с английской темой, «Урок N», название; чип состояния только у пройденного и начатого; под названием серая строка: у пройденного «Верно: N из M», у остальных «Заданий: N»", async () => {
     await open({});
     const first = within(screen.getByTestId("english-lesson-en-m1-l01"));
     expect(first.getByTestId("lesson-cover-photo", hidden)).toBeTruthy();
@@ -200,23 +216,27 @@ describe("плитки уроков (G52)", () => {
     expect(first.getByText("Урок 1")).toBeTruthy();
     expect(first.getByText("Урок номер 1")).toBeTruthy();
     expect(within(screen.getByTestId("english-state-en-m1-l01")).getByText("Пройден")).toBeTruthy();
+    expect(screen.getByTestId("english-detail-en-m1-l01")).toHaveTextContent("Верно: 7 из 8");
     expect(first.queryByText("Заданий: 8")).toBeNull();
-    expect(first.queryByText(/Верно/)).toBeNull();
     // На фото номера нет: он стоит словом под фото.
     expect(first.queryByText("01", hidden)).toBeNull();
     expect(within(screen.getByTestId("english-state-en-m1-l03")).getByText("В процессе")).toBeTruthy();
-    // У нового урока подписи нет вовсе, как на сайте.
+    expect(screen.getByTestId("english-detail-en-m1-l03")).toHaveTextContent("Заданий: 8");
+    // У нового урока подписи состояния нет вовсе, как на сайте; число заданий есть.
     expect(screen.queryByTestId("english-state-en-m1-l04")).toBeNull();
     expect(screen.queryByText("Не начат")).toBeNull();
+    expect(screen.getByTestId("english-detail-en-m1-l04")).toHaveTextContent("Заданий: 8");
+    expect(within(screen.getByTestId("english-lesson-en-m1-l04")).queryByText(/Верно/)).toBeNull();
   });
 
-  it("название в две строки 14,5 pt, «Урок N» 12,5 pt вторым цветом", async () => {
+  it("название до трёх строк 14,5 pt (в две длинное резалось «…»), «Урок N» и серая строка 12,5 pt вторым цветом", async () => {
     await open({});
     const first = within(screen.getByTestId("english-lesson-en-m1-l01"));
     const title = first.getByText("Урок номер 1");
-    expect(title.props.numberOfLines).toBe(2);
+    expect(title.props.numberOfLines).toBe(3);
     expect(flat(title)).toMatchObject({ fontSize: 14.5, fontFamily: "GolosText-SemiBold", color: lightTokens.text });
     expect(flat(first.getByText("Урок 1"))).toMatchObject({ fontSize: 12.5, fontFamily: "GolosText-SemiBold", color: lightTokens.text2 });
+    expect(flat(screen.getByTestId("english-detail-en-m1-l01"))).toMatchObject({ fontSize: 12.5, color: lightTokens.text2 });
   });
 
   it("чип «Пройден» зелёный: сплошной зелёный текст на зелёном оттенке (прозрачность только у заливки); «В процессе» нейтральный", async () => {

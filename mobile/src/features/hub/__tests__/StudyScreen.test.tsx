@@ -1,6 +1,7 @@
-// Вкладка «Учёба» нового вида (30.11.2026): карточка CSCA только для Китая (дата и отсчёт до ближайшего экзамена, план с этапом и
-// пройденными темами, «Продолжить» к следующему шагу и «Повторить ошибки»), строка «Уроки английского» с прогрессом всех модулей и
-// строки тестов с состоянием и одним действием. Чтения идут по настоящему пути приложения на поддельном транспорте; данные синтетические.
+// Вкладка «Учёба» нового вида (30.11.2026): карточка CSCA только для Китая (дата и отсчёт до выбранного, без выбора - ближайшего
+// экзамена, план с этапом и пройденными темами, кнопка следующего шага с подписью раздела и «Повторить ошибки», когда есть что
+// повторять), строка «Уроки английского» с прогрессом всех модулей, строки тестов с состоянием и одним действием и «Все тесты».
+// Чтения идут по настоящему пути приложения на поддельном транспорте; данные синтетические.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -17,6 +18,7 @@ import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
 jest.mock("expo-router", () => ({
+  useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
   router: { navigate: jest.fn(), dismissTo: jest.fn() },
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }),
 }));
@@ -28,6 +30,8 @@ const cscaHome = (change: (raw: Record<string, any>) => void = () => undefined) 
   return raw;
 };
 const NEXT_LESSON = "22f0395c-b56d-5da0-8667-adec8f92a4e2";
+/** Куда вёл последний переход (параметры перехода, например якорь стека CSCA, здесь не проверяются). */
+const lastRoute = () => jest.mocked(router.navigate).mock.calls.at(-1)?.[0];
 
 const draftAttempt = {
   attemptId: ATTEMPT_ID,
@@ -88,41 +92,61 @@ describe("оглавление «Учёба»", () => {
 });
 
 describe("карточка CSCA (только Китай)", () => {
-  it("шапка: «CSCA», «Экзамен 14 ноября» и 29 «дней до экзамена» (ближайшая ещё не начавшаяся сессия); нажатие открывает раздел", async () => {
+  it("шапка: «CSCA» с шевроном, «Экзамен 14 ноября» и 29 «дней до экзамена» (выбранная сессия, она же ближайшая); нажатие открывает раздел", async () => {
     await open();
     expect(await screen.findByTestId("study-csca-exam")).toHaveTextContent("Экзамен 14 ноября");
-    expect(within(screen.getByTestId("study-csca")).getByText("CSCA")).toBeTruthy();
+    const head = screen.getByTestId("study-csca-open");
+    expect(within(head).getByText("CSCA")).toBeTruthy();
+    // Шеврон у названия говорит, что шапка - переход (значок рисуется векторным элементом).
+    expect(within(head).getByTestId("study-csca-chevron")).toBeTruthy();
     const countdown = within(screen.getByTestId("study-csca-countdown"));
     expect(flat(countdown.getByText("29"))).toMatchObject({ fontSize: 34, fontFamily: "GolosText-Bold" });
     expect(countdown.getByText("дней до экзамена")).toBeTruthy();
-    const head = screen.getByTestId("study-csca-open");
     expect(head.props.accessibilityLabel).toBe("CSCA. Экзамен 14 ноября. 29 дней до экзамена");
     await fireEvent.press(head);
     expect(router.navigate).toHaveBeenCalledWith("/csca");
   });
 
-  it("«План до экзамена»: этап - модуль со следующим уроком, «Пройдено 1 из 28» и полоса цветом текста на фоне страницы", async () => {
+  it("студент выбрал мартовскую сессию: отсчёт всё равно к ближайшей, как у карточки CSCA на «Главной» (веб `nearestCscaSession`)", async () => {
+    await open("CN", { learning_track_home_v1: cscaHome((raw) => (raw.targetSessionKey = "2027-03")) });
+    expect(await screen.findByTestId("study-csca-exam")).toHaveTextContent("Экзамен 14 ноября");
+    expect(within(screen.getByTestId("study-csca-countdown")).queryByText("148")).toBeNull();
+  });
+
+  it("«План до экзамена»: этап - модуль со следующим уроком, «Пройдено тем: 1 из 28» и полоса цветом текста на фоне страницы", async () => {
     await open();
     const plan = within(await screen.findByTestId("study-csca-plan"));
     expect(plan.getByText("План до экзамена")).toBeTruthy();
     expect(screen.getByTestId("study-csca-stage")).toHaveTextContent("Модуль 2 · Функции");
-    expect(plan.getByText("Пройдено 1 из 28")).toBeTruthy();
+    expect(screen.getByTestId("study-csca-done")).toHaveTextContent("Пройдено тем: 1 из 28");
     expect(flat(screen.getByTestId("study-csca-plan"))).toMatchObject({ backgroundColor: lightTokens.bg, borderRadius: 14, padding: 12 });
     const bar = screen.getByTestId("study-csca-bar");
+    expect(bar.props.accessibilityLabel).toBe("Пройдено тем: 1 из 28");
     expect(bar.props.accessibilityValue).toEqual({ min: 0, max: 28, now: 1 });
     expect(flat(screen.getByTestId("study-csca-bar-fill")).backgroundColor).toBe(lightTokens.text);
   });
 
-  it("«Продолжить» (красная) ведёт к следующему шагу раздела, «Повторить ошибки» - к ошибкам", async () => {
+  it("красная кнопка с подписью «Следующего шага» раздела («Начать практику» у неначатой) ведёт к нему; повторять нечего - «Повторить ошибки» нет", async () => {
     await open();
     const next = await screen.findByTestId("study-csca-continue");
-    expect(next).toHaveTextContent("Продолжить");
+    expect(next).toHaveTextContent("Начать практику");
+    expect(next.props.accessibilityLabel).toBe("Начать практику: Модуль 2 · Функции");
     expect(flat(next).backgroundColor).toBe(lightTokens.accent);
     await fireEvent.press(next);
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: NEXT_LESSON } });
-    await fireEvent.press(screen.getByTestId("study-csca-review"));
-    expect(router.navigate).toHaveBeenCalledWith("/csca/review");
-    expect(screen.getByTestId("study-csca-review")).toHaveTextContent("Повторить ошибки");
+    expect(lastRoute()).toEqual({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: NEXT_LESSON } });
+    // В фикстуре на сегодня к повторению ничего (`dueCount: 0`), как и у раздела: кнопки нет.
+    expect(screen.queryByTestId("study-csca-review")).toBeNull();
+  });
+
+  it("есть что повторять сегодня: «Повторить ошибки» ведёт к ошибкам; следующий шаг сам повторение - вторая кнопка не дублирует главную", async () => {
+    await open("CN", { learning_track_home_v1: cscaHome((raw) => (raw.review.dueCount = 4)) });
+    const review = await screen.findByTestId("study-csca-review");
+    expect(review).toHaveTextContent("Повторить ошибки");
+    await fireEvent.press(review);
+    expect(lastRoute()).toBe("/csca/review");
+    await open("CN", { learning_track_home_v1: cscaHome((raw) => ((raw.review.dueCount = 4), (raw.nextStep = { kind: "review" }))) });
+    expect(await screen.findByTestId("study-csca-continue")).toHaveTextContent("Повторить ошибки");
+    expect(screen.queryByTestId("study-csca-review")).toBeNull();
   });
 
   it("шагов нет: этап - «Опубликованные уроки пройдены», «Продолжить» открывает «Занятия»", async () => {
@@ -183,9 +207,9 @@ describe("«Тесты»", () => {
     expect(flat(screen.getByTestId("study-test-status-orvis92")).color).toBe(lightTokens.ok);
     expect(orvis.getByText("Открыть результат")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("study-test-english36"));
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36" } });
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36", from: "study" } });
     await fireEvent.press(screen.getByTestId("study-test-orvis92"));
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92", attempt: OTHER_ATTEMPT_ID } });
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92", attempt: OTHER_ATTEMPT_ID, from: "study" } });
   });
 
   it("новый тест: «Не начат» и «Начать»; читалка слышит название, состояние и действие одной строкой", async () => {
@@ -193,6 +217,25 @@ describe("«Тесты»", () => {
     const row = screen.getByTestId("study-test-orvis92");
     expect(row.props.accessibilityLabel).toBe("Профориентация. Не начат. Начать");
     expect(row.props.accessibilityRole).toBe("button");
+  });
+
+  it("пилюля действия уходит строкой под название, когда рядом не помещается (320 pt): название не рвётся посередине слова", async () => {
+    await open("MY");
+    expect(flat(screen.getByTestId("study-test-body-orvis92"))).toMatchObject({ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" });
+  });
+
+  it("«Все тесты» у заголовка ведёт на страницу «Тесты» с историей; без тестов ссылки нет", async () => {
+    await open("MY");
+    const all = within(screen.getByTestId("study-tests")).getByTestId("study-tests-all");
+    expect(all).toHaveTextContent("Все тесты");
+    expect(all.props.accessibilityRole).toBe("link");
+    expect(flat(all).minHeight).toBeGreaterThanOrEqual(44);
+    await fireEvent.press(all);
+    expect(router.navigate).toHaveBeenCalledWith("/tests");
+    const empty = fakeTransport(handlers("MY", { student_assessments_v1: { instruments: [], attempts: [] } }));
+    await renderPortal(<StudyScreen />, testApi(empty.transport));
+    await screen.findByTestId("study-tests-empty");
+    expect(screen.queryByTestId("study-tests-all")).toBeNull();
   });
 
   it("каталог не прочитался: плашка с повтором, повтор перечитывает", async () => {
@@ -223,6 +266,8 @@ describe("обновление и язык", () => {
     expect(screen.getByTestId("title-study")).toHaveTextContent("Окуу");
     expect(await screen.findByText("Экзаменге чейинки план")).toBeTruthy();
     expect(screen.getByText("Англис тили сабактары")).toBeTruthy();
-    expect(screen.getByTestId("study-csca-continue")).toHaveTextContent("Улантуу");
+    expect(screen.getByTestId("study-csca-continue")).toHaveTextContent("Машыгууну баштоо");
+    expect(screen.getByTestId("study-csca-done")).toHaveTextContent("Өтүлгөн темалар: 28 ичинен 1");
+    expect(screen.getByTestId("study-tests-all")).toHaveTextContent("Бардык тесттер");
   });
 });

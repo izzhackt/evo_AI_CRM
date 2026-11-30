@@ -56,11 +56,14 @@ export function Chevron() {
   return <ChevronRight size={18} strokeWidth={2} color={tokens.text2} />;
 }
 
-/** Заголовок секции (19 pt) и серый круглый счётчик рядом, когда число есть. */
-export function SectionHeading({ title, count = null }: { title: string; count?: number | null }) {
+/**
+ * Заголовок секции (19 pt), серый круглый счётчик рядом, когда число есть, и ссылка справа («Все тесты»), когда её передали. Ссылка
+ * выше строки заголовка (цель 44 pt): строка растёт до неё, а отступы сверху и снизу на столько же меньше - заголовок стоит на месте.
+ */
+export function SectionHeading({ title, count = null, action = null }: { title: string; count?: number | null; action?: ReactNode }) {
   const { tokens } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: action ? -2 : 8, marginBottom: action ? -10 : 0 }}>
       <Text variant="heading" accessibilityRole="header" style={[font.cardTitle, { flexShrink: 1 }]}>
         {title}
       </Text>
@@ -71,6 +74,7 @@ export function SectionHeading({ title, count = null }: { title: string; count?:
           </Text>
         </View>
       ) : null}
+      {action ? <View style={{ marginLeft: "auto" }}>{action}</View> : null}
     </View>
   );
 }
@@ -111,14 +115,18 @@ export function ListRow({ icon, title, value = null, label, onPress, inset = 16,
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: inset, paddingVertical: 8, backgroundColor: pressed ? tokens.bg : undefined })}
     >
       <IconTile icon={icon} size={40} />
-      <Text variant="body" style={[font.rowTitle, { flex: 1 }]}>
-        {title}
-      </Text>
-      {value ? (
-        <Text variant="secondary" tone="text2" style={[font.sub, { flexShrink: 1, textAlign: "right" }]}>
-          {value}
+      {/* Значение справа от названия, а когда рядом не помещается (экран 320 pt, длинное слово, крупный шрифт) - строкой под ним:
+          фраза значения не рвётся посередине. */}
+      <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 12, rowGap: 2 }} testID={testID ? `${testID}-text` : undefined}>
+        <Text variant="body" style={[font.rowTitle, { flexShrink: 1 }]}>
+          {title}
         </Text>
-      ) : null}
+        {value ? (
+          <Text variant="secondary" tone="text2" style={[font.sub, { flexShrink: 1 }]}>
+            {value}
+          </Text>
+        ) : null}
+      </View>
       <Chevron />
     </Pressable>
   );

@@ -72,6 +72,20 @@ export function arcPath(c: number, r: number, arc: Pick<RingArc, "start" | "swee
   return `M ${point(arc.start)} A ${r} ${r} 0 ${large} 1 ${point(arc.start + arc.sweep)}`;
 }
 
+/**
+ * Срок документа (правка QA, 30.11.2026). `null` - срока нет или документ принят. `overdue` - срок прошёл, а файл ещё ждут от
+ * студента (не загружен, нужно исправить). `inRow` - срок стоит в серой строке вместо даты загрузки и подсказки; у документа на
+ * проверке после срока его там нет: файл студент уже прислал, и «просрочено» было бы ложной тревогой.
+ */
+export function documentDue(document: Pick<StudentPortalDocument, "status" | "deadline">, nowMs: number): Readonly<{ overdue: boolean; inRow: boolean }> | null {
+  if (document.deadline === null || document.status === "approved") return null;
+  const at = Date.parse(document.deadline);
+  if (!Number.isFinite(at)) return null;
+  const passed = at < nowMs;
+  const waiting = groupOf(document.status) !== "review";
+  return { overdue: passed && waiting, inRow: !passed || waiting };
+}
+
 /** Первая фраза подсказки для строки: до точки, «?», «!» или «…», за которыми пробел или конец. Остальное - в листе. */
 export function firstSentence(text: string): string {
   const trimmed = text.trim();

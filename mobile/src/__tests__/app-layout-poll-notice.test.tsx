@@ -4,10 +4,11 @@
 // Jest не считает раскладку, поэтому проверяется то, из чего она следует: карточка стоит в потоке той же колонки, что полоса и
 // вкладки, ДО них и не вложена ни в один экран. Колонка раскладывает детей друг под другом: всё, что ниже карточки, начинается
 // под ней, и закрыть верх прокрутки ей нечем. Сбой опроса даёт карточку сразу и там, где тест уже показывает свой блок сбоя.
+import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { type ComponentType, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SafeAreaInsetsContext, SafeAreaProvider } from "react-native-safe-area-context";
 
 import * as AppLayoutModule from "@/app/(app)/_layout";
 import PreparationsLayout from "@/app/(app)/preparations/_layout";
@@ -68,9 +69,20 @@ const marker = (name: string) =>
     return <Text testID={`route-${name}`}>{name}</Text>;
   };
 type Mod = ComponentType | Record<string, unknown>;
+// expo-router в тестах ставит свою безопасную зону с нулевыми отступами (`ExpoRoot`, INITIAL_METRICS), поэтому оболочка получает
+// отступы телефона с вырезом прямо над собой.
+const PhoneInsets = { top: 47, left: 0, right: 0, bottom: 34 };
+const AppLayout = AppLayoutModule.default;
+function LayoutOnPhone() {
+  return (
+    <SafeAreaInsetsContext.Provider value={PhoneInsets}>
+      <AppLayout />
+    </SafeAreaInsetsContext.Provider>
+  );
+}
 function files(): Record<string, Mod> {
   return {
-    "(app)/_layout": AppLayoutModule as unknown as Mod,
+    "(app)/_layout": { ...AppLayoutModule, default: LayoutOnPhone } as unknown as Mod,
     "(app)/home": HomeWithScroll,
     ...Object.fromEntries(SECTIONS.filter((section) => section.id !== "home").map((section) => [`(app)/${section.id}`, marker(section.id)])),
     "(app)/application": marker("application"),
@@ -113,6 +125,19 @@ function nodeAt(path: readonly number[]): Json {
   }
   return node as Json;
 }
+/** Свой отступ сверху у ближайшего предка (обёртка экрана вкладки, `sceneStyle`): безопасная зона у каждого экрана своя. */
+function paddingAbove(testID: string): number | undefined {
+  const path = pathTo(testID);
+  if (!path) return undefined;
+  for (let depth = path.length - 1; depth > 0; depth -= 1) {
+    const style = StyleSheet.flatten(nodeAt(path.slice(0, depth)).props.style as never) as { paddingTop?: unknown } | undefined;
+    if (typeof style?.paddingTop === "number") return style.paddingTop;
+  }
+  return undefined;
+}
+/** Карточка сообщает свою высоту после раскладки (`top-chrome.ts`); Jest раскладку не считает, поэтому её событие шлёт тест. */
+const layoutCard = () => act(async () => fireEvent(screen.getByTestId("poll-failure-anchor"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 47 + 52 } } }));
+const cardTopPadding = () => (StyleSheet.flatten(screen.getByTestId("poll-failure-anchor").props.style) as { paddingTop?: number }).paddingTop;
 const commonPrefix = (a: readonly number[], b: readonly number[]) => {
   const out: number[] = [];
   for (let i = 0; i < Math.min(a.length, b.length) && a[i] === b[i]; i += 1) out.push(a[i]!);
@@ -133,15 +158,14 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe("карточка сбоя опроса в раскладке кабинета (QA#2, D4)", () => {
-  it("сбой опроса: безопасная зона сверху, затем карточка, затем вкладки; карточка не вложена в экран и стоит в той же колонке", async () => {
+  it("сбой опроса: карточка у верха с отступом безопасной зоны, затем вкладки; карточка не вложена в экран и стоит в той же колонке", async () => {
     mockPoll.failed = true;
     await mount();
-    const bar = pathTo("safe-top");
     const card = pathTo("poll-failure-anchor");
     const screenContent = pathTo("top-control");
-    expect(bar && card && screenContent).toBeTruthy();
-    expect(precedes(bar!, card!)).toBe(true);
+    expect(card && screenContent).toBeTruthy();
     expect(precedes(card!, screenContent!)).toBe(true);
+    expect(cardTopPadding()).toBe(47);
     // карточка и ветка с экранами - братья в одной колонке (общий предок, а не «карточка внутри экрана»)
     const column = commonPrefix(card!, screenContent!);
     expect(card!.length).toBe(column.length + 1);
@@ -156,6 +180,10 @@ describe("карточка сбоя опроса в раскладке каби�
     const tabsStyle = StyleSheet.flatten(tabs.props.style as never) as { position?: string; flex?: number } | undefined;
     expect(tabsStyle?.position).not.toBe("absolute");
     expect(tabsStyle?.flex).toBe(1);
+    // Отступ сверху даёт карточка: экран другой вкладки начинается сразу под ней, без второй безопасной зоны.
+    await layoutCard();
+    await act(async () => router.navigate("/payments"));
+    expect(paddingAbove("route-payments")).toBe(0);
   });
 
   it("управляющий элемент наверху прокрутки лежит ниже карточки и остаётся нажимаемым", async () => {
@@ -168,21 +196,27 @@ describe("карточка сбоя опроса в раскладке каби�
     expect(onTopControl).toHaveBeenCalledTimes(1);
   });
 
-  it("карточка обновления приложения на виду: карточки сбоя нет, верх экрана сразу под безопасной зоной; убрали («Позже») - карточка сбоя снова в потоке", async () => {
+  it("карточка обновления приложения на виду: карточки сбоя нет, экран со своей безопасной зоной; убрали («Позже») - карточка сбоя снова в потоке", async () => {
     mockPoll.failed = true;
     await mount();
+    await act(async () => router.navigate("/payments"));
     expect(screen.queryByTestId("poll-failure")).not.toBeNull();
     await act(async () => reportUpdatePromptVisible(true));
     expect(screen.queryByTestId("poll-failure")).toBeNull();
-    expect(precedes(pathTo("safe-top")!, pathTo("top-control")!)).toBe(true);
+    expect(paddingAbove("route-payments")).toBe(47);
     await act(async () => reportUpdatePromptVisible(false));
-    expect(precedes(pathTo("safe-top")!, pathTo("poll-failure-anchor")!)).toBe(true);
-    expect(precedes(pathTo("poll-failure-anchor")!, pathTo("top-control")!)).toBe(true);
+    await layoutCard();
+    expect(precedes(pathTo("poll-failure-anchor")!, pathTo("route-payments")!)).toBe(true);
+    expect(paddingAbove("route-payments")).toBe(0);
   });
 
-  it("опрос в порядке: карточки нет, экран сразу под безопасной зоной (верхней полосы с ☰ больше нет)", async () => {
+  it("опрос в порядке: карточки нет; безопасная зона у каждого экрана своя, у «Главной» её нет (фото под строкой состояния)", async () => {
     await mount();
     expect(screen.queryByTestId("poll-failure-anchor")).toBeNull();
-    expect(precedes(pathTo("safe-top")!, pathTo("top-control")!)).toBe(true);
+    expect(paddingAbove("top-control")).toBe(0);
+    await act(async () => router.navigate("/payments"));
+    expect(paddingAbove("route-payments")).toBe(47);
+    // Полосы над вкладками, которая меняла высоту при смене вкладки (экраны дёргались на высоту строки состояния), больше нет.
+    expect(screen.queryByTestId("safe-top")).toBeNull();
   });
 });

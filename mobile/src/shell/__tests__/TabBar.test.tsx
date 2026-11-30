@@ -14,6 +14,11 @@ let mockPathname = "/home";
 jest.mock("expo-router", () => ({ usePathname: () => mockPathname }));
 let mockUnread: number | null = null;
 jest.mock("@/api/PortalPoll", () => ({ usePortalUnread: () => mockUnread }));
+let mockWindowWidth = 393;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: mockWindowWidth, height: 852, scale: 2, fontScale: 1 }),
+}));
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const names = ["home", "documents", "messages", "study", "more", "english", "payments"];
@@ -47,6 +52,7 @@ async function renderWith(tier: "approved" | "assisted", ui: React.ReactElement)
 beforeEach(() => {
   mockPathname = "/home";
   mockUnread = null;
+  mockWindowWidth = 393;
 });
 
 describe("панель-капсула: вкладки по уровню (новый вид, 30.11.2026)", () => {
@@ -143,5 +149,17 @@ describe("«Чаты»: число новых словами, кружок чи�
   it("без новых кружка нет", async () => {
     const bar = await renderWith("assisted", <TabBar {...propsAt("home")} />);
     expect(bar.queryByTestId("tab-messages-badge", { includeHiddenElements: true })).toBeNull();
+  });
+});
+
+describe("узкий телефон (iPhone SE, 320 pt)", () => {
+  it("у открытой вкладки только залитый значок без подписи; имя вкладки остаётся для читалки", async () => {
+    mockWindowWidth = 320;
+    mockPathname = "/documents";
+    const bar = await renderWith("assisted", <TabBar {...propsAt("documents")} />);
+    expect(bar.queryByTestId("tab-documents-label")).toBeNull();
+    expect(bar.getByTestId("tab-icon-documents-filled")).toBeTruthy();
+    expect(bar.getByTestId("tab-documents")).toHaveAccessibleName("Документы");
+    expect(bar.getByTestId("tab-documents").props.accessibilityState).toMatchObject({ selected: true });
   });
 });

@@ -1,9 +1,9 @@
 // Оболочка кабинета (`(app)/_layout.tsx`) на НАСТОЯЩЕМ expo-router. В `Tabs` показываются только объявленные экраны: маршрут без
 // `Tabs.Screen` ничего не рисует и отправляет на «Главную» (и переход `router.navigate`, и ссылка снаружи). Поэтому каждый файл
-// в `app/(app)`, который не раздел меню ☰ (`SECTIONS`), обязан быть объявлен в оболочке. Тест читает папку и падает, когда
-// появляется новый экран без объявления и без проверки здесь. Остальное (сессия, транспорт, опрос, меню, кнопка чата) подменено.
+// в `app/(app)`, который не раздел из `SECTIONS`, обязан быть объявлен в оболочке. Тест читает папку и падает, когда
+// появляется новый экран без объявления и без проверки здесь. Остальное (сессия, транспорт, опрос) подменено.
 //
-// Новый экран `(app)/<имя>` вне меню: добавить `<Tabs.Screen name="<имя>" options={{ title: "<имя>" }} />` в оболочку и запись в
+// Новый экран `(app)/<имя>` вне `SECTIONS`: добавить `<Tabs.Screen name="<имя>" options={{ title: "<имя>" }} />` в оболочку и запись в
 // `HIDDEN` ниже (пример пути и файлы маршрута).
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
@@ -70,9 +70,9 @@ const marker = (name: string) => function Marker() {
   return <Text testID={`route-${name}`}>{name}</Text>;
 };
 
-/** Экраны кабинета вне меню ☰: путь для проверки и файлы маршрута (у `preparations` свой стек, он настоящий). */
+/** Экраны кабинета вне `SECTIONS`: путь для проверки и файлы маршрута (у `preparations` свой стек, он настоящий). */
 const HIDDEN: Record<string, { url: string; files: Record<string, ComponentType> }> = {
-  // Оглавления вкладок «Учёба» и «Ещё» (новый вид, 30.11.2026): не разделы меню, а свои экраны панели.
+  // Оглавления вкладок «Учёба» и «Ещё» (новый вид, 30.11.2026): не разделы из `SECTIONS`, а свои экраны панели.
   study: { url: "/study", files: { "(app)/study": marker("study") } },
   more: { url: "/more", files: { "(app)/more": marker("more") } },
   application: { url: "/application", files: { "(app)/application": marker("application") } },
@@ -114,11 +114,11 @@ beforeEach(() => {
 });
 
 describe("каждый экран кабинета объявлен в оболочке", () => {
-  it("папка `(app)`: всё, что не раздел меню, перечислено здесь и проверяется (новый экран без объявления не пройдёт)", () => {
+  it("папка `(app)`: всё, что не раздел из `SECTIONS`, перечислено здесь и проверяется (новый экран без объявления не пройдёт)", () => {
     // Список «нет в проверке» должен быть пуст: такой экран нужно объявить вкладкой в оболочке и добавить в `HIDDEN`.
     expect({ нет_в_проверке: hiddenNames.filter((name) => !(name in HIDDEN)) }).toEqual({ нет_в_проверке: [] });
     expect({ нет_файла: Object.keys(HIDDEN).filter((name) => !hiddenNames.includes(name)) }).toEqual({ нет_файла: [] });
-    // и наоборот: у каждого раздела меню есть файл маршрута
+    // и наоборот: у каждого раздела из `SECTIONS` есть файл маршрута
     expect({ нет_файла_раздела: sectionIds.filter((id) => !routeNames.includes(id)) }).toEqual({ нет_файла_раздела: [] });
   });
 
@@ -132,7 +132,7 @@ describe("каждый экран кабинета объявлен в обол�
     expect(view.getSearchParams()).toMatchObject({ list: "programs" });
   });
 
-  it("разделы меню и скрытые экраны открываются переходом, остаются на своём пути и рисуют свой экран", async () => {
+  it("разделы кабинета и скрытые экраны открываются переходом, остаются на своём пути и рисуют свой экран", async () => {
     const view = await mount("/home");
     const targets = [...sectionIds.map((id) => ({ name: id, url: `/${id}` })), ...Object.entries(HIDDEN).map(([name, entry]) => ({ name, url: entry.url }))];
     for (const target of targets) {
@@ -169,7 +169,7 @@ describe("каждый экран кабинета объявлен в обол�
   it("панель-капсула: пять вкладок; на экранах вне панели она цела, а «Учёба» и «Ещё» горят на своих оглавлениях", async () => {
     await mount("/home");
     for (const id of ["home", "documents", "messages", "study", "more"]) expect(screen.getByTestId(`tab-${id}`)).toBeTruthy();
-    // открытая вкладка на каждом экране вне меню: оглавления - свои, заявка и требования программы - «Ещё»
+    // открытая вкладка на каждом экране вне `SECTIONS`: оглавления - свои, заявка и требования программы - «Ещё»
     const expected: Record<string, string> = { study: "study", more: "more", application: "home", preparations: "home" };
     for (const [name, entry] of Object.entries(HIDDEN)) {
       await go(entry.url);

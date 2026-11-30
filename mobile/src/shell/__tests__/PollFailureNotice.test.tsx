@@ -55,7 +55,7 @@ describe("карточка «Не удалось обновить уведомл
     expect(mockRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("стоит в потоке раскладки, а не поверх содержимого: без абсолютного положения и сдвигов, во всю ширину под верхней полосой (QA#2, D4)", async () => {
+  it("стоит в потоке раскладки, а не поверх содержимого: без абсолютного положения и сдвигов, во всю ширину у верха кабинета (QA#2, D4)", async () => {
     mockFailed = true;
     await renderNotice();
     const anchor = StyleSheet.flatten(screen.getByTestId("poll-failure-anchor").props.style);

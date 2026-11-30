@@ -1,5 +1,5 @@
 // Оболочка кабинета (`(app)/_layout.tsx`) показывает карточку «Не удалось обновить уведомления», пока последний опрос не удался
-// (веб: PortalNotificationUpdates). Здесь настоящая оболочка и настоящая карточка; вкладки, меню, транспорт заменены пустышками.
+// (веб: PortalNotificationUpdates). Здесь настоящая оболочка и настоящая карточка; вкладки и транспорт заменены пустышками.
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import * as MockReact from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";

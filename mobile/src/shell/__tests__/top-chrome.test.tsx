@@ -1,4 +1,4 @@
-// Расстояние от верха экрана до экранов кабинета: отступ безопасной зоны + верхняя полоса + карточка сбоя опроса (она в потоке).
+// Расстояние от верха экрана до экранов кабинета: отступ безопасной зоны + карточка сбоя опроса (она в потоке).
 import { act, render, screen } from "@testing-library/react-native";
 import { Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";

@@ -8,7 +8,7 @@ import { setStatusBarStyle } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, type LayoutChangeEvent } from "react-native";
 
-import { SHEET_OVERLAP } from "@/features/home/sheet";
+import { HERO_BOTTOM_GAP, HERO_PILL_HEIGHT, SHEET_OVERLAP } from "@/features/home/sheet";
 import { useFocusEffect } from "@/lib/focus";
 import { useCabinetStatusBarOption } from "@/lib/status-bar-option";
 import { useReducedMotion } from "@/ui/motion";
@@ -22,33 +22,45 @@ export function themeBarStyle(scheme: Scheme): BarStyle {
 }
 
 /**
- * Что под значками строки состояния. Верх окна стоит на `scrollY` пунктов от начала списка, значки - на середине строки
- * (`insetTop / 2`); пока это место выше листа (`sheetTop` - низ шапки без захода листа), под значками шапка, и они светлые.
- * Место листа ещё неизвестно (шапка не разложена) - экран открывается у верха, под значками шапка.
+ * Подложка под строкой состояния и цвет значков идут от одного места: верха листа на экране (`sheetTop - scrollY`). Нижнее и самое
+ * заметное в шапке - белая пилюля шага: её верх стоит на `PILL_ABOVE_SHEET` выше верха листа. Когда лист поднялся настолько, что
+ * верх пилюли вошёл в строку состояния (верх листа выше `insetTop + PILL_ABOVE_SHEET` от верха экрана), подложка начинает
+ * проявляться; когда пилюля ушла в строку целиком (верх листа выше `insetTop + HERO_BOTTOM_GAP`), подложка сплошная: часы и значки
+ * не лежат на пилюле, а заголовок первого блока листа (на 16 pt ниже верха листа) приходит уже под сплошную подложку. На середине
+ * проявления (подложка наполовину) значки меняют цвет на цвета темы.
+ */
+const PILL_ABOVE_SHEET = HERO_BOTTOM_GAP + HERO_PILL_HEIGHT;
+
+/** Положение верха листа, при котором подложка ещё прозрачна (`clear`), наполовину (`half`: значки меняют цвет) и уже сплошная (`solid`). */
+function backingStops(insetTop: number): Readonly<{ clear: number; half: number; solid: number }> {
+  const clear = insetTop + PILL_ABOVE_SHEET;
+  const solid = insetTop + HERO_BOTTOM_GAP;
+  return { clear, half: (clear + solid) / 2, solid };
+}
+
+/**
+ * Что под значками строки состояния. Верх окна стоит на `scrollY` пунктов от начала списка; пока верх листа (`sheetTop` - низ
+ * шапки без захода листа) ниже середины проявления подложки, под значками шапка, и они светлые. Место листа ещё неизвестно (шапка
+ * не разложена) - экран открывается у верха, под значками шапка.
  */
 export function heroBarStyle({ scrollY, sheetTop, insetTop, scheme, covered = false }: Readonly<{ scrollY: number; sheetTop: number | null; insetTop: number; scheme: Scheme; covered?: boolean }>): BarStyle {
   // Карточка сверху (`covered`) закрыла и фото: под значками её фон цвета страницы.
   if (covered) return themeBarStyle(scheme);
-  return sheetTop === null || scrollY + insetTop / 2 < sheetTop ? "light" : themeBarStyle(scheme);
+  return sheetTop === null || scrollY + backingStops(insetTop).half < sheetTop ? "light" : themeBarStyle(scheme);
 }
 
-/** За сколько pt до строки состояния верх листа начинает проявлять подложку: фото над ним ещё целое, подложка пока прозрачна. */
-const BACKING_LEAD = 16;
-
 /**
- * Непрозрачность подложки цвета страницы под строкой состояния. Верх листа стоит на `sheetTop - scrollY` от верха экрана. Пока он
- * ниже строки состояния и запаса `BACKING_LEAD`, под значками целое фото и подложки нет (0). Лист идёт вверх, подложка проявляется
- * вместе с ним и становится сплошной (1), когда верх листа на трети высоты строки: заголовок первого блока стоит на 16 pt ниже верха
- * листа и к этому моменту ещё не дошёл до часов. С «Уменьшить движение» (`stepped`) подложка появляется сразу, в тот же миг, когда
- * значки меняют цвет (середина строки). Карточка сверху (`covered`) строку состояния уже закрыла: подложки нет.
+ * Непрозрачность подложки цвета страницы под строкой состояния (QA 30.11.2026, D2): 0, пока верх пилюли ещё ниже строки состояния
+ * (фото во всю ширину, у верха прокрутки подложки нет); растёт вместе с подъёмом листа; 1, когда пилюля целиком под строкой. С
+ * «Уменьшить движение» (`stepped`) подложка появляется сразу, в тот же миг, когда значки меняют цвет. Карточка сверху (`covered`)
+ * строку состояния уже закрыла: подложки нет.
  */
 export function heroBackingOpacity({ scrollY, sheetTop, insetTop, covered = false, stepped = false }: Readonly<{ scrollY: number; sheetTop: number | null; insetTop: number; covered?: boolean; stepped?: boolean }>): number {
   if (covered || sheetTop === null || insetTop <= 0) return 0;
   const edge = sheetTop - scrollY;
-  if (stepped) return edge <= insetTop / 2 ? 1 : 0;
-  const from = insetTop + BACKING_LEAD;
-  const to = insetTop / 3;
-  return Math.min(1, Math.max(0, (from - edge) / (from - to)));
+  const { clear, half, solid } = backingStops(insetTop);
+  if (stepped) return edge <= half ? 1 : 0;
+  return Math.min(1, Math.max(0, (clear - edge) / (clear - solid)));
 }
 
 /**

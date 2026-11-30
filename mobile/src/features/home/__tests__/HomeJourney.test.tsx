@@ -122,14 +122,15 @@ describe("блоки экрана: шапка за полями экрана, п
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("slot-news");
-    // шапка 380 от верха списка: лист заходит на неё на 28 и начинается на 352; значки - на середине строки состояния (47 / 2)
+    // шапка 380 от верха списка: лист заходит на неё на 28 и начинается на 352; значки меняют цвет, когда подложка проявилась наполовину
+    // (верх листа на 47 + 42 = 89 pt от верха экрана: пилюля шага, стоящая на 66 pt выше листа, уже наполовину ушла в строку состояния)
     await fireEvent(screen.getByTestId("home-screen"), "layout", layout(380));
     setStatusBarStyle.mockClear();
     const scrollTop = (y: number) => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } });
     await scrollTop(200);
-    await scrollTop(328); // 328 + 23.5 < 352: под значками ещё шапка
+    await scrollTop(262); // 262 + 89 < 352: подложка ещё не проявилась наполовину, под значками фото
     expect(setStatusBarStyle).not.toHaveBeenCalled();
-    await scrollTop(329);
+    await scrollTop(263);
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
     await scrollTop(700);
     await scrollTop(1400);
@@ -148,9 +149,9 @@ describe("блоки экрана: шапка за полями экрана, п
     await fireEvent(screen.getByTestId("home-screen"), "layout", layout(460));
     setStatusBarStyle.mockClear();
     const scrollTop = (y: number) => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } });
-    await scrollTop(400);
+    await scrollTop(342);
     expect(setStatusBarStyle).not.toHaveBeenCalled();
-    await scrollTop(409); // 460 - 28 - 23.5 = 408.5
+    await scrollTop(343); // 460 - 28 - 89 = 343
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
   });
 });

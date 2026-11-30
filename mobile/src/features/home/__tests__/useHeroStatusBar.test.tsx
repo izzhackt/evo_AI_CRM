@@ -34,13 +34,14 @@ const heroLayout = (height: number, y = 0) => ({ nativeEvent: { layout: { x: 0, 
 beforeEach(() => setStatusBarStyle.mockClear());
 
 describe("что под значками строки состояния", () => {
-  // шапка 380: лист заходит на неё на 28 и начинается на 352; значки - на середине строки состояния 47
+  // шапка 380: лист заходит на неё на 28 и начинается на 352; строка состояния 47; значки меняют цвет, когда подложка проявилась
+  // наполовину: верх листа на 47 + 42 = 89 pt от верха экрана (верх пилюли вошёл в строку на 113, пилюля целиком в ней на 65)
   const at = (scrollY: number, scheme: "light" | "dark" = "light", sheetTop: number | null = 352) => heroBarStyle({ scrollY, sheetTop, insetTop: 47, scheme });
 
-  it("пока середина строки над листом - светлые; лист дошёл до неё - цвета темы", () => {
+  it("пока подложка не проявилась наполовину - светлые; проявилась - цвета темы", () => {
     expect(at(0)).toBe("light");
-    expect(at(328)).toBe("light"); // 328 + 23.5 < 352
-    expect(at(328.5)).toBe("dark"); // ровно на верху листа
+    expect(at(262.9)).toBe("light"); // 262.9 + 89 < 352
+    expect(at(263)).toBe("dark"); // верх листа ровно на 89 pt от верха экрана
     expect(at(1500)).toBe("dark");
   });
 
@@ -70,34 +71,42 @@ describe("что под значками строки состояния", () =>
 });
 
 describe("подложка под строкой состояния: фото целое у верха, при прокрутке лист проявляет подложку (QA 30.11.2026, D2)", () => {
-  // iPhone с островом: строка состояния 62; шапка 380, лист начинается на 352
+  // iPhone с островом: строка состояния 62; шапка 380, лист начинается на 352. Подложка прозрачна, пока верх листа ниже 128 pt от верха
+  // экрана (62 + 66: верх пилюли шага только входит в строку), сплошная с 80 (62 + 18: пилюля целиком в строке), половина - на 104.
   const at = (scrollY: number, extra: Partial<Parameters<typeof heroBackingOpacity>[0]> = {}) => heroBackingOpacity({ scrollY, sheetTop: 352, insetTop: 62, ...extra });
 
-  it("у верха прокрутки, на «резинке» вниз и пока лист ниже строки состояния с запасом - подложки нет (фото во всю ширину)", () => {
-    for (const scrollY of [-80, 0, 100, 200, 273]) expect(at(scrollY)).toBe(0);
+  it("у верха прокрутки, на «резинке» вниз и пока пилюля шага не вошла в строку состояния - подложки нет (фото во всю ширину)", () => {
+    for (const scrollY of [-80, 0, 100, 200, 224]) expect(at(scrollY)).toBe(0);
   });
 
-  it("лист идёт к строке состояния: подложка растёт только вверх и становится сплошной, когда верх листа на трети строки", () => {
-    const steps = [275, 290, 305, 320, 335, 350, 360].map((scrollY) => at(scrollY));
+  it("пилюля уходит в строку состояния: подложка растёт только вверх и становится сплошной, когда пилюля целиком под ней", () => {
+    const steps = [226, 240, 255, 270, 285, 300].map((scrollY) => at(scrollY));
     expect(steps.every((value, index) => index === 0 || value >= steps[index - 1]!)).toBe(true);
     expect(steps[0]).toBeGreaterThan(0);
-    expect(at(352 - 62 / 3)).toBeCloseTo(1, 6);
+    expect(steps[0]).toBeLessThan(0.1);
+    expect(at(352 - 104)).toBeCloseTo(0.5, 6);
+    expect(at(352 - 80)).toBeCloseTo(1, 6);
     expect(at(352)).toBe(1);
     expect(at(1500)).toBe(1);
   });
 
-  it("к моменту, когда заголовок первого блока (на 16 pt ниже верха листа) доходит до часов, подложка уже почти сплошная", () => {
-    // заголовок налезает на часы, когда его верх выше 35 pt от верха экрана, то есть верх листа выше 19 pt
-    expect(at(352 - 19)).toBeGreaterThan(0.9);
-    // и значки меняют цвет (середина строки) уже на плотной подложке
-    expect(at(352 - 31)).toBeGreaterThan(0.75);
+  it("пилюля (белая, на 66 pt выше верха листа) и заголовок первого блока (на 16 pt ниже верха листа) приходят под сплошную подложку, а не на часы", () => {
+    // верх пилюли доходит до часов (строки 20-42), когда верх листа на 108: подложка уже идёт; пилюля целиком в строке с 80: сплошная
+    expect(at(352 - 108)).toBeGreaterThan(0.35);
+    expect(at(352 - 80)).toBeGreaterThan(0.99);
+    // заголовок листа налезает на часы, когда верх листа выше 26 pt: к этому времени подложка сплошная давно
+    expect(at(352 - 26)).toBe(1);
   });
 
-  it("«Уменьшить движение»: ступенька, без промежуточных значений; включается в тот же миг, когда значки меняют цвет", () => {
-    expect(at(352 - 32, { stepped: true })).toBe(0);
-    expect(at(352 - 31, { stepped: true })).toBe(1);
+  it("«Уменьшить движение»: ступенька, без промежуточных значений; включается в тот же миг, когда значки меняют цвет (подложка наполовину)", () => {
+    expect(at(352 - 105, { stepped: true })).toBe(0);
+    expect(at(352 - 104, { stepped: true })).toBe(1);
     expect(at(0, { stepped: true })).toBe(0);
     expect(at(1500, { stepped: true })).toBe(1);
+    // тот же миг, когда значки меняют цвет
+    const icons = (scrollY: number) => heroBarStyle({ scrollY, sheetTop: 352, insetTop: 62, scheme: "light" });
+    expect(icons(352 - 105 - 0.1)).toBe("light");
+    expect(icons(352 - 104)).toBe("dark");
   });
 
   it("нечего подкладывать: шапка не разложена, безопасной зоны нет, сверху карточка", () => {
@@ -153,9 +162,9 @@ describe("useHeroStatusBar", () => {
     const { result } = await renderHook(() => useHeroStatusBar({ scheme: "light", insetTop: 47 }));
     await focus();
     await act(async () => result.current.onHeroLayout(heroLayout(380)));
-    await act(async () => result.current.onScrollY(400));
+    await act(async () => result.current.onScrollY(300));
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
-    await act(async () => result.current.onHeroLayout(heroLayout(480))); // лист теперь на 452: под значками снова шапка
+    await act(async () => result.current.onHeroLayout(heroLayout(480))); // лист теперь на 452: подложка ещё не проявилась, снова шапка
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("light");
   });
 
@@ -192,7 +201,7 @@ describe("useHeroStatusBar: подложка и карточка сверху", 
         await focus();
         await act(async () => result.current.onHeroLayout(heroLayout(380)));
         expect(value(result.current.backing)).toBe(0);
-        await act(async () => result.current.onScrollY(310));
+        await act(async () => result.current.onScrollY(240));
         const partial = value(result.current.backing);
         expect(partial).toBeGreaterThan(0);
         expect(partial).toBeLessThan(1);
@@ -208,9 +217,9 @@ describe("useHeroStatusBar: подложка и карточка сверху", 
     const { result } = await renderHook(() => useHeroStatusBar({ scheme: "light", insetTop: 62 }));
     await focus();
     await act(async () => result.current.onHeroLayout(heroLayout(380)));
-    await act(async () => result.current.onScrollY(310));
+    await act(async () => result.current.onScrollY(240));
     expect(value(result.current.backing)).toBe(0);
-    await act(async () => result.current.onScrollY(322));
+    await act(async () => result.current.onScrollY(250));
     expect(value(result.current.backing)).toBe(1);
   });
 

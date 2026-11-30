@@ -62,7 +62,7 @@ describe("подложка под строкой состояния «Главн
     await layoutHero();
     await scrollTo(200);
     expect(style().opacity).toBe(0);
-    await scrollTo(340);
+    await scrollTo(270);
     expect(style().opacity).toBe(1);
     await scrollTo(900);
     expect(style().opacity).toBe(1);
@@ -77,7 +77,7 @@ describe("подложка под строкой состояния «Главн
       const view = await renderPortal(<HomeScreen />, testApi(transport));
       await screen.findByTestId("hero-photo", { includeHiddenElements: true });
       await layoutHero();
-      await scrollTo(300);
+      await scrollTo(250);
       const partial = style().opacity as number;
       expect(partial).toBeGreaterThan(0);
       expect(partial).toBeLessThan(1);

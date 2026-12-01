@@ -1,19 +1,23 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 
 import { applyReadOutcome } from "@/features/inbox/read-failures";
 import { UpdatesScreen } from "@/features/inbox/UpdatesScreen";
 import { useScreenVisible } from "@/features/inbox/visibility";
 import { notificationReadRequestId } from "@/domain/inbox-model";
 import { NOTIFICATION_ID, NOTIFICATION_ROW } from "@/test-fixtures/rpc-rows";
+import { holdRpc } from "@/test-fixtures/hold-rpc";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
+import { lightTokens } from "@/theme/tokens.generated";
 
 // Стрелка «назад» (`useInboxBack`) читает состояние настоящего навигатора, которого в этом тесте нет: она проверена на настоящем
 // expo-router в `src/__tests__/app-layout-inbox-back.test.tsx` (подмена состояния навигации прежде и скрывала ошибку подписи).
-// Здесь нужна только кнопка, поэтому хук заменён.
-jest.mock("@/features/inbox/useInboxBack", () => ({ useInboxBack: () => ({ label: "Назад", onPress: () => undefined }) }));
+// Здесь нужна только строка «‹ Чаты», поэтому хук заменён: список под лентой (подпись для читалки «Все чаты», видимое слово «Чаты»). Видимое слово
+// «Назад» (вход с колокольчика) проверено там же, на настоящем навигаторе.
+const mockBack = jest.fn();
+jest.mock("@/features/inbox/useInboxBack", () => ({ useInboxBack: () => ({ label: "Все чаты", visibleLabel: "Чаты", onPress: () => mockBack() }) }));
 jest.mock("expo-router", () => ({
   router: { navigate: jest.fn() },
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }),
@@ -27,6 +31,7 @@ const announce = AccessibilityInfo.announceForAccessibility as unknown as jest.M
 const READ_FAILED = "Не удалось подтвердить отметку о прочтении. Повторите попытку.";
 beforeEach(() => {
   navigate.mockClear();
+  mockBack.mockClear();
   announce.mockClear();
   visible.mockReturnValue(true);
 });
@@ -318,5 +323,83 @@ describe("Что нового", () => {
     const { transport } = fakeTransport({ student_portal_notifications_v2: [] });
     await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
     expect(await screen.findByText("Новых уведомлений нет")).toBeTruthy();
+  });
+});
+
+describe("Что нового: новый вид (дизайн-проверка #1634)", () => {
+  const styleOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
+  const READ_CHAT = { ...CHAT_ROW, read_at: "2026-09-07T10:00:00+00:00" };
+
+  it("шапка как у корней: «‹ Чаты» (для читалки «Все чаты») и крупный заголовок 30 pt; стрелки «←» с заголовком 17 pt нет", async () => {
+    const { transport } = fakeTransport({ student_portal_notifications_v2: [NOTIFICATION_ROW] });
+    await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
+    const back = await screen.findByTestId("updates-back");
+    expect(back).toHaveAccessibleName("Все чаты");
+    expect(back.props.accessibilityRole).toBe("button");
+    expect(within(back).getByText("Чаты")).toBeTruthy();
+    expect(styleOf("updates-back").minHeight).toBeGreaterThanOrEqual(44);
+    await fireEvent.press(back);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    const title = screen.getByTestId("title-updates");
+    expect(title.props.accessibilityRole).toBe("header");
+    expect(title).toHaveTextContent("Что нового");
+    expect(StyleSheet.flatten(title.props.style).fontSize).toBe(30);
+  });
+
+  it("шапка стоит и пока лента грузится, и при сбое чтения, и когда уведомлений нет", async () => {
+    const empty = fakeTransport({ student_portal_notifications_v2: [] });
+    const held = holdRpc(empty.transport, "student_portal_notifications_v2");
+    held.hold();
+    const view = await renderPortal(<UpdatesScreen />, testApi(held.transport, { userKey: AUTH }));
+    // лента ещё читается: шапка и скелетон
+    expect(screen.getByTestId("updates-back")).toBeTruthy();
+    expect(screen.getByTestId("title-updates")).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Загрузка" })).toBeTruthy();
+    held.release();
+    expect(await screen.findByText("Новых уведомлений нет")).toBeTruthy();
+    expect(screen.getByTestId("updates-back")).toBeTruthy();
+    expect(screen.getByTestId("title-updates")).toBeTruthy();
+    expect(screen.queryByTestId("updates-mark-all")).toBeNull(); // «Отметить все» бывает только при непрочитанных
+    await view.unmount();
+    const broken = fakeTransport({ student_portal_notifications_v2: failure(null, 503) });
+    await renderPortal(<UpdatesScreen />, testApi(broken.transport, { userKey: AUTH }));
+    expect(await screen.findByTestId("updates-error")).toBeTruthy();
+    expect(screen.getByTestId("updates-back")).toBeTruthy();
+    expect(screen.getByTestId("title-updates")).toBeTruthy();
+  });
+
+  it("карточки без рамки: у непрочитанной точка цвета действия и жирное название, красной рамки нет ни у неё, ни у прочитанной", async () => {
+    const { transport } = fakeTransport({ student_portal_notifications_v2: [NOTIFICATION_ROW, READ_CHAT] });
+    await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
+    await screen.findByTestId(`update-card-${NOTIFICATION_ID}`);
+    for (const id of [NOTIFICATION_ID, READ_CHAT.notification_id]) {
+      const card = styleOf(`update-card-${id}`);
+      expect(card.borderWidth ?? 0).toBe(0);
+      expect(card.borderColor).toBeUndefined();
+      expect(card.backgroundColor).toBe(lightTokens.surface);
+      expect(card.borderRadius).toBe(20);
+    }
+    expect(styleOf(`update-dot-${NOTIFICATION_ID}`).backgroundColor).toBe(lightTokens.accent);
+    expect(screen.queryByTestId(`update-dot-${READ_CHAT.notification_id}`)).toBeNull();
+    // жирное название у непрочитанной и обычное у прочитанной
+    const family = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).fontFamily;
+    expect(family("Паспорт")).not.toBe(family("Новое сообщение от команды EVO"));
+  });
+
+  it("«Отметить все»: одна пилюля без рамки (белая на сером), вторая кнопка с рамкой не рисуется; «Отметить прочитанным» у карточки - серая пилюля без рамки", async () => {
+    const { transport } = fakeTransport({ student_portal_notifications_v2: [NOTIFICATION_ROW, CHAT_ROW], mark_own_student_portal_notification_read_v2: {} });
+    await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
+    const all = await screen.findByTestId("updates-mark-all");
+    expect(screen.getAllByText("Отметить все прочитанными")).toHaveLength(1);
+    expect(all).toHaveAccessibleName("Отметить все прочитанными");
+    const pill = styleOf("updates-mark-all");
+    expect(pill.borderWidth ?? 0).toBe(0);
+    expect(pill.backgroundColor).toBe(lightTokens.surface);
+    expect(pill.borderRadius).toBe(lightTokens.radiusChip);
+    expect(pill.minHeight).toBeGreaterThanOrEqual(44);
+    const one = styleOf(`update-read-${NOTIFICATION_ID}`);
+    expect(one.borderWidth ?? 0).toBe(0);
+    expect(one.backgroundColor).toBe(lightTokens.bg);
+    expect(screen.getAllByText("Отметить прочитанным")).toHaveLength(2);
   });
 });

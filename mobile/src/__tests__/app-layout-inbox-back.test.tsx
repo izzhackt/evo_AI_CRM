@@ -13,7 +13,7 @@
 // кадре). Последний блок - запасная ветка «назад некуда» на настоящем роутере из одних стеков.
 import { router, Stack, useNavigation, useRoute } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import { type ComponentType, type ReactNode, useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -152,6 +152,8 @@ const mount = (url: string, lang: Lang = "ru") => {
 const press = (testID: string) => fireEvent.press(screen.getByTestId(testID));
 const visible = (testID: string) => screen.queryByTestId(testID) !== null;
 const labelOf = (testID: string) => screen.getByTestId(testID).props.accessibilityLabel;
+/** Слово, которое строка «‹ ...» нового вида показывает глазами (подпись для читалки - `labelOf`): «Чаты» под лентой список, иначе «Назад». */
+const wordOf = (testID: string) => within(screen.getByTestId(testID)).getByText(/./).props.children;
 /** Какой экран «Входящих» или «Главной» на виду (по одному на проверку: остальные не показаны). */
 const shown = () => ["route-home", "route-inbox", "updates-screen", "chat-screen", "route-reply"].filter(visible).join(",");
 // Лента «Что нового» снаружи вкладки «Чаты»: колокольчик на «Главной» и «Документах» (новый вид, 30.11.2026, верхней полосы
@@ -181,6 +183,7 @@ describe("лента «Что нового»: подпись стрелки ве
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(framesSince()).toEqual(["Назад"]);
     expect(labelOf("updates-back")).toBe("Назад");
+    expect(wordOf("updates-back")).toBe("Назад"); // не «Чаты»: стрелка вернёт на «Главную», и строка этого не обещает
     await press("updates-back");
     await waitFor(() => expect(shown()).toBe("route-home"));
   });
@@ -192,6 +195,7 @@ describe("лента «Что нового»: подпись стрелки ве
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(framesSince()).toEqual(["Все чаты"]);
     expect(labelOf("updates-back")).toBe("Все чаты");
+    expect(wordOf("updates-back")).toBe("Чаты"); // строка «‹ Чаты» нового вида: название вкладки, куда стрелка ведёт на самом деле
     await press("updates-back");
     await waitFor(() => expect(shown()).toBe("route-inbox"));
   });
@@ -224,6 +228,7 @@ describe("лента «Что нового»: подпись стрелки ве
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(framesSince()).toEqual(["Бардык маектер"]);
     expect(labelOf("updates-back")).toBe("Бардык маектер");
+    expect(wordOf("updates-back")).toBe("Чаттар"); // название вкладки панели на кыргызском (`shell.tabChats`)
   });
 
   it("кыргызский язык, вход с колокольчика: «Артка»", async () => {
@@ -233,6 +238,7 @@ describe("лента «Что нового»: подпись стрелки ве
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(framesSince()).toEqual(["Артка"]);
     expect(labelOf("updates-back")).toBe("Артка");
+    expect(wordOf("updates-back")).toBe("Артка");
   });
 });
 
@@ -276,10 +282,13 @@ describe("подпись стрелки обновляется, пока лен�
     await press("inbox-to-updates");
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(labelOf("updates-back")).toBe("Все чаты");
+    expect(wordOf("updates-back")).toBe("Чаты");
     await act(async () => switchLang!("ky"));
     await waitFor(() => expect(labelOf("updates-back")).toBe("Бардык маектер"));
+    expect(wordOf("updates-back")).toBe("Чаттар");
     await act(async () => switchLang!("ru")); // язык хранится на устройстве (AsyncStorage): не оставляем «ky» следующему тесту
     await waitFor(() => expect(labelOf("updates-back")).toBe("Все чаты"));
+    expect(wordOf("updates-back")).toBe("Чаты");
   });
 
   it("под лентой заменили экран решения на список: подпись была «Назад», стала «Все чаты»", async () => {
@@ -289,8 +298,10 @@ describe("подпись стрелки обновляется, пока лен�
     await act(async () => router.navigate("/messages/updates"));
     await waitFor(() => expect(shown()).toBe("updates-screen"));
     expect(labelOf("updates-back")).toBe("Назад");
+    expect(wordOf("updates-back")).toBe("Назад");
     await act(async () => stackHandle.dispatch({ type: "REPLACE", payload: { name: "index" }, source: stackHandle.routeKey, target: stackHandle.stackKey }));
     await waitFor(() => expect(labelOf("updates-back")).toBe("Все чаты"));
+    expect(wordOf("updates-back")).toBe("Чаты");
   });
 });
 

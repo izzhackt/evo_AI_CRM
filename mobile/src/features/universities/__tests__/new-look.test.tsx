@@ -48,8 +48,17 @@ describe("корень «Университетов»", () => {
     // «Избранное» - строка-переход нового вида с прежним адресом: «Главная», список «Вузы».
     const favorites = screen.getByTestId("catalog-favorites-link");
     expect(favorites).toHaveAccessibleName("Избранное");
+    // цель нажатия не меньше 44 pt (так проверялась прежняя отдельная ссылка «Избранное», её заменила эта строка)
+    expect(StyleSheet.flatten(favorites.props.style).minHeight).toBeGreaterThanOrEqual(44);
     await fireEvent.press(favorites);
     expect(router.navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/home\?list=universities&at=\d+$/));
+  });
+
+  it("на кыргызском строка «Избранное» называется словом из общего словаря", async () => {
+    mockParams.current = { all: "1" };
+    await renderPortal(<UniversitiesScreen />, catalogue(), "ky");
+    await screen.findByTestId("country-MY");
+    expect(screen.getByTestId("catalog-favorites-link")).toHaveAccessibleName("Тандалмалар");
   });
 
   it("глубже входа (открыт из «Все страны»): строки «‹ Ещё» нет, заголовок и «Избранное» на месте", async () => {

@@ -51,11 +51,10 @@ const BLOCK_GAP = 24;
 const FIRST_GAP = 16 - SHEET_OVERLAP;
 
 /**
- * Порядок входа блоков (веб, 18.11.2026): дело, даты, список, новости, CSCA - с шагом `stagger`; по слоту, а не по месту
- * на экране, как в CSS. Задача команды EVO стоит вне колонок и не входит.
+ * Порядок входа блоков (веб, 18.11.2026): дело, даты, список, CSCA - с шагом `stagger`; по слоту, а не по месту на экране,
+ * как в CSS. Задача команды EVO стоит вне колонок и не входит. Блока «Что нового» нет: ту же ленту открывает колокольчик.
  */
-// «Что нового» на «Главной» нет (Айвар 01.12.2026: ту же ленту открывает колокольчик), CSCA входит следом за списком.
-const SLOT_ENTER: Readonly<Record<HomeSlotId, number | null>> = { evo: null, case: 0, dates: 1, list: 2, news: null, csca: 3 };
+const SLOT_ENTER: Readonly<Record<HomeSlotId, number | null>> = { evo: null, case: 0, dates: 1, list: 2, csca: 3 };
 
 /** Что стоит на пилюле шапки: текущий шаг, «Поступление завершено» или, без прогресса, «Все шаги»; пути нет - пилюли нет. */
 function heroStep(journey: Journey): HeroStep | null {
@@ -312,8 +311,6 @@ export function HomeScreen() {
         return assisted ? <CaseCard overview={overview.data ?? null} load={loadOf(overview, m)} now={now} /> : <ApplicationCard application={application.data ?? null} now={now} />;
       case "dates":
         return <DatesCard items={dated} today={homeToday(now)} />;
-      case "news":
-        return null;
       case "csca":
         return cscaCard ? <CscaCard view={cscaCard} /> : null;
       case "list":

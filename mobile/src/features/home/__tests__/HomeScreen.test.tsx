@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(restoreNow);
 
 describe("Главная: assisted", () => {
-  it("порядок блоков под шапкой: задача EVO, дело, «Мой список», даты, новости; CSCA только для Китая", async () => {
+  it("порядок блоков под шапкой: задача EVO, дело, «Мой список», даты; CSCA только для Китая", async () => {
     const { transport } = fakeTransport(assistedHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("slot-dates");

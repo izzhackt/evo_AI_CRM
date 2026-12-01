@@ -3,7 +3,6 @@ import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 
 import {
   HOME_CASE_ROWS,
-  HOME_NEWS_LIMIT,
   applicationSteps,
   caseRows,
   collectHomeDates,
@@ -13,17 +12,16 @@ import {
   homeDueStatus,
   homeParams,
   homeSlots,
-  latestNews,
   overviewRedirectParams,
   showCountryChoice,
 } from "@/domain/home-model";
-import { buildPortalOverview, normalizeStudentPortalNotification } from "@/domain/portal-source";
+import { buildPortalOverview } from "@/domain/portal-source";
 
-import { NOTIFICATION_ROW, OVERVIEW_ROW, PAYMENT_ROW, SLOT_ID } from "@/test-fixtures/rpc-rows";
+import { OVERVIEW_ROW, PAYMENT_ROW, SLOT_ID } from "@/test-fixtures/rpc-rows";
 import { preparationRow, uuidN } from "@/test-fixtures/universities";
 
 describe("порядок блоков Главной (под шапкой пути)", () => {
-  it("assisted со страной: задача, дело, «Мой список» выше дат, новости, CSCA для Китая", () => {
+  it("assisted со страной: задача, дело, «Мой список» выше дат, CSCA для Китая; блока «Что нового» нет", () => {
     expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: true, hasEvoTask: true })).toEqual(["evo", "case", "list", "dates", "csca"]);
     expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: false, hasEvoTask: false })).toEqual(["case", "list", "dates"]);
   });
@@ -46,26 +44,6 @@ describe("параметры ссылок на Главную", () => {
     expect(homeParams({ list: "x", path: "closed" })).toEqual({ listTab: null, openPath: false, stamp: "" });
     expect(homeParams({ list: "programs", at: "1" }).stamp).toBe("1");
     expect(homeParams({})).toEqual({ listTab: null, openPath: false, stamp: "" });
-  });
-});
-
-describe("новости", () => {
-  const make = (index: number, readAt: string | null) =>
-    normalizeStudentPortalNotification({
-      ...NOTIFICATION_ROW,
-      notification_id: `66666666-6666-4666-8666-66666666660${index}`,
-      created_at: `2026-09-0${index}T08:00:00+00:00`,
-      read_at: readAt,
-    });
-  it("три последних по времени, непрочитанные считаются по всем", () => {
-    const all = [make(1, null), make(2, "2026-09-09T08:00:00+00:00"), make(3, null), make(4, null), make(5, null)];
-    const view = latestNews(all);
-    expect(view.items.map((n) => n.createdAt.slice(8, 10))).toEqual(["05", "04", "03"]);
-    expect(view.items).toHaveLength(HOME_NEWS_LIMIT);
-    expect(view.unread).toBe(4);
-  });
-  it("пусто", () => {
-    expect(latestNews([])).toEqual({ items: [], unread: 0 });
   });
 });
 

@@ -9,7 +9,6 @@ import { View } from "react-native";
 import { universitiesEntryCountry } from "@web/lib/portal/university-index";
 
 import { useCountryChoice } from "@/api/queries";
-import { FAVORITES_ROUTE } from "@/features/home/FavoritesLink";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { HubCard, HubTitle, ListRow, SectionHeading } from "@/features/hub/parts";
 import { goStamped } from "@/features/portal/navigation";
@@ -31,6 +30,8 @@ import { NearList } from "./NearList";
 
 /** Длина запроса поиска (веб: `maxLength={100}`). */
 const SEARCH_MAX = 100;
+/** Куда ведёт строка «Избранное»: «Главная», вкладка «Вузы» (метку `at` добавляет `goStamped`: повторная ссылка срабатывает снова). */
+const FAVORITES_ROUTE = "/home?list=universities";
 
 export function UniversitiesScreen() {
   const { t, m, lang } = useLang();

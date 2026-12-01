@@ -38,6 +38,14 @@ describe("Ответ куратора (веб: /portal/notifications/[id])", () 
     expect(calls).toEqual([{ name: "student_portal_help_reply_v1", args: { p_notification_id: HELP_NOTIFICATION_ID }, get: true }]);
   });
 
+  it("прочитав ответ, студент пишет команде отсюда: «Написать EVO» в конце экрана открывает беседу", async () => {
+    const { transport } = fakeTransport({ student_portal_help_reply_v1: helpReplyRow() });
+    await renderPortal(<ReplyScreen notificationId={HELP_NOTIFICATION_ID} />, testApi(transport, { userKey: AUTH }));
+    await screen.findByText("Какие документы нужны для визы");
+    await fireEvent.press(screen.getByTestId("detail-write-evo"));
+    expect(navigate).toHaveBeenCalledWith("/messages/chat");
+  });
+
   it("сбой записи ДРУГОГО уведомления плашки на этом экране не ставит", async () => {
     const { transport } = fakeTransport({ student_portal_help_reply_v1: helpReplyRow() });
     const { client } = await renderPortal(<ReplyScreen notificationId={HELP_NOTIFICATION_ID} />, testApi(transport, { userKey: AUTH }));

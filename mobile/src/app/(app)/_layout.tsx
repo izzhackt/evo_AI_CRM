@@ -1,43 +1,33 @@
-import { router, Tabs, usePathname, type Href } from "expo-router";
-import { useMemo, useState, type ComponentProps } from "react";
+import { Tabs, usePathname } from "expo-router";
+import { useContext, useEffect, useMemo } from "react";
 import { View } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { PortalPoll } from "@/api/PortalPoll";
 import { PortalApiProvider, type PortalApi } from "@/api/PortalApi";
 import { getConfig } from "@/config";
-import { useCscaAccess } from "@/features/learning/csca/useCscaAccess";
 import { EviMemoryProvider } from "@/features/learning/evi/EviMemory";
 import { UniversityIndexWarmup } from "@/features/universities/IndexWarmup";
 import { getSupabase, platformTransport } from "@/lib/supabase";
-import { ChatFab } from "@/shell/ChatFab";
-import { MenuSheet } from "@/shell/MenuSheet";
+import { setCurrentPath } from "@/shell/current-path";
 import { PollFailureNotice } from "@/shell/PollFailureNotice";
-import { SECTIONS, isAllowed, type SectionId } from "@/shell/sections";
+import { SECTIONS, isAllowed } from "@/shell/sections";
 import { TabBar } from "@/shell/TabBar";
-import { TopBar } from "@/shell/TopBar";
+import { useTopNoticeShown } from "@/shell/top-chrome";
+import type { AccessTier } from "@/session/access";
 import { useSession } from "@/session/SessionProvider";
-
-function activeSection(pathname: string): SectionId | null {
-  // Первый сегмент: у вложенных разделов («Университеты») путь длиннее одного имени.
-  const name = pathname.split("/").filter(Boolean)[0] ?? "home";
-  return SECTIONS.find((s) => s.id === name)?.id ?? null;
-}
-
-/** Меню ☰ внутри провайдера: CSCA в нём только у студента с выбором «Китай». */
-function AppMenu(props: Omit<ComponentProps<typeof MenuSheet>, "cscaAvailable">) {
-  return <MenuSheet {...props} cscaAvailable={useCscaAccess().available} />;
-}
+import { useOptionalTheme } from "@/theme/ThemeProvider";
+import { useReducedMotion } from "@/ui/motion";
 
 /**
- * Оболочка кабинета (веб #1412, #1355): плавающая панель на 3 вкладки (Главная, Документы, Входящие;
- * у approved вкладка одна, панель не рисуется), меню ☰ со всеми разделами уровня и «Выйти». Разделы вне уровня
- * закрыты Tabs.Protected, поэтому на них нельзя попасть ни по ссылке, ни из меню. Всё, что кабинет держит в памяти (кэш
- * чтений, разговор с Эви), живёт, пока открыта эта оболочка: выход размонтирует её (`session` пуст), и чужого не остаётся.
+ * Оболочка кабинета (новый вид приложения, 30.11.2026): плавающая панель-капсула на пять вкладок («Главная», «Документы», «Чаты»,
+ * «Учёба», «Ещё»; у approved три), без верхней полосы с ☰ и без кнопки «Написать EVO» - чат стал вкладкой, разделы меню открываются
+ * из «Учёбы» и «Ещё». Сверху только безопасная зона у каждого экрана (кроме «Главной»: её фото уходит под строку состояния). Разделы вне уровня
+ * закрыты Tabs.Protected, поэтому на них нельзя попасть по ссылке. Всё, что кабинет держит в памяти (кэш чтений, разговор с Эви),
+ * живёт, пока открыта эта оболочка: выход размонтирует её (`session` пуст), и чужого не остаётся.
  */
 export default function AppLayout() {
-  const { state, signOut } = useSession();
-  const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { state } = useSession();
   const session = state.kind === "active" ? state.session : null;
   // Транспорт и кэш чтений живут, пока открыт кабинет; после выхода пересоздаются.
   const api = useMemo<PortalApi | null>(
@@ -71,43 +61,69 @@ export default function AppLayout() {
       <EviMemoryProvider>
       <PortalPoll>
       <UniversityIndexWarmup />
-      {/* Колонка кабинета: верхняя полоса, «Не удалось обновить уведомления» (пока последний опрос не удался, веб) и вкладки. Карточка
-          стоит в потоке, а не поверх: экраны ниже сдвигаются, и она не закрывает их верх (QA#2, D4). Полоса вне `header` вкладок:
-          у вкладок свои шапки по одной на раздел, а карточке нужна одна на всех. */}
-      <View style={{ flex: 1 }}>
-        <TopBar onMenu={() => setMenuOpen(true)} />
-        <PollFailureNotice />
-        <View style={{ flex: 1 }}>
-          <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
-            {SECTIONS.map((section) => (
-              <Tabs.Protected key={section.id} guard={isAllowed(section.id, tier)}>
-                <Tabs.Screen name={section.id} options={{ title: section.id }} />
-              </Tabs.Protected>
-            ))}
-            {/* Экраны кабинета вне меню ☰ и вне панели: без объявления вкладка не показывается, а переход на неё уходит на «Главную». */}
-            <Tabs.Screen name="application" options={{ title: "application" }} />
-            <Tabs.Screen name="preparations" options={{ title: "preparations" }} />
-          </Tabs>
-        </View>
-      </View>
-      {/* Одна кнопка к команде EVO с любого экрана кабинета; не рисуется на «Входящих» и в беседе. */}
-      <ChatFab />
+      <CabinetColumn tier={tier} />
       </PortalPoll>
       </EviMemoryProvider>
-      <AppMenu
-        visible={menuOpen}
-        tier={tier}
-        active={activeSection(pathname)}
-        onClose={() => setMenuOpen(false)}
-        onSignOut={() => {
-          setMenuOpen(false);
-          void signOut();
-        }}
-        onSelect={(id) => {
-          setMenuOpen(false);
-          router.navigate(`/${id}` as Href);
-        }}
-      />
     </PortalApiProvider>
+  );
+}
+
+/**
+ * Колонка кабинета: «Не удалось обновить уведомления» (пока последний опрос не удался) и вкладки. Карточка стоит в потоке, а не поверх:
+ * экраны ниже сдвигаются (QA#2, D4).
+ * Безопасная зона сверху - у каждого экрана своя (`sceneStyle`), а не одна полоса над вкладками: у «Главной» её нет (фото под строкой
+ * состояния), и общая полоса меняла высоту в начале смены вкладки - уходящий и приходящий экраны дёргались на высоту строки состояния.
+ * Пока стоит карточка, отступ сверху даёт она, экраны начинаются сразу под ней.
+ * У сцены свой фон - фон страницы (`tokens.bg`): отступ безопасной зоны над содержимым иначе красится серым цветом навигатора по
+ * умолчанию, и в тёмной теме над страницей встаёт светлая полоса (QA 30.11.2026, D1). Тот же фон навигатору даёт его тема
+ * (`theme/NavigationThemeProvider.tsx`): им закрыта и подложка между сценами при смене вкладки.
+ */
+function CabinetColumn({ tier }: { tier: AccessTier }) {
+  const pathname = usePathname();
+  const motionless = useReducedMotion();
+  // Без SafeAreaProvider (тесты раскладки) отступа нет, а не ошибка; без провайдера темы - цвета навигатора по умолчанию.
+  const safeTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const theme = useOptionalTheme();
+  const noticeShown = useTopNoticeShown();
+  // Над белой шапкой беседы полоса строки состояния тоже белая, а не цвета страницы.
+  const chat = pathname === "/messages/chat";
+  // `go()` ставит переходу с «Главной» в раздел метку `from=home` (`shell/sections.ts`): для этого ему нужен путь открытого экрана.
+  useEffect(() => {
+    setCurrentPath(pathname);
+    return () => setCurrentPath(null);
+  }, [pathname]);
+  return (
+    <View style={{ flex: 1 }}>
+      <PollFailureNotice topInset={safeTop} />
+      <View style={{ flex: 1 }}>
+        {/* Смена вкладки - мягкая смена кадров самим навигатором (а не вход страницы `pt-enter-page` веба: экраны на телефоне
+            двигает навигатор, docs/mobile/PLAN.md). При «Уменьшить движение» вкладки меняются сразу.
+            «Назад» Android по-прежнему ведёт на «Главную» (`firstRoute`, и после входа по ссылке тоже); из разделов «Учёбы» и «Ещё» -
+            в их оглавление (`TabBar`, `hubBackTarget`). */}
+        <Tabs
+          tabBar={(props) => <TabBar {...props} />}
+          screenOptions={({ route }) => ({
+            headerShown: false,
+            animation: motionless ? "none" : "fade",
+            sceneStyle: {
+              paddingTop: route.name === "home" || noticeShown ? 0 : safeTop,
+              ...(theme ? { backgroundColor: route.name === "messages" && chat ? theme.tokens.surface : theme.tokens.bg } : null),
+            },
+          })}
+        >
+          {SECTIONS.map((section) => (
+            <Tabs.Protected key={section.id} guard={isAllowed(section.id, tier)}>
+              <Tabs.Screen name={section.id} options={{ title: section.id }} />
+            </Tabs.Protected>
+          ))}
+          {/* Оглавления вкладок «Учёба» и «Ещё»: разделы, что раньше были в меню ☰. */}
+          <Tabs.Screen name="study" options={{ title: "study" }} />
+          <Tabs.Screen name="more" options={{ title: "more" }} />
+          {/* Экраны кабинета вне панели: без объявления вкладка не показывается, а переход на неё уходит на «Главную». */}
+          <Tabs.Screen name="application" options={{ title: "application" }} />
+          <Tabs.Screen name="preparations" options={{ title: "preparations" }} />
+        </Tabs>
+      </View>
+    </View>
   );
 }

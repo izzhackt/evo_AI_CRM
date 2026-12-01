@@ -10,7 +10,7 @@ import { DOCUMENT_SAMPLE_SVG } from "@/features/documents/document-samples.gener
 import { useTheme } from "@/theme/ThemeProvider";
 import { Text } from "@/ui/Text";
 
-const SCHEME_RATIO = 640 / 400;
+export const SCHEME_RATIO = 640 / 400;
 
 /**
  * react-native-svg не раскодирует сущности в тексте (в образце паспорта строка MRZ с `&lt;` рисовалась буквально).
@@ -20,9 +20,14 @@ export function decodeSvgText(xml: string): string {
   return xml.replace(/>([^<]+)</g, (_match, text: string) => `>${text.replaceAll("&lt;", "＜").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&amp;", "&")}<`);
 }
 
-function schemeXml(sampleSrc: string): string | null {
+/**
+ * Рисунок схемы из сборки по адресу образца каталога; нет рисунка - `null`. Миниатюры «Документов» берут его же. Рисунок всегда
+ * украшение (смысл - в подписях и пунктах рядом, а обёртка скрыта от читалки), поэтому `role` и `aria-label` из файла убираются:
+ * SvgXml переводит их в `ariaLabel`, и браузер ругался «Invalid ARIA attribute» (QA 30.11).
+ */
+export function schemeXml(sampleSrc: string): string | null {
   const name = sampleSrc.split("/").pop() ?? "";
-  return Object.hasOwn(DOCUMENT_SAMPLE_SVG, name) ? decodeSvgText(DOCUMENT_SAMPLE_SVG[name]) : null;
+  return Object.hasOwn(DOCUMENT_SAMPLE_SVG, name) ? decodeSvgText(DOCUMENT_SAMPLE_SVG[name]).replace(/\s(?:role|aria-label)="[^"]*"/gu, "") : null;
 }
 
 export function SchemeFigure({ guide, width }: { guide: DocumentGuideView; width: number }) {

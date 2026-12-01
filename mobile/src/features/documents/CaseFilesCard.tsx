@@ -1,6 +1,7 @@
 // «Договор и чеки»: свои файлы дела, только чтение (веб: CaseFilesCard.tsx, миграция 352).
-// Скачивание: bearer-маршрут /api/portal/case-files/{вид}/{id}/download. Нет файлов: блока нет.
-import { FileText } from "lucide-react-native";
+// Скачивание: bearer-маршрут /api/portal/case-files/{вид}/{id}/download. Нет файлов: блока нет. Новый вид (30.11.2026):
+// заголовок группы со счётчиком и строки карточками, как у чек-листа; «Скачать» - круглая кнопка справа.
+import { Download, FileText } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -8,20 +9,19 @@ import { usePortalApi } from "@/api/PortalApi";
 import type { StudentPortalCaseFile } from "@/domain/portal-source";
 import { formatPortalTimestamp } from "@/domain/presentation";
 import { DocumentGuideButton } from "@/features/documents/DocumentGuide";
+import { RoundButton, SectionHead } from "@/features/documents/DocumentsParts";
 import { downloadFile, type DownloadErrorKey } from "@/features/documents/download";
 import type { DocumentsIo } from "@/features/documents/io";
 import { useLang } from "@/i18n/LangProvider";
 import type { MobileStringKey } from "@/i18n";
+import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Button } from "@/ui/Button";
-import { CardHead } from "@/ui/CardParts";
-import { Card } from "@/ui/Screen";
 import { StatusPill } from "@/ui/StatusPill";
 import { Text } from "@/ui/Text";
 
-function CaseFileRow({ file, io, first }: { file: StudentPortalCaseFile; io: DocumentsIo; first: boolean }) {
+function CaseFileRow({ file, io }: { file: StudentPortalCaseFile; io: DocumentsIo }) {
   const { m, t, format } = useLang();
-  const { tokens } = useTheme();
+  const { tokens, scheme } = useTheme();
   const api = usePortalApi();
   const strings = t("admission");
   const [busy, setBusy] = useState(false);
@@ -47,12 +47,12 @@ function CaseFileRow({ file, io, first }: { file: StudentPortalCaseFile; io: Doc
   };
 
   return (
-    <View testID={`case-file-${file.kind}-${file.fileId}`} style={{ flexDirection: "row", gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: tokens.line }}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: tokens.accentSoft, alignItems: "center", justifyContent: "center" }}>
-        <FileText size={18} strokeWidth={1.75} color={tokens.accent} />
+    <View testID={`case-file-${file.kind}-${file.fileId}`} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 11, borderRadius: 18, backgroundColor: tokens.surface, boxShadow: scheme === "light" ? tokens.shadowCard : undefined }}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: tokens.accentSoft, alignItems: "center", justifyContent: "center" }}>
+        <FileText size={20} strokeWidth={1.75} color={tokens.accent} />
       </View>
       <View style={{ flex: 1, gap: 6 }}>
-        <Text variant="body" bold>
+        <Text variant="body" style={{ fontSize: 16, lineHeight: 21, fontFamily: sansFont("semibold") }}>
           {title}
         </Text>
         {/* Статус чека и «Пример» одной строкой под названием (у договора статуса нет). Страны у договора и чека нет, как на вебе. */}
@@ -68,7 +68,7 @@ function CaseFileRow({ file, io, first }: { file: StudentPortalCaseFile; io: Doc
             testID={`guide-${file.kind}-${file.fileId}`}
           />
         </View>
-        <Text variant="caption" tone="text2">
+        <Text variant="secondary" tone="text2" style={{ fontSize: 13.5, lineHeight: 18, fontVariant: ["tabular-nums"] }}>
           {file.originalFilename}
           {added ? ` · ${added}` : ""}
         </Text>
@@ -77,10 +77,8 @@ function CaseFileRow({ file, io, first }: { file: StudentPortalCaseFile; io: Doc
             {error.startsWith("docs.") ? m(error as MobileStringKey) : (strings as Record<string, string>)[error] ?? strings.errorUnavailable}
           </Text>
         ) : null}
-        <View style={{ flexDirection: "row", marginTop: 2 }}>
-          <Button variant="ghost" label={busy ? m("docs.downloading") : strings.downloadButton} accessibilityLabel={format(strings.downloadAria, { name: file.originalFilename })} busy={busy} onPress={() => void open()} testID={`case-file-download-${file.kind}-${file.fileId}`} />
-        </View>
       </View>
+      <RoundButton icon={Download} label={format(strings.downloadAria, { name: file.originalFilename })} busy={busy} onPress={() => void open()} testID={`case-file-download-${file.kind}-${file.fileId}`} />
     </View>
   );
 }
@@ -90,16 +88,14 @@ export function CaseFilesCard({ files, io }: { files: readonly StudentPortalCase
   const strings = t("admission");
   if (files.length === 0) return null;
   return (
-    <Card>
-      <View testID="case-files">
-        <CardHead title={strings.caseFilesTitle} />
-        <Text variant="secondary" tone="text2" style={{ marginTop: 4, marginBottom: 8 }}>
-          {strings.caseFilesLead}
-        </Text>
-        {files.map((file, index) => (
-          <CaseFileRow key={`${file.kind}:${file.fileId}`} file={file} io={io} first={index === 0} />
-        ))}
-      </View>
-    </Card>
+    <View testID="case-files" style={{ gap: 10 }}>
+      <SectionHead title={strings.caseFilesTitle} count={files.length} />
+      <Text variant="secondary" tone="text2" style={{ paddingHorizontal: 4 }}>
+        {strings.caseFilesLead}
+      </Text>
+      {files.map((file) => (
+        <CaseFileRow key={`${file.kind}:${file.fileId}`} file={file} io={io} />
+      ))}
+    </View>
   );
 }

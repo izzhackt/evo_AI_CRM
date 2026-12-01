@@ -253,6 +253,15 @@ describe("модель: «Где учиться в EVO»", () => {
 });
 
 describe("экран «Профессии»", () => {
+  it("корень раздела: строка «‹ Ещё» над заголовком ведёт в «Ещё» (то же место, что «Назад» Android; `shell/sections.ts`)", async () => {
+    const { transport } = fakeTransport(baseHandlers(false));
+    await renderPortal(<ProfessionsScreen />, testApi(transport));
+    const back = await screen.findByTestId("professions-back");
+    expect(back).toHaveAccessibleName("Назад: Ещё");
+    await fireEvent.press(back);
+    expect(router.navigate).toHaveBeenCalledWith("/more");
+  });
+
   it("«Подходят вам»: три карточки с процентом и причиной, справка раскрывается, карточка открывается", async () => {
     const { transport } = fakeTransport(baseHandlers(true));
     await renderPortal(<ProfessionsScreen />, testApi(transport));

@@ -2,6 +2,17 @@
 # Запуск: EVO_E2E_OUT=<каталог> npm run e2e:ios|e2e:android -- .maestro/store/screenshots.yaml, PNG пишутся в
 # <каталог>/<дата>/<имя потока>/takeScreenshot/. Данные локального стенда перед съёмкой приводятся к «живому» виду
 # (имя, названия файлов, переписка, оплата, вузы с фото): см. docs/mobile/STORE_LISTING.md, раздел 9.
+# Версия 2.1.0, новый вид «Живой EVO» (30.11.2026): поток переписан под панель из пяти вкладок («Главная», «Документы», «Чаты»,
+# «Учёба», «Ещё»; `tab-<id>`), меню ☰, верхней полосы и кнопки чата в приложении нет. Куда ведёт каждый кадр:
+#  - «Оплата», «Университеты» и «Профиль» открываются из вкладки «Ещё», CSCA - из вкладки «Учёба» (подпоток `open-section`);
+#  - «Университеты» открываются сразу на странице страны студента, а список шести стран - за ссылкой «Все страны»;
+#  - тема на кадре профиля выбирается в «Настройках» (часть «Данные | Настройки»): кнопок темы на самом экране нет, они лежат
+#    только в окне выбора строки «Тема» (`profile-theme-row`, затем `theme-light`);
+#  - чат снимается последним: открытие беседы отмечает сообщение прочитанным, и число на вкладке «Чаты» во всех остальных
+#    кадрах одно; в беседе панели вкладок нет.
+# Шаги и смещение свайпа у городов взяты из потока, снятого 29.11.2026 на iPhone 17 Pro (6.3", 1206 x 2622) в прежнем виде; для
+# 6.9" (iPhone 17 Pro Max, 1320 x 2868) короткий сдвиг 50%,60% -> 50%,48% у городов не нужен. Поток после переписывания под новую
+# навигацию не запускался (нет симулятора у автора правки): перед съёмкой пройти его целиком и проверить смещения глазами.
 appId: com.evoadmissions.app
 name: Скриншоты для магазинов
 ---
@@ -11,6 +22,14 @@ name: Скриншоты для магазинов
       id: home-hero
     direction: UP
     timeout: 60000
+# Фото столицы приходит позже индекса каталога, а «©» (hero-credit) есть в шапке только с фото: ждём её, затем покой экрана.
+# Без фото столицы на стенде (данные не приведены к «живому» виду) шаг упадёт по времени: для кадров магазина это нужно, шапка без
+# фото в магазин не идёт.
+- extendedWaitUntil:
+    visible:
+      id: hero-credit
+    timeout: 60000
+- waitForAnimationToEnd
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
 - tapOn:
@@ -19,29 +38,13 @@ name: Скриншоты для магазинов
     visible:
       id: title-documents
     timeout: 30000
-# Список приходит после заголовка: ждём первую строку, а не скелетон.
+# Список приходит после заголовка: ждём сам чек-лист (его нет, пока идёт скелетон), а не название документа: оно может стоять ниже экрана.
 - extendedWaitUntil:
-    visible: "Загранпаспорт"
+    visible:
+      id: checklist
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 02-documents
-- tapOn:
-    id: tab-messages
-- extendedWaitUntil:
-    visible:
-      id: inbox-chat
-    timeout: 30000
-- waitForAnimationToEnd
-- tapOn:
-    id: inbox-chat
-- extendedWaitUntil:
-    visible:
-      id: chat-screen
-    timeout: 30000
-- waitForAnimationToEnd
-- takeScreenshot: 03-messages
-- tapOn:
-    id: chat-back
 - runFlow:
     file: ../subflows/open-section.yaml
     env:
@@ -56,16 +59,37 @@ name: Скриншоты для магазинов
     file: ../subflows/open-section.yaml
     env:
       SECTION: universities
+# 2.1.0: «Университеты» открываются сразу на странице страны студента, а список шести стран лежит за ссылкой «Все страны».
 - extendedWaitUntil:
     visible:
-      id: "country-.*"
+      id: all-countries
+    timeout: 30000
+- tapOn:
+    id: all-countries
+- extendedWaitUntil:
+    visible:
+      id: country-CN
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: 05-universities
 - tapOn:
     id: country-CN
+- extendedWaitUntil:
+    visible:
+      id: country-search
+    timeout: 30000
 - waitForAnimationToEnd
-- scroll
+# Карточка Пекина целиком: вкладки «Города | Списком | Карта», поиск и первый город; короткий сдвиг убирает хвост описания страны.
+- scrollUntilVisible:
+    element:
+      id: city-beijing
+    direction: DOWN
+    speed: 30
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,60%
+    end: 50%,48%
+    duration: 1200
 - waitForAnimationToEnd
 - takeScreenshot: 08-universities-china
 - runFlow:
@@ -93,21 +117,29 @@ name: Скриншоты для магазинов
     visible:
       id: profile-screen
     timeout: 20000
-- scrollUntilVisible:
-    element:
-      id: theme-light
-    direction: DOWN
-- scroll
-- waitForAnimationToEnd
+# Кадр про язык и тему: часть «Настройки» («Язык портала», «Тема оформления», «Сменить пароль», политика и поддержка). Светлая тема
+# выбирается в окне строки «Тема»: на самом экране кнопок темы нет (`theme-light` есть только в этом окне).
+- tapOn:
+    id: profile-part-settings
+- tapOn:
+    id: profile-theme-row
 - tapOn:
     id: theme-light
 - waitForAnimationToEnd
-- scrollUntilVisible:
-    element:
-      id: profile-name
-    direction: UP
-- swipe:
-    start: 50%,70%
-    end: 50%,48%
-- waitForAnimationToEnd
 - takeScreenshot: 07-profile
+# Чат последним: открытие беседы отмечает сообщение куратора прочитанным.
+- tapOn:
+    id: tab-messages
+- extendedWaitUntil:
+    visible:
+      id: inbox-chat
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn:
+    id: inbox-chat
+- extendedWaitUntil:
+    visible:
+      id: chat-screen
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 03-messages

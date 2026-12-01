@@ -36,7 +36,7 @@ describe("Главная: задача EVO и анкета (бывшая сво�
     expect(screen.queryByText("Моё поступление")).toBeNull();
     expect(screen.queryByTestId("tile-favorites")).toBeNull();
     expect(await screen.findByText("Вузы 2")).toBeTruthy();
-    expect(await screen.findByText("Мои программы 1")).toBeTruthy();
+    expect(await screen.findByText("Программы 1")).toBeTruthy();
     expect(await screen.findByTestId("evo-title")).toHaveTextContent("Проверить анкету");
     expect(screen.getByText("в работе")).toBeTruthy();
     expect(screen.getByText("Срок: 13.09.2026")).toBeTruthy();
@@ -53,13 +53,13 @@ describe("Главная: задача EVO и анкета (бывшая сво�
     expect(screen.getByText("Анкета отправлена")).toBeTruthy();
     expect(screen.getByText("Менеджер свяжется с вами")).toBeTruthy();
     expect(screen.getAllByTestId(/^application-step-/).map((node) => node.props.testID)).toEqual(["application-step-done", "application-step-done", "application-step-current"]);
-    await screen.findByTestId("journey-fold");
+    await screen.findByTestId("journey-all");
     expect(screen.queryByTestId("evo-title")).toBeNull();
     expect(screen.queryByTestId("chat-fab")).toBeNull();
     const names = calls.map((c) => c.name);
     expect(names).not.toContain("student_portal_overview_v2");
     expect(names).toContain("own_student_application_v1");
-    // без дела прогресса нет: строки текущего шага нет, путь свёрнут до шапки, «Все шаги» стоят рядом со «Сменить страну»
+    // без дела прогресса нет: на пилюле шапки «Все шаги», путь свёрнут до неё
     expect(screen.queryByTestId("journey-now")).toBeNull();
     expect(screen.queryByTestId("journey-body")).toBeNull();
     expect(screen.queryByTestId("meter-current", { includeHiddenElements: true })).toBeNull();
@@ -80,45 +80,44 @@ describe("Главная: задача EVO и анкета (бывшая сво�
     expect(await screen.findByTestId("card-error")).toBeTruthy();
     expect(screen.getByText("Сервис временно недоступен. Повторите позже.")).toBeTruthy();
     expect(await screen.findByText("Вузы 2")).toBeTruthy();
-    expect(screen.getByTestId("journey-fold")).toBeTruthy();
+    expect(screen.getByTestId("journey-all")).toBeTruthy(); // путь на месте, без прогресса
   });
 });
 
 describe("Главная: весь «Путь поступления»", () => {
-  it("assisted: строка текущего шага с кругом, полоса шагов, «Все шаги» в её конце; путь свёрнут до шапки", async () => {
+  it("assisted: белая пилюля шага в шапке - кружок «2 из 7» и название; путь свёрнут до неё", async () => {
     const { transport } = fakeTransport(handlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     const now = await screen.findByTestId("journey-now");
     expect(now.props.accessibilityLabel).toContain("Договор и документы");
     expect(now.props.accessibilityLabel).toContain("Шаг 2 из 7");
-    expect(within(now).getByText("2", { includeHiddenElements: true })).toBeTruthy(); // круг с номером шага
-    // одна полоса на всю страницу (карточки «Путь: страна» с полосой больше нет)
-    expect(screen.getAllByTestId("meter-done", { includeHiddenElements: true })).toHaveLength(1);
-    expect(screen.getAllByTestId("meter-current", { includeHiddenElements: true })).toHaveLength(1);
-    expect(screen.getAllByTestId("meter-upcoming", { includeHiddenElements: true })).toHaveLength(5);
+    expect(within(now).getByText("2 из 7", { includeHiddenElements: true })).toBeTruthy(); // кружок с номером шага
+    expect(within(now).getByText("Договор и документы")).toBeTruthy();
+    // полосы шагов и строки под шапкой в новом виде нет: где студент, говорит пилюля
+    expect(screen.queryByTestId("meter-current", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("journey-now-row")).toBeNull();
     expect(screen.queryByTestId("journey-body")).toBeNull(); // свёрнут
-    expect(screen.getByText("Все шаги")).toBeTruthy();
-    // строка стоит под шапкой с «Сменить страну»
-    expect(screen.getByTestId("journey-now-row")).toBeTruthy();
-    expect(screen.getByTestId("change-country")).toBeTruthy();
+    // пилюля стоит в шапке под строкой «страна · набор»
+    expect(within(screen.getByTestId("home-hero")).getByTestId("journey-now")).toBeTruthy();
+    expect(within(screen.getByTestId("home-hero")).getByTestId("change-country")).toBeTruthy();
   });
 
-  it("дело завершено: «Поступление завершено» без полосы, «Все шаги» в той же строке", async () => {
+  it("дело завершено: на пилюле «Поступление завершено» с галочкой, она раскрывает путь", async () => {
     const { transport } = fakeTransport(handlers("MY", { student_portal_overview_v2: [{ ...OVERVIEW_ROW_EMPTY, operational_stage: "completed" }], student_portal_finance_v2: [] }));
     await renderPortal(<HomeScreen />, testApi(transport));
     const done = await screen.findByTestId("journey-complete");
     expect(within(done).getByText("Поступление завершено")).toBeTruthy();
     expect(screen.queryByTestId("journey-now")).toBeNull();
     expect(screen.queryByTestId("meter-done", { includeHiddenElements: true })).toBeNull(); // у завершённого дела отметок по шагам нет
+    await fireEvent.press(done);
+    expect(await screen.findByTestId("journey-body")).toBeTruthy();
     expect(screen.getAllByTestId("journey-fold")).toHaveLength(1);
-    expect(within(screen.getByTestId("journey-now-row")).getByTestId("journey-fold")).toBeTruthy();
   });
 
-  it("«Все шаги» раскрывает путь; пройденные в одной строке; шаг раскрывается в пункты", async () => {
+  it("пилюля раскрывает путь; пройденные в одной строке; шаг раскрывается в пункты", async () => {
     const { transport } = fakeTransport(handlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("journey-now");
-    await fireEvent.press(screen.getByTestId("journey-fold"));
+    await fireEvent.press(await screen.findByTestId("journey-now"));
     expect(await screen.findByTestId("journey-body")).toBeTruthy();
     expect(screen.getByText("Свернуть")).toBeTruthy();
     expect(screen.getByText("Пройдено")).toBeTruthy();
@@ -126,11 +125,14 @@ describe("Главная: весь «Путь поступления»", () => {
     expect(screen.getByTestId("step-my-2-documents")).toBeTruthy();
     expect(screen.getByTestId("step-my-7-first-weeks")).toBeTruthy();
 
+    // пилюля раскрыла и текущий шаг; свернуть его и раскрыть снова
     const toggle = screen.getByTestId("step-toggle-my-2-documents");
-    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
     expect(toggle.props.accessibilityLabel).toContain("Шаг 2 из 7");
     expect(toggle.props.accessibilityLabel).toContain("Сейчас");
-    await fireEvent.press(toggle);
+    await waitFor(() => expect(screen.getByTestId("step-toggle-my-2-documents").props.accessibilityState).toMatchObject({ expanded: true }));
+    await fireEvent.press(screen.getByTestId("step-toggle-my-2-documents"));
+    await waitFor(() => expect(screen.getByTestId("step-toggle-my-2-documents").props.accessibilityState).toMatchObject({ expanded: false }));
+    await fireEvent.press(screen.getByTestId("step-toggle-my-2-documents"));
     await waitFor(() => expect(screen.getByTestId("step-toggle-my-2-documents").props.accessibilityState).toMatchObject({ expanded: true }));
     const step = screen.getByTestId("step-my-2-documents");
     expect(within(step).getByText("Что входит в шаг")).toBeTruthy();
@@ -142,7 +144,7 @@ describe("Главная: весь «Путь поступления»", () => {
     expect(screen.getByText("Важно знать")).toBeTruthy();
   });
 
-  it("строка «Сейчас» раскрывает путь и текущий шаг", async () => {
+  it("пилюля «Сейчас» раскрывает путь и текущий шаг", async () => {
     const { transport } = fakeTransport(handlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await fireEvent.press(await screen.findByTestId("journey-now"));
@@ -191,11 +193,11 @@ describe("Главная: весь «Путь поступления»", () => {
   it("без дела на сопровождении (план не опубликован) путь без прогресса, свёрнут до шапки", async () => {
     const { transport } = fakeTransport(handlers("MY", { student_portal_overview_v2: [], student_portal_finance_v2: [] }));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("journey-fold");
+    await screen.findByTestId("journey-all");
     await waitFor(() => expect(screen.queryByTestId("journey-now")).toBeNull());
-    // веб (18.11.2026): путь на «Главной» сначала свёрнут у всех, кнопка «Все шаги» стоит в шапке
+    // веб (18.11.2026): путь на «Главной» сначала свёрнут у всех; в новом виде «Все шаги» - пилюля шапки
     expect(screen.queryByTestId("journey-body")).toBeNull();
-    await fireEvent.press(screen.getByTestId("journey-fold"));
+    await fireEvent.press(screen.getByTestId("journey-all"));
     expect(await screen.findByTestId("journey-body")).toBeTruthy();
     expect(screen.getByText("Свернуть")).toBeTruthy();
   });
@@ -273,13 +275,16 @@ describe("Главная: весь «Путь поступления»", () => {
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByText("Выберите страну")).toBeTruthy();
     expect(screen.queryByTestId("journey-fold")).toBeNull();
+    expect(screen.queryByTestId("journey-all")).toBeNull();
   });
 
   it("кыргызский язык: заголовок и подписи шагов", async () => {
     const { transport } = fakeTransport(handlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport), "ky");
     expect(await screen.findByText("Менин тизмем")).toBeTruthy();
-    expect(await screen.findByText("Бардык кадамдар")).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId("journey-now"));
+    expect(await screen.findByText("Жыйноо")).toBeTruthy(); // «Свернуть» карточки пути
+    expect(screen.getByTestId("journey-card-title")).toHaveTextContent("Тапшыруу жолу: Малайзия");
   });
 });
 
@@ -297,7 +302,9 @@ describe("Главная: «Мой список»", () => {
     expect(within(row).getByText("Осень 2027")).toBeTruthy();
     expect(within(row).getByText("Сроки этого набора нужно подтвердить с куратором.")).toBeTruthy();
     expect(within(row).getByText("Университет 1")).toBeTruthy();
-    expect(screen.getByText("Мои программы 1")).toBeTruthy();
+    // вкладки - чипы: выбранная тёмная (цвет текста темы), вторая на поверхности с рамкой
+    expect(screen.getByText("Программы 1")).toBeTruthy();
+    expect(screen.getByTestId("tab-programs").props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it("«Мои программы»: заголовок, ссылка в каталог, пояснение (веб PreparationList)", async () => {
@@ -445,7 +452,7 @@ describe("Главная: переходы из старых ссылок и к�
   it("карточки «Есть вопрос?» на «Главной» нет: вход в чат живёт в плавающей кнопке оболочки", async () => {
     const { transport } = fakeTransport(handlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("journey-now-row");
+    await screen.findByTestId("journey-now");
     expect(screen.queryByText("Есть вопрос?")).toBeNull();
     expect(screen.queryByTestId("write-evo")).toBeNull();
   });

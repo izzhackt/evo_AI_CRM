@@ -2,13 +2,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-
 import { router } from "expo-router";
 import { AccessibilityInfo } from "react-native";
 
-import { InboxScreen } from "@/features/inbox/InboxScreen";
 import { applyReadOutcome } from "@/features/inbox/read-failures";
 import { UpdatesScreen } from "@/features/inbox/UpdatesScreen";
 import { useScreenVisible } from "@/features/inbox/visibility";
 import { notificationReadRequestId } from "@/domain/inbox-model";
-import { MSG_A, chatMessage, chatPage } from "@/test-fixtures/inbox";
-import { helpPageRow } from "@/test-fixtures/program-decisions";
 import { NOTIFICATION_ID, NOTIFICATION_ROW } from "@/test-fixtures/rpc-rows";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
@@ -41,6 +38,17 @@ const PACKAGE_ROW = { ...NOTIFICATION_ROW, notification_id: "66666666-6666-4666-
 const HELP_ROW = { ...NOTIFICATION_ROW, notification_id: "66666666-6666-4666-8666-666666666669", category: "case", event_code: "case_help_answer", subject_label: "Ответ куратора", detail: "Принесите справку", created_at: "2026-09-07T07:00:00+00:00" };
 
 describe("Что нового", () => {
+  it("точка стоит только у непрочитанной карточки; у прочитанной места под неё нет, название у левого края (QA 30.11.2026, D9)", async () => {
+    const read = { ...CHAT_ROW, read_at: "2026-09-07T10:00:00+00:00" };
+    const { transport } = fakeTransport({ student_portal_notifications_v2: [NOTIFICATION_ROW, read] });
+    await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
+    expect(await screen.findByTestId(`update-dot-${NOTIFICATION_ID}`)).toBeTruthy();
+    expect(screen.queryByTestId(`update-dot-${read.notification_id}`)).toBeNull();
+    // название прочитанной - первый вид своей строки, ничего перед ним не стоит
+    const titleRow = screen.getByText("Новое сообщение от команды EVO").parent!;
+    expect(titleRow.children[0]).toBe(screen.getByText("Новое сообщение от команды EVO"));
+  });
+
   it("одно название; непрочитанное нажатием отмечается детерминированным id и ведёт в документы", async () => {
     const { transport, calls } = fakeTransport({ student_portal_notifications_v2: [NOTIFICATION_ROW], mark_own_student_portal_notification_read_v2: { notification_id: NOTIFICATION_ID, is_read: true } });
     const api = testApi(transport, { userKey: AUTH });
@@ -62,9 +70,20 @@ describe("Что нового", () => {
     const { transport, calls } = fakeTransport({ student_portal_notifications_v2: [read] });
     await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
     expect(await screen.findByText("Новое сообщение от команды EVO")).toBeTruthy(); // подпись на языке студента, не русский текст из базы
+    // пояснение зовёт в «Чаты»: «Входящих» и меню ☰ в приложении нет (QA 30.11, C1)
+    expect(screen.getByText("Откройте переписку в «Чатах», чтобы прочитать.")).toBeTruthy();
+    expect(screen.queryByText(/Входящ/)).toBeNull();
+    expect(screen.getByTestId(`update-${read.notification_id}`).props.accessibilityLabel).toContain("Откройте переписку в «Чатах»");
     await fireEvent.press(screen.getByTestId(`update-${read.notification_id}`));
     expect(navigate).toHaveBeenCalledWith("/messages/chat");
     expect(calls.some((c) => c.name === "mark_own_student_portal_notification_read_v2")).toBe(false);
+  });
+
+  it("кыргызский язык: пояснение у сообщения команды зовёт в «Чаттар», а не в «Келген каттар»", async () => {
+    const { transport } = fakeTransport({ student_portal_notifications_v2: [{ ...CHAT_ROW, read_at: "2026-09-07T10:00:00+00:00" }] });
+    await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }), "ky");
+    expect(await screen.findByText("Окуу үчүн «Чаттардагы» кат алышууну ачыңыз.")).toBeTruthy();
+    expect(screen.queryByText(/Келген кат/)).toBeNull();
   });
 
   it("ответ куратора ведёт на свой экран с подписью ссылки, строка не раскрывается на месте", async () => {
@@ -295,30 +314,5 @@ describe("Что нового", () => {
     const { transport } = fakeTransport({ student_portal_notifications_v2: [] });
     await renderPortal(<UpdatesScreen />, testApi(transport, { userKey: AUTH }));
     expect(await screen.findByText("Новых уведомлений нет")).toBeTruthy();
-  });
-});
-
-describe("Входящие: список", () => {
-  it("две беседы: счётчик непрочитанного у «Что нового», последнее сообщение у чата", async () => {
-    const { transport } = fakeTransport({
-      student_portal_notifications_v2: [NOTIFICATION_ROW, CHAT_ROW],
-      portal_case_chat_page_v1: chatPage([chatMessage(MSG_A, "11", false, "Принесите оригинал", "2020-01-01T08:00:00+00:00")]),
-      case_help_workspace_v1: helpPageRow([]),
-    });
-    await renderPortal(<InboxScreen />, testApi(transport, { userKey: AUTH }));
-    expect(await screen.findByText("Принесите оригинал")).toBeTruthy();
-    // время последнего сообщения стоит за любой день, не только за сегодняшний (веб: chatTime), 08:00 UTC = 14:00 в Бишкеке
-    expect(screen.getByText("14:00")).toBeTruthy();
-    // список назван для читалки (веб: InboxList aria-label = listAria)
-    expect(screen.getByLabelText("Переписка и новости")).toBeTruthy();
-    // без прежних обращений блока «Прежние вопросы куратору» нет (веб: CaseHelpPanel возвращает null)
-    expect(screen.queryByTestId("help-foot")).toBeNull();
-    // счётчик читается другим запросом (уведомления), чем последнее сообщение (чат): ждём его отдельно
-    expect(await screen.findByTestId("inbox-updates-badge")).toBeTruthy();
-    expect(await screen.findByText("2")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("inbox-chat"));
-    expect(navigate).toHaveBeenCalledWith("/messages/chat");
-    await fireEvent.press(screen.getByTestId("inbox-updates"));
-    expect(navigate).toHaveBeenCalledWith("/messages/updates");
   });
 });

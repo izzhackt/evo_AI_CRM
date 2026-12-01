@@ -10,36 +10,39 @@ name: Профиль, язык и тема
     visible:
       id: profile-screen
     timeout: 20000
-# Язык: кыргызский и обратно (заголовок карточки меняет язык). Шапка профиля высокая («Выйти» на своей строке, #1591), переключатель
-# языка ниже первого экрана: сначала прокрутка до него (QA#3, N4); так же, как ниже для переключателя темы.
-- scrollUntilVisible:
-    element:
-      id: profile-lang-ky
-    direction: DOWN
-    timeout: 15000
+# «Профиль» в две части (новый вид, 30.11.2026): язык и тема - в «Настройках», строкой; выбор - в окне снизу.
+- tapOn:
+    id: profile-part-settings
+# Язык: кыргызский и обратно (подпись строки меняет язык). Язык меняется после ответа сервера: ждём.
+# Подпись строки читается вместе со значением через точку («Порталдын тили. Кыргызча», «Язык портала. Русский»: `ListRow`,
+# `accessibilityLabel`), поэтому ждём подпись по началу: точный текст «Порталдын тили» её не находит (прогон 30.11.2026).
+- tapOn:
+    id: profile-lang-row
 - tapOn:
     id: profile-lang-ky
-# Язык меняется после ответа сервера: ждём.
 - extendedWaitUntil:
-    visible: "Порталдын тили"
+    visible: "Порталдын тили.*"
     timeout: 15000
+# Окно выбора после нажатия закрывается само, а следующее окно открывается сразу за ним: даём первому уйти (два окна подряд).
+- waitForAnimationToEnd
+- tapOn:
+    id: profile-lang-row
 - tapOn:
     id: profile-lang-ru
-# Язык меняется после ответа сервера: ждём.
 - extendedWaitUntil:
-    visible: "Язык портала"
+    visible: "Язык портала.*"
     timeout: 15000
-# Тема: тёмная, светлая (экран остаётся на месте; состояние сегмента у iOS и Android отдаётся по-разному).
-- scrollUntilVisible:
-    element:
-      id: theme-dark
-    direction: DOWN
-    timeout: 15000
+- waitForAnimationToEnd
+# Тема: тёмная, затем светлая (экран остаётся на месте).
+- tapOn:
+    id: profile-theme-row
 - tapOn:
     id: theme-dark
 - waitForAnimationToEnd
 - assertVisible:
     id: profile-screen
+- tapOn:
+    id: profile-theme-row
 - tapOn:
     id: theme-light
 - waitForAnimationToEnd

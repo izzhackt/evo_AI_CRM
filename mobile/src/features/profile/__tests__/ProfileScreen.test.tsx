@@ -62,6 +62,11 @@ function findNode(node: JsonNode | string | null, testID: string): JsonNode | nu
 }
 const flat = (node: { props: { style?: unknown } }) => Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)) as Record<string, unknown>;
 
+/** «Настройки» - вторая часть «Профиля» (новый вид, 30.11.2026): язык, тема, пароль, конфиденциальность, «Выйти», версия. */
+async function openSettings() {
+  await fireEvent.press(await screen.findByTestId("profile-part-settings"));
+}
+
 let openURL: jest.SpyInstance;
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -77,6 +82,7 @@ describe("ProfileScreen", () => {
     expect(await screen.findByLabelText("Почта: student@example.test")).toBeTruthy();
     expect(screen.getByLabelText("Логин для входа: test.student")).toBeTruthy();
     expect(screen.getByLabelText("Имя: Тест Студентов")).toBeTruthy();
+    await openSettings();
     expect(screen.getByText("Версия 2.0.0")).toBeTruthy();
     // на вебе телефона в профиле нет: поля ввода телефона тоже нет
     expect(screen.queryByLabelText(/телефон/i)).toBeNull();
@@ -99,15 +105,21 @@ describe("ProfileScreen", () => {
   it("язык: сохраняется в БД (set_own_portal_language_v1), интерфейс меняется после ответа", async () => {
     const { transport, calls } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
-    await screen.findByTestId("profile-lang-ky");
-    await fireEvent.press(screen.getByTestId("profile-lang-ky"));
+    await openSettings();
+    // строка «Язык портала» со значением открывает окно выбора; выбор закрывает его
+    expect(screen.getByTestId("profile-lang-row")).toHaveAccessibleName("Язык портала. Русский");
+    await fireEvent.press(screen.getByTestId("profile-lang-row"));
+    await fireEvent.press(await screen.findByTestId("profile-lang-ky"));
     expect(await screen.findByText("Порталдын тили")).toBeTruthy();
+    expect(screen.queryByTestId("profile-lang-sheet")).toBeNull();
     expect(calls.find((c) => c.name === "set_own_portal_language_v1")?.args).toEqual({ p_language: "ky" });
   });
 
   it("язык: сбой записи оставляет прежний язык и показывает строку веба", async () => {
     const { transport } = fakeTransport(handlers({ set_own_portal_language_v1: failure("XX000", 500) }));
     await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    await fireEvent.press(screen.getByTestId("profile-lang-row"));
     await fireEvent.press(await screen.findByTestId("profile-lang-ky"));
     expect(await screen.findByText("Не удалось сохранить язык. Повторите.")).toBeTruthy();
     expect(screen.getByTestId("deletion-start")).toBeTruthy();
@@ -116,6 +128,7 @@ describe("ProfileScreen", () => {
   it("политика и поддержка открываются в браузере, лицензии — экраном со списком", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
     await fireEvent.press(await screen.findByTestId("profile-privacy"));
     expect(openURL).toHaveBeenCalledWith("https://evoadmissions.com/ru/privacy/");
     await fireEvent.press(screen.getByTestId("profile-support"));
@@ -132,15 +145,16 @@ describe("ProfileScreen", () => {
     openURL.mockRejectedValueOnce(new Error("no handler"));
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
     await fireEvent.press(await screen.findByTestId("profile-privacy"));
     expect(await screen.findByText("Не удалось открыть ссылку.")).toBeTruthy();
   });
 
-  it("«Конфиденциальность» (решение владельца 14.11.2026): политика, поддержка, согласие на ИИ и удаление в одной секции, без объяснений", async () => {
+  it("конфиденциальность (решение владельца 14.11.2026): политика, поддержка, согласие на ИИ и удаление в «Настройках», без объяснений", async () => {
     const { transport } = fakeTransport(handlers({ portal_ai_consent_get_v1: { ...CONSENT, status: "granted", policyVersion: "2026-10-25", decidedAt: "2026-11-02T10:00:00+00:00" } }));
     await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
     await screen.findByTestId("ai-consent-revoke");
-    expect(screen.getByText("Конфиденциальность")).toBeTruthy();
     expect(screen.getByText("Политика конфиденциальности")).toBeTruthy();
     expect(screen.getByText("Поддержка EVO")).toBeTruthy();
     expect(screen.getByText("Отозвать согласие на ИИ")).toBeTruthy();
@@ -154,36 +168,74 @@ describe("ProfileScreen", () => {
   it("выход: signOut вызывается; блок согласия на ИИ и удаления на экране", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
     await screen.findByTestId("ai-consent-row");
     await screen.findByTestId("deletion-start");
     await fireEvent.press(screen.getByTestId("sign-out"));
     await waitFor(() => expect(mockSession.signOut).toHaveBeenCalledTimes(1));
   });
 
-  it("«Выйти» одна и стоит наверху, в карточке студента, как на вебе (внизу экрана второй нет)", async () => {
+  it("«Выйти» одна, в «Настройках», а не в шапке с именем; в «Данных» её нет", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
     await screen.findByTestId("profile-hero");
+    expect(screen.queryByTestId("sign-out")).toBeNull();
+    await openSettings();
     expect(screen.getAllByTestId("sign-out")).toHaveLength(1);
-    expect(screen.getAllByText("Выйти")).toHaveLength(1);
-    // кнопка внутри карточки студента
-    const hero = screen.getByTestId("profile-hero");
-    expect(within(hero).getByTestId("sign-out")).toBeTruthy();
+    expect(screen.getByTestId("sign-out")).toHaveAccessibleName("Выйти");
+    expect(within(screen.getByTestId("profile-hero")).queryByTestId("sign-out")).toBeNull();
+  });
+});
+
+describe("две части и «‹ Ещё» (новый вид, 30.11.2026)", () => {
+  it("сначала «Данные»; «Настройки» - отдельная часть; «‹ Ещё» ведёт на вкладку «Ещё»", async () => {
+    const { transport } = fakeTransport(handlers());
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    expect(await screen.findByLabelText("Почта: student@example.test")).toBeTruthy();
+    expect(screen.getByTestId("profile-part-data").props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByTestId("profile-lang-row")).toBeNull();
+    await openSettings();
+    expect(screen.getByTestId("profile-part-settings").props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByLabelText("Почта: student@example.test")).toBeNull();
+    expect(screen.getByTestId("profile-theme-row")).toHaveAccessibleName("Тема оформления. Светлая");
+    await fireEvent.press(screen.getByTestId("profile-back"));
+    expect(router.navigate).toHaveBeenLastCalledWith("/more");
+  });
+
+  it("тема: строка открывает окно, выбор «Тёмная» меняет тему и значение строки", async () => {
+    const { transport } = fakeTransport(handlers());
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    await fireEvent.press(screen.getByTestId("profile-theme-row"));
+    expect(screen.getByTestId("theme-light").props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByTestId("theme-dark"));
+    expect(screen.getByTestId("profile-theme-row")).toHaveAccessibleName("Тема оформления. Тёмная");
+  });
+
+  it("пароль: строка «Сменить пароль» сразу открывает форму, «Свернуть» убирает её", async () => {
+    const { transport } = fakeTransport(handlers());
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    expect(screen.queryByTestId("password-form")).toBeNull();
+    await fireEvent.press(screen.getByTestId("password-open"));
+    expect(screen.getByTestId("password-form")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("password-cancel"));
+    expect(screen.queryByTestId("password-form")).toBeNull();
+    expect(screen.getByTestId("password-open")).toBeTruthy();
   });
 });
 
 describe("карточка студента наверху «Профиля» (G16)", () => {
-  it("инициалы, имя, метки страны и этапа у студента на сопровождении", async () => {
+  it("буква имени, имя, страна и этап одной строкой у студента на сопровождении", async () => {
     const { transport } = fakeTransport(
       handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] }),
     );
     await renderPortal(<ProfileScreen />, testApi(transport));
-    expect(await screen.findByText("Малайзия")).toBeTruthy();
-    expect(screen.getByText("Этап: сбор документов")).toBeTruthy();
+    expect(await screen.findByText("Малайзия · Этап: сбор документов")).toBeTruthy();
     expect(screen.getByTestId("profile-hero-name")).toHaveTextContent("Тест Студентов");
-    // круг с инициалами скрыт от читалки (имя рядом читается целиком): в запросах он виден только с includeHiddenElements
+    // круг с буквой имени (как в «Ещё») скрыт от читалки (имя рядом читается целиком): виден только с includeHiddenElements
     const avatar = screen.getByTestId("profile-avatar", { includeHiddenElements: true });
-    expect(within(avatar).getByText("ТС", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(avatar).getByText("Т", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("у самостоятельного студента метки этапа нет, страна есть, обзор дела не читается", async () => {
@@ -206,8 +258,7 @@ describe("карточка студента наверху «Профиля» (G
       handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] }),
     );
     await renderPortal(<ProfileScreen />, testApi(transport), "ky");
-    expect(await screen.findByText("Малайзия")).toBeTruthy();
-    expect(screen.getByText("Этап: документтерди чогултуу")).toBeTruthy();
+    expect(await screen.findByText("Малайзия · Этап: документтерди чогултуу")).toBeTruthy();
   });
 
   it("«Личные результаты тестов» ведёт на экран тестов", async () => {
@@ -270,10 +321,14 @@ describe("язык (G17)", () => {
   it("ложной фразы о том, что язык сохраняется на всех устройствах, нет ни на RU, ни на KY", async () => {
     const { transport } = fakeTransport(handlers());
     const ru = await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    await fireEvent.press(screen.getByTestId("profile-lang-row"));
     await screen.findByTestId("profile-lang-ky");
     expect(screen.queryByText("Язык сохраняется в вашем аккаунте и на всех устройствах.")).toBeNull();
     await ru.unmount();
     await renderPortal(<ProfileScreen />, testApi(transport), "ky");
+    await openSettings();
+    await fireEvent.press(screen.getByTestId("profile-lang-row"));
     await screen.findByTestId("profile-lang-ky");
     expect(screen.queryByText("Тил аккаунтуңузда жана бардык түзмөктөрдө сакталат.")).toBeNull();
   });
@@ -305,7 +360,7 @@ describe("запись на консультацию в «Профиле» (G14)
     }
   });
 
-  it("карточка «Консультация» стоит между «Моими данными» и «Языком»", async () => {
+  it("карточка «Консультация» - в «Данных» после «Моих данных»; язык - в «Настройках», не здесь", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
     await screen.findByTestId("consult-cta");
@@ -322,74 +377,38 @@ describe("запись на консультацию в «Профиле» (G14)
     (Array.isArray(root) ? root : [root]).forEach(walk);
     const text = texts.join("\n");
     const at = (needle: string) => text.indexOf(needle);
-    expect(at("Мои данные")).toBeGreaterThan(-1);
-    expect(at("Мои данные")).toBeLessThan(at("Задайте вопрос о поступлении"));
-    expect(at("Задайте вопрос о поступлении")).toBeLessThan(at("Язык портала"));
+    expect(at("Тест Студентов")).toBeGreaterThan(-1);
+    expect(at("student@example.test")).toBeLessThan(at("Задайте вопрос о поступлении"));
+    expect(at("Язык портала")).toBe(-1);
   });
 });
 
-// QA#2, D6: «Сопровождаемый» ломалось посреди слова («Сопровождаемы / й») рядом с «Выйти». Раскладку в Jest не померить, поэтому
-// проверяются правила, на которых она держится: у имени своя колонка, кнопка не в её строке, на крупном шрифте имя ужимается. Целого слова
-// ужимание не гарантирует (RN считает вторую строку с посимвольным переносом уместившейся): на 375, 360 и 320 pt при самом крупном
-// шрифте системы это проверяет только устройство (замер запаса - в комментарии к `ProfileHero`).
-describe("карточка студента: у имени своя колонка, «Выйти» не рядом с ним (QA#2, D6)", () => {
+// QA#2, D6: «Сопровождаемый» ломалось посреди слова рядом с «Выйти». В новом виде «Выйти» в «Настройках», рядом с именем только круг
+// с буквой. Раскладку в Jest не померить, поэтому проверяются правила, на которых она держится; на самом крупном шрифте - устройство.
+describe("шапка с именем: у имени своя колонка, кнопок рядом нет (QA#2, D6)", () => {
   const LONG_NAME = "Сопровождаемый";
   const withName = (displayName: string) => handlers({ get_own_portal_profile_v1: { ...PROFILE, displayName } });
 
-  it("«Выйти» отдельной строкой под именем, как на вебе на телефоне, а не справа от него", async () => {
+  it("в шапке только круг и колонка имени; колонка растёт на остаток строки и сжимается", async () => {
     const { transport } = fakeTransport(withName(LONG_NAME));
     await renderPortal(<ProfileScreen />, testApi(transport));
     await screen.findByTestId("profile-hero");
-    const tree = screen.toJSON() as unknown as JsonNode;
-    const hero = findNode(tree, "profile-hero")!;
-    const rows = (hero.children ?? []).filter((child): child is JsonNode => typeof child !== "string");
-    // две строки: круг с именем и метками, затем действия; кнопка только во второй
-    expect(rows.map((row) => row.props?.testID)).toEqual(["profile-hero-main", "profile-hero-actions"]);
-    expect(findNode(rows[0], "sign-out")).toBeNull();
-    expect(findNode(rows[0], "profile-hero-name")).not.toBeNull();
-    expect(findNode(rows[1], "sign-out")).not.toBeNull();
-    // и это та же одна кнопка «Выйти» в карточке студента
-    expect(screen.getAllByTestId("sign-out")).toHaveLength(1);
+    const hero = findNode(screen.toJSON() as unknown as JsonNode, "profile-hero")!;
+    const kids = (hero.children ?? []).filter((child): child is JsonNode => typeof child !== "string");
+    expect(kids).toHaveLength(2);
+    expect(kids[0]?.props?.testID).toBe("profile-avatar");
+    expect(flat(kids[1] as never)).toMatchObject({ flex: 1, minWidth: 0 });
+    expect(findNode(hero, "sign-out")).toBeNull();
   });
 
-  it("у имени своя колонка: растёт на остаток строки и сжимается, ничто рядом её не сужает", async () => {
-    const { transport } = fakeTransport(withName(LONG_NAME));
-    await renderPortal(<ProfileScreen />, testApi(transport));
-    const identity = await screen.findByTestId("profile-hero-identity");
-    expect(flat(identity)).toMatchObject({ flex: 1, minWidth: 0 });
-    // в строке с именем только круг и эта колонка: справа от неё ничего нет
-    const main = findNode(screen.toJSON() as unknown as JsonNode, "profile-hero-main")!;
-    const ids = (main.children ?? []).map((child) => (typeof child === "string" ? child : child.props?.testID));
-    expect(ids).toEqual(["profile-avatar", "profile-hero-identity"]);
-  });
-
-  it("правило для имени: не больше двух рядов, ужимание не мельче 60%, рост шрифта не больше 1,4 раза (смягчение: целое слово держит ширина колонки)", async () => {
+  it("правило для имени: не больше двух рядов, ужимание не мельче 60%, рост шрифта не больше 1,4 раза", async () => {
     const { transport } = fakeTransport(withName(LONG_NAME));
     await renderPortal(<ProfileScreen />, testApi(transport));
     const name = await screen.findByTestId("profile-hero-name");
     expect(name).toHaveTextContent(LONG_NAME);
-    expect(name.props.accessibilityRole).toBe("header");
     expect(name.props.numberOfLines).toBe(2);
     expect(name.props.adjustsFontSizeToFit).toBe(true);
     expect(name.props.minimumFontScale).toBe(0.6);
     expect(name.props.maxFontSizeMultiplier).toBe(1.4);
-  });
-
-  it("метки страны и этапа стоят в той же колонке под именем и переносятся строкой", async () => {
-    const { transport } = fakeTransport({ ...withName(LONG_NAME), student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] });
-    await renderPortal(<ProfileScreen />, testApi(transport));
-    await screen.findByText("Малайзия");
-    const identity = findNode(screen.toJSON() as unknown as JsonNode, "profile-hero-identity")!;
-    const ids = (identity.children ?? []).map((child) => (typeof child === "string" ? child : child.props?.testID));
-    expect(ids).toEqual(["profile-hero-name", "profile-chips"]);
-    expect(flat(screen.getByTestId("profile-chips"))).toMatchObject({ flexDirection: "row", flexWrap: "wrap" });
-  });
-
-  it("строка действий переносится и не растягивает кнопку: она такой ширины, какой нужна подписи", async () => {
-    const { transport } = fakeTransport(withName(LONG_NAME));
-    await renderPortal(<ProfileScreen />, testApi(transport));
-    const actions = await screen.findByTestId("profile-hero-actions");
-    expect(flat(actions)).toMatchObject({ flexDirection: "row", flexWrap: "wrap" });
-    expect(flat(actions).flex).toBeUndefined();
   });
 });

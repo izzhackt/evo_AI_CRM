@@ -15,6 +15,12 @@ jest.mock("expo-crypto", () => ({
 jest.mock("@/lib/focus", () => ({
   useFocusEffect: (effect: () => void | (() => void)) => require("react").useEffect(effect, [effect]),
 }));
+jest.mock("@/lib/status-bar-option", () => ({ useCabinetStatusBarOption: () => () => undefined }));
+// Экран раздела без навигатора: он вход в раздел, открытый из оглавления (строка «‹ Ещё» есть). Настоящий хук читает состояние
+// навигатора и параметры маршрута: его проверяют тесты на настоящем expo-router (`src/__tests__/section-back-routes.test.tsx`).
+jest.mock("@/shell/useSectionEntry", () => ({ useSectionEntry: () => ({ entry: true, from: undefined }) }));
+// Тема навигатора - обёртка корневого макета над настоящим expo-router; тесты с подменённым `expo-router` её не рисуют.
+jest.mock("@/theme/NavigationThemeProvider", () => ({ NavigationThemeProvider: ({ children }: { children: unknown }) => children }));
 
 // Движение в тестах выключено, как при «Уменьшить движение» в системе: тесты проверяют состояние экрана, а не кадры.
 // Тест движения включает его сам: `setReducedMotionForTests(false)`.

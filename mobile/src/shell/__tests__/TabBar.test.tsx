@@ -1,24 +1,39 @@
-import { fireEvent, render, within } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
+import { useEffect, useSyncExternalStore } from "react";
+import { BackHandler, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { PortalApiProvider } from "@/api/PortalApi";
 import { LangProvider } from "@/i18n/LangProvider";
-import { BADGE_MAX_FONT_SCALE } from "@/shell/badge";
 import { TabBar } from "@/shell/TabBar";
-import { reportTabBarHeight, useMeasuredTabBarHeight } from "@/shell/tab-bar-metrics";
 import { TAB_BAR_CLEARANCE, useTabBarClearance } from "@/shell/useTabBarClearance";
 import { ThemeProvider } from "@/theme/ThemeProvider";
-import { PortalApiProvider } from "@/api/PortalApi";
+import { createSignal } from "@/test-fixtures/reactive-signal";
 import { testApi } from "@/test-fixtures/render";
-import { Text } from "react-native";
 
-jest.mock("expo-router", () => ({ usePathname: () => "/home" }));
+let mockPathname = "/home";
+jest.mock("expo-router", () => ({ usePathname: () => mockPathname }));
 let mockUnread: number | null = null;
 jest.mock("@/api/PortalPoll", () => ({ usePortalUnread: () => mockUnread }));
+let mockWindowWidth = 393;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: mockWindowWidth, height: 852, scale: 2, fontScale: 1 }),
+}));
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
-const routes = ["home", "documents", "messages"].map((name) => ({ key: name, name }));
-const props = { state: { index: 0, routes }, navigateToTab: jest.fn() } as unknown as BottomTabBarProps;
+const names = ["home", "documents", "messages", "study", "more", "english", "payments"];
+const routes = names.map((name) => ({ key: `${name}-key`, name }));
+
+function propsAt(current: string, navigateToTab = jest.fn()): BottomTabBarProps {
+  return { state: { index: names.indexOf(current), routes }, navigateToTab, descriptors: {} } as unknown as BottomTabBarProps;
+}
+
+const apis = {
+  approved: testApi(async () => ({ data: null, error: null, status: 200 }), { tier: "approved" }),
+  assisted: testApi(async () => ({ data: null, error: null, status: 200 }), { tier: "assisted" }),
+};
 
 function Clearance() {
   return <Text testID="clearance">{String(useTabBarClearance())}</Text>;
@@ -29,142 +44,248 @@ async function renderWith(tier: "approved" | "assisted", ui: React.ReactElement)
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider>
         <LangProvider initial="ru">
-          <PortalApiProvider api={testApi(async () => ({ data: null, error: null, status: 200 }), { tier })}>{ui}</PortalApiProvider>
+          <PortalApiProvider api={apis[tier]}>{ui}</PortalApiProvider>
         </LangProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );
 }
 
-describe("панель вкладок и нижний запас: одно правило hasTabBar", () => {
-  it("approved: панель не рисуется и запаса под неё нет", async () => {
-    const bar = await renderWith("approved", <TabBar {...props} />);
-    expect(bar.queryByTestId("tab-home")).toBeNull();
-    expect(bar.queryByRole("tablist")).toBeNull();
-    const clearance = await renderWith("approved", <Clearance />);
-    expect(clearance.getByTestId("clearance")).toHaveTextContent("0");
-  });
-  it("assisted: панель есть и запас равен её высоте", async () => {
-    const bar = await renderWith("assisted", <TabBar {...props} />);
-    expect(bar.getByTestId("tab-home")).toBeTruthy();
+beforeEach(() => {
+  mockPathname = "/home";
+  mockUnread = null;
+  mockWindowWidth = 393;
+});
+
+describe("панель-капсула: вкладки по уровню (новый вид, 30.11.2026)", () => {
+  it("assisted: пять вкладок, запас под панель", async () => {
+    const bar = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+    for (const id of ["home", "documents", "messages", "study", "more"]) expect(bar.getByTestId(`tab-${id}`)).toBeTruthy();
     const clearance = await renderWith("assisted", <Clearance />);
     expect(clearance.getByTestId("clearance")).toHaveTextContent(String(TAB_BAR_CLEARANCE));
   });
+
+  it("approved: три вкладки - Главная, Учёба, Ещё; «Документов» и «Чатов» нет, запас под панель тоже есть", async () => {
+    const bar = await renderWith("approved", <TabBar {...propsAt("home")} />);
+    for (const id of ["home", "study", "more"]) expect(bar.getByTestId(`tab-${id}`)).toBeTruthy();
+    expect(bar.queryByTestId("tab-documents")).toBeNull();
+    expect(bar.queryByTestId("tab-messages")).toBeNull();
+    const clearance = await renderWith("approved", <Clearance />);
+    expect(clearance.getByTestId("clearance")).toHaveTextContent(String(TAB_BAR_CLEARANCE));
+  });
+
+  it("в беседе (с командой и с Эви) панели нет", async () => {
+    // Сначала проверка не пуста: на обычном экране панель по этому же ключу находится (прежняя проверка `queryByRole("tablist")` не находила её нигде).
+    const shown = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+    expect(shown.getByTestId("tab-bar")).toBeTruthy();
+    await shown.unmount();
+    for (const path of ["/messages/chat", "/professions/evi"]) {
+      mockPathname = path;
+      const bar = await renderWith("assisted", <TabBar {...propsAt("messages")} />);
+      expect(bar.queryByTestId("tab-bar")).toBeNull();
+      expect(bar.queryByTestId("tab-home")).toBeNull();
+      await bar.unmount();
+    }
+  });
 });
 
-describe("вкладка «Входящие»: число непрочитанного словами и открытая вкладка без плашки", () => {
-  beforeEach(() => {
-    mockUnread = null;
+describe("открытая вкладка: тёмная плашка с подписью, у остальных только значок", () => {
+  it("подпись видна только у открытой вкладки, имя есть у всех", async () => {
+    const bar = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+    expect(bar.getByTestId("tab-home-label")).toHaveTextContent("Главная");
+    for (const id of ["documents", "messages", "study", "more"]) expect(bar.queryByTestId(`tab-${id}-label`)).toBeNull();
+    expect(bar.getByTestId("tab-messages")).toHaveAccessibleName("Чаты");
+    expect(bar.getByTestId("tab-study")).toHaveAccessibleName("Учёба");
+    expect(bar.getByTestId("tab-more")).toHaveAccessibleName("Ещё");
+    expect(bar.getByTestId("tab-home").props.accessibilityState).toMatchObject({ selected: true });
+    expect(bar.getByTestId("tab-icon-home-filled")).toBeTruthy();
   });
 
-  it("с числом: имя вкладки со словами веба, кружок читалке не виден, у больших 99+", async () => {
+  it("подпись открытой вкладки растёт с крупным шрифтом не больше, чем у прежней панели (1.3), а не вдвое", async () => {
+    const bar = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+    expect(bar.getByTestId("tab-home-label").props.maxFontSizeMultiplier).toBe(1.3);
+  });
+
+  it("раздел, открытый с «Главной» (`from=home`), оставляет горящей «Главную», а не «Ещё»", async () => {
+    mockPathname = "/payments";
+    const fromHome = [...routes.slice(0, 6), { key: "payments-key", name: "payments", params: { from: "home" } }];
+    const bar = await renderWith("assisted", <TabBar {...({ state: { index: 6, routes: fromHome }, navigateToTab: jest.fn(), descriptors: {} } as unknown as BottomTabBarProps)} />);
+    expect(bar.getByTestId("tab-home").props.accessibilityState).toMatchObject({ selected: true });
+    expect(bar.getByTestId("tab-more").props.accessibilityState).toMatchObject({ selected: false });
+    expect(bar.getByTestId("tab-home-label")).toHaveTextContent("Главная");
+    // то же место, из оглавления: «Ещё»
+    const fromMore = await renderWith("assisted", <TabBar {...propsAt("payments")} />);
+    expect(fromMore.getByTestId("tab-more").props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it("разделы «Учёбы» и «Ещё» подсвечивают свою вкладку", async () => {
+    mockPathname = "/english";
+    const study = await renderWith("assisted", <TabBar {...propsAt("english")} />);
+    expect(study.getByTestId("tab-study").props.accessibilityState).toMatchObject({ selected: true });
+    expect(study.getByTestId("tab-study-label")).toHaveTextContent("Учёба");
+    mockPathname = "/payments";
+    const more = await renderWith("assisted", <TabBar {...propsAt("payments")} />);
+    expect(more.getByTestId("tab-more").props.accessibilityState).toMatchObject({ selected: true });
+  });
+});
+
+describe("нажатие на вкладку", () => {
+  it("другая вкладка - переход на её экран", async () => {
+    const navigateToTab = jest.fn();
+    const bar = await renderWith("assisted", <TabBar {...propsAt("home", navigateToTab)} />);
+    await fireEvent.press(bar.getByTestId("tab-documents"));
+    expect(navigateToTab).toHaveBeenCalledWith("documents-key");
+  });
+
+  it("из раздела «Учёбы» нажатие на «Учёбу» возвращает к её оглавлению", async () => {
+    mockPathname = "/english";
+    const navigateToTab = jest.fn();
+    const bar = await renderWith("assisted", <TabBar {...propsAt("english", navigateToTab)} />);
+    await fireEvent.press(bar.getByTestId("tab-study"));
+    expect(navigateToTab).toHaveBeenCalledWith("study-key");
+  });
+
+  it("открытая вкладка (не «Чаты») - ничего не происходит", async () => {
+    const navigateToTab = jest.fn();
+    const bar = await renderWith("assisted", <TabBar {...propsAt("home", navigateToTab)} />);
+    await fireEvent.press(bar.getByTestId("tab-home"));
+    expect(navigateToTab).not.toHaveBeenCalled();
+  });
+});
+
+describe("«Чаты»: число новых словами, кружок читалке не виден", () => {
+  it("имя со словами веба, число в имени один раз, в кружке 99+ у больших", async () => {
     mockUnread = 3;
-    const bar = await renderWith("assisted", <TabBar {...props} />);
+    const bar = await renderWith("assisted", <TabBar {...propsAt("home")} />);
     const tab = bar.getByTestId("tab-messages");
-    expect(tab.props.accessibilityLabel).toBe("Входящие, Новых уведомлений: 3");
-    const badge = bar.getByTestId("tab-messages-badge", { includeHiddenElements: true });
-    expect(badge.props.accessibilityElementsHidden).toBe(true);
-    expect(badge).toHaveTextContent("3");
-    mockUnread = 120;
-    const big = await renderWith("assisted", <TabBar {...props} />);
-    expect(big.getByTestId("tab-messages").props.accessibilityLabel).toBe("Входящие, Новых уведомлений: 120");
-    expect(big.getByTestId("tab-messages-badge", { includeHiddenElements: true })).toHaveTextContent("99+");
-  });
-
-  it("число в имени вкладки ровно один раз: цифра кружка в дереве доступности отдельно не читается (QA 22: было «2, 2, Входящие»)", async () => {
-    mockUnread = 2;
-    const bar = await renderWith("assisted", <TabBar {...props} />);
-    const tab = bar.getByTestId("tab-messages");
-    // имя, которое читает читалка: слова и число в одной подписи
-    expect(tab).toHaveAccessibleName("Входящие, Новых уведомлений: 2");
-    expect(String(tab.props.accessibilityLabel).match(/2/g)).toHaveLength(1);
-    // внутри вкладки читалке не остаётся ни одной цифры: кружок скрыт от дерева доступности, иначе число прозвучало бы дважды
+    expect(tab).toHaveAccessibleName("Чаты, Новых уведомлений: 3");
     expect(within(tab).queryAllByText(/\d/)).toHaveLength(0);
     const badge = bar.getByTestId("tab-messages-badge", { includeHiddenElements: true });
     expect(badge.props.accessibilityElementsHidden).toBe(true);
     expect(badge.props.importantForAccessibility).toBe("no-hide-descendants");
-    expect(badge.props.accessibilityLabel).toBeUndefined(); // у кружка нет и своего имени (раньше он звучал голой цифрой)
-  });
-
-  it("то же при большом числе: в имени настоящее число один раз, в кружке 99+ читалке не виден", async () => {
+    expect(badge).toHaveTextContent("3");
     mockUnread = 120;
-    const bar = await renderWith("assisted", <TabBar {...props} />);
-    const tab = bar.getByTestId("tab-messages");
-    expect(tab).toHaveAccessibleName("Входящие, Новых уведомлений: 120");
-    expect(String(tab.props.accessibilityLabel).match(/120/g)).toHaveLength(1);
-    expect(within(tab).queryAllByText(/\d/)).toHaveLength(0);
+    const big = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+    expect(big.getByTestId("tab-messages")).toHaveAccessibleName("Чаты, Новых уведомлений: 120");
+    expect(big.getByTestId("tab-messages-badge", { includeHiddenElements: true })).toHaveTextContent("99+");
   });
 
-  it("без числа: подписи нет, кружка нет; у других вкладок подписи не бывает", async () => {
-    const bar = await renderWith("assisted", <TabBar {...props} />);
-    expect(bar.getByTestId("tab-messages").props.accessibilityLabel).toBeUndefined();
+  it("без новых кружка нет", async () => {
+    const bar = await renderWith("assisted", <TabBar {...propsAt("home")} />);
     expect(bar.queryByTestId("tab-messages-badge", { includeHiddenElements: true })).toBeNull();
-    mockUnread = 5;
-    const withCount = await renderWith("assisted", <TabBar {...props} />);
-    expect(withCount.getByTestId("tab-home").props.accessibilityLabel).toBeUndefined();
-  });
-
-  it("открытая вкладка выделена цветом и весом, а не плашкой (веб, телефон: aria-current без фона)", async () => {
-    const bar = await renderWith("assisted", <TabBar {...props} />);
-    const flat = (node: ReturnType<typeof bar.getByTestId>) => Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean));
-    expect(flat(bar.getByTestId("tab-home")).backgroundColor).toBeUndefined();
-    expect(bar.getByTestId("tab-home").props.accessibilityState).toMatchObject({ selected: true });
-    expect(bar.getByTestId("tab-documents").props.accessibilityState).toMatchObject({ selected: false });
   });
 });
 
-describe("высота панели уходит кнопке «Написать EVO»", () => {
-  afterEach(() => reportTabBarHeight(0));
-  const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 366, height } } });
-  function Height() {
-    return <Text testID="measured">{String(useMeasuredTabBarHeight())}</Text>;
-  }
-
-  it("после раскладки панель сообщает высоту, при размонтировании снимает её", async () => {
-    const view = await renderWith(
-      "assisted",
-      <>
-        <TabBar {...props} />
-        <Height />
-      </>,
-    );
-    expect(view.getByTestId("measured")).toHaveTextContent("0");
-    await fireEvent(view.getByTestId("tab-bar"), "layout", layout(88));
-    expect(view.getByTestId("measured")).toHaveTextContent("88");
-    await view.unmount();
-    // размонтированная панель сняла высоту сама (тест её не трогает): новый читатель видит 0, а не 88
-    const after = await renderWith("assisted", <Height />);
-    expect(after.getByTestId("measured")).toHaveTextContent("0");
-  });
-
-  it("панели нет (approved): ничего не сообщается, измеренная высота 0", async () => {
-    reportTabBarHeight(70); // осталось от прежней панели
-    const view = await renderWith(
-      "approved",
-      <>
-        <TabBar {...props} />
-        <Height />
-      </>,
-    );
-    expect(view.getByTestId("measured")).toHaveTextContent("0");
+describe("узкий телефон (iPhone SE, 320 pt)", () => {
+  it("у открытой вкладки только залитый значок без подписи; имя вкладки остаётся для читалки", async () => {
+    mockWindowWidth = 320;
+    mockPathname = "/documents";
+    const bar = await renderWith("assisted", <TabBar {...propsAt("documents")} />);
+    expect(bar.queryByTestId("tab-documents-label")).toBeNull();
+    expect(bar.getByTestId("tab-icon-documents-filled")).toBeTruthy();
+    expect(bar.getByTestId("tab-documents")).toHaveAccessibleName("Документы");
+    expect(bar.getByTestId("tab-documents").props.accessibilityState).toMatchObject({ selected: true });
   });
 });
 
-describe("кружок «Входящих» при крупном шрифте", () => {
-  beforeEach(() => {
-    mockUnread = 12;
-  });
-  afterEach(() => {
-    mockUnread = null;
+describe("«Назад» Android: обработчик панели подписан один раз", () => {
+  it("перерисовка с новой `navigateToTab` (как у expo-router 58 при каждой смене состояния оболочки) подписку не повторяет; размонтирование её снимает", async () => {
+    const remove = jest.fn();
+    const spy = jest.spyOn(BackHandler, "addEventListener").mockImplementation((() => ({ remove })) as never);
+    try {
+      const view = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+      await act(async () => undefined);
+      expect(spy).toHaveBeenCalledTimes(1);
+      for (let at = 0; at < 3; at += 1) {
+        await view.rerender(
+          <SafeAreaProvider initialMetrics={metrics}>
+            <ThemeProvider>
+              <LangProvider initial="ru">
+                <PortalApiProvider api={apis.assisted}>
+                  <TabBar {...propsAt("more", jest.fn())} />
+                </PortalApiProvider>
+              </LangProvider>
+            </ThemeProvider>
+          </SafeAreaProvider>,
+        );
+        await act(async () => undefined);
+      }
+      expect(spy).toHaveBeenCalledTimes(1);
+      await view.unmount();
+      expect(remove).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
-  it("цифра не обрезается и кружок не раздувается: высота минимальная, а не жёсткая, масштаб числа ограничен", async () => {
-    const bar = await renderWith("assisted", <TabBar {...props} />);
-    const badge = bar.getByTestId("tab-messages-badge", { includeHiddenElements: true });
-    const style = Object.assign({}, ...[badge.props.style].flat(Infinity).filter(Boolean)) as Record<string, unknown>;
-    expect(style.minHeight).toBe(18);
-    expect(style.height).toBeUndefined(); // раньше было height: 18, и цифра при крупном шрифте обрезалась
-    const digits = within(badge).getByText("12", { includeHiddenElements: true });
-    expect(digits.props.maxFontSizeMultiplier).toBe(BADGE_MAX_FONT_SCALE);
+  it("обработчик берёт СВЕЖИЕ `state` и `navigateToTab`: с раздела «Ещё» ведёт в «Ещё» через актуальную функцию, а не через ту, что была при подписке", async () => {
+    let handler: () => boolean = () => false;
+    const spy = jest.spyOn(BackHandler, "addEventListener").mockImplementation(((_event: string, fn: () => boolean) => {
+      handler = fn;
+      return { remove: () => undefined };
+    }) as never);
+    try {
+      const first = jest.fn();
+      const view = await renderWith("assisted", <TabBar {...propsAt("home", first)} />);
+      await act(async () => undefined);
+      expect(handler()).toBe(false); // «Главная»: решает навигатор
+      const second = jest.fn();
+      mockPathname = "/payments";
+      await view.rerender(
+        <SafeAreaProvider initialMetrics={metrics}>
+          <ThemeProvider>
+            <LangProvider initial="ru">
+              <PortalApiProvider api={apis.assisted}>
+                <TabBar {...propsAt("payments", second)} />
+              </PortalApiProvider>
+            </LangProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+      await act(async () => undefined);
+      expect(handler()).toBe(true);
+      expect(second).toHaveBeenCalledWith("more-key");
+      expect(first).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  // Подписка идёт после первой отрисовки, в продолжении промиса (`TabBar.tsx`). Панель, которую убрали раньше, чем оно сработало (выход
+  // из кабинета, смена корневого экрана в том же проходе эффектов), не должна оставить за собой подписчика: он ответил бы `true` на
+  // «Назад» уже без панели (код-ревью 01.12, мутация N31: защиту `cancelled` никто не проверял).
+  it("панель убрана до продолжения промиса: подписчик не остаётся, а при обычной жизни подписывается ровно один раз", async () => {
+    // Панель с родителем, который убирает её в том же проходе эффектов: эффект ребёнка (подписка в очереди) идёт раньше эффекта родителя.
+    const removed = createSignal();
+    function BarGoneAfterMount() {
+      const version = useSyncExternalStore(removed.subscribe, removed.version);
+      useEffect(() => removed.emit(), []);
+      return version > 0 ? null : <TabBar {...propsAt("home")} />;
+    }
+    const flushPromises = async () => {
+      await act(async () => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    const remove = jest.fn();
+    const spy = jest.spyOn(BackHandler, "addEventListener").mockImplementation((() => ({ remove })) as never);
+    try {
+      // контроль: на месте панель подписывается один раз и снимает подписку, когда её убирают
+      const living = await renderWith("assisted", <TabBar {...propsAt("home")} />);
+      await flushPromises();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(remove).not.toHaveBeenCalled();
+      await living.unmount();
+      expect(remove).toHaveBeenCalledTimes(1);
+
+      spy.mockClear();
+      remove.mockClear();
+      const gone = await renderWith("assisted", <BarGoneAfterMount />);
+      expect(gone.queryByTestId("tab-bar")).toBeNull();
+      await flushPromises();
+      expect(spy).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

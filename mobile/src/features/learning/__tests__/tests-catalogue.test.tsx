@@ -30,6 +30,15 @@ const attempt = (id: string, status: "draft" | "completed", extra: Record<string
 });
 
 describe("каталог тестов", () => {
+  it("корень раздела: строка «‹ Учёба» над заголовком ведёт в «Учёбу» (то же место, что «Назад» Android; `shell/sections.ts`)", async () => {
+    const { transport } = fakeTransport({ student_assessments_v1: catalogFixture("english36", {}) });
+    await renderPortal(<TestsScreen />, testApi(transport));
+    const back = await screen.findByTestId("tests-back");
+    expect(back).toHaveAccessibleName("Назад: Учёба");
+    await fireEvent.press(back);
+    expect(router.navigate).toHaveBeenCalledWith("/study");
+  });
+
   it("карточка: состояние, описание, «Можно прерваться…» и кнопки; строки «Заданий: N» нет (сайт её не показывает)", async () => {
     const { transport } = fakeTransport({ student_assessments_v1: catalogFixture("english36", { draft: ATTEMPT_ID, attempts: [attempt(ATTEMPT_ID, "draft")] }) });
     await renderPortal(<TestsScreen />, testApi(transport));

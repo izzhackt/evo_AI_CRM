@@ -189,7 +189,7 @@ describe("уход с теста (G58)", () => {
     expect(mockNav.setOptions.mock.calls).toEqual([[{ gestureEnabled: false }]]);
     // Плашка говорит, почему жест молчит и что будет, если выйти другим путём.
     expect(screen.getByTestId("assessment-error")).toHaveTextContent(/Ответы ещё не сохранены\./);
-    expect(screen.getByTestId("assessment-error")).toHaveTextContent(/через меню или вкладки/);
+    expect(screen.getByTestId("assessment-error")).toHaveTextContent(/через вкладки/);
     expect(screen.getByTestId("assessment-error")).toHaveTextContent(/Свайп назад выключен, пока ответы не сохранены/);
     await fireEvent.press(screen.getByTestId("assessment-retry-save"));
     await waitFor(() => expect(screen.queryByTestId("assessment-error")).toBeNull());

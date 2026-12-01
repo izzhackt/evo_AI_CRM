@@ -1,23 +1,30 @@
-// Рамка экранов решения во «Входящих» (ответ куратора, решение по документу, решение по комплекту): стрелка назад, заголовок
-// и прокрутка. Экраны лежат в стеке «Входящих» (`app/(app)/messages/...`), поэтому «назад» возвращает в ленту «Что нового», а
-// не на другую вкладку. Нижний запас: панель вкладок и кнопка «Написать EVO» (на этих экранах, как в вебе, она есть).
+// Рамка экранов решения в «Чатах» (ответ куратора, решение по документу, решение по комплекту): стрелка назад, заголовок
+// и прокрутка. Экраны лежат в стеке вкладки «Чаты» (`app/(app)/messages/...`), поэтому «назад» возвращает в ленту «Что нового», а
+// не на другую вкладку. Нижний запас - под панель вкладок.
+// В конце экрана - «Написать EVO» в беседу с командой (QA 30.11, C2): прежде это была плавающая кнопка, и с решения студент писал
+// команде оттуда (в вебе она на этих экранах есть). Беседа есть только у клиента с сопровождением, как и у прежней кнопки.
 import { useRouter } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
+import { ArrowLeft, MessageCircle } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useChatFabClearance, useTabBarClearance } from "@/shell/useTabBarClearance";
+import { usePortalApi } from "@/api/PortalApi";
+import { go, WRITE_EVO_ROUTE } from "@/features/portal/navigation";
+import { useLang } from "@/i18n/LangProvider";
+import { useTabBarClearance } from "@/shell/useTabBarClearance";
 import { useTheme } from "@/theme/ThemeProvider";
+import { Button } from "@/ui/Button";
 import { MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
 
 export function DetailFrame({ title, backLabel, children, testID }: { title: string; backLabel: string; children: ReactNode; testID: string }) {
   const { tokens } = useTheme();
+  const { t } = useLang();
+  const { tier } = usePortalApi();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const fabClearance = useChatFabClearance();
   const back = () => (router.canGoBack() ? router.back() : router.navigate("/messages/updates"));
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }} testID={testID}>
@@ -29,8 +36,9 @@ export function DetailFrame({ title, backLabel, children, testID }: { title: str
           {title}
         </Text>
       </View>
-      <ScrollView testID="detail-scroll" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: Math.max(insets.bottom, 16) + clearance + fabClearance }}>
+      <ScrollView testID="detail-scroll" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: Math.max(insets.bottom, 16) + clearance }}>
         {children}
+        {tier === "assisted" ? <Button variant="ghost" icon={MessageCircle} label={t("home").writeAction} onPress={() => go(WRITE_EVO_ROUTE)} testID="detail-write-evo" /> : null}
       </ScrollView>
     </View>
   );

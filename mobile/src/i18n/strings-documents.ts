@@ -22,6 +22,17 @@ export const DOCS_RU = {
   "docs.downloadForbidden": "Этот файл сейчас нельзя скачать. Если он нужен, напишите EVO.",
   "docs.emptyAction": "Написать EVO",
   "docs.progress": "Загружено {percent}%",
+  // Новый вид «Документов» (30.11.2026): группа и подписи кольца, серая строка и имя круглой кнопки строки.
+  "docs.groupMissing": "Не загружено",
+  "docs.legendFix": "Исправить",
+  "docs.uploadedOn": "Загружен {date}",
+  "docs.uploadAria": "Загрузить {name}",
+  "docs.replaceAria": "Заменить {name}",
+  // Правки QA нового вида (30.11.2026): срок документа в серой строке (слова те же, что у срока оплаты) и заголовок способов
+  // в листе загрузки, когда файл уже есть.
+  "docs.dueBy": "До {date}",
+  "docs.overdue": "Просрочено, срок был {date}",
+  "docs.replaceTitle": "Заменить файл",
 } as const;
 
 /** Ключи, которые намеренно пусты, пока не пришёл текст владельца (сейчас таких нет: «Как оплатить» читается с сервера). */
@@ -50,4 +61,12 @@ export const DOCS_KY: Readonly<Record<DocsStringKey, string>> = {
   "docs.downloadForbidden": "Бул файлды азыр жүктөп алууга болбойт. Керек болсо, EVO'го жазыңыз.",
   "docs.emptyAction": "EVO'го жазуу",
   "docs.progress": "Жүктөлдү: {percent}%",
+  "docs.groupMissing": "Жүктөлө элек", // KY: needs native proofreading
+  "docs.legendFix": "Оңдоо", // KY: needs native proofreading
+  "docs.uploadedOn": "Жүктөлдү: {date}", // KY: needs native proofreading
+  "docs.uploadAria": "{name} жүктөө", // KY: needs native proofreading
+  "docs.replaceAria": "{name} алмаштыруу", // KY: needs native proofreading
+  "docs.dueBy": "{date} чейин", // KY: needs native proofreading
+  "docs.overdue": "Мөөнөтү өтүп кетти, мөөнөтү {date} болчу", // KY: needs native proofreading
+  "docs.replaceTitle": "Файлды алмаштыруу", // KY: needs native proofreading
 };

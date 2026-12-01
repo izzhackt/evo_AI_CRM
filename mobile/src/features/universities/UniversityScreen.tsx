@@ -17,6 +17,7 @@ import { go, WRITE_EVO_ROUTE } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
 import { Button } from "@/ui/Button";
 import { CardSkeleton, InlineAlert } from "@/ui/CardParts";
+import { Money } from "@/ui/Money";
 import { Card, Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
@@ -134,17 +135,13 @@ function DetailView({ detail, strings, onRefresh }: { detail: StudentUniversityD
                     </Text>
                   ) : null}
                   <Text variant="secondary">
-                    <Text variant="data">{row.amount}</Text>
+                    <Money>{row.amount}</Money>
                     <Text variant="secondary" tone="text2">
                       {" "}
                       {row.period}
                     </Text>
                   </Text>
-                  {row.usd ? (
-                    <Text variant="secondary" tone="text2">
-                      {row.usd}
-                    </Text>
-                  ) : null}
+                  {row.usd ? <Money tone="text2">{row.usd}</Money> : null}
                 </View>
               ))}
             </View>

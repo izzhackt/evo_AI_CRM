@@ -1,34 +1,35 @@
 // Документы: чек-лист студента, загрузка и скачивание, «Договор и чеки».
-// Образец: src/app/(portal)/portal/documents/page.tsx и DocumentsView.tsx (веб).
-// Целевое устройство по #1361: вход загрузки только в строке документа, пустой список
-// ведёт к чату («Написать EVO»), а не в тупик.
+// Образец: src/app/(portal)/portal/documents/page.tsx и DocumentsView.tsx (веб). Новый вид (вариант B «Живой EVO»,
+// 30.11.2026): крупный заголовок и колокольчик, сводка кольцом, документы группами «Нужно исправить», «На проверке»,
+// «Не загружено», «Принято». Вход загрузки только в строке документа (#1361), пустой список ведёт к чату («Написать EVO»).
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactElement } from "react";
 import { View } from "react-native";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey, useCaseFiles, useDocuments, useRefetchOnFocus } from "@/api/queries";
-import { documentProgress, documentProgressCounts } from "@/domain/documents-model";
 import { CaseFilesCard } from "@/features/documents/CaseFilesCard";
+import { groupCounts, groupDocuments, type ChecklistGroup } from "@/features/documents/checklist-groups";
 import { DocumentRow } from "@/features/documents/DocumentRow";
+import { Panel, SectionHead } from "@/features/documents/DocumentsParts";
+import { DocumentsSummary } from "@/features/documents/DocumentsSummary";
 import { useGuideCountry } from "@/features/documents/guide-country";
 import { nativeDocumentsIo, type DocumentsIo } from "@/features/documents/io";
+import { useHomeNow } from "@/features/home/useHomeNow";
 import { go } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
+import { NotificationBell } from "@/shell/NotificationBell";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
-import { CardHead, CardSkeleton, EmptyBlock, InlineAlert } from "@/ui/CardParts";
-import { Card, Screen } from "@/ui/Screen";
+import { CardSkeleton, EmptyBlock, InlineAlert } from "@/ui/CardParts";
+import { Enter, EnterItem } from "@/ui/motion";
+import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
-function counterColor(kind: string, tokens: ReturnType<typeof useTheme>["tokens"]): string {
-  return kind === "approved" ? tokens.ok : kind === "submitted" ? tokens.text : kind === "correction" ? tokens.warn : tokens.text2;
-}
-
 export function DocumentsScreen({ io = nativeDocumentsIo }: { io?: DocumentsIo }) {
-  const { m, t, format } = useLang();
-  const { tokens } = useTheme();
+  const { m, t } = useLang();
+  const { tokens, scheme } = useTheme();
   const { userKey } = usePortalApi();
   const client = useQueryClient();
   useRefetchOnFocus();
@@ -48,68 +49,68 @@ export function DocumentsScreen({ io = nativeDocumentsIo }: { io?: DocumentsIo }
   }, [client, userKey]);
 
   const list = documents.data;
-  const approved = list ? documentProgress(list).approved : 0;
-  const counts = list ? documentProgressCounts(list, strings) : [];
+  // «Сейчас» по часам сервера для сроков в строках: пересчитывается в полночь по Бишкеку, в час ближайшего срока, при возврате в приложение
+  // и на вкладку (`useHomeNow`), поэтому «Просрочено» появляется, когда срок прошёл, а не когда экран случайно перерисуют.
+  const now = useHomeNow((list ?? []).map((document) => document.deadline));
+  const groupTitle: Readonly<Record<ChecklistGroup, string>> = {
+    fix: strings["docStatus.correction_required"],
+    review: strings["docStatus.submitted"],
+    missing: m("docs.groupMissing"),
+    approved: strings.acceptedLabel,
+  };
+  // Заголовки групп и строки - соседи одного списка с ключами: документ, сменивший группу после загрузки, переезжает, а
+  // не создаётся заново (его загрузка и сообщения не теряются). Первые строки входят по очереди (EnterItem).
+  const checklist: ReactElement[] = [];
+  let order = 0;
+  for (const group of list ? groupDocuments(list) : []) {
+    checklist.push(<SectionHead key={`group-${group.kind}`} title={groupTitle[group.kind]} count={group.items.length} warm={group.kind === "fix"} testID={`group-${group.kind}`} />);
+    for (const document of group.items) {
+      order += 1;
+      checklist.push(
+        <EnterItem key={document.documentSlotId} index={order}>
+          <DocumentRow document={document} io={io} now={now} country={guideCountryOf(document.caseId)} />
+        </EnterItem>,
+      );
+    }
+  }
 
   return (
     <Screen topInset={false} tabBar onRefresh={() => void refresh()} refreshing={refreshing}>
-      <View style={{ gap: 16 }} testID="documents-screen">
-        <View style={{ gap: 4 }}>
-          <Text variant="display" accessibilityRole="header" maxFontSizeMultiplier={1.2} testID="title-documents">
+      <View style={{ gap: 14 }} testID="documents-screen">
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 2 }}>
+          <Text variant="display" accessibilityRole="header" maxFontSizeMultiplier={1.2} testID="title-documents" style={{ flexShrink: 1, fontSize: 34, lineHeight: 40, letterSpacing: -0.85 }}>
             {strings.documentsTitle}
           </Text>
-          <Text variant="secondary" tone="text2">
-            {strings.documentsLead}
-          </Text>
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tokens.surface, alignItems: "center", justifyContent: "center", boxShadow: scheme === "light" ? tokens.shadowCard : undefined }}>
+            <NotificationBell />
+          </View>
         </View>
 
         {list === undefined ? (
           documents.status === "error" ? (
             <InlineAlert message={m(loadErrorKey(documents.error))} retryLabel={m("gate.retry")} onRetry={() => void documents.refetch()} testID="documents-error" />
           ) : (
-            <Card>
+            <Panel>
               <CardSkeleton label={`${strings.checklistHeading}. ${m("state.loading")}`} lines={4} />
-            </Card>
+            </Panel>
           )
         ) : list.length === 0 ? (
-          <Card>
+          <Panel>
             <EmptyBlock
               icon={FileText}
               title={strings.documentsEmptyTitle}
               body={strings.documentsEmptyBody}
               action={<Button variant="ghost" label={m("docs.emptyAction")} onPress={() => go("/messages/chat")} testID="documents-empty-action" />}
             />
-          </Card>
+          </Panel>
         ) : (
           <>
-            <Card>
-              <CardHead title={strings.checklistHeading} />
-              <Text variant="title" testID="checklist-share" accessibilityLabel={`${strings.acceptedLabel} ${format(strings.acceptedShare, { approved: String(approved), total: String(list.length) })}`}>
-                {strings.acceptedLabel} {format(strings.acceptedShare, { approved: String(approved), total: String(list.length) })}
-              </Text>
-              <Text variant="secondary" tone="text2">
-                {strings.uploadHint}
-              </Text>
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", height: 8, borderRadius: 4, overflow: "hidden", backgroundColor: tokens.skeleton }}>
-                {counts.map((item) => (
-                  <View key={item.kind} style={{ flexGrow: item.count, backgroundColor: counterColor(item.kind, tokens) }} />
-                ))}
-              </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 2 }}>
-                {counts.map((item) => (
-                  <Text key={item.kind} variant="caption" tone="text2">
-                    {item.label}: <Text variant="caption" bold>{item.count}</Text>
-                  </Text>
-                ))}
-              </View>
-            </Card>
-            <Card>
-              <View testID="checklist">
-                {list.map((document, index) => (
-                  <DocumentRow key={document.documentSlotId} document={document} io={io} country={guideCountryOf(document.caseId)} first={index === 0} />
-                ))}
-              </View>
-            </Card>
+            <Enter index={0}>
+              <DocumentsSummary counts={groupCounts(list)} total={list.length} />
+            </Enter>
+            <View style={{ gap: 10 }} testID="checklist">
+              {checklist}
+            </View>
           </>
         )}
 

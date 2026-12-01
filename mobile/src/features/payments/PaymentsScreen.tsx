@@ -17,6 +17,7 @@ import { nativePaymentsIo, type PaymentsIo } from "@/features/payments/io";
 import { PaymentTable, type AttachedProofs } from "@/features/payments/PaymentRow";
 import { ServiceBlock } from "@/features/payments/ServiceBlock";
 import { SlotButton } from "@/features/payments/SlotButton";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { go } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -57,9 +58,12 @@ export function PaymentsScreen({ io = nativePaymentsIo }: { io?: PaymentsIo }) {
   return (
     <Screen topInset={false} tabBar onRefresh={() => void refresh()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="payments-screen">
-        <Text variant="display" accessibilityRole="header" maxFontSizeMultiplier={1.2} testID="title-payments">
-          {strings.paymentsTitle}
-        </Text>
+        <View>
+          <SectionBackRow section="payments" />
+          <Text variant="display" accessibilityRole="header" maxFontSizeMultiplier={1.2} testID="title-payments">
+            {strings.paymentsTitle}
+          </Text>
+        </View>
 
         {data === undefined || page === null ? (
           center.status === "error" ? (

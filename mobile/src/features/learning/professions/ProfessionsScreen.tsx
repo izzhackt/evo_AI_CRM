@@ -12,6 +12,7 @@ import { ORVIS_SCALE_IDS, type OrvisScaleId, type ProfessionCardSummary } from "
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { useEviEntry } from "@/features/learning/evi/hooks";
 import { useOpenEvi } from "@/features/learning/evi/navigation";
 import { readProfessionCards } from "@/features/learning/professions/api";
@@ -24,6 +25,7 @@ import { usePullRefresh } from "@/features/universities/use-pull-refresh";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { CardSkeleton, InlineAlert, MIN_TARGET } from "@/ui/CardParts";
+import { EnterItem } from "@/ui/motion";
 import { Card, Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
@@ -63,9 +65,12 @@ export function ProfessionsScreen() {
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="professions-screen">
-        <Text variant="display" accessibilityRole="header" testID="title-professions">
-          {p.title}
-        </Text>
+        <View>
+          <SectionBackRow section="professions" />
+          <Text variant="display" accessibilityRole="header" testID="title-professions">
+            {p.title}
+          </Text>
+        </View>
         {entry.shown ? <EviHero strings={p} onOpen={openEvi} /> : <TestHero strings={p} state={testState} onOpen={openTest} />}
 
         {matches.length > 0 ? (
@@ -90,9 +95,10 @@ export function ProfessionsScreen() {
                 {p.matchesHelp}
               </Text>
             ) : null}
-            {matches.map(({ card, percent, reasons }) => (
+            {/* Совпадения входят по очереди, как группы ниже (веб `.pt-prof-grid.pt-prof-matches`). */}
+            {matches.map(({ card, percent, reasons }, index) => (
+              <EnterItem key={card.cardId} index={index}>
               <Pressable
-                key={card.cardId}
                 accessibilityRole="button"
                 accessibilityLabel={`${title(card)}. ${format(p.matchPercent, { percent: String(percent) })}`}
                 onPress={() => open(card)}
@@ -112,6 +118,7 @@ export function ProfessionsScreen() {
                   </Text>
                 </View>
               </Pressable>
+              </EnterItem>
             ))}
           </View>
         ) : null}
@@ -157,11 +164,12 @@ export function ProfessionsScreen() {
                   {countLabel(group.cards.length)}
                 </Text>
               </View>
-              {group.cards.map((card) => {
+              {/* Карточки профессий входят по очереди (веб `.pt-prof-grid > :nth-child(-n + 6)`). */}
+              {group.cards.map((card, index) => {
                 const summary = lang === "ky" ? card.summaryKy : card.summaryRu;
                 return (
+                  <EnterItem key={card.cardId} index={index}>
                   <Pressable
-                    key={card.cardId}
                     accessibilityRole="button"
                     accessibilityLabel={title(card)}
                     onPress={() => open(card)}
@@ -185,6 +193,7 @@ export function ProfessionsScreen() {
                       </View>
                     </View>
                   </Pressable>
+                  </EnterItem>
                 );
               })}
             </View>

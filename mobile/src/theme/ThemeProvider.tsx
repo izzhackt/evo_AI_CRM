@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useColorScheme } from "react-native";
 
 import { hydrateFromStorage } from "@/lib/storage-hydration";
-import { darkTokens, lightTokens, menuTokens } from "@/theme/tokens.generated";
+import { darkTokens, lightTokens } from "@/theme/tokens.generated";
 
 export type ThemeChoice = "light" | "dark" | "system";
 export type Scheme = "light" | "dark";
@@ -23,9 +23,6 @@ export function resolveScheme(choice: ThemeChoice, system: Scheme | null | undef
 }
 
 export const tokensFor = (scheme: Scheme): Tokens => (scheme === "dark" ? darkTokens : lightTokens) as Tokens;
-/** Тёмная колонка меню ☰ одинакова в обеих темах (portal.css, `.pt-nav-menu`). */
-export type MenuTokens = Tokens & { railGroup: string };
-export const menuTokensFor = (scheme: Scheme): MenuTokens => ({ ...tokensFor(scheme), ...menuTokens }) as MenuTokens;
 
 type ThemeContextValue = Readonly<{
   choice: ThemeChoice;
@@ -77,6 +74,11 @@ export function ThemeProvider({ children, initial = DEFAULT_THEME_CHOICE }: { ch
     [choice, setChoice, scheme, hydrated],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+/** Тема, если провайдер есть (оболочка кабинета рисуется и в тестах раскладки без него). */
+export function useOptionalTheme(): ThemeContextValue | null {
+  return useContext(ThemeContext);
 }
 
 export function useTheme(): ThemeContextValue {

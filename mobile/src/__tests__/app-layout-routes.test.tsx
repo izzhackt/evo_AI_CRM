@@ -1,16 +1,17 @@
 // Оболочка кабинета (`(app)/_layout.tsx`) на НАСТОЯЩЕМ expo-router. В `Tabs` показываются только объявленные экраны: маршрут без
 // `Tabs.Screen` ничего не рисует и отправляет на «Главную» (и переход `router.navigate`, и ссылка снаружи). Поэтому каждый файл
-// в `app/(app)`, который не раздел меню ☰ (`SECTIONS`), обязан быть объявлен в оболочке. Тест читает папку и падает, когда
-// появляется новый экран без объявления и без проверки здесь. Остальное (сессия, транспорт, опрос, меню, кнопка чата) подменено.
+// в `app/(app)`, который не раздел из `SECTIONS`, обязан быть объявлен в оболочке. Тест читает папку и падает, когда
+// появляется новый экран без объявления и без проверки здесь. Остальное (сессия, транспорт, опрос) подменено.
 //
-// Новый экран `(app)/<имя>` вне меню: добавить `<Tabs.Screen name="<имя>" options={{ title: "<имя>" }} />` в оболочку и запись в
+// Новый экран `(app)/<имя>` вне `SECTIONS`: добавить `<Tabs.Screen name="<имя>" options={{ title: "<имя>" }} />` в оболочку и запись в
 // `HIDDEN` ниже (пример пути и файлы маршрута).
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { type ComponentType, type ReactNode } from "react";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import AppLayout from "@/app/(app)/_layout";
@@ -22,6 +23,7 @@ import { LangProvider } from "@/i18n/LangProvider";
 import type { RpcTransport } from "@/lib/rpc";
 import { SECTIONS } from "@/shell/sections";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { darkTokens, lightTokens } from "@/theme/tokens.generated";
 import { initializeReceipt, starterReadiness, uninitializedReadiness } from "@/test-fixtures/preparations";
 import { failure, fakeTransport, preparationRow, uuidN } from "@/test-fixtures/universities";
 
@@ -40,8 +42,6 @@ jest.mock("@/api/PortalPoll", () => ({
 }));
 jest.mock("@/features/universities/IndexWarmup", () => ({ UniversityIndexWarmup: () => null }));
 jest.mock("@/features/learning/csca/useCscaAccess", () => ({ useCscaAccess: () => ({ available: false }) }));
-jest.mock("@/shell/ChatFab", () => ({ ChatFab: () => null }));
-jest.mock("@/shell/MenuSheet", () => ({ MenuSheet: () => null }));
 
 const PROGRAM_A = uuidN(1, "bbbbbbbb");
 const PROGRAM_B = uuidN(2, "bbbbbbbb");
@@ -70,8 +70,11 @@ const marker = (name: string) => function Marker() {
   return <Text testID={`route-${name}`}>{name}</Text>;
 };
 
-/** Экраны кабинета вне меню ☰: путь для проверки и файлы маршрута (у `preparations` свой стек, он настоящий). */
+/** Экраны кабинета вне `SECTIONS`: путь для проверки и файлы маршрута (у `preparations` свой стек, он настоящий). */
 const HIDDEN: Record<string, { url: string; files: Record<string, ComponentType> }> = {
+  // Оглавления вкладок «Учёба» и «Ещё» (новый вид, 30.11.2026): не разделы из `SECTIONS`, а свои экраны панели.
+  study: { url: "/study", files: { "(app)/study": marker("study") } },
+  more: { url: "/more", files: { "(app)/more": marker("more") } },
   application: { url: "/application", files: { "(app)/application": marker("application") } },
   preparations: {
     url: `/preparations/${PROGRAM_A}`,
@@ -111,11 +114,11 @@ beforeEach(() => {
 });
 
 describe("каждый экран кабинета объявлен в оболочке", () => {
-  it("папка `(app)`: всё, что не раздел меню, перечислено здесь и проверяется (новый экран без объявления не пройдёт)", () => {
+  it("папка `(app)`: всё, что не раздел из `SECTIONS`, перечислено здесь и проверяется (новый экран без объявления не пройдёт)", () => {
     // Список «нет в проверке» должен быть пуст: такой экран нужно объявить вкладкой в оболочке и добавить в `HIDDEN`.
     expect({ нет_в_проверке: hiddenNames.filter((name) => !(name in HIDDEN)) }).toEqual({ нет_в_проверке: [] });
     expect({ нет_файла: Object.keys(HIDDEN).filter((name) => !hiddenNames.includes(name)) }).toEqual({ нет_файла: [] });
-    // и наоборот: у каждого раздела меню есть файл маршрута
+    // и наоборот: у каждого раздела из `SECTIONS` есть файл маршрута
     expect({ нет_файла_раздела: sectionIds.filter((id) => !routeNames.includes(id)) }).toEqual({ нет_файла_раздела: [] });
   });
 
@@ -129,7 +132,7 @@ describe("каждый экран кабинета объявлен в обол�
     expect(view.getSearchParams()).toMatchObject({ list: "programs" });
   });
 
-  it("разделы меню и скрытые экраны открываются переходом, остаются на своём пути и рисуют свой экран", async () => {
+  it("разделы кабинета и скрытые экраны открываются переходом, остаются на своём пути и рисуют свой экран", async () => {
     const view = await mount("/home");
     const targets = [...sectionIds.map((id) => ({ name: id, url: `/${id}` })), ...Object.entries(HIDDEN).map(([name, entry]) => ({ name, url: entry.url }))];
     for (const target of targets) {
@@ -163,15 +166,17 @@ describe("каждый экран кабинета объявлен в обол�
     expect(screen.queryByTestId(`route-${name}`)).toBeTruthy();
   });
 
-  it("панель вкладок рисует три вкладки и ничего для скрытых экранов; на скрытом экране панель цела", async () => {
+  it("панель-капсула: пять вкладок; на экранах вне панели она цела, а «Учёба» и «Ещё» горят на своих оглавлениях", async () => {
     await mount("/home");
-    for (const id of ["home", "documents", "messages"]) expect(screen.getByTestId(`tab-${id}`)).toBeTruthy();
+    for (const id of ["home", "documents", "messages", "study", "more"]) expect(screen.getByTestId(`tab-${id}`)).toBeTruthy();
+    // открытая вкладка на каждом экране вне `SECTIONS`: оглавления - свои, заявка и требования программы - «Ещё»
+    const expected: Record<string, string> = { study: "study", more: "more", application: "home", preparations: "home" };
     for (const [name, entry] of Object.entries(HIDDEN)) {
       await go(entry.url);
-      expect(screen.queryByTestId(`tab-${name}`)).toBeNull();
       expect(screen.getByTestId("tab-home")).toBeTruthy();
-      // ни одна из трёх вкладок не выглядит выбранной на скрытом экране
-      for (const id of ["home", "documents", "messages"]) expect(screen.getByTestId(`tab-${id}`).props.accessibilityState).toMatchObject({ selected: false });
+      for (const id of ["home", "documents", "messages", "study", "more"]) {
+        expect({ name, id, selected: screen.getByTestId(`tab-${id}`).props.accessibilityState.selected }).toEqual({ name, id, selected: id === expected[name] });
+      }
     }
   });
 });
@@ -281,5 +286,33 @@ describe("«Требования программы» в оболочке: ст�
     await go(`/preparations/${PROGRAM_B}`);
     expect(await screen.findByTestId("prep-title")).toBeTruthy();
     expect(screen.queryByTestId("prep-error")).toBeNull();
+  });
+});
+
+describe("фон сцены вкладок (QA 30.11.2026, D1): над содержимым нет серой полосы навигатора", () => {
+  type Json = { props?: { style?: unknown }; children?: (Json | string)[] | null };
+  /** Сцены вкладок: у каждой есть отступ безопасной зоны сверху (в этом тесте он 0: expo-router ставит свою зону без вырезов) и свой фон. */
+  function scenes(): Record<string, unknown>[] {
+    const found: Record<string, unknown>[] = [];
+    const walk = (node: Json | string | null | undefined) => {
+      if (!node || typeof node === "string") return;
+      const style = StyleSheet.flatten(node.props?.style as never) as Record<string, unknown> | undefined;
+      if (style && style.paddingTop !== undefined && style.flex === 1) found.push(style);
+      for (const child of node.children ?? []) walk(child);
+    };
+    const tree = screen.toJSON();
+    for (const root of Array.isArray(tree) ? tree : [tree]) walk(root as Json | null);
+    return found;
+  }
+
+  it.each([
+    ["light", lightTokens],
+    ["dark", darkTokens],
+  ] as const)("%s: у сцены вкладки фон страницы своей темы (а не `rgb(242, 242, 242)` навигатора по умолчанию)", async (choice, tokens) => {
+    await AsyncStorage.setItem("evo.theme", choice);
+    await mount("/more");
+    await waitFor(() => expect(scenes().length).toBeGreaterThan(0));
+    await waitFor(() => expect(scenes().every((style) => style.backgroundColor === tokens.bg)).toBe(true));
+    await AsyncStorage.removeItem("evo.theme");
   });
 });

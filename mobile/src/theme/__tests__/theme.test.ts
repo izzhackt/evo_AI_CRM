@@ -1,4 +1,4 @@
-import { menuTokensFor, resolveScheme, tokensFor } from "@/theme/ThemeProvider";
+import { resolveScheme, tokensFor } from "@/theme/ThemeProvider";
 import { darkTokens, lightTokens } from "@/theme/tokens.generated";
 
 describe("тема", () => {
@@ -14,10 +14,5 @@ describe("тема", () => {
     expect(darkTokens.bg).toBe("#141311");
     expect(darkTokens.accent).toBe("#ff4a57");
     expect(tokensFor("dark").surface).toBe("#1e1c19");
-  });
-  it("меню ☰ одинаково тёмное в обеих темах", () => {
-    expect(menuTokensFor("light").surface).toBe("#17181c");
-    expect(menuTokensFor("dark").surface).toBe("#17181c");
-    expect(menuTokensFor("light").railGroup).toBe("#8d919b");
   });
 });

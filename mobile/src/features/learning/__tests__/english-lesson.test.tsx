@@ -8,7 +8,7 @@ import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet } from "react-nat
 
 import { EnglishLessonScreen } from "@/features/learning/english/EnglishLessonScreen";
 import { announceSignOut } from "@/session/sign-out-signal";
-import { CHAT_FAB_CLEARANCE, TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
+import { TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
 import { lightTokens } from "@/theme/tokens.generated";
 import { ATTEMPT_ID, MODULE_ID, NEW_ATTEMPT_ID, attemptEntry, attemptFixture, exerciseId, lessonId, lessonView, saveResult } from "@/test-fixtures/english";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -102,6 +102,13 @@ describe("«Перед началом» (G54)", () => {
   it("фото темы: 132 pt на телефоне, 180 на широком экране (как `.pt-lesson-hero`)", async () => {
     await open();
     expect(flat(screen.getByTestId("lesson-hero", hidden)).height).toBe(132);
+  });
+
+  it("фото темы вписано в рамку явными 100% по ширине и высоте (ревью #1633, S6): с одним `absoluteFill` изображение React Native рисовалось натуральным размером от левого верха и показывало размытый кусок", async () => {
+    await open();
+    const photo = screen.getByTestId("lesson-hero-photo", hidden);
+    expect(flat(photo)).toMatchObject({ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" });
+    expect(photo.props.resizeMode).toBe("cover");
   });
 
   it("широкий экран (планшет): фото 180 pt", async () => {
@@ -492,19 +499,19 @@ describe("итог урока (G55)", () => {
 });
 
 describe("нижний запас страницы урока", () => {
-  it("как у `Screen`: безопасная зона плюс плавающая панель вкладок плюс место под «Написать EVO» (раньше 32, и последняя кнопка пряталась под панелью)", async () => {
+  it("как у `Screen`: безопасная зона плюс плавающая панель вкладок (раньше 32, и последняя кнопка пряталась под панелью)", async () => {
     await open();
     const content = screen.getByTestId("english-lesson-screen-scroll").props.contentContainerStyle as { paddingBottom: number };
-    // В тестовом окружении нижняя безопасная зона 34 pt, уровень assisted: панель и кнопка чата есть.
-    expect(content.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE + CHAT_FAB_CLEARANCE);
+    // В тестовом окружении нижняя безопасная зона 34 pt, уровень assisted: панель есть, кнопка чата стоит в её ряду и запаса не просит.
+    expect(content.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE);
     expect(content.paddingBottom).toBeGreaterThan(TAB_BAR_CLEARANCE);
   });
 
-  it("у клиента без панели вкладок (approved) запаса под неё нет", async () => {
+  it("у approved тоже панель-капсула (Главная, Учёба, Ещё): запас под неё есть", async () => {
     const fake = fakeTransport({ [READ]: lessonView(SPEC), [START]: attemptFixture(1) });
     await renderPortal(<EnglishLessonScreen lessonId={lessonId(1)} />, testApi(fake.transport, { tier: "approved" }));
     await screen.findByTestId("english-lesson-title");
     const content = screen.getByTestId("english-lesson-screen-scroll").props.contentContainerStyle as { paddingBottom: number };
-    expect(content.paddingBottom).toBe(34);
+    expect(content.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE); // у approved теперь тоже капсула вкладок (новый вид, 30.11.2026)
   });
 });

@@ -1,5 +1,5 @@
 // Оболочка кабинета (`(app)/_layout.tsx`) держит память разговора с Эви и уносит её с собой при выходе (веб #1530: разговор
-// живёт, пока открыт кабинет). Здесь настоящая оболочка; всё, что к памяти не относится (вкладки, опрос, меню, транспорт),
+// живёт, пока открыт кабинет). Здесь настоящая оболочка; всё, что к памяти не относится (вкладки, опрос, транспорт),
 // заменено пустышками.
 import { render } from "@testing-library/react-native";
 import * as MockReact from "react";
@@ -34,11 +34,8 @@ jest.mock("@/lib/supabase", () => ({ getSupabase: () => ({}), platformTransport:
 jest.mock("@/api/PortalPoll", () => ({ PortalPoll: ({ children }: { children: unknown }) => children }));
 jest.mock("@/features/universities/IndexWarmup", () => ({ UniversityIndexWarmup: () => null }));
 jest.mock("@/features/learning/csca/useCscaAccess", () => ({ useCscaAccess: () => ({ available: false }) }));
-jest.mock("@/shell/ChatFab", () => ({ ChatFab: () => null }));
-jest.mock("@/shell/MenuSheet", () => ({ MenuSheet: () => null }));
 jest.mock("@/shell/PollFailureNotice", () => ({ PollFailureNotice: () => null }));
 jest.mock("@/shell/TabBar", () => ({ TabBar: () => null }));
-jest.mock("@/shell/TopBar", () => ({ TopBar: () => null }));
 
 const active = (authUserId: string) => ({
   kind: "active",

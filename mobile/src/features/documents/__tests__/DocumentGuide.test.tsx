@@ -79,10 +79,10 @@ describe("Пример: подбор по названию пункта (общ�
 });
 
 describe("Пример: кнопка в «Документах»", () => {
-  it("вместо значка «!» - подпись «Пример», доступное имя «Пример: {название}»; у своего пункта куратора кнопки нет, его инструкция остаётся", async () => {
+  it("новый вид: кнопка «Пример» - миниатюра образца в строке, доступное имя «Пример: {название}»; у своего пункта куратора кнопки нет, его инструкция остаётся", async () => {
     await renderDocs([DOCUMENT_ROW_EMPTY, OWN]);
     const button = await screen.findByTestId(`guide-${S_PASSPORT}-open`);
-    expect(button).toHaveTextContent("Пример");
+    expect(within(button).getByTestId(`thumb-${S_PASSPORT}`, { includeHiddenElements: true })).toBeTruthy();
     expect(button.props.accessibilityLabel).toBe("Пример: Загранпаспорт");
     expect(button.props.accessibilityRole).toBe("button");
     expect(screen.queryByTestId(`guide-${S_OWN}-open`)).toBeNull();
@@ -91,20 +91,18 @@ describe("Пример: кнопка в «Документах»", () => {
     expect(screen.queryByLabelText(/Что это за документ/)).toBeNull();
   });
 
-  it("кыргызский: «Үлгү» и «Үлгү: {название}»", async () => {
+  it("кыргызский: «Үлгү: {название}»", async () => {
     await renderDocs([row(S_HSK, "Сертификат HSK")], {}, [], "ky");
     const button = await screen.findByTestId(`guide-${S_HSK}-open`);
-    expect(button).toHaveTextContent("Үлгү");
     expect(button.props.accessibilityLabel).toBe("Үлгү: Сертификат HSK");
   });
 
-  it("статус и «Пример» стоят одной строкой под названием; цель нажатия не меньше 44 pt", async () => {
+  it("миниатюра 54×70 - цель нажатия больше 44 pt; плашки статуса, повторяющей группу, в строке нет", async () => {
     await renderDocs([DOCUMENT_ROW_EMPTY]);
-    const button = await screen.findByTestId(`guide-${S_PASSPORT}-open`);
-    expect(screen.getByTestId(`status-${S_PASSPORT}`)).toBeTruthy();
-    const style = Object.assign({}, ...[button.props.style].flat(2).filter(Boolean));
-    const slop = button.props.hitSlop as { top: number; bottom: number };
-    expect(style.minHeight + slop.top + slop.bottom).toBeGreaterThanOrEqual(44);
+    await screen.findByTestId(`guide-${S_PASSPORT}-open`);
+    expect(screen.queryByTestId(`status-${S_PASSPORT}`)).toBeNull();
+    const style = Object.assign({}, ...[screen.getByTestId(`thumb-${S_PASSPORT}`, { includeHiddenElements: true }).props.style].flat(2).filter(Boolean));
+    expect([style.width, style.height]).toEqual([54, 70]);
   });
 });
 
@@ -118,8 +116,8 @@ describe("Пример: лист показывает только пример"
     expect(within(sheet).getByText("Пример")).toBeTruthy();
     expect(uriOf(`guide-${S_PASSPORT}-hero-image`)).toBe(`${SAMPLES}/passport-1.jpg`);
     expect(screen.getByTestId(`guide-${S_PASSPORT}-caption`)).toHaveTextContent("Страница с данными");
-    // советов нет
-    expect(screen.queryByText(/Разворот с фото и данными/)).toBeNull();
+    // советов в листе нет (первая фраза подсказки стоит в строке документа, не в справке)
+    expect(within(sheet).queryByText(/Разворот с фото и данными/)).toBeNull();
     expect(screen.queryByText("Где взять")).toBeNull();
     expect(screen.queryByText(/PDF, JPG или PNG · до 25 МБ/)).toBeNull();
     expect(screen.queryByText(/Не загружайте только обложку/)).toBeNull();

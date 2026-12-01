@@ -15,6 +15,7 @@ import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
 import { StatusPill } from "@/ui/StatusPill";
+import { Money } from "@/ui/Money";
 import { Text } from "@/ui/Text";
 
 /**
@@ -120,9 +121,7 @@ export function PaymentRow({
         </View>
       </Pair>
       <Pair label={strings.receiptColumnAmount}>
-        <Text variant="data" testID={`${testID}-amount`}>
-          {view.money}
-        </Text>
+        <Money testID={`${testID}-amount`}>{view.money}</Money>
       </Pair>
       <Pair label={strings.receiptColumnReceipt} grouped={false}>
         <ReceiptCell view={view} io={io} attached={attached} onAttached={onAttached} testID={testID} />

@@ -6,6 +6,7 @@ import { View } from "react-native";
 import type { StudentAssessmentKey } from "@web/lib/student-assessment-contract";
 
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { useAssessmentCatalog } from "@/features/learning/tests/queries";
 import { assessmentDateLabel } from "@/features/learning/tests/dates";
 import { Chip } from "@/features/learning/ui";
@@ -13,6 +14,7 @@ import { usePullRefresh } from "@/features/universities/use-pull-refresh";
 import { useLang } from "@/i18n/LangProvider";
 import { Button } from "@/ui/Button";
 import { CardSkeleton, InlineAlert } from "@/ui/CardParts";
+import { EnterItem } from "@/ui/motion";
 import { Card, Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
@@ -30,9 +32,12 @@ export function TestsScreen() {
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="tests-screen">
-        <Text variant="display" accessibilityRole="header" testID="title-tests">
-          {s.title}
-        </Text>
+        <View>
+          <SectionBackRow section="tests" />
+          <Text variant="display" accessibilityRole="header" testID="title-tests">
+            {s.title}
+          </Text>
+        </View>
         {!data ? (
           catalog.status === "error" ? (
             <InlineAlert message={m(loadErrorKey(catalog.error))} retryLabel={m("gate.retry")} onRetry={() => void catalog.refetch()} testID="tests-error" />
@@ -48,12 +53,14 @@ export function TestsScreen() {
           </Card>
         ) : (
           <>
-            {data.instruments.map((i) => {
+            {/* Карточки тестов входят по очереди (веб `.pt-tests-grid > :nth-child(-n + 6)`). */}
+            {data.instruments.map((i, index) => {
               const attempts = data.attempts.filter((a) => a.instrumentKey === i.instrumentKey);
               const draft = i.draftAttemptId ? attempts.find((a) => a.attemptId === i.draftAttemptId) : null;
               const status = draft ? format(s.cardDraft, { answered: String(draft.answeredCount), total: String(draft.questionCount) }) : i.latestCompletedAttemptId ? s.cardCompleted : s.cardNew;
               return (
-                <Card key={i.instrumentKey}>
+                <EnterItem key={i.instrumentKey} index={index}>
+                <Card>
                   <Text variant="heading" accessibilityRole="header">
                     {i.metadata.title}
                   </Text>
@@ -72,6 +79,7 @@ export function TestsScreen() {
                     {!draft ? <Button variant={i.latestCompletedAttemptId ? "ghost" : "primary"} label={i.latestCompletedAttemptId ? s.cardRetake : s.cardStart} onPress={() => openAssessment(i.instrumentKey)} testID={`assessment-start-${i.instrumentKey}`} /> : null}
                   </View>
                 </Card>
+                </EnterItem>
               );
             })}
             <Card>

@@ -8,7 +8,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { RELOAD_RESET_MS, UpdatePrompt } from "@/features/app/UpdatePrompt";
 import { LangProvider } from "@/i18n/LangProvider";
-import { TOP_BAR_HEIGHT } from "@/shell/top-bar-metrics";
 import { createSignal } from "@/test-fixtures/reactive-signal";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
@@ -44,15 +43,6 @@ jest.mock("@/session/SessionProvider", () => ({
     return { state: { kind: mockSessionKind } };
   },
 }));
-// Общая константа высоты верхней полосы читается через геттер: тест может подменить число и увидеть, что карточка берёт его
-// оттуда, а не своим числом. Настоящее значение сверяется отдельно (`jest.requireActual`).
-let mockBarHeight = 52;
-jest.mock("@/shell/top-bar-metrics", () => ({
-  get TOP_BAR_HEIGHT() {
-    return mockBarHeight;
-  },
-}));
-
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const promptTree = (lang: "ru" | "ky" = "ru") => (
   <SafeAreaProvider initialMetrics={metrics}>
@@ -70,7 +60,6 @@ const announced = AccessibilityInfo.announceForAccessibility as unknown as jest.
 
 beforeEach(() => {
   mockSessionKind = "signedOut";
-  mockBarHeight = 52;
   announced.mockClear();
   mockUpdates.isEnabled = true;
   mockUpdates.state = () => ({ isUpdatePending: false });
@@ -209,38 +198,14 @@ describe("карточка обновления: доработки после �
     expect(announced).toHaveBeenCalledTimes(1);
   });
 
-  describe("(г) карточка не закрывает верхнюю полосу кабинета", () => {
-    it("в кабинете (есть полоса) она под полосой: отступ безопасной зоны 47 + полоса 52 + 8", async () => {
-      mockSessionKind = "active";
-      await renderPrompt();
-      expect(screen.getByTestId("update-prompt-host").props.style.top).toBe(47 + 52 + 8);
-    });
-
-    it("на экранах без полосы (вход, анкета, шлюз) она у верха безопасной зоны", async () => {
-      for (const kind of ["signedOut", "needsApplication", "applicationStatus", "accessPending", "needsConsent"]) {
+  describe("(г) карточка у верха безопасной зоны: верхней полосы с ☰ больше нет (новый вид, 30.11.2026)", () => {
+    it("и в кабинете, и на экранах вне кабинета (вход, анкета, шлюз) отступ - безопасная зона 47 + 8", async () => {
+      for (const kind of ["active", "signedOut", "needsApplication", "applicationStatus", "accessPending", "needsConsent"]) {
         mockSessionKind = kind;
         const view = await renderPrompt();
         expect(screen.getByTestId("update-prompt-host").props.style.top).toBe(47 + 8);
         await view.unmount();
       }
-    });
-
-    it("высота полосы берётся из общей константы `shell/top-bar-metrics`, а не числом в карточке", async () => {
-      mockSessionKind = "active";
-      mockBarHeight = 64;
-      await renderPrompt();
-      expect(TOP_BAR_HEIGHT).toBe(64);
-      expect(screen.getByTestId("update-prompt-host").props.style.top).toBe(47 + 64 + 8);
-      // без полосы (вход, анкета, шлюз) константа не нужна
-      await act(async () => {
-        mockSessionKind = "signedOut";
-        mockChanged.emit();
-      });
-      expect(screen.getByTestId("update-prompt-host").props.style.top).toBe(47 + 8);
-    });
-
-    it("настоящее значение константы - высота ряда полосы кабинета, 52 (её же берут полоса `TopBar.tsx`, карточка сбоя опроса и экраны с клавиатурой)", () => {
-      expect(jest.requireActual<{ TOP_BAR_HEIGHT: number }>("@/shell/top-bar-metrics").TOP_BAR_HEIGHT).toBe(52);
     });
   });
 

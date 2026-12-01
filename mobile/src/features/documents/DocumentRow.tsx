@@ -1,41 +1,46 @@
-// Строка чек-листа: что за документ, статус, замечание проверяющего и действия.
-// Образец: DocumentsView.tsx + PortalDocumentControls.tsx (веб). Один вход загрузки
-// на строку (#1361): «Загрузить» / «Заменить» открывает лист «файл, фото, камера».
+// Строка чек-листа, новый вид (вариант B «Живой EVO», 30.11.2026): карточка с миниатюрой образца, названием, одной
+// серой строкой и круглой кнопкой справа. Статус строка не повторяет: его называет заголовок группы. Замечание куратора,
+// полная подсказка, образец и способы загрузки - в листе «Как добавить файл» (SourceSheet), один вход загрузки на строку
+// (#1361). Строки «исправить» лежат на тёплой карточке, и кнопка у них красная. Миниатюра открывает справку «Пример»
+// (веб: DocumentGuide.tsx); принятый документ заменить нельзя - справа «Скачать».
+// Правки QA (30.11.2026): у непринятого документа со сроком серая строка - срок («До …», просроченный - тёплым); образец в
+// миниатюре только у незагруженного (это «что загрузить»), у загруженного - нейтральный значок файла, чтобы образец не
+// выглядел своим файлом. Причина исправления в строку не выводится (решение владельца): она в листе.
 import { randomUUID } from "expo-crypto";
-import { AlertTriangle, Check, Clock, FileText } from "lucide-react-native";
+import { Download, Upload } from "lucide-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Linking, Platform, View } from "react-native";
 import { defaultDocumentHint } from "@web/lib/portal/document-hints";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { useInvalidateAfterUpload } from "@/api/queries";
-import { documentChecklistIcon, documentReviewText, documentStatusLabel, documentStatusTone, type PickSource } from "@/domain/documents-model";
+import { documentReviewText, documentStatusLabel, documentStatusTone, type PickSource } from "@/domain/documents-model";
 import type { StudentPortalDocument } from "@/domain/portal-source";
-import { formatPortalDeadline, formatPortalTimestamp } from "@/domain/presentation";
-import { DocumentGuideButton, guideFor, type GuideAction } from "@/features/documents/DocumentGuide";
+import { formatPortalDeadline } from "@/domain/presentation";
+import { documentDue, firstSentence, groupOf } from "@/features/documents/checklist-groups";
+import { DocumentGuideButton, guideFor, type GuideAction, type GuideHandle } from "@/features/documents/DocumentGuide";
+import { DocumentThumb, RoundButton } from "@/features/documents/DocumentsParts";
 import { downloadFile, type DownloadErrorKey } from "@/features/documents/download";
 import type { DocumentsIo } from "@/features/documents/io";
 import { SourceSheet } from "@/features/documents/SourceSheet";
 import { UploadController, type UploadErrorKey } from "@/features/documents/upload-controller";
+import { tint } from "@/features/learning/csca/tint";
 import { useLang } from "@/i18n/LangProvider";
 import type { MobileStringKey } from "@/i18n";
+import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
 import { LinkButton } from "@/ui/CardParts";
-import { StatusPill } from "@/ui/StatusPill";
 import { Text } from "@/ui/Text";
-
-const ICONS = { file: FileText, clock: Clock, check: Check, alert: AlertTriangle } as const;
 
 type Notice = Readonly<{ kind: "camera"; canAskAgain: boolean }> | Readonly<{ kind: "pick" }> | Readonly<{ kind: "download"; error: DownloadErrorKey }> | null;
 
-function fileLabelFor(document: StudentPortalDocument, fallback: string): string {
-  return document.originalFilename ?? fallback;
-}
+/** Миниатюра строки: 54×70, как лист документа. */
+const THUMB = { width: 54, height: 70, radius: 10 } as const;
 
-export function DocumentRow({ document, io, country = null, first = false, highlighted = false }: { document: StudentPortalDocument; io: DocumentsIo; /** Страна дела строки: по ней справка «Пример» берёт образцы страны. */ country?: string | null; first?: boolean; highlighted?: boolean }) {
+export function DocumentRow({ document, io, now, country = null }: { document: StudentPortalDocument; io: DocumentsIo; /** «Сейчас» по часам сервера (`useHomeNow` экрана): срок «просрочено» меняется, когда время проходит, а не при случайной перерисовке. */ now: Date; /** Страна дела строки: по ней справка «Пример» берёт образцы страны. */ country?: string | null }) {
   const { lang, m, t, format } = useLang();
-  const { tokens } = useTheme();
+  const { tokens, scheme } = useTheme();
   const api = usePortalApi();
   const invalidate = useInvalidateAfterUpload();
   const strings = t("admission");
@@ -44,17 +49,26 @@ export function DocumentRow({ document, io, country = null, first = false, highl
   const [sheet, setSheet] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [downloading, setDownloading] = useState(false);
-  const pending = useRef<PickSource | null>(null);
+  const pending = useRef<(() => void) | null>(null);
+  const guideHandle = useRef<GuideHandle>(null);
 
+  const id = document.documentSlotId;
   const busy = upload.status === "uploading" || upload.status === "confirming";
+  const group = groupOf(document.status);
+  const fix = group === "fix";
+  const approved = document.status === "approved";
   const status = documentStatusLabel(document.status, strings);
-  const Icon = ICONS[documentChecklistIcon(document.status)];
-  // Общая подсказка уходит в справку «Пример», если справка есть (веб: DocumentsView.tsx). Своя инструкция куратора остаётся в строке.
   const guide = guideFor(document.requirementLabel, document.requirementKey, lang, country);
-  const hint = document.instructions ?? (guide ? null : defaultDocumentHint(document.requirementLabel, lang));
+  // Своя инструкция куратора важнее общей подсказки (веб: DocumentsView.tsx). В строке - первая фраза, целиком - в листе.
+  const hint = document.instructions ?? defaultDocumentHint(document.requirementLabel, lang);
+  const uploadedOn = document.documentVersionId ? formatPortalDeadline(document.submittedAt) : null;
+  // Срок по часам сервера (как «просрочено» на «Главной»; `now` приходит с экрана, часов при отрисовке здесь нет): у непринятого он важнее
+  // даты загрузки и подсказки.
   const deadline = formatPortalDeadline(document.deadline);
-  const submitted = formatPortalTimestamp(document.submittedAt);
-  const review = documentReviewText(document, strings);
+  const due = deadline ? documentDue(document, now.getTime()) : null;
+  const dueLine = deadline && due?.inRow ? format(m(due.overdue ? "docs.overdue" : "docs.dueBy"), { date: deadline }) : null;
+  const line = dueLine ?? (uploadedOn ? format(m("docs.uploadedOn"), { date: uploadedOn }) : hint ? firstSentence(hint) : null);
+  const fileLabel = document.originalFilename ?? strings.lastFileFallback;
   const text = (key: UploadErrorKey | DownloadErrorKey): string => (key.startsWith("docs.") ? m(key as MobileStringKey) : (strings as Record<string, string>)[key] ?? strings.errorUnavailable);
 
   const runPick = useCallback(
@@ -67,14 +81,15 @@ export function DocumentRow({ document, io, country = null, first = false, highl
     },
     [io, controller],
   );
-  // iOS не показывает системный выбор, пока закрывается лист: ждём onDismiss (запасной таймер на случай, если он не пришёл).
+  // iOS не показывает следующее окно (системный выбор, справку, просмотр файла), пока закрывается лист: ждём onDismiss
+  // (запасной таймер на случай, если он не пришёл).
   const flush = useCallback(() => {
-    const source = pending.current;
+    const run = pending.current;
     pending.current = null;
-    if (source) void runPick(source);
-  }, [runPick]);
-  const onPick = (source: PickSource) => {
-    pending.current = source;
+    run?.();
+  }, []);
+  const closeThen = (run: () => void) => {
+    pending.current = run;
     setSheet(false);
     if (Platform.OS === "ios") setTimeout(flush, 700);
     else flush();
@@ -98,15 +113,14 @@ export function DocumentRow({ document, io, country = null, first = false, highl
     setDownloading(false);
   };
 
-  // Принятый документ заменить нельзя: в листе «Пример» у него «Скачать», у остальных «Загрузить» / «Заменить».
-  const guideAction: GuideAction | null =
-    document.status === "approved"
-      ? document.documentVersionId
-        ? { label: strings.downloadButton, accessibilityLabel: format(strings.downloadAria, { name: fileLabelFor(document, strings.lastFileFallback) }), onPress: () => void onDownload(), testID: `guide-download-${document.documentSlotId}`, kind: "download" as const }
-        : null
-      : busy
-        ? null
-        : { label: document.documentVersionId ? strings.replaceButton : strings.uploadButton, onPress: () => setSheet(true), testID: `guide-upload-${document.documentSlotId}` };
+  // Главное действие справки «Пример»: у принятого «Скачать», у остальных «Загрузить» / «Заменить» (открывает лист загрузки).
+  const guideAction: GuideAction | null = approved
+    ? document.documentVersionId
+      ? { label: strings.downloadButton, accessibilityLabel: format(strings.downloadAria, { name: fileLabel }), onPress: () => void onDownload(), testID: `guide-download-${id}`, kind: "download" as const }
+      : null
+    : busy
+      ? null
+      : { label: document.documentVersionId ? strings.replaceButton : strings.uploadButton, onPress: () => setSheet(true), testID: `guide-upload-${id}` };
 
   const feedback =
     upload.status === "uploading"
@@ -125,100 +139,113 @@ export function DocumentRow({ document, io, country = null, first = false, highl
                   ? m("docs.errorPick")
                   : notice?.kind === "download"
                     ? text(notice.error)
-                    : null;
+                    : downloading
+                      ? m("docs.downloading")
+                      : null;
   const feedbackIsError = upload.status === "error" || (upload.status === "idle" && notice !== null);
-  const fileLabel = document.originalFilename ?? strings.lastFileFallback;
+  const retry = upload.status === "error" && upload.retryable;
+  const settings = notice?.kind === "camera" && !notice.canAskAgain;
+  const extra = busy || feedback !== null || retry || upload.status === "cancelled" || settings;
+
+  // Образец - «что загрузить», поэтому он только у незагруженного; у загруженного нейтральный значок файла (миниатюра всё так же
+  // открывает справку «Пример»).
+  const thumb = <DocumentThumb guide={group === "missing" ? guide : null} base={api.portalBaseUrl} width={THUMB.width} height={THUMB.height} radius={THUMB.radius} testID={`thumb-${id}`} />;
 
   return (
-    <View
-      testID={`document-${document.documentSlotId}`}
-      style={{ flexDirection: "row", gap: 12, paddingVertical: 14, paddingHorizontal: 4, borderTopWidth: first ? 0 : 1, borderTopColor: tokens.line, backgroundColor: highlighted ? tokens.accentSoft : "transparent" }}
-    >
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: tokens.accentSoft, alignItems: "center", justifyContent: "center" }}>
-        <Icon size={18} strokeWidth={1.75} color={tokens.accent} />
-      </View>
-      <View style={{ flex: 1, gap: 6 }}>
-        <Text variant="body" bold accessibilityRole="header">
-          {document.requirementLabel}
-        </Text>
-        {/* Как на веб-телефоне: статус и «Пример» одной строкой под названием, длинное название не сжимает кнопку. */}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-          <StatusPill label={status} tone={documentStatusTone(document.status)} testID={`status-${document.documentSlotId}`} />
-          <DocumentGuideButton label={document.requirementLabel} requirementKey={document.requirementKey} country={country} statusLabel={status} statusTone={documentStatusTone(document.status)} action={guideAction} io={io} testID={`guide-${document.documentSlotId}`} />
-        </View>
-        {hint ? (
-          <Text variant="secondary" tone="text2">
-            {hint}
-          </Text>
-        ) : null}
-        {document.originalFilename ? (
-          <Text variant="caption" tone="text2">
-            {document.originalFilename}
-            {submitted ? ` · ${submitted}` : ""}
-          </Text>
-        ) : null}
-        {deadline ? (
-          <Text variant="caption" tone="text2">
-            {strings.deadlineTerm} {deadline}
-          </Text>
-        ) : null}
-        {review ? (
-          <Text variant="caption" tone="text2">
-            {strings.decisionTerm} {review}
-          </Text>
-        ) : null}
-        {document.reworkReason ? (
-          <View accessibilityLabel={strings.reworkTitle} style={{ gap: 2, padding: 10, borderRadius: tokens.radiusItem, borderWidth: 1, borderColor: tokens.warn }}>
-            <Text variant="caption" bold style={{ color: tokens.warn }}>
-              {strings.reworkTitle}
-            </Text>
-            <Text variant="secondary">{document.reworkReason}</Text>
-          </View>
-        ) : null}
-        {document.nextAction ? (
-          <Text variant="secondary">
-            <Text variant="secondary" bold>
-              {strings.nextStepLabel}
-            </Text>{" "}
-            {document.nextAction}
-          </Text>
-        ) : null}
-
-        {busy ? (
-          <View accessible accessibilityRole="progressbar" accessibilityLabel={strings.uploadingButton} accessibilityValue={upload.status === "uploading" ? { min: 0, max: 100, now: upload.progress } : undefined} style={{ height: 6, borderRadius: 3, backgroundColor: tokens.skeleton, overflow: "hidden" }}>
-            <View style={{ width: `${upload.status === "uploading" ? upload.progress : 100}%`, height: 6, backgroundColor: tokens.accent }} />
-          </View>
-        ) : null}
-        {feedback ? (
-          <Text variant="caption" accessibilityRole={feedbackIsError ? "alert" : undefined} accessibilityLiveRegion="polite" tone={feedbackIsError ? "error" : upload.status === "success" ? "ok" : "text2"} testID={`feedback-${document.documentSlotId}`}>
-            {feedback}
-          </Text>
-        ) : null}
-
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 4 }}>
-          {document.status === "approved" ? (
-            <Text variant="caption" tone="text2" style={{ flexShrink: 1 }}>
-              {strings.uploadLocked}
-            </Text>
-          ) : busy ? (
-            <Button variant="ghost" label={m("docs.cancelUpload")} onPress={() => controller.cancel()} testID={`cancel-${document.documentSlotId}`} />
+    // Тёплая карточка «исправить» - оттенок warn поверх белого листа (оттенок рассчитан на поверхность карточки).
+    <View style={{ borderRadius: 18, backgroundColor: tokens.surface, boxShadow: scheme === "light" && !fix ? tokens.shadowCard : undefined }}>
+      <View
+        testID={`document-${id}`}
+        style={{ borderRadius: 18, padding: 11, gap: 10, backgroundColor: fix ? tint(tokens.warn, 8) : tokens.surface, borderWidth: fix ? 1 : 0, borderColor: fix ? tint(tokens.warn, 30) : undefined }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          {guide ? (
+            <DocumentGuideButton
+              label={document.requirementLabel}
+              requirementKey={document.requirementKey}
+              country={country}
+              statusLabel={status}
+              statusTone={documentStatusTone(document.status)}
+              action={guideAction}
+              io={io}
+              testID={`guide-${id}`}
+              handle={guideHandle}
+              triggerStyle={{ borderRadius: THUMB.radius }}
+            >
+              {thumb}
+            </DocumentGuideButton>
           ) : (
-            <Button
-              variant={document.status === "required" || document.status === "correction_required" || document.status === "rejected" ? "primary" : "ghost"}
-              label={document.documentVersionId ? strings.replaceButton : strings.uploadButton}
+            thumb
+          )}
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text variant="body" accessibilityRole="header" style={{ fontSize: 16, lineHeight: 21, fontFamily: sansFont("semibold") }}>
+              {document.requirementLabel}
+            </Text>
+            {line ? (
+              <Text variant="secondary" tone="text2" numberOfLines={2} style={[{ fontSize: 13.5, lineHeight: 18, fontVariant: ["tabular-nums"] }, dueLine && due?.overdue ? { color: tokens.warn } : null]} testID={`line-${id}`}>
+                {line}
+              </Text>
+            ) : null}
+          </View>
+          {approved ? (
+            document.documentVersionId ? (
+              <RoundButton icon={Download} label={format(strings.downloadAria, { name: fileLabel })} busy={downloading} onPress={() => void onDownload()} testID={`download-${id}`} />
+            ) : null
+          ) : (
+            <RoundButton
+              icon={Upload}
+              red={fix}
+              label={format(m(document.documentVersionId ? "docs.replaceAria" : "docs.uploadAria"), { name: document.requirementLabel })}
+              busy={busy}
               onPress={() => setSheet(true)}
-              testID={`upload-${document.documentSlotId}`}
+              testID={`upload-${id}`}
             />
           )}
-          {upload.status === "error" && upload.retryable ? <Button variant="ghost" label={strings.retryUploadButton} onPress={() => controller.retry()} testID={`retry-${document.documentSlotId}`} /> : null}
-          {upload.status === "cancelled" ? <Button variant="ghost" label={m("docs.resumeUpload")} onPress={() => controller.retry()} testID={`resume-${document.documentSlotId}`} /> : null}
-          {notice?.kind === "camera" && !notice.canAskAgain ? <LinkButton label={m("docs.openSettings")} onPress={() => void Linking.openSettings()} testID={`settings-${document.documentSlotId}`} /> : null}
-          {document.documentVersionId ? (
-            <Button variant="ghost" label={downloading ? m("docs.downloading") : strings.downloadButton} accessibilityLabel={format(strings.downloadAria, { name: fileLabel })} busy={downloading} onPress={() => void onDownload()} testID={`download-${document.documentSlotId}`} />
-          ) : null}
         </View>
+
+        {extra ? (
+          <View style={{ gap: 6 }}>
+            {busy ? (
+              <View accessible accessibilityRole="progressbar" accessibilityLabel={strings.uploadingButton} accessibilityValue={upload.status === "uploading" ? { min: 0, max: 100, now: upload.progress } : undefined} style={{ height: 6, borderRadius: 3, backgroundColor: tokens.skeleton, overflow: "hidden" }}>
+                <View style={{ width: `${upload.status === "uploading" ? upload.progress : 100}%`, height: 6, backgroundColor: tokens.accent }} />
+              </View>
+            ) : null}
+            {feedback ? (
+              <Text variant="caption" accessibilityRole={feedbackIsError ? "alert" : undefined} accessibilityLiveRegion="polite" tone={feedbackIsError ? "error" : upload.status === "success" ? "ok" : "text2"} testID={`feedback-${id}`}>
+                {feedback}
+              </Text>
+            ) : null}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              {busy ? <Button variant="ghost" label={m("docs.cancelUpload")} onPress={() => controller.cancel()} testID={`cancel-${id}`} /> : null}
+              {retry ? <Button variant="ghost" label={strings.retryUploadButton} onPress={() => controller.retry()} testID={`retry-${id}`} /> : null}
+              {upload.status === "cancelled" ? <Button variant="ghost" label={m("docs.resumeUpload")} onPress={() => controller.retry()} testID={`resume-${id}`} /> : null}
+              {settings ? <LinkButton label={m("docs.openSettings")} onPress={() => void Linking.openSettings()} testID={`settings-${id}`} /> : null}
+            </View>
+          </View>
+        ) : null}
       </View>
-      <SourceSheet visible={sheet} title={document.requirementLabel} onPick={onPick} onClose={() => setSheet(false)} onDismissed={flush} />
+      <SourceSheet
+        visible={sheet}
+        title={document.requirementLabel}
+        status={{ label: status, tone: documentStatusTone(document.status) }}
+        decision={documentReviewText(document, strings)}
+        reason={fix ? document.reworkReason : null}
+        nextAction={document.nextAction}
+        deadline={deadline}
+        overdue={due?.overdue ?? false}
+        replacing={document.documentVersionId !== null}
+        hint={hint}
+        guide={guide}
+        onOpenSample={() => closeThen(() => guideHandle.current?.open())}
+        download={
+          document.documentVersionId
+            ? { label: downloading ? m("docs.downloading") : strings.downloadButton, accessibilityLabel: format(strings.downloadAria, { name: fileLabel }), fileName: fileLabel, busy: downloading, onPress: () => closeThen(() => void onDownload()), testID: `download-${id}` }
+            : null
+        }
+        onPick={(source) => closeThen(() => void runPick(source))}
+        onClose={() => setSheet(false)}
+        onDismissed={flush}
+      />
     </View>
   );
 }

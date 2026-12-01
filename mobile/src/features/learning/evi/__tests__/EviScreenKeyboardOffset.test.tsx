@@ -1,5 +1,5 @@
-// «Подбор с Эви»: смещение клавиатуры на iPhone равно отступу безопасной зоны плюс высота верхней полосы кабинета. Высота берётся
-// из общей меры `shell/top-bar-metrics`, а не своим числом (разбор ревью #1565): тест подменяет меру и видит, что экран идёт за ней.
+// Эви: смещение клавиатуры на iPhone равно отступу безопасной зоны (верхней полосы с ☰ больше нет, новый вид 30.11.2026)
+// плюс карточка «Не удалось обновить уведомления», пока она стоит в потоке над экраном (`shell/top-chrome.ts`).
 import { screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
@@ -32,12 +32,6 @@ jest.mock("react-native/Libraries/Components/Keyboard/KeyboardAvoidingView", () 
     default: ({ children, ...props }: Record<string, unknown> & { children?: React.ReactNode }) => React.createElement(View, props as never, children),
   };
 });
-let mockBarHeight = 52;
-jest.mock("@/shell/top-bar-metrics", () => ({
-  get TOP_BAR_HEIGHT() {
-    return mockBarHeight;
-  },
-}));
 
 const GRANTED = { status: "granted", policyVersion: "2026-10-25", decidedAt: "2026-11-01T10:00:00Z", currentPolicyVersion: "2026-10-25" };
 const api: EviApi = { ask: async () => ({ ok: false, code: "unavailable" }) as never, available: async () => true };
@@ -45,19 +39,17 @@ const api: EviApi = { ask: async () => ({ ok: false, code: "unavailable" }) as n
 afterEach(() => reportTopNoticeHeight(0));
 
 describe("Эви: смещение клавиатуры", () => {
-  it("iPhone: отступ безопасной зоны (47) + общая мера высоты верхней полосы, а не число в экране", async () => {
-    mockBarHeight = 64;
+  it("iPhone: смещение - отступ безопасной зоны (47), верхней полосы нет", async () => {
     const { transport } = fakeTransport({ portal_ai_consent_get_v1: GRANTED });
     await renderPortal(<EviScreen api={api} />, testApi(transport));
     expect(Platform.OS).toBe("ios");
-    expect((await screen.findByTestId("evi-screen")).props.keyboardVerticalOffset).toBe(47 + 64);
+    expect((await screen.findByTestId("evi-screen")).props.keyboardVerticalOffset).toBe(47);
   });
 
   it("карточка «Не удалось обновить уведомления» стоит в потоке над экраном: её высота входит в смещение", async () => {
-    mockBarHeight = 64;
     reportTopNoticeHeight(60);
     const { transport } = fakeTransport({ portal_ai_consent_get_v1: GRANTED });
     await renderPortal(<EviScreen api={api} />, testApi(transport));
-    expect((await screen.findByTestId("evi-screen")).props.keyboardVerticalOffset).toBe(47 + 64 + 60);
+    expect((await screen.findByTestId("evi-screen")).props.keyboardVerticalOffset).toBe(47 + 60);
   });
 });

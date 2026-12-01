@@ -13,8 +13,9 @@ beforeEach(() => {
 });
 
 describe("откуда открыт тест", () => {
-  it("верится только `professions`; чужие, пустые и повторённые значения ничего не значат", () => {
+  it("верятся только `professions` и `study`; чужие, пустые и повторённые значения ничего не значат", () => {
     expect(testsOrigin("professions")).toBe("professions");
+    expect(testsOrigin("study")).toBe("study");
     for (const value of ["home", "english", "Professions", "", "/professions", undefined, null, ["professions"], ["professions", "x"], ["x", "professions"]]) {
       expect(testsOrigin(value as never)).toBeNull();
     }
@@ -37,6 +38,19 @@ describe("выход из теста", () => {
     leaveTests("professions");
     expect(order).toEqual(["dismissTo", "navigate"]);
     expect(router.navigate).toHaveBeenCalledWith("/professions");
+    expect(router.back).not.toHaveBeenCalled();
+  });
+});
+
+describe("тест из «Учёбы» (новый вид, 30.11.2026)", () => {
+  it("после каталога открывается «Учёба», и в этом порядке", () => {
+    const order: string[] = [];
+    jest.mocked(router.dismissTo).mockImplementation(() => void order.push("dismissTo"));
+    jest.mocked(router.navigate).mockImplementation(() => void order.push("navigate"));
+    leaveTests("study");
+    expect(order).toEqual(["dismissTo", "navigate"]);
+    expect(router.dismissTo).toHaveBeenCalledWith("/tests");
+    expect(router.navigate).toHaveBeenCalledWith("/study");
     expect(router.back).not.toHaveBeenCalled();
   });
 });

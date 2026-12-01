@@ -6,11 +6,15 @@
 // Соглашение: каждая новая KY-строка получает в конце пометку `// KY: needs native proofreading`.
 
 export const HOME_RU = {
-  // Пока пусто: строки добавляет срез.
+  /** Кружок на пилюле текущего шага в шапке (новый вид, 30.11.2026): «2 из 8». Читалка слышит полное «Шаг 2 из 8» из словаря веба. */
+  "home.stepCount": "{n} из {total}",
+  /** Короткая вкладка «Мой список» рядом с «Вузы» (новый вид): «Мои программы» не помещается в строку заголовка на телефоне. */
+  "home.tabPrograms": "Программы",
 } as const;
 
 export type HomeStringKey = keyof typeof HOME_RU;
 
 export const HOME_KY: Readonly<Record<HomeStringKey, string>> = {
-  // Пока пусто: см. соглашение в шапке.
+  "home.stepCount": "{n}/{total}", // KY: needs native proofreading
+  "home.tabPrograms": "Программалар", // KY: needs native proofreading
 };

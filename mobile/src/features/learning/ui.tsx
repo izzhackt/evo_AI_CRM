@@ -6,9 +6,10 @@ import type { ReactNode, RefObject } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useChatFabClearance, useTabBarClearance } from "@/shell/useTabBarClearance";
+import { useTabBarClearance } from "@/shell/useTabBarClearance";
 import { useTheme } from "@/theme/ThemeProvider";
 import { MIN_TARGET } from "@/ui/CardParts";
+import { GrowX } from "@/ui/motion";
 import type { ScrollTarget } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
@@ -91,15 +92,14 @@ export function SubHeader({ title, subtitle, subtitleExtra, avatar, subtitleBelo
 }
 
 /**
- * Нижний отступ страницы стека, как у `Screen`: запас под плавающую панель вкладок и под кнопку «Написать EVO» (одни и те же правила
- * и те же хуки). Без него главная кнопка внизу страницы («Начать» и «Продолжить» в тесте) оказывалась под панелью (ревью QA 22).
+ * Нижний отступ страницы стека, как у `Screen`: запас под плавающую панель вкладок (то же правило и тот же хук; кнопка «Написать EVO»
+ * стоит в ряду панели). Без него главная кнопка внизу страницы («Начать» и «Продолжить» в тесте) оказывалась под панелью (ревью QA 22).
  * `extra` - запас сверху этого, если экрану нужен свой.
  */
 export function useStackPageBottom(extra = 0): number {
   const insets = useSafeAreaInsets();
   const tabBar = useTabBarClearance();
-  const chatFab = useChatFabClearance();
-  return Math.max(insets.bottom, 16) + extra + tabBar + chatFab;
+  return Math.max(insets.bottom, 16) + extra + tabBar;
 }
 
 /** Страница со шапкой и прокруткой. */
@@ -209,7 +209,10 @@ export function SegmentBar(props: SegmentBarProps) {
         accessibilityValue={{ min: 0, max: Math.max(total, 1), now: answered }}
         style={{ height: PROGRESS_HEIGHT, borderRadius: tokens.radiusChip, backgroundColor: tokens.line, overflow: "hidden" }}
       >
-        <View style={{ height: PROGRESS_HEIGHT, width: `${total ? (answered / total) * 100 : 0}%`, borderRadius: tokens.radiusChip, backgroundColor: tokens.accent }} />
+        {/* Заполненная часть один раз вырастает слева направо (веб `.pt-progress`, `pt-fill-grow`). */}
+        <GrowX style={{ flex: 1 }} delay={0}>
+          <View testID={testID ? `${testID}-fill` : undefined} style={{ height: PROGRESS_HEIGHT, width: `${total ? (answered / total) * 100 : 0}%`, borderRadius: tokens.radiusChip, backgroundColor: tokens.accent }} />
+        </GrowX>
       </View>
     );
   }

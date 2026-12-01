@@ -6,11 +6,31 @@
 // Соглашение: каждая новая KY-строка получает в конце пометку `// KY: needs native proofreading`.
 
 export const SHELL_RU = {
-  // Пока пусто: строки добавляет срез.
+  // Нижняя панель-капсула (новый вид приложения, 30.11.2026): пять вкладок вместо трёх вкладок и меню ☰.
+  "shell.tabChats": "Чаты",
+  "shell.tabStudy": "Учёба",
+  "shell.tabMore": "Ещё",
+  // Оглавление «Учёба» (новый вид, 30.11.2026): карточка CSCA и строка английского.
+  "shell.studyExam": "Экзамен {date}",
+  "shell.studyToExam": "{unit} до экзамена",
+  "shell.studyPlan": "План до экзамена",
+  "shell.studyEnglishLessons": "Уроки английского",
+  // Под этапом плана CSCA: что считается (темы с пройденным уроком, как плитка «Темы» раздела).
+  "shell.studyTopicsDone": "Пройдено тем: {done} из {total}",
+  // Оглавление «Ещё»: сколько вузов в избранном у строки «Университеты» (строка ведёт в каталог, поэтому счёт, а не «список»).
+  "shell.moreFavorites": "В избранном: {count}",
 } as const;
 
 export type ShellStringKey = keyof typeof SHELL_RU;
 
 export const SHELL_KY: Readonly<Record<ShellStringKey, string>> = {
-  // Пока пусто: см. соглашение в шапке.
+  "shell.tabChats": "Чаттар", // KY: needs native proofreading
+  "shell.tabStudy": "Окуу",
+  "shell.tabMore": "Дагы", // KY: needs native proofreading
+  "shell.studyExam": "Экзамен: {date}", // KY: needs native proofreading
+  "shell.studyToExam": "{unit} экзаменге чейин", // KY: needs native proofreading
+  "shell.studyPlan": "Экзаменге чейинки план", // KY: needs native proofreading
+  "shell.studyEnglishLessons": "Англис тили сабактары", // KY: needs native proofreading
+  "shell.studyTopicsDone": "Өтүлгөн темалар: {total} ичинен {done}", // KY: needs native proofreading
+  "shell.moreFavorites": "Тандалмаларда: {count}", // KY: needs native proofreading
 };

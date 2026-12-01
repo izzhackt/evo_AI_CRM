@@ -37,7 +37,18 @@ import { Text } from "@/ui/Text";
 
 type Strings = PortalStrings<"professions">;
 
-export function EviScreen({ api }: { api?: EviApi }) {
+/**
+ * Стрелка Эви: к каталогу «Профессий» (по стеку), а у Эви, открытой со строки «Эви» в «Чатах» (`fromChats`, ссылка `?from=chats`), -
+ * «Чаты» и возврат в «Чаты»: под Эви в стеке вкладки лежит каталог, и стрелка уводила бы туда (новый вид, 30.11.2026). «Назад»
+ * Android и свайп в этом случае настраивает файл маршрута (`app/(app)/professions/evi.tsx`).
+ */
+function useEviBack(fromChats: boolean): { go: () => void; label: string } {
+  const { m, t } = useLang();
+  const backToGrid = useBack("/professions");
+  return fromChats ? { go: () => router.navigate("/messages"), label: m("shell.tabChats") } : { go: backToGrid, label: t("professions").backToGrid };
+}
+
+export function EviScreen({ api, fromChats = false }: { api?: EviApi; fromChats?: boolean }) {
   const { userKey } = usePortalApi();
   const evi = useEviApi(api);
   const gate = useEviGate(evi);
@@ -49,21 +60,21 @@ export function EviScreen({ api }: { api?: EviApi }) {
       if (redirect) leaveEviForCatalog();
     }, [redirect]),
   );
-  if (gate.state !== "open") return <EviWaiting />;
+  if (gate.state !== "open") return <EviWaiting fromChats={fromChats} />;
   // Чат принадлежит одному студенту (веб: key={owner}): если на том же месте окажется другой, он начнёт с приветствия, а не перепишет
   // чужой разговор на себя. Смена «ключ есть / ключа нет» тоже открывает чат заново: приветствие и «недоступен» - разные экраны.
-  return <EviChat key={`${userKey}:${gate.offline ? "offline" : "online"}`} api={evi} offline={gate.offline} />;
+  return <EviChat key={`${userKey}:${gate.offline ? "offline" : "online"}`} api={evi} offline={gate.offline} fromChats={fromChats} />;
 }
 
 /** Пока читается согласие (или экран уходит в каталог): шапка и заглушка, самого чата ещё нет. */
-function EviWaiting() {
+function EviWaiting({ fromChats }: { fromChats: boolean }) {
   const { tokens } = useTheme();
   const { m, t } = useLang();
-  const back = useBack("/professions");
+  const back = useEviBack(fromChats);
   const p = t("professions");
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }} testID="evi-waiting">
-      <SubHeader title={p["evi.name"]} onBack={back} backLabel={p.backToGrid} testID="evi-title" />
+      <SubHeader title={p["evi.name"]} onBack={back.go} backLabel={back.label} testID="evi-title" />
       <View style={{ padding: 16 }}>
         <CardSkeleton label={m("state.loading")} lines={3} />
       </View>
@@ -78,14 +89,14 @@ export function replyAnnouncement(message: EviMessage, strings: Strings): string
   return `${message.text} ${strings["evi.resultsTitle"]}: ${titles}`;
 }
 
-function EviChat({ api, offline }: { api: EviApi; offline: boolean }) {
+function EviChat({ api, offline, fromChats }: { api: EviApi; offline: boolean; fromChats: boolean }) {
   const { lang, t, format } = useLang();
   const { tokens } = useTheme();
   const portal = usePortalApi();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
   const topChrome = useTopChromeHeight();
-  const back = useBack("/professions");
+  const back = useEviBack(fromChats);
   const p = t("professions");
   // Разговор из памяти кабинета: тот же студент получает его обратно, другой - только приветствие (см. EviMemory.tsx). Без ключа на
   // сервере памяти нет (как на вебе: `EviChat offline` без `owner`), и открытие недоступного Эви не стирает прежний разговор.
@@ -145,8 +156,8 @@ function EviChat({ api, offline }: { api: EviApi; offline: boolean }) {
         subtitleExtra={chat.pending ? <TypingDots size={4} gap={3} tone="text2" testID="evi-header-dots" /> : null}
         avatar={chat.intro ? null : <EviRobot face={chat.pending ? "thinking" : "happy"} settled still size={44} testID="evi-avatar" />}
         subtitleBelow
-        onBack={back}
-        backLabel={p.backToGrid}
+        onBack={back.go}
+        backLabel={back.label}
         testID="evi-title"
         right={
           chat.intro ? null : (

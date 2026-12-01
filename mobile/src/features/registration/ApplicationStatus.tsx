@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { isTechnicalStudentEmail } from "@/features/registration/account-identity";
 
 import { createPortalQueryClient } from "@/api/PortalApi";
+import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { readOwnLogin } from "@/features/profile/profile-source";
 import { ApplicantDeletionSection } from "@/features/registration/ApplicantDeletion";
 import { SignedInWizard, useSubmitDeps } from "@/features/registration/SignedInApplication";
@@ -100,7 +101,9 @@ function ApplicationStatusBody({ application, readOnly }: { application: OwnAppl
   return (
     <Screen onRefresh={() => void (readOnly ? pull() : refresh())} refreshing={refreshing || (readOnly && pulling)} topInset={!readOnly} tabBar={readOnly}>
       <View style={{ gap: 16 }}>
-        {readOnly ? null : (
+        {readOnly ? (
+          <SectionBackRow section="application" />
+        ) : (
           <View style={{ alignItems: "flex-end" }}>
             <LangSwitch />
           </View>

@@ -4,6 +4,8 @@
 
 export const PROFILE_RU = {
   "profile.myData": "Мои данные",
+  "profile.partData": "Данные",
+  "profile.partSettings": "Настройки",
   "profile.nameLabel": "Имя",
   "profile.emailLabel": "Почта",
   "profile.passwordOthers": "После смены пароля вы выйдете из аккаунта на других устройствах. Здесь вход сохранится.",
@@ -30,6 +32,8 @@ export type ProfileStringKey = keyof typeof PROFILE_RU;
 
 export const PROFILE_KY: Readonly<Record<ProfileStringKey, string>> = {
   "profile.myData": "Менин маалыматтарым",
+  "profile.partData": "Маалыматтар", // KY: needs native proofreading
+  "profile.partSettings": "Жөндөөлөр", // KY: needs native proofreading
   "profile.nameLabel": "Аты-жөнү",
   "profile.emailLabel": "Почта",
   "profile.passwordOthers": "Сырсөздү өзгөрткөндөн кийин башка түзмөктөрдөгү аккаунтуңуздан чыгасыз. Бул жерде кирип турасыз.",

@@ -61,12 +61,12 @@ export function bezierOf(token: string): (value: number) => number {
  * входят по очереди с шагом `stagger` мс (`index` - место в порядке чтения). До своей очереди блок скрыт (веб:
  * `animation-fill-mode: backwards`), после входа у него нет ни прозрачности, ни сдвига.
  */
-export function Enter({ index = 0, children, style, testID, onLayout }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; onLayout?: (event: LayoutChangeEvent) => void }) {
+export function Enter({ index = 0, still = false, children, style, testID, onLayout }: { index?: number; /** Стоит сразу, без входа (тот же узел, что у входящих: смена `still` не пересоздаёт содержимое). */ still?: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; onLayout?: (event: LayoutChangeEvent) => void }) {
   const { tokens } = useTheme();
   const motionless = useReducedMotion();
-  const [progress] = useState(() => new Animated.Value(motionless ? 1 : 0));
+  const [progress] = useState(() => new Animated.Value(motionless || still ? 1 : 0));
   useEffect(() => {
-    if (motionless) {
+    if (motionless || still) {
       progress.setValue(1);
       return undefined;
     }
@@ -79,11 +79,29 @@ export function Enter({ index = 0, children, style, testID, onLayout }: { index?
     });
     animation.start();
     return () => animation.stop();
-  }, [index, motionless, progress, tokens.easeOut, tokens.motionBase, tokens.stagger]);
+  }, [index, motionless, progress, still, tokens.easeOut, tokens.motionBase, tokens.stagger]);
   return (
     <Animated.View testID={testID} onLayout={onLayout} style={[style, { opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [tokens.rise, 0] }) }] }]}>
       {children}
     </Animated.View>
+  );
+}
+
+/** Сколько первых карточек списка входят по очереди (веб: `:nth-child(-n + 6)`); остальные стоят сразу. */
+export const STAGGER_LIMIT = 6;
+
+/**
+ * Карточка списка (веб: `.pt-uni-grid`, `.pt-place-grid`, `.pt-prof-grid`, `.pt-tests-grid` и др. `> :nth-child(-n + 6)`):
+ * первые шесть входят по очереди, остальные стоят сразу. Место в очереди берётся при появлении карточки и потом не меняется,
+ * а узел всегда один и тот же (`Enter`): сдвиг списка (новый документ, поиск) не пересоздаёт карточку и не сбрасывает её
+ * состояние.
+ */
+export function EnterItem({ index, children, style, testID }: { index: number; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const [order] = useState(index);
+  return (
+    <Enter index={Math.min(order, STAGGER_LIMIT)} still={order >= STAGGER_LIMIT} style={style} testID={testID}>
+      {children}
+    </Enter>
   );
 }
 
@@ -93,8 +111,9 @@ export function Enter({ index = 0, children, style, testID, onLayout }: { index?
  * Полоса вырастает из нуля слева направо один раз (`pt-fill-grow`): scaleX 0 -> 1 за `motionSlow` по `easeOut` после
  * `stagger * 2` мс. Ширина не анимируется.
  */
-export function GrowX({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+export function GrowX({ children, style, testID, delay }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; /** Задержка, мс: по умолчанию `stagger * 2` (полоса шагов «Главной»); у полос прогресса веба (`.pt-progress`) - 0. */ delay?: number }) {
   const { tokens } = useTheme();
+  const wait = delay ?? tokens.stagger * 2;
   const motionless = useReducedMotion();
   const [progress] = useState(() => new Animated.Value(motionless ? 1 : 0));
   useEffect(() => {
@@ -105,13 +124,13 @@ export function GrowX({ children, style, testID }: { children: ReactNode; style?
     const animation = Animated.timing(progress, {
       toValue: 1,
       duration: tokens.motionSlow,
-      delay: tokens.stagger * 2,
+      delay: wait,
       easing: bezierOf(tokens.easeOut),
       useNativeDriver: true,
     });
     animation.start();
     return () => animation.stop();
-  }, [motionless, progress, tokens.easeOut, tokens.motionSlow, tokens.stagger]);
+  }, [motionless, progress, tokens.easeOut, tokens.motionSlow, wait]);
   return (
     <Animated.View testID={testID} style={[style, { transformOrigin: "left center", transform: [{ scaleX: progress }] }]}>
       {children}
@@ -140,6 +159,34 @@ export function Turn({ turned, children, testID }: { turned: boolean; children: 
       {children}
     </Animated.View>
   );
+}
+
+// ---- Отклик сердечка -----------------------------------------------------------------------------------------------
+
+/**
+ * Сердечко «в избранное» (`pt-heart-pop`): играет только от нажатия, как на сайте (`data-pop` ставит обработчик клика).
+ * `trigger` - счётчик нажатий «добавить»: при каждом новом значении значок сжимается до 0.82, вырастает до 1.16 и встаёт
+ * на 1 за `motionSlow`. Избранное, пришедшее с сервера (опрос, обновление), не играет.
+ */
+export function Pop({ trigger, children }: { trigger: number; children: ReactNode }) {
+  const { tokens } = useTheme();
+  const motionless = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (trigger === 0 || motionless) return undefined;
+    const easing = bezierOf(tokens.easeOut);
+    scale.setValue(0.82);
+    const animation = Animated.sequence([
+      Animated.timing(scale, { toValue: 1.16, duration: Math.round(tokens.motionSlow * 0.55), easing, useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: Math.round(tokens.motionSlow * 0.45), easing, useNativeDriver: true }),
+    ]);
+    animation.start();
+    return () => {
+      animation.stop();
+      scale.setValue(1);
+    };
+  }, [motionless, scale, tokens.easeOut, tokens.motionSlow, trigger]);
+  return <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>;
 }
 
 // ---- Нажатие -------------------------------------------------------------------------------------------------------

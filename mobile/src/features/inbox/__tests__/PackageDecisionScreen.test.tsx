@@ -188,13 +188,16 @@ describe("Решение по комплекту (веб: /portal/package-notifi
     expect(announce.mock.calls.filter(([said]) => said === NOT_FOUND_SPOKEN)).toHaveLength(1); // на iPhone alert молчит: «не найдено» читается вслух
   });
 
-  it("«Открыть программу» ведёт на экран требований программы; «Что нового» на ленту", async () => {
+  it("«Открыть программу» ведёт на экран требований программы; «Что нового» на ленту; «Написать EVO» в конце - в беседу", async () => {
     const { transport } = fakeTransport({ application_package_notification_v1: packageNotificationRow(), application_package_detail_v1: packageDetailRow() });
     await render(transport);
     await fireEvent.press(await screen.findByTestId("decision-open-program"));
     expect(navigate).toHaveBeenCalledWith(preparationHref(APPLICATION_ID));
     await fireEvent.press(screen.getByTestId("decision-all"));
     expect(navigate).toHaveBeenCalledWith("/messages/updates");
+    expect(screen.getByTestId("detail-write-evo")).toHaveTextContent("Написать EVO");
+    await fireEvent.press(screen.getByTestId("detail-write-evo"));
+    expect(navigate).toHaveBeenLastCalledWith("/messages/chat");
   });
 
   it("негодный идентификатор: на сервер не ходит", async () => {

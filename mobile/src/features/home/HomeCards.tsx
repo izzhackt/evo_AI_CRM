@@ -1,13 +1,15 @@
 // Карточки «Главной» (HomeCase, HomeDates, HomeNews, CscaHomeCard, карточка анкеты approved и задача EVO из
 // OverviewView; веб #1412, #1355, #1489). Каждая карточка получает уже прочитанные данные и своё состояние: сбой
-// одного источника не трогает остальные. Шапка пути (приветствие, строка текущего шага, весь путь) - JourneySection.
-import { Bell, CalendarDays, Check, ClipboardCheck, FileText, MessagesSquare, Wallet, type LucideIcon } from "lucide-react-native";
+// одного источника не трогает остальные. Новый вид (вариант B «Живой EVO», 30.11.2026): заголовок раздела с числом над
+// карточкой листа (sheet.tsx), у главного дела - плитка 52, сумма крупно, срок «до …» и одна красная кнопка. Тексты те же,
+// что у веба, кроме главного дела (слово дела над названием): сверку держит src/domain/__tests__/home-web-parity.test.tsx.
+import { Bell, CalendarDays, Check, ChevronRight, ClipboardCheck, FileText, GraduationCap, MessagesSquare, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 import type { CscaHomeCardView } from "@web/lib/portal/csca-home-card";
 import { homeDaysLabel, homeDaysUntil, homeMonthShort, homeTimeLabel, homeWeek, laterHomeDate, upcomingHomeDates, type HomeDateItem } from "@web/lib/portal/home-dates";
-import { formatPortalString } from "@web/lib/portal/i18n";
+import { formatPortalString, type PortalStrings } from "@web/lib/portal/i18n";
 import { nearestUniversityIntake, universityDateLabel, universityMonthLabel } from "@web/lib/portal/universities";
 
 import { applicationSteps, caseRows, homeDueStatus, type HomeApplication, type HomeNewsView } from "@/domain/home-model";
@@ -25,13 +27,14 @@ import {
   studentActionDueLabel,
   type PortalNotificationKind,
 } from "@/domain/presentation";
+import { IconTile, SHEET_GHOST_BUTTON, SHEET_PRIMARY_BUTTON, SectionHead, SheetCard } from "@/features/home/sheet";
 import { APPLICATION_ROUTE, go, goStamped, openLink } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
-import { CardHead, CardSkeleton, EmptyBlock, InlineAlert, LinkButton, MIN_TARGET } from "@/ui/CardParts";
-import { Card } from "@/ui/Screen";
+import { CardSkeleton, EmptyBlock, InlineAlert, LinkButton, MIN_TARGET } from "@/ui/CardParts";
+import { Money } from "@/ui/Money";
 import { StatusPill } from "@/ui/StatusPill";
 import { Text } from "@/ui/Text";
 
@@ -46,23 +49,9 @@ function Skeletons({ load, label }: { load: Load; label: string }) {
   );
 }
 
-/** Значок в плитке (веб HomeIcon: 20 px у первой плитки, 18 у строк; тот же набор Lucide, что у меню). */
-function Tile({ icon: Icon, size, accent = false }: { icon: LucideIcon; size: number; accent?: boolean }) {
-  const { tokens } = useTheme();
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: tokens.radiusItem, alignItems: "center", justifyContent: "center", backgroundColor: accent ? tokens.accentSoft : tokens.bg }}
-    >
-      <Icon size={accent ? 20 : 18} strokeWidth={1.75} color={accent ? tokens.accent : tokens.text2} />
-    </View>
-  );
-}
-
 // ---- Что сделать сейчас ----------------------------------------------------------
 
-/** «?» в шапке карточки: пояснение «откуда это» по нажатию, а не строкой на экране (веб HomeHint, 18.11.2026). */
+/** «?» у заголовка раздела: пояснение «откуда это» по нажатию, а не строкой на экране (веб HomeHint, 18.11.2026). */
 function HintButton({ label, open, onPress }: { label: string; open: boolean; onPress: () => void }) {
   const { tokens } = useTheme();
   return (
@@ -88,6 +77,11 @@ function actionIcon(action: StudentPortalAction): LucideIcon {
   return action.kind === "payment" ? Wallet : FileText;
 }
 
+/** Что за дело одним словом над названием: «Оплата», «Загрузите документ», «Замените документ» (слова `actionTitle`). */
+function actionVerb(action: StudentPortalAction, admission: PortalStrings<"admission">): string {
+  return action.kind === "payment" ? admission.actionPayment : action.kind === "upload_document" ? admission.actionUpload : admission.actionReplace;
+}
+
 /** Срок дела словом в пилюле: «через 5 дней», «завтра», красным «просрочено на 3 дня» (HomeCase DueStatus, веб). */
 function DueStatus({ dueAt, now, testID }: { dueAt: string; now: Date; testID?: string }) {
   const { lang, t } = useLang();
@@ -95,103 +89,125 @@ function DueStatus({ dueAt, now, testID }: { dueAt: string; now: Date; testID?: 
   return <StatusPill label={status.label} tone={status.tone} testID={testID} />;
 }
 
+/** Сумма и срок главного дела одной строкой (макет): «600 $», значок календаря и «до 20.01.2027», пилюля «через 51 день». */
+function PrimaryTerms({ action, now }: { action: StudentPortalAction; now: Date }) {
+  const { t, format } = useLang();
+  const { tokens } = useTheme();
+  const admission = t("admission");
+  const due = action.dueAt ? studentActionDueLabel(action) : null;
+  if (!due && action.kind !== "payment") return null;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8 }}>
+      {action.kind === "payment" ? (
+        <Money testID="case-primary-amount" weight="bold" size={AMOUNT_SIZE} maxFontSizeMultiplier={1.4}>
+          {formatPortalMoney(action.amountMinor, action.currency)}
+        </Money>
+      ) : null}
+      {due && action.dueAt ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <CalendarDays size={16} strokeWidth={1.75} color={tokens.text2} />
+            <Text variant="secondary" tone="text2" style={{ fontVariant: ["tabular-nums"] }}>
+              {format(admission.howToPayAmountDue, { date: due })}
+            </Text>
+          </View>
+          <DueStatus dueAt={action.dueAt} now={now} testID="case-primary-due" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Сумма главного дела (макет: 26 pt жирным; моноширинным, как все суммы: `ui/Money.tsx`). */
+const AMOUNT_SIZE = 26;
+
 export function CaseCard({ overview, load, now }: { overview: StudentPortalOverview | null; load: Load | null; now: Date }) {
   const { lang, t, format } = useLang();
   const { tokens } = useTheme();
   const home = t("home");
   const admission = t("admission");
   const { primary, next, remaining } = caseRows(overview);
-  const primaryDue = primary ? studentActionDueLabel(primary) : null;
   const [hint, setHint] = useState(false);
   const failed = load !== null;
   return (
-    <Card>
-      <CardHead
+    <View style={{ gap: 12 }}>
+      <SectionHead
         title={home.caseHeading}
         count={failed ? null : (overview?.studentActions.length ?? null)}
         action={failed ? null : <HintButton label={home.caseHint} open={hint} onPress={() => setHint((value) => !value)} />}
       />
-      {hint ? (
-        <View style={{ padding: 12, borderRadius: tokens.radiusItem, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.bg }} testID="case-hint-text">
-          <Text variant="caption">{home.caseFoot}</Text>
-        </View>
-      ) : null}
-      {load ? (
-        <Skeletons load={load} label={home.caseHeading} />
-      ) : primary ? (
-        <View style={{ gap: 12 }} testID="case-primary">
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Tile icon={actionIcon(primary)} size={36} accent />
-            <Text variant="heading" style={{ flex: 1 }}>
-              {actionTitle(primary, admission)}
-            </Text>
+      <SheetCard>
+        {hint ? (
+          <View style={{ padding: 12, borderRadius: 14, backgroundColor: tokens.bg }} testID="case-hint-text">
+            <Text variant="caption">{home.caseFoot}</Text>
           </View>
-          {/* Срок и сумма - только когда они есть: «Срок: не указан» ничего не сообщает. */}
-          {(primaryDue && primary.dueAt) || primary.kind === "payment" ? (
-            <View style={{ gap: 8 }}>
-              {primaryDue && primary.dueAt ? (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                  <Text variant="secondary" tone="text2">
-                    {admission.dueTerm}
-                  </Text>
-                  <Text variant="secondary">{primaryDue}</Text>
-                  <DueStatus dueAt={primary.dueAt} now={now} testID="case-primary-due" />
-                </View>
-              ) : null}
-              {primary.kind === "payment" ? (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 6 }}>
-                  <Text variant="secondary" tone="text2">
-                    {admission.amountTerm}
-                  </Text>
-                  <Text variant="data">{formatPortalMoney(primary.amountMinor, primary.currency)}</Text>
-                </View>
-              ) : null}
+        ) : null}
+        {load ? (
+          <Skeletons load={load} label={home.caseHeading} />
+        ) : primary ? (
+          <View style={{ gap: 16 }} testID="case-primary">
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <IconTile icon={actionIcon(primary)} size={52} accent />
+              {/* Читалка слышит одну фразу «Оплата: Сервисный сбор EVO», как заголовок дела веба. */}
+              <View accessible accessibilityLabel={actionTitle(primary, admission)} testID="case-primary-title" style={{ flex: 1, gap: 2 }}>
+                <Text variant="caption" tone="text2">
+                  {actionVerb(primary, admission)}
+                </Text>
+                <Text variant="heading" style={{ fontFamily: sansFont("bold"), fontSize: 19, lineHeight: 24 }}>
+                  {primary.label}
+                </Text>
+              </View>
             </View>
-          ) : null}
-          {/* Красная кнопка только у первого дела: следующие - строками ниже. */}
-          <Button
-            label={primary.kind === "payment" ? admission.openPayment : admission.openDocument}
-            onPress={() => go(actionHref(primary))}
-            testID="case-open"
-          />
-        </View>
-      ) : (
-        <EmptyBlock icon={ClipboardCheck} title={overview ? admission.calmDone : admission.calmNoPlan} />
-      )}
-      {!failed && (next.length > 0 || remaining > 0) ? (
-        <View testID="case-rest" style={{ marginHorizontal: -16, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: tokens.line }}>
-          {next.map((action, index) => {
-            const due = action.dueAt ? studentActionDueLabel(action) : null;
-            const title = actionTitle(action, admission);
-            // Читалка слышит и дату, и слова пилюли («Срок 12.09.2026, через 4 дня»): веб читает оба (`pt-sr-only` и пилюля).
-            const status = action.dueAt ? homeDueStatus(action.dueAt, now, lang, home) : null;
-            return (
-              <Pressable
-                key={action.kind === "payment" ? `payment-${index}` : action.documentSlotId}
-                accessibilityRole="button"
-                accessibilityLabel={`${title}${due ? `. ${admission.dueTerm} ${due}${status ? `, ${status.label}` : ""}` : ""}`}
-                onPress={() => go(actionHref(action))}
-                testID={`case-next-${index}`}
-                style={{ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.line }}
-              >
-                <Tile icon={actionIcon(action)} size={32} />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text variant="secondary" style={{ fontFamily: sansFont("medium") }}>
-                    {title}
-                  </Text>
-                  {due && action.dueAt ? (
-                    <View style={{ flexDirection: "row" }}>
-                      <DueStatus dueAt={action.dueAt} now={now} />
-                    </View>
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })}
-          {remaining > 0 ? <LinkButton label={format(home.caseMore, { count: String(remaining) })} onPress={() => go("/documents")} testID="case-more" /> : null}
-        </View>
-      ) : null}
-    </Card>
+            {/* Срок и сумма - только когда они есть: «Срок: не указан» ничего не сообщает. */}
+            <PrimaryTerms action={primary} now={now} />
+            {/* Красная кнопка только у первого дела: следующие - строками ниже. */}
+            <Button
+              label={primary.kind === "payment" ? admission.openPayment : admission.openDocument}
+              onPress={() => go(actionHref(primary))}
+              testID="case-open"
+              style={SHEET_PRIMARY_BUTTON}
+            />
+          </View>
+        ) : (
+          <EmptyBlock icon={ClipboardCheck} title={overview ? admission.calmDone : admission.calmNoPlan} />
+        )}
+        {!failed && (next.length > 0 || remaining > 0) ? (
+          <View testID="case-rest" style={{ marginHorizontal: -16, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tokens.line }}>
+            {next.map((action, index) => {
+              const due = action.dueAt ? studentActionDueLabel(action) : null;
+              const title = actionTitle(action, admission);
+              // Читалка слышит и дату, и слова пилюли («Срок 12.09.2026, через 4 дня»): веб читает оба (`pt-sr-only` и пилюля).
+              const status = action.dueAt ? homeDueStatus(action.dueAt, now, lang, home) : null;
+              return (
+                <Pressable
+                  key={action.kind === "payment" ? `payment-${index}` : action.documentSlotId}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${title}${due ? `. ${admission.dueTerm} ${due}${status ? `, ${status.label}` : ""}` : ""}`}
+                  onPress={() => go(actionHref(action))}
+                  testID={`case-next-${index}`}
+                  style={({ pressed }) => ({ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth, borderTopColor: tokens.line, opacity: pressed ? 0.7 : 1 })}
+                >
+                  <IconTile icon={actionIcon(action)} size={40} />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text variant="body" style={{ fontFamily: sansFont("semibold"), fontSize: 16, lineHeight: 21 }}>
+                      {title}
+                    </Text>
+                    {/* Срок у следующих дел остаётся пилюлей: просрочка - предупреждение, его не прячут. */}
+                    {due && action.dueAt ? (
+                      <View style={{ flexDirection: "row" }}>
+                        <DueStatus dueAt={action.dueAt} now={now} />
+                      </View>
+                    ) : null}
+                  </View>
+                  <ChevronRight size={20} strokeWidth={1.75} color={tokens.text2} />
+                </Pressable>
+              );
+            })}
+            {remaining > 0 ? <LinkButton label={format(home.caseMore, { count: String(remaining) })} onPress={() => go("/documents")} testID="case-more" /> : null}
+          </View>
+        ) : null}
+      </SheetCard>
+    </View>
   );
 }
 
@@ -206,11 +222,11 @@ export function ApplicationCard({ application, now }: { application: HomeApplica
   const admission = t("admission");
   const steps = applicationSteps(application, now, lang, home);
   return (
-    <Card>
+    <SheetCard>
       <Text variant="caption" tone="text2" bold style={{ textTransform: "uppercase", letterSpacing: 0.8 }}>
         {home.applicationKicker}
       </Text>
-      <Text variant="heading" accessibilityRole="header">
+      <Text variant="heading" accessibilityRole="header" style={{ fontFamily: sansFont("bold") }}>
         {admission.pendingApplicationHeading}
       </Text>
       <View testID="application-steps" accessibilityRole="list">
@@ -228,15 +244,15 @@ export function ApplicationCard({ application, now }: { application: HomeApplica
               {step.text}
             </Text>
             {step.date ? (
-              <Text variant="caption" tone="text2">
+              <Text variant="caption" tone="text2" style={{ fontVariant: ["tabular-nums"] }}>
                 {step.date}
               </Text>
             ) : null}
           </View>
         ))}
       </View>
-      <Button label={admission.pendingApplicationLink} variant="ghost" onPress={() => go(APPLICATION_ROUTE)} testID="application-open" />
-    </Card>
+      <Button label={admission.pendingApplicationLink} variant="ghost" onPress={() => go(APPLICATION_ROUTE)} testID="application-open" style={SHEET_GHOST_BUTTON} />
+    </SheetCard>
   );
 }
 
@@ -248,26 +264,26 @@ export function EvoTaskCard({ action }: { action: StudentPortalEvoAction }) {
   const due = evoActionDueLabel(action);
   const tone = evoActionTone(action);
   return (
-    <Card>
-      <Text variant="heading" accessibilityRole="header">
-        {admission.evoHeading}
-      </Text>
-      <Text variant="body" bold testID="evo-title">
-        {action.title}
-      </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: tokens.radiusChip, backgroundColor: tone === "warn" ? tokens.accentSoft : tokens.skeleton }}>
-          <Text variant="caption" bold tone={tone === "warn" ? "error" : "text"}>
-            {evoActionStatusLabel(action, admission)}
-          </Text>
+    <View style={{ gap: 12 }}>
+      <SectionHead title={admission.evoHeading} />
+      <SheetCard>
+        <Text variant="body" bold testID="evo-title" style={{ fontSize: 17 }}>
+          {action.title}
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: tokens.radiusChip, backgroundColor: tone === "warn" ? tokens.accentSoft : tokens.skeleton }}>
+            <Text variant="caption" bold tone={tone === "warn" ? "error" : "text"}>
+              {evoActionStatusLabel(action, admission)}
+            </Text>
+          </View>
+          {due ? (
+            <Text variant="secondary" tone="text2" style={{ fontVariant: ["tabular-nums"] }}>
+              {admission.dueTerm} {due}
+            </Text>
+          ) : null}
         </View>
-        {due ? (
-          <Text variant="secondary" tone="text2">
-            {admission.dueTerm} {due}
-          </Text>
-        ) : null}
-      </View>
-    </Card>
+      </SheetCard>
+    </View>
   );
 }
 
@@ -313,13 +329,13 @@ function DateRow({ item, right, soon, separated }: { item: HomeDateItem; right: 
       accessibilityRole="button"
       accessibilityLabel={`${universityDateLabel(item.day, lang)}. ${item.title}${right ? `. ${right}` : ""}`}
       onPress={() => goStamped(item.href)}
-      style={{ minHeight: MIN_TARGET, flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 10, borderTopWidth: separated ? 1 : 0, borderTopColor: tokens.line }}
+      style={({ pressed }) => ({ minHeight: MIN_TARGET, flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 10, borderTopWidth: separated ? StyleSheet.hairlineWidth : 0, borderTopColor: tokens.line, opacity: pressed ? 0.7 : 1 })}
       testID={`date-${item.day}`}
     >
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ width: 44, height: 44, borderRadius: tokens.radiusItem, backgroundColor: tokens.bg, alignItems: "center", justifyContent: "center" }}
+        style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: tokens.bg, alignItems: "center", justifyContent: "center" }}
       >
         <Text variant="body" bold style={{ fontVariant: ["tabular-nums"], lineHeight: 18 }}>
           {Number(item.day.slice(8))}
@@ -329,7 +345,9 @@ function DateRow({ item, right, soon, separated }: { item: HomeDateItem; right: 
         </Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="secondary">{item.title}</Text>
+        <Text variant="secondary" style={{ fontFamily: sansFont("medium") }}>
+          {item.title}
+        </Text>
         {right ? (
           <Text variant="caption" tone={soon ? "text" : "text2"} bold={soon} testID={`date-left-${item.day}`}>
             {right}
@@ -353,47 +371,49 @@ export function DatesCard({ items, today }: { items: readonly HomeDateItem[]; to
   const later = upcoming.length === 0 ? laterHomeDate(items, today) : null;
   const marked = new Set(items.map((item) => item.day));
   return (
-    <Card>
-      <CardHead title={home.datesHeading} count={upcoming.length} />
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", gap: 4 }} testID="week-strip">
-        {homeWeek(today).map((day) => {
-          const isToday = day === today;
-          return (
-            <View key={day} style={{ flex: 1, alignItems: "center", gap: 6 }}>
-              <Text variant="caption" tone="text2">
-                {weekday(day, lang)}
-              </Text>
-              <View
-                testID={isToday ? "week-today" : undefined}
-                style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: isToday ? tokens.accent : "transparent" }}
-              >
-                <Text variant="secondary" bold style={{ color: isToday ? tokens.onAccent : tokens.text, fontVariant: ["tabular-nums"] }}>
-                  {Number(day.slice(8))}
+    <View style={{ gap: 12 }}>
+      <SectionHead title={home.datesHeading} count={upcoming.length} />
+      <SheetCard>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", gap: 4 }} testID="week-strip">
+          {homeWeek(today).map((day) => {
+            const isToday = day === today;
+            return (
+              <View key={day} style={{ flex: 1, alignItems: "center", gap: 6 }}>
+                <Text variant="caption" tone="text2">
+                  {weekday(day, lang)}
                 </Text>
+                <View
+                  testID={isToday ? "week-today" : undefined}
+                  style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: isToday ? tokens.accent : "transparent" }}
+                >
+                  <Text variant="secondary" bold style={{ color: isToday ? tokens.onAccent : tokens.text, fontVariant: ["tabular-nums"] }}>
+                    {Number(day.slice(8))}
+                  </Text>
+                </View>
+                <View testID={marked.has(day) ? `week-marked-${day}` : undefined} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: marked.has(day) ? tokens.text : "transparent" }} />
               </View>
-              <View testID={marked.has(day) ? `week-marked-${day}` : undefined} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: marked.has(day) ? tokens.text : "transparent" }} />
-            </View>
-          );
-        })}
-      </View>
-      {upcoming.length > 0 ? (
-        <View accessibilityRole="list">
-          {upcoming.map((item, index) => {
-            const days = homeDaysUntil(item.day, today);
-            return <DateRow key={`${item.day}-${item.href}-${item.title}`} item={item} right={homeDaysLabel(days, lang, home)} soon={days <= 1} separated={index > 0} />;
+            );
           })}
         </View>
-      ) : later ? (
-        <View style={{ gap: 2 }} testID="dates-later">
-          <Text variant="caption" tone="text2" bold>
-            {home.datesLater}
-          </Text>
-          <DateRow item={later} right={later.day.slice(0, 4) === today.slice(0, 4) ? null : later.day.slice(0, 4)} soon={false} separated={false} />
-        </View>
-      ) : (
-        <EmptyBlock compact icon={CalendarDays} title={home.datesEmptyTitle} body={home.datesEmptyBody} />
-      )}
-    </Card>
+        {upcoming.length > 0 ? (
+          <View accessibilityRole="list">
+            {upcoming.map((item, index) => {
+              const days = homeDaysUntil(item.day, today);
+              return <DateRow key={`${item.day}-${item.href}-${item.title}`} item={item} right={homeDaysLabel(days, lang, home)} soon={days <= 1} separated={index > 0} />;
+            })}
+          </View>
+        ) : later ? (
+          <View style={{ gap: 2 }} testID="dates-later">
+            <Text variant="caption" tone="text2" bold>
+              {home.datesLater}
+            </Text>
+            <DateRow item={later} right={later.day.slice(0, 4) === today.slice(0, 4) ? null : later.day.slice(0, 4)} soon={false} separated={false} />
+          </View>
+        ) : (
+          <EmptyBlock compact icon={CalendarDays} title={home.datesEmptyTitle} body={home.datesEmptyBody} />
+        )}
+      </SheetCard>
+    </View>
   );
 }
 
@@ -414,58 +434,60 @@ export function NewsCard({ news, load, now }: { news: HomeNewsView | null; load:
   const messages = t("messages");
   const admission = t("admission");
   return (
-    <Card>
-      <CardHead
+    <View style={{ gap: 12 }}>
+      <SectionHead
         title={messages.updatesTitle}
         count={news?.unread ?? null}
         action={news && news.items.length > 0 ? <LinkButton label={home.newsAll} onPress={() => go("/messages/updates")} testID="news-all" /> : null}
       />
-      {load ? (
-        <Skeletons load={load} label={messages.updatesTitle} />
-      ) : !news || news.items.length === 0 ? (
-        <EmptyBlock icon={MessagesSquare} title={admission.notificationsEmptyTitle} body={admission.notificationsEmptyBody} />
-      ) : (
-        <View accessibilityRole="list">
-          {news.items.map((item, index) => {
-            const text = portalNotificationText(item, admission);
-            // Время словом: «сегодня, 14:00», «вчера», «3 дня назад» (веб HomeNews, 18.11.2026).
-            const when = homeTimeLabel(item.createdAt, now, lang, home);
-            const unread = item.readAt === null;
-            const Icon = KIND_ICON[portalNotificationKind(item)];
-            return (
-              <Pressable
-                key={item.notificationId}
-                accessibilityRole="button"
-                accessibilityLabel={`${unread ? `${admission.statusNew}: ` : ""}${text.title}${when ? `. ${when}` : ""}`}
-                onPress={() => go(notificationRoute(item))}
-                testID={`news-${item.notificationId}`}
-                style={{ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.line }}
-              >
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Tile icon={Icon} size={32} />
-                  {unread ? (
-                    <View
-                      testID={`news-unread-${item.notificationId}`}
-                      style={{ position: "absolute", top: -3, right: -3, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: tokens.surface, backgroundColor: tokens.accent }}
-                    />
-                  ) : null}
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="secondary" bold={unread}>
-                    {text.title}
-                  </Text>
-                  {when ? (
-                    <Text variant="caption" tone="text2">
-                      {when}
+      <SheetCard>
+        {load ? (
+          <Skeletons load={load} label={messages.updatesTitle} />
+        ) : !news || news.items.length === 0 ? (
+          <EmptyBlock icon={MessagesSquare} title={admission.notificationsEmptyTitle} body={admission.notificationsEmptyBody} />
+        ) : (
+          <View accessibilityRole="list">
+            {news.items.map((item, index) => {
+              const text = portalNotificationText(item, admission);
+              // Время словом: «сегодня, 14:00», «вчера», «3 дня назад» (веб HomeNews, 18.11.2026).
+              const when = homeTimeLabel(item.createdAt, now, lang, home);
+              const unread = item.readAt === null;
+              const Icon = KIND_ICON[portalNotificationKind(item)];
+              return (
+                <Pressable
+                  key={item.notificationId}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${unread ? `${admission.statusNew}: ` : ""}${text.title}${when ? `. ${when}` : ""}`}
+                  onPress={() => go(notificationRoute(item))}
+                  testID={`news-${item.notificationId}`}
+                  style={({ pressed }) => ({ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth, borderTopColor: tokens.line, opacity: pressed ? 0.7 : 1 })}
+                >
+                  <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <IconTile icon={Icon} size={40} />
+                    {unread ? (
+                      <View
+                        testID={`news-unread-${item.notificationId}`}
+                        style={{ position: "absolute", top: -3, right: -3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: tokens.surface, backgroundColor: tokens.accent }}
+                      />
+                    ) : null}
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="secondary" bold={unread} style={unread ? undefined : { fontFamily: sansFont("medium") }}>
+                      {text.title}
                     </Text>
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-    </Card>
+                    {when ? (
+                      <Text variant="caption" tone="text2">
+                        {when}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </SheetCard>
+    </View>
   );
 }
 
@@ -477,19 +499,24 @@ export function NewsCard({ news, load, now }: { news: HomeNewsView | null; load:
  */
 export function CscaCard({ view }: { view: CscaHomeCardView }) {
   return (
-    <Card>
-      <Text variant="heading" accessibilityRole="header">
-        {view.title}
-      </Text>
-      <Text variant="secondary">{view.summary}</Text>
-      {view.session ? (
-        <View style={{ gap: 2 }} testID="csca-session">
-          <Text variant="secondary" tone="text2">
-            {view.session.line}
+    <View style={{ gap: 12 }}>
+      <SectionHead title={view.title} />
+      <SheetCard>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <IconTile icon={GraduationCap} size={40} />
+          <Text variant="secondary" style={{ flex: 1, fontFamily: sansFont("medium") }}>
+            {view.summary}
           </Text>
         </View>
-      ) : null}
-      <Button variant="ghost" label={view.action} onPress={() => openLink(view.href)} testID="csca-open" />
-    </Card>
+        {view.session ? (
+          <View style={{ gap: 2 }} testID="csca-session">
+            <Text variant="secondary" tone="text2">
+              {view.session.line}
+            </Text>
+          </View>
+        ) : null}
+        <Button variant="ghost" label={view.action} onPress={() => openLink(view.href)} testID="csca-open" style={SHEET_GHOST_BUTTON} />
+      </SheetCard>
+    </View>
   );
 }

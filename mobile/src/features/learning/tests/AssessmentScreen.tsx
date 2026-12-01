@@ -50,7 +50,7 @@ export function AssessmentScreen({ instrumentKey, attemptId, from = null }: { in
   const s = t("tests");
   const catalog = useAssessmentCatalog();
   const shown = useAssessmentAttempt(attemptId);
-  const header = (title: string) => <SubHeader title={title} onBack={() => leaveTests(origin)} backLabel={s.backToCatalog} testID="assessment-title" />;
+  const header = (title: string) => <SubHeader title={title} onBack={() => leaveTests(origin)} backLabel={origin === "study" ? m("shell.tabStudy") : s.backToCatalog} testID="assessment-title" />;
   if (!isAssessmentKey(instrumentKey)) {
     return (
       <StackPage header={header(s.title)} testID="assessment-screen">

@@ -1,6 +1,6 @@
 // Карточка «Не удалось обновить уведомления» + «Повторить» (веб: `.pt-notification-error` в PortalNotificationUpdates): тихая
-// карточка под верхней полосой, показывается, пока последний опрос не удался. Кнопка опрашивает сразу.
-// Стоит В ПОТОКЕ раскладки кабинета между верхней полосой и вкладками (`(app)/_layout.tsx`), а не поверх содержимого: пока карточка
+// карточка у верха экрана, под безопасной зоной, показывается, пока последний опрос не удался. Кнопка опрашивает сразу.
+// Стоит В ПОТОКЕ раскладки кабинета над экранами вкладок (`(app)/_layout.tsx`), а не поверх содержимого: пока карточка
 // есть, экраны ниже сдвигаются вниз, и ничто под ней не прячется. Веб держит её поверх страницы (`position: fixed`), но страница
 // там листается самим браузером; в приложении экраны сами прокручиваются к своим блокам (блок сбоя теста «Повторить сохранение»
 // встаёт наверху прокрутки, ровно под плавающей карточкой, и нажатия попадали в карточку: QA#2, D4). Тот же сбой API даёт обе
@@ -32,7 +32,7 @@ class NoticeBoundary extends Component<{ children: ReactNode }, { failed: boolea
   }
 }
 
-function PollFailureCard() {
+function PollFailureCard({ topInset }: { topInset: number }) {
   const { failed, retry } = usePortalPollFailure();
   const { shell } = useLang();
   const { tokens } = useTheme();
@@ -50,7 +50,7 @@ function PollFailureCard() {
   useEffect(() => () => reportTopNoticeHeight(0), []);
   if (!visible) return null;
   return (
-    <View onLayout={(event) => reportTopNoticeHeight(event.nativeEvent.layout.height)} testID="poll-failure-anchor" style={{ paddingHorizontal: 16, paddingBottom: 8, backgroundColor: tokens.bg }}>
+    <View onLayout={(event) => reportTopNoticeHeight(event.nativeEvent.layout.height - topInset)} testID="poll-failure-anchor" style={{ paddingHorizontal: 16, paddingTop: topInset, paddingBottom: 8, backgroundColor: tokens.bg }}>
       <View
         accessibilityRole="alert"
         testID="poll-failure"
@@ -65,10 +65,15 @@ function PollFailureCard() {
   );
 }
 
-export function PollFailureNotice() {
+/**
+ * `topInset`: карточка стоит у самого верха экрана (над вкладками полосы безопасной зоны нет - отступ у каждого экрана свой) и сама
+ * отступает на высоту строки состояния, а экраны под ней начинаются без отступа (новый вид, 30.11.2026). Высота для смещения
+ * клавиатуры (`top-chrome.ts`) - без этого отступа: его добавляет сам `useTopChromeHeight`.
+ */
+export function PollFailureNotice({ topInset = 0 }: { topInset?: number }) {
   return (
     <NoticeBoundary>
-      <PollFailureCard />
+      <PollFailureCard topInset={topInset} />
     </NoticeBoundary>
   );
 }

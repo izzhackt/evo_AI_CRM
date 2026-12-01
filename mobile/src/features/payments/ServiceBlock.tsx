@@ -8,6 +8,7 @@ import type { PaymentsIo } from "@/features/payments/io";
 import { PaymentTable, type AttachedProofs } from "@/features/payments/PaymentRow";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
+import { Money } from "@/ui/Money";
 import { Text } from "@/ui/Text";
 
 function Tiles({ tiles, testIDPrefix, index }: { tiles: readonly AmountTile[]; testIDPrefix: string; index: number }) {
@@ -20,9 +21,9 @@ function Tiles({ tiles, testIDPrefix, index }: { tiles: readonly AmountTile[]; t
           <Text variant="caption" tone="text2">
             {tile.label}
           </Text>
-          <Text variant="data" bold testID={`${testIDPrefix}-${tile.key}-${index}`}>
+          <Money weight="bold" testID={`${testIDPrefix}-${tile.key}-${index}`}>
             {tile.value}
-          </Text>
+          </Money>
           {tile.aside ? (
             <Text variant="caption" tone="text2" testID={`${testIDPrefix}-${tile.key}-aside-${index}`}>
               {tile.aside}

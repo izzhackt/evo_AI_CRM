@@ -11,7 +11,7 @@ import type { ScrollTarget } from "@/ui/Screen";
 
 export function RunnerPage({ children, header, scrollRef, onScrollY, testID }: { children: ReactNode; header: ReactNode; scrollRef?: RefObject<ScrollTarget | null>; onScrollY?: (y: number) => void; testID?: string }) {
   const { tokens } = useTheme();
-  // Тот же запас под панель и кнопку «Написать EVO», что у `StackPage`: «Продолжить» и «Далее» внизу страницы не прячутся под панелью.
+  // Тот же запас под панель, что у `StackPage`: «Продолжить» и «Далее» внизу страницы не прячутся под панелью.
   const bottom = useStackPageBottom();
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }} testID={testID}>

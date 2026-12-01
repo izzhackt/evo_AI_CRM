@@ -74,10 +74,10 @@ describe("входы в «Подбор с Эви» и «Открыть ката�
     expect(stack(view).filter((name) => name === "evi")).toHaveLength(1);
   });
 
-  it("каталог оказался поверх Эви (например, из меню ☰ «Профессии»): вход в Эви возвращает к прежней Эви, а не кладёт вторую", async () => {
+  it("каталог оказался поверх Эви (например, переходом `navigate` на «Профессии»): вход в Эви возвращает к прежней Эви, а не кладёт вторую", async () => {
     const view = await renderRouter(ROUTES, { initialUrl: "/professions" });
     await press("open-evi");
-    // Меню ☰ ведёт на раздел обычным `navigate`: каталог поверх Эви.
+    // Раздел открыт обычным `navigate`: каталог поверх Эви.
     await act(async () => router.navigate("/professions"));
     expect(stack(view)).toEqual(["index", "evi", "index"]);
     await press("open-evi");

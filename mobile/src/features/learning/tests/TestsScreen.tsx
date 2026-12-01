@@ -1,8 +1,11 @@
 // «Тесты»: каталог (английский 36 заданий, интересы ORVIS 92 утверждения) и история попыток (как веб /portal/tests).
 // Новый вид приложения («Живой EVO», 30.11.2026): строка «‹ Учёба» к оглавлению вкладки и крупный заголовок, у каждого теста карточка
-// без рамки (значок как у строки теста на «Учёбе», название, состояние чипом, описание, у начатого полоса ответов), одна красная
-// кнопка главного действия и строка второго (у начатого после завершённого - «Открыть результат», у завершённого - «Пройти заново»),
-// как карточка модуля «Английского». «История» - заголовок со счётчиком и строки-переходы к результату попытки; без завершённых
+// без рамки (значок как у строки теста на «Учёбе», название, состояние чипом, описание, у начатого полоса ответов), кнопка главного
+// действия и строка второго (у начатого после завершённого - «Открыть результат», у завершённого - «Пройти заново»), как карточка
+// модуля «Английского». Красная кнопка на экране одна (правило `hub/controls`; дизайн-проверка #1634, P3-1): у теста, который студенту
+// делать дальше, - начатого («Продолжить»), а если начатых нет, первого не начатого («Начать»); у остальных то же действие серой
+// пилюлей, как на «Учёбе». Когда все тесты завершены, красная у первого («Открыть результат»). «История» - заголовок со счётчиком и
+// строки-переходы к результату попытки; без завершённых
 // попыток раздела нет. Новая попытка не заменяет прошлый результат, но поясняющих строк сайта («Новая попытка не заменяет…», «Можно
 // прерваться…», «Здесь появятся завершённые попытки», «Когда проверенные задания будут опубликованы…») нет: на экране заголовки,
 // данные и кнопки (замечание владельца 01.12.2026).
@@ -17,6 +20,7 @@ import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
 import { PrimaryButton, StatusChip } from "@/features/hub/controls";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { HubCard, HubTitle, IconTile, ListRow, ProgressLine, RowLine, SectionHeading, font } from "@/features/hub/parts";
+import { PillButton } from "@/features/learning/csca/parts";
 import { assessmentDateLabel } from "@/features/learning/tests/dates";
 import { testIcon } from "@/features/learning/tests/look";
 import { useAssessmentCatalog } from "@/features/learning/tests/queries";
@@ -40,14 +44,29 @@ type Instrument = AssessmentCatalog["instruments"][number];
 type Attempt = AssessmentCatalog["attempts"][number];
 type Action = Readonly<{ label: string; open: () => void; testID: string }>;
 
-function TestCard({ instrument, attempts, index }: { instrument: Instrument; attempts: readonly Attempt[]; index: number }) {
+/** Начатая попытка теста, если она есть среди попыток каталога. */
+function draftOf(instrument: Instrument, attempts: readonly Attempt[]): Attempt | null {
+  return instrument.draftAttemptId ? (attempts.find((a) => a.attemptId === instrument.draftAttemptId) ?? null) : null;
+}
+
+/**
+ * Какому тесту отдать единственную красную кнопку: начатому («Продолжить»), а если начатых нет, первому не начатому («Начать»);
+ * когда все завершены, первому («Открыть результат»). Порядок - порядок каталога.
+ */
+function primaryTestKey(instruments: readonly Instrument[], attempts: readonly Attempt[]): string | null {
+  const next = instruments.find((i) => draftOf(i, attempts) !== null) ?? instruments.find((i) => i.latestCompletedAttemptId === null);
+  return (next ?? instruments[0])?.instrumentKey ?? null;
+}
+
+function TestCard({ instrument, attempts, index, primary }: { instrument: Instrument; attempts: readonly Attempt[]; index: number; primary: boolean }) {
   const { t, format } = useLang();
   const s = t("tests");
   const key = instrument.instrumentKey;
   const completed = instrument.latestCompletedAttemptId;
-  const draft = instrument.draftAttemptId ? (attempts.find((a) => a.attemptId === instrument.draftAttemptId) ?? null) : null;
+  const draft = draftOf(instrument, attempts);
   const status = draft ? format(s.cardDraft, { answered: String(draft.answeredCount), total: String(draft.questionCount) }) : completed ? s.cardCompleted : s.cardNew;
-  // Одна красная кнопка на тест: начатый продолжают, завершённый открывают результатом, новый начинают. Второе действие - строкой ниже.
+  // Главное действие теста: начатый продолжают, завершённый открывают результатом, новый начинают. Красная она только у `primary`
+  // (один тест на экран), у остальных серая пилюля. Второе действие - строкой ниже.
   const result: Action | null = completed ? { label: s.cardOpenResult, open: () => openAssessment(key, completed), testID: `assessment-result-${key}` } : null;
   const start: Action = { label: completed ? s.cardRetake : s.cardStart, open: () => openAssessment(key), testID: `assessment-start-${key}` };
   const main: Action = draft ? { label: s.cardContinue, open: () => openAssessment(key), testID: `assessment-continue-${key}` } : (result ?? start);
@@ -71,7 +90,11 @@ function TestCard({ instrument, attempts, index }: { instrument: Instrument; att
         {draft ? (
           <ProgressLine done={draft.answeredCount} total={draft.questionCount} label={format(s.progressAria, { count: String(draft.answeredCount), total: String(draft.questionCount) })} testID={`tests-progress-${key}`} />
         ) : null}
-        <PrimaryButton label={main.label} onPress={main.open} testID={main.testID} style={{ marginTop: 4 }} />
+        {primary ? (
+          <PrimaryButton label={main.label} onPress={main.open} testID={main.testID} style={{ marginTop: 4 }} />
+        ) : (
+          <PillButton label={main.label} onPress={main.open} testID={main.testID} style={{ marginTop: 4 }} />
+        )}
         {second ? (
           <View>
             <RowLine inset={0} />
@@ -127,6 +150,7 @@ export function TestsScreen() {
   const catalog = useAssessmentCatalog();
   const { refreshing, pull } = usePullRefresh(catalog.refetch);
   const data = catalog.data;
+  const primary = data ? primaryTestKey(data.instruments, data.attempts) : null;
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="tests-screen">
@@ -152,7 +176,7 @@ export function TestsScreen() {
           <>
             {/* Карточки тестов входят по очереди (веб `.pt-tests-grid > :nth-child(-n + 6)`). */}
             {data.instruments.map((instrument, index) => (
-              <TestCard key={instrument.instrumentKey} instrument={instrument} attempts={data.attempts} index={index} />
+              <TestCard key={instrument.instrumentKey} instrument={instrument} attempts={data.attempts} index={index} primary={instrument.instrumentKey === primary} />
             ))}
             <History attempts={data.attempts} index={data.instruments.length} />
           </>

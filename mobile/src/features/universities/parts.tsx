@@ -1,5 +1,5 @@
 // Общие части «Университетов»: фото с запасным адресом и «©», сердечко, строка пути. Карточки страны, города и вуза - в
-// cards.tsx. Фото вуза - только из нашего бакета по манифесту, без него заглушка (веб: план 4.4, приёмка 7.6.5).
+// cards.tsx. Фото вуза - только из нашего бакета по манифесту, без него блока фото нет (веб: план 4.4, приёмка 7.6.5).
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { ChevronLeft, ChevronRight, Heart, ImageOff } from "lucide-react-native";
@@ -36,7 +36,10 @@ function supabaseUrl(): string {
 }
 
 /**
- * Фото: копия нужной ширины, при отказе оригинал, при отказе обоих - заглушка (`quiet` - без значка и надписи).
+ * Фото: копия нужной ширины, при отказе оригинал, при отказе обоих - заглушка с надписью о сбое (`quiet` и `decorative` - серая подложка
+ * без значка и надписи). Адреса нет (у вуза нет файла фото в нашем бакете) - не рисуется ничего: как шапка страницы вуза без фото, блока
+ * нет вовсе, а не серая плашка со значком перечёркнутой картинки, которая читалась как сбой (дизайн-проверка #1634, P3-3). Карточка
+ * вуза в этом случае собирает себя без фото (`cards.tsx`).
  * `active={false}` - окно прокрутки (NearList): фото далеко от экрана, вместо него ровная подложка того же размера, картинка не
  * грузится и не занимает память; раскладка от этого не меняется. `onDisplay` сообщает, есть ли что показывать (адрес есть и оба
  * запроса не отказали): рядом стоящая «©» прячется вместе с фото, как у веба (`.pt-place-media:not(:has(img)) .pt-photo-rights`).
@@ -91,17 +94,8 @@ export function RemotePhoto({
     return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={testID ? `${testID}-placeholder` : undefined} style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton }} />;
   }
   if (uri === null && urls === null) {
-    // Фото нет: тихая подложка со значком, без надписи (замечание владельца 01.12.2026: без поясняющих текстов). Название вуза рядом.
-    return (
-      <View
-        testID={testID ? `${testID}-placeholder` : undefined}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton, alignItems: "center", justifyContent: "center" }}
-      >
-        <ImageOff size={20} strokeWidth={1.75} color={tokens.text2} />
-      </View>
-    );
+    // Файла фото нет: блока нет вовсе (замечание владельца 01.12.2026 и P3-3 дизайн-проверки): ни надписи, ни значка, ни пустой плашки.
+    return null;
   }
   if (uri === null) {
     // Фото было, но не загрузилось: это сбой, о нём говорим словом.

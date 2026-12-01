@@ -5,14 +5,19 @@ import { fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Linking, StyleSheet } from "react-native";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
+import { UniversityTileView } from "@/features/universities/cards";
 import { CityScreen } from "@/features/universities/CityScreen";
 import { CountryScreen } from "@/features/universities/CountryScreen";
 import { UniversitiesScreen } from "@/features/universities/UniversitiesScreen";
 import { UniversityScreen } from "@/features/universities/UniversityScreen";
+import type { TileModel } from "@/features/universities/model";
 import { detailBody, twelvePrograms } from "@/test-fixtures/programs";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport, uuidN } from "@/test-fixtures/universities";
 import { indexBody } from "@/test-fixtures/university-index";
+import { lightTokens } from "@/theme/tokens.generated";
 
 const mockParams: { current: Record<string, string> } = { current: {} };
 const mockEntry: { current: { entry: boolean; from: string | undefined } } = { current: { entry: true, from: undefined } };
@@ -183,5 +188,86 @@ describe("страница вуза", () => {
     expect(style.backgroundColor).toBeUndefined();
     expect(style.borderWidth).toBeUndefined();
     expect(style.minHeight).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe("карточка вуза без фото (P3-3, дизайн-проверка #1634)", () => {
+  const strings = getPortalStrings("universities", "ru");
+  const tile = (over: Partial<TileModel> = {}): TileModel => ({ id: "u1", name: "Университет Зета", place: "Куала-Лумпур", levels: ["Бакалавриат"], intake: "Осень 2027", photoKey: null, ...over });
+  const show = (model: TileModel, favored: boolean | null = false) => renderPortal(<UniversityTileView tile={model} strings={strings} favored={favored} onToggle={jest.fn()} photoActive />, catalogue());
+
+  type Json = { type: string; props: { style?: unknown }; children: (Json | string)[] | null };
+  /** Узлы дерева теста по условию (дерево тестового рендера, без скрытых от читалки). */
+  const hosts = (match: (node: Json) => boolean): Json[] => {
+    const found: Json[] = [];
+    const walk = (node: Json | string | null | Json[]): void => {
+      if (node === null || typeof node === "string") return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (match(node)) found.push(node);
+      node.children?.forEach(walk);
+    };
+    walk(screen.toJSON() as Json | Json[] | null);
+    return found;
+  };
+  const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown> | undefined;
+  const styleOf = (node: Json) => flat(node.props.style);
+  /** Значки (svg): у карточки без сердечка единственный мог быть значок перечёркнутой картинки на плашке. */
+  const icons = () => hosts((node) => node.type === "RNSVGSvgView");
+  /** Блок фото карточки вуза: высота 150 pt (`TILE_PHOTO`). */
+  const photoBlocks = () => hosts((node) => styleOf(node)?.height === 150);
+
+  it("ключа фото нет: блока фото нет вовсе (ни плашки, ни значка перечёркнутой картинки, ни блока 150 pt), карточка начинается с названия, подпись читалки та же", async () => {
+    await show(tile(), null); // без сердечка: любой значок в дереве был бы значком заглушки
+    expect(screen.queryByTestId("uni-photo-u1", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("uni-photo-u1-placeholder", { includeHiddenElements: true })).toBeNull();
+    expect(icons()).toHaveLength(0);
+    expect(photoBlocks()).toHaveLength(0);
+    expect(screen.getByTestId("tile-u1")).toHaveAccessibleName(/^Университет Зета\. Куала-Лумпур\. .*Бакалавриат.*\./);
+    expect(screen.getByText("Университет Зета")).toBeTruthy();
+    expect(screen.queryByTestId("credit-u1")).toBeNull(); // «©» нет без фото
+  });
+
+  it("фото есть в библиотеке, но не перенесено в бакет (в приложении его не показывают): то же, что без ключа", async () => {
+    await show(tile({ photoKey: "kozminski-university" }), null);
+    expect(screen.queryByTestId("uni-photo-u1", { includeHiddenElements: true })).toBeNull();
+    expect(icons()).toHaveLength(0);
+    expect(photoBlocks()).toHaveLength(0);
+  });
+
+  it("сердечко без фото: значок без белого круга у края названия, цель 44 pt, название не заходит под него; нажатие работает", async () => {
+    const onToggle = jest.fn();
+    await renderPortal(<UniversityTileView tile={tile()} strings={strings} favored={false} onToggle={onToggle} photoActive />, catalogue());
+    const heart = screen.getByTestId("heart-Университет Зета");
+    expect(flat(heart.props.style)).toMatchObject({ width: 44, height: 44 });
+    expect(flat(heart.props.style)?.backgroundColor).toBeUndefined();
+    expect(icons()).toHaveLength(1); // сердечко, и больше ничего
+    // справа у названия место под сердечко (цель сердечка 44 pt от края карточки 6 pt, поле текста 16 pt)
+    expect(flat(screen.getByText("Университет Зета").parent!.props.style)?.paddingRight).toBe(36);
+    await fireEvent.press(heart);
+    expect(onToggle).toHaveBeenCalledWith("u1", true);
+  });
+
+  it("с фото всё как раньше: снимок 150 pt, сердечко в белом круге на снимке, название без запаса справа", async () => {
+    await show(tile({ photoKey: "sunway" }), false);
+    expect(await screen.findByTestId("uni-photo-u1", { includeHiddenElements: true })).toBeTruthy();
+    expect(photoBlocks().length).toBeGreaterThanOrEqual(1);
+    const heart = screen.getByTestId("heart-Университет Зета");
+    expect(flat(heart.props.style)?.backgroundColor).toBe(lightTokens.surface);
+    expect(flat(screen.getByText("Университет Зета").parent!.props.style)?.paddingRight).toBe(0);
+  });
+
+  it("«Списком»: карточки без фото стоят в списке на своих местах и без плашек, карточки с фото - со снимком", async () => {
+    mockParams.current = { code: "my", view: "list" };
+    await renderPortal(<CountryScreen />, catalogue());
+    await screen.findByTestId(`tile-${uuidN(8)}`);
+    const withPhoto = [1, 2].map((n) => `uni-photo-${uuidN(n)}`);
+    const without = [3, 4, 8].map((n) => `uni-photo-${uuidN(n)}`);
+    for (const id of withPhoto) expect(screen.getByTestId(id, { includeHiddenElements: true })).toBeTruthy();
+    for (const id of without) {
+      expect(screen.queryByTestId(id, { includeHiddenElements: true })).toBeNull();
+      expect(screen.queryByTestId(`${id}-placeholder`, { includeHiddenElements: true })).toBeNull();
+    }
+    // все пять карточек Малайзии на месте и в прежнем порядке (он тот же, что был с плашками на месте фото: сверено на прежнем коде)
+    expect(screen.getAllByTestId(/^tile-/).map((node) => node.props.testID)).toEqual([8, 2, 1, 3, 4].map((n) => `tile-${uuidN(n)}`));
   });
 });

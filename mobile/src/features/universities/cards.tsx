@@ -21,6 +21,10 @@ import { geographyPhotoCredit, universityPhotoCredit } from "./photos";
 export const COUNTRY_PHOTO = 140;
 export const CITY_PHOTO = 120;
 export const TILE_PHOTO = 150;
+/** Высота слоя сердечка у карточки вуза без фото: сердечко 44 pt у верхнего края, фото под ним нет. */
+const NO_PHOTO_OVERLAY = 56;
+/** Место справа от названия под сердечко у карточки без фото: цель 44 pt от края карточки (6) минус поле текста (16), и 2 pt запаса. */
+const NO_PHOTO_HEART_INSET = 36;
 /**
  * Потолок ширины копии: веб отдаёт карточке вуза копии до 640 px (`TILE_WIDTHS` в university-tiles.ts), карточке места до
  * 1200 px (`PLACE_CARD_WIDTHS`). Приложение брало ширину экрана целиком (до 1280 px), и 165 карточек Китая держали 165
@@ -66,10 +70,13 @@ function CardShell({
   );
 }
 
-/** Название и подпись под ним на карточке (19 жирным и серая строка 13,5). */
-function CardTitle({ title, sub }: { title: string; sub: string | null }) {
+/**
+ * Название и подпись под ним на карточке (19 жирным и серая строка 13,5). `endInset` - место справа под сердечко, которое лежит над
+ * карточкой без фото (на фото оно стоит поверх снимка и текста не касается).
+ */
+function CardTitle({ title, sub, endInset = 0 }: { title: string; sub: string | null; endInset?: number }) {
   return (
-    <View style={{ gap: 2 }}>
+    <View style={{ gap: 2, paddingRight: endInset }}>
       <Text variant="heading" style={font.cardTitle}>
         {title}
       </Text>
@@ -178,6 +185,8 @@ function sameTileProps(a: TileViewProps, b: TileViewProps): boolean {
 
 /**
  * Карточка вуза: фото, место, название, уровни, ближайший набор. Сердечко (если избранное известно) в углу фото, «©» в другом.
+ * Файла фото нет (нет ключа или копии в бакете: в боевом каталоге таких десятки) - блока фото нет вовсе, карточка начинается с названия,
+ * а сердечко стоит у его края без белого круга (как на странице вуза, где без фото нет и шапки; P3-3 дизайн-проверки #1634).
  * `photoActive` - окно прокрутки (NearList): вдали от экрана фото не грузится. Подпись читалки собрана из всего, что видит глаз:
  * название, место, уровни, ближайший набор; «Программы и сроки» - подсказка действия. Перерисовывается, только если изменилась
  * она сама (окно прокрутки меняет `photoActive` у единиц карточек из 165, остальные не трогаются).
@@ -193,7 +202,8 @@ export const UniversityTileView = memo(function UniversityTileView({
   const pixels = usePhotoPixels(TILE_PHOTO_PIXELS);
   const urls = universityUrls(tile.photoKey, pixels);
   const credit = universityPhotoCredit(tile.photoKey);
-  const [shown, setShown] = useState(urls !== null);
+  const hasPhoto = urls !== null;
+  const [shown, setShown] = useState(hasPhoto);
   const label = [tile.name, tile.place, tile.levels.length > 0 ? `${strings.levelLabel}: ${tile.levels.join(", ")}` : null, `${strings.nearestIntake}: ${tile.intake}`].filter((part): part is string => part !== null && part !== "").join(". ");
   return (
     <CardShell
@@ -201,21 +211,23 @@ export const UniversityTileView = memo(function UniversityTileView({
       label={label}
       hint={strings.openCard}
       testID={`tile-${tile.id}`}
-      photoHeight={TILE_PHOTO}
+      photoHeight={hasPhoto ? TILE_PHOTO : NO_PHOTO_OVERLAY}
       overlay={
         <>
           {favored !== null ? (
-            <View style={{ position: "absolute", top: 10, right: 10 }}>
-              <FavoriteHeart favored={favored} name={tile.name} onToggle={() => onToggle(tile.id, !favored)} strings={strings} onPhoto />
+            <View style={{ position: "absolute", top: hasPhoto ? 10 : 6, right: hasPhoto ? 10 : 6 }}>
+              <FavoriteHeart favored={favored} name={tile.name} onToggle={() => onToggle(tile.id, !favored)} strings={strings} onPhoto={hasPhoto} />
             </View>
           ) : null}
           {shown && credit !== null ? <PhotoCredit credit={credit} universityName={tile.name} strings={strings} placement="bottom" testID={`credit-${tile.id}`} /> : null}
         </>
       }
     >
-      <RemotePhoto urls={urls} height={TILE_PHOTO} label={tile.name} strings={strings} rounded={false} active={photoActive} priority={priority} onDisplay={setShown} />
+      {hasPhoto ? <RemotePhoto urls={urls} height={TILE_PHOTO} label={tile.name} strings={strings} rounded={false} active={photoActive} priority={priority} onDisplay={setShown} testID={`uni-photo-${tile.id}`} /> : null}
       <View style={{ padding: 16, gap: 10 }}>
-        <CardTitle title={tile.name} sub={tile.place} />
+        {/* Без фото сердечку нужно место справа от названия, у карточки с фото оно лежит на снимке. Место держится и пока избранное
+            не прочиталось, чтобы название не переносилось заново, когда сердечко появится. */}
+        <CardTitle title={tile.name} sub={tile.place} endInset={hasPhoto ? 0 : NO_PHOTO_HEART_INSET} />
         {tile.levels.length > 0 ? <LevelChips levels={tile.levels} /> : null}
         <Text variant="secondary">
           <Text variant="secondary" tone="text2">

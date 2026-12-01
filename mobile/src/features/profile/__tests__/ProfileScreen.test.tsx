@@ -22,6 +22,7 @@ jest.mock("@/shell/TabBar", () => ({ TAB_BAR_CLEARANCE: 0 }));
 
 const PROFILE = { displayName: "Тест Студентов", email: "student@example.test", portalLanguage: "ru", caseState: "active", deletionRequestedAt: null };
 const CONSENT = { status: null, policyVersion: null, decidedAt: null, currentPolicyVersion: "2026-10-25" };
+const GRANTED = { ...CONSENT, status: "granted", policyVersion: "2026-10-25", decidedAt: "2026-11-02T10:00:00+00:00" };
 
 /** Своя анкета студента: ответы только для чтения в «Профиле» (веб: «Ваша анкета»). */
 const APPLICATION = {
@@ -61,6 +62,20 @@ function findNode(node: JsonNode | string | null, testID: string): JsonNode | nu
   return null;
 }
 const flat = (node: { props: { style?: unknown } }) => Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)) as Record<string, unknown>;
+
+/** В каком порядке сверху вниз стоят узлы с этими `testID` (обход только по детям: в самом дереве есть циклические ссылки контекстов). */
+function orderOf(ids: readonly string[]): string[] {
+  const seen: string[] = [];
+  const walk = (node: JsonNode | string | null): void => {
+    if (node === null || typeof node === "string") return;
+    const id = node.props?.testID;
+    if (id !== undefined && ids.includes(id)) seen.push(id);
+    (node.children ?? []).forEach(walk);
+  };
+  const root = screen.toJSON() as unknown as JsonNode | JsonNode[] | null;
+  (Array.isArray(root) ? root : [root]).forEach(walk);
+  return seen;
+}
 
 /** «Настройки» - вторая часть «Профиля» (новый вид, 30.11.2026): язык, тема, пароль, конфиденциальность, «Выйти», версия. */
 async function openSettings() {
@@ -157,16 +172,22 @@ describe("ProfileScreen", () => {
     expect(await screen.findByText("Не удалось открыть ссылку.")).toBeTruthy();
   });
 
-  it("конфиденциальность (решения владельца 14.11 и 01.12.2026): политика и удаление - на отдельном экране, без объяснений и без согласия на ИИ", async () => {
-    const { transport } = fakeTransport(handlers({ portal_ai_consent_get_v1: { ...CONSENT, status: "granted", policyVersion: "2026-10-25", decidedAt: "2026-11-02T10:00:00+00:00" } }));
+  it("конфиденциальность (решения владельца 14.11 и 01.12.2026): на «Настройках» поддержка и строка; политика, согласие на ИИ и удаление - на её экране, без объяснений", async () => {
+    const { transport } = fakeTransport(handlers({ portal_ai_consent_get_v1: GRANTED }));
     await renderPortal(<ProfileScreen />, testApi(transport));
-    await openPrivacy();
-    await screen.findByTestId("deletion-start");
-    // блока согласия на ИИ нет совсем (владелец и Айвар 01.12.2026)
-    expect(screen.queryByTestId("ai-consent-row")).toBeNull();
-    expect(screen.queryByText("Отозвать согласие на ИИ")).toBeNull();
-    expect(screen.getByText("Политика конфиденциальности")).toBeTruthy();
+    await openSettings();
+    // «Настройки»: поддержка и строка «Конфиденциальность»; ни согласия на ИИ, ни удаления, ни политики здесь нет
     expect(screen.getByText("Поддержка EVO")).toBeTruthy();
+    expect(screen.getByTestId("profile-privacy-row")).toBeTruthy();
+    expect(screen.queryByTestId("ai-consent-row")).toBeNull();
+    expect(screen.queryByTestId("deletion-start")).toBeNull();
+    expect(screen.queryByTestId("profile-privacy")).toBeNull();
+    await fireEvent.press(screen.getByTestId("profile-privacy-row"));
+    await screen.findByTestId("privacy-screen");
+    // экран «Конфиденциальность»: политика, «Отозвать согласие на ИИ» (согласие дано), «Удалить аккаунт»
+    await screen.findByTestId("ai-consent-revoke");
+    expect(screen.getByText("Политика конфиденциальности")).toBeTruthy();
+    expect(screen.getByText("Отозвать согласие на ИИ")).toBeTruthy();
     expect(screen.getByText("Удалить аккаунт")).toBeTruthy();
     // Объяснений о данных на рабочем экране нет: ни про чтение ИИ, ни про срок удаления и хранение записей.
     for (const phrase of [/читают вашу переписку/, /Anthropic/, /Не разрешать/, /в течение 30 дней/, /хранятся обезличенно/, /Условия обновились/, /стёрты/]) {
@@ -174,10 +195,11 @@ describe("ProfileScreen", () => {
     }
   });
 
-  it("выход: signOut вызывается; удаление аккаунта - на экране «Конфиденциальность»", async () => {
+  it("выход: signOut вызывается; согласие на ИИ и удаление аккаунта - на экране «Конфиденциальность»", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
     await openPrivacy();
+    await screen.findByTestId("ai-consent-row");
     await screen.findByTestId("deletion-start");
     await fireEvent.press(screen.getByTestId("privacy-close"));
     await fireEvent.press(screen.getByTestId("sign-out"));
@@ -423,8 +445,8 @@ describe("шапка с именем: у имени своя колонка, к�
 });
 
 describe("«Конфиденциальность» - отдельный экран (замечание владельца 01.12.2026)", () => {
-  it("на «Настройках» нет согласия на ИИ и удаления; строка открывает экран с политикой и удалением; ✕ закрывает", async () => {
-    const { transport } = fakeTransport(handlers());
+  it("на «Настройках» нет согласия на ИИ и удаления; строка открывает экран с политикой, согласием и удалением по порядку; ✕ закрывает", async () => {
+    const { transport } = fakeTransport(handlers({ portal_ai_consent_get_v1: GRANTED }));
     await renderPortal(<ProfileScreen />, testApi(transport));
     await openSettings();
     expect(screen.queryByTestId("ai-consent-row")).toBeNull();
@@ -433,9 +455,35 @@ describe("«Конфиденциальность» - отдельный экра
     await fireEvent.press(screen.getByTestId("profile-privacy-row"));
     expect(await screen.findByTestId("privacy-screen")).toBeTruthy();
     expect(screen.getByTestId("profile-privacy")).toBeTruthy();
+    expect(await screen.findByTestId("ai-consent-revoke")).toBeTruthy();
+    expect(screen.getByTestId("ai-consent-row")).toBeTruthy();
     expect(await screen.findByTestId("deletion-start")).toBeTruthy();
-    expect(screen.queryByTestId("ai-consent-row")).toBeNull();
+    // сверху вниз: политика, согласие на ИИ, удаление аккаунта - последним и отдельно
+    expect(orderOf(["profile-privacy", "ai-consent-row", "deletion-start"])).toEqual(["profile-privacy", "ai-consent-row", "deletion-start"]);
     await fireEvent.press(screen.getByTestId("privacy-close"));
     expect(screen.queryByTestId("privacy-screen")).toBeNull();
+    expect(screen.queryByTestId("ai-consent-row")).toBeNull();
+    expect(screen.queryByTestId("deletion-start")).toBeNull();
+  });
+
+  it("отзыв через лист: «Настройки» → «Конфиденциальность» → «Отозвать согласие на ИИ» пишет отказ, та же строка даёт «Разрешить ИИ-помощников»", async () => {
+    const { transport, calls } = fakeTransport(
+      handlers({
+        portal_ai_consent_get_v1: GRANTED,
+        portal_ai_consent_set_v1: (args: Record<string, unknown> | undefined) => ({ ...GRANTED, status: args?.p_status }),
+      }),
+    );
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openPrivacy();
+    const revoke = await screen.findByTestId("ai-consent-revoke");
+    expect(screen.getByText("Разрешено")).toBeTruthy();
+    await fireEvent.press(revoke);
+    expect(await screen.findByText("Отказ сохранён.")).toBeTruthy();
+    const writes = calls.filter((c) => c.name === "portal_ai_consent_set_v1");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.args).toMatchObject({ p_status: "declined", p_policy_version: "2026-10-25" });
+    expect(screen.getByText("Не разрешено")).toBeTruthy();
+    expect(screen.queryByTestId("ai-consent-revoke")).toBeNull();
+    expect(screen.getByTestId("ai-consent-allow")).toBeTruthy();
   });
 });

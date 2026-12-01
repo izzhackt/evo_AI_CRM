@@ -1,13 +1,14 @@
 // «Конфиденциальность» - отдельный экран из «Настроек» «Профиля» (замечание владельца 01.12.2026: удаление аккаунта не на основной
-// странице, а внутри настроек, как на обычных платформах). Внутри ссылка на политику и «Удалить аккаунт», без поясняющих абзацев.
-// Блока согласия на ИИ-помощников («Отозвать согласие на ИИ») нет: владелец и Айвар 01.12.2026 - не нужен совсем. Компонент
-// `AiConsentRow` и чтение согласия в коде остаются, вернуть блок - одна строка.
+// странице, а внутри настроек, как на обычных платформах). Внутри ссылка на политику, «Отозвать согласие на ИИ» и «Удалить аккаунт»,
+// без поясняющих абзацев. Блок согласия остаётся здесь: политика на сайте и описание в магазине обещают отзыв согласия в самом
+// приложении, а убрать его можно только вместе с правкой политики и текстов магазина и только по слову владельца.
 import { ShieldCheck, X } from "lucide-react-native";
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HubCard, ListRow } from "@/features/hub/parts";
+import { AiConsentRow } from "@/features/profile/AiConsent";
 import { DeletionPanel } from "@/features/profile/DeletionPanel";
 import { openExternal, PRIVACY_URL } from "@/features/profile/external";
 import { useLang } from "@/i18n/LangProvider";
@@ -47,6 +48,10 @@ export function PrivacyScreen({ visible, onClose }: { visible: boolean; onClose:
             <ListRow icon={ShieldCheck} title={web.privacyPolicy} onPress={() => void open()} testID="profile-privacy" />
           </HubCard>
           {linkFailed ? <InlineAlert message={m("profile.openFailed")} /> : null}
+          {/* Согласие на ИИ: подпись, слово состояния и одна кнопка; чтение, сбой и повтор ведёт сама строка. */}
+          <HubCard style={{ padding: 16 }}>
+            <AiConsentRow />
+          </HubCard>
           {/* Удаление - последним и отдельно, как в настройках обычных приложений. */}
           <HubCard style={{ padding: 16 }}>
             <DeletionPanel />

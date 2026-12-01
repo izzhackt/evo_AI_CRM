@@ -179,6 +179,79 @@ describe("начатый тест открывается сразу (G62)", () =
   });
 });
 
+/**
+ * Вход в тест без «простыни» (дизайн-проверка #1634, замечание владельца 01.12.2026 о вводных абзацах): «Начать» на первом экране, на нём
+ * только первое правило и ОДНА оговорка, остальное под «?». Содержимое синтетическое: четыре правила и пять пунктов о результате, как у
+ * английского теста.
+ */
+const INTRO_META = {
+  description: "Лид теста: он дублирует карточку каталога",
+  instructions: ["Правило 1: один ответ в каждом задании", "Правило 2: без переводчика и словаря", "Правило 3: таймера нет, можно сделать паузу", "Правило 4: проверьте ответы перед завершением"],
+  limitations: ["Оговорка 1: предварительный скрининг EVO, а не сертификат", "Оговорка 2: оцениваются только эти задания", "Оговорка 3: пороги не калибровались", "Оговорка 4: повтор отражает запоминание", "Оговорка 5: ответы не видят кураторы"],
+};
+function introCatalog(key: FixtureKey, meta: { description: string; instructions: string[]; limitations: string[] } = INTRO_META) {
+  const catalog = catalogFixture(key);
+  return { ...catalog, instruments: catalog.instruments.map((instrument) => ({ ...instrument, metadata: { ...instrument.metadata, ...meta } })) };
+}
+
+describe("вход в тест: без «простыни», правила и пункты о результате под «?» (дизайн-проверка #1634)", () => {
+  it("свёрнуто: «Перед началом», первое правило, одна оговорка и «Начать»; лида, «Заданий: N. Можно сделать паузу…», остальных правил и пунктов нет", async () => {
+    await open("english36", { student_assessments_v1: introCatalog("english36") });
+    expect(await screen.findByText("Перед началом")).toBeTruthy();
+    // видно сразу: первое правило и оговорка (первый пункт о результате), каждая один раз
+    expect(screen.getByText(INTRO_META.instructions[0]!)).toBeTruthy();
+    expect(screen.getByText(INTRO_META.limitations[0]!)).toBeTruthy();
+    // лид (дубль карточки каталога) и строка словаря `introMeta` на экране не рисуются
+    expect(screen.queryByText(INTRO_META.description)).toBeNull();
+    expect(screen.queryByText(/Заданий:/)).toBeNull();
+    expect(screen.queryByText(/Можно сделать паузу и продолжить позже/)).toBeNull();
+    // остальное свёрнуто: правила 2-4, пункты 2-5 и заголовок «Что важно знать о результате»
+    for (const line of [...INTRO_META.instructions.slice(1), ...INTRO_META.limitations.slice(1)]) expect(screen.queryByText(new RegExp(line))).toBeNull();
+    expect(screen.queryByText("Что важно знать о результате")).toBeNull();
+    // кнопка «Начать» на месте и не спрятана за раскрытием
+    expect(screen.getByTestId("assessment-begin")).toHaveTextContent("Начать тест");
+  });
+
+  it("«?» у заголовка: кнопка с состоянием «свёрнуто», цель не меньше 44 pt, подпись называет, что раскрывается", async () => {
+    await open("english36", { student_assessments_v1: introCatalog("english36") });
+    const help = await screen.findByTestId("assessment-intro-help");
+    expect(help.props.accessibilityRole).toBe("button");
+    expect(help.props.accessibilityState).toEqual({ expanded: false });
+    expect(help.props.accessibilityLabel).toBe("Перед началом. Что важно знать о результате");
+    expect(StyleSheet.flatten(help.props.style)).toMatchObject({ width: 44, height: 44 });
+  });
+
+  it("раскрыто: все четыре правила и все пять пунктов о результате, ничего не потеряно и не повторено; повторное нажатие сворачивает", async () => {
+    await open("english36", { student_assessments_v1: introCatalog("english36") });
+    await fireEvent.press(await screen.findByTestId("assessment-intro-help"));
+    expect(screen.getByTestId("assessment-intro-help").props.accessibilityState).toEqual({ expanded: true });
+    for (const line of INTRO_META.instructions) expect(screen.getByText(`• ${line}`)).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Что важно знать о результате" })).toBeTruthy();
+    for (const line of INTRO_META.limitations) expect(screen.getByText(`• ${line}`)).toBeTruthy();
+    // оговорка из первого пункта не стоит дважды (отдельной строкой и в списке): девять пунктов, девять строк
+    expect(screen.getAllByText(/^• /)).toHaveLength(INTRO_META.instructions.length + INTRO_META.limitations.length);
+    expect(screen.getAllByText(new RegExp(INTRO_META.limitations[0]!))).toHaveLength(1);
+    expect(screen.getByTestId("assessment-begin")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("assessment-intro-help"));
+    expect(screen.queryByText(`• ${INTRO_META.instructions[1]}`)).toBeNull();
+    expect(screen.getByText(INTRO_META.limitations[0]!)).toBeTruthy();
+  });
+
+  it("одно правило и один пункт: раскрывать нечего, «?» не рисуется, но оговорка и правило видны", async () => {
+    await open("orvis92", { student_assessments_v1: introCatalog("orvis92", { description: "Описание", instructions: ["Единственное правило"], limitations: ["Единственная оговорка"] }) });
+    expect(await screen.findByText("Единственное правило")).toBeTruthy();
+    expect(screen.getByText("Единственная оговорка")).toBeTruthy();
+    expect(screen.queryByTestId("assessment-intro-help")).toBeNull();
+  });
+
+  it("«Начать» работает и после раскрытия «?»: тест открывается (из свёрнутого вида его открывают все остальные тесты файла)", async () => {
+    await open("english36", { student_assessments_v1: introCatalog("english36"), start_student_assessment_v1: attemptFixture("english36") });
+    await fireEvent.press(await screen.findByTestId("assessment-intro-help"));
+    await fireEvent.press(screen.getByTestId("assessment-begin"));
+    expect(await screen.findByTestId("assessment-heading")).toHaveTextContent("Задание 1 из 36");
+  });
+});
+
 describe("уход с теста (G58)", () => {
   it("защита включается, пока есть несохранённое, и снимается, когда сервер подтвердил; в обычную отправку жест назад не трогается", async () => {
     await open("orvis92", { start_student_assessment_v1: attemptFixture("orvis92"), [SAVE]: attemptFixture("orvis92", { revision: 2 }) });

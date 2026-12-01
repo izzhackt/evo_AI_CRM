@@ -3,7 +3,12 @@
 // Раннер как на сайте: страницы (english36 по одному заданию, orvis92 по четыре утверждения), цельная полоса прогресса,
 // уход только после подтверждённого сохранения, конфликт без молчаливой замены ответов; начатый тест открывается сразу
 // на первом пропущенном вопросе (веб: `AssessmentPage.tsx`). Новый вид (30.11.2026): страница стека со своей стрелкой «назад»,
-// «Перед началом», «Что важно знать о результате» и «Тест пока недоступен» - карточками без рамки, кнопка высотой 50.
+// «Перед началом» и «Тест пока недоступен» - карточками без рамки, кнопка высотой 50.
+// Вход в тест без «простыни» (дизайн-проверка #1634, замечание владельца 01.12.2026 о вводных абзацах): на первом экране заголовок
+// «Перед началом», первое правило, ОДНА оговорка (первый пункт «Что важно знать о результате»: «предварительный скрининг EVO, а не
+// сертификат…») и «Начать». Остальные правила и пункты о результате - под «?» у заголовка (как «Подходят вам» в «Профессиях»), в
+// раскрытом виде их ровно столько, сколько пришло с сервера. Лида (он дублирует карточку каталога) и строки «Заданий: N. Можно сделать
+// паузу…» (`introMeta`) на экране нет; строки словаря не менялись (они общие с сайтом), показ убран.
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, View } from "react-native";
@@ -14,6 +19,7 @@ import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey } from "@/api/queries";
 import { HubCard, font } from "@/features/hub/parts";
 import { usePageScroll } from "@/features/learning/page-reveal";
+import { HelpToggle } from "@/features/learning/professions/ProfessionsParts";
 import { AssessmentRunner } from "@/features/learning/tests/AssessmentRunner";
 import { AssessmentSession, defaultAssessmentEnv, type AssessmentUiState } from "@/features/learning/tests/assessment-session";
 import { BUTTON_SHAPE } from "@/features/learning/tests/look";
@@ -125,11 +131,11 @@ function AssessmentFlow({ instrumentKey, knownDraft, initial, instrument, origin
   const running = phase === "running" || phase === "completing";
   const { exitNotice, exitAttempts, saveAndExit, leaveAnyway } = useLeaveGuard({ session, active: running, back: exit });
   const loading = resuming && (phase === "intro" || phase === "starting");
-  // Страница одна и та же прокрутка, а содержимое под ней меняется: «Перед началом» длиннее страницы вопросов, и студент жмёт «Начать»,
-  // долистав до кнопки. Без сброса тест открывался с той же прокруткой: первое задание выше экрана, наверху второе (QA 23, D3). Так же
-  // итог открывается сверху, а не с низа последней страницы, и «Пройти заново» возвращает к началу. Переход «страница теста» делает
-  // раннер сам (`page.toTop()`). Сброс при смене стадии, а не фазы: `running` и `completing` одна стадия (иначе сбой завершения
-  // бросал бы студента наверх).
+  // Страница одна и та же прокрутка, а содержимое под ней меняется: «Перед началом» с раскрытыми правилами длиннее страницы вопросов, и
+  // студент жмёт «Начать», долистав до кнопки. Без сброса тест открывался с той же прокруткой: первое задание выше экрана, наверху
+  // второе (QA 23, D3). Так же итог открывается сверху, а не с низа последней страницы, и «Пройти заново» возвращает к началу. Переход
+  // «страница теста» делает раннер сам (`page.toTop()`). Сброс при смене стадии, а не фазы: `running` и `completing` одна стадия (иначе
+  // сбой завершения бросал бы студента наверх).
   const stage = phase === "result" ? "result" : phase === "intro" || phase === "starting" ? "intro" : "runner";
   const shownStage = useRef(stage);
   useEffect(() => {
@@ -148,36 +154,55 @@ function AssessmentFlow({ instrumentKey, knownDraft, initial, instrument, origin
 }
 
 function Intro({ instrument, state, onStart, resume }: { instrument: Instrument | null; state: AssessmentUiState; onStart: () => void; resume: boolean }) {
-  const { t, format } = useLang();
+  const { t } = useLang();
   const s = t("tests");
+  const [open, setOpen] = useState(false);
   if (!instrument) return null;
+  const { instructions, limitations } = instrument.metadata;
+  const [rule] = instructions;
+  const [caveat] = limitations;
+  // «?» нужен, только когда за видимыми строками есть что раскрывать.
+  const hasMore = instructions.length > 1 || limitations.length > 1;
   return (
     <View style={{ gap: 16 }}>
-      <Text variant="secondary" tone="text2">
-        {instrument.metadata.description}
-      </Text>
-      <HubCard style={{ padding: 16, gap: 10 }}>
-        <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
-          {s.introHeading}
-        </Text>
-        {instrument.metadata.instructions.map((line, i) => (
-          <Text key={i} variant="secondary">
-            • {line}
+      <HubCard style={{ padding: 16, gap: 10 }} testID="assessment-intro">
+        {/* Цель «?» 44 pt выше строки заголовка: строка растёт до неё, а поля сверху и снизу на столько же меньше (как у `SectionHeading`). */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginVertical: hasMore ? -10 : 0 }}>
+          <Text variant="heading" accessibilityRole="header" style={[font.cardTitle, { flex: 1 }]}>
+            {s.introHeading}
           </Text>
-        ))}
-        <Text variant="secondary" tone="text2" style={font.sub}>
-          {format(s.introMeta, { count: String(instrument.questionCount) })}
-        </Text>
-      </HubCard>
-      <HubCard style={{ padding: 16, gap: 8 }}>
-        <Text variant="body" accessibilityRole="header" style={font.rowTitle}>
-          {s.introLimits}
-        </Text>
-        {instrument.metadata.limitations.map((line, i) => (
-          <Text key={i} variant="secondary" tone="text2">
-            • {line}
-          </Text>
-        ))}
+          {hasMore ? <HelpToggle label={`${s.introHeading}. ${s.introLimits}`} open={open} onPress={() => setOpen((value) => !value)} testID="assessment-intro-help" /> : null}
+        </View>
+        {open ? (
+          <>
+            <View style={{ gap: 8 }} testID="assessment-intro-rules">
+              {instructions.map((line, i) => (
+                <Text key={i} variant="body">
+                  • {line}
+                </Text>
+              ))}
+            </View>
+            <View style={{ gap: 8 }} testID="assessment-intro-limits">
+              <Text variant="body" accessibilityRole="header" style={font.rowTitle}>
+                {s.introLimits}
+              </Text>
+              {limitations.map((line, i) => (
+                <Text key={i} variant="secondary" tone="text2">
+                  • {line}
+                </Text>
+              ))}
+            </View>
+          </>
+        ) : (
+          <>
+            {rule ? <Text variant="body">{rule}</Text> : null}
+            {caveat ? (
+              <Text variant="secondary" tone="text2" testID="assessment-intro-caveat">
+                {caveat}
+              </Text>
+            ) : null}
+          </>
+        )}
       </HubCard>
       {state.error ? <InlineAlert message={s[`error.${state.error === "denied" ? "denied" : "unavailable"}`]} testID="assessment-start-error" /> : null}
       <Button label={state.phase === "starting" ? s.startBusy : resume ? s.cardContinue : s.startButton} busy={state.phase === "starting"} onPress={onStart} style={BUTTON_SHAPE} testID="assessment-begin" />

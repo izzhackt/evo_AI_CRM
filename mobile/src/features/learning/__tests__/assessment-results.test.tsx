@@ -2,12 +2,13 @@
 // профессии со всеми деталями и источником, «Как читать результат и его ограничения». Чтение идёт по настоящему пути
 // приложения (слой RPC, строгие разборщики) на поддельном транспорте; данные синтетические.
 import { fireEvent, screen, within } from "@testing-library/react-native";
-import { AccessibilityInfo, Linking } from "react-native";
+import { AccessibilityInfo, Linking, StyleSheet } from "react-native";
 
 import { AssessmentScreen } from "@/features/learning/tests/AssessmentScreen";
 import { RESULT_ATTEMPT_ID, completedCareer, completedEnglish } from "@/test-fixtures/assessment-results";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport } from "@/test-fixtures/universities";
+import { lightTokens } from "@/theme/tokens.generated";
 
 // Экран теперь придерживает уход через `useLeaveGuard` (#1559): ему нужны навигатор и `usePreventRemove`.
 jest.mock("expo-router", () => ({
@@ -205,5 +206,24 @@ describe("результат профориентации", () => {
     await open("orvis92", completedCareer());
     expect(screen.getByTestId("assessment-restart")).toBeTruthy();
     expect(screen.getByTestId("assessment-back-to-tests")).toBeTruthy();
+  });
+});
+
+describe("новый вид результата (30.11.2026)", () => {
+  const bar = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
+
+  it("сводка: чип «Завершён» и крупный счёт; полосы тем цветом текста, а не красным, длина - доля верных", async () => {
+    await open("english36", completedEnglish());
+    expect(within(screen.getByTestId("result-summary")).getByText("Завершён")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("result-score").props.style)).toMatchObject({ fontSize: 34 });
+    expect(bar("bar-topic-grammar")).toMatchObject({ width: "75%", backgroundColor: lightTokens.text });
+    expect(bar("bar-topic-vocabulary")).toMatchObject({ width: "25%", backgroundColor: lightTokens.text });
+    expect(bar("bar-topic-reading").width).toBe("100%");
+  });
+
+  it("шкалы: длина полосы - средний ответ на отрезке от 1 до 5, цветом текста", async () => {
+    await open("orvis92", completedCareer());
+    expect(bar("bar-scale-analysis")).toMatchObject({ width: "88%", backgroundColor: lightTokens.text }); // 4.50: (4.5 - 1) / 4
+    expect(bar("bar-scale-adventure").width).toBe("6%"); // 1.25
   });
 });

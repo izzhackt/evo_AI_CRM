@@ -100,16 +100,15 @@ describe("«©» на каждой поверхности с фото (G41)", ()
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("карточка города: «©», полное описание, «Интересный факт»; в подписи читалки то же самое", async () => {
+  it("карточка города: «©» и «Интересный факт» без энциклопедического абзаца (01.12.2026, как на странице города); читалка слышит то же", async () => {
     mockParams.current = { code: "my" };
     await renderPortal(<CountryScreen />, testApi(transport().transport));
     const card = await screen.findByTestId("city-penang");
     expect(screen.getByTestId("credit-penang")).toBeTruthy();
-    expect(within(card).getByText("Город Пенанг")).toBeTruthy();
+    expect(within(card).queryByText("Город Пенанг")).toBeNull();
     expect(within(card).getByText("Интересный факт")).toBeTruthy();
     expect(within(card).getByText("Факт Пенанг")).toBeTruthy();
-    expect(within(card).getByText("Город Пенанг").props.numberOfLines).toBeUndefined();
-    expect(card.props.accessibilityLabel).toBe("Пенанг. 1 университет. Город Пенанг. Интересный факт: Факт Пенанг");
+    expect(card.props.accessibilityLabel).toBe("Пенанг. 1 университет. Интересный факт: Факт Пенанг");
   });
 
   it("карточка вуза с фото несёт «©», вуз без фото нет; сердечко и «©» лежат рядом с карточкой, а не внутри неё", async () => {

@@ -8,6 +8,9 @@
 // Токены у неё привязаны к студенту, который её начал (`ownerBoundTokens`): после выхода и входа другого студента она не берёт его сессию
 // (у «Добавить платёж» платежа нет, и сервер не отличил бы чужой файл).
 // Пока идёт отправка, экран получает `onBusyChange(true)` и не даёт нажать «Добавить платёж» в шапке (закрыть форму посреди отправки).
+// Новый вид (01.12.2026): белая карточка без рамки под заголовком «Платежи», выбранная валюта - тёмная плашка (без красного),
+// «Сохранить» и «Отмена» высотой 50 со скруглением 14. Под выбором файла только ограничение файла («JPG, PNG или PDF, до 25 МБ.»):
+// пояснение «После сохранения чек уйдёт куратору на проверку» снято (владелец 01.12.2026), то же скажет сообщение после отправки.
 import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, View } from "react-native";
@@ -16,7 +19,9 @@ import { usePortalApi } from "@/api/PortalApi";
 import { useInvalidatePaymentCenter } from "@/api/queries";
 import { formatEntryDay } from "@/domain/payments-model";
 import { SourceSheet } from "@/features/documents/SourceSheet";
+import { HubCard } from "@/features/hub/parts";
 import type { PaymentsIo } from "@/features/payments/io";
+import { FORM_BUTTON } from "@/features/payments/parts";
 import { PickedFileChip } from "@/features/payments/PickedFileChip";
 import { ReceiptUploadController, todayInBishkek } from "@/features/payments/receipt-upload";
 import { SlotButton } from "@/features/payments/SlotButton";
@@ -76,9 +81,11 @@ export function AddPaymentForm({
 
   if (sent) {
     return (
-      <Text variant="secondary" tone="ok" bold accessibilityRole="alert" accessibilityLiveRegion="polite" testID="payment-add-sent">
-        {strings.receiptSent}
-      </Text>
+      <HubCard style={{ padding: 16 }}>
+        <Text variant="secondary" tone="ok" bold accessibilityRole="alert" accessibilityLiveRegion="polite" testID="payment-add-sent">
+          {strings.receiptSent}
+        </Text>
+      </HubCard>
     );
   }
 
@@ -88,7 +95,7 @@ export function AddPaymentForm({
   };
 
   return (
-    <View testID="payment-add-form" style={{ gap: 12, padding: 12, borderRadius: tokens.radiusItem, backgroundColor: tokens.bg }}>
+    <HubCard testID="payment-add-form" style={{ gap: 14, padding: 16 }}>
       <TextField
         label={strings.receiptFieldAmount}
         value={amount}
@@ -133,12 +140,11 @@ export function AddPaymentForm({
                     alignItems: "center",
                     justifyContent: "center",
                     borderRadius: tokens.radiusChip,
-                    borderWidth: 1,
-                    borderColor: selected ? tokens.accent : tokens.line,
-                    backgroundColor: selected ? tokens.accentSoft : tokens.surface,
+                    // Выбранная - тёмная плашка с белым словом, остальные серые: выбор без красного (красный - только главное действие).
+                    backgroundColor: selected ? tokens.text : tokens.bg,
                   }}
                 >
-                  <Text variant="secondary" bold tone={selected ? "accent" : "text"}>
+                  <Text variant="secondary" bold style={{ color: selected ? tokens.surface : tokens.text, fontVariant: ["tabular-nums"] }}>
                     {code}
                   </Text>
                 </Pressable>
@@ -167,18 +173,19 @@ export function AddPaymentForm({
         {pick.file ? (
           <PickedFileChip name={pick.file.name} onClear={() => { pick.clear(); controller.clearMessage(); }} disabled={busy} testID="payment-add-file" />
         ) : (
-          <SlotButton look="dashed" label={strings.receiptAttach} onPress={pick.openSheet} disabled={busy} testID="payment-add-pick" />
+          <SlotButton look="attach" label={strings.receiptAttach} onPress={pick.openSheet} disabled={busy} testID="payment-add-pick" />
         )}
+        <Text variant="caption" tone="text2" testID="payment-add-hint">
+          {strings.receiptFieldFileHint}
+        </Text>
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Button label={busy ? strings.receiptSaving : strings.receiptSave} busy={busy} onPress={() => controller.submit({ file: pick.file, amount, currency, paidOn, obligationId: null })} testID="payment-add-save" />
-        <Button variant="ghost" label={strings.receiptCancel} onPress={onClose} disabled={busy} testID="payment-add-cancel" />
+      {/* «Сохранить» забирает место, «Отмена» по подписи; на узком экране или крупном шрифте она уходит строкой ниже. */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <Button label={busy ? strings.receiptSaving : strings.receiptSave} busy={busy} onPress={() => controller.submit({ file: pick.file, amount, currency, paidOn, obligationId: null })} testID="payment-add-save" style={[FORM_BUTTON, { flexGrow: 1, flexBasis: 140 }]} />
+        <Button variant="ghost" label={strings.receiptCancel} onPress={onClose} disabled={busy} testID="payment-add-cancel" style={[FORM_BUTTON, { flexGrow: 1 }]} />
       </View>
 
-      <Text variant="caption" tone="text2">
-        {strings.receiptAddHint}
-      </Text>
       {busy ? (
         <Text variant="caption" tone="text2" accessibilityLiveRegion="polite" testID="payment-add-progress">
           {strings.receiptSaving} {state.status === "sending" && state.progress > 0 ? `${state.progress}%` : ""}
@@ -190,6 +197,6 @@ export function AddPaymentForm({
         </Text>
       ) : null}
       <SourceSheet visible={pick.sheet} title={strings.receiptFieldFile} onPick={pick.onPick} onClose={pick.closeSheet} onDismissed={pick.flush} />
-    </View>
+    </HubCard>
   );
 }

@@ -8,6 +8,7 @@ import { Platform, View } from "react-native";
 import type { StudentUniversityDetail } from "@web/lib/portal/university-index";
 
 import { usePortalApi } from "@/api/PortalApi";
+import { SectionHeading, font } from "@/features/hub/parts";
 import { preparationHref } from "@/features/preparations/routes";
 import { useLang } from "@/i18n/LangProvider";
 import { Text } from "@/ui/Text";
@@ -81,12 +82,11 @@ export function ProgramSection({ detail, strings, now, onRefresh }: { detail: St
   );
 
   return (
-    <View style={{ gap: 12 }}>
-      <Text variant="heading" accessibilityRole="header">
-        {strings.programsHeading}
-      </Text>
+    <View style={{ gap: 10 }}>
+      {/* Заголовок 19 жирным, как у секций нового вида; число программ - в сводке подбора («12 программ»), у заголовка его нет. */}
+      <SectionHeading title={strings.programsHeading} />
       {bindings !== null && !canSelectPrograms ? (
-        <Text variant="caption" tone="text2" testID="programs-case-ineligible">
+        <Text variant="secondary" tone="text2" style={font.sub} testID="programs-case-ineligible">
           {prep.caseIneligible}
         </Text>
       ) : null}

@@ -1,6 +1,7 @@
 // Страна: шапка с фото, «Города · Списком · Карта» (`?view=`: без параметра города, `list`,
 // `map`; иное - 404), карточки городов, «Другие вузы страны», «Списком» по городам, карта.
-// Веб: src/app/(portal)/portal/universities/country/[code]/page.tsx.
+// Веб: src/app/(portal)/portal/universities/country/[code]/page.tsx. Новый вид (30.11.2026): шапка `PlaceHeader` (название 30 и
+// «Все страны» справа), заголовки групп 19 жирным с числом в сером кружке, сбой карты и пустая страна - белой карточкой.
 import { useLocalSearchParams, router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -8,6 +9,7 @@ import { Pressable, View } from "react-native";
 import { countryCodeFromSlug } from "@web/lib/portal/university-index";
 import { formatPortalString } from "@web/lib/portal/i18n";
 
+import { Chevron, HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import type { Lang } from "@/i18n";
 import { Button } from "@/ui/Button";
@@ -21,10 +23,12 @@ import { CatalogFrame } from "./CatalogFrame";
 import { CatalogMap } from "./CatalogMap";
 import { useFavoriteState } from "./FavoritesContext";
 import { cityItem, nodeItem, ResultsStatus, tileItem } from "./lists";
+import { ACTION_BUTTON, AFTER_GROUP_HEADING, AFTER_HEADING, CARD_GAP, CountBadge, HEADING_SPACE } from "./look";
 import { countryPageModel, placeCounts, searchCountry, tileModel, type UniversityStrings } from "./model";
 import { NearList, type NearItem } from "./NearList";
 import { NotFoundBlock } from "./NotFoundBlock";
 import { ALL_COUNTRIES_ROUTE, cityRoute, CreditedPhoto, geographyUrls, open, PathRow, universityRoute, usePhotoPixels } from "./parts";
+import { PlaceHeader } from "./PlaceHeader";
 import { geographyPhotoCredit } from "./photos";
 
 type View_ = "cities" | "list" | "map";
@@ -68,38 +72,36 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
         const trimmed = query.trim();
         const found = view === "cities" && trimmed !== "" ? searchCountry(index, page, trimmed) : null;
         const foundCount = found === null ? null : found.cities.length + found.universities.length;
+        const empty = page.country.universityCount === 0;
         return (
           <View style={{ gap: 16 }}>
             <PathRow crumbs={[{ label: page.name, href: null }]} strings={strings} />
-            <View style={{ gap: 8 }}>
-              <CreditedPhoto
-                urls={geographyUrls(page.country.photo, pixels)}
-                height={view === "cities" ? 180 : 110}
-                label={page.name}
-                strings={strings}
-                credit={page.country.photo ? geographyPhotoCredit(page.country.photo) : null}
-                placement="top"
-                decorative
-                testID="country-photo"
-              />
-              <Text variant="title" accessibilityRole="header">
-                {page.name}
-              </Text>
-              <Text variant="secondary" tone="text2">
-                {page.counts}
-              </Text>
-            </View>
+            <PlaceHeader
+              photo={
+                <CreditedPhoto
+                  urls={geographyUrls(page.country.photo, pixels)}
+                  height={view === "cities" ? 180 : 110}
+                  label={page.name}
+                  strings={strings}
+                  credit={page.country.photo ? geographyPhotoCredit(page.country.photo) : null}
+                  placement="top"
+                  decorative
+                  testID="country-photo"
+                />
+              }
+              title={page.name}
+              counts={page.counts}
+              // Пустая страна ведёт к списку стран кнопкой в своей карточке, а не ссылкой у названия.
+              action={empty ? null : <LinkButton label={strings.allCountries} onPress={() => open(ALL_COUNTRIES_ROUTE)} testID="all-countries" />}
+            />
 
-            {page.country.universityCount === 0 ? (
-              <EmptyBlock
-                icon={Landmark}
-                title={strings.countryEmptyTitle}
-                body={strings.countryEmptyBody}
-                action={<Button variant="ghost" label={strings.allCountries} onPress={() => open(ALL_COUNTRIES_ROUTE)} />}
-              />
+            {empty ? (
+              // Без пояснения «появятся после проверки» (замечание владельца 01.12.2026): заголовок говорит, что вузов нет.
+              <HubCard style={{ padding: 16 }} testID="country-empty">
+                <EmptyBlock icon={Landmark} title={strings.countryEmptyTitle} action={<Button variant="ghost" label={strings.allCountries} onPress={() => open(ALL_COUNTRIES_ROUTE)} style={ACTION_BUTTON} />} />
+              </HubCard>
             ) : (
               <>
-                <LinkButton label={strings.allCountries} onPress={() => open(ALL_COUNTRIES_ROUTE)} testID="all-countries" />
                 <Segmented<View_>
                   value={view}
                   testIDPrefix="view"
@@ -124,15 +126,15 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
                     ) : mapFailed ? (
                       // Сбой карты - предупреждение с выходом на «Города» (веб: UniversitiesMapView, `role="alert"` и кнопка «Города»)
                       // и с повтором, которого у веба нет: страница там перезагружается, а экран приложения остаётся в стеке.
-                      <View accessibilityRole="alert" style={{ gap: 8, alignItems: "flex-start" }} testID="map-failed">
-                        <Text variant="secondary" tone="text2">
-                          {strings.mapFailed}
-                        </Text>
-                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                          <Button variant="ghost" label={m("gate.retry")} onPress={() => setMapAttempt((n) => n + 1)} testID="map-failed-retry" />
-                          <Button variant="ghost" label={strings.viewCities} onPress={() => router.setParams({ view: undefined } as never)} testID="map-failed-cities" />
+                      <HubCard style={{ padding: 16 }}>
+                        <View accessibilityRole="alert" style={{ gap: 12, alignItems: "flex-start" }} testID="map-failed">
+                          <Text variant="secondary">{strings.mapFailed}</Text>
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                            <Button variant="ghost" label={m("gate.retry")} onPress={() => setMapAttempt((n) => n + 1)} testID="map-failed-retry" style={ACTION_BUTTON} />
+                            <Button variant="ghost" label={strings.viewCities} onPress={() => router.setParams({ view: undefined } as never)} testID="map-failed-cities" style={ACTION_BUTTON} />
+                          </View>
                         </View>
-                      </View>
+                      </HubCard>
                     ) : (
                       <>
                         <CatalogMap pins={page.pins} onOpen={(id) => open(universityRoute(id))} onFail={() => setFailedAttempt(mapAttempt)} />
@@ -150,7 +152,7 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
                 ) : view === "list" ? (
                   <ListView page={page} code={code} strings={strings} lang={lang} tile={tile} />
                 ) : (
-                  <View style={{ gap: 20 }}>
+                  <View style={{ gap: 16 }}>
                     <TextField
                       label={strings.searchLabel}
                       value={query}
@@ -167,24 +169,28 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
                     <ResultsStatus found={foundCount} trimmed={trimmed} strings={strings} onClear={() => setQuery("")} />
                     {found !== null && foundCount !== 0 ? (
                       <NearList
-                        gap={16}
+                        gap={CARD_GAP}
                         listKey={`search:${trimmed}`}
                         items={[
-                          ...(found.cities.length > 0 ? [nodeItem("heading:cities", <SectionHeading title={strings.citiesHeading} />)] : []),
-                          ...found.cities.map((card, position) => cityItem({ card, code, strings, spaceBefore: position === 0 ? 12 : 16 })),
-                          ...(found.universities.length > 0 ? [nodeItem("heading:universities", <SectionHeading title={strings.universitiesHeading} />, found.cities.length > 0 ? 20 : undefined)] : []),
-                          ...found.universities.map((item, position) => tile(item, true, position, 12)),
+                          ...(found.cities.length > 0 ? [nodeItem("heading:cities", <SectionHeading title={strings.citiesHeading} count={found.cities.length} />)] : []),
+                          ...found.cities.map((card, position) => cityItem({ card, code, strings, spaceBefore: position === 0 ? AFTER_HEADING : undefined })),
+                          ...(found.universities.length > 0
+                            ? [nodeItem("heading:universities", <SectionHeading title={strings.universitiesHeading} count={found.universities.length} />, found.cities.length > 0 ? HEADING_SPACE : undefined)]
+                            : []),
+                          ...found.universities.map((item, position) => tile(item, true, position, position === 0 ? AFTER_HEADING : undefined)),
                         ]}
                       />
                     ) : null}
                     {found === null && (page.cityCards.length > 0 || page.others.length > 0) ? (
                       <NearList
-                        gap={16}
+                        gap={CARD_GAP}
                         listKey="cities"
                         items={[
                           ...page.cityCards.map((card) => cityItem({ card, code, strings })),
-                          ...(page.others.length > 0 ? [nodeItem("heading:others", <SectionHeading title={strings.otherUniversitiesHeading} />, page.cityCards.length > 0 ? 20 : undefined)] : []),
-                          ...page.others.map((item, position) => tile(item, true, position, 12)),
+                          ...(page.others.length > 0
+                            ? [nodeItem("heading:others", <SectionHeading title={strings.otherUniversitiesHeading} count={page.others.length} />, page.cityCards.length > 0 ? HEADING_SPACE : undefined)]
+                            : []),
+                          ...page.others.map((item, position) => tile(item, true, position, position === 0 ? AFTER_HEADING : undefined)),
                         ]}
                       />
                     ) : null}
@@ -196,14 +202,6 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
         );
       }}
     </CatalogFrame>
-  );
-}
-
-function SectionHeading({ title }: { title: string }) {
-  return (
-    <Text variant="heading" accessibilityRole="header">
-      {title}
-    </Text>
   );
 }
 
@@ -230,33 +228,48 @@ function ListView({
     items.push(
       nodeItem(
         `group:${cityKey ?? group.title}`,
-        <GroupHeading title={group.title} counts={placeCounts(strings, group.universities.length, null, lang)} onOpen={cityKey ? () => open(cityRoute(code, cityKey)) : null} />,
-        groupIndex === 0 ? undefined : 20,
+        <GroupHeading
+          title={group.title}
+          count={group.universities.length}
+          counts={placeCounts(strings, group.universities.length, null, lang)}
+          onOpen={cityKey ? () => open(cityRoute(code, cityKey)) : null}
+        />,
+        groupIndex === 0 ? undefined : HEADING_SPACE,
       ),
     );
-    for (const item of group.universities) {
-      items.push(tile(item, false, position, 12));
+    group.universities.forEach((item, inGroup) => {
+      items.push(tile(item, false, position, inGroup === 0 ? AFTER_GROUP_HEADING : undefined));
       position += 1;
-    }
+    });
   });
-  return <NearList gap={12} listKey="list" items={items} />;
+  return <NearList gap={CARD_GAP} listKey="list" items={items} />;
 }
 
-/** Заголовок группы «Списком»: название и число вузов; у города со страницей это кнопка (цель 44, подсказка «Открыть страницу города»). */
-function GroupHeading({ title, counts, onOpen }: { title: string; counts: string; onOpen: (() => void) | null }) {
+/**
+ * Заголовок группы «Списком»: название 19 жирным и число вузов в сером кружке (читалка слышит «Пенанг, 1 университет»); у города со
+ * страницей это кнопка со стрелкой (цель 44, подсказка «Открыть страницу города»).
+ */
+function GroupHeading({ title, count, counts, onOpen }: { title: string; count: number; counts: string; onOpen: (() => void) | null }) {
   const { m } = useLang();
-  const text = (
-    <Text variant="heading" accessibilityRole={onOpen === null ? "header" : undefined}>
-      {title}{" "}
-      <Text variant="secondary" tone="text2">
-        {counts}
+  const body = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Text variant="heading" style={[font.cardTitle, { flexShrink: 1 }]}>
+        {title}
       </Text>
-    </Text>
+      <CountBadge count={count} />
+      {onOpen === null ? null : <Chevron />}
+    </View>
   );
-  if (onOpen === null) return text;
+  if (onOpen === null) {
+    return (
+      <View accessible accessibilityRole="header" accessibilityLabel={`${title}, ${counts}`} style={{ minHeight: 32, justifyContent: "center" }} testID="group-heading">
+        {body}
+      </View>
+    );
+  }
   return (
     <Pressable accessibilityRole="header" accessibilityLabel={`${title}, ${counts}`} accessibilityHint={m("uni.cityOpenHint")} onPress={onOpen} style={{ minHeight: MIN_TARGET, justifyContent: "center" }} testID="group-open">
-      {text}
+      {body}
     </Pressable>
   );
 }

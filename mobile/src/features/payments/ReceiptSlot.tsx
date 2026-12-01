@@ -14,6 +14,7 @@ import { useInvalidatePaymentCenter } from "@/api/queries";
 import type { PaymentLineView } from "@/domain/payments-model";
 import { SourceSheet } from "@/features/documents/SourceSheet";
 import type { PaymentsIo } from "@/features/payments/io";
+import { CONTROL_RADIUS } from "@/features/payments/parts";
 import { PickedFileChip } from "@/features/payments/PickedFileChip";
 import { receiptInputForLine, ReceiptUploadController } from "@/features/payments/receipt-upload";
 import { SlotButton } from "@/features/payments/SlotButton";
@@ -71,9 +72,10 @@ export function ReceiptSlot({ io, view, mode, testID }: { io: PaymentsIo; view: 
   };
 
   return (
-    <View style={{ gap: 6, flexShrink: 1 }} testID={testID}>
+    <View style={{ gap: 6, flexShrink: 1, maxWidth: "100%" }} testID={testID}>
       {pick.file ? (
-        <View style={{ gap: 8 }}>
+        // Выбранный файл и «Сохранить» рядом; не помещаются (узкий экран, длинное имя) - кнопка строкой ниже.
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <PickedFileChip
             name={pick.file.name}
             onClear={() => {
@@ -83,12 +85,10 @@ export function ReceiptSlot({ io, view, mode, testID }: { io: PaymentsIo; view: 
             disabled={busy}
             testID={`${testID}-file`}
           />
-          <View style={{ flexDirection: "row" }}>
-            <Button label={busy ? strings.receiptSaving : strings.receiptSave} busy={busy} onPress={save} testID={`${testID}-save`} />
-          </View>
+          <Button label={busy ? strings.receiptSaving : strings.receiptSave} busy={busy} onPress={save} testID={`${testID}-save`} style={{ borderRadius: CONTROL_RADIUS }} />
         </View>
       ) : (
-        <SlotButton look={mode === "replace" ? "text" : "dashed"} label={label} accessibilityLabel={`${label}: ${view.context}`} onPress={pick.openSheet} disabled={busy} testID={`${testID}-${mode}`} />
+        <SlotButton look={mode} label={label} accessibilityLabel={`${label}: ${view.context}`} onPress={pick.openSheet} disabled={busy} testID={`${testID}-${mode}`} />
       )}
       {busy ? (
         <Text variant="caption" tone="text2" accessibilityLiveRegion="polite" testID={`${testID}-progress`}>

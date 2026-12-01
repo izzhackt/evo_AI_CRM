@@ -177,11 +177,17 @@ describe("«Занятия»", () => {
     setView("lessons");
   });
 
-  it("следующий шаг: «Следующий шаг: название», значки и красная кнопка по состоянию", async () => {
+  it("следующий шаг: «Следующий шаг» над названием, значки и красная кнопка по состоянию; пояснения «почему» нет", async () => {
     await open();
     const title = await screen.findByTestId("next-step-title");
-    expect(title).toHaveTextContent("Следующий шаг: Показательная и логарифмическая функции");
-    expect(screen.getByText("В этой теме пока больше ошибок, чем верных ответов.")).toBeTruthy();
+    // Новый вид (01.12.2026): «Следующий шаг» подписью над названием; читалка слышит заголовок одной фразой, как на вебе.
+    expect(title.props.accessibilityRole).toBe("header");
+    expect(title.props.accessibilityLabel).toBe("Следующий шаг: Показательная и логарифмическая функции");
+    expect(within(title).getByText("Следующий шаг")).toBeTruthy();
+    expect(within(title).getByText("Показательная и логарифмическая функции")).toBeTruthy();
+    // Пояснение «почему этот шаг» у шага с кнопкой не рисуется (владелец 01.12.2026: заголовки, данные и кнопки).
+    expect(screen.queryByText("В этой теме пока больше ошибок, чем верных ответов.")).toBeNull();
+    expect(screen.queryByTestId("next-step-why")).toBeNull();
     const meta = within(screen.getByTestId("next-step-meta"));
     expect(meta.getByText("Практика")).toBeTruthy();
     expect(meta.getByText("5 мин")).toBeTruthy();
@@ -192,12 +198,25 @@ describe("«Занятия»", () => {
     expect(screen.getByTestId("next-step-action")).toHaveTextContent("Начать практику");
   });
 
-  it("три плитки ведут в прогресс, к ошибкам и к календарю сессий", async () => {
+  it("шаг без кнопки (опубликованные уроки пройдены): подсказка, куда идти дальше, остаётся словами", async () => {
+    await open(homeAfter((raw) => (raw.nextStep = null)));
+    const title = await screen.findByTestId("next-step-title");
+    expect(title.props.accessibilityLabel).toBe("Следующий шаг: Опубликованные уроки пройдены");
+    expect(screen.getByTestId("next-step-why")).toHaveTextContent("Вернитесь к ошибкам или пройдите пробный тест.");
+    expect(screen.queryByTestId("next-step-action")).toBeNull();
+  });
+
+  it("три строки сводки ведут в прогресс, к ошибкам и к календарю сессий", async () => {
     await open();
     await screen.findByTestId("tile-topics");
     expect(screen.getByTestId("tile-topics").props.accessibilityLabel).toBe("Темы: 1 / 28. С пройденным уроком");
     expect(screen.getByTestId("tile-review").props.accessibilityLabel).toBe("Ошибки: 0. К повторению сегодня");
     expect(screen.getByTestId("tile-exam").props.accessibilityLabel).toBe("Ближайший экзамен: 29 дней. 14 и 15 ноября 2026 г.");
+    // Число справа от названия строки, подпись под ним.
+    expect(screen.getByTestId("tile-topics-value")).toHaveTextContent("1 / 28");
+    expect(screen.getByTestId("tile-review-value")).toHaveTextContent("0");
+    expect(screen.getByTestId("tile-exam-value")).toHaveTextContent("29 дней");
+    expect(within(screen.getByTestId("tile-exam")).getByText("14 и 15 ноября 2026 г.")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("tile-topics"));
     expect(router.navigate).toHaveBeenLastCalledWith("/csca/progress");
     await fireEvent.press(screen.getByTestId("tile-review"));
@@ -260,6 +279,9 @@ describe("«Занятия»", () => {
     await open(homeAfter((raw) => (raw.sessions = [])));
     const tile = await screen.findByTestId("tile-exam");
     expect(tile.props.accessibilityLabel).toBe("Ближайший экзамен. Даты не опубликованы");
+    // Числа нет - нет и точки-заглушки вместо него.
+    expect(screen.queryByTestId("tile-exam-value")).toBeNull();
+    expect(within(tile).queryByText("·")).toBeNull();
   });
 
   it("тесты на время: строка с ссылкой на разбор по дню Бишкека и кнопки по состоянию", async () => {
@@ -342,6 +364,8 @@ describe("«Занятия»", () => {
       raw.sessions = [];
     }));
     expect(await screen.findByText("Материалы готовятся")).toBeTruthy();
+    // Пояснения под заголовком нет: заголовок уже говорит всё (владелец 01.12.2026).
+    expect(screen.queryByText(/Когда проверенные уроки будут опубликованы/)).toBeNull();
     expect(screen.queryByTestId("syllabus-link")).toBeNull();
   });
 });

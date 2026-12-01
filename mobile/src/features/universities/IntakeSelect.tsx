@@ -1,6 +1,7 @@
 // Набор программы: подпись, статус, даты, источник и действие «Добавить в мои программы» (веб: `Intake` в Detail.tsx и
 // SelectionAction.tsx). Прежде это был `IntakeBlock` в UniversityScreen.tsx; тексты действия теперь из словаря веба
 // (`preparations`), а не свои сокращённые, и порядок действий как у веба (`useAddProgram`, `add-program.ts`).
+// Новый вид (30.11.2026): каждый набор - белая карточка в окне программы, кнопки высотой 50 со скруглением 14.
 import { useEffect } from "react";
 import { View } from "react-native";
 
@@ -10,9 +11,9 @@ import type { StudentUniversityDetail } from "@web/lib/portal/university-index";
 import { universityDateLabel, universityIntakeStatusKey, universityMonthLabel } from "@web/lib/portal/universities";
 
 import { usePortalApi } from "@/api/PortalApi";
+import { HubCard, font } from "@/features/hub/parts";
 import type { Lang } from "@/i18n";
 import { useLang } from "@/i18n/LangProvider";
-import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
 import { Button } from "@/ui/Button";
 import { Text } from "@/ui/Text";
@@ -20,6 +21,7 @@ import { Text } from "@/ui/Text";
 import { selectionMessage } from "./add-program";
 import { ExternalLink } from "./ExternalLink";
 import { useAddProgram } from "./hooks";
+import { ACTION_BUTTON } from "./look";
 import type { UniversityStrings } from "./model";
 
 export function IntakeSelect({
@@ -46,7 +48,6 @@ export function IntakeSelect({
   /** Перечитать карточку вуза («Обновить страницу»). */
   onRefresh: () => void;
 }) {
-  const { tokens } = useTheme();
   const { t } = useLang();
   const prep = t("preparations");
   const { canSelectPrograms, studentCaseId } = usePortalApi();
@@ -78,14 +79,14 @@ export function IntakeSelect({
   const openedId = existing?.applicationId ?? (add.state.phase === "done" ? add.state.applicationId : null);
   let action: React.ReactNode = null;
   if (openedId !== null) {
-    action = <Button label={prep.open} onPress={() => onOpenApplication(openedId)} testID="program-open" />;
+    action = <Button label={prep.open} onPress={() => onOpenApplication(openedId)} testID="program-open" style={ACTION_BUTTON} />;
   } else if (bindings !== null && !canSelectPrograms) {
     action = null; // одно объяснение стоит над списком программ, на каждом наборе оно не повторяется
   } else {
     const unavailable = bindings === null ? prep.listUnavailable : blocked ? prep[blocked] : null;
     const refused = add.state.phase === "refused";
     action = (
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 10 }}>
         {unavailable ? (
           <Text variant="caption" tone="text2" testID="program-unavailable">
             {unavailable}
@@ -100,7 +101,9 @@ export function IntakeSelect({
                 {prep.confirmDeadline}
               </Text>
             ) : null}
-            {refused ? null : <Button label={busy ? prep.selecting : add.pending || add.state.phase === "uncertain" ? prep.retrySelection : prep.select} busy={busy} onPress={() => void add.run()} testID="program-add" />}
+            {refused ? null : (
+              <Button label={busy ? prep.selecting : add.pending || add.state.phase === "uncertain" ? prep.retrySelection : prep.select} busy={busy} onPress={() => void add.run()} testID="program-add" style={ACTION_BUTTON} />
+            )}
           </>
         )}
         {message ? (
@@ -117,14 +120,15 @@ export function IntakeSelect({
               onRefresh();
             }}
             testID="program-refresh"
+            style={ACTION_BUTTON}
           />
         ) : null}
       </View>
     );
   }
   return (
-    <View style={{ gap: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: tokens.line }} testID="intake">
-      <Text variant="body" bold accessibilityRole="header">
+    <HubCard style={{ padding: 16, gap: 4 }} testID="intake">
+      <Text variant="body" accessibilityRole="header" style={font.rowTitle}>
         {intake.label}
       </Text>
       <Text variant="secondary" tone="text2">
@@ -153,6 +157,6 @@ export function IntakeSelect({
       ) : null}
       <ExternalLink url={intake.sourceUrl} label={strings.intakeSource} />
       {action}
-    </View>
+    </HubCard>
   );
 }

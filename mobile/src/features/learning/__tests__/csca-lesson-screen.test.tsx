@@ -312,6 +312,9 @@ describe("итог урока", () => {
   it("после последнего ответа: «Верно N из M», практика той же темы первой кнопкой, затем «К темам» и «Пройти ещё раз»", async () => {
     await finishAll();
     expect(screen.getByTestId("lesson-summary")).toHaveTextContent("Верно 0 из 4");
+    // Под счётом нет пояснения «Неверные ответы сохранены в разделе «Ошибки»…» (владелец 01.12.2026: заголовки, данные и кнопки).
+    expect(screen.queryByText(/Неверные ответы сохранены/)).toBeNull();
+    expect(within(screen.getByTestId("lesson-summary-card")).getByTestId("lesson-to-topics")).toBeTruthy();
     const sibling = screen.getByTestId("lesson-to-sibling");
     expect(sibling).toHaveTextContent("К практике по теме");
     await fireEvent.press(sibling);

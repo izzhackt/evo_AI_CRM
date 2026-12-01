@@ -1,17 +1,21 @@
-// Три кнопки страницы «Оплата» (веб: portal.css `.pt-btn`, `.pt-pay-slot`, `.pt-pay-textbtn`):
-//  - «primary»: «+ Добавить платёж» в шапке (красная, со значком «+»);
-//  - «dashed»: «+ Приложить чек» на строке (пунктирная рамка, значок «+»);
-//  - «text»: «Заменить» у отклонённого чека (акцентный подчёркнутый текст).
+// Кнопки «Оплаты» в новом виде (01.12.2026): одна форма - высота 44, скругление 14, значок перед подписью, спокойная подложка
+// без красного (красная только главная «Сохранить»):
+//  - «add»: «Добавить платёж» у заголовка «Платежи» - белая на сером фоне страницы, значок «+»;
+//  - «attach»: «Приложить чек» в строке платежа - серая на белой карточке, скрепка;
+//  - «replace»: «Заменить» у отклонённого чека - серая, стрелка по кругу.
 // Цель нажатия 44 pt у всех. `expanded` - у кнопки, которая раскрывает форму (читалка скажет «свёрнуто/развёрнуто»).
-import { Plus } from "lucide-react-native";
+import { Paperclip, Plus, RefreshCw, type LucideIcon } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
+import { CONTROL_RADIUS } from "@/features/payments/parts";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
 
-export type SlotLook = "primary" | "dashed" | "text";
+export type SlotLook = "add" | "attach" | "replace";
+
+const ICON: Readonly<Record<SlotLook, LucideIcon>> = { add: Plus, attach: Paperclip, replace: RefreshCw };
 
 export function SlotButton({
   label,
@@ -31,10 +35,10 @@ export function SlotButton({
   accessibilityLabel?: string;
   testID?: string;
 }) {
-  const { tokens } = useTheme();
-  const primary = look === "primary";
-  const text = look === "text";
-  const ink = primary ? tokens.onAccent : text ? tokens.accent : tokens.text;
+  const { tokens, scheme } = useTheme();
+  const Icon = ICON[look];
+  // У заголовка кнопка лежит на сером фоне страницы - белая (тень только в светлой теме, как у карточек); в строке - серая на белом.
+  const onPage = look === "add";
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,35 +47,25 @@ export function SlotButton({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [
-        {
-          minHeight: MIN_TARGET,
-          alignSelf: "flex-start",
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 6,
-          opacity: disabled ? 0.6 : 1,
-          transform: [{ scale: pressed && !text ? tokens.pressScale : 1 }],
-        },
-        text
-          ? null
-          : {
-              paddingHorizontal: primary ? 16 : 12,
-              borderRadius: tokens.radiusControl,
-              borderWidth: 1,
-              borderStyle: primary ? "solid" : "dashed",
-              borderColor: primary ? tokens.accent : tokens.controlEdge,
-              backgroundColor: primary ? tokens.accent : tokens.surface,
-            },
-      ]}
+      style={({ pressed }) => ({
+        minHeight: MIN_TARGET,
+        maxWidth: "100%",
+        alignSelf: "flex-start",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        paddingHorizontal: 14,
+        borderRadius: CONTROL_RADIUS,
+        backgroundColor: onPage ? tokens.surface : tokens.bg,
+        boxShadow: onPage && scheme === "light" ? tokens.shadowCard : undefined,
+        opacity: disabled ? 0.6 : 1,
+        transform: [{ scale: pressed ? tokens.pressScale : 1 }],
+      })}
     >
-      {text ? null : (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Plus size={14} strokeWidth={2} color={ink} />
-        </View>
-      )}
-      <Text variant="body" style={{ color: ink, fontFamily: sansFont("semibold"), textDecorationLine: text ? "underline" : "none" }}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon size={16} strokeWidth={1.8} color={tokens.text} />
+      </View>
+      <Text variant="secondary" style={{ flexShrink: 1, fontFamily: sansFont("semibold") }}>
         {label}
       </Text>
     </Pressable>

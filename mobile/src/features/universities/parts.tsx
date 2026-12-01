@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { PixelRatio, Pressable, View, useWindowDimensions } from "react-native";
 
 import { getConfig } from "@/config";
+import { CARD_RADIUS } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { useSectionBack } from "@/shell/useSectionBack";
 import { sansFont } from "@/theme/fonts";
@@ -46,6 +47,7 @@ export function RemotePhoto({
   label,
   strings,
   rounded = true,
+  radius: corner,
   quiet = false,
   decorative = false,
   active = true,
@@ -58,6 +60,8 @@ export function RemotePhoto({
   label: string;
   strings: UniversityStrings;
   rounded?: boolean;
+  /** Своё скругление (шапки страны, города и вуза в новом виде - как у карточек); без него - `rounded`. */
+  radius?: number;
   quiet?: boolean;
   /**
    * Фото места (страны или города) - фон, его смысл несёт соседний текст (веб: `alt=""` у `PlaceImage`): читалка его пропускает, а если
@@ -73,7 +77,7 @@ export function RemotePhoto({
   const { tokens } = useTheme();
   const [stage, setStage] = useState<"sized" | "original" | "failed">("sized");
   const uri = urls === null ? null : stage === "sized" ? (urls.sized ?? urls.original) : stage === "original" ? urls.original : null;
-  const radius = rounded ? tokens.radiusItem : 0;
+  const radius = corner ?? (rounded ? tokens.radiusItem : 0);
   const shown = uri !== null;
   useEffect(() => {
     onDisplay?.(shown);
@@ -134,7 +138,8 @@ export function RemotePhoto({
 
 /**
  * Фото-шапка с «©» в углу (страна, город, вуз): фото и кнопка одним блоком, кнопка прячется, если фото не показано.
- * `credit` без фото (нет адреса) ничего не рисует, кроме заглушки фото.
+ * `credit` без фото (нет адреса) ничего не рисует, кроме заглушки фото. Скругление - как у карточек нового вида (20): контейнер
+ * фото не обрезает, иначе панель подписи на низкой шапке (110 у «Списком» и «Карты») срезалась бы.
  */
 export function CreditedPhoto({
   urls,
@@ -160,7 +165,7 @@ export function CreditedPhoto({
   const [shown, setShown] = useState(urls !== null);
   return (
     <View>
-      <RemotePhoto urls={urls} height={height} label={label} strings={strings} decorative={decorative} onDisplay={setShown} testID={testID} />
+      <RemotePhoto urls={urls} height={height} label={label} strings={strings} radius={CARD_RADIUS} decorative={decorative} onDisplay={setShown} testID={testID} />
       {shown ? <PhotoCredit credit={credit} universityName={universityName} strings={strings} placement={placement} /> : null}
     </View>
   );
@@ -242,7 +247,8 @@ export function PathRow({ crumbs, strings }: { crumbs: readonly Crumb[]; strings
         style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}
         testID="path-back"
       >
-        <ChevronLeft size={24} strokeWidth={1.75} color={tokens.text} />
+        {/* Стрелка как у строки «‹ Ещё» нового вида (`hub/controls` BackRow). */}
+        <ChevronLeft size={22} strokeWidth={2} color={tokens.text} />
       </Pressable>
       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center" }} testID="path-crumbs">
         {all.map((crumb, index) => (
@@ -265,7 +271,7 @@ export function PathRow({ crumbs, strings }: { crumbs: readonly Crumb[]; strings
                 </Text>
               </Pressable>
             ) : (
-              <Text variant="secondary" numberOfLines={1} style={{ paddingHorizontal: 4, flexShrink: 1, fontFamily: sansFont("medium") }} testID="crumb-current">
+              <Text variant="secondary" numberOfLines={1} style={{ paddingHorizontal: 4, flexShrink: 1, fontFamily: sansFont("semibold") }} testID="crumb-current">
                 {crumb.label}
               </Text>
             )}

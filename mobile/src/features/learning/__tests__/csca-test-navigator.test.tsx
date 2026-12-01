@@ -93,9 +93,9 @@ describe("навигатор на экране", () => {
     expect(screen.getByTestId("nav-48").props.accessibilityLabel).toBe("Задание 48, без ответа");
   });
 
-  it("до первого замера ширину берут по окну за вычетом полей экрана", async () => {
+  it("до первого замера ширину берут по окну за вычетом полей экрана и карточки «Отвечено» (по 16 с каждой стороны)", async () => {
     await show();
-    const expected = navigatorCompact(48, Dimensions.get("window").width - 32);
+    const expected = navigatorCompact(48, Dimensions.get("window").width - 64);
     expect(screen.queryByTestId("nav-strip") !== null).toBe(expected);
     expect(screen.queryByTestId("nav-grid") !== null).toBe(!expected);
   });

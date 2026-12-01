@@ -1,10 +1,11 @@
 // Каркас экранов каталога: страница с тягой вниз (всегда проверяет версию индекса),
-// скелетон, плашка сбоя, строка «показан сохранённый каталог». Данные - `useUniversityIndex`.
+// скелетон в белой карточке нового вида, плашка сбоя, строка «показан сохранённый каталог». Данные - `useUniversityIndex`.
 import type { StudentUniversityIndex } from "@web/lib/portal/university-index";
 import { useCallback, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { loadErrorKey } from "@/api/queries";
+import { HubCard } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { useFocusEffect } from "@/lib/focus";
 import { CardSkeleton, InlineAlert } from "@/ui/CardParts";
@@ -31,7 +32,9 @@ export function CatalogFrame({ children, header }: { children: (index: StudentUn
       <View style={{ gap: 16 }} onTouchStart={closeCreditPanel} testID="catalog-content">
         {header}
         {catalog.isLoading ? (
-          <CardSkeleton label={`${strings.title}. ${m("state.loading")}`} lines={3} testID="catalog-loading" />
+          <HubCard style={{ padding: 16 }}>
+            <CardSkeleton label={`${strings.title}. ${m("state.loading")}`} lines={3} testID="catalog-loading" />
+          </HubCard>
         ) : catalog.isError || catalog.index === null ? (
           <InlineAlert message={m(loadErrorKey(catalog.error) === "error.load" ? "uni.unavailable" : loadErrorKey(catalog.error))} retryLabel={m("gate.retry")} onRetry={() => void catalog.refresh()} testID="catalog-error" />
         ) : (

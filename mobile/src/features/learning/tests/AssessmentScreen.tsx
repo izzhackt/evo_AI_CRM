@@ -2,7 +2,8 @@
 // утверждения, шкала). Вердикта по ходу нет; результат и разбор приходят в ответе завершения.
 // Раннер как на сайте: страницы (english36 по одному заданию, orvis92 по четыре утверждения), цельная полоса прогресса,
 // уход только после подтверждённого сохранения, конфликт без молчаливой замены ответов; начатый тест открывается сразу
-// на первом пропущенном вопросе (веб: `AssessmentPage.tsx`).
+// на первом пропущенном вопросе (веб: `AssessmentPage.tsx`). Новый вид (30.11.2026): страница стека со своей стрелкой «назад»,
+// «Перед началом», «Что важно знать о результате» и «Тест пока недоступен» - карточками без рамки, кнопка высотой 50.
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, View } from "react-native";
@@ -11,9 +12,11 @@ import { isAssessmentKey, type AssessmentAttempt, type StudentAssessmentKey } fr
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey } from "@/api/queries";
+import { HubCard, font } from "@/features/hub/parts";
 import { usePageScroll } from "@/features/learning/page-reveal";
 import { AssessmentRunner } from "@/features/learning/tests/AssessmentRunner";
 import { AssessmentSession, defaultAssessmentEnv, type AssessmentUiState } from "@/features/learning/tests/assessment-session";
+import { BUTTON_SHAPE } from "@/features/learning/tests/look";
 import { RunnerPage } from "@/features/learning/tests/RunnerPage";
 import { useAssessmentAttempt, useAssessmentCatalog } from "@/features/learning/tests/queries";
 import { leaveTests, testsOrigin, type TestsOrigin } from "@/features/learning/tests/exit";
@@ -23,7 +26,7 @@ import { useLang } from "@/i18n/LangProvider";
 import { useAbandonOnSignOut } from "@/session/sign-out-signal";
 import { Button } from "@/ui/Button";
 import { CardSkeleton, InlineAlert } from "@/ui/CardParts";
-import { Card, type ScrollTarget } from "@/ui/Screen";
+import type { ScrollTarget } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 import { AssessmentResult } from "@/features/learning/tests/AssessmentResults";
 
@@ -32,15 +35,25 @@ function Unavailable() {
   const { t } = useLang();
   const s = t("tests");
   return (
-    <Card>
-      <Text variant="heading" accessibilityRole="header" testID="assessment-unavailable">
+    <HubCard style={{ padding: 16, gap: 8 }}>
+      <Text variant="heading" accessibilityRole="header" testID="assessment-unavailable" style={font.cardTitle}>
         {s.unavailableTitle}
       </Text>
       <Text variant="secondary" tone="text2">
         {s.unavailableLead}
       </Text>
       <Text variant="secondary">{s.unavailableBody}</Text>
-    </Card>
+    </HubCard>
+  );
+}
+
+/** Загрузка страницы теста: скелетон в карточке нового вида. */
+function Loading() {
+  const { m } = useLang();
+  return (
+    <HubCard style={{ padding: 16 }}>
+      <CardSkeleton label={m("state.loading")} lines={4} />
+    </HubCard>
   );
 }
 
@@ -62,14 +75,14 @@ export function AssessmentScreen({ instrumentKey, attemptId, from = null }: { in
   if (attemptId !== null && shown.data === undefined) {
     return (
       <StackPage header={header(s.title)} testID="assessment-screen">
-        {shown.status === "error" ? <InlineAlert message={m(loadErrorKey(shown.error))} retryLabel={m("gate.retry")} onRetry={() => void shown.refetch()} /> : <CardSkeleton label={m("state.loading")} lines={4} />}
+        {shown.status === "error" ? <InlineAlert message={m(loadErrorKey(shown.error))} retryLabel={m("gate.retry")} onRetry={() => void shown.refetch()} /> : <Loading />}
       </StackPage>
     );
   }
   if (attemptId === null && !instrument) {
     return (
       <StackPage header={header(s.title)} testID="assessment-screen">
-        {catalog.status === "error" ? <InlineAlert message={m(loadErrorKey(catalog.error))} retryLabel={m("gate.retry")} onRetry={() => void catalog.refetch()} /> : catalog.status === "success" ? <Unavailable /> : <CardSkeleton label={m("state.loading")} lines={4} />}
+        {catalog.status === "error" ? <InlineAlert message={m(loadErrorKey(catalog.error))} retryLabel={m("gate.retry")} onRetry={() => void catalog.refetch()} /> : catalog.status === "success" ? <Unavailable /> : <Loading />}
       </StackPage>
     );
   }
@@ -81,7 +94,7 @@ type Instrument = NonNullable<ReturnType<typeof useAssessmentCatalog>["data"]>["
 function AssessmentFlow({ instrumentKey, knownDraft, initial, instrument, origin }: { instrumentKey: StudentAssessmentKey; knownDraft: string | null; initial: AssessmentAttempt | null; instrument: Instrument | null; origin: TestsOrigin | null }) {
   const { transport, userKey } = usePortalApi();
   const client = useQueryClient();
-  const { m, t } = useLang();
+  const { t } = useLang();
   const s = t("tests");
   const exit = useCallback(() => leaveTests(origin), [origin]);
   const [session] = useState(() => new AssessmentSession(defaultAssessmentEnv(transport), instrumentKey, knownDraft, initial));
@@ -126,7 +139,7 @@ function AssessmentFlow({ instrumentKey, knownDraft, initial, instrument, origin
   }, [stage, page]);
   return (
     <RunnerPage header={<SubHeader title={title} onBack={saveAndExit} backLabel={s.backToCatalog} testID="assessment-title" />} scrollRef={scroller} onScrollY={page.onScrollY} testID="assessment-screen">
-      {loading ? <CardSkeleton label={m("state.loading")} lines={4} /> : null}
+      {loading ? <Loading /> : null}
       {!loading && (phase === "intro" || phase === "starting") ? <Intro instrument={instrument} state={state} onStart={() => void session.start()} resume={state.resumable} /> : null}
       {running && state.attempt ? <AssessmentRunner session={session} state={state} attempt={state.attempt} exitNotice={exitNotice} exitAttempts={exitAttempts} onSaveAndExit={saveAndExit} onLeaveAnyway={leaveAnyway} page={page} /> : null}
       {phase === "result" && state.attempt ? <AssessmentResult attempt={state.attempt} onRestart={() => session.restart()} /> : null}
@@ -143,8 +156,8 @@ function Intro({ instrument, state, onStart, resume }: { instrument: Instrument 
       <Text variant="secondary" tone="text2">
         {instrument.metadata.description}
       </Text>
-      <Card>
-        <Text variant="heading" accessibilityRole="header">
+      <HubCard style={{ padding: 16, gap: 10 }}>
+        <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
           {s.introHeading}
         </Text>
         {instrument.metadata.instructions.map((line, i) => (
@@ -152,22 +165,22 @@ function Intro({ instrument, state, onStart, resume }: { instrument: Instrument 
             • {line}
           </Text>
         ))}
-        <Text variant="caption" tone="text2">
+        <Text variant="secondary" tone="text2" style={font.sub}>
           {format(s.introMeta, { count: String(instrument.questionCount) })}
         </Text>
-      </Card>
-      <Card>
-        <Text variant="secondary" bold>
+      </HubCard>
+      <HubCard style={{ padding: 16, gap: 8 }}>
+        <Text variant="body" accessibilityRole="header" style={font.rowTitle}>
           {s.introLimits}
         </Text>
         {instrument.metadata.limitations.map((line, i) => (
-          <Text key={i} variant="caption" tone="text2">
+          <Text key={i} variant="secondary" tone="text2">
             • {line}
           </Text>
         ))}
-      </Card>
+      </HubCard>
       {state.error ? <InlineAlert message={s[`error.${state.error === "denied" ? "denied" : "unavailable"}`]} testID="assessment-start-error" /> : null}
-      <Button label={state.phase === "starting" ? s.startBusy : resume ? s.cardContinue : s.startButton} busy={state.phase === "starting"} onPress={onStart} testID="assessment-begin" />
+      <Button label={state.phase === "starting" ? s.startBusy : resume ? s.cardContinue : s.startButton} busy={state.phase === "starting"} onPress={onStart} style={BUTTON_SHAPE} testID="assessment-begin" />
     </View>
   );
 }

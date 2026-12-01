@@ -3,7 +3,9 @@
 // (src/content/csca/overview.json), разбор тем же парсером (@web/lib/portal/csca-overview). Дат в тексте нет: ответ
 // «Когда проходит экзамен?» ведёт к блоку сессий этой же вкладки. Обзор статичен и виден без сети; календарь сессий
 // приходит со своим запросом и подставляется в `sessions`.
-import type { ReactNode } from "react";
+// Новый вид (01.12.2026, как «Учёба»): белые карточки без рамки, фото во всю ширину карточки, заголовки секций над группами,
+// строки через волосяные линии; состояние «В EVO» - чипом со словом.
+import { Fragment, type ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -15,27 +17,29 @@ import {
   type CscaOverviewSubject,
 } from "@web/lib/portal/csca-overview";
 
+import { StatusChip } from "@/features/hub/controls";
+import { HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { CscaPhoto } from "@/features/learning/csca/CscaPhoto";
 import { Disclosure } from "@/features/learning/csca/Disclosure";
-import { Chip } from "@/features/learning/ui";
+import { CARD_PAD, Divider } from "@/features/learning/csca/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { monoFont, sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { MIN_TARGET } from "@/ui/CardParts";
-import { Card } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
-const EVO_TONE: Record<CscaEvoStatus, "ok" | "warn" | "neutral"> = { available: "ok", later: "warn", none: "neutral" };
+/** Чип «В EVO»: «Уроки и тесты» - зелёный оттенок («есть»), «Позже» и «Пока нет» нейтральные. Смысл несёт слово. */
+const EVO_TONE: Record<CscaEvoStatus, "ok" | "neutral"> = { available: "ok", later: "neutral", none: "neutral" };
 
 /** Название предмета или группы: английское слово экзамена, рядом название на языке студента (если оно есть). */
-function Names({ en, local, variant = "body" }: { en: string; local: string | null; variant?: "body" | "heading" }) {
+function Names({ en, local, large = false }: { en: string; local: string | null; large?: boolean }) {
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8 }}>
-      <Text variant={variant} bold accessibilityLanguage="en">
+      <Text variant={large ? "heading" : "body"} accessibilityLanguage="en" style={large ? font.cardTitle : font.rowTitle}>
         {en}
       </Text>
       {local ? (
-        <Text variant={variant === "heading" ? "body" : "secondary"} tone="text2">
+        <Text variant="secondary" tone="text2" style={font.sub}>
           {local}
         </Text>
       ) : null}
@@ -45,13 +49,13 @@ function Names({ en, local, variant = "body" }: { en: string; local: string | nu
 
 function FactGrid({ facts, testID }: { facts: readonly { key: string; label: string; value: string }[]; testID?: string }) {
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 6 }} testID={testID}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 8 }} testID={testID}>
       {facts.map((fact) => (
-        <View key={fact.key}>
-          <Text variant="caption" tone="text2">
+        <View key={fact.key} style={{ gap: 1 }}>
+          <Text variant="caption" tone="text2" style={font.label}>
             {fact.label}
           </Text>
-          <Text variant="secondary" bold>
+          <Text variant="secondary" style={{ fontFamily: sansFont("semibold") }}>
             {fact.value}
           </Text>
         </View>
@@ -60,9 +64,8 @@ function FactGrid({ facts, testID }: { facts: readonly { key: string; label: str
   );
 }
 
-function SubjectCard({ subject, own, group }: { subject: CscaOverviewSubject; own: readonly { key: string; label: string; value: string }[]; group: CscaOverviewGroup }) {
+function SubjectRow({ subject, own, group }: { subject: CscaOverviewSubject; own: readonly { key: string; label: string; value: string }[]; group: CscaOverviewGroup }) {
   const { lang } = useLang();
-  const { tokens } = useTheme();
   const o = CSCA_OVERVIEW;
   const evo = `${o.subjects.columns.evo[lang]}: ${o.subjects.evoStatus[subject.evo][lang]}`;
   const local = subject.name ? subject.name[lang] : null;
@@ -70,31 +73,38 @@ function SubjectCard({ subject, own, group }: { subject: CscaOverviewSubject; ow
     <View
       accessible
       accessibilityLabel={[subject.nameEn, local, ...own.map((fact) => `${fact.label}: ${fact.value}`), evo].filter(Boolean).join(". ")}
-      style={{ gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: tokens.line }}
+      style={{ gap: 8, paddingHorizontal: CARD_PAD, paddingVertical: 14 }}
       testID={`subject-${group.key}-${subject.key}`}
     >
       <Names en={subject.nameEn} local={local} />
       {own.length > 0 ? <FactGrid facts={own} /> : null}
-      <Chip tone={EVO_TONE[subject.evo]} label={evo} />
+      <View style={{ flexDirection: "row" }}>
+        <StatusChip tone={EVO_TONE[subject.evo]} label={evo} />
+      </View>
     </View>
   );
 }
 
-/** Группа предметов в узкой раскладке веба: общие факты один раз сеткой «подпись над значением», ниже предметы. */
+/** Группа предметов: общие факты один раз сеткой «подпись над значением», ниже предметы строками. */
 function GroupCard({ group }: { group: CscaOverviewGroup }) {
   const { lang } = useLang();
   const o = CSCA_OVERVIEW;
   const facts = cscaGroupFacts(o, group, lang);
   return (
-    <Card>
-      <View accessibilityRole="header">
-        <Names en={group.nameEn} local={group.name[lang]} variant="heading" />
+    <HubCard style={{ overflow: "hidden" }}>
+      <View style={{ gap: 12, padding: CARD_PAD }}>
+        <View accessibilityRole="header">
+          <Names en={group.nameEn} local={group.name[lang]} large />
+        </View>
+        {facts.shared.length > 0 ? <FactGrid facts={facts.shared} testID={`group-facts-${group.key}`} /> : null}
       </View>
-      {facts.shared.length > 0 ? <FactGrid facts={facts.shared} testID={`group-facts-${group.key}`} /> : null}
       {group.subjects.map((subject) => (
-        <SubjectCard key={subject.key} subject={subject} own={facts.bySubject[subject.key] ?? []} group={group} />
+        <Fragment key={subject.key}>
+          <Divider />
+          <SubjectRow subject={subject} own={facts.bySubject[subject.key] ?? []} group={group} />
+        </Fragment>
       ))}
-    </Card>
+    </HubCard>
   );
 }
 
@@ -116,13 +126,12 @@ function VerdictIcon({ needed }: { needed: boolean }) {
   );
 }
 
-function Verdict({ needed, label, text, first }: { needed: boolean; label: string; text: string; first: boolean }) {
-  const { tokens } = useTheme();
+function Verdict({ needed, label, text }: { needed: boolean; label: string; text: string }) {
   return (
-    <View style={{ gap: 4, paddingTop: first ? 4 : 16, paddingBottom: first ? 16 : 0, borderTopWidth: first ? 0 : 1, borderTopColor: tokens.line }} testID={needed ? "verdict-needed" : "verdict-not-needed"}>
+    <View style={{ gap: 4, paddingHorizontal: CARD_PAD, paddingVertical: 14 }} testID={needed ? "verdict-needed" : "verdict-not-needed"}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <VerdictIcon needed={needed} />
-        <Text variant="body" bold style={{ flex: 1 }}>
+        <Text variant="body" style={[font.rowTitle, { flex: 1 }]}>
           {label}
         </Text>
       </View>
@@ -136,18 +145,19 @@ function Verdict({ needed, label, text, first }: { needed: boolean; label: strin
 function Audience() {
   const { lang } = useLang();
   const o = CSCA_OVERVIEW;
-  // Фото кампуса стоит перед текстом, как на веб в узком листе.
+  // Фото кампуса во всю ширину карточки перед текстом, как на вебе в узком листе.
   return (
-    <Card>
-      <CscaPhoto photoKey={o.photos.audience} aspectRatio={16 / 9} rounded testID="overview-photo-audience" />
-      <Text variant="title" accessibilityRole="header">
-        {o.audience.title[lang]}
-      </Text>
-      <View>
-        <Verdict needed label={o.audience.needed.label[lang]} text={o.audience.needed.text[lang]} first />
-        <Verdict needed={false} label={o.audience.notNeeded.label[lang]} text={o.audience.notNeeded.text[lang]} first={false} />
+    <HubCard style={{ overflow: "hidden" }}>
+      <CscaPhoto photoKey={o.photos.audience} aspectRatio={16 / 9} testID="overview-photo-audience" />
+      <View style={{ paddingHorizontal: CARD_PAD, paddingTop: CARD_PAD, paddingBottom: 2 }}>
+        <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
+          {o.audience.title[lang]}
+        </Text>
       </View>
-    </Card>
+      <Verdict needed label={o.audience.needed.label[lang]} text={o.audience.needed.text[lang]} />
+      <Divider />
+      <Verdict needed={false} label={o.audience.notNeeded.label[lang]} text={o.audience.notNeeded.text[lang]} />
+    </HubCard>
   );
 }
 
@@ -155,10 +165,8 @@ function Subjects() {
   const { lang } = useLang();
   const o = CSCA_OVERVIEW;
   return (
-    <View style={{ gap: 12 }}>
-      <Text variant="title" accessibilityRole="header">
-        {o.subjects.title[lang]}
-      </Text>
+    <View style={{ gap: 10 }}>
+      <SectionHeading title={o.subjects.title[lang]} />
       {o.subjects.groups.map((group) => (
         <GroupCard key={group.key} group={group} />
       ))}
@@ -168,94 +176,84 @@ function Subjects() {
 
 function Fees() {
   const { lang } = useLang();
-  const { tokens } = useTheme();
   const o = CSCA_OVERVIEW;
   return (
-    <Card>
-      <Text variant="title" accessibilityRole="header">
-        {o.fees.title[lang]}
-      </Text>
-      <View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: tokens.line }}>
-          <Text variant="caption" tone="text2" bold style={{ flex: 1 }}>
+    <View style={{ gap: 10 }}>
+      <SectionHeading title={o.fees.title[lang]} />
+      <HubCard style={{ overflow: "hidden" }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, paddingHorizontal: CARD_PAD, paddingTop: 14, paddingBottom: 10 }}>
+          <Text variant="caption" tone="text2" style={[font.label, { flex: 1 }]}>
             {o.fees.columns.subjects[lang]}
           </Text>
-          <Text variant="caption" tone="text2" bold>
+          <Text variant="caption" tone="text2" style={font.label}>
             {o.fees.columns.fee[lang]}
           </Text>
         </View>
         {o.fees.rows.map((row) => (
-          <View key={row.key} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: tokens.line }} testID={`fee-${row.key}`}>
-            <Text variant="secondary" style={{ flex: 1 }}>
-              {row.label[lang]}
-            </Text>
-            <Text variant="body" style={{ fontFamily: monoFont("bold") }}>
-              {row.fee}
-            </Text>
-          </View>
+          <Fragment key={row.key}>
+            <Divider />
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8, minHeight: 52, paddingHorizontal: CARD_PAD, paddingVertical: 14 }} testID={`fee-${row.key}`}>
+              <Text variant="body" style={[font.rowTitle, { flex: 1 }]}>
+                {row.label[lang]}
+              </Text>
+              {/* Суммы моноширинным шрифтом, как во всём приложении. */}
+              <Text variant="body" style={{ fontFamily: monoFont("bold") }}>
+                {row.fee}
+              </Text>
+            </View>
+          </Fragment>
         ))}
-      </View>
-    </Card>
+      </HubCard>
+    </View>
   );
 }
 
 /** Вопросы свёрнуты, как `<details>` на вебе; ответ «Когда проходит экзамен?» ведёт к блоку сессий. */
 function Faq({ sessionsShown, onOpenSessions }: { sessionsShown: boolean; onOpenSessions: () => void }) {
   const { lang } = useLang();
-  const { tokens } = useTheme();
   const o = CSCA_OVERVIEW;
   return (
-    <Card>
-      <Text variant="title" accessibilityRole="header">
-        {o.faq.title[lang]}
-      </Text>
-      <View style={{ borderTopWidth: 1, borderTopColor: tokens.line }}>
-        {o.faq.items.map((item) => (
-          <View key={item.id} style={{ borderBottomWidth: 1, borderBottomColor: tokens.line }}>
+    <View style={{ gap: 10 }}>
+      <SectionHeading title={o.faq.title[lang]} />
+      <HubCard style={{ overflow: "hidden" }}>
+        {o.faq.items.map((item, index) => (
+          <Fragment key={item.id}>
+            {index > 0 ? <Divider /> : null}
             <Disclosure
               testID={`faq-${item.id}`}
               headerTestID={`faq-toggle-${item.id}`}
-              minHeight={MIN_TARGET + 8}
-              headerStyle={{ paddingVertical: 8 }}
+              minHeight={MIN_TARGET + 12}
+              headerStyle={{ paddingHorizontal: CARD_PAD, paddingVertical: 10 }}
               header={
-                <Text variant="body" style={{ fontFamily: sansFont("medium") }}>
+                <Text variant="body" style={font.rowTitle}>
                   {item.question[lang]}
                 </Text>
               }
             >
-              <View style={{ gap: 8, paddingBottom: 12 }}>
+              <View style={{ gap: 8, paddingHorizontal: CARD_PAD, paddingBottom: 14 }}>
                 {item.link && !sessionsShown ? (
                   <Text variant="secondary">{item.link.withoutSessions[lang]}</Text>
                 ) : (
-                  item.answer.map((part, index) => (
-                    <Text key={index} variant="secondary">
+                  item.answer.map((part, partIndex) => (
+                    <Text key={partIndex} variant="secondary">
                       {part[lang]}
                     </Text>
                   ))
                 )}
-                {item.link && sessionsShown ? (
-                  <FaqLink label={item.link.label[lang]} onPress={onOpenSessions} />
-                ) : null}
+                {item.link && sessionsShown ? <FaqLink label={item.link.label[lang]} onPress={onOpenSessions} /> : null}
               </View>
             </Disclosure>
-          </View>
+          </Fragment>
         ))}
-      </View>
-    </Card>
+      </HubCard>
+    </View>
   );
 }
 
 function FaqLink({ label, onPress }: { label: string; onPress: () => void }) {
-  const { tokens } = useTheme();
   return (
     <View style={{ alignSelf: "flex-start" }}>
-      <Text
-        variant="secondary"
-        accessibilityRole="link"
-        onPress={onPress}
-        testID="faq-sessions"
-        style={{ fontFamily: sansFont("medium"), textDecorationLine: "underline", textDecorationColor: tokens.controlEdge, paddingVertical: 12 }}
-      >
+      <Text variant="secondary" accessibilityRole="link" onPress={onPress} testID="faq-sessions" style={{ fontFamily: sansFont("semibold"), textDecorationLine: "underline", paddingVertical: 12 }}>
         {label}
       </Text>
     </View>
@@ -266,18 +264,18 @@ export function OverviewSection({ sessionsShown, sessions, onOpenSessions }: { s
   const { lang } = useLang();
   const o = CSCA_OVERVIEW;
   return (
-    <View style={{ gap: 20 }} testID="csca-overview">
-      <Card>
-        <CscaPhoto photoKey={o.photos.hero} aspectRatio={16 / 10} rounded testID="overview-photo-hero" />
-        <View style={{ gap: 12 }}>
+    <View style={{ gap: 16 }} testID="csca-overview">
+      <HubCard style={{ overflow: "hidden" }}>
+        <CscaPhoto photoKey={o.photos.hero} aspectRatio={16 / 10} testID="overview-photo-hero" />
+        <View style={{ padding: CARD_PAD }}>
           {/* Только главная фраза (Айвар 01.12.2026: короче, минималистичнее); остальные абзацы вступления в модели остаются. */}
           {o.intro.slice(0, 1).map((paragraph, index) => (
-            <Text key={index} variant="heading" style={{ fontFamily: sansFont("medium") }}>
+            <Text key={index} variant="body" style={[font.rowTitle, { fontSize: 17, lineHeight: 23 }]}>
               {paragraph[lang]}
             </Text>
           ))}
         </View>
-      </Card>
+      </HubCard>
       {sessions}
       <Audience />
       <Subjects />

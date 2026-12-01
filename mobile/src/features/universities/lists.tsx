@@ -5,12 +5,14 @@ import { View } from "react-native";
 
 import { formatPortalString } from "@web/lib/portal/i18n";
 
+import { HubCard, font } from "@/features/hub/parts";
 import { Button } from "@/ui/Button";
 import { Text } from "@/ui/Text";
 
 import { useAnnounceResults } from "./announce-results";
 import { CityCardView, UniversityTileView } from "./cards";
 import type { useFavoriteState } from "./FavoritesContext";
+import { ACTION_BUTTON } from "./look";
 import type { CityCard, TileModel, UniversityStrings } from "./model";
 import type { NearItem } from "./NearList";
 
@@ -61,18 +63,19 @@ export function ResultsStatus({ found, trimmed, strings, onClear }: { found: num
   useAnnounceResults(message);
   if (found === null) return null;
   if (found === 0) {
+    // Пустой результат - белая карточка (новый вид): что не нашлось, как найти и кнопка очистки.
     return (
-      <View style={{ gap: 8, alignItems: "flex-start" }} testID="search-empty">
+      <HubCard style={{ padding: 16, gap: 12, alignItems: "flex-start" }} testID="search-empty">
         <View style={{ gap: 4 }}>
-          <Text variant="body" bold>
+          <Text variant="body" style={font.rowTitle}>
             {message}
           </Text>
           <Text variant="secondary" tone="text2">
             {strings.searchEmptyBody}
           </Text>
         </View>
-        <Button variant="ghost" label={strings.searchClear} onPress={onClear} testID="search-empty-clear" />
-      </View>
+        <Button variant="ghost" label={strings.searchClear} onPress={onClear} testID="search-empty-clear" style={ACTION_BUTTON} />
+      </HubCard>
     );
   }
   return (

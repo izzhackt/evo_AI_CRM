@@ -3,7 +3,7 @@
 // идут по настоящему пути приложения (слой RPC, разборщики) на поддельном транспорте; данные синтетические.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo, Alert, Platform, ScrollView } from "react-native";
+import { AccessibilityInfo, Alert, Platform, ScrollView, StyleSheet } from "react-native";
 
 import { ASSESSMENT_RETRY_MS, ASSESSMENT_SAVE_MS } from "@/features/learning/tests/assessment-session";
 import { AssessmentScreen } from "@/features/learning/tests/AssessmentScreen";
@@ -12,6 +12,7 @@ import type { RpcTransport, RpcTransportResult } from "@/lib/rpc";
 import { announceSignOut, flushBeforeSignOut, SIGN_OUT_FLUSH_MS } from "@/session/sign-out-signal";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
+import { lightTokens } from "@/theme/tokens.generated";
 
 const mockDisable = jest.fn();
 const mockNav = { setOptions: jest.fn(), dispatch: jest.fn() };
@@ -64,6 +65,19 @@ describe("прохождение: страницы и полоса прогре�
     // Нет 92 нажимаемых сегментов «Задание N из 92»: полоса одна.
     expect(screen.queryAllByLabelText(/Задание \d+ из 92/)).toHaveLength(0);
     expect(screen.getByText("Ответили на 0 из 92")).toBeTruthy();
+  });
+
+  it("новый вид: полоса прогресса цветом текста, а не красным; заполняется по ответам; красная только «Далее»", async () => {
+    await open("orvis92", { start_student_assessment_v1: attemptFixture("orvis92"), [SAVE]: attemptFixture("orvis92", { revision: 2 }) });
+    await begin();
+    const fill = () => StyleSheet.flatten(screen.getByTestId("assessment-progress-fill", { includeHiddenElements: true }).props.style);
+    expect(fill()).toMatchObject({ width: "0%", backgroundColor: lightTokens.text });
+    await fireEvent.press(screen.getByTestId("assessment-option-o1-4"));
+    await fireEvent.press(screen.getByTestId("assessment-option-o2-2"));
+    expect(fill().width).toBe(`${(2 / 92) * 100}%`);
+    const background = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).backgroundColor;
+    expect(background("assessment-next")).toBe(lightTokens.accent);
+    for (const id of ["assessment-prev", "assessment-exit"]) expect(background(id)).not.toBe(lightTokens.accent);
   });
 
   it("выбор считается в полосе и в подписи; «Далее» идёт на следующие четыре, в начало прокрутки, и называет страницу читалке", async () => {

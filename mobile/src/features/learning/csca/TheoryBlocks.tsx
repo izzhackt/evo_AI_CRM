@@ -3,12 +3,15 @@
 // на вебе, ни на iPhone). Неизвестный `kind` парсер уже отбросил; блок рисунка без рисунка в выдаче пропускается.
 // Разбор примера открывается по шагам, ответ появляется после последнего шага. Английское условие примера и термины читаются
 // английским голосом, объяснения языком устройства. Таблица шире экрана прокручивается вбок, как на вебе.
+// Новый вид (01.12.2026, как «Учёба»): серые блоки внутри карточки радиусом 14, заголовки блоков начертаниями «Учёбы».
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 import type { CscaCell, CscaFigure, CscaTheoryBlock } from "@web/lib/portal/csca";
 
+import { font } from "@/features/hub/parts";
+import { INNER_RADIUS } from "@/features/learning/csca/parts";
 import { StepReveal } from "@/features/learning/csca/StepReveal";
 import { CELL_PADDING, tableLayout, type TableBlock } from "@/features/learning/csca/table-layout";
 import { FigureView } from "@/features/learning/figure/FigureView";
@@ -72,7 +75,7 @@ function TableView({ block, testID }: { block: TableBlock; testID: string }) {
       <View
         testID={`${testID}-frame`}
         onLayout={(event) => setAvailable(Math.max(0, Math.floor(event.nativeEvent.layout.width) - 2))}
-        style={{ borderWidth: 1, borderColor: tokens.line, borderRadius: tokens.radiusItem, overflow: "hidden", backgroundColor: tokens.surface }}
+        style={{ borderWidth: 1, borderColor: tokens.line, borderRadius: INNER_RADIUS, overflow: "hidden", backgroundColor: tokens.surface }}
       >
         {layout.scroll ? (
           <ScrollView horizontal showsHorizontalScrollIndicator accessibilityLabel={caption} testID={`${testID}-scroll`}>
@@ -97,7 +100,7 @@ function Block({ block, figures, index }: { block: CscaTheoryBlock; figures: Rea
       return <MathText source={pick(block.ru, block.ky)} testID={testID} />;
     case "formula":
       return (
-        <View style={{ gap: 10, padding: 16, borderRadius: tokens.radiusItem, backgroundColor: tokens.bg }} testID={testID}>
+        <View style={{ gap: 10, padding: 16, borderRadius: INNER_RADIUS, backgroundColor: tokens.bg }} testID={testID}>
           {block.tex.map((tex, i) => (
             <DisplayFormula key={i} tex={tex} />
           ))}
@@ -121,10 +124,10 @@ function Block({ block, figures, index }: { block: CscaTheoryBlock; figures: Rea
     case "example":
       return (
         <View style={{ gap: 12, paddingTop: 20, borderTopWidth: 1, borderTopColor: tokens.line }} testID={testID}>
-          <Text variant="heading" accessibilityRole="header">
+          <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
             {pick(block.title_ru, block.title_ky)}
           </Text>
-          <View style={{ padding: 14, borderRadius: tokens.radiusItem, backgroundColor: tokens.bg }}>
+          <View style={{ padding: 14, borderRadius: INNER_RADIUS, backgroundColor: tokens.bg }}>
             <MathText source={block.stem_en} lang="en" style={{ fontFamily: sansFont("medium") }} />
           </View>
           <StepReveal steps={block.steps.map((step) => pick(step.ru, step.ky))} answer={pick(block.answer_ru, block.answer_ky)} testID={`${testID}-steps`} />
@@ -133,7 +136,7 @@ function Block({ block, figures, index }: { block: CscaTheoryBlock; figures: Rea
     case "pitfalls":
       return (
         <View style={{ gap: 12 }} testID={testID}>
-          <Text variant="body" bold accessibilityRole="header">
+          <Text variant="body" accessibilityRole="header" style={font.rowTitle}>
             {c["block.pitfalls"]}
           </Text>
           {block.items.map((item, i) => (
@@ -148,10 +151,10 @@ function Block({ block, figures, index }: { block: CscaTheoryBlock; figures: Rea
       );
     case "tip":
       return (
-        <View style={{ flexDirection: "row", gap: 16, padding: 16, borderRadius: tokens.radiusItem, backgroundColor: tokens.bg }} testID={testID}>
+        <View style={{ flexDirection: "row", gap: 16, padding: 16, borderRadius: INNER_RADIUS, backgroundColor: tokens.bg }} testID={testID}>
           <NoCalculatorIcon color={tokens.text2} />
           <View style={{ flex: 1, gap: 4 }}>
-            <Text variant="body" bold>
+            <Text variant="body" style={font.rowTitle}>
               {c["block.tip"]}
             </Text>
             <MathText source={pick(block.ru, block.ky)} variant="secondary" />
@@ -161,7 +164,7 @@ function Block({ block, figures, index }: { block: CscaTheoryBlock; figures: Rea
     case "terms":
       return (
         <View style={{ gap: 8 }} testID={testID}>
-          <Text variant="body" bold accessibilityRole="header">
+          <Text variant="body" accessibilityRole="header" style={font.rowTitle}>
             {c["block.terms"]}
           </Text>
           {block.terms.map((term, i) => (

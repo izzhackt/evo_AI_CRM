@@ -1,25 +1,28 @@
 // «Где учиться в EVO» на карточке профессии: программы каталога с ценой за год, ближайшим набором и избранным вуза.
-// Веб: ProfessionProgramsTable.tsx. На телефоне таблица стала списком карточек: у каждой название вуза и программы,
-// затем «Страна / Стоимость в год / Ближайший набор» построчно. Нет цены или набора - «нет данных», не ноль.
+// Веб: ProfessionProgramsTable.tsx. На телефоне таблица стала списком карточек: у каждой строка-переход в карточку вуза (значок, название
+// вуза и программы, шеврон), затем «Страна / Стоимость в год / Ближайший набор» на серой подложке. Нет цены или набора - «нет данных», не
+// ноль; у строки без вуза в каталоге фактов нет совсем (все три были бы «нет данных»), остаётся пояснение-ориентир.
 // Избранное как в вебе: кнопка с сердечком и словами «В избранное» / «В избранном», на всю ширину карточки, состояние для читалки,
 // сбой строкой под кнопкой («Не удалось сохранить. Нажмите ещё раз.»), без окна-предупреждения. Кнопка есть у каждой строки с вузом
 // и когда список избранного не прочитался (как у веба, где состояние приходит с карточкой): первое нажатие тогда перечитывает список.
+// Новый вид (01.12.2026): белые карточки без рамки; факты и кнопка избранного - `ProgramParts.tsx`.
 import { useQuery } from "@tanstack/react-query";
 import type { ProfessionProgramRow } from "@web/lib/portal/profession-guide";
 import type { ProfessionLinkedProgramRef } from "@web/lib/portal/professions";
-import { Heart } from "lucide-react-native";
+import { Landmark } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { usePortalApi } from "@/api/PortalApi";
+import { Chevron, HubCard, IconTile, font } from "@/features/hub/parts";
 import { loadProfessionPrograms } from "@/features/learning/professions/api";
 import { monthLabel, tuitionLabel } from "@/features/learning/professions/model";
+import { BulletList } from "@/features/learning/professions/ProfessionsParts";
+import { FavoriteButton, ProgramFacts, type ProgramFact } from "@/features/learning/professions/ProgramParts";
 import { useFavoriteIds, useToggleFavorite, useUniversityIndex } from "@/features/universities/hooks";
 import { open, universityRoute } from "@/features/universities/parts";
 import { useLang } from "@/i18n/LangProvider";
-import { useTheme } from "@/theme/ThemeProvider";
 import { CardSkeleton, MIN_TARGET } from "@/ui/CardParts";
-import { Money } from "@/ui/Money";
 import { Text } from "@/ui/Text";
 import { useAnnouncer } from "@/ui/useAnnouncer";
 
@@ -82,7 +85,13 @@ export function ProfessionPrograms({ refs, directions }: { refs: readonly Profes
   if (refs.length === 0) return <Directions items={directions} />;
   // Каталог недоступен - направления остаются текстом, как на сайте.
   if (universities.isError || rows.status === "error") return <Directions items={directions} />;
-  if (!rows.data) return <CardSkeleton label={m("state.loading")} lines={3} />;
+  if (!rows.data) {
+    return (
+      <HubCard style={{ padding: 16 }}>
+        <CardSkeleton label={m("state.loading")} lines={3} />
+      </HubCard>
+    );
+  }
   return <ProgramList rows={rows.data} />;
 }
 
@@ -90,7 +99,7 @@ export function ProfessionPrograms({ refs, directions }: { refs: readonly Profes
 function ProgramList({ rows }: { rows: readonly ProfessionProgramRow[] }) {
   const { favorites, region } = useProgramFavorites();
   return (
-    <View style={{ gap: 10 }} testID="profession-programs">
+    <View style={{ gap: 12 }} testID="profession-programs">
       {rows.map((row) => (
         <ProgramCard key={`${row.ref.institution_photo_key}-${row.ref.program_hint}`} row={row} favorites={favorites} />
       ))}
@@ -101,105 +110,75 @@ function ProgramList({ rows }: { rows: readonly ProfessionProgramRow[] }) {
 
 function Directions({ items }: { items: readonly string[] }) {
   return (
-    <View style={{ gap: 6 }} testID="profession-directions">
-      {items.map((item) => (
-        <Text key={item} variant="body">
-          • {item}
-        </Text>
-      ))}
-    </View>
+    <HubCard testID="profession-directions" style={{ padding: 16 }}>
+      <BulletList items={items} />
+    </HubCard>
   );
 }
 
 function ProgramCard({ row, favorites }: { row: ProfessionProgramRow; favorites: ProgramFavorites }) {
   const { lang, t } = useLang();
-  const { tokens } = useTheme();
   const p = t("professions");
   const id = row.institutionId;
   // Состояние избранного - то же, что у карточки вуза: строки одного вуза его делят; пока список не прочитан - как в строке.
   const favored = id === null ? false : (favorites.isFavored(id) ?? row.favored);
   const missing = p.valueMissing;
   // Третье - сумма: стоимость пишется моноширинным, как все суммы приложения (`ui/Money.tsx`); «нет данных» - обычный текст.
-  const facts: readonly [string, string, boolean][] = [
+  const facts: readonly ProgramFact[] = [
     [p.colCountry, row.countryName ? row.countryName[lang] : missing, false],
     [p.colCost, row.tuition ? tuitionLabel(row.tuition, lang, p.approx) : missing, row.tuition !== null],
     [p.colIntake, row.nextStartMonth ? monthLabel(row.nextStartMonth, lang) : missing, false],
   ];
+  const known = row.countryName !== null || row.tuition !== null || row.nextStartMonth !== null;
+  const note = id === null ? p.universityMissing : !row.programFound ? p.programMissing : null;
   return (
-    <View testID={`program-${row.ref.institution_photo_key}`} style={{ gap: 8, padding: 14, borderRadius: tokens.radiusCard, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.surface }}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          {id !== null ? (
-            <Pressable accessibilityRole="link" accessibilityLabel={row.institutionName ?? ""} accessibilityLanguage="en" onPress={() => open(universityRoute(id))} hitSlop={4} style={{ minHeight: MIN_TARGET, justifyContent: "center" }} testID={`program-uni-${id}`}>
-              <Text variant="body" bold tone="accent">
-                {row.institutionName}
-              </Text>
-            </Pressable>
-          ) : null}
-          {/* Названия программ и вузов - на языке каталога (веб: `lang="en"`). */}
-          <Text variant="secondary" accessibilityLanguage="en">
+    <HubCard testID={`program-${row.ref.institution_photo_key}`} style={{ padding: 16, gap: 12 }}>
+      {id !== null ? (
+        // Вуз - строка-переход в его карточку каталога. Названия программ и вузов - на языке каталога (веб: `lang="en"`).
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${row.institutionName ?? ""}. ${row.ref.program_hint}`}
+          accessibilityLanguage="en"
+          onPress={() => open(universityRoute(id))}
+          testID={`program-uni-${id}`}
+          style={({ pressed }) => ({ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1 })}
+        >
+          <IconTile icon={Landmark} size={40} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="body" style={font.rowTitle}>
+              {row.institutionName}
+            </Text>
+            <Text variant="secondary" tone="text2" style={font.sub}>
+              {row.ref.program_hint}
+            </Text>
+          </View>
+          <Chevron />
+        </Pressable>
+      ) : (
+        <View style={{ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <IconTile icon={Landmark} size={40} />
+          <Text variant="body" accessibilityLanguage="en" style={[font.rowTitle, { flex: 1 }]}>
             {row.ref.program_hint}
           </Text>
-          {id === null ? (
-            <Text variant="caption" tone="text2">
-              {p.universityMissing}
-            </Text>
-          ) : !row.programFound ? (
-            <Text variant="caption" tone="text2">
-              {p.programMissing}
-            </Text>
-          ) : null}
         </View>
-      </View>
-      {facts.map(([label, value, money]) => (
-        <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-          <Text variant="caption" tone="text2" style={{ flexShrink: 0 }}>
-            {label}
-          </Text>
-          {money ? (
-            <Money style={{ flex: 1, textAlign: "right" }}>{value}</Money>
-          ) : (
-            <Text variant="secondary" style={{ flex: 1, textAlign: "right" }}>
-              {value}
-            </Text>
-          )}
-        </View>
-      ))}
+      )}
+      {/* Честная оговорка: вуза или точной программы в каталоге нет, направление - ориентир. */}
+      {note ? (
+        <Text variant="caption" tone="text2">
+          {note}
+        </Text>
+      ) : null}
+      {known ? <ProgramFacts facts={facts} /> : null}
       {id !== null ? (
-        <View style={{ gap: 4, paddingTop: 2 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: favored }}
-            accessibilityLabel={`${favored ? p.favoriteRemove : p.favoriteAdd} — ${row.institutionName ?? ""}`}
-            onPress={() => favorites.toggle(id, !favored)}
-            testID={`program-fav-${id}`}
-            style={({ pressed }) => ({
-              minHeight: MIN_TARGET,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 8,
-              paddingHorizontal: 14,
-              borderRadius: tokens.radiusControl,
-              borderWidth: 1,
-              borderColor: favored ? tokens.accent : tokens.line,
-              backgroundColor: tokens.surface,
-              transform: [{ scale: pressed ? tokens.pressScale : 1 }],
-            })}
-          >
-            <Heart size={16} strokeWidth={1.75} color={favored ? tokens.accent : tokens.text} fill={favored ? tokens.accent : "none"} />
-            {/* Слова видны, а читалка слышит подпись кнопки: действие и название вуза. */}
-            <Text variant="secondary" bold={favored} tone={favored ? "accent" : "text"}>
-              {favored ? p.favoriteAdded : p.favoriteAdd}
-            </Text>
-          </Pressable>
+        <View style={{ gap: 6 }}>
+          <FavoriteButton favored={favored} name={row.institutionName ?? ""} onToggle={() => favorites.toggle(id, !favored)} testID={`program-fav-${id}`} />
           {favorites.failedId === id ? (
-            <Text variant="caption" tone="error" accessibilityRole="alert" testID={`program-fav-error-${id}`} style={{ textAlign: "right" }}>
+            <Text variant="caption" tone="error" accessibilityRole="alert" testID={`program-fav-error-${id}`} style={{ textAlign: "center" }}>
               {p.favoriteError}
             </Text>
           ) : null}
         </View>
       ) : null}
-    </View>
+    </HubCard>
   );
 }

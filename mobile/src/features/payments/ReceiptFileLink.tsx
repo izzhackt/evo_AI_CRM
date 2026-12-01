@@ -1,5 +1,6 @@
-// Ссылка на файл чека в строке платежа (веб: `a.pt-pay-file`): имя файла, нажатие скачивает его через case-files
-// (Bearer только на портал, подписанный адрес без токена) и открывает системным просмотром.
+// Файл чека в строке платежа (веб: `a.pt-pay-file`), новый вид: серая плашка высотой 44 со значком файла и именем в одну строку
+// (длинное сокращается в середине). Нажатие скачивает файл через case-files (Bearer только на портал, подписанный адрес без
+// токена) и открывает системным просмотром; читалка слышит «Открыть чек <имя>».
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -8,6 +9,7 @@ import { resolveMimeType } from "@/domain/documents-model";
 import type { ReceiptFile } from "@/domain/payments-model";
 import { downloadFile } from "@/features/documents/download";
 import type { DocumentsIo } from "@/features/documents/io";
+import { CONTROL_RADIUS, FileIcon } from "@/features/payments/parts";
 import type { MobileStringKey } from "@/i18n";
 import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
@@ -43,7 +45,7 @@ export function ReceiptFileLink({ io, file, testID }: { io: DocumentsIo; file: R
   };
 
   return (
-    <View style={{ flexShrink: 1, gap: 2 }}>
+    <View style={{ maxWidth: "100%", flexShrink: 1, gap: 4 }}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={format(strings.receiptOpenFileAria, { name: file.filename })}
@@ -51,9 +53,21 @@ export function ReceiptFileLink({ io, file, testID }: { io: DocumentsIo; file: R
         disabled={busy}
         onPress={() => void open()}
         testID={testID}
-        style={{ minHeight: MIN_TARGET, justifyContent: "center", flexShrink: 1 }}
+        style={({ pressed }) => ({
+          minHeight: MIN_TARGET,
+          maxWidth: "100%",
+          alignSelf: "flex-start",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          paddingHorizontal: 12,
+          borderRadius: CONTROL_RADIUS,
+          backgroundColor: tokens.bg,
+          transform: [{ scale: pressed ? tokens.pressScale : 1 }],
+        })}
       >
-        <Text variant="secondary" style={{ color: tokens.accent, textDecorationLine: "underline", fontFamily: sansFont("medium") }}>
+        <FileIcon name={file.filename} />
+        <Text variant="secondary" numberOfLines={1} ellipsizeMode="middle" style={{ flexShrink: 1, fontFamily: sansFont("medium") }}>
           {busy ? m("docs.downloading") : file.filename}
         </Text>
       </Pressable>

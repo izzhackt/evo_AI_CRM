@@ -3,7 +3,9 @@
 // к практике (из практики к уроку) той же темы, затем «К темам» и «Пройти ещё раз». Чтение `learning_lesson_v2`; запись
 // через LessonSession (замороженные запросы). Вердикт после ответа озвучивается читалке.
 // Оглавления «В уроке» нет: на вебе оно скрыто на экранах уже 1100 px (`.cs-toc { display: none }`), а приложение телефонное.
-// Вводной сайта под «Проверкой» и «Практикой» нет: на экране заголовки, данные и кнопки (замечание владельца 01.12.2026).
+// Вводной сайта под «Проверкой» и «Практикой» нет: на экране заголовки, данные и кнопки (замечание владельца 01.12.2026); по той
+// же причине в итоге нет строк «Неверные ответы сохранены в разделе «Ошибки»…» и «Все ответы верные» (счёт «Верно N из M» их
+// уже говорит). Новый вид (01.12.2026, как «Учёба»): теория и итог - белые карточки без рамки, кнопки в размер кнопок «Учёбы».
 import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
@@ -13,9 +15,11 @@ import { formatPortalString } from "@web/lib/portal/i18n";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey } from "@/api/queries";
+import { HubCard, font } from "@/features/hub/parts";
 import { ItemCard, verdictAnnouncement } from "@/features/learning/csca/ItemCard";
 import { siblingLessonLink } from "@/features/learning/csca/lesson-links";
 import { LessonSession } from "@/features/learning/csca/lesson-session";
+import { CARD_PAD, CSCA_BUTTON } from "@/features/learning/csca/parts";
 import { ReportSheet } from "@/features/learning/csca/ReportSheet";
 import { CSCA_TOPICS_FALLBACK, openCscaTopics } from "@/features/learning/csca/routes";
 import { TheoryBlocks } from "@/features/learning/csca/TheoryBlocks";
@@ -27,7 +31,6 @@ import { useLang } from "@/i18n/LangProvider";
 import { announce } from "@/ui/a11y";
 import { Button } from "@/ui/Button";
 import { CardSkeleton, InlineAlert } from "@/ui/CardParts";
-import { Card } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
 /** Свободное место над и под полосой с зоной нажатия 44 pt: зона заходит на 19 pt за полосу (правило `largeTarget`). */
@@ -98,38 +101,36 @@ function LessonBody({ view, lessonId }: { view: CscaLessonView; lessonId: string
     <View accessibilityRole="alert" style={{ gap: 6 }}>
       <InlineAlert message={errorText} testID="lesson-error" />
       <View style={{ flexDirection: "row", gap: 8 }}>
-        {state.error === "conflict" || state.error === "already_answered" ? <Button variant="ghost" label={c.reload} onPress={() => void session.reload()} /> : null}
-        {state.error === "unavailable" ? <Button variant="ghost" label={c.retry} onPress={() => void check()} testID="lesson-retry" /> : null}
+        {state.error === "conflict" || state.error === "already_answered" ? <Button variant="ghost" label={c.reload} onPress={() => void session.reload()} style={CSCA_BUTTON} /> : null}
+        {state.error === "unavailable" ? <Button variant="ghost" label={c.retry} onPress={() => void check()} testID="lesson-retry" style={CSCA_BUTTON} /> : null}
       </View>
     </View>
   ) : null;
 
   if (state.finished || !current) {
     const correct = items.filter((e) => state.answered[e.exerciseId]?.correct).length;
-    const wrong = items.filter((e) => state.answered[e.exerciseId] && !state.answered[e.exerciseId].correct).length;
     return (
       <View style={{ gap: COLUMN_GAP }}>
         {progress}
-        <Text variant="heading" accessibilityRole="header" testID="lesson-summary">
-          {formatPortalString(c.summaryScore, { correct: String(correct), total: String(total) })}
-        </Text>
-        <Text variant="secondary" tone="text2">
-          {wrong > 0 ? c.summaryMistakes : c.summaryNoMistakes}
-        </Text>
-        {state.attemptId !== null ? (
-          <>
-            {alert}
-            <Button label={state.busy ? c.checking : c.finishLesson} busy={state.busy} onPress={() => void session.finishDraft()} testID="lesson-finish" />
-          </>
-        ) : (
-          <View style={{ gap: 8 }}>
-            {sibling ? (
-              <Button label={sibling.kind === "practice" ? c.toPractice : c.toLesson} onPress={() => router.replace({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: sibling.lessonId } })} testID="lesson-to-sibling" />
-            ) : null}
-            <Button variant={sibling ? "ghost" : "primary"} label={c.backToTopics} onPress={openCscaTopics} testID="lesson-to-topics" />
-            <Button variant="ghost" label={c.repeatCheck} onPress={() => session.restart()} testID="lesson-repeat" />
-          </View>
-        )}
+        <HubCard style={{ padding: CARD_PAD, gap: 12 }} testID="lesson-summary-card">
+          <Text variant="heading" accessibilityRole="header" style={font.cardTitle} testID="lesson-summary">
+            {formatPortalString(c.summaryScore, { correct: String(correct), total: String(total) })}
+          </Text>
+          {state.attemptId !== null ? (
+            <>
+              {alert}
+              <Button label={state.busy ? c.checking : c.finishLesson} busy={state.busy} onPress={() => void session.finishDraft()} testID="lesson-finish" style={CSCA_BUTTON} />
+            </>
+          ) : (
+            <View style={{ gap: 8 }}>
+              {sibling ? (
+                <Button label={sibling.kind === "practice" ? c.toPractice : c.toLesson} onPress={() => router.replace({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: sibling.lessonId } })} testID="lesson-to-sibling" style={CSCA_BUTTON} />
+              ) : null}
+              <Button variant={sibling ? "ghost" : "primary"} label={c.backToTopics} onPress={openCscaTopics} testID="lesson-to-topics" style={CSCA_BUTTON} />
+              <Button variant="ghost" label={c.repeatCheck} onPress={() => session.restart()} testID="lesson-repeat" style={CSCA_BUTTON} />
+            </View>
+          )}
+        </HubCard>
       </View>
     );
   }
@@ -149,12 +150,13 @@ function LessonBody({ view, lessonId }: { view: CscaLessonView; lessonId: string
           <View style={{ gap: 8 }}>
             {alert}
             {currentAnswer ? (
-              <Button label={nextIndex < 0 || nextIndex >= total ? c.toSummary : c.nextItem} onPress={() => session.goTo(nextIndex < 0 ? total : nextIndex)} testID="lesson-next" />
+              <Button label={nextIndex < 0 || nextIndex >= total ? c.toSummary : c.nextItem} onPress={() => session.goTo(nextIndex < 0 ? total : nextIndex)} testID="lesson-next" style={CSCA_BUTTON} />
             ) : (
               <>
-                <Button label={state.busy ? c.checking : c.checkAnswer} busy={state.busy} disabled={state.selected === null} onPress={() => void check()} testID="lesson-check" />
+                <Button label={state.busy ? c.checking : c.checkAnswer} busy={state.busy} disabled={state.selected === null} onPress={() => void check()} testID="lesson-check" style={CSCA_BUTTON} />
+                {/* Подсказка, почему «Проверить» не нажимается: без неё не понять, что делать. */}
                 {state.selected === null ? (
-                  <Text variant="caption" tone="text2">
+                  <Text variant="caption" tone="text2" style={{ textAlign: "center" }}>
                     {c.chooseFirst}
                   </Text>
                 ) : null}
@@ -183,34 +185,36 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         lesson.status === "error" ? (
           <InlineAlert message={m(loadErrorKey(lesson.error))} retryLabel={m("gate.retry")} onRetry={() => void lesson.refetch()} testID="lesson-load-error" />
         ) : (
-          <CardSkeleton label={m("state.loading")} lines={4} />
+          <HubCard style={{ padding: CARD_PAD }}>
+            <CardSkeleton label={m("state.loading")} lines={4} />
+          </HubCard>
         )
       ) : (
         <>
-          <View style={{ gap: 6 }}>
-            <Text variant="title" accessibilityRole="header" testID="lesson-title">
-              {ky ? meta.title_ky : meta.title_ru}
-            </Text>
-            <Text variant="body" tone="text2" accessibilityLanguage="en" testID="lesson-title-en">
-              {meta.title_en}
-            </Text>
-            <View style={{ marginTop: 8 }}>
-              <MathText source={ky ? meta.goal_ky : meta.goal_ru} testID="lesson-goal" />
-            </View>
-            <Text variant="caption" tone="text2" style={{ marginTop: 4 }} testID="lesson-meta">
+          <View style={{ gap: 4 }}>
+            <Text variant="caption" tone="text2" style={font.label} testID="lesson-meta">
               {format(c.lessonMeta, {
                 kind: meta.kind === "lesson" ? c["kind.lesson"] : c["kind.practice"],
                 minutes: format(c.minutes, { n: String(meta.est_minutes) }),
                 point: meta.syllabus_point,
               })}
             </Text>
+            <Text variant="title" accessibilityRole="header" testID="lesson-title" style={{ fontFamily: font.cardTitle.fontFamily, fontSize: 26, lineHeight: 32 }}>
+              {ky ? meta.title_ky : meta.title_ru}
+            </Text>
+            <Text variant="secondary" tone="text2" accessibilityLanguage="en" testID="lesson-title-en">
+              {meta.title_en}
+            </Text>
+            <View style={{ marginTop: 8 }}>
+              <MathText source={ky ? meta.goal_ky : meta.goal_ru} testID="lesson-goal" />
+            </View>
           </View>
           {meta.kind === "lesson" && view.lesson.theory.length > 0 ? (
-            <Card>
+            <HubCard style={{ padding: CARD_PAD }}>
               <TheoryBlocks blocks={view.lesson.theory} figures={view.figures} />
-            </Card>
+            </HubCard>
           ) : null}
-          <Text variant="title" accessibilityRole="header" testID="lesson-check-heading">
+          <Text variant="heading" accessibilityRole="header" testID="lesson-check-heading" style={[font.cardTitle, { marginTop: 8 }]}>
             {meta.kind === "lesson" ? c.checkHeading : c["kind.practice"]}
           </Text>
           <LessonBody key={view.lesson.lessonId} view={view} lessonId={lessonId} />

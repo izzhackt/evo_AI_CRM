@@ -2,37 +2,38 @@
 // поиск, фильтр по интересам и группы, у карточек фото профессии. Веб: src/app/(portal)/portal/professions/page.tsx,
 // ProfessionMatches, ProfessionsBrowser (правки владельца 10–11.11.2026, 17.11.2026). Отметки «созвучно вашим интересам» нет:
 // веб убрал её в #1446, приложение - вместе с подсказкой под списком.
+// Новый вид (вид «Живой EVO», 01.12.2026): «‹ Ещё» и крупный заголовок, белые карточки без рамки на сером, заголовки групп с числом,
+// поле поиска с лупой и чипы интересов от края до края. Откуда «Подходят вам» и как считается процент - под «?» у заголовка.
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
+import { BriefcaseBusiness } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 import { groupProfessionsByScale, searchProfessions, topProfessionMatches } from "@web/lib/portal/profession-guide";
 import { ORVIS_SCALE_IDS, type OrvisScaleId, type ProfessionCardSummary } from "@web/lib/portal/professions";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
+import { HubCard, HubTitle, SectionHeading, font } from "@/features/hub/parts";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { useEviEntry } from "@/features/learning/evi/hooks";
 import { useOpenEvi } from "@/features/learning/evi/navigation";
 import { readProfessionCards } from "@/features/learning/professions/api";
 import { interestTestFromCatalog } from "@/features/learning/professions/model";
 import { EviHero, TestHero } from "@/features/learning/professions/ProfessionsHero";
-import { ProfessionPhoto } from "@/features/learning/professions/ProfessionPhoto";
+import { FilterChips, GroupHeading, HelpToggle, SearchField } from "@/features/learning/professions/ProfessionsParts";
+import { MatchCard, ProfessionTile } from "@/features/learning/professions/ProfessionTiles";
 import { useAssessmentCatalog, useOwnOrvisProfile } from "@/features/learning/tests/queries";
-import { Chip } from "@/features/learning/ui";
 import { usePullRefresh } from "@/features/universities/use-pull-refresh";
 import { useLang } from "@/i18n/LangProvider";
-import { useTheme } from "@/theme/ThemeProvider";
-import { CardSkeleton, InlineAlert, MIN_TARGET } from "@/ui/CardParts";
+import { CardSkeleton, EmptyBlock, InlineAlert } from "@/ui/CardParts";
 import { EnterItem } from "@/ui/motion";
-import { Card, Screen } from "@/ui/Screen";
+import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
-import { TextField } from "@/ui/TextField";
 
 export function ProfessionsScreen() {
   const { lang, m, t, format } = useLang();
-  const { tokens } = useTheme();
   const { transport, userKey } = usePortalApi();
   const p = t("professions");
   useRefetchOnFocus();
@@ -59,143 +60,87 @@ export function ProfessionsScreen() {
     return format(p[rule === "one" ? "groupCount.one" : rule === "few" ? "groupCount.few" : "groupCount.many"], { count: String(count) });
   };
   const title = (card: ProfessionCardSummary) => (lang === "ky" ? card.titleKy : card.titleRu);
+  const scaleLabels = (card: ProfessionCardSummary) => card.orvisScales.map((id) => p[`scale.${id}`]);
   const open = (card: ProfessionCardSummary) => router.navigate({ pathname: "/professions/[cardId]", params: { cardId: card.cardId } });
   // `from`: после выхода из теста вернуться на «Профессии», а не остаться в каталоге «Тестов» (ревью QA 22).
   const openTest = () => router.navigate({ pathname: "/tests/[key]", params: { key: "orvis92", from: "professions" } });
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="professions-screen">
-        <View>
+        <View style={{ marginBottom: -10 }}>
           <SectionBackRow section="professions" />
-          <Text variant="display" accessibilityRole="header" testID="title-professions">
-            {p.title}
-          </Text>
         </View>
+        <HubTitle testID="title-professions">{p.title}</HubTitle>
         {entry.shown ? <EviHero strings={p} onOpen={openEvi} /> : <TestHero strings={p} state={testState} onOpen={openTest} />}
 
         {matches.length > 0 ? (
           <View style={{ gap: 10 }} testID="profession-matches">
-            <Text variant="heading" accessibilityRole="header">
-              {p.matchesHeading}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${p.matchesSource}. ${p.matchesHelpLabel}`}
-              accessibilityState={{ expanded: helpOpen }}
-              onPress={() => setHelpOpen((open) => !open)}
-              testID="matches-help-toggle"
-              style={{ minHeight: MIN_TARGET, justifyContent: "center" }}
-            >
-              <Text variant="secondary" tone="accent" bold>
-                {p.matchesSource} · ?
-              </Text>
-            </Pressable>
+            <SectionHeading
+              title={p.matchesHeading}
+              action={<HelpToggle label={`${p.matchesSource}. ${p.matchesHelpLabel}`} open={helpOpen} onPress={() => setHelpOpen((value) => !value)} testID="matches-help-toggle" />}
+            />
             {helpOpen ? (
-              <Text variant="secondary" tone="text2" testID="matches-help">
-                {p.matchesHelp}
-              </Text>
+              <View style={{ gap: 2, paddingHorizontal: 4 }} testID="matches-help">
+                <Text variant="secondary" style={font.label}>
+                  {p.matchesSource}
+                </Text>
+                <Text variant="secondary" tone="text2" style={font.sub}>
+                  {p.matchesHelp}
+                </Text>
+              </View>
             ) : null}
             {/* Совпадения входят по очереди, как группы ниже (веб `.pt-prof-grid.pt-prof-matches`). */}
             {matches.map(({ card, percent, reasons }, index) => (
               <EnterItem key={card.cardId} index={index}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${title(card)}. ${format(p.matchPercent, { percent: String(percent) })}`}
-                onPress={() => open(card)}
-                testID={`match-${card.cardKey}`}
-                style={{ overflow: "hidden", borderRadius: tokens.radiusCard, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.surface }}
-              >
-                <ProfessionPhoto cardKey={card.cardKey} testID={`match-photo-${card.cardKey}`} />
-                <View style={{ minHeight: MIN_TARGET + 16, gap: 6, padding: 14 }}>
-                  <Text variant="heading" tone="accent" testID={`match-percent-${card.cardKey}`}>
-                    {percent}%
-                  </Text>
-                  <Text variant="body" bold>
-                    {title(card)}
-                  </Text>
-                  <Text variant="secondary" tone="text2">
-                    {format(p.matchReasons, { scales: reasons.map((id) => p[`scale.${id}`]).join(", ") })}
-                  </Text>
-                </View>
-              </Pressable>
+                <MatchCard
+                  cardKey={card.cardKey}
+                  title={title(card)}
+                  percent={percent}
+                  percentLabel={format(p.matchPercent, { percent: String(percent) })}
+                  reasons={format(p.matchReasons, { scales: reasons.map((id) => p[`scale.${id}`]).join(", ") })}
+                  onPress={() => open(card)}
+                />
               </EnterItem>
             ))}
           </View>
         ) : null}
 
-        <TextField label={p.searchLabel} value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" returnKeyType="search" testID="professions-search" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={p.filterAria} contentContainerStyle={{ gap: 8 }}>
-          {[null, ...ORVIS_SCALE_IDS].map((id) => {
-            const on = scale === id;
-            return (
-              <Pressable key={id ?? "all"} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setScale(id)} testID={`filter-${id ?? "all"}`} style={{ minHeight: 40, paddingHorizontal: 14, justifyContent: "center", borderRadius: tokens.radiusChip, borderWidth: 1, borderColor: on ? tokens.accent : tokens.line, backgroundColor: on ? tokens.accentSoft : tokens.surface }}>
-                <Text variant="secondary" bold={on}>
-                  {id === null ? p.allScales : p[`scale.${id}`]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {/* Поиск и чипы - одна группа управления: между ними меньше воздуха, чем между блоками. */}
+        <View style={{ gap: 6 }}>
+          <SearchField label={p.searchLabel} value={query} onChangeText={setQuery} testID="professions-search" />
+          <FilterChips<OrvisScaleId>
+            label={p.filterAria}
+            value={scale}
+            onChange={setScale}
+            options={[{ id: null, label: p.allScales }, ...ORVIS_SCALE_IDS.map((id) => ({ id, label: p[`scale.${id}`] }))]}
+          />
+        </View>
         {!cards.data ? (
           cards.status === "error" ? (
             <InlineAlert message={m(loadErrorKey(cards.error))} retryLabel={m("gate.retry")} onRetry={() => void cards.refetch()} testID="professions-error" />
           ) : (
-            <CardSkeleton label={m("state.loading")} lines={4} />
+            <HubCard style={{ padding: 16 }}>
+              <CardSkeleton label={m("state.loading")} lines={4} />
+            </HubCard>
           )
         ) : all.length === 0 || (scale !== null && inScale.length === 0) ? (
-          <Card>
-            <Text variant="heading">{p.emptyTitle}</Text>
-            <Text variant="secondary" tone="text2">
-              {p.emptyBody}
-            </Text>
-          </Card>
+          <HubCard style={{ padding: 16 }} testID="professions-empty">
+            <EmptyBlock icon={BriefcaseBusiness} title={p.emptyTitle} body={p.emptyBody} />
+          </HubCard>
         ) : groups.length === 0 ? (
-          <Text variant="secondary" tone="text2" accessibilityRole="summary" accessibilityLiveRegion="polite" testID="professions-search-empty">
+          <Text variant="secondary" tone="text2" accessibilityRole="summary" accessibilityLiveRegion="polite" testID="professions-search-empty" style={{ paddingHorizontal: 4 }}>
             {p.searchEmpty}
           </Text>
         ) : (
           groups.map((group) => (
             <View key={group.scale} style={{ gap: 10 }} testID={`group-${group.scale}`}>
-              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                <Text variant="heading" accessibilityRole="header">
-                  {p[`scale.${group.scale}`]}
-                </Text>
-                <Text variant="caption" tone="text2">
-                  {countLabel(group.cards.length)}
-                </Text>
-              </View>
+              <GroupHeading title={p[`scale.${group.scale}`]} count={group.cards.length} label={`${p[`scale.${group.scale}`]}, ${countLabel(group.cards.length)}`} testID={`group-heading-${group.scale}`} />
               {/* Карточки профессий входят по очереди (веб `.pt-prof-grid > :nth-child(-n + 6)`). */}
-              {group.cards.map((card, index) => {
-                const summary = lang === "ky" ? card.summaryKy : card.summaryRu;
-                return (
-                  <EnterItem key={card.cardId} index={index}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={title(card)}
-                    onPress={() => open(card)}
-                    testID={`profession-${card.cardKey}`}
-                    style={{ overflow: "hidden", borderRadius: tokens.radiusCard, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.surface }}
-                  >
-                    <ProfessionPhoto cardKey={card.cardKey} testID={`tile-photo-${card.cardKey}`} />
-                    <View style={{ minHeight: MIN_TARGET + 16, gap: 8, padding: 14 }}>
-                      <Text variant="body" bold>
-                        {title(card)}
-                      </Text>
-                      {summary ? (
-                        <Text variant="secondary" tone="text2">
-                          {summary}
-                        </Text>
-                      ) : null}
-                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                        {card.orvisScales.map((sc) => (
-                          <Chip key={sc} label={p[`scale.${sc}`]} />
-                        ))}
-                      </View>
-                    </View>
-                  </Pressable>
-                  </EnterItem>
-                );
-              })}
+              {group.cards.map((card, index) => (
+                <EnterItem key={card.cardId} index={index}>
+                  <ProfessionTile cardKey={card.cardKey} title={title(card)} summary={lang === "ky" ? card.summaryKy : card.summaryRu} scales={scaleLabels(card)} onPress={() => open(card)} />
+                </EnterItem>
+              ))}
             </View>
           ))
         )}

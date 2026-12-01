@@ -26,7 +26,7 @@ export function PrivacyScreen({ visible, onClose }: { visible: boolean; onClose:
     if (!(await openExternal(PRIVACY_URL))) setLinkFailed(true);
   };
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} testID="privacy-modal">
       <View style={{ flex: 1, backgroundColor: tokens.bg }} testID="privacy-screen">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
           <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>

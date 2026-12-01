@@ -96,6 +96,33 @@ describe("страна", () => {
   });
 });
 
+describe("страна: число в сером кружке заголовков", () => {
+  /** Число в кружке рядом с заголовком: подпись этого заголовка, а кружок для читалки скрыт, поэтому ищем и скрытое. */
+  const badgeOf = (heading: ReturnType<typeof screen.getByTestId>, value: string) => within(heading).getByText(value, { includeHiddenElements: true });
+
+  it("«Списком»: в кружке заголовка группы число вузов этой группы (Куала-Лумпур - 2, остальные - по 1)", async () => {
+    mockParams.current = { code: "my", view: "list" };
+    await renderPortal(<CountryScreen />, catalogue());
+    await screen.findByText("Академия Альфа");
+    const groups = [...screen.getAllByTestId("group-open"), screen.getByTestId("group-heading")];
+    const label = (title: string) => groups.find((group) => String(group.props.accessibilityLabel).startsWith(`${title}, `))!;
+    expect(badgeOf(label("Куала-Лумпур"), "2")).toBeTruthy();
+    expect(label("Куала-Лумпур").props.accessibilityLabel).toMatch(/^Куала-Лумпур, 2\sуниверситета$/);
+    for (const title of ["Пенанг", "Субанг-Джая", "Город не указан"]) expect(badgeOf(label(title), "1")).toBeTruthy();
+  });
+
+  it("поиск «kuala»: «Города» несёт число найденных городов (1), «Университеты» - вузов (2); без поиска «Другие вузы страны» - число вузов без города (1)", async () => {
+    mockParams.current = { code: "my" };
+    await renderPortal(<CountryScreen />, catalogue());
+    const heading = async (name: string) => (await screen.findByRole("header", { name })).parent!;
+    expect(within(await heading("Другие вузы страны")).getByText("1")).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId("country-search"), "kuala");
+    await screen.findByTestId("city-kuala-lumpur");
+    expect(within(await heading("Города")).getByText("1")).toBeTruthy();
+    expect(within(await heading("Университеты")).getByText("2")).toBeTruthy();
+  });
+});
+
 describe("город", () => {
   it("«Интересный факт» белой карточкой со ссылкой «Источник» (цель 44), без абзаца-описания", async () => {
     const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);

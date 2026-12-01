@@ -14,6 +14,7 @@ import { OVERVIEW_ROW_EMPTY, SLOT_ID } from "@/test-fixtures/rpc-rows";
 import { homeHandlers, moveNow, restoreNow, setNow } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
+import { cityRow, indexBody, uniRow } from "@/test-fixtures/university-index";
 
 jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhost:46421", supabasePublishableKey: "k", portalBaseUrl: "http://localhost:46430" }) }));
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
@@ -194,6 +195,22 @@ describe("шапка на фото столицы", () => {
     await fireEvent(screen.getByTestId("hero-photo", { includeHiddenElements: true }), "error", { nativeEvent: { error: "load failed" } });
     expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByTestId("hero-credit")).toBeNull();
+  });
+
+  it("Китай: кадр кампуса не загрузился, а Пекин с фото в каталоге есть - шапка берёт фото Пекина с «©», а не остаётся без фото", async () => {
+    // Город без вузов разбор индекса отбрасывает: у Пекина в каталоге есть вуз.
+    const index = indexBody();
+    index.cities.push(cityRow("beijing", "CN", "Пекин", "Бээжин", 1));
+    index.universities.push(uniRow(9, "Пекинский институт", "CN", { cityKey: "beijing" }));
+    const { transport } = fakeTransport(homeHandlers("CN", { student_university_index_v1: index }));
+    await renderPortal(<HomeScreen />, testApi(transport));
+    await screen.findByTestId("hero-sub");
+    const campus = screen.getByTestId("hero-photo", { includeHiddenElements: true });
+    expect(JSON.stringify(campus.props.source)).toContain("campus-xiamen");
+    await fireEvent(campus, "error", { nativeEvent: { error: "load failed" } });
+    const capital = await screen.findByTestId("hero-photo", { includeHiddenElements: true });
+    expect(uriOf(capital)).toContain("/portal-university-photos/geography/cities/beijing-0123456789ab.jpg");
+    expect(screen.getByTestId("hero-credit")).toBeTruthy();
   });
 
   it("индекс каталога не прочитался - шапка без фото, страница не падает", async () => {

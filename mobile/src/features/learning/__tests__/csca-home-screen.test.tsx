@@ -300,6 +300,14 @@ describe("«Занятия»", () => {
     expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/test/[formId]", params: { formId: expect.any(String) } });
   });
 
+  it("тесты на время: в кружке заголовка число тестов - по числу строк под ним", async () => {
+    await open();
+    const panel = within(await screen.findByTestId("csca-tests"));
+    const rows = panel.getAllByTestId(/^test-row-/);
+    expect(rows).toHaveLength(2);
+    expect(within(panel.getByRole("header", { name: "Тесты на время" }).parent!).getByText(String(rows.length))).toBeTruthy();
+  });
+
   it("программа: модуль следующего шага раскрыт, остальные свёрнуты; «Пройдено X из Y»", async () => {
     await open();
     await screen.findByTestId("csca-program");
@@ -404,6 +412,16 @@ describe("«Об экзамене»: календарь сессий на это
     expect(other.props.accessibilityLabel).toBe("Готовлюсь к этой: 19 и 20 декабря 2026 г.");
     // Дни до экзамена показаны только у выбранной.
     expect(within(screen.getByTestId("session-2026-12")).queryByText(/До экзамена дней/)).toBeNull();
+  });
+
+  it("план выбранной сессии кончается оговоркой «Ориентир EVO, не требование экзамена» (RU и KY): этап плана не выдаётся за требование", async () => {
+    await open();
+    const plan = await screen.findByTestId("sessions-plan");
+    expect(within(plan).getByText("Основа: темы и уроки. Ориентир EVO, не требование экзамена.")).toBeTruthy();
+    expect(within(plan).getAllByText(/Ориентир EVO, не требование экзамена\.$/)).toHaveLength(1);
+    await screen.unmount();
+    await open(homeAfter(), {}, "ky");
+    expect(within(await screen.findByTestId("sessions-plan")).getByText(/EVO багыты, экзамендин талабы эмес\.$/)).toBeTruthy();
   });
 
   it("окно регистрации: срок словом и ссылка на csca.cn только у открытой регистрации; неопубликованное окно не подписывается", async () => {

@@ -3,7 +3,7 @@
 // транспорте; данные синтетические.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo, Alert, Platform, StyleSheet } from "react-native";
+import { AccessibilityInfo, Alert, Linking, Platform, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { getPortalStrings } from "@web/lib/portal/i18n";
@@ -369,6 +369,20 @@ describe("экран профессии: «Где учиться в EVO»", () =
     await waitFor(() => expect(t.calls.some((c) => c.name === "set_university_favorite_v1")).toBe(true));
     expect(t.calls.find((c) => c.name === "set_university_favorite_v1")?.args).toEqual({ p_institution_id: uuidN(1), p_favored: true });
     await waitFor(() => expect(screen.getAllByTestId(`program-fav-${uuidN(1)}`).map((n) => n.props.accessibilityLabel)).toEqual(Array(2).fill("Убрать из избранного — Университет Зета")));
+  });
+
+  it("условие лицензии CC BY 4.0: подпись «адаптировано EVO по сводке O*NET®» и ссылки на источник и условия остаются на странице", async () => {
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    const t = fakeTransport(handlers());
+    await renderPortal(<ProfessionCardScreen cardId={CARD_A} />, testApi(t.transport));
+    await screen.findByTestId("profession-programs");
+    // подпись источника - лицензионное условие, а не пояснение: «Описание адаптировано EVO по сводке O*NET® (USDOL/ETA), лицензия CC BY 4.0…»
+    expect(screen.getByText(/Описание адаптировано EVO по сводке O\*NET® \(USDOL\/ETA\), лицензия CC BY 4\.0/)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Источник описания"));
+    expect(open).toHaveBeenLastCalledWith("https://example.org/onet");
+    await fireEvent.press(screen.getByText("Условия лицензии"));
+    expect(open).toHaveBeenLastCalledWith("https://creativecommons.org/licenses/by/4.0/");
+    open.mockRestore();
   });
 
   it("каталог недоступен: направления остаются текстом, как на сайте", async () => {

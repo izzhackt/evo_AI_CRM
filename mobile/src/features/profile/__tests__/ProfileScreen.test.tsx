@@ -466,6 +466,27 @@ describe("«Конфиденциальность» - отдельный экра
     expect(screen.queryByTestId("deletion-start")).toBeNull();
   });
 
+  it("«Назад» Android (onRequestClose) закрывает лист так же, как ✕", async () => {
+    const { transport } = fakeTransport(handlers());
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openPrivacy();
+    // системная «Назад» и жест вниз приходят в `onRequestClose` окна, на нём держится закрытие листа без ✕
+    await fireEvent(screen.getByTestId("privacy-modal"), "requestClose");
+    expect(screen.queryByTestId("privacy-screen")).toBeNull();
+    expect(screen.getByTestId("profile-privacy-row")).toBeTruthy();
+  });
+
+  it("читалка: заголовок листа - заголовок, ✕ - кнопка с подписью «Закрыть» (без текста её нечем назвать)", async () => {
+    const { transport } = fakeTransport(handlers());
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openPrivacy();
+    const title = screen.getByRole("header", { name: "Конфиденциальность" });
+    expect(within(screen.getByTestId("privacy-screen")).getByText("Конфиденциальность")).toBe(title);
+    const close = screen.getByTestId("privacy-close");
+    expect(close.props.accessibilityRole).toBe("button");
+    expect(close).toHaveAccessibleName("Закрыть");
+  });
+
   it("отзыв через лист: «Настройки» → «Конфиденциальность» → «Отозвать согласие на ИИ» пишет отказ, та же строка даёт «Разрешить ИИ-помощников»", async () => {
     const { transport, calls } = fakeTransport(
       handlers({

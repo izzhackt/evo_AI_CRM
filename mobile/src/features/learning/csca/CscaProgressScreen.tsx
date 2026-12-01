@@ -13,7 +13,7 @@ import { loadErrorKey } from "@/api/queries";
 import { Chevron, HubCard, IconTile, RowLine, SectionHeading, font } from "@/features/hub/parts";
 import { Meter, PaceMeter } from "@/features/learning/csca/Meter";
 import { CARD_PAD, Divider, PillButton } from "@/features/learning/csca/parts";
-import { historyRows, paceFill, progressSections } from "@/features/learning/csca/progress-model";
+import { historyRows, keepCountTogether, paceFill, progressSections } from "@/features/learning/csca/progress-model";
 import { CSCA_TOPICS_FALLBACK } from "@/features/learning/csca/routes";
 import { StateChip, TopicStrip } from "@/features/learning/csca/StateChip";
 import { useCscaHome, useCscaProgress } from "@/features/learning/queries";
@@ -68,7 +68,7 @@ export function CscaProgressScreen() {
       <HubCard style={{ overflow: "hidden" }}>
         <StatItem icon={BookOpenCheck} title={c.coverageHeading}>
           <Text variant="body" style={font.rowTitle} testID="progress-coverage">
-            {format(c.coverageBody, { done: String(coverage.topicsWithCompletedLesson), total: String(coverage.topicsTotal) })}
+            {keepCountTogether(format(c.coverageBody, { done: String(coverage.topicsWithCompletedLesson), total: String(coverage.topicsTotal) }))}
           </Text>
           <Meter ratio={coverage.topicsTotal > 0 ? coverage.topicsWithCompletedLesson / coverage.topicsTotal : 0} testID="progress-coverage-meter" />
         </StatItem>

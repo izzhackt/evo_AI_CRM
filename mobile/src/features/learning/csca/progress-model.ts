@@ -9,6 +9,15 @@ import { cscaDayLabelSafe } from "@/features/learning/csca/format";
 type Strings = PortalStrings<"csca">;
 type Lang = "ru" | "ky";
 
+/**
+ * Хвост «0 из 28» (по-кыргызски «28 ичинен 0») не рвётся: число не остаётся одно на второй строке (P3-4 дизайн-проверки #1634: «Темы с
+ * пройденным уроком: 0 из / 28»). Оба пробела внутри хвоста (число, слово, число) становятся неразрывными, остальная строка переносится как
+ * была. Строка словаря общая с сайтом и не меняется: склейка только в приложении. Меньше трёх слов - строка как есть.
+ */
+export function keepCountTogether(text: string): string {
+  return text.replace(/ (\S+) (\S+)$/u, "\u00a0$1\u00a0$2");
+}
+
 export type ProgressTopicRow = {
   topicKey: string;
   title: string;

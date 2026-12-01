@@ -218,6 +218,16 @@ describe("«Прогресс»", () => {
     expect(screen.getByTestId("progress-bank")).toHaveTextContent("Сегодня: 0. Всего в банке: 6. Выучено: 0.");
   });
 
+  it("охват: число не остаётся одно на второй строке - внутри «1 из 28» неразрывные пробелы (P3-4, дизайн-проверка #1634), на обоих языках", async () => {
+    await openProgress(full);
+    // точная строка узла, а не «похожий» текст: обычные пробелы в хвосте дали бы строку «1 из / 28»
+    expect((await screen.findByTestId("progress-coverage")).props.children).toBe("Темы с пройденным уроком: 1\u00a0из\u00a028");
+    await screen.unmount();
+    const { transport } = fakeTransport(full);
+    await renderPortal(<CscaProgressScreen />, testApi(transport), "ky");
+    expect((await screen.findByTestId("progress-coverage")).props.children).toBe("Сабагы өтүлгөн темалар: 28\u00a0ичинен\u00a01");
+  });
+
   it("ссылка «Повторить ошибки» только когда есть что повторять", async () => {
     await openProgress(full);
     await screen.findByTestId("progress-bank");

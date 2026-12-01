@@ -1,13 +1,13 @@
-// «Конфиденциальность» - отдельный экран из «Настроек» «Профиля» (замечание владельца 01.12.2026: согласие на ИИ и удаление аккаунта не
-// на основной странице, а внутри настроек, как на обычных платформах). Внутри то, что требуют магазины и политика (решение 14.11):
-// ссылка на политику, согласие на ИИ-помощников (отозвать / разрешить) и «Удалить аккаунт» последним, без поясняющих абзацев.
+// «Конфиденциальность» - отдельный экран из «Настроек» «Профиля» (замечание владельца 01.12.2026: удаление аккаунта не на основной
+// странице, а внутри настроек, как на обычных платформах). Внутри ссылка на политику и «Удалить аккаунт», без поясняющих абзацев.
+// Блока согласия на ИИ-помощников («Отозвать согласие на ИИ») нет: владелец и Айвар 01.12.2026 - не нужен совсем. Компонент
+// `AiConsentRow` и чтение согласия в коде остаются, вернуть блок - одна строка.
 import { ShieldCheck, X } from "lucide-react-native";
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HubCard, ListRow } from "@/features/hub/parts";
-import { AiConsentRow } from "@/features/profile/AiConsent";
 import { DeletionPanel } from "@/features/profile/DeletionPanel";
 import { openExternal, PRIVACY_URL } from "@/features/profile/external";
 import { useLang } from "@/i18n/LangProvider";
@@ -47,9 +47,6 @@ export function PrivacyScreen({ visible, onClose }: { visible: boolean; onClose:
             <ListRow icon={ShieldCheck} title={web.privacyPolicy} onPress={() => void open()} testID="profile-privacy" />
           </HubCard>
           {linkFailed ? <InlineAlert message={m("profile.openFailed")} /> : null}
-          <HubCard style={{ padding: 16 }}>
-            <AiConsentRow />
-          </HubCard>
           {/* Удаление - последним и отдельно, как в настройках обычных приложений. */}
           <HubCard style={{ padding: 16 }}>
             <DeletionPanel />

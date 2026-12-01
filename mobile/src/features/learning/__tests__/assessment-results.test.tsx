@@ -2,12 +2,13 @@
 // профессии со всеми деталями и источником, «Как читать результат и его ограничения». Чтение идёт по настоящему пути
 // приложения (слой RPC, строгие разборщики) на поддельном транспорте; данные синтетические.
 import { fireEvent, screen, within } from "@testing-library/react-native";
-import { AccessibilityInfo, Linking } from "react-native";
+import { AccessibilityInfo, Linking, StyleSheet } from "react-native";
 
 import { AssessmentScreen } from "@/features/learning/tests/AssessmentScreen";
 import { RESULT_ATTEMPT_ID, completedCareer, completedEnglish } from "@/test-fixtures/assessment-results";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport } from "@/test-fixtures/universities";
+import { lightTokens } from "@/theme/tokens.generated";
 
 // Экран теперь придерживает уход через `useLeaveGuard` (#1559): ему нужны навигатор и `usePreventRemove`.
 jest.mock("expo-router", () => ({
@@ -61,7 +62,8 @@ describe("результат английского", () => {
   it("разбор по заданиям: «N. Верно / Нужно разобрать — навык», строки свёрнуты, внутри текст, формулировка, оба ответа и объяснение", async () => {
     await open("english36", completedEnglish());
     expect(screen.getByText("Разбор заданий")).toBeTruthy();
-    expect(screen.getByText("Повтор этого же теста после разбора не является независимой проверкой уровня.")).toBeTruthy();
+    // Поясняющей строки сайта под заголовком нет (замечание владельца 01.12.2026: заголовки, данные и кнопки).
+    expect(screen.queryByText("Повтор этого же теста после разбора не является независимой проверкой уровня.")).toBeNull();
     // Подпись навыка из метаданных, затем тема, затем запасная.
     expect(screen.getByText("1. Верно — Регулярные действия: Present Simple")).toBeTruthy();
     expect(screen.getByText("4. Нужно разобрать — Грамматика")).toBeTruthy();
@@ -121,6 +123,8 @@ describe("результат профориентации", () => {
   it("шкалы по убыванию среднего, два знака после запятой, на русском название из содержания и пояснение под полосой", async () => {
     await open("orvis92", completedCareer());
     expect(order()).toEqual(["analysis", "erudition", "altruism", "production", "creativity", "leadership", "organization", "adventure"]);
+    // Общей поясняющей строки сайта под заголовком шкал нет (замечание владельца 01.12.2026); пояснение каждой шкалы остаётся.
+    expect(screen.queryByText(/Средний ответ от 1 до 5/)).toBeNull();
     const analysis = within(screen.getByTestId("scale-analysis"));
     expect(analysis.getByText("Анализ и исследование (содержание)")).toBeTruthy();
     expect(analysis.getByText("4.50 / 5")).toBeTruthy();
@@ -188,11 +192,11 @@ describe("результат профориентации", () => {
     expect(screen.getByText("Как читать результат и его ограничения")).toBeTruthy();
   });
 
-  it("заголовок «Ваша карта интересов», пояснение и «Результат сохранён»; читалка слышит заголовок", async () => {
+  it("заголовок «Ваша карта интересов» без вводной сайта и «Результат сохранён»; читалка слышит заголовок", async () => {
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => undefined);
     await open("orvis92", completedCareer());
     expect(screen.getByTestId("result-score")).toHaveTextContent("Ваша карта интересов");
-    expect(screen.getByText(/Более высокий средний ответ показывает больший интерес/)).toBeTruthy();
+    expect(screen.queryByText(/Более высокий средний ответ показывает больший интерес/)).toBeNull();
     expect(screen.getByText("Результат сохранён.")).toBeTruthy();
     expect(announce).toHaveBeenCalledWith("Ваша карта интересов");
     announce.mockRestore();
@@ -202,5 +206,24 @@ describe("результат профориентации", () => {
     await open("orvis92", completedCareer());
     expect(screen.getByTestId("assessment-restart")).toBeTruthy();
     expect(screen.getByTestId("assessment-back-to-tests")).toBeTruthy();
+  });
+});
+
+describe("новый вид результата (30.11.2026)", () => {
+  const bar = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
+
+  it("сводка: чип «Завершён» и крупный счёт; полосы тем цветом текста, а не красным, длина - доля верных", async () => {
+    await open("english36", completedEnglish());
+    expect(within(screen.getByTestId("result-summary")).getByText("Завершён")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("result-score").props.style)).toMatchObject({ fontSize: 34 });
+    expect(bar("bar-topic-grammar")).toMatchObject({ width: "75%", backgroundColor: lightTokens.text });
+    expect(bar("bar-topic-vocabulary")).toMatchObject({ width: "25%", backgroundColor: lightTokens.text });
+    expect(bar("bar-topic-reading").width).toBe("100%");
+  });
+
+  it("шкалы: длина полосы - средний ответ на отрезке от 1 до 5, цветом текста", async () => {
+    await open("orvis92", completedCareer());
+    expect(bar("bar-scale-analysis")).toMatchObject({ width: "88%", backgroundColor: lightTokens.text }); // 4.50: (4.5 - 1) / 4
+    expect(bar("bar-scale-adventure").width).toBe("6%"); // 1.25
   });
 });

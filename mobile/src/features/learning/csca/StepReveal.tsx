@@ -2,22 +2,23 @@
 // показан ни один шаг: «Следующий шаг» открывает следующую строку, «Показать решение» все сразу, а ответ примера появляется
 // только после последнего шага (иначе он выдал бы решение до попытки подумать). Новый шаг озвучивается читалке словами «Шаг N»
 // и текстом шага (при «Показать решение» все открытые шаги одной фразой): перевод фокуса читалки на устройствах ведёт себя
-// по-разному, а слово до студента доходит везде.
+// по-разному, а слово до студента доходит везде. Новый вид (01.12.2026): «Следующий шаг» - серая пилюля, ответ - блок радиусом 14.
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { INNER_RADIUS, PillButton } from "@/features/learning/csca/parts";
 import { tint } from "@/features/learning/csca/tint";
 import { MathText } from "@/features/learning/math/MathText";
 import { speakMathText } from "@/features/learning/math/speak";
 import { useLang } from "@/i18n/LangProvider";
-import { monoFont } from "@/theme/fonts";
+import { monoFont, sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
-import { Button } from "@/ui/Button";
 import { MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
 
-export function StepReveal({ steps, answer, answerLabel, testID }: { steps: readonly string[]; answer?: string; answerLabel?: string; testID?: string }) {
+/** `onGrey` - разбор лежит на сером блоке (решение задания): кнопка «Следующий шаг» тогда белая. */
+export function StepReveal({ steps, answer, answerLabel, onGrey = false, testID }: { steps: readonly string[]; answer?: string; answerLabel?: string; onGrey?: boolean; testID?: string }) {
   const { t, format } = useLang();
   const { tokens } = useTheme();
   const c = t("csca");
@@ -54,7 +55,7 @@ export function StepReveal({ steps, answer, answerLabel, testID }: { steps: read
         </View>
       ))}
       {done && answer ? (
-        <View style={{ gap: 2, padding: 12, borderRadius: tokens.radiusItem, backgroundColor: tint(tokens.ok, 9) }} testID={testID ? `${testID}-answer` : undefined}>
+        <View style={{ gap: 2, padding: 12, borderRadius: INNER_RADIUS, backgroundColor: tint(tokens.ok, 9) }} testID={testID ? `${testID}-answer` : undefined}>
           <Text variant="caption" bold tone="ok">
             {answerLabel ?? c.answerLabel}
           </Text>
@@ -63,9 +64,9 @@ export function StepReveal({ steps, answer, answerLabel, testID }: { steps: read
       ) : null}
       {!done ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>
-          <Button variant="ghost" label={c.nextSolutionStep} onPress={() => reveal(shown + 1)} testID={testID ? `${testID}-next` : undefined} />
+          <PillButton label={c.nextSolutionStep} onPress={() => reveal(shown + 1)} onGrey={onGrey} testID={testID ? `${testID}-next` : undefined} />
           <Pressable accessibilityRole="button" onPress={() => reveal(steps.length)} testID={testID ? `${testID}-all` : undefined} style={{ minHeight: MIN_TARGET, justifyContent: "center", paddingHorizontal: 4 }}>
-            <Text variant="secondary" style={{ textDecorationLine: "underline", textDecorationColor: tokens.controlEdge }}>
+            <Text variant="secondary" style={{ fontFamily: sansFont("semibold"), textDecorationLine: "underline" }}>
               {c.showSolution}
             </Text>
           </Pressable>

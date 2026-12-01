@@ -117,9 +117,6 @@ export function EnglishReviewScreen({ moduleId: requested = null }: { moduleId?:
   const checkLabel = busy ? e.saving : e.answerButton;
   return (
     <LessonPage header={header} scrollRef={scroller} testID="english-review-screen">
-      <Text variant="secondary" tone="text2">
-        {e.reviewLead}
-      </Text>
       <Text variant="secondary" tone="text2" bold accessibilityRole="header" testID="english-review-counter">
         {counter} · {format(e.reviewItemFrom, { n: String(item.lessonOrderIndex) })}
       </Text>

@@ -177,11 +177,17 @@ describe("«Занятия»", () => {
     setView("lessons");
   });
 
-  it("следующий шаг: «Следующий шаг: название», значки и красная кнопка по состоянию", async () => {
+  it("следующий шаг: «Следующий шаг» над названием, значки и красная кнопка по состоянию; пояснения «почему» нет", async () => {
     await open();
     const title = await screen.findByTestId("next-step-title");
-    expect(title).toHaveTextContent("Следующий шаг: Показательная и логарифмическая функции");
-    expect(screen.getByText("В этой теме пока больше ошибок, чем верных ответов.")).toBeTruthy();
+    // Новый вид (01.12.2026): «Следующий шаг» подписью над названием; читалка слышит заголовок одной фразой, как на вебе.
+    expect(title.props.accessibilityRole).toBe("header");
+    expect(title.props.accessibilityLabel).toBe("Следующий шаг: Показательная и логарифмическая функции");
+    expect(within(title).getByText("Следующий шаг")).toBeTruthy();
+    expect(within(title).getByText("Показательная и логарифмическая функции")).toBeTruthy();
+    // Пояснение «почему этот шаг» у шага с кнопкой не рисуется (владелец 01.12.2026: заголовки, данные и кнопки).
+    expect(screen.queryByText("В этой теме пока больше ошибок, чем верных ответов.")).toBeNull();
+    expect(screen.queryByTestId("next-step-why")).toBeNull();
     const meta = within(screen.getByTestId("next-step-meta"));
     expect(meta.getByText("Практика")).toBeTruthy();
     expect(meta.getByText("5 мин")).toBeTruthy();
@@ -192,12 +198,25 @@ describe("«Занятия»", () => {
     expect(screen.getByTestId("next-step-action")).toHaveTextContent("Начать практику");
   });
 
-  it("три плитки ведут в прогресс, к ошибкам и к календарю сессий", async () => {
+  it("шаг без кнопки (опубликованные уроки пройдены): подсказка, куда идти дальше, остаётся словами", async () => {
+    await open(homeAfter((raw) => (raw.nextStep = null)));
+    const title = await screen.findByTestId("next-step-title");
+    expect(title.props.accessibilityLabel).toBe("Следующий шаг: Опубликованные уроки пройдены");
+    expect(screen.getByTestId("next-step-why")).toHaveTextContent("Вернитесь к ошибкам или пройдите пробный тест.");
+    expect(screen.queryByTestId("next-step-action")).toBeNull();
+  });
+
+  it("три строки сводки ведут в прогресс, к ошибкам и к календарю сессий", async () => {
     await open();
     await screen.findByTestId("tile-topics");
     expect(screen.getByTestId("tile-topics").props.accessibilityLabel).toBe("Темы: 1 / 28. С пройденным уроком");
     expect(screen.getByTestId("tile-review").props.accessibilityLabel).toBe("Ошибки: 0. К повторению сегодня");
     expect(screen.getByTestId("tile-exam").props.accessibilityLabel).toBe("Ближайший экзамен: 29 дней. 14 и 15 ноября 2026 г.");
+    // Число справа от названия строки, подпись под ним.
+    expect(screen.getByTestId("tile-topics-value")).toHaveTextContent("1 / 28");
+    expect(screen.getByTestId("tile-review-value")).toHaveTextContent("0");
+    expect(screen.getByTestId("tile-exam-value")).toHaveTextContent("29 дней");
+    expect(within(screen.getByTestId("tile-exam")).getByText("14 и 15 ноября 2026 г.")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("tile-topics"));
     expect(router.navigate).toHaveBeenLastCalledWith("/csca/progress");
     await fireEvent.press(screen.getByTestId("tile-review"));
@@ -260,6 +279,9 @@ describe("«Занятия»", () => {
     await open(homeAfter((raw) => (raw.sessions = [])));
     const tile = await screen.findByTestId("tile-exam");
     expect(tile.props.accessibilityLabel).toBe("Ближайший экзамен. Даты не опубликованы");
+    // Числа нет - нет и точки-заглушки вместо него.
+    expect(screen.queryByTestId("tile-exam-value")).toBeNull();
+    expect(within(tile).queryByText("·")).toBeNull();
   });
 
   it("тесты на время: строка с ссылкой на разбор по дню Бишкека и кнопки по состоянию", async () => {
@@ -276,6 +298,14 @@ describe("«Занятия»", () => {
     expect(screen.queryByText(/Можно завершить раньше|Без досрочной сдачи/)).toBeNull();
     await fireEvent.press(screen.getByTestId("test-open-csca-math-mock-1"));
     expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/test/[formId]", params: { formId: expect.any(String) } });
+  });
+
+  it("тесты на время: в кружке заголовка число тестов - по числу строк под ним", async () => {
+    await open();
+    const panel = within(await screen.findByTestId("csca-tests"));
+    const rows = panel.getAllByTestId(/^test-row-/);
+    expect(rows).toHaveLength(2);
+    expect(within(panel.getByRole("header", { name: "Тесты на время" }).parent!).getByText(String(rows.length))).toBeTruthy();
   });
 
   it("программа: модуль следующего шага раскрыт, остальные свёрнуты; «Пройдено X из Y»", async () => {
@@ -342,15 +372,17 @@ describe("«Занятия»", () => {
       raw.sessions = [];
     }));
     expect(await screen.findByText("Материалы готовятся")).toBeTruthy();
+    // Пояснения под заголовком нет: заголовок уже говорит всё (владелец 01.12.2026).
+    expect(screen.queryByText(/Когда проверенные уроки будут опубликованы/)).toBeNull();
     expect(screen.queryByTestId("syllabus-link")).toBeNull();
   });
 });
 
 describe("«Об экзамене»: календарь сессий на этой же вкладке", () => {
-  it("три сессии на виду, остальные под «Ещё сессии: N»; дата проверки самая поздняя", async () => {
+  it("три сессии на виду, остальные под «Ещё сессии: N»; без вводной подписи про источник дат (Айвар 01.12.2026)", async () => {
     await open(homeAfter((raw) => (raw.sessions[5].verifiedOn = "2026-10-20")));
     const block = within(await screen.findByTestId("sessions-block"));
-    expect(block.getByText("Даты экзамена с csca.cn (проверено 20 октября 2026 г.). Регистрацию и правила уточняйте на сайте экзамена.")).toBeTruthy();
+    expect(block.queryByText(/Даты экзамена с csca\.cn/)).toBeNull();
     expect(block.getByText("6")).toBeTruthy();
     for (const key of ["2026-11", "2026-12", "2027-01"]) expect(screen.getByTestId(`session-${key}`)).toBeTruthy();
     expect(screen.queryByTestId("session-2027-03")).toBeNull();
@@ -382,7 +414,17 @@ describe("«Об экзамене»: календарь сессий на это
     expect(within(screen.getByTestId("session-2026-12")).queryByText(/До экзамена дней/)).toBeNull();
   });
 
-  it("окно регистрации: срок словом и ссылка на csca.cn только у открытой регистрации", async () => {
+  it("план выбранной сессии кончается оговоркой «Ориентир EVO, не требование экзамена» (RU и KY): этап плана не выдаётся за требование", async () => {
+    await open();
+    const plan = await screen.findByTestId("sessions-plan");
+    expect(within(plan).getByText("Основа: темы и уроки. Ориентир EVO, не требование экзамена.")).toBeTruthy();
+    expect(within(plan).getAllByText(/Ориентир EVO, не требование экзамена\.$/)).toHaveLength(1);
+    await screen.unmount();
+    await open(homeAfter(), {}, "ky");
+    expect(within(await screen.findByTestId("sessions-plan")).getByText(/EVO багыты, экзамендин талабы эмес\.$/)).toBeTruthy();
+  });
+
+  it("окно регистрации: срок словом и ссылка на csca.cn только у открытой регистрации; неопубликованное окно не подписывается", async () => {
     const spy = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     await open(homeAfter((raw) => {
       raw.today = "2026-10-16";
@@ -393,7 +435,8 @@ describe("«Об экзамене»: календарь сессий на это
     expect(first.getByText("закрывается через 5 дней")).toBeTruthy();
     await fireEvent.press(first.getByText("Регистрация на csca.cn"));
     expect(spy).toHaveBeenCalledWith("https://csca.cn");
-    expect(within(screen.getByTestId("session-2026-12")).getByText("Окно регистрации ещё не опубликовано")).toBeTruthy();
+    // «Окно регистрации ещё не опубликовано» не повторяется под каждой датой (Айвар 01.12.2026): строки нет
+    expect(within(screen.getByTestId("session-2026-12")).queryByText("Окно регистрации ещё не опубликовано")).toBeNull();
     expect(within(screen.getByTestId("session-2026-12")).queryByText("Регистрация на csca.cn")).toBeNull();
     spy.mockRestore();
   });

@@ -1,6 +1,6 @@
-// Сборка «Главной» из прочитанных источников: чистые правила порядка блоков, дат, отсчёта и
-// новостей. Источник правил: src/components/portal/home/HomeView.tsx, HomeCase.tsx, HomeHero.tsx,
-// HomeNews.tsx и стили `.pt-home-slot[data-slot]` в portal.css (веб #1412, #1489, 18-20.11.2026).
+// Сборка «Главной» из прочитанных источников: чистые правила порядка блоков, дат и отсчёта.
+// Источник правил: src/components/portal/home/HomeView.tsx, HomeCase.tsx, HomeHero.tsx и стили
+// `.pt-home-slot[data-slot]` в portal.css (веб #1412, #1489, 18-20.11.2026).
 import { todayForTimeline } from "@web/lib/portal/country-timeline";
 import type { CatalogPreparation } from "@web/lib/portal/catalog-preparations";
 import {
@@ -17,13 +17,13 @@ import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 import { nearestUniversityIntake } from "@web/lib/portal/universities";
 
 import { actionHref, actionTitle, linkTarget } from "@/domain/presentation";
-import type { StudentPortalNotification, StudentPortalOverview } from "@/domain/portal-source";
+import type { StudentPortalOverview } from "@/domain/portal-source";
 import type { AccessTier } from "@/session/access";
 import type { ApplicationHead } from "@/domain/own-application";
 
 type Lang = "ru" | "ky";
 
-export type HomeSlotId = "evo" | "case" | "list" | "dates" | "news" | "csca";
+export type HomeSlotId = "evo" | "case" | "list" | "dates" | "csca";
 
 /**
  * Блоки «Главной» под шапкой пути, в порядке телефона. Шапка на фото столицы, её строка текущего шага и весь «Путь
@@ -32,7 +32,8 @@ export type HomeSlotId = "evo" | "case" | "list" | "dates" | "news" | "csca";
  *
  * Дальше порядок веба в одну колонку (HomeView.tsx + `.pt-home-slot[data-slot]` в portal.css): задача команды EVO
  * (`info`, только когда она есть), «Что сделать сейчас» (у approved одна «Ваша анкета»), затем «Мой список» (вкладки
- * «Вузы» и «Мои программы»), даты, «Что нового» (только assisted) и CSCA (Китай). «Мой список» стоит сразу за делом, когда
+ * «Вузы» и «Мои программы»), даты и CSCA (Китай). «Что нового» у веба стоит между датами и CSCA, у телефона блока нет: ту же
+ * ленту открывает колокольчик в шапке. «Мой список» стоит сразу за делом, когда
  * правая колонка веба длинная: страна выбрана и у студента либо дело на сопровождении, либо раздел CSCA (веб
  * `listInColumn`); иначе он идёт после остальных блоков. В отличие от веба «раздел CSCA» здесь значит «выбран Китай», а не
  * «карточка уже загрузилась»: порядок блоков не прыгает, когда чтение CSCA заканчивается.
@@ -45,7 +46,6 @@ export function homeSlots(input: Readonly<{ tier: AccessTier; hasJourney: boolea
   slots.push("case");
   if (listUp) slots.push("list");
   slots.push("dates");
-  if (assisted) slots.push("news");
   if (input.hasCsca) slots.push("csca");
   if (!listUp) slots.push("list");
   return slots;
@@ -225,16 +225,5 @@ export function applicationSteps(application: HomeApplication | null, now: Date,
 /** Сегодняшний день Бишкека (YYYY-MM-DD). */
 export const homeToday = (now: Date): string => todayForTimeline(now);
 
-/** Сколько последних событий видно на «Главной»; вся лента во «Входящих». */
-export const HOME_NEWS_LIMIT = 3;
 /** Сколько избранных вузов читает и показывает «Главная»; весь список - «Всё избранное». */
 export const HOME_FAVORITES_LIMIT = 4;
-
-export type HomeNewsView = Readonly<{ items: readonly StudentPortalNotification[]; unread: number }>;
-
-export function latestNews(notifications: readonly StudentPortalNotification[], limit = HOME_NEWS_LIMIT): HomeNewsView {
-  return {
-    items: [...notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit),
-    unread: notifications.filter((item) => item.readAt === null).length,
-  };
-}

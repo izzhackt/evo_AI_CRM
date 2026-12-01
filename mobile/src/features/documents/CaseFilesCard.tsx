@@ -90,9 +90,6 @@ export function CaseFilesCard({ files, io }: { files: readonly StudentPortalCase
   return (
     <View testID="case-files" style={{ gap: 10 }}>
       <SectionHead title={strings.caseFilesTitle} count={files.length} />
-      <Text variant="secondary" tone="text2" style={{ paddingHorizontal: 4 }}>
-        {strings.caseFilesLead}
-      </Text>
       {files.map((file) => (
         <CaseFileRow key={`${file.kind}:${file.fileId}`} file={file} io={io} />
       ))}

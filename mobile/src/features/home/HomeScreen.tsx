@@ -16,11 +16,12 @@ import { cscaAvailableFor, cscaHomeDates, selectCscaHomeCard } from "@web/lib/po
 import { selectStudentJourney } from "@web/lib/portal/student-journey";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
 
-import { HOME_FAVORITES_LIMIT, collectHomeDates, homeCountdown, homeParams, homeSlots, homeToday, latestNews, showCountryChoice, type HomeListTab, type HomeSlotId } from "@/domain/home-model";
+import { HOME_FAVORITES_LIMIT, collectHomeDates, homeCountdown, homeParams, homeSlots, homeToday, showCountryChoice, type HomeListTab, type HomeSlotId } from "@/domain/home-model";
 import { usePortalApi } from "@/api/PortalApi";
-import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useNotifications, useOverview, usePreparations, useRefetchOnFocus } from "@/api/queries";
+import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useOverview, usePreparations, useRefetchOnFocus } from "@/api/queries";
 import { JourneyBody, useJourney, type Journey } from "@/features/admission/JourneySection";
-import { ApplicationCard, CaseCard, CscaCard, DatesCard, EvoTaskCard, NewsCard } from "@/features/home/HomeCards";
+import { ApplicationCard, CaseCard, CscaCard, DatesCard, EvoTaskCard } from "@/features/home/HomeCards";
+import { campusHeroPhoto } from "@/features/home/campus-photo";
 import { capitalGeographyPhoto } from "@/features/home/capital-photo";
 import { HomeHero, type HeroStep } from "@/features/home/HomeHero";
 import { HomeList } from "@/features/home/HomeList";
@@ -50,10 +51,10 @@ const BLOCK_GAP = 24;
 const FIRST_GAP = 16 - SHEET_OVERLAP;
 
 /**
- * Порядок входа блоков (веб, 18.11.2026): дело, даты, список, новости, CSCA - с шагом `stagger`; по слоту, а не по месту
- * на экране, как в CSS. Задача команды EVO стоит вне колонок и не входит.
+ * Порядок входа блоков (веб, 18.11.2026): дело, даты, список, CSCA - с шагом `stagger`; по слоту, а не по месту на экране,
+ * как в CSS. Задача команды EVO стоит вне колонок и не входит. Блока «Что нового» нет: ту же ленту открывает колокольчик.
  */
-const SLOT_ENTER: Readonly<Record<HomeSlotId, number | null>> = { evo: null, case: 0, dates: 1, list: 2, news: 3, csca: 4 };
+const SLOT_ENTER: Readonly<Record<HomeSlotId, number | null>> = { evo: null, case: 0, dates: 1, list: 2, csca: 3 };
 
 /** Что стоит на пилюле шапки: текущий шаг, «Поступление завершено» или, без прогресса, «Все шаги»; пути нет - пилюли нет. */
 function heroStep(journey: Journey): HeroStep | null {
@@ -129,7 +130,6 @@ export function HomeScreen() {
   const assisted = tier === "assisted";
   useRefetchOnFocus();
   const overview = useOverview();
-  const news = useNotifications();
   const favorites = useFavorites();
   // Те же чтения, что у «Моего списка» (один запрос на ключ): сроки своих программ идут в «Ближайшие даты».
   const preparations = usePreparations();
@@ -261,11 +261,13 @@ export function HomeScreen() {
     now,
   });
   const countdown = homeCountdown({ overview: overview.data ?? null, dated, now, admission });
-  const newsView = news.data ? latestNews(news.data) : null;
   // Фото столицы выбранной страны: нет индекса, столицы или фото (или оно не загрузилось) - шапка на графитовой плашке.
   const capital = journey.view ? capitalGeographyPhoto(index, country) : null;
   const capitalUrls = capital ? geographyUrls(capital, photoPixels) : null;
-  const photo = capital && capitalUrls && failedPhoto !== capitalUrls.original ? { urls: capitalUrls, credit: geographyPhotoCredit(capital) } : null;
+  // Китай - кадр кампуса из сборки (макет B); не загрузился - фото столицы, как у остальных стран.
+  const campus = journey.view ? campusHeroPhoto(country) : null;
+  const capitalPhoto = capital && capitalUrls && failedPhoto !== capitalUrls.original ? { urls: capitalUrls, credit: geographyPhotoCredit(capital) } : null;
+  const photo = campus && failedPhoto !== campus.urls.original ? campus : capitalPhoto;
   const view = journeyState.view;
   // Заголовок пути («Путь поступления: Китай»; «Пока не решил» - без страны): скрытый заголовок шапки и название карточки шагов.
   const pathTitle = view ? (view.countryName ? format(timeline.headingCountry, { country: view.countryName }) : timeline.heading) : null;
@@ -309,8 +311,6 @@ export function HomeScreen() {
         return assisted ? <CaseCard overview={overview.data ?? null} load={loadOf(overview, m)} now={now} /> : <ApplicationCard application={application.data ?? null} now={now} />;
       case "dates":
         return <DatesCard items={dated} today={homeToday(now)} />;
-      case "news":
-        return <NewsCard news={newsView} load={loadOf(news, m)} now={now} />;
       case "csca":
         return cscaCard ? <CscaCard view={cscaCard} /> : null;
       case "list":

@@ -315,24 +315,6 @@ describe("«Мои вузы» лентой", () => {
   });
 });
 
-describe("«Что нового»", () => {
-  it("время словом: «сегодня», «вчера», «N дня назад», старше недели - датой", async () => {
-    const note = (n: number, createdAt: string) => ({ ...jest.requireActual("@/test-fixtures/rpc-rows").NOTIFICATION_ROW, notification_id: `66666666-6666-4666-8666-66666666666${n}`, created_at: createdAt, read_at: "2026-09-09T00:00:00+00:00" });
-    const { transport } = fakeTransport(
-      homeHandlers("MY", {
-        student_portal_notifications_v2: [note(1, "2026-09-08T04:30:00+00:00"), note(2, "2026-09-05T08:00:00+00:00"), note(3, "2026-08-16T08:00:00+00:00")],
-      }),
-    );
-    await renderPortal(<HomeScreen />, testApi(transport));
-    const news = await screen.findByTestId("slot-news");
-    expect(await within(news).findByText("сегодня, 10:30")).toBeTruthy();
-    expect(within(news).getByText("3 дня назад")).toBeTruthy();
-    expect(within(news).getByText("16 авг.")).toBeTruthy();
-    // всё прочитано: точек нет, счёта у заголовка нет
-    expect(within(news).queryByTestId(/^news-unread-/, { includeHiddenElements: true })).toBeNull();
-  });
-});
-
 describe("approved: порядок блоков", () => {
   it.each([
     ["CN", ["slot-case", "slot-list", "slot-dates", "slot-csca"]], // Китай: раздел CSCA, список выше дат

@@ -1,5 +1,5 @@
 // Общие части «Университетов»: фото с запасным адресом и «©», сердечко, строка пути. Карточки страны, города и вуза - в
-// cards.tsx. Фото вуза - только из нашего бакета по манифесту, без него заглушка (веб: план 4.4, приёмка 7.6.5).
+// cards.tsx. Фото вуза - только из нашего бакета по манифесту, без него блока фото нет (веб: план 4.4, приёмка 7.6.5).
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { ChevronLeft, ChevronRight, Heart, ImageOff } from "lucide-react-native";
@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { PixelRatio, Pressable, View, useWindowDimensions } from "react-native";
 
 import { getConfig } from "@/config";
+import { CARD_RADIUS } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { useSectionBack } from "@/shell/useSectionBack";
 import { sansFont } from "@/theme/fonts";
@@ -35,7 +36,10 @@ function supabaseUrl(): string {
 }
 
 /**
- * Фото: копия нужной ширины, при отказе оригинал, при отказе обоих - заглушка (`quiet` - без значка и надписи).
+ * Фото: копия нужной ширины, при отказе оригинал, при отказе обоих - заглушка с надписью о сбое (`quiet` и `decorative` - серая подложка
+ * без значка и надписи). Адреса нет (у вуза нет файла фото в нашем бакете) - не рисуется ничего: как шапка страницы вуза без фото, блока
+ * нет вовсе, а не серая плашка со значком перечёркнутой картинки, которая читалась как сбой (дизайн-проверка #1634, P3-3). Карточка
+ * вуза в этом случае собирает себя без фото (`cards.tsx`).
  * `active={false}` - окно прокрутки (NearList): фото далеко от экрана, вместо него ровная подложка того же размера, картинка не
  * грузится и не занимает память; раскладка от этого не меняется. `onDisplay` сообщает, есть ли что показывать (адрес есть и оба
  * запроса не отказали): рядом стоящая «©» прячется вместе с фото, как у веба (`.pt-place-media:not(:has(img)) .pt-photo-rights`).
@@ -46,6 +50,7 @@ export function RemotePhoto({
   label,
   strings,
   rounded = true,
+  radius: corner,
   quiet = false,
   decorative = false,
   active = true,
@@ -58,6 +63,8 @@ export function RemotePhoto({
   label: string;
   strings: UniversityStrings;
   rounded?: boolean;
+  /** Своё скругление (шапки страны, города и вуза в новом виде - как у карточек); без него - `rounded`. */
+  radius?: number;
   quiet?: boolean;
   /**
    * Фото места (страны или города) - фон, его смысл несёт соседний текст (веб: `alt=""` у `PlaceImage`): читалка его пропускает, а если
@@ -73,7 +80,7 @@ export function RemotePhoto({
   const { tokens } = useTheme();
   const [stage, setStage] = useState<"sized" | "original" | "failed">("sized");
   const uri = urls === null ? null : stage === "sized" ? (urls.sized ?? urls.original) : stage === "original" ? urls.original : null;
-  const radius = rounded ? tokens.radiusItem : 0;
+  const radius = corner ?? (rounded ? tokens.radiusItem : 0);
   const shown = uri !== null;
   useEffect(() => {
     onDisplay?.(shown);
@@ -86,17 +93,22 @@ export function RemotePhoto({
     // Маленькая карточка («Мои вузы» на Главной) и фото места: серая подложка без надписи, название стоит рядом (как на вебе).
     return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={testID ? `${testID}-placeholder` : undefined} style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton }} />;
   }
+  if (uri === null && urls === null) {
+    // Файла фото нет: блока нет вовсе (замечание владельца 01.12.2026 и P3-3 дизайн-проверки): ни надписи, ни значка, ни пустой плашки.
+    return null;
+  }
   if (uri === null) {
+    // Фото было, но не загрузилось: это сбой, о нём говорим словом.
     return (
       <View
         testID={testID ? `${testID}-placeholder` : undefined}
         accessible
-        accessibilityLabel={urls === null ? strings.photoMissing : strings.photoFailed}
+        accessibilityLabel={strings.photoFailed}
         style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton, alignItems: "center", justifyContent: "center", gap: 6, padding: 12 }}
       >
         <ImageOff size={20} strokeWidth={1.75} color={tokens.text2} />
         <Text variant="caption" tone="text2" style={{ textAlign: "center" }}>
-          {urls === null ? strings.photoMissing : strings.photoFailed}
+          {strings.photoFailed}
         </Text>
       </View>
     );
@@ -120,7 +132,8 @@ export function RemotePhoto({
 
 /**
  * Фото-шапка с «©» в углу (страна, город, вуз): фото и кнопка одним блоком, кнопка прячется, если фото не показано.
- * `credit` без фото (нет адреса) ничего не рисует, кроме заглушки фото.
+ * `credit` без фото (нет адреса) ничего не рисует, кроме заглушки фото. Скругление - как у карточек нового вида (20): контейнер
+ * фото не обрезает, иначе панель подписи на низкой шапке (110 у «Списком» и «Карты») срезалась бы.
  */
 export function CreditedPhoto({
   urls,
@@ -146,7 +159,7 @@ export function CreditedPhoto({
   const [shown, setShown] = useState(urls !== null);
   return (
     <View>
-      <RemotePhoto urls={urls} height={height} label={label} strings={strings} decorative={decorative} onDisplay={setShown} testID={testID} />
+      <RemotePhoto urls={urls} height={height} label={label} strings={strings} radius={CARD_RADIUS} decorative={decorative} onDisplay={setShown} testID={testID} />
       {shown ? <PhotoCredit credit={credit} universityName={universityName} strings={strings} placement={placement} /> : null}
     </View>
   );
@@ -228,7 +241,8 @@ export function PathRow({ crumbs, strings }: { crumbs: readonly Crumb[]; strings
         style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}
         testID="path-back"
       >
-        <ChevronLeft size={24} strokeWidth={1.75} color={tokens.text} />
+        {/* Стрелка как у строки «‹ Ещё» нового вида (`hub/controls` BackRow). */}
+        <ChevronLeft size={22} strokeWidth={2} color={tokens.text} />
       </Pressable>
       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center" }} testID="path-crumbs">
         {all.map((crumb, index) => (
@@ -251,7 +265,7 @@ export function PathRow({ crumbs, strings }: { crumbs: readonly Crumb[]; strings
                 </Text>
               </Pressable>
             ) : (
-              <Text variant="secondary" numberOfLines={1} style={{ paddingHorizontal: 4, flexShrink: 1, fontFamily: sansFont("medium") }} testID="crumb-current">
+              <Text variant="secondary" numberOfLines={1} style={{ paddingHorizontal: 4, flexShrink: 1, fontFamily: sansFont("semibold") }} testID="crumb-current">
                 {crumb.label}
               </Text>
             )}

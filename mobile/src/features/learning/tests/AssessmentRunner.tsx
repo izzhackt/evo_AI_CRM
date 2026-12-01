@@ -1,23 +1,26 @@
 // Прохождение теста как на сайте (`components/portal/tests/AssessmentRunner.tsx`): сверху «Ответили на N из M», состояние
 // сохранения и цельная полоса прогресса; ниже карточка со страницей заданий (english36 по одному, orvis92 по четыре
-// утверждения: «Часть N из 23»), «Назад» и «Далее», шаг «Готовы завершить?»; под ней «Сохранить и выйти».
+// утверждения: «Часть N из 23»), «Назад» и «Далее», шаг «Готовы завершить?»; под ней «Сохранить и выйти» без поясняющей строки
+// сайта под кнопкой (замечание владельца 01.12.2026: на экране заголовки, данные и кнопки).
+// Новый вид (30.11.2026): обе части - карточки без рамки (`HubCard`), полоса прогресса цветом текста (`ProgressLine`), кнопки
+// высотой 50 со скруглением 14; красная только «Далее» («Проверить и завершить», «Завершить и получить результат»).
 // Сохранение, повторы и конфликт ведёт `AssessmentSession`; уход с экрана придерживает экран (`useLeaveGuard`).
 import { useEffect, useRef } from "react";
-import { Alert, Platform, View } from "react-native";
+import { Alert, Platform, StyleSheet, View } from "react-native";
 
 import type { AssessmentAttempt } from "@web/lib/student-assessment-contract";
 
+import { HubCard, ProgressLine, font } from "@/features/hub/parts";
 import { useRevealBlock, type PageScroll } from "@/features/learning/page-reveal";
 import { AssessmentQuestionView } from "@/features/learning/tests/AssessmentQuestionView";
 import type { AssessmentSession, AssessmentUiState } from "@/features/learning/tests/assessment-session";
+import { BUTTON_SHAPE } from "@/features/learning/tests/look";
 import { assessmentPageCount, assessmentPageSize, firstOpenPage, pageQuestions } from "@/features/learning/tests/paging";
 import { isAppNoticeKey, isBlocked, runNotice, type RunNoticeKey } from "@/features/learning/tests/run-notice";
-import { SegmentBar } from "@/features/learning/ui";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
 import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
 export function AssessmentRunner({ session, state, attempt, exitNotice, exitAttempts, onSaveAndExit, onLeaveAnyway, page: pageScroll }: { session: AssessmentSession; state: AssessmentUiState; attempt: AssessmentAttempt; exitNotice: boolean; exitAttempts: number; onSaveAndExit: () => void; onLeaveAnyway: () => void; page: PageScroll }) {
@@ -108,22 +111,17 @@ export function AssessmentRunner({ session, state, attempt, exitNotice, exitAtte
 
   return (
     <View style={{ gap: 12 }} onLayout={block.onRootLayout} testID="assessment-runner">
-      <Card>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 16, rowGap: 4 }}>
-          <Text variant="secondary" bold testID="assessment-answered">
+      <HubCard style={{ padding: 16, gap: 12 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 16, rowGap: 2 }}>
+          <Text variant="body" style={font.rowTitle} testID="assessment-answered">
             {format(s.answeredOf, { count: String(answeredCount), total: String(total) })}
           </Text>
-          <Text variant="caption" tone="text2" accessibilityLiveRegion="polite" testID="assessment-save-status">
+          <Text variant="secondary" tone="text2" style={font.sub} accessibilityLiveRegion="polite" testID="assessment-save-status">
             {status}
           </Text>
         </View>
-        <SegmentBar
-          variant="continuous"
-          testID="assessment-progress"
-          states={questions.map((q) => (state.answers[q.id] !== undefined ? "done" : "todo"))}
-          summaryLabel={format(s.progressAria, { count: String(answeredCount), total: String(total) })}
-        />
-      </Card>
+        <ProgressLine done={answeredCount} total={total} label={format(s.progressAria, { count: String(answeredCount), total: String(total) })} testID="assessment-progress" />
+      </HubCard>
       {notice.messages.length > 0 ? (
         <View accessibilityRole="alert" testID="assessment-error" onLayout={block.onBlockLayout} style={{ gap: 8, padding: 12, borderRadius: tokens.radiusItem, borderWidth: 1, borderColor: tokens.error, backgroundColor: tokens.surface }}>
           {noticeText.map((text, i) => (
@@ -131,13 +129,13 @@ export function AssessmentRunner({ session, state, attempt, exitNotice, exitAtte
               {text}
             </Text>
           ))}
-          {notice.actions.includes("loadSaved") ? <Button variant="ghost" label={s.loadSaved} busy={state.reload === "loading"} onPress={confirmLoadSaved} testID="assessment-load-saved" /> : null}
-          {notice.actions.includes("retrySave") ? <Button variant="ghost" label={s.retrySave} onPress={() => void session.retryNow()} testID="assessment-retry-save" /> : null}
-          {notice.actions.includes("leaveAnyway") ? <Button variant="ghost" label={m("assess.leaveAnyway")} onPress={confirmLeave} testID="assessment-leave-anyway" /> : null}
+          {notice.actions.includes("loadSaved") ? <Button variant="ghost" label={s.loadSaved} busy={state.reload === "loading"} onPress={confirmLoadSaved} style={BUTTON_SHAPE} testID="assessment-load-saved" /> : null}
+          {notice.actions.includes("retrySave") ? <Button variant="ghost" label={s.retrySave} onPress={() => void session.retryNow()} style={BUTTON_SHAPE} testID="assessment-retry-save" /> : null}
+          {notice.actions.includes("leaveAnyway") ? <Button variant="ghost" label={m("assess.leaveAnyway")} onPress={confirmLeave} style={BUTTON_SHAPE} testID="assessment-leave-anyway" /> : null}
         </View>
       ) : null}
-      <Card>
-        <Text variant="heading" accessibilityRole="header" testID="assessment-heading">
+      <HubCard style={{ padding: 16, gap: 16 }}>
+        <Text variant="heading" accessibilityRole="header" testID="assessment-heading" style={font.cardTitle}>
           {heading}
         </Text>
         {reviewing ? (
@@ -145,8 +143,8 @@ export function AssessmentRunner({ session, state, attempt, exitNotice, exitAtte
             <Text variant="secondary" tone="text2">
               {answeredCount === total ? s.reviewAllAnswered : format(s.reviewRemaining, { count: String(total - answeredCount) })}
             </Text>
-            {answeredCount < total ? <Button variant="ghost" label={s.toFirstUnanswered} onPress={() => go(firstOpenPage(questions, state.answers, pageSize))} testID="assessment-first-open" /> : null}
-            <Button label={completing ? s.statusSaving : s.completeButton} accessibilityLabel={completing ? s.statusSaving : s.completeButton} busy={completing} disabled={answeredCount < total || state.reloadRequired} onPress={() => void session.complete()} testID="assessment-complete" />
+            {answeredCount < total ? <Button variant="ghost" label={s.toFirstUnanswered} onPress={() => go(firstOpenPage(questions, state.answers, pageSize))} style={BUTTON_SHAPE} testID="assessment-first-open" /> : null}
+            <Button label={completing ? s.statusSaving : s.completeButton} accessibilityLabel={completing ? s.statusSaving : s.completeButton} busy={completing} disabled={answeredCount < total || state.reloadRequired} onPress={() => void session.complete()} style={BUTTON_SHAPE} testID="assessment-complete" />
           </View>
         ) : (
           <View style={{ gap: 24 }}>
@@ -155,17 +153,12 @@ export function AssessmentRunner({ session, state, attempt, exitNotice, exitAtte
             ))}
           </View>
         )}
-        <View style={{ flexDirection: "row", gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: tokens.line }}>
-          <Button variant="ghost" label={s.back} disabled={page === 0 || completing} onPress={() => go(page - 1)} style={{ flex: 1 }} testID="assessment-prev" />
-          {!reviewing ? <Button label={page + 1 === pageCount ? s.checkAndFinish : s.next} disabled={completing} onPress={() => go(page + 1)} style={{ flex: 1 }} testID="assessment-next" /> : null}
+        <View style={{ flexDirection: "row", gap: 10, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tokens.line }}>
+          <Button variant="ghost" label={s.back} disabled={page === 0 || completing} onPress={() => go(page - 1)} style={[BUTTON_SHAPE, { flex: 1 }]} testID="assessment-prev" />
+          {!reviewing ? <Button label={page + 1 === pageCount ? s.checkAndFinish : s.next} disabled={completing} onPress={() => go(page + 1)} style={[BUTTON_SHAPE, { flex: 1 }]} testID="assessment-next" /> : null}
         </View>
-      </Card>
-      <View style={{ gap: 8 }}>
-        <Button variant="ghost" label={s.saveAndExit} disabled={locked} onPress={onSaveAndExit} testID="assessment-exit" />
-        <Text variant="caption" tone="text2">
-          {s.returnNote}
-        </Text>
-      </View>
+      </HubCard>
+      <Button variant="ghost" label={s.saveAndExit} disabled={locked} onPress={onSaveAndExit} style={BUTTON_SHAPE} testID="assessment-exit" />
     </View>
   );
 }

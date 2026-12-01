@@ -285,21 +285,21 @@ function HeroTopScrim() {
  * Фото на всю шапку под тёмной подложкой: ровной (шапка пути) или градиентом снизу (`scrim="bottom"`, «Главная»). Копия нужной
  * ширины, при отказе оригинал, при отказе обоих `onFailed`: шапка остаётся плашкой, «©» не к чему.
  */
-export function HeroPhotoLayer({ urls, onFailed, scrim = "flat" }: { urls: PhotoUrls; onFailed: () => void; scrim?: "flat" | "bottom" }) {
+export function HeroPhotoLayer({ urls, local, onFailed, scrim = "flat" }: { urls: PhotoUrls; local?: number; onFailed: () => void; scrim?: "flat" | "bottom" }) {
   const reduced = useReducedMotion();
   const [stage, setStage] = useState<"sized" | "original">("sized");
   const uri = stage === "sized" ? (urls.sized ?? urls.original) : urls.original;
   return (
     <>
       <Image
-        source={{ uri }}
+        source={local ?? { uri }}
         testID="hero-photo"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         contentFit="cover"
         // Плавное появление фото - движение: «Уменьшить движение» в системе его выключает (веб: `prefers-reduced-motion`).
         transition={reduced ? 0 : PHOTO_FADE_MS}
-        onError={() => (stage === "sized" && urls.sized ? setStage("original") : onFailed())}
+        onError={() => (local === undefined && stage === "sized" && urls.sized ? setStage("original") : onFailed())}
         style={StyleSheet.absoluteFill}
       />
       {scrim === "bottom" ? (
@@ -363,8 +363,11 @@ export function HeroCredit({ credit, corner = { right: 2, bottom: 6 } }: { credi
   );
 }
 
-/** Фото шапки: адреса копий (`geographyPhotoUrls`) и подпись автора по «©». */
-export type HeroPhoto = Readonly<{ urls: PhotoUrls; credit: PhotoCreditView }>;
+/**
+ * Фото шапки: адреса копий (`geographyPhotoUrls`) и подпись автора по «©». `local` - кадр из сборки приложения (кампус для Китая,
+ * `campus-photo.ts`): тогда `urls.original` - только его ключ для «не загрузилось».
+ */
+export type HeroPhoto = Readonly<{ urls: PhotoUrls; credit: PhotoCreditView; local?: number }>;
 
 /**
  * Что стоит на белой пилюле: текущий шаг пути («2 из 8» и название), «Поступление завершено» или, пока прогресса нет (дела на
@@ -483,7 +486,7 @@ export function HomeHero({
   return (
     <View testID="home-hero" style={{ minHeight: HERO_HEIGHT, overflow: "hidden", backgroundColor: tokens.heroBg }}>
       <View testID="hero-photo-layer" pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {photo ? <HeroPhotoLayer key={photo.urls.original} urls={photo.urls} onFailed={() => onPhotoFailed(photo.urls.original)} scrim="bottom" /> : null}
+        {photo ? <HeroPhotoLayer key={photo.urls.original} urls={photo.urls} local={photo.local} onFailed={() => onPhotoFailed(photo.urls.original)} scrim="bottom" /> : null}
       </View>
       <View testID="hero-content" collapsable={false} style={{ flexGrow: 1, paddingTop: insetTop + HERO_TOP_GAP, paddingHorizontal: 16, paddingBottom: SHEET_OVERLAP + 18 }}>
         <View style={{ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>

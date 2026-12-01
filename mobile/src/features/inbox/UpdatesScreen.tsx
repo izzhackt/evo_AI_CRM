@@ -5,7 +5,11 @@
 // строкой (не вверху ленты: лента могла уйти вверх, а студент - на другой экран), хранится по уведомлению и читается вслух.
 // Сбой «Отметить все» - плашка вверху ленты, как в вебе (markAllReadError); она стоит, пока непрочитано хотя бы одно из тех уведомлений,
 // что остались неотмеченными при этой попытке (отметили поодиночке или прочитали на сайте - уходит, новое уведомление её не воскрешает).
-import { ArrowLeft, Bell } from "lucide-react-native";
+// Новый вид (01.12.2026, дизайн-проверка #1634): это цель колокольчика, и экран выглядит как остальные корни. Сверху «‹ Чаты» (или «‹ Назад»,
+// когда студент пришёл не из списка: `useInboxBack`) и крупный заголовок, затем одна пилюля «Отметить все» без рамки; каждое уведомление -
+// белая карточка `HubCard` без рамки, непрочитанное отмечено точкой и жирным названием (как в «Чатах»), красной рамки нет; «Отметить
+// прочитанным» у непрочитанной - серая пилюля. Данные, действия, `testID` и счётчики те же.
+import { Bell } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,16 +20,18 @@ import { useNotifications, useRefetchOnFocus } from "@/api/queries";
 import { unreadNotifications } from "@/domain/inbox-model";
 import type { StudentPortalNotification } from "@/domain/portal-source";
 import { formatPortalDeadline, formatPortalTimestamp, notificationRoute, notificationTargetLabel, portalNotificationText } from "@/domain/presentation";
+import { BackRow } from "@/features/hub/controls";
+import { HubCard, HubTitle } from "@/features/hub/parts";
 import { useInboxBack } from "@/features/inbox/useInboxBack";
 import { useNotificationRead } from "@/features/inbox/useNotificationRead";
 import { useScreenVisible } from "@/features/inbox/visibility";
+import { PillButton } from "@/features/learning/csca/parts";
 import { go } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
 import { useTabBarClearance } from "@/shell/useTabBarClearance";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
-import { Button } from "@/ui/Button";
-import { EmptyBlock, InlineAlert, MIN_TARGET } from "@/ui/CardParts";
+import { CardSkeleton, EmptyBlock, InlineAlert, MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
 
 export function UpdatesScreen() {
@@ -74,119 +80,109 @@ export function UpdatesScreen() {
     go(notificationRoute(item));
   };
 
+  // Верх ленты: «‹ Чаты», крупный заголовок и, пока есть непрочитанные, «Отметить все» со сбоем этой отметки. Они бывают лишь при
+  // непрочитанных (`allFailed` считается по ним): без непрочитанных пилюли нет вовсе, и пустой отступ над первой карточкой не встаёт.
+  // Нижнее поле 6 к промежутку между карточками (10) даёт те же 16, что между блоками других корней.
+  const header = (
+    <View style={{ gap: 16, marginBottom: 6 }}>
+      <View style={{ marginBottom: -10 }}>
+        <BackRow label={back.visibleLabel} accessibilityLabel={back.label} onPress={back.onPress} testID="updates-back" />
+      </View>
+      <HubTitle testID="title-updates">{messages.updatesTitle}</HubTitle>
+      {unread.length > 0 ? (
+        <View style={{ gap: 10 }}>
+          {allFailed ? <InlineAlert message={admission.markAllReadError} retryLabel={m("gate.retry")} onRetry={() => void read.markRead(unread, "all")} testID="updates-read-error" /> : null}
+          <PillButton onGrey label={read.busy ? admission.marking : admission.markAllRead} disabled={read.busy} onPress={() => void read.markRead(unread, "all")} testID="updates-mark-all" />
+        </View>
+      ) : null}
+    </View>
+  );
+  // Пока ленты нет: загрузка, сбой чтения или «новых уведомлений нет» под тем же верхом.
+  const placeholder =
+    notifications.data === undefined ? (
+      notifications.status === "error" ? (
+        <InlineAlert message={messages.updatesUnavailable} retryLabel={m("gate.retry")} onRetry={() => void notifications.refetch()} testID="updates-error" />
+      ) : (
+        <HubCard style={{ padding: 16 }}>
+          <CardSkeleton label={m("state.loading")} lines={4} />
+        </HubCard>
+      )
+    ) : (
+      <HubCard style={{ padding: 16 }}>
+        <EmptyBlock icon={Bell} title={admission.notificationsEmptyTitle} body={admission.notificationsEmptyBody} />
+      </HubCard>
+    );
+
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }} testID="updates-screen">
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: tokens.line }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={back.label} onPress={back.onPress} testID="updates-back" hitSlop={4} style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}>
-          <ArrowLeft size={22} strokeWidth={1.75} color={tokens.text} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text variant="body" bold accessibilityRole="header" testID="title-updates">
-            {messages.updatesTitle}
-          </Text>
-          <Text variant="caption" tone="text2" numberOfLines={1}>
-            {messages.updatesSubline}
-          </Text>
-        </View>
-      </View>
-      {notifications.data === undefined ? (
-        <View style={{ padding: 16 }}>
-          {notifications.status === "error" ? (
-            <InlineAlert message={messages.updatesUnavailable} retryLabel={m("gate.retry")} onRetry={() => void notifications.refetch()} testID="updates-error" />
-          ) : (
-            <Text variant="secondary" tone="text2">
-              {m("state.loading")}
-            </Text>
-          )}
-        </View>
-      ) : items.length === 0 ? (
-        <View style={{ padding: 16 }}>
-          <EmptyBlock icon={Bell} title={admission.notificationsEmptyTitle} body={admission.notificationsEmptyBody} />
-        </View>
-      ) : (
-        <FlatList
-          testID="updates-list"
-          data={items}
-          keyExtractor={(n) => n.notificationId}
-          refreshing={refreshing}
-          onRefresh={() => void refresh()}
-          contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16) + clearance, gap: 8 }}
-          ListHeaderComponent={
-            <View style={{ gap: 8, marginBottom: 8 }}>
-              <Text variant="caption" tone="text2">
-                {admission.notificationsTimeNote}
-              </Text>
-              {allFailed ? (
-                <InlineAlert message={admission.markAllReadError} retryLabel={m("gate.retry")} onRetry={() => void read.markRead(unread, "all")} testID="updates-read-error" />
-              ) : null}
-              {unread.length > 0 ? (
-                <Button variant="ghost" label={read.busy ? admission.marking : admission.markAllRead} disabled={read.busy} onPress={() => void read.markRead(unread, "all")} testID="updates-mark-all" />
-              ) : null}
-            </View>
-          }
-          renderItem={({ item }) => {
-            const isUnread = item.readAt === null;
-            const text = notificationText(item);
-            const created = formatPortalTimestamp(item.createdAt);
-            const due = formatPortalDeadline(item.dueAt);
-            const targetLabel = notificationTargetLabel(item, admission);
-            return (
-              <View
-                testID={`update-card-${item.notificationId}`}
-                style={{ borderRadius: tokens.radiusCard, borderWidth: 1, borderColor: isUnread ? tokens.accent : tokens.line, backgroundColor: tokens.surface }}
+      <FlatList
+        testID="updates-list"
+        data={items}
+        keyExtractor={(n) => n.notificationId}
+        refreshing={refreshing}
+        onRefresh={() => void refresh()}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 16) + clearance, gap: 10 }}
+        ListHeaderComponent={header}
+        ListEmptyComponent={placeholder}
+        renderItem={({ item }) => {
+          const isUnread = item.readAt === null;
+          const text = notificationText(item);
+          const created = formatPortalTimestamp(item.createdAt);
+          const due = formatPortalDeadline(item.dueAt);
+          const targetLabel = notificationTargetLabel(item, admission);
+          const pending = read.isPending(item.notificationId);
+          return (
+            <HubCard testID={`update-card-${item.notificationId}`} style={{ overflow: "hidden" }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${isUnread ? `${admission.statusNew}: ` : ""}${text.title}${text.detail ? `. ${text.detail}` : ""}${created ? `. ${created}` : ""}${due ? `. ${admission.dueTerm} ${due}` : ""}`}
+                accessibilityHint={targetLabel}
+                onPress={() => open(item)}
+                testID={`update-${item.notificationId}`}
+                style={({ pressed }) => ({ minHeight: MIN_TARGET, paddingHorizontal: 16, paddingTop: 16, paddingBottom: isUnread ? 8 : 16, gap: 4, backgroundColor: pressed ? tokens.bg : undefined })}
               >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${isUnread ? `${admission.statusNew}: ` : ""}${text.title}${text.detail ? `. ${text.detail}` : ""}${created ? `. ${created}` : ""}${due ? `. ${admission.dueTerm} ${due}` : ""}`}
-                  accessibilityHint={targetLabel}
-                  onPress={() => open(item)}
-                  testID={`update-${item.notificationId}`}
-                  style={{ minHeight: MIN_TARGET, padding: 12, gap: 4 }}
-                >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    {/* Точка только у непрочитанной: у прочитанной место под неё не держится, название стоит у левого края, как текст ниже. */}
-                    {isUnread ? <View testID={`update-dot-${item.notificationId}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.accent }} /> : null}
-                    <Text variant="body" bold={isUnread} style={{ flex: 1 }}>
-                      {text.title}
-                    </Text>
-                  </View>
-                  {text.detail ? (
-                    <Text variant="secondary" tone="text2">
-                      {text.detail}
-                    </Text>
-                  ) : null}
-                  {created || due ? (
-                    <Text variant="caption" tone="text2">
-                      {created ?? admission.dateUnavailable}
-                      {due ? ` · ${admission.dueTerm} ${due}` : ""}
-                    </Text>
-                  ) : null}
-                  <Text variant="secondary" tone="accent" bold>
-                    {targetLabel}
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  {/* Точка только у непрочитанной: у прочитанной место под неё не держится, название стоит у левого края, как текст ниже. */}
+                  {isUnread ? <View testID={`update-dot-${item.notificationId}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.accent }} /> : null}
+                  <Text variant="body" bold={isUnread} style={{ flex: 1 }}>
+                    {text.title}
                   </Text>
-                </Pressable>
-                {isUnread && read.failedIds.has(item.notificationId) ? (
-                  <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
-                    <InlineAlert message={admission.markReadError} retryLabel={m("gate.retry")} onRetry={() => void read.markRead([item], "one")} testID={`update-read-error-${item.notificationId}`} />
-                  </View>
+                </View>
+                {text.detail ? (
+                  <Text variant="secondary" tone="text2">
+                    {text.detail}
+                  </Text>
                 ) : null}
-                {isUnread ? (
-                  <View style={{ paddingHorizontal: 12, paddingBottom: 12, alignItems: "flex-start" }}>
-                    <Button
-                      variant="ghost"
-                      label={read.isPending(item.notificationId) ? admission.marking : admission.markRead}
-                      accessibilityLabel={`${read.isPending(item.notificationId) ? admission.marking : admission.markRead}: ${text.title}`}
-                      disabled={read.isPending(item.notificationId)}
-                      onPress={() => void read.markRead([item], "one")}
-                      testID={`update-read-${item.notificationId}`}
-                    />
-                  </View>
+                {created || due ? (
+                  <Text variant="caption" tone="text2">
+                    {created ?? admission.dateUnavailable}
+                    {due ? ` · ${admission.dueTerm} ${due}` : ""}
+                  </Text>
                 ) : null}
-              </View>
-            );
-          }}
-        />
-      )}
+                <Text variant="secondary" tone="accent" bold>
+                  {targetLabel}
+                </Text>
+              </Pressable>
+              {isUnread && read.failedIds.has(item.notificationId) ? (
+                <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+                  <InlineAlert message={admission.markReadError} retryLabel={m("gate.retry")} onRetry={() => void read.markRead([item], "one")} testID={`update-read-error-${item.notificationId}`} />
+                </View>
+              ) : null}
+              {isUnread ? (
+                <View style={{ paddingHorizontal: 16, paddingBottom: 16, alignItems: "flex-start" }}>
+                  <PillButton
+                    label={pending ? admission.marking : admission.markRead}
+                    accessibilityLabel={`${pending ? admission.marking : admission.markRead}: ${text.title}`}
+                    disabled={pending}
+                    onPress={() => void read.markRead([item], "one")}
+                    testID={`update-read-${item.notificationId}`}
+                  />
+                </View>
+              ) : null}
+            </HubCard>
+          );
+        }}
+      />
     </View>
   );
 }

@@ -24,12 +24,12 @@ beforeEach(() => {
 afterEach(restoreNow);
 
 describe("Главная: assisted", () => {
-  it("порядок блоков под шапкой: задача EVO, дело, «Мой список», даты, новости; CSCA только для Китая", async () => {
+  it("порядок блоков под шапкой: задача EVO, дело, «Мой список», даты; CSCA только для Китая", async () => {
     const { transport } = fakeTransport(assistedHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("slot-news");
+    await screen.findByTestId("slot-dates");
     const order = screen.getAllByTestId(/^slot-/).map((node) => node.props.testID);
-    expect(order).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-news"]);
+    expect(order).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates"]);
     // над ними шапка с пилюлей пути; сам путь свёрнут до неё
     expect(screen.getByTestId("journey-now")).toBeTruthy();
     expect(screen.queryByTestId("journey")).toBeNull();
@@ -99,9 +99,11 @@ describe("Главная: assisted", () => {
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByTestId("csca-open")).toBeTruthy();
     const order = screen.getAllByTestId(/^slot-/).map((node) => node.props.testID);
-    expect(order).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-news", "slot-csca"]);
+    expect(order).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-csca"]);
     expect(screen.getByTestId("csca-session")).toBeTruthy();
     expect(screen.getByText(/Ближайшая сессия: 14 и 15 ноября 2026/)).toBeTruthy();
+    // абзаца обзора на «Главной» нет (замечание владельца 01.12.2026): он в разделе CSCA
+    expect(screen.queryByText(/Нужен для бакалавриата/)).toBeNull();
     // срок регистрации стоит строкой в «Ближайших датах», в карточке его нет (веб, 19.11.2026)
     expect(within(screen.getByTestId("csca-session")).queryByText(/Регистрация/)).toBeNull();
     await fireEvent.press(screen.getByTestId("csca-open"));
@@ -114,40 +116,34 @@ describe("Главная: assisted", () => {
       assistedHandlers("CN", { learning_track_home_v1: () => new Promise((resolve) => (release = () => resolve(cscaHome))) }),
     );
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("slot-news");
+    await screen.findByTestId("slot-dates");
     // веб: `{csca ? <div className="pt-home-slot">…</div> : null}` - обёртки без карточки нет, а с нею и 16 pt отступа
     expect(screen.queryByTestId("slot-csca")).toBeNull();
-    expect(screen.getAllByTestId(/^slot-/).map((node) => node.props.testID)).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-news"]);
+    expect(screen.getAllByTestId(/^slot-/).map((node) => node.props.testID)).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates"]);
     await act(async () => release?.());
     expect(await screen.findByTestId("csca-open")).toBeTruthy();
-    expect(screen.getAllByTestId(/^slot-/).map((node) => node.props.testID)).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-news", "slot-csca"]);
+    expect(screen.getAllByTestId(/^slot-/).map((node) => node.props.testID)).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-csca"]);
   });
 
   it("Китай: чтение CSCA не удалось - пустого блока нет, остальное на месте", async () => {
     const { transport } = fakeTransport(assistedHandlers("CN", { learning_track_home_v1: failure(null, 503) }));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("slot-news");
+    await screen.findByTestId("slot-dates");
     await waitFor(() => expect(screen.queryByTestId("slot-csca")).toBeNull());
     expect(screen.getByTestId("slot-dates")).toBeTruthy();
   });
 
-  it("«Мой список» и «Что нового»: строки и переходы", async () => {
+  it("«Мой список»: строки; блока «Что нового» на «Главной» нет - ту же ленту открывает колокольчик (Айвар 01.12.2026)", async () => {
     const { transport } = fakeTransport(assistedHandlers());
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByText("Университет 1")).toBeTruthy();
     expect(screen.getByText("Университет 2")).toBeTruthy();
-    const news = await screen.findByTestId(`news-${NOTIFICATION_ROW.notification_id}`);
-    expect(news.props.accessibilityLabel).toContain("Новое:"); // непрочитанное подписано словом
-    // время словом (событие 7.09 14:00, сегодня 8.09): «вчера, 14:00»; непрочитанное - с красной точкой
-    expect(within(news).getByText("вчера, 14:00")).toBeTruthy();
-    expect(screen.getByTestId(`news-unread-${NOTIFICATION_ROW.notification_id}`, { includeHiddenElements: true })).toBeTruthy();
-    await fireEvent.press(news);
-    expect(navigate).toHaveBeenCalledWith("/documents");
-    await fireEvent.press(screen.getByTestId("news-all"));
-    expect(navigate).toHaveBeenCalledWith("/messages/updates");
+    expect(screen.queryByTestId(`news-${NOTIFICATION_ROW.notification_id}`)).toBeNull();
+    expect(screen.queryByTestId("news-all")).toBeNull();
+    expect(screen.queryByTestId("slot-news")).toBeNull();
   });
 
-  it("нет дел: спокойное пустое состояние; нет вузов и новостей: пустые состояния", async () => {
+  it("нет дел: спокойное пустое состояние; нет вузов: пустое состояние", async () => {
     const { transport } = fakeTransport(
       assistedHandlers("MY", {
         student_portal_overview_v2: [OVERVIEW_ROW_EMPTY],
@@ -160,7 +156,6 @@ describe("Главная: assisted", () => {
     expect(await screen.findByText("Сейчас действий от вас не требуется")).toBeTruthy();
     expect(screen.getByText("Пока ничего не сохранено")).toBeTruthy();
     expect(screen.getByText("Вузы 0")).toBeTruthy();
-    expect(screen.getByText("Новых уведомлений нет")).toBeTruthy();
     expect(screen.getByText("Дат пока нет")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("favorites-open-catalog"));
     expect(navigate).toHaveBeenCalledWith("/universities");
@@ -291,7 +286,7 @@ describe("Главная: загрузка и ошибки", () => {
   });
 
   it("чужая форма ответа не показывается: общая строка, данные сервера не видны", async () => {
-    const { transport } = fakeTransport(assistedHandlers("MY", { student_portal_notifications_v2: [{ ...NOTIFICATION_ROW, secret: "внутреннее" }] }));
+    const { transport } = fakeTransport(assistedHandlers("MY", { student_university_favorites_v1: [{ secret: "внутреннее" }] }));
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByText("Не удалось загрузить. Потяните вниз, чтобы обновить.")).toBeTruthy();
     expect(screen.queryByText(/внутреннее/)).toBeNull();

@@ -1,22 +1,26 @@
-// Город: шапка с фото и текстом, факт со ссылкой «Источник», карточки вузов города.
-// Город без фото страницы не имеет (веб: 404).
+// Город: шапка с фото, «Интересный факт» со ссылкой «Источник», карточки вузов города.
+// Город без фото страницы не имеет (веб: 404). Новый вид (30.11.2026): шапка `PlaceHeader` (название 30), факт белой карточкой,
+// заголовок «Университеты» 19 жирным над карточками вузов. Абзаца-описания нет (01.12.2026), `page.summary` в модели остаётся.
 import { useLocalSearchParams } from "expo-router";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { useMemo } from "react";
 
 import { countryCodeFromSlug, localizedText } from "@web/lib/portal/university-index";
 
+import { HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
-import { useTheme } from "@/theme/ThemeProvider";
 import { Text } from "@/ui/Text";
 
 import { CatalogFrame } from "./CatalogFrame";
+import { ExternalLink } from "./ExternalLink";
 import { useFavoriteState } from "./FavoritesContext";
 import { tileItem } from "./lists";
+import { CARD_GAP } from "./look";
 import { cityPageModel, tileModel } from "./model";
 import { NearList } from "./NearList";
 import { NotFoundBlock } from "./NotFoundBlock";
 import { countryRoute, CreditedPhoto, geographyUrls, PathRow, usePhotoPixels } from "./parts";
+import { PlaceHeader } from "./PlaceHeader";
 import { geographyPhotoCredit } from "./photos";
 
 export function CityScreen() {
@@ -24,7 +28,6 @@ export function CityScreen() {
   const code = countryCodeFromSlug(String(params.code ?? ""));
   const cityKey = String(params.city ?? "");
   const { t, lang } = useLang();
-  const { tokens } = useTheme();
   const strings = t("universities");
   const favorites = useFavoriteState();
   const pixels = usePhotoPixels();
@@ -45,36 +48,30 @@ export function CityScreen() {
               ]}
               strings={strings}
             />
-            <View style={{ gap: 8 }}>
-              {/* Фото места - фон: его смысл несёт текст рядом, поэтому читалке оно не нужно (веб: `alt=""`). «©» в верхнем углу, как в вебе. */}
-              <CreditedPhoto urls={geographyUrls(page.city.photo, pixels)} height={180} label={page.name} strings={strings} credit={geographyPhotoCredit(page.city.photo)} placement="top" decorative />
-              <Text variant="title" accessibilityRole="header">
-                {page.name}
-              </Text>
-              <Text variant="secondary" tone="text2">
-                {page.counts}
-              </Text>
-              <Text variant="body">{page.summary}</Text>
-              <View style={{ gap: 4, padding: 12, borderRadius: tokens.radiusItem, backgroundColor: tokens.accentSoft }}>
-                <Text variant="caption" tone="accent" bold>
-                  {strings.cityFactLabel}
-                </Text>
-                <Text variant="secondary">{page.fact}</Text>
-                <Text variant="secondary" tone="accent" bold accessibilityRole="link" onPress={() => void Linking.openURL(page.city.fact.sourceUrl).catch(() => undefined)}>
-                  {strings.factSource}
-                </Text>
-              </View>
-            </View>
-            <Text variant="heading" accessibilityRole="header">
-              {strings.cityUniversitiesHeading}
-            </Text>
-            <NearList
-              gap={12}
-              listKey={`city:${cityKey}`}
-              items={page.universities.map((item, position) =>
-                tileItem({ id: item.id, tile: tileModel(index, item, { strings, lang, now, showPlace: false }), strings, favorites, position }),
-              )}
+            <PlaceHeader
+              // Фото места - фон: его смысл несёт текст рядом, поэтому читалке оно не нужно (веб: `alt=""`). «©» в верхнем углу, как в вебе.
+              photo={<CreditedPhoto urls={geographyUrls(page.city.photo, pixels)} height={180} label={page.name} strings={strings} credit={geographyPhotoCredit(page.city.photo)} placement="top" decorative />}
+              title={page.name}
+              counts={page.counts}
             />
+            <HubCard style={{ padding: 16, gap: 4 }} testID="city-fact">
+              <Text variant="caption" tone="text2" style={font.label}>
+                {strings.cityFactLabel}
+              </Text>
+              <Text variant="secondary">{page.fact}</Text>
+              <ExternalLink url={page.city.fact.sourceUrl} label={strings.factSource} testID="city-fact-source" />
+            </HubCard>
+            <View style={{ gap: 10 }}>
+              {/* Число вузов уже стоит под названием города: у заголовка его нет. */}
+              <SectionHeading title={strings.cityUniversitiesHeading} />
+              <NearList
+                gap={CARD_GAP}
+                listKey={`city:${cityKey}`}
+                items={page.universities.map((item, position) =>
+                  tileItem({ id: item.id, tile: tileModel(index, item, { strings, lang, now, showPlace: false }), strings, favorites, position }),
+                )}
+              />
+            </View>
           </View>
         );
       }}

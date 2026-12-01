@@ -8,6 +8,7 @@ import { sendWithRefresh, todayInBishkek, type ReceiptAttempt, type ReceiptRespo
 import { PaymentsScreen } from "@/features/payments/PaymentsScreen";
 import { OBLIGATION_ID, QR_ID, RECEIPT_FILE_ID, paymentCenterRow, paymentDueRow, paymentEntryRow } from "@/test-fixtures/rpc-rows";
 import { renderPortal, testApi } from "@/test-fixtures/render";
+import { lightTokens } from "@/theme/tokens.generated";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
@@ -27,6 +28,7 @@ const announceMock = AccessibilityInfo.announceForAccessibility as unknown as je
 const announceQueuedMock = AccessibilityInfo.announceForAccessibilityWithOptions as unknown as jest.Mock;
 /** Всё, что было сказано читалке: обычные объявления и поставленные в очередь (так объявляются отказы). */
 const spoken = () => [...announceMock.mock.calls, ...announceQueuedMock.mock.calls].map((call) => call[0] as string);
+const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 const ACK: ReceiptResponse = { status: 201, body: { receipt_id: "e5555555-5555-4555-8555-555555555555", status: "pending" } };
 const REJECTED_ID = "d4444444-4444-4444-8444-444444444445";
 const RECEIPT_SENT = "Чек отправлен на проверку. Оплата засчитается, когда куратор его примет.";
@@ -128,13 +130,13 @@ const paymentCenterCalls = (calls: { name: string }[]) => calls.filter((c) => c.
 const ENTRY_ID = (n: number) => `d4444444-4444-4444-8444-4444444444${String(n).padStart(2, "0")}`;
 
 describe("Оплата: страница как на сайте (#1452)", () => {
-  it("шапка «Платежи» с заметкой про Бишкек и кнопкой «Добавить платёж»; нет «Чеков без платежа»; читается одним RPC в режиме GET", async () => {
+  it("шапка «Платежи» с кнопкой «Добавить платёж», без заметки про Бишкек; нет «Чеков без платежа»; читается одним RPC в режиме GET", async () => {
     const { transport, calls } = center();
     await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
     expect(await screen.findByTestId("payment-0-title")).toHaveTextContent("Услуги EVO");
     expect(screen.getByTestId("title-payments")).toHaveTextContent("Оплата");
     expect(screen.getByText("Платежи")).toBeTruthy();
-    expect(screen.getByText("Сроки указаны по времени Бишкека.")).toBeTruthy();
+    expect(screen.queryByText("Сроки указаны по времени Бишкека.")).toBeNull();
     expect(screen.getByTestId("payments-add")).toHaveTextContent("Добавить платёж");
     expect(screen.queryByText("Чеки без платежа")).toBeNull();
     expect(screen.queryByText("Приложить чек без платежа")).toBeNull();
@@ -178,7 +180,8 @@ describe("Оплата: страница как на сайте (#1452)", () => 
     const family = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).fontFamily;
     for (const id of ["amount-toPay-0", "amount-paid-0", "amount-outstanding-0"]) expect({ id, family: await screen.findByTestId(id).then(() => family(id)) }).toEqual({ id, family: "JetBrainsMono-Bold" });
     expect(family("how-to-pay-amount-value")).toBe("JetBrainsMono-Bold");
-    expect(family("payment-0-entry-0-amount")).toBe("JetBrainsMono-Regular");
+    // сумма строки платежа - полужирным моноширинным (у JetBrains Mono это Medium), как сумма «Оплаты» во вкладке «Ещё»
+    expect(family("payment-0-entry-0-amount")).toBe("JetBrainsMono-Medium");
     // не сумма остаётся обычным шрифтом: банк и получатель
     expect(family("how-to-pay-bank-value")).toBe("GolosText-SemiBold");
   });
@@ -213,12 +216,15 @@ describe("Оплата: страница как на сайте (#1452)", () => 
     expect(screen.getByTestId("payment-0-bar-review").props.style.width).toBe("40%");
   });
 
-  it("одна таблица: у строки Дата, Сумма, Чек, Статус; чек на проверке - ссылка и «На проверке»; остаток без чека - «Нет чека» и «Приложить чек»", async () => {
+  it("строка платежа: дата и сумма, чип статуса, чек; подписей колонок на экране нет, читалка слышит их одной фразой; остаток без чека - «Нет чека» и «Приложить чек»", async () => {
     const { transport } = center();
     await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
     const row = await screen.findByTestId("payment-0-entry-0");
-    // подпись «Чек» скрыта от читалки (у кнопок ячейки свои имена с датой и суммой), но на экране она есть
-    for (const column of ["Дата", "Сумма", "Чек", "Статус"]) expect(within(row).getByText(column, { includeHiddenElements: true })).toBeTruthy();
+    // новый вид (01.12.2026): строка, а не таблица «подпись - значение»; слова колонок сайта остались только для читалки
+    for (const column of ["Дата", "Сумма", "Чек", "Статус"]) expect(within(row).queryByText(column, { includeHiddenElements: true })).toBeNull();
+    const info = screen.getByTestId("payment-0-entry-0-info");
+    expect(info.props.accessible).toBe(true);
+    expect(info.props.accessibilityLabel).toMatch(/^Дата 03\.11\.2026\. Сумма 40\D*\$\. Статус: На проверке$/u);
     expect(screen.getByTestId("payment-0-entry-0-date")).toHaveTextContent("03.11.2026");
     expect(screen.getByTestId("payment-0-entry-0-amount")).toHaveTextContent(/^40/);
     expect(screen.getByTestId("payment-0-entry-0-open")).toHaveTextContent("chek.jpg");
@@ -265,16 +271,17 @@ describe("Оплата: страница как на сайте (#1452)", () => 
     expect(opened[0]).toMatch(/chek\.jpg$/);
   });
 
-  it("запись без файла: ссылки на чек нет, в ячейке тире", async () => {
+  it("запись без файла и без действия: ни ссылки на чек, ни строки чека (тире таблицы больше нет)", async () => {
     const entry = paymentEntryRow({ file_kind: null, file_id: null, filename: null, kind: "refund", status: "accepted" });
     const { transport } = center({ dues: [paymentDueRow({ entries: [entry] })] });
     await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
     expect(await screen.findByTestId("payment-0-entry-0-status")).toHaveTextContent("Возврат");
     expect(screen.queryByTestId("payment-0-entry-0-open")).toBeNull();
-    expect(within(screen.getByTestId("payment-0-entry-0-receipt")).getByText("—", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("payment-0-entry-0-receipt")).toBeNull();
+    expect(within(screen.getByTestId("payment-0-entry-0")).queryByText("—", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("несколько услуг и валют: каждая под своим заголовком со своими суммами, между ними черта", async () => {
+  it("несколько услуг и валют: каждая своей карточкой, со своим заголовком и своими суммами", async () => {
     const kgs = paymentDueRow({ obligation_id: "a1111111-1111-4111-8111-111111111112", currency: "KGS", label: "Оплата по договору", category: "third_party_cost", amount_minor: 5000000, paid_minor: 0, outstanding_minor: 5000000, entries: [], next_action: null });
     const { transport } = center({ dues: [paymentDueRow(), kgs] });
     await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
@@ -283,6 +290,7 @@ describe("Оплата: страница как на сайте (#1452)", () => 
     expect(screen.getByTestId("payment-1-name")).toHaveTextContent("Оплата по договору");
     expect(screen.getByTestId("amount-toPay-1")).toHaveTextContent(/50\s?000.*сом/);
     expect(screen.getByTestId("payment-1-entry-0-status")).toHaveTextContent("Нет чека");
+    expect(within(screen.getByTestId("payment-1")).queryByTestId("payment-0-title")).toBeNull();
   });
 
   it("по-кыргызски: слова из общего словаря сайта", async () => {
@@ -470,7 +478,9 @@ describe("Оплата: «Добавить платёж» вместо «Чек�
     const [year, month, day] = todayInBishkek().split("-");
     expect(screen.getByTestId("payment-add-date").props.value).toBe(`${day}.${month}.${year}`);
     expect(screen.getByTestId("payment-add-pick")).toHaveTextContent("Приложить чек");
-    expect(screen.getByText("JPG, PNG или PDF, до 25 МБ. После сохранения чек уйдёт куратору на проверку.")).toBeTruthy();
+    // под выбором файла - только ограничение файла; пояснение «После сохранения чек уйдёт куратору на проверку» снято (01.12.2026)
+    expect(screen.getByTestId("payment-add-hint")).toHaveTextContent("JPG, PNG или PDF, до 25 МБ.");
+    expect(screen.queryByText(/После сохранения чек уйдёт куратору/u)).toBeNull();
     await fireEvent.press(button);
     expect(screen.queryByTestId("payment-add-form")).toBeNull();
     expect(screen.getByTestId("payments-add").props.accessibilityState).toMatchObject({ expanded: false });
@@ -569,11 +579,11 @@ describe("Оплата: «Добавить платёж» вместо «Чек�
 describe("Оплата: «Добавленные платежи» (чеки без платежа в графике)", () => {
   const loose = (n: number, over: Record<string, unknown> = {}) => paymentEntryRow({ entry_id: ENTRY_ID(n), amount_minor: 2500, ...over });
 
-  it("отдельная таблица под услугами: заголовок, пояснение, статус, причина, «Заменить» у отклонённого", async () => {
+  it("отдельная группа под услугами: заголовок без строки-пояснения, статус, причина, «Заменить» у отклонённого", async () => {
     const { transport } = center({ unassigned: [loose(71, { status: "rejected", reject_reason: "Размыто", on_date: "2026-11-10" }), loose(72, { on_date: "2026-11-12" })] });
     await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
     expect(await screen.findByText("Добавленные платежи")).toBeTruthy();
-    expect(screen.getByText("Куратор отнесёт их к нужному платежу.")).toBeTruthy();
+    expect(screen.queryByText("Куратор отнесёт их к нужному платежу.")).toBeNull();
     expect(screen.getByTestId("added-entry-0-date")).toHaveTextContent("10.11.2026");
     expect(screen.getByTestId("added-entry-0-status")).toHaveTextContent("Отклонён");
     expect(screen.getByTestId("added-entry-0-reason")).toHaveTextContent("Размыто");
@@ -1041,6 +1051,8 @@ describe("Оплата: «Как оплатить» как на сайте (#147
     expect(screen.getByText("до 01.12.2026")).toBeTruthy();
     expect(screen.getByTestId("how-to-pay-text")).toHaveTextContent("Счёт: 0000 0000");
     expect(screen.getByText("Сумма к оплате")).toBeTruthy();
+    // строки-пояснения под QR больше нет (владелец 01.12.2026): кнопка чека стоит в строке платежа
+    expect(screen.queryByText(/Приложите чек к платежу/u)).toBeNull();
   });
 
   it("«Скопировать»: телефон без пробелов, сумма числом; подтверждение «Скопировано»", async () => {
@@ -1229,5 +1241,70 @@ describe("Оплата: пусто, сбой, права", () => {
     const wrong = fakeTransport({ student_portal_payment_center_v1: { dues: [] } });
     await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(wrong.transport));
     expect(await screen.findByTestId("payments-error")).toBeTruthy();
+  });
+});
+
+describe("Оплата: новый вид (01.12.2026, как «Профиль» и «Учёба»)", () => {
+  it("крупный заголовок 30 pt; услуга - белая карточка без рамки со скруглением 20; название услуги ступенью ниже заголовка раздела", async () => {
+    const { transport } = center();
+    await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
+    const card = await screen.findByTestId("payment-0");
+    expect(flat(screen.getByTestId("title-payments"))).toMatchObject({ fontSize: 30, fontFamily: "GolosText-Bold" });
+    expect(flat(card)).toMatchObject({ backgroundColor: lightTokens.surface, borderRadius: 20 });
+    expect(flat(card).borderWidth).toBeUndefined();
+    expect(flat(screen.getByTestId("payment-0-title"))).toMatchObject({ fontSize: 17, fontFamily: "GolosText-Bold" });
+    expect(flat(screen.getByText("Платежи"))).toMatchObject({ fontSize: 19, fontFamily: "GolosText-Bold" });
+  });
+
+  it("сводка строками «подпись - сумма», полоса видом ProgressLine: 8 pt, зачтённое цветом текста, на проверке серым", async () => {
+    const { transport } = center();
+    await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
+    const bar = await screen.findByTestId("payment-0-bar");
+    expect(flat(bar)).toMatchObject({ height: 8, borderRadius: 4, backgroundColor: lightTokens.line });
+    expect(flat(screen.getByTestId("payment-0-bar-paid")).backgroundColor).toBe(lightTokens.text);
+    expect(flat(screen.getByTestId("payment-0-bar-review")).backgroundColor).toBe(lightTokens.text2);
+    // суммы сводки - не плитки в ряд, а строки: «К оплате» и сумма в одной строке, сумма на проверке под «Оплачено»
+    for (const key of ["toPay", "paid", "outstanding"]) expect(flat(screen.getByTestId(`amount-${key}-0`))).toMatchObject({ fontSize: 16, fontFamily: "JetBrainsMono-Bold" });
+    expect(flat(screen.getByTestId("amount-paid-aside-0")).textAlign).toBe("right");
+  });
+
+  it("состояния словом: «Принято» зелёным чипом, «Отклонён» и «просрочено» - красным словом на мягком красном; остальное серым", async () => {
+    const accepted = paymentEntryRow({ status: "accepted", kind: "payment", entry_id: ENTRY_ID(90), file_kind: "receipt" });
+    const rejected = paymentEntryRow({ status: "rejected", reject_reason: "Не видна сумма", entry_id: ENTRY_ID(91), on_date: "2026-11-04" });
+    const { transport } = center({ dues: [paymentDueRow({ overdue: true, derived_status: "overdue", entries: [accepted, rejected] })] });
+    await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
+    expect(await screen.findByTestId("payment-0-entry-0-status-tint")).toBeTruthy();
+    for (const id of ["payment-0-entry-1-status", "payment-0-entry-2-overdue"]) {
+      const chip = screen.getByTestId(id);
+      expect(flat(chip).backgroundColor).toBe(lightTokens.accentSoft);
+      expect(flat(within(chip).getByText(/Отклонён|просрочено/u)).color).toBe(lightTokens.error);
+    }
+    expect(flat(screen.getByTestId("payment-0-entry-2-status")).backgroundColor).toBe(lightTokens.bg);
+    expect(screen.getByTestId("payment-0-entry-2-status")).toHaveTextContent("Нет чека");
+  });
+
+  it("кнопки без красного: «Добавить платёж» белая на сером фоне, «Приложить чек» и файл чека серые на карточке, «Скопировать» серым кругом", async () => {
+    const { transport } = center({ details: withQr });
+    await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
+    await screen.findByTestId("payment-0-entry-1-slot-attach");
+    expect(flat(screen.getByTestId("payments-add"))).toMatchObject({ backgroundColor: lightTokens.surface, borderRadius: 14, minHeight: 44 });
+    expect(flat(screen.getByTestId("payment-0-entry-1-slot-attach"))).toMatchObject({ backgroundColor: lightTokens.bg, borderRadius: 14, minHeight: 44 });
+    expect(flat(screen.getByTestId("payment-0-entry-0-open"))).toMatchObject({ backgroundColor: lightTokens.bg, minHeight: 44 });
+    expect(flat(screen.getByTestId("how-to-pay-phone-copy"))).toMatchObject({ backgroundColor: lightTokens.bg, width: 44, height: 44 });
+  });
+
+  it("«Как оплатить»: просроченная сумма - красным словом; QR на белой плашке (белой и в тёмной теме)", async () => {
+    const { transport } = center({ details: withQr, dues: [paymentDueRow({ overdue: true, derived_status: "overdue", entries: [] })] });
+    await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
+    expect(flat(await screen.findByText("просрочено, срок был 01.12.2026")).color).toBe(lightTokens.error);
+    expect(flat(await screen.findByTestId("how-to-pay-qr-plate")).backgroundColor).toBe(lightTokens.photoPaper);
+  });
+
+  it("«Написать куратору» - строка-переход внизу страницы, и в пустом списке тоже", async () => {
+    const { transport } = center({ dues: [], unassigned: [] });
+    await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
+    const row = await screen.findByTestId("payments-write-evo");
+    expect(row.props.accessibilityRole).toBe("button");
+    expect(row).toHaveAccessibleName("Написать куратору");
   });
 });

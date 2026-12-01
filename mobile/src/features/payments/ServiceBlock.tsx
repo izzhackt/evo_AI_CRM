@@ -1,41 +1,56 @@
-// Одна услуга страницы «Оплата»: заголовок, суммы (К оплате, Оплачено, Осталось, Возвращено), полоса, «Следующий шаг» и таблица
-// платежей (веб: ServiceBlock в PaymentsView.tsx, #1452). Заголовок - категория («Услуги EVO»), а не сгенерированное «Получено в USD».
+// Одна услуга «Оплаты» (веб: ServiceBlock в PaymentsView.tsx, #1452), новый вид (01.12.2026): белая карточка без рамки. Сверху
+// название (категория «Услуги EVO», а не сгенерированное «Получено в USD») и имя транша, сводка «К оплате», «Оплачено» (с суммой
+// на проверке), «Осталось» и «Возвращено» строками «подпись - сумма», полоса оплаты и «Следующий шаг»; ниже строки платежей.
 import { View } from "react-native";
 import type { PaymentProofResult } from "@web/lib/portal/payment-proof";
 
 import type { AmountTile, ProgressBar, ServiceView } from "@/domain/payments-model";
+import { font, HubCard } from "@/features/hub/parts";
 import type { PaymentsIo } from "@/features/payments/io";
 import { PaymentTable, type AttachedProofs } from "@/features/payments/PaymentRow";
 import { useLang } from "@/i18n/LangProvider";
+import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Money } from "@/ui/Money";
+import { GrowX } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 
-function Tiles({ tiles, testIDPrefix, index }: { tiles: readonly AmountTile[]; testIDPrefix: string; index: number }) {
-  // Как на сайте на узком экране: три столбца, а при четвёртой сумме («Возвращено») два.
-  const basis = tiles.length > 3 ? "44%" : "28%";
+/** Название услуги в карточке: ступенью ниже заголовка раздела «Платежи» (19). */
+const SERVICE_TITLE = { fontFamily: sansFont("bold"), fontSize: 17, lineHeight: 22 } as const;
+
+/**
+ * Сводка услуги строками: подпись слева, сумма справа (моноширинным, решение владельца). Строка не делит ширину с соседними
+ * суммами, поэтому длинная сумма в сомах не рвётся; не помещается рядом с подписью - уходит строкой ниже.
+ */
+function Amounts({ tiles, index }: { tiles: readonly AmountTile[]; index: number }) {
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 12 }}>
+    <View style={{ gap: 8 }}>
       {tiles.map((tile) => (
-        <View key={tile.key} accessible style={{ flexBasis: basis, flexGrow: 1, minWidth: 96, gap: 2 }}>
-          <Text variant="caption" tone="text2">
+        <View key={tile.key} accessible style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", columnGap: 12, rowGap: 2 }}>
+          <Text variant="secondary" tone="text2" style={[font.sub, { paddingTop: 1 }]}>
             {tile.label}
           </Text>
-          <Money weight="bold" testID={`${testIDPrefix}-${tile.key}-${index}`}>
-            {tile.value}
-          </Money>
-          {tile.aside ? (
-            <Text variant="caption" tone="text2" testID={`${testIDPrefix}-${tile.key}-aside-${index}`}>
-              {tile.aside}
-            </Text>
-          ) : null}
+          <View style={{ flexShrink: 1, alignItems: "flex-end" }}>
+            <Money weight="bold" size={16} testID={`amount-${tile.key}-${index}`}>
+              {tile.value}
+            </Money>
+            {tile.aside ? (
+              <Text variant="caption" tone="text2" style={{ textAlign: "right" }} testID={`amount-${tile.key}-aside-${index}`}>
+                {tile.aside}
+              </Text>
+            ) : null}
+          </View>
         </View>
       ))}
     </View>
   );
 }
 
-/** Полоса «оплачено из»: зачтённое сплошным цветом, чеки на проверке бледнее следом (веб: `.pt-pay-bar`). Для читалки - одна подпись. */
+/**
+ * Полоса «оплачено из» видом `ProgressLine` «Учёбы» (8 pt, радиус 4, заливка цветом текста): зачтённое сплошным, чеки на проверке
+ * серым следом (веб: `.pt-pay-bar`). Заполненная часть один раз вырастает слева направо (`GrowX`, при «Уменьшить движение» стоит
+ * сразу). Для читалки - одна подпись и целые проценты.
+ */
 function Bar({ bar, testID }: { bar: ProgressBar; testID: string }) {
   const { tokens } = useTheme();
   return (
@@ -45,10 +60,12 @@ function Bar({ bar, testID }: { bar: ProgressBar; testID: string }) {
       accessibilityLabel={bar.label}
       accessibilityValue={{ min: 0, max: 100, now: bar.valueNow }}
       testID={testID}
-      style={{ flexDirection: "row", height: 6, overflow: "hidden", borderRadius: tokens.radiusChip, backgroundColor: tokens.bg }}
+      style={{ height: 8, overflow: "hidden", borderRadius: 4, backgroundColor: tokens.line }}
     >
-      <View testID={`${testID}-paid`} style={{ width: `${bar.paidPct}%`, height: "100%", backgroundColor: tokens.ok }} />
-      {bar.reviewPct > 0 ? <View testID={`${testID}-review`} style={{ width: `${bar.reviewPct}%`, height: "100%", backgroundColor: tokens.ok, opacity: 0.45 }} /> : null}
+      <GrowX style={{ flex: 1, flexDirection: "row" }} delay={0}>
+        <View testID={`${testID}-paid`} style={{ width: `${bar.paidPct}%`, height: 8, backgroundColor: tokens.text }} />
+        {bar.reviewPct > 0 ? <View testID={`${testID}-review`} style={{ width: `${bar.reviewPct}%`, height: 8, backgroundColor: tokens.text2 }} /> : null}
+      </GrowX>
     </View>
   );
 }
@@ -67,31 +84,32 @@ export function ServiceBlock({
   onAttached: (lineKey: string, result: PaymentProofResult | null) => void;
 }) {
   const { t } = useLang();
-  const { tokens } = useTheme();
   const strings = t("admission");
   return (
-    <View testID={`payment-${index}`} style={{ gap: 12, paddingTop: index === 0 ? 0 : 16, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.line }}>
-      <View style={{ gap: 2 }}>
-        <Text variant="secondary" bold accessibilityRole="header" testID={`payment-${index}-title`}>
-          {view.title}
-        </Text>
-        {view.sharedName ? (
-          <Text variant="caption" tone="text2" testID={`payment-${index}-name`}>
-            {view.sharedName}
+    <HubCard testID={`payment-${index}`} style={{ overflow: "hidden" }}>
+      <View style={{ padding: 16, gap: 14 }}>
+        <View style={{ gap: 2 }}>
+          <Text variant="heading" accessibilityRole="header" style={SERVICE_TITLE} testID={`payment-${index}-title`}>
+            {view.title}
           </Text>
-        ) : null}
+          {view.sharedName ? (
+            <Text variant="secondary" tone="text2" style={font.sub} testID={`payment-${index}-name`}>
+              {view.sharedName}
+            </Text>
+          ) : null}
+        </View>
+        <Amounts tiles={view.tiles} index={index} />
+        {view.bar ? <Bar bar={view.bar} testID={`payment-${index}-bar`} /> : null}
+        {view.nextActions.map((action) => (
+          <Text key={action} variant="secondary" testID={`payment-${index}-next`}>
+            <Text variant="secondary" bold>
+              {strings.nextStepLabel}
+            </Text>{" "}
+            {action}
+          </Text>
+        ))}
       </View>
-      <Tiles tiles={view.tiles} testIDPrefix="amount" index={index} />
-      {view.bar ? <Bar bar={view.bar} testID={`payment-${index}-bar`} /> : null}
-      {view.nextActions.map((action) => (
-        <Text key={action} variant="secondary" testID={`payment-${index}-next`}>
-          <Text variant="secondary" bold>
-            {strings.nextStepLabel}
-          </Text>{" "}
-          {action}
-        </Text>
-      ))}
-      {view.lines.length > 0 ? <PaymentTable lines={view.lines} io={io} attached={attached} onAttached={onAttached} testIDPrefix={`payment-${index}`} /> : null}
-    </View>
+      {view.lines.length > 0 ? <PaymentTable lines={view.lines} dividedFirst io={io} attached={attached} onAttached={onAttached} testIDPrefix={`payment-${index}`} /> : null}
+    </HubCard>
   );
 }

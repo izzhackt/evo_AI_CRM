@@ -8,6 +8,7 @@
 // она сама встаёт на текущую ячейку, а кнопка «Все задания» раскрывает полную сетку. Выбор ячейки в сетке сворачивает её обратно.
 // Короткие тесты (диагностика) остаются сеткой без кнопки. Часы идут и перерисовывают экран каждые полсекунды, а навигатор от
 // них не меняется: он и его ячейки обёрнуты в `memo`, а вызывающий отдаёт ему устойчивые свойства.
+// Новый вид (30.11.2026): навигатор стоит в карточке «Отвечено» (`TestScreen`), ячейки со скруглением 12, как плитки значков.
 import { ChevronDown, ChevronUp, Flag } from "lucide-react-native";
 import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
@@ -23,6 +24,8 @@ import { Text } from "@/ui/Text";
 
 /** Ячейка на экране 44 pt; зона нажатия на 2 pt шире со всех сторон (48 pt, как советует Android), между зонами остаётся 4 pt. */
 const CELL = MIN_TARGET;
+/** Скругление ячейки: как у плиток значков нового вида (40-44 pt, радиус 12). */
+const CELL_RADIUS = 12;
 const HIT_SLOP = 2;
 const GAP = 8;
 /** Сколько рядов сетки показываются сразу, дальше лента и кнопка «Все задания». */
@@ -30,8 +33,8 @@ export const GRID_ROWS_SHOWN = 2;
 /** Поля вокруг ленты: кольцо текущей ячейки (4 pt) и значок флажка на углу (6 pt) не должны обрезаться краем прокрутки. */
 const STRIP_PAD_X = 6;
 const STRIP_PAD_Y = 8;
-/** Поля экрана по бокам (`StackPage`): до первого замера ширину рамки оценивает окно за вычетом их. */
-const SCREEN_PAD = 16;
+/** Поля по бокам: экрана (`StackPage`, 16) и карточки «Отвечено» (16). До первого замера ширину рамки оценивает окно за вычетом их. */
+const SCREEN_PAD = 32;
 
 /** Подпись ячейки для читалки: «Задание 5, отвечено, вернуться позже» (веб: `parts.join(", ")`). */
 export function navCellLabel(index: number, answered: boolean, flagged: boolean, strings: PortalStrings<"csca">): string {
@@ -71,7 +74,7 @@ const NavCell = memo(function NavCell({ n, label, answered, flagged, current, di
         height: CELL,
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: tokens.radiusControl,
+        borderRadius: CELL_RADIUS,
         borderWidth: 1,
         borderColor: answered ? tokens.text : tokens.controlEdge,
         backgroundColor: answered ? tokens.text : tokens.surface,
@@ -103,7 +106,7 @@ function Legend() {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 18, rowGap: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.text }} />
+        <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: tokens.text }} />
         <Text variant="caption" tone="text2">
           {c.legendAnswered}
         </Text>

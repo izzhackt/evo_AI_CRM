@@ -154,6 +154,13 @@ describe("Университеты", () => {
     expect(await screen.findByTestId("city-penang")).toBeTruthy();
   });
 
+  it("страна: «Другие вузы страны» - один заголовок, без пояснения под ним", async () => {
+    mockParams.current = { code: "my" };
+    await renderPortal(<CountryScreen />, testApi(transport().transport));
+    expect(await screen.findByText("Другие вузы страны")).toBeTruthy();
+    expect(screen.queryByText("Для этих вузов карточка города пока не готова.")).toBeNull();
+  });
+
   it("каждая карточка страны, города и вуза нажимается целиком одним элементом-кнопкой", async () => {
     mockParams.current = { code: "my" };
     const { transport: t } = transport();
@@ -265,6 +272,14 @@ describe("Страница вуза", () => {
     await renderPortal(<UniversityScreen />, testApi(approved.transport, { tier: "approved" }));
     await screen.findAllByText("Программы вуза");
     expect(screen.queryByTestId("university-write-evo")).toBeNull();
+  });
+
+  it("под названием вуза нет пояснения", async () => {
+    mockParams.current = { id: uuidN(1) };
+    const t = fakeTransport({ student_university_detail_v1: detail(), student_university_favorites_v1: [] });
+    await renderPortal(<UniversityScreen />, testApi(t.transport));
+    expect(await screen.findByText("Университет Зета")).toBeTruthy();
+    expect(screen.queryByText("Программы, условия поступления и даты наборов.")).toBeNull();
   });
 
   it("без опубликованной стоимости блока нет", async () => {

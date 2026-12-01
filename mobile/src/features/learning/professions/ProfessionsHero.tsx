@@ -2,83 +2,93 @@
 // вместо карточки теста интересов; тест остаётся в «Тестах», а Эви не отвечает (нет ключа на сервере) или студент отозвал согласие -
 // прежняя карточка теста. Вкладки «Каталог | Подбор с Эви» из веба в приложении не нужны: Эви открывается отдельным экраном со стрелкой
 // «назад» (нативная навигация), поэтому здесь только сам блок.
+// Новый вид (01.12.2026): белая карточка без рамки, подпись над заголовком серым (не красным капителью), заголовок 19 жирным, одна
+// красная кнопка; «Пройти заново» - вторая кнопка с линией. Строки «Несколько вопросов — и три профессии из каталога» у Эви нет
+// (правило владельца 01.12.2026: на экране заголовки, данные и кнопки); ключ `evi.heroMeta` в словаре веба остаётся.
+import { Compass, RotateCcw } from "lucide-react-native";
 import { View } from "react-native";
 
 import { formatPortalString } from "@web/lib/portal/i18n";
 
+import { PrimaryButton, SecondaryButton } from "@/features/hub/controls";
+import { HubCard, IconTile, ProgressLine, font } from "@/features/hub/parts";
 import { EviRobot } from "@/features/learning/evi/EviRobot";
 import { testHeroView, type InterestTestState } from "@/features/learning/professions/model";
 import type { PortalStrings } from "@/i18n";
-import { useTheme } from "@/theme/ThemeProvider";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
 type Strings = PortalStrings<"professions">;
 
-/** «Тест интересов» / «Подбор с Эви» над названием блока: подпись капителью, цвет акцента, как `.pt-prof-hero-kicker`. */
+/** Подпись над заголовком («Подбор с Эви», «Тест интересов»): серым, 13 полужирным, как «План до экзамена» у CSCA. */
 function Kicker({ children }: { children: string }) {
   return (
-    <Text variant="caption" tone="accent" bold style={{ textTransform: "uppercase", letterSpacing: 1.04 }}>
+    <Text variant="caption" tone="text2" style={font.label}>
       {children}
     </Text>
   );
 }
 
-/** «Не знаешь, кем стать?», неподвижный робот и одна кнопка в Эви. */
+function HeroTitle({ children }: { children: string }) {
+  return (
+    <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
+      {children}
+    </Text>
+  );
+}
+
+/** «Подбор с Эви», «Не знаешь, кем стать?», неподвижный робот и одна кнопка в Эви. */
 export function EviHero({ strings, onOpen }: Readonly<{ strings: Strings; onOpen: () => void }>) {
   return (
-    <Card>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+    <HubCard testID="evi-hero" style={{ padding: 16, gap: 14 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <EviRobot face="happy" settled still size={56} testID="evi-hero-robot" />
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <Kicker>{strings["tab.evi"]}</Kicker>
-          <Text variant="heading" bold accessibilityRole="header">
-            {strings.testTitle}
-          </Text>
-          <Text variant="secondary" tone="text2">
-            {strings["evi.heroMeta"]}
-          </Text>
+          <HeroTitle>{strings.testTitle}</HeroTitle>
         </View>
       </View>
-      <Button label={strings["evi.heroAction"]} onPress={onOpen} testID="professions-evi-open" />
-    </Card>
+      <PrimaryButton label={strings["evi.heroAction"]} onPress={onOpen} testID="professions-evi-open" />
+    </HubCard>
   );
 }
 
 /** Тот же вопрос, что у Эви, и тест интересов: сколько утверждений, прогресс начатого или «Тест пройден», одно действие по состоянию. */
 export function TestHero({ strings, state, onOpen }: Readonly<{ strings: Strings; state: InterestTestState | null; onOpen: () => void }>) {
-  const { tokens } = useTheme();
   const view = testHeroView(state);
   const label = view.action === "continue" ? strings.testContinue : view.action === "retake" ? strings.testRetake : strings.testStart;
+  const count = view.answered === null ? null : formatPortalString(strings.testProgress, { answered: String(view.answered), total: String(view.total) });
+  const word = view.draft ? strings.testDraft : strings.testDone;
   return (
-    <Card>
-      <View style={{ gap: 4 }}>
-        <Kicker>{strings.testKicker}</Kicker>
-        <Text variant="heading" bold accessibilityRole="header">
-          {strings.testTitle}
-        </Text>
-        <Text variant="secondary" tone="text2">
-          {formatPortalString(strings.testMeta, { count: String(view.total) })}
-        </Text>
+    <HubCard testID="test-hero" style={{ padding: 16, gap: 14 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <IconTile icon={Compass} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Kicker>{strings.testKicker}</Kicker>
+          <HeroTitle>{strings.testTitle}</HeroTitle>
+          <Text variant="secondary" tone="text2" style={font.sub}>
+            {formatPortalString(strings.testMeta, { count: String(view.total) })}
+          </Text>
+        </View>
       </View>
-      {view.answered !== null ? (
+      {view.answered !== null && count !== null ? (
         <View style={{ gap: 8 }} testID="test-hero-progress">
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-            <Text variant="caption" tone="text2">
-              {view.draft ? strings.testDraft : strings.testDone}
+          {/* Состояние словом (пройденный - зелёным, как строки тестов на «Учёбе») и «12 из 92»; при узком экране число уходит строкой ниже. */}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 12 }}>
+            <Text variant="secondary" tone={view.draft ? "text2" : "ok"} style={font.sub}>
+              {word}
             </Text>
-            <Text variant="caption" bold testID="test-hero-count">
-              {formatPortalString(strings.testProgress, { answered: String(view.answered), total: String(view.total) })}
+            <Text variant="secondary" style={[font.label, { fontVariant: ["tabular-nums"] }]} testID="test-hero-count">
+              {count}
             </Text>
           </View>
-          {/* Полоса - украшение (числа выше уже сказаны словами), как `<progress aria-hidden>` веба. */}
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: tokens.line }}>
-            <View testID="test-hero-bar" style={{ height: 4, width: `${Math.round(Math.min(1, view.answered / view.total) * 100)}%`, backgroundColor: tokens.accent }} />
-          </View>
+          <ProgressLine done={view.answered} total={view.total} label={`${word}: ${count}`} testID="test-hero-bar" />
         </View>
       ) : null}
-      <Button variant={view.action === "retake" ? "ghost" : "primary"} label={label} onPress={onOpen} testID="professions-test-open" />
-    </Card>
+      {view.action === "retake" ? (
+        <SecondaryButton label={label} icon={RotateCcw} onPress={onOpen} testID="professions-test-open" />
+      ) : (
+        <PrimaryButton label={label} onPress={onOpen} testID="professions-test-open" />
+      )}
+    </HubCard>
   );
 }

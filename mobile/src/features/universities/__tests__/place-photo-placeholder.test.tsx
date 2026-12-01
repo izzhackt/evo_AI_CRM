@@ -81,10 +81,12 @@ describe("RemotePhoto: заглушка фото места и фото вуза
     expect(plaque("photo").props.accessibilityLabel).toBeUndefined();
   });
 
-  it("фото вуза (не decorative): надписи про кампус остаются, как у веба", async () => {
+  it("фото вуза нет (файла в бакете нет): блока нет вовсе - ни надписи, ни значка перечёркнутой картинки, ни пустой плашки (P3-3, дизайн-проверка #1634)", async () => {
     await photo({ urls: null });
-    expect(within(plaque("photo")).getByText("Проверенное фото кампуса пока не добавлено")).toBeTruthy();
-    expect(plaque("photo").props.accessibilityLabel).toBe("Проверенное фото кампуса пока не добавлено");
+    expect(screen.queryByText("Проверенное фото кампуса пока не добавлено", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("photo-placeholder", { includeHiddenElements: true })).toBeNull();
+    // под оболочкой теста ничего не нарисовано вовсе: ни значка (svg), ни пустого блока
+    expect(screen.toJSON()).toMatchObject({ type: "RNCSafeAreaProvider", children: [] });
   });
 
   it("фото вуза (не decorative), загрузка не удалась: «Не удалось загрузить фото кампуса»", async () => {

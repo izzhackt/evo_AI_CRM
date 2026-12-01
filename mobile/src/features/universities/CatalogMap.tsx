@@ -13,6 +13,7 @@ import { Minus, Plus } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, BackHandler, Platform, Pressable, View, useWindowDimensions, type AccessibilityActionEvent, type AccessibilityActionInfo, type HostInstance, type NativeSyntheticEvent } from "react-native";
 
+import { CARD_RADIUS, font } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { useFocusEffect } from "@/lib/focus";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -134,7 +135,12 @@ export function CatalogMap({ pins, onOpen, onFail }: { pins: MapPins; onOpen: (i
   };
 
   return (
-    <View style={{ height: MAP_HEIGHT, borderRadius: tokens.radiusCard, overflow: "hidden", borderWidth: 1, borderColor: tokens.line }} accessibilityLabel={strings.mapAria} testID="catalog-map">
+    // Рамка карты - как карточка нового вида (радиус 20, без линии, мягкая тень только в светлой теме).
+    <View
+      style={{ height: MAP_HEIGHT, borderRadius: CARD_RADIUS, overflow: "hidden", backgroundColor: tokens.surface, boxShadow: scheme === "dark" ? undefined : tokens.shadowCard }}
+      accessibilityLabel={strings.mapAria}
+      testID="catalog-map"
+    >
       {/* Нативный вид карты читалке не нужен: она идёт по кнопкам вузов ниже. */}
       <View style={{ flex: 1 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <MapView
@@ -202,13 +208,13 @@ export function CatalogMap({ pins, onOpen, onFail }: { pins: MapPins; onOpen: (i
       {/* Карточка идёт в дереве сразу за кнопками вузов (до кнопок масштаба): читалке Android она следующая после выбранного вуза. */}
       {pin ? (
         <View
-          style={{ position: "absolute", zIndex: 10, elevation: 10, left: 8, right: 8, bottom: 8, padding: 12, gap: 8, borderRadius: tokens.radiusItem, backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.line }}
+          style={{ position: "absolute", zIndex: 10, elevation: 10, left: 8, right: 8, bottom: 8, padding: 12, gap: 10, borderRadius: 16, backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.line }}
           onAccessibilityEscape={closeCard}
           testID="map-card"
         >
           {/* Одним элементом для читалки: сюда переходит её фокус после выбора вуза (название и место читаются вместе). */}
           <View ref={cardHead} accessible accessibilityLabel={`${pin.name}. ${pin.place}`} testID="map-card-head">
-            <Text variant="body" bold>
+            <Text variant="body" style={font.rowTitle}>
               {pin.name}
             </Text>
             <Text variant="secondary" tone="text2">
@@ -216,15 +222,15 @@ export function CatalogMap({ pins, onOpen, onFail }: { pins: MapPins; onOpen: (i
             </Text>
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button label={strings.mapOpenCard} onPress={() => onOpen(pin.id)} testID="map-open" style={{ flex: 1 }} />
-            <Button variant="ghost" label={strings.mapCloseCard} onPress={closeCard} testID="map-close" />
+            <Button label={strings.mapOpenCard} onPress={() => onOpen(pin.id)} testID="map-open" style={{ flex: 1, borderRadius: 12 }} />
+            <Button variant="ghost" label={strings.mapCloseCard} onPress={closeCard} testID="map-close" style={{ borderRadius: 12 }} />
           </View>
         </View>
       ) : null}
 
       {loaded ? (
         <View
-          style={{ position: "absolute", top: 8, right: 8, borderRadius: tokens.radiusItem, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.surface, overflow: "hidden" }}
+          style={{ position: "absolute", top: 8, right: 8, borderRadius: 12, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.surface, overflow: "hidden" }}
           testID="map-zoom"
         >
           <Pressable accessibilityRole="button" accessibilityLabel={m("uni.mapZoomIn")} onPress={() => void zoomBy(ZOOM_STEP)} testID="map-zoom-in" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}>

@@ -48,19 +48,22 @@ const due = (count = 6, change: (raw: Record<string, any>) => void = () => undef
   return raw;
 };
 
-describe("«Ошибки»: вводная и пустое состояние", () => {
-  it("вводная об интервалах 1, 3, 7 и 14 дней стоит над заданиями", async () => {
+/** Вводная сайта об интервалах: на экране её нет (замечание владельца 01.12.2026: заголовки, данные и кнопки). */
+const REVIEW_LEAD = /Задания, где вы ошиблись, возвращаются через/;
+
+describe("«Ошибки»: без вводной, пустое состояние", () => {
+  it("над заданиями счётчик и интервал, вводной об интервалах 1, 3, 7 и 14 дней нет", async () => {
     await openReview({ learning_review_v2: due() });
-    // Вводная стоит и пока данные грузятся, поэтому ждём то, что приходит с данными, а не вводную.
     expect(await screen.findByTestId("review-progress")).toHaveTextContent("Повторено 0 из 6 · Интервал 1 из 4", { exact: false });
-    expect(screen.getByTestId("review-lead")).toHaveTextContent("Задания, где вы ошиблись, возвращаются через 1, 3, 7 и 14 дней.", { exact: false });
+    expect(screen.queryByText(REVIEW_LEAD)).toBeNull();
+    expect(screen.queryByTestId("review-lead")).toBeNull();
   });
 
   it("нечего повторять, но в банке есть задания: дата следующего повторения и «К темам» ведёт к занятиям", async () => {
     await openReview({ learning_review_v2: due(0, (raw) => { raw.nextDueOn = "2026-10-17"; raw.activeCount = 6; }) });
     expect(await screen.findByText("На сегодня повторять нечего")).toBeTruthy();
     expect(screen.getByText("Следующее повторение 17 октября. В банке заданий: 6.")).toBeTruthy();
-    expect(screen.getByTestId("review-lead")).toBeTruthy();
+    expect(screen.queryByText(REVIEW_LEAD)).toBeNull();
     await fireEvent.press(screen.getByTestId("review-to-topics"));
     expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
   });
@@ -71,10 +74,10 @@ describe("«Ошибки»: вводная и пустое состояние", 
     expect(screen.queryByText("Сегодня повторять нечего")).toBeNull();
   });
 
-  it("сбой чтения: плашка с повтором, вводная на месте", async () => {
+  it("сбой чтения: плашка с повтором, без вводной", async () => {
     await openReview({ learning_review_v2: failure("XX000", 500) });
     expect(await screen.findByTestId("review-load-error")).toBeTruthy();
-    expect(screen.getByTestId("review-lead")).toBeTruthy();
+    expect(screen.queryByText(REVIEW_LEAD)).toBeNull();
   });
 });
 
@@ -196,18 +199,33 @@ async function openProgress(handlers: Record<string, unknown>) {
   await renderPortal(<CscaProgressScreen />, testApi(transport));
 }
 
+/** Поясняющие строки сайта: на «Прогрессе» их нет (замечание владельца 01.12.2026: заголовки, данные и кнопки). */
+const PROGRESS_LEAD = "Темы считаются по вашим ответам, тесты по нашим заданиям.";
+
 describe("«Прогресс»", () => {
   const full = { learning_track_progress_v1: fx("csca_progress"), learning_track_home_v1: fx("csca_home_after") };
 
-  it("охват с полосой, серия, темп с полосой и меткой ориентира, банк ошибок", async () => {
+  it("охват с полосой, серия, темп с полосой и меткой ориентира, банк ошибок; без вводной и пояснения о днях", async () => {
     await openProgress(full);
     expect(await screen.findByTestId("progress-coverage")).toHaveTextContent("Темы с пройденным уроком: 1 из 28");
     expect(screen.getByTestId("progress-coverage-meter", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId("progress-streak")).toHaveTextContent("Сейчас: 1");
-    expect(screen.getByText(/Лучшая серия: 1\. День засчитывается/)).toBeTruthy();
+    expect(screen.getByText("Лучшая серия: 1")).toBeTruthy();
+    expect(screen.queryByText(/День засчитывается/)).toBeNull();
+    expect(screen.queryByText(PROGRESS_LEAD)).toBeNull();
     expect(screen.getByTestId("progress-pace")).toHaveTextContent("В среднем 52 с на задание. Ориентир экзамена 75 с.");
     expect(screen.getByTestId("progress-pace-meter", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId("progress-bank")).toHaveTextContent("Сегодня: 0. Всего в банке: 6. Выучено: 0.");
+  });
+
+  it("охват: число не остаётся одно на второй строке - внутри «1 из 28» неразрывные пробелы (P3-4, дизайн-проверка #1634), на обоих языках", async () => {
+    await openProgress(full);
+    // точная строка узла, а не «похожий» текст: обычные пробелы в хвосте дали бы строку «1 из / 28»
+    expect((await screen.findByTestId("progress-coverage")).props.children).toBe("Темы с пройденным уроком: 1\u00a0из\u00a028");
+    await screen.unmount();
+    const { transport } = fakeTransport(full);
+    await renderPortal(<CscaProgressScreen />, testApi(transport), "ky");
+    expect((await screen.findByTestId("progress-coverage")).props.children).toBe("Сабагы өтүлгөн темалар: 28\u00a0ичинен\u00a01");
   });
 
   it("ссылка «Повторить ошибки» только когда есть что повторять", async () => {
@@ -232,9 +250,10 @@ describe("«Прогресс»", () => {
     expect(screen.queryByTestId("progress-pace-meter", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("темы по модулям программы в порядке программы, у каждого модуля полоса по клетке на тему", async () => {
+  it("темы по модулям программы в порядке программы, у каждого модуля полоса по клетке на тему; пояснения, как считается тема, нет", async () => {
     await openProgress(full);
     const second = within(await screen.findByTestId("progress-section-2"));
+    expect(screen.queryByText(/Состояние темы считается/)).toBeNull();
     expect(second.getByText("Модуль 2")).toBeTruthy();
     expect(second.getByText("Функции")).toBeTruthy();
     expect(second.getAllByTestId(/^strip-/, { includeHiddenElements: true })).toHaveLength(11);
@@ -288,9 +307,9 @@ describe("«Прогресс»", () => {
     expect(section.getByText("m2-exp-log")).toBeTruthy();
   });
 
-  it("сбой чтения прогресса: плашка с повтором, вводная на месте", async () => {
+  it("сбой чтения прогресса: плашка с повтором, без вводной", async () => {
     await openProgress({ learning_track_progress_v1: failure("XX000", 500), learning_track_home_v1: fx("csca_home_after") });
     expect(await screen.findByTestId("progress-load-error")).toBeTruthy();
-    expect(screen.getByText("Темы считаются по вашим ответам, тесты по нашим заданиям.")).toBeTruthy();
+    expect(screen.queryByText(PROGRESS_LEAD)).toBeNull();
   });
 });

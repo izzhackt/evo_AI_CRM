@@ -3,7 +3,7 @@
 // документа в сообщении команды), поэтому и здесь студент шлёт только текст. Как у веба (PORT-6a): лента названа для читалки
 // (`threadAria`), новое входящее объявляется («Новое сообщение от …»), под полем ввода «Отправляем…» и «Сообщение отправлено.»,
 // сбой обновления говорит «Не удалось обновить переписку.» с «Повторить».
-// Новый вид (30.11.2026): шапка - белая полоса со стрелкой, аватаром и подписью; лента на обоях с узором EVO (`ChatWallpaper`);
+// Новый вид (30.11.2026): шапка - белая полоса со стрелкой, аватаром и названием беседы, без подписи под ним; лента на обоях с узором EVO (`ChatWallpaper`);
 // пузыри, разделитель дня и карточка документа - `ChatThreadParts`; поле ввода с эмодзи - `ChatComposer`.
 import { ChevronLeft, MessagesSquare } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -137,14 +137,9 @@ export function ChatScreen() {
           <ChevronLeft size={28} strokeWidth={2} color={tokens.text} />
         </Pressable>
         <ChatAvatar kind="team" size={42} />
-        <View style={{ flex: 1, marginLeft: 2 }}>
-          <Text variant="body" accessibilityRole="header" numberOfLines={1} style={{ fontFamily: sansFont("bold"), fontSize: 17, lineHeight: 22 }}>
-            {strings.chatTitle}
-          </Text>
-          <Text variant="caption" tone="text2" numberOfLines={1}>
-            {strings.chatSubline}
-          </Text>
-        </View>
+        <Text variant="body" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, marginLeft: 2, fontFamily: sansFont("bold"), fontSize: 17, lineHeight: 22 }}>
+          {strings.chatTitle}
+        </Text>
       </View>
 
       {thread.awaitState === "awaiting_student" ? (

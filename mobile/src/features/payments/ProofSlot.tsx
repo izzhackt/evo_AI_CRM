@@ -13,6 +13,7 @@ import { usePortalApi } from "@/api/PortalApi";
 import { useInvalidatePaymentCenter } from "@/api/queries";
 import { SourceSheet } from "@/features/documents/SourceSheet";
 import type { PaymentsIo } from "@/features/payments/io";
+import { CONTROL_RADIUS } from "@/features/payments/parts";
 import { PickedFileChip } from "@/features/payments/PickedFileChip";
 import { ProofUploadController } from "@/features/payments/proof-upload";
 import { SlotButton } from "@/features/payments/SlotButton";
@@ -72,9 +73,10 @@ export function ProofSlot({
   }
 
   return (
-    <View style={{ gap: 6, flexShrink: 1 }} testID={testID}>
+    <View style={{ gap: 6, flexShrink: 1, maxWidth: "100%" }} testID={testID}>
       {pick.file ? (
-        <View style={{ gap: 8 }}>
+        // Как у чека к остатку: файл и «Сохранить» рядом, а на узком экране кнопка строкой ниже.
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <PickedFileChip
             name={pick.file.name}
             onClear={() => {
@@ -84,12 +86,10 @@ export function ProofSlot({
             disabled={busy}
             testID={`${testID}-file`}
           />
-          <View style={{ flexDirection: "row" }}>
-            <Button label={busy ? strings.receiptSaving : strings.receiptSave} busy={busy} onPress={() => controller.submit(paymentEventId, pick.file)} testID={`${testID}-save`} />
-          </View>
+          <Button label={busy ? strings.receiptSaving : strings.receiptSave} busy={busy} onPress={() => controller.submit(paymentEventId, pick.file)} testID={`${testID}-save`} style={{ borderRadius: CONTROL_RADIUS }} />
         </View>
       ) : (
-        <SlotButton look="dashed" label={strings.receiptAttach} accessibilityLabel={`${strings.receiptAttach}: ${context}`} onPress={pick.openSheet} disabled={busy} testID={`${testID}-attach`} />
+        <SlotButton look="attach" label={strings.receiptAttach} accessibilityLabel={`${strings.receiptAttach}: ${context}`} onPress={pick.openSheet} disabled={busy} testID={`${testID}-attach`} />
       )}
       {busy ? (
         <Text variant="caption" tone="text2" accessibilityLiveRegion="polite">

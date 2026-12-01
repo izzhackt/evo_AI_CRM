@@ -15,6 +15,7 @@ import type { RpcTransport, RpcTransportResult } from "@/lib/rpc";
 import { TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
+import { lightTokens } from "@/theme/tokens.generated";
 
 const mockNav = { setOptions: jest.fn(), dispatch: jest.fn() };
 jest.mock("expo-router", () => ({
@@ -67,12 +68,12 @@ async function openRunning(left = 240, extra: Record<string, unknown> = {}, lang
 }
 
 describe("вступление: правила по виду теста", () => {
-  async function intro(formKey: "diagnostic" | "mock") {
+  async function intro(formKey: "diagnostic" | "mock", part = "test-rules") {
     const home = fx("csca_home_after");
     const form = home.tests.find((test: { formKey: string }) => test.formKey.includes(formKey));
     const { transport } = fakeTransport({ learning_track_home_v1: home });
     await renderPortal(<TestScreen formId={form.formId} attemptId={null} />, testApi(transport));
-    return await screen.findByTestId("test-rules");
+    return await screen.findByTestId(part);
   }
 
   it("диагностика (можно закончить раньше): «Разбор откроется после завершения», строки про вкладки нет", async () => {
@@ -90,6 +91,13 @@ describe("вступление: правила по виду теста", () => 
     expect(rules.getByText("• Когда время выйдет, ответы отправятся сами.")).toBeTruthy();
     expect(rules.queryByText(/Разбор откроется/)).toBeNull();
     expect(rules.getAllByText(/^• /)).toHaveLength(4);
+  });
+
+  it("новый вид: факты вступления строками в карточке, читалка слышит «подпись: значение»", async () => {
+    const facts = within(await intro("diagnostic", "test-facts"));
+    expect(facts.getByLabelText("Заданий: 3")).toBeTruthy();
+    expect(facts.getByLabelText("Время: 4 мин")).toBeTruthy();
+    expect(facts.getByLabelText("Досрочно: можно завершить")).toBeTruthy();
   });
 
   it("заголовок вида теста и «К темам» с вкладкой «Занятия»", async () => {
@@ -734,6 +742,18 @@ describe("итог теста", () => {
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: expect.any(String) } });
     await fireEvent.press(actions.getByTestId("result-topics"));
     expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+  });
+
+  it("новый вид: день попытки в карточке итога, до кнопок и разбора; строки «Неверные ответы добавлены в «Ошибки»…» нет", async () => {
+    await openResult();
+    expect(screen.getByTestId("result-day")).toHaveTextContent(/\d{4}/u);
+    const order = JSON.stringify(screen.toJSON());
+    expect(order.indexOf("result-day")).toBeLessThan(order.indexOf("result-actions"));
+    expect(order.indexOf("result-actions")).toBeLessThan(order.indexOf("review-1"));
+    expect(screen.getByRole("header", { name: "Разбор заданий" })).toBeTruthy();
+    expect(screen.queryByText(/добавлены в «Ошибки»/u)).toBeNull();
+    // Полосы разбивки цветом текста, а не зелёным: смысл несёт «N из M» рядом.
+    expect(StyleSheet.flatten(screen.getByTestId("tally-bar-m2-exp-log", { includeHiddenElements: true }).props.style).backgroundColor).toBe(lightTokens.text);
   });
 
   it("слабой темы с уроком нет: «К темам» главная кнопка, «Пройти ещё раз» вторая", async () => {

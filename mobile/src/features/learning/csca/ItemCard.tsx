@@ -4,6 +4,8 @@
 // После ответа варианты становятся разбором: у верного и выбранного неверного значок и слова «Ваш ответ» и «Верный ответ»
 // (состояние не одним цветом), вердикт стоит сразу под условием, «Верный ответ: X» только при неверном ответе, а ответ без
 // выбора называется «Без ответа». Читалка получает варианты и формулы словами (`speakMathText`), а не сырым TeX.
+// Новый вид (01.12.2026, как «Учёба»): карточка без рамки радиусом 20 с мягкой тенью в светлой теме, варианты, вердикт и
+// решение - блоки радиусом 14.
 import { type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -11,6 +13,8 @@ import Svg, { Circle, Path } from "react-native-svg";
 import type { CscaExplain, CscaFigure, CscaItem, CscaOptionId } from "@web/lib/portal/csca";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 
+import { HubCard, font } from "@/features/hub/parts";
+import { CARD_PAD, INNER_RADIUS } from "@/features/learning/csca/parts";
 import { StepReveal } from "@/features/learning/csca/StepReveal";
 import { tint } from "@/features/learning/csca/tint";
 import { FigureView } from "@/features/learning/figure/FigureView";
@@ -106,7 +110,7 @@ function OptionOpen({ id, label, selected, disabled, onPress, testID }: { id: Cs
         // Рамка выбранного толще на пиксель, поля меньше на пиксель: строка не прыгает при нажатии.
         paddingHorizontal: selected ? 15 : 16,
         paddingVertical: selected ? 10 : 11,
-        borderRadius: tokens.radiusItem,
+        borderRadius: INNER_RADIUS,
         borderWidth: selected ? 2 : 1,
         borderColor: selected ? tokens.accent : tokens.line,
         backgroundColor: selected ? tint(tokens.accent, 7) : tokens.surface,
@@ -134,7 +138,7 @@ function OptionAnswered({ id, label, chosen, correct, explain, testID }: { id: C
   if (chosen) tags.push(c.yourChoice);
   if (correct) tags.push(c.correctChoice);
   return (
-    <View testID={testID} style={{ gap: 6, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, borderRadius: tokens.radiusItem, borderWidth: 1, borderColor: color, backgroundColor: mark ? tint(color, 9) : tokens.surface }}>
+    <View testID={testID} style={{ gap: 6, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, borderRadius: INNER_RADIUS, borderWidth: 1, borderColor: color, backgroundColor: mark ? tint(color, 9) : tokens.surface }}>
       <View accessible accessibilityLabel={`${LETTER[id]}. ${speakMathText(label)}`} accessibilityLanguage="en" style={{ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 34 }}>
         <Letter id={id} tone={mark ?? "plain"} />
         <View style={{ flex: 1 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -190,7 +194,7 @@ function Verdict({ selected, correct, correctOption }: { selected: CscaOptionId 
     <View
       accessibilityLiveRegion="none"
       testID="verdict"
-      style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: tokens.radiusItem, backgroundColor: kind === "ok" ? tint(tokens.ok, 9) : kind === "bad" ? tint(tokens.error, 8) : tokens.bg }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: INNER_RADIUS, backgroundColor: kind === "ok" ? tint(tokens.ok, 9) : kind === "bad" ? tint(tokens.error, 8) : tokens.bg }}
     >
       <Mark kind={kind} />
       <Text variant="body" bold style={{ color, flex: 1 }}>
@@ -242,19 +246,16 @@ export function ItemCard({
   testID?: string;
 }) {
   const { lang, t, format } = useLang();
-  const { tokens, scheme } = useTheme();
+  const { tokens } = useTheme();
   const c = t("csca");
   const answered = state.kind === "answered" ? state : null;
   const explainById = answered ? Object.fromEntries(answered.explain.options.map((o) => [o.id, lang === "ky" ? o.explainKy : o.explainRu])) : {};
   const solution = answered ? (lang === "ky" ? answered.explain.solutionKy : answered.explain.solutionRu) : [];
   return (
-    <View
-      testID={testID}
-      style={{ gap: 16, padding: 16, borderRadius: tokens.radiusCard, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.surface, boxShadow: scheme === "dark" ? undefined : tokens.shadowCard }}
-    >
+    <HubCard testID={testID} style={{ gap: 16, padding: CARD_PAD }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 16, rowGap: 6 }}>
         {counter ? (
-          <Text variant="secondary" tone="text2" bold accessibilityRole="header">
+          <Text variant="caption" tone="text2" accessibilityRole="header" style={font.label}>
             {counter}
           </Text>
         ) : null}
@@ -298,11 +299,11 @@ export function ItemCard({
         </View>
       )}
       {answered && solution.length > 0 ? (
-        <View style={{ gap: 12, padding: 16, borderRadius: tokens.radiusItem, backgroundColor: tokens.bg }} testID="solution-block">
-          <Text variant="secondary" bold accessibilityRole="header">
+        <View style={{ gap: 12, padding: 16, borderRadius: INNER_RADIUS, backgroundColor: tokens.bg }} testID="solution-block">
+          <Text variant="body" accessibilityRole="header" style={font.rowTitle}>
             {c.solutionHeading}
           </Text>
-          <StepReveal steps={solution} testID="solution" />
+          <StepReveal steps={solution} onGrey testID="solution" />
         </View>
       ) : null}
       {answered ? <ItemTerms terms={answered.explain.terms} /> : null}
@@ -314,6 +315,6 @@ export function ItemCard({
           </Text>
         </Pressable>
       ) : null}
-    </View>
+    </HubCard>
   );
 }

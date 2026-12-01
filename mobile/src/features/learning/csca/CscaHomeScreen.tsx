@@ -1,26 +1,28 @@
-// CSCA: главная раздела «Учёба» как на вебе (src/app/(portal)/portal/csca/page.tsx). Заголовок «CSCA» с полным названием
-// экзамена и две вкладки: «Об экзамене» (первая и по умолчанию: обзор и календарь сессий, виден и без сети) и «Занятия»
-// (следующий шаг, плитки, тесты на время, программа по модулям). Вкладка не запоминается (решение владельца D7, 25.11.2026):
-// ссылка с `?view=lessons` открывает «Занятия», любая другая «Об экзамене». Внизу обеих вкладок слова о том, что задания
-// написаны EVO, и ссылка на программу экзамена. Один чтение-запрос `learning_track_home_v1` на экран (общий с карточкой
-// на «Главной»).
+// CSCA: главная раздела «Учёба» как на вебе (src/app/(portal)/portal/csca/page.tsx). Новый вид (01.12.2026, как «Учёба» и
+// «Профиль»): «‹ Учёба», крупный заголовок «CSCA» с полным названием экзамена под ним и две вкладки: «Об экзамене» (первая и
+// по умолчанию: обзор и календарь сессий, виден и без сети) и «Занятия» (следующий шаг, сводка, тесты на время, программа по
+// модулям). Вкладка не запоминается (решение владельца D7, 25.11.2026): ссылка с `?view=lessons` открывает «Занятия», любая
+// другая «Об экзамене». Внизу обеих вкладок строки «Программа экзамена» и «Лицензии и источники» и слова о том, что задания
+// написаны EVO. Один чтение-запрос `learning_track_home_v1` на экран (общий с карточкой на «Главной»).
 import { router, useLocalSearchParams } from "expo-router";
-import { NotebookPen } from "lucide-react-native";
+import { FileText, NotebookPen, Scale } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 
 import { CSCA_OVERVIEW } from "@web/lib/portal/csca-overview";
 
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
+import { HubCard, HubTitle, ListRow, RowLine, font } from "@/features/hub/parts";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { LessonsView } from "@/features/learning/csca/LessonsView";
 import { OverviewSection } from "@/features/learning/csca/OverviewSection";
+import { CARD_PAD } from "@/features/learning/csca/parts";
 import { SessionPicker } from "@/features/learning/csca/SessionPicker";
 import { useCscaHome } from "@/features/learning/queries";
 import { usePullRefresh } from "@/features/universities/use-pull-refresh";
 import { useLang } from "@/i18n/LangProvider";
-import { CardSkeleton, EmptyBlock, InlineAlert, LinkButton } from "@/ui/CardParts";
-import { Card, Screen, type ScrollTarget } from "@/ui/Screen";
+import { CardSkeleton, EmptyBlock, InlineAlert } from "@/ui/CardParts";
+import { Screen, type ScrollTarget } from "@/ui/Screen";
 import { Segmented } from "@/ui/Segmented";
 import { Text } from "@/ui/Text";
 
@@ -100,22 +102,22 @@ export function CscaHomeScreen() {
     data && track && data.sessions.length > 0 ? (
       <SessionPicker home={data} testID="sessions-block" onLayoutY={onSessionsLayout} />
     ) : home.status === "pending" ? (
-      <CardSkeleton label={m("state.loading")} lines={3} testID="sessions-skeleton" />
+      <HubCard style={{ padding: CARD_PAD }}>
+        <CardSkeleton label={m("state.loading")} lines={3} testID="sessions-skeleton" />
+      </HubCard>
     ) : null;
 
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing} scrollRef={scroller}>
       <View style={{ gap: 16 }} testID="csca-screen" onLayout={(event) => (offsets.current.root = event.nativeEvent.layout.y)}>
-        <View>
+        <View style={{ marginBottom: -10 }}>
           <SectionBackRow section="csca" />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 14, rowGap: 4 }}>
-            <Text variant="display" accessibilityRole="header" testID="title-csca">
-              {CSCA_OVERVIEW.exam.short}
-            </Text>
-            <Text variant="secondary" tone="text2" accessibilityLanguage="en">
-              {CSCA_OVERVIEW.exam.nameEn}
-            </Text>
-          </View>
+        </View>
+        <View style={{ gap: 2 }}>
+          <HubTitle testID="title-csca">{CSCA_OVERVIEW.exam.short}</HubTitle>
+          <Text variant="secondary" tone="text2" style={font.sub} accessibilityLanguage="en">
+            {CSCA_OVERVIEW.exam.nameEn}
+          </Text>
         </View>
         <Segmented
           value={tab}
@@ -136,21 +138,32 @@ export function CscaHomeScreen() {
           home.status === "error" ? (
             <InlineAlert message={m(loadErrorKey(home.error))} retryLabel={m("gate.retry")} onRetry={() => void home.refetch()} testID="csca-error" />
           ) : (
-            <CardSkeleton label={m("state.loading")} lines={4} testID="csca-skeleton" />
+            <HubCard style={{ padding: CARD_PAD }}>
+              <CardSkeleton label={m("state.loading")} lines={4} testID="csca-skeleton" />
+            </HubCard>
           )
         ) : !track ? (
-          <Card>
-            <EmptyBlock icon={NotebookPen} title={c.emptyTitle} body={c.emptyBody} />
-          </Card>
+          // `emptyBody` («Когда уроки будут опубликованы…») есть в словаре, намеренно не рисуется: заголовок уже говорит всё.
+          <HubCard style={{ padding: CARD_PAD }}>
+            <EmptyBlock icon={NotebookPen} title={c.emptyTitle} />
+          </HubCard>
         ) : (
           <LessonsView home={data} track={track} onOpenExam={openSessions} />
         )}
-        <View style={{ gap: 4, marginTop: 8 }} testID="csca-footer">
-          <Text variant="caption" tone="text2">
+        <View style={{ gap: 10 }} testID="csca-footer">
+          <HubCard style={{ overflow: "hidden" }}>
+            {track ? (
+              <>
+                <ListRow icon={FileText} title={c.syllabusLink} onPress={() => void Linking.openURL(track.metadata.syllabus_url).catch(() => undefined)} testID="syllabus-link" />
+                <RowLine />
+              </>
+            ) : null}
+            <ListRow icon={Scale} title={m("learn.licensesOpen")} onPress={() => router.navigate("/csca/licenses")} testID="licenses-open" />
+          </HubCard>
+          {/* Оговорка о честности (оценка EVO, а не балл CSCA) остаётся на виду. */}
+          <Text variant="caption" tone="text2" style={{ paddingHorizontal: 4 }}>
             {c.ownWork}
           </Text>
-          {track ? <LinkButton label={c.syllabusLink} onPress={() => void Linking.openURL(track.metadata.syllabus_url).catch(() => undefined)} testID="syllabus-link" /> : null}
-          <LinkButton label={m("learn.licensesOpen")} onPress={() => router.navigate("/csca/licenses")} testID="licenses-open" />
         </View>
       </View>
     </Screen>

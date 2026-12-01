@@ -2,14 +2,17 @@
 // «Направление», «Начало», «Длительность»; у каждого варианта число программ с учётом остальных полей, пустые варианты
 // недоступны; «Подходит N из M» и «Сбросить фильтр». Пока ничего не выбрано - первые четыре карточки и «Показать все N»; с
 // любым полем или запросом - все подходящие. «Километровый список» из 270 программ UTM владельцу не годился (10.11.2026).
-import { ChevronDown, Search, X } from "lucide-react-native";
+// Новый вид (30.11.2026): подбор и «ничего не нашлось» - белыми карточками, варианты поля - строками в карточке с галочкой у
+// выбранного (как выбор языка в «Профиле»), без красной заливки выбранного.
+import { Check, ChevronDown, Search, X } from "lucide-react-native";
 import { useDeferredValue, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { formatPortalString } from "@web/lib/portal/i18n";
 import type { ProgramPick } from "@web/lib/portal/program-facets";
 
+import { HubCard, font } from "@/features/hub/parts";
 import type { Lang } from "@/i18n";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -19,6 +22,7 @@ import { MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
 
 import { useAnnounceResults } from "./announce-results";
+import { ACTION_BUTTON } from "./look";
 import type { UniversityStrings } from "./model";
 import { ProgramCard } from "./ProgramCard";
 import { FACETS, FILTER_FROM, NO_PICK, pickPrograms, programCountLabel, type Facet, type PickerOptions, type ProgramRow } from "./program-model";
@@ -27,8 +31,11 @@ import { useStagedCount } from "./staged";
 /** Длина запроса (веб: `maxLength={100}`). */
 const SEARCH_MAX = 100;
 
-/** Строка варианта в окне выбора поля: одна кнопка, отметка справа; пустой вариант недоступен (веб: `<option disabled>`). */
-function FacetRow({ label, selected, disabled, onPress, testID }: { label: string; selected: boolean; disabled: boolean; onPress: () => void; testID?: string }) {
+/**
+ * Строка варианта в окне выбора поля: одна кнопка, у выбранного галочка справа (как выбор языка в «Профиле»); строки делит
+ * волосяная линия; пустой вариант недоступен (веб: `<option disabled>`).
+ */
+function FacetRow({ label, selected, disabled, first, onPress, testID }: { label: string; selected: boolean; disabled: boolean; first: boolean; onPress: () => void; testID?: string }) {
   const { tokens } = useTheme();
   return (
     <Pressable
@@ -38,24 +45,23 @@ function FacetRow({ label, selected, disabled, onPress, testID }: { label: strin
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={{
+      style={({ pressed }) => ({
         minHeight: 52,
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "space-between",
         gap: 12,
-        paddingHorizontal: 14,
+        paddingHorizontal: 16,
         paddingVertical: 10,
-        borderRadius: tokens.radiusControl,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? tokens.accent : tokens.controlEdge,
-        backgroundColor: selected ? tokens.accentSoft : tokens.surface,
+        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        borderTopColor: tokens.line,
+        backgroundColor: pressed ? tokens.bg : undefined,
         opacity: disabled ? 0.45 : 1,
-      }}
+      })}
     >
-      <Text variant="body" bold={selected} style={{ flexShrink: 1 }}>
+      <Text variant="body" style={{ flex: 1, fontFamily: sansFont(selected ? "semibold" : "regular"), fontSize: 16, lineHeight: 21 }}>
         {label}
       </Text>
+      {selected ? <Check size={20} strokeWidth={2.25} color={tokens.text} /> : null}
     </Pressable>
   );
 }
@@ -110,30 +116,33 @@ function FacetField({
         <ChevronDown size={18} strokeWidth={1.75} color={tokens.text2} />
       </Pressable>
       <Modal visible={open} animationType={reduced ? "none" : "slide"} presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: tokens.bg, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 12) }}>
-          <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-            <Text variant="heading" accessibilityRole="header">
+        <View style={{ flex: 1, backgroundColor: tokens.bg, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 12) }}>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+            <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
               {label}
             </Text>
           </View>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 16 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
-            <FacetRow label={anyLabel} selected={value === ""} disabled={false} onPress={() => pick("")} testID={`facet-${facet}-any`} />
-            {options.map((option) => {
-              const total = count(option.value);
-              return (
-                <FacetRow
-                  key={option.value}
-                  label={`${option.label} (${total})`}
-                  selected={option.value === value}
-                  disabled={total === 0 && option.value !== value}
-                  onPress={() => pick(option.value)}
-                  testID={`facet-${facet}-${option.value}`}
-                />
-              );
-            })}
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+            <HubCard style={{ overflow: "hidden" }}>
+              <FacetRow label={anyLabel} selected={value === ""} disabled={false} first onPress={() => pick("")} testID={`facet-${facet}-any`} />
+              {options.map((option) => {
+                const total = count(option.value);
+                return (
+                  <FacetRow
+                    key={option.value}
+                    label={`${option.label} (${total})`}
+                    selected={option.value === value}
+                    disabled={total === 0 && option.value !== value}
+                    first={false}
+                    onPress={() => pick(option.value)}
+                    testID={`facet-${facet}-${option.value}`}
+                  />
+                );
+              })}
+            </HubCard>
           </ScrollView>
           <View style={{ paddingHorizontal: 16 }}>
-            <Button label={closeLabel} variant="ghost" onPress={() => setOpen(false)} testID={`facet-${facet}-close`} />
+            <Button label={closeLabel} variant="ghost" onPress={() => setOpen(false)} testID={`facet-${facet}-close`} style={ACTION_BUTTON} />
           </View>
         </View>
       </Modal>
@@ -182,7 +191,6 @@ export function ProgramPicker({
   lang: Lang;
   onOpen: (programId: string) => void;
 }) {
-  const { tokens } = useTheme();
   const filter = rows.length >= FILTER_FROM;
   const [picked, setPicked] = useState<ProgramPick>(NO_PICK);
   const [query, setQuery] = useState("");
@@ -205,7 +213,7 @@ export function ProgramPicker({
   return (
     <View style={{ gap: 16 }}>
       {filter ? (
-        <View style={{ gap: 12, padding: 12, borderRadius: tokens.radiusCard, borderWidth: 1, borderColor: tokens.line, backgroundColor: tokens.surface }} testID="program-filter">
+        <HubCard style={{ gap: 12, padding: 16 }} testID="program-filter">
           <ProgramSearch value={query} onChange={setQuery} strings={strings} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {FACETS.filter((facet) => options[facet].length > 1).map((facet) => (
@@ -234,23 +242,26 @@ export function ProgramPicker({
               </Pressable>
             ) : null}
           </View>
-        </View>
+        </HubCard>
       ) : null}
       {view.shown.length > 0 ? (
-        <View style={{ gap: 16 }} testID="program-cards">
+        <View style={{ gap: 12 }} testID="program-cards">
           {view.visible.slice(0, built).map((row) => (
             <ProgramCard key={row.program.id} row={row} strings={strings} onOpen={() => onOpen(row.program.id)} testID={`program-${row.program.id}`} />
           ))}
         </View>
       ) : filter ? (
-        <View style={{ gap: 8, alignItems: "flex-start" }} testID="program-empty">
-          <Text variant="body">{strings.programsEmpty}</Text>
-          <Button variant="ghost" label={strings.programsReset} onPress={reset} testID="program-empty-reset" />
-        </View>
+        <HubCard style={{ padding: 16, gap: 12, alignItems: "flex-start" }} testID="program-empty">
+          <Text variant="body" style={font.rowTitle}>
+            {strings.programsEmpty}
+          </Text>
+          <Button variant="ghost" label={strings.programsReset} onPress={reset} testID="program-empty-reset" style={ACTION_BUTTON} />
+        </HubCard>
       ) : null}
       {view.visible.length < view.shown.length ? (
         <Button
           variant="ghost"
+          style={ACTION_BUTTON}
           label={formatPortalString(strings.programsShowAll, { count: String(view.shown.length) })}
           onPress={() => {
             setExpanded(true);

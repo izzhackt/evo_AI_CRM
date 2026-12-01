@@ -1,18 +1,26 @@
 // Тест на время CSCA: вступление, прохождение, итог и разбор. Вся логика (часы по серверному
 // времени, пачки сохранения, замороженные запросы, завершение) живёт в CscaTestSession.
+// Новый вид (30.11.2026): страница стека со своей стрелкой «назад»; вступление - карточка без рамки (вид теста, описание, факты
+// строками через линию), сверху прохождения карточка «Отвечено» с навигатором, кнопки высотой 50 со скруглением 14, итог - карточка
+// со счётом, датой, фактами и кнопками, разбивки по модулям и темам строками одной карточки с полосой цветом текста. Поясняющей
+// строки сайта под «Разбором заданий» («Неверные ответы добавлены в «Ошибки»…») нет: на экране заголовки, данные и кнопки
+// (замечание владельца 01.12.2026); оговорка «оценка EVO, а не балл CSCA» остаётся.
 import { router, useNavigation, usePreventRemove } from "expo-router";
 import { Flag } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Alert, AppState, Modal, Pressable, View } from "react-native";
+import { Alert, AppState, Modal, Pressable, StyleSheet, View } from "react-native";
 
 import { formatClock, type CscaTestAttempt } from "@web/lib/portal/csca";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey } from "@/api/queries";
+import { StatusChip } from "@/features/hub/controls";
+import { HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { cscaDayLabelSafe } from "@/features/learning/csca/format";
 import { ItemCard } from "@/features/learning/csca/ItemCard";
 import { CSCA_TOPICS_FALLBACK, openCscaTopics } from "@/features/learning/csca/routes";
+import { tint } from "@/features/learning/csca/tint";
 import { useWarmMath } from "@/features/learning/math/useWarmMath";
 import { usePageScroll, useRevealBlock, type PageScroll } from "@/features/learning/page-reveal";
 import { ReportSheet } from "@/features/learning/csca/ReportSheet";
@@ -20,7 +28,8 @@ import { useCscaHome, useCscaTestResult, useInvalidateCsca } from "@/features/le
 import { introRules, resultActions, resultFacts, resultTallies, type TallyRow } from "@/features/learning/test-runner/result-model";
 import { CscaTestSession, defaultEnv, type TestUiState } from "@/features/learning/test-runner/session";
 import { TestNavigator } from "@/features/learning/test-runner/TestNavigator";
-import { Chip, StackPage, SubHeader, useBack } from "@/features/learning/ui";
+import { BUTTON_SHAPE, RowGroup, ShareBar } from "@/features/learning/tests/look";
+import { StackPage, SubHeader, useBack } from "@/features/learning/ui";
 import { useLang } from "@/i18n/LangProvider";
 import type { MobileStringKey } from "@/i18n";
 import { useAbandonOnSignOut } from "@/session/sign-out-signal";
@@ -28,12 +37,22 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
 import { Button } from "@/ui/Button";
 import { CardSkeleton, InlineAlert, LinkButton, MIN_TARGET } from "@/ui/CardParts";
-import { Card, type ScrollTarget } from "@/ui/Screen";
+import type { ScrollTarget } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
 /** Текст сбоя без слов веба «в другой вкладке» и «Обновите страницу»: в приложении ни вкладок, ни страниц нет. */
 function errorText(code: string | null, c: PortalStrings<"csca">, m: (key: MobileStringKey) => string): string {
   return code === "denied" ? c.errorDenied : code === "unavailable" ? c.errorUnavailable : code === "conflict" ? m("learn.testConflict") : m("learn.testRejected");
+}
+
+/** Загрузка страницы теста: скелетон в карточке нового вида. */
+function Loading({ lines = 4, testID }: { lines?: number; testID?: string }) {
+  const { m } = useLang();
+  return (
+    <HubCard style={{ padding: 16 }}>
+      <CardSkeleton label={m("state.loading")} lines={lines} testID={testID} />
+    </HubCard>
+  );
 }
 
 export function TestScreen({ formId, attemptId }: { formId: string; attemptId: string | null }) {
@@ -49,14 +68,14 @@ export function TestScreen({ formId, attemptId }: { formId: string; attemptId: s
   if (attemptId !== null && shown.data === undefined) {
     return (
       <StackPage header={<SubHeader title={titleFor(lang)} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
-        {shown.status === "error" ? <InlineAlert message={m(loadErrorKey(shown.error))} retryLabel={m("gate.retry")} onRetry={() => void shown.refetch()} testID="test-load-error" /> : <CardSkeleton label={m("state.loading")} lines={4} />}
+        {shown.status === "error" ? <InlineAlert message={m(loadErrorKey(shown.error))} retryLabel={m("gate.retry")} onRetry={() => void shown.refetch()} testID="test-load-error" /> : <Loading />}
       </StackPage>
     );
   }
   if (attemptId === null && !form) {
     return (
       <StackPage header={<SubHeader title={c.testTitle} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
-        {home.status === "error" ? <InlineAlert message={m(loadErrorKey(home.error))} retryLabel={m("gate.retry")} onRetry={() => void home.refetch()} testID="test-load-error" /> : <CardSkeleton label={m("state.loading")} lines={4} />}
+        {home.status === "error" ? <InlineAlert message={m(loadErrorKey(home.error))} retryLabel={m("gate.retry")} onRetry={() => void home.refetch()} testID="test-load-error" /> : <Loading />}
       </StackPage>
     );
   }
@@ -200,18 +219,20 @@ function Intro({ form, state, onStart }: { form: Form | null; state: TestUiState
   const time = seconds === 0 ? format(c.durationMinutes, { m: String(minutes) }) : format(c.durationMinutesSeconds, { m: String(minutes), s: String(seconds) });
   return (
     <View style={{ gap: 16 }}>
-      <Text variant="heading" accessibilityRole="header" testID="test-intro-title">
-        {c.testTitle}
-      </Text>
-      <Text variant="secondary" tone="text2">
-        {lang === "ky" ? form.metadata.intro_ky : form.metadata.intro_ru}
-      </Text>
-      <Card>
-        <Row label={c.testIntroItems} value={String(form.itemsTotal)} />
-        <Row label={c.testIntroTime} value={time} />
-        <Row label={c.testIntroEarly} value={form.allowEarlyFinish ? c.testIntroEarlyYes : c.testIntroEarlyNo} />
-      </Card>
-      <View style={{ gap: 4 }} testID="test-rules">
+      <HubCard style={{ paddingTop: 16, paddingHorizontal: 16, paddingBottom: 4, gap: 6 }}>
+        <Text variant="heading" accessibilityRole="header" testID="test-intro-title" style={font.cardTitle}>
+          {c.testTitle}
+        </Text>
+        <Text variant="secondary" tone="text2" style={font.sub}>
+          {lang === "ky" ? form.metadata.intro_ky : form.metadata.intro_ru}
+        </Text>
+        <View style={{ marginTop: 6 }} testID="test-facts">
+          <Fact label={c.testIntroItems} value={String(form.itemsTotal)} />
+          <Fact label={c.testIntroTime} value={time} />
+          <Fact label={c.testIntroEarly} value={form.allowEarlyFinish ? c.testIntroEarlyYes : c.testIntroEarlyNo} />
+        </View>
+      </HubCard>
+      <View style={{ gap: 6, paddingHorizontal: 4 }} testID="test-rules">
         {introRules(form.allowEarlyFinish, c, m("learn.ruleClock")).map((line) => (
           <Text key={line} variant="secondary" tone="text2">
             • {line}
@@ -219,19 +240,25 @@ function Intro({ form, state, onStart }: { form: Form | null; state: TestUiState
         ))}
       </View>
       {state.error ? <InlineAlert message={errorText(state.error, c, m)} testID="test-start-error" /> : null}
-      <Button label={state.phase === "starting" ? c.testStarting : form.draft ? c.testResume : c.testBegin} busy={state.phase === "starting"} onPress={onStart} testID="test-begin" />
+      <Button label={state.phase === "starting" ? c.testStarting : form.draft ? c.testResume : c.testBegin} busy={state.phase === "starting"} onPress={onStart} style={BUTTON_SHAPE} testID="test-begin" />
       <LinkButton label={c.backToTopics} onPress={openCscaTopics} disabled={state.phase === "starting"} testID="test-intro-topics" />
     </View>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+/** Факт вступления строкой: подпись слева, значение справа (длинное переносится), линия над строкой; читалка слышит «подпись: значение». */
+function Fact({ label, value }: { label: string; value: string }) {
+  const { tokens } = useTheme();
   return (
-    <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-      <Text variant="secondary" tone="text2">
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+      style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 48, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tokens.line }}
+    >
+      <Text variant="secondary" tone="text2" style={{ flexShrink: 0, maxWidth: "50%" }}>
         {label}
       </Text>
-      <Text variant="secondary" bold>
+      <Text variant="body" style={[font.rowTitle, { flexShrink: 1, textAlign: "right" }]}>
         {value}
       </Text>
     </View>
@@ -278,16 +305,18 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
   const barStatus = finishing ? (state.remaining === 0 ? c.timeUp : c.finishing) : status;
   return (
     <View style={{ gap: 12 }} onLayout={block.onRootLayout} testID="test-runner">
-      <View style={{ gap: 2 }}>
-        <Text variant="body" bold testID="test-answered">
-          {format(c.answeredCount, { answered: String(answeredCount), total: String(attempt.items.length) })}
-        </Text>
-        {/* Состояние сохранения читается живой областью; слова завершения читает `announce` (в `TestFlow`), иначе Android скажет их дважды. */}
-        <Text variant="caption" tone="text2" accessibilityLiveRegion={finishing ? "none" : "polite"} testID="test-save-status">
-          {barStatus}
-        </Text>
-      </View>
-      <TestNavigator attempt={attempt} answers={state.answers} flags={state.flags} index={state.index} disabled={finishing} onPick={goTo} />
+      <HubCard style={{ padding: 16, gap: 12 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 16, rowGap: 2 }}>
+          <Text variant="body" style={font.rowTitle} testID="test-answered">
+            {format(c.answeredCount, { answered: String(answeredCount), total: String(attempt.items.length) })}
+          </Text>
+          {/* Состояние сохранения читается живой областью; слова завершения читает `announce` (в `TestFlow`), иначе Android скажет их дважды. */}
+          <Text variant="secondary" tone="text2" style={font.sub} accessibilityLiveRegion={finishing ? "none" : "polite"} testID="test-save-status">
+            {barStatus}
+          </Text>
+        </View>
+        <TestNavigator attempt={attempt} answers={state.answers} flags={state.flags} index={state.index} disabled={finishing} onPick={goTo} />
+      </HubCard>
       {hasNotices ? (
         <View style={{ gap: 12 }} onLayout={block.onBlockLayout} testID="test-notices">
           {state.notice === "finishUnsent" ? <InlineAlert message={c.finishUnsent} testID="test-unsent" /> : null}
@@ -311,35 +340,38 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
               disabled={finishing}
               onPress={() => session.toggleFlag(item.itemKey)}
               testID="test-flag"
-              style={{ minHeight: MIN_TARGET, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: tokens.radiusControl, borderWidth: 1, borderColor: flagged ? tokens.warn : tokens.line, backgroundColor: flagged ? `${tokens.warn}1a` : tokens.surface }}
+              // Пилюля, как чипы нового вида: отмеченное - рамка и оттенок цвета флажка на ячейке навигатора, слово то же.
+              style={{ minHeight: MIN_TARGET, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: tokens.radiusChip, borderWidth: 1, borderColor: flagged ? tokens.warn : tokens.line, backgroundColor: flagged ? tint(tokens.warn, 10) : tokens.surface }}
             >
-              <Flag size={20} strokeWidth={1.75} color={flagged ? tokens.warn : tokens.text2} fill={flagged ? tokens.warn : "none"} />
+              <Flag size={18} strokeWidth={1.75} color={flagged ? tokens.warn : tokens.text2} fill={flagged ? tokens.warn : "none"} />
               <Text variant="secondary" bold={flagged}>
                 {c.flag}
               </Text>
             </Pressable>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button variant="ghost" label={c.prev} disabled={state.index === 0 || finishing} onPress={() => goTo(state.index - 1)} style={{ flex: 1 }} testID="test-prev" />
-              <Button variant="ghost" label={c.next} disabled={last || finishing} onPress={() => goTo(state.index + 1)} style={{ flex: 1 }} testID="test-next" />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Button variant="ghost" label={c.prev} disabled={state.index === 0 || finishing} onPress={() => goTo(state.index - 1)} style={[BUTTON_SHAPE, { flex: 1 }]} testID="test-prev" />
+              <Button variant="ghost" label={c.next} disabled={last || finishing} onPress={() => goTo(state.index + 1)} style={[BUTTON_SHAPE, { flex: 1 }]} testID="test-next" />
             </View>
           </View>
         }
       />
       {attempt.allowEarlyFinish ? (
-        <Button label={c.finish} onPress={() => setConfirming(true)} disabled={finishing} testID="test-finish" />
+        <Button label={c.finish} onPress={() => setConfirming(true)} disabled={finishing} style={BUTTON_SHAPE} testID="test-finish" />
       ) : (
-        <Text variant="caption" tone="text2" testID="test-mock-note">
+        <Text variant="secondary" tone="text2" style={[font.sub, { paddingHorizontal: 4 }]} testID="test-mock-note">
           {c.mockNoFinish}
         </Text>
       )}
       <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => setConfirming(false)}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 24 }}>
-          <View style={{ backgroundColor: tokens.surface, borderRadius: tokens.radiusCard, padding: 16, gap: 12 }} testID="test-confirm">
-            <Text variant="heading">{c.finish}</Text>
+        <View style={{ flex: 1, backgroundColor: tokens.dialogBackdrop, justifyContent: "center", padding: 24 }}>
+          <HubCard style={{ padding: 20, gap: 12 }} testID="test-confirm">
+            <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
+              {c.finish}
+            </Text>
             <Text variant="secondary">{format(c.finishConfirm, { answered: String(answeredCount), total: String(attempt.items.length) })}</Text>
-            <Button label={c.finishYes} onPress={() => { setConfirming(false); void session.finalize(); }} testID="test-confirm-yes" />
-            <Button variant="ghost" label={c.finishNo} onPress={() => setConfirming(false)} testID="test-confirm-no" />
-          </View>
+            <Button label={c.finishYes} onPress={() => { setConfirming(false); void session.finalize(); }} style={BUTTON_SHAPE} testID="test-confirm-yes" />
+            <Button variant="ghost" label={c.finishNo} onPress={() => setConfirming(false)} style={BUTTON_SHAPE} testID="test-confirm-no" />
+          </HubCard>
         </View>
       </Modal>
       {reporting ? <ReportSheet itemKey={reporting} visible onClose={() => setReporting(null)} /> : null}
@@ -351,7 +383,6 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
 
 function Result({ attempt, onRestart }: { attempt: CscaTestAttempt; onRestart: () => void }) {
   const { lang, m, t, format } = useLang();
-  const { tokens } = useTheme();
   const c = t("csca");
   const home = useCscaHome(true);
   const [reporting, setReporting] = useState<string | null>(null);
@@ -368,108 +399,126 @@ function Result({ attempt, onRestart }: { attempt: CscaTestAttempt; onRestart: (
   };
   return (
     <View style={{ gap: 16 }} testID="test-result">
-      <Card>
-        <Text variant="display" accessibilityRole="header" testID="result-score">
-          {format(c.resultScore, { correct: String(result.correctCount), total: String(result.itemsTotal) })}
-        </Text>
-        <Text variant="secondary" tone="text2">
-          {c.resultCaption}
-        </Text>
-        <View style={{ gap: 8, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: tokens.line }} testID="result-facts">
+      <HubCard style={{ padding: 16, gap: 12 }}>
+        {/* Счёт, оговорка «оценка EVO, а не балл CSCA» и день попытки (раньше стоял в самом конце, под разбором всех заданий). */}
+        <View style={{ gap: 4 }}>
+          <Text variant="display" accessibilityRole="header" testID="result-score" style={{ fontSize: 30, lineHeight: 36 }}>
+            {format(c.resultScore, { correct: String(result.correctCount), total: String(result.itemsTotal) })}
+          </Text>
+          <Text variant="secondary" tone="text2" style={font.sub}>
+            {c.resultCaption}
+          </Text>
+          <Text variant="secondary" tone="text2" style={font.sub} testID="result-day">
+            {cscaDayLabelSafe(result.completedAt, lang)}
+          </Text>
+        </View>
+        <View testID="result-facts">
           {resultFacts(result, c).map((fact) => (
-            <View key={fact.key} style={{ gap: 2 }} testID={`result-fact-${fact.key}`}>
-              <Text variant="caption" tone="text2">
-                {fact.label}
-              </Text>
-              <Text variant="secondary" bold>
-                {fact.value}
-              </Text>
-            </View>
+            <ResultFact key={fact.key} label={fact.label} value={fact.value} testID={`result-fact-${fact.key}`} />
           ))}
         </View>
         {/* Кнопки сразу под итогом, до длинного списка разбора: урок слабой темы, «К темам», «Пройти ещё раз». */}
-        <View style={{ gap: 8 }} testID="result-actions">
+        <View style={{ gap: 10 }} testID="result-actions">
           {actions.map((action) => (
-            <Button key={action.kind} variant={action.primary ? "primary" : "ghost"} label={action.label} onPress={() => run(action)} testID={action.kind === "lesson" ? "result-next" : action.kind === "topics" ? "result-topics" : "result-restart"} />
+            <Button
+              key={action.kind}
+              variant={action.primary ? "primary" : "ghost"}
+              label={action.label}
+              onPress={() => run(action)}
+              style={BUTTON_SHAPE}
+              testID={action.kind === "lesson" ? "result-next" : action.kind === "topics" ? "result-topics" : "result-restart"}
+            />
           ))}
         </View>
-      </Card>
+      </HubCard>
       <Tally title={c.bySectionHeading} rows={tallies.sections} tallyFormat={c.tallyLabel} testID="tally-sections" />
       {tallies.titlesKnown || home.status === "error" ? (
         <Tally title={c.byTopicHeading} rows={tallies.topics} tallyFormat={c.tallyLabel} testID="tally-topics" />
       ) : (
-        <View style={{ gap: 6 }}>
-          <Text variant="heading" accessibilityRole="header">
-            {c.byTopicHeading}
-          </Text>
-          <CardSkeleton label={m("state.loading")} lines={3} testID="tally-topics-skeleton" />
+        <View style={{ gap: 10 }}>
+          <SectionHeading title={c.byTopicHeading} />
+          <Loading lines={3} testID="tally-topics-skeleton" />
         </View>
       )}
-      <View style={{ gap: 4 }}>
-        <Text variant="heading" accessibilityRole="header">
-          {c.reviewListHeading}
-        </Text>
-        <Text variant="secondary" tone="text2">
-          {c.reviewListLead}
-        </Text>
+      <View style={{ gap: 10 }}>
+        <SectionHeading title={c.reviewListHeading} />
+        <View style={{ gap: 16 }}>
+          {review.map((entry, i) => {
+            const item = byItem[entry.itemKey];
+            if (!item) return null;
+            return (
+              <View key={entry.itemKey} style={{ gap: 8 }} testID={`review-${i + 1}`}>
+                {entry.seconds !== null || entry.flagged ? (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingHorizontal: 4 }}>
+                    {entry.seconds !== null ? (
+                      <Text variant="secondary" tone="text2" style={font.sub}>
+                        {format(c.secondsSpent, { n: String(entry.seconds) })}
+                      </Text>
+                    ) : null}
+                    {entry.flagged ? <StatusChip label={c.legendFlagged} tone="neutral" testID="review-flagged" /> : null}
+                  </View>
+                ) : null}
+                <ItemCard
+                  item={item}
+                  figure={item.figureKey ? attempt.figures[item.figureKey] ?? null : null}
+                  counter={format(c.itemCounter, { n: String(i + 1), total: String(review.length) })}
+                  state={{ kind: "answered", selected: entry.selected, correct: entry.correct, explain: entry.explain }}
+                  onReport={() => setReporting(entry.itemKey)}
+                />
+              </View>
+            );
+          })}
+        </View>
       </View>
-      {review.map((entry, i) => {
-        const item = byItem[entry.itemKey];
-        if (!item) return null;
-        return (
-          <View key={entry.itemKey} style={{ gap: 6, paddingTop: 12, borderTopWidth: 1, borderTopColor: tokens.line }} testID={`review-${i + 1}`}>
-            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-              {entry.seconds !== null ? <Text variant="caption" tone="text2">{format(c.secondsSpent, { n: String(entry.seconds) })}</Text> : null}
-              {entry.flagged ? <Chip label={c.legendFlagged} testID="review-flagged" /> : null}
-            </View>
-            <ItemCard
-              item={item}
-              figure={item.figureKey ? attempt.figures[item.figureKey] ?? null : null}
-              counter={format(c.itemCounter, { n: String(i + 1), total: String(review.length) })}
-              state={{ kind: "answered", selected: entry.selected, correct: entry.correct, explain: entry.explain }}
-              onReport={() => setReporting(entry.itemKey)}
-            />
-          </View>
-        );
-      })}
       {reporting ? <ReportSheet itemKey={reporting} visible onClose={() => setReporting(null)} /> : null}
+    </View>
+  );
+}
+
+/** Факт итога: подпись над значением (темп - целая фраза), линия над строкой. */
+function ResultFact({ label, value, testID }: { label: string; value: string; testID: string }) {
+  const { tokens } = useTheme();
+  return (
+    <View testID={testID} style={{ gap: 2, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tokens.line }}>
       <Text variant="caption" tone="text2">
-        {cscaDayLabelSafe(result.completedAt, lang)}
+        {label}
+      </Text>
+      <Text variant="secondary" bold>
+        {value}
       </Text>
     </View>
   );
 }
 
-/** Строка итога по модулю или теме: название (у темы с английским под ним), «N из M» и полоса доли верных (веб `.cs-tally`). */
+/** Итог по модулю или теме: название (у темы с английским под ним), «N из M» и полоса доли верных (веб `.cs-tally`) - строками одной карточки. */
 function Tally({ title, rows, tallyFormat, testID }: { title: string; rows: readonly TallyRow[]; tallyFormat: string; testID?: string }) {
-  const { tokens } = useTheme();
   const { format } = useLang();
   if (rows.length === 0) return null;
   return (
     <View style={{ gap: 10 }} testID={testID}>
-      <Text variant="heading" accessibilityRole="header">
-        {title}
-      </Text>
-      {rows.map((row) => (
-        <View key={row.key} style={{ gap: 6 }} testID={`tally-${row.key}`}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="secondary">{row.label}</Text>
-              {row.labelEn ? (
-                <Text variant="caption" tone="text2" accessibilityLanguage="en">
-                  {row.labelEn}
+      <SectionHeading title={title} />
+      <RowGroup>
+        {rows.map((row) => (
+          <View key={row.key} style={{ padding: 16, gap: 8 }} testID={`tally-${row.key}`}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="body" style={font.rowTitle}>
+                  {row.label}
                 </Text>
-              ) : null}
+                {row.labelEn ? (
+                  <Text variant="secondary" tone="text2" style={font.sub} accessibilityLanguage="en">
+                    {row.labelEn}
+                  </Text>
+                ) : null}
+              </View>
+              <Text variant="secondary" bold style={{ fontVariant: ["tabular-nums"] }}>
+                {format(tallyFormat, { correct: String(row.correct), total: String(row.total) })}
+              </Text>
             </View>
-            <Text variant="secondary" bold>
-              {format(tallyFormat, { correct: String(row.correct), total: String(row.total) })}
-            </Text>
+            <ShareBar share={row.ratio} fillTestID={`tally-bar-${row.key}`} />
           </View>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 6, borderRadius: tokens.radiusChip, backgroundColor: tokens.line, overflow: "hidden" }}>
-            <View testID={`tally-bar-${row.key}`} style={{ width: `${Math.round(row.ratio * 100)}%`, height: 6, backgroundColor: tokens.ok }} />
-          </View>
-        </View>
-      ))}
+        ))}
+      </RowGroup>
     </View>
   );
 }

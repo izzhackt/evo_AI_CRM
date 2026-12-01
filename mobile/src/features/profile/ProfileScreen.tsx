@@ -1,13 +1,13 @@
 // Профиль (веб: portal/profile/page.tsx). Новый вид (30.11.2026, вариант C по выбору Айвара): «‹ Ещё», заголовок, имя со страной и
 // этапом и переключатель «Данные | Настройки» - каждая часть на один экран.
 // «Данные»: мои данные (имя, почта, логин только для чтения, меняет куратор), «Ваша анкета», результаты тестов, консультация.
-// «Настройки»: язык и тема (окно выбора), смена пароля, политика и поддержка, согласие на ИИ, «Выйти», удаление аккаунта, версия и
-// лицензии. Конфиденциальность без объяснений о данных (решение владельца 14.11.2026).
+// «Настройки»: язык и тема (окно выбора), смена пароля, поддержка, «Конфиденциальность» (отдельный экран: политика, согласие на ИИ,
+// удаление аккаунта - замечание владельца 01.12.2026: не на основной странице), «Выйти», версия и лицензии.
 // Телефон не меняется: на вебе такой строки нет (меняет куратор), поэтому и здесь только чтение имени и почты.
 import { useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { KeyRound, Languages, LifeBuoy, ListChecks, LogOut, ShieldCheck, SunMoon } from "lucide-react-native";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, View } from "react-native";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
 
@@ -19,12 +19,11 @@ import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { nameInitial } from "@/features/hub/MoreScreen";
 import { HubCard, HubTitle, ListRow, RowLine } from "@/features/hub/parts";
 import { go, WRITE_EVO_ROUTE } from "@/features/portal/navigation";
-import { AiConsentRow } from "@/features/profile/AiConsent";
 import { ChoiceSheet } from "@/features/profile/ChoiceSheet";
-import { DeletionPanel } from "@/features/profile/DeletionPanel";
-import { openExternal, PRIVACY_URL, SUPPORT_URL } from "@/features/profile/external";
+import { openExternal, SUPPORT_URL } from "@/features/profile/external";
 import { LicensesScreen } from "@/features/profile/LicensesScreen";
 import { PasswordCard } from "@/features/profile/PasswordCard";
+import { PrivacyScreen } from "@/features/profile/PrivacyScreen";
 import { useOwnApplication, useOwnLogin, useOwnProfile, useSaveLanguage } from "@/features/profile/use-profile";
 import { applicationAnswers } from "@/features/registration/answers";
 import { useLang } from "@/i18n/LangProvider";
@@ -83,12 +82,6 @@ function Identity({ name, chips }: { name: string; chips: readonly string[] }) {
   );
 }
 
-/** Карточка с волосяной линией над вложенным блоком (согласие на ИИ, удаление аккаунта). */
-function Divided({ children }: { children: ReactNode }) {
-  const { tokens } = useTheme();
-  return <View style={{ borderTopWidth: 1, borderTopColor: tokens.line, padding: 16 }}>{children}</View>;
-}
-
 export function ProfileScreen() {
   const { lang, setLang, profile: web, m, format, t } = useLang();
   const { choice, setChoice } = useTheme();
@@ -107,6 +100,7 @@ export function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [licensesOpen, setLicensesOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [linkFailed, setLinkFailed] = useState(false);
   const name = profile.data?.displayName ?? (state.kind === "active" ? state.session.authority.displayName : "");
   const version = Constants.expoConfig?.version ?? "";
@@ -217,18 +211,11 @@ export function ProfileScreen() {
       {passwordOpen ? <PasswordCard startOpen onClose={() => setPasswordOpen(false)} /> : null}
 
       <HubCard style={{ overflow: "hidden" }}>
-        <ListRow icon={ShieldCheck} title={web.privacyPolicy} onPress={() => void open(PRIVACY_URL)} testID="profile-privacy" />
-        <RowLine />
         <ListRow icon={LifeBuoy} title={web.supportLink} onPress={() => void open(SUPPORT_URL)} testID="profile-support" />
-        {linkFailed ? (
-          <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-            <InlineAlert message={m("profile.openFailed")} />
-          </View>
-        ) : null}
-        <Divided>
-          <AiConsentRow />
-        </Divided>
+        <RowLine />
+        <ListRow icon={ShieldCheck} title={web.privacyHeading} onPress={() => setPrivacyOpen(true)} testID="profile-privacy-row" />
       </HubCard>
+      {linkFailed ? <InlineAlert message={m("profile.openFailed")} /> : null}
 
       <HubCard style={{ overflow: "hidden" }}>
         <ListRow
@@ -242,9 +229,6 @@ export function ProfileScreen() {
           }}
           testID="sign-out"
         />
-        <Divided>
-          <DeletionPanel />
-        </Divided>
       </HubCard>
 
       <View style={{ alignItems: "center", gap: 2 }}>
@@ -285,6 +269,7 @@ export function ProfileScreen() {
       <ChoiceSheet visible={sheet === "lang"} title={web.languageHeading} value={lang} options={langOptions} onChoose={chooseLanguage} onClose={() => setSheet(null)} testIDPrefix="profile-lang" />
       <ChoiceSheet<ThemeChoice> visible={sheet === "theme"} title={m("profile.theme")} value={choice} options={themeOptions} onChoose={setChoice} onClose={() => setSheet(null)} testIDPrefix="theme" />
       <LicensesScreen visible={licensesOpen} onClose={() => setLicensesOpen(false)} />
+      <PrivacyScreen visible={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </Screen>
   );
 }

@@ -48,7 +48,7 @@ describe("блоки экрана: шапка за полями экрана, п
   it("свёрнутый путь (по умолчанию у всех): шапка, затем блоки листа; строки шага и закреплённых блоков нет", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("slot-news");
+    await screen.findByTestId("slot-dates");
     const { ids, sticky } = scrollBlocks();
     expect(ids.slice(0, 3)).toEqual(["home-screen", "slot-evo", "slot-case"]);
     expect(sticky).toBeUndefined();
@@ -59,7 +59,7 @@ describe("блоки экрана: шапка за полями экрана, п
   it("шапка выходит за поля экрана (от верха и во всю ширину), первый блок листа - на 16 ниже его скруглённого верха", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("slot-news");
+    await screen.findByTestId("slot-dates");
     expect(flat(screen.getByTestId("home-screen"))).toMatchObject({ marginTop: -16, marginHorizontal: -16 });
     expect(flat(screen.getByTestId("home-sheet-edge", { includeHiddenElements: true }))).toMatchObject({ height: SHEET_OVERLAP, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: lightTokens.bg, bottom: 0 });
     expect(flat(screen.getByTestId("slot-evo")).marginTop).toBe(16 - SHEET_OVERLAP);
@@ -111,7 +111,7 @@ describe("блоки экрана: шапка за полями экрана, п
     setStatusBarStyle.mockClear();
     const { transport } = fakeTransport(homeHandlers("MY"));
     const { unmount } = await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("slot-news");
+    await screen.findByTestId("slot-dates");
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("light");
     await unmount();
     expect(setStatusBarStyle).toHaveBeenLastCalledWith("dark");
@@ -121,7 +121,7 @@ describe("блоки экрана: шапка за полями экрана, п
     const { setStatusBarStyle } = jest.requireMock("expo-status-bar") as { setStatusBarStyle: jest.Mock };
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("slot-news");
+    await screen.findByTestId("slot-dates");
     // безопасная зона 47 (рамка теста): подложка проявляется на прокрутке от 8 до 31,5, значки меняют цвет на четверти: 8 + 5,875
     setStatusBarStyle.mockClear();
     const scrollTop = (y: number) => fireEvent.scroll(screen.getByTestId("screen-scroll"), { nativeEvent: { contentOffset: { y } } });
@@ -464,7 +464,7 @@ describe("«Свернуть» возвращает экран к карточк
 });
 
 describe("блоки входят по очереди", () => {
-  it("дело, даты, «Мой список», «Что нового», CSCA - с шагом stagger; задача EVO не входит; блок скрыт до своей очереди", async () => {
+  it("дело, даты, «Мой список», CSCA - с шагом stagger; задача EVO не входит; блок скрыт до своей очереди", async () => {
     setReducedMotionForTests(false);
     const start = jest.fn();
     const timing = jest.spyOn(Animated, "timing").mockImplementation(() => ({ start, stop: jest.fn(), reset: jest.fn() }) as never);
@@ -474,7 +474,7 @@ describe("блоки входят по очереди", () => {
     // порядок входа - по слотам веба, а не по месту на экране
     const enters = timing.mock.calls.map((call) => call[1] as Animated.TimingAnimationConfig).filter((config) => config.duration === lightTokens.motionBase);
     const delays = new Set(enters.map((config) => config.delay));
-    for (const slot of [0, 1, 2, 3, 4]) expect(delays.has(slot * lightTokens.stagger)).toBe(true);
+    for (const slot of [0, 1, 2, 3]) expect(delays.has(slot * lightTokens.stagger)).toBe(true);
     expect(flat(screen.getByTestId("slot-dates")).opacity).toBe(0);
     expect(flat(screen.getByTestId("slot-evo")).opacity).toBeUndefined(); // обычный блок, без входа
   });

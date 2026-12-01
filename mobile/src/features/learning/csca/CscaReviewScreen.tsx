@@ -1,7 +1,9 @@
 // «Ошибки»: повторение с интервалами 1/3/7/14 дней (контракт §8). До 20 заданий на сегодня; ответ финален, вердикт и разбор
 // приходят в ответе. Запись замораживается на задание. Устроен как на вебе (components/portal/csca/ReviewRunner.tsx и
-// math/review/page.tsx): вводная об интервалах всегда над экраном, пустое состояние ведёт «К темам», набор заданий
-// фиксируется при открытии экрана (перечитанный банк его не сдвигает), вердикт озвучивается читалке.
+// math/review/page.tsx): пустое состояние ведёт «К темам», набор заданий фиксируется при открытии экрана (перечитанный банк
+// его не сдвигает), вердикт озвучивается читалке. Вводной сайта об интервалах нет: на экране заголовки, данные и кнопки
+// (замечание владельца 01.12.2026). Новый вид (01.12.2026, как «Учёба»): пустое состояние и итог - белые карточки без рамки,
+// кнопки в размер кнопок «Учёбы».
 import { NotebookPen } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -10,9 +12,11 @@ import type { CscaOptionId, CscaReview, CscaReviewReceipt } from "@web/lib/porta
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey } from "@/api/queries";
+import { HubCard, font } from "@/features/hub/parts";
 import { cscaFailure, reviewWrite, sendReview, type CscaFailure } from "@/features/learning/csca/api";
 import { cscaOnLabelSafe } from "@/features/learning/csca/format";
 import { ItemCard, verdictAnnouncement } from "@/features/learning/csca/ItemCard";
+import { CARD_PAD, CSCA_BUTTON } from "@/features/learning/csca/parts";
 import { ReportSheet } from "@/features/learning/csca/ReportSheet";
 import { CSCA_TOPICS_FALLBACK, openCscaTopics } from "@/features/learning/csca/routes";
 import { useWarmMath } from "@/features/learning/math/useWarmMath";
@@ -22,7 +26,6 @@ import { useLang } from "@/i18n/LangProvider";
 import type { FrozenWrite } from "@/lib/rpc";
 import { Button } from "@/ui/Button";
 import { CardSkeleton, EmptyBlock, InlineAlert } from "@/ui/CardParts";
-import { Card } from "@/ui/Screen";
 import { announce } from "@/ui/a11y";
 import { Text } from "@/ui/Text";
 
@@ -42,31 +45,29 @@ export function CscaReviewScreen() {
   const [review, setReview] = useState<CscaReview | null>(null);
   if (review === null && bank.data) setReview(bank.data);
   const header = <SubHeader title={c.reviewTitle} onBack={back} backLabel={c.backToHome} testID="review-title" />;
-  const lead = (
-    <Text variant="secondary" tone="text2" testID="review-lead">
-      {c.reviewLead}
-    </Text>
-  );
 
   if (!review) {
     return (
       <StackPage header={header} testID="review-screen">
-        {lead}
-        {bank.status === "error" ? <InlineAlert message={m(loadErrorKey(bank.error))} retryLabel={m("gate.retry")} onRetry={() => void bank.refetch()} testID="review-load-error" /> : <CardSkeleton label={m("state.loading")} lines={3} />}
+        {bank.status === "error" ? (
+          <InlineAlert message={m(loadErrorKey(bank.error))} retryLabel={m("gate.retry")} onRetry={() => void bank.refetch()} testID="review-load-error" />
+        ) : (
+          <HubCard style={{ padding: CARD_PAD }}>
+            <CardSkeleton label={m("state.loading")} lines={3} />
+          </HubCard>
+        )}
       </StackPage>
     );
   }
   if (review.items.length === 0) {
     return (
       <StackPage header={header} testID="review-screen">
-        {lead}
         <ReviewEmpty review={review} />
       </StackPage>
     );
   }
   return (
     <StackPage header={header} testID="review-screen">
-      {lead}
       <ReviewRunner review={review} />
     </StackPage>
   );
@@ -76,14 +77,14 @@ function ReviewEmpty({ review }: { review: CscaReview }) {
   const { lang, t, format } = useLang();
   const c = t("csca");
   return (
-    <Card>
+    <HubCard style={{ padding: CARD_PAD }}>
       <EmptyBlock
         icon={NotebookPen}
         title={c.reviewEmptyTitle}
         body={review.activeCount > 0 && review.nextDueOn ? format(c.reviewEmptyNext, { date: cscaOnLabelSafe(review.nextDueOn, lang), count: String(review.activeCount) }) : c.reviewEmptyBankBody}
-        action={<Button variant="ghost" label={c.backToTopics} onPress={openCscaTopics} testID="review-to-topics" />}
+        action={<Button variant="ghost" label={c.backToTopics} onPress={openCscaTopics} testID="review-to-topics" style={CSCA_BUTTON} />}
       />
-    </Card>
+    </HubCard>
   );
 }
 
@@ -136,21 +137,21 @@ function ReviewRunner({ review }: { review: CscaReview }) {
 
   if (!current) {
     return (
-      <Card>
-        <Text variant="heading" accessibilityRole="header" testID="review-done">
+      <HubCard style={{ padding: CARD_PAD, gap: 12 }}>
+        <Text variant="heading" accessibilityRole="header" style={font.cardTitle} testID="review-done">
           {c.reviewDoneTitle}
         </Text>
-        <Text variant="secondary" tone="text2">
+        <Text variant="secondary" tone="text2" style={font.sub}>
           {format(c.reviewDoneBody, { correct: String(correctCount), total: String(done) })}
         </Text>
-        <Button label={c.backToTopics} onPress={openCscaTopics} testID="review-done-topics" />
-      </Card>
+        <Button label={c.backToTopics} onPress={openCscaTopics} testID="review-done-topics" style={CSCA_BUTTON} />
+      </HubCard>
     );
   }
   const errorText = error === "review_not_due" ? m("learn.reviewNotDue") : error === "denied" ? c.errorDenied : error === "unavailable" ? c.errorUnavailable : error ? m("learn.reviewRejected") : null;
   return (
     <>
-      <Text variant="caption" tone="text2" testID="review-progress">
+      <Text variant="caption" tone="text2" style={font.label} testID="review-progress">
         {format(c.reviewProgress, { done: String(done), total: String(items.length) })} · {format(c.reviewBox, { n: String(result?.receipt.box ?? current.box) })}
       </Text>
       <ItemCard
@@ -167,15 +168,15 @@ function ReviewRunner({ review }: { review: CscaReview }) {
         footer={
           <View style={{ gap: 8 }}>
             {result ? (
-              <Text variant="secondary" tone="text2" testID="review-next-due">
+              <Text variant="secondary" tone="text2" style={font.sub} testID="review-next-due">
                 {reviewOutcome(result.receipt, { retired: c.reviewRetired, tomorrow: c.reviewTomorrow, nextDue: (date) => format(c.reviewNextDue, { date: cscaOnLabelSafe(date, lang) }) })}
               </Text>
             ) : null}
             {errorText ? <InlineAlert message={errorText} retryLabel={error === "unavailable" ? c.retry : undefined} onRetry={error === "unavailable" ? () => void submit() : undefined} testID="review-error" /> : null}
             {result ? (
-              <Button label={index + 1 < items.length ? c.nextItem : c.toSummary} onPress={() => { setIndex((i) => i + 1); setError(null); }} testID="review-next" />
+              <Button label={index + 1 < items.length ? c.nextItem : c.toSummary} onPress={() => { setIndex((i) => i + 1); setError(null); }} testID="review-next" style={CSCA_BUTTON} />
             ) : (
-              <Button label={busy ? c.checking : c.checkAnswer} busy={busy} disabled={selected === null && !retryable} onPress={() => void submit()} testID="review-check" />
+              <Button label={busy ? c.checking : c.checkAnswer} busy={busy} disabled={selected === null && !retryable} onPress={() => void submit()} testID="review-check" style={CSCA_BUTTON} />
             )}
           </View>
         }

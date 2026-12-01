@@ -1,24 +1,33 @@
 // «Профессии» как на сайте (#1446, #1447): «Подходят вам», поиск и группы, «Где учиться в EVO» с ценой,
 // набором и избранным. Чтения идут по настоящему пути приложения (RPC-слой, разборщики веба) на поддельном
 // транспорте; данные синтетические.
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo, Alert, Platform } from "react-native";
+import { AccessibilityInfo, Alert, Linking, Platform, StyleSheet } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { getPortalStrings } from "@web/lib/portal/i18n";
 import { topProfessionMatches } from "@web/lib/portal/profession-guide";
 import { parseProfessionCards } from "@web/lib/portal/professions";
 import { parseStudentUniversityIndexResponse } from "@web/lib/portal/university-index";
 
+import { PortalApiProvider } from "@/api/PortalApi";
+import { CARD_RADIUS } from "@/features/hub/parts";
 import { loadProfessionPrograms } from "@/features/learning/professions/api";
 import { institutionIdsForRefs, monthLabel, orvisProfileFromAttempt, resolveProgramRows, tuitionLabel } from "@/features/learning/professions/model";
 import { ProfessionCardScreen } from "@/features/learning/professions/ProfessionCardScreen";
 import { ProfessionsScreen } from "@/features/learning/professions/ProfessionsScreen";
 import { normalizeAssessmentAttempt } from "@/features/learning/tests/assessment-decode";
+import { LangProvider } from "@/i18n/LangProvider";
 import { RpcError } from "@/lib/rpc";
-import { renderPortal, testApi } from "@/test-fixtures/render";
+import { ThemeProvider } from "@/theme/ThemeProvider";
+import { darkTokens, lightTokens } from "@/theme/tokens.generated";
+import { renderPortal, testApi, testClient } from "@/test-fixtures/render";
 import { failure, fakeTransport, universityContent, uuidN } from "@/test-fixtures/universities";
 import { indexBody } from "@/test-fixtures/university-index";
+
+/** Стиль узла одним объектом (массивы стилей и `null` складываются). */
+const flatStyle = (style: unknown) => (StyleSheet.flatten(style as never) ?? {}) as Record<string, unknown>;
 
 // Что сейчас в стеке «Профессий»: по нему вход в Эви решает, класть ли экран или вернуться к уже открытому.
 let mockStackRoutes: { name: string }[] = [{ name: "index" }];
@@ -288,7 +297,10 @@ describe("экран «Профессии»", () => {
     await renderPortal(<ProfessionsScreen />, testApi(transport));
     expect(await screen.findByTestId("group-analysis")).toBeTruthy();
     expect(screen.getByTestId("group-creativity")).toBeTruthy();
-    expect(screen.getAllByText("1 профессия").length).toBeGreaterThan(0);
+    // Новый вид (01.12.2026): у заголовка группы число в сером кружке, а читалка слышит «Творчество, 1 профессия» одной фразой.
+    expect(screen.getByTestId("group-heading-creativity").props.accessibilityLabel).toBe("Творчество, 1 профессия");
+    expect(within(screen.getByTestId("group-heading-creativity")).getByText("1")).toBeTruthy();
+    expect(screen.queryByText("1 профессия")).toBeNull();
     await fireEvent.changeText(screen.getByTestId("professions-search"), "закономерност");
     await waitFor(() => expect(screen.queryByTestId("profession-designer")).toBeNull());
     expect(screen.getByTestId("profession-analyst")).toBeTruthy();
@@ -306,6 +318,8 @@ describe("экран «Профессии»", () => {
     await renderPortal(<ProfessionsScreen />, testApi(transport), "ky");
     expect(await screen.findByText("Сизге туура келет")).toBeTruthy();
     expect(screen.getAllByText("Аналитик данных (ky)").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("group-heading-analysis").props.accessibilityLabel).toBe("Талдоо, 1 кесип");
+    expect(screen.getByTestId("professions-search").props.placeholder).toBe("Кесип табуу");
   });
 });
 
@@ -333,8 +347,10 @@ describe("экран профессии: «Где учиться в EVO»", () =
     expect(screen.getByText("• Математика")).toBeTruthy();
     expect(screen.getByTestId("profession-summary")).toBeTruthy();
     expect(screen.queryByTestId("profession-more")).toBeNull();
+    expect(screen.getByTestId("profession-more-toggle").props.accessibilityState).toMatchObject({ expanded: false });
     await fireEvent.press(screen.getByTestId("profession-more-toggle"));
     expect(screen.getByText("Разберите таблицу продаж.")).toBeTruthy();
+    expect(screen.getByTestId("profession-more-toggle").props.accessibilityState).toMatchObject({ expanded: true });
     // Вуз открывается карточкой каталога.
     await fireEvent.press(screen.getAllByTestId(`program-uni-${uuidN(1)}`)[0]!);
     expect(router.push).toHaveBeenCalledWith(`/universities/${uuidN(1)}`);
@@ -353,6 +369,20 @@ describe("экран профессии: «Где учиться в EVO»", () =
     await waitFor(() => expect(t.calls.some((c) => c.name === "set_university_favorite_v1")).toBe(true));
     expect(t.calls.find((c) => c.name === "set_university_favorite_v1")?.args).toEqual({ p_institution_id: uuidN(1), p_favored: true });
     await waitFor(() => expect(screen.getAllByTestId(`program-fav-${uuidN(1)}`).map((n) => n.props.accessibilityLabel)).toEqual(Array(2).fill("Убрать из избранного — Университет Зета")));
+  });
+
+  it("условие лицензии CC BY 4.0: подпись «адаптировано EVO по сводке O*NET®» и ссылки на источник и условия остаются на странице", async () => {
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    const t = fakeTransport(handlers());
+    await renderPortal(<ProfessionCardScreen cardId={CARD_A} />, testApi(t.transport));
+    await screen.findByTestId("profession-programs");
+    // подпись источника - лицензионное условие, а не пояснение: «Описание адаптировано EVO по сводке O*NET® (USDOL/ETA), лицензия CC BY 4.0…»
+    expect(screen.getByText(/Описание адаптировано EVO по сводке O\*NET® \(USDOL\/ETA\), лицензия CC BY 4\.0/)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Источник описания"));
+    expect(open).toHaveBeenLastCalledWith("https://example.org/onet");
+    await fireEvent.press(screen.getByText("Условия лицензии"));
+    expect(open).toHaveBeenLastCalledWith("https://creativecommons.org/licenses/by/4.0/");
+    open.mockRestore();
   });
 
   it("каталог недоступен: направления остаются текстом, как на сайте", async () => {
@@ -380,7 +410,8 @@ describe("верх «Профессий»: вход в Эви или карто�
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(screen.getByText("Подбор с Эви")).toBeTruthy();
     expect(screen.getByText("Не знаешь, кем стать?")).toBeTruthy();
-    expect(screen.getByText("Несколько вопросов — и три профессии из каталога")).toBeTruthy();
+    // Поясняющей строки под заголовком нет (правило владельца 01.12.2026: заголовки, данные и кнопки); ключ в словаре веба остался.
+    expect(screen.queryByText("Несколько вопросов — и три профессии из каталога")).toBeNull();
     expect(screen.getByText("Поговорить с Эви")).toBeTruthy();
     expect(heroRobot()).toMatchObject({ face: "happy", settled: true, still: true, size: 56 });
     expect(screen.queryByTestId("professions-test-open")).toBeNull();
@@ -468,7 +499,7 @@ describe("верх «Профессий»: вход в Эви или карто�
     expect(await screen.findByText(ky["evi.heroAction"])).toBeTruthy();
     expect(screen.getByText(ky["tab.evi"])).toBeTruthy();
     expect(screen.getByText(ky.testTitle)).toBeTruthy();
-    expect(screen.getByText(ky["evi.heroMeta"])).toBeTruthy();
+    expect(screen.queryByText(ky["evi.heroMeta"])).toBeNull();
   });
 });
 
@@ -493,6 +524,13 @@ describe("карточка теста интересов (когда Эви не
     expect(screen.getByText("92 утверждения · около 10 минут")).toBeTruthy();
     expect(screen.getByText("Пройти тест")).toBeTruthy();
     expect(screen.queryByTestId("test-hero-progress")).toBeNull();
+    // Новый вид: белая карточка без рамки, подпись над заголовком серая (не красная капитель), красная только кнопка.
+    const card = flatStyle(screen.getByTestId("test-hero").props.style);
+    expect(card).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface, boxShadow: lightTokens.shadowCard });
+    expect(card.borderWidth).toBeUndefined();
+    expect(flatStyle(screen.getByText("Тест интересов").props.style)).toMatchObject({ color: lightTokens.text2 });
+    expect(flatStyle(screen.getByText("Тест интересов").props.style).textTransform).toBeUndefined();
+    expect(flatStyle(button.props.style).backgroundColor).toBe(lightTokens.accent);
     await fireEvent.press(button);
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92", from: "professions" } });
   });
@@ -502,7 +540,10 @@ describe("карточка теста интересов (когда Эви не
     await screen.findByTestId("professions-test-open");
     expect(screen.getByText("Отвечено")).toBeTruthy();
     expect(screen.getByTestId("test-hero-count").props.children).toBe("12 из 92");
-    expect(screen.getByTestId("test-hero-bar", { includeHiddenElements: true }).props.style.width).toBe("13%");
+    // Полоса нового вида (`ProgressLine`): доля и для читалки, и шириной заполнения.
+    expect(screen.getByTestId("test-hero-bar").props.accessibilityValue).toMatchObject({ min: 0, max: 92, now: 12 });
+    expect(screen.getByTestId("test-hero-bar").props.accessibilityLabel).toBe("Отвечено: 12 из 92");
+    expect(parseFloat(flatStyle(screen.getByTestId("test-hero-bar-fill").props.style).width as string)).toBeCloseTo((12 / 92) * 100, 5);
     expect(screen.getByText("Продолжить")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("professions-test-open"));
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92", from: "professions" } });
@@ -513,9 +554,12 @@ describe("карточка теста интересов (когда Эви не
     await screen.findByTestId("professions-test-open");
     expect(screen.getByText("Тест пройден")).toBeTruthy();
     expect(screen.getByTestId("test-hero-count").props.children).toBe("92 из 92");
-    expect(screen.getByTestId("test-hero-bar", { includeHiddenElements: true }).props.style.width).toBe("100%");
+    expect(flatStyle(screen.getByTestId("test-hero-bar-fill").props.style).width).toBe("100%");
     expect(screen.getByText("Пройти заново")).toBeTruthy();
     expect(screen.queryByText("Продолжить")).toBeNull();
+    // «Пройти заново» - вторая кнопка (поверхность и линия), а не красная главная; «Тест пройден» - зелёным словом, как на «Учёбе».
+    expect(flatStyle(screen.getByTestId("professions-test-open").props.style)).toMatchObject({ backgroundColor: lightTokens.surface, borderColor: lightTokens.line, borderWidth: 1 });
+    expect(flatStyle(screen.getByText("Тест пройден").props.style).color).toBe(lightTokens.ok);
   });
 
   it("пройден и начат заново: «Отвечено 30 из 92» и «Продолжить»", async () => {
@@ -591,7 +635,8 @@ describe("фото профессий", () => {
     await renderPortal(<ProfessionCardScreen cardId={CARD_A} />, testApi(transport));
     const photo = await screen.findByTestId("profession-photo", { includeHiddenElements: true });
     expect(flat(photo.props.style).aspectRatio).toBeCloseTo(16 / 9, 5);
-    expect(flat(photo.props.style).borderRadius).toBe(12);
+    // Скругление карточек нового вида (20), а не прежние 12.
+    expect(flat(photo.props.style).borderRadius).toBe(CARD_RADIUS);
     expect(photo.props.priority).toBe("high");
     expect(photo.props.accessible).toBe(false);
   });
@@ -699,5 +744,181 @@ describe("избранное в «Где учиться в EVO»: слова, с
     await renderPortal(<ProfessionCardScreen cardId={CARD_A} />, testApi(t.transport));
     await heartOf();
     expect(screen.getAllByTestId(`program-uni-${uuidN(1)}`)[0]!.props.accessibilityLanguage).toBe("en");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 01.12.2026: новый вид «Профессий» («Живой EVO»): белые карточки без рамки на сером, крупный заголовок, чипы без красного, пояснения
+// под «?», и самый простой экран (правило владельца 01.12.2026: заголовки, данные и кнопки)
+
+describe("новый вид каталога «Профессий»", () => {
+  const openCatalog = async () => {
+    const { transport } = fakeTransport(withConsent(GRANTED, baseHandlers(true)));
+    await renderPortal(<ProfessionsScreen />, testApi(transport));
+    await screen.findByTestId("profession-analyst");
+  };
+
+  it("заголовок 30 pt под «‹ Ещё»; карточка профессии белая, радиус 20, мягкая тень, без рамки; метки интересов серыми чипами", async () => {
+    await openCatalog();
+    expect(flatStyle(screen.getByTestId("title-professions").props.style)).toMatchObject({ fontSize: 30, lineHeight: 36 });
+    expect(screen.getByTestId("professions-back")).toBeTruthy();
+    const card = flatStyle(screen.getByTestId("profession-analyst-card").props.style);
+    expect(card).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface, boxShadow: lightTokens.shadowCard });
+    expect(card.borderWidth).toBeUndefined();
+    // Метка - слово серым на серой подложке, без своего цвета (интерес - не состояние и не тревога).
+    const tag = within(screen.getByTestId("profession-analyst")).getByText("Анализ");
+    expect(flatStyle(tag.props.style).color).toBe(lightTokens.text2);
+    expect(flatStyle(tag.parent!.props.style).backgroundColor).toBe(lightTokens.bg);
+    // Вход в Эви: та же карточка без рамки, подпись серая, красная только кнопка.
+    const hero = flatStyle(screen.getByTestId("evi-hero").props.style);
+    expect(hero).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface });
+    expect(hero.borderWidth).toBeUndefined();
+    expect(flatStyle(screen.getByText("Подбор с Эви").props.style).color).toBe(lightTokens.text2);
+    expect(flatStyle(screen.getByTestId("professions-evi-open").props.style).backgroundColor).toBe(lightTokens.accent);
+    // Ключей словаря на экране нет.
+    expect(screen.queryByText(/^(scale|groupCount|evi|tab)\./u)).toBeNull();
+  });
+
+  it("поиск: подпись в поле и для читалки, видимой строки над полем нет; в фокусе граница цвета текста", async () => {
+    await openCatalog();
+    const field = screen.getByTestId("professions-search");
+    expect(field.props.placeholder).toBe("Найти профессию");
+    expect(field.props.accessibilityLabel).toBe("Найти профессию");
+    expect(field.props.returnKeyType).toBe("search");
+    expect(screen.queryByText("Найти профессию")).toBeNull();
+    const frame = () => flatStyle(screen.getByTestId("professions-search-field").props.style);
+    expect(frame()).toMatchObject({ backgroundColor: lightTokens.surface, borderColor: lightTokens.line, borderWidth: 1 });
+    expect(frame().minHeight).toBeGreaterThanOrEqual(44);
+    await fireEvent(field, "focus");
+    expect(frame().borderColor).toBe(lightTokens.text);
+    await fireEvent(field, "blur");
+    expect(frame().borderColor).toBe(lightTokens.line);
+  });
+
+  it("чипы интересов: выбранный тёмный с белой подписью, остальные белые с линией, красного нет; цель 44; у строки есть имя", async () => {
+    await openCatalog();
+    const chip = (id: string) => flatStyle(screen.getByTestId(`filter-chip-${id}`).props.style);
+    expect(screen.getByTestId("filter-all").props.accessibilityState).toMatchObject({ selected: true });
+    expect(chip("all")).toMatchObject({ backgroundColor: lightTokens.text, borderColor: lightTokens.text });
+    expect(flatStyle(within(screen.getByTestId("filter-chip-all")).getByText("Все").props.style).color).toBe(lightTokens.surface);
+    expect(chip("altruism")).toMatchObject({ backgroundColor: lightTokens.surface, borderColor: lightTokens.line });
+    await fireEvent.press(screen.getByTestId("filter-altruism"));
+    expect(screen.getByTestId("filter-altruism").props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId("filter-all").props.accessibilityState).toMatchObject({ selected: false });
+    expect(chip("altruism").backgroundColor).toBe(lightTokens.text);
+    for (const id of ["all", "leadership", "organization", "altruism", "creativity", "analysis", "production", "adventure", "erudition"]) {
+      expect([lightTokens.accent, lightTokens.accentSoft]).not.toContain(chip(id).backgroundColor);
+      expect(chip(id).borderColor).not.toBe(lightTokens.accent);
+      expect(flatStyle(screen.getByTestId(`filter-${id}`).props.style).minHeight).toBe(44);
+    }
+    expect(screen.getByTestId("professions-filters").props.accessibilityLabel).toBe("Фильтр по интересам");
+  });
+
+  it("«Подходят вам»: откуда список и как считается процент - под «?», без нажатия строки нет; процент цветом текста; читалка слышит сильные стороны", async () => {
+    await openCatalog();
+    // «Подходят вам» ждёт ещё и чтения собственной попытки теста: блок появляется после каталога.
+    const toggle = await screen.findByTestId("matches-help-toggle");
+    expect(screen.queryByText("По результату теста интересов")).toBeNull();
+    expect(toggle.props.accessibilityLabel).toBe("По результату теста интересов. Как считается процент");
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(within(toggle).getByText("?")).toBeTruthy();
+    await fireEvent.press(toggle);
+    expect(screen.getByText("По результату теста интересов")).toBeTruthy();
+    expect(screen.getByText(/а не назначение/u)).toBeTruthy();
+    expect(screen.getByTestId("matches-help-toggle").props.accessibilityState).toMatchObject({ expanded: true });
+    expect(flatStyle(screen.getByTestId("match-percent-analyst").props.style).color).toBe(lightTokens.text);
+    expect(screen.getByTestId("match-analyst").props.accessibilityLabel).toBe("Аналитик данных. Совпадение 90%. Сильные стороны: Анализ, Эрудиция");
+    expect(flatStyle(screen.getByTestId("match-analyst-card").props.style)).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface });
+  });
+
+  it("пустой фильтр: белая карточка с пояснением, что сделать; поиск без совпадений - строка, а не пустота", async () => {
+    const { transport } = fakeTransport(withConsent(GRANTED, baseHandlers(false)));
+    await renderPortal(<ProfessionsScreen />, testApi(transport));
+    await screen.findByTestId("profession-analyst");
+    await fireEvent.press(screen.getByTestId("filter-adventure"));
+    const empty = await screen.findByTestId("professions-empty");
+    expect(flatStyle(empty.props.style)).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface });
+    expect(within(empty).getByText("По этому интересу пока нет карточек")).toBeTruthy();
+    expect(within(empty).getByText("Уберите фильтр или выберите другой интерес.")).toBeTruthy();
+  });
+
+  it("тёмная тема: карточки и поле в цветах темы, без тени; выбранный чип светлый с тёмной подписью", async () => {
+    const fake = fakeTransport(withConsent(GRANTED, baseHandlers(true)));
+    await render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <ThemeProvider initial="dark">
+          <LangProvider initial="ru">
+            <PortalApiProvider api={testApi(fake.transport)} client={testClient()}>
+              <ProfessionsScreen />
+            </PortalApiProvider>
+          </LangProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    await screen.findByTestId("profession-analyst");
+    const card = flatStyle(screen.getByTestId("profession-analyst-card").props.style);
+    expect(card.backgroundColor).toBe(darkTokens.surface);
+    expect(card.boxShadow).toBeUndefined();
+    expect(flatStyle(screen.getByTestId("evi-hero").props.style).boxShadow).toBeUndefined();
+    expect(flatStyle(screen.getByTestId("filter-chip-all").props.style).backgroundColor).toBe(darkTokens.text);
+    expect(flatStyle(within(screen.getByTestId("filter-chip-all")).getByText("Все").props.style).color).toBe(darkTokens.surface);
+    expect(flatStyle(screen.getByTestId("professions-search-field").props.style).backgroundColor).toBe(darkTokens.surface);
+    expect(flatStyle(screen.getByTestId("professions-search").props.style).color).toBe(darkTokens.text);
+  });
+});
+
+describe("новый вид страницы профессии", () => {
+  const handlers = { profession_card_v1: CARD_BODY, student_university_index_v1: indexBody(), student_university_detail_v1: detail(), student_university_favorites_v1: [] };
+
+  it("белая карточка «о работе» с метками; предметы и навыки - списки в своих карточках под заголовками секций", async () => {
+    const t = fakeTransport(handlers);
+    await renderPortal(<ProfessionCardScreen cardId={CARD_A} />, testApi(t.transport));
+    const about = await screen.findByTestId("profession-about");
+    expect(flatStyle(about.props.style)).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface });
+    expect(flatStyle(about.props.style).borderWidth).toBeUndefined();
+    expect(within(about).getByText("Анализ")).toBeTruthy();
+    expect(within(about).getByText("Эрудиция")).toBeTruthy();
+    expect(within(about).getByTestId("profession-summary")).toBeTruthy();
+    expect(within(about).getByText("Разбирает таблицы и строит выводы.")).toBeTruthy();
+    expect(screen.getByText("Ключевые школьные предметы").props.accessibilityRole).toBe("header");
+    expect(screen.getByText("Навыки").props.accessibilityRole).toBe("header");
+    expect(screen.getByText("• Статистика")).toBeTruthy();
+  });
+
+  it("«Где учиться»: вуз - строка-переход со значком и шевроном, факты на серой подложке; у строки без вуза фактов нет, только оговорка", async () => {
+    const t = fakeTransport(handlers);
+    await renderPortal(<ProfessionCardScreen cardId={CARD_A} />, testApi(t.transport));
+    await screen.findByTestId("profession-programs");
+    const [found, noProgram] = screen.getAllByTestId("program-apu");
+    expect(flatStyle(found!.props.style)).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface });
+    const link = within(found!).getByTestId(`program-uni-${uuidN(1)}`);
+    expect(link.props.accessibilityRole).toBe("link");
+    expect(link.props.accessibilityLabel).toBe("Университет Зета. Информатика");
+    expect(within(link).getByText("Университет Зета")).toBeTruthy();
+    expect(within(link).getByText("Информатика")).toBeTruthy();
+    // Цена, страна и набор - строками «подпись: значение» (читалка слышит их одной фразой).
+    expect(within(found!).getByLabelText("Стоимость в год: ≈ $7 500")).toBeTruthy();
+    expect(within(found!).getByLabelText("Страна: Малайзия")).toBeTruthy();
+    expect(within(found!).queryByText("нет данных")).toBeNull();
+    // Программа не найдена: страна есть, цены и набора нет - «нет данных», не ноль.
+    expect(within(noProgram!).getAllByText("нет данных")).toHaveLength(2);
+    // Вуза нет в каталоге: три «нет данных» ничего не сообщали бы - фактов и кнопки избранного нет, оговорка на месте.
+    const missing = screen.getByTestId("program-sunway-x");
+    expect(within(missing).queryByText("Страна")).toBeNull();
+    expect(within(missing).queryByText("нет данных")).toBeNull();
+    expect(within(missing).queryByText("В избранное")).toBeNull();
+    expect(within(missing).getByText(/Вуза с этой программой сейчас нет в каталоге/u)).toBeTruthy();
+    // Избранное - вторая кнопка с линией (не красная рамка), цель не меньше 44.
+    const heart = within(found!).getByTestId(`program-fav-${uuidN(1)}`);
+    expect(flatStyle(heart.props.style)).toMatchObject({ borderColor: lightTokens.line, backgroundColor: lightTokens.surface, borderRadius: 14 });
+    expect(flatStyle(heart.props.style).minHeight as number).toBeGreaterThanOrEqual(44);
+  });
+
+  it("каталог вузов недоступен: направления списком в белой карточке", async () => {
+    const t = fakeTransport({ ...handlers, student_university_index_v1: failure("500", 500) });
+    await renderPortal(<ProfessionCardScreen cardId={CARD_A} />, testApi(t.transport));
+    const directions = await screen.findByTestId("profession-directions");
+    expect(flatStyle(directions.props.style)).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface });
+    expect(within(directions).getByText("• Информатика")).toBeTruthy();
   });
 });

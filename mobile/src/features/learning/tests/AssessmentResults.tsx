@@ -3,20 +3,26 @@
 // источником, «Как читать результат и его ограничения». Содержание (метаданные, разборы, профессии, ограничения) приходит от
 // сервера со своей локалью и не переводится, подписи интерфейса - словарь `tests` (RU и KY).
 // Названия шкал для кыргызского остаются из словаря приложения (решение владельца 25.11, D12): содержание у сервера только русское.
+// Новый вид (30.11.2026): сводка карточкой с чипом «Завершён» и крупным счётом, темы, шкалы, разбор и профессии - строками в одной
+// карточке через линию (`RowGroup`), полосы цветом текста, а не красным. Поясняющих строк сайта (вводная карты интересов, о шкалах,
+// о повторе теста) нет: на экране заголовки, данные и кнопки (замечание владельца 01.12.2026); оговорки «не сертификат» и «не научный
+// прогноз» остаются.
 import { router } from "expo-router";
 import { useEffect, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 
 import type { AssessmentAttempt, AssessmentProfession, OrvisScale } from "@web/lib/student-assessment-contract";
 
+import { StatusChip } from "@/features/hub/controls";
+import { HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { Disclosure } from "@/features/learning/tests/Disclosure";
+import { BUTTON_SHAPE, RowGroup, ShareBar } from "@/features/learning/tests/look";
 import { useLang } from "@/i18n/LangProvider";
 import type { PortalStrings } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
 import { Button } from "@/ui/Button";
 import { InlineAlert } from "@/ui/CardParts";
-import { Card } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
 type TestsStrings = PortalStrings<"tests">;
@@ -26,27 +32,21 @@ function topicName(topic: string, s: TestsStrings): string | null {
   return topic === "grammar" || topic === "vocabulary" || topic === "reading" ? s[`topic.${topic}`] : null;
 }
 
-/** Полоса значения (`<meter>` сайта): высота 12, цвет акцента, читалка слышит только готовую подпись. */
-function Meter({ fraction, label, color }: { fraction: number; label: string; color?: string }) {
-  const { tokens } = useTheme();
-  const share = Math.min(1, Math.max(0, Number.isFinite(fraction) ? fraction : 0));
+/** Строка с полосой (тема, шкала): название слева, значение справа (на узком экране - строкой ниже), под ними полоса и подписи. */
+function ShareRow({ name, value, share, label, children, testID }: { name: string; value: string; share: number; label: string; children?: ReactNode; testID: string }) {
   return (
-    <View accessible accessibilityLabel={label} style={{ height: 12, marginTop: 10, borderRadius: tokens.radiusChip, backgroundColor: tokens.line, overflow: "hidden" }}>
-      <View style={{ height: 12, width: `${share * 100}%`, borderRadius: tokens.radiusChip, backgroundColor: color ?? tokens.accent }} />
-    </View>
-  );
-}
-
-/** Одна карточка со строками через линию (`.pt-res-list`). */
-function RowList({ children }: { children: ReactNode[] }) {
-  const { tokens, scheme } = useTheme();
-  return (
-    <View style={{ paddingHorizontal: 16, backgroundColor: tokens.surface, borderRadius: tokens.radiusCard, borderWidth: 1, borderColor: tokens.line, boxShadow: scheme === "dark" ? undefined : tokens.shadowCard }}>
-      {children.map((child, i) => (
-        <View key={i} style={{ paddingVertical: 16, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: tokens.line }}>
-          {child}
-        </View>
-      ))}
+    <View testID={testID} style={{ padding: 16, gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 16, rowGap: 2 }}>
+        <Text variant="body" style={[font.rowTitle, { flexShrink: 1 }]}>
+          {name}
+        </Text>
+        <Text variant="secondary" bold style={{ fontVariant: ["tabular-nums"] }}>
+          {value}
+        </Text>
+      </View>
+      {/* Заливка полосы - `bar-<строка>`, а не `<строка>-bar`: поиск строк шкал по началу `scale-` её не цепляет. */}
+      <ShareBar share={share} label={label} fillTestID={`bar-${testID}`} />
+      {children}
     </View>
   );
 }
@@ -60,12 +60,12 @@ function Link({ label, url }: { label: string; url: string }) {
 }
 
 /** Профессия: что делают за день, навыки, учебные направления, путь, пробное задание, редакционная пометка и источник с лицензией. */
-function ProfessionCard({ profession, s }: { profession: AssessmentProfession; s: TestsStrings }) {
+function ProfessionRow({ profession, s }: { profession: AssessmentProfession; s: TestsStrings }) {
   const { tokens } = useTheme();
   const { format } = useLang();
   const source = profession.source;
   return (
-    <Disclosure title={profession.title} testID={`profession-${profession.id}`}>
+    <Disclosure title={profession.title} variant="row" testID={`profession-${profession.id}`}>
       <Text variant="secondary" tone="text2">
         {profession.summary}
       </Text>
@@ -99,7 +99,7 @@ function ProfessionCard({ profession, s }: { profession: AssessmentProfession; s
           {profession.careerPath.join(" → ")}
         </Text>
       ) : null}
-      <View style={{ padding: 12, borderRadius: tokens.radiusItem, backgroundColor: tokens.bg }}>
+      <View style={{ padding: 12, borderRadius: 12, backgroundColor: tokens.bg }}>
         <Text variant="secondary" tone="text2">
           <Text variant="secondary" bold>
             {s.professionTry}
@@ -120,6 +120,7 @@ function ProfessionCard({ profession, s }: { profession: AssessmentProfession; s
 
 export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAttempt; onRestart: () => void }) {
   const { lang, t, format } = useLang();
+  const { tokens } = useTheme();
   const s = t("tests");
   const result = attempt.result;
   const english = result?.english;
@@ -137,144 +138,127 @@ export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAt
   const scaleName = (id: OrvisScale) => s[`scale.${id}`];
   const scaleLabel = (id: OrvisScale) => (lang === "ky" ? scaleName(id) : (meta.scales?.find((m) => m.id === id)?.label ?? scaleName(id)));
   return (
-    <View style={{ gap: 24 }} testID="assessment-result">
-      <Card>
-        <Text variant="caption" tone="text2" bold>
-          {s.resultCompleted}
-        </Text>
-        <Text variant="title" accessibilityRole="header" testID="result-score">
+    <View style={{ gap: 16 }} testID="assessment-result">
+      <HubCard style={{ padding: 16, gap: 10 }} testID="result-summary">
+        <View style={{ alignItems: "flex-start" }}>
+          <StatusChip label={s.resultCompleted} tone="ok" />
+        </View>
+        {/* Счёт английского - крупное число, как отсчёт на «Учёбе»; у профориентации заголовок карты интересов. */}
+        <Text variant="display" accessibilityRole="header" testID="result-score" style={english ? font.big : { fontSize: 26, lineHeight: 32 }}>
           {title}
         </Text>
         {english?.band ? (
-          <Text variant="body" bold testID="result-band">
+          <Text variant="body" style={font.rowTitle} testID="result-band">
             {meta.bands?.find((b) => b.id === english.band)?.label ?? s.resultBandFallback}
           </Text>
         ) : null}
-        <Text variant="body">{english ? s.resultEnglishLead : s.resultCareerLead}</Text>
-        <Text variant="caption" tone="text2">
+        {english ? <Text variant="secondary">{s.resultEnglishLead}</Text> : null}
+        <Text variant="secondary" tone="text2" style={font.sub}>
           {s.resultSavedNote}
         </Text>
-      </Card>
+      </HubCard>
 
       {english ? (
         <>
-          <View style={{ gap: 12 }}>
-            <Text variant="heading" accessibilityRole="header">
-              {s.topicsHeading}
-            </Text>
-            <RowList>
+          <View style={{ gap: 10 }}>
+            <SectionHeading title={s.topicsHeading} />
+            <RowGroup>
               {english.topics.map((topic) => {
                 const name = topicName(topic.topic, s) ?? topic.topic;
                 const ratio = topic.totalCount ? topic.correctCount / topic.totalCount : 0;
                 const recommendation = meta.recommendations?.[topic.topic as "grammar" | "vocabulary" | "reading"];
                 return (
-                  <View key={topic.topic} testID={`topic-${topic.topic}`}>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 16 }}>
-                      <Text variant="secondary" bold>
-                        {name}
-                      </Text>
-                      <Text variant="data" tone="text2">
-                        {format(s.topicShare, { correct: String(topic.correctCount), total: String(topic.totalCount) })}
-                      </Text>
-                    </View>
-                    <Meter fraction={ratio} label={format(s.topicMeterAria, { topic: name, correct: String(topic.correctCount), total: String(topic.totalCount) })} />
-                    <Text variant="caption" tone="text2" style={{ marginTop: 8 }}>
+                  <ShareRow
+                    key={topic.topic}
+                    testID={`topic-${topic.topic}`}
+                    name={name}
+                    value={format(s.topicShare, { correct: String(topic.correctCount), total: String(topic.totalCount) })}
+                    share={ratio}
+                    label={format(s.topicMeterAria, { topic: name, correct: String(topic.correctCount), total: String(topic.totalCount) })}
+                  >
+                    <Text variant="secondary" tone="text2" style={font.sub}>
                       {topic.totalCount < 4 ? s.topicFewTasks : ratio >= 0.75 ? s.topicStrong : s.topicPractice}
                     </Text>
-                    {recommendation ? (
-                      <Text variant="body" style={{ marginTop: 8 }}>
-                        {recommendation}
-                      </Text>
-                    ) : null}
-                  </View>
+                    {recommendation ? <Text variant="secondary">{recommendation}</Text> : null}
+                  </ShareRow>
                 );
               })}
-            </RowList>
+            </RowGroup>
           </View>
-          <View style={{ gap: 12 }}>
-            <Text variant="heading" accessibilityRole="header">
-              {s.reviewSectionHeading}
-            </Text>
-            <Text variant="caption" tone="text2">
-              {s.reviewSectionNote}
-            </Text>
-            {english.feedback.map((f, i) => {
-              const question = questionsById[f.questionId];
-              const skill = meta.blueprint?.find((b) => b.questionId === f.questionId)?.skill;
-              const label = (skill && meta.skillLabels?.[skill]) || topicName(f.topic, s) || s.feedbackFallbackTopic;
-              const optionLabel = (id: string) => question?.options.find((o) => o.id === id)?.label;
-              return (
-                <Disclosure key={f.questionId} title={`${i + 1}. ${f.correct ? s.feedbackCorrect : s.feedbackNeedsReview} — ${label}`} testID={`feedback-${i + 1}`}>
-                  {question?.passage ? (
-                    <Text variant="secondary" tone="text2" accessibilityLanguage="en">
-                      {question.passage}
+          <View style={{ gap: 10 }}>
+            <SectionHeading title={s.reviewSectionHeading} />
+            <RowGroup>
+              {english.feedback.map((f, i) => {
+                const question = questionsById[f.questionId];
+                const skill = meta.blueprint?.find((b) => b.questionId === f.questionId)?.skill;
+                const label = (skill && meta.skillLabels?.[skill]) || topicName(f.topic, s) || s.feedbackFallbackTopic;
+                const optionLabel = (id: string) => question?.options.find((o) => o.id === id)?.label;
+                return (
+                  <Disclosure key={f.questionId} variant="row" title={`${i + 1}. ${f.correct ? s.feedbackCorrect : s.feedbackNeedsReview} — ${label}`} testID={`feedback-${i + 1}`}>
+                    {question?.passage ? (
+                      <View style={{ padding: 12, borderRadius: 12, backgroundColor: tokens.bg }}>
+                        <Text variant="secondary" accessibilityLanguage="en">
+                          {question.passage}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <Text variant="secondary" bold accessibilityLanguage="en">
+                      {question?.prompt}
                     </Text>
-                  ) : null}
-                  <Text variant="secondary" bold accessibilityLanguage="en">
-                    {question?.prompt}
-                  </Text>
-                  <Text variant="secondary">
-                    {s.yourAnswer}{" "}
-                    <Text variant="secondary" accessibilityLanguage="en">
-                      {optionLabel(f.selectedOptionId)}
+                    <Text variant="secondary">
+                      {s.yourAnswer}{" "}
+                      <Text variant="secondary" accessibilityLanguage="en">
+                        {optionLabel(f.selectedOptionId)}
+                      </Text>
                     </Text>
-                  </Text>
-                  <Text variant="secondary">
-                    {s.correctAnswer}{" "}
-                    <Text variant="secondary" accessibilityLanguage="en">
-                      {optionLabel(f.correctOptionId)}
+                    <Text variant="secondary">
+                      {s.correctAnswer}{" "}
+                      <Text variant="secondary" accessibilityLanguage="en">
+                        {optionLabel(f.correctOptionId)}
+                      </Text>
                     </Text>
-                  </Text>
-                  <Text variant="secondary" tone="text2">
-                    {f.explanation}
-                  </Text>
-                </Disclosure>
-              );
-            })}
+                    <Text variant="secondary" tone="text2">
+                      {f.explanation}
+                    </Text>
+                  </Disclosure>
+                );
+              })}
+            </RowGroup>
           </View>
         </>
       ) : null}
 
       {orvis ? (
         <>
-          <View style={{ gap: 12 }}>
-            <Text variant="heading" accessibilityRole="header">
-              {s.scalesHeading}
-            </Text>
-            <Text variant="caption" tone="text2">
-              {s.scalesNote}
-            </Text>
-            <RowList>
+          <View style={{ gap: 10 }}>
+            <SectionHeading title={s.scalesHeading} />
+            <RowGroup>
               {scales.map((sc) => {
                 const mean = sc.mean.toFixed(2);
                 const description = meta.scales?.find((m) => m.id === sc.scale)?.description;
                 return (
-                  <View key={sc.scale} testID={`scale-${sc.scale}`}>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 16 }}>
-                      <Text variant="secondary" bold style={{ flexShrink: 1 }}>
-                        {scaleLabel(sc.scale)}
-                      </Text>
-                      <Text variant="data" tone="text2">
-                        {format(s.scaleShare, { mean })}
-                      </Text>
-                    </View>
-                    <Meter fraction={(sc.mean - 1) / 4} label={format(s.scaleMeterAria, { scale: scaleName(sc.scale), mean })} />
+                  <ShareRow
+                    key={sc.scale}
+                    testID={`scale-${sc.scale}`}
+                    name={scaleLabel(sc.scale)}
+                    value={format(s.scaleShare, { mean })}
+                    share={(sc.mean - 1) / 4}
+                    label={format(s.scaleMeterAria, { scale: scaleName(sc.scale), mean })}
+                  >
                     {description ? (
-                      <Text variant="caption" tone="text2" style={{ marginTop: 8 }}>
+                      <Text variant="secondary" tone="text2" style={font.sub}>
                         {description}
                       </Text>
                     ) : null}
-                  </View>
+                  </ShareRow>
                 );
               })}
-            </RowList>
+            </RowGroup>
           </View>
           {meta.professions && meta.professions.length > 0 ? (
-            <View style={{ gap: 12 }}>
-              <Text variant="heading" accessibilityRole="header">
-                {s.professionsHeading}
-              </Text>
-              <Text variant="caption" tone="text2">
+            <View style={{ gap: 10 }}>
+              <SectionHeading title={s.professionsHeading} />
+              <Text variant="secondary" tone="text2" style={font.sub}>
                 {s.professionsNote}
               </Text>
               {meta.professionAttribution ? (
@@ -282,14 +266,18 @@ export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAt
                   {meta.professionAttribution}
                 </Text>
               ) : null}
-              {preferred.map((p) => (
-                <ProfessionCard key={p.id} profession={p} s={s} />
-              ))}
+              <RowGroup>
+                {preferred.map((p) => (
+                  <ProfessionRow key={p.id} profession={p} s={s} />
+                ))}
+              </RowGroup>
               {other.length > 0 ? (
                 <Disclosure title={s.showOtherProfessions} variant="link" testID="other-professions">
-                  {other.map((p) => (
-                    <ProfessionCard key={p.id} profession={p} s={s} />
-                  ))}
+                  <RowGroup>
+                    {other.map((p) => (
+                      <ProfessionRow key={p.id} profession={p} s={s} />
+                    ))}
+                  </RowGroup>
                 </Disclosure>
               ) : null}
             </View>
@@ -304,10 +292,10 @@ export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAt
           </Text>
         ))}
       </Disclosure>
-      <View style={{ gap: 8 }}>
-        <Button variant="ghost" label={s.cardRetake} onPress={onRestart} testID="assessment-restart" />
+      <View style={{ gap: 10 }}>
+        <Button variant="ghost" label={s.cardRetake} onPress={onRestart} style={BUTTON_SHAPE} testID="assessment-restart" />
         {/* К каталогу, а не новый каталог поверх теста: из другого раздела тест в стеке «Тестов» единственный (см. `exit.ts`). */}
-        <Button variant="ghost" label={s.backToTests} onPress={() => router.dismissTo("/tests")} testID="assessment-back-to-tests" />
+        <Button variant="ghost" label={s.backToTests} onPress={() => router.dismissTo("/tests")} style={BUTTON_SHAPE} testID="assessment-back-to-tests" />
       </View>
     </View>
   );

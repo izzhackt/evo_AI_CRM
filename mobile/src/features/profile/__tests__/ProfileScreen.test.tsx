@@ -67,6 +67,13 @@ async function openSettings() {
   await fireEvent.press(await screen.findByTestId("profile-part-settings"));
 }
 
+/** «Конфиденциальность» - отдельный экран из «Настроек» (замечание владельца 01.12.2026). */
+async function openPrivacy() {
+  await openSettings();
+  await fireEvent.press(screen.getByTestId("profile-privacy-row"));
+  await screen.findByTestId("privacy-screen");
+}
+
 let openURL: jest.SpyInstance;
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -122,13 +129,13 @@ describe("ProfileScreen", () => {
     await fireEvent.press(screen.getByTestId("profile-lang-row"));
     await fireEvent.press(await screen.findByTestId("profile-lang-ky"));
     expect(await screen.findByText("Не удалось сохранить язык. Повторите.")).toBeTruthy();
-    expect(screen.getByTestId("deletion-start")).toBeTruthy();
+    expect(screen.getByTestId("profile-privacy-row")).toBeTruthy();
   });
 
   it("политика и поддержка открываются в браузере, лицензии — экраном со списком", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
-    await openSettings();
+    await openPrivacy();
     await fireEvent.press(await screen.findByTestId("profile-privacy"));
     expect(openURL).toHaveBeenCalledWith("https://evoadmissions.com/ru/privacy/");
     await fireEvent.press(screen.getByTestId("profile-support"));
@@ -145,15 +152,15 @@ describe("ProfileScreen", () => {
     openURL.mockRejectedValueOnce(new Error("no handler"));
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
-    await openSettings();
+    await openPrivacy();
     await fireEvent.press(await screen.findByTestId("profile-privacy"));
     expect(await screen.findByText("Не удалось открыть ссылку.")).toBeTruthy();
   });
 
-  it("конфиденциальность (решение владельца 14.11.2026): политика, поддержка, согласие на ИИ и удаление в «Настройках», без объяснений", async () => {
+  it("конфиденциальность (решения владельца 14.11 и 01.12.2026): политика, согласие на ИИ и удаление - на отдельном экране, без объяснений", async () => {
     const { transport } = fakeTransport(handlers({ portal_ai_consent_get_v1: { ...CONSENT, status: "granted", policyVersion: "2026-10-25", decidedAt: "2026-11-02T10:00:00+00:00" } }));
     await renderPortal(<ProfileScreen />, testApi(transport));
-    await openSettings();
+    await openPrivacy();
     await screen.findByTestId("ai-consent-revoke");
     expect(screen.getByText("Политика конфиденциальности")).toBeTruthy();
     expect(screen.getByText("Поддержка EVO")).toBeTruthy();
@@ -168,9 +175,10 @@ describe("ProfileScreen", () => {
   it("выход: signOut вызывается; блок согласия на ИИ и удаления на экране", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
-    await openSettings();
+    await openPrivacy();
     await screen.findByTestId("ai-consent-row");
     await screen.findByTestId("deletion-start");
+    await fireEvent.press(screen.getByTestId("privacy-close"));
     await fireEvent.press(screen.getByTestId("sign-out"));
     await waitFor(() => expect(mockSession.signOut).toHaveBeenCalledTimes(1));
   });
@@ -410,5 +418,23 @@ describe("шапка с именем: у имени своя колонка, к�
     expect(name.props.adjustsFontSizeToFit).toBe(true);
     expect(name.props.minimumFontScale).toBe(0.6);
     expect(name.props.maxFontSizeMultiplier).toBe(1.4);
+  });
+});
+
+describe("«Конфиденциальность» - отдельный экран (замечание владельца 01.12.2026)", () => {
+  it("на «Настройках» нет согласия на ИИ и удаления; строка открывает экран с политикой, согласием и удалением; ✕ закрывает", async () => {
+    const { transport } = fakeTransport(handlers());
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    expect(screen.queryByTestId("ai-consent-row")).toBeNull();
+    expect(screen.queryByTestId("deletion-start")).toBeNull();
+    expect(screen.getByTestId("profile-privacy-row")).toHaveAccessibleName("Конфиденциальность");
+    await fireEvent.press(screen.getByTestId("profile-privacy-row"));
+    expect(await screen.findByTestId("privacy-screen")).toBeTruthy();
+    expect(screen.getByTestId("profile-privacy")).toBeTruthy();
+    expect(await screen.findByTestId("ai-consent-row")).toBeTruthy();
+    expect(await screen.findByTestId("deletion-start")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("privacy-close"));
+    expect(screen.queryByTestId("privacy-screen")).toBeNull();
   });
 });

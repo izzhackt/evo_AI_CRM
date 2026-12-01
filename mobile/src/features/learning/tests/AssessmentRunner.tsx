@@ -1,6 +1,7 @@
 // Прохождение теста как на сайте (`components/portal/tests/AssessmentRunner.tsx`): сверху «Ответили на N из M», состояние
 // сохранения и цельная полоса прогресса; ниже карточка со страницей заданий (english36 по одному, orvis92 по четыре
-// утверждения: «Часть N из 23»), «Назад» и «Далее», шаг «Готовы завершить?»; под ней «Сохранить и выйти».
+// утверждения: «Часть N из 23»), «Назад» и «Далее», шаг «Готовы завершить?»; под ней «Сохранить и выйти» без поясняющей строки
+// сайта под кнопкой (замечание владельца 01.12.2026: на экране заголовки, данные и кнопки).
 // Сохранение, повторы и конфликт ведёт `AssessmentSession`; уход с экрана придерживает экран (`useLeaveGuard`).
 import { useEffect, useRef } from "react";
 import { Alert, Platform, View } from "react-native";
@@ -160,12 +161,7 @@ export function AssessmentRunner({ session, state, attempt, exitNotice, exitAtte
           {!reviewing ? <Button label={page + 1 === pageCount ? s.checkAndFinish : s.next} disabled={completing} onPress={() => go(page + 1)} style={{ flex: 1 }} testID="assessment-next" /> : null}
         </View>
       </Card>
-      <View style={{ gap: 8 }}>
-        <Button variant="ghost" label={s.saveAndExit} disabled={locked} onPress={onSaveAndExit} testID="assessment-exit" />
-        <Text variant="caption" tone="text2">
-          {s.returnNote}
-        </Text>
-      </View>
+      <Button variant="ghost" label={s.saveAndExit} disabled={locked} onPress={onSaveAndExit} testID="assessment-exit" />
     </View>
   );
 }

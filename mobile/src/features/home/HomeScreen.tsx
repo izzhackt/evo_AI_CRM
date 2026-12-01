@@ -16,11 +16,11 @@ import { cscaAvailableFor, cscaHomeDates, selectCscaHomeCard } from "@web/lib/po
 import { selectStudentJourney } from "@web/lib/portal/student-journey";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
 
-import { HOME_FAVORITES_LIMIT, collectHomeDates, homeCountdown, homeParams, homeSlots, homeToday, latestNews, showCountryChoice, type HomeListTab, type HomeSlotId } from "@/domain/home-model";
+import { HOME_FAVORITES_LIMIT, collectHomeDates, homeCountdown, homeParams, homeSlots, homeToday, showCountryChoice, type HomeListTab, type HomeSlotId } from "@/domain/home-model";
 import { usePortalApi } from "@/api/PortalApi";
-import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useNotifications, useOverview, usePreparations, useRefetchOnFocus } from "@/api/queries";
+import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useOverview, usePreparations, useRefetchOnFocus } from "@/api/queries";
 import { JourneyBody, useJourney, type Journey } from "@/features/admission/JourneySection";
-import { ApplicationCard, CaseCard, CscaCard, DatesCard, EvoTaskCard, NewsCard } from "@/features/home/HomeCards";
+import { ApplicationCard, CaseCard, CscaCard, DatesCard, EvoTaskCard } from "@/features/home/HomeCards";
 import { campusHeroPhoto } from "@/features/home/campus-photo";
 import { capitalGeographyPhoto } from "@/features/home/capital-photo";
 import { HomeHero, type HeroStep } from "@/features/home/HomeHero";
@@ -54,7 +54,8 @@ const FIRST_GAP = 16 - SHEET_OVERLAP;
  * Порядок входа блоков (веб, 18.11.2026): дело, даты, список, новости, CSCA - с шагом `stagger`; по слоту, а не по месту
  * на экране, как в CSS. Задача команды EVO стоит вне колонок и не входит.
  */
-const SLOT_ENTER: Readonly<Record<HomeSlotId, number | null>> = { evo: null, case: 0, dates: 1, list: 2, news: 3, csca: 4 };
+// «Что нового» на «Главной» нет (Айвар 01.12.2026: ту же ленту открывает колокольчик), CSCA входит следом за списком.
+const SLOT_ENTER: Readonly<Record<HomeSlotId, number | null>> = { evo: null, case: 0, dates: 1, list: 2, news: null, csca: 3 };
 
 /** Что стоит на пилюле шапки: текущий шаг, «Поступление завершено» или, без прогресса, «Все шаги»; пути нет - пилюли нет. */
 function heroStep(journey: Journey): HeroStep | null {
@@ -130,7 +131,6 @@ export function HomeScreen() {
   const assisted = tier === "assisted";
   useRefetchOnFocus();
   const overview = useOverview();
-  const news = useNotifications();
   const favorites = useFavorites();
   // Те же чтения, что у «Моего списка» (один запрос на ключ): сроки своих программ идут в «Ближайшие даты».
   const preparations = usePreparations();
@@ -262,7 +262,6 @@ export function HomeScreen() {
     now,
   });
   const countdown = homeCountdown({ overview: overview.data ?? null, dated, now, admission });
-  const newsView = news.data ? latestNews(news.data) : null;
   // Фото столицы выбранной страны: нет индекса, столицы или фото (или оно не загрузилось) - шапка на графитовой плашке.
   const capital = journey.view ? capitalGeographyPhoto(index, country) : null;
   const capitalUrls = capital ? geographyUrls(capital, photoPixels) : null;
@@ -314,7 +313,7 @@ export function HomeScreen() {
       case "dates":
         return <DatesCard items={dated} today={homeToday(now)} />;
       case "news":
-        return <NewsCard news={newsView} load={loadOf(news, m)} now={now} />;
+        return null;
       case "csca":
         return cscaCard ? <CscaCard view={cscaCard} /> : null;
       case "list":

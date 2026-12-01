@@ -128,13 +128,13 @@ const paymentCenterCalls = (calls: { name: string }[]) => calls.filter((c) => c.
 const ENTRY_ID = (n: number) => `d4444444-4444-4444-8444-4444444444${String(n).padStart(2, "0")}`;
 
 describe("Оплата: страница как на сайте (#1452)", () => {
-  it("шапка «Платежи» с заметкой про Бишкек и кнопкой «Добавить платёж»; нет «Чеков без платежа»; читается одним RPC в режиме GET", async () => {
+  it("шапка «Платежи» с кнопкой «Добавить платёж», без заметки про Бишкек; нет «Чеков без платежа»; читается одним RPC в режиме GET", async () => {
     const { transport, calls } = center();
     await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
     expect(await screen.findByTestId("payment-0-title")).toHaveTextContent("Услуги EVO");
     expect(screen.getByTestId("title-payments")).toHaveTextContent("Оплата");
     expect(screen.getByText("Платежи")).toBeTruthy();
-    expect(screen.getByText("Сроки указаны по времени Бишкека.")).toBeTruthy();
+    expect(screen.queryByText("Сроки указаны по времени Бишкека.")).toBeNull();
     expect(screen.getByTestId("payments-add")).toHaveTextContent("Добавить платёж");
     expect(screen.queryByText("Чеки без платежа")).toBeNull();
     expect(screen.queryByText("Приложить чек без платежа")).toBeNull();

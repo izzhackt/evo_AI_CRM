@@ -11,7 +11,7 @@ import { todayForTimeline } from "@web/lib/portal/country-timeline";
 import type { HomeDateItem } from "@web/lib/portal/home-dates";
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
-import { applicationSteps, collectHomeDates, homeCountdown, homeSlots, latestNews, type HomeApplication } from "@/domain/home-model";
+import { applicationSteps, collectHomeDates, homeCountdown, homeSlots, type HomeApplication } from "@/domain/home-model";
 import { normalizeStudentPortalNotification, type StudentPortalAction, type StudentPortalNotification, type StudentPortalOverview } from "@/domain/portal-source";
 import {
   actionTitle,
@@ -28,7 +28,7 @@ import {
   portalNotificationText,
   studentActionDueLabel,
 } from "@/domain/presentation";
-import { ApplicationCard, CaseCard, DatesCard, NewsCard } from "@/features/home/HomeCards";
+import { ApplicationCard, CaseCard, DatesCard } from "@/features/home/HomeCards";
 import { HeroContent } from "@/features/home/HomeHero";
 import type { AccessTier } from "@/session/access";
 import { NOTIFICATION_ROW } from "@/test-fixtures/rpc-rows";
@@ -270,18 +270,6 @@ describe("«Главная» приложения читается так же, 
     });
   });
 
-  describe("«Что нового»", () => {
-    it.each(CASES.filter(([, world]) => world.tier === "assisted" && world.news !== undefined))("%s", async (_name, world, lang) => {
-      const web = fragmentsOf(section(webView(world, lang), "pt-home-news"));
-      const { now } = appInputs(world, lang);
-      const loaded = world.news ? latestNews(world.news) : null;
-      // Веб: `null` - чтение не удалось (плашка), приложение показывает свою плашку с повтором: сравниваются только прочитанные ленты.
-      if (loaded === null) return;
-      const app = await appFragments(<NewsCard news={loaded} load={null} now={now} />, lang);
-      expect(app).toEqual(web);
-    });
-  });
-
   describe("«Ваша анкета» до договора", () => {
     it.each(CASES.filter(([, world]) => world.tier === "approved"))("%s", async (_name, world, lang) => {
       const view = webView(world, lang);
@@ -356,8 +344,6 @@ describe("строки ведут на те же страницы, что на �
 // ---- Что нового: вид события и непрочитанное ---------------------------------------------------------------------------
 
 describe("«Что нового»: значок вида события и точка непрочитанного как на вебе", () => {
-  // Значки веба (HomeNews.KIND_ICON): планшет с отметкой - пакет, файл - документ, пузыри - ответ и сообщение, кошелёк - оплата, колокол - остальное.
-  const KIND_OF_ICON: Record<string, string> = { ClipboardCheck: "package", FileText: "document", MessagesSquare: "message", Wallet: "payment", Bell: "other" };
   const NOTES = [
     note(1, "2026-09-08T04:30:00", { category: "document", event_code: "correction_required" }),
     note(2, "2026-09-08T03:30:00", { category: "payment.receipt", event_code: "payment_receipt_accepted", subject_label: "100 USD" }),
@@ -367,21 +353,6 @@ describe("«Что нового»: значок вида события и то�
     note(6, "2026-09-06T01:30:00", { category: "document", event_code: "application_document_review" }),
     note(7, "2026-09-05T01:30:00", { category: "other", event_code: "something_new" }),
   ];
-
-  it("тот же вид у каждой из трёх последних записей и то же слово «Новое»", async () => {
-    const view = webView({ tier: "assisted", overview: overview([]), news: NOTES }, "ru");
-    const rows = byClass(view, "pt-home-news-row");
-    const shown = latestNews(NOTES).items;
-    expect(rows).toHaveLength(shown.length);
-    for (const [index, row] of rows.entries()) {
-      const icon = findAll(row, (node) => node.tag === "svg")[0]?.props["data-icon"];
-      expect(KIND_OF_ICON[String(icon)]).toBe(portalNotificationKind(shown[index]));
-      expect(row.props["data-unread"] !== undefined).toBe(shown[index].readAt === null);
-    }
-    const { now } = appInputs({ tier: "assisted" }, "ru");
-    await renderPortal(<NewsCard news={latestNews(NOTES)} load={null} now={now} />, testApi(fakeTransport({}).transport));
-    for (const item of shown) expect(screen.queryByTestId(`news-unread-${item.notificationId}`, { includeHiddenElements: true }) !== null).toBe(item.readAt === null);
-  });
 
   it.each(NOTES.map((item) => [`${item.category} / ${item.eventCode}`, item] as const))("вид записи %s: все слова веба", (_name, item) => {
     const { portalNotificationKind: webKind } = webModule<{ portalNotificationKind: (n: unknown) => string }>("components/portal/admission/presentation.ts");
@@ -453,8 +424,10 @@ describe("порядок блоков под шапкой: тот же, что �
     expect(cssSlotOrder()).toEqual({ case: 1, list: 3, dates: 4, news: 5, csca: 6 });
   });
 
+  // Расхождение намеренное: в приложении блока «Что нового» на «Главной» нет (Айвар 01.12.2026) - ту же ленту открывает
+  // колокольчик в шапке. Остальной порядок - как у веба.
   it.each(combos.map((combo) => [JSON.stringify(combo), combo] as const))("%s", (_name, combo) => {
-    expect(homeSlots(combo)).toEqual(webSlotOrder(combo));
+    expect(homeSlots(combo)).toEqual(webSlotOrder(combo).filter((slot) => slot !== "news"));
   });
 });
 

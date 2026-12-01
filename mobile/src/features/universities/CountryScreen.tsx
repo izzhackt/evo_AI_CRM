@@ -88,7 +88,6 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
               <Text variant="secondary" tone="text2">
                 {page.counts}
               </Text>
-              {page.summary && view === "cities" ? <Text variant="body">{page.summary}</Text> : null}
             </View>
 
             {page.country.universityCount === 0 ? (
@@ -184,22 +183,7 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
                         listKey="cities"
                         items={[
                           ...page.cityCards.map((card) => cityItem({ card, code, strings })),
-                          ...(page.others.length > 0
-                            ? [
-                                nodeItem(
-                                  "heading:others",
-                                  <View style={{ gap: 2 }}>
-                                    <Text variant="heading" accessibilityRole="header">
-                                      {strings.otherUniversitiesHeading}
-                                    </Text>
-                                    <Text variant="secondary" tone="text2">
-                                      {strings.otherUniversitiesLead}
-                                    </Text>
-                                  </View>,
-                                  page.cityCards.length > 0 ? 20 : undefined,
-                                ),
-                              ]
-                            : []),
+                          ...(page.others.length > 0 ? [nodeItem("heading:others", <SectionHeading title={strings.otherUniversitiesHeading} />, page.cityCards.length > 0 ? 20 : undefined)] : []),
                           ...page.others.map((item, position) => tile(item, true, position, 12)),
                         ]}
                       />

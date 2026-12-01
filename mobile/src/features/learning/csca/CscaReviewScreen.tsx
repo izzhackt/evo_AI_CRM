@@ -1,7 +1,8 @@
 // «Ошибки»: повторение с интервалами 1/3/7/14 дней (контракт §8). До 20 заданий на сегодня; ответ финален, вердикт и разбор
 // приходят в ответе. Запись замораживается на задание. Устроен как на вебе (components/portal/csca/ReviewRunner.tsx и
-// math/review/page.tsx): вводная об интервалах всегда над экраном, пустое состояние ведёт «К темам», набор заданий
-// фиксируется при открытии экрана (перечитанный банк его не сдвигает), вердикт озвучивается читалке.
+// math/review/page.tsx): пустое состояние ведёт «К темам», набор заданий фиксируется при открытии экрана (перечитанный банк
+// его не сдвигает), вердикт озвучивается читалке. Вводной сайта об интервалах нет: на экране заголовки, данные и кнопки
+// (замечание владельца 01.12.2026).
 import { NotebookPen } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -42,16 +43,10 @@ export function CscaReviewScreen() {
   const [review, setReview] = useState<CscaReview | null>(null);
   if (review === null && bank.data) setReview(bank.data);
   const header = <SubHeader title={c.reviewTitle} onBack={back} backLabel={c.backToHome} testID="review-title" />;
-  const lead = (
-    <Text variant="secondary" tone="text2" testID="review-lead">
-      {c.reviewLead}
-    </Text>
-  );
 
   if (!review) {
     return (
       <StackPage header={header} testID="review-screen">
-        {lead}
         {bank.status === "error" ? <InlineAlert message={m(loadErrorKey(bank.error))} retryLabel={m("gate.retry")} onRetry={() => void bank.refetch()} testID="review-load-error" /> : <CardSkeleton label={m("state.loading")} lines={3} />}
       </StackPage>
     );
@@ -59,14 +54,12 @@ export function CscaReviewScreen() {
   if (review.items.length === 0) {
     return (
       <StackPage header={header} testID="review-screen">
-        {lead}
         <ReviewEmpty review={review} />
       </StackPage>
     );
   }
   return (
     <StackPage header={header} testID="review-screen">
-      {lead}
       <ReviewRunner review={review} />
     </StackPage>
   );

@@ -99,9 +99,6 @@ function DetailView({ detail, strings, onRefresh }: { detail: StudentUniversityD
           </Text>
           <FavoriteHeart favored={favored} name={content.name} onToggle={() => favorites.toggle(university.id, !favored)} strings={strings} />
         </View>
-        <Text variant="secondary" tone="text2">
-          {strings.detailLead}
-        </Text>
       </View>
       <Text variant="body">{content.overview}</Text>
       <ExternalLink url={content.websiteUrl} label={strings.website} />

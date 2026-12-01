@@ -24,11 +24,11 @@ import { preparationRow, uuidN } from "@/test-fixtures/universities";
 
 describe("порядок блоков Главной (под шапкой пути)", () => {
   it("assisted со страной: задача, дело, «Мой список» выше дат, новости, CSCA для Китая", () => {
-    expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: true, hasEvoTask: true })).toEqual(["evo", "case", "list", "dates", "news", "csca"]);
-    expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: false, hasEvoTask: false })).toEqual(["case", "list", "dates", "news"]);
+    expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: true, hasEvoTask: true })).toEqual(["evo", "case", "list", "dates", "csca"]);
+    expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: false, hasEvoTask: false })).toEqual(["case", "list", "dates"]);
   });
   it("без страны пути нет, выбор страны стоит выше блоков, список уходит под остальные (веб `listInColumn`)", () => {
-    expect(homeSlots({ tier: "assisted", hasJourney: false, hasCsca: false, hasEvoTask: false })).toEqual(["case", "dates", "news", "list"]);
+    expect(homeSlots({ tier: "assisted", hasJourney: false, hasCsca: false, hasEvoTask: false })).toEqual(["case", "dates", "list"]);
     expect(showCountryChoice(false)).toBe(true);
     expect(showCountryChoice(true)).toBe(false);
   });

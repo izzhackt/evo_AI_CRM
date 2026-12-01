@@ -1,5 +1,6 @@
 // «Тесты»: каталог (английский 36 заданий, интересы ORVIS 92 утверждения) и история попыток
-// (как веб /portal/tests). Новая попытка не заменяет прошлый результат.
+// (как веб /portal/tests). Новая попытка не заменяет прошлый результат, но поясняющей строки об этом под «Историей» нет:
+// на экране заголовки, данные и кнопки (замечание владельца 01.12.2026).
 import { router } from "expo-router";
 import { View } from "react-native";
 
@@ -70,9 +71,6 @@ export function TestsScreen() {
                   <View style={{ flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <Chip tone={i.latestCompletedAttemptId && !draft ? "ok" : draft ? "accent" : "neutral"} label={status} />
                   </View>
-                  <Text variant="caption" tone="text2">
-                    {s.cardMeta}
-                  </Text>
                   <View style={{ gap: 8 }}>
                     {draft ? <Button label={s.cardContinue} onPress={() => openAssessment(i.instrumentKey)} testID={`assessment-continue-${i.instrumentKey}`} /> : null}
                     {i.latestCompletedAttemptId ? <Button variant={draft ? "ghost" : "primary"} label={s.cardOpenResult} onPress={() => openAssessment(i.instrumentKey, i.latestCompletedAttemptId as string)} testID={`assessment-result-${i.instrumentKey}`} /> : null}
@@ -85,9 +83,6 @@ export function TestsScreen() {
             <Card>
               <Text variant="heading" accessibilityRole="header">
                 {s.historyHeading}
-              </Text>
-              <Text variant="caption" tone="text2">
-                {s.historyNote}
               </Text>
               {data.attempts.filter((a) => a.status === "completed").length === 0 ? (
                 <Text variant="secondary" tone="text2" testID="tests-history-empty">

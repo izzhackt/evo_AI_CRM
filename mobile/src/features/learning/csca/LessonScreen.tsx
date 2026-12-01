@@ -3,6 +3,7 @@
 // к практике (из практики к уроку) той же темы, затем «К темам» и «Пройти ещё раз». Чтение `learning_lesson_v2`; запись
 // через LessonSession (замороженные запросы). Вердикт после ответа озвучивается читалке.
 // Оглавления «В уроке» нет: на вебе оно скрыто на экранах уже 1100 px (`.cs-toc { display: none }`), а приложение телефонное.
+// Вводной сайта под «Проверкой» и «Практикой» нет: на экране заголовки, данные и кнопки (замечание владельца 01.12.2026).
 import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
@@ -209,14 +210,9 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
               <TheoryBlocks blocks={view.lesson.theory} figures={view.figures} />
             </Card>
           ) : null}
-          <View style={{ gap: 6 }}>
-            <Text variant="title" accessibilityRole="header" testID="lesson-check-heading">
-              {meta.kind === "lesson" ? c.checkHeading : c["kind.practice"]}
-            </Text>
-            <Text variant="secondary" tone="text2">
-              {meta.kind === "lesson" ? c.checkLead : c.practiceLead}
-            </Text>
-          </View>
+          <Text variant="title" accessibilityRole="header" testID="lesson-check-heading">
+            {meta.kind === "lesson" ? c.checkHeading : c["kind.practice"]}
+          </Text>
           <LessonBody key={view.lesson.lessonId} view={view} lessonId={lessonId} />
         </>
       )}

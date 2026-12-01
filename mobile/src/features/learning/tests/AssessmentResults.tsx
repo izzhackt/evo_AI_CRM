@@ -3,6 +3,8 @@
 // источником, «Как читать результат и его ограничения». Содержание (метаданные, разборы, профессии, ограничения) приходит от
 // сервера со своей локалью и не переводится, подписи интерфейса - словарь `tests` (RU и KY).
 // Названия шкал для кыргызского остаются из словаря приложения (решение владельца 25.11, D12): содержание у сервера только русское.
+// Поясняющих строк сайта (вводная карты интересов, о шкалах, о повторе теста) нет: на экране заголовки, данные и кнопки
+// (замечание владельца 01.12.2026); оговорки «не сертификат» и «не научный прогноз» остаются.
 import { router } from "expo-router";
 import { useEffect, type ReactNode } from "react";
 import { Linking, View } from "react-native";
@@ -150,7 +152,7 @@ export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAt
             {meta.bands?.find((b) => b.id === english.band)?.label ?? s.resultBandFallback}
           </Text>
         ) : null}
-        <Text variant="body">{english ? s.resultEnglishLead : s.resultCareerLead}</Text>
+        {english ? <Text variant="body">{s.resultEnglishLead}</Text> : null}
         <Text variant="caption" tone="text2">
           {s.resultSavedNote}
         </Text>
@@ -195,9 +197,6 @@ export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAt
             <Text variant="heading" accessibilityRole="header">
               {s.reviewSectionHeading}
             </Text>
-            <Text variant="caption" tone="text2">
-              {s.reviewSectionNote}
-            </Text>
             {english.feedback.map((f, i) => {
               const question = questionsById[f.questionId];
               const skill = meta.blueprint?.find((b) => b.questionId === f.questionId)?.skill;
@@ -240,9 +239,6 @@ export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAt
           <View style={{ gap: 12 }}>
             <Text variant="heading" accessibilityRole="header">
               {s.scalesHeading}
-            </Text>
-            <Text variant="caption" tone="text2">
-              {s.scalesNote}
             </Text>
             <RowList>
               {scales.map((sc) => {

@@ -65,10 +65,12 @@ describe("шапка урока", () => {
     expect(goal.props.accessibilityLanguage).toBeUndefined();
   });
 
-  it("оглавления «В уроке» на телефоне нет, как и на вебе под 1100 px", async () => {
+  it("оглавления «В уроке» на телефоне нет, как и на вебе под 1100 px; под «Проверкой» нет вводной сайта", async () => {
     await open();
     await screen.findByTestId("lesson-title");
     expect(screen.queryByText("В уроке")).toBeNull();
+    expect(screen.getByTestId("lesson-check-heading")).toHaveTextContent("Проверка");
+    expect(screen.queryByText(/Ответ проверяется сразу/)).toBeNull();
   });
 
   it("на кыргызском: название и цель на кыргызском", async () => {
@@ -78,11 +80,12 @@ describe("шапка урока", () => {
     expect(await screen.findByTestId("lesson-title")).toHaveTextContent(lesson.lesson.metadata.title_ky);
   });
 
-  it("практика: без теории, заголовок «Практика» и своя вводная", async () => {
+  it("практика: без теории, заголовок «Практика» без вводной", async () => {
     await open(fx("csca_lesson_m2-exp-log-p1"));
     expect(await screen.findByTestId("lesson-check-heading")).toHaveTextContent("Практика");
     expect(screen.queryByTestId("theory-blocks")).toBeNull();
-    expect(screen.getByText("Ответ проверяется сразу, ошибки уходят в «Ошибки».")).toBeTruthy();
+    // Вводной сайта под заголовком нет (замечание владельца 01.12.2026: заголовки, данные и кнопки).
+    expect(screen.queryByText("Ответ проверяется сразу, ошибки уходят в «Ошибки».")).toBeNull();
     expect(screen.getByTestId("lesson-meta")).toHaveTextContent(/^Практика · 5 мин/);
   });
 

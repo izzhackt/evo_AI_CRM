@@ -86,17 +86,31 @@ export function RemotePhoto({
     // Маленькая карточка («Мои вузы» на Главной) и фото места: серая подложка без надписи, название стоит рядом (как на вебе).
     return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={testID ? `${testID}-placeholder` : undefined} style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton }} />;
   }
+  if (uri === null && urls === null) {
+    // Фото нет: тихая подложка со значком, без надписи (замечание владельца 01.12.2026: без поясняющих текстов). Название вуза рядом.
+    return (
+      <View
+        testID={testID ? `${testID}-placeholder` : undefined}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton, alignItems: "center", justifyContent: "center" }}
+      >
+        <ImageOff size={20} strokeWidth={1.75} color={tokens.text2} />
+      </View>
+    );
+  }
   if (uri === null) {
+    // Фото было, но не загрузилось: это сбой, о нём говорим словом.
     return (
       <View
         testID={testID ? `${testID}-placeholder` : undefined}
         accessible
-        accessibilityLabel={urls === null ? strings.photoMissing : strings.photoFailed}
+        accessibilityLabel={strings.photoFailed}
         style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton, alignItems: "center", justifyContent: "center", gap: 6, padding: 12 }}
       >
         <ImageOff size={20} strokeWidth={1.75} color={tokens.text2} />
         <Text variant="caption" tone="text2" style={{ textAlign: "center" }}>
-          {urls === null ? strings.photoMissing : strings.photoFailed}
+          {strings.photoFailed}
         </Text>
       </View>
     );

@@ -54,7 +54,6 @@ export function CityScreen() {
               <Text variant="secondary" tone="text2">
                 {page.counts}
               </Text>
-              <Text variant="body">{page.summary}</Text>
               <View style={{ gap: 4, padding: 12, borderRadius: tokens.radiusItem, backgroundColor: tokens.accentSoft }}>
                 <Text variant="caption" tone="accent" bold>
                   {strings.cityFactLabel}

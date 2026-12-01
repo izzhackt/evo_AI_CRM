@@ -12,7 +12,6 @@ import { daysBetween, type CscaHome, type CscaSession } from "@web/lib/portal/cs
 
 import { usePortalApi } from "@/api/PortalApi";
 import { setTargetSession } from "@/features/learning/csca/api";
-import { cscaOnLabelSafe } from "@/features/learning/csca/format";
 import { MetaChip } from "@/features/learning/csca/MetaChip";
 import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
@@ -70,6 +69,9 @@ function SessionRow({
         <Text variant="body" bold>
           {dates}
         </Text>
+        {/* «Окно регистрации ещё не опубликовано» у всех дат сразу ничего не сообщает (Айвар 01.12.2026): строка - только когда есть
+            даты регистрации или срок до закрытия. */}
+        {label?.registration && (label.registration !== c.sessionRegistrationPending || label.closesIn) ? (
         <Text variant="secondary" tone="text2">
           {label?.registration}
           {label?.closesIn ? (
@@ -81,6 +83,7 @@ function SessionRow({
             </>
           ) : null}
         </Text>
+        ) : null}
       </View>
       {label?.registerUrl ? <LinkButton label={c.sessionRegister} onPress={() => void Linking.openURL(label.registerUrl as string).catch(() => undefined)} /> : null}
       {chosen && daysLeft >= 0 ? (
@@ -186,9 +189,6 @@ export function SessionPicker({ home, testID, onLayoutY }: { home: CscaHome; tes
             </Text>
           </View>
         </View>
-        <Text variant="caption" tone="text2">
-          {format(c.sessionsLead, { date: cscaOnLabelSafe(latestVerifiedOn(home), lang, true) })}
-        </Text>
         <View>{ordered.slice(0, visible).map((session, index) => row(session, index === 0))}</View>
         {rest.length > 0 ? (
           <View>

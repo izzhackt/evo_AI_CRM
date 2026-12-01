@@ -289,6 +289,7 @@ describe("Договор и чеки", () => {
     const { transport } = fakeTransport(handlers([DOCUMENT_ROW_EMPTY], [CASE_FILE_ROW, { ...CASE_FILE_ROW, file_kind: "receipt", file_id: "77777777-7777-4777-8777-777777777778", original_filename: "receipt.pdf" }]));
     await renderPortal(<DocumentsScreen io={io} />, testApi(transport));
     expect(await screen.findByText("Договор и чеки")).toBeTruthy();
+    expect(screen.queryByText("Эти файлы только для просмотра: новые добавляет команда EVO.")).toBeNull(); // под заголовком пояснения нет
     expect(screen.getByText("Учтён в оплате")).toBeTruthy();
     await fireEvent.press(screen.getByTestId(`case-file-download-contract-${FILE_ID}`));
     await waitFor(() => expect(opened).toEqual(["file:///cache/contract.pdf"]));

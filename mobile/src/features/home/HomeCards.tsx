@@ -3,16 +3,16 @@
 // одного источника не трогает остальные. Новый вид (вариант B «Живой EVO», 30.11.2026): заголовок раздела с числом над
 // карточкой листа (sheet.tsx), у главного дела - плитка 52, сумма крупно, срок «до …» и одна красная кнопка. Тексты те же,
 // что у веба, кроме главного дела (слово дела над названием): сверку держит src/domain/__tests__/home-web-parity.test.tsx.
-import { Bell, CalendarDays, Check, ChevronRight, ClipboardCheck, FileText, GraduationCap, MessagesSquare, Wallet, type LucideIcon } from "lucide-react-native";
+import { CalendarDays, Check, ChevronRight, ClipboardCheck, FileText, GraduationCap, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 import type { CscaHomeCardView } from "@web/lib/portal/csca-home-card";
-import { homeDaysLabel, homeDaysUntil, homeMonthShort, homeTimeLabel, homeWeek, laterHomeDate, upcomingHomeDates, type HomeDateItem } from "@web/lib/portal/home-dates";
+import { homeDaysLabel, homeDaysUntil, homeMonthShort, homeWeek, laterHomeDate, upcomingHomeDates, type HomeDateItem } from "@web/lib/portal/home-dates";
 import { formatPortalString, type PortalStrings } from "@web/lib/portal/i18n";
 import { nearestUniversityIntake, universityDateLabel, universityMonthLabel } from "@web/lib/portal/universities";
 
-import { applicationSteps, caseRows, homeDueStatus, type HomeApplication, type HomeNewsView } from "@/domain/home-model";
+import { applicationSteps, caseRows, homeDueStatus, type HomeApplication } from "@/domain/home-model";
 import type { StudentPortalAction, StudentPortalEvoAction, StudentPortalOverview } from "@/domain/portal-source";
 import {
   actionHref,
@@ -21,11 +21,7 @@ import {
   evoActionStatusLabel,
   evoActionTone,
   formatPortalMoney,
-  notificationRoute,
-  portalNotificationKind,
-  portalNotificationText,
   studentActionDueLabel,
-  type PortalNotificationKind,
 } from "@/domain/presentation";
 import { IconTile, SHEET_GHOST_BUTTON, SHEET_PRIMARY_BUTTON, SectionHead, SheetCard } from "@/features/home/sheet";
 import { APPLICATION_ROUTE, go, goStamped, openLink } from "@/features/portal/navigation";
@@ -417,100 +413,24 @@ export function DatesCard({ items, today }: { items: readonly HomeDateItem[]; to
   );
 }
 
-// ---- Что нового ------------------------------------------------------------------
 
-const KIND_ICON: Record<PortalNotificationKind, LucideIcon> = {
-  package: ClipboardCheck,
-  document: FileText,
-  message: MessagesSquare,
-  payment: Wallet,
-  other: Bell,
-};
-
-export function NewsCard({ news, load, now }: { news: HomeNewsView | null; load: Load | null; now: Date }) {
-  const { lang, t } = useLang();
-  const { tokens } = useTheme();
-  const home = t("home");
-  const messages = t("messages");
-  const admission = t("admission");
-  return (
-    <View style={{ gap: 12 }}>
-      <SectionHead
-        title={messages.updatesTitle}
-        count={news?.unread ?? null}
-        action={news && news.items.length > 0 ? <LinkButton label={home.newsAll} onPress={() => go("/messages/updates")} testID="news-all" /> : null}
-      />
-      <SheetCard>
-        {load ? (
-          <Skeletons load={load} label={messages.updatesTitle} />
-        ) : !news || news.items.length === 0 ? (
-          <EmptyBlock icon={MessagesSquare} title={admission.notificationsEmptyTitle} body={admission.notificationsEmptyBody} />
-        ) : (
-          <View accessibilityRole="list">
-            {news.items.map((item, index) => {
-              const text = portalNotificationText(item, admission);
-              // Время словом: «сегодня, 14:00», «вчера», «3 дня назад» (веб HomeNews, 18.11.2026).
-              const when = homeTimeLabel(item.createdAt, now, lang, home);
-              const unread = item.readAt === null;
-              const Icon = KIND_ICON[portalNotificationKind(item)];
-              return (
-                <Pressable
-                  key={item.notificationId}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${unread ? `${admission.statusNew}: ` : ""}${text.title}${when ? `. ${when}` : ""}`}
-                  onPress={() => go(notificationRoute(item))}
-                  testID={`news-${item.notificationId}`}
-                  style={({ pressed }) => ({ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth, borderTopColor: tokens.line, opacity: pressed ? 0.7 : 1 })}
-                >
-                  <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                    <IconTile icon={Icon} size={40} />
-                    {unread ? (
-                      <View
-                        testID={`news-unread-${item.notificationId}`}
-                        style={{ position: "absolute", top: -3, right: -3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: tokens.surface, backgroundColor: tokens.accent }}
-                      />
-                    ) : null}
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text variant="secondary" bold={unread} style={unread ? undefined : { fontFamily: sansFont("medium") }}>
-                      {text.title}
-                    </Text>
-                    {when ? (
-                      <Text variant="caption" tone="text2">
-                        {when}
-                      </Text>
-                    ) : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-      </SheetCard>
-    </View>
-  );
-}
 
 // ---- CSCA (только Китай) -----------------------------------------------------------
 
 /**
- * Короткая карточка CSCA: название, строка обзора, ближайшая сессия и «К подготовке». Срок регистрации здесь не
- * рисуется (веб, 19.11.2026): та же дата уже стоит строкой в «Ближайших датах», второй раз она ничего не сообщает.
+ * Короткая карточка CSCA: название, ближайшая сессия и «К подготовке». Срок регистрации здесь не рисуется (веб, 19.11.2026): та же
+ * дата уже стоит строкой в «Ближайших датах». Абзаца обзора («Нужен для бакалавриата в 306 вузах…») нет (замечание владельца
+ * 01.12.2026: без поясняющих текстов): он есть в разделе CSCA, куда ведёт кнопка. `view.summary` в модели остаётся.
  */
 export function CscaCard({ view }: { view: CscaHomeCardView }) {
   return (
     <View style={{ gap: 12 }}>
       <SectionHead title={view.title} />
       <SheetCard>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <IconTile icon={GraduationCap} size={40} />
-          <Text variant="secondary" style={{ flex: 1, fontFamily: sansFont("medium") }}>
-            {view.summary}
-          </Text>
-        </View>
         {view.session ? (
-          <View style={{ gap: 2 }} testID="csca-session">
-            <Text variant="secondary" tone="text2">
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }} testID="csca-session">
+            <IconTile icon={GraduationCap} size={40} />
+            <Text variant="secondary" style={{ flex: 1, fontFamily: sansFont("medium") }}>
               {view.session.line}
             </Text>
           </View>

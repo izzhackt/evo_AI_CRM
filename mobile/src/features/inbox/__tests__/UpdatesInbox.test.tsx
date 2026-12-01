@@ -55,7 +55,11 @@ describe("Что нового", () => {
     await renderPortal(<UpdatesScreen />, api);
     expect(await screen.findByText("Что нового")).toBeTruthy();
     expect(screen.queryByText("Уведомления")).toBeNull();
-    await fireEvent.press(await screen.findByTestId(`update-${NOTIFICATION_ID}`));
+    const row = await screen.findByTestId(`update-${NOTIFICATION_ID}`);
+    // под названием нет подписи, над лентой нет заметки о времени
+    expect(screen.queryByText("Новости по вашему делу, отвечать не нужно")).toBeNull();
+    expect(screen.queryByText("Время и сроки указаны по времени Бишкека.")).toBeNull();
+    await fireEvent.press(row);
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/documents"));
     const write = calls.find((c) => c.name === "mark_own_student_portal_notification_read_v2")!;
     expect(write.get).toBe(false);

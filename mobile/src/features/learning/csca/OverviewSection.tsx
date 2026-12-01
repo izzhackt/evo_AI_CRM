@@ -17,7 +17,6 @@ import {
 
 import { CscaPhoto } from "@/features/learning/csca/CscaPhoto";
 import { Disclosure } from "@/features/learning/csca/Disclosure";
-import { cscaOnLabelSafe } from "@/features/learning/csca/format";
 import { Chip } from "@/features/learning/ui";
 import { useLang } from "@/i18n/LangProvider";
 import { monoFont, sansFont } from "@/theme/fonts";
@@ -264,16 +263,16 @@ function FaqLink({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 export function OverviewSection({ sessionsShown, sessions, onOpenSessions }: { sessionsShown: boolean; sessions: ReactNode; onOpenSessions: () => void }) {
-  const { lang, t, format } = useLang();
-  const c = t("csca");
+  const { lang } = useLang();
   const o = CSCA_OVERVIEW;
   return (
     <View style={{ gap: 20 }} testID="csca-overview">
       <Card>
         <CscaPhoto photoKey={o.photos.hero} aspectRatio={16 / 10} rounded testID="overview-photo-hero" />
         <View style={{ gap: 12 }}>
-          {o.intro.map((paragraph, index) => (
-            <Text key={index} variant={index === 0 ? "heading" : "body"} style={index === 0 ? { fontFamily: sansFont("medium") } : undefined}>
+          {/* Только главная фраза (Айвар 01.12.2026: короче, минималистичнее); остальные абзацы вступления в модели остаются. */}
+          {o.intro.slice(0, 1).map((paragraph, index) => (
+            <Text key={index} variant="heading" style={{ fontFamily: sansFont("medium") }}>
               {paragraph[lang]}
             </Text>
           ))}
@@ -284,9 +283,6 @@ export function OverviewSection({ sessionsShown, sessions, onOpenSessions }: { s
       <Subjects />
       <Fees />
       <Faq sessionsShown={sessionsShown} onOpenSessions={onOpenSessions} />
-      <Text variant="caption" tone="text2" testID="overview-checked">
-        {format(c.overviewChecked, { date: cscaOnLabelSafe(o.confirmedOn, lang, true) })}
-      </Text>
     </View>
   );
 }

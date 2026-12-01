@@ -80,14 +80,9 @@ export function UpdatesScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel={back.label} onPress={back.onPress} testID="updates-back" hitSlop={4} style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}>
           <ArrowLeft size={22} strokeWidth={1.75} color={tokens.text} />
         </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text variant="body" bold accessibilityRole="header" testID="title-updates">
-            {messages.updatesTitle}
-          </Text>
-          <Text variant="caption" tone="text2" numberOfLines={1}>
-            {messages.updatesSubline}
-          </Text>
-        </View>
+        <Text variant="body" bold accessibilityRole="header" testID="title-updates" style={{ flex: 1 }}>
+          {messages.updatesTitle}
+        </Text>
       </View>
       {notifications.data === undefined ? (
         <View style={{ padding: 16 }}>
@@ -112,17 +107,16 @@ export function UpdatesScreen() {
           onRefresh={() => void refresh()}
           contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16) + clearance, gap: 8 }}
           ListHeaderComponent={
-            <View style={{ gap: 8, marginBottom: 8 }}>
-              <Text variant="caption" tone="text2">
-                {admission.notificationsTimeNote}
-              </Text>
-              {allFailed ? (
-                <InlineAlert message={admission.markAllReadError} retryLabel={m("gate.retry")} onRetry={() => void read.markRead(unread, "all")} testID="updates-read-error" />
-              ) : null}
-              {unread.length > 0 ? (
+            // Над лентой только «Отметить все» и сбой этой отметки, а они бывают лишь при непрочитанных (`allFailed` считается по ним):
+            // без непрочитанных шапки нет вовсе, и пустой отступ над первой карточкой не встаёт.
+            unread.length > 0 ? (
+              <View style={{ gap: 8, marginBottom: 8 }}>
+                {allFailed ? (
+                  <InlineAlert message={admission.markAllReadError} retryLabel={m("gate.retry")} onRetry={() => void read.markRead(unread, "all")} testID="updates-read-error" />
+                ) : null}
                 <Button variant="ghost" label={read.busy ? admission.marking : admission.markAllRead} disabled={read.busy} onPress={() => void read.markRead(unread, "all")} testID="updates-mark-all" />
-              ) : null}
-            </View>
+              </View>
+            ) : undefined
           }
           renderItem={({ item }) => {
             const isUnread = item.readAt === null;

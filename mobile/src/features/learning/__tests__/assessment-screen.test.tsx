@@ -253,7 +253,8 @@ describe("уход с теста (G58)", () => {
     await fireEvent.press(screen.getByTestId("assessment-exit"));
     await waitFor(() => expect(router.dismissTo).toHaveBeenCalledTimes(1));
     expect(calls.some((c) => c.name === SAVE)).toBe(false);
-    expect(screen.getByText("Можно вернуться к любому ответу до завершения.")).toBeTruthy();
+    // Поясняющей строки сайта под «Сохранить и выйти» нет (замечание владельца 01.12.2026: заголовки, данные и кнопки).
+    expect(screen.queryByText("Можно вернуться к любому ответу до завершения.")).toBeNull();
   });
 
   it("два нажатия «назад» подряд закрывают один экран", async () => {

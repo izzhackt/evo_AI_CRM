@@ -61,7 +61,8 @@ describe("результат английского", () => {
   it("разбор по заданиям: «N. Верно / Нужно разобрать — навык», строки свёрнуты, внутри текст, формулировка, оба ответа и объяснение", async () => {
     await open("english36", completedEnglish());
     expect(screen.getByText("Разбор заданий")).toBeTruthy();
-    expect(screen.getByText("Повтор этого же теста после разбора не является независимой проверкой уровня.")).toBeTruthy();
+    // Поясняющей строки сайта под заголовком нет (замечание владельца 01.12.2026: заголовки, данные и кнопки).
+    expect(screen.queryByText("Повтор этого же теста после разбора не является независимой проверкой уровня.")).toBeNull();
     // Подпись навыка из метаданных, затем тема, затем запасная.
     expect(screen.getByText("1. Верно — Регулярные действия: Present Simple")).toBeTruthy();
     expect(screen.getByText("4. Нужно разобрать — Грамматика")).toBeTruthy();
@@ -121,6 +122,8 @@ describe("результат профориентации", () => {
   it("шкалы по убыванию среднего, два знака после запятой, на русском название из содержания и пояснение под полосой", async () => {
     await open("orvis92", completedCareer());
     expect(order()).toEqual(["analysis", "erudition", "altruism", "production", "creativity", "leadership", "organization", "adventure"]);
+    // Общей поясняющей строки сайта под заголовком шкал нет (замечание владельца 01.12.2026); пояснение каждой шкалы остаётся.
+    expect(screen.queryByText(/Средний ответ от 1 до 5/)).toBeNull();
     const analysis = within(screen.getByTestId("scale-analysis"));
     expect(analysis.getByText("Анализ и исследование (содержание)")).toBeTruthy();
     expect(analysis.getByText("4.50 / 5")).toBeTruthy();
@@ -188,11 +191,11 @@ describe("результат профориентации", () => {
     expect(screen.getByText("Как читать результат и его ограничения")).toBeTruthy();
   });
 
-  it("заголовок «Ваша карта интересов», пояснение и «Результат сохранён»; читалка слышит заголовок", async () => {
+  it("заголовок «Ваша карта интересов» без вводной сайта и «Результат сохранён»; читалка слышит заголовок", async () => {
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => undefined);
     await open("orvis92", completedCareer());
     expect(screen.getByTestId("result-score")).toHaveTextContent("Ваша карта интересов");
-    expect(screen.getByText(/Более высокий средний ответ показывает больший интерес/)).toBeTruthy();
+    expect(screen.queryByText(/Более высокий средний ответ показывает больший интерес/)).toBeNull();
     expect(screen.getByText("Результат сохранён.")).toBeTruthy();
     expect(announce).toHaveBeenCalledWith("Ваша карта интересов");
     announce.mockRestore();

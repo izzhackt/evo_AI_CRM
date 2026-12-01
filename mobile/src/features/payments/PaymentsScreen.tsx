@@ -78,15 +78,10 @@ export function PaymentsScreen({ io = nativePaymentsIo }: { io?: PaymentsIo }) {
             {data.details ? <HowToPayCard key={data.details.qrId ?? "text"} details={data.details} amount={howToPayAmount(data.dues)} io={io} /> : null}
 
             <Card>
-              <View style={{ gap: 4 }}>
-                <CardHead
-                  title={strings.paymentsHeading}
-                  action={data.canUpload ? <SlotButton look="primary" label={strings.receiptAddPayment} expanded={addOpen} disabled={addBusy} onPress={() => setAddOpen((open) => !open)} testID="payments-add" /> : null}
-                />
-                <Text variant="caption" tone="text2">
-                  {strings.bishkekNote}
-                </Text>
-              </View>
+              <CardHead
+                title={strings.paymentsHeading}
+                action={data.canUpload ? <SlotButton look="primary" label={strings.receiptAddPayment} expanded={addOpen} disabled={addBusy} onPress={() => setAddOpen((open) => !open)} testID="payments-add" /> : null}
+              />
 
               {addOpen && data.canUpload ? <AddPaymentForm io={io} currencies={page.currencies} defaultCurrency={page.defaultCurrency} onClose={() => setAddOpen(false)} onBusyChange={setAddBusy} /> : null}
 

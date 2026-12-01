@@ -81,10 +81,10 @@ describe("RemotePhoto: заглушка фото места и фото вуза
     expect(plaque("photo").props.accessibilityLabel).toBeUndefined();
   });
 
-  it("фото вуза (не decorative): надписи про кампус остаются, как у веба", async () => {
+  it("фото вуза нет: тихая подложка со значком, без надписи (замечание владельца 01.12.2026)", async () => {
     await photo({ urls: null });
-    expect(within(plaque("photo")).getByText("Проверенное фото кампуса пока не добавлено")).toBeTruthy();
-    expect(plaque("photo").props.accessibilityLabel).toBe("Проверенное фото кампуса пока не добавлено");
+    expect(screen.queryByText("Проверенное фото кампуса пока не добавлено", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId("photo-placeholder", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
   });
 
   it("фото вуза (не decorative), загрузка не удалась: «Не удалось загрузить фото кампуса»", async () => {

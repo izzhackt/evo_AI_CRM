@@ -45,7 +45,7 @@ export function homeSlots(input: Readonly<{ tier: AccessTier; hasJourney: boolea
   slots.push("case");
   if (listUp) slots.push("list");
   slots.push("dates");
-  if (assisted) slots.push("news");
+  // «Что нового» на «Главной» нет (Айвар 01.12.2026): та же лента открывается колокольчиком в шапке.
   if (input.hasCsca) slots.push("csca");
   if (!listUp) slots.push("list");
   return slots;

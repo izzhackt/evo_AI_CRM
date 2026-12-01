@@ -347,10 +347,10 @@ describe("«Занятия»", () => {
 });
 
 describe("«Об экзамене»: календарь сессий на этой же вкладке", () => {
-  it("три сессии на виду, остальные под «Ещё сессии: N»; дата проверки самая поздняя", async () => {
+  it("три сессии на виду, остальные под «Ещё сессии: N»; без вводной подписи про источник дат (Айвар 01.12.2026)", async () => {
     await open(homeAfter((raw) => (raw.sessions[5].verifiedOn = "2026-10-20")));
     const block = within(await screen.findByTestId("sessions-block"));
-    expect(block.getByText("Даты экзамена с csca.cn (проверено 20 октября 2026 г.). Регистрацию и правила уточняйте на сайте экзамена.")).toBeTruthy();
+    expect(block.queryByText(/Даты экзамена с csca\.cn/)).toBeNull();
     expect(block.getByText("6")).toBeTruthy();
     for (const key of ["2026-11", "2026-12", "2027-01"]) expect(screen.getByTestId(`session-${key}`)).toBeTruthy();
     expect(screen.queryByTestId("session-2027-03")).toBeNull();
@@ -382,7 +382,7 @@ describe("«Об экзамене»: календарь сессий на это
     expect(within(screen.getByTestId("session-2026-12")).queryByText(/До экзамена дней/)).toBeNull();
   });
 
-  it("окно регистрации: срок словом и ссылка на csca.cn только у открытой регистрации", async () => {
+  it("окно регистрации: срок словом и ссылка на csca.cn только у открытой регистрации; неопубликованное окно не подписывается", async () => {
     const spy = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     await open(homeAfter((raw) => {
       raw.today = "2026-10-16";
@@ -393,7 +393,8 @@ describe("«Об экзамене»: календарь сессий на это
     expect(first.getByText("закрывается через 5 дней")).toBeTruthy();
     await fireEvent.press(first.getByText("Регистрация на csca.cn"));
     expect(spy).toHaveBeenCalledWith("https://csca.cn");
-    expect(within(screen.getByTestId("session-2026-12")).getByText("Окно регистрации ещё не опубликовано")).toBeTruthy();
+    // «Окно регистрации ещё не опубликовано» не повторяется под каждой датой (Айвар 01.12.2026): строки нет
+    expect(within(screen.getByTestId("session-2026-12")).queryByText("Окно регистрации ещё не опубликовано")).toBeNull();
     expect(within(screen.getByTestId("session-2026-12")).queryByText("Регистрация на csca.cn")).toBeNull();
     spy.mockRestore();
   });

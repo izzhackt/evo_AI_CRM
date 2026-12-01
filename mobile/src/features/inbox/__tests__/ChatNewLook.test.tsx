@@ -29,12 +29,12 @@ const open = async (page: unknown = PAGE) => {
 };
 
 describe("Чат: шапка и обои", () => {
-  it("шапка: стрелка «назад», «Команда EVO» заголовком и подпись «Куратор и команда отвечают здесь»; за лентой обои с узором", async () => {
+  it("шапка: стрелка «назад» и «Команда EVO» заголовком, подписи «Куратор и команда отвечают здесь» под ним нет; за лентой обои с узором", async () => {
     await open();
     await screen.findByText("Здравствуйте");
     expect(screen.getByTestId("chat-back").props.accessibilityLabel).toBe("Назад");
     expect(screen.getByRole("header")).toHaveTextContent("Команда EVO");
-    expect(screen.getByText("Куратор и команда отвечают здесь")).toBeTruthy();
+    expect(screen.queryByText("Куратор и команда отвечают здесь")).toBeNull();
     // обои - только рисунок: читалка его не видит, нажатия проходят к ленте
     const wallpaper = screen.getByTestId("chat-wallpaper", { includeHiddenElements: true });
     expect(wallpaper.props.pointerEvents).toBe("none");

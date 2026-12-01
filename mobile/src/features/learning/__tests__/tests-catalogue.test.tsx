@@ -39,12 +39,13 @@ describe("каталог тестов", () => {
     expect(router.navigate).toHaveBeenCalledWith("/study");
   });
 
-  it("карточка: состояние, описание, «Можно прерваться…» и кнопки; строки «Заданий: N» нет (сайт её не показывает)", async () => {
+  it("карточка: состояние, описание и кнопки, без «Можно прерваться…»; строки «Заданий: N» нет (сайт её не показывает)", async () => {
     const { transport } = fakeTransport({ student_assessments_v1: catalogFixture("english36", { draft: ATTEMPT_ID, attempts: [attempt(ATTEMPT_ID, "draft")] }) });
     await renderPortal(<TestsScreen />, testApi(transport));
     expect(await screen.findByText("В процессе · 5 из 36")).toBeTruthy();
     expect(screen.getByText("Описание теста")).toBeTruthy();
-    expect(screen.getByText("Можно прерваться и вернуться позже")).toBeTruthy();
+    // «Можно прерваться и вернуться позже» на карточке нет (замечание владельца 01.12.2026: без поясняющих текстов)
+    expect(screen.queryByText("Можно прерваться и вернуться позже")).toBeNull();
     expect(screen.queryByText(/Заданий:/)).toBeNull();
     await fireEvent.press(screen.getByTestId("assessment-continue-english36"));
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36" } });
@@ -56,6 +57,8 @@ describe("каталог тестов", () => {
     await renderPortal(<TestsScreen />, testApi(transport));
     expect(await screen.findByText("9 нояб. 2026 г.")).toBeTruthy();
     expect(screen.getAllByText("Английский").length).toBeGreaterThanOrEqual(2); // карточка и строка истории
+    // Поясняющей строки сайта под «Историей» нет (замечание владельца 01.12.2026: заголовки, данные и кнопки).
+    expect(screen.queryByText("Новая попытка не заменяет прошлый результат.")).toBeNull();
     await fireEvent.press(screen.getByTestId(`history-${OTHER_ATTEMPT_ID}`));
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36", attempt: OTHER_ATTEMPT_ID } });
   });

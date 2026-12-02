@@ -513,8 +513,12 @@ instructions to run a full heavy suite for every change or release candidate.
   key lives only in the Supabase Vault runtime binding. Keep separate secrets
   for the WAHA webhook HMAC and for Wazzup.
 - Public EVO routes go through `evo-edge-caddy` on `evo_public_web`; its
-  config lives in `deploy/edge/` (`Caddyfile.evo-edge`,
-  `docker-compose.edge.yml`). No EVO service may depend on `acadis_*` networks.
+  config in Git is `deploy/edge/` (`Caddyfile.evo-edge`,
+  `docker-compose.edge.yml`). The running container (checked 03.12.2026) still
+  mounts its files from the old release snapshot
+  `/opt/evo-releases/ee8a825…/repo/agent-lead2-inbox/deploy/`, so that server
+  folder is live; see `deploy/edge/README.md`. No EVO service may depend on
+  `acadis_*` networks.
 - Runbooks: `docs/runbooks/wazzup-whatsapp.md`,
   `docs/runbooks/whatsapp-go-live.md`, `docs/runbooks/whatsapp-history-import.md`.
 

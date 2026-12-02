@@ -50,6 +50,9 @@ const DOCUMENT_ASSET_PATHS = new Set([
 const RETIRED_ROOT_PREFIXES = ["agent-lead2-inbox/", "evo-lead-agent/", "presentations/", "specs/"];
 // Root Playwright configs moved to config/playwright/ on 2026-11-02; only their removal is accepted.
 const RETIRED_ROOT_PATTERN = /^playwright\..+\.config\.ts$/u;
+// Single retired files outside known prefixes; only their removal is accepted.
+// The npm-audit allowlist lost its only caller in #821 and was removed on 2026-12-03.
+const RETIRED_FILE_PATHS = new Set(["config/npm-audit-allowlist.json"]);
 const KNOWN_CODE_PATHS = new Set([
   ".dockerignore",
   ".env.example",
@@ -209,7 +212,9 @@ export function classifyChangedEntries(entries) {
   const retiredRemovalPaths = new Set(entries
     .filter((entry) => entry.status === "D" || /^R\d/u.test(entry.status))
     .map((entry) => entry.paths[0])
-    .filter((path) => RETIRED_ROOT_PREFIXES.some((prefix) => path.startsWith(prefix)) || RETIRED_ROOT_PATTERN.test(path)));
+    .filter((path) => RETIRED_ROOT_PREFIXES.some((prefix) => path.startsWith(prefix))
+      || RETIRED_ROOT_PATTERN.test(path)
+      || RETIRED_FILE_PATHS.has(path)));
   const rootCodePaths = strongPaths.filter((path) => !retiredRemovalPaths.has(path));
   const unknownPaths = strongPaths.filter((path) => !isKnownCodePath(path) && !retiredRemovalPaths.has(path));
   const codeRequired = strongPaths.length > 0;

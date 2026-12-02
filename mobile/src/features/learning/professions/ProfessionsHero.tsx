@@ -1,11 +1,12 @@
 // Верх «Профессий» (веб: `ProfessionsEviHero.tsx` и `ProfessionsTestHero.tsx`, решение владельца 17.11.2026): вход в подбор с Эви
-// вместо карточки теста интересов; тест остаётся в «Тестах», а Эви не отвечает (нет ключа на сервере) или студент отозвал согласие -
-// прежняя карточка теста. Вкладки «Каталог | Подбор с Эви» из веба в приложении не нужны: Эви открывается отдельным экраном со стрелкой
+// вместо карточки теста интересов; Эви не отвечает (нет ключа на сервере) или студент отозвал согласие - прежняя карточка теста.
+// Профориентация живёт только здесь (с 03.12.2026 её нет в «Тестах», `tests/catalog-visibility.ts`): у пройденного теста карточка
+// сама открывает результат. Вкладки «Каталог | Подбор с Эви» из веба в приложении не нужны: Эви открывается отдельным экраном со стрелкой
 // «назад» (нативная навигация), поэтому здесь только сам блок.
 // Новый вид (01.12.2026): белая карточка без рамки, подпись над заголовком серым (не красным капителью), заголовок 19 жирным, одна
 // красная кнопка; «Пройти заново» - вторая кнопка с линией. Строки «Несколько вопросов — и три профессии из каталога» у Эви нет
 // (правило владельца 01.12.2026: на экране заголовки, данные и кнопки); ключ `evi.heroMeta` в словаре веба остаётся.
-import { Compass, RotateCcw } from "lucide-react-native";
+import { Compass, FileText, RotateCcw } from "lucide-react-native";
 import { View } from "react-native";
 
 import { formatPortalString } from "@web/lib/portal/i18n";
@@ -53,7 +54,7 @@ export function EviHero({ strings, onOpen }: Readonly<{ strings: Strings; onOpen
 }
 
 /** Тот же вопрос, что у Эви, и тест интересов: сколько утверждений, прогресс начатого или «Тест пройден», одно действие по состоянию. */
-export function TestHero({ strings, state, onOpen }: Readonly<{ strings: Strings; state: InterestTestState | null; onOpen: () => void }>) {
+export function TestHero({ strings, state, onOpen, result = null }: Readonly<{ strings: Strings; state: InterestTestState | null; onOpen: () => void; /** «Открыть результат» (подпись из словаря «Тестов»); есть, когда в каталоге есть пройденная попытка. */ result?: Readonly<{ label: string; onOpen: () => void }> | null }>) {
   const view = testHeroView(state);
   const label = view.action === "continue" ? strings.testContinue : view.action === "retake" ? strings.testRetake : strings.testStart;
   const count = view.answered === null ? null : formatPortalString(strings.testProgress, { answered: String(view.answered), total: String(view.total) });
@@ -84,10 +85,18 @@ export function TestHero({ strings, state, onOpen }: Readonly<{ strings: Strings
           <ProgressLine done={view.answered} total={view.total} label={`${word}: ${count}`} testID="test-hero-bar" />
         </View>
       ) : null}
+      {/* Как карточка теста в «Тестах»: у пройденного главная «Открыть результат», «Пройти заново» второй кнопкой; у начатого после пройденного
+          главная «Продолжить», результат вторым. */}
       {view.action === "retake" ? (
-        <SecondaryButton label={label} icon={RotateCcw} onPress={onOpen} testID="professions-test-open" />
+        <>
+          {result ? <PrimaryButton label={result.label} onPress={result.onOpen} testID="professions-test-result" /> : null}
+          <SecondaryButton label={label} icon={RotateCcw} onPress={onOpen} testID="professions-test-open" />
+        </>
       ) : (
-        <PrimaryButton label={label} onPress={onOpen} testID="professions-test-open" />
+        <>
+          <PrimaryButton label={label} onPress={onOpen} testID="professions-test-open" />
+          {result ? <SecondaryButton label={result.label} icon={FileText} onPress={result.onOpen} testID="professions-test-result" /> : null}
+        </>
       )}
     </HubCard>
   );

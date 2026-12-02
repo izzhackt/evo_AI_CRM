@@ -1,6 +1,7 @@
 // Вкладка «Ещё» нового вида (30.11.2026): карточка профиля (буква имени, имя, страна и набор как в шапке «Главной»), «Оплата» со
-// следующим платежом только у сопровождаемого, группа «Выбор»: университеты со счётом избранного и профессии с «Подбор с Эви», где
-// Эви доступна. Чтения идут по настоящему пути приложения на поддельном транспорте (ключ Эви - подменённый `fetch`); данные синтетические.
+// следующим платежом только у сопровождаемого, группа «Выбор»: профессии с «Подбор с Эви», где Эви доступна («Университеты» с 02.12.2026
+// - на «Учёбе», замечание шефа). Чтения идут по настоящему пути приложения на поддельном транспорте (ключ Эви - подменённый `fetch`);
+// данные синтетические.
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { StyleSheet } from "react-native";
@@ -8,7 +9,7 @@ import * as studentJourney from "@web/lib/portal/student-journey";
 
 import { MoreScreen, nameInitial } from "@/features/hub/MoreScreen";
 import { lightTokens } from "@/theme/tokens.generated";
-import { byIds, favorites, restoreNow, saved, setNow } from "@/test-fixtures/home";
+import { restoreNow, saved, setNow } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { paymentCenterRow, paymentDueRow } from "@/test-fixtures/rpc-rows";
 import { fakeTransport } from "@/test-fixtures/universities";
@@ -53,8 +54,6 @@ afterEach(async () => {
 function handlers(extra: Record<string, unknown> = {}) {
   return {
     student_country_choice_v1: saved("CN"),
-    student_university_favorites_v1: favorites(2),
-    student_university_catalog_by_ids_v1: byIds,
     student_portal_payment_center_v1: paymentCenterRow(),
     portal_ai_consent_get_v1: GRANTED,
     ...extra,
@@ -131,31 +130,24 @@ describe("«Оплата» (только сопровождаемый)", () => {
 });
 
 describe("«Выбор»", () => {
-  it("«Университеты»: «В избранном: 2» (счёт, а не обещание списка: строка ведёт в каталог); «Профессии»: «Подбор с Эви»; строки ведут в разделы", async () => {
-    await open();
+  it("«Профессии»: «Подбор с Эви», строка ведёт в раздел; «Университетов» в «Ещё» нет и избранное не читается (с 02.12.2026 они на «Учёбе»)", async () => {
+    const { calls } = await open();
     expect(screen.getByText("Выбор").props.accessibilityRole).toBe("header");
-    const universities = screen.getByTestId("more-universities");
-    expect(await within(universities).findByText("В избранном: 2")).toBeTruthy();
-    expect(within(universities).queryByText(/в списке/)).toBeNull();
-    expect(universities.props.accessibilityLabel).toBe("Университеты. В избранном: 2");
     const professions = screen.getByTestId("more-professions");
-    expect(within(professions).getByText("Подбор с Эви")).toBeTruthy();
-    await fireEvent.press(universities);
-    expect(router.navigate).toHaveBeenCalledWith("/universities");
+    expect(await within(professions).findByText("Подбор с Эви")).toBeTruthy();
+    expect(professions.props.accessibilityLabel).toBe("Профессии. Подбор с Эви");
+    expect(screen.queryByTestId("more-universities")).toBeNull();
+    expect(screen.queryByText("Университеты")).toBeNull();
+    expect(calls.some((call) => call.name === "student_university_favorites_v1")).toBe(false);
     await fireEvent.press(professions);
     expect(router.navigate).toHaveBeenCalledWith("/professions");
   });
 
-  it("избранного нет: у «Университетов» значения нет", async () => {
-    await open({ student_university_favorites_v1: [] });
-    expect(screen.getByTestId("more-universities").props.accessibilityLabel).toBe("Университеты");
-  });
-
   it("значение стоит справа от названия, а на узком экране (320 pt) уходит строкой под него, не разрываясь посередине", async () => {
     await open();
-    await within(screen.getByTestId("more-universities")).findByText("В избранном: 2");
-    expect(flat(screen.getByTestId("more-universities-text"))).toMatchObject({ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" });
-    expect(flat(within(screen.getByTestId("more-universities")).getByText("В избранном: 2")).textAlign).toBeUndefined();
+    await within(screen.getByTestId("more-professions")).findByText("Подбор с Эви");
+    expect(flat(screen.getByTestId("more-professions-text"))).toMatchObject({ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" });
+    expect(flat(within(screen.getByTestId("more-professions")).getByText("Подбор с Эви")).textAlign).toBeUndefined();
   });
 
   it("согласие на ИИ отозвано или у сервера нет ключа Эви: «Подбор с Эви» не обещается", async () => {
@@ -175,7 +167,8 @@ describe("«Выбор»", () => {
   it("кыргызский: подписи из словарей", async () => {
     await open({}, "assisted", "ky");
     expect(screen.getByTestId("title-more")).toHaveTextContent("Дагы");
-    expect(await screen.findByText("Тандалмаларда: 2")).toBeTruthy();
+    expect(screen.getByText("Тандоо").props.accessibilityRole).toBe("header");
+    expect(within(screen.getByTestId("more-professions")).getByText("Кесиптер")).toBeTruthy();
   });
 });
 

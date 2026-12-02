@@ -85,6 +85,13 @@ describe("английский и тесты", () => {
     expect(draft[0]).toMatchObject({ status: "В процессе · 7 из 36", state: "draft", action: "Продолжить", attemptId: null });
     const lost = studyTestRows(catalogFixture("english36", { draft: ATTEMPT_ID, completed: OTHER_ATTEMPT_ID }) as never, s);
     expect(lost[0]).toMatchObject({ status: "Завершён", state: "done", action: "Открыть результат", attemptId: OTHER_ATTEMPT_ID });
-    expect(studyTestRows(catalogFixture("orvis92") as never, s)[0]).toMatchObject({ status: "Не начат", state: "new", action: "Начать" });
+    expect(studyTestRows(catalogFixture("english36") as never, s)[0]).toMatchObject({ status: "Не начат", state: "new", action: "Начать" });
+  });
+
+  it("профориентации (тест интересов ORVIS) среди строк «Учёбы» нет: она только в «Профессиях» (замечание владельца 02.12.2026, «да, исправь это» 03.12)", () => {
+    const s = getPortalStrings("tests", "ru");
+    expect(studyTestRows(catalogFixture("orvis92", { completed: OTHER_ATTEMPT_ID }) as never, s)).toEqual([]);
+    const both = { instruments: [...catalogFixture("orvis92").instruments, ...catalogFixture("english36").instruments], attempts: [] };
+    expect(studyTestRows(both as never, s).map((row) => row.key)).toEqual(["english36"]);
   });
 });

@@ -64,6 +64,9 @@ export function ProfessionsScreen() {
   const open = (card: ProfessionCardSummary) => router.navigate({ pathname: "/professions/[cardId]", params: { cardId: card.cardId } });
   // `from`: после выхода из теста вернуться на «Профессии», а не остаться в каталоге «Тестов» (ревью QA 22).
   const openTest = () => router.navigate({ pathname: "/tests/[key]", params: { key: "orvis92", from: "professions" } });
+  // Результат пройденного теста открывается отсюда: в списках «Тестов» профориентации больше нет (`tests/catalog-visibility.ts`).
+  const resultId = testState?.resultAttemptId ?? null;
+  const result = resultId ? { label: t("tests").cardOpenResult, onOpen: () => router.navigate({ pathname: "/tests/[key]", params: { key: "orvis92", attempt: resultId, from: "professions" } }) } : null;
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="professions-screen">
@@ -71,7 +74,7 @@ export function ProfessionsScreen() {
           <SectionBackRow section="professions" />
         </View>
         <HubTitle testID="title-professions">{p.title}</HubTitle>
-        {entry.shown ? <EviHero strings={p} onOpen={openEvi} /> : <TestHero strings={p} state={testState} onOpen={openTest} />}
+        {entry.shown ? <EviHero strings={p} onOpen={openEvi} /> : <TestHero strings={p} state={testState} onOpen={openTest} result={result} />}
 
         {matches.length > 0 ? (
           <View style={{ gap: 10 }} testID="profession-matches">

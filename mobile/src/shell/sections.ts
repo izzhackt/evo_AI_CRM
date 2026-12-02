@@ -64,11 +64,12 @@ const ASSISTED_ONLY_TABS: readonly TabId[] = ["documents", "messages"];
 export const tabIdsFor = (tier: AccessTier): readonly TabId[] =>
   TAB_ORDER.filter((id) => tier === "assisted" || !ASSISTED_ONLY_TABS.includes(id));
 
-// Разделы, которые открываются из «Учёбы» и «Ещё»: на них горит своя вкладка, а не «Главная».
-const STUDY_ROUTES: readonly string[] = ["study", "english", "csca", "tests"];
+// Разделы, которые открываются из «Учёбы» и «Ещё»: на них горит своя вкладка, а не «Главная». «Университеты» - в «Учёбе», а не в «Ещё»
+// (замечание шефа 02.12.2026, `docs/design/v3/product.md`).
+const STUDY_ROUTES: readonly string[] = ["study", "english", "csca", "tests", "universities"];
 // Анкета (`/application`) и требования программы (`/preparations`) открываются с «Главной» («Открыть анкету», «Мой список»), в «Ещё»
 // таких строк нет: на них горит «Главная».
-const MORE_ROUTES: readonly string[] = ["more", "payments", "universities", "professions", "profile"];
+const MORE_ROUTES: readonly string[] = ["more", "payments", "professions", "profile"];
 
 /** Какая вкладка открыта на этом пути (первый сегмент): разделы «Учёбы» и «Ещё» подсвечивают свою вкладку. */
 export function tabOfPath(pathname: string): TabId {

@@ -524,6 +524,7 @@ describe("карточка теста интересов (когда Эви не
     expect(screen.getByText("92 утверждения · около 10 минут")).toBeTruthy();
     expect(screen.getByText("Пройти тест")).toBeTruthy();
     expect(screen.queryByTestId("test-hero-progress")).toBeNull();
+    expect(screen.queryByTestId("professions-test-result")).toBeNull();
     // Новый вид: белая карточка без рамки, подпись над заголовком серая (не красная капитель), красная только кнопка.
     const card = flatStyle(screen.getByTestId("test-hero").props.style);
     expect(card).toMatchObject({ borderRadius: CARD_RADIUS, backgroundColor: lightTokens.surface, boxShadow: lightTokens.shadowCard });
@@ -549,7 +550,7 @@ describe("карточка теста интересов (когда Эви не
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92", from: "professions" } });
   });
 
-  it("пройден: «Тест пройден», «92 из 92», полная полоса и «Пройти заново»; начатая заново попытка главнее - «Продолжить»", async () => {
+  it("пройден: «Тест пройден», «92 из 92», полная полоса, главная «Открыть результат» (в «Тестах» профориентации нет) и «Пройти заново» второй", async () => {
     await open(catalog({ completed: true }));
     await screen.findByTestId("professions-test-open");
     expect(screen.getByText("Тест пройден")).toBeTruthy();
@@ -560,14 +561,24 @@ describe("карточка теста интересов (когда Эви не
     // «Пройти заново» - вторая кнопка (поверхность и линия), а не красная главная; «Тест пройден» - зелёным словом, как на «Учёбе».
     expect(flatStyle(screen.getByTestId("professions-test-open").props.style)).toMatchObject({ backgroundColor: lightTokens.surface, borderColor: lightTokens.line, borderWidth: 1 });
     expect(flatStyle(screen.getByText("Тест пройден").props.style).color).toBe(lightTokens.ok);
+    // Результат открывается отсюда: красная главная кнопка, ведёт в тест с последней завершённой попыткой и меткой «Профессии».
+    const result = screen.getByTestId("professions-test-result");
+    expect(screen.getByText("Открыть результат")).toBeTruthy();
+    expect(flatStyle(result.props.style).backgroundColor).toBe(lightTokens.accent);
+    await fireEvent.press(result);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92", attempt: ATTEMPT, from: "professions" } });
   });
 
-  it("пройден и начат заново: «Отвечено 30 из 92» и «Продолжить»", async () => {
+  it("пройден и начат заново: «Отвечено 30 из 92», главная «Продолжить», «Открыть результат» второй кнопкой", async () => {
     await open(catalog({ draft: 30, completed: true }));
     await screen.findByTestId("professions-test-open");
     expect(screen.getByText("Отвечено")).toBeTruthy();
     expect(screen.getByTestId("test-hero-count").props.children).toBe("30 из 92");
     expect(screen.getByText("Продолжить")).toBeTruthy();
+    expect(flatStyle(screen.getByTestId("professions-test-open").props.style).backgroundColor).toBe(lightTokens.accent);
+    expect(flatStyle(screen.getByTestId("professions-test-result").props.style)).toMatchObject({ backgroundColor: lightTokens.surface, borderColor: lightTokens.line, borderWidth: 1 });
+    await fireEvent.press(screen.getByTestId("professions-test-result"));
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92", attempt: ATTEMPT, from: "professions" } });
   });
 
   it("каталог тестов не прочитался: карточка ведёт в раздел без полосы, а не пропадает", async () => {

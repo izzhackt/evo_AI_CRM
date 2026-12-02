@@ -63,13 +63,18 @@ function Loading() {
   );
 }
 
+/** Подпись стрелки «назад» теста: туда, куда она ведёт (`leaveTests`): «Профессии», «Учёба» или каталог «Тестов». */
+function backLabelFor(origin: TestsOrigin | null, words: Readonly<{ professions: string; study: string; catalog: string }>): string {
+  return origin === "professions" ? words.professions : origin === "study" ? words.study : words.catalog;
+}
+
 export function AssessmentScreen({ instrumentKey, attemptId, from = null }: { instrumentKey: string; attemptId: string | null; from?: string | string[] | null }) {
-  const { m, t } = useLang();
+  const { m, t, shell } = useLang();
   const origin = testsOrigin(from);
   const s = t("tests");
   const catalog = useAssessmentCatalog();
   const shown = useAssessmentAttempt(attemptId);
-  const header = (title: string) => <SubHeader title={title} onBack={() => leaveTests(origin)} backLabel={origin === "study" ? m("shell.tabStudy") : s.backToCatalog} testID="assessment-title" />;
+  const header = (title: string) => <SubHeader title={title} onBack={() => leaveTests(origin)} backLabel={backLabelFor(origin, { professions: shell["nav.professions"], study: m("shell.tabStudy"), catalog: s.backToCatalog })} testID="assessment-title" />;
   if (!isAssessmentKey(instrumentKey)) {
     return (
       <StackPage header={header(s.title)} testID="assessment-screen">
@@ -100,9 +105,10 @@ type Instrument = NonNullable<ReturnType<typeof useAssessmentCatalog>["data"]>["
 function AssessmentFlow({ instrumentKey, knownDraft, initial, instrument, origin }: { instrumentKey: StudentAssessmentKey; knownDraft: string | null; initial: AssessmentAttempt | null; instrument: Instrument | null; origin: TestsOrigin | null }) {
   const { transport, userKey } = usePortalApi();
   const client = useQueryClient();
-  const { t } = useLang();
+  const { m, t, shell } = useLang();
   const s = t("tests");
   const exit = useCallback(() => leaveTests(origin), [origin]);
+  const backLabel = backLabelFor(origin, { professions: shell["nav.professions"], study: m("shell.tabStudy"), catalog: s.backToCatalog });
   const [session] = useState(() => new AssessmentSession(defaultAssessmentEnv(transport), instrumentKey, knownDraft, initial));
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const scroller = useRef<ScrollTarget>(null);
@@ -144,11 +150,11 @@ function AssessmentFlow({ instrumentKey, knownDraft, initial, instrument, origin
     page.toTop();
   }, [stage, page]);
   return (
-    <RunnerPage header={<SubHeader title={title} onBack={saveAndExit} backLabel={s.backToCatalog} testID="assessment-title" />} scrollRef={scroller} onScrollY={page.onScrollY} testID="assessment-screen">
+    <RunnerPage header={<SubHeader title={title} onBack={saveAndExit} backLabel={backLabel} testID="assessment-title" />} scrollRef={scroller} onScrollY={page.onScrollY} testID="assessment-screen">
       {loading ? <Loading /> : null}
       {!loading && (phase === "intro" || phase === "starting") ? <Intro instrument={instrument} state={state} onStart={() => void session.start()} resume={state.resumable} /> : null}
       {running && state.attempt ? <AssessmentRunner session={session} state={state} attempt={state.attempt} exitNotice={exitNotice} exitAttempts={exitAttempts} onSaveAndExit={saveAndExit} onLeaveAnyway={leaveAnyway} page={page} /> : null}
-      {phase === "result" && state.attempt ? <AssessmentResult attempt={state.attempt} onRestart={() => session.restart()} /> : null}
+      {phase === "result" && state.attempt ? <AssessmentResult attempt={state.attempt} onRestart={() => session.restart()} back={origin === "professions" ? { label: shell["nav.professions"], onPress: exit } : null} /> : null}
     </RunnerPage>
   );
 }

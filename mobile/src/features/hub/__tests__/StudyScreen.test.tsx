@@ -1,6 +1,7 @@
 // Вкладка «Учёба» нового вида (30.11.2026): карточка CSCA только для Китая (дата и отсчёт до выбранного, без выбора - ближайшего
 // экзамена, план с этапом и пройденными темами, кнопка следующего шага с подписью раздела и «Повторить ошибки», когда есть что
-// повторять), строка «Уроки английского» с прогрессом всех модулей, строки тестов с состоянием и одним действием и «Все тесты».
+// повторять), строка «Уроки английского» с прогрессом всех модулей, строки тестов с состоянием и одним действием (без профориентации)
+// и «Все тесты», последней - карточка «Университеты» со счётом избранного (замечание шефа 02.12.2026: из «Ещё» в «Учёбу»).
 // Чтения идут по настоящему пути приложения на поддельном транспорте; данные синтетические.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +14,7 @@ import { StudyScreen } from "@/features/hub/StudyScreen";
 import { lightTokens } from "@/theme/tokens.generated";
 import { ATTEMPT_ID, OTHER_ATTEMPT_ID, catalogFixture } from "@/test-fixtures/assessment";
 import { modulesFixture } from "@/test-fixtures/english";
-import { saved } from "@/test-fixtures/home";
+import { byIds, favorites, saved } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
@@ -56,6 +57,8 @@ function handlers(country: string | null, extra: Record<string, unknown> = {}) {
     learning_track_home_v1: cscaHome(),
     learning_modules_v1: modulesFixture([{ n: 1, completed: true }, { n: 2, completed: true }, { n: 3, draft: true }, { n: 4 }], [{ title: "Второй модуль" }]),
     student_assessments_v1: catalog,
+    student_university_favorites_v1: favorites(2),
+    student_university_catalog_by_ids_v1: byIds,
     ...extra,
   };
 }
@@ -63,14 +66,14 @@ function handlers(country: string | null, extra: Record<string, unknown> = {}) {
 async function open(country: string | null = "CN", extra: Record<string, unknown> = {}, lang: "ru" | "ky" = "ru") {
   const fake = fakeTransport(handlers(country, extra));
   const view = await renderPortal(<StudyScreen />, testApi(fake.transport), lang);
-  await screen.findByTestId("study-test-orvis92");
+  await screen.findByTestId("study-test-english36");
   return { ...fake, ...view };
 }
 
 beforeEach(() => jest.mocked(router.navigate).mockClear());
 
 describe("оглавление «Учёба»", () => {
-  it("крупный заголовок «Учёба» 30 pt жирным; секции «Английский» и «Тесты» со счётчиком тестов", async () => {
+  it("крупный заголовок «Учёба» 30 pt жирным; секции «Английский» и «Тесты» со счётчиком тестов на «Учёбе» (профориентации здесь нет)", async () => {
     await open("MY");
     const title = screen.getByTestId("title-study");
     expect(title).toHaveTextContent("Учёба");
@@ -80,7 +83,7 @@ describe("оглавление «Учёба»", () => {
     expect(screen.getAllByText("Английский").filter((node) => node.props.accessibilityRole === "header")).toHaveLength(1);
     const tests = within(screen.getByTestId("study-tests"));
     expect(tests.getByText("Тесты").props.accessibilityRole).toBe("header");
-    expect(tests.getByText("2")).toBeTruthy();
+    expect(tests.getByText("1")).toBeTruthy();
   });
 
   it("не Китай: карточки CSCA нет; выбор страны не прочитался - тоже нет", async () => {
@@ -202,26 +205,43 @@ describe("«Тесты»", () => {
     const english = within(screen.getByTestId("study-test-english36"));
     expect(screen.getByTestId("study-test-status-english36")).toHaveTextContent("В процессе · 5 из 36");
     expect(english.getByText("Продолжить")).toBeTruthy();
-    const orvis = within(screen.getByTestId("study-test-orvis92"));
-    expect(screen.getByTestId("study-test-status-orvis92")).toHaveTextContent("Завершён");
-    expect(flat(screen.getByTestId("study-test-status-orvis92")).color).toBe(lightTokens.ok);
-    expect(orvis.getByText("Открыть результат")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("study-test-english36"));
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36", from: "study" } });
-    await fireEvent.press(screen.getByTestId("study-test-orvis92"));
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92", attempt: OTHER_ATTEMPT_ID, from: "study" } });
+    await open("MY", { student_assessments_v1: catalogFixture("english36", { completed: OTHER_ATTEMPT_ID }) });
+    expect(screen.getByTestId("study-test-status-english36")).toHaveTextContent("Завершён");
+    expect(flat(screen.getByTestId("study-test-status-english36")).color).toBe(lightTokens.ok);
+    expect(within(screen.getByTestId("study-test-english36")).getByText("Открыть результат")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("study-test-english36"));
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36", attempt: OTHER_ATTEMPT_ID, from: "study" } });
+  });
+
+  it("профориентации на «Учёбе» нет: она только в «Профессиях» во вкладке «Ещё» (замечание владельца 02.12.2026, «да, исправь это» 03.12); «Все тесты» на месте и ведут на «Тесты»", async () => {
+    await open("MY");
+    expect(screen.queryByTestId("study-test-orvis92")).toBeNull();
+    expect(screen.queryByText("Профориентация")).toBeNull();
+    await fireEvent.press(screen.getByTestId("study-tests-all"));
+    expect(router.navigate).toHaveBeenCalledWith("/tests");
+  });
+
+  it("в каталоге только профориентация: тестов на «Учёбе» нет вовсе - «Тесты готовятся», без счётчика и без «Все тесты» (на странице «Тесты» её тоже нет)", async () => {
+    const only = fakeTransport(handlers("MY", { student_assessments_v1: catalogFixture("orvis92", { completed: OTHER_ATTEMPT_ID }) }));
+    await renderPortal(<StudyScreen />, testApi(only.transport));
+    expect(await screen.findByTestId("study-tests-empty")).toBeTruthy();
+    expect(screen.queryByTestId("study-tests-all")).toBeNull();
+    expect(screen.queryByTestId("study-test-orvis92")).toBeNull();
+    expect(within(screen.getByTestId("study-tests")).queryByText("1")).toBeNull();
   });
 
   it("новый тест: «Не начат» и «Начать»; читалка слышит название, состояние и действие одной строкой", async () => {
-    await open("MY", { student_assessments_v1: catalogFixture("orvis92") });
-    const row = screen.getByTestId("study-test-orvis92");
-    expect(row.props.accessibilityLabel).toBe("Профориентация. Не начат. Начать");
+    await open("MY", { student_assessments_v1: catalogFixture("english36") });
+    const row = screen.getByTestId("study-test-english36");
+    expect(row.props.accessibilityLabel).toBe("Английский. Не начат. Начать");
     expect(row.props.accessibilityRole).toBe("button");
   });
 
   it("пилюля действия уходит строкой под название, когда рядом не помещается (320 pt): название не рвётся посередине слова", async () => {
     await open("MY");
-    expect(flat(screen.getByTestId("study-test-body-orvis92"))).toMatchObject({ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" });
+    expect(flat(screen.getByTestId("study-test-body-english36"))).toMatchObject({ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" });
   });
 
   it("«Все тесты» у заголовка ведёт на страницу «Тесты» с историей; без тестов ссылки нет", async () => {
@@ -248,6 +268,34 @@ describe("«Тесты»", () => {
   });
 });
 
+describe("«Университеты» (замечание шефа 02.12.2026: из «Ещё» в «Учёбу»)", () => {
+  it("последняя карточка вкладки: «В избранном: 2» (счёт, а не обещание списка), читалка слышит название и счёт; нажатие открывает каталог", async () => {
+    await open("MY");
+    const card = screen.getByTestId("study-universities");
+    expect(await within(card).findByText("В избранном: 2")).toBeTruthy();
+    expect(card.props.accessibilityLabel).toBe("Университеты. В избранном: 2");
+    expect(card.props.accessibilityRole).toBe("button");
+    expect(within(card).getByText("Университеты")).toBeTruthy();
+    // Последняя: после секции «Тесты» (порядок в дереве оглавления).
+    expect(screen.getAllByTestId(/^study-(tests|universities)$/u).map((node) => node.props.testID)).toEqual(["study-tests", "study-universities"]);
+    await fireEvent.press(card);
+    expect(router.navigate).toHaveBeenCalledWith("/universities");
+  });
+
+  it("избранного нет: только название, без строки счёта", async () => {
+    await open("MY", { student_university_favorites_v1: [] });
+    const card = screen.getByTestId("study-universities");
+    expect(card.props.accessibilityLabel).toBe("Университеты");
+    expect(screen.queryByTestId("study-universities-favorites")).toBeNull();
+  });
+
+  it("заголовка над карточкой нет (слово не повторяется дважды), поэтому над ней отступ как у заголовка секции (8 pt к зазору вкладки): она не читается третьей строкой блока «Тесты» (код-ревью #1636)", async () => {
+    await open("MY");
+    expect(flat(screen.getByTestId("study-universities-section"))).toMatchObject({ marginTop: 8 });
+    expect(screen.getAllByText("Университеты").filter((node) => node.props.accessibilityRole === "header")).toHaveLength(0);
+  });
+});
+
 describe("обновление и язык", () => {
   it("потянуть вниз перечитывает чтения экрана: CSCA, английский и тесты", async () => {
     const { calls } = await open();
@@ -269,5 +317,7 @@ describe("обновление и язык", () => {
     expect(screen.getByTestId("study-csca-continue")).toHaveTextContent("Машыгууну баштоо");
     expect(screen.getByTestId("study-csca-done")).toHaveTextContent("Өтүлгөн темалар: 28 ичинен 1");
     expect(screen.getByTestId("study-tests-all")).toHaveTextContent("Бардык тесттер");
+    expect(within(screen.getByTestId("study-universities")).getByText("Университеттер")).toBeTruthy();
+    expect(await screen.findByText("Тандалмаларда: 2")).toBeTruthy();
   });
 });

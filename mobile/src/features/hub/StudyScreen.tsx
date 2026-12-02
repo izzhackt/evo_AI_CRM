@@ -1,11 +1,12 @@
 // Вкладка «Учёба» (новый вид приложения, 30.11.2026): оглавление разделов, что были в меню ☰ под «Учёба». Карточка CSCA (только
-// у студента с выбором «Китай», `useCscaAccess`), строка «Уроки английского» и строки тестов.
+// у студента с выбором «Китай», `useCscaAccess`), строка «Уроки английского», строки тестов (без профориентации) и последней -
+// «Университеты» (замечание шефа 02.12.2026: перенесены сюда из «Ещё»).
 import { View } from "react-native";
 
 import { useRefetchOnFocus } from "@/api/queries";
 import { CscaStudyCard } from "@/features/hub/CscaStudyCard";
 import { HubTitle } from "@/features/hub/parts";
-import { EnglishStudySection, TestsStudySection } from "@/features/hub/StudySections";
+import { EnglishStudySection, TestsStudySection, UniversitiesStudySection } from "@/features/hub/StudySections";
 import { usePortalRefresh } from "@/features/hub/use-portal-refresh";
 import { useCscaAccess } from "@/features/learning/csca/useCscaAccess";
 import { useLang } from "@/i18n/LangProvider";
@@ -30,6 +31,7 @@ export function StudyScreen() {
         ) : null}
         <EnglishStudySection index={offset} />
         <TestsStudySection index={offset + 1} />
+        <UniversitiesStudySection index={offset + 2} />
       </View>
     </Screen>
   );

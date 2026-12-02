@@ -118,7 +118,7 @@ function ProfessionRow({ profession, s }: { profession: AssessmentProfession; s:
   );
 }
 
-export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAttempt; onRestart: () => void }) {
+export function AssessmentResult({ attempt, onRestart, back = null }: { attempt: AssessmentAttempt; onRestart: () => void; /** Куда ведёт нижняя кнопка, если не в «Все тесты»: тест открыт с «Профессий» (`exit.ts`). */ back?: Readonly<{ label: string; onPress: () => void }> | null }) {
   const { lang, t, format } = useLang();
   const { tokens } = useTheme();
   const s = t("tests");
@@ -295,7 +295,7 @@ export function AssessmentResult({ attempt, onRestart }: { attempt: AssessmentAt
       <View style={{ gap: 10 }}>
         <Button variant="ghost" label={s.cardRetake} onPress={onRestart} style={BUTTON_SHAPE} testID="assessment-restart" />
         {/* К каталогу, а не новый каталог поверх теста: из другого раздела тест в стеке «Тестов» единственный (см. `exit.ts`). */}
-        <Button variant="ghost" label={s.backToTests} onPress={() => router.dismissTo("/tests")} style={BUTTON_SHAPE} testID="assessment-back-to-tests" />
+        <Button variant="ghost" label={back?.label ?? s.backToTests} onPress={back?.onPress ?? (() => router.dismissTo("/tests"))} style={BUTTON_SHAPE} testID="assessment-back-to-tests" />
       </View>
     </View>
   );

@@ -48,7 +48,6 @@ export {
   type StudentPortalPaymentAction,
 };
 
-
 export type MarkStudentPortalNotificationReadInput = Readonly<{
   notificationId: string;
   requestId: string;
@@ -91,7 +90,6 @@ function failClosed(error: unknown): never {
   if (error instanceof StudentPortalSourceError) throw error;
   throw new StudentPortalSourceError();
 }
-
 
 /** Общие декодеры бросают `PortalDecodeError`; наружу из веба выходит прежняя `StudentPortalSourceError`. */
 function asSourceError<T>(decode: () => T): T {

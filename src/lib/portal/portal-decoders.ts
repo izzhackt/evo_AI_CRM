@@ -149,7 +149,7 @@ export type StudentPortalNotification = Readonly<{
   readAt: string | null;
 }>;
 
-/** Зеркало PLATFORM_DOCUMENT_SLOT_STATUSES / _REVIEW_DECISIONS (`platform-private-documents.ts` тянет серверный код, поэтому его здесь не берём; паритет держит tests/portal-decoders.test.mjs). */
+/** Зеркало PLATFORM_DOCUMENT_SLOT_STATUSES / _REVIEW_DECISIONS (`platform-private-documents.ts` тянет серверный код, поэтому его здесь не берём; паритет держат tests/v3-student-portal-source.test.mjs и mobile/src/domain/__tests__/documents-source.test.ts). */
 export const DOCUMENT_SLOT_STATUSES = ["required", "submitted", "approved", "correction_required", "rejected"] as const;
 export const DOCUMENT_REVIEW_DECISIONS = ["approved", "correction_required", "rejected"] as const;
 export type DocumentSlotStatus = (typeof DOCUMENT_SLOT_STATUSES)[number];

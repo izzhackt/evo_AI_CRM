@@ -8,6 +8,7 @@ import { aiAgentKeysFor } from "@/lib/server/ai-agents/agent-access";
 import { nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { aiAgentsRuntimeAvailability, reconcileAiAgentRuns } from "@/lib/server/ai-agents/runtime";
+import { readAiAgentSyncBadges } from "@/lib/server/ai-agents/sync-badges";
 import { readAiAgents, readAiAgentsHubNow } from "@/lib/v3/ai-agents-source";
 import { roleTitle } from "@/lib/v3/wording";
 
@@ -39,7 +40,13 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
   const list = await readAiAgents(actor);
   // «Работе за 7 дней» хватает чисел списка: чем занят агент и кому черновики, она не дочитывает. Кому черновики (инициалы) —
   // только «Всем агентам»: старт их не рисует, и семь лишних чтений ему ни к чему.
-  const now = list.status === "available" && hubView !== "week" ? await readAiAgentsHubNow(actor, list.data, { faces: hubView === "all" }) : null;
+  // «Не синхронизирован» (03.12.2026): только агенты роли, наружу — ключ и причина словами; сбой чтения — значков нет.
+  const [now, unsynced] = list.status === "available" && hubView !== "week"
+    ? await Promise.all([
+      readAiAgentsHubNow(actor, list.data, { faces: hubView === "all" }),
+      readAiAgentSyncBadges(actor.organizationId, list.data.agents.map((agent) => agent.key)),
+    ])
+    : [null, {}];
   // «N ждут решения» называет людей только инициалами: имена клиентов в браузер не уходят.
   const faces = hubView === "all" ? (now?.waitingTargets ?? []).map(personInitials).filter(Boolean) : [];
   return (
@@ -52,6 +59,7 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
       preview={preview}
       previewRole={preview ? roleTitle(actor.presentationRole) : null}
       hasDefault={nextAgentsHasDefault(aiAgentKeysFor(actor))}
+      unsynced={unsynced}
     />
   );
 }

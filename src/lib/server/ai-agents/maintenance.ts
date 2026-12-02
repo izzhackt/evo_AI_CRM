@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { AI_AGENT_KEYS, AI_AGENT_RUNTIME_RPC, type AiAgentKey } from "../../ai-agents/contract.ts";
 import { AnthropicApiError } from "./anthropic.ts";
+import { runAiAgentsAutoSync } from "./auto-sync.ts";
 import {
   callRpc,
   isRecord,
@@ -39,7 +40,9 @@ import {
  *  4. расписание, которому положено работать (агент включён, cron задан), но которое стоит на паузе в Claude,
  *     записывается в «Запуски» одной строкой `failed` (`deployment_paused`). Пауза НЕ снимается автоматически:
  *     её снимает только осознанное «Синхронизировать с Claude»;
- *  5. закрывает открытые запуски по состоянию сессии (расход и итог попадают в CRM без открытия страницы).
+ *  5. закрывает открытые запуски по состоянию сессии (расход и итог попадают в CRM без открытия страницы);
+ *  0. до расписаний — автосинхронизация (03.12.2026, `auto-sync.ts`): включённые агенты, чей отпечаток настройки отличается
+ *     от отправленного в Claude, синхронизируются сами, под общим с ручной кнопкой замком в БД и с паузой после неудачи.
  * Проход ограничен по времени (150 с, жёсткий предел — в точке входа), не бросает: итог — отчёт. В журнале только
  * счётчики и фиксированные слова: ни текстов, ни ключей, ни данных клиентов.
  */
@@ -205,6 +208,19 @@ export async function runAiAgentsMaintenance(
       log.agents_unreadable = agentsUnreadable;
       failures += 1;
     }
+
+    // 1а. Автосинхронизация: новые инструкции из выпуска и настройки CRM уходят в Claude без кнопки.
+    const auto = await runAiAgentsAutoSync({ client, anthropic, deps, organizationId, shouldStop });
+    log.auto_sync = auto.status;
+    if (auto.reason) log.auto_sync_reason = auto.reason;
+    log.auto_sync_due = auto.due;
+    log.auto_sync_ok = auto.synced;
+    if (auto.failed > 0) log.auto_sync_failed = auto.failed;
+    if (auto.backoff > 0) log.auto_sync_backoff = auto.backoff;
+    if (auto.busy > 0) log.auto_sync_busy = auto.busy;
+    if (auto.noInstructions > 0) log.auto_sync_no_instructions = auto.noInstructions;
+    if (auto.authStopped) log.auto_sync_key_rejected = true;
+    if (auto.status === "failed" || auto.failed > 0 || auto.requestFailed > 0) failures += 1;
 
     // 2. Расписания: запуски (постранично) и пауза.
     let deployments = 0;

@@ -6501,6 +6501,34 @@ SQL
       exit 1
     fi
   fi
+  # «ИИ-агенты»: автосинхронизация с Claude (03.12.2026). Matched by name, not number. The migration adds the sync lock and the
+  # auto-sync pause to the agent row and three service-only functions (states, claim, release); right after it a second apply
+  # refuses (a386_already_applied), then the suite, insisting on its marker. The suite proves: the posture; the states; the
+  # manual lock (busy, release by token, expiry); the auto skips (disabled, in sync, backoff), the pause counting up, a new
+  # attempt, the reset on success; bad input.
+  if [[ "$(basename "$migration")" == *_platform_ai_agents_auto_sync.sql ]]; then
+    t386_again_log="$(mktemp -t evo-t386-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t386_again_log" 2>&1; then
+      echo "the auto-sync migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a386_already_applied" "$t386_again_log"; then
+      echo "a second apply of the auto-sync migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$t386_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t386_again_log"
+    auto_sync_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agents_auto_sync.sql </dev/null)"
+    printf '%s\n' "$auto_sync_log"
+    if ! grep -q 'A386_AI_AGENTS_AUTO_SYNC_SUITE_PASSED' <<<"$auto_sync_log"; then
+      echo "platform_ai_agents_auto_sync.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «ИИ-агенты»: поиск по базе знаний (migration 384, ночь 28.11.2026). Matched by name, not number. The migration adds the
   # generated `fts_simple` column with its GIN index, a closed helper and a four-argument `search_knowledge` (query vector);
   # right after it a second apply refuses (a384_already_applied), then the suite, insisting on its marker. The suite proves:

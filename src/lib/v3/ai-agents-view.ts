@@ -382,6 +382,22 @@ export function aiAgentSyncProblemText(sync: AiAgentSyncInfo): string | null {
     : "Синхронизация с Claude не завершена, агент пока не запустится. Повторите синхронизацию, если она сейчас не идёт.";
 }
 
+/**
+ * Причина ошибки синхронизации словами для значка «Не синхронизирован» в хабе. В БД лежит технический текст
+ * (`authentication_error [request-id …]: invalid x-api-key`) — на экран идёт только перевод; неизвестное — общее слово.
+ */
+export function aiAgentSyncErrorReason(error: string | null): string | null {
+  const text = error?.trim();
+  if (!text) return null;
+  const type = /^([a-z_]+)(?:\s|:|$)/u.exec(text)?.[1] ?? "";
+  if (type === "authentication_error" || type === "permission_error") return "Claude отклонил ключ API";
+  if (type === "rate_limit_error") return "Claude ограничил число запросов";
+  if (type === "overloaded_error" || type === "api_error" || type === "network_error" || type === "timeout_error") return "Claude временно недоступен";
+  if (text.startsWith("Среду Claude")) return "среду Claude создаёт другая синхронизация";
+  if (text.startsWith("ошибка CRM")) return "ошибка CRM";
+  return "Claude вернул ошибку";
+}
+
 /** Хеш настроек, отправленных в Claude, не совпал с текущим: изменения «не отправлены». */
 export function aiAgentNeedsSync(syncStatus: AiAgentSyncInfo["status"], storedHash: string | null, currentHash: string | null): boolean {
   return syncStatus === "ok" && storedHash !== null && currentHash !== null && storedHash !== currentHash;

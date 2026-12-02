@@ -2,8 +2,9 @@
 // приходят в ответе. Запись замораживается на задание. Устроен как на вебе (components/portal/csca/ReviewRunner.tsx и
 // math/review/page.tsx): пустое состояние ведёт «К темам», набор заданий фиксируется при открытии экрана (перечитанный банк
 // его не сдвигает), вердикт озвучивается читалке. Вводной сайта об интервалах нет: на экране заголовки, данные и кнопки
-// (замечание владельца 01.12.2026). Новый вид (01.12.2026, как «Учёба»): пустое состояние и итог - белые карточки без рамки,
-// кнопки в размер кнопок «Учёбы».
+// (замечание владельца 01.12.2026); у пустого банка нет и тела «Банк ошибок пуст…» (02.12.2026), у пустого состояния остаются
+// заголовок, дата следующего повторения (если она известна) и «К темам». Новый вид (01.12.2026, как «Учёба»): пустое состояние и
+// итог - белые карточки без рамки, кнопки в размер кнопок «Учёбы».
 import { NotebookPen } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -76,12 +77,15 @@ export function CscaReviewScreen() {
 function ReviewEmpty({ review }: { review: CscaReview }) {
   const { lang, t, format } = useLang();
   const c = t("csca");
+  // Тело - только данные: дата следующего повторения и число заданий в банке. У пустого банка тела нет: «Банк ошибок пуст. Неверные
+  // ответы … попадут сюда» убрано (решение владельца 02.12.2026); строка `reviewEmptyBankBody` остаётся в словаре веба, где её показывают.
+  const next = review.activeCount > 0 && review.nextDueOn ? format(c.reviewEmptyNext, { date: cscaOnLabelSafe(review.nextDueOn, lang), count: String(review.activeCount) }) : null;
   return (
     <HubCard style={{ padding: CARD_PAD }}>
       <EmptyBlock
         icon={NotebookPen}
         title={c.reviewEmptyTitle}
-        body={review.activeCount > 0 && review.nextDueOn ? format(c.reviewEmptyNext, { date: cscaOnLabelSafe(review.nextDueOn, lang), count: String(review.activeCount) }) : c.reviewEmptyBankBody}
+        body={next}
         action={<Button variant="ghost" label={c.backToTopics} onPress={openCscaTopics} testID="review-to-topics" style={CSCA_BUTTON} />}
       />
     </HubCard>

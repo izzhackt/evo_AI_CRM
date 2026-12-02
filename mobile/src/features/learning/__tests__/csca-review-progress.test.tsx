@@ -6,6 +6,7 @@ import path from "node:path";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { AccessibilityInfo } from "react-native";
+import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import { CscaProgressScreen } from "@/features/learning/csca/CscaProgressScreen";
 import { CscaReviewScreen, reviewOutcome } from "@/features/learning/csca/CscaReviewScreen";
@@ -28,7 +29,7 @@ beforeEach(() => {
 /** Ответ сервера с ошибкой и текстом, как его отдаёт PostgREST: из текста слой берёт только имя из закрытого списка. */
 const serverError = (code: string, message?: string, status = 400) => ({ code, message, status });
 
-async function openReview(handlers: Record<string, unknown>, errors: Record<string, ReturnType<typeof serverError>> = {}) {
+async function openReview(handlers: Record<string, unknown>, errors: Record<string, ReturnType<typeof serverError>> = {}, lang: "ru" | "ky" = "ru") {
   const { transport: base, calls } = fakeTransport(handlers);
   const transport: RpcTransport = async (name, args, options) => {
     const error = errors[name];
@@ -36,7 +37,7 @@ async function openReview(handlers: Record<string, unknown>, errors: Record<stri
     calls.push({ name, args: args as Record<string, unknown> | undefined, get: options.get });
     return { data: null, error: { code: error.code, message: error.message }, status: error.status };
   };
-  await renderPortal(<CscaReviewScreen />, testApi(transport));
+  await renderPortal(<CscaReviewScreen />, testApi(transport), lang);
   return { calls };
 }
 
@@ -68,10 +69,31 @@ describe("«Ошибки»: без вводной, пустое состояни
     expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
   });
 
-  it("банк пуст: «Банк ошибок пуст…», а не «Сегодня повторять нечего»", async () => {
+  it("банк пуст: заголовок пустого состояния и «К темам» остаются, тела «Банк ошибок пуст. Неверные ответы … попадут сюда» нет (владелец 02.12.2026)", async () => {
     await openReview({ learning_review_v2: due(0, (raw) => { raw.activeCount = 0; raw.nextDueOn = null; }) });
-    expect(await screen.findByText(/Банк ошибок пуст/)).toBeTruthy();
-    expect(screen.queryByText("Сегодня повторять нечего")).toBeNull();
+    expect(await screen.findByText("На сегодня повторять нечего")).toBeTruthy();
+    expect(screen.queryByText(/Банк ошибок пуст/)).toBeNull();
+    expect(screen.queryByText(/попадут сюда/)).toBeNull();
+    expect(screen.queryByText(/Следующее повторение/)).toBeNull();
+    await fireEvent.press(screen.getByTestId("review-to-topics"));
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+  });
+
+  it("банк пуст по-кыргызски: заголовок и кнопка на месте, «Каталар банкы бош…» нет", async () => {
+    const ky = getPortalStrings("csca", "ky");
+    await openReview({ learning_review_v2: due(0, (raw) => { raw.activeCount = 0; raw.nextDueOn = null; }) }, {}, "ky");
+    expect(await screen.findByText(ky.reviewEmptyTitle)).toBeTruthy();
+    expect(screen.getByText(ky.backToTopics)).toBeTruthy();
+    expect(screen.queryByText(ky.reviewEmptyBankBody)).toBeNull();
+    expect(screen.queryByText(/Каталар банкы бош/)).toBeNull();
+  });
+
+  it("в банке есть задания, а даты следующего повторения нет: данных для строки нет, она не подменяется словами «банк пуст»", async () => {
+    await openReview({ learning_review_v2: due(0, (raw) => { raw.activeCount = 4; raw.nextDueOn = null; }) });
+    expect(await screen.findByText("На сегодня повторять нечего")).toBeTruthy();
+    expect(screen.queryByText(/Банк ошибок пуст/)).toBeNull();
+    expect(screen.queryByText(/Следующее повторение/)).toBeNull();
+    expect(screen.getByTestId("review-to-topics")).toBeTruthy();
   });
 
   it("сбой чтения: плашка с повтором, без вводной", async () => {

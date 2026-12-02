@@ -4,6 +4,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react-nativ
 import { useState } from "react";
 import { Pressable, Text as RNText } from "react-native";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
 import { ConsultationCard } from "@/features/consultation/ConsultationCard";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
@@ -39,20 +41,43 @@ function server(answer: (n: number) => unknown) {
   };
 }
 
+/** Подсказка карточки: из приложения убрана (владелец 02.12.2026), в словаре веба остаётся. */
+const HINT = /Задайте вопрос о поступлении/;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const writes = (calls: { name: string; args?: Record<string, unknown> }[]) => calls.filter((c) => c.name === "create_portal_consultation_request_v1");
 const reads = (calls: { name: string }[]) => calls.filter((c) => c.name === "own_portal_consultation_requests_v1");
 
 describe("карточка «Консультация» в «Профиле»", () => {
-  it("запроса нет: заголовок, подсказка и «Записаться на консультацию»; истории нет", async () => {
+  it("запроса нет: заголовок и «Записаться на консультацию»; подсказки «Задайте вопрос о поступлении…» нет, истории нет", async () => {
     const { transport } = fakeTransport({ own_portal_consultation_requests_v1: [] });
     await renderPortal(<ConsultationCard />, testApi(transport));
     expect(await screen.findByTestId("consult-cta")).toBeTruthy();
     expect(screen.getByText("Консультация")).toBeTruthy();
-    expect(screen.getByText("Задайте вопрос о поступлении — менеджер EVO свяжется с вами.")).toBeTruthy();
     expect(screen.getByText("Записаться на консультацию")).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(screen.queryByText(/менеджер EVO свяжется с вами/)).toBeNull();
     expect(screen.queryByTestId("consult-history")).toBeNull();
     expect(screen.queryByTestId("consult-form")).toBeNull();
+  });
+
+  it("форма открыта: подсказки над полем заметки тоже нет, поле, «Отправить запрос» и «Отмена» на месте", async () => {
+    const { transport } = fakeTransport({ own_portal_consultation_requests_v1: [] });
+    await renderPortal(<ConsultationCard />, testApi(transport));
+    await fireEvent.press(await screen.findByTestId("consult-cta"));
+    expect(screen.getByTestId("consult-form")).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(screen.getByText("Комментарий (необязательно)")).toBeTruthy();
+    expect(screen.getByTestId("consult-note")).toBeTruthy();
+    expect(screen.getByText("Отправить запрос")).toBeTruthy();
+    expect(screen.getByText("Отмена")).toBeTruthy();
+  });
+
+  it("запрос отправлен: состояние «Запрос отправлен — менеджер свяжется.» остаётся данными, подсказки нет", async () => {
+    const { transport } = fakeTransport({ own_portal_consultation_requests_v1: [receipt()] });
+    await renderPortal(<ConsultationCard />, testApi(transport));
+    expect(await screen.findByTestId("consult-sent")).toHaveTextContent("Запрос отправлен — менеджер свяжется.");
+    expect(screen.queryByText(HINT)).toBeNull();
   });
 
   it("форма: заметка до 500 знаков, «Отправить запрос» и «Отмена»; отмена сворачивает без записи", async () => {
@@ -194,6 +219,17 @@ describe("карточка «Консультация» в «Профиле»", 
     expect(screen.getByText("Сиздин сурамдарыңыз")).toBeTruthy();
     expect(screen.getByText(/Жөнөтүлдү /)).toBeTruthy();
   });
+
+  it("KY: подсказки веба «Тапшыруу боюнча суроо бериңиз…» нет ни у кнопки, ни в форме; кнопка записи есть", async () => {
+    const ky = getPortalStrings("consultation", "ky");
+    const { transport } = fakeTransport({ own_portal_consultation_requests_v1: [] });
+    await renderPortal(<ConsultationCard />, testApi(transport), "ky");
+    expect(await screen.findByText(ky.ctaButton)).toBeTruthy();
+    expect(screen.queryByText(ky.hint)).toBeNull();
+    await fireEvent.press(screen.getByTestId("consult-cta"));
+    expect(screen.getByTestId("consult-form")).toBeTruthy();
+    expect(screen.queryByText(ky.hint)).toBeNull();
+  });
 });
 
 describe("запрос на странице вуза (variant=university)", () => {
@@ -204,6 +240,17 @@ describe("запрос на странице вуза (variant=university)", () 
     expect(screen.queryByText("Консультация")).toBeNull();
     expect(screen.queryByTestId("consult-history")).toBeNull();
     expect(reads(calls)).toHaveLength(0);
+  });
+
+  it("на странице вуза подсказки «Задайте вопрос о поступлении…» нет ни у кнопки, ни в форме; кнопка и форма на месте", async () => {
+    const { transport } = fakeTransport({});
+    await renderPortal(<ConsultationCard variant="university" institutionId={INSTITUTION} initialOpenRequest={null} />, testApi(transport, { tier: "approved" }));
+    expect(await screen.findByText("Записаться на консультацию")).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+    await fireEvent.press(screen.getByTestId("consult-cta"));
+    expect(screen.getByTestId("consult-form")).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(screen.getByTestId("consult-submit")).toBeTruthy();
   });
 
   it("запрос идёт с вузом страницы и после ответа показывает «Запрос отправлен»", async () => {

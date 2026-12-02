@@ -7,11 +7,9 @@ import { Platform, View } from "react-native";
 
 import type { StudentUniversityDetail } from "@web/lib/portal/university-index";
 
-import { usePortalApi } from "@/api/PortalApi";
-import { SectionHeading, font } from "@/features/hub/parts";
+import { SectionHeading } from "@/features/hub/parts";
 import { preparationHref } from "@/features/preparations/routes";
 import { useLang } from "@/i18n/LangProvider";
-import { Text } from "@/ui/Text";
 
 import { IntakeSelect } from "./IntakeSelect";
 import type { UniversityStrings } from "./model";
@@ -23,13 +21,10 @@ import { programOptions, programRows } from "./program-model";
 const FOLLOW_FALLBACK_MS = Platform.OS === "ios" ? 900 : 50;
 
 export function ProgramSection({ detail, strings, now, onRefresh }: { detail: StudentUniversityDetail; strings: UniversityStrings; now: Date; onRefresh: () => void }) {
-  const { lang, t } = useLang();
-  const prep = t("preparations");
-  const { canSelectPrograms, studentCaseId } = usePortalApi();
+  const { lang } = useLang();
   const content = detail.university.content;
   const rows = useMemo(() => programRows(content.programs), [content.programs]);
   const options = useMemo(() => programOptions(rows, content, strings, lang), [rows, content, strings, lang]);
-  const bindings = detail.preparations?.studentCaseId === studentCaseId ? detail.preparations.items : null;
   const [openId, setOpenId] = useState<string | null>(null);
   // Какая программа открыта сейчас. Читается из обработчиков, которые могут сработать позже отрисовки (выбор заканчивается через
   // секунды), поэтому не только состояние. Уход с экрана тоже закрывает окно.
@@ -85,11 +80,9 @@ export function ProgramSection({ detail, strings, now, onRefresh }: { detail: St
     <View style={{ gap: 10 }}>
       {/* Заголовок 19 жирным, как у секций нового вида; число программ - в сводке подбора («12 программ»), у заголовка его нет. */}
       <SectionHeading title={strings.programsHeading} />
-      {bindings !== null && !canSelectPrograms ? (
-        <Text variant="secondary" tone="text2" style={font.sub} testID="programs-case-ineligible">
-          {prep.caseIneligible}
-        </Text>
-      ) : null}
+      {/* Абзаца «Новые программы в «Мои программы» открывает куратор при активном сопровождении… Запишитесь на консультацию выше.» над
+          списком нет (решение владельца 02.12.2026): у студента, которому выбор закрыт, раздел остаётся списком программ, а на наборах
+          нет кнопки «Добавить» (`IntakeSelect`). Строка `preparations.caseIneligible` остаётся в словаре веба, где её показывают. */}
       <ProgramPicker rows={rows} options={options} strings={strings} lang={lang} onOpen={show} />
       <ProgramDialog row={open} strings={strings} onClose={() => show(null)} onDismiss={flush}>
         {(row) => (

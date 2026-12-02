@@ -81,7 +81,7 @@ export function IntakeSelect({
   if (openedId !== null) {
     action = <Button label={prep.open} onPress={() => onOpenApplication(openedId)} testID="program-open" style={ACTION_BUTTON} />;
   } else if (bindings !== null && !canSelectPrograms) {
-    action = null; // одно объяснение стоит над списком программ, на каждом наборе оно не повторяется
+    action = null; // выбор закрыт для дела: на наборе нет кнопки «Добавить»; объяснения над списком программ больше нет (владелец, 02.12.2026)
   } else {
     const unavailable = bindings === null ? prep.listUnavailable : blocked ? prep[blocked] : null;
     const refused = add.state.phase === "refused";

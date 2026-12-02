@@ -7,6 +7,7 @@ import { PortalApiProvider } from "@/api/PortalApi";
 import { ChatScreen, buildEntries } from "@/features/inbox/ChatScreen";
 import { useScreenVisible } from "@/features/inbox/visibility";
 import { LangProvider } from "@/i18n/LangProvider";
+import { getPortalStrings } from "@web/lib/portal/i18n";
 import { RpcError, type RpcTransport } from "@/lib/rpc";
 import { MSG_A, MSG_B, POST_RECEIPT, chatMessage, chatPage } from "@/test-fixtures/inbox";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -47,10 +48,54 @@ describe("Чат: чтение", () => {
     expect(calls[0]!.args).toEqual({});
   });
 
-  it("«команда ждёт ответа»", async () => {
+  it("команда ждёт ответа: плашки «Команда EVO ждёт вашего ответа.» нет (владелец 02.12.2026), шапка, лента и поле ввода на месте", async () => {
     const waiting = fakeTransport({ portal_case_chat_page_v1: { ...PAGE, awaitState: "awaiting_student" }, mark_own_case_chat_notifications_read_v1: null });
     await renderPortal(<ChatScreen />, testApi(waiting.transport));
-    expect(await screen.findByTestId("chat-awaiting")).toBeTruthy();
+    expect(await screen.findByText("Принесите оригинал паспорта")).toBeTruthy();
+    expect(screen.queryByTestId("chat-awaiting")).toBeNull();
+    expect(screen.queryByText("Команда EVO ждёт вашего ответа.")).toBeNull();
+    expect(screen.queryByText(/ждёт вашего ответа/)).toBeNull();
+    expect(screen.getByTestId("chat-header")).toBeTruthy();
+    expect(screen.getByTestId("chat-list")).toBeTruthy();
+    expect(screen.getByTestId("chat-input")).toBeTruthy();
+  });
+
+  it("команда ждёт ответа: разметка беседы та же, что без ожидания: шапка и сразу за ней лента, без плашки между ними", async () => {
+    // Признак «ждёт ответа» приходит с сервера, но ничего в разметке не меняет: после шапки сразу область ленты, потом поле ввода.
+    const shape = async (awaitState: string) => {
+      const view = fakeTransport({ portal_case_chat_page_v1: { ...PAGE, awaitState }, mark_own_case_chat_notifications_read_v1: null });
+      const rendered = await renderPortal(<ChatScreen />, testApi(view.transport));
+      await screen.findByText("Принесите оригинал паспорта");
+      type Node = { props?: { testID?: string }; children?: (Node | string)[] | null };
+      const find = (node: Node | string | null, id: string): Node | null => {
+        if (node === null || typeof node === "string") return null;
+        if (node.props?.testID === id) return node;
+        for (const child of node.children ?? []) {
+          const found = find(child, id);
+          if (found) return found;
+        }
+        return null;
+      };
+      const screenNode = find(screen.toJSON() as unknown as Node, "chat-screen")!;
+      const kids = (screenNode.children ?? []).filter((child): child is Node => typeof child !== "string");
+      const result = { count: kids.length, headerFirst: kids[0]?.props?.testID === "chat-header", listSecond: find(kids[1] ?? null, "chat-list") !== null };
+      await rendered.unmount();
+      return result;
+    };
+    const waiting = await shape("awaiting_student");
+    const none = await shape("none");
+    expect(waiting).toEqual(none);
+    expect(waiting.headerFirst).toBe(true);
+    expect(waiting.listSecond).toBe(true);
+  });
+
+  it("команда ждёт ответа, KY: плашки «EVO командасы жообуңузду күтүп жатат.» тоже нет", async () => {
+    const ky = getPortalStrings("messages", "ky");
+    const waiting = fakeTransport({ portal_case_chat_page_v1: { ...PAGE, awaitState: "awaiting_student" }, mark_own_case_chat_notifications_read_v1: null });
+    await renderPortal(<ChatScreen />, testApi(waiting.transport), "ky");
+    expect(await screen.findByText("Принесите оригинал паспорта")).toBeTruthy();
+    expect(screen.queryByText(ky.awaitingYou)).toBeNull();
+    expect(screen.queryByTestId("chat-awaiting")).toBeNull();
   });
 
   it("пустой чат: объяснение", async () => {

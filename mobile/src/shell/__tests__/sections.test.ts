@@ -42,8 +42,9 @@ describe("разделы по уровню (Shell.tsx веба, #1355)", () => {
     expect(tabOfPath("/home")).toBe("home");
     expect(tabOfPath("/documents")).toBe("documents");
     expect(tabOfPath("/messages/chat")).toBe("messages");
-    for (const path of ["/study", "/english", "/english/lesson/1", "/csca", "/tests/career"]) expect(tabOfPath(path)).toBe("study");
-    for (const path of ["/more", "/payments", "/universities/cn", "/professions", "/professions/evi", "/profile"]) expect(tabOfPath(path)).toBe("more");
+    // «Университеты» - раздел «Учёбы», а не «Ещё» (замечание шефа 02.12.2026).
+    for (const path of ["/study", "/english", "/english/lesson/1", "/csca", "/tests/career", "/universities", "/universities/cn"]) expect(tabOfPath(path)).toBe("study");
+    for (const path of ["/more", "/payments", "/professions", "/professions/evi", "/profile"]) expect(tabOfPath(path)).toBe("more");
     for (const path of ["/application", "/preparations/1", "/preparations/recovery"]) expect(tabOfPath(path)).toBe("home");
   });
 });
@@ -113,7 +114,7 @@ describe("откуда открыт раздел (QA 30.11.2026, UX P1-3, код
 
   it("куда ведёт «Назад» с входа в раздел: оглавление раздела, с «Главной» - «Главная», у анкеты оглавления нет", () => {
     expect(sectionBackTab("payments", {})).toBe("more");
-    expect(sectionBackTab("universities", { from: "chats" })).toBe("more");
+    expect(sectionBackTab("universities", { from: "chats" })).toBe("study");
     expect(sectionBackTab("english", undefined)).toBe("study");
     expect(sectionBackTab("tests", {})).toBe("study");
     for (const section of ["payments", "universities", "professions", "english", "csca", "tests", "profile"]) expect(sectionBackTab(section, { from: "home" })).toBe("home");
@@ -127,7 +128,7 @@ describe("откуда открыт раздел (QA 30.11.2026, UX P1-3, код
     expect(activeTabOf(at("universities", { state: stack([["index", {}], ["[id]", { id: "a", from: "home" }]]) }), 3)).toBe("home");
     // глубже по стеку метки нет у верхнего экрана, но заход начат с «Главной»: «Главная» не гаснет
     expect(activeTabOf(at("universities", { state: stack([["[id]", { id: "a", from: "home" }], "country/[code]/index"]) }), 3)).toBe("home");
-    expect(activeTabOf(at("universities", { state: stack(["index", "country/[code]/index"]) }), 3)).toBe("more");
+    expect(activeTabOf(at("universities", { state: stack(["index", "country/[code]/index"]) }), 3)).toBe("study");
     expect(activeTabOf(at("english", { state: stack(["index", "lesson/[id]"]) }), 3)).toBe("study");
     // стек ещё не разложен: первый экран лежит в параметрах вкладки
     expect(activeTabOf(at("universities", { params: { screen: "[id]", params: { id: "a", from: "home" } } }), 3)).toBe("home");
@@ -145,7 +146,7 @@ describe("откуда открыт раздел (QA 30.11.2026, UX P1-3, код
     // глубже входа: экран без метки - возвращает навигатор
     expect(hubBackTarget(at("universities", { state: stack([["[id]", { id: "a", from: "home" }], "country/[code]/index"]) }), 3)).toBeNull();
     expect(hubBackTarget(at("universities", { state: stack(["country/[code]/index", "[id]"]) }), 3)).toBeNull();
-    expect(hubBackTarget(at("universities", { state: stack(["country/[code]/index"]) }), 3)).toBe("more-k");
+    expect(hubBackTarget(at("universities", { state: stack(["country/[code]/index"]) }), 3)).toBe("study-k");
     // стек ещё не разложен (первый переход): метка в параметрах вкладки
     expect(hubBackTarget(at("universities", { params: { screen: "[id]", params: { id: "a", from: "home" } } }), 3)).toBe("home-k");
   });

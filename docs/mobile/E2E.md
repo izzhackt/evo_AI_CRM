@@ -27,8 +27,8 @@
 
 Меню ☰ и кнопки чата в приложении нет (новый вид «Живой EVO», `docs/mobile/PLAN.md`): потоки идут по панели из вкладок
 `tab-home`, `tab-documents`, `tab-messages` («Чаты»), `tab-study`, `tab-more` и по строкам оглавлений. «Учёба»: `study-english`,
-`study-csca-open` (только у студента с выбором «Китай»), `study-tests-all`. «Ещё»: `more-payments` (только `assisted`),
-`more-universities`, `more-professions`, `more-profile`, `more-sign-out`. Выбор раздела по этим строкам собран в подпотоке
+`study-csca-open` (только у студента с выбором «Китай»), `study-tests-all`, `study-universities` (с 02.12.2026). «Ещё»:
+`more-payments` (только `assisted`), `more-professions`, `more-profile`, `more-sign-out`. Выбор раздела по этим строкам собран в подпотоке
 `subflows/open-section.yaml` (`SECTION: english | csca | tests | payments | universities | professions | profile | messages | documents | home`).
 На корне каждого раздела стоит строка возврата «‹ Учёба», «‹ Ещё» или «‹ Главная»: `english-back`, `csca-back`, `tests-back`, `payments-back`,
 `universities-back`, `professions-back`, `profile-back`, `application-back` (у «Университетов» на странице страны это стрелка `path-back`). Раздел,
@@ -99,7 +99,7 @@
 в `<каталог>/<дата>/Скриншоты для магазинов/` (Maestro разрешает `takeScreenshot` только внутри каталога запуска). Готовые файлы
 лежат в `docs/mobile/store-screenshots/`.
 
-Поток переписан под новый вид (панель из пяти вкладок): «Оплата», «Университеты» и «Профиль» открываются из «Ещё», CSCA - из «Учёбы»,
+Поток переписан под новый вид (панель из пяти вкладок): «Оплата» и «Профиль» открываются из «Ещё», «Университеты» (с 02.12.2026) и CSCA - из «Учёбы»,
 тема выбирается в «Профиль → Настройки» (кнопок темы на самом экране нет), чат снимается последним. Кадры в `docs/mobile/store-screenshots/`
 от 16.11.2026 показывают прежний вид и переснимаются под 2.1.0 (`docs/mobile/STORE_LISTING.md`, раздел 9); исправленный поток для них не запускался.
 

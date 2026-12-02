@@ -1,9 +1,10 @@
 // Вкладка «Ещё» (новый вид приложения, 30.11.2026): разделы, что были в меню ☰. Карточка профиля (имя, страна и набор, как в шапке
 // «Главной»), «Оплата» со следующим платежом (только у сопровождаемого: ту же сумму и срок показывает «Как оплатить») и группа
-// «Выбор»: университеты (сколько в избранном) и профессии («Подбор с Эви», где Эви доступна). Внизу «Выйти» (#1360: выход есть не только в «Профиле»,
+// «Выбор»: профессии («Подбор с Эви», где Эви доступна; там же тест интересов). «Университеты» с 02.12.2026 - на «Учёбе» (замечание
+// шефа: не в «Ещё»). Внизу «Выйти» (#1360: выход есть не только в «Профиле»,
 // как раньше в меню ☰), рядом с заголовком кнопка темы (решение 02.10: смена темы одним нажатием). Язык и три варианта темы - в «Профиле».
 import { router } from "expo-router";
-import { BriefcaseBusiness, Landmark, LogOut, Wallet } from "lucide-react-native";
+import { BriefcaseBusiness, LogOut, Wallet } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -11,10 +12,10 @@ import { selectStudentJourney } from "@web/lib/portal/student-journey";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
 
 import { usePortalApi } from "@/api/PortalApi";
-import { useCountryChoice, useFavorites, usePaymentCenter, useRefetchOnFocus } from "@/api/queries";
+import { useCountryChoice, usePaymentCenter, useRefetchOnFocus } from "@/api/queries";
 import { heroSub } from "@/domain/home-model";
 import { howToPayAmount } from "@/domain/payments-model";
-import { Chevron, HubCard, HubTitle, IconTile, ListRow, NavCard, RowLine, SectionHeading, font } from "@/features/hub/parts";
+import { Chevron, HubCard, HubTitle, IconTile, ListRow, NavCard, SectionHeading, font } from "@/features/hub/parts";
 import { usePortalRefresh } from "@/features/hub/use-portal-refresh";
 import { useHomeNow } from "@/features/home/useHomeNow";
 import { useEviEntry } from "@/features/learning/evi/hooks";
@@ -99,18 +100,14 @@ function PaymentsCard() {
 }
 
 function ChoiceGroup() {
-  const { shell, m, t, format } = useLang();
-  const favorites = useFavorites();
+  const { shell, t } = useLang();
   const evi = useEviEntry();
-  const count = favorites.data?.total ?? 0;
-  // Раздел с начала: вуз или карточка профессии, оставшиеся в стеке раздела с прошлого раза, не встают под каталог (`shell/open-section.ts`).
+  // Раздел с начала: карточка профессии, оставшаяся в стеке раздела с прошлого раза, не встаёт под каталог (`shell/open-section.ts`).
   const openSection = useOpenSection();
   return (
     <View style={{ gap: 10 }}>
       <SectionHeading title={shell["nav.groupChoice"]} />
       <HubCard style={{ overflow: "hidden" }}>
-        <ListRow icon={Landmark} title={shell["nav.universities"]} value={count > 0 ? format(m("shell.moreFavorites"), { count: String(count) }) : null} onPress={() => openSection("universities", "/universities")} testID="more-universities" />
-        <RowLine />
         <ListRow icon={BriefcaseBusiness} title={shell["nav.professions"]} value={evi.shown ? t("professions")["tab.evi"] : null} onPress={() => openSection("professions", "/professions")} testID="more-professions" />
       </HubCard>
     </View>

@@ -1,5 +1,5 @@
 // Новый вид «Университетов» («Живой EVO», 30.11.2026) и простейший UX (замечание владельца 01.12.2026): корень раздела как у других
-// разделов («‹ Ещё», крупный заголовок) со строкой «Избранное» и без вводной строки; шапка страны с «Все страны» у названия; заголовки
+// разделов («‹ Учёба» - вузы в «Учёбе» с 02.12.2026, крупный заголовок) со строкой «Избранное» и без вводной строки; шапка страны с «Все страны» у названия; заголовки
 // групп с числом; пустая страна и факт города - белыми карточками без пояснений; варианты подбора без красной заливки выбранного.
 import { fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
@@ -42,11 +42,11 @@ beforeEach(() => {
 });
 
 describe("корень «Университетов»", () => {
-  it("«‹ Ещё», крупный заголовок, строка «Избранное» и заголовок «Страны»; вводной строки под заголовком нет", async () => {
+  it("«‹ Учёба», крупный заголовок, строка «Избранное» и заголовок «Страны»; вводной строки под заголовком нет", async () => {
     mockParams.current = { all: "1" };
     await renderPortal(<UniversitiesScreen />, catalogue());
     expect(await screen.findByTestId("country-MY")).toBeTruthy();
-    expect(screen.getByTestId("universities-back")).toHaveAccessibleName("Назад: Ещё");
+    expect(screen.getByTestId("universities-back")).toHaveAccessibleName("Назад: Учёба");
     expect(screen.getByTestId("title-universities").props.accessibilityRole).toBe("header");
     expect(screen.getByRole("header", { name: "Страны" })).toBeTruthy();
     expect(screen.queryByText("Шесть стран: города, университеты, программы и стоимость обучения.")).toBeNull();
@@ -66,7 +66,7 @@ describe("корень «Университетов»", () => {
     expect(screen.getByTestId("catalog-favorites-link")).toHaveAccessibleName("Тандалмалар");
   });
 
-  it("глубже входа (открыт из «Все страны»): строки «‹ Ещё» нет, заголовок и «Избранное» на месте", async () => {
+  it("глубже входа (открыт из «Все страны»): строки «‹ Учёба» нет, заголовок и «Избранное» на месте", async () => {
     mockEntry.current = { entry: false, from: undefined };
     mockParams.current = { all: "1" };
     await renderPortal(<UniversitiesScreen />, catalogue());

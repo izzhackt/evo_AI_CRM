@@ -224,8 +224,8 @@ export type Crumb = Readonly<{ label: string; href: string | null }>;
 /**
  * Строка пути (веб: Breadcrumbs в Places.tsx): назад и ссылки «Университеты › Страна › Город › Вуз». Предки нажимаются
  * (цель 44), текущая страница - обычный текст. Первое звено «Университеты» ведёт на список стран и ставится само.
- * Стрелка на экране-входе раздела (первый в стеке или открытый с «Главной») уходит из раздела туда, откуда его открыли («Ещё» или
- * «Главная»: `useSectionBack`, то же место, что у «Назад» Android); глубже в стеке она возвращает на шаг назад.
+ * Стрелка на экране-входе раздела (первый в стеке или открытый с «Главной») уходит из раздела туда, откуда его открыли («Учёба» с
+ * 02.12.2026 или «Главная»: `useSectionBack`, то же место, что у «Назад» Android); глубже в стеке она возвращает на шаг назад.
  */
 export function PathRow({ crumbs, strings }: { crumbs: readonly Crumb[]; strings: UniversityStrings }) {
   const { tokens } = useTheme();
@@ -241,7 +241,7 @@ export function PathRow({ crumbs, strings }: { crumbs: readonly Crumb[]; strings
         style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}
         testID="path-back"
       >
-        {/* Стрелка как у строки «‹ Ещё» нового вида (`hub/controls` BackRow). */}
+        {/* Стрелка как у строки «‹ Учёба» нового вида (`hub/controls` BackRow). */}
         <ChevronLeft size={22} strokeWidth={2} color={tokens.text} />
       </Pressable>
       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center" }} testID="path-crumbs">

@@ -1,4 +1,4 @@
-// Стрелка пути «Университетов» (`PathRow`): экран-вход уходит из раздела туда, откуда его открыли («Ещё» или «Главная»), экран глубже
+// Стрелка пути «Университетов» (`PathRow`): экран-вход уходит из раздела туда, откуда его открыли («Учёба» или «Главная»), экран глубже
 // входа возвращает на шаг назад (код-ревью 01.12, мутация N13: запасная ветка `router.back()` не проверялась, потому что общая подмена
 // `useSectionEntry` в `jest.setup.ts` всегда отвечает «вход»). Здесь ответ хука задаёт тест; настоящий хук на настоящем expo-router
 // проверен в `src/__tests__/section-back-routes.test.tsx`. Страница страны - первый попавшийся экран с настоящей `PathRow`.
@@ -57,12 +57,12 @@ async function arrow() {
 }
 
 describe("стрелка пути «Университетов»", () => {
-  it("экран-вход: уходит из раздела - в «Ещё», а у захода с «Главной» (`from=home`) на «Главную»; на шаг назад не возвращает", async () => {
-    const toMore = await arrow();
-    expect(toMore).toHaveAccessibleName("Назад: Ещё");
-    await fireEvent.press(toMore);
+  it("экран-вход: уходит из раздела - в «Учёбу» (вузы там с 02.12.2026), а у захода с «Главной» (`from=home`) на «Главную»; на шаг назад не возвращает", async () => {
+    const toStudy = await arrow();
+    expect(toStudy).toHaveAccessibleName("Назад: Учёба");
+    await fireEvent.press(toStudy);
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenLastCalledWith("/more");
+    expect(navigate).toHaveBeenLastCalledWith("/study");
     expect(back).not.toHaveBeenCalled();
 
     await screen.unmount();
@@ -75,7 +75,7 @@ describe("стрелка пути «Университетов»", () => {
     expect(back).not.toHaveBeenCalled();
   });
 
-  it("экран глубже входа: стрелка - шаг назад по стеку (`router.back()`), в «Ещё» и на «Главную» она не уходит", async () => {
+  it("экран глубже входа: стрелка - шаг назад по стеку (`router.back()`), в «Учёбу» и на «Главную» она не уходит", async () => {
     mockEntry.current = { entry: false, from: undefined };
     const step = await arrow();
     expect(step).toHaveAccessibleName("Назад");

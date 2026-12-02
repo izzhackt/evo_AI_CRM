@@ -146,26 +146,25 @@ const deeper = (name: string, section: string) =>
       </>
     );
   };
-/** Оглавление «Ещё»: кнопка входа в «Английский» с начала, как у «Учёбы» (`useOpenSection`). */
+/** Оглавление «Учёба»: кнопки входа в «Английский» и «Университеты» (с 02.12.2026 вузы здесь, а не в «Ещё») с начала (`useOpenSection`). */
 function StudyHub() {
   const open = useOpenSection();
   return (
-    <Pressable testID="open-english" onPress={() => open("english", "/english")}>
-      <Text>english</Text>
-    </Pressable>
-  );
-}
-function MoreHub() {
-  const open = useOpenSection();
-  return (
     <>
+      <Pressable testID="open-english" onPress={() => open("english", "/english")}>
+        <Text>english</Text>
+      </Pressable>
       <Pressable testID="open-universities" onPress={() => open("universities", "/universities")}>
         <Text>universities</Text>
       </Pressable>
-      <Pressable testID="open-payments" onPress={() => router.navigate("/payments")}>
-        <Text>payments</Text>
-      </Pressable>
     </>
+  );
+}
+function MoreHub() {
+  return (
+    <Pressable testID="open-payments" onPress={() => router.navigate("/payments")}>
+      <Text>payments</Text>
+    </Pressable>
   );
 }
 /** Экран с защитой выхода, как у раннера теста (`useLeaveGuard`): подписывается по фокусу, сохраняет ответы и сам уходит в «Учёбу». */
@@ -318,16 +317,17 @@ describe("раздел, открытый из оглавления: «Ещё» �
     expect(view.getPathname()).toBe("/more");
   });
 
-  it("«Ещё» -> «Университеты» (корень каталога): «‹ Ещё» и «Назад» ведут в «Ещё»", async () => {
-    const view = await mount("/more");
+  it("«Учёба» -> «Университеты» (корень каталога, с 02.12.2026): горит «Учёба», «‹ Учёба» и «Назад» ведут в «Учёбу»", async () => {
+    const view = await mount("/study");
     await fireEvent.press(screen.getByTestId("open-universities"));
     expect(view.getPathname()).toBe("/universities");
-    expect(screen.getByTestId("universities-back")).toHaveAccessibleName("Назад: Ещё");
+    expect(selectedTab()).toEqual(["study"]);
+    expect(screen.getByTestId("universities-back")).toHaveAccessibleName("Назад: Учёба");
     await fireEvent.press(screen.getByTestId("universities-back"));
-    expect(view.getPathname()).toBe("/more");
+    expect(view.getPathname()).toBe("/study");
     await fireEvent.press(screen.getByTestId("open-universities"));
     expect(await pressBack()).toBe("TabBar");
-    expect(view.getPathname()).toBe("/more");
+    expect(view.getPathname()).toBe("/study");
   });
 
   it("«Учёба» -> «Английский»: горит «Учёба», строка «‹ Учёба»", async () => {
@@ -351,15 +351,15 @@ describe("раздел, открытый из оглавления: «Ещё» �
     expect(screen.getByTestId("payments-back")).toHaveAccessibleName("Назад: Ещё");
   });
 
-  it("вуз с «Главной», потом каталог из «Ещё»: вход сводит стек к корню, метка не остаётся, горит «Ещё»", async () => {
+  it("вуз с «Главной», потом каталог из «Учёбы»: вход сводит стек к корню, метка не остаётся, горит «Учёба»", async () => {
     const view = await mount("/home");
     await goFromScreen("/universities/00000000-0000-4000-8000-000000000001");
     expect(selectedTab()).toEqual(["home"]);
-    await open("/more");
+    await open("/study");
     await fireEvent.press(screen.getByTestId("open-universities"));
     expect(view.getPathname()).toBe("/universities");
-    expect(selectedTab()).toEqual(["more"]);
-    expect(screen.getByTestId("universities-back")).toHaveAccessibleName("Назад: Ещё");
+    expect(selectedTab()).toEqual(["study"]);
+    expect(screen.getByTestId("universities-back")).toHaveAccessibleName("Назад: Учёба");
   });
 });
 
@@ -455,7 +455,7 @@ describe("строка «‹ …» у входа в раздел: корень, 
     expect(screen.getByTestId("route-lesson")).toBeTruthy();
     expect(screen.queryByTestId("lesson-back", hidden)).toBeNull();
 
-    await open("/more");
+    await open("/study");
     await fireEvent.press(screen.getByTestId("open-universities"));
     await open("/universities/country/cn");
     await open("/universities/00000000-0000-4000-8000-000000000001");

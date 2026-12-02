@@ -79,16 +79,16 @@ describe("факты и кнопки под итогом", () => {
 });
 
 describe("правила вступления и подписи навигатора", () => {
-  it("диагностика: четыре строки с «Разбор откроется»; пробный тест: с «ответы отправятся сами»", () => {
-    expect(introRules(true, ru, "Таймер идёт, даже если закрыть приложение.")).toEqual([
-      ru.testRuleChange,
-      ru.testRuleSave,
-      "Таймер идёт, даже если закрыть приложение.",
-      ru.testRuleReview,
-    ]);
+  it("диагностика: одно предупреждение (таймер); пробный тест: таймер и «ответы отправятся сами»; трёх убранных правил нет", () => {
+    expect(introRules(true, ru, "Таймер идёт, даже если закрыть приложение.")).toEqual(["Таймер идёт, даже если закрыть приложение."]);
     const mock = introRules(false, ru, "x");
-    expect(mock[3]).toBe(ru.testRuleMock);
-    expect(mock).not.toContain(ru.testRuleReview);
+    expect(mock).toEqual(["x", ru.testRuleMock]);
+    for (const rules of [introRules(true, ru, "x"), mock]) {
+      for (const removed of [ru.testRuleChange, ru.testRuleSave, ru.testRuleReview]) expect(rules).not.toContain(removed);
+    }
+    // по-кыргызски те же правила: тоже только таймер и, у пробного теста, «жооптор өзү жөнөтүлөт»
+    expect(introRules(false, ky, "k")).toEqual(["k", ky.testRuleMock]);
+    expect(introRules(true, ky, "k")).toEqual(["k"]);
   });
 
   it("подпись ячейки: номер, отвечено или без ответа, при флажке «вернуться позже»", () => {

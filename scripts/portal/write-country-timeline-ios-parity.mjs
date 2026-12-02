@@ -6,7 +6,7 @@
  * стран и UNDECIDED), обоих языков и трёх дат (до `validUntil`, сам день
  * `validUntil` и день после), плюс Китай с маршрутом модуля CSCA (условный
  * `evo-app://csca` и настоящая карта веба `TIMELINE_MODULE_ROUTES`), и пишет
- * отпечатки SHA-256 в ios/EVOAdmissionsTests/Fixtures/country-timeline-parity.json.
+ * отпечатки SHA-256 в mobile/src/domain/__tests__/fixtures/country-timeline-parity.json.
  * Туда же пишутся SHA-256 сырых файлов контента: так фикстура привязана к
  * байтам файлов, а не только к `contentVersion`.
  * `CountryTimelineTests` на iPhone считает те же отпечатки своим портом
@@ -33,7 +33,7 @@ import {
 import { TIMELINE_MODULE_ROUTES } from "../../src/lib/portal/timeline-module-routes.ts";
 import { STUDY_COUNTRY_CODES } from "../../src/lib/study-countries.ts";
 
-export const PARITY_FIXTURE = new URL("../../ios/EVOAdmissionsTests/Fixtures/country-timeline-parity.json", import.meta.url);
+export const PARITY_FIXTURE = new URL("../../mobile/src/domain/__tests__/fixtures/country-timeline-parity.json", import.meta.url);
 const NUL = "\u0000";
 const SEP = "\u001f";
 /** До `validUntil`, сам день `validUntil` (даты ещё видны) и день после. */

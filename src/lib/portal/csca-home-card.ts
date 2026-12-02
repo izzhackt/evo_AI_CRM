@@ -12,8 +12,8 @@
  * `learning_track_home_v1`, которую читает сам раздел «CSCA»: даты и срок
  * «закрывается через N дней» считает тот же `sessionLabels`, что на странице
  * сессий. Данные CSCA не загрузились: карточки нет, плашки ошибки нет (раздел
- * «CSCA» показывает свою ошибку сам). Тот же порядок на iPhone
- * (`CSCAHomeCardPolicy`, ios/EVOAdmissions/Services/CSCA/CSCAHomeCard.swift).
+ * «CSCA» показывает свою ошибку сам). Тот же порядок в приложении
+ * (mobile/; прежний SwiftUI-клиент `ios/` удалён 03.12.2026).
  * Модуль клиент-безопасный: без server-only и Supabase.
  */
 import { sessionLabels } from "../../components/portal/csca/session-labels.ts";

@@ -314,22 +314,6 @@ test("the exact reviewed PDF font bundle requires a build without allowing unrel
   }
 });
 
-test("native iOS client sources are known code with lint but no Node production build", () => {
-  for (const path of [
-    "ios/project.yml",
-    "ios/EVOAdmissions/App/EVOApp.swift",
-    "ios/Local.xcconfig.example",
-    "ios/.gitignore",
-  ]) {
-    const result = classifyNameStatus(nul("A", path));
-    assert.equal(result.code, true, path);
-    assert.equal(result.lint, true, path);
-    assert.equal(result.build, false, path);
-    assert.equal(result.ordinary_docs, false, path);
-    assert.equal(result.unknown, false, path);
-  }
-});
-
 test("portal content drafts under docs/design/portal/content are ordinary docs", () => {
   for (const path of [
     "docs/design/portal/content/professions-draft.json",

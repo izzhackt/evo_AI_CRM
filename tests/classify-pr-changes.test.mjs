@@ -343,6 +343,17 @@ test("accepts moving retired root configs and folders out, but not editing them 
   assert.equal(classifyNameStatus(nul("A", "presentations/new.md")).unknown, true);
 });
 
+test("accepts removing the retired SwiftUI client ios/, but not adding or editing it", () => {
+  const removed = classifyNameStatus(nul(
+    "D", "ios/project.yml",
+    "D", "ios/EVOAdmissions/App/EVOApp.swift",
+    "R100", "ios/docs/app-store/review-notes.md", "docs/mobile/app-store/review-notes.md",
+  ));
+  assert.equal(removed.unknown, false);
+  assert.equal(classifyNameStatus(nul("A", "ios/project.yml")).unknown, true);
+  assert.equal(classifyNameStatus(nul("M", "ios/EVOAdmissions/App/EVOApp.swift")).unknown, true);
+});
+
 test("mobile-only changes request only the mobile lane and stay known", () => {
   const result = classifyNameStatus(nul(
     "M", "mobile/src/features/learning/csca/ItemCard.tsx",

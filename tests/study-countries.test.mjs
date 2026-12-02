@@ -130,4 +130,3 @@ test("the анкета offers the product countries and «Пока не реши
   assert.match(wizard, /destinationCountries: currentDestinations\(draft\?\.destinationCountries \?\? \[\]\)/);
   assert.match(wizard, /values\.destinationCountries = currentDestinations\(values\.destinationCountries\);/);
 });
-

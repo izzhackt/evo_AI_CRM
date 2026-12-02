@@ -147,6 +147,23 @@ checks of #821 for code changes; the real-path rules below still apply.
   test manifest; «skipped» does not count. A failing test is fixed or the code is fixed. Never skip, delete
   or weaken a test to get green.
 
+## Tests Check Behaviour, Not Source Text — 2026-12-03
+
+The owner's rule: a test says what the system does, not how its code is written. Tests that read a source
+file as text and look for exact strings, wording or layout break on every refactor that keeps behaviour the
+same, and they catch few real bugs (PR #1112 had to repair seven of them).
+
+- New tests call the module, route, RPC or screen and check its result. For example, call
+  `getDocuments("CN")` and check that it returns an item with code `cn_passport` and a non-empty hint. Do
+  not check that a source file contains the text `"Upload passport"`.
+- Reading source files is still allowed where the source itself is the contract:
+  - drift tests between TS and the SQL rules that currently apply;
+  - migration replay and ledger checks;
+  - the design-scale and forbidden-words guards that already exist.
+- When a change has to touch an old source-text test, rewrite it as a behaviour test in the same PR, with
+  the same or stronger coverage. That is not weakening a test. Deleting a check without a replacement still
+  is.
+
 ## Fast Execution And Validation — 2026-09-18
 
 The owner approves fast, scope-local execution. This supersedes earlier blanket

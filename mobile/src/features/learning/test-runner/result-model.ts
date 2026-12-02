@@ -101,7 +101,11 @@ export function resultActions(attempt: Pick<CscaTestAttempt, "result">, home: Cs
   return actions;
 }
 
-/** Правила вступления: четыре строки; пробный тест вместо «Разбор откроется» говорит «ответы отправятся сами» (веб `cs-rules`). */
+/**
+ * Правила вступления - только предупреждения о последствиях: «Таймер идёт, даже если закрыть приложение» всегда, а у пробного теста
+ * (без досрочной сдачи) ещё «Когда время выйдет, ответы отправятся сами». «Ответы можно менять до конца», «Ответы сохраняются сами» и
+ * «Разбор откроется после завершения» убраны (владелец 02.12.2026); у веба (`cs-rules`) все четыре строки по-прежнему на месте.
+ */
 export function introRules(allowEarlyFinish: boolean, strings: Strings, clockRule: string): string[] {
-  return [strings.testRuleChange, strings.testRuleSave, clockRule, allowEarlyFinish ? strings.testRuleReview : strings.testRuleMock];
+  return allowEarlyFinish ? [clockRule] : [clockRule, strings.testRuleMock];
 }

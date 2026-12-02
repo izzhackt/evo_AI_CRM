@@ -1,10 +1,13 @@
 // Тест на время CSCA: вступление, прохождение, итог и разбор. Вся логика (часы по серверному
 // времени, пачки сохранения, замороженные запросы, завершение) живёт в CscaTestSession.
-// Новый вид (30.11.2026): страница стека со своей стрелкой «назад»; вступление - карточка без рамки (вид теста, описание, факты
-// строками через линию), сверху прохождения карточка «Отвечено» с навигатором, кнопки высотой 50 со скруглением 14, итог - карточка
+// Новый вид (30.11.2026): страница стека со своей стрелкой «назад»; вступление - карточка без рамки (вид теста, факты строками через
+// линию), сверху прохождения карточка «Отвечено» с навигатором, кнопки высотой 50 со скруглением 14, итог - карточка
 // со счётом, датой, фактами и кнопками, разбивки по модулям и темам строками одной карточки с полосой цветом текста. Поясняющей
 // строки сайта под «Разбором заданий» («Неверные ответы добавлены в «Ошибки»…») нет: на экране заголовки, данные и кнопки
 // (замечание владельца 01.12.2026); оговорка «оценка EVO, а не балл CSCA» остаётся.
+// Вступление (владелец, 02.12.2026): без вводного текста из базы и без правил «Ответы можно менять до конца», «Ответы сохраняются
+// сами», «Разбор откроется после завершения». Остаются факты теста (заданий, время, можно ли закончить раньше) и предупреждения о
+// последствиях: «Таймер идёт, даже если закрыть приложение» и у пробного теста «Когда время выйдет, ответы отправятся сами».
 import { router, useNavigation, usePreventRemove } from "expo-router";
 import { Flag } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -211,20 +214,20 @@ function Clock({ state }: { state: TestUiState }) {
 }
 
 function Intro({ form, state, onStart }: { form: Form | null; state: TestUiState; onStart: () => void }) {
-  const { lang, m, t, format } = useLang();
+  const { m, t, format } = useLang();
   const c = t("csca");
   if (!form) return null;
   const minutes = Math.floor(form.durationSeconds / 60);
   const seconds = form.durationSeconds % 60;
   const time = seconds === 0 ? format(c.durationMinutes, { m: String(minutes) }) : format(c.durationMinutesSeconds, { m: String(minutes), s: String(seconds) });
+  // Вводного текста из базы (`metadata.intro_ru` и `intro_ky`: «24 задания, 30 минут. Это не экзамен: итог покажет, с каких тем
+  // начать…») на экране нет: он есть в модели, но намеренно не рисуется (владелец 02.12.2026). Главные числа теста - сколько заданий и
+  // сколько минут, можно ли закончить раньше - стоят строками-фактами ниже и собираются из полей теста, а не из этого текста.
   return (
     <View style={{ gap: 16 }}>
       <HubCard style={{ paddingTop: 16, paddingHorizontal: 16, paddingBottom: 4, gap: 6 }}>
         <Text variant="heading" accessibilityRole="header" testID="test-intro-title" style={font.cardTitle}>
           {c.testTitle}
-        </Text>
-        <Text variant="secondary" tone="text2" style={font.sub}>
-          {lang === "ky" ? form.metadata.intro_ky : form.metadata.intro_ru}
         </Text>
         <View style={{ marginTop: 6 }} testID="test-facts">
           <Fact label={c.testIntroItems} value={String(form.itemsTotal)} />

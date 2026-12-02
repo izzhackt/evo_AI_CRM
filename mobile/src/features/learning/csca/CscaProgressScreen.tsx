@@ -1,7 +1,8 @@
 // Прогресс (контракт §9; веб: math/progress/page.tsx): охват программы с полосой, серия дней по Бишкеку, темп против
 // ориентира экзамена, банк ошибок с кнопкой «Повторить ошибки», темы по модулям программы, история тестов и подпись о том,
 // что итог это оценка EVO, а не балл CSCA. Прогресс видит только сам студент. Поясняющих строк сайта (вводная, как считаются
-// темы, что засчитывает день) нет: на экране заголовки, данные и кнопки (замечание владельца 01.12.2026).
+// темы, что засчитывает день) нет: на экране заголовки, данные и кнопки (замечание владельца 01.12.2026). Блока «Темп» без данных
+// тоже нет: «Темп появится после теста на время» убрано вместе с его заголовком (02.12.2026).
 // Новый вид (01.12.2026, как «Учёба»): сводка строками со значками в одной карточке, модули карточками с темами через
 // волосяную линию, история тестов строками-переходами с шевроном.
 import { router } from "expo-router";
@@ -65,7 +66,7 @@ export function CscaProgressScreen() {
   const { coverage, streak, pace, review } = data;
   return (
     <StackPage header={header} testID="progress-screen">
-      <HubCard style={{ overflow: "hidden" }}>
+      <HubCard style={{ overflow: "hidden" }} testID="progress-summary">
         <StatItem icon={BookOpenCheck} title={c.coverageHeading}>
           <Text variant="body" style={font.rowTitle} testID="progress-coverage">
             {keepCountTogether(format(c.coverageBody, { done: String(coverage.topicsWithCompletedLesson), total: String(coverage.topicsTotal) }))}
@@ -82,23 +83,21 @@ export function CscaProgressScreen() {
           </Text>
         </StatItem>
         <RowLine />
-        <StatItem icon={Gauge} title={c.paceHeading}>
-          {pace.avgSeconds === null ? (
-            <Text variant="body" style={font.rowTitle} testID="progress-pace">
-              {c.paceNone}
-            </Text>
-          ) : (
-            <>
+        {/* Темп - данные: среднее время на задание и ориентир экзамена. Пока ответов со временем нет, у блока нет содержимого, и он не рисуется
+            целиком (заголовок «Темп» без строки под ним не нужен): «Темп появится после теста на время» убрано, решение владельца 02.12.2026. */}
+        {pace.avgSeconds !== null ? (
+          <>
+            <StatItem icon={Gauge} title={c.paceHeading}>
               <Text variant="body" style={font.rowTitle} testID="progress-pace">
                 {format(c.paceBody, { avg: String(pace.avgSeconds), budget: String(pace.budgetSeconds) })}
               </Text>
               <View style={{ marginTop: 4 }}>
                 <PaceMeter ratio={paceFill(pace.avgSeconds, pace.budgetSeconds)} testID="progress-pace-meter" />
               </View>
-            </>
-          )}
-        </StatItem>
-        <RowLine />
+            </StatItem>
+            <RowLine />
+          </>
+        ) : null}
         <StatItem icon={Redo2} title={c.bankHeading}>
           <Text variant="body" style={font.rowTitle} testID="progress-bank">
             {format(c.bankBody, { due: String(review.dueCount), active: String(review.activeCount), retired: String(review.retiredCount) })}

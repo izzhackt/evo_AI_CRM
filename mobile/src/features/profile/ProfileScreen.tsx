@@ -154,14 +154,18 @@ export function ProfileScreen() {
         {profile.data ? <FieldRow label={m("profile.emailLabel")} value={profile.data.email} testID="profile-email" divider={Boolean(name)} /> : null}
         {login.data ? <FieldRow label={web.loginLabel} value={login.data} testID="profile-login-row" divider /> : null}
       </HubCard>
-      {/* #1360: телефон и имя в кабинете не правятся (RPC для этого нет), меняет куратор: у клиента на сопровождении ссылка
-          ведёт в чат, у самостоятельного студента на запись на консультацию ниже (как на вебе). */}
-      <View style={{ gap: 4, marginTop: -6, paddingHorizontal: 4 }}>
-        <Text variant="secondary" tone="text2" testID="profile-data-note">
-          {tier === "assisted" ? web.dataNote : web.dataNoteApproved}
-        </Text>
-        {tier === "assisted" ? <LinkButton label={web.dataWrite} onPress={() => go(WRITE_EVO_ROUTE)} testID="profile-write-evo" /> : null}
-      </View>
+      {/* #1360: телефон и имя в кабинете не правятся (RPC для этого нет), меняет куратор: у клиента на сопровождении под карточкой
+          строка и ссылка «Написать EVO» в чат. У самостоятельного студента строки «Телефон и имя меняет менеджер: запишитесь на
+          консультацию ниже, и он исправит.» нет (решение владельца 02.12.2026), и места под неё тоже: пустой блок с отрицательным
+          отступом сдвинул бы карточки ниже. Строка `dataNoteApproved` остаётся в словаре веба, где её показывают. */}
+      {tier === "assisted" ? (
+        <View style={{ gap: 4, marginTop: -6, paddingHorizontal: 4 }}>
+          <Text variant="secondary" tone="text2" testID="profile-data-note">
+            {web.dataNote}
+          </Text>
+          <LinkButton label={web.dataWrite} onPress={() => go(WRITE_EVO_ROUTE)} testID="profile-write-evo" />
+        </View>
+      ) : null}
 
       {application.isPending ? (
         <Card>

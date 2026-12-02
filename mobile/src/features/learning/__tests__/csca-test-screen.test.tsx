@@ -1,4 +1,4 @@
-// Тест на время CSCA как на сайте (components/portal/csca/TimedTestRunner.tsx, TestResultView.tsx): правила вступления по виду
+// Тест на время CSCA как на сайте (components/portal/csca/TimedTestRunner.tsx, TestResultView.tsx): предупреждения вступления по виду
 // теста, навигатор по заданиям всегда на виду (отвеченное, текущее, отмеченное флажком), минута до конца и завершение
 // озвучены читалке, итог с кнопками сразу под счётом и полосами по модулям и темам. Экран идёт по настоящему пути приложения
 // (RPC-слой, разборщики сайта, сессия теста) на поддельном транспорте; данные синтетические.
@@ -8,6 +8,8 @@ import path from "node:path";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { AccessibilityInfo, ScrollView, StyleSheet } from "react-native";
+
+import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import { TestScreen } from "@/features/learning/test-runner/TestScreen";
 import { announceSignOut, flushBeforeSignOut, SIGN_OUT_FLUSH_MS } from "@/session/sign-out-signal";
@@ -67,30 +69,103 @@ async function openRunning(left = 240, extra: Record<string, unknown> = {}, lang
   return { calls, start };
 }
 
-describe("вступление: правила по виду теста", () => {
-  async function intro(formKey: "diagnostic" | "mock", part = "test-rules") {
+describe("вступление: факты теста и предупреждения о последствиях", () => {
+  async function intro(formKey: "diagnostic" | "mock", part = "test-rules", lang: "ru" | "ky" = "ru") {
     const home = fx("csca_home_after");
     const form = home.tests.find((test: { formKey: string }) => test.formKey.includes(formKey));
     const { transport } = fakeTransport({ learning_track_home_v1: home });
-    await renderPortal(<TestScreen formId={form.formId} attemptId={null} />, testApi(transport));
+    await renderPortal(<TestScreen formId={form.formId} attemptId={null} />, testApi(transport), lang);
     return await screen.findByTestId(part);
   }
+  /** Тест из главной (с вводным текстом из базы), чтобы сверять экран с настоящими строками, а не с их пересказом. */
+  const formOf = (formKey: "diagnostic" | "mock") => fx("csca_home_after").tests.find((test: { formKey: string }) => test.formKey.includes(formKey));
+  /** Строки правил, которые убраны из вступления (владелец 02.12.2026): «Ответы можно менять до конца», «Ответы сохраняются сами», «Разбор откроется после завершения». */
+  const REMOVED_RULES = [/Ответы можно менять до конца/, /Ответы сохраняются сами/, /Разбор откроется после завершения/];
 
-  it("диагностика (можно закончить раньше): «Разбор откроется после завершения», строки про вкладки нет", async () => {
+  it("диагностика (можно закончить раньше): из правил остаётся одно предупреждение - «Таймер идёт…»; трёх убранных правил и строки про вкладки нет", async () => {
     const rules = within(await intro("diagnostic"));
-    expect(rules.getByText("• Ответы можно менять до конца.")).toBeTruthy();
-    expect(rules.getByText("• Ответы сохраняются сами.")).toBeTruthy();
+    expect(rules.getAllByText(/^• /)).toHaveLength(1);
     expect(rules.getByText("• Таймер идёт, даже если закрыть приложение.")).toBeTruthy();
-    expect(rules.getByText("• Разбор откроется после завершения.")).toBeTruthy();
+    // нет нигде на экране, а не только в блоке правил
+    for (const gone of REMOVED_RULES) expect(screen.queryByText(gone)).toBeNull();
     expect(rules.queryByText(/ответы отправятся сами/)).toBeNull();
     expect(rules.queryByText(/вкладк/)).toBeNull();
   });
 
-  it("пробный тест (без досрочной сдачи): «Когда время выйдет, ответы отправятся сами» вместо строки про разбор", async () => {
+  it("пробный тест (без досрочной сдачи): два предупреждения - «Таймер идёт…» и «Когда время выйдет, ответы отправятся сами.»; убранных правил нет", async () => {
     const rules = within(await intro("mock"));
+    expect(rules.getAllByText(/^• /)).toHaveLength(2);
+    expect(rules.getByText("• Таймер идёт, даже если закрыть приложение.")).toBeTruthy();
     expect(rules.getByText("• Когда время выйдет, ответы отправятся сами.")).toBeTruthy();
-    expect(rules.queryByText(/Разбор откроется/)).toBeNull();
-    expect(rules.getAllByText(/^• /)).toHaveLength(4);
+    for (const gone of REMOVED_RULES) expect(screen.queryByText(gone)).toBeNull();
+  });
+
+  it("вводного текста из базы нет ни у диагностики, ни у пробного теста: «Это не экзамен…», «Закончить можно раньше», «75 секунд на задание…»", async () => {
+    await intro("diagnostic", "test-facts");
+    const diagnostic = formOf("diagnostic");
+    expect(diagnostic.metadata.intro_ru).toMatch(/Это не экзамен/); // настоящая строка из данных теста
+    expect(screen.queryByText(diagnostic.metadata.intro_ru)).toBeNull();
+    expect(screen.queryByText(/Это не экзамен/)).toBeNull();
+    expect(screen.queryByText(/с каких тем начать/)).toBeNull();
+    expect(screen.queryByText(/Закончить можно раньше/)).toBeNull();
+    expect(screen.queryByText(/3 задания, 4 минуты/)).toBeNull();
+    await screen.unmount();
+
+    await intro("mock", "test-facts");
+    const mock = formOf("mock");
+    expect(mock.metadata.intro_ru).toMatch(/75 секунд на задание/);
+    expect(screen.queryByText(mock.metadata.intro_ru)).toBeNull();
+    expect(screen.queryByText(/75 секунд на задание/)).toBeNull();
+    expect(screen.queryByText(/как на экзамене/)).toBeNull();
+    expect(screen.queryByText(/Завершить раньше нельзя/)).toBeNull();
+  });
+
+  it("главные числа теста видны без вводного текста: «Заданий» и «Время» из полей теста, у диагностики и у пробного теста", async () => {
+    const facts = within(await intro("diagnostic", "test-facts"));
+    expect(facts.getByLabelText("Заданий: 3")).toBeTruthy();
+    expect(facts.getByLabelText("Время: 4 мин")).toBeTruthy();
+    expect(facts.getByLabelText("Досрочно: можно завершить")).toBeTruthy();
+    await screen.unmount();
+    const mock = within(await intro("mock", "test-facts"));
+    expect(mock.getByLabelText("Заданий: 6")).toBeTruthy();
+    expect(mock.getByLabelText("Время: 7 мин 30 с")).toBeTruthy();
+    expect(mock.getByLabelText("Досрочно: нельзя")).toBeTruthy();
+  });
+
+  it("KY: вводного текста (intro_ky) и убранных правил нет; числа теста и предупреждения на кыргызском на месте", async () => {
+    const ky = getPortalStrings("csca", "ky");
+    const rules = within(await intro("diagnostic", "test-rules", "ky"));
+    expect(formOf("diagnostic").metadata.intro_ky).toMatch(/Бул экзамен эмес/);
+    expect(screen.queryByText(formOf("diagnostic").metadata.intro_ky)).toBeNull();
+    expect(screen.queryByText(/Бул экзамен эмес/)).toBeNull();
+    for (const removed of [ky.testRuleChange, ky.testRuleSave, ky.testRuleReview]) expect(screen.queryByText(`• ${removed}`)).toBeNull();
+    expect(rules.getAllByText(/^• /)).toHaveLength(1);
+    expect(rules.getByText("• Таймер колдонмону жапсаңыз да иштей берет.")).toBeTruthy();
+    const facts = within(screen.getByTestId("test-facts"));
+    expect(facts.getByLabelText("Тапшырмалар: 3")).toBeTruthy();
+    expect(facts.getByLabelText("Убакыт: 4 мүн")).toBeTruthy();
+    await screen.unmount();
+    const mock = within(await intro("mock", "test-rules", "ky"));
+    expect(mock.getAllByText(/^• /)).toHaveLength(2);
+    expect(mock.getByText(`• ${ky.testRuleMock}`)).toBeTruthy();
+  });
+
+  it("порядок на экране: заголовок и факты, предупреждения, «Начать тест», «К темам»; между ними и кнопкой ничего лишнего", async () => {
+    await intro("diagnostic", "test-begin");
+    const order: string[] = [];
+    const wanted = ["test-intro-title", "test-facts", "test-rules", "test-begin", "test-intro-topics"];
+    const walk = (node: unknown): void => {
+      if (node === null || typeof node !== "object") return;
+      const n = node as { props?: { testID?: string }; children?: unknown[] | null };
+      if (n.props?.testID && wanted.includes(n.props.testID)) order.push(n.props.testID);
+      (n.children ?? []).forEach(walk);
+    };
+    const root = screen.toJSON();
+    (Array.isArray(root) ? root : [root]).forEach(walk);
+    expect(order).toEqual(wanted);
+    // тексты вступления до кнопки: заголовок вида теста, три факта и одно предупреждение, и больше ничего
+    const rules = within(screen.getByTestId("test-rules"));
+    expect(rules.getAllByText(/^• /)).toHaveLength(1);
   });
 
   it("новый вид: факты вступления строками в карточке, читалка слышит «подпись: значение»", async () => {

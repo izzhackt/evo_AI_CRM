@@ -3,6 +3,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react-nativ
 import { router } from "expo-router";
 import { Linking } from "react-native";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
 import { ProfileScreen } from "@/features/profile/ProfileScreen";
 import { saved } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -110,18 +112,46 @@ describe("ProfileScreen", () => {
     expect(screen.queryByLabelText(/телефон/i)).toBeNull();
   });
 
-  it("«Мои данные» (#1360): телефон и имя меняет куратор, ссылка ведёт в чат; у approved ссылка на поддержку", async () => {
+  it("«Мои данные» (#1360): у клиента на сопровождении телефон и имя меняет куратор, ссылка ведёт в чат", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
     expect(await screen.findByText("Телефон и имя меняет куратор: напишите ему, и он исправит.")).toBeTruthy();
+    expect(screen.getByTestId("profile-data-note")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("profile-write-evo"));
     expect(router.navigate).toHaveBeenLastCalledWith("/messages/chat");
+  });
+
+  it("«Мои данные» без сопровождения (approved): строки «Телефон и имя меняет менеджер: запишитесь на консультацию ниже…» нет (владелец 02.12.2026); данные, ссылка на тесты и карточка «Консультация» на месте", async () => {
     const approved = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(approved.transport, { tier: "approved" }));
-    // как на вебе: самостоятельному студенту говорят о записи на консультацию ниже, ссылки на чат или поддержку в «Моих данных» нет
-    expect(await screen.findByText("Телефон и имя меняет менеджер: запишитесь на консультацию ниже, и он исправит.")).toBeTruthy();
+    expect(await screen.findByLabelText("Почта: student@example.test")).toBeTruthy();
+    expect(screen.queryByText(/Телефон и имя меняет менеджер/)).toBeNull();
+    expect(screen.queryByText(/запишитесь на консультацию ниже/)).toBeNull();
+    expect(screen.queryByTestId("profile-data-note")).toBeNull();
+    // ссылки на чат или поддержку в «Моих данных» у самостоятельного студента не было и нет
     expect(screen.queryByTestId("profile-write-evo")).toBeNull();
     expect(screen.queryByTestId("profile-data-support")).toBeNull();
+    // остаётся: имя и почта, переход к тестам, «Консультация» с кнопкой записи
+    expect(screen.getByLabelText("Имя: Тест Студентов")).toBeTruthy();
+    expect(screen.getByTestId("profile-tests-link")).toBeTruthy();
+    expect(await screen.findByTestId("consult-cta")).toBeTruthy();
+    expect(screen.getByText("Консультация")).toBeTruthy();
+    // от убранной строки не осталось пустого блока с отрицательным отступом, который сдвинул бы карточки
+    const negativeMargin = (node: JsonNode | string | null): number => {
+      if (node === null || typeof node === "string") return 0;
+      const style = flat(node as { props: { style?: unknown } });
+      return (style.marginTop === -6 ? 1 : 0) + (node.children ?? []).reduce<number>((sum, child) => sum + negativeMargin(child), 0);
+    };
+    expect(negativeMargin(screen.toJSON() as unknown as JsonNode)).toBe(0);
+  });
+
+  it("«Мои данные» на KY: строки веба «…менеджер өзгөртөт: төмөндө консультацияга жазылыңыз…» у approved нет", async () => {
+    const ky = getPortalStrings("profile", "ky");
+    const approved = fakeTransport(handlers());
+    await renderPortal(<ProfileScreen />, testApi(approved.transport, { tier: "approved" }), "ky");
+    expect(await screen.findByTestId("consult-cta")).toBeTruthy();
+    expect(screen.queryByText(ky.dataNoteApproved)).toBeNull();
+    expect(screen.queryByTestId("profile-data-note")).toBeNull();
   });
 
   it("язык: сохраняется в БД (set_own_portal_language_v1), интерфейс меняется после ответа", async () => {
@@ -409,7 +439,9 @@ describe("запись на консультацию в «Профиле» (G14)
     const text = texts.join("\n");
     const at = (needle: string) => text.indexOf(needle);
     expect(at("Тест Студентов")).toBeGreaterThan(-1);
-    expect(at("student@example.test")).toBeLessThan(at("Задайте вопрос о поступлении"));
+    // заголовок карточки «Консультация» и её кнопка записи (подсказки «Задайте вопрос о поступлении…» в приложении больше нет)
+    expect(at("student@example.test")).toBeLessThan(at("Записаться на консультацию"));
+    expect(at("Задайте вопрос о поступлении")).toBe(-1);
     expect(at("Язык портала")).toBe(-1);
   });
 });

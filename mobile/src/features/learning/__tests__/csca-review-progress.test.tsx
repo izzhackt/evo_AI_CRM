@@ -5,7 +5,8 @@ import path from "node:path";
 
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
+import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import { CscaProgressScreen } from "@/features/learning/csca/CscaProgressScreen";
 import { CscaReviewScreen, reviewOutcome } from "@/features/learning/csca/CscaReviewScreen";
@@ -28,7 +29,7 @@ beforeEach(() => {
 /** Ответ сервера с ошибкой и текстом, как его отдаёт PostgREST: из текста слой берёт только имя из закрытого списка. */
 const serverError = (code: string, message?: string, status = 400) => ({ code, message, status });
 
-async function openReview(handlers: Record<string, unknown>, errors: Record<string, ReturnType<typeof serverError>> = {}) {
+async function openReview(handlers: Record<string, unknown>, errors: Record<string, ReturnType<typeof serverError>> = {}, lang: "ru" | "ky" = "ru") {
   const { transport: base, calls } = fakeTransport(handlers);
   const transport: RpcTransport = async (name, args, options) => {
     const error = errors[name];
@@ -36,7 +37,7 @@ async function openReview(handlers: Record<string, unknown>, errors: Record<stri
     calls.push({ name, args: args as Record<string, unknown> | undefined, get: options.get });
     return { data: null, error: { code: error.code, message: error.message }, status: error.status };
   };
-  await renderPortal(<CscaReviewScreen />, testApi(transport));
+  await renderPortal(<CscaReviewScreen />, testApi(transport), lang);
   return { calls };
 }
 
@@ -68,10 +69,31 @@ describe("«Ошибки»: без вводной, пустое состояни
     expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
   });
 
-  it("банк пуст: «Банк ошибок пуст…», а не «Сегодня повторять нечего»", async () => {
+  it("банк пуст: заголовок пустого состояния и «К темам» остаются, тела «Банк ошибок пуст. Неверные ответы … попадут сюда» нет (владелец 02.12.2026)", async () => {
     await openReview({ learning_review_v2: due(0, (raw) => { raw.activeCount = 0; raw.nextDueOn = null; }) });
-    expect(await screen.findByText(/Банк ошибок пуст/)).toBeTruthy();
-    expect(screen.queryByText("Сегодня повторять нечего")).toBeNull();
+    expect(await screen.findByText("На сегодня повторять нечего")).toBeTruthy();
+    expect(screen.queryByText(/Банк ошибок пуст/)).toBeNull();
+    expect(screen.queryByText(/попадут сюда/)).toBeNull();
+    expect(screen.queryByText(/Следующее повторение/)).toBeNull();
+    await fireEvent.press(screen.getByTestId("review-to-topics"));
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+  });
+
+  it("банк пуст по-кыргызски: заголовок и кнопка на месте, «Каталар банкы бош…» нет", async () => {
+    const ky = getPortalStrings("csca", "ky");
+    await openReview({ learning_review_v2: due(0, (raw) => { raw.activeCount = 0; raw.nextDueOn = null; }) }, {}, "ky");
+    expect(await screen.findByText(ky.reviewEmptyTitle)).toBeTruthy();
+    expect(screen.getByText(ky.backToTopics)).toBeTruthy();
+    expect(screen.queryByText(ky.reviewEmptyBankBody)).toBeNull();
+    expect(screen.queryByText(/Каталар банкы бош/)).toBeNull();
+  });
+
+  it("в банке есть задания, а даты следующего повторения нет: данных для строки нет, она не подменяется словами «банк пуст»", async () => {
+    await openReview({ learning_review_v2: due(0, (raw) => { raw.activeCount = 4; raw.nextDueOn = null; }) });
+    expect(await screen.findByText("На сегодня повторять нечего")).toBeTruthy();
+    expect(screen.queryByText(/Банк ошибок пуст/)).toBeNull();
+    expect(screen.queryByText(/Следующее повторение/)).toBeNull();
+    expect(screen.getByTestId("review-to-topics")).toBeTruthy();
   });
 
   it("сбой чтения: плашка с повтором, без вводной", async () => {
@@ -194,9 +216,28 @@ describe("«Ошибки»: ответ", () => {
   });
 });
 
-async function openProgress(handlers: Record<string, unknown>) {
+async function openProgress(handlers: Record<string, unknown>, lang: "ru" | "ky" = "ru") {
   const { transport } = fakeTransport(handlers);
-  await renderPortal(<CscaProgressScreen />, testApi(transport));
+  await renderPortal(<CscaProgressScreen />, testApi(transport), lang);
+}
+
+type Json = { props?: { testID?: string; style?: unknown }; children?: (Json | string)[] | null };
+/** Узел дерева с таким `testID` (разметка без обёрток тестового рендерера; обходим только детей: в дереве есть циклические ссылки контекстов). */
+function nodeWithId(node: Json | string | null, testID: string): Json | null {
+  if (node === null || typeof node === "string") return null;
+  if (node.props?.testID === testID) return node;
+  for (const child of node.children ?? []) {
+    const found = nodeWithId(child, testID);
+    if (found) return found;
+  }
+  return null;
+}
+/** Сколько волосяных линий (`RowLine`: высота `hairlineWidth`, отступ слева 68) внутри узла. */
+function hairlines(node: Json | string | null): number {
+  if (node === null || typeof node === "string") return 0;
+  const style = Object.assign({}, ...[node.props?.style].flat(Infinity).filter(Boolean)) as { height?: number; marginLeft?: number };
+  const own = style.height === StyleSheet.hairlineWidth && style.marginLeft === 68 ? 1 : 0;
+  return own + (node.children ?? []).reduce<number>((sum, child) => sum + hairlines(child), 0);
 }
 
 /** Поясняющие строки сайта: на «Прогрессе» их нет (замечание владельца 01.12.2026: заголовки, данные и кнопки). */
@@ -215,7 +256,10 @@ describe("«Прогресс»", () => {
     expect(screen.queryByText(PROGRESS_LEAD)).toBeNull();
     expect(screen.getByTestId("progress-pace")).toHaveTextContent("В среднем 52 с на задание. Ориентир экзамена 75 с.");
     expect(screen.getByTestId("progress-pace-meter", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("Темп")).toBeTruthy();
     expect(screen.getByTestId("progress-bank")).toHaveTextContent("Сегодня: 0. Всего в банке: 6. Выучено: 0.");
+    // четыре строки сводки через три линии
+    expect(hairlines(nodeWithId(screen.toJSON() as unknown as Json, "progress-summary"))).toBe(3);
   });
 
   it("охват: число не остаётся одно на второй строке - внутри «1 из 28» неразрывные пробелы (P3-4, дизайн-проверка #1634), на обоих языках", async () => {
@@ -242,12 +286,32 @@ describe("«Прогресс»", () => {
     expect(router.navigate).toHaveBeenCalledWith("/csca/review");
   });
 
-  it("темпа ещё нет: «Темп появится после теста на время» без полосы", async () => {
+  it("темпа ещё нет: ни строки «Темп появится после теста на время», ни заголовка «Темп», ни полосы; охват, серия и банк на месте через две линии (владелец 02.12.2026)", async () => {
     const progress = fx("csca_progress");
     progress.pace = { avgSeconds: null, budgetSeconds: 75, answeredWithTime: 0 };
     await openProgress({ ...full, learning_track_progress_v1: progress });
-    expect(await screen.findByTestId("progress-pace")).toHaveTextContent("Темп появится после теста на время.");
+    await screen.findByTestId("progress-coverage");
+    expect(screen.queryByText(/Темп появится/)).toBeNull();
+    expect(screen.queryByText("Темп")).toBeNull();
+    expect(screen.queryByTestId("progress-pace")).toBeNull();
     expect(screen.queryByTestId("progress-pace-meter", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId("progress-streak")).toHaveTextContent("Сейчас: 1");
+    expect(screen.getByTestId("progress-bank")).toHaveTextContent("Сегодня: 0. Всего в банке: 6. Выучено: 0.");
+    // три строки сводки через две линии: от убранного блока не осталось ни пустого места, ни лишней линии
+    expect(hairlines(nodeWithId(screen.toJSON() as unknown as Json, "progress-summary"))).toBe(2);
+  });
+
+  it("темпа ещё нет, по-кыргызски: «Темп убакыт менен тесттен кийин пайда болот» и заголовка «Темп» нет, остальные строки сводки на месте", async () => {
+    const ky = getPortalStrings("csca", "ky");
+    const progress = fx("csca_progress");
+    progress.pace = { avgSeconds: null, budgetSeconds: 75, answeredWithTime: 0 };
+    await openProgress({ ...full, learning_track_progress_v1: progress }, "ky");
+    await screen.findByTestId("progress-coverage");
+    expect(screen.queryByText(ky.paceNone)).toBeNull();
+    expect(screen.queryByText(ky.paceHeading)).toBeNull();
+    expect(screen.queryByTestId("progress-pace")).toBeNull();
+    expect(screen.getByText(ky.bankHeading)).toBeTruthy();
+    expect(screen.getByTestId("progress-streak")).toBeTruthy();
   });
 
   it("темы по модулям программы в порядке программы, у каждого модуля полоса по клетке на тему; пояснения, как считается тема, нет", async () => {

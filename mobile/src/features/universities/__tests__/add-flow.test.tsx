@@ -265,13 +265,30 @@ describe("отказы и крайние состояния словами ве�
     await waitFor(() => expect(w.calls.filter((call) => call.name === "student_university_detail_v1").length).toBe(before + 1));
   });
 
-  it("выбор закрыт для дела: одно объяснение над списком, на наборах действия нет", async () => {
+  it("выбор закрыт для дела: абзаца «Новые программы в «Мои программы» открывает куратор…» над списком нет (владелец 02.12.2026), раздел остаётся списком программ, на наборах действия нет", async () => {
     const w = world();
     await open(w, { canSelectPrograms: false });
-    expect(screen.getByTestId("programs-case-ineligible").props.children).toMatch(/^Новые программы в «Мои программы» открывает куратор при активном сопровождении\./);
+    // абзаца нет ни по номеру, ни по словам; заголовок раздела и список программ на месте
+    expect(screen.queryByTestId("programs-case-ineligible")).toBeNull();
+    expect(screen.queryByText(/Новые программы в «Мои программы»/)).toBeNull();
+    expect(screen.queryByText(/Запишитесь на консультацию выше/)).toBeNull();
+    expect(screen.getByText("Программы вуза")).toBeTruthy();
+    expect(screen.getByTestId("program-cs-b")).toBeTruthy();
+    expect(screen.getByTestId("program-ai-m")).toBeTruthy();
     await openProgram("cs-b");
     expect(screen.queryByTestId("program-add")).toBeNull();
     expect(screen.queryByTestId("program-unavailable")).toBeNull();
+    // набор показан данными (название, статус), без кнопки и без объяснения на нём
+    expect(within(screen.getByTestId("program-dialog")).getByText("Сентябрь 2027")).toBeTruthy();
+    expect(within(screen.getByTestId("program-dialog")).queryByText(/куратор/)).toBeNull();
+  });
+
+  it("выбор открыт для дела: тот же раздел, кнопка «Добавить в мои программы» на наборе есть, абзаца тоже нет", async () => {
+    const w = world();
+    await open(w, { canSelectPrograms: true });
+    expect(screen.queryByTestId("programs-case-ineligible")).toBeNull();
+    await openProgram("cs-b");
+    expect(screen.getByTestId("program-add")).toBeTruthy();
   });
 
   it("нет доступа (42501): «Не получается открыть это сейчас», без повтора", async () => {

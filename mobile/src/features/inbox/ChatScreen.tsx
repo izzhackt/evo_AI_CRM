@@ -4,7 +4,8 @@
 // (`threadAria`), новое входящее объявляется («Новое сообщение от …»), под полем ввода «Отправляем…» и «Сообщение отправлено.»,
 // сбой обновления говорит «Не удалось обновить переписку.» с «Повторить».
 // Новый вид (30.11.2026): шапка - белая полоса со стрелкой, аватаром и названием беседы, без подписи под ним; лента на обоях с узором EVO (`ChatWallpaper`);
-// пузыри, разделитель дня и карточка документа - `ChatThreadParts`; поле ввода с эмодзи - `ChatComposer`.
+// пузыри, разделитель дня и карточка документа - `ChatThreadParts`; поле ввода с эмодзи - `ChatComposer`. Плашки «Команда EVO ждёт вашего
+// ответа.» (`awaitState`) нет (владелец 02.12.2026): признак читается и лежит в модели, но намеренно не рисуется.
 import { ChevronLeft, MessagesSquare } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
@@ -142,12 +143,7 @@ export function ChatScreen() {
         </Text>
       </View>
 
-      {thread.awaitState === "awaiting_student" ? (
-        <View accessibilityRole="alert" style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: tokens.accentSoft }} testID="chat-awaiting">
-          <Text variant="secondary">{strings.awaitingYou}</Text>
-        </View>
-      ) : null}
-
+      {/* Плашки «Команда EVO ждёт вашего ответа.» над лентой нет (решение владельца 02.12.2026): после шапки сразу лента. */}
       <View style={{ flex: 1 }}>
         <ChatWallpaper />
         {thread.query.data === undefined && thread.query.status === "error" ? (

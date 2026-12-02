@@ -231,6 +231,7 @@ export function useChatThread() {
   return {
     query: latest,
     messages,
+    // Есть в модели, намеренно не рисуется: плашки «Команда EVO ждёт вашего ответа.» в беседе нет (владелец 02.12.2026).
     awaitState: page?.awaitState ?? "none",
     hasEarlier,
     loadEarlier,

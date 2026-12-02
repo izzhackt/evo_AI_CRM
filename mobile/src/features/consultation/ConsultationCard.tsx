@@ -9,6 +9,8 @@
 //   другой вуз был новой карточкой с чистой формой (идентификатор запроса привязан к вузу и без `key`, но форма и заметка
 //   прежнего вуза остались бы). `initialOpenRequest` - открытый запрос, который страница уже знает (`detail.openConsultation`):
 //   тогда история не читается; без него карточка читает её сама.
+// Подсказки «Задайте вопрос о поступлении — менеджер EVO свяжется с вами.» нет (владелец 02.12.2026): заголовок, кнопка «Записаться на
+// консультацию», форма и состояния запроса остаются.
 // Состояние «Запрос отправлен - менеджер свяжется» честное: оно показывается после ответа базы, не раньше. Один открытый запрос
 // на участника держит база, повтор нажатия и повтор после обрыва связи дубля не создают (тот же `p_request_id`).
 import { CheckCircle2 } from "lucide-react-native";
@@ -123,22 +125,12 @@ export function ConsultationCard({ institutionId = null, variant = "profile", in
         </View>
       );
     }
-    if (!expanded) {
-      return (
-        <View style={{ gap: 12 }}>
-          <Text variant="secondary" tone="text2">
-            {strings.hint}
-          </Text>
-          <Button label={strings.ctaButton} onPress={() => setExpanded(true)} testID="consult-cta" />
-        </View>
-      );
-    }
+    // Подсказки «Задайте вопрос о поступлении — менеджер EVO свяжется с вами.» над кнопкой и над формой нет (решение владельца
+    // 02.12.2026); строка `hint` остаётся в словаре веба, где её показывают.
+    if (!expanded) return <Button label={strings.ctaButton} onPress={() => setExpanded(true)} testID="consult-cta" />;
     const pending = request.isPending;
     return (
       <View style={{ gap: 12 }} testID="consult-form">
-        <Text variant="secondary" tone="text2">
-          {strings.hint}
-        </Text>
         <View style={{ gap: 6 }}>
           <Text variant="secondary" tone="text2" bold>
             {strings.noteLabel}

@@ -7,6 +7,7 @@ import type { AssessmentCatalog, StudentAssessmentKey } from "@web/lib/student-a
 
 import { cscaOnLabelSafe } from "@/features/learning/csca/format";
 import { dayUnit, nearestSession, nextStepModel, type CscaLang, type NextStepTarget } from "@/features/learning/csca/home-model";
+import { visibleCatalog } from "@/features/learning/tests/catalog-visibility";
 
 /** Строки приложения, которые карточке нужны сверх словаря CSCA веба: «Экзамен {date}», «{unit} до экзамена», «Пройдено тем: …». */
 export type CscaStudyWords = Readonly<{ exam: string; toExam: string; topicsDone: string }>;
@@ -74,16 +75,13 @@ export type StudyTestRow = Readonly<{
 }>;
 
 /**
- * Тесты, которых нет в блоке «Тесты» на «Учёбе»: профориентация (тест интересов ORVIS) живёт в «Профессиях» во вкладке «Ещё»
- * (замечание шефа 02.12.2026). Сам тест остаётся в «Все тесты»: когда доступен подбор с Эви, «Профессии» показывают Эви, а не
- * карточку теста, и к тесту ведёт только каталог «Тестов» (решение владельца 17.11.2026).
+ * Строки тестов как карточки каталога «Тестов»: черновик продолжают, завершённый открывают результатом, новый начинают.
+ * Профориентации среди строк нет: она только в «Профессиях» (`visibleCatalog`, замечание владельца 02.12.2026, «да, исправь это» 03.12).
  */
-export const STUDY_HIDDEN_TESTS: readonly StudentAssessmentKey[] = ["orvis92"];
-
-/** Строки тестов как карточки каталога «Тестов»: черновик продолжают, завершённый открывают результатом, новый начинают. */
 export function studyTestRows(catalog: AssessmentCatalog, s: PortalStrings<"tests">): StudyTestRow[] {
-  return catalog.instruments.filter((instrument) => !STUDY_HIDDEN_TESTS.includes(instrument.instrumentKey)).map((instrument) => {
-    const draft = instrument.draftAttemptId ? catalog.attempts.find((attempt) => attempt.attemptId === instrument.draftAttemptId) : undefined;
+  const { instruments, attempts } = visibleCatalog(catalog);
+  return instruments.map((instrument) => {
+    const draft = instrument.draftAttemptId ? attempts.find((attempt) => attempt.attemptId === instrument.draftAttemptId) : undefined;
     const completed = instrument.latestCompletedAttemptId;
     const base = { key: instrument.instrumentKey, title: instrument.metadata.title };
     if (draft) return { ...base, status: formatPortalString(s.cardDraft, { answered: String(draft.answeredCount), total: String(draft.questionCount) }), state: "draft", action: s.cardContinue, attemptId: null };

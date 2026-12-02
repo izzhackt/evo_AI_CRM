@@ -215,19 +215,21 @@ describe("«Тесты»", () => {
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36", attempt: OTHER_ATTEMPT_ID, from: "study" } });
   });
 
-  it("профориентации на «Учёбе» нет: она в «Профессиях» во вкладке «Ещё» (замечание шефа 02.12.2026); «Все тесты» ведут и к ней", async () => {
+  it("профориентации на «Учёбе» нет: она только в «Профессиях» во вкладке «Ещё» (замечание владельца 02.12.2026, «да, исправь это» 03.12); «Все тесты» на месте и ведут на «Тесты»", async () => {
     await open("MY");
     expect(screen.queryByTestId("study-test-orvis92")).toBeNull();
     expect(screen.queryByText("Профориентация")).toBeNull();
-    // В каталоге только профориентация: строк нет, но «Тестов пока нет» не пишется, и «Все тесты» на месте.
+    await fireEvent.press(screen.getByTestId("study-tests-all"));
+    expect(router.navigate).toHaveBeenCalledWith("/tests");
+  });
+
+  it("в каталоге только профориентация: тестов на «Учёбе» нет вовсе - «Тесты готовятся», без счётчика и без «Все тесты» (на странице «Тесты» её тоже нет)", async () => {
     const only = fakeTransport(handlers("MY", { student_assessments_v1: catalogFixture("orvis92", { completed: OTHER_ATTEMPT_ID }) }));
     await renderPortal(<StudyScreen />, testApi(only.transport));
-    const all = await screen.findByTestId("study-tests-all");
+    expect(await screen.findByTestId("study-tests-empty")).toBeTruthy();
+    expect(screen.queryByTestId("study-tests-all")).toBeNull();
     expect(screen.queryByTestId("study-test-orvis92")).toBeNull();
-    expect(screen.queryByTestId("study-tests-empty")).toBeNull();
     expect(within(screen.getByTestId("study-tests")).queryByText("1")).toBeNull();
-    await fireEvent.press(all);
-    expect(router.navigate).toHaveBeenCalledWith("/tests");
   });
 
   it("новый тест: «Не начат» и «Начать»; читалка слышит название, состояние и действие одной строкой", async () => {

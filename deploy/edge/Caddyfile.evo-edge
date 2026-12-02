@@ -297,7 +297,7 @@ soodacloser.com {
 		Strict-Transport-Security "max-age=31536000"
 	}
 
-	@landing path / /en /en/ /404.html /_astro/* /favicon.svg /favicon-32.png /apple-touch-icon.png /og.png /api/demo-request
+	@landing path / /en /en/ /404.html /_astro/* /favicon.svg /favicon-32.png /apple-touch-icon.png /og.png /api/demo-request /incall /incall/* /brain /brain/* /pricing /pricing/* /metrics /metrics/* /en/*
 	handle @landing {
 		request_body {
 			max_size 64KiB
@@ -347,3 +347,7 @@ app.soodacloser.com {
 www.soodacloser.com {
 	redir https://soodacloser.com{uri} permanent
 }
+
+# aiolympkg.com: its site blocks are the files /data/aiolympkg/*.caddy. This line is kept here by
+# aiolympkg-edge-guard (systemd timer on this host); remove the timer before removing the line.
+import /data/aiolympkg/*.caddy

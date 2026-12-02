@@ -286,6 +286,12 @@ describe("«Университеты» (замечание шефа 02.12.2026: 
     expect(card.props.accessibilityLabel).toBe("Университеты");
     expect(screen.queryByTestId("study-universities-favorites")).toBeNull();
   });
+
+  it("заголовка над карточкой нет (слово не повторяется дважды), поэтому над ней отступ как у заголовка секции (8 pt к зазору вкладки): она не читается третьей строкой блока «Тесты» (код-ревью #1636)", async () => {
+    await open("MY");
+    expect(flat(screen.getByTestId("study-universities-section"))).toMatchObject({ marginTop: 8 });
+    expect(screen.getAllByText("Университеты").filter((node) => node.props.accessibilityRole === "header")).toHaveLength(0);
+  });
 });
 
 describe("обновление и язык", () => {

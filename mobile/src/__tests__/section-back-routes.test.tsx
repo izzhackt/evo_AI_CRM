@@ -25,6 +25,7 @@ import EviRoute from "@/app/(app)/professions/evi";
 import * as TestsLayoutModule from "@/app/(app)/tests/_layout";
 import * as UniversitiesLayoutModule from "@/app/(app)/universities/_layout";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
+import { StudyScreen } from "@/features/hub/StudyScreen";
 import { go } from "@/features/portal/navigation";
 import { LangProvider } from "@/i18n/LangProvider";
 import { useFocusEffect } from "@/lib/focus";
@@ -412,6 +413,28 @@ describe("раздел из оглавления открывается с на�
     await fireEvent.press(screen.getByTestId("open-english"));
     expect(view.getPathname()).toBe("/english");
     expect(stackOf(view.getRouterState() as never, "english")).toEqual(["index"]);
+    expect(await pressBack()).toBe("TabBar");
+    expect(view.getPathname()).toBe("/study");
+  });
+
+  // Код-ревью #1636, мутация M12: заглушка `StudyHub` выше сама зовёт `useOpenSection`, и карточка «Университеты» настоящей «Учёбы»
+  // могла бы перейти на `router.navigate` (вуз и страна, забытые в стеке раздела, встали бы под каталог) - ни один тест этого не видел.
+  it("«Университеты»: настоящая карточка «Учёбы» (`study-universities`) входит с начала - забытые страна и вуз под каталог не встают", async () => {
+    mockSession.state = signedIn("assisted");
+    installBackHandler();
+    const view = await renderRouter({ ...files(), "(app)/study": StudyScreen } as never, { initialUrl: "/study", wrapper: Wrapper });
+    await fireEvent.press(await screen.findByTestId("study-universities"));
+    expect(view.getPathname()).toBe("/universities");
+    expect(selectedTab()).toEqual(["study"]);
+    expect(screen.getByTestId("universities-back")).toHaveAccessibleName("Назад: Учёба");
+    await open("/universities/country/cn");
+    await open("/universities/00000000-0000-4000-8000-000000000001");
+    expect(stackOf(view.getRouterState() as never, "universities")).toEqual(["index", "country/[code]/index", "[id]"]);
+    await open("/home");
+    await open("/study");
+    await fireEvent.press(await screen.findByTestId("study-universities"));
+    expect(view.getPathname()).toBe("/universities");
+    expect(stackOf(view.getRouterState() as never, "universities")).toEqual(["index"]);
     expect(await pressBack()).toBe("TabBar");
     expect(view.getPathname()).toBe("/study");
   });

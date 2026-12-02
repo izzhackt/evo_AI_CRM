@@ -122,6 +122,8 @@ export function TestsStudySection({ index }: { index: number }) {
 /**
  * «Университеты» на «Учёбе» (замечание шефа 02.12.2026: не в «Ещё»): карточка каталога вузов со счётом избранного, как строка
  * прежней группы «Выбор» на «Ещё». Последней на вкладке: сначала сама учёба (CSCA, английский, тесты).
+ * Своего заголовка у карточки нет (одно слово дважды), поэтому над ней тот же отступ, что у заголовка секции (`SectionHeading`: 8 pt
+ * сверху плюс зазор вкладки 16 pt): с одним зазором 16 pt она читается третьей строкой блока «Тесты» (код-ревью #1636, снимок «После»).
  */
 export function UniversitiesStudySection({ index }: { index: number }) {
   const { shell, m, format } = useLang();
@@ -132,7 +134,7 @@ export function UniversitiesStudySection({ index }: { index: number }) {
   // Раздел с начала: вуз или страна, оставшиеся в стеке раздела с прошлого раза, не встают под каталог (`shell/open-section.ts`).
   const openSection = useOpenSection();
   return (
-    <EnterItem index={index}>
+    <EnterItem index={index} style={{ marginTop: 8 }} testID="study-universities-section">
       <NavCard label={value ? `${title}. ${value}` : title} onPress={() => openSection("universities", "/universities")} testID="study-universities">
         <IconTile icon={Landmark} />
         <View style={{ flex: 1, gap: 2 }}>

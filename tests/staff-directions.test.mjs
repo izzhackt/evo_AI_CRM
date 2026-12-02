@@ -52,11 +52,16 @@ test("every TypeScript list of directions is the file's list", () => {
   assert.equal(enums.length, 5);
   // Ручных копий списка в коде нет (подписи-сокращения ИИ-раздела и слаги агентов — другой смысл, их ключи — не список).
   const offenders = [];
-  for (const root of ["src/app", "src/components", "src/lib"]) {
+  for (const root of ["src/app", "src/components", "src/lib", "mobile/src"]) {
     for (const entry of readdirSync(new URL(`../${root}`, import.meta.url), { recursive: true })) {
       const path = `${root}/${String(entry).split("\\").join("/")}`;
-      if (!/\.tsx?$/u.test(path) || path === "src/lib/study-countries.ts") continue;
-      if (/\[\s*["']CN["'],\s*["']MY["'],\s*["']EUROPE["']/u.test(read(path))) offenders.push(path);
+      if (!/\.tsx?$/u.test(path) || path === "src/lib/study-countries.ts" || path.includes("__tests__")) continue;
+      // Короткий массив-литерал строк, где есть "EUROPE" и ещё хотя бы два кода направлений, — копия списка, в любом порядке.
+      const copies = [...read(path).matchAll(/\[([^[\]]{0,120})\]/gu)].filter(([, inner]) => {
+        const codes = [...inner.matchAll(/["']([A-Z]+)["']/gu)].map(([, code]) => code);
+        return codes.includes("EUROPE") && codes.filter((code) => DIRECTIONS.includes(code)).length >= 3;
+      });
+      if (copies.length > 0) offenders.push(path);
     }
   }
   assert.deepEqual(offenders, []);
@@ -70,22 +75,35 @@ function definitions(sql) {
     if (!tag) continue;
     const bodyStart = match.index + tag.index + tag[0].length;
     const end = sql.indexOf(tag[1], bodyStart);
-    parts.push({ key: `function ${match[1]}`, text: sql.slice(match.index, end === -1 ? sql.length : end) });
+    const text = sql.slice(match.index, end === -1 ? sql.length : end);
+    // Перегрузки — разные функции: ключ — имя и типы параметров (без имён и умолчаний).
+    const args = text.slice(match[0].length, text.indexOf(")")).split(",")
+      .map((arg) => arg.replace(/\bDEFAULT\b.*$/isu, "").trim().split(/\s+/u).slice(-1)[0]?.toLowerCase() ?? "").join(",");
+    parts.push({ at: match.index, key: `function ${match[1]}`, signature: args, text });
+  }
+  // DROP FUNCTION убирает именно эту перегрузку: её прежний текст больше не действует.
+  for (const match of sql.matchAll(/DROP FUNCTION (?:IF EXISTS )?([\w.]+)\s*\(([^)]*)\)/gu)) {
+    const args = match[2].split(",").map((arg) => arg.trim().split(/\s+/u).slice(-1)[0]?.toLowerCase() ?? "").join(",");
+    parts.push({ at: match.index, key: `function ${match[1]}`, signature: args, drop: true });
+  }
+  for (const match of sql.matchAll(/ADD CONSTRAINT (\w+)\s+CHECK/gu)) {
+    const end = sql.indexOf(";", match.index);
+    parts.push({ at: match.index, key: `constraint ${match[1]}`, text: sql.slice(match.index, end === -1 ? sql.length : end) });
   }
   for (const match of sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?([\w.]+)\s*\(/gu)) {
     const end = sql.indexOf("\n);", match.index);
-    parts.push({ key: `table ${match[1]}`, text: sql.slice(match.index, end === -1 ? sql.length : end) });
+    parts.push({ at: match.index, key: `table ${match[1]}`, text: sql.slice(match.index, end === -1 ? sql.length : end) });
   }
   for (const match of sql.matchAll(/ALTER TABLE ([\w.]+)\s+ADD COLUMN (\w+)/gu)) {
     const end = sql.indexOf(";", match.index);
-    parts.push({ key: `column ${match[1]}.${match[2]}`, text: sql.slice(match.index, end === -1 ? sql.length : end) });
+    parts.push({ at: match.index, key: `column ${match[1]}.${match[2]}`, text: sql.slice(match.index, end === -1 ? sql.length : end) });
   }
-  return parts;
+  return parts.sort((a, b) => a.at - b.at);
 }
 
 /** Списки-литералы, в которых есть 'EUROPE': `IN (...)` и `ARRAY[...]`. */
 function directionLists(text) {
-  return [...text.matchAll(/(?:IN\s*\(|ARRAY\s*\[)\s*('[A-Za-z]+'(?:\s*,\s*'[A-Za-z]+')*)\s*[)\]]/gu)]
+  return [...text.matchAll(/(?:IN\s*\(|ARRAY\s*\[)\s*('[A-Za-z]+'(?:::text)?(?:\s*,\s*'[A-Za-z]+'(?:::text)?)*)\s*[)\]]/giu)]
     .map((match) => [...match[1].matchAll(/'([A-Za-z]+)'/gu)].map(([, code]) => code))
     .filter((codes) => codes.includes("EUROPE"));
 }
@@ -94,17 +112,28 @@ test("drift guard: the current database definitions hold exactly the file's dire
   const files = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => /^\d{3}_.*\.sql$/u.test(name)).sort();
   const latest = new Map();
   for (const name of files) {
-    for (const part of definitions(read(`supabase/migrations/${name}`))) latest.set(part.key, { name, text: part.text });
+    for (const part of definitions(read(`supabase/migrations/${name}`))) {
+      const key = part.signature === undefined ? part.key : `${part.key}(${part.signature})`;
+      if (part.drop) latest.delete(key);
+      else latest.set(key, { name, text: part.text });
+    }
   }
   const holders = [];
   for (const [key, { name, text }] of latest) {
     for (const codes of directionLists(text)) {
-      holders.push(`${key} (${name.slice(0, 3)})`);
+      holders.push(`${key.replace(/\(.*\)$/u, "")} (${name.slice(0, 3)})`);
       // Фильтры списков принимают ещё 'unknown' («Не указано»): это не направление.
       assert.deepEqual(codes.filter((code) => code !== "unknown"), DIRECTIONS, `${key} in ${name}`);
     }
   }
   // Где список действует сейчас (03.12.2026). Новое место — добавьте его сюда осознанно; исчезнувшее — уберите.
+  // Миграции после этой задачи (385 — последняя на 03.12.2026): любой список с 'EUROPE' — где угодно, в том числе в
+  // правке тела функции внутри DO-блока или в ADD CONSTRAINT, — ровно направления файла.
+  for (const name of files.filter((file) => Number(file.slice(0, 3)) > 385)) {
+    for (const codes of directionLists(read(`supabase/migrations/${name}`))) {
+      assert.deepEqual(codes.filter((code) => code !== "unknown"), DIRECTIONS, name);
+    }
+  }
   assert.deepEqual([...new Set(holders)].sort(), [
     "column platform.student_cases.admissions_direction (137)",
     "function platform.admissions_direction_summary_v1 (183)",
@@ -136,5 +165,6 @@ test("drift guard: the database rule «country → direction» (student_applicat
   const [own, europe] = lists;
   assert.deepEqual(own, STUDY_COUNTRY_CODES.filter((code) => studyCountryDirection(code) === code), "countries that are their own direction");
   for (const code of STUDY_COUNTRY_CODES.filter((code) => studyCountryDirection(code) === "EUROPE")) assert.ok(europe.includes(code), code);
+  for (const code of own) assert.equal(europe.includes(code), false, `${code} is its own direction, not EUROPE`);
   assert.match(body, /THEN 'EUROPE'/u);
 });

@@ -354,6 +354,12 @@ test("accepts removing the retired SwiftUI client ios/, but not adding or editin
   assert.equal(classifyNameStatus(nul("M", "ios/EVOAdmissions/App/EVOApp.swift")).unknown, true);
 });
 
+test("accepts removing the retired npm-audit allowlist, but not adding or editing it", () => {
+  assert.equal(classifyNameStatus(nul("D", "config/npm-audit-allowlist.json")).unknown, false);
+  assert.equal(classifyNameStatus(nul("A", "config/npm-audit-allowlist.json")).unknown, true);
+  assert.equal(classifyNameStatus(nul("M", "config/npm-audit-allowlist.json")).unknown, true);
+});
+
 test("mobile-only changes request only the mobile lane and stay known", () => {
   const result = classifyNameStatus(nul(
     "M", "mobile/src/features/learning/csca/ItemCard.tsx",

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import { CscaProgressScreen } from "@/features/learning/csca/CscaProgressScreen";
@@ -216,9 +216,28 @@ describe("«Ошибки»: ответ", () => {
   });
 });
 
-async function openProgress(handlers: Record<string, unknown>) {
+async function openProgress(handlers: Record<string, unknown>, lang: "ru" | "ky" = "ru") {
   const { transport } = fakeTransport(handlers);
-  await renderPortal(<CscaProgressScreen />, testApi(transport));
+  await renderPortal(<CscaProgressScreen />, testApi(transport), lang);
+}
+
+type Json = { props?: { testID?: string; style?: unknown }; children?: (Json | string)[] | null };
+/** Узел дерева с таким `testID` (разметка без обёрток тестового рендерера; обходим только детей: в дереве есть циклические ссылки контекстов). */
+function nodeWithId(node: Json | string | null, testID: string): Json | null {
+  if (node === null || typeof node === "string") return null;
+  if (node.props?.testID === testID) return node;
+  for (const child of node.children ?? []) {
+    const found = nodeWithId(child, testID);
+    if (found) return found;
+  }
+  return null;
+}
+/** Сколько волосяных линий (`RowLine`: высота `hairlineWidth`, отступ слева 68) внутри узла. */
+function hairlines(node: Json | string | null): number {
+  if (node === null || typeof node === "string") return 0;
+  const style = Object.assign({}, ...[node.props?.style].flat(Infinity).filter(Boolean)) as { height?: number; marginLeft?: number };
+  const own = style.height === StyleSheet.hairlineWidth && style.marginLeft === 68 ? 1 : 0;
+  return own + (node.children ?? []).reduce<number>((sum, child) => sum + hairlines(child), 0);
 }
 
 /** Поясняющие строки сайта: на «Прогрессе» их нет (замечание владельца 01.12.2026: заголовки, данные и кнопки). */
@@ -237,7 +256,10 @@ describe("«Прогресс»", () => {
     expect(screen.queryByText(PROGRESS_LEAD)).toBeNull();
     expect(screen.getByTestId("progress-pace")).toHaveTextContent("В среднем 52 с на задание. Ориентир экзамена 75 с.");
     expect(screen.getByTestId("progress-pace-meter", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("Темп")).toBeTruthy();
     expect(screen.getByTestId("progress-bank")).toHaveTextContent("Сегодня: 0. Всего в банке: 6. Выучено: 0.");
+    // четыре строки сводки через три линии
+    expect(hairlines(nodeWithId(screen.toJSON() as unknown as Json, "progress-summary"))).toBe(3);
   });
 
   it("охват: число не остаётся одно на второй строке - внутри «1 из 28» неразрывные пробелы (P3-4, дизайн-проверка #1634), на обоих языках", async () => {
@@ -264,12 +286,32 @@ describe("«Прогресс»", () => {
     expect(router.navigate).toHaveBeenCalledWith("/csca/review");
   });
 
-  it("темпа ещё нет: «Темп появится после теста на время» без полосы", async () => {
+  it("темпа ещё нет: ни строки «Темп появится после теста на время», ни заголовка «Темп», ни полосы; охват, серия и банк на месте через две линии (владелец 02.12.2026)", async () => {
     const progress = fx("csca_progress");
     progress.pace = { avgSeconds: null, budgetSeconds: 75, answeredWithTime: 0 };
     await openProgress({ ...full, learning_track_progress_v1: progress });
-    expect(await screen.findByTestId("progress-pace")).toHaveTextContent("Темп появится после теста на время.");
+    await screen.findByTestId("progress-coverage");
+    expect(screen.queryByText(/Темп появится/)).toBeNull();
+    expect(screen.queryByText("Темп")).toBeNull();
+    expect(screen.queryByTestId("progress-pace")).toBeNull();
     expect(screen.queryByTestId("progress-pace-meter", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId("progress-streak")).toHaveTextContent("Сейчас: 1");
+    expect(screen.getByTestId("progress-bank")).toHaveTextContent("Сегодня: 0. Всего в банке: 6. Выучено: 0.");
+    // три строки сводки через две линии: от убранного блока не осталось ни пустого места, ни лишней линии
+    expect(hairlines(nodeWithId(screen.toJSON() as unknown as Json, "progress-summary"))).toBe(2);
+  });
+
+  it("темпа ещё нет, по-кыргызски: «Темп убакыт менен тесттен кийин пайда болот» и заголовка «Темп» нет, остальные строки сводки на месте", async () => {
+    const ky = getPortalStrings("csca", "ky");
+    const progress = fx("csca_progress");
+    progress.pace = { avgSeconds: null, budgetSeconds: 75, answeredWithTime: 0 };
+    await openProgress({ ...full, learning_track_progress_v1: progress }, "ky");
+    await screen.findByTestId("progress-coverage");
+    expect(screen.queryByText(ky.paceNone)).toBeNull();
+    expect(screen.queryByText(ky.paceHeading)).toBeNull();
+    expect(screen.queryByTestId("progress-pace")).toBeNull();
+    expect(screen.getByText(ky.bankHeading)).toBeTruthy();
+    expect(screen.getByTestId("progress-streak")).toBeTruthy();
   });
 
   it("темы по модулям программы в порядке программы, у каждого модуля полоса по клетке на тему; пояснения, как считается тема, нет", async () => {

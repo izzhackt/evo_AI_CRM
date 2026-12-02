@@ -575,6 +575,7 @@ function leadBuild(name, extra = {}) {
   const { buildV3ProfileHref } = require(join(ROOT, "src/components/staff/profile/types.ts"));
   const { leadWorkParts } = require(join(ROOT, "src/components/staff/profile/LeadWorkParts.tsx"));
   const wording = require(join(ROOT, "src/lib/v3/wording.ts"));
+  const { salesStage } = require(join(ROOT, "src/lib/sales-pipeline-steps.ts"));
   const hrefFor = (tab) => buildV3ProfileHref({ leadId: LEAD_ID, studentCaseId: null }, tab);
   const profile = {
     leadId: LEAD_ID, person: "Алина Переданная", email: "lead@example.invalid", phone: "+996 000 000 002", student: scenario.strip.handoff !== null,
@@ -601,7 +602,7 @@ function leadBuild(name, extra = {}) {
   const parts = leadWorkParts({
     actor: ADMIN, profile, draft, sales, notes, notesOlderHref: null, notesLatestHref: null,
     requestIds: { ...requestIds, portal: "", cabinetPortal: "" },
-    stages: ["new", "contacting", "qualified", "meeting_scheduled", "meeting_completed", "potential"].map((key) => ({ key, title: wording.salesStage(key) })),
+    stages: ["new", "contacting", "qualified", "meeting_scheduled", "meeting_completed", "potential"].map((key) => ({ key, title: salesStage(key) })),
     ownerOptions: [{ membershipId: ME, displayLabel: "Санжар Эскизов" }], ownerOptionsHaveMore: false, curators: [], curatorsAvailable: true,
     agreement: scenario.agreement ?? null, submissions: null, calls: extra.calls ?? null, dial: extra.dial ?? null,
     openTasks: extra.openTasks ?? null, hrefFor,

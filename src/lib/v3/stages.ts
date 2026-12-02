@@ -5,9 +5,9 @@
  * чип и дорожка этапа говорят одно и то же.
  *
  * - Продажи — шесть рабочих этапов и «Переданы» (исход: завершённая передача
- *   в поступление, колонка доски продаж). Порядок и слова — те же, что у
- *   доски, воронки, «Сегодня» и Lead 360 (`sales-stage.ts`,
- *   `SALES_STAGE_TITLE`, миграция 247); здесь их не повторяют.
+ *   в поступление, колонка доски продаж). Слова — из файла
+ *   `src/content/pipelines/sales/default.json` (`sales-pipeline-steps.ts`),
+ *   порядок — правило базы (`sales-stage.ts`, миграция 247).
  * - Поступление — шаги доски направления дела (`pipeline_stage`, файлы
  *   `src/content/pipelines/admissions/*.json` через `admissions-pipeline-steps.ts`):
  *   слово, порядок и фаза («Поступление» или «Виза и выезд», вкладки доски)
@@ -22,7 +22,8 @@ import {
   type AdmissionsPipelineStage,
 } from "../platform-admissions-pipeline-contract.ts";
 import { SALES_BOARD_STAGES, type SalesBoardStage } from "./sales-stage.ts";
-import { admissionsPipelineTab, salesStage } from "./wording.ts";
+import { salesStage } from "../sales-pipeline-steps.ts";
+import { admissionsPipelineTab } from "./wording.ts";
 
 /** Три фазы — три цвета: только у чипа и дорожки этапа и всегда со словом. */
 export type StagePhase = "sales" | "admission" | "visa";

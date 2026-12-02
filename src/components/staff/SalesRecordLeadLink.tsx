@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import { inputCls } from "@/components/ui";
 import { linkSalesRecordLeadAction, searchSalesRecordLeadOptionsAction } from "@/lib/platform-sales-register-actions";
 import type { SalesRecordLeadLink, SalesRecordLeadLinkActionState, SalesRecordLeadOption } from "@/lib/sales-record-lead-contract";
-import { salesStage } from "@/lib/v3/wording";
+import { salesStage } from "@/lib/sales-pipeline-steps";
 import { useAnchoredPopover } from "./queue/useAnchoredPopover";
 import { MENU_ITEM } from "./closure/Closure";
 

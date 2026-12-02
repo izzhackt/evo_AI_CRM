@@ -185,6 +185,26 @@ test("«Воронка поступления»: те же дела на тех 
   assert.doesNotMatch(next, /aria-label="Очереди на проверку"/u);
 });
 
+test("«Воронка поступления», «Страна: Китай»: шесть колонок Китая, дела вне доски Китая — в ближайшей колонке; остальные доски как были", () => {
+  const titles = (html) => all(html, /data-testid="v3-admissions-pipeline-column" data-stage="([a-z_]+)"/gu);
+  const china = mainOf(nextBoards.get("next-admissions-cn"));
+  assert.deepEqual(titles(china), ["documents", "ready_to_submit", "awaiting_decision"]);
+  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions-cn-visa"))), ["confirmed", "visa", "predeparture"]);
+  for (const word of ["Сбор документов", "Подача", "Ожидание"]) assert.match(text(china), new RegExp(word, "u"), word);
+  // Форма «Добавить студента» на той же странице: пока страна не выбрана, её этапы — общие; проверяется сама доска.
+  const board = china.slice(china.indexOf('data-testid="v3-admissions-pipeline-board"'));
+  assert.doesNotMatch(text(board), /Новые|Подбор вузов|Прибыл/u);
+  for (const word of ["Приглашение", "Виза", "Билеты &(?:amp;)? выезд"]) assert.match(text(mainOf(nextBoards.get("next-admissions-cn-visa"))), new RegExp(word, "u"), word);
+  // «Айжан Примерова» (`new`) и «Нурсултан-Бекмурза…» (`shortlist`) не пропали: они в «Сбор документов».
+  const documents = china.match(/data-stage="documents"[\s\S]*?<\/section>/u)?.[0] ?? "";
+  assert.match(documents, /Айжан Примерова/u);
+  assert.match(documents, /Нурсултан-Бекмурза/u);
+  assert.equal(navText(china, "Разделы воронки поступления"), "Поступление 3 Виза и выезд 2");
+  // Все страны — сегодняшние девять колонок.
+  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions"))), ["new", "shortlist", "documents", "ready_to_submit", "awaiting_decision"]);
+  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions-visa"))), ["confirmed", "visa", "predeparture", "arrived"]);
+});
+
 test("«Воронка поступления»: перетаскивание — `@dnd-kit/core` с теми же серверными действиями; клавиатура и телефон — прежнее меню «⋯ → Переместить в…»; движок общий с прежней доской", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.dependencies["@dnd-kit/core"], "6.3.1", "точная версия без «^»");

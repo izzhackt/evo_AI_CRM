@@ -82,7 +82,7 @@ export function tuitionLabel(tuition: ProgramTuition, lang: Lang, approx: string
 }
 
 /** Тест интересов для верхнего блока «Профессий»: сколько вопросов, сколько отвечено в начатой попытке, есть ли пройденная. */
-export type InterestTestState = Readonly<{ questionCount: number; draftAnswered: number | null; completed: boolean }>;
+export type InterestTestState = Readonly<{ questionCount: number; draftAnswered: number | null; completed: boolean; /** Последняя завершённая попытка: её открывает «Открыть результат» (в «Тестах» профориентации больше нет). */ resultAttemptId: string | null }>;
 
 /**
  * Состояние собственного orvis92 из каталога тестов (то же, что `readOwnOrvisState` веба без профиля): нет инструмента или каталог
@@ -92,7 +92,7 @@ export function interestTestFromCatalog(catalog: AssessmentCatalog | null | unde
   const instrument = catalog?.instruments.find((item) => item.instrumentKey === "orvis92");
   if (!catalog || !instrument) return null;
   const draft = instrument.draftAttemptId ? (catalog.attempts.find((attempt) => attempt.attemptId === instrument.draftAttemptId) ?? null) : null;
-  return { questionCount: instrument.questionCount, draftAnswered: draft ? draft.answeredCount : null, completed: instrument.latestCompletedAttemptId !== null };
+  return { questionCount: instrument.questionCount, draftAnswered: draft ? draft.answeredCount : null, completed: instrument.latestCompletedAttemptId !== null, resultAttemptId: instrument.latestCompletedAttemptId };
 }
 
 /** Что рисует блок теста (веб: `ProfessionsTestHero`): начатый - «Продолжить», пройденный - «Пройти заново», иначе «Пройти тест». */

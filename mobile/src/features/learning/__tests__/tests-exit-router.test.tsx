@@ -147,6 +147,20 @@ describe("выход из теста: результат", () => {
     await waitFor(() => expect(view.getPathname()).toBe("/tests"));
     expect(stack(view, "tests")).toEqual(["index"]);
   });
+
+  // Профориентации в списке «Тестов» больше нет (`tests/catalog-visibility.ts`): с «Профессий» результат закрывается обратно туда, а не в список
+  // без неё (код-ревью, P2-2); стрелка в шапке подписана тем же местом.
+  it("результат профориентации, открытый с «Профессий»: нижняя кнопка «Профессии» (не «К тестам») возвращает на «Профессии», в стеке «Тестов» результата не остаётся", async () => {
+    const { view } = await mount("/home", { student_assessments_v1: catalogFixture("orvis92", { completed: ATTEMPT_ID }), student_assessment_attempt_v1: completedFixture("orvis92") });
+    await act(async () => router.navigate("/professions"));
+    await act(async () => router.navigate({ pathname: "/tests/[key]", params: { key: "orvis92", attempt: ATTEMPT_ID, from: "professions" } }));
+    const button = await screen.findByTestId("assessment-back-to-tests");
+    expect(button).toHaveTextContent("Профессии");
+    expect(screen.getByTestId("assessment-title-back").props.accessibilityLabel).toBe("Профессии");
+    await press("assessment-back-to-tests");
+    await waitFor(() => expect(view.getPathname()).toBe("/professions"));
+    expect(stack(view, "tests")).toEqual(["index"]);
+  });
 });
 
 describe("выход из теста: остальные входы ведут в «Все тесты»", () => {

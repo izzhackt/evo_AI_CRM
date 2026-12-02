@@ -223,7 +223,7 @@ describe("«Тесты»", () => {
     expect(router.navigate).toHaveBeenCalledWith("/tests");
   });
 
-  it("в каталоге только профориентация: тестов на «Учёбе» нет вовсе - «Тестов пока нет», без счётчика и без «Все тесты» (на странице «Тесты» её тоже нет)", async () => {
+  it("в каталоге только профориентация: тестов на «Учёбе» нет вовсе - «Тесты готовятся», без счётчика и без «Все тесты» (на странице «Тесты» её тоже нет)", async () => {
     const only = fakeTransport(handlers("MY", { student_assessments_v1: catalogFixture("orvis92", { completed: OTHER_ATTEMPT_ID }) }));
     await renderPortal(<StudyScreen />, testApi(only.transport));
     expect(await screen.findByTestId("study-tests-empty")).toBeTruthy();

@@ -26,11 +26,11 @@ import {
   type AdmissionsPipelineTab,
 } from "./platform-admissions-pipeline-contract.ts";
 import { strictOneOf, strictRecord, type StrictContentCtx } from "./strict-content.ts";
-import { studyCountryFromText } from "./study-countries.ts";
+import { STAFF_DIRECTIONS, studyCountryDirection, studyCountryFromText, type StaffDirection } from "./study-countries.ts";
 
-/** Пять направлений поступления (как `admissions_direction` в базе, миграция 137). */
-export const ADMISSIONS_PIPELINE_DIRECTIONS = ["CN", "MY", "EUROPE", "AE", "TR"] as const;
-export type AdmissionsPipelineDirection = (typeof ADMISSIONS_PIPELINE_DIRECTIONS)[number];
+/** Пять направлений поступления — из `study-countries.json` (как `admissions_direction` в базе, миграция 137). */
+export const ADMISSIONS_PIPELINE_DIRECTIONS: readonly StaffDirection[] = STAFF_DIRECTIONS;
+export type AdmissionsPipelineDirection = StaffDirection;
 
 /** Вкладки доски по порядку: сперва «Поступление», потом «Виза и выезд». */
 export const ADMISSIONS_PIPELINE_TABS = ["admission", "visa"] as const satisfies readonly AdmissionsPipelineTab[];
@@ -121,13 +121,14 @@ export function parseAdmissionsPipelineFile(value: unknown, key: string): Admiss
 }
 
 const DEFAULT_CONFIG = parseAdmissionsPipelineFile(fallback, "default");
-const CONFIGS: Readonly<Record<AdmissionsPipelineDirection, AdmissionsPipelineConfig>> = Object.freeze({
-  CN: parseAdmissionsPipelineFile(cn, "cn"),
-  MY: parseAdmissionsPipelineFile(my, "my"),
-  EUROPE: parseAdmissionsPipelineFile(europe, "europe"),
-  AE: parseAdmissionsPipelineFile(ae, "ae"),
-  TR: parseAdmissionsPipelineFile(tr, "tr"),
-});
+// Набор файлов — ровно направления из `study-countries.json` и общий файл: новое направление без файла (или файл
+// без направления) ломает сборку.
+const FILES: Readonly<Record<string, unknown>> = Object.freeze({ cn, my, europe, ae, tr });
+if (Object.keys(FILES).sort().join(",") !== ADMISSIONS_PIPELINE_DIRECTIONS.map((code) => code.toLowerCase()).sort().join(",")) {
+  throw new Error("admissions pipeline: the files differ from the directions of study-countries.json");
+}
+const CONFIGS = Object.freeze(Object.fromEntries(ADMISSIONS_PIPELINE_DIRECTIONS.map((direction) =>
+  [direction, parseAdmissionsPipelineFile(FILES[direction.toLowerCase()], direction.toLowerCase())]))) as Readonly<Record<AdmissionsPipelineDirection, AdmissionsPipelineConfig>>;
 
 export function isAdmissionsPipelineDirection(value: unknown): value is AdmissionsPipelineDirection {
   return typeof value === "string" && (ADMISSIONS_PIPELINE_DIRECTIONS as readonly string[]).includes(value);
@@ -207,13 +208,12 @@ export function stageTabFor(stage: AdmissionsPipelineStage, direction?: string |
 
 /**
  * Направление дела по стране дела (`target_country`, свободный текст: `CN`, «Китай», «China»): CN, MY, AE, TR —
- * свои файлы, Италия и Чехия — «Европа». Страна вне шести или пустая — null (общий файл). То же правило, что у
+ * свои файлы, Италия и Чехия — «Европа» (поле `direction` в `study-countries.json`). Страна вне шести или пустая —
+ * null (общий файл). То же правило, что у
  * фильтра «Страна» доски (`study_country_from_text`, миграции 284 и 375).
  */
 export function admissionsPipelineDirectionOfCountry(country: string | null | undefined): AdmissionsPipelineDirection | null {
-  const code = studyCountryFromText(country);
-  if (code === null) return null;
-  return isAdmissionsPipelineDirection(code) ? code : "EUROPE";
+  return studyCountryDirection(studyCountryFromText(country));
 }
 
 /**

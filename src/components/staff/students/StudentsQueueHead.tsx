@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { StudentCaseQueueCounts } from "@/lib/platform-student-case-queue-contract";
+import { STAFF_DIRECTIONS } from "@/lib/study-countries";
 import { admissionsStageFilterSteps, admissionsStageFilterWord } from "@/lib/v3/stages";
 
 import { DIRECTION_LABELS } from "../profile/admissions-view";
@@ -11,7 +12,7 @@ import { QueueToolbar } from "../queue/QueueToolbar";
 import { QueueViewTabs } from "../queue/QueueViewTabs";
 import { studentsListHref, studentsStepView, type StudentsQueueParams, type StudentsTab } from "./students-queue-view";
 
-const DIRECTION_ORDER = ["CN", "MY", "EUROPE", "AE", "TR", "unknown"] as const;
+const DIRECTION_ORDER = [...STAFF_DIRECTIONS, "unknown"] as const;
 
 export type CuratorName = Readonly<{ membershipId: string; displayName: string }>;
 

@@ -31,7 +31,7 @@ import { PROFILE_FIELDS } from "../student-profile-fields.ts";
 import { DIRECTION_LABELS } from "../../components/staff/profile/admissions-view.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
 import { casePaymentLine, type CasePaymentDetail } from "../platform-case-payment-detail.ts";
-import { studyCountryFromWebsiteValue, studyCountryName, studyCountryOptions } from "../study-countries.ts";
+import { staffDirectionNote, studyCountryFromWebsiteValue, studyCountryName, studyCountryOptions } from "../study-countries.ts";
 import { COMPANY_FACT_LIMITS } from "../ai-agents/company-facts.ts";
 
 export function studentProfileFieldState(value: string): string | null {
@@ -1756,8 +1756,8 @@ export const caseDirectionWords = {
   refresh: "Обновить",
   choose: "Выберите направление",
 } as const;
-export const caseDirectionOptionNote = (direction: string): string | null =>
-  direction === "EUROPE" ? "Италия, Чехия и другие страны Европы" : null;
+/** Пояснение направления в выборе («Италия, Чехия и другие страны Европы») — из `study-countries.json`. */
+export const caseDirectionOptionNote = (direction: string): string | null => staffDirectionNote(direction);
 export function caseDirectionOutcome(value: string): string | null {
   const labels: Record<string, string> = {
     saved: "Направление сохранено.",

@@ -4,6 +4,7 @@
  */
 import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
 import type { StudentCaseQueueCounts, StudentCaseQueueRow } from "@/lib/platform-student-case-queue-contract";
+import { STAFF_DIRECTIONS } from "@/lib/study-countries";
 import { admissionsStageFilterSteps, admissionsStageFilterWord } from "@/lib/v3/stages";
 
 import type { LinkFilterBarData, LinkFilterMenu } from "../list-next/link-filters-model";
@@ -12,7 +13,7 @@ import { curatorOptions, type CuratorName } from "../students/StudentsQueueHead"
 import { studentsRowMeta } from "../students/StudentsQueueTable";
 import { studentsListHref, studentsStepView, type StudentsQueueParams } from "../students/students-queue-view";
 
-const DIRECTION_ORDER = ["CN", "MY", "EUROPE", "AE", "TR", "unknown"] as const;
+const DIRECTION_ORDER = [...STAFF_DIRECTIONS, "unknown"] as const;
 
 /** Строка таблицы: само чтение дела и слова, по которым таблица сортирует. */
 export type NextStudentRow = Readonly<{

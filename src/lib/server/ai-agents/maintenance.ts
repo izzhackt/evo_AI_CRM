@@ -58,6 +58,8 @@ export type AiAgentsMaintenanceOptions = Readonly<{
   deploymentRunsPageLimit: number;
   deploymentRunsMaxPages: number;
   openRunsLimit: number;
+  /** Сколько от начала прохода можно начинать новые автосинхронизации. */
+  autoSyncStartWindowMs: number;
 }>;
 
 export type AiAgentsMaintenanceReport = Readonly<{
@@ -76,6 +78,7 @@ export function defaultAiAgentsMaintenanceOptions(): AiAgentsMaintenanceOptions 
     deploymentRunsPageLimit: 100,
     deploymentRunsMaxPages: 5,
     openRunsLimit: 100,
+    autoSyncStartWindowMs: 60_000,
   };
 }
 
@@ -210,7 +213,9 @@ export async function runAiAgentsMaintenance(
     }
 
     // 1а. Автосинхронизация: новые инструкции из выпуска и настройки CRM уходят в Claude без кнопки.
-    const auto = await runAiAgentsAutoSync({ client, anthropic, deps, organizationId, shouldStop });
+    // Новые синхронизации — только в первые 60 с прохода: начатая успевает закончиться до жёсткого предела процесса (200 с).
+    const autoSyncDeadline = startedAt + Math.min(options.autoSyncStartWindowMs, options.runBudgetMs);
+    const auto = await runAiAgentsAutoSync({ client, anthropic, deps, organizationId, shouldStop: () => deps.now() >= autoSyncDeadline });
     log.auto_sync = auto.status;
     if (auto.reason) log.auto_sync_reason = auto.reason;
     log.auto_sync_due = auto.due;

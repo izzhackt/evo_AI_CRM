@@ -327,7 +327,7 @@ export type AiAgentSyncLock =
  */
 export async function claimAiAgentSyncLock(
   client: ServiceClient, organizationId: string, key: AiAgentKey,
-  auto: Readonly<{ configHash: string; attemptHash: string }> | null,
+  auto: Readonly<{ configHash: string; attemptHash: string; pauseSeconds: number }> | null,
 ): Promise<AiAgentSyncLock> {
   const outcome = await callRpc(client, AI_AGENT_RUNTIME_RPC.syncClaim, {
     p_organization_id: organizationId,
@@ -335,6 +335,7 @@ export async function claimAiAgentSyncLock(
     p_ttl_seconds: AI_AGENT_SYNC_LOCK_TTL_SECONDS,
     p_config_hash: auto?.configHash ?? null,
     p_attempt_hash: auto?.attemptHash ?? null,
+    p_pause_seconds: auto?.pauseSeconds ?? null,
   });
   if (!outcome.ok) return isMissingRpc(outcome) ? { status: "unsupported" } : { status: "failed" };
   const data = isRecord(outcome.data) ? outcome.data : {};

@@ -181,7 +181,12 @@ export async function runAiAgentsAutoSync(args: Readonly<{
     }
     if (authStopped || shouldStop()) continue;
 
-    const lock = await claimAiAgentSyncLock(client, organizationId, state.key, { configHash, attemptHash });
+    // Неудача записывается уже при взятии замка (пауза по числу прежних неудач этой попытки): процесс, убитый посреди
+    // синхронизации, оставит паузу, а не повтор каждые 10 минут.
+    const prior = state.autoSync.attemptHash === attemptHash ? state.autoSync.failures : 0;
+    const lock = await claimAiAgentSyncLock(client, organizationId, state.key, {
+      configHash, attemptHash, pauseSeconds: autoSyncRetryAfterSeconds(prior + 1),
+    });
     if (lock.status === "unsupported") return summary("unavailable", "migration_missing");
     if (lock.status === "failed") {
       counts.requestFailed += 1;

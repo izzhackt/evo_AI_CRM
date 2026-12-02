@@ -15,13 +15,15 @@
 --          SHA-256 от их смеси, его считает приложение). Новая настройка или новый ключ — новая попытка без паузы.
 --   2. `platform.ai_agent_runtime_sync_states_v1(org)` — одним запросом всё, из чего считается отпечаток, и состояние
 --      синхронизации всех агентов (без статистики): прогону — решить, кого синхронизировать, хабу — значок «Не синхронизирован».
---   3. `platform.ai_agent_runtime_sync_claim_v1(org, key, ttl, config_hash, attempt_hash)` — взять замок. Ручной вызов
---      (оба хеша NULL) берёт замок у любого свободного агента. Автоматический (оба хеша заданы) под тем же FOR UPDATE ещё
+--   3. `platform.ai_agent_runtime_sync_claim_v1(org, key, ttl, config_hash, attempt_hash, pause)` — взять замок. Ручной вызов
+--      (хеши и пауза NULL) берёт замок у любого свободного агента. Автоматический (всё задано) под тем же FOR UPDATE ещё
 --      и пропускает: выключенного агента (`disabled`), уже отправленный отпечаток (`in_sync`), попытку в паузе (`backoff`).
+--      Взяв замок, автоматический вызов СРАЗУ записывает неудачу этой попытки (счётчик +1, пауза не короче замка): процесс,
+--      убитый посреди синхронизации, не успеет снять замок, но пауза уже стоит и растёт. Удача её сбросит.
 --      Ответ: `claimed` + токен и число прежних неудач этой попытки, `busy` + через сколько секунд, или `skipped` + причина.
 --   4. `platform.ai_agent_runtime_sync_release_v1(org, key, token, outcome)` — снять замок по токену (чужой токен ничего не
---      меняет). Итог автоматической попытки (`outcome`: attemptHash, ok, retryAfterSeconds) записывает паузу: удача — сброс,
---      неудача той же попытки — счётчик +1 и следующая попытка не раньше чем через `retryAfterSeconds` (график паузы — в коде).
+--      меняет). Итог автоматической попытки (`outcome`: attemptHash, ok, retryAfterSeconds): удача — сброс паузы и счётчика,
+--      неудача — пауза от момента снятия на `retryAfterSeconds` (график паузы — в коде; счётчик уже увеличен при взятии).
 --
 -- Порядок выката. Миграция идёт до приложения (ledger-then-robust): прежнее приложение новых функций не вызывает.
 -- Приложение без миграции получает PGRST202: ручная кнопка работает как раньше (замок в памяти), автосинхронизации нет.
@@ -38,7 +40,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'platform_private'
       AND c.table_name = 'ai_agents' AND c.column_name = 'sync_lock_token')
-    OR to_regprocedure('platform.ai_agent_runtime_sync_claim_v1(uuid,text,integer,text,text)') IS NOT NULL
+    OR to_regprocedure('platform.ai_agent_runtime_sync_claim_v1(uuid,text,integer,text,text,integer)') IS NOT NULL
   THEN
     RAISE EXCEPTION 'a386_already_applied' USING ERRCODE = '55000';
   END IF;
@@ -88,18 +90,18 @@ $$;
 -- Замок синхронизации агента (service_role).
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION platform.ai_agent_runtime_sync_claim_v1(p_organization_id UUID, p_key TEXT, p_ttl_seconds INTEGER,
-  p_config_hash TEXT DEFAULT NULL, p_attempt_hash TEXT DEFAULT NULL)
+  p_config_hash TEXT DEFAULT NULL, p_attempt_hash TEXT DEFAULT NULL, p_pause_seconds INTEGER DEFAULT NULL)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
-DECLARE a platform_private.ai_agents; v_now TIMESTAMPTZ := clock_timestamp(); v_token UUID; v_auto BOOLEAN;
+DECLARE a platform_private.ai_agents; v_now TIMESTAMPTZ := clock_timestamp(); v_token UUID; v_auto BOOLEAN; v_prior INTEGER;
 BEGIN
   PERFORM platform_private.require_p2g_service();
   IF p_organization_id IS NULL OR NOT platform_private.ai_agent_key_known(p_key) THEN
     RAISE EXCEPTION 'ai_agent_not_found' USING ERRCODE = 'P0002';
   END IF;
-  v_auto := p_config_hash IS NOT NULL OR p_attempt_hash IS NOT NULL;
+  v_auto := p_config_hash IS NOT NULL OR p_attempt_hash IS NOT NULL OR p_pause_seconds IS NOT NULL;
   IF p_ttl_seconds IS NULL OR p_ttl_seconds NOT BETWEEN 30 AND 3600
-    OR (v_auto AND (p_config_hash IS NULL OR p_attempt_hash IS NULL
-      OR p_config_hash !~ '^[0-9a-f]{64}$' OR p_attempt_hash !~ '^[0-9a-f]{64}$')) THEN
+    OR (v_auto AND (p_config_hash IS NULL OR p_attempt_hash IS NULL OR p_pause_seconds IS NULL
+      OR p_config_hash !~ '^[0-9a-f]{64}$' OR p_attempt_hash !~ '^[0-9a-f]{64}$' OR p_pause_seconds NOT BETWEEN 0 AND 86400)) THEN
     RAISE EXCEPTION 'ai_agent_invalid_sync' USING ERRCODE = '22023';
   END IF;
   PERFORM platform_private.ai_agents_ensure_rows(p_organization_id);
@@ -124,11 +126,20 @@ BEGIN
     END IF;
   END IF;
   v_token := gen_random_uuid();
-  UPDATE platform_private.ai_agents x SET sync_lock_token = v_token,
-    sync_lock_until = v_now + make_interval(secs => p_ttl_seconds)
-  WHERE x.id = a.id;
-  RETURN jsonb_build_object('status', 'claimed', 'claimToken', v_token,
-    'failures', CASE WHEN v_auto AND a.auto_sync_attempt_hash = p_attempt_hash THEN a.auto_sync_failures ELSE 0 END);
+  v_prior := CASE WHEN v_auto AND a.auto_sync_attempt_hash = p_attempt_hash THEN a.auto_sync_failures ELSE 0 END;
+  IF v_auto THEN
+    UPDATE platform_private.ai_agents x SET sync_lock_token = v_token,
+      sync_lock_until = v_now + make_interval(secs => p_ttl_seconds),
+      auto_sync_attempt_hash = p_attempt_hash,
+      auto_sync_failures = least(v_prior + 1, 1000000),
+      auto_sync_next_at = v_now + make_interval(secs => greatest(p_ttl_seconds, p_pause_seconds))
+    WHERE x.id = a.id;
+  ELSE
+    UPDATE platform_private.ai_agents x SET sync_lock_token = v_token,
+      sync_lock_until = v_now + make_interval(secs => p_ttl_seconds)
+    WHERE x.id = a.id;
+  END IF;
+  RETURN jsonb_build_object('status', 'claimed', 'claimToken', v_token, 'failures', v_prior);
 END
 $$;
 
@@ -141,13 +152,22 @@ BEGIN
   IF p_organization_id IS NULL OR NOT platform_private.ai_agent_key_known(p_key) THEN
     RAISE EXCEPTION 'ai_agent_not_found' USING ERRCODE = 'P0002';
   END IF;
-  IF p_claim_token IS NULL OR (p_outcome IS NOT NULL AND (jsonb_typeof(p_outcome) <> 'object'
-      OR jsonb_typeof(p_outcome -> 'attemptHash') IS DISTINCT FROM 'string' OR (p_outcome ->> 'attemptHash') !~ '^[0-9a-f]{64}$'
-      OR jsonb_typeof(p_outcome -> 'ok') IS DISTINCT FROM 'boolean'
-      OR jsonb_typeof(p_outcome -> 'retryAfterSeconds') IS DISTINCT FROM 'number'
-      OR (p_outcome ->> 'retryAfterSeconds')::NUMERIC NOT BETWEEN 0 AND 86400
-      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_outcome) k WHERE k NOT IN ('attemptHash', 'ok', 'retryAfterSeconds')))) THEN
+  -- Проверки по шагам: порядок вычисления OR в Postgres не обещан, приведение типа идёт только после проверки типа.
+  IF p_claim_token IS NULL THEN
     RAISE EXCEPTION 'ai_agent_invalid_sync' USING ERRCODE = '22023';
+  END IF;
+  IF p_outcome IS NOT NULL THEN
+    IF jsonb_typeof(p_outcome) <> 'object' THEN
+      RAISE EXCEPTION 'ai_agent_invalid_sync' USING ERRCODE = '22023';
+    END IF;
+    IF jsonb_typeof(p_outcome -> 'attemptHash') IS DISTINCT FROM 'string' OR jsonb_typeof(p_outcome -> 'ok') IS DISTINCT FROM 'boolean'
+      OR jsonb_typeof(p_outcome -> 'retryAfterSeconds') IS DISTINCT FROM 'number'
+      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_outcome) k WHERE k NOT IN ('attemptHash', 'ok', 'retryAfterSeconds')) THEN
+      RAISE EXCEPTION 'ai_agent_invalid_sync' USING ERRCODE = '22023';
+    END IF;
+    IF (p_outcome ->> 'attemptHash') !~ '^[0-9a-f]{64}$' OR (p_outcome ->> 'retryAfterSeconds')::NUMERIC NOT BETWEEN 0 AND 86400 THEN
+      RAISE EXCEPTION 'ai_agent_invalid_sync' USING ERRCODE = '22023';
+    END IF;
   END IF;
   SELECT * INTO a FROM platform_private.ai_agents x WHERE x.organization_id = p_organization_id AND x.key = p_key FOR UPDATE;
   IF NOT FOUND OR a.sync_lock_token IS DISTINCT FROM p_claim_token THEN
@@ -160,10 +180,11 @@ BEGIN
     v_hash := p_outcome ->> 'attemptHash';
     v_ok := (p_outcome ->> 'ok')::BOOLEAN;
     v_retry := round((p_outcome ->> 'retryAfterSeconds')::NUMERIC)::INTEGER;
+    -- Неудача уже посчитана при взятии замка: здесь только пауза от момента снятия (или сброс при удаче).
     UPDATE platform_private.ai_agents x SET sync_lock_token = NULL, sync_lock_until = NULL,
       auto_sync_attempt_hash = v_hash,
       auto_sync_failures = CASE WHEN v_ok THEN 0
-        WHEN x.auto_sync_attempt_hash = v_hash THEN least(x.auto_sync_failures + 1, 1000000) ELSE 1 END,
+        WHEN x.auto_sync_attempt_hash = v_hash THEN greatest(x.auto_sync_failures, 1) ELSE 1 END,
       auto_sync_next_at = CASE WHEN v_ok THEN NULL ELSE clock_timestamp() + make_interval(secs => v_retry) END
     WHERE x.id = a.id;
   END IF;
@@ -172,10 +193,10 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION platform.ai_agent_runtime_sync_states_v1(UUID) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION platform.ai_agent_runtime_sync_claim_v1(UUID, TEXT, INTEGER, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION platform.ai_agent_runtime_sync_claim_v1(UUID, TEXT, INTEGER, TEXT, TEXT, INTEGER) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION platform.ai_agent_runtime_sync_release_v1(UUID, TEXT, UUID, JSONB) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION platform.ai_agent_runtime_sync_states_v1(UUID) TO service_role;
-GRANT EXECUTE ON FUNCTION platform.ai_agent_runtime_sync_claim_v1(UUID, TEXT, INTEGER, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION platform.ai_agent_runtime_sync_claim_v1(UUID, TEXT, INTEGER, TEXT, TEXT, INTEGER) TO service_role;
 GRANT EXECUTE ON FUNCTION platform.ai_agent_runtime_sync_release_v1(UUID, TEXT, UUID, JSONB) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

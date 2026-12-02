@@ -47,10 +47,12 @@ $$;
 CREATE FUNCTION pg_temp.a386_svc(p_sql TEXT) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT pg_temp.a386_call('service_role', '{"role":"service_role"}', p_sql)
 $$;
+-- An auto claim (both hashes given) passes the pause of this failure: 1800 s unless said otherwise.
 CREATE FUNCTION pg_temp.a386_claim(p_key TEXT, p_ttl INTEGER DEFAULT 600, p_config TEXT DEFAULT NULL, p_attempt TEXT DEFAULT NULL,
-  p_org INTEGER DEFAULT 1) RETURNS JSONB LANGUAGE SQL AS $$
-  SELECT pg_temp.a386_svc(format('SELECT platform.ai_agent_runtime_sync_claim_v1(%L, %L, %s, %L, %L)',
-    pg_temp.a386_id(p_org), p_key, COALESCE(p_ttl::TEXT, 'NULL'), p_config, p_attempt))
+  p_org INTEGER DEFAULT 1, p_pause INTEGER DEFAULT NULL) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.a386_svc(format('SELECT platform.ai_agent_runtime_sync_claim_v1(%L, %L, %s, %L, %L, %s)',
+    pg_temp.a386_id(p_org), p_key, COALESCE(p_ttl::TEXT, 'NULL'), p_config, p_attempt,
+    COALESCE(COALESCE(p_pause, CASE WHEN p_config IS NOT NULL OR p_attempt IS NOT NULL THEN 1800 END)::TEXT, 'NULL')))
 $$;
 CREATE FUNCTION pg_temp.a386_release(p_key TEXT, p_token TEXT, p_outcome JSONB DEFAULT NULL, p_org INTEGER DEFAULT 1)
 RETURNS JSONB LANGUAGE SQL AS $$
@@ -139,6 +141,12 @@ SELECT pg_temp.a386_assert(
   AND pg_temp.a386_claim('curator-my', 600) ->> 'status' = 'claimed',
   'auto: a disabled agent and an already sent hash are skipped without a lock; the manual claim still takes a disabled agent');
 SELECT pg_temp.a386_claim('curator-tr', 600, repeat('d', 64), repeat('e', 64)) AS a386_a1 \gset
+-- Taking the auto lock already records the failure of this attempt with the pause (a killed process leaves it in place).
+SELECT pg_temp.a386_assert((:'a386_a1'::JSONB) ->> 'status' = 'claimed' AND ((:'a386_a1'::JSONB) ->> 'failures')::INTEGER = 0
+  AND (pg_temp.a386_row('curator-tr')).auto_sync_failures = 1
+  AND (pg_temp.a386_row('curator-tr')).auto_sync_attempt_hash = repeat('e', 64)
+  AND (pg_temp.a386_row('curator-tr')).auto_sync_next_at BETWEEN clock_timestamp() + INTERVAL '29 minutes 50 seconds' AND clock_timestamp() + INTERVAL '30 minutes 5 seconds',
+  'the auto claim records the failure in advance, the pause not shorter than the given one');
 SELECT pg_temp.a386_assert((:'a386_a1'::JSONB) ->> 'status' = 'claimed'
   AND pg_temp.a386_release('curator-tr', (:'a386_a1'::JSONB) ->> 'claimToken',
     jsonb_build_object('attemptHash', repeat('e', 64), 'ok', FALSE, 'retryAfterSeconds', 600)) = '{"released":true}'::JSONB
@@ -146,7 +154,7 @@ SELECT pg_temp.a386_assert((:'a386_a1'::JSONB) ->> 'status' = 'claimed'
   AND (pg_temp.a386_row('curator-tr')).auto_sync_attempt_hash = repeat('e', 64)
   AND (pg_temp.a386_row('curator-tr')).auto_sync_next_at BETWEEN clock_timestamp() + INTERVAL '9 minutes 50 seconds' AND clock_timestamp() + INTERVAL '10 minutes 5 seconds'
   AND (pg_temp.a386_row('curator-tr')).sync_lock_token IS NULL,
-  'a failed auto attempt: one failure, a ten-minute pause, the lock released');
+  'a failed auto attempt: still one failure, the pause now ten minutes from the release, the lock released');
 SELECT pg_temp.a386_assert(
   pg_temp.a386_claim('curator-tr', 600, repeat('d', 64), repeat('e', 64)) ->> 'reason' = 'backoff'
   AND (pg_temp.a386_claim('curator-tr', 600, repeat('d', 64), repeat('e', 64)) ->> 'retryAfterSeconds')::INTEGER BETWEEN 590 AND 600,
@@ -159,7 +167,7 @@ SELECT pg_temp.a386_assert(((:'a386_a2'::JSONB) ->> 'failures')::INTEGER = 1
   AND pg_temp.a386_release('curator-tr', (:'a386_a2'::JSONB) ->> 'claimToken',
     jsonb_build_object('attemptHash', repeat('e', 64), 'ok', FALSE, 'retryAfterSeconds', 1800)) ->> 'released' = 'true'
   AND (pg_temp.a386_row('curator-tr')).auto_sync_failures = 2,
-  'the same attempt fails again: failures 2');
+  'the same attempt fails again: the claim counted the second failure, the release keeps it');
 -- A new attempt (new config or new key) is not paused, starts at failure one; the manual claim ignores the pause.
 SELECT pg_temp.a386_claim('curator-tr', 600, repeat('d', 64), repeat('f', 64)) AS a386_a3 \gset
 SELECT pg_temp.a386_assert(((:'a386_a3'::JSONB) ->> 'failures')::INTEGER = 0
@@ -191,6 +199,8 @@ SELECT pg_temp.a386_assert(
   AND pg_temp.a386_claim('sales', 600, repeat('a', 64), NULL) ->> 'error' = '22023'
   AND pg_temp.a386_claim('sales', 600, 'nothex', repeat('b', 64)) ->> 'error' = '22023'
   AND pg_temp.a386_claim('nobody') ->> 'error' = 'P0002'
+  AND pg_temp.a386_claim('sales', 600, repeat('a', 64), repeat('b', 64), 1, 999999) ->> 'error' = '22023'
+  AND pg_temp.a386_svc(format('SELECT platform.ai_agent_runtime_sync_claim_v1(%L, ''sales'', 600, NULL, NULL, 60)', pg_temp.a386_id(1))) ->> 'error' = '22023'
   AND pg_temp.a386_release('sales', pg_temp.a386_id(5)::TEXT, '{"attemptHash":"x","ok":true,"retryAfterSeconds":0}'::JSONB) ->> 'error' = '22023'
   AND pg_temp.a386_release('sales', pg_temp.a386_id(5)::TEXT, jsonb_build_object('attemptHash', repeat('a', 64), 'ok', TRUE, 'retryAfterSeconds', 0, 'extra', 1)) ->> 'error' = '22023'
   AND pg_temp.a386_release('sales', pg_temp.a386_id(5)::TEXT, jsonb_build_object('attemptHash', repeat('a', 64), 'ok', FALSE, 'retryAfterSeconds', 99999)) ->> 'error' = '22023',

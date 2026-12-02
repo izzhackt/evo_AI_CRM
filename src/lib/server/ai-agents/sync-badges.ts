@@ -34,6 +34,11 @@ export async function readAiAgentSyncBadges(
         badges[state.key] = { reason: aiAgentSyncErrorReason(state.syncError) };
         continue;
       }
+      // Синхронизация оборвалась (pending без замка — процесс убит): изменения не отправлены.
+      if (state.syncStatus === "pending" && !state.locked) {
+        badges[state.key] = { reason: null };
+        continue;
+      }
       // Как на странице агента: сравниваем только с отпечатком удачной синхронизации; не посчитать — не гадаем.
       const current = state.syncStatus === "ok" && state.configHash ? currentAiAgentConfigHash(state, mcpUrl) : null;
       if (current && current !== state.configHash) badges[state.key] = { reason: null };

@@ -74,7 +74,7 @@ function fakeDb(rows, clock, { withMigration = true } = {}) {
         locked: r.lockUntil !== null && r.lockUntil > clock.now,
         autoSync: { attemptHash: r.attemptHash, failures: r.failures, nextAt: iso(r.nextAt) },
       })) } }),
-      ai_agent_runtime_sync_claim_v1: ({ p_key, p_ttl_seconds, p_config_hash, p_attempt_hash }) => {
+      ai_agent_runtime_sync_claim_v1: ({ p_key, p_ttl_seconds, p_config_hash, p_attempt_hash, p_pause_seconds }) => {
         const r = table.get(p_key);
         const auto = p_config_hash !== null || p_attempt_hash !== null;
         if (r.lockUntil !== null && r.lockUntil > clock.now) return { data: { status: "busy", retryAfterSeconds: Math.ceil((r.lockUntil - clock.now) / 1000) } };
@@ -86,9 +86,16 @@ function fakeDb(rows, clock, { withMigration = true } = {}) {
           }
         }
         tokens += 1;
+        const prior = auto && r.attemptHash === p_attempt_hash ? r.failures : 0;
         r.lockToken = `tok-${tokens}`;
         r.lockUntil = clock.now + p_ttl_seconds * 1000;
-        return { data: { status: "claimed", claimToken: r.lockToken, failures: auto && r.attemptHash === p_attempt_hash ? r.failures : 0 } };
+        if (auto) {
+          // Как миграция: неудача записана заранее, пауза не короче замка.
+          r.attemptHash = p_attempt_hash;
+          r.failures = prior + 1;
+          r.nextAt = clock.now + Math.max(p_ttl_seconds, p_pause_seconds) * 1000;
+        }
+        return { data: { status: "claimed", claimToken: r.lockToken, failures: prior } };
       },
       ai_agent_runtime_sync_release_v1: ({ p_key, p_claim_token, p_outcome }) => {
         const r = table.get(p_key);
@@ -96,7 +103,7 @@ function fakeDb(rows, clock, { withMigration = true } = {}) {
         r.lockToken = null;
         r.lockUntil = null;
         if (p_outcome) {
-          r.failures = p_outcome.ok ? 0 : r.attemptHash === p_outcome.attemptHash ? r.failures + 1 : 1;
+          r.failures = p_outcome.ok ? 0 : r.attemptHash === p_outcome.attemptHash ? Math.max(r.failures, 1) : 1;
           r.attemptHash = p_outcome.attemptHash;
           r.nextAt = p_outcome.ok ? null : clock.now + p_outcome.retryAfterSeconds * 1000;
         }
@@ -210,6 +217,29 @@ test("401: одна попытка, остальные агенты в этом 
   assert.ok(w.claudeCalls() <= 24, `за сутки всего не больше 24 запросов к Claude на троих (было ${w.claudeCalls()})`);
   assert.deepEqual([1, 2, 3, 4, 5, 9].map(autoSyncRetryAfterSeconds), [600, 1800, 3600, 10800, 21600, 21600]);
   assert.ok(w.db.table.get("sales").failures >= 5, "неудачи считаются подряд для одной и той же попытки");
+});
+
+test("процесс убит посреди синхронизации (замок не снят): пауза уже стоит и растёт, а не повтор каждые 10 минут; значок «не отправлено»", async () => {
+  const w = world({ rows: [row("sales")] });
+  // Claude «висит»: синхронизация начинается, процесс убивают до снятия замка — эмулируем, бросив управление посреди вызова.
+  let hang;
+  w.setClaude({ fetch: () => new Promise((resolve) => { hang = resolve; }), calls: [], callsFor: () => [] });
+  void w.pass();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(hang, "синхронизация дошла до Claude");
+  const sales = w.db.table.get("sales");
+  assert.deepEqual([sales.syncStatus, sales.failures, sales.nextAt - w.clock.now], ["pending", 1, 10 * MIN], "неудача записана при взятии замка");
+  // Процесс умер: замок истёк через 10 минут, но пауза для той же попытки — до +10 минут, а потом растёт.
+  w.setClaude(claudeApi({ reject: true }));
+  w.clock.now += 5 * MIN;
+  const early = await w.pass();
+  assert.deepEqual([early.backoff, early.failed, w.claudeCalls()], [1, 0, 0], "через 5 минут — пауза, Claude не трогаем");
+  assert.deepEqual(await readAiAgentSyncBadges(ORG, ["sales"], w.deps), {}, "пока замок держится, синхронизация считается идущей");
+  w.clock.now += 6 * MIN;
+  assert.deepEqual(await readAiAgentSyncBadges(ORG, ["sales"], w.deps), { sales: { reason: null } }, "оборванная синхронизация — «не отправлено»");
+  const retry = await w.pass();
+  assert.equal(retry.failed, 1);
+  assert.deepEqual([sales.failures, sales.nextAt - w.clock.now], [2, 30 * MIN], "вторая неудача той же попытки — пауза 30 минут");
 });
 
 test("новый ключ Claude — новая попытка сразу, без ожидания паузы; удача сбрасывает паузу", async () => {

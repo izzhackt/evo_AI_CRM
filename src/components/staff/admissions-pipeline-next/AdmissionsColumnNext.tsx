@@ -7,7 +7,6 @@ import { BoardColumnCard } from "@/components/staff/board-next/BoardColumnCard";
 import { BOARD_EMPTY } from "@/components/staff/board/Board";
 import { cn } from "@/lib/utils";
 import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
 
 const COLUMN_STEP = 20;
 
@@ -15,8 +14,11 @@ const COLUMN_STEP = 20;
  * Колонка этапа: карточка набора (`BoardColumnCard`), в которую можно бросить дело (`useDroppable`). На телефоне виден один этап, названный выбором
  * «Этап» над списком, — заголовок колонки там повторял бы его и скрыт.
  */
-export function AdmissionsColumnNext({ stage, rows, tab, showCurator, visibleNarrow, returnTo, onMove }: Readonly<{
+export function AdmissionsColumnNext({ stage, title, direction, rows, tab, showCurator, visibleNarrow, returnTo, onMove }: Readonly<{
   stage: AdmissionsPipelineStage;
+  /** Слово колонки из файла направления доски (`stageLabel`). */
+  title: string;
+  direction: string | null;
   rows: readonly AdmissionsPipelineRow[];
   tab: AdmissionsPipelineTab;
   showCurator: boolean;
@@ -24,7 +26,6 @@ export function AdmissionsColumnNext({ stage, rows, tab, showCurator, visibleNar
   returnTo: string;
   onMove: (studentCaseId: string, target: MoveTarget) => void;
 }>) {
-  const title = admissionsPipelineStage(stage) ?? stage;
   const { setNodeRef, isOver } = useDroppable({ id: stage, data: { title } });
   // 26.11.2026: длинная колонка («Документы» — 66 дел) показывает первые 20, «Показать ещё» прибавляет по 20 и ставит фокус на первое
   // новое дело; хвост в пару дел показывается сразу. Перетащить можно и в свёрнутую колонку — бросают на колонку, а не на место в ней.
@@ -43,7 +44,7 @@ export function AdmissionsColumnNext({ stage, rows, tab, showCurator, visibleNar
         <ul ref={listRef} className="flex flex-col gap-1.5">
           {rows.slice(0, limit).map((row) => (
             <li key={row.studentCaseId}>
-              <AdmissionsCardNext row={row} tab={tab} showCurator={showCurator} returnTo={returnTo} onMove={(target) => onMove(row.studentCaseId, target)} />
+              <AdmissionsCardNext row={row} tab={tab} direction={direction} showCurator={showCurator} returnTo={returnTo} onMove={(target) => onMove(row.studentCaseId, target)} />
             </li>
           ))}
           {rows.length === 0 ? <li className="t-meta px-1.5 py-1 text-fg-3">{BOARD_EMPTY.cases}</li> : null}

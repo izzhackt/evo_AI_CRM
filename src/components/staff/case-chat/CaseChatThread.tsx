@@ -23,7 +23,8 @@ import {
   type CaseChatPage, type CaseChatPendingAttachment, type CaseChatQueue, type CaseChatThreadRow, type CaseChatThreadsList,
 } from "@/lib/platform-case-chat-contract";
 import { stagePhase } from "@/lib/v3/stages";
-import { admissionsPipelineStage, caseChatAwaitChoice, caseChatAwaitState, caseDocumentsWords } from "@/lib/v3/wording";
+import { stageLabel } from "@/lib/admissions-pipeline-steps";
+import { caseChatAwaitChoice, caseChatAwaitState, caseDocumentsWords } from "@/lib/v3/wording";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "@/lib/platform-organization-time";
 import type { SupabasePublicConfig } from "@/lib/supabase/config";
 import { isStaleDeployment, noteStaleDeployment } from "@/lib/stale-deployment";
@@ -97,6 +98,8 @@ export type CaseChatSnippets =
 export type CaseChatCaseFacts = Readonly<{
   direction: string | null;
   stage: AdmissionsPipelineStage | null;
+  /** Направление доски дела (`admissionsCaseDirection`): слово этапа — с неё. */
+  pipelineDirection?: string | null;
 }>;
 
 /**
@@ -430,7 +433,7 @@ function ThreadHeader({
   awaitState: CaseChatAwaitState | null;
   onSetAwait: (state: CaseChatAwaitState) => void; awaitPending: boolean;
 }>) {
-  const stage = facts?.stage ? admissionsPipelineStage(facts.stage) : null;
+  const stage = facts?.stage ? stageLabel(facts.stage, facts.pipelineDirection) : null;
   const direction = facts?.direction ?? null;
   return (
     <div className="flex flex-col gap-1.5 border-b border-border px-3 py-2 @2xl:gap-2 @2xl:p-3" data-testid="case-chat-thread-header">
@@ -448,7 +451,7 @@ function ThreadHeader({
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 t-body-compact text-fg-2" data-testid="case-chat-case-facts">
                 {direction ? <span>{direction}</span> : null}
                 {direction && stage ? <span aria-hidden="true" className="text-fg-3">·</span> : null}
-                {stage ? <StageChip label={stage} phase={stagePhase("admissions", facts?.stage)} /> : null}
+                {stage ? <StageChip label={stage} phase={stagePhase("admissions", facts?.stage, facts?.pipelineDirection)} /> : null}
               </p>
             ) : null}
           </div>

@@ -75,11 +75,13 @@ test("the card menu offers «Переместить в…» and «Убрать �
   assert.match(board, /testId="v3-admissions-pipeline-move"/u);
   assert.match(board, /data-testid="v3-admissions-pipeline-board"/u);
   assert.match(board, /data-testid="v3-admissions-pipeline-card"/u);
-  assert.match(board, /ADMISSIONS_PIPELINE_TAB_STAGES\[tabKey\]\.filter\(\(stage\) => stage !== row\.pipelineStage\)/u);
+  // Шаги вкладки — с доски направления (фильтр «Страна»), без колонки карточки и без шагов, которых нет на доске самого дела.
+  assert.match(board, /pipelineTabSteps\(direction, tabKey\)\.filter\(\(step\) => step\.key !== column && isStageOnBoard\(step\.key, caseDirection\)\)/u);
   assert.match(board, /tabTargets\(tab\)\.map/u, "this tab's stages first");
   assert.match(board, /\{admissionsPipelineTab\(otherTab\)\}\s*<Icon name="chevron-down"/u, "the other tab folds behind its own name");
   assert.doesNotMatch(board, /Другой раздел/u, "no vague «other section» label");
-  assert.match(board, /tabTargets\(otherTab\)\.map/u, "the other tab's stages behind its name");
+  assert.match(board, /const otherTargets = tabTargets\(otherTab\);/u);
+  assert.match(board, /otherTargets\.map/u, "the other tab's stages behind its name");
   // «Открыть дело» is the card's name link: the menu does not repeat it.
   assert.doesNotMatch(board.match(/function (?:CardMenu|AdmissionsCardMenu)[\s\S]*?\n\}\n/u)?.[0] ?? "", /Открыть дело/u);
 });

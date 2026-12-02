@@ -9,6 +9,7 @@
  * повторно проверяет полученное `parseAdmissionsDirectPayload`: браузеру не
  * доверяем, решает всё равно база.
  */
+import { admissionsPipelineDirectionOfCountry, entryStage, isStageOnBoard } from "./admissions-pipeline-steps.ts";
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "./platform-admissions-pipeline-contract.ts";
 import {
   PLATFORM_APPLICATION_COUNTRIES,
@@ -349,7 +350,10 @@ export function buildAdmissionsDirectPayload(draft: AdmissionsDirectDraft, today
 
   const curator = draft.curator.trim();
   if (curator && !UUID_PATTERN.test(curator)) errors.curator = "Выберите куратора из списка.";
-  if (!isStage(draft.stage)) errors.stage = "Выберите этап.";
+  // Этап — шаг доски направления страны дела (файлы `src/content/pipelines/admissions`, уровень 1).
+  if (!isStage(draft.stage) || (isCountry(country) && !isStageOnBoard(draft.stage, admissionsPipelineDirectionOfCountry(country)))) {
+    errors.stage = "Выберите этап.";
+  }
 
   const costMinor = amountToMinor(draft.costAmount);
   if (costMinor === null) errors.costAmount = AMOUNT_ERROR;
@@ -465,7 +469,8 @@ export function parseAdmissionsDirectPayload(input: unknown): AdmissionsDirectPa
     || !optionalChoice(education.english, ADMISSIONS_DIRECT_ENGLISH)
     || !optionalChoice(education.chinese, ADMISSIONS_DIRECT_CHINESE))) return null;
   if (!(curatorMembershipId === null || (typeof curatorMembershipId === "string" && UUID_PATTERN.test(curatorMembershipId)))) return null;
-  if (typeof pipelineStage !== "string" || !isStage(pipelineStage)) return null;
+  if (typeof pipelineStage !== "string" || !isStage(pipelineStage)
+    || !isStageOnBoard(pipelineStage, admissionsPipelineDirectionOfCountry(route.country))) return null;
   if (money !== undefined) {
     if (!isRecord(money) || !exactKeys(money, ["cost", "signedOn", "payments"])) return null;
     const { cost, signedOn, payments } = money;
@@ -534,4 +539,14 @@ export function admissionsDirectMessage(result: AdmissionsDirectResult): string 
     case "request_conflict": return "Этот запрос уже использован с другими данными. Обновите страницу и заполните форму снова.";
     case "unavailable": return "Сохранение не подтверждено. Данные остались в форме; безопасно повторите.";
   }
+}
+
+/**
+ * Этап черновика после выбора страны: этап не трогали руками (он входной у прежней страны) или его нет на доске новой
+ * страны — входной шаг новой (Китай — «Сбор документов»); иначе выбранный этап остаётся.
+ */
+export function admissionsDirectStageForCountry(previousCountry: string, stage: string, nextCountry: string): string {
+  const previousEntry = entryStage(admissionsPipelineDirectionOfCountry(previousCountry));
+  const next = admissionsPipelineDirectionOfCountry(nextCountry);
+  return stage === previousEntry || !isStageOnBoard(stage, next) ? entryStage(next) : stage;
 }

@@ -1,0 +1,234 @@
+// Шаги «Воронки поступления» по направлениям (уровень 1, решение владельца 03.12.2026): файлы
+// src/content/pipelines/admissions/*.json, строгий разбор, ближайшая колонка, направление дела по стране,
+// правило перемещения и защита от расхождения девяти ключей с базой. Базы здесь нет: миграции читаются как текст.
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+
+import {
+  ADMISSIONS_PIPELINE_DIRECTIONS,
+  ADMISSIONS_PIPELINE_FILE_KEYS,
+  admissionsCaseDirection,
+  admissionsPipelineDirectionOfCountry,
+  columnFor,
+  columnForSteps,
+  entryStage,
+  isStageOnBoard,
+  parseAdmissionsPipelineFile,
+  pipelineStepsFor,
+  pipelineTabSteps,
+  stageLabel,
+  stageTabFor,
+} from "../src/lib/admissions-pipeline-steps.ts";
+import {
+  EMPTY_ADMISSIONS_DIRECT_DRAFT,
+  admissionsDirectStageForCountry,
+  buildAdmissionsDirectPayload,
+  parseAdmissionsDirectPayload,
+} from "../src/lib/admissions-direct-student-contract.ts";
+import { ADMISSIONS_PIPELINE_STAGES } from "../src/lib/platform-admissions-pipeline-contract.ts";
+import { studyCountryFromText } from "../src/lib/study-countries.ts";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const json = (key) => JSON.parse(read(`src/content/pipelines/admissions/${key}.json`));
+
+const NINE = [
+  ["new", "Новые", "admission"],
+  ["shortlist", "Подбор вузов", "admission"],
+  ["documents", "Документы", "admission"],
+  ["ready_to_submit", "Готовы к подаче", "admission"],
+  ["awaiting_decision", "Ожидаем решения", "admission"],
+  ["confirmed", "Поступление подтверждено", "visa"],
+  ["visa", "Оформление визы", "visa"],
+  ["predeparture", "Подготовка к выезду", "visa"],
+  ["arrived", "Прибыл", "visa"],
+].map(([key, label, tab]) => ({ key, label, tab }));
+
+const CHINA = [
+  ["documents", "Сбор документов", "admission"],
+  ["ready_to_submit", "Подача", "admission"],
+  ["awaiting_decision", "Ожидание", "admission"],
+  ["confirmed", "Приглашение", "visa"],
+  ["visa", "Виза", "visa"],
+  ["predeparture", "Билеты & выезд", "visa"],
+].map(([key, label, tab]) => ({ key, label, tab }));
+
+test("files: one per direction plus default, nothing else in the folder", () => {
+  const files = readdirSync(new URL("../src/content/pipelines/admissions/", import.meta.url)).sort();
+  assert.deepEqual(files, [...ADMISSIONS_PIPELINE_FILE_KEYS.map((key) => `${key}.json`), "SCHEMA.md"].sort());
+  assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], ["CN", "MY", "EUROPE", "AE", "TR"]);
+});
+
+test("China has six steps; every other direction and «Все страны» keep today's nine steps, words and tabs", () => {
+  assert.deepEqual(pipelineStepsFor("CN").map((step) => ({ ...step })), CHINA);
+  assert.equal(entryStage("CN"), "documents");
+  assert.deepEqual(pipelineTabSteps("CN", "admission").map((step) => step.key), ["documents", "ready_to_submit", "awaiting_decision"]);
+  assert.deepEqual(pipelineTabSteps("CN", "visa").map((step) => step.key), ["confirmed", "visa", "predeparture"]);
+  for (const direction of ["MY", "EUROPE", "AE", "TR", null, undefined, "unknown"]) {
+    assert.deepEqual(pipelineStepsFor(direction).map((step) => ({ ...step })), NINE, String(direction));
+    assert.equal(entryStage(direction), "new", String(direction));
+  }
+});
+
+test("a label is one line in its file", () => {
+  // «Изменение подписи — правка одной строки»: каждый label стоит на своей строке JSON.
+  for (const key of ADMISSIONS_PIPELINE_FILE_KEYS) {
+    const lines = read(`src/content/pipelines/admissions/${key}.json`).split("\n");
+    for (const step of json(key).steps) {
+      assert.equal(lines.filter((line) => line.trim() === `"label": ${JSON.stringify(step.label)},`).length, 1, `${key}: ${step.label}`);
+    }
+  }
+});
+
+test("the strict parser refuses every bad file shape (a bad file breaks the build and this test)", () => {
+  const good = json("cn");
+  const bad = (mutate, key = "cn") => {
+    const copy = structuredClone(key === "cn" ? good : json(key));
+    mutate(copy);
+    return () => parseAdmissionsPipelineFile(copy, key);
+  };
+  assert.doesNotThrow(() => parseAdmissionsPipelineFile(good, "cn"));
+  assert.throws(() => parseAdmissionsPipelineFile(good, "it"), /unknown file key/u);
+  assert.throws(() => parseAdmissionsPipelineFile(good, "my"), /\$\.direction: not MY/u);
+  assert.throws(bad((file) => { file.extra = 1; }), /unknown key extra/u);
+  assert.throws(bad((file) => { delete file.entryStage; }), /missing entryStage/u);
+  assert.throws(bad((file) => { file.schemaVersion = 2; }), /schemaVersion: not 1/u);
+  assert.throws(bad((file) => { file.steps = []; }), /not a non-empty array/u);
+  assert.throws(bad((file) => { file.steps[0].key = "intake"; }), /\.key: not one of/u);
+  assert.throws(bad((file) => { file.steps[1].key = "documents"; }), /duplicate step/u);
+  assert.throws(bad((file) => { file.steps.reverse(); }), /out of the order|admission step after a visa step/u);
+  assert.throws(bad((file) => { [file.steps[0], file.steps[1]] = [file.steps[1], file.steps[0]]; }), /out of the order/u);
+  assert.throws(bad((file) => { file.steps[3].tab = "admission"; file.steps[2].tab = "visa"; }), /admission step after a visa step/u);
+  assert.throws(bad((file) => { for (const step of file.steps) step.tab = "admission"; }), /no step on tab visa/u);
+  assert.throws(bad((file) => { file.steps[0].tab = "other"; }), /\.tab: not one of/u);
+  assert.throws(bad((file) => { file.steps[0].label = ""; }), /\.label: empty/u);
+  assert.throws(bad((file) => { file.steps[0].label = " Подача"; }), /\.label: empty/u);
+  assert.throws(bad((file) => { file.steps[0].label = "x".repeat(41); }), /longer than 40/u);
+  assert.throws(bad((file) => { file.steps[1].label = file.steps[0].label; }), /duplicate label/u);
+  assert.throws(bad((file) => { file.steps[0].note = "?"; }), /unknown key note/u);
+  assert.throws(bad((file) => { file.entryStage = "new"; }), /entryStage: not a step of this board/u);
+  assert.throws(bad((file) => { file.steps.pop(); }, "default"), /default needs all nine steps/u);
+});
+
+test("nearest column: a case in a step its board lacks is shown, never dropped", () => {
+  // Китай: `new` и `shortlist` — «Сбор документов», `arrived` — «Билеты & выезд».
+  assert.equal(columnFor("new", "CN"), "documents");
+  assert.equal(columnFor("shortlist", "CN"), "documents");
+  assert.equal(columnFor("arrived", "CN"), "predeparture");
+  assert.equal(stageLabel("new", "CN"), "Сбор документов");
+  assert.equal(stageLabel("arrived", "CN"), "Билеты & выезд");
+  assert.equal(stageTabFor("new", "CN"), "admission");
+  assert.equal(stageTabFor("arrived", "CN"), "visa");
+  for (const stage of ADMISSIONS_PIPELINE_STAGES) {
+    assert.ok(isStageOnBoard(columnFor(stage, "CN"), "CN"), stage);
+    assert.equal(columnFor(stage, null), stage, "«Все страны» shows every step in its own column");
+    assert.equal(columnFor(stage, "MY"), stage);
+  }
+  // Равное расстояние — более ранний шаг: карточка не забегает вперёд.
+  const steps = [{ key: "new", label: "A", tab: "admission" }, { key: "documents", label: "B", tab: "admission" }, { key: "visa", label: "C", tab: "visa" }];
+  assert.equal(columnForSteps(steps, "shortlist"), "new");
+  assert.equal(columnForSteps(steps, "awaiting_decision"), "documents");
+  assert.equal(columnForSteps(steps, "confirmed"), "visa");
+  // Сырой ключ не становится словом.
+  assert.equal(stageLabel("intake", "CN"), null);
+  assert.equal(stageLabel(null), null);
+});
+
+test("move rule: a step off the case's board is refused", () => {
+  assert.equal(isStageOnBoard("new", "CN"), false);
+  assert.equal(isStageOnBoard("shortlist", "CN"), false);
+  assert.equal(isStageOnBoard("arrived", "CN"), false);
+  assert.equal(isStageOnBoard("documents", "CN"), true);
+  assert.equal(isStageOnBoard("new", "MY"), true);
+  assert.equal(isStageOnBoard("new", null), true);
+  assert.equal(isStageOnBoard("intake", null), false);
+  // Серверное действие: шаг проверяется по стране дела из его чтения; «Отменить» и «Вернуть в воронку» (с версией)
+  // возвращают дело туда, где оно было, и не проверяются.
+  const action = read("src/lib/platform-admissions-pipeline-actions.ts");
+  assert.match(action, /if \(!input\.remove && input\.expectedVersion === undefined\) \{/u);
+  assert.match(action, /const view = await getPlatformStudentCaseView\(actor, input\.studentCaseId\);/u);
+  assert.match(action, /if \(!isStageOnBoard\(input\.stage, admissionsPipelineDirectionOfCountry\(country\)\)\) \{\s*return \{ \.\.\.fallback, status: "not_on_board" \};/u);
+  assert.ok(action.indexOf('status: "not_on_board"') < action.indexOf("await moveCasePipeline("), "refused before the database is asked");
+  // Доска отказывает ещё до запроса, а меню не предлагает такие шаги.
+  const engine = read("src/components/staff/admissions-board/useAdmissionsBoard.ts");
+  assert.match(engine, /if \(!target\.remove && !isStageOnBoard\(target\.stage, admissionsPipelineDirectionOfCountry\(previousRow\.targetCountry\)\)\) \{/u);
+  assert.match(engine, /if \(!target\.remove && target\.stage === columnFor\(previousStage, direction\)\) return;/u);
+});
+
+test("the board places every card by columnFor and takes its steps from the «Страна» filter", () => {
+  const engine = read("src/components/staff/admissions-board/useAdmissionsBoard.ts");
+  const board = read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx");
+  const page = read("src/app/(staff)/admissions-pipeline/page.tsx");
+  assert.match(engine, /const direction = admissionsPipelineDirectionOfCountry\(query\.country\);/u);
+  assert.match(engine, /const tabStages = pipelineTabSteps\(direction, tab\)\.map\(\(step\) => step\.key\);/u);
+  assert.match(board, /rows=\{board\.cards\.filter\(\(row\) => board\.columnOf\(row\) === stage\)\}/u);
+  assert.doesNotMatch(board, /row\.pipelineStage === stage/u, "no card is filtered by its raw step");
+  assert.match(page, /stageTabFor\(row\.pipelineStage, direction\) === tabKey/u);
+  // Фильтр «Страна» (решение владельца 03.12.2026: отдельного переключателя нет) уже передаётся в чтение доски.
+  assert.match(page, /readAdmissionsPipelineBoard\(actor, \{\s*country: query\.country,/u);
+});
+
+test("direction of a case: the «Страна» rule of the board (study_country_from_text, 284) in TypeScript", () => {
+  assert.equal(admissionsPipelineDirectionOfCountry("CN"), "CN");
+  assert.equal(admissionsPipelineDirectionOfCountry(" Китай "), "CN");
+  assert.equal(admissionsPipelineDirectionOfCountry("China"), "CN");
+  assert.equal(admissionsPipelineDirectionOfCountry("United Arab Emirates"), "AE");
+  assert.equal(admissionsPipelineDirectionOfCountry("IT"), "EUROPE");
+  assert.equal(admissionsPipelineDirectionOfCountry("Czech Republic"), "EUROPE");
+  assert.equal(admissionsPipelineDirectionOfCountry("Germany"), null);
+  assert.equal(admissionsPipelineDirectionOfCountry(null), null);
+  assert.equal(admissionsCaseDirection(null, "CN"), "CN", "no country: the case's own direction");
+  assert.equal(admissionsCaseDirection("Malaysia", "CN"), "MY", "the country decides, as on the board");
+  assert.equal(admissionsCaseDirection(null, "unknown"), null);
+  // Зеркало SQL: каждое написание из функции 284 даёт тот же код, коды стран — сами себя.
+  const sql = read("supabase/migrations/284_platform_student_country_choice.sql");
+  const body = sql.match(/CREATE FUNCTION platform_private\.study_country_from_text[\s\S]*?\$\$;/u)?.[0] ?? "";
+  const pairs = [...body.matchAll(/WHEN '([^']+)' THEN '([A-Z]{2})'/gu)].map(([, text, code]) => [text, code]);
+  assert.ok(pairs.length >= 20, `spellings: ${pairs.length}`);
+  for (const [text, code] of pairs) {
+    assert.equal(studyCountryFromText(text), code, text);
+    assert.equal(studyCountryFromText(text.toUpperCase()), code, `${text} in capitals`);
+  }
+  const codes = read("supabase/migrations/282_platform_single_country_list.sql").match(/ARRAY\[([^\]]+)\]::TEXT\[\]/u)?.[1] ?? "";
+  for (const code of codes.match(/[A-Z]{2}/gu) ?? []) assert.equal(studyCountryFromText(code.toLowerCase()), code);
+  // Больше написаний, чем знает SQL, в TypeScript нет: иначе доска и фильтр «Страна» разошлись бы.
+  const tsSpellings = read("src/lib/study-countries.ts").match(/const COUNTRY_SPELLINGS[\s\S]*?\}\);/u)?.[0] ?? "";
+  const tsCount = [...tsSpellings.matchAll(/(?:"[^"]+"|[a-z]+): "[A-Z]{2}"/gu)].length;
+  assert.equal(tsCount, pairs.length);
+});
+
+test("drift guard: the nine TypeScript keys equal the database lists (187 CHECK, move_case_pipeline_v2, 281/287)", () => {
+  const list = (sql) => [...sql.matchAll(/'([a-z_]+)'/gu)].map(([, key]) => key);
+  const check = read("supabase/migrations/187_platform_admissions_pipeline_board.sql")
+    .match(/ADD COLUMN pipeline_stage TEXT NOT NULL DEFAULT 'new' CHECK \(pipeline_stage IN \(([\s\S]*?)\)\)/u)?.[1] ?? "";
+  assert.deepEqual(list(check), [...ADMISSIONS_PIPELINE_STAGES], "187 CHECK");
+  const move = read("supabase/migrations/251_platform_pipeline_move_undo.sql")
+    .match(/p_stage <> ALL \(ARRAY\[([\s\S]*?)\]\)/u)?.[1] ?? "";
+  assert.deepEqual(list(move), [...ADMISSIONS_PIPELINE_STAGES], "move_case_pipeline_v2");
+  for (const file of ["281_platform_admissions_direct_student.sql", "287_platform_admissions_direct_update.sql"]) {
+    const stages = read(`supabase/migrations/${file}`).match(/stages CONSTANT TEXT\[\] := ARRAY\[([\s\S]*?)\]/u)?.[1] ?? "";
+    assert.deepEqual(list(stages), [...ADMISSIONS_PIPELINE_STAGES], file);
+  }
+  // move_case_pipeline_v2 и CHECK не переопределены позже: иначе этот тест сверял бы устаревшие списки.
+  const later = readdirSync(new URL("../supabase/migrations/", import.meta.url))
+    .filter((name) => /^\d{3}_/u.test(name) && Number(name.slice(0, 3)) > 251)
+    .filter((name) => /CREATE (?:OR REPLACE )?FUNCTION platform\.move_case_pipeline_v2|pipeline_stage_check|pipeline_stage IN \(/u.test(read(`supabase/migrations/${name}`)));
+  assert.deepEqual(later, []);
+});
+
+test("«Добавить студента»: the case starts on the entry step of its country and only on a step of its board", () => {
+  assert.equal(admissionsDirectStageForCountry("", "new", "CN"), "documents");
+  assert.equal(admissionsDirectStageForCountry("CN", "documents", "MY"), "new");
+  assert.equal(admissionsDirectStageForCountry("MY", "visa", "CN"), "visa", "a step chosen by hand stays when the board has it");
+  assert.equal(admissionsDirectStageForCountry("MY", "arrived", "CN"), "documents", "a step the new board lacks falls back");
+  const draft = (country, stage) => ({ ...EMPTY_ADMISSIONS_DIRECT_DRAFT, firstName: "Тест", lastName: "Тестов", phone: "+996555000000", country, stage });
+  const china = buildAdmissionsDirectPayload(draft("CN", "new"), "2026-12-03");
+  assert.equal(china.ok, false);
+  assert.equal(china.errors.stage, "Выберите этап.");
+  const ok = buildAdmissionsDirectPayload(draft("CN", "documents"), "2026-12-03");
+  assert.equal(ok.ok, true, JSON.stringify(ok.errors));
+  assert.equal(buildAdmissionsDirectPayload(draft("MY", "new"), "2026-12-03").ok, true);
+  // Сервер разбирает тот же черновик заново и отказывает так же.
+  assert.notEqual(parseAdmissionsDirectPayload(ok.payload), null);
+  assert.equal(parseAdmissionsDirectPayload({ ...ok.payload, pipelineStage: "new" }), null);
+});

@@ -12,9 +12,9 @@ import { AdmissionsNotices } from "@/components/staff/admissions-pipeline-next/A
 import { useAdmissionsBoard, type AdmissionsBoardProps } from "@/components/staff/admissions-board/useAdmissionsBoard";
 import { UndoToast } from "@/components/staff/blocks/UndoToast";
 import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
-import { admissionsNarrowStage, type AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
+import { admissionsNarrowStage } from "@/lib/admissions-pipeline-steps";
+import type { AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 import { admissionsBoardReturnHref } from "@/lib/v3/admissions-board-return";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
 
 /**
  * Объявления перетаскивания для читалки — по-русски. Итог перемещения («перемещено в …») говорит строка уведомлений доски, не дублируем;
@@ -49,7 +49,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
   };
   // «Назад» из дела возвращает сюда же: раздел, поиск, страна, куратор; этап телефона - только если его выбрали сами
   // (в адресе уже был `?stage=` или он не тот, что открывается по умолчанию).
-  const stagePicked = props.requestedStage != null || board.narrowStage !== admissionsNarrowStage(tab, props.rows, null);
+  const stagePicked = props.requestedStage != null || board.narrowStage !== admissionsNarrowStage(board.direction, tab, props.rows, null);
   const returnTo = admissionsBoardReturnHref({
     tab: tab === "admission" ? null : tab, q: query.q, country: query.country, curator: query.curator, stage: stagePicked ? board.narrowStage : null,
   });
@@ -77,7 +77,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
             <select value={board.narrowStage} onChange={(event) => board.chooseNarrowStage(event.target.value as AdmissionsPipelineStage)}
               className="h-11 min-w-0 flex-1 rounded-ctl border border-input bg-surface px-2.5 text-base font-normal text-fg">
               {board.tabStages.map((stage) => (
-                <option key={stage} value={stage}>{admissionsPipelineStage(stage)} ({board.cards.filter((row) => row.pipelineStage === stage).length})</option>
+                <option key={stage} value={stage}>{board.stageWord(stage)} ({board.cards.filter((row) => board.columnOf(row) === stage).length})</option>
               ))}
             </select>
           </label>
@@ -86,8 +86,8 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
             <div role="group" aria-label="Воронка поступления" className="grid min-w-0 gap-3 @[43.75rem]:overflow-x-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(168px,1fr))]"
               style={{ "--board-cols": board.tabStages.length } as React.CSSProperties}>
               {board.tabStages.map((stage) => (
-                <AdmissionsColumnNext key={stage} stage={stage} tab={tab} showCurator={board.showCurator} visibleNarrow={stage === board.narrowStage} returnTo={returnTo}
-                  rows={board.cards.filter((row) => row.pipelineStage === stage)} onMove={(studentCaseId, target) => board.moveCard(studentCaseId, target, "menu")} />
+                <AdmissionsColumnNext key={stage} stage={stage} title={board.stageWord(stage) ?? stage} direction={board.direction} tab={tab} showCurator={board.showCurator} visibleNarrow={stage === board.narrowStage} returnTo={returnTo}
+                  rows={board.cards.filter((row) => board.columnOf(row) === stage)} onMove={(studentCaseId, target) => board.moveCard(studentCaseId, target, "menu")} />
               ))}
             </div>
             <DragOverlay dropAnimation={null}>

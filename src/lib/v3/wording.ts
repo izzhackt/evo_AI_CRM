@@ -265,25 +265,8 @@ const STUDENT_OPERATIONAL_STAGE: Record<string, string> = {
 
 const CUSTOM_STUDENT_OPERATIONAL_STAGE = "индивидуальный этап сопровождения";
 
-/**
- * OTH-1 «Воронка поступления» — куратор-борд. `pipeline_stage`
- * (`platform.student_cases`, миграция 187) сознательно отдельный от
- * `operational_stage` выше: это позиция карточки на доске, а не факт-гейтед
- * этап плейбука. Девять ключей — фиксированный `CHECK` в БД, порядок ниже —
- * порядок колонок (сперва вкладка «Поступление», потом «Виза и выезд»).
- */
-const ADMISSIONS_PIPELINE_STAGE: Record<string, string> = {
-  new: "Новые",
-  shortlist: "Подбор вузов",
-  documents: "Документы",
-  ready_to_submit: "Готовы к подаче",
-  awaiting_decision: "Ожидаем решения",
-  confirmed: "Поступление подтверждено",
-  visa: "Оформление визы",
-  predeparture: "Подготовка к выезду",
-  arrived: "Прибыл",
-};
-
+// OTH-1 «Воронка поступления»: слова шагов — в файлах направлений `src/content/pipelines/admissions/*.json`
+// (`admissions-pipeline-steps.ts`, `stageLabel`), здесь только названия двух вкладок доски.
 const ADMISSIONS_PIPELINE_TAB: Record<"admission" | "visa", string> = {
   admission: "Поступление",
   visa: "Виза и выезд",
@@ -561,8 +544,6 @@ export function studentOperationalStage(
 }
 export const taskStatus = (v: string | null | undefined) => lookup(TASK_STATUS, v);
 export const taskPriorityMark = (v: string | null | undefined) => lookup(TASK_PRIORITY_MARK, v);
-export const admissionsPipelineStage = (v: string | null | undefined) =>
-  lookup(ADMISSIONS_PIPELINE_STAGE, v);
 export const admissionsPipelineTab = (v: "admission" | "visa") => ADMISSIONS_PIPELINE_TAB[v];
 export const caseChatAwaitState = (v: string | null | undefined) => lookup(CASE_CHAT_AWAIT_STATE, v);
 export const caseChatAwaitChoice = (v: string | null | undefined) => lookup(CASE_CHAT_AWAIT_CHOICE, v);

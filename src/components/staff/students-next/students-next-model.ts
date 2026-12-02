@@ -2,9 +2,9 @@
  * «Студенты» в «Новом виде»: чистые модели над теми же чтениями, что у прежнего вида (`students-queue-view`):
  * строки таблицы, плитки сроков, меню фильтров и поиск. Ни запросов, ни React — страница и тест зовут одни и те же функции.
  */
-import { ADMISSIONS_PIPELINE_STAGES } from "@/lib/platform-admissions-pipeline-contract";
+import { admissionsCaseDirection, stageLabel } from "@/lib/admissions-pipeline-steps";
 import type { StudentCaseQueueCounts, StudentCaseQueueRow } from "@/lib/platform-student-case-queue-contract";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
+import { admissionsStageFilterSteps, admissionsStageFilterWord } from "@/lib/v3/stages";
 
 import type { LinkFilterBarData, LinkFilterMenu } from "../list-next/link-filters-model";
 import { DIRECTION_LABELS } from "../profile/admissions-view";
@@ -31,7 +31,7 @@ export function studentRows(rows: readonly StudentCaseQueueRow[]): NextStudentRo
     const day = row.nextActionDueOn ? Date.parse(row.nextActionDueOn) : 0;
     return {
       id: row.studentCaseId, row, name: row.studentDisplayName, meta: studentsRowMeta(row),
-      stage: admissionsPipelineStage(row.pipelineStage), dueSort: rank * 1e13 + (Number.isFinite(day) ? day : 0),
+      stage: stageLabel(row.pipelineStage, admissionsCaseDirection(row.targetCountry, row.admissionsDirection)), dueSort: rank * 1e13 + (Number.isFinite(day) ? day : 0),
     };
   });
 }
@@ -81,16 +81,13 @@ export function studentsFilterBar(params: StudentsQueueParams, counts: StudentCa
     menus.push({ key: "curator", label: "Куратор", valueLabel: options.find((option) => option.key === params.curator)?.label ?? null, options });
   }
   menus.push({
-    key: "stage", label: "Этап", valueLabel: params.stage ? admissionsPipelineStage(params.stage) : null,
+    key: "stage", label: "Этап", valueLabel: params.stage ? admissionsStageFilterWord(params.stage, params.direction) : null,
     options: [
       { key: "all", label: "Все этапы", href: studentsListHref(params, { stage: null }), selected: params.stage === null },
-      ...ADMISSIONS_PIPELINE_STAGES.flatMap((stage) => {
-        const label = admissionsPipelineStage(stage);
-        return label ? [{
-          key: stage, label, href: studentsListHref(params, { stage }), selected: params.stage === stage,
-          count: facet(counts, counts?.stages, (item) => item.pipelineStage === stage, (item) => item.count),
-        }] : [];
-      }),
+      ...admissionsStageFilterSteps(params.direction).map(({ key: stage, label }) => ({
+        key: stage, label, href: studentsListHref(params, { stage }), selected: params.stage === stage,
+        count: facet(counts, counts?.stages, (item) => item.pipelineStage === stage, (item) => item.count),
+      })),
     ],
   });
   if (studentsStepView(params.view)) {

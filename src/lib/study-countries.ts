@@ -86,3 +86,26 @@ export const WEBSITE_STUDY_COUNTRY_VALUES: readonly string[] = Object.freeze([
 export function studyCountryFromWebsiteValue(value: string): string | null {
   return [...COUNTRIES, UNDECIDED].find((row) => row.website === value)?.code ?? null;
 }
+
+/**
+ * Написания страны в свободном тексте дела (`student_cases.target_country`) — зеркало
+ * `platform_private.study_country_from_text` (миграция 284): тот же список, сравнение без регистра, «ё» как «е».
+ * Тест `tests/admissions-pipeline-steps.test.mjs` сверяет список с SQL.
+ */
+const COUNTRY_SPELLINGS: Readonly<Record<string, string>> = Object.freeze({
+  china: "CN", "китай": "CN", "кытай": "CN", "кнр": "CN",
+  malaysia: "MY", "малайзия": "MY",
+  "united arab emirates": "AE", uae: "AE", "оаэ": "AE", "баэ": "AE",
+  "объединенные арабские эмираты": "AE", "бириккен араб эмираттары": "AE",
+  turkey: "TR", "türkiye": "TR", turkiye: "TR", "турция": "TR", "түркия": "TR",
+  italy: "IT", "италия": "IT",
+  czechia: "CZ", "czech republic": "CZ", "чехия": "CZ", "чешская республика": "CZ",
+});
+
+/** Код страны продукта по свободному тексту (`CN`, «Китай», «China»); `null`, если это не одна из стран списка. */
+export function studyCountryFromText(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (STUDY_COUNTRY_CODES.includes(trimmed.toUpperCase())) return trimmed.toUpperCase();
+  return COUNTRY_SPELLINGS[trimmed.toLowerCase().replace(/ё/gu, "е")] ?? null;
+}

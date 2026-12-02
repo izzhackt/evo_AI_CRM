@@ -8,19 +8,21 @@
  *   в поступление, колонка доски продаж). Порядок и слова — те же, что у
  *   доски, воронки, «Сегодня» и Lead 360 (`sales-stage.ts`,
  *   `SALES_STAGE_TITLE`, миграция 247); здесь их не повторяют.
- * - Поступление — девять этапов доски (`pipeline_stage`): первые пять — фаза
- *   «Поступление», последние четыре — «Виза и выезд» (вкладки доски).
+ * - Поступление — шаги доски направления дела (`pipeline_stage`, файлы
+ *   `src/content/pipelines/admissions/*.json` через `admissions-pipeline-steps.ts`):
+ *   слово, порядок и фаза («Поступление» или «Виза и выезд», вкладки доски)
+ *   берутся оттуда. Без направления — общий файл, сегодняшние девять шагов.
  *
  * Отдельные слова этапа процесса (`operational_stage`, «индивидуальный …»)
  * экраны сотрудников не показывают: их читает только портал студента.
  */
+import { columnFor, isStageOnBoard, pipelineStepsFor, stageLabel, stageTabFor } from "../admissions-pipeline-steps.ts";
 import {
   ADMISSIONS_PIPELINE_STAGES,
-  admissionsPipelineTabOf,
   type AdmissionsPipelineStage,
 } from "../platform-admissions-pipeline-contract.ts";
 import { SALES_BOARD_STAGES, type SalesBoardStage } from "./sales-stage.ts";
-import { admissionsPipelineStage, admissionsPipelineTab, salesStage } from "./wording.ts";
+import { admissionsPipelineTab, salesStage } from "./wording.ts";
 
 /** Три фазы — три цвета: только у чипа и дорожки этапа и всегда со словом. */
 export type StagePhase = "sales" | "admission" | "visa";
@@ -38,7 +40,7 @@ export type TrackStage<Kind extends StageTrackKind> = Kind extends "sales" ? Sal
 /** Семь этапов доски продаж по порядку колонок: шесть рабочих и «Переданы». */
 export const SALES_TRACK_STAGES: readonly SalesTrackStage[] = SALES_BOARD_STAGES;
 
-/** Девять этапов доски поступления по порядку колонок. */
+/** Девять известных ключей этапа поступления (правило базы); шаги доски направления — `pipelineStepsFor`. */
 export const ADMISSIONS_TRACK_STAGES: readonly AdmissionsPipelineStage[] = ADMISSIONS_PIPELINE_STAGES;
 
 /** «Новый» … «Потенциальный клиент», «Переданы» — заголовки колонок доски продаж. */
@@ -46,9 +48,9 @@ export function salesStageTitle(key: string | null | undefined): string | null {
   return salesStage(key);
 }
 
-/** Слово этапа дела — слово колонки «Воронки поступления». */
-export function admissionsStageTitle(key: string | null | undefined): string | null {
-  return admissionsPipelineStage(key);
+/** Слово этапа дела — слово колонки «Воронки поступления» на доске направления дела. */
+export function admissionsStageTitle(key: string | null | undefined, direction?: string | null): string | null {
+  return stageLabel(key, direction);
 }
 
 function isAdmissionsStage(key: string): key is AdmissionsPipelineStage {
@@ -59,11 +61,11 @@ function isSalesStage(key: string): key is SalesTrackStage {
   return (SALES_TRACK_STAGES as readonly string[]).includes(key);
 }
 
-/** Фаза этапа; null — ключа нет в наборе (сырой ключ не показывается). */
-export function stagePhase(kind: StageTrackKind, key: string | null | undefined): StagePhase | null {
+/** Фаза этапа (у поступления — вкладка его колонки на доске направления); null — ключа нет в наборе. */
+export function stagePhase(kind: StageTrackKind, key: string | null | undefined, direction?: string | null): StagePhase | null {
   if (key == null) return null;
   if (kind === "sales") return isSalesStage(key) ? "sales" : null;
-  return isAdmissionsStage(key) ? admissionsPipelineTabOf(key) : null;
+  return isAdmissionsStage(key) ? stageTabFor(key, direction) : null;
 }
 
 export type StageTrackStep = Readonly<{
@@ -84,16 +86,33 @@ export type StageTrackView = Readonly<{
 /**
  * Дорожка этапа: все этапы набора по порядку, пройденные, текущий и
  * следующие. null — этапа нет в наборе: дорожку без текущего этапа не рисуем.
+ * Поступление — шаги доски направления дела; дело в шаге, которого на ней
+ * нет, стоит на ближайшем шаге (`columnFor`), как его карточка на доске.
  */
-export function stageTrack(kind: StageTrackKind, current: string | null | undefined): StageTrackView | null {
-  const keys: readonly string[] = kind === "sales" ? SALES_TRACK_STAGES : ADMISSIONS_TRACK_STAGES;
-  const index = current == null ? -1 : keys.indexOf(current);
+export function stageTrack(kind: StageTrackKind, current: string | null | undefined, direction?: string | null): StageTrackView | null {
+  const keys: readonly string[] = kind === "sales" ? SALES_TRACK_STAGES : pipelineStepsFor(direction).map((step) => step.key);
+  const placed = kind === "admissions" && current != null && isAdmissionsStage(current) ? columnFor(current, direction) : current;
+  const index = placed == null ? -1 : keys.indexOf(placed);
   if (index < 0) return null;
   const steps = keys.map((key, at): StageTrackStep => {
-    const title = kind === "sales" ? salesStageTitle(key) : admissionsStageTitle(key);
-    const phase = stagePhase(kind, key);
+    const title = kind === "sales" ? salesStageTitle(key) : admissionsStageTitle(key, direction);
+    const phase = stagePhase(kind, key, direction);
     if (title === null || phase === null) throw new Error("Stage set has a stage without a word or a phase.");
     return Object.freeze({ key, title, phase, state: at < index ? "done" : at === index ? "current" : "next" });
   });
   return Object.freeze({ kind, steps: Object.freeze(steps), current: steps[index]!, position: index + 1 });
+}
+
+/**
+ * Фильтр «Этап» списков дел: шаги доски направления, выбранного в фильтре «Направление» (без него — общий файл,
+ * девять шагов). Фильтр отбирает дела по самому шагу в базе: дело Китая в `new` под «Сбор документов» не попадает,
+ * хотя на доске стоит в этой колонке (уровень 1).
+ */
+export function admissionsStageFilterSteps(direction?: string | null): readonly Readonly<{ key: AdmissionsPipelineStage; label: string }>[] {
+  return pipelineStepsFor(direction).map(({ key, label }) => ({ key, label }));
+}
+
+/** Слово выбранного в фильтре шага: со своей доски, а шаг, которого на ней нет (адрес), — общим словом. */
+export function admissionsStageFilterWord(stage: string | null | undefined, direction?: string | null): string | null {
+  return isStageOnBoard(stage, direction) ? stageLabel(stage, direction) : stageLabel(stage, null);
 }

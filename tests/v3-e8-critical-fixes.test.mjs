@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 
-import { admissionsNarrowStage } from "../src/lib/platform-admissions-pipeline-contract.ts";
+import { admissionsNarrowStage } from "../src/lib/admissions-pipeline-steps.ts";
 import { LEAD_CHANNEL_UNKNOWN_HINT, LEAD_CHANNELS } from "../src/lib/lead-channel-contract.ts";
 import { MANUAL_LEAD_SOURCE_REQUIRED, MANUAL_LEAD_SOURCES } from "../src/lib/platform-manual-lead-contract.ts";
 
@@ -36,17 +36,21 @@ test("«Студенты»: the student column is at least 14rem, the name wraps
 test("phone admissions board opens on the ?stage= stage, else the first stage with cases, else the first", () => {
   const rows = (...stages) => stages.map((pipelineStage) => ({ pipelineStage }));
   // Пустой первый этап не открывается, если дела есть дальше.
-  assert.equal(admissionsNarrowStage("admission", rows("documents", "awaiting_decision"), null), "documents");
-  assert.equal(admissionsNarrowStage("admission", rows("new", "documents"), undefined), "new");
+  assert.equal(admissionsNarrowStage(null, "admission", rows("documents", "awaiting_decision"), null), "documents");
+  assert.equal(admissionsNarrowStage(null, "admission", rows("new", "documents"), undefined), "new");
   // Все этапы раздела пусты (дела только в другом разделе) — первый.
-  assert.equal(admissionsNarrowStage("admission", rows("visa"), null), "new");
-  assert.equal(admissionsNarrowStage("visa", [], null), "confirmed");
-  assert.equal(admissionsNarrowStage("visa", rows("new", "predeparture"), null), "predeparture");
+  assert.equal(admissionsNarrowStage(null, "admission", rows("visa"), null), "new");
+  assert.equal(admissionsNarrowStage(null, "visa", [], null), "confirmed");
+  assert.equal(admissionsNarrowStage(null, "visa", rows("new", "predeparture"), null), "predeparture");
   // `?stage=` раздела — открыт он, даже пустой: обновление страницы сохраняет выбор.
-  assert.equal(admissionsNarrowStage("admission", rows("documents"), "awaiting_decision"), "awaiting_decision");
+  assert.equal(admissionsNarrowStage(null, "admission", rows("documents"), "awaiting_decision"), "awaiting_decision");
   // Этап другого раздела или чужое слово — не учитываются.
-  assert.equal(admissionsNarrowStage("admission", rows("documents"), "visa"), "documents");
-  assert.equal(admissionsNarrowStage("admission", rows("documents"), "<script>"), "documents");
+  assert.equal(admissionsNarrowStage(null, "admission", rows("documents"), "visa"), "documents");
+  assert.equal(admissionsNarrowStage(null, "admission", rows("documents"), "<script>"), "documents");
+  // Доска Китая (`cn.json`): первый шаг раздела — «Сбор документов»; дело в `new` стоит в этой колонке.
+  assert.equal(admissionsNarrowStage("CN", "admission", [], null), "documents");
+  assert.equal(admissionsNarrowStage("CN", "visa", rows("arrived"), null), "predeparture");
+  assert.equal(admissionsNarrowStage("CN", "admission", rows("new"), "new"), "documents", "a step off the board is not opened");
 });
 
 test("phone admissions board: the page passes ?stage= and the picker (or a followed card) writes it back without a server round trip", () => {
@@ -55,15 +59,15 @@ test("phone admissions board: the page passes ?stage= and the picker (or a follo
   assert.match(page, /requestedStage=\{singleValue\(params\.stage\) \?\? null\}/u);
   // Этап телефона ведёт движок доски (`useAdmissionsBoard`), общий у доски «Нового вида»; выбор «Этап» рисует сама доска.
   const board = [read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx"), read("src/components/staff/admissions-board/useAdmissionsBoard.ts")].join("\n");
-  assert.match(board, /useState<AdmissionsPipelineStage>\(\(\) => admissionsNarrowStage\(tab, rows, requestedStage\)\)/u);
-  assert.match(board, /setPreviousTab\(tab\);\s*setNarrowStage\(admissionsNarrowStage\(tab, rows, requestedStage\)\);/u);
+  assert.match(board, /useState<AdmissionsPipelineStage>\(\(\) => admissionsNarrowStage\(direction, tab, rows, requestedStage\)\)/u);
+  assert.match(board, /setPreviousTab\(tab\);\s*setNarrowStage\(admissionsNarrowStage\(direction, tab, rows, requestedStage\)\);/u);
   assert.match(board, /onChange=\{\(event\) => board\.chooseNarrowStage\(event\.target\.value as AdmissionsPipelineStage\)\}/u);
   // Список, последовавший за карточкой после ответа сервера, тоже пишет адрес.
-  assert.match(board, /function showStage\(stage: AdmissionsPipelineStage\) \{\s*if \(admissionsPipelineTabOf\(stage\) === tab\) chooseNarrowStage\(stage\);\s*\}/u);
+  assert.match(board, /function showStage\(stage: AdmissionsPipelineStage\) \{\s*if \(stageTabFor\(stage, direction\) === tab\) chooseNarrowStage\(columnFor\(stage, direction\)\);\s*\}/u);
   // Поздний ответ сервера после ухода с доски не пишет `?stage=` в чужой адрес.
   assert.match(board, /setNarrowStage\(next\);\s*if \(window\.location\.pathname !== basePath\) return;/u);
   assert.match(board, /search\.set\("stage", next\);\s*window\.history\.replaceState\(null, "", `\$\{window\.location\.pathname\}\?\$\{search\.toString\(\)\}`\);/u);
-  assert.doesNotMatch(board, /useState<AdmissionsPipelineStage>\(ADMISSIONS_PIPELINE_TAB_STAGES\[tab\]\[0\]\)/u);
+  assert.doesNotMatch(board, /useState<AdmissionsPipelineStage>\(pipelineTabSteps\(direction, tab\)\[0\]/u);
 });
 
 test("«Добавить лида»: the source opens on «Не выбрано», is required, and lists the five old keys plus the two of 06.10", () => {

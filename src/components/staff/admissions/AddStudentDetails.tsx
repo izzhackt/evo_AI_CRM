@@ -6,10 +6,9 @@ import { Fragment, useId, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import {
   ADMISSIONS_DIRECT_PARENT_RELATIONS,
-  EMPTY_ADMISSIONS_DIRECT_DRAFT,
   type AdmissionsDirectDraft,
 } from "@/lib/admissions-direct-student-contract";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
+import { admissionsPipelineDirectionOfCountry, entryStage, stageLabel } from "@/lib/admissions-pipeline-steps";
 
 export type AddStudentSection = "student" | "parent" | "route" | "study" | "money" | "note";
 
@@ -148,10 +147,11 @@ export function sectionSummary(section: AddStudentSection, draft: AdmissionsDire
       );
     case "money": {
       const paid = draft.payments.length;
-      const stage = admissionsPipelineStage(draft.stage);
+      const direction = admissionsPipelineDirectionOfCountry(draft.country);
+      const stage = stageLabel(draft.stage, direction);
       const cost = draft.costAmount.trim();
       return [
-        ...(stage ? [{ text: stage, preset: draft.stage === EMPTY_ADMISSIONS_DIRECT_DRAFT.stage }] : []),
+        ...(stage ? [{ text: stage, preset: draft.stage === entryStage(direction) }] : []),
         ...typed(cost && `${cost} ${draft.costCurrency}`),
         ...(cost && costPrefilled ? [{ text: COST_DEFAULT_NOTE, preset: true }] : []),
         ...typed(

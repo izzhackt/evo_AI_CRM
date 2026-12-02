@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { KeyFacts } from "@/components/kit";
 import type { CaseClosure, CaseClosureReceipt } from "@/lib/platform-closure-contract";
 import type { CaseNextActionReceipt, StudentCaseQueueRow } from "@/lib/platform-student-case-queue-contract";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
+import { admissionsCaseDirection, stageLabel } from "@/lib/admissions-pipeline-steps";
 
 import { DueWord } from "../blocks/DueWord";
 import { Initials } from "../blocks/Initials";
@@ -91,7 +91,7 @@ export function StudentSheetBody({ row, today, now, access, tasks, handoff, clos
         </p>
       ) : null}
       <KeyFacts columns={1} facts={[
-        { label: "Этап", value: admissionsPipelineStage(row.pipelineStage) ? <StageTrack kind="admissions" current={row.pipelineStage} closed={row.state === "closed"} /> : null },
+        { label: "Этап", value: stageLabel(row.pipelineStage) ? <StageTrack kind="admissions" current={row.pipelineStage} direction={admissionsCaseDirection(row.targetCountry, row.admissionsDirection)} closed={row.state === "closed"} /> : null },
         { label: "Куратор", value: <>{curator}{awaiting ? <span className="block font-medium text-warn">ждёт принятия</span> : null}</> },
         { label: "Переписка", value: links.messages ? <Link href={links.messages} className="inline-flex min-h-6 items-center underline underline-offset-4 hover:text-fg-2">Написать студенту</Link> : null },
         { label: "Состояние", value: state },

@@ -221,9 +221,9 @@ test("a closed case has no current stage: the stage word «при закрыти
   const closed = blocks.get("track-closed");
   assert.equal(closed, '<div class="v3-track" data-track="admissions" data-closed=""><p class="v3-track-caption"><span class="t-body-compact text-fg">Документы</span> <span class="t-meta text-fg-2">этап при закрытии</span></p></div>');
   assert.doesNotMatch(closed, /aria-current|текущий этап|v3-track-step/u);
-  // Дорожка — шаги доски направления дела (`direction`, `admissionsCaseDirection`).
+  // Дорожка — шаги доски направления дела (`direction`, `admissionsPipelineDirectionOfCountry`).
   assert.match(read("src/components/staff/profile/CaseHeader.tsx"), /<StageTrack kind="admissions" current=\{row\.pipelineStage\} direction=\{direction\} closed=\{input\.state === "closed"\} \/>/u);
-  assert.match(read("src/components/staff/students/StudentQuickView.tsx"), /<StageTrack kind="admissions" current=\{row\.pipelineStage\} direction=\{admissionsCaseDirection\(row\.targetCountry, row\.admissionsDirection\)\} closed=\{row\.state === "closed"\} \/>/u);
+  assert.match(read("src/components/staff/students/StudentQuickView.tsx"), /<StageTrack kind="admissions" current=\{row\.pipelineStage\} direction=\{admissionsPipelineDirectionOfCountry\(row\.targetCountry\)\} closed=\{row\.state === "closed"\} \/>/u);
 });
 
 // --- «Отменить» -------------------------------------------------------------

@@ -111,6 +111,7 @@ test("«Переписка»: те же очереди с числами, стр
   const legacy = page("messages", "thread", "admin-no-cookie");
   for (const html of [legacy, next]) {
     assert.match(html, /data-testid="case-chat-await-control"/u);
+    // Направление «Китай» без страны дела: шаги доски выбирает страна (как на доске), поэтому слово общее.
     assert.match(text(html), /Китай · Документы|Китай Документы/u);
     assert.match(html, /href="\/profile\?case=dddddddd-2222-4222-8222-000000000001"/u, "«Открыть дело»");
   }

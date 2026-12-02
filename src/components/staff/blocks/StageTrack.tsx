@@ -35,7 +35,7 @@ export function StageTrack({
 }: Readonly<{
   kind: StageTrackKind;
   current: string | null | undefined;
-  /** Направление дела поступления (`admissionsCaseDirection`): шаги и слова его доски. */
+  /** Направление дела поступления (`admissionsPipelineDirectionOfCountry`): шаги и слова его доски. */
   direction?: string | null;
   className?: string;
   closed?: boolean;

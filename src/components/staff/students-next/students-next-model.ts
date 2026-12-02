@@ -2,7 +2,7 @@
  * «Студенты» в «Новом виде»: чистые модели над теми же чтениями, что у прежнего вида (`students-queue-view`):
  * строки таблицы, плитки сроков, меню фильтров и поиск. Ни запросов, ни React — страница и тест зовут одни и те же функции.
  */
-import { admissionsCaseDirection, stageLabel } from "@/lib/admissions-pipeline-steps";
+import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
 import type { StudentCaseQueueCounts, StudentCaseQueueRow } from "@/lib/platform-student-case-queue-contract";
 import { admissionsStageFilterSteps, admissionsStageFilterWord } from "@/lib/v3/stages";
 
@@ -31,7 +31,7 @@ export function studentRows(rows: readonly StudentCaseQueueRow[]): NextStudentRo
     const day = row.nextActionDueOn ? Date.parse(row.nextActionDueOn) : 0;
     return {
       id: row.studentCaseId, row, name: row.studentDisplayName, meta: studentsRowMeta(row),
-      stage: stageLabel(row.pipelineStage, admissionsCaseDirection(row.targetCountry, row.admissionsDirection)), dueSort: rank * 1e13 + (Number.isFinite(day) ? day : 0),
+      stage: stageLabel(row.pipelineStage, admissionsPipelineDirectionOfCountry(row.targetCountry)), dueSort: rank * 1e13 + (Number.isFinite(day) ? day : 0),
     };
   });
 }

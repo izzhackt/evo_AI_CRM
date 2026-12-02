@@ -98,7 +98,7 @@ export type CaseChatSnippets =
 export type CaseChatCaseFacts = Readonly<{
   direction: string | null;
   stage: AdmissionsPipelineStage | null;
-  /** Направление доски дела (`admissionsCaseDirection`): слово этапа — с неё. */
+  /** Направление доски дела (`admissionsPipelineDirectionOfCountry`): слово этапа — с неё. */
   pipelineDirection?: string | null;
 }>;
 

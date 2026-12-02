@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icons";
 import type { StudentCaseQueueRow, StudentCaseQueueSort } from "@/lib/platform-student-case-queue-contract";
 import { stagePhase } from "@/lib/v3/stages";
-import { admissionsCaseDirection, stageLabel } from "@/lib/admissions-pipeline-steps";
+import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
 import { caseCountry, caseDegree } from "@/lib/v3/wording";
 
 import { DueWord } from "../blocks/DueWord";
@@ -215,7 +215,7 @@ export function StudentsQueueRow({
   // (снимок 1280), а в «Быстром просмотре» он стоит рядом с полным именем.
   const meta = studentsRowMeta(row);
   // Неизвестный этап не показывается ключом базы (CLAUDE.md): слова нет — ячейка пустая. Слово — с доски направления дела.
-  const direction = admissionsCaseDirection(row.targetCountry, row.admissionsDirection);
+  const direction = admissionsPipelineDirectionOfCountry(row.targetCountry);
   const stage = stageLabel(row.pipelineStage, direction);
   // Шаг ведётся только у дела в работе: у закрытого или вернувшегося в ожидание
   // «Шаг просрочен» был бы ложной тревогой (сохранённый шаг там не правится).

@@ -75,8 +75,8 @@ test("the card menu offers «Переместить в…» and «Убрать �
   assert.match(board, /testId="v3-admissions-pipeline-move"/u);
   assert.match(board, /data-testid="v3-admissions-pipeline-board"/u);
   assert.match(board, /data-testid="v3-admissions-pipeline-card"/u);
-  // Шаги вкладки — с доски направления (фильтр «Страна»), без колонки карточки и без шагов, которых нет на доске самого дела.
-  assert.match(board, /pipelineTabSteps\(direction, tabKey\)\.filter\(\(step\) => step\.key !== column && isStageOnBoard\(step\.key, caseDirection\)\)/u);
+  // Шаги вкладки — с доски направления (фильтр «Страна»), без шага самого дела и без шагов, которых нет на доске дела.
+  assert.match(board, /pipelineTabSteps\(direction, tabKey\)\.filter\(\(step\) => step\.key !== row\.pipelineStage && isStageOnBoard\(step\.key, caseDirection\)\)/u);
   assert.match(board, /tabTargets\(tab\)\.map/u, "this tab's stages first");
   assert.match(board, /\{admissionsPipelineTab\(otherTab\)\}\s*<Icon name="chevron-down"/u, "the other tab folds behind its own name");
   assert.doesNotMatch(board, /Другой раздел/u, "no vague «other section» label");

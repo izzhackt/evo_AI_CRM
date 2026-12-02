@@ -8,7 +8,6 @@ import test from "node:test";
 import {
   ADMISSIONS_PIPELINE_DIRECTIONS,
   ADMISSIONS_PIPELINE_FILE_KEYS,
-  admissionsCaseDirection,
   admissionsPipelineDirectionOfCountry,
   columnFor,
   columnForSteps,
@@ -149,10 +148,13 @@ test("move rule: a step off the case's board is refused", () => {
   assert.match(action, /const view = await getPlatformStudentCaseView\(actor, input\.studentCaseId\);/u);
   assert.match(action, /if \(!isStageOnBoard\(input\.stage, admissionsPipelineDirectionOfCountry\(country\)\)\) \{\s*return \{ \.\.\.fallback, status: "not_on_board" \};/u);
   assert.ok(action.indexOf('status: "not_on_board"') < action.indexOf("await moveCasePipeline("), "refused before the database is asked");
-  // Доска отказывает ещё до запроса, а меню не предлагает такие шаги.
+  // Доска отказывает ещё до запроса, а меню не предлагает такие шаги. Бросок в свою колонку ничего не пишет; меню
+  // предлагает шаг колонки делу, чей шаг на доске не стоит (Китай: `new` → «Сбор документов»).
   const engine = read("src/components/staff/admissions-board/useAdmissionsBoard.ts");
   assert.match(engine, /if \(!target\.remove && !isStageOnBoard\(target\.stage, admissionsPipelineDirectionOfCountry\(previousRow\.targetCountry\)\)\) \{/u);
-  assert.match(engine, /if \(!target\.remove && target\.stage === columnFor\(previousStage, direction\)\) return;/u);
+  assert.match(engine, /if \(!target\.remove && \(target\.stage === previousStage \|\| \(via === "drag" && target\.stage === columnFor\(previousStage, direction\)\)\)\) return;/u);
+  const menu = read("src/components/staff/admissions-board/AdmissionsCardMenu.tsx");
+  assert.match(menu, /pipelineTabSteps\(direction, tabKey\)\.filter\(\(step\) => step\.key !== row\.pipelineStage && isStageOnBoard\(step\.key, caseDirection\)\)/u);
 });
 
 test("the board places every card by columnFor and takes its steps from the «Страна» filter", () => {
@@ -177,9 +179,11 @@ test("direction of a case: the «Страна» rule of the board (study_country
   assert.equal(admissionsPipelineDirectionOfCountry("Czech Republic"), "EUROPE");
   assert.equal(admissionsPipelineDirectionOfCountry("Germany"), null);
   assert.equal(admissionsPipelineDirectionOfCountry(null), null);
-  assert.equal(admissionsCaseDirection(null, "CN"), "CN", "no country: the case's own direction");
-  assert.equal(admissionsCaseDirection("Malaysia", "CN"), "MY", "the country decides, as on the board");
-  assert.equal(admissionsCaseDirection(null, "unknown"), null);
+  // Одно правило везде (доска, действие, «Студенты», шапка дела, переписка): только страна дела.
+  for (const path of ["src/components/staff/students/StudentsQueueTable.tsx", "src/components/staff/profile/CaseHeader.tsx",
+    "src/app/(staff)/messages/page.tsx", "src/components/staff/students-next/students-next-model.ts"]) {
+    assert.match(read(path), /admissionsPipelineDirectionOfCountry\((?:item\.)?row\.targetCountry\)/u, path);
+  }
   // Зеркало SQL: каждое написание из функции 284 даёт тот же код, коды стран — сами себя.
   const sql = read("supabase/migrations/284_platform_student_country_choice.sql");
   const body = sql.match(/CREATE FUNCTION platform_private\.study_country_from_text[\s\S]*?\$\$;/u)?.[0] ?? "";

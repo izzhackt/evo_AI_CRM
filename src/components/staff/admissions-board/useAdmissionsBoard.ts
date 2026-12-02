@@ -217,8 +217,9 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
     const previousRow = cards.find((row) => row.studentCaseId === studentCaseId);
     if (!previousRow) return;
     const previousStage = previousRow.pipelineStage;
-    // Карточку бросили в колонку, где она и стоит (в том числе дело в шаге, которого на доске нет): ничего не двигаем.
-    if (!target.remove && target.stage === columnFor(previousStage, direction)) return;
+    // Тот же шаг — ничего не двигаем. Карточку бросили в колонку, где она и стоит (дело в шаге, которого на доске нет, —
+    // в ближайшей колонке): тоже ничего, случайный бросок не пишет в базу. Явный выбор этой колонки в меню переводит дело.
+    if (!target.remove && (target.stage === previousStage || (via === "drag" && target.stage === columnFor(previousStage, direction)))) return;
     // Шага нет на доске направления самого дела (доска «Все страны» показывает девять колонок и китайским делам).
     if (!target.remove && !isStageOnBoard(target.stage, admissionsPipelineDirectionOfCountry(previousRow.targetCountry))) {
       setError({ message: notOnBoardMessage(stageLabel(target.stage, direction)) });

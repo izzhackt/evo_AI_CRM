@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { CaseClosure, CaseClosureReceipt } from "@/lib/platform-closure-contract";
 import type { CaseNextActionReceipt, StudentCaseQueueRow } from "@/lib/platform-student-case-queue-contract";
 import { caseDocumentsAwaitCurator } from "@/lib/v3/case-access-contract";
-import { admissionsCaseDirection, stageLabel } from "@/lib/admissions-pipeline-steps";
+import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
 import { caseDocumentsWords, taskStatus } from "@/lib/v3/wording";
 
 import { DueWord } from "../blocks/DueWord";
@@ -150,7 +150,7 @@ export function StudentQuickView({
       ) : null}
 
       <dl className="divide-y divide-border">
-        {stage ? <Fact term="Этап"><StageTrack kind="admissions" current={row.pipelineStage} direction={admissionsCaseDirection(row.targetCountry, row.admissionsDirection)} closed={row.state === "closed"} /></Fact> : null}
+        {stage ? <Fact term="Этап"><StageTrack kind="admissions" current={row.pipelineStage} direction={admissionsPipelineDirectionOfCountry(row.targetCountry)} closed={row.state === "closed"} /></Fact> : null}
         <Fact term="Куратор">
           {/* Отказ возможен только по переданному делу, поэтому после него дело ждёт куратора — как в строке списка. */}
           {answered === "declined" ? <span className="font-medium text-danger">нужен куратор</span>

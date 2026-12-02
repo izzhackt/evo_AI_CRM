@@ -217,18 +217,6 @@ export function admissionsPipelineDirectionOfCountry(country: string | null | un
 }
 
 /**
- * Направление дела там, где известны и страна, и направление (`admissions_direction`): страна решает, как на доске;
- * без известной страны — направление дела; без обоих — null (общий файл).
- */
-export function admissionsCaseDirection(
-  targetCountry: string | null | undefined,
-  admissionsDirection?: string | null,
-): AdmissionsPipelineDirection | null {
-  return admissionsPipelineDirectionOfCountry(targetCountry)
-    ?? (isAdmissionsPipelineDirection(admissionsDirection) ? admissionsDirection : null);
-}
-
-/**
  * Этап, который телефон (одна колонка доски) показывает при открытии (Э8.11): этап из адреса (`?stage=`), если он
  * из этого раздела доски направления, — обновление страницы его сохраняет; иначе первый этап с делами (дело стоит в
  * своей колонке, `columnFor`); все этапы пусты — первый.

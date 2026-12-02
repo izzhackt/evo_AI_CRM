@@ -6,7 +6,7 @@ import { Icon } from "@/components/icons";
 import { cn } from "@/components/ui";
 import { TopLayerMenu } from "@/components/staff/board/TopLayerMenu";
 import type { MoveTarget } from "@/components/staff/admissions-board/board-model";
-import { admissionsPipelineDirectionOfCountry, columnFor, isStageOnBoard, pipelineTabSteps } from "@/lib/admissions-pipeline-steps";
+import { admissionsPipelineDirectionOfCountry, isStageOnBoard, pipelineTabSteps } from "@/lib/admissions-pipeline-steps";
 import type { AdmissionsPipelineRow, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
 import { admissionsPipelineTab } from "@/lib/v3/wording";
 
@@ -48,10 +48,11 @@ export function AdmissionsCardMenu({ row, tab, direction, onMove }: Readonly<{
     setConfirmingRemove(false);
   };
   const otherTab: AdmissionsPipelineTab = tab === "admission" ? "visa" : "admission";
-  const column = columnFor(row.pipelineStage, direction);
+  // Шаги доски, кроме шага самого дела. Дело в шаге, которого на доске нет (Китай: `new`), стоит в ближайшей колонке —
+  // её шаг меню предлагает: так дело переводят в шаг своей доски.
   const caseDirection = admissionsPipelineDirectionOfCountry(row.targetCountry);
   const tabTargets = (tabKey: AdmissionsPipelineTab) =>
-    pipelineTabSteps(direction, tabKey).filter((step) => step.key !== column && isStageOnBoard(step.key, caseDirection));
+    pipelineTabSteps(direction, tabKey).filter((step) => step.key !== row.pipelineStage && isStageOnBoard(step.key, caseDirection));
   const otherTargets = tabTargets(otherTab);
   return (
     <TopLayerMenu

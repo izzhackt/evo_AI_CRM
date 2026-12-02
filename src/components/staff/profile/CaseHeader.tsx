@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { aiConsentChip } from "@/lib/ai-agents/consent";
-import { admissionsCaseDirection, stageLabel } from "@/lib/admissions-pipeline-steps";
+import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
 
 import type { CaseClosure } from "@/lib/platform-closure-contract";
 
@@ -59,7 +59,7 @@ export function CaseHeader(input: CaseHeaderInput) {
   const row = work.row;
   const stage = row ? stageLabel(row.pipelineStage) : null;
   // Дорожка — шаги доски направления дела (файлы `src/content/pipelines/admissions`): у Китая шесть.
-  const direction = row ? admissionsCaseDirection(row.targetCountry, row.admissionsDirection) : null;
+  const direction = row ? admissionsPipelineDirectionOfCountry(row.targetCountry) : null;
   const awaiting = (row?.attentionFlags.includes("awaiting_ack") ?? false) && input.acceptShown !== true;
   const closed = input.state === "closed" && input.closure?.state === "closed" ? input.closure : null;
   // Согласие студента на ИИ-помощников (миграция 320): в шапке только предупреждение «не разрешено»; «разрешено» и

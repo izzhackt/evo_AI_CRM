@@ -194,7 +194,7 @@ test("«Воронка поступления»: перетаскивание �
   assert.equal(lock.packages["node_modules/@dnd-kit/core"].license, "MIT");
   const card = read("src/components/staff/admissions-pipeline-next/AdmissionsCardNext.tsx");
   assert.match(card, /useDraggable\(\{ id: row\.studentCaseId/u);
-  assert.match(card, /<AdmissionsCardMenu row=\{row\} tab=\{tab\} onMove=\{onMove\} \/>/u, "то же меню");
+  assert.match(card, /<AdmissionsCardMenu row=\{row\} tab=\{tab\} direction=\{direction\} onMove=\{onMove\} \/>/u, "то же меню");
   const board = read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx");
   // Мышь и палец — разные датчики: `PointerSensor` перехватывает и касание (`pointerdown` приходит раньше `touchstart`), `TouchSensor` с удержанием
   // тогда не срабатывает никогда, а жест забирает прокрутка и отменяет перетаскивание (CDP-проверка в pipelines-next-static-render.cjs).

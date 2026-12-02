@@ -66,7 +66,7 @@ describe("каталог тестов", () => {
   });
 
   it("завершённых попыток нет: раздела «История» нет, строки «Здесь появятся завершённые попытки» тоже (замечание владельца 01.12.2026)", async () => {
-    const { transport } = fakeTransport({ student_assessments_v1: catalogFixture("orvis92") });
+    const { transport } = fakeTransport({ student_assessments_v1: catalogFixture("english36") });
     await renderPortal(<TestsScreen />, testApi(transport));
     expect(await screen.findByText("Не начат")).toBeTruthy();
     expect(screen.queryByTestId("tests-history")).toBeNull();
@@ -95,17 +95,17 @@ describe("каталог тестов: новый вид (30.11.2026)", () => {
   });
 
   it("завершённый: чип «Завершён», «Открыть результат» главной кнопкой, «Пройти заново» строкой, полосы нет", async () => {
-    const done = attempt(OTHER_ATTEMPT_ID, "completed", { instrumentKey: "orvis92", answeredCount: 92, questionCount: 92 });
-    const { transport } = fakeTransport({ student_assessments_v1: catalogFixture("orvis92", { completed: OTHER_ATTEMPT_ID, attempts: [done] }) });
+    const done = attempt(OTHER_ATTEMPT_ID, "completed");
+    const { transport } = fakeTransport({ student_assessments_v1: catalogFixture("english36", { completed: OTHER_ATTEMPT_ID, attempts: [done] }) });
     await renderPortal(<TestsScreen />, testApi(transport));
-    expect(await screen.findByTestId("tests-state-orvis92")).toHaveTextContent("Завершён");
-    expect(screen.getByTestId("assessment-result-orvis92")).toHaveTextContent("Открыть результат");
-    expect(fill("assessment-result-orvis92")).toBe(lightTokens.accent);
-    expect(screen.getByTestId("assessment-start-orvis92")).toHaveTextContent("Пройти заново");
-    expect(fill("assessment-start-orvis92")).not.toBe(lightTokens.accent);
-    expect(screen.queryByTestId("tests-progress-orvis92")).toBeNull();
-    await fireEvent.press(screen.getByTestId("assessment-start-orvis92"));
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92" } });
+    expect(await screen.findByTestId("tests-state-english36")).toHaveTextContent("Завершён");
+    expect(screen.getByTestId("assessment-result-english36")).toHaveTextContent("Открыть результат");
+    expect(fill("assessment-result-english36")).toBe(lightTokens.accent);
+    expect(screen.getByTestId("assessment-start-english36")).toHaveTextContent("Пройти заново");
+    expect(fill("assessment-start-english36")).not.toBe(lightTokens.accent);
+    expect(screen.queryByTestId("tests-progress-english36")).toBeNull();
+    await fireEvent.press(screen.getByTestId("assessment-start-english36"));
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36" } });
   });
 
   it("«История»: счётчик попыток у заголовка, строка - переход, читалка слышит тест, дату и действие без двойной точки", async () => {
@@ -129,15 +129,15 @@ describe("каталог тестов: новый вид (30.11.2026)", () => {
   });
 });
 
-// Одна красная кнопка на экране «Тесты» (дизайн-проверка #1634, P3-1; правило `hub/controls`: одна красная на экран, на «Учёбе» те же тесты
-// серой пилюлей). Красная - у теста, который студенту делать дальше: начатого, а если начатых нет, первого не начатого; у остальных то же
-// действие серой пилюлей, которая так же ведёт в тест.
-describe("каталог тестов: одна красная кнопка на экран (P3-1)", () => {
+// Профориентации в списках «Тестов» нет: тест интересов ORVIS в приложении только в «Профессиях» (замечание владельца 02.12.2026, на вопрос
+// об «Все тесты» он ответил «да, исправь это» 03.12.2026; `tests/catalog-visibility.ts`). Каталог с сервера по-прежнему содержит оба теста
+// (его читают «Профессии»): скрыт только список. Одна красная кнопка на экране (дизайн-проверка #1634, P3-1) теперь у единственного теста.
+describe("каталог тестов: профориентации нет, она только в «Профессиях»", () => {
   type Opts = Parameters<typeof catalogFixture>[1];
-  const ENGLISH_DRAFT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
-  const ORVIS_DRAFT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
   const ENGLISH_DONE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+  const ORVIS_DRAFT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
   const ORVIS_DONE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2";
+  const orvisAttempt = (id: string, status: "draft" | "completed") => attempt(id, status, { instrumentKey: "orvis92", answeredCount: status === "completed" ? 92 : 7, questionCount: 92 });
   /** Каталог из двух тестов (английский и интересы) в порядке каталога; попытки передаёт тест. */
   const both = (english: Opts, orvis: Opts, attempts: unknown[] = []) => ({
     instruments: [catalogFixture("english36", english).instruments[0], catalogFixture("orvis92", orvis).instruments[0]],
@@ -146,51 +146,39 @@ describe("каталог тестов: одна красная кнопка на
   const background = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).backgroundColor;
   /** Кнопки экрана с заливкой цвета действия. */
   const redButtons = () => screen.getAllByRole("button").filter((button) => StyleSheet.flatten(button.props.style)?.backgroundColor === lightTokens.accent);
-  const open = async (catalog: unknown) => {
-    const { transport } = fakeTransport({ student_assessments_v1: catalog });
+
+  it("в каталоге оба теста, оба не начаты: карточки и кнопок профориентации нет, красная «Начать» одна - у английского", async () => {
+    const { transport } = fakeTransport({ student_assessments_v1: both({}, {}) });
     await renderPortal(<TestsScreen />, testApi(transport));
     await screen.findByTestId("tests-card-english36");
-  };
-
-  it("оба не начаты: «Начать» красная у первого, у второго серая пилюля, и она так же открывает тест", async () => {
-    await open(both({}, {}));
+    expect(screen.queryByTestId("tests-card-orvis92")).toBeNull();
+    expect(screen.queryByTestId("assessment-start-orvis92")).toBeNull();
+    expect(screen.queryByText("Профориентация")).toBeNull();
     expect(redButtons()).toHaveLength(1);
     expect(background("assessment-start-english36")).toBe(lightTokens.accent);
-    expect(background("assessment-start-orvis92")).toBe(lightTokens.bg);
-    expect(screen.getByTestId("assessment-start-orvis92")).toHaveTextContent("Начать");
-    await fireEvent.press(screen.getByTestId("assessment-start-orvis92"));
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "orvis92" } });
   });
 
-  it("первый завершён, второй не начат: красная «Начать» у второго, «Открыть результат» первого серая, «Пройти заново» строкой", async () => {
-    await open(both({ completed: ENGLISH_DONE }, {}, [attempt(ENGLISH_DONE, "completed")]));
-    expect(redButtons()).toHaveLength(1);
-    expect(background("assessment-start-orvis92")).toBe(lightTokens.accent);
-    expect(background("assessment-result-english36")).toBe(lightTokens.bg);
-    expect(screen.getByTestId("assessment-start-english36")).toHaveTextContent("Пройти заново");
-    await fireEvent.press(screen.getByTestId("assessment-result-english36"));
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/tests/[key]", params: { key: "english36", attempt: ENGLISH_DONE } });
-  });
-
-  it("первый не начат, второй начат: красная «Продолжить» у начатого, а не у первого по списку", async () => {
-    const draft = attempt(ORVIS_DRAFT, "draft", { instrumentKey: "orvis92", answeredCount: 7, questionCount: 92 });
-    await open(both({}, { draft: ORVIS_DRAFT }, [draft]));
-    expect(redButtons()).toHaveLength(1);
-    expect(background("assessment-continue-orvis92")).toBe(lightTokens.accent);
-    expect(background("assessment-start-english36")).toBe(lightTokens.bg);
-  });
-
-  it("оба начаты: красная «Продолжить» у первого, у второго серая", async () => {
-    await open(both({ draft: ENGLISH_DRAFT }, { draft: ORVIS_DRAFT }, [attempt(ENGLISH_DRAFT, "draft"), attempt(ORVIS_DRAFT, "draft", { instrumentKey: "orvis92", questionCount: 92 })]));
-    expect(redButtons()).toHaveLength(1);
-    expect(background("assessment-continue-english36")).toBe(lightTokens.accent);
-    expect(background("assessment-continue-orvis92")).toBe(lightTokens.bg);
-  });
-
-  it("оба завершены: красная «Открыть результат» только у первого", async () => {
-    await open(both({ completed: ENGLISH_DONE }, { completed: ORVIS_DONE }, [attempt(ENGLISH_DONE, "completed"), attempt(ORVIS_DONE, "completed", { instrumentKey: "orvis92", answeredCount: 92, questionCount: 92 })]));
+  it("начатая и завершённая профориентация не показывается и не попадает в «Историю»: в ней только английский, красная кнопка у английского", async () => {
+    const attempts = [attempt(ENGLISH_DONE, "completed"), orvisAttempt(ORVIS_DRAFT, "draft"), orvisAttempt(ORVIS_DONE, "completed")];
+    const { transport } = fakeTransport({ student_assessments_v1: both({ completed: ENGLISH_DONE }, { draft: ORVIS_DRAFT, completed: ORVIS_DONE }, attempts) });
+    await renderPortal(<TestsScreen />, testApi(transport));
+    await screen.findByTestId("tests-card-english36");
+    expect(screen.queryByTestId("tests-card-orvis92")).toBeNull();
+    expect(screen.queryByTestId("assessment-continue-orvis92")).toBeNull();
+    expect(screen.queryByTestId("assessment-result-orvis92")).toBeNull();
+    expect(screen.queryByTestId(`history-${ORVIS_DONE}`)).toBeNull();
+    const history = within(screen.getByTestId("tests-history"));
+    expect(history.getByText("1")).toBeTruthy();
+    expect(screen.getByTestId(`history-${ENGLISH_DONE}`)).toBeTruthy();
     expect(redButtons()).toHaveLength(1);
     expect(background("assessment-result-english36")).toBe(lightTokens.accent);
-    expect(background("assessment-result-orvis92")).toBe(lightTokens.bg);
+  });
+
+  it("в каталоге только профориентация: «Тесты готовятся», ни карточки, ни «Истории» (даже при завершённой попытке)", async () => {
+    const { transport } = fakeTransport({ student_assessments_v1: catalogFixture("orvis92", { completed: ORVIS_DONE, attempts: [orvisAttempt(ORVIS_DONE, "completed")] }) });
+    await renderPortal(<TestsScreen />, testApi(transport));
+    expect(await screen.findByText("Тесты готовятся")).toBeTruthy();
+    expect(screen.queryByTestId("tests-card-orvis92")).toBeNull();
+    expect(screen.queryByTestId("tests-history")).toBeNull();
   });
 });

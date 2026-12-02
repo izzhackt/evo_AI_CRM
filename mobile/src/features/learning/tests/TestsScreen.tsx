@@ -1,4 +1,5 @@
-// «Тесты»: каталог (английский 36 заданий, интересы ORVIS 92 утверждения) и история попыток (как веб /portal/tests).
+// «Тесты»: каталог (английский 36 заданий) и история попыток (как веб /portal/tests, но без профориентации: тест интересов ORVIS в
+// приложении только в «Профессиях», замечание владельца 02.12.2026, «да, исправь это» 03.12; на сайте он в списке остаётся).
 // Новый вид приложения («Живой EVO», 30.11.2026): строка «‹ Учёба» к оглавлению вкладки и крупный заголовок, у каждого теста карточка
 // без рамки (значок как у строки теста на «Учёбе», название, состояние чипом, описание, у начатого полоса ответов), кнопка главного
 // действия и строка второго (у начатого после завершённого - «Открыть результат», у завершённого - «Пройти заново»), как карточка
@@ -21,6 +22,7 @@ import { PrimaryButton, StatusChip } from "@/features/hub/controls";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { HubCard, HubTitle, IconTile, ListRow, ProgressLine, RowLine, SectionHeading, font } from "@/features/hub/parts";
 import { PillButton } from "@/features/learning/csca/parts";
+import { visibleCatalog } from "@/features/learning/tests/catalog-visibility";
 import { assessmentDateLabel } from "@/features/learning/tests/dates";
 import { testIcon } from "@/features/learning/tests/look";
 import { useAssessmentCatalog } from "@/features/learning/tests/queries";
@@ -149,7 +151,8 @@ export function TestsScreen() {
   useRefetchOnFocus();
   const catalog = useAssessmentCatalog();
   const { refreshing, pull } = usePullRefresh(catalog.refetch);
-  const data = catalog.data;
+  // Профориентации ни карточкой, ни строкой истории здесь нет: она только в «Профессиях» (`tests/catalog-visibility.ts`).
+  const data = catalog.data ? visibleCatalog(catalog.data) : undefined;
   const primary = data ? primaryTestKey(data.instruments, data.attempts) : null;
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>

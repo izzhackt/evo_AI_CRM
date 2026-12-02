@@ -7,7 +7,7 @@ import { getPortalStrings } from "@web/lib/portal/i18n";
 import type { CscaHome } from "@web/lib/portal/csca";
 import { parseCscaHome } from "@web/lib/portal/csca";
 
-import { STUDY_HIDDEN_TESTS, cscaStudyView, englishTotals, studyTestRows } from "@/features/hub/study-model";
+import { cscaStudyView, englishTotals, studyTestRows } from "@/features/hub/study-model";
 import { SHELL_KY, SHELL_RU } from "@/i18n/strings-shell";
 import { ATTEMPT_ID, OTHER_ATTEMPT_ID, catalogFixture } from "@/test-fixtures/assessment";
 
@@ -88,9 +88,8 @@ describe("английский и тесты", () => {
     expect(studyTestRows(catalogFixture("english36") as never, s)[0]).toMatchObject({ status: "Не начат", state: "new", action: "Начать" });
   });
 
-  it("профориентации (тест интересов ORVIS) среди строк «Учёбы» нет: она в «Профессиях» (замечание шефа 02.12.2026)", () => {
+  it("профориентации (тест интересов ORVIS) среди строк «Учёбы» нет: она только в «Профессиях» (замечание владельца 02.12.2026, «да, исправь это» 03.12)", () => {
     const s = getPortalStrings("tests", "ru");
-    expect(STUDY_HIDDEN_TESTS).toEqual(["orvis92"]);
     expect(studyTestRows(catalogFixture("orvis92", { completed: OTHER_ATTEMPT_ID }) as never, s)).toEqual([]);
     const both = { instruments: [...catalogFixture("orvis92").instruments, ...catalogFixture("english36").instruments], attempts: [] };
     expect(studyTestRows(both as never, s).map((row) => row.key)).toEqual(["english36"]);

@@ -1,6 +1,7 @@
 // Секции «Английский», «Тесты» и «Университеты» на «Учёбе» (новый вид, 30.11.2026). Строка английского ведёт в раздел и показывает
 // пройденные уроки всех модулей; тесты - по строке на тест из каталога «Тестов» с состоянием и одним действием (вся строка - кнопка),
-// у заголовка - «Все тесты» к странице «Тесты» с историей; профориентации здесь нет (02.12.2026, `study-model.ts`). «Университеты» -
+// у заголовка - «Все тесты» к странице «Тесты» с историей; профориентации здесь и там нет, она только в «Профессиях» (02-03.12.2026,
+// `tests/catalog-visibility.ts`). «Университеты» -
 // строка каталога со счётом избранного (замечание шефа 02.12.2026: не в «Ещё», а в «Учёбе»).
 import { Landmark, Languages, ListChecks, SpellCheck, type LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
@@ -90,11 +91,10 @@ export function TestsStudySection({ index }: { index: number }) {
   const s = t("tests");
   const catalog = useAssessmentCatalog();
   const rows = catalog.data ? studyTestRows(catalog.data, s) : null;
-  // В каталоге есть тесты, даже если на «Учёбе» их строк нет (профориентация живёт в «Профессиях»): «Все тесты» ведут и к ним.
-  const anyTest = (catalog.data?.instruments.length ?? 0) > 0;
   const openSection = useOpenSection();
-  // «Все тесты» - страница «Тесты» с историей попыток (раньше до неё доходили только из «Профиля»); без тестов вести некуда.
-  const all = anyTest ? <LinkButton label={s.backToCatalog} onPress={() => openSection("tests", "/tests")} testID="study-tests-all" /> : null;
+  // «Все тесты» - страница «Тесты» с историей попыток (раньше до неё доходили только из «Профиля»); без тестов вести некуда. Профориентации
+  // нет ни в строках, ни на той странице (`visibleCatalog`), так что «Все тесты» показывают те же тесты, что строки.
+  const all = rows && rows.length > 0 ? <LinkButton label={s.backToCatalog} onPress={() => openSection("tests", "/tests")} testID="study-tests-all" /> : null;
   return (
     <EnterItem index={index}>
       <View style={{ gap: 10 }} testID="study-tests">
@@ -106,11 +106,9 @@ export function TestsStudySection({ index }: { index: number }) {
             <CardSkeleton label={m("state.loading")} lines={2} />
           )
         ) : rows.length === 0 ? (
-          anyTest ? null : (
-            <Text variant="secondary" tone="text2" testID="study-tests-empty">
-              {s.emptyTitle}
-            </Text>
-          )
+          <Text variant="secondary" tone="text2" testID="study-tests-empty">
+            {s.emptyTitle}
+          </Text>
         ) : (
           rows.map((row) => <TestRow key={row.key} row={row} />)
         )}

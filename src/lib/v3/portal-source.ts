@@ -1,3 +1,4 @@
+import { UPLOAD_DOCUMENT_MIME_TYPES } from "../portal/upload-limits.ts";
 import "server-only";
 
 import { ADMISSIONS_PIPELINE_STAGES } from "../platform-admissions-pipeline-contract.ts";
@@ -29,11 +30,7 @@ const NOTIFICATION_CODE_PATTERN = /^[a-z][a-z0-9_.-]*$/;
 const CONTROL_CHARACTER_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const MAX_POSTGRES_BIGINT = BigInt("9223372036854775807");
 
-const DOCUMENT_MIME_TYPES = [
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-] as const;
+const DOCUMENT_MIME_TYPES = UPLOAD_DOCUMENT_MIME_TYPES;
 
 export type StudentPortalDocumentMimeType = (typeof DOCUMENT_MIME_TYPES)[number];
 

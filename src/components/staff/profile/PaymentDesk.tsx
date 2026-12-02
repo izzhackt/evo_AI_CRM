@@ -1,5 +1,6 @@
 "use client";
 
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
 import { createContext, useActionState, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 
@@ -17,8 +18,7 @@ import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 import { moneyAmount } from "./case-money-view";
 
 const words = caseMoneyWords.pay;
-const UPLOAD_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
-const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+const UPLOAD_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
 const MESSAGES: Record<CaseAgreementState["status"], string> = {
   idle: "",
   saved: "Сохранено.",
@@ -150,7 +150,7 @@ function FilePick({ inputRef, label }: Readonly<{ inputRef: RefObject<HTMLInputE
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-2">
       <label className={`${QUEUE_SECONDARY} cursor-pointer has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus-ring`}>
-        <input ref={inputRef} type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only"
+        <input ref={inputRef} type="file" accept={UPLOAD_DOCUMENT_ACCEPT} className="sr-only"
           onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.files?.[0]?.name ?? null)} />
         {label}
       </label>

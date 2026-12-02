@@ -1,5 +1,6 @@
 "use client";
 
+import { UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
 import { useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type {
   ApplicationDocumentItemTarget, ApplicationDocuments,
@@ -150,7 +151,7 @@ export function ProgramDocumentUpload({ scope, target, audience, strings, onSave
   return <form className={styles.form} onSubmit={save} aria-busy={busy || elsewhere}>
     <div>
       <label className={styles.label} htmlFor={inputId}>{shownRetained ? strings.reselectFile : strings.chooseFile}</label>
-      <input ref={input} id={inputId} className={styles.input} type="file" accept="application/pdf,image/jpeg,image/png"
+      <input ref={input} id={inputId} className={styles.input} type="file" accept={UPLOAD_DOCUMENT_ACCEPT}
         required disabled={inert} aria-describedby={`${inputId}-help`} />
       <p id={`${inputId}-help`} className={styles.meta}>{strings.formats}</p>
     </div>

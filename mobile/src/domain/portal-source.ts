@@ -4,6 +4,7 @@
 // синтетических строках (src/domain/__tests__/portal-source.test.ts).
 // Любое отклонение формы: `PortalDecodeError` без текста данных. Экран берёт строку
 // ошибки из словаря i18n, ответ сервера не показывается.
+import { UPLOAD_DOCUMENT_MIME_TYPES } from "@web/lib/portal/upload-limits";
 import { ADMISSIONS_PIPELINE_STAGES } from "@web/lib/platform-admissions-pipeline-contract";
 import {
   PLATFORM_OBLIGATION_CATEGORIES,
@@ -90,7 +91,7 @@ export const DOCUMENT_SLOT_STATUSES = ["required", "submitted", "approved", "cor
 export const DOCUMENT_REVIEW_DECISIONS = ["approved", "correction_required", "rejected"] as const;
 export type DocumentSlotStatus = (typeof DOCUMENT_SLOT_STATUSES)[number];
 export type DocumentReviewDecision = (typeof DOCUMENT_REVIEW_DECISIONS)[number];
-export const DOCUMENT_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
+export const DOCUMENT_MIME_TYPES = UPLOAD_DOCUMENT_MIME_TYPES;
 export type DocumentMimeType = (typeof DOCUMENT_MIME_TYPES)[number];
 const REQUIREMENT_KEY_PATTERN = /^[a-z][a-z0-9_.-]*$/;
 

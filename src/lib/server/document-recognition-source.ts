@@ -1,9 +1,10 @@
+import { UPLOAD_MAX_BYTES, isUploadDocumentMimeType } from "../portal/upload-limits.ts";
 import "server-only";
 import { createHash } from "node:crypto";
 import { getPlatformSupabaseBackendConfig, type PlatformSupabaseBackendConfig } from "./platform-supabase-backend-config.ts";
 import { createPlatformSupabaseServiceClient } from "./platform-supabase-service-client.ts";
 
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_BYTES = UPLOAD_MAX_BYTES;
 const DEADLINE_MS = 15_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{64}$/;
@@ -44,7 +45,7 @@ function fail(code: Failure = "source_unavailable"): never { throw new DocumentR
 function validIdentity(value: DocumentRecognitionSourceIdentity): boolean {
   return ID_KEYS.every(key => typeof value[key] === "string" && UUID.test(value[key]))
     && SHA.test(value.source_sha256) && Number.isSafeInteger(value.source_bytes) && value.source_bytes > 0 && value.source_bytes <= MAX_BYTES
-    && ["application/pdf", "image/jpeg", "image/png"].includes(value.source_mime);
+    && isUploadDocumentMimeType(value.source_mime);
 }
 function parseGrant(value: unknown, expected: DocumentRecognitionSourceIdentity, now: number): Grant {
   if (!record(value) || Object.keys(value).length !== GRANT_KEYS.length || !GRANT_KEYS.every(key => Object.hasOwn(value, key))) fail();

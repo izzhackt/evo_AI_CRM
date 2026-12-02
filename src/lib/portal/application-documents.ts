@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES, isUploadDocumentMimeType } from "./upload-limits.ts";
 import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
 import { decimalVersion, scalarText, timestamp, deadline, requirementKey, parseApplicationRequirementsV2,
   type ApplicationRequirementsV2, type ApplicationRequirementDeadline } from "./application-requirements-v2.ts";
@@ -50,7 +51,7 @@ export type ApplicationDocumentReviewReceipt = Readonly<{
 export type ApplicationDocumentSubmitResult = Readonly<{ ok: true; receipt: ApplicationDocumentSubmitReceipt }> | ApplicationDocumentFailureResult;
 export type ApplicationDocumentReviewResult = Readonly<{ ok: true; receipt: ApplicationDocumentReviewReceipt }> | ApplicationDocumentFailureResult;
 
-export const APPLICATION_DOCUMENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const APPLICATION_DOCUMENT_MAX_FILE_BYTES = UPLOAD_MAX_BYTES;
 const ITEM_TARGET_KEYS = ["studentCaseId", "applicationId", "requirementsRevisionId", "requirementItemId", "documentSlotId"] as const;
 const FILE_KEYS = ["originalFilename", "declaredMimeType", "byteSize", "sha256Hex"] as const;
 const HEADER_KEYS = ["protocolVersion", ...ITEM_TARGET_KEYS, "file"] as const;
@@ -83,7 +84,7 @@ export function parseApplicationDocumentItemTarget(value: unknown): ApplicationD
 export function parseApplicationDocumentFileMetadata(value: unknown): ApplicationDocumentFileMetadata | null {
   const row = applicationDocumentRecord(value);
   if (!row || !applicationDocumentExact(row, FILE_KEYS) || !applicationDocumentFilename(row.originalFilename)
-    || !["application/pdf", "image/jpeg", "image/png"].includes(String(row.declaredMimeType))
+    || !isUploadDocumentMimeType(row.declaredMimeType)
     || typeof row.declaredMimeType !== "string" || !decimalVersion(row.byteSize)
     || BigInt(row.byteSize) > BigInt(APPLICATION_DOCUMENT_MAX_FILE_BYTES) || !applicationDocumentHash(row.sha256Hex)) return null;
   return { originalFilename: row.originalFilename, declaredMimeType: row.declaredMimeType as ApplicationDocumentFileMetadata["declaredMimeType"], byteSize: row.byteSize, sha256Hex: row.sha256Hex };

@@ -73,9 +73,16 @@ export type StudyTestRow = Readonly<{
   attemptId: string | null;
 }>;
 
+/**
+ * Тесты, которых нет в блоке «Тесты» на «Учёбе»: профориентация (тест интересов ORVIS) живёт в «Профессиях» во вкладке «Ещё»
+ * (замечание шефа 02.12.2026). Сам тест остаётся в «Все тесты»: когда доступен подбор с Эви, «Профессии» показывают Эви, а не
+ * карточку теста, и к тесту ведёт только каталог «Тестов» (решение владельца 17.11.2026).
+ */
+export const STUDY_HIDDEN_TESTS: readonly StudentAssessmentKey[] = ["orvis92"];
+
 /** Строки тестов как карточки каталога «Тестов»: черновик продолжают, завершённый открывают результатом, новый начинают. */
 export function studyTestRows(catalog: AssessmentCatalog, s: PortalStrings<"tests">): StudyTestRow[] {
-  return catalog.instruments.map((instrument) => {
+  return catalog.instruments.filter((instrument) => !STUDY_HIDDEN_TESTS.includes(instrument.instrumentKey)).map((instrument) => {
     const draft = instrument.draftAttemptId ? catalog.attempts.find((attempt) => attempt.attemptId === instrument.draftAttemptId) : undefined;
     const completed = instrument.latestCompletedAttemptId;
     const base = { key: instrument.instrumentKey, title: instrument.metadata.title };

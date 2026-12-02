@@ -1,10 +1,11 @@
-// Секции «Английский» и «Тесты» на «Учёбе» (новый вид, 30.11.2026). Строка английского ведёт в раздел и показывает пройденные
-// уроки всех модулей; тесты - по строке на тест из каталога «Тестов» с состоянием и одним действием (вся строка - кнопка), у
-// заголовка - «Все тесты» к странице «Тесты» с историей.
-import { Compass, Languages, ListChecks, SpellCheck, type LucideIcon } from "lucide-react-native";
+// Секции «Английский», «Тесты» и «Университеты» на «Учёбе» (новый вид, 30.11.2026). Строка английского ведёт в раздел и показывает
+// пройденные уроки всех модулей; тесты - по строке на тест из каталога «Тестов» с состоянием и одним действием (вся строка - кнопка),
+// у заголовка - «Все тесты» к странице «Тесты» с историей; профориентации здесь нет (02.12.2026, `study-model.ts`). «Университеты» -
+// строка каталога со счётом избранного (замечание шефа 02.12.2026: не в «Ещё», а в «Учёбе»).
+import { Landmark, Languages, ListChecks, SpellCheck, type LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
 
-import { loadErrorKey } from "@/api/queries";
+import { loadErrorKey, useFavorites } from "@/api/queries";
 import { englishTotals, studyTestRows, type StudyTestRow } from "@/features/hub/study-model";
 import { Pill } from "@/features/hub/controls";
 import { Chevron, IconTile, NavCard, ProgressLine, SectionHeading, font } from "@/features/hub/parts";
@@ -53,8 +54,8 @@ export function EnglishStudySection({ index }: { index: number }) {
   );
 }
 
-/** Значок теста по ключу: английский - проверка написания, интересы ORVIS - компас; незнакомый - список с галочками. */
-const TEST_ICON: Readonly<Record<string, LucideIcon>> = { english36: SpellCheck, orvis92: Compass };
+/** Значок теста по ключу: английский - проверка написания; незнакомый - список с галочками (теста интересов на «Учёбе» нет). */
+const TEST_ICON: Readonly<Record<string, LucideIcon>> = { english36: SpellCheck };
 
 function TestRow({ row }: { row: StudyTestRow }) {
   const openSection = useOpenSection();
@@ -89,9 +90,11 @@ export function TestsStudySection({ index }: { index: number }) {
   const s = t("tests");
   const catalog = useAssessmentCatalog();
   const rows = catalog.data ? studyTestRows(catalog.data, s) : null;
+  // В каталоге есть тесты, даже если на «Учёбе» их строк нет (профориентация живёт в «Профессиях»): «Все тесты» ведут и к ним.
+  const anyTest = (catalog.data?.instruments.length ?? 0) > 0;
   const openSection = useOpenSection();
   // «Все тесты» - страница «Тесты» с историей попыток (раньше до неё доходили только из «Профиля»); без тестов вести некуда.
-  const all = rows && rows.length > 0 ? <LinkButton label={s.backToCatalog} onPress={() => openSection("tests", "/tests")} testID="study-tests-all" /> : null;
+  const all = anyTest ? <LinkButton label={s.backToCatalog} onPress={() => openSection("tests", "/tests")} testID="study-tests-all" /> : null;
   return (
     <EnterItem index={index}>
       <View style={{ gap: 10 }} testID="study-tests">
@@ -103,13 +106,49 @@ export function TestsStudySection({ index }: { index: number }) {
             <CardSkeleton label={m("state.loading")} lines={2} />
           )
         ) : rows.length === 0 ? (
-          <Text variant="secondary" tone="text2" testID="study-tests-empty">
-            {s.emptyTitle}
-          </Text>
+          anyTest ? null : (
+            <Text variant="secondary" tone="text2" testID="study-tests-empty">
+              {s.emptyTitle}
+            </Text>
+          )
         ) : (
           rows.map((row) => <TestRow key={row.key} row={row} />)
         )}
       </View>
+    </EnterItem>
+  );
+}
+
+/**
+ * «Университеты» на «Учёбе» (замечание шефа 02.12.2026: не в «Ещё»): карточка каталога вузов со счётом избранного, как строка
+ * прежней группы «Выбор» на «Ещё». Последней на вкладке: сначала сама учёба (CSCA, английский, тесты).
+ * Своего заголовка у карточки нет (одно слово дважды), поэтому над ней тот же отступ, что у заголовка секции (`SectionHeading`: 8 pt
+ * сверху плюс зазор вкладки 16 pt): с одним зазором 16 pt она читается третьей строкой блока «Тесты» (код-ревью #1636, снимок «После»).
+ */
+export function UniversitiesStudySection({ index }: { index: number }) {
+  const { shell, m, format } = useLang();
+  const favorites = useFavorites();
+  const count = favorites.data?.total ?? 0;
+  const title = shell["nav.universities"];
+  const value = count > 0 ? format(m("shell.moreFavorites"), { count: String(count) }) : null;
+  // Раздел с начала: вуз или страна, оставшиеся в стеке раздела с прошлого раза, не встают под каталог (`shell/open-section.ts`).
+  const openSection = useOpenSection();
+  return (
+    <EnterItem index={index} style={{ marginTop: 8 }} testID="study-universities-section">
+      <NavCard label={value ? `${title}. ${value}` : title} onPress={() => openSection("universities", "/universities")} testID="study-universities">
+        <IconTile icon={Landmark} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="body" style={font.rowTitle}>
+            {title}
+          </Text>
+          {value ? (
+            <Text variant="secondary" tone="text2" style={font.sub} testID="study-universities-favorites">
+              {value}
+            </Text>
+          ) : null}
+        </View>
+        <Chevron />
+      </NavCard>
     </EnterItem>
   );
 }

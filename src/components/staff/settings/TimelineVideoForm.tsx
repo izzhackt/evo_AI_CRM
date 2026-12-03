@@ -15,7 +15,8 @@ const errorWord = (code: unknown): string => (typeof code === "string" && TIMELI
 /**
  * Названия ru/ky и источник ролика: файл mp4 (через `POST /api/v3/settings/timeline-videos` с прогрессом) или ссылка
  * (прямой .mp4 или YouTube, server action). У опубликованного можно поменять только названия. Id запроса держится до
- * определённого ответа: повтор после обрыва вернёт прежнюю квитанцию, а не вторую запись.
+ * определённого ответа: повтор после обрыва вернёт прежнюю квитанцию, а не вторую запись. Смена источника - новый id: иначе
+ * повтор вернул бы квитанцию прежнего источника и «Сохранено» без новой записи.
  */
 export function TimelineVideoForm({ row, onLockedChange }: Readonly<{ row: TimelineVideoRow; onLockedChange?: (locked: boolean) => void }>) {
   const router = useRouter();
@@ -97,7 +98,7 @@ export function TimelineVideoForm({ row, onLockedChange }: Readonly<{ row: Timel
         <div className="flex flex-wrap gap-3">
           {sources.map((option) => (
             <label key={option.key} className="inline-flex min-h-11 items-center gap-2 t-label text-fg">
-              <input type="radio" name={`${id}-source`} checked={source === option.key} onChange={() => setSource(option.key)} disabled={busy} />
+              <input type="radio" name={`${id}-source`} checked={source === option.key} onChange={() => { request.current = crypto.randomUUID(); setSource(option.key); }} disabled={busy} />
               {option.label}
             </label>
           ))}

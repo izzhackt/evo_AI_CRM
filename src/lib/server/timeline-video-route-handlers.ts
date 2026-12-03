@@ -15,7 +15,7 @@ import { STANDARD_UPLOAD_MAX_BYTES, uploadSupabaseStorageObjectWithTus } from ".
  * `POST /api/v3/settings/timeline-videos` (миграция 390): системный администратор вне просмотра роли загружает mp4 к ключу пути.
  * Байты идут через наш сервер (шаблон «Реквизитов», #551), прямой загрузки из браузера в Storage нет. Порядок: сессия и Origin,
  * отказ в просмотре роли, предел тела, поля, MIME и сигнатура `ftyp`, право в базе (42501 - до хранения байтов), объект с новым
- * именем (TUS частями по 6 МиБ), запись `record_timeline_video_v1` с id запроса. Сбой записи или повтор удаляет новый объект;
+ * именем (TUS частями по 6 МиБ), запись `record_timeline_video_v1` с id запроса. Отказ базы (SQLSTATE) или повтор удаляет новый объект, обрыв - нет;
  * успешная замена удаляет прежний (публичная отдача кэшируется 7 дней, поэтому имя каждый раз новое).
  * ClamAV здесь намеренно не вызывается (решение владельца Р2): загружает только администратор, ролик обучающий, а clamd не
  * проверен на 50 МБ (StreamMaxLength).
@@ -45,6 +45,16 @@ function title(value: FormDataEntryValue | null): string | null {
 /** MP4 (ISO BMFF): байты 4-8 - «ftyp». */
 export function looksLikeMp4(bytes: Uint8Array): boolean {
   return bytes.byteLength >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+}
+
+/**
+ * Запись точно не прошла: PostgREST ответил с кодом SQLSTATE или своим PGRST*. Обрыв (status 0), шлюз 502/504 без кода или
+ * исключение - неизвестно, закоммитила ли база: объект тогда остаётся (возможный остаток лучше ролика, который ведёт в пустоту),
+ * повтор с тем же id запроса получит квитанцию первой записи и уберёт лишний объект.
+ */
+function recordSurelyFailed(saved: Readonly<{ status?: number; error: Readonly<{ code?: string }> }>): boolean {
+  const code = saved.error.code;
+  return saved.status !== 0 && typeof code === "string" && (/^[0-9A-Z]{5}$/u.test(code) || code.startsWith("PGRST"));
 }
 
 function rpcFailure(error: Readonly<{ code?: string }>): Response {
@@ -100,18 +110,15 @@ export function createTimelineVideoUploadHandler(overrides?: Partial<TimelineVid
           p_object_path: objectName, p_byte_size: bytes.byteLength, p_external_url: null, p_youtube_id: null, p_request_id: requestId.toLowerCase(),
         });
       } catch {
-        await deps.removeObject(objectName);
         return errorResponse(503, "timeline_video_unavailable");
       }
       if (saved.error) {
-        await deps.removeObject(objectName);
+        if (recordSurelyFailed(saved)) await deps.removeObject(objectName);
         return rpcFailure(saved.error);
       }
       const result = saved.data as Record<string, unknown> | null;
-      if (!result || result.video_key !== videoKey) {
-        await deps.removeObject(objectName);
-        return errorResponse(503, "timeline_video_unavailable");
-      }
+      // Ответ не по контракту: запись могла пройти, объект не трогаем.
+      if (!result || result.video_key !== videoKey) return errorResponse(503, "timeline_video_unavailable");
       // Повтор: первая попытка уже записала свой объект, этот лишний.
       if (result.replayed === true || result.object_path !== objectName) await deps.removeObject(objectName);
       const replaced = result.replaced_object_path;

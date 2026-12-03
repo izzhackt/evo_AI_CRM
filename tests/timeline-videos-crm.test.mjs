@@ -131,6 +131,13 @@ test("the upload handler records the file, removes the new object on a failed re
     assert.ok(response.status >= 400);
     assert.deepEqual(h.log.removed, [path], `failed record (${error.code}) removes the uploaded object`);
   }
+  // Обрыв после возможного коммита: объект остаётся, иначе опубликованный ролик вёл бы в пустоту.
+  for (const record of [{ data: null, error: { code: "" }, status: 0 }, { data: null, error: { message: "Bad gateway" }, status: 502 },
+    { data: { unexpected: true }, error: null }, () => { throw new Error("socket"); }]) {
+    h = harness({ record });
+    assert.equal((await h.handler(upload())).status, 503);
+    assert.deepEqual(h.log.removed, [], "an unknown outcome keeps the uploaded object");
+  }
   h = harness({ store: false });
   assert.deepEqual(await code(await h.handler(upload())), [503, "storage_unavailable"]);
   assert.equal(h.log.rpc.some(([name]) => name === "record_timeline_video_v1"), false, "no record without a stored object");

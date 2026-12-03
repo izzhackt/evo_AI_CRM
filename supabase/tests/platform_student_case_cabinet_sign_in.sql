@@ -159,8 +159,9 @@ SELECT pg_temp.a388_assert(pg_temp.a388_card(101, 401) #>> '{ok,last_sign_in_at}
     AND jsonb_typeof(pg_temp.a388_card(101, 402) -> 'ok' -> 'last_sign_in_at') = 'null',
   'staff sign-ins are never read as a student''s: a case without a student stays null');
 
--- A student whose profile is blocked is not «bound» for the card (the same filter as for the login and the e-mail): no login
--- and no date, although that Auth user did sign in on 2026-11-20. Active again, the date is back.
+-- A student whose profile is blocked is not «bound» for the card (the same filters as for the login and the e-mail: active
+-- profile, active membership, role student): no login and no date, although that Auth user did sign in on 2026-11-20.
+-- Active again, the date is back.
 UPDATE platform.profiles SET status = 'blocked' WHERE auth_user_id = pg_temp.a388_id(112);
 SELECT pg_temp.a388_assert(jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> 'last_sign_in_at') = 'null'
     AND jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> 'login') = 'null',
@@ -168,6 +169,27 @@ SELECT pg_temp.a388_assert(jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> '
 UPDATE platform.profiles SET status = 'active' WHERE auth_user_id = pg_temp.a388_id(112);
 SELECT pg_temp.a388_assert(pg_temp.a388_card(101, 403) #>> '{ok,last_sign_in_at}' = '2026-11-20T15:30:00+00:00',
   'the date is back when the student is active again');
+-- The other two filters of the binding hold too: a membership that is not active, and a membership whose role is not «student».
+SET LOCAL session_replication_role = replica;
+UPDATE platform.organization_memberships SET status = 'inactive'
+  WHERE id = (SELECT student_membership_id FROM platform.student_cases WHERE id = pg_temp.a388_id(403));
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.a388_assert(jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> 'last_sign_in_at') = 'null'
+    AND jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> 'login') = 'null',
+  'a student whose membership is not active is not read: ' || (pg_temp.a388_card(101, 403))::TEXT);
+SET LOCAL session_replication_role = replica;
+UPDATE platform.organization_memberships SET status = 'active', "current_role" = 'sales'
+  WHERE id = (SELECT student_membership_id FROM platform.student_cases WHERE id = pg_temp.a388_id(403));
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.a388_assert(jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> 'last_sign_in_at') = 'null'
+    AND jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> 'login') = 'null',
+  'a membership whose role is not student is not read: ' || (pg_temp.a388_card(101, 403))::TEXT);
+SET LOCAL session_replication_role = replica;
+UPDATE platform.organization_memberships SET "current_role" = 'student'
+  WHERE id = (SELECT student_membership_id FROM platform.student_cases WHERE id = pg_temp.a388_id(403));
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.a388_assert(pg_temp.a388_card(101, 403) #>> '{ok,last_sign_in_at}' = '2026-11-20T15:30:00+00:00',
+  'the date is back when the membership is the student''s again');
 
 -- ---------------------------------------------------------------------------
 -- 3. Nothing else in the card changed.

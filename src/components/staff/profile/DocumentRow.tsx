@@ -31,21 +31,19 @@ import type { PlatformDocumentReviewDecision } from "@/lib/platform-private-docu
 import { caseMomentLabel } from "./case-work-view";
 import { ChecklistFeedback, useRefreshAfterSave } from "./DocumentChecklistFeedback";
 import { DocumentPreviewButton, PREVIEW_LINK } from "./DocumentPreviewButton";
-import { DocumentRecognitionJobs } from "./DocumentRecognitionJobs";
 import { DOCUMENT_UPLOAD_TYPES, type DocumentUploadState } from "./document-upload";
 import { documentStatusChip } from "./documents-view";
 import type {
   DocumentCaseLinkTarget,
   DocumentItem,
-  DocumentRecognitionAccess,
   DocumentUploadAccess,
 } from "./document-types";
 
 /**
  * Строка чек-листа (Э8.1): название · файл · одно слово состояния · дата
  * текущей версии · «Просмотреть» · решение в строке. Редкое — в «⋯»:
- * «Скачать», «Заменить файл», «Изменить пункт», «Связи», «Убрать»,
- * «Распознавание»; выбранное раскрывается под строкой, по одному.
+ * «Скачать», «Заменить файл», «Изменить пункт», «Связи», «Убрать»;
+ * выбранное раскрывается под строкой, по одному.
  *
  * Строка — своя сетка по ширине области (container query `documents`):
  * колонки фиксированные, потому что у каждой строки своя сетка, общей таблицы
@@ -58,7 +56,7 @@ const UPLOAD_LABEL = "v3-raised inline-flex min-h-11 cursor-pointer items-center
 
 const TEXT_BUTTON = "inline-flex min-h-11 items-center rounded-nav px-2 t-label text-fg-2 underline underline-offset-4 hover:text-fg";
 
-type Panel = "return" | "edit" | "links" | "remove" | "recognition";
+type Panel = "return" | "edit" | "links" | "remove";
 
 const subscribeNothing = () => () => {};
 
@@ -70,7 +68,7 @@ export function useHydrated(): boolean {
   return useSyncExternalStore(subscribeNothing, () => true, () => false);
 }
 
-const PANEL_TITLE: Readonly<Record<Exclude<Panel, "recognition">, string>> = {
+const PANEL_TITLE: Readonly<Record<Panel, string>> = {
   return: "Вернуть студенту",
   edit: "Изменить пункт",
   links: "Связи",
@@ -331,7 +329,6 @@ export function DocumentRow({
   item,
   studentCaseId,
   uploadAccess,
-  recognition,
   today,
   upload,
   onUpload,
@@ -339,7 +336,6 @@ export function DocumentRow({
   item: DocumentItem;
   studentCaseId: string | null;
   uploadAccess: DocumentUploadAccess;
-  recognition: DocumentRecognitionAccess | null;
   /** «Сегодня» по Бишкеку с сервера: дата строки без года текущего года. */
   today: string;
   upload: DocumentUploadState;
@@ -360,7 +356,7 @@ export function DocumentRow({
   const reviewSending = useRef(false);
 
   useEffect(() => {
-    if (panel && panel !== "recognition") panelHeadingRef.current?.focus();
+    if (panel) panelHeadingRef.current?.focus();
   }, [panel]);
 
   // Текущая версия файла; null — файла нет (сужает тип, в отличие от булева флага).
@@ -451,15 +447,9 @@ export function DocumentRow({
       {canEditItem ? (
         <button type="button" className={MENU_ITEM} disabled={!hydrated} onClick={() => { close(); setPanel("remove"); }}>Убрать в архив…</button>
       ) : null}
-      {recognition && present ? (
-        <button type="button" className={MENU_ITEM} disabled={!hydrated} onClick={() => { close(); setPanel((open) => open === "recognition" ? null : "recognition"); }}>
-          Распознавание
-        </button>
-      ) : null}
     </>
   );
-  const hasMenu = current?.downloadReady === true || (present && uploadRequestId !== null) || canEditItem
-    || (recognition !== null && present);
+  const hasMenu = current?.downloadReady === true || (present && uploadRequestId !== null) || canEditItem;
 
   return (
     <li
@@ -634,12 +624,7 @@ export function DocumentRow({
         </div>
       ) : null}
 
-      {panel === "recognition" && recognition && current ? (
-        <DocumentRecognitionJobs key={current.currentVersionId} access={recognition} initiallyOpen
-          sourceVersionId={current.currentVersionId} sourceReady={current.downloadReady} />
-      ) : null}
-
-      {panel && panel !== "recognition" ? (
+      {panel ? (
         <div className="mt-3 max-w-3xl space-y-3 border-t border-border pt-2" data-testid="v3-document-panel" data-panel={panel}>
           <div className="flex items-center justify-between gap-3">
             <h4 ref={panelHeadingRef} tabIndex={-1} className="t-item text-fg">{PANEL_TITLE[panel]}</h4>

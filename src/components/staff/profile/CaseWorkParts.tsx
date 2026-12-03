@@ -17,7 +17,7 @@ import { CaseAcceptDrawer } from "./CaseAcceptDrawer";
 import { CaseCabinetAccount } from "./CaseCabinetAccount";
 import { CaseHeader, type CaseHeaderInput } from "./CaseHeader";
 import { CaseMoreMenu } from "./CaseMoreMenu";
-import { CaseHelpNoAccess, CaseOverview, type CaseOverviewInput } from "./CaseOverview";
+import { CaseOverview, type CaseOverviewInput } from "./CaseOverview";
 import { CaseSaleData, CaseSaleUnavailable } from "./CaseSaleData";
 import { LeadNoteComposer } from "./LeadNoteComposer";
 import { StudentPortalAccessControls } from "./StudentPortalAccessCard";
@@ -71,8 +71,6 @@ export type CaseWorkPartsInput = Readonly<{
   salesDataOpen: boolean;
   /** `?panel=curator`: открыта панель «Сменить куратора» — прочитанное замещение по делу; null — панель закрыта. */
   curatorChange?: Readonly<{ coverage: StudentsCoverage; requestId: string }> | null;
-  /** «Обращения студента» (`CaseHelpWorkspace` — своё чтение); null — не показываются. */
-  help: ReactNode;
 }>;
 
 /**
@@ -302,8 +300,6 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     salesData,
     salesDataSummary,
     salesDataOpen: input.salesDataOpen,
-    help: assignOnly ? <CaseHelpNoAccess /> : input.help,
-    helpNoAccess: assignOnly,
     handoffEditable: !preview && !assignOnly && input.stepAccess.kind === "edit",
     feed,
     // Та же заметка, что у Lead 360 (Э4): то же действие, субъект и предел; просмотр роли не пишет,

@@ -24,7 +24,6 @@ import { LeadEditGroups } from "./LeadEditGroups";
 import { HandoffResponseSummary } from "./ProfileSalesTransition";
 import { FeedMore } from "./FeedMore";
 import { FEED_LINK, FeedChat, FeedEvent, FeedNote, FeedPointer } from "./FeedRow";
-import { NamedCard } from "./next/NamedCard";
 import {
   CASE_FACTS_ID,
   CASE_FEED_SHOWN,
@@ -87,9 +86,6 @@ export type CaseOverviewInput = Readonly<{
   /** Строка у названия группы: менеджер продаж или сумма и день продажи дела без продаж. */
   salesDataSummary: string;
   salesDataOpen: boolean;
-  help: ReactNode;
-  /** Читатель «Ждут куратора» без права на дело: вместо обращений - «нет доступа» (`help` это и есть). «Новый вид» рисует то же карточкой. */
-  helpNoAccess?: boolean;
   /** Кнопка «Собрать передачу» (миграция 383): те же держатели, что у записи шага дела; в просмотре роли и у закрытого дела её нет. */
   handoffEditable?: boolean;
   /** Лента (`caseFeed`) и заметка в одну строку; null — писать заметки нельзя (просмотр роли). */
@@ -433,27 +429,6 @@ export function Groups({ input, bare = false }: Readonly<{ input: CaseOverviewIn
   );
 }
 
-/**
- * «Обращения студента» для читателя «Ждут куратора» без права на само дело
- * (248/281): обращения ему не читаются, поэтому вместо чтения с «Обновите
- * страницу» — тот же заголовок и честное «нет доступа».
- */
-export function CaseHelpNoAccess({ card = false }: Readonly<{ card?: boolean }>) {
-  if (card) {
-    return (
-      <NamedCard title="Обращения студента" id="case-help" testId="v3-case-help-forbidden">
-        <p className="t-body-compact text-fg-2">Нет доступа к обращениям этого дела.</p>
-      </NamedCard>
-    );
-  }
-  return (
-    <section id="case-help" className="border-y border-border py-3" data-testid="v3-case-help-forbidden">
-      <h3 className="t-item text-fg">Обращения студента</h3>
-      <p className="mt-1 t-body-compact text-fg-2">Нет доступа к обращениям этого дела.</p>
-    </section>
-  );
-}
-
 /** Строка ленты — общая разметка Lead 360 (`FeedRow`): одна метка в одной колонке, текст — от одного края. */
 export function FeedItem({ item, today, historyHref, focusTarget = false }: Readonly<{ item: CaseFeedItem; today: string; historyHref: string; focusTarget?: boolean }>) {
   const label = caseMomentLabel(item.at, today);
@@ -519,8 +494,8 @@ function Feed({ input }: Readonly<{ input: CaseOverviewInput }>) {
 
 /**
  * «Обзор» Student 360 (Э4, 27.09.2026; по образцу Lead 360 #1078). От 1280 px
- * две колонки: слева работа — «Задачи» (строки «Задач» с выполнением на месте),
- * «Обращения студента» — и под ней «Лента» вниз по странице, за ней свёрнутые
+ * две колонки: слева работа — «Задачи» (строки «Задач» с выполнением на месте)
+ * и под ней «Лента» вниз по странице, за ней свёрнутые
  * группы правки; справа за волосяной линией «Сведения». Ширина правой колонки
  * — как у Lead 360; левая колонка не ждёт высоты правой: лента идёт сразу за
  * работой. На телефоне: работа, «Сведения», «Лента», группы.
@@ -530,7 +505,6 @@ export function CaseOverview(input: CaseOverviewInput) {
     <div className="grid gap-x-8 gap-y-8 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]" data-testid="v3-case-overview">
       <div className="min-w-0 space-y-6 xl:col-start-1 xl:row-start-1">
         <Tasks input={input} />
-        {input.help}
       </div>
       <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:border-s xl:border-border xl:ps-6">
         <Facts input={input} />

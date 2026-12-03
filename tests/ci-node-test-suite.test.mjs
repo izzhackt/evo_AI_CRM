@@ -104,7 +104,6 @@ test("CI Node suite runs the former security and unit surface once", () => {
     "tests/document-recognition-route.test.mjs",
     "tests/platform-document-recognition-history.test.mjs",
     "tests/document-recognition-client.test.mjs",
-    "tests/v3-document-recognition-jobs.test.mjs",
   ]) {
     assert.ok(plan.files.includes(requiredD2Test), requiredD2Test);
   }
@@ -133,7 +132,7 @@ test("CI Node suite runs the former security and unit surface once", () => {
     "tests/ui-next-foundation.test.mjs", "tests/ai-agents-next-ui.test.mjs", "tests/ui-next-today.test.mjs", "tests/ui-next-card.test.mjs",
     "tests/ui-next-tasks.test.mjs", "tests/ui-next-lazy.test.mjs", "tests/ui-next-pipelines.test.mjs", "tests/ui-next-students.test.mjs",
     "tests/ui-next-card-tabs.test.mjs", "tests/ui-next-tools.test.mjs", "tests/ui-next-admin.test.mjs", "tests/ui-next-chats.test.mjs",
-    "tests/v3-today-speed.test.mjs", "tests/v3-student-profile-fields.test.mjs", "tests/v3-document-recognition-jobs.test.mjs",
+    "tests/v3-today-speed.test.mjs", "tests/v3-student-profile-fields.test.mjs",
     "tests/university-form-controls.test.mjs", "tests/document-export-client.test.mjs"]);
   assert.equal(plain.concurrency, 1);
 });

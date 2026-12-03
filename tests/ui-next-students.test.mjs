@@ -164,8 +164,6 @@ const profilePage = (cookie, who, params, input, overrides = {}) => {
     "src/lib/v3/telephony-dial-source.ts": { readDialOptions: async () => ({ status: "off" }) },
     "src/lib/server/platform-staff-task-repository.ts": { readLeadTaskLinks: async () => ({ rows: [] }) },
     "src/lib/server/student-portal-command-ids.ts": { studentPortalProvisioningRequestId: () => "00000000-0000-4000-8000-000000000000" },
-    "src/components/staff/profile/next/CaseHelpCardWorkspace.tsx": { CaseHelpCardWorkspace: () => null },
-    "src/components/staff/profile/CaseHelpWorkspace.tsx": { CaseHelpWorkspace: () => null },
     "src/components/staff/profile/LeadChannelFact.tsx": { LeadChannelFact: () => null },
     "src/components/staff/profile/LeadInterestFact.tsx": { LeadInterestFact: () => null },
     "src/components/staff/profile/WebsiteLeadSubmissions.tsx": { WebsiteLeadSubmissions: () => null },

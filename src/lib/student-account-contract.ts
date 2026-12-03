@@ -67,7 +67,19 @@ export type StudentCaseCabinet = Readonly<{
   /** Чем студент входит (344): логин, иначе его почта; служебная почта сюда не попадает. */
   login: string | null;
   email: string | null;
+  /** Когда студент последний раз входил в кабинет (388): ISO 8601 в UTC; null — ни разу (или кабинета ещё нет). */
+  lastSignInAt: string | null;
 }>;
+
+/**
+ * Момент входа из ответа базы (388): время с часовым поясом, как его пишет Postgres, приводится к ISO 8601 в UTC.
+ * Не строка и не дата — null: для сотрудника «не входил» и «не прочитано» одно и то же, неверной даты он не увидит.
+ */
+export function studentSignInInstant(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
 export type CaseCabinetView = "form" | "open" | StudentCaseAccountRefusal;
 
 /**

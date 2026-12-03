@@ -1,5 +1,6 @@
 import { buildPortalOverview, decodeBoardStage, decodeNotifications, decodePayments, normalizeStudentPortalNotification, normalizeStudentPortalOverview, normalizeStudentPortalPayment, PortalDecodeError } from "@/domain/portal-source";
 
+import { PortalDecodeError as SharedPortalDecodeError, normalizeStudentPortalPayment as sharedNormalizePayment } from "@web/lib/portal/portal-decoders";
 import { CASE_ID, NOTIFICATION_ID, NOTIFICATION_ROW, OVERVIEW_ROW, OVERVIEW_ROW_EMPTY, PAYMENT_ROW, SLOT_ID, TASK_ID } from "@/test-fixtures/rpc-rows";
 
 const rejects = (fn: () => unknown) => expect(fn).toThrow(PortalDecodeError);
@@ -140,5 +141,13 @@ describe("decodeBoardStage (357)", () => {
     for (const data of [null, [], [{ board_stage: "Visa" }], [{ board_stage: 3 }], [{}], [{ board_stage: "visa" }, { board_stage: "visa" }], "visa"]) {
       expect(decodeBoardStage(data)).toBeNull();
     }
+  });
+});
+
+describe("общий модуль разбора с вебом", () => {
+  it("приложение отдаёт те же функции и тот же класс ошибки, что и @web/lib/portal/portal-decoders", () => {
+    expect(PortalDecodeError).toBe(SharedPortalDecodeError);
+    expect(normalizeStudentPortalPayment).toBe(sharedNormalizePayment);
+    expect(() => sharedNormalizePayment({})).toThrow(PortalDecodeError);
   });
 });

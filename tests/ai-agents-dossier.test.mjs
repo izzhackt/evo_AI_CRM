@@ -197,6 +197,18 @@ test("шаг пути: те же правила, что в кабинете ст
   }
 });
 
+test("шаг пути считается от keys.portal_stage (386, этап из доски), без него — от сырого operational_stage, как до 386", () => {
+  // Дело в работе: сырой operational_stage «intake», доска «Документы» — шаг, как в кабинете, «Документы», а не первый.
+  const step = (keys) => dossierTimelineStep({ country_code: "MY", ...keys }).step;
+  assert.equal(step({ portal_stage: "documents", operational_stage: "intake", pipeline_stage: "documents" }).position, 2);
+  assert.equal(step({ portal_stage: "visa_and_predeparture", operational_stage: "intake", pipeline_stage: "predeparture" }).position, 5);
+  // База до 386 не отдаёт portal_stage: прежнее поведение.
+  assert.equal(step({ operational_stage: "intake", pipeline_stage: "documents" }).position, 1);
+  for (const portal of [null, "", 3]) assert.equal(step({ portal_stage: portal, operational_stage: "documents", pipeline_stage: "documents" }).position, 2);
+  // До доски (передано в приёмную) шага нет — как раньше.
+  assert.equal(step({ portal_stage: "admissions_handoff", operational_stage: "admissions_handoff", pipeline_stage: "documents" }), null);
+});
+
 test("шаг пути подмешивается в ответ, не меняя остального; чужая форма ответа возвращается как есть", () => {
   const data = { case: { case_id: "x" }, timeline_step: null, keys: { country_code: "TR", operational_stage: "applications", pipeline_stage: "ready_to_submit" }, money: { a: 1 } };
   const merged = attachDossierTimelineStep(data);

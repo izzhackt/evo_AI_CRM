@@ -432,19 +432,26 @@ test("the board column picks the step among steps of one stage (user, 09.11.2026
   assert.equal(current("MY", "arrival_and_adaptation", "visa"), 6);
 });
 
-test("board column → cabinet stage is the same rule in TypeScript and in migration 357", () => {
-  const sql = read("supabase/migrations/357_platform_portal_stage_follows_board.sql");
+test("board column → cabinet stage is the same rule in TypeScript and in migration 386 (one place in the database)", () => {
+  const sql = read("supabase/migrations/386_platform_case_stage_from_board.sql");
+  const fn = sql.slice(sql.indexOf("CREATE FUNCTION platform_private.case_portal_stage"), sql.indexOf("COMMENT ON FUNCTION platform_private.case_portal_stage"));
   const path = ["intake", "profile_and_route", "documents", "applications", "decisions", "visa_and_predeparture", "arrival_and_adaptation"];
-  for (const [board, stage] of Object.entries(BOARD_TIMELINE_STAGE)) {
-    const position = path.indexOf(stage) + 1;
-    if (board === "new") assert.match(sql, /ELSE 1 END\)\]/u);
-    else assert.match(sql, new RegExp(`WHEN ''${board}'' THEN ${position}\\b`, "u"), board);
-  }
+  // Путь, на котором этап выводится из доски, — тот же список, что этапы пути кабинета.
+  assert.match(fn, new RegExp(`WHEN p_operational_stage IN \\(${path.map((key) => `'${key}'`).join(",\\s*")}\\)`, "u"));
+  // Каждая колонка доски — ровно одна строка WHEN в базе, и она совпадает с TS-копией; лишних колонок в базе нет.
+  const pairs = Object.fromEntries([...fn.matchAll(/WHEN '([a-z_]+)' THEN '([a-z_]+)'/gu)].map(([, board, stage]) => [board, stage]));
+  assert.deepEqual(pairs, { ...BOARD_TIMELINE_STAGE });
+  assert.equal([...fn.matchAll(/WHEN '([a-z_]+)' THEN/gu)].length, Object.keys(BOARD_TIMELINE_STAGE).length);
+  for (const stage of Object.values(BOARD_TIMELINE_STAGE)) assert.ok(path.includes(stage), stage);
   for (const steps of Object.values(TIMELINE_BOARD_STEPS)) for (const board of steps) assert.ok(board in BOARD_TIMELINE_STAGE);
-  // Новое чтение — только у вошедших, с теми же проверками кабинета, что у обзора.
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION platform\.student_portal_board_stage_v1\(\) TO authenticated;/u);
-  assert.match(sql, /REVOKE ALL ON FUNCTION platform\.student_portal_board_stage_v1\(\) FROM PUBLIC, anon/u);
-  assert.match(sql, /student_case\.portal_activated_at IS NOT NULL[\s\S]*platform_can_read_student_portal_case/u);
+  // Обзор кабинета, список дел и профиль читают функцию, а не своё выражение.
+  assert.match(sql, /platform_private\.case_portal_stage\(student_case\.operational_stage, student_case\.pipeline_stage\) AS operational_stage/u);
+  for (const tag of ["'cases'", "'profile'", "'case_dossier'", "'lead_dossier'", "'closure'"]) assert.ok(sql.includes(tag), tag);
+  // Чтение колонки доски (357) — только у вошедших, с теми же проверками кабинета, что у обзора.
+  const sql357 = read("supabase/migrations/357_platform_portal_stage_follows_board.sql");
+  assert.match(sql357, /GRANT EXECUTE ON FUNCTION platform\.student_portal_board_stage_v1\(\) TO authenticated;/u);
+  assert.match(sql357, /REVOKE ALL ON FUNCTION platform\.student_portal_board_stage_v1\(\) FROM PUBLIC, anon/u);
+  assert.match(sql357, /student_case\.portal_activated_at IS NOT NULL[\s\S]*platform_can_read_student_portal_case/u);
 });
 
 test("an optional step stays out of progress: never current, never done (owner, 09.11.2026)", () => {

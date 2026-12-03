@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { CARD_BODY, CARD_FRAME, CARD_FRAME_FLAT, CARD_HEADER, CARD_TITLE } from "@/components/kit/card-classes";
+import { CARD_BODY, CARD_FRAME, CARD_HEADER, CARD_TITLE } from "@/components/kit/card-classes";
 import { HelpTip } from "@/components/kit/HelpTip";
 
 export type DocumentsNextGroup = Readonly<{ title: string; count: number; rows: ReactNode }>;

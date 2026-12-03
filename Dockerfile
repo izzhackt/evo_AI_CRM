@@ -41,6 +41,7 @@ COPY src/lib/university-form-fields.ts src/lib/student-profile-fields.ts src/lib
 COPY src/lib/university-form-export-contract.ts src/lib/university-form-render.ts src/lib/university-form-registry.ts src/lib/document-package.ts ./src/lib/
 COPY src/lib/platform-student-profile-fields.ts src/lib/platform-access.ts src/lib/fixed-role-policy.ts src/lib/roles.ts ./src/lib/
 COPY src/lib/server/action-form-fields.ts ./src/lib/server/
+COPY src/lib/portal/upload-limits.ts ./src/lib/portal/upload-limits.ts
 COPY assets/fonts/NotoSans-Regular.ttf assets/fonts/OFL.txt ./assets/fonts/
 RUN node scripts/university-template/build.mjs /out
 

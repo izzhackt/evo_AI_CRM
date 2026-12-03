@@ -305,6 +305,62 @@ async function createOrAdoptCredential(
   }
 }
 
+/** Кто синхронизирует: организация, сотрудник (null — сервисный прогон) и повод — для журнала. */
+export type AiAgentSyncCore = Readonly<{ organizationId: string; actorMembershipId: string | null; trigger: "manual" | "auto" }>;
+/** Итог синхронизации и HTTP-код ошибки Claude (null — Claude не отвечал ошибкой): автосинхронизации — понять, что ключ отклонён. */
+export type AiAgentSyncOutcome = Readonly<{ result: AiAgentSyncResult; httpStatus: number | null }>;
+
+/** Замок синхронизации агента в БД живёт 10 минут: упавший процесс не держит агента дольше. */
+export const AI_AGENT_SYNC_LOCK_TTL_SECONDS = 600;
+
+export type AiAgentSyncLock =
+  | Readonly<{ status: "claimed"; token: string; failures: number }>
+  /** Миграции 387 нет: замок только в памяти процесса, как раньше. */
+  | Readonly<{ status: "unsupported" }>
+  | Readonly<{ status: "busy"; retryAfterSeconds: number }>
+  | Readonly<{ status: "skipped"; reason: "disabled" | "in_sync" | "backoff"; retryAfterSeconds: number | null }>
+  | Readonly<{ status: "failed" }>;
+
+/**
+ * Взять замок синхронизации агента (миграция 387). Ручная кнопка — без хешей; автосинхронизация передаёт отпечаток настройки
+ * и хеш попытки, и база под тем же замком строки пропускает выключенного, уже отправленного и стоящего на паузе агента.
+ */
+export async function claimAiAgentSyncLock(
+  client: ServiceClient, organizationId: string, key: AiAgentKey,
+  auto: Readonly<{ configHash: string; attemptHash: string; pauseSeconds: number }> | null,
+): Promise<AiAgentSyncLock> {
+  const outcome = await callRpc(client, AI_AGENT_RUNTIME_RPC.syncClaim, {
+    p_organization_id: organizationId,
+    p_key: key,
+    p_ttl_seconds: AI_AGENT_SYNC_LOCK_TTL_SECONDS,
+    p_config_hash: auto?.configHash ?? null,
+    p_attempt_hash: auto?.attemptHash ?? null,
+    p_pause_seconds: auto?.pauseSeconds ?? null,
+  });
+  if (!outcome.ok) return isMissingRpc(outcome) ? { status: "unsupported" } : { status: "failed" };
+  const data = isRecord(outcome.data) ? outcome.data : {};
+  const retry = (value: unknown) => Math.max(1, Math.round(numberOr(value, 60)));
+  if (data.status === "claimed" && stringOrNull(data.claimToken)) {
+    return { status: "claimed", token: String(data.claimToken), failures: Math.max(0, Math.floor(numberOr(data.failures, 0))) };
+  }
+  if (data.status === "busy") return { status: "busy", retryAfterSeconds: retry(data.retryAfterSeconds) };
+  if (data.status === "skipped" && (data.reason === "disabled" || data.reason === "in_sync" || data.reason === "backoff")) {
+    return { status: "skipped", reason: data.reason, retryAfterSeconds: data.reason === "backoff" ? retry(data.retryAfterSeconds) : null };
+  }
+  return { status: "failed" };
+}
+
+/** Снять замок по токену; у автосинхронизации — с итогом попытки (пауза повторов). Не бросает. */
+export async function releaseAiAgentSyncLock(
+  client: ServiceClient, organizationId: string, key: AiAgentKey, token: string,
+  outcome: Readonly<{ attemptHash: string; ok: boolean; retryAfterSeconds: number }> | null,
+): Promise<boolean> {
+  const released = await callRpc(client, AI_AGENT_RUNTIME_RPC.syncRelease, {
+    p_organization_id: organizationId, p_key: key, p_claim_token: token, p_outcome: outcome,
+  });
+  return released.ok && isRecord(released.data) && released.data.released === true;
+}
+
 export async function syncAiAgentImpl(
   ctx: AiAgentsStaffContext,
   input: Readonly<{ key: AiAgentKey; rotateToken?: boolean; requestId: string }>,
@@ -326,41 +382,60 @@ export async function syncAiAgentImpl(
   if (inFlight.has(scope)) return bad("conflict", "Синхронизация этого агента уже идёт");
   inFlight.add(scope);
   try {
-    return await runSync(ctx, input, deps, anthropic, mcpUrl);
+    let client: ServiceClient;
+    try {
+      client = await deps.serviceClient();
+    } catch {
+      return bad("unavailable", "Сервис временно недоступен. Повторите позже");
+    }
+    // Замок в памяти не видит сервисный прогон (отдельный процесс): общий замок — строка агента в БД.
+    const lock = await claimAiAgentSyncLock(client, ctx.actor.organizationId, input.key, null);
+    if (lock.status === "busy") return bad("conflict", "Синхронизация этого агента уже идёт");
+    if (lock.status !== "claimed" && lock.status !== "unsupported") return bad("unavailable", "Сервис временно недоступен. Повторите позже");
+    try {
+      const core: AiAgentSyncCore = { organizationId: ctx.actor.organizationId, actorMembershipId: ctx.actor.membershipId, trigger: "manual" };
+      return (await runAiAgentSync(core, input, deps, anthropic, mcpUrl, client)).result;
+    } finally {
+      if (lock.status === "claimed") await releaseAiAgentSyncLock(client, ctx.actor.organizationId, input.key, lock.token, null);
+    }
   } finally {
     inFlight.delete(scope);
   }
 }
 
-async function runSync(
-  ctx: AiAgentsStaffContext,
-  input: Readonly<{ key: AiAgentKey; rotateToken?: boolean; requestId: string }>,
+/**
+ * Синхронизация одного агента под уже взятым замком: ручная кнопка (`syncAiAgentImpl`) и автосинхронизация сервисного прогона
+ * (`auto-sync.ts`). Не бросает.
+ */
+export async function runAiAgentSync(
+  core: AiAgentSyncCore,
+  input: Readonly<{ key: AiAgentKey; rotateToken?: boolean }>,
   deps: AiAgentsRuntimeDeps,
   anthropic: AnthropicClient,
   mcpUrl: string,
-): Promise<AiAgentSyncResult> {
-  const organizationId = ctx.actor.organizationId;
+  client: ServiceClient,
+): Promise<AiAgentSyncOutcome> {
+  const plain = (result: AiAgentSyncResult): AiAgentSyncOutcome => ({ result, httpStatus: null });
+  const organizationId = core.organizationId;
   const key = input.key;
-  let client: ServiceClient;
   let config: AgentRuntimeConfig;
   try {
-    client = await deps.serviceClient();
     const loaded = await callRpc(client, AI_AGENT_RUNTIME_RPC.get, { p_organization_id: organizationId, p_key: key });
     const parsed = loaded.ok ? parseRuntimeConfig(loaded.data) : null;
-    if (!parsed) return bad("unavailable", "Не удалось прочитать настройки агента");
+    if (!parsed) return plain(bad("unavailable", "Не удалось прочитать настройки агента"));
     config = parsed;
   } catch {
-    return bad("unavailable", "Сервис временно недоступен. Повторите позже");
+    return plain(bad("unavailable", "Сервис временно недоступен. Повторите позже"));
   }
   if (!effectiveAiAgentInstructions(key, config.instructionsOverride).trim()) {
-    return bad("instructions_empty", "У агента нет инструкции. Добавьте её в настройках и повторите");
+    return plain(bad("instructions_empty", "У агента нет инструкции. Добавьте её в настройках и повторите"));
   }
 
   const record = (result: Record<string, unknown>) =>
     callRpc(client, AI_AGENT_RUNTIME_RPC.syncRecord, {
       p_organization_id: organizationId,
       p_key: key,
-      p_actor_membership_id: ctx.actor.membershipId,
+      p_actor_membership_id: core.actorMembershipId,
       p_result: result,
     });
 
@@ -398,7 +473,7 @@ async function runSync(
       const staged = await callRpc(client, AI_AGENT_RUNTIME_RPC.tokenSet, {
         p_organization_id: organizationId,
         p_key: key,
-        p_actor_membership_id: ctx.actor.membershipId,
+        p_actor_membership_id: core.actorMembershipId,
         p_new_sha256: sha256Hex(token),
         p_mode: "stage",
       });
@@ -508,29 +583,29 @@ async function runSync(
       configHash,
     });
     if (!finished.ok) throw new Error("sync_record_failed");
-    deps.log({ op: "sync", status: "ok", agent: key, token_rotated: tokenRotated });
-    return {
+    deps.log({ op: "sync", status: "ok", agent: key, trigger: core.trigger, token_rotated: tokenRotated });
+    return plain({
       ok: true,
       syncedAt: new Date(deps.now()).toISOString(),
       agentVersion: agent.version,
       tokenRotated,
       created,
       warnings,
-    };
+    });
   } catch (error) {
     if (tokenStaged) {
       await callRpc(client, AI_AGENT_RUNTIME_RPC.tokenSet, {
         p_organization_id: organizationId,
         p_key: key,
-        p_actor_membership_id: ctx.actor.membershipId,
+        p_actor_membership_id: core.actorMembershipId,
         p_new_sha256: null,
         p_mode: "restore",
       }).catch(() => undefined);
     }
     if (error instanceof EnvironmentBusy) {
       await record({ status: "error", error: ENVIRONMENT_BUSY_MESSAGE }).catch(() => undefined);
-      deps.log({ op: "sync", status: "error", agent: key, reason: "environment_busy" });
-      return bad("conflict", ENVIRONMENT_BUSY_MESSAGE);
+      deps.log({ op: "sync", status: "error", agent: key, trigger: core.trigger, reason: "environment_busy" });
+      return plain(bad("conflict", ENVIRONMENT_BUSY_MESSAGE));
     }
     const anthropicError = error instanceof AnthropicApiError ? error : null;
     const reason = anthropicError
@@ -538,11 +613,14 @@ async function runSync(
       : "ошибка CRM при синхронизации";
     await record({ status: "error", error: truncate(reason.replace(/\s+/gu, " "), 300) }).catch(() => undefined);
     deps.log({
-      op: "sync", status: "error", agent: key, http: anthropicError?.status ?? null,
+      op: "sync", status: "error", agent: key, trigger: core.trigger, http: anthropicError?.status ?? null,
       ...(anthropicError?.requestId ? { request_id: anthropicError.requestId } : {}),
     });
-    return anthropicError
-      ? bad("anthropic_error", describeAnthropicError(anthropicError))
-      : bad("unavailable", "Не удалось завершить синхронизацию. Повторите позже");
+    return {
+      result: anthropicError
+        ? bad("anthropic_error", describeAnthropicError(anthropicError))
+        : bad("unavailable", "Не удалось завершить синхронизацию. Повторите позже"),
+      httpStatus: anthropicError?.status ?? null,
+    };
   }
 }

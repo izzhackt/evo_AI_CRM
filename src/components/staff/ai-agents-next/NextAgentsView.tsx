@@ -5,7 +5,7 @@ import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
 import { AI_AGENTS_HUB_HREF } from "@/lib/v3/ai-agents-view";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
-import type { HubRunning } from "./hub-model";
+import type { HubRunning, HubUnsynced } from "./hub-model";
 import { HUB_ALL_HREF, HUB_WEEK_HREF } from "./hub-start";
 import { NextHub } from "./NextHub";
 import { NextHubAll } from "./NextHubAll";
@@ -49,6 +49,7 @@ export function NextAgentsView({
   preview,
   previewRole = null,
   hasDefault,
+  unsynced = {},
 }: Readonly<{
   read: Readonly<{ status: "available"; data: AiAgentsListResult }> | Readonly<{ status: "not_ready" | "denied" | "missing" | "unavailable" }>;
   /** `all` — «Все агенты и их работа», `week` — «Работа агентов за 7 дней»; иначе старт с полем поручения. */
@@ -62,6 +63,8 @@ export function NextAgentsView({
   /** Чьими глазами смотрит администратор («Приёмная»); вне просмотра роли — null. */
   previewRole?: string | null;
   hasDefault: NextAgentsHasDefault;
+  /** Не синхронизированные с Claude агенты роли (считает сервер); пусто — значков нет. */
+  unsynced?: HubUnsynced;
 }>) {
   if (read.status !== "available") {
     return (
@@ -83,6 +86,6 @@ export function NextAgentsView({
     );
   }
   if (view === "week") return <NextHubWeek list={list} preview={preview} previewRole={previewRole} />;
-  const props = { list, running, faces, runtimeConfigured, preview, previewRole, hasDefault };
+  const props = { list, running, faces, runtimeConfigured, preview, previewRole, hasDefault, unsynced };
   return view === "all" ? <NextHubAll {...props} /> : <NextHub {...props} />;
 }

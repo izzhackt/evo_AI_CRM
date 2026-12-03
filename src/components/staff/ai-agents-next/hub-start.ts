@@ -82,8 +82,16 @@ function stateWords(agent: AiAgentListItem, status: HubStatus | null, usable: bo
   return usable ? null : lowerFirst(whyNot(agent));
 }
 
+/** Состояние «не синхронизирован» словами для плитки: «не синхронизирован с Claude: Claude отклонил ключ API». */
+function unsyncedWords(input: HubInput, key: AiAgentKey): string | null {
+  const unsynced = input.unsynced?.[key];
+  if (!unsynced) return null;
+  return `не синхронизирован с Claude${unsynced.reason ? `: ${unsynced.reason}` : ""}`;
+}
+
 function pickOf(agent: AiAgentListItem, input: HubInput): HubPick {
   const { list, running, runtimeConfigured } = input;
+  const unsynced = unsyncedWords(input, agent.key);
   const words = rowWords(agent, list.now, running);
   const usable = hubAgentUsable(agent, list.isAdmin);
   const status = words.status && (words.status.tone !== "neutral" || !agent.enabled || !aiAgentIsRunnable(agent.sync)) ? words.status : null;
@@ -94,8 +102,9 @@ function pickOf(agent: AiAgentListItem, input: HubInput): HubPick {
     short: hubShortTitle(agent),
     glyph: hubGlyph(agent),
     status,
-    sign: hubSign(status),
-    state: stateWords(agent, status, usable),
+    // Не синхронизирован — тоже «!», если другого знака нет: что он значит, сказано в имени и подсказке плитки.
+    sign: hubSign(status) ?? (unsynced ? "problem" : null),
+    state: stateWords(agent, status, usable) ?? unsynced,
     auto: agent.autoSend && agent.enabled,
     note: !usable
       ? { words: whyNot(agent), href: aiAgentHref(agent.key, { tab: "overview" }), target: `агента: ${agent.title}` }

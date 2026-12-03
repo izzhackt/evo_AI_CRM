@@ -10892,9 +10892,11 @@ button.pt-journey-now-step {
   list-style: none;
 }
 
-/* Значок внешней ссылки идёт в строке текста и переносится вместе с ним. */
+/* Значок внешней ссылки идёт в строке текста и переносится вместе с ним. Высота ссылки - ровно цель нажатия 44 px вместе
+   с отступами (border-box): иначе 44 + 20 = 64 px, и две ссылки пункта стояли с дырой между ними. */
 .pt-step-link {
   display: inline-block;
+  box-sizing: border-box;
   min-height: 44px;
   padding: 10px 0;
   line-height: 24px;

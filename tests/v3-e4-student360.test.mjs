@@ -288,14 +288,15 @@ test("a role preview writes nothing: no answer, no task, no note — the stage a
   const preview = pages.get("preview-awaiting");
   assert.doesNotMatch(preview, /v3-case-primary|v3-case-accept-drawer|data-testid="v3-case-task"|name="request_id" value="12121212-5555-4555-8555-000000000014"/u);
   assert.doesNotMatch(preview, />Изменить<\/button>/u);
-  assert.match(text(preview), /Этап .*?Документы Поступление Что дальше Собрать апостиль на аттестат/u);
+  assert.match(text(preview), /Этап .*?Сбор документов Поступление Что дальше Собрать апостиль на аттестат/u);
   assert.match(text(preview), /Сведения Направление Китай/u);
 });
 
 test("the header: the stage track with the board's stage word; the feed is the page's last part", () => {
   const plain = pages.get("curator");
   assert.match(plain, /<div class="v3-track" data-track="admissions">/u);
-  assert.match(plain, /<span class="t-body-compact text-fg">Документы<\/span>/u, "the stage word stays under the track");
+  // Дело Китая: слово шага — с доски Китая (`cn.json`).
+  assert.match(plain, /<span class="t-body-compact text-fg">Сбор документов<\/span>/u, "the stage word stays under the track");
   // От 1280 px: работа слева, «Сведения» справа за линией, лента — сразу под работой.
   assert.match(plain, /xl:grid-cols-\[minmax\(0,1fr\)_22rem\] xl:grid-rows-\[auto_1fr\]/u);
   const order = ["v3-case-tasks-part", "v3-case-facts", "v3-case-feed"].map((id) => plain.indexOf(`data-testid="${id}"`));

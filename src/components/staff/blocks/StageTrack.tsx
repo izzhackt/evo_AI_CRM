@@ -8,8 +8,9 @@ const TRACK_LABEL: Readonly<Record<StageTrackKind, string>> = {
 const STATE_WORD = { done: "пройден", current: "текущий этап", next: "впереди" } as const;
 
 /**
- * Дорожка этапа (Э1.4): все этапы набора по порядку — 9 этапов
- * поступления или 7 этапов продаж — отрезками цвета своей фазы. Текущий
+ * Дорожка этапа (Э1.4): все этапы набора по порядку — шаги доски
+ * направления дела (`direction`; без него сегодняшние 9) или 7 этапов
+ * продаж — отрезками цвета своей фазы. Текущий
  * отрезок шире и выше (`aria-current="step"`), пройденные — светлее, впереди —
  * нейтральные; под дорожкой — слово текущего этапа и его фаза. Смысл несут
  * слова, не цвет: подпись видна глазу, а читалка проходит по отрезкам
@@ -30,14 +31,17 @@ export function StageTrack({
   className,
   closed = false,
   caption = true,
+  direction = null,
 }: Readonly<{
   kind: StageTrackKind;
   current: string | null | undefined;
+  /** Направление дела поступления (`admissionsPipelineDirectionOfCountry`): шаги и слова его доски. */
+  direction?: string | null;
   className?: string;
   closed?: boolean;
   caption?: boolean;
 }>) {
-  const track = stageTrack(kind, current);
+  const track = stageTrack(kind, current, direction);
   if (!track) return null;
   if (closed) {
     return (

@@ -478,7 +478,11 @@ test("toolbar: search «/», filters with counts inside menus, sort visible, «�
   const filtered = surfaces.get("admin-filtered");
   assert.match(filtered, /Направление: <span class="text-fg">Китай<\/span>/u);
   assert.match(filtered, /Куратор: <span class="text-fg">Я<\/span>/u);
-  assert.match(filtered, /Этап: <span class="text-fg">Документы<\/span>/u);
+  // Направление «Китай» — шаги доски Китая (`cn.json`): `documents` там называется «Сбор документов», а «Новых» нет.
+  assert.match(filtered, /Этап: <span class="text-fg">Сбор документов<\/span>/u);
+  const stages = filtered.match(/role="group" aria-label="Этап"[\s\S]*?<\/ul>/u)?.[0] ?? "";
+  assert.deepEqual([...stages.matchAll(/<span class="min-w-0 flex-1">([^<]+)<\/span>/gu)].map((match) => match[1]),
+    ["Все этапы", "Сбор документов", "Подача", "Ожидание", "Приглашение", "Виза", "Билеты &amp; выезд"]);
   assert.match(filtered, /aria-label="Убрать фильтр: Направление: Китай"/u);
   assert.match(filtered, /href="\/profile\?view=active"[^>]*>\s*Сбросить/u);
   // One row: search shrinks to 12rem before filters wrap; «?» sits at the end of the first line, never alone.

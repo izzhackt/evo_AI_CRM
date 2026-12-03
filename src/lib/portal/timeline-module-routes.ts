@@ -8,8 +8,7 @@ import type { TimelineAppModule } from "./country-timeline.ts";
  * tests/portal-country-timeline-ui.test.mjs сверяет этот список с файлами
  * маршрутов, поэтому ссылка не уведёт на несуществующую страницу.
  *
- * На iPhone тот же набор ключей (`CountryTimelineModules.routes` в
- * ios/EVOAdmissions/Services/CountryTimeline.swift): веб и приложение
+ * В приложении (mobile/) тот же набор ключей: веб и приложение
  * добавляют модуль одним шагом, иначе пропадёт паритет.
  */
 export const TIMELINE_MODULE_ROUTES: Readonly<Partial<Record<TimelineAppModule, string>>> = Object.freeze({

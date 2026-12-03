@@ -13,6 +13,7 @@ import {
   admissionsDirectCaseHref,
   admissionsDirectMessage,
   admissionsDirectServerField,
+  admissionsDirectStageForCountry,
   bishkekToday,
   buildAdmissionsDirectPayload,
   minorToAmount,
@@ -162,16 +163,18 @@ export function AddStudentDrawer({ curator }: Readonly<{ curator: AddStudentCura
 
   const chooseCountry = (value: string) => {
     const untouched = draft.costAmount.trim() === "" || costPrefilled;
+    // Этап на доске — входной шаг страны (у Китая «Сбор документов»), если его не выбирали руками.
+    const stage = admissionsDirectStageForCountry(draft.country, draft.stage, value);
     if (value === "CN" && untouched) {
       setCostPrefilled(true);
-      setDraft({ ...draft, country: value, costAmount: minorToAmount(CHINA_COST_MINOR), costCurrency: CHINA_DEFAULT_COST.currency });
+      setDraft({ ...draft, country: value, stage, costAmount: minorToAmount(CHINA_COST_MINOR), costCurrency: CHINA_DEFAULT_COST.currency });
     } else if (value !== "CN" && costPrefilled) {
       setCostPrefilled(false);
-      setDraft({ ...draft, country: value, costAmount: "", costCurrency: "USD" });
+      setDraft({ ...draft, country: value, stage, costAmount: "", costCurrency: "USD" });
     } else {
-      setDraft({ ...draft, country: value });
+      setDraft({ ...draft, country: value, stage });
     }
-    setErrors((current) => ({ ...current, country: undefined, costAmount: undefined, costCurrency: undefined }));
+    setErrors((current) => ({ ...current, country: undefined, stage: undefined, costAmount: undefined, costCurrency: undefined }));
   };
   const setCost = (key: "costAmount" | "costCurrency", value: string) => {
     setCostPrefilled(false);

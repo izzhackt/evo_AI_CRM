@@ -1,9 +1,12 @@
 import type { AdmissionsAttention, AdmissionsDirection } from "@/lib/platform-admissions-playbook-contract";
+import { STAFF_DIRECTIONS, staffDirectionLabel } from "../../../lib/study-countries.ts";
 import type { V3ProfileCaseDirectoryParams } from "@/lib/v3/profile-source";
 
-export const DIRECTION_LABELS: Record<AdmissionsDirection | "unknown", string> = {
-  CN: "Китай", MY: "Малайзия", EUROPE: "Европа", AE: "ОАЭ", TR: "Турция", unknown: "Не указано",
-};
+/** Подписи направлений — из `study-countries.json`; «Не указано» — дело без направления. */
+export const DIRECTION_LABELS: Record<AdmissionsDirection | "unknown", string> = Object.freeze({
+  ...Object.fromEntries(STAFF_DIRECTIONS.map((code) => [code, staffDirectionLabel(code)!])) as Record<AdmissionsDirection, string>,
+  unknown: "Не указано",
+});
 export const ATTENTION_LABELS: Record<AdmissionsAttention, string> = {
   overdue: "Есть просрочки", awaiting_partner: "Ждём партнёра", submitted: "Подано в университет",
   decisions: "Решения университета", visas: "Визовые дела", arrivals: "Поездка и прибытие",

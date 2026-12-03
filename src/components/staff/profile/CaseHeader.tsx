@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { aiConsentChip } from "@/lib/ai-agents/consent";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
+import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
 
 import type { CaseClosure } from "@/lib/platform-closure-contract";
 
@@ -57,7 +57,9 @@ export type CaseHeaderInput = Readonly<{
 export function CaseHeader(input: CaseHeaderInput) {
   const { work } = input;
   const row = work.row;
-  const stage = row ? admissionsPipelineStage(row.pipelineStage) : null;
+  const stage = row ? stageLabel(row.pipelineStage) : null;
+  // Дорожка — шаги доски направления дела (файлы `src/content/pipelines/admissions`): у Китая шесть.
+  const direction = row ? admissionsPipelineDirectionOfCountry(row.targetCountry) : null;
   const awaiting = (row?.attentionFlags.includes("awaiting_ack") ?? false) && input.acceptShown !== true;
   const closed = input.state === "closed" && input.closure?.state === "closed" ? input.closure : null;
   // Согласие студента на ИИ-помощников (миграция 320): в шапке только предупреждение «не разрешено»; «разрешено» и
@@ -73,7 +75,7 @@ export function CaseHeader(input: CaseHeaderInput) {
     // `#case-header` — цель событий шага и состояния в ленте.
     <section id={CASE_HEADER_ID} className="flex scroll-mt-4 flex-col gap-3" data-testid="v3-case-header" aria-label="Этап и следующий шаг">
       <dl className={input.bare ? "grid grid-cols-1 sm:flex sm:flex-wrap" : "grid grid-cols-1 border-y border-border sm:flex sm:flex-wrap"}>
-        {stage && row ? <Fact term="Этап"><StageTrack kind="admissions" current={row.pipelineStage} closed={input.state === "closed"} /></Fact> : null}
+        {stage && row ? <Fact term="Этап"><StageTrack kind="admissions" current={row.pipelineStage} direction={direction} closed={input.state === "closed"} /></Fact> : null}
         <Fact term="Что дальше" wide>
           <CaseNextStep row={row} fallbackStep={input.fallbackStep} access={input.stepAccess}
             openTasks={work.tasks.kind === "ready" ? work.tasks.tasks : []}

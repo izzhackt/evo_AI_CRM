@@ -13,6 +13,9 @@ import {
   timelineVideoPublicUrl,
   youtubeNocookieEmbedUrl,
 } from "../src/lib/timeline-video-player.ts";
+import { timelineVideoContext } from "../src/lib/timeline-video-context.ts";
+
+const TODAY = "2026-12-03";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const SUPABASE = "https://supabase.example.test";
@@ -78,12 +81,28 @@ test("page: public route outside the groups, strict key, noindex, native player 
   assert.match(page, /robots: \{ index: false, follow: false \}/u);
   assert.match(page, /getPortalStrings\("video", lang\)/u);
   const view = read("src/components/videos/TimelineVideoView.tsx");
+  const player = read("src/components/videos/TimelineVideoPlayer.tsx");
   assert.equal((view.match(/<h1\b/gu) ?? []).length, 1, "one h1");
   assert.match(view, /<EvoLogo /u);
-  assert.match(view, /<video[\s\S]*?controls[\s\S]*?playsInline[\s\S]*?preload="metadata"/u);
-  assert.doesNotMatch(view, /\sautoPlay\b|allow="[^"]*autoplay|[?&]autoplay=|animate-|transition/u, "no autoplay and no own motion");
+  assert.match(view, /<main lang=\{lang\} data-theme="light"/u, "always light: the logo has black letters");
+  assert.match(view, /href="\/portal"/u, "back to the student's path");
+  assert.match(view, /\{strings\.backToPath \? \(/u, "the back link only for visitors from the web cabinet");
+  assert.match(page, /const fromPortal = query\.from === "portal";/u);
+  assert.match(page, /backToPath: fromPortal \? strings\.backToPath : null/u);
+  assert.match(page, /timelineVideoContext\(key, lang, todayForTimeline\(\)\)/u);
+  assert.match(view, /target="_blank"\s+rel="noopener noreferrer"/u, "item links open outside");
+  assert.match(player, /^"use client";/u);
+  assert.match(player, /<video[\s\S]*?controls[\s\S]*?playsInline[\s\S]*?preload="metadata"/u);
+  assert.match(player, /`\$\{src\}#t=0\.1`/u, "first frame instead of an empty box");
+  assert.match(player, /aria-label=\{playLabel\}/u, "the red play button has a name");
+  assert.match(player, /\{!ready \|\| started \|\| failed \? null : \(/u, "no dead button before hydration, none over a running or broken video");
+  assert.match(player, /onError=\{\(\) => setFailed\(true\)\}/u);
+  assert.match(player, /el\?\.focus\(\);/u, "focus moves to the player");
+  for (const text of [view, player]) {
+    assert.doesNotMatch(text, /\sautoPlay\b|allow="[^"]*autoplay|[?&]autoplay=|animate-|transition/u, "no autoplay and no own motion");
+  }
   assert.match(view, /<iframe[\s\S]*?title=\{title\}/u, "the YouTube frame has a name");
-  for (const file of ["src/app/videos/[key]/page.tsx", "src/components/videos/TimelineVideoView.tsx"]) {
+  for (const file of ["src/app/videos/[key]/page.tsx", "src/components/videos/TimelineVideoView.tsx", "src/components/videos/TimelineVideoPlayer.tsx"]) {
     const text = read(file);
     assert.ok(text.split("\n").length <= 150, `${file} is over 150 lines`);
     assert.doesNotMatch(text, /#[0-9a-f]{3,8}\b/iu, `${file}: tokens, not hex`);
@@ -94,4 +113,41 @@ test("page: public route outside the groups, strict key, noindex, native player 
   const { ru, ky } = PORTAL_DICTIONARIES.video;
   assert.deepEqual(Object.keys(ky).sort(), Object.keys(ru).sort());
   assert.equal(ru.missingTitle, "Видео пока не загружено");
+  assert.equal(ru.backToPath, "К моему пути");
+});
+
+test("step card: the video's place in the path, ru and ky, only external https links of the same item", () => {
+  const ru = timelineVideoContext("cn-insurance-buy", "ru", TODAY);
+  assert.equal(ru.country, "Китай");
+  assert.equal(ru.step, 7);
+  assert.equal(ru.total, 8);
+  assert.equal(ru.stepTitle, "Виза X1 и сборы в дорогу");
+  assert.match(ru.item, /^Купите билет, оплатите медицинскую страховку/u);
+  assert.deepEqual(ru.links, [{ id: "insurance", label: "Оплата медицинской страховки: lxbx.net", href: "https://www.lxbx.net/home" }]);
+  const ky = timelineVideoContext("cn-insurance-buy", "ky", TODAY);
+  assert.equal(ky.country, "Кытай");
+  assert.equal(ky.links[0].label, "Медициналык камсыздандыруу үчүн төлөм: lxbx.net");
+  assert.deepEqual(timelineVideoContext("cn-insurance-treatment", "ru", TODAY).links, [], "no other link at that item");
+  for (const key of ["no-such-video", "", null, "Cn-Insurance-Buy", "../x"]) assert.equal(timelineVideoContext(key, "ru", TODAY), null, String(key));
+
+  const words = (t) => ({ ru: t, ky: t });
+  const file = (status, links, item = {}) => ({ status, validUntil: "2027-10-31", name: words("Страна"), steps: [
+    { order: 1, title: words("Первый"), checklist: [{ status: "confirmed", text: words("Пункт"), links, ...item }] },
+    { order: 2, title: words("Второй"), checklist: [] },
+  ] });
+  const links = [
+    { id: "film", label: words("Видео"), video: "demo-video" },
+    { id: "site", label: words("Сайт"), url: "https://example.test/a" },
+    { id: "module", label: words("Модуль"), url: "https://example.test/m", appModule: "documents" },
+  ];
+  assert.equal(timelineVideoContext("demo-video", "ru", TODAY, { x: file("draft", links) }), null, "only approved paths");
+  assert.equal(timelineVideoContext("demo-video", "ru", TODAY, { x: file("approved", links, { status: "verify" }) }), null, "a verify item is hidden, as in the cabinet");
+  const dated = file("approved", links, { text: { ...words("Пункт 2027"), undated: words("Пункт без года") } });
+  assert.equal(timelineVideoContext("demo-video", "ru", TODAY, { x: dated }).item, "Пункт 2027");
+  assert.equal(timelineVideoContext("demo-video", "ru", "2027-11-01", { x: dated }).item, "Пункт без года", "after validUntil: undated text");
+  const gone = file("approved", links, { text: { ...words("Пункт 2027"), undated: null } });
+  assert.equal(timelineVideoContext("demo-video", "ru", "2027-11-01", { x: gone }), null, "undated: null hides the item");
+  const own = timelineVideoContext("demo-video", "ru", TODAY, { x: file("draft", links), y: file("approved", links) });
+  assert.equal(own.total, 2);
+  assert.deepEqual(own.links.map((l) => l.href), ["https://example.test/a", "https://example.test/m"], "videos are not item links here");
 });

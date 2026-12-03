@@ -13,6 +13,16 @@ import {
   readStudentPortalOverview,
   readStudentPortalPayments,
 } from "../src/lib/v3/portal-source.ts";
+import {
+  DOCUMENT_REVIEW_DECISIONS,
+  DOCUMENT_SLOT_STATUSES,
+  PortalDecodeError,
+  normalizeStudentPortalPayment as sharedNormalizePayment,
+} from "../src/lib/portal/portal-decoders.ts";
+import {
+  PLATFORM_DOCUMENT_REVIEW_DECISIONS,
+  PLATFORM_DOCUMENT_SLOT_STATUSES,
+} from "../src/lib/platform-private-documents.ts";
 
 const APPLICATION_ID = "11111111-1111-4111-8111-111111111111";
 const CASE_ID = "33333333-3333-4333-8333-333333333333";
@@ -413,4 +423,18 @@ test("every RPC or decode failure remains one bounded portal error", async () =>
   await expectUnavailableAsync(() => readStudentPortalDocuments({
     client: thrownFailure.client,
   }));
+});
+
+// Правила разбора общие с приложением (src/lib/portal/portal-decoders.ts, mobile берёт их как @web/...).
+test("shared decoders keep their mirrored document lists equal to the server lists", () => {
+  assert.deepEqual([...DOCUMENT_SLOT_STATUSES], [...PLATFORM_DOCUMENT_SLOT_STATUSES]);
+  assert.deepEqual([...DOCUMENT_REVIEW_DECISIONS], [...PLATFORM_DOCUMENT_REVIEW_DECISIONS]);
+});
+
+test("shared decoders throw PortalDecodeError while the web wrappers keep StudentPortalSourceError", () => {
+  assert.throws(
+    () => sharedNormalizePayment({}),
+    (error) => error instanceof PortalDecodeError && error.message === "portal:decode",
+  );
+  expectUnavailable(() => normalizeStudentPortalPayment({}));
 });

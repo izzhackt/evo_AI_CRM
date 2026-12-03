@@ -2,9 +2,9 @@
   "generatedBy": "scripts/portal/write-country-timeline-ios-parity.mjs",
   "files": {
     "cn": {
-      "contentVersion": 5,
+      "contentVersion": 6,
       "validUntil": "2027-10-31",
-      "sha256": "b74337646b6eff960f77c92003041cd020bf521897a9373151778cf38d89f601"
+      "sha256": "3860a99504bbaed48227515387f358abae6c5764296eed6b877d0c22bb0bc5f9"
     },
     "my": {
       "contentVersion": 5,
@@ -43,78 +43,85 @@
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "fbad3e7fc27cefdc4a950b16ee4cb1a53d4d7adf37495c0ae2204121c448d857"
+      "sha256": "e0abbcc00713f34ace50145b6ce9db1b447a5b8929291d47e742c091a1ddd60e"
     },
     {
       "choice": "CN",
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "fbad3e7fc27cefdc4a950b16ee4cb1a53d4d7adf37495c0ae2204121c448d857"
+      "sha256": "e0abbcc00713f34ace50145b6ce9db1b447a5b8929291d47e742c091a1ddd60e"
     },
     {
       "choice": "CN",
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": true,
       "steps": 8,
       "items": 58,
-      "sha256": "a143b05752ae6412e624bf7939755cef2c1f7e19351232c6d92f46ec46a0f17e"
+      "sha256": "59e4cf018028383d12e268ead81a0f28a18fd0f49d3bbee57d1ee3567388fecf"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "e0e1baaf9c04d350239acda9e4612d82f5cce28ebbf01c4f7d8b54b0cb168d23"
+      "sha256": "ff2cc002116df2b784c55ee6589f302821939a527a8ae85bac47c7b099ae5b57"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "e0e1baaf9c04d350239acda9e4612d82f5cce28ebbf01c4f7d8b54b0cb168d23"
+      "sha256": "ff2cc002116df2b784c55ee6589f302821939a527a8ae85bac47c7b099ae5b57"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": true,
       "steps": 8,
       "items": 58,
-      "sha256": "3918eaa8425b27581823fc6dca76f951cb65c9ef754c7e848caf7ff8e551b67c"
+      "sha256": "19ca89831d7a5e867918231ff455a29b54770cf726646765b00995a593e114fd"
     },
     {
       "choice": "MY",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": false,
@@ -127,6 +134,7 @@
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": false,
@@ -139,6 +147,7 @@
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": true,
@@ -151,6 +160,7 @@
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": false,
@@ -163,6 +173,7 @@
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": false,
@@ -175,6 +186,7 @@
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": true,
@@ -187,6 +199,7 @@
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": false,
@@ -199,6 +212,7 @@
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": false,
@@ -211,6 +225,7 @@
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": true,
@@ -223,6 +238,7 @@
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": false,
@@ -235,6 +251,7 @@
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": false,
@@ -247,6 +264,7 @@
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": true,
@@ -259,6 +277,7 @@
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": false,
@@ -271,6 +290,7 @@
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": false,
@@ -283,6 +303,7 @@
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": true,
@@ -295,6 +316,7 @@
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": false,
@@ -307,6 +329,7 @@
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": false,
@@ -319,6 +342,7 @@
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": true,
@@ -331,6 +355,7 @@
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": false,
@@ -343,6 +368,7 @@
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": false,
@@ -355,6 +381,7 @@
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": true,
@@ -367,6 +394,7 @@
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": false,
@@ -379,6 +407,7 @@
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": false,
@@ -391,6 +420,7 @@
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": true,
@@ -403,6 +433,7 @@
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": false,
@@ -415,6 +446,7 @@
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": false,
@@ -427,6 +459,7 @@
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": true,
@@ -439,6 +472,7 @@
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": false,
@@ -451,6 +485,7 @@
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": false,
@@ -463,6 +498,7 @@
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": true,
@@ -475,6 +511,7 @@
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": false,
@@ -487,6 +524,7 @@
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": false,
@@ -499,6 +537,7 @@
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": true,
@@ -511,6 +550,7 @@
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": false,
@@ -523,6 +563,7 @@
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": false,
@@ -535,6 +576,7 @@
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": true,
@@ -549,12 +591,13 @@
       "modules": {
         "csca": "evo-app://csca"
       },
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "713c1fcfaeda9e4dec764ce6bb864b11c75ac127b798dda8a5489a6008f987a1"
+      "sha256": "0bd1cb741d2aa7a1cdf089c6f060af3061bdd9ea1da427aa9ab220b80eeb00b9"
     },
     {
       "choice": "CN",
@@ -563,12 +606,13 @@
       "modules": {
         "csca": "evo-app://csca"
       },
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "93b9ac20c15d08ced10cc7c926389baf60e7035f1094b9218e560c98830845c6"
+      "sha256": "7307938411ca017743cac6fc66f6107ff996fb7725e847d8f7f7b5d6556900bd"
     },
     {
       "choice": "CN",
@@ -577,12 +621,13 @@
       "modules": {
         "csca": "/portal/csca"
       },
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "56901c501c06d9d5f90d4402b80bec34cca553a7b8270584ff2ecab94272d064"
+      "sha256": "e8a830a359d820581604c145eee820badcc5769bec608ce08da3e16c4c345c56"
     },
     {
       "choice": "CN",
@@ -591,12 +636,85 @@
       "modules": {
         "csca": "/portal/csca"
       },
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "dff62d631349b525553cd894096cf75a4e9536156b9fbd6f9868d58ae97379f1"
+      "sha256": "3ca94ca69009cb83f6f2c6a9421ea57a118c62920deb87d56597db0e0f6ff57b"
+    },
+    {
+      "choice": "CN",
+      "locale": "ru",
+      "today": "2026-10-16",
+      "modules": {
+        "csca": "/portal/csca"
+      },
+      "videos": {
+        "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ru",
+        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ru"
+      },
+      "kind": "country",
+      "file": "cn",
+      "datesHidden": false,
+      "steps": 8,
+      "items": 58,
+      "sha256": "299e0fa05a101e95046fa87fab9dd56f84132e025259c158b48c9154b2a677ca"
+    },
+    {
+      "choice": "CN",
+      "locale": "ky",
+      "today": "2026-10-16",
+      "modules": {
+        "csca": "/portal/csca"
+      },
+      "videos": {
+        "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ky",
+        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ky"
+      },
+      "kind": "country",
+      "file": "cn",
+      "datesHidden": false,
+      "steps": 8,
+      "items": 58,
+      "sha256": "fa6952319319aa6e9196e6b61271709db62cf492da83c4b52fc923e6b7d9ee3f"
+    },
+    {
+      "choice": "CN",
+      "locale": "ru",
+      "today": "2026-10-16",
+      "modules": {
+        "csca": "/portal/csca"
+      },
+      "videos": {
+        "cn-insurance-buy": "https://portal.example.test/videos/cn-insurance-buy?lang=ru",
+        "cn-insurance-treatment": "https://portal.example.test/videos/cn-insurance-treatment?lang=ru"
+      },
+      "kind": "country",
+      "file": "cn",
+      "datesHidden": false,
+      "steps": 8,
+      "items": 58,
+      "sha256": "fb91d9fb0d5e0148221218772799544a308f0ecba95abe160deda06d20988895"
+    },
+    {
+      "choice": "CN",
+      "locale": "ky",
+      "today": "2026-10-16",
+      "modules": {
+        "csca": "/portal/csca"
+      },
+      "videos": {
+        "cn-insurance-buy": "https://portal.example.test/videos/cn-insurance-buy?lang=ky",
+        "cn-insurance-treatment": "https://portal.example.test/videos/cn-insurance-treatment?lang=ky"
+      },
+      "kind": "country",
+      "file": "cn",
+      "datesHidden": false,
+      "steps": 8,
+      "items": 58,
+      "sha256": "b8a0de044d979090a1b02484fa4c7f5b38d6d141a06bfcd76c17a853e9b2a8b8"
     }
   ]
 }

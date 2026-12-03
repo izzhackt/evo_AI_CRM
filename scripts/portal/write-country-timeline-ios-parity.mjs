@@ -7,6 +7,9 @@
  * `validUntil` и день после), плюс Китай с маршрутом модуля CSCA (условный
  * `evo-app://csca` и настоящая карта веба `TIMELINE_MODULE_ROUTES`), и пишет
  * отпечатки SHA-256 в mobile/src/domain/__tests__/fixtures/country-timeline-parity.json.
+ * Ещё Китай с картой опубликованных роликов (`videos`, миграция 390): адреса веба
+ * (внутренние) и приложения (с `portalBaseUrl`, внешние) из `timelineVideoHrefs`;
+ * случаи без карты показывают, что видео-ссылка без опубликованного ролика выпадает.
  * Туда же пишутся SHA-256 сырых файлов контента: так фикстура привязана к
  * байтам файлов, а не только к `contentVersion`.
  * `CountryTimelineTests` на iPhone считает те же отпечатки своим портом
@@ -31,6 +34,7 @@ import {
   selectCountryTimeline,
 } from "../../src/lib/portal/country-timeline.ts";
 import { TIMELINE_MODULE_ROUTES } from "../../src/lib/portal/timeline-module-routes.ts";
+import { timelineVideoHrefs } from "../../src/lib/portal/timeline-video-routes.ts";
 import { STUDY_COUNTRY_CODES } from "../../src/lib/study-countries.ts";
 
 export const PARITY_FIXTURE = new URL("../../mobile/src/domain/__tests__/fixtures/country-timeline-parity.json", import.meta.url);
@@ -39,6 +43,9 @@ const SEP = "\u001f";
 /** До `validUntil`, сам день `validUntil` (даты ещё видны) и день после. */
 export const PARITY_DATES = Object.freeze(["2026-10-16", "2027-10-31", "2027-11-01"]);
 const CSCA_MODULE = { csca: "evo-app://csca" };
+/** Опубликованные ключи роликов пути и условный адрес сайта приложения. */
+const PARITY_VIDEO_KEYS = Object.freeze(["cn-insurance-buy", "cn-insurance-treatment"]);
+const PARITY_APP_BASE = "https://portal.example.test";
 
 const n = (value) => (value === null ? NUL : value);
 const flag = (value) => (value ? "1" : "0");
@@ -61,10 +68,10 @@ export function canonicalTimelineView(view) {
 
 function parityFixture() {
   const cases = [];
-  const add = (choice, locale, today, modules) => {
-    const view = selectCountryTimeline(choice, { locale, today, ...(modules ? { modules } : {}) });
+  const add = (choice, locale, today, modules, videos) => {
+    const view = selectCountryTimeline(choice, { locale, today, ...(modules ? { modules } : {}), ...(videos ? { videos } : {}) });
     cases.push({
-      choice, locale, today, modules: modules ?? null,
+      choice, locale, today, modules: modules ?? null, videos: videos ?? null,
       kind: view.kind, file: view.file,
       datesHidden: view.datesHidden,
       steps: view.steps.length,
@@ -78,6 +85,9 @@ function parityFixture() {
   for (const locale of ["ru", "ky"]) add("CN", locale, PARITY_DATES[0], CSCA_MODULE);
   // Настоящая карта веба: пока модулей нет или ключи другие, фикстура устаревает.
   for (const locale of ["ru", "ky"]) add("CN", locale, PARITY_DATES[0], TIMELINE_MODULE_ROUTES);
+  // Видео пути: карта веба (внутренние адреса) и приложения (адрес сайта, внешние).
+  for (const locale of ["ru", "ky"]) add("CN", locale, PARITY_DATES[0], TIMELINE_MODULE_ROUTES, { ...timelineVideoHrefs(PARITY_VIDEO_KEYS, locale) });
+  for (const locale of ["ru", "ky"]) add("CN", locale, PARITY_DATES[0], TIMELINE_MODULE_ROUTES, { ...timelineVideoHrefs(PARITY_VIDEO_KEYS, locale, PARITY_APP_BASE) });
   const files = Object.fromEntries(COUNTRY_TIMELINE_FILE_KEYS.map((key) => [key, {
     contentVersion: COUNTRY_TIMELINES[key].contentVersion,
     validUntil: COUNTRY_TIMELINES[key].validUntil,

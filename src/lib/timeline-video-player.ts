@@ -79,6 +79,21 @@ export function findPublishedTimelineVideo(data: unknown, videoKey: string): Pub
   return rows.length === 1 ? parseRow(rows[0]) : null;
 }
 
+/**
+ * Ключи опубликованных роликов для ссылок пути (`timelineVideoHrefs`). Строка не по контракту или повтор ключа ссылку не
+ * даёт: страница плеера показала бы по ней «ещё не загружено». Ответ не массив - пусто (ссылок нет, путь не ломается).
+ */
+export function publishedTimelineVideoKeys(data: unknown): readonly string[] {
+  if (!Array.isArray(data)) return [];
+  const rows = data.map(parseRow).filter((video): video is PublicTimelineVideo => video !== null);
+  const counts = new Map<string, number>();
+  for (const row of data) {
+    const key = row && typeof row === "object" ? (row as Record<string, unknown>).video_key : undefined;
+    if (typeof key === "string") counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return Object.freeze(rows.filter((video) => counts.get(video.videoKey) === 1).map((video) => video.videoKey));
+}
+
 /** Что ставить в плеер; источник, из которого честного адреса не собрать, - `null`. */
 export function timelineVideoPlayback(video: PublicTimelineVideo, supabaseUrl: string): TimelineVideoPlayback | null {
   const { source } = video;

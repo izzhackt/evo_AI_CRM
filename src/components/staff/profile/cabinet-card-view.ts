@@ -84,7 +84,8 @@ function view(
  *
  * - «Кабинета нет» — кабинета у дела нет; действие «Открыть кабинет», а если база отказывает (дело ждёт продажи, ушло
  *   приглашение по почте), вместо формы — причина. У закрытого дела без кабинета действия нет;
- * - «Ждёт решения» — студент сам прислал регистрацию (или принял приглашение и ждёт её решения): «Одобрить» и «Отклонить»;
+ * - «Ждёт решения» — студент сам прислал регистрацию: «Одобрить» и «Отклонить». Студент, привязанный старым приглашением
+ *   по почте без такой регистрации, — «Кабинета нет» с пояснением и без кнопок;
  * - «Не входил» — кабинет открыт, дата входа пустая: новый пароль и готовое сообщение;
  * - «Входил 01.12» — кабинет открыт, студент входил: «Сбросить пароль»;
  * - «Закрыт» — дело закрыто, кабинет у него был: без действий, последний вход виден;
@@ -113,16 +114,17 @@ export function cabinetCardView(input: CabinetCardInput): CabinetCardView | null
     ], null);
   }
 
-  // Студент принял приглашение, но регистрацию отклонили: ждать нечего.
-  if (cabinet?.state === "bound" && application?.status === "rejected") {
-    return view("none", cabinetWords.state.none, "neutral", [cabinetWords.lines.boundRejected, rejected], null);
+  // Регистрация студента ждёт решения: решают «Одобрить»/«Отклонить». Она главнее состояния кабинета: у регистрации,
+  // которая ждёт решения, открытого кабинета по инвариантам базы не бывает.
+  if (registration) {
+    return view("pending", cabinetWords.state.pending, "warn", [cabinetWords.lines.pending], input.canDecide ? "decide" : null);
   }
-  // Регистрация студента ждёт решения, или студент принял приглашение и ждёт её: решают «Одобрить»/«Отклонить».
-  // Она главнее состояния кабинета: у регистрации, которая ждёт решения, открытого кабинета по инвариантам базы не бывает.
-  if (registration || cabinet?.state === "bound") {
-    return view("pending", cabinetWords.state.pending, "warn", [
-      registration ? cabinetWords.lines.pending : cabinetWords.lines.pendingInvited,
-    ], registration && input.canDecide ? "decide" : null);
+  // Студент принял старое приглашение по почте, а регистрации, которая ждёт решения, нет (отклонена или ещё не прислана):
+  // кабинета ещё нет, а открыть его база не даёт (у дела уже есть студент) — ждать и нажимать нечего.
+  if (cabinet?.state === "bound") {
+    return view("none", cabinetWords.state.none, "neutral", [
+      application?.status === "rejected" ? cabinetWords.lines.boundRejected(application.decisionReason) : cabinetWords.lines.boundNoRegistration,
+    ], null);
   }
 
   if (cabinet === null) return null;

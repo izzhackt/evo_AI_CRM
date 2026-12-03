@@ -82,14 +82,20 @@ test("when the database refuses to open a cabinet, the reason stands where the f
   assert.equal(card({ caseState: "pending", cabinet: none() }).action, "open");
 });
 
-test("a registration is decided only by someone who may decide; a student bound by an old invitation waits without buttons", () => {
+test("a registration is decided only by someone who may decide; a student bound by an old invitation has no cabinet yet and no buttons", () => {
   assert.equal(card({ cabinet: none(), application: pending, canDecide: false }).action, null, "no right — no decision buttons");
   const waiting = card({ cabinet: none(), application: pending, canDecide: false });
   assert.equal(waiting.state, "pending");
-  const invited = card({ cabinet: { state: "bound", refusal: "case_has_cabinet", login: null, email: null, lastSignInAt: null }, canDecide: true });
-  assert.equal(invited.state, "pending");
-  assert.equal(invited.action, null, "there is no registration to approve");
-  assert.deepEqual(invited.lines, ["Студент принял приглашение и ждёт решения по регистрации."]);
+  const boundCabinet = { state: "bound", refusal: "case_has_cabinet", login: null, email: null, lastSignInAt: null };
+  const invited = card({ cabinet: boundCabinet, canDecide: true });
+  assert.equal(invited.state, "none", "nobody decides anything: the student has not sent a registration");
+  assert.equal(invited.action, null, "there is no registration to approve and the database will not open a second cabinet");
+  assert.deepEqual(invited.lines, ["Студент принял приглашение, но регистрацию ещё не прислал."]);
+  // Приглашённый студент прислал регистрацию, и она ждёт решения: решают те, кто может.
+  const invitedWaiting = card({ cabinet: boundCabinet, application: pending, canDecide: true });
+  assert.equal(invitedWaiting.state, "pending");
+  assert.equal(invitedWaiting.action, "decide");
+  assert.equal(card({ cabinet: boundCabinet, application: pending, canDecide: false }).action, null);
   // Решение по регистрации читателю, у которого кабинет не читается, всё равно показывается (как прежняя форма решения).
   const noRead = card({ cabinet: null, application: pending, canDecide: true });
   assert.equal(noRead.state, "pending");
@@ -122,6 +128,12 @@ test("a student the database does not read (blocked profile, inactive membership
   assert.equal(byEmail.state, "never");
   assert.equal(byEmail.action, "reset");
   assert.deepEqual(byEmail.lines, ["Кабинет открыт, студент ни разу не входил.", "Почта: student@example.invalid"]);
+  // Причина отказа регистрации не теряется и у «читателя нет»; запасное показание по-прежнему предлагает сброс, как для входившего.
+  const reasoned = { status: "rejected", decisionReason: "Не прислал документы" };
+  assert.ok(card({ cabinet: open({ login: null, email: null, lastSignInAt: null }), application: reasoned }).lines.includes("Регистрацию отклонили: Не прислал документы"));
+  const fallback = card({ cabinet: open({ lastSignInAt: undefined }) });
+  assert.equal(fallback.state, "open");
+  assert.equal(fallback.resetLabel, "Сбросить пароль");
   // Закрытое дело: «ни разу не входил» тоже не выдумывается.
   assert.equal(card({ caseState: "closed", cabinet: open({ login: null, email: null, lastSignInAt: null }) }).lines[0], "Дело закрыто.");
 });
@@ -147,7 +159,9 @@ test("what wins when facts disagree: a waiting registration beats an open cabine
     application: { status: "rejected", decisionReason: "Не прислал документы" }, canDecide: true });
   assert.equal(rejectedInvite.state, "none");
   assert.equal(rejectedInvite.action, null);
-  assert.deepEqual(rejectedInvite.lines, ["Студент принял приглашение, но регистрацию отклонили.", "Регистрацию отклонили: Не прислал документы"]);
+  assert.deepEqual(rejectedInvite.lines, ["Студент принял приглашение, но регистрацию отклонили: Не прислал документы"], "one line, not two near-duplicates");
+  assert.deepEqual(card({ cabinet: { state: "bound", refusal: "case_has_cabinet", login: null, email: null, lastSignInAt: null },
+    application: { status: "rejected", decisionReason: null } }).lines, ["Студент принял приглашение, но регистрацию отклонили."]);
   // Закрытое дело главнее всего остального: ждущая регистрация и «привязан приглашением» кнопок ему не дают.
   const closedWaiting = card({ caseState: "closed", cabinet: none({ refusal: "case_closed" }), application: pending, canDecide: true });
   assert.equal(closedWaiting.state, "none");
@@ -170,6 +184,7 @@ const strings = (value, found = []) => {
 test("the words of the card say «кабинет»: no «портал», «платформа», «аккаунт» or «заявка» in them", () => {
   const words = strings(cabinetWords);
   assert.ok(words.length > 40, "the whole dictionary is checked");
+  assert.ok(words.includes("Студент принял приглашение, но регистрацию ещё не прислал."), "the functions of the dictionary are called too");
   for (const word of words) assert.doesNotMatch(word, FORBIDDEN, word);
   // Слова, которые карточка собирает из состояний, берутся из того же файла.
   const lines = [

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { btnGhostCls, cn, fieldLabelCls, inputCls } from "@/components/ui";
 import { createStudentCaseAccountAction } from "@/lib/student-account-actions";
@@ -17,7 +17,7 @@ import { CaseCabinetReset } from "./CaseCabinetReset";
  * открытия кабинета видны только здесь и один раз — CRM их не хранит, — а карточка после открытия обновляется и меняет
  * состояние («Кабинета нет» → «Не входил»). Пока блок стоит на том же месте, показанный пароль не пропадёт; если же при
  * обновлении карточки не прочитается кабинет или дело в это время закроют, действие у карточки пропадёт вместе с
- * паролем, и его выдают заново («Выдать новый пароль»). Имя и фамилия — из анкеты или имени дела, логин виден до открытия: порядок в CRM бывает «Фамилия Имя». Открывает и
+ * паролем: у незакрытого дела его выдают заново («Выдать новый пароль»), у закрытого дела кнопки нет. Имя и фамилия — из анкеты или имени дела, логин виден до открытия: порядок в CRM бывает «Фамилия Имя». Открывает и
  * сбрасывает администратор и куратор этого дела (363, 374), кому именно можно, решает база.
  */
 export function CaseCabinetAccount({ studentCaseId, requestId, firstName, lastName, portalOrigin, mode, reset }: Readonly<{
@@ -31,6 +31,7 @@ export function CaseCabinetAccount({ studentCaseId, requestId, firstName, lastNa
   reset: Readonly<{ requestId: string; login: string | null; email: string | null; label: string }>;
 }>) {
   const router = useRouter();
+  const id = useId();
   const [state, action, pending] = useActionState(createStudentCaseAccountAction, { status: "idle", requestId } as StudentCaseAccountActionState);
   const [first, setFirst] = useState(firstName);
   const [last, setLast] = useState(lastName);
@@ -61,8 +62,8 @@ export function CaseCabinetAccount({ studentCaseId, requestId, firstName, lastNa
       }
     };
     return (
-      <div ref={createdRef} tabIndex={-1} className="space-y-2 text-sm text-fg-2" data-testid="case-cabinet-created">
-        <p role="alert" className="t-body-compact text-danger">{cabinetWords.once.warning}</p>
+      <div ref={createdRef} tabIndex={-1} aria-labelledby={`${id}-created`} className="space-y-2 text-sm text-fg-2" data-testid="case-cabinet-created">
+        <p id={`${id}-created`} role="alert" className="t-body-compact text-danger">{cabinetWords.once.warning}</p>
         <p>{cabinetWords.labels.login}: <span className="break-all font-mono text-fg">{account.login}</span></p>
         <p>{cabinetWords.reset.temporary}: <span className="font-mono text-fg">{account.password}</span></p>
         <button type="button" className={cn(btnGhostCls, "min-h-11")} onClick={copy}>{cabinetWords.once.copy}</button>

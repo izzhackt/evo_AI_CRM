@@ -2,9 +2,9 @@
   "generatedBy": "scripts/portal/write-country-timeline-ios-parity.mjs",
   "files": {
     "cn": {
-      "contentVersion": 4,
+      "contentVersion": 5,
       "validUntil": "2027-10-31",
-      "sha256": "1ac0f1c26608eb5b777f07dcee9ecae8741e92e7256733a7e0106b97fab32a18"
+      "sha256": "7032439c35b23f130f67712e9e9f59cba19b02b67934113cf53b24e747ca1ee2"
     },
     "my": {
       "contentVersion": 5,
@@ -47,8 +47,8 @@
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "437319ea31f343e9acfa72973942cc337f9b3b0687fcb3130b5dd350890f8bb5"
+      "items": 58,
+      "sha256": "ef343d57df12240f69ac4936caad9405f3c43ef2774902d85c0d7bc6aca5dc5f"
     },
     {
       "choice": "CN",
@@ -59,8 +59,8 @@
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "437319ea31f343e9acfa72973942cc337f9b3b0687fcb3130b5dd350890f8bb5"
+      "items": 58,
+      "sha256": "ef343d57df12240f69ac4936caad9405f3c43ef2774902d85c0d7bc6aca5dc5f"
     },
     {
       "choice": "CN",
@@ -71,8 +71,8 @@
       "file": "cn",
       "datesHidden": true,
       "steps": 8,
-      "items": 56,
-      "sha256": "35a91ea9b72257763d95d325f702ff4e7ef96aaa7993539c7b2406ce0b3a9ab0"
+      "items": 58,
+      "sha256": "925ae55884c713a81f3f11ff45f06dd023361941487cfcff9c48030564c61e21"
     },
     {
       "choice": "CN",
@@ -83,8 +83,8 @@
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "39a7a3385bf447232c33a50e147f0fb4b7466eaf482b13e0d8b616a064ebdab6"
+      "items": 58,
+      "sha256": "0d12e7588ee9110fcdd702ae7024ac781454686b214a6d5d460131d47e02b04f"
     },
     {
       "choice": "CN",
@@ -95,8 +95,8 @@
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "39a7a3385bf447232c33a50e147f0fb4b7466eaf482b13e0d8b616a064ebdab6"
+      "items": 58,
+      "sha256": "0d12e7588ee9110fcdd702ae7024ac781454686b214a6d5d460131d47e02b04f"
     },
     {
       "choice": "CN",
@@ -107,8 +107,8 @@
       "file": "cn",
       "datesHidden": true,
       "steps": 8,
-      "items": 56,
-      "sha256": "eb4b66d82bcc34175d68f4c2e8a364e7a997a71d5650886f7754efc7f495c1e4"
+      "items": 58,
+      "sha256": "38ba98addeb6f232bd4f84402154b179cf24d4922680581a45e04df62a00ea13"
     },
     {
       "choice": "MY",
@@ -553,8 +553,8 @@
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "d96762bbbc9fd327739061ffabe39113f788e0306cd3450f5e4e7103ca14d388"
+      "items": 58,
+      "sha256": "569074e3ecacf0d5d63f3e98a068a3e0641453b3a01b426c7fc2e8e213b55f4c"
     },
     {
       "choice": "CN",
@@ -567,8 +567,8 @@
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "84c80146da3edfff4d7afbd5cfc367b3a6f43ee1c1744b5f810d28d266f9fe2e"
+      "items": 58,
+      "sha256": "d6590dbccae9075845cb60597e6475c8072ff0dbc86074ffaa3c44d30b19862b"
     },
     {
       "choice": "CN",
@@ -581,8 +581,8 @@
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "f03acd4d6164c2cc4d05fb4019cb31213ff2e23b1046173941059a12df1bb89b"
+      "items": 58,
+      "sha256": "5d776ac4dac243ac445dc49fd66ca42942e73692df558ff62fde11a1c4d838ee"
     },
     {
       "choice": "CN",
@@ -595,8 +595,8 @@
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "7b08339afe003acf63f618abb85189cce794289f231e366607706c859cea86a7"
+      "items": 58,
+      "sha256": "353f5e189b06e11b2f8ad913ef073202442c6dc018b9b80ba1baedcb4283077e"
     }
   ]
 }

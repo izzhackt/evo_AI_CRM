@@ -154,9 +154,11 @@ function StepPanel({ step, strings, panelId }: Readonly<{ step: TimelineViewStep
             <h4 className="pt-step-subhead" id={`${panelId}-list`}>{strings.checklist}</h4>
             <ul className="pt-step-items" aria-labelledby={`${panelId}-list`}>
               {step.items.map((item) => (
-                <li key={item.id} className="pt-step-item" data-who={item.who}>
+                <li key={item.id} className="pt-step-item" data-who={item.who} data-must-have={item.mustHaveLabel ? "true" : undefined}>
                   <span className="pt-step-who">{item.whoLabel}</span>
                   <div className="pt-step-item-body">
+                    {/* Обязательное (решение владельца 03.12.2026): красная метка со словом, а не одним цветом. */}
+                    {item.mustHaveLabel ? <span className="pt-step-must">{item.mustHaveLabel}</span> : null}
                     {item.appliesTo ? <p className="pt-step-applies">{item.appliesTo}</p> : null}
                     <p className="pt-step-item-text">{item.text}</p>
                     {item.note ? <p className="pt-step-item-note">{item.note}</p> : null}

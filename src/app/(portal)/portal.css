@@ -10838,6 +10838,21 @@ button.pt-journey-now-step {
   white-space: nowrap;
 }
 
+/* Обязательный пункт пути (решение владельца 03.12.2026): красная заливка со словом «Обязательно» — заливка с белым текстом
+   допустима в кабинете везде (контракт облика), смысл несёт слово, цвет его подкрепляет. */
+.pt-step-must {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  margin-bottom: 4px;
+  padding: 1px 8px;
+  border-radius: var(--pt-radius-chip);
+  background: var(--pt-accent);
+  color: var(--pt-on-accent);
+  font-size: var(--pt-size-caption);
+  font-weight: 600;
+}
+
 .pt-step-item[data-who="student"] .pt-step-who {
   border-color: var(--pt-control-edge);
   color: var(--pt-text);

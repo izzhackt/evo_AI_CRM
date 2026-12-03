@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
 import { KeyFacts, type KeyFact } from "@/components/kit/KeyFacts";
+import { Card, CardContent } from "@/components/ui/card";
 
+import { CaseCabinetCard } from "../CaseCabinetCard";
 import { CaseTaskList } from "../CaseTaskList";
 import { Groups, caseFactValues, type CaseOverviewInput } from "../CaseOverview";
 import { CASE_FACTS_ID } from "../case-work-view";
@@ -38,7 +40,7 @@ function TasksCard({ input }: Readonly<{ input: CaseOverviewInput }>) {
 
 /**
  * «Сведения» справа: куратор и направление (со сменой - прежние действия), документы и оплата подробно, контакты, кто передал,
- * продажа, приём дела, заявки, переписка, ИИ-помощники, портал. В шапке дела (06.11.2026) остались этап, «Что дальше» и одна
+ * продажа, приём дела, заявки, переписка, ИИ-помощники. Кабинет студента — своя карточка над ними. В шапке дела (06.11.2026) остались этап, «Что дальше» и одна
  * строка «Документы 0/21 · Оплата 50%».
  */
 function FactsCard({ input, values }: Props) {
@@ -54,7 +56,6 @@ function FactsCard({ input, values }: Props) {
     { label: "Заявки", value: <ApplicationsValue input={input} /> },
     { label: "Переписка", value: values.chat },
     { label: "ИИ-помощники", value: values.aiConsent },
-    { label: "Портал", value: values.portal },
   ];
   return (
     <NamedCard title="Сведения" id={CASE_FACTS_ID} testId="v3-case-facts">
@@ -63,19 +64,23 @@ function FactsCard({ input, values }: Props) {
   );
 }
 
-/** Доступ к порталу и данные продажи: прежние группы правки, свёрнутые (адрес с якорем раскрывает нужную). */
-function GroupsCard({ input }: Readonly<{ input: CaseOverviewInput }>): ReactNode {
-  if (!input.portal?.settings && !input.salesData) return null;
+/**
+ * «Данные продажи»: прежняя группа правки, свёрнутая (адрес с якорем раскрывает её). Кабинет студента с ней больше не
+ * делит карточку (раньше «Продажа и портал»). Одна свёрнутая строка «Данные продажи» и есть карточка: своего заголовка
+ * у карточки нет, иначе слово стояло бы дважды.
+ */
+function SalesCard({ input }: Readonly<{ input: CaseOverviewInput }>): ReactNode {
+  if (!input.salesData) return null;
   return (
-    <NamedCard title="Продажа и портал" id="case-groups" testId="v3-case-groups-card" className="@container">
-      <Groups input={input} bare />
-    </NamedCard>
+    <Card id="case-groups" data-testid="v3-case-groups-card" className="@container scroll-mt-4 py-1">
+      <CardContent><Groups input={input} bare /></CardContent>
+    </Card>
   );
 }
 
 /**
- * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи», группы правки; справа «Сведения».
- * До этого: задачи, сведения, группы. Заметки и события дела - во вкладке «История»
+ * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи», «Данные продажи»; справа карточка «Кабинет студента»
+ * (03.12.2026) и «Сведения». До этого: задачи, кабинет, сведения, продажа. Заметки и события дела - во вкладке «История»
  * (решение владельца 03.12.2026: «Ленты» на «Обзоре» нет).
  */
 export function CaseNextOverview({ input, values }: Props) {
@@ -85,11 +90,12 @@ export function CaseNextOverview({ input, values }: Props) {
         <TasksCard input={input} />
         <CaseHandoff input={input} />
       </div>
-      <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+        {input.cabinet ? <CaseCabinetCard view={input.cabinet.view} action={input.cabinet.action} /> : null}
         <FactsCard input={input} values={values} />
       </div>
       <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-1 xl:row-start-2">
-        <GroupsCard input={input} />
+        <SalesCard input={input} />
       </div>
     </div>
   );

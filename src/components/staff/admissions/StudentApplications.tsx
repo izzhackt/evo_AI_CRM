@@ -63,7 +63,7 @@ export function ApplicationDecision({ application, requestId, quiet = false, fla
     : currentResult === "saved" ? "Решение сохранено. Обновляем…"
     : currentResult === "invalid" ? "Проверьте причину отказа."
     : currentResult === "forbidden" ? "Недостаточно прав для этого решения."
-    : currentResult === "conflict" ? "Заявка уже изменилась или связана с существующим аккаунтом. Обновите данные перед решением."
+    : currentResult === "conflict" ? "Заявка уже изменилась или связана с существующим кабинетом. Обновите данные перед решением."
     : currentResult === "unavailable" ? "Не удалось подтвердить сохранение. Повторите отправку с теми же данными."
     : "";
   return <form ref={formRef} action={action} className={flat ? "space-y-4 border-t border-border pt-4" : "space-y-4 rounded-[10px] border border-border bg-surface p-4"} aria-label="Решение по заявке" aria-busy={pending}>
@@ -92,7 +92,7 @@ export function ApplicationDecision({ application, requestId, quiet = false, fla
     </fieldset>
     {currentResult === "possible_duplicate" && state.matches ? <PossibleDuplicatesNotice matches={state.matches} pending={pending}
       onConfirm={approveAnyway} confirmLabel="Всё равно одобрить"
-      hint="Если это он, не одобряйте: появятся второй лид и второе дело. Откройте его дело: «Доступ к порталу» → «Кабинет с временным паролем»." /> : null}
+      hint="Если это он, не одобряйте: появятся второй лид и второе дело. Откройте его дело: «Кабинет студента» → «Открыть кабинет»." /> : null}
     <div role="status" aria-live="polite" aria-atomic="true" className="text-sm text-fg-2">{message}</div>
     {currentResult === "conflict" ? <button type="button" className="min-h-11 text-sm font-semibold text-accent hover:underline" onClick={() => router.refresh()}>Обновить заявку</button> : null}
   </form>;

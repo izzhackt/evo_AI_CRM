@@ -11,7 +11,6 @@ import type { PlatformApplicationQueueRow } from "../../../lib/platform-applicat
 import type { CaseChatMessage, CaseChatPage } from "../../../lib/platform-case-chat-contract.ts";
 import type { LeadSaleConditions } from "../../../lib/lead-sale-conditions-contract.ts";
 import type { StudentCaseChecklistCounts, StudentCaseQueueRow } from "../../../lib/platform-student-case-queue-contract.ts";
-import type { StudentApplication } from "../../../lib/student-application-contract.ts";
 import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
 import { compareQueueTasks, taskIsOpen, type QueueTask } from "../../../lib/v3/task-queue.ts";
 import { financeMoney } from "../../../lib/platform-finance-entry-contract.ts";
@@ -201,18 +200,6 @@ export function caseApplicationLines(applications: readonly PlatformApplicationQ
 }
 
 /**
- * Состояние «Доступа к порталу» одним словом. Сам доступ проверяет только
- * кнопка в «Настроить»: без анкеты состояние не прочитано, и строка это
- * называет, а не угадывает.
- */
-export function casePortalStatus(application: StudentApplication | null): Readonly<{ text: string; tone: "muted" | "warn" | "ok" }> {
-  if (application === null) return { text: "не проверен", tone: "muted" };
-  if (application.status === "approved") return { text: "анкета одобрена", tone: "ok" };
-  if (application.status === "rejected") return { text: "анкета отклонена", tone: "muted" };
-  return { text: "анкета ждёт решения", tone: "warn" };
-}
-
-/**
  * Контакт «Сведений»: значение и пометка его состояния. `note` - null, когда
  * значение подтверждено или пришло от клиента лида (у него состояния нет).
  */
@@ -317,9 +304,6 @@ export function caseSaleSummary(blocks: readonly CaseSaleBlock[]): string {
   const lead = ["service_cost", "signing_date"].flatMap((key) => rows.find((row) => row.key === key)?.value ?? []);
   return lead.length > 0 ? lead.join(" · ") : blocks.map((block) => block.title.toLowerCase()).join(", ");
 }
-
-/** id группы «Доступ к порталу» — её раскрывает «⋯ → Доступ к порталу» (тот же якорь, что у Lead 360). */
-export const CASE_PORTAL_GROUP_ID = "portal-access";
 
 /** id группы «Данные продажи» — `?panel=sales` и `#sale-conditions` раскрывают её. */
 export const CASE_SALES_GROUP_ID = "sales-data";

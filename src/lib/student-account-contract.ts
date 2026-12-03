@@ -96,20 +96,6 @@ export function studentSignInInstant(value: unknown): string | null | undefined 
   return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 }
 
-export type CaseCabinetView = "form" | "open" | StudentCaseAccountRefusal;
-
-/**
- * Что показать Admin в «Доступ к порталу» (343): форму, «Кабинет открыт» или причину, по которой кабинет здесь не
- * открыть. null — ничего: состояние не прочитано, студент привязан приглашением и ждёт анкету, или дело закрыто (об этом
- * уже говорит блок приглашения).
- */
-export function caseCabinetView(cabinet: StudentCaseCabinet | null | undefined, caseState: string): CaseCabinetView | null {
-  if (!cabinet || cabinet.state === "bound") return null;
-  if (cabinet.state === "open") return "open";
-  if (caseState === "closed") return null;
-  return cabinet.refusal ?? "form";
-}
-
 const NAME_MAX = 60;
 
 /** Имя и фамилия обязательны (из них логин), почта — по желанию. Невалидное — null. */

@@ -1,0 +1,134 @@
+/**
+ * Карточка «Кабинет студента» в деле (решение владельца 03.12.2026, docs/PLAN_CHANGES.md): чистая логика без React.
+ * Состояние считается здесь из уже прочитанного — состояние кабинета из базы (343, дата входа с 388), состояние дела и
+ * регистрация студента; браузер его не угадывает. По этой функции работают карточка на «Обзоре», значок в шапке дела
+ * и тесты. Новых чтений и команд здесь нет.
+ */
+import type { StudentCaseAccountRefusal, StudentCaseCabinet } from "../../../lib/student-account-contract.ts";
+import type { StudentApplication } from "../../../lib/student-application-contract.ts";
+import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
+import { cabinetWords, type CabinetCardState } from "../../../lib/v3/cabinet-wording.ts";
+import { formatQueueDay } from "../queue/due-bucket.ts";
+import { caseMomentLabel } from "./case-work-view.ts";
+
+/** Якорь карточки: на него ведёт значок в шапке дела. */
+export const CASE_CABINET_ID = "case-cabinet";
+
+export type CabinetCardInput = Readonly<{
+  caseState: "pending" | "active" | "closed";
+  /**
+   * Состояние кабинета из базы (343/388); null — не прочитано: нет права (читают Admin и куратор этого дела), просмотр
+   * роли или сбой. Поле `lastSignInAt` читать вместе с `state`: пустое — «ни разу», нет поля — «не прочитано».
+   */
+  cabinet: StudentCaseCabinet | null;
+  /** Регистрация студента, связанная с делом (`staff_student_application_for_case_v1`); null — нет или не читается. */
+  application: Pick<StudentApplication, "status" | "decisionReason"> | null;
+  /** Можно ли решить регистрацию: не просмотр роли и есть доступ к продажам (как у прежней формы решения). */
+  canDecide: boolean;
+  /** День «сегодня» в организации (`work.today`): подпись даты без года, если год тот же. */
+  today: string;
+}>;
+
+/** Что предложить сотруднику в карточке: открыть кабинет, выдать новый пароль, решить регистрацию или ничего. */
+export type CabinetCardAction = "open" | "reset" | "decide" | null;
+
+export type CabinetCardView = Readonly<{
+  state: CabinetCardState;
+  /** Слово состояния: значок шапки и заголовок строки карточки («Входил 01.12»). */
+  word: string;
+  tone: "neutral" | "ok" | "warn";
+  /** Строки под словом по порядку: что с кабинетом, последний вход, чем студент входит, причина отказа. */
+  lines: readonly string[];
+  action: CabinetCardAction;
+  /** Подпись кнопки нового пароля («Выдать новый пароль» тому, кто не входил, «Сбросить пароль» — входившему). */
+  resetLabel: string | null;
+}>;
+
+/** «01.12» — день последнего входа по времени организации (год показывается, если он не текущий). */
+export function cabinetSignInDay(iso: string, today: string): string {
+  return formatQueueDay(dayInOrganizationTimezone(new Date(iso)), today);
+}
+
+function signInLine(cabinet: StudentCaseCabinet): string | null {
+  return cabinet.login ? cabinetWords.lines.login(cabinet.login)
+    : cabinet.email ? cabinetWords.lines.email(cabinet.email) : null;
+}
+
+function view(
+  state: CabinetCardState,
+  word: string,
+  tone: CabinetCardView["tone"],
+  lines: readonly (string | null)[],
+  action: CabinetCardAction,
+  resetLabel: string | null = null,
+): CabinetCardView {
+  return Object.freeze({
+    state, word, tone, lines: Object.freeze(lines.filter((line): line is string => line !== null)), action, resetLabel,
+  });
+}
+
+/**
+ * Пять состояний и одно запасное (`CabinetCardState`):
+ *
+ * - «Кабинета нет» — кабинета у дела нет; действие «Открыть кабинет», а если база отказывает (дело ждёт продажи, ушло
+ *   приглашение по почте), вместо формы — причина. У закрытого дела без кабинета действия нет;
+ * - «Ждёт решения» — студент сам прислал регистрацию (или принял приглашение и ждёт её решения): «Одобрить» и «Отклонить»;
+ * - «Не входил» — кабинет открыт, дата входа пустая: новый пароль и готовое сообщение;
+ * - «Входил 01.12» — кабинет открыт, студент входил: «Сбросить пароль»;
+ * - «Закрыт» — дело закрыто, кабинет у него был: без действий, последний вход виден;
+ * - «Кабинет открыт» (запасное) — открыт, но даты входа в ответе базы нет: слова «не входил» и «входил» не говорим.
+ *
+ * null — карточки нет: состояние не прочитано и регистрации, которая ждёт решения, тоже нет.
+ */
+export function cabinetCardView(input: CabinetCardInput): CabinetCardView | null {
+  const { cabinet, application, caseState } = input;
+  const rejected = application?.status === "rejected" && application.decisionReason
+    ? cabinetWords.lines.rejected(application.decisionReason) : null;
+  const registration = application?.status === "pending";
+
+  // Закрытое дело: без действий. Кабинет у него был — «Закрыт» и последний вход, не было — «Кабинета нет».
+  if (caseState === "closed") {
+    if (cabinet?.state !== "open") {
+      return cabinet === null ? null : view("none", cabinetWords.state.none, "neutral", [cabinetWords.lines.closedNoCabinet, rejected], null);
+    }
+    const signedInAt = cabinet.lastSignInAt;
+    return view("closed", cabinetWords.state.closed, "neutral", [
+      typeof signedInAt === "string" ? cabinetWords.lines.closedSignedIn(caseMomentLabel(signedInAt, input.today))
+        : signedInAt === null ? cabinetWords.lines.closedNeverSignedIn : cabinetWords.lines.closed,
+      signInLine(cabinet),
+    ], null);
+  }
+
+  // Регистрация студента ждёт решения, или студент принял приглашение и ждёт её: решают «Одобрить»/«Отклонить».
+  if (registration || cabinet?.state === "bound") {
+    return view("pending", cabinetWords.state.pending, "warn", [
+      registration ? cabinetWords.lines.pending : cabinetWords.lines.pendingInvited,
+    ], registration && input.canDecide ? "decide" : null);
+  }
+
+  if (cabinet === null) return null;
+
+  if (cabinet.state === "none") {
+    // Причина отказа базы вместо формы; `case_has_cabinet` при пустом кабинете не бывает — чужое слово форме не мешает.
+    const refusal: StudentCaseAccountRefusal | null = cabinet.refusal === "case_has_cabinet" ? null : cabinet.refusal;
+    return view("none", cabinetWords.state.none, "neutral", [
+      cabinetWords.lines.none, refusal ? cabinetWords.refusals[refusal] : null, rejected,
+    ], refusal ? null : "open");
+  }
+
+  // Кабинет открыт: входил ли студент, говорит только дата входа из базы.
+  const signedInAt = cabinet.lastSignInAt;
+  if (typeof signedInAt === "string") {
+    return view("signedIn", cabinetWords.signedIn(cabinetSignInDay(signedInAt, input.today)), "ok", [
+      cabinetWords.lines.signedIn(caseMomentLabel(signedInAt, input.today)), signInLine(cabinet), rejected,
+    ], "reset", cabinetWords.reset.forSignedIn);
+  }
+  if (signedInAt === null) {
+    return view("never", cabinetWords.state.never, "warn", [
+      cabinetWords.lines.never, signInLine(cabinet), rejected,
+    ], "reset", cabinetWords.reset.forNeverSignedIn);
+  }
+  return view("open", cabinetWords.state.open, "neutral", [
+    cabinetWords.lines.open, signInLine(cabinet), rejected,
+  ], "reset", cabinetWords.reset.forSignedIn);
+}

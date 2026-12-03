@@ -222,25 +222,16 @@ test("the card reads when the student last signed in (388): an instant, «never�
   answers.push({ data: { state: "none", refusal: null, login: null, email: null }, error: null });
   assert.deepEqual(await source.readStudentCaseCabinet({ organizationId: ORG }, CASE),
     { state: "none", refusal: null, login: null, email: null });
-  // The date does not change which view the card shows.
-  assert.equal(contract.caseCabinetView({ state: "open", refusal: "case_has_cabinet", login: "aidai.chynarova", email: null,
-    lastSignInAt: "2026-12-01T10:22:33.123Z" }, "active"), "open");
 });
 
-test("the open cabinet in the card: its own reset request, the reset block in the one cabinet place", () => {
+test("the cabinet card's reads and requests: its own reset request, read on every tab by the Admin and the case's curator", () => {
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const page = read("src/app/(staff)/profile/page.tsx");
   assert.match(page, /requestId: randomUUID\(\), resetRequestId: randomUUID\(\)/u,
     "the reset never reuses the cabinet form's request");
   assert.match(page,
-    /caseTarget && !isStaffPreview\(actor\)\s+&& \(actor\.systemRole === "admin" \? tab === "overview" : staffHasPermission\(actor, "case\.read\.full"\)\)\s+\? readStudentCaseCabinet\(actor, caseTarget\.studentCaseId\)\.catch\(\(\) => null\) : null,/u,
-    "a curator reads the cabinet on every tab (his «⋯ → Доступ к порталу» needs it), the Admin on «Обзор» only");
-  assert.match(read("src/components/staff/profile/CaseCabinetAccount.tsx"),
-    /if \(view === "open"\) return <CaseCabinetReset studentCaseId=\{studentCaseId\} portalOrigin=\{portalOrigin\} \{\.\.\.reset\} \/>;/u,
-    "an open cabinet always shows the login and «Сбросить пароль»: the database gave its state only to the Admin and the case's curator");
-  const parts = read("src/components/staff/profile/CaseWorkParts.tsx");
-  assert.match(parts, /const cabinetShown = cabinetView !== null;/u, "the curator sees an open cabinet too (374)");
-  assert.doesNotMatch(parts, /canReset/u);
+    /caseTarget && !isStaffPreview\(actor\)\s+&& \(actor\.systemRole === "admin" \|\| staffHasPermission\(actor, "case\.read\.full"\)\)\s+\? readStudentCaseCabinet\(actor, caseTarget\.studentCaseId\)\.catch\(\(\) => null\) : null,/u,
+    "the Admin and a curator read the cabinet on every tab: the badge «Кабинет» in the case header stands above all tabs");
   assert.match(read("src/components/staff/profile/CaseCabinetReset.tsx"), /useActionState\(resetStudentPasswordAction,/u);
 });
 
@@ -250,8 +241,8 @@ test("the reset form: the only submit sits in the confirmation, its fields are e
   const confirm = ui.indexOf('data-testid="case-cabinet-reset-confirm"');
   const submits = [...ui.matchAll(/type="submit"/gu)].map((match) => match.index);
   assert.equal(submits.length, 1, "one submit button");
-  assert.ok(confirm > 0 && submits[0] > confirm && submits[0] < ui.indexOf("Отмена", confirm),
-    "«Сбросить пароль» only opens the confirmation; the reset is sent from inside it");
+  assert.ok(confirm > 0 && submits[0] > confirm && submits[0] < ui.indexOf("cabinetWords.reset.confirmNo", confirm),
+    "the button only opens the confirmation; the reset is sent from inside it");
   const hidden = [...ui.matchAll(/<input type="hidden" name="([a-z_]+)"/gu)].map((match) => match[1]);
   const action = read("src/lib/student-password-reset-actions.ts").match(/exactActionStringFields\(form, \[([^\]]+)\]\)/u)[1];
   assert.deepEqual(hidden, action.split(",").map((field) => field.trim().replace(/"/gu, "")),

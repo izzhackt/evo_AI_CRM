@@ -237,7 +237,7 @@ const CHAT = {
 
 function profile(fields = {}) {
   return {
-    leadId: fields.leadId ?? null, person: NAME, email: fields.email ?? null, portalInviteEmail: fields.portalInviteEmail ?? null, phone: fields.phone ?? null, student: true, stage: null,
+    leadId: fields.leadId ?? null, person: NAME, email: fields.email ?? null, phone: fields.phone ?? null, student: true, stage: null,
     caseStatus: fields.state ?? "active", source: null, qualification: null, arrived: "01.09.2026", nextAction: "Собрать апостиль на аттестат",
     nextActionAt: null, handoff: null, applications: [], visa: [], financeStop: fields.financeStop ?? null, timeline: [],
   };
@@ -364,6 +364,15 @@ const DIRECT_FIELDS = profileFields([
   profileField("student_email", "student-2@example.invalid", "needs_review"),
 ]);
 
+/** Состояние кабинета, как его отдаёт `readStudentCaseCabinet` (343, 388), и то, что страница добавляет для действий. */
+function cabinet(fields = {}) {
+  return {
+    state: "open", refusal: "case_has_cabinet", login: "aidai.chynarova", email: null,
+    requestId: uuid("12121212", 20), resetRequestId: uuid("12121212", 21), portalOrigin: "https://app.example.invalid",
+    firstName: "Айдай", lastName: "Чынарова", ...fields,
+  };
+}
+
 const SCENARIOS = {
   // Куратор открывает переданное ему дело: «Принять дело» — единственная красная кнопка.
   "curator-accept": { actor: CURATOR, profile: profile(), draft: draft({ handoff: HANDOFF_PENDING }), sales: null,
@@ -375,15 +384,36 @@ const SCENARIOS = {
   // «⋯» у заголовка — «Завершить дело» (246): сервер подсказал право.
   "curator": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null, work: work(),
     closure: { studentCaseId: CASE_ID, state: "active", admissionsVersion: "4", closedAt: null, outcome: null, note: null, closedByName: null, canChange: true } },
-  // Кабинет студенту открывает и его куратор (363): база отдала куратору этого дела состояние кабинета — форма
-  // «Создать кабинет» в «Доступе к порталу»; открытый кабинет — логин студента и «Сбросить пароль» (374).
+  // Кабинет студента (03.12.2026): состояние кабинета из базы читают Admin и куратор этого дела (363, 374); пять состояний
+  // карточки «Кабинет студента» и запасное. Открывает кабинет и выдаёт новый пароль тот же человек.
   "curator-cabinet": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
-    work: work(), cabinet: { state: "none", refusal: null, login: null, email: null, requestId: uuid("12121212", 20),
-      resetRequestId: uuid("12121212", 21), portalOrigin: "https://app.example.invalid", firstName: "Айдай", lastName: "Чынарова" } },
+    work: work(), cabinet: cabinet({ state: "none", refusal: null, login: null, lastSignInAt: null }) },
+  // Кабинет открыт, а даты входа в ответе базы нет (база без 388 или значение не прочиталось): ни «Не входил», ни «Входил».
   "curator-cabinet-open": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
-    work: work(), cabinet: { state: "open", refusal: "case_has_cabinet", login: "aidai.chynarova", email: null,
-      requestId: uuid("12121212", 22), resetRequestId: uuid("12121212", 23), portalOrigin: "https://app.example.invalid",
-      firstName: "Айдай", lastName: "Чынарова" } },
+    work: work(), cabinet: cabinet() },
+  // Кабинет открыт, студент ни разу не входил (388: дата входа пустая).
+  "cabinet-never": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
+    work: work(), cabinet: cabinet({ lastSignInAt: null }) },
+  // Студент входил: значок «Входил 21.09» и «Сбросить пароль».
+  "cabinet-signed-in": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
+    work: work(), cabinet: cabinet({ lastSignInAt: "2026-09-21T09:30:00.000Z" }) },
+  // Дело закрыто, кабинет у студента был: «Закрыт», последний вход виден, действий нет.
+  "cabinet-closed": { actor: CURATOR, profile: profile({ state: "closed" }), draft: draft({ state: "closed" }), sales: null,
+    work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null } }),
+    cabinet: cabinet({ lastSignInAt: "2026-09-21T09:30:00.000Z" }) },
+  // Дело закрыто, кабинета не было: «Кабинета нет» без кнопки.
+  "cabinet-closed-none": { actor: CURATOR, profile: profile({ state: "closed" }), draft: draft({ state: "closed" }), sales: null,
+    work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null } }),
+    cabinet: cabinet({ state: "none", refusal: "case_closed", login: null, lastSignInAt: null }) },
+  // База отказывает открыть кабинет (дело ждёт продажи): причина вместо формы.
+  "cabinet-refused": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
+    work: work(), cabinet: cabinet({ state: "none", refusal: "case_unsupported", login: null, lastSignInAt: null }) },
+  // Студент сам прислал регистрацию: «Ждёт решения», «Одобрить» и «Отклонить» (Admin с доступом к продажам).
+  "cabinet-pending": { actor: ADMIN, profile: profile({ leadId: LEAD_ID }), sales: SALES, work: work(),
+    draft: draft({ saleConditions: SALE_CONDITIONS, studentApplication: { id: uuid("11111111", 2), status: "pending", revision: 1,
+      email: "student@example.invalid", questionnaire: {}, submittedAt: "2026-09-22T04:00:00.000Z", decidedAt: null, decisionReason: null,
+      studentCaseId: null, admissionsDirection: null, canonicalLeadId: LEAD_ID } }),
+    cabinet: cabinet({ state: "none", refusal: null, login: null, lastSignInAt: null }) },
   // Чип «ИИ: ...» шапки (миграция 320): разрешено, не разрешено, не спрашивали (с кабинетом и без него).
   "ai-consent-granted": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
     work: work({ aiConsent: { status: "granted", decidedAt: "2026-10-25T05:00:00.000000+00:00", aiAllowed: true } }) },
@@ -401,7 +431,7 @@ const SCENARIOS = {
         admissionsDirection: "CN", canonicalLeadId: LEAD_ID } }),
     // Журнал длиннее страницы: на месте среза — строка со ссылкой на «Историю».
     sales: SALES, work: work({ chat: CHAT.awaiting }),
-    // «⋯» Admin: «Доступ к порталу» и «Завершить дело…» (сервер подсказал право).
+    // «⋯» Admin: «Завершить дело…» (сервер подсказал право).
     closure: { studentCaseId: CASE_ID, state: "active", admissionsVersion: "4", closedAt: null, outcome: null, note: null, closedByName: null, canChange: true } },
   // Admin после отказа куратора: в «Сведениях» — решение и причина отказа (ответить может только куратор).
   "admin-declined": { actor: ADMIN, profile: profile(), draft: draft({ handoff: HANDOFF_DECLINED }), sales: null,
@@ -432,11 +462,6 @@ const SCENARIOS = {
   // Дело прямого студента, лида для чтения нет: «Контакты» из полей анкеты с одной подписью «не подтверждено»,
   // «Направление» - из снимка дела (290); в строке очереди другое значение, и оно не берётся. «Данные продажи» -
   // условия лида только чтением: сумма и день продажи, внесённые при создании дела.
-  // Дело без лида: у Admin почта клиента для приглашения; куратору её чтение не отдаёт (portalInviteEmailFor).
-  "direct-case-client-email": { actor: ADMIN, profile: profile({ portalInviteEmail: "client@example.invalid" }), sales: null, draft: draft(), work: work() },
-  "direct-case-curator-no-email": { actor: CURATOR, profile: profile(), sales: null, draft: draft(), work: work() },
-  // Дело с лидом: адрес всё равно из карточки клиента, анкеты студента нет.
-  "lead-card-email": { actor: ADMIN, profile: profile({ leadId: LEAD_ID, email: "lead-card@example.invalid" }), sales: null, draft: draft(), work: work() },
   "direct-case": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: "MY", profileFields: DIRECT_FIELDS, saleConditions: DIRECT_SALE_CONDITIONS }),
     work: work({ row: queueRow({ direction: "CN", flags: [] }) }) },
@@ -711,7 +736,6 @@ async function screenshots() {
     const [width, full] = suffix.replace(/^[a-z-]+-(?=\d)/u, "").split("-");
     return { suffix, context: SIZES[width], full: full === "full", ...extra };
   };
-  const PORTAL = { do: "portal", at: '[data-testid="v3-case-portal"]' };
   const SALES = { do: "sales", at: '[data-testid="v3-case-sales-data"]' };
   const CASE_PAGES = [
     ["curator-accept", ["1440", "1440-full", "1280", "390", "390-full"].map((suffix) => shot(suffix))],
@@ -724,7 +748,6 @@ async function screenshots() {
     ]],
     ["admin", [
       ...["1440", "1440-full", "1280", "390-full"].map((suffix) => shot(suffix)),
-      ...["portal-1440", "portal-1280", "portal-1280-full", "portal-390", "portal-390-full"].map((suffix) => shot(suffix, PORTAL)),
       ...["sales-1440", "sales-1440-full", "sales-1280", "sales-1280-full", "sales-390", "sales-390-full"].map((suffix) => shot(suffix, SALES)),
     ]],
     ["admin-declined", ["1440", "390-full"].map((suffix) => shot(suffix))],
@@ -742,11 +765,11 @@ async function screenshots() {
       ["clarified", "curator-clarified", ["1440", "390-full"].map((suffix) => shot(suffix))],
       ["active", "curator", ["1440", "1440-full", "1280", "1280-full", "390", "390-full"].map((suffix) => shot(suffix))],
       ["closed", "closed-outcome", ["1440", "1440-full", "1280", "390", "390-full"].map((suffix) => shot(suffix))],
-      // Review 27.09: Admin со всеми фактами (контакты, оплата, портал, продажа), открытые «⋯» и группы правки;
+      // Review 27.09: Admin со всеми фактами (контакты, оплата, продажа), открытые «⋯» и группы правки;
       // лента — строка о непрочитанном журнале, пустая, раскрытое «Показать ещё»; просмотр роли.
       ["admin", "admin", [...["1440", "1440-full", "1280-full", "390-full"].map((suffix) => shot(suffix)),
         shot("menu-1440", { do: "menu" }), shot("menu-390", { do: "menu" }),
-        shot("portal-1440", PORTAL), shot("sales-1440-full", SALES)]],
+        shot("sales-1440-full", SALES)]],
       ["unread", "unread", ["1440", "390-full"].map((suffix) => shot(suffix))],
       ["fresh", "fresh", ["1440", "390-full"].map((suffix) => shot(suffix))],
       ["preview", "preview-awaiting", ["1440", "1440-full", "390"].map((suffix) => shot(suffix))],
@@ -807,8 +830,6 @@ async function capture(pages, outDir, filePrefix, compareMarkup, leadMarkup) {
         await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
         await settle(page);
         if (action === "step") await page.click('[data-testid="v3-case-next-step"] button');
-        // «Доступ к порталу» (Э4) — свёрнутая группа `<details>` под «Сведениями»: раскрывается щелчком по строке.
-        if (action === "portal") await page.click('[data-testid="v3-case-portal"] > summary');
         if (action === "sales") await page.click('[data-testid="v3-case-sales-data"] > summary');
         // Панель «Принять дело» (Э4): модальный <dialog> верхнего слоя — как после щелчка по главному действию.
         if (action === "accept") {
@@ -1191,6 +1212,197 @@ async function drawerCheck() {
   if (failures.length) process.exit(1);
 }
 
+// --- «Кабинет студента»: щелчки по действиям карточки в настоящем браузере (03.12.2026) --------------------------------
+// `--cabinet [outDir]`: клиентский блок действия (`CaseCabinetAccount`: «Открыть кабинет» и «Выдать новый пароль» /
+// «Сбросить пароль») собирается esbuild в браузерный пакет, серверные действия — заглушки с теми же ответами, что у настоящих
+// (`created` с временным паролем, `reset` с новым). Проверяется то, чего статический рендер не видит: форма и логин,
+// пароль виден один раз и переживает обновление карточки (состояние «Кабинета нет» → «Не входил»), подтверждение перед
+// сбросом, фокус, готовое сообщение для WhatsApp. Живые Auth и база здесь не участвуют: их проверяют наборы 343/344/374.
+const CABINET_ENTRY = `
+const React = require("react");
+const { createRoot } = require("react-dom/client");
+const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime");
+const { CaseCabinetAccount } = require("@/components/staff/profile/CaseCabinetAccount");
+const h = React.createElement;
+window.__cab = { calls: [], refreshes: 0, flips: 0 };
+const fixture = JSON.parse(document.getElementById("cabinet-fixture").textContent);
+const query = new URLSearchParams(location.search);
+function Page() {
+  // Ответ сервера после обновления карточки: кабинет создан, студент не входил — действие стало «Выдать новый пароль».
+  const [phase, setPhase] = React.useState({ mode: query.get("mode") === "reset" ? "reset" : "open", label: query.get("label") ?? "Выдать новый пароль" });
+  const router = React.useMemo(() => ({
+    refresh() { window.__cab.refreshes += 1; setTimeout(() => { window.__cab.flips += 1; setPhase({ mode: "reset", label: "Выдать новый пароль" }); }, 0); },
+    push() {}, replace() {}, back() {}, forward() {}, prefetch() {}, hmrRefresh() {},
+  }), []);
+  return h(AppRouterContext.Provider, { value: router },
+    h("main", { className: "p-6" },
+      h("section", { "data-testid": "cabinet-slot", className: "max-w-xl space-y-3" },
+        h("p", { "data-testid": "cabinet-phase" }, phase.mode === "open" ? "Кабинета нет" : "Кабинет открыт"),
+        h(CaseCabinetAccount, {
+          studentCaseId: fixture.caseId, requestId: fixture.requestId, firstName: "Айдай", lastName: "Чынарова",
+          portalOrigin: "https://app.example.invalid", mode: phase.mode,
+          reset: { requestId: fixture.resetRequestId, login: "aidai.chynarova", email: null, label: phase.label },
+        }))));
+}
+createRoot(document.getElementById("root")).render(h("div", { className: "v3-world" }, h(Page)));
+`;
+
+async function cabinetCheck() {
+  const esbuild = require("esbuild");
+  const outIndex = process.argv.indexOf("--cabinet") + 1;
+  const outDir = resolve(process.argv[outIndex] && !process.argv[outIndex].startsWith("--") ? process.argv[outIndex] : join(ROOT, ".impeccable/review"));
+  mkdirSync(outDir, { recursive: true });
+  const STUBS = {
+    createStudentCaseAccountAction: "export async function createStudentCaseAccountAction(previous, form) { const fields = Object.fromEntries(form.entries()); "
+      + "window.__cab.calls.push({ action: 'create', fields }); return { status: 'created', requestId: 'next-create', account: "
+      + "{ firstName: fields.first_name, lastName: fields.last_name, login: 'aidai.chynarova', password: '482915' } }; }",
+    resetStudentPasswordAction: "export async function resetStudentPasswordAction(previous, form) { const fields = Object.fromEntries(form.entries()); "
+      + "window.__cab.calls.push({ action: 'reset', fields }); return { status: 'reset', requestId: 'next-reset', password: '739104' }; }",
+  };
+  const plugin = {
+    name: "cabinet-harness",
+    setup(build) {
+      build.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
+      build.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
+      build.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
+      build.onLoad({ filter: /[\\/]src[\\/].+\.tsx?$/ }, (args) => {
+        const source = readFileSync(args.path, "utf8");
+        if (!/^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use server["']/u.test(source)) return undefined;
+        const names = [...source.matchAll(/export\s+(?:async\s+)?(?:function|const|let)\s+([A-Za-z0-9_$]+)/gu)].map((match) => match[1]);
+        return {
+          contents: names.map((name) => STUBS[name] ?? `export async function ${name}() { throw new Error("cabinet harness: ${name} is not available"); }`).join("\n"),
+          loader: "js",
+        };
+      });
+    },
+  };
+  const bundle = join(outDir, "cabinet-client.js");
+  await esbuild.build({
+    stdin: { contents: CABINET_ENTRY, resolveDir: ROOT, sourcefile: "cabinet-entry.js", loader: "js" },
+    bundle: true, outfile: bundle, format: "iife", platform: "browser", target: "chrome120", jsx: "automatic",
+    tsconfig: join(ROOT, "tsconfig.json"), define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    banner: { js: "var process = globalThis.process || { env: {} };" }, plugins: [plugin], logLevel: "error",
+  });
+  const htmlPath = join(outDir, "cabinet.html");
+  writeFileSync(htmlPath, [
+    "<!DOCTYPE html>",
+    '<html lang="ru" data-theme="light" class="h-full antialiased">',
+    `<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Кабинет студента — синтетические данные</title><style>${await compileCss()}</style></head>`,
+    `<body class="min-h-full"><div id="root"></div><script type="application/json" id="cabinet-fixture">${JSON.stringify({
+      caseId: CASE_ID, requestId: uuid("12121212", 20), resetRequestId: uuid("12121212", 21),
+    })}</script><script src="cabinet-client.js"></script></body></html>`,
+  ].join(""));
+  const { chromium } = require("playwright");
+  const browser = await chromium.launch();
+  const failures = [];
+  const check = (ok, what) => { process.stdout.write(`${ok ? "ok" : "FAIL"} — ${what}\n`); if (!ok) failures.push(what); };
+  const OPEN_MESSAGE = "Здравствуйте, Айдай! Ваш кабинет EVO: https://app.example.invalid/login\nЛогин: aidai.chynarova\nВременный пароль: 482915\nПри первом входе придумайте свой пароль.";
+  const RESET_MESSAGE = "Здравствуйте! Пароль от вашего кабинета EVO сброшен: https://app.example.invalid/login\nЛогин: aidai.chynarova\nВременный пароль: 739104\nПри входе придумайте свой пароль.";
+  try {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      const w = viewport.width;
+      const open = async (query) => {
+        const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+        // Буфер обмена — запись в массив: файловый адрес разрешений на буфер не получает.
+        await context.addInitScript(() => {
+          window.__clip = [];
+          Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => { window.__clip.push(text); } }, configurable: true });
+        });
+        const page = await context.newPage();
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.goto(`${pathToFileURL(htmlPath).href}${query}`, { waitUntil: "load" });
+        await page.getByTestId("cabinet-slot").waitFor();
+        return { context, page, errors };
+      };
+      const focused = (page) => page.evaluate(() => {
+        const active = document.activeElement;
+        return active === document.body ? "body" : `${active.tagName.toLowerCase()}:${active.getAttribute("data-testid") ?? active.textContent.trim()}`;
+      });
+      const heights = (page) => page.evaluate(() => [...document.querySelectorAll("button, input:not([type=hidden])")]
+        .filter((element) => element.getBoundingClientRect().height > 0).map((element) => ({ text: (element.textContent || element.name).trim(), h: Math.round(element.getBoundingClientRect().height) })));
+
+      // 1. «Кабинета нет»: форма с именем из анкеты, логин виден до открытия, кабинет открывается, пароль виден один раз.
+      {
+        const { context, page, errors } = await open("");
+        check(await page.getByLabel("Имя").inputValue() === "Айдай" && await page.getByLabel("Фамилия").inputValue() === "Чынарова", `${w}: the form starts with the name from the анкета`);
+        const login = () => page.locator("form[data-testid=case-cabinet-account] p.t-meta").innerText();
+        const before = await login();
+        await page.getByLabel("Фамилия").fill("Бекова");
+        const after = await login();
+        check(/^Логин: [a-z.]+$/u.test(before) && /^Логин: [a-z.]+$/u.test(after) && before !== after, `${w}: the login that will be made is shown before opening and follows the name (${before} → ${after})`);
+        await page.getByLabel("Фамилия").fill("Чынарова");
+        await page.screenshot({ path: join(outDir, `cabinet-form-${w}.png`) });
+        const small = (await heights(page)).filter((box) => box.h < 44);
+        check(small.length === 0, `${w}: the form's buttons and fields are 44 px (${JSON.stringify(small)})`);
+        await page.getByRole("button", { name: "Открыть кабинет", exact: true }).click();
+        const created = page.getByTestId("case-cabinet-created");
+        await created.waitFor();
+        const createdText = await created.innerText();
+        check(createdText.includes("Пароль виден только сейчас: отправьте его студенту.") && createdText.includes("Логин: aidai.chynarova") && createdText.includes("Временный пароль: 482915"),
+          `${w}: «Открыть кабинет» shows the login and the temporary password once, with the warning`);
+        let calls = await page.evaluate(() => window.__cab.calls);
+        check(calls.length === 1 && calls[0].action === "create" && calls[0].fields.first_name === "Айдай" && calls[0].fields.last_name === "Чынарова"
+          && calls[0].fields.request_id === `${uuid("12121212", 20)}` && calls[0].fields.student_case_id === CASE_ID,
+        `${w}: the action gets the case, the names and the card's own request id once`);
+        // Карточка обновилась: сервер ответил «кабинет открыт, не входил» — действие стало «Выдать новый пароль», а пароль остался.
+        await page.waitForFunction(() => window.__cab.flips === 1, null, { timeout: 5000 });
+        const phase = await page.getByTestId("cabinet-phase").innerText();
+        check(phase === "Кабинет открыт" && await created.isVisible() && (await created.innerText()).includes("Временный пароль: 482915"),
+          `${w}: after the card refreshes («Кабинета нет» → «Кабинет открыт») the password shown once is still on screen`);
+        check(await page.getByRole("button", { name: "Выдать новый пароль" }).count() === 0, `${w}: the new-password button does not replace the shown password`);
+        await page.screenshot({ path: join(outDir, `cabinet-created-${w}.png`) });
+        await page.getByRole("button", { name: "Скопировать сообщение для WhatsApp" }).click();
+        const clip = await page.evaluate(() => window.__clip);
+        check(clip.length === 1 && clip[0] === OPEN_MESSAGE, `${w}: «Скопировать сообщение для WhatsApp» puts the ready message with the login and password on the clipboard`);
+        check((await created.innerText()).includes("Сообщение скопировано."), `${w}: the copy is confirmed in words`);
+        check(errors.length === 0, `${w}: no browser errors (open)${errors.length ? `: ${errors.join("; ")}` : ""}`);
+        await context.close();
+      }
+
+      // 2. «Не входил» / «Входил»: одна кнопка, подтверждение, новый пароль виден один раз.
+      for (const label of ["Выдать новый пароль", "Сбросить пароль"]) {
+        const { context, page, errors } = await open(`?mode=reset&label=${encodeURIComponent(label)}`);
+        const opener = page.getByRole("button", { name: label, exact: true });
+        await opener.waitFor();
+        check(await page.locator('button[type="submit"]').count() === 0, `${w}: «${label}» is not a submit: nothing is sent before the confirmation`);
+        check(await page.getByLabel("Имя").count() === 0, `${w}: «${label}»: there is no form to open a cabinet`);
+        await opener.click();
+        const confirm = page.getByTestId("case-cabinet-reset-confirm");
+        await confirm.waitFor();
+        check((await confirm.innerText()).includes("Старый пароль студента перестанет работать. Продолжить?"), `${w}: «${label}» asks first: the old password will stop working`);
+        await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Продолжить");
+        check(await focused(page) === "button:Продолжить", `${w}: focus is on the confirming button`);
+        check((await page.evaluate(() => window.__cab.calls.length)) === 0, `${w}: «${label}» sent nothing yet`);
+        await page.screenshot({ path: join(outDir, `cabinet-confirm-${w}-${label === "Сбросить пароль" ? "signed" : "never"}.png`) });
+        await page.getByRole("button", { name: "Отмена", exact: true }).click();
+        await page.waitForFunction((text) => document.activeElement?.textContent?.trim() === text, label);
+        check(await confirm.count() === 0 && await focused(page) === `button:${label}`, `${w}: «Отмена» closes the question and returns focus to «${label}»`);
+        await opener.click();
+        await page.getByRole("button", { name: "Продолжить", exact: true }).click();
+        const done = page.getByTestId("case-cabinet-reset-done");
+        await done.waitFor();
+        const doneText = await done.innerText();
+        check(doneText.includes("Пароль виден только сейчас: отправьте его студенту.") && doneText.includes("Логин: aidai.chynarova") && doneText.includes("Временный пароль: 739104"),
+          `${w}: «${label}» shows the new temporary password once, with the login and the warning`);
+        const calls = await page.evaluate(() => window.__cab.calls);
+        check(calls.length === 1 && calls[0].action === "reset" && calls[0].fields.student_case_id === CASE_ID && calls[0].fields.request_id === `${uuid("12121212", 21)}`
+          && Object.keys(calls[0].fields).sort().join() === "request_id,student_case_id", `${w}: the reset sends exactly the case and its own request id, once`);
+        check(await focused(page) === "div:case-cabinet-reset-done", `${w}: focus moves to the new password, which the staff member dictates or copies`);
+        await page.getByRole("button", { name: "Скопировать сообщение для WhatsApp" }).click();
+        const clip = await page.evaluate(() => window.__clip);
+        check(clip.length === 1 && clip[0] === RESET_MESSAGE, `${w}: «${label}»: the copied message names the login and the new password`);
+        await page.screenshot({ path: join(outDir, `cabinet-reset-done-${w}-${label === "Сбросить пароль" ? "signed" : "never"}.png`) });
+        check(errors.length === 0, `${w}: no browser errors («${label}»)${errors.length ? `: ${errors.join("; ")}` : ""}`);
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  if (failures.length) process.exit(1);
+}
+
 // Как модуль (`require`) harness отдаёт синтетические сценарии дела и их сборку — для проверки «Нового вида»
 // (`card-next-static-render.cjs`); как скрипт — работает по ключам ниже.
 if (require.main !== module) {
@@ -1202,12 +1414,17 @@ if (require.main !== module) {
     console.error(error);
     process.exit(1);
   });
+} else if (process.argv.includes("--cabinet")) {
+  cabinetCheck().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
 } else if (process.argv.includes("--screenshots")) {
   screenshots().catch((error) => {
     console.error(error);
     process.exit(1);
   });
 } else {
-  console.error("usage: case-static-render.cjs --json | --screenshots [outDir] [--only=page,…] [--f3] | --drawer [outDir]");
+  console.error("usage: case-static-render.cjs --json | --screenshots [outDir] [--only=page,…] [--f3] | --drawer [outDir] | --cabinet [outDir]");
   process.exit(2);
 }

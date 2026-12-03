@@ -472,3 +472,14 @@ const DOCUMENT_SAMPLE_FILE_PATH = /^\/portal\/document-samples\/[a-z0-9]+(?:-[a-
 export function isDocumentSampleFile(path: string): boolean {
   return DOCUMENT_SAMPLE_FILE_PATH.test(path);
 }
+
+/** Ключ ролика - тот же шаблон, что `TIMELINE_VIDEO_KEY_PATTERN` и CHECK таблицы 390; один уровень, без хвоста. */
+const PUBLIC_TIMELINE_VIDEO_PAGE_PATH = /^\/videos\/[a-z][a-z0-9-]{0,31}$/;
+
+/**
+ * Страница обучающего ролика пути (миграция 390, Р1 03.12.2026): публичная, без личных данных, открывается из приложения
+ * в Safari без входа. Только GET/HEAD (проверяет прокси), только точный шаблон; сессия не читается.
+ */
+export function isPublicTimelineVideoPage(path: string): boolean {
+  return PUBLIC_TIMELINE_VIDEO_PAGE_PATH.test(path);
+}

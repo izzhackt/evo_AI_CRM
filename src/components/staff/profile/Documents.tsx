@@ -15,7 +15,6 @@ import type {
   BaselineChecklistOption,
   DocumentGroup,
   DocumentUploadAccess,
-  DocumentRecognitionAccess,
 } from "./document-types";
 import { documentsView } from "./DocumentsView";
 import { AmoDocumentSorting } from "./AmoDocumentSorting";
@@ -44,14 +43,12 @@ export async function Documents({
   uploadAccess,
   studentCaseId,
   actor,
-  recognition = null,
   nextUi = false,
 }: Readonly<{
   groups: readonly DocumentGroup[];
   uploadAccess: DocumentUploadAccess;
   studentCaseId: string | null;
   actor: ActivePlatformActor;
-  recognition?: DocumentRecognitionAccess | null;
   /** «Новый вид»: те же чтения и права, другая раскладка. */
   nextUi?: boolean;
 }>) {
@@ -117,7 +114,6 @@ export async function Documents({
     groups,
     uploadAccess,
     studentCaseId,
-    recognition,
     today: dayInOrganizationTimezone(new Date()),
     createRequestId,
     baselineOptions,

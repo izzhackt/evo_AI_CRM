@@ -44,7 +44,7 @@ test("«Документы»: карточка «Чек-лист» (прогре
   assert.match(html, /data-testid="v3-document-add-toggle"/u);
   assert.equal(count(html, /data-testid="v3-document-item"/gu), 9, "девять пунктов чек-листа, как в «9 принято»");
   assert.match(html, /data-testid="v3-removed-document-history"/u, "история удалённых пунктов есть");
-  assert.match(html, /data-testid="document-recognition"/u, "распознавание есть");
+  assert.doesNotMatch(html, /data-testid="document-recognition"/u, "истории распознавания на вкладке нет");
   // Пустое и закрытое остаются словами на виду.
   assert.match(text(next("docs-empty")), /Чек-лист пока пуст\./u);
   assert.match(text(next("docs-preview")), /В режиме этой роли документы доступны только для просмотра\./u);
@@ -261,11 +261,6 @@ test("«Файлы анкеты»: заголовок карточки того 
   assert.match(css, /--type-section-leading: 24px;/u);
 });
 
-test("«Документы»: распознавание в карточке не имеет верхнего отступа", () => {
-  const html = next("docs-all");
-  assert.match(html, /<div class="[^"]*\[&amp;&gt;section\]:border-t-0 \[&amp;&gt;section\]:mt-0 \[&amp;&gt;section\]:pt-0[^"]*"><section class="mt-3 pt-1" data-testid="document-recognition"/u, "раскрытие распознавания в карточке без своих линии и отступа");
-});
-
 test("лид: «Подтверждение вручную» — форма в обёртке `max-w-3xl`, как в прежнем листе", () => {
   const gate = next("lead-money-gate");
   assert.match(gate.slice(gate.indexOf('data-testid="v3-lead-gate"')), /<div class="max-w-3xl">/u);
@@ -410,7 +405,6 @@ test("прежний вид не тронут признаком: классы �
   const client = read("src/components/staff/profile/ProfileDocumentsClient.tsx");
   assert.match(client, /nextUi = false,/u);
   assert.match(client, /<section aria-labelledby="case-documents-title" className="min-w-0 space-y-3" data-testid="v3-case-documents">/u);
-  assert.match(client, /ruled=\{groups\.length === 0\}/u);
   assert.match(read("src/components/staff/profile/CaseMoney.tsx"), /className="@container min-w-0 rounded-card border border-border bg-surface"/u);
   assert.match(read("src/components/staff/profile/CaseMoney.tsx"), /nextUi = false,/u);
   assert.match(read("src/components/staff/profile/ProfileAdmissionsWorkspace.tsx"), /bare = false,/u);

@@ -458,7 +458,7 @@ test("delta review #1194 (2): a «Ждут куратора» reader is not offe
   assert.doesNotMatch(page, /data-testid="v3-case-task"/u, "no «Задача по делу»");
   assert.doesNotMatch(words, /Добавить заметку/u, "no note composer");
   assert.match(page, /data-testid="v3-case-tasks-forbidden"[^>]*>Нет доступа к задачам этого дела\.</u);
-  assert.match(page, /data-testid="v3-case-help-forbidden"[\s\S]*?Нет доступа к обращениям этого дела\./u);
+  assert.doesNotMatch(page, /v3-case-help|Обращения студента/u, "блока обращений в карточке сотрудника больше нет");
   assert.match(page, /data-testid="v3-case-feed-forbidden"[^>]*>Нет доступа к журналу этого дела\.</u);
   assert.doesNotMatch(words, /Обновите страницу/u, "no retry advice that cannot help");
   // The same page for a curator with the case keeps both actions.

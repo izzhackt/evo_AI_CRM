@@ -556,7 +556,7 @@ function buildParts(name) {
       direction: uuid("12121212", 17),
     },
     notes: item.notes ?? NOTES, notesOlderHref: null, notesLatestHref: item.notesLatestHref ?? null, curators: [], curatorsAvailable: true, hrefFor,
-    salesDataOpen: false, help: null, closure: item.closure ?? null, cabinet: item.cabinet ?? null,
+    salesDataOpen: false, closure: item.closure ?? null, cabinet: item.cabinet ?? null,
   });
   return { item, parts, hrefFor };
 }

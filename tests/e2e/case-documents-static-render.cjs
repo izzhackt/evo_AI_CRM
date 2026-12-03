@@ -274,7 +274,7 @@ function buildPage(name) {
       step: uuid("12121212", 11), assignCurator: uuid("12121212", 12), portal: uuid("12121212", 13), note: uuid("12121212", 14),
     },
     notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] }, notesOlderHref: null, notesLatestHref: null,
-    curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, help: null, closure: null,
+    curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
   });
   currentScenario = name;
   const body = createElement(Profile, {

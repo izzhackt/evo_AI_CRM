@@ -4,7 +4,7 @@
     "cn": {
       "contentVersion": 5,
       "validUntil": "2027-10-31",
-      "sha256": "7ae248435ff8730c58748795da7671dc372d26666dd1e7830f42815c17f3219a"
+      "sha256": "61cdfac653ae9b72eb8bdecf3a4807e0f25e9101b6c5e52f2b4519bb2edfef4b"
     },
     "my": {
       "contentVersion": 5,
@@ -48,7 +48,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "bc9c329c6ce19bcbec783ce8e53e88407ae33939187ca36595d41099e39ae878"
+      "sha256": "e30ef17413828f78ce5f3653d03a2d69eb3cb6dc14c104b5146661edb812456c"
     },
     {
       "choice": "CN",
@@ -60,7 +60,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "bc9c329c6ce19bcbec783ce8e53e88407ae33939187ca36595d41099e39ae878"
+      "sha256": "e30ef17413828f78ce5f3653d03a2d69eb3cb6dc14c104b5146661edb812456c"
     },
     {
       "choice": "CN",
@@ -72,7 +72,7 @@
       "datesHidden": true,
       "steps": 8,
       "items": 58,
-      "sha256": "9a894b9313800a427be749f1d3eb1bbc73fe2377c4c7d02896441b81f8c359d3"
+      "sha256": "90929d78c80da4f549c6abec53b2dd97d190601e3118b8355f7f88bcb22e9b6a"
     },
     {
       "choice": "CN",
@@ -84,7 +84,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "892b1d71b69d03f9ecae159961beb354b8f6f2615d9752f9c50298d193c797b7"
+      "sha256": "28e72d09da2fbd0e59d25328b090b274ed1d219663992abb19783b22e1efd61e"
     },
     {
       "choice": "CN",
@@ -96,7 +96,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "892b1d71b69d03f9ecae159961beb354b8f6f2615d9752f9c50298d193c797b7"
+      "sha256": "28e72d09da2fbd0e59d25328b090b274ed1d219663992abb19783b22e1efd61e"
     },
     {
       "choice": "CN",
@@ -108,7 +108,7 @@
       "datesHidden": true,
       "steps": 8,
       "items": 58,
-      "sha256": "f28ee79bd50ccc846400a5bb4b34a41aa4ad746f63915425fe8f2a93662c4c5a"
+      "sha256": "2c3f859c689b75fc2f5cc3b1a57bec0f00f152ac7284a73a01d4510d8127e05d"
     },
     {
       "choice": "MY",
@@ -554,7 +554,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "055b976fea8e594ce50b9e6cdd42943b4e418cde0144bbaa519c44c7bdc2bb52"
+      "sha256": "1e6f8124b080be126f988764bb55abce2bbaa084fecafed5ed6113e2bc57b9b3"
     },
     {
       "choice": "CN",
@@ -568,7 +568,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "a78cef89165442f62178928cfb4c88cf6ad9ab8dcff0b8868d0c743750a0f1d0"
+      "sha256": "70a818a9921be4340cefe9e12465745338be5041aae771dc54ae680a290db779"
     },
     {
       "choice": "CN",
@@ -582,7 +582,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "86f00f52e2b5841e04343316d057b74a4198447a23a6f1cad1d6704f169f8d50"
+      "sha256": "6eee9608ef009a558b20bafc6332c64b7498fec0b642270ef560a626f999b762"
     },
     {
       "choice": "CN",
@@ -596,7 +596,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "50f22c2e249871ee0849a249ce20ebc739472316b131b15bb24fe8dd46fe3cd6"
+      "sha256": "dd42fcc25e1b25e3b28b763cf84a364f4c2a7a741fb1dbd380094ace648ab3db"
     }
   ]
 }

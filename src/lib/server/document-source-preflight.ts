@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES, isUploadDocumentMimeType } from "../portal/upload-limits.ts";
 import "server-only";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -7,7 +8,7 @@ export type DocumentSourceInspection = {
   status: "verified"; sha256: string; byteLength: number; mimeType: DocumentSourceMime;
   pageCount: number; policyVersion: "document-source-v1";
 } | { status: "rejected"; code: "document_not_eligible" | "source_unavailable" };
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_BYTES = UPLOAD_MAX_BYTES;
 const LAUNCHER = "/opt/evo-document-runtime/launcher";
 const unavailable = (): DocumentSourceInspection => ({ status: "rejected", code: "source_unavailable" });
 const ineligible = (): DocumentSourceInspection => ({ status: "rejected", code: "document_not_eligible" });
@@ -18,7 +19,7 @@ export async function inspectDocumentSource(input: {
   bytes: Uint8Array; mimeType: DocumentSourceMime; expectedSha256: string;
 }, options: { signal: AbortSignal }): Promise<DocumentSourceInspection> {
   if (!input || !(input.bytes instanceof Uint8Array) || input.bytes.byteLength < 1 || input.bytes.byteLength > MAX_BYTES
-    || !["application/pdf", "image/jpeg", "image/png"].includes(input.mimeType)
+    || !isUploadDocumentMimeType(input.mimeType)
     || !/^[a-f0-9]{64}$/.test(input.expectedSha256)) return ineligible();
   const bytes = Buffer.from(input.bytes), mimeType = input.mimeType, expectedSha256 = input.expectedSha256;
   if (createHash("sha256").update(bytes).digest("hex") !== expectedSha256) return ineligible();

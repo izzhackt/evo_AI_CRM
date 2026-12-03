@@ -1,5 +1,5 @@
 // «Новый вид» (решение владельца 27.10.2026): ленивые куски. Проверяется, что в браузере не пришедший код куска (обрыв связи,
-// ошибка с именем `ChunkLoadError`) не снимает с экрана уже нарисованную страницу: «?», «Ещё N», карточка обращений и вкладки на
+// ошибка с именем `ChunkLoadError`) не снимает с экрана уже нарисованную страницу: «?», «Ещё N» и вкладки на
 // месте остаются заглушкой, а входы экранов показывают строку с кнопкой «Обновить страницу» — и ошибка при этом попадает в
 // `console.error`, а не глотается; что любая другая ошибка (бросок при загрузке модуля, то есть ошибка в коде куска) уходит выше как
 // есть и в браузере, и на сервере: заглушка «проверьте связь» скрыла бы её. Дальше она идёт так: на сервере у настоящих маршрутов
@@ -23,7 +23,7 @@ const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path) => readFileSync(root(path), "utf8");
 
 /** Модули, чей код «не приходит»: то, что грузят ленивые куски и входы экранов. */
-const FAILING = /[\\/](HelpTipImpl|FeedOverflowImpl|CaseHelpCardImpl|SectionTabsInPlaceImpl|TodayNextPage|RequestsNextPage|TasksNext|TasksNextFailure|NextAgentsView|NextAgentPage|NextAgentUnavailable|SettingsNextPage|MarketingNextPage|FinanceNextPage|AiAgentNextPage)\.tsx$/;
+const FAILING = /[\\/](HelpTipImpl|FeedOverflowImpl|SectionTabsInPlaceImpl|TodayNextPage|RequestsNextPage|TasksNext|TasksNextFailure|NextAgentsView|NextAgentPage|NextAgentUnavailable|SettingsNextPage|MarketingNextPage|FinanceNextPage|AiAgentNextPage)\.tsx$/;
 
 const ENTRY = `
 import { createElement as h, Suspense } from "react";
@@ -35,7 +35,6 @@ import { OUTLINE_BUTTON } from "@/components/kit/outline-button";
 import { SectionTabsInPlace } from "@/components/kit/SectionTabsInPlace";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { CaseHelpCard } from "@/components/staff/profile/next/CaseHelpCard";
 import { FeedOverflow } from "@/components/staff/profile/next/FeedOverflow";
 import { RequestsNextInvalidLazy, RequestsNextLazy } from "@/components/staff/requests-next/RequestsNextLazy";
 import { TasksNextFailureLazy, TasksNextLazy } from "@/components/staff/tasks/next/TasksNextLazy";
@@ -80,7 +79,6 @@ const serve = (node) => new Promise((resolve) => {
 const nodes = {
   help: () => h(HelpTip, { label: "Пояснение: Тест" }, "Текст пояснения"),
   feed: () => h(FeedOverflow, { count: 3, title: "Лента" }, h("li", null, "строка")),
-  caseHelp: () => h(CaseHelpCard, { initialPage: {} }),
   tabs: () => h("div", { id: "around" }, "до", h(SectionTabsInPlace, { label: "Вкладки", tabs: [{ key: "a", label: "А", content: "один" }] }), "после"),
 };
 /** То, что стоит над входом экрана на настоящем маршруте: файл loading.tsx — это граница Suspense. */
@@ -182,11 +180,8 @@ test("в браузере не пришёл код панели «Ещё N»: о
   assert.equal(errors.length, 1);
 });
 
-test("в браузере не пришёл код карточки обращений и вкладок на месте: слова о сбое / пусто, соседний текст жив; ошибки в `console.error`", async () => {
+test("в браузере не пришёл код вкладок на месте: пусто, соседний текст жив; ошибки в `console.error`", async () => {
   const views_ = await views();
-  const help = await inBrowser(() => views_.caseHelp());
-  assert.match(help.result.markup, /role="alert"[^>]*>Не удалось загрузить обращения студента\. Обновите страницу\./u);
-  assert.equal(help.errors.length, 1);
   const tabs = await inBrowser(() => views_.tabs());
   assert.match(tabs.result.markup, /до.*после/u, "страница вокруг вкладок на месте");
   assert.doesNotMatch(tabs.result.markup, /role="tablist"/u);
@@ -204,9 +199,9 @@ test("в браузере не пришёл код экрана: каждый в
   }
 });
 
-test("на сервере не пришедший код куска не глотается: «?», «Ещё N», карточка обращений и вкладки сообщают ошибку серверу (`onError`), граница уходит браузеру на дорисовку", async () => {
+test("на сервере не пришедший код куска не глотается: «?», «Ещё N» и вкладки сообщают ошибку серверу (`onError`), граница уходит браузеру на дорисовку", async () => {
   const { served } = await views();
-  for (const name of ["help", "feed", "caseHelp", "tabs"]) {
+  for (const name of ["help", "feed", "tabs"]) {
     const { errors, markup, shellFailed } = await served[name]();
     assert.equal(shellFailed, false, `${name}: Suspense держит страницу`);
     assert.equal(errors.length, 1, `${name}: исходная ошибка дошла до журнала сервера`);
@@ -324,8 +319,8 @@ test("помощник отказа: на сервере бросает любу
   const source = read("src/components/kit/lazy-failure.ts");
   assert.doesNotMatch(source, /^\s*import\s/mu, "файл без импортов: `HelpTip` остаётся лёгким");
   assert.ok(source.split("\n").length <= 150, "файл набора до 150 строк");
-  // Все двенадцать мест отказа: четыре заглушки виджетов зовут помощник сами, восемь входов экранов — через `onScreenLoadFailed`.
-  for (const path of ["src/components/kit/HelpTip.tsx", "src/components/kit/SectionTabsInPlace.tsx", "src/components/staff/profile/next/CaseHelpCard.tsx", "src/components/staff/profile/next/FeedOverflow.tsx"]) {
+  // Все одиннадцать мест отказа: три заглушки виджетов зовут помощник сами, восемь входов экранов — через `onScreenLoadFailed`.
+  for (const path of ["src/components/kit/HelpTip.tsx", "src/components/kit/SectionTabsInPlace.tsx", "src/components/staff/profile/next/FeedOverflow.tsx"]) {
     assert.match(read(path), /\.catch\(onLazyFailed\(/u, path);
     assert.match(read(path), /from "@\/components\/kit\/lazy-failure"/u, path);
     assert.doesNotMatch(read(path), /\.catch\(\(\) =>/u, `${path}: отказ не глотается молча`);

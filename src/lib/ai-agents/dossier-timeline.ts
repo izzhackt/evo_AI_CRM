@@ -2,9 +2,12 @@
  * Досье дела (миграция 382, инструмент `get_case_dossier`): третий этап — «шаг пути поступления страны» («3 из 7, Малайзия»).
  *
  * Пути стран лежат в `src/content/timelines/*.json` и считаются в приложении (`country-timeline.ts`), а база их не видит.
- * Поэтому функция базы отдаёт `timeline_step: null` и ключи (`keys.country_code`, `keys.operational_stage`,
+ * Поэтому функция базы отдаёт `timeline_step: null` и ключи (`keys.country_code`, `keys.portal_stage`, `keys.operational_stage`,
  * `keys.pipeline_stage`), а обработчик MCP вызывает `attachDossierTimelineStep` и подмешивает ответ той же функцией выбора шага,
  * что и кабинет студента (`timelineStepProgress`): правило «сейчас» не дублируется.
+ *
+ * Этап дела — `keys.portal_stage` (миграция 386): тот же вывод из колонки доски, что видит кабинет
+ * (`platform_private.case_portal_stage`). База до 386 его не отдаёт — тогда сырой `keys.operational_stage`, как раньше.
  *
  * Чистый модуль без server-only: его читают обработчик MCP и тесты.
  */
@@ -53,7 +56,7 @@ export function dossierTimelineStep(keys: unknown, today: string = todayForTimel
   const view = selectCountryTimeline(code, { today });
   if (view === null) return { step: null, note: "Путь для этой страны не выбран." };
 
-  const stage = textOrNull(record.operational_stage);
+  const stage = textOrNull(record.portal_stage) ?? textOrNull(record.operational_stage);
   const board = textOrNull(record.pipeline_stage);
   const regular = view.steps.filter((step) => !step.optional);
   const country = view.countryName ?? code;

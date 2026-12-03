@@ -1,4 +1,5 @@
 "use client";
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
 import { useActionState, useRef, useState, type ChangeEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { btnGhostCls, inputCls, fieldLabelCls } from "@/components/ui";
@@ -40,9 +41,8 @@ function nowBishkekLocalInput(): string {
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
 }
 
-const UPLOAD_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
-const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
-const UPLOAD_ACCEPT = "application/pdf,image/jpeg,image/png";
+const UPLOAD_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
+const UPLOAD_ACCEPT = UPLOAD_DOCUMENT_ACCEPT;
 /** Тихая кнопка-подпись: `enabled:hover` у QUEUE_SECONDARY подписи и `<summary>` не достаётся — наведение своё. */
 const PICK_BUTTON = `${QUEUE_SECONDARY} hover:bg-surface-2 hover:text-fg`;
 

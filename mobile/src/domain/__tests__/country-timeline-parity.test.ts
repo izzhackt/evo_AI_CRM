@@ -1,9 +1,9 @@
 // Паритет «Пути поступления»: файл сверки country-timeline-parity.json пишет скрипт
-// веба (scripts/portal/write-country-timeline-ios-parity.mjs) и им же проверяют iPhone.
+// веба (scripts/portal/write-country-timeline-ios-parity.mjs).
 // Здесь тот же отпечаток считает приложение из тех же файлов контента через тот же
 // разбор, который собирает Metro (@web), и сверяет с файлом.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { COUNTRY_TIMELINES, COUNTRY_TIMELINE_FILE_KEYS, selectCountryTimeline, type CountryTimelineView } from "@web/lib/portal/country-timeline";
@@ -24,7 +24,6 @@ type ParityCase = {
 type Fixture = { files: Record<string, { contentVersion: number; validUntil: string; sha256: string }>; cases: ParityCase[] };
 
 const FIXTURE_PATH = path.join(__dirname, "fixtures", "country-timeline-parity.json");
-const IOS_FIXTURE_PATH = path.join(__dirname, "../../../../ios/EVOAdmissionsTests/Fixtures/country-timeline-parity.json");
 const CONTENT_DIR = path.join(__dirname, "../../../../src/content/timelines");
 const fixture = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Fixture;
 
@@ -34,7 +33,7 @@ const sha256 = (value: string | Buffer) => createHash("sha256").update(value).di
 const n = (value: string | null) => (value === null ? NUL : value);
 const flag = (value: boolean) => (value ? "1" : "0");
 
-/** Все поля выдачи по порядку, как в скрипте веба и в CountryTimelineTests.swift. */
+/** Все поля выдачи по порядку, как в скрипте веба. */
 function canonicalTimelineView(view: CountryTimelineView): string {
   return [
     view.choice, view.kind, n(view.countryCode), n(view.countryName), view.file, String(view.contentVersion),
@@ -52,11 +51,6 @@ function canonicalTimelineView(view: CountryTimelineView): string {
 }
 
 describe("файл сверки пути поступления", () => {
-  it("копия в приложении совпадает с файлом iPhone, пока ios/ в репозитории", () => {
-    if (!existsSync(IOS_FIXTURE_PATH)) return;
-    expect(readFileSync(FIXTURE_PATH, "utf8")).toBe(readFileSync(IOS_FIXTURE_PATH, "utf8"));
-  });
-
   it("файлы контента: те же байты, версия и срок", () => {
     expect(Object.keys(fixture.files)).toEqual([...COUNTRY_TIMELINE_FILE_KEYS]);
     for (const key of COUNTRY_TIMELINE_FILE_KEYS) {

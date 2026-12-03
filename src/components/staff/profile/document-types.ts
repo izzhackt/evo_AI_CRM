@@ -105,11 +105,3 @@ export type BaselineChecklistOption = Readonly<{
   countryRequirementVersionId: string;
   label: string;
 }>;
-
-/** Server presentation hints; every HTTP/RPC repeats current exact-case authority. */
-export type DocumentRecognitionAccess = Readonly<{
-  studentCaseId: string;
-  profileRevision: number | null;
-  canEnqueue: boolean;
-  reviewHref: string;
-}>;

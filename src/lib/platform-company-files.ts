@@ -1,3 +1,4 @@
+import { UPLOAD_DOCUMENT_MIME_TYPES } from "./portal/upload-limits.ts";
 import { staffHasPermission } from "./platform-access.ts";
 import type { PlatformActor } from "./platform-auth.ts";
 
@@ -11,9 +12,7 @@ const SAFE_REPOSITORY_ERROR_MESSAGE =
   "Platform company-file data is unavailable.";
 
 export const PLATFORM_COMPANY_FILE_MIME_TYPES = [
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
+  ...UPLOAD_DOCUMENT_MIME_TYPES,
   "text/plain",
   "text/csv",
   "application/msword",

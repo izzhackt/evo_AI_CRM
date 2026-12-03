@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES, UPLOAD_MULTIPART_MAX_BYTES } from "../portal/upload-limits.ts";
 import { staffHasPermission, isStaffPreview } from "../platform-access.ts";
 import "server-only";
 
@@ -22,8 +23,8 @@ import {
 } from "./clamd-malware-scanner.ts";
 
 const BUCKET_ID = "platform-company-files";
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const MAX_MULTIPART_BYTES = MAX_FILE_BYTES + 1024 * 1024;
+const MAX_FILE_BYTES = UPLOAD_MAX_BYTES;
+const MAX_MULTIPART_BYTES = UPLOAD_MULTIPART_MAX_BYTES;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const OBJECT_NAME_PATTERN = /^[0-9a-f]{2}\/[0-9a-f]{62}$/;

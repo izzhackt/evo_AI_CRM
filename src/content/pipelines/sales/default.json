@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pipeline": "sales",
+  "steps": [
+    {
+      "key": "new",
+      "label": "Новый"
+    },
+    {
+      "key": "contacting",
+      "label": "Связались"
+    },
+    {
+      "key": "qualified",
+      "label": "Квалифицирован"
+    },
+    {
+      "key": "meeting_scheduled",
+      "label": "Встреча назначена"
+    },
+    {
+      "key": "meeting_completed",
+      "label": "Встреча проведена"
+    },
+    {
+      "key": "potential",
+      "label": "Потенциальный клиент"
+    },
+    {
+      "key": "handed_off",
+      "label": "Переданы"
+    }
+  ]
+}

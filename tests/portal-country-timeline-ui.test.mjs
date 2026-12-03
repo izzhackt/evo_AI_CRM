@@ -105,7 +105,7 @@ test("a module link stays in the app: same tab, no external icon, named by its l
   assert.match(block, /<IntentPrefetchLink className="pt-link pt-step-link" href=\{link\.href\}>\s*\{link\.label\}\s*<\/IntentPrefetchLink>/u);
   // Шаг экзаменов Китая ведёт в раздел CSCA, csca.cn остаётся запасным адресом без модуля.
   const link = (modules) => selectCountryTimeline("CN", { locale: "ru", today: "2026-10-16", modules })
-    .steps.find((step) => step.id === "cn-2-exams").links;
+    .steps.find((step) => step.id === "cn-2-exams").items.find((item) => item.id === "cn-2-03").links;
   assert.deepEqual(link(TIMELINE_MODULE_ROUTES).map(({ id, href, external }) => ({ id, href, external })), [
     { id: "csca", href: "/portal/csca", external: false },
   ]);
@@ -153,14 +153,18 @@ test("timeline strings exist in RU and KY without dashes or promises", () => {
   assert.match(i18n, /\/\/ KY: носитель языка вычитывает в PR\.\nconst timelineKy/u);
 });
 
-test("styles add no red, keep 44 px targets and honour reduced motion", () => {
+test("styles add red only for focus and the must-have label, keep 44 px targets and honour reduced motion", () => {
   const start = css.indexOf("/* ---------- «Путь поступления» (S4");
   const end = css.indexOf("/* Live notifications share the Atlas header");
   assert.ok(start > 0 && end > start);
   const section = css.slice(start, end);
   assert.doesNotMatch(section, /#d70217|#ff4a57/u);
-  // Красный только как обводка фокуса (тот же приём, что у всего кабинета).
-  for (const line of section.split("\n").filter((row) => row.includes("--pt-accent"))) {
+  // Красный только как обводка фокуса (тот же приём, что у всего кабинета) и метка «Обязательно» у обязательного пункта
+  // (решение владельца 03.12.2026): красная заливка с белым словом.
+  const must = section.match(/\.pt-step-must \{[^}]*\}/u)?.[0] ?? "";
+  assert.match(must, /background: var\(--pt-accent\);/u);
+  assert.match(must, /color: var\(--pt-on-accent\);/u);
+  for (const line of section.replace(must, "").split("\n").filter((row) => row.includes("--pt-accent"))) {
     assert.match(line, /outline: 2px solid var\(--pt-accent\)/u, line);
   }
   assert.match(section, /\.pt-journey-option \{[\s\S]*?min-height: 60px;/u);

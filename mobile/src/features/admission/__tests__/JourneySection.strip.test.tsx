@@ -2,11 +2,13 @@
 // фото и без, путь Китая по руководству куратора из общего файла контента.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, screen, within } from "@testing-library/react-native";
-import { selectCountryTimeline, timelineStepProgress } from "@web/lib/portal/country-timeline";
+import { StyleSheet } from "react-native";
+import { COUNTRY_TIMELINES, selectCountryTimeline, timelineStepProgress } from "@web/lib/portal/country-timeline";
 
 import { JourneySection } from "@/features/admission/JourneySection";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport } from "@/test-fixtures/universities";
+import { lightTokens } from "@/theme/tokens.generated";
 
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
 
@@ -89,31 +91,46 @@ describe("шапка с фото и без", () => {
   });
 });
 
-describe("путь Китая по руководству куратора (веб #1512, contentVersion 4)", () => {
-  it("общий файл cn.json версии 4: приложение показывает тот же путь, что веб", () => {
+describe("путь Китая из общего файла cn.json (веб #1512)", () => {
+  // Тест поведения (AGENTS.md, «Tests Check Behaviour, Not Source Text»): приложение показывает ровно то, что лежит в общем файле
+  // контента, без слепка версии и отдельных фраз. Правка текста таймлайна этот тест не ломает, пропавший пункт или ссылка - ломает.
+  it("приложение показывает тот же путь, что веб: версия, шаги и пункты общего файла", () => {
     const china = view("CN");
-    expect(china.contentVersion).toBe(4);
-    expect(china.steps).toHaveLength(8);
+    const shared = COUNTRY_TIMELINES.cn!;
+    expect(china.contentVersion).toBe(shared.contentVersion);
+    expect(china.steps.map((step) => step.id)).toEqual(shared.steps.map((step) => step.id));
+    expect(china.steps.map((step) => step.items.map((item) => item.id))).toEqual(shared.steps.map((step) => step.checklist.map((item) => item.id)));
   });
 
-  it.each([
-    ["ru", [
-      "Начните готовиться к экзаменам уже в октябре.",
-      "Стипендия CSC покрывает обучение, общежитие и медицинскую страховку, а также даёт ежемесячную выплату.",
-      "Возьмите справку прямо перед подачей заявок, не раньше.",
-      "После письма о зачислении подайте на визу X1, обычно в июле или августе.",
-      "Паспорт должен действовать ещё не меньше 6 месяцев, в нём нужны минимум 2 чистые страницы. Проверьте тип визы и срок её действия.",
-    ]],
-    ["ky", [
-      "Экзамендерге октябрда эле даярдана баштаңыз.",
-      "CSC стипендиясы окуу акысын, жатакананы жана медициналык камсыздандырууну жабат, ошондой эле ай сайын стипендия төлөнөт.",
-      "Маалымкатты арыздарды тапшырар алдында гана алыңыз, эртерээк албаңыз.",
-    ]],
-  ] as const)("%s: новые пункты руководства видны в раскрытых шагах", async (locale, texts) => {
+  it.each(["ru", "ky"] as const)("%s: каждый пункт, примечание и ссылка общего файла видны в раскрытых шагах", async (locale) => {
     const china = view("CN", locale);
     await renderPortal(<JourneySection view={china} progress={null} source="saved" readFailed={false} assisted={false} hero={() => null} initiallyUnfolded />, api(), locale);
     await screen.findByTestId("journey-body");
     for (const step of china.steps) await fireEvent.press(screen.getByTestId(`step-toggle-${step.id}`));
-    for (const text of texts) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    for (const step of china.steps) {
+      for (const item of step.items) {
+        expect(screen.getAllByText(item.text).length).toBeGreaterThan(0);
+        if (item.note) expect(screen.getAllByText(item.note).length).toBeGreaterThan(0);
+      }
+      for (const link of step.items.flatMap((item) => item.links)) expect(String(screen.getByTestId(`link-${link.id}`).props.accessibilityLabel).startsWith(link.label)).toBe(true);
+    }
+  });
+
+  it("обязательный пункт - красная метка со словом «Обязательно», у остальных метки нет (решение владельца 03.12.2026)", async () => {
+    const china = view("CN");
+    await renderPortal(<JourneySection view={china} progress={null} source="saved" readFailed={false} assisted={false} hero={() => null} initiallyUnfolded />, api());
+    await screen.findByTestId("journey-body");
+    for (const step of china.steps) await fireEvent.press(screen.getByTestId(`step-toggle-${step.id}`));
+    const items = china.steps.flatMap((step) => step.items);
+    expect(items.some((item) => item.mustHaveLabel !== null)).toBe(true);
+    for (const item of items) {
+      const chip = screen.queryByTestId(`item-must-${item.id}`);
+      if (item.mustHaveLabel === null) {
+        expect(chip).toBeNull();
+      } else {
+        expect(within(screen.getByTestId(`item-${item.id}`)).getByText(item.mustHaveLabel)).toBeTruthy();
+        expect(StyleSheet.flatten(chip!.props.style).backgroundColor).toBe(lightTokens.accent);
+      }
+    }
   });
 });

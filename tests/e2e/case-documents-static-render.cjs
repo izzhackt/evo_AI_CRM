@@ -212,7 +212,7 @@ function draft(fields) {
 function work(flags) {
   return {
     row: queueRow(flags), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null },
-    activity: { kind: "ready", olderThan: null, events: [] }, needsCurator: false, deletionRequested: false, today: TODAY, nowIso: NOW.toISOString(),
+    needsCurator: false, deletionRequested: false, today: TODAY, nowIso: NOW.toISOString(),
   };
 }
 
@@ -273,8 +273,8 @@ function buildPage(name) {
       wishesCard: uuid("12121212", 8), educationCard: uuid("12121212", 9), conditionsCard: uuid("12121212", 10),
       step: uuid("12121212", 11), assignCurator: uuid("12121212", 12), portal: uuid("12121212", 13), note: uuid("12121212", 14),
     },
-    notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] }, notesOlderHref: null, notesLatestHref: null,
-    curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
+    notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] },
+    curators: [], curatorsAvailable: true, hrefFor, closure: null,
   });
   currentScenario = name;
   const body = createElement(Profile, {

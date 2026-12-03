@@ -2,6 +2,9 @@
 
 # dependencies
 /node_modules
+# Ссылка на node_modules в рабочих деревьях (папка или симлинк). Здесь, а не в mobile/.gitignore: тот входит в отпечаток
+# нативной сборки приложения (scripts/ci/mobile-native-fingerprint-check.mjs).
+/mobile/node_modules
 /.pnp
 .pnp.*
 .yarn/*

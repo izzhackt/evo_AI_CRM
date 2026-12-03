@@ -1,4 +1,5 @@
-// Э4 (27.09.2026): Student 360 — шапка с дорожкой этапа, факты сбоку, лента событий.
+// Э4 (27.09.2026): Student 360 — шапка с дорожкой этапа, факты сбоку. Ленты на «Обзоре» дела больше нет (03.12.2026):
+// заметки и события — одна хронология на вкладке «История» (tests/ui-next-card-tabs.test.mjs).
 // Синтетические данные: имена, дела и записи выдуманы, записей EVO здесь нет.
 // Чистая логика — прямо из модулей; страница — настоящая сборка дела
 // (`caseWorkParts` + `Profile`) статическим рендером tests/e2e/case-static-render.cjs
@@ -10,15 +11,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  CASE_FACTS_ID,
-  CASE_FEED_SHOWN,
-  CASE_HEADER_ID,
-  CASE_PORTAL_GROUP_ID,
-  CASE_SALES_GROUP_ID,
   caseChecklistCounts,
-  caseDocumentReviews,
-  caseEventLink,
-  caseFeed,
   casePrimaryAction,
 } from "../src/components/staff/profile/case-work-view.ts";
 import { studentsHandoffPending } from "../src/components/staff/students/students-queue-view.ts";
@@ -60,15 +53,8 @@ test("one main action by state: «Принять дело» only while this cura
   assert.equal(casePrimaryAction({ handoffPending: true, preview: false }), "accept");
   assert.equal(casePrimaryAction({ handoffPending: true, preview: true }), null);
   assert.equal(casePrimaryAction({ handoffPending: false, preview: false }), null);
-  assert.equal(CASE_PORTAL_GROUP_ID, "portal-access", "the same anchor as Lead 360 and the «⋯» item");
-  assert.equal(CASE_SALES_GROUP_ID, "sales-data", "?panel=sales and #sale-conditions keep opening the sales data");
 });
 
-const NOTE = (body, createdAt) => ({ body, authorDisplayName: "Сотрудник", createdAt });
-const EVENT = (id, transition, targetKind, occurredAt) => ({
-  id: `abababab-5555-4555-8555-${String(id).padStart(12, "0")}`, transition, role: "", at: occurredAt ? "x" : null, href: "/profile",
-  changedFields: [], targetKind, occurredAt,
-});
 const REVIEW = (id, name, status, reviewedAt) => ({
   id, name, status, presence: "present", latestReview: { decision: status, reason: null, reviewerMembershipId: "m", reviewerDisplayName: "С", reviewedAt },
 });
@@ -81,122 +67,16 @@ const DOCS = [
   ] },
   { kind: "removed", title: "Удалённые", items: [{ id: "d5", name: "Старое", removedAt: "2026-09-21T05:00:00.000Z" }] },
 ];
-const CHAT = { kind: "ready", awaitState: "needs_reply", last: { authorName: "Студент", mine: false, text: "Можно в пятницу?", createdAt: "2026-09-22T08:00:00.000Z" } };
-const LINKS = { route: "/route", money: "/money", documents: "/documents", messages: "/messages?case=c" };
 
-test("document events are review decisions from the documents already read — with the review time, never an upload", () => {
-  assert.deepEqual(caseDocumentReviews(DOCS).map(({ key, text: words, at }) => [key, words, at]), [
-    ["review:d1", "Паспорт — принят", "2026-09-05T05:00:00.000Z"],
-    ["review:d2", "Аттестат — нужно исправить", "2026-09-20T05:00:00.000Z"],
-  ]);
-  // Числа чек-листа — те же прочитанные пункты: удалённые не считаются.
+test("the checklist numbers are the read items: removed ones are not counted", () => {
   assert.deepEqual(caseChecklistCounts(DOCS), { total: 4, submitted: 1, correctionRequired: 1, rejected: 0, approved: 1, missing: 1 });
-});
-
-test("the feed merges notes and events newest first; tasks, undated documents and message records stay out", () => {
-  const activity = { kind: "ready", olderThan: null, events: [
-    EVENT(1, "case.next.action.change", "overview", "2026-09-22T05:00:00.000Z"),
-    EVENT(2, "task.create", "task", "2026-09-21T09:00:00.000Z"),
-    EVENT(3, "case.handoff.acknowledge", "overview", "2026-09-21T04:00:00.000Z"),
-    EVENT(4, "communication.message.record", "conversation", "2026-09-19T12:00:00.000Z"),
-    EVENT(5, "communication.conversation.link", "conversation", "2026-09-19T11:00:00.000Z"),
-    EVENT(6, "finance.payment.record", "money", "2026-09-18T11:00:00.000Z"),
-    EVENT(7, "document.version.review", "documents", null),
-    EVENT(8, "unknown.action", "overview", "2026-09-17T11:00:00.000Z"),
-  ] };
-  const feed = caseFeed({
-    notes: [NOTE("Заметка A", "2026-09-21T04:00:00.000Z"), NOTE("Заметка B", "2026-09-10T04:00:00.000Z")],
-    firstPage: true, activity, documents: DOCS, handoffAnswer: { decision: "accepted", createdAt: "2026-09-21T04:00:00.000Z" }, chat: CHAT,
-    links: LINKS, applications: [],
-  });
-  assert.equal(feed.eventsUnavailable, false);
-  assert.deepEqual(feed.items.map((item) => item.kind === "note" ? `note:${item.note.body}` : item.kind === "event" ? item.text : item.kind), [
-    "chat",
-    "Следующий шаг изменён",
-    // Равное время: заметка раньше события — порядок чтения сохраняется.
-    "note:Заметка A",
-    "Куратор принял передачу",
-    "Аттестат — нужно исправить",
-    "Диалог привязан",
-    "Платёж записан",
-    "note:Заметка B",
-    "Паспорт — принят",
-  ]);
-  assert.deepEqual(feed.items[0], { kind: "chat", at: CHAT.last.createdAt, author: "Студент", text: "Можно в пятницу?", href: LINKS.messages });
-});
-
-test("each feed row leads to its object; the application is named only from what was read", () => {
-  // Журнал: заявки — «Вузы и программы», деньги — «Договор и оплата», переписка — адрес самого чтения,
-  // шаг и состояние — шапка, куратор и передача — «Сведения», само дело — без ссылки.
-  const at = "2026-09-25T05:00:00.000Z";
-  const link = (transition, targetKind, href = "/profile") => caseEventLink({ transition, targetKind, href }, LINKS);
-  assert.equal(link("application.status.change", "overview"), "/route");
-  assert.equal(link("finance.payment.record", "money"), "/money");
-  assert.equal(link("communication.conversation.link", "conversation", "/inbox?conversation=x"), "/inbox?conversation=x");
-  assert.equal(link("case.next.action.change", "overview"), `#${CASE_HEADER_ID}`);
-  assert.equal(link("case.lifecycle.change", "overview"), `#${CASE_HEADER_ID}`);
-  for (const transition of ["case.curator.set", "case.handoff.acknowledge", "case.handoff.clarification", "case.coverage.start", "lead.admissions.handoff.completed", "case.route.change"]) {
-    assert.equal(link(transition, "overview"), `#${CASE_FACTS_ID}`, transition);
-  }
-  assert.equal(link("case.create", "overview"), null, "the case itself is this page");
-  assert.equal(link("visa.status.change", "overview"), null, "no visa card to open since S4");
-  assert.equal(caseEventLink({ transition: "finance.payment.record", targetKind: "money", href: "/x" }, { ...LINKS, money: null }), null, "no tab — no link");
-  const events = [
-    { ...EVENT(1, "application.status.change", "overview", at), targetId: "app-1" },
-    { ...EVENT(2, "application.create", "overview", at), targetId: "app-unknown" },
-  ];
-  const feed = caseFeed({ notes: [], firstPage: true, activity: { kind: "ready", olderThan: null, events }, documents: DOCS,
-    handoffAnswer: { decision: "declined", createdAt: "2026-09-24T05:00:00.000Z" }, chat: { kind: "forbidden" }, links: LINKS,
-    applications: [{ id: "app-1", title: "Университет · Программа", status: "ready", primary: true, deadlineOn: null }] });
-  const rows = feed.items.filter((item) => item.kind === "event").map((item) => [item.text, item.href]);
-  assert.deepEqual(rows.slice(0, 3), [
-    ["Статус заявки изменён · Университет · Программа", "/route"],
-    ["Заявка заведена", "/route"],
-    ["Куратор отклонил назначение", `#${CASE_FACTS_ID}`],
-  ]);
-  assert.ok(rows.slice(3).every(([words, href]) => / — /u.test(words) && href === "/documents"), "document reviews open the documents tab");
-});
-
-test("the feed is honest about what was not read and where the rest lives", () => {
-  const base = { notes: [NOTE("Заметка", "2026-09-10T04:00:00.000Z")], documents: DOCS, handoffAnswer: null, chat: CHAT, links: LINKS, applications: [] };
-  // Журнал не прочитан: заметки, решения по документам и переписка остаются, пробел назван.
-  const unread = caseFeed({ ...base, firstPage: true, activity: { kind: "unavailable" } });
-  assert.equal(unread.eventsUnavailable, true);
-  assert.deepEqual(unread.items.map((item) => item.kind), ["chat", "event", "note", "event"]);
-  // Более ранняя страница заметок — только заметки (события — на первой странице).
-  const older = caseFeed({ ...base, firstPage: false, activity: { kind: "not_read" } });
-  assert.equal(older.eventsUnavailable, false);
-  assert.deepEqual(older.items.map((item) => item.kind), ["note"]);
-  // Журнал длиннее страницы: строка среза на его границе, более ранние заметки — ниже неё.
-  const cut = caseFeed({ ...base, notes: [NOTE("Старая заметка", "2026-08-01T04:00:00.000Z")], documents: null, chat: { kind: "forbidden" }, firstPage: true,
-    activity: { kind: "ready", olderThan: "2026-09-01T00:00:00.000Z", events: [EVENT(1, "case.create", "overview", "2026-09-02T00:00:00.000Z")] } });
-  assert.deepEqual(cut.items.map((item) => item.kind), ["event", "older", "note"]);
-  // Отказа куратора нет в журнале 132 — он берётся из снимка «Приёма дела»; принятие не дублируется.
-  const declined = caseFeed({ ...base, documents: null, firstPage: true, activity: { kind: "ready", olderThan: null, events: [] },
-    handoffAnswer: { decision: "declined", createdAt: "2026-09-21T04:00:00.000Z" } });
-  assert.ok(declined.items.some((item) => item.kind === "event" && item.text === "Куратор отклонил назначение"));
-  const accepted = caseFeed({ ...base, documents: null, firstPage: true, activity: { kind: "ready", olderThan: null, events: [] },
-    handoffAnswer: { decision: "accepted", createdAt: "2026-09-21T04:00:00.000Z" } });
-  assert.ok(!accepted.items.some((item) => item.kind === "event"), "the answer snapshot adds only a decline");
-  // Нет права на документы — событий документов нет.
-  assert.ok(!caseFeed({ ...base, documents: null, firstPage: true, activity: { kind: "unavailable" } }).items.some((item) => item.kind === "event"));
 });
 
 // --- чтения ------------------------------------------------------------------
 
-test("reads are reused: the History journal, the handoff context already read, no new SQL", () => {
+test("the case work reads no journal any more: the History tab reads it, the overview reads the handoff context as before", () => {
   const source = read("src/lib/v3/case-work-source.ts");
-  assert.match(source, /import \{ readProfileActivity \} from "\.\/profile-activity-source";/u);
-  assert.match(source, /const page = await readProfileActivity\(actor, target\.studentCaseId, null\);/u);
-  assert.match(source, /\} catch \{\n\s+return Object\.freeze\(\{ kind: "unavailable" \}\);/u, "a failed journal read is «недоступно», not a broken page");
-  assert.match(source, /options\.overview && options\.feed \? readCaseActivity\(actor, target\) : ACTIVITY_NOT_READ,/u);
   assert.doesNotMatch(source, /\.rpc\(/u, "no direct RPC in the case work source");
-  const activity = read("src/lib/v3/profile-activity-source.ts");
-  assert.match(activity, /rpc\("staff_student_case_activity"/u, "the same 132/241 read as the «История» tab");
-  assert.match(activity, /targetKind: kind as NonNullable<ProfileEvent\["targetKind"\]>,\n\s+occurredAt: timestamp as string \| null,/u);
-  const page = read("src/app/(staff)/profile/page.tsx");
-  // 281 (delta review #1194): the «Ждут куратора» reader without the case itself reads no tasks, chat or journal.
-  assert.match(page, /readCaseWork\(actor, caseTarget, \{\s+overview: tab === "overview", feed: tab === "overview" && noteCursor === null, assignOnly: view\?\.details\.assignOnly === true,\s+\}\)/u);
   const profile = read("src/lib/v3/profile-source.ts");
   assert.match(profile, /getPlatformStudentCaseHandoffContext\(actor, studentCaseId\),/u, "the handoff context is read as before");
   assert.match(profile, /handedOffBy: data\.handoff \? \{ name: data\.handoff\.actorDisplayName, at: data\.handoff\.handedOffAt \} : null,/u);
@@ -230,7 +110,7 @@ test("awaiting acceptance: the one solid red is «Принять дело» at t
 });
 
 test("otherwise no red action: active, closed, needs a curator, Admin, preview — «сегодня» is the one other solid red", () => {
-  for (const name of ["curator", "closed", "closed-outcome", "needs-curator", "admin", "admin-declined", "unread", "preview-awaiting", "notes-page", "fresh"]) {
+  for (const name of ["curator", "closed", "closed-outcome", "needs-curator", "admin", "admin-declined", "unread", "preview-awaiting", "fresh"]) {
     assert.equal(solidRed(shown(pages.get(name))), 0, name);
     assert.doesNotMatch(pages.get(name), /data-testid="v3-case-primary"/u, name);
   }
@@ -255,13 +135,13 @@ test("no capability is lost: every action of the case overview is still on the p
   assert.match(curator, /aria-label="Завершить с результатом: Проверить перевод аттестата у нотариуса"/u);
   assert.match(curator, /data-testid="v3-case-task"[^>]*>[\s\S]*?Задача по делу/u);
   assert.match(read("src/components/staff/profile/CaseWorkParts.tsx"), /<TaskComposerDialog\n\s+participants=\{\[\]\} actorMembershipId=\{actor\.membershipId\} actor=\{actor\} day=\{work\.today\}\n\s+staffAllowed=\{false\} caseAllowed\n\s+initialCase=\{\{ id: caseId, name: profile\.person \}\}/u);
-  // Заметка: то же действие, субъект и ключ запроса; прежняя страница заметок — «К последним».
-  assert.match(curator, /<input type="hidden" name="student_case_id" value="cccccccc-2222-4222-8222-000000000001"\/><input type="hidden" name="request_id" value="12121212-5555-4555-8555-000000000014"\/>/u);
-  assert.match(read("src/components/staff/profile/LeadNoteComposer.tsx"), /useActionState\(createCaseNoteAction,/u);
-  assert.match(pages.get("notes-page"), />К последним<\/a>/u);
-  // «⋯»: «Завершить дело…» (246); у Admin — и «Доступ к порталу».
+  // Заметка: на «Обзоре» дела ни ленты, ни поля заметки (03.12.2026) — они на вкладке «История».
+  assert.doesNotMatch(curator, /data-testid="v3-lead-note-composer"|data-testid="v3-case-feed|id="case-feed"/u);
+  assert.doesNotMatch(text(curator), /Лента/u);
+  // «⋯»: «Завершить дело…» (246); «Доступ к порталу» в нём больше нет (03.12.2026): кабинет — карточка на «Обзоре».
   assert.match(text(curator), /Завершить дело…/u);
-  assert.match(text(pages.get("admin")), /^Написать Задача по делу Доступ к порталу /u);
+  assert.match(text(pages.get("admin")), /^Написать Задача по делу /u);
+  assert.doesNotMatch(text(pages.get("admin")), /Доступ к порталу/u);
   // «Написать» и переписка, документы, заявки, договор — ссылки на свои вкладки.
   const admin = pages.get("admin");
   for (const href of ["/messages?case=cccccccc-2222-4222-8222-000000000001", "tab=documents", "tab=route", "tab=money"]) {
@@ -272,9 +152,8 @@ test("no capability is lost: every action of the case overview is still on the p
   assert.match(text(pages.get("needs-curator")), /Назначить куратора/u);
   assert.match(text(pages.get("needs-curator")), /Куратор нужен куратор/u);
   assert.match(text(admin), /Сменить куратора/u);
-  // Доступ к порталу и данные продажи — прежние формы в свёрнутых группах; закрытое дело — «Вернуть в работу».
-  assert.match(admin, /id="portal-access"[\s\S]*?Проверить и подготовить доступ/u);
-  assert.match(admin, /id="sales-data"[\s\S]*?id="sale-conditions"/u);
+  // «Данных продажи» на «Обзоре» дела нет (03.12.2026); закрытое дело — «Вернуть в работу».
+  assert.doesNotMatch(admin, /id="sales-data"|id="sale-conditions"|Данные продажи/u);
   assert.match(text(pages.get("closed-outcome")), /Вернуть в работу/u);
   // Другие вкладки не меняются: адреса проверки выпуска и их testid — прежние.
   const profile = read("src/components/staff/profile/Profile.tsx");
@@ -292,27 +171,19 @@ test("a role preview writes nothing: no answer, no task, no note — the stage a
   assert.match(text(preview), /Сведения Направление Китай/u);
 });
 
-test("the header: the stage track with the board's stage word; the feed is the page's last part", () => {
+test("the header: the stage track with the board's stage word; work comes before the facts, no feed after them", () => {
   const plain = pages.get("curator");
   assert.match(plain, /<div class="v3-track" data-track="admissions">/u);
   // Дело Китая: слово шага — с доски Китая (`cn.json`).
   assert.match(plain, /<span class="t-body-compact text-fg">Сбор документов<\/span>/u, "the stage word stays under the track");
-  // От 1280 px: работа слева, «Сведения» справа за линией, лента — сразу под работой.
+  // От 1280 px: работа слева, «Сведения» справа за линией.
   assert.match(plain, /xl:grid-cols-\[minmax\(0,1fr\)_22rem\] xl:grid-rows-\[auto_1fr\]/u);
-  const order = ["v3-case-tasks-part", "v3-case-facts", "v3-case-feed"].map((id) => plain.indexOf(`data-testid="${id}"`));
-  assert.deepEqual([...order].sort((a, b) => a - b), order, "work, facts, feed in reading order");
-  // Лента: видны первые строки, остальное — скрытым списком под «Показать ещё»; первая скрытая строка —
-  // цель фокуса (`tabindex="-1"`), кнопка уходит (FeedMore, проверка в браузере — `case-static-render.cjs --drawer`).
-  const admin = pages.get("admin");
-  const visibleItems = shown(admin).match(/data-feed="/gu)?.length ?? 0;
-  assert.equal(visibleItems, CASE_FEED_SHOWN);
-  const more = admin.match(/data-testid="v3-case-feed-more"><ol start="(\d+)" hidden="" class="[^"]*">(<li [^>]*>)[\s\S]*?<\/ol><button type="button" class="[^"]*">Показать ещё (\d+)<\/button>/u);
-  assert.ok(more, "hidden rest and the button");
-  assert.equal(Number(more[1]), CASE_FEED_SHOWN + 1);
-  assert.match(more[2], /tabindex="-1"/iu, "the first hidden row takes the focus");
-  assert.equal((admin.match(/data-feed="[a-z]+" tabindex="-1"/giu) ?? []).length, 1, "only that row");
-  assert.doesNotMatch(admin, /group-open\/more:hidden/u, "no summary that hides itself while focused");
-  assert.match(text(admin), /Более ранние события журнала дела — во вкладке «История»/u);
+  const order = ["v3-case-tasks-part", "v3-case-facts"].map((id) => plain.indexOf(`data-testid="${id}"`));
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "work, then facts, in reading order");
+  assert.ok(order.every((index) => index > 0));
+  // Ленты на «Обзоре» дела нет: ни заголовка, ни строк, ни панели «Показать ещё» (хронология — вкладка «История»).
+  assert.doesNotMatch(plain, /data-feed=|v3-case-feed|id="case-feed/u);
+  assert.doesNotMatch(text(plain), /Лента/u);
 });
 
 test("«Показать ещё» keeps the keyboard in place: tasks and feed move focus to the first revealed row", () => {
@@ -327,44 +198,6 @@ test("«Показать ещё» keeps the keyboard in place: tasks and feed mo
   const harness = read("tests/e2e/case-static-render.cjs");
   assert.match(harness, /tasks «Показать ещё» moves focus to the first revealed task/u);
   assert.match(harness, /feed «Показать ещё» reveals the rows and moves focus to the first one/u);
-});
-
-test("feed rows lead to their objects on the page: tabs keep the way back, the step and the curator are anchors here", () => {
-  const admin = pages.get("admin");
-  const row = (words) => admin.match(new RegExp(`<li class="[^"]*" data-feed="(?:event|chat)">(?:(?!</li>).)*?${words}(?:(?!</li>).)*?</li>`, "u"))?.[0] ?? "";
-  const back = "&amp;returnTo=%2Fprofile%3Fview%3Dmine";
-  assert.match(row("Статус заявки изменён · Чжэцзянский университет · Компьютерные науки"), new RegExp(`href="/profile\\?case=cccccccc-2222-4222-8222-000000000001&amp;tab=route${back.replaceAll("?", "\\?")}"`, "u"));
-  assert.match(row("Заявка заведена · Шанхайский университет · Международная торговля"), /tab=route/u);
-  assert.match(row("План обучения — нужно исправить"), /tab=documents&amp;returnTo=/u);
-  assert.match(row("Следующий шаг изменён"), /href="#case-header"/u);
-  assert.match(row("Куратор принял передачу"), /href="#case-facts"/u);
-  assert.match(row("Дело передано в сопровождение"), /href="#case-facts"/u);
-  assert.match(row("Переписка</a> · Вы"), /href="\/messages\?case=cccccccc-2222-4222-8222-000000000001"/u);
-  // Само дело — это страница: «Дело заведено» без ссылки. Якоря существуют.
-  assert.doesNotMatch(row("Дело заведено"), /<a /u);
-  assert.match(admin, /<section id="case-header" /u);
-  assert.match(admin, /<aside id="case-facts" /u);
-  assert.match(text(pages.get("closed-outcome")), /Состояние дела изменено/u);
-  assert.match(pages.get("closed-outcome"), /href="#case-header">Состояние дела изменено<\/a>/u, "the closing event points at the closed line in the header");
-  // Объект назван только из прочитанного: id заявки — из того же ответа журнала.
-  assert.match(read("src/lib/v3/profile-activity-source.ts"), /occurredAt: timestamp as string \| null,\n\s+targetId,/u);
-});
-
-test("one gutter, one text edge: Lead 360 and Student 360 draw feed rows with the same shared markup", () => {
-  for (const file of ["src/components/staff/profile/CaseOverview.tsx", "src/components/staff/profile/LeadWorkParts.tsx"]) {
-    const source = read(file);
-    assert.match(source, /from "\.\/FeedRow";/u, file);
-    assert.doesNotMatch(source, /data-feed=/u, `${file}: no own row markup`);
-  }
-  const rows = read("src/components/staff/profile/FeedRow.tsx");
-  assert.match(rows, /className=\{`flex \$\{link \? "h-6" : "h-\[1lh\]"\} w-4 shrink-0 items-center justify-center \$\{type\}`\}/u);
-  const html = pages.get("admin");
-  const items = html.match(/<li class="[^"]*" data-feed="(?:note|event|chat)"[^>]*>/gu) ?? [];
-  assert.ok(items.length > CASE_FEED_SHOWN);
-  // Каждая строка: метка в колонке 16 px, затем текст — один край для заметок, событий и переписки.
-  const marked = html.match(/data-feed="(?:note|event|chat)"[^>]*><span aria-hidden="true" class="flex (?:h-\[1lh\]|h-6) w-4 shrink-0 items-center justify-center t-body(?:-compact)?"><svg width="10" height="10"/gu) ?? [];
-  assert.equal(marked.length, items.length, "every row starts with the same mark");
-  assert.match(html, /<li class="py-2\.5 ps-6 t-body-compact text-fg-2" data-feed="older"/u, "the pointer line starts at the same text edge");
 });
 
 test("landmarks are named apart: the header region and the facts column", () => {
@@ -423,14 +256,15 @@ test("«Нужно уточнить» keeps the panel open; «Отклонить
   assert.doesNotMatch(text(shown(pages.get("curator-accept"))), /Приём дела/u);
 });
 
-test("the feed names what it could not read and says when there is nothing yet", () => {
-  assert.match(text(pages.get("unread")), /Лента .*События журнала дела сейчас не прочитаны\. Обновите страницу, чтобы повторить\./u);
-  assert.match(text(pages.get("fresh")), /Лента Новая заметка Добавить заметку Заметок и событий пока нет\./u);
-  assert.doesNotMatch(pages.get("fresh"), /data-testid="v3-case-feed-items"/u);
-  // Просмотр роли: заметку не пишут — поля нет, лента читается.
-  const preview = pages.get("preview-awaiting");
-  assert.doesNotMatch(preview, /data-testid="v3-lead-note-composer"/u);
-  assert.match(preview, /data-testid="v3-case-feed-items"/u);
+test("the case overview has no feed and no note composer, whatever was read; notes are written on «История»", () => {
+  for (const name of ["curator", "admin", "unread", "fresh", "preview-awaiting", "closed-outcome", "assign-only"]) {
+    const html = pages.get(name);
+    assert.ok(html, name);
+    assert.doesNotMatch(text(html), /Лента|Добавить заметку|События журнала дела/u, name);
+    assert.doesNotMatch(html, /data-testid="v3-lead-note-composer"|data-testid="v3-case-feed|data-feed=/u, name);
+  }
+  // Новое дело без записей: «Обзор» остаётся рабочим — задачи и сведения, без пустой ленты.
+  assert.match(text(pages.get("fresh")), /Задачи Открытых задач нет\. Сведения /u);
 });
 
 test("no invented progress: the documents bar is the read checklist, and there is no bar without it", () => {

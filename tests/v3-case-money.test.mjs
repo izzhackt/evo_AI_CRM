@@ -356,3 +356,11 @@ test("«Обязательства» и «Обзор»: тот же вид су�
   assert.match(obligations, /1 500 USD/u, "итог «Обязательств» — тем же видом, что таблица");
   assert.doesNotMatch(obligations, /\d \$/u);
 });
+
+test("«Условия продажи» of a case lead to the lead card (the case has no sale-data group); no readable lead - no link", () => {
+  const linked = pages.get("admin-lead-linked");
+  assert.match(linked, /<a [^>]*href="\/profile\?id=dddddddd-3333-4333-8333-000000000001&amp;tab=overview#sale-conditions"[^>]*>Условия продажи<\/a>/u);
+  assert.doesNotMatch(linked, /panel=sales|case=cccccccc-2222-4222-8222-000000000001&amp;tab=overview[^"]*#sale-conditions/u, "no link to a case group that does not exist");
+  // Дело прямого студента (лид закрыт для лидовых чтений): условий в чтении нет - ссылки нет.
+  assert.doesNotMatch(pages.get("admin-same-currency"), />Условия продажи<|#sale-conditions/u);
+});

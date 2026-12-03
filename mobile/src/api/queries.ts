@@ -22,6 +22,7 @@ import {
   readNotifications,
   readOverview,
   readPreparations,
+  readTimelineVideoKeys,
   saveCountryChoice,
 } from "@/api/portal-reads";
 import { HOME_FAVORITES_LIMIT } from "@/domain/home-model";
@@ -97,6 +98,12 @@ export function useInvalidateAfterUpload() {
 export function useCountryChoice() {
   const { transport, userKey } = usePortalApi();
   return useQuery({ queryKey: key(userKey, "country-choice"), queryFn: () => readCountryChoice(transport) });
+}
+
+/** Ключи опубликованных роликов пути: пока ответа нет или он с ошибкой, видео-ссылок в пути нет. */
+export function useTimelineVideos() {
+  const { transport, userKey } = usePortalApi();
+  return useQuery({ queryKey: key(userKey, "timeline-videos"), queryFn: () => readTimelineVideoKeys(transport) });
 }
 
 /**

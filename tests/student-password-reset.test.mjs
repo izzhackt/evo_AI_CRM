@@ -167,7 +167,6 @@ test("the card reads the login or a real e-mail; the WhatsApp message names the 
     "../platform-access.ts": { staffPresentationCan: () => true },
     "../supabase/server": { createSupabaseServerClient: async () => ({ schema: () => ({ rpc: async () => answers.shift() }) }) },
     "../student-account-contract": contract,
-    "./portal-invite-email": { readCaseClientEmail: async () => null },
   });
   const read = (data) => { answers.push({ data, error: null }); return source.readStudentCaseCabinet({ organizationId: ORG }, CASE); };
   assert.deepEqual(await read({ state: "open", refusal: "student_case_has_cabinet", login: "aidai.chynarova", email: null }),
@@ -182,20 +181,55 @@ test("the card reads the login or a real e-mail; the WhatsApp message names the 
     .includes("Почта: student@example.test"));
 });
 
-test("the open cabinet in the card: its own reset request, the reset block in the one cabinet place", () => {
+test("the card reads when the student last signed in (388): an instant, «never», or «not read»", async () => {
+  const answers = [];
+  const source = compile("src/lib/v3/lead-cabinet-source.ts", {
+    "../platform-access.ts": { staffPresentationCan: () => true },
+    "../supabase/server": { createSupabaseServerClient: async () => ({ schema: () => ({ rpc: async () => answers.shift() }) }) },
+    "../student-account-contract": contract,
+  });
+  const card = async (extra) => {
+    answers.push({ data: { state: "open", refusal: null, login: "aidai.chynarova", email: null, ...extra }, error: null });
+    return source.readStudentCaseCabinet({ organizationId: ORG }, CASE);
+  };
+  const signedInAt = async (lastSignIn) => (await card({ last_sign_in_at: lastSignIn })).lastSignInAt;
+  // What Postgres writes for a timestamp with time zone, in the zone of the database session: always the same instant in UTC.
+  assert.equal(await signedInAt("2026-12-01T10:22:33.123456+00:00"), "2026-12-01T10:22:33.123Z");
+  assert.equal(await signedInAt("2026-12-02T08:00:00+00:00"), "2026-12-02T08:00:00.000Z");
+  assert.equal(await signedInAt("2026-12-02T14:00:00+06:00"), "2026-12-02T08:00:00.000Z", "another zone is the same instant");
+  assert.equal(await signedInAt("2026-12-02T08:00:00Z"), "2026-12-02T08:00:00.000Z");
+  // Postgres trims trailing zeros of the fraction and writes zones with minutes: all of this occurs in real answers.
+  assert.equal(await signedInAt("2026-12-01T10:22:33.5+00:00"), "2026-12-01T10:22:33.500Z");
+  assert.equal(await signedInAt("2026-12-01T10:22:33.12345+00:00"), "2026-12-01T10:22:33.123Z");
+  assert.equal(await signedInAt("2026-12-01T10:22:33.123456789+00:00"), "2026-12-01T10:22:33.123Z");
+  assert.equal(await signedInAt("2026-12-01T15:52:33+05:30"), "2026-12-01T10:22:33.000Z", "a zone with minutes");
+  assert.equal(await signedInAt("2026-12-01T05:22:33-05:00"), "2026-12-01T10:22:33.000Z", "a negative zone");
+  assert.equal(await signedInAt("2024-02-29T10:00:00-05:00"), "2024-02-29T15:00:00.000Z", "a real leap day");
+  assert.equal(await signedInAt("2000-02-29T00:00:00+00:00"), "2000-02-29T00:00:00.000Z", "a leap day of a century divisible by 400");
+  // The database said «never»: that is a value of its own.
+  assert.equal(await signedInAt(null), null);
+  // Anything that is not a real instant with a zone is «not read», never a made-up date and never «not signed in».
+  for (const value of ["", "12", "not a date", "2026-13-45T99:99:99+00:00", "2026-02-30T10:00:00+00:00", "2026-12-01T24:00:00+00:00",
+    "2026-12-01T10:22:33", "2026-12-01 10:22:33+00:00", "2026-12-01T10:22:33+25:00", "2100-02-29T00:00:00+00:00",
+    "2026-12-01T10:22:33.1234567890+00:00", 1764576000000, {}, true, undefined]) {
+    const read = await card({ last_sign_in_at: value });
+    assert.equal(read.lastSignInAt, undefined, `${JSON.stringify(value)} is not read`);
+    assert.equal(Object.hasOwn(read, "lastSignInAt"), false, `${JSON.stringify(value)}: no field at all`);
+  }
+  // An old database answer without the key (388 not applied yet) is «not read» too, and nothing else about the card changes.
+  answers.push({ data: { state: "none", refusal: null, login: null, email: null }, error: null });
+  assert.deepEqual(await source.readStudentCaseCabinet({ organizationId: ORG }, CASE),
+    { state: "none", refusal: null, login: null, email: null });
+});
+
+test("the cabinet card's reads and requests: its own reset request, read on every tab by the Admin and the case's curator", () => {
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const page = read("src/app/(staff)/profile/page.tsx");
   assert.match(page, /requestId: randomUUID\(\), resetRequestId: randomUUID\(\)/u,
     "the reset never reuses the cabinet form's request");
   assert.match(page,
-    /caseTarget && !isStaffPreview\(actor\)\s+&& \(actor\.systemRole === "admin" \? tab === "overview" : staffHasPermission\(actor, "case\.read\.full"\)\)\s+\? readStudentCaseCabinet\(actor, caseTarget\.studentCaseId\)\.catch\(\(\) => null\) : null,/u,
-    "a curator reads the cabinet on every tab (his «⋯ → Доступ к порталу» needs it), the Admin on «Обзор» only");
-  assert.match(read("src/components/staff/profile/CaseCabinetAccount.tsx"),
-    /if \(view === "open"\) return <CaseCabinetReset studentCaseId=\{studentCaseId\} portalOrigin=\{portalOrigin\} \{\.\.\.reset\} \/>;/u,
-    "an open cabinet always shows the login and «Сбросить пароль»: the database gave its state only to the Admin and the case's curator");
-  const parts = read("src/components/staff/profile/CaseWorkParts.tsx");
-  assert.match(parts, /const cabinetShown = cabinetView !== null;/u, "the curator sees an open cabinet too (374)");
-  assert.doesNotMatch(parts, /canReset/u);
+    /caseTarget && !isStaffPreview\(actor\)\s+&& \(actor\.systemRole === "admin" \|\| staffHasPermission\(actor, "case\.read\.full"\)\)\s+\? readStudentCaseCabinet\(actor, caseTarget\.studentCaseId\)\.catch\(\(\) => null\) : null,/u,
+    "the Admin and a curator read the cabinet on every tab: the badge «Кабинет» in the case header stands above all tabs");
   assert.match(read("src/components/staff/profile/CaseCabinetReset.tsx"), /useActionState\(resetStudentPasswordAction,/u);
 });
 
@@ -205,8 +239,8 @@ test("the reset form: the only submit sits in the confirmation, its fields are e
   const confirm = ui.indexOf('data-testid="case-cabinet-reset-confirm"');
   const submits = [...ui.matchAll(/type="submit"/gu)].map((match) => match.index);
   assert.equal(submits.length, 1, "one submit button");
-  assert.ok(confirm > 0 && submits[0] > confirm && submits[0] < ui.indexOf("Отмена", confirm),
-    "«Сбросить пароль» only opens the confirmation; the reset is sent from inside it");
+  assert.ok(confirm > 0 && submits[0] > confirm && submits[0] < ui.indexOf("cabinetWords.reset.confirmNo", confirm),
+    "the button only opens the confirmation; the reset is sent from inside it");
   const hidden = [...ui.matchAll(/<input type="hidden" name="([a-z_]+)"/gu)].map((match) => match[1]);
   const action = read("src/lib/student-password-reset-actions.ts").match(/exactActionStringFields\(form, \[([^\]]+)\]\)/u)[1];
   assert.deepEqual(hidden, action.split(",").map((field) => field.trim().replace(/"/gu, "")),

@@ -44,7 +44,10 @@ const src = (path) => require(join(ROOT, "src", path));
   otherFacts.AnketaOtherFactsLoader = (props) => createElement(otherFacts.AnketaOtherFacts, { ...props, interest: { status: "value", direction: "Малайзия" } });
 }
 
-const CASE_SCENARIOS = ["admin", "curator-accept", "needs-curator", "closed-outcome", "assign-only", "direct-case", "unread", "fresh", "agent-empty", "agent-suggestion", "agent-step-set"];
+const CASE_SCENARIOS = ["admin", "curator-accept", "needs-curator", "closed-outcome", "assign-only", "direct-case", "unread", "fresh", "agent-empty", "agent-suggestion", "agent-step-set",
+  // «Кабинет студента» (03.12.2026): пять состояний карточки, запасное («дата входа не прочитана») и отказ базы.
+  "curator-cabinet", "curator-cabinet-open", "cabinet-never", "cabinet-signed-in", "cabinet-closed", "cabinet-closed-none", "cabinet-refused", "cabinet-pending",
+  "cabinet-blocked", "cabinet-preview"];
 // Лид с длинной лентой: больше пяти строк — «Ещё N» панелью.
 const NOTE_TEXTS = ["Созвонились: семья выбирает между двумя странами.", "Отправили список программ на почту.", "Родители просят перезвонить после работы.",
   "Уточнили бюджет: до 8 000 USD в год.", "Назначили консультацию на среду.", "Пришла заявка с сайта, перезвонить вечером."];
@@ -117,7 +120,11 @@ function leadScenario([name, extra]) {
 }
 
 const BEFORE = ["case-admin", "case-curator-accept", "lead-potential", "lead-many"];
-const scenarios = () => [...CASE_SCENARIOS.map(caseScenario), ...LEAD_SCENARIOS.map((entry) => leadScenario(entry))];
+// `--only=case-admin,case-cabinet-never` — снимки только этих сценариев (по умолчанию все).
+const onlyArg = process.argv.find((arg) => arg.startsWith("--only="));
+const only = onlyArg ? onlyArg.slice("--only=".length).split(",") : null;
+const scenarios = () => [...CASE_SCENARIOS.map(caseScenario), ...LEAD_SCENARIOS.map((entry) => leadScenario(entry))]
+  .filter((scenario) => only === null || only.includes(scenario.name));
 const inContexts = (node, pathname, search) => leads.withContexts(node, pathname, search);
 
 function worldPage(scenario, before = false) {
@@ -224,7 +231,9 @@ async function screenshots() {
             h1: [...document.querySelectorAll("h1")].map((element) => element.textContent.trim()),
             // Кнопки и раскрытия виджетов — 44 px; значок «?» и ссылки в строках ленты (24 px, WCAG 2.5.8) — исключения.
             small: [...main.querySelectorAll("button, summary, input:not([type=hidden]):not([type=checkbox]), select")]
-              .filter((element) => visible(element) && !element.matches("[aria-label^=Пояснение]"))
+              // Радио внутри подписи в 44 px: целью служит вся подпись (форма решения «Одобрить»/«Отклонить»).
+              .filter((element) => visible(element) && !element.matches("[aria-label^=Пояснение]")
+                && !(element.matches("input[type=radio]") && (element.closest("label")?.getBoundingClientRect().height ?? 0) >= 44))
               .map((element) => ({ text: (element.textContent || element.getAttribute("aria-label") || element.tagName).trim().slice(0, 30), h: Math.round(element.getBoundingClientRect().height) }))
               .filter((box) => box.h < 44),
             cards: document.querySelectorAll("[data-slot=card]").length,
@@ -284,7 +293,7 @@ async function screenshots() {
         report(`${label}: no horizontal scroll`, metrics.overflow <= 0, metrics.overflow);
         report(`${label}: one h1 with the name`, metrics.h1.length === 1 && metrics.h1[0] === scenario.title, metrics.h1);
         report(`${label}: buttons >= 44px`, metrics.small.length === 0, metrics.small);
-        report(`${label}: summary card, widgets, no nested cards`, metrics.summary && metrics.cards >= 4 && metrics.nestedCards === 0, { cards: metrics.cards, nested: metrics.nestedCards });
+        report(`${label}: summary card, widgets, no nested cards`, metrics.summary && metrics.cards >= (scenario.name.startsWith("case-") ? 3 : 4) && metrics.nestedCards === 0, { cards: metrics.cards, nested: metrics.nestedCards });
         report(`${label}: tab row is links`, metrics.tabs.length >= 2 && metrics.tabs[0] === "Обзор", metrics.tabs);
         if (metrics.tabNav) report(`${label}: profile tabs row is focusable (tabindex 0, data-tab-strip, takes focus)`, metrics.tabNav.tabIndex === "0" && metrics.tabNav.strip && metrics.tabNav.takesFocus, metrics.tabNav);
         if (key === "d1440" && metrics.tabs.length >= 2) {

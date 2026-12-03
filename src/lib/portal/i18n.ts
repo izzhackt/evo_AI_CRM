@@ -3562,6 +3562,35 @@ const consentGateKy: Readonly<Record<ConsentGateKey, string>> = {
   logout: "Чыгуу",
 };
 
+/**
+ * Публичная страница обучающего ролика `/videos/<key>` (миграция 390, Р1 03.12.2026). Название ролика приходит из базы
+ * (ru/ky); здесь только заголовок вкладки и два спокойных состояния без ролика.
+ */
+const videoRu = {
+  pageTitle: "Видео EVO",
+  missingTitle: "Видео пока не загружено",
+  missingHint: "Загляните сюда чуть позже.",
+  unavailableTitle: "Видео сейчас не открывается",
+  unavailableHint: "Обновите страницу чуть позже.",
+  backToPath: "К моему пути",
+  play: "Смотреть видео",
+  stepOf: "Шаг {step} из {total}",
+} as const;
+
+type VideoKey = keyof typeof videoRu;
+
+// KY: черновик в тоне русского текста; вычитка носителем владельца ожидается.
+const videoKy: Readonly<Record<VideoKey, string>> = {
+  pageTitle: "EVO видеосу",
+  missingTitle: "Видео азырынча жүктөлө элек",
+  missingHint: "Бул жерге бир аздан кийин кайрылыңыз.",
+  unavailableTitle: "Видео азыр ачылбай жатат",
+  unavailableHint: "Баракты бир аздан кийин жаңыртыңыз.",
+  backToPath: "Менин жолума",
+  play: "Видеону көрүү",
+  stepOf: "{total} кадамдын {step}-кадамы",
+};
+
 export const PORTAL_DICTIONARIES = {
   programDocuments: { ru: programDocumentsRu, ky: programDocumentsKy },
   preparations: { ru: preparationsRu, ky: preparationsKy },
@@ -3583,6 +3612,7 @@ export const PORTAL_DICTIONARIES = {
   accountDeletion: { ru: accountDeletionRu, ky: accountDeletionKy },
   aiConsent: { ru: aiConsentRu, ky: aiConsentKy },
   consentGate: { ru: consentGateRu, ky: consentGateKy },
+  video: { ru: videoRu, ky: videoKy },
 } as const;
 
 export type PortalNamespace = keyof typeof PORTAL_DICTIONARIES;

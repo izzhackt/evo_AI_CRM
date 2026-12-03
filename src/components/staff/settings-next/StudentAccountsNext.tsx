@@ -97,7 +97,7 @@ export function StudentAccountsNext({ requestId, portalOrigin }: Readonly<{ requ
         </form>
         {state.status === "possible_duplicate"
           ? <PossibleDuplicatesNotice matches={state.matches} pending={pending} onConfirm={createAnyway} confirmLabel="Всё равно создать"
-            hint="Если это он, откройте его дело: «Доступ к порталу» → «Кабинет с временным паролем». Кабинет отсюда сделает его вторым лидом и вторым делом." />
+            hint="Если это он, откройте его дело: «Кабинет студента» → «Открыть кабинет». Кабинет отсюда сделает его вторым лидом и вторым делом." />
           : state.status === "already_created"
           ? <p role="alert" className="t-body-compact text-danger">Этот кабинет уже создан: логин {state.login}. Пароль показывался один раз.</p>
           : state.status !== "idle" && state.status !== "created"

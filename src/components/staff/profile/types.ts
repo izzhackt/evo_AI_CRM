@@ -20,6 +20,7 @@ import type { PlatformCaseVisa } from "@/lib/platform-case-operations-contract";
 import type { AdmissionsDirection } from "@/lib/platform-admissions-playbook-contract";
 import type { CaseDirectionChange } from "@/lib/platform-case-direction-change";
 import type { CasePaymentDetail } from "@/lib/platform-case-payment-detail";
+import type { CaseDocumentDetail, CaseEventAuthor } from "@/lib/platform-case-history-detail";
 import type {
   PlatformCaseContractWorkspace,
   PlatformContractRetryOperation,
@@ -132,6 +133,13 @@ export type ProfileEvent = Readonly<{
   directionChange?: CaseDirectionChange;
   /** Сумма и название записанного платежа (376) — только у `finance.payment.record`; подпись строит `journalEventText`. */
   paymentDetail?: CasePaymentDetail;
+  /**
+   * Кто сделал (388): сотрудник с именем, студент или автоматика; null — неизвестно. Нет поля — сервер автора не отдал
+   * (событие документа у читателя без права на документы или ответ до 388). Слово строит `caseEventAuthorWord`.
+   */
+  author?: CaseEventAuthor | null;
+  /** Событие документа (388), только у читателя с правом на документы: момент, название пункта, решение проверки. */
+  documentDetail?: CaseDocumentDetail;
 }>;
 
 /** Настоящие данные. */
@@ -139,8 +147,6 @@ export type PersonProfile = Readonly<{
   leadId: string | null;
   person: string;
   email: string | null;
-  /** Почта клиента для приглашения в кабинет, когда `email` пуст: дело без открытого лида. Контактом не показывается. */
-  portalInviteEmail?: string | null;
   phone: string | null;
   student: boolean;
   stage: string | null;
@@ -349,18 +355,12 @@ export type ProfileDraft = Readonly<{
   /**
    * «Условия продажи» (unified workflow S2): populated on the lead Overview
    * branch (readLeadProfile) — the block where заполнение условий happens before
-   * any report save; the group is then editable. On the case-only branch
-   * (readCaseProfile) it holds the conditions of a direct-admissions case's
-   * lead (290, `staff_student_case_sale_conditions_v1`): the group «Данные
-   * продажи» shows them READ-ONLY, and only when something is filled. null
-   * elsewhere.
+   * any report save; the group is then editable. The case card no longer
+   * shows a «Данные продажи» group (owner, 03.12.2026): the conditions are
+   * edited on the lead card; the case-only branch (readCaseProfile) holds
+   * null. null elsewhere.
    */
   saleConditions: LeadSaleConditions | null;
-  /**
-   * Дело без лида для чтения: чтение условий (290) не удалось. Группа «Данные
-   * продажи» называет это, а не молчит. Только ветка «только дело».
-   */
-  saleConditionsUnavailable?: boolean;
   /**
    * «Подготовить кабинет» (unified workflow S7): populated only on the
    * lead-only Overview branch, same scoping as `saleConditions` above. null

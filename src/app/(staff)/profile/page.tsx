@@ -413,10 +413,10 @@ export default async function ProfilePart({
   const [curatorOptions, queueInput, caseWork, caseClosureRead, leadOwners, leadAgreement, leadCalls, leadDial, leadTasks, caseCabinet] = await Promise.all([
     curatorsRead,
     queueParse ? studentsQueueInput(actor, queueParse, params, curatorsRead.then((read) => read.curators)) : null,
-    // Лента Student 360 (Э4): журнал дела — только на «Обзоре» и первой странице заметок.
-    // Читатель «Ждут куратора» без права на само дело (248/281) задач, переписки и журнала не читает.
+    // «История» дела (03.12.2026): журнал читает `readProfileTarget` той же вкладки, здесь — последнее сообщение переписки.
+    // Читатель «Ждут куратора» без права на само дело (248/281) задач и переписки не читает.
     caseTarget ? readCaseWork(actor, caseTarget, {
-      overview: tab === "overview", feed: tab === "overview" && noteCursor === null, assignOnly: view?.details.assignOnly === true,
+      overview: tab === "overview", chat: tab === "history", assignOnly: view?.details.assignOnly === true,
     }) : null,
     // «Завершить дело» и строка закрытого дела (246); сбой чтения — прежнее «Дело закрыто» без действия.
     caseTarget ? readCaseClosure(actor, caseTarget.studentCaseId).catch(() => null) : null,
@@ -427,12 +427,12 @@ export default async function ProfilePart({
     leadCallsRead,
     leadDialRead,
     leadTasksRead,
-    // «Доступ к порталу» (343): есть ли у дела кабинет. Открывает его и сбрасывает пароль Admin или куратор этого дела
-    // (363, 374), вне просмотра роли; кому именно можно, решает база (остальным она отказывает, и кнопки нет). Сбой —
-    // без кнопки. Admin читает на «Обзоре»: пункт «⋯» у него есть на любой вкладке и без чтения. Куратору пункт даёт
-    // только это чтение, поэтому оно на любой вкладке (25.11: на «Деньгах» в «⋯» было одно «Завершить дело»).
+    // «Кабинет студента» (343, 388): состояние кабинета дела и дата последнего входа. Открывает кабинет и выдаёт новый
+    // пароль Admin или куратор этого дела (363, 374), вне просмотра роли; кому именно можно, решает база (остальным она
+    // отказывает, и карточки нет). Сбой — без карточки. Читается на любой вкладке: значок состояния стоит в шапке дела
+    // над всеми вкладками (03.12.2026).
     caseTarget && !isStaffPreview(actor)
-      && (actor.systemRole === "admin" ? tab === "overview" : staffHasPermission(actor, "case.read.full"))
+      && (actor.systemRole === "admin" || staffHasPermission(actor, "case.read.full"))
       ? readStudentCaseCabinet(actor, caseTarget.studentCaseId).catch(() => null) : null,
   ]);
   const caseClosure = previewClosure(actor, caseClosureRead);
@@ -464,12 +464,26 @@ export default async function ProfilePart({
         step: randomUUID(),
         assignCurator: randomUUID(),
         direction: randomUUID(),
-        portal: studentPortalProvisioningRequestId(actor.organizationId, caseTarget.studentCaseId),
         note: randomUUID(),
       },
       notes: toProfileNotesSnapshot(view.notes.subject, view.notes.page),
-      notesOlderHref,
-      notesLatestHref,
+      // «История» дела: заметки этой страницы (id — только для курсора) и журнал, прочитанный для этой вкладки. Журнала
+      // нет — читателю он закрыт («Ждут куратора» без права на дело): «История» говорит это словами.
+      history: tab === "history" ? {
+        notes: view.notes.page.rows.map(({ caseNoteId, body, authorDisplayName, createdAt }) => ({ id: caseNoteId, body, authorDisplayName, createdAt })),
+        notesMore: view.notes.page.nextCursor !== null,
+        journal: view.activity
+          ? { kind: "ready" as const, events: view.activity.page.events, next: view.activity.page.nextCursor }
+          : { kind: "forbidden" as const },
+        cursors: { notes: noteCursor, activity: activityCursor },
+        pageHref: (cursors) => {
+          const query = new URLSearchParams();
+          if (cursors?.notes) { query.set("note_before_at", cursors.notes.createdAt); query.set("note_before_id", cursors.notes.id); }
+          if (cursors?.activity) { query.set("activity_before_at", cursors.activity.at); query.set("activity_before_id", cursors.activity.id); }
+          const base = withRequestsReturn(buildV3ProfileHref(view.details.routeTarget, "history"));
+          return query.size > 0 ? `${base}&${query}` : base;
+        },
+      } : null,
       curators: studentPortalCurators,
       curatorsAvailable: studentPortalCuratorsAvailable,
       cabinet: caseCabinet ? {
@@ -478,7 +492,6 @@ export default async function ProfilePart({
       } : null,
       closure: caseClosure,
       hrefFor,
-      salesDataOpen: singleSearchParam(params.panel) === "sales",
       curatorChange,
     });
   })() : null;
@@ -533,7 +546,8 @@ export default async function ProfilePart({
     now: new Date(),
   }) : null;
   // «Новый вид»: части `caseWorkParts` / `leadWorkParts` в новой раскладке.
-  const nextParts = caseParts?.next ? caseNextParts(caseParts.next, caseParts.actions, tab) : leadParts ? leadNextParts(leadParts.next) : null;
+  const caseNext = caseParts?.next ? caseNextParts(caseParts.next, caseParts.actions, tab) : null;
+  const nextParts = caseNext ?? (leadParts ? leadNextParts(leadParts.next) : null);
   // «Похоже на» (#1198, пункт 2): номер лида или дела записан как телефон родителя в анкете другого студента.
   // Только подсказка, ничего не объединяется; что показать именно этому сотруднику, решает база (миграция 306):
   // читаемые дела со ссылкой, а для дела, которого он не читает (менеджер продаж), только факт совпадения.
@@ -602,6 +616,7 @@ export default async function ProfilePart({
               packetApplicationId={singleSearchParam(params.packet_application) ?? null} nextUi={nextParts !== null} /> : undefined}
             caseHeader={nextParts?.header ?? caseParts?.header ?? leadParts?.header ?? undefined}
             caseOverview={nextParts?.overview ?? caseParts?.overview ?? leadParts?.overview ?? undefined}
+            caseHistory={caseNext?.history ?? undefined}
             nextUi={nextParts !== null}
             draft={view.details}
             sales={view.sales}

@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
-import { isStaffPreview, staffCan, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
+import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import type { CaseClosure } from "@/lib/platform-closure-contract";
-import { caseCabinetView, type StudentCaseCabinet } from "@/lib/student-account-contract";
+import type { StudentCaseCabinet } from "@/lib/student-account-contract";
+import { cabinetWords } from "@/lib/v3/cabinet-wording";
 import { caseDocumentsAwaitCurator } from "@/lib/v3/case-access-contract";
 
 import { ApplicationDecision } from "../admissions/StudentApplications";
@@ -15,38 +16,29 @@ import { TaskComposerContextMark } from "../tasks/task-composer-context";
 import { DIRECTION_LABELS } from "./admissions-view";
 import { CaseAcceptDrawer } from "./CaseAcceptDrawer";
 import { CaseCabinetAccount } from "./CaseCabinetAccount";
+import { CASE_CABINET_ID, cabinetCardView } from "./cabinet-card-view";
 import { CaseHeader, type CaseHeaderInput } from "./CaseHeader";
 import { CaseMoreMenu } from "./CaseMoreMenu";
 import { CaseOverview, type CaseOverviewInput } from "./CaseOverview";
-import { CaseSaleData, CaseSaleUnavailable } from "./CaseSaleData";
 import { LeadNoteComposer } from "./LeadNoteComposer";
-import { StudentPortalAccessControls } from "./StudentPortalAccessCard";
-import { inviteEmailConfirmed } from "@/lib/v3/portal-invite-email";
 import {
-  CASE_PORTAL_GROUP_ID,
   caseApplicationLines,
   caseChecklistCounts,
   caseContacts,
-  caseFeed,
   caseMomentLabel,
-  casePortalStatus,
   casePrimaryAction,
-  caseSaleBlocks,
-  caseSaleSummary,
   type CaseWorkRead,
 } from "./case-work-view";
 import { CuratorChangeSheet } from "./CuratorChangeSheet";
+import { caseHistory, type CaseHistoryCursors, type CaseHistoryJournal, type CaseHistoryNote } from "./case-history-view";
+import { CaseHistoryNext } from "./next/tabs/CaseHistoryNext";
 import type { StudentsCoverage } from "./students-coverage-view";
-import { SalesOverview } from "./tabs";
 import { tabsFor, type PersonProfile, type ProfileDraft, type ProfileNotesSnapshot, type ProfileSalesRequestIds, type ProfileSalesSnapshot } from "./types";
 
 /** Переход, который выглядит как спокойная кнопка: 44 px, рамка контрола, без красного (как у Lead 360). */
 const ACTION_LINK = "inline-flex min-h-11 items-center gap-1.5 rounded-ctl border border-control-edge bg-surface px-3 t-label text-fg-2 hover:bg-surface-2 hover:text-fg";
 /** Вторичное действие у заголовка: на телефоне — значок 44 px (имя остаётся для чтения с экрана), от `sm` — со словом. */
 const ICON_ACTION = `${ACTION_LINK} min-w-11 justify-center`;
-/** Сводка группы «Доступ к порталу», когда кабинет у дела уже открыт (343): анкета тогда вторична. */
-const CABINET_OPEN = { text: "кабинет открыт", tone: "ok" } as const;
-
 export type CaseWorkPartsInput = Readonly<{
   actor: ActivePlatformActor;
   profile: PersonProfile;
@@ -54,21 +46,28 @@ export type CaseWorkPartsInput = Readonly<{
   sales: ProfileSalesSnapshot | null;
   work: CaseWorkRead;
   stepAccess: NextStepAccess;
-  requestIds: ProfileSalesRequestIds & Readonly<{ step: string; assignCurator: string; portal: string; note: string; direction?: string }>;
+  requestIds: ProfileSalesRequestIds & Readonly<{ step: string; assignCurator: string; note: string; direction?: string }>;
   notes: ProfileNotesSnapshot;
-  notesOlderHref: string | null;
-  notesLatestHref: string | null;
+  /**
+   * Вкладка «История» (`tab=history`): страница заметок с id (только для курсора), страница журнала дела, с каких
+   * курсоров читали и адрес страницы по курсорам (null — первая страница); null — открыта другая вкладка.
+   */
+  history?: Readonly<{
+    notes: readonly CaseHistoryNote[];
+    notesMore: boolean;
+    journal: CaseHistoryJournal;
+    cursors: CaseHistoryCursors;
+    pageHref: (cursors: CaseHistoryCursors | null) => string;
+  }> | null;
   curators: readonly Readonly<{ membershipId: string; displayName: string }>[];
   curatorsAvailable: boolean;
-  /** «Доступ к порталу» (343): кабинет у дела и данные формы; только для Admin вне просмотра роли, null — не прочитано. */
+  /** «Кабинет студента» (343, 388): кабинет у дела и данные формы; читают Admin и куратор этого дела вне просмотра роли, null — не прочитано. */
   cabinet?: (StudentCaseCabinet & Readonly<{
     requestId: string; resetRequestId: string; firstName: string; lastName: string; portalOrigin: string;
   }>) | null;
   /** Закрытие дела (246) для шапки и «⋯»; null — не прочитано. */
   closure?: CaseClosure | null;
   hrefFor: (tab: string) => string;
-  /** `?panel=sales`: раскрыть «Данные продажи» (переход из «Договор и оплата»). */
-  salesDataOpen: boolean;
   /** `?panel=curator`: открыта панель «Сменить куратора» — прочитанное замещение по делу; null — панель закрыта. */
   curatorChange?: Readonly<{ coverage: StudentsCoverage; requestId: string }> | null;
 }>;
@@ -83,6 +82,8 @@ export type CaseNextSource = Readonly<{
   mark: ReactNode;
   header: CaseHeaderInput;
   overview: CaseOverviewInput;
+  /** «История» дела (`CaseHistoryNext`); null — вкладка «История» не открыта. */
+  history: ReactNode;
 }>;
 
 /**
@@ -91,10 +92,11 @@ export type CaseNextSource = Readonly<{
  *
  * - `actions` — у заголовка: одно главное действие по состоянию
  *   (`casePrimaryAction`: «Принять дело» с панелью ответа на передачу),
- *   «Написать», «Задача по делу» и «⋯» («Доступ к порталу», «Завершить дело»);
+ *   «Написать», «Задача по делу» и «⋯» («Завершить дело»);
  * - `header` — над вкладками: этап (дорожка этапа), «Что дальше»,
- *   состояние, назначение куратора делу, которое его ждёт;
- * - `overview` — «Обзор»: работа и лента слева, «Сведения» и группы правки справа.
+ *   состояние, значок «Кабинет», назначение куратора делу, которое его ждёт;
+ * - `overview` — «Обзор»: работа слева, карточка «Кабинет студента» и «Сведения» справа;
+ * - `history` — «История»: новая заметка и одна хронология заметок, журнала и переписки.
  *
  * Права — подсказки интерфейса, те же, что у прежних блоков этих команд;
  * каждую запись проверяет сервер. Сборка без запросов: её вызывают страница и
@@ -116,46 +118,30 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
   const salesVisible = sales !== null && staffPresentationCan(actor, "sales.read");
   const messagesHref = `/messages?case=${encodeURIComponent(caseId)}`;
 
-  const portalControls = !preview && (actor.systemRole === "admin" || (admissions.isCabinetCase && staffCan(actor, "sales.write")));
+  // «Кабинет студента» (03.12.2026): состояние считает `cabinetCardView` из прочитанного — кабинет из базы (343, дата входа
+  // с 388; он приходит тем, кому база его отдала: админу и куратору этого дела, 363/374, вне просмотра роли) и регистрация
+  // студента. Нет чтения и нет регистрации, которая ждёт решения, — нет и карточки. Действие — один клиентский блок на
+  // одном месте: показанный пароль виден один раз и переживает обновление карточки. Письма-приглашения из карточки убраны.
   const application = draft.studentApplication;
-  // Кабинет с временным паролем (343): состояние приходит только тем, кому база его отдала — админу и куратору этого
-  // дела (363). Им же открытый кабинет показывает логин и «Сбросить пароль» (374, решение владельца 25.11.2026).
-  const cabinetView = preview ? null : caseCabinetView(input.cabinet, admissions.caseState);
-  const cabinetShown = cabinetView !== null;
-  const portalSettings = portalControls || cabinetShown || application?.status === "pending" || (application?.status === "rejected" && application.decisionReason) ? (
-    <div className="space-y-3">
-      {application?.status === "pending" && !preview && sales !== null ? (
-        <ApplicationDecision application={application} requestId={input.requestIds.platformAccess} quiet />
-      ) : null}
-      {application?.status === "rejected" && application.decisionReason ? (
-        <p className="whitespace-pre-wrap break-words t-body-compact text-fg-2">{application.decisionReason}</p>
-      ) : null}
-      {/* Одно место для формы, «Кабинет открыт» и отказа (343): после обновления карточки показанный пароль остаётся. */}
-      {input.cabinet && cabinetView && cabinetShown ? (
-        <CaseCabinetAccount studentCaseId={caseId} requestId={input.cabinet.requestId} firstName={input.cabinet.firstName}
-          lastName={input.cabinet.lastName} portalOrigin={input.cabinet.portalOrigin} view={cabinetView}
-          reset={{ requestId: input.cabinet.resetRequestId, login: input.cabinet.login, email: input.cabinet.email }} />
-      ) : null}
-      {/* Кабинет уже открыт (343): приглашение по почте ему не нужно, база его и не примет. */}
-      {portalControls && input.cabinet?.state !== "open" ? (
-        <StudentPortalAccessControls
-          organizationId={actor.organizationId}
-          studentCaseId={caseId}
-          email={profile.email ?? profile.portalInviteEmail ?? null}
-          emailConfirmed={inviteEmailConfirmed(profile.email ?? profile.portalInviteEmail ?? null, draft.studentApplication)}
-          displayName={profile.person}
-          caseState={admissions.caseState}
-          isCabinetCase={admissions.isCabinetCase}
-          requestId={input.requestIds.portal}
-          curatorOptions={input.curators}
-          curatorOptionsAvailable={input.curatorsAvailable}
-          quiet
-        />
-      ) : null}
-    </div>
-  ) : null;
-  const portalStatus = input.cabinet?.state === "open" ? CABINET_OPEN : casePortalStatus(application);
-  const portal = application !== null || portalControls || cabinetShown ? { ...portalStatus, settings: portalSettings } : null;
+  const cabinetCard = cabinetCardView({
+    caseState: admissions.caseState,
+    cabinet: preview ? null : input.cabinet ?? null,
+    application: application ? { status: application.status, decisionReason: application.decisionReason } : null,
+    canDecide: !preview && sales !== null,
+    today: work.today,
+  });
+  const cabinetAction = cabinetCard === null ? null
+    : cabinetCard.action === "decide" && application ? (
+      <ApplicationDecision application={application} requestId={input.requestIds.platformAccess} quiet flat registration />
+    ) : (cabinetCard.action === "open" || cabinetCard.action === "reset") && input.cabinet ? (
+      <CaseCabinetAccount studentCaseId={caseId} requestId={input.cabinet.requestId} firstName={input.cabinet.firstName}
+        lastName={input.cabinet.lastName} portalOrigin={input.cabinet.portalOrigin} mode={cabinetCard.action}
+        reset={{
+          requestId: input.cabinet.resetRequestId, login: input.cabinet.login, email: input.cabinet.email,
+          label: cabinetCard.resetLabel ?? cabinetWords.reset.forSignedIn,
+        }} />
+    ) : null;
+  const cabinet = cabinetCard ? { view: cabinetCard, action: cabinetAction } : null;
 
   // --- Действия у заголовка ------------------------------------------------
   const handoff = draft.handoffAcknowledgement;
@@ -212,8 +198,6 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
         closable={closable}
         // Задачи прочитаны на любой вкладке; сбой чтения — числа нет, окно скажет правило без числа.
         openTasks={work.tasks.kind === "ready" ? work.tasks.tasks.length : null}
-        portalGroupId={portal?.settings ? CASE_PORTAL_GROUP_ID : null}
-        portalHref={`${input.hrefFor("overview")}#${CASE_PORTAL_GROUP_ID}`}
       />
     </div>
   );
@@ -237,38 +221,41 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     assignCuratorRequestId: input.requestIds.assignCurator,
     closure: input.closure ?? null,
     acceptShown: primary === "accept" && handoff !== null,
+    // Значок «Кабинет» ведёт к карточке на «Обзоре»: с других вкладок — переходом, на «Обзоре» — якорем.
+    cabinet: cabinetCard ? { word: cabinetCard.word, tone: cabinetCard.tone, href: `${input.hrefFor("overview")}#${CASE_CABINET_ID}` } : null,
   };
   const header = (<>
     {mark}
     <CaseHeader {...headerInput} />
   </>);
 
-  // --- Лента ---------------------------------------------------------------
-  const firstNotesPage = input.notesLatestHref === null;
+  // --- История -------------------------------------------------------------
   const tabHref = (tab: (typeof tabs)[number]) => tabs.includes(tab) ? input.hrefFor(tab) : null;
   const applicationLines = caseApplicationLines(admissions.applications);
-  const feed = caseFeed({
-    notes: input.notes.rows,
-    firstPage: firstNotesPage,
-    activity: work.activity ?? { kind: "not_read" },
-    documents: draft.access.documents ? draft.documents : null,
-    handoffAnswer: handoff?.current ? { decision: handoff.current.decision, createdAt: handoff.current.createdAt } : null,
+  // Та же заметка, что у Lead 360 (Э4): то же действие, субъект и предел; просмотр роли не пишет,
+  // читатель «Ждут куратора» тоже (`create_case_note` ему отвечает 42501).
+  const noteComposer = preview || assignOnly ? null : (
+    <LeadNoteComposer key={`${input.notes.subject.leadId ?? ""}:${input.notes.subject.studentCaseId ?? ""}`}
+      subject={input.notes.subject} requestId={input.requestIds.note} />
+  );
+  const historySource = input.history ?? null;
+  const historyView = historySource ? caseHistory({
+    notes: { rows: historySource.notes, more: historySource.notesMore },
+    journal: historySource.journal,
+    cursors: historySource.cursors,
     chat: work.chat,
-    // Строка ленты ведёт к своему объекту: те же адреса вкладок с возвратом, что у «Сведений».
-    links: { route: tabHref("route"), money: tabHref("money"), documents: tabHref("documents"), messages: messagesHref },
+    // Строка ведёт к своему объекту: те же адреса вкладок с возвратом, что у «Сведений».
+    links: { overview: input.hrefFor("overview"), route: tabHref("route"), money: tabHref("money"), documents: tabHref("documents"), messages: messagesHref },
     applications: applicationLines,
-  });
-
-  // «Данные продажи»: у дела с лидом продаж - прежние формы; у дела прямого студента лид для чтения закрыт
-  // (`converted`), условия приходят отдельным чтением дела (290) и видны только чтением, пустое не рисуется.
-  const saleBlocks = salesVisible && sales ? [] : draft.saleConditions ? caseSaleBlocks(draft.saleConditions) : [];
-  const salesData = salesVisible && sales
-    ? <SalesOverview profile={profile} sales={sales} draft={draft} actor={actor} requestIds={input.requestIds} quiet groups />
-    : saleBlocks.length > 0 ? <CaseSaleData blocks={saleBlocks} />
-      : draft.saleConditionsUnavailable === true ? <CaseSaleUnavailable /> : null;
-  const salesDataSummary = salesVisible && sales
-    ? sales.lead.currentOwnerDisplayName ?? "менеджер не назначен"
-    : saleBlocks.length > 0 ? caseSaleSummary(saleBlocks) : "не прочитаны";
+    // Убранные пункты (бывшая «История удалённых пунктов» на «Документах»): только у того, кто читает документы дела.
+    removedDocuments: draft.access.documents
+      ? draft.documents.flatMap((group) => group.kind === "removed" ? group.items : []) : [],
+  }) : null;
+  const history = historySource && historyView ? (
+    <CaseHistoryNext profile={profile} history={historyView} composer={noteComposer} today={work.today}
+      olderHref={historyView.older ? historySource.pageHref(historyView.older) : null}
+      latestHref={historySource.cursors.notes || historySource.cursors.activity ? historySource.pageHref(null) : null} />
+  ) : null;
 
   const overviewInput: CaseOverviewInput = {
     studentCaseId: caseId,
@@ -295,31 +282,18 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
       change: admissions.caseState === "active" ? curatorChangeLink(input, work.row?.currentCuratorMembershipId ?? null, work.today) : null,
     },
     handedOffBy: draft.handedOffBy ?? null,
-    portal,
+    cabinet,
     sales: salesVisible && sales ? { manager: sales.lead.currentOwnerDisplayName, nextAction: sales.lead.nextActionText } : null,
-    salesData,
-    salesDataSummary,
-    salesDataOpen: input.salesDataOpen,
     handoffEditable: !preview && !assignOnly && input.stepAccess.kind === "edit",
-    feed,
-    // Та же заметка, что у Lead 360 (Э4): то же действие, субъект и предел; просмотр роли не пишет,
-    // читатель «Ждут куратора» тоже (`create_case_note` ему отвечает 42501).
-    noteComposer: preview || assignOnly ? null : (
-      <LeadNoteComposer key={`${input.notes.subject.leadId ?? ""}:${input.notes.subject.studentCaseId ?? ""}`}
-        subject={input.notes.subject} requestId={input.requestIds.note} />
-    ),
-    notesOlderHref: input.notesOlderHref,
-    notesLatestHref: input.notesLatestHref,
     hrefs: {
       documents: tabHref("documents"),
       route: tabHref("route"),
       money: tabHref("money"),
       messages: messagesHref,
-      history: input.hrefFor("history"),
     },
   };
   const overview = <CaseOverview {...overviewInput} />;
-  return { header, overview, actions, next: { name: profile.person, mark, header: headerInput, overview: overviewInput } };
+  return { header, overview, actions, next: { name: profile.person, mark, header: headerInput, overview: overviewInput, history } };
 }
 
 /**

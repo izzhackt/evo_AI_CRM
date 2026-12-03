@@ -41,6 +41,7 @@ COPY src/lib/university-form-fields.ts src/lib/student-profile-fields.ts src/lib
 COPY src/lib/university-form-export-contract.ts src/lib/university-form-render.ts src/lib/university-form-registry.ts src/lib/document-package.ts ./src/lib/
 COPY src/lib/platform-student-profile-fields.ts src/lib/platform-access.ts src/lib/fixed-role-policy.ts src/lib/roles.ts ./src/lib/
 COPY src/lib/server/action-form-fields.ts ./src/lib/server/
+COPY src/lib/portal/upload-limits.ts ./src/lib/portal/upload-limits.ts
 COPY assets/fonts/NotoSans-Regular.ttf assets/fonts/OFL.txt ./assets/fonts/
 RUN node scripts/university-template/build.mjs /out
 
@@ -64,6 +65,7 @@ CMD ["node", "--test", "/opt/evo-university-template-runtime/test-harness.mjs"]
 FROM deps AS document-source-assets
 COPY scripts/document-source ./scripts/document-source
 COPY src/lib/server/document-source-preflight.ts ./src/lib/server/document-source-preflight.ts
+COPY src/lib/portal/upload-limits.ts ./src/lib/portal/upload-limits.ts
 RUN node scripts/document-source/build.mjs /out
 
 # Narrow real-runtime test target; no Next build, app configuration or credentials.

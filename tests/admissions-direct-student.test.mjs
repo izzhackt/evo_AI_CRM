@@ -463,18 +463,20 @@ test("delta review #1194 (2): a «Ждут куратора» reader is not offe
   assert.doesNotMatch(words, /Добавить заметку/u, "no note composer");
   assert.match(page, /data-testid="v3-case-tasks-forbidden"[^>]*>Нет доступа к задачам этого дела\.</u);
   assert.doesNotMatch(page, /v3-case-help|Обращения студента/u, "блока обращений в карточке сотрудника больше нет");
-  assert.match(page, /data-testid="v3-case-feed-forbidden"[^>]*>Нет доступа к журналу этого дела\.</u);
+  // The overview has no feed at all (03.12.2026): the journal line lives on «История».
+  assert.doesNotMatch(words, /Лента|Нет доступа к журналу этого дела/u, "no feed on the overview");
+  assert.doesNotMatch(page, /data-testid="v3-case-feed/u);
   assert.doesNotMatch(words, /Обновите страницу/u, "no retry advice that cannot help");
   // The same page for a curator with the case keeps both actions.
   assert.match(html.get("curator"), /data-testid="v3-case-task"/u);
-  assert.match(html.get("curator").replace(/<[^>]+>/gu, " "), /Добавить заметку/u);
+  // Notes are written on «История» now, not on the overview.
+  assert.doesNotMatch(html.get("curator").replace(/<[^>]+>/gu, " "), /Добавить заметку/u);
   // The page knows the reader from the 42501 snapshot and does not read what the reader may not see.
   const profileSource = source("src/lib/v3/profile-source.ts");
   const workSource = source("src/lib/v3/case-work-source.ts");
   const profilePage = source("src/app/(staff)/profile/page.tsx");
   assert.match(profileSource, /assignOnly: data\.assignOnly,/u);
   assert.match(workSource, /assignOnly \? FORBIDDEN : readCaseTasks\(actor, target\)/u);
-  assert.match(workSource, /assignOnly \? FORBIDDEN : options\.overview && options\.feed \? readCaseActivity\(actor, target\) : ACTIVITY_NOT_READ/u);
   assert.match(profilePage, /assignOnly: view\?\.details\.assignOnly === true/u);
   // «История» for that reader: no journal read (it answers this reader with an error), an honest line instead.
   assert.match(profileSource, /activity && caseId && !assignOnly && staffPresentationCan\(actor, "admissions\.read"\)/u);

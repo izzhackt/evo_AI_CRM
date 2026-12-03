@@ -31,6 +31,7 @@ import { PROFILE_FIELDS } from "../student-profile-fields.ts";
 import { DIRECTION_LABELS } from "../../components/staff/profile/admissions-view.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
 import { casePaymentLine, type CasePaymentDetail } from "../platform-case-payment-detail.ts";
+import type { CaseDocumentDetail, CaseEventAuthor } from "../platform-case-history-detail.ts";
 import { staffDirectionNote, studyCountryFromWebsiteValue, studyCountryName, studyCountryOptions } from "../study-countries.ts";
 import { COMPANY_FACT_LIMITS } from "../ai-agents/company-facts.ts";
 
@@ -1086,6 +1087,8 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "ai.consent.decline": "Студент не разрешил ИИ-помощников",
   // Принятие Политики конфиденциальности (миграция 356). В записи только версия и источник.
   "privacy.policy.accept": "Студент принял политику конфиденциальности",
+  // Видео в шагах пути (миграция 390). В записи только ключ, состояние и вид источника.
+  "timeline.video.change": "Видео в пути студента изменено",
 } satisfies Readonly<Record<PlatformAuditAction, string>>;
 
 const JOURNAL_OBJECT_WORD: Readonly<Record<string, string>> = {
@@ -1187,6 +1190,8 @@ const JOURNAL_OBJECT_WORD: Readonly<Record<string, string>> = {
   // Принятие Политики конфиденциальности (миграция 356).
   student_payment_receipt: "Чек студента",
   student_privacy_consent: "Принятие политики конфиденциальности",
+  // Видео в шагах пути (миграция 390).
+  timeline_video: "Видео в пути студента",
 } satisfies Readonly<Record<PlatformAuditResourceType, string>>;
 
 /**
@@ -1235,19 +1240,52 @@ export function caseDirectionChangeLine(change: unknown): string | null {
 }
 
 /**
+ * Что случилось с документом — вторая половина строки «Истории» после названия пункта (388):
+ * «Загранпаспорт — принят». У проверки версии вместо «проверен» — решение («принят», «нужно исправить»).
+ */
+const CASE_DOCUMENT_EVENT: Readonly<Record<string, string>> = {
+  "document.slot.create": "пункт добавлен",
+  "document.slot.custom.create": "пункт добавлен",
+  "document.slot.metadata.change": "пункт изменён",
+  "document.version.record": "записана новая версия",
+  "document.validation.attest": "заверен",
+  "document.version.review": "проверен",
+};
+
+/** «Загранпаспорт — принят», «Удалён пункт „Справка“»; без названия или для другого действия — `null` (остаются слова действия). */
+export function caseDocumentEventLine(action: string | null | undefined, detail: CaseDocumentDetail | null | undefined): string | null {
+  if (action === "document.slot.remove") return detail?.title ? `Удалён пункт „${detail.title}“` : null;
+  if (!action || !detail?.title || !Object.hasOwn(CASE_DOCUMENT_EVENT, action)) return null;
+  const verb = action === "document.version.review" ? (documentReviewDecision(detail.decision) ?? CASE_DOCUMENT_EVENT[action]) : CASE_DOCUMENT_EVENT[action];
+  return `${detail.title} — ${verb}`;
+}
+
+/** Кто сделал (388): имя сотрудника, «Студент» или «Система»; сотрудник без имени и неизвестный автор — `null`. */
+export function caseEventAuthorWord(author: CaseEventAuthor | null | undefined): string | null {
+  if (!author) return null;
+  if (author.kind === "student") return "Студент";
+  if (author.kind === "system") return "Система";
+  return author.name;
+}
+
+/**
  * Подпись события для «Журнала», «Истории» дела, ленты и досье: слова действия
  * (`journalEvent`), для смены направления - строка со значениями, если они
- * известны, а для записанного платежа - сумма и название (376), если они пришли.
+ * известны, для записанного платежа - сумма и название (376), если они пришли,
+ * для события документа - название пункта и что с ним случилось (388).
  * Неизвестное действие - `null`, как у `journalEvent`.
  */
 export function journalEventText(
   action: string | null | undefined,
   directionChange?: unknown,
   paymentDetail?: CasePaymentDetail | null,
+  documentDetail?: CaseDocumentDetail | null,
 ): string | null {
   const base = journalEvent(action);
   if (base === null) return null;
   if (action === "finance.payment.record" && paymentDetail) return casePaymentLine(paymentDetail);
+  const documentLine = caseDocumentEventLine(action, documentDetail);
+  if (documentLine) return documentLine;
   return action === "case.direction.set"
     ? (caseDirectionChangeLine(directionChange) ?? base)
     : base;
@@ -2224,6 +2262,73 @@ export const companyFactWords = {
   langKy: "KY",
   langEn: "EN",
 } as const;
+
+/** «Настройки → Видео» (миграция 390): ролики к пунктам пути студента. Ключ ролика на экран не попадает. */
+export const timelineVideoWords = {
+  title: "Видео в пути студента",
+  intro: "Ролики к пунктам пути. Какие пункты ждут видео, задаёт сам путь: здесь загружают файл или вставляют ссылку.",
+  list: "Видео пути",
+  search: "Найти видео",
+  empty: "В пути пока нет пунктов с видео.",
+  name: "Видео",
+  where: "Где",
+  state: "Состояние",
+  actions: "Действия",
+  open: "Загрузить",
+  change: "Изменить",
+  notInTimeline: "Пункта с этим видео в пути больше нет",
+  step: (order: number) => `шаг ${order}`,
+  titleRu: "Название по-русски",
+  titleKy: "Название по-кыргызски",
+  source: "Источник",
+  sourceFile: "Файл mp4",
+  sourceLink: "Ссылка",
+  sourceKeep: "Оставить как есть",
+  fileHint: "MP4 до 50 МБ. Сожмите ролик до 720p перед загрузкой.",
+  linkHint: "Прямая ссылка https на .mp4 или ссылка YouTube.",
+  linkLabel: "Ссылка на видео",
+  pickFile: "Выбрать файл",
+  save: "Сохранить",
+  saving: "Сохраняем…",
+  uploading: (percent: number) => `Загружаем… ${percent}%`,
+  saved: "Сохранено. Студенты видят новое видео.",
+  retire: "Снять видео",
+  retireConfirm: "Да, снять видео",
+  cancel: "Отмена",
+  retiring: "Снимаем…",
+  retired: "Видео снято. Ссылка из пути пропадёт.",
+  retireHint: "После снятия ссылки на это видео в пути нет, пока не загрузят новое.",
+  readOnly: "В режиме просмотра роли видео не меняются.",
+  forbidden: "Видео меняет только администратор.",
+  notReady: "Раздел готовится.",
+  unavailable: "Не удалось прочитать видео. Обновите страницу.",
+  updated: (when: string, who: string | null) => `Изменено ${when}${who ? ` · ${who}` : ""}. История - в «Журнале действий».`,
+} as const;
+
+export const TIMELINE_VIDEO_STATE_WORD: Readonly<Record<string, string>> = {
+  none: "Нет видео",
+  file: "Файл",
+  mp4_url: "Ссылка на mp4",
+  youtube: "YouTube",
+  retired: "Снято",
+};
+
+/** Ответ загрузки и действий -> фраза; неизвестный код - общая фраза с безопасным повтором. */
+export const TIMELINE_VIDEO_ERROR_WORD: Readonly<Record<string, string>> = {
+  file_too_large: "Файл больше 50 МБ или пустой.",
+  unsupported_mime_type: "Нужен файл MP4.",
+  file_signature_mismatch: "Файл не похож на MP4. Выберите другой.",
+  timeline_video_forbidden: "Видео меняет только администратор.",
+  forbidden: "Видео меняет только администратор.",
+  timeline_video_unknown_key: "Этого пункта в пути больше нет. Обновите страницу.",
+  unknown_key: "Этого пункта в пути больше нет. Обновите страницу.",
+  timeline_video_invalid: "Проверьте названия (до 200 знаков) и источник.",
+  invalid: "Проверьте названия (до 200 знаков) и источник.",
+  bad_link: "Нужна прямая ссылка https на .mp4 или ссылка YouTube.",
+  no_file: "Выберите файл MP4.",
+  no_link: "Вставьте ссылку.",
+};
+export const TIMELINE_VIDEO_RETRY = "Не удалось сохранить. Повторите: повтор безопасен.";
 
 export const COMPANY_FACT_AUDIENCE_WORD: Readonly<Record<string, string>> = {
   client: "Клиентский",

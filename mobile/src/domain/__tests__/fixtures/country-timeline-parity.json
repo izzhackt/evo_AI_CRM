@@ -2,9 +2,9 @@
   "generatedBy": "scripts/portal/write-country-timeline-ios-parity.mjs",
   "files": {
     "cn": {
-      "contentVersion": 4,
+      "contentVersion": 6,
       "validUntil": "2027-10-31",
-      "sha256": "1ac0f1c26608eb5b777f07dcee9ecae8741e92e7256733a7e0106b97fab32a18"
+      "sha256": "3860a99504bbaed48227515387f358abae6c5764296eed6b877d0c22bb0bc5f9"
     },
     "my": {
       "contentVersion": 5,
@@ -43,504 +43,546 @@
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "437319ea31f343e9acfa72973942cc337f9b3b0687fcb3130b5dd350890f8bb5"
+      "items": 58,
+      "sha256": "e0abbcc00713f34ace50145b6ce9db1b447a5b8929291d47e742c091a1ddd60e"
     },
     {
       "choice": "CN",
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "437319ea31f343e9acfa72973942cc337f9b3b0687fcb3130b5dd350890f8bb5"
+      "items": 58,
+      "sha256": "e0abbcc00713f34ace50145b6ce9db1b447a5b8929291d47e742c091a1ddd60e"
     },
     {
       "choice": "CN",
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": true,
       "steps": 8,
-      "items": 56,
-      "sha256": "35a91ea9b72257763d95d325f702ff4e7ef96aaa7993539c7b2406ce0b3a9ab0"
+      "items": 58,
+      "sha256": "59e4cf018028383d12e268ead81a0f28a18fd0f49d3bbee57d1ee3567388fecf"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "39a7a3385bf447232c33a50e147f0fb4b7466eaf482b13e0d8b616a064ebdab6"
+      "items": 58,
+      "sha256": "ff2cc002116df2b784c55ee6589f302821939a527a8ae85bac47c7b099ae5b57"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "39a7a3385bf447232c33a50e147f0fb4b7466eaf482b13e0d8b616a064ebdab6"
+      "items": 58,
+      "sha256": "ff2cc002116df2b784c55ee6589f302821939a527a8ae85bac47c7b099ae5b57"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": true,
       "steps": 8,
-      "items": 56,
-      "sha256": "eb4b66d82bcc34175d68f4c2e8a364e7a997a71d5650886f7754efc7f495c1e4"
+      "items": 58,
+      "sha256": "19ca89831d7a5e867918231ff455a29b54770cf726646765b00995a593e114fd"
     },
     {
       "choice": "MY",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": false,
       "steps": 7,
       "items": 37,
-      "sha256": "6b4bf68141ff44d4221a22cb0f6f2ecc43235b46278370bb4c7c41ff318e0c8e"
+      "sha256": "96a9b14e80ad9e99c2b9bd23d3c42e3df216809b900a9d7602a8f04170c4f108"
     },
     {
       "choice": "MY",
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": false,
       "steps": 7,
       "items": 37,
-      "sha256": "6b4bf68141ff44d4221a22cb0f6f2ecc43235b46278370bb4c7c41ff318e0c8e"
+      "sha256": "96a9b14e80ad9e99c2b9bd23d3c42e3df216809b900a9d7602a8f04170c4f108"
     },
     {
       "choice": "MY",
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": true,
       "steps": 7,
       "items": 37,
-      "sha256": "e11084ccfd471c6dc835c070a404390b6dde89781d4c0d63febe474d6d4d8756"
+      "sha256": "9a400b674d87b7fbcdd2d428ee1b45454f8375dc1e2d76a5d283bee58766e6d6"
     },
     {
       "choice": "MY",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": false,
       "steps": 7,
       "items": 37,
-      "sha256": "85ade5afb7d3d770b6feeea0d7e7a058d70eae2ad35b216e21557ce0843d803d"
+      "sha256": "14c18f5ce645b27aa307592e152a353f3604bc25ab87bcd4d64cef4cdd78bf7d"
     },
     {
       "choice": "MY",
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": false,
       "steps": 7,
       "items": 37,
-      "sha256": "85ade5afb7d3d770b6feeea0d7e7a058d70eae2ad35b216e21557ce0843d803d"
+      "sha256": "14c18f5ce645b27aa307592e152a353f3604bc25ab87bcd4d64cef4cdd78bf7d"
     },
     {
       "choice": "MY",
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "my",
       "datesHidden": true,
       "steps": 7,
       "items": 37,
-      "sha256": "1191140ad71d3d90691567e01ff1befbf94fb30ad241aee3b57b3b43384371b9"
+      "sha256": "ef49dffdf2af1f51ec1033a142f319fb571d22e4b4b903abcd87ee22c2265815"
     },
     {
       "choice": "AE",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": false,
       "steps": 6,
       "items": 18,
-      "sha256": "55e7059a73680995c5ff5fb55652ce3baf252771c1dcc829d5b66aee73e6b922"
+      "sha256": "114202c82fec1a3b383721a913723dd30bb8dbc53792c7f919301c7e4d3b1e07"
     },
     {
       "choice": "AE",
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": false,
       "steps": 6,
       "items": 18,
-      "sha256": "55e7059a73680995c5ff5fb55652ce3baf252771c1dcc829d5b66aee73e6b922"
+      "sha256": "114202c82fec1a3b383721a913723dd30bb8dbc53792c7f919301c7e4d3b1e07"
     },
     {
       "choice": "AE",
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": true,
       "steps": 6,
       "items": 18,
-      "sha256": "ce156c36cc21df815f5790266b551d1a885cc316db6918b5f5b8779290b9171f"
+      "sha256": "8624bad0e2ceb9cae805b8f9ed2055abd775dd733783bdf86887a4db69165614"
     },
     {
       "choice": "AE",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": false,
       "steps": 6,
       "items": 18,
-      "sha256": "6451e5f60f98c12cc33700458ad604f7068ddc3532de3d1c7dd03babd292a20c"
+      "sha256": "9f686c19d4d28ab89e58d2140b9c9efed6bd08d082ae3a5557649c9a368d6934"
     },
     {
       "choice": "AE",
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": false,
       "steps": 6,
       "items": 18,
-      "sha256": "6451e5f60f98c12cc33700458ad604f7068ddc3532de3d1c7dd03babd292a20c"
+      "sha256": "9f686c19d4d28ab89e58d2140b9c9efed6bd08d082ae3a5557649c9a368d6934"
     },
     {
       "choice": "AE",
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "ae",
       "datesHidden": true,
       "steps": 6,
       "items": 18,
-      "sha256": "d09f746bfcc2f041cc8a6ad233a088e4f056cf9114b96b18b7a42e29e1c457a3"
+      "sha256": "bbd4b47410ec25e0f7e435712de347272055224da0e6a1080641ce021c0e7181"
     },
     {
       "choice": "TR",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": false,
       "steps": 6,
       "items": 25,
-      "sha256": "302a82682659c8f6e05b5472e47d63e4603de3d0fce4a912c37a9feade468425"
+      "sha256": "3dc342932d46e54e1ec32026e9ee88ce2f8726a8f73bffc34f50eaccaf73afba"
     },
     {
       "choice": "TR",
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": false,
       "steps": 6,
       "items": 25,
-      "sha256": "302a82682659c8f6e05b5472e47d63e4603de3d0fce4a912c37a9feade468425"
+      "sha256": "3dc342932d46e54e1ec32026e9ee88ce2f8726a8f73bffc34f50eaccaf73afba"
     },
     {
       "choice": "TR",
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": true,
       "steps": 6,
       "items": 25,
-      "sha256": "6498eff9d05e8fc1e63164c88aef299a8b92c588817aea396eb27b005a230427"
+      "sha256": "de485b8b4249d376c436d453ce7fc641897865e100312d2512228404794810e5"
     },
     {
       "choice": "TR",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": false,
       "steps": 6,
       "items": 25,
-      "sha256": "d7d728315f8cdc000eca9ed69b69fd22e636fd9cd683bbd323eea1be7f33f15d"
+      "sha256": "4b3c51043e26733992077c3d0f119ce06e40dd39cbc8585ec4e1207461c7587a"
     },
     {
       "choice": "TR",
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": false,
       "steps": 6,
       "items": 25,
-      "sha256": "d7d728315f8cdc000eca9ed69b69fd22e636fd9cd683bbd323eea1be7f33f15d"
+      "sha256": "4b3c51043e26733992077c3d0f119ce06e40dd39cbc8585ec4e1207461c7587a"
     },
     {
       "choice": "TR",
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "tr",
       "datesHidden": true,
       "steps": 6,
       "items": 25,
-      "sha256": "b5b18c124551f1985a4e2a719c47b88e68b08cdbbde12b44a3093137529930aa"
+      "sha256": "974ac007c728a363f2c98c0fa5f72d5e954a252b79b1d0e0d8065c8fdb205985"
     },
     {
       "choice": "IT",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": false,
       "steps": 8,
       "items": 30,
-      "sha256": "b0ec28d8a96838c0e45865d4101c3f20b29bc28f3332609226681e91196e4ce8"
+      "sha256": "d94c5213c6581839276f54a04602d59ba90169faea6ef6224aab33632d9b6341"
     },
     {
       "choice": "IT",
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": false,
       "steps": 8,
       "items": 30,
-      "sha256": "b0ec28d8a96838c0e45865d4101c3f20b29bc28f3332609226681e91196e4ce8"
+      "sha256": "d94c5213c6581839276f54a04602d59ba90169faea6ef6224aab33632d9b6341"
     },
     {
       "choice": "IT",
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": true,
       "steps": 8,
       "items": 30,
-      "sha256": "17ecc66f44a6b46e45f7b596c695ded6d973389e7feff9485c032331c089337e"
+      "sha256": "d63af37094058ea50b98596727d60066f0d1bdd58480c95503b6c37a24b92106"
     },
     {
       "choice": "IT",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": false,
       "steps": 8,
       "items": 30,
-      "sha256": "e38355689c2541a72cd40324ddf4ab36b1e4c0eebf9bc4af2d80f14a9f20d4f3"
+      "sha256": "4b345a20c089de21d3e56969d097cbf6c0ecacd2e02f18a7f1115b9ecd42d407"
     },
     {
       "choice": "IT",
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": false,
       "steps": 8,
       "items": 30,
-      "sha256": "e38355689c2541a72cd40324ddf4ab36b1e4c0eebf9bc4af2d80f14a9f20d4f3"
+      "sha256": "4b345a20c089de21d3e56969d097cbf6c0ecacd2e02f18a7f1115b9ecd42d407"
     },
     {
       "choice": "IT",
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "it",
       "datesHidden": true,
       "steps": 8,
       "items": 30,
-      "sha256": "34e2b0fe4cc1c575fd86f1f1fe93ac703339f9cf87cd6c476550018c6bf321eb"
+      "sha256": "850d8f2f21f7e3df02e420034f3684d3676c3aa3aec52102b7bf8a56b070eeb3"
     },
     {
       "choice": "CZ",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": false,
       "steps": 6,
       "items": 25,
-      "sha256": "4514710690342bbdb38dec8bf3291fb9592b469d6f67eb56132810f9be059b2a"
+      "sha256": "ba495e513b67a7dddcb010f90b2c0ed2170ca194813080a1e94bfe86e68a5a0d"
     },
     {
       "choice": "CZ",
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": false,
       "steps": 6,
       "items": 25,
-      "sha256": "4514710690342bbdb38dec8bf3291fb9592b469d6f67eb56132810f9be059b2a"
+      "sha256": "ba495e513b67a7dddcb010f90b2c0ed2170ca194813080a1e94bfe86e68a5a0d"
     },
     {
       "choice": "CZ",
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": true,
       "steps": 6,
       "items": 25,
-      "sha256": "153bc4475347577e4c556b1a4ba648f78cc65716edf26e7be977c8864896aa62"
+      "sha256": "e8a21cfe359d6d5d68d38fa6f389b745b2fb6c258e7f9caedc5e2381210fd73e"
     },
     {
       "choice": "CZ",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": false,
       "steps": 6,
       "items": 25,
-      "sha256": "f79a8e952d0612a1c319f4115b26d9db6822c747494a03912a6cfe49a70686b9"
+      "sha256": "9164ca3a53aa6827d80a2feea1ca62a072157a0a90d6d0c9d7cf1d4aee0868fd"
     },
     {
       "choice": "CZ",
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": false,
       "steps": 6,
       "items": 25,
-      "sha256": "f79a8e952d0612a1c319f4115b26d9db6822c747494a03912a6cfe49a70686b9"
+      "sha256": "9164ca3a53aa6827d80a2feea1ca62a072157a0a90d6d0c9d7cf1d4aee0868fd"
     },
     {
       "choice": "CZ",
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "country",
       "file": "cz",
       "datesHidden": true,
       "steps": 6,
       "items": 25,
-      "sha256": "6b1dc3ff186f5ae7374e3708b56ac1821718921cd2d8741172a0bbd3c9e88658"
+      "sha256": "b349b25d71c890c6b6242b135f2eb87f870ff89619bc83aeff42eac48af59747"
     },
     {
       "choice": "UNDECIDED",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": false,
       "steps": 7,
       "items": 26,
-      "sha256": "ecca815ca7cfca8dab2da399fa792dbe43bae8200c5a69efb39b824f0571dca5"
+      "sha256": "09d2f3608bac1835251c19e1560c3c2f39ed5d7edcc9eee61fd1128ddc346068"
     },
     {
       "choice": "UNDECIDED",
       "locale": "ru",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": false,
       "steps": 7,
       "items": 26,
-      "sha256": "ecca815ca7cfca8dab2da399fa792dbe43bae8200c5a69efb39b824f0571dca5"
+      "sha256": "09d2f3608bac1835251c19e1560c3c2f39ed5d7edcc9eee61fd1128ddc346068"
     },
     {
       "choice": "UNDECIDED",
       "locale": "ru",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": true,
       "steps": 7,
       "items": 26,
-      "sha256": "9d5da0a588b957ac712f62b6aa16d1d6331ce61d2f88fc2bb5b543398a3a2781"
+      "sha256": "0d7d0136618346d2d9d94d553f9fb07411b286e76001733261c7a085b8af72b1"
     },
     {
       "choice": "UNDECIDED",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": false,
       "steps": 7,
       "items": 26,
-      "sha256": "7c99236ea87229aa40facd81af9f9ded2ab282425aa9acfa733ee5d658b9c5a1"
+      "sha256": "2d8afbaa9b284720a58f8b7a1244a0682a1ccf5c8dee263b8c434573f0576454"
     },
     {
       "choice": "UNDECIDED",
       "locale": "ky",
       "today": "2027-10-31",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": false,
       "steps": 7,
       "items": 26,
-      "sha256": "7c99236ea87229aa40facd81af9f9ded2ab282425aa9acfa733ee5d658b9c5a1"
+      "sha256": "2d8afbaa9b284720a58f8b7a1244a0682a1ccf5c8dee263b8c434573f0576454"
     },
     {
       "choice": "UNDECIDED",
       "locale": "ky",
       "today": "2027-11-01",
       "modules": null,
+      "videos": null,
       "kind": "general",
       "file": "undecided",
       "datesHidden": true,
       "steps": 7,
       "items": 26,
-      "sha256": "1ba5b6d457870843dd411395fe5148ed81a179681af27bce687a5d35391bd901"
+      "sha256": "4bd71c635e6b1e3695f2d5e0878b349d8e3aa0adc0094fb7ac0493103153ce21"
     },
     {
       "choice": "CN",
@@ -549,12 +591,13 @@
       "modules": {
         "csca": "evo-app://csca"
       },
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "d96762bbbc9fd327739061ffabe39113f788e0306cd3450f5e4e7103ca14d388"
+      "items": 58,
+      "sha256": "0bd1cb741d2aa7a1cdf089c6f060af3061bdd9ea1da427aa9ab220b80eeb00b9"
     },
     {
       "choice": "CN",
@@ -563,12 +606,13 @@
       "modules": {
         "csca": "evo-app://csca"
       },
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "84c80146da3edfff4d7afbd5cfc367b3a6f43ee1c1744b5f810d28d266f9fe2e"
+      "items": 58,
+      "sha256": "7307938411ca017743cac6fc66f6107ff996fb7725e847d8f7f7b5d6556900bd"
     },
     {
       "choice": "CN",
@@ -577,12 +621,13 @@
       "modules": {
         "csca": "/portal/csca"
       },
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "f03acd4d6164c2cc4d05fb4019cb31213ff2e23b1046173941059a12df1bb89b"
+      "items": 58,
+      "sha256": "e8a830a359d820581604c145eee820badcc5769bec608ce08da3e16c4c345c56"
     },
     {
       "choice": "CN",
@@ -591,12 +636,85 @@
       "modules": {
         "csca": "/portal/csca"
       },
+      "videos": null,
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
-      "items": 56,
-      "sha256": "7b08339afe003acf63f618abb85189cce794289f231e366607706c859cea86a7"
+      "items": 58,
+      "sha256": "3ca94ca69009cb83f6f2c6a9421ea57a118c62920deb87d56597db0e0f6ff57b"
+    },
+    {
+      "choice": "CN",
+      "locale": "ru",
+      "today": "2026-10-16",
+      "modules": {
+        "csca": "/portal/csca"
+      },
+      "videos": {
+        "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ru&from=portal",
+        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ru&from=portal"
+      },
+      "kind": "country",
+      "file": "cn",
+      "datesHidden": false,
+      "steps": 8,
+      "items": 58,
+      "sha256": "367951323f2bb7c7ca3862c57fcc4d9acb3ffd7e72f6642754850ba2a0c21652"
+    },
+    {
+      "choice": "CN",
+      "locale": "ky",
+      "today": "2026-10-16",
+      "modules": {
+        "csca": "/portal/csca"
+      },
+      "videos": {
+        "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ky&from=portal",
+        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ky&from=portal"
+      },
+      "kind": "country",
+      "file": "cn",
+      "datesHidden": false,
+      "steps": 8,
+      "items": 58,
+      "sha256": "37897ff9f10d8cd15e91369faa30a0c1895255beae2fec92ffed86bca9bc62fa"
+    },
+    {
+      "choice": "CN",
+      "locale": "ru",
+      "today": "2026-10-16",
+      "modules": {
+        "csca": "/portal/csca"
+      },
+      "videos": {
+        "cn-insurance-buy": "https://portal.example.test/videos/cn-insurance-buy?lang=ru",
+        "cn-insurance-treatment": "https://portal.example.test/videos/cn-insurance-treatment?lang=ru"
+      },
+      "kind": "country",
+      "file": "cn",
+      "datesHidden": false,
+      "steps": 8,
+      "items": 58,
+      "sha256": "fb91d9fb0d5e0148221218772799544a308f0ecba95abe160deda06d20988895"
+    },
+    {
+      "choice": "CN",
+      "locale": "ky",
+      "today": "2026-10-16",
+      "modules": {
+        "csca": "/portal/csca"
+      },
+      "videos": {
+        "cn-insurance-buy": "https://portal.example.test/videos/cn-insurance-buy?lang=ky",
+        "cn-insurance-treatment": "https://portal.example.test/videos/cn-insurance-treatment?lang=ky"
+      },
+      "kind": "country",
+      "file": "cn",
+      "datesHidden": false,
+      "steps": 8,
+      "items": 58,
+      "sha256": "b8a0de044d979090a1b02484fa4c7f5b38d6d141a06bfcd76c17a853e9b2a8b8"
     }
   ]
 }

@@ -41,7 +41,8 @@ async function pageHtml({ fx, leads, scenarios, prepare, extraParams = {} }) {
   stub("@/lib/platform-guards", { requireV3PageActor: async () => state.who, requirePlatformStaffActor: async () => state.who });
   stub("@/lib/v3/profile-source", {
     readProfileTarget: async () => state.closed ? null : ({ profile: state.item.profile, details: state.item.draft, sales: state.item.sales,
-      notes: { subject: { leadId: null, studentCaseId: cases.CASE_ID }, page: { rows: [], nextCursor: null } } }),
+      notes: { subject: { leadId: null, studentCaseId: cases.CASE_ID }, page: state.item.historyRead?.notes ?? { rows: [], nextCursor: null } },
+      ...(state.item.historyRead?.activity ? { activity: state.item.historyRead.activity } : {}) }),
     readV3ProfileCaseDirectory: async () => null,
   }, true);
   stub("@/lib/v3/case-work-source", { readCaseWork: async () => state.item.work });

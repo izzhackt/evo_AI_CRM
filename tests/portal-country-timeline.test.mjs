@@ -15,10 +15,13 @@ import {
   parseCountryTimelineFile,
   selectCountryTimeline,
   TIMELINE_BOARD_STEPS,
+  TIMELINE_MUST_HAVE_LABEL,
   timelineStepProgress,
   todayForTimeline,
 } from "../src/lib/portal/country-timeline.ts";
 import { COUNTRY_CHOICE_VALUES, parseStudentCountryChoice } from "../src/lib/portal/country-choice.ts";
+import { timelineVideoHref, timelineVideoHrefs } from "../src/lib/portal/timeline-video-routes.ts";
+import { publishedTimelineVideoKeys } from "../src/lib/timeline-video-player.ts";
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../src/lib/study-countries.ts";
 
 // «Путь поступления» на «Главной» (S4, план §8; контракт
@@ -35,8 +38,8 @@ const views = () => CHOICES.flatMap((choice) => ["ru", "ky"].flatMap((locale) =>
 const viewStrings = (view) => [
   view.countryName ?? "", view.intake.label, view.intake.note ?? "", ...view.disclaimers,
   ...view.steps.flatMap((step) => [step.title, step.summary, step.timing ?? "", step.note ?? "", step.doneWhen,
-    ...step.items.flatMap((item) => [item.whoLabel, item.text, item.note ?? "", item.appliesTo ?? ""]),
-    ...step.links.map((link) => link.label)]),
+    ...step.items.flatMap((item) => [item.whoLabel, item.text, item.note ?? "", item.appliesTo ?? "", item.mustHaveLabel ?? "",
+      ...item.links.map((link) => link.label)])]),
 ].filter(Boolean);
 /** Every {ru, ky} object of a file outside the source registry, with its path. */
 function l10nObjects(value, path = "$") {
@@ -77,10 +80,13 @@ test("the content folder holds exactly the seven files and every file passes the
 test("the strict parser refuses drifted content", () => {
   const cn = raw("cn");
   const broken = (mutate) => { const copy = structuredClone(cn); mutate(copy); return () => parseCountryTimelineFile(copy, "cn"); };
+  const video = (c) => c.steps.flatMap((step) => step.checklist).flatMap((item) => item.links ?? []).find((link) => "video" in link);
   const cases = [
     [(c) => { c.extra = 1; }, /unknown key extra/],
     [(c) => { c.steps[0].optional = "yes"; }, /steps\[0\]\.optional.*not a boolean/],
     [(c) => { c.steps[0].optional = 1; }, /not a boolean/],
+    [(c) => { c.steps[0].checklist[0].mustHave = false; }, /checklist\[0\]\.mustHave.*only true/],
+    [(c) => { c.steps[0].checklist[0].mustHave = "yes"; }, /mustHave.*only true/],
     [(c) => { delete c.steps[0].title.ky; }, /missing ky/],
     [(c) => { c.steps[0].summary.ru = "Сроки \u2014 ориентир"; }, /em or en dash/],
     [(c) => { c.steps[0].checklist[0].text.ru = "Мы гарантируем зачисление."; }, /forbidden promise/],
@@ -107,7 +113,17 @@ test("the strict parser refuses drifted content", () => {
     [(c) => { c.steps[0].checklist[0].review = ["D01"]; }, /unknown key review/],
     [(c) => { c.disclaimers.decisions.ru = "Решение о зачислении принимают вузы."; }, /required disclaimer/],
     [(c) => { delete c.disclaimers.documents; }, /missing documents/],
-    [(c) => { c.steps[1].links[0].url = "http://csca.cn"; }, /https/],
+    [(c) => { c.steps[1].checklist.find((item) => item.links).links[0].url = "http://csca.cn"; }, /https/],
+    // Ссылки только у пунктов (03.12.2026): ссылка у шага — ошибка схемы.
+    [(c) => { c.steps[1].links = [{ id: "x", label: { ru: "a", ky: "b" }, url: "https://example.org" }]; }, /links/],
+    // Один id ссылки на весь файл.
+    [(c) => { c.steps[6].checklist.find((item) => item.links).links[0].id = "csca"; }, /link id/],
+    // Видео пути (390): у ссылки ровно одно из url или video; appModule только с url; ключ по шаблону.
+    [(c) => { video(c).url = "https://example.org"; }, /exactly one of url or video/],
+    [(c) => { delete video(c).video; }, /exactly one of url or video/],
+    [(c) => { video(c).video = "Cn_Bad"; }, /not a video key/],
+    [(c) => { video(c).video = 7; }, /not a video key/],
+    [(c) => { video(c).appModule = "csca"; }, /appModule: only with url/],
     [(c) => { c.steps[0].checklist[0].text.ru = "Зарегистрируйтесь на СSCA."; }, /mixed script word/],
     [(c) => { c.name.ru = "Китай континентальный"; }, /study-countries/],
     [(c) => { c.country = "MY"; }, /not CN/],
@@ -264,6 +280,20 @@ test("no promise, internal detail, dash or CSCA session date reaches a student",
   }
 });
 
+test("a must-have item shows «Обязательно» in the page language, other items no label (owner, 03.12.2026)", () => {
+  const flagged = new Set(raw("cn").steps.flatMap((step) => step.checklist.filter((item) => item.mustHave === true).map((item) => item.id)));
+  assert.ok(flagged.size > 0, "cn.json marks its must-have items");
+  for (const locale of ["ru", "ky"]) {
+    const items = selectCountryTimeline("CN", { locale, today: BEFORE }).steps.flatMap((step) => step.items);
+    const labelled = items.filter((item) => item.mustHaveLabel !== null);
+    assert.deepEqual(new Set(labelled.map((item) => item.id)), new Set(items.filter((item) => flagged.has(item.id)).map((item) => item.id)));
+    for (const item of labelled) assert.equal(item.mustHaveLabel, TIMELINE_MUST_HAVE_LABEL[locale]);
+  }
+  for (const { view, locale } of views()) {
+    for (const item of view.steps.flatMap((step) => step.items)) assert.ok(item.mustHaveLabel === null || item.mustHaveLabel === TIMELINE_MUST_HAVE_LABEL[locale]);
+  }
+});
+
 test("verify items are never shown", () => {
   const verify = COUNTRY_TIMELINE_FILE_KEYS.flatMap((key) => COUNTRY_TIMELINES[key].steps
     .flatMap((step) => step.checklist.filter((item) => item.status === "verify").map((item) => item.id)));
@@ -335,9 +365,58 @@ test("after validUntil no absolute date is shown and the relative wording stays"
 
 test("the CSCA step links to the in-app module when it exists, otherwise to csca.cn", () => {
   const link = (modules) => selectCountryTimeline("CN", { locale: "ru", today: BEFORE, modules })
-    .steps.find((step) => step.id === "cn-2-exams").links;
+    .steps.find((step) => step.id === "cn-2-exams").items.find((item) => item.id === "cn-2-03").links;
   assert.deepEqual(link(undefined), [{ id: "csca", label: "CSCA: даты сессий и регистрация", href: "https://csca.cn", external: true }]);
   assert.deepEqual(link({ csca: "/portal/csca" }), [{ id: "csca", label: "CSCA: даты сессий и регистрация", href: "/portal/csca", external: false }]);
+});
+
+test("links sit on their own item, never at the bottom of a step (owner, 03.12.2026)", () => {
+  for (const { view } of views()) {
+    for (const step of view.steps) assert.equal("links" in step, false, step.id);
+  }
+  const cn = selectCountryTimeline("CN", { locale: "ru", today: BEFORE });
+  const owner = (id) => cn.steps.flatMap((step) => step.items).filter((item) => item.links.some((link) => link.id === id)).map((item) => item.id);
+  assert.deepEqual(owner("csca"), ["cn-2-03"]);
+  assert.deepEqual(owner("insurance"), ["cn-7-04"]);
+  const insurance = cn.steps.flatMap((step) => step.items).find((item) => item.id === "cn-7-04");
+  assert.match(insurance.text, /lxbx\.net/u);
+  assert.deepEqual(insurance.links, [{ id: "insurance", label: "Оплата медицинской страховки: lxbx.net", href: "https://www.lxbx.net/home", external: true }]);
+});
+
+test("a video link shows only when its key is published, through the one href builder (owner, 03.12.2026)", () => {
+  const items = (options) => selectCountryTimeline("CN", { today: BEFORE, ...options }).steps.flatMap((step) => step.items);
+  const videoLinks = (options) => items(options).flatMap((item) => item.links.filter((link) => link.id.endsWith("-video")).map((link) => [item.id, link]));
+  // Без карты и с пустой картой видео-ссылок нет: мёртвой кнопки нет, а ссылка lxbx.net у пункта остаётся.
+  assert.deepEqual(videoLinks({}), []);
+  assert.deepEqual(videoLinks({ videos: {} }), []);
+  assert.deepEqual(items({}).find((item) => item.id === "cn-7-04").links.map((link) => link.id), ["insurance"]);
+  // Опубликован один ключ: видна только его ссылка. Веб - внутренний адрес той же вкладки.
+  assert.deepEqual(videoLinks({ locale: "ky", videos: timelineVideoHrefs(["cn-insurance-buy"], "ky") }), [
+    ["cn-7-04", { id: "insurance-video", label: "Видео: камсыздандырууну кантип төлөө керек", href: "/videos/cn-insurance-buy?lang=ky&from=portal", external: false }],
+  ]);
+  // Приложение: адрес сайта, внешний (браузер).
+  assert.deepEqual(videoLinks({ videos: timelineVideoHrefs(["cn-insurance-buy", "cn-insurance-treatment"], "ru", "https://portal.example.test/") }), [
+    ["cn-7-04", { id: "insurance-video", label: "Видео: как оплатить страховку", href: "https://portal.example.test/videos/cn-insurance-buy?lang=ru", external: true }],
+    ["cn-8-06", { id: "treatment-video", label: "Видео: как лечиться по страховке", href: "https://portal.example.test/videos/cn-insurance-treatment?lang=ru", external: true }],
+  ]);
+  // Ключ из прототипа объекта ссылкой не становится.
+  assert.deepEqual(videoLinks({ videos: Object.create({ "cn-insurance-buy": "/x" }) }), []);
+  // Построитель: ключ не по шаблону и не http(s)-origin - null; язык только ru|ky.
+  assert.equal(timelineVideoHref("Bad_Key", "ru"), null);
+  assert.equal(timelineVideoHref("cn-insurance-buy", "en"), "/videos/cn-insurance-buy?lang=ru&from=portal");
+  assert.equal(timelineVideoHref("cn-insurance-buy", "ru", "javascript:alert(1)"), null);
+  assert.equal(timelineVideoHref("cn-insurance-buy", "ru", "https://portal.example.test/path"), null);
+  assert.deepEqual(timelineVideoHrefs(["ok-key", "Bad"], "ru"), { "ok-key": "/videos/ok-key?lang=ru&from=portal" });
+});
+
+test("only well-formed, unique published rows give a video link key", () => {
+  const row = (patch = {}) => ({ video_key: "cn-insurance-buy", title_ru: "Как оплатить", title_ky: "Кантип төлөө", source_kind: "youtube",
+    object_path: null, external_url: null, youtube_id: "dQw4w9WgXcQ", ...patch });
+  assert.deepEqual(publishedTimelineVideoKeys([row(), row({ video_key: "cn-insurance-treatment" })]), ["cn-insurance-buy", "cn-insurance-treatment"]);
+  assert.deepEqual(publishedTimelineVideoKeys([row(), row()]), []);
+  assert.deepEqual(publishedTimelineVideoKeys([row({ youtube_id: "short" }), row({ video_key: "cn-insurance-treatment" })]), ["cn-insurance-treatment"]);
+  assert.deepEqual(publishedTimelineVideoKeys(null), []);
+  assert.deepEqual(publishedTimelineVideoKeys({ video_key: "cn-insurance-buy" }), []);
 });
 
 test("the country choice answer parses strictly; the SQL list is the same product list", () => {

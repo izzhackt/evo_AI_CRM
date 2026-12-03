@@ -7,6 +7,7 @@ import {
   isAppLinksAssociationFile,
   isDocumentSampleFile,
   isPublicStudentApplicationPage,
+  isPublicTimelineVideoPage,
   isConnectedPlatformPrivateApi,
   isConnectedPlatformPage,
   isConnectedStudentAuthPage,
@@ -333,6 +334,13 @@ export async function proxy(request: NextRequest) {
   // Замер A0: с этого места запрос — рабочий, и его строка `evo_timing` нужна.
   // Проверка живости (раз в 30 с), готовности и метрики в журнал замера не идут.
   markProxied();
+  // Обучающий ролик пути (390, Р1): публичная страница без личных данных. Сессия не читается и не обновляется,
+  // перенаправлений нет; поисковикам - noindex (и в метаданных страницы).
+  if (isPublicTimelineVideoPage(path) && (request.method === "GET" || request.method === "HEAD")) {
+    const response = setResponseHeaders(nextResponse(requestHeaders), id);
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return response;
+  }
   if (isConnectedPlatformPrivateApi(path)) {
     return setResponseHeaders(nextResponse(requestHeaders), id);
   }

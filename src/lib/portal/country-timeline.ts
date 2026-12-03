@@ -71,9 +71,19 @@ export type TimelineItem = Readonly<{
   text: TimelineText;
   note?: TimelineText;
   appliesTo?: TimelineText;
+  /** Обязательное (решение владельца 03.12.2026): красная метка «Обязательно» у пункта. Только `true`; иначе ключа нет. */
+  mustHave?: true;
+  /** Ссылки у самого пункта (03.12.2026, владелец: «не снизу шага, а прямо на шаге»). */
+  links?: readonly TimelineLink[];
   sources: readonly string[];
 }>;
-export type TimelineLink = Readonly<{ id: string; label: L10n; url: string; appModule?: TimelineAppModule }>;
+/**
+ * Ссылка пункта: ровно одно из `url` (внешний адрес; `appModule` только вместе с ним) или `video` (ключ ролика из
+ * «Настройки → Видео», миграция 390). Ролик без опубликованного файла у студента не виден (`options.videos`).
+ */
+export type TimelineLink =
+  | Readonly<{ id: string; label: L10n; url: string; appModule?: TimelineAppModule; video?: never }>
+  | Readonly<{ id: string; label: L10n; video: string; url?: never; appModule?: never }>;
 export type TimelineStep = Readonly<{
   id: string;
   order: number;
@@ -84,7 +94,6 @@ export type TimelineStep = Readonly<{
   checklist: readonly TimelineItem[];
   note?: TimelineText;
   doneWhen: TimelineText;
-  links?: readonly TimelineLink[];
   /** «По желанию» (09.11.2026, владелец): шаг не входит в прогресс — никогда не «сейчас» и не «пройден». */
   optional?: boolean;
   sources: readonly string[];
@@ -333,10 +342,34 @@ export function parseCountryTimelineFile(value: unknown, key: string): CountryTi
 
   if (!Array.isArray(root.steps) || root.steps.length < 5 || root.steps.length > 8) ctx.fail("$.steps", "needs 5 to 8 steps");
   const itemIds = new Set<string>();
+  // Ссылки стоят у пункта, к которому относятся (03.12.2026); у шага своих ссылок нет.
+  const linkIds = new Set<string>();
+  const links = (raw: unknown, path: string): readonly TimelineLink[] => {
+    if (!Array.isArray(raw) || raw.length === 0) ctx.fail(`${path}.links`, "not a non-empty array");
+    return Object.freeze((raw as unknown[]).map((rawLink, n): TimelineLink => {
+      const linkPath = `${path}.links[${n}]`;
+      const link = record(ctx, rawLink, linkPath, ["id", "label"], ["url", "appModule", "video"]);
+      if (typeof link.id !== "string" || !LINK_ID.test(link.id) || linkIds.has(link.id)) ctx.fail(`${linkPath}.id`, "not a unique link id");
+      linkIds.add(link.id as string);
+      const label = l10n(ctx, link.label, `${linkPath}.label`);
+      if (("url" in link) === ("video" in link)) ctx.fail(linkPath, "needs exactly one of url or video");
+      if ("video" in link) {
+        if ("appModule" in link) ctx.fail(`${linkPath}.appModule`, "only with url");
+        // Тот же шаблон, что у ключа ролика в базе (390): `TIMELINE_VIDEO_KEY_PATTERN`.
+        if (typeof link.video !== "string" || !LINK_ID.test(link.video)) ctx.fail(`${linkPath}.video`, "not a video key");
+        return Object.freeze({ id: link.id as string, label, video: link.video as string });
+      }
+      if (typeof link.url !== "string" || !/^https:\/\/[^\s]+$/u.test(link.url)) ctx.fail(`${linkPath}.url`, "not an https url");
+      return Object.freeze({
+        id: link.id as string, label, url: link.url as string,
+        ...("appModule" in link ? { appModule: oneOf(ctx, link.appModule, `${linkPath}.appModule`, TIMELINE_APP_MODULES) } : {}),
+      });
+    }));
+  };
   const steps = (root.steps as unknown[]).map((raw, index): TimelineStep => {
     const path = `$.steps[${index}]`;
     const row = record(ctx, raw, path, ["id", "order", "stageKeys", "title", "summary", "timing", "checklist", "doneWhen", "sources"],
-      ["note", "links", "optional"]);
+      ["note", "optional"]);
     const order = index + 1;
     if ("optional" in row && typeof row.optional !== "boolean") ctx.fail(`${path}.optional`, "not a boolean");
     if (row.order !== order) ctx.fail(`${path}.order`, `not ${order}`);
@@ -360,7 +393,8 @@ export function parseCountryTimelineFile(value: unknown, key: string): CountryTi
     if (!Array.isArray(row.checklist) || row.checklist.length === 0) ctx.fail(`${path}.checklist`, "needs at least one item");
     const checklist = Object.freeze((row.checklist as unknown[]).map((rawItem, n): TimelineItem => {
       const itemPath = `${path}.checklist[${n}]`;
-      const item = record(ctx, rawItem, itemPath, ["id", "who", "status", "text", "sources"], ["note", "appliesTo"]);
+      const item = record(ctx, rawItem, itemPath, ["id", "who", "status", "text", "sources"], ["note", "appliesTo", "mustHave", "links"]);
+      if ("mustHave" in item && item.mustHave !== true) ctx.fail(`${itemPath}.mustHave`, "only true; omit the key otherwise");
       if (typeof item.id !== "string" || !new RegExp(`^${key}-${order}-\\d{2}$`, "u").test(item.id) || itemIds.has(item.id)) {
         ctx.fail(`${itemPath}.id`, "not a unique <file>-<order>-<NN>");
       }
@@ -372,27 +406,14 @@ export function parseCountryTimelineFile(value: unknown, key: string): CountryTi
         text: text(ctx, item.text, `${itemPath}.text`, true),
         ...("note" in item ? { note: text(ctx, item.note, `${itemPath}.note`, true) } : {}),
         ...("appliesTo" in item ? { appliesTo: text(ctx, item.appliesTo, `${itemPath}.appliesTo`, false) } : {}),
+        ...(item.mustHave === true ? { mustHave: true as const } : {}),
+        ...("links" in item ? { links: links(item.links, itemPath) } : {}),
         sources: sourceRefs(ctx, item.sources, `${itemPath}.sources`, knownSources, usedSources),
       });
     }));
     // Шаг никогда не остаётся пустым: ни из-за `verify`, ни после validUntil.
     if (!checklist.some((item) => item.status === "confirmed" && item.text.undated !== null)) {
       ctx.fail(`${path}.checklist`, "needs a confirmed item that stays after validUntil");
-    }
-    let links: readonly TimelineLink[] | undefined;
-    if ("links" in row) {
-      if (!Array.isArray(row.links) || row.links.length === 0) ctx.fail(`${path}.links`, "not a non-empty array");
-      links = Object.freeze((row.links as unknown[]).map((rawLink, n): TimelineLink => {
-        const linkPath = `${path}.links[${n}]`;
-        const link = record(ctx, rawLink, linkPath, ["id", "label", "url"], ["appModule"]);
-        if (typeof link.id !== "string" || !LINK_ID.test(link.id)) ctx.fail(`${linkPath}.id`, "not a link id");
-        if (typeof link.url !== "string" || !/^https:\/\/[^\s]+$/u.test(link.url)) ctx.fail(`${linkPath}.url`, "not an https url");
-        return Object.freeze({
-          id: link.id as string, label: l10n(ctx, link.label, `${linkPath}.label`), url: link.url as string,
-          ...("appModule" in link ? { appModule: oneOf(ctx, link.appModule, `${linkPath}.appModule`, TIMELINE_APP_MODULES) } : {}),
-        });
-      }));
-      if (new Set(links.map((link) => link.id)).size !== links.length) ctx.fail(`${path}.links`, "duplicate link id");
     }
     return Object.freeze({
       id: row.id as string, order, stageKeys,
@@ -401,7 +422,6 @@ export function parseCountryTimelineFile(value: unknown, key: string): CountryTi
       timing, checklist,
       ...("note" in row ? { note: text(ctx, row.note, `${path}.note`, true) } : {}),
       doneWhen: text(ctx, row.doneWhen, `${path}.doneWhen`, false),
-      ...(links ? { links } : {}),
       ...(row.optional === true ? { optional: true } : {}),
       sources: sourceRefs(ctx, row.sources, `${path}.sources`, knownSources, usedSources),
     });
@@ -489,6 +509,12 @@ export const TIMELINE_WHO_LABELS: Readonly<Record<TimelineWho, L10n>> = Object.f
   embassy: { ru: "Посольство", ky: "Элчилик" },
 });
 
+/**
+ * Подпись метки «Обязательно» у пункта пути (решение владельца 03.12.2026: обязательные вещи и дела видны сразу, красным). Одна
+ * на все страны и обе платформы: пункт помечается в файле контента (`mustHave: true`), отрисовка берёт подпись отсюда.
+ */
+export const TIMELINE_MUST_HAVE_LABEL: L10n = Object.freeze({ ru: "Обязательно", ky: "Милдеттүү" });
+
 export type TimelineChoice = string;
 
 /** True для шести кодов стран и `UNDECIDED`. */
@@ -503,6 +529,10 @@ export type TimelineViewItem = Readonly<{
   text: string;
   note: string | null;
   appliesTo: string | null;
+  /** «Обязательно» на языке страницы у обязательного пункта, иначе `null`: отрисовка ставит красную метку со словом. */
+  mustHaveLabel: string | null;
+  /** Ссылки пункта (03.12.2026): рисуются у самого пункта, под его текстом. */
+  links: readonly TimelineViewLink[];
 }>;
 export type TimelineViewLink = Readonly<{ id: string; label: string; href: string; external: boolean }>;
 export type TimelineViewStep = Readonly<{
@@ -517,7 +547,6 @@ export type TimelineViewStep = Readonly<{
   /** Шаг «по желанию»: вне прогресса (`timelineStepProgress` → `optional`). */
   optional: boolean;
   items: readonly TimelineViewItem[];
-  links: readonly TimelineViewLink[];
 }>;
 export type CountryTimelineView = Readonly<{
   /** Выбор студента: код страны или `UNDECIDED`. */
@@ -545,6 +574,11 @@ export type SelectCountryTimelineOptions = Readonly<{
   today: string;
   /** Внутренние маршруты модулей приложения, например { csca: "/portal/csca" }; нет ключа: внешний адрес. */
   modules?: Readonly<Partial<Record<TimelineAppModule, string>>>;
+  /**
+   * Опубликованные ролики: ключ → адрес плеера (`timelineVideoHref`). Ссылка с `video`, ключа которой здесь нет,
+   * выпадает: мёртвой кнопки нет (контракт §3 п. 6).
+   */
+  videos?: Readonly<Record<string, string>>;
 }>;
 
 /** Сегодняшняя дата студента (Бишкек) в виде YYYY-MM-DD. */
@@ -598,11 +632,16 @@ export function selectCountryTimeline(choice: unknown, options: SelectCountryTim
         text: required(item.text),
         note: optional(item.note),
         appliesTo: item.appliesTo ? required(item.appliesTo) : null,
+        mustHaveLabel: item.mustHave === true ? TIMELINE_MUST_HAVE_LABEL[lang] : null,
+        links: (item.links ?? []).flatMap((link): TimelineViewLink[] => {
+          if (link.video !== undefined) {
+            const href = options.videos && Object.prototype.hasOwnProperty.call(options.videos, link.video) ? options.videos[link.video] : undefined;
+            return href ? [{ id: link.id, label: link.label[lang], href, external: /^https?:/u.test(href) }] : [];
+          }
+          const internal = link.appModule ? options.modules?.[link.appModule] : undefined;
+          return [{ id: link.id, label: link.label[lang], href: internal ?? link.url, external: internal === undefined }];
+        }),
       })),
-    links: (step.links ?? []).map((link) => {
-      const internal = link.appModule ? options.modules?.[link.appModule] : undefined;
-      return { id: link.id, label: link.label[lang], href: internal ?? link.url, external: internal === undefined };
-    }),
   }));
   return Object.freeze({
     choice,

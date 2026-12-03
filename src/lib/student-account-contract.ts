@@ -67,19 +67,33 @@ export type StudentCaseCabinet = Readonly<{
   /** Чем студент входит (344): логин, иначе его почта; служебная почта сюда не попадает. */
   login: string | null;
   email: string | null;
+  /**
+   * Когда студент последний раз входил в кабинет (388): ISO 8601 в UTC. `null` — база ответила «ни разу» (в том числе
+   * когда кабинета нет или студента карточка не читает: заблокирован). Поля нет — «не прочитано» (база ещё без 388 или
+   * ответ испорчен): это не «не входил», экран такого не пишет. Читать вместе с `state`.
+   */
+  lastSignInAt?: string | null;
 }>;
-export type CaseCabinetView = "form" | "open" | StudentCaseAccountRefusal;
+
+const POSTGRES_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/u;
 
 /**
- * Что показать Admin в «Доступ к порталу» (343): форму, «Кабинет открыт» или причину, по которой кабинет здесь не
- * открыть. null — ничего: состояние не прочитано, студент привязан приглашением и ждёт анкету, или дело закрыто (об этом
- * уже говорит блок приглашения).
+ * Момент входа из ответа базы (388). `null` от базы — «ни разу не входил». Время с часовым поясом в том виде, как его
+ * отдаёт Postgres (`2026-12-01T10:22:33.123456+00:00`), приводится к ISO 8601 в UTC. Всё остальное — не строка, время без
+ * пояса, несуществующая дата (30 февраля) — `undefined`, «не прочитано»: сотрудник не увидит ни выдуманной даты, ни ложного
+ * «не входил».
  */
-export function caseCabinetView(cabinet: StudentCaseCabinet | null | undefined, caseState: string): CaseCabinetView | null {
-  if (!cabinet || cabinet.state === "bound") return null;
-  if (cabinet.state === "open") return "open";
-  if (caseState === "closed") return null;
-  return cabinet.refusal ?? "form";
+export function studentSignInInstant(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const parts = POSTGRES_INSTANT.exec(value);
+  if (parts === null) return undefined;
+  const [year, month, day, hour, minute, second] = parts.slice(1, 7).map(Number);
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day
+    || hour > 23 || minute > 59 || second > 59) return undefined;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 }
 
 const NAME_MAX = 60;

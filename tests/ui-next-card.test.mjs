@@ -29,8 +29,8 @@ function summaryFacts(html) {
   return [...block.matchAll(/<dt /gu)].length;
 }
 
-test("сценарии собираются: одиннадцать дел, семь лидов и три исхода «Интересует»", () => {
-  assert.equal(CASES.length, 11);
+test("сценарии собираются: двадцать одно дело (одиннадцать прежних и десять состояний кабинета), семь лидов и три исхода «Интересует»", () => {
+  assert.equal(CASES.length, 21);
   assert.equal(LEADS.length, 7);
   assert.equal([...pages.keys()].filter((name) => name.startsWith("widget-interest-")).length, 3);
 });
@@ -46,7 +46,8 @@ test("каждая карточка — рамка нового вида, сво
     assert.doesNotMatch(html, /data-testid="v3-profile-tabs"/u, `${name}: прежнего ряда вкладок нет`);
     // Ряд принимает фокус сам (на него возвращается фокус после ответа на передачу), рамка вкладки внутри (`data-tab-strip`).
     assert.match(html, /<nav aria-label="Разделы профиля" tabindex="0" data-tab-strip=""/u, `${name}: ряд вкладок принимает фокус`);
-    assert.ok([...html.matchAll(/data-slot="card"/gu)].length >= 4, `${name}: страница — набор карточек`);
+    // У лида: сводка, задачи, сведения, лента, ...; у дела ленты на «Обзоре» нет (03.12.2026) — сводка, задачи, сведения.
+    assert.ok([...html.matchAll(/data-slot="card"/gu)].length >= (name.startsWith("case-") ? 3 : 4), `${name}: страница — набор карточек`);
     assert.doesNotMatch(html, /<aside/u, `${name}: «Сведения» — карточка, а не боковая колонка прежнего вида`);
   }
 });
@@ -79,18 +80,17 @@ test("сводка: у лида не больше четырёх данных, �
   assert.match(page("lead-potential"), /href="mailto:lead@example\.invalid"/u);
 });
 
-test("лента: пять последних строк на странице, остальное — панелью «Ещё N»; короткая лента без панели", () => {
+test("лента лида: пять последних строк на странице, остальное — панелью «Ещё N»; короткая лента без панели; у дела ленты на «Обзоре» нет", () => {
   const admin = page("case-admin");
-  const list = admin.slice(admin.indexOf('data-testid="v3-case-feed-items"'));
-  assert.equal([...list.slice(0, list.indexOf("</ol>")).matchAll(/<li /gu)].length, 5);
-  assert.match(admin, /<button[^>]*data-testid="v3-feed-overflow"[^>]*>Ещё 14<\/button>/u);
-  assert.match(admin, /aria-label="Ещё 14 в ленте"/u);
+  for (const name of CASES) {
+    assert.doesNotMatch(page(name), /v3-feed-overflow|data-testid="v3-case-feed|id="case-feed/u, `${name}: в деле нет ленты`);
+    assert.doesNotMatch(text(page(name)), /Лента/u, `${name}: нет заголовка «Лента»`);
+  }
   const many = page("lead-many");
   assert.match(many, /data-testid="v3-feed-overflow"[^>]*>Ещё 2<\/button>/u);
   assert.equal([...many.slice(many.indexOf('data-testid="v3-lead-feed-items"'), many.indexOf("</ol>", many.indexOf('data-testid="v3-lead-feed-items"'))).matchAll(/<li /gu)].length, 5);
   assert.doesNotMatch(page("lead-early"), /v3-feed-overflow/u);
-  assert.doesNotMatch(page("case-fresh"), /v3-feed-overflow/u);
-  // Строки панели — те же `FeedRow`, что в прежней ленте; сама панель закрыта, её строк в разметке нет.
+  assert.doesNotMatch(page("lead-many"), /v3-feed-overflow-items/u, "сама панель закрыта, её строк в разметке нет");
   assert.doesNotMatch(admin, /v3-feed-overflow-items/u);
 });
 
@@ -99,9 +99,8 @@ test("предупреждения об ошибках и рисках оста�
   assert.match(text(page("case-needs-curator")), /Назначить куратора/u);
   const unread = page("case-unread");
   assert.match(unread, /<p role="alert" class="t-body-compact text-danger">Не удалось загрузить задачи\. Обновите страницу, чтобы повторить\.<\/p>/u);
-  assert.match(unread, /data-testid="v3-case-feed-unread">События журнала дела сейчас не прочитаны/u);
+  assert.doesNotMatch(text(unread), /События журнала дела сейчас не прочитаны/u, "журнал читает вкладка «История», не «Обзор»");
   assert.match(text(page("case-assign-only")), /Нет доступа к задачам этого дела\./u);
-  assert.match(text(page("case-assign-only")), /Нет доступа к журналу этого дела\./u);
   assert.match(text(page("case-closed-outcome")), /Вернуть в работу/u);
   const calls = page("lead-early-calls-unavailable");
   assert.match(calls, /role="status"[^>]*data-testid="v3-calls-unavailable"/u);
@@ -128,7 +127,12 @@ test("действия карточки те же, что у прежнего в
 
 test("якоря и цели фокуса прежнего вида на месте: на них ссылаются события ленты и панели ответа", () => {
   const admin = page("case-admin");
-  for (const id of ["case-header", "case-facts", "case-tasks", "case-feed", "portal-access", "sales-data"]) assert.match(admin, new RegExp(`id="${id}"`, "u"), id);
+  assert.doesNotMatch(admin, /id="case-feed"/u, "ленты на «Обзоре» дела нет");
+  for (const id of ["case-header", "case-facts", "case-tasks"]) assert.match(admin, new RegExp(`id="${id}"`, "u"), id);
+  assert.doesNotMatch(admin, /id="sales-data"|id="sale-conditions"|Данные продажи/u, "«Данных продажи» на «Обзоре» дела нет (03.12.2026)");
+  // Кабинет студента (03.12.2026) — своя карточка с якорем, на который ведёт значок шапки; группы «portal-access» больше нет.
+  assert.match(page("case-cabinet-never"), /id="case-cabinet"/u);
+  assert.doesNotMatch(admin, /id="portal-access"/u);
   // Фокус после ответа на передачу и после «Повторить» у звонков.
   assert.match(admin, /<h2[^>]*id="case-tasks-title"[^>]*tabindex="-1"/u);
   const lead = page("lead-early-calls-unavailable");
@@ -162,7 +166,7 @@ test("«Новый вид» страницы единственный (#1327), �
   // Части прежнего вида строятся одним и тем же вызовом, признак в них не передаётся.
   assert.match(source, /caseWorkParts\(\{\s*actor,/u);
   assert.doesNotMatch(source, /nextUi[^;\n]*caseWorkParts|caseWorkParts\([^)]*nextUi/u);
-  assert.match(source, /const nextParts = caseParts\?\.next \? caseNextParts\(caseParts\.next, caseParts\.actions, tab\) : leadParts \? leadNextParts\(leadParts\.next\) : null;/u);
+  assert.match(source, /const caseNext = caseParts\?\.next \? caseNextParts\(caseParts\.next, caseParts\.actions, tab\) : null;\n\s+const nextParts = caseNext \?\? \(leadParts \? leadNextParts\(leadParts\.next\) : null\);/u);
   assert.match(source, /nextUi=\{nextParts !== null\}/u);
   // «Новый вид» рисует рамку и у закрытого лида и «не найден» (поток «card-tabs»).
   assert.match(source, /const nextCard = nextParts !== null \|\| closedLead !== null \|\| invalidIdentityShape \|\| missing;/u);

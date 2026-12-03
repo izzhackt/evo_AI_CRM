@@ -1,11 +1,8 @@
-import type { ReactNode } from "react";
-
 import { KeyFacts, type KeyFact } from "@/components/kit/KeyFacts";
-import { Card, CardContent } from "@/components/ui/card";
 
 import { CaseCabinetCard } from "../CaseCabinetCard";
 import { CaseTaskList } from "../CaseTaskList";
-import { Groups, caseFactValues, type CaseOverviewInput } from "../CaseOverview";
+import { caseFactValues, type CaseOverviewInput } from "../CaseOverview";
 import { CASE_FACTS_ID } from "../case-work-view";
 import { ApplicationsValue } from "./CaseApplications";
 import { CaseHandoff } from "./CaseHandoff";
@@ -65,21 +62,7 @@ function FactsCard({ input, values }: Props) {
 }
 
 /**
- * «Данные продажи»: прежняя группа правки, свёрнутая (адрес с якорем раскрывает её). Кабинет студента с ней больше не
- * делит карточку (раньше «Продажа и портал»). Одна свёрнутая строка «Данные продажи» и есть карточка: своего заголовка
- * у карточки нет, иначе слово стояло бы дважды.
- */
-function SalesCard({ input }: Readonly<{ input: CaseOverviewInput }>): ReactNode {
-  if (!input.salesData) return null;
-  return (
-    <Card id="case-groups" data-testid="v3-case-groups-card" className="@container scroll-mt-4 py-1">
-      <CardContent><Groups input={input} bare /></CardContent>
-    </Card>
-  );
-}
-
-/**
- * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи», «Данные продажи»; справа карточка «Кабинет студента»
+ * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи»; справа карточка «Кабинет студента»
  * (03.12.2026) и «Сведения». До этого: задачи, кабинет, сведения, продажа. Заметки и события дела - во вкладке «История»
  * (решение владельца 03.12.2026: «Ленты» на «Обзоре» нет).
  */
@@ -93,9 +76,6 @@ export function CaseNextOverview({ input, values }: Props) {
       <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
         {input.cabinet ? <CaseCabinetCard view={input.cabinet.view} action={input.cabinet.action} /> : null}
         <FactsCard input={input} values={values} />
-      </div>
-      <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-1 xl:row-start-2">
-        <SalesCard input={input} />
       </div>
     </div>
   );

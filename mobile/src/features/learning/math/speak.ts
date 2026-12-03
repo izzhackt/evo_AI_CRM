@@ -1,5 +1,5 @@
-// Голосовая метка формулы для VoiceOver / TalkBack: порт CSCATeX.spoken (iPhone 1.1,
-// ios/EVOAdmissions/Services/CSCA/CSCATeX.swift). Простые правила над подмножеством TeX
+// Голосовая метка формулы для VoiceOver / TalkBack: порт CSCATeX.spoken (iPhone 1.1;
+// SwiftUI-клиент `ios/` удалён 03.12.2026, код в истории репозитория). Простые правила над подмножеством TeX
 // контракта §14; результат без обратных слэшей. Английские слова: формулы экзамена
 // на английском (метку помечает языком вызывающий экран).
 import { splitMathText } from "@web/lib/portal/csca";

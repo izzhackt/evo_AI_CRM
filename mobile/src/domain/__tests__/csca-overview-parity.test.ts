@@ -3,7 +3,7 @@
 // Приложение берёт разбор из веба как есть, поэтому тест пересчитывает отпечатки,
 // решения по 81 правке файлов и правило «открыт или свёрнут» и сверяет с файлом.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -33,7 +33,6 @@ type Fixture = {
 };
 
 const FIXTURE_PATH = path.join(__dirname, "fixtures", "csca-overview-parity.json");
-const IOS_FIXTURE_PATH = path.join(__dirname, "../../../../ios/EVOAdmissionsTests/Fixtures/csca-overview-parity.json");
 const CONTENT = (name: string) => path.join(__dirname, "../../../../src/content/csca", name);
 const fixture = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Fixture;
 
@@ -152,11 +151,6 @@ function decision(vector: Vector): string {
 }
 
 describe("файл сверки обзора CSCA", () => {
-  it("копия в приложении совпадает с файлом iPhone, пока ios/ в репозитории", () => {
-    if (!existsSync(IOS_FIXTURE_PATH)) return;
-    expect(readFileSync(FIXTURE_PATH, "utf8")).toBe(readFileSync(IOS_FIXTURE_PATH, "utf8"));
-  });
-
   it("сырые файлы: те же байты", () => {
     for (const [name, entry] of Object.entries(fixture.files)) expect(sha256(readFileSync(CONTENT(name)))).toBe(entry.sha256);
   });

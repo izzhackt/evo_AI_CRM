@@ -3,7 +3,7 @@
 Версия схемы: 1. Дата: 16.10.2026. План: `docs/archive/plans/2026-10-16-student-app-v2-plan.md` §8.
 Контракт выбора и RPC для веба и iPhone: `docs/portal/country-timeline-contract.md`.
 
-Семь файлов: `cn.json`, `my.json`, `ae.json`, `tr.json`, `it.json`, `cz.json` (страны продукта) и `undecided.json` (общий маршрут). Веб читает их через `src/lib/portal/country-timeline.ts`, iPhone берёт те же файлы ресурсами bundle (`ios/project.yml`). Строгий парсер проверяет каждый файл при импорте; неверный файл ломает сборку и тесты (`tests/portal-country-timeline.test.mjs`).
+Семь файлов: `cn.json`, `my.json`, `ae.json`, `tr.json`, `it.json`, `cz.json` (страны продукта) и `undecided.json` (общий маршрут). Веб читает их через `src/lib/portal/country-timeline.ts`, приложение (`mobile/`) берёт те же файлы. Строгий парсер проверяет каждый файл при импорте; неверный файл ломает сборку и тесты (`tests/portal-country-timeline.test.mjs`).
 
 Это первая продуктовая версия схемы. От черновика контента 16.10 (`output/student-app-v2/content/timeline/SCHEMA.md` канонического checkout, вне Git) она отличается так: одна оговорка `disclaimer` стала тремя `disclaimers`; у пункта появился `status` (`confirmed` или `verify`), а внутренняя пометка `review` убрана; у файла появились `contentVersion` и `validUntil`; у текстов с годом есть вариант `undated`; у шага может быть `links`; внутренние источники без пути к документу; общий маршрут без сроков (`intake.model = none`, `timing = null`).
 

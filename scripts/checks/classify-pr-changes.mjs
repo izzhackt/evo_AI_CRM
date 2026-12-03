@@ -47,7 +47,8 @@ const DOCUMENT_ASSET_PATHS = new Set([
 // Only removal of what is left under these roots is accepted; adding or editing
 // anything there stays unknown and receives the strongest gates. The shared edge
 // proxy config moved to deploy/edge/, which the "deploy/" prefix already covers.
-const RETIRED_ROOT_PREFIXES = ["agent-lead2-inbox/", "evo-lead-agent/", "presentations/", "specs/"];
+// The SwiftUI client ios/ was retired on 2026-12-03 (replaced by the Expo app in mobile/, ADR 0038).
+const RETIRED_ROOT_PREFIXES = ["agent-lead2-inbox/", "evo-lead-agent/", "ios/", "presentations/", "specs/"];
 // Root Playwright configs moved to config/playwright/ on 2026-11-02; only their removal is accepted.
 const RETIRED_ROOT_PATTERN = /^playwright\..+\.config\.ts$/u;
 // Single retired files outside known prefixes; only their removal is accepted.
@@ -83,10 +84,6 @@ const KNOWN_CODE_PREFIXES = [
   "deploy/",
   "docs/schemas/",
   "e2e/",
-  // Native iPhone client source (ADR 0030). Node lint/build do not compile
-  // Swift; its real verification is the local xcodebuild run recorded in the
-  // PR, so ios/ counts as known code without requiring the production build.
-  "ios/",
   "public/",
   "scripts/",
   "src/",

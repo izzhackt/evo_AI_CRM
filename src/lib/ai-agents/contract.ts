@@ -9,6 +9,7 @@
  * Импорты внутри src/lib — относительные с `.ts`: тесты идут через
  * `node --experimental-strip-types` и не знают алиаса `@/`.
  */
+import { STAFF_DIRECTIONS, type StaffDirection } from "../study-countries.ts";
 
 /* ------------------------------------------------------------------ каталог */
 
@@ -32,8 +33,9 @@ export const AI_AGENT_GROUP_LABELS: Readonly<Record<AiAgentGroup, string>> = {
   curators: "Кураторы",
 };
 
-export const AI_AGENT_DIRECTIONS = ["CN", "MY", "EUROPE", "AE", "TR"] as const;
-export type AiAgentDirection = (typeof AI_AGENT_DIRECTIONS)[number];
+/** Пять направлений сотрудников — из `study-countries.json` (тот же порядок, что был здесь списком). */
+export const AI_AGENT_DIRECTIONS: readonly StaffDirection[] = STAFF_DIRECTIONS;
+export type AiAgentDirection = StaffDirection;
 
 export type AiAgentCatalogEntry = Readonly<{
   key: AiAgentKey;
@@ -318,6 +320,10 @@ export const AI_AGENT_RUNTIME_RPC = {
   /** Миграция 318: аренда «найти или создать среду», одна среда на организацию. */
   environmentClaim: "ai_agent_runtime_environment_claim_v1",
   environmentRelease: "ai_agent_runtime_environment_release_v1",
+  /** Миграция 387: состояния синхронизации всех агентов, замок синхронизации и пауза повторов автосинхронизации. */
+  syncStates: "ai_agent_runtime_sync_states_v1",
+  syncClaim: "ai_agent_runtime_sync_claim_v1",
+  syncRelease: "ai_agent_runtime_sync_release_v1",
 } as const;
 
 /** MCP-сервер (только service_role). Входы и ответы инструментов — snake_case. */
@@ -404,7 +410,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     inputSchema: objectArg({
       stage: textArg("Pipeline stage key.", 64), source: textArg("Source key, e.g. website or whatsapp.", 64),
       owner_id: uuidArg("Responsible staff id (membership)."), state: enumArg(["open", "won", "lost", "all"], "Lead state.", "open"),
-      direction: enumArg(["CN", "MY", "EUROPE", "AE", "TR"], "Direction of interest."),
+      direction: enumArg(AI_AGENT_DIRECTIONS, "Direction of interest."),
       created_from: dateArg("Created on/after"), created_to: dateArg("Created on/before"), limit: LIMIT, cursor: CURSOR,
     }),
   },
@@ -417,7 +423,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     name: "list_student_cases", title: "Дела студентов", kind: "read", audit: "none", rpc: toolRpc("list_student_cases"),
     description: "List student cases (admissions) by direction, country, stage, curator. Список дел студентов по направлению, стране, этапу, куратору.",
     inputSchema: objectArg({
-      direction: enumArg(["CN", "MY", "EUROPE", "AE", "TR"], "Staff direction."), country: textArg("Target country (as stored).", 80),
+      direction: enumArg(AI_AGENT_DIRECTIONS, "Staff direction."), country: textArg("Target country (as stored).", 80),
       stage: textArg("operational_stage or pipeline_stage key.", 64), curator_id: uuidArg("Curator staff id (membership)."),
       state: enumArg(["pending", "active", "closed", "all"], "Case state.", "active"), limit: LIMIT, cursor: CURSOR,
     }),
@@ -473,7 +479,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     description: "Lead funnel for a period: created, by stage, by source, conversion to cases, stale leads. Воронка продаж за период.",
     inputSchema: objectArg({
       from: dateArg("Period start"), to: dateArg("Period end"), source: textArg("Source key.", 64),
-      direction: enumArg(["CN", "MY", "EUROPE", "AE", "TR"], "Direction."),
+      direction: enumArg(AI_AGENT_DIRECTIONS, "Direction."),
     }, ["from", "to"]),
   },
   {
@@ -519,7 +525,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   {
     name: "list_staff", title: "Сотрудники", kind: "read", audit: "none", rpc: toolRpc("list_staff"),
     description: "Staff directory with ids for assigning tasks. Сотрудники и их id для постановки задач.",
-    inputSchema: objectArg({ role: textArg("Role label fragment.", 60), direction: enumArg(["CN", "MY", "EUROPE", "AE", "TR"], "Direction.") }),
+    inputSchema: objectArg({ role: textArg("Role label fragment.", 60), direction: enumArg(AI_AGENT_DIRECTIONS, "Direction.") }),
   },
   {
     name: "get_my_settings", title: "Мои настройки", kind: "read", audit: "none", rpc: toolRpc("get_my_settings"),
@@ -572,7 +578,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     name: "notify_staff", title: "Уведомить сотрудников", kind: "write", audit: "write", rpc: toolRpc("notify_staff"),
     description: "Alert staff: creates a high-priority task for one person, a role or a direction (max 10 people; dedupe_key limits repeats to once a day). Срочно уведомить сотрудников задачей.",
     inputSchema: objectArg({
-      staff_id: uuidArg("Staff id (membership)."), role: textArg("Role label fragment.", 60), direction: enumArg(["CN", "MY", "EUROPE", "AE", "TR"], "Direction."),
+      staff_id: uuidArg("Staff id (membership)."), role: textArg("Role label fragment.", 60), direction: enumArg(AI_AGENT_DIRECTIONS, "Direction."),
       title: textArg("Short title.", 200), body: textArg("Details.", 3000), dedupe_key: textArg("Repeat limiter key (24 h).", 120),
     }, ["title", "body"]),
   },

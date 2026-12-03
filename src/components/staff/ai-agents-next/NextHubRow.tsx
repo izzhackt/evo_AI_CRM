@@ -54,6 +54,16 @@ export function NextHubRow({ row, divider }: Readonly<{ row: HubRow; divider: bo
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-2">
           <Link href={row.href} data-queue-open="" className="truncate t-section text-fg after:absolute after:inset-0">{row.title}</Link>
+          {row.unsynced ? (
+            <span className="shrink-0" data-testid={`v3-aia-unsynced-${row.key}`}>
+              <StatusChip
+                label="Не синхронизирован"
+                tone={row.unsynced.reason ? "danger" : "warn"}
+                title={row.unsynced.reason ?? "Изменения ещё не отправлены в Claude"}
+              />
+              <span className="sr-only">: {row.unsynced.reason ?? "изменения ещё не отправлены в Claude"}</span>
+            </span>
+          ) : null}
           {row.auto ? (
             <span className="shrink-0" data-testid={`v3-aia-auto-${row.key}`}>
               <StatusChip label="Авто" tone="warn" title="Агент сам пишет клиентам без одобрения" />

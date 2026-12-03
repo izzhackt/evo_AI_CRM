@@ -1,6 +1,0 @@
-{
-  "schemaVersion": 1,
-  "owner": "EVO platform maintainers",
-  "reason": "No development-only exception is currently claimed. The previous brace-expansion entry (GHSA-mh99-v99m-4gvg) was retired once the ESLint graph moved to a patched release; npm audit reports zero vulnerabilities for both production and development.",
-  "allowedAdvisories": []
-}

@@ -23,13 +23,13 @@ const count = (html, pattern) => [...html.matchAll(pattern)].length;
 const NEW_DIR = "src/components/staff/profile/next/tabs";
 const NEW_FILES = [...readdirSync(new URL(`../${NEW_DIR}`, import.meta.url)).map((name) => `${NEW_DIR}/${name}`),
   "src/components/staff/profile/next/MoreSheet.tsx", "src/components/staff/profile/next/MoreSheetImpl.tsx", "src/components/kit/card-classes.ts", "src/components/staff/profile/money-panels.ts"];
-const CASE_TABS = ["docs-all", "docs-empty", "docs-preview", "money-same", "money-cross", "money-empty", "route-four", "route-empty", "anketa-full", "anketa-simple", "history-long", "history-short", "history-forbidden"];
+const CASE_TABS = ["docs-all", "docs-empty", "docs-preview", "money-same", "money-cross", "money-empty", "route-four", "route-empty", "anketa-full", "anketa-simple", "history-long", "history-short", "history-forbidden", "history-removed", "history-removed-nodocs"];
 
-test("сценарии собираются: тринадцать вкладок дела, две вкладки лида и закрытый лид; каждый — в новом виде", () => {
-  for (const name of [...CASE_TABS, "lead-money-gate", "lead-anketa", "lead-closed"]) {
+test("сценарии собираются: пятнадцать вкладок дела, три вкладки лида и закрытый лид; каждый — в новом виде", () => {
+  for (const name of [...CASE_TABS, "lead-money-gate", "lead-anketa", "lead-history", "lead-closed"]) {
     assert.ok(next(name).length > 500, name);
   }
-  assert.equal(pages.size, 16);
+  assert.equal(pages.size, 19);
 });
 
 test("«Документы»: карточка «Чек-лист» (прогресс, «Документ», формат загрузки за «?») и по карточке на группу; прежний вид — прежний список", () => {
@@ -43,8 +43,8 @@ test("«Документы»: карточка «Чек-лист» (прогре
   assert.doesNotMatch(html, /Документы по состоянию/u, "фильтра по состоянию нет: один список");
   assert.match(html, /data-testid="v3-document-add-toggle"/u);
   assert.equal(count(html, /data-testid="v3-document-item"/gu), 9, "девять пунктов чек-листа, как в «9 принято»");
-  assert.match(html, /data-testid="v3-removed-document-history"/u, "история удалённых пунктов есть");
-  assert.match(html, /data-testid="document-recognition"/u, "распознавание есть");
+  assert.doesNotMatch(html, /data-testid="v3-removed-document-history"|История удалённых пунктов/u, "убранные пункты — в «Истории» дела, не здесь");
+  assert.doesNotMatch(html, /data-testid="document-recognition"/u, "истории распознавания на вкладке нет");
   // Пустое и закрытое остаются словами на виду.
   assert.match(text(next("docs-empty")), /Чек-лист пока пуст\./u);
   assert.match(text(next("docs-preview")), /В режиме этой роли документы доступны только для просмотра\./u);
@@ -158,19 +158,117 @@ test("«Анкета»: ответы анкеты данными («требую
   assert.doesNotMatch(simple, /v3-anketa-other-open/u);
 });
 
-test("«История»: десять событий на странице, остальные — «Ещё N»; нет доступа к журналу сказано словами; источник — данными", () => {
+/** Строки хронологии «Истории» дела по порядку: вид строки, слова (без «кто») и подпись «кто». */
+function historyRows(html) {
+  const list = html.slice(html.indexOf('data-testid="v3-history-list"'));
+  // Строка кончается там, где начинается следующая: внутри строки убранного пункта есть свои `<li>` версий файла.
+  const rows = list.slice(0, list.indexOf("</ol>", list.lastIndexOf('data-testid="v3-history-item"'))).split(/(?=<li [^>]*data-testid="v3-history-item")/u).slice(1);
+  return rows.map((row) => ({
+    kind: row.match(/data-kind="(\w+)"/u)[1], row,
+    words: text(row.replace(/<div [^>]*data-testid="v3-history-removed"[\s\S]*$/u, "").replace(/<p [^>]*data-testid="v3-history-by"[\s\S]*?<\/p>/u, "").replace(/<time [\s\S]*?<\/time>/u, "")),
+    by: text(row.match(/data-testid="v3-history-by"[^>]*>([\s\S]*?)<\/p>/u)?.[1] ?? ""),
+    at: row.match(/<time dateTime="([^"]+)"/u)?.[1] ?? null,
+  }));
+}
+
+test("«История» дела: одна хронология — заметки, события журнала и последнее сообщение в одном списке, новое сверху", () => {
   const html = next("history-long");
+  assert.equal(count(html, /data-testid="v3-history-list"/gu), 1, "один список");
+  assert.doesNotMatch(html, /data-testid="v3-history-event"|v3-history-events"[^>]*>[\s\S]*Что происходило/u, "прежних строк журнала нет");
+  // Десять строк страницы видно, остальные две — в панели «Ещё 2» (её строки в разметку страницы не идут).
+  assert.match(html, /data-testid="v3-history-overflow"[^>]*>Ещё 2</u);
+  assert.match(html, /aria-label="Ещё 2 в истории"/u);
+  assert.doesNotMatch(html, /v3-history-overflow-items/u);
+  const rows = historyRows(html);
+  assert.deepEqual([...new Set(rows.map((row) => row.kind))].sort(), ["chat", "event", "note"], "переписка, журнал и заметки вместе");
+  assert.equal(rows.length, 10, "из 12 строк (переписка 1 + заметки 2 + девять событий с моментом) на странице первые 10");
+  const moments = rows.map((row) => Date.parse(row.at));
+  assert.deepEqual([...moments].sort((x, y) => y - x), moments, "новое сверху: время строк не растёт");
+  // Заметки лежат среди событий, а не отдельным блоком: между двумя заметками этого сценария есть события журнала.
+  const noteAt = rows.map((row, index) => row.kind === "note" ? index : -1).filter((index) => index >= 0);
+  assert.ok(rows.slice(noteAt[0], noteAt[1]).some((row) => row.kind === "event"), "заметки и события перемешаны по времени");
+  const note = rows.find((row) => row.kind === "note");
+  assert.equal(note.words, "Семья просит держать в курсе по стипендии.");
+  assert.equal(note.by, "Айгүл Осмонова", "у заметки — её автор");
+  // Источник справа остаётся данными профиля.
+  assert.match(text(html), /Источник Откуда сайт Появился 01\.09\.2026 Передан 30\.08 06:00/u);
+  // Журнал длиннее страницы: «Более ранние» ведёт по курсорам в адресе.
+  assert.match(html, /<nav aria-label="Страницы истории"[^>]*>[\s\S]*Более ранние[\s\S]*<\/nav>/u);
+  assert.match(html, /href="\/profile\?case=cccccccc-2222-4222-8222-000000000001&amp;tab=history&amp;activity_before_at=[^"]+&amp;activity_before_id=[^"]+"/u);
+  assert.equal(count(next("history-short"), /data-testid="v3-history-item"/gu), 6);
+  assert.doesNotMatch(next("history-short"), /Более ранние/u, "короткий журнал — без листания");
+});
+
+test("«История» дела: решение по документу — словами с названием и временем, автор — под строкой; без права на документы строки документа нет", () => {
+  const rows = historyRows(next("history-long"));
+  const document = rows.find((row) => row.words.startsWith("Загранпаспорт"));
+  assert.ok(document, "строка документа");
+  assert.equal(document.words, "Загранпаспорт — принят");
+  assert.equal(document.at, "2026-09-17T08:00:00.000Z", "время — из деталей документа, а не пустое «когда»");
+  assert.equal(document.by, "Эрмек Токтосунов");
+  assert.match(document.row, /<time dateTime="2026-09-17T08:00:00\.000Z"[^>]*>17\.09 14:00<\/time>/u);
+  // Событие документа без названия, времени и автора (читатель без права на документы) в хронологии не ставится.
+  assert.equal(rows.filter((row) => /документ/iu.test(row.words) || /Загранпаспорт/u.test(row.words)).length, 1, "ровно одна строка документа");
+  assert.equal(rows.filter((row) => row.at === null).length, 0, "у каждой строки есть момент");
+  // Автор события: сотрудник — именем, студент и автоматика — словом.
+  assert.equal(rows.find((row) => row.words.startsWith("Следующий шаг изменён")).by, "Эрмек Токтосунов · Изменено: срок");
+  assert.ok(rows.some((row) => row.by === "Система"), "автоматика — «Система»");
+  assert.equal(rows.find((row) => row.words.startsWith("Статус заявки изменён")).by, "Студент");
+  // Запись каждого сообщения — не событие: переписку представляет её последнее сообщение со ссылкой «Переписка».
+  const chat = rows.filter((row) => row.kind === "chat");
+  assert.equal(chat.length, 1);
+  assert.match(chat[0].row, /<a [^>]*href="\/messages\?case=cccccccc-2222-4222-8222-000000000001">Переписка<\/a>/u);
+});
+
+test("«История» дела: заметка пишется сверху списка; в просмотре роли поля нет; журнал закрыт — сказано словами, заметки остаются", () => {
+  const composer = /data-testid="v3-lead-note-composer"/u;
+  const html = next("history-long");
+  assert.match(html, composer);
+  assert.ok(html.indexOf('data-testid="v3-lead-note-composer"') < html.indexOf('data-testid="v3-history-list"'), "поле — над хронологией");
+  assert.match(html, /<input type="hidden" name="student_case_id" value="cccccccc-2222-4222-8222-000000000001"\/>/u, "заметка пишется в это дело");
+  // Просмотр роли ничего не пишет: страница целиком у администратора в режиме просмотра роли.
+  for (const mode of ["preview-cookie", "preview-no-cookie"]) {
+    const page = real("history-long", mode);
+    assert.doesNotMatch(page, composer, `${mode}: поля заметки нет`);
+    assert.equal(historyRows(page).filter((row) => row.kind === "note").length, 2, `${mode}: заметки читаются`);
+  }
+  for (const mode of ["admin-cookie", "staff-cookie"]) assert.match(real("history-long", mode), composer, `${mode}: поле заметки есть`);
+  // Страница целиком читает журнал и заметки той же вкладки: строка документа и «Система» доходят до экрана.
+  const wholePage = historyRows(real("history-long", "admin-cookie"));
+  assert.ok(wholePage.some((row) => row.words === "Загранпаспорт — принят" && row.by === "Эрмек Токтосунов"));
+  assert.ok(wholePage.some((row) => row.by === "Система"));
+  const forbidden = next("history-forbidden");
+  assert.match(forbidden, /data-testid="v3-history-forbidden">Нет доступа к журналу этого дела\.<\/p>/u);
+  assert.equal(count(forbidden, /data-kind="event"/gu), 0, "событий нет");
+  assert.equal(historyRows(forbidden).filter((row) => row.kind === "note").length, 2, "заметки остаются");
+  assert.match(real("history-forbidden", "admin-cookie"), /data-testid="v3-history-forbidden"/u);
+  assert.doesNotMatch(next("history-long"), /v3-history-forbidden/u);
+});
+
+test("«История» дела: убранный пункт документов — строка «Удалён пункт» с временем, автором, причиной и файлами; без права на документы её нет", () => {
+  const html = next("history-removed");
+  const removed = historyRows(html).find((row) => row.words === "Удалён пункт „Скан из amoCRM“");
+  assert.ok(removed, "строка удаления в хронологии");
+  assert.equal(removed.at, "2026-09-23T07:00:00.000Z");
+  assert.equal(removed.by, "Эрмек Токтосунов");
+  assert.match(removed.row, /data-testid="v3-history-removed"[\s\S]*Причина: Отмечено как не нужное при разборе файлов/u);
+  assert.match(removed.row, /scan-01\.pdf · версия 1/u);
+  assert.match(removed.row, /<button[^>]*>Просмотреть<\/button>/u, "просмотр файла");
+  assert.match(removed.row, /<a href="\/api\/v2\/document-versions\/16161616-[^"]+\/download"[^>]*data-testid="v3-removed-document-download"[^>]*>Скачать<\/a>/u);
+  // Читатель без права на документы: событие приходит без времени, названия и автора, и убранных пунктов в деле ему не читается.
+  const hidden = next("history-removed-nodocs");
+  assert.doesNotMatch(hidden, /Удалён пункт|Скан из amoCRM|scan-01\.pdf|v3-history-removed|v3-removed-document/u);
+  assert.ok(historyRows(hidden).length > 0, "остальная история на месте");
+});
+
+test("«История» лида-студента без хронологии дела — прежний журнал: десять событий на странице, остальные — «Ещё N»", () => {
+  const html = next("lead-history");
   assert.equal(count(html, /data-testid="v3-history-event"/gu), 10);
   assert.match(html, /data-testid="v3-history-overflow"[^>]*>Ещё 2</u);
   assert.match(html, /aria-label="Ещё 2 в истории"/u);
   assert.doesNotMatch(html, /v3-history-overflow-items/u, "строки панели — не на странице");
+  assert.doesNotMatch(html, /v3-lead-note-composer/u, "заметок в этой «Истории» нет");
   assert.match(html, /<nav aria-label="Страницы истории"[^>]*>[\s\S]*Более ранние события/u);
-  assert.match(text(html), /Источник Откуда сайт Появился 01\.09\.2026 Передан 30\.08 06:00/u);
-  assert.equal(count(next("history-short"), /data-testid="v3-history-event"/gu), 4);
-  assert.doesNotMatch(next("history-short"), /v3-history-overflow/u);
-  const forbidden = next("history-forbidden");
-  assert.match(forbidden, /data-testid="v3-history-forbidden">Нет доступа к журналу этого дела\./u);
-  assert.equal(count(forbidden, /data-testid="v3-history-event"/gu), 0);
 });
 
 test("вкладки лида: «Подтверждение вручную» — карточка с пояснением за «?»; закрытый лид — одна карточка со словом «Лид закрыт» и командой «Вернуть в работу»", () => {
@@ -187,7 +285,7 @@ test("вкладки лида: «Подтверждение вручную» —
 });
 
 test("каждая вкладка — карточки без вложенных, не больше четырёх данных в строке сводки, один h1", () => {
-  for (const name of [...CASE_TABS, "lead-money-gate", "lead-anketa", "lead-closed"]) {
+  for (const name of [...CASE_TABS, "lead-money-gate", "lead-anketa", "lead-history", "lead-closed"]) {
     const html = next(name);
     assert.equal(count(html, /<h1 /gu), 1, `${name}: один h1`);
     assert.doesNotMatch(html, /<aside/u, name);
@@ -261,11 +359,6 @@ test("«Файлы анкеты»: заголовок карточки того 
   assert.match(css, /--type-section-leading: 24px;/u);
 });
 
-test("«Документы»: распознавание в карточке не имеет верхнего отступа", () => {
-  const html = next("docs-all");
-  assert.match(html, /<div class="[^"]*\[&amp;&gt;section\]:border-t-0 \[&amp;&gt;section\]:mt-0 \[&amp;&gt;section\]:pt-0[^"]*"><section class="mt-3 pt-1" data-testid="document-recognition"/u, "раскрытие распознавания в карточке без своих линии и отступа");
-});
-
 test("лид: «Подтверждение вручную» — форма в обёртке `max-w-3xl`, как в прежнем листе", () => {
   const gate = next("lead-money-gate");
   assert.match(gate.slice(gate.indexOf('data-testid="v3-lead-gate"')), /<div class="max-w-3xl">/u);
@@ -289,7 +382,7 @@ const NEW_ONLY = {
 
 test("страница `/profile`: новый вид вкладок — у каждой роли (администратор, сотрудник, просмотр роли), cookie больше нет (#1327)", () => {
   const names = [...new Set([...realPages.keys()].map((key) => key.split(":")[0]))];
-  assert.equal(names.length, 14, "тринадцать вкладок дела и закрытый лид");
+  assert.equal(names.length, 16, "пятнадцать вкладок дела и закрытый лид");
   for (const name of Object.keys(MARKERS)) {
     for (const mode of ["admin-cookie", "admin-no-cookie", "staff-cookie", "staff-no-cookie", "preview-cookie", "preview-no-cookie"]) {
       const page = real(name, mode);
@@ -410,7 +503,6 @@ test("прежний вид не тронут признаком: классы �
   const client = read("src/components/staff/profile/ProfileDocumentsClient.tsx");
   assert.match(client, /nextUi = false,/u);
   assert.match(client, /<section aria-labelledby="case-documents-title" className="min-w-0 space-y-3" data-testid="v3-case-documents">/u);
-  assert.match(client, /ruled=\{groups\.length === 0\}/u);
   assert.match(read("src/components/staff/profile/CaseMoney.tsx"), /className="@container min-w-0 rounded-card border border-border bg-surface"/u);
   assert.match(read("src/components/staff/profile/CaseMoney.tsx"), /nextUi = false,/u);
   assert.match(read("src/components/staff/profile/ProfileAdmissionsWorkspace.tsx"), /bare = false,/u);

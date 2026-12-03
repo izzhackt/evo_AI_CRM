@@ -15,6 +15,7 @@ import { parseLeadHandoffStrip, parseSalesCount } from "../src/lib/sales-numbers
 import { isWorkingSalesStage, resolveSalesStage, SALES_BOARD_STAGES } from "../src/lib/v3/sales-stage.ts";
 import * as access from "../src/lib/platform-access.ts";
 import * as wording from "../src/lib/v3/wording.ts";
+import { SALES_STAGE_TITLE, salesStage } from "../src/lib/sales-pipeline-steps.ts";
 import * as stripView from "../src/components/staff/profile/handoff-strip-view.ts";
 const { handoffFootnote, handoffStripView, salesRecordHref, stripCaseMoney, stripDay, stripPlain } = stripView;
 import { parseSalesSaleSlice, salesReportContext } from "../src/lib/sales-register-navigation.ts";
@@ -80,15 +81,18 @@ test("one stage resolver: the truth table of platform_private.sales_lead_stage",
 });
 
 test("one list of sales stage names: six working stages and «Переданы», as the board columns", () => {
-  assert.deepEqual(Object.keys(wording.SALES_STAGE_TITLE), [...SALES_BOARD_STAGES]);
-  assert.deepEqual(SALES_BOARD_STAGES.map((key) => wording.salesStage(key)), [
+  // Слова — из файла `src/content/pipelines/sales/default.json` (уровень 1, 03.12.2026), шаги без изменений.
+  assert.deepEqual(Object.keys(SALES_STAGE_TITLE), [...SALES_BOARD_STAGES]);
+  assert.deepEqual(SALES_BOARD_STAGES.map((key) => salesStage(key)), [
     "Новый", "Связались", "Квалифицирован", "Встреча назначена", "Встреча проведена", "Потенциальный клиент", "Переданы",
   ]);
-  assert.equal(wording.salesStage("handed_off"), wording.FUNNEL_STEP.handed);
+  assert.equal(salesStage("handed_off"), wording.FUNNEL_STEP.handed);
   for (const key of PLATFORM_SALES_STAGES) {
     const word = wording.leadStage(key);
-    assert.equal(wording.salesStage(key), word.charAt(0).toUpperCase() + word.slice(1), key);
+    assert.equal(salesStage(key), word.charAt(0).toUpperCase() + word.slice(1), key);
   }
+  assert.equal("salesStage" in wording, false, "no second dictionary of sales stage words");
+  assert.equal("SALES_STAGE_TITLE" in wording, false);
 });
 
 test("the board, «Сегодня» and the report funnel resolve the stage with the one resolver", () => {

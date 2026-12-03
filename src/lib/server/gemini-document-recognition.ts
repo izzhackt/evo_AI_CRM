@@ -1,3 +1,4 @@
+import { isUploadDocumentMimeType } from "../portal/upload-limits.ts";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -89,7 +90,7 @@ export function maximumDocumentRecognitionCostMicros(config: DocumentRecognition
 function validateBinding(binding: DocumentRecognitionFileBinding): void {
   if (!RESOURCE.test(binding.name) || !/^[0-9a-f]{64}$/.test(binding.sha256)
     || !integer(binding.bytes, 1, DOCUMENT_RECOGNITION_LIMITS.maxSourceBytes)
-    || !["application/pdf", "image/jpeg", "image/png"].includes(binding.mime_type)
+    || !isUploadDocumentMimeType(binding.mime_type)
     || !integer(binding.page_count, 1, binding.mime_type === "application/pdf" ? 20 : 1)) {
     fail("document_not_eligible");
   }

@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES } from "../portal/upload-limits.ts";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PlatformActor } from "../platform-auth.ts";
@@ -59,7 +60,7 @@ function sources(raw: unknown, input: Input, artifact: DocumentPackageExportRece
     const extension = mime === "application/pdf" ? "pdf" : mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png"
       : mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ? "docx" : fail();
     if (typeof s.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(s.sha256) || typeof s.size_bytes !== "number"
-      || !Number.isSafeInteger(s.size_bytes) || s.size_bytes < 1 || s.size_bytes > (kind === "original" ? 26214400 : 20971520)) fail();
+      || !Number.isSafeInteger(s.size_bytes) || s.size_bytes < 1 || s.size_bytes > (kind === "original" ? UPLOAD_MAX_BYTES : 20971520)) fail();
     if (kind === "original") {
       exportUuid(s.slot_id); exportUuid(s.review_id);
       if (s.bucket_id !== "platform-documents" || typeof s.object_name !== "string" || !/^[a-f0-9]{2}\/[a-f0-9]{62}$/.test(s.object_name)

@@ -5,7 +5,7 @@ import { journalEvent } from "../src/lib/v3/wording.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const migration = read("supabase/migrations/132_platform_case_activity_timeline.sql");
-const source = read("src/lib/v3/profile-activity-source.ts");
+const source = read("src/lib/v3/profile-activity-parse.ts");
 const page = read("src/app/(staff)/profile/page.tsx");
 
 // Source contracts supplement, never replace, actual DB/Auth/browser acceptance.
@@ -33,13 +33,18 @@ test("activity pages one ordered stream and suppresses duplicate recorded-messag
   assert.match(migration, /finance\.read\.summary/u);
 });
 
-test("safe history never serializes audit bodies or document author/time", () => {
-  assert.doesNotMatch(source, /before_state|after_state|body_text|actor_profile_id|author_display_name/u);
-  assert.match(migration, /CASE WHEN kind = 'documents' THEN NULL ELSE created_at END/u);
-  assert.match(source, /seen\.has\(id\)/u);
-  assert.match(source, /data\.organization_id !== actor\.organizationId/u);
-  assert.match(source, /data\.student_case_id !== studentCaseId/u);
-  assert.match(source, /case: studentCaseId, task: targetId/u);
+test("the history page refuses a duplicate event or another case's answer, and links a task to its own row", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const org = "132e0000-0000-4000-8000-000000000001";
+  const caseId = "132e0000-0000-4000-8000-000000004001";
+  const task = { id: "132e0000-0000-4000-8000-000000009801", action: "task.create", target_kind: "task",
+    target_id: "132e0000-0000-4000-8000-000000007001", occurred_at: "2026-10-01T10:00:00+00:00", changed_fields: [] };
+  const page = (events, extra = {}) => ({ organization_id: org, student_case_id: caseId, events, next_cursor: null, ...extra });
+  const [row] = parseProfileActivityPage(page([task]), org, caseId).events;
+  assert.equal(row.href, `/calendar?case=${caseId}&task=${task.target_id}`);
+  assert.throws(() => parseProfileActivityPage(page([task, task]), org, caseId), /История дела сейчас недоступна/u, "повтор события");
+  assert.throws(() => parseProfileActivityPage(page([task], { student_case_id: task.target_id }), org, caseId), /История дела сейчас недоступна/u, "чужое дело");
+  assert.throws(() => parseProfileActivityPage(page([task], { organization_id: caseId }), org, caseId), /История дела сейчас недоступна/u, "чужая организация");
 });
 
 test("history cursor is explicit and never escalates Sales into full-case reads", () => {
@@ -77,7 +82,7 @@ test("the history reads the direction change as codes only, requires it on its e
   // Ни один экран не переводит направление по месту: слова даёт journalEventText.
   for (const file of [
     "src/components/staff/profile/tabs.tsx",
-    "src/components/staff/profile/case-work-view.ts",
+    "src/components/staff/profile/case-history-view.ts",
     "src/components/staff/knowledge/KnowledgeDossiers.tsx",
     "src/lib/v3/settings-next-journal.ts",
   ]) {
@@ -86,7 +91,7 @@ test("the history reads the direction change as codes only, requires it on its e
     assert.doesNotMatch(text, /Направление: |DIRECTION_LABELS/u, file);
   }
   assert.match(read("src/components/staff/profile/tabs.tsx"), /journalEventText\(entry\.transition, entry\.directionChange(?:, entry\.paymentDetail)?\)/u);
-  assert.match(read("src/components/staff/profile/case-work-view.ts"), /journalEventText\(event\.transition, event\.directionChange(?:, event\.paymentDetail)?\)/u);
+  assert.match(read("src/components/staff/profile/case-history-view.ts"), /journalEventText\(event\.transition, event\.directionChange(?:, event\.paymentDetail(?:, event\.documentDetail)?)?\)/u);
   assert.match(read("src/lib/v3/settings-next-journal.ts"), /journalEventText\(entry\.transition, entry\.directionChange\)/u);
 });
 
@@ -125,8 +130,8 @@ test("376: only the recorded payment gains `payment_detail`, read from its own p
   }
   assert.equal(journalEventText("finance.payment.record"), "Платёж записан", "без поля (до 376) — прежние слова");
   assert.equal(journalEventText("finance.obligation.create", undefined, second), journalEvent("finance.obligation.create"), "сумма — только у записанного платежа");
-  for (const file of ["src/components/staff/profile/tabs.tsx", "src/components/staff/profile/case-work-view.ts", "src/components/staff/profile/next/tabs/HistoryNext.tsx", "src/components/staff/knowledge/KnowledgeDossiers.tsx"]) {
-    assert.match(read(file), /journalEventText\(\w+\.transition, \w+\.directionChange, \w+\.paymentDetail\)/u, file);
+  for (const file of ["src/components/staff/profile/tabs.tsx", "src/components/staff/profile/case-history-view.ts", "src/components/staff/profile/next/tabs/HistoryNext.tsx", "src/components/staff/knowledge/KnowledgeDossiers.tsx"]) {
+    assert.match(read(file), /journalEventText\(\w+\.transition, \w+\.directionChange, \w+\.paymentDetail(?:, \w+\.documentDetail)?\)/u, file);
   }
   // Название может быть длиной до 500 знаков: оба вида строки «Истории» переносят длинное слово, а не вылезают из карточки.
   assert.equal((read("src/components/staff/profile/next/tabs/HistoryNext.tsx").match(/\bbreak-words\b/gu) ?? []).length, 2);
@@ -152,4 +157,182 @@ test("376: the knowledge-base export keeps its text — the same migration strip
   const redefining = readdirSync(migrationsDirectory).filter((name) => name.endsWith(".sql")
     && /CREATE (?:OR REPLACE )?FUNCTION platform_private\.kb_canonical_snapshots\b/iu.test(readFileSync(new URL(name, migrationsDirectory), "utf8")));
   assert.deepEqual(redefining, ["203_platform_knowledge_canonical_exports.sql"]);
+});
+
+// «История» называет автора и документ (миграция 388, 03.12.2026). Разбор настоящего ответа той же формы, что отдаёт
+// база (набор supabase/tests/platform_case_history_author_documents.sql проверяет сам ответ на настоящей цепочке).
+const ORG = "388e0000-0000-4000-8000-000000000001";
+const CASE = "388e0000-0000-4000-8000-000000004001";
+const id = (n) => `388e0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const docEvent = (n, action, extra = {}) => ({ id: id(9800 + n), action, target_kind: "documents", target_id: id(821), occurred_at: null, changed_fields: [], ...extra });
+const answer = (events) => ({ organization_id: ORG, student_case_id: CASE, events, next_cursor: null });
+
+test("388: a document event of the documents reader carries time, title, decision and author, and the row says them", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const { journalEventText, caseEventAuthorWord } = await import("../src/lib/v3/wording.ts");
+  const page = parseProfileActivityPage(answer([
+    docEvent(5, "document.version.review", {
+      author: { kind: "staff", name: "Айжан Т." },
+      document_detail: { at: "2026-10-03T10:00:00+00:00", title: "Загранпаспорт", decision: "approved" },
+    }),
+    docEvent(4, "document.validation.attest", {
+      author: { kind: "system", name: null },
+      document_detail: { at: "2026-10-03T09:00:00+00:00", title: "Загранпаспорт", decision: null },
+    }),
+    docEvent(6, "document.version.review", {
+      author: { kind: "student", name: null },
+      document_detail: { at: "2026-10-04T10:00:00+00:00", title: "Аттестат", decision: "correction_required" },
+    }),
+    { id: id(9802), action: "case.curator.set", target_kind: "overview", target_id: CASE, occurred_at: "2026-10-01T10:00:00+00:00",
+      changed_fields: [], author: { kind: "staff", name: "Админ EVO" } },
+    { id: id(9808), action: "case.lifecycle.change", target_kind: "overview", target_id: CASE, occurred_at: "2026-10-06T10:00:00+00:00",
+      changed_fields: [], author: null },
+  ]), ORG, CASE);
+  const [review, attest, student, curator, unknown] = page.events;
+  assert.deepEqual(review.documentDetail, { at: "2026-10-03T10:00:00+00:00", title: "Загранпаспорт", decision: "approved" });
+  assert.equal(journalEventText(review.transition, review.directionChange, review.paymentDetail, review.documentDetail), "Загранпаспорт — принят");
+  assert.equal(caseEventAuthorWord(review.author), "Айжан Т.");
+  assert.equal(journalEventText(attest.transition, undefined, undefined, attest.documentDetail), "Загранпаспорт — заверен");
+  assert.equal(caseEventAuthorWord(attest.author), "Система");
+  assert.equal(journalEventText(student.transition, undefined, undefined, student.documentDetail), "Аттестат — нужно исправить");
+  assert.equal(caseEventAuthorWord(student.author), "Студент");
+  assert.equal(caseEventAuthorWord(curator.author), "Админ EVO");
+  assert.equal(unknown.author, null, "автор неизвестен — null, не догадка");
+  assert.equal(caseEventAuthorWord(unknown.author), null);
+  // occurred_at события документа — null, как с 132: время у него в documentDetail (прежнему приложению не мешает).
+  assert.equal(review.occurredAt, null);
+});
+
+test("388: the reader without the documents right gets the document event as before — no time, no author, no title", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const { journalEventText, caseEventAuthorWord } = await import("../src/lib/v3/wording.ts");
+  const [event] = parseProfileActivityPage(answer([docEvent(5, "document.version.review")]), ORG, CASE).events;
+  assert.equal(event.occurredAt, null);
+  assert.equal(event.at, null);
+  assert.equal("author" in event, false);
+  assert.equal("documentDetail" in event, false);
+  assert.equal(caseEventAuthorWord(event.author), null);
+  assert.equal(journalEventText(event.transition, undefined, undefined, event.documentDetail), "Версия документа проверена");
+});
+
+test("388: a document line without a title keeps the action's words; a staff name that fails the text check is not shown", async () => {
+  const { parseCaseDocumentDetail, parseCaseEventAuthor } = await import("../src/lib/platform-case-history-detail.ts");
+  const { journalEventText } = await import("../src/lib/v3/wording.ts");
+  const untitled = parseCaseDocumentDetail({ at: "2026-10-05T10:00:00+00:00", title: null, decision: "unexpected" });
+  assert.deepEqual(untitled, { at: "2026-10-05T10:00:00+00:00", title: null, decision: null });
+  assert.equal(journalEventText("document.version.review", undefined, undefined, untitled), "Версия документа проверена");
+  assert.deepEqual(parseCaseEventAuthor({ kind: "staff", name: "Bad\nname" }), { kind: "staff", name: null });
+  assert.equal(parseCaseEventAuthor({ kind: "robot" }), null);
+  assert.equal(parseCaseDocumentDetail({ at: "yesterday", title: "Паспорт" }), null);
+});
+
+test("388: a response that breaks the contract refuses the page instead of guessing", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const detail = { at: "2026-10-03T10:00:00+00:00", title: "Загранпаспорт", decision: "approved" };
+  const bad = [
+    // document_detail у события не документа
+    { id: id(9802), action: "case.curator.set", target_kind: "overview", target_id: CASE, occurred_at: "2026-10-01T10:00:00+00:00", changed_fields: [], author: null, document_detail: detail },
+    // document_detail без автора
+    docEvent(5, "document.version.review", { document_detail: detail }),
+    // момент документа не читается
+    docEvent(5, "document.version.review", { author: null, document_detail: { ...detail, at: "03.10.2026" } }),
+    // автор — не объект
+    docEvent(5, "document.version.review", { author: "Айжан" }),
+    // время документа в occurred_at (прежний контракт 132 остаётся)
+    docEvent(5, "document.version.review", { occurred_at: "2026-10-03T10:00:00+00:00" }),
+  ];
+  for (const event of bad) {
+    assert.throws(() => parseProfileActivityPage(answer([event]), ORG, CASE), /История дела сейчас недоступна/u, JSON.stringify(event));
+  }
+  assert.throws(() => parseProfileActivityPage({ ...answer([]), organization_id: id(2) }, ORG, CASE), /История дела сейчас недоступна/u, "чужая организация");
+});
+
+// «История» дела — одна хронология (решение владельца 03.12.2026): заметки, журнал и последнее сообщение переписки.
+const LINKS = { overview: `/profile?case=${CASE}&tab=overview`, route: `/profile?case=${CASE}&tab=route`, money: null,
+  documents: `/profile?case=${CASE}&tab=documents`, messages: `/inbox?case=${CASE}` };
+const ev = (n, action, at, extra = {}) => ({ id: id(9000 + n), transition: action, role: "", at: null, href: `/profile?case=${CASE}&tab=overview`,
+  changedFields: [], targetKind: "overview", occurredAt: at, targetId: CASE, ...extra });
+const note = (n, at, body = `Заметка ${n}`) => ({ id: id(7000 + n), body, authorDisplayName: "Айжан Т.", createdAt: at });
+
+test("history: one chronology newest first — what, when and who on every row; document rows named by their slot", async () => {
+  const { caseHistory } = await import("../src/components/staff/profile/case-history-view.ts");
+  const view = caseHistory({
+    notes: { rows: [note(1, "2026-10-05T08:00:00.000Z", "Позвонили маме")], more: false },
+    journal: { kind: "ready", next: null, events: [
+      ev(1, "document.version.review", null, { targetKind: "documents", author: { kind: "staff", name: "Бакыт А." },
+        documentDetail: { at: "2026-10-06T09:00:00+00:00", title: "Загранпаспорт", decision: "approved" } }),
+      ev(2, "communication.message.record", "2026-10-06T08:00:00+00:00", { targetKind: "conversation", author: { kind: "system" } }),
+      ev(3, "document.validation.attest", null, { targetKind: "documents" }),
+      ev(4, "case.curator.set", "2026-10-04T08:00:00+00:00", { author: { kind: "system" } }),
+      ev(5, "task.change", "2026-10-03T08:00:00+00:00", { targetKind: "task", href: `/calendar?case=${CASE}&task=x`, changedFields: ["due_on", "status"], author: { kind: "student" } }),
+    ] },
+    cursors: { notes: null, activity: null },
+    chat: { kind: "ready", awaitState: "none", last: { authorName: "Студент", mine: true, text: "Добрый день", createdAt: "2026-10-07T08:00:00.000Z" } },
+    links: LINKS,
+    applications: [],
+  });
+  assert.deepEqual(view.items.map((item) => [item.kind, item.kind === "note" ? item.body : item.text, item.by]), [
+    ["chat", "Добрый день", "Вы"],
+    ["event", "Загранпаспорт — принят", "Бакыт А."],
+    ["note", "Позвонили маме", "Айжан Т."],
+    ["event", journalEvent("case.curator.set"), "Система"],
+    ["event", journalEvent("task.change"), "Студент"],
+  ]);
+  const [, review, , curator, task] = view.items;
+  assert.equal(review.at, "2026-10-06T09:00:00+00:00", "момент документа — из document_detail");
+  assert.equal(review.href, LINKS.documents);
+  assert.equal(curator.href, `/profile?case=${CASE}&tab=overview#case-facts`, "куратор — в «Сведениях» «Обзора»");
+  assert.equal(task.href, `/calendar?case=${CASE}&task=x`);
+  assert.ok(task.changed && task.changed.length > 0, "у задачи — что изменено");
+  assert.ok(!view.items.some((item) => item.key === `activity:${id(9002)}`), "запись сообщения WhatsApp не строка истории");
+  assert.ok(!view.items.some((item) => item.key === `activity:${id(9003)}`), "документ без момента (нет права на документы) не ставится во времени");
+  assert.equal(view.older, null);
+  assert.equal(view.journalForbidden, false);
+});
+
+test("history: paging through both streams shows every dated row exactly once and in order", async () => {
+  const { caseHistory } = await import("../src/components/staff/profile/case-history-view.ts");
+  const minute = (m) => new Date(Date.UTC(2026, 9, 1, 0, m)).toISOString();
+  // Заметки реже в начале, события гуще в конце; среди событий — документ без момента (читатель без права на документы).
+  const allNotes = [3, 4, 5, 40, 41, 42, 43, 70].map((m, i) => note(i + 1, minute(m)));
+  const allEvents = [1, 2, 6, 7, 8, 9, 10, 11, 12, 44, 45, 60, 61, 62, 63, 64, 65].map((m, i) => ({ created: minute(m),
+    event: i === 4 ? ev(i + 1, "document.version.review", null, { targetKind: "documents" })
+      : ev(i + 1, "case.next.action.change", minute(m), { author: { kind: "system" } }) }));
+  const desc = (a, b) => (b.t - a.t) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0);
+  const notesPage = (cursor, limit) => {
+    const rows = allNotes.map((n) => ({ n, t: Date.parse(n.createdAt), id: n.id })).sort(desc)
+      .filter((r) => !cursor || r.t < Date.parse(cursor.createdAt) || (r.t === Date.parse(cursor.createdAt) && r.id < cursor.id));
+    return { rows: rows.slice(0, limit).map((r) => r.n), more: rows.length > limit };
+  };
+  const journalPage = (cursor, limit) => {
+    const rows = allEvents.map((e) => ({ e, t: Date.parse(e.created), id: e.event.id })).sort(desc)
+      .filter((r) => !cursor || r.t < Date.parse(cursor.at) || (r.t === Date.parse(cursor.at) && r.id < cursor.id));
+    const page = rows.slice(0, limit);
+    return { kind: "ready", events: page.map((r) => r.e.event), next: rows.length > limit ? { at: page.at(-1).e.created, id: page.at(-1).id } : null };
+  };
+  for (const [noteLimit, eventLimit] of [[3, 4], [2, 5], [5, 2], [1, 1], [50, 50]]) {
+    let cursors = { notes: null, activity: null };
+    const seen = [];
+    for (let guard = 0; guard < 100; guard += 1) {
+      const view = caseHistory({ notes: notesPage(cursors.notes, noteLimit), journal: journalPage(cursors.activity, eventLimit),
+        cursors, chat: null, links: LINKS, applications: [] });
+      seen.push(...view.items.map((item) => item.key));
+      if (!view.older) break;
+      assert.notDeepEqual(view.older, cursors, `страница двигается (${noteLimit}/${eventLimit})`);
+      cursors = view.older;
+    }
+    const expected = [...allNotes.map((n) => ({ key: `note:${n.id}`, t: Date.parse(n.createdAt), r: 0 })),
+      ...allEvents.filter((e) => e.event.occurredAt).map((e) => ({ key: `activity:${e.event.id}`, t: Date.parse(e.created), r: 1 }))]
+      .sort((a, b) => (b.t - a.t) || (a.r - b.r)).map((x) => x.key);
+    assert.deepEqual(seen, expected, `заметки по ${noteLimit}, события по ${eventLimit}`);
+  }
+});
+
+test("history: a reader without the journal still sees notes, and is told the journal is closed", async () => {
+  const { caseHistory } = await import("../src/components/staff/profile/case-history-view.ts");
+  const view = caseHistory({ notes: { rows: [note(1, "2026-10-05T08:00:00.000Z")], more: false }, journal: { kind: "forbidden" },
+    cursors: { notes: null, activity: null }, chat: { kind: "forbidden" }, links: LINKS, applications: [] });
+  assert.equal(view.journalForbidden, true);
+  assert.deepEqual(view.items.map((item) => item.kind), ["note"]);
+  assert.equal(view.older, null);
 });

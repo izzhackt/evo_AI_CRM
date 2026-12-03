@@ -7,9 +7,7 @@ import type {
   ActiveDocumentGroup,
   BaselineChecklistOption,
   DocumentGroup,
-  DocumentRecognitionAccess,
   DocumentUploadAccess,
-  RemovedDocumentGroup,
 } from "./document-types";
 import { ProfileDocumentsClient } from "./ProfileDocumentsClient";
 
@@ -17,7 +15,6 @@ export type DocumentsViewInput = Readonly<{
   groups: readonly DocumentGroup[];
   uploadAccess: DocumentUploadAccess;
   studentCaseId: string | null;
-  recognition: DocumentRecognitionAccess | null;
   /** «Сегодня» по Бишкеку: даты строк «18.09 16:58», год — только не текущий. */
   today: string;
   createRequestId: string | null;
@@ -43,16 +40,12 @@ export function documentsView(input: DocumentsViewInput): ReactElement {
   const activeGroups = input.groups.filter(
     (group): group is ActiveDocumentGroup => group.kind === "active",
   );
-  const historyGroups = input.groups.filter(
-    (group): group is RemovedDocumentGroup => group.kind === "removed",
-  );
   const counts = caseChecklistCounts(input.groups);
   const checklistEmpty = counts.total === 0;
 
   return (
     <ProfileDocumentsClient
       groups={activeGroups}
-      historyGroups={historyGroups}
       uploadAccess={input.uploadAccess}
       studentCaseId={input.studentCaseId}
       createRequestId={input.createRequestId}
@@ -60,7 +53,6 @@ export function documentsView(input: DocumentsViewInput): ReactElement {
       baselineOptionsUnavailable={input.baselineOptionsUnavailable}
       baselineTemplatesAbsent={input.baselineTemplatesAbsent}
       baselineChecklistRequestId={input.baselineChecklistRequestId}
-      recognition={input.recognition}
       today={input.today}
       progress={checklistEmpty ? null : (
         <ProgressBar done={counts.approved} total={counts.total} word="принято" />

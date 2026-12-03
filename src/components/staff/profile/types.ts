@@ -20,6 +20,7 @@ import type { PlatformCaseVisa } from "@/lib/platform-case-operations-contract";
 import type { AdmissionsDirection } from "@/lib/platform-admissions-playbook-contract";
 import type { CaseDirectionChange } from "@/lib/platform-case-direction-change";
 import type { CasePaymentDetail } from "@/lib/platform-case-payment-detail";
+import type { CaseDocumentDetail, CaseEventAuthor } from "@/lib/platform-case-history-detail";
 import type {
   PlatformCaseContractWorkspace,
   PlatformContractRetryOperation,
@@ -132,6 +133,13 @@ export type ProfileEvent = Readonly<{
   directionChange?: CaseDirectionChange;
   /** Сумма и название записанного платежа (376) — только у `finance.payment.record`; подпись строит `journalEventText`. */
   paymentDetail?: CasePaymentDetail;
+  /**
+   * Кто сделал (388): сотрудник с именем, студент или автоматика; null — неизвестно. Нет поля — сервер автора не отдал
+   * (событие документа у читателя без права на документы или ответ до 388). Слово строит `caseEventAuthorWord`.
+   */
+  author?: CaseEventAuthor | null;
+  /** Событие документа (388), только у читателя с правом на документы: момент, название пункта, решение проверки. */
+  documentDetail?: CaseDocumentDetail;
 }>;
 
 /** Настоящие данные. */

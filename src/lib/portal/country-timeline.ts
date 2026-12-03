@@ -22,6 +22,7 @@ import it from "../../content/timelines/it.json" with { type: "json" };
 import cz from "../../content/timelines/cz.json" with { type: "json" };
 import undecided from "../../content/timelines/undecided.json" with { type: "json" };
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
+import { strictOneOf, strictRecord, type StrictContentCtx } from "../strict-content.ts";
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "../platform-admissions-pipeline-contract.ts";
 
 /** Значение выбора «Пока не решил» в RPC выбора страны (284) и здесь. */
@@ -173,22 +174,10 @@ class TimelineContentError extends Error {
   }
 }
 
-type Ctx = Readonly<{ file: string; fail: (path: string, reason: string) => never }>;
+type Ctx = StrictContentCtx;
 
-function record(ctx: Ctx, value: unknown, path: string, required: readonly string[], optional: readonly string[] = []): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) ctx.fail(path, "not an object");
-  const row = value as Record<string, unknown>;
-  for (const key of required) if (!(key in row)) ctx.fail(path, `missing ${key}`);
-  for (const key of Object.keys(row)) {
-    if (!required.includes(key) && !optional.includes(key)) ctx.fail(path, `unknown key ${key}`);
-  }
-  return row;
-}
-
-function oneOf<T extends string>(ctx: Ctx, value: unknown, path: string, allowed: readonly T[]): T {
-  if (typeof value !== "string" || !allowed.includes(value as T)) ctx.fail(path, `not one of ${allowed.join(", ")}`);
-  return value as T;
-}
+const record = strictRecord;
+const oneOf = strictOneOf;
 
 function isoDate(ctx: Ctx, value: unknown, path: string): string {
   if (typeof value !== "string" || !ISO_DATE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))
@@ -438,8 +427,9 @@ export const COUNTRY_TIMELINES: Readonly<Record<string, CountryTimelineFile>> = 
 // ---------------------------------------------------------------------------
 
 /**
- * Этап кабинета по колонке доски «Воронка поступления» — то же правило, что в `student_portal_overview_v2()`
- * (миграция 357): кабинет показывает этап колонки, где куратор держит дело.
+ * Этап кабинета по колонке доски «Воронка поступления». Правило живёт в базе в одном месте —
+ * `platform_private.case_portal_stage` (миграция 386), его читают обзор кабинета и досье агентов. Эта копия нужна только
+ * для выбора шага среди шагов одного этапа; расхождение с базой ловит тест `tests/portal-country-timeline.test.mjs`.
  */
 export const BOARD_TIMELINE_STAGE: Readonly<Record<AdmissionsPipelineStage, TimelineStageKey>> = Object.freeze({
   new: "intake",

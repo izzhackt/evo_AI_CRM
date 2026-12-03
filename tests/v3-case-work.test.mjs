@@ -141,14 +141,15 @@ test("the case view (Student 360, Э4): stage and «Что дальше» under 
   const shown = visible(html);
   const text = texts(html);
   // Шапка: этап — дорожка со словами «Воронки» и фазой · «Что дальше» — шаг, срок словом и «Изменить» · состояние.
-  assert.match(text, /Этап Новые, пройден .*? Прибыл, впереди Документы Поступление Что дальше Собрать апостиль на аттестат 20\.09 прошёл 3 дн Изменить/u);
+  // Дело Китая: дорожка — шесть шагов доски Китая (`cn.json`), `documents` — «Сбор документов».
+  assert.match(text, /Этап Сбор документов, текущий этап, Поступление .*? Билеты &(?:amp;)? выезд, впереди Сбор документов Поступление Что дальше Собрать апостиль на аттестат 20\.09 прошёл 3 дн Изменить/u);
   // «Принять дело» у заголовка уже говорит, что дело ждёт принятия: второй раз «Состояние ждёт принятия» под ней нет.
   assert.doesNotMatch(text, /Состояние ждёт принятия/u);
   assert.match(html, /<button id="queue-trigger-[^"]+" type="button" popovertarget="queue-popover-[^"]+"[^>]*aria-haspopup="dialog"[^>]*>Изменить<\/button>/iu);
   assert.match(html, /popover="auto"[^>]*role="dialog"[^>]*><h2[^>]*>Следующий шаг<\/h2>[\s\S]*?data-testid="v3-next-step-editor"/u);
-  // «Обзор» по порядку: Задачи → Сведения → Лента (на телефоне — так же; от 1280 px «Сведения» справа).
+  // «Обзор» по порядку: Задачи → Сведения (на телефоне — так же; от 1280 px «Сведения» справа). Ленты на «Обзоре» нет (03.12.2026).
   let cursor = 0;
-  for (const title of ["Задачи", "Сведения", "Лента"]) {
+  for (const title of ["Задачи", "Сведения"]) {
     const position = text.indexOf(`${title} `, cursor);
     assert.ok(position > cursor, `${title} after ${cursor}`);
     cursor = position;
@@ -173,14 +174,14 @@ test("the case view (Student 360, Э4): stage and «Что дальше» under 
   assert.match(text, /Переписка Нужен ответ Открыть переписку/u);
   assert.match(html, /href="\/messages\?case=cccccccc-2222-4222-8222-000000000001"/u);
   assert.match(text, /Шанхайский университет · Международная торговля — вариант · основной · срок подачи 30\.11/u);
-  // Последнее сообщение переписки — в ленте.
-  assert.match(text, /Лента .*Переписка · Айдана Сыдыкова 22\.09 14:14 Здравствуйте!/u);
+  // Ленты и поля заметки на «Обзоре» дела нет: заметки, события и последнее сообщение — вкладка «История».
+  assert.doesNotMatch(text, /Лента|Здравствуйте!/u);
+  assert.doesNotMatch(html, /v3-lead-note-composer|data-testid="v3-case-feed/u);
   // Прежние дубли ушли: ссылка дела на само себя, «Коротко», вторая «Создать задачу по студенту».
   assert.doesNotMatch(text, /Дело уже создано|Коротко|Создать задачу по студенту|Открыть дело/u);
-  // Оплата не видна без права на неё; «Добавить заметку» — спокойная кнопка.
+  // Оплата не видна без права на неё; «Добавить заметку» на «Обзоре» нет — она на «Истории».
   assert.doesNotMatch(text, /Оплата /u);
-  assert.match(html, />Добавить заметку<\/button>/u);
-  assert.doesNotMatch(html, /bg-accent px-3 text-xs font-semibold text-white[^>]*>Добавить заметку/u);
+  assert.doesNotMatch(html, />Добавить заметку<\/button>/u);
 });
 
 test("after acceptance the answer moves to «Сведения»; nothing on the page is solid red", () => {
@@ -292,14 +293,14 @@ test("Admin: sales forms and portal access are collapsed groups under «Свед
   assert.doesNotMatch(html, /href="\/profile\?view=curators[^"]*coverage_case=cccccccc-2222-4222-8222-000000000001/u);
 });
 
-test("unread parts say so: no stage, no step editor, no invented task, chat, document numbers or events", () => {
+test("unread parts say so: no stage, no step editor, no invented task, chat or document numbers", () => {
   const text = texts(surfaces.get("unread"));
   assert.doesNotMatch(text, /Этап|Изменить|Задать шаг/u);
   assert.match(text, /Что дальше Собрать апостиль на аттестат/u);
   assert.match(text, /Не удалось загрузить задачи\. Обновите страницу, чтобы повторить\./u);
   assert.match(text, /Документы нет доступа/u);
   assert.match(text, /Переписка нет доступа/u);
-  assert.match(text, /События журнала дела сейчас не прочитаны\. Обновите страницу, чтобы повторить\./u);
+  assert.doesNotMatch(text, /Лента|События журнала/u, "the journal is read by «История», not by the overview");
   assert.doesNotMatch(text, /Передал/u, "a case not from Sales has no «Передал»");
   assert.doesNotMatch(surfaces.get("unread"), /href="\/messages\?case=/u);
   const closed = texts(surfaces.get("closed"));
@@ -834,7 +835,6 @@ const DOSSIER_STUBS = {
     }
   `,
   "@/lib/v3/case-chat-source": `export async function readCaseChatPage() { return { messages: [] }; }`,
-  "@/lib/v3/profile-activity-source": `export async function readProfileActivity() { return { events: [] }; } export function parseProfileActivityCursor() { return null; }`,
   "@/lib/knowledge-library-contract": `export const KNOWLEDGE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;`,
   "@/lib/v3/knowledge-library-source": `
     export class KnowledgeError extends Error { constructor(code, status = 503) { super(code); this.code = code; this.status = status; } }

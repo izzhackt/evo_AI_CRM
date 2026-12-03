@@ -723,7 +723,7 @@ iPhone этапы показывает), раздел «Глубже» (§9.2 п
   Разбор `CSCAOverviewParser` повторяет веб правило в правило, в том же
   порядке и с тем же текстом ошибки; файл с BOM или повтором ключа
   отклоняется до `JSONDecoder`. Паритет: scripts/portal/write-csca-overview-ios-parity.mjs
-  пишет `ios/EVOAdmissionsTests/Fixtures/csca-overview-parity.json`
+  пишет `mobile/src/domain/__tests__/fixtures/csca-overview-parity.json`
   (хеши файлов, отпечатки разобранного обзора, манифеста и подписей
   предметов на RU и KY, решения веба на вариантах файлов, правило «открыт
   или свёрнут»), `CSCAOverviewTests` сверяет с ним порт, node-тест

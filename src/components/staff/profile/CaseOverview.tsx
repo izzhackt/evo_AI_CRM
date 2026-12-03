@@ -22,24 +22,18 @@ import { CaseTaskList } from "./CaseTaskList";
 import { CaseDirection } from "./CaseDirection";
 import { LeadEditGroups } from "./LeadEditGroups";
 import { HandoffResponseSummary } from "./ProfileSalesTransition";
-import { FeedMore } from "./FeedMore";
-import { FEED_LINK, FeedChat, FeedEvent, FeedNote, FeedPointer } from "./FeedRow";
-import { NamedCard } from "./next/NamedCard";
 import {
   CASE_FACTS_ID,
-  CASE_FEED_SHOWN,
   CASE_PORTAL_GROUP_ID,
   CASE_SALES_GROUP_ID,
   caseMomentLabel,
   type CaseApplicationLine,
   type CaseContact,
   type CaseContacts,
-  type CaseFeedItem,
   type CaseWorkRead,
 } from "./case-work-view";
 import { COVERAGE_VIEW_HREF, coverageHref } from "./students-coverage-view";
 
-const LINK = "inline-flex min-h-11 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg";
 /** Ссылка факта своей строкой под значением (блочная, 44 px): не прилипает к тексту значения. */
 const FACT_LINK = "flex min-h-11 w-fit items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg";
 /** Раскрытие «Изменить ответ» в «Сведениях»: подпись-действие без маркера, 44 px. */
@@ -87,17 +81,9 @@ export type CaseOverviewInput = Readonly<{
   /** Строка у названия группы: менеджер продаж или сумма и день продажи дела без продаж. */
   salesDataSummary: string;
   salesDataOpen: boolean;
-  help: ReactNode;
-  /** Читатель «Ждут куратора» без права на дело: вместо обращений - «нет доступа» (`help` это и есть). «Новый вид» рисует то же карточкой. */
-  helpNoAccess?: boolean;
   /** Кнопка «Собрать передачу» (миграция 383): те же держатели, что у записи шага дела; в просмотре роли и у закрытого дела её нет. */
   handoffEditable?: boolean;
-  /** Лента (`caseFeed`) и заметка в одну строку; null — писать заметки нельзя (просмотр роли). */
-  feed: Readonly<{ items: readonly CaseFeedItem[]; eventsUnavailable: boolean }>;
-  noteComposer: ReactNode;
-  notesOlderHref: string | null;
-  notesLatestHref: string | null;
-  hrefs: Readonly<{ documents: string | null; route: string | null; money: string | null; messages: string; history: string }>;
+  hrefs: Readonly<{ documents: string | null; route: string | null; money: string | null; messages: string }>;
 }>;
 
 /** Факт «Сведений»: строка на волосяной линии. */
@@ -434,109 +420,22 @@ export function Groups({ input, bare = false }: Readonly<{ input: CaseOverviewIn
 }
 
 /**
- * «Обращения студента» для читателя «Ждут куратора» без права на само дело
- * (248/281): обращения ему не читаются, поэтому вместо чтения с «Обновите
- * страницу» — тот же заголовок и честное «нет доступа».
- */
-export function CaseHelpNoAccess({ card = false }: Readonly<{ card?: boolean }>) {
-  if (card) {
-    return (
-      <NamedCard title="Обращения студента" id="case-help" testId="v3-case-help-forbidden">
-        <p className="t-body-compact text-fg-2">Нет доступа к обращениям этого дела.</p>
-      </NamedCard>
-    );
-  }
-  return (
-    <section id="case-help" className="border-y border-border py-3" data-testid="v3-case-help-forbidden">
-      <h3 className="t-item text-fg">Обращения студента</h3>
-      <p className="mt-1 t-body-compact text-fg-2">Нет доступа к обращениям этого дела.</p>
-    </section>
-  );
-}
-
-/** Строка ленты — общая разметка Lead 360 (`FeedRow`): одна метка в одной колонке, текст — от одного края. */
-export function FeedItem({ item, today, historyHref, focusTarget = false }: Readonly<{ item: CaseFeedItem; today: string; historyHref: string; focusTarget?: boolean }>) {
-  const label = caseMomentLabel(item.at, today);
-  if (item.kind === "older") {
-    return (
-      <FeedPointer focusTarget={focusTarget}>
-        Более ранние события журнала дела — во вкладке{" "}
-        <Link href={historyHref} className={FEED_LINK}>«История»</Link>
-      </FeedPointer>
-    );
-  }
-  if (item.kind === "note") {
-    return <FeedNote body={item.note.body} author={item.note.authorDisplayName} at={item.at} label={label} focusTarget={focusTarget} />;
-  }
-  if (item.kind === "chat") {
-    return <FeedChat author={item.author} text={item.text} at={item.at} label={label} href={item.href} focusTarget={focusTarget} />;
-  }
-  return <FeedEvent text={item.text} at={item.at} label={label} href={item.href} focusTarget={focusTarget} />;
-}
-
-/**
- * «Лента» — вниз по странице: заметка в одну строку, затем заметки и события
- * из уже прочитанного (`caseFeed`), новые сверху; страницы заметок — «Ранее»
- * и «К последним». Срез журнала дела — строка со ссылкой на «Историю».
- */
-function Feed({ input }: Readonly<{ input: CaseOverviewInput }>) {
-  const { items, eventsUnavailable } = input.feed;
-  const key = (item: CaseFeedItem, index: number) => item.kind === "event" ? item.key : `${item.kind}:${item.at}:${index}`;
-  const shown = items.slice(0, CASE_FEED_SHOWN);
-  const rest = items.slice(CASE_FEED_SHOWN);
-  return (
-    <section id="case-feed" aria-labelledby="case-feed-title" className="min-w-0" data-testid="v3-case-feed">
-      <h2 id="case-feed-title" className="t-section text-fg">Лента</h2>
-      {input.noteComposer ? <div className="mt-2">{input.noteComposer}</div> : null}
-      {input.work.activity?.kind === "forbidden" ? (
-        <p className="mt-2 t-body-compact text-fg-2" data-testid="v3-case-feed-forbidden">Нет доступа к журналу этого дела.</p>
-      ) : eventsUnavailable ? (
-        <p className="mt-2 t-body-compact text-fg-2" data-testid="v3-case-feed-unread">События журнала дела сейчас не прочитаны. Обновите страницу, чтобы повторить.</p>
-      ) : null}
-      {items.length > 0 ? (<>
-        <ol className="mt-3 divide-y divide-border border-y border-border" data-testid="v3-case-feed-items">
-          {shown.map((item, index) => <FeedItem key={key(item, index)} item={item} today={input.work.today} historyHref={input.hrefs.history} />)}
-        </ol>
-        {rest.length > 0 ? (
-          // Остальное — тем же списком ниже по «Показать ещё»; фокус — на первую открытую строку.
-          <FeedMore count={rest.length} start={shown.length + 1} testId="v3-case-feed-more">
-            {rest.map((item, index) => <FeedItem key={key(item, shown.length + index)} item={item} today={input.work.today}
-              historyHref={input.hrefs.history} focusTarget={index === 0} />)}
-          </FeedMore>
-        ) : null}
-      </>) : (
-        <p className="mt-3 border-t border-border pt-3 t-body-compact text-fg-2">Заметок и событий пока нет.</p>
-      )}
-      {input.notesOlderHref || input.notesLatestHref ? (
-        <nav aria-label="Страницы заметок" className="flex flex-wrap gap-x-5">
-          {input.notesLatestHref ? <Link href={input.notesLatestHref} prefetch={false} className={LINK}>К последним</Link> : null}
-          {input.notesOlderHref ? <Link href={input.notesOlderHref} prefetch={false} className={LINK}>Ранее</Link> : null}
-        </nav>
-      ) : null}
-    </section>
-  );
-}
-
-/**
  * «Обзор» Student 360 (Э4, 27.09.2026; по образцу Lead 360 #1078). От 1280 px
- * две колонки: слева работа — «Задачи» (строки «Задач» с выполнением на месте),
- * «Обращения студента» — и под ней «Лента» вниз по странице, за ней свёрнутые
- * группы правки; справа за волосяной линией «Сведения». Ширина правой колонки
- * — как у Lead 360; левая колонка не ждёт высоты правой: лента идёт сразу за
- * работой. На телефоне: работа, «Сведения», «Лента», группы.
+ * две колонки: слева работа — «Задачи» (строки «Задач» с выполнением на месте)
+ * и под ней свёрнутые группы правки; справа за волосяной линией «Сведения».
+ * Заметки и события дела — во вкладке «История» (решение владельца 03.12.2026).
+ * На телефоне: работа, «Сведения», группы.
  */
 export function CaseOverview(input: CaseOverviewInput) {
   return (
     <div className="grid gap-x-8 gap-y-8 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]" data-testid="v3-case-overview">
       <div className="min-w-0 space-y-6 xl:col-start-1 xl:row-start-1">
         <Tasks input={input} />
-        {input.help}
       </div>
       <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:border-s xl:border-border xl:ps-6">
         <Facts input={input} />
       </div>
       <div className="flex min-w-0 flex-col gap-8 xl:col-start-1 xl:row-start-2">
-        <Feed input={input} />
         <Groups input={input} />
       </div>
     </div>

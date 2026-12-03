@@ -30,13 +30,13 @@ import {
 } from "../src/lib/portal/country-timeline.ts";
 import { APPLICATION_LABELS } from "../src/lib/student-application-presentation.ts";
 import { studyCountryName } from "../src/lib/study-countries.ts";
+import { stageLabel } from "../src/lib/admissions-pipeline-steps.ts";
+import { SALES_STAGE_TITLE } from "../src/lib/sales-pipeline-steps.ts";
 import {
-  SALES_STAGE_TITLE,
   caseMoneyWords,
   closureWords,
   paymentObligationCategory,
   paymentObligationStatus,
-  admissionsPipelineStage,
   applicationStatus,
   caseDegree,
   caseStatus,
@@ -70,7 +70,9 @@ test("слова досье: этап продаж, процесс, колонк
   assert.deepEqual(Object.keys(asMap("process_stage")).sort(), processKeys, "одиннадцать ключей процесса");
   for (const [key, word] of Object.entries(asMap("process_stage"))) assert.equal(studentOperationalStage(key), word, key);
   assert.deepEqual(Object.keys(asMap("board_column")).sort(), [...ADMISSIONS_PIPELINE_STAGES].sort(), "девять колонок доски");
-  for (const [key, word] of Object.entries(asMap("board_column"))) assert.equal(admissionsPipelineStage(key), word, key);
+  // Слова досье — общий файл доски (`default.json`, девять шагов). Слова Китая (`cn.json`) досье в базе не знает:
+  // уровень 1 без изменений базы (03.12.2026), досье Китая называет колонку общим словом.
+  for (const [key, word] of Object.entries(asMap("board_column"))) assert.equal(stageLabel(key), word, key);
   // Слово «индивидуальный этап сопровождения» — то, что wording.ts даёт ключу вне списка; SQL повторяет его в одном месте.
   assert.equal(studentOperationalStage("my_special_stage"), "индивидуальный этап сопровождения");
   assert.ok(SQL.includes("'индивидуальный этап сопровождения'"));
@@ -193,6 +195,18 @@ test("шаг пути: те же правила, что в кабинете ст
     assert.equal(result.step, null, JSON.stringify(keys));
     assert.ok(typeof result.note === "string" && result.note.length > 10, JSON.stringify(keys));
   }
+});
+
+test("шаг пути считается от keys.portal_stage (386, этап из доски), без него — от сырого operational_stage, как до 386", () => {
+  // Дело в работе: сырой operational_stage «intake», доска «Документы» — шаг, как в кабинете, «Документы», а не первый.
+  const step = (keys) => dossierTimelineStep({ country_code: "MY", ...keys }).step;
+  assert.equal(step({ portal_stage: "documents", operational_stage: "intake", pipeline_stage: "documents" }).position, 2);
+  assert.equal(step({ portal_stage: "visa_and_predeparture", operational_stage: "intake", pipeline_stage: "predeparture" }).position, 5);
+  // База до 386 не отдаёт portal_stage: прежнее поведение.
+  assert.equal(step({ operational_stage: "intake", pipeline_stage: "documents" }).position, 1);
+  for (const portal of [null, "", 3]) assert.equal(step({ portal_stage: portal, operational_stage: "documents", pipeline_stage: "documents" }).position, 2);
+  // До доски (передано в приёмную) шага нет — как раньше.
+  assert.equal(step({ portal_stage: "admissions_handoff", operational_stage: "admissions_handoff", pipeline_stage: "documents" }), null);
 });
 
 test("шаг пути подмешивается в ответ, не меняя остального; чужая форма ответа возвращается как есть", () => {

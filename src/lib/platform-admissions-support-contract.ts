@@ -1,4 +1,5 @@
 /** Admissions packet/help DTOs; separate from the existing case handover commands. */
+import { UPLOAD_MAX_BYTES } from "./portal/upload-limits.ts";
 export type PacketFile = Readonly<{ slotId: string; versionId: string; name: string; sha256: string; versionNo: string;
   sizeBytes: number; mimeType: "application/pdf" | "image/jpeg" | "image/png" }>;
 export type PacketGeneratedExport = Readonly<{ id: string; kind: "student_profile" | "university_form"; mode: "draft" | "final";
@@ -45,7 +46,7 @@ function packetFile(value: unknown): PacketFile {
   if (typeof row.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(row.sha256) || !caseOperationVersion(row.versionNo)) return invalid();
   if (row.mimeType !== "application/pdf" && row.mimeType !== "image/jpeg" && row.mimeType !== "image/png") return invalid();
   return { slotId: uuid(row.slotId), versionId: uuid(row.versionId), name: text(row.name, 1000), sha256: row.sha256, versionNo: row.versionNo,
-    sizeBytes: size(row.sizeBytes, 26214400), mimeType: row.mimeType as PacketFile["mimeType"] };
+    sizeBytes: size(row.sizeBytes, UPLOAD_MAX_BYTES), mimeType: row.mimeType as PacketFile["mimeType"] };
 }
 function packetGeneratedExport(value: unknown): PacketGeneratedExport {
   const row = record(value);

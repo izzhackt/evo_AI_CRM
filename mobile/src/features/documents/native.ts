@@ -3,6 +3,7 @@
 // upload-controller.ts, download.ts и domain/documents-model.ts и проверяются без устройства.
 // API по версионной документации Expo SDK 58: expo-file-system (File, Paths, UploadType),
 // expo-document-picker, expo-image-picker, expo-sharing.
+import { UPLOAD_DOCUMENT_MIME_TYPES } from "@web/lib/portal/upload-limits";
 import { randomUUID } from "expo-crypto";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths, UploadType } from "expo-file-system";
@@ -38,7 +39,7 @@ function nameFromUri(uri: string, fallback: string): string {
 /** Файлы: системный выбор PDF/JPEG/PNG (в том числе iCloud Drive). */
 export async function pickFromFiles(): Promise<PickOutcome> {
   try {
-    const result = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/jpeg", "image/png"], copyToCacheDirectory: true, multiple: false });
+    const result = await DocumentPicker.getDocumentAsync({ type: [...UPLOAD_DOCUMENT_MIME_TYPES], copyToCacheDirectory: true, multiple: false });
     const asset = result.canceled ? null : result.assets[0];
     if (!asset) return { kind: "cancelled" };
     return { kind: "picked", file: { uri: asset.uri, name: asset.name, size: sizeOf(asset.uri, asset.size), mimeType: asset.mimeType ?? null, source: "file" } };

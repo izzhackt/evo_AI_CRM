@@ -7,7 +7,7 @@ import test from "node:test";
 import { PARITY_FIXTURE, VECTORS, parityFixtureText, webDecision } from "../scripts/portal/write-csca-overview-ios-parity.mjs";
 
 // Обзор CSCA читают два парсера: веб (src/lib/portal/csca-overview.ts) и
-// iPhone (ios/EVOAdmissions/Services/CSCA/CSCAOverview.swift, ресурсы bundle).
+// приложение (mobile/, копия файла сверки).
 // Фикстура паритета хранит решения веба на вариантах файлов и отпечатки
 // разобранного; CSCAOverviewTests сверяет с ними порт iPhone. Здесь она
 // обязана быть свежей, а файлы читаемыми обоими парсерами одинаково.

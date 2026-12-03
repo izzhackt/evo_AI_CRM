@@ -261,7 +261,7 @@ App Store, не клиент). Логин будет `demo.student`. Кабин�
 владелец; пароль в Git и в этот файл не пишется.
 
 Внесённый в App Store Connect текст «Notes» (английский, около 3 400 байт) составлен по черновику ниже и по
-`ios/docs/app-store/review-notes.md` (раздел «WHO PUBLISHES THE APP», письмо-разрешение компании приложено).
+`docs/mobile/app-store/review-notes.md` (раздел «WHO PUBLISHES THE APP», письмо-разрешение компании приложено).
 Черновик ниже обновлён под 2.1.0 («EVO Admissions»); в 2.0.0 внесён прежний текст со строчной a, в App Store Connect его
 заменят при создании версии 2.1.0.
 Черновик:

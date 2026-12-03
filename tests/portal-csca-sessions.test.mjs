@@ -12,8 +12,8 @@ import { bishkekDay, sessionLabels, sessionRegistration } from "../src/component
 // экран: разбор ответа `learning_track_home_v1`, «ближайшая сессия», подписи окна
 // регистрации. Сервер отдаёт сессии, которые ещё не закончились по Бишкеку
 // (`exam_to >= today`), и время `serverNow`; тест строит ответ так же и двигает часы
-// через закрытие окна 21.10.2026 и конец каждой сессии. Ту же логику считает iPhone
-// (`CSCASessionRegistration`, `CSCAHomeCardPolicy`), его тесты лежат в ios/.
+// через закрытие окна 21.10.2026 и конец каждой сессии. Ту же логику считает приложение
+// (mobile/).
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const calendar = JSON.parse(read("docs/design/portal/content/csca/sessions.json"));
 const fixture = JSON.parse(read("tests/fixtures/portal-csca/track-home.json"));

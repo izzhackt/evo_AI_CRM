@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { StatusBadge, type StatusTone } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import { admissionsPipelineDirectionOfCountry } from "@/lib/admissions-pipeline-steps";
 import { stagePhase } from "@/lib/v3/stages";
 
 import { DueWord } from "../blocks/DueWord";
@@ -64,7 +65,7 @@ export function StepCell({ item }: Readonly<{ item: NextStudentRow }>) {
 }
 
 export function StageCell({ item }: Readonly<{ item: NextStudentRow }>) {
-  return <StageChip label={item.stage} phase={stagePhase("admissions", item.row.pipelineStage)} />;
+  return <StageChip label={item.stage} phase={stagePhase("admissions", item.row.pipelineStage, admissionsPipelineDirectionOfCountry(item.row.targetCountry))} />;
 }
 
 export function CuratorCell({ item }: Readonly<{ item: NextStudentRow }>) {

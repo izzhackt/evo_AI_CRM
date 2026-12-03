@@ -1,4 +1,4 @@
-import { STUDY_COUNTRY_CODES, STUDY_COUNTRY_UNDECIDED } from "./study-countries.ts";
+import { STAFF_DIRECTIONS, STUDY_COUNTRY_CODES, STUDY_COUNTRY_UNDECIDED, studyCountryDirection, type StaffDirection } from "./study-countries.ts";
 import type { PossibleDuplicate } from "./v3/possible-duplicates.ts";
 
 export const STUDENT_APPLICATION_METADATA_KEY = "student_application_draft";
@@ -35,8 +35,9 @@ export const STUDENT_APPLICATION_STUDY_LEVELS = ["foundation", "bachelor", "mast
 export const STUDENT_APPLICATION_GRADE_SCALES = ["100", "5", "4", "10", "20"] as const;
 export const STUDENT_APPLICATION_TUITION_BUDGETS = ["under_5000", "5000_10000", "10000_20000", "20000_30000", "over_30000", "undecided"] as const;
 export const STUDENT_APPLICATION_FUNDING_SOURCES = ["family", "savings", "scholarship", "loan", "employer", "undecided"] as const;
-export const STUDENT_APPLICATION_DIRECTIONS = ["CN", "MY", "EUROPE", "AE", "TR"] as const;
-export type AdmissionsDirection = typeof STUDENT_APPLICATION_DIRECTIONS[number];
+/** Пять направлений сотрудников — из `study-countries.json`. */
+export const STUDENT_APPLICATION_DIRECTIONS: readonly StaffDirection[] = STAFF_DIRECTIONS;
+export type AdmissionsDirection = StaffDirection;
 export type StudentApplicationEnglish = { mode: "exam"; exam: "ielts" | "toefl" | "toefl_120" | "pte" | "duolingo"; score: number } | { mode: "self"; level: "beginner" | "intermediate" | "advanced" | "fluent" };
 export type StudentApplicationDraft = {
   schemaVersion: 1; requestId: string; firstName: string; lastName: string; phone: string;
@@ -135,5 +136,6 @@ export function validateStudentApplicationDraft(value: unknown): StudentApplicat
 /** Направление сотрудников по стране анкеты (как student_application_direction в SQL); «Пока не решил» без направления. */
 export function studentApplicationCountryDirection(country: string): AdmissionsDirection | null {
   if (country === STUDY_COUNTRY_UNDECIDED || !ACCEPTED_COUNTRIES.includes(country)) return null;
-  return country === "CN" || country === "MY" || country === "AE" || country === "TR" ? country : "EUROPE";
+  // Страна продукта — её направление из `study-countries.json` (IT, CZ — EUROPE); прежние европейские значения анкеты — EUROPE.
+  return studyCountryDirection(country) ?? "EUROPE";
 }

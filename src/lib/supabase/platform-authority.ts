@@ -1,5 +1,7 @@
 import type { JwtPayload, SupabaseClient } from "@supabase/supabase-js";
 
+import { isStaffDirection } from "../study-countries.ts";
+
 export type StaffAccessScope = Readonly<{
   kind: "own" | "organization" | "department" | "direction" | "record";
   key: string | null;
@@ -54,7 +56,7 @@ function scope(value: unknown, organizationId: string): StaffAccessScope | null 
   if (kind === "own" && key === null && resourceKind === null) return { kind, key, resourceKind };
   if (kind === "organization" && key === organizationId && resourceKind === null) return { kind, key, resourceKind };
   if (kind === "department" && isUuid(key) && resourceKind === null) return { kind, key, resourceKind };
-  if (kind === "direction" && typeof key === "string" && ["CN", "MY", "EUROPE", "AE", "TR"].includes(key) && resourceKind === null) return { kind, key, resourceKind };
+  if (kind === "direction" && isStaffDirection(key) && resourceKind === null) return { kind, key, resourceKind };
   if (kind === "record" && isUuid(key) && typeof resourceKind === "string" && KEY_PATTERN.test(resourceKind)) return { kind, key, resourceKind };
   return null;
 }

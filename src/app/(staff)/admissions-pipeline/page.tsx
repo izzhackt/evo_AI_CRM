@@ -11,7 +11,7 @@ import {
   readAdmissionsPipelineBoard,
   type AdmissionsPipelineTab,
 } from "@/lib/platform-admissions-pipeline";
-import { admissionsPipelineTabOf } from "@/lib/platform-admissions-pipeline-contract";
+import { ADMISSIONS_PIPELINE_TABS, admissionsPipelineDirectionOfCountry, stageTabFor } from "@/lib/admissions-pipeline-steps";
 import {
   PLATFORM_APPLICATION_COUNTRIES,
   isPlatformApplicationCountryCode,
@@ -91,9 +91,10 @@ export default async function AdmissionsPipelinePart({
 
   const filtersActive = query.q !== null || query.country !== null || query.curator !== null;
   // Числа разделов — из того же чтения доски; при усечении или без чтения
-  // числа нет.
+  // числа нет. Раздел дела — вкладка его колонки на доске направления, выбранного фильтром «Страна».
+  const direction = admissionsPipelineDirectionOfCountry(query.country);
   const tabCount = (tabKey: AdmissionsPipelineTab) =>
-    board && !board.truncated ? board.rows.filter((row) => admissionsPipelineTabOf(row.pipelineStage) === tabKey).length : null;
+    board && !board.truncated ? board.rows.filter((row) => stageTabFor(row.pipelineStage, direction) === tabKey).length : null;
 
   // Чтение списка не удалось: прежний список кураторов организации; базу это
   // не обходит, а отказ говорит, кого выбрать.
@@ -163,7 +164,7 @@ export default async function AdmissionsPipelinePart({
   return (
     <AdmissionsPipelineNextLazy
       actions={addStudent}
-      tabs={(["admission", "visa"] as const satisfies readonly AdmissionsPipelineTab[]).map((tabKey) => ({
+      tabs={ADMISSIONS_PIPELINE_TABS.map((tabKey) => ({
         key: tabKey,
         label: admissionsPipelineTab(tabKey),
         count: tabCount(tabKey),

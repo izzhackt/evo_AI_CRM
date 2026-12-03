@@ -314,22 +314,6 @@ test("the exact reviewed PDF font bundle requires a build without allowing unrel
   }
 });
 
-test("native iOS client sources are known code with lint but no Node production build", () => {
-  for (const path of [
-    "ios/project.yml",
-    "ios/EVOAdmissions/App/EVOApp.swift",
-    "ios/Local.xcconfig.example",
-    "ios/.gitignore",
-  ]) {
-    const result = classifyNameStatus(nul("A", path));
-    assert.equal(result.code, true, path);
-    assert.equal(result.lint, true, path);
-    assert.equal(result.build, false, path);
-    assert.equal(result.ordinary_docs, false, path);
-    assert.equal(result.unknown, false, path);
-  }
-});
-
 test("portal content drafts under docs/design/portal/content are ordinary docs", () => {
   for (const path of [
     "docs/design/portal/content/professions-draft.json",
@@ -357,6 +341,23 @@ test("accepts moving retired root configs and folders out, but not editing them 
   assert.equal(moved.unknown, false);
   assert.equal(classifyNameStatus(nul("M", "playwright.accessibility.config.ts")).unknown, true);
   assert.equal(classifyNameStatus(nul("A", "presentations/new.md")).unknown, true);
+});
+
+test("accepts removing the retired SwiftUI client ios/, but not adding or editing it", () => {
+  const removed = classifyNameStatus(nul(
+    "D", "ios/project.yml",
+    "D", "ios/EVOAdmissions/App/EVOApp.swift",
+    "R100", "ios/docs/app-store/review-notes.md", "docs/mobile/app-store/review-notes.md",
+  ));
+  assert.equal(removed.unknown, false);
+  assert.equal(classifyNameStatus(nul("A", "ios/project.yml")).unknown, true);
+  assert.equal(classifyNameStatus(nul("M", "ios/EVOAdmissions/App/EVOApp.swift")).unknown, true);
+});
+
+test("accepts removing the retired npm-audit allowlist, but not adding or editing it", () => {
+  assert.equal(classifyNameStatus(nul("D", "config/npm-audit-allowlist.json")).unknown, false);
+  assert.equal(classifyNameStatus(nul("A", "config/npm-audit-allowlist.json")).unknown, true);
+  assert.equal(classifyNameStatus(nul("M", "config/npm-audit-allowlist.json")).unknown, true);
 });
 
 test("mobile-only changes request only the mobile lane and stay known", () => {

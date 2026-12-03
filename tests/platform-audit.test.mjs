@@ -113,6 +113,8 @@ const P7A_WRAPPER_MIGRATIONS = [
   ["381_platform_company_facts.sql", "company_facts"],
   // «Тестовый лид»: одно действие lead.testflag.change, объект lead (нового типа нет).
   ["385_platform_leads_is_test.sql", "leads_is_test"],
+  // «Видео в шагах пути»: одно действие timeline.video.change и тип объекта timeline_video.
+  ["390_platform_timeline_videos.sql", "timeline_videos"],
 ].map(([file, slug]) => ({
   slug,
   source: readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"),
@@ -360,6 +362,7 @@ test("browser-safe allowlists match the SQL authority plus bounded extensions", 
     "telephony.recording.listen",
     "telephony.result.set",
     "telephony.settings.change",
+    "timeline.video.change",
     "whatsapp.connect.code",
     "whatsapp.connect.qr",
     "work.review.resolve",
@@ -403,6 +406,7 @@ test("browser-safe allowlists match the SQL authority plus bounded extensions", 
     "telephony_call",
     "telephony_dial_request",
     "telephony_settings",
+    "timeline_video",
     "work_review_case",
   ]);
 
@@ -720,6 +724,14 @@ test("ai.fact.change and ai_company_fact (381) are allowlisted and worded in Rus
   assert.equal(journalObject("ai_company_facts"), null);
   // Прежнее «ai.fact.record» (память помощника) осталось отдельным действием.
   assert.equal(journalEvent("ai.fact.record"), "Факт ИИ записан");
+});
+
+// «Видео в шагах пути» (миграция 390): действие и тип объекта видны в «Журнале действий» словами, без сырых кодов.
+test("timeline.video.change and timeline_video (390) are allowlisted and worded in Russian", () => {
+  assert.ok(PLATFORM_AUDIT_ACTIONS.includes("timeline.video.change"));
+  assert.ok(PLATFORM_AUDIT_RESOURCE_TYPES.includes("timeline_video"));
+  assert.equal(journalEvent("timeline.video.change"), "Видео в пути студента изменено");
+  assert.equal(journalObject("timeline_video"), "Видео в пути студента");
 });
 
 // «ИИ-агенты» на Claude Managed Agents (миграция 317): одиннадцать действий ai.agent.* и три типа объектов

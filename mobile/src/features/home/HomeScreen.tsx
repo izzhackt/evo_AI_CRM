@@ -14,11 +14,12 @@ import { AccessibilityInfo, BackHandler, Pressable, View, type LayoutChangeEvent
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { cscaAvailableFor, cscaHomeDates, selectCscaHomeCard } from "@web/lib/portal/csca-home-card";
 import { selectStudentJourney } from "@web/lib/portal/student-journey";
+import { timelineVideoHrefs } from "@web/lib/portal/timeline-video-routes";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
 
 import { HOME_FAVORITES_LIMIT, collectHomeDates, homeCountdown, homeParams, homeSlots, homeToday, showCountryChoice, type HomeListTab, type HomeSlotId } from "@/domain/home-model";
 import { usePortalApi } from "@/api/PortalApi";
-import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useOverview, usePreparations, useRefetchOnFocus } from "@/api/queries";
+import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useOverview, usePreparations, useRefetchOnFocus, useTimelineVideos } from "@/api/queries";
 import { JourneyBody, useJourney, type Journey } from "@/features/admission/JourneySection";
 import { ApplicationCard, CaseCard, CscaCard, DatesCard, EvoTaskCard } from "@/features/home/HomeCards";
 import { campusHeroPhoto } from "@/features/home/campus-photo";
@@ -125,7 +126,7 @@ function PathCard({ journey, assisted, title, marginTop, onLayout }: { journey: 
 export function HomeScreen() {
   const { lang, m, t, format } = useLang();
   const { scheme } = useTheme();
-  const { tier, displayName, userKey } = usePortalApi();
+  const { tier, displayName, userKey, portalBaseUrl } = usePortalApi();
   const client = useQueryClient();
   const assisted = tier === "assisted";
   useRefetchOnFocus();
@@ -139,6 +140,7 @@ export function HomeScreen() {
   const choiceData = choice.data ?? null;
   const cscaVisible = cscaAvailableFor(choiceData);
   const csca = useCscaHome(cscaVisible);
+  const timelineVideos = useTimelineVideos();
   // Индекс каталога грузится в начале сессии (UniversityIndexWarmup): здесь он только читается ради фото столицы.
   const { index } = useUniversityIndex();
   const photoPixels = usePhotoPixels();
@@ -218,6 +220,8 @@ export function HomeScreen() {
   const stage = !assisted ? null : overview.data !== undefined ? (overview.data?.operationalStage ?? null) : undefined;
   const journey = selectStudentJourney({
     country: choiceData?.country ?? null, stage, boardStage: assisted ? (overview.data?.boardStage ?? null) : null, locale: lang, now,
+    // Видео пути (390): страница плеера сайта по адресу с portalBaseUrl, открывается в браузере; не опубликован - ссылки нет.
+    videos: timelineVideoHrefs(timelineVideos.data ?? [], lang, portalBaseUrl),
   });
   const journeyState = useJourney({
     view: journey.view,

@@ -21,7 +21,7 @@ export type StudentJourney = Readonly<{
   progress: Readonly<Record<string, TimelineStepProgress>> | null;
 }>;
 
-export function selectStudentJourney({ country, stage, boardStage, locale, now }: Readonly<{
+export function selectStudentJourney({ country, stage, boardStage, locale, now, videos }: Readonly<{
   country: string | null;
   /** Этап дела (`operational_stage`); `undefined`: обзор дела не прочитан, прогресс не показываем. */
   stage: string | null | undefined;
@@ -29,12 +29,15 @@ export function selectStudentJourney({ country, stage, boardStage, locale, now }
   boardStage?: string | null;
   locale: string;
   now: Date;
+  /** Опубликованные ролики: ключ → адрес плеера (`timelineVideoHrefs`); нет карты - видео-ссылок нет. */
+  videos?: Readonly<Record<string, string>>;
 }>): StudentJourney {
   const view = country
     ? selectCountryTimeline(country, {
       locale,
       today: todayForTimeline(now),
       modules: TIMELINE_MODULE_ROUTES,
+      ...(videos ? { videos } : {}),
     })
     : null;
   // 08.11.2026 (владелец): пройденные шаги и текущий — по этапу своего дела; без дела прогресса нет.

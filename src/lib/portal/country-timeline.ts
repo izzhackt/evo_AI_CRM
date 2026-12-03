@@ -77,7 +77,13 @@ export type TimelineItem = Readonly<{
   links?: readonly TimelineLink[];
   sources: readonly string[];
 }>;
-export type TimelineLink = Readonly<{ id: string; label: L10n; url: string; appModule?: TimelineAppModule }>;
+/**
+ * Ссылка пункта: ровно одно из `url` (внешний адрес; `appModule` только вместе с ним) или `video` (ключ ролика из
+ * «Настройки → Видео», миграция 390). Ролик без опубликованного файла у студента не виден (`options.videos`).
+ */
+export type TimelineLink =
+  | Readonly<{ id: string; label: L10n; url: string; appModule?: TimelineAppModule; video?: never }>
+  | Readonly<{ id: string; label: L10n; video: string; url?: never; appModule?: never }>;
 export type TimelineStep = Readonly<{
   id: string;
   order: number;
@@ -342,12 +348,20 @@ export function parseCountryTimelineFile(value: unknown, key: string): CountryTi
     if (!Array.isArray(raw) || raw.length === 0) ctx.fail(`${path}.links`, "not a non-empty array");
     return Object.freeze((raw as unknown[]).map((rawLink, n): TimelineLink => {
       const linkPath = `${path}.links[${n}]`;
-      const link = record(ctx, rawLink, linkPath, ["id", "label", "url"], ["appModule"]);
+      const link = record(ctx, rawLink, linkPath, ["id", "label"], ["url", "appModule", "video"]);
       if (typeof link.id !== "string" || !LINK_ID.test(link.id) || linkIds.has(link.id)) ctx.fail(`${linkPath}.id`, "not a unique link id");
       linkIds.add(link.id as string);
+      const label = l10n(ctx, link.label, `${linkPath}.label`);
+      if (("url" in link) === ("video" in link)) ctx.fail(linkPath, "needs exactly one of url or video");
+      if ("video" in link) {
+        if ("appModule" in link) ctx.fail(`${linkPath}.appModule`, "only with url");
+        // Тот же шаблон, что у ключа ролика в базе (390): `TIMELINE_VIDEO_KEY_PATTERN`.
+        if (typeof link.video !== "string" || !LINK_ID.test(link.video)) ctx.fail(`${linkPath}.video`, "not a video key");
+        return Object.freeze({ id: link.id as string, label, video: link.video as string });
+      }
       if (typeof link.url !== "string" || !/^https:\/\/[^\s]+$/u.test(link.url)) ctx.fail(`${linkPath}.url`, "not an https url");
       return Object.freeze({
-        id: link.id as string, label: l10n(ctx, link.label, `${linkPath}.label`), url: link.url as string,
+        id: link.id as string, label, url: link.url as string,
         ...("appModule" in link ? { appModule: oneOf(ctx, link.appModule, `${linkPath}.appModule`, TIMELINE_APP_MODULES) } : {}),
       });
     }));
@@ -560,6 +574,11 @@ export type SelectCountryTimelineOptions = Readonly<{
   today: string;
   /** Внутренние маршруты модулей приложения, например { csca: "/portal/csca" }; нет ключа: внешний адрес. */
   modules?: Readonly<Partial<Record<TimelineAppModule, string>>>;
+  /**
+   * Опубликованные ролики: ключ → адрес плеера (`timelineVideoHref`). Ссылка с `video`, ключа которой здесь нет,
+   * выпадает: мёртвой кнопки нет (контракт §3 п. 6).
+   */
+  videos?: Readonly<Record<string, string>>;
 }>;
 
 /** Сегодняшняя дата студента (Бишкек) в виде YYYY-MM-DD. */
@@ -614,9 +633,13 @@ export function selectCountryTimeline(choice: unknown, options: SelectCountryTim
         note: optional(item.note),
         appliesTo: item.appliesTo ? required(item.appliesTo) : null,
         mustHaveLabel: item.mustHave === true ? TIMELINE_MUST_HAVE_LABEL[lang] : null,
-        links: (item.links ?? []).map((link) => {
+        links: (item.links ?? []).flatMap((link): TimelineViewLink[] => {
+          if (link.video !== undefined) {
+            const href = options.videos && Object.prototype.hasOwnProperty.call(options.videos, link.video) ? options.videos[link.video] : undefined;
+            return href ? [{ id: link.id, label: link.label[lang], href, external: /^https?:/u.test(href) }] : [];
+          }
           const internal = link.appModule ? options.modules?.[link.appModule] : undefined;
-          return { id: link.id, label: link.label[lang], href: internal ?? link.url, external: internal === undefined };
+          return [{ id: link.id, label: link.label[lang], href: internal ?? link.url, external: internal === undefined }];
         }),
       })),
   }));

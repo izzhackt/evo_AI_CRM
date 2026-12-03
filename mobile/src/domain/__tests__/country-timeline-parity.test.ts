@@ -14,6 +14,7 @@ type ParityCase = {
   locale: string;
   today: string;
   modules: Record<string, string> | null;
+  videos: Record<string, string> | null;
   kind: string;
   file: string;
   datesHidden: boolean;
@@ -60,17 +61,21 @@ describe("файл сверки пути поступления", () => {
     }
   });
 
-  it("46 случаев: выбор, язык, дата и карта модулей дают те же отпечатки", () => {
-    expect(fixture.cases).toHaveLength(46);
-    const withRealMap = fixture.cases.filter((entry) => entry.modules?.csca === TIMELINE_MODULE_ROUTES.csca);
+  it("50 случаев: выбор, язык, дата, карта модулей и карта роликов дают те же отпечатки", () => {
+    expect(fixture.cases).toHaveLength(50);
+    // Карта роликов: веб (внутренние адреса) и приложение (адрес сайта) на обоих языках.
+    expect(fixture.cases.filter((entry) => entry.videos).map((entry) => Object.values(entry.videos ?? {})[0]?.startsWith("https://") ?? false))
+      .toEqual([false, false, true, true]);
+    const withRealMap = fixture.cases.filter((entry) => !entry.videos && entry.modules?.csca === TIMELINE_MODULE_ROUTES.csca);
     expect(withRealMap.map((entry) => entry.locale)).toEqual(["ru", "ky"]);
     for (const entry of fixture.cases) {
       const view = selectCountryTimeline(entry.choice, {
         locale: entry.locale,
         today: entry.today,
         ...(entry.modules ? { modules: entry.modules } : {}),
+        ...(entry.videos ? { videos: entry.videos } : {}),
       });
-      const label = `${entry.choice} ${entry.locale} ${entry.today} ${JSON.stringify(entry.modules)}`;
+      const label = `${entry.choice} ${entry.locale} ${entry.today} ${JSON.stringify(entry.modules)} ${JSON.stringify(entry.videos)}`;
       expect(view).not.toBeNull();
       if (!view) continue;
       expect([label, view.kind, view.file, view.datesHidden, view.steps.length]).toEqual([label, entry.kind, entry.file, entry.datesHidden, entry.steps]);

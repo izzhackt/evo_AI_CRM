@@ -931,9 +931,11 @@ function safeSignedUrl(value: unknown, supabaseOrigin: string): string | null {
   }
 }
 
-async function readBoundedMultipartForm(
+/** Тело multipart не больше `maxBytes` (по умолчанию - предел файлов компании); его же берут «Видео в шагах пути» (390). */
+export async function readBoundedMultipartForm(
   request: Request,
   contentType: string,
+  maxBytes: number = MAX_MULTIPART_BYTES,
 ): Promise<
   | Readonly<{ status: "ok"; form: FormData }>
   | Readonly<{ status: "invalid" | "too_large" }>
@@ -947,7 +949,7 @@ async function readBoundedMultipartForm(
       const { done, value } = await reader.read();
       if (done) break;
       byteLength += value.byteLength;
-      if (byteLength > MAX_MULTIPART_BYTES) {
+      if (byteLength > maxBytes) {
         await reader.cancel("multipart_too_large").catch(() => undefined);
         return { status: "too_large" };
       }

@@ -24,7 +24,7 @@ import { AI_CONSENT_MISSING_CHAT_LINE } from "../ai-agents/consent.ts";
 import { LEAD_DIRECTIONS } from "../platform-manual-lead-contract.ts";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
 import { AiAgentShapeError } from "./ai-agent.ts";
-import { salesStage } from "./wording.ts";
+import { salesStage } from "../sales-pipeline-steps.ts";
 
 /** Окно ответа — последние 20 сообщений дословно (§9); сводка нужна только длиннее. */
 export const AI_MEMORY_WINDOW = 20;

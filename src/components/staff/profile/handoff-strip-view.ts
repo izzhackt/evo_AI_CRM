@@ -26,7 +26,7 @@
 import type { LeadHandoffStrip } from "../../../lib/sales-numbers-contract.ts";
 import type { CaseAgreement } from "../../../lib/platform-case-agreement-contract.ts";
 import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
-import { salesStage } from "../../../lib/v3/wording.ts";
+import { salesStage } from "../../../lib/sales-pipeline-steps.ts";
 
 export type HandoffStripItemKey = "contract" | "payment" | "report" | "curator" | "accepted";
 

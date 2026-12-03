@@ -5,6 +5,7 @@
 //  2. Новый ключ только при выборе другого файла (или после успеха).
 //  3. Размер и тип проверяются до отправки; ответ сервера в сообщение не попадает,
 //     из него берётся только код статуса и точная квитанция.
+import { UPLOAD_MAX_BYTES, isUploadDocumentMimeType } from "@web/lib/portal/upload-limits";
 import { checkPickedFile, type PickedFile } from "@/domain/documents-model";
 import type { DocumentMimeType } from "@/domain/portal-source";
 
@@ -62,10 +63,10 @@ export function parseUploadReceipt(body: unknown, slotId: string): boolean {
     typeof doc.originalFilename === "string" &&
     doc.originalFilename.length >= 1 &&
     doc.originalFilename.length <= 255 &&
-    ["application/pdf", "image/jpeg", "image/png"].includes(String(doc.declaredMimeType)) &&
+    isUploadDocumentMimeType(doc.declaredMimeType) &&
     Number.isSafeInteger(doc.byteSize) &&
     Number(doc.byteSize) >= 1 &&
-    Number(doc.byteSize) <= 25 * 1024 * 1024
+    Number(doc.byteSize) <= UPLOAD_MAX_BYTES
   );
 }
 

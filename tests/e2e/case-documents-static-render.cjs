@@ -243,7 +243,6 @@ function tabInput(name) {
   const allowed = uploadAccess === "allowed";
   return {
     groups: scenario.documents, uploadAccess, studentCaseId: CASE_ID,
-    recognition: preview ? null : { studentCaseId: CASE_ID, profileRevision: null, canEnqueue: false, reviewHref: hrefFor("anketa") },
     today: TODAY,
     createRequestId: allowed ? uuid("17000000", 1) : null,
     baselineOptions: allowed && scenario.baseline === "options"
@@ -275,7 +274,7 @@ function buildPage(name) {
       step: uuid("12121212", 11), assignCurator: uuid("12121212", 12), portal: uuid("12121212", 13), note: uuid("12121212", 14),
     },
     notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] }, notesOlderHref: null, notesLatestHref: null,
-    curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, help: null, closure: null,
+    curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
   });
   currentScenario = name;
   const body = createElement(Profile, {
@@ -375,7 +374,6 @@ window.fetch = async (url, init) => {
     }
     return new Response(JSON.stringify({ error: plan.code }), { status: plan.status });
   }
-  if (/document-recognition-jobs/.test(path)) return new Response(JSON.stringify({ jobs: [], next_cursor: null }), { status: 200 });
   throw new TypeError("offline harness: " + path);
 };
 const root = createRoot(document.getElementById("${TAB_ROOT}"));
@@ -565,7 +563,7 @@ async function screenshots() {
       // «⋯» строки «Аттестат»: редкие действия.
       await row(page, 2).getByTestId("v3-document-menu").click();
       const menuItems = await row(page, 2).locator("[popover] :is(a,button)").allTextContents();
-      check(JSON.stringify(menuItems) === JSON.stringify(["Скачать", "Заменить файл", "Изменить пункт", "Убрать в архив…", "Распознавание"]),
+      check(JSON.stringify(menuItems) === JSON.stringify(["Скачать", "Заменить файл", "Изменить пункт", "Убрать в архив…"]),
         `${width}: «⋯» lists the rare actions (${menuItems.join(", ")})`);
       await shot(page, `docs-menu-${width}.png`, { at: `#document-${uuid("88888888", 2)}` });
       await page.keyboard.press("Escape");

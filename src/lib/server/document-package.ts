@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES } from "../portal/upload-limits.ts";
 import "server-only";
 import { createHash } from "node:crypto";
 import PizZip from "pizzip";
@@ -93,7 +94,7 @@ export function buildPartnerPacketZip(snapshot: Readonly<{ packetId: string; cas
   const entries = snapshot.sources.map(source => {
     if (!uuid.test(source.id) || (source.kind !== "original" && source.kind !== "generated")
       || !/^[a-f0-9]{64}$/.test(source.sha256) || !Number.isSafeInteger(source.sizeBytes)
-      || source.sizeBytes < 1 || source.sizeBytes > (source.kind === "original" ? 26214400 : 20971520)
+      || source.sizeBytes < 1 || source.sizeBytes > (source.kind === "original" ? UPLOAD_MAX_BYTES : 20971520)
       || typeof source.name !== "string" || source.name.length > 1000
       || (source.kind === "original" ? source.mode !== null : source.mode !== "draft" && source.mode !== "final")
       || (snapshot.mode === "final" && source.mode === "draft")) fail("invalid_package_source");

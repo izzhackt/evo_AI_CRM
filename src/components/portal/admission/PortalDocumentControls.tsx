@@ -1,5 +1,6 @@
 "use client";
 
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState, useTransition } from "react";
 
@@ -180,7 +181,7 @@ export function PortalDocumentControls({
               name="file"
               type="file"
               required
-              accept="application/pdf,image/jpeg,image/png"
+              accept={UPLOAD_DOCUMENT_ACCEPT}
               disabled={pending}
               aria-describedby={`${fieldId}-hint ${fieldId}-feedback`}
               onChange={(event) => {
@@ -261,12 +262,12 @@ function exactUploadReceipt(
     || typeof document.originalFilename !== "string"
     || document.originalFilename.length < 1
     || document.originalFilename.length > 255
-    || !["application/pdf", "image/jpeg", "image/png"].includes(
+    || !(UPLOAD_DOCUMENT_MIME_TYPES as readonly string[]).includes(
       String(document.declaredMimeType),
     )
     || !Number.isSafeInteger(document.byteSize)
     || Number(document.byteSize) < 1
-    || Number(document.byteSize) > 25 * 1024 * 1024
+    || Number(document.byteSize) > UPLOAD_MAX_BYTES
   ) {
     return null;
   }

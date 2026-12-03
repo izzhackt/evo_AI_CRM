@@ -20,7 +20,7 @@ const contractSource = source("src/lib/platform-case-agreement-contract.ts");
 const actionsSource = source("src/lib/platform-case-agreement-actions.ts");
 const financeControlSource = source("src/lib/platform-finance-control.ts");
 const financeEntryContractSource = source("src/lib/platform-finance-entry-contract.ts");
-const portalSourceSource = source("src/lib/v3/portal-source.ts");
+const portalSourceSource = source("src/lib/portal/portal-decoders.ts");
 // PORT-5d: «Моё поступление» живёт в Атласе — путь обновлён вместе с переносом.
 const paymentsViewSource = source("src/components/portal/admission/PaymentsView.tsx");
 const tabsSource = source("src/components/staff/profile/tabs.tsx");

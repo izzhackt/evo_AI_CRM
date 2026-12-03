@@ -5,9 +5,10 @@
  * бакет `platform-documents`), имя — до 255 символов (`char_length` в 046/116).
  * Сам сервер остаётся решающим: любой его отказ получает своё слово ниже.
  */
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "../../../lib/portal/upload-limits.ts";
 
-export const DOCUMENT_UPLOAD_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
-export const DOCUMENT_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+export const DOCUMENT_UPLOAD_TYPES = UPLOAD_DOCUMENT_MIME_TYPES;
+export const DOCUMENT_UPLOAD_MAX_BYTES = UPLOAD_MAX_BYTES;
 export const DOCUMENT_UPLOAD_MAX_NAME = 255;
 /** Подпись рядом с «Загрузить файл»: что примет сервер. */
 export const DOCUMENT_UPLOAD_HINT = "PDF, JPEG, PNG · до 25 МБ";

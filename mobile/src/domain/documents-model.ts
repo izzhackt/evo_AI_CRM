@@ -1,6 +1,7 @@
 // Чистая модель экрана «Документы»: проверка выбранного файла, подписи статусов,
 // полоса чек-листа. Порт чистых частей src/components/portal/admission/presentation.ts
 // и PortalDocumentControls.tsx (веб); без React и без нативных модулей.
+import { UPLOAD_MAX_BYTES } from "@web/lib/portal/upload-limits";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 
 import { DOCUMENT_MIME_TYPES, type DocumentMimeType, type StudentPortalDocument } from "@/domain/portal-source";
@@ -8,7 +9,7 @@ import { DOCUMENT_MIME_TYPES, type DocumentMimeType, type StudentPortalDocument 
 type AdmissionStrings = PortalStrings<"admission">;
 
 /** Лимит маршрута загрузки (`MAX_FILE_BYTES` веба): 25 МБ. */
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = UPLOAD_MAX_BYTES;
 
 export type PickSource = "file" | "photo" | "camera";
 

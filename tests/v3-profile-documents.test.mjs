@@ -123,8 +123,6 @@ test("V3 profile document decision follows the live item and names the refusal o
   // No state filter any more: nothing "moves" between lists after a decision or upload.
   assert.doesNotMatch(row, /onReviewSaved/u);
   assert.doesNotMatch(client, /noteMoved|v3-document-moved|stateFilter/u);
-  // The checklist's last rule already separates the case recognition history.
-  assert.match(client, /sourceVersionId=\{null\} sourceReady=\{false\} ruled=\{groups\.length === 0\}/u);
 });
 
 test("V3 profile document upload fails closed and explains every failure class", async () => {
@@ -504,7 +502,6 @@ function documentsClient(router) {
     if (id === "./case-work-view") return { caseMomentLabel: () => "28.09 10:00" };
     if (id === "./DocumentChecklistFeedback") return { ChecklistFeedback: () => null, useRefreshAfterSave: () => {} };
     if (id === "./DocumentPreviewButton") return { DocumentPreviewButton: () => null };
-    if (id === "./DocumentRecognitionJobs") return { DocumentRecognitionJobs: () => null };
     if (id === "./DocumentRow") return { DocumentRow: () => null, useHydrated: () => true };
     if (id === "./document-upload") return documentUpload;
     if (id === "./documents-view") return documentsViewModule;

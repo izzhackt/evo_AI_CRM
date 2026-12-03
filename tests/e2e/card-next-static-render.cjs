@@ -44,15 +44,7 @@ const src = (path) => require(join(ROOT, "src", path));
   otherFacts.AnketaOtherFactsLoader = (props) => createElement(otherFacts.AnketaOtherFacts, { ...props, interest: { status: "value", direction: "Малайзия" } });
 }
 
-// Дело «admin» с настоящей панелью «Обращения студента» (в сценариях прежнего вида её чтение пусто): одно ждёт ответа, одно закрыто.
-const CASE_SCENARIOS = ["admin", "admin-help", "curator-accept", "needs-curator", "closed-outcome", "assign-only", "direct-case", "unread", "fresh", "agent-empty", "agent-suggestion", "agent-step-set"];
-const HELP_PAGE = {
-  caseId: cases.CASE_ID, nextCursor: null,
-  items: [
-    { id: "a1", subject: "Не загружается скан паспорта", body: "Синтетическое обращение для проверки вёрстки.", answer: null, status: "open", version: "1", createdAt: "2026-09-24T09:00:00.000Z", answeredAt: null },
-    { id: "a2", subject: "Вопрос про сроки", body: "Синтетическое обращение.", answer: "Синтетический ответ.", status: "answered", version: "2", createdAt: "2026-09-20T09:00:00.000Z", answeredAt: "2026-09-21T09:00:00.000Z" },
-  ],
-};
+const CASE_SCENARIOS = ["admin", "curator-accept", "needs-curator", "closed-outcome", "assign-only", "direct-case", "unread", "fresh", "agent-empty", "agent-suggestion", "agent-step-set"];
 // Лид с длинной лентой: больше пяти строк — «Ещё N» панелью.
 const NOTE_TEXTS = ["Созвонились: семья выбирает между двумя странами.", "Отправили список программ на почту.", "Родители просят перезвонить после работы.",
   "Уточнили бюджет: до 8 000 USD в год.", "Назначили консультацию на среду.", "Пришла заявка с сайта, перезвонить вечером."];
@@ -95,14 +87,8 @@ function legacyBody({ title, backHref, backLabel, parts, profile, draft, sales, 
 }
 
 function caseScenario(name) {
-  const withHelp = name === "admin-help";
-  const { item, parts, hrefFor } = cases.buildParts(withHelp ? "admin" : name);
+  const { item, parts, hrefFor } = cases.buildParts(name);
   const { caseNextParts } = src("components/staff/profile/next/CaseNext.tsx");
-  if (withHelp) {
-    // Настоящая страница подгружает карточку лениво (`CaseHelpCard`); статический рендер берёт её саму.
-    const { CaseHelpCardImpl } = src("components/staff/profile/next/CaseHelpCardImpl.tsx");
-    parts.next = { ...parts.next, overview: { ...parts.next.overview, help: createElement(CaseHelpCardImpl, { initialPage: HELP_PAGE }) } };
-  }
   const next = caseNextParts(parts.next, parts.actions);
   // Сценарии прежнего вида несут анкету с пустым `questionnaire` и краткие поля; «Анкета» в «Обзоре» читает их целиком, поэтому здесь - полные (синтетические).
   // Поля анкеты («direct-case») - тоже полные из стенда вкладок: у прежнего вида хватало краткой выжимки.
@@ -293,14 +279,6 @@ async function screenshots() {
                 return (style.borderBottomWidth !== "0px" || style.borderTopWidth !== "0px") && element.getBoundingClientRect().width >= width * 0.9;
               }).length;
             })(),
-            // «Обращения студента» - карточка с заголовком того же размера, что у соседних («Задачи»).
-            helpTitle: (() => {
-              const card = document.querySelector("[data-testid=v3-case-help], [data-testid=v3-case-help-forbidden]");
-              if (!card) return null;
-              const title = card.querySelector("h2");
-              const sibling = document.querySelector("[data-testid=v3-case-tasks-part] h2");
-              return { text: title?.textContent.trim().slice(0, 20), size: title && getComputedStyle(title).fontSize, sibling: sibling && getComputedStyle(sibling).fontSize };
-            })(),
           };
         });
         report(`${label}: no horizontal scroll`, metrics.overflow <= 0, metrics.overflow);
@@ -318,7 +296,6 @@ async function screenshots() {
         if (metrics.handoff) report(`${label}: handoff strip is one column, cells do not overlap or spill`, metrics.handoff.columns === 1 && !metrics.handoff.overlap && metrics.handoff.spill === 0, metrics.handoff);
         report(`${label}: summary values share one text line (spread <= 3px)`, metrics.factSpread <= 3, Math.round(metrics.factSpread * 10) / 10);
         if (metrics.headerRules !== null) report(`${label}: summary header has no rule of its own`, metrics.headerRules === 0, metrics.headerRules);
-        if (metrics.helpTitle) report(`${label}: student requests card has a title as large as its siblings`, metrics.helpTitle.text.startsWith("Обращения студента") && metrics.helpTitle.size === metrics.helpTitle.sibling, metrics.helpTitle);
         if (key !== "d1280") {
           const axe = await new AxeBuilder({ page }).include("main").analyze();
           report(`${label}: axe (page)`, axe.violations.length === 0, axe.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`));

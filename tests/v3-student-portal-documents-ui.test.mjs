@@ -53,7 +53,7 @@ test("Student upload posts through XMLHttpRequest so upload progress is a real p
 
 test("Student upload is file-only, bounded and exposes accessible outcome state", () => {
   assert.match(controls, /name="file"/u);
-  assert.match(controls, /accept="application\/pdf,image\/jpeg,image\/png"/u);
+  assert.match(controls, /accept=\{UPLOAD_DOCUMENT_ACCEPT\}/u);
   // PORT-6a: подсказка о лимите — ключ admission.uploadHint (RU байт-в-байт
   // прежний, KY несёт тот же лимит 25 МБ).
   assert.match(controls, /strings\.uploadHint/u);

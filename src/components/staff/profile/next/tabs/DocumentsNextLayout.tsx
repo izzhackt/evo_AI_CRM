@@ -9,8 +9,8 @@ export type DocumentsNextGroup = Readonly<{ title: string; count: number; rows: 
  * Вкладка «Документы» в «Новом виде»: раскладка карточками набора из кусков, которые собирает `ProfileDocumentsClient`
  * (состояние загрузок, формы «+ Документ», строки `DocumentRow` остаются у него: те же команды, те же ключи запросов).
  * Первая карточка - «Чек-лист»: «N из M принято», кнопка «Документ» и формы добавления; формат загрузки -
- * за «?». Дальше по карточке на группу (заголовок и число пунктов), под ними распознавание и история удалённых пунктов -
- * раскрытиями в том же виде. Без этого файла у `ProfileDocumentsClient` остаётся прежняя разметка.
+ * за «?». Дальше по карточке на группу (заголовок и число пунктов), под ними история удалённых пунктов -
+ * раскрытием в том же виде. Без этого файла у `ProfileDocumentsClient` остаётся прежняя разметка.
  */
 export function DocumentsNextLayout({
   progress,
@@ -20,7 +20,6 @@ export function DocumentsNextLayout({
   addRegion,
   empty,
   groups,
-  recognition,
   history,
   sorting = null,
 }: Readonly<{
@@ -33,7 +32,6 @@ export function DocumentsNextLayout({
   addRegion: ReactNode;
   empty: ReactNode;
   groups: readonly DocumentsNextGroup[];
-  recognition: ReactNode;
   history: ReactNode;
 }>) {
   return (
@@ -66,8 +64,7 @@ export function DocumentsNextLayout({
           <div className={CARD_BODY}>{group.rows}</div>
         </div>
       ))}
-      {/* Распознавание и история удалённых - прежние раскрытия в рамке карточки: свои линии сверху и снизу, верхний отступ и поле у них сняты. */}
-      {recognition ? <div className={`${CARD_FRAME_FLAT} px-5 [&>section]:border-t-0 [&>section]:mt-0 [&>section]:pt-0`}>{recognition}</div> : null}
+      {/* История удалённых - прежнее раскрытие в рамке карточки: свои линии сверху и снизу, у неё они сняты. */}
       {history ? <div className={`${CARD_FRAME_FLAT} px-5 [&_details]:border-y-0`}>{history}</div> : null}
     </section>
   );

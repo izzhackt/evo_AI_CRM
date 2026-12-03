@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   DOCUMENT_RECOGNITION_CLEANUP_STATES,
   DOCUMENT_RECOGNITION_LIMITS,
+  DOCUMENT_RECOGNITION_REQUEST_ERROR_CODES,
   DOCUMENT_RECOGNITION_RESULT_SCHEMA,
   DOCUMENT_RECOGNITION_STATES,
   DocumentRecognitionValidationError,
@@ -18,6 +19,7 @@ import {
   parseDocumentRecognitionResultJson,
 } from "../src/lib/document-recognition.ts";
 import { PROFILE_FIELDS, PROFILE_FIELD_KEYS } from "../src/lib/student-profile-fields.ts";
+import * as wording from "../src/lib/v3/wording.ts";
 
 const ID = "10000000-0000-4000-8000-000000000001";
 const OTHER_ID = "10000000-0000-4000-8000-000000000002";
@@ -203,4 +205,34 @@ test("result hash is separate from job identity and preserves proposal order", a
   const one = { candidates: [CANDIDATE, changed.candidates[0]], warnings: [] };
   const two = { candidates: [...one.candidates].reverse(), warnings: [] };
   assert.notEqual(await documentRecognitionResultSha256(one, SOURCE), await documentRecognitionResultSha256(two, SOURCE));
+});
+
+// The staff screen that showed these words is gone (the recognition UI left the case card on 2026-12-03), but the words
+// stay in `src/lib/v3/wording.ts` for the day the recognition is switched on; the three checks below came over unchanged
+// from the deleted `tests/v3-document-recognition-jobs.test.mjs`.
+test("the student's refusal of the AI helpers (migration 320) has its own staff-facing line and never reads as «нет доступа»", () => {
+  const line = wording.documentRecognitionError("ai_consent_missing");
+  assert.equal(line, "Студент не дал согласия на ИИ-помощников — документ не передаётся на распознавание.");
+  assert.notEqual(line, wording.documentRecognitionError("unavailable"));
+  assert.ok(DOCUMENT_RECOGNITION_REQUEST_ERROR_CODES.includes("ai_consent_missing"));
+  // The same code reaches a failed job (the claim maps the refusal to access_revoked) and a refused request alike.
+  assert.equal(wording.documentRecognitionError("access_revoked"), "Доступ изменился.");
+});
+
+test("the staff-facing word is «Распознавание», never «Извлечение»", () => {
+  const copy = JSON.stringify([wording.documentRecognitionCopy,
+    ...["generating", "generation_unknown"].map(wording.documentRecognitionState),
+    ...["document_not_eligible", "generation_unknown"].map(wording.documentRecognitionError)]);
+  assert.doesNotMatch(copy, /[Ии]звлеч|[Ии]звлек/u);
+  assert.equal(wording.documentRecognitionCopy.title, "Распознавание полей");
+  assert.equal(wording.documentRecognitionCopy.extract, "Распознать поля");
+  assert.equal(wording.documentRecognitionCopy.caseTitle, "История распознавания по делу");
+});
+
+test("all canonical states have shared human wording; internal keys have no fallback", () => {
+  for (const value of DOCUMENT_RECOGNITION_STATES) assert.ok(wording.documentRecognitionState(value));
+  for (const value of DOCUMENT_RECOGNITION_CLEANUP_STATES) assert.ok(wording.documentRecognitionCleanup(value));
+  assert.equal(wording.documentRecognitionState("not-a-state"), null);
+  assert.match(wording.documentRecognitionCopy.retryCharge, /текущими моделью, настройками и бюджетом/);
+  assert.match(wording.documentRecognitionCopy.replayDetail, /тот же ID и исходные данные/);
 });

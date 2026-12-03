@@ -10,7 +10,7 @@ import { TIMELINE_MODULE_ROUTES } from "../src/lib/portal/timeline-module-routes
 import { PARITY_DATES, PARITY_FIXTURE, parityFixtureText } from "../scripts/portal/write-country-timeline-ios-parity.mjs";
 
 // «Путь поступления» читают два парсера: веб (`JSON.parse`) и iPhone
-// (`JSONDecoder`, ios/EVOAdmissions/Services/CountryTimeline.swift). При
+// (`JSONDecoder`, SwiftUI-приложение, удалено 03.12.2026). При
 // повторе ключа в объекте `JSON.parse` берёт последнее значение, а
 // `JSONDecoder` первое; review #1208 M1 показал, что так iPhone мог бы
 // увидеть у страны другой статус, чем веб (тогда Италия была `owner_review`
@@ -128,30 +128,4 @@ test("the web parser takes exactly the two no-break spaces between digit groups,
   assert.equal(parsed("Сбор 2\u0085500\u00a0долларов."), true, "U+0085 is not JavaScript whitespace");
   assert.equal(parsed("Сбор 2500 долларов, 2 фото, 1 2345."), true);
   assert.equal(parsed("Сбор 2\u202f500\u202fдолларов."), true);
-});
-
-// Контракт §3 п. 6: модуль добавляется на вебе и на iPhone одним шагом.
-// Веб отдаёт ключ `appModule` с путём кабинета, iPhone с ключом экрана; набор
-// ключей обязан совпадать, иначе ссылка шага ведёт на csca.cn только на одной
-// из платформ.
-test("the iPhone opens the same app modules as the web and routes them from Home", () => {
-  const swift = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  const service = swift("ios/EVOAdmissions/Services/CountryTimeline.swift");
-  const routes = service.match(/enum CountryTimelineModules \{[\s\S]*?static let routes: \[String: String\] = \[([^\]]*)\]/u);
-  assert.ok(routes, "CountryTimelineModules.routes is declared");
-  const keys = [...routes[1].matchAll(/"([a-z]+)"\s*:/gu)].map((match) => match[1]).sort();
-  assert.deepEqual(keys, Object.keys(TIMELINE_MODULE_ROUTES).sort(), "the web and the iPhone name the same modules");
-  const rules = service.match(/static let appModules = \[([^\]]*)\]/u);
-  assert.deepEqual([...rules[1].matchAll(/"([a-z]+)"/gu)].map((match) => match[1]).sort(), keys, "every appModule of the content is openable");
-  // «Главная» отдаёт выбору карту приложения и открывает тот же экран CSCA, что вкладка «Английский».
-  const section = swift("ios/EVOAdmissions/Views/CountryTimelineSection.swift");
-  assert.match(section, /modules: CountryTimelineModules\.routes/u);
-  assert.doesNotMatch(section, /filter\(\\\.external\)/u, "internal links are no longer dropped");
-  const home = swift("ios/EVOAdmissions/Views/HomeView.swift");
-  assert.match(home, /NavigationStack\(path: \$path\)/u);
-  assert.match(home, /path\.append\(CSCARoute\.home\)/u);
-  assert.match(home, /navigationDestination\(for: CSCARoute\.self\)/u);
-  // Не `navigationDestination(isPresented:)`: при нём переходы внутри CSCA не открывались.
-  assert.doesNotMatch(home, /navigationDestination\(isPresented:/u);
-  assert.match(swift("ios/EVOAdmissions/Views/EnglishView.swift"), /NavigationLink\(value: CSCARoute\.home\)/u);
 });

@@ -7,7 +7,6 @@ import type {
   ActiveDocumentGroup,
   BaselineChecklistOption,
   DocumentGroup,
-  DocumentRecognitionAccess,
   DocumentUploadAccess,
   RemovedDocumentGroup,
 } from "./document-types";
@@ -17,7 +16,6 @@ export type DocumentsViewInput = Readonly<{
   groups: readonly DocumentGroup[];
   uploadAccess: DocumentUploadAccess;
   studentCaseId: string | null;
-  recognition: DocumentRecognitionAccess | null;
   /** «Сегодня» по Бишкеку: даты строк «18.09 16:58», год — только не текущий. */
   today: string;
   createRequestId: string | null;
@@ -60,7 +58,6 @@ export function documentsView(input: DocumentsViewInput): ReactElement {
       baselineOptionsUnavailable={input.baselineOptionsUnavailable}
       baselineTemplatesAbsent={input.baselineTemplatesAbsent}
       baselineChecklistRequestId={input.baselineChecklistRequestId}
-      recognition={input.recognition}
       today={input.today}
       progress={checklistEmpty ? null : (
         <ProgressBar done={counts.approved} total={counts.total} word="принято" />

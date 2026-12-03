@@ -17,7 +17,7 @@ import { ORG_TIMEZONE } from "@/lib/v3/period";
 import { readTestLeadIds } from "@/lib/platform-lead-test";
 import { readCompletedSalesHandoffs } from "@/lib/v3/sales-handoff-source";
 import { resolveSalesStage, SALES_BOARD_STAGES } from "@/lib/v3/sales-stage";
-import { salesStage } from "@/lib/v3/wording";
+import { salesStage } from "@/lib/sales-pipeline-steps";
 
 const PAGE_SIZE = 100;
 const OWNER_PAGE_SIZE = 100;

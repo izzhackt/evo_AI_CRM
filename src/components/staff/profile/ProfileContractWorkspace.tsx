@@ -14,7 +14,8 @@ import {
 import type { PlatformContractMutationOutcome } from "@/lib/platform-contract-workflow";
 import type { PlatformStudentCaseHandoffContext } from "@/lib/platform-student-handoff";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
-import { caseMoneyWords, caseStatus, salesStage, source as sourceWord, taskStatus } from "@/lib/v3/wording";
+import { salesStage } from "@/lib/sales-pipeline-steps";
+import { caseMoneyWords, caseStatus, source as sourceWord, taskStatus } from "@/lib/v3/wording";
 
 import { StatusChip } from "../blocks/StatusChip";
 import { CaseMoneyPanel } from "./CaseMoney";

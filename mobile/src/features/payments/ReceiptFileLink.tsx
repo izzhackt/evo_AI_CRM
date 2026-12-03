@@ -1,6 +1,7 @@
 // Файл чека в строке платежа (веб: `a.pt-pay-file`), новый вид: серая плашка высотой 44 со значком файла и именем в одну строку
 // (длинное сокращается в середине). Нажатие скачивает файл через case-files (Bearer только на портал, подписанный адрес без
 // токена) и открывает системным просмотром; читалка слышит «Открыть чек <имя>».
+import { UPLOAD_DOCUMENT_MIME_TYPES } from "@web/lib/portal/upload-limits";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -17,7 +18,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
 
-const FILE_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
+const FILE_MIME_TYPES = UPLOAD_DOCUMENT_MIME_TYPES;
 
 export function ReceiptFileLink({ io, file, testID }: { io: DocumentsIo; file: ReceiptFile; testID: string }) {
   const { m, t, format } = useLang();

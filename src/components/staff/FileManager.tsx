@@ -1,5 +1,6 @@
 "use client";
 
+import { UPLOAD_MAX_BYTES } from "@/lib/portal/upload-limits";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   useActionState,
@@ -96,7 +97,7 @@ const IDLE_UPLOAD: UploadState = Object.freeze({
   outcome: "idle",
   message: null,
 });
-export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const MAX_FILE_BYTES = UPLOAD_MAX_BYTES;
 export const FILE_ACCEPT = [
   ".pdf",
   ".jpg",

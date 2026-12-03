@@ -6501,6 +6501,34 @@ SQL
       exit 1
     fi
   fi
+  # «Доска — единственная правда о прогрессе дела» (migration 386, 03.12.2026). Matched by name, not number. The migration adds
+  # platform_private.case_portal_stage (board column -> portal stage) and patches by checked fragments the three student portal
+  # reads, the two agent dossiers and the case closure. Right after it a second apply refuses (a386_already_applied), then the
+  # suite, insisting on its marker. The suite proves: the mapping and its closed grants; the portal reads follow the board;
+  # «Поступил» moves the card to «Прибыл» and reopening puts it back; the dossier stage and mismatch flag.
+  if [[ "$(basename "$migration")" == *_platform_case_stage_from_board.sql ]]; then
+    t386_again_log="$(mktemp -t evo-t386-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t386_again_log" 2>&1; then
+      echo "migration 386 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a386_already_applied" "$t386_again_log"; then
+      echo "a second apply of migration 386 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t386_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t386_again_log"
+    case_stage_from_board_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_stage_from_board.sql </dev/null)"
+    printf '%s\n' "$case_stage_from_board_log"
+    if ! grep -q 'A386_CASE_STAGE_FROM_BOARD_SUITE_PASSED' <<<"$case_stage_from_board_log"; then
+      echo "platform_case_stage_from_board.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «ИИ-агенты»: поиск по базе знаний (migration 384, ночь 28.11.2026). Matched by name, not number. The migration adds the
   # generated `fts_simple` column with its GIN index, a closed helper and a four-argument `search_knowledge` (query vector);
   # right after it a second apply refuses (a384_already_applied), then the suite, insisting on its marker. The suite proves:

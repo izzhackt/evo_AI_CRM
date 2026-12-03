@@ -16,7 +16,6 @@ import {
 import { caseMomentLabel } from "./case-work-view";
 import { ChecklistFeedback, useRefreshAfterSave } from "./DocumentChecklistFeedback";
 import { DocumentPreviewButton, PREVIEW_LINK } from "./DocumentPreviewButton";
-import { DocumentRecognitionJobs } from "./DocumentRecognitionJobs";
 import { DocumentRow, useHydrated } from "./DocumentRow";
 import {
   DOCUMENT_UPLOAD_HINT,
@@ -36,7 +35,6 @@ import type {
   BaselineChecklistOption,
   DocumentItem,
   DocumentUploadAccess,
-  DocumentRecognitionAccess,
   RemovedDocumentGroup,
 } from "./document-types";
 
@@ -325,7 +323,6 @@ export function ProfileDocumentsClient({
   baselineOptionsUnavailable = false,
   baselineTemplatesAbsent = false,
   baselineChecklistRequestId = null,
-  recognition = null,
   today,
   progress = null,
   checklistEmpty = false,
@@ -348,7 +345,6 @@ export function ProfileDocumentsClient({
   /** The read succeeded with no template for this case, and none was applied. */
   baselineTemplatesAbsent?: boolean;
   baselineChecklistRequestId?: string | null;
-  recognition?: DocumentRecognitionAccess | null;
   /** «Сегодня» по Бишкеку с сервера (даты строк). */
   today: string;
   /** «N из M принято» — только из прочитанного чек-листа; null — чисел нет. */
@@ -476,7 +472,6 @@ export function ProfileDocumentsClient({
           item={item}
           studentCaseId={studentCaseId}
           uploadAccess={uploadAccess}
-          recognition={recognition}
           today={today}
           upload={uploads[item.id] ?? DOCUMENT_UPLOAD_IDLE}
           onUpload={(target, file) => void upload(target, file)}
@@ -484,9 +479,6 @@ export function ProfileDocumentsClient({
       ))}
     </ul>
   );
-  // Под списком черта последней строки уже отделяет раздел: своя не нужна.
-  const recognitionBlock = recognition && !checklistEmpty ? <DocumentRecognitionJobs key={recognition.studentCaseId}
-    access={recognition} sourceVersionId={null} sourceReady={false} ruled={groups.length === 0} /> : null;
 
   if (nextUi) {
     return (
@@ -499,7 +491,6 @@ export function ProfileDocumentsClient({
         sorting={sorting}
         empty={groups.length === 0 ? emptyNote : null}
         groups={groups.map((group) => ({ title: group.title, count: group.items.length, rows: groupRows(group) }))}
-        recognition={recognitionBlock}
         history={historyGroups.length > 0 ? <RemovedDocumentHistory groups={historyGroups} today={today} /> : null}
       />
     );
@@ -542,8 +533,6 @@ export function ProfileDocumentsClient({
           ))}
         </ul>
       )}
-
-      {recognitionBlock}
 
       <RemovedDocumentHistory groups={historyGroups} today={today} />
     </section>

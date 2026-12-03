@@ -427,8 +427,9 @@ export const COUNTRY_TIMELINES: Readonly<Record<string, CountryTimelineFile>> = 
 // ---------------------------------------------------------------------------
 
 /**
- * Этап кабинета по колонке доски «Воронка поступления» — то же правило, что в `student_portal_overview_v2()`
- * (миграция 357): кабинет показывает этап колонки, где куратор держит дело.
+ * Этап кабинета по колонке доски «Воронка поступления». Правило живёт в базе в одном месте —
+ * `platform_private.case_portal_stage` (миграция 386), его читают обзор кабинета и досье агентов. Эта копия нужна только
+ * для выбора шага среди шагов одного этапа; расхождение с базой ловит тест `tests/portal-country-timeline.test.mjs`.
  */
 export const BOARD_TIMELINE_STAGE: Readonly<Record<AdmissionsPipelineStage, TimelineStageKey>> = Object.freeze({
   new: "intake",

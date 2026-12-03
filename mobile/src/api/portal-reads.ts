@@ -9,6 +9,7 @@ import { parsePaymentCenter, type PaymentCenter } from "@web/lib/portal/payment-
 import { CSCA_TRACK, parseCscaHome, type CscaHome } from "@web/lib/portal/csca";
 import { chunkInstitutionIds, parseUniversityFavorites } from "@web/lib/portal/university-favorites";
 import { parseUniversityPage, type PublishedUniversity } from "@web/lib/platform-university-catalog";
+import { publishedTimelineVideoKeys } from "@web/lib/timeline-video-player";
 
 import type { HomeApplication } from "@/domain/home-model";
 import { decodeApplicationHead } from "@/domain/own-application";
@@ -51,6 +52,14 @@ export async function readCountryChoice(transport: RpcTransport): Promise<Studen
   const choice = parseStudentCountryChoice(await rpcRead(transport, "student_country_choice_v1"));
   if (!choice) throw new PortalDecodeError();
   return choice;
+}
+
+/**
+ * Опубликованные ролики пути (миграция 390): тот же RPC, что у веба (`readPublishedTimelineVideoKeys`). Ошибка
+ * транспорта идёт наверх (кэш держит прежний ответ); кривая строка ссылки не даёт.
+ */
+export async function readTimelineVideoKeys(transport: RpcTransport): Promise<readonly string[]> {
+  return publishedTimelineVideoKeys(await rpcRead(transport, "portal_timeline_videos_v1"));
 }
 
 /**

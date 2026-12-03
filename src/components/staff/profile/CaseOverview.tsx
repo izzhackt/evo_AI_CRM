@@ -17,15 +17,14 @@ import { Initials } from "../blocks/Initials";
 import { ProgressBar } from "../blocks/ProgressBar";
 import { StatusChip } from "../blocks/StatusChip";
 import type { TaskRowPermissions } from "../tasks/TaskQueueRow";
+import { CaseCabinetCard } from "./CaseCabinetCard";
 import { CaseHandoffBlock } from "./CaseHandoffBlock";
 import { CaseTaskList } from "./CaseTaskList";
 import { CaseDirection } from "./CaseDirection";
-import { LeadEditGroups } from "./LeadEditGroups";
 import { HandoffResponseSummary } from "./ProfileSalesTransition";
+import type { CabinetCardView } from "./cabinet-card-view";
 import {
   CASE_FACTS_ID,
-  CASE_PORTAL_GROUP_ID,
-  CASE_SALES_GROUP_ID,
   caseMomentLabel,
   type CaseApplicationLine,
   type CaseContact,
@@ -72,15 +71,13 @@ export type CaseOverviewInput = Readonly<{
   }>;
   /** Кто и когда передал дело (контекст передачи); null — дело не из продаж. */
   handedOffBy: Readonly<{ name: string; at: string }> | null;
-  /** «Доступ к порталу»: состояние словом и прежние формы в группе; null — строки нет. */
-  portal: Readonly<{ text: string; tone: "muted" | "warn" | "ok"; settings: ReactNode }> | null;
+  /**
+   * Карточка «Кабинет студента» (03.12.2026): состояние словом из `cabinetCardView` и действие готовым узлом
+   * (`CaseCabinetAccount` или решение по регистрации); null — состояние не читается этим сотрудником, карточки нет.
+   */
+  cabinet: Readonly<{ view: CabinetCardView; action: ReactNode }> | null;
   /** Продажа в «Сведениях»; null — у сотрудника нет чтения продаж. */
   sales: Readonly<{ manager: string | null; nextAction: string | null }> | null;
-  /** Свёрнутая группа «Данные продажи» (формы лида или условия дела прямого студента только чтением); null — группы нет. */
-  salesData: ReactNode;
-  /** Строка у названия группы: менеджер продаж или сумма и день продажи дела без продаж. */
-  salesDataSummary: string;
-  salesDataOpen: boolean;
   /** Кнопка «Собрать передачу» (миграция 383): те же держатели, что у записи шага дела; в просмотре роли и у закрытого дела её нет. */
   handoffEditable?: boolean;
   hrefs: Readonly<{ documents: string | null; route: string | null; money: string | null; messages: string }>;
@@ -93,27 +90,6 @@ function Fact({ term, children, testId }: Readonly<{ term: string; children: Rea
       <dt className="t-caption text-fg-2">{term}</dt>
       <dd className="mt-0.5 min-w-0 break-words t-body-compact text-fg">{children}</dd>
     </div>
-  );
-}
-
-/**
- * Группа правки: одна строка — название и состояние, раскрытие — прежние
- * формы без своей карточки (как у Lead 360). `name` у групп один: открыта одна.
- */
-function Group({ id, title, summary, open, testId, children }: Readonly<{
-  id: string; title: string; summary: ReactNode; open?: boolean; testId: string; children: ReactNode;
-}>) {
-  return (
-    <details name="case-edit" id={id} open={open} data-lead-group="" data-testid={testId} className="group scroll-mt-4 border-b border-border">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-nav py-1.5 [&::-webkit-details-marker]:hidden">
-        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-          <span className="t-item text-fg">{title}</span>
-          <span className="min-w-28 flex-1 t-meta text-fg-2">{summary}</span>
-        </span>
-        <Icon name="chevron-down" size={18} className="shrink-0 text-fg-3 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
-      </summary>
-      <div className="pb-4 pt-1">{children}</div>
-    </details>
   );
 }
 
@@ -274,7 +250,7 @@ export function chatValue(input: CaseOverviewInput, link = true): ReactNode {
 
 /**
  * Значения «Сведений» дела из уже прочитанных данных: направление, куратор, кто передал, продажа, контакты, приём
- * дела, переписка, оплата, портал. Один источник для двух видов: прежний «Обзор» кладёт их в строки `Fact`,
+ * дела, переписка, оплата. Кабинет студента — своя карточка, не строка «Сведений». Один источник для двух видов: прежний «Обзор» кладёт их в строки `Fact`,
  * «Новый вид» - в `KeyFacts`. Нет чтения - нет значения (`null`), строка не рисуется.
  */
 export function caseFactValues(input: CaseOverviewInput, options: Readonly<{ links?: boolean; flush?: boolean }> = {}) {
@@ -352,7 +328,6 @@ export function caseFactValues(input: CaseOverviewInput, options: Readonly<{ lin
         {links && payment.percent === null && input.hrefs.money ? <Link href={input.hrefs.money} className={FACT_LINK}>Открыть договор и оплату</Link> : null}
       </>
     ) : null,
-    portal: input.portal && !input.portal.settings ? input.portal.text : null,
     // Согласие студента на ИИ-помощников (320): слова вместо чипа «ИИ: не спрашивали»; не прочитано - строки нет.
     aiConsent: input.work.aiConsent ? (() => {
       const line = aiConsentLine(input.work.aiConsent);
@@ -385,46 +360,17 @@ function Facts({ input }: Readonly<{ input: CaseOverviewInput }>) {
         <Fact term="Переписка" testId="v3-case-chat">{values.chat}</Fact>
         {values.payment ? <Fact term="Оплата" testId="v3-case-payment">{values.payment}</Fact> : null}
         {values.aiConsent ? <Fact term="ИИ-помощники">{values.aiConsent}</Fact> : null}
-        {values.portal ? <Fact term="Портал" testId="v3-case-portal">{values.portal}</Fact> : null}
       </dl>
     </aside>
   );
 }
 
 /**
- * Группы правки под лентой: «Доступ к порталу» и «Данные продажи» — прежние
- * формы шириной рабочей колонки (в колонке «Сведений» формы продажи тесны);
- * null — групп нет.
- */
-export function Groups({ input, bare = false }: Readonly<{ input: CaseOverviewInput; bare?: boolean }>) {
-  const portal = input.portal?.settings ? input.portal : null;
-  if (!portal && !input.salesData) return null;
-  return (
-    <div className={bare ? "min-w-0" : "min-w-0 border-t border-border"} data-testid="v3-case-groups">
-      <LeadEditGroups>
-        {portal ? (
-          <Group id={CASE_PORTAL_GROUP_ID} title="Доступ к порталу" testId="v3-case-portal"
-            summary={<span className={portal.tone === "warn" ? "text-warn" : portal.tone === "ok" ? "text-fg" : "text-fg-2"}>{portal.text}</span>}>
-            {portal.settings}
-          </Group>
-        ) : null}
-        {input.salesData ? (
-          <Group id={CASE_SALES_GROUP_ID} title="Данные продажи" open={input.salesDataOpen} testId="v3-case-sales-data"
-            summary={input.salesDataSummary}>
-            <div className="flex flex-col gap-4">{input.salesData}</div>
-          </Group>
-        ) : null}
-      </LeadEditGroups>
-    </div>
-  );
-}
-
-/**
  * «Обзор» Student 360 (Э4, 27.09.2026; по образцу Lead 360 #1078). От 1280 px
- * две колонки: слева работа — «Задачи» (строки «Задач» с выполнением на месте)
- * и под ней свёрнутые группы правки; справа за волосяной линией «Сведения».
+ * две колонки: слева работа — «Задачи» (строки «Задач» с выполнением на месте);
+ * справа за волосяной линией карточка «Кабинет студента» и «Сведения».
  * Заметки и события дела — во вкладке «История» (решение владельца 03.12.2026).
- * На телефоне: работа, «Сведения», группы.
+ * На телефоне: работа, «Сведения».
  */
 export function CaseOverview(input: CaseOverviewInput) {
   return (
@@ -432,11 +378,9 @@ export function CaseOverview(input: CaseOverviewInput) {
       <div className="min-w-0 space-y-6 xl:col-start-1 xl:row-start-1">
         <Tasks input={input} />
       </div>
-      <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:border-s xl:border-border xl:ps-6">
+      <div className="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:border-s xl:border-border xl:ps-6">
+        {input.cabinet ? <CaseCabinetCard view={input.cabinet.view} action={input.cabinet.action} /> : null}
         <Facts input={input} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-8 xl:col-start-1 xl:row-start-2">
-        <Groups input={input} />
       </div>
     </div>
   );

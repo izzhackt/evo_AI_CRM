@@ -38,9 +38,7 @@ import {
   ProfileAdmissionsWorkspacePanel,
   ProfileFinanceControls,
 } from "./ProfileAdmissionsWorkspace";
-import { HandoffGateForms, HandoffStripBlock, ProfileHandoffAcknowledgement, ProfileSalesHandoffAcknowledgement, ProfileSalesTransition } from "./ProfileSalesTransition";
-import { EditGroup } from "./EditGroup";
-import { leadGroupSummaries } from "./lead-work-view";
+import { ProfileHandoffAcknowledgement, ProfileSalesHandoffAcknowledgement, ProfileSalesTransition } from "./ProfileSalesTransition";
 import { LeadSaleConditions } from "./LeadSaleConditions";
 import { LeadConditionsCard, LeadEducationCard, LeadWishesCard, SaleConditionsRevisionProvider } from "./LeadCardFieldsForm";
 import { PrepareLeadCabinetAction } from "./PrepareLeadCabinetAction";
@@ -182,11 +180,10 @@ function LinkedConversationLinks({ sales, actor, className }: {
  * Продажа на карточке: менеджер и действие продаж, проверка договора и
  * первого платежа («Договор и оплата») и четыре блока условий продажи. Одна
  * часть для обоих видов: на карточке лида — в «Обзоре» как раньше, на деле
- * студента — в свёрнутом разделе «Данные продажи» (решение владельца 26.09).
+ * студента её больше нет (решение владельца 03.12.2026: «Данных продажи» на
+ * «Обзоре» дела не будет, условия правятся в карточке лида).
  * `quiet` — «Сохранить» четырёх блоков условий спокойные кнопки, сплошной
- * красный остаётся одному главному действию страницы. `groups` (дело) —
- * те же группы, что у Lead 360, вместо карточки «Продажи»: менеджер и шаг
- * продаж стоят в «Сведениях» дела.
+ * красный остаётся одному главному действию страницы.
  */
 export function SalesOverview({
   profile,
@@ -195,7 +192,6 @@ export function SalesOverview({
   actor,
   requestIds,
   quiet = false,
-  groups = false,
 }: {
   profile: PersonProfile;
   sales: ProfileSalesSnapshot;
@@ -203,7 +199,6 @@ export function SalesOverview({
   actor: ActivePlatformActor;
   requestIds: ProfileSalesRequestIds;
   quiet?: boolean;
-  groups?: boolean;
 }) {
   // Этап — по одному правилу доски (Э2, 26.09.2026): переданный лид —
   // «Переданы», закрытый — не рабочий. Без чтения полосы этапа не показываем:
@@ -212,41 +207,6 @@ export function SalesOverview({
     ? handoffStripView(sales.strip.strip, { now: new Date() })
     : null;
   const saleConditionsReadOnly = isStaffPreview(actor) || !staffHasPermission(actor, "lead.sales.workflow.manage");
-  if (groups) {
-    // Дело студента: те же группы и названия, что у Lead 360 («Данные лида»), по одной. Менеджер и шаг продаж —
-    // в «Сведениях» дела, поэтому отдельной карточки «Продажи» нет; переписка WhatsApp лида осталась ссылкой здесь.
-    const conditions = draft.saleConditions;
-    const summaries = conditions ? leadGroupSummaries(conditions) : null;
-    return (
-      <div className="min-w-0 ps-3" data-testid="v3-sales-groups">
-        <LinkedConversationLinks sales={sales} actor={actor} className="flex flex-col gap-1 border-b border-border" />
-        <EditGroup title="Передача" summary={null} testId="v3-case-group-handoff">
-          <HandoffStripBlock gate={sales.gate} view={strip} className="space-y-3" />
-          <HandoffGateForms actor={actor} gate={sales.gate} requestIds={requestIds} bare />
-        </EditGroup>
-        {conditions && summaries ? (
-          <SaleConditionsRevisionProvider initialRevision={conditions.revision}>
-            <EditGroup id="sale-conditions" title="Условия продажи" summary={summaries.sale} testId="v3-case-group-sale">
-              <LeadSaleConditions leadId={conditions.leadId} conditions={conditions} requestId={requestIds.saleConditions}
-                readOnly={saleConditionsReadOnly} quiet bare />
-            </EditGroup>
-            <EditGroup title="Пожелания" summary={summaries.wishes} testId="v3-case-group-wishes">
-              <LeadWishesCard leadId={conditions.leadId} conditions={conditions} requestId={requestIds.wishesCard}
-                readOnly={saleConditionsReadOnly} quiet bare />
-            </EditGroup>
-            <EditGroup title="Образование" summary={summaries.education} testId="v3-case-group-education">
-              <LeadEducationCard leadId={conditions.leadId} conditions={conditions} requestId={requestIds.educationCard}
-                readOnly={saleConditionsReadOnly} quiet bare />
-            </EditGroup>
-            <EditGroup title="Бюджет и ограничения" summary={summaries.conditions} testId="v3-case-group-conditions">
-              <LeadConditionsCard leadId={conditions.leadId} conditions={conditions} requestId={requestIds.conditionsCard}
-                readOnly={saleConditionsReadOnly} quiet bare />
-            </EditGroup>
-          </SaleConditionsRevisionProvider>
-        ) : null}
-      </div>
-    );
-  }
   return (
     <>
       <Card

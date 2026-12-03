@@ -13,6 +13,7 @@ import { StaffNext } from "./StaffNext";
 import { StaffUnavailable } from "./StaffUnavailable";
 import { StudentAccountsNext } from "./StudentAccountsNext";
 import { TelephonyNext } from "./TelephonyNext";
+import { TimelineVideosNext } from "./TimelineVideosNext";
 import type { SettingsNextProps } from "./settings-next-types";
 
 /** Раздел «Настроек» по адресу `?section=`: одна ветка на раздел, данные раздела страница прислала заранее. */
@@ -37,6 +38,7 @@ function SectionBody(props: SettingsNextProps) {
       : <p className="t-body-compact text-fg-2">В режиме просмотра роли кабинеты не создаются.</p>;
   }
   if (section === "facts" && props.companyFacts) return <CompanyFactsNext {...props.companyFacts} />;
+  if (section === "videos" && props.timelineVideos) return <TimelineVideosNext {...props.timelineVideos} />;
   if (section === "journal" && props.journal) return <JournalNext {...props.journal} />;
   if (section === "deletion" && props.deletion) return <DeletionNext {...props.deletion} nowIso={props.nowIso} />;
   if (section === "documents" && props.gates) return <DocumentsNext gates={props.gates} />;

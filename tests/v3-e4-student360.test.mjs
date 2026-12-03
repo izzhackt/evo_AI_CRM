@@ -11,8 +11,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  CASE_PORTAL_GROUP_ID,
-  CASE_SALES_GROUP_ID,
   caseChecklistCounts,
   casePrimaryAction,
 } from "../src/components/staff/profile/case-work-view.ts";
@@ -55,8 +53,6 @@ test("one main action by state: «Принять дело» only while this cura
   assert.equal(casePrimaryAction({ handoffPending: true, preview: false }), "accept");
   assert.equal(casePrimaryAction({ handoffPending: true, preview: true }), null);
   assert.equal(casePrimaryAction({ handoffPending: false, preview: false }), null);
-  assert.equal(CASE_PORTAL_GROUP_ID, "portal-access", "the same anchor as Lead 360 and the «⋯» item");
-  assert.equal(CASE_SALES_GROUP_ID, "sales-data", "?panel=sales and #sale-conditions keep opening the sales data");
 });
 
 const REVIEW = (id, name, status, reviewedAt) => ({
@@ -142,9 +138,10 @@ test("no capability is lost: every action of the case overview is still on the p
   // Заметка: на «Обзоре» дела ни ленты, ни поля заметки (03.12.2026) — они на вкладке «История».
   assert.doesNotMatch(curator, /data-testid="v3-lead-note-composer"|data-testid="v3-case-feed|id="case-feed"/u);
   assert.doesNotMatch(text(curator), /Лента/u);
-  // «⋯»: «Завершить дело…» (246); у Admin — и «Доступ к порталу».
+  // «⋯»: «Завершить дело…» (246); «Доступ к порталу» в нём больше нет (03.12.2026): кабинет — карточка на «Обзоре».
   assert.match(text(curator), /Завершить дело…/u);
-  assert.match(text(pages.get("admin")), /^Написать Задача по делу Доступ к порталу /u);
+  assert.match(text(pages.get("admin")), /^Написать Задача по делу /u);
+  assert.doesNotMatch(text(pages.get("admin")), /Доступ к порталу/u);
   // «Написать» и переписка, документы, заявки, договор — ссылки на свои вкладки.
   const admin = pages.get("admin");
   for (const href of ["/messages?case=cccccccc-2222-4222-8222-000000000001", "tab=documents", "tab=route", "tab=money"]) {
@@ -155,9 +152,8 @@ test("no capability is lost: every action of the case overview is still on the p
   assert.match(text(pages.get("needs-curator")), /Назначить куратора/u);
   assert.match(text(pages.get("needs-curator")), /Куратор нужен куратор/u);
   assert.match(text(admin), /Сменить куратора/u);
-  // Доступ к порталу и данные продажи — прежние формы в свёрнутых группах; закрытое дело — «Вернуть в работу».
-  assert.match(admin, /id="portal-access"[\s\S]*?Проверить и подготовить доступ/u);
-  assert.match(admin, /id="sales-data"[\s\S]*?id="sale-conditions"/u);
+  // «Данных продажи» на «Обзоре» дела нет (03.12.2026); закрытое дело — «Вернуть в работу».
+  assert.doesNotMatch(admin, /id="sales-data"|id="sale-conditions"|Данные продажи/u);
   assert.match(text(pages.get("closed-outcome")), /Вернуть в работу/u);
   // Другие вкладки не меняются: адреса проверки выпуска и их testid — прежние.
   const profile = read("src/components/staff/profile/Profile.tsx");

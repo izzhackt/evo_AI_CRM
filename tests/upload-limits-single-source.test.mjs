@@ -165,3 +165,32 @@ test("edge Caddyfile: the host that serves uploads accepts limit + multipart ove
   assert.ok(parseSize(cap[1]) >= UPLOAD_MULTIPART_MAX_BYTES,
     `Caddy layer: max_size ${cap[1]} is below UPLOAD_MULTIPART_MAX_BYTES (${UPLOAD_MULTIPART_MAX_BYTES}); uploads would be cut off at the edge`);
 });
+
+// Видео в шагах пути (миграция 390): свой предел 50 МиБ и один тип video/mp4 живут в src/lib/timeline-video-limits.ts.
+test("timeline videos (390): bucket, SQL checks and config.toml follow src/lib/timeline-video-limits.ts", async () => {
+  const { TIMELINE_VIDEO_BUCKET, TIMELINE_VIDEO_MAX_BYTES, TIMELINE_VIDEO_MIME_TYPES } = await import("../src/lib/timeline-video-limits.ts");
+  assert.equal(TIMELINE_VIDEO_BUCKET, "portal-videos");
+  assert.equal(TIMELINE_VIDEO_MAX_BYTES, 52428800, "the video limit changed: update SQL and config.toml in the same PR");
+  assert.deepEqual([...TIMELINE_VIDEO_MIME_TYPES], ["video/mp4"]);
+  const migration = migrations.filter((item) => item.text.includes(`'${TIMELINE_VIDEO_BUCKET}', '${TIMELINE_VIDEO_BUCKET}'`)).at(-1);
+  assert.ok(migration, `SQL: bucket ${TIMELINE_VIDEO_BUCKET} is not created in any migration`);
+  const insert = /VALUES \('portal-videos', 'portal-videos', TRUE, (\d+), ARRAY\[([^\]]*)\]\)/u.exec(migration.text);
+  assert.ok(insert, `${migration.name}: public bucket insert not found`);
+  assert.equal(Number(insert[1]), TIMELINE_VIDEO_MAX_BYTES, `SQL layer (${migration.name}) bucket file_size_limit drifted`);
+  assert.deepEqual([...insert[2].matchAll(/'([^']+)'/gu)].map((match) => match[1]), [...TIMELINE_VIDEO_MIME_TYPES],
+    `SQL layer (${migration.name}) bucket MIME list drifted`);
+  const { file, body } = latestFunction("platform.record_timeline_video_v1");
+  assert.match(body, new RegExp(`BETWEEN 1 AND ${TIMELINE_VIDEO_MAX_BYTES}\\b`, "u"), `SQL ${file}: record_timeline_video_v1 byte limit drifted`);
+  assert.match(body, /= 'video\/mp4'/u, `SQL ${file}: record_timeline_video_v1 no longer checks video/mp4`);
+  const table = /CREATE TABLE platform\.timeline_videos \(([\s\S]*?)\n\);/u.exec(migration.text);
+  assert.ok(table, `${migration.name}: table platform.timeline_videos not found`);
+  assert.match(table[1], new RegExp(`byte_size BETWEEN 1 AND ${TIMELINE_VIDEO_MAX_BYTES} AND mime_type = 'video/mp4'`, "u"),
+    `SQL layer (${migration.name}) table CHECK drifted`);
+  const config = bucket(TIMELINE_VIDEO_BUCKET);
+  assert.equal(config.size, TIMELINE_VIDEO_MAX_BYTES, "config.toml layer: portal-videos file_size_limit drifted from TIMELINE_VIDEO_MAX_BYTES");
+  assert.deepEqual(config.mimes, [...TIMELINE_VIDEO_MIME_TYPES], "config.toml layer: portal-videos allowed_mime_types drifted");
+  assert.match(/\[storage\.buckets\.portal-videos\]([\s\S]*?)(?:\n\[|$)/u.exec(read("supabase/config.toml"))[1], /public = true/u,
+    "config.toml layer: portal-videos must stay public (owner decision R1)");
+  const globalLimit = /\[storage\]\s[^[]*?file_size_limit = "([^"]+)"/u.exec(read("supabase/config.toml"));
+  assert.ok(globalLimit && parseSize(globalLimit[1]) >= TIMELINE_VIDEO_MAX_BYTES, "config.toml layer: global [storage] limit is below the video limit");
+});

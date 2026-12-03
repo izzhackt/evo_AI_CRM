@@ -301,7 +301,9 @@ test("exposes platform without exposing private or queue schemas", async () => {
   assert.equal(extraSearchPath.includes("pgmq_public"), false);
 });
 
-test("declares the exact private Platform document and WhatsApp media buckets", async () => {
+// The one public bucket is portal-videos (migration 390): instructional timeline videos without personal data, public by the
+// owner's decision of 03.12.2026. Every other declared bucket stays private.
+test("declares the exact private Platform document and WhatsApp media buckets and the public timeline videos bucket", async () => {
   const config = await readFile(supabaseConfigPath, "utf8");
   const bucketNames = Array.from(
     config.matchAll(/^\[storage\.buckets\.([^\]]+)\]$/gm),
@@ -314,10 +316,15 @@ test("declares the exact private Platform document and WhatsApp media buckets", 
     /^\[storage\.buckets\.platform-whatsapp-media\]\n([\s\S]*?)(?=^\[)/m,
   );
 
-  assert.deepEqual(bucketNames, ["platform-documents", "platform-document-exports", "platform-company-files", "platform-whatsapp-media"]);
+  assert.deepEqual(bucketNames, ["platform-documents", "platform-document-exports", "platform-company-files", "platform-whatsapp-media", "portal-videos"]);
   for (const name of bucketNames) {
     const section = config.match(new RegExp(`^\\[storage\\.buckets\\.${name}\\]\\n([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, "mu"));
-    assert.match(section?.[1] ?? "", /^public\s*=\s*false$/mu, `${name} must stay private`);
+    if (name === "portal-videos") {
+      assert.match(section?.[1] ?? "", /^public\s*=\s*true$/mu, "portal-videos is public (owner decision, migration 390)");
+      assert.match(section?.[1] ?? "", /^allowed_mime_types\s*=\s*\["video\/mp4"\]$/mu, "portal-videos takes only video/mp4");
+    } else {
+      assert.match(section?.[1] ?? "", /^public\s*=\s*false$/mu, `${name} must stay private`);
+    }
   }
   assert.ok(documentBucketSection, "platform-documents bucket must be declared");
   assert.match(documentBucketSection[1], /^public\s*=\s*false$/m);

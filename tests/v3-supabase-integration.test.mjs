@@ -28,6 +28,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agents-view.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "board-layout.ts", // #1053 (25.09.2026)
+    "cabinet-wording.ts", // «Кабинет студента»: слова карточки дела (03.12.2026), чистый словарь без Supabase
     "calendar-contract.ts",
     "calendar-source.ts",
     "case-access-contract.ts",
@@ -125,6 +126,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "telephony-request-calls-source.ts", // «Заявки → Звонки» (18.10.2026): исход последнего звонка лидов одним вызовом, platform.telephony_lead_calls_batch_v1 (368), session
     "telephony-settings.ts", // «Настройки → Телефония» T4b (17.10.2026): pure screen contract, no Supabase
     "telephony-task-leads-source.ts", // задача «Перезвонить клиенту» называет клиента (18.10.2026): тот же лид, что читает страница «Задач», session
+    "timeline-videos-source.ts", // «Настройки → Видео» (390, 03.12.2026): RPC администратора от его имени; освобождённый объект удаляет service
     "today-queue.ts", // #1067 (26.09.2026)
     "today-source.ts", // #1067 (26.09.2026)
     "university-form-source.ts",
@@ -207,6 +209,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "telephony-report-source.ts", // блок «Звонки» T10 (17.10.2026)
     "telephony-request-calls-source.ts", // «Заявки → Звонки» (18.10.2026)
     "telephony-task-leads-source.ts", // задача «Перезвонить клиенту» (18.10.2026)
+    "timeline-videos-source.ts", // «Настройки → Видео» (390, 03.12.2026)
     "today-source.ts", // #1067 (26.09.2026)
     "university-form-source.ts",
     "university-geo-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned

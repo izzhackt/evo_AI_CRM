@@ -165,3 +165,39 @@ test("the proxy lets a document sample through without a session; other methods 
   const nested = await proxy(req("app.evoadmissions.com", "/portal/document-samples/a/b.svg"));
   assert.equal(nested.status, 307);
 });
+
+// Обучающий ролик пути (миграция 390, Р1 03.12.2026): публичная страница `/videos/<ключ>` без сессии, только GET/HEAD
+// и только точный шаблон ключа; всё остальное идёт обычным путём прокси.
+const VIDEO_PAGE = "/videos/cn-insurance-buy";
+
+test("route contract: the public video page is exactly /videos/<key>", () => {
+  for (const p of [VIDEO_PAGE, "/videos/a", "/videos/cn-insurance-treatment", `/videos/a${"b".repeat(31)}`]) {
+    assert.equal(routes.isPublicTimelineVideoPage(p), true, p);
+  }
+  for (const p of [
+    "/videos", "/videos/", "/videos/x/y", "/videos/Cn-insurance", "/videos/1abc", "/videos/-abc", "/videos/cn_insurance",
+    `/videos/a${"b".repeat(32)}`, "/videos/cn-insurance-buy/", "/videos/cn%2Dbuy", "/portal/videos/cn-insurance-buy", "/videos/abc.mp4",
+  ]) {
+    assert.equal(routes.isPublicTimelineVideoPage(p), false, p);
+  }
+});
+
+test("the proxy lets the video page through without a session; other methods and shapes are not exempt", async () => {
+  let supabase = 0;
+  const proxy = loadProxy(() => { supabase += 1; });
+  for (const host of ["app.evoadmissions.com", "crm.evoadmissions.com"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await proxy(req(host, VIDEO_PAGE, method));
+      assert.equal(response.headers.get("x-middleware-next"), "1", `${host} ${method} renders the page`);
+      assert.equal(response.headers.get("location"), null);
+      assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
+    }
+  }
+  assert.equal(supabase, 0, "no session or database read");
+  const post = await proxy(req("app.evoadmissions.com", VIDEO_PAGE, "POST"));
+  assert.notEqual(post.headers.get("x-middleware-next"), "1");
+  for (const path of ["/videos/x/y", "/videos/Upper"]) {
+    const response = await proxy(req("app.evoadmissions.com", path));
+    assert.notEqual(response.headers.get("x-middleware-next"), "1", path);
+  }
+});

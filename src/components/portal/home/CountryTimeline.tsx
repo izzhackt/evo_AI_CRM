@@ -154,36 +154,39 @@ function StepPanel({ step, strings, panelId }: Readonly<{ step: TimelineViewStep
             <h4 className="pt-step-subhead" id={`${panelId}-list`}>{strings.checklist}</h4>
             <ul className="pt-step-items" aria-labelledby={`${panelId}-list`}>
               {step.items.map((item) => (
-                <li key={item.id} className="pt-step-item" data-who={item.who}>
+                <li key={item.id} className="pt-step-item" data-who={item.who} data-must-have={item.mustHaveLabel ? "true" : undefined}>
                   <span className="pt-step-who">{item.whoLabel}</span>
                   <div className="pt-step-item-body">
+                    {/* Обязательное (решение владельца 03.12.2026): красная метка со словом, а не одним цветом. */}
+                    {item.mustHaveLabel ? <span className="pt-step-must">{item.mustHaveLabel}</span> : null}
                     {item.appliesTo ? <p className="pt-step-applies">{item.appliesTo}</p> : null}
                     <p className="pt-step-item-text">{item.text}</p>
                     {item.note ? <p className="pt-step-item-note">{item.note}</p> : null}
+                    {/* Ссылка стоит у своего пункта (03.12.2026, владелец), а не внизу шага. */}
+                    {item.links.length > 0 ? (
+                      <ul className="pt-step-links">
+                        {item.links.map((link) => (
+                          <li key={link.id}>
+                            {link.external ? (
+                              <a className="pt-link pt-step-link" href={link.href} target="_blank" rel="noopener noreferrer">
+                                {link.label}
+                                <Icon path={ICON.external} className="pt-step-link-icon" />
+                                <span className="pt-sr-only"> ({strings.external})</span>
+                              </a>
+                            ) : (
+                              <IntentPrefetchLink className="pt-link pt-step-link" href={link.href}>
+                                {link.label}
+                              </IntentPrefetchLink>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 </li>
               ))}
             </ul>
           </>
-        ) : null}
-        {step.links.length > 0 ? (
-          <ul className="pt-step-links">
-            {step.links.map((link) => (
-              <li key={link.id}>
-                {link.external ? (
-                  <a className="pt-link pt-step-link" href={link.href} target="_blank" rel="noopener noreferrer">
-                    {link.label}
-                    <Icon path={ICON.external} className="pt-step-link-icon" />
-                    <span className="pt-sr-only"> ({strings.external})</span>
-                  </a>
-                ) : (
-                  <IntentPrefetchLink className="pt-link pt-step-link" href={link.href}>
-                    {link.label}
-                  </IntentPrefetchLink>
-                )}
-              </li>
-            ))}
-          </ul>
         ) : null}
       </div>
       <div className="pt-step-done">

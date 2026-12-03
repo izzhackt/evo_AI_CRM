@@ -17,6 +17,8 @@ import { cscaAvailableFor, cscaHomeDates, selectCscaHomeCard } from "@/lib/porta
 import { readCscaHome } from "@/lib/portal/csca-source";
 import { getPortalStrings } from "@/lib/portal/i18n";
 import { selectStudentJourney, timelineCountryOptions } from "@/lib/portal/student-journey";
+import { timelineVideoHrefs } from "@/lib/portal/timeline-video-routes";
+import { readPublishedTimelineVideoKeys } from "@/lib/portal/timeline-videos-source";
 import {
   readStudentUniversitiesByIds,
   readStudentUniversityFavorites,
@@ -76,7 +78,8 @@ export default async function StudentPortalHomePage({
   // чтений здесь больше нет; «Что нового» (лента «Входящих») — только assisted.
   // «Мой список» (#1355): выбранные программы читаются в той же волне.
   // 18.11.2026: до договора (approved) своя анкета даёт даты отметок «отправлена» и «одобрена»; сбой — прежняя карточка.
-  const [overviewResult, news, favoritesResult, choiceRead, preparations, ownApplication] = await Promise.all([
+  // 03.12.2026: опубликованные ролики пути (390) в той же волне; сбой - пусто, видео-ссылок нет.
+  const [overviewResult, news, favoritesResult, choiceRead, preparations, ownApplication, videoKeys] = await Promise.all([
     tier === "assisted"
       ? readStudentPortalOverview()
         .then((value): { ok: true; value: StudentPortalOverview | null } => ({ ok: true, value }))
@@ -110,6 +113,7 @@ export default async function StudentPortalHomePage({
     }),
     readStudentCatalogPreparations(actor.studentCaseId).catch(() => null),
     tier === "approved" ? readOwnStudentApplication().catch((): null => null) : Promise.resolve(null),
+    readPublishedTimelineVideoKeys(),
   ]);
   const { choice, cscaHome, capital } = choiceRead;
   const now = new Date();
@@ -120,6 +124,7 @@ export default async function StudentPortalHomePage({
     boardStage: overviewResult.ok ? overviewResult.value?.boardStage ?? null : null,
     locale,
     now,
+    videos: timelineVideoHrefs(videoKeys, locale),
   });
   const cscaDates = cscaHomeDates({ choice, home: cscaHome, homeStrings: strings });
   const cscaCard = selectCscaHomeCard({

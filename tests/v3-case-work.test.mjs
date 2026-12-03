@@ -13,9 +13,6 @@ import {
   caseContacts,
   caseMomentLabel,
   caseOpenTasks,
-  casePortalStatus,
-  caseSaleBlocks,
-  caseSaleSummary,
 } from "../src/components/staff/profile/case-work-view.ts";
 import { studentsDocumentsLine } from "../src/components/staff/students/students-queue-view.ts";
 import { caseDocumentsAwaitCurator, caseSectionAccessForState, readCaseProfileSections } from "../src/lib/v3/case-access-contract.ts";
@@ -36,11 +33,6 @@ const surfaces = new Map(JSON.parse(execFileSync(
   [fileURLToPath(new URL("./e2e/case-static-render.cjs", import.meta.url)), "--json"],
   { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 )).map((surface) => [surface.name, surface.html]));
-// Настоящий разбор ответа RPC условий дела (290) с его зависимостями, без подмен: модуль тянет импорты без расширения.
-const { parseCaseSaleConditionsResult } = await import(`data:text/javascript;base64,${Buffer.from((await build({
-  entryPoints: [fileURLToPath(new URL("../src/lib/lead-sale-conditions-contract.ts", import.meta.url))],
-  bundle: true, write: false, platform: "node", format: "esm",
-})).outputFiles[0].text).toString("base64")}`);
 const texts = (html) => html.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ").trim();
 /**
  * Разметка без свёрнутого: закрытых `<details>` и скрытых областей
@@ -128,12 +120,9 @@ test("the correspondence line is the latest message by sequence and never a read
   assert.doesNotMatch(source, /case_chat_command|mode: "read"/u);
 });
 
-test("applications put the primary option first; portal status is read, never guessed", () => {
+test("applications put the primary option first", () => {
   const row = (id, primary, programName) => ({ universityApplicationId: id, isPrimary: primary, institutionName: "Университет", programName, status: "preparation", universityDeadlineOn: null });
   assert.deepEqual(caseApplicationLines([row("a", false, null), row("b", true, "Экономика")]).map((line) => [line.id, line.title]), [["b", "Университет · Экономика"], ["a", "Университет"]]);
-  assert.deepEqual(casePortalStatus(null), { text: "не проверен", tone: "muted" });
-  assert.equal(casePortalStatus({ status: "approved" }).text, "анкета одобрена");
-  assert.equal(casePortalStatus({ status: "pending" }).tone, "warn");
 });
 
 test("the case view (Student 360, Э4): stage and «Что дальше» under the name, work first, one solid red only while the case awaits acceptance", () => {
@@ -267,25 +256,19 @@ test("329: the staff sees that a student has no cabinet and the agent gets an ho
   assert.match(script, /a329_already_applied/u);
 });
 
-test("Admin: sales forms and portal access are collapsed groups under «Сведения»; contacts are one fact", () => {
+test("Admin: no «Данные продажи» group and no sale forms on the case overview; the cabinet is its own card, not a group; contacts are one fact", () => {
   const html = surfaces.get("admin");
   const shown = visible(html);
   const text = texts(html);
   assert.equal((shown.match(/bg-accent (?:px|text)/gu) ?? []).length, 0);
-  assert.match(html, /<details name="case-edit" id="sales-data" data-lead-group="" data-testid="v3-case-sales-data"[^>]*><summary[^>]*><span[^>]*><span class="t-item text-fg">Данные продажи<\/span>/u);
-  for (const block of ["Условия продажи", "Договор и оплата", "Пожелания", "Образование", "Условия"]) {
-    assert.doesNotMatch(texts(shown), new RegExp(`(?:^| )${block} .*Сохранить`, "u"), block);
-  }
-  assert.match(html, /id="sale-conditions"/u, "the sale conditions anchor still exists inside «Данные продажи»");
-  // Раскрытые «Данные продажи» не добавляют красных: четыре «Сохранить» — спокойные кнопки.
-  const salesData = html.slice(html.indexOf('id="sales-data"'));
-  assert.equal((salesData.match(/bg-accent (?:px|text)/gu) ?? []).length, 0, "no solid red inside «Данные продажи»");
-  assert.equal((salesData.match(/>(?:Сохранить|Сохранить условия)<\/button>/gu) ?? []).length, 4);
-  assert.match(read("src/components/staff/profile/CaseWorkParts.tsx"), /<SalesOverview [^>]*requestIds=\{input\.requestIds\} quiet groups \/>/u);
+  // Решение владельца 03.12.2026: условия продажи правятся в карточке лида, на деле их нет, даже когда они прочитаны.
+  assert.doesNotMatch(html, /id="sales-data"|data-testid="v3-case-sales-data"|data-testid="v3-case-groups"|data-testid="v3-sales-groups"|id="sale-conditions"/u);
+  assert.doesNotMatch(text, /Данные продажи|Условия продажи|Пожелания|Бюджет и ограничения|Сохранить условия/u);
   // Один вид денег на карточку (как в таблице «Оплата»): «900 USD», не «900 $».
   assert.match(text, /Оплата 40% оплачено · остаток 900 USD/u);
-  assert.match(html, /<details name="case-edit" id="portal-access" data-lead-group="" data-testid="v3-case-portal"[^>]*>/u);
-  assert.match(text, /Доступ к порталу анкета одобрена/u);
+  // «Доступ к порталу» (03.12.2026) больше не группа и не строка «Сведений»: кабинет студента — карточка (tests/cabinet-card.test.mjs).
+  assert.doesNotMatch(html, /id="portal-access"|data-testid="v3-case-portal"/u);
+  assert.doesNotMatch(text, /Доступ к порталу|Портал анкета/u);
   assert.match(text, /Сведения Направление Китай Сменить направление Куратор АО Айгүл Осмонова Сменить куратора Передал Эрмек Токтосунов · 30\.08 12:00 Передано в поступление Контакты \+996 000 000 001 student@example\.invalid Приём дела Дело принято куратором Согласованный контакт: 24\.09\.2026/u);
   assert.match(html, /href="tel:\+996000000001"/u);
   // «Сменить куратора» открывает замещение панелью в этой же карточке (`panel=curator`), а не уводит в «Нагрузку кураторов»; возврат в список сохраняется.
@@ -335,7 +318,7 @@ test("the page: name as h1, «Дело студента» tab title, back to the
   assert.match(profile, /tabs\.length > 1 \? \(\s*<QueueTabStrip/u);
   assert.match(read("src/components/staff/queue/QueueTabStrip.tsx"), /tabIndex=\{focusable \? 0 : undefined\}\n\s+data-tab-strip=\{focusable \? "" : undefined\}/u);
   assert.match(read("src/app/(staff)/staff.css"), /\.v3-world \[data-tab-strip\] \.v3-choice:focus-visible \{\n {2}outline-offset: -2px;\n\}/u);
-  // Прежний «Обзор» лида рисует ту же часть продажи, что «Данные продажи» дела.
+  // Прежний «Обзор» лида рисует часть продажи (менеджер, переход, четыре блока условий) через `SalesOverview`.
   assert.match(read("src/components/staff/profile/tabs.tsx"), /<SalesOverview profile=\{profile\} sales=\{sales\} draft=\{draft\} actor=\{actor\} requestIds=\{requestIds\} quiet \/>/u);
   // Строка очереди дела — то же чтение 241, выбранная по id; не нашлась — null, а не выдумка.
   const source = read("src/lib/v3/case-work-source.ts");
@@ -353,9 +336,6 @@ test("direct case: «Контакты» come from the анкета fields with o
   // Снимок дела (Малайзия) - единственный источник; в строке очереди (Китай) другое значение, оно не берётся.
   assert.match(text, /Сведения Направление Малайзия Сменить направление Куратор .* Контакты \+996 000 000 002 student-2@example\.invalid не подтверждено Документы/u);
   assert.doesNotMatch(text, /Направление Китай/u);
-  // «Доступ к порталу» по-прежнему ждёт подтверждённую почту клиента: неподтверждённое поле анкеты его не заполняет.
-  assert.match(text, /Нет рабочего email — добавьте его/u);
-  assert.doesNotMatch(html, /name="email" value="student-2@example\.invalid"/u);
   // Одна подпись на оба значения, а не по подписи у каждого.
   assert.equal((text.match(/не подтверждено/gu) ?? []).length, 1);
   assert.match(html, /href="tel:\+996000000002"/u);
@@ -369,64 +349,18 @@ test("direct case: «Контакты» come from the анкета fields with o
   assert.doesNotMatch(html, /<[^>]+class="[^"]*\b(?:text-danger|text-warn)\b[^"]*"[^>]*>не подтверждено/u);
 });
 
-/** Разметка группы «Данные продажи» (`details`) от её начала до закрытия; "" - группы нет. */
-function saleGroup(html) {
-  const at = html.indexOf('data-testid="v3-case-sales-data"');
-  if (at < 0) return "";
-  const open = html.lastIndexOf("<details", at);
-  return html.slice(open, html.indexOf("</details>", at) + "</details>".length);
-}
-
-test("direct case: «Данные продажи» show the conditions of the converted lead read-only, with the sum and the day in the title", () => {
-  const html = surfaces.get("direct-case");
-  const group = saleGroup(html);
-  assert.ok(group, "the group is drawn");
-  // Закрыта (раскрывает `?panel=sales` и `#sale-conditions`); в строке у названия - сумма и день продажи.
-  assert.doesNotMatch(group.slice(0, group.indexOf(">") + 1), /\bopen\b/u);
-  assert.match(texts(group), /^Данные продажи 1 500,00 USD · 01\.09\.2026 /u);
-  // Заполнено только то, что внесено при создании дела: один блок без подзаголовка, две строки, без пустых ключей.
-  assert.match(texts(group), /Дата продажи 01\.09\.2026 Сумма 1 500,00 USD$/u);
-  assert.doesNotMatch(texts(group), /Услуга|Оплачено|Заметка|Пожелания|Образование|Условия|Бюджет|Стипендия/u);
-  assert.equal((group.match(/<h3/gu) ?? []).length, 0);
-  // Только чтение: ни полей, ни кнопок, ни форм.
-  assert.doesNotMatch(group, /<(?:input|select|textarea|button|form)\b/u);
-  // Якорь «Условия продажи» из «Договора и оплаты» стоит в самой группе; день - <time>.
-  assert.match(group, /id="sale-conditions"/u);
-  assert.match(group, /<time dateTime="2026-09-01"[^>]*>01\.09\.2026<\/time>/u);
-});
-
-test("direct case with all four blocks: titles, the budget period as a word, no raw keys, still no form", () => {
-  const group = saleGroup(surfaces.get("direct-case-sale-full"));
-  const text = texts(group);
-  assert.match(text, /Условия продажи Услуга\/пакет Поступление в Китай «под ключ» Дата продажи 28\.08\.2026 Сумма 1 500,00 USD Заметка об оплате Вторая часть — после оффера\./u);
-  assert.match(text, /Пожелания Страны Китай Направления Экономика, IT Уровень образования Бакалавриат Год поступления 2027 Сезон поступления Осень Интересующие университеты Шанхайский университет/u);
-  assert.match(text, /Образование Текущее образование 11 класс Класс \/ курс 4,6 Уровень английского IELTS 6\.0 Условия Бюджет 8 000,00 USD в год Стипендия Нужна частичная/u);
-  // Пустые ключи (оценки, сертификаты, оплачено, примечание условий) не рисуются.
-  assert.doesNotMatch(text, /Оценки|Сертификаты|Оплачено|Ограничения и пожелания/u);
-  assert.equal((group.match(/<h3/gu) ?? []).length, 4);
-  assert.doesNotMatch(group, /<(?:input|select|textarea|button|form)\b/u);
-  assert.doesNotMatch(group, /\byear\b|\bprogram\b|service_cost|conditions_budget|wishes_|revision/u);
-  assert.match(text, /^Данные продажи 1 500,00 USD · 28\.08\.2026 /u);
-});
-
-test("direct case without a finance section: the group holds the signing day only, no money", () => {
-  const html = surfaces.get("direct-case-closed-fields");
-  const group = saleGroup(html);
-  assert.match(texts(group), /^Данные продажи 01\.09\.2026 Дата продажи 01\.09\.2026$/u);
-  assert.doesNotMatch(texts(group), /USD|Сумма|Оплачено/u);
-  // Права на анкету нет и в снимке нет направления: ни «Контактов», ни выдуманного направления.
-  const text = texts(html);
+test("direct case: no «Данные продажи» group even when the conditions of the converted lead are in the draft", () => {
+  for (const name of ["direct-case", "direct-case-sale-full", "direct-case-closed-fields"]) {
+    const html = surfaces.get(name);
+    assert.doesNotMatch(html, /id="sales-data"|data-testid="v3-case-sales-data"|data-testid="v3-case-groups|id="sale-conditions"|v3-case-sale-unavailable/u, name);
+    assert.doesNotMatch(texts(html), /Данные продажи|Условия продажи|Дата продажи|Услуга\/пакет|Бюджет|Не удалось прочитать данные продажи/u, name);
+  }
+  // Право на анкету закрыто и направления в снимке нет: ни «Контактов», ни выдуманного направления (страница работает).
+  const closed = surfaces.get("direct-case-closed-fields");
+  const text = texts(closed);
   assert.match(text, /Направление Не выбрано /u);
   assert.doesNotMatch(text, /Контакты/u);
-  assert.doesNotMatch(html, /href="(?:tel|mailto):/u);
-});
-
-test("direct case whose conditions could not be read: the group says so, the page works", () => {
-  const html = surfaces.get("direct-case-sale-unavailable");
-  const group = saleGroup(html);
-  assert.match(texts(group), /^Данные продажи не прочитаны Не удалось прочитать данные продажи\. Обновите страницу, чтобы повторить\.$/u);
-  assert.match(group, /<p role="alert"[^>]*data-testid="v3-case-sale-unavailable"/u);
-  assert.match(texts(html), /Сведения Направление Малайзия/u);
+  assert.doesNotMatch(closed, /href="(?:tel|mailto):/u);
 });
 
 test("direct case without a direction in the snapshot and without stored conditions: «Не выбрано», no group, no fallback", () => {
@@ -440,7 +374,7 @@ test("direct case without a direction in the snapshot and without stored conditi
   assert.equal((text.match(/источники расходятся/gu) ?? []).length, 1);
   assert.doesNotMatch(text, /не подтверждено/u);
   assert.doesNotMatch(html, /\bconflict\b|\bconfirmed\b/u);
-  assert.equal(saleGroup(html), "");
+  assert.doesNotMatch(html, /id="sales-data"/u);
   assert.doesNotMatch(html, /id="sale-conditions"/u);
 });
 
@@ -495,52 +429,6 @@ test("the direction is the snapshot's only: no queue-row or target-country fallb
   for (const inherited of ["constructor", "__proto__", "toString", "valueOf"]) assert.equal(country(inherited), null, inherited);
 });
 
-test("a case without a lead: Admin sees the invite address beside the button with the unconfirmed mark", () => {
-  const html = surfaces.get("direct-case-client-email");
-  const text = texts(html);
-  assert.match(text, /Приглашение уйдёт на: client@example\.invalid Почта из карточки клиента — проверьте\./u);
-  assert.match(html, /name="email" value="client@example\.invalid"/u);
-  // Адрес рядом с кнопкой, в той же форме.
-  const line = html.indexOf('data-testid="student-portal-invite-email"');
-  assert.ok(line > 0 && line < html.indexOf("Проверить и подготовить доступ", line));
-  // В контакты «Сведений» почта клиента не попадает: адрес только в блоке доступа.
-  assert.doesNotMatch(html, /mailto:client@example\.invalid/u);
-  // Дело с лидом: адрес из той же карточки клиента, пометка та же.
-  assert.match(texts(surfaces.get("lead-card-email")), /Приглашение уйдёт на: lead-card@example\.invalid Почта из карточки клиента — проверьте\./u);
-  // Адрес совпал с одобренной анкетой студента: пометки нет.
-  const confirmed = texts(surfaces.get("admin"));
-  assert.match(confirmed, /Приглашение уйдёт на: student@example\.invalid/u);
-  assert.doesNotMatch(confirmed, /Почта из карточки клиента/u);
-  // Адреса нет: строка не рисуется, остаётся честное «Нет рабочего email».
-  assert.doesNotMatch(texts(surfaces.get("direct-case")), /Приглашение уйдёт на/u);
-});
-
-test("a case without a lead: only a real Admin reads the client's address; a role preview and every other role do not", async () => {
-  const { portalInviteEmailFor } = await import("../src/lib/v3/portal-invite-email.ts");
-  let reads = 0;
-  const readClientEmail = async () => { reads += 1; return "client@example.invalid"; };
-  assert.equal(await portalInviteEmailFor({ systemRole: "admin", presentationRole: null }, readClientEmail), "client@example.invalid");
-  assert.equal(reads, 1);
-  for (const systemRole of ["staff", "", "ADMIN"]) {
-    assert.equal(await portalInviteEmailFor({ systemRole, presentationRole: null }, readClientEmail), null, systemRole);
-  }
-  // Admin в просмотре под другой ролью: блок ему не показывают, значит и почту не читаем (#1332).
-  for (const presentationRole of ["sales", "admissions"]) {
-    assert.equal(await portalInviteEmailFor({ systemRole: "admin", presentationRole }, readClientEmail), null, presentationRole);
-  }
-  assert.equal(reads, 1, "the read does not run for anyone else");
-  assert.doesNotMatch(surfaces.get("direct-case-curator-no-email"), /client@example\.invalid|student-portal-invite-email/u);
-
-  // readCaseProfile целиком: адрес читает ровно один вызов, и он закрыт этим решением по самому актору
-  // (не по роли-строке); других чтений почты клиента в ветке дела нет.
-  const source = read("src/lib/v3/profile-source.ts");
-  const branch = source.slice(source.indexOf("async function readCaseProfile("), source.indexOf("async function readLeadProfile("));
-  assert.equal(branch.match(/readStudentCaseClientEmail\(/gu)?.length, 1, "one client-email read in the whole case branch");
-  assert.equal(branch.match(/readCaseClientEmail\(/gu), null, "no direct reader bypasses the gate");
-  assert.match(branch, /portalInviteEmailFor\(actor, \(\) => readStudentCaseClientEmail\(actor, canonicalCaseId\)\)/u);
-  assert.doesNotMatch(branch, /actor\.systemRole === "admin"[\s\S]{0,80}readStudentCaseClientEmail/u, "no ad-hoc role check next to the read");
-});
-
 test("the invite address stays visible after a blocked answer (the form stays), and hides only once an invite is issued or pending", async () => {
   const { inviteAddressVisible } = await import("../src/lib/v3/portal-invite-email.ts");
   for (const status of [undefined, "invalid", "unavailable", "inviteFailed", "forbidden", "blocked"]) {
@@ -560,129 +448,28 @@ test("the invite address counts as confirmed only when it matches the student's 
   assert.equal(inviteEmailConfirmed("student@example.invalid", { ...approved, status: "pending" }), false, "a pending application confirms nothing");
   assert.equal(inviteEmailConfirmed("student@example.invalid", null), false);
   assert.equal(inviteEmailConfirmed(null, approved), false);
-  // Все места, где блок рисуется, передают это решение, а не значение по умолчанию.
-  for (const path of ["CaseWorkParts", "LeadWorkParts", "Profile"]) {
+  // Все места, где блок рисуется (карточка дела его больше не рисует, 03.12.2026), передают это решение, а не значение по умолчанию.
+  for (const path of ["LeadWorkParts", "Profile"]) {
     const file = readFileSync(new URL(`../src/components/staff/profile/${path}.tsx`, import.meta.url), "utf8");
     assert.equal((file.match(/<StudentPortalAccessControls/gu) ?? []).length, (file.match(/emailConfirmed=\{inviteEmailConfirmed\(/gu) ?? []).length, path);
   }
 });
 
-test("the invite reader takes the email of this case's client inside this organization; a failed or empty read gives nothing", async () => {
-  const { readCaseClientEmail } = await import("../src/lib/v3/portal-invite-email.ts");
-  const fake = (answers, calls = []) => ({
-    calls,
-    schema: (name) => ({ from: (table) => {
-      calls.push([name, table]);
-      const query = { select: () => query, eq: (column, value) => { calls.push([column, value]); return query; }, maybeSingle: async () => answers[table] };
-      return query;
-    } }),
-  });
-  const found = fake({ student_cases: { data: { canonical_client_id: "client-1" }, error: null }, clients: { data: { email: " a@example.invalid " }, error: null } });
-  assert.equal(await readCaseClientEmail(found, "org-1", "case-1"), "a@example.invalid");
-  assert.deepEqual(found.calls, [["platform", "student_cases"], ["organization_id", "org-1"], ["id", "case-1"], ["platform", "clients"], ["organization_id", "org-1"], ["id", "client-1"]]);
-  const noCase = { student_cases: { data: null, error: { message: "boom" } }, clients: { data: { email: "a@example.invalid" }, error: null } };
-  assert.equal(await readCaseClientEmail(fake(noCase), "org-1", "case-1"), null);
-  const noClient = { student_cases: { data: { canonical_client_id: "client-1" }, error: null }, clients: { data: null, error: { message: "boom" } } };
-  assert.equal(await readCaseClientEmail(fake(noClient), "org-1", "case-1"), null);
-  const empty = { student_cases: { data: { canonical_client_id: "client-1" }, error: null }, clients: { data: { email: "  " }, error: null } };
-  assert.equal(await readCaseClientEmail(fake(empty), "org-1", "case-1"), null);
-});
-
-test("a case without an open lead can be invited to the portal: the Admin block gets the client's email, the contact rows do not", () => {
-  const fileOf = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  assert.match(fileOf("src/lib/v3/profile-source.ts"), /const inviteEmailRead = portalInviteEmailFor\(actor, \(\) => readStudentCaseClientEmail\(actor, canonicalCaseId\)\);[\s\S]*?portalInviteEmail: await inviteEmailRead,/u);
-  const reader = fileOf("src/lib/v3/portal-invite-email.ts");
-  assert.match(reader, /from\("clients"\)\.select\("email"\)/u);
-  assert.doesNotMatch(reader, /createPlatformSupabaseServiceClient/u, "the read stays under the staff session and RLS");
-});
-
-test("the case-only branch of readCaseProfile keeps the client e-mail/phone null (portal access needs a confirmed e-mail) and reads the sale conditions apart", () => {
+test("the case-only branch of readCaseProfile keeps the client e-mail/phone null (portal access needs a confirmed e-mail) and reads no sale conditions", () => {
   const source = read("src/lib/v3/profile-source.ts");
   const branch = source.slice(source.indexOf("async function readCaseProfile("), source.indexOf("async function readLeadProfile("));
-  assert.match(branch, /person: data\.studentCase\.studentDisplayName,[\s\S]*?email: null,\n {4}portalInviteEmail: [^\n]+\n {4}phone: null,\n {4}student: true,/u);
+  assert.match(branch, /person: data\.studentCase\.studentDisplayName,[\s\S]*?email: null,\n {4}phone: null,\n {4}student: true,/u);
+  assert.doesNotMatch(source, /portalInviteEmail|readStudentCaseClientEmail|readCaseClientEmail/u, "the case read no longer fetches the client's e-mail for an invitation");
   assert.match(source, /direction: data\.studentCase\.admissionsDirection \?\? null,\n {4}applications: data\.applications,/u);
   // Контакты собираются чистой функцией из уже прочитанного, без нового чтения.
   const parts = read("src/components/staff/profile/CaseWorkParts.tsx");
   assert.match(parts, /contacts(?:=\{|: )caseContacts\(\{ phone: profile\.phone, email: profile\.email \}, draft\.profileFields\)/u);
-  assert.match(parts, /email=\{profile\.email \?\? profile\.portalInviteEmail \?\? null\}/u, "portal access still takes the client e-mail only, never the анкета value");
-  // Условия продажи (290): одно чтение дела параллельно с делом, не бросает, без запасного пути; блок лида остаётся null.
-  assert.match(branch, /const saleRead = readCaseSaleData\(actor, canonicalCaseId\);\n[\s\S]*?const inviteEmailRead = [^\n]+\n[\s\S]*?const data = await fullCaseRead;/u);
-  assert.match(branch, /\.\.\.\(await saleRead\),/u);
-  assert.match(source, /saleConditions: conditions && caseSaleBlocks\(conditions\)\.length > 0 \? conditions : null/u);
-  assert.match(source, /return \{ saleConditions: null, saleConditionsUnavailable: true \};/u);
+  // «Данных продажи» на деле нет (03.12.2026): ни отдельного чтения условий дела, ни запасных признаков в черновике.
+  assert.doesNotMatch(source, /readCaseSaleData|readCaseSaleConditions|saleConditionsUnavailable|caseSaleBlocks|saleRead/u);
   assert.match(source, /\n {4}saleConditions: null,\n {4}\/\/ Same scoping as saleConditions above/u);
-  const read290 = read("src/lib/v3/lead-sale-conditions-source.ts");
-  assert.match(read290, /rpc\("staff_student_case_sale_conditions_v1", \{\n {4}p_organization_id: actor\.organizationId, p_student_case_id: studentCaseId,\n {2}\}\);\n {2}return parseCaseSaleConditionsResult\(\{ data, error \}, actor\.organizationId\);/u);
+  assert.doesNotMatch(read("src/lib/v3/lead-sale-conditions-source.ts"), /staff_student_case_sale_conditions_v1/u, "the 290 database function stays, the app no longer calls it");
 });
 
-test("parseCaseSaleConditionsResult: the function's own refusal and NULL are «no conditions»; every other failure is a failure", () => {
-  const ORG = "00000000-0000-4000-8000-0000000000a1";
-  const answer = {
-    organization_id: ORG, lead_id: "00000000-0000-4000-8000-0000000000b1", revision: "1", service_label: "", signing_date: "2026-09-01",
-    service_cost_raw: "", service_cost_minor: 150000, service_cost_currency: "USD", paid_raw: "", paid_minor: null, paid_currency: null,
-    payment_note: "", wishes_countries: "", wishes_study_fields: "", wishes_education_level: "", wishes_intake_year: null,
-    wishes_intake_season: "", wishes_universities: "", education_current: "", education_grade: "", education_marks: "",
-    education_english: "", education_certificates: "", conditions_budget_raw: "", conditions_budget_minor: null,
-    conditions_budget_currency: null, conditions_budget_period: "", conditions_scholarship: "", conditions_note: "",
-    updated_by_membership_id: null, updated_at: null, linked_sales_register: null,
-  };
-  const ok = parseCaseSaleConditionsResult({ data: answer, error: null }, ORG);
-  assert.equal(ok.serviceCostMinor, 150000);
-  assert.equal(ok.serviceCostCurrency, "USD");
-  assert.equal(ok.signingDate, "2026-09-01");
-  assert.equal(ok.revision, 1);
-  assert.equal(ok.linkedSalesRegister, null);
-  // Не дело прямого студента: функция ответила NULL.
-  assert.equal(parseCaseSaleConditionsResult({ data: null, error: null }, ORG), null);
-  // Отказ самой функции (нет права на дело целиком, читатель «Ждут куратора»): условий нет, не сбой.
-  assert.equal(parseCaseSaleConditionsResult({ data: null, error: { code: "42501", message: "case_sale_conditions_forbidden" } }, ORG), null);
-  // «Нет права на функцию» (миграция не применена, EXECUTE отозван) - тот же код 42501, но это сбой, не молчание.
-  for (const error of [
-    { code: "42501", message: "permission denied for function staff_student_case_sale_conditions_v1" },
-    { code: "42883", message: "function platform.staff_student_case_sale_conditions_v1(uuid, uuid) does not exist" },
-    { code: "PGRST202", message: "Could not find the function" },
-    { code: "42501" },
-    { message: "case_sale_conditions_forbidden" },
-  ]) assert.throws(() => parseCaseSaleConditionsResult({ data: null, error }, ORG), /Sale conditions are unavailable/u, JSON.stringify(error));
-  // Неверная форма и чужая организация - сбой, а не показ.
-  assert.throws(() => parseCaseSaleConditionsResult({ data: { ...answer, extra: 1 }, error: null }, ORG), /unavailable/u);
-  assert.throws(() => parseCaseSaleConditionsResult({ data: answer, error: null }, "00000000-0000-4000-8000-0000000000ff"), /unavailable/u);
-});
-
-test("caseSaleBlocks: only what is filled, the lead card's words, money as the money tab writes it, nothing raw", () => {
-  const blank = {
-    leadId: "l", organizationId: "o", revision: 1, serviceLabel: "", signingDate: null, serviceCostRaw: "", serviceCostMinor: null,
-    serviceCostCurrency: null, paidRaw: "", paidMinor: null, paidCurrency: null, paymentNote: "", wishesCountries: "", wishesStudyFields: "",
-    wishesEducationLevel: "", wishesIntakeYear: "", wishesIntakeSeason: "", wishesUniversities: "", educationCurrent: "", educationGrade: "",
-    educationMarks: "", educationEnglish: "", educationCertificates: "", conditionsBudgetRaw: "", conditionsBudgetMinor: null,
-    conditionsBudgetCurrency: null, conditionsBudgetPeriod: null, conditionsScholarship: "", conditionsNote: "", updatedByMembershipId: null,
-    updatedAt: null, linkedSalesRegister: null,
-  };
-  assert.deepEqual(caseSaleBlocks(blank), []);
-  assert.deepEqual(caseSaleBlocks({ ...blank, serviceLabel: "   ", paymentNote: "\n", wishesCountries: " " }), [], "blank and whitespace are nothing");
-  const sale = caseSaleBlocks({ ...blank, serviceCostMinor: 150050, serviceCostCurrency: "USD", signingDate: "2026-09-01" });
-  // Разделитель тысяч - из Intl (в ru-RU это узкий неразрывный пробел), как у вкладки «Договор и оплата».
-  const thousand = (n) => new Intl.NumberFormat("ru-RU").format(n);
-  assert.deepEqual(sale, [{ key: "sale", title: "Условия продажи", rows: [
-    { key: "signing_date", label: "Дата продажи", value: "01.09.2026", day: "2026-09-01" },
-    { key: "service_cost", label: "Сумма", value: `${thousand(1500)},50 USD` },
-  ] }]);
-  assert.equal(caseSaleSummary(sale), `${thousand(1500)},50 USD · 01.09.2026`);
-  // Сумма текстом (как её набрал продавец) показывается, если числа нет; число главнее текста.
-  assert.equal(caseSaleBlocks({ ...blank, serviceCostRaw: " 1500 у.е. " })[0].rows[0].value, "1500 у.е.");
-  assert.equal(caseSaleBlocks({ ...blank, serviceCostRaw: "5", serviceCostMinor: 100, serviceCostCurrency: "KGS" })[0].rows[0].value, "1,00 KGS");
-  // Бюджет с периодом словом; период без суммы ничего не пишет.
-  assert.equal(caseSaleBlocks({ ...blank, conditionsBudgetMinor: 800000, conditionsBudgetCurrency: "EUR", conditionsBudgetPeriod: "program" })[0].rows[0].value, `${thousand(8000)},00 EUR за программу`);
-  assert.deepEqual(caseSaleBlocks({ ...blank, conditionsBudgetPeriod: "year" }), []);
-  // Блок без значений не рисуется, подпись блока - слова карточки лида; без денег - название строкой.
-  const wishes = caseSaleBlocks({ ...blank, wishesIntakeYear: "2027", educationEnglish: "IELTS 6.0" });
-  assert.deepEqual(wishes.map((block) => block.title), ["Пожелания", "Образование"]);
-  assert.equal(caseSaleSummary(wishes), "пожелания, образование");
-  assert.equal(caseSaleSummary(caseSaleBlocks({ ...blank, signingDate: "2026-09-01" })), "01.09.2026");
-});
-
-// Дело «Ждёт куратора» у Admin (17.10.2026): снимок разделов обещает документы, рабочего места документов у
-// `pending` в базе нет (113: только `active` и `closed`) — страница не должна падать «Не удалось открыть экран».
 test("a «Ждёт куратора» case: the section access drops documents only, only for pending, and never grants anything", () => {
   const all = { documents: true, finance: true, studentProfile: true, contract: true };
   assert.deepEqual(caseSectionAccessForState(all, "pending"), { documents: false, finance: true, studentProfile: true, contract: true });
@@ -960,11 +747,12 @@ test("every select of the lead-card forms has an accessible name, and the budget
   assert.match(card, /<option value="">Не указана<\/option>\s*\{SALE_CONDITION_CURRENCIES\.map/u);
 });
 
-test("Student 360 «Данные продажи» keeps the lead's linked WhatsApp conversation, gated by messaging.read", () => {
+test("the case overview draws no sales group; the lead overview keeps the lead's linked WhatsApp conversation, gated by messaging.read", () => {
   const tabs = read("src/components/staff/profile/tabs.tsx");
   assert.match(tabs, /staffPresentationCan\(actor, "messaging\.read"\)/u);
-  assert.match(tabs, /data-testid="v3-sales-groups">\s*<LinkedConversationLinks sales=\{sales\} actor=\{actor\}/u);
+  assert.doesNotMatch(tabs, /v3-sales-groups|groups\?: boolean/u);
   assert.match(tabs, /<LinkedConversationLinks sales=\{sales\} actor=\{actor\} className="flex flex-col gap-1 border-t/u);
+  assert.doesNotMatch(read("src/components/staff/profile/CaseWorkParts.tsx"), /SalesOverview|salesData|CaseSaleData/u);
 });
 
 test("the contract download reads the file through the staff session, the service key only signs the link", async () => {

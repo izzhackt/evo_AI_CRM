@@ -94,9 +94,6 @@ function setup({ salesRead, state = "pending" }) {
     getPlatformLeadAdmissionsHandoff: () => reads("handoff"),
     getPlatformLeadAdmissionsGate: () => reads("gate"),
     readStudentCaseCabinetOrigin: () => reads("cabinetOrigin"),
-    readCaseSaleConditions: () => reads("caseSaleConditions"),
-    readStudentCaseClientEmail: () => reads("clientEmail"),
-    portalInviteEmailFor: (_actor, read) => read(),
     createSupabaseServerClient: async () => ({ schema: () => ({ rpc: (name) => reads(`rpc:${name}`) }) }),
   };
   globalThis.__pc = { call: (name, args) => handlers[name]?.(...args) };

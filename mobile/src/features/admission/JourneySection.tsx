@@ -55,6 +55,14 @@ function StepPanel({ step }: { step: TimelineViewStep }) {
                 </Text>
               </View>
               <View style={{ flex: 1, gap: 2 }}>
+                {/* Обязательное (решение владельца 03.12.2026): красная метка со словом, как на вебе (`.pt-step-must`). */}
+                {item.mustHaveLabel ? (
+                  <View testID={`item-must-${item.id}`} style={{ alignSelf: "flex-start", marginBottom: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: tokens.radiusChip, backgroundColor: tokens.accent }}>
+                    <Text variant="caption" bold tone="onAccent">
+                      {item.mustHaveLabel}
+                    </Text>
+                  </View>
+                ) : null}
                 {item.appliesTo ? (
                   <Text variant="caption" tone="text2">
                     {item.appliesTo}
@@ -66,27 +74,28 @@ function StepPanel({ step }: { step: TimelineViewStep }) {
                     {item.note}
                   </Text>
                 ) : null}
+                {/* Ссылка стоит у своего пункта (03.12.2026, владелец), а не внизу шага; веб - `.pt-step-links` в пункте. */}
+                {item.links.map((link) => (
+                  <Pressable
+                    key={link.id}
+                    accessibilityRole="link"
+                    accessibilityLabel={link.external ? `${link.label} (${timeline.external})` : link.label}
+                    accessibilityHint={link.external ? timeline.external : undefined}
+                    onPress={() => openLink(link.href)}
+                    style={{ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 6 }}
+                    testID={`link-${link.id}`}
+                  >
+                    <Text variant="secondary" tone="accent" bold style={{ flexShrink: 1 }}>
+                      {link.label}
+                    </Text>
+                    {link.external ? <ExternalLink size={16} strokeWidth={1.75} color={tokens.accent} /> : null}
+                  </Pressable>
+                ))}
               </View>
             </View>
           ))}
         </View>
       ) : null}
-      {step.links.map((link) => (
-        <Pressable
-          key={link.id}
-          accessibilityRole="link"
-          accessibilityLabel={link.external ? `${link.label} (${timeline.external})` : link.label}
-          accessibilityHint={link.external ? timeline.external : undefined}
-          onPress={() => openLink(link.href)}
-          style={{ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 6 }}
-          testID={`link-${link.id}`}
-        >
-          <Text variant="secondary" tone="accent" bold style={{ flexShrink: 1 }}>
-            {link.label}
-          </Text>
-          {link.external ? <ExternalLink size={16} strokeWidth={1.75} color={tokens.accent} /> : null}
-        </Pressable>
-      ))}
       <View style={{ gap: 4, padding: 12, borderRadius: tokens.radiusItem, backgroundColor: tokens.bg }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Check size={16} strokeWidth={1.75} color={tokens.ok} />

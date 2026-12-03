@@ -62,12 +62,17 @@ test("the parity fixture pins the validUntil boundary: dates stay on that day an
     next.setUTCDate(next.getUTCDate() + 1);
     assert.ok(PARITY_DATES.includes(next.toISOString().slice(0, 10)), `${key}: the fixture has no case after validUntil`);
   }
-  // Китай с модулем CSCA на RU и KY: условный маршрут и настоящая карта веба.
-  assert.equal(fixture.cases.length, 7 * 2 * PARITY_DATES.length + 4);
+  // Китай с модулем CSCA на RU и KY: условный маршрут и настоящая карта веба; затем с картой роликов веба и приложения.
+  assert.equal(fixture.cases.length, 7 * 2 * PARITY_DATES.length + 8);
   assert.deepEqual(
-    fixture.cases.filter((entry) => entry.modules && entry.modules.csca === TIMELINE_MODULE_ROUTES.csca).map((entry) => entry.locale),
+    fixture.cases.filter((entry) => !entry.videos && entry.modules && entry.modules.csca === TIMELINE_MODULE_ROUTES.csca).map((entry) => entry.locale),
     ["ru", "ky"],
     "the fixture carries the web module map",
+  );
+  assert.deepEqual(
+    fixture.cases.filter((entry) => entry.videos).map((entry) => [entry.locale, Object.values(entry.videos)[0].startsWith("https://")]),
+    [["ru", false], ["ky", false], ["ru", true], ["ky", true]],
+    "the fixture carries the web and the app video maps",
   );
   for (const entry of fixture.cases) {
     const validUntil = fixture.files[entry.file].validUntil;

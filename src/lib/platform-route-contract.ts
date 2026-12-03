@@ -209,6 +209,8 @@ const STUDENT_PAYMENT_PROOF_UPLOAD_API_PATH = "/api/portal/payment-proofs";
 // «Реквизиты для оплаты» (миграция 358): сохранение (POST) и QR для предпросмотра администратору (GET); оба сами проверяют сессию администратора.
 const PAYMENT_DETAILS_API_PATH = "/api/v3/settings/payment-details";
 const PAYMENT_DETAILS_QR_API_PATH = "/api/v3/settings/payment-details/qr";
+// «Видео в шагах пути» (миграция 390): загрузка mp4 к ключу пути (POST multipart); обработчик сам требует администратора вне просмотра роли.
+const TIMELINE_VIDEOS_API_PATH = "/api/v3/settings/timeline-videos";
 // Чек студента для сотрудника (GET, перенаправление на короткую подписанную ссылку); право читать проверяет база.
 const STUDENT_RECEIPT_DOWNLOAD_PATH = /^\/api\/v2\/student-payment-receipts\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/download$/i;
 const PLATFORM_PRIVATE_API_ALLOWLIST = new Set([
@@ -443,6 +445,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     path === WHATSAPP_CONNECT_API_PATH ||
     path === PAYMENT_DETAILS_API_PATH ||
     path === PAYMENT_DETAILS_QR_API_PATH ||
+    path === TIMELINE_VIDEOS_API_PATH ||
     STUDENT_RECEIPT_DOWNLOAD_PATH.test(path) ||
     isConnectedPlatformPrivateApi(path)
   );
@@ -468,4 +471,15 @@ const DOCUMENT_SAMPLE_FILE_PATH = /^\/portal\/document-samples\/[a-z0-9]+(?:-[a-
  */
 export function isDocumentSampleFile(path: string): boolean {
   return DOCUMENT_SAMPLE_FILE_PATH.test(path);
+}
+
+/** Ключ ролика - тот же шаблон, что `TIMELINE_VIDEO_KEY_PATTERN` и CHECK таблицы 390; один уровень, без хвоста. */
+const PUBLIC_TIMELINE_VIDEO_PAGE_PATH = /^\/videos\/[a-z][a-z0-9-]{0,31}$/;
+
+/**
+ * Страница обучающего ролика пути (миграция 390, Р1 03.12.2026): публичная, без личных данных, открывается из приложения
+ * в Safari без входа. Только GET/HEAD (проверяет прокси), только точный шаблон; сессия не читается.
+ */
+export function isPublicTimelineVideoPage(path: string): boolean {
+  return PUBLIC_TIMELINE_VIDEO_PAGE_PATH.test(path);
 }

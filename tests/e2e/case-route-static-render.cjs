@@ -274,7 +274,7 @@ function caseBody(name) {
     actor: CURATOR, profile: person, draft: details, sales: null, work, stepAccess: queueView.nextStepAccess(editor, work.row, []),
     requestIds: Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "prepareLeadCabinet",
       "wishesCard", "educationCard", "conditionsCard", "step", "assignCurator", "portal", "note"].map((key, n) => [key, uuid("12121212", n + 1)])),
-    notes: NOTES, curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
+    notes: NOTES, curators: [], curatorsAvailable: true, hrefFor, closure: null,
   });
   const tab = createElement(UniversityProgramsView, {
     actor: CURATOR, draft: details, routeHref: hrefFor("route"), partnerDetails: item.partner ?? [],

@@ -84,7 +84,7 @@ export async function createStudentAccountAction(
   return CASE_REFUSALS.has(state.status) ? { status: "unavailable", requestId: state.requestId } : state as StudentAccountActionState;
 }
 
-/** «Карточка студента → Доступ к порталу → Создать кабинет» (343, 07.11.2026): кабинет сразу с этим делом. */
+/** «Карточка студента → Кабинет студента → Открыть кабинет» (343, 07.11.2026): кабинет сразу с этим делом. */
 export async function createStudentCaseAccountAction(
   previous: StudentCaseAccountActionState,
   form: FormData,

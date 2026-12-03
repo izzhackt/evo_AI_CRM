@@ -5,7 +5,7 @@
 -- Proves:
 --  1. the reader of the case's documents (the administrator, a role with document.read.full) gets on every document event a
 --     `document_detail` with the time of the event, the title of the slot as the «Документы» tab names it (custom label, else the
---     requirement's label; a control character -> null) and the review decision (allowlisted, review events only), and an
+--     requirement's label) and the review decision (allowlisted, review events only), and an
 --     `author`: staff with the profile name, «student» without a name for a student member, «system» for automation, NULL for
 --     a user without a membership in the organisation; a name with a control character comes as null; occurred_at of a
 --     document event stays null (the previous app requires it);
@@ -123,7 +123,8 @@ GRANT SELECT ON claims TO authenticated;
 SET LOCAL session_replication_role = replica;
 -- a student member of the organisation (role student): only an author of audit rows here
 INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id) VALUES
-  (pg_temp.id(304), pg_temp.id(1), pg_temp.id(204), 'active', 'student', NULL);
+  (pg_temp.id(304), pg_temp.id(1), pg_temp.id(204), 'active', 'student',
+    (SELECT id FROM platform.role_bundle_versions WHERE role = 'student' AND status = 'published' ORDER BY version DESC LIMIT 1));
 INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, current_curator_membership_id, source_key, student_display_name, target_country, target_degree, state,
   handoff_at, current_scope_id, current_scope_version, created_at, updated_at) VALUES
   (pg_temp.id(4001), pg_temp.id(1), pg_temp.id(302), pg_temp.id(302), 't388:case:1', 'T388 Student One', 'China', 'Bachelor', 'active', TIMESTAMPTZ '2026-09-15 00:00:00+00', pg_temp.id(401), 1, TIMESTAMPTZ '2026-09-02 00:00:00+00', TIMESTAMPTZ '2026-10-02 00:00:00+00'),
@@ -131,12 +132,13 @@ INSERT INTO platform.student_cases(id, organization_id, responsible_sales_member
 INSERT INTO platform.document_requirements (id, organization_id, target_country, target_degree, program_direction, checklist_version,
   requirement_key, label, instructions, created_by_membership_id) VALUES
   (pg_temp.id(801), pg_temp.id(1), 'China', 'bachelor', 'CN', 1, 't388_passport', 'Загранпаспорт', 'T388 synthetic', pg_temp.id(301));
--- 821 = requirement slot without its own label (title from the requirement); 822 = custom «Аттестат»; 823 = label with a TAB;
+-- 821 = requirement slot without its own label (title from the requirement); 822 = custom «Аттестат»; 823 = custom «Справка»
+-- (the table itself refuses a label with a control character, so the read's own text check has nothing to catch here);
 -- 824 = a slot of case 2
 INSERT INTO platform.document_slots(id, organization_id, student_case_id, requirement_id, intent_kind, display_label, group_label, created_by_membership_id) VALUES
   (pg_temp.id(821), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(801), 'baseline', NULL, 'T388 synthetic', pg_temp.id(301)),
   (pg_temp.id(822), pg_temp.id(1), pg_temp.id(4001), NULL, 'custom', 'Аттестат', 'T388 synthetic', pg_temp.id(301)),
-  (pg_temp.id(823), pg_temp.id(1), pg_temp.id(4001), NULL, 'custom', E'Bad' || chr(9) || 'title', 'T388 synthetic', pg_temp.id(301)),
+  (pg_temp.id(823), pg_temp.id(1), pg_temp.id(4001), NULL, 'custom', 'Справка', 'T388 synthetic', pg_temp.id(301)),
   (pg_temp.id(824), pg_temp.id(1), pg_temp.id(4002), NULL, 'custom', 'Чужой документ', 'T388 synthetic', pg_temp.id(301));
 INSERT INTO platform.document_versions(id, organization_id, student_case_id, document_slot_id, version_no, original_filename, declared_mime_type,
   byte_size, sha256_hex, ingest_evidence_ref, submitted_by_membership_id) VALUES
@@ -196,9 +198,9 @@ SELECT pg_temp.ok('a student member is «student» without a name; decision corr
   (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9806)) = '{"kind":"student","name":null}'::JSONB
   AND (SELECT e -> 'document_detail' ->> 'decision' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9806)) = 'correction_required'
   AND position('T388 Student Person' IN (SELECT r::text FROM after_read WHERE n = 2)) = 0);
-SELECT pg_temp.ok('a title with a TAB, a decision outside the list and a name with a newline come as null',
+SELECT pg_temp.ok('a decision outside the list and a staff name with a newline come as null; the title stays',
   (SELECT e -> 'document_detail' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9807))
-    = jsonb_build_object('at', TIMESTAMPTZ '2026-10-05 10:00:00+00', 'title', NULL, 'decision', NULL)
+    = jsonb_build_object('at', TIMESTAMPTZ '2026-10-05 10:00:00+00', 'title', 'Справка', 'decision', NULL)
   AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9807)) = '{"kind":"staff","name":null}'::JSONB);
 SELECT pg_temp.ok('the other events: system for automation, staff with name, NULL for a user without a membership here',
   (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9801)) = '{"kind":"system","name":null}'::JSONB

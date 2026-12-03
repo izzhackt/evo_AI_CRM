@@ -64,6 +64,7 @@ CMD ["node", "--test", "/opt/evo-university-template-runtime/test-harness.mjs"]
 FROM deps AS document-source-assets
 COPY scripts/document-source ./scripts/document-source
 COPY src/lib/server/document-source-preflight.ts ./src/lib/server/document-source-preflight.ts
+COPY src/lib/portal/upload-limits.ts ./src/lib/portal/upload-limits.ts
 RUN node scripts/document-source/build.mjs /out
 
 # Narrow real-runtime test target; no Next build, app configuration or credentials.

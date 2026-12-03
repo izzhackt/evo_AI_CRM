@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "direction": "CN",
+  "entryStage": "documents",
+  "steps": [
+    {
+      "key": "documents",
+      "label": "Сбор документов",
+      "tab": "admission"
+    },
+    {
+      "key": "ready_to_submit",
+      "label": "Подача",
+      "tab": "admission"
+    },
+    {
+      "key": "awaiting_decision",
+      "label": "Ожидание",
+      "tab": "admission"
+    },
+    {
+      "key": "confirmed",
+      "label": "Приглашение",
+      "tab": "visa"
+    },
+    {
+      "key": "visa",
+      "label": "Виза",
+      "tab": "visa"
+    },
+    {
+      "key": "predeparture",
+      "label": "Билеты & выезд",
+      "tab": "visa"
+    }
+  ]
+}

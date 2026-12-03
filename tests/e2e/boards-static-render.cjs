@@ -205,6 +205,10 @@ const SCENARIOS = {
   "admissions-first-empty": { page: "admissions", search: "country=AE" },
   "admissions-stage": { page: "admissions", search: "stage=ready_to_submit" },
   "admissions-volume": { page: "admissions", search: "", rows: "admissions-volume" },
+  // Шаги по направлениям (03.12.2026): «Страна: Китай» — шесть колонок Китая (`cn.json`); дела в `new` и `shortlist`
+  // стоят в «Сбор документов».
+  "admissions-cn": { page: "admissions", search: "country=CN" },
+  "admissions-cn-visa": { page: "admissions", search: "country=CN&tab=visa" },
 };
 
 /**
@@ -212,7 +216,7 @@ const SCENARIOS = {
  * прежние (их читают тесты) и рисуют один и тот же вид.
  */
 const NEXT_BASES = ["sales", "sales-panel", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions", "admissions-visa",
-  "admissions-curator", "admissions-first-empty", "admissions-stage"];
+  "admissions-curator", "admissions-first-empty", "admissions-stage", "admissions-cn", "admissions-cn-visa"];
 const NEXT_SCENARIOS = {
   ...Object.fromEntries(NEXT_BASES.map((name) => [`next-${name}`, { ...SCENARIOS[name] }])),
   // Чтение лидов оборвано на пределе страниц (4000+ лидов): числа у «Воронки продаж» нет ни в заголовке, ни у вкладки «Все этапы».
@@ -458,6 +462,8 @@ async function screenshots() {
     ["admissions-first-empty", ["390"]],
     ["admissions-stage", ["390"]],
     ["admissions-volume", ["1440"]],
+    ["admissions-cn", ["1440", "390"]],
+    ["admissions-cn-visa", ["1440"]],
     ["rail-flyout", ["1280"]],
   ];
   const { chromium } = require("playwright");

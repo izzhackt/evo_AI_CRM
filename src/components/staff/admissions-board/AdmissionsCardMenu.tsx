@@ -6,8 +6,9 @@ import { Icon } from "@/components/icons";
 import { cn } from "@/components/ui";
 import { TopLayerMenu } from "@/components/staff/board/TopLayerMenu";
 import type { MoveTarget } from "@/components/staff/admissions-board/board-model";
-import { ADMISSIONS_PIPELINE_TAB_STAGES, type AdmissionsPipelineRow, type AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
-import { admissionsPipelineStage, admissionsPipelineTab } from "@/lib/v3/wording";
+import { admissionsPipelineDirectionOfCountry, isStageOnBoard, pipelineTabSteps } from "@/lib/admissions-pipeline-steps";
+import type { AdmissionsPipelineRow, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
+import { admissionsPipelineTab } from "@/lib/v3/wording";
 
 const MENU_ITEM_CLASS = "flex min-h-11 w-full items-center rounded-nav px-2 text-left text-sm text-fg hover:bg-surface-2";
 
@@ -18,9 +19,11 @@ const MENU_ITEM_CLASS = "flex min-h-11 w-full items-center rounded-nav px-2 text
  * «Убрать из воронки» с подтверждением. «Открыть дело» в меню нет: дело
  * открывает имя на карточке.
  */
-export function AdmissionsCardMenu({ row, tab, onMove }: Readonly<{
+export function AdmissionsCardMenu({ row, tab, direction, onMove }: Readonly<{
   row: AdmissionsPipelineRow;
   tab: AdmissionsPipelineTab;
+  /** Направление доски (фильтр «Страна»); шаги, которых нет на доске самого дела, меню не предлагает. */
+  direction: string | null;
   onMove: (target: MoveTarget) => void;
 }>) {
   const removeTriggerRef = useRef<HTMLButtonElement>(null);
@@ -45,8 +48,12 @@ export function AdmissionsCardMenu({ row, tab, onMove }: Readonly<{
     setConfirmingRemove(false);
   };
   const otherTab: AdmissionsPipelineTab = tab === "admission" ? "visa" : "admission";
+  // Шаги доски, кроме шага самого дела. Дело в шаге, которого на доске нет (Китай: `new`), стоит в ближайшей колонке —
+  // её шаг меню предлагает: так дело переводят в шаг своей доски.
+  const caseDirection = admissionsPipelineDirectionOfCountry(row.targetCountry);
   const tabTargets = (tabKey: AdmissionsPipelineTab) =>
-    ADMISSIONS_PIPELINE_TAB_STAGES[tabKey].filter((stage) => stage !== row.pipelineStage);
+    pipelineTabSteps(direction, tabKey).filter((step) => step.key !== row.pipelineStage && isStageOnBoard(step.key, caseDirection));
+  const otherTargets = tabTargets(otherTab);
   return (
     <TopLayerMenu
       label={`Действия с делом: ${row.studentDisplayName}`}
@@ -72,16 +79,17 @@ export function AdmissionsCardMenu({ row, tab, onMove }: Readonly<{
       {(close) => (
         <>
           <p className="t-caption px-2 pb-0.5 pt-1 text-fg-3">Переместить в…</p>
-          {tabTargets(tab).map((stage) => (
+          {tabTargets(tab).map((step) => (
             <button
-              key={stage}
+              key={step.key}
               type="button"
               className={MENU_ITEM_CLASS}
-              onClick={() => { close(); onMove({ stage }); }}
+              onClick={() => { close(); onMove({ stage: step.key }); }}
             >
-              {admissionsPipelineStage(stage)}
+              {step.label}
             </button>
           ))}
+          {otherTargets.length > 0 ? <>
           <button
             type="button"
             aria-expanded={otherOpen}
@@ -93,17 +101,18 @@ export function AdmissionsCardMenu({ row, tab, onMove }: Readonly<{
             <Icon name="chevron-down" size={16} className={cn("shrink-0 text-fg-3", otherOpen && "rotate-180")} />
           </button>
           <div id={otherId} hidden={!otherOpen} role="group" aria-label={admissionsPipelineTab(otherTab)}>
-            {tabTargets(otherTab).map((stage) => (
+            {otherTargets.map((step) => (
               <button
-                key={stage}
+                key={step.key}
                 type="button"
                 className={cn(MENU_ITEM_CLASS, "ps-4")}
-                onClick={() => { close(); onMove({ stage }); }}
+                onClick={() => { close(); onMove({ stage: step.key }); }}
               >
-                {admissionsPipelineStage(stage)}
+                {step.label}
               </button>
             ))}
           </div>
+          </> : null}
           <hr className="my-1 border-border" />
           {confirmingRemove ? (
             <div role="group" aria-labelledby={confirmTextId} className="rounded-nav bg-danger-weak p-2">

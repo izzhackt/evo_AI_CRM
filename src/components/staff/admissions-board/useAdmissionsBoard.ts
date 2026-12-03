@@ -5,6 +5,7 @@ import {
   MESSAGES,
   NO_RESPONSE,
   boardHref,
+  notOnBoardMessage,
   whereNow,
   type BoardError,
   type CrossTabHint,
@@ -19,16 +20,17 @@ import {
   type BoardUndoOffer,
 } from "@/components/staff/board/board-undo";
 import { resumedUndoDeadline } from "@/components/staff/tasks/undo-deadline";
-import { moveCasePipelineAction } from "@/lib/platform-admissions-pipeline-actions";
 import {
-  ADMISSIONS_PIPELINE_TAB_STAGES,
   admissionsNarrowStage,
-  admissionsPipelineTabOf,
-  type AdmissionsPipelineRow,
-  type AdmissionsPipelineStage,
-  type AdmissionsPipelineTab,
-} from "@/lib/platform-admissions-pipeline-contract";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
+  admissionsPipelineDirectionOfCountry,
+  columnFor,
+  isStageOnBoard,
+  pipelineTabSteps,
+  stageLabel,
+  stageTabFor,
+} from "@/lib/admissions-pipeline-steps";
+import { moveCasePipelineAction } from "@/lib/platform-admissions-pipeline-actions";
+import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
 
 export type AdmissionsBoardProps = Readonly<{
   rows: readonly AdmissionsPipelineRow[];
@@ -45,6 +47,10 @@ export type AdmissionsBoardProps = Readonly<{
  * логики: прежний и новый вид рисуют одно и то же состояние и зовут одни и те же серверные действия.
  */
 export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-pipeline", requestedStage = null }: AdmissionsBoardProps) {
+  // Шаги доски — файл направления, выбранного фильтром «Страна» (решение владельца 03.12.2026): Китай — шесть колонок
+  // Китая, Италия и Чехия — «Европа», «Все страны» — общий файл с девятью шагами. Дело в шаге, которого на доске нет,
+  // стоит в ближайшей колонке (`columnFor`).
+  const direction = admissionsPipelineDirectionOfCountry(query.country);
   const router = useRouter();
   const idPrefix = useId();
   const [retrying, startRetry] = useTransition();
@@ -56,7 +62,7 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
   const [crossTabHint, setCrossTabHint] = useState<CrossTabHint | null>(null);
   // Телефон открывает этап из адреса или первый этап с делами, а не пустой
   // первый (Э8.11).
-  const [narrowStage, setNarrowStage] = useState<AdmissionsPipelineStage>(() => admissionsNarrowStage(tab, rows, requestedStage));
+  const [narrowStage, setNarrowStage] = useState<AdmissionsPipelineStage>(() => admissionsNarrowStage(direction, tab, rows, requestedStage));
   // «Отменить» (Э7, 251): одно предложение — последнее подтверждённое
   // перемещение, строкой в верхнем слое (UndoToast); итог отмены — строкой
   // уведомлений доски.
@@ -82,7 +88,7 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
   const [previousTab, setPreviousTab] = useState(tab);
   if (tab !== previousTab) {
     setPreviousTab(tab);
-    setNarrowStage(admissionsNarrowStage(tab, rows, requestedStage));
+    setNarrowStage(admissionsNarrowStage(direction, tab, rows, requestedStage));
   }
 
   // A confirmed removal takes its card (and the menu that had focus) out of the
@@ -146,7 +152,7 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
   // несколько и фильтр «Куратор» не выбран.
   const showCurator = query.curator === null
     && new Set(cards.map((row) => row.currentCuratorMembershipId).filter(Boolean)).size > 1;
-  const tabStages = ADMISSIONS_PIPELINE_TAB_STAGES[tab];
+  const tabStages = pipelineTabSteps(direction, tab).map((step) => step.key);
   const boardEmpty = cards.length === 0;
 
   // A later removal owns the notice: an earlier one finishing must not
@@ -171,7 +177,7 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
    * этот этап, и адрес называет его (Э8.11).
    */
   function showStage(stage: AdmissionsPipelineStage) {
-    if (admissionsPipelineTabOf(stage) === tab) chooseNarrowStage(stage);
+    if (stageTabFor(stage, direction) === tab) chooseNarrowStage(columnFor(stage, direction));
   }
 
   /**
@@ -201,17 +207,24 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
     position: BoardServerPosition | null,
     placed: BoardServerPosition | null = position,
   ): BoardError {
-    const hint = placed && !placed.hidden && admissionsPipelineTabOf(placed.stage) !== tab
-      ? { studentCaseId, tab: admissionsPipelineTabOf(placed.stage), name, stage: placed.stage }
+    const hint = placed && !placed.hidden && stageTabFor(placed.stage, direction) !== tab
+      ? { studentCaseId, tab: stageTabFor(placed.stage, direction), name, stage: placed.stage }
       : null;
-    return { message, where: whereNow(name, position), hint };
+    return { message, where: whereNow(name, position, direction), hint };
   }
 
   function moveCard(studentCaseId: string, target: MoveTarget, via: MoveVia) {
     const previousRow = cards.find((row) => row.studentCaseId === studentCaseId);
     if (!previousRow) return;
     const previousStage = previousRow.pipelineStage;
-    if (!target.remove && target.stage === previousStage) return;
+    // Тот же шаг — ничего не двигаем. Карточку бросили в колонку, где она и стоит (дело в шаге, которого на доске нет, —
+    // в ближайшей колонке): тоже ничего, случайный бросок не пишет в базу. Явный выбор этой колонки в меню переводит дело.
+    if (!target.remove && (target.stage === previousStage || (via === "drag" && target.stage === columnFor(previousStage, direction)))) return;
+    // Шага нет на доске направления самого дела (доска «Все страны» показывает девять колонок и китайским делам).
+    if (!target.remove && !isStageOnBoard(target.stage, admissionsPipelineDirectionOfCountry(previousRow.targetCountry))) {
+      setError({ message: notOnBoardMessage(stageLabel(target.stage, direction)) });
+      return;
+    }
     setError(null);
     setCrossTabHint(null);
     // Новое перемещение заменяет прежнюю строку «Отменить».
@@ -250,10 +263,10 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
           });
           return;
         }
-        if (admissionsPipelineTabOf(previousStage) !== admissionsPipelineTabOf(target.stage)) {
+        if (stageTabFor(previousStage, direction) !== stageTabFor(target.stage, direction)) {
           setCrossTabHint({
             studentCaseId,
-            tab: admissionsPipelineTabOf(target.stage),
+            tab: stageTabFor(target.stage, direction),
             name: previousRow.studentDisplayName,
             stage: target.stage,
           });
@@ -289,7 +302,7 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
             // карточку на прежнее место — ставим её туда, где она по квитанции.
             setCards((current) => current.map((row) => (row.studentCaseId === studentCaseId ? { ...row, pipelineStage: fromStage } : row)));
             setCrossTabHint((hint) => (hint?.studentCaseId === studentCaseId ? null : hint));
-            setUndoNote(`Перемещение отменено: дело «${name}» снова в «${admissionsPipelineStage(fromStage)}».`);
+            setUndoNote(`Перемещение отменено: дело «${name}» снова в «${stageLabel(fromStage, direction)}».`);
             showStage(fromStage);
             if (hadFocus) setRefocus({ studentCaseId });
             return;
@@ -364,7 +377,7 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
   const moved = undo
     ? { name: undo.row.studentDisplayName, stage: undo.toStage }
     : crossTabHint;
-  const movedText = moved ? `Дело «${moved.name}» перемещено в «${admissionsPipelineStage(moved.stage)}».` : null;
+  const movedText = moved ? `Дело «${moved.name}» перемещено в «${stageLabel(moved.stage, direction)}».` : null;
   const moveText = undoNote ?? movedText;
   const moveShown = Boolean(crossTabHint || undoNote);
   // Строка называет дело, как «Задачи» свою задачу: карточка ушла с видимого
@@ -384,5 +397,10 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
     cards, error, errorRef, noticeRef, removal, restoreRemoved, moveShown, moveText, crossTabHint, undoNote, tabHref, retrying, boardEmpty,
     retry: () => startRetry(() => router.refresh()),
     narrowStage, chooseNarrowStage, tabStages, idPrefix, moveCard, showCurator, toasts, hold,
+    direction,
+    /** Колонка карточки на этой доске. */
+    columnOf: (row: AdmissionsPipelineRow) => columnFor(row.pipelineStage, direction),
+    /** Слово колонки этой доски. */
+    stageWord: (stage: AdmissionsPipelineStage) => stageLabel(stage, direction),
   };
 }

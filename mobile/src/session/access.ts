@@ -1,6 +1,6 @@
 // Маршрутизатор сессии: порт iPhone `SessionRouter.resolveAccess` и
-// `ApplicationAccessPolicy` (ios/EVOAdmissions/Services/SessionRouter.swift,
-// ApplicationIntakePolicy.swift). Чистая логика без React и Supabase SDK.
+// `ApplicationAccessPolicy` (SwiftUI-клиент `ios/` удалён 03.12.2026,
+// код в истории репозитория). Чистая логика без React и Supabase SDK.
 import { consentGateRequired, type ConsentStatus } from "@/features/consent/consent-contract";
 
 import { RpcError } from "@/lib/rpc";

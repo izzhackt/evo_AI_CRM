@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { type CaseChatCaseFacts, type CaseChatSnippets } from "@/components/staff/case-chat/CaseChatThread";
 import { CaseChatNextFailureLazy, CaseChatNextLazy } from "@/components/staff/case-chat-next/CaseChatNextLazy";
 import { DIRECTION_LABELS } from "@/components/staff/profile/admissions-view";
+import { admissionsPipelineDirectionOfCountry } from "@/lib/admissions-pipeline-steps";
 import { staffCan } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { CASE_CHAT_FAILURE_COPY, caseChatHref, caseChatUuid, parseCaseChatAttachParam, parseCaseChatQueue } from "@/lib/platform-case-chat-contract";
@@ -84,7 +85,11 @@ export default async function MessagesPage({ searchParams }: {
         )
         : Promise.resolve(null),
     ]);
-    caseFacts = row ? { direction: row.admissionsDirection ? DIRECTION_LABELS[row.admissionsDirection] : null, stage: row.pipelineStage } : null;
+    caseFacts = row ? {
+      direction: row.admissionsDirection ? DIRECTION_LABELS[row.admissionsDirection] : null,
+      stage: row.pipelineStage,
+      pipelineDirection: admissionsPipelineDirectionOfCountry(row.targetCountry),
+    } : null;
     snippets = snippetRead;
   }
 

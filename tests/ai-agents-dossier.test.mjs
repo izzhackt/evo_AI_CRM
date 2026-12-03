@@ -30,13 +30,13 @@ import {
 } from "../src/lib/portal/country-timeline.ts";
 import { APPLICATION_LABELS } from "../src/lib/student-application-presentation.ts";
 import { studyCountryName } from "../src/lib/study-countries.ts";
+import { stageLabel } from "../src/lib/admissions-pipeline-steps.ts";
 import {
   SALES_STAGE_TITLE,
   caseMoneyWords,
   closureWords,
   paymentObligationCategory,
   paymentObligationStatus,
-  admissionsPipelineStage,
   applicationStatus,
   caseDegree,
   caseStatus,
@@ -70,7 +70,9 @@ test("слова досье: этап продаж, процесс, колонк
   assert.deepEqual(Object.keys(asMap("process_stage")).sort(), processKeys, "одиннадцать ключей процесса");
   for (const [key, word] of Object.entries(asMap("process_stage"))) assert.equal(studentOperationalStage(key), word, key);
   assert.deepEqual(Object.keys(asMap("board_column")).sort(), [...ADMISSIONS_PIPELINE_STAGES].sort(), "девять колонок доски");
-  for (const [key, word] of Object.entries(asMap("board_column"))) assert.equal(admissionsPipelineStage(key), word, key);
+  // Слова досье — общий файл доски (`default.json`, девять шагов). Слова Китая (`cn.json`) досье в базе не знает:
+  // уровень 1 без изменений базы (03.12.2026), досье Китая называет колонку общим словом.
+  for (const [key, word] of Object.entries(asMap("board_column"))) assert.equal(stageLabel(key), word, key);
   // Слово «индивидуальный этап сопровождения» — то, что wording.ts даёт ключу вне списка; SQL повторяет его в одном месте.
   assert.equal(studentOperationalStage("my_special_stage"), "индивидуальный этап сопровождения");
   assert.ok(SQL.includes("'индивидуальный этап сопровождения'"));

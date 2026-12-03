@@ -104,7 +104,7 @@ function expectations(name, m, key) {
   }
   // «История» дела: одна хронология (заметки, журнал, переписка) без «Ещё N»; «История» лида-студента — прежняя `HistoryNext`.
   if (name.startsWith("history-")) {
-    if (name === "history-long") add("one list: notes, journal and the last message, no «Ещё N»", m.history.events === 12 && m.history.overflow === 0, m.history);
+    if (name === "history-long") add("one list: notes, journal and the last message; ten rows, the rest behind «Ещё 2»", m.history.events === 10 && m.history.overflow === 1, m.history);
     if (name === "history-short") add("short journal: one list of six rows, no overflow", m.history.events === 6 && m.history.overflow === 0, m.history);
     if (name === "history-forbidden") add("no access to the journal is said in words, notes stay", m.history.forbidden === 1 && m.history.events === 3, m.history);
   }

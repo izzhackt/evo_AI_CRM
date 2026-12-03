@@ -162,30 +162,31 @@ function StepPanel({ step, strings, panelId }: Readonly<{ step: TimelineViewStep
                     {item.appliesTo ? <p className="pt-step-applies">{item.appliesTo}</p> : null}
                     <p className="pt-step-item-text">{item.text}</p>
                     {item.note ? <p className="pt-step-item-note">{item.note}</p> : null}
+                    {/* Ссылка стоит у своего пункта (03.12.2026, владелец), а не внизу шага. */}
+                    {item.links.length > 0 ? (
+                      <ul className="pt-step-links">
+                        {item.links.map((link) => (
+                          <li key={link.id}>
+                            {link.external ? (
+                              <a className="pt-link pt-step-link" href={link.href} target="_blank" rel="noopener noreferrer">
+                                {link.label}
+                                <Icon path={ICON.external} className="pt-step-link-icon" />
+                                <span className="pt-sr-only"> ({strings.external})</span>
+                              </a>
+                            ) : (
+                              <IntentPrefetchLink className="pt-link pt-step-link" href={link.href}>
+                                {link.label}
+                              </IntentPrefetchLink>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 </li>
               ))}
             </ul>
           </>
-        ) : null}
-        {step.links.length > 0 ? (
-          <ul className="pt-step-links">
-            {step.links.map((link) => (
-              <li key={link.id}>
-                {link.external ? (
-                  <a className="pt-link pt-step-link" href={link.href} target="_blank" rel="noopener noreferrer">
-                    {link.label}
-                    <Icon path={ICON.external} className="pt-step-link-icon" />
-                    <span className="pt-sr-only"> ({strings.external})</span>
-                  </a>
-                ) : (
-                  <IntentPrefetchLink className="pt-link pt-step-link" href={link.href}>
-                    {link.label}
-                  </IntentPrefetchLink>
-                )}
-              </li>
-            ))}
-          </ul>
         ) : null}
       </div>
       <div className="pt-step-done">

@@ -112,7 +112,7 @@ describe("путь Китая из общего файла cn.json (веб #1512
         expect(screen.getAllByText(item.text).length).toBeGreaterThan(0);
         if (item.note) expect(screen.getAllByText(item.note).length).toBeGreaterThan(0);
       }
-      for (const link of step.links) expect(String(screen.getByTestId(`link-${link.id}`).props.accessibilityLabel).startsWith(link.label)).toBe(true);
+      for (const link of step.items.flatMap((item) => item.links)) expect(String(screen.getByTestId(`link-${link.id}`).props.accessibilityLabel).startsWith(link.label)).toBe(true);
     }
   });
 

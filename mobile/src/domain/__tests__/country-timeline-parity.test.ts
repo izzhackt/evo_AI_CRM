@@ -41,9 +41,8 @@ function canonicalTimelineView(view: CountryTimelineView): string {
     ...view.steps.flatMap((step) => [
       step.id, String(step.order), step.stageKeys.join(","), step.title, step.summary, n(step.timing), n(step.note),
       step.doneWhen, String(step.items.length),
-      ...step.items.flatMap((item) => [item.id, item.who, item.whoLabel, item.text, n(item.note), n(item.appliesTo)]),
-      String(step.links.length),
-      ...step.links.flatMap((link) => [link.id, link.label, link.href, flag(link.external)]),
+      ...step.items.flatMap((item) => [item.id, item.who, item.whoLabel, item.text, n(item.note), n(item.appliesTo),
+        String(item.links.length), ...item.links.flatMap((link) => [link.id, link.label, link.href, flag(link.external)])]),
     ]),
     ...view.disclaimers,
     flag(view.kyNeedsProofreading),

@@ -20,7 +20,6 @@ import { CASE_CABINET_ID, cabinetCardView } from "./cabinet-card-view";
 import { CaseHeader, type CaseHeaderInput } from "./CaseHeader";
 import { CaseMoreMenu } from "./CaseMoreMenu";
 import { CaseOverview, type CaseOverviewInput } from "./CaseOverview";
-import { CaseSaleData, CaseSaleUnavailable } from "./CaseSaleData";
 import { LeadNoteComposer } from "./LeadNoteComposer";
 import {
   caseApplicationLines,
@@ -28,15 +27,12 @@ import {
   caseContacts,
   caseMomentLabel,
   casePrimaryAction,
-  caseSaleBlocks,
-  caseSaleSummary,
   type CaseWorkRead,
 } from "./case-work-view";
 import { CuratorChangeSheet } from "./CuratorChangeSheet";
 import { caseHistory, type CaseHistoryCursors, type CaseHistoryJournal, type CaseHistoryNote } from "./case-history-view";
 import { CaseHistoryNext } from "./next/tabs/CaseHistoryNext";
 import type { StudentsCoverage } from "./students-coverage-view";
-import { SalesOverview } from "./tabs";
 import { tabsFor, type PersonProfile, type ProfileDraft, type ProfileNotesSnapshot, type ProfileSalesRequestIds, type ProfileSalesSnapshot } from "./types";
 
 /** Переход, который выглядит как спокойная кнопка: 44 px, рамка контрола, без красного (как у Lead 360). */
@@ -72,8 +68,6 @@ export type CaseWorkPartsInput = Readonly<{
   /** Закрытие дела (246) для шапки и «⋯»; null — не прочитано. */
   closure?: CaseClosure | null;
   hrefFor: (tab: string) => string;
-  /** `?panel=sales`: раскрыть «Данные продажи» (переход из «Договор и оплата»). */
-  salesDataOpen: boolean;
   /** `?panel=curator`: открыта панель «Сменить куратора» — прочитанное замещение по делу; null — панель закрыта. */
   curatorChange?: Readonly<{ coverage: StudentsCoverage; requestId: string }> | null;
 }>;
@@ -263,17 +257,6 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
       latestHref={historySource.cursors.notes || historySource.cursors.activity ? historySource.pageHref(null) : null} />
   ) : null;
 
-  // «Данные продажи»: у дела с лидом продаж - прежние формы; у дела прямого студента лид для чтения закрыт
-  // (`converted`), условия приходят отдельным чтением дела (290) и видны только чтением, пустое не рисуется.
-  const saleBlocks = salesVisible && sales ? [] : draft.saleConditions ? caseSaleBlocks(draft.saleConditions) : [];
-  const salesData = salesVisible && sales
-    ? <SalesOverview profile={profile} sales={sales} draft={draft} actor={actor} requestIds={input.requestIds} quiet groups />
-    : saleBlocks.length > 0 ? <CaseSaleData blocks={saleBlocks} />
-      : draft.saleConditionsUnavailable === true ? <CaseSaleUnavailable /> : null;
-  const salesDataSummary = salesVisible && sales
-    ? sales.lead.currentOwnerDisplayName ?? "менеджер не назначен"
-    : saleBlocks.length > 0 ? caseSaleSummary(saleBlocks) : "не прочитаны";
-
   const overviewInput: CaseOverviewInput = {
     studentCaseId: caseId,
     work,
@@ -301,9 +284,6 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     handedOffBy: draft.handedOffBy ?? null,
     cabinet,
     sales: salesVisible && sales ? { manager: sales.lead.currentOwnerDisplayName, nextAction: sales.lead.nextActionText } : null,
-    salesData,
-    salesDataSummary,
-    salesDataOpen: input.salesDataOpen,
     handoffEditable: !preview && !assignOnly && input.stepAccess.kind === "edit",
     hrefs: {
       documents: tabHref("documents"),

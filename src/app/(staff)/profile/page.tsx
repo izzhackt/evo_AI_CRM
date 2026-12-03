@@ -492,7 +492,6 @@ export default async function ProfilePart({
       } : null,
       closure: caseClosure,
       hrefFor,
-      salesDataOpen: singleSearchParam(params.panel) === "sales",
       curatorChange,
     });
   })() : null;

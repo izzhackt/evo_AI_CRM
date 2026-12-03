@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "../supabase/server";
 import { caseSectionAccessForState, parseCaseSectionAccess, readCaseProfileSections, type CaseSectionAccess } from "./case-access-contract";
 import { loadProfileSalesContext } from "./profile-route-load";
 import { loadStudentApplicationForCase, loadStudentApplicationForLead } from "./student-application-source";
-import { readCaseSaleConditions, readLeadSaleConditions } from "./lead-sale-conditions-source";
+import { readLeadSaleConditions } from "./lead-sale-conditions-source";
 import { readLeadCabinetCase, readStudentCaseCabinetOrigin } from "./lead-cabinet-source";
 import { readLeadHandoffStrip } from "./sales-numbers-source";
 import { withWhatsAppTitles } from "./whatsapp-contact-source";
@@ -18,7 +18,6 @@ import { readProfileActivity, type ProfileActivityCursor } from "@/lib/v3/profil
 import type { ProfileActivityPage } from "@/lib/v3/profile-activity-parse";
 import { getHandoffAcknowledgement, getSalesHandoffAcknowledgement, type HandoffAcknowledgement } from "@/lib/platform-handoff-acknowledgement";
 
-import { caseSaleBlocks } from "@/components/staff/profile/case-work-view";
 import { moneyAmount } from "@/components/staff/profile/case-money-view";
 import type {
   DocumentCaseLinkTarget,
@@ -690,9 +689,8 @@ function fullCaseDetails(
     // lead profile to attach it to: docs-intake origin, insufficient
     // sales.read, or a direct-admissions case whose lead is `converted` —
     // staff_sales_lead_detail (and the two admissions-gate/handoff reads) only
-    // return `open` leads. The editable block stays null here (see
-    // readLeadProfile below); a direct case gets its conditions READ-ONLY from
-    // readCaseSaleData in readCaseProfile (290).
+    // return `open` leads. The block stays null here (see readLeadProfile
+    // below); the case card shows no «Данные продажи» (owner, 03.12.2026).
     saleConditions: null,
     // Same scoping as saleConditions above: a full case already exists by
     // definition on this branch, so there is nothing left to "prepare".
@@ -763,9 +761,6 @@ async function readCaseProfile(
     if (leadProfile) return leadProfile;
   }
 
-  // «Данные продажи» дела прямого студента (290): отдельное чтение по праву на дело, параллельно с делом.
-  // Не бросает: сбой - честная строка в группе, а не недоступная страница.
-  const saleRead = readCaseSaleData(actor, canonicalCaseId);
   const data = await fullCaseRead;
   if (link && data.handoff && data.handoff.leadId !== link.leadId) {
     throw new Error("V3 profile handoff lead does not match the canonical case link.");
@@ -807,27 +802,9 @@ async function readCaseProfile(
         null,
         isCabinetCase,
       ),
-      ...(await saleRead),
     },
     sales: null,
   };
-}
-
-/**
- * Условия продажи для группы «Данные продажи» дела без лида для чтения. Нечего
- * показывать (нет условий, все значения пусты, у читателя нет права) - группы нет;
- * сбой чтения - `saleConditionsUnavailable`.
- */
-async function readCaseSaleData(
-  actor: ActivePlatformActor,
-  studentCaseId: string,
-): Promise<Pick<ProfileDraft, "saleConditions" | "saleConditionsUnavailable">> {
-  try {
-    const conditions = await readCaseSaleConditions(actor, studentCaseId);
-    return { saleConditions: conditions && caseSaleBlocks(conditions).length > 0 ? conditions : null };
-  } catch {
-    return { saleConditions: null, saleConditionsUnavailable: true };
-  }
 }
 
 async function readLeadProfile(

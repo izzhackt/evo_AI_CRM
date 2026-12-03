@@ -353,9 +353,14 @@ export function Profile({
       ) : null}
       {current === "money" && !leadWithoutCase ? (
         <Money profile={profile} draft={draft} actor={actor} salesCaseId={sales?.handoff.caseId} nextUi={nextUi}
-          // На деле студента условия продажи лежат в свёрнутом разделе «Данные продажи»: `panel=sales` раскрывает его.
-          // В Lead 360 (Э4) якорь `#sale-conditions` раскрывает свою группу правки сам.
-          saleConditionsHref={draft.saleConditions ? `${hrefFor("overview")}${caseOverview && draft.routeTarget.studentCaseId ? "&panel=sales" : ""}#sale-conditions` : null}
+          // Условия продажи правятся только в карточке лида (Lead 360): у дела «Данных продажи» на «Обзоре» нет
+          // (решение владельца 03.12.2026), поэтому ссылка из дела ведёт к группе «Условия продажи» его лида; лида для
+          // чтения нет (дело прямого студента) - ссылки нет. В самой карточке лида якорь раскрывает свою группу сам.
+          saleConditionsHref={draft.saleConditions
+            ? caseOverview
+              ? `/profile?id=${encodeURIComponent(draft.saleConditions.leadId)}&tab=overview#sale-conditions`
+              : `${hrefFor("overview")}#sale-conditions`
+            : null}
           financeVisible={!profile.student || tabAccess.finance}
           contractWorkspace={draft.access.contract && draft.contract ? (
             <ProfileContractWorkspace

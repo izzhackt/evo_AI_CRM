@@ -90,8 +90,7 @@ const { ProgressBar } = require("@/components/staff/blocks/ProgressBar");
 const groups = window.__DOCS;
 mount(h(ProfileDocumentsClient, { nextUi: true, groups: groups.filter((g) => g.kind === "active"), historyGroups: groups.filter((g) => g.kind === "removed"),
   uploadAccess: "allowed", studentCaseId: "case-1", createRequestId: "33333333-3333-4333-8333-333333333333", today: "2026-09-23",
-  progress: h(ProgressBar, { done: 2, total: 9, word: "принято" }),
-  recognition: { studentCaseId: "case-1", profileRevision: null, canEnqueue: false, reviewHref: "#anketa" } }));
+  progress: h(ProgressBar, { done: 2, total: 9, word: "принято" }) }));
 `,
 };
 

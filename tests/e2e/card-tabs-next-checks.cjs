@@ -55,7 +55,7 @@ function measure() {
     // Карточки-раскрытия «Документов» и фильтр в «Чек-листе»: лишних линий и перекоса отступов нет.
     docsFrame: (() => {
       const rule = main.querySelector("[data-testid=v3-documents-checklist] nav ul");
-      const gaps = ["document-recognition", "v3-removed-document-history"].map((id) => {
+      const gaps = ["v3-removed-document-history"].map((id) => {
         const inner = main.querySelector("[data-testid=" + id + "]");
         const card = inner?.parentElement;
         const control = inner?.querySelector("button, summary");
@@ -128,7 +128,7 @@ function expectations(name, m, key) {
   }
   if (name === "money-cross") add("stop reason is not squeezed (at most three lines)", m.stopReason !== null && m.stopReason.lines <= 3, m.stopReason);
   if (name === "docs-all") {
-    add("recognition and removed-history cards pad their label evenly", m.docsFrame.gaps.length === 2 && m.docsFrame.gaps.every((gap) => Math.abs(gap.above - gap.below) <= 2), m.docsFrame.gaps);
+    add("the removed-history card pads its label evenly", m.docsFrame.gaps.length === 1 && m.docsFrame.gaps.every((gap) => Math.abs(gap.above - gap.below) <= 2), m.docsFrame.gaps);
   }
   if (name === "anketa-full") add("export card title has the card-title size of its neighbours", m.exportTitle !== null && m.exportTitle.own === m.exportTitle.other, m.exportTitle);
   if (name === "lead-money-gate") add("manual-confirmation card on the money tab", /Подтверждение вручную/u.test(m.text), null);

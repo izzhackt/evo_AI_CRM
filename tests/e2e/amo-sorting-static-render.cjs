@@ -91,7 +91,7 @@ function render(name, nextUi) {
   const files = amoSortingFiles(groups);
   const sorting = files.length > 0 ? createElement(AmoDocumentSorting, { studentCaseId: CASE_ID, rows: sortingRows(files, scenario.suggestions),
     mode: sortingMode(scenario.suggestions), canAct: canSortDocuments(scenario.actor, scenario.allowed) }) : null;
-  return renderToStaticMarkup(withContexts(documentsView({ groups, uploadAccess: scenario.allowed ? "allowed" : "closed", studentCaseId: CASE_ID, recognition: null,
+  return renderToStaticMarkup(withContexts(documentsView({ groups, uploadAccess: scenario.allowed ? "allowed" : "closed", studentCaseId: CASE_ID,
     filter: "all", tabHref: `/profile?case=${CASE_ID}&tab=documents`, today: "2026-11-06", createRequestId: null, baselineOptions: [],
     baselineOptionsUnavailable: false, baselineTemplatesAbsent: false, baselineChecklistRequestId: null, nextUi, sorting })));
 }

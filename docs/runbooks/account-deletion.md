@@ -413,7 +413,7 @@ WHERE payload ->> 'actor_id' = '<subject_auth_user_id>'
 придумываются и не правятся без носителя: колонка «Проверено» пока везде «нет».
 Когда носитель проверил строку, он (или Admin с его слов) пишет в колонке дату и
 исправляет текст в источнике: сайт `src/lib/portal/i18n.ts` (`accountDeletionKy`),
-iPhone `ios/EVOAdmissions/Resources/Localizable.xcstrings`, вход
+приложение `mobile/`, вход
 `src/app/login/page.tsx`, письмо `src/lib/server/account-deletion-mail.ts`;
 тест `tests/account-deletion.test.mjs` следит, чтобы список совпадал с
 источниками (изменили строку в коде, изменили и здесь). Русская фраза слева

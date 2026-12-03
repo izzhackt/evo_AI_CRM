@@ -13,8 +13,7 @@
  * под именем и «Обзор»), `Profile` с вкладками, `PartShell` с возвратом и
  * `AppShell` — с СИНТЕТИЧЕСКИМИ данными: имена, числа и дела выдуманы для
  * проверки вёрстки и не являются записями EVO. Живой Supabase, права и
- * данные этот рендер не проверяет; «Обращения студента» (своё чтение)
- * заменены пустым местом.
+ * данные этот рендер не проверяет.
  *
  *   node tests/e2e/case-static-render.cjs --json
  *     → stdout: JSON [{ name, html }] — разметка сценариев без оболочки
@@ -557,7 +556,7 @@ function buildParts(name) {
       direction: uuid("12121212", 17),
     },
     notes: item.notes ?? NOTES, notesOlderHref: null, notesLatestHref: item.notesLatestHref ?? null, curators: [], curatorsAvailable: true, hrefFor,
-    salesDataOpen: false, help: null, closure: item.closure ?? null, cabinet: item.cabinet ?? null,
+    salesDataOpen: false, closure: item.closure ?? null, cabinet: item.cabinet ?? null,
   });
   return { item, parts, hrefFor };
 }

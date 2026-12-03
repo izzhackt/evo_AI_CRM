@@ -47,9 +47,8 @@ test("the tab shows «N из M принято», no filter chips and one chip pe
   assert.doesNotMatch(html, /сент\.|UTC|Принятый файл доступен для скачивания/u);
   // The reason the student sees stays on the returned row.
   assert.match(html, /Причина для студента: <span class="text-fg">Нужен светлый фон, без очков\.<\/span>/u);
-  // «Извлечение» is «Распознавание» everywhere on the tab.
-  assert.doesNotMatch(html, /звлеч/u);
-  assert.match(html, />Распознавание<\/button>/u);
+  // The tab has no «Извлечение» and no «Распознавание»: the recognition was never switched on and is gone from the card.
+  assert.doesNotMatch(html, /звлеч|Распознавание/u);
 });
 
 test("the decision is in the row: dark «Принять» and «Вернуть…»; no solid red on the tab", () => {
@@ -74,10 +73,8 @@ test("«Принять» and «Вернуть…» keep their place while «Пр
   assert.doesNotMatch(rowOf(1), /v3-document-preview-slot/u, "no slot without a decision");
 });
 
-test("one rule between the checklist and the case recognition history", () => {
-  const section = (html) => html.match(/<section class="([^"]+)" data-testid="document-recognition">/u)?.[1];
-  assert.equal(section(rendered.get("all")), "mt-3 pt-1", "the last row's rule already separates it");
-  assert.equal(section(rendered.get("empty")), undefined, "an empty checklist has no recognition history to show");
+test("the tab has no case recognition history", () => {
+  for (const [name, html] of rendered) assert.doesNotMatch(html, /data-testid="document-recognition"/u, `${name}: no recognition history`);
 });
 
 test("upload: a hidden field under a visible «Загрузить файл», the hint, no separate «Сохранить»", () => {
@@ -107,8 +104,8 @@ test("rare actions sit in the row's «⋯»; «+ Документ» is quiet and
   const html = rendered.get("all");
   assert.match(html, /aria-label="Ещё по документу: Аттестат"/u);
   const menu = html.slice(html.indexOf('aria-label="Ещё по документу: Аттестат"'));
-  const items = [...menu.slice(0, menu.indexOf("</div>")).matchAll(/>(Скачать|Заменить файл|Изменить пункт|Связи|Убрать в архив…|Распознавание)</gu)].map((match) => match[1]);
-  assert.deepEqual(items, ["Скачать", "Заменить файл", "Изменить пункт", "Убрать в архив…", "Распознавание"]);
+  const items = [...menu.slice(0, menu.indexOf("</div>")).matchAll(/>(Скачать|Заменить файл|Изменить пункт|Связи|Убрать в архив…)</gu)].map((match) => match[1]);
+  assert.deepEqual(items, ["Скачать", "Заменить файл", "Изменить пункт", "Убрать в архив…"]);
   const toggle = html.match(/<button type="button" class="([^"]+)" aria-expanded="false" aria-controls="case-documents-add"[^>]*data-testid="v3-document-add-toggle"/u);
   assert.ok(toggle, "«+ Документ» controls the add region");
   assert.doesNotMatch(toggle[1], /bg-accent|bg-fg\b/u, "quiet, not a solid button");
@@ -133,6 +130,6 @@ test("role preview stays read-only: no upload, no decision, no checklist change"
   const html = rendered.get("preview");
   assert.match(html, /В режиме этой роли документы доступны только для просмотра\./u);
   assert.doesNotMatch(html, /v3-document-upload-form|v3-document-approve|v3-document-return|v3-document-add-toggle|v3-document-checklist-create/u);
-  assert.doesNotMatch(html, />(?:Заменить файл|Изменить пункт|Убрать в архив…|Распознавание)</u);
+  assert.doesNotMatch(html, />(?:Заменить файл|Изменить пункт|Убрать в архив…)</u);
   assert.match(html, /data-testid="v3-document-download"/u, "download stays for a readable file");
 });

@@ -51,8 +51,7 @@ async function pageHtml({ fx, leads, scenarios, prepare, extraParams = {} }) {
   stub("@/lib/v3/telephony-lead-calls-source", { readLeadCalls: async () => null }, true);
   stub("@/lib/v3/telephony-dial-source", { readDialOptions: async () => ({ status: "off" }) }, true);
   stub("@/lib/server/platform-staff-task-repository", { readLeadTaskLinks: async () => ({ rows: [], truncated: false }) }, true);
-  for (const [spec, name] of [["@/components/staff/profile/ParentPhoneLookalikes", "ParentPhoneLookalikes"], ["@/components/staff/profile/CaseHelpWorkspace", "CaseHelpWorkspace"],
-    ["@/components/staff/profile/next/CaseHelpCardWorkspace", "CaseHelpCardWorkspace"], ["@/components/staff/profile/LeadChannelFact", "LeadChannelFact"],
+  for (const [spec, name] of [["@/components/staff/profile/ParentPhoneLookalikes", "ParentPhoneLookalikes"], ["@/components/staff/profile/LeadChannelFact", "LeadChannelFact"],
     ["@/components/staff/profile/LeadInterestFact", "LeadInterestFact"], ["@/components/staff/profile/WebsiteLeadSubmissions", "WebsiteLeadSubmissions"]]) stub(spec, { [name]: nothing }, true);
   stub("@/components/staff/students/StudentsQueueScreen", { buildStudentsQueueScreen: async () => ({ content: null, count: null }) }, true);
   const page = require(Module._resolveFilename("@/app/(staff)/profile/page", module)).default;

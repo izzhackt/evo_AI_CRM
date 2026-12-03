@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { KeyFacts, type KeyFact } from "@/components/kit/KeyFacts";
 
 import { CaseTaskList } from "../CaseTaskList";
-import { CaseHelpNoAccess, FeedItem, Groups, caseFactValues, type CaseOverviewInput } from "../CaseOverview";
+import { FeedItem, Groups, caseFactValues, type CaseOverviewInput } from "../CaseOverview";
 import { CASE_FACTS_ID, type CaseFeedItem } from "../case-work-view";
 import { FeedCard, FeedPager } from "./FeedCard";
 import { ApplicationsValue } from "./CaseApplications";
@@ -100,14 +100,8 @@ function GroupsCard({ input }: Readonly<{ input: CaseOverviewInput }>): ReactNod
   );
 }
 
-/** «Обращения студента»: карточка с заголовком, как соседние; чтение, счёт и ответы - прежняя панель (`card`). */
-function HelpCard({ input }: Readonly<{ input: CaseOverviewInput }>): ReactNode {
-  if (input.helpNoAccess) return <CaseHelpNoAccess card />;
-  return input.help;
-}
-
 /**
- * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи», «Обращения студента», «Лента», группы правки;
+ * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи», «Лента», группы правки;
  * справа «Сведения». До этого: задачи, сведения, лента, группы - порядок прежнего вида.
  */
 export function CaseNextOverview({ input, values }: Props) {
@@ -116,7 +110,6 @@ export function CaseNextOverview({ input, values }: Props) {
       <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-1 xl:row-start-1">
         <TasksCard input={input} />
         <CaseHandoff input={input} />
-        <HelpCard input={input} />
       </div>
       <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
         <FactsCard input={input} values={values} />

@@ -317,7 +317,7 @@ function caseBody(name) {
     requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "",
       wishesCard: "", educationCard: "", conditionsCard: "", step: uuid("12121212", 1), assignCurator: uuid("12121212", 2), portal: uuid("12121212", 3), note: uuid("12121212", 4) },
     notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] }, notesOlderHref: null, notesLatestHref: null,
-    curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, help: null, closure: null,
+    curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
   });
   return { actions: parts.actions, body: createElement(Profile, {
     profile: item.profile, draft: item.draft, sales: null, actor: item.actor, organizationId: ORG,

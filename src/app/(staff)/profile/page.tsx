@@ -13,7 +13,6 @@ import { Profile } from "@/components/staff/profile/Profile";
 import { caseWorkParts } from "@/components/staff/profile/CaseWorkParts";
 import { leadWorkParts } from "@/components/staff/profile/LeadWorkParts";
 import { caseNextParts } from "@/components/staff/profile/next/CaseNext";
-import { CaseHelpCardWorkspace } from "@/components/staff/profile/next/CaseHelpCardWorkspace";
 import { leadNextParts } from "@/components/staff/profile/next/LeadNext";
 import { ProfileNextShell } from "@/components/staff/profile/next/ProfileNextShell";
 import { LeadChannelFact } from "@/components/staff/profile/LeadChannelFact";
@@ -481,11 +480,6 @@ export default async function ProfilePart({
       hrefFor,
       salesDataOpen: singleSearchParam(params.panel) === "sales",
       curatorChange,
-      help: actor.presentationRole !== "sales" ? (
-        <Suspense fallback={<p role="status" className="t-body-compact text-fg-2">Загружаем обращения студента…</p>}>
-          <CaseHelpCardWorkspace actor={actor} caseId={caseTarget.studentCaseId} />
-        </Suspense>
-      ) : null,
     });
   })() : null;
   // Lead 360 (Э4, Э8.4): шапка «Этап · Что дальше», действия у заголовка

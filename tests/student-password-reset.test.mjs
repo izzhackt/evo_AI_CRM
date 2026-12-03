@@ -171,9 +171,9 @@ test("the card reads the login or a real e-mail; the WhatsApp message names the 
   });
   const read = (data) => { answers.push({ data, error: null }); return source.readStudentCaseCabinet({ organizationId: ORG }, CASE); };
   assert.deepEqual(await read({ state: "open", refusal: "student_case_has_cabinet", login: "aidai.chynarova", email: null }),
-    { state: "open", refusal: "case_has_cabinet", login: "aidai.chynarova", email: null, lastSignInAt: null });
+    { state: "open", refusal: "case_has_cabinet", login: "aidai.chynarova", email: null });
   assert.deepEqual(await read({ state: "open", refusal: null, login: null, email: `student-1@${contract.TECHNICAL_STUDENT_EMAIL_DOMAIN}` }),
-    { state: "open", refusal: null, login: null, email: null, lastSignInAt: null }, "the placeholder e-mail is never shown");
+    { state: "open", refusal: null, login: null, email: null }, "the placeholder e-mail is never shown");
   assert.equal((await read({ state: "open", refusal: null, login: null, email: "student@example.test" })).email, "student@example.test");
   const byLogin = contract.studentPasswordResetMessage({ login: "aidai.chynarova", email: "student@example.test" }, "abcd-efgh-jkmn", PORTAL);
   for (const part of [`${PORTAL}/login`, "Логин: aidai.chynarova", "abcd-efgh-jkmn"]) assert.ok(byLogin.includes(part), part);
@@ -182,7 +182,7 @@ test("the card reads the login or a real e-mail; the WhatsApp message names the 
     .includes("Почта: student@example.test"));
 });
 
-test("the card reads when the student last signed in (388): an instant, or nothing", async () => {
+test("the card reads when the student last signed in (388): an instant, «never», or «not read»", async () => {
   const answers = [];
   const source = compile("src/lib/v3/lead-cabinet-source.ts", {
     "../platform-access.ts": { staffPresentationCan: () => true },
@@ -190,22 +190,29 @@ test("the card reads when the student last signed in (388): an instant, or nothi
     "../student-account-contract": contract,
     "./portal-invite-email": { readCaseClientEmail: async () => null },
   });
-  const signedInAt = async (lastSignIn) => {
-    answers.push({ data: { state: "open", refusal: null, login: "aidai.chynarova", email: null, last_sign_in_at: lastSignIn }, error: null });
-    return (await source.readStudentCaseCabinet({ organizationId: ORG }, CASE)).lastSignInAt;
+  const card = async (extra) => {
+    answers.push({ data: { state: "open", refusal: null, login: "aidai.chynarova", email: null, ...extra }, error: null });
+    return source.readStudentCaseCabinet({ organizationId: ORG }, CASE);
   };
+  const signedInAt = async (lastSignIn) => (await card({ last_sign_in_at: lastSignIn })).lastSignInAt;
   // What Postgres writes for a timestamp with time zone, in the zone of the database session: always the same instant in UTC.
   assert.equal(await signedInAt("2026-12-01T10:22:33.123456+00:00"), "2026-12-01T10:22:33.123Z");
   assert.equal(await signedInAt("2026-12-02T08:00:00+00:00"), "2026-12-02T08:00:00.000Z");
   assert.equal(await signedInAt("2026-12-02T14:00:00+06:00"), "2026-12-02T08:00:00.000Z", "another zone is the same instant");
-  // «Не входил» and «не прочитано» look the same to the card: no date. A date that is no date is never invented.
-  for (const value of [null, undefined, "", "not a date", "2026-13-45T99:99:99+00:00", 1764576000000, {}, true]) {
-    assert.equal(await signedInAt(value), null, `${JSON.stringify(value)} reads as no sign-in`);
+  assert.equal(await signedInAt("2026-12-02T08:00:00Z"), "2026-12-02T08:00:00.000Z");
+  // The database said «never»: that is a value of its own.
+  assert.equal(await signedInAt(null), null);
+  // Anything that is not a real instant with a zone is «not read», never a made-up date and never «not signed in».
+  for (const value of ["", "12", "not a date", "2026-13-45T99:99:99+00:00", "2026-02-30T10:00:00+00:00", "2026-12-01T24:00:00+00:00",
+    "2026-12-01T10:22:33", "2026-12-01 10:22:33+00:00", "2026-12-01T10:22:33+25:00", 1764576000000, {}, true, undefined]) {
+    const read = await card({ last_sign_in_at: value });
+    assert.equal(read.lastSignInAt, undefined, `${JSON.stringify(value)} is not read`);
+    assert.equal(Object.hasOwn(read, "lastSignInAt"), false, `${JSON.stringify(value)}: no field at all`);
   }
-  // An old database answer without the key (before 388 is applied) still reads, as «never».
+  // An old database answer without the key (388 not applied yet) is «not read» too, and nothing else about the card changes.
   answers.push({ data: { state: "none", refusal: null, login: null, email: null }, error: null });
   assert.deepEqual(await source.readStudentCaseCabinet({ organizationId: ORG }, CASE),
-    { state: "none", refusal: null, login: null, email: null, lastSignInAt: null });
+    { state: "none", refusal: null, login: null, email: null });
   // The date does not change which view the card shows.
   assert.equal(contract.caseCabinetView({ state: "open", refusal: "case_has_cabinet", login: "aidai.chynarova", email: null,
     lastSignInAt: "2026-12-01T10:22:33.123Z" }, "active"), "open");

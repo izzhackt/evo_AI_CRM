@@ -9,8 +9,13 @@
 --  2. once the Auth service has written auth.users.last_sign_in_at, the Admin reads exactly that instant as ISO 8601;
 --     a later sign-in replaces it; the date of one student is never shown on another student's case;
 --  3. the other keys of the card (state, refusal, login, email) are exactly as before;
---  4. nobody else reads it: a seller is refused (42501) even when a date is there; an unknown case reads null;
+--  4. nobody else reads it: a seller is refused (42501) even when a date is there; an unknown case reads null; a student whose
+--     profile is blocked is not read as bound (no login and no date, as before);
 --  5. catalog: still SECURITY DEFINER with an empty search_path, the grants did not move, the body names the new key once.
+--
+-- TRAP for later suites: the disposable chain's stand-in for auth.users has no last_sign_in_at (see the ALTER TABLE below).
+-- Any suite numbered after 388 that calls staff_student_case_cabinet_v1 for a real case must repeat that ALTER TABLE, or the
+-- stand-in must get the column in supabase/tests/bootstrap_supabase.sql (a separate small change: it forces one full chain).
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -153,6 +158,16 @@ UPDATE auth.users SET last_sign_in_at = timestamptz '2026-12-03 09:00:00+00' WHE
 SELECT pg_temp.a388_assert(pg_temp.a388_card(101, 401) #>> '{ok,last_sign_in_at}' = '2026-12-02T08:00:00+00:00'
     AND jsonb_typeof(pg_temp.a388_card(101, 402) -> 'ok' -> 'last_sign_in_at') = 'null',
   'staff sign-ins are never read as a student''s: a case without a student stays null');
+
+-- A student whose profile is blocked is not «bound» for the card (the same filter as for the login and the e-mail): no login
+-- and no date, although that Auth user did sign in on 2026-11-20. Active again, the date is back.
+UPDATE platform.profiles SET status = 'blocked' WHERE auth_user_id = pg_temp.a388_id(112);
+SELECT pg_temp.a388_assert(jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> 'last_sign_in_at') = 'null'
+    AND jsonb_typeof(pg_temp.a388_card(101, 403) -> 'ok' -> 'login') = 'null',
+  'a blocked student is not read: neither a login nor a sign-in date: ' || (pg_temp.a388_card(101, 403))::TEXT);
+UPDATE platform.profiles SET status = 'active' WHERE auth_user_id = pg_temp.a388_id(112);
+SELECT pg_temp.a388_assert(pg_temp.a388_card(101, 403) #>> '{ok,last_sign_in_at}' = '2026-11-20T15:30:00+00:00',
+  'the date is back when the student is active again');
 
 -- ---------------------------------------------------------------------------
 -- 3. Nothing else in the card changed.

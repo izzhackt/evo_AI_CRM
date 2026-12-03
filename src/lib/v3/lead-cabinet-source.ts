@@ -92,7 +92,7 @@ export async function readStudentCaseClientEmail(
  * что у 328/329/338), «bound» — привязан приглашением и ждёт анкету, «none» — студента нет; refusal — почему кабинет
  * здесь не открыть. Права проверяет база; null — не прочитано, тогда в карточке ничего нового не показываем.
  * С 344 — ещё логин студента или его почта: видно, чем студент входит, рядом со «Сбросить пароль» (с 374 и у куратора).
- * С 388 — ещё `lastSignInAt`: когда студент последний раз входил (null — ни разу).
+ * С 388 — ещё `lastSignInAt`: когда студент последний раз входил (null — ни разу; поля нет — не прочитано, база без 388).
  */
 export async function readStudentCaseCabinet(actor: ActivePlatformActor, studentCaseId: string): Promise<StudentCaseCabinet | null> {
   const client = await createSupabaseServerClient();
@@ -102,9 +102,10 @@ export async function readStudentCaseCabinet(actor: ActivePlatformActor, student
   if (error || typeof data !== "object" || data === null || Array.isArray(data)) return null;
   const { state, refusal, login, email, last_sign_in_at: lastSignIn } = data as Record<string, unknown>;
   if (state !== "open" && state !== "bound" && state !== "none") return null;
+  const signedInAt = studentSignInInstant(lastSignIn);
   return {
     state, refusal: studentCaseRefusal(refusal), login: typeof login === "string" ? login : null,
     email: typeof email === "string" && !isTechnicalStudentEmail(email) ? email : null,
-    lastSignInAt: studentSignInInstant(lastSignIn),
+    ...(signedInAt === undefined ? {} : { lastSignInAt: signedInAt }),
   };
 }

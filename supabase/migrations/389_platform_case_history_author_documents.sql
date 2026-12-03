@@ -1,8 +1,8 @@
--- 388: «История» дела называет, кто сделал, и показывает документы с названием и временем; выгрузка в базу знаний не меняется.
+-- 389: «История» дела называет, кто сделал, и показывает документы с названием и временем; выгрузка в базу знаний не меняется.
 --
 -- Решение владельца 03.12.2026: «Лента» с «Обзора» и «Что происходило» с «Истории» сливаются в одну «Историю». У каждой строки
 -- три вещи: что (с объектом: «Загранпаспорт — принят», а не «Версия документа проверена»), когда и кто (имя сотрудника,
--- «Студент» или «Система»). Чтение журнала `private.staff_student_case_activity` до 388 не отдавало ни автора, ни названия
+-- «Студент» или «Система»). Чтение журнала `private.staff_student_case_activity` до 389 не отдавало ни автора, ни названия
 -- документа, а у событий документов не отдавало и времени.
 --
 -- Почему меняется решение 132. Миграция 132 сознательно не раскрывала время и автора событий документов («No … document upload
@@ -10,7 +10,7 @@
 -- есть не у всех. Те же время, решение и название этому читателю и так видны во вкладке «Документы»
 -- (`staff_student_case_document_workspace`, гейт `staff_can_access(…, 'document.read.full', 'student_case', …)`), поэтому
 -- скрывать их в «Истории» от того же человека незачем. Решение 132 снимается только для этого читателя: тот же гейт решает,
--- получит ли строка документа новые поля. Читатель без права на документы получает строки документов ровно как до 388 (без
+-- получит ли строка документа новые поля. Читатель без права на документы получает строки документов ровно как до 389 (без
 -- времени, без автора, без названия). Гейты денег (`finance.read.summary`) и переписки (`communication.read.full`) не меняются.
 --
 -- Что добавляется в каждое событие ответа:
@@ -32,6 +32,12 @@
 -- новой базой; новое время в occurred_at сломало бы ему «Историю» на эти минуты. occurred_at строк документов остаётся null, как
 -- было, новое приложение берёт время из document_detail.at.
 --
+-- Удаление пункта (решение владельца 03.12.2026: «История удалённых пунктов» со вкладки «Документы» переезжает в «Историю»).
+-- В список событий журнала добавляется `document.slot.remove` той же строкой документов: у читателя с правом на документы
+-- оно приходит с автором, временем и названием пункта (название у убранного пункта остаётся), у остальных — без них, как
+-- любое событие документа. Причину и файлы убранного пункта экран берёт из уже прочитанных документов дела (тот же гейт).
+-- Запись есть у каждого убранного пункта (71 из 71 на 03.12.2026, время совпадает с `removed_at`).
+--
 -- Выгрузка в базу знаний (203, страница «История дела»; решение владельца 27.11.2026) строится той же функцией и кладёт события в
 -- текст как есть. Чтобы в неё не ушли имена сотрудников, названия и время документов, у каждого события перед записью срезаются
 -- `author` и `document_detail` рядом с уже срезаемым `payment_detail` (376). Остальное в выгрузке не меняется.
@@ -43,28 +49,28 @@
 
 BEGIN;
 
-DO $a388_anchor$
+DO $a389_anchor$
 BEGIN
   IF to_regprocedure('private.staff_student_case_activity(uuid,integer,timestamptz,uuid)') IS NULL
     OR to_regprocedure('platform_private.kb_canonical_snapshots(uuid,jsonb)') IS NULL THEN
-    RAISE EXCEPTION 'a388_missing';
+    RAISE EXCEPTION 'a389_missing';
   END IF;
   IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc AS p
       WHERE p.oid = 'private.staff_student_case_activity(uuid,integer,timestamptz,uuid)'::regprocedure)
       IS DISTINCT FROM '4f4a7d768089632fc9e7abc0d6b95fae' THEN
-    RAISE EXCEPTION 'a388_activity_anchor_drift: the case history read is not the definition 388 was written against';
+    RAISE EXCEPTION 'a389_activity_anchor_drift: the case history read is not the definition 389 was written against';
   END IF;
 END
-$a388_anchor$;
+$a389_anchor$;
 
-DO $a388_export$
+DO $a389_export$
 DECLARE original TEXT; body TEXT;
 BEGIN
   original := pg_get_functiondef('platform_private.kb_canonical_snapshots(uuid,jsonb)'::regprocedure);
   IF (length(original) - length(replace(original, $chk$history_event - 'payment_detail' ORDER BY$chk$, '')))
     / length($chk$history_event - 'payment_detail' ORDER BY$chk$) <> 1
   THEN
-    RAISE EXCEPTION 'a388_export_anchor_drift';
+    RAISE EXCEPTION 'a389_export_anchor_drift';
   END IF;
   body := replace(
     original,
@@ -75,11 +81,11 @@ BEGIN
     OR (length(body) - length(replace(body, $chk$- 'payment_detail'$chk$, ''))) / length($chk$- 'payment_detail'$chk$) <> 1
     OR (length(body) - length(replace(body, $chk$- 'document_detail'$chk$, ''))) / length($chk$- 'document_detail'$chk$) <> 1
   THEN
-    RAISE EXCEPTION 'a388_export_anchor_drift';
+    RAISE EXCEPTION 'a389_export_anchor_drift';
   END IF;
   EXECUTE body;
 END
-$a388_export$;
+$a389_export$;
 
 CREATE OR REPLACE FUNCTION private.staff_student_case_activity(
   p_student_case_id UUID,
@@ -111,7 +117,7 @@ BEGIN
   -- Computed once for the whole page, not once per audit event: the same permission and the
   -- same read check as before, for this case's conversations only.
   finance_summary_ok := private.platform_has_permission(actor.organization_id, 'finance.read.summary');
-  -- 388: the gate of the «Документы» tab (staff_case_access_snapshot, staff_student_case_document_workspace).
+  -- 389: the gate of the «Документы» tab (staff_case_access_snapshot, staff_student_case_document_workspace).
   document_reader_ok := COALESCE(platform_private.staff_can_access(actor.organization_id, actor.membership_id,
     'document.read.full', 'student_case', p_student_case_id), FALSE);
   readable_conversation_ids := ARRAY(
@@ -165,7 +171,8 @@ BEGIN
       SELECT 'documents', slot.id FROM platform.document_slots AS slot
       WHERE event.resource_type = 'document_slot' AND event.resource_id = slot.id
         AND slot.organization_id = actor.organization_id AND slot.student_case_id = p_student_case_id
-        AND event.action = ANY(ARRAY['document.slot.create','document.slot.custom.create','document.slot.metadata.change']::TEXT[])
+        AND event.action = ANY(ARRAY['document.slot.create','document.slot.custom.create','document.slot.metadata.change',
+          'document.slot.remove']::TEXT[])
       UNION ALL
       SELECT 'documents', version.document_slot_id FROM platform.document_versions AS version
       WHERE event.resource_type = 'document_version' AND event.resource_id = version.id
@@ -230,7 +237,7 @@ BEGIN
     ORDER BY created_at DESC, id DESC LIMIT p_limit + 1
   ), numbered AS (
     SELECT scoped.*, row_number() OVER (ORDER BY scoped.created_at DESC, scoped.id DESC) AS ordinal,
-      -- 388: who did it. A member of this organisation by the event's membership (or, without one, by its profile):
+      -- 389: who did it. A member of this organisation by the event's membership (or, without one, by its profile):
       -- the role student is «Студент» without a name, any other member is staff with the profile name; automation is
       -- «Система»; anything else is unknown (NULL) and the screen says nothing.
       CASE
@@ -241,7 +248,7 @@ BEGIN
           CASE WHEN char_length(member.display_name) BETWEEN 1 AND 200 AND member.display_name !~ '[[:cntrl:]]'
             THEN member.display_name ELSE NULL END)
       END AS author,
-      -- 388: the document line of the «Документы» tab: title of the slot, the time and the review decision.
+      -- 389: the document line of the «Документы» tab: title of the slot, the time and the review decision.
       CASE WHEN scoped.kind = 'documents' THEN jsonb_build_object(
         'at', scoped.created_at,
         'title', (SELECT CASE WHEN char_length(slot_title.title) BETWEEN 1 AND 500 AND slot_title.title !~ '[[:cntrl:]]'
@@ -292,7 +299,7 @@ BEGIN
          WHERE payment.organization_id = actor.organization_id AND payment.id = numbered.target_id
            AND payment.student_case_id = p_student_case_id))
       ELSE '{}'::JSONB END
-      -- 388: author and document line; on a document event both only for the reader of the case's documents.
+      -- 389: author and document line; on a document event both only for the reader of the case's documents.
       || CASE WHEN kind <> 'documents' THEN jsonb_build_object('author', author)
         WHEN document_reader_ok THEN jsonb_build_object('author', author, 'document_detail', document_line)
         ELSE '{}'::JSONB END

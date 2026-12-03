@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
--- Boundary suite for migration 388 «История» дела называет автора и показывает документы с названием и временем. Runs on the real
--- chain right after 388 inside one transaction that is rolled back. Synthetic data only; no provider, no real person.
+-- Boundary suite for migration 389 «История» дела называет автора и показывает документы с названием и временем. Runs on the real
+-- chain right after 389 inside one transaction that is rolled back. Synthetic data only; no provider, no real person.
 --
 -- Proves:
 --  1. the reader of the case's documents (the administrator, a role with document.read.full) gets on every document event a
@@ -9,17 +9,17 @@
 --     `author`: staff with the profile name, «student» without a name for a student member, «system» for automation, NULL for
 --     a user without a membership in the organisation; a name with a control character comes as null; occurred_at of a
 --     document event stays null (the previous app requires it);
---  2. the case reader WITHOUT document.read.full gets the document events exactly as before 388: the same six keys, no time,
+--  2. the case reader WITHOUT document.read.full gets the document events exactly as before 389: the same six keys, no time,
 --     no author, no title, no decision, none of the titles or names anywhere in the answer; the other events still carry
 --     their author for this reader; another case's document event never shows; paging by two gives the same events;
---  3. the knowledge-base export (203, page «История дела») stays what it was before 388: the history events without
+--  3. the knowledge-base export (203, page «История дела») stays what it was before 389: the history events without
 --     `payment_detail`, `author` and `document_detail`, no staff name and no document title anywhere in the export;
 --  4. posture: SECURITY DEFINER, empty search_path, the history read open to `authenticated` only, the export closed; the
 --     bodies carry the checked fragments exactly once.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 
-\echo A388_CASE_HISTORY_AUTHOR_DOCUMENTS_SUITE_START
+\echo A389_CASE_HISTORY_AUTHOR_DOCUMENTS_SUITE_START
 
 DO $r$
 BEGIN
@@ -30,7 +30,7 @@ BEGIN
 END $r$;
 
 CREATE FUNCTION pg_temp.id(n BIGINT) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
-  SELECT ('388e0000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID $$;
+  SELECT ('389e0000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID $$;
 GRANT EXECUTE ON FUNCTION pg_temp.id(BIGINT) TO authenticated;
 
 CREATE TEMP TABLE chk(label TEXT, ok BOOLEAN, detail TEXT);
@@ -38,7 +38,7 @@ GRANT SELECT, INSERT ON chk TO authenticated;
 CREATE FUNCTION pg_temp.ok(p_label TEXT, p_ok BOOLEAN, p_detail TEXT DEFAULT '') RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO chk VALUES (p_label, COALESCE(p_ok, FALSE), p_detail);
-  IF p_ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'T388 CHECK FAILED: % (%)', p_label, p_detail; END IF;
+  IF p_ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'T389 CHECK FAILED: % (%)', p_label, p_detail; END IF;
 END $$;
 
 -- run a statement as another identity, answer its single text value ('ERR sqlstate:message' on failure)
@@ -53,15 +53,15 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- actors (modelled on the 376 suite)
-INSERT INTO platform.organizations(id, name) VALUES (pg_temp.id(1), 'T388 Fictional organization'), (pg_temp.id(2), 'T388 Second organization');
+INSERT INTO platform.organizations(id, name) VALUES (pg_temp.id(1), 'T389 Fictional organization'), (pg_temp.id(2), 'T389 Second organization');
 INSERT INTO auth.users(id, email, raw_user_meta_data) VALUES
-  (pg_temp.id(101), 't388-admin@example.invalid', '{}'), (pg_temp.id(102), 't388-docs@example.invalid', '{}'),
-  (pg_temp.id(103), 't388-nodocs@example.invalid', '{}'), (pg_temp.id(104), 't388-student@example.invalid', '{}'),
-  (pg_temp.id(105), 't388-badname@example.invalid', '{}'), (pg_temp.id(120), 't388-other-admin@example.invalid', '{}');
+  (pg_temp.id(101), 't389-admin@example.invalid', '{}'), (pg_temp.id(102), 't389-docs@example.invalid', '{}'),
+  (pg_temp.id(103), 't389-nodocs@example.invalid', '{}'), (pg_temp.id(104), 't389-student@example.invalid', '{}'),
+  (pg_temp.id(105), 't389-badname@example.invalid', '{}'), (pg_temp.id(120), 't389-other-admin@example.invalid', '{}');
 INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version) VALUES
-  (pg_temp.id(201), pg_temp.id(101), 'T388 Admin', 'active', 1), (pg_temp.id(202), pg_temp.id(102), 'T388 Document reader', 'active', 1),
-  (pg_temp.id(203), pg_temp.id(103), 'T388 Case reader', 'active', 1), (pg_temp.id(204), pg_temp.id(104), 'T388 Student Person', 'active', 1),
-  (pg_temp.id(205), pg_temp.id(105), E'T388 Bad' || chr(10) || 'name', 'active', 1), (pg_temp.id(220), pg_temp.id(120), 'T388 Other admin', 'active', 1);
+  (pg_temp.id(201), pg_temp.id(101), 'T389 Admin', 'active', 1), (pg_temp.id(202), pg_temp.id(102), 'T389 Document reader', 'active', 1),
+  (pg_temp.id(203), pg_temp.id(103), 'T389 Case reader', 'active', 1), (pg_temp.id(204), pg_temp.id(104), 'T389 Student Person', 'active', 1),
+  (pg_temp.id(205), pg_temp.id(105), E'T389 Bad' || chr(10) || 'name', 'active', 1), (pg_temp.id(220), pg_temp.id(120), 'T389 Other admin', 'active', 1);
 INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id) VALUES
   (pg_temp.id(301), pg_temp.id(1), pg_temp.id(201), 'active', 'admin',
     (SELECT id FROM platform.role_bundle_versions WHERE role = 'admin' AND status = 'published' ORDER BY version DESC LIMIT 1)),
@@ -74,8 +74,8 @@ UPDATE platform.organization_memberships SET is_system_admin = TRUE WHERE id IN 
 INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version) VALUES
   (pg_temp.id(401), pg_temp.id(1), 'organization', pg_temp.id(1), 1), (pg_temp.id(402), pg_temp.id(2), 'organization', pg_temp.id(2), 1);
 INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version, assignment_version, granted, actor_kind, reason, request_id) VALUES
-  (pg_temp.id(1), pg_temp.id(301), pg_temp.id(401), 1, 1, TRUE, 'system', 'T388 scope', pg_temp.id(601)),
-  (pg_temp.id(2), pg_temp.id(320), pg_temp.id(402), 1, 1, TRUE, 'system', 'T388 scope', pg_temp.id(602));
+  (pg_temp.id(1), pg_temp.id(301), pg_temp.id(401), 1, 1, TRUE, 'system', 'T389 scope', pg_temp.id(601)),
+  (pg_temp.id(2), pg_temp.id(320), pg_temp.id(402), 1, 1, TRUE, 'system', 'T389 scope', pg_temp.id(602));
 
 SELECT (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.id(101),
   'claims', jsonb_build_object('sub', pg_temp.id(101), 'role', 'authenticated'))) -> 'claims')::TEXT AS admin_claims \gset
@@ -87,13 +87,13 @@ DO $roles$
 DECLARE r RECORD; published JSONB;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
-    (pg_temp.id(1101), 'T388 Document reader', '["case.read.full","case.read.summary","case.workflow.read","client.read","document.read.full"]'::JSONB, 1100),
-    (pg_temp.id(1102), 'T388 Case reader',     '["case.read.full","case.read.summary","case.workflow.read","client.read"]'::JSONB, 1110)) AS t(role_id, label, keys, base)
+    (pg_temp.id(1101), 'T389 Document reader', '["case.read.full","case.read.summary","case.workflow.read","client.read","document.read.full"]'::JSONB, 1100),
+    (pg_temp.id(1102), 'T389 Case reader',     '["case.read.full","case.read.summary","case.workflow.read","client.read"]'::JSONB, 1110)) AS t(role_id, label, keys, base)
   LOOP
     PERFORM platform.staff_role_command(pg_temp.id(1), r.role_id, 0, 'create',
-      jsonb_build_object('label', r.label, 'description', 'T388 synthetic role', 'permissionKeys', r.keys), 'T388 create role', pg_temp.id(r.base + 1));
+      jsonb_build_object('label', r.label, 'description', 'T389 synthetic role', 'permissionKeys', r.keys), 'T389 create role', pg_temp.id(r.base + 1));
     published := platform.staff_role_publish(pg_temp.id(1), r.role_id, 1,
-      platform.staff_role_impact(pg_temp.id(1), r.role_id, 1) ->> 'impactFingerprint', 'T388 publish role', pg_temp.id(r.base + 2));
+      platform.staff_role_impact(pg_temp.id(1), r.role_id, 1) ->> 'impactFingerprint', 'T389 publish role', pg_temp.id(r.base + 2));
     INSERT INTO bundles VALUES (r.role_id, (published ->> 'bundleId')::UUID);
   END LOOP;
 END $roles$;
@@ -105,7 +105,7 @@ BEGIN
       (SELECT p.access_version FROM platform.profiles p JOIN platform.organization_memberships mm ON mm.profile_id = p.id WHERE mm.id = pg_temp.id(m)),
       jsonb_build_array(jsonb_build_object('roleId', r, 'scope', jsonb_build_object('kind', 'organization', 'key', pg_temp.id(1), 'resourceKind', NULL))),
       jsonb_build_array(jsonb_build_object('roleId', r, 'roleVersion', 2, 'bundleId', (SELECT b.bundle_id FROM bundles b WHERE b.role_id = r), 'bundleVersion', 1)),
-      'T388 grant', pg_temp.id(2000 + m));
+      'T389 grant', pg_temp.id(2000 + m));
   END LOOP;
 END $assign$;
 RESET ROLE;
@@ -127,30 +127,35 @@ INSERT INTO platform.organization_memberships(id, organization_id, profile_id, s
     (SELECT id FROM platform.role_bundle_versions WHERE role = 'student' AND status = 'published' ORDER BY version DESC LIMIT 1));
 INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, current_curator_membership_id, source_key, student_display_name, target_country, target_degree, state,
   handoff_at, current_scope_id, current_scope_version, created_at, updated_at) VALUES
-  (pg_temp.id(4001), pg_temp.id(1), pg_temp.id(302), pg_temp.id(302), 't388:case:1', 'T388 Student One', 'China', 'Bachelor', 'active', TIMESTAMPTZ '2026-09-15 00:00:00+00', pg_temp.id(401), 1, TIMESTAMPTZ '2026-09-02 00:00:00+00', TIMESTAMPTZ '2026-10-02 00:00:00+00'),
-  (pg_temp.id(4002), pg_temp.id(1), pg_temp.id(302), pg_temp.id(302), 't388:case:2', 'T388 Student Two', 'China', 'Bachelor', 'active', TIMESTAMPTZ '2026-09-15 00:00:00+00', pg_temp.id(401), 1, TIMESTAMPTZ '2026-09-02 00:00:00+00', TIMESTAMPTZ '2026-10-02 00:00:00+00');
+  (pg_temp.id(4001), pg_temp.id(1), pg_temp.id(302), pg_temp.id(302), 't389:case:1', 'T389 Student One', 'China', 'Bachelor', 'active', TIMESTAMPTZ '2026-09-15 00:00:00+00', pg_temp.id(401), 1, TIMESTAMPTZ '2026-09-02 00:00:00+00', TIMESTAMPTZ '2026-10-02 00:00:00+00'),
+  (pg_temp.id(4002), pg_temp.id(1), pg_temp.id(302), pg_temp.id(302), 't389:case:2', 'T389 Student Two', 'China', 'Bachelor', 'active', TIMESTAMPTZ '2026-09-15 00:00:00+00', pg_temp.id(401), 1, TIMESTAMPTZ '2026-09-02 00:00:00+00', TIMESTAMPTZ '2026-10-02 00:00:00+00');
 INSERT INTO platform.document_requirements (id, organization_id, target_country, target_degree, program_direction, checklist_version,
   requirement_key, label, instructions, created_by_membership_id) VALUES
-  (pg_temp.id(801), pg_temp.id(1), 'China', 'bachelor', 'CN', 1, 't388_passport', 'Загранпаспорт', 'T388 synthetic', pg_temp.id(301));
+  (pg_temp.id(801), pg_temp.id(1), 'China', 'bachelor', 'CN', 1, 't389_passport', 'Загранпаспорт', 'T389 synthetic', pg_temp.id(301));
 -- 821 = requirement slot without its own label (title from the requirement); 822 = custom «Аттестат»; 823 = custom «Справка»
 -- (the table itself refuses a label with a control character, so the read's own text check has nothing to catch here);
 -- 824 = a slot of case 2
 INSERT INTO platform.document_slots(id, organization_id, student_case_id, requirement_id, intent_kind, display_label, group_label, created_by_membership_id) VALUES
-  (pg_temp.id(821), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(801), 'baseline', NULL, 'T388 synthetic', pg_temp.id(301)),
-  (pg_temp.id(822), pg_temp.id(1), pg_temp.id(4001), NULL, 'custom', 'Аттестат', 'T388 synthetic', pg_temp.id(301)),
-  (pg_temp.id(823), pg_temp.id(1), pg_temp.id(4001), NULL, 'custom', 'Справка', 'T388 synthetic', pg_temp.id(301)),
-  (pg_temp.id(824), pg_temp.id(1), pg_temp.id(4002), NULL, 'custom', 'Чужой документ', 'T388 synthetic', pg_temp.id(301));
+  (pg_temp.id(821), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(801), 'baseline', NULL, 'T389 synthetic', pg_temp.id(301)),
+  (pg_temp.id(822), pg_temp.id(1), pg_temp.id(4001), NULL, 'custom', 'Аттестат', 'T389 synthetic', pg_temp.id(301)),
+  (pg_temp.id(823), pg_temp.id(1), pg_temp.id(4001), NULL, 'custom', 'Справка', 'T389 synthetic', pg_temp.id(301)),
+  (pg_temp.id(824), pg_temp.id(1), pg_temp.id(4002), NULL, 'custom', 'Чужой документ', 'T389 synthetic', pg_temp.id(301));
+-- 825 = a custom slot of case 1 that staff removed (its title stays on the removed slot)
+INSERT INTO platform.document_slots(id, organization_id, student_case_id, requirement_id, intent_kind, display_label, group_label, created_by_membership_id,
+  removed_at, removed_by_membership_id, removal_reason) VALUES
+  (pg_temp.id(825), pg_temp.id(1), pg_temp.id(4001), NULL, 'custom', 'Старый пункт', 'T389 synthetic', pg_temp.id(301),
+    TIMESTAMPTZ '2026-10-08 10:00:00+00', pg_temp.id(302), 'T389 не нужен');
 INSERT INTO platform.document_versions(id, organization_id, student_case_id, document_slot_id, version_no, original_filename, declared_mime_type,
   byte_size, sha256_hex, ingest_evidence_ref, submitted_by_membership_id) VALUES
-  (pg_temp.id(921), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(821), 1, 'a.pdf', 'application/pdf', 128, repeat('a', 64), 't388-synthetic', pg_temp.id(301)),
-  (pg_temp.id(922), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(822), 1, 'b.pdf', 'application/pdf', 128, repeat('b', 64), 't388-synthetic', pg_temp.id(301)),
-  (pg_temp.id(923), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(823), 1, 'c.pdf', 'application/pdf', 128, repeat('c', 64), 't388-synthetic', pg_temp.id(301)),
-  (pg_temp.id(924), pg_temp.id(1), pg_temp.id(4002), pg_temp.id(824), 1, 'd.pdf', 'application/pdf', 128, repeat('d', 64), 't388-synthetic', pg_temp.id(301));
+  (pg_temp.id(921), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(821), 1, 'a.pdf', 'application/pdf', 128, repeat('a', 64), 't389-synthetic', pg_temp.id(301)),
+  (pg_temp.id(922), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(822), 1, 'b.pdf', 'application/pdf', 128, repeat('b', 64), 't389-synthetic', pg_temp.id(301)),
+  (pg_temp.id(923), pg_temp.id(1), pg_temp.id(4001), pg_temp.id(823), 1, 'c.pdf', 'application/pdf', 128, repeat('c', 64), 't389-synthetic', pg_temp.id(301)),
+  (pg_temp.id(924), pg_temp.id(1), pg_temp.id(4002), pg_temp.id(824), 1, 'd.pdf', 'application/pdf', 128, repeat('d', 64), 't389-synthetic', pg_temp.id(301));
 -- the audit rows: n, actor kind, membership, profile, action, resource, decision, time
 INSERT INTO platform.audit_events(id, organization_id, actor_kind, actor_membership_id, actor_profile_id, actor_principal, action, resource_type, resource_id,
   before_state, after_state, reason, request_id, created_at)
-SELECT pg_temp.id(9800 + a.n), pg_temp.id(1), a.kind::platform.audit_actor_kind, a.membership, a.profile, 't388:fixture', a.action, a.rtype, a.rid,
-  NULL, CASE WHEN a.decision IS NULL THEN '{}'::JSONB ELSE jsonb_build_object('decision', a.decision) END, 'T388 fixture', pg_temp.id(9900 + a.n), a.at
+SELECT pg_temp.id(9800 + a.n), pg_temp.id(1), a.kind::platform.audit_actor_kind, a.membership, a.profile, 't389:fixture', a.action, a.rtype, a.rid,
+  NULL, CASE WHEN a.decision IS NULL THEN '{}'::JSONB ELSE jsonb_build_object('decision', a.decision) END, 'T389 fixture', pg_temp.id(9900 + a.n), a.at
 FROM (VALUES
   (1, 'system', NULL::UUID, NULL::UUID, 'case.create', 'student_case', pg_temp.id(4001), NULL::TEXT, TIMESTAMPTZ '2026-10-01 09:00:00+00'),
   (2, 'user', pg_temp.id(301), pg_temp.id(201), 'case.curator.set', 'student_case', pg_temp.id(4001), NULL, TIMESTAMPTZ '2026-10-01 10:00:00+00'),
@@ -160,7 +165,8 @@ FROM (VALUES
   (6, 'user', NULL, pg_temp.id(204), 'document.version.review', 'document_version', pg_temp.id(922), 'correction_required', TIMESTAMPTZ '2026-10-04 10:00:00+00'),
   (7, 'user', pg_temp.id(305), pg_temp.id(205), 'document.version.review', 'document_version', pg_temp.id(923), 'unexpected', TIMESTAMPTZ '2026-10-05 10:00:00+00'),
   (8, 'user', NULL, pg_temp.id(220), 'case.lifecycle.change', 'student_case', pg_temp.id(4001), NULL, TIMESTAMPTZ '2026-10-06 10:00:00+00'),
-  (9, 'user', pg_temp.id(302), pg_temp.id(202), 'document.version.review', 'document_version', pg_temp.id(924), 'approved', TIMESTAMPTZ '2026-10-07 10:00:00+00')
+  (9, 'user', pg_temp.id(302), pg_temp.id(202), 'document.version.review', 'document_version', pg_temp.id(924), 'approved', TIMESTAMPTZ '2026-10-07 10:00:00+00'),
+  (10, 'user', pg_temp.id(302), pg_temp.id(202), 'document.slot.remove', 'document_slot', pg_temp.id(825), NULL, TIMESTAMPTZ '2026-10-08 10:00:00+00')
 ) AS a(n, kind, membership, profile, action, rtype, rid, decision, at);
 SET LOCAL session_replication_role = origin;
 
@@ -172,53 +178,59 @@ CREATE TEMP TABLE ev AS
 SELECT a.n, (e ->> 'id')::UUID AS audit_id, e FROM after_read a, jsonb_array_elements(a.r -> 'events') e;
 SELECT 'EVENT ' || n || ' ' || e::text AS line FROM ev ORDER BY n, e ->> 'id';
 
-SELECT pg_temp.ok('every reader of the case sees the same 8 events of case 1 (case 2''s review never shows)',
-  (SELECT bool_and(cnt = 8) FROM (SELECT n, count(*) AS cnt FROM ev GROUP BY n) s) AND (SELECT count(DISTINCT n) FROM ev) = 3
+SELECT pg_temp.ok('every reader of the case sees the same 9 events of case 1 (case 2''s review never shows)',
+  (SELECT bool_and(cnt = 9) FROM (SELECT n, count(*) AS cnt FROM ev GROUP BY n) s) AND (SELECT count(DISTINCT n) FROM ev) = 3
   AND NOT EXISTS (SELECT 1 FROM ev WHERE audit_id = pg_temp.id(9809)));
 
 -- the document reader (admin and the role with document.read.full)
 SELECT pg_temp.ok('document readers: every document event carries document_detail and author, occurred_at stays null',
   (SELECT count(*) FROM ev WHERE n IN (1, 2) AND e ->> 'target_kind' = 'documents'
-     AND jsonb_typeof(e -> 'document_detail') = 'object' AND e ? 'author' AND e -> 'occurred_at' = 'null'::JSONB) = 10
+     AND jsonb_typeof(e -> 'document_detail') = 'object' AND e ? 'author' AND e -> 'occurred_at' = 'null'::JSONB) = 12
   AND NOT EXISTS (SELECT 1 FROM ev WHERE e ? 'document_detail' AND e ->> 'target_kind' <> 'documents'));
 SELECT pg_temp.ok('admin and the document reader get the same answer',
   (SELECT r -> 'events' FROM after_read WHERE n = 1) = (SELECT r -> 'events' FROM after_read WHERE n = 2));
 SELECT pg_temp.ok('review of the passport: time, title from the requirement, decision approved, staff with the profile name',
   (SELECT e -> 'document_detail' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9805))
     = jsonb_build_object('at', TIMESTAMPTZ '2026-10-03 10:00:00+00', 'title', 'Загранпаспорт', 'decision', 'approved')
-  AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9805)) = '{"kind":"staff","name":"T388 Document reader"}'::JSONB);
+  AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9805)) = '{"kind":"staff","name":"T389 Document reader"}'::JSONB);
 SELECT pg_temp.ok('attest of the passport by the service: title, no decision, author system',
   (SELECT e -> 'document_detail' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9804))
     = jsonb_build_object('at', TIMESTAMPTZ '2026-10-03 09:00:00+00', 'title', 'Загранпаспорт', 'decision', NULL)
   AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9804)) = '{"kind":"system","name":null}'::JSONB);
 SELECT pg_temp.ok('custom slot created by a profile without a membership id on the row: custom title, staff found by the profile',
   (SELECT e -> 'document_detail' ->> 'title' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9803)) = 'Аттестат'
-  AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9803)) = '{"kind":"staff","name":"T388 Admin"}'::JSONB);
+  AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9803)) = '{"kind":"staff","name":"T389 Admin"}'::JSONB);
 SELECT pg_temp.ok('a student member is «student» without a name; decision correction_required kept',
   (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9806)) = '{"kind":"student","name":null}'::JSONB
   AND (SELECT e -> 'document_detail' ->> 'decision' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9806)) = 'correction_required'
-  AND position('T388 Student Person' IN (SELECT r::text FROM after_read WHERE n = 2)) = 0);
+  AND position('T389 Student Person' IN (SELECT r::text FROM after_read WHERE n = 2)) = 0);
 SELECT pg_temp.ok('a decision outside the list and a staff name with a newline come as null; the title stays',
   (SELECT e -> 'document_detail' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9807))
     = jsonb_build_object('at', TIMESTAMPTZ '2026-10-05 10:00:00+00', 'title', 'Справка', 'decision', NULL)
   AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9807)) = '{"kind":"staff","name":null}'::JSONB);
 SELECT pg_temp.ok('the other events: system for automation, staff with name, NULL for a user without a membership here',
   (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9801)) = '{"kind":"system","name":null}'::JSONB
-  AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9802)) = '{"kind":"staff","name":"T388 Admin"}'::JSONB
+  AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9802)) = '{"kind":"staff","name":"T389 Admin"}'::JSONB
   AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9808)) = 'null'::JSONB
   AND (SELECT e ->> 'occurred_at' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9802)) IS NOT NULL);
 
+SELECT pg_temp.ok('a removed slot is a document event of the journal: time of the removal, the title it had, the staff who removed it',
+  (SELECT e ->> 'action' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9810)) = 'document.slot.remove'
+  AND (SELECT e -> 'document_detail' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9810))
+    = jsonb_build_object('at', TIMESTAMPTZ '2026-10-08 10:00:00+00', 'title', 'Старый пункт', 'decision', NULL)
+  AND (SELECT e -> 'author' FROM ev WHERE n = 2 AND audit_id = pg_temp.id(9810)) = '{"kind":"staff","name":"T389 Document reader"}'::JSONB);
+
 -- the case reader WITHOUT document.read.full
-SELECT pg_temp.ok('without document.read.full: document events have exactly the keys they had before 388 (no time, no author, no title)',
-  (SELECT count(*) FROM ev WHERE n = 3 AND e ->> 'target_kind' = 'documents') = 5
+SELECT pg_temp.ok('without document.read.full: document events have exactly the keys they had before 389 (no time, no author, no title)',
+  (SELECT count(*) FROM ev WHERE n = 3 AND e ->> 'target_kind' = 'documents') = 6
   AND (SELECT bool_and((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(e) k)
         = ARRAY['action','changed_fields','id','occurred_at','target_id','target_kind'] AND e -> 'occurred_at' = 'null'::JSONB)
        FROM ev WHERE n = 3 AND e ->> 'target_kind' = 'documents'));
 SELECT pg_temp.ok('without document.read.full: no title, no decision, no reviewer name anywhere in the answer',
   (SELECT bool_and(position(token IN (SELECT r::text FROM after_read WHERE n = 3)) = 0)
-   FROM unnest(ARRAY['Загранпаспорт', 'Аттестат', 'document_detail', 'approved', 'correction_required', 'T388 Document reader']) AS token));
+   FROM unnest(ARRAY['Загранпаспорт', 'Аттестат', 'Старый пункт', 'document_detail', 'approved', 'correction_required', 'T389 Document reader']) AS token));
 SELECT pg_temp.ok('without document.read.full: the other events still carry their author',
-  (SELECT e -> 'author' FROM ev WHERE n = 3 AND audit_id = pg_temp.id(9802)) = '{"kind":"staff","name":"T388 Admin"}'::JSONB
+  (SELECT e -> 'author' FROM ev WHERE n = 3 AND audit_id = pg_temp.id(9802)) = '{"kind":"staff","name":"T389 Admin"}'::JSONB
   AND (SELECT count(*) FROM ev WHERE n = 3 AND e ->> 'target_kind' <> 'documents' AND e ? 'author') = 3);
 
 -- paging: limit 2 pages through the events, the same events as one page
@@ -275,7 +287,7 @@ SELECT pg_temp.ok('EXPORT: the page «История дела» equals the histo
 SELECT pg_temp.ok('EXPORT still lists the document events, and carries no name, title, decision or detail key',
   pg_temp.occurs(:'kb1', 'document.version.review') = 3
   AND (SELECT bool_and(position(token IN :'kb1') = 0)
-       FROM unnest(ARRAY['"author"', 'document_detail', 'Загранпаспорт', 'Аттестат', 'T388 Admin', 'T388 Document reader', '"approved"']) AS token));
+       FROM unnest(ARRAY['"author"', 'document_detail', 'Загранпаспорт', 'Аттестат', 'T389 Admin', 'T389 Document reader', '"approved"']) AS token));
 
 -- ---------------------------------------------------------------- 3. posture and the checked fragments
 SELECT pg_temp.ok('the export function: SECURITY DEFINER, empty search_path, closed to every API role',
@@ -295,6 +307,6 @@ SELECT pg_temp.ok('the bodies carry the checked fragments exactly once',
   AND pg_temp.occurs(pg_get_functiondef('private.staff_student_case_activity(uuid,integer,timestamptz,uuid)'::regprocedure), '''document_detail''') = 1
   AND pg_temp.occurs(pg_get_functiondef('private.staff_student_case_activity(uuid,integer,timestamptz,uuid)'::regprocedure), '''document.read.full''') = 1);
 
-\echo A388_CASE_HISTORY_AUTHOR_DOCUMENTS_SUITE_PASSED
+\echo A389_CASE_HISTORY_AUTHOR_DOCUMENTS_SUITE_PASSED
 
 ROLLBACK;

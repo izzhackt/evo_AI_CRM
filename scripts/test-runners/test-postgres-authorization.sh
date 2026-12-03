@@ -6531,31 +6531,31 @@ SQL
       exit 1
     fi
   fi
-  # «История» дела называет автора и показывает документы с названием и временем (migration 388, 03.12.2026). Matched by name,
+  # «История» дела называет автора и показывает документы с названием и временем (migration 389, 03.12.2026). Matched by name,
   # not number. The migration replaces the case history read whole (guarded by the md5 of the body it was written against) and
-  # patches the knowledge-base export by a checked fragment; right after it a second apply refuses (a388_activity_anchor_drift),
+  # patches the knowledge-base export by a checked fragment; right after it a second apply refuses (a389_activity_anchor_drift),
   # then the suite, insisting on its marker. The suite proves: the reader of the case's documents gets `author` and
   # `document_detail` (time, title, decision) on document events, every reader gets `author` on the other events, the reader
   # without document.read.full gets document events exactly as before; the export page «История дела» stays as before.
   if [[ "$(basename "$migration")" == *_platform_case_history_author_documents.sql ]]; then
-    t388_again_log="$(mktemp -t evo-t388-again.XXXXXX)"
+    t389_again_log="$(mktemp -t evo-t389-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t388_again_log" 2>&1; then
-      echo "migration 388 applied twice" >&2
+      -f "/workspace/$migration" >"$t389_again_log" 2>&1; then
+      echo "migration 389 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a388_activity_anchor_drift" "$t388_again_log"; then
-      echo "a second apply of migration 388 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t388_again_log" >&2
+    if ! grep -Fq "a389_activity_anchor_drift" "$t389_again_log"; then
+      echo "a second apply of migration 389 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t389_again_log" >&2
       exit 1
     fi
-    rm -f "$t388_again_log"
+    rm -f "$t389_again_log"
     case_history_author_documents_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_case_history_author_documents.sql </dev/null)"
     printf '%s\n' "$case_history_author_documents_log"
-    if ! grep -q 'A388_CASE_HISTORY_AUTHOR_DOCUMENTS_SUITE_PASSED' <<<"$case_history_author_documents_log"; then
+    if ! grep -q 'A389_CASE_HISTORY_AUTHOR_DOCUMENTS_SUITE_PASSED' <<<"$case_history_author_documents_log"; then
       echo "platform_case_history_author_documents.sql did not reach its PASSED marker" >&2
       exit 1
     fi

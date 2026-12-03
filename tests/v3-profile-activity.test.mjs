@@ -246,3 +246,93 @@ test("388: a response that breaks the contract refuses the page instead of guess
   }
   assert.throws(() => parseProfileActivityPage({ ...answer([]), organization_id: id(2) }, ORG, CASE), /История дела сейчас недоступна/u, "чужая организация");
 });
+
+// «История» дела — одна хронология (решение владельца 03.12.2026): заметки, журнал и последнее сообщение переписки.
+const LINKS = { overview: `/profile?case=${CASE}&tab=overview`, route: `/profile?case=${CASE}&tab=route`, money: null,
+  documents: `/profile?case=${CASE}&tab=documents`, messages: `/inbox?case=${CASE}` };
+const ev = (n, action, at, extra = {}) => ({ id: id(9000 + n), transition: action, role: "", at: null, href: `/profile?case=${CASE}&tab=overview`,
+  changedFields: [], targetKind: "overview", occurredAt: at, targetId: CASE, ...extra });
+const note = (n, at, body = `Заметка ${n}`) => ({ id: id(7000 + n), body, authorDisplayName: "Айжан Т.", createdAt: at });
+
+test("history: one chronology newest first — what, when and who on every row; document rows named by their slot", async () => {
+  const { caseHistory } = await import("../src/components/staff/profile/case-history-view.ts");
+  const view = caseHistory({
+    notes: { rows: [note(1, "2026-10-05T08:00:00.000Z", "Позвонили маме")], more: false },
+    journal: { kind: "ready", next: null, events: [
+      ev(1, "document.version.review", null, { targetKind: "documents", author: { kind: "staff", name: "Бакыт А." },
+        documentDetail: { at: "2026-10-06T09:00:00+00:00", title: "Загранпаспорт", decision: "approved" } }),
+      ev(2, "communication.message.record", "2026-10-06T08:00:00+00:00", { targetKind: "conversation", author: { kind: "system" } }),
+      ev(3, "document.validation.attest", null, { targetKind: "documents" }),
+      ev(4, "case.curator.set", "2026-10-04T08:00:00+00:00", { author: { kind: "system" } }),
+      ev(5, "task.change", "2026-10-03T08:00:00+00:00", { targetKind: "task", href: `/calendar?case=${CASE}&task=x`, changedFields: ["due_on", "status"], author: { kind: "student" } }),
+    ] },
+    cursors: { notes: null, activity: null },
+    chat: { kind: "ready", awaitState: "none", last: { authorName: "Студент", mine: true, text: "Добрый день", createdAt: "2026-10-07T08:00:00.000Z" } },
+    links: LINKS,
+    applications: [],
+  });
+  assert.deepEqual(view.items.map((item) => [item.kind, item.kind === "note" ? item.body : item.text, item.by]), [
+    ["chat", "Добрый день", "Вы"],
+    ["event", "Загранпаспорт — принят", "Бакыт А."],
+    ["note", "Позвонили маме", "Айжан Т."],
+    ["event", journalEvent("case.curator.set"), "Система"],
+    ["event", journalEvent("task.change"), "Студент"],
+  ]);
+  const [, review, , curator, task] = view.items;
+  assert.equal(review.at, "2026-10-06T09:00:00+00:00", "момент документа — из document_detail");
+  assert.equal(review.href, LINKS.documents);
+  assert.equal(curator.href, `/profile?case=${CASE}&tab=overview#case-facts`, "куратор — в «Сведениях» «Обзора»");
+  assert.equal(task.href, `/calendar?case=${CASE}&task=x`);
+  assert.ok(task.changed && task.changed.length > 0, "у задачи — что изменено");
+  assert.ok(!view.items.some((item) => item.key === `activity:${id(9002)}`), "запись сообщения WhatsApp не строка истории");
+  assert.ok(!view.items.some((item) => item.key === `activity:${id(9003)}`), "документ без момента (нет права на документы) не ставится во времени");
+  assert.equal(view.older, null);
+  assert.equal(view.journalForbidden, false);
+});
+
+test("history: paging through both streams shows every dated row exactly once and in order", async () => {
+  const { caseHistory } = await import("../src/components/staff/profile/case-history-view.ts");
+  const minute = (m) => new Date(Date.UTC(2026, 9, 1, 0, m)).toISOString();
+  // Заметки реже в начале, события гуще в конце; среди событий — документ без момента (читатель без права на документы).
+  const allNotes = [3, 4, 5, 40, 41, 42, 43, 70].map((m, i) => note(i + 1, minute(m)));
+  const allEvents = [1, 2, 6, 7, 8, 9, 10, 11, 12, 44, 45, 60, 61, 62, 63, 64, 65].map((m, i) => ({ created: minute(m),
+    event: i === 4 ? ev(i + 1, "document.version.review", null, { targetKind: "documents" })
+      : ev(i + 1, "case.next.action.change", minute(m), { author: { kind: "system" } }) }));
+  const desc = (a, b) => (b.t - a.t) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0);
+  const notesPage = (cursor, limit) => {
+    const rows = allNotes.map((n) => ({ n, t: Date.parse(n.createdAt), id: n.id })).sort(desc)
+      .filter((r) => !cursor || r.t < Date.parse(cursor.createdAt) || (r.t === Date.parse(cursor.createdAt) && r.id < cursor.id));
+    return { rows: rows.slice(0, limit).map((r) => r.n), more: rows.length > limit };
+  };
+  const journalPage = (cursor, limit) => {
+    const rows = allEvents.map((e) => ({ e, t: Date.parse(e.created), id: e.event.id })).sort(desc)
+      .filter((r) => !cursor || r.t < Date.parse(cursor.at) || (r.t === Date.parse(cursor.at) && r.id < cursor.id));
+    const page = rows.slice(0, limit);
+    return { kind: "ready", events: page.map((r) => r.e.event), next: rows.length > limit ? { at: page.at(-1).e.created, id: page.at(-1).id } : null };
+  };
+  for (const [noteLimit, eventLimit] of [[3, 4], [2, 5], [5, 2], [1, 1], [50, 50]]) {
+    let cursors = { notes: null, activity: null };
+    const seen = [];
+    for (let guard = 0; guard < 100; guard += 1) {
+      const view = caseHistory({ notes: notesPage(cursors.notes, noteLimit), journal: journalPage(cursors.activity, eventLimit),
+        cursors, chat: null, links: LINKS, applications: [] });
+      seen.push(...view.items.map((item) => item.key));
+      if (!view.older) break;
+      assert.notDeepEqual(view.older, cursors, `страница двигается (${noteLimit}/${eventLimit})`);
+      cursors = view.older;
+    }
+    const expected = [...allNotes.map((n) => ({ key: `note:${n.id}`, t: Date.parse(n.createdAt), r: 0 })),
+      ...allEvents.filter((e) => e.event.occurredAt).map((e) => ({ key: `activity:${e.event.id}`, t: Date.parse(e.created), r: 1 }))]
+      .sort((a, b) => (b.t - a.t) || (a.r - b.r)).map((x) => x.key);
+    assert.deepEqual(seen, expected, `заметки по ${noteLimit}, события по ${eventLimit}`);
+  }
+});
+
+test("history: a reader without the journal still sees notes, and is told the journal is closed", async () => {
+  const { caseHistory } = await import("../src/components/staff/profile/case-history-view.ts");
+  const view = caseHistory({ notes: { rows: [note(1, "2026-10-05T08:00:00.000Z")], more: false }, journal: { kind: "forbidden" },
+    cursors: { notes: null, activity: null }, chat: { kind: "forbidden" }, links: LINKS, applications: [] });
+  assert.equal(view.journalForbidden, true);
+  assert.deepEqual(view.items.map((item) => item.kind), ["note"]);
+  assert.equal(view.older, null);
+});

@@ -17,7 +17,7 @@ import { CaseAcceptDrawer } from "./CaseAcceptDrawer";
 import { CaseCabinetAccount } from "./CaseCabinetAccount";
 import { CaseHeader, type CaseHeaderInput } from "./CaseHeader";
 import { CaseMoreMenu } from "./CaseMoreMenu";
-import { CaseHelpNoAccess, CaseOverview, type CaseOverviewInput } from "./CaseOverview";
+import { CaseOverview, type CaseOverviewInput } from "./CaseOverview";
 import { CaseSaleData, CaseSaleUnavailable } from "./CaseSaleData";
 import { LeadNoteComposer } from "./LeadNoteComposer";
 import { StudentPortalAccessControls } from "./StudentPortalAccessCard";
@@ -27,7 +27,6 @@ import {
   caseApplicationLines,
   caseChecklistCounts,
   caseContacts,
-  caseFeed,
   caseMomentLabel,
   casePortalStatus,
   casePrimaryAction,
@@ -36,6 +35,8 @@ import {
   type CaseWorkRead,
 } from "./case-work-view";
 import { CuratorChangeSheet } from "./CuratorChangeSheet";
+import { caseHistory, type CaseHistoryCursors, type CaseHistoryJournal, type CaseHistoryNote } from "./case-history-view";
+import { CaseHistoryNext } from "./next/tabs/CaseHistoryNext";
 import type { StudentsCoverage } from "./students-coverage-view";
 import { SalesOverview } from "./tabs";
 import { tabsFor, type PersonProfile, type ProfileDraft, type ProfileNotesSnapshot, type ProfileSalesRequestIds, type ProfileSalesSnapshot } from "./types";
@@ -56,8 +57,17 @@ export type CaseWorkPartsInput = Readonly<{
   stepAccess: NextStepAccess;
   requestIds: ProfileSalesRequestIds & Readonly<{ step: string; assignCurator: string; portal: string; note: string; direction?: string }>;
   notes: ProfileNotesSnapshot;
-  notesOlderHref: string | null;
-  notesLatestHref: string | null;
+  /**
+   * Вкладка «История» (`tab=history`): страница заметок с id (только для курсора), страница журнала дела, с каких
+   * курсоров читали и адрес страницы по курсорам (null — первая страница); null — открыта другая вкладка.
+   */
+  history?: Readonly<{
+    notes: readonly CaseHistoryNote[];
+    notesMore: boolean;
+    journal: CaseHistoryJournal;
+    cursors: CaseHistoryCursors;
+    pageHref: (cursors: CaseHistoryCursors | null) => string;
+  }> | null;
   curators: readonly Readonly<{ membershipId: string; displayName: string }>[];
   curatorsAvailable: boolean;
   /** «Доступ к порталу» (343): кабинет у дела и данные формы; только для Admin вне просмотра роли, null — не прочитано. */
@@ -71,8 +81,6 @@ export type CaseWorkPartsInput = Readonly<{
   salesDataOpen: boolean;
   /** `?panel=curator`: открыта панель «Сменить куратора» — прочитанное замещение по делу; null — панель закрыта. */
   curatorChange?: Readonly<{ coverage: StudentsCoverage; requestId: string }> | null;
-  /** «Обращения студента» (`CaseHelpWorkspace` — своё чтение); null — не показываются. */
-  help: ReactNode;
 }>;
 
 /**
@@ -85,6 +93,8 @@ export type CaseNextSource = Readonly<{
   mark: ReactNode;
   header: CaseHeaderInput;
   overview: CaseOverviewInput;
+  /** «История» дела (`CaseHistoryNext`); null — вкладка «История» не открыта. */
+  history: ReactNode;
 }>;
 
 /**
@@ -96,7 +106,8 @@ export type CaseNextSource = Readonly<{
  *   «Написать», «Задача по делу» и «⋯» («Доступ к порталу», «Завершить дело»);
  * - `header` — над вкладками: этап (дорожка этапа), «Что дальше»,
  *   состояние, назначение куратора делу, которое его ждёт;
- * - `overview` — «Обзор»: работа и лента слева, «Сведения» и группы правки справа.
+ * - `overview` — «Обзор»: работа слева, «Сведения» и группы правки справа;
+ * - `history` — «История»: новая заметка и одна хронология заметок, журнала и переписки.
  *
  * Права — подсказки интерфейса, те же, что у прежних блоков этих команд;
  * каждую запись проверяет сервер. Сборка без запросов: её вызывают страница и
@@ -245,21 +256,33 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     <CaseHeader {...headerInput} />
   </>);
 
-  // --- Лента ---------------------------------------------------------------
-  const firstNotesPage = input.notesLatestHref === null;
+  // --- История -------------------------------------------------------------
   const tabHref = (tab: (typeof tabs)[number]) => tabs.includes(tab) ? input.hrefFor(tab) : null;
   const applicationLines = caseApplicationLines(admissions.applications);
-  const feed = caseFeed({
-    notes: input.notes.rows,
-    firstPage: firstNotesPage,
-    activity: work.activity ?? { kind: "not_read" },
-    documents: draft.access.documents ? draft.documents : null,
-    handoffAnswer: handoff?.current ? { decision: handoff.current.decision, createdAt: handoff.current.createdAt } : null,
+  // Та же заметка, что у Lead 360 (Э4): то же действие, субъект и предел; просмотр роли не пишет,
+  // читатель «Ждут куратора» тоже (`create_case_note` ему отвечает 42501).
+  const noteComposer = preview || assignOnly ? null : (
+    <LeadNoteComposer key={`${input.notes.subject.leadId ?? ""}:${input.notes.subject.studentCaseId ?? ""}`}
+      subject={input.notes.subject} requestId={input.requestIds.note} />
+  );
+  const historySource = input.history ?? null;
+  const historyView = historySource ? caseHistory({
+    notes: { rows: historySource.notes, more: historySource.notesMore },
+    journal: historySource.journal,
+    cursors: historySource.cursors,
     chat: work.chat,
-    // Строка ленты ведёт к своему объекту: те же адреса вкладок с возвратом, что у «Сведений».
-    links: { route: tabHref("route"), money: tabHref("money"), documents: tabHref("documents"), messages: messagesHref },
+    // Строка ведёт к своему объекту: те же адреса вкладок с возвратом, что у «Сведений».
+    links: { overview: input.hrefFor("overview"), route: tabHref("route"), money: tabHref("money"), documents: tabHref("documents"), messages: messagesHref },
     applications: applicationLines,
-  });
+    // Убранные пункты (бывшая «История удалённых пунктов» на «Документах»): только у того, кто читает документы дела.
+    removedDocuments: draft.access.documents
+      ? draft.documents.flatMap((group) => group.kind === "removed" ? group.items : []) : [],
+  }) : null;
+  const history = historySource && historyView ? (
+    <CaseHistoryNext profile={profile} history={historyView} composer={noteComposer} today={work.today}
+      olderHref={historyView.older ? historySource.pageHref(historyView.older) : null}
+      latestHref={historySource.cursors.notes || historySource.cursors.activity ? historySource.pageHref(null) : null} />
+  ) : null;
 
   // «Данные продажи»: у дела с лидом продаж - прежние формы; у дела прямого студента лид для чтения закрыт
   // (`converted`), условия приходят отдельным чтением дела (290) и видны только чтением, пустое не рисуется.
@@ -302,28 +325,16 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     salesData,
     salesDataSummary,
     salesDataOpen: input.salesDataOpen,
-    help: assignOnly ? <CaseHelpNoAccess /> : input.help,
-    helpNoAccess: assignOnly,
     handoffEditable: !preview && !assignOnly && input.stepAccess.kind === "edit",
-    feed,
-    // Та же заметка, что у Lead 360 (Э4): то же действие, субъект и предел; просмотр роли не пишет,
-    // читатель «Ждут куратора» тоже (`create_case_note` ему отвечает 42501).
-    noteComposer: preview || assignOnly ? null : (
-      <LeadNoteComposer key={`${input.notes.subject.leadId ?? ""}:${input.notes.subject.studentCaseId ?? ""}`}
-        subject={input.notes.subject} requestId={input.requestIds.note} />
-    ),
-    notesOlderHref: input.notesOlderHref,
-    notesLatestHref: input.notesLatestHref,
     hrefs: {
       documents: tabHref("documents"),
       route: tabHref("route"),
       money: tabHref("money"),
       messages: messagesHref,
-      history: input.hrefFor("history"),
     },
   };
   const overview = <CaseOverview {...overviewInput} />;
-  return { header, overview, actions, next: { name: profile.person, mark, header: headerInput, overview: overviewInput } };
+  return { header, overview, actions, next: { name: profile.person, mark, header: headerInput, overview: overviewInput, history } };
 }
 
 /**

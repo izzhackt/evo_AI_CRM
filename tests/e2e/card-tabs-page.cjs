@@ -41,7 +41,8 @@ async function pageHtml({ fx, leads, scenarios, prepare, extraParams = {} }) {
   stub("@/lib/platform-guards", { requireV3PageActor: async () => state.who, requirePlatformStaffActor: async () => state.who });
   stub("@/lib/v3/profile-source", {
     readProfileTarget: async () => state.closed ? null : ({ profile: state.item.profile, details: state.item.draft, sales: state.item.sales,
-      notes: { subject: { leadId: null, studentCaseId: cases.CASE_ID }, page: { rows: [], nextCursor: null } } }),
+      notes: { subject: { leadId: null, studentCaseId: cases.CASE_ID }, page: state.item.historyRead?.notes ?? { rows: [], nextCursor: null } },
+      ...(state.item.historyRead?.activity ? { activity: state.item.historyRead.activity } : {}) }),
     readV3ProfileCaseDirectory: async () => null,
   }, true);
   stub("@/lib/v3/case-work-source", { readCaseWork: async () => state.item.work });
@@ -51,8 +52,7 @@ async function pageHtml({ fx, leads, scenarios, prepare, extraParams = {} }) {
   stub("@/lib/v3/telephony-lead-calls-source", { readLeadCalls: async () => null }, true);
   stub("@/lib/v3/telephony-dial-source", { readDialOptions: async () => ({ status: "off" }) }, true);
   stub("@/lib/server/platform-staff-task-repository", { readLeadTaskLinks: async () => ({ rows: [], truncated: false }) }, true);
-  for (const [spec, name] of [["@/components/staff/profile/ParentPhoneLookalikes", "ParentPhoneLookalikes"], ["@/components/staff/profile/CaseHelpWorkspace", "CaseHelpWorkspace"],
-    ["@/components/staff/profile/next/CaseHelpCardWorkspace", "CaseHelpCardWorkspace"], ["@/components/staff/profile/LeadChannelFact", "LeadChannelFact"],
+  for (const [spec, name] of [["@/components/staff/profile/ParentPhoneLookalikes", "ParentPhoneLookalikes"], ["@/components/staff/profile/LeadChannelFact", "LeadChannelFact"],
     ["@/components/staff/profile/LeadInterestFact", "LeadInterestFact"], ["@/components/staff/profile/WebsiteLeadSubmissions", "WebsiteLeadSubmissions"]]) stub(spec, { [name]: nothing }, true);
   stub("@/components/staff/students/StudentsQueueScreen", { buildStudentsQueueScreen: async () => ({ content: null, count: null }) }, true);
   const page = require(Module._resolveFilename("@/app/(staff)/profile/page", module)).default;

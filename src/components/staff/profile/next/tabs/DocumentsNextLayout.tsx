@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { CARD_BODY, CARD_FRAME, CARD_FRAME_FLAT, CARD_HEADER, CARD_TITLE } from "@/components/kit/card-classes";
+import { CARD_BODY, CARD_FRAME, CARD_HEADER, CARD_TITLE } from "@/components/kit/card-classes";
 import { HelpTip } from "@/components/kit/HelpTip";
 
 export type DocumentsNextGroup = Readonly<{ title: string; count: number; rows: ReactNode }>;
@@ -9,8 +9,8 @@ export type DocumentsNextGroup = Readonly<{ title: string; count: number; rows: 
  * Вкладка «Документы» в «Новом виде»: раскладка карточками набора из кусков, которые собирает `ProfileDocumentsClient`
  * (состояние загрузок, формы «+ Документ», строки `DocumentRow` остаются у него: те же команды, те же ключи запросов).
  * Первая карточка - «Чек-лист»: «N из M принято», кнопка «Документ» и формы добавления; формат загрузки -
- * за «?». Дальше по карточке на группу (заголовок и число пунктов), под ними распознавание и история удалённых пунктов -
- * раскрытиями в том же виде. Без этого файла у `ProfileDocumentsClient` остаётся прежняя разметка.
+ * за «?». Дальше по карточке на группу (заголовок и число пунктов), под ними история удалённых пунктов -
+ * раскрытием в том же виде. Без этого файла у `ProfileDocumentsClient` остаётся прежняя разметка.
  */
 export function DocumentsNextLayout({
   progress,
@@ -20,8 +20,6 @@ export function DocumentsNextLayout({
   addRegion,
   empty,
   groups,
-  recognition,
-  history,
   sorting = null,
 }: Readonly<{
   /** Разбор файлов из amoCRM: карточка над чек-листом. */
@@ -33,8 +31,6 @@ export function DocumentsNextLayout({
   addRegion: ReactNode;
   empty: ReactNode;
   groups: readonly DocumentsNextGroup[];
-  recognition: ReactNode;
-  history: ReactNode;
 }>) {
   return (
     <section aria-labelledby="case-documents-title" className="grid min-w-0 grid-cols-1 gap-4" data-testid="v3-case-documents">
@@ -66,9 +62,7 @@ export function DocumentsNextLayout({
           <div className={CARD_BODY}>{group.rows}</div>
         </div>
       ))}
-      {/* Распознавание и история удалённых - прежние раскрытия в рамке карточки: свои линии сверху и снизу, верхний отступ и поле у них сняты. */}
-      {recognition ? <div className={`${CARD_FRAME_FLAT} px-5 [&>section]:border-t-0 [&>section]:mt-0 [&>section]:pt-0`}>{recognition}</div> : null}
-      {history ? <div className={`${CARD_FRAME_FLAT} px-5 [&_details]:border-y-0`}>{history}</div> : null}
+      {/* Убранные пункты (бывшая «История удалённых пунктов») - во вкладке «История» дела (решение владельца 03.12.2026). */}
     </section>
   );
 }

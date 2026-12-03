@@ -71,6 +71,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "portal-invite-email.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "portal-source.ts",
     "possible-duplicates.ts", // предупреждение о дубле студента (07.11.2026)
+    "profile-activity-parse.ts", // 03.12.2026: pure parser of the case journal RPC, split out of profile-activity-source.ts (no server-only, no I/O)
     "profile-activity-source.ts",
     "profile-route-load.ts",
     "profile-source.ts",
@@ -221,11 +222,15 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
   assert.doesNotMatch(adapterSources, /@\/lib\/server\/database/);
   for (const name of adapterFiles) {
     const adapter = readFileSync(new URL(name, adapterDirectory), "utf8");
-    assert.deepEqual([...new Set(adapter.match(/\bevo_[a-z0-9_]+\b/g) ?? [])].sort(), name === "portal-source.ts" ? [
-      "evo_action_due_at", "evo_action_due_on", "evo_action_status", "evo_action_task_id", "evo_action_title",
-    ] : [], `${name} contains unexpected legacy names`);
+    assert.deepEqual([...new Set(adapter.match(/\bevo_[a-z0-9_]+\b/g) ?? [])].sort(), [], `${name} contains unexpected legacy names`);
     assert.doesNotMatch(adapter, /\.(?:from|rpc)\s*\(\s*["'`]evo_/);
   }
+  // The portal row decoders moved to src/lib/portal/portal-decoders.ts (shared with the app); the five
+  // evo_action_* column names of student_portal_overview_v2 are read there and nowhere else.
+  const portalDecoders = readFileSync(new URL("../portal/portal-decoders.ts", adapterDirectory), "utf8");
+  assert.deepEqual([...new Set(portalDecoders.match(/\bevo_[a-z0-9_]+\b/g) ?? [])].sort(), [
+    "evo_action_due_at", "evo_action_due_on", "evo_action_status", "evo_action_task_id", "evo_action_title",
+  ]);
   assert.doesNotMatch(adapterSources, /better-sqlite3|drizzle-orm/i);
   // #1514 (372) moved the leads read of «Сегодня» into one RPC; the sales-leads reader now lives in the
   // Ctrl+K / duplicate-warning readers (student-search-readers.ts, not a «-source» file), still in src/lib/v3.

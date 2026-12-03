@@ -18,11 +18,11 @@ export const CASE_SUMMARY_REPEATED_ON = ["overview"] as const;
  * Карточка дела (`?case=`) в «Новом виде»: та же сборка, что у прежнего вида (`caseWorkParts`), другая разметка.
  * Сводка (06.11.2026) - этап, «Что дальше», состояние (прежняя `CaseHeader` без своих линий: предупреждения и «Назначить куратора»
  * остаются в ней) и одна строка «Документы 0/21 · Оплата 50%». Куратор и направление с их действиями - в «Сведениях» «Обзора»
- * (`CaseNextOverview`), там же подробности документов и оплаты. «Обзор» - виджеты.
+ * (`CaseNextOverview`), там же подробности документов и оплаты. «Обзор» - виджеты. «История» - `CaseHistoryNext` из той же сборки.
  * Ссылки «Открыть документы / вузы / договор / переписку» не рисуются: те же переходы есть у вкладок и у «Написать».
  * `tab` - открытая вкладка: по ней на телефоне решается, рисовать ли строку сводки (`CASE_SUMMARY_REPEATED_ON`).
  */
-export function caseNextParts(source: CaseNextSource, actions: ReactNode, tab: string | null = null): Readonly<{ header: ReactNode; overview: ReactNode; actions: ReactNode }> {
+export function caseNextParts(source: CaseNextSource, actions: ReactNode, tab: string | null = null): Readonly<{ header: ReactNode; overview: ReactNode; history: ReactNode; actions: ReactNode }> {
   const values = caseFactValues(source.overview, { links: false, flush: true });
   const parts = caseSummaryParts(source.overview);
   const header = (
@@ -46,5 +46,5 @@ export function caseNextParts(source: CaseNextSource, actions: ReactNode, tab: s
       </SummaryCard>
     </>
   );
-  return { header, overview: <CaseNextOverview input={source.overview} values={values} />, actions };
+  return { header, overview: <CaseNextOverview input={source.overview} values={values} />, history: source.history, actions };
 }

@@ -40,6 +40,8 @@ const STUBS = {
   "@/lib/platform-guards": `export async function requireV3PageActor() { return globalThis.__world.actor; }`,
   "@/lib/supabase/server": `export async function createSupabaseServerClient() { return {}; }`,
   "@/lib/server/ai-agents/config-hash": `export const computeAiAgentConfigHash = () => "a".repeat(64); export const resolveAiAgentsMcpUrl = () => "https://crm.example.invalid/api/mcp/v1";`,
+  // «Не синхронизирован» (03.12.2026): что вернул бы сервер, и с какими агентами страница спросила.
+  "@/lib/server/ai-agents/sync-badges": `export const readAiAgentSyncBadges = async (...args) => { (globalThis.__syncCalls ??= []).push(args); return globalThis.__world.unsynced ?? {}; };`,
   "@/lib/server/ai-agents/runtime": `export const aiAgentsRuntimeAvailability = () => ({ configured: globalThis.__world.configured !== false });
 export const aiAgentsWhatsappDailyCapCents = () => 1000;
 export const readAiAgentWhatsappCap = async () => ({ spentCents: 230, reservedCents: 0 });
@@ -138,7 +140,7 @@ async function views() {
           b.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_SHIM, resolveDir: base, loader: "js" }));
           b.onResolve({ filter: /^@\/lib\/platform-ai-agents-actions$/ }, () => ({ path: "actions-stub", namespace: "actions" }));
           b.onLoad({ filter: /.*/, namespace: "actions" }, () => ({ contents: ACTION_STUB, loader: "js" }));
-          b.onResolve({ filter: /^(@\/lib\/platform-guards|@\/lib\/supabase\/server|@\/lib\/server\/ai-agents\/config-hash|@\/lib\/server\/ai-agents\/runtime|@\/lib\/v3\/ai-agents-source|next\/headers|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
+          b.onResolve({ filter: /^(@\/lib\/platform-guards|@\/lib\/supabase\/server|@\/lib\/server\/ai-agents\/config-hash|@\/lib\/server\/ai-agents\/sync-badges|@\/lib\/server\/ai-agents\/runtime|@\/lib\/v3\/ai-agents-source|next\/headers|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
           b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], resolveDir: base, loader: "ts" }));
           b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
           // Маскоты агентов — статический импорт картинок, как в сборке Next: путь, ширина, высота.
@@ -511,6 +513,29 @@ test("хаб C, «Все агенты»: строка агента говори�
   const described = failed.match(/<textarea[^>]*aria-describedby="([^"]+)"/u)[1].split(" ");
   assert.equal(described.length, 2, "поле ссылается и на «Авто», и на строку беды");
   for (const id of described) assert.match(failed, new RegExp(`id="${id.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}"`, "u"));
+});
+
+test("хаб: «Не синхронизирован» (03.12.2026) — чип у имени в «Всех агентах» с причиной словами, «!» и слова у плитки старта; сервер спрашивает только агентов роли, «Работа за 7 дней» — не спрашивает", async () => {
+  const { hubPage } = await views();
+  const unsynced = { sales: { reason: "Claude отклонил ключ API" }, director: { reason: null } };
+  globalThis.__syncCalls = [];
+  const all = strip(await hubPage(world(ADMIN, "next", { unsynced }), { view: "all" }));
+  assert.match(rowOf(all, "sales"), /data-testid="v3-aia-unsynced-sales"><span class="v3-chip t-caption" data-tone="danger" title="Claude отклонил ключ API">Не синхронизирован<\/span><span class="sr-only">: Claude отклонил ключ API<\/span>/u, "упавшая синхронизация — красный чип, причина в подсказке и для читалки");
+  assert.equal(lineOf(all, "sales"), "Claude отклонил ключ API", "причина видна строкой, а не только под курсором");
+  assert.match(rowOf(all, "director"), /data-tone="warn" title="Изменения ещё не отправлены в Claude">Не синхронизирован<\/span>/u, "не отправлено, ошибки нет — жёлтый чип");
+  assert.notEqual(lineOf(all, "director"), "Изменения ещё не отправлены в Claude");
+  for (const key of ["curator-cn", "curator-my"]) assert.doesNotMatch(rowOf(all, key), /v3-aia-unsynced/u, `${key}: синхронизирован — чипа нет`);
+  assert.deepEqual([...globalThis.__syncCalls[0][1]].sort(), AI_AGENT_CATALOG.map((agent) => agent.key).sort(), "администратору — все агенты списка");
+  const start = strip(await hubPage(world(ADMIN, "next", { unsynced })));
+  assert.match(start, /title="Продажи \(Closer\) — не синхронизирован с Claude: Claude отклонил ключ API"/u, "плитка: состояние в имени и подсказке");
+  assert.match(start, /data-testid="v3-aia-sign-sales"/u, "плитка: знак «!»");
+  assert.match(start, /title="Директор \/ Аналитик — не синхронизирован с Claude"/u);
+  globalThis.__syncCalls = [];
+  await hubPage(world(ADMIN, "next", { unsynced }), { view: "week" });
+  assert.equal(globalThis.__syncCalls.length, 0, "«Работе за 7 дней» значок не нужен");
+  globalThis.__syncCalls = [];
+  await hubPage(world(STAFF, "next", STAFF_LIST), { view: "all" });
+  assert.deepEqual(globalThis.__syncCalls.map((call) => call[1]), [["sales"]], "продажнику — только «Продажи»");
 });
 
 test("хаб C, честные состояния: без ключа Claude — одна строка вместо поля, агенты списком; поручить некому — так и сказано; просмотр роли — чип и поле без отправки; «Раздел готовится», отказ, «агентов нет»", async () => {

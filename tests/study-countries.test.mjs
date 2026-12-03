@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import * as source from "../src/lib/study-countries.ts";
@@ -129,17 +129,4 @@ test("the анкета offers the product countries and «Пока не реши
   const wizard = read("src/components/student-application/ApplicationWizard.tsx");
   assert.match(wizard, /destinationCountries: currentDestinations\(draft\?\.destinationCountries \?\? \[\]\)/);
   assert.match(wizard, /values\.destinationCountries = currentDestinations\(values\.destinationCountries\);/);
-});
-
-test("the iPhone app bundles the same file and keeps no copy of the list", () => {
-  const project = read("ios/project.yml");
-  assert.equal(project.match(/- path: \.\.\/src\/lib\/study-countries\.json\n\s+buildPhase: resources/g)?.length, 2);
-  assert.match(project, /- path: EVOAdmissions\/Services\/StudyCountries\.swift/);
-  const swift = readdirSync(new URL("../ios/EVOAdmissions", import.meta.url), { recursive: true })
-    .filter((name) => String(name).endsWith(".swift"))
-    .map((name) => [String(name), read(`ios/EVOAdmissions/${name}`)]);
-  for (const [name, text] of swift) {
-    assert.doesNotMatch(text, /"CN", "MY", "AE"/, name);
-    assert.doesNotMatch(text, /"AD AE AF AG/, name);
-  }
 });

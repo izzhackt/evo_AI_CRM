@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES } from "../../portal/upload-limits.ts";
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
@@ -22,7 +23,7 @@ export async function importKnowledgeProtected(actor: ActivePlatformActor, paylo
     }
     const value = envelope as ProtectedEnvelope;
     if (value.kind !== "file" || !KNOWLEDGE_SHA256.test(value.sha256) || !KNOWLEDGE_SHA256.test(value.sourceKey)
-      || !Number.isSafeInteger(value.byteSize) || value.byteSize < 0 || value.byteSize > 25 * 1024 * 1024
+      || !Number.isSafeInteger(value.byteSize) || value.byteSize < 0 || value.byteSize > UPLOAD_MAX_BYTES
       || typeof value.data !== "string" || /[^A-Za-z0-9+/=]/.test(value.data)
       || typeof value.title !== "string" || value.title.length > 225
       || typeof value.relativePath !== "string" || value.relativePath.length > 4000) throw new KnowledgeError("knowledge_invalid", 400);

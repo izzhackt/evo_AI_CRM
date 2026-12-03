@@ -1,5 +1,6 @@
 /** Pure package content rules. No Auth, Storage, scanner or publication authority. */
-export const PACKAGE_LIMITS = Object.freeze({ items: 40, documentBytes: 25 * 1024 * 1024, generatedBytes: 20 * 1024 * 1024,
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "./portal/upload-limits.ts";
+export const PACKAGE_LIMITS = Object.freeze({ items: 40, documentBytes: UPLOAD_MAX_BYTES, generatedBytes: 20 * 1024 * 1024,
   sourceBytes: 64 * 1024 * 1024, manifestBytes: 64 * 1024, archiveBytes: 65 * 1024 * 1024 });
 export type PackageSourceKind = "document_version" | "university_form_export" | "student_profile_export";
 export type PackageRole = "original" | "translation" | "appendix" | "generated";
@@ -62,7 +63,7 @@ export class DocumentPackageError extends Error {
 }
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 const HASH = /^[a-f0-9]{64}$/u;
-const DOC_MIMES = ["application/pdf", "image/jpeg", "image/png"];
+const DOC_MIMES: readonly string[] = UPLOAD_DOCUMENT_MIME_TYPES;
 const GENERATED_MIMES = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 const EXTENSIONS: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx" };

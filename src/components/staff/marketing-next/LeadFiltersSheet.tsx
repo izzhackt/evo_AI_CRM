@@ -10,7 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { sheetEscape } from "@/components/staff/panel/sheet-escape";
 import { LEAD_CHANNELS } from "@/lib/lead-channel-contract";
 import { MARKETING_STAGES, type MarketingLeadFilters } from "@/lib/marketing-contract";
-import { SALES_STAGE_TITLE } from "@/lib/v3/wording";
+import { SALES_STAGE_TITLE } from "@/lib/sales-pipeline-steps";
 
 const STAGE_TITLES: Readonly<Record<string, string>> = { ...SALES_STAGE_TITLE, closed: "Закрыт" };
 

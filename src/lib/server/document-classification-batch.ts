@@ -1,3 +1,4 @@
+import { isUploadDocumentMimeType } from "../portal/upload-limits.ts";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -94,7 +95,7 @@ function parseCandidates(value: unknown): ClassificationCandidate[] {
   return value.map((item) => {
     if (!record(item) || ![item.student_case_id, item.document_slot_id, item.document_version_id].every((id) => typeof id === "string" && UUID.test(id))
       || typeof item.sha256 !== "string" || !SHA.test(item.sha256) || !Number.isSafeInteger(item.bytes) || (item.bytes as number) < 1
-      || !["application/pdf", "image/jpeg", "image/png"].includes(String(item.mime)) || item.bucket_id !== "platform-documents"
+      || !isUploadDocumentMimeType(item.mime) || item.bucket_id !== "platform-documents"
       || typeof item.object_name !== "string" || !/^[0-9a-f]{2}\/[0-9a-f]{62}$/.test(item.object_name)
       || !Number.isSafeInteger(item.attempts)) throw new DocumentClassificationBatchError("unavailable");
     return item as unknown as ClassificationCandidate;

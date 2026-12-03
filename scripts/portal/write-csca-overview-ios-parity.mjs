@@ -3,7 +3,7 @@
  * docs/portal/csca-contract.md §19). Тот же приём, что у «Пути поступления»
  * (scripts/portal/write-country-timeline-ios-parity.mjs).
  *
- * Пишет ios/EVOAdmissionsTests/Fixtures/csca-overview-parity.json:
+ * Пишет mobile/src/domain/__tests__/fixtures/csca-overview-parity.json:
  * - SHA-256 сырых src/content/csca/overview.json и photos.json, так что
  *   фикстура привязана к байтам файлов;
  * - отпечатки SHA-256 разобранного обзора, манифеста фото и подписей
@@ -37,7 +37,7 @@ import {
 } from "../../src/lib/portal/csca-overview.ts";
 import { cscaOverviewOpen, parseCscaOverviewChoice } from "../../src/lib/portal/csca-overview-choice.ts";
 
-export const PARITY_FIXTURE = new URL("../../ios/EVOAdmissionsTests/Fixtures/csca-overview-parity.json", import.meta.url);
+export const PARITY_FIXTURE = new URL("../../mobile/src/domain/__tests__/fixtures/csca-overview-parity.json", import.meta.url);
 const CONTENT = (name) => new URL(`../../src/content/csca/${name}`, import.meta.url);
 const NUL = "\u0000";
 const SEP = "\u001f";

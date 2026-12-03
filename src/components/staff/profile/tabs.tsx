@@ -26,7 +26,6 @@ import { moneyPanelPlan } from "./money-panels";
 import { AnketaNext } from "./next/tabs/AnketaNext";
 import { HistoryNext } from "./next/tabs/HistoryNext";
 import { MoneyNext } from "./next/tabs/MoneyNext";
-import { CaseHelpWorkspace } from "./CaseHelpWorkspace";
 import { CaseTasksPanel } from "./CaseTasksPanel";
 import { FinanceEntryWorkspace } from "./FinanceEntryWorkspace";
 import { LeadInterestSummary } from "./LeadInterestSummary";
@@ -389,12 +388,6 @@ export function Overview({
       {draft.admissions ? (
         <Suspense fallback={<p role="status" className="text-sm text-fg-2">Загружаем задачи по делу…</p>}>
           <CaseTasksPanel actor={actor} caseId={draft.admissions.studentCaseId} caseName={profile.person} />
-        </Suspense>
-      ) : null}
-
-      {draft.admissions && actor.presentationRole !== "sales" ? (
-        <Suspense fallback={<p role="status" className="text-sm text-fg-2">Загружаем обращения студента…</p>}>
-          <CaseHelpWorkspace actor={actor} caseId={draft.admissions.studentCaseId} />
         </Suspense>
       ) : null}
 

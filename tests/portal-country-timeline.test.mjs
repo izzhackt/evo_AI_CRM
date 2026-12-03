@@ -340,26 +340,6 @@ test("the CSCA step links to the in-app module when it exists, otherwise to csca
   assert.deepEqual(link({ csca: "/portal/csca" }), [{ id: "csca", label: "CSCA: даты сессий и регистрация", href: "/portal/csca", external: false }]);
 });
 
-test("the iPhone bundles the same seven files in the app and the unit-test target", () => {
-  const project = read("ios/project.yml");
-  for (const key of COUNTRY_TIMELINE_FILE_KEYS) {
-    const entries = project.match(new RegExp(`- path: \\.\\./src/content/timelines/${key}\\.json\\n\\s+buildPhase: resources`, "g"));
-    assert.equal(entries?.length, 2, `${key}.json must be a resource of both targets`);
-  }
-  // No other resource with a timeline file name, and the generated project points at the same files.
-  const paths = [...project.matchAll(/- path: (\S+\.json)/g)].map((m) => m[1]);
-  const names = paths.map((path) => path.split("/").at(-1));
-  for (const key of COUNTRY_TIMELINE_FILE_KEYS) {
-    assert.equal(names.filter((name) => name === `${key}.json`).length, 2, key);
-    assert.ok(paths.filter((path) => path.endsWith(`/${key}.json`)).every((path) => path === `../src/content/timelines/${key}.json`), key);
-  }
-  const pbxproj = read("ios/EVOAdmissions.xcodeproj/project.pbxproj");
-  for (const key of COUNTRY_TIMELINE_FILE_KEYS) {
-    assert.equal(pbxproj.match(new RegExp(`/\\* ${key}\\.json in Resources \\*/ = \\{isa = PBXBuildFile`, "g"))?.length, 2, key);
-  }
-  assert.match(pbxproj, /path = timelines;/);
-});
-
 test("the country choice answer parses strictly; the SQL list is the same product list", () => {
   assert.deepEqual(COUNTRY_CHOICE_VALUES, ["CN", "MY", "AE", "TR", "IT", "CZ", "UNDECIDED"]);
   const saved = { country: "UNDECIDED", source: "saved", savedAt: "2026-10-16T10:00:00.123456+00:00" };
@@ -432,19 +412,25 @@ test("the board column picks the step among steps of one stage (user, 09.11.2026
   assert.equal(current("MY", "arrival_and_adaptation", "visa"), 6);
 });
 
-test("board column → cabinet stage is the same rule in TypeScript and in migration 357", () => {
-  const sql = read("supabase/migrations/357_platform_portal_stage_follows_board.sql");
+test("board column → cabinet stage is the same rule in TypeScript and in migration 386 (one place in the database)", () => {
+  const sql = read("supabase/migrations/386_platform_case_stage_from_board.sql");
+  const fn = sql.slice(sql.indexOf("CREATE FUNCTION platform_private.case_portal_stage"), sql.indexOf("COMMENT ON FUNCTION platform_private.case_portal_stage"));
   const path = ["intake", "profile_and_route", "documents", "applications", "decisions", "visa_and_predeparture", "arrival_and_adaptation"];
-  for (const [board, stage] of Object.entries(BOARD_TIMELINE_STAGE)) {
-    const position = path.indexOf(stage) + 1;
-    if (board === "new") assert.match(sql, /ELSE 1 END\)\]/u);
-    else assert.match(sql, new RegExp(`WHEN ''${board}'' THEN ${position}\\b`, "u"), board);
-  }
+  // Путь, на котором этап выводится из доски, — тот же список, что этапы пути кабинета.
+  assert.match(fn, new RegExp(`WHEN p_operational_stage IN \\(${path.map((key) => `'${key}'`).join(",\\s*")}\\)`, "u"));
+  // Каждая колонка доски — ровно одна строка WHEN в базе, и она совпадает с TS-копией; лишних колонок в базе нет.
+  const pairs = Object.fromEntries([...fn.matchAll(/WHEN '([a-z_]+)' THEN '([a-z_]+)'/gu)].map(([, board, stage]) => [board, stage]));
+  assert.deepEqual(pairs, { ...BOARD_TIMELINE_STAGE });
+  assert.equal([...fn.matchAll(/WHEN '([a-z_]+)' THEN/gu)].length, Object.keys(BOARD_TIMELINE_STAGE).length);
+  for (const stage of Object.values(BOARD_TIMELINE_STAGE)) assert.ok(path.includes(stage), stage);
   for (const steps of Object.values(TIMELINE_BOARD_STEPS)) for (const board of steps) assert.ok(board in BOARD_TIMELINE_STAGE);
-  // Новое чтение — только у вошедших, с теми же проверками кабинета, что у обзора.
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION platform\.student_portal_board_stage_v1\(\) TO authenticated;/u);
-  assert.match(sql, /REVOKE ALL ON FUNCTION platform\.student_portal_board_stage_v1\(\) FROM PUBLIC, anon/u);
-  assert.match(sql, /student_case\.portal_activated_at IS NOT NULL[\s\S]*platform_can_read_student_portal_case/u);
+  // Что обзор, список дел, профиль кабинета и досье читают эту функцию, проверяет поведением набор
+  // supabase/tests/platform_case_stage_from_board.sql на настоящей цепочке миграций.
+  // Чтение колонки доски (357) — только у вошедших, с теми же проверками кабинета, что у обзора.
+  const sql357 = read("supabase/migrations/357_platform_portal_stage_follows_board.sql");
+  assert.match(sql357, /GRANT EXECUTE ON FUNCTION platform\.student_portal_board_stage_v1\(\) TO authenticated;/u);
+  assert.match(sql357, /REVOKE ALL ON FUNCTION platform\.student_portal_board_stage_v1\(\) FROM PUBLIC, anon/u);
+  assert.match(sql357, /student_case\.portal_activated_at IS NOT NULL[\s\S]*platform_can_read_student_portal_case/u);
 });
 
 test("an optional step stays out of progress: never current, never done (owner, 09.11.2026)", () => {

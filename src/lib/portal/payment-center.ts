@@ -2,6 +2,7 @@
 // и чеки без платежа. Чистый модуль: его берут и веб, и приложение (страж общих импортов), поэтому здесь нет next, DOM и
 // относительных импортов вне src/lib. Форму ответа разбирает строгий разборщик: любое отклонение - `null`, текст данных не
 // выходит наружу.
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "./upload-limits.ts";
 import {
   PLATFORM_OBLIGATION_CATEGORIES,
   PLATFORM_OBLIGATION_STATUSES,
@@ -11,8 +12,8 @@ import {
 
 export const PAYMENT_RECEIPT_UPLOAD_PATH = "/api/portal/payment-receipts";
 /** Предел файла (как у чеков сотрудников и документов). */
-export const PAYMENT_RECEIPT_MAX_BYTES = 25 * 1024 * 1024;
-export const PAYMENT_RECEIPT_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
+export const PAYMENT_RECEIPT_MAX_BYTES = UPLOAD_MAX_BYTES;
+export const PAYMENT_RECEIPT_MIME_TYPES = UPLOAD_DOCUMENT_MIME_TYPES;
 
 export type PaymentEntryKind = "payment" | "refund" | "receipt";
 export type PaymentEntryStatus = "accepted" | "review" | "rejected";

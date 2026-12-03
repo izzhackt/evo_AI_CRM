@@ -42,7 +42,7 @@ import { readLeadHandoffStrip } from "@/lib/v3/sales-numbers-source";
 import { whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
 import { readWhatsAppContacts } from "@/lib/v3/whatsapp-contact-source";
 import { stagePhase } from "@/lib/v3/stages";
-import { salesStage } from "@/lib/v3/wording";
+import { salesStage } from "@/lib/sales-pipeline-steps";
 import {
   inboxPulseSignature,
   type InboxChatAttempt,

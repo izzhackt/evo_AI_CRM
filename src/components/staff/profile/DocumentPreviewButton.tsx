@@ -1,16 +1,17 @@
 "use client";
 
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "@/lib/portal/upload-limits";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { btnGhostCls } from "@/components/ui";
 
 import styles from "./DocumentPreviewButton.module.css";
 
-const MAX_PREVIEW_BYTES = 25 * 1024 * 1024;
+const MAX_PREVIEW_BYTES = UPLOAD_MAX_BYTES;
 
 /** «Просмотреть» в строке — тихое текстовое действие 44 px, не кнопка с рамкой на каждой строке; тёмная «Принять» остаётся единственной заливкой. */
 export const PREVIEW_LINK = "inline-flex min-h-11 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg";
-const PREVIEW_MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
+const PREVIEW_MIME_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
 
 type PreviewState =
   | Readonly<{ status: "loading" }>

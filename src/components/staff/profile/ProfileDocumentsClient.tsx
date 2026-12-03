@@ -13,10 +13,7 @@ import {
   type PlatformDocumentChecklistActionState,
 } from "@/lib/platform-document-checklist-actions";
 
-import { caseMomentLabel } from "./case-work-view";
 import { ChecklistFeedback, useRefreshAfterSave } from "./DocumentChecklistFeedback";
-import { DocumentPreviewButton, PREVIEW_LINK } from "./DocumentPreviewButton";
-import { DocumentRecognitionJobs } from "./DocumentRecognitionJobs";
 import { DocumentRow, useHydrated } from "./DocumentRow";
 import {
   DOCUMENT_UPLOAD_HINT,
@@ -36,8 +33,6 @@ import type {
   BaselineChecklistOption,
   DocumentItem,
   DocumentUploadAccess,
-  DocumentRecognitionAccess,
-  RemovedDocumentGroup,
 } from "./document-types";
 
 const ACCESS_MESSAGE: Record<Exclude<DocumentUploadAccess, "allowed">, string> = {
@@ -47,95 +42,6 @@ const ACCESS_MESSAGE: Record<Exclude<DocumentUploadAccess, "allowed">, string> =
 
 /** id области «+ Документ»: на странице одна вкладка «Документы». */
 const ADD_REGION_ID = "case-documents-add";
-
-function RemovedDocumentHistory({
-  groups,
-  today,
-}: Readonly<{ groups: readonly RemovedDocumentGroup[]; today: string }>) {
-  if (groups.length === 0) return null;
-
-  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
-
-  return (
-    <details
-      className="group border-y border-border"
-      data-testid="v3-removed-document-history"
-    >
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-nav py-1.5 [&::-webkit-details-marker]:hidden">
-        <h3 id="removed-document-history-title" className="min-w-0 flex-1 t-item text-fg">
-          История удалённых пунктов · {total}
-        </h3>
-        <Icon name="chevron-down" size={18} className="shrink-0 text-fg-3 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
-      </summary>
-
-      <ul>
-        {groups.map((group) => (
-          <li key={group.title}>
-            <div className="flex items-center justify-between gap-3 py-2">
-              <h4 className="t-caption text-fg-2">{group.title}</h4>
-              <span className="t-caption tabular-nums text-fg-2">{group.items.length}</span>
-            </div>
-            <ul>
-              {group.items.map((item) => (
-                <li
-                  key={item.id}
-                  className="border-t border-border py-3"
-                  data-testid="v3-removed-document-item"
-                  data-document-intent={item.intentKind}
-                >
-                  <p className="t-item text-fg">{item.name}</p>
-                  <p className="t-meta text-fg-2">
-                    Удалено <time dateTime={item.removedAt} className="font-mono tabular-nums">{caseMomentLabel(item.removedAt, today)}</time>
-                    {" · "}Причина: {item.removalReason}
-                  </p>
-
-                  {item.versions.length === 0 ? (
-                    <p className="mt-2 t-meta text-fg-2">Файлы к пункту не загружались.</p>
-                  ) : (
-                    <ul className="mt-2 divide-y divide-border border-t border-border">
-                      {item.versions.map((version) => (
-                        <li
-                          key={version.id}
-                          className="flex flex-wrap items-center justify-between gap-3 py-2"
-                          data-testid="v3-removed-document-version"
-                        >
-                          <div className="min-w-0 flex-1 max-sm:basis-full">
-                            <p className="truncate t-body-compact text-fg">
-                              {version.filename} · версия {version.versionNumber}
-                            </p>
-                            <p className="t-meta text-fg-2">
-                              {version.submittedBy} · <time dateTime={version.submittedAt} className="font-mono tabular-nums">{caseMomentLabel(version.submittedAt, today)}</time>
-                            </p>
-                          </div>
-                          {version.downloadReady ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <DocumentPreviewButton key={version.id} versionId={version.id} filename={version.filename} versionNumber={version.versionNumber} />
-                              <a
-                                href={`/api/v2/document-versions/${version.id}/download`}
-                                className={PREVIEW_LINK}
-                                data-testid="v3-removed-document-download"
-                              >
-                                Скачать
-                              </a>
-                            </div>
-                          ) : (
-                            <span className="t-meta text-fg-2">
-                              Скачивание недоступно
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
 
 function ApplyBaselineChecklist({
   studentCaseId,
@@ -317,7 +223,6 @@ function emptyChecklistText(hasBaseline: boolean, templatesAbsent: boolean): str
  */
 export function ProfileDocumentsClient({
   groups,
-  historyGroups,
   uploadAccess,
   studentCaseId,
   createRequestId,
@@ -325,7 +230,6 @@ export function ProfileDocumentsClient({
   baselineOptionsUnavailable = false,
   baselineTemplatesAbsent = false,
   baselineChecklistRequestId = null,
-  recognition = null,
   today,
   progress = null,
   checklistEmpty = false,
@@ -338,7 +242,6 @@ export function ProfileDocumentsClient({
   nextUi?: boolean;
   /** Пункты, которые показывает выбранный фильтр (без фильтра — все). */
   groups: readonly ActiveDocumentGroup[];
-  historyGroups: readonly RemovedDocumentGroup[];
   uploadAccess: DocumentUploadAccess;
   studentCaseId: string | null;
   createRequestId: string | null;
@@ -348,7 +251,6 @@ export function ProfileDocumentsClient({
   /** The read succeeded with no template for this case, and none was applied. */
   baselineTemplatesAbsent?: boolean;
   baselineChecklistRequestId?: string | null;
-  recognition?: DocumentRecognitionAccess | null;
   /** «Сегодня» по Бишкеку с сервера (даты строк). */
   today: string;
   /** «N из M принято» — только из прочитанного чек-листа; null — чисел нет. */
@@ -476,7 +378,6 @@ export function ProfileDocumentsClient({
           item={item}
           studentCaseId={studentCaseId}
           uploadAccess={uploadAccess}
-          recognition={recognition}
           today={today}
           upload={uploads[item.id] ?? DOCUMENT_UPLOAD_IDLE}
           onUpload={(target, file) => void upload(target, file)}
@@ -484,9 +385,6 @@ export function ProfileDocumentsClient({
       ))}
     </ul>
   );
-  // Под списком черта последней строки уже отделяет раздел: своя не нужна.
-  const recognitionBlock = recognition && !checklistEmpty ? <DocumentRecognitionJobs key={recognition.studentCaseId}
-    access={recognition} sourceVersionId={null} sourceReady={false} ruled={groups.length === 0} /> : null;
 
   if (nextUi) {
     return (
@@ -499,8 +397,6 @@ export function ProfileDocumentsClient({
         sorting={sorting}
         empty={groups.length === 0 ? emptyNote : null}
         groups={groups.map((group) => ({ title: group.title, count: group.items.length, rows: groupRows(group) }))}
-        recognition={recognitionBlock}
-        history={historyGroups.length > 0 ? <RemovedDocumentHistory groups={historyGroups} today={today} /> : null}
       />
     );
   }
@@ -543,9 +439,6 @@ export function ProfileDocumentsClient({
         </ul>
       )}
 
-      {recognitionBlock}
-
-      <RemovedDocumentHistory groups={historyGroups} today={today} />
     </section>
   );
 }

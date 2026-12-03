@@ -2263,6 +2263,73 @@ export const companyFactWords = {
   langEn: "EN",
 } as const;
 
+/** «Настройки → Видео» (миграция 390): ролики к пунктам пути студента. Ключ ролика на экран не попадает. */
+export const timelineVideoWords = {
+  title: "Видео в пути студента",
+  intro: "Ролики к пунктам пути. Какие пункты ждут видео, задаёт сам путь: здесь загружают файл или вставляют ссылку.",
+  list: "Видео пути",
+  search: "Найти видео",
+  empty: "В пути пока нет пунктов с видео.",
+  name: "Видео",
+  where: "Где",
+  state: "Состояние",
+  actions: "Действия",
+  open: "Загрузить",
+  change: "Изменить",
+  notInTimeline: "Пункта с этим видео в пути больше нет",
+  step: (order: number) => `шаг ${order}`,
+  titleRu: "Название по-русски",
+  titleKy: "Название по-кыргызски",
+  source: "Источник",
+  sourceFile: "Файл mp4",
+  sourceLink: "Ссылка",
+  sourceKeep: "Оставить как есть",
+  fileHint: "MP4 до 50 МБ. Сожмите ролик до 720p перед загрузкой.",
+  linkHint: "Прямая ссылка https на .mp4 или ссылка YouTube.",
+  linkLabel: "Ссылка на видео",
+  pickFile: "Выбрать файл",
+  save: "Сохранить",
+  saving: "Сохраняем…",
+  uploading: (percent: number) => `Загружаем… ${percent}%`,
+  saved: "Сохранено. Студенты видят новое видео.",
+  retire: "Снять видео",
+  retireConfirm: "Да, снять видео",
+  cancel: "Отмена",
+  retiring: "Снимаем…",
+  retired: "Видео снято. Ссылка из пути пропадёт.",
+  retireHint: "После снятия ссылки на это видео в пути нет, пока не загрузят новое.",
+  readOnly: "В режиме просмотра роли видео не меняются.",
+  forbidden: "Видео меняет только администратор.",
+  notReady: "Раздел готовится.",
+  unavailable: "Не удалось прочитать видео. Обновите страницу.",
+  updated: (when: string, who: string | null) => `Изменено ${when}${who ? ` · ${who}` : ""}. История - в «Журнале действий».`,
+} as const;
+
+export const TIMELINE_VIDEO_STATE_WORD: Readonly<Record<string, string>> = {
+  none: "Нет видео",
+  file: "Файл",
+  mp4_url: "Ссылка на mp4",
+  youtube: "YouTube",
+  retired: "Снято",
+};
+
+/** Ответ загрузки и действий -> фраза; неизвестный код - общая фраза с безопасным повтором. */
+export const TIMELINE_VIDEO_ERROR_WORD: Readonly<Record<string, string>> = {
+  file_too_large: "Файл больше 50 МБ или пустой.",
+  unsupported_mime_type: "Нужен файл MP4.",
+  file_signature_mismatch: "Файл не похож на MP4. Выберите другой.",
+  timeline_video_forbidden: "Видео меняет только администратор.",
+  forbidden: "Видео меняет только администратор.",
+  timeline_video_unknown_key: "Этого пункта в пути больше нет. Обновите страницу.",
+  unknown_key: "Этого пункта в пути больше нет. Обновите страницу.",
+  timeline_video_invalid: "Проверьте названия (до 200 знаков) и источник.",
+  invalid: "Проверьте названия (до 200 знаков) и источник.",
+  bad_link: "Нужна прямая ссылка https на .mp4 или ссылка YouTube.",
+  no_file: "Выберите файл MP4.",
+  no_link: "Вставьте ссылку.",
+};
+export const TIMELINE_VIDEO_RETRY = "Не удалось сохранить. Повторите: повтор безопасен.";
+
 export const COMPANY_FACT_AUDIENCE_WORD: Readonly<Record<string, string>> = {
   client: "Клиентский",
   internal: "Внутренний",

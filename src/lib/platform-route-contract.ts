@@ -209,6 +209,8 @@ const STUDENT_PAYMENT_PROOF_UPLOAD_API_PATH = "/api/portal/payment-proofs";
 // «Реквизиты для оплаты» (миграция 358): сохранение (POST) и QR для предпросмотра администратору (GET); оба сами проверяют сессию администратора.
 const PAYMENT_DETAILS_API_PATH = "/api/v3/settings/payment-details";
 const PAYMENT_DETAILS_QR_API_PATH = "/api/v3/settings/payment-details/qr";
+// «Видео в шагах пути» (миграция 390): загрузка mp4 к ключу пути (POST multipart); обработчик сам требует администратора вне просмотра роли.
+const TIMELINE_VIDEOS_API_PATH = "/api/v3/settings/timeline-videos";
 // Чек студента для сотрудника (GET, перенаправление на короткую подписанную ссылку); право читать проверяет база.
 const STUDENT_RECEIPT_DOWNLOAD_PATH = /^\/api\/v2\/student-payment-receipts\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/download$/i;
 const PLATFORM_PRIVATE_API_ALLOWLIST = new Set([
@@ -443,6 +445,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     path === WHATSAPP_CONNECT_API_PATH ||
     path === PAYMENT_DETAILS_API_PATH ||
     path === PAYMENT_DETAILS_QR_API_PATH ||
+    path === TIMELINE_VIDEOS_API_PATH ||
     STUDENT_RECEIPT_DOWNLOAD_PATH.test(path) ||
     isConnectedPlatformPrivateApi(path)
   );

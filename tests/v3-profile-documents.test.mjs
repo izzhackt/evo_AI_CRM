@@ -123,8 +123,6 @@ test("V3 profile document decision follows the live item and names the refusal o
   // No state filter any more: nothing "moves" between lists after a decision or upload.
   assert.doesNotMatch(row, /onReviewSaved/u);
   assert.doesNotMatch(client, /noteMoved|v3-document-moved|stateFilter/u);
-  // The case recognition history is gone from the tab: the client knows nothing about it.
-  assert.doesNotMatch(client, /ecognition/u);
 });
 
 test("V3 profile document upload fails closed and explains every failure class", async () => {

@@ -105,7 +105,7 @@ test("a module link stays in the app: same tab, no external icon, named by its l
   assert.match(block, /<IntentPrefetchLink className="pt-link pt-step-link" href=\{link\.href\}>\s*\{link\.label\}\s*<\/IntentPrefetchLink>/u);
   // Шаг экзаменов Китая ведёт в раздел CSCA, csca.cn остаётся запасным адресом без модуля.
   const link = (modules) => selectCountryTimeline("CN", { locale: "ru", today: "2026-10-16", modules })
-    .steps.find((step) => step.id === "cn-2-exams").links;
+    .steps.find((step) => step.id === "cn-2-exams").items.find((item) => item.id === "cn-2-03").links;
   assert.deepEqual(link(TIMELINE_MODULE_ROUTES).map(({ id, href, external }) => ({ id, href, external })), [
     { id: "csca", href: "/portal/csca", external: false },
   ]);

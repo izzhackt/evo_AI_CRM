@@ -10900,6 +10900,11 @@ button.pt-journey-now-step {
   line-height: 24px;
 }
 
+/* Ссылка у пункта (03.12.2026): цель нажатия 44 px остаётся, нижний отступ ссылки не добавляется к отступу пункта. */
+.pt-step-item-body > .pt-step-links {
+  margin-bottom: -10px;
+}
+
 .pt-step-link-icon {
   display: inline-block;
   width: 16px;

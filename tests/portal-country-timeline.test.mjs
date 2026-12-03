@@ -36,8 +36,8 @@ const views = () => CHOICES.flatMap((choice) => ["ru", "ky"].flatMap((locale) =>
 const viewStrings = (view) => [
   view.countryName ?? "", view.intake.label, view.intake.note ?? "", ...view.disclaimers,
   ...view.steps.flatMap((step) => [step.title, step.summary, step.timing ?? "", step.note ?? "", step.doneWhen,
-    ...step.items.flatMap((item) => [item.whoLabel, item.text, item.note ?? "", item.appliesTo ?? "", item.mustHaveLabel ?? ""]),
-    ...step.links.map((link) => link.label)]),
+    ...step.items.flatMap((item) => [item.whoLabel, item.text, item.note ?? "", item.appliesTo ?? "", item.mustHaveLabel ?? "",
+      ...item.links.map((link) => link.label)])]),
 ].filter(Boolean);
 /** Every {ru, ky} object of a file outside the source registry, with its path. */
 function l10nObjects(value, path = "$") {
@@ -110,7 +110,11 @@ test("the strict parser refuses drifted content", () => {
     [(c) => { c.steps[0].checklist[0].review = ["D01"]; }, /unknown key review/],
     [(c) => { c.disclaimers.decisions.ru = "Решение о зачислении принимают вузы."; }, /required disclaimer/],
     [(c) => { delete c.disclaimers.documents; }, /missing documents/],
-    [(c) => { c.steps[1].links[0].url = "http://csca.cn"; }, /https/],
+    [(c) => { c.steps[1].checklist.find((item) => item.links).links[0].url = "http://csca.cn"; }, /https/],
+    // Ссылки только у пунктов (03.12.2026): ссылка у шага — ошибка схемы.
+    [(c) => { c.steps[1].links = [{ id: "x", label: { ru: "a", ky: "b" }, url: "https://example.org" }]; }, /links/],
+    // Один id ссылки на весь файл.
+    [(c) => { c.steps[6].checklist.find((item) => item.links).links[0].id = "csca"; }, /link id/],
     [(c) => { c.steps[0].checklist[0].text.ru = "Зарегистрируйтесь на СSCA."; }, /mixed script word/],
     [(c) => { c.name.ru = "Китай континентальный"; }, /study-countries/],
     [(c) => { c.country = "MY"; }, /not CN/],
@@ -352,9 +356,22 @@ test("after validUntil no absolute date is shown and the relative wording stays"
 
 test("the CSCA step links to the in-app module when it exists, otherwise to csca.cn", () => {
   const link = (modules) => selectCountryTimeline("CN", { locale: "ru", today: BEFORE, modules })
-    .steps.find((step) => step.id === "cn-2-exams").links;
+    .steps.find((step) => step.id === "cn-2-exams").items.find((item) => item.id === "cn-2-03").links;
   assert.deepEqual(link(undefined), [{ id: "csca", label: "CSCA: даты сессий и регистрация", href: "https://csca.cn", external: true }]);
   assert.deepEqual(link({ csca: "/portal/csca" }), [{ id: "csca", label: "CSCA: даты сессий и регистрация", href: "/portal/csca", external: false }]);
+});
+
+test("links sit on their own item, never at the bottom of a step (owner, 03.12.2026)", () => {
+  for (const { view } of views()) {
+    for (const step of view.steps) assert.equal("links" in step, false, step.id);
+  }
+  const cn = selectCountryTimeline("CN", { locale: "ru", today: BEFORE });
+  const owner = (id) => cn.steps.flatMap((step) => step.items).filter((item) => item.links.some((link) => link.id === id)).map((item) => item.id);
+  assert.deepEqual(owner("csca"), ["cn-2-03"]);
+  assert.deepEqual(owner("insurance"), ["cn-7-04"]);
+  const insurance = cn.steps.flatMap((step) => step.items).find((item) => item.id === "cn-7-04");
+  assert.match(insurance.text, /lxbx\.net/u);
+  assert.deepEqual(insurance.links, [{ id: "insurance", label: "Оплата медицинской страховки: lxbx.net", href: "https://www.lxbx.net/home", external: true }]);
 });
 
 test("the country choice answer parses strictly; the SQL list is the same product list", () => {

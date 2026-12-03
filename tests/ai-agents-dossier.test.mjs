@@ -31,8 +31,8 @@ import {
 import { APPLICATION_LABELS } from "../src/lib/student-application-presentation.ts";
 import { studyCountryName } from "../src/lib/study-countries.ts";
 import { stageLabel } from "../src/lib/admissions-pipeline-steps.ts";
+import { SALES_STAGE_TITLE } from "../src/lib/sales-pipeline-steps.ts";
 import {
-  SALES_STAGE_TITLE,
   caseMoneyWords,
   closureWords,
   paymentObligationCategory,

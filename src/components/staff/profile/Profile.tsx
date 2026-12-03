@@ -79,6 +79,7 @@ export function Profile({
   universityProgramsTab,
   caseHeader,
   caseOverview,
+  caseHistory,
   headerMenu,
   nextUi = false,
 }: {
@@ -95,6 +96,11 @@ export function Profile({
    * работа. Вид лида (`?id=`) с Э4 (27.09.2026) получает свой — `leadWorkParts`.
    */
   caseOverview?: React.ReactNode;
+  /**
+   * «История» дела студента (`?case=`, решение владельца 03.12.2026): заметка и одна хронология заметок, журнала и
+   * переписки (`CaseHistoryNext`). Нет — прежняя «История» (`History`: лид, журнал без заметок).
+   */
+  caseHistory?: React.ReactNode;
   /** «⋯» лида в шапке (`?id=`): «Закрыть лид» (миграция 246). */
   headerMenu?: React.ReactNode;
   /**
@@ -362,7 +368,7 @@ export function Profile({
             />
           ) : null} />
       ) : null}
-      {current === "history" ? <History profile={profile} nextUi={nextUi} /> : null}
+      {current === "history" ? caseHistory ?? <History profile={profile} nextUi={nextUi} /> : null}
     </div>
   );
 }

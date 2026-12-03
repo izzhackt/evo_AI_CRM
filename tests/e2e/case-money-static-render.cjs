@@ -311,12 +311,12 @@ function caseBody(name) {
   const row = queueRow();
   const parts = caseWorkParts({
     actor: item.actor, profile: item.profile, draft: item.draft, sales: null,
-    work: { row, tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "forbidden" }, activity: { kind: "ready", olderThan: null, events: [] },
+    work: { row, tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "forbidden" },
       needsCurator: false, deletionRequested: false, today: TODAY, nowIso: NOW.toISOString() },
     stepAccess: queueView.nextStepAccess(editor, row, []),
     requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "",
       wishesCard: "", educationCard: "", conditionsCard: "", step: uuid("12121212", 1), assignCurator: uuid("12121212", 2), portal: uuid("12121212", 3), note: uuid("12121212", 4) },
-    notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] }, notesOlderHref: null, notesLatestHref: null,
+    notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] },
     curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
   });
   return { actions: parts.actions, body: createElement(Profile, {

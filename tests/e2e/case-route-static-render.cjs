@@ -266,7 +266,7 @@ function caseBody(name) {
   const person = profile(item.lead);
   const work = {
     row: queueRow(), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null },
-    activity: { kind: "ready", olderThan: null, events: [] }, needsCurator: false, deletionRequested: false, today: TODAY, nowIso: NOW.toISOString(),
+    needsCurator: false, deletionRequested: false, today: TODAY, nowIso: NOW.toISOString(),
   };
   const editor = { admin: false, preview: false, routeManage: true, broadScope: false };
   // Страница лида рисует свою шапку (Lead 360); здесь у неё только вкладки — предмет сценария — «Приём дела» во вкладке.
@@ -274,7 +274,7 @@ function caseBody(name) {
     actor: CURATOR, profile: person, draft: details, sales: null, work, stepAccess: queueView.nextStepAccess(editor, work.row, []),
     requestIds: Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "prepareLeadCabinet",
       "wishesCard", "educationCard", "conditionsCard", "step", "assignCurator", "portal", "note"].map((key, n) => [key, uuid("12121212", n + 1)])),
-    notes: NOTES, notesOlderHref: null, notesLatestHref: null, curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
+    notes: NOTES, curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
   });
   const tab = createElement(UniversityProgramsView, {
     actor: CURATOR, draft: details, routeHref: hrefFor("route"), partnerDetails: item.partner ?? [],

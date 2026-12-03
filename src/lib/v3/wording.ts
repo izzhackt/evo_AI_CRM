@@ -1264,8 +1264,9 @@ const CASE_DOCUMENT_EVENT: Readonly<Record<string, string>> = {
   "document.version.review": "проверен",
 };
 
-/** «Загранпаспорт — принят»; без названия или для другого действия — `null` (остаются слова действия). */
+/** «Загранпаспорт — принят», «Удалён пункт „Справка“»; без названия или для другого действия — `null` (остаются слова действия). */
 export function caseDocumentEventLine(action: string | null | undefined, detail: CaseDocumentDetail | null | undefined): string | null {
+  if (action === "document.slot.remove") return detail?.title ? `Удалён пункт „${detail.title}“` : null;
   if (!action || !detail?.title || !Object.hasOwn(CASE_DOCUMENT_EVENT, action)) return null;
   const verb = action === "document.version.review" ? (documentReviewDecision(detail.decision) ?? CASE_DOCUMENT_EVENT[action]) : CASE_DOCUMENT_EVENT[action];
   return `${detail.title} — ${verb}`;

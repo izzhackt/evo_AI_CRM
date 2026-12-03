@@ -82,7 +82,7 @@ test("the history reads the direction change as codes only, requires it on its e
   // Ни один экран не переводит направление по месту: слова даёт journalEventText.
   for (const file of [
     "src/components/staff/profile/tabs.tsx",
-    "src/components/staff/profile/case-work-view.ts",
+    "src/components/staff/profile/case-history-view.ts",
     "src/components/staff/knowledge/KnowledgeDossiers.tsx",
     "src/lib/v3/settings-next-journal.ts",
   ]) {
@@ -91,7 +91,7 @@ test("the history reads the direction change as codes only, requires it on its e
     assert.doesNotMatch(text, /Направление: |DIRECTION_LABELS/u, file);
   }
   assert.match(read("src/components/staff/profile/tabs.tsx"), /journalEventText\(entry\.transition, entry\.directionChange(?:, entry\.paymentDetail)?\)/u);
-  assert.match(read("src/components/staff/profile/case-work-view.ts"), /journalEventText\(event\.transition, event\.directionChange(?:, event\.paymentDetail)?\)/u);
+  assert.match(read("src/components/staff/profile/case-history-view.ts"), /journalEventText\(event\.transition, event\.directionChange(?:, event\.paymentDetail(?:, event\.documentDetail)?)?\)/u);
   assert.match(read("src/lib/v3/settings-next-journal.ts"), /journalEventText\(entry\.transition, entry\.directionChange\)/u);
 });
 
@@ -130,8 +130,8 @@ test("376: only the recorded payment gains `payment_detail`, read from its own p
   }
   assert.equal(journalEventText("finance.payment.record"), "Платёж записан", "без поля (до 376) — прежние слова");
   assert.equal(journalEventText("finance.obligation.create", undefined, second), journalEvent("finance.obligation.create"), "сумма — только у записанного платежа");
-  for (const file of ["src/components/staff/profile/tabs.tsx", "src/components/staff/profile/case-work-view.ts", "src/components/staff/profile/next/tabs/HistoryNext.tsx", "src/components/staff/knowledge/KnowledgeDossiers.tsx"]) {
-    assert.match(read(file), /journalEventText\(\w+\.transition, \w+\.directionChange, \w+\.paymentDetail\)/u, file);
+  for (const file of ["src/components/staff/profile/tabs.tsx", "src/components/staff/profile/case-history-view.ts", "src/components/staff/profile/next/tabs/HistoryNext.tsx", "src/components/staff/knowledge/KnowledgeDossiers.tsx"]) {
+    assert.match(read(file), /journalEventText\(\w+\.transition, \w+\.directionChange, \w+\.paymentDetail(?:, \w+\.documentDetail)?\)/u, file);
   }
   // Название может быть длиной до 500 знаков: оба вида строки «Истории» переносят длинное слово, а не вылезают из карточки.
   assert.equal((read("src/components/staff/profile/next/tabs/HistoryNext.tsx").match(/\bbreak-words\b/gu) ?? []).length, 2);

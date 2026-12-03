@@ -3,9 +3,8 @@ import type { ReactNode } from "react";
 import { KeyFacts, type KeyFact } from "@/components/kit/KeyFacts";
 
 import { CaseTaskList } from "../CaseTaskList";
-import { FeedItem, Groups, caseFactValues, type CaseOverviewInput } from "../CaseOverview";
-import { CASE_FACTS_ID, type CaseFeedItem } from "../case-work-view";
-import { FeedCard, FeedPager } from "./FeedCard";
+import { Groups, caseFactValues, type CaseOverviewInput } from "../CaseOverview";
+import { CASE_FACTS_ID } from "../case-work-view";
 import { ApplicationsValue } from "./CaseApplications";
 import { CaseHandoff } from "./CaseHandoff";
 import { NamedCard } from "./NamedCard";
@@ -34,32 +33,6 @@ function TasksCard({ input }: Readonly<{ input: CaseOverviewInput }>) {
         <CaseTaskList tasks={work.tasks.tasks} permissions={input.taskPermissions} nowIso={work.nowIso} />
       )}
     </NamedCard>
-  );
-}
-
-/** «Лента» дела: заметки и события новые сверху; старые строки - панелью «Ещё N», срез журнала - строкой-указателем. */
-function CaseFeedCard({ input }: Readonly<{ input: CaseOverviewInput }>) {
-  const { items, eventsUnavailable } = input.feed;
-  const key = (item: CaseFeedItem, index: number) => (item.kind === "event" ? item.key : `${item.kind}:${item.at}:${index}`);
-  const rows = items.map((item, index) => (
-    <FeedItem key={key(item, index)} item={item} today={input.work.today} historyHref={input.hrefs.history} />
-  ));
-  const notice = input.work.activity?.kind === "forbidden" ? (
-    <p className="t-body-compact text-fg-2" data-testid="v3-case-feed-forbidden">Нет доступа к журналу этого дела.</p>
-  ) : eventsUnavailable ? (
-    <p className="t-body-compact text-fg-2" data-testid="v3-case-feed-unread">События журнала дела сейчас не прочитаны. Обновите страницу, чтобы повторить.</p>
-  ) : null;
-  return (
-    <FeedCard
-      id="case-feed"
-      testId="v3-case-feed"
-      listTestId="v3-case-feed-items"
-      notices={notice}
-      composer={input.noteComposer}
-      rows={rows}
-      empty="Заметок и событий пока нет."
-      footer={<FeedPager olderHref={input.notesOlderHref} latestHref={input.notesLatestHref} />}
-    />
   );
 }
 
@@ -101,8 +74,9 @@ function GroupsCard({ input }: Readonly<{ input: CaseOverviewInput }>): ReactNod
 }
 
 /**
- * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи», «Лента», группы правки;
- * справа «Сведения». До этого: задачи, сведения, лента, группы - порядок прежнего вида.
+ * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи», группы правки; справа «Сведения».
+ * До этого: задачи, сведения, группы. Заметки и события дела - во вкладке «История»
+ * (решение владельца 03.12.2026: «Ленты» на «Обзоре» нет).
  */
 export function CaseNextOverview({ input, values }: Props) {
   return (
@@ -115,7 +89,6 @@ export function CaseNextOverview({ input, values }: Props) {
         <FactsCard input={input} values={values} />
       </div>
       <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-1 xl:row-start-2">
-        <CaseFeedCard input={input} />
         <GroupsCard input={input} />
       </div>
     </div>

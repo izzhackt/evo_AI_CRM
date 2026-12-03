@@ -9,7 +9,12 @@ import { FeedNoteBody } from "../../FeedNoteBody";
 import type { CaseHistoryItem, CaseHistoryView } from "../../case-history-view";
 import { caseMomentLabel } from "../../case-work-view";
 import type { PersonProfile } from "../../types";
+import { MoreSheet } from "../MoreSheet";
 import { NamedCard } from "../NamedCard";
+import { CaseHistoryRemoved } from "./CaseHistoryRemoved";
+
+/** Сколько строк страницы видно сразу: остальные — в панели «Ещё N», дальше — страницы. */
+export const CASE_HISTORY_SHOWN = 10;
 
 /** Ссылка на объект строки: тихое подчёркивание, заметное без наведения; цель — 24 px. */
 const ROW_LINK = "inline-flex min-h-6 items-center text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg";
@@ -41,6 +46,7 @@ function HistoryItem({ item, today }: Readonly<{ item: CaseHistoryItem; today: s
         <time dateTime={item.at} className="shrink-0 t-meta font-mono tabular-nums text-fg-3">{caseMomentLabel(item.at, today)}</time>
       </div>
       {who ? <p className="mt-0.5 break-words t-meta text-fg-2" data-testid="v3-history-by">{who}</p> : null}
+      {item.kind === "event" && item.removed ? <CaseHistoryRemoved removed={item.removed} today={today} /> : null}
     </li>
   );
 }
@@ -58,7 +64,8 @@ function HistoryPager({ olderHref, latestHref }: Readonly<{ olderHref: string | 
 
 /**
  * «История» дела (решение владельца 03.12.2026): сверху «Новая заметка» (тот же компонент и те же права, что у бывшей
- * «Ленты»), ниже одна хронология новое сверху — заметки, события журнала, последнее сообщение переписки (`caseHistory`);
+ * «Ленты»), ниже одна хронология новое сверху — заметки, события журнала, убранные пункты документов с причиной и файлами,
+ * последнее сообщение переписки (`caseHistory`); десять строк на странице, остальные — «Ещё N», дальше — страницы;
  * справа «Источник», как раньше. Права чтения те же: журнал закрыт — сказано словами, заметки остаются.
  */
 export function CaseHistoryNext({ profile, history, composer, today, olderHref, latestHref }: Readonly<{
@@ -81,11 +88,19 @@ export function CaseHistoryNext({ profile, history, composer, today, olderHref, 
           ) : null}
           {history.items.length > 0 ? (
             <ol className="divide-y divide-border border-t border-border pt-3" data-testid="v3-history-list">
-              {history.items.map((item) => <HistoryItem key={item.key} item={item} today={today} />)}
+              {history.items.slice(0, CASE_HISTORY_SHOWN).map((item) => <HistoryItem key={item.key} item={item} today={today} />)}
             </ol>
           ) : (
             <p className="border-t border-border pt-3 t-body-compact text-fg-3">Заметок и событий пока нет.</p>
           )}
+          {history.items.length > CASE_HISTORY_SHOWN ? (
+            <MoreSheet label={`Ещё ${history.items.length - CASE_HISTORY_SHOWN}`} ariaLabel={`Ещё ${history.items.length - CASE_HISTORY_SHOWN} в истории`}
+              title="История" testId="v3-history-overflow">
+              <ol className="divide-y divide-border" data-testid="v3-history-overflow-items">
+                {history.items.slice(CASE_HISTORY_SHOWN).map((item) => <HistoryItem key={item.key} item={item} today={today} />)}
+              </ol>
+            </MoreSheet>
+          ) : null}
           <HistoryPager olderHref={olderHref} latestHref={latestHref} />
         </div>
       </NamedCard>

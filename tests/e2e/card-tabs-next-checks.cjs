@@ -116,10 +116,14 @@ function expectations(name, m, key) {
     if (name === "anketa-full") add("student answers as facts, field review card, other facts behind a button", m.anketa.answers === 1 && m.anketa.fields === 1 && m.anketa.other === 1 && /Отправлено/u.test(m.text), m.anketa);
     if (name === "anketa-simple") add("no profile fields: other facts as a card", m.anketa.fields === 0 && m.anketa.other === 1, m.anketa);
   }
+  // «История» дела: одна хронология (заметки, журнал, переписка) без «Ещё N»; «История» лида-студента — прежняя `HistoryNext`.
   if (name.startsWith("history-")) {
-    if (name === "history-long") add("ten events on the page, the rest behind «Ещё N»", m.history.events === 10 && m.history.overflow === 1 && /Ещё 2/u.test(m.text), m.history);
-    if (name === "history-short") add("short journal: no overflow button", m.history.events === 4 && m.history.overflow === 0, m.history);
-    if (name === "history-forbidden") add("no access to the journal is said in words", m.history.forbidden === 1 && m.history.events === 0, m.history);
+    if (name === "history-long") add("one list: notes, journal and the last message, no «Ещё N»", m.history.events === 12 && m.history.overflow === 0, m.history);
+    if (name === "history-short") add("short journal: one list of six rows, no overflow", m.history.events === 6 && m.history.overflow === 0, m.history);
+    if (name === "history-forbidden") add("no access to the journal is said in words, notes stay", m.history.forbidden === 1 && m.history.events === 3, m.history);
+  }
+  if (name === "lead-history") {
+    add("ten events on the page, the rest behind «Ещё N»", m.history.events === 10 && m.history.overflow === 1 && /Ещё 2/u.test(m.text), m.history);
   }
   if (name.startsWith("money-")) {
     // Заголовки листа не перескакивают уровень (включая закрытые панели): панель «⋯» - карточка рядом с «Транши» и «Оплаты и чеки».

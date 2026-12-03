@@ -9,7 +9,8 @@
  */
 import type { CaseEventAuthor, CaseDocumentDetail } from "../../../lib/platform-case-history-detail.ts";
 import { caseEventAuthorWord, journalEventText, taskChangeField } from "../../../lib/v3/wording.ts";
-import type { CaseWorkChat } from "./case-work-view.ts";
+import { CASE_FACTS_ID, CASE_HEADER_ID, type CaseWorkChat } from "./case-work-view.ts";
+import type { RemovedDocumentItem, RemovedDocumentVersion } from "./document-types.ts";
 import type { ProfileEvent } from "./types.ts";
 
 /** Курсор заметок (`created_at`, id) и курсор журнала (`at`, id) — те же, что принимают их чтения. */
@@ -39,8 +40,15 @@ export type CaseHistoryLinks = Readonly<{
  */
 export type CaseHistoryItem =
   | Readonly<{ kind: "note"; key: string; at: string; body: string; by: string }>
-  | Readonly<{ kind: "event"; key: string; at: string; text: string; by: string | null; changed: string | null; href: string | null }>
+  | Readonly<{
+    kind: "event"; key: string; at: string; text: string; by: string | null; changed: string | null; href: string | null;
+    /** Убранный пункт документов: причина и файлы из прочитанных документов дела (то же право); null — у других событий. */
+    removed: CaseHistoryRemoved | null;
+  }>
   | Readonly<{ kind: "chat"; key: string; at: string; text: string; by: string; href: string }>;
+
+/** Причина и версии файла убранного пункта — то, что раньше показывала «История удалённых пунктов» на «Документах». */
+export type CaseHistoryRemoved = Readonly<{ reason: string; versions: readonly RemovedDocumentVersion[] }>;
 
 export type CaseHistoryView = Readonly<{
   items: readonly CaseHistoryItem[];
@@ -70,12 +78,13 @@ const time = (value: string) => Date.parse(value);
 export function caseHistoryEventLink(event: Pick<ProfileEvent, "transition" | "targetKind" | "href">, links: CaseHistoryLinks): string | null {
   switch (event.targetKind) {
     case "money": return links.money;
-    case "documents": return links.documents;
+    // Убранного пункта на «Документах» больше нет: его причина и файлы — под самой строкой.
+    case "documents": return event.transition === "document.slot.remove" ? null : links.documents;
     case "task": case "conversation": return event.href ?? null;
     case "overview":
       if (event.transition.startsWith("application.")) return links.route;
-      if (HEADER_EVENTS.has(event.transition)) return "#case-header";
-      if (FACTS_EVENTS.has(event.transition)) return `${links.overview.split("#")[0]}#case-facts`;
+      if (HEADER_EVENTS.has(event.transition)) return `#${CASE_HEADER_ID}`;
+      if (FACTS_EVENTS.has(event.transition)) return `${links.overview.split("#")[0]}#${CASE_FACTS_ID}`;
       return null;
     default: return null;
   }
@@ -87,7 +96,8 @@ export function caseHistoryEventMoment(event: Pick<ProfileEvent, "occurredAt"> &
   return valid(at) ? at : null;
 }
 
-function eventItem(event: ProfileEvent, at: string, links: CaseHistoryLinks, applicationTitle: ReadonlyMap<string, string>): CaseHistoryItem | null {
+function eventItem(event: ProfileEvent, at: string, links: CaseHistoryLinks, applicationTitle: ReadonlyMap<string, string>,
+  removedSlots: ReadonlyMap<string, RemovedDocumentItem>): CaseHistoryItem | null {
   const words = journalEventText(event.transition, event.directionChange, event.paymentDetail, event.documentDetail);
   if (!words) return null;
   const title = event.transition.startsWith("application.") && event.targetId ? applicationTitle.get(event.targetId) : undefined;
@@ -98,7 +108,15 @@ function eventItem(event: ProfileEvent, at: string, links: CaseHistoryLinks, app
     by: caseEventAuthorWord(event.author as CaseEventAuthor | null | undefined),
     changed: changed || null,
     href: caseHistoryEventLink(event, links),
+    removed: removedOf(event, removedSlots),
   });
+}
+
+/** Убранный пункт: событие `document.slot.remove` журнала (его id пункта — `targetId`) и тот же пункт в документах дела. */
+function removedOf(event: ProfileEvent, removedSlots: ReadonlyMap<string, RemovedDocumentItem>): CaseHistoryRemoved | null {
+  if (event.transition !== "document.slot.remove" || !event.targetId) return null;
+  const slot = removedSlots.get(event.targetId);
+  return slot ? Object.freeze({ reason: slot.removalReason, versions: slot.versions }) : null;
 }
 
 /**
@@ -113,6 +131,8 @@ export function caseHistory(input: Readonly<{
   links: CaseHistoryLinks;
   /** Заявки дела: событие заявки называет вуз и программу по её id. */
   applications: readonly Readonly<{ id: string; title: string }>[];
+  /** Убранные пункты документов дела (вкладка «Документы» того же чтения); пусто — права на документы нет или их нет. */
+  removedDocuments?: readonly RemovedDocumentItem[];
 }>): CaseHistoryView {
   const notes = input.notes.rows.filter((note) => valid(note.createdAt));
   const journal = input.journal.kind === "ready" ? input.journal : null;
@@ -132,12 +152,13 @@ export function caseHistory(input: Readonly<{
   const shownNotes = notes.filter((note) => shown(note.createdAt));
   const shownEvents = events.filter(({ at }) => shown(at));
   const applicationTitle = new Map(input.applications.map((application) => [application.id, application.title]));
+  const removedSlots = new Map((input.removedDocuments ?? []).map((slot) => [slot.id, slot]));
   const items: CaseHistoryItem[] = [
     ...shownNotes.map((note): CaseHistoryItem => Object.freeze({
       kind: "note", key: `note:${note.id}`, at: note.createdAt, body: note.body, by: note.authorDisplayName,
     })),
     ...shownEvents.flatMap(({ event, at }) => {
-      const item = eventItem(event, at, input.links, applicationTitle);
+      const item = eventItem(event, at, input.links, applicationTitle, removedSlots);
       return item ? [item] : [];
     }),
   ];

@@ -16,6 +16,7 @@ import { countryLabel } from "@/lib/student-application-presentation";
 import { allDayDate, applicationStatus, caseCountry, caseDegree, caseIntake, caseProgram, visaStatus } from "@/lib/v3/wording";
 import { ADMISSIONS_DIRECTIONS, ADMISSIONS_ATTENTION, type AdmissionsDirection, type AdmissionsAttention } from "@/lib/platform-admissions-playbook-contract";
 import { readProfileActivity, type ProfileActivityCursor } from "@/lib/v3/profile-activity-source";
+import type { ProfileActivityPage } from "@/lib/v3/profile-activity-parse";
 import { getHandoffAcknowledgement, getSalesHandoffAcknowledgement, type HandoffAcknowledgement } from "@/lib/platform-handoff-acknowledgement";
 
 import { caseSaleBlocks } from "@/components/staff/profile/case-work-view";
@@ -112,7 +113,14 @@ type V3ProfileNotesView = Readonly<{
 }>;
 
 export type V3ProfileView = Readonly<
-  V3ProfileCoreView & { notes: V3ProfileNotesView }
+  V3ProfileCoreView & {
+    notes: V3ProfileNotesView;
+    /**
+     * Страница журнала дела, прочитанная для вкладки «История» (курсор — с какой страницы), сырой ответ с курсором
+     * продолжения: по нему «История» дела сводит журнал с заметками в одну хронологию. Нет поля — журнал не читали.
+     */
+    activity?: Readonly<{ page: ProfileActivityPage; cursor: ProfileActivityCursor | null }>;
+  }
 >;
 
 export type V3ProfileCaseDirectoryParams = Readonly<{
@@ -1249,5 +1257,6 @@ export async function readProfileTarget(
       timelineLatestHref: activity?.cursor ? historyHref(null) : null,
     }) : assignOnly ? Object.freeze({ ...core.profile, timeline: [], timelineForbidden: true }) : core.profile,
     notes: Object.freeze({ subject, page }),
+    ...(history ? { activity: Object.freeze({ page: history, cursor: activity?.cursor ?? null }) } : {}),
   });
 }

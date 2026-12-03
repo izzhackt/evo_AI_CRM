@@ -179,14 +179,14 @@ SELECT pg_temp.a386_claim('curator-tr') AS a386_m2 \gset
 SELECT pg_temp.a386_assert((:'a386_m2'::JSONB) ->> 'status' = 'claimed'
   AND pg_temp.a386_release('curator-tr', (:'a386_m2'::JSONB) ->> 'claimToken') ->> 'released' = 'true',
   'the manual claim is not stopped by the auto pause');
-SELECT pg_temp.a386_claim('curator-tr', 600, repeat('d', 64), repeat('g', 64)) AS a386_a4 \gset
+SELECT pg_temp.a386_claim('curator-tr', 600, repeat('d', 64), repeat('9', 64)) AS a386_a4 \gset
 SELECT pg_temp.a386_assert(pg_temp.a386_release('curator-tr', (:'a386_a4'::JSONB) ->> 'claimToken',
-    jsonb_build_object('attemptHash', repeat('g', 64), 'ok', TRUE, 'retryAfterSeconds', 0)) ->> 'released' = 'true'
+    jsonb_build_object('attemptHash', repeat('9', 64), 'ok', TRUE, 'retryAfterSeconds', 0)) ->> 'released' = 'true'
   AND (pg_temp.a386_row('curator-tr')).auto_sync_failures = 0 AND (pg_temp.a386_row('curator-tr')).auto_sync_next_at IS NULL,
   'success resets the pause');
 SELECT pg_temp.a386_svc(format('SELECT platform.ai_agent_runtime_sync_states_v1(%L)', pg_temp.a386_id(1))) AS a386_states2 \gset
 SELECT pg_temp.a386_assert((SELECT (a ->> 'locked')::BOOLEAN FROM jsonb_array_elements((:'a386_states2'::JSONB) -> 'agents') a WHERE a ->> 'key' = 'director')
-  AND (SELECT a -> 'autoSync' ->> 'attemptHash' = repeat('g', 64) FROM jsonb_array_elements((:'a386_states2'::JSONB) -> 'agents') a WHERE a ->> 'key' = 'curator-tr'),
+  AND (SELECT a -> 'autoSync' ->> 'attemptHash' = repeat('9', 64) FROM jsonb_array_elements((:'a386_states2'::JSONB) -> 'agents') a WHERE a ->> 'key' = 'curator-tr'),
   'states show a held lock and the last attempt');
 
 -- ---------------------------------------------------------------------------

@@ -24,8 +24,6 @@ import {
 
 export {
   ADMISSIONS_PIPELINE_STAGES,
-  ADMISSIONS_PIPELINE_TAB_STAGES,
-  admissionsPipelineTabOf,
   type AdmissionsPipelineBoard,
   type AdmissionsPipelineBoardFilters,
   type AdmissionsPipelineRow,

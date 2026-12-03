@@ -6,7 +6,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { CaseClosure, CaseClosureReceipt } from "@/lib/platform-closure-contract";
 import type { CaseNextActionReceipt, StudentCaseQueueRow } from "@/lib/platform-student-case-queue-contract";
 import { caseDocumentsAwaitCurator } from "@/lib/v3/case-access-contract";
-import { admissionsPipelineStage, caseDocumentsWords, taskStatus } from "@/lib/v3/wording";
+import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
+import { caseDocumentsWords, taskStatus } from "@/lib/v3/wording";
 
 import { DueWord } from "../blocks/DueWord";
 import { Initials } from "../blocks/Initials";
@@ -113,7 +114,7 @@ export function StudentQuickView({
     if (active === null || active === document.body) headingRef.current?.focus();
   }, [answered, handoff]);
   // Неизвестный этап не показывается ключом базы (CLAUDE.md).
-  const stage = admissionsPipelineStage(row.pipelineStage);
+  const stage = stageLabel(row.pipelineStage);
   const awaiting = !answered && row.attentionFlags.includes("awaiting_ack");
   // Рабочего места документов у дела без куратора нет (113): причина — состояние дела, а не права
   // и не «чек-лист не собран»; вкладки «Документы» у такого дела тоже нет.
@@ -149,7 +150,7 @@ export function StudentQuickView({
       ) : null}
 
       <dl className="divide-y divide-border">
-        {stage ? <Fact term="Этап"><StageTrack kind="admissions" current={row.pipelineStage} closed={row.state === "closed"} /></Fact> : null}
+        {stage ? <Fact term="Этап"><StageTrack kind="admissions" current={row.pipelineStage} direction={admissionsPipelineDirectionOfCountry(row.targetCountry)} closed={row.state === "closed"} /></Fact> : null}
         <Fact term="Куратор">
           {/* Отказ возможен только по переданному делу, поэтому после него дело ждёт куратора — как в строке списка. */}
           {answered === "declined" ? <span className="font-medium text-danger">нужен куратор</span>

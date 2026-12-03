@@ -1,12 +1,14 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { aiConsentChip } from "@/lib/ai-agents/consent";
 import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
+import { cabinetWords } from "@/lib/v3/cabinet-wording";
 
 import type { CaseClosure } from "@/lib/platform-closure-contract";
 
 import { StageTrack } from "../blocks/StageTrack";
-import { Pill } from "../Pill";
+import { Pill, type PillTone } from "../Pill";
 import { ClosedLine } from "../closure/Closure";
 import type { NextStepAccess } from "../students/students-queue-view";
 import { AssignCaseCuratorForm } from "./AssignCaseCuratorForm";
@@ -40,6 +42,11 @@ export type CaseHeaderInput = Readonly<{
   closure?: CaseClosure | null;
   /** У заголовка стоит красная «Принять дело»: «ждёт принятия» она говорит сама, второй раз под ней это слово не нужно. */
   acceptShown?: boolean;
+  /**
+   * Значок «Кабинет» (03.12.2026): состояние кабинета студента словом на любой вкладке; ведёт к карточке «Кабинет студента»
+   * на «Обзоре». null — состояние не читается этим сотрудником (читают Admin и куратор этого дела), значка нет.
+   */
+  cabinet?: Readonly<{ word: string; tone: PillTone; href: string }> | null;
   /** «Новый вид»: шапка лежит внутри карточки сводки, поэтому своих линий сверху и снизу у ряда нет. */
   bare?: boolean;
 }>;
@@ -94,6 +101,13 @@ export function CaseHeader(input: CaseHeaderInput) {
           <Fact term="Состояние">
             {stateWords.join(" · ")}
             {awaiting ? <span className="block font-medium text-warn">ждёт принятия</span> : null}
+          </Fact>
+        ) : null}
+        {input.cabinet ? (
+          <Fact term={cabinetWords.headerTerm}>
+            <Link href={input.cabinet.href} className="inline-flex min-h-11 items-center" data-testid="v3-case-cabinet-badge">
+              <Pill tone={input.cabinet.tone}>{input.cabinet.word}</Pill>
+            </Link>
           </Fact>
         ) : null}
       </dl>

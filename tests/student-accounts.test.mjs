@@ -374,13 +374,7 @@ test("a lost completion answer is asked again; still no answer keeps the account
   assert.ok(!steps(silent.calls).includes("deleteUser"), "a possibly bound account is never removed");
 });
 
-test("the card shows the form, «open» or the reason in one place (review 07.11)", () => {
-  assert.equal(contract.caseCabinetView(null, "active"), null);
-  assert.equal(contract.caseCabinetView({ state: "bound", refusal: "case_has_cabinet" }, "active"), null);
-  assert.equal(contract.caseCabinetView({ state: "open", refusal: "case_has_cabinet" }, "active"), "open");
-  assert.equal(contract.caseCabinetView({ state: "none", refusal: null }, "closed"), null);
-  assert.equal(contract.caseCabinetView({ state: "none", refusal: "case_invite_exists" }, "active"), "case_invite_exists");
-  assert.equal(contract.caseCabinetView({ state: "none", refusal: null }, "pending"), "form");
+test("the case refusal is the database's word and nothing else (review 07.11; the card itself: tests/cabinet-card.test.mjs)", () => {
   assert.equal(contract.studentCaseRefusal("student_case_unsupported"), "case_unsupported");
   assert.equal(contract.studentCaseRefusal("other"), null);
 });
@@ -392,13 +386,12 @@ test("the case card (363, 374): the curator whom the database gave the cabinet s
     [fileURLToPath(new URL("./e2e/case-static-render.cjs", import.meta.url)), "--json"],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })).map((surface) => [surface.name, surface.html]));
   const form = surfaces.get("curator-cabinet");
-  assert.match(form, /data-testid="case-cabinet-account"/u, "the curator of the case sees «Создать кабинет»");
-  assert.match(form, />Доступ к порталу</u, "«⋯» offers «Доступ к порталу» next to «Завершить дело»");
+  assert.match(form, /data-testid="case-cabinet-account"/u, "the curator of the case sees «Открыть кабинет»");
+  assert.doesNotMatch(form, />Доступ к порталу</u, "«⋯» has no «Доступ к порталу»: the cabinet is the card «Кабинет студента»");
   const open = surfaces.get("curator-cabinet-open");
-  assert.match(open, /data-testid="case-cabinet-open"/u, "the curator of the case sees «Кабинет открыт» (374)");
+  assert.match(open, /data-testid="case-cabinet-reset"/u, "the curator of the case sees the new-password action of an open cabinet (374)");
   assert.match(open, /aidai\.chynarova/u, "… with the student's login");
   assert.match(open, />Сбросить пароль</u, "… and «Сбросить пароль»");
-  assert.match(open, />Доступ к порталу</u, "«⋯» offers «Доступ к порталу» for an open cabinet too");
   assert.doesNotMatch(open, /data-testid="case-cabinet-account"/u);
-  assert.doesNotMatch(surfaces.get("curator"), /case-cabinet-account/u, "without the database's answer there is no form");
+  assert.doesNotMatch(surfaces.get("curator"), /case-cabinet-account|v3-case-cabinet"/u, "without the database's answer there is no form and no card");
 });

@@ -28,6 +28,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agents-view.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "board-layout.ts", // #1053 (25.09.2026)
+    "cabinet-wording.ts", // «Кабинет студента»: слова карточки дела (03.12.2026), чистый словарь без Supabase
     "calendar-contract.ts",
     "calendar-source.ts",
     "case-access-contract.ts",

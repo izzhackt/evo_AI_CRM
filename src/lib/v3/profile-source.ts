@@ -7,8 +7,7 @@ import { caseSectionAccessForState, parseCaseSectionAccess, readCaseProfileSecti
 import { loadProfileSalesContext } from "./profile-route-load";
 import { loadStudentApplicationForCase, loadStudentApplicationForLead } from "./student-application-source";
 import { readCaseSaleConditions, readLeadSaleConditions } from "./lead-sale-conditions-source";
-import { readLeadCabinetCase, readStudentCaseCabinetOrigin, readStudentCaseClientEmail } from "./lead-cabinet-source";
-import { portalInviteEmailFor } from "./portal-invite-email";
+import { readLeadCabinetCase, readStudentCaseCabinetOrigin } from "./lead-cabinet-source";
 import { readLeadHandoffStrip } from "./sales-numbers-source";
 import { withWhatsAppTitles } from "./whatsapp-contact-source";
 import type { StudentApplication } from "@/lib/student-application-contract";
@@ -744,8 +743,8 @@ async function readCaseProfile(
   // Один и тот же набор чтений и в той и в другой ветке; отброшенный ответ при сбое ветки лида не оставляет необработанной ошибки.
   const fullCaseRead = loadFullCase(actor, view.studentCase);
   fullCaseRead.catch(() => {});
-  // Происхождение кабинета (только `pending`) и почта клиента для «Доступа к порталу» (только Admin) зависят
-  // от номера дела, а не от разделов дела: идут вместе с ними, а не тремя шагами после.
+  // Происхождение кабинета (только `pending`) зависит от номера дела, а не от разделов дела: идёт вместе с ними, а не
+  // шагами после. Карточка дела его больше не использует (03.12.2026), оно нужно карточке лида и уйдёт вместе с ней.
   const cabinetRead = view.studentCase.state === "pending" ? readStudentCaseCabinetOrigin(actor, canonicalCaseId) : null;
   cabinetRead?.catch(() => {});
   const links = earlyLinks !== null && requestedCaseId === canonicalCaseId
@@ -767,8 +766,6 @@ async function readCaseProfile(
   // «Данные продажи» дела прямого студента (290): отдельное чтение по праву на дело, параллельно с делом.
   // Не бросает: сбой - честная строка в группе, а не недоступная страница.
   const saleRead = readCaseSaleData(actor, canonicalCaseId);
-  const inviteEmailRead = portalInviteEmailFor(actor, () => readStudentCaseClientEmail(actor, canonicalCaseId));
-  inviteEmailRead.catch(() => {});
   const data = await fullCaseRead;
   if (link && data.handoff && data.handoff.leadId !== link.leadId) {
     throw new Error("V3 profile handoff lead does not match the canonical case link.");
@@ -783,10 +780,8 @@ async function readCaseProfile(
     person: data.studentCase.studentDisplayName,
     // Нет лида для чтения (дело прямого студента: его лид `converted`, а лидовые чтения
     // отдают только `open`). Контакты «Сведений» берёт `caseContacts` из полей анкеты;
-    // `email` остаётся null намеренно: неподтверждённое значение анкеты не включает «Доступ к порталу».
-    // Блоку нужна почта клиента: её отдельно несёт `portalInviteEmail`, блок виден только Admin.
+    // `email` остаётся null намеренно: неподтверждённое значение анкеты почтой клиента не считается.
     email: null,
-    portalInviteEmail: await inviteEmailRead,
     phone: null,
     student: true,
     stage: null,

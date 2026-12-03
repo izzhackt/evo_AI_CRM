@@ -20,7 +20,6 @@ export function DocumentsNextLayout({
   addRegion,
   empty,
   groups,
-  history,
   sorting = null,
 }: Readonly<{
   /** Разбор файлов из amoCRM: карточка над чек-листом. */
@@ -32,7 +31,6 @@ export function DocumentsNextLayout({
   addRegion: ReactNode;
   empty: ReactNode;
   groups: readonly DocumentsNextGroup[];
-  history: ReactNode;
 }>) {
   return (
     <section aria-labelledby="case-documents-title" className="grid min-w-0 grid-cols-1 gap-4" data-testid="v3-case-documents">
@@ -64,8 +62,7 @@ export function DocumentsNextLayout({
           <div className={CARD_BODY}>{group.rows}</div>
         </div>
       ))}
-      {/* История удалённых - прежнее раскрытие в рамке карточки: свои линии сверху и снизу, у неё они сняты. */}
-      {history ? <div className={`${CARD_FRAME_FLAT} px-5 [&_details]:border-y-0`}>{history}</div> : null}
+      {/* Убранные пункты (бывшая «История удалённых пунктов») - во вкладке «История» дела (решение владельца 03.12.2026). */}
     </section>
   );
 }

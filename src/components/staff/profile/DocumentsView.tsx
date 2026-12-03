@@ -8,7 +8,6 @@ import type {
   BaselineChecklistOption,
   DocumentGroup,
   DocumentUploadAccess,
-  RemovedDocumentGroup,
 } from "./document-types";
 import { ProfileDocumentsClient } from "./ProfileDocumentsClient";
 
@@ -41,16 +40,12 @@ export function documentsView(input: DocumentsViewInput): ReactElement {
   const activeGroups = input.groups.filter(
     (group): group is ActiveDocumentGroup => group.kind === "active",
   );
-  const historyGroups = input.groups.filter(
-    (group): group is RemovedDocumentGroup => group.kind === "removed",
-  );
   const counts = caseChecklistCounts(input.groups);
   const checklistEmpty = counts.total === 0;
 
   return (
     <ProfileDocumentsClient
       groups={activeGroups}
-      historyGroups={historyGroups}
       uploadAccess={input.uploadAccess}
       studentCaseId={input.studentCaseId}
       createRequestId={input.createRequestId}

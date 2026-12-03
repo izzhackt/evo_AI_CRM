@@ -43,7 +43,7 @@ test("«Документы»: карточка «Чек-лист» (прогре
   assert.doesNotMatch(html, /Документы по состоянию/u, "фильтра по состоянию нет: один список");
   assert.match(html, /data-testid="v3-document-add-toggle"/u);
   assert.equal(count(html, /data-testid="v3-document-item"/gu), 9, "девять пунктов чек-листа, как в «9 принято»");
-  assert.match(html, /data-testid="v3-removed-document-history"/u, "история удалённых пунктов есть");
+  assert.doesNotMatch(html, /data-testid="v3-removed-document-history"|История удалённых пунктов/u, "убранные пункты — в «Истории» дела, не здесь");
   assert.doesNotMatch(html, /data-testid="document-recognition"/u, "истории распознавания на вкладке нет");
   // Пустое и закрытое остаются словами на виду.
   assert.match(text(next("docs-empty")), /Чек-лист пока пуст\./u);

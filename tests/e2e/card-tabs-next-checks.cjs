@@ -52,20 +52,6 @@ function measure() {
       const box = element.getBoundingClientRect();
       return { width: Math.round(box.width), lines: Math.round(box.height / parseFloat(getComputedStyle(element).lineHeight)) };
     })(),
-    // Карточки-раскрытия «Документов» и фильтр в «Чек-листе»: лишних линий и перекоса отступов нет.
-    docsFrame: (() => {
-      const rule = main.querySelector("[data-testid=v3-documents-checklist] nav ul");
-      const gaps = ["v3-removed-document-history"].map((id) => {
-        const inner = main.querySelector("[data-testid=" + id + "]");
-        const card = inner?.parentElement;
-        const control = inner?.querySelector("button, summary");
-        if (!card || !control) return null;
-        const outer = card.getBoundingClientRect();
-        const box = control.getBoundingClientRect();
-        return { id, above: Math.round(box.top - outer.top), below: Math.round(outer.bottom - box.bottom) };
-      }).filter(Boolean);
-      return { filterRule: rule ? getComputedStyle(rule).borderBottomWidth : null, gaps };
-    })(),
     gateFields: [...main.querySelectorAll("[data-testid=v3-lead-gate] input:not([type=hidden]), [data-testid=v3-lead-gate] textarea, [data-testid=v3-lead-gate] select")]
       .filter(visible).map((element) => Math.round(element.getBoundingClientRect().width)),
     exportTitle: (() => {
@@ -97,7 +83,7 @@ function expectations(name, m, key) {
     // Формат загрузки - за «?» рядом с названием карточки; он нужен, только пока есть что загружать (фильтр «На проверке» таких строк не показывает).
     add("upload format is behind the help tip, not on the screen", !/Загрузка: PDF/u.test(m.text) && (["docs-preview", "docs-empty"].includes(name) || m.helpTips >= 1), { helpTips: m.helpTips });
     if (name !== "docs-empty") add("progress is on the checklist card and there is no state filter", m.docs.progress === 1 && m.docs.filter === 0, m.docs);
-    if (name === "docs-all") add("removed-items history is a card-styled disclosure", m.docs.history === 1, m.docs);
+    if (name === "docs-all") add("removed items are not on «Документы» (they live in the case «История»)", m.docs.history === 0, m.docs);
     if (name === "docs-preview") add("preview role says documents are read-only", /только для просмотра/u.test(m.text), null);
   }
   if (name.startsWith("money-")) {
@@ -131,9 +117,6 @@ function expectations(name, m, key) {
     add("heading levels never jump (panels are sibling cards)", jumps.length === 0, m.headings);
   }
   if (name === "money-cross") add("stop reason is not squeezed (at most three lines)", m.stopReason !== null && m.stopReason.lines <= 3, m.stopReason);
-  if (name === "docs-all") {
-    add("the removed-history card pads its label evenly", m.docsFrame.gaps.length === 1 && m.docsFrame.gaps.every((gap) => Math.abs(gap.above - gap.below) <= 2), m.docsFrame.gaps);
-  }
   if (name === "anketa-full") add("export card title has the card-title size of its neighbours", m.exportTitle !== null && m.exportTitle.own === m.exportTitle.other, m.exportTitle);
   if (name === "lead-money-gate") add("manual-confirmation card on the money tab", /Подтверждение вручную/u.test(m.text), null);
   if (name === "lead-money-gate") add("gate form fields stay at the legacy width cap (768 px)", m.gateFields.length >= 3 && Math.max(...m.gateFields) <= 768, m.gateFields);

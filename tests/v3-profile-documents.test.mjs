@@ -58,7 +58,6 @@ test("V3 profile documents use the canonical private Storage routes", () => {
   assert.match(wrapper, /return documentsView\(\{/u);
   assert.match(view, /<ProfileDocumentsClient/u);
   assert.match(view, /groups=\{activeGroups\}/u);
-  assert.match(view, /historyGroups=\{historyGroups\}/u);
   assert.match(view, /uploadAccess=\{input\.uploadAccess\}/u);
   assert.match(view, /studentCaseId=\{input\.studentCaseId\}/u);
   assert.match(view, /createRequestId=\{input\.createRequestId\}/u);
@@ -275,14 +274,9 @@ test("V3 profile links documents to canonical applications or visa cases", () =>
   }
 });
 
-test("V3 profile renders removed checklist history as a separate read-only projection", () => {
-  const client = source("src/components/staff/profile/ProfileDocumentsClient.tsx");
+test("V3 profile keeps removed checklist items as a separate read-only projection; the «Документы» tab no longer draws them", () => {
   const profileSource = source("src/lib/v3/profile-source.ts");
   const types = source("src/components/staff/profile/document-types.ts");
-  const historyComponent = client.slice(
-    client.indexOf("function RemovedDocumentHistory"),
-    client.indexOf("function ApplyBaselineChecklist"),
-  );
   const historyItemType = types.slice(
     types.indexOf("export type RemovedDocumentItem"),
     types.indexOf("export type RemovedDocumentGroup"),
@@ -294,18 +288,10 @@ test("V3 profile renders removed checklist history as a separate read-only proje
   assert.match(types, /export type RemovedDocumentItem/u);
   assert.match(types, /export type RemovedDocumentVersion/u);
   assert.doesNotMatch(historyItemType, /uploadRequestId|metadataRequestId|removalRequestId/u);
-
-  assert.match(historyComponent, /История удалённых пунктов/u);
-  assert.match(historyComponent, /item\.removedAt/u);
-  assert.match(historyComponent, /item\.removalReason/u);
-  assert.match(historyComponent, /item\.versions\.map/u);
-  assert.match(historyComponent, /version\.downloadReady \? \(/u);
-  assert.match(historyComponent, /document-versions\/\$\{version\.id\}\/download/u);
-  assert.doesNotMatch(
-    historyComponent,
-    /createPlatformCustomDocumentSlotAction|changePlatformDocumentSlotMetadataAction|removePlatformDocumentSlotAction|request_id|<form/u,
-  );
+  // Решение владельца 03.12.2026: убранные пункты — строки «Истории» дела; что «Документы» их не рисуют, а «История» рисует
+  // с причиной и файлами, проверяет отрисовка (tests/ui-next-card-tabs.test.mjs).
 });
+
 
 test("V3 profile offers staff a one-time baseline checklist seed above the custom-item form", () => {
   const wrapper = source("src/components/staff/profile/Documents.tsx");
@@ -526,7 +512,6 @@ test("V3 documents client shows an honest retry for a failed read and a quiet li
   const { ProfileDocumentsClient } = documentsClient(router);
   const base = {
     groups: [],
-    historyGroups: [],
     uploadAccess: "allowed",
     studentCaseId: CASE_ID,
     createRequestId: "33333333-3333-4333-8333-333333333333",

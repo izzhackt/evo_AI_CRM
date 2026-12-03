@@ -88,7 +88,7 @@ mount(h(CaseMoneySection, { nextUi: true, panels, contractCaseId: "case-1" },
 const { ProfileDocumentsClient } = require("@/components/staff/profile/ProfileDocumentsClient");
 const { ProgressBar } = require("@/components/staff/blocks/ProgressBar");
 const groups = window.__DOCS;
-mount(h(ProfileDocumentsClient, { nextUi: true, groups: groups.filter((g) => g.kind === "active"), historyGroups: groups.filter((g) => g.kind === "removed"),
+mount(h(ProfileDocumentsClient, { nextUi: true, groups: groups.filter((g) => g.kind === "active"),
   uploadAccess: "allowed", studentCaseId: "case-1", createRequestId: "33333333-3333-4333-8333-333333333333", today: "2026-09-23",
   progress: h(ProgressBar, { done: 2, total: 9, word: "принято" }) }));
 `,
@@ -217,18 +217,14 @@ async function runClient({ browser, report, css, outDir, fx, join, pathToFileURL
       const cards = await page.evaluate(() => ({
         checklist: document.querySelectorAll("[data-testid=v3-documents-checklist]").length, groups: document.querySelectorAll("[data-testid=v3-documents-group]").length,
         addHidden: document.getElementById("case-documents-add")?.hidden, history: document.querySelectorAll("[data-testid=v3-removed-document-history]").length,
-        historyInCard: Boolean(document.querySelector("[data-slot], .rounded-card [data-testid=v3-removed-document-history]")),
       }));
-      report(`${label}: checklist card, two group cards, the add forms closed`, cards.checklist === 1 && cards.groups === 2 && cards.addHidden === true && cards.history === 1, cards);
+      report(`${label}: checklist card, two group cards, the add forms closed, no removed-items block`, cards.checklist === 1 && cards.groups === 2 && cards.addHidden === true && cards.history === 0, cards);
       await page.getByTestId("v3-document-add-toggle").click();
       const added = await page.evaluate(() => ({ hidden: document.getElementById("case-documents-add").hidden, expanded: document.querySelector("[data-testid=v3-document-add-toggle]").getAttribute("aria-expanded") }));
       report(`${label}: «Документ» opens the add forms`, added.hidden === false && added.expanded === "true", added);
       await page.getByRole("button", { name: "Пояснение: Чек-лист" }).click();
       report(`${label}: upload formats are behind the «?»`, /PDF, JPEG, PNG/u.test(await page.locator("[role=dialog]").last().textContent()), null);
       await page.keyboard.press("Escape");
-      await page.getByTestId("v3-removed-document-history").locator("summary").click();
-      const history = await page.evaluate(() => { const details = document.querySelector("[data-testid=v3-removed-document-history]"); return { open: details.open, border: getComputedStyle(details).borderTopWidth, versions: details.querySelectorAll("[data-testid=v3-removed-document-version]").length }; });
-      report(`${label}: the removed-items disclosure opens inside its card (no rule of its own)`, history.open && history.border === "0px" && history.versions === 1, history);
       await page.screenshot({ path: join(outDir, `tab-next-documents-client-${key}.png`), fullPage: true });
       report(`${label}: no page overflow, no browser errors`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0 && errors.length === 0, errors);
       await context.close();

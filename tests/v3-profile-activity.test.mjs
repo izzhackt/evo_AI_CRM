@@ -5,7 +5,7 @@ import { journalEvent } from "../src/lib/v3/wording.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const migration = read("supabase/migrations/132_platform_case_activity_timeline.sql");
-const source = read("src/lib/v3/profile-activity-source.ts");
+const source = read("src/lib/v3/profile-activity-parse.ts");
 const page = read("src/app/(staff)/profile/page.tsx");
 
 // Source contracts supplement, never replace, actual DB/Auth/browser acceptance.
@@ -33,13 +33,18 @@ test("activity pages one ordered stream and suppresses duplicate recorded-messag
   assert.match(migration, /finance\.read\.summary/u);
 });
 
-test("safe history never serializes audit bodies or document author/time", () => {
-  assert.doesNotMatch(source, /before_state|after_state|body_text|actor_profile_id|author_display_name/u);
-  assert.match(migration, /CASE WHEN kind = 'documents' THEN NULL ELSE created_at END/u);
-  assert.match(source, /seen\.has\(id\)/u);
-  assert.match(source, /data\.organization_id !== actor\.organizationId/u);
-  assert.match(source, /data\.student_case_id !== studentCaseId/u);
-  assert.match(source, /case: studentCaseId, task: targetId/u);
+test("the history page refuses a duplicate event or another case's answer, and links a task to its own row", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const org = "132e0000-0000-4000-8000-000000000001";
+  const caseId = "132e0000-0000-4000-8000-000000004001";
+  const task = { id: "132e0000-0000-4000-8000-000000009801", action: "task.create", target_kind: "task",
+    target_id: "132e0000-0000-4000-8000-000000007001", occurred_at: "2026-10-01T10:00:00+00:00", changed_fields: [] };
+  const page = (events, extra = {}) => ({ organization_id: org, student_case_id: caseId, events, next_cursor: null, ...extra });
+  const [row] = parseProfileActivityPage(page([task]), org, caseId).events;
+  assert.equal(row.href, `/calendar?case=${caseId}&task=${task.target_id}`);
+  assert.throws(() => parseProfileActivityPage(page([task, task]), org, caseId), /История дела сейчас недоступна/u, "повтор события");
+  assert.throws(() => parseProfileActivityPage(page([task], { student_case_id: task.target_id }), org, caseId), /История дела сейчас недоступна/u, "чужое дело");
+  assert.throws(() => parseProfileActivityPage(page([task], { organization_id: caseId }), org, caseId), /История дела сейчас недоступна/u, "чужая организация");
 });
 
 test("history cursor is explicit and never escalates Sales into full-case reads", () => {
@@ -152,4 +157,92 @@ test("376: the knowledge-base export keeps its text — the same migration strip
   const redefining = readdirSync(migrationsDirectory).filter((name) => name.endsWith(".sql")
     && /CREATE (?:OR REPLACE )?FUNCTION platform_private\.kb_canonical_snapshots\b/iu.test(readFileSync(new URL(name, migrationsDirectory), "utf8")));
   assert.deepEqual(redefining, ["203_platform_knowledge_canonical_exports.sql"]);
+});
+
+// «История» называет автора и документ (миграция 388, 03.12.2026). Разбор настоящего ответа той же формы, что отдаёт
+// база (набор supabase/tests/platform_case_history_author_documents.sql проверяет сам ответ на настоящей цепочке).
+const ORG = "388e0000-0000-4000-8000-000000000001";
+const CASE = "388e0000-0000-4000-8000-000000004001";
+const id = (n) => `388e0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const docEvent = (n, action, extra = {}) => ({ id: id(9800 + n), action, target_kind: "documents", target_id: id(821), occurred_at: null, changed_fields: [], ...extra });
+const answer = (events) => ({ organization_id: ORG, student_case_id: CASE, events, next_cursor: null });
+
+test("388: a document event of the documents reader carries time, title, decision and author, and the row says them", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const { journalEventText, caseEventAuthorWord } = await import("../src/lib/v3/wording.ts");
+  const page = parseProfileActivityPage(answer([
+    docEvent(5, "document.version.review", {
+      author: { kind: "staff", name: "Айжан Т." },
+      document_detail: { at: "2026-10-03T10:00:00+00:00", title: "Загранпаспорт", decision: "approved" },
+    }),
+    docEvent(4, "document.validation.attest", {
+      author: { kind: "system", name: null },
+      document_detail: { at: "2026-10-03T09:00:00+00:00", title: "Загранпаспорт", decision: null },
+    }),
+    docEvent(6, "document.version.review", {
+      author: { kind: "student", name: null },
+      document_detail: { at: "2026-10-04T10:00:00+00:00", title: "Аттестат", decision: "correction_required" },
+    }),
+    { id: id(9802), action: "case.curator.set", target_kind: "overview", target_id: CASE, occurred_at: "2026-10-01T10:00:00+00:00",
+      changed_fields: [], author: { kind: "staff", name: "Админ EVO" } },
+    { id: id(9808), action: "case.lifecycle.change", target_kind: "overview", target_id: CASE, occurred_at: "2026-10-06T10:00:00+00:00",
+      changed_fields: [], author: null },
+  ]), ORG, CASE);
+  const [review, attest, student, curator, unknown] = page.events;
+  assert.deepEqual(review.documentDetail, { at: "2026-10-03T10:00:00+00:00", title: "Загранпаспорт", decision: "approved" });
+  assert.equal(journalEventText(review.transition, review.directionChange, review.paymentDetail, review.documentDetail), "Загранпаспорт — принят");
+  assert.equal(caseEventAuthorWord(review.author), "Айжан Т.");
+  assert.equal(journalEventText(attest.transition, undefined, undefined, attest.documentDetail), "Загранпаспорт — заверен");
+  assert.equal(caseEventAuthorWord(attest.author), "Система");
+  assert.equal(journalEventText(student.transition, undefined, undefined, student.documentDetail), "Аттестат — нужно исправить");
+  assert.equal(caseEventAuthorWord(student.author), "Студент");
+  assert.equal(caseEventAuthorWord(curator.author), "Админ EVO");
+  assert.equal(unknown.author, null, "автор неизвестен — null, не догадка");
+  assert.equal(caseEventAuthorWord(unknown.author), null);
+  // occurred_at события документа — null, как с 132: время у него в documentDetail (прежнему приложению не мешает).
+  assert.equal(review.occurredAt, null);
+});
+
+test("388: the reader without the documents right gets the document event as before — no time, no author, no title", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const { journalEventText, caseEventAuthorWord } = await import("../src/lib/v3/wording.ts");
+  const [event] = parseProfileActivityPage(answer([docEvent(5, "document.version.review")]), ORG, CASE).events;
+  assert.equal(event.occurredAt, null);
+  assert.equal(event.at, null);
+  assert.equal("author" in event, false);
+  assert.equal("documentDetail" in event, false);
+  assert.equal(caseEventAuthorWord(event.author), null);
+  assert.equal(journalEventText(event.transition, undefined, undefined, event.documentDetail), "Версия документа проверена");
+});
+
+test("388: a document line without a title keeps the action's words; a staff name that fails the text check is not shown", async () => {
+  const { parseCaseDocumentDetail, parseCaseEventAuthor } = await import("../src/lib/platform-case-history-detail.ts");
+  const { journalEventText } = await import("../src/lib/v3/wording.ts");
+  const untitled = parseCaseDocumentDetail({ at: "2026-10-05T10:00:00+00:00", title: null, decision: "unexpected" });
+  assert.deepEqual(untitled, { at: "2026-10-05T10:00:00+00:00", title: null, decision: null });
+  assert.equal(journalEventText("document.version.review", undefined, undefined, untitled), "Версия документа проверена");
+  assert.deepEqual(parseCaseEventAuthor({ kind: "staff", name: "Bad\nname" }), { kind: "staff", name: null });
+  assert.equal(parseCaseEventAuthor({ kind: "robot" }), null);
+  assert.equal(parseCaseDocumentDetail({ at: "yesterday", title: "Паспорт" }), null);
+});
+
+test("388: a response that breaks the contract refuses the page instead of guessing", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const detail = { at: "2026-10-03T10:00:00+00:00", title: "Загранпаспорт", decision: "approved" };
+  const bad = [
+    // document_detail у события не документа
+    { id: id(9802), action: "case.curator.set", target_kind: "overview", target_id: CASE, occurred_at: "2026-10-01T10:00:00+00:00", changed_fields: [], author: null, document_detail: detail },
+    // document_detail без автора
+    docEvent(5, "document.version.review", { document_detail: detail }),
+    // момент документа не читается
+    docEvent(5, "document.version.review", { author: null, document_detail: { ...detail, at: "03.10.2026" } }),
+    // автор — не объект
+    docEvent(5, "document.version.review", { author: "Айжан" }),
+    // время документа в occurred_at (прежний контракт 132 остаётся)
+    docEvent(5, "document.version.review", { occurred_at: "2026-10-03T10:00:00+00:00" }),
+  ];
+  for (const event of bad) {
+    assert.throws(() => parseProfileActivityPage(answer([event]), ORG, CASE), /История дела сейчас недоступна/u, JSON.stringify(event));
+  }
+  assert.throws(() => parseProfileActivityPage({ ...answer([]), organization_id: id(2) }, ORG, CASE), /История дела сейчас недоступна/u, "чужая организация");
 });

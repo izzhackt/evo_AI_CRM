@@ -652,15 +652,15 @@
         "csca": "/portal/csca"
       },
       "videos": {
-        "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ru",
-        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ru"
+        "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ru&from=portal",
+        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ru&from=portal"
       },
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "299e0fa05a101e95046fa87fab9dd56f84132e025259c158b48c9154b2a677ca"
+      "sha256": "367951323f2bb7c7ca3862c57fcc4d9acb3ffd7e72f6642754850ba2a0c21652"
     },
     {
       "choice": "CN",
@@ -670,15 +670,15 @@
         "csca": "/portal/csca"
       },
       "videos": {
-        "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ky",
-        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ky"
+        "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ky&from=portal",
+        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ky&from=portal"
       },
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "fa6952319319aa6e9196e6b61271709db62cf492da83c4b52fc923e6b7d9ee3f"
+      "sha256": "37897ff9f10d8cd15e91369faa30a0c1895255beae2fec92ffed86bca9bc62fa"
     },
     {
       "choice": "CN",

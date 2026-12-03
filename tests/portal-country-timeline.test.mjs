@@ -392,7 +392,7 @@ test("a video link shows only when its key is published, through the one href bu
   assert.deepEqual(items({}).find((item) => item.id === "cn-7-04").links.map((link) => link.id), ["insurance"]);
   // Опубликован один ключ: видна только его ссылка. Веб - внутренний адрес той же вкладки.
   assert.deepEqual(videoLinks({ locale: "ky", videos: timelineVideoHrefs(["cn-insurance-buy"], "ky") }), [
-    ["cn-7-04", { id: "insurance-video", label: "Видео: камсыздандырууну кантип төлөө керек", href: "/videos/cn-insurance-buy?lang=ky", external: false }],
+    ["cn-7-04", { id: "insurance-video", label: "Видео: камсыздандырууну кантип төлөө керек", href: "/videos/cn-insurance-buy?lang=ky&from=portal", external: false }],
   ]);
   // Приложение: адрес сайта, внешний (браузер).
   assert.deepEqual(videoLinks({ videos: timelineVideoHrefs(["cn-insurance-buy", "cn-insurance-treatment"], "ru", "https://portal.example.test/") }), [
@@ -403,10 +403,10 @@ test("a video link shows only when its key is published, through the one href bu
   assert.deepEqual(videoLinks({ videos: Object.create({ "cn-insurance-buy": "/x" }) }), []);
   // Построитель: ключ не по шаблону и не http(s)-origin - null; язык только ru|ky.
   assert.equal(timelineVideoHref("Bad_Key", "ru"), null);
-  assert.equal(timelineVideoHref("cn-insurance-buy", "en"), "/videos/cn-insurance-buy?lang=ru");
+  assert.equal(timelineVideoHref("cn-insurance-buy", "en"), "/videos/cn-insurance-buy?lang=ru&from=portal");
   assert.equal(timelineVideoHref("cn-insurance-buy", "ru", "javascript:alert(1)"), null);
   assert.equal(timelineVideoHref("cn-insurance-buy", "ru", "https://portal.example.test/path"), null);
-  assert.deepEqual(timelineVideoHrefs(["ok-key", "Bad"], "ru"), { "ok-key": "/videos/ok-key?lang=ru" });
+  assert.deepEqual(timelineVideoHrefs(["ok-key", "Bad"], "ru"), { "ok-key": "/videos/ok-key?lang=ru&from=portal" });
 });
 
 test("only well-formed, unique published rows give a video link key", () => {

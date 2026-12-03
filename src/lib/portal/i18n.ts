@@ -3572,6 +3572,9 @@ const videoRu = {
   missingHint: "Загляните сюда чуть позже.",
   unavailableTitle: "Видео сейчас не открывается",
   unavailableHint: "Обновите страницу чуть позже.",
+  backToPath: "К моему пути",
+  play: "Смотреть видео",
+  stepOf: "Шаг {step} из {total}",
 } as const;
 
 type VideoKey = keyof typeof videoRu;
@@ -3583,6 +3586,9 @@ const videoKy: Readonly<Record<VideoKey, string>> = {
   missingHint: "Бул жерге бир аздан кийин кайрылыңыз.",
   unavailableTitle: "Видео азыр ачылбай жатат",
   unavailableHint: "Баракты бир аздан кийин жаңыртыңыз.",
+  backToPath: "Менин жолума",
+  play: "Видеону көрүү",
+  stepOf: "{total} кадамдын {step}-кадамы",
 };
 
 export const PORTAL_DICTIONARIES = {

@@ -87,6 +87,15 @@ public = false
 file_size_limit = "50MiB"
 allowed_mime_types = ["application/octet-stream", "application/pdf", "image/gif", "image/jpeg", "image/png", "image/webp", "audio/mpeg", "audio/ogg", "audio/wav", "video/mp4"]
 
+# Migration 390: public instructional videos of the student timeline (no
+# personal data, owner decision 03.12.2026). Only the CRM server writes here
+# (RESTRICTIVE policy portal_videos_server_only); limit and type follow
+# src/lib/timeline-video-limits.ts.
+[storage.buckets.portal-videos]
+public = true
+file_size_limit = "50MiB"
+allowed_mime_types = ["video/mp4"]
+
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"

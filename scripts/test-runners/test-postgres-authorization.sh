@@ -6645,6 +6645,35 @@ SQL
       exit 1
     fi
   fi
+  # «Видео в шагах пути» (migration 390, 03.12.2026). Matched by name, not number. Right after it a second apply refuses
+  # (a390_already_applied), then the suite, insisting on its marker. The suite proves: the public bucket portal-videos (50 MiB,
+  # video/mp4) is closed to browser writes; only the system administrator lists, records and retires (42501 for the rest);
+  # a file is published only when its object is in the bucket with the same size and type; replay by request_id, conflict,
+  # replacement naming the previous object, «keep», the immutable key, retire; the published read for service_role and own
+  # staff, refused to anon and another organization; one journal row per real change.
+  if [[ "$(basename "$migration")" == *_platform_timeline_videos.sql ]]; then
+    t390_again_log="$(mktemp -t evo-t390-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t390_again_log" 2>&1; then
+      echo "migration 390 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a390_already_applied" "$t390_again_log"; then
+      echo "a second apply of migration 390 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t390_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t390_again_log"
+    timeline_videos_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_timeline_videos.sql </dev/null)"
+    printf '%s\n' "$timeline_videos_log"
+    if ! grep -q 'A390_TIMELINE_VIDEOS_SUITE_PASSED' <<<"$timeline_videos_log"; then
+      echo "platform_timeline_videos.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

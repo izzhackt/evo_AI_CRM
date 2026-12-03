@@ -91,6 +91,10 @@ export const PLATFORM_AUDIT_MAX_EXPORT_WINDOW_MS = 31 * 24 * 60 * 60 * 1_000;
 // Migration 385 («Тестовый лид», docs/PLAN_CHANGES.md «2026-11-28 · ИИ-агенты: мозг компании, досье и предохранители») adds the
 // action `lead.testflag.change` (resource type `lead`) by the same rename-and-union wrapper (`..._pre_leads_is_test`); the row names only
 // the before/after flag. It takes the default branch of `expectedChangedFieldCodes`, as `lead.lifecycle.change` does.
+// Migration 390 («Видео в шагах пути») adds the action `timeline.video.change` (written by `platform.record_timeline_video_v1`
+// and `retire_timeline_video_v1`: one row per publish, replace or retire of a timeline video) and the resource type
+// `timeline_video` by the same rename-and-union wrappers (`..._pre_timeline_videos`). The rows keep the key, the state and the
+// source kind, never a title. It takes the `["record_status"]` default of `expectedChangedFieldCodes`.
 // Migration 320 («Согласие студента на ИИ-помощников», docs/PLAN_CHANGES.md «2026-10-25 · Согласие студента на
 // ИИ-помощников, база данных (миграция 320)») adds two actions, `ai.consent.grant` and `ai.consent.decline`
 // (written by `platform.portal_ai_consent_set_v1`: one row per change of the decision), and the resource type
@@ -390,6 +394,7 @@ export const PLATFORM_AUDIT_ACTIONS = [
   "telephony.recording.listen",
   "telephony.result.set",
   "telephony.settings.change",
+  "timeline.video.change",
   "visa.create",
   "visa.status.change",
   "whatsapp.connect.code",
@@ -484,6 +489,7 @@ export const PLATFORM_AUDIT_RESOURCE_TYPES = [
   "telephony_call",
   "telephony_dial_request",
   "telephony_settings",
+  "timeline_video",
   "university_application",
   "visa_case",
   "waha_history_reconciliation_run",

@@ -1087,6 +1087,8 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "ai.consent.decline": "Студент не разрешил ИИ-помощников",
   // Принятие Политики конфиденциальности (миграция 356). В записи только версия и источник.
   "privacy.policy.accept": "Студент принял политику конфиденциальности",
+  // Видео в шагах пути (миграция 390). В записи только ключ, состояние и вид источника.
+  "timeline.video.change": "Видео в пути студента изменено",
 } satisfies Readonly<Record<PlatformAuditAction, string>>;
 
 const JOURNAL_OBJECT_WORD: Readonly<Record<string, string>> = {
@@ -1188,6 +1190,8 @@ const JOURNAL_OBJECT_WORD: Readonly<Record<string, string>> = {
   // Принятие Политики конфиденциальности (миграция 356).
   student_payment_receipt: "Чек студента",
   student_privacy_consent: "Принятие политики конфиденциальности",
+  // Видео в шагах пути (миграция 390).
+  timeline_video: "Видео в пути студента",
 } satisfies Readonly<Record<PlatformAuditResourceType, string>>;
 
 /**

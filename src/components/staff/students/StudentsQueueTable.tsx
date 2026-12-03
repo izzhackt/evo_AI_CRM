@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Icon } from "@/components/icons";
 import type { StudentCaseQueueRow, StudentCaseQueueSort } from "@/lib/platform-student-case-queue-contract";
 import { stagePhase } from "@/lib/v3/stages";
-import { admissionsPipelineStage, caseCountry, caseDegree } from "@/lib/v3/wording";
+import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
+import { caseCountry, caseDegree } from "@/lib/v3/wording";
 
 import { DueWord } from "../blocks/DueWord";
 import { PHONE_HIDDEN, RowSelect } from "../queue/Bulk";
@@ -213,8 +214,9 @@ export function StudentsQueueRow({
   // Куратор остаётся «Имя Ф.»: круг инициалов в узкой колонке обрезал бы имя
   // (снимок 1280), а в «Быстром просмотре» он стоит рядом с полным именем.
   const meta = studentsRowMeta(row);
-  // Неизвестный этап не показывается ключом базы (CLAUDE.md): слова нет — ячейка пустая.
-  const stage = admissionsPipelineStage(row.pipelineStage);
+  // Неизвестный этап не показывается ключом базы (CLAUDE.md): слова нет — ячейка пустая. Слово — с доски направления дела.
+  const direction = admissionsPipelineDirectionOfCountry(row.targetCountry);
+  const stage = stageLabel(row.pipelineStage, direction);
   // Шаг ведётся только у дела в работе: у закрытого или вернувшегося в ожидание
   // «Шаг просрочен» был бы ложной тревогой (сохранённый шаг там не правится).
   const signals = studentsRowSignals(row, { curatorWords: !curatorColumn, overdueStep: sort === "updated" && row.state === "active" });
@@ -266,7 +268,7 @@ export function StudentsQueueRow({
       </td>
       <DueCell row={row} now={now} today={today} sort={sort} hidden={bare} inBand={dueInBand} />
       <td role="cell" className={`${CELL} t-body-compact text-fg sr-only @min-[60rem]/students:not-sr-only @min-[60rem]/students:[grid-area:stage]`}>
-        <StageChip label={stage} phase={stagePhase("admissions", row.pipelineStage)} />
+        <StageChip label={stage} phase={stagePhase("admissions", row.pipelineStage, direction)} />
       </td>
       {curatorColumn ? <CuratorCell row={row} /> : null}
       <SignalsCell signals={signals} hidden={bare} />

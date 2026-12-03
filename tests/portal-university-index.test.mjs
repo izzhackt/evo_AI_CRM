@@ -528,7 +528,7 @@ function textFiles(directory) {
 // ни в коде, ни в словарях кабинета и приложения.
 test("the phrase «Стоимость уточняет куратор» exists nowhere in src and the dictionaries", () => {
   const phrase = ["Стоимость", "уточняет", "куратор"].join(" ");
-  const files = [...textFiles("src/"), ...textFiles("ios/EVOAdmissions/")];
+  const files = textFiles("src/");
   assert.ok(files.length > 100);
   for (const path of files) assert.equal(read(path).includes(phrase), false, path);
   for (const namespace of Object.values(PORTAL_DICTIONARIES)) {

@@ -910,6 +910,7 @@ const caseChatLibs = {
   "@/lib/platform-case-chat-contract": await import("../src/lib/platform-case-chat-contract.ts"),
   "@/lib/v3/stages": await import("../src/lib/v3/stages.ts"),
   "@/lib/v3/wording": await import("../src/lib/v3/wording.ts"),
+  "@/lib/admissions-pipeline-steps": await import("../src/lib/admissions-pipeline-steps.ts"),
   "@/lib/platform-organization-time": await import("../src/lib/platform-organization-time.ts"),
   "./case-chat-queue": await import("../src/components/staff/case-chat/case-chat-queue.ts"),
 };

@@ -7,8 +7,8 @@ import {
   ADMISSIONS_DIRECT_MAX_PAYMENTS,
   bishkekToday,
 } from "@/lib/admissions-direct-student-contract";
-import { ADMISSIONS_PIPELINE_TAB_STAGES } from "@/lib/platform-admissions-pipeline-contract";
-import { admissionsPipelineStage, admissionsPipelineTab } from "@/lib/v3/wording";
+import { ADMISSIONS_PIPELINE_TABS, admissionsPipelineDirectionOfCountry, pipelineTabSteps } from "@/lib/admissions-pipeline-steps";
+import { admissionsPipelineTab } from "@/lib/v3/wording";
 
 import { FIELD_CLS, Field, TEXT_ACTION, WIDE, type AddStudentForm } from "./AddStudentFields";
 
@@ -27,14 +27,16 @@ export function MoneyFields({ form, costPrefilled, onCost, paymentErrors, onPaym
   onRemovePayment: (index: number) => void;
 }>) {
   const { draft, ids, set, field, error, errorText } = form;
+  // Шаги доски направления выбранной страны (без страны — общий файл, девять шагов).
+  const direction = admissionsPipelineDirectionOfCountry(draft.country);
   return <>
     <Field label="Этап на доске" htmlFor={ids.stage} className={WIDE}>
       <select {...field("stage")} name="stage" className={FIELD_CLS}
         value={draft.stage} onChange={(e) => set("stage", e.target.value)}>
-        {(["admission", "visa"] as const).map((tab) => (
+        {ADMISSIONS_PIPELINE_TABS.map((tab) => (
           <optgroup key={tab} label={admissionsPipelineTab(tab)}>
-            {ADMISSIONS_PIPELINE_TAB_STAGES[tab].map((stage) => (
-              <option key={stage} value={stage}>{admissionsPipelineStage(stage) ?? stage}</option>
+            {pipelineTabSteps(direction, tab).map((step) => (
+              <option key={step.key} value={step.key}>{step.label}</option>
             ))}
           </optgroup>
         ))}

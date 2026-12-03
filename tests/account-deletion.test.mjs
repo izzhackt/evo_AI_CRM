@@ -408,18 +408,10 @@ test("wiring: settings section, applicant screens and service-role use stay wher
   const processor = source("src/lib/server/account-deletion-processor.ts");
   assert.match(processor, /^import "server-only";/u);
   assert.doesNotMatch(processor, /service\.schema|service\.rpc|service\.from\(|service\.storage/u);
-  // The owner's text, the same on the site and in the iPhone catalog.
+  // The owner's text, the same on the site.
   const i18n = source("src/lib/portal/i18n.ts");
   assert.match(i18n, /description: "Мы удалим аккаунт и связанные с ним данные в течение 30 дней\.",/u);
   assert.match(i18n, /keptNote: "Записи о договоре и оплатах хранятся обезличенно столько, сколько требует закон\.",/u);
-  const catalog = JSON.parse(source("ios/EVOAdmissions/Resources/Localizable.xcstrings")).strings;
-  const ru = (key) => catalog[key].localizations.ru.stringUnit.value;
-  assert.equal(ru("account_deletion_description"), "Мы удалим аккаунт и связанные с ним данные в течение 30 дней.");
-  assert.equal(ru("account_deletion_kept_note"), "Записи о договоре и оплатах хранятся обезличенно столько, сколько требует закон.");
-  for (const [key, value] of Object.entries(catalog)) {
-    if (!key.startsWith("account_deletion")) continue;
-    for (const locale of ["ru", "ky"]) assert.doesNotMatch(value.localizations[locale].stringUnit.value, /[–—]/u, key);
-  }
 });
 
 // Ревью 280, п. 4: старая сессия удалённого аккаунта ведёт на вход с «Аккаунт удалён».
@@ -518,20 +510,13 @@ test("P3 wiring: counts, labels, the email retry, the note rule and the Auth jou
 });
 
 // UI-F5: одна и та же фраза на сайте, в приложении и по-кыргызски, без намёка на другой способ отмены.
-test("«Запрос нельзя отменить»: web, iPhone and Kyrgyz say the same, with no hint of another way to cancel", () => {
-  const catalog = JSON.parse(source("ios/EVOAdmissions/Resources/Localizable.xcstrings")).strings;
-  const iosRu = catalog.account_deletion_confirm_note.localizations.ru.stringUnit.value;
-  const iosKy = catalog.account_deletion_confirm_note.localizations.ky.stringUnit.value;
+test("«Запрос нельзя отменить»: web Russian and Kyrgyz texts, with no hint of another way to cancel", () => {
   const i18n = source("src/lib/portal/i18n.ts");
   const webRu = /confirmNote: "(Запрос нельзя отменить[^"]*)"/u.exec(i18n)?.[1];
   const webKy = /confirmNote: "(Сурамды[^"]*)"/u.exec(i18n)?.[1];
   assert.equal(webRu, "Запрос нельзя отменить. Пока аккаунт не удалён, он работает как обычно.");
-  assert.equal(iosRu, "Запрос нельзя отменить. Пока аккаунт не удалён, приложение работает как обычно.");
   assert.equal(webKy, "Сурамды жокко чыгарууга болбойт. Аккаунт өчүрүлгөнгө чейин ал кадимкидей иштейт.");
-  assert.equal(iosKy, "Сурамды жокко чыгарууга болбойт. Аккаунт өчүрүлгөнгө чейин тиркеме кадимкидей иштейт.");
-  for (const text of [webRu, iosRu, webKy, iosKy]) assert.doesNotMatch(text, /на сайте|в приложении|сайтта|тиркемеден/u, text);
-  assert.equal(webRu.split(". ")[0], iosRu.split(". ")[0], "the same first sentence on both surfaces");
-  assert.equal(webKy.split(". ")[0], iosKy.split(". ")[0], "the same first sentence on both surfaces, in Kyrgyz");
+  for (const text of [webRu, webKy]) assert.doesNotMatch(text, /на сайте|в приложении|сайтта|тиркемеден/u, text);
   assert.doesNotMatch(source("docs/runbooks/account-deletion.md"), /Отменить запрос на сайте нельзя/u);
 });
 
@@ -545,13 +530,6 @@ test("Kyrgyz account deletion texts: the review list in the runbook matches ever
   const webKy = [...ky.matchAll(/^\s+(\w+): "(.*)",$/gmu)];
   assert.ok(webKy.length >= 14, "the web dictionary is read");
   for (const [, key, value] of webKy) assert.ok(section.includes(`\`accountDeletion.${key}\` |`) && section.includes(`| ${value} |`), `web ${key}`);
-  const catalog = JSON.parse(source("ios/EVOAdmissions/Resources/Localizable.xcstrings")).strings;
-  const iosKeys = Object.keys(catalog).filter((key) => key.startsWith("account_delet"));
-  assert.ok(iosKeys.length >= 14);
-  for (const key of iosKeys) {
-    assert.ok(section.includes(`\`${key}\` |`), `iPhone ${key} is listed`);
-    assert.ok(section.includes(`| ${catalog[key].localizations.ky.stringUnit.value} |`), `iPhone ${key} text`);
-  }
   assert.match(source("src/app/login/page.tsx"), /accountDeleted: "Аккаунт өчүрүлдү\."/u);
   assert.ok(section.includes("| Аккаунт өчүрүлдү. |"));
   // The mail: every Kyrgyz line the code sends.

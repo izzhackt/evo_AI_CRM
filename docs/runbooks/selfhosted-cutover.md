@@ -43,7 +43,7 @@
 | `/opt/evo-crm/.env.ai-agent` | `EVO_AI_AGENT_DATABASE_URL` | Supavisor облака | Supavisor self-hosted (`evo_ai_agent.evo@evo-supabase-pooler:6543`, `sslmode=disable`) |
 | Supabase Vault (self-hosted) | ключ WAHA | пусто | записан `waha-vault-transfer.mjs` |
 | Auth self-hosted (`/opt/evo-supabase/.env`) | хук входа, SMTP, Site URL, редиректы, шаблоны | хук, Site URL, редиректы, шаблоны — 19–20.10; **SMTP — не готов** | как в облаке, кроме `SMTP_PASS` (пусто: нет ключа Resend) |
-| `ios/Release.xcconfig` (локальный, вне Git) | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | облако | **не менялся** (шаг 13) |
+| `ios/Release.xcconfig` (локальный, вне Git; папка `ios/` удалена 03.12.2026) | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | облако | **не менялся** (шаг 13) |
 
 Что делает `EVO_SUPABASE_TARGET` [repo]:
 
@@ -360,19 +360,9 @@ self-hosted есть сессии `evo_ai_agent`. 20.10: выполнено, `EV
 
 ### Шаг 13. iPhone
 
-Приложение к облаку не привязано: `ios/scripts/write-release-config.sh` и `check-release-config.sh` принимают
-любой `https://` адрес. Сборка с новым адресом — одна запись конфигурации:
-
-```bash
-SUPABASE_URL=https://supabase.evoadmissions.com \
-SUPABASE_PUBLISHABLE_KEY=<publishable-ключ self-hosted> \
-DEVELOPMENT_TEAM=<Team ID> \
-ios/scripts/write-release-config.sh
-```
-
-Дальше обычный архив (`ios/README.md`). Текущие сборки (TestFlight и другие) продолжают ходить в облако, где
-после переключения ничего не обновляется: сотрудникам и студентам нужна сборка с новым адресом. Текущий
-`Release.xcconfig` вне Git не менять до решения владельца. Вход заново. **Не выполнено** на 20.10.
+SwiftUI-приложение (`ios/`) удалено 03.12.2026; студентам выпускается Expo-приложение из `mobile/`. Адрес
+Supabase оно берёт из собственной конфигурации (`docs/mobile/`), отдельный шаг под это приложение здесь не ведётся.
+Историческая запись: на 20.10 шаг не был выполнен.
 
 ### Шаг 14. Откат
 

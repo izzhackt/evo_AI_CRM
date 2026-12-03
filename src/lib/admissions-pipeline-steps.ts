@@ -1,0 +1,234 @@
+/**
+ * Шаги «Воронки поступления» по направлениям (уровень 1, решение владельца 03.12.2026): по одному файлу на
+ * направление в `src/content/pipelines/admissions/*.json` (как «Путь поступления» в `src/content/timelines/`).
+ * Подпись, порядок и вкладку шага меняют в одном файле и выпускают релиз. Схема файлов: `SCHEMA.md` рядом с ними.
+ *
+ * Этот модуль — единственный шов: доска, «Студенты», шапка дела, «Добавить студента» и действие перемещения берут
+ * шаги и подписи только отсюда. Переход на уровень 2 (шаги в базе) меняет только то, откуда модуль читает.
+ *
+ * Девять ключей шага (`ADMISSIONS_PIPELINE_STAGES`) — правило базы (`CHECK` миграции 187, списки
+ * `move_case_pipeline_v2`); файл направления выбирает из них свои шаги, но новых не придумывает. База по-прежнему
+ * принимает все девять для любого дела, поэтому дело в шаге, которого нет на доске его направления, показывается в
+ * ближайшей колонке (`columnFor`) и никогда не пропадает.
+ *
+ * Файлы проверяются при импорте тем же строгим разбором, что и «Путь поступления» (`strict-content.ts`): неверный
+ * файл ломает сборку и тесты. Модуль клиент-безопасный: без server-only и Supabase.
+ */
+import cn from "../content/pipelines/admissions/cn.json" with { type: "json" };
+import my from "../content/pipelines/admissions/my.json" with { type: "json" };
+import europe from "../content/pipelines/admissions/europe.json" with { type: "json" };
+import ae from "../content/pipelines/admissions/ae.json" with { type: "json" };
+import tr from "../content/pipelines/admissions/tr.json" with { type: "json" };
+import fallback from "../content/pipelines/admissions/default.json" with { type: "json" };
+import {
+  ADMISSIONS_PIPELINE_STAGES,
+  type AdmissionsPipelineStage,
+  type AdmissionsPipelineTab,
+} from "./platform-admissions-pipeline-contract.ts";
+import { strictOneOf, strictRecord, type StrictContentCtx } from "./strict-content.ts";
+import { STAFF_DIRECTIONS, studyCountryDirection, studyCountryFromText, type StaffDirection } from "./study-countries.ts";
+
+/** Пять направлений поступления — из `study-countries.json` (как `admissions_direction` в базе, миграция 137). */
+export const ADMISSIONS_PIPELINE_DIRECTIONS: readonly StaffDirection[] = STAFF_DIRECTIONS;
+export type AdmissionsPipelineDirection = StaffDirection;
+
+/** Вкладки доски по порядку: сперва «Поступление», потом «Виза и выезд». */
+export const ADMISSIONS_PIPELINE_TABS = ["admission", "visa"] as const satisfies readonly AdmissionsPipelineTab[];
+
+export type AdmissionsPipelineStep = Readonly<{
+  key: AdmissionsPipelineStage;
+  label: string;
+  tab: AdmissionsPipelineTab;
+}>;
+
+export type AdmissionsPipelineConfig = Readonly<{
+  /** null — общий файл `default.json`: «Все страны» и дела без известного направления. */
+  direction: AdmissionsPipelineDirection | null;
+  /** Шаг, с которого начинается дело, заведённое из CRM. Всегда есть на доске. */
+  entryStage: AdmissionsPipelineStage;
+  steps: readonly AdmissionsPipelineStep[];
+}>;
+
+/** Ключи файлов: пять направлений строчными и общий файл. */
+export const ADMISSIONS_PIPELINE_FILE_KEYS = Object.freeze([
+  ...ADMISSIONS_PIPELINE_DIRECTIONS.map((direction) => direction.toLowerCase()),
+  "default",
+]);
+
+const LABEL_MAX = 40;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+
+class AdmissionsPipelineContentError extends Error {
+  constructor(file: string, path: string, reason: string) {
+    super(`admissions pipeline ${file}: ${path}: ${reason}`);
+    this.name = "AdmissionsPipelineContentError";
+  }
+}
+
+/** Строгий разбор одного файла. Экспортирован для тестов; экраны берут готовые шаги функциями ниже. */
+export function parseAdmissionsPipelineFile(value: unknown, key: string): AdmissionsPipelineConfig {
+  const ctx: StrictContentCtx = {
+    file: key,
+    fail: (path, reason) => {
+      throw new AdmissionsPipelineContentError(key, path, reason);
+    },
+  };
+  if (!ADMISSIONS_PIPELINE_FILE_KEYS.includes(key)) ctx.fail("$", "unknown file key");
+  const general = key === "default";
+  const root = strictRecord(ctx, value, "$", ["schemaVersion", "direction", "entryStage", "steps"]);
+  if (root.schemaVersion !== 1) ctx.fail("$.schemaVersion", "not 1");
+  const direction = general ? "default" : key.toUpperCase();
+  if (root.direction !== direction) ctx.fail("$.direction", `not ${direction}`);
+  if (!Array.isArray(root.steps) || root.steps.length === 0) ctx.fail("$.steps", "not a non-empty array");
+
+  const seenKeys = new Set<string>();
+  const seenLabels = new Set<string>();
+  let lastOrder = -1;
+  let lastTab: AdmissionsPipelineTab = "admission";
+  const steps = (root.steps as unknown[]).map((raw, index): AdmissionsPipelineStep => {
+    const path = `$.steps[${index}]`;
+    const step = strictRecord(ctx, raw, path, ["key", "label", "tab"]);
+    const stage = strictOneOf(ctx, step.key, `${path}.key`, ADMISSIONS_PIPELINE_STAGES);
+    if (seenKeys.has(stage)) ctx.fail(`${path}.key`, "duplicate step");
+    seenKeys.add(stage);
+    const order = ADMISSIONS_PIPELINE_STAGES.indexOf(stage);
+    if (order < lastOrder) ctx.fail(`${path}.key`, "out of the order of the nine steps");
+    lastOrder = order;
+    const label = step.label;
+    if (typeof label !== "string" || label.length === 0 || label !== label.trim() || /\s{2,}/u.test(label)
+      || label.length > LABEL_MAX || CONTROL.test(label)) {
+      ctx.fail(`${path}.label`, `empty, untrimmed or longer than ${LABEL_MAX}`);
+    }
+    if (seenLabels.has(label as string)) ctx.fail(`${path}.label`, "duplicate label");
+    seenLabels.add(label as string);
+    const tab = strictOneOf(ctx, step.tab, `${path}.tab`, ADMISSIONS_PIPELINE_TABS);
+    if (tab === "admission" && lastTab === "visa") ctx.fail(`${path}.tab`, "admission step after a visa step");
+    lastTab = tab;
+    return Object.freeze({ key: stage, label: label as string, tab });
+  });
+  for (const tab of ADMISSIONS_PIPELINE_TABS) {
+    if (!steps.some((step) => step.tab === tab)) ctx.fail("$.steps", `no step on tab ${tab}`);
+  }
+  // Общий файл — это доска «Все страны»: на ней карточка любого направления стоит в своём шаге, поэтому все девять.
+  if (general && steps.length !== ADMISSIONS_PIPELINE_STAGES.length) ctx.fail("$.steps", "default needs all nine steps");
+  const entry = strictOneOf(ctx, root.entryStage, "$.entryStage", ADMISSIONS_PIPELINE_STAGES);
+  if (!seenKeys.has(entry)) ctx.fail("$.entryStage", "not a step of this board");
+  return Object.freeze({
+    direction: general ? null : (direction as AdmissionsPipelineDirection),
+    entryStage: entry,
+    steps: Object.freeze(steps),
+  });
+}
+
+const DEFAULT_CONFIG = parseAdmissionsPipelineFile(fallback, "default");
+// Набор файлов — ровно направления из `study-countries.json` и общий файл: новое направление без файла (или файл
+// без направления) ломает сборку.
+const FILES: Readonly<Record<string, unknown>> = Object.freeze({ cn, my, europe, ae, tr });
+if (Object.keys(FILES).sort().join(",") !== ADMISSIONS_PIPELINE_DIRECTIONS.map((code) => code.toLowerCase()).sort().join(",")) {
+  throw new Error("admissions pipeline: the files differ from the directions of study-countries.json");
+}
+const CONFIGS = Object.freeze(Object.fromEntries(ADMISSIONS_PIPELINE_DIRECTIONS.map((direction) =>
+  [direction, parseAdmissionsPipelineFile(FILES[direction.toLowerCase()], direction.toLowerCase())]))) as Readonly<Record<AdmissionsPipelineDirection, AdmissionsPipelineConfig>>;
+
+export function isAdmissionsPipelineDirection(value: unknown): value is AdmissionsPipelineDirection {
+  return typeof value === "string" && (ADMISSIONS_PIPELINE_DIRECTIONS as readonly string[]).includes(value);
+}
+
+function isStage(value: unknown): value is AdmissionsPipelineStage {
+  return typeof value === "string" && (ADMISSIONS_PIPELINE_STAGES as readonly string[]).includes(value);
+}
+
+/** Файл направления; null, неизвестное значение — общий файл (доска «Все страны»). */
+export function admissionsPipelineConfig(direction?: string | null): AdmissionsPipelineConfig {
+  return isAdmissionsPipelineDirection(direction) ? CONFIGS[direction] : DEFAULT_CONFIG;
+}
+
+/** Шаги доски направления по порядку колонок. */
+export function pipelineStepsFor(direction?: string | null): readonly AdmissionsPipelineStep[] {
+  return admissionsPipelineConfig(direction).steps;
+}
+
+/** Шаги одной вкладки доски направления. */
+export function pipelineTabSteps(direction: string | null | undefined, tab: AdmissionsPipelineTab): readonly AdmissionsPipelineStep[] {
+  return pipelineStepsFor(direction).filter((step) => step.tab === tab);
+}
+
+/** Входной шаг направления: с него начинается дело, заведённое из CRM. */
+export function entryStage(direction?: string | null): AdmissionsPipelineStage {
+  return admissionsPipelineConfig(direction).entryStage;
+}
+
+/** Есть ли шаг на доске направления. Действие перемещения отказывает в шаге, которого нет. */
+export function isStageOnBoard(stage: string | null | undefined, direction?: string | null): stage is AdmissionsPipelineStage {
+  return isStage(stage) && pipelineStepsFor(direction).some((step) => step.key === stage);
+}
+
+/**
+ * Колонка, в которой показывается дело: его шаг, если он есть на доске, иначе ближайший шаг доски в порядке девяти
+ * шагов; при равном расстоянии — более ранний (карточка не забегает вперёд). Китай: `new` и `shortlist` —
+ * «Сбор документов», `arrived` — «Билеты & выезд».
+ */
+export function columnFor(stage: AdmissionsPipelineStage, direction?: string | null): AdmissionsPipelineStage {
+  return columnForSteps(pipelineStepsFor(direction), stage);
+}
+
+/** Правило ближайшей колонки над готовым списком шагов (экспортировано для тестов). */
+export function columnForSteps(steps: readonly AdmissionsPipelineStep[], stage: AdmissionsPipelineStage): AdmissionsPipelineStage {
+  if (steps.some((step) => step.key === stage)) return stage;
+  const at = ADMISSIONS_PIPELINE_STAGES.indexOf(stage);
+  let best = steps[0]!;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const step of steps) {
+    const distance = Math.abs(ADMISSIONS_PIPELINE_STAGES.indexOf(step.key) - at);
+    if (distance < bestDistance) {
+      best = step;
+      bestDistance = distance;
+    }
+  }
+  return best.key;
+}
+
+function stepOf(stage: AdmissionsPipelineStage, direction?: string | null): AdmissionsPipelineStep {
+  const column = columnFor(stage, direction);
+  return pipelineStepsFor(direction).find((step) => step.key === column)!;
+}
+
+/**
+ * Подпись шага дела на доске его направления (подпись колонки, где стоит карточка). null — ключ не из девяти:
+ * сырой ключ на экран не попадает.
+ */
+export function stageLabel(stage: string | null | undefined, direction?: string | null): string | null {
+  return isStage(stage) ? stepOf(stage, direction).label : null;
+}
+
+/** Вкладка, на которой стоит дело на доске его направления. */
+export function stageTabFor(stage: AdmissionsPipelineStage, direction?: string | null): AdmissionsPipelineTab {
+  return stepOf(stage, direction).tab;
+}
+
+/**
+ * Направление дела по стране дела (`target_country`, свободный текст: `CN`, «Китай», «China»): CN, MY, AE, TR —
+ * свои файлы, Италия и Чехия — «Европа» (поле `direction` в `study-countries.json`). Страна вне шести или пустая —
+ * null (общий файл). То же правило, что у
+ * фильтра «Страна» доски (`study_country_from_text`, миграции 284 и 375).
+ */
+export function admissionsPipelineDirectionOfCountry(country: string | null | undefined): AdmissionsPipelineDirection | null {
+  return studyCountryDirection(studyCountryFromText(country));
+}
+
+/**
+ * Этап, который телефон (одна колонка доски) показывает при открытии (Э8.11): этап из адреса (`?stage=`), если он
+ * из этого раздела доски направления, — обновление страницы его сохраняет; иначе первый этап с делами (дело стоит в
+ * своей колонке, `columnFor`); все этапы пусты — первый.
+ */
+export function admissionsNarrowStage(
+  direction: string | null | undefined,
+  tab: AdmissionsPipelineTab,
+  rows: readonly Readonly<{ pipelineStage: AdmissionsPipelineStage }>[],
+  requested: string | null | undefined,
+): AdmissionsPipelineStage {
+  const stages = pipelineTabSteps(direction, tab).map((step) => step.key);
+  return stages.find((stage) => stage === requested)
+    ?? stages.find((stage) => rows.some((row) => columnFor(row.pipelineStage, direction) === stage))
+    ?? stages[0]!;
+}

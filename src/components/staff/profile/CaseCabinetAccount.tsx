@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { btnGhostCls, cn, fieldLabelCls, inputCls } from "@/components/ui";
 import { createStudentCaseAccountAction } from "@/lib/student-account-actions";
@@ -15,8 +15,9 @@ import { CaseCabinetReset } from "./CaseCabinetReset";
  * Действие карточки «Кабинет студента»: «Открыть кабинет» (343, 07.11.2026) тому, у кого его нет, и «Выдать новый пароль» /
  * «Сбросить пароль» (344) тому, у кого он есть. Один компонент на одном месте для обоих: логин и временный пароль после
  * открытия кабинета видны только здесь и один раз — CRM их не хранит, — а карточка после открытия обновляется и меняет
- * состояние («Кабинета нет» → «Не входил»). Пока блок стоит на том же месте, показанный пароль не пропадёт.
- * Имя и фамилия — из анкеты или имени дела, логин виден до открытия: порядок в CRM бывает «Фамилия Имя». Открывает и
+ * состояние («Кабинета нет» → «Не входил»). Пока блок стоит на том же месте, показанный пароль не пропадёт; если же при
+ * обновлении карточки не прочитается кабинет или дело в это время закроют, действие у карточки пропадёт вместе с
+ * паролем, и его выдают заново («Выдать новый пароль»). Имя и фамилия — из анкеты или имени дела, логин виден до открытия: порядок в CRM бывает «Фамилия Имя». Открывает и
  * сбрасывает администратор и куратор этого дела (363, 374), кому именно можно, решает база.
  */
 export function CaseCabinetAccount({ studentCaseId, requestId, firstName, lastName, portalOrigin, mode, reset }: Readonly<{
@@ -35,12 +36,19 @@ export function CaseCabinetAccount({ studentCaseId, requestId, firstName, lastNa
   const [last, setLast] = useState(lastName);
   const [email, setEmail] = useState("");
   const [copied, setCopied] = useState(false);
+  const createdRef = useRef<HTMLDivElement>(null);
   const created = state.status === "created";
+  // «Уже открыт» (повтор запроса, ответ потерялся): кабинет есть, карточка с «Кабинета нет» устарела.
+  const alreadyCreated = state.status === "already_created";
 
   // The card around shows the new state; this block keeps the result it already has.
   useEffect(() => {
-    if (created) router.refresh();
-  }, [created, router]);
+    if (created || alreadyCreated) router.refresh();
+  }, [created, alreadyCreated, router]);
+  // The submit button that had focus is gone: focus goes to the password, which the staff member dictates or copies.
+  useEffect(() => {
+    if (created) createdRef.current?.focus();
+  }, [created]);
 
   if (state.status === "created") {
     const { account } = state;
@@ -53,9 +61,9 @@ export function CaseCabinetAccount({ studentCaseId, requestId, firstName, lastNa
       }
     };
     return (
-      <div className="space-y-2 text-sm text-fg-2" data-testid="case-cabinet-created">
+      <div ref={createdRef} tabIndex={-1} className="space-y-2 text-sm text-fg-2" data-testid="case-cabinet-created">
         <p role="alert" className="t-body-compact text-danger">{cabinetWords.once.warning}</p>
-        <p>{cabinetWords.open.login}: <span className="break-all font-mono text-fg">{account.login}</span></p>
+        <p>{cabinetWords.labels.login}: <span className="break-all font-mono text-fg">{account.login}</span></p>
         <p>{cabinetWords.reset.temporary}: <span className="font-mono text-fg">{account.password}</span></p>
         <button type="button" className={cn(btnGhostCls, "min-h-11")} onClick={copy}>{cabinetWords.once.copy}</button>
         <p role="status" aria-live="polite" className="t-meta">{copied ? cabinetWords.once.copied : ""}</p>
@@ -83,7 +91,7 @@ export function CaseCabinetAccount({ studentCaseId, requestId, firstName, lastNa
         <input name="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254}
           autoComplete="off" className={cn(inputCls, "min-h-11 w-full")} />
       </label>
-      <p className="t-meta md:col-span-2">{cabinetWords.open.login}: <span className="break-all font-mono text-fg">{studentLoginBase(first, last)}</span></p>
+      <p className="t-meta md:col-span-2">{cabinetWords.labels.login}: <span className="break-all font-mono text-fg">{studentLoginBase(first, last)}</span></p>
       <div className="md:col-span-2">
         <button type="submit" disabled={pending} className={cn(btnGhostCls, "min-h-11")}>{pending ? cabinetWords.open.submitting : cabinetWords.open.submit}</button>
       </div>

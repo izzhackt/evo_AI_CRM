@@ -30,7 +30,6 @@ export function CaseMoreMenu({
       subjectName={name}
       expectedVersion={expectedVersion}
       openTasks={openTasks}
-      closable={closable}
       triggerClassName="flex size-11 shrink-0 items-center justify-center rounded-ctl border border-control-edge bg-surface text-fg-2 hover:bg-surface-2 hover:text-fg"
     />
   );

@@ -46,7 +46,8 @@ const src = (path) => require(join(ROOT, "src", path));
 
 const CASE_SCENARIOS = ["admin", "curator-accept", "needs-curator", "closed-outcome", "assign-only", "direct-case", "unread", "fresh", "agent-empty", "agent-suggestion", "agent-step-set",
   // «Кабинет студента» (03.12.2026): пять состояний карточки, запасное («дата входа не прочитана») и отказ базы.
-  "curator-cabinet", "curator-cabinet-open", "cabinet-never", "cabinet-signed-in", "cabinet-closed", "cabinet-closed-none", "cabinet-refused", "cabinet-pending"];
+  "curator-cabinet", "curator-cabinet-open", "cabinet-never", "cabinet-signed-in", "cabinet-closed", "cabinet-closed-none", "cabinet-refused", "cabinet-pending",
+  "cabinet-blocked", "cabinet-preview"];
 // Лид с длинной лентой: больше пяти строк — «Ещё N» панелью.
 const NOTE_TEXTS = ["Созвонились: семья выбирает между двумя странами.", "Отправили список программ на почту.", "Родители просят перезвонить после работы.",
   "Уточнили бюджет: до 8 000 USD в год.", "Назначили консультацию на среду.", "Пришла заявка с сайта, перезвонить вечером."];

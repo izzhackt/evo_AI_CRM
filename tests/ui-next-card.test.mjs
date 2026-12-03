@@ -29,8 +29,8 @@ function summaryFacts(html) {
   return [...block.matchAll(/<dt /gu)].length;
 }
 
-test("сценарии собираются: девятнадцать дел (одиннадцать прежних и восемь состояний кабинета), семь лидов и три исхода «Интересует»", () => {
-  assert.equal(CASES.length, 19);
+test("сценарии собираются: двадцать одно дело (одиннадцать прежних и десять состояний кабинета), семь лидов и три исхода «Интересует»", () => {
+  assert.equal(CASES.length, 21);
   assert.equal(LEADS.length, 7);
   assert.equal([...pages.keys()].filter((name) => name.startsWith("widget-interest-")).length, 3);
 });

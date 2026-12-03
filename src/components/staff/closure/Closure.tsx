@@ -236,8 +236,6 @@ export function CloseRecordMenu<K extends ClosureKind>({
   openTasks = null,
   onClosed,
   triggerClassName,
-  items,
-  closable = true,
 }: Readonly<{
   kind: K;
   subjectId: string;
@@ -250,13 +248,6 @@ export function CloseRecordMenu<K extends ClosureKind>({
   /** После квитанции; по умолчанию страница перечитывается. */
   onClosed?: (receipt: Receipt<K>) => void;
   triggerClassName?: string;
-  /**
-   * Пункты «⋯» над закрытием (у Student 360 и Lead 360 их сейчас нет). Получают
-   * `close` — убрать меню перед своим действием.
-   */
-  items?: (close: () => void) => ReactNode;
-  /** false — права закрыть нет: в меню только `items`. */
-  closable?: boolean;
 }>) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -278,8 +269,7 @@ export function CloseRecordMenu<K extends ClosureKind>({
         testId={kind === "lead" ? "v3-lead-actions-menu" : "v3-case-actions-menu"}
       >
         {(close) => <>
-          {items ? items(close) : null}
-          {!closable ? null : blockedReason ? (
+          {blockedReason ? (
             <div className="px-2 py-1">
               <button type="button" aria-disabled="true" aria-describedby={hintId}
                 className="flex min-h-11 w-full cursor-not-allowed items-center text-left t-body-compact text-fg-3">

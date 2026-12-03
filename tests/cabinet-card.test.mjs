@@ -75,7 +75,7 @@ test("when the database refuses to open a cabinet, the reason stands where the f
   assert.ok(unsupported.lines.includes("Дело ждёт продажи: сначала сохраните продажу."));
   const invited = card({ cabinet: none({ refusal: "case_invite_exists" }) });
   assert.equal(invited.action, null);
-  assert.ok(invited.lines.some((line) => line.startsWith("Студенту уже отправлено приглашение по почте")));
+  assert.ok(invited.lines.some((line) => line.startsWith("По делу есть незавершённое приглашение по почте")));
   // «У студента уже есть кабинет» при пустом кабинете не бывает: слово отказа форме не мешает.
   assert.equal(card({ cabinet: none({ refusal: "case_has_cabinet" }) }).action, "open");
   // Дело, которое ждёт куратора или продажи, но не закрыто, кабинет открыть позволяет.
@@ -105,6 +105,56 @@ test("nothing read, nothing shown; a rejected registration keeps its reason", ()
   assert.ok(rejected.lines.includes("Регистрацию отклонили: Не прислал документы"));
   assert.ok(!card({ cabinet: none(), application: { status: "rejected", decisionReason: null } }).lines.some((line) => line.startsWith("Регистрацию")),
     "a rejection without a reason adds no line");
+});
+
+test("a student the database does not read (blocked profile, inactive membership) is never «Не входил» and gets no password button", () => {
+  // 388: у такого студента дата входа пуста, как у не входившего, но и логина, и почты нет; сброс база откажет (student_case_no_cabinet).
+  const blocked = card({ cabinet: open({ login: null, email: null, lastSignInAt: null }) });
+  assert.equal(blocked.state, "open");
+  assert.equal(blocked.word, "Кабинет открыт");
+  assert.equal(blocked.tone, "warn");
+  assert.equal(blocked.action, null);
+  assert.deepEqual(blocked.lines, ["Студент не читается: его профиль заблокирован или неактивен. Пароль выдать нельзя."]);
+  // Тот же ответ без даты (база без 388) и без логина с почтой — то же самое: пароль не предлагается.
+  assert.equal(card({ cabinet: open({ login: null, email: null }) }).action, null);
+  // Студент читается по почте, логина нет: «ни разу» — это правда, пароль предлагается.
+  const byEmail = card({ cabinet: open({ login: null, email: "student@example.invalid", lastSignInAt: null }) });
+  assert.equal(byEmail.state, "never");
+  assert.equal(byEmail.action, "reset");
+  assert.deepEqual(byEmail.lines, ["Кабинет открыт, студент ни разу не входил.", "Почта: student@example.invalid"]);
+  // Закрытое дело: «ни разу не входил» тоже не выдумывается.
+  assert.equal(card({ caseState: "closed", cabinet: open({ login: null, email: null, lastSignInAt: null }) }).lines[0], "Дело закрыто.");
+});
+
+test("a sign-in date that is not a real time is «not read», never a crash and never «Не входил»", () => {
+  for (const broken of ["not a date", "", "2026-13-45T99:99:99Z"]) {
+    const view = card({ cabinet: open({ lastSignInAt: broken }) });
+    assert.equal(view.state, "open", JSON.stringify(broken));
+    assert.equal(view.action, "reset", "the student is read (login), so the new password is still offered");
+    assert.ok(!view.lines.some((line) => /ни разу|Последний вход/u.test(line)), JSON.stringify(broken));
+    assert.equal(card({ caseState: "closed", cabinet: open({ lastSignInAt: broken }) }).lines[0], "Дело закрыто.");
+  }
+});
+
+test("what wins when facts disagree: a waiting registration beats an open cabinet; login beats e-mail; a rejection ends a bound student's wait", () => {
+  // По инвариантам базы такого не бывает (открытого кабинета у ждущей регистрации нет), но порядок закреплён.
+  const both = card({ cabinet: open({ lastSignInAt: SIGNED_IN }), application: pending, canDecide: true });
+  assert.equal(both.state, "pending");
+  assert.equal(both.action, "decide");
+  assert.deepEqual(card({ cabinet: open({ email: "student@example.invalid", lastSignInAt: SIGNED_IN }) }).lines.slice(1), ["Логин: aidai.chynarova"],
+    "the login is shown, not the e-mail, when there are both");
+  const rejectedInvite = card({ cabinet: { state: "bound", refusal: "case_has_cabinet", login: null, email: null, lastSignInAt: null },
+    application: { status: "rejected", decisionReason: "Не прислал документы" }, canDecide: true });
+  assert.equal(rejectedInvite.state, "none");
+  assert.equal(rejectedInvite.action, null);
+  assert.deepEqual(rejectedInvite.lines, ["Студент принял приглашение, но регистрацию отклонили.", "Регистрацию отклонили: Не прислал документы"]);
+  // Закрытое дело главнее всего остального: ждущая регистрация и «привязан приглашением» кнопок ему не дают.
+  const closedWaiting = card({ caseState: "closed", cabinet: none({ refusal: "case_closed" }), application: pending, canDecide: true });
+  assert.equal(closedWaiting.state, "none");
+  assert.equal(closedWaiting.action, null);
+  const closedInvited = card({ caseState: "closed", cabinet: { state: "bound", refusal: "case_has_cabinet", login: null, email: null, lastSignInAt: null } });
+  assert.equal(closedInvited.state, "none");
+  assert.deepEqual(closedInvited.lines, ["Дело закрыто: кабинет не открывается."]);
 });
 
 // --- слова: одно слово «кабинет» --------------------------------------------------------------------------------------
@@ -257,4 +307,34 @@ test("page: «Данные продажи» is a block of its own, one collapsed
   assert.equal([...block.matchAll(/>Данные продажи</gu)].length, 1, "the words «Данные продажи» stand once, not as a card title and a row title");
   assert.match(html, /id="sales-data"[\s\S]*?id="sale-conditions"/u, "the sale forms stay inside");
   assert.doesNotMatch(block, /Кабинет/u);
+});
+
+test("page: a student the database does not read shows «Кабинет открыт» with the reason and no buttons", () => {
+  const html = page("case-cabinet-blocked");
+  const body = cabinetCard(html);
+  assert.match(text(body), /^Кабинет студента Кабинет открыт Студент не читается: его профиль заблокирован или неактивен\. Пароль выдать нельзя\.$/u);
+  assert.deepEqual(buttons(body), []);
+  assert.doesNotMatch(text(body), /Не входил|ни разу/u);
+  assert.equal(badge(html)?.word, "Кабинет открыт");
+});
+
+test("page: a role preview reads and shows nothing about the cabinet even when an answer exists", () => {
+  const html = page("case-cabinet-preview");
+  assert.doesNotMatch(html, /data-testid="v3-case-cabinet|id="case-cabinet"/u);
+  assert.equal(badge(html), null);
+});
+
+test("page: the form that opens a cabinet starts with an empty e-mail, never with a value nobody confirmed", () => {
+  const body = cabinetCard(page("case-curator-cabinet"));
+  const input = /<input\b[^>]*name="email"[^>]*>/u.exec(body)?.[0];
+  assert.ok(input, "the e-mail field is on the form");
+  assert.match(input, /\bvalue=""/u, input);
+});
+
+test("page: the decision form in the card speaks of a registration, in one flat piece", () => {
+  const body = cabinetCard(page("case-cabinet-pending"));
+  assert.match(body, /aria-label="Решение по регистрации"/u);
+  assert.match(body, /class="space-y-4 border-t border-border pt-4"/u, "a flat part of the card, not a box inside the card");
+  assert.doesNotMatch(text(body), /заявк|личн/iu, text(body));
+  assert.doesNotMatch(body, /aria-label="Решение по заявке"/u);
 });

@@ -167,7 +167,6 @@ test("the card reads the login or a real e-mail; the WhatsApp message names the 
     "../platform-access.ts": { staffPresentationCan: () => true },
     "../supabase/server": { createSupabaseServerClient: async () => ({ schema: () => ({ rpc: async () => answers.shift() }) }) },
     "../student-account-contract": contract,
-    "./portal-invite-email": { readCaseClientEmail: async () => null },
   });
   const read = (data) => { answers.push({ data, error: null }); return source.readStudentCaseCabinet({ organizationId: ORG }, CASE); };
   assert.deepEqual(await read({ state: "open", refusal: "student_case_has_cabinet", login: "aidai.chynarova", email: null }),
@@ -188,7 +187,6 @@ test("the card reads when the student last signed in (388): an instant, Â«neverÂ
     "../platform-access.ts": { staffPresentationCan: () => true },
     "../supabase/server": { createSupabaseServerClient: async () => ({ schema: () => ({ rpc: async () => answers.shift() }) }) },
     "../student-account-contract": contract,
-    "./portal-invite-email": { readCaseClientEmail: async () => null },
   });
   const card = async (extra) => {
     answers.push({ data: { state: "open", refusal: null, login: "aidai.chynarova", email: null, ...extra }, error: null });

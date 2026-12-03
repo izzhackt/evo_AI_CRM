@@ -5,12 +5,10 @@ import { useEffect, type ReactNode } from "react";
 import { CloseRecordMenu } from "../closure/Closure";
 
 /**
- * Раскрыть группу правки и показать её: «⋯ → Доступ к порталу» дела и адрес с
- * якорем группы (`#sale-conditions` из отчёта и вкладки «Договор и оплата»,
- * `#portal-access`). Группы — `<details name>`: открыта одна, браузер
- * закрывает соседнюю сам.
+ * Раскрыть группу правки и показать её: адрес с якорем группы (`#sale-conditions` из отчёта и вкладки «Договор и
+ * оплата», `#sales-data`, у лида `#portal-access`). Группы — `<details name>`: открыта одна, браузер закрывает соседнюю сам.
  */
-export function openLeadGroup(id: string): boolean {
+function openLeadGroup(id: string): boolean {
   const target = document.getElementById(id);
   const group = target?.closest<HTMLDetailsElement>("details[data-lead-group]");
   if (!group) return false;

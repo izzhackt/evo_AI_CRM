@@ -397,6 +397,13 @@ const SCENARIOS = {
   // Студент входил: значок «Входил 21.09» и «Сбросить пароль».
   "cabinet-signed-in": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
     work: work(), cabinet: cabinet({ lastSignInAt: "2026-09-21T09:30:00.000Z" }) },
+  // Студента база не читает (профиль заблокирован, членство не активно): дата, логин и почта пусты разом (388) — ни
+  // «Не входил», ни кнопки пароля, который база откажется выдать.
+  "cabinet-blocked": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
+    work: work(), cabinet: cabinet({ login: null, email: null, lastSignInAt: null }) },
+  // Просмотр роли ничего не пишет и кабинета не читает: даже если ответ базы пришёл, карточки и значка нет.
+  "cabinet-preview": { actor: { ...ADMIN, presentationRole: "admissions" }, profile: profile(), draft: draft({ handoff: HANDOFF_PENDING }), sales: null,
+    work: work({ row: queueRow({ flags: ["awaiting_ack"] }) }), cabinet: cabinet({ lastSignInAt: null }) },
   // Дело закрыто, кабинет у студента был: «Закрыт», последний вход виден, действий нет.
   "cabinet-closed": { actor: CURATOR, profile: profile({ state: "closed" }), draft: draft({ state: "closed" }), sales: null,
     work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null } }),
@@ -1254,7 +1261,9 @@ async function cabinetCheck() {
   mkdirSync(outDir, { recursive: true });
   const STUBS = {
     createStudentCaseAccountAction: "export async function createStudentCaseAccountAction(previous, form) { const fields = Object.fromEntries(form.entries()); "
-      + "window.__cab.calls.push({ action: 'create', fields }); return { status: 'created', requestId: 'next-create', account: "
+      + "window.__cab.calls.push({ action: 'create', fields }); "
+      + "if (new URLSearchParams(location.search).get('create') === 'already') return { status: 'already_created', requestId: 'next-create', login: 'aidai.chynarova' }; "
+      + "return { status: 'created', requestId: 'next-create', account: "
       + "{ firstName: fields.first_name, lastName: fields.last_name, login: 'aidai.chynarova', password: '482915' } }; }",
     resetStudentPasswordAction: "export async function resetStudentPasswordAction(previous, form) { const fields = Object.fromEntries(form.entries()); "
       + "window.__cab.calls.push({ action: 'reset', fields }); return { status: 'reset', requestId: 'next-reset', password: '739104' }; }",
@@ -1341,6 +1350,8 @@ async function cabinetCheck() {
         const createdText = await created.innerText();
         check(createdText.includes("Пароль виден только сейчас: отправьте его студенту.") && createdText.includes("Логин: aidai.chynarova") && createdText.includes("Временный пароль: 482915"),
           `${w}: «Открыть кабинет» shows the login and the temporary password once, with the warning`);
+        await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "case-cabinet-created");
+        check(await focused(page) === "div:case-cabinet-created", `${w}: focus moves to the new password, which the staff member dictates or copies`);
         let calls = await page.evaluate(() => window.__cab.calls);
         check(calls.length === 1 && calls[0].action === "create" && calls[0].fields.first_name === "Айдай" && calls[0].fields.last_name === "Чынарова"
           && calls[0].fields.request_id === `${uuid("12121212", 20)}` && calls[0].fields.student_case_id === CASE_ID,
@@ -1357,6 +1368,21 @@ async function cabinetCheck() {
         check(clip.length === 1 && clip[0] === OPEN_MESSAGE, `${w}: «Скопировать сообщение для WhatsApp» puts the ready message with the login and password on the clipboard`);
         check((await created.innerText()).includes("Сообщение скопировано."), `${w}: the copy is confirmed in words`);
         check(errors.length === 0, `${w}: no browser errors (open)${errors.length ? `: ${errors.join("; ")}` : ""}`);
+        await context.close();
+      }
+
+      // 1b. Повтор запроса, ответ которого потерялся: кабинет уже есть. Об этом сказано словами, карточка обновилась и показывает
+      // новый пароль вместо формы, а не остаётся с устаревшим «Кабинета нет».
+      {
+        const { context, page, errors } = await open("?create=already");
+        await page.getByRole("button", { name: "Открыть кабинет", exact: true }).click();
+        await page.getByText("Этот кабинет уже открыт: логин aidai.chynarova. Пароль показывался один раз.").waitFor();
+        await page.waitForFunction(() => window.__cab.flips === 1, null, { timeout: 5000 });
+        check(await page.evaluate(() => window.__cab.refreshes) === 1, `${w}: «уже открыт» refreshes the card once`);
+        await page.getByRole("button", { name: "Выдать новый пароль", exact: true }).waitFor();
+        check(await page.getByTestId("cabinet-phase").innerText() === "Кабинет открыт" && await page.getByLabel("Имя").count() === 0,
+          `${w}: after «уже открыт» the card shows the open cabinet and its new-password action, not the stale form`);
+        check(errors.length === 0, `${w}: no browser errors («уже открыт»)${errors.length ? `: ${errors.join("; ")}` : ""}`);
         await context.close();
       }
 

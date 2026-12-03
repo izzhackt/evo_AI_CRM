@@ -138,7 +138,7 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
   });
   const cabinetAction = cabinetCard === null ? null
     : cabinetCard.action === "decide" && application ? (
-      <ApplicationDecision application={application} requestId={input.requestIds.platformAccess} quiet />
+      <ApplicationDecision application={application} requestId={input.requestIds.platformAccess} quiet flat registration />
     ) : (cabinetCard.action === "open" || cabinetCard.action === "reset") && input.cabinet ? (
       <CaseCabinetAccount studentCaseId={caseId} requestId={input.cabinet.requestId} firstName={input.cabinet.firstName}
         lastName={input.cabinet.lastName} portalOrigin={input.cabinet.portalOrigin} mode={cabinetCard.action}

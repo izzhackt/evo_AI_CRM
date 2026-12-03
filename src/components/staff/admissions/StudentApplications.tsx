@@ -9,6 +9,15 @@ import {
   type StudentApplicationActionState,
 } from "@/lib/student-application-contract";
 import { formatStudentApplicationAnswers, submittedDate } from "@/lib/student-application-presentation";
+import { cabinetWords } from "@/lib/v3/cabinet-wording";
+
+/** Слова формы в очередях «Заявки» и «Сегодня»; в карточке «Кабинет студента» те же места говорят «регистрация» (`cabinetWords.decision`). */
+const REQUEST_WORDS = {
+  label: "Решение по заявке",
+  reject: "Отклонить заявку",
+  conflict: "Заявка уже изменилась или связана с существующим кабинетом. Обновите данные перед решением.",
+  refresh: "Обновить заявку",
+} as const;
 
 const inputClass = "mt-1 min-h-11 w-full rounded-lg border border-control-edge bg-surface px-3 py-2 text-sm text-fg";
 
@@ -34,14 +43,17 @@ export function StudentApplicationAnswers({ application }: { application: Studen
  * Reused by both the Продажи «Заявки» queue and the lead-card «Доступ к
  * платформе» block, so it stays a small, self-contained form.
  */
-export function ApplicationDecision({ application, requestId, quiet = false, flat = false }: {
+export function ApplicationDecision({ application, requestId, quiet = false, flat = false, registration = false }: {
   application: StudentApplication; requestId: string;
+  /** Карточка «Кабинет студента» (03.12.2026): самостоятельная регистрация студента — «регистрация», не «заявка». */
+  registration?: boolean;
   /** Lead 360 (Э4): спокойная кнопка — сплошной красный отдан главному действию страницы. */
   quiet?: boolean;
   /** Правая панель «Заявок» (Э3): часть панели на волосяной линии, а не карточка в карточке. */
   flat?: boolean;
 }) {
   const router = useRouter();
+  const words = registration ? cabinetWords.decision : REQUEST_WORDS;
   const [state, action, pending] = useActionState<StudentApplicationActionState, FormData>(decideStudentApplicationAction, { status: "idle" });
   const [draft, setDraft] = useState({ decision: "approve", reason: "", requestId });
   const currentResult = state.requestId === draft.requestId ? state.status : "idle";
@@ -63,10 +75,10 @@ export function ApplicationDecision({ application, requestId, quiet = false, fla
     : currentResult === "saved" ? "Решение сохранено. Обновляем…"
     : currentResult === "invalid" ? "Проверьте причину отказа."
     : currentResult === "forbidden" ? "Недостаточно прав для этого решения."
-    : currentResult === "conflict" ? "Заявка уже изменилась или связана с существующим кабинетом. Обновите данные перед решением."
+    : currentResult === "conflict" ? words.conflict
     : currentResult === "unavailable" ? "Не удалось подтвердить сохранение. Повторите отправку с теми же данными."
     : "";
-  return <form ref={formRef} action={action} className={flat ? "space-y-4 border-t border-border pt-4" : "space-y-4 rounded-[10px] border border-border bg-surface p-4"} aria-label="Решение по заявке" aria-busy={pending}>
+  return <form ref={formRef} action={action} className={flat ? "space-y-4 border-t border-border pt-4" : "space-y-4 rounded-[10px] border border-border bg-surface p-4"} aria-label={words.label} aria-busy={pending}>
     <input ref={confirmRef} type="hidden" name="confirm_duplicate" defaultValue="" />
     <input type="hidden" name="application_id" value={application.id} />
     <input type="hidden" name="expected_revision" value={application.revision} />
@@ -80,20 +92,20 @@ export function ApplicationDecision({ application, requestId, quiet = false, fla
       </div>
       {draft.decision === "approve" ? <>
         <input type="hidden" name="reason" value="" />
-        <p className="text-sm text-fg-2">После одобрения студент получит доступ к личному кабинету.</p>
+        <p className="text-sm text-fg-2">После одобрения студент получит доступ к кабинету.</p>
       </> : <label className="block text-sm text-fg-2">Причина отказа — её увидит студент
         <textarea name="reason" required minLength={3} maxLength={1000} rows={3} value={draft.reason} onChange={(event) => change({ reason: event.target.value })} className={inputClass} />
       </label>}
       <button type="submit" className={quiet
         ? "min-h-11 rounded-lg border border-control-edge bg-surface px-4 py-2 text-sm font-semibold text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
         : "min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-50"}>
-        {pending ? "Сохраняем…" : draft.decision === "approve" ? "Одобрить и открыть кабинет" : "Отклонить заявку"}
+        {pending ? "Сохраняем…" : draft.decision === "approve" ? "Одобрить и открыть кабинет" : words.reject}
       </button>
     </fieldset>
     {currentResult === "possible_duplicate" && state.matches ? <PossibleDuplicatesNotice matches={state.matches} pending={pending}
       onConfirm={approveAnyway} confirmLabel="Всё равно одобрить"
       hint="Если это он, не одобряйте: появятся второй лид и второе дело. Откройте его дело: «Кабинет студента» → «Открыть кабинет»." /> : null}
     <div role="status" aria-live="polite" aria-atomic="true" className="text-sm text-fg-2">{message}</div>
-    {currentResult === "conflict" ? <button type="button" className="min-h-11 text-sm font-semibold text-accent hover:underline" onClick={() => router.refresh()}>Обновить заявку</button> : null}
+    {currentResult === "conflict" ? <button type="button" className="min-h-11 text-sm font-semibold text-accent hover:underline" onClick={() => router.refresh()}>{words.refresh}</button> : null}
   </form>;
 }

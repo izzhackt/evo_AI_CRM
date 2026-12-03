@@ -49,6 +49,18 @@ export function cabinetSignInDay(iso: string, today: string): string {
   return formatQueueDay(dayInOrganizationTimezone(new Date(iso)), today);
 }
 
+/**
+ * Момент входа, на который карточка может опираться: настоящее время (строка), null — «ни разу», undefined — «не
+ * прочитано». База даёт null и тому, кого не читает как привязанного (профиль заблокирован, членство не активно, 388):
+ * у такого студента пусты и логин, и почта, поэтому «ни разу» — только при логине или почте. Строка, которая не время,
+ * тоже «не прочитано»: страница не падает на испорченном ответе.
+ */
+function signInOf(cabinet: StudentCaseCabinet): string | null | undefined {
+  const value = cabinet.lastSignInAt;
+  if (typeof value === "string") return Number.isNaN(Date.parse(value)) ? undefined : value;
+  return value === null && (cabinet.login !== null || cabinet.email !== null) ? null : undefined;
+}
+
 function signInLine(cabinet: StudentCaseCabinet): string | null {
   return cabinet.login ? cabinetWords.lines.login(cabinet.login)
     : cabinet.email ? cabinetWords.lines.email(cabinet.email) : null;
@@ -76,7 +88,9 @@ function view(
  * - «Не входил» — кабинет открыт, дата входа пустая: новый пароль и готовое сообщение;
  * - «Входил 01.12» — кабинет открыт, студент входил: «Сбросить пароль»;
  * - «Закрыт» — дело закрыто, кабинет у него был: без действий, последний вход виден;
- * - «Кабинет открыт» (запасное) — открыт, но даты входа в ответе базы нет: слова «не входил» и «входил» не говорим.
+ * - «Кабинет открыт» (запасное показание, не шестой статус) — открыт, но даты входа в ответе базы нет или студента база
+ *   не читает (заблокирован, неактивен): слова «не входил» и «входил» не говорим; пароль предлагаем, только если студента
+ *   видно по логину или почте.
  *
  * null — карточки нет: состояние не прочитано и регистрации, которая ждёт решения, тоже нет.
  */
@@ -91,7 +105,7 @@ export function cabinetCardView(input: CabinetCardInput): CabinetCardView | null
     if (cabinet?.state !== "open") {
       return cabinet === null ? null : view("none", cabinetWords.state.none, "neutral", [cabinetWords.lines.closedNoCabinet, rejected], null);
     }
-    const signedInAt = cabinet.lastSignInAt;
+    const signedInAt = signInOf(cabinet);
     return view("closed", cabinetWords.state.closed, "neutral", [
       typeof signedInAt === "string" ? cabinetWords.lines.closedSignedIn(caseMomentLabel(signedInAt, input.today))
         : signedInAt === null ? cabinetWords.lines.closedNeverSignedIn : cabinetWords.lines.closed,
@@ -99,7 +113,12 @@ export function cabinetCardView(input: CabinetCardInput): CabinetCardView | null
     ], null);
   }
 
+  // Студент принял приглашение, но регистрацию отклонили: ждать нечего.
+  if (cabinet?.state === "bound" && application?.status === "rejected") {
+    return view("none", cabinetWords.state.none, "neutral", [cabinetWords.lines.boundRejected, rejected], null);
+  }
   // Регистрация студента ждёт решения, или студент принял приглашение и ждёт её: решают «Одобрить»/«Отклонить».
+  // Она главнее состояния кабинета: у регистрации, которая ждёт решения, открытого кабинета по инвариантам базы не бывает.
   if (registration || cabinet?.state === "bound") {
     return view("pending", cabinetWords.state.pending, "warn", [
       registration ? cabinetWords.lines.pending : cabinetWords.lines.pendingInvited,
@@ -117,7 +136,11 @@ export function cabinetCardView(input: CabinetCardInput): CabinetCardView | null
   }
 
   // Кабинет открыт: входил ли студент, говорит только дата входа из базы.
-  const signedInAt = cabinet.lastSignInAt;
+  const signedInAt = signInOf(cabinet);
+  // Студента база не читает (заблокирован, членство не активно): ни «Не входил», ни пароля, который она откажется выдать.
+  if (typeof signedInAt !== "string" && cabinet.login === null && cabinet.email === null) {
+    return view("open", cabinetWords.state.open, "warn", [cabinetWords.lines.openUnreadable, rejected], null);
+  }
   if (typeof signedInAt === "string") {
     return view("signedIn", cabinetWords.signedIn(cabinetSignInDay(signedInAt, input.today)), "ok", [
       cabinetWords.lines.signedIn(caseMomentLabel(signedInAt, input.today)), signInLine(cabinet), rejected,

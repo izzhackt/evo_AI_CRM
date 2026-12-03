@@ -743,8 +743,8 @@ async function readCaseProfile(
   // Один и тот же набор чтений и в той и в другой ветке; отброшенный ответ при сбое ветки лида не оставляет необработанной ошибки.
   const fullCaseRead = loadFullCase(actor, view.studentCase);
   fullCaseRead.catch(() => {});
-  // Происхождение кабинета (только `pending`) и почта клиента для «Доступа к порталу» (только Admin) зависят
-  // от номера дела, а не от разделов дела: идут вместе с ними, а не тремя шагами после.
+  // Происхождение кабинета (только `pending`) зависит от номера дела, а не от разделов дела: идёт вместе с ними, а не
+  // шагами после. Карточка дела его больше не использует (03.12.2026), оно нужно карточке лида и уйдёт вместе с ней.
   const cabinetRead = view.studentCase.state === "pending" ? readStudentCaseCabinetOrigin(actor, canonicalCaseId) : null;
   cabinetRead?.catch(() => {});
   const links = earlyLinks !== null && requestedCaseId === canonicalCaseId

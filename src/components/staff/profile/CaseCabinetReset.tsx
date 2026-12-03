@@ -39,8 +39,8 @@ export function CaseCabinetReset({ studentCaseId, requestId, login, email, label
   if (done) {
     const { password } = state;
     const signIn = login
-      ? <p>{cabinetWords.lines.login(login)}</p>
-      : email ? <p>{cabinetWords.lines.email(email)}</p> : null;
+      ? <p>{cabinetWords.labels.login}: <span className="break-all font-mono text-fg">{login}</span></p>
+      : email ? <p>{cabinetWords.labels.email}: <span className="break-all font-mono text-fg">{email}</span></p> : null;
     const copy = async () => {
       try {
         await navigator.clipboard.writeText(studentPasswordResetMessage({ login, email }, password, portalOrigin));

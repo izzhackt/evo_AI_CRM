@@ -253,7 +253,7 @@ function draft(fields = {}) {
     },
     contract: { workspace: contractWorkspace(admin, fields.reviewedSource ?? false), handoff: HANDOFF },
     handoffAcknowledgement: fields.handoff ?? HANDOFF_ACCEPTED, salesHandoffAcknowledgement: null,
-    saleConditions: null, leadCabinetCase: null, contractSignedAt: null, handedOffBy: { name: "Эрмек Токтосунов", at: "2026-08-30T06:00:00.000Z" },
+    saleConditions: fields.saleConditions ?? null, leadCabinetCase: null, contractSignedAt: null, handedOffBy: { name: "Эрмек Токтосунов", at: "2026-08-30T06:00:00.000Z" },
   };
 }
 
@@ -269,6 +269,8 @@ const SCENARIOS = {
   "admin-same-currency": { actor: ADMIN, profile: profile(), draft: draft(), agreement: AGREEMENT.same },
   // Разные валюты стоимости и траншей: оплачено и остаток — по каждой валюте, без пересчёта.
   "admin-cross-currency": { actor: ADMIN, profile: profile(), draft: draft(), agreement: AGREEMENT.cross },
+  // Дело с лидом продаж, условия которого читаются: «Условия продажи» ведут в карточку лида (на деле «Данных продажи» нет).
+  "admin-lead-linked": { actor: ADMIN, profile: { ...profile(), leadId: LEAD_ID }, draft: draft({ saleConditions: { leadId: LEAD_ID } }), agreement: AGREEMENT.same },
   // Финансовый стоп: строка сводки с чипом (без боковой полосы), «Стопы» открывает панель.
   "admin-stop": { actor: ADMIN, profile: profile({ financeStop: STOP.reason }), draft: draft({ stop: true }), agreement: AGREEMENT.same },
   // Предупреждение о шаблоне — тому, кто смотрит: куратор — кто добавляет; Admin — что сделать самому.
@@ -317,7 +319,7 @@ function caseBody(name) {
     requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "",
       wishesCard: "", educationCard: "", conditionsCard: "", step: uuid("12121212", 1), assignCurator: uuid("12121212", 2), portal: uuid("12121212", 3), note: uuid("12121212", 4) },
     notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] },
-    curators: [], curatorsAvailable: true, hrefFor, salesDataOpen: false, closure: null,
+    curators: [], curatorsAvailable: true, hrefFor, closure: null,
   });
   return { actions: parts.actions, body: createElement(Profile, {
     profile: item.profile, draft: item.draft, sales: null, actor: item.actor, organizationId: ORG,

@@ -28,7 +28,7 @@
  *     Снимок делается после загрузки картинок (логотип next/image — lazy) и
  *     шрифтов. Во весь рост меню разделов на время снимка статично: иначе
  *     липкая колонка высотой в экран обрывается на 900 px. Раскрытые разделы
- *     («Настроить», «Данные продажи») снимаются экраном, прокрученным к
+ *     («Настроить») снимаются экраном, прокрученным к
  *     разделу, и во весь рост.
  *
  *     Вид лида (`?id=…`, Э4 — позже) рендерится тем же `Profile` без частей
@@ -258,7 +258,7 @@ function draft(fields = {}) {
       requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
     },
     contract: null, handoffAcknowledgement: fields.handoff ?? HANDOFF_ACCEPTED, salesHandoffAcknowledgement: null,
-    saleConditions: fields.saleConditions ?? null, ...(fields.saleConditionsUnavailable ? { saleConditionsUnavailable: true } : {}),
+    saleConditions: fields.saleConditions ?? null,
     leadCabinetCase: null, contractSignedAt: null,
     handedOffBy: fields.handedOffBy === undefined ? HANDED_OFF_BY : fields.handedOffBy,
   };
@@ -430,7 +430,7 @@ const SCENARIOS = {
     work: work({ aiConsent: { status: null, decidedAt: null, aiAllowed: false } }) },
   "ai-consent-none-no-portal": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
     work: work({ aiConsent: { status: null, decidedAt: null, aiAllowed: true } }) },
-  // Admin по делу, связанному с лидом: контакты, доступ к порталу, продажа, оплата, «Данные продажи».
+  // Admin по делу, связанному с лидом: контакты, доступ к порталу, продажа, оплата.
   "admin": { actor: ADMIN, profile: profile({ leadId: LEAD_ID, email: "student@example.invalid", phone: "+996 000 000 001" }),
     draft: draft({ finance: true, contract: true, paidPercent: 40, paid: "600 USD", remaining: "900 USD", saleConditions: SALE_CONDITIONS,
       studentApplication: { id: uuid("11111111", 1), status: "approved", revision: 1, email: "student@example.invalid", questionnaire: {},
@@ -467,8 +467,8 @@ const SCENARIOS = {
     work: { ...work({ row: queueRow({ state: "pending", flags: ["needs_curator"] }), tasks: { kind: "forbidden" },
       chat: { kind: "forbidden" } }), needsCurator: true } },
   // Дело прямого студента, лида для чтения нет: «Контакты» из полей анкеты с одной подписью «не подтверждено»,
-  // «Направление» - из снимка дела (290); в строке очереди другое значение, и оно не берётся. «Данные продажи» -
-  // условия лида только чтением: сумма и день продажи, внесённые при создании дела.
+  // «Направление» - из снимка дела (290); в строке очереди другое значение, и оно не берётся. «Данных продажи» на «Обзоре»
+  // нет (решение владельца 03.12.2026), даже если условия в чтении дела пришли: рисовать их некому.
   "direct-case": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: "MY", profileFields: DIRECT_FIELDS, saleConditions: DIRECT_SALE_CONDITIONS }),
     work: work({ row: queueRow({ direction: "CN", flags: [] }) }) },
@@ -483,25 +483,20 @@ const SCENARIOS = {
       profileFields: profileFields([profileField("mobile_phone", "0000 000 005 0000 000 006", "needs_review"), profileField("student_email", "a@example.invalid?subject=x", "needs_review")]) }),
     work: work({ row: null }) },
   // Направления в снимке нет: «Не выбрано», даже если строка очереди или страна цели что-то говорят (запасных путей нет);
-  // телефон подтверждён (без подписи), почта нет (своя подпись). Условий продажи у дела нет - группы нет.
+  // телефон подтверждён (без подписи), почта нет (своя подпись).
   "direct-case-no-row": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: null,
       profileFields: profileFields([profileField("mobile_phone", "+996 000 000 002", "confirmed"), profileField("student_email", "student-2@example.invalid", "conflict")]) }),
     work: work({ row: queueRow({ direction: "CN", flags: [] }) }) },
-  // Права на анкету нет: ни «Контактов», ни выдуманного направления; у читателя без финансового раздела сервер отдал
-  // условия без денег - в группе только день продажи.
+  // Права на анкету нет: ни «Контактов», ни выдуманного направления.
   "direct-case-closed-fields": { actor: CURATOR, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: null, profileFields: null,
       saleConditions: { ...DIRECT_SALE_CONDITIONS, serviceCostMinor: null, serviceCostCurrency: null } }),
     work: work({ row: null }) },
-  // Дело прямого студента с заполненными блоками: четыре блока, подзаголовки, период бюджета словом, без форм.
+  // Дело прямого студента с условиями во всех четырёх блоках: на «Обзоре» их всё равно нет.
   "direct-case-sale-full": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: "CN", profileFields: DIRECT_FIELDS,
       saleConditions: { ...SALE_CONDITIONS, leadId: LEAD_ID, paidMinor: null, paidCurrency: null, paidRaw: "" } }),
-    work: work({ row: null }) },
-  // Чтение условий не удалось: группа называет это, страница работает.
-  "direct-case-sale-unavailable": { actor: ADMIN, profile: profile(), sales: null,
-    draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: "MY", profileFields: DIRECT_FIELDS, saleConditionsUnavailable: true }),
     work: work({ row: null }) },
   // Просмотр роли Admin: ничего не пишет — ни «Принять дело», ни задачи, ни заметки, даже если снимок ждёт ответа.
   "preview-awaiting": { actor: { ...ADMIN, presentationRole: "admissions" }, profile: profile(), draft: draft({ handoff: HANDOFF_PENDING }), sales: null,
@@ -555,7 +550,7 @@ function buildParts(name) {
       direction: uuid("12121212", 17),
     },
     notes: item.notes ?? NOTES, history: item.history ?? null, curators: [], curatorsAvailable: true, hrefFor,
-    salesDataOpen: false, closure: item.closure ?? null, cabinet: item.cabinet ?? null,
+    closure: item.closure ?? null, cabinet: item.cabinet ?? null,
   });
   return { item, parts, hrefFor };
 }
@@ -613,7 +608,7 @@ function renderPage(name, { closeDialog = false } = {}) {
 
 // --- вид лида (`?id=…`): тот же Profile без частей дела ----------------------
 // Лид после продажи с передачей в поступление: «Продажи», проверка договора,
-// условия продажи — та же часть SalesOverview, что на деле уходит в «Данные продажи».
+// условия продажи — часть SalesOverview.
 const LEAD = {
   actor: ADMIN,
   profile: { ...profile({ leadId: LEAD_ID, email: "student@example.invalid", phone: "+996 000 000 001" }),
@@ -743,7 +738,6 @@ async function screenshots() {
     const [width, full] = suffix.replace(/^[a-z-]+-(?=\d)/u, "").split("-");
     return { suffix, context: SIZES[width], full: full === "full", ...extra };
   };
-  const SALES = { do: "sales", at: '[data-testid="v3-case-sales-data"]' };
   const CASE_PAGES = [
     ["curator-accept", ["1440", "1440-full", "1280", "390", "390-full"].map((suffix) => shot(suffix))],
     ["curator", [
@@ -755,7 +749,6 @@ async function screenshots() {
     ]],
     ["admin", [
       ...["1440", "1440-full", "1280", "390-full"].map((suffix) => shot(suffix)),
-      ...["sales-1440", "sales-1440-full", "sales-1280", "sales-1280-full", "sales-390", "sales-390-full"].map((suffix) => shot(suffix, SALES)),
     ]],
     ["admin-declined", ["1440", "390-full"].map((suffix) => shot(suffix))],
     ["unread", ["1440", "1280", "390", "390-full"].map((suffix) => shot(suffix))],
@@ -775,8 +768,7 @@ async function screenshots() {
       // Review 27.09: Admin со всеми фактами (контакты, оплата, продажа), открытые «⋯» и группы правки;
       // лента — строка о непрочитанном журнале, пустая, раскрытое «Показать ещё»; просмотр роли.
       ["admin", "admin", [...["1440", "1440-full", "1280-full", "390-full"].map((suffix) => shot(suffix)),
-        shot("menu-1440", { do: "menu" }), shot("menu-390", { do: "menu" }),
-        shot("sales-1440-full", SALES)]],
+        shot("menu-1440", { do: "menu" }), shot("menu-390", { do: "menu" })]],
       ["unread", "unread", ["1440", "390-full"].map((suffix) => shot(suffix))],
       ["fresh", "fresh", ["1440", "390-full"].map((suffix) => shot(suffix))],
       ["preview", "preview-awaiting", ["1440", "1440-full", "390"].map((suffix) => shot(suffix))],
@@ -837,7 +829,6 @@ async function capture(pages, outDir, filePrefix, compareMarkup, leadMarkup) {
         await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
         await settle(page);
         if (action === "step") await page.click('[data-testid="v3-case-next-step"] button');
-        if (action === "sales") await page.click('[data-testid="v3-case-sales-data"] > summary');
         // Панель «Принять дело» (Э4): модальный <dialog> верхнего слоя — как после щелчка по главному действию.
         if (action === "accept") {
           await page.evaluate(() => {

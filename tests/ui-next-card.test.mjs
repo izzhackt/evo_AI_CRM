@@ -128,7 +128,8 @@ test("действия карточки те же, что у прежнего в
 test("якоря и цели фокуса прежнего вида на месте: на них ссылаются события ленты и панели ответа", () => {
   const admin = page("case-admin");
   assert.doesNotMatch(admin, /id="case-feed"/u, "ленты на «Обзоре» дела нет");
-  for (const id of ["case-header", "case-facts", "case-tasks", "sales-data"]) assert.match(admin, new RegExp(`id="${id}"`, "u"), id);
+  for (const id of ["case-header", "case-facts", "case-tasks"]) assert.match(admin, new RegExp(`id="${id}"`, "u"), id);
+  assert.doesNotMatch(admin, /id="sales-data"|id="sale-conditions"|Данные продажи/u, "«Данных продажи» на «Обзоре» дела нет (03.12.2026)");
   // Кабинет студента (03.12.2026) — своя карточка с якорем, на который ведёт значок шапки; группы «portal-access» больше нет.
   assert.match(page("case-cabinet-never"), /id="case-cabinet"/u);
   assert.doesNotMatch(admin, /id="portal-access"/u);

@@ -314,14 +314,10 @@ test("page: «Доступ к порталу» and its e-mail invitation are gon
   }
 });
 
-test("page: «Данные продажи» is a block of its own, one collapsed row, without the cabinet", () => {
+test("page: the case overview has no «Данные продажи» block, no sale forms and no card of its own for them", () => {
   const html = page("case-admin");
-  const start = html.indexOf('data-testid="v3-case-groups-card"');
-  assert.ok(start > 0, "the sales card is on the page");
-  const block = html.slice(start, html.indexOf('data-testid="v3-case-sales-data"', start) + 600);
-  assert.equal([...block.matchAll(/>Данные продажи</gu)].length, 1, "the words «Данные продажи» stand once, not as a card title and a row title");
-  assert.match(html, /id="sales-data"[\s\S]*?id="sale-conditions"/u, "the sale forms stay inside");
-  assert.doesNotMatch(block, /Кабинет/u);
+  assert.doesNotMatch(html, /data-testid="v3-case-groups-card"|data-testid="v3-case-sales-data"|id="sales-data"|id="sale-conditions"/u);
+  assert.doesNotMatch(text(html), /Данные продажи/u);
 });
 
 test("page: a student the database does not read shows «Кабинет открыт» with the reason and no buttons", () => {

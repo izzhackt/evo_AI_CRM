@@ -83,7 +83,7 @@ export function LeadSaleConditions({
   conditions: LeadSaleConditionsSnapshot;
   requestId: string;
   readOnly?: boolean;
-  /** Дело студента, «Данные продажи»: «Сохранить условия» — спокойная кнопка, не второй красный. */
+  /** «Сохранить условия» — спокойная кнопка, не второй красный. */
   quiet?: boolean;
   /**
    * Lead 360 (Э4): группа правки без своей карточки — заголовок и якорь

@@ -590,6 +590,18 @@ _Avoid_: internal employee profile, inferred consent
 The precedence used to resolve competing claims: latest user or EVO director confirmation, applicable signed agreement, current official external source, newest active EVO document, latest confirmed email or WhatsApp agreement, then legacy Notion or draft material.
 _Avoid_: newest file wins, all sources are equal
 
+**Student Cabinet** («кабинет»):
+The student's own login space in EVO, on the website and in the phone app, where the student sees the case, the documents and the chat with the team. Students already read «Кабинет студента», «Войти в кабинет» and «Ваш кабинет EVO», so «кабинет» is the one Russian word for it in every staff screen, ready message, error and document (decision of the owner, 2026-12-03). «Платформа» stays only the name of the EVO Platform product and its Settings section; the English "Student Portal" in architecture documents means the same thing as the cabinet.
+_Avoid_: портал, платформа, аккаунт, личный кабинет, «доступ к порталу», «доступ к платформе» (as names of the cabinet)
+
+**Cabinet State**:
+The one status the staff card shows for a case's cabinet, with one or two actions, read from the database and never guessed in the browser: «Кабинета нет» (action «Открыть кабинет»: a temporary password and a ready WhatsApp message); «Ждёт решения» (the student's own «Новая регистрация» is waiting: «Одобрить», «Отклонить»); «Не входил» (the cabinet is open and the student has never signed in: a new password and the ready WhatsApp message); «Входил 12.11» (the date of the last sign-in: «Сбросить пароль»); «Закрыт» (the case is closed: no cabinet actions, the date of the last sign-in stays visible). The System Admin and the curator of the case may open a cabinet and reset a password (363, 374); the curator sends the ready message to the student by hand in WhatsApp. EVO sends no invitation e-mail.
+_Avoid_: a sixth status, e-mail delivery states (invitation sent, provider confirmed, code), «анкета ждёт решения» as a cabinet status
+
+**New Registration** («Новая регистрация»):
+A student's own sign-up through the personal registration link, waiting for a staff decision. «Заявка» is only an application to a university (see University Application) and «Анкета» is only the student's profile questionnaire; neither word names a registration or a request for access.
+_Avoid_: заявка на доступ, заявка (for a registration), анкета (for a registration)
+
 ## Admin knowledge migration — 2026-09-19
 
 Current contract: [CRM Knowledge Base](docs/archive/plans/2026-09-19-crm-knowledge-base-plan.md). Astra owns the Admin library, local-source migration/sorting and export. Fable owns Portal/App and coordinates shared schema/release operations until recorded handoff.

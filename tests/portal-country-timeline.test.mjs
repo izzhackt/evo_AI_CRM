@@ -340,26 +340,6 @@ test("the CSCA step links to the in-app module when it exists, otherwise to csca
   assert.deepEqual(link({ csca: "/portal/csca" }), [{ id: "csca", label: "CSCA: даты сессий и регистрация", href: "/portal/csca", external: false }]);
 });
 
-test("the iPhone bundles the same seven files in the app and the unit-test target", () => {
-  const project = read("ios/project.yml");
-  for (const key of COUNTRY_TIMELINE_FILE_KEYS) {
-    const entries = project.match(new RegExp(`- path: \\.\\./src/content/timelines/${key}\\.json\\n\\s+buildPhase: resources`, "g"));
-    assert.equal(entries?.length, 2, `${key}.json must be a resource of both targets`);
-  }
-  // No other resource with a timeline file name, and the generated project points at the same files.
-  const paths = [...project.matchAll(/- path: (\S+\.json)/g)].map((m) => m[1]);
-  const names = paths.map((path) => path.split("/").at(-1));
-  for (const key of COUNTRY_TIMELINE_FILE_KEYS) {
-    assert.equal(names.filter((name) => name === `${key}.json`).length, 2, key);
-    assert.ok(paths.filter((path) => path.endsWith(`/${key}.json`)).every((path) => path === `../src/content/timelines/${key}.json`), key);
-  }
-  const pbxproj = read("ios/EVOAdmissions.xcodeproj/project.pbxproj");
-  for (const key of COUNTRY_TIMELINE_FILE_KEYS) {
-    assert.equal(pbxproj.match(new RegExp(`/\\* ${key}\\.json in Resources \\*/ = \\{isa = PBXBuildFile`, "g"))?.length, 2, key);
-  }
-  assert.match(pbxproj, /path = timelines;/);
-});
-
 test("the country choice answer parses strictly; the SQL list is the same product list", () => {
   assert.deepEqual(COUNTRY_CHOICE_VALUES, ["CN", "MY", "AE", "TR", "IT", "CZ", "UNDECIDED"]);
   const saved = { country: "UNDECIDED", source: "saved", savedAt: "2026-10-16T10:00:00.123456+00:00" };

@@ -33,7 +33,7 @@ before coding.
 
 - `src/`, `tests/`, and the root `package.json`: the EVO Platform application
   (staff CRM, student portal, API routes).
-- `supabase/`: migrations and database tests; `ios/`: the student iPhone app.
+- `supabase/`: migrations and database tests; `mobile/`: the student mobile app (Expo).
 - `deploy/`, `docker-compose.prod.yml`, and `Dockerfile`: production deployment
   definitions; `deploy/edge/` holds the public edge proxy config.
 - `docs/`: product, architecture, operations, and business documentation.

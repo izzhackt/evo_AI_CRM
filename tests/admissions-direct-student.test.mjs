@@ -35,6 +35,7 @@ import {
 } from "../src/lib/admissions-direct-student-contract.ts";
 import * as contract from "../src/lib/admissions-direct-student-contract.ts";
 import * as wording from "../src/lib/v3/wording.ts";
+import * as pipelineSteps from "../src/lib/admissions-pipeline-steps.ts";
 
 const require = createRequire(import.meta.url);
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -198,6 +199,7 @@ function addStudentDetails() {
     "@/components/icons": { Icon: () => null },
     "@/lib/admissions-direct-student-contract": contract,
     "@/lib/v3/wording": wording,
+    "@/lib/admissions-pipeline-steps": pipelineSteps,
   };
   const loaded = { exports: {} };
   new Function("require", "module", "exports", code)((id) => {
@@ -212,14 +214,16 @@ test("«Этап и деньги» stays collapsed, so its row names a price the
   const { sectionSummary } = addStudentDetails();
   const row = (overrides, costPrefilled) => sectionSummary("money", draft(overrides), costPrefilled).map((part) => part.text).join(" · ");
   // China: the form filled 1 500 USD in and nobody touched it. With migration 378 it replaces the price sales recorded.
-  const china = { country: "CN", costAmount: minorToAmount(Number(CHINA_DEFAULT_COST.amount) * 100), costCurrency: CHINA_DEFAULT_COST.currency };
-  assert.equal(row(china, true), "Новые · 1 500 USD · по умолчанию для Китая");
+  // Выбор Китая ставит и входной шаг его доски — «Сбор документов» (`cn.json`, 03.12.2026).
+  const china = { country: "CN", stage: "documents", costAmount: minorToAmount(Number(CHINA_DEFAULT_COST.amount) * 100), costCurrency: CHINA_DEFAULT_COST.currency };
+  assert.equal(row(china, true), "Сбор документов · 1 500 USD · по умолчанию для Китая");
   // The student typed a price (even the same one): shown as typed, without the note.
-  assert.equal(row({ ...china, costAmount: "2 000" }, false), "Новые · 2 000 USD");
-  assert.equal(row(china, false), "Новые · 1 500 USD");
+  assert.equal(row({ ...china, costAmount: "2 000" }, false), "Сбор документов · 2 000 USD");
+  assert.equal(row(china, false), "Сбор документов · 1 500 USD");
   // No price, no note (a stale flag adds nothing); the stage and the other parts follow as before.
-  assert.equal(row({ ...china, costAmount: "" }, true), "Новые");
-  assert.equal(row({ ...china, stage: "shortlist", signedOn: "2026-10-01" }, true), "Подбор вузов · 1 500 USD · по умолчанию для Китая · договор 01.10.2026");
+  assert.equal(row({ ...china, costAmount: "" }, true), "Сбор документов");
+  assert.equal(row({ ...china, stage: "visa", signedOn: "2026-10-01" }, true), "Виза · 1 500 USD · по умолчанию для Китая · договор 01.10.2026");
+  assert.equal(row({ country: "MY" }, false), "Новые", "other countries keep today's steps");
   // The drawer hands its «filled in, not touched» flag to the summary, and the flag drops when the price is typed.
   assert.match(drawer, /summary=\{sectionSummary\(section\.key, draft, costPrefilled\)\}/u);
   assert.match(drawer, /const setCost = \(key: "costAmount" \| "costCurrency", value: string\) => \{\s+setCostPrefilled\(false\);/u);

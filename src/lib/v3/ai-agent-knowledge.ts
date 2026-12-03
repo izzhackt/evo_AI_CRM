@@ -9,6 +9,7 @@
  * Storage (`imagePath`) — только для сервера CRM: нормализаторы их не
  * пропускают в браузер, остаётся лишь «есть картинка».
  */
+import { UPLOAD_MAX_BYTES } from "../portal/upload-limits.ts";
 import {
   AiAgentShapeError,
   createSseDecoder,
@@ -39,7 +40,7 @@ const iso = (value: unknown): string | null => (typeof value === "string" && !Nu
 // ------------------------------------------------------------------ upload
 
 /** Предел файла — как у bucket `platform-ai-agent-knowledge` (271, §4.5). */
-export const AI_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+export const AI_UPLOAD_MAX_BYTES = UPLOAD_MAX_BYTES;
 export const AI_UPLOAD_ACCEPT_LABEL = "PDF, DOCX, XLSX, CSV, TXT, MD, PNG, JPEG · до 25 МБ";
 
 export type AiUploadKind = "pdf" | "docx" | "xlsx" | "csv" | "text" | "image";

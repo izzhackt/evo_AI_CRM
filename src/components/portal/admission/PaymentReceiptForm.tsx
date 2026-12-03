@@ -2,6 +2,7 @@
 
 import { FileText, Image as ImageIcon, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
@@ -97,7 +98,7 @@ function HiddenFileInput({
       ref={inputRef}
       className="pt-pay-file-input"
       type="file"
-      accept="image/jpeg,image/png,application/pdf"
+      accept={UPLOAD_DOCUMENT_ACCEPT}
       aria-label={label}
       tabIndex={-1}
       disabled={disabled}

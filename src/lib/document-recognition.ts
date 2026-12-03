@@ -1,8 +1,9 @@
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "./portal/upload-limits.ts";
 import { PROFILE_FIELDS, PROFILE_FIELD_BY_KEY, PROFILE_FIELD_KEYS, isProfileFieldKey, type ProfileFieldKey } from "./student-profile-fields.ts";
 
 // Pure shared contract only: no authorization, I/O, provider dispatch or profile writes.
 export const DOCUMENT_RECOGNITION_LIMITS = Object.freeze({
-  maxSourceBytes: 25 * 1024 * 1024, maxPdfPages: 20, maxCandidates: 61,
+  maxSourceBytes: UPLOAD_MAX_BYTES, maxPdfPages: 20, maxCandidates: 61,
   maxSnippetCodePoints: 240, maxWarnings: 16, maxWarningCodePoints: 240,
   maxResultBytes: 256 * 1024, maxOutputTokens: 6000,
 });
@@ -67,7 +68,7 @@ export type DocumentRecognitionFingerprintInput = Readonly<{
 }>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MIME_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
+const MIME_TYPES = UPLOAD_DOCUMENT_MIME_TYPES;
 const FINGERPRINT_KEYS = [
   "organization_id", "student_case_id", "student_profile_id", "source_document_slot_id", "source_version_id",
   "source_sha256", "source_bytes", "source_mime", "source_pages", "actor_auth_user_id", "actor_membership_id",

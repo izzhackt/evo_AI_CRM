@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES, UPLOAD_MULTIPART_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "../portal/upload-limits.ts";
 import { decodeReceiptUploadTarget, decodeReceiptDownloadTarget, decodeContractDownloadTarget, receiptTargetErrorStatus } from "../payment-receipt-target.ts";
 import "server-only";
 
@@ -46,12 +47,8 @@ import { applyDownloadName, resolveDownloadName } from "./download-file-name.ts"
  */
 
 export const BUCKET_ID = "platform-documents";
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const ACCEPTED_MIME_TYPES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-]);
+const MAX_FILE_BYTES = UPLOAD_MAX_BYTES;
+const ACCEPTED_MIME_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -100,7 +97,7 @@ export async function readValidatedUpload(
   | Readonly<{ status: "error"; response: Response }>
 > {
   const contentLength = Number(request.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > MAX_FILE_BYTES + 1024 * 1024) {
+  if (Number.isFinite(contentLength) && contentLength > UPLOAD_MULTIPART_MAX_BYTES) {
     return { status: "error", response: errorResponse(413, "file_too_large") };
   }
   const contentType = request.headers.get("content-type");

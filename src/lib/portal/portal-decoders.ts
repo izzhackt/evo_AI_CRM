@@ -10,6 +10,7 @@ import {
   type PlatformObligationCategory,
   type PlatformObligationStatus,
 } from "../platform-case-operations-contract.ts";
+import { UPLOAD_DOCUMENT_MIME_TYPES } from "./upload-limits.ts";
 
 export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -23,11 +24,7 @@ const NOTIFICATION_CODE_PATTERN = /^[a-z][a-z0-9_.-]*$/;
 const CONTROL_CHARACTER_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const MAX_POSTGRES_BIGINT = BigInt("9223372036854775807");
 
-export const DOCUMENT_MIME_TYPES = [
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-] as const;
+export const DOCUMENT_MIME_TYPES = UPLOAD_DOCUMENT_MIME_TYPES;
 
 export type DocumentMimeType = (typeof DOCUMENT_MIME_TYPES)[number];
 

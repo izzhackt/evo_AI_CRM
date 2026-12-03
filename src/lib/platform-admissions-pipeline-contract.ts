@@ -4,7 +4,12 @@
  * MUST stay free of any server-only import (supabase/server is traced into
  * the client bundle otherwise — the Build gate enforces it).
  */
-/** The 9 kanban columns, in board order (tab 1 then tab 2). */
+/**
+ * The 9 known step keys, in board order — the database rule (`CHECK` of migration 187, the lists of
+ * `move_case_pipeline_v2`; `tests/admissions-pipeline-steps.test.mjs` pins both sides). Which of them a board shows,
+ * their words and tabs live per direction in `src/content/pipelines/admissions/*.json`, read only through
+ * `admissions-pipeline-steps.ts`.
+ */
 export const ADMISSIONS_PIPELINE_STAGES = [
   "new",
   "shortlist",
@@ -19,33 +24,6 @@ export const ADMISSIONS_PIPELINE_STAGES = [
 export type AdmissionsPipelineStage = (typeof ADMISSIONS_PIPELINE_STAGES)[number];
 
 export type AdmissionsPipelineTab = "admission" | "visa";
-
-export const ADMISSIONS_PIPELINE_TAB_STAGES: Readonly<
-  Record<AdmissionsPipelineTab, readonly AdmissionsPipelineStage[]>
-> = Object.freeze({
-  admission: ["new", "shortlist", "documents", "ready_to_submit", "awaiting_decision"],
-  visa: ["confirmed", "visa", "predeparture", "arrived"],
-});
-
-export function admissionsPipelineTabOf(stage: AdmissionsPipelineStage): AdmissionsPipelineTab {
-  return ADMISSIONS_PIPELINE_TAB_STAGES.admission.includes(stage) ? "admission" : "visa";
-}
-
-/**
- * Этап, который телефон (одна колонка доски) показывает при открытии (Э8.11):
- * этап из адреса (`?stage=`), если он из этого раздела, — обновление страницы
- * его сохраняет; иначе первый этап с делами; все этапы пусты — первый.
- */
-export function admissionsNarrowStage(
-  tab: AdmissionsPipelineTab,
-  rows: readonly Readonly<{ pipelineStage: AdmissionsPipelineStage }>[],
-  requested: string | null | undefined,
-): AdmissionsPipelineStage {
-  const stages = ADMISSIONS_PIPELINE_TAB_STAGES[tab];
-  return stages.find((stage) => stage === requested)
-    ?? stages.find((stage) => rows.some((row) => row.pipelineStage === stage))
-    ?? stages[0];
-}
 
 export type AdmissionsPipelineRow = Readonly<{
   studentCaseId: string;

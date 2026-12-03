@@ -19,7 +19,8 @@ import {
   stagePhase,
   stageTrack,
 } from "../src/lib/v3/stages.ts";
-import { admissionsPipelineStage, admissionsPipelineTab } from "../src/lib/v3/wording.ts";
+import { admissionsPipelineTab } from "../src/lib/v3/wording.ts";
+import { stageLabel } from "../src/lib/admissions-pipeline-steps.ts";
 
 /**
  * Э1.3–Э1.4 плана редизайна (26.09.2026): общие блоки staff CRM — чип, срок
@@ -55,7 +56,12 @@ test("one stage set: the owner's sales and admissions words, three phases", () =
     "Поступление подтверждено", "Оформление визы", "Подготовка к выезду", "Прибыл",
   ]);
   // Слово этапа — то же, что у доски и «Студентов»: один словарь.
-  for (const stage of ADMISSIONS_TRACK_STAGES) assert.equal(admissionsStageTitle(stage), admissionsPipelineStage(stage));
+  for (const stage of ADMISSIONS_TRACK_STAGES) assert.equal(admissionsStageTitle(stage), stageLabel(stage));
+  // Китай (`cn.json`): шесть шагов; дело в шаге, которого у Китая нет, названо словом ближайшей колонки.
+  assert.equal(admissionsStageTitle("documents", "CN"), "Сбор документов");
+  assert.equal(admissionsStageTitle("new", "CN"), "Сбор документов");
+  assert.equal(admissionsStageTitle("arrived", "CN"), "Билеты & выезд");
+  assert.equal(stagePhase("admissions", "arrived", "CN"), "visa");
   assert.deepEqual(STAGE_PHASE_TITLE, { sales: "Продажи", admission: "Поступление", visa: "Виза и выезд" });
   assert.equal(STAGE_PHASE_TITLE.admission, admissionsPipelineTab("admission"), "phases are the board's tabs");
   assert.deepEqual(ADMISSIONS_TRACK_STAGES.map((stage) => stagePhase("admissions", stage)),
@@ -78,6 +84,12 @@ test("the stage track marks one current stage and knows nothing it cannot name",
   assert.equal(stageTrack("sales", "handed_off").steps.length, 7);
   assert.equal(stageTrack("admissions", "admissions_validation"), null, "a process-stage key is not a board stage");
   assert.equal(stageTrack("sales", undefined), null);
+  // Дорожка Китая — шесть шагов его доски; дело в `new` стоит на первом, в `arrived` — на последнем.
+  const china = stageTrack("admissions", "new", "CN");
+  assert.deepEqual(china.steps.map((step) => step.title), ["Сбор документов", "Подача", "Ожидание", "Приглашение", "Виза", "Билеты & выезд"]);
+  assert.equal(china.position, 1);
+  assert.equal(stageTrack("admissions", "arrived", "CN").position, 6);
+  assert.equal(stageTrack("admissions", "documents", "MY").steps.length, 9, "other directions keep the nine steps");
 });
 
 test("staff screens never show the separate process-stage words", () => {
@@ -93,14 +105,14 @@ test("staff screens never show the separate process-stage words", () => {
     }
   }
   assert.deepEqual(offenders, []);
-  // Экраны, которые показывают этап дела, называют его словом доски.
+  // Экраны, которые показывают этап дела, называют его словом доски направления дела (`stageLabel`).
   for (const path of [
     "src/components/staff/students/StudentsQueueTable.tsx",
     "src/components/staff/students/StudentQuickView.tsx",
     "src/components/staff/students/StudentsQueueHead.tsx",
     "src/components/staff/profile/CaseHeader.tsx",
   ]) {
-    assert.match(read(path), /admissionsPipelineStage\(/u, `${path} names the stage with the board's word`);
+    assert.match(read(path), /stageLabel\(|admissionsStageFilterWord\(/u, `${path} names the stage with the board's word`);
   }
 });
 
@@ -209,8 +221,9 @@ test("a closed case has no current stage: the stage word «при закрыти
   const closed = blocks.get("track-closed");
   assert.equal(closed, '<div class="v3-track" data-track="admissions" data-closed=""><p class="v3-track-caption"><span class="t-body-compact text-fg">Документы</span> <span class="t-meta text-fg-2">этап при закрытии</span></p></div>');
   assert.doesNotMatch(closed, /aria-current|текущий этап|v3-track-step/u);
-  assert.match(read("src/components/staff/profile/CaseHeader.tsx"), /<StageTrack kind="admissions" current=\{row\.pipelineStage\} closed=\{input\.state === "closed"\} \/>/u);
-  assert.match(read("src/components/staff/students/StudentQuickView.tsx"), /<StageTrack kind="admissions" current=\{row\.pipelineStage\} closed=\{row\.state === "closed"\} \/>/u);
+  // Дорожка — шаги доски направления дела (`direction`, `admissionsPipelineDirectionOfCountry`).
+  assert.match(read("src/components/staff/profile/CaseHeader.tsx"), /<StageTrack kind="admissions" current=\{row\.pipelineStage\} direction=\{direction\} closed=\{input\.state === "closed"\} \/>/u);
+  assert.match(read("src/components/staff/students/StudentQuickView.tsx"), /<StageTrack kind="admissions" current=\{row\.pipelineStage\} direction=\{admissionsPipelineDirectionOfCountry\(row\.targetCountry\)\} closed=\{row\.state === "closed"\} \/>/u);
 });
 
 // --- «Отменить» -------------------------------------------------------------

@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-import { ADMISSIONS_PIPELINE_STAGES } from "@/lib/platform-admissions-pipeline-contract";
 import type { StudentCaseQueueCounts } from "@/lib/platform-student-case-queue-contract";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
+import { STAFF_DIRECTIONS } from "@/lib/study-countries";
+import { admissionsStageFilterSteps, admissionsStageFilterWord } from "@/lib/v3/stages";
 
 import { DIRECTION_LABELS } from "../profile/admissions-view";
 import { FilterMenu, type FilterOption } from "../queue/FilterMenu";
@@ -12,7 +12,7 @@ import { QueueToolbar } from "../queue/QueueToolbar";
 import { QueueViewTabs } from "../queue/QueueViewTabs";
 import { studentsListHref, studentsStepView, type StudentsQueueParams, type StudentsTab } from "./students-queue-view";
 
-const DIRECTION_ORDER = ["CN", "MY", "EUROPE", "AE", "TR", "unknown"] as const;
+const DIRECTION_ORDER = [...STAFF_DIRECTIONS, "unknown"] as const;
 
 export type CuratorName = Readonly<{ membershipId: string; displayName: string }>;
 
@@ -98,21 +98,18 @@ export function StudentsToolbar({
     ) : null}
     <FilterMenu
       label="Этап"
-      valueLabel={params.stage ? admissionsPipelineStage(params.stage) : null}
+      valueLabel={params.stage ? admissionsStageFilterWord(params.stage, params.direction) : null}
       clearHref={studentsListHref(params, { stage: null })}
       options={[
         { key: "all", label: "Все этапы", href: studentsListHref(params, { stage: null }), selected: params.stage === null },
-        // Этап без слова в wording.ts не показывается ключом базы (CLAUDE.md).
-        ...ADMISSIONS_PIPELINE_STAGES.flatMap((stage) => {
-          const label = admissionsPipelineStage(stage);
-          return label ? [{
-            key: stage,
-            label,
-            href: studentsListHref(params, { stage }),
-            selected: params.stage === stage,
-            count: facetCount(counts, (value) => value.stages, (item) => item.pipelineStage === stage, (item) => item.count),
-          }] : [];
-        }),
+        // Шаги доски направления из фильтра «Направление» (файлы `src/content/pipelines/admissions`).
+        ...admissionsStageFilterSteps(params.direction).map(({ key: stage, label }) => ({
+          key: stage,
+          label,
+          href: studentsListHref(params, { stage }),
+          selected: params.stage === stage,
+          count: facetCount(counts, (value) => value.stages, (item) => item.pipelineStage === stage, (item) => item.count),
+        })),
       ]}
     />
     {sortable ? (

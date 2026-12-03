@@ -1,7 +1,7 @@
 import type { BoardServerPosition } from "@/components/staff/board/board-undo";
 import type { MoveCasePipelineActionStatus } from "@/lib/platform-admissions-pipeline-actions";
 import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
-import { admissionsPipelineStage } from "@/lib/v3/wording";
+import { stageLabel } from "@/lib/admissions-pipeline-steps";
 
 /**
  * Слова, типы и чистые помощники доски поступления — общие у прежнего и нового вида (`useAdmissionsBoard`). Вынесены из
@@ -11,6 +11,8 @@ import { admissionsPipelineStage } from "@/lib/v3/wording";
 /** Full sentences only — a saved stage move is silent; removal reports below. */
 export const MESSAGES: Record<Exclude<MoveCasePipelineActionStatus, "saved"> | "no_response", string> = {
   invalid: "Не удалось подготовить перемещение.",
+  // Уровень 1 (03.12.2026): действие перемещения отказывает в шаге, которого нет на доске направления дела.
+  not_on_board: "Этого этапа нет на доске направления дела.",
   forbidden: "У вашей роли нет прав на это перемещение.",
   request_conflict: "Это уже отправлялось. Попробуйте ещё раз.",
   // 251: «Отменить» и «Вернуть в воронку» идут с версией — дело переместили после нашего перемещения.
@@ -52,12 +54,17 @@ export type CrossTabHint = Readonly<{ studentCaseId: string; tab: AdmissionsPipe
  */
 export type BoardError = Readonly<{ message: string; where?: string | null; hint?: CrossTabHint | null }>;
 
-/** Где дело сейчас по ответу сервера — словами, в той же строке, что отказ. */
-export function whereNow(name: string, position: BoardServerPosition | null): string | null {
+/** Где дело сейчас по ответу сервера — словами (колонка доски `direction`), в той же строке, что отказ. */
+export function whereNow(name: string, position: BoardServerPosition | null, direction?: string | null): string | null {
   if (!position) return null;
   return position.hidden
     ? `Сейчас дело «${name}» убрано из воронки.`
-    : `Сейчас дело «${name}» — в «${admissionsPipelineStage(position.stage)}».`;
+    : `Сейчас дело «${name}» — в «${stageLabel(position.stage, direction)}».`;
+}
+
+/** Отказ доски до запроса: этапа нет на доске направления самого дела. */
+export function notOnBoardMessage(word: string | null): string {
+  return word ? `Этапа «${word}» нет на доске направления этого дела.` : MESSAGES.not_on_board;
 }
 
 export function removalMessage({ row, phase }: RemovalNotice): string {

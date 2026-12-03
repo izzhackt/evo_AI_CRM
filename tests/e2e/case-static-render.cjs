@@ -177,30 +177,6 @@ const DOCUMENTS = [{ kind: "active", title: "Документы", items: [
   docItem(10, "correction_required"), docItem(11, "required"), docItem(12, "required"),
 ] }];
 
-// Журнал дела (`staff_student_case_activity`, 132/241) — как его отдал бы readProfileActivity:
-// задачи, записи сообщений и документы без времени в ленту не идут (их проверяет тест).
-// `href` и `targetId` — как их строит readProfileActivity: у заявки — её id, у переписки — диалог во «Входящих».
-function activityEvent(n, transition, targetKind, occurredAt, targetId = CASE_ID) {
-  const href = targetKind === "conversation" ? `/inbox?conversation=${targetId}` : `/profile?case=${CASE_ID}&tab=${targetKind}`;
-  return { id: uuid("abababab", n), transition, role: "", at: occurredAt ? "синтетика" : null, href, changedFields: [], targetKind, occurredAt, targetId };
-}
-const HANDOFF_EVENTS = [
-  activityEvent(1, "case.curator.set", "overview", "2026-08-30T06:05:00.000Z"),
-  activityEvent(2, "lead.admissions.handoff.completed", "overview", "2026-08-30T06:00:00.000Z"),
-  activityEvent(3, "case.create", "overview", "2026-08-30T05:59:00.000Z"),
-];
-const ACTIVITY = { kind: "ready", olderThan: null, events: [
-  activityEvent(10, "case.next.action.change", "overview", "2026-09-22T05:10:00.000Z"),
-  activityEvent(11, "task.create", "task", "2026-09-21T09:00:00.000Z"),
-  activityEvent(12, "case.handoff.acknowledge", "overview", "2026-09-21T04:00:00.000Z"),
-  activityEvent(13, "communication.message.record", "conversation", "2026-09-19T12:00:00.000Z", uuid("67676767", 1)),
-  // Заявки — `targetId` заявки из APPLICATIONS: строка называет вуз и программу.
-  activityEvent(14, "application.status.change", "overview", "2026-09-18T09:30:00.000Z", uuid("66666666", 2)),
-  activityEvent(15, "document.version.review", "documents", null),
-  activityEvent(16, "application.create", "overview", "2026-09-10T04:20:00.000Z", uuid("66666666", 1)),
-  ...HANDOFF_EVENTS,
-] };
-const ACTIVITY_AWAITING = { kind: "ready", olderThan: null, events: HANDOFF_EVENTS };
 const HANDED_OFF_BY = { name: "Эрмек Токтосунов", at: "2026-08-30T06:00:00.000Z" };
 
 function application(n, fields) {
@@ -344,7 +320,6 @@ function work(fields = {}) {
     row: fields.row === undefined ? queueRow() : fields.row,
     tasks: fields.tasks ?? { kind: "ready", tasks: workView.caseOpenTasks(TASKS, NAME, "active"), assignees: [{ membershipId: ME, displayName: "Айгүл Осмонова" }] },
     chat: fields.chat ?? CHAT.needsReply,
-    activity: fields.activity ?? ACTIVITY,
     needsCurator: false, deletionRequested: fields.deletionRequested ?? false, today: TODAY, nowIso: NOW.toISOString(),
     ...(fields.aiConsent === undefined ? {} : { aiConsent: fields.aiConsent }),
     ...(fields.agent === undefined ? {} : { agent: fields.agent }),
@@ -374,8 +349,6 @@ const HANDOFF_NOTE = {
   ],
 };
 
-// Закрытое дело: в журнале — «Состояние дела изменено» в момент закрытия.
-const CLOSED_ACTIVITY = { ...ACTIVITY, events: [activityEvent(20, "case.lifecycle.change", "overview", "2026-09-22T06:30:00.000Z"), ...ACTIVITY.events] };
 
 // Дело прямого студента (форма «Добавить студента», импорт): лид `converted`, его лидовые чтения не отдают,
 // поэтому у дела нет ни продажи, ни клиента лида. Контакты лежат в полях анкеты (`needs_review`), приёма дела нет.
@@ -394,10 +367,10 @@ const DIRECT_FIELDS = profileFields([
 const SCENARIOS = {
   // Куратор открывает переданное ему дело: «Принять дело» — единственная красная кнопка.
   "curator-accept": { actor: CURATOR, profile: profile(), draft: draft({ handoff: HANDOFF_PENDING }), sales: null,
-    work: work({ row: queueRow({ flags: ["overdue", "awaiting_ack"] }), activity: ACTIVITY_AWAITING }) },
+    work: work({ row: queueRow({ flags: ["overdue", "awaiting_ack"] }) }) },
   // Куратор уже ответил «Нужно уточнить»: дело по-прежнему ждёт приёма, ответ виден на странице.
   "curator-clarified": { actor: CURATOR, profile: profile(), draft: draft({ handoff: HANDOFF_CLARIFIED }), sales: null,
-    work: work({ row: queueRow({ flags: ["overdue", "awaiting_ack"] }), activity: ACTIVITY_AWAITING }) },
+    work: work({ row: queueRow({ flags: ["overdue", "awaiting_ack"] }) }) },
   // Куратор в своём деле после принятия: шаг просрочен, задачи, переписка ждёт ответа.
   // «⋯» у заголовка — «Завершить дело» (246): сервер подсказал право.
   "curator": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null, work: work(),
@@ -427,21 +400,21 @@ const SCENARIOS = {
         submittedAt: "2026-08-20T04:00:00.000Z", decidedAt: "2026-08-21T04:00:00.000Z", decisionReason: null, studentCaseId: CASE_ID,
         admissionsDirection: "CN", canonicalLeadId: LEAD_ID } }),
     // Журнал длиннее страницы: на месте среза — строка со ссылкой на «Историю».
-    sales: SALES, work: work({ chat: CHAT.awaiting, activity: { ...ACTIVITY, olderThan: "2026-08-30T05:59:00.000Z" } }),
+    sales: SALES, work: work({ chat: CHAT.awaiting }),
     // «⋯» Admin: «Доступ к порталу» и «Завершить дело…» (сервер подсказал право).
     closure: { studentCaseId: CASE_ID, state: "active", admissionsVersion: "4", closedAt: null, outcome: null, note: null, closedByName: null, canChange: true } },
   // Admin после отказа куратора: в «Сведениях» — решение и причина отказа (ответить может только куратор).
   "admin-declined": { actor: ADMIN, profile: profile(), draft: draft({ handoff: HANDOFF_DECLINED }), sales: null,
-    work: work({ activity: ACTIVITY_AWAITING }) },
+    work: work() },
   // Дело ждёт куратора: у того, кто назначает кураторов, «Назначить куратора» — прежняя форма в шапке.
   "needs-curator": { actor: ADMIN, profile: profile(), draft: { ...draft({ handoff: null }), responsible: null }, sales: null,
-    work: { ...work({ row: queueRow({ flags: ["needs_curator"] }), activity: ACTIVITY_AWAITING }), needsCurator: true } },
+    work: { ...work({ row: queueRow({ flags: ["needs_curator"] }) }), needsCurator: true } },
   // Admin открыл дело «Ждёт куратора» (17.10.2026): снимок разделов обещает ему документы, а рабочего места
   // документов у дела `pending` в базе нет — `loadFullCase` сужает доступ по состоянию дела. Вкладки «Документы»
   // нет, строка «Сведений» называет причину (не «нет доступа»); остальные разделы Admin читаются как прежде.
   "pending-admin": { actor: ADMIN, profile: profile({ state: "pending" }), sales: null,
     draft: { ...draft({ state: "pending", documents: false, handoff: null, handedOffBy: null }), responsible: null },
-    work: { ...work({ row: queueRow({ state: "pending", flags: ["needs_curator"] }), activity: ACTIVITY_AWAITING }), needsCurator: true } },
+    work: { ...work({ row: queueRow({ state: "pending", flags: ["needs_curator"] }) }), needsCurator: true } },
   // Руководитель поступления открыл дело из «Ждут куратора» (248/281): назначает куратора, а права на само
   // дело нет. Ни «Задачи по делу», ни заметки; задачи, обращения и журнал — «нет доступа», без «Обновите страницу».
   "assign-only": { actor: { ...CURATOR, displayName: "Руководитель поступления (синтетический)",
@@ -455,7 +428,7 @@ const SCENARIOS = {
         requestId: uuid("12121212", 16) } },
     sales: null, notes: { ...NOTES, rows: [] },
     work: { ...work({ row: queueRow({ state: "pending", flags: ["needs_curator"] }), tasks: { kind: "forbidden" },
-      chat: { kind: "forbidden" }, activity: { kind: "forbidden" } }), needsCurator: true } },
+      chat: { kind: "forbidden" } }), needsCurator: true } },
   // Дело прямого студента, лида для чтения нет: «Контакты» из полей анкеты с одной подписью «не подтверждено»,
   // «Направление» - из снимка дела (290); в строке очереди другое значение, и оно не берётся. «Данные продажи» -
   // условия лида только чтением: сумма и день продажи, внесённые при создании дела.
@@ -466,54 +439,51 @@ const SCENARIOS = {
   "lead-card-email": { actor: ADMIN, profile: profile({ leadId: LEAD_ID, email: "lead-card@example.invalid" }), sales: null, draft: draft(), work: work() },
   "direct-case": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: "MY", profileFields: DIRECT_FIELDS, saleConditions: DIRECT_SALE_CONDITIONS }),
-    work: work({ row: queueRow({ direction: "CN", flags: [] }), activity: ACTIVITY_AWAITING }) },
+    work: work({ row: queueRow({ direction: "CN", flags: [] }) }) },
   // Поля анкеты после импорта - свободный текст: два номера и «не почта» ссылками не становятся, подпись одна;
   // два номера через пробел и почта с темой письма тоже остаются текстом.
   "direct-case-free-text": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: null,
       profileFields: profileFields([profileField("mobile_phone", "+996 000 000 005, +996 000 000 006", "needs_review"), profileField("student_email", "см. анкету", "needs_review")]) }),
-    work: work({ row: null, activity: ACTIVITY_AWAITING }) },
+    work: work({ row: null }) },
   "direct-case-two-numbers": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: null,
       profileFields: profileFields([profileField("mobile_phone", "0000 000 005 0000 000 006", "needs_review"), profileField("student_email", "a@example.invalid?subject=x", "needs_review")]) }),
-    work: work({ row: null, activity: ACTIVITY_AWAITING }) },
+    work: work({ row: null }) },
   // Направления в снимке нет: «Не выбрано», даже если строка очереди или страна цели что-то говорят (запасных путей нет);
   // телефон подтверждён (без подписи), почта нет (своя подпись). Условий продажи у дела нет - группы нет.
   "direct-case-no-row": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: null,
       profileFields: profileFields([profileField("mobile_phone", "+996 000 000 002", "confirmed"), profileField("student_email", "student-2@example.invalid", "conflict")]) }),
-    work: work({ row: queueRow({ direction: "CN", flags: [] }), activity: ACTIVITY_AWAITING }) },
+    work: work({ row: queueRow({ direction: "CN", flags: [] }) }) },
   // Права на анкету нет: ни «Контактов», ни выдуманного направления; у читателя без финансового раздела сервер отдал
   // условия без денег - в группе только день продажи.
   "direct-case-closed-fields": { actor: CURATOR, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: null, profileFields: null,
       saleConditions: { ...DIRECT_SALE_CONDITIONS, serviceCostMinor: null, serviceCostCurrency: null } }),
-    work: work({ row: null, activity: ACTIVITY_AWAITING }) },
+    work: work({ row: null }) },
   // Дело прямого студента с заполненными блоками: четыре блока, подзаголовки, период бюджета словом, без форм.
   "direct-case-sale-full": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: "CN", profileFields: DIRECT_FIELDS,
       saleConditions: { ...SALE_CONDITIONS, leadId: LEAD_ID, paidMinor: null, paidCurrency: null, paidRaw: "" } }),
-    work: work({ row: null, activity: ACTIVITY_AWAITING }) },
+    work: work({ row: null }) },
   // Чтение условий не удалось: группа называет это, страница работает.
   "direct-case-sale-unavailable": { actor: ADMIN, profile: profile(), sales: null,
     draft: draft({ handoff: NO_HANDOFF, handedOffBy: null, direction: "MY", profileFields: DIRECT_FIELDS, saleConditionsUnavailable: true }),
-    work: work({ row: null, activity: ACTIVITY_AWAITING }) },
+    work: work({ row: null }) },
   // Просмотр роли Admin: ничего не пишет — ни «Принять дело», ни задачи, ни заметки, даже если снимок ждёт ответа.
   "preview-awaiting": { actor: { ...ADMIN, presentationRole: "admissions" }, profile: profile(), draft: draft({ handoff: HANDOFF_PENDING }), sales: null,
-    work: work({ row: queueRow({ flags: ["awaiting_ack"] }), activity: ACTIVITY_AWAITING }) },
+    work: work({ row: queueRow({ flags: ["awaiting_ack"] }) }) },
   // Строка очереди не прочитана, задачи недоступны, переписка закрыта правами — всё названо, ничего не выдумано.
   // Журнал дела не прочитан: лента — заметки и строка о пробеле; дело не из продаж — «Передал» нет.
   "unread": { actor: CURATOR, profile: profile(), draft: draft({ documents: false, handedOffBy: null }), sales: null,
-    work: work({ row: null, tasks: { kind: "unavailable" }, chat: { kind: "forbidden" }, activity: { kind: "unavailable" } }) },
+    work: work({ row: null, tasks: { kind: "unavailable" }, chat: { kind: "forbidden" } }) },
   // Только что принятое дело без записей: журнал прочитан и пуст, заметок нет, в чек-листе ничего не проверено,
   // переписки нет — лента говорит «Заметок и событий пока нет.», а не рисует пустой список.
   "fresh": { actor: CURATOR, profile: profile(), draft: draft({ documentGroups: [{ kind: "active", title: "Документы", items: [docItem(1, "required"), docItem(2, "required")] }] }),
     sales: null, notes: { ...NOTES, rows: [] },
     work: work({ row: queueRow({ stage: "new", flags: [], due: null }), tasks: { kind: "ready", tasks: [], assignees: [] },
-      chat: { kind: "ready", awaitState: "none", last: null }, activity: { kind: "ready", olderThan: null, events: [] } }) },
-  // Более ранняя страница заметок: в ленте только заметки, событий нет (они — на первой странице).
-  "notes-page": { actor: CURATOR, profile: profile(), draft: draft(), sales: null, work: work(),
-    notesLatestHref: `/profile?case=${CASE_ID}&tab=overview` },
+      chat: { kind: "ready", awaitState: "none", last: null } }) },
   // «Предложить шаг» (383): шага нет, предложения нет — кнопка; страницы передачи нет — «Собрать передачу».
   "agent-empty": { actor: CURATOR, profile: profile(), draft: draft({ handoff: HANDOFF_ACCEPTED }), sales: null,
     work: work({ row: queueRow({ step: null, flags: [] }), agent: { ...AGENT_IDS, suggestion: null, handoff: { kind: "ready", note: null } } }) },
@@ -525,16 +495,13 @@ const SCENARIOS = {
     work: work({ row: queueRow({ flags: [] }), agent: { ...AGENT_IDS, suggestion: AGENT_SUGGESTION, handoff: { kind: "unavailable" } } }) },
   // Закрытое дело: шаг не меняется, задач нет.
   "closed": { actor: CURATOR, profile: profile({ state: "closed" }), draft: draft({ state: "closed" }), sales: null,
-    work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null },
-      activity: CLOSED_ACTIVITY }) },
+    work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null } }) },
   // Закрытое дело у Admin: право назначать кураторов есть, но направление закрытого дела не меняется (292) - строка без действия.
   "closed-admin": { actor: ADMIN, profile: profile({ state: "closed" }), draft: draft({ state: "closed" }), sales: null,
-    work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null },
-      activity: CLOSED_ACTIVITY }) },
+    work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null } }) },
   // Дело завершено с исходом (246): в строке фактов «Закрыто · Поступил · дата · Вернуть в работу».
   "closed-outcome": { actor: CURATOR, profile: profile({ state: "closed" }), draft: draft({ state: "closed" }), sales: null,
-    work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null },
-      activity: CLOSED_ACTIVITY }),
+    work: work({ row: queueRow({ state: "closed", flags: [] }), tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "ready", awaitState: "none", last: null } }),
     closure: { studentCaseId: CASE_ID, state: "closed", admissionsVersion: "6", closedAt: "2026-09-22T06:30:00.000Z", outcome: "enrolled", note: null,
       closedByName: "Айгүл Осмонова", canChange: true } },
 };
@@ -555,7 +522,7 @@ function buildParts(name) {
       step: uuid("12121212", 11), assignCurator: uuid("12121212", 12), portal: uuid("12121212", 13), note: uuid("12121212", 14),
       direction: uuid("12121212", 17),
     },
-    notes: item.notes ?? NOTES, notesOlderHref: null, notesLatestHref: item.notesLatestHref ?? null, curators: [], curatorsAvailable: true, hrefFor,
+    notes: item.notes ?? NOTES, history: item.history ?? null, curators: [], curatorsAvailable: true, hrefFor,
     salesDataOpen: false, closure: item.closure ?? null, cabinet: item.cabinet ?? null,
   });
   return { item, parts, hrefFor };
@@ -779,10 +746,9 @@ async function screenshots() {
       // лента — строка о непрочитанном журнале, пустая, раскрытое «Показать ещё»; просмотр роли.
       ["admin", "admin", [...["1440", "1440-full", "1280-full", "390-full"].map((suffix) => shot(suffix)),
         shot("menu-1440", { do: "menu" }), shot("menu-390", { do: "menu" }),
-        shot("portal-1440", PORTAL), shot("sales-1440-full", SALES),
-        shot("more-1440-full", { do: "more" }), shot("more-1440", { do: "more", at: '[data-testid="v3-case-feed-more"]' })]],
-      ["feed-unread", "unread", ["1440", "390-full"].map((suffix) => shot(suffix))],
-      ["feed-empty", "fresh", ["1440", "390-full"].map((suffix) => shot(suffix))],
+        shot("portal-1440", PORTAL), shot("sales-1440-full", SALES)]],
+      ["unread", "unread", ["1440", "390-full"].map((suffix) => shot(suffix))],
+      ["fresh", "fresh", ["1440", "390-full"].map((suffix) => shot(suffix))],
       ["preview", "preview-awaiting", ["1440", "1440-full", "390"].map((suffix) => shot(suffix))],
     ];
     const f3Pages = F3.map(([state, scenario, shots]) => {
@@ -868,17 +834,6 @@ async function capture(pages, outDir, filePrefix, compareMarkup, leadMarkup) {
             Object.assign(menu.style, { top: `${at.top}px`, left: `${at.left}px`, maxHeight: `${at.maxHeight}px` });
           }, position);
         }
-        // «Показать ещё» ленты: то же, что делает FeedMore после щелчка (страница не гидратируется) — скрытые
-        // строки открыты, кнопка ушла, фокус с клавиатуры — на первой открытой строке. Само поведение
-        // проверяет `--drawer` в браузере с настоящим React.
-        if (action === "more") {
-          await page.evaluate(() => {
-            const box = document.querySelector('[data-testid="v3-case-feed-more"]');
-            box.querySelector("ol").hidden = false;
-            box.querySelector("button").remove();
-          });
-          await keyboardFocus(page, '[data-testid="v3-case-feed-more"] ol > [tabindex="-1"]');
-        }
         if (action === "close-dialog") {
           // Окно в верхнем слое, исход «Поступил» выбран — как после щелчка по «Завершить дело…».
           await page.evaluate(() => {
@@ -921,7 +876,6 @@ async function capture(pages, outDir, filePrefix, compareMarkup, leadMarkup) {
             facts: top('[data-testid="v3-case-header"] dl'),
             step: top('[data-testid="v3-case-next-step"]'),
             tasksHeading: top("#case-tasks-title"),
-            feedHeading: top("#case-feed-title"),
             modalOpen: [...document.querySelectorAll("dialog")].some((dialog) => dialog.matches(":modal")),
             factsColumn: box(facts),
             firstTaskBottom: firstTask ? Math.round(firstTask.getBoundingClientRect().bottom + window.scrollY) : null,

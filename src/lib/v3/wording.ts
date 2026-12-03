@@ -31,6 +31,7 @@ import { PROFILE_FIELDS } from "../student-profile-fields.ts";
 import { DIRECTION_LABELS } from "../../components/staff/profile/admissions-view.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
 import { casePaymentLine, type CasePaymentDetail } from "../platform-case-payment-detail.ts";
+import type { CaseDocumentDetail, CaseEventAuthor } from "../platform-case-history-detail.ts";
 import { staffDirectionNote, studyCountryFromWebsiteValue, studyCountryName, studyCountryOptions } from "../study-countries.ts";
 import { COMPANY_FACT_LIMITS } from "../ai-agents/company-facts.ts";
 
@@ -1235,19 +1236,52 @@ export function caseDirectionChangeLine(change: unknown): string | null {
 }
 
 /**
+ * Что случилось с документом — вторая половина строки «Истории» после названия пункта (388):
+ * «Загранпаспорт — принят». У проверки версии вместо «проверен» — решение («принят», «нужно исправить»).
+ */
+const CASE_DOCUMENT_EVENT: Readonly<Record<string, string>> = {
+  "document.slot.create": "пункт добавлен",
+  "document.slot.custom.create": "пункт добавлен",
+  "document.slot.metadata.change": "пункт изменён",
+  "document.version.record": "записана новая версия",
+  "document.validation.attest": "заверен",
+  "document.version.review": "проверен",
+};
+
+/** «Загранпаспорт — принят», «Удалён пункт „Справка“»; без названия или для другого действия — `null` (остаются слова действия). */
+export function caseDocumentEventLine(action: string | null | undefined, detail: CaseDocumentDetail | null | undefined): string | null {
+  if (action === "document.slot.remove") return detail?.title ? `Удалён пункт „${detail.title}“` : null;
+  if (!action || !detail?.title || !Object.hasOwn(CASE_DOCUMENT_EVENT, action)) return null;
+  const verb = action === "document.version.review" ? (documentReviewDecision(detail.decision) ?? CASE_DOCUMENT_EVENT[action]) : CASE_DOCUMENT_EVENT[action];
+  return `${detail.title} — ${verb}`;
+}
+
+/** Кто сделал (388): имя сотрудника, «Студент» или «Система»; сотрудник без имени и неизвестный автор — `null`. */
+export function caseEventAuthorWord(author: CaseEventAuthor | null | undefined): string | null {
+  if (!author) return null;
+  if (author.kind === "student") return "Студент";
+  if (author.kind === "system") return "Система";
+  return author.name;
+}
+
+/**
  * Подпись события для «Журнала», «Истории» дела, ленты и досье: слова действия
  * (`journalEvent`), для смены направления - строка со значениями, если они
- * известны, а для записанного платежа - сумма и название (376), если они пришли.
+ * известны, для записанного платежа - сумма и название (376), если они пришли,
+ * для события документа - название пункта и что с ним случилось (388).
  * Неизвестное действие - `null`, как у `journalEvent`.
  */
 export function journalEventText(
   action: string | null | undefined,
   directionChange?: unknown,
   paymentDetail?: CasePaymentDetail | null,
+  documentDetail?: CaseDocumentDetail | null,
 ): string | null {
   const base = journalEvent(action);
   if (base === null) return null;
   if (action === "finance.payment.record" && paymentDetail) return casePaymentLine(paymentDetail);
+  const documentLine = caseDocumentEventLine(action, documentDetail);
+  if (documentLine) return documentLine;
   return action === "case.direction.set"
     ? (caseDirectionChangeLine(directionChange) ?? base)
     : base;

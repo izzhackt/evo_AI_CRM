@@ -90,11 +90,66 @@ const TABS = {
       person: [{ label: "Дата рождения", value: "12.04.2008" }, { label: "Гражданство", value: "Кыргызстан" }], study: [{ label: "Направление", value: "Информатика и IT" }, { label: "Бюджет", value: "5–10 тыс. $ в год" }] },
   }),
   history: (state) => ({
+    // Убранный пункт документов (бывшая «История удалённых пунктов»): его причину и файлы «История» берёт из документов дела.
+    ...(state.removed ? { draft: { ...state.draft, access: { ...state.draft.access, documents: state.removed === "reader" },
+      documents: state.removed === "reader" ? [REMOVED_GROUP] : [] } } : {}),
     profile: { ...state.profile, source: "website", arrived: "01.09.2026", handoff: { at: "30.08 06:00", contract: true, payment: true, override: false },
       timeline: state.timeline ?? fx.TIMELINE, timelineForbidden: Boolean(state.forbidden),
       timelineOlderHref: state.timeline === undefined && !state.forbidden ? `/profile?case=${CASE_ID}&tab=history&activity_before_at=2026-08-28T09%3A00%3A00.000Z&activity_before_id=x` : null },
   }),
 };
+
+// «История» дела (03.12.2026): одна хронология заметок, журнала и переписки. Всё синтетическое: имена выдуманы, документ
+// и его решение - пример разметки. Один и тот же снимок кормит `caseWorkParts` (static) и заменённое чтение страницы
+// (`historyRead`: то, что вернул бы `readProfileTarget` для вкладки «История»).
+const HISTORY_STAFF = "Эрмек Токтосунов";
+const historyEvent = (n, transition, targetKind, occurredAt, extra = {}) => ({
+  ...fx.TIMELINE.find((item) => item.id === uuid("abababab", n)) ?? { id: uuid("abababab", n), transition, role: "", at: null, changedFields: [], targetKind, occurredAt, targetId: CASE_ID,
+    href: `/profile?case=${CASE_ID}&tab=${targetKind}` }, ...extra });
+const HISTORY_NOTES = [
+  { id: uuid("14141414", 1), body: "Семья просит держать в курсе по стипендии.", authorDisplayName: "Айгүл Осмонова", createdAt: "2026-09-20T06:00:00.000Z" },
+  { id: uuid("14141414", 2), body: "Аттестат на руках, апостиль делаем через партнёра.", authorDisplayName: HISTORY_STAFF, createdAt: "2026-09-12T10:10:00.000Z" },
+];
+const HISTORY_LONG_EVENTS = [
+  historyEvent(10, "case.next.action.change", "overview", "2026-09-22T05:10:00.000Z", { author: { kind: "staff", name: HISTORY_STAFF } }),
+  historyEvent(11, "task.create", "task", "2026-09-21T09:00:00.000Z", { author: { kind: "staff", name: HISTORY_STAFF } }),
+  historyEvent(12, "case.handoff.acknowledge", "overview", "2026-09-21T04:00:00.000Z", { author: { kind: "staff", name: "Айгүл Осмонова" } }),
+  historyEvent(13, "communication.message.record", "conversation", "2026-09-19T12:00:00.000Z"),
+  historyEvent(14, "application.status.change", "overview", "2026-09-18T09:30:00.000Z", { author: { kind: "student" } }),
+  // Читатель с правом на документы: название пункта, время и решение документа, автор проверки.
+  historyEvent(15, "document.version.review", "documents", null, { occurredAt: null, author: { kind: "staff", name: HISTORY_STAFF },
+    documentDetail: { at: "2026-09-17T08:00:00.000Z", title: "Загранпаспорт", decision: "approved" } }),
+  // Тот же вид события у читателя без права на документы: ни времени, ни названия, ни автора - в хронологии его нет.
+  historyEvent(19, "document.version.review", "documents", null, { occurredAt: null }),
+  historyEvent(16, "application.create", "overview", "2026-09-10T04:20:00.000Z"),
+  historyEvent(1, "case.curator.set", "overview", "2026-08-30T06:05:00.000Z", { author: { kind: "system" } }),
+  historyEvent(2, "lead.admissions.handoff.completed", "overview", "2026-08-30T06:00:00.000Z"),
+  historyEvent(3, "case.create", "overview", "2026-08-30T05:59:00.000Z", { author: { kind: "system" } }),
+];
+// Синтетический убранный пункт: группа, причина и одна версия файла, готовая к скачиванию.
+const REMOVED_SLOT = uuid("15151515", 1);
+const REMOVED_GROUP = { kind: "removed", title: "Из amoCRM (не разобрано)", items: [{ id: REMOVED_SLOT, name: "Скан из amoCRM", groupLabel: "Из amoCRM (не разобрано)",
+  intentKind: "custom", removedAt: "2026-09-23T07:00:00.000Z", removalReason: "Отмечено как не нужное при разборе файлов",
+  versions: [{ id: uuid("16161616", 1), versionNumber: 1, filename: "scan-01.pdf", submittedBy: HISTORY_STAFF, submittedAt: "2026-09-01T07:00:00.000Z", downloadReady: true }] }] };
+// Событие удаления в журнале: у читателя документов — с автором, временем и названием, у остальных — голое (как отдаёт база).
+const removedEvent = (reader) => historyEvent(30, "document.slot.remove", "documents", null, { occurredAt: null, targetId: REMOVED_SLOT,
+  ...(reader ? { author: { kind: "staff", name: HISTORY_STAFF }, documentDetail: { at: "2026-09-23T07:00:00.000Z", title: "Скан из amoCRM", decision: null } } : {}) });
+function historyFor(def) {
+  if (def.tab !== "history") return null;
+  const forbidden = Boolean(def.forbidden);
+  const events = def.removed ? [removedEvent(def.removed === "reader"), ...HISTORY_LONG_EVENTS.slice(0, 2)]
+    : forbidden ? [] : def.short ? HISTORY_LONG_EVENTS.slice(0, 4) : HISTORY_LONG_EVENTS;
+  // Журнал длиннее страницы: «Более ранние» ведёт дальше (курсор старше всех показанных строк).
+  const next = forbidden || def.short || def.removed ? null : { at: "2026-08-28T09:00:00.000Z", id: uuid("abababab", 18) };
+  const pageHref = (cursors) => cursors ? `/profile?case=${CASE_ID}&tab=history&activity_before_at=${encodeURIComponent(cursors.activity?.at ?? "")}&activity_before_id=${cursors.activity?.id ?? ""}`
+    : `/profile?case=${CASE_ID}&tab=history`;
+  return {
+    input: { notes: HISTORY_NOTES, notesMore: false, journal: forbidden ? { kind: "forbidden" } : { kind: "ready", events, next },
+      cursors: { notes: null, activity: null }, pageHref },
+    read: { notes: { rows: HISTORY_NOTES.map(({ id, ...rest }) => ({ caseNoteId: id, ...rest })), nextCursor: null },
+      ...(forbidden ? {} : { activity: { page: { events, nextCursor: next }, cursor: null } }) },
+  };
+}
 
 const CASE_DEFS = [
   { name: "docs-all", tab: "documents", baseline: "none" },
@@ -108,8 +163,10 @@ const CASE_DEFS = [
   { name: "anketa-full", tab: "anketa" },
   { name: "anketa-simple", tab: "anketa", simple: true },
   { name: "history-long", tab: "history" },
-  { name: "history-short", tab: "history", timeline: fx.TIMELINE.slice(0, 4) },
+  { name: "history-short", tab: "history", short: true, timeline: fx.TIMELINE.slice(0, 4) },
   { name: "history-forbidden", tab: "history", timeline: [], forbidden: true },
+  { name: "history-removed", tab: "history", removed: "reader" },
+  { name: "history-removed-nodocs", tab: "history", removed: "no-documents" },
 ];
 
 function caseScenario(def) {
@@ -117,7 +174,9 @@ function caseScenario(def) {
   const actor = def.actor ?? admin.actor;
   const patch = TABS[def.tab]({ ...def, profile: admin.profile, draft: admin.draft, actor });
   // Шапка карточки считается из тех же данных вкладки (числа документов и оплаты в сводке сходятся с вкладкой).
-  fx.SCENARIOS[`tab-${def.name}`] = { ...admin, actor, profile: patch.profile ?? admin.profile, draft: patch.draft ?? admin.draft };
+  const history = historyFor(def);
+  fx.SCENARIOS[`tab-${def.name}`] = { ...admin, actor, profile: patch.profile ?? admin.profile, draft: patch.draft ?? admin.draft,
+    ...(history ? { history: history.input, historyRead: history.read } : {}) };
   const { item, parts, hrefFor } = fx.buildParts(`tab-${def.name}`);
   const { caseNextParts } = src("components/staff/profile/next/CaseNext.tsx");
   const profile = item.profile;
@@ -145,7 +204,12 @@ function leadScenarios() {
   gate.draft = { ...gate.draft };
   const anketa = leads.leadBuild("potential", {});
   anketa.profile = { ...anketa.profile, qualification: "Квалифицирован: 11 класс, IELTS 6.0, Малайзия, осень 2027." };
-  return [leadScenario("lead-money-gate", gate, "money", gate.profile.person), leadScenario("lead-anketa", anketa, "anketa", anketa.profile.person)];
+  // «История» лида: прежняя `HistoryNext` (журнал без заметок); у дела своя хронология (`CaseHistoryNext`).
+  const history = leads.leadBuild("potential", {});
+  history.profile = { ...history.profile, student: true, timeline: fx.TIMELINE, timelineForbidden: false,
+    timelineOlderHref: `/profile?id=${LEAD_ID}&tab=history&activity_before_at=2026-08-28T09%3A00%3A00.000Z&activity_before_id=x`, timelineLatestHref: null };
+  return [leadScenario("lead-money-gate", gate, "money", gate.profile.person), leadScenario("lead-anketa", anketa, "anketa", anketa.profile.person),
+    leadScenario("lead-history", history, "history", history.profile.person)];
 }
 
 const scenarios = () => [...CASE_DEFS.map(caseScenario), ...leadScenarios()];
@@ -165,7 +229,7 @@ function body(scenario, legacy = false) {
     const profile = h(Profile, { ...scenario.legacyProps(), caseHeader: scenario.legacy.header, caseOverview: scenario.legacy.overview });
     return h(PartShell, { title: scenario.title, count: null, dense: true, back, action: scenario.legacy.actions }, h("div", { className: "space-y-6" }, profile));
   }
-  const profile = h(Profile, { ...scenario.nextProps(), caseHeader: scenario.next.header, caseOverview: scenario.next.overview });
+  const profile = h(Profile, { ...scenario.nextProps(), caseHeader: scenario.next.header, caseOverview: scenario.next.overview, caseHistory: scenario.next.history ?? undefined });
   return h(ProfileNextShell, { title: scenario.title, actions: scenario.next.actions, back }, h("div", { className: "space-y-4" }, profile));
 }
 

@@ -2629,11 +2629,13 @@ test("real contract, payment and handoff open one Supabase Student 360 with role
     .locator('button[type="submit"]')
     .click();
   await expect(renamedDocumentItem).toHaveCount(0);
-  const removedHistory = page.getByTestId("v3-removed-document-history");
-  await expect(removedHistory).toBeVisible();
-  const removedDocumentItem = removedHistory
-    .getByTestId("v3-removed-document-item")
-    .filter({ hasText: "P4 renamed bank statement" });
+  // Решение владельца 03.12.2026: убранный пункт — строка «Истории» дела, на «Документах» его больше нет.
+  await expect(page.getByTestId("v3-removed-document-history")).toHaveCount(0);
+  await page.goto(`/profile?case=${studentCaseId}&tab=history`);
+  const removedDocumentItem = page
+    .getByTestId("v3-history-item")
+    .filter({ hasText: "Удалён пункт „P4 renamed bank statement“" });
+  await expect(removedDocumentItem).toBeVisible();
   await expect(removedDocumentItem).toContainText(
     "Удаление пункта из активного чек-листа сотрудником",
   );

@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { CaseWorkActivity, CaseWorkAgent, CaseWorkChat, CaseWorkRead, CaseWorkRow, CaseWorkTasks } from "@/components/staff/profile/case-work-view";
+import type { CaseWorkAgent, CaseWorkChat, CaseWorkRead, CaseWorkRow, CaseWorkTasks } from "@/components/staff/profile/case-work-view";
 import { caseChatWork, caseOpenTasks } from "@/components/staff/profile/case-work-view";
 
 import { readAgentSuggestion, readCaseHandoffNote } from "../platform-agent-suggestions";
@@ -16,7 +16,6 @@ import type { ActivePlatformActor } from "../platform-auth";
 import { readStudentCaseQueue, STUDENT_CASE_QUEUE_PAGE_SIZE_MAX, STUDENT_CASE_QUEUE_QUERY_MAX_LENGTH } from "../platform-student-case-queue";
 import { dayInOrganizationTimezone } from "../platform-task-deadline";
 import { CaseChatReadError, readCaseChatPage } from "./case-chat-source";
-import { readProfileActivity } from "./profile-activity-source";
 
 export type CaseWorkTarget = Readonly<{
   studentCaseId: string;
@@ -74,20 +73,6 @@ async function readCaseChat(actor: ActivePlatformActor, target: CaseWorkTarget):
 }
 
 /**
- * Журнал дела для ленты Student 360 (Э4) — первая страница того же чтения,
- * что у вкладки «История» (`staff_student_case_activity`, 132/241; права —
- * те же). Сбой — «недоступно»: лента остаётся с заметками, страница не падает.
- */
-async function readCaseActivity(actor: ActivePlatformActor, target: CaseWorkTarget): Promise<CaseWorkActivity> {
-  try {
-    const page = await readProfileActivity(actor, target.studentCaseId, null);
-    return Object.freeze({ kind: "ready", events: page.events, olderThan: page.nextCursor?.at ?? null });
-  } catch {
-    return Object.freeze({ kind: "unavailable" });
-  }
-}
-
-/**
  * Предложение агента по шагу (шапка, любая вкладка) и страница передачи (только «Обзор»). Права решает база тем же правом
  * чтения дела: отказ или сбой не роняют страницу — предложения и страницы просто нет, а сбой страницы передачи назван.
  */
@@ -108,7 +93,6 @@ async function readCaseAgent(actor: ActivePlatformActor, target: CaseWorkTarget,
 }
 
 const NOT_READ = Object.freeze({ kind: "unavailable" } as const);
-const ACTIVITY_NOT_READ = Object.freeze({ kind: "not_read" } as const);
 const FORBIDDEN = Object.freeze({ kind: "forbidden" } as const);
 
 /**
@@ -116,26 +100,24 @@ const FORBIDDEN = Object.freeze({ kind: "forbidden" } as const);
  * чтение падает отдельно и называет своё «недоступно»; права проверяет
  * сервер — здесь только подсказки, какие чтения вообще имеют смысл. Шапку
  * видно на каждой вкладке, и без шага дела она называет ближайшую открытую
- * задачу, поэтому задачи читаются всегда; переписку и ленту показывает только
- * «Обзор», на других вкладках они не читаются. Журнал дела для ленты
- * (`feed`) — только на первой странице заметок: на более ранних лента —
- * одни заметки. Читателю «Ждут куратора» без права на само дело
- * (`assignOnly`, 248/281) задачи, переписка и журнал не читаются: их чтения
- * требуют этого права, ответ — «нет доступа», а не «недоступно».
+ * задачу, поэтому задачи читаются всегда; переписку показывают «Обзор» («Сведения»)
+ * и «История» (последнее сообщение, `chat`), на других вкладках она не читается.
+ * Журнал дела читает только «История» (`readProfileTarget`). Читателю «Ждут куратора»
+ * без права на само дело (`assignOnly`, 248/281) задачи и переписка не читаются: их
+ * чтения требуют этого права, ответ — «нет доступа», а не «недоступно».
  */
 export async function readCaseWork(
   actor: ActivePlatformActor,
   target: CaseWorkTarget,
-  options: Readonly<{ overview: boolean; feed?: boolean; assignOnly?: boolean }>,
+  options: Readonly<{ overview: boolean; chat?: boolean; assignOnly?: boolean }>,
 ): Promise<CaseWorkRead> {
   const now = new Date();
   const assignOnly = options.assignOnly === true;
-  const [row, tasks, chat, activity, deletionRequested, aiConsent, agent] = await Promise.all([
+  const [row, tasks, chat, deletionRequested, aiConsent, agent] = await Promise.all([
     readCaseQueueRow(actor, target),
     // Задачи читаются на любой вкладке: пока шага дела нет, «Что дальше» шапки называет ближайшую открытую задачу.
     assignOnly ? FORBIDDEN : readCaseTasks(actor, target),
-    assignOnly ? FORBIDDEN : options.overview ? readCaseChat(actor, target) : NOT_READ,
-    assignOnly ? FORBIDDEN : options.overview && options.feed ? readCaseActivity(actor, target) : ACTIVITY_NOT_READ,
+    assignOnly ? FORBIDDEN : options.overview || options.chat ? readCaseChat(actor, target) : NOT_READ,
     hasOpenAccountDeletionRequestForCase(actor, target.studentCaseId),
     // Чип «ИИ: ...» шапки (миграция 320): тому же читателю, что видит дело целиком; без права - без чипа.
     assignOnly ? null : readCaseAiConsent(actor, target.studentCaseId),
@@ -150,7 +132,7 @@ export async function readCaseWork(
       : false;
   const awaitingAck = row ? row.attentionFlags.includes("awaiting_ack") : null;
   return Object.freeze({
-    row, tasks, chat, activity, needsCurator, awaitingAck, deletionRequested, aiConsent, agent,
+    row, tasks, chat, needsCurator, awaitingAck, deletionRequested, aiConsent, agent,
     today: dayInOrganizationTimezone(now),
     nowIso: now.toISOString(),
   });

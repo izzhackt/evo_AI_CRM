@@ -69,6 +69,9 @@ export function createTimelineVideoUploadHandler(overrides?: Partial<TimelineVid
     try {
       const admin = await deps.authorize(request);
       if (admin instanceof Response) return admin;
+      // Право - в базе до чтения тела (до 50 МБ в памяти) и до хранения байтов: не-администратору 42501.
+      const gate = await admin.userClient.schema("platform").rpc("staff_timeline_videos_v1", { p_organization_id: admin.organizationId });
+      if (gate.error) return rpcFailure(gate.error);
       const contentLength = Number(request.headers.get("content-length"));
       if (Number.isFinite(contentLength) && contentLength > MULTIPART_MAX_BYTES) return errorResponse(413, "file_too_large");
       const contentType = request.headers.get("content-type") ?? "";
@@ -93,9 +96,6 @@ export function createTimelineVideoUploadHandler(overrides?: Partial<TimelineVid
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (!looksLikeMp4(bytes)) return errorResponse(400, "file_signature_mismatch");
 
-      // Право - в базе до хранения байтов: не-администратору 42501, объект не появляется.
-      const gate = await admin.userClient.schema("platform").rpc("staff_timeline_videos_v1", { p_organization_id: admin.organizationId });
-      if (gate.error) return rpcFailure(gate.error);
 
       const objectName = timelineVideoObjectName(videoKey, deps.newObjectId());
       if (!objectName) return errorResponse(503, "timeline_video_unavailable");

@@ -16,7 +16,8 @@
 --  6. retire clears the source and names the released object; retiring again changes nothing and writes nothing;
 --  7. the published read returns only published videos of the organization: service_role with the organization, staff for
 --     their own organization; service_role without an organization, anon and another organization's staff are refused;
---  8. the journal: action timeline.video.change and object timeline_video (+1 each), one row per real change, no titles.
+--  8. the journal: action timeline.video.change and object timeline_video (+1 each), one row per real change, no titles;
+--  9. a published row without its source is refused by the CHECK even when the source columns are NULL.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 
@@ -303,6 +304,27 @@ SELECT pg_temp.a390_assert(
   AND NOT EXISTS (SELECT 1 FROM platform.audit_events WHERE action = 'timeline.video.change'
     AND (after_state::TEXT LIKE '%A390%' OR before_state::TEXT LIKE '%A390%')),
   'one journal row per real change (5 records, 1 retire), no titles in it');
+
+-- ---------------------------------------------------------------------------
+-- 9. The source CHECK: a published video without its source is refused even when the source columns are NULL.
+-- ---------------------------------------------------------------------------
+DO $a390_source$
+DECLARE v_kind TEXT; v_state TEXT;
+BEGIN
+  FOREACH v_kind IN ARRAY ARRAY[NULL, 'file', 'mp4_url', 'youtube'] LOOP
+    BEGIN
+      UPDATE platform.timeline_videos SET source_kind = v_kind, object_path = NULL, byte_size = NULL, mime_type = NULL,
+        external_url = NULL, youtube_id = NULL
+        WHERE organization_id = pg_temp.a390_id(1) AND video_key = 'cn-insurance-buy' AND state = 'published';
+      IF NOT FOUND THEN RAISE EXCEPTION 'A390: no published row for the source CHECK case'; END IF;
+      v_state := 'accepted';
+    EXCEPTION WHEN check_violation THEN
+      v_state := 'check';
+    END;
+    PERFORM pg_temp.a390_assert(v_state = 'check', format('published with source_kind %s and no source: %s', COALESCE(v_kind, 'NULL'), v_state));
+  END LOOP;
+END
+$a390_source$;
 
 \echo A390_TIMELINE_VIDEOS_SUITE_PASSED
 

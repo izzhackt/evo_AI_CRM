@@ -122,18 +122,19 @@ CREATE TABLE platform.timeline_videos (
   CONSTRAINT timeline_videos_source_check CHECK (
     (state = 'retired' AND source_kind IS NULL AND object_path IS NULL AND byte_size IS NULL AND mime_type IS NULL
       AND external_url IS NULL AND youtube_id IS NULL)
-    OR (state = 'published' AND source_kind = 'file'
+    -- COALESCE: пустое поле делает ветку FALSE, а не NULL (CHECK пропускает NULL, и ролик без источника прошёл бы).
+    OR COALESCE(state = 'published' AND source_kind = 'file'
       AND object_path ~ '^timeline/[a-z][a-z0-9-]{0,31}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp4$'
       AND split_part(object_path, '/', 2) = video_key
       AND byte_size BETWEEN 1 AND 52428800 AND mime_type = 'video/mp4'
-      AND external_url IS NULL AND youtube_id IS NULL)
-    OR (state = 'published' AND source_kind = 'mp4_url'
+      AND external_url IS NULL AND youtube_id IS NULL, FALSE)
+    OR COALESCE(state = 'published' AND source_kind = 'mp4_url'
       AND char_length(external_url) <= 2048
       AND external_url ~* '^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?/[^[:space:][:cntrl:]#?]*\.mp4(\?[^[:space:][:cntrl:]#]*)?$'
-      AND object_path IS NULL AND byte_size IS NULL AND mime_type IS NULL AND youtube_id IS NULL)
-    OR (state = 'published' AND source_kind = 'youtube'
+      AND object_path IS NULL AND byte_size IS NULL AND mime_type IS NULL AND youtube_id IS NULL, FALSE)
+    OR COALESCE(state = 'published' AND source_kind = 'youtube'
       AND youtube_id ~ '^[A-Za-z0-9_-]{11}$'
-      AND object_path IS NULL AND byte_size IS NULL AND mime_type IS NULL AND external_url IS NULL)
+      AND object_path IS NULL AND byte_size IS NULL AND mime_type IS NULL AND external_url IS NULL, FALSE)
   )
 );
 CREATE UNIQUE INDEX timeline_videos_object_path_unique ON platform.timeline_videos (object_path) WHERE object_path IS NOT NULL;

@@ -96,6 +96,14 @@ test("the upload handler refuses non-admins, wrong type, wrong signature, size a
   assert.deepEqual(await code(await h.handler(upload())), [403, "timeline_video_forbidden"]);
   h = harness({ gate: { data: null, error: { code: "42501" } } });
   assert.deepEqual(await code(await h.handler(upload())), [403, "timeline_video_forbidden"], "the database says no: 42501");
+  // Право проверяется до чтения тела: не-администратор не заставит сервер держать в памяти 50 МБ.
+  let bodyRead = false;
+  const stream = new ReadableStream({ pull(controller) { bodyRead = true; controller.close(); } }, { highWaterMark: 0 });
+  const unread = new Request("http://localhost/api/v3/settings/timeline-videos", {
+    method: "POST", body: stream, duplex: "half", headers: { "content-type": "multipart/form-data; boundary=x" },
+  });
+  assert.deepEqual(await code(await h.handler(unread)), [403, "timeline_video_forbidden"]);
+  assert.equal(bodyRead, false, "a refused actor never streams the body");
   assert.deepEqual(h.log.stored, [], "no object for a non-admin");
   for (const [request, expected] of [
     [upload({ type: "video/quicktime" }), [415, "unsupported_mime_type"]],

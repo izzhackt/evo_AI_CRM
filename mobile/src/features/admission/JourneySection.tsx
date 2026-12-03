@@ -55,6 +55,14 @@ function StepPanel({ step }: { step: TimelineViewStep }) {
                 </Text>
               </View>
               <View style={{ flex: 1, gap: 2 }}>
+                {/* Обязательное (решение владельца 03.12.2026): красная метка со словом, как на вебе (`.pt-step-must`). */}
+                {item.mustHaveLabel ? (
+                  <View testID={`item-must-${item.id}`} style={{ alignSelf: "flex-start", marginBottom: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: tokens.radiusChip, backgroundColor: tokens.accent }}>
+                    <Text variant="caption" bold tone="onAccent">
+                      {item.mustHaveLabel}
+                    </Text>
+                  </View>
+                ) : null}
                 {item.appliesTo ? (
                   <Text variant="caption" tone="text2">
                     {item.appliesTo}

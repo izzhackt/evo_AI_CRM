@@ -15,6 +15,7 @@ import {
   parseCountryTimelineFile,
   selectCountryTimeline,
   TIMELINE_BOARD_STEPS,
+  TIMELINE_MUST_HAVE_LABEL,
   timelineStepProgress,
   todayForTimeline,
 } from "../src/lib/portal/country-timeline.ts";
@@ -35,7 +36,7 @@ const views = () => CHOICES.flatMap((choice) => ["ru", "ky"].flatMap((locale) =>
 const viewStrings = (view) => [
   view.countryName ?? "", view.intake.label, view.intake.note ?? "", ...view.disclaimers,
   ...view.steps.flatMap((step) => [step.title, step.summary, step.timing ?? "", step.note ?? "", step.doneWhen,
-    ...step.items.flatMap((item) => [item.whoLabel, item.text, item.note ?? "", item.appliesTo ?? ""]),
+    ...step.items.flatMap((item) => [item.whoLabel, item.text, item.note ?? "", item.appliesTo ?? "", item.mustHaveLabel ?? ""]),
     ...step.links.map((link) => link.label)]),
 ].filter(Boolean);
 /** Every {ru, ky} object of a file outside the source registry, with its path. */
@@ -81,6 +82,8 @@ test("the strict parser refuses drifted content", () => {
     [(c) => { c.extra = 1; }, /unknown key extra/],
     [(c) => { c.steps[0].optional = "yes"; }, /steps\[0\]\.optional.*not a boolean/],
     [(c) => { c.steps[0].optional = 1; }, /not a boolean/],
+    [(c) => { c.steps[0].checklist[0].mustHave = false; }, /checklist\[0\]\.mustHave.*only true/],
+    [(c) => { c.steps[0].checklist[0].mustHave = "yes"; }, /mustHave.*only true/],
     [(c) => { delete c.steps[0].title.ky; }, /missing ky/],
     [(c) => { c.steps[0].summary.ru = "Сроки \u2014 ориентир"; }, /em or en dash/],
     [(c) => { c.steps[0].checklist[0].text.ru = "Мы гарантируем зачисление."; }, /forbidden promise/],
@@ -261,6 +264,20 @@ test("no promise, internal detail, dash or CSCA session date reaches a student",
     for (const source of COUNTRY_TIMELINES[key].sources) {
       if (source.kind === "owner_guide" || source.kind === "evo_internal") assert.equal(source.url, undefined, `${key} ${source.id}`);
     }
+  }
+});
+
+test("a must-have item shows «Обязательно» in the page language, other items no label (owner, 03.12.2026)", () => {
+  const flagged = new Set(raw("cn").steps.flatMap((step) => step.checklist.filter((item) => item.mustHave === true).map((item) => item.id)));
+  assert.ok(flagged.size > 0, "cn.json marks its must-have items");
+  for (const locale of ["ru", "ky"]) {
+    const items = selectCountryTimeline("CN", { locale, today: BEFORE }).steps.flatMap((step) => step.items);
+    const labelled = items.filter((item) => item.mustHaveLabel !== null);
+    assert.deepEqual(new Set(labelled.map((item) => item.id)), new Set(items.filter((item) => flagged.has(item.id)).map((item) => item.id)));
+    for (const item of labelled) assert.equal(item.mustHaveLabel, TIMELINE_MUST_HAVE_LABEL[locale]);
+  }
+  for (const { view, locale } of views()) {
+    for (const item of view.steps.flatMap((step) => step.items)) assert.ok(item.mustHaveLabel === null || item.mustHaveLabel === TIMELINE_MUST_HAVE_LABEL[locale]);
   }
 });
 

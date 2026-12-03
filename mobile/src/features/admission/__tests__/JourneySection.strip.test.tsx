@@ -2,11 +2,13 @@
 // фото и без, путь Китая по руководству куратора из общего файла контента.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, screen, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { COUNTRY_TIMELINES, selectCountryTimeline, timelineStepProgress } from "@web/lib/portal/country-timeline";
 
 import { JourneySection } from "@/features/admission/JourneySection";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport } from "@/test-fixtures/universities";
+import { lightTokens } from "@/theme/tokens.generated";
 
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
 
@@ -111,6 +113,24 @@ describe("путь Китая из общего файла cn.json (веб #1512
         if (item.note) expect(screen.getAllByText(item.note).length).toBeGreaterThan(0);
       }
       for (const link of step.links) expect(String(screen.getByTestId(`link-${link.id}`).props.accessibilityLabel).startsWith(link.label)).toBe(true);
+    }
+  });
+
+  it("обязательный пункт - красная метка со словом «Обязательно», у остальных метки нет (решение владельца 03.12.2026)", async () => {
+    const china = view("CN");
+    await renderPortal(<JourneySection view={china} progress={null} source="saved" readFailed={false} assisted={false} hero={() => null} initiallyUnfolded />, api());
+    await screen.findByTestId("journey-body");
+    for (const step of china.steps) await fireEvent.press(screen.getByTestId(`step-toggle-${step.id}`));
+    const items = china.steps.flatMap((step) => step.items);
+    expect(items.some((item) => item.mustHaveLabel !== null)).toBe(true);
+    for (const item of items) {
+      const chip = screen.queryByTestId(`item-must-${item.id}`);
+      if (item.mustHaveLabel === null) {
+        expect(chip).toBeNull();
+      } else {
+        expect(within(screen.getByTestId(`item-${item.id}`)).getByText(item.mustHaveLabel)).toBeTruthy();
+        expect(StyleSheet.flatten(chip!.props.style).backgroundColor).toBe(lightTokens.accent);
+      }
     }
   });
 });

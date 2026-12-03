@@ -71,6 +71,8 @@ export type TimelineItem = Readonly<{
   text: TimelineText;
   note?: TimelineText;
   appliesTo?: TimelineText;
+  /** Обязательное (решение владельца 03.12.2026): красная метка «Обязательно» у пункта. Только `true`; иначе ключа нет. */
+  mustHave?: true;
   sources: readonly string[];
 }>;
 export type TimelineLink = Readonly<{ id: string; label: L10n; url: string; appModule?: TimelineAppModule }>;
@@ -360,7 +362,8 @@ export function parseCountryTimelineFile(value: unknown, key: string): CountryTi
     if (!Array.isArray(row.checklist) || row.checklist.length === 0) ctx.fail(`${path}.checklist`, "needs at least one item");
     const checklist = Object.freeze((row.checklist as unknown[]).map((rawItem, n): TimelineItem => {
       const itemPath = `${path}.checklist[${n}]`;
-      const item = record(ctx, rawItem, itemPath, ["id", "who", "status", "text", "sources"], ["note", "appliesTo"]);
+      const item = record(ctx, rawItem, itemPath, ["id", "who", "status", "text", "sources"], ["note", "appliesTo", "mustHave"]);
+      if ("mustHave" in item && item.mustHave !== true) ctx.fail(`${itemPath}.mustHave`, "only true; omit the key otherwise");
       if (typeof item.id !== "string" || !new RegExp(`^${key}-${order}-\\d{2}$`, "u").test(item.id) || itemIds.has(item.id)) {
         ctx.fail(`${itemPath}.id`, "not a unique <file>-<order>-<NN>");
       }
@@ -372,6 +375,7 @@ export function parseCountryTimelineFile(value: unknown, key: string): CountryTi
         text: text(ctx, item.text, `${itemPath}.text`, true),
         ...("note" in item ? { note: text(ctx, item.note, `${itemPath}.note`, true) } : {}),
         ...("appliesTo" in item ? { appliesTo: text(ctx, item.appliesTo, `${itemPath}.appliesTo`, false) } : {}),
+        ...(item.mustHave === true ? { mustHave: true as const } : {}),
         sources: sourceRefs(ctx, item.sources, `${itemPath}.sources`, knownSources, usedSources),
       });
     }));
@@ -489,6 +493,12 @@ export const TIMELINE_WHO_LABELS: Readonly<Record<TimelineWho, L10n>> = Object.f
   embassy: { ru: "Посольство", ky: "Элчилик" },
 });
 
+/**
+ * Подпись метки «Обязательно» у пункта пути (решение владельца 03.12.2026: обязательные вещи и дела видны сразу, красным). Одна
+ * на все страны и обе платформы: пункт помечается в файле контента (`mustHave: true`), отрисовка берёт подпись отсюда.
+ */
+export const TIMELINE_MUST_HAVE_LABEL: L10n = Object.freeze({ ru: "Обязательно", ky: "Милдеттүү" });
+
 export type TimelineChoice = string;
 
 /** True для шести кодов стран и `UNDECIDED`. */
@@ -503,6 +513,8 @@ export type TimelineViewItem = Readonly<{
   text: string;
   note: string | null;
   appliesTo: string | null;
+  /** «Обязательно» на языке страницы у обязательного пункта, иначе `null`: отрисовка ставит красную метку со словом. */
+  mustHaveLabel: string | null;
 }>;
 export type TimelineViewLink = Readonly<{ id: string; label: string; href: string; external: boolean }>;
 export type TimelineViewStep = Readonly<{
@@ -598,6 +610,7 @@ export function selectCountryTimeline(choice: unknown, options: SelectCountryTim
         text: required(item.text),
         note: optional(item.note),
         appliesTo: item.appliesTo ? required(item.appliesTo) : null,
+        mustHaveLabel: item.mustHave === true ? TIMELINE_MUST_HAVE_LABEL[lang] : null,
       })),
     links: (step.links ?? []).map((link) => {
       const internal = link.appModule ? options.modules?.[link.appModule] : undefined;

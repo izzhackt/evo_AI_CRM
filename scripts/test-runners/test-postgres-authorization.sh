@@ -6587,6 +6587,35 @@ SQL
       exit 1
     fi
   fi
+  # «Карточка дела: когда студент последний раз входил» (migration 388, решение владельца 03.12.2026). Matched by name, not
+  # number. The migration patches the body of `staff_student_case_cabinet_v1` by one checked fragment (adds the key
+  # `last_sign_in_at`): right after it a second apply refuses (a388_already_applied), then the suite, insisting on its
+  # marker. The suite proves: the key is always there and null until the first sign-in; the Admin reads exactly the instant
+  # the Auth service wrote, a later sign-in replaces it, each case shows its own student; the other keys are unchanged; a
+  # seller is refused; posture and grants did not move.
+  if [[ "$(basename "$migration")" == *_platform_student_case_cabinet_sign_in.sql ]]; then
+    t388_again_log="$(mktemp -t evo-t388-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t388_again_log" 2>&1; then
+      echo "migration 388 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a388_already_applied" "$t388_again_log"; then
+      echo "a second apply of migration 388 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t388_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t388_again_log"
+    student_case_cabinet_sign_in_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_student_case_cabinet_sign_in.sql </dev/null)"
+    printf '%s\n' "$student_case_cabinet_sign_in_log"
+    if ! grep -q 'A388_STUDENT_CASE_CABINET_SIGN_IN_SUITE_PASSED' <<<"$student_case_cabinet_sign_in_log"; then
+      echo "platform_student_case_cabinet_sign_in.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

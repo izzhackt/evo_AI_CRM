@@ -18,6 +18,8 @@ export type HubGlyph = Readonly<{ kind: "chat" } | { kind: "trend" } | { kind: "
 export type HubStatus = Readonly<{ word: string; tone: "working" | "danger" | "warn" | "neutral"; icon: "bars" | "alert" | "check" | "off" | null }>;
 /** Знак в углу плитки старта: «!» — беда (красное и жёлтое слово состояния), точка — работает; остальным знака нет. */
 export type HubSign = "problem" | "working";
+/** Не синхронизированные с Claude агенты роли (03.12.2026, считает сервер): причина ошибки словами или null — не отправлено. */
+export type HubUnsynced = Readonly<Partial<Record<AiAgentKey, Readonly<{ reason: string | null }>>>>;
 export type HubRow = Readonly<{
   key: AiAgentKey;
   title: string;
@@ -29,8 +31,10 @@ export type HubRow = Readonly<{
   /** «Посмотреть» у последнего запуска с ошибкой — «История работы». */
   errorHref: string | null;
   auto: boolean;
+  /** «Не синхронизирован» у имени: причина ошибки словами или null (изменения ещё не отправлены); синхронизирован — null. */
+  unsynced: Readonly<{ reason: string | null }> | null;
   status: HubStatus | null;
-  /** Вторая строка на компьютере: что делает или когда работал. */
+  /** Вторая строка на компьютере: что делает или когда работал; у упавшей синхронизации — её причина. */
   line: string;
   /** На телефоне — после слова состояния; у выключенного — нет («Выключен · вчера, 18:05» читалось бы как «выключили вчера»). */
   tail: string | null;
@@ -103,7 +107,7 @@ export function rowWords(agent: AiAgentListItem, now: string, running: HubRunnin
   return { status: status ? { word: AI_AGENT_RUN_STATUS_LABELS[status], tone: "neutral", icon: null } : null, line, tail: status ? lastWhen : null };
 }
 
-export type HubInput = Readonly<{ list: AiAgentsListResult; running: HubRunning; runtimeConfigured: boolean; preview: boolean; hasDefault: NextAgentsHasDefault }>;
+export type HubInput = Readonly<{ list: AiAgentsListResult; running: HubRunning; runtimeConfigured: boolean; preview: boolean; hasDefault: NextAgentsHasDefault; unsynced?: HubUnsynced }>;
 
 /** Правила у агента есть: свои или по умолчанию из каталога. */
 export const hubHasRules = (agent: AiAgentListItem, hasDefault: NextAgentsHasDefault): boolean => agent.hasInstructionsOverride || hasDefault[agent.key] === true;
@@ -119,11 +123,16 @@ export function hubModel(input: HubInput): HubModel {
   const ruled = list.agents.filter(hasRules).sort(byAttention);
   const rows = ruled.map((agent): HubRow => {
     const words = rowWords(agent, list.now, running);
+    // Причина упавшей синхронизации важнее «когда работал»: строка компьютера и хвост телефона говорят её.
+    const unsynced = input.unsynced?.[agent.key] ?? null;
+    const reason = unsynced?.reason ?? null;
     return {
       key: agent.key, title: agent.title, glyph: hubGlyph(agent), href: aiAgentHref(agent.key, { tab: "overview" }),
+      unsynced,
       askHref: ready(agent) && !preview && words.status?.tone !== "danger" ? aiAgentHref(agent.key, { fresh: true }) : null,
       errorHref: words.status?.tone === "danger" && agent.stats.lastRunStatus === "failed" ? aiAgentHref(agent.key, { tab: "runs" }) : null,
       auto: agent.autoSend && agent.enabled, waiting: agent.stats.draftsPending, ...words,
+      ...(reason ? { line: reason, tail: reason } : {}),
     };
   });
   const bare = list.agents.filter((agent) => !hasRules(agent)).sort((a, b) => a.sortOrder - b.sortOrder);

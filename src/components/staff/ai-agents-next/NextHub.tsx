@@ -1,7 +1,7 @@
 import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
-import type { HubRunning } from "./hub-model";
+import type { HubRunning, HubUnsynced } from "./hub-model";
 import { hubStart } from "./hub-start";
 import { NextHubAsk } from "./NextHubAsk";
 import { NextHubAllLink, NextHubHeader } from "./NextHubHeader";
@@ -20,7 +20,7 @@ import { NextHubUnset } from "./NextHubUnset";
  * состоянием (списком, без выбора); так же, когда ни один агент роли сейчас не берёт поручение. У роли, чьи агенты без правил,
  * вместо вопроса — «ИИ-агенты» и что делать (`NextHubUnset`). Просмотр роли видит то же поле, но отправить не может.
  */
-export function NextHub({ list, running, runtimeConfigured, preview, previewRole, hasDefault }: Readonly<{
+export function NextHub({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {} }: Readonly<{
   list: AiAgentsListResult;
   running: HubRunning;
   /** Инициалы адресатов черновиков — есть в модели, намеренно не рисуется: чип старта без инициалов (холст P3). */
@@ -29,8 +29,10 @@ export function NextHub({ list, running, runtimeConfigured, preview, previewRole
   preview: boolean;
   previewRole: string | null;
   hasDefault: NextAgentsHasDefault;
+  /** Не синхронизированные с Claude агенты роли (значок у имени, «!» на плитке). */
+  unsynced?: HubUnsynced;
 }>) {
-  const start = hubStart({ list, running, runtimeConfigured, preview, hasDefault });
+  const start = hubStart({ list, running, runtimeConfigured, preview, hasDefault, unsynced });
   const live = start.picks.some((pick) => pick.ready);
   return (
     <main

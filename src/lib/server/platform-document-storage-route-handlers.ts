@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES, UPLOAD_MULTIPART_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "../portal/upload-limits.ts";
 import { isStaffPreview, staffCan } from "../platform-access.ts";
 import "server-only";
 
@@ -32,8 +33,8 @@ import { applicationDocumentCanonical, applicationDocumentHash, applicationDocum
 import { decodeApplicationDocumentUploadHeader, APPLICATION_DOCUMENT_UPLOAD_HEADER } from "../portal/application-documents-upload.ts";
 
 const BUCKET_ID = "platform-documents";
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const MAX_MULTIPART_BYTES = MAX_FILE_BYTES + 1024 * 1024;
+const MAX_FILE_BYTES = UPLOAD_MAX_BYTES;
+const MAX_MULTIPART_BYTES = UPLOAD_MULTIPART_MAX_BYTES;
 const MAX_STUDENT_SCAN_LEASE_MS = 15 * 60 * 1000;
 const STUDENT_SCAN_START_SAFETY_MS = MAX_CLAMD_SCAN_TIMEOUT_MS + 1000;
 const UUID_PATTERN =
@@ -44,11 +45,7 @@ const SCANNER_ENGINE_VERSION_PATTERN = /^[0-9][0-9A-Za-z.+~-]{0,63}$/;
 const SCANNER_SIGNATURE_VERSION_PATTERN = /^[1-9][0-9]{0,18}$/;
 const CONTROL_CHARACTER_PATTERN =
   /[\u0000-\u001F\u007F]/;
-const ACCEPTED_MIME_TYPES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-]);
+const ACCEPTED_MIME_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
 
 type DocumentCapability = Extract<
   FixedRoleCapability,

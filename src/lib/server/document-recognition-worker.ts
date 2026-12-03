@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES, isUploadDocumentMimeType } from "../portal/upload-limits.ts";
 import "server-only";
 import { createHash } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
@@ -275,8 +276,8 @@ function parseCleanupClaim(value: unknown, now: number): CleanupClaim {
     || typeof value.cleanup_token !== "string" || !UUID.test(value.cleanup_token)
     || value.resource_name !== `files/evo-${value.attempt_id.replaceAll("-", "")}`
     || typeof value.sha256 !== "string" || !SHA.test(value.sha256)
-    || typeof value.bytes !== "number" || !Number.isSafeInteger(value.bytes) || value.bytes < 1 || value.bytes > 25 * 1024 * 1024
-    || !["application/pdf", "image/jpeg", "image/png"].includes(String(value.mime_type))
+    || typeof value.bytes !== "number" || !Number.isSafeInteger(value.bytes) || value.bytes < 1 || value.bytes > UPLOAD_MAX_BYTES
+    || !isUploadDocumentMimeType(value.mime_type)
     || typeof value.source_pages !== "number" || !Number.isSafeInteger(value.source_pages) || value.source_pages < 1
     || value.source_pages > (value.mime_type === "application/pdf" ? 20 : 1)
     || typeof value.lease_until !== "string" || !Number.isFinite(Date.parse(value.lease_until))

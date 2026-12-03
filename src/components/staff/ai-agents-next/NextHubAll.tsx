@@ -1,7 +1,7 @@
 import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
-import { hubModel, type HubRunning } from "./hub-model";
+import { hubModel, type HubRunning, type HubUnsynced } from "./hub-model";
 import { NextHubAgents } from "./NextHubAgents";
 import { NextHubBack, NextHubGemini, NextHubPreviewChip, NextHubWeekLink } from "./NextHubHeader";
 import { NextHubKeyMissing } from "./NextHubParts";
@@ -13,7 +13,7 @@ import { NextHubPending } from "./NextHubPending";
  * «N ждут решения». Своя небольшая шапка «Все агенты» с возвратом на старт и тихими ссылками «Работа за 7 дней» (числа недели —
  * на своей странице, решение Айвара 29.11.2026) и «Помощник в чате WhatsApp» (на телефоне старта их нет); поля поручения здесь нет — оно на старте.
  */
-export function NextHubAll({ list, running, faces, runtimeConfigured, preview, previewRole, hasDefault }: Readonly<{
+export function NextHubAll({ list, running, faces, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {} }: Readonly<{
   list: AiAgentsListResult;
   running: HubRunning;
   faces: readonly string[];
@@ -21,8 +21,10 @@ export function NextHubAll({ list, running, faces, runtimeConfigured, preview, p
   preview: boolean;
   previewRole: string | null;
   hasDefault: NextAgentsHasDefault;
+  /** Не синхронизированные с Claude агенты роли (значок у имени, «!» на плитке). */
+  unsynced?: HubUnsynced;
 }>) {
-  const model = hubModel({ list, running, runtimeConfigured, preview, hasDefault });
+  const model = hubModel({ list, running, runtimeConfigured, preview, hasDefault, unsynced });
   return (
     <main data-testid="v3-ai-agents" data-aia-view="all" className="@container mx-auto w-full max-w-[48rem] px-4 py-8 sm:px-6">
       <NextHubBack />

@@ -320,6 +320,10 @@ export const AI_AGENT_RUNTIME_RPC = {
   /** Миграция 318: аренда «найти или создать среду», одна среда на организацию. */
   environmentClaim: "ai_agent_runtime_environment_claim_v1",
   environmentRelease: "ai_agent_runtime_environment_release_v1",
+  /** Миграция 387: состояния синхронизации всех агентов, замок синхронизации и пауза повторов автосинхронизации. */
+  syncStates: "ai_agent_runtime_sync_states_v1",
+  syncClaim: "ai_agent_runtime_sync_claim_v1",
+  syncRelease: "ai_agent_runtime_sync_release_v1",
 } as const;
 
 /** MCP-сервер (только service_role). Входы и ответы инструментов — snake_case. */

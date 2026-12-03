@@ -1,3 +1,4 @@
+import { UPLOAD_DOCUMENT_MIME_TYPES } from "./portal/upload-limits.ts";
 import { staffCan, staffHasPermission } from "./platform-access.ts";
 import type { PlatformActor } from "./platform-auth";
 
@@ -382,7 +383,7 @@ export function normalizePlatformDocumentVersion(
     originalFilename: requiredText(value.original_filename, 512),
     declaredMimeType: oneOf(
       value.declared_mime_type,
-      ["application/pdf", "image/jpeg", "image/png"] as const,
+      UPLOAD_DOCUMENT_MIME_TYPES,
     ),
     byteSize: integer(value.byte_size, 1),
     sha256Hex,
@@ -674,7 +675,7 @@ export function normalizePlatformDocumentQueueRow(
       ? null
       : oneOf(
           value.current_declared_mime_type,
-          ["application/pdf", "image/jpeg", "image/png"] as const,
+          UPLOAD_DOCUMENT_MIME_TYPES,
         ),
     currentByteSize: optionalInteger(value.current_byte_size, 1),
     currentSha256Hex: currentSha,

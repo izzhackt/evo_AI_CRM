@@ -6501,6 +6501,62 @@ SQL
       exit 1
     fi
   fi
+  # «Доска — единственная правда о прогрессе дела» (migration 386, 03.12.2026). Matched by name, not number. The migration adds
+  # platform_private.case_portal_stage (board column -> portal stage) and patches by checked fragments the three student portal
+  # reads, the two agent dossiers and the case closure. Right after it a second apply refuses (a386_already_applied), then the
+  # suite, insisting on its marker. The suite proves: the mapping and its closed grants; the portal reads follow the board;
+  # «Поступил» moves the card to «Прибыл» and reopening puts it back; the dossier stage and mismatch flag.
+  if [[ "$(basename "$migration")" == *_platform_case_stage_from_board.sql ]]; then
+    t386_again_log="$(mktemp -t evo-t386-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t386_again_log" 2>&1; then
+      echo "migration 386 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a386_already_applied" "$t386_again_log"; then
+      echo "a second apply of migration 386 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t386_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t386_again_log"
+    case_stage_from_board_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_stage_from_board.sql </dev/null)"
+    printf '%s\n' "$case_stage_from_board_log"
+    if ! grep -q 'A386_CASE_STAGE_FROM_BOARD_SUITE_PASSED' <<<"$case_stage_from_board_log"; then
+      echo "platform_case_stage_from_board.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «ИИ-агенты»: автосинхронизация с Claude (03.12.2026). Matched by name, not number. The migration adds the sync lock and the
+  # auto-sync pause to the agent row and three service-only functions (states, claim, release); right after it a second apply
+  # refuses (a387_already_applied), then the suite, insisting on its marker. The suite proves: the posture; the states; the
+  # manual lock (busy, release by token, expiry); the auto skips (disabled, in sync, backoff), the pause counting up, a new
+  # attempt, the reset on success; bad input.
+  if [[ "$(basename "$migration")" == *_platform_ai_agents_auto_sync.sql ]]; then
+    t387_again_log="$(mktemp -t evo-t387-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t387_again_log" 2>&1; then
+      echo "the auto-sync migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a387_already_applied" "$t387_again_log"; then
+      echo "a second apply of the auto-sync migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$t387_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t387_again_log"
+    auto_sync_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agents_auto_sync.sql </dev/null)"
+    printf '%s\n' "$auto_sync_log"
+    if ! grep -q 'A387_AI_AGENTS_AUTO_SYNC_SUITE_PASSED' <<<"$auto_sync_log"; then
+      echo "platform_ai_agents_auto_sync.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «ИИ-агенты»: поиск по базе знаний (migration 384, ночь 28.11.2026). Matched by name, not number. The migration adds the
   # generated `fts_simple` column with its GIN index, a closed helper and a four-argument `search_knowledge` (query vector);
   # right after it a second apply refuses (a384_already_applied), then the suite, insisting on its marker. The suite proves:
@@ -6528,6 +6584,35 @@ SQL
     printf '%s\n' "$ai_agent_knowledge_search_log"
     if ! grep -q 'A384_AI_AGENT_KNOWLEDGE_SEARCH_SUITE_PASSED' <<<"$ai_agent_knowledge_search_log"; then
       echo "platform_ai_agent_knowledge_search.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Карточка дела: когда студент последний раз входил» (migration 388, решение владельца 03.12.2026). Matched by name, not
+  # number. The migration patches the body of `staff_student_case_cabinet_v1` by one checked fragment (adds the key
+  # `last_sign_in_at`): right after it a second apply refuses (a388_already_applied), then the suite, insisting on its
+  # marker. The suite proves: the key is always there and null until the first sign-in; the Admin reads exactly the instant
+  # the Auth service wrote, a later sign-in replaces it, each case shows its own student; the other keys are unchanged; a
+  # seller is refused; posture and grants did not move.
+  if [[ "$(basename "$migration")" == *_platform_student_case_cabinet_sign_in.sql ]]; then
+    t388_again_log="$(mktemp -t evo-t388-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t388_again_log" 2>&1; then
+      echo "migration 388 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a388_already_applied" "$t388_again_log"; then
+      echo "a second apply of migration 388 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t388_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t388_again_log"
+    student_case_cabinet_sign_in_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_student_case_cabinet_sign_in.sql </dev/null)"
+    printf '%s\n' "$student_case_cabinet_sign_in_log"
+    if ! grep -q 'A388_STUDENT_CASE_CABINET_SIGN_IN_SUITE_PASSED' <<<"$student_case_cabinet_sign_in_log"; then
+      echo "platform_student_case_cabinet_sign_in.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

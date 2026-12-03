@@ -2,7 +2,7 @@ import type { DataTableColumn } from "@/components/kit";
 import { type LeadChannelRead, LEAD_CHANNELS } from "@/lib/lead-channel-contract";
 import type { MarketingLeadRow } from "@/lib/marketing-contract";
 import { formatBishkekMoment, stageWord } from "@/lib/marketing-view";
-import { SALES_STAGE_TITLE } from "@/lib/v3/wording";
+import { SALES_STAGE_TITLE } from "@/lib/sales-pipeline-steps";
 
 import { ChannelCell, connectionWord, DealCell } from "./LeadCells";
 

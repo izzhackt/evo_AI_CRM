@@ -1,5 +1,6 @@
 "use client";
 
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 
@@ -7,8 +8,8 @@ const subscribe = () => () => {};
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
 
-const MAX_BYTES = 25 * 1024 * 1024;
-const TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
+const MAX_BYTES = UPLOAD_MAX_BYTES;
+const TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
 const REJECTIONS: Record<string, string> = {
   file_too_large: "Выберите непустой файл размером до 25 МБ.",
   unsupported_mime_type: "Выберите PDF, JPEG или PNG.",
@@ -87,7 +88,7 @@ export function CasePaymentReceiptUpload({ paymentEventId }: { paymentEventId: s
   const locked = status === "pending" || status === "saved" || status === "unknown";
   return <div className="flex min-w-0 max-w-72 flex-col items-end gap-1 text-end" aria-busy={!hydrated || status === "pending"}>
     <label className={`${ROW_ACTION} cursor-pointer has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus-ring ${locked ? "pointer-events-none text-fg-3 no-underline" : ""}`}>
-      <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png" disabled={!hydrated || locked} onChange={upload} className="sr-only" />
+      <input ref={input} type="file" accept={UPLOAD_DOCUMENT_ACCEPT} disabled={!hydrated || locked} onChange={upload} className="sr-only" />
       {status === "pending" ? "Загружаем…" : "Загрузить чек"}
     </label>
     {message ? <p role={status === "rejected" || status === "unknown" ? "alert" : "status"} className="break-words t-meta text-fg-2">{message}</p> : null}

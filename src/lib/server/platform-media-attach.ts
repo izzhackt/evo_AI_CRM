@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "../portal/upload-limits.ts";
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
@@ -33,7 +34,7 @@ export { STANDARD_UPLOAD_MAX_BYTES, TUS_CHUNK_BYTES };
 
 const MEDIA_BUCKET_ID = "platform-whatsapp-media";
 const DOCUMENT_BUCKET_ID = "platform-documents";
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_FILE_BYTES = UPLOAD_MAX_BYTES;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const OBJECT_NAME_PATTERN = /^[0-9a-f]{2}\/[0-9a-f]{62}$/;
@@ -41,11 +42,7 @@ const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const POSITIVE_BIGINT_PATTERN = /^[1-9][0-9]*$/;
 const POSTGRES_BIGINT_MAX = "9223372036854775807";
 const CONTROL_CHARACTER_PATTERN = /[\x00-\x1F\x7F]/;
-const ACCEPTED_MIME_TYPES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-]);
+const ACCEPTED_MIME_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
 
 export type PlatformMediaAttachDependencies = Readonly<{
   createUserClient(): Promise<SupabaseClient>;

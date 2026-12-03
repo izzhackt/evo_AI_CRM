@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES } from "../../portal/upload-limits.ts";
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
@@ -68,7 +69,7 @@ export async function completeKnowledgeBlob(actor: ActivePlatformActor, blobId: 
   if (blob.parts?.length !== count) throw new KnowledgeError("knowledge_blob_not_ready", 409);
   const digest = createHash("sha256");
   let size = 0;
-  const scan = blob.area !== "raw" && blob.byte_size <= 25 * 1024 * 1024 && blob.byte_size > 0;
+  const scan = blob.area !== "raw" && blob.byte_size <= UPLOAD_MAX_BYTES && blob.byte_size > 0;
   const chunks: Uint8Array[] = [];
   for (let index = 0; index < count; index++) {
     const bytes = await readPart(blob, index);

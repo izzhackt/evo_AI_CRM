@@ -1,3 +1,4 @@
+import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "../portal/upload-limits.ts";
 import { staffCan, staffPresentationCan } from "../platform-access.ts";
 import "server-only";
 
@@ -16,14 +17,10 @@ const UUID_PATTERN =
 const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f]/u;
 const SAFE_MIME_TYPE_PATTERN =
   /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*(?:;\s*[a-z0-9!#$&^_.+-]+=[a-z0-9!#$&^_.+-]+)*$/iu;
-const ATTACHABLE_MIME_TYPES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-]);
+const ATTACHABLE_MIME_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
 
 /** Mirrors migration 121's canonical upper bound. The server repeats it. */
-export const V3_INBOX_MEDIA_ATTACH_MAX_BYTES = 25 * 1024 * 1024;
+export const V3_INBOX_MEDIA_ATTACH_MAX_BYTES = UPLOAD_MAX_BYTES;
 
 export type V3InboxMessageMediaState =
   | "available"

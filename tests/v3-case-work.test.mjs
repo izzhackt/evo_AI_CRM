@@ -13,7 +13,6 @@ import {
   caseContacts,
   caseMomentLabel,
   caseOpenTasks,
-  casePortalStatus,
   caseSaleBlocks,
   caseSaleSummary,
 } from "../src/components/staff/profile/case-work-view.ts";
@@ -128,12 +127,9 @@ test("the correspondence line is the latest message by sequence and never a read
   assert.doesNotMatch(source, /case_chat_command|mode: "read"/u);
 });
 
-test("applications put the primary option first; portal status is read, never guessed", () => {
+test("applications put the primary option first", () => {
   const row = (id, primary, programName) => ({ universityApplicationId: id, isPrimary: primary, institutionName: "Университет", programName, status: "preparation", universityDeadlineOn: null });
   assert.deepEqual(caseApplicationLines([row("a", false, null), row("b", true, "Экономика")]).map((line) => [line.id, line.title]), [["b", "Университет · Экономика"], ["a", "Университет"]]);
-  assert.deepEqual(casePortalStatus(null), { text: "не проверен", tone: "muted" });
-  assert.equal(casePortalStatus({ status: "approved" }).text, "анкета одобрена");
-  assert.equal(casePortalStatus({ status: "pending" }).tone, "warn");
 });
 
 test("the case view (Student 360, Э4): stage and «Что дальше» under the name, work first, one solid red only while the case awaits acceptance", () => {
@@ -267,7 +263,7 @@ test("329: the staff sees that a student has no cabinet and the agent gets an ho
   assert.match(script, /a329_already_applied/u);
 });
 
-test("Admin: sales forms and portal access are collapsed groups under «Сведения»; contacts are one fact", () => {
+test("Admin: sales forms are a collapsed group under «Сведения»; the cabinet is its own card, not a group; contacts are one fact", () => {
   const html = surfaces.get("admin");
   const shown = visible(html);
   const text = texts(html);
@@ -284,8 +280,9 @@ test("Admin: sales forms and portal access are collapsed groups under «Свед
   assert.match(read("src/components/staff/profile/CaseWorkParts.tsx"), /<SalesOverview [^>]*requestIds=\{input\.requestIds\} quiet groups \/>/u);
   // Один вид денег на карточку (как в таблице «Оплата»): «900 USD», не «900 $».
   assert.match(text, /Оплата 40% оплачено · остаток 900 USD/u);
-  assert.match(html, /<details name="case-edit" id="portal-access" data-lead-group="" data-testid="v3-case-portal"[^>]*>/u);
-  assert.match(text, /Доступ к порталу анкета одобрена/u);
+  // «Доступ к порталу» (03.12.2026) больше не группа и не строка «Сведений»: кабинет студента — карточка (tests/cabinet-card.test.mjs).
+  assert.doesNotMatch(html, /id="portal-access"|data-testid="v3-case-portal"/u);
+  assert.doesNotMatch(text, /Доступ к порталу|Портал анкета/u);
   assert.match(text, /Сведения Направление Китай Сменить направление Куратор АО Айгүл Осмонова Сменить куратора Передал Эрмек Токтосунов · 30\.08 12:00 Передано в поступление Контакты \+996 000 000 001 student@example\.invalid Приём дела Дело принято куратором Согласованный контакт: 24\.09\.2026/u);
   assert.match(html, /href="tel:\+996000000001"/u);
   // «Сменить куратора» открывает замещение панелью в этой же карточке (`panel=curator`), а не уводит в «Нагрузку кураторов»; возврат в список сохраняется.
@@ -353,9 +350,6 @@ test("direct case: «Контакты» come from the анкета fields with o
   // Снимок дела (Малайзия) - единственный источник; в строке очереди (Китай) другое значение, оно не берётся.
   assert.match(text, /Сведения Направление Малайзия Сменить направление Куратор .* Контакты \+996 000 000 002 student-2@example\.invalid не подтверждено Документы/u);
   assert.doesNotMatch(text, /Направление Китай/u);
-  // «Доступ к порталу» по-прежнему ждёт подтверждённую почту клиента: неподтверждённое поле анкеты его не заполняет.
-  assert.match(text, /Нет рабочего email — добавьте его/u);
-  assert.doesNotMatch(html, /name="email" value="student-2@example\.invalid"/u);
   // Одна подпись на оба значения, а не по подписи у каждого.
   assert.equal((text.match(/не подтверждено/gu) ?? []).length, 1);
   assert.match(html, /href="tel:\+996000000002"/u);
@@ -495,52 +489,6 @@ test("the direction is the snapshot's only: no queue-row or target-country fallb
   for (const inherited of ["constructor", "__proto__", "toString", "valueOf"]) assert.equal(country(inherited), null, inherited);
 });
 
-test("a case without a lead: Admin sees the invite address beside the button with the unconfirmed mark", () => {
-  const html = surfaces.get("direct-case-client-email");
-  const text = texts(html);
-  assert.match(text, /Приглашение уйдёт на: client@example\.invalid Почта из карточки клиента — проверьте\./u);
-  assert.match(html, /name="email" value="client@example\.invalid"/u);
-  // Адрес рядом с кнопкой, в той же форме.
-  const line = html.indexOf('data-testid="student-portal-invite-email"');
-  assert.ok(line > 0 && line < html.indexOf("Проверить и подготовить доступ", line));
-  // В контакты «Сведений» почта клиента не попадает: адрес только в блоке доступа.
-  assert.doesNotMatch(html, /mailto:client@example\.invalid/u);
-  // Дело с лидом: адрес из той же карточки клиента, пометка та же.
-  assert.match(texts(surfaces.get("lead-card-email")), /Приглашение уйдёт на: lead-card@example\.invalid Почта из карточки клиента — проверьте\./u);
-  // Адрес совпал с одобренной анкетой студента: пометки нет.
-  const confirmed = texts(surfaces.get("admin"));
-  assert.match(confirmed, /Приглашение уйдёт на: student@example\.invalid/u);
-  assert.doesNotMatch(confirmed, /Почта из карточки клиента/u);
-  // Адреса нет: строка не рисуется, остаётся честное «Нет рабочего email».
-  assert.doesNotMatch(texts(surfaces.get("direct-case")), /Приглашение уйдёт на/u);
-});
-
-test("a case without a lead: only a real Admin reads the client's address; a role preview and every other role do not", async () => {
-  const { portalInviteEmailFor } = await import("../src/lib/v3/portal-invite-email.ts");
-  let reads = 0;
-  const readClientEmail = async () => { reads += 1; return "client@example.invalid"; };
-  assert.equal(await portalInviteEmailFor({ systemRole: "admin", presentationRole: null }, readClientEmail), "client@example.invalid");
-  assert.equal(reads, 1);
-  for (const systemRole of ["staff", "", "ADMIN"]) {
-    assert.equal(await portalInviteEmailFor({ systemRole, presentationRole: null }, readClientEmail), null, systemRole);
-  }
-  // Admin в просмотре под другой ролью: блок ему не показывают, значит и почту не читаем (#1332).
-  for (const presentationRole of ["sales", "admissions"]) {
-    assert.equal(await portalInviteEmailFor({ systemRole: "admin", presentationRole }, readClientEmail), null, presentationRole);
-  }
-  assert.equal(reads, 1, "the read does not run for anyone else");
-  assert.doesNotMatch(surfaces.get("direct-case-curator-no-email"), /client@example\.invalid|student-portal-invite-email/u);
-
-  // readCaseProfile целиком: адрес читает ровно один вызов, и он закрыт этим решением по самому актору
-  // (не по роли-строке); других чтений почты клиента в ветке дела нет.
-  const source = read("src/lib/v3/profile-source.ts");
-  const branch = source.slice(source.indexOf("async function readCaseProfile("), source.indexOf("async function readLeadProfile("));
-  assert.equal(branch.match(/readStudentCaseClientEmail\(/gu)?.length, 1, "one client-email read in the whole case branch");
-  assert.equal(branch.match(/readCaseClientEmail\(/gu), null, "no direct reader bypasses the gate");
-  assert.match(branch, /portalInviteEmailFor\(actor, \(\) => readStudentCaseClientEmail\(actor, canonicalCaseId\)\)/u);
-  assert.doesNotMatch(branch, /actor\.systemRole === "admin"[\s\S]{0,80}readStudentCaseClientEmail/u, "no ad-hoc role check next to the read");
-});
-
 test("the invite address stays visible after a blocked answer (the form stays), and hides only once an invite is issued or pending", async () => {
   const { inviteAddressVisible } = await import("../src/lib/v3/portal-invite-email.ts");
   for (const status of [undefined, "invalid", "unavailable", "inviteFailed", "forbidden", "blocked"]) {
@@ -560,53 +508,24 @@ test("the invite address counts as confirmed only when it matches the student's 
   assert.equal(inviteEmailConfirmed("student@example.invalid", { ...approved, status: "pending" }), false, "a pending application confirms nothing");
   assert.equal(inviteEmailConfirmed("student@example.invalid", null), false);
   assert.equal(inviteEmailConfirmed(null, approved), false);
-  // Все места, где блок рисуется, передают это решение, а не значение по умолчанию.
-  for (const path of ["CaseWorkParts", "LeadWorkParts", "Profile"]) {
+  // Все места, где блок рисуется (карточка дела его больше не рисует, 03.12.2026), передают это решение, а не значение по умолчанию.
+  for (const path of ["LeadWorkParts", "Profile"]) {
     const file = readFileSync(new URL(`../src/components/staff/profile/${path}.tsx`, import.meta.url), "utf8");
     assert.equal((file.match(/<StudentPortalAccessControls/gu) ?? []).length, (file.match(/emailConfirmed=\{inviteEmailConfirmed\(/gu) ?? []).length, path);
   }
 });
 
-test("the invite reader takes the email of this case's client inside this organization; a failed or empty read gives nothing", async () => {
-  const { readCaseClientEmail } = await import("../src/lib/v3/portal-invite-email.ts");
-  const fake = (answers, calls = []) => ({
-    calls,
-    schema: (name) => ({ from: (table) => {
-      calls.push([name, table]);
-      const query = { select: () => query, eq: (column, value) => { calls.push([column, value]); return query; }, maybeSingle: async () => answers[table] };
-      return query;
-    } }),
-  });
-  const found = fake({ student_cases: { data: { canonical_client_id: "client-1" }, error: null }, clients: { data: { email: " a@example.invalid " }, error: null } });
-  assert.equal(await readCaseClientEmail(found, "org-1", "case-1"), "a@example.invalid");
-  assert.deepEqual(found.calls, [["platform", "student_cases"], ["organization_id", "org-1"], ["id", "case-1"], ["platform", "clients"], ["organization_id", "org-1"], ["id", "client-1"]]);
-  const noCase = { student_cases: { data: null, error: { message: "boom" } }, clients: { data: { email: "a@example.invalid" }, error: null } };
-  assert.equal(await readCaseClientEmail(fake(noCase), "org-1", "case-1"), null);
-  const noClient = { student_cases: { data: { canonical_client_id: "client-1" }, error: null }, clients: { data: null, error: { message: "boom" } } };
-  assert.equal(await readCaseClientEmail(fake(noClient), "org-1", "case-1"), null);
-  const empty = { student_cases: { data: { canonical_client_id: "client-1" }, error: null }, clients: { data: { email: "  " }, error: null } };
-  assert.equal(await readCaseClientEmail(fake(empty), "org-1", "case-1"), null);
-});
-
-test("a case without an open lead can be invited to the portal: the Admin block gets the client's email, the contact rows do not", () => {
-  const fileOf = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  assert.match(fileOf("src/lib/v3/profile-source.ts"), /const inviteEmailRead = portalInviteEmailFor\(actor, \(\) => readStudentCaseClientEmail\(actor, canonicalCaseId\)\);[\s\S]*?portalInviteEmail: await inviteEmailRead,/u);
-  const reader = fileOf("src/lib/v3/portal-invite-email.ts");
-  assert.match(reader, /from\("clients"\)\.select\("email"\)/u);
-  assert.doesNotMatch(reader, /createPlatformSupabaseServiceClient/u, "the read stays under the staff session and RLS");
-});
-
 test("the case-only branch of readCaseProfile keeps the client e-mail/phone null (portal access needs a confirmed e-mail) and reads the sale conditions apart", () => {
   const source = read("src/lib/v3/profile-source.ts");
   const branch = source.slice(source.indexOf("async function readCaseProfile("), source.indexOf("async function readLeadProfile("));
-  assert.match(branch, /person: data\.studentCase\.studentDisplayName,[\s\S]*?email: null,\n {4}portalInviteEmail: [^\n]+\n {4}phone: null,\n {4}student: true,/u);
+  assert.match(branch, /person: data\.studentCase\.studentDisplayName,[\s\S]*?email: null,\n {4}phone: null,\n {4}student: true,/u);
+  assert.doesNotMatch(source, /portalInviteEmail|readStudentCaseClientEmail|readCaseClientEmail/u, "the case read no longer fetches the client's e-mail for an invitation");
   assert.match(source, /direction: data\.studentCase\.admissionsDirection \?\? null,\n {4}applications: data\.applications,/u);
   // Контакты собираются чистой функцией из уже прочитанного, без нового чтения.
   const parts = read("src/components/staff/profile/CaseWorkParts.tsx");
   assert.match(parts, /contacts(?:=\{|: )caseContacts\(\{ phone: profile\.phone, email: profile\.email \}, draft\.profileFields\)/u);
-  assert.match(parts, /email=\{profile\.email \?\? profile\.portalInviteEmail \?\? null\}/u, "portal access still takes the client e-mail only, never the анкета value");
   // Условия продажи (290): одно чтение дела параллельно с делом, не бросает, без запасного пути; блок лида остаётся null.
-  assert.match(branch, /const saleRead = readCaseSaleData\(actor, canonicalCaseId\);\n[\s\S]*?const inviteEmailRead = [^\n]+\n[\s\S]*?const data = await fullCaseRead;/u);
+  assert.match(branch, /const saleRead = readCaseSaleData\(actor, canonicalCaseId\);\n[\s\S]*?const data = await fullCaseRead;/u);
   assert.match(branch, /\.\.\.\(await saleRead\),/u);
   assert.match(source, /saleConditions: conditions && caseSaleBlocks\(conditions\)\.length > 0 \? conditions : null/u);
   assert.match(source, /return \{ saleConditions: null, saleConditionsUnavailable: true \};/u);

@@ -1,4 +1,4 @@
--- 386: автосинхронизация ИИ-агентов с Claude (03.12.2026, PLAN_CHANGES «ИИ-агенты: автосинхронизация с Claude»).
+-- 387: автосинхронизация ИИ-агентов с Claude (03.12.2026, PLAN_CHANGES «ИИ-агенты: автосинхронизация с Claude»).
 --
 -- Зачем. Инструкции агентов живут в Git (`src/content/ai-agents/<key>/`) и попадали в Claude, только когда человек нажимал
 -- «Синхронизировать с Claude». Люди забывали, живые агенты работали на старых инструкциях. Теперь сервисный прогон
@@ -29,23 +29,23 @@
 -- Приложение без миграции получает PGRST202: ручная кнопка работает как раньше (замок в памяти), автосинхронизации нет.
 BEGIN;
 
-DO $a386_guard$
+DO $a387_guard$
 BEGIN
   IF to_regclass('platform_private.ai_agents') IS NULL
     OR to_regprocedure('platform_private.require_p2g_service()') IS NULL
     OR to_regprocedure('platform_private.ai_agent_key_known(text)') IS NULL
     OR to_regprocedure('platform_private.ai_agents_ensure_rows(uuid)') IS NULL
   THEN
-    RAISE EXCEPTION 'a386_anchor_drift: the 317 objects this migration builds on are missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a387_anchor_drift: the 317 objects this migration builds on are missing' USING ERRCODE = '55000';
   END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'platform_private'
       AND c.table_name = 'ai_agents' AND c.column_name = 'sync_lock_token')
     OR to_regprocedure('platform.ai_agent_runtime_sync_claim_v1(uuid,text,integer,text,text,integer)') IS NOT NULL
   THEN
-    RAISE EXCEPTION 'a386_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a387_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a386_guard$;
+$a387_guard$;
 
 ALTER TABLE platform_private.ai_agents
   ADD COLUMN sync_lock_token UUID,

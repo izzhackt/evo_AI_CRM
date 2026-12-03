@@ -18,11 +18,11 @@ import { claimAiAgentSyncLock, releaseAiAgentSyncLock, runAiAgentSync } from "./
  * Правила:
  *  - только включённые агенты с правилами; выключенных не трогаем;
  *  - один раз на изменение: удачная синхронизация записывает отпечаток, и агент больше не «должен»;
- *  - замок строки агента в БД (миграция 386) общий с ручной кнопкой: занятый агент пропускается до следующего прохода;
+ *  - замок строки агента в БД (миграция 387) общий с ручной кнопкой: занятый агент пропускается до следующего прохода;
  *  - неудача ставит паузу на эту попытку (настройка + ключ Claude): 10 мин, 30 мин, 1 ч, 3 ч, дальше раз в 6 ч. Новая
  *    настройка или новый ключ — новая попытка без паузы;
  *  - Claude отклонил ключ (401/403) — остальных агентов в этом проходе не пробуем: ключ у всех один;
- *  - без миграции 386 (PGRST202) автосинхронизации нет вовсе: без общего замка она не синхронизирует.
+ *  - без миграции 387 (PGRST202) автосинхронизации нет вовсе: без общего замка она не синхронизирует.
  */
 
 /** Пауза после n-й подряд неудачи одной попытки, секунды. */
@@ -102,7 +102,7 @@ export function currentAiAgentConfigHash(state: AiAgentSyncState, mcpUrl: string
 
 const isMissing = (code: string): boolean => code === "PGRST202" || code === "42883";
 
-/** Прочитать состояния синхронизации всех агентов: `missing` — миграции 386 нет. */
+/** Прочитать состояния синхронизации всех агентов: `missing` — миграции 387 нет. */
 export async function readAiAgentSyncStates(client: ServiceClient, organizationId: string):
 Promise<Readonly<{ status: "ok"; states: readonly AiAgentSyncState[] }> | Readonly<{ status: "missing" | "failed" }>> {
   const outcome = await callRpc(client, AI_AGENT_RUNTIME_RPC.syncStates, { p_organization_id: organizationId });
@@ -111,7 +111,7 @@ Promise<Readonly<{ status: "ok"; states: readonly AiAgentSyncState[] }> | Readon
 }
 
 export type AiAgentsAutoSyncSummary = Readonly<{
-  /** `unavailable` — нет миграции 386 или адреса MCP; `failed` — не прочитались состояния. */
+  /** `unavailable` — нет миграции 387 или адреса MCP; `failed` — не прочитались состояния. */
   status: "ok" | "unavailable" | "failed";
   reason: string | null;
   /** Агентов, которым нужна синхронизация (до паузы и замка). */

@@ -315,14 +315,14 @@ export const AI_AGENT_SYNC_LOCK_TTL_SECONDS = 600;
 
 export type AiAgentSyncLock =
   | Readonly<{ status: "claimed"; token: string; failures: number }>
-  /** Миграции 386 нет: замок только в памяти процесса, как раньше. */
+  /** Миграции 387 нет: замок только в памяти процесса, как раньше. */
   | Readonly<{ status: "unsupported" }>
   | Readonly<{ status: "busy"; retryAfterSeconds: number }>
   | Readonly<{ status: "skipped"; reason: "disabled" | "in_sync" | "backoff"; retryAfterSeconds: number | null }>
   | Readonly<{ status: "failed" }>;
 
 /**
- * Взять замок синхронизации агента (миграция 386). Ручная кнопка — без хешей; автосинхронизация передаёт отпечаток настройки
+ * Взять замок синхронизации агента (миграция 387). Ручная кнопка — без хешей; автосинхронизация передаёт отпечаток настройки
  * и хеш попытки, и база под тем же замком строки пропускает выключенного, уже отправленного и стоящего на паузе агента.
  */
 export async function claimAiAgentSyncLock(

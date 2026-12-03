@@ -1,8 +1,8 @@
 // «ИИ-агенты»: автосинхронизация с Claude (03.12.2026, PLAN_CHANGES «ИИ-агенты: автосинхронизация с Claude»).
-// Тесты поведения: подставная БД ведёт себя как миграция 386 (замок, пауза повторов, запись синхронизации), подставной
+// Тесты поведения: подставная БД ведёт себя как миграция 387 (замок, пауза повторов, запись синхронизации), подставной
 // Claude API — по форме документации. Проверяется: изменённый отпечаток — одна синхронизация на изменение; выключенного не
 // трогаем; 401 — пауза с ростом, остальные агенты в этом проходе не пробуются, журнал понятный, шторма запросов нет; новый
-// ключ — новая попытка сразу; замок общий с ручной кнопкой; без миграции 386 автосинхронизации нет; значок хаба.
+// ключ — новая попытка сразу; замок общий с ручной кнопкой; без миграции 387 автосинхронизации нет; значок хаба.
 // Живого Claude и боевой базы здесь нет — это техническая проверка кода, не приёмка у провайдера.
 //
 // node --conditions=react-server --experimental-strip-types --test tests/ai-agents-auto-sync.test.mjs
@@ -41,8 +41,8 @@ const hashOf = (r) => computeAiAgentConfigHash({
 });
 
 /**
- * Подставная БД с поведением миграции 386 (`sync_states`, `sync_claim`, `sync_release`) и 317 (`runtime_get`, `sync_record`).
- * Время — общее с рантаймом (`clock.now`). `withMigration: false` — функций 386 нет (PGRST202).
+ * Подставная БД с поведением миграции 387 (`sync_states`, `sync_claim`, `sync_release`) и 317 (`runtime_get`, `sync_record`).
+ * Время — общее с рантаймом (`clock.now`). `withMigration: false` — функций 387 нет (PGRST202).
  */
 function fakeDb(rows, clock, { withMigration = true } = {}) {
   const table = new Map(rows.map((r) => [r.key, { ...r }]));
@@ -284,7 +284,7 @@ test("замок общий с ручной кнопкой: занятого а�
   assert.equal(w.db.called("ai_agent_runtime_sync_record_v1").at(-1).args.p_actor_membership_id, actor().membershipId);
 });
 
-test("без миграции 386 автосинхронизации нет (без общего замка не синхронизируем); ручная кнопка работает как раньше", async () => {
+test("без миграции 387 автосинхронизации нет (без общего замка не синхронизируем); ручная кнопка работает как раньше", async () => {
   const w = world({ rows: [row("sales")], withMigration: false });
   const summary = await w.pass();
   assert.deepEqual([summary.status, summary.reason, summary.synced], ["unavailable", "migration_missing", 0]);

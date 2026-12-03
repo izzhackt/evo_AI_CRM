@@ -20,7 +20,7 @@ export function CaseCabinetCard({ view, action }: Readonly<{ view: CabinetCardVi
         {view.lines.length > 0 ? (
           <div className="space-y-1">
             {view.lines.map((line, index) => (
-              <p key={line} className={index === 0 ? "t-body-compact text-fg" : "t-body-compact text-fg-2"}>{line}</p>
+              <p key={line} className={index === 0 ? "break-words t-body-compact text-fg" : "break-words t-body-compact text-fg-2"}>{line}</p>
             ))}
           </div>
         ) : null}

@@ -1192,7 +1192,8 @@ test("предупреждения остаются на виду во всех 
   assert.match(preview, /Вы смотрите раздел глазами роли/u);
   const failed = F.bodyProps("overview", { detail: F.detail("director", { sync: F.sync({ status: "error", error: "сбой сети" }) }) });
   const page = strip(nextPage(failed));
-  assert.match(page, /data-testid="v3-aia-sync-error"[\s\S]*Синхронизация с Claude не удалась: сбой сети\./u);
+  assert.match(page, /data-testid="v3-aia-sync-error"[\s\S]*Синхронизация с Claude не удалась: Claude вернул ошибку\./u);
+  assert.doesNotMatch(page, /сбой сети/u, "технический текст из БД на экран не попадает");
   assert.match(page, /Повторить синхронизацию/u);
   assert.match(strip(nextPage(F.bodyProps("drafts", { needsSync: true }))), /data-testid="v3-aia-needs-sync"[\s\S]*Изменения не отправлены в Claude/u);
   // «Настройки» говорят о синхронизации в своей карточке, а не второй плашкой над вкладками.
@@ -1369,7 +1370,7 @@ test("«Своё…» — пункт «Как часто», поле cron тол
 
 test("панель запуска: у поручения нет подписи «Поручение» под заголовком «Поручение»; поручение и итог одного размера", async () => {
   const { runSheet } = await views();
-  const props = { agentKey: "director", viewerName: F.ACTOR.displayName, canAct: true, canStopAny: true, canRun: true };
+  const props = { agentKey: "director", viewerMembershipId: F.ACTOR.membershipId, canAct: true, canStopAny: true, canRun: true };
   const command = strip(runSheet({ ...props, run: F.RUNS[0] }));
   assert.doesNotMatch(command, /<h3[^>]*>Поручение<\/h3>/u, "для поручения подпись лишняя: заголовок панели уже «Поручение»");
   assert.match(command, /<p class="[^"]*t-body text-fg">Подготовь недельный отчёт/u, "поручение — тем же кеглем, что итог агента");

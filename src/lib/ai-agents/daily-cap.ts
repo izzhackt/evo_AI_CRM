@@ -14,6 +14,8 @@
  * Факты о расходе даёт база (`platform.ai_agent_runtime_daily_spend_v1`, миграция 322); решает — этот модуль.
  */
 
+import { bishkekDay } from "../platform-organization-time.ts";
+
 /** Имя переменной окружения с лимитом, USD в день (необязательна). */
 export const AI_AGENT_WHATSAPP_DAILY_BUDGET_ENV = "EVO_AI_AGENT_WHATSAPP_DAILY_BUDGET_USD";
 /** Лимит по умолчанию, USD в день. */
@@ -56,13 +58,7 @@ export function readWhatsappDailyBudgetCents(env: Readonly<Record<string, string
 /* ------------------------------------------------------------- сутки по Бишкеку */
 
 /** Календарный день по Бишкеку, `YYYY-MM-DD`: тот же день, что `(момент AT TIME ZONE 'Asia/Bishkek')::DATE` в базе. */
-export function bishkekDay(nowMs: number): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: AI_AGENT_CAP_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date(nowMs));
-  const get = (type: string): string => parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
+export { bishkekDay };
 
 /** Ключ единственной строки «лимит исчерпан» на агента и сутки: повтор в тот же день ничего не добавляет. */
 export function dailyCapRecordKey(nowMs: number): string {

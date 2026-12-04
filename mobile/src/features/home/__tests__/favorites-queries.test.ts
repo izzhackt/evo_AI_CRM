@@ -16,7 +16,12 @@ describe("число избранных вузов вне каталога", () 
     await expect(readHiddenFavorites(transport)).resolves.toBe(0);
   });
 
-  it.each([null, [], "3", { hiddenCount: -1 }, { hiddenCount: 1.5 }, { hiddenCount: "2" }, { hiddenCount: 1, extra: true }, {}])("чужая форма %j - ошибка данных, а не выдуманное число", async (body) => {
+  it("новое поле ответа не мешает числу (терпимое чтение)", async () => {
+    const { transport } = fakeTransport({ student_hidden_university_favorites_v1: { hiddenCount: 1, extra: true } });
+    await expect(readHiddenFavorites(transport)).resolves.toBe(1);
+  });
+
+  it.each([null, [], "3", { hiddenCount: -1 }, { hiddenCount: 1.5 }, { hiddenCount: "2" }, {}])("чужая форма %j - ошибка данных, а не выдуманное число", async (body) => {
     const { transport } = fakeTransport({ student_hidden_university_favorites_v1: body });
     await expect(readHiddenFavorites(transport)).rejects.toBeInstanceOf(PortalDecodeError);
   });

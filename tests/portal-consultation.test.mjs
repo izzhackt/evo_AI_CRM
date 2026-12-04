@@ -45,11 +45,13 @@ test("consultation receipt parses strictly and fails closed on drift", () => {
     { ...RECEIPT, status: "handled" },
     { ...RECEIPT, handledAt: "2026-09-19T12:00:00+00:00" },
     { ...RECEIPT, note: "ы".repeat(CONSULTATION_NOTE_LIMIT + 1) },
-    { ...RECEIPT, extra: 1 },
     Object.fromEntries(Object.entries(RECEIPT).filter(([key]) => key !== "note")),
+    Object.fromEntries(Object.entries(RECEIPT).filter(([key]) => key !== "handledAt")),
   ]) {
     assert.equal(parseConsultationReceipt(broken), null, JSON.stringify(broken));
   }
+  // Правило 3 (терпимое чтение): новое поле ответа не меняет результат.
+  assert.deepEqual(parseConsultationReceipt({ ...RECEIPT, extra: 1 }), parseConsultationReceipt(RECEIPT));
 });
 
 test("consultation history honours the 20-item cap and rejects any broken entry", () => {

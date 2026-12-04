@@ -1,9 +1,10 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { createClient, type Session } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
 import { getSupabasePublicConfig } from "../supabase/config.ts";
 import { readVerifiedPlatformAuthority } from "../supabase/platform-authority.ts";
+import { createStatelessSupabaseClient } from "../supabase/stateless-client.ts";
 import { readVerifiedStudentPortalAuthority } from "../supabase/student-portal-authority.ts";
 import type { NativeSignupPending, NativeSignupResendResult, SignupPending, SignupResendResult } from "../student-signup-confirmation-state.ts";
 import { studentSignupConfirmationUrl } from "../student-signup-confirmation-contract.ts";
@@ -46,7 +47,7 @@ export async function readSignupCurrentIdentity() {
   const token = await readSignupSessionAccessToken((await cookies()).getAll(), config.url);
   if (token.status === "absent") return { status: "ready" as const, user: null };
   if (token.status === "invalid") return { status: "unavailable" as const };
-  const client = createClient(config.url, config.publishableKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const client = createStatelessSupabaseClient(config);
   const { data, error } = await client.auth.getUser(token.accessToken);
   return error || !data.user ? { status: "unavailable" as const } : { status: "ready" as const, user: data.user };
 }

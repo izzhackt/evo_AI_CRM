@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { getPortalStrings } from "../src/lib/portal/i18n.ts";
 import { STUDENT_PASSWORD_CHANGE_MESSAGE_KEY } from "../src/lib/student-password-change-contract.ts";
+import { createStatelessSupabaseClient } from "../src/lib/supabase/stateless-client.ts";
 
 // «Профиль → Пароль» (06.11.2026): студент меняет пароль сам. Живая проверка — в браузере на локальном стенде.
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -32,7 +33,6 @@ test("the action takes exactly three fields from the cabinet origin and the Stud
 
 test("the current password is checked by a real sign-in on an isolated client; only that session is closed", () => {
   const server = read("src/lib/server/student-password-change.ts");
-  assert.match(server, /persistSession: false, autoRefreshToken: false, detectSessionInUrl: false/u);
   assert.match(server, /signInWithPassword\(\{ email: input\.email, password: input\.currentPassword \}\)/u);
   assert.match(server, /signIn\.data\.user\?\.id !== input\.authUserId/u, "the session belongs to this Student");
   assert.match(server, /updateUser\(\{ password: input\.newPassword \}\)/u);
@@ -60,4 +60,22 @@ test("the profile shows the password card before the privacy section that holds 
   const form = read("src/components/portal/profile/PasswordChangeForm.tsx");
   assert.match(form, /autoComplete="current-password"/u);
   assert.equal((form.match(/autoComplete="new-password"/gu) ?? []).length, 2);
+});
+
+// One stateless Supabase client for every server place that needs one (owner rule 04.12.2026). Checked on the real
+// supabase-js client: nothing is stored, refreshed or read from the URL, and a bearer token is sent only when given.
+const CONFIG = Object.freeze({ url: "http://127.0.0.1:1", publishableKey: "sb_publishable_test" });
+
+test("the client keeps no session: no storage, no refresh, no session from the URL", () => {
+  for (const client of [createStatelessSupabaseClient(CONFIG), createStatelessSupabaseClient(CONFIG, { flowType: "implicit" })]) {
+    assert.equal(client.auth.persistSession, false);
+    assert.equal(client.auth.autoRefreshToken, false);
+    assert.equal(client.auth.detectSessionInUrl, false);
+    assert.equal(client.auth.flowType, "implicit");
+  }
+});
+
+test("a bearer token becomes the Authorization header only when the caller passes one", () => {
+  assert.equal(createStatelessSupabaseClient(CONFIG, { accessToken: "a.b.c" }).headers.Authorization, "Bearer a.b.c");
+  assert.equal("Authorization" in createStatelessSupabaseClient(CONFIG).headers, false);
 });

@@ -1,4 +1,4 @@
--- 391: «Факты компании» по Италии для агента «Куратор Европа».
+-- 392: «Факты компании» по Италии для агента «Куратор Европа».
 --
 -- Решение владельца 04.12.2026: собрать агента «Куратор Европа» по двум документам куратора по Италии — «Регламент отдела
 -- продаж: Италия» (01.10.2026, набор на сентябрь 2027) и «SOP куратора: Италия» (22.10.2026). Инструкция агента
@@ -13,22 +13,22 @@
 -- куратор. Сроки годности: суммы до 2027-06-30, сроки набора и порядок до 2027-10-31, обещания без срока (как promise.* в 381).
 --
 -- Порядок выката: миграция может идти до или после приложения; без неё агент получает пустой ответ фактов и по инструкции
--- спрашивает куратора. Повторный запуск: a391_already_applied (55000). Хук набора в
+-- спрашивает куратора. Повторный запуск: a392_already_applied (55000). Хук набора в
 -- `scripts/test-runners/test-postgres-authorization.sh` привязан к имени файла.
 
 BEGIN;
 
-DO $a391_guard$
+DO $a392_guard$
 BEGIN
   IF to_regclass('platform_private.company_facts') IS NULL
     OR to_regprocedure('platform_private.company_facts_seed(uuid)') IS NULL THEN
-    RAISE EXCEPTION 'a391_company_facts_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a392_company_facts_missing' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform_private.company_facts_seed_it(uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a391_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a392_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a391_guard$;
+$a392_guard$;
 
 CREATE FUNCTION platform_private.company_facts_seed_it(p_organization_id UUID)
 RETURNS INTEGER LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
@@ -69,7 +69,7 @@ REVOKE ALL ON FUNCTION platform_private.company_facts_seed_it(UUID)
 SELECT platform_private.company_facts_seed_it(o.id) FROM platform.organizations o;
 
 -- Проверка в конце: помощник закрыт, у каждой организации действует каждая тема Италии.
-DO $a391_verify$
+DO $a392_verify$
 DECLARE f RECORD;
 BEGIN
   SELECT p.oid, p.prosecdef, p.proconfig INTO f FROM pg_catalog.pg_proc p
@@ -77,15 +77,15 @@ BEGIN
   IF NOT f.prosecdef OR f.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[]
     OR has_function_privilege('anon', f.oid, 'EXECUTE') OR has_function_privilege('authenticated', f.oid, 'EXECUTE')
     OR has_function_privilege('service_role', f.oid, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f.oid, 'EXECUTE') THEN
-    RAISE EXCEPTION 'a391_verify_function' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a392_verify_function' USING ERRCODE = '55000';
   END IF;
   IF EXISTS (SELECT 1 FROM platform.organizations o
       WHERE (SELECT count(DISTINCT (c.topic, c.audience)) FROM platform_private.company_facts c
         WHERE c.organization_id = o.id AND c.status = 'active'
           AND c.topic LIKE '%.it.%') < 15) THEN
-    RAISE EXCEPTION 'a391_verify_seed' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a392_verify_seed' USING ERRCODE = '55000';
   END IF;
 END
-$a391_verify$;
+$a392_verify$;
 
 COMMIT;

@@ -6674,12 +6674,11 @@ SQL
       exit 1
     fi
   fi
-  # «Факты компании» по Италии для агента «Куратор Европа» (migration 391, решение владельца 04.12.2026). Matched by name,
-  # not number. Right after it a second apply refuses (a391_already_applied), then the suite, insisting on its marker. The
-  # suite proves: the seed helper is a closed definer function; an organization gets the 15 Italy facts once (owner source,
-  # document reference, dates, audiences, no phone, e-mail or link), a topic already kept on «Факты» is left as it is; the
-  # real get_company_facts tool returns them to an enabled «Куратор Европа» by the prefixes its instruction names.
-  if [[ "$(basename "$migration")" == *_platform_company_facts_italy.sql ]]; then
+  # «Кто дал поручение — постоянным id» (migration 391, 04.12.2026). Matched by name, not number. Right after it a second
+  # apply refuses (a391_run_json_anchor_drift), then the suite, insisting on its marker. The suite proves: the run row names
+  # its starter by membership id (null for runs nobody started), every key of 317 keeps its value, exactly one key is new, and
+  # the function keeps SECURITY DEFINER with the empty search_path.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_run_starter.sql ]]; then
     t391_again_log="$(mktemp -t evo-t391-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
@@ -6687,17 +6686,45 @@ SQL
       echo "migration 391 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a391_already_applied" "$t391_again_log"; then
+    if ! grep -Fq "a391_run_json_anchor_drift" "$t391_again_log"; then
       echo "a second apply of migration 391 failed for the wrong reason" >&2
       sed -n '1,60p' "$t391_again_log" >&2
       exit 1
     fi
     rm -f "$t391_again_log"
+    run_starter_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_run_starter.sql </dev/null)"
+    printf '%s\n' "$run_starter_log"
+    if ! grep -q 'A391_RUN_STARTER_SUITE_PASSED' <<<"$run_starter_log"; then
+      echo "platform_ai_agent_run_starter.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Факты компании» по Италии для агента «Куратор Европа» (migration 392, решение владельца 04.12.2026). Matched by name,
+  # not number. Right after it a second apply refuses (a392_already_applied), then the suite, insisting on its marker. The
+  # suite proves: the seed helper is a closed definer function; an organization gets the 15 Italy facts once (owner source,
+  # document reference, dates, audiences, no phone, e-mail or link), a topic already kept on «Факты» is left as it is; the
+  # real get_company_facts tool returns them to an enabled «Куратор Европа» by the prefixes its instruction names.
+  if [[ "$(basename "$migration")" == *_platform_company_facts_italy.sql ]]; then
+    t392_again_log="$(mktemp -t evo-t392-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t392_again_log" 2>&1; then
+      echo "migration 392 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a392_already_applied" "$t392_again_log"; then
+      echo "a second apply of migration 392 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t392_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t392_again_log"
     company_facts_italy_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_company_facts_italy.sql </dev/null)"
     printf '%s\n' "$company_facts_italy_log"
-    if ! grep -q 'A391_COMPANY_FACTS_ITALY_SUITE_PASSED' <<<"$company_facts_italy_log"; then
+    if ! grep -q 'A392_COMPANY_FACTS_ITALY_SUITE_PASSED' <<<"$company_facts_italy_log"; then
       echo "platform_company_facts_italy.sql did not reach its PASSED marker" >&2
       exit 1
     fi

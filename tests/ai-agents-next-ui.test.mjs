@@ -1371,7 +1371,7 @@ test("«Своё…» — пункт «Как часто», поле cron тол
 
 test("панель запуска: у поручения нет подписи «Поручение» под заголовком «Поручение»; поручение и итог одного размера", async () => {
   const { runSheet } = await views();
-  const props = { agentKey: "director", viewerName: F.ACTOR.displayName, canAct: true, canStopAny: true, canRun: true };
+  const props = { agentKey: "director", viewerMembershipId: F.ACTOR.membershipId, canAct: true, canStopAny: true, canRun: true };
   const command = strip(runSheet({ ...props, run: F.RUNS[0] }));
   assert.doesNotMatch(command, /<h3[^>]*>Поручение<\/h3>/u, "для поручения подпись лишняя: заголовок панели уже «Поручение»");
   assert.match(command, /<p class="[^"]*t-body text-fg">Подготовь недельный отчёт/u, "поручение — тем же кеглем, что итог агента");

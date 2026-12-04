@@ -1,8 +1,9 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
 import { getSupabasePublicConfig } from "./config.ts";
+import { createStatelessSupabaseClient } from "./stateless-client.ts";
 import { SESSION_ONLY_COOKIE, sessionAwareCookieOptions } from "../session-cookie.ts";
 
 export type SupabaseServerContext = Readonly<{
@@ -58,13 +59,5 @@ export async function createSupabaseServerContext(): Promise<SupabaseServerConte
 export function createSupabaseBearerServerClient(
   accessToken: string,
 ): SupabaseClient {
-  const config = getSupabasePublicConfig();
-  return createClient(config.url, config.publishableKey, {
-    global: { headers: { Authorization: `Bearer ${accessToken}` } },
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
+  return createStatelessSupabaseClient(getSupabasePublicConfig(), { accessToken });
 }

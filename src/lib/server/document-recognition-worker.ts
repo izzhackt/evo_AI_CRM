@@ -6,6 +6,7 @@ import {
   canonicalDocumentRecognitionFingerprint, normalizeDocumentRecognitionReceipt,
   type DocumentRecognitionFailureCode, type DocumentRecognitionFingerprintInput,
 } from "../document-recognition.ts";
+import { geminiFileUri } from "../integrations/gemini.ts";
 import {
   buildDocumentRecognitionGenerationRequest, createGeminiDocumentRecognition,
   DocumentRecognitionProviderError, maximumDocumentRecognitionCostMicros, parseDocumentRecognitionProviderConfig,
@@ -206,7 +207,7 @@ export async function runDocumentRecognitionProcessingOnce(
     if(!activeFile&&claim.provider_file_state==="ACTIVE"){
       // Reuse the exact metadata already verified and persisted by observe.
       // This is not a fresh GET or an assertion that the provider cannot expire it.
-      activeFile={name:binding.name,uri:`https://generativelanguage.googleapis.com/v1beta/${binding.name}`,state:"ACTIVE",
+      activeFile={name:binding.name,uri:geminiFileUri(binding.name),state:"ACTIVE",
         sha256:binding.sha256,bytes:binding.bytes,mimeType:binding.mime_type,expirationTime:null};
     }
     const pollStart=deps.now();

@@ -95,16 +95,16 @@ function makeFixtures(catalog) {
     id: uuid(n), agentKey: "director", status: "completed", triggerKind: "command", startedAt: ago(minutes), endedAt: ago(minutes - 2), durationSeconds: 125,
     promptPreview: "Подготовь недельный отчёт за прошлую неделю", summary: "Готово: отчёт опубликован, заявок — 48.", errorCode: null, errorMessage: null,
     model: "claude-sonnet-5-5", agentVersion: 3, sessionId: `sesn_${n}`, inputTokens: 18_400, outputTokens: 2_300, cacheReadTokens: 9_000, costCents: 11,
-    sendAuthority: false, startedByName: "Администратор Синтетический", actionsCount: 5, draftsCount: 0, ...over,
+    sendAuthority: false, startedByName: "Администратор Синтетический", startedByMembershipId: ACTOR.membershipId, actionsCount: 5, draftsCount: 0, ...over,
   });
   const RUNS = [
     run(1, 25),
-    run(2, 340, { triggerKind: "schedule", startedByName: null, promptPreview: "Подготовь недельный отчёт за прошлую неделю и опубликуй его", actionsCount: 8 }),
+    run(2, 340, { triggerKind: "schedule", startedByName: null, startedByMembershipId: null, promptPreview: "Подготовь недельный отчёт за прошлую неделю и опубликуй его", actionsCount: 8 }),
     run(3, 1500, { status: "failed", errorCode: "mcp_auth_failed", promptPreview: "Сколько заявок пришло из Малайзии за месяц и сколько договоров", summary: null, actionsCount: 2 }),
-    run(4, 2900, { triggerKind: "whatsapp_inbound", startedByName: null, promptPreview: "Клиент Синтетический 1: можно ли подать документы в этом году?", draftsCount: 1, actionsCount: 4 }),
-    run(5, 4300, { status: "budget_reached", errorCode: "daily_budget_reached", triggerKind: "whatsapp_inbound", startedByName: null, promptPreview: null, summary: null, actionsCount: 0 }),
-    run(6, 5800, { status: "interrupted", promptPreview: "Кто из менеджеров просрочил оплаты", summary: null, startedByName: "Менеджер Синтетический" }),
-    run(7, 7000, { triggerKind: "website_lead", startedByName: null, promptPreview: "Новая заявка с сайта: Клиент Синтетический 2", draftsCount: 2 }),
+    run(4, 2900, { triggerKind: "whatsapp_inbound", startedByName: null, startedByMembershipId: null, promptPreview: "Клиент Синтетический 1: можно ли подать документы в этом году?", draftsCount: 1, actionsCount: 4 }),
+    run(5, 4300, { status: "budget_reached", errorCode: "daily_budget_reached", triggerKind: "whatsapp_inbound", startedByName: null, startedByMembershipId: null, promptPreview: null, summary: null, actionsCount: 0 }),
+    run(6, 5800, { status: "interrupted", promptPreview: "Кто из менеджеров просрочил оплаты", summary: null, startedByName: "Менеджер Синтетический", startedByMembershipId: "aaaaaaaa-1111-4111-8111-000000000002" }),
+    run(7, 7000, { triggerKind: "website_lead", startedByName: null, startedByMembershipId: null, promptPreview: "Новая заявка с сайта: Клиент Синтетический 2", draftsCount: 2 }),
     run(8, 9000, { status: "running", endedAt: null, durationSeconds: null, summary: null, costCents: 0, actionsCount: 1 }),
   ];
   /** 30 записей и «есть ещё»: сервер отдаёт «последние 30», а таблица не должна называть 30 общим числом. */
@@ -164,7 +164,7 @@ function makeFixtures(catalog) {
     run: null, runId: null,
     drafts: tab === "drafts" ? available(draftsFor(over.draftsFilter ?? "pending")) : null, draftsFilter: "pending",
     resume: tab === "command" ? { runId: conversations[0].id, sendAuthority: false, run: conversations[0] } : { runId: null, sendAuthority: false },
-    conversations, canMakeTasks: true, viewerName: ACTOR.displayName, whatsappDailyCapCents: 1000,
+    conversations, canMakeTasks: true, viewerMembershipId: ACTOR.membershipId, whatsappDailyCapCents: 1000,
     whatsappCapState: { spentCents: 230, reservedCents: 0 },
     ...over,
   });

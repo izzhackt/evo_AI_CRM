@@ -473,12 +473,16 @@ function serviceStub(log, { signOutError = null } = {}) {
 test("web Profile password change: the cabinet session is re-opened, then every OTHER session is revoked with its token", async () => {
   const log = [];
   const CABINET = "cabinet.session.token";
-  const loaded = compile("src/lib/server/student-password-change.ts", {
-    "@supabase/supabase-js": { createClient: () => ({ auth: {
+  const isolatedOptions = [];
+  const stateless = compile("src/lib/supabase/stateless-client.ts", {
+    "@supabase/supabase-js": { createClient: (_url, _key, options) => { isolatedOptions.push(options); return { auth: {
       async signInWithPassword(input) { log.push(["isolated-signIn", input.password]); return { error: null, data: { session: { access_token: "x.y.z" }, user: { id: USER } } }; },
       async updateUser(input) { log.push(["updateUser", input.password]); return { error: null }; },
       async signOut(options) { log.push(["isolated-signOut", options.scope]); return { error: null }; },
-    } }) },
+    } }; } },
+  });
+  const loaded = compile("src/lib/server/student-password-change.ts", {
+    "../supabase/stateless-client.ts": stateless,
     "../student-password-recovery-rate-limit.ts": { createRecoveryRateLimiter },
     "../supabase/config.ts": { getSupabasePublicConfig: () => ({ url: "http://127.0.0.1:1", publishableKey: "k" }) },
     "../supabase/server.ts": { createSupabaseServerClient: async () => ({ auth: {
@@ -493,15 +497,20 @@ test("web Profile password change: the cabinet session is re-opened, then every 
   assert.ok(names.indexOf("cabinet-signIn") > names.indexOf("updateUser"));
   assert.deepEqual(log.at(-1), ["signOut", CABINET, "others"], "last step: others revoked, keeping the cabinet session's token");
   assert.ok(!log.some((entry) => entry[0] === "signOut" && entry[2] === "global"));
+  assert.ok(log.some((entry) => entry[0] === "isolated-signOut" && entry[1] === "local"), "the checking session is closed locally");
+  assert.deepEqual(isolatedOptions, [{ auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }],
+    "the current password is checked on an isolated client: no stored, refreshed or URL session");
 });
 
 test("web Profile password change: a revoke failure does not undo the change; a wrong current password revokes nothing", async () => {
   const build = (log, { signInError = null, serviceThrows = false } = {}) => compile("src/lib/server/student-password-change.ts", {
-    "@supabase/supabase-js": { createClient: () => ({ auth: {
-      async signInWithPassword() { return signInError ? { error: signInError, data: {} } : { error: null, data: { session: { access_token: "x.y.z" }, user: { id: USER } } }; },
-      async updateUser() { return { error: null }; },
-      async signOut() { return { error: null }; },
-    } }) },
+    "../supabase/stateless-client.ts": compile("src/lib/supabase/stateless-client.ts", {
+      "@supabase/supabase-js": { createClient: () => ({ auth: {
+        async signInWithPassword() { return signInError ? { error: signInError, data: {} } : { error: null, data: { session: { access_token: "x.y.z" }, user: { id: USER } } }; },
+        async updateUser() { return { error: null }; },
+        async signOut() { return { error: null }; },
+      } }) },
+    }),
     "../student-password-recovery-rate-limit.ts": { createRecoveryRateLimiter },
     "../supabase/config.ts": { getSupabasePublicConfig: () => ({ url: "http://127.0.0.1:1", publishableKey: "k" }) },
     "../supabase/server.ts": { createSupabaseServerClient: async () => ({ auth: { async signInWithPassword() { return { error: null, data: { session: { access_token: "c.c.c" }, user: { id: USER } } }; } } }) },

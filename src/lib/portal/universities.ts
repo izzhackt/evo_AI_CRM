@@ -91,4 +91,3 @@ export function universityMonthLabel(value: string, locale: Locale): string {
     timeZone: "UTC",
   }).format(new Date(`${value}-01T12:00:00Z`));
 }
-

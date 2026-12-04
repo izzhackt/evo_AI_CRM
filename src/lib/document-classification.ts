@@ -1,13 +1,25 @@
-// Pure shared contract for sorting amoCRM-imported files into checklist items (migration 333, PLAN_CHANGES 06.11.2026).
+// Pure shared contract for sorting imported files (amoCRM, Google Drive) into checklist items (migration 333, PLAN_CHANGES 06.11.2026).
 // No I/O, no provider, no authorization: the database decides who may read what, this file names the kinds, the
 // confidence bands and the exact shapes that cross the boundary. Shared by the batch command, the staff read and the UI.
 
+import importReviewGroup from "./import-review-group.json" with { type: "json" };
+
 export const DOCUMENT_CLASSIFICATION_POLICY = "doc-kind-v1";
 
-/** Группа пунктов, куда импорт из amoCRM сложил файлы без разбора («Из amoCRM (не разобрано)»). */
-export const AMO_UNSORTED_GROUP_PATTERN = /^\s*Из amoCRM/i;
-export function isAmoUnsortedGroup(label: string): boolean {
-  return AMO_UNSORTED_GROUP_PATTERN.test(label);
+/**
+ * Группа пунктов, куда импорт (amoCRM, Google Диск) складывает файлы без разбора: «Импорт: не разобрано» (решение владельца
+ * 05.12.2026, миграция 400). Название и прежний префикс лежат в import-review-group.json; тот же файл сверяет с базой
+ * supabase/tests/platform_import_review_group.sql (помощник platform_private.is_import_unsorted_group).
+ */
+export const IMPORT_UNSORTED_GROUP_LABEL: string = importReviewGroup.label;
+const LEGACY_PREFIX = importReviewGroup.legacyLabelPrefix.toLocaleLowerCase("ru");
+/**
+ * Группа разбора: новое название или прежнее «Из amoCRM…» (так назывались группы до 400; удалённые пункты сохраняют старое
+ * название навсегда, а старые скрипты импорта могли бы снова создать его). Пробелы по краям и регистр префикса не важны.
+ */
+export function isImportUnsortedGroup(label: string): boolean {
+  const trimmed = label.trim();
+  return trimmed === IMPORT_UNSORTED_GROUP_LABEL || trimmed.toLocaleLowerCase("ru").startsWith(LEGACY_PREFIX);
 }
 
 /** Куда попадает принятый файл: пункт получает название вида и эту группу (команда change_document_slot_metadata). */

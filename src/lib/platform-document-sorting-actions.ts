@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import {
-  acceptKindLabel, CLASSIFIED_GROUP_LABEL, confidenceBand, dedupeAppliesTo, isAcceptKindKey, isAmoUnsortedGroup, isDocumentKindKey,
+  acceptKindLabel, CLASSIFIED_GROUP_LABEL, confidenceBand, dedupeAppliesTo, isAcceptKindKey, isImportUnsortedGroup, isDocumentKindKey,
   isFinanceKind, matchStandardKindLabel, normalizeCustomDocumentLabel, type AcceptKindKey,
 } from "./document-classification";
 import { MAX_BULK_ACCEPT, sortingRequestId } from "./document-sorting-ids";
@@ -82,7 +82,7 @@ async function acceptOne(
 
   if (kind === "not_needed") {
     // «Не нужное»: решение записывается, пункт скрывается мягким удалением (removed_at); файл остаётся в архиве удалённых пунктов.
-    if (slot.intentKind !== "custom" || !isAmoUnsortedGroup(slot.groupLabel) || slot.status !== "submitted") return "stale";
+    if (slot.intentKind !== "custom" || !isImportUnsortedGroup(slot.groupLabel) || slot.status !== "submitted") return "stale";
     if (!(await resolveDecision(actor, client, studentCaseId, versionId, kind, requestKind))) return "unavailable";
     const removed = await client.schema("platform").rpc("remove_document_slot", {
       p_organization_id: actor.organizationId, p_student_case_id: studentCaseId, p_document_slot_id: slotId, p_expected_version: String(slot.version),
@@ -93,8 +93,8 @@ async function acceptOne(
 
   const relabelled = slot.requirementLabel === label && slot.groupLabel === CLASSIFIED_GROUP_LABEL;
   if (!relabelled) {
-    // Только ещё не разобранный пользовательский пункт группы «Из amoCRM…» «На проверке».
-    if (slot.intentKind !== "custom" || !isAmoUnsortedGroup(slot.groupLabel) || slot.status !== "submitted") return "stale";
+    // Только ещё не разобранный пользовательский пункт группы разбора импорта «На проверке».
+    if (slot.intentKind !== "custom" || !isImportUnsortedGroup(slot.groupLabel) || slot.status !== "submitted") return "stale";
     // Пункт с таким названием уже есть (пустой или с файлом): второго «Паспорта» не заводим и файл в чужой пункт молча не вливаем.
     // Самое безопасное: отказ с пояснением, куратор сам решает, что делать с двумя файлами. Виды, которых по природе несколько
     // (чек об оплате, договор, своё название), проверку не проходят: у них одинаковые названия - обычное дело.

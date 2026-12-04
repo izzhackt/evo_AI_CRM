@@ -19,6 +19,9 @@ SET LOCAL TIME ZONE 'UTC';
 
 \echo A397_CASE_TAGS_SUITE_START
 
+-- The disposable chain's stand-in for auth.users has no last_sign_in_at (as in the 388 suite); Supabase has it.
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS last_sign_in_at TIMESTAMPTZ;
+
 DO $r$
 BEGIN
   IF to_regprocedure('auth.role()') IS NULL THEN
@@ -163,16 +166,18 @@ CREATE TEMP TABLE journal_before AS SELECT count(*) AS n FROM platform.audit_eve
 -- ---------------------------------------------------------------------------
 -- 2. Add, same name, replay, conflict, no-op.
 -- ---------------------------------------------------------------------------
-CREATE TEMP TABLE t AS SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, '  ALEX  ', 9001)) AS r;
-SELECT pg_temp.ok('editor adds a new tag', (SELECT r ->> 'tag_name' = 'ALEX' AND (r ->> 'tag_created')::BOOLEAN AND (r ->> 'changed')::BOOLEAN
+CREATE TEMP TABLE t AS SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, '  Agent A  ', 9001)) AS r;
+SELECT pg_temp.ok('editor adds a new tag', (SELECT r ->> 'tag_name' = 'Agent A' AND (r ->> 'tag_created')::BOOLEAN AND (r ->> 'changed')::BOOLEAN
   AND NOT (r ->> 'replayed')::BOOLEAN FROM t), (SELECT r::TEXT FROM t));
 SELECT r ->> 'tag_id' AS alex FROM t \gset
 SELECT pg_temp.ok('the same name (other case, case and spaces) is the same tag',
-  (SELECT r ->> 'tag_id' = :'alex' AND NOT (r ->> 'tag_created')::BOOLEAN FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4002, NULL, 'alex', 9002)) AS r) x));
+  (SELECT r ->> 'tag_id' = :'alex' AND NOT (r ->> 'tag_created')::BOOLEAN FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4002, NULL, 'agent a', 9002)) AS r) x));
 SELECT pg_temp.ok('a repeated request_id replays', (SELECT (r ->> 'replayed')::BOOLEAN AND r ->> 'tag_id' = :'alex'
-  FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, 'ALEX', 9001)) AS r) x));
+  FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, 'Agent A', 9001)) AS r) x));
+SELECT pg_temp.ok('the same request_id with another tag is a conflict',
+  (SELECT r ->> 'error' = '22023' FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, 'Agent Z', 9001)) AS r) x));
 SELECT pg_temp.ok('the same request_id for another case is a conflict',
-  (SELECT r ->> 'error' = '22023' FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4002, NULL, 'ALEX', 9001)) AS r) x));
+  (SELECT r ->> 'error' = '22023' FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4002, NULL, 'Agent A', 9001)) AS r) x));
 SELECT pg_temp.ok('a tag already on the case changes nothing', (SELECT NOT (r ->> 'changed')::BOOLEAN
   FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, :'alex'::UUID, NULL, 9003)) AS r) x));
 SELECT pg_temp.ok('two links, one tag', (SELECT count(*) = 2 FROM platform.case_tag_links WHERE tag_id = :'alex'::UUID)
@@ -184,7 +189,7 @@ SELECT pg_temp.ok('journal: one row per request', (SELECT count(*) FROM platform
 -- 3. Refusals.
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.ok('a reader without case.update.append cannot add',
-  (SELECT r ->> 'error' = '42501' FROM (SELECT pg_temp.as_actor(3, pg_temp.add_sql(4001, NULL, 'CHIVISION', 9101)) AS r) x));
+  (SELECT r ->> 'error' = '42501' FROM (SELECT pg_temp.as_actor(3, pg_temp.add_sql(4001, NULL, 'Agent B', 9101)) AS r) x));
 SELECT pg_temp.ok('a reader cannot remove',
   (SELECT r ->> 'error' = '42501' FROM (SELECT pg_temp.as_actor(3, pg_temp.remove_sql(4001, :'alex'::UUID, 9102)) AS r) x));
 SELECT pg_temp.ok('a student cannot add',
@@ -193,7 +198,7 @@ SELECT pg_temp.ok('another organization cannot add',
   (SELECT r ->> 'error' = '42501' FROM (SELECT pg_temp.as_actor(20, pg_temp.add_sql(4001, NULL, 'X', 9104)) AS r) x));
 SELECT pg_temp.ok('invalid input is 22023', (SELECT bool_and(r ->> 'error' = '22023') FROM (
   SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, NULL, 9201)) AS r
-  UNION ALL SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, :'alex'::UUID, 'ALEX', 9202))
+  UNION ALL SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, :'alex'::UUID, 'Agent A', 9202))
   UNION ALL SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, '   ', 9203))
   UNION ALL SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, repeat('x', 61), 9204))
   UNION ALL SELECT pg_temp.as_actor(2, pg_temp.add_sql(4001, NULL, 'A' || chr(7), 9205))) x));
@@ -204,7 +209,7 @@ SELECT pg_temp.ok('an unknown tag id is not found',
 -- 4. Reads.
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.ok('the tag list counts readable active cases',
-  (SELECT r -> 'tags' = jsonb_build_array(jsonb_build_object('id', :'alex', 'name', 'ALEX', 'cases', 2))
+  (SELECT r -> 'tags' = jsonb_build_array(jsonb_build_object('id', :'alex', 'name', 'Agent A', 'cases', 2))
    FROM (SELECT pg_temp.as_actor(3, format('SELECT platform.case_tags_v1(%L::uuid)', pg_temp.id(1))) AS r) x));
 SELECT pg_temp.ok('a student and another organization cannot read the list', (SELECT bool_and(r ->> 'error' = '42501') FROM (
   SELECT pg_temp.as_actor(4, format('SELECT platform.case_tags_v1(%L::uuid)', pg_temp.id(1))) AS r
@@ -213,9 +218,9 @@ CREATE TEMP TABLE facts_reader AS SELECT pg_temp.as_actor(3, format('SELECT plat
   pg_temp.id(1), pg_temp.id(4001), pg_temp.id(4002))) AS r;
 SELECT pg_temp.ok('facts: tags and open tasks; the reader sees the cabinet only of their own case',
   (SELECT r -> 'rows' = jsonb_build_array(
-    jsonb_build_object('student_case_id', pg_temp.id(4001), 'tags', jsonb_build_array(jsonb_build_object('id', :'alex', 'name', 'ALEX')),
+    jsonb_build_object('student_case_id', pg_temp.id(4001), 'tags', jsonb_build_array(jsonb_build_object('id', :'alex', 'name', 'Agent A')),
       'open_tasks', 1, 'cabinet', NULL),
-    jsonb_build_object('student_case_id', pg_temp.id(4002), 'tags', jsonb_build_array(jsonb_build_object('id', :'alex', 'name', 'ALEX')),
+    jsonb_build_object('student_case_id', pg_temp.id(4002), 'tags', jsonb_build_array(jsonb_build_object('id', :'alex', 'name', 'Agent A')),
       'open_tasks', 0, 'cabinet', 'none'))
    FROM facts_reader), (SELECT r::TEXT FROM facts_reader));
 SELECT pg_temp.ok('facts: the administrator sees every cabinet state',
@@ -227,10 +232,13 @@ SELECT pg_temp.ok('facts: more than 400 cases is refused', (SELECT r ->> 'error'
     'SELECT platform.staff_admissions_board_facts_v1(%L::uuid, (SELECT array_agg(gen_random_uuid()) FROM generate_series(1, 401)))',
     pg_temp.id(1))) AS r) x));
 
+SELECT pg_temp.ok('a tab-led name is cleaned, not refused', (SELECT r ->> 'tag_name' = 'Agent C'
+  FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4002, NULL, E'\tAgent   C ', 9207)) AS r) x));
+
 -- ---------------------------------------------------------------------------
 -- 5. Remove.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.ok('editor removes the tag', (SELECT (r ->> 'changed')::BOOLEAN AND r ->> 'tag_name' = 'ALEX'
+SELECT pg_temp.ok('editor removes the tag', (SELECT (r ->> 'changed')::BOOLEAN AND r ->> 'tag_name' = 'Agent A'
   FROM (SELECT pg_temp.as_actor(2, pg_temp.remove_sql(4002, :'alex'::UUID, 9301)) AS r) x));
 CREATE TEMP TABLE journal_mid AS SELECT count(*) AS n FROM platform.audit_events WHERE action = 'case.tag.change';
 SELECT pg_temp.ok('removing what is not there writes nothing', (SELECT NOT (r ->> 'changed')::BOOLEAN

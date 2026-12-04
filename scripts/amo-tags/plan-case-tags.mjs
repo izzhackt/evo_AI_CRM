@@ -10,11 +10,13 @@
 //
 // Запись — функцией приложения `platform.case_tag_add_v1` (миграция 397) от имени системного администратора: те же права,
 // журнал и одно имя на организацию. Идентификатор запроса — uuid v5 от (организация, сделка, тег): повторный запуск того же
-// файла ничего не добавляет (база вернёт прежний итог).
+// файла ничего не добавляет (база вернёт прежний итог). Повтор — от имени того же администратора: другой актёр с тем же
+// идентификатором получит отказ «запрос уже был».
 //
 //   node scripts/amo-tags/plan-case-tags.mjs --mapping-sql --org <uuid>            → запрос сопоставления
 //   node scripts/amo-tags/plan-case-tags.mjs --export <amo-cn-lead-tags.json> --mapping <mapping.json> \
 //     --org <uuid> --actor-auth-user <uuid> --actor-membership <uuid> --out <папка вне репозитория или data/private/...>
+import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,6 +91,21 @@ export function planCaseTags(leads, mapping) {
 
 const lit = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
+/**
+ * uuid v5 (RFC 4122, SHA-1) — считается здесь, а не в базе: `public.uuid_generate_v5` в самостоятельной Supabase
+ * закрыт для роли authenticated (миграция 057), а прогон идёт под ней.
+ */
+export function uuidV5(namespace, name) {
+  const hash = createHash("sha1").update(Buffer.from(namespace.replaceAll("-", ""), "hex")).update(name, "utf8").digest();
+  hash[6] = (hash[6] & 0x0f) | 0x50;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = hash.subarray(0, 16).toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** Идентификатор запроса записи: от (организация, сделка, тег без учёта регистра) — повтор файла даёт те же. */
+export const amoTagRequestId = (orgId, dealId, tag) => uuidV5(AMO_TAG_REQUEST_NAMESPACE, `evo:amo-tag:${orgId}:${dealId}:${tag.toLocaleLowerCase("ru-RU")}`);
+
 /** SQL прогона: под заявками системного администратора, `case_tag_add_v1` на каждую запись; `commit` или откат. */
 export function renderApplySql(plan, { orgId, actorAuthUserId, actorMembershipId, mode }) {
   for (const value of [orgId, actorAuthUserId, actorMembershipId]) if (!UUID.test(value)) throw new Error("apply: org, actor auth user and membership must be UUIDs");
@@ -101,10 +118,11 @@ export function renderApplySql(plan, { orgId, actorAuthUserId, actorMembershipId
     "create temp table amo_tag_results (changed boolean, created boolean, replayed boolean) on commit drop;",
   ];
   for (const write of plan.writes) {
-    const request = `public.uuid_generate_v5(${lit(AMO_TAG_REQUEST_NAMESPACE)}::uuid, ${lit(`evo:amo-tag:${orgId}:${write.dealId}:${write.tag.toLocaleLowerCase("ru-RU")}`)})`;
+    const request = `${lit(amoTagRequestId(orgId, write.dealId, write.tag))}::uuid`;
     lines.push(`insert into amo_tag_results select (r ->> 'changed')::boolean, (r ->> 'tag_created')::boolean, (r ->> 'replayed')::boolean from (select platform.case_tag_add_v1(${lit(orgId)}::uuid, ${lit(write.caseId)}::uuid, null, ${lit(write.tag)}, ${request}) as r) t;`);
   }
-  lines.push("select count(*) filter (where changed) as linked, count(*) filter (where created) as tags_created, count(*) filter (where replayed) as replayed, count(*) as total from amo_tag_results;");
+  // Повтор файла: строки возвращаются прежним итогом (`replayed`), они не считаются новыми.
+  lines.push("select count(*) filter (where changed and not replayed) as linked, count(*) filter (where created and not replayed) as tags_created, count(*) filter (where replayed) as replayed, count(*) as total from amo_tag_results;");
   lines.push(mode === "commit" ? "commit;" : "rollback;", "");
   return lines.join("\n");
 }

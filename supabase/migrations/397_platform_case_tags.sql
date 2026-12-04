@@ -109,12 +109,13 @@ $$;
 -- Имя тега: пробелы по краям убраны, внутри — по одному; ключ — то же в нижнем регистре.
 CREATE FUNCTION platform_private.case_tag_clean_name(p_name TEXT)
 RETURNS TEXT LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
-  SELECT NULLIF(regexp_replace(btrim(COALESCE(p_name, '')), '\s+', ' ', 'g'), '')
+  SELECT NULLIF(btrim(regexp_replace(COALESCE(p_name, ''), '\s+', ' ', 'g')), '')
 $$;
 
--- Повтор по request_id: тот же актёр, дело, операция и тег; иначе конфликт.
+-- Повтор по request_id: тот же актёр, дело, операция и тег (по id или, для нового имени, по имени без учёта регистра);
+-- иначе конфликт — тот же идентификатор с другим тегом не выдаёт прежний итог за новый.
 CREATE FUNCTION platform_private.case_tag_replay(
-  p_request_id UUID, p_organization_id UUID, p_membership_id UUID, p_case_id UUID, p_operation TEXT)
+  p_request_id UUID, p_organization_id UUID, p_membership_id UUID, p_case_id UUID, p_operation TEXT, p_tag_id UUID, p_name TEXT)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE prior platform.audit_events%ROWTYPE;
 BEGIN
@@ -122,7 +123,9 @@ BEGIN
   IF NOT FOUND THEN RETURN NULL; END IF;
   IF prior.organization_id IS DISTINCT FROM p_organization_id OR prior.action IS DISTINCT FROM 'case.tag.change'
     OR prior.resource_type IS DISTINCT FROM 'student_case' OR prior.resource_id IS DISTINCT FROM p_case_id
-    OR prior.actor_membership_id IS DISTINCT FROM p_membership_id OR prior.after_state ->> 'operation' IS DISTINCT FROM p_operation THEN
+    OR prior.actor_membership_id IS DISTINCT FROM p_membership_id OR prior.after_state ->> 'operation' IS DISTINCT FROM p_operation
+    OR (p_tag_id IS NOT NULL AND prior.after_state ->> 'tag_id' IS DISTINCT FROM p_tag_id::TEXT)
+    OR (p_tag_id IS NULL AND lower(prior.after_state ->> 'tag_name') IS DISTINCT FROM lower(p_name)) THEN
     RAISE EXCEPTION 'case_tag_request_conflict' USING ERRCODE = '22023';
   END IF;
   RETURN (prior.after_state - 'operation') || jsonb_build_object('replayed', TRUE);
@@ -147,7 +150,8 @@ BEGIN
   SELECT * INTO actor FROM platform_private.require_case_operator(p_organization_id, p_student_case_id, 'case.update.append');
 
   PERFORM platform_private.lock_p2d_request(p_request_id);
-  replay := platform_private.case_tag_replay(p_request_id, p_organization_id, actor.actor_membership_id, p_student_case_id, 'add');
+  replay := platform_private.case_tag_replay(p_request_id, p_organization_id, actor.actor_membership_id, p_student_case_id, 'add',
+    p_tag_id, clean);
   IF replay IS NOT NULL THEN RETURN replay; END IF;
 
   IF p_tag_id IS NOT NULL THEN
@@ -190,7 +194,8 @@ BEGIN
   SELECT * INTO actor FROM platform_private.require_case_operator(p_organization_id, p_student_case_id, 'case.update.append');
 
   PERFORM platform_private.lock_p2d_request(p_request_id);
-  replay := platform_private.case_tag_replay(p_request_id, p_organization_id, actor.actor_membership_id, p_student_case_id, 'remove');
+  replay := platform_private.case_tag_replay(p_request_id, p_organization_id, actor.actor_membership_id, p_student_case_id, 'remove',
+    p_tag_id, NULL);
   IF replay IS NOT NULL THEN RETURN replay; END IF;
 
   SELECT * INTO tag FROM platform.case_tags t WHERE t.organization_id = p_organization_id AND t.id = p_tag_id;
@@ -287,7 +292,7 @@ $$;
 REVOKE ALL ON FUNCTION
   platform_private.case_tags_reader(UUID),
   platform_private.case_tag_clean_name(TEXT),
-  platform_private.case_tag_replay(UUID, UUID, UUID, UUID, TEXT),
+  platform_private.case_tag_replay(UUID, UUID, UUID, UUID, TEXT, UUID, TEXT),
   platform_private.p7a_safe_audit_actions_pre_case_tags(),
   platform_private.p7a_safe_audit_actions()
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;

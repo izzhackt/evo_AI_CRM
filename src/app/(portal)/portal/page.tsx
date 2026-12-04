@@ -168,7 +168,7 @@ export default async function StudentPortalHomePage({
             />
           )
         ) : (
-          <PreparationList items={preparations} strings={preparationStrings} canSelect={actor.caseState === "active" && Boolean(actor.portalActivatedAt)} />
+          <PreparationList items={preparations} strings={preparationStrings} locale={locale} canSelect={actor.caseState === "active" && Boolean(actor.portalActivatedAt)} />
         )}
       </HomeList>
     </>

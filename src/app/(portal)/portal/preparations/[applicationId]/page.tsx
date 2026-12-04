@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApplicationRequirementsUI } from "@/components/portal/admissionPreparations/ApplicationRequirementsUI";
+import { ApplicationIntakeFacts } from "@/components/portal/admissionPreparations/PreparationList";
 import { getLocale } from "@/lib/i18n";
 import { universityUuid } from "@/lib/platform-university-catalog";
 import { getPortalStrings } from "@/lib/portal/i18n";
@@ -35,6 +36,7 @@ export default async function StudentPreparationPage({ params }: { params: Promi
       <p className="pt-prep-university">{saved.content.name}</p>
       <h1 className="pt-page-title">{program?.title ?? saved.content.name}</h1>
       <p className="pt-prep-application-status">{strings[`status.${saved.applicationStatus}`]}</p>
+      <ApplicationIntakeFacts item={saved} strings={strings} locale={locale} />
       <p className="pt-prep-note">{strings.saved}</p>
       <p className="pt-prep-note">{strings.savedFacts}</p>
     </header>

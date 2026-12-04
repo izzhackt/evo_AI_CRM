@@ -8,14 +8,11 @@ import { UNIVERSITY_LEVEL_LABELS, type PublishedUniversity, type UniversityPage,
 import type { CatalogPreparation, CatalogPreparationIntent } from "@/lib/portal/catalog-preparations";
 import { readStaffPreparationsAction, searchStaffPreparationCatalogAction, selectStaffPreparationAction, type StaffPreparationRead } from "@/lib/v3/staff-catalog-preparation-actions";
 import { STUDY_COUNTRY_CODES } from "@/lib/study-countries";
-import { country } from "@/lib/v3/wording";
 import { QUEUE_SECONDARY } from "../queue/queue-buttons";
 import styles from "./ApplicationCreateDialog.module.css";
 import { clearStaffPending, continueStaffRequirements, preparationError, useStaffPending, saveStaffPending, type StaffPreparationScope } from "./staff-preparation-client";
 
 const countries: ReadonlySet<string> = new Set(STUDY_COUNTRY_CODES);
-/** Страны каталога словами: «Китай, Малайзия, …» — чтобы было видно, когда нужен ручной ввод. */
-const COUNTRY_WORDS = [...countries].map((code) => country(code)).filter((word): word is string => word !== null).join(", ");
 
 type PickerProps = {
   scope: StaffPreparationScope;
@@ -190,7 +187,6 @@ function StaffCatalogPreparationPicker({ scope, canSelect, canInitialize, initia
     finally { busy.current = false; setPending(false); }
   }
   return <div className="space-y-4" aria-busy={pending} data-testid="staff-catalog-preparation-picker">
-      <p className="t-body-compact text-fg-2">В каталоге — {COUNTRY_WORDS}. Выбор сразу открывает подготовку документов; это ещё не подача в университет.</p>
       {storageBlocked ? <p role="alert" className="text-sm text-danger">Не удалось прочитать сохранённый запрос в этой сессии. Новый запрос не отправляется. Проверьте сохранённые подготовки.</p> : null}
       {retained ? <div className="space-y-2"><p className="text-sm text-fg-2">Есть запрос выбора без подтверждённого результата.</p><button className={btnGhostCls} type="button" disabled={pending || storageBlocked} onClick={() => void retry()}>Повторить сохранённый запрос</button></div> : null}
       {preparations.status !== "ready" ? <p role="alert" className="text-sm text-danger">Сохранённые подготовки сейчас недоступны. Новый выбор временно отключён.</p> : null}

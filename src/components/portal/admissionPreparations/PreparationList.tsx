@@ -1,10 +1,27 @@
 import Link from "next/link";
 import type { CatalogPreparation } from "@/lib/portal/catalog-preparations";
+import type { Locale } from "@/lib/i18n-data";
 import type { PortalStrings } from "@/lib/portal/i18n";
+import { universityDateLabel } from "@/lib/portal/universities";
 
-export function PreparationList({ items, strings, canSelect = true }: {
+/** «Набор» и срок подачи заявки — их заполняет куратор (решение владельца 04.12.2026); пустое не рисуется. */
+export function ApplicationIntakeFacts({ item, strings, locale }: {
+  item: Pick<CatalogPreparation, "intakeLabel" | "universityDeadlineOn">;
+  strings: PortalStrings<"preparations">;
+  locale: Locale;
+}) {
+  if (!item.intakeLabel && !item.universityDeadlineOn) return null;
+  return <dl className="pt-facts">
+    {item.intakeLabel ? <div className="pt-fact"><dt>{strings.applicationIntake}</dt><dd>{item.intakeLabel}</dd></div> : null}
+    {item.universityDeadlineOn ? <div className="pt-fact"><dt>{strings.applicationDeadline}</dt>
+      <dd className="pt-data"><time dateTime={item.universityDeadlineOn}>{universityDateLabel(item.universityDeadlineOn, locale)}</time></dd></div> : null}
+  </dl>;
+}
+
+export function PreparationList({ items, strings, locale, canSelect = true }: {
   items: readonly CatalogPreparation[] | null;
   strings: PortalStrings<"preparations">;
+  locale: Locale;
   /** false — выбор программ закрыт для дела: вместо «выберите программу» зовём в каталог. */
   canSelect?: boolean;
 }) {
@@ -20,6 +37,7 @@ export function PreparationList({ items, strings, canSelect = true }: {
           <div className="pt-prep-summary"><p className="pt-prep-university">{item.content.name}</p>
             <h3><Link href={`/portal/preparations/${item.applicationId}`}>{program?.title ?? item.content.name}</Link></h3>
             <p className="pt-prep-application-status">{strings[`status.${item.applicationStatus}`]}</p>
+            <ApplicationIntakeFacts item={item} strings={strings} locale={locale} />
           </div>
           <Link className="pt-btn-ghost" href={`/portal/preparations/${item.applicationId}`} aria-label={`${strings.open}: ${program?.title ?? item.content.name}`}>{strings.open}</Link>
         </li>;

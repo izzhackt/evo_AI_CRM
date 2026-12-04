@@ -336,7 +336,7 @@ export function parseCatalogProgramPreparations(
     if (!row || !binding || binding.studentCaseId !== studentCaseId || applicationIds.has(binding.applicationId)
       || !PLATFORM_APPLICATION_STATUSES.includes(row.applicationStatus as PlatformApplicationStatus)
       || !applicationVersion(row.applicationVersion)) return null;
-    const content = parseUniversityContent(row.content);
+    const content = readUniversityContent(row.content);
     if (!content || !isPlatformApplicationCountryCode(content.country)) return null;
     const program = content.programs.find((entry) => entry.id === binding.programId);
     if (!program || program.level !== binding.catalogLevel) return null;

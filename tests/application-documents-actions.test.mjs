@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as codec from '../src/lib/portal/application-documents.ts';
-import { universityIntakeId } from '../src/lib/platform-university-catalog.ts';
+import { canonicalUuid } from '../src/lib/platform-university-catalog.ts';
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const scope={organizationId:id(1),membershipId:id(2),studentCaseId:id(3),applicationId:id(4)};
 const intent={studentCaseId:id(3),applicationId:id(4),requirementsRevisionId:id(5),requirementItemId:id(6),selection:{kind:'existing_version',documentVersionId:id(7)},expectedPreviousSubmissionId:null,requestId:id(8)};
@@ -20,7 +20,7 @@ function actions({actor=scope,permission=true,response={data:receipt,error:null}
   if(name.endsWith('platform-guards'))return {requirePlatformStaffActor:async()=>actor};
   if(name.endsWith('platform-access.ts'))return {isStaffPreview:()=>false,staffHasPermission:()=>permission};
   if(name.endsWith('supabase/server'))return {createSupabaseServerClient:async()=>({schema(){return this},async rpc(name,args){calls.push([name,args]);return response}})};
-  if(name.endsWith('platform-university-catalog.ts'))return {universityIntakeId};
+  if(name.endsWith('platform-university-catalog.ts'))return {canonicalUuid};
   if(name.endsWith('application-documents.ts'))return codec;
   throw Error('Unexpected import');
  }});return {api,calls};

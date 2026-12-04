@@ -47,7 +47,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-const programs = [program({ id: "cs-b", title: "Bachelor of Computer Science", intakes: [{ label: "Сентябрь 2027", startMonth: "2027-09", n: 11 }] })];
+const programs = [program({ id: "cs-b", title: "Bachelor of Computer Science" })];
 const item = preparationItem({ n: 9, programs, programId: "cs-b" });
 
 const idle = (ms: number) =>
@@ -120,7 +120,7 @@ describe("окно закрыли, пока выбор шёл, а содержи
   });
 
   it("закрыли и открыли другую программу: выбор первой переходов не делает", async () => {
-    const second = program({ id: "ai-m", title: "Master of Artificial Intelligence", level: "master", intakes: [{ label: "Октябрь 2027", startMonth: "2027-10", n: 12 }] });
+    const second = program({ id: "ai-m", title: "Master of Artificial Intelligence", level: "master" });
     let release!: () => void;
     const w = world(new Promise<void>((resolve) => (release = resolve)), [programs[0]!, second]);
     await renderPortal(<UniversityScreen />, testApi(w.transport));

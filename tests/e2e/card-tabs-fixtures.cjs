@@ -156,8 +156,7 @@ function preparation(n, fields) {
       sourceUrl: "https://example.invalid/source", verifiedOn: "2026-09-01", notes: "", photoKey: null,
       programs: [{ id: programId, title: fields.program, level: "bachelor", duration: "4 года", language: "английский", summary: "Синтетика.",
         sourceUrl: "https://example.invalid/program",
-        intakes: [{ id: intakeId, label: "Осень 2027", startDate: null, startMonth: "2027-09", applicationDeadline: fields.deadline ?? null, deadlineTime: null,
-          timezone: "Asia/Shanghai", status: "open", note: "", sourceUrl: "https://example.invalid/intake", verifiedOn: "2026-09-01" }] }] },
+        intakes: [] }] },
   };
 }
 const ROUTE = {

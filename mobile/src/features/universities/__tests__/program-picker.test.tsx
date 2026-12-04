@@ -202,7 +202,7 @@ describe("ссылки наружу", () => {
 describe("длинный список: UTM, 270 программ", () => {
   // Порции собираются с паузой между кадрами, на медленном раннере CI это секунды: ждём по времени с запасом, а не по числу тактов.
   it("на странице четыре карточки; после «Показать все» они собираются порциями, а не одним куском", async () => {
-    const many = Array.from({ length: 120 }, (_, i) => program({ id: `p-${i}`, title: `Bachelor of Computer Science ${i + 1}`, intakes: [{ label: "Сентябрь 2027", n: 100 + i }] }));
+    const many = Array.from({ length: 120 }, (_, i) => program({ id: `p-${i}`, title: `Bachelor of Computer Science ${i + 1}` }));
     await openScreen(many);
     expect(cards()).toHaveLength(4);
     expect(screen.getByTestId("program-found").props.children).toBe("120 программ");

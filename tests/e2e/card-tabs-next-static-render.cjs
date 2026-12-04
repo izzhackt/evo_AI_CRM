@@ -66,7 +66,7 @@ programsModule.UniversityProgramsTab = (props) => h(programsModule.UniversityPro
   preparations: { status: "ready", value: current.applications ? [] : fx.ROUTE.preparations }, packets: fx.ROUTE.packets, nowIso: new Date(`${TODAY}T08:00:00.000Z`).toISOString() });
 
 // --- сценарии ---------------------------------------------------------------------------------
-const EMPTY_IDS = Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "prepareLeadCabinet", "wishesCard", "educationCard", "conditionsCard"].map((key) => [key, ""]));
+const EMPTY_IDS = Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "wishesCard", "educationCard", "conditionsCard"].map((key) => [key, ""]));
 const forApplications = (applications, base) => Object.fromEntries(applications.map((row, n) => [row.universityApplicationId, uuid(base, n + 1)]));
 
 /** Что менять в данных дела для вкладки: каждая функция получает прежние `profile` и `draft` сценария «admin». */
@@ -181,7 +181,7 @@ function caseScenario(def) {
   const { caseNextParts } = src("components/staff/profile/next/CaseNext.tsx");
   const profile = item.profile;
   const draft = item.draft;
-  const props = { profile, draft, sales: item.sales, actor, organizationId: ORG, studentPortalCurators: [], studentPortalCuratorsAvailable: true, requestIds: EMPTY_IDS,
+  const props = { profile, draft, sales: item.sales, actor, organizationId: ORG, requestIds: EMPTY_IDS,
     noteRequestId: uuid("12121212", 15), notes: item.notes ?? fx.NOTES, notesOlderHref: null, notesLatestHref: null, tab: def.tab, hrefFor };
   const routeTab = (nextUi) => def.tab === "route" ? { universityProgramsTab: h(src("components/staff/profile/UniversityProgramsTab.tsx").UniversityProgramsView, {
     actor, draft, routeHref: hrefFor("route"), partnerDetails: def.applications ? [] : fx.ROUTE.partner, preparations: { status: "ready", value: def.applications ? [] : fx.ROUTE.preparations },
@@ -193,7 +193,7 @@ function caseScenario(def) {
 
 function leadScenario(name, built, tab, title) {
   const { leadNextParts } = src("components/staff/profile/next/LeadNext.tsx");
-  const props = { profile: built.profile, draft: built.draft, sales: built.sales, actor: leads.ADMIN, organizationId: ORG, studentPortalCurators: [], studentPortalCuratorsAvailable: true,
+  const props = { profile: built.profile, draft: built.draft, sales: built.sales, actor: leads.ADMIN, organizationId: ORG,
     requestIds: built.requestIds, noteRequestId: uuid("13131313", 20), notes: built.notes, notesOlderHref: null, notesLatestHref: null, tab, hrefFor: built.hrefFor };
   return { name, def: { tab, lead: true, agreement: null }, actor: leads.ADMIN, title, back: ["/pipeline", "Воронка продаж"], search: `id=${LEAD_ID}&tab=${tab}`,
     next: leadNextParts(built.parts.next), legacy: built.parts, nextProps: () => ({ ...props, nextUi: true }), legacyProps: () => props };

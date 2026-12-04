@@ -173,7 +173,8 @@ test("what wins when facts disagree: a waiting registration beats an open cabine
 
 // --- слова: одно слово «кабинет» --------------------------------------------------------------------------------------
 
-const FORBIDDEN = /портал|платформ|аккаунт|заявк/iu;
+// «Портал» с 04.12.2026 — сайт app.evoadmissions.com (CLAUDE.md, правило 8): слово не запрещено, но и не имя кабинета; карточка его не использует.
+const FORBIDDEN = /платформ|аккаунт|заявк/iu;
 const strings = (value, found = []) => {
   if (typeof value === "string") found.push(value);
   else if (typeof value === "function") found.push(value("Образец"));
@@ -181,7 +182,7 @@ const strings = (value, found = []) => {
   return found;
 };
 
-test("the words of the card say «кабинет»: no «портал», «платформа», «аккаунт» or «заявка» in them", () => {
+test("the words of the card say «кабинет»: no «платформа», «аккаунт» or «заявка» in them", () => {
   const words = strings(cabinetWords);
   assert.ok(words.length > 40, "the whole dictionary is checked");
   assert.ok(words.includes("Студент принял приглашение, но регистрацию ещё не прислал."), "the functions of the dictionary are called too");

@@ -6,7 +6,7 @@ import {
 } from "../platform-application-contract.ts";
 import {
   UNIVERSITY_LEVELS,
-  parseUniversityContent,
+  readUniversityContent,
   universityIntakeId,
   universityUuid,
   type UniversityContent,
@@ -95,8 +95,13 @@ function record(value: unknown): Record<string, unknown> | null {
     ? value as Record<string, unknown> : null;
 }
 
+/** Строгая запись: намерение или запрос без лишних ключей. */
 function exact(row: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(row).length === keys.length && keys.every((key) => Object.hasOwn(row, key));
+}
+/** Терпимое чтение ответа (правило 3 CLAUDE.md): нужные ключи есть, лишние пропускаются. */
+function hasKeys(row: Record<string, unknown>, keys: readonly string[]): boolean {
+  return keys.every((key) => Object.hasOwn(row, key));
 }
 
 function uuid(value: unknown): value is string {
@@ -159,7 +164,7 @@ export function parseCatalogPreparationReceipt(
   intent: CatalogPreparationIntent,
 ): CatalogPreparationReceipt | null {
   const row = record(value);
-  if (!row || !exact(row, [...BINDING_KEYS, "requestId"])) return null;
+  if (!row || !hasKeys(row, [...BINDING_KEYS, "requestId"])) return null;
   const binding = parseBinding(row);
   if (!binding || row.requestId !== intent.requestId
     || binding.studentCaseId !== intent.studentCaseId || binding.institutionId !== intent.institutionId
@@ -180,9 +185,9 @@ export function parseCatalogPreparations(
   const selections = new Set<string>();
   for (const item of value) {
     const row = record(item);
-    if (!row || !exact(row, [...BINDING_KEYS, "applicationStatus", "applicationVersion", "content"])) return null;
+    if (!row || !hasKeys(row, [...BINDING_KEYS, "applicationStatus", "applicationVersion", "content"])) return null;
     const binding = parseBinding(row);
-    const content = parseUniversityContent(row.content);
+    const content = readUniversityContent(row.content);
     if (!binding || binding.studentCaseId !== studentCaseId || !content
       || !isPlatformApplicationCountryCode(content.country)
       || !PLATFORM_APPLICATION_STATUSES.includes(row.applicationStatus as PlatformApplicationStatus)

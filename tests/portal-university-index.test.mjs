@@ -109,7 +109,7 @@ test("the index parser accepts the contract shape and a notModified reply", () =
     parseStudentUniversityIndexResponse({ notModified: true, version: "g1.abc" }),
     { notModified: true, version: "g1.abc" },
   );
-  assert.equal(parseStudentUniversityIndexResponse({ notModified: true, version: "g1.abc", countries: [] }), null);
+  assert.equal(parseStudentUniversityIndexResponse({ notModified: true, version: "g1.\n" }), null);
   // Ключ фото вне библиотеки этой сборки: заглушка «нет фото», каталог цел.
   const unknownPhoto = indexFixture();
   unknownPhoto.universities[0].photoKey = "not-in-library";
@@ -118,11 +118,9 @@ test("the index parser accepts the contract shape and a notModified reply", () =
 
 test("the index parser refuses only a broken envelope", () => {
   const broken = [
-    (value) => { value.extra = 1; },
-    (value) => { value.countries.reverse(); },
-    (value) => { value.countries.pop(); },
-    (value) => { value.countries[0].code = "PL"; },
-    (value) => { value.countries[2] = null; },
+    (value) => { delete value.cities; },
+    (value) => { delete value.version; },
+    (value) => { value.countries = value.countries.map((entry) => ({ ...entry, code: "PL" })); },
     (value) => { value.version = "g1.\n"; },
     (value) => { value.cities = {}; },
     (value) => { value.universities = null; },
@@ -133,6 +131,63 @@ test("the index parser refuses only a broken envelope", () => {
     mutate(value);
     assert.equal(parseStudentUniversityIndexResponse(value), null, `mutation ${index}`);
   }
+});
+
+// Правило 3 CLAUDE.md (терпимое чтение): новое поле или новая страна
+// сервера не роняют каталог уже выпущенных веба и приложения.
+test("unknown extra keys anywhere in the index parse to the same result", () => {
+  const expected = parseStudentUniversityIndexResponse(indexFixture());
+  const value = indexFixture();
+  value.extra = 1;
+  value.countries.forEach((entry) => { entry.flag = "🇨🇳"; });
+  value.cities.forEach((entry) => { entry.population = 1; });
+  value.cities[0].photo.blurhash = "x";
+  value.cities[0].fact.extra = "x";
+  value.universities.forEach((entry) => { entry.rank = 1; });
+  value.universities[0].intakes[0].extra = true;
+  const issues = [];
+  assert.deepEqual(parseStudentUniversityIndexResponse(value, (issue) => issues.push(issue)), expected);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(
+    parseStudentUniversityIndexResponse({ notModified: true, version: "g1.abc", countries: [] }),
+    { notModified: true, version: "g1.abc" },
+  );
+});
+
+test("countries follow the product order; unknown, repeated or missing countries degrade alone", () => {
+  const expected = parseStudentUniversityIndexResponse(indexFixture());
+  const reversed = indexFixture();
+  reversed.countries.reverse();
+  assert.deepEqual(parseStudentUniversityIndexResponse(reversed), expected);
+
+  // Седьмая страна сервера, которой нет в этой сборке, и повтор пропускаются.
+  const seventh = indexFixture();
+  seventh.countries.splice(3, 0, { ...seventh.countries[0], code: "PL" }, clone(seventh.countries[1]), null);
+  seventh.cities.push(city("warsaw", "PL", 1, "Варшава"));
+  seventh.universities.push(university("0b9c2f8e-3f0a-4b8e-9d55-7a1d2c3e4f60", "Warsaw University", "PL", "warsaw"));
+  const issues = [];
+  assert.deepEqual(parseStudentUniversityIndexResponse(seventh, (issue) => issues.push(issue)), expected);
+  assert.deepEqual(issues, [
+    { item: "country", key: "PL", reason: "code" },
+    { item: "country", key: "MY", reason: "duplicate" },
+    { item: "country", key: null, reason: "code" },
+    { item: "city", key: "warsaw", reason: "country" },
+    { item: "university", key: "0b9c2f8e-3f0a-4b8e-9d55-7a1d2c3e4f60", reason: "country" },
+  ]);
+
+  // Страны продукта нет в выдаче: нет ни её карточки, ни её городов и вузов.
+  const fewer = indexFixture();
+  fewer.countries = fewer.countries.filter((entry) => entry.code !== "TR");
+  const missing = [];
+  const parsed = parseStudentUniversityIndexResponse(fewer, (issue) => missing.push(issue));
+  assert.deepEqual(parsed.index.countries.map((entry) => entry.code), ["CN", "MY", "AE", "IT", "CZ"]);
+  assert.equal(parsed.index.universities.some((entry) => entry.country === "TR"), false);
+  assert.equal(parsed.index.cities.some((entry) => entry.country === "TR"), false);
+  assert.equal(parsed.index.countries.reduce((sum, entry) => sum + entry.universityCount, 0), parsed.index.universities.length);
+  assert.deepEqual(missing, [
+    { item: "city", key: "istanbul", reason: "country" },
+    { item: "university", key: ids[0], reason: "country" },
+  ]);
 });
 
 // Review S3 веба, F12: одна неверная карточка больше не делает весь
@@ -404,13 +459,43 @@ test("the detail parser takes the single-call page and hides nothing it was give
   assert.equal(parseStudentUniversityDetail(withoutCity, UNIVERSITY_ID).city, null);
 });
 
+test("unknown extra keys in the university detail parse to the same result", () => {
+  const expected = parseStudentUniversityDetail(detailFixture(), UNIVERSITY_ID);
+  const value = detailFixture();
+  value.extra = true;
+  value.university.extra = 1;
+  value.university.content.extra = 1;
+  value.university.content.programs[0].extra = 1;
+  value.university.content.programs[0].intakes[0].extra = 1;
+  value.country.extra = 1;
+  if (value.city) value.city.extra = 1;
+  if (value.costs) {
+    value.costs.extra = 1;
+    value.costs.rows.forEach((row) => { row.extra = 1; });
+    value.costs.fxRates.forEach((row) => { row.extra = 1; });
+  }
+  assert.notEqual(expected, null);
+  assert.deepEqual(parseStudentUniversityDetail(value, UNIVERSITY_ID), expected);
+
+  // Открытая заявка на консультацию с лишним полем.
+  const receipt = { requestId: "2c1f0a3e-5b6d-4e7f-8a9b-0c1d2e3f4a5b", status: "requested", institutionId: UNIVERSITY_ID,
+    institutionName: "APU", note: null, requestedAt: "2026-09-19T10:00:00+00:00", handledAt: null };
+  const withReceipt = detailFixture();
+  withReceipt.openConsultation = receipt;
+  const withExtraReceipt = detailFixture();
+  withExtraReceipt.openConsultation = { ...receipt, channel: "app" };
+  const parsed = parseStudentUniversityDetail(withReceipt, UNIVERSITY_ID);
+  assert.deepEqual(parsed.openConsultation, receipt);
+  assert.deepEqual(parseStudentUniversityDetail(withExtraReceipt, UNIVERSITY_ID), parsed);
+});
+
 test("the detail parser refuses another university and broken personal state", () => {
   assert.equal(parseStudentUniversityDetail(detailFixture(), "c9a9ae33-e396-49ec-8c6c-1e42a80dc627"), null);
   const broken = [
     (value) => { value.country.code = "CN"; },
     (value) => { value.country = null; },
     (value) => { value.favored = "yes"; },
-    (value) => { value.extra = true; },
+    (value) => { delete value.favored; },
     (value) => { value.university.content = null; },
     (value) => { value.openConsultation = { requestId: "x" }; },
     (value) => { value.preparations = { studentCaseId: "x", items: [] }; },
@@ -432,8 +517,13 @@ test("a broken cost row, rate or city degrades only itself on the university pag
       (d) => assert.deepEqual(rowIds(d), ["1", "3"]), [{ item: "cost", key: "785b342e-0000-4000-8000-000000000002", reason: "source" }]],
     ["an official row without an address", (v) => { v.costs.rows[0].source = { kind: "official", url: null }; },
       (d) => assert.deepEqual(rowIds(d), ["2", "3"]), [{ item: "cost", key: "785b342e-0000-4000-8000-000000000001", reason: "source" }]],
-    ["an agency name on a row", (v) => { v.costs.rows[0].sourceName = "EDUPRCHINA"; },
-      (d) => assert.deepEqual(rowIds(d), ["2", "3"]), [{ item: "cost", key: "785b342e-0000-4000-8000-000000000001", reason: "keys" }]],
+    // Лишнее поле строки (правило 3, терпимое чтение) не роняет строку и не
+    // доходит до экрана: разборщик отдаёт только известные поля.
+    ["an unknown extra field on a row", (v) => { v.costs.rows[0].sourceName = "EDUPRCHINA"; },
+      (d) => {
+        assert.deepEqual(rowIds(d), ["1", "2", "3"]);
+        assert.equal(Object.hasOwn(d.costs.rows[0], "sourceName"), false);
+      }, []],
     ["a maximum below the minimum", (v) => { v.costs.rows[0].amountMaxMinor = 100; }, (d) => assert.deepEqual(rowIds(d), ["2", "3"]),
       [{ item: "cost", key: "785b342e-0000-4000-8000-000000000001", reason: "amount" }]],
     ["a fractional amount", (v) => { v.costs.rows[0].amountMinMinor = 1.5; }, (d) => assert.deepEqual(rowIds(d), ["2", "3"]),

@@ -6,6 +6,7 @@ import { UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import { bishkekDay } from "@/lib/platform-organization-time";
 import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
 import {
   PAYMENT_RECEIPT_MAX_BYTES,
@@ -20,10 +21,6 @@ import { PAYMENT_PROOF_UPLOAD_PATH, parsePaymentProofResult, paymentProofFileHre
 type Strings = PortalStrings<"admission">;
 
 const MIME = PAYMENT_RECEIPT_MIME_TYPES as readonly string[];
-
-function bishkekToday(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bishkek" });
-}
 
 function fileProblem(file: File): "receiptErrorTooLarge" | "receiptErrorFileType" | null {
   if (file.size > PAYMENT_RECEIPT_MAX_BYTES || file.size < 1) return "receiptErrorTooLarge";
@@ -167,7 +164,7 @@ export function ReceiptSlot({
     if (locked || !file) return;
     const amount = minorToReceiptInput(amountMinor);
     const cur = currency.trim().toUpperCase();
-    const day = paidOn ?? bishkekToday();
+    const day = paidOn ?? bishkekDay();
     if (!receiptAmountToMinor(amount) || !/^[A-Z]{3}$/.test(cur) || !day) {
       setErrorKey("receiptErrorInvalid");
       return;
@@ -338,7 +335,7 @@ export function AddPaymentForm({
   const attemptKey = useRef<string | null>(null);
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(defaultCurrency);
-  const [paidOn, setPaidOn] = useState(bishkekToday);
+  const [paidOn, setPaidOn] = useState(() => bishkekDay());
   const [file, setFile] = useState<File | null>(null);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -408,7 +405,7 @@ export function AddPaymentForm({
         </label>
         <label className="pt-field">
           <span className="pt-field-label">{strings.receiptFieldDate}</span>
-          <input className="pt-input pt-data" type="date" required value={paidOn} max={bishkekToday()} disabled={locked}
+          <input className="pt-input pt-data" type="date" required value={paidOn} max={bishkekDay()} disabled={locked}
             onChange={(event) => setPaidOn(event.target.value)} />
         </label>
         <div className="pt-field">

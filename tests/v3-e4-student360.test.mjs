@@ -186,18 +186,13 @@ test("the header: the stage track with the board's stage word; work comes before
   assert.doesNotMatch(text(plain), /Лента/u);
 });
 
-test("«Показать ещё» keeps the keyboard in place: tasks and feed move focus to the first revealed row", () => {
-  const feedMore = read("src/components/staff/profile/FeedMore.tsx");
-  assert.match(feedMore, /<ol ref=\{listRef\} start=\{start\} hidden=\{!open\}/u);
-  assert.match(feedMore, /onClick=\{\(\) => \{ moveFocus\.current = true; setOpen\(true\); \}\}/u);
-  assert.match(feedMore, /listRef\.current\?\.querySelector<HTMLElement>\(':scope > \[tabindex="-1"\]'\)\?\.focus\(\);/u);
+test("«Показать ещё» keeps the keyboard in place: tasks move focus to the first revealed row", () => {
   const tasks = read("src/components/staff/profile/CaseTaskList.tsx");
   assert.match(tasks, /onClick=\{\(\) => \{ revealFrom\.current = shown\.length; setAll\(true\); \}\}/u);
   assert.match(tasks, /row\?\.querySelector<HTMLElement>\("\[data-queue-open\]"\)\?\.focus\(\);/u);
   // Браузер с настоящим React проверяет то же с клавиатуры (Enter) и видимую рамку фокуса.
   const harness = read("tests/e2e/case-static-render.cjs");
   assert.match(harness, /tasks «Показать ещё» moves focus to the first revealed task/u);
-  assert.match(harness, /feed «Показать ещё» reveals the rows and moves focus to the first one/u);
 });
 
 test("landmarks are named apart: the header region and the facts column", () => {

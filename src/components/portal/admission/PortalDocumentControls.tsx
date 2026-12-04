@@ -1,16 +1,13 @@
 "use client";
 
-import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
+import { UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
+import { parseUploadReceipt } from "@/lib/portal/upload-receipt";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState, useTransition } from "react";
 
 import { CheckMark } from "@/components/portal/CheckMark";
 import type { Locale } from "@/lib/i18n-data";
 import { formatPortalString, getPortalStrings, type PortalStrings } from "@/lib/portal/i18n";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
 type UploadState =
   | Readonly<{ status: "idle" }>
@@ -131,7 +128,7 @@ export function PortalDocumentControls({
       }
 
       const payload: unknown = response.body;
-      const receipt = exactUploadReceipt(payload, documentSlotId);
+      const receipt = parseUploadReceipt(payload, documentSlotId);
       if (!receipt) {
         setState({
           status: "error",
@@ -237,58 +234,6 @@ export function PortalDocumentControls({
       </p>
     </div>
   );
-}
-
-function exactUploadReceipt(
-  value: unknown,
-  expectedDocumentSlotId: string,
-): Readonly<{ originalFilename: string }> | null {
-  if (!isRecord(value) || !hasExactKeys(value, ["document"])) return null;
-  const document = value.document;
-  if (
-    !isRecord(document)
-    || !hasExactKeys(document, [
-      "documentSlotId",
-      "documentVersionId",
-      "versionNumber",
-      "originalFilename",
-      "declaredMimeType",
-      "byteSize",
-    ])
-    || document.documentSlotId !== expectedDocumentSlotId
-    || !isUuid(document.documentVersionId)
-    || !Number.isSafeInteger(document.versionNumber)
-    || Number(document.versionNumber) < 1
-    || typeof document.originalFilename !== "string"
-    || document.originalFilename.length < 1
-    || document.originalFilename.length > 255
-    || !(UPLOAD_DOCUMENT_MIME_TYPES as readonly string[]).includes(
-      String(document.declaredMimeType),
-    )
-    || !Number.isSafeInteger(document.byteSize)
-    || Number(document.byteSize) < 1
-    || Number(document.byteSize) > UPLOAD_MAX_BYTES
-  ) {
-    return null;
-  }
-  return { originalFilename: document.originalFilename };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]) {
-  const actual = Object.keys(value).sort();
-  const normalizedExpected = [...expected].sort();
-  return actual.length === normalizedExpected.length
-    && actual.every((key, index) => key === normalizedExpected[index]);
-}
-
-function isUuid(value: unknown): value is string {
-  return typeof value === "string"
-    && UUID_PATTERN.test(value)
-    && value.toLowerCase() !== NIL_UUID;
 }
 
 function uploadFailureMessage(

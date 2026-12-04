@@ -66,11 +66,22 @@ const ROW_GRID_BARE = `${PHONE} ${MID_BARE} @min-[36rem]/students:[grid-template
 const ROW_GRID_BARE_MINE = `${PHONE} ${MID_BARE_MINE} @min-[36rem]/students:[grid-template-areas:'student_link'] ${WIDE_BARE_MINE}`;
 const HEAD_GRID_BARE = `grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 ${MID_BARE} ${WIDE_BARE}`;
 const HEAD_GRID_BARE_MINE = `grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 ${MID_BARE_MINE} ${WIDE_BARE_MINE}`;
-const BARE_HIDDEN_COLUMNS: ReadonlySet<string> = new Set(["Следующий шаг", "Срок", "Сигналы"]);
-function headClass(label: string): string {
-  if (label === "Следующий шаг" || label === "Этап" || label === "Сигналы") return `${HEAD} @max-[60rem]/students:sr-only`;
-  if (label === "Срок") return `${HEAD} @max-[36rem]/students:justify-end @max-[36rem]/students:px-3`;
-  if (label === "Куратор" || label === "Дело") return `${HEAD} @max-[36rem]/students:sr-only`;
+/** Колонка шапки: постоянный `id` решает раскладку, `label` — только подпись. */
+type StudentsColumnId = "student" | "step" | "due" | "stage" | "curator" | "signals" | "case";
+type StudentsColumn = Readonly<{ id: Exclude<StudentsColumnId, "case">; label: string }>;
+const COLUMNS: readonly StudentsColumn[] = [
+  { id: "student", label: "Студент" },
+  { id: "step", label: "Следующий шаг" },
+  { id: "due", label: "Срок" },
+  { id: "stage", label: "Этап" },
+  { id: "curator", label: "Куратор" },
+  { id: "signals", label: "Сигналы" },
+];
+const BARE_HIDDEN_COLUMNS: ReadonlySet<StudentsColumnId> = new Set(["step", "due", "signals"]);
+function headClass(id: StudentsColumnId): string {
+  if (id === "step" || id === "stage" || id === "signals") return `${HEAD} @max-[60rem]/students:sr-only`;
+  if (id === "due") return `${HEAD} @max-[36rem]/students:justify-end @max-[36rem]/students:px-3`;
+  if (id === "curator" || id === "case") return `${HEAD} @max-[36rem]/students:sr-only`;
   return HEAD;
 }
 /** Ячейка: от 60rem у каждой 4 px сверху и снизу — строка с шагом в одну строку занимает 44 px. */
@@ -319,9 +330,7 @@ export function StudentsQueueTable({
   /** Отметка строки для массовых действий (Э7); null — колонки нет. */
   select?: ((row: StudentCaseQueueRow) => StudentsRowSelect) | null;
 }>) {
-  const columns = curatorColumn
-    ? (["Студент", "Следующий шаг", "Срок", "Этап", "Куратор", "Сигналы"] as const)
-    : (["Студент", "Следующий шаг", "Срок", "Этап", "Сигналы"] as const);
+  const columns = curatorColumn ? COLUMNS : COLUMNS.filter((column) => column.id !== "curator");
   // Срок строки без шага пуст, если только список не по обновлению («обн. ДД.ММ»); при другой
   // сортировке «Шаг просрочен» не сигнал, поэтому `overdueStep` здесь всегда false.
   const bare = sort !== "updated" && bands.every((band) => band.rows.every((row) => !row.nextAction
@@ -331,10 +340,10 @@ export function StudentsQueueTable({
       <caption className="sr-only">{caption}</caption>
       <thead role="rowgroup" className="sr-only @min-[30rem]/students:not-sr-only @min-[30rem]/students:sticky @min-[30rem]/students:top-0 @min-[30rem]/students:z-30 @min-[30rem]/students:block @min-[30rem]/students:bg-bg">
         <tr role="row" className={`${bare ? (curatorColumn ? HEAD_GRID_BARE : HEAD_GRID_BARE_MINE) : curatorColumn ? HEAD_GRID : HEAD_GRID_MINE} shadow-[inset_0_-1px_0_var(--border)]`}>
-          {columns.filter((label) => !bare || !BARE_HIDDEN_COLUMNS.has(label)).map((label) => (
-            <th key={label} role="columnheader" scope="col" className={headClass(label)}>{label}</th>
+          {columns.filter((column) => !bare || !BARE_HIDDEN_COLUMNS.has(column.id)).map((column) => (
+            <th key={column.id} role="columnheader" scope="col" className={headClass(column.id)}>{column.label}</th>
           ))}
-          <th role="columnheader" scope="col" className={headClass("Дело")}><span className="sr-only">Дело</span></th>
+          <th role="columnheader" scope="col" className={headClass("case")}><span className="sr-only">Дело</span></th>
         </tr>
       </thead>
       {bands.map((band) => {

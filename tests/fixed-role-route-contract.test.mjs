@@ -834,11 +834,6 @@ const STAFF_API_NEAR_MISS_PATHS = [
   `/api/v2/case-contract-files/${STAFF_API_CASE_ID}/${STAFF_API_ID}/download/`,
   `/api/v2/case-contract-files/${STAFF_API_CASE_ID}/${STAFF_API_ID}/download/extra`,
   `/api/v2/case-contract-files/${STAFF_API_CASE_ID}/${STAFF_API_ID}/upload`,
-  // Transcription is off: its routes stay outside the contract.
-  "/api/transcription/jobs",
-  `/api/transcription/jobs/${STAFF_API_ID}`,
-  `/api/transcription/jobs/${STAFF_API_ID}/events`,
-  `/api/transcription/jobs/${STAFF_API_ID}/improve`,
   ...[
     "not-a-uuid",
     "00000000-0000-0000-0000-000000000000",

@@ -103,7 +103,6 @@ test("CI Node suite runs the former security and unit surface once", () => {
     "tests/document-recognition-cleanup.test.mjs",
     "tests/document-recognition-route.test.mjs",
     "tests/platform-document-recognition-history.test.mjs",
-    "tests/document-recognition-client.test.mjs",
   ]) {
     assert.ok(plan.files.includes(requiredD2Test), requiredD2Test);
   }

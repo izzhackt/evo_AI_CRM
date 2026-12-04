@@ -849,9 +849,6 @@ function telephonyHarness() {
     EVO_PLATFORM_P7B_OBSERVABILITY_ENABLED: "0",
     EVO_PLATFORM_P7B_OBSERVABILITY_SECRET: "",
     ANTHROPIC_API_KEY: "",
-    ZAI_API_KEY: "",
-    NEXT_PUBLIC_TRANSCRIPTION_SPLINE_SCENE_URL: "",
-    EVO_ENABLE_LOCAL_TRANSCRIPTION: "0",
   };
   const text = (extra = {}) =>
     Object.entries({ ...base, ...extra })

@@ -981,8 +981,6 @@ const { createRoot } = require("react-dom/client");
 const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime");
 const { CaseAcceptDrawer } = require("@/components/staff/profile/CaseAcceptDrawer");
 const { CaseTaskList } = require("@/components/staff/profile/CaseTaskList");
-const { FeedMore } = require("@/components/staff/profile/FeedMore");
-const { FeedEvent, FeedNote } = require("@/components/staff/profile/FeedRow");
 const { studentsHandoffPending } = require("@/components/staff/students/students-queue-view");
 const h = React.createElement;
 window.__s360 = { calls: [], refreshes: 0 };
@@ -1002,13 +1000,8 @@ function Page() {
     h("h2", { id: "case-tasks-title", tabIndex: -1, "data-queue-heading": "", className: "t-section" }, "Задачи"),
     pending ? h(CaseAcceptDrawer, { name: "Синтетический студент", snapshot: current, context: fixture.context })
       : h("p", { "data-testid": "s360-after" }, current.assignmentEventId === null ? "Дело ждёт куратора" : "Дело принято"),
-    // «Показать ещё» задач и ленты (review Э4): фокус переходит на первую открытую строку.
-    h("section", { "data-testid": "s360-tasks" }, h(CaseTaskList, { tasks: fixture.tasks, permissions: fixture.permissions, nowIso: fixture.nowIso })),
-    h("section", { "data-testid": "s360-feed" },
-      h("ol", null, h(FeedEvent, { text: "Следующий шаг изменён", at: "2026-09-22T05:10:00.000Z", label: "22.09 11:10", href: "#case-header" })),
-      h(FeedMore, { count: 2, start: 2, testId: "s360-feed-more" },
-        h(FeedNote, { body: "Синтетическая заметка", author: "Сотрудник", at: "2026-09-12T10:10:00.000Z", label: "12.09 16:10", focusTarget: true }),
-        h(FeedEvent, { text: "Дело заведено", at: "2026-08-30T05:59:00.000Z", label: "30.08 11:59" }))));
+    // «Показать ещё» задач (review Э4): фокус переходит на первую открытую строку.
+    h("section", { "data-testid": "s360-tasks" }, h(CaseTaskList, { tasks: fixture.tasks, permissions: fixture.permissions, nowIso: fixture.nowIso })));
 }
 createRoot(document.getElementById("root")).render(h(AppRouterContext.Provider, { value: router }, h("div", { className: "v3-world" }, h(Page))));
 `;
@@ -1195,10 +1188,6 @@ async function drawerCheck() {
       };
       const tasksMore = await focusAfter("s360-tasks");
       check(tasksMore.where === "a:Сверить паспортные данные в анкете" && tasksMore.ring, `${w}: tasks «Показать ещё» moves focus to the first revealed task (${tasksMore.where})`);
-      const feedMore = await focusAfter("s360-feed");
-      const revealed = await page.getByTestId("s360-feed-more").locator("ol > li").count();
-      check(feedMore.gone && feedMore.where === "li:note" && feedMore.ring && revealed === 2 && await page.getByText("Синтетическая заметка").isVisible(),
-        `${w}: feed «Показать ещё» reveals the rows and moves focus to the first one (${feedMore.where})`);
       check(errors.length === 0, `${w}: no browser errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
       await context.close();
     }

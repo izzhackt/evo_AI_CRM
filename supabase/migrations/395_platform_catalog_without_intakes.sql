@@ -53,7 +53,7 @@ BEGIN
   definition := replace(definition, old_fragment, new_fragment);
   old_fragment := $old$OR NOT COALESCE(platform_private.valid_university_content(p_content),FALSE) THEN$old$;
   new_fragment := $new$OR NOT COALESCE(platform_private.valid_university_content(p_content),FALSE)
-  OR NOT platform_private.university_content_without_intakes(p_content) THEN$new$;
+  OR NOT COALESCE(platform_private.university_content_without_intakes(p_content),FALSE) THEN$new$;
   IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
     RAISE EXCEPTION 'a395_stage_anchor_drift' USING ERRCODE = '55000';
   END IF;
@@ -63,7 +63,7 @@ BEGIN
     INTO definition;
   old_fragment := $old$IF NOT COALESCE(platform_private.valid_university_content(d.content),FALSE) THEN RAISE EXCEPTION 'Invalid reviewed catalogue content' USING ERRCODE='22023'; END IF;$old$;
   new_fragment := $new$IF NOT COALESCE(platform_private.valid_university_content(d.content),FALSE)
-    OR NOT platform_private.university_content_without_intakes(d.content)
+    OR NOT COALESCE(platform_private.university_content_without_intakes(d.content),FALSE)
   THEN RAISE EXCEPTION 'Invalid reviewed catalogue content' USING ERRCODE='22023'; END IF;$new$;
   IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
     RAISE EXCEPTION 'a395_review_anchor_drift' USING ERRCODE = '55000';

@@ -71,11 +71,30 @@ SELECT pg_temp.n395_assert(pg_temp.n395_error(format('SELECT platform.review_uni
   'a pre-395 draft with an intake cannot be published');
 SELECT pg_temp.n395_assert(pg_temp.n395_error(format('SELECT platform.review_university_catalog_publication(%L,%L,''reject'',%L)',
     pg_temp.n395_id(1), :'n395_legacy'::JSONB ->> 'draftId', pg_temp.n395_id(805))) = 'ok', 'it can still be rejected');
+-- The republish path of scripts/catalog/strip-catalog-intakes-sql.mjs: a published version that still has an intake
+-- (made directly, as before 395) gets a new version with `intakes: []` through the same Admin commands.
 RESET ROLE;
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.university_catalog_publications SET content = (SELECT value FROM n395_content WHERE label = 'with_intake')
+  WHERE id = (:'n395_stage'::JSONB ->> 'draftId')::UUID;
+SET LOCAL session_replication_role = origin;
+SELECT institution_id AS n395_institution FROM platform_private.university_catalog_publications
+  WHERE id = (:'n395_stage'::JSONB ->> 'draftId')::UUID \gset
+SET LOCAL ROLE authenticated;
+SELECT platform.stage_university_catalog_publication(pg_temp.n395_id(1), :'n395_institution', 1, value, 'N395 strip', pg_temp.n395_id(807))::TEXT
+  AS n395_strip FROM n395_content WHERE label = 'clean' \gset
+SELECT pg_temp.n395_assert(platform.review_university_catalog_publication(pg_temp.n395_id(1), (:'n395_strip'::JSONB ->> 'draftId')::UUID,
+    'publish', pg_temp.n395_id(808)) IS NOT NULL, 'a published card with an intake gets a new version without intakes');
+RESET ROLE;
+SELECT pg_temp.n395_assert((SELECT NOT platform_private.university_content_without_intakes(content) FROM platform_private.university_catalog_publications
+    WHERE organization_id = pg_temp.n395_id(1) AND institution_id = :'n395_institution' AND version = 1)
+  AND (SELECT platform_private.university_content_without_intakes(content) FROM platform_private.university_catalog_publications
+    WHERE organization_id = pg_temp.n395_id(1) AND institution_id = :'n395_institution' AND version = 2),
+  'version 1 keeps its intake in history; version 2 has none');
 
 SELECT pg_temp.n395_assert((SELECT count(*) = 1 FROM platform_private.university_catalog_publications
   WHERE organization_id = pg_temp.n395_id(1) AND status = 'published'
-    AND platform_private.university_content_without_intakes(content)), 'exactly the clean card is published');
+    AND platform_private.university_content_without_intakes(content)), 'only version 2 of the card is a published version without intakes');
 SELECT pg_temp.n395_assert(to_regproc('platform.stage_university_intake_identity_publication') IS NULL,
   'the «Номера наборов» command is gone');
 SELECT pg_temp.n395_assert(bool_and(NOT has_function_privilege(r, 'platform_private.university_content_without_intakes(jsonb)', 'EXECUTE')),

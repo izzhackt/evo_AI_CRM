@@ -21,8 +21,7 @@ BEGIN;
 
 DO $a398_guard$
 BEGIN
-  IF to_regclass('platform_private.company_facts') IS NULL
-    OR to_regprocedure('platform_private.company_facts_seed(uuid)') IS NULL THEN
+  IF to_regclass('platform_private.company_facts') IS NULL THEN
     RAISE EXCEPTION 'a398_company_facts_missing' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform_private.company_facts_seed_it(uuid)') IS NOT NULL THEN

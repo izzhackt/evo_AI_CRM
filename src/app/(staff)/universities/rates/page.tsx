@@ -10,7 +10,7 @@ import { canManageCatalogGeography, readStaffCatalogGeography } from "@/lib/v3/c
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Университеты" };
 
-/** Курсы валют для ориентира в USD (план 7.5): последний курс каждой валюты и пометка старше 45 дней. */
+/** Курсы валют для ориентира в USD (план 7.5): последний курс каждой валюты и форма «Внести курс». */
 export default async function UniversityRatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [actor, params] = await Promise.all([requireV3PageActor("/universities"), searchParams]);
   if (!canManageCatalogGeography(actor)) redirect("/access-denied?from=%2Funiversities");

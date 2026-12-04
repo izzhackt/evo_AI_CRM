@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  ACADEMIC_YEAR, MERGE_NOTE, autoFillRows, WORKSHEET_DATE, buildIntakes, buildSummary, cleanedTitleIsFaithful, editDistance, mergeIntoExisting,
-  cleanDeadlineText, languageClass, normalizeLanguage, parseAge, parseDurationYears, parseIntake, programmesSentence, scrubOverview, slugify, uniqueProgramId,
+  ACADEMIC_YEAR, MERGE_NOTE, autoFillRows, buildSummary, cleanedTitleIsFaithful, editDistance, mergeIntoExisting,
+  languageClass, normalizeLanguage, parseAge, parseDurationYears, programmesSentence, scrubOverview, slugify, uniqueProgramId,
 } from "../scripts/catalog/china-2026-11-lib.mjs";
 import { isAdditiveUpdate } from "../scripts/catalog/china-universities-sql.mjs";
 
@@ -17,34 +17,11 @@ test("China 2026-11 lib: ids are valid slugs and stay unique inside a card", () 
   assert.equal(uniqueProgramId("Law", "en", taken), "law");
 });
 
-test("China 2026-11 lib: teaching language and intake months are read from the messy table cells", () => {
+test("China 2026-11 lib: teaching language is read from the messy table cells", () => {
   assert.deepEqual(normalizeLanguage("Chinese"), { ru: "Китайский", iso: "zh" });
   assert.deepEqual(normalizeLanguage("english"), { ru: "Английский", iso: "en" });
   assert.deepEqual(normalizeLanguage("English &\n Chinese"), { ru: "Английский или китайский", iso: "both" });
   assert.deepEqual(normalizeLanguage(""), { ru: null, iso: null });
-  assert.deepEqual(parseIntake("Sep, 2026 intake").months, [9]);
-  assert.deepEqual(parseIntake("Mar/Sep ,").months, [3, 9]);
-  assert.deepEqual(parseIntake("Mar,2026 / Sep,\n2026 intake").months, [3, 9]);
-  assert.deepEqual(parseIntake("Oct").months, [10]);
-  assert.deepEqual(parseIntake("anytime"), { months: [], rolling: true });
-});
-
-test("China 2026-11 lib: a deadline stays words, only when it is made of deadline words (process notes are dropped)", () => {
-  assert.equal(cleanDeadlineText("Deadline: July 15"), "Deadline: July 15");
-  assert.equal(cleanDeadlineText("Deadline\uff1aJune\uff0c30"), "Deadline:June,30");
-  assert.equal(cleanDeadlineText("31 th August"), "31 th August");
-  assert.equal(cleanDeadlineText("until full"), "until full");
-  assert.equal(cleanDeadlineText("Deadline: June 30, Until full \u6216\u987a\u5ef6\u5230\u62db\u6ee1\u4e3a\u6b62"), "Deadline: June 30, Until full", "a Chinese remark is cut off");
-  assert.equal(cleanDeadlineText("\u622a\u6b62\u65e5\u671f June 30"), null);
-  assert.equal(cleanDeadlineText("  March 1 - June 30,\n 2026 (Fall entry) \u00a0 October 1 - December 31, 2026 (Spring entry) "),
-    "March 1 - June 30, 2026 (Fall entry) October 1 - December 31, 2026 (Spring entry)");
-  assert.equal(cleanDeadlineText("Scholarship Deadline:May 20 Self-supporting student deadline: June 30"), "Scholarship Deadline:May 20 Self-supporting student deadline: June 30");
-  assert.equal(cleanDeadlineText("Apply by June, the university issues the JW202 form after admission"), null);
-  assert.equal(cleanDeadlineText("1st year Excellent Students will get Extra Scholarship from Nanjing Government (10,000 RMB/Year)"), null);
-  assert.equal(cleanDeadlineText("Deadline: anytime Students apply now and can enroll in the spring class"), null);
-  assert.equal(cleanDeadlineText(""), null);
-  assert.equal(cleanDeadlineText(null), null);
-  assert.equal(cleanDeadlineText(`${"Deadline: May 1 ".repeat(30)}`).length, 200);
 });
 
 test("China 2026-11 lib: Excel drag-fill runs (a number growing by 1 on three or more rows) are detected and nothing else", () => {
@@ -67,26 +44,8 @@ test("China 2026-11 lib: only a plain age limit is taken from the requirements; 
   assert.equal(parseDurationYears("Architecture"), null);
 });
 
-test("China 2026-11 lib: an intake is a month label with unknown status and no dates, the deadline stays in the note", () => {
-  const url = "https://www.example.edu.cn/admissions";
-  const single = buildIntakes({ intakeRaw: "Sep, 2026 intake", deadlineRaw: "Deadline: July 15", sourceUrl: url });
-  assert.equal(single.length, 1);
-  assert.deepEqual({ ...single[0], note: undefined }, {
-    label: "Сентябрь (по таблице EVO)", startDate: null, startMonth: null, applicationDeadline: null, deadlineTime: null,
-    timezone: null, status: "unknown", note: undefined, sourceUrl: url, verifiedOn: WORKSHEET_DATE,
-  });
-  assert.match(single[0].note, /Срок по таблице: Deadline: July 15\./u);
-  assert.match(single[0].note, /подтверждает менеджер у университета/u);
-  const dual = buildIntakes({ intakeRaw: "Mar/Sep", deadlineRaw: "", sourceUrl: url });
-  assert.deepEqual(dual.map((intake) => intake.label), ["Март (по таблице EVO)", "Сентябрь (по таблице EVO)"]);
-  assert.ok(dual.every((intake) => intake.status === "unknown" && intake.startMonth === null && !/Срок по таблице/u.test(intake.note)));
-  const rolling = buildIntakes({ intakeRaw: "anytime", deadlineRaw: "", sourceUrl: url });
-  assert.equal(rolling[0].label, "В течение года (по таблице EVO)");
-  assert.deepEqual(buildIntakes({ intakeRaw: "", deadlineRaw: "", sourceUrl: url }), []);
-  assert.equal(ACADEMIC_YEAR, "2026/27");
-});
-
 test("China 2026-11 lib: the programme summary states table facts and promises nothing", () => {
+  assert.equal(ACADEMIC_YEAR, "2026/27");
   const text = buildSummary({ languageRu: "Китайский", ageRu: "18-25 лет", scholarship: true });
   assert.match(text, /Язык обучения: китайский\./u);
   assert.match(text, /Возраст по таблице EVO: 18-25 лет\./u);
@@ -223,22 +182,6 @@ test("China 2026-11 lib: a language class separates English from Chinese program
   assert.equal(languageClass("Китайский"), "zh");
   assert.equal(languageClass("Китайский или английский — по потоку"), "both");
   assert.equal(languageClass(null), null);
-});
-
-test("China 2026-11 lib: a deadline with an impossible date or a reversed range is not shown", () => {
-  assert.equal(cleanDeadlineText("Deadline:June 31"), null);
-  assert.equal(cleanDeadlineText("Deadline: Feb 30"), null);
-  assert.equal(cleanDeadlineText("Application time: November 2026 to Feb 15,2026"), null);
-  assert.equal(cleanDeadlineText("Application time: November 1 to Feb 15"), "Application time: November 1 to Feb 15", "a range that wraps over the new year has no years and stays");
-  assert.equal(cleanDeadlineText("Deadline: Aug 1, 2026 Scholarship deadline: July 1.2026"), "Deadline: Aug 1, 2026 Scholarship deadline: July 1.2026");
-  assert.equal(cleanDeadlineText("March 1 - June 30, 2026 (Fall entry) October 1 - December 31, 2026 (Spring entry)"), "March 1 - June 30, 2026 (Fall entry) October 1 - December 31, 2026 (Spring entry)");
-});
-
-test("China 2026-11 lib: the rows of one repeated programme are united (March on one row, September on another)", () => {
-  const url = "https://www.example.edu.cn/admissions";
-  const united = buildIntakes({ intakeRaw: ["Mar", "Sep", "Sep"], deadlineRaw: ["Deadline: May 1", "Deadline: May 1", "Deadline: June 30"], sourceUrl: url });
-  assert.deepEqual(united.map((intake) => intake.label), ["Март (по таблице EVO)", "Сентябрь (по таблице EVO)"]);
-  assert.match(united[0].note, /Срок по таблице: Deadline: May 1; Deadline: June 30\./u);
 });
 
 test("China 2026-11 lib: status labels (211, 985, Double First-Class) are cut out of an overview, other numbers stay", () => {

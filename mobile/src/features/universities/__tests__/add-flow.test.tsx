@@ -29,8 +29,8 @@ beforeEach(async () => {
 });
 
 const programs = [
-  program({ id: "cs-b", title: "Bachelor of Computer Science", intakes: [{ label: "Сентябрь 2027", startMonth: "2027-09", n: 11 }] }),
-  program({ id: "ai-m", title: "Master of Artificial Intelligence", level: "master", intakes: [{ label: "Октябрь 2027", startMonth: "2027-10", deadline: null, status: "closed", n: 12 }] }),
+  program({ id: "cs-b", title: "Bachelor of Computer Science" }),
+  program({ id: "ai-m", title: "Master of Artificial Intelligence", level: "master" }),
 ];
 const item = preparationItem({ n: 9, programs, programId: "cs-b" });
 

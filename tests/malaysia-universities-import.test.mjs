@@ -49,11 +49,10 @@ test("Malaysia 2026-11: every campus keeps its real city (INTI has no Kuala Lump
   }
 });
 
-test("Malaysia 2026-11: the earlier reviewed programmes keep their ids, levels and intake records", () => {
+test("Malaysia 2026-11: the earlier reviewed programmes keep their ids and levels, and carry no intakes", () => {
   const apu = byKey("apu").programs;
   assert.deepEqual(apu.slice(0, 3).map((program) => program.id), ["computer-science", "foundation-computing", "artificial-intelligence-msc"]);
-  assert.equal(apu[1].intakes.find((intake) => intake.status === "needs_reconfirmation").startMonth, "2026-11");
-  assert.equal(apu[1].intakes.find((intake) => intake.status === "announced").startDate, "2026-09-24");
+  assert.ok(apu.every((program) => program.intakes.length === 0));
   const utm = byKey("utm").programs;
   assert.deepEqual(utm.slice(0, 3).map((program) => program.id), ["software-engineering", "computer-networks-security", "graphics-multimedia"]);
 });

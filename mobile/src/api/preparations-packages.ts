@@ -21,7 +21,7 @@ import {
   parseApplicationDocumentTarget,
   type ApplicationDocumentCursor,
 } from "@web/lib/portal/application-documents";
-import { universityIntakeId } from "@web/lib/platform-university-catalog";
+import { canonicalUuid } from "@web/lib/platform-university-catalog";
 
 import { callRpc, failureForParser } from "@/api/preparations-rpc";
 import { DOCUMENT_PAGE_SIZE } from "@/api/preparations-documents";
@@ -65,7 +65,7 @@ function target(input: Readonly<{ studentCaseId: string; applicationId: string }
 /** Комплект подробно (`application_package_detail_v1`). Бросает при сбое чтения или чужой форме. */
 export async function readPackageDetail(transport: RpcTransport, input: Readonly<{ studentCaseId: string; applicationId: string }>, packageId: string): Promise<ApplicationPackageDetail> {
   const scope = target(input);
-  if (!universityIntakeId(packageId)) throw new PortalDecodeError();
+  if (!canonicalUuid(packageId)) throw new PortalDecodeError();
   const data = await rpcRead(transport, "application_package_detail_v1", { p_student_case_id: scope.studentCaseId, p_application_id: scope.applicationId, p_package_id: packageId });
   const detail = parseApplicationPackageDetail(data, scope, packageId);
   if (!detail) throw new PortalDecodeError();
@@ -85,7 +85,7 @@ export async function readPackageHistory(transport: RpcTransport, input: Readonl
 /** Страница истории решений по комплекту (`application_package_review_history_v1`). */
 export async function readPackageReviewHistory(transport: RpcTransport, input: Readonly<{ studentCaseId: string; applicationId: string }>, packageId: string, cursor: ApplicationDocumentCursor | null = null): Promise<ApplicationPackageReviewHistory> {
   const scope = target(input);
-  if (!universityIntakeId(packageId) || (cursor !== null && !parseApplicationDocumentCursor(cursor))) throw new PortalDecodeError();
+  if (!canonicalUuid(packageId) || (cursor !== null && !parseApplicationDocumentCursor(cursor))) throw new PortalDecodeError();
   const data = await rpcRead(transport, "application_package_review_history_v1", {
     p_student_case_id: scope.studentCaseId,
     p_application_id: scope.applicationId,

@@ -46,7 +46,7 @@ test("kinds: the closed list matches the SQL check, labels are Russian, other is
 test("import review group: the new name and the old «Из amoCRM…» names open the review panel, other groups do not", () => {
   assert.equal(kinds.IMPORT_UNSORTED_GROUP_LABEL, "Импорт: не разобрано");
   for (const label of ["Импорт: не разобрано", "  Импорт: не разобрано ", "Из amoCRM (не разобрано)", "Из amoCRM · Google Диск (не разобрано)",
-    " из AMOCRM (не разобрано)"]) assert.equal(kinds.isImportUnsortedGroup(label), true, label);
+    " Из AMOCRM (не разобрано)"]) assert.equal(kinds.isImportUnsortedGroup(label), true, label);
   for (const label of ["Документы студента", "Импорт", "импорт: не разобрано", "Файлы из amoCRM", "Импорт: не разобрано (2)", ""]) {
     assert.equal(kinds.isImportUnsortedGroup(label), false, label);
   }

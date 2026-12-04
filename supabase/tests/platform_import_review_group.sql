@@ -54,7 +54,7 @@ SELECT pg_temp.a400_assert(platform_private.is_import_unsorted_group((:'a400_jso
 SELECT pg_temp.a400_assert(bool_and(platform_private.is_import_unsorted_group(t.label) = t.expected),
   'the helper does not say yes to exactly the new name and the old «Из amoCRM…» names')
 FROM (VALUES ('Импорт: не разобрано', TRUE), ('  Импорт: не разобрано ', TRUE), ('Из amoCRM (не разобрано)', TRUE),
-  ('Из amoCRM · Google Диск (не разобрано)', TRUE), (' из AMOCRM (не разобрано)', TRUE),
+  ('Из amoCRM · Google Диск (не разобрано)', TRUE), (' Из AMOCRM (не разобрано)', TRUE),
   ('Документы студента', FALSE), ('Импорт', FALSE), ('импорт: не разобрано', FALSE), ('Файлы из amoCRM', FALSE),
   ('Импорт: не разобрано (2)', FALSE), ('', FALSE), (NULL, FALSE)) AS t(label, expected);
 

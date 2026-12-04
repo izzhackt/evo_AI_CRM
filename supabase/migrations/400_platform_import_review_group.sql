@@ -39,8 +39,9 @@ RETURNS TEXT LANGUAGE SQL IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
   SELECT 'Импорт: не разобрано'::TEXT
 $$;
 
+-- STABLE, а не IMMUTABLE: сравнение без учёта регистра (~*) зависит от локали базы.
 CREATE FUNCTION platform_private.is_import_unsorted_group(p_label TEXT)
-RETURNS BOOLEAN LANGUAGE SQL IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
+RETURNS BOOLEAN LANGUAGE SQL STABLE PARALLEL SAFE SET search_path = '' AS $$
   SELECT p_label IS NOT NULL
     AND (pg_catalog.btrim(p_label) = platform_private.import_unsorted_group_label()
       OR p_label ~* '^[[:space:]]*Из amoCRM')

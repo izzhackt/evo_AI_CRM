@@ -813,7 +813,7 @@ export type AiAgentRunPoll = Readonly<{
 export type AiAgentRunErrorCode =
   | "api_key_missing" | "agent_disabled" | "agent_not_synced" | "forbidden" | "preview_read_only"
   | "invalid_input" | "run_in_progress" | "duplicate" | "anthropic_error" | "rate_limited" | "unavailable"
-  | "session_unlinked" | "create_unconfirmed";
+  | "session_unlinked" | "create_unconfirmed" | "not_run_owner";
 
 export type AiAgentStartRunResult =
   | Readonly<{ ok: true; runId: string }>

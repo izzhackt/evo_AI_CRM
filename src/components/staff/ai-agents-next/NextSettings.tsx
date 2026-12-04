@@ -15,7 +15,7 @@ import { ActionMessage } from "@/components/staff/ai-agents/Notices";
 import { useAgentsAction } from "@/components/staff/ai-agents/useAgentsAction";
 import { useDirtyGuard } from "@/components/staff/ai-agents/useDirtyGuard";
 import { STATIC_BAR, STICKY_BAR } from "./buttons";
-import { initialSettings, settingsPatch, settingsProblems, type SettingsValues } from "./next-settings-model";
+import { openSettings, settingsOnRead, settingsPatch, settingsProblems, type SettingsValues } from "./next-settings-model";
 import { NextModelCard } from "./NextModelCard";
 import { NextRunNow } from "./NextRunNow";
 import { NextScheduleCard } from "./NextScheduleCard";
@@ -28,18 +28,19 @@ type WhatsappCap = Readonly<{ capCents: number; spentTodayCents: number; reserve
  * Claude) и одна панель «Сохранить настройки» — уходит один патч, только изменённые поля, то же `ai_agents_update_v1`.
  * ID агента в Claude правится в панели «Технические данные» карточки синхронизации (одна кнопка, без пустой карточки);
  * правка уходит тем же патчем. Не администратор видит те же значения карточкой «Параметры агента». Форма возвращается к
- * значениям сервера только когда версия настроек сменилась (запись прошла), а не при каждой перерисовке страницы.
+ * значениям сервера, когда версия настроек сменилась (запись прошла); значения, сменившиеся без новой версии (синхронизация
+ * пишет ID агента), занимают поля, которых человек не правил (`settingsOnRead`).
  */
 export function NextSettings({
   detail, defaultSchedulePrompt, canEdit, canRunNow, runNowNote, whatsappCap = null, sync,
 }: Readonly<{ detail: AiAgentDetail; defaultSchedulePrompt: string | null; canEdit: boolean; canRunNow: boolean; runNowNote: string | null; whatsappCap?: WhatsappCap | null; /** Карточка синхронизации: стоит перед панелью «Сохранить настройки». */ sync: Omit<NextSyncCardProps, "idField"> }>) {
-  const base = initialSettings(detail);
-  const [form, setForm] = useState(base);
-  const [seenVersion, setSeenVersion] = useState(detail.configVersion);
-  if (seenVersion !== detail.configVersion) { setSeenVersion(detail.configVersion); setForm(initialSettings(detail)); }
+  const [state, setState] = useState(() => openSettings(detail));
+  const current = settingsOnRead(state, detail);
+  if (current !== state) setState(current);
+  const { form, base } = current;
   const save = useAgentsAction(updateAiAgentAction);
   const run = useAgentsAction(startAiAgentRunAction);
-  const set = <K extends keyof SettingsValues>(name: K, value: SettingsValues[K]) => setForm((previous) => ({ ...previous, [name]: value }));
+  const set = <K extends keyof SettingsValues>(name: K, value: SettingsValues[K]) => setState((previous) => ({ ...previous, form: { ...previous.form, [name]: value } }));
 
   const problems = settingsProblems(form);
   const patch = settingsPatch(form, base, detail, problems);
@@ -98,7 +99,7 @@ export function NextSettings({
       {/* Без правок и без ответа на запись панели нет: запертая «Сохранить» внизу пустой формы — лишняя кнопка, как в «Правилах». */}
       {dirty || save.state.status !== "idle" ? <div className={dirty ? STICKY_BAR : STATIC_BAR}>
         <Button type="submit" disabled={!dirty || problems.length > 0 || save.pending} data-testid="v3-aia-settings-save">{save.pending ? "Сохраняю…" : "Сохранить настройки"}</Button>
-        {dirty ? <Button type="button" variant="outline" disabled={save.pending} onClick={() => setForm(base)}>Отменить правки</Button> : null}
+        {dirty ? <Button type="button" variant="outline" disabled={save.pending} onClick={() => setState((previous) => ({ ...previous, form: previous.base }))}>Отменить правки</Button> : null}
         <ActionMessage state={save.state} testId="v3-aia-settings-message" />
       </div> : null}
     </form>

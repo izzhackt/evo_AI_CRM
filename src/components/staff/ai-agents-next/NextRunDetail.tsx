@@ -9,7 +9,7 @@ import {
   type AiAgentKey,
   type AiAgentRunGetResult,
 } from "@/lib/ai-agents/contract";
-import { aiAgentHref, draftStatusWords, draftTargetHref, durationWords, formatDateTimeRu, formatUsdCents, pluralRu, runIsSystemEvent, runOriginLabel, runStatusTone, runTextForPeople } from "@/lib/v3/ai-agents-view";
+import { aiAgentHref, draftStatusWords, draftTargetHref, durationWords, formatDateTimeRu, formatUsdCents, pluralRu, runIsOwnCommand, runIsSystemEvent, runOriginLabel, runStatusTone, runTextForPeople } from "@/lib/v3/ai-agents-view";
 
 import { Markdown } from "@/components/staff/ai-agents/Markdown";
 import { RunActions } from "@/components/staff/ai-agents/RunActions";
@@ -22,10 +22,10 @@ import { RunProblem, runSheetTitle } from "./NextRunSheet";
  * и переписка по кнопке. Модель и токены — в панели «Технические данные». Данные и действия те же, что у `RunDetail`.
  */
 export function NextRunDetail({
-  agentKey, agentTitle, data, now, viewerName, canAct = false, canStopAny = false, canRun = false,
-}: Readonly<{ agentKey: AiAgentKey; agentTitle: string; data: AiAgentRunGetResult; now: string; viewerName?: string; canAct?: boolean; canStopAny?: boolean; canRun?: boolean }>) {
+  agentKey, agentTitle, data, now, viewerMembershipId, canAct = false, canStopAny = false, canRun = false,
+}: Readonly<{ agentKey: AiAgentKey; agentTitle: string; data: AiAgentRunGetResult; now: string; viewerMembershipId?: string | null; canAct?: boolean; canStopAny?: boolean; canRun?: boolean }>) {
   const { run, actions, drafts } = data;
-  const origin = runOriginLabel(run, viewerName);
+  const origin = runOriginLabel(run, viewerMembershipId);
   const failed = actions.filter((action) => action.resultStatus !== "ok").length;
   const ordered = [...actions].sort((a, b) => Number(b.resultStatus !== "ok") - Number(a.resultStatus !== "ok"));
   return (
@@ -69,7 +69,7 @@ export function NextRunDetail({
               <Markdown source={runTextForPeople(run.summary)} />
             </section>
           ) : null}
-          <RunActions agentKey={agentKey} run={run} ownCommand={run.triggerKind === "command" && origin === "Вы"} canAct={canAct} canStopAny={canStopAny} canRun={canRun} />
+          <RunActions agentKey={agentKey} run={run} ownCommand={runIsOwnCommand(run, viewerMembershipId)} canAct={canAct} canStopAny={canStopAny} canRun={canRun} />
           <DetailSheet title="Технические данные" trigger={<Button variant="outline" className="justify-self-start">Технические данные</Button>}>
             <KeyFacts columns={1} facts={[
               { label: "Модель", value: `${run.model ?? "—"}${run.agentVersion !== null ? ` · версия ${run.agentVersion}` : ""}` },

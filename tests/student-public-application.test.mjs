@@ -147,7 +147,8 @@ function harness(options = {}) {
     },
   });
   const confirmationRuntime = compile("src/lib/server/student-signup-confirmation-runtime.ts", {
-    "node:crypto": { randomUUID }, "@supabase/supabase-js": { createClient },
+    "node:crypto": { randomUUID },
+    "../supabase/stateless-client.ts": compile("src/lib/supabase/stateless-client.ts", { "@supabase/supabase-js": { createClient } }),
     "../supabase/platform-authority.ts": { readVerifiedPlatformAuthority: async () => { throw new Error("New Auth flow is outside this retained harness"); } },
     "../supabase/student-portal-authority.ts": portalAuthority,
     "./platform-supabase-service-client.ts": backendClient,

@@ -366,13 +366,17 @@ export function aiAgentIsRunnable(sync: AiAgentSyncInfo): boolean {
   return sync.claudeAgentId !== null && sync.agentVersion !== null && sync.environmentId !== null && sync.vaultId !== null;
 }
 
-/** Строка о незавершённой или неудавшейся синхронизации у включённого агента; null — нечего сказать. */
+/**
+ * Строка о незавершённой или неудавшейся синхронизации у включённого агента; null — нечего сказать. Причина — только
+ * словами `aiAgentSyncErrorReason`: технический текст Claude (`authentication_error … invalid x-api-key`) остаётся в БД.
+ */
 export function aiAgentSyncProblemText(sync: AiAgentSyncInfo): string | null {
   if (sync.status !== "error" && sync.status !== "pending") return null;
   const runnable = aiAgentIsRunnable(sync);
   const version = sync.agentVersion !== null ? ` (версия ${sync.agentVersion})` : "";
   if (sync.status === "error") {
-    const head = `Синхронизация с Claude не удалась${sync.error ? `: ${sync.error}` : ""}.`;
+    const reason = aiAgentSyncErrorReason(sync.error);
+    const head = `Синхронизация с Claude не удалась${reason ? `: ${reason}` : ""}.`;
     return runnable
       ? `${head} Агент продолжает работать по прежней настройке${version}. Повторите синхронизацию.`
       : `${head} Агент не запустится, пока синхронизация не пройдёт.`;
@@ -807,11 +811,10 @@ export const toConversationRow = (run: AiAgentConversationRow): AiAgentConversat
   costCents: run.costCents, actionsCount: run.actionsCount, sendAuthority: run.sendAuthority,
 });
 
-/** Свои поручения сотрудника этому агенту: тот же признак, что у восстановления («command» и его имя), новые выше. */
-export function ownCommandRuns(runs: readonly AiAgentRunRow[], displayName: string, limit = AI_AGENT_CONVERSATIONS_MAX): readonly AiAgentConversationRow[] {
-  if (!displayName.trim()) return [];
+/** Свои поручения сотрудника этому агенту: тот же признак, что у «Вы» (`runIsOwnCommand`, по членству), новые выше. */
+export function ownCommandRuns(runs: readonly AiAgentRunRow[], viewerMembershipId: string | null, limit = AI_AGENT_CONVERSATIONS_MAX): readonly AiAgentConversationRow[] {
   return runs
-    .filter((run) => run.triggerKind === "command" && run.startedByName === displayName)
+    .filter((run) => runIsOwnCommand(run, viewerMembershipId))
     .sort(byStartedDesc)
     .slice(0, limit)
     .map(toConversationRow);
@@ -1027,11 +1030,19 @@ export function plainPreview(markdown: string | null | undefined, max = 200): st
 /** Роль агента без состояния: в сиде есть хвост «: инструкции пока нет, агент выключен» — состояние показывают чипы, а не описание. */
 export const aiAgentRoleLine = (roleLine: string): string => roleLine.replace(/:\s*инструкции пока нет, агент выключен\.?$/iu, "");
 
+/**
+ * Поручение дал этот сотрудник: сравнивается членство (`startedByMembershipId`), а не имя — у двух сотрудников имя может
+ * совпасть. Нет id с одной из сторон — не своё.
+ */
+export function runIsOwnCommand(run: Pick<AiAgentRunRow, "triggerKind" | "startedByMembershipId">, viewerMembershipId?: string | null): boolean {
+  return run.triggerKind === "command" && !!viewerMembershipId && run.startedByMembershipId === viewerMembershipId;
+}
+
 /** Кто запустил: своё поручение — «Вы», чужое — имя, остальное — повод запуска («По расписанию», «Новая заявка с сайта»). */
-export function runOriginLabel(run: Pick<AiAgentRunRow, "triggerKind" | "startedByName">, viewerName?: string | null): string {
+export function runOriginLabel(run: Pick<AiAgentRunRow, "triggerKind" | "startedByName" | "startedByMembershipId">, viewerMembershipId?: string | null): string {
   if (run.triggerKind !== "command") return AI_AGENT_TRIGGER_LABELS[run.triggerKind];
-  if (!run.startedByName) return "Сотрудник";
-  return viewerName && run.startedByName === viewerName ? "Вы" : run.startedByName;
+  if (runIsOwnCommand(run, viewerMembershipId)) return "Вы";
+  return run.startedByName || "Сотрудник";
 }
 
 /**
@@ -1162,7 +1173,7 @@ export const AI_AGENTS_ERROR_COPY: Readonly<Record<string, string>> = {
   preview_read_only: "В просмотре роли действия отключены.",
   api_key_missing: "Ключ Claude API не задан в CRM — его добавляет администратор.",
   agent_disabled: "Агент выключен — включите его в настройках.",
-  agent_not_synced: "Агент ещё не синхронизирован с Claude — администратор нажимает «Синхронизировать с Claude» в настройках.",
+  agent_not_synced: "Агент ещё не синхронизирован с Claude. CRM делает это сама; если не вышло, администратор повторит в «Настройках».",
   run_in_progress: "Агент уже работает над поручением — дождитесь конца.",
   invalid_input: "Проверьте данные и повторите.",
   invalid_patch: "Проверьте значения настроек и повторите.",
@@ -1439,6 +1450,8 @@ function parseRunRow(raw: unknown, path: string): AiAgentRunRow {
     costCents: num(row.costCents ?? 0, `${path}.costCents`),
     sendAuthority: bool(row.sendAuthority ?? false, `${path}.sendAuthority`),
     startedByName: strN(row.startedByName, `${path}.startedByName`),
+    // Ключ миграции 391; база до неё ключа не отдаёт — null, и «Вы» не показывается.
+    startedByMembershipId: strN(row.startedByMembershipId ?? null, `${path}.startedByMembershipId`),
     actionsCount: num(row.actionsCount ?? 0, `${path}.actionsCount`),
     draftsCount: num(row.draftsCount ?? 0, `${path}.draftsCount`),
   };

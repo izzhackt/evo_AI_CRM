@@ -4,7 +4,7 @@ import { KeyFacts, StatusBadge } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { AI_AGENT_RUN_STATUS_LABELS, AI_AGENT_TRIGGER_LABELS, type AiAgentKey, type AiAgentRunRow } from "@/lib/ai-agents/contract";
 import { AI_AGENT_DAILY_BUDGET_REACHED_CODE } from "@/lib/ai-agents/daily-cap";
-import { aiAgentHref, durationWords, formatUsdCents, runErrorWords, runIsSystemEvent, runOriginLabel, runStatusTone, runTextForPeople } from "@/lib/v3/ai-agents-view";
+import { aiAgentHref, durationWords, formatUsdCents, runErrorWords, runIsOwnCommand, runIsSystemEvent, runStatusTone, runTextForPeople } from "@/lib/v3/ai-agents-view";
 
 import { Markdown } from "@/components/staff/ai-agents/Markdown";
 import { RunActions } from "@/components/staff/ai-agents/RunActions";
@@ -26,12 +26,12 @@ export function RunProblem({ run }: Readonly<{ run: Pick<AiAgentRunRow, "status"
 export function NextRunSheetBody({
   agentKey,
   run,
-  viewerName,
+  viewerMembershipId,
   canAct,
   canStopAny,
   canRun,
-}: Readonly<{ agentKey: AiAgentKey; run: AiAgentRunRow; viewerName?: string; canAct: boolean; canStopAny: boolean; canRun: boolean }>) {
-  const ownCommand = run.triggerKind === "command" && runOriginLabel(run, viewerName) === "Вы";
+}: Readonly<{ agentKey: AiAgentKey; run: AiAgentRunRow; viewerMembershipId?: string | null; canAct: boolean; canStopAny: boolean; canRun: boolean }>) {
+  const ownCommand = runIsOwnCommand(run, viewerMembershipId);
   return (
     <div className="grid gap-4" data-testid="v3-aia-run-sheet">
       <div className="flex flex-wrap items-center gap-2">

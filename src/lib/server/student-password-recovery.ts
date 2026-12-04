@@ -2,7 +2,6 @@ import "server-only";
 
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import {
-  createClient,
   type JwtPayload,
   type Session,
   type SupabaseClient,
@@ -15,6 +14,7 @@ import { hasTemporaryPassword, TEMPORARY_PASSWORD_FLAG } from "../student-accoun
 import { getSupabasePublicConfig } from "../supabase/config.ts";
 import { readVerifiedPlatformAuthority } from "../supabase/platform-authority.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
+import { createStatelessSupabaseClient } from "../supabase/stateless-client.ts";
 import {
   hasStaffRecoveryMarker,
   STUDENT_PASSWORD_RESET_PATH,
@@ -98,17 +98,9 @@ export function logStudentRecoveryFailure(stage: string, error?: unknown): void 
 
 /** No cookie adapter, verifier storage or persisted session. */
 function isolatedClient(): SupabaseClient {
-  const config = getSupabasePublicConfig();
-  return createClient(config.url, config.publishableKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-      // Implicit: the emailed token hash then works on any device, with no
-      // PKCE verifier tied to the browser that asked for the email.
-      flowType: "implicit",
-    },
-  });
+  // Implicit: the emailed token hash then works on any device, with no
+  // PKCE verifier tied to the browser that asked for the email.
+  return createStatelessSupabaseClient(getSupabasePublicConfig(), { flowType: "implicit" });
 }
 
 /**

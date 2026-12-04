@@ -1,5 +1,6 @@
 import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
-import { APPLICATION_REQUIREMENT_KEYS, type ApplicationRequirementsTarget, type ApplicationRequirementSlotStatus, type ApplicationRequirementReviewDecision } from "./application-requirements.ts";
+import { APPLICATION_REQUIREMENT_ASSOCIATION_REASONS, APPLICATION_REQUIREMENT_KEYS, type ApplicationRequirementsTarget, type ApplicationRequirementSlotStatus, type ApplicationRequirementReviewDecision } from "./application-requirements.ts";
+import { DOCUMENT_REVIEW_DECISIONS as REVIEWS, DOCUMENT_SLOT_STATUSES as SLOT_STATUSES } from "./portal-decoders.ts";
 import { scalarText as v2ScalarText, requirementKey, decimalVersion, calendarDate, timestamp, deadline, parseApplicationRequirementsV2, type ApplicationRequirementDeadline, type ApplicationRequirementsV2 } from "./application-requirements-v2.ts";
 
 export type RequirementsEditorOwner = Readonly<{ organizationId: string; membershipId: string }>;
@@ -43,8 +44,6 @@ export type ApplicationRequirementsEditorReceipt = ApplicationRequirementsTarget
 export type ApplicationRequirementsEditorFailure = "invalid" | "forbidden" | "request_conflict" | "stale_context" | "case_ineligible" | "application_ineligible" | "legacy_configuration_conflict" | "editor_limit" | "unavailable";
 export type ApplicationRequirementsEditorResult = Readonly<{ ok: true; receipt: ApplicationRequirementsEditorReceipt }> | Readonly<{ ok: false; reason: ApplicationRequirementsEditorFailure; resolution: "retain" | "not_written" }>;
 
-const SLOT_STATUSES = ["required", "submitted", "approved", "correction_required", "rejected"] as const;
-const REVIEWS = ["approved", "correction_required", "rejected"] as const;
 const FILE_REASONS = ["file_missing", "upload_not_finalized", "integrity_pending", "integrity_failed", "malware_pending", "malware_infected", "malware_error"] as const;
 // PostgreSQL JSONB cannot represent U+0000. Keep the existing v2 read validator unchanged.
 function scalarText(value: unknown, maximum = Infinity): value is string { return v2ScalarText(value, maximum) && !value.includes("\u0000"); }
@@ -188,7 +187,7 @@ export function parseApplicationRequirementsEditorContext(value: unknown, studen
   }
   for (const item of requirements.items) {
     // Masked mappings remain masked; never reconstruct their file/review through candidates.
-    if (item.unavailableReasons.some(reason => ["slot_missing", "slot_removed", "application_link_missing", "slot_metadata_changed"].includes(reason))) continue;
+    if (item.unavailableReasons.some(reason => (APPLICATION_REQUIREMENT_ASSOCIATION_REASONS as readonly string[]).includes(reason))) continue;
     const c = candidateById.get(item.documentSlotId);
     if (!c || !c.links.some(l => l.targetKind === "university_application" && l.targetId === applicationId)
       || item.slotStatus !== c.slotStatus || item.currentVersionId !== c.currentVersionId || item.currentVersionNo !== c.currentVersionNo || item.reviewDecision !== c.reviewDecision

@@ -24,6 +24,7 @@ import undecided from "../../content/timelines/undecided.json" with { type: "jso
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
 import { strictOneOf, strictRecord, type StrictContentCtx } from "../strict-content.ts";
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "../platform-admissions-pipeline-contract.ts";
+import { bishkekDay, PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
 
 /** Значение выбора «Пока не решил» в RPC выбора страны (284) и здесь. */
 export const TIMELINE_UNDECIDED = "UNDECIDED";
@@ -581,8 +582,9 @@ export type SelectCountryTimelineOptions = Readonly<{
   videos?: Readonly<Record<string, string>>;
 }>;
 
-/** Сегодняшняя дата студента (Бишкек) в виде YYYY-MM-DD. */
-export function todayForTimeline(now: Date = new Date(), timeZone = "Asia/Bishkek"): string {
+/** Сегодняшняя дата студента (Бишкек) в виде YYYY-MM-DD; пояс организации — общий `bishkekDay`, другой пояс — форматтер. */
+export function todayForTimeline(now: Date = new Date(), timeZone = PLATFORM_ORGANIZATION_TIMEZONE): string {
+  if (timeZone === PLATFORM_ORGANIZATION_TIMEZONE) return bishkekDay(now);
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 

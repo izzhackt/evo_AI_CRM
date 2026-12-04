@@ -11,16 +11,18 @@
  */
 import { admissionsPipelineDirectionOfCountry, entryStage, isStageOnBoard } from "./admissions-pipeline-steps.ts";
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "./platform-admissions-pipeline-contract.ts";
+import { bishkekDay } from "./platform-organization-time.ts";
 import {
   PLATFORM_APPLICATION_COUNTRIES,
   PLATFORM_APPLICATION_DEGREES,
   type PlatformApplicationCountry,
 } from "./platform-application-contract.ts";
 import { degree as degreeLabel } from "./v3/wording.ts";
+import { MONEY_CURRENCIES, type MoneyCurrency } from "./money-currencies.ts";
 
 /** Валюты договора и оплат: домен «Условий продажи» (181/184). */
-export const ADMISSIONS_DIRECT_CURRENCIES = ["USD", "EUR", "KGS"] as const;
-export type AdmissionsDirectCurrency = (typeof ADMISSIONS_DIRECT_CURRENCIES)[number];
+export const ADMISSIONS_DIRECT_CURRENCIES = MONEY_CURRENCIES;
+export type AdmissionsDirectCurrency = MoneyCurrency;
 
 /** Китай: стоимость по умолчанию 1 500 USD (решение владельца 16.10.2026). Подстановка, не правило сервера. */
 export const CHINA_DEFAULT_COST = Object.freeze({ amount: "1500", currency: "USD" as AdmissionsDirectCurrency });
@@ -263,9 +265,9 @@ function isCalendarDate(value: string): boolean {
   return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-/** Сегодня в Бишкеке (UTC+6), как `today` в 281. */
+/** Сегодня в Бишкеке (UTC+6), как `today` в 281; расчёт — общий `bishkekDay`. */
 export function bishkekToday(now: Date = new Date()): string {
-  return new Date(now.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return bishkekDay(now);
 }
 
 function isCurrency(value: string): value is AdmissionsDirectCurrency {

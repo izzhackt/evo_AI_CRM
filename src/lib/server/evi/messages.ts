@@ -2,11 +2,12 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
+import { ANTHROPIC_API_BASE_URL, anthropicHeaders, sendAnthropicRequest } from "../../integrations/anthropic.ts";
 import { EVI_MODEL } from "./prompt.ts";
 
 /*
- * Один вызов Claude Messages API (POST /v1/messages) для Эви — на `fetch`, как клиент ИИ-агентов
- * (src/lib/server/ai-agents/anthropic.ts). Ключ — отдельный `EVO_EVI_ANTHROPIC_API_KEY` (решение владельца 16.11.2026:
+ * Один вызов Claude Messages API (POST /v1/messages) для Эви — через общий адаптер Claude API
+ * (src/lib/integrations/anthropic.ts), как и клиент ИИ-агентов. Ключ — отдельный `EVO_EVI_ANTHROPIC_API_KEY` (решение владельца 16.11.2026:
  * свой ключ и свой лимит трат в Claude Console, чтобы ученики не тратили бюджет агентов сотрудников); на сервер его
  * кладёт владелец. Ключ, тексты ученика и ответы модели не попадают ни в ошибки, ни в журнал.
  *
@@ -19,8 +20,7 @@ export type Env = Readonly<Record<string, string | undefined>>;
 
 export const EVI_ENV = { apiKey: "EVO_EVI_ANTHROPIC_API_KEY" } as const;
 
-const API_URL = "https://api.anthropic.com/v1/messages";
-const API_VERSION = "2023-06-01";
+const API_URL = `${ANTHROPIC_API_BASE_URL}/v1/messages`;
 /** Мышление считается в `max_tokens`: на итоге модель сверяет все карточки каталога, места нужно с запасом. */
 const MAX_TOKENS = 16_000;
 /** С 7-го сообщения ученика — окно итога: сверка каталога, где важна строгость. */
@@ -126,11 +126,13 @@ export async function callEviModel(options: Readonly<{
     if (attempt > 0) await sleep(RETRY_DELAY_MS);
     let response: Response;
     try {
-      response = await doFetch(API_URL, {
+      response = await sendAnthropicRequest({
+        fetch: doFetch,
+        url: API_URL,
         method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": options.apiKey, "anthropic-version": API_VERSION },
+        headers: anthropicHeaders(options.apiKey),
         body,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        timeoutMs: TIMEOUT_MS,
         cache: "no-store",
       });
     } catch (error) {

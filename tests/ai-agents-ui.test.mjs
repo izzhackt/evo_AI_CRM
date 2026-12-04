@@ -517,7 +517,8 @@ test("страница агента: ключ Claude не задан, просм
   assert.doesNotMatch(staleSettings, /data-testid="v3-aia-needs-sync"/u);
   assert.equal((staleSettings.match(/Изменения не отправлены в Claude/gu) ?? []).length, 1, "на «Настройках» фраза — один раз");
   const failed = body(bodyProps({ detail: { ...DETAIL, sync: sync({ status: "error", error: "Среда не создана" }) } }));
-  assert.match(failed, /Синхронизация с Claude не удалась: Среда не создана/u);
+  assert.match(failed, /Синхронизация с Claude не удалась: Claude вернул ошибку\./u);
+  assert.doesNotMatch(failed, /Среда не создана/u, "технический текст из БД на экран не попадает");
   assert.match(failed, /Повторить синхронизацию/u);
   assert.match(failed, /data-testid="v3-aia-sync-error"[\s\S]*role="alert"[\s\S]*Повторить синхронизацию/u, "кнопка — в той же плашке, что и слова");
   const notSynced = body(bodyProps({ tab: "command", detail: { ...DETAIL, sync: sync({ status: "never", claudeAgentId: null, configHash: null }) } }));
@@ -537,8 +538,8 @@ test("агента можно запускать, пока у него есть 
   assert.equal(aiAgentSyncProblemText(sync()), null);
   assert.equal(aiAgentSyncProblemText(sync({ status: "never" })), null);
   assert.equal(
-    aiAgentSyncProblemText(sync({ status: "error", error: "Среда не создана" })),
-    "Синхронизация с Claude не удалась: Среда не создана. Агент продолжает работать по прежней настройке (версия 3). Повторите синхронизацию.",
+    aiAgentSyncProblemText(sync({ status: "error", error: "authentication_error [request-id req_1]: invalid x-api-key" })),
+    "Синхронизация с Claude не удалась: Claude отклонил ключ API. Агент продолжает работать по прежней настройке (версия 3). Повторите синхронизацию.",
   );
   assert.equal(
     aiAgentSyncProblemText(sync({ status: "error", error: null, claudeAgentId: null })),
@@ -550,10 +551,11 @@ test("агента можно запускать, пока у него есть 
 
 test("страница агента: после неудачной повторной синхронизации «Поручить» открыто и показывает ошибку; без настройки в Claude — заперто", async () => {
   const { body } = await views();
-  const failedButUsable = body(bodyProps({ tab: "command", detail: { ...DETAIL, sync: sync({ status: "error", error: "Claude вернул ошибку: overloaded" }) } }));
+  const failedButUsable = body(bodyProps({ tab: "command", detail: { ...DETAIL, sync: sync({ status: "error", error: "overloaded_error [request-id req_2]: Overloaded" }) } }));
   assert.match(failedButUsable, /data-testid="v3-aia-input"/u, "поле ввода есть: настройка в Claude рабочая");
   assert.doesNotMatch(failedButUsable, /Агент ещё не синхронизирован с Claude/u);
-  assert.match(failedButUsable, /Синхронизация с Claude не удалась: Claude вернул ошибку: overloaded\. Агент продолжает работать по прежней настройке \(версия 3\)/u);
+  assert.match(failedButUsable, /Синхронизация с Claude не удалась: Claude временно недоступен\. Агент продолжает работать по прежней настройке \(версия 3\)/u);
+  assert.doesNotMatch(failedButUsable, /overloaded_error|req_2/u, "тип ошибки и request-id остаются в БД");
   assert.match(failedButUsable, /Повторить синхронизацию/u);
 
   const pendingUsable = body(bodyProps({ tab: "command", detail: { ...DETAIL, sync: sync({ status: "pending" }) } }));
@@ -569,7 +571,7 @@ test("страница агента: после неудачной повтор�
   for (const tab of ["command", "overview"]) {
     const html = body(bodyProps({ tab, detail: brokenSync, digests: { status: "available", data: { digests: [] } } }));
     assert.equal(syncButtons(html), 1, `${tab}: одна кнопка синхронизации`);
-    assert.match(html, /Синхронизация с Claude не удалась: Среда не создана/u, `${tab}: слова плашки остались`);
+    assert.match(html, /Синхронизация с Claude не удалась: Claude вернул ошибку/u, `${tab}: слова плашки остались`);
   }
   const runsTab = body(bodyProps({ tab: "runs", detail: brokenSync, runs: { status: "available", data: { runs: [], hasMore: false } } }));
   assert.equal(syncButtons(runsTab), 1, "«Запуски»: кнопка осталась на плашке");
@@ -578,8 +580,9 @@ test("страница агента: после неудачной повтор�
   assert.match(failedNoAgent, /Агент не запустится, пока синхронизация не пройдёт\./u);
 
   const panel = body(bodyProps({ tab: "settings", detail: { ...DETAIL, sync: sync({ status: "error", error: "Среда не создана" }) } }));
-  assert.match(panel, /Синхронизация с Claude не удалась: Среда не создана\. Агент продолжает работать по прежней настройке \(версия 3\)/u);
-  assert.equal((panel.match(/Среда не создана/gu) ?? []).length, 1, "ошибка синхронизации — одна строка, не плашка плюс «Ошибка: …»");
+  assert.match(panel, /Синхронизация с Claude не удалась: Claude вернул ошибку\. Агент продолжает работать по прежней настройке \(версия 3\)/u);
+  assert.equal((panel.match(/Claude вернул ошибку/gu) ?? []).length, 1, "ошибка синхронизации — одна строка, не плашка плюс «Ошибка: …»");
+  assert.doesNotMatch(panel, /Среда не создана/u, "технический текст из БД на экран не попадает");
   const never = body(bodyProps({ tab: "settings", detail: { ...DETAIL, sync: sync({ status: "never", claudeAgentId: null, configHash: null }) } }));
   assert.match(never, /Агент ещё не создан в Claude\./u);
 });
@@ -757,11 +760,14 @@ test("дневной лимит WhatsApp: строка «Остановлен п
 /* ------------------------------------------- «Поручить»: восстановление запуска и первый клик */
 
 const RESUME_RUN_ID = "11111111-1111-4111-8111-111111111111";
+// Членства сотрудников: «Вы» и свои поручения решает id, а не имя (у тёзки — другой id).
+const ADMIN_MEMBERSHIP = "aaaaaaaa-0000-4000-8000-000000000001";
+const OTHER_MEMBERSHIP = "aaaaaaaa-0000-4000-8000-000000000002";
 const resumeRun = (over = {}) => ({
   id: RESUME_RUN_ID, agentKey: "director", status: "running", triggerKind: "command", startedAt: "2026-10-22T10:20:00.000Z", endedAt: null,
   durationSeconds: null, promptPreview: "Покажи студентов с просроченными документами", summary: null, errorCode: null, errorMessage: null,
   model: "claude-sonnet-5-5", agentVersion: 3, sessionId: "sesn_1", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costCents: 0,
-  sendAuthority: false, startedByName: "Админ", actionsCount: 0, draftsCount: 0, ...over,
+  sendAuthority: false, startedByName: "Админ", startedByMembershipId: ADMIN_MEMBERSHIP, actionsCount: 0, draftsCount: 0, ...over,
 });
 
 test("восстановление запуска: «работает» — только active-статусы; заготовка хроники строится из строки запуска без Claude", () => {
@@ -794,14 +800,15 @@ test("«Мои разговоры»: свои запуски, слияние с 
   const row = (id, startedAt, over = {}) => resumeRun({ id, startedAt, ...over });
   const runs = [
     row("a", "2026-10-22T08:00:00.000Z"),
-    row("b", "2026-10-22T09:00:00.000Z", { startedByName: "Другой сотрудник" }),
+    row("b", "2026-10-22T09:00:00.000Z", { startedByName: "Другой сотрудник", startedByMembershipId: OTHER_MEMBERSHIP }),
     row("c", "2026-10-22T07:00:00.000Z", { triggerKind: "schedule", startedByName: null }),
     row("d", "2026-10-22T10:00:00.000Z"),
-    row("e", "2026-10-21T10:00:00.000Z", { startedByName: null }),
+    row("e", "2026-10-21T10:00:00.000Z", { startedByName: null, startedByMembershipId: null }),
+    row("f", "2026-10-22T11:00:00.000Z", { startedByMembershipId: OTHER_MEMBERSHIP }),
   ];
-  assert.deepEqual(ownCommandRuns(runs, "Админ").map((one) => one.id), ["d", "a"], "только свои command-запуски, новые выше");
-  assert.deepEqual(ownCommandRuns(runs, "Админ", 1).map((one) => one.id), ["d"], "потолок списка");
-  assert.deepEqual(ownCommandRuns(runs, "  "), [], "без имени сотрудника своих нет, а не «все без имени»");
+  assert.deepEqual(ownCommandRuns(runs, ADMIN_MEMBERSHIP).map((one) => one.id), ["d", "a"], "только свои command-запуски, новые выше; у тёзки (f) — чужой");
+  assert.deepEqual(ownCommandRuns(runs, ADMIN_MEMBERSHIP, 1).map((one) => one.id), ["d"], "потолок списка");
+  assert.deepEqual(ownCommandRuns(runs, null), [], "без членства сотрудника своих нет, а не «все без автора»");
 
   const server = [row("d", "2026-10-22T10:00:00.000Z", { status: "running" }), row("a", "2026-10-22T08:00:00.000Z", { status: "completed" })];
   const local = { n: row("n", "2026-10-22T09:59:00.000Z", { status: "running" }), d: row("d", "2030-01-01T00:00:00.000Z") };
@@ -997,7 +1004,6 @@ test("исходники «Поручить»: ключ чата — у рабо
   assert.match(pageSource, /run: toConversationRow\(runRead\.data\.run\)/u);
   assert.match(pageSource, /run: mine \}/u);
   assert.match(pageSource, /!route\.runId && !route\.fresh/u, "?new=1 пропускает автоподхват");
-  assert.match(pageSource, /ownCommandRuns\(conversationsRead\.data\.runs, actor\.displayName/u);
   // «Поручить» — рамка на всю рабочую область (решение владельца 26.10.2026); с #1327 её рисует «Новый вид» (`NextChatShell`), страница прежних рамок не несёт.
   assert.doesNotMatch(pageSource, /<AgentChatShell|<PartShell/u);
   assert.doesNotMatch(pageSource, /fill=\{tab === "command"\}/u);
@@ -1608,10 +1614,14 @@ test("чистка: разметка Markdown в строке запуска с�
   assert.equal(aiAgentRoleLine("ОАЭ: инструкции пока нет, агент выключен"), "ОАЭ");
   assert.equal(aiAgentRoleLine("Считает продажи, воронку и поступление"), "Считает продажи, воронку и поступление");
 
-  assert.equal(runOriginLabel({ triggerKind: "command", startedByName: "Админ" }, "Админ"), "Вы");
-  assert.equal(runOriginLabel({ triggerKind: "command", startedByName: "Мария" }, "Админ"), "Мария");
-  assert.equal(runOriginLabel({ triggerKind: "command", startedByName: null }, "Админ"), "Сотрудник");
-  assert.equal(runOriginLabel({ triggerKind: "schedule", startedByName: null }, "Админ"), "По расписанию");
+  const command = (name, membership) => ({ triggerKind: "command", startedByName: name, startedByMembershipId: membership });
+  assert.equal(runOriginLabel(command("Админ", ADMIN_MEMBERSHIP), ADMIN_MEMBERSHIP), "Вы");
+  assert.equal(runOriginLabel(command("Админ", OTHER_MEMBERSHIP), ADMIN_MEMBERSHIP), "Админ", "тёзка — не «Вы»: решает членство");
+  assert.equal(runOriginLabel(command("Админ", null), ADMIN_MEMBERSHIP), "Админ", "база до 391 без id — имя, а не «Вы»");
+  assert.equal(runOriginLabel(command("Мария", OTHER_MEMBERSHIP), ADMIN_MEMBERSHIP), "Мария");
+  assert.equal(runOriginLabel(command(null, null), ADMIN_MEMBERSHIP), "Сотрудник");
+  assert.equal(runOriginLabel(command("Админ", ADMIN_MEMBERSHIP), null), "Админ", "без членства зрителя своих нет");
+  assert.equal(runOriginLabel({ triggerKind: "schedule", startedByName: null, startedByMembershipId: null }, ADMIN_MEMBERSHIP), "По расписанию");
   assert.equal(runOriginLabel({ triggerKind: "website_lead", startedByName: null }), "Новая заявка с сайта");
 
   const started = "2026-10-23T06:34:00.000Z";
@@ -1686,11 +1696,11 @@ test("запуск: ошибки действий словами, неудавш
   const run = { id: runId, agentKey: "director", status: "completed", triggerKind: "command", startedAt: NOW, endedAt: "2026-10-22T10:31:00.000Z",
     durationSeconds: 42, promptPreview: "Покажи студентов", summary: "| Источник | Что это |\n|---|---|\n| amoCRM | заявки |", errorCode: null, errorMessage: null,
     model: "claude-sonnet-5-5", agentVersion: 2, sessionId: "sesn_1", inputTokens: 20, outputTokens: 3435, cacheReadTokens: 270025, costCents: 17,
-    sendAuthority: false, startedByName: "Админ", actionsCount: 2, draftsCount: 0 };
+    sendAuthority: false, startedByName: "Админ", startedByMembershipId: ADMIN_MEMBERSHIP, actionsCount: 2, draftsCount: 0 };
   const action = (id, over) => ({ id, agentKey: "director", runId, tool: "sales_report", argsSummary: "from_month=2026-09", resultStatus: "ok", errorCode: null, durationMs: 5, at: "2026-10-22T10:31:00.000Z", ...over });
   const actions = [action("1"), action("2", { tool: "notify_staff", argsSummary: "body=<619 симв.>; dedupe_key=<29 симв.>; title=<61 симв.>", resultStatus: "error", errorCode: "not_found" })];
   const read = (over) => ({ status: "available", data: { run: { ...run, ...over }, actions, drafts: [] } });
-  const html = body(bodyProps({ tab: "runs", runId, run: read({}), viewerName: "Админ" }));
+  const html = body(bodyProps({ tab: "runs", runId, run: read({}), viewerMembershipId: ADMIN_MEMBERSHIP }));
   assert.doesNotMatch(html, /not_found|invalid_arguments|dedupe_key/u, "коды и служебные ключи на экран не выходят");
   assert.match(html, /ошибка · не найдено/u);
   assert.ok(html.indexOf("ошибка · не найдено") < html.indexOf("готово"), "неудавшееся действие — выше удавшегося");
@@ -1707,34 +1717,38 @@ test("запуск: ошибки действий словами, неудавш
   assert.match(html, /<ul class="mt-2 divide-y divide-border @2xl:hidden"/u, "на узком экране действия — список, а не таблица с прокруткой в двух направлениях");
 
   // идущий запуск — «Остановить»; неудавшееся свое короткое поручение — «Повторить»
-  assert.match(body(bodyProps({ tab: "runs", runId, run: read({ status: "running", summary: null }), viewerName: "Админ" })), /data-testid="v3-aia-run-stop"[^>]*>Остановить/u);
-  const failed = body(bodyProps({ tab: "runs", runId, run: read({ status: "failed", errorCode: "anthropic_error", summary: null }), viewerName: "Админ" }));
+  assert.match(body(bodyProps({ tab: "runs", runId, run: read({ status: "running", summary: null }), viewerMembershipId: ADMIN_MEMBERSHIP })), /data-testid="v3-aia-run-stop"[^>]*>Остановить/u);
+  const failed = body(bodyProps({ tab: "runs", runId, run: read({ status: "failed", errorCode: "anthropic_error", summary: null }), viewerMembershipId: ADMIN_MEMBERSHIP }));
   assert.match(failed, /data-testid="v3-aia-run-repeat"[^>]*>Повторить/u);
-  assert.doesNotMatch(body(bodyProps({ tab: "runs", runId, run: read({ status: "failed", errorCode: "anthropic_error", summary: null, promptPreview: "я".repeat(500) }), viewerName: "Админ" })), /v3-aia-run-repeat/u, "длинное поручение могло быть обрезано в базе: повторять его нельзя");
+  assert.doesNotMatch(body(bodyProps({ tab: "runs", runId, run: read({ status: "failed", errorCode: "anthropic_error", summary: null, promptPreview: "я".repeat(500) }), viewerMembershipId: ADMIN_MEMBERSHIP })), /v3-aia-run-repeat/u, "длинное поручение могло быть обрезано в базе: повторять его нельзя");
   // чужое поручение: ни чата, ни повтора
-  const foreign = body(bodyProps({ tab: "runs", runId, run: read({ status: "failed", errorCode: "anthropic_error", startedByName: "Мария" }), viewerName: "Админ" }));
+  const foreign = body(bodyProps({ tab: "runs", runId, run: read({ status: "failed", errorCode: "anthropic_error", startedByName: "Мария", startedByMembershipId: OTHER_MEMBERSHIP }), viewerMembershipId: ADMIN_MEMBERSHIP }));
   assert.doesNotMatch(foreign, /v3-aia-run-open-chat|v3-aia-run-repeat/u);
   assert.match(foreign, /· Мария</u);
+  // тёзка: то же имя «Админ», другое членство — поручение чужое, «Вы» нет
+  const namesake = body(bodyProps({ tab: "runs", runId, run: read({ status: "failed", errorCode: "anthropic_error", startedByMembershipId: OTHER_MEMBERSHIP }), viewerMembershipId: ADMIN_MEMBERSHIP }));
+  assert.doesNotMatch(namesake, /v3-aia-run-open-chat|v3-aia-run-repeat/u, "тёзка не получает чат и повтор чужого поручения");
+  assert.match(namesake, /· Админ</u);
 
   // «Остановить» — своё идущее поручение; чужое, плановое и по событию — только системному администратору
-  const runningOf = (over, extra = {}) => body(bodyProps({ tab: "runs", runId, run: read({ status: "running", summary: null, ...over }), viewerName: "Админ", ...extra }));
+  const runningOf = (over, extra = {}) => body(bodyProps({ tab: "runs", runId, run: read({ status: "running", summary: null, ...over }), viewerMembershipId: ADMIN_MEMBERSHIP, ...extra }));
   assert.match(runningOf({}, { canEdit: false }), /v3-aia-run-stop/u, "своё идущее поручение останавливает сам автор");
-  assert.doesNotMatch(runningOf({ startedByName: "Мария" }, { canEdit: false }), /v3-aia-run-stop/u, "чужое идущее поручение рядовой сотрудник не останавливает");
+  assert.doesNotMatch(runningOf({ startedByName: "Мария", startedByMembershipId: OTHER_MEMBERSHIP }, { canEdit: false }), /v3-aia-run-stop/u, "чужое идущее поручение рядовой сотрудник не останавливает");
   assert.doesNotMatch(runningOf({ triggerKind: "schedule", startedByName: null }, { canEdit: false }), /v3-aia-run-stop/u, "плановый запуск тоже");
   assert.match(runningOf({ triggerKind: "schedule", startedByName: null }, { canEdit: true }), /v3-aia-run-stop/u, "администратор может остановить любой идущий запуск");
-  assert.match(runningOf({ startedByName: "Мария" }, { canEdit: true }), /v3-aia-run-stop/u);
+  assert.match(runningOf({ startedByName: "Мария", startedByMembershipId: OTHER_MEMBERSHIP }, { canEdit: true }), /v3-aia-run-stop/u);
   assert.doesNotMatch(runningOf({ triggerKind: "schedule", startedByName: null }, { canEdit: true, preview: true }), /v3-aia-run-stop/u, "в просмотре роли — нет");
 
   // переписка: слово о том, где она хранится, видно без наведения; у запуска без сессии — причина, а не пустое место
   assert.match(html, /data-testid="v3-aia-transcript-note"[^>]*>Читается у Claude, в CRM не хранится\./u);
   assert.doesNotMatch(html, /title="Переписка читается/u);
   assert.doesNotMatch(html, /v3-aia-no-session/u);
-  const noSession = body(bodyProps({ tab: "runs", runId, run: read({ sessionId: null }), viewerName: "Админ" }));
+  const noSession = body(bodyProps({ tab: "runs", runId, run: read({ sessionId: null }), viewerMembershipId: ADMIN_MEMBERSHIP }));
   assert.match(noSession, /data-testid="v3-aia-no-session"[^>]*>У запуска нет сессии Claude — переписки нет\./u);
   assert.doesNotMatch(noSession, /Показать переписку/u);
 
   // список: простой текст без разметки, поручение выше итога, «Вы» вместо длинной подписи
-  const list = body(bodyProps({ tab: "runs", viewerName: "Админ", runs: { status: "available", data: { runs: [{ ...run, summary: "**Вывод.** В CRM за 7 дней — `curator-my`" }], hasMore: false } } }));
+  const list = body(bodyProps({ tab: "runs", viewerMembershipId: ADMIN_MEMBERSHIP, runs: { status: "available", data: { runs: [{ ...run, summary: "**Вывод.** В CRM за 7 дней — `curator-my`" }], hasMore: false } } }));
   assert.match(list, /Покажи студентов<\/span><span class="mt-0\.5 line-clamp-2[^"]*">Вывод\. В CRM за 7 дней — curator-my<\/span>/u);
   assert.doesNotMatch(list, /\*\*Вывод|`curator-my`|Поручение сотрудника/u);
   assert.match(list, />Вы<\/span>/u);

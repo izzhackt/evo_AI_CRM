@@ -84,14 +84,11 @@ function authErrorFields(error: unknown): Readonly<{ code: string | null; status
 
 /** Свежий клиент без хранения сессии: вход здесь не оставляет следов в процессе. */
 async function isolatedClient(): Promise<SupabaseClient> {
-  const [{ createClient }, { getSupabasePublicConfig }] = await Promise.all([
-    import("@supabase/supabase-js"),
+  const [{ createStatelessSupabaseClient }, { getSupabasePublicConfig }] = await Promise.all([
+    import("../supabase/stateless-client.ts"),
     import("../supabase/config.ts"),
   ]);
-  const config = getSupabasePublicConfig();
-  return createClient(config.url, config.publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  return createStatelessSupabaseClient(getSupabasePublicConfig());
 }
 
 async function serviceClient(): Promise<SupabaseClient> {

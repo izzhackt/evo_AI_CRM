@@ -7,6 +7,8 @@ import path from "node:path";
 import { StyleSheet, Text as RNText } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { getBoundaryStrings } from "@web/lib/portal/boundary-i18n";
+
 import NotFoundRoute from "@/app/+not-found";
 import { AppErrorBoundary } from "@/features/app/AppErrorBoundary";
 import { NotFoundScreen } from "@/features/app/NotFoundScreen";
@@ -17,6 +19,9 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import { darkTokens, lightTokens } from "@/theme/tokens.generated";
 
 jest.mock("expo-router", () => ({ router: { replace: jest.fn() } }));
+
+// Заголовок экрана сбоя несёт слово про портал и лежит в общем словаре границ веба: тест читает его оттуда и идёт за словарём.
+const ERROR_TITLE = { ru: getBoundaryStrings("ru").portalErrorTitle, ky: getBoundaryStrings("ky").portalErrorTitle };
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const inApp = (ui: React.ReactElement, lang: "ru" | "ky" = "ru") =>
@@ -38,7 +43,7 @@ describe("«Страница не найдена»", () => {
     await inApp(<NotFoundScreen />);
     expect(screen.getByText("Страница не найдена")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Такой страницы здесь нет" })).toBeTruthy();
-    expect(screen.getByText("Ссылка устарела или адрес введён неверно. Вернитесь в личный кабинет и откройте нужный раздел заново.")).toBeTruthy();
+    expect(screen.getByText("Ссылка устарела или адрес введён неверно. Вернитесь на портал и откройте нужный раздел заново.")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("not-found-home"));
     expect(router.replace).toHaveBeenCalledWith("/");
   });
@@ -59,14 +64,14 @@ describe("«Страница не найдена»", () => {
 describe("сбой экрана", () => {
   const boom = new Error("secret internal failure detail");
 
-  it("«Не удалось открыть кабинет» и «Попробовать снова» на языке по умолчанию; текст ошибки на экран не идёт", async () => {
+  it("«Не удалось открыть портал» и «Попробовать снова» на языке по умолчанию; текст ошибки на экран не идёт", async () => {
     const retry = jest.fn(async () => undefined);
     const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       // граница стоит над провайдерами приложения: свои ставит сама
       await render(<AppErrorBoundary error={boom} retry={retry} />);
       expect(screen.getByText("Данные недоступны")).toBeTruthy();
-      expect(screen.getByRole("header", { name: "Не удалось открыть кабинет" })).toBeTruthy();
+      expect(screen.getByRole("header", { name: ERROR_TITLE.ru })).toBeTruthy();
       expect(screen.getByText("Попробуйте ещё раз или откройте другой раздел через меню. Если ошибка повторится, сообщите куратору.")).toBeTruthy();
       expect(screen.queryByText(/secret internal failure detail/)).toBeNull();
       await fireEvent.press(screen.getByTestId("app-error-retry"));
@@ -81,7 +86,7 @@ describe("сбой экрана", () => {
     const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       await render(<AppErrorBoundary error={boom} retry={async () => undefined} />);
-      await waitFor(() => expect(screen.getByRole("header", { name: "Кабинет ачылган жок" })).toBeTruthy());
+      await waitFor(() => expect(screen.getByRole("header", { name: ERROR_TITLE.ky })).toBeTruthy());
       expect(screen.getByText("Кайра аракет кылуу")).toBeTruthy();
     } finally {
       spy.mockRestore();
@@ -141,12 +146,12 @@ describe("сбой экрана и чтение выбора студента", 
     await render(<AppErrorBoundary error={boom} retry={retry} />);
     expect(screen.toJSON()).toBeNull();
     expect(screen.queryByTestId("app-error")).toBeNull();
-    expect(screen.queryByText("Не удалось открыть кабинет")).toBeNull();
+    expect(screen.queryByText(ERROR_TITLE.ru)).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
 
     await act(async () => storage.release({ "evo.lang": "ky", "evo.theme": "dark" }));
-    expect(screen.getByRole("header", { name: "Кабинет ачылган жок" })).toBeTruthy();
-    expect(screen.queryByText("Не удалось открыть кабинет")).toBeNull();
+    expect(screen.getByRole("header", { name: ERROR_TITLE.ky })).toBeTruthy();
+    expect(screen.queryByText(ERROR_TITLE.ru)).toBeNull();
     expect(background()).toBe(darkTokens.bg);
   });
 
@@ -154,7 +159,7 @@ describe("сбой экрана и чтение выбора студента", 
     await render(<AppErrorBoundary error={boom} retry={retry} />);
     expect(screen.queryByTestId("app-error")).toBeNull();
     await act(async () => storage.release());
-    expect(screen.getByRole("header", { name: "Не удалось открыть кабинет" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: ERROR_TITLE.ru })).toBeTruthy();
     expect(background()).toBe(lightTokens.bg);
   });
 
@@ -162,7 +167,7 @@ describe("сбой экрана и чтение выбора студента", 
     await render(<AppErrorBoundary error={boom} retry={retry} />);
     expect(screen.queryByTestId("app-error")).toBeNull();
     await act(async () => storage.fail());
-    expect(screen.getByRole("header", { name: "Не удалось открыть кабинет" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: ERROR_TITLE.ru })).toBeTruthy();
     expect(screen.getByTestId("app-error-retry")).toBeTruthy();
   });
 
@@ -176,10 +181,10 @@ describe("сбой экрана и чтение выбора студента", 
     await act(async () => {
       jest.advanceTimersByTime(1);
     });
-    expect(screen.getByRole("header", { name: "Не удалось открыть кабинет" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: ERROR_TITLE.ru })).toBeTruthy();
 
     await act(async () => storage.release({ "evo.lang": "ky", "evo.theme": "dark" }));
-    expect(screen.getByRole("header", { name: "Кабинет ачылган жок" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: ERROR_TITLE.ky })).toBeTruthy();
     expect(background()).toBe(darkTokens.bg);
   });
 

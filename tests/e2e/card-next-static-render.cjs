@@ -184,7 +184,7 @@ function settingsStudentAccounts() {
   const { StudentAccountsNext } = src("components/staff/settings-next/StudentAccountsNext.tsx");
   const element = createElement(StudentAccountsNext, { requestId: uuid("12121212", 21), portalOrigin: "https://portal.example.invalid" });
   // В настоящей странице раздел открывает скрытый `h2` с его названием (`SettingsSection`): заголовки карточек раздела — третьего уровня.
-  return { name: "settings-student-accounts", root: "[data-testid=v3-settings-student-accounts]", measure: true, heading: '<h2 class="sr-only">Кабинеты студентов</h2>',
+  return { name: "settings-student-accounts", root: "[data-testid=v3-settings-student-accounts]", measure: true, heading: '<h2 class="sr-only">Портал студента</h2>',
     html: renderToStaticMarkup(inContexts(element, "/settings", "section=students")) };
 }
 /** Не страницы «Нового вида», а их куски без оболочки: прежний обзор лида и раздел «Настроек» (в JSON и в браузерном журнале). */

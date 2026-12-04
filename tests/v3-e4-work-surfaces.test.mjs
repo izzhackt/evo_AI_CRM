@@ -376,7 +376,7 @@ test("rendered Lead 360 (Э8.4): feed and groups in the work column, only facts 
   // Якорь группы стоит на самом раскрытии с `data-lead-group`: адрес `#lead-cabinet` раскрывает именно её (`LeadEditGroups`), старый — ни одну.
   assert.match(page, new RegExp(`<details name="lead-edit" id="${LEAD_CABINET_ID}" data-lead-group="" data-testid="v3-lead-group-cabinet"`, "u"));
   assert.doesNotMatch(page, /id="portal-access"|v3-lead-group-portal/u, "the old anchor opens nothing");
-  assert.match(text(page), /Кабинет студента Кабинета нет Кабинета нет Студент регистрируется сам по личной ссылке/u, "the closed row says the state, the open one starts with it");
+  assert.match(text(page), /Портал студента Портал не открыт Портал не открыт Студент регистрируется сам по личной ссылке/u, "the closed row says the state, the open one starts with it");
   assert.doesNotMatch(page, /<details name="lead-edit"[^>]* open=""/u, "all groups start collapsed");
   assert.match(text(page), /Условия продажи Поступление в Малайзию «под ключ» · 1 500 USD/u);
   assert.match(text(page), /Пожелания Малайзия · IT, бизнес · 2027/u);
@@ -392,7 +392,7 @@ test("rendered Lead 360 (Э8.4): feed and groups in the work column, only facts 
   // «⋯»: только «Закрыть лид…» — «Кабинет студента» живёт в своей группе.
   const menu = page.slice(page.indexOf('data-testid="v3-lead-actions-menu"'));
   assert.match(menu, /^data-testid="v3-lead-actions-menu"[^>]*><button type="button" class="[^"]*">Закрыть лид…<\/button>/u);
-  assert.doesNotMatch(page.slice(page.indexOf('data-testid="v3-lead-actions"'), page.indexOf('data-testid="v3-lead-header"')), /Доступ к порталу|Кабинет студента/u);
+  assert.doesNotMatch(page.slice(page.indexOf('data-testid="v3-lead-actions"'), page.indexOf('data-testid="v3-lead-header"')), /Доступ к порталу|Портал студента|Кабинет студента/u);
   // Переданный лид: закрыть нельзя — «⋯» с единственным недоступным «Закрыть лид» нет вовсе (этап «Переданы» уже говорит об этом);
   // строки передачи в «Сведениях» второй раз нет.
   const handed = pages.get("lead-handed");

@@ -1037,7 +1037,7 @@ test("markup keeps responsive hooks and semantic navigation for the later browse
     );
   }
   assert.match(shell, /data-testid="student-portal-shell"/u);
-  assert.match(shell, /aria-label="Разделы кабинета"/u);
+  assert.match(shell, /aria-label="Разделы портала"/u);
   assert.match(shell, /href="#portal-content"/u);
   assert.match(shell, /tabIndex=\{-1\}/u);
   assert.match(shell, /aria-current=\{active \? "page" : undefined\}/u);

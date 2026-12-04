@@ -5,6 +5,8 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { AccessibilityInfo, ScrollView } from "react-native";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
 import { EnglishReviewScreen } from "@/features/learning/english/EnglishReviewScreen";
 import { MODULE_ID, explainChoice, exerciseId, modulesFixture, reviewItems } from "@/test-fixtures/english";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -14,6 +16,9 @@ jest.mock("expo-router", () => ({
   router: { navigate: jest.fn(), back: jest.fn() },
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }),
 }));
+
+// Слова отказа в доступе называют портал и лежат в общем словаре веба: тест читает их оттуда и идёт за словарём.
+const DENIED = getPortalStrings("english", "ru").errorDenied;
 
 type Json = { type: string; props?: Record<string, unknown>; children?: (Json | string)[] | null } | (Json | string)[] | null;
 /** Поддерево экрана с данным testID (дерево сериализовать нельзя: в свойствах провайдеров есть циклы, поэтому обход вручную). */
@@ -132,7 +137,7 @@ describe("повторение ошибок", () => {
   });
 
   it.each([
-    ["доступ закрыт", failure("42501", 403), "Урок недоступен. Войдите в кабинет заново."],
+    ["доступ закрыт", failure("42501", 403), DENIED],
     ["конфликт", failure("40001", 409), "Попытка изменилась в другой вкладке. Загрузите сохранённую попытку."],
     ["не принято", failure("22023", 400), "Ответ не принят. Проверьте заполнение и повторите."],
     ["нет подтверждения", failure(null, 0), "Не удалось подтвердить сохранение. Ответ остался на экране — повторите."],
@@ -154,8 +159,8 @@ describe("повторение ошибок", () => {
     await renderPortal(<EnglishReviewScreen moduleId={MODULE_ID} />, testApi(fake.transport));
     await fireEvent.press(await screen.findByTestId("opt-b"));
     await fireEvent.press(await screen.findByTestId("english-review-check"));
-    expect(await screen.findByTestId("english-review-error")).toHaveTextContent("Урок недоступен. Войдите в кабинет заново.");
-    await waitFor(() => expect(announce).toHaveBeenCalledWith("Урок недоступен. Войдите в кабинет заново."));
+    expect(await screen.findByTestId("english-review-error")).toHaveTextContent(DENIED);
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(DENIED));
     // Без сбоя плашки нет, и пустая строка не озвучивается.
     expect(announce).not.toHaveBeenCalledWith("");
     announce.mockRestore();

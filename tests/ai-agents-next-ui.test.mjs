@@ -1301,7 +1301,7 @@ test("«На одобрение»: ряд «Ждут решения · Все»,
   assert.match(page, /Ждут решения<span[^>]*>3<\/span>/u);
   assert.match(page, /Все<span[^>]*>5<\/span>/u);
   assert.match(page, /WhatsApp · Клиент Синтетический 1/u);
-  assert.match(page, /Кабинет студента · Клиент Синтетический 3/u);
+  assert.match(page, /Портал студента · Клиент Синтетический 3/u);
   assert.doesNotMatch(page, /data-testid="v3-aia-draft"/u, "карточка черновика — в панели, не в списке");
   assert.doesNotMatch(page, /data-testid="v3-aia-drafts-readonly"/u);
   assert.match(strip(nextPage(F.bodyProps("drafts", { canManage: false }))), /data-testid="v3-aia-drafts-readonly"[\s\S]*Решает сотрудник с правом управлять ИИ-агентами\./u);

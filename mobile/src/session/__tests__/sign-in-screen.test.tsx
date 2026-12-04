@@ -79,7 +79,7 @@ describe("экран входа: колесо гаснет, чем бы вход
     // приложение ушло с «Входим…» на «проверяем доступ» (по нему открывается экран пароля): кнопка свободна и снова называется «Войти в кабинет»
     await waitFor(() => expect(probeText()).toBe("resolvingAccess|must|ready"));
     expect(button().props.accessibilityState).toEqual({ disabled: false, busy: false });
-    expect(within(button()).getByText("Войти в кабинет")).toBeTruthy();
+    expect(within(button()).getByText("Войти на портал")).toBeTruthy();
     expect(screen.queryByText("Входим…")).toBeNull();
     expect(screen.queryByTestId("sign-in-error")).toBeNull();
   });

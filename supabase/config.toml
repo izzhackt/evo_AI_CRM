@@ -109,7 +109,7 @@ enable_manual_linking = false
 otp_expiry = 3600
 
 [auth.email.template.invite]
-subject = "Доступ к личному кабинету EVO"
+subject = "Доступ к порталу EVO"
 content_path = "./supabase/templates/invite.html"
 
 # Same link shape as the production Recovery template (docs/runbooks/

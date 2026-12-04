@@ -77,7 +77,7 @@ window.__harness = { pushes: [], calls: [], history: [fx.search] };
 const thumb = () => h("span", { "aria-hidden": "true", className: "grid size-12 shrink-0 place-items-center rounded-nav border border-border bg-surface-2 text-fg-3" }, h(Icon, { name: "building", size: 20 }));
 const photo = () => h("figure", { className: "min-w-0" }, h("div", { className: "flex aspect-[4/3] items-center justify-center rounded-card border border-border bg-surface-2 px-6 text-center t-body-compact text-fg-3" }, "Проверенное фото кампуса пока не добавлено"),
   h("figcaption", { className: "t-meta mt-1.5 text-fg-3" }, "Фото: автор · лицензия · кадрировано"));
-const geography = () => h("section", { "aria-label": "Город и стоимость", className: "rounded-card border border-border bg-surface p-5 t-body-compact text-fg-2" }, "Город и стоимость для кабинета студента (прежняя панель)");
+const geography = () => h("section", { "aria-label": "Город и стоимость", className: "rounded-card border border-border bg-surface p-5 t-body-compact text-fg-2" }, "Город и стоимость для портала студента (прежняя панель)");
 
 function body(search) {
   switch (fx.kind) {

@@ -62,7 +62,7 @@ test("the chip says one of three words; only «не разрешено» is a wa
   // The hint tells what the helpers do: they do not read when the student has not allowed; a student without a cabinet is another case.
   assert.match(declined.title, /не читают/u);
   assert.match(none.title, /не читают/u);
-  assert.match(noPortal.title, /нет кабинета/u);
+  assert.match(noPortal.title, /нет портала/u);
   // «Разрешено» is a permission, not a claim that the helpers read: «могут читать».
   assert.match(granted.title, /могут читать/u);
   // Not asked and granted on an older text version look the same to the staff read: the hint names both.

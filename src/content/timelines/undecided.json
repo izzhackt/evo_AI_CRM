@@ -536,7 +536,7 @@
     {
       "id": "EVO-STAGES",
       "kind": "evo_internal",
-      "title": "Этапы сопровождения дела в CRM и кабинете EVO (operational_stage)",
+      "title": "Этапы сопровождения дела в CRM и на портале EVO (operational_stage)",
       "checkedOn": "2026-10-16"
     },
     {

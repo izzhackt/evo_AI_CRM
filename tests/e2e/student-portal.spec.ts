@@ -459,7 +459,7 @@ test("the mobile Portal tab bar supports keyboard navigation", async ({
   test.skip(!testInfo.project.name.startsWith("mobile-"), "mobile profiles only");
 
   await submitLogin(page, "student");
-  const navigation = page.getByRole("navigation", { name: "Разделы кабинета" });
+  const navigation = page.getByRole("navigation", { name: "Разделы портала" });
   const bar = navigation.locator(".pt-nav-bar");
   const tabs = bar.getByRole("link");
   await expect(tabs).toHaveCount(3);
@@ -509,7 +509,7 @@ test("every mobile Portal section is reachable on screen from the drawer, which 
   test.skip(!testInfo.project.name.startsWith("mobile-"), "mobile profiles only");
 
   await submitLogin(page, "student");
-  const navigation = page.getByRole("navigation", { name: "Разделы кабинета" });
+  const navigation = page.getByRole("navigation", { name: "Разделы портала" });
   const menu = page.getByRole("button", { name: "Меню", exact: true });
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await menu.click();

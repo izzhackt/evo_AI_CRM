@@ -6757,6 +6757,20 @@ SQL
       exit 1
     fi
   fi
+  # «Курсы валют: источник необязателен» (migration 394, 04.12.2026). Matched by name, not number. Right after it the
+  # suite proves: a rate saves without a source name and URL (NULL), a KGS rate saves, replay by request_id; an empty or
+  # padded name, an http URL, USD and a future date are still refused and the CHECK refuses an empty name; the student
+  # cost block names a rate without a source 'EVO' and keeps its USD estimate; the grants did not move.
+  if [[ "$(basename "$migration")" == *_platform_catalog_fx_rate_optional_source.sql ]]; then
+    fx_optional_source_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_catalog_fx_rate_optional_source.sql </dev/null)"
+    printf '%s\n' "$fx_optional_source_log"
+    if ! grep -q 'A394_FX_OPTIONAL_SOURCE_SUITE_PASSED' <<<"$fx_optional_source_log"; then
+      echo "platform_catalog_fx_rate_optional_source.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

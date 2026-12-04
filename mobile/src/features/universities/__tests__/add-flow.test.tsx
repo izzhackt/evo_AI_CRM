@@ -235,7 +235,7 @@ describe("отказы и крайние состояния словами ве�
     await open(w);
     await openProgram("cs-b");
     await fireEvent.press(await screen.findByTestId("program-add"));
-    expect((await screen.findByTestId("program-error")).props.children).toBe("Карточка программы обновилась. Обновите страницу и проверьте набор перед выбором.");
+    expect((await screen.findByTestId("program-error")).props.children).toBe("Карточка университета обновилась. Обновите страницу и проверьте программу перед выбором.");
     expect(screen.queryByTestId("program-add")).toBeNull();
     expect(await AsyncStorage.getAllKeys()).toEqual([]); // окончательный отказ запрос не оставляет
     const before = w.calls.filter((call) => call.name === "student_university_detail_v1").length;

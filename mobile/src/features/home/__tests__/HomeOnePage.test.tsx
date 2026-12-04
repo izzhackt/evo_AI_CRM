@@ -396,7 +396,7 @@ describe("Главная: «Мой список»", () => {
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByText("Пока ничего не сохранено")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("tab-programs"));
-    expect(await screen.findByText("Вы пока не добавили программу. Откройте университет и добавьте подходящий набор в «Мои программы».")).toBeTruthy();
+    expect(await screen.findByText("Вы пока не добавили программу. Откройте университет и добавьте подходящую программу в «Мои программы».")).toBeTruthy();
   });
 
   it("выбор программ закрыт для дела: подсказка про каталог", async () => {

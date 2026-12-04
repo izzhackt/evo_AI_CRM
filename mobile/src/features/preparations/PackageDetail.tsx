@@ -142,7 +142,7 @@ export function PackageDetail({ detail, strings: t, frozenReview, showDecision =
         {t.version} {detail.package.packageVersion}
       </Text>
       <Text variant="body">
-        {detail.program.programTitle} · {detail.program.intakeLabel}
+        {[detail.program.programTitle, detail.program.intakeLabel].filter(Boolean).join(" · ")}
       </Text>
       {detail.package.origin === "evo_starter" ? (
         <>

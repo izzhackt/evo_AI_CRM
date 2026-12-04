@@ -227,3 +227,17 @@ test('pending lock and storage failure stop dispatch', async () => {
   assert.deepEqual(await p.withApplicationPackageLock(fixture.scope, 'submit', pendingTarget, async () => { dispatched = true; }, { storage: port, locks }), { acquired: false, reason: 'storage_unavailable' });
   assert.equal(dispatched, false);
 });
+
+test('a programme choice without an intake (392) has a package snapshot without intake keys', () => {
+  const program = copy(fixture.detail.program);
+  delete program.intakeId;
+  delete program.intakeLabel;
+  const parsed = c.parseApplicationPackageDetail({ ...copy(fixture.detail), program }, target, packageId);
+  assert.ok(parsed);
+  assert.deepEqual(parsed.program, program);
+  assert.equal('intakeLabel' in parsed.program, false);
+  // An intake choice keeps both keys; one without the other is not a valid snapshot.
+  assert.deepEqual(c.parseApplicationPackageDetail(copy(fixture.detail), target, packageId).program, fixture.detail.program);
+  assert.equal(c.parseApplicationPackageDetail({ ...copy(fixture.detail), program: { ...program, intakeLabel: 'Autumn' } }, target, packageId), null);
+  assert.equal(c.parseApplicationPackageDetail({ ...copy(fixture.detail), program: { ...program, intakeId: 'nope', intakeLabel: 'Autumn' } }, target, packageId), null);
+});

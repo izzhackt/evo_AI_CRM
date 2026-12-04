@@ -201,7 +201,7 @@ function draft(fields) {
     profileFields: null, studentApplication: null, profileFieldSources: [], documents: fields.documents,
     otherFiles: [], budget: null, currency: null, payments: [], paid: null, remaining: null, paidPercent: null,
     admissions: {
-      studentCaseId: CASE_ID, caseState: "active", isCabinetCase: false, direction: "CN", applications: [], visa: null, finance: null,
+      studentCaseId: CASE_ID, caseState: "active", direction: "CN", applications: [], visa: null, finance: null,
       requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
     },
     contract: null, handoffAcknowledgement: fields.handoff, salesHandoffAcknowledgement: null,
@@ -269,7 +269,7 @@ function buildPage(name) {
     stepAccess: queueView.nextStepAccess(editor, caseWork.row, []),
     requestIds: {
       contract: uuid("12121212", 1), firstPayment: uuid("12121212", 2), override: uuid("12121212", 3), handoff: uuid("12121212", 4),
-      platformAccess: uuid("12121212", 5), saleConditions: uuid("12121212", 6), prepareLeadCabinet: uuid("12121212", 7),
+      platformAccess: uuid("12121212", 5), saleConditions: uuid("12121212", 6),
       wishesCard: uuid("12121212", 8), educationCard: uuid("12121212", 9), conditionsCard: uuid("12121212", 10),
       step: uuid("12121212", 11), assignCurator: uuid("12121212", 12), portal: uuid("12121212", 13), note: uuid("12121212", 14),
     },
@@ -279,8 +279,7 @@ function buildPage(name) {
   currentScenario = name;
   const body = createElement(Profile, {
     profile: profile(), draft: caseDraft, sales: null, actor: scenario.actor, organizationId: ORG,
-    studentPortalCurators: [], studentPortalCuratorsAvailable: true,
-    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "", wishesCard: "", educationCard: "", conditionsCard: "" },
+    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", wishesCard: "", educationCard: "", conditionsCard: "" },
     noteRequestId: uuid("12121212", 15), notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] },
     notesOlderHref: null, notesLatestHref: null, tab: "documents", hrefFor,
     caseHeader: parts.header, caseOverview: parts.overview,

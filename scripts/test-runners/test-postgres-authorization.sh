@@ -6701,6 +6701,35 @@ SQL
       exit 1
     fi
   fi
+  # «Выбор «вуз + программа» без набора» (migration 392, решение владельца 04.12.2026). Matched by name, not number. Right
+  # after it a second apply refuses (a392_already_applied), then the suite, insisting on its marker. The suite proves: a
+  # programme choice without an intake (application in preparation, no catalogue deadline, binding without intake, one
+  # event, journal rows); replay, reopen, conflict and the named refusals; staff choice and reopening an old intake
+  # choice; v2 readers in the programme shape while v1 readers keep only intake rows; the insert guard; the package
+  # snapshot and the requirements editor for a programme choice; grants.
+  if [[ "$(basename "$migration")" == *_platform_catalog_program_selection.sql ]]; then
+    t392_again_log="$(mktemp -t evo-t392-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t392_again_log" 2>&1; then
+      echo "migration 392 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a392_already_applied" "$t392_again_log"; then
+      echo "a second apply of migration 392 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t392_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t392_again_log"
+    program_selection_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_catalog_program_selection.sql </dev/null)"
+    printf '%s\n' "$program_selection_log"
+    if ! grep -q 'A392_CATALOG_PROGRAM_SELECTION_SUITE_PASSED' <<<"$program_selection_log"; then
+      echo "platform_catalog_program_selection.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Курсы валют: источник необязателен» (migration 394, 04.12.2026). Matched by name, not number. Right after it the
   # suite proves: a rate saves without a source name and URL (NULL), a KGS rate saves, replay by request_id; an empty or
   # padded name, an http URL, USD and a future date are still refused and the CHECK refuses an empty name; the student

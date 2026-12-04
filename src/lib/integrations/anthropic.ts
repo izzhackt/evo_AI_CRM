@@ -35,7 +35,8 @@ export type AnthropicRequest = Readonly<{
 
 /** Один запрос без повторов: таймаут — `AbortSignal.timeout`, ошибка сети или таймаута уходит вызывающему. */
 export function sendAnthropicRequest(request: AnthropicRequest): Promise<Response> {
-  return request.fetch(request.url, {
+  const send = request.fetch; // called unbound, like a plain `fetch(...)`: no `this` is passed to the transport
+  return send(request.url, {
     method: request.method,
     headers: request.headers,
     ...(request.body === undefined ? {} : { body: request.body }),

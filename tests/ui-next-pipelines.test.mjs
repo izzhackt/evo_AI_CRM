@@ -575,7 +575,11 @@ test("«Воронка поступления» (26.11.2026): длинная к�
   // Решение владельца 06.11.2026 (подтверждено 27.11): «Умут М.» — видимый текст карточки, круг с буквами только украшает; «страна · вуз» — своя строка.
   const card = read("src/components/staff/admissions-pipeline-next/AdmissionsCardNext.tsx");
   assert.match(card, /<span className="min-w-0 truncate">\{shortPersonName\(curator\)\}<\/span>/u, "имя куратора — видимый текст");
-  assert.doesNotMatch(card, /sr-only/u, "имя куратора не спрятано для глаз");
+  // Имя куратора — видимый текст на настоящей доске, а не подпись только для читалки.
+  for (const [, inner] of nextBoards.get("next-admissions").matchAll(/data-testid="v3-admissions-card-curator">([\s\S]*?)<\/p>/gu)) {
+    assert.match(inner, /<span class="min-w-0 truncate">[^<]+<\/span>/u);
+    assert.doesNotMatch(inner, /sr-only/u, "имя куратора не спрятано для глаз");
+  }
   assert.match(card, /<p className="t-meta min-w-0 truncate pe-8 text-fg-2" title=\{secondLine\}>\{secondLine\}<\/p>/u, "«страна · вуз» — одна строка");
 });
 
@@ -639,4 +643,26 @@ test("«Воронка продаж»: поиск на вкладке этапа
   const missingBlock = missing.slice(missing.lastIndexOf("<p", missingAt), missing.indexOf("</p>", missingAt) + 4);
   assert.equal(text(missingBlock), "Лид не найден на доске — возможно, закрыт или ссылка устарела. Закрытые");
   assert.match(missingBlock, /href="\/pipeline\?view=closed"/u);
+});
+
+test("«Воронка поступления» (04.12.2026): у каждой колонки цвет своего этапа, у карточки — точка цвета её колонки", () => {
+  for (const name of ["next-admissions", "next-admissions-visa", "next-admissions-cn", "next-admissions-cn-visa"]) {
+    const html = nextBoards.get(name);
+    const columns = [...html.matchAll(/<section[^>]*data-testid="v3-admissions-pipeline-column"[^>]*>/gu)].map(([tag]) => tag);
+    assert.ok(columns.length > 0, `${name}: колонки есть`);
+    for (const tag of columns) {
+      const stage = /data-stage="([^"]+)"/u.exec(tag)?.[1];
+      assert.equal(/data-stage-tone="([^"]+)"/u.exec(tag)?.[1], stage, `${name}: цвет колонки — её этап`);
+    }
+    assert.equal((html.match(/class="[^"]*v3-stage-band/gu) ?? []).length, columns.length, `${name}: полоса у каждой колонки`);
+    // Карточка: точка цвета её колонки (этап так, как его показывает доска направления), без слов только для читалки.
+    for (const [, columnStage, body] of html.matchAll(/data-testid="v3-admissions-pipeline-column" data-stage="([^"]+)"([\s\S]*?)(?=data-testid="v3-admissions-pipeline-column"|$)/gu)) {
+      for (const [, cardTone] of body.matchAll(/data-stage-tone="([^"]+)" data-testid="v3-admissions-card-stage"/gu)) {
+        assert.equal(cardTone, columnStage, `${name}: точка карточки — цвет колонки ${columnStage}`);
+      }
+    }
+    assert.doesNotMatch(html, /Этап: /u, `${name}: точка ничего не говорит словами — этап назван колонкой`);
+  }
+  const dots = (nextBoards.get("next-admissions").match(/data-testid="v3-admissions-card-stage"/gu) ?? []).length;
+  assert.equal(dots, (nextBoards.get("next-admissions").match(/data-testid="v3-admissions-pipeline-card"/gu) ?? []).length, "точка у каждой карточки");
 });

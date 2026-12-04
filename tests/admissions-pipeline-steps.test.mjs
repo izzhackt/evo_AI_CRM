@@ -281,4 +281,21 @@ test("страна доски по умолчанию: одно направле
   assert.equal(admissionsBoardReturnHref({ country: "all", tab: "visa" }), "/admissions-pipeline?country=all&tab=visa");
   assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=all"), "/admissions-pipeline?country=all");
   assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=EUROPE"), null);
+
+test("цвета этапов доски (04.12.2026): у каждого кода этапа свой цвет, ≥ 3:1 к белому листу, без красного бренда", () => {
+  const css = read("src/app/(staff)/staff.css");
+  const channel = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const luminance = (hex) => { const [r, g, b] = channel(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const colours = new Map();
+  for (const stage of ADMISSIONS_PIPELINE_STAGES) {
+    const hex = new RegExp(`--stage-${stage}: (#[0-9a-f]{6});`, "u").exec(css)?.[1];
+    assert.ok(hex, `${stage}: цвет задан токеном`);
+    assert.match(css, new RegExp(`\\[data-stage-tone="${stage}"\\] \\{ --stage-tone: var\\(--stage-${stage}\\); \\}`, "u"), `${stage}: правило по коду этапа`);
+    assert.ok(1.05 / (luminance(hex) + 0.05) >= 3, `${stage}: ${hex} ≥ 3:1 к белому`);
+    colours.set(stage, hex);
+  }
+  assert.equal(new Set(colours.values()).size, ADMISSIONS_PIPELINE_STAGES.length, "цвета разные");
+  assert.ok(![...colours.values()].includes("#d70217"), "красный бренда — не цвет этапа");
+  const extra = [...css.matchAll(/--stage-([a-z_]+): #/gu)].map(([, code]) => code).filter((code) => !ADMISSIONS_PIPELINE_STAGES.includes(code));
+  assert.deepEqual(extra, [], "лишних цветов для несуществующих этапов нет");
 });

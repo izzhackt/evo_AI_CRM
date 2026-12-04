@@ -6698,6 +6698,9 @@ SQL
     printf '%s\n' "$own_directions_log"
     if ! grep -q 'A393_STAFF_OWN_DIRECTIONS_SUITE_PASSED' <<<"$own_directions_log"; then
       echo "platform_staff_own_directions.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Теги дела и сведения доски» (migration 397, 04.12.2026). Matched by name, not number. Right after it a second apply refuses
   # (a397_already_applied), then the suite, insisting on its marker. The suite proves: forced RLS and no grants on both tables;
   # adding and removing a tag needs case.update.append on the case; one name per organization; replay and conflict by request_id;

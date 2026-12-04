@@ -101,6 +101,10 @@ test("different sounds stay apart: «хен» is not «Чен», «шан» is n
   assert.ok(matchesQuery("Чен", "Chen Li"));
   assert.ok(matchesQuery("Саша", "Sasha"));
   assert.ok(matchesQuery("Александр", "Alexander"));
+  // Kyrgyz «сх» and both Latin spellings meet.
+  assert.ok(matchesQuery("Исхак", "Ishak"));
+  assert.ok(matchesQuery("Ishak", "Исхак"));
+  assert.ok(matchesQuery("Iskhak", "Исхак"));
   // Две буквы — только начало слова: «ел» не находит «Асель».
   assert.equal(matchesQuery("ел", "Асель Бакирова"), false);
   assert.ok(matchesQuery("сел", "Асель Бакирова"));

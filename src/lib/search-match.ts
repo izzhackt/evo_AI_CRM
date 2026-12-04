@@ -53,10 +53,11 @@ export function searchKey(value: string | null | undefined): string {
     // Chen = Чен, Sasha = Саша. Каждый двузнак — своей буквой (ch → c, sh → x), иначе «хен» (hen) нашёлся бы в «chen».
     .replace(/x/gu, "ks")
     .replace(/shch/gu, "sh")
+    // kh до sh: «Исхак» (iskhak) = «Iskhak» = «Ishak».
+    .replace(/kh/gu, "h")
     .replace(/sh/gu, "x")
     .replace(/ch/gu, "c")
     .replace(/zh/gu, "j")
-    .replace(/kh/gu, "h")
     .replace(/y/gu, "i")
     .replace(/w/gu, "v")
     .replace(/q/gu, "k")

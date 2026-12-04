@@ -34,7 +34,7 @@ async function possibleDuplicatesOf(actor: ActivePlatformActor, applicationId: s
  * Access-only decision (unified workflow S1): no direction/curator fields —
  * approving only opens the portal cabinet; Admissions assignment happens
  * later, after a Sales report handoff (S2). Reused by both the Продажи
- * «Заявки» queue and the lead-card «Доступ к платформе» block.
+ * «Заявки» queue and the lead-card «Кабинет студента» block.
  */
 export async function decideStudentApplicationAction(_previous: StudentApplicationActionState, form: FormData): Promise<StudentApplicationActionState> {
   const fields = exactActionStringFields(form, ["application_id", "expected_revision", "decision", "reason", "request_id", "confirm_duplicate"]);

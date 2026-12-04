@@ -88,7 +88,7 @@ export async function loadStudentApplicationForCase(caseId: string): Promise<Stu
   const data = await rpc(await createSupabaseServerClient(), "staff_student_application_for_case_v1", { p_student_case_id: caseId });
   return data === null ? null : decodeStudentApplication(data);
 }
-/** The lead-card «Доступ к платформе» block: the application linked to this canonical lead, if any. */
+/** The lead-card «Кабинет студента» block: the registration linked to this canonical lead, if any. */
 export async function loadStudentApplicationForLead(leadId: string): Promise<StudentApplication | null> {
   if (!isStudentApplicationUuid(leadId)) throw new StudentApplicationSourceError("invalid");
   const data = await rpc(await createSupabaseServerClient(), "staff_student_application_for_lead_v1", { p_lead_id: leadId });

@@ -571,7 +571,10 @@ function shell(actor, title, body) {
 function leadBuild(name, extra = {}) {
   const base = LEAD_SCENARIOS[name] ?? E4_LEADS[name];
   // `next`/`due` — лид без шага воронки; `openTasks` — задачи по лиду, которые читает страница (`lead_staff_task_links`).
+  // «Кабинет студента» (срез 3, 04.12.2026): `application` — регистрация студента по личной ссылке (то, что читает
+  // `loadStudentApplicationForLead`), `leadCase` — дело лида (`readLeadCabinetCase`), `actor` — кто смотрит страницу.
   const scenario = "next" in extra ? { ...base, next: extra.next, due: extra.due ?? null } : base;
+  const actor = extra.actor ?? ADMIN;
   const { buildV3ProfileHref } = require(join(ROOT, "src/components/staff/profile/types.ts"));
   const { leadWorkParts } = require(join(ROOT, "src/components/staff/profile/LeadWorkParts.tsx"));
   const wording = require(join(ROOT, "src/lib/v3/wording.ts"));
@@ -585,9 +588,9 @@ function leadBuild(name, extra = {}) {
   const draft = {
     access: { documents: false, finance: false, studentProfile: false, contract: false },
     routeTarget: { leadId: LEAD_ID, studentCaseId: null }, responsible: "Санжар Эскизов", provider: null, person: [], study: [],
-    profileFields: null, studentApplication: null, profileFieldSources: [], documents: [], otherFiles: [], budget: null, currency: null,
+    profileFields: null, studentApplication: extra.application ?? null, profileFieldSources: [], documents: [], otherFiles: [], budget: null, currency: null,
     payments: [], paid: null, remaining: null, paidPercent: null, admissions: null, contract: null, handoffAcknowledgement: null,
-    salesHandoffAcknowledgement: null, saleConditions: scenario.conditions ?? null, leadCabinetCase: null, contractSignedAt: null,
+    salesHandoffAcknowledgement: null, saleConditions: scenario.conditions ?? null, leadCabinetCase: extra.leadCase ?? null, contractSignedAt: null,
   };
   const sales = {
     lead: { leadId: LEAD_ID, currentOwnerMembershipId: ME, currentOwnerDisplayName: "Санжар Эскизов", stageKey: scenario.stageKey,
@@ -596,28 +599,28 @@ function leadBuild(name, extra = {}) {
     gate: scenario.gate, handoff: { caseId: null, canOpenCase: false, handedOffAt: scenario.strip.handoff?.completedAt ?? null, ...scenario.handoff },
     strip: { status: "available", strip: scenario.strip }, linkedConversations: scenario.conversations ?? [],
   };
-  const requestIds = Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions",
-    "prepareLeadCabinet", "wishesCard", "educationCard", "conditionsCard", "step", "note"].map((key, index) => [key, uuid("13131313", index + 1)]));
+  // Номера не сдвигаем при снятии ключей: id в разметке прежних сценариев остаются теми же.
+  const requestIds = Object.fromEntries([["contract", 1], ["firstPayment", 2], ["override", 3], ["handoff", 4], ["platformAccess", 5], ["saleConditions", 6],
+    ["wishesCard", 8], ["educationCard", 9], ["conditionsCard", 10], ["step", 11], ["note", 12]].map(([key, n]) => [key, uuid("13131313", n)]));
   const notes = { subject: { leadId: LEAD_ID, studentCaseId: null }, rows: scenario.notes ?? [] };
   const parts = leadWorkParts({
-    actor: ADMIN, profile, draft, sales, notes, notesOlderHref: null, notesLatestHref: null,
-    requestIds: { ...requestIds, portal: "", cabinetPortal: "" },
+    actor, profile, draft, sales, notes, notesOlderHref: null, notesLatestHref: null, requestIds,
     stages: ["new", "contacting", "qualified", "meeting_scheduled", "meeting_completed", "potential"].map((key) => ({ key, title: salesStage(key) })),
-    ownerOptions: [{ membershipId: ME, displayLabel: "Санжар Эскизов" }], ownerOptionsHaveMore: false, curators: [], curatorsAvailable: true,
+    ownerOptions: [{ membershipId: ME, displayLabel: "Санжар Эскизов" }], ownerOptionsHaveMore: false,
     agreement: scenario.agreement ?? null, submissions: null, calls: extra.calls ?? null, dial: extra.dial ?? null,
     openTasks: extra.openTasks ?? null, hrefFor,
     now: new Date("2026-09-27T06:00:00.000Z"),
   });
-  return { profile, draft, sales, notes, requestIds, hrefFor, parts };
+  return { profile, draft, sales, notes, requestIds, hrefFor, parts, actor };
 }
 
 function leadPage(name, tab = "overview", extra = {}) {
   const { Profile } = require(join(ROOT, "src/components/staff/profile/Profile.tsx"));
   const { PartShell } = require(join(ROOT, "src/components/staff/PartShell.tsx"));
   const { Icon } = require(join(ROOT, "src/components/icons.tsx"));
-  const { profile, draft, sales, notes, requestIds, hrefFor, parts } = leadBuild(name, extra);
+  const { profile, draft, sales, notes, requestIds, hrefFor, parts, actor } = leadBuild(name, extra);
   const body = createElement(Profile, {
-    profile, draft, sales, actor: ADMIN, organizationId: ORG, studentPortalCurators: [], studentPortalCuratorsAvailable: true,
+    profile, draft, sales, actor, organizationId: ORG,
     requestIds, noteRequestId: uuid("13131313", 20), notes, notesOlderHref: null, notesLatestHref: null, tab, hrefFor,
     caseHeader: parts.header, caseOverview: parts.overview,
   });
@@ -625,7 +628,7 @@ function leadPage(name, tab = "overview", extra = {}) {
     createElement(Icon, { name: "arrow-left", size: 16 }), "Воронка продаж");
   const page = createElement(PartShell, { title: profile.person, count: null, action: parts.actions, dense: true, back },
     createElement("div", { className: "space-y-6" }, body));
-  return renderToStaticMarkup(withContexts(shell(ADMIN, null, page), "/profile", `id=${LEAD_ID}&tab=${tab}`));
+  return renderToStaticMarkup(withContexts(shell(actor, null, page), "/profile", `id=${LEAD_ID}&tab=${tab}`));
 }
 
 // --- «Отчёт продаж» ------------------------------------------------------------

@@ -72,7 +72,6 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "personal-calendar-contract.ts", // #963 (21.09.2026)
     "pipeline-return.ts", // #1064 (26.09.2026)
     "pipeline-source.ts",
-    "portal-invite-email.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "portal-source.ts",
     "possible-duplicates.ts", // предупреждение о дубле студента (07.11.2026)
     "profile-activity-parse.ts", // 03.12.2026: pure parser of the case journal RPC, split out of profile-activity-source.ts (no server-only, no I/O)

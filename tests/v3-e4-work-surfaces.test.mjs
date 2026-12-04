@@ -8,8 +8,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { LEAD_CABINET_ID } from "../src/components/staff/profile/lead-cabinet-view.ts";
 import {
-  LEAD_GATE_ANCHOR, LEAD_PORTAL_GROUP_ID, LEAD_STEP_DRAWER_ID, contractWorkspaceWritable, handoffGateForms, hasHandoffGateForms, leadDay, leadFeed,
+  LEAD_GATE_ANCHOR, LEAD_STEP_DRAWER_ID, contractWorkspaceWritable, handoffGateForms, hasHandoffGateForms, leadDay, leadFeed,
   leadGroupSummaries, leadLastContact, leadMoment, leadPrimaryAction, leadSaleHref,
 } from "../src/components/staff/profile/lead-work-view.ts";
 import { profileTabAccess, resolveTab, tabsFor } from "../src/components/staff/profile/types.ts";
@@ -39,7 +40,8 @@ test("Lead 360: one main action by state — step, sale for «Потенциал
   assert.deepEqual(leadPrimaryAction({ ...base, handedOff: true, caseHref: "/profile?case=x" }), { kind: "case", href: "/profile?case=x" });
   assert.equal(leadPrimaryAction({ ...base, stage: "potential", handedOff: true }), null);
   assert.equal(LEAD_STEP_DRAWER_ID, "lead-next-step");
-  assert.equal(LEAD_PORTAL_GROUP_ID, "portal-access");
+  // Группа «Кабинет студента» (срез 3, 04.12.2026) держит прежнее место «Доступа к порталу», но якорь у неё свой.
+  assert.equal(LEAD_CABINET_ID, "lead-cabinet");
 });
 
 test("Lead 360: the gate forms group follows the same check as the forms, and a preview writes nothing", () => {
@@ -369,9 +371,12 @@ test("rendered Lead 360 (Э8.4): feed and groups in the work column, only facts 
   // Подтверждение договора и платежа — не здесь, а наверху вкладки «Договор и оплата».
   const groups = [...page.matchAll(/<details name="lead-edit"[^>]*data-testid="(v3-lead-group-[a-z]+)"/gu)].map((match) => match[1]);
   assert.deepEqual(groups, ["v3-lead-group-sale", "v3-lead-group-wishes", "v3-lead-group-education", "v3-lead-group-conditions",
-    "v3-lead-group-portal"]);
+    "v3-lead-group-cabinet"]);
   assert.match(page, /<details name="lead-edit" id="sale-conditions"/u, "#sale-conditions from the report and the money tab still lands here");
-  assert.match(page, /<details name="lead-edit" id="portal-access"/u);
+  // Якорь группы стоит на самом раскрытии с `data-lead-group`: адрес `#lead-cabinet` раскрывает именно её (`LeadEditGroups`), старый — ни одну.
+  assert.match(page, new RegExp(`<details name="lead-edit" id="${LEAD_CABINET_ID}" data-lead-group="" data-testid="v3-lead-group-cabinet"`, "u"));
+  assert.doesNotMatch(page, /id="portal-access"|v3-lead-group-portal/u, "the old anchor opens nothing");
+  assert.match(text(page), /Кабинет студента Кабинета нет Кабинета нет Студент регистрируется сам по личной ссылке/u, "the closed row says the state, the open one starts with it");
   assert.doesNotMatch(page, /<details name="lead-edit"[^>]* open=""/u, "all groups start collapsed");
   assert.match(text(page), /Условия продажи Поступление в Малайзию «под ключ» · 1 500 USD/u);
   assert.match(text(page), /Пожелания Малайзия · IT, бизнес · 2027/u);
@@ -384,10 +389,10 @@ test("rendered Lead 360 (Э8.4): feed and groups in the work column, only facts 
   assert.equal(edit.match(/>Сохранить<\/button>/gu)?.length, 3, "Пожелания, Образование, Условия");
   // «Изменить» в «Передаче» — тихая ссылка 44 px к подтверждению вручную на вкладке «Договор и оплата».
   assert.match(page, /<a class="inline-flex min-h-11 items-center t-label text-fg-2 underline [^"]*ms-auto" data-testid="v3-handoff-edit" aria-label="Подтвердить договор и оплату" href="\/profile\?id=[^"]+&amp;tab=money#handoff-confirm">Подтвердить договор и оплату<\/a>/u);
-  // «⋯»: только «Закрыть лид…» — «Доступ к порталу» живёт в своей группе.
+  // «⋯»: только «Закрыть лид…» — «Кабинет студента» живёт в своей группе.
   const menu = page.slice(page.indexOf('data-testid="v3-lead-actions-menu"'));
   assert.match(menu, /^data-testid="v3-lead-actions-menu"[^>]*><button type="button" class="[^"]*">Закрыть лид…<\/button>/u);
-  assert.doesNotMatch(page.slice(page.indexOf('data-testid="v3-lead-actions"'), page.indexOf('data-testid="v3-lead-header"')), /Доступ к порталу/u);
+  assert.doesNotMatch(page.slice(page.indexOf('data-testid="v3-lead-actions"'), page.indexOf('data-testid="v3-lead-header"')), /Доступ к порталу|Кабинет студента/u);
   // Переданный лид: закрыть нельзя — «⋯» с единственным недоступным «Закрыть лид» нет вовсе (этап «Переданы» уже говорит об этом);
   // строки передачи в «Сведениях» второй раз нет.
   const handed = pages.get("lead-handed");

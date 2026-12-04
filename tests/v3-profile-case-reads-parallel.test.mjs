@@ -83,7 +83,6 @@ function setup({ salesRead, state = "pending" }) {
     staffPresentationCan: (_actor, key) => key === "admissions.read" || (key === "sales.read" && salesRead),
     staffHasPermission: () => false,
     isStaffPreview: () => false,
-    staffCan: () => false,
     getPlatformStudentCaseView: () => reads("view"),
     listPlatformStudentCaseLeadLinks: () => reads("links"),
     readCaseNotes: () => reads("notes"),
@@ -93,7 +92,6 @@ function setup({ salesRead, state = "pending" }) {
     withWhatsAppTitles: () => reads("conversations"),
     getPlatformLeadAdmissionsHandoff: () => reads("handoff"),
     getPlatformLeadAdmissionsGate: () => reads("gate"),
-    readStudentCaseCabinetOrigin: () => reads("cabinetOrigin"),
     createSupabaseServerClient: async () => ({ schema: () => ({ rpc: (name) => reads(`rpc:${name}`) }) }),
   };
   globalThis.__pc = { call: (name, args) => handlers[name]?.(...args) };
@@ -107,7 +105,7 @@ function setup({ salesRead, state = "pending" }) {
   return { started, answer, view, run, pendingOf };
 }
 
-test("a linked case starts its sections and cabinet origin with the lead read, and never reads the case twice", async () => {
+test("a linked case starts its sections with the lead read, and never reads the case twice", async () => {
   const t = setup({ salesRead: true });
   await settle();
   assert.deepEqual(t.started.sort(), ["links", "notes", "view"], "the case view, its lead link and the notes start together");
@@ -115,8 +113,8 @@ test("a linked case starts its sections and cabinet origin with the lead read, a
   await t.answer("view", t.view);
   assert.ok(!t.started.includes("lead"), "the lead waits for its link");
   await t.answer("links", [{ studentCaseId: CASE, leadId: LEAD }]);
-  // Лид, снимок разделов дела и происхождение кабинета - одним заходом; передача и условия ждут лида.
-  for (const name of ["lead", "rpc:staff_case_access_snapshot", "cabinetOrigin"]) {
+  // Лид и снимок разделов дела - одним заходом; передача и условия ждут лида.
+  for (const name of ["lead", "rpc:staff_case_access_snapshot"]) {
     assert.ok(t.started.includes(name), `${name} starts before the lead answers`);
   }
   assert.ok(!t.started.includes("handoff") && !t.started.includes("gate"), "the Sales chain still waits for the lead");
@@ -129,14 +127,12 @@ test("a linked case starts its sections and cabinet origin with the lead read, a
   await t.answer("gate", { contractConfirmed: false, firstPaymentConfirmedAt: null, gateState: "open" });
   assert.equal(t.started.filter((name) => name === "view").length, 1, "the case view read by the route is reused, not read a second time");
   assert.equal(t.started.filter((name) => name === "rpc:staff_case_access_snapshot").length, 1, "the sections start once");
-  assert.equal(t.started.filter((name) => name === "cabinetOrigin").length, 1, "the cabinet origin is read once");
 });
 
 test("a case without the Sales presentation starts the sections right after the case read, once", async () => {
   const t = setup({ salesRead: false, state: "active" });
   await t.answer("view", t.view);
   assert.ok(t.started.includes("rpc:staff_case_access_snapshot"), "the sections start without waiting for the lead link");
-  assert.ok(!t.started.includes("cabinetOrigin"), "only a pending case asks for the cabinet origin");
   assert.ok(!t.started.includes("lead"), "no lead read without sales.read");
   await t.answer("links", []);
   assert.equal(t.started.filter((name) => name === "rpc:staff_case_access_snapshot").length, 1);

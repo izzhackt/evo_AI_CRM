@@ -77,7 +77,6 @@ import { readPipelineOwnerOptions, readPipelineStages } from "@/lib/v3/pipeline-
 import { readCaseClosure, readClosedLeads, type CaseClosure, type ClosedLeadRow } from "@/lib/platform-closure";
 import { readTestLeadIds } from "@/lib/platform-lead-test";
 import { closureWords, leadDisplayName } from "@/lib/v3/wording";
-import { studentPortalProvisioningRequestId } from "@/lib/server/student-portal-command-ids";
 import { studentPortalOrigin } from "@/lib/server/student-registration-link";
 import { caseAccountNamePrefill } from "@/lib/student-account-contract";
 import { readStudentCaseCabinet } from "@/lib/v3/lead-cabinet-source";
@@ -360,7 +359,6 @@ export default async function ProfilePart({
     handoff: randomUUID(),
     platformAccess: randomUUID(),
     saleConditions: randomUUID(),
-    prepareLeadCabinet: randomUUID(),
     wishesCard: randomUUID(),
     educationCard: randomUUID(),
     conditionsCard: randomUUID(),
@@ -378,7 +376,7 @@ export default async function ProfilePart({
   // `case.curator.assign`, миграция 248), — то же условие, что у вида очереди.
   const curatorsRead: Promise<Readonly<{ curators: readonly StudentPortalCuratorOption[]; available: boolean }>> =
     studentsQueueActor(actor).coverage &&
-    (directoryMode || view?.details.admissions?.caseState === "pending")
+    (directoryMode || (view?.details.routeTarget.studentCaseId && view.details.admissions?.caseState === "pending"))
       ? listStudentPortalActiveCurators(actor).then((curators) => ({ curators, available: true }), () => ({ curators: [], available: false }))
       : Promise.resolve({ curators: [], available: true });
   // Дело студента (`?case=`, решение владельца 26.09.2026): строка очереди,
@@ -436,8 +434,8 @@ export default async function ProfilePart({
       ? readStudentCaseCabinet(actor, caseTarget.studentCaseId).catch(() => null) : null,
   ]);
   const caseClosure = previewClosure(actor, caseClosureRead);
-  const studentPortalCurators = curatorOptions.curators;
-  const studentPortalCuratorsAvailable = curatorOptions.available;
+  const caseCurators = curatorOptions.curators;
+  const caseCuratorsAvailable = curatorOptions.available;
   // «Новый вид» (единственный вид, #1327): очередь «Студентов» из набора виджетов; экран сам
   // отдаёт `StudentsNextLazy` и ничего больше (дел и карточек в очереди нет).
   if (queueInput) return <StudentsNextLazy input={queueInput} />;
@@ -484,8 +482,8 @@ export default async function ProfilePart({
           return query.size > 0 ? `${base}&${query}` : base;
         },
       } : null,
-      curators: studentPortalCurators,
-      curatorsAvailable: studentPortalCuratorsAvailable,
+      curators: caseCurators,
+      curatorsAvailable: caseCuratorsAvailable,
       cabinet: caseCabinet ? {
         ...caseCabinet, requestId: randomUUID(), resetRequestId: randomUUID(), portalOrigin: studentPortalOrigin(),
         ...caseAccountNamePrefill(view.profile.person, view.details.profileFields?.fields),
@@ -512,16 +510,12 @@ export default async function ProfilePart({
       ...requestIds,
       step: randomUUID(),
       note: randomUUID(),
-      portal: view.details.admissions ? studentPortalProvisioningRequestId(actor.organizationId, view.details.admissions.studentCaseId) : "",
-      cabinetPortal: view.details.leadCabinetCase ? studentPortalProvisioningRequestId(actor.organizationId, view.details.leadCabinetCase.studentCaseId) : "",
       testFlag: randomUUID(),
     },
     isTest: leadIsTest,
     stages: readPipelineStages().flatMap((stage) => stage.key === "handed_off" ? [] : [{ key: stage.key, title: stage.title }]),
     ownerOptions: leadOwners?.rows ?? [],
     ownerOptionsHaveMore: leadOwners?.hasNext ?? false,
-    curators: studentPortalCurators,
-    curatorsAvailable: studentPortalCuratorsAvailable,
     agreement: leadAgreement,
     calls: leadCalls,
     dial: leadDial,
@@ -622,8 +616,6 @@ export default async function ProfilePart({
             sales={view.sales}
             actor={actor}
             organizationId={actor.organizationId}
-            studentPortalCurators={studentPortalCurators}
-            studentPortalCuratorsAvailable={studentPortalCuratorsAvailable}
             requestIds={requestIds}
             noteRequestId={randomUUID()}
             notes={toProfileNotesSnapshot(view.notes.subject, view.notes.page)}

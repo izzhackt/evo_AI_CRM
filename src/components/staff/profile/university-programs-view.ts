@@ -53,10 +53,12 @@ function pathTone(status: PlatformApplicationStatus): UniversityPathTone {
 
 function rowDeadline(
   application: PlatformApplicationQueueRow | null,
+  preparation: CatalogPreparation | null,
   status: PlatformApplicationStatus,
   now: Date,
 ): UniversityDeadline | null {
-  const day = application?.universityDeadlineOn ?? null;
+  // Срок заявки; у выбора без строки заявки в чтении — тот же срок заявки из чтения выбора (v2).
+  const day = application ? application.universityDeadlineOn : preparation?.universityDeadlineOn ?? null;
   if (!day || !DAY.test(day)) return null;
   const beforeSubmission = status === "preparation" || status === "ready";
   return Object.freeze({
@@ -85,13 +87,13 @@ function universityRow(
     preparation,
     university: preparation?.content.name ?? application!.institutionName,
     program: program?.title ?? application?.programName ?? null,
-    intake: intakes[applicationId] ?? null,
+    intake: intakes[applicationId] ?? preparation?.intakeLabel ?? null,
     primary: application?.isPrimary ?? false,
     status,
     step: applicationPathStep(status),
     word: applicationPathWord(status),
     tone: pathTone(status),
-    deadline: rowDeadline(application, status, now),
+    deadline: rowDeadline(application, preparation, status, now),
     facts: Object.freeze(facts.filter((fact): fact is string => fact !== null)),
     addedBy: application?.createdByDisplayName ?? null,
   });

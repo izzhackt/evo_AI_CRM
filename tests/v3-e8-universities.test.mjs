@@ -69,6 +69,7 @@ function preparation(n, fields = {}) {
   return {
     applicationId: id(n), studentCaseId: CASE, institutionId: "i", programId: "p",
     applicationStatus: fields.status ?? "preparation", applicationVersion: "1",
+    intakeLabel: fields.intake ?? null, universityDeadlineOn: fields.deadline ?? null,
     content: { name: fields.name ?? `Каталог ${n}`, country: "MY", programs: [{ id: "p", title: "Программа каталога",
       intakes: [] }] },
   };
@@ -105,6 +106,14 @@ test("one row per university: an application and its catalogue preparation merge
   assert.equal(orphan.application, null);
   assert.equal(orphan.applicationId, id(3));
   assert.deepEqual(orphan.facts, ["Малайзия"]);
+});
+
+test("a choice without an application row in the read shows the application «Набор» and deadline from the choice read", () => {
+  const [orphan] = universityRows([], [preparation(3, { intake: "сентябрь 2027", deadline: "2026-11-30" })], NOW);
+  assert.equal(orphan.intake, "сентябрь 2027");
+  assert.equal(orphan.deadline.dateTime, "2026-11-30");
+  const [listed] = universityRows([application(3, { deadline: "2026-09-23" })], [preparation(3, { deadline: "2026-11-30" })], NOW);
+  assert.equal(listed.deadline.dateTime, "2026-09-23", "the application row stays the source when it is read");
 });
 
 test("the deadline: only the application's own deadline, Bishkek day, a word only before submission", () => {

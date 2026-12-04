@@ -618,12 +618,13 @@ function UniversityRowItem({
         workspace={workspace}
         application={application}
       />],
-      ["intake", <ApplicationIntakeForm
+      // «Набор» не прочитан — формы нет: пустое поле стёрло бы сохранённый «Набор» при правке срока.
+      ...(workspace.applicationIntakes !== null ? [["intake", <ApplicationIntakeForm
         key={`intake-${application.universityApplicationId}-${application.version}`}
         workspace={workspace}
         application={application}
         intakeLabel={row.intake}
-      />],
+      />] as const] : []),
       ["status", <ApplicationStatusForm
         key={`status-${application.universityApplicationId}-${application.version}`}
         workspace={workspace}

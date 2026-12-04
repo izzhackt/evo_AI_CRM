@@ -109,12 +109,14 @@ const P7A_WRAPPER_MIGRATIONS = [
   ["358_platform_student_payment_receipts.sql", "student_receipts"],
   // «Чек студента к уже принятой оплате»: одно действие finance.receipt.attach, объект payment_receipt_file (нового типа нет).
   ["360_platform_student_payment_proof.sql", "student_payment_proof"],
-  // «Мозг компании» (факты со сроком годности для ИИ-агентов): одно действие ai.fact.change и тип объекта ai_company_fact.
+  // «Мозг компании» (проверенные факты для ИИ-агентов): одно действие ai.fact.change и тип объекта ai_company_fact.
   ["381_platform_company_facts.sql", "company_facts"],
   // «Тестовый лид»: одно действие lead.testflag.change, объект lead (нового типа нет).
   ["385_platform_leads_is_test.sql", "leads_is_test"],
   // «Видео в шагах пути»: одно действие timeline.video.change и тип объекта timeline_video.
   ["390_platform_timeline_videos.sql", "timeline_videos"],
+  // «Теги дела»: одно действие case.tag.change, объект student_case (нового типа нет).
+  ["397_platform_case_tags.sql", "case_tags"],
 ].map(([file, slug]) => ({
   slug,
   source: readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"),
@@ -265,6 +267,7 @@ test("browser-safe allowlists match the SQL authority plus bounded extensions", 
     "case.payment.receipt.upload",
     "case.pipeline.move",
     "case.sales.owner.sync",
+    "case.tag.change",
     "case.tranche.save",
     "client.duplicate.merge",
     "company.file.download.grant",
@@ -724,6 +727,13 @@ test("ai.fact.change and ai_company_fact (381) are allowlisted and worded in Rus
   assert.equal(journalObject("ai_company_facts"), null);
   // Прежнее «ai.fact.record» (память помощника) осталось отдельным действием.
   assert.equal(journalEvent("ai.fact.record"), "Факт ИИ записан");
+});
+
+// «Теги дела» (миграция 397): действие видно в «Журнале действий» словами; объект — дело (тип уже в списке).
+test("case.tag.change (397) is allowlisted and worded in Russian", () => {
+  assert.ok(PLATFORM_AUDIT_ACTIONS.includes("case.tag.change"));
+  assert.ok(PLATFORM_AUDIT_RESOURCE_TYPES.includes("student_case"));
+  assert.equal(journalEvent("case.tag.change"), "Теги дела изменены");
 });
 
 // «Видео в шагах пути» (миграция 390): действие и тип объекта видны в «Журнале действий» словами, без сырых кодов.

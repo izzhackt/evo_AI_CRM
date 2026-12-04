@@ -80,6 +80,7 @@ import { closureWords, leadDisplayName } from "@/lib/v3/wording";
 import { studentPortalOrigin } from "@/lib/server/student-registration-link";
 import { caseAccountNamePrefill } from "@/lib/student-account-contract";
 import { readStudentCaseCabinet } from "@/lib/v3/lead-cabinet-source";
+import { readCaseTagsForCase } from "@/lib/v3/case-tags-source";
 import { loadStudentsCoverage } from "@/lib/v3/students-coverage-source";
 import { readStudentsHandoff, readStudentsOpenTasks, readStudentsQueue } from "@/lib/v3/students-queue-source";
 
@@ -408,7 +409,7 @@ export default async function ProfilePart({
   const leadTasksRead = leadSales && view && view.details.routeTarget.leadId && !leadSales.lead.nextActionText
     && !isStaffPreview(actor) && staffHasPermission(actor, "staff.task.read")
     ? readLeadTaskLinks(actor, view.details.routeTarget.leadId).then((links) => links.rows, () => null) : null;
-  const [curatorOptions, queueInput, caseWork, caseClosureRead, leadOwners, leadAgreement, leadCalls, leadDial, leadTasks, caseCabinet] = await Promise.all([
+  const [curatorOptions, queueInput, caseWork, caseClosureRead, leadOwners, leadAgreement, leadCalls, leadDial, leadTasks, caseCabinet, caseTags] = await Promise.all([
     curatorsRead,
     queueParse ? studentsQueueInput(actor, queueParse, params, curatorsRead.then((read) => read.curators)) : null,
     // «История» дела (03.12.2026): журнал читает `readProfileTarget` той же вкладки, здесь — последнее сообщение переписки.
@@ -432,6 +433,9 @@ export default async function ProfilePart({
     caseTarget && !isStaffPreview(actor)
       && (actor.systemRole === "admin" || staffHasPermission(actor, "case.read.full"))
       ? readStudentCaseCabinet(actor, caseTarget.studentCaseId).catch(() => null) : null,
+    // «Теги» дела (397): теги и список организации для «Сведений»; читатель — с `case.read.full`. Сбой — строки «Теги» нет.
+    caseTarget && staffHasPermission(actor, "case.read.full")
+      ? readCaseTagsForCase(actor, caseTarget.studentCaseId).catch(() => null) : null,
   ]);
   const caseClosure = previewClosure(actor, caseClosureRead);
   const caseCurators = curatorOptions.curators;
@@ -489,6 +493,7 @@ export default async function ProfilePart({
         ...caseAccountNamePrefill(view.profile.person, view.details.profileFields?.fields),
       } : null,
       closure: caseClosure,
+      tags: caseTags ? { ...caseTags, requestIds: { add: randomUUID(), remove: randomUUID() } } : null,
       hrefFor,
       curatorChange,
     });

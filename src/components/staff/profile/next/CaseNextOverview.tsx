@@ -6,6 +6,7 @@ import { caseFactValues, type CaseOverviewInput } from "../CaseOverview";
 import { CASE_FACTS_ID } from "../case-work-view";
 import { ApplicationsValue } from "./CaseApplications";
 import { CaseHandoff } from "./CaseHandoff";
+import { CaseTags } from "../CaseTags";
 import { NamedCard } from "./NamedCard";
 
 type Values = ReturnType<typeof caseFactValues>;
@@ -53,6 +54,7 @@ function FactsCard({ input, values }: Props) {
     { label: "Заявки", value: <ApplicationsValue input={input} /> },
     { label: "Переписка", value: values.chat },
     { label: "ИИ-помощники", value: values.aiConsent },
+    ...(input.tags ? [{ label: "Теги", value: <CaseTags input={input.tags} requestIds={input.tags.requestIds} /> }] : []),
   ];
   return (
     <NamedCard title="Сведения" id={CASE_FACTS_ID} testId="v3-case-facts">

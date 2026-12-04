@@ -38,9 +38,10 @@ export function AdmissionsColumnNext({ stage, title, direction, rows, tab, showC
     requestAnimationFrame(() => listRef.current?.querySelectorAll<HTMLElement>("li > article a[href^='/profile']")[limit]?.focus());
   };
   return (
-    <section ref={setNodeRef} aria-label={title} data-testid="v3-admissions-pipeline-column" data-stage={stage}
+    <section ref={setNodeRef} aria-label={title} data-testid="v3-admissions-pipeline-column" data-stage={stage} data-stage-tone={stage}
       className={cn("min-w-0 rounded-card", visibleNarrow ? "block" : "hidden @[43.75rem]:block", isOver && "outline-2 -outline-offset-2 outline-dashed outline-control-edge")}>
-      <BoardColumnCard title={title} count={rows.length} className={cn(isOver && "bg-surface-2")} headerClassName="@max-[43.75rem]:hidden">
+      {/* Цвет этапа (04.12.2026): полоса сверху колонки (`.v3-stage-band`), у карточек — точка их этапа. */}
+      <BoardColumnCard title={title} count={rows.length} className={cn("v3-stage-band", isOver && "bg-surface-2")} headerClassName="@max-[43.75rem]:hidden">
         <ul ref={listRef} className="flex flex-col gap-1.5">
           {rows.slice(0, limit).map((row) => (
             <li key={row.studentCaseId}>

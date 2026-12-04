@@ -10,7 +10,7 @@ import { stripCardWidth } from "@/features/home/HomeList";
 import { OVERVIEW_ROW_EMPTY, PAYMENT_ROW, SLOT_ID } from "@/test-fixtures/rpc-rows";
 import { favorites, homeHandlers, moveNow, restoreNow, setNow } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
-import { fakeTransport, preparationRow, universityRow, uuidN } from "@/test-fixtures/universities";
+import { fakeTransport, preparationRow, uuidN } from "@/test-fixtures/universities";
 
 jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhost:46421", supabasePublishableKey: "k", portalBaseUrl: "http://localhost:46430" }) }));
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
@@ -54,17 +54,13 @@ describe("«Ближайшие даты»", () => {
   });
 
   it("в окне 60 дней дат нет, а позже есть: «Дальше» и первая такая дата с годом", async () => {
-    const { transport } = fakeTransport(homeHandlers("MY", { student_portal_overview_v2: [OVERVIEW_ROW_EMPTY], student_portal_finance_v2: [] }));
+    const { transport } = fakeTransport(homeHandlers("MY", { student_portal_overview_v2: [OVERVIEW_ROW_EMPTY], student_portal_finance_v2: [payment("Взнос 9", "2027-05-01T08:00:00+00:00")] }));
     await renderPortal(<HomeScreen />, testApi(transport));
     const later = await screen.findByTestId("dates-later");
     expect(within(later).getByText("Дальше")).toBeTruthy();
-    // срок подачи избранного вуза 1 мая 2027 - другой год, поэтому справа год
+    // срок платежа 1 мая 2027 - другой год, поэтому справа год
     const row = within(later).getByTestId("date-2027-05-01");
     expect(within(row).getByText("2027")).toBeTruthy();
-    expect(within(row).getByText("Университет 1: последний день подачи")).toBeTruthy();
-    // строка ведёт на карточку самого вуза, а не на каталог
-    await fireEvent.press(row);
-    expect(navigate).toHaveBeenCalledWith(`/universities/${uuidN(1)}`);
     expect(screen.queryByText("Дат пока нет")).toBeNull();
   });
 
@@ -77,20 +73,12 @@ describe("«Ближайшие даты»", () => {
     expect(screen.queryByTestId("dates-later")).toBeNull();
   });
 
-  it("сроки своих программ идут в даты, а общая строка того же вуза не повторяет программу", async () => {
-    moveNow("2027-03-15T05:00:00Z"); // до срока подачи 1 мая 2027 меньше 60 дней
-    const confirmed = { ...preparationRow(1), deadlineStateAtSelection: "confirmed" };
-    const { transport } = fakeTransport(homeHandlers("MY", { student_portal_overview_v2: [OVERVIEW_ROW_EMPTY], student_portal_finance_v2: [], student_catalog_preparations_v1: [confirmed] }));
+  it("сроки и наборы каталога в датах не участвуют: у избранного вуза и программы строки даты нет", async () => {
+    moveNow("2027-03-15T05:00:00Z"); // до срока подачи набора каталога 1 мая 2027 меньше 60 дней
+    const { transport } = fakeTransport(homeHandlers("MY", { student_portal_overview_v2: [OVERVIEW_ROW_EMPTY], student_portal_finance_v2: [], student_catalog_preparations_v2: [preparationRow(1)] }));
     await renderPortal(<HomeScreen />, testApi(transport));
-    const rows = await screen.findAllByTestId("date-2027-05-01", {}, { timeout: 3000 });
-    await screen.findByText(/^Информатика, Университет 1/);
-    const titles = screen.getAllByTestId("date-2027-05-01").map((node) => within(node).getByText(/последний день подачи/).props.children);
-    // две строки в один день: срок программы вуза 1 и срок вуза 2 (у вуза 1 общей строки нет)
-    expect(rows).toHaveLength(2);
-    expect(titles.sort()).toEqual(["Информатика, Университет 1: последний день подачи", "Университет 2: последний день подачи"]);
-    // срок программы ведёт на экран этой программы (веб: `/portal/preparations/<applicationId>`)
-    await fireEvent.press(screen.getAllByTestId("date-2027-05-01").find((node) => within(node).queryByText(/^Информатика/) !== null)!);
-    expect(navigate).toHaveBeenCalledWith(`/preparations/${uuidN(1, "bbbbbbbb")}`);
+    expect(await screen.findByText("Дат пока нет")).toBeTruthy();
+    expect(screen.queryByTestId("date-2027-05-01")).toBeNull();
   });
 
   it("Китай: официальные даты CSCA - последний день регистрации и экзамен; строка ведёт в раздел CSCA", async () => {
@@ -248,7 +236,7 @@ describe("«Мои вузы» лентой", () => {
     expect(stripCardWidth(1024)).toBe(320);
   });
 
-  it("лента вбок: привязка к карточкам; под названием - «город · страна» и срок подачи", async () => {
+  it("лента вбок: привязка к карточкам; под названием - «город · страна»", async () => {
     const { transport } = fakeTransport(homeHandlers("MY", { student_university_favorites_v1: favorites(3) }));
     await renderPortal(<HomeScreen />, testApi(transport));
     const strip = await screen.findByTestId("home-favorites");
@@ -258,16 +246,15 @@ describe("«Мои вузы» лентой", () => {
     expect(strip.props.snapToInterval).toBe(width + 12); // шаг ленты - карточка и промежуток
     expect(within(card).getByText("Университет 1")).toBeTruthy();
     expect(within(card).getByText("Куала-Лумпур · Малайзия")).toBeTruthy();
-    // срок подачи тем же текстом, что у карточек каталога, с заглавной буквы
-    expect(within(card).getByTestId(`fav-intake-${uuidN(1)}`)).toHaveTextContent("Подача до 1 мая 2027 г.");
+    // строки набора на карточке нет: наборы ушли из каталога
+    expect(within(card).queryByTestId(`fav-intake-${uuidN(1)}`)).toBeNull();
     expect(screen.getByTestId(`fav-${uuidN(3)}`)).toBeTruthy();
-    // новый вид: фото 280 x 180 со скруглением 18, название 17 жирным, место и срок 14
+    // новый вид: фото 280 x 180 со скруглением 18, название 17 жирным, место 14
     const photo = within(card).getByTestId(new RegExp(`^fav-photo-${uuidN(1)}`), { includeHiddenElements: true });
     expect(flat(photo).height).toBe(Math.round((width * 180) / 280));
     expect(flat(photo.parent!)).toMatchObject({ borderRadius: 18, overflow: "hidden" });
     expect(flat(within(card).getByText("Университет 1"))).toMatchObject({ fontSize: 17, fontFamily: "GolosText-Bold" });
     expect(flat(within(card).getByText("Куала-Лумпур · Малайзия")).fontSize).toBe(14);
-    expect(flat(within(card).getByTestId(`fav-intake-${uuidN(1)}`))).toMatchObject({ fontSize: 14, fontFamily: "GolosText-SemiBold" });
   });
 
   it("«Мой список»: вкладки-чипы справа от заголовка - выбранная тёмная, вторая на поверхности с рамкой; цель нажатия 44", async () => {
@@ -285,33 +272,14 @@ describe("«Мои вузы» лентой", () => {
     expect(flat(screen.getByTestId("tab-chip-universities")).backgroundColor).toBe(lightTokens.surface);
   });
 
-  it("у вуза без открытого набора строки набора нет (веб HomeFavorites); нажатие ведёт на карточку вуза", async () => {
-    // набор без срока подачи и без начала: ближайшей даты нет, и строки «даты уточняются» на карточке веб не пишет
-    const noDates = (args?: Record<string, unknown>) => ({
-      items: ((args?.p_institution_ids as string[]) ?? []).map((id) => {
-        const row = universityRow(Number(id.slice(-12)), "Вуз без дат");
-        const program = row.content.programs[0];
-        return { ...row, content: { ...row.content, programs: [{ ...program, intakes: [{ ...program.intakes[0], applicationDeadline: null, startMonth: null }] }] } };
-      }),
-      nextOffset: null,
-    });
-    const { transport } = fakeTransport(homeHandlers("MY", { student_university_catalog_by_ids_v1: noDates }));
-    await renderPortal(<HomeScreen />, testApi(transport));
-    const card = await screen.findByTestId(`fav-${uuidN(1)}`);
-    expect(within(card).queryByTestId(`fav-intake-${uuidN(1)}`)).toBeNull();
-    expect(screen.queryByText(/Даты уточняются/)).toBeNull();
-    // читалка слышит то же, что видно: название и место, без строки набора
-    expect(card.props.accessibilityLabel).toBe("Вуз без дат. Куала-Лумпур · Малайзия");
-    await fireEvent.press(card);
-    expect(navigate).toHaveBeenCalledWith(`/universities/${uuidN(1)}`);
-  });
-
-  it("метка карточки несёт видимые строки: название, место и срок подачи", async () => {
+  it("нажатие на карточку ведёт на карточку вуза; читалка слышит название и место", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     const card = await screen.findByTestId(`fav-${uuidN(1)}`);
-    expect(within(card).getByTestId(`fav-intake-${uuidN(1)}`)).toHaveTextContent("Подача до 1 мая 2027 г.");
-    expect(card.props.accessibilityLabel).toBe("Университет 1. Куала-Лумпур · Малайзия. Подача до 1 мая 2027 г.");
+    expect(screen.queryByText(/Даты уточняются/)).toBeNull();
+    expect(card.props.accessibilityLabel).toBe("Университет 1. Куала-Лумпур · Малайзия");
+    await fireEvent.press(card);
+    expect(navigate).toHaveBeenCalledWith(`/universities/${uuidN(1)}`);
   });
 });
 

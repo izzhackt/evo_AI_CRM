@@ -3,9 +3,9 @@ import type { UniversityProgram } from "../platform-university-catalog";
 /**
  * Признаки программы для подбора на странице вуза (10.11.2026, «детальный фильтр, чтобы в выдаче было 2-3 карточки»).
  * В каталоге нет поля «направление», поэтому оно выводится из английского названия программы по ключевым словам; чего
- * не узнали - «Другое» (`other`), а не догадка. Месяцы начала - из дат набора и из русских названий месяцев в подписи
- * набора («Февраль / июль / октябрь»). Длительность - из текста «3 года», «1,5 года», «18 месяцев»; не разобрали - `null`.
- * Неизвестные месяц и длительность программу из подбора не убирают (`programMatches`). Чистые функции, без React.
+ * не узнали - «Другое» (`other`), а не догадка. Длительность - из текста «3 года», «1,5 года», «18 месяцев»; не разобрали -
+ * `null`. Неизвестная длительность программу из подбора не убирает (`programMatches`). Месяца начала нет: наборы ушли из
+ * каталога (решение владельца 04.12.2026). Чистые функции, без React.
  */
 
 export const PROGRAM_FIELDS = [
@@ -16,7 +16,7 @@ export type ProgramField = (typeof PROGRAM_FIELDS)[number];
 export const PROGRAM_DURATIONS = ["short", "two", "three", "four"] as const;
 export type ProgramDuration = (typeof PROGRAM_DURATIONS)[number];
 
-export type ProgramFacets = Readonly<{ field: ProgramField; months: readonly number[]; duration: ProgramDuration | null }>;
+export type ProgramFacets = Readonly<{ field: ProgramField; duration: ProgramDuration | null }>;
 
 // Порядок важен: первое совпадение решает («Business Information Technology» - IT, «Biomedical Engineering» - медицина,
 // «Tourism Management» - туризм, а не бизнес). Слово «global» записано как `globa[l]`: страж общих импортов приложения
@@ -38,21 +38,6 @@ export function programField(title: string): ProgramField {
   return FIELD_RULES.find(([, rule]) => rule.test(title))?.[0] ?? "other";
 }
 
-const MONTH_STEMS = ["январ", "феврал", "март", "апрел", "ма[йя]", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"] as const;
-
-/** Месяцы начала (1-12) по всем наборам программы, по возрастанию, без повторов. */
-export function programMonths(program: UniversityProgram): readonly number[] {
-  const months = new Set<number>();
-  for (const intake of program.intakes) {
-    const date = intake.startDate ?? intake.startMonth;
-    if (date) months.add(Number(date.slice(5, 7)));
-    MONTH_STEMS.forEach((stem, index) => {
-      if (new RegExp(`(^|[^а-яё])${stem}`, "iu").test(intake.label)) months.add(index + 1);
-    });
-  }
-  return [...months].filter((month) => month >= 1 && month <= 12).sort((a, b) => a - b);
-}
-
 /** Длительность в годах из «3 года», «1,5 года», «18 месяцев», «4 недели»; не разобрали - null. */
 export function programYears(duration: string | null | undefined): number | null {
   const match = duration?.match(/(\d+(?:[.,]\d+)?)\s*(год|лет|year|мес|month|недел|week|семестр)/iu);
@@ -72,21 +57,18 @@ export function programDuration(duration: string | null | undefined): ProgramDur
 }
 
 export function programFacets(program: UniversityProgram): ProgramFacets {
-  return { field: programField(program.title), months: programMonths(program), duration: programDuration(program.duration) };
+  return { field: programField(program.title), duration: programDuration(program.duration) };
 }
 
-/** Выбор в подборе: пустая строка - «Все». Месяц - число 1-12 строкой. */
-export type ProgramPick = Readonly<{ level: string; field: string; month: string; duration: string }>;
+/** Выбор в подборе: пустая строка - «Все». */
+export type ProgramPick = Readonly<{ level: string; field: string; duration: string }>;
 
 /**
- * Подходит ли программа под выбор. Неизвестные месяц начала и длительность программу не прячут (10.11.2026, «верни все
- * программы»): в каталоге у четверти программ Малайзии их нет, и при «Июле» пропадали программы, которые могут
- * начинаться в июле.
+ * Подходит ли программа под выбор. Неизвестная длительность программу не прячет (10.11.2026, «верни все программы»).
  */
 export function programMatches(item: ProgramFacets & Readonly<{ level: string }>, pick: ProgramPick): boolean {
   return (!pick.level || item.level === pick.level)
     && (!pick.field || item.field === pick.field)
-    && (!pick.month || item.months.length === 0 || item.months.includes(Number(pick.month)))
     && (!pick.duration || item.duration === null || item.duration === pick.duration);
 }
 

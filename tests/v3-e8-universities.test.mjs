@@ -67,10 +67,11 @@ function application(n, fields = {}) {
 }
 function preparation(n, fields = {}) {
   return {
-    applicationId: id(n), studentCaseId: CASE, institutionId: "i", programId: "p", intakeId: "k", deadlineStateAtSelection: fields.state ?? "confirmed",
+    applicationId: id(n), studentCaseId: CASE, institutionId: "i", programId: "p",
     applicationStatus: fields.status ?? "preparation", applicationVersion: "1",
+    intakeLabel: fields.intake ?? null, universityDeadlineOn: fields.deadline ?? null,
     content: { name: fields.name ?? `Каталог ${n}`, country: "MY", programs: [{ id: "p", title: "Программа каталога",
-      intakes: [{ id: "k", label: "Осень 2027", applicationDeadline: fields.deadline ?? null }] }] },
+      intakes: [] }] },
   };
 }
 
@@ -92,35 +93,40 @@ test("one row per university: an application and its catalogue preparation merge
   const rows = universityRows([
     application(1, { institution: "Ручной вуз", country: "CN", degree: "bachelor", addedBy: "Сотрудник" }),
     application(2, { institution: "Имя из заявки", primary: true }),
-  ], [preparation(2, { name: "Имя из каталога", deadline: "2026-11-30" }), preparation(3, { name: "Без строки заявки" })], NOW);
+  ], [preparation(2, { name: "Имя из каталога" }), preparation(3, { name: "Без строки заявки" })], NOW, { [id(1)]: "сентябрь 2027", [id(3)]: null });
   assert.deepEqual(rows.map((row) => row.university), ["Имя из каталога", "Ручной вуз", "Без строки заявки"]);
   const [main, manual, orphan] = rows;
   assert.equal(main.primary, true);
   assert.equal(main.program, "Программа каталога");
-  assert.equal(main.intake, "Осень 2027", "the catalogue intake names the row");
-  assert.equal(manual.intake, null, "the application `intake` is the case's intake — same on every row, not shown");
+  assert.equal(main.intake, null, "no intake unless the counselor filled it for this application (nothing from the catalogue or the case)");
   assert.deepEqual(manual.facts, ["Китай", "Бакалавриат"]);
   assert.equal(manual.addedBy, "Сотрудник");
+  assert.equal(manual.intake, "сентябрь 2027", "the application's own «Набор» from the intakes map");
+  assert.equal(orphan.intake, null, "a null in the map is no intake");
   assert.equal(orphan.application, null);
   assert.equal(orphan.applicationId, id(3));
   assert.deepEqual(orphan.facts, ["Малайзия"]);
 });
 
-test("the deadline: Bishkek day, own deadline first, a word only before submission, unconfirmed named", () => {
-  const [catalogue] = universityRows([application(1)], [preparation(1, { deadline: "2026-11-30" })], NOW);
-  assert.deepEqual({ ...catalogue.deadline }, { dateTime: "2026-11-30", text: "30.11", word: { text: "через 68 дн", tone: "upcoming" }, unconfirmed: false });
-  const [own] = universityRows([application(1, { deadline: "2026-09-23" })], [preparation(1, { deadline: "2026-11-30" })], NOW);
-  assert.equal(own.deadline.text, "23.09", "the application's own deadline wins over the catalogue");
-  assert.equal(own.deadline.word.tone, "today");
+test("a choice without an application row in the read shows the application «Набор» and deadline from the choice read", () => {
+  const [orphan] = universityRows([], [preparation(3, { intake: "сентябрь 2027", deadline: "2026-11-30" })], NOW);
+  assert.equal(orphan.intake, "сентябрь 2027");
+  assert.equal(orphan.deadline.dateTime, "2026-11-30");
+  const [listed] = universityRows([application(3, { deadline: "2026-09-23" })], [preparation(3, { deadline: "2026-11-30" })], NOW);
+  assert.equal(listed.deadline.dateTime, "2026-09-23", "the application row stays the source when it is read");
+});
+
+test("the deadline: only the application's own deadline, Bishkek day, a word only before submission", () => {
+  const [catalogue] = universityRows([application(1)], [preparation(1)], NOW);
+  assert.equal(catalogue.deadline, null, "no deadline from the catalogue (intakes left the catalogue, 04.12.2026)");
+  const [own] = universityRows([application(1, { deadline: "2026-09-23" })], [preparation(1)], NOW);
+  assert.deepEqual({ ...own.deadline }, { dateTime: "2026-09-23", text: "23.09", word: { text: "сегодня", tone: "today" } });
   const [late] = universityRows([application(1, { deadline: "2026-09-18", status: "ready" })], [], NOW);
   assert.deepEqual({ ...late.deadline.word }, { text: "прошёл 5 дн", tone: "overdue" });
   const [submitted] = universityRows([application(1, { deadline: "2026-09-18", status: "submitted" })], [], NOW);
   assert.equal(submitted.deadline.word, null, "after submission the deadline is a date, not an alarm");
   const [nextYear] = universityRows([application(1, { deadline: "2027-01-15" })], [], NOW);
   assert.equal(nextYear.deadline.text, "15.01.27", "the year only when it is not the current one");
-  const [unconfirmed] = universityRows([application(1)], [preparation(1, { deadline: "2026-11-30", state: "needs_confirmation" })], NOW);
-  assert.equal(unconfirmed.deadline.unconfirmed, true);
-  assert.equal(unconfirmed.deadline.word, null);
   const [none] = universityRows([application(1)], [], NOW);
   assert.equal(none.deadline, null);
 });
@@ -158,13 +164,13 @@ test("one list, one add button: the catalogue is the page's main action unless �
   assert.match(surfaces.get("decision"), /<div class="order-last flex flex-wrap items-center gap-x-1\.5 t-body-compact text-fg-2 @min-\[48rem\]\/unis:order-none"><span>Вуза нет в каталоге\?<\/span>/u);
 });
 
-test("a row: university · program · intake, the path with one chip, the deadline and who added it", () => {
+test("a row: university · program, the path with one chip, the own deadline and who added it", () => {
   const html = surfaces.get("decision");
   const rows = [...html.matchAll(/<li class="py-3" data-testid="v3-profile-application"[\s\S]*?(?=<li class="py-3" data-testid="v3-profile-application"|<\/ul>)/gu)].map(([row]) => row);
   assert.equal(rows.length, 3);
   const [main, submitted, decided] = rows.map((row) => text(visible(row)));
   assert.match(rows[0], /data-primary="true"/u);
-  assert.match(main, /^Шанхайский университет ★ основной Международная торговля · Осень 2027 Китай · Бакалавриат · Добавил: Айгүл Осмонова вариант — шаг 1 из 3: вариант, заявка подана, решение Срок подачи 30\.11 через 68 дн Документы программы \?$/u, "правило отправки — за «?» рядом с разделом");
+  assert.match(main, /^Шанхайский университет ★ основной Международная торговля Китай · Бакалавриат · Добавил: Айгүл Осмонова вариант — шаг 1 из 3: вариант, заявка подана, решение Документы программы \?$/u, "правило отправки — за «?» рядом с разделом; ни набора, ни срока из каталога");
   // Порядок чтения: путь и срок — до подтверждения и партнёра (на телефоне это и порядок строк).
   assert.match(submitted, /Добавил: Айгүл Осмонова заявка подана — шаг 2 из 3: вариант, заявка подана, решение Срок подачи 30\.09 Подтверждение: Номер заявления 0000 \(синтетика\)$/u);
   assert.match(decided, /получен оффер — шаг 3 из 3: вариант, заявка подана, решение Срок подачи 15\.08 Партнёр: Партнёр «Синтетика» · Решение: Оффер № 0000 Ссылка партнёра \(откроется в новой вкладке\)$/u);
@@ -175,14 +181,18 @@ test("a row: university · program · intake, the path with one chip, the deadli
   for (const row of rows) assert.doesNotMatch(visible(row), /→/u, "no repeated three-step path");
   assert.match(rows[1], /<p class="t-meta" data-step="1"><span class="v3-chip t-caption" data-tone="neutral">заявка подана<\/span><span class="sr-only"> — шаг 2 из 3: вариант, заявка подана, решение<\/span><\/p>/u);
   assert.match(rows[2], /<span class="v3-chip t-caption" data-tone="ok">получен оффер<\/span>/u);
-  assert.match(rows[0], /<time dateTime="2026-11-30" class="font-mono tabular-nums text-fg">30\.11<\/time> <span class="v3-due t-caption" data-due="upcoming">через 68 дн<\/span>/u);
+  assert.match(rows[1], /<time dateTime="2026-09-30" class="font-mono tabular-nums text-fg">30\.09<\/time>/u, "the application's own deadline stays");
   // «⋯»: три формы строки и пакет партнёру; формы стоят скрытыми под строкой.
-  assert.match(rows[1], /aria-label="Ещё: Университет Малайи"[\s\S]*?>Параметры заявки<[\s\S]*?>Отметить статус<[\s\S]*?>Партнёр и решение<[\s\S]*?href="[^"]*&amp;panel=packets&amp;packet_application=66666666-5555-4555-8555-000000000002#partner-packets"[^>]*>Пакет партнёру</u);
-  for (const panel of ["details", "status", "partner"]) assert.match(rows[1], new RegExp(`<section hidden="" [^>]*data-row-panel="${panel}"`, "u"));
+  assert.match(rows[1], /aria-label="Ещё: Университет Малайи"[\s\S]*?>Параметры заявки<[\s\S]*?>Набор и срок подачи<[\s\S]*?>Отметить статус<[\s\S]*?>Партнёр и решение<[\s\S]*?href="[^"]*&amp;panel=packets&amp;packet_application=66666666-5555-4555-8555-000000000002#partner-packets"[^>]*>Пакет партнёру</u);
+  assert.match(text(visible(rows[1])), /Компьютерные науки · Набор: сентябрь 2027/u, "the counselor's «Набор» sits on the secondary line");
+  assert.match(rows[1], /name="intake_label"[^>]*maxLength="120"|maxLength="120"[^>]*name="intake_label"/u);
+  assert.equal([...rows[1].matchAll(/name="university_deadline_on"/gu)].length, 2, "the deadline: one hidden copy in the details form, one date input in the intake form");
+  assert.doesNotMatch(rows[0], /Набор:/u, "no «Набор» when none is set");
+  for (const panel of ["details", "intake", "status", "partner"]) assert.match(rows[1], new RegExp(`<section hidden="" [^>]*data-row-panel="${panel}"`, "u"));
   assert.match(rows[1], /<form[^>]*>[\s\S]*?name="application_id" value="66666666-5555-4555-8555-000000000002"[\s\S]*?<select name="status" required=""/u);
   const many = surfaces.get("many");
   assert.match(text(visible(many)), /Карлов университет Медицина Чехия · Магистратура · Добавил: Айгүл Осмонова отозвана/u, "off the path: only the status word");
-  assert.match(text(visible(many)), /Университет Цинхуа Архитектура · Осень 2027 Китай вариант — шаг 1 из 3: вариант, заявка подана, решение Срок подачи 15\.01\.27 · нужно подтвердить Документы программы/u);
+  assert.match(text(visible(many)), /Университет Цинхуа Архитектура Китай вариант — шаг 1 из 3: вариант, заявка подана, решение Документы программы/u, "a catalogue choice: no intake and no catalogue deadline");
   assert.match(many, /<span class="v3-due t-caption" data-due="today">сегодня<\/span>/u);
   assert.match(many, /<span class="v3-due t-caption" data-due="overdue">прошёл 5 дн<\/span>/u);
   assert.match(many, /<span class="v3-chip t-caption" data-tone="danger">отказ вуза<\/span>/u);

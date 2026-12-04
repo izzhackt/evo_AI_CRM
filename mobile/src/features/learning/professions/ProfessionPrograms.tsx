@@ -10,13 +10,13 @@ import { useQuery } from "@tanstack/react-query";
 import type { ProfessionProgramRow } from "@web/lib/portal/profession-guide";
 import type { ProfessionLinkedProgramRef } from "@web/lib/portal/professions";
 import { Landmark } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { Chevron, HubCard, IconTile, font } from "@/features/hub/parts";
 import { loadProfessionPrograms } from "@/features/learning/professions/api";
-import { monthLabel, tuitionLabel } from "@/features/learning/professions/model";
+import { tuitionLabel } from "@/features/learning/professions/model";
 import { BulletList } from "@/features/learning/professions/ProfessionsParts";
 import { FavoriteButton, ProgramFacts, type ProgramFact } from "@/features/learning/professions/ProgramParts";
 import { useFavoriteIds, useToggleFavorite, useUniversityIndex } from "@/features/universities/hooks";
@@ -74,11 +74,10 @@ export function ProfessionPrograms({ refs, directions }: { refs: readonly Profes
   const { m } = useLang();
   const { transport, userKey } = usePortalApi();
   const universities = useUniversityIndex();
-  const now = useMemo(() => new Date(), []);
   const index = universities.index;
   const rows = useQuery({
     queryKey: ["portal", userKey, "profession-programs", index?.version ?? null, refs.map((ref) => `${ref.institution_photo_key}/${ref.program_hint}`)],
-    queryFn: () => loadProfessionPrograms(transport, refs, index?.universities ?? [], now),
+    queryFn: () => loadProfessionPrograms(transport, refs, index?.universities ?? []),
     enabled: index !== null,
     staleTime: 0,
   });
@@ -127,9 +126,8 @@ function ProgramCard({ row, favorites }: { row: ProfessionProgramRow; favorites:
   const facts: readonly ProgramFact[] = [
     [p.colCountry, row.countryName ? row.countryName[lang] : missing, false],
     [p.colCost, row.tuition ? tuitionLabel(row.tuition, lang, p.approx) : missing, row.tuition !== null],
-    [p.colIntake, row.nextStartMonth ? monthLabel(row.nextStartMonth, lang) : missing, false],
   ];
-  const known = row.countryName !== null || row.tuition !== null || row.nextStartMonth !== null;
+  const known = row.countryName !== null || row.tuition !== null;
   const note = id === null ? p.universityMissing : !row.programFound ? p.programMissing : null;
   return (
     <HubCard testID={`program-${row.ref.institution_photo_key}`} style={{ padding: 16, gap: 12 }}>

@@ -1,5 +1,5 @@
-// «Программы вуза» на странице вуза (веб: раздел в Detail.tsx): подбор с карточками, окно программы с наборами и кнопкой
-// «Добавить в мои программы». Прежде все программы шли подряд полными карточками с наборами, у UTM их 270, у Universiti Malaya 252,
+// «Программы вуза» на странице вуза (веб: раздел в Detail.tsx): подбор с карточками, окно программы с кнопкой
+// «Добавить в мои программы». Прежде все программы шли подряд полными карточками, у UTM их 270, у Universiti Malaya 252,
 // у вузов Китая до 77: «километровый список», который владелец отверг 10.11.2026.
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,20 +11,20 @@ import { SectionHeading } from "@/features/hub/parts";
 import { preparationHref } from "@/features/preparations/routes";
 import { useLang } from "@/i18n/LangProvider";
 
-import { IntakeSelect } from "./IntakeSelect";
 import type { UniversityStrings } from "./model";
 import { ProgramDialog } from "./ProgramDialog";
 import { ProgramPicker } from "./ProgramPicker";
+import { ProgramSelect } from "./ProgramSelect";
 import { programOptions, programRows } from "./program-model";
 
 /** Если окно не сообщило, что закрылось (на iOS это `onDismiss`), на экран программы переходим по таймеру: после выбора студент не остаётся ни с чем. */
 const FOLLOW_FALLBACK_MS = Platform.OS === "ios" ? 900 : 50;
 
-export function ProgramSection({ detail, strings, now, onRefresh }: { detail: StudentUniversityDetail; strings: UniversityStrings; now: Date; onRefresh: () => void }) {
+export function ProgramSection({ detail, strings, onRefresh }: { detail: StudentUniversityDetail; strings: UniversityStrings; onRefresh: () => void }) {
   const { lang } = useLang();
   const content = detail.university.content;
   const rows = useMemo(() => programRows(content.programs), [content.programs]);
-  const options = useMemo(() => programOptions(rows, content, strings, lang), [rows, content, strings, lang]);
+  const options = useMemo(() => programOptions(rows, content, strings), [rows, content, strings]);
   const [openId, setOpenId] = useState<string | null>(null);
   // Какая программа открыта сейчас. Читается из обработчиков, которые могут сработать позже отрисовки (выбор заканчивается через
   // секунды), поэтому не только состояние. Уход с экрана тоже закрывает окно.
@@ -42,7 +42,7 @@ export function ProgramSection({ detail, strings, now, onRefresh }: { detail: St
     openRef.current = open === null ? null : open.program.id;
   }, [open]);
 
-  // К странице программы ведут два пути: после добавления и кнопка «Открыть» у уже добавленного набора. И там и там окно закрывается,
+  // К странице программы ведут два пути: после добавления и кнопка «Открыть» у уже добавленной программы. И там и там окно закрывается,
   // и только потом открывается страница: нативное окно iOS, ещё уезжающее вниз, не даёт показать следующий экран (страница
   // открывалась бы ПОД ним). Переход один раз, по `onDismiss` окна или по таймеру, что раньше.
   const follow = useRef<string | null>(null);
@@ -81,16 +81,12 @@ export function ProgramSection({ detail, strings, now, onRefresh }: { detail: St
       {/* Заголовок 19 жирным, как у секций нового вида; число программ - в сводке подбора («12 программ»), у заголовка его нет. */}
       <SectionHeading title={strings.programsHeading} />
       {/* Абзаца «Новые программы в «Мои программы» открывает куратор при активном сопровождении… Запишитесь на консультацию выше.» над
-          списком нет (решение владельца 02.12.2026): у студента, которому выбор закрыт, раздел остаётся списком программ, а на наборах
-          нет кнопки «Добавить» (`IntakeSelect`). Строка `preparations.caseIneligible` остаётся в словаре веба, где её показывают. */}
+          списком нет (решение владельца 02.12.2026): у студента, которому выбор закрыт, раздел остаётся списком программ, а на программах
+          нет кнопки «Добавить» (`ProgramSelect`). Строка `preparations.caseIneligible` остаётся в словаре веба, где её показывают. */}
       <ProgramPicker rows={rows} options={options} strings={strings} lang={lang} onOpen={show} />
       <ProgramDialog row={open} strings={strings} onClose={() => show(null)} onDismiss={flush}>
         {(row) => (
-          <View style={{ gap: 12 }}>
-            {row.program.intakes.map((intake, index) => (
-              <IntakeSelect key={intake.id ?? index} intake={intake} program={row.program} detail={detail} strings={strings} now={now} lang={lang} onOpenApplication={(applicationId) => openApplication(row.program.id, applicationId)} onRefresh={onRefresh} />
-            ))}
-          </View>
+          <ProgramSelect program={row.program} detail={detail} onOpenApplication={(applicationId) => openApplication(row.program.id, applicationId)} onRefresh={onRefresh} />
         )}
       </ProgramDialog>
     </View>

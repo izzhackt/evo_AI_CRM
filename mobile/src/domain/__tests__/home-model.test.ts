@@ -1,5 +1,4 @@
 import { getPortalStrings } from "@web/lib/portal/i18n";
-import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 
 import {
   HOME_CASE_ROWS,
@@ -18,7 +17,6 @@ import {
 import { buildPortalOverview } from "@/domain/portal-source";
 
 import { OVERVIEW_ROW, PAYMENT_ROW, SLOT_ID } from "@/test-fixtures/rpc-rows";
-import { preparationRow, uuidN } from "@/test-fixtures/universities";
 
 describe("порядок блоков Главной (под шапкой пути)", () => {
   it("assisted со страной: задача, дело, «Мой список» выше дат, CSCA для Китая; блока «Что нового» нет", () => {
@@ -48,46 +46,16 @@ describe("параметры ссылок на Главную", () => {
 });
 
 describe("ближайшие даты", () => {
-  const home = getPortalStrings("home", "ru");
   const admission = getPortalStrings("admission", "ru");
-  const university = (id: string, intake: { applicationDeadline: string | null; startDate: string | null; startMonth: string | null }): PublishedUniversity => ({
-    id,
-    version: 1,
-    publishedAt: "2026-01-01T00:00:00+00:00",
-    content: {
-      name: `Вуз ${id}`,
-      country: "MY",
-      city: "Куала-Лумпур",
-      programs: [{ id: "p", title: "Программа", level: "bachelor", intakes: [{ id: "i", label: "Осень", deadlineTime: null, timezone: null, status: "open", note: "", sourceUrl: "https://example.org", verifiedOn: "2026-01-01", ...intake }] }],
-    } as never,
-  });
-  const base = { overview: null, favorites: null, preparations: null, csca: [], admission, home, now: new Date("2026-09-01T00:00:00Z") } as const;
+  const base = { overview: null, csca: [], admission, now: new Date("2026-09-01T00:00:00Z") } as const;
 
-  it("сроки действий и дедлайн вуза; месяц старта без дня пропускается; вуз ведёт на свою карточку", () => {
+  it("сроки действий ведут на свои строки; сроки программ и наборов каталога в датах не участвуют", () => {
     const overview = buildPortalOverview([OVERVIEW_ROW], [PAYMENT_ROW]);
-    const dates = collectHomeDates({
-      ...base,
-      overview,
-      favorites: [university("A", { applicationDeadline: "2027-02-01", startDate: null, startMonth: null }), university("B", { applicationDeadline: null, startDate: null, startMonth: "2027-09" })],
-    });
-    expect(dates.map((d) => d.title)).toEqual(["Замените документ: Паспорт", "Оплата: Услуги EVO", "Вуз A: последний день подачи"]);
-    expect(dates.map((d) => d.day)).toEqual(["2026-09-12", "2026-10-01", "2027-02-01"]);
+    const dates = collectHomeDates({ ...base, overview });
+    expect(dates.map((d) => d.title)).toEqual(["Замените документ: Паспорт", "Оплата: Услуги EVO"]);
+    expect(dates.map((d) => d.day)).toEqual(["2026-09-12", "2026-10-01"]);
     // документ ведёт на свою строку «Документов» (веб `/portal/documents#document-<slotId>`), оплата - на «Оплату»
-    expect(dates.map((d) => d.href)).toEqual([`/documents?focus=${SLOT_ID}`, "/payments", "/universities/A"]);
-  });
-
-  it("сроки своих программ идут в даты, а общая строка того же вуза из избранного их не повторяет", () => {
-    const confirmed = { ...preparationRow(1), deadlineStateAtSelection: "confirmed" } as never;
-    const unconfirmed = preparationRow(2) as never; // срок «нужно уточнить» датой не считается
-    const dates = collectHomeDates({
-      ...base,
-      preparations: [confirmed, unconfirmed],
-      favorites: [university(uuidN(1), { applicationDeadline: "2027-02-01", startDate: null, startMonth: null }), university("Z", { applicationDeadline: "2027-03-01", startDate: null, startMonth: null })],
-    });
-    expect(dates.map((d) => d.title)).toEqual(["Информатика, Университет 1: последний день подачи", "Вуз Z: последний день подачи"]);
-    // срок программы ведёт на экран этой программы (веб `/portal/preparations/<applicationId>`), а не на общий список
-    expect(dates[0]).toMatchObject({ day: "2027-05-01", href: `/preparations/${uuidN(1, "bbbbbbbb")}` });
-    expect(dates.some((d) => d.title.startsWith("Вуз " + uuidN(1)))).toBe(false);
+    expect(dates.map((d) => d.href)).toEqual([`/documents?focus=${SLOT_ID}`, "/payments"]);
   });
 
   it("официальные даты CSCA: адрес веба превращается в маршрут приложения", () => {

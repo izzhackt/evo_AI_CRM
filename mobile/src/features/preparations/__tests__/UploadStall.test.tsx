@@ -86,7 +86,7 @@ const ITEM = itemId(0);
 
 async function open() {
   const { transport, calls } = fakeTransport({
-    student_catalog_preparations_v1: [preparationRow(1)],
+    student_catalog_preparations_v2: [preparationRow(1)],
     application_package_readiness_v1: readiness(requirements([requirementItem(0)]), [documentState(0)]),
   });
   const io = makeIo({ over: { createUploader: createProgramUploader, fingerprint: fingerprintFile } });

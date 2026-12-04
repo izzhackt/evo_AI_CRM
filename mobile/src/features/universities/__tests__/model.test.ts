@@ -104,14 +104,15 @@ describe("город", () => {
 });
 
 describe("карточка, место и поиск", () => {
-  it("место: город из карточки города, иначе подпись вуза; срок и уровни", () => {
+  it("место: город из карточки города, иначе подпись вуза; уровни", () => {
     const zeta = index.universities.find((u) => u.name === "Университет Зета")!;
     const lone = index.universities.find((u) => u.name === "Институт без города")!;
     expect(universityPlace(index, zeta, "ru")).toBe("Куала-Лумпур · Малайзия");
     expect(universityPlace(index, lone, "ru")).toBe("Путраджая · Малайзия");
-    const tile = tileModel(index, zeta, { strings: ru, lang: "ru", now: new Date("2099-01-01"), showPlace: false });
-    expect(tile).toMatchObject({ place: null, levels: ["Бакалавриат"], intake: "подача до 1 мая 2099 г." });
-    expect(tileModel(index, lone, { strings: ru, lang: "ru", now: new Date("2026-11-09"), showPlace: true }).intake).toMatch(/^старт /);
+    const tile = tileModel(index, zeta, { strings: ru, lang: "ru", showPlace: false });
+    expect(tile).toMatchObject({ place: null, levels: ["Бакалавриат"] });
+    expect(tile).not.toHaveProperty("intake"); // набора каталога в карточке нет
+    expect(tileModel(index, lone, { strings: ru, lang: "ru", showPlace: true }).place).toBe("Путраджая · Малайзия");
   });
 
   it("поиск без регистра и диакритики, все слова запроса", () => {

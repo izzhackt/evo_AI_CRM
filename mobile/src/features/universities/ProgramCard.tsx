@@ -5,7 +5,6 @@
 import {
   BookOpen,
   BriefcaseBusiness,
-  CalendarDays,
   Clock3,
   Cog,
   ConciergeBell,
@@ -31,7 +30,7 @@ import { PressableScale } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 
 import type { UniversityStrings } from "./model";
-import { programStarts, type ProgramRow } from "./program-model";
+import type { ProgramRow } from "./program-model";
 
 /** Картинка карточки - знак направления: своих фото у программ нет, а фото кампуса одинаково у всех карточек (веб: `FIELD_ICONS`). */
 const FIELD_ICONS: Readonly<Record<ProgramField, LucideIcon>> = {
@@ -68,8 +67,7 @@ export function ProgramCard({ row, strings, onOpen, testID }: { row: ProgramRow;
   const Icon = FIELD_ICONS[facets.field];
   const level = strings[universityLevelKey(program.level)];
   const fieldLabel = strings[`programField.${facets.field}`];
-  const starts = programStarts(program);
-  const label = [program.title, level, fieldLabel, program.duration, starts].filter((part): part is string => typeof part === "string" && part !== "").join(". ");
+  const label = [program.title, level, fieldLabel, program.duration].filter((part): part is string => typeof part === "string" && part !== "").join(". ");
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} accessibilityHint={strings.programMore} onPress={onOpen} testID={testID}>
       <HubCard style={{ padding: 16, gap: 12 }}>
@@ -89,10 +87,9 @@ export function ProgramCard({ row, strings, onOpen, testID }: { row: ProgramRow;
         </Text>
         {/* Факты слева, пилюля справа; когда рядом не помещается (экран 320 pt, крупный шрифт), пилюля уходит строкой ниже. */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", columnGap: 12, rowGap: 10 }}>
-          {program.duration || starts ? (
+          {program.duration ? (
             <View style={{ flexShrink: 1, gap: 6 }}>
               {program.duration ? <Fact icon={Clock3}>{program.duration}</Fact> : null}
-              {starts ? <Fact icon={CalendarDays}>{starts}</Fact> : null}
             </View>
           ) : null}
           <View style={{ marginLeft: "auto" }}>

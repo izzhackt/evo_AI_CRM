@@ -25,7 +25,7 @@ describe("маршрут «Требования программы»", () => {
 
   it("параметр applicationId из адреса доходит до экрана", async () => {
     params.mockReturnValue({ applicationId: APPLICATION_ID });
-    const { transport } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)], application_package_readiness_v1: starterReadiness() });
+    const { transport } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)], application_package_readiness_v1: starterReadiness() });
     await renderPortal(<PreparationRoute />, testApi(transport));
     expect(await screen.findByTestId("prep-title")).toHaveTextContent("Информатика");
     expect(await screen.findByTestId("prep-requirement-list")).toBeTruthy();

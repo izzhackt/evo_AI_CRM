@@ -3,7 +3,6 @@ import { ExternalLinkIcon } from "lucide-react";
 import { KeyFacts } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 
-import { UniversityIntakes } from "./UniversityIntakes";
 import type { ProgramView } from "./university-detail-types";
 
 export function ExternalButton({ href, children }: Readonly<{ href: string; children: string }>) {
@@ -15,7 +14,7 @@ export function ExternalButton({ href, children }: Readonly<{ href: string; chil
 }
 
 /**
- * Одна программа вуза: название, «Страница программы», уровень, срок и язык, описание и таблица наборов. В свёрнутой группе
+ * Одна программа вуза: название, «Страница программы», уровень, срок и язык, описание. В свёрнутой группе
  * уровня (`UniversityProgramGroups`: «Программы» `h2` → уровень `h3`) название — `h4`, в коротком списке — `h3`.
  */
 export function UniversityProgramSection({ program, heading = "h3", card = true }: Readonly<{ program: ProgramView; heading?: "h3" | "h4"; card?: boolean }>) {
@@ -30,7 +29,6 @@ export function UniversityProgramSection({ program, heading = "h3", card = true 
       </div>
       <KeyFacts columns={3} facts={[{ label: "Уровень", value: program.level }, { label: "Длительность", value: program.duration }, { label: "Язык обучения", value: program.language }]} />
       <p className="max-w-[70ch] t-body-compact text-fg-2">{program.summary}</p>
-      {program.intakes.length ? <UniversityIntakes title={program.title} intakes={program.intakes} /> : null}
     </section>
   );
 }

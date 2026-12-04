@@ -196,13 +196,13 @@ test("English recovery pages speak English, name the Russian email, and every lo
   assert.match(source("src/app/login/page.tsx"), /label: getPasswordRecoveryStrings\(locale\)\.forgotLink/u);
 });
 
-test("a recovery link is titled «Новый пароль», only the invitation keeps «Подтвердить аккаунт»", () => {
+test("a recovery link is titled «Новый пароль», only the invitation keeps «Приглашение на портал»", () => {
   const callback = source("src/app/auth/callback/page.tsx");
   assert.match(callback, /export async function generateMetadata\(/u);
   assert.match(callback, /\(await searchParams\)\.type === "recovery"/u);
   assert.match(callback, /getPasswordRecoveryStrings\(await getLocale\(\)\)\.linkTitle/u);
   // The invitation title is the only static one left on this page.
-  assert.equal((callback.match(/Подтвердить аккаунт \| EVO Admissions/gu) ?? []).length, 1);
+  assert.equal((callback.match(/Приглашение на портал \| EVO Admissions/gu) ?? []).length, 1);
   assert.doesNotMatch(callback, /export const metadata/u);
   // The link URL carries the one-time token for both emails: neither sends it onward as a Referer.
   assert.match(callback, /referrer: "no-referrer"/u);

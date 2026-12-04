@@ -1170,6 +1170,7 @@ export function runErrorWords(code: string | null, message?: string | null): str
 /** Русские фразы для результата действия; коды — в «подробностях», а не в тексте. */
 export const AI_AGENTS_ERROR_COPY: Readonly<Record<string, string>> = {
   forbidden: "Нет права на это действие.",
+  not_run_owner: "Остановить или продолжить поручение могут только его автор и администратор.",
   preview_read_only: "В просмотре роли действия отключены.",
   api_key_missing: "Ключ Claude API не задан в CRM — его добавляет администратор.",
   agent_disabled: "Агент выключен — включите его в настройках.",

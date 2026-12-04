@@ -74,6 +74,7 @@ export const RUN_ERROR_MESSAGES: Readonly<Record<AiAgentRunErrorCode, string>> =
   unavailable: "Сервис временно недоступен. Повторите позже",
   session_unlinked: "Сессия Claude создана, но запуск не записан в CRM. Проверьте раздел «Запуски» и повторите поручение",
   create_unconfirmed: "Claude не подтвердил создание сессии — она могла запуститься. Проверьте раздел «Запуски» и повторите позже",
+  not_run_owner: "Остановить или продолжить поручение могут только его автор и администратор",
 });
 
 const fail = (code: AiAgentRunErrorCode, message?: string): { ok: false; code: AiAgentRunErrorCode; message: string } =>
@@ -364,6 +365,20 @@ async function loadRunForStaff(ctx: AiAgentsStaffContext, runId: string): Promis
   return staffContextAllows(ctx, row.agentKey) ? { ok: true, run: row } : { ok: false, code: "forbidden" };
 }
 
+/**
+ * Остановить поручение и продолжить разговор могут только его автор и системный администратор (решение владельца 05.12.2026).
+ * Автор — членство, с которого поручение дано (`startedByMembershipId`, миграция 391), а не имя. У запусков по расписанию, с
+ * сайта и из WhatsApp автора нет — их останавливает и продолжает только администратор. Читать чужой запуск по-прежнему можно
+ * (это решает `ai_agents_run_get_v1`); правило — только для действий, которые идут в сессию Claude.
+ */
+export function mayControlAiAgentRun(
+  actor: Readonly<{ systemRole: string; membershipId: string }>,
+  run: Readonly<{ startedByMembershipId: string | null }>,
+): boolean {
+  if (actor.systemRole === "admin") return true;
+  return run.startedByMembershipId !== null && run.startedByMembershipId === actor.membershipId;
+}
+
 /* ------------------------------------------------------------------------- старт */
 
 export async function startAiAgentRunImpl(
@@ -468,6 +483,10 @@ export async function followUpAiAgentRunImpl(
   const loaded = await loadRunForStaff(ctx, input.runId);
   if (!loaded.ok) return loaded.code === "forbidden" ? fail("forbidden") : fail("unavailable");
   const run = loaded.run;
+  if (!mayControlAiAgentRun(ctx.actor, run)) {
+    deps.log({ op: "run_follow_up", status: "error", agent: run.agentKey, reason: "not_run_owner", run_id: run.id });
+    return fail("not_run_owner");
+  }
   if (!run.sessionId) return fail("unavailable", "У запуска нет сессии Claude");
   if (run.status === "budget_reached") {
     return fail("anthropic_error", "Запуск остановлен по лимиту расхода. Начните новое поручение");
@@ -515,6 +534,10 @@ export async function interruptAiAgentRunImpl(
       : loaded.code === "forbidden" ? fail("forbidden") : fail("unavailable");
   }
   const { run } = loaded;
+  if (!mayControlAiAgentRun(ctx.actor, run)) {
+    deps.log({ op: "run_interrupt", status: "error", agent: run.agentKey, reason: "not_run_owner", run_id: run.id });
+    return fail("not_run_owner");
+  }
   if (!run.sessionId) return fail("unavailable", "У запуска нет сессии Claude");
   try {
     await anthropic.sessions.sendEvents(run.sessionId, [{ type: "user.interrupt" }]);

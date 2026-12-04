@@ -4,6 +4,8 @@ import { router } from "expo-router";
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
 import { localizedCountryLabel } from "@/features/registration/application-contract";
 import { ApplyScreen } from "@/features/registration/ApplyScreen";
 import { ConfirmationPending } from "@/features/registration/ConfirmationPending";
@@ -182,7 +184,7 @@ describe("регистрация и «Проверьте почту»", () => {
   });
 
   it.each([
-    ["conflict", "Не удалось создать аккаунт с этим email"],
+    ["conflict", "Не удалось зарегистрироваться с этим email"],
     ["rate_limit", "Слишком много попыток"],
     ["password", "не менее 12 символов"],
     ["network", "Нет связи"],
@@ -203,7 +205,7 @@ describe("регистрация и «Проверьте почту»", () => {
     expect(screen.queryByTestId("wizard-go-sign-in")).toBeNull();
     await fillAllSteps();
     await next();
-    expect(await screen.findByTestId("wizard-error")).toHaveTextContent(/Не удалось создать аккаунт с этим email/);
+    expect(await screen.findByTestId("wizard-error")).toHaveTextContent(/Не удалось зарегистрироваться с этим email/);
     expect(screen.getByText("Перейти ко входу")).toBeTruthy();
     await press("wizard-go-sign-in");
     expect(router.replace).toHaveBeenCalledWith("/sign-in");
@@ -212,11 +214,11 @@ describe("регистрация и «Проверьте почту»", () => {
     expect([...mockSecure.values()]).toContain(INVITE);
   });
 
-  it("шапка мастера у анонима: «Уже есть аккаунт? Войти» и язык RU|KY, без «Выйти» и удаления", async () => {
+  it("шапка мастера у анонима: ссылка «Войти» и язык RU|KY, без «Выйти» и удаления", async () => {
     const { api } = fakeApi();
     await renderPlain(<ApplyScreen api={api} inviteParam={INVITE} />);
     expect(await screen.findByTestId("wizard-login-link")).toBeTruthy();
-    expect(screen.getByText("Уже есть аккаунт? Войти")).toBeTruthy();
+    expect(screen.getByText(getPortalStrings("apply", "ru").loginLink)).toBeTruthy();
     expect(screen.queryByTestId("wizard-sign-out")).toBeNull();
     expect(screen.queryByTestId("wizard-delete-account")).toBeNull();
     expect(screen.queryByTestId("applicant-deletion-heading")).toBeNull();

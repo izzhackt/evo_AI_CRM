@@ -17,10 +17,11 @@ import {
   type PlatformApplicationCountry,
 } from "./platform-application-contract.ts";
 import { degree as degreeLabel } from "./v3/wording.ts";
+import { MONEY_CURRENCIES, type MoneyCurrency } from "./money-currencies.ts";
 
 /** Валюты договора и оплат: домен «Условий продажи» (181/184). */
-export const ADMISSIONS_DIRECT_CURRENCIES = ["USD", "EUR", "KGS"] as const;
-export type AdmissionsDirectCurrency = (typeof ADMISSIONS_DIRECT_CURRENCIES)[number];
+export const ADMISSIONS_DIRECT_CURRENCIES = MONEY_CURRENCIES;
+export type AdmissionsDirectCurrency = MoneyCurrency;
 
 /** Китай: стоимость по умолчанию 1 500 USD (решение владельца 16.10.2026). Подстановка, не правило сервера. */
 export const CHINA_DEFAULT_COST = Object.freeze({ amount: "1500", currency: "USD" as AdmissionsDirectCurrency });

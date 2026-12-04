@@ -3,12 +3,13 @@
  * Чистый модуль: без React, сервера и ввода-вывода. Общий словарь для CRM (чип в Student 360), для тестов и для
  * кода, который читает ответы `platform.portal_ai_consent_get_v1` / `platform.staff_student_ai_consent_v1`.
  *
- * Версия текста политики ЗДЕСЬ и в базе (`platform_private.student_ai_consent_policy_version()`) — одно значение:
- * `tests/ai-agents-consent.test.mjs` сверяет их по тексту миграции. Новая версия — новая миграция и эта константа.
+ * Версия текста политики — одна константа `AI_CONSENT_POLICY_VERSION` в `src/lib/portal/ai-consent.ts` (её же берут
+ * кабинет и приложение); в базе то же значение возвращает `platform_private.student_ai_consent_policy_version()`, и
+ * `tests/portal-ai-consent.test.mjs` сверяет их по последней миграции. Новая версия — новая миграция и та константа.
  */
 
 /** Действующая версия текста политики; решение студента на другой версии считается «не решено». */
-export const AI_CONSENT_POLICY_VERSION = "2026-10-25";
+export { AI_CONSENT_POLICY_VERSION } from "../portal/ai-consent.ts";
 
 export const AI_CONSENT_STATUSES = ["granted", "declined"] as const;
 export type AiConsentStatus = (typeof AI_CONSENT_STATUSES)[number];

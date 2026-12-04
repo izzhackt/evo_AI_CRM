@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -63,6 +63,20 @@ function fakeClient(result) {
     },
   };
 }
+
+test("the TypeScript consent version equals the one the database function returns in the latest migration", () => {
+  // One value in two layers (CLAUDE.md, rule 1): the CRM, the cabinet and the app send AI_CONSENT_POLICY_VERSION,
+  // the database accepts only platform_private.student_ai_consent_policy_version(). A later migration that
+  // redefines the function wins, so the newest definition is the one compared.
+  const directory = new URL("../supabase/migrations/", import.meta.url);
+  const definitions = readdirSync(directory).filter((name) => name.endsWith(".sql")).sort().flatMap((name) => {
+    const sql = readFileSync(new URL(name, directory), "utf8");
+    return [...sql.matchAll(/CREATE (?:OR REPLACE )?FUNCTION platform_private\.student_ai_consent_policy_version\(\)[\s\S]*?SELECT '([^']+)'::TEXT/gu)]
+      .map((match) => ({ name, version: match[1] }));
+  });
+  assert.ok(definitions.length > 0, "the database function is defined in a migration");
+  assert.equal(definitions.at(-1).version, AI_CONSENT_POLICY_VERSION, `newest definition: ${definitions.at(-1).name}`);
+});
 
 test("the shared contract constants are exactly the ones the other streams code against", () => {
   assert.equal(AI_CONSENT_POLICY_VERSION, "2026-10-25");

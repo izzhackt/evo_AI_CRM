@@ -1,5 +1,6 @@
 import { universityIntakeId } from "../platform-university-catalog.ts";
 import {
+  APPLICATION_REQUIREMENT_ASSOCIATION_REASONS as ASSOCIATION_REASONS,
   APPLICATION_REQUIREMENT_KEYS,
   APPLICATION_REQUIREMENT_CONFIGURATION_REASONS,
   APPLICATION_REQUIREMENT_UNAVAILABLE_REASONS,
@@ -8,6 +9,7 @@ import {
   type ApplicationRequirementItem,
   type ApplicationRequirementsTarget,
 } from "./application-requirements.ts";
+import { DOCUMENT_REVIEW_DECISIONS as REVIEW_DECISIONS, DOCUMENT_SLOT_STATUSES as SLOT_STATUSES } from "./portal-decoders.ts";
 
 export type ApplicationRequirementDeadline = Readonly<{
   date: string;
@@ -51,9 +53,6 @@ const ITEM_KEYS = [
   "instructions", "compatibilityKey", "slotStatus", "currentVersionId", "currentVersionNo", "reviewDecision",
   "reviewReason", "reviewedAt", "technicalAvailability", "unavailableReasons", "deadline", "reviewScope", "definitionImpact",
 ] as const;
-const SLOT_STATUSES = ["required", "submitted", "approved", "correction_required", "rejected"] as const;
-const REVIEW_DECISIONS = ["approved", "correction_required", "rejected"] as const;
-const ASSOCIATION_REASONS = ["slot_missing", "slot_removed", "application_link_missing", "slot_metadata_changed"] as const;
 const BIGINT_MAX = "9223372036854775807";
 
 function record(value: unknown): Record<string, unknown> | null {

@@ -10,12 +10,15 @@
  * политики — в таблице и в журнале событий платформы); веб только показывает
  * текст версии `AI_CONSENT_POLICY_VERSION` и отправляет выбор студента.
  */
+import { isUuid } from "../uuid.ts";
 
 /**
  * Версия текста согласия, который видит студент. Меняется вместе с текстом согласия
  * (`consentGate.aiLabel` и `aiDetail`, `apply.aiConsentLabel` в `i18n.ts`; строка «Профиля»
  * `aiConsent` текста согласия не содержит); база отвергает неверную версию, а решение,
  * принятое по старой версии, считает «не выбрано» и просит подтвердить заново.
+ * Единственная константа в TypeScript (её берут CRM, кабинет и приложение); в базе то же значение возвращает
+ * `platform_private.student_ai_consent_policy_version()` — `tests/portal-ai-consent.test.mjs` сверяет их.
  */
 export const AI_CONSENT_POLICY_VERSION = "2026-10-25";
 
@@ -82,7 +85,6 @@ export function aiConsentInProfile(accessTier: unknown): accessTier is AiConsent
   return accessTier === "approved" || accessTier === "assisted";
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T/u;
 const VERSION = /^[0-9A-Za-z._-]{1,32}$/u;
 
@@ -91,7 +93,7 @@ export function isAiConsentStatus(value: unknown): value is AiConsentStatus {
 }
 
 export function isAiConsentRequestId(value: unknown): value is string {
-  return typeof value === "string" && UUID.test(value);
+  return isUuid(value);
 }
 
 function timestamp(value: unknown): value is string {

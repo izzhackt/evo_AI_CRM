@@ -27,7 +27,7 @@ test("Student document controls use the single private Portal API surface", () =
   );
   assert.match(controls, /xhr\.open\(\s*"POST",/u);
   assert.match(controls, /response\.status !== 201/u);
-  assert.match(controls, /exactUploadReceipt\(payload, documentSlotId\)/u);
+  assert.match(controls, /parseUploadReceipt\(payload, documentSlotId\)/u);
   assert.match(controls, /formRef\.current\?\.reset\(\)/u);
   assert.match(controls, /router\.refresh\(\)/u);
   assert.doesNotMatch(controls, /request_id|requestId/u);

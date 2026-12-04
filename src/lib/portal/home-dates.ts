@@ -1,5 +1,6 @@
 import type { Locale } from "../i18n-data.ts";
 import type { CatalogPreparation } from "./catalog-preparations.ts";
+import { bishkekDay as organizationDay } from "../platform-organization-time.ts";
 import { todayForTimeline } from "./country-timeline.ts";
 import { formatPortalString, type PortalStrings } from "./i18n.ts";
 
@@ -19,7 +20,7 @@ function dayNumber(day: string): number {
 
 /** День Бишкека (YYYY-MM-DD) для момента ISO. */
 export function bishkekDay(iso: string): string {
-  return todayForTimeline(new Date(iso));
+  return organizationDay(new Date(iso));
 }
 
 /** `count` дней подряд, начиная с `today` (YYYY-MM-DD). */

@@ -3,7 +3,7 @@
  * §8): строгий разбор файлов src/content/timelines/*.json и выбор того, что
  * видит студент. Контракт для веба и iPhone: docs/portal/country-timeline-contract.md.
  *
- * Те же семь файлов iPhone берёт ресурсами bundle (ios/project.yml), поэтому
+ * Те же файлы iPhone берёт ресурсами bundle (ios/project.yml), поэтому
  * правила выбора здесь и в Swift одни: только `approved` страна показывается
  * своим таймлайном, иначе общий маршрут (undecided.json) с названием страны;
  * пункты `verify` скрыты; после `validUntil` тексты с годом заменяются своим
@@ -20,6 +20,7 @@ import ae from "../../content/timelines/ae.json" with { type: "json" };
 import tr from "../../content/timelines/tr.json" with { type: "json" };
 import it from "../../content/timelines/it.json" with { type: "json" };
 import cz from "../../content/timelines/cz.json" with { type: "json" };
+import pl from "../../content/timelines/pl.json" with { type: "json" };
 import undecided from "../../content/timelines/undecided.json" with { type: "json" };
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
 import { strictOneOf, strictRecord, type StrictContentCtx } from "../strict-content.ts";
@@ -29,11 +30,11 @@ import { bishkekDay, PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organiza
 /** Значение выбора «Пока не решил» в RPC выбора страны (284) и здесь. */
 export const TIMELINE_UNDECIDED = "UNDECIDED";
 
-const RAW: Readonly<Record<string, unknown>> = { cn, my, ae, tr, it, cz, undecided };
+const RAW: Readonly<Record<string, unknown>> = { cn, my, ae, tr, it, cz, pl, undecided };
 
 /**
- * Ключи файлов: страны продукта в порядке продукта, у которых есть файл, и общий маршрут. Страна списка без файла (Польша,
- * 04.12.2026: текст пути ждёт решения владельца) не ломает импорт и не выдумывает путь: `selectCountryTimeline` показывает
+ * Ключи файлов: страны продукта в порядке продукта, у которых есть файл, и общий маршрут. Страна списка без файла (до 05.12.2026 Польша,
+ * текст пути ждал решения владельца) не ломает импорт и не выдумывает путь: `selectCountryTimeline` показывает
  * для неё общий маршрут с названием страны, как для любой страны без утверждённого файла. Файл, который есть, но неверен,
  * по-прежнему бросает ошибку с путём поля.
  */
@@ -276,7 +277,7 @@ function sourceRefs(ctx: Ctx, value: unknown, path: string, known: ReadonlySet<s
 }
 
 /**
- * Строгий разбор одного файла. `key`: имя файла без `.json` (`cn` … `cz`,
+ * Строгий разбор одного файла. `key`: имя файла без `.json` (`cn` … `pl`,
  * `undecided`). Любое отклонение от схемы бросает ошибку с путём поля.
  */
 export function parseCountryTimelineFile(value: unknown, key: string): CountryTimelineFile {
@@ -567,7 +568,7 @@ export type CountryTimelineView = Readonly<{
   countryCode: string | null;
   /** Название выбранной страны (study-countries.json); `null` для «Пока не решил». */
   countryName: string | null;
-  /** Какой файл показан: `cn` … `cz` или `undecided`. */
+  /** Какой файл показан: `cn` … `pl` или `undecided`. */
   file: string;
   contentVersion: number;
   /** После validUntil тексты с годом заменены вариантом без даты. */

@@ -3,7 +3,7 @@
 Версия схемы: 1. Дата: 16.10.2026. План: `docs/archive/plans/2026-10-16-student-app-v2-plan.md` §8.
 Контракт выбора и RPC для веба и iPhone: `docs/portal/country-timeline-contract.md`.
 
-Семь файлов: `cn.json`, `my.json`, `ae.json`, `tr.json`, `it.json`, `cz.json` (страны продукта) и `undecided.json` (общий маршрут). Веб читает их через `src/lib/portal/country-timeline.ts`, приложение (`mobile/`) берёт те же файлы. Строгий парсер проверяет каждый файл при импорте; неверный файл ломает сборку и тесты (`tests/portal-country-timeline.test.mjs`).
+Восемь файлов: `cn.json`, `my.json`, `ae.json`, `tr.json`, `it.json`, `cz.json`, `pl.json` (страны продукта) и `undecided.json` (общий маршрут). Веб читает их через `src/lib/portal/country-timeline.ts`, приложение (`mobile/`) берёт те же файлы. Строгий парсер проверяет каждый файл при импорте; неверный файл ломает сборку и тесты (`tests/portal-country-timeline.test.mjs`).
 
 Это первая продуктовая версия схемы. От черновика контента 16.10 (`output/student-app-v2/content/timeline/SCHEMA.md` канонического checkout, вне Git) она отличается так: одна оговорка `disclaimer` стала тремя `disclaimers`; у пункта появился `status` (`confirmed` или `verify`), а внутренняя пометка `review` убрана; у файла появились `contentVersion` и `validUntil`; у текстов с годом есть вариант `undated`; у шага может быть `links`; внутренние источники без пути к документу; общий маршрут без сроков (`intake.model = none`, `timing = null`).
 
@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | `schemaVersion` | `1` | Версия этой схемы. |
 | `contentVersion` | целое ≥ 1 | Растёт при каждой правке текста файла. |
-| `country` | строка | `CN`, `MY`, `AE`, `TR`, `IT`, `CZ` (имя файла в верхнем регистре) или `UNDECIDED` для `undecided.json`. |
+| `country` | строка | `CN`, `MY`, `AE`, `TR`, `IT`, `CZ`, `PL` (имя файла в верхнем регистре) или `UNDECIDED` для `undecided.json`. |
 | `name` | `L10n` | Название страны, ровно как в `src/lib/study-countries.json`; у общего маршрута «Общий маршрут». |
 | `status` | `draft`, `owner_review`, `approved` | Своим таймлайном показывается только `approved`. Общий маршрут всегда `approved`. |
 | `updatedOn` | `YYYY-MM-DD` | Когда текст сверяли с источниками. |
@@ -32,7 +32,7 @@
 
 | Поле | Смысл |
 | --- | --- |
-| `model` | `annual`: один главный набор в году (CN, IT, TR, CZ); `rolling`: сроки от интейка вуза (MY, AE); `none`: только общий маршрут, без сроков. |
+| `model` | `annual`: один главный набор в году (CN, IT, TR, CZ, PL); `rolling`: сроки от интейка вуза (MY, AE); `none`: только общий маршрут, без сроков. |
 | `reference` | Для `annual` месяц начала учёбы `YYYY-MM` (сейчас `2027-09`), иначе `null`. |
 | `label` | `Text`, подпись над таймлайном. |
 | `note` | `Text`, необязательно. |

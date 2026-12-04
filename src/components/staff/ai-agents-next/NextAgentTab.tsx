@@ -53,14 +53,14 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
           );
         }
         return read.status === "available"
-          ? <NextRunDetail agentKey={key} agentTitle={detail.title} data={read.data} now={now} viewerName={props.viewerName} canAct={!preview} canStopAny={canEdit} canRun={canRun} />
+          ? <NextRunDetail agentKey={key} agentTitle={detail.title} data={read.data} now={now} viewerMembershipId={props.viewerMembershipId} canAct={!preview} canStopAny={canEdit} canRun={canRun} />
           : failure(read, "запуск", retry);
       }
       const read = props.runs;
       if (!read) return null;
       if (read.status !== "available") return failure(read, "запуски", retry);
       const { runs, hasMore } = read.data;
-      return <NextRuns agentKey={key} runs={runs.slice(0, props.runsLimit)} hasMore={hasMore || runs.length > props.runsLimit} limit={props.runsLimit} now={now} viewerName={props.viewerName} canRun={canRun} canAct={!preview} canStopAny={canEdit} />;
+      return <NextRuns agentKey={key} runs={runs.slice(0, props.runsLimit)} hasMore={hasMore || runs.length > props.runsLimit} limit={props.runsLimit} now={now} viewerMembershipId={props.viewerMembershipId} canRun={canRun} canAct={!preview} canStopAny={canEdit} />;
     }
     case "drafts": {
       const read = props.drafts;

@@ -11,13 +11,16 @@
  *
  *   node tests/e2e/card-next-static-render.cjs --json
  *     → stdout: JSON [{ name, html }] — разметка рамки страницы и профиля без оболочки
- *       (для tests/ui-next-card.test.mjs).
+ *       (для tests/ui-next-card.test.mjs, tests/cabinet-card.test.mjs, tests/lead-cabinet.test.mjs). Кроме дел и лидов (`case-*`,
+ *       `lead-*`): `leadcab-*` — Lead 360 с «Кабинетом студента» в каждом состоянии (регистрация, дело, просмотр роли),
+ *       `leadcab-old-*` — прежний обзор лида (`Profile` без частей лида), `settings-student-accounts` — «Настройки → Кабинеты студентов».
  *   node tests/e2e/card-next-static-render.cjs --screenshots [outDir]
  *     → снимки Playwright Chromium 1440×900, 1280×800 и 390×844 (во весь рост) и проверки (JSON-строки, при
  *       нарушении код 1): нет горизонтальной прокрутки, один `h1` с именем, нажимаемые кнопки ≥ 44 px, axe без
  *       нарушений на странице; в клиентской сборке — «Ещё N» ленты открывает панель внутри корня staff CRM с
- *       непрозрачной подложкой, Esc закрывает, фокус возвращается на кнопку. По умолчанию outDir —
- *       .impeccable/review (не коммитится).
+ *       непрозрачной подложкой, Esc закрывает, фокус возвращается на кнопку. У лидов `leadcab-*` журнал раскрывает группу
+ *       «Кабинет студента» до снимка и проверяет, что в ней ничего не выходит за край, а ссылки и кнопки — от 44 px.
+ *       `--only=имя,имя` — только эти сценарии. По умолчанию outDir — .impeccable/review (не коммитится).
  */
 
 const { mkdirSync, writeFileSync } = require("node:fs");
@@ -57,7 +60,47 @@ const LEAD_SCENARIOS = [["early", {}], ["potential", {}], ["handed", {}], ["many
   ["early", { dial: { status: "ready", mapped: true } }]];
 const leadKey = ([name, extra]) => `lead-${name}${extra.calls ? "-calls-unavailable" : extra.next === null ? "-no-step" : extra.dial ? "-dial" : ""}`;
 
-const EMPTY_IDS = Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "prepareLeadCabinet", "wishesCard", "educationCard", "conditionsCard"].map((key) => [key, ""]));
+// «Кабинет студента» у лида (срез 3, 04.12.2026): регистрация студента по личной ссылке и дело, в котором живёт кабинет. Имена
+// не начинаются с `lead-`: счёт лидов в tests/ui-next-card.test.mjs остаётся прежним. Разбирает их tests/lead-cabinet.test.mjs.
+const registration = (status, fields = {}) => ({
+  id: uuid("11111111", 3), status, revision: 1, email: "student@example.invalid", questionnaire: fx.STUDENT_APPLICATION.questionnaire,
+  submittedAt: "2026-09-22T04:00:00.000Z", decidedAt: status === "pending" ? null : "2026-09-23T04:00:00.000Z", decisionReason: null,
+  studentCaseId: null, admissionsDirection: null, canonicalLeadId: leads.LEAD_ID, ...fields,
+});
+const LEAD_CASE = { studentCaseId: cases.CASE_ID, state: "active" };
+/** Просмотр роли у администратора: читает, не пишет; «Открыть дело» — только роли, которая открывает дела (поступление). */
+const preview = (presentationRole) => ({ ...leads.ADMIN, presentationRole });
+/** Продавец: решает регистрации, но без `case.read.full` и `profile.read.full` дел не открывает. */
+const SALES_STAFF = { ...leads.ADMIN, systemRole: "staff", assignments: [{ label: "Сотрудник продаж", scope: { kind: "own" } }],
+  permissionKeys: ["lead.read", "lead.sales.workflow.manage"] };
+const LEAD_CABINET_SCENARIOS = [
+  ["leadcab-none", {}],
+  ["leadcab-pending", { application: registration("pending") }],
+  // Студент с делом прислал ещё и регистрацию: ждущая регистрация главнее дела, «Открыть дело» не показывается.
+  ["leadcab-pending-case", { application: registration("pending"), leadCase: LEAD_CASE }],
+  ["leadcab-rejected", { application: registration("rejected", { decisionReason: "Нет паспорта и аттестата. Пришлите сканы и подайте регистрацию ещё раз." }) }],
+  ["leadcab-approved", { application: registration("approved", { studentCaseId: cases.CASE_ID }) }],
+  ["leadcab-case", { leadCase: LEAD_CASE }],
+  ["leadcab-case-closed", { leadCase: { ...LEAD_CASE, state: "closed" } }],
+  // Дело, которое ждёт продажи (там раньше стояла форма письма-приглашения): блок говорит то же, что у активного дела.
+  ["leadcab-case-pending", { leadCase: { ...LEAD_CASE, state: "pending" } }],
+  // Просмотр роли лида без регистрации: «Денег» и «Анкеты» нет, вкладка одна («Обзор») — ряда вкладок нет по замыслу.
+  ["leadcab-preview-none", { actor: preview("sales"), oneTab: true }],
+  ["leadcab-preview-pending", { actor: preview("admissions"), application: registration("pending") }],
+  ["leadcab-preview-case", { actor: preview("admissions"), leadCase: LEAD_CASE, oneTab: true }],
+  ["leadcab-preview-sales-case", { actor: preview("sales"), leadCase: LEAD_CASE, oneTab: true }],
+  ["leadcab-sales-approved", { actor: SALES_STAFF, application: registration("approved", { studentCaseId: cases.CASE_ID }) }],
+];
+// Прежний обзор лида (`Profile` без `caseOverview`): его видит тот, у кого страница не собирает части лида (нет чтения продаж).
+// Только разметка: сводки «Нового вида» у него нет, поэтому в браузерный прогон он не входит. `sales: false` — продаж не прочитано.
+const LEAD_CABINET_OLD = [
+  ["leadcab-old-none", {}], ["leadcab-old-pending", { application: registration("pending") }],
+  ["leadcab-old-approved", { application: registration("approved", { studentCaseId: cases.CASE_ID }) }],
+  ["leadcab-old-sales-approved", { actor: SALES_STAFF, application: registration("approved", { studentCaseId: cases.CASE_ID }) }],
+  ["leadcab-old-readonly", { application: registration("pending"), sales: false }], ["leadcab-old-hidden", { sales: false }],
+];
+
+const EMPTY_IDS = Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "wishesCard", "educationCard", "conditionsCard"].map((key) => [key, ""]));
 
 /** Рамка страницы и профиль — как в `page.tsx` для карточки в «Новом виде». */
 function pageBody({ title, backHref, backLabel, next, profile, draft, sales, actor, notes, hrefFor, requestIds = EMPTY_IDS }) {
@@ -67,7 +110,7 @@ function pageBody({ title, backHref, backLabel, next, profile, draft, sales, act
   const back = createElement("a", { href: backHref, className: "inline-flex min-h-11 items-center gap-1.5 t-label text-fg-2 hover:text-fg hover:underline hover:underline-offset-4" },
     createElement(Icon, { name: "arrow-left", size: 16 }), backLabel);
   const profileElement = createElement(Profile, {
-    profile, draft, sales, actor, organizationId: ORG, studentPortalCurators: [], studentPortalCuratorsAvailable: true, requestIds,
+    profile, draft, sales, actor, organizationId: ORG, requestIds,
     noteRequestId: uuid("12121212", 15), notes, notesOlderHref: null, notesLatestHref: null, tab: "overview", hrefFor,
     caseHeader: next.header, caseOverview: next.overview, nextUi: true,
   });
@@ -82,7 +125,7 @@ function legacyBody({ title, backHref, backLabel, parts, profile, draft, sales, 
   const back = createElement("a", { href: backHref, className: "inline-flex min-h-11 items-center gap-1.5 t-label text-fg-2 hover:text-fg hover:underline hover:underline-offset-4" },
     createElement(Icon, { name: "arrow-left", size: 16 }), backLabel);
   const profileElement = createElement(Profile, {
-    profile, draft, sales, actor, organizationId: ORG, studentPortalCurators: [], studentPortalCuratorsAvailable: true, requestIds,
+    profile, draft, sales, actor, organizationId: ORG, requestIds,
     noteRequestId: uuid("12121212", 15), notes, notesOlderHref: null, notesLatestHref: null, tab: "overview", hrefFor,
     caseHeader: parts.header, caseOverview: parts.overview,
   });
@@ -108,22 +151,51 @@ function caseScenario(name) {
       sales: item.sales, actor: item.actor, notes: item.notes ?? cases.NOTES, hrefFor }) };
 }
 
-function leadScenario([name, extra]) {
+function leadScenario([name, extra], key = leadKey([name, extra])) {
   const built = leads.leadBuild(name, extra);
   const { leadNextParts } = src("components/staff/profile/next/LeadNext.tsx");
   const next = leadNextParts(built.parts.next);
-  return { name: leadKey([name, extra]), actor: leads.ADMIN, pathname: "/profile", search: `id=${leads.LEAD_ID}&tab=overview`, title: built.profile.person,
+  return { name: key, actor: built.actor, pathname: "/profile", search: `id=${leads.LEAD_ID}&tab=overview`, title: built.profile.person,
+    // Группы Lead 360 свёрнуты, а свёрнутое не замерить: журнал раскрывает группу «Кабинет студента» перед снимком и замерами.
+    openGroup: key.startsWith("leadcab-") ? src("components/staff/profile/lead-cabinet-view.ts").LEAD_CABINET_ID : null,
+    oneTab: extra.oneTab === true,
     body: pageBody({ title: built.profile.person, backHref: "/pipeline", backLabel: "Воронка продаж", next, profile: built.profile, draft: built.draft,
-      sales: built.sales, actor: leads.ADMIN, notes: built.notes, hrefFor: built.hrefFor, requestIds: built.requestIds }),
+      sales: built.sales, actor: built.actor, notes: built.notes, hrefFor: built.hrefFor, requestIds: built.requestIds }),
     before: () => legacyBody({ title: built.profile.person, backHref: "/pipeline", backLabel: "Воронка продаж", parts: built.parts, profile: built.profile, draft: built.draft,
-      sales: built.sales, actor: leads.ADMIN, notes: built.notes, hrefFor: built.hrefFor, requestIds: built.requestIds }) };
+      sales: built.sales, actor: built.actor, notes: built.notes, hrefFor: built.hrefFor, requestIds: built.requestIds }) };
 }
+
+/** Прежний обзор лида: `Profile` на вкладке «Обзор» без собранных частей лида (см. `LEAD_CABINET_OLD`). */
+function oldLeadOverview([key, extra]) {
+  const built = leads.leadBuild("early", extra);
+  const { Profile } = src("components/staff/profile/Profile.tsx");
+  const element = createElement(Profile, {
+    profile: built.profile, draft: built.draft, sales: extra.sales === false ? null : built.sales, actor: built.actor, organizationId: ORG,
+    requestIds: built.requestIds, noteRequestId: uuid("12121212", 15), notes: built.notes, notesOlderHref: null, notesLatestHref: null,
+    tab: "overview", hrefFor: built.hrefFor,
+  });
+  const html = renderToStaticMarkup(inContexts(element, "/profile", `id=${leads.LEAD_ID}&tab=overview`));
+  // Замеры идут по карточке «Кабинет студента»; у лида без продаж, регистрации и дела её нет — замерять нечего (остальной прежний обзор — не этого среза).
+  return { name: key, root: "#lead-cabinet", heading: "", measure: html.includes(' id="lead-cabinet"'), html };
+}
+
+/** «Настройки → Кабинеты студентов» (срез 3): настоящий клиентский компонент в первом ответе сервера, до нажатий. */
+function settingsStudentAccounts() {
+  const { StudentAccountsNext } = src("components/staff/settings-next/StudentAccountsNext.tsx");
+  const element = createElement(StudentAccountsNext, { requestId: uuid("12121212", 21), portalOrigin: "https://portal.example.invalid" });
+  // В настоящей странице раздел открывает скрытый `h2` с его названием (`SettingsSection`): заголовки карточек раздела — третьего уровня.
+  return { name: "settings-student-accounts", root: "[data-testid=v3-settings-student-accounts]", measure: true, heading: '<h2 class="sr-only">Кабинеты студентов</h2>',
+    html: renderToStaticMarkup(inContexts(element, "/settings", "section=students")) };
+}
+/** Не страницы «Нового вида», а их куски без оболочки: прежний обзор лида и раздел «Настроек» (в JSON и в браузерном журнале). */
+const looseSurfaces = () => [...LEAD_CABINET_OLD.map(oldLeadOverview), settingsStudentAccounts()];
 
 const BEFORE = ["case-admin", "case-curator-accept", "lead-potential", "lead-many"];
 // `--only=case-admin,case-cabinet-never` — снимки только этих сценариев (по умолчанию все).
 const onlyArg = process.argv.find((arg) => arg.startsWith("--only="));
 const only = onlyArg ? onlyArg.slice("--only=".length).split(",") : null;
-const scenarios = () => [...CASE_SCENARIOS.map(caseScenario), ...LEAD_SCENARIOS.map((entry) => leadScenario(entry))]
+const scenarios = () => [...CASE_SCENARIOS.map(caseScenario), ...LEAD_SCENARIOS.map((entry) => leadScenario(entry)),
+  ...LEAD_CABINET_SCENARIOS.map(([key, extra]) => leadScenario(["early", extra], key))]
   .filter((scenario) => only === null || only.includes(scenario.name));
 const inContexts = (node, pathname, search) => leads.withContexts(node, pathname, search);
 
@@ -218,6 +290,7 @@ async function screenshots() {
         await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
         await cases.settle(page);
         await page.addStyleTag({ content: cases.STATIC_NAV });
+        if (scenario.openGroup) await page.evaluate((id) => { document.getElementById(id).open = true; }, scenario.openGroup);
         await page.screenshot({ path: join(outDir, `card-next-${scenario.name}-${key}.png`), fullPage: true });
         const label = `${scenario.name} @${key}`;
         report(`${label}: no browser errors`, errors.length === 0, errors);
@@ -294,7 +367,7 @@ async function screenshots() {
         report(`${label}: one h1 with the name`, metrics.h1.length === 1 && metrics.h1[0] === scenario.title, metrics.h1);
         report(`${label}: buttons >= 44px`, metrics.small.length === 0, metrics.small);
         report(`${label}: summary card, widgets, no nested cards`, metrics.summary && metrics.cards >= (scenario.name.startsWith("case-") ? 3 : 4) && metrics.nestedCards === 0, { cards: metrics.cards, nested: metrics.nestedCards });
-        report(`${label}: tab row is links`, metrics.tabs.length >= 2 && metrics.tabs[0] === "Обзор", metrics.tabs);
+        report(`${label}: tab row is links`, scenario.oneTab ? metrics.tabs.length === 0 : metrics.tabs.length >= 2 && metrics.tabs[0] === "Обзор", metrics.tabs);
         if (metrics.tabNav) report(`${label}: profile tabs row is focusable (tabindex 0, data-tab-strip, takes focus)`, metrics.tabNav.tabIndex === "0" && metrics.tabNav.strip && metrics.tabNav.takesFocus, metrics.tabNav);
         if (key === "d1440" && metrics.tabs.length >= 2) {
           await page.locator('nav[aria-label="Разделы профиля"] a').first().focus();
@@ -305,10 +378,61 @@ async function screenshots() {
         if (metrics.handoff) report(`${label}: handoff strip is one column, cells do not overlap or spill`, metrics.handoff.columns === 1 && !metrics.handoff.overlap && metrics.handoff.spill === 0, metrics.handoff);
         report(`${label}: summary values share one text line (spread <= 3px)`, metrics.factSpread <= 3, Math.round(metrics.factSpread * 10) / 10);
         if (metrics.headerRules !== null) report(`${label}: summary header has no rule of its own`, metrics.headerRules === 0, metrics.headerRules);
+        if (scenario.openGroup) {
+          // «Кабинет студента» у лида: группа раскрыта, ничего не выходит за её правый край, ссылки, кнопки и подписи выбора — от 44 px.
+          const group = await page.evaluate((id) => {
+            const element = document.getElementById(id);
+            const edge = element.getBoundingClientRect().right;
+            const targets = [...element.querySelectorAll("a, button, summary, label")].filter((node) => node.checkVisibility())
+              .map((node) => ({ text: node.textContent.trim().slice(0, 30), h: Math.round(node.getBoundingClientRect().height) }));
+            const spill = [...element.querySelectorAll("*")].filter((node) => node.checkVisibility() && node.getBoundingClientRect().right > edge + 1).length;
+            return { open: element.open, targets: targets.length, spill, small: targets.filter((target) => target.h < 44) };
+          }, scenario.openGroup);
+          report(`${label}: cabinet group is open, nothing spills past its edge, its links and buttons are >= 44px`, group.open && group.spill === 0 && group.small.length === 0, group);
+        }
         if (key !== "d1280") {
           const axe = await new AxeBuilder({ page }).include("main").analyze();
           report(`${label}: axe (page)`, axe.violations.length === 0, axe.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`));
         }
+        await context.close();
+      }
+    }
+
+    // Прежний обзор лида и «Настройки → Кабинеты студентов»: разметка без оболочки в корне staff CRM. Страниц «Нового вида» тут нет
+    // (сводки, ряда вкладок, одного `h1` с именем), поэтому проверки свои: нет прокрутки вбок, ничего не выходит за край блока,
+    // кнопки, ссылки и поля от 44 px, axe без нарушений.
+    for (const surface of looseSurfaces().filter((entry) => entry.measure && (only === null || only.includes(entry.name)))) {
+      const htmlPath = join(outDir, `card-next-${surface.name}.html`);
+      cases.writeHtml(htmlPath, surface.name, css, renderToStaticMarkup(createElement("div", { className: "v3-world", "data-surface": "staff", "data-ui": "next" },
+        createElement("main", { className: "mx-auto w-full max-w-[1240px] px-4 pb-8 pt-4 sm:px-6", dangerouslySetInnerHTML: { __html: `<h1 class="sr-only">${surface.name}</h1>${surface.heading}${surface.html}` } }))));
+      for (const key of ["d1440", "m390"]) {
+        const context = await browser.newContext({ ...VIEWPORTS[key], reducedMotion: "reduce" });
+        const page = await context.newPage();
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
+        await cases.settle(page);
+        await page.addStyleTag({ content: cases.STATIC_NAV });
+        await page.screenshot({ path: join(outDir, `card-next-${surface.name}-${key}.png`), fullPage: true });
+        const label = `${surface.name} @${key}`;
+        await page.evaluate((width) => { window.__nominalWidth = width; }, VIEWPORTS[key].viewport.width);
+        const metrics = await page.evaluate((rootSelector) => {
+          const visible = (element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0 && element.checkVisibility(); };
+          const root = document.querySelector(rootSelector);
+          const edge = root.getBoundingClientRect().right;
+          return {
+            overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.__nominalWidth,
+            spill: [...root.querySelectorAll("*")].filter((element) => visible(element) && element.getBoundingClientRect().right > edge + 1).length,
+            small: [...root.querySelectorAll("button, a, input:not([type=hidden]):not([type=radio]), select, summary, label")].filter(visible)
+              .map((element) => ({ text: (element.textContent || element.getAttribute("name") || element.tagName).trim().slice(0, 30), h: Math.round(element.getBoundingClientRect().height) }))
+              .filter((box) => box.h < 44),
+          };
+        }, surface.root);
+        report(`${label}: no browser errors`, errors.length === 0, errors);
+        report(`${label}: no horizontal scroll`, metrics.overflow <= 0, metrics.overflow);
+        report(`${label}: nothing spills past the block, buttons, links and fields >= 44px`, metrics.spill === 0 && metrics.small.length === 0, { spill: metrics.spill, small: metrics.small });
+        const axe = await new AxeBuilder({ page }).include("main").analyze();
+        report(`${label}: axe (page)`, axe.violations.length === 0, axe.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`));
         await context.close();
       }
     }
@@ -395,6 +519,7 @@ if (process.argv.includes("--json")) {
   process.stdout.write(JSON.stringify([
     ...scenarios().map((scenario) => ({ name: scenario.name, html: renderToStaticMarkup(inContexts(scenario.body, scenario.pathname, scenario.search)) })),
     ...interestWidgets(),
+    ...looseSurfaces().map(({ name, html }) => ({ name, html })),
   ]));
 } else if (process.argv.includes("--screenshots")) {
   screenshots().catch((error) => {

@@ -9,6 +9,7 @@
  * Импорты внутри src/lib — относительные с `.ts`: тесты идут через
  * `node --experimental-strip-types` и не знают алиаса `@/`.
  */
+import { ANTHROPIC_API_BASE_URL } from "../integrations/anthropic.ts";
 import { STAFF_DIRECTIONS, type StaffDirection } from "../study-countries.ts";
 
 /* ------------------------------------------------------------------ каталог */
@@ -269,9 +270,9 @@ export const AI_AGENTS_ENV = {
   organizationId: "EVO_PLATFORM_ORGANIZATION_ID",
 } as const;
 
+/** Адрес и версия протокола Claude API — в адаптере `src/lib/integrations/anthropic.ts`; здесь — то, что нужно агентам. */
 export const ANTHROPIC_API = {
-  baseUrl: "https://api.anthropic.com",
-  version: "2023-06-01",
+  baseUrl: ANTHROPIC_API_BASE_URL,
   betaHeaderValue: "managed-agents-2026-04-01",
   agentToolset: "agent_toolset_20260401",
 } as const;
@@ -697,6 +698,8 @@ export type AiAgentRunRow = Readonly<{
   costCents: number;
   sendAuthority: boolean;
   startedByName: string | null;
+  /** Членство того, кто дал поручение (миграция 391); null — запуск не по поручению или база до 391. «Вы» решает он, не имя. */
+  startedByMembershipId: string | null;
   actionsCount: number;
   draftsCount: number;
 }>;

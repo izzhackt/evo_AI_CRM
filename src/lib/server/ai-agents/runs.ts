@@ -63,7 +63,7 @@ const TRIGGER_KINDS: readonly string[] = AI_AGENT_TRIGGER_KINDS;
 export const RUN_ERROR_MESSAGES: Readonly<Record<AiAgentRunErrorCode, string>> = Object.freeze({
   api_key_missing: "Ключ Claude API не задан — обратитесь к администратору",
   agent_disabled: "Агент выключен. Включите его в настройках",
-  agent_not_synced: "Агент ещё не синхронизирован с Claude. Нажмите «Синхронизировать с Claude» в настройках",
+  agent_not_synced: "Агент ещё не синхронизирован с Claude. CRM делает это сама; если не вышло, администратор повторит в «Настройках»",
   forbidden: "Недостаточно прав для этого действия",
   preview_read_only: "В режиме просмотра роли действия недоступны",
   invalid_input: "Проверьте текст поручения",
@@ -335,6 +335,7 @@ export function toRunRow(value: unknown): AiAgentRunRow | null {
     costCents: numberOr(value.costCents, 0),
     sendAuthority: value.sendAuthority === true,
     startedByName: stringOrNull(value.startedByName),
+    startedByMembershipId: stringOrNull(value.startedByMembershipId),
     actionsCount: numberOr(value.actionsCount, 0),
     draftsCount: numberOr(value.draftsCount, 0),
   };

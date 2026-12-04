@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ANTHROPIC_API } from "../../ai-agents/contract.ts";
+import { anthropicHeaders, sendAnthropicRequest } from "../../integrations/anthropic.ts";
 
 /*
  * Клиент Claude Managed Agents на `fetch` (контракт §C.1; документация
@@ -158,12 +159,7 @@ export function createAnthropicClient(options: AnthropicClientOptions): Anthropi
   const fetchFn = options.fetch;
   const base = (options.baseUrl ?? ANTHROPIC_API.baseUrl).replace(/\/+$/u, "");
   const sleep = options.sleep ?? ((milliseconds: number) => new Promise<void>((resolve) => { setTimeout(resolve, milliseconds); }));
-  const headers = Object.freeze({
-    "x-api-key": options.apiKey,
-    "anthropic-version": ANTHROPIC_API.version,
-    "anthropic-beta": ANTHROPIC_API.betaHeaderValue,
-    "content-type": "application/json",
-  });
+  const headers = anthropicHeaders(options.apiKey, ANTHROPIC_API.betaHeaderValue);
 
   function buildUrl(path: string, request: RequestOptions): string {
     const pairs: string[] = [];
@@ -178,11 +174,13 @@ export function createAnthropicClient(options: AnthropicClientOptions): Anthropi
     for (let attempt = 0; ; attempt += 1) {
       let response: Response;
       try {
-        response = await fetchFn(url, {
+        response = await sendAnthropicRequest({
+          fetch: fetchFn,
+          url,
           method,
           headers,
           ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
-          signal: AbortSignal.timeout(request.timeoutMs ?? REQUEST_TIMEOUT_MS),
+          timeoutMs: request.timeoutMs ?? REQUEST_TIMEOUT_MS,
         });
       } catch {
         if (retryAll && attempt < RETRY_DELAYS_MS.length) {

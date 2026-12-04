@@ -14,8 +14,9 @@ import {
   isIsoTimestamp, isLeadChannel, isLeadChannelBasis, LEAD_CHANNEL_KEYS,
   type LeadChannel, type LeadChannelBasis,
 } from "./lead-channel-contract.ts";
+import type { MoneyCurrency } from "./money-currencies.ts";
+import { isUuid as uuid } from "./uuid.ts";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MINOR = /^(0|[1-9]\d{0,18})$/;
 const CURRENCY = /^[A-Z]{3}$/;
@@ -38,9 +39,6 @@ function count(value: unknown): number | null {
 }
 function minor(value: unknown): string | null {
   return typeof value === "string" && MINOR.test(value) ? value : null;
-}
-function uuid(value: unknown): value is string {
-  return typeof value === "string" && UUID.test(value);
 }
 function text(value: unknown, max: number): string | null {
   return typeof value === "string" && value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value) ? value : null;
@@ -412,7 +410,8 @@ export function parseSpendCancelled(value: unknown, requestId: string, spendId: 
     && uuid(row.cancel_id) && isIsoTimestamp(row.created_at);
 }
 
-export const SPEND_CURRENCIES = ["USD", "KGS", "EUR"] as const;
+/** Те же валюты, что `MONEY_CURRENCIES`; свой порядок в форме расхода (KGS выше EUR) сохранён как был. */
+export const SPEND_CURRENCIES = ["USD", "KGS", "EUR"] as const satisfies readonly MoneyCurrency[];
 export type SpendCurrency = (typeof SPEND_CURRENCIES)[number];
 
 /** Состояния форм расхода. */

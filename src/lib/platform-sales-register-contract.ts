@@ -1,6 +1,8 @@
 /** The sales report is a reporting snapshot, never payment evidence. */
-export const SALES_CURRENCIES = ["USD", "EUR", "KGS"] as const;
-export type SalesCurrency = (typeof SALES_CURRENCIES)[number];
+import { MONEY_CURRENCIES, type MoneyCurrency } from "./money-currencies.ts";
+
+export const SALES_CURRENCIES = MONEY_CURRENCIES;
+export type SalesCurrency = MoneyCurrency;
 /** Вид отказа (307): оплатил часть и ушёл / совсем не платил и ушёл. */
 export const SALES_WITHDRAWAL_KINDS = ["partial", "unpaid"] as const;
 export type SalesWithdrawalKind = (typeof SALES_WITHDRAWAL_KINDS)[number];

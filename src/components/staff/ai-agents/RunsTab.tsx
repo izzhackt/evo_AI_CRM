@@ -26,6 +26,7 @@ import {
   plainPreview,
   pluralRu,
   runErrorWords,
+  runIsOwnCommand,
   runOriginLabel,
   runStatusTone,
   toolErrorWords,
@@ -47,9 +48,9 @@ export function RunsList({
   hasMore,
   limit,
   now,
-  viewerName,
+  viewerMembershipId,
   canRun = false,
-}: Readonly<{ agentKey: AiAgentKey; runs: readonly AiAgentRunRow[]; hasMore: boolean; limit: number; now: string; viewerName?: string; canRun?: boolean }>) {
+}: Readonly<{ agentKey: AiAgentKey; runs: readonly AiAgentRunRow[]; hasMore: boolean; limit: number; now: string; viewerMembershipId?: string | null; canRun?: boolean }>) {
   if (runs.length === 0) {
     return (
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 py-4" data-testid="v3-aia-runs-empty" aria-labelledby="aia-runs-empty">
@@ -83,7 +84,7 @@ export function RunsList({
                     <span className="t-label tabular-nums text-fg">{formatDateTimeRu(run.startedAt, now)}</span>
                     <StatusChip label={AI_AGENT_RUN_STATUS_LABELS[run.status]} tone={runStatusTone(run.status)} />
                   </span>
-                  <span className="mt-0.5 block t-meta text-fg-3">{runOriginLabel(run, viewerName)}</span>
+                  <span className="mt-0.5 block t-meta text-fg-3">{runOriginLabel(run, viewerMembershipId)}</span>
                 </span>
                 {/* `self-start`: ячейка не растягивается по высоте строки, и под многоточием не торчит кусок третьей строки. */}
                 <span className="min-w-0 self-start">
@@ -127,14 +128,14 @@ export function RunDetail({
   agentTitle,
   data,
   now,
-  viewerName,
+  viewerMembershipId,
   canAct = false,
   canStopAny = false,
   canRun = false,
-}: Readonly<{ agentKey: AiAgentKey; agentTitle: string; data: AiAgentRunGetResult; now: string; viewerName?: string; canAct?: boolean; canStopAny?: boolean; canRun?: boolean }>) {
+}: Readonly<{ agentKey: AiAgentKey; agentTitle: string; data: AiAgentRunGetResult; now: string; viewerMembershipId?: string | null; canAct?: boolean; canStopAny?: boolean; canRun?: boolean }>) {
   const { run, actions, drafts } = data;
-  const origin = runOriginLabel(run, viewerName);
-  const ownCommand = run.triggerKind === "command" && origin === "Вы";
+  const origin = runOriginLabel(run, viewerMembershipId);
+  const ownCommand = runIsOwnCommand(run, viewerMembershipId);
   const failedActions = actions.filter((action) => action.resultStatus !== "ok").length;
   const ordered = [...actions].sort((a, b) => Number(b.resultStatus !== "ok") - Number(a.resultStatus !== "ok"));
   const resultCell = (action: (typeof actions)[number]) => (

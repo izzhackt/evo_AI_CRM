@@ -108,8 +108,7 @@ describe("сверка с веб-файлом FavoritesView.tsx", () => {
 
   it("те же строки в том же порядке, тот же порог и те же разделители", () => {
     const order = [...source.matchAll(/<th scope="row">\{strings\.(compare\w+)\}<\/th>/g)].map((match) => match[1]);
-    // строка «Ближайший набор» ушла вместе с наборами каталога; порядок остальных тот же
-    expect(order.filter((key) => key !== "compareIntake")).toEqual(["compareCountry", "compareLevels", "comparePrograms"]);
+    expect(order).toEqual(["compareCountry", "compareLevels", "comparePrograms"]);
     expect(source).toMatch(/selected\.length >= 2/);
     expect(source).toContain("` · ${strings.cityUnknown}`"); // нет города
     expect(source).toContain('{" — "}'); // программа и уровень

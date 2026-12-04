@@ -8,7 +8,7 @@ export function uuidN(n: number, prefix = "aaaaaaaa"): string {
   return `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
-export function universityContent(name: string, opts: { country?: string; city?: string | null; deadline?: string | null } = {}) {
+export function universityContent(name: string, opts: { country?: string; city?: string | null } = {}) {
   return {
     name,
     country: opts.country ?? "MY",
@@ -28,21 +28,7 @@ export function universityContent(name: string, opts: { country?: string; city?:
         language: null,
         summary: "",
         sourceUrl: "https://example.org/cs",
-        intakes: [
-          {
-            id: "11111111-1111-4111-8111-111111111111",
-            label: "Осень 2027",
-            startDate: null,
-            startMonth: "2027-09",
-            applicationDeadline: opts.deadline === undefined ? "2027-05-01" : opts.deadline,
-            deadlineTime: null,
-            timezone: null,
-            status: "open",
-            note: "",
-            sourceUrl: "https://example.org/intake",
-            verifiedOn: "2026-10-01",
-          },
-        ],
+        intakes: [],
       },
     ],
   };

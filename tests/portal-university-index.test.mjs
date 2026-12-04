@@ -65,6 +65,7 @@ const city = (key, country, universityCount, ru) => ({
 const university = (id, uniName, country, cityKey, overrides = {}) => ({
   id, name: uniName, country, cityKey, cityLabel: cityKey ? "Город" : null,
   levels: ["language", "bachelor"], photoKey: "apu",
+  // Old responses still carry `intakes`: the reader ignores them.
   intakes: [{ deadline: "2027-03-31", start: "2027-09-01", startMonth: "2027-09" }],
   hasCosts: true, ...overrides,
 });
@@ -144,7 +145,6 @@ test("unknown extra keys anywhere in the index parse to the same result", () => 
   value.cities[0].photo.blurhash = "x";
   value.cities[0].fact.extra = "x";
   value.universities.forEach((entry) => { entry.rank = 1; });
-  value.universities[0].intakes[0].extra = true;
   const issues = [];
   assert.deepEqual(parseStudentUniversityIndexResponse(value, (issue) => issues.push(issue)), expected);
   assert.deepEqual(issues, []);
@@ -236,9 +236,6 @@ test("one broken city, university or country field degrades only itself", () => 
     ["a city fact over http", (v) => { v.cities[0].fact.sourceUrl = "http://example.org/fact"; }, null, "fact"],
     ["a city without its summary", (v) => { v.cities[0].summary = null; }, null, "summary"],
     ["a city name with a soft hyphen", (v) => { v.cities[0].name.ru = "Шан\u00adхай"; }, null, "name"],
-    ["an impossible intake date", (v) => { v.universities[2].intakes = [{ deadline: "2027-02-30", start: null, startMonth: null }]; },
-      (index) => assert.deepEqual(index.universities.find((entry) => entry.id === ids[2]).intakes, []),
-      [{ item: "university", key: ids[2], reason: "intakes" }]],
     ["repeated levels", (v) => { v.universities[2].levels = ["bachelor", "bachelor"]; },
       (index) => assert.deepEqual(index.universities.find((entry) => entry.id === ids[2]).levels, ["bachelor"]),
       [{ item: "university", key: ids[2], reason: "levels" }]],
@@ -469,7 +466,7 @@ test("unknown extra keys in the university detail parse to the same result", () 
   value.university.extra = 1;
   value.university.content.extra = 1;
   value.university.content.programs[0].extra = 1;
-  value.university.content.programs[0].intakes[0].extra = 1;
+  value.university.content.programs[0].intakes = [{ extra: 1 }];
   value.country.extra = 1;
   if (value.city) value.city.extra = 1;
   if (value.costs) {

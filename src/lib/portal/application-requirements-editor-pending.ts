@@ -2,7 +2,7 @@ import {
   parseApplicationRequirementsEditorIntent, parseApplicationRequirementsEditorReceipt,
   type RequirementsEditorScope, type ApplicationRequirementsEditorIntent, type ApplicationRequirementsEditorResult,
 } from "./application-requirements-editor.ts";
-import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
+import { canonicalUuid as uuid } from "../platform-university-catalog.ts";
 
 export const EDITOR_PENDING_EVENT = "evo-requirements-editor-pending";
 export type EditorPendingState = Readonly<{ intent: ApplicationRequirementsEditorIntent | null; blocked: boolean }>;

@@ -1,4 +1,4 @@
-import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
+import { canonicalUuid as uuid } from "../platform-university-catalog.ts";
 import { decimalVersion, scalarText, timestamp, parseApplicationRequirementsV2, type ApplicationRequirementsV2 } from "./application-requirements-v2.ts";
 import {
   applicationDocumentRecord as record, applicationDocumentExact as exact, applicationDocumentHash as hash,

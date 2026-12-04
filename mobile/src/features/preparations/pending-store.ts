@@ -20,7 +20,7 @@ import {
   applicationDocumentRecord as record,
   type ApplicationDocumentScope,
 } from "@web/lib/portal/application-documents";
-import { universityIntakeId as uuid } from "@web/lib/platform-university-catalog";
+import { canonicalUuid as uuid } from "@web/lib/platform-university-catalog";
 import { useEffect, useState } from "react";
 
 /** Организация, участник, дело и программа: весь адрес записей одной программы. */

@@ -5,14 +5,7 @@ import { useState, type ReactNode } from "react";
 import type { Locale } from "@/lib/i18n-data";
 import type { PublishedUniversity } from "@/lib/platform-university-catalog";
 import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
-import {
-  nearestUniversityIntake,
-  universityCountryLabel,
-  universityDateLabel,
-  universityLevelKey,
-  universityLevels,
-  universityMonthLabel,
-} from "@/lib/portal/universities";
+import { universityCountryLabel, universityLevelKey, universityLevels } from "@/lib/portal/universities";
 
 type FavoritesStrings = PortalStrings<"favorites">;
 type UniversitiesStrings = PortalStrings<"universities">;
@@ -20,44 +13,22 @@ type UniversitiesStrings = PortalStrings<"universities">;
 /**
  * Раздел «Избранное» (PORT-3b, план §6, дизайн-контракт §5): сохранённые
  * карточки и «Сравнить» — таблица фактических свойств выбранных вузов
- * (страна/город, уровни, программы, ближайший набор). Никаких рейтингов и
+ * (страна/город, уровни, программы). Никаких рейтингов и
  * «шансов поступления» (план §6/§14). Выбор — клиентское состояние; сами
  * записи приходят с сервера и после удаления обновляются серверным
  * revalidate, не выдуманным локальным успехом.
  */
-
-function nearestIntakeText(
-  item: PublishedUniversity,
-  universitiesStrings: UniversitiesStrings,
-  locale: Locale,
-  now: Date,
-): string {
-  const nearest = nearestUniversityIntake(item.content, now);
-  if (nearest === null) return universitiesStrings.intakeDatesPending;
-  if (nearest.kind === "deadline") {
-    return formatPortalString(universitiesStrings.intakeDeadlineByDate, {
-      date: universityDateLabel(nearest.value, locale),
-    });
-  }
-  return formatPortalString(universitiesStrings.intakeStartFromDate, {
-    date: nearest.kind === "start"
-      ? universityDateLabel(nearest.value, locale)
-      : universityMonthLabel(nearest.value, locale),
-  });
-}
 
 function CompareTable({
   selected,
   strings,
   universitiesStrings,
   locale,
-  now,
 }: {
   selected: readonly PublishedUniversity[];
   strings: FavoritesStrings;
   universitiesStrings: UniversitiesStrings;
   locale: Locale;
-  now: Date;
 }) {
   return (
     // A11y (PORT-6a, WCAG 2.1.1): таблица шире контейнера и скроллится по
@@ -115,14 +86,6 @@ function CompareTable({
               </td>
             ))}
           </tr>
-          <tr>
-            <th scope="row">{strings.compareIntake}</th>
-            {selected.map((item) => (
-              <td key={item.id} className="pt-data">
-                {nearestIntakeText(item, universitiesStrings, locale, now)}
-              </td>
-            ))}
-          </tr>
         </tbody>
       </table>
     </div>
@@ -135,14 +98,12 @@ export function FavoritesView({
   strings,
   universitiesStrings,
   locale,
-  now,
 }: {
   items: readonly PublishedUniversity[];
   cards: Readonly<Record<string, ReactNode>>;
   strings: FavoritesStrings;
   universitiesStrings: UniversitiesStrings;
   locale: Locale;
-  now: Date;
 }) {
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   // Запись могла уйти из избранного после серверного обновления — выбор
@@ -185,7 +146,6 @@ export function FavoritesView({
             strings={strings}
             universitiesStrings={universitiesStrings}
             locale={locale}
-            now={now}
           />
         ) : (
           <p className="pt-empty-body">{strings.compareHint}</p>

@@ -1,5 +1,4 @@
 import type { Locale } from "../i18n-data.ts";
-import type { CatalogPreparation } from "./catalog-preparations.ts";
 import { bishkekDay as organizationDay } from "../platform-organization-time.ts";
 import { todayForTimeline } from "./country-timeline.ts";
 import { formatPortalString, type PortalStrings } from "./i18n.ts";

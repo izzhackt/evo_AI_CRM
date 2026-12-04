@@ -1,4 +1,4 @@
-import type { UniversityLevel, UniversityProgram } from "../platform-university-catalog.ts";
+import type { UniversityLevel } from "../platform-university-catalog.ts";
 import { ORVIS_SCALE_IDS, type OrvisScaleId, type ProfessionCardSummary, type ProfessionLinkedProgramRef } from "./professions.ts";
 import type { CostRow, LocalizedText } from "./university-index.ts";
 
@@ -146,6 +146,4 @@ export type ProfessionProgramRow = Readonly<{
   programFound: boolean;
   favored: boolean;
   tuition: ProgramTuition | null;
-  /** Ближайший месяц начала (YYYY-MM) или null — набор не опубликован. */
-  nextStartMonth: string | null;
 }>;

@@ -22,7 +22,6 @@ export type UniversityTileModel = Readonly<{
   /** «Город · Страна»; null: карточка уже внутри города. */
   place: string | null;
   levels: readonly string[];
-  intakeText: string;
   photo: TilePhoto | null;
   /** null: состояние избранного неизвестно (сердечко не показывается). */
   favored: boolean | null;
@@ -32,7 +31,6 @@ export type UniversityTileModel = Readonly<{
 
 export type UniversityTileStrings = FavoriteToggleStrings & PhotoRightsStrings & Readonly<{
   levelLabel: string;
-  nearestIntake: string;
   openCard: string;
   photoMissing: string;
   photoFailed: string;
@@ -102,10 +100,6 @@ export function UniversityTile({
             ))}
           </ul>
         ) : null}
-        <p className="pt-uni-intake">
-          <span>{strings.nearestIntake}: </span>
-          <span className="pt-data">{model.intakeText}</span>
-        </p>
         {/* Подсказка действия: нажимается вся карточка (растянутая ссылка названия), второй ссылки нет. */}
         <span className="pt-btn-ghost pt-uni-card-action" aria-hidden="true">{strings.openCard}</span>
       </div>

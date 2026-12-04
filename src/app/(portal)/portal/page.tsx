@@ -165,7 +165,6 @@ export default async function StudentPortalHomePage({
               favorites={favoritesResult.ok ? favoritesResult.items : null}
               total={favoritesResult.ok ? favoritesResult.total : 0}
               locale={locale}
-              now={now}
             />
           )
         ) : (
@@ -186,7 +185,6 @@ export default async function StudentPortalHomePage({
         overview={overviewResult.ok ? overviewResult.value : null}
         overviewFailed={!overviewResult.ok}
         news={news}
-        favorites={favoritesResult.ok ? favoritesResult.items : null}
         info={overviewResult.ok ? (
           // Заявка на рассмотрении — одна, карточка «Ваша анкета» в HomeView (tier approved): здесь только задача EVO.
           <OverviewView overview={overviewResult.value} locale={locale} />
@@ -194,7 +192,6 @@ export default async function StudentPortalHomePage({
         list={allFavoritesView ? null : list}
         wideList={allFavoritesView ? list : null}
         dates={cscaDates}
-        preparations={preparations}
         application={ownApplication
           ? { status: ownApplication.status, submittedAt: ownApplication.submittedAt, decidedAt: ownApplication.decidedAt }
           : null}

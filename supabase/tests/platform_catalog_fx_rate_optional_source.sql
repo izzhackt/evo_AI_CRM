@@ -24,6 +24,8 @@ BEGIN
   IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A394: %', message; END IF;
 END
 $$;
+-- A write and the read that checks it are separate statements: a statement does not see rows its own function call
+-- wrote after the statement's snapshot was taken.
 -- One RPC expression as service_role naming the organization's Admin. {"ok": result} or {"error": sqlstate}.
 CREATE FUNCTION pg_temp.a394_call(p_sql TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
 DECLARE result JSONB; v_state TEXT;
@@ -69,13 +71,15 @@ SELECT pg_temp.a394_assert(:'a394_first'::JSONB ? 'ok'
     AND (SELECT source_name IS NULL AND source_url IS NULL AND units_per_usd = 7.1 FROM platform.catalog_fx_rates
       WHERE organization_id = pg_temp.a394_id(1) AND currency = 'CNY'),
   'a rate without a source was not saved with NULL name and URL: ' || :'a394_first');
-SELECT pg_temp.a394_assert(pg_temp.a394_set('CNY', current_date - 2, 7.1, NULL, NULL, 1001) = :'a394_first'::JSONB
+SELECT pg_temp.a394_set('CNY', current_date - 2, 7.1, NULL, NULL, 1001) AS a394_replay \gset
+SELECT pg_temp.a394_assert(:'a394_replay'::JSONB = :'a394_first'::JSONB
     AND (SELECT count(*) FROM platform.catalog_fx_rates WHERE organization_id = pg_temp.a394_id(1)) = 1,
   'a repeated request_id did not return the first receipt');
-SELECT pg_temp.a394_assert(pg_temp.a394_set('KGS', current_date, 87.45, 'A394 National Bank', NULL, 1002) ? 'ok'
+SELECT pg_temp.a394_set('KGS', current_date, 87.45, 'A394 National Bank', NULL, 1002) AS a394_kgs \gset
+SELECT pg_temp.a394_assert(:'a394_kgs'::JSONB ? 'ok'
     AND (SELECT source_name = 'A394 National Bank' FROM platform.catalog_fx_rates
       WHERE organization_id = pg_temp.a394_id(1) AND currency = 'KGS'),
-  'a KGS rate with a source name was not saved');
+  'a KGS rate with a source name was not saved: ' || :'a394_kgs');
 
 -- 2. The writer stays strict.
 SELECT pg_temp.a394_assert(
@@ -83,9 +87,11 @@ SELECT pg_temp.a394_assert(
     AND pg_temp.a394_set('CNY', current_date, 7.2, ' A394 Bank', NULL, 1011) ->> 'error' = '22023'
     AND pg_temp.a394_set('CNY', current_date, 7.2, NULL, 'http://bank.example-a394.org/rates', 1012) ->> 'error' = '22023'
     AND pg_temp.a394_set('USD', current_date, 1, NULL, NULL, 1013) ->> 'error' = '22023'
-    AND pg_temp.a394_set('CNY', current_date + 1, 7.2, NULL, NULL, 1014) ->> 'error' = '22023'
-    AND (SELECT count(*) FROM platform.catalog_fx_rates WHERE organization_id = pg_temp.a394_id(1)) = 2,
+    AND pg_temp.a394_set('CNY', current_date + 1, 7.2, NULL, NULL, 1014) ->> 'error' = '22023',
   'an empty or padded name, an http URL, USD or a future date was accepted');
+SELECT pg_temp.a394_assert((SELECT count(*) FROM platform.catalog_fx_rates WHERE organization_id = pg_temp.a394_id(1)) = 2
+    AND (SELECT count(*) FROM platform_private.catalog_geography_requests WHERE organization_id = pg_temp.a394_id(1)) = 2,
+  'a refused rate wrote a row or a request record');
 DO $$
 BEGIN
   INSERT INTO platform.catalog_fx_rates(organization_id, currency, as_of, units_per_usd, source_name, set_by_membership_id, request_id)
@@ -113,7 +119,8 @@ SELECT pg_temp.a394_assert(:'a394_costs'::JSONB -> 'fxRates' = jsonb_build_array
       'unitsPerUsd', 7.1, 'asOf', current_date - 2, 'sourceName', 'EVO'))
     AND (:'a394_costs'::JSONB #>> '{rows,0,usdApproxMin}')::INTEGER = 3520,
   'a rate without a source did not reach the student as EVO with its USD estimate: ' || :'a394_costs');
-SELECT pg_temp.a394_assert(pg_temp.a394_set('CNY', current_date - 2, 7.1, 'A394 Central Bank', NULL, 1040) ? 'ok'
+SELECT pg_temp.a394_set('CNY', current_date - 2, 7.1, 'A394 Central Bank', NULL, 1040) AS a394_named \gset
+SELECT pg_temp.a394_assert(:'a394_named'::JSONB ? 'ok'
     AND platform_private.catalog_student_costs(pg_temp.a394_id(1), pg_temp.a394_id(701)) #>> '{fxRates,0,sourceName}' = 'A394 Central Bank',
   'a rate with a source lost its name for the student');
 

@@ -517,7 +517,8 @@ test("страница агента: ключ Claude не задан, просм
   assert.doesNotMatch(staleSettings, /data-testid="v3-aia-needs-sync"/u);
   assert.equal((staleSettings.match(/Изменения не отправлены в Claude/gu) ?? []).length, 1, "на «Настройках» фраза — один раз");
   const failed = body(bodyProps({ detail: { ...DETAIL, sync: sync({ status: "error", error: "Среда не создана" }) } }));
-  assert.match(failed, /Синхронизация с Claude не удалась: Среда не создана/u);
+  assert.match(failed, /Синхронизация с Claude не удалась: Claude вернул ошибку\./u);
+  assert.doesNotMatch(failed, /Среда не создана/u, "технический текст из БД на экран не попадает");
   assert.match(failed, /Повторить синхронизацию/u);
   assert.match(failed, /data-testid="v3-aia-sync-error"[\s\S]*role="alert"[\s\S]*Повторить синхронизацию/u, "кнопка — в той же плашке, что и слова");
   const notSynced = body(bodyProps({ tab: "command", detail: { ...DETAIL, sync: sync({ status: "never", claudeAgentId: null, configHash: null }) } }));
@@ -537,8 +538,8 @@ test("агента можно запускать, пока у него есть 
   assert.equal(aiAgentSyncProblemText(sync()), null);
   assert.equal(aiAgentSyncProblemText(sync({ status: "never" })), null);
   assert.equal(
-    aiAgentSyncProblemText(sync({ status: "error", error: "Среда не создана" })),
-    "Синхронизация с Claude не удалась: Среда не создана. Агент продолжает работать по прежней настройке (версия 3). Повторите синхронизацию.",
+    aiAgentSyncProblemText(sync({ status: "error", error: "authentication_error [request-id req_1]: invalid x-api-key" })),
+    "Синхронизация с Claude не удалась: Claude отклонил ключ API. Агент продолжает работать по прежней настройке (версия 3). Повторите синхронизацию.",
   );
   assert.equal(
     aiAgentSyncProblemText(sync({ status: "error", error: null, claudeAgentId: null })),
@@ -550,10 +551,11 @@ test("агента можно запускать, пока у него есть 
 
 test("страница агента: после неудачной повторной синхронизации «Поручить» открыто и показывает ошибку; без настройки в Claude — заперто", async () => {
   const { body } = await views();
-  const failedButUsable = body(bodyProps({ tab: "command", detail: { ...DETAIL, sync: sync({ status: "error", error: "Claude вернул ошибку: overloaded" }) } }));
+  const failedButUsable = body(bodyProps({ tab: "command", detail: { ...DETAIL, sync: sync({ status: "error", error: "overloaded_error [request-id req_2]: Overloaded" }) } }));
   assert.match(failedButUsable, /data-testid="v3-aia-input"/u, "поле ввода есть: настройка в Claude рабочая");
   assert.doesNotMatch(failedButUsable, /Агент ещё не синхронизирован с Claude/u);
-  assert.match(failedButUsable, /Синхронизация с Claude не удалась: Claude вернул ошибку: overloaded\. Агент продолжает работать по прежней настройке \(версия 3\)/u);
+  assert.match(failedButUsable, /Синхронизация с Claude не удалась: Claude временно недоступен\. Агент продолжает работать по прежней настройке \(версия 3\)/u);
+  assert.doesNotMatch(failedButUsable, /overloaded_error|req_2/u, "тип ошибки и request-id остаются в БД");
   assert.match(failedButUsable, /Повторить синхронизацию/u);
 
   const pendingUsable = body(bodyProps({ tab: "command", detail: { ...DETAIL, sync: sync({ status: "pending" }) } }));
@@ -569,7 +571,7 @@ test("страница агента: после неудачной повтор�
   for (const tab of ["command", "overview"]) {
     const html = body(bodyProps({ tab, detail: brokenSync, digests: { status: "available", data: { digests: [] } } }));
     assert.equal(syncButtons(html), 1, `${tab}: одна кнопка синхронизации`);
-    assert.match(html, /Синхронизация с Claude не удалась: Среда не создана/u, `${tab}: слова плашки остались`);
+    assert.match(html, /Синхронизация с Claude не удалась: Claude вернул ошибку/u, `${tab}: слова плашки остались`);
   }
   const runsTab = body(bodyProps({ tab: "runs", detail: brokenSync, runs: { status: "available", data: { runs: [], hasMore: false } } }));
   assert.equal(syncButtons(runsTab), 1, "«Запуски»: кнопка осталась на плашке");
@@ -578,8 +580,9 @@ test("страница агента: после неудачной повтор�
   assert.match(failedNoAgent, /Агент не запустится, пока синхронизация не пройдёт\./u);
 
   const panel = body(bodyProps({ tab: "settings", detail: { ...DETAIL, sync: sync({ status: "error", error: "Среда не создана" }) } }));
-  assert.match(panel, /Синхронизация с Claude не удалась: Среда не создана\. Агент продолжает работать по прежней настройке \(версия 3\)/u);
-  assert.equal((panel.match(/Среда не создана/gu) ?? []).length, 1, "ошибка синхронизации — одна строка, не плашка плюс «Ошибка: …»");
+  assert.match(panel, /Синхронизация с Claude не удалась: Claude вернул ошибку\. Агент продолжает работать по прежней настройке \(версия 3\)/u);
+  assert.equal((panel.match(/Claude вернул ошибку/gu) ?? []).length, 1, "ошибка синхронизации — одна строка, не плашка плюс «Ошибка: …»");
+  assert.doesNotMatch(panel, /Среда не создана/u, "технический текст из БД на экран не попадает");
   const never = body(bodyProps({ tab: "settings", detail: { ...DETAIL, sync: sync({ status: "never", claudeAgentId: null, configHash: null }) } }));
   assert.match(never, /Агент ещё не создан в Claude\./u);
 });

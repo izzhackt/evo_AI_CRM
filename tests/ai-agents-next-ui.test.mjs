@@ -1192,7 +1192,8 @@ test("предупреждения остаются на виду во всех 
   assert.match(preview, /Вы смотрите раздел глазами роли/u);
   const failed = F.bodyProps("overview", { detail: F.detail("director", { sync: F.sync({ status: "error", error: "сбой сети" }) }) });
   const page = strip(nextPage(failed));
-  assert.match(page, /data-testid="v3-aia-sync-error"[\s\S]*Синхронизация с Claude не удалась: сбой сети\./u);
+  assert.match(page, /data-testid="v3-aia-sync-error"[\s\S]*Синхронизация с Claude не удалась: Claude вернул ошибку\./u);
+  assert.doesNotMatch(page, /сбой сети/u, "технический текст из БД на экран не попадает");
   assert.match(page, /Повторить синхронизацию/u);
   assert.match(strip(nextPage(F.bodyProps("drafts", { needsSync: true }))), /data-testid="v3-aia-needs-sync"[\s\S]*Изменения не отправлены в Claude/u);
   // «Настройки» говорят о синхронизации в своей карточке, а не второй плашкой над вкладками.

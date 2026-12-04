@@ -5,6 +5,8 @@
  * ошибку, а не выдуманное состояние.
  */
 
+import { bishkekDay } from "./platform-organization-time.ts";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T/u;
 
@@ -252,12 +254,9 @@ export function accountDeletionDate(iso: string): string {
   }).format(new Date(iso));
 }
 
-function bishkekDay(at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Bishkek",
-  }).formatToParts(at);
-  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value);
-  return Date.UTC(part("year"), part("month") - 1, part("day")) / 86_400_000;
+/** Номер календарного дня по Бишкеку (дни от 1970-01-01). */
+function bishkekDayNumber(at: Date): number {
+  return Date.parse(`${bishkekDay(at)}T00:00:00Z`) / 86_400_000;
 }
 
 /**
@@ -265,7 +264,7 @@ function bishkekDay(at: Date): number {
  * 30, в день срока 0; отрицательное значит, что срок прошёл.
  */
 export function accountDeletionDaysLeft(dueAt: string, now: Date): number {
-  return bishkekDay(new Date(dueAt)) - bishkekDay(now);
+  return bishkekDayNumber(new Date(dueAt)) - bishkekDayNumber(now);
 }
 
 /** staff_account_deletion_open_count_v1: сколько запросов не выполнено и сколько из них просрочено. */

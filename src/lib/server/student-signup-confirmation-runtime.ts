@@ -1,9 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { createClient, type Session, type User } from "@supabase/supabase-js";
+import type { Session, User } from "@supabase/supabase-js";
 import type { StudentApplicationDraft } from "../student-application-contract.ts";
 import type { NativeSignupPending, NativeSignupResendResult, SignupDispatch, SignupFailure } from "../student-signup-confirmation-state.ts";
 import { readVerifiedPlatformAuthority } from "../supabase/platform-authority.ts";
+import { createStatelessSupabaseClient } from "../supabase/stateless-client.ts";
 import { readVerifiedStudentPortalAuthority } from "../supabase/student-portal-authority.ts";
 import { createPlatformSupabaseServiceClient } from "./platform-supabase-service-client.ts";
 import { createPublicStudentAccount } from "./student-public-registration.ts";
@@ -18,9 +19,7 @@ function binding(config: StudentSignupConfirmationConfig, purpose: "resend" | "c
 
 /** No cookie adapter, verifier storage, persisted session or ambient Authorization. */
 function isolatedClient(config: StudentSignupConfirmationConfig) {
-  return createClient(config.publicConfig.url, config.publicConfig.publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: "implicit" },
-  });
+  return createStatelessSupabaseClient(config.publicConfig, { flowType: "implicit" });
 }
 
 function pending(payload: SignupCapabilityPayload, envelope: string, dispatch: SignupDispatch): NativeSignupPending {

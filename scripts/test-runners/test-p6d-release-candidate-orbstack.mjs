@@ -468,10 +468,7 @@ async function main() {
     "EVO_PLATFORM_WAHA_WEBHOOK_HMAC_SECRET=",
     "EVO_PLATFORM_P7B_OBSERVABILITY_ENABLED=1",
     `EVO_PLATFORM_P7B_OBSERVABILITY_SECRET=${observabilitySecret}`,
-    "EVO_ENABLE_LOCAL_TRANSCRIPTION=0",
     "ANTHROPIC_API_KEY=",
-    "ZAI_API_KEY=",
-    "NEXT_PUBLIC_TRANSCRIPTION_SPLINE_SCENE_URL=",
     "",
   ].join("\n");
   const wahaEnvironment = [

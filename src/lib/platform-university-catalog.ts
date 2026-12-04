@@ -49,6 +49,8 @@ export function withUniversityIntakeIds(content: UniversityContent, createId: ()
 }
 function object(value: unknown): Record<string, unknown> | null { return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null; }
 function exact(value: Record<string, unknown>, keys: readonly string[]) { return Object.keys(value).length === keys.length && Object.keys(value).every((key) => keys.includes(key)); }
+/** Терпимое чтение (правило 3 CLAUDE.md): нужные ключи есть, лишние ключи ответа пропускаются. */
+function hasKeys(value: Record<string, unknown>, keys: readonly string[]) { return keys.every((key) => Object.hasOwn(value, key)); }
 function text(value: unknown, max: number, empty = false): value is string { return typeof value === "string" && (empty || value.trim().length > 0) && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value); }
 /** Та же проверка текста карточки для лёгкой строки каталога (`university-list-item.ts`). */
 export function universityText(value: unknown, max: number, empty = false): value is string { return text(value, max, empty); }
@@ -61,9 +63,17 @@ export function universityPublicUrl(value: unknown): value is string {
     && !/\.(?:localhost|local|internal|test|invalid|example)$/.test(url.hostname)
     && ![...url.searchParams.keys()].some((key) => /token|secret|password|auth|api.?key/i.test(key)); } catch { return false; }
 }
-export function parseUniversityContent(value: unknown): UniversityContent | null {
+/** Strict content: the staff editor and save action validate what they write with it. */
+export function parseUniversityContent(value: unknown): UniversityContent | null { return universityContent(value, false); }
+/**
+ * Content inside a read response (student catalog, preparations, favourites):
+ * the same value rules, unknown extra keys ignored and never copied into the DTO.
+ */
+export function readUniversityContent(value: unknown): UniversityContent | null { return universityContent(value, true); }
+function universityContent(value: unknown, tolerant: boolean): UniversityContent | null {
+  const fits = tolerant ? hasKeys : exact;
   const row = object(value);
-  if (!row || !exact(row, ["name", "country", "city", "overview", "websiteUrl", "sourceUrl", "verifiedOn", "notes", "photoKey", "programs"])) return null;
+  if (!row || !fits(row, ["name", "country", "city", "overview", "websiteUrl", "sourceUrl", "verifiedOn", "notes", "photoKey", "programs"])) return null;
   if (!text(row.name, 300) || !text(row.country, 2) || !/^[A-Z]{2}$/.test(row.country)
     || !(row.city === null || text(row.city, 200)) || !text(row.overview, 1200)
     || !universityPublicUrl(row.websiteUrl) || !universityPublicUrl(row.sourceUrl) || !universityDate(row.verifiedOn)
@@ -73,7 +83,7 @@ export function parseUniversityContent(value: unknown): UniversityContent | null
   const intakeIds = new Set<string>();
   for (const entry of row.programs) {
     const program = object(entry);
-    if (!program || !exact(program, ["id", "title", "level", "duration", "language", "summary", "sourceUrl", "intakes"])
+    if (!program || !fits(program, ["id", "title", "level", "duration", "language", "summary", "sourceUrl", "intakes"])
       || !text(program.id, 64) || !/^[a-z0-9][a-z0-9-]*$/.test(program.id) || programs.some((p) => p.id === program.id)
       || !text(program.title, 300) || !UNIVERSITY_LEVELS.includes(program.level as UniversityLevel)
       || !(program.duration === null || text(program.duration, 150)) || !(program.language === null || text(program.language, 100))
@@ -83,7 +93,7 @@ export function parseUniversityContent(value: unknown): UniversityContent | null
     for (const item of program.intakes) {
       const intake = object(item);
       const hasId = intake !== null && Object.hasOwn(intake, "id");
-      if (!intake || !exact(intake, ["label", "startDate", "startMonth", "applicationDeadline", "deadlineTime", "timezone", "status", "note", "sourceUrl", "verifiedOn", ...(hasId ? ["id"] : [])])
+      if (!intake || !fits(intake, ["label", "startDate", "startMonth", "applicationDeadline", "deadlineTime", "timezone", "status", "note", "sourceUrl", "verifiedOn", ...(hasId ? ["id"] : [])])
         || (hasId && (!universityIntakeId(intake.id) || intakeIds.has(intake.id)))
         || !text(intake.label, 200) || !(intake.startDate === null || universityDate(intake.startDate))
         || !(intake.startMonth === null || (typeof intake.startMonth === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(intake.startMonth)))
@@ -96,12 +106,28 @@ export function parseUniversityContent(value: unknown): UniversityContent | null
         || !text(intake.note, 1000, true) || !universityPublicUrl(intake.sourceUrl) || !universityDate(intake.verifiedOn)) return null;
       try { if (intake.timezone !== null) new Intl.DateTimeFormat("en", { timeZone: intake.timezone as string }); } catch { return null; }
       if (hasId) intakeIds.add(intake.id as string);
-      intakes.push(intake as unknown as UniversityIntake);
+      intakes.push(tolerant ? pickIntake(intake, hasId) : intake as unknown as UniversityIntake);
     }
-    programs.push({ ...(program as unknown as UniversityProgram), intakes });
+    programs.push(tolerant ? pickProgram(program, intakes) : { ...(program as unknown as UniversityProgram), intakes });
   }
   // A closed DTO: no raw source metadata, notes outside these public fields, or authority IDs.
   return { name: row.name, country: row.country, city: row.city, overview: row.overview, websiteUrl: row.websiteUrl, sourceUrl: row.sourceUrl, verifiedOn: row.verifiedOn, notes: row.notes, photoKey: row.photoKey as UniversityPhotoKey | null, programs };
+}
+/** Only the known intake fields (values already checked by `universityContent`). */
+function pickIntake(intake: Record<string, unknown>, hasId: boolean): UniversityIntake {
+  return {
+    ...(hasId ? { id: intake.id } : {}),
+    label: intake.label, startDate: intake.startDate, startMonth: intake.startMonth, applicationDeadline: intake.applicationDeadline,
+    deadlineTime: intake.deadlineTime, timezone: intake.timezone, status: intake.status, note: intake.note,
+    sourceUrl: intake.sourceUrl, verifiedOn: intake.verifiedOn,
+  } as unknown as UniversityIntake;
+}
+/** Only the known program fields (values already checked by `universityContent`). */
+function pickProgram(program: Record<string, unknown>, intakes: UniversityIntake[]): UniversityProgram {
+  return {
+    id: program.id, title: program.title, level: program.level, duration: program.duration, language: program.language,
+    summary: program.summary, sourceUrl: program.sourceUrl, intakes,
+  } as unknown as UniversityProgram;
 }
 export function universityIntakeLabel(intake: UniversityIntake, now = new Date()): string {
   if (intake.status === "closed") return "Приём закрыт по данным источника";
@@ -128,13 +154,14 @@ export function parseUniversityFilters(params: Record<string, string | string[] 
   if (sort !== null && !UNIVERSITY_SORTS.includes(sort as UniversitySort)) return null;
   return { query, country, level: level as UniversityFilters["level"], offset: Number(rawOffset), ...(sort ? { sort: sort as UniversitySort } : {}) };
 }
+/** A published-catalog page is always a read response: extra keys are ignored at every level. */
 export function parseUniversityPage(value: unknown): UniversityPage | null {
   const page = object(value);
-  if (!page || !exact(page, ["items", "nextOffset"]) || !Array.isArray(page.items) || page.items.length > 30 || !(page.nextOffset === null || (Number.isSafeInteger(page.nextOffset) && Number(page.nextOffset) >= 0 && Number(page.nextOffset) <= 50030))) return null;
+  if (!page || !hasKeys(page, ["items", "nextOffset"]) || !Array.isArray(page.items) || page.items.length > 30 || !(page.nextOffset === null || (Number.isSafeInteger(page.nextOffset) && Number(page.nextOffset) >= 0 && Number(page.nextOffset) <= 50030))) return null;
   const items: PublishedUniversity[] = [];
   for (const entry of page.items) {
-    const row = object(entry), content = parseUniversityContent(row?.content), id = universityUuid(row?.id);
-    if (!row || !exact(row, ["id", "version", "publishedAt", "content"]) || !id || items.some((item) => item.id === id) || !content || !Number.isSafeInteger(row.version) || Number(row.version) < 1 || typeof row.publishedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(row.publishedAt) || Number.isNaN(Date.parse(row.publishedAt))) return null;
+    const row = object(entry), content = readUniversityContent(row?.content), id = universityUuid(row?.id);
+    if (!row || !hasKeys(row, ["id", "version", "publishedAt", "content"]) || !id || items.some((item) => item.id === id) || !content || !Number.isSafeInteger(row.version) || Number(row.version) < 1 || typeof row.publishedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(row.publishedAt) || Number.isNaN(Date.parse(row.publishedAt))) return null;
     items.push({ id, version: row.version as number, publishedAt: row.publishedAt, content });
   }
   return { items, nextOffset: page.nextOffset as number | null };

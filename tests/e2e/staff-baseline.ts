@@ -4,9 +4,3 @@ export const STAFF_BASELINE_HOME = {
   sales: "/main",
   admissions: "/main",
 } as const;
-
-export const STAFF_BASELINE_CARDS = {
-  admin: ["sales", "clients", "tasks", "finance", "whatsapp"],
-  sales: ["sales", "clients", "finance", "whatsapp"],
-  admissions: ["sales", "clients", "tasks", "finance", "whatsapp"],
-} as const;

@@ -122,7 +122,8 @@ function manualLeadAction() {
       leadTouchRequestId: (formRequestId, kind, leadId) => `touch:${kind}:${formRequestId}:${leadId}`,
       recordLeadTouch: async (_actor, input) => { touches.push(input); return { status: "saved" }; },
     },
-    "./platform-sales-register-contract": compile("src/lib/platform-sales-register-contract.ts"),
+    "./platform-sales-register-contract": compile("src/lib/platform-sales-register-contract.ts", (inner) => (
+      inner === "./money-currencies.ts" ? compile("src/lib/money-currencies.ts") : undefined)),
     "./server/action-form-fields": compile("src/lib/server/action-form-fields.ts", (inner) => (inner === "server-only" ? {} : undefined)),
     "./v3/manual-lead-source": {
       createManualLead: async (_actor, input) => {

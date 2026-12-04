@@ -56,8 +56,8 @@ export type AgentBodyProps = Readonly<{
   conversations?: readonly AiAgentConversationRow[];
   /** Сотрудник может создавать задачи (`taskComposerAccess`): под ответом агента есть «Сделать задачей». */
   canMakeTasks?: boolean;
-  /** Имя сотрудника: свои поручения в «Запусках» подписаны «Вы», а «Открыть в чате» и «Повторить» есть только у них. */
-  viewerName?: string;
+  /** Членство сотрудника: свои поручения в «Запусках» подписаны «Вы», а «Открыть в чате» и «Повторить» есть только у них. */
+  viewerMembershipId?: string | null;
   /** Дневной лимит запусков по WhatsApp, центы (из окружения сервера); строка в «Настройках» — только чтение. Нет — строки нет. */
   whatsappDailyCapCents?: number | null;
   /** Расход и резерв по данным базы на сейчас (то, что решает приём события). Нет — расход берётся из графика, о резерве молчим. */
@@ -151,7 +151,7 @@ export function AgentBody(props: AgentBodyProps) {
       if (props.runId) {
         const read = props.run;
         content = !read ? null
-          : read.status === "available" ? <RunDetail agentKey={detail.key} agentTitle={detail.title} data={read.data} now={now} viewerName={props.viewerName} canAct={!preview} canStopAny={canEdit} canRun={canRun} />
+          : read.status === "available" ? <RunDetail agentKey={detail.key} agentTitle={detail.title} data={read.data} now={now} viewerMembershipId={props.viewerMembershipId} canAct={!preview} canStopAny={canEdit} canRun={canRun} />
             : read.status === "missing" ? (
               <p className="t-body-compact text-fg-2" data-testid="v3-aia-run-missing">
                 Такого запуска нет. <Link href={here("runs")} className="text-fg underline underline-offset-4">Вся история работы</Link>
@@ -161,7 +161,7 @@ export function AgentBody(props: AgentBodyProps) {
       } else {
         const read = props.runs;
         content = !read ? null
-          : read.status === "available" ? <RunsList agentKey={detail.key} runs={read.data.runs.slice(0, props.runsLimit)} hasMore={read.data.hasMore || read.data.runs.length > props.runsLimit} limit={props.runsLimit} now={now} viewerName={props.viewerName} canRun={canRun} />
+          : read.status === "available" ? <RunsList agentKey={detail.key} runs={read.data.runs.slice(0, props.runsLimit)} hasMore={read.data.hasMore || read.data.runs.length > props.runsLimit} limit={props.runsLimit} now={now} viewerMembershipId={props.viewerMembershipId} canRun={canRun} />
             : tabFailure(read, "запуски", retry);
       }
       break;

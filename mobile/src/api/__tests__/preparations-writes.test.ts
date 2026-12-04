@@ -90,12 +90,19 @@ describe("student_initialize_application_requirements_v1", () => {
       initializeReceipt("99999999-0000-4000-8000-000000000002"),
       { ...initializeReceipt(REQUEST_ID), origin: "staff_confirmed" },
       { ...initializeReceipt(REQUEST_ID), items: [] },
-      { ...initializeReceipt(REQUEST_ID), extra: true },
       null,
     ]) {
       const { transport } = scripted([ok(receipt)]);
       expect(await initializeApplicationRequirements(transport, intent)).toEqual({ ok: false, reason: "unavailable", intent });
     }
+  });
+
+  it("новое поле в квитанции не делает открытый список ошибкой (терпимое чтение)", async () => {
+    const { transport } = scripted([ok({ ...initializeReceipt(REQUEST_ID), extra: true })]);
+    const { transport: plain } = scripted([ok(initializeReceipt(REQUEST_ID))]);
+    const expected = await initializeApplicationRequirements(plain, intent);
+    expect(expected).toMatchObject({ ok: true });
+    expect(await initializeApplicationRequirements(transport, intent)).toEqual(expected);
   });
 
   it("не повторяет отказ сервера", async () => {

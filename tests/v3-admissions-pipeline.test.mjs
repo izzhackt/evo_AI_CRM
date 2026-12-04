@@ -37,12 +37,15 @@ const STAGE_KEYS = [
   "ready_to_submit",
   "awaiting_decision",
   "confirmed",
+  "scholarship",
+  "ddv",
   "visa",
+  "insurance",
   "predeparture",
   "arrived",
 ];
 
-test("the 9 pipeline stage keys exist exactly once each, in order, in ADMISSIONS_PIPELINE_STAGES", () => {
+test("the 12 pipeline stage keys exist exactly once each, in order, in ADMISSIONS_PIPELINE_STAGES", () => {
   const arrayText = contract.slice(
     contract.indexOf("export const ADMISSIONS_PIPELINE_STAGES = ["),
     contract.indexOf("] as const;", contract.indexOf("export const ADMISSIONS_PIPELINE_STAGES = [")),
@@ -138,13 +141,13 @@ test("migration is transactional and fails closed on source drift, like 181/182/
   assert.doesNotMatch(migration, /\bDROP\s+(?:SCHEMA|DATABASE)\b|\bTRUNCATE\s+TABLE\b/iu);
 });
 
-test("student_cases gains exactly the 9-key pipeline_stage CHECK plus pipeline_hidden_at", () => {
+test("student_cases gains the original 9-key pipeline_stage CHECK plus pipeline_hidden_at (401 widens it for Europe)", () => {
   assert.match(migration, /ADD COLUMN pipeline_stage TEXT NOT NULL DEFAULT 'new' CHECK \(pipeline_stage IN \(/u);
   const checkBlock = migration.slice(
     migration.indexOf("CHECK (pipeline_stage IN ("),
     migration.indexOf("ADD COLUMN pipeline_hidden_at"),
   );
-  for (const key of STAGE_KEYS) {
+  for (const key of STAGE_KEYS.filter((stage) => !["scholarship", "ddv", "insurance"].includes(stage))) {
     assert.match(checkBlock, new RegExp(`'${key}'`), key);
   }
   assert.match(migration, /ADD COLUMN pipeline_hidden_at TIMESTAMPTZ NULL;/u);

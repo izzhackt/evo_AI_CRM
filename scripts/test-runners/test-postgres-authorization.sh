@@ -6941,6 +6941,33 @@ SQL
       exit 1
     fi
   fi
+  # «Шаги досок Европы» (migration 401, 05.12.2026): Стипендия, DDV и Мед. страховка — три новых ключа шага. Matched by name,
+  # not number. Right after it a second apply refuses (a401_already_applied), then the suite, insisting on its marker. The
+  # suite proves: the CHECK takes the twelve keys; staff move an Italy case into each new column; the Student's portal stage
+  # for them is «visa_and_predeparture»; the «Студенты» queue filters and orders them; the dossier knows their words.
+  if [[ "$(basename "$migration")" == *_platform_admissions_europe_stage_keys.sql ]]; then
+    t401_again_log="$(mktemp -t evo-t401-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t401_again_log" 2>&1; then
+      echo "migration 401 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a401_already_applied" "$t401_again_log"; then
+      echo "a second apply of migration 401 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t401_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t401_again_log"
+    europe_stage_keys_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_admissions_europe_stage_keys.sql </dev/null)"
+    printf '%s\n' "$europe_stage_keys_log"
+    if ! grep -q 'A401_EUROPE_STAGE_KEYS_SUITE_PASSED' <<<"$europe_stage_keys_log"; then
+      echo "platform_admissions_europe_stage_keys.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

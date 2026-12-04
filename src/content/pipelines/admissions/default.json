@@ -34,8 +34,23 @@
       "tab": "visa"
     },
     {
+      "key": "scholarship",
+      "label": "Стипендия",
+      "tab": "visa"
+    },
+    {
+      "key": "ddv",
+      "label": "DDV",
+      "tab": "visa"
+    },
+    {
       "key": "visa",
       "label": "Оформление визы",
+      "tab": "visa"
+    },
+    {
+      "key": "insurance",
+      "label": "Мед. страховка",
       "tab": "visa"
     },
     {

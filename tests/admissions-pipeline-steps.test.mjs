@@ -36,6 +36,7 @@ import {
   parseStaffOwnDirections,
 } from "../src/lib/v3/admissions-pipeline-country.ts";
 import { admissionsBoardReturnHref, parseAdmissionsBoardReturnTo } from "../src/lib/v3/admissions-board-return.ts";
+import { CHECK_STAGE_KEYS_401, widenedBy401 } from "./helpers/migration-401-stage-keys.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const json = (key) => JSON.parse(read(`src/content/pipelines/admissions/${key}.json`));
@@ -67,13 +68,18 @@ test("files: one per direction plus default, nothing else in the folder", () => 
   assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], ["CN", "MY", "EUROPE", "AE", "TR"]);
 });
 
-test("China has six steps; every other direction and «Все страны» keep today's nine steps, words and tabs", () => {
+test("China has six steps; other directions keep today's nine steps; «Все страны» has every known step", () => {
   assert.deepEqual(pipelineStepsFor("CN").map((step) => ({ ...step })), CHINA);
   assert.equal(entryStage("CN"), "documents");
   assert.deepEqual(pipelineTabSteps("CN", "admission").map((step) => step.key), ["documents", "ready_to_submit", "awaiting_decision"]);
   assert.deepEqual(pipelineTabSteps("CN", "visa").map((step) => step.key), ["confirmed", "visa", "predeparture"]);
-  for (const direction of ["MY", "EUROPE", "AE", "TR", null, undefined, "unknown"]) {
+  for (const direction of ["MY", "EUROPE", "AE", "TR"]) {
     assert.deepEqual(pipelineStepsFor(direction).map((step) => ({ ...step })), NINE, String(direction));
+    assert.equal(entryStage(direction), "new", String(direction));
+  }
+  for (const direction of [null, undefined, "unknown"]) {
+    assert.deepEqual(pipelineStepsFor(direction).map((step) => step.key), [...ADMISSIONS_PIPELINE_STAGES], String(direction));
+    assert.deepEqual(pipelineStepsFor(direction).filter((step) => NINE.some((nine) => nine.key === step.key)).map((step) => ({ ...step })), NINE);
     assert.equal(entryStage(direction), "new", String(direction));
   }
 });
@@ -115,7 +121,7 @@ test("the strict parser refuses every bad file shape (a bad file breaks the buil
   assert.throws(bad((file) => { file.steps[1].label = file.steps[0].label; }), /duplicate label/u);
   assert.throws(bad((file) => { file.steps[0].note = "?"; }), /unknown key note/u);
   assert.throws(bad((file) => { file.entryStage = "new"; }), /entryStage: not a step of this board/u);
-  assert.throws(bad((file) => { file.steps.pop(); }, "default"), /default needs all nine steps/u);
+  assert.throws(bad((file) => { file.steps.pop(); }, "default"), /default needs all known steps/u);
 });
 
 test("nearest column: a case in a step its board lacks is shown, never dropped", () => {
@@ -130,13 +136,17 @@ test("nearest column: a case in a step its board lacks is shown, never dropped",
   for (const stage of ADMISSIONS_PIPELINE_STAGES) {
     assert.ok(isStageOnBoard(columnFor(stage, "CN"), "CN"), stage);
     assert.equal(columnFor(stage, null), stage, "«Все страны» shows every step in its own column");
-    assert.equal(columnFor(stage, "MY"), stage);
+    if (NINE.some((step) => step.key === stage)) assert.equal(columnFor(stage, "MY"), stage);
   }
+  // Шаги досок Европы (401) на доске из девяти шагов стоят в ближайшей колонке.
+  assert.equal(columnFor("scholarship", "MY"), "confirmed");
+  assert.equal(columnFor("ddv", "MY"), "visa");
+  assert.equal(columnFor("insurance", "MY"), "visa");
   // Равное расстояние — более ранний шаг: карточка не забегает вперёд.
   const steps = [{ key: "new", label: "A", tab: "admission" }, { key: "documents", label: "B", tab: "admission" }, { key: "visa", label: "C", tab: "visa" }];
   assert.equal(columnForSteps(steps, "shortlist"), "new");
   assert.equal(columnForSteps(steps, "awaiting_decision"), "documents");
-  assert.equal(columnForSteps(steps, "confirmed"), "visa");
+  assert.equal(columnForSteps(steps, "insurance"), "visa");
   // Сырой ключ не становится словом.
   assert.equal(stageLabel("intake", "CN"), null);
   assert.equal(stageLabel(null), null);
@@ -213,21 +223,19 @@ test("direction of a case: the «Страна» rule of the board (study_country
   assert.equal(tsCount, pairs.length);
 });
 
-test("drift guard: the nine TypeScript keys equal the database lists (187 CHECK, move_case_pipeline_v2, 281/287)", () => {
+test("drift guard: the TypeScript keys equal the database lists (401 CHECK; 251 move, 281/287 lists widened by 401)", () => {
   const list = (sql) => [...sql.matchAll(/'([a-z_]+)'/gu)].map(([, key]) => key);
-  const check = read("supabase/migrations/187_platform_admissions_pipeline_board.sql")
-    .match(/ADD COLUMN pipeline_stage TEXT NOT NULL DEFAULT 'new' CHECK \(pipeline_stage IN \(([\s\S]*?)\)\)/u)?.[1] ?? "";
-  assert.deepEqual(list(check), [...ADMISSIONS_PIPELINE_STAGES], "187 CHECK");
+  assert.deepEqual(CHECK_STAGE_KEYS_401, [...ADMISSIONS_PIPELINE_STAGES], "401 CHECK");
   const move = read("supabase/migrations/251_platform_pipeline_move_undo.sql")
     .match(/p_stage <> ALL \(ARRAY\[([\s\S]*?)\]\)/u)?.[1] ?? "";
-  assert.deepEqual(list(move), [...ADMISSIONS_PIPELINE_STAGES], "move_case_pipeline_v2");
+  assert.deepEqual(list(widenedBy401(move)), [...ADMISSIONS_PIPELINE_STAGES], "move_case_pipeline_v2");
   for (const file of ["281_platform_admissions_direct_student.sql", "287_platform_admissions_direct_update.sql"]) {
-    const stages = read(`supabase/migrations/${file}`).match(/stages CONSTANT TEXT\[\] := ARRAY\[([\s\S]*?)\]/u)?.[1] ?? "";
+    const stages = widenedBy401(read(`supabase/migrations/${file}`)).match(/stages CONSTANT TEXT\[\] := ARRAY\[([\s\S]*?)\]/u)?.[1] ?? "";
     assert.deepEqual(list(stages), [...ADMISSIONS_PIPELINE_STAGES], file);
   }
-  // move_case_pipeline_v2 и CHECK не переопределены позже: иначе этот тест сверял бы устаревшие списки.
+  // move_case_pipeline_v2 и CHECK не переопределены позже (кроме 401): иначе этот тест сверял бы устаревшие списки.
   const later = readdirSync(new URL("../supabase/migrations/", import.meta.url))
-    .filter((name) => /^\d{3}_/u.test(name) && Number(name.slice(0, 3)) > 251)
+    .filter((name) => /^\d{3}_/u.test(name) && Number(name.slice(0, 3)) > 251 && Number(name.slice(0, 3)) !== 401)
     .filter((name) => /CREATE (?:OR REPLACE )?FUNCTION platform\.move_case_pipeline_v2|pipeline_stage_check|pipeline_stage IN \(/u.test(read(`supabase/migrations/${name}`)));
   assert.deepEqual(later, []);
 });

@@ -50,10 +50,10 @@ test("one stage set: the owner's sales and admissions words, three phases", () =
   assert.deepEqual(SALES_TRACK_STAGES.map(salesStageTitle), [
     "Новый", "Связались", "Квалифицирован", "Встреча назначена", "Встреча проведена", "Потенциальный клиент", "Переданы",
   ]);
-  assert.deepEqual(ADMISSIONS_TRACK_STAGES, ADMISSIONS_PIPELINE_STAGES, "the board's nine columns, in board order");
+  assert.deepEqual(ADMISSIONS_TRACK_STAGES, ADMISSIONS_PIPELINE_STAGES, "the board's known columns, in board order");
   assert.deepEqual(ADMISSIONS_TRACK_STAGES.map(admissionsStageTitle), [
     "Новые", "Подбор вузов", "Документы", "Готовы к подаче", "Ожидаем решения",
-    "Поступление подтверждено", "Оформление визы", "Подготовка к выезду", "Прибыл",
+    "Поступление подтверждено", "Стипендия", "DDV", "Оформление визы", "Мед. страховка", "Подготовка к выезду", "Прибыл",
   ]);
   // Слово этапа — то же, что у доски и «Студентов»: один словарь.
   for (const stage of ADMISSIONS_TRACK_STAGES) assert.equal(admissionsStageTitle(stage), stageLabel(stage));
@@ -65,7 +65,7 @@ test("one stage set: the owner's sales and admissions words, three phases", () =
   assert.deepEqual(STAGE_PHASE_TITLE, { sales: "Продажи", admission: "Поступление", visa: "Виза и выезд" });
   assert.equal(STAGE_PHASE_TITLE.admission, admissionsPipelineTab("admission"), "phases are the board's tabs");
   assert.deepEqual(ADMISSIONS_TRACK_STAGES.map((stage) => stagePhase("admissions", stage)),
-    ["admission", "admission", "admission", "admission", "admission", "visa", "visa", "visa", "visa"]);
+    ["admission", "admission", "admission", "admission", "admission", "visa", "visa", "visa", "visa", "visa", "visa", "visa"]);
   assert.ok(SALES_TRACK_STAGES.every((stage) => stagePhase("sales", stage) === "sales"));
   // Сырой ключ не становится словом или фазой.
   assert.equal(salesStageTitle("admissions_validation"), null);
@@ -76,9 +76,9 @@ test("one stage set: the owner's sales and admissions words, three phases", () =
 
 test("the stage track marks one current stage and knows nothing it cannot name", () => {
   const track = stageTrack("admissions", "documents");
-  assert.equal(track.steps.length, 9);
+  assert.equal(track.steps.length, 12, "«Все страны» — все известные шаги");
   assert.equal(track.position, 3);
-  assert.deepEqual(track.steps.map((step) => step.state), ["done", "done", "current", "next", "next", "next", "next", "next", "next"]);
+  assert.deepEqual(track.steps.map((step) => step.state), ["done", "done", "current", ...Array(9).fill("next")]);
   assert.equal(track.current.title, "Документы");
   assert.equal(stageTrack("sales", "handed_off").current.title, "Переданы");
   assert.equal(stageTrack("sales", "handed_off").steps.length, 7);
@@ -201,8 +201,8 @@ test("progress only from real counts: «N из M», nothing estimated", () => {
 
 // --- дорожка этапа ------------------------------------------------------------
 
-test("stage track: 9 or 7 segments in phase colour, one current, every segment named", () => {
-  for (const [name, count, current] of [["track-admissions", 9, "Документы"], ["track-admissions-visa", 9, "Оформление визы"], ["track-sales", 7, "Квалифицирован"], ["track-sales-handed", 7, "Переданы"]]) {
+test("stage track: 12 or 7 segments in phase colour, one current, every segment named", () => {
+  for (const [name, count, current] of [["track-admissions", 12, "Документы"], ["track-admissions-visa", 12, "Оформление визы"], ["track-sales", 7, "Квалифицирован"], ["track-sales-handed", 7, "Переданы"]]) {
     const html = blocks.get(name);
     const steps = [...html.matchAll(/<li class="v3-track-step"([^>]*)><span class="sr-only">([^<]+)<\/span><\/li>/gu)];
     assert.equal(steps.length, count, name);

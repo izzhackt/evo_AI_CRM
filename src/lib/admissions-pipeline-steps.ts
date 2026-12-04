@@ -92,7 +92,7 @@ export function parseAdmissionsPipelineFile(value: unknown, key: string): Admiss
     if (seenKeys.has(stage)) ctx.fail(`${path}.key`, "duplicate step");
     seenKeys.add(stage);
     const order = ADMISSIONS_PIPELINE_STAGES.indexOf(stage);
-    if (order < lastOrder) ctx.fail(`${path}.key`, "out of the order of the nine steps");
+    if (order < lastOrder) ctx.fail(`${path}.key`, "out of the order of the known steps");
     lastOrder = order;
     const label = step.label;
     if (typeof label !== "string" || label.length === 0 || label !== label.trim() || /\s{2,}/u.test(label)
@@ -109,8 +109,8 @@ export function parseAdmissionsPipelineFile(value: unknown, key: string): Admiss
   for (const tab of ADMISSIONS_PIPELINE_TABS) {
     if (!steps.some((step) => step.tab === tab)) ctx.fail("$.steps", `no step on tab ${tab}`);
   }
-  // Общий файл — это доска «Все страны»: на ней карточка любого направления стоит в своём шаге, поэтому все девять.
-  if (general && steps.length !== ADMISSIONS_PIPELINE_STAGES.length) ctx.fail("$.steps", "default needs all nine steps");
+  // Общий файл — это доска «Все страны»: на ней карточка любого направления стоит в своём шаге, поэтому все известные шаги.
+  if (general && steps.length !== ADMISSIONS_PIPELINE_STAGES.length) ctx.fail("$.steps", "default needs all known steps");
   const entry = strictOneOf(ctx, root.entryStage, "$.entryStage", ADMISSIONS_PIPELINE_STAGES);
   if (!seenKeys.has(entry)) ctx.fail("$.entryStage", "not a step of this board");
   return Object.freeze({

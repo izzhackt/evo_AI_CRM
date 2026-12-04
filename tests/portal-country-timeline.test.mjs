@@ -23,6 +23,7 @@ import { COUNTRY_CHOICE_VALUES, parseStudentCountryChoice } from "../src/lib/por
 import { timelineVideoHref, timelineVideoHrefs } from "../src/lib/portal/timeline-video-routes.ts";
 import { publishedTimelineVideoKeys } from "../src/lib/timeline-video-player.ts";
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../src/lib/study-countries.ts";
+import { widenedBy401 } from "./helpers/migration-401-stage-keys.mjs";
 
 // «Путь поступления» на «Главной» (S4, план §8; контракт
 // docs/portal/country-timeline-contract.md; миграция 284).
@@ -495,7 +496,7 @@ test("the board column picks the step among steps of one stage (user, 09.11.2026
 });
 
 test("board column → cabinet stage is the same rule in TypeScript and in migration 386 (one place in the database)", () => {
-  const sql = read("supabase/migrations/386_platform_case_stage_from_board.sql");
+  const sql = widenedBy401(read("supabase/migrations/386_platform_case_stage_from_board.sql"));
   const fn = sql.slice(sql.indexOf("CREATE FUNCTION platform_private.case_portal_stage"), sql.indexOf("COMMENT ON FUNCTION platform_private.case_portal_stage"));
   const path = ["intake", "profile_and_route", "documents", "applications", "decisions", "visa_and_predeparture", "arrival_and_adaptation"];
   // Путь, на котором этап выводится из доски, — тот же список, что этапы пути кабинета.

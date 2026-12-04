@@ -1,4 +1,5 @@
 import { universityIntakeId } from "../platform-university-catalog.ts";
+import { DOCUMENT_REVIEW_DECISIONS, DOCUMENT_SLOT_STATUSES } from "./portal-decoders.ts";
 
 export const APPLICATION_REQUIREMENT_KEYS = ["evo.photo.v1", "evo.passport.v1"] as const;
 export const APPLICATION_REQUIREMENT_CONFIGURATION_REASONS = [
@@ -10,9 +11,12 @@ export const APPLICATION_REQUIREMENT_UNAVAILABLE_REASONS = [
   "file_missing", "upload_not_finalized", "integrity_pending", "integrity_failed",
   "malware_pending", "malware_infected", "malware_error",
 ] as const;
-const SLOT_STATUSES = ["required", "submitted", "approved", "correction_required", "rejected"] as const;
-const REVIEW_DECISIONS = ["approved", "correction_required", "rejected"] as const;
-const ASSOCIATION_REASONS = ["slot_missing", "slot_removed", "application_link_missing", "slot_metadata_changed"] as const;
+/** Статус и решение по слоту документа — те же списки, что у документов кабинета (`portal-decoders.ts`). */
+const SLOT_STATUSES = DOCUMENT_SLOT_STATUSES;
+const REVIEW_DECISIONS = DOCUMENT_REVIEW_DECISIONS;
+/** Причины, по которым пункт требований потерял связь со слотом документа; v1, v2 и редактор берут их отсюда. */
+export const APPLICATION_REQUIREMENT_ASSOCIATION_REASONS = ["slot_missing", "slot_removed", "application_link_missing", "slot_metadata_changed"] as const;
+const ASSOCIATION_REASONS = APPLICATION_REQUIREMENT_ASSOCIATION_REASONS;
 
 export type ApplicationRequirementKey = typeof APPLICATION_REQUIREMENT_KEYS[number];
 export type ApplicationRequirementConfigurationReason = typeof APPLICATION_REQUIREMENT_CONFIGURATION_REASONS[number];

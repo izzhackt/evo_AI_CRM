@@ -698,6 +698,8 @@ export type AiAgentRunRow = Readonly<{
   costCents: number;
   sendAuthority: boolean;
   startedByName: string | null;
+  /** Членство того, кто дал поручение (миграция 391); null — запуск не по поручению или база до 391. «Вы» решает он, не имя. */
+  startedByMembershipId: string | null;
   actionsCount: number;
   draftsCount: number;
 }>;

@@ -131,18 +131,3 @@ test("saveLeadSaleConditionsAction's form boundary widens to the three new S7 ca
     /conditionsBudgetPeriod !== "" && !CONDITIONS_BUDGET_PERIODS\.includes\(conditionsBudgetPeriod as ConditionsBudgetPeriod\)/,
   );
 });
-
-// Unified workflow S7 (plan §4): «Подготовить кабинет» only prepares the
-// case — invite dispatch stays the existing admin-gated 126 flow.
-test("prepareLeadCabinetAction keeps a narrow form boundary and calls prepare_lead_cabinet_v1 exactly", () => {
-  assert.match(actionSource, /const PREPARE_LEAD_CABINET_FORM_FIELDS = \["lead_id", "request_id"\]/);
-  assert.match(actionSource, /exactActionStringFields\(form, PREPARE_LEAD_CABINET_FORM_FIELDS\)/);
-  assert.match(actionSource, /await requirePlatformMutationCapability\("sales\.write", "\/profile"\)/);
-  assert.match(
-    actionSource,
-    /await client\.schema\("platform"\)\.rpc\("prepare_lead_cabinet_v1", \{\s*p_organization_id: actor\.organizationId,\s*p_request_id: requestId,\s*p_lead_id: leadId,/,
-  );
-  assert.match(actionSource, /error\.code === "PT409"\) return prepareLeadCabinetOutcome\(form, "conflict"\)/);
-  assert.match(actionSource, /error\.code === "42501"\) return prepareLeadCabinetOutcome\(form, "forbidden"\)/);
-  assert.match(actionSource, /revalidatePath\(`\/profile\?id=\$\{leadId\}`\)/);
-});

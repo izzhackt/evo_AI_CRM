@@ -91,11 +91,12 @@ VALUES
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, current_curator_membership_id,
   source_key, student_display_name, target_country, target_degree, operational_stage, state, handoff_at,
-  current_scope_id, current_scope_version, pipeline_stage, student_membership_id, portal_activated_at, intake)
+  current_scope_id, current_scope_version, pipeline_stage, student_membership_id, portal_activated_at, intake, closed_at)
 SELECT pg_temp.n392_id(500 + f.k), pg_temp.n392_id(1), pg_temp.n392_id(304), pg_temp.n392_id(301),
   'synthetic:n392:' || f.k, 'N392 Student ' || (500 + f.k), 'MY', 'Bachelor', 'contract_confirmed',
   f.state::platform.student_case_state, clock_timestamp(), pg_temp.n392_id(420 + f.k), 1, 'new',
-  pg_temp.n392_id(300 + f.student), clock_timestamp(), 'сентябрь 2027'
+  pg_temp.n392_id(300 + f.student), clock_timestamp(), 'сентябрь 2027',
+  CASE WHEN f.state = 'closed' THEN clock_timestamp() END
 FROM (VALUES (1, 2, 'active'), (2, 3, 'closed')) AS f(k, student, state);
 INSERT INTO platform.catalog_institutions(id, organization_id, institution_kind, institution_name, country_code,
   city, source_registry_id, source_revision, import_batch_id, source_record_key, approved_by_membership_id)

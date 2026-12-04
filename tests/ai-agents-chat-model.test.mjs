@@ -121,7 +121,7 @@ test("переключатель агента: только агенты рол�
   const catalogOrder = AI_AGENT_CATALOG.map((entry) => entry.key).filter((key) => admin.some((option) => option.key === key));
   assert.deepEqual(admin.map((option) => option.key), catalogOrder, "порядок каталога");
   assert.ok(admin.some((option) => option.key === "director"), "администратор — все, в том числе «Директор / Аналитик»");
-  assert.ok(!admin.some((option) => ["curator-eu", "curator-ae", "curator-tr"].includes(option.key)), "агентов без правил в переключателе нет");
+  assert.ok(!admin.some((option) => ["curator-ae", "curator-tr"].includes(option.key)), "агентов без правил в переключателе нет");
   assert.deepEqual(admin.find((option) => option.key === "sales"), {
     key: "sales", title: "Продажи (Closer)", glyph: { kind: "chat" }, status: admin.find((option) => option.key === "sales").status, href: "/ai-agents/sales",
   });

@@ -366,13 +366,17 @@ export function aiAgentIsRunnable(sync: AiAgentSyncInfo): boolean {
   return sync.claudeAgentId !== null && sync.agentVersion !== null && sync.environmentId !== null && sync.vaultId !== null;
 }
 
-/** Строка о незавершённой или неудавшейся синхронизации у включённого агента; null — нечего сказать. */
+/**
+ * Строка о незавершённой или неудавшейся синхронизации у включённого агента; null — нечего сказать. Причина — только
+ * словами `aiAgentSyncErrorReason`: технический текст Claude (`authentication_error … invalid x-api-key`) остаётся в БД.
+ */
 export function aiAgentSyncProblemText(sync: AiAgentSyncInfo): string | null {
   if (sync.status !== "error" && sync.status !== "pending") return null;
   const runnable = aiAgentIsRunnable(sync);
   const version = sync.agentVersion !== null ? ` (версия ${sync.agentVersion})` : "";
   if (sync.status === "error") {
-    const head = `Синхронизация с Claude не удалась${sync.error ? `: ${sync.error}` : ""}.`;
+    const reason = aiAgentSyncErrorReason(sync.error);
+    const head = `Синхронизация с Claude не удалась${reason ? `: ${reason}` : ""}.`;
     return runnable
       ? `${head} Агент продолжает работать по прежней настройке${version}. Повторите синхронизацию.`
       : `${head} Агент не запустится, пока синхронизация не пройдёт.`;
@@ -1162,7 +1166,7 @@ export const AI_AGENTS_ERROR_COPY: Readonly<Record<string, string>> = {
   preview_read_only: "В просмотре роли действия отключены.",
   api_key_missing: "Ключ Claude API не задан в CRM — его добавляет администратор.",
   agent_disabled: "Агент выключен — включите его в настройках.",
-  agent_not_synced: "Агент ещё не синхронизирован с Claude — администратор нажимает «Синхронизировать с Claude» в настройках.",
+  agent_not_synced: "Агент ещё не синхронизирован с Claude — CRM синхронизирует его сама, повторите позже.",
   run_in_progress: "Агент уже работает над поручением — дождитесь конца.",
   invalid_input: "Проверьте данные и повторите.",
   invalid_patch: "Проверьте значения настроек и повторите.",

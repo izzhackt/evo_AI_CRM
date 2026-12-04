@@ -6,15 +6,16 @@
 --      no intake, one event, one journal row; the receipt has exactly the programme keys;
 --  (b) the same request replays the same receipt; a new request for the same programme opens the same application; a
 --      reused request ID for another programme is a conflict; stale version, unknown programme, an ineligible case,
---      another Student's case, a Student on the staff command and a staff member without application.manage are
---      refused with the named reasons, and nothing is written;
+--      another Student's case, a Student on the staff command and a staff member without case authority are refused
+--      with the named reasons, and nothing is written;
 --  (c) staff with application.manage select for the case; a programme already chosen through the old intake command
 --      is reopened (not duplicated) by the programme command;
 --  (d) v2 readers return every binding in the programme shape; v1 readers (and so the shipped app) still return ONLY
 --      intake-bound rows in the unchanged shape;
 --  (e) the insert guard refuses a binding that disagrees with its application or pairs intake and deadline state badly;
 --  (f) the package programme snapshot and the staff requirements editor accept a programme binding (no intake keys)
---      and keep the old shape for an intake binding;
+--      and keep the old shape for an intake binding; the old intake command refuses a programme already chosen
+--      without an intake; the AI dossier labels a programme choice with the case «Набор»;
 --  (g) the new private helpers are callable by no client role; the public commands by authenticated only;
 --  (h) the cabinet light poll (309) changes the «Поступление» version when a programme is chosen.
 -- Isolated synthetic fixtures only, rolled back: no real person, provider or production action.
@@ -55,8 +56,8 @@ SELECT 'N392_CATALOG_PROGRAM_SELECTION_SUITE_START' AS n392_suite_marker;
 
 -- ---------------------------------------------------------------------------
 -- Fixture. 1 Admin (system), 2 Student (case 501: active, cabinet opened), 3 Student B (case 502: closed, cabinet
--- opened), 4 sales (coarse role without application.manage). University 801 (MY), publication v1 (811) with programmes
--- `cs` (no intakes), `law` (no intakes) and `math` (one intake WITH an id, the old shape).
+-- opened), 4 a sales member with no staff role assignment (so no case authority). University 801 (MY), publication v1
+-- (811) with programmes `cs` and `math` (one intake each WITH an id, the old shape) and `law` (no intakes).
 -- ---------------------------------------------------------------------------
 CREATE TEMP TABLE n392_actors(n INTEGER, coarse platform.business_role, claims TEXT);
 INSERT INTO n392_actors(n, coarse) VALUES (1, 'admin'), (2, 'student'), (3, 'student'), (4, 'sales');
@@ -109,7 +110,11 @@ VALUES (pg_temp.n392_id(811), pg_temp.n392_id(1), pg_temp.n392_id(801), 0, 1, js
     'programs', jsonb_build_array(
       jsonb_build_object('id', 'cs', 'title', 'N392 computer science', 'level', 'bachelor', 'duration', NULL,
         'language', NULL, 'summary', 'N392 programme', 'sourceUrl', 'https://university.example-n392.edu/cs',
-        'intakes', '[]'::JSONB),
+        'intakes', jsonb_build_array(jsonb_build_object(
+          'id', pg_temp.n392_id(842)::TEXT, 'label', 'N392 CS intake', 'startDate', NULL,
+          'startMonth', NULL, 'applicationDeadline', NULL, 'deadlineTime', NULL, 'timezone', NULL,
+          'status', 'open', 'note', '', 'sourceUrl', 'https://university.example-n392.edu/admissions',
+          'verifiedOn', '2026-12-04'))),
       jsonb_build_object('id', 'law', 'title', 'N392 law', 'level', 'doctorate', 'duration', NULL,
         'language', NULL, 'summary', 'N392 programme', 'sourceUrl', 'https://university.example-n392.edu/law',
         'intakes', '[]'::JSONB),
@@ -210,7 +215,7 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
     'SELECT platform.staff_select_catalog_program_v1(%L, %L, %L, %L, 1, %L)',
     pg_temp.n392_id(1), pg_temp.n392_id(501), pg_temp.n392_id(801), 'law', pg_temp.n392_id(909))) LIKE '42501:%',
-  'staff without application.manage cannot choose');
+  'a staff member without a role assignment for the case cannot choose');
 RESET ROLE;
 
 -- What the Student's choice wrote.
@@ -252,6 +257,11 @@ SELECT pg_temp.n392_assert(platform.staff_select_catalog_program_v1(
     pg_temp.n392_id(1), pg_temp.n392_id(501), pg_temp.n392_id(801), 'math', 1, pg_temp.n392_id(912)) ->> 'applicationId'
     = receipt ->> 'applicationId',
   'the programme command reopens the earlier intake choice') FROM n392_receipts WHERE label = 'old_math';
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
+    'SELECT platform.staff_select_catalog_intake_v1(%L, %L, %L, %L, %L, 1, %L)',
+    pg_temp.n392_id(1), pg_temp.n392_id(501), pg_temp.n392_id(801), 'cs', pg_temp.n392_id(842), pg_temp.n392_id(913)))
+  = 'PT409:catalog_preparation_intake_unavailable',
+  'the old intake command does not add a second application next to a programme choice');
 RESET ROLE;
 SELECT pg_temp.n392_assert((SELECT count(*) = 3 FROM platform.university_applications
   WHERE organization_id = pg_temp.n392_id(1) AND student_case_id = pg_temp.n392_id(501)),
@@ -343,6 +353,16 @@ SELECT pg_temp.n392_assert(platform.staff_application_requirements_editor_v1(pg_
     (r.receipt ->> 'applicationId')::UUID) -> 'binding' ->> 'intakeLabel' = 'N392 September intake',
   'the requirements editor keeps the intake keys of an intake choice') FROM n392_receipts r WHERE r.label = 'old_math';
 RESET ROLE;
+
+-- The AI agent's case dossier: a programme choice takes the intake label from the case «Набор» field.
+SELECT pg_temp.n392_assert(
+    jsonb_path_query_first(platform_private.ai_agent_case_dossier_build(pg_temp.n392_id(1), pg_temp.n392_id(501), 0),
+      '$.** ? (exists (@.application_id) && @.program == "N392 computer science")')
+    @> '{"intake_identity": "missing", "intake_label": "сентябрь 2027"}'::JSONB
+  AND jsonb_path_query_first(platform_private.ai_agent_case_dossier_build(pg_temp.n392_id(1), pg_temp.n392_id(501), 0),
+      '$.** ? (exists (@.application_id) && @.program == "N392 mathematics")')
+    @> '{"intake_identity": "stable", "intake_label": "N392 September intake"}'::JSONB,
+  'the dossier labels a programme choice with the case intake and an intake choice as before');
 
 -- ---------------------------------------------------------------------------
 -- (g) Grants.

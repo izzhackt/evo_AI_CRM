@@ -8,7 +8,7 @@
 --
 -- Что делает:
 --   1. `platform_private.catalog_preparation_bindings`: `intake_id` и `deadline_state_at_selection` необязательны (оба
---      пусты или оба заданы). Столбцы не удаляются: на них опираются старые команды и чтения (214), которые ещё вызывает
+--      пусты или оба заданы; первым это проверяет триггер, CHECK — страховка). Столбцы не удаляются: на них опираются старые команды и чтения (214), которые ещё вызывает
 --      выпущенное приложение; таблица append-only. Частичный уникальный индекс — одна программная привязка на
 --      (организация, дело, вуз, программа).
 --   2. Триггер проверки вставки (214) заменяется целиком (md5 прежнего тела сверяется): программная привязка проверяется
@@ -30,6 +30,10 @@
 --      Правка 226 — проверяемая замена фрагмента тела (ровно одно вхождение), как в 211; 232 — полная замена под md5.
 --   7. «Лёгкий опрос» кабинета (`student_portal_poll_v1`, 309): версия раздела «Поступление» считается по v2 (замена
 --      фрагмента), чтобы выбор программы обновлял экран; ответ опроса прежний, версия у всех один раз сменится.
+--   8. Старая команда выбора набора отказывает (`catalog_preparation_intake_unavailable`), если та же программа уже выбрана
+--      без набора, — вторая заявка на одну программу не появляется (на проде недостижимо: у наборов нет `id`).
+--   9. Досье дела для ИИ-агента (382): у программного выбора подпись набора — из поля дела «Набор», `intake_identity`
+--      'missing'; у выбора набора — как прежде.
 --
 -- Безопасно для production: привязок на проде 0; новые объекты и проверяемые замены; права прежние. Применение — отдельный
 -- gate владельца. Повторный запуск отказывает: a392_already_applied (55000).
@@ -330,6 +334,45 @@ BEGIN
   EXECUTE replace(definition, old_fragment, new_fragment);
 END
 $a392_editor$;
+
+-- 8. Старая команда набора (214) не создаёт вторую заявку рядом с программным выбором той же программы: отказ
+--    `catalog_preparation_intake_unavailable` (на проде недостижимо — у наборов нет `id`; страховка до среза 3).
+DO $a392_intake_command$
+DECLARE definition TEXT; old_fragment TEXT; new_fragment TEXT;
+BEGIN
+  SELECT pg_get_functiondef(
+    'platform_private.select_catalog_intake(uuid,uuid,uuid,text,uuid,bigint,uuid,boolean)'::REGPROCEDURE) INTO definition;
+  old_fragment := $old$    IF c.id IS NULL OR c.state IS DISTINCT FROM 'active' OR c.portal_activated_at IS NULL
+    THEN RAISE EXCEPTION 'catalog_preparation_case_ineligible' USING ERRCODE = 'PT409'; END IF;$old$;
+  new_fragment := $new$    IF EXISTS (SELECT 1 FROM platform_private.catalog_preparation_bindings programme
+      WHERE programme.organization_id = p_organization_id AND programme.student_case_id = p_student_case_id
+        AND programme.institution_id = p_catalog_institution_id AND programme.program_id = p_program_id
+        AND programme.intake_id IS NULL)
+    THEN RAISE EXCEPTION 'catalog_preparation_intake_unavailable' USING ERRCODE = 'PT409'; END IF;
+$new$ || old_fragment;
+  IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
+    RAISE EXCEPTION 'a392_intake_command_anchor_drift' USING ERRCODE = '55000';
+  END IF;
+  EXECUTE replace(definition, old_fragment, new_fragment);
+END
+$a392_intake_command$;
+
+-- 9. Досье дела для ИИ-агента (382): у программного выбора нет набора каталога — подпись набора берётся из поля дела
+--    «Набор» (как у ручной заявки), `intake_identity` = 'missing'. Привязка набора — как прежде.
+DO $a392_dossier$
+DECLARE definition TEXT; old_fragment TEXT; new_fragment TEXT;
+BEGIN
+  SELECT pg_get_functiondef('platform_private.ai_agent_case_dossier_build(uuid,uuid,integer)'::REGPROCEDURE) INTO definition;
+  old_fragment := $old$u.created_at, b.application_id IS NOT NULL AS has_binding,
+      CASE WHEN b.application_id IS NOT NULL$old$;
+  new_fragment := $new$u.created_at, b.intake_id IS NOT NULL AS has_binding,
+      CASE WHEN b.intake_id IS NOT NULL$new$;
+  IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
+    RAISE EXCEPTION 'a392_dossier_anchor_drift' USING ERRCODE = '55000';
+  END IF;
+  EXECUTE replace(definition, old_fragment, new_fragment);
+END
+$a392_dossier$;
 
 -- 7. «Лёгкий опрос» кабинета (309): версия раздела «Поступление» считается по v2, иначе выбор программы не обновит экран.
 DO $a392_poll$

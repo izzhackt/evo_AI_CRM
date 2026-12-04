@@ -9,7 +9,8 @@ import { Initials } from "@/components/staff/blocks/Initials";
 import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { cn } from "@/lib/utils";
-import type { AdmissionsPipelineRow, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
+import { columnFor } from "@/lib/admissions-pipeline-steps";
+import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
 import { admissionsBoardCaseHref } from "@/lib/v3/admissions-board-return";
 import { caseChatAwaitState, caseCountry } from "@/lib/v3/wording";
 
@@ -28,7 +29,27 @@ const keepPressInMenu = (event: SyntheticEvent) => {
  * карточке перетаскивания. Куратор — коротким именем («Умут М.»), круг с буквами только украшает; дело открывается на вкладке этапа
  * (`admissionsBoardCaseHref`) с возвратом на доску в то же состояние (`returnTo`).
  */
-export function AdmissionsCardBody({ row, showCurator, returnTo }: Readonly<{ row: AdmissionsPipelineRow; showCurator: boolean; returnTo: string }>) {
+/**
+ * Точка этапа (04.12.2026, цвет этапа): цвет этапа так, как его показывает доска направления (`columnFor`) — у карточки всегда
+ * цвет её колонки, и у поднятой при перетаскивании тоже. Настоящий этап, сведённый доской направления в соседнюю колонку,
+ * отдельным цветом не показывается: у доски одни названия этапов, и цвет без слова говорил бы то, чего нет в колонке.
+ */
+function StageDot({ stage, direction }: Readonly<{ stage: AdmissionsPipelineStage; direction: string | null }>) {
+  return (
+    <span data-stage-tone={columnFor(stage, direction)} data-testid="v3-admissions-card-stage" aria-hidden="true"
+      className="me-1.5 inline-flex h-(--type-item-leading) items-center align-top">
+      <span className="v3-stage-dot" />
+    </span>
+  );
+}
+
+export function AdmissionsCardBody({ row, showCurator, returnTo, direction = null }: Readonly<{
+  row: AdmissionsPipelineRow;
+  showCurator: boolean;
+  returnTo: string;
+  /** Направление доски: точка этапа берёт цвет колонки, в которой доска показывает дело. */
+  direction?: string | null;
+}>) {
   const secondLine = [caseCountry(row.targetCountry), row.primaryInstitutionName].filter((value): value is string => Boolean(value)).join(" · ");
   const curator = showCurator ? row.currentCuratorDisplayName : null;
   const replyWord = caseChatAwaitState("needs_reply")?.toLocaleLowerCase("ru-RU") ?? "";
@@ -49,6 +70,7 @@ export function AdmissionsCardBody({ row, showCurator, returnTo }: Readonly<{ ro
   return (
     <>
       <p className="flex min-w-0 pe-10">
+        <StageDot stage={row.pipelineStage} direction={direction} />
         <Link href={admissionsBoardCaseHref(row, returnTo)} prefetch={false} draggable={false} title={row.studentDisplayName}
           className="t-item line-clamp-2 block min-w-0 break-words text-fg after:absolute after:inset-0 after:rounded-ctl hover:underline hover:underline-offset-4">
           {row.studentDisplayName}
@@ -86,7 +108,7 @@ export function AdmissionsCardNext({ row, tab, direction, showCurator, returnTo,
   return (
     <article ref={setNodeRef} {...listeners} data-testid="v3-admissions-pipeline-card" data-student-case-id={row.studentCaseId}
       className={cn(BOARD_CARD_CLASS, "cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-40")}>
-      <AdmissionsCardBody row={row} showCurator={showCurator} returnTo={returnTo} />
+      <AdmissionsCardBody row={row} showCurator={showCurator} returnTo={returnTo} direction={direction} />
       <div className="v3-card-menu absolute end-0.5 top-0.5" onMouseDown={keepPressInMenu} onTouchStart={keepPressInMenu}>
         <AdmissionsCardMenu row={row} tab={tab} direction={direction} onMove={onMove} />
       </div>

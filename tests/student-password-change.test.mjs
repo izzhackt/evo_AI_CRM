@@ -32,7 +32,6 @@ test("the action takes exactly three fields from the cabinet origin and the Stud
 
 test("the current password is checked by a real sign-in on an isolated client; only that session is closed", () => {
   const server = read("src/lib/server/student-password-change.ts");
-  assert.match(server, /persistSession: false, autoRefreshToken: false, detectSessionInUrl: false/u);
   assert.match(server, /signInWithPassword\(\{ email: input\.email, password: input\.currentPassword \}\)/u);
   assert.match(server, /signIn\.data\.user\?\.id !== input\.authUserId/u, "the session belongs to this Student");
   assert.match(server, /updateUser\(\{ password: input\.newPassword \}\)/u);

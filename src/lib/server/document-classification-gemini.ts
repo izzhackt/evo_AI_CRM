@@ -4,6 +4,7 @@ import {
   DOCUMENT_CLASSIFICATION_RESULT_SCHEMA, DocumentClassificationValidationError, normalizeDocumentClassificationResult,
   type DocumentClassificationFailure, type DocumentClassificationResult,
 } from "../document-classification.ts";
+import { geminiModelMethodUrl, geminiPostJson } from "../integrations/gemini.ts";
 import {
   DocumentRecognitionProviderError, maximumDocumentRecognitionCostMicros, parseDocumentRecognitionProviderConfig,
   type DocumentRecognitionProviderConfig,
@@ -13,7 +14,6 @@ import {
 // документов (очередь 162): настройка читается из той же строки document_recognition_configs, второго конвейера нет.
 // Отличие осознанное: файл уходит ВСТРОЕННЫМ в запрос (inlineData, store: false), без загрузки в Files API провайдера:
 // нечего удалять потом и нечего оставлять у провайдера. Поэтому размер ограничен.
-const ORIGIN = "https://generativelanguage.googleapis.com";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_OUTPUT_TOKENS = 1024;
 /** Тело запроса целиком не больше 20 МБ у провайдера; base64 добавляет треть, берём запас. */
@@ -93,8 +93,8 @@ export function createGeminiDocumentClassifier(apiKey: string, value: unknown, d
       if (binding.bytes.byteLength < 1 || binding.bytes.byteLength > CLASSIFICATION_MAX_INLINE_BYTES) return { outcome: "failed", failure: "too_large" };
       signal.throwIfAborted();
       try {
-        const response = await dispatch(`${ORIGIN}/v1beta/models/${config.model}:generateContent`, {
-          method: "POST", redirect: "error", headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+        const response = await geminiPostJson(dispatch, geminiModelMethodUrl(config.model, "generateContent"), {
+          apiKey, rejectRedirects: true,
           body: JSON.stringify(buildDocumentClassificationRequest(binding, config)),
           signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
         });

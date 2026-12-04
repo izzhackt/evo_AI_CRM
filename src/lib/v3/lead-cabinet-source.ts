@@ -7,7 +7,7 @@ import { isTechnicalStudentEmail, studentCaseRefusal, studentSignInInstant, type
 /**
  * Дело лида, в котором живёт кабинет студента (ряд «Кабинет студента»): отдельное чтение для карточки лида. У лидов с
  * сайта и из WhatsApp своей анкеты платформы нет, поэтому `loadStudentApplicationForLead` для них всегда null; по этому
- * чтению карточка после перезагрузки показывает «Кабинет студента — в деле» со ссылкой на дело.
+ * чтению карточка после перезагрузки показывает «Дело создано» со ссылкой на дело.
  */
 export type LeadCabinetCase = Readonly<{
   studentCaseId: string;

@@ -16,13 +16,13 @@ import { buildV3ProfileHref } from "./types";
  * Состояние и действие приходят готовыми из `leadCabinetView` (его считает сервер); здесь только разметка. Кабинет с
  * паролем из лида не открывается: рядом со словом ссылка на карточку кабинета в деле.
  */
-export function LeadCabinet({ view, application, requestId, leadId, caseLink = true, bare = false }: Readonly<{
+export function LeadCabinet({ view, application, requestId, leadId, caseLink, bare = false }: Readonly<{
   view: LeadCabinetView;
   application: StudentApplication | null;
   requestId: string;
   leadId: string | null;
-  /** «Открыть дело» — только тому, кто открывает дела (без `admissions.read` ссылка вела бы в пустоту). */
-  caseLink?: boolean;
+  /** «Открыть дело» — только тому, кто открывает дела (без `admissions.read` ссылка вела бы в пустоту). Без значения по умолчанию: каждый вызов решает сам. */
+  caseLink: boolean;
   /** Lead 360 (Э4): группа без своей карточки — заголовок у раскрытия. */
   bare?: boolean;
 }>) {

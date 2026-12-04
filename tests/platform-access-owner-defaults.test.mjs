@@ -195,6 +195,8 @@ test("B: assign, the case header and both curator filters follow case.curator.as
   const page = source("src/app/(staff)/profile/page.tsx");
   assert.match(page, /const curatorsRead[^=]*=\s*studentsQueueActor\(actor\)\.coverage &&[\s\S]*?listStudentPortalActiveCurators\(actor\)/u);
   assert.match(page, /coverage: !preview && staffHasPermission\(actor, "case\.curator\.assign"\)/u);
+  // На странице лида (`?id=`) список никому не нужен: он читается в очереди и на странице дела (`routeTarget.studentCaseId`).
+  assert.match(page, /\(directoryMode \|\| \(view\?\.details\.routeTarget\.studentCaseId && view\.details\.admissions\?\.caseState === "pending"\)\)/u);
   assert.match(page, /@\/lib\/server\/student-portal-curator-options/u);
   assert.doesNotMatch(page, /@\/lib\/platform-case-assignment/u);
 });

@@ -901,7 +901,7 @@ async function readLeadProfile(
   // Кабинет студента (unified workflow S7): whether this lead already
   // has a linked case — regardless of anketa (site/WhatsApp leads never have
   // one) and regardless of admissions.read (a handed-off case the actor can't
-  // fully open still shows «Кабинет студента — в деле»).
+  // fully open still shows «Дело создано»).
   const leadCabinetCase = fullCase ? null : needsCaseDiscovery
     ? discoveredCase
     : await readLeadCabinetCase(actor, leadId);

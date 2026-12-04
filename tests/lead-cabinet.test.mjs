@@ -306,6 +306,7 @@ function assertLinkForm(html, where) {
   assert.equal(found[0].hidden.application_id, undefined, `${where}: it is not the decision form`);
   assert.deepEqual(found[0].buttons, ["submit"], `${where}: one submit button in the form`);
   assert.deepEqual(buttons(html).map(({ type }) => type), ["submit"], `${where}: no other button`);
+  assert.ok(buttons(html)[0].label, `${where}: the button has a label a person can read`);
 }
 /** Решение по регистрации: одна форма с подписью из словаря (не «заявки»), про эту регистрацию; «одобрить» выбрано, «отклонить» рядом; одна кнопка отправки. */
 function assertDecisionForm(html, where) {
@@ -317,6 +318,7 @@ function assertDecisionForm(html, where) {
   assert.deepEqual(found[0].radios, [{ name: "decision", value: "approve", checked: true }, { name: "decision", value: "reject", checked: false }], where);
   assert.deepEqual(found[0].buttons, ["submit"], `${where}: one submit button in the form`);
   assert.deepEqual(buttons(html).map(({ type }) => type), ["submit"], `${where}: no other button`);
+  assert.ok(buttons(html)[0].label, `${where}: the button has a label a person can read`);
 }
 
 test("page: the cabinet group stands in the lead data groups of every lead, last, with its own anchor, and says its state in the closed row", () => {
@@ -376,6 +378,7 @@ test("page: an approved registration and a case lead to the cabinet card in the 
   const expected = [
     ["leadcab-approved", WORD.approved, "ok", APPROVED_LINE],
     ["leadcab-case", WORD.inCase, "neutral", IN_CASE_LINE],
+    ["leadcab-case-pending", WORD.inCase, "neutral", IN_CASE_LINE],
     ["leadcab-case-closed", WORD.closed, "neutral", CLOSED_LINE],
   ];
   for (const [name, word, tone, line] of expected) {
@@ -507,6 +510,7 @@ test("settings: the form has the dictionary's three fields and one submit button
   assert.equal(found.length, 1, "one form");
   assert.deepEqual(found[0].buttons, ["submit"]);
   assert.deepEqual(buttons(html).map(({ type }) => type), ["submit"], "no other button before anything is created");
+  assert.ok(buttons(html)[0].label, "the button has a label a person can read");
   assert.deepEqual(inputs(html).filter(({ type }) => type !== "hidden").map(({ name }) => name), ["first_name", "last_name", "email"]);
   // Имя и фамилия обязательны, почта — нет и проверяется как почта.
   const fields = Object.fromEntries(inputs(html).map(({ name, required, type }) => [name, { required, type }]));

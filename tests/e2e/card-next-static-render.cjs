@@ -82,6 +82,8 @@ const LEAD_CABINET_SCENARIOS = [
   ["leadcab-approved", { application: registration("approved", { studentCaseId: cases.CASE_ID }) }],
   ["leadcab-case", { leadCase: LEAD_CASE }],
   ["leadcab-case-closed", { leadCase: { ...LEAD_CASE, state: "closed" } }],
+  // Дело, которое ждёт продажи (там раньше стояла форма письма-приглашения): блок говорит то же, что у активного дела.
+  ["leadcab-case-pending", { leadCase: { ...LEAD_CASE, state: "pending" } }],
   // Просмотр роли лида без регистрации: «Денег» и «Анкеты» нет, вкладка одна («Обзор») — ряда вкладок нет по замыслу.
   ["leadcab-preview-none", { actor: preview("sales"), oneTab: true }],
   ["leadcab-preview-pending", { actor: preview("admissions"), application: registration("pending") }],

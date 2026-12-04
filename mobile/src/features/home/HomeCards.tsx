@@ -6,11 +6,10 @@
 import { CalendarDays, Check, ChevronRight, ClipboardCheck, FileText, GraduationCap, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 import type { CscaHomeCardView } from "@web/lib/portal/csca-home-card";
 import { homeDaysLabel, homeDaysUntil, homeMonthShort, homeWeek, laterHomeDate, upcomingHomeDates, type HomeDateItem } from "@web/lib/portal/home-dates";
-import { formatPortalString, type PortalStrings } from "@web/lib/portal/i18n";
-import { nearestUniversityIntake, universityDateLabel, universityMonthLabel } from "@web/lib/portal/universities";
+import type { PortalStrings } from "@web/lib/portal/i18n";
+import { universityDateLabel } from "@web/lib/portal/universities";
 
 import { applicationSteps, caseRows, homeDueStatus, type HomeApplication } from "@/domain/home-model";
 import type { StudentPortalAction, StudentPortalEvoAction, StudentPortalOverview } from "@/domain/portal-source";
@@ -281,33 +280,6 @@ export function EvoTaskCard({ action }: { action: StudentPortalEvoAction }) {
       </SheetCard>
     </View>
   );
-}
-
-// ---- Ближайший набор (общий текст для «Мой список» и дат) ----------------------------
-
-type IntakeStrings = { intakeDatesPending: string; intakeDeadlineByDate: string; intakeStartFromDate: string };
-
-/** Ближайший набор вуза словами («Подача до 1 мая 2027 г.»): тот же текст, что `intakeText` карточек каталога (веб). */
-function intakeSentence(nearest: NonNullable<ReturnType<typeof nearestUniversityIntake>>, lang: "ru" | "ky", strings: IntakeStrings): string {
-  if (nearest.kind === "deadline") return formatPortalString(strings.intakeDeadlineByDate, { date: universityDateLabel(nearest.value, lang) });
-  return formatPortalString(strings.intakeStartFromDate, {
-    date: nearest.kind === "start" ? universityDateLabel(nearest.value, lang) : universityMonthLabel(nearest.value, lang),
-  });
-}
-
-/** Ближайший набор вуза; нет открытого набора - «Даты уточняются у источника» (таблица сравнения, веб FavoritesView). */
-export function nearestIntakeText(item: PublishedUniversity, lang: "ru" | "ky", now: Date, strings: IntakeStrings): string {
-  const nearest = nearestUniversityIntake(item.content, now);
-  return nearest === null ? strings.intakeDatesPending : intakeSentence(nearest, lang, strings);
-}
-
-/**
- * Строка набора на карточке «Мои вузы» (веб HomeFavorites: `intake ? <span> : null`): нет открытого набора - строки нет
- * совсем, «даты уточняются» на карточке веб не пишет.
- */
-export function nearestIntakeLine(item: PublishedUniversity, lang: "ru" | "ky", now: Date, strings: IntakeStrings): string | null {
-  const nearest = nearestUniversityIntake(item.content, now);
-  return nearest === null ? null : intakeSentence(nearest, lang, strings);
 }
 
 // ---- Ближайшие даты --------------------------------------------------------------

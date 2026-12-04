@@ -128,11 +128,11 @@ describe("«©» на каждой поверхности с фото (G41)", ()
     expect(router.push).toHaveBeenCalledWith(`/universities/${uuidN(1)}`);
   });
 
-  it("подпись карточки вуза читалке: название, место, уровни, ближайший набор; «Программы и сроки» - подсказка", async () => {
+  it("подпись карточки вуза читалке: название, место, уровни; «Программы и сроки» - подсказка", async () => {
     mockParams.current = { code: "my", view: "list" };
     await renderPortal(<CountryScreen />, testApi(transport().transport));
     const tile = await screen.findByTestId(`tile-${uuidN(1)}`);
-    expect(tile.props.accessibilityLabel).toBe("Университет Зета. Уровень: Бакалавриат. Ближайший набор: подача до 1 мая 2099 г.");
+    expect(tile.props.accessibilityLabel).toBe("Университет Зета. Уровень: Бакалавриат");
     expect(tile.props.accessibilityHint).toBe("Программы и сроки");
     expect(within(tile).getByText("Бакалавриат")).toBeTruthy(); // уровень таблеткой
   });

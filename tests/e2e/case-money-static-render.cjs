@@ -245,9 +245,9 @@ function draft(fields = {}) {
       { id: "obligation-2", name: "Второй платёж — после оффера", amount: "900 USD", paidPart: null, state: "overdue", at: "2026-09-20T18:00:00.000Z" },
     ],
     admissions: {
-      studentCaseId: CASE_ID, caseState: "active", direction: "CN", applications: [], visa: null,
+      studentCaseId: CASE_ID, caseState: "active", direction: "CN", applications: [], applicationIntakes: null, visa: null,
       finance: financeControl(fields.stop ?? false),
-      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {},
+      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, applicationIntake: {},
         createStops: { [uuid("71717171", 1)]: uuid("22222222", 2), [uuid("71717171", 2)]: uuid("22222222", 3) },
         resolveStops: { [STOP.stopFactorId]: uuid("22222222", 4) }, partnerDetails: {}, changeStatus: {} },
     },

@@ -11,7 +11,6 @@ import {
   countryUniversitiesWithoutCity,
   countryUniversityGroups,
   countryViewFromQuery,
-  nearestIndexIntake,
   parseStudentUniversityDetail,
   parseStudentUniversityIndexResponse,
   resolveUniversitiesRoute,
@@ -32,7 +31,6 @@ import {
   summarizeCosts,
 } from "../src/lib/portal/university-costs.ts";
 import { PORTAL_DICTIONARIES } from "../src/lib/portal/i18n.ts";
-import { nearestUniversityIntake } from "../src/lib/portal/universities.ts";
 import { bishkekDay } from "../src/lib/platform-organization-time.ts";
 import { dayInOrganizationTimezone } from "../src/lib/platform-task-deadline.ts";
 
@@ -340,16 +338,6 @@ test("search finds universities by city (Russian, Latin key) and country, and ci
   assert.deepEqual(searchCities(index.cities, "  "), []);
 });
 
-test("the nearest intake from the index follows the full-card rule", () => {
-  const content = JSON.parse(read("src/lib/server/university-catalog-reviewed-malaysia.json")).find((entry) => entry.key === "apu").content;
-  const intakes = content.programs.flatMap((program) => program.intakes)
-    .filter((intake) => intake.status === "open" || intake.status === "announced")
-    .map((intake) => ({ deadline: intake.applicationDeadline, start: intake.startDate, startMonth: intake.startMonth }));
-  for (const now of ["2026-01-01", "2026-09-25", "2026-11-25", "2030-01-01"]) {
-    assert.deepEqual(nearestIndexIntake(intakes, new Date(`${now}T12:00:00Z`)), nearestUniversityIntake(content, new Date(`${now}T12:00:00Z`)), now);
-  }
-});
-
 test("bishkekDay is the organization calendar day, the same as the Asia/Bishkek formatter", () => {
   assert.equal(bishkekDay(new Date("2026-12-03T17:59:59.999Z")), "2026-12-03");
   assert.equal(bishkekDay(new Date("2026-12-03T18:00:00Z")), "2026-12-04", "00:00 in Bishkek is the new day");
@@ -361,25 +349,6 @@ test("bishkekDay is the organization calendar day, the same as the Asia/Bishkek 
     assert.equal(bishkekDay(at), zone.format(at), at.toISOString());
     assert.equal(dayInOrganizationTimezone(at), zone.format(at), at.toISOString());
   }
-});
-
-test("after midnight in Bishkek yesterday's deadline is no longer the nearest intake", () => {
-  // 2026-12-03T20:30Z — 04.12 02:30 in Bishkek: for the student the 03.12 deadline has already passed.
-  const now = new Date("2026-12-03T20:30:00Z");
-  const dates = [
-    { deadline: "2026-12-03", start: null, startMonth: null },
-    { deadline: "2026-12-04", start: null, startMonth: null },
-  ];
-  assert.deepEqual(nearestIndexIntake(dates, now), { kind: "deadline", value: "2026-12-04" });
-  const content = { programs: [{ intakes: dates.map((entry) => ({
-    status: "open", applicationDeadline: entry.deadline, startDate: null, startMonth: null,
-  })) }] };
-  assert.deepEqual(nearestUniversityIntake(content, now), { kind: "deadline", value: "2026-12-04" });
-  // Start dates follow the same day: a 03.12 start is in the past at 04.12 02:30.
-  assert.deepEqual(nearestIndexIntake([
-    { deadline: null, start: "2026-12-03", startMonth: null },
-    { deadline: null, start: "2026-12-04", startMonth: null },
-  ], now), { kind: "start", value: "2026-12-04" });
 });
 
 test("old list and map addresses lead to the new screens", () => {
@@ -673,7 +642,9 @@ test("catalog screens read one cached index and the university page one RPC", ()
   assert.match(source, /const first = await callIndex\(known\);\s*if \(!first\.notModified\) return remember/u);
   const detailPage = read("src/app/(portal)/portal/universities/[id]/page.tsx");
   assert.match(detailPage, /readStudentUniversityDetail\(id\)/u);
-  assert.doesNotMatch(detailPage, /readStudentUniversities\(|readStudentCatalogPreparations|readOwnConsultationRequests|readStudentUniversityFavorites/u);
+  // Выбранные программы (v2, 392) читаются параллельно с карточкой: `preparations` карточки знает только прежний выбор набора.
+  assert.match(detailPage, /const chosen = readStudentCatalogPreparationsFor\(actor\)\.catch\(\(\) => null\);/u);
+  assert.doesNotMatch(detailPage, /readStudentUniversities\(|readStudentCatalogPreparations\(|readOwnConsultationRequests|readStudentUniversityFavorites/u);
   for (const page of ["page.tsx", "country/[code]/page.tsx", "country/[code]/[city]/page.tsx"]) {
     const screen = read(`src/app/(portal)/portal/universities/${page}`);
     assert.match(screen, /readStudentUniversityIndex\(actor\)/u, page);

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowRight, BookOpen, BriefcaseBusiness, CalendarDays, Clock3, Cog, ConciergeBell, FlaskConical, Globe, GraduationCap, Laptop,
+  ArrowRight, BookOpen, BriefcaseBusiness, Clock3, Cog, ConciergeBell, FlaskConical, Globe, GraduationCap, Laptop,
   Palette, Scale, Stethoscope, type LucideIcon,
 } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
@@ -20,15 +20,13 @@ const FIELD_ICONS: Readonly<Record<ProgramField, LucideIcon>> = {
  * кнопка; она открывает окно программы с описанием, сроками и выбором (`children`, рисует сервер). Окно - системный
  * `<dialog>`: Esc и нажатие мимо закрывают, фокус возвращается на карточку.
  */
-export function ProgramCard({ field, fieldLabel, level, title, duration, starts, moreLabel, closeLabel, children }: Readonly<{
+export function ProgramCard({ field, fieldLabel, level, title, duration, moreLabel, closeLabel, children }: Readonly<{
   field: ProgramField;
   fieldLabel: string;
   level: string;
   title: string;
   /** «3 года»; null - строки нет. */
   duration: string | null;
-  /** «Февраль / июль / октябрь»; пустая строка не рисуется. */
-  starts: string;
   moreLabel: string;
   closeLabel: string;
   children: ReactNode;
@@ -50,10 +48,9 @@ export function ProgramCard({ field, fieldLabel, level, title, duration, starts,
             <span className="pt-program-card-name">{title}</span>
           </button>
         </h3>
-        {duration || starts ? (
+        {duration ? (
           <ul className="pt-program-card-facts">
-            {duration ? <li><Clock3 size={16} strokeWidth={1.6} aria-hidden="true" focusable="false" />{duration}</li> : null}
-            {starts ? <li><CalendarDays size={16} strokeWidth={1.6} aria-hidden="true" focusable="false" />{starts}</li> : null}
+            <li><Clock3 size={16} strokeWidth={1.6} aria-hidden="true" focusable="false" />{duration}</li>
           </ul>
         ) : null}
         <span className="pt-program-card-more" aria-hidden="true">

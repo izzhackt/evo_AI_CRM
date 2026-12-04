@@ -9,7 +9,7 @@ import { readStaffApplicationDocuments } from "../portal/application-documents-s
 import { parseApplicationRequirementsTarget } from "../portal/application-requirements";
 import type { CatalogPreparation } from "../portal/catalog-preparations";
 import { readStaffUniversities } from "./university-source";
-import { selectStaffCatalogIntakeAction } from "../portal/catalog-preparations-actions";
+import { selectStaffCatalogProgramAction } from "../portal/catalog-preparations-actions";
 import { initializeStaffApplicationRequirementsAction } from "../portal/application-requirements-actions";
 import type { CatalogPreparationActionResult } from "../portal/catalog-preparations";
 import type { ApplicationRequirementsActionResult } from "../portal/application-requirements";
@@ -22,7 +22,7 @@ type RequestOwner = Readonly<{ organizationId: string; membershipId: string }>;
 export async function selectStaffPreparationAction(owner: RequestOwner, input: unknown): Promise<CatalogPreparationActionResult> {
   const actor = await requirePlatformStaffActor();
   if (!owner || owner.organizationId !== actor.organizationId || owner.membershipId !== actor.membershipId) return { ok: false, reason: "forbidden" };
-  return selectStaffCatalogIntakeAction(input);
+  return selectStaffCatalogProgramAction(input);
 }
 export async function initializeStaffPreparationAction(owner: RequestOwner, input: unknown): Promise<ApplicationRequirementsActionResult> {
   const actor = await requirePlatformStaffActor();

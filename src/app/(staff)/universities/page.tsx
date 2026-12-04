@@ -32,10 +32,10 @@ export default async function UniversitiesPage({ searchParams }: { searchParams:
   // Справочник городов — только для названия города в строке: не прочитался — строка показывает подпись карточки, список не падает.
   try { [catalogue, facet, geography] = await Promise.all([readStaffUniversityCatalogue(actor, filters), readStaffUniversityCountries(actor), readStaffCatalogGeographyBrowse(actor).catch(() => null)]); } catch { return <UniversityShell title="Университеты" action={manageAction}><UniversityUnavailable /></UniversityShell>; }
   const now = new Date();
-  // Общий порядок по сроку — только из полного чтения; каталог за пределом — страницы сервера по названию.
+  // Общий порядок («Порядок») — только из полного чтения; каталог за пределом — страницы сервера по названию.
   const page = catalogue.kind === "complete"
-    ? catalogueSortedPage(sortCatalogueRows(catalogue.items, filters.level, now, filters.sort), filters.offset)
-    : catalogueServerPage(catalogue.items, filters.offset, catalogue.nextOffset, filters.level, now);
+    ? catalogueSortedPage(sortCatalogueRows(catalogue.items, filters.level, filters.sort), filters.offset)
+    : catalogueServerPage(catalogue.items, filters.offset, catalogue.nextOffset);
   // «Новый вид» (единственный вид, #1327): тот же каталог, те же чтения и права — таблица из набора виджетов.
   return <UniversitiesListNextLazy {...universityListProps(page, filters, facet.countries, canManage, dayInOrganizationTimezone(now), geography)} />;
 }

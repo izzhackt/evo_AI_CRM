@@ -6,25 +6,16 @@ import type { Locale } from "../i18n-data.ts";
 import { UNIVERSITY_PHOTOS, type PublishedUniversity, type UniversityPhotoKey } from "../platform-university-catalog.ts";
 import { geographyPhotoSources, managedUniversityPhotoUrl, universityPhotoSrcSet } from "../university-photo-url.ts";
 import { isOfficialMediaLicense } from "../university-photo-rights.ts";
-import { formatPortalString, type PortalStrings } from "./i18n.ts";
+import type { PortalStrings } from "./i18n.ts";
 import {
   localizedText,
-  nearestIndexIntake,
   universityHref,
   universitySearchText,
   type GeographyPhoto,
   type IndexUniversity,
-  type NearestIndexIntake,
   type StudentUniversityIndex,
 } from "./university-index.ts";
-import {
-  nearestUniversityIntake,
-  universityCountryLabel,
-  universityDateLabel,
-  universityLevelKey,
-  universityLevels,
-  universityMonthLabel,
-} from "./universities.ts";
+import { universityCountryLabel, universityLevelKey, universityLevels } from "./universities.ts";
 
 /**
  * Модели карточек вузов и фото мест для экранов S3. Серверный слой: адреса
@@ -59,16 +50,6 @@ export function universityTilePhoto(photoKey: UniversityPhotoKey | null): TilePh
   return { src, srcSet: universityPhotoSrcSet(photoKey, TILE_WIDTHS), alt: entry.caption, credit };
 }
 
-export function intakeText(nearest: NearestIndexIntake | null, strings: Strings, locale: Locale): string {
-  if (nearest === null) return strings.intakeDatesPending;
-  if (nearest.kind === "deadline") {
-    return formatPortalString(strings.intakeDeadlineByDate, { date: universityDateLabel(nearest.value, locale) });
-  }
-  return formatPortalString(strings.intakeStartFromDate, {
-    date: nearest.kind === "start" ? universityDateLabel(nearest.value, locale) : universityMonthLabel(nearest.value, locale),
-  });
-}
-
 /** Подпись места вуза: город из карточки города, иначе строка карточки вуза. */
 export function universityPlace(index: StudentUniversityIndex, item: IndexUniversity, locale: Locale): string {
   const country = universityCountryLabel(item.country, locale);
@@ -88,7 +69,6 @@ export function indexTileModel(
     href: universityHref(item.id),
     place: options.showPlace ? universityPlace(index, item, options.locale) : null,
     levels: item.levels.map((level) => options.strings[universityLevelKey(level)]),
-    intakeText: intakeText(nearestIndexIntake(item.intakes, options.now), options.strings, options.locale),
     photo: universityTilePhoto(item.photoKey),
     favored: options.favoriteIds === null ? null : options.favoriteIds.includes(item.id),
     search: universitySearchText(index, item),
@@ -108,7 +88,6 @@ export function publishedTileModel(
     href: universityHref(item.id),
     place: content.city ? `${content.city} · ${country}` : country,
     levels: universityLevels(content).map((level) => options.strings[universityLevelKey(level)]),
-    intakeText: intakeText(nearestUniversityIntake(content, options.now), options.strings, options.locale),
     photo: universityTilePhoto(content.photoKey),
     favored: options.favored,
   };
@@ -120,7 +99,6 @@ export function tileStrings(strings: Strings): UniversityTileStrings {
     favoriteRemove: strings.favoriteRemove,
     favoriteError: strings.favoriteError,
     levelLabel: strings.levelLabel,
-    nearestIntake: strings.nearestIntake,
     openCard: strings.openCard,
     photoMissing: strings.photoMissing,
     photoFailed: strings.photoFailed,

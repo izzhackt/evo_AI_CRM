@@ -28,7 +28,7 @@ const seed = (over: Partial<typeof scope> = {}, intentOver: Raw = {}) => package
 const navigate = router.navigate as jest.Mock;
 
 async function renderPage(handlers: Record<string, unknown> = {}) {
-  const { transport, calls } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)], ...handlers });
+  const { transport, calls } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)], ...handlers });
   const view = await renderPortal(<PackageRecoveryScreen />, testApi(transport));
   return { ...view, calls };
 }
@@ -122,7 +122,7 @@ describe("страница «Незавершённые отправки на э
     const title = await screen.findByTestId(`prep-recovery-program-${APPLICATION_ID}`);
     expect(within(title).getByText("Университет 1")).toBeTruthy();
     expect(within(title).getByText("Информатика")).toBeTruthy();
-    expect(within(title).getByText("Осень 2027")).toBeTruthy();
+    expect(within(title).queryByText("Осень 2027")).toBeNull(); // набора каталога в подписи нет
     // второй программы в списке нет: запись есть, подписи нет
     expect(screen.getByTestId("prep-recovery-package-99999999-0000-4000-8000-0000000000a2")).toBeTruthy();
     expect(screen.queryByTestId(`prep-recovery-program-${OTHER_APPLICATION}`)).toBeNull();
@@ -130,7 +130,7 @@ describe("страница «Незавершённые отправки на э
 
   it("список «Мои программы» не прочитался: записи видны без подписи", async () => {
     await seed();
-    await renderPage({ student_catalog_preparations_v1: failure("PT500", 500) });
+    await renderPage({ student_catalog_preparations_v2: failure("PT500", 500) });
     expect(await screen.findByTestId(`prep-recovery-package-${PACKAGE_REQUEST}`)).toBeTruthy();
     expect(screen.queryByTestId(`prep-recovery-program-${APPLICATION_ID}`)).toBeNull();
   });

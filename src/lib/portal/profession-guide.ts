@@ -1,5 +1,4 @@
-import { bishkekDay } from "../platform-organization-time.ts";
-import type { UniversityLevel, UniversityProgram } from "../platform-university-catalog.ts";
+import type { UniversityLevel } from "../platform-university-catalog.ts";
 import { ORVIS_SCALE_IDS, type OrvisScaleId, type ProfessionCardSummary, type ProfessionLinkedProgramRef } from "./professions.ts";
 import type { CostRow, LocalizedText } from "./university-index.ts";
 
@@ -130,21 +129,6 @@ export function programTuition(
   };
 }
 
-/**
- * Ближайший набор программы: самый ранний месяц начала обучения не раньше
- * текущего, только у наборов open/announced (как «Ближайший набор» вуза).
- */
-export function programNextStartMonth(program: Pick<UniversityProgram, "intakes">, now: Date): string | null {
-  const thisMonth = bishkekDay(now).slice(0, 7);
-  let next: string | null = null;
-  for (const intake of program.intakes) {
-    if (intake.status !== "open" && intake.status !== "announced") continue;
-    const month = intake.startMonth ?? intake.startDate?.slice(0, 7) ?? null;
-    if (month !== null && month >= thisMonth && (next === null || month < next)) next = month;
-  }
-  return next;
-}
-
 /** Тест интересов на странице «Профессии»: начат ли, сколько отвечено, профиль. */
 export type OrvisState = Readonly<{
   questionCount: number;
@@ -162,6 +146,4 @@ export type ProfessionProgramRow = Readonly<{
   programFound: boolean;
   favored: boolean;
   tuition: ProgramTuition | null;
-  /** Ближайший месяц начала (YYYY-MM) или null — набор не опубликован. */
-  nextStartMonth: string | null;
 }>;

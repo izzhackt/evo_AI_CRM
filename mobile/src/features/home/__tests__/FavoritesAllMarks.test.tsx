@@ -22,7 +22,7 @@ afterEach(restoreNow);
 
 const open = async () => {
   const { transport } = fakeTransport(homeHandlers("MY", { student_university_favorites_v1: favorites(2), student_hidden_university_favorites_v1: { hiddenCount: 0 } }));
-  await renderPortal(<FavoritesAll now={new Date("2026-09-08T05:00:00Z")} />, testApi(transport));
+  await renderPortal(<FavoritesAll />, testApi(transport));
   await screen.findByTestId(`tile-${uuidN(1)}`);
 };
 

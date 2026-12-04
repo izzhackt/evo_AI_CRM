@@ -5,7 +5,7 @@
 import { router } from "expo-router";
 import { Landmark } from "lucide-react-native";
 import { PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import type { CatalogPreparation } from "@web/lib/portal/catalog-preparations";
+import { catalogPreparationProgram, type CatalogPreparation } from "@web/lib/portal/catalog-preparations";
 import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 import { universityCountryLabel } from "@web/lib/portal/universities";
 
@@ -13,7 +13,6 @@ import { HOME_FAVORITES_LIMIT, type HomeListTab } from "@/domain/home-model";
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey, useFavorites, usePreparations } from "@/api/queries";
 import { FavoritesAll } from "@/features/home/FavoritesAll";
-import { nearestIntakeLine } from "@/features/home/HomeCards";
 import { SHEET_GHOST_BUTTON, SectionHead, SheetCard } from "@/features/home/sheet";
 import { go } from "@/features/portal/navigation";
 import { PendingPackagesLink } from "@/features/preparations/PendingPackagesLink";
@@ -29,15 +28,14 @@ import { Enter, PressableScale } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 
 /**
- * «Мои программы» (веб PreparationList): вуз, название программы ссылкой, набор, статус, пометка про срок и «Открыть»
+ * «Мои программы» (веб PreparationList): вуз, название программы ссылкой, статус и «Открыть»
  * кнопкой - обе ведут на экран программы `/portal/preparations/<applicationId>` (`preparationHref`).
  */
 function ProgramRow({ item, first }: { item: CatalogPreparation; first: boolean }) {
   const { t } = useLang();
   const { tokens } = useTheme();
   const preparations = t("preparations");
-  const program = item.content.programs.find((entry) => entry.id === item.programId);
-  const intake = program?.intakes.find((entry) => entry.id === item.intakeId);
+  const program = catalogPreparationProgram(item);
   const status = preparations[`status.${item.applicationStatus}`];
   const title = program?.title ?? item.content.name;
   const open = () => router.navigate(preparationHref(item.applicationId));
@@ -58,19 +56,9 @@ function ProgramRow({ item, first }: { item: CatalogPreparation; first: boolean 
         >
           <Text variant="heading">{title}</Text>
         </Pressable>
-        {intake ? (
-          <Text variant="secondary" tone="text2">
-            {intake.label}
-          </Text>
-        ) : null}
         <Text variant="secondary" bold style={{ marginTop: 6 }}>
           {status}
         </Text>
-        {item.deadlineStateAtSelection === "needs_confirmation" ? (
-          <Text variant="secondary" tone="text2">
-            {preparations.savedDeadline}
-          </Text>
-        ) : null}
       </View>
       <Button variant="ghost" label={preparations.open} accessibilityLabel={`${preparations.open}: ${title}`} onPress={open} testID={`program-open-${item.applicationId}`} style={SHEET_GHOST_BUTTON} />
     </View>
@@ -96,27 +84,20 @@ export function stripCardWidth(windowWidth: number): number {
   return Math.min(STRIP_MAX_CARD, Math.round((windowWidth - 32) * STRIP_SHARE));
 }
 
-/** Первая буква заглавная: «подача до 1 мая» -> «Подача до 1 мая» (веб `::first-letter`). */
-const capitalized = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
-
 /**
  * Карточка избранного вуза (перенесено из #1423, Айвар; как HomeFavorites на вебе): фото кампуса из нашего бакета,
- * название, «город · страна» и ближайший срок подачи или старт тем же текстом, что у карточек каталога. Нет фото - серая
+ * название и «город · страна». Нет фото - серая
  * подложка без надписи. Вся карточка - переход на вуз.
  */
-function FavoriteCard({ item, width, now, index }: { item: PublishedUniversity; width: number; now: Date; index: number }) {
+function FavoriteCard({ item, width, index }: { item: PublishedUniversity; width: number; index: number }) {
   const { lang, t } = useLang();
   const universities = t("universities");
   const country = universityCountryLabel(item.content.country, lang);
   const place = item.content.city ? `${item.content.city} · ${country}` : country;
-  // Веб HomeFavorites: строка набора только при открытом наборе; «даты уточняются» на карточке не пишется.
-  const intakeLine = nearestIntakeLine(item, lang, now, universities);
-  const intake = intakeLine === null ? null : capitalized(intakeLine);
   const card = (
     <PressableScale
       accessibilityRole="button"
-      // Метка заменяет видимые строки для читалки, поэтому несёт все: у ссылки веба текст - название, место и набор.
-      accessibilityLabel={[item.content.name, place, intake].filter((part): part is string => part !== null).join(". ")}
+      accessibilityLabel={[item.content.name, place].join(". ")}
       onPress={() => go(`/universities/${item.id}`)}
       testID={`fav-${item.id}`}
       style={{ width, minHeight: MIN_TARGET }}
@@ -139,11 +120,6 @@ function FavoriteCard({ item, width, now, index }: { item: PublishedUniversity; 
         <Text variant="secondary" tone="text2" style={{ fontSize: 14, lineHeight: 19 }}>
           {place}
         </Text>
-        {intake !== null ? (
-          <Text variant="secondary" testID={`fav-intake-${item.id}`} style={{ fontSize: 14, lineHeight: 19, fontFamily: sansFont("semibold") }}>
-            {intake}
-          </Text>
-        ) : null}
       </View>
     </PressableScale>
   );
@@ -299,7 +275,7 @@ export function HomeList({
           </SheetCard>
         ) : favoritesAll ? (
           <SheetCard>
-            <FavoritesAll now={now} />
+            <FavoritesAll />
           </SheetCard>
         ) : (
           <View style={{ gap: 4 }}>
@@ -315,7 +291,7 @@ export function HomeList({
               contentContainerStyle={{ gap: STRIP_GAP, paddingHorizontal: 16, paddingVertical: 4 }}
             >
               {favorites.data.items.slice(0, HOME_FAVORITES_LIMIT).map((item, index) => (
-                <FavoriteCard key={item.id} item={item} width={cardWidth} now={now} index={index} />
+                <FavoriteCard key={item.id} item={item} width={cardWidth} index={index} />
               ))}
             </ScrollView>
             {/* Всегда, когда в избранном что-то есть (веб: `total > 0`): полный список со сравнением. */}

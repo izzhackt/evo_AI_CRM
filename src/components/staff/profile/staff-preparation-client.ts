@@ -24,7 +24,8 @@ export function useStaffPending(scope: StaffPreparationScope, kind: "selection" 
   } catch { return { intent: null, blocked: true }; }
 }
 function key(scope: StaffPreparationScope, kind: "selection" | "requirements", target = "case") {
-  return `evo.staff.preparation.v1:${scope.organizationId}:${scope.membershipId}:${scope.studentCaseId}:${kind}:${target}`;
+  // Выбор v2 (392): «вуз + программа»; прежний сохранённый выбор набора больше не читается.
+  return `evo.staff.preparation.${kind === "selection" ? "v2" : "v1"}:${scope.organizationId}:${scope.membershipId}:${scope.studentCaseId}:${kind}:${target}`;
 }
 export function readStaffPending(scope: StaffPreparationScope, kind: "selection"): CatalogPreparationIntent | null;
 export function readStaffPending(scope: StaffPreparationScope, kind: "requirements", target: string): ApplicationRequirementsIntent | null;
@@ -55,17 +56,13 @@ export function clearStaffPending(scope: StaffPreparationScope, intent: Intent) 
   window.dispatchEvent(new Event(pendingChanged));
 }
 export const preparationError: Record<CatalogPreparationFailure, string> = {
-  invalid: "Не удалось проверить выбор. Обновите сведения и выберите набор снова.",
+  invalid: "Не удалось проверить выбор. Обновите сведения и выберите программу снова.",
   forbidden: "Нет доступа к этому действию в текущем деле.",
   request_conflict: "Этот запрос уже относится к другому выбору. Обновите сохранённые подготовки.",
   case_ineligible: "Новая подготовка доступна только для активного дела с открытым порталом.",
   stale_publication: "Карточка обновилась. Откройте актуальные сведения и подтвердите выбор ещё раз.",
   program_unavailable: "Программа больше недоступна в этой публикации. Обновите каталог.",
-  intake_unavailable: "Набор больше недоступен в этой публикации. Обновите каталог.",
-  intake_identity_required: "Для этого набора ещё нельзя открыть подготовку. Сведения каталога нужно уточнить.",
   unsupported_country: "Подготовка для этой страны пока недоступна. Можно сохранить заявку вручную.",
-  intake_closed: "Приём на этот набор закрыт. Выберите другой набор.",
-  intake_expired: "Срок выбора этого набора истёк. Выберите другой набор.",
   unavailable: "Ответ не получен. Выбор мог сохраниться. Проверьте подготовки или повторите тот же запрос.",
 };
 export const requirementsError: Record<ApplicationRequirementsFailure, string> = {

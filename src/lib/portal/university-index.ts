@@ -30,7 +30,6 @@ import {
   catalogUrl,
   type CatalogPhotoSource,
 } from "../catalog-text.ts";
-import { bishkekDay } from "../platform-organization-time.ts";
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
 import { parseCatalogPreparations, type CatalogPreparation } from "./catalog-preparations.ts";
 import { matchesSearch } from "./university-search.ts";
@@ -809,31 +808,6 @@ export function searchIndexUniversities(
 /** Города страны по названию (порядок входа сохраняется). */
 export function searchCities<T extends Pick<IndexCity, "key" | "name">>(cities: readonly T[], query: string): readonly T[] {
   return cities.filter((entry) => matchesSearch(citySearchText(entry), query));
-}
-
-export type NearestIndexIntake = Readonly<{ kind: "deadline" | "start" | "startMonth"; value: string }>;
-
-/**
- * «Ближайший набор» по датам индекса тем же правилом, что
- * `nearestUniversityIntake` для полной карточки: сначала ближайший будущий
- * срок подачи, иначе ближайшее начало (дата раньше месяца без даты).
- */
-export function nearestIndexIntake(intakes: readonly IndexIntake[], now: Date): NearestIndexIntake | null {
-  const today = bishkekDay(now);
-  const thisMonth = today.slice(0, 7);
-  let deadline: string | null = null;
-  let start: string | null = null;
-  let startMonth: string | null = null;
-  for (const entry of intakes) {
-    if (entry.deadline && entry.deadline >= today && (deadline === null || entry.deadline < deadline)) deadline = entry.deadline;
-    if (entry.start && entry.start >= today && (start === null || entry.start < start)) start = entry.start;
-    if (!entry.start && entry.startMonth && entry.startMonth >= thisMonth
-      && (startMonth === null || entry.startMonth < startMonth)) startMonth = entry.startMonth;
-  }
-  if (deadline !== null) return { kind: "deadline", value: deadline };
-  if (start !== null && (startMonth === null || start.slice(0, 7) <= startMonth)) return { kind: "start", value: start };
-  if (startMonth !== null) return { kind: "startMonth", value: startMonth };
-  return null;
 }
 
 /** Склонение счётчика по правилам русского; у кыргызского форма одна. */

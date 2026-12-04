@@ -1,7 +1,7 @@
 "use server";
 
 import { requireStudentPortalActor } from "@/lib/student-portal-guards";
-import { selectStudentCatalogIntakeAction } from "./catalog-preparations-actions";
+import { selectStudentCatalogProgramAction } from "./catalog-preparations-actions";
 import { parseCatalogPreparationIntent, type CatalogPreparationFailure } from "./catalog-preparations";
 import { readStudentCatalogPreparations } from "./catalog-preparations-source";
 import { initializeStudentApplicationRequirementsAction } from "./application-requirements-actions";
@@ -27,9 +27,9 @@ export async function selectStudentPreparationUIAction(scope: StudentPreparation
     // Read before a retry: a lost response may already have created this binding.
     const current = await readStudentCatalogPreparations(actor.studentCaseId);
     const saved = current.find((item) => item.institutionId === intent.institutionId
-      && item.programId === intent.programId && item.intakeId === intent.intakeId);
+      && item.programId === intent.programId);
     if (saved) return { ok: true, applicationId: saved.applicationId };
-    const result = await selectStudentCatalogIntakeAction(intent);
+    const result = await selectStudentCatalogProgramAction(intent);
     return result.ok ? { ok: true, applicationId: result.receipt.applicationId } : result;
   } catch {
     return { ok: false, reason: "unavailable" };

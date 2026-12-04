@@ -253,9 +253,9 @@ function draft(fields = {}) {
     paidPercent: fields.paidPercent ?? null,
     admissions: {
       studentCaseId: CASE_ID, caseState: fields.state ?? "active", direction: fields.direction === undefined ? "CN" : fields.direction,
-      applications: APPLICATIONS,
+      applications: APPLICATIONS, applicationIntakes: null,
       visa: null, finance: null,
-      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
+      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, applicationIntake: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
     },
     contract: null, handoffAcknowledgement: fields.handoff ?? HANDOFF_ACCEPTED, salesHandoffAcknowledgement: null,
     saleConditions: fields.saleConditions ?? null,

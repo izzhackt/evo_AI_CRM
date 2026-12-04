@@ -14,15 +14,13 @@ import { dueWordOf, formatQueueDay, type DueWordView } from "../queue/due-bucket
 export type UniversityPathTone = "neutral" | "ok" | "danger";
 
 /**
- * Срок подачи строки: «30.11» по Бишкеку (год — только не текущий) и слово
- * срока, пока заявка не подана. Срок из каталога, который при выборе нужно
- * было подтвердить, словом срока не пугает — он назван «нужно подтвердить».
+ * Срок подачи строки — только записанный в заявке («Параметры заявки»): «30.11» по Бишкеку (год — только не текущий)
+ * и слово срока, пока заявка не подана. Сроков из каталога нет: наборы ушли из каталога (решение владельца 04.12.2026).
  */
 export type UniversityDeadline = Readonly<{
   dateTime: string;
   text: string;
   word: DueWordView | null;
-  unconfirmed: boolean;
 }>;
 
 export type UniversityRow = Readonly<{
@@ -32,7 +30,7 @@ export type UniversityRow = Readonly<{
   preparation: CatalogPreparation | null;
   university: string;
   program: string | null;
-  /** Набор — только у подготовки из каталога: `intake` строки заявки — набор дела, он одинаков у всех строк. */
+  /** «Набор» заявки (свободный текст куратора); null — не заполнен. */
   intake: string | null;
   primary: boolean;
   status: PlatformApplicationStatus;
@@ -53,29 +51,20 @@ function pathTone(status: PlatformApplicationStatus): UniversityPathTone {
   return status === "rejected" ? "danger" : "neutral";
 }
 
-function selection(preparation: CatalogPreparation | null) {
-  const program = preparation?.content.programs.find((item) => item.id === preparation.programId) ?? null;
-  const intake = program?.intakes.find((item) => item.id === preparation?.intakeId) ?? null;
-  return { program, intake };
-}
-
 function rowDeadline(
   application: PlatformApplicationQueueRow | null,
   preparation: CatalogPreparation | null,
   status: PlatformApplicationStatus,
   now: Date,
 ): UniversityDeadline | null {
-  // Срок, записанный в заявке («Параметры заявки»), главнее опубликованного в каталоге.
-  const own = application?.universityDeadlineOn ?? null;
-  const day = own ?? selection(preparation).intake?.applicationDeadline ?? null;
+  // Срок заявки; у выбора без строки заявки в чтении — тот же срок заявки из чтения выбора (v2).
+  const day = application ? application.universityDeadlineOn : preparation?.universityDeadlineOn ?? null;
   if (!day || !DAY.test(day)) return null;
-  const unconfirmed = own === null && preparation?.deadlineStateAtSelection === "needs_confirmation";
   const beforeSubmission = status === "preparation" || status === "ready";
   return Object.freeze({
     dateTime: day,
     text: formatQueueDay(day, dayInOrganizationTimezone(now)),
-    word: beforeSubmission && !unconfirmed ? dueWordOf({ dueOn: day, dueAt: null }, now) : null,
-    unconfirmed,
+    word: beforeSubmission ? dueWordOf({ dueOn: day, dueAt: null }, now) : null,
   });
 }
 
@@ -83,20 +72,22 @@ function universityRow(
   application: PlatformApplicationQueueRow | null,
   preparation: CatalogPreparation | null,
   now: Date,
+  intakes: Readonly<Record<string, string | null>>,
 ): UniversityRow {
-  const { program, intake } = selection(preparation);
+  const program = preparation?.content.programs.find((item) => item.id === preparation.programId) ?? null;
   // Статус подготовки читается вместе с ней (218) и свежее строки заявки — как прежде.
   const status = preparation?.applicationStatus ?? application!.status;
   const facts = application
     ? [country(application.country), degree(application.degree)]
     : [country(preparation?.content.country)];
+  const applicationId = application?.universityApplicationId ?? preparation!.applicationId;
   return Object.freeze({
-    applicationId: application?.universityApplicationId ?? preparation!.applicationId,
+    applicationId,
     application,
     preparation,
     university: preparation?.content.name ?? application!.institutionName,
     program: program?.title ?? application?.programName ?? null,
-    intake: intake?.label ?? null,
+    intake: intakes[applicationId] ?? preparation?.intakeLabel ?? null,
     primary: application?.isPrimary ?? false,
     status,
     step: applicationPathStep(status),
@@ -117,14 +108,15 @@ export function universityRows(
   applications: readonly PlatformApplicationQueueRow[],
   preparations: readonly CatalogPreparation[],
   now: Date,
+  intakes: Readonly<Record<string, string | null>> = {},
 ): readonly UniversityRow[] {
   const byApplication = new Map(preparations.map((preparation) => [preparation.applicationId, preparation]));
   const rows = [...applications]
     .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))
-    .map((application) => universityRow(application, byApplication.get(application.universityApplicationId) ?? null, now));
+    .map((application) => universityRow(application, byApplication.get(application.universityApplicationId) ?? null, now, intakes));
   const listed = new Set(applications.map((application) => application.universityApplicationId));
   const orphans = preparations.filter((preparation) => !listed.has(preparation.applicationId))
-    .map((preparation) => universityRow(null, preparation, now));
+    .map((preparation) => universityRow(null, preparation, now, intakes));
   return Object.freeze([...rows, ...orphans]);
 }
 

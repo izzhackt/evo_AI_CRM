@@ -56,7 +56,9 @@ describe("Решение по комплекту (веб: /portal/package-notifi
     // какие материалы нужно исправить: название из состава, а не идентификатор
     expect(within(screen.getByTestId("package-affected")).getByText("Паспорт")).toBeTruthy();
     expect(screen.getByText("Комплект 2")).toBeTruthy();
-    expect(screen.getByText("Программная инженерия · Осень 2027")).toBeTruthy();
+    // у старого комплекта в ответе ещё есть набор: на экране только название программы
+    expect(screen.getByText("Программная инженерия")).toBeTruthy();
+    expect(screen.queryByText(/Осень 2027/)).toBeNull();
     const passport = screen.getByTestId("package-item-e1e1e1e1-e1e1-41e1-81e1-e1e1e1e1e1e1");
     expect(passport).toHaveTextContent("Личные документы · Обязательно", { exact: false });
     expect(passport).toHaveTextContent("passport.pdf", { exact: false });

@@ -3,10 +3,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import {
-  PROGRAMS_FIRST, programDuration, programFacets, programField, programMatches, programMonths, programYears, visiblePrograms,
+  PROGRAMS_FIRST, programDuration, programFacets, programField, programMatches, programYears, visiblePrograms,
 } from "../src/lib/portal/program-facets.ts";
-
-const intake = (label, extra = {}) => ({ label, startDate: null, startMonth: null, ...extra });
 
 test("direction comes from the English title; unknown stays «other» instead of a guess", () => {
   assert.equal(programField("Bachelor of Computer Science"), "it");
@@ -33,14 +31,6 @@ test("direction comes from the English title; unknown stays «other» instead of
   assert.equal(programField("Performance Management"), "business", "business keeps its priority over the performance-arts keyword");
 });
 
-test("start months come from intake dates and Russian month names in the intake label", () => {
-  assert.deepEqual(programMonths({ intakes: [intake("Февраль / июль / октябрь")] }), [2, 7, 10]);
-  assert.deepEqual(programMonths({ intakes: [intake("Набор 2026", { startDate: "2026-09-01" }), intake("Весна", { startMonth: "2027-03" })] }), [3, 9]);
-  assert.deepEqual(programMonths({ intakes: [intake("Январь / май / август — Nilai"), intake("Май")] }), [1, 5, 8]);
-  assert.deepEqual(programMonths({ intakes: [intake("Следующий набор — уточнить")] }), []);
-  assert.deepEqual(programMonths({ intakes: [] }), []);
-});
-
 test("duration buckets read years, months, weeks and semesters; unreadable text stays null", () => {
   assert.equal(programYears("3 года"), 3);
   assert.equal(programYears("1,5 года"), 1.5);
@@ -62,19 +52,18 @@ test("every real catalogue programme gets facets, and almost all get a real dire
     .flatMap((entry) => entry.content.programs);
   assert.ok(programs.length > 1000);
   const facets = programs.map(programFacets);
-  assert.ok(facets.every((item) => item.months.every((month) => month >= 1 && month <= 12)));
+  assert.ok(facets.every((item) => !("months" in item)), "no start-month facet: intakes left the catalogue (04.12.2026)");
   assert.ok(facets.filter((item) => item.field === "other").length / programs.length < 0.02);
 });
 
-test("unknown start month or duration never hides a programme; known values still filter", () => {
-  const none = { level: "", field: "", month: "", duration: "" };
-  const known = { level: "bachelor", field: "engineering", months: [2, 7, 10], duration: "four" };
-  const unknown = { level: "bachelor", field: "engineering", months: [], duration: null };
+test("unknown duration never hides a programme; known values still filter", () => {
+  const none = { level: "", field: "", duration: "" };
+  const known = { level: "bachelor", field: "engineering", duration: "four" };
+  const unknown = { level: "bachelor", field: "engineering", duration: null };
   assert.equal(programMatches(known, none), true);
-  assert.equal(programMatches(known, { ...none, month: "7", duration: "four" }), true);
-  assert.equal(programMatches(known, { ...none, month: "9" }), false);
+  assert.equal(programMatches(known, { ...none, duration: "four" }), true);
   assert.equal(programMatches(known, { ...none, duration: "two" }), false);
-  assert.equal(programMatches(unknown, { ...none, month: "9", duration: "two" }), true);
+  assert.equal(programMatches(unknown, { ...none, duration: "two" }), true);
   assert.equal(programMatches(unknown, { ...none, level: "master" }), false);
   assert.equal(programMatches(unknown, { ...none, field: "it" }), false);
 });

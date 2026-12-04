@@ -249,17 +249,17 @@ describe("Страница вуза", () => {
 
   it("стоимость в валюте вуза с ориентиром USD, курс с датой; программа открывается окном с кнопкой «Добавить в мои программы»", async () => {
     mockParams.current = { id: uuidN(1) };
-    const t = fakeTransport({ student_university_detail_v1: detail(), student_university_favorites_v1: [] });
+    const t = fakeTransport({ student_university_detail_v1: detail(), student_university_favorites_v1: [], student_catalog_preparations_v2: [] });
     await renderPortal(<UniversityScreen />, testApi(t.transport));
     expect(await screen.findByText("Стоимость")).toBeTruthy();
     expect(screen.getByLabelText(/Бакалавриат, на английском\. 35.000 MYR в год/)).toBeTruthy();
     expect(screen.getByText(/1 USD = 4,67 MYR/)).toBeTruthy();
     expect(screen.getByText("Программы вуза")).toBeTruthy();
-    // одна программа: подбора нет, на странице её карточка, а выбор набора - в окне программы (порядок добавления - add-flow.test.tsx)
+    // одна программа: подбора нет, на странице её карточка, а добавление программы - в её окне (порядок добавления - add-flow.test.tsx)
     expect(screen.queryByTestId("program-filter")).toBeNull();
     await fireEvent.press(screen.getByTestId("program-cs"));
     expect(await screen.findByTestId("program-add")).toBeTruthy();
-    expect(t.calls.some((c) => c.name === "student_select_catalog_intake_v1")).toBe(false);
+    expect(t.calls.some((c) => c.name === "student_select_catalog_program_v1")).toBe(false);
   });
 
   it("«Написать EVO» (#1356): у assisted кнопка ведёт в беседу, у approved её нет", async () => {

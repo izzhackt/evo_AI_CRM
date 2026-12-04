@@ -9,11 +9,12 @@ export type StudentPreparationScope = Readonly<{
 
 type PendingIntent = CatalogPreparationIntent | ApplicationRequirementsIntent;
 function storageKey(scope: StudentPreparationScope, kind: "selection" | "requirements", target: string): string {
-  return ["evo:student-preparation:v1", scope.organizationId, scope.membershipId, scope.studentCaseId, kind, target].join(":");
+  // Selection v2 (392): a choice is «university + programme»; an older stored choice with an intake is never read again.
+  return [kind === "selection" ? "evo:student-preparation:v2" : "evo:student-preparation:v1", scope.organizationId, scope.membershipId, scope.studentCaseId, kind, target].join(":");
 }
-export function selectionTarget(intent: Pick<CatalogPreparationIntent, "institutionId" | "programId" | "intakeId">): string {
+export function selectionTarget(intent: Pick<CatalogPreparationIntent, "institutionId" | "programId">): string {
   // Publication revisions never change the identity of an existing choice.
-  return [intent.institutionId, intent.programId, intent.intakeId].join(":");
+  return [intent.institutionId, intent.programId].join(":");
 }
 export function readPendingSelection(scope: StudentPreparationScope, target: string): CatalogPreparationIntent | null {
   const raw = sessionStorage.getItem(storageKey(scope, "selection", target));

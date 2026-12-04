@@ -110,17 +110,17 @@ describe("страница вуза", () => {
 });
 
 describe("выбор программы: замороженная запись", () => {
-  const intent = { studentCaseId: STUDENT_CASE_ID, institutionId: uuidN(1), programId: "cs", intakeId: "11111111-1111-4111-8111-111111111111", publicationVersion: 1 };
+  const intent = { studentCaseId: STUDENT_CASE_ID, institutionId: uuidN(1), programId: "cs", publicationVersion: 1 };
   const receipt = (requestId: string) => ({
-    applicationId: uuidN(9, "bbbbbbbb"), studentCaseId: STUDENT_CASE_ID, institutionId: intent.institutionId, programId: "cs", intakeId: intent.intakeId,
+    applicationId: uuidN(9, "bbbbbbbb"), studentCaseId: STUDENT_CASE_ID, institutionId: intent.institutionId, programId: "cs",
     publicationId: uuidN(9, "cccccccc"), publicationVersion: 1, catalogLevel: "bachelor", applicationDegree: "bachelor",
-    selectedAt: "2026-11-09T08:00:00+00:00", deadlineStateAtSelection: "needs_confirmation", requestId,
+    selectedAt: "2026-11-09T08:00:00+00:00", requestId,
   });
 
   it("повтор после обрыва шлёт тот же p_request_id", async () => {
     const write = selectProgramWrite(intent);
     const { transport, calls } = fakeTransport({
-      student_select_catalog_intake_v1: (a: Record<string, unknown> | undefined, n: number) => (n < 2 ? new RpcError("transport") : receipt(String(a?.p_request_id))),
+      student_select_catalog_program_v1: (a: Record<string, unknown> | undefined, n: number) => (n < 2 ? new RpcError("transport") : receipt(String(a?.p_request_id))),
     });
     const result = await selectProgram(transport, write, intent);
     expect(result.applicationId).toBe(uuidN(9, "bbbbbbbb"));
@@ -132,7 +132,7 @@ describe("выбор программы: замороженная запись",
 
   it("квитанция о другом выборе не принимается", async () => {
     const write = selectProgramWrite(intent);
-    const { transport } = fakeTransport({ student_select_catalog_intake_v1: { ...receipt(write.requestId), programId: "other" } });
+    const { transport } = fakeTransport({ student_select_catalog_program_v1: { ...receipt(write.requestId), programId: "other" } });
     await expect(selectProgram(transport, write, intent)).rejects.toThrow();
   });
 });

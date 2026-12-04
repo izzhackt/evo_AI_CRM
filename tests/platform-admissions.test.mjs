@@ -141,10 +141,12 @@ test("V3 Admissions forms own versioned retry state without legacy query envelop
   assert.match(v3ApplicationActions, /p_is_primary: isPrimary/);
   assert.match(v3ApplicationActions, /p_university_deadline_on: universityDeadlineOn/);
   assert.equal(v3ApplicationActions.match(/p_is_primary: isPrimary/g)?.length, 3);
+  // 3 details/create calls + the counselor «Набор и срок подачи» command (392).
   assert.equal(
     v3ApplicationActions.match(/p_university_deadline_on: universityDeadlineOn/g)?.length,
-    3,
+    4,
   );
+  assert.match(v3ApplicationActions, /"update_university_application_intake_v1"/);
   assert.match(v3ApplicationActions, /data\.is_primary !== isPrimary/);
   assert.match(v3ApplicationActions, /data\.university_deadline_on !== universityDeadlineOn/);
   assert.match(

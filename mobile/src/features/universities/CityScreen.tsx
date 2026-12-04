@@ -3,7 +3,6 @@
 // заголовок «Университеты» 19 жирным над карточками вузов. Абзаца-описания нет (01.12.2026), `page.summary` в модели остаётся.
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
-import { useMemo } from "react";
 
 import { countryCodeFromSlug, localizedText } from "@web/lib/portal/university-index";
 
@@ -31,7 +30,6 @@ export function CityScreen() {
   const strings = t("universities");
   const favorites = useFavoriteState();
   const pixels = usePhotoPixels();
-  const now = useMemo(() => new Date(), []);
   if (code === null) return <NotFoundBlock />;
   return (
     <CatalogFrame>
@@ -68,7 +66,7 @@ export function CityScreen() {
                 gap={CARD_GAP}
                 listKey={`city:${cityKey}`}
                 items={page.universities.map((item, position) =>
-                  tileItem({ id: item.id, tile: tileModel(index, item, { strings, lang, now, showPlace: false }), strings, favorites, position }),
+                  tileItem({ id: item.id, tile: tileModel(index, item, { strings, lang, showPlace: false }), strings, favorites, position }),
                 )}
               />
             </View>

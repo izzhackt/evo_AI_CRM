@@ -39,7 +39,11 @@ export type AdmissionsBoardProps = Readonly<{
    * `country` — страна, по которой прочитана доска (её колонки), `null` — все страны. `countryParam` — значение `country=`
    * для ссылок (код, `all` или нет): у куратора без параметра доска открывается его страной, поэтому «все страны» пишется явно.
    */
-  query: Readonly<{ q: string | null; country: string | null; curator: string | null; countryParam?: string | null }>;
+  query: Readonly<{
+    q: string | null; country: string | null; curator: string | null; countryParam?: string | null;
+    /** Параметры фильтров доски (теги, набор, задачи, кабинет — `boardFilterParams`) для ссылок и возврата с дела. */
+    filterParams?: readonly (readonly [string, string])[];
+  }>;
   basePath?: string;
   /** `?stage=` адреса: этап, который телефон открывает первым (Э8.11). */
   requestedStage?: string | null;
@@ -370,8 +374,11 @@ export function useAdmissionsBoard({ rows, tab, query, basePath = "/admissions-p
     });
   }
 
-  const tabHref = (nextTab: AdmissionsPipelineTab) =>
-    boardHref(basePath, { tab: nextTab, q: query.q, country: query.countryParam ?? query.country, curator: query.curator });
+  const tabHref = (nextTab: AdmissionsPipelineTab) => {
+    const href = boardHref(basePath, { tab: nextTab, q: query.q, country: query.countryParam ?? query.country, curator: query.curator });
+    const extra = new URLSearchParams((query.filterParams ?? []).map(([key, value]) => [key, value]));
+    return extra.size === 0 ? href : `${href}${href.includes("?") ? "&" : "?"}${extra.toString()}`;
+  };
 
   // Строка уведомлений доски — две независимые строки: удаление с «Вернуть в
   // воронку» и перемещение (переход в другой раздел, итог отмены).

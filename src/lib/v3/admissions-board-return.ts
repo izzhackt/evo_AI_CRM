@@ -22,13 +22,29 @@ const VALID: Readonly<Record<string, (value: string) => boolean>> = Object.freez
   country: (value) => value === ADMISSIONS_PIPELINE_ALL_COUNTRIES || isPlatformApplicationCountryCode(value),
   curator: (value) => UUID.test(value),
   stage: (value) => (ADMISSIONS_PIPELINE_STAGES as readonly string[]).includes(value),
+  // Фильтры 04.12.2026 (`admissions-board-filters.ts`); `tag` — единственный повторяемый параметр.
+  tag: (value) => UUID.test(value),
+  intake: (value) => [...value].length <= 80 && !CONTROL.test(value),
+  tasks: (value) => value === "none" || value === "overdue",
+  cabinet: (value) => value === "signed_in" || value === "never" || value === "none",
 });
+const REPEATABLE: ReadonlySet<string> = new Set(["tag"]);
+const TAGS_MAX = 10;
 
 /** Адрес доски из её параметров; пустые значения и чужие ключи не переносятся. */
-export function admissionsBoardReturnHref(params: Readonly<Record<string, string | null | undefined>>): string {
+export function admissionsBoardReturnHref(
+  params: Readonly<Record<string, string | null | undefined>>,
+  extra: readonly (readonly [string, string])[] = [],
+): string {
   const kept = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (Object.hasOwn(VALID, key) && typeof value === "string" && value !== "" && VALID[key](value)) kept.set(key, value);
+  }
+  // Параметры фильтров — парами (теги повторяются); то, что доска не принимает, не переносится.
+  for (const [key, value] of extra) {
+    if (!Object.hasOwn(VALID, key) || value === "" || !VALID[key](value)) continue;
+    if (REPEATABLE.has(key)) { if (kept.getAll(key).length < TAGS_MAX && !kept.getAll(key).includes(value)) kept.append(key, value); }
+    else kept.set(key, value);
   }
   const query = kept.toString();
   return query ? `${ADMISSIONS_BOARD_PATH}?${query}` : ADMISSIONS_BOARD_PATH;
@@ -42,9 +58,10 @@ export function parseAdmissionsBoardReturnTo(value: unknown): string | null {
     if (url.pathname !== ADMISSIONS_BOARD_PATH || url.hash || url.origin !== "https://internal.invalid") return null;
     const seen = new Set<string>();
     for (const [key, raw] of url.searchParams) {
-      if (!Object.hasOwn(VALID, key) || seen.has(key) || raw === "" || !VALID[key](raw)) return null;
+      if (!Object.hasOwn(VALID, key) || (seen.has(key) && !REPEATABLE.has(key)) || raw === "" || !VALID[key](raw)) return null;
       seen.add(key);
     }
+    if (url.searchParams.getAll("tag").length > TAGS_MAX) return null;
     const query = url.searchParams.toString();
     return query ? `${ADMISSIONS_BOARD_PATH}?${query}` : ADMISSIONS_BOARD_PATH;
   } catch {

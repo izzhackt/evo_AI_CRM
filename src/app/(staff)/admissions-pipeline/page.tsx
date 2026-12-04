@@ -23,6 +23,18 @@ import {
   type AdmissionsPipelineCountryParam,
 } from "@/lib/v3/admissions-pipeline-country";
 import { readStaffOwnDirections } from "@/lib/v3/staff-own-directions-source";
+import {
+  NO_BOARD_FILTERS,
+  admissionsBoardFilterChoices,
+  boardFilterParams,
+  boardFactsFiltersActive,
+  boardFiltersActive,
+  filterAdmissionsBoard,
+  parseAdmissionsBoardFilterState,
+  type AdmissionsBoardFilterState,
+  type BoardFilterChoice,
+} from "@/lib/v3/admissions-board-filters";
+import { readAdmissionsBoardFacts, readCaseTagOptions } from "@/lib/v3/case-tags-source";
 import { admissionsPipelineTab, country as countryLabel } from "@/lib/v3/wording";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +54,11 @@ type SearchParams = Readonly<{
   view?: string | string[];
   /** Этап, открытый на телефоне (Э8.11); чужой или неизвестный — не учитывается. */
   stage?: string | string[];
+  /** Фильтры 04.12.2026 (`admissions-board-filters.ts`): теги (несколько), набор, задачи, кабинет. */
+  tag?: string | string[];
+  intake?: string | string[];
+  tasks?: string | string[];
+  cabinet?: string | string[];
 }>;
 
 /** Состояние адреса; `country` — значение параметра `country=` (код, `all` или нет), а не страна, по которой читается доска. */
@@ -50,6 +67,7 @@ type BoardQuery = Readonly<{
   q: string | null;
   country: string | null;
   curator: string | null;
+  filters: AdmissionsBoardFilterState;
 }>;
 
 const UUID_PATTERN =
@@ -91,7 +109,7 @@ export default async function AdmissionsPipelinePart({
       ? readAdmissionsPipelineBoard(actor, { country, curatorMembershipId: query.curator, query: query.q })
       : all;
   };
-  const [boardResult, curatorsResult, addCuratorsResult] = await Promise.allSettled([
+  const [boardResult, curatorsResult, addCuratorsResult, tagOptionsResult] = await Promise.allSettled([
     readBoard(),
     // Same gate as /profile: who assigns curators (the Admin and
     // `case.curator.assign`, migration 248) reads their names; a curator
@@ -102,17 +120,30 @@ export default async function AdmissionsPipelinePart({
     // «Куратор» в «Добавить студента»: только те, кого актёр может назначить
     // (правило области команды 281), и можно ли оставить дело без куратора.
     canAddStudent && assignsCurators ? readAdmissionsDirectCuratorOptions(actor) : Promise.resolve(null),
+    // Теги организации для меню «Тег» (397); сбой — меню нет.
+    readCaseTagOptions(actor),
   ]);
   const board = boardResult.status === "fulfilled" ? boardResult.value : null;
+  // Теги, открытые задачи и кабинет дел доски (397) одним чтением: теги — на карточках, остальное — для фильтров.
+  const facts = board ? await readAdmissionsBoardFacts(actor, board.rows.map((row) => row.studentCaseId)) : new Map();
+  // Сведения не прочитались, а фильтр по ним выбран: фильтр не применяется, и это сказано, а не выдано за «ничего не найдено».
+  const factsMissing = facts === null && boardFactsFiltersActive(query.filters);
+  const rows = board ? filterAdmissionsBoard(board.rows, facts, query.filters) : [];
+  const choices = admissionsBoardFilterChoices({
+    filters: query.filters, rows: board?.rows ?? [], facts,
+    tagOptions: tagOptionsResult.status === "fulfilled" ? tagOptionsResult.value : [],
+  });
+  const asOptions = (list: readonly BoardFilterChoice[]) =>
+    list.map((choice) => ({ key: choice.key, label: choice.label, selected: choice.selected, href: boardHref({ ...query, filters: choice.filters }) }));
   const curatorOptions = curatorsResult.status === "fulfilled" ? curatorsResult.value : [];
 
   // Страна сотрудника по умолчанию — не фильтр: «Сбросить» нужен, только когда страну выбрали в адресе.
-  const filtersActive = query.q !== null || parsed.countryParam.kind !== "absent" || query.curator !== null;
+  const filtersActive = query.q !== null || parsed.countryParam.kind !== "absent" || query.curator !== null || boardFiltersActive(query.filters);
   // Числа разделов — из того же чтения доски; при усечении или без чтения
   // числа нет. Раздел дела — вкладка его колонки на доске направления, выбранного фильтром «Страна».
   const direction = admissionsPipelineDirectionOfCountry(country);
   const tabCount = (tabKey: AdmissionsPipelineTab) =>
-    board && !board.truncated ? board.rows.filter((row) => stageTabFor(row.pipelineStage, direction) === tabKey).length : null;
+    board && !board.truncated ? rows.filter((row) => stageTabFor(row.pipelineStage, direction) === tabKey).length : null;
 
   // Чтение списка не удалось: прежний список кураторов организации; базу это
   // не обходит, а отказ говорит, кого выбрать.
@@ -157,6 +188,10 @@ export default async function AdmissionsPipelinePart({
   const filterMenus: readonly LinkFilterMenu[] = [
     { key: "country", label: "Страна", valueLabel: null, options: countryChoices },
     ...(curatorOptions.length > 0 || query.curator !== null ? [{ key: "curator", label: "Куратор", valueLabel: null, options: curatorChoices }] : []),
+    ...(choices.tags.length > 0 ? [{ key: "tag", label: "Тег", valueLabel: null, options: asOptions(choices.tags) }] : []),
+    ...(choices.intake.length > 0 ? [{ key: "intake", label: "Набор", valueLabel: null, options: asOptions(choices.intake) }] : []),
+    { key: "tasks", label: "Задачи", valueLabel: null, options: asOptions(choices.tasks) },
+    ...(choices.cabinet.length > 0 ? [{ key: "cabinet", label: "Кабинет", valueLabel: null, options: asOptions(choices.cabinet) }] : []),
   ];
 
   const search = (
@@ -173,11 +208,12 @@ export default async function AdmissionsPipelinePart({
           <input type="hidden" name="tab" value={query.tab} />
           {query.country !== null ? <input type="hidden" name="country" value={query.country} /> : null}
           {query.curator !== null ? <input type="hidden" name="curator" value={query.curator} /> : null}
+          {boardFilterParams(query.filters).map(([name, value]) => <input key={`${name}:${value}`} type="hidden" name={name} value={value} />)}
         </>
       }
     />
   );
-  const resetHref = boardHref({ tab: query.tab, q: null, country: null, curator: null });
+  const resetHref = boardHref({ tab: query.tab, q: null, country: null, curator: null, filters: NO_BOARD_FILTERS });
   const filters = <LiveFilterPanel menus={filterMenus} resetHref={filtersActive ? resetHref : null} />;
 
   // «Новый вид» (переключатель администратора): те же чтения и права, другая расстановка — вкладки разделов, колонки-карточки с
@@ -191,12 +227,21 @@ export default async function AdmissionsPipelinePart({
         count: tabCount(tabKey),
         href: boardHref({ ...query, tab: tabKey }),
       }))}
-      toolbar={<div className="flex flex-wrap items-center gap-2 @2xl:gap-3">{search}{filters}</div>}
-      rows={board?.rows ?? []}
+      toolbar={(
+        <div className="flex flex-wrap items-center gap-2 @2xl:gap-3">
+          {search}{filters}
+          {factsMissing ? (
+            <p role="status" className="basis-full t-meta text-fg-2" data-testid="v3-admissions-facts-missing">
+              Не удалось прочитать теги, задачи и кабинеты — фильтры по ним сейчас не применены.
+            </p>
+          ) : null}
+        </div>
+      )}
+      rows={rows}
       truncated={board?.truncated ?? false}
       boardUnavailable={boardResult.status === "rejected"}
       tab={query.tab}
-      query={{ q: query.q, country, curator: query.curator, countryParam: query.country }}
+      query={{ q: query.q, country, curator: query.curator, countryParam: query.country, filterParams: boardFilterParams(query.filters) }}
       requestedStage={singleValue(params.stage) ?? null}
     />
   );
@@ -208,6 +253,7 @@ function boardHref(query: BoardQuery): string {
   if (query.q !== null) params.set("q", query.q);
   if (query.country !== null) params.set("country", query.country);
   if (query.curator !== null) params.set("curator", query.curator);
+  for (const [name, value] of boardFilterParams(query.filters)) params.append(name, value);
   const search = params.toString();
   return search ? `/admissions-pipeline?${search}` : "/admissions-pipeline";
 }
@@ -218,6 +264,7 @@ function parseBoardQuery(params: SearchParams): Readonly<{ query: Omit<BoardQuer
       tab: parseTab(params.tab),
       q: parseSearchText(params.q),
       curator: parseCurator(params.curator),
+      filters: parseAdmissionsBoardFilterState(params) ?? notFound(),
     }),
     countryParam: parseCountry(params.country),
   });

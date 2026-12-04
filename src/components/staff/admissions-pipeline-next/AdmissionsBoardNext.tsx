@@ -59,9 +59,10 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
   const returnTo = admissionsBoardReturnHref({
     tab: tab === "admission" ? null : tab, q: searching ? q.trim() : null, country: query.countryParam ?? query.country, curator: query.curator,
     stage: stagePicked ? board.narrowStage : null,
-  });
+  }, query.filterParams ?? []);
   const active = board.cards.find((row) => row.studentCaseId === dragging) ?? null;
-  const empty = searching || query.country !== null || query.curator !== null ? "Ничего не найдено." : "Дел в работе нет.";
+  const empty = searching || query.country !== null || query.curator !== null || (query.filterParams?.length ?? 0) > 0
+    ? "Ничего не найдено." : "Дел в работе нет.";
   return (
     <div data-testid="v3-admissions-pipeline-board" className="flex min-w-0 flex-col">
       <AdmissionsNotices error={board.error} errorRef={board.errorRef} noticeRef={board.noticeRef} removal={board.removal} moveShown={board.moveShown}

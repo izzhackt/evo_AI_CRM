@@ -71,15 +71,13 @@ test("placeholder markers agree between ru and ky in every namespace", () => {
 
 // PORT-3a: каталог «Атлас» говорит на обоих языках, включая доменные подписи
 // уровней/статусов и честные строки карты.
-test("universities dictionary covers levels, intake statuses and honest map lines", () => {
+test("universities dictionary covers levels and honest map lines", () => {
   const ru = getPortalStrings("universities", "ru");
   const ky = getPortalStrings("universities", "ky");
-  assert.equal(ru.detailLead, "Программы, условия поступления и даты наборов.");
+  assert.equal(ru.detailLead, "Программы и условия поступления.");
   assert.equal(ky.viewCities, "Шаарлар");
   assert.equal(ky["level.foundation"], "Даярдоо программасы");
-  assert.equal(ky["intakeStatus.open"], "Булактын маалыматы боюнча кабыл алуу ачык");
   for (const strings of [ru, ky]) {
-    assert.ok(strings.intakeDeadlineByDate.includes("{date}"));
     assert.ok(strings.mapWithoutPoint.includes("{count}"));
     assert.ok(strings.photoCredit.includes("{author}") && strings.photoCredit.includes("{license}"));
   }

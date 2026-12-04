@@ -125,7 +125,7 @@ export default async function AiAgentPage({
     chat ? readAiAgentDrafts(actor, { key, status: null, limit: 50 }) : Promise.resolve(null),
   ]);
   const conversations = conversationsRead?.status === "available"
-    ? ownCommandRuns(conversationsRead.data.runs, actor.displayName, AI_AGENT_CONVERSATIONS_MAX)
+    ? ownCommandRuns(conversationsRead.data.runs, actor.membershipId, AI_AGENT_CONVERSATIONS_MAX)
     : [];
 
   // «Поручить» восстанавливает разговор: `?run=` или последний `command`-запуск этого сотрудника за 12 часов.
@@ -176,7 +176,7 @@ export default async function AiAgentPage({
     resume,
     conversations,
     canMakeTasks: taskAccess.staff || taskAccess.case,
-    viewerName: actor.displayName,
+    viewerMembershipId: actor.membershipId,
     whatsappDailyCapCents: aiAgentsWhatsappDailyCapCents(),
     whatsappCapState,
     chat: chatData,

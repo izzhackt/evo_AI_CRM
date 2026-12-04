@@ -335,6 +335,7 @@ export function toRunRow(value: unknown): AiAgentRunRow | null {
     costCents: numberOr(value.costCents, 0),
     sendAuthority: value.sendAuthority === true,
     startedByName: stringOrNull(value.startedByName),
+    startedByMembershipId: stringOrNull(value.startedByMembershipId),
     actionsCount: numberOr(value.actionsCount, 0),
     draftsCount: numberOr(value.draftsCount, 0),
   };

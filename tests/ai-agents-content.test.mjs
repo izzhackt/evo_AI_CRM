@@ -396,12 +396,12 @@ test("факты в инструменте, не в промпте: нет су�
   assert.ok(facts("sales").includes("Рассрочку и дополнительные скидки не обещай"));
 });
 
-test("темы фактов в инструкциях: существуют в посевах 381 и 392 и доступны агенту по умолчанию или по указанному audience", () => {
+test("темы фактов в инструкциях: существуют в посевах 381 и 398 и доступны агенту по умолчанию или по указанному audience", () => {
   const seedOf = (file) => {
     const sql = readFileSync(path.join(ROOT, "supabase", "migrations", file), "utf8");
     return JSON.parse(/\$seed\$(\[.*?\])\$seed\$/su.exec(sql)[1]);
   };
-  const seed = [...seedOf("381_platform_company_facts.sql"), ...seedOf("392_platform_company_facts_italy.sql")];
+  const seed = [...seedOf("381_platform_company_facts.sql"), ...seedOf("398_platform_company_facts_italy.sql")];
   // Умолчание инструмента: продажи видят клиентские факты, остальные роли клиентские и внутренние (both).
   const defaultAudience = (key) => (key === "sales" ? "client" : "both");
   for (const key of WITH_INSTRUCTIONS) {
@@ -415,7 +415,7 @@ test("темы фактов в инструкциях: существуют в �
     assert.ok(refs.length >= 1, `${key}: инструкция называет темы фактов`);
     for (const { ref, line } of refs) {
       const matched = seed.filter((row) => row.topic === ref || row.topic.startsWith(ref.endsWith(".") ? ref : `${ref}.`));
-      assert.ok(matched.length > 0, `${key}: темы «${ref}» нет в посевах 381 и 392`);
+      assert.ok(matched.length > 0, `${key}: темы «${ref}» нет в посевах 381 и 398`);
       const needsInternal = matched.some((row) => row.audience === "internal");
       const explicit = /audience:\s*"(?:both|internal)"/.test(line);
       if (needsInternal && defaultAudience(key) === "client") {

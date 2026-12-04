@@ -150,26 +150,26 @@
 - `arrival.cn.*`: перечень документов выезда, деньги (юани или доллары), вещи и связь, действия куратора перед вылетом, первые недели (банковский счёт, транспорт, страховка, контакты посольства).
 - Открытые вопросы из «Пробелов» curator-cn и curator-my, когда владелец их закроет.
 
-## Миграция 392: факты Италии для «Куратора Европа» (решение владельца 04.12.2026)
+## Миграция 398: факты Италии для «Куратора Европа» (решение владельца 04.12.2026)
 
 Источник — документы куратора по Италии, а не инструкции агентов: `source = 'owner'`, `source_ref` называет документ и раздел.
-Посев `platform_private.company_facts_seed_it(организация)`; уже заведённую на экране «Факты» тему не трогает. Годность: суммы до
-**2027-06-30**, сроки набора и порядок до **2027-10-31**, обещания без срока.
+Посев `platform_private.company_facts_seed_it(организация)`; уже заведённую на экране «Факты» тему не трогает. Срок годности не
+задаётся (с 396 факты без него): актуальность держат «Проверено» и правка на экране «Факты».
 
-| Документ, раздел | Тема (topic) | Кому | Годен до |
-|---|---|---|---|
-| Регламент продаж, 04 | `calendar.it.intake_2027.documents_deadline` | client | 2027-10-31 |
-| Регламент продаж, 04 | `calendar.it.intake_2027.sales_windows` | internal | 2027-10-31 |
-| Регламент продаж, 05 (этап 3) | `calendar.it.intake_2027.dsu` | client | 2027-10-31 |
-| Регламент продаж, 05 (этап 2) | `process.it.university_review` | client | 2027-10-31 |
-| SOP, 13–14 | `process.it.preenrollment` | internal | 2027-10-31 |
-| SOP, 14 | `process.it.ddv` | internal | 2027-10-31 |
-| SOP, 15 | `visa.it.slot` | internal | 2027-10-31 |
-| SOP, 15; регламент, 05 | `visa.it.review_time` | internal | 2027-10-31 |
-| SOP, 8 | `exam.it.cent_s` | internal | 2027-10-31 |
-| SOP, 7 | `docs.it.apostille` | internal | 2027-06-30 |
-| SOP, 7 | `docs.it.translation` | internal | 2027-06-30 |
-| SOP, 15 | `docs.it.insurance` | internal | 2027-06-30 |
-| SOP, 16 | `arrival.it.permesso` | internal | 2027-06-30 |
-| Регламент продаж, 01 и 05 | `promise.it.applications_by_evo` | client | без срока |
-| Регламент продаж, 03 | `promise.it.not_included` | client | без срока |
+| Документ, раздел | Тема (topic) | Кому |
+|---|---|---|
+| Регламент продаж, 04 | `calendar.it.intake_2027.documents_deadline` | client |
+| Регламент продаж, 04 | `calendar.it.intake_2027.sales_windows` | internal |
+| Регламент продаж, 05 (этап 3) | `calendar.it.intake_2027.dsu` | client |
+| Регламент продаж, 05 (этап 2) | `process.it.university_review` | client |
+| SOP, 13–14 | `process.it.preenrollment` | internal |
+| SOP, 14 | `process.it.ddv` | internal |
+| SOP, 15 | `visa.it.slot` | internal |
+| SOP, 15; регламент, 05 | `visa.it.review_time` | internal |
+| SOP, 8 | `exam.it.cent_s` | internal |
+| SOP, 7 | `docs.it.apostille` | internal |
+| SOP, 7 | `docs.it.translation` | internal |
+| SOP, 15 | `docs.it.insurance` | internal |
+| SOP, 16 | `arrival.it.permesso` | internal |
+| Регламент продаж, 01 и 05 | `promise.it.applications_by_evo` | client |
+| Регламент продаж, 03 | `promise.it.not_included` | client |

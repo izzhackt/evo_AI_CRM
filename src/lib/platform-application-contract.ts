@@ -377,6 +377,105 @@ export function parsePlatformApplicationDetailsReceipt(
   return Object.freeze({ studentCaseId, version: nextVersion });
 }
 
+/**
+ * Parses the optional «Набор» text of a staff form: trimmed, empty clears it,
+ * 1–120 characters without control characters. Anything else is malformed.
+ */
+export function parsePlatformApplicationIntakeLabelInput(
+  value: unknown,
+): string | null | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  if (trimmed.length > 120 || /[\u0000-\u001f\u007f-\u009f]/.test(trimmed)) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+export type PlatformApplicationIntakeReceiptExpectation = Readonly<{
+  organizationId: string;
+  universityApplicationId: string;
+  intakeLabel: string | null;
+  universityDeadlineOn: string | null;
+  requestId: string;
+  expectedVersion: string;
+}>;
+
+/**
+ * Verifies the intake-command echo and returns the database-owned case id
+ * and the new version.
+ */
+export function parsePlatformApplicationIntakeReceipt(
+  value: unknown,
+  expected: PlatformApplicationIntakeReceiptExpectation,
+): PlatformApplicationDetailsReceipt | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  const organizationId = platformApplicationUuid(expected.organizationId);
+  const universityApplicationId = platformApplicationUuid(
+    expected.universityApplicationId,
+  );
+  const requestId = platformApplicationUuid(expected.requestId);
+  const expectedVersion = positiveApplicationBigint(expected.expectedVersion);
+  if (
+    organizationId === null ||
+    universityApplicationId === null ||
+    requestId === null ||
+    expectedVersion === null ||
+    (expected.universityDeadlineOn !== null &&
+      !isPlatformApplicationCalendarDate(expected.universityDeadlineOn)) ||
+    (expected.intakeLabel !== null &&
+      parsePlatformApplicationIntakeLabelInput(expected.intakeLabel) !==
+        expected.intakeLabel)
+  ) {
+    return undefined;
+  }
+  const studentCaseId = platformApplicationUuid(record.student_case_id);
+  const nextVersion = positiveApplicationBigint(record.version);
+  const changedAt = record.changed_at;
+  if (
+    platformApplicationUuid(record.organization_id) !== organizationId ||
+    platformApplicationUuid(record.university_application_id) !==
+      universityApplicationId ||
+    studentCaseId === null ||
+    record.intake_label !== expected.intakeLabel ||
+    record.university_deadline_on !== expected.universityDeadlineOn ||
+    platformApplicationUuid(record.request_id) !== requestId ||
+    record.expected_version !== expectedVersion ||
+    nextVersion === null ||
+    BigInt(nextVersion) !== BigInt(expectedVersion) + BigInt(1) ||
+    typeof changedAt !== "string" ||
+    !PLATFORM_APPLICATION_TIMESTAMPTZ_PATTERN.test(changedAt) ||
+    !Number.isFinite(Date.parse(changedAt))
+  ) {
+    return undefined;
+  }
+  return Object.freeze({ studentCaseId, version: nextVersion });
+}
+
+/**
+ * Tolerant reader of `staff_case_application_intakes_v1`: unknown keys on a
+ * row are ignored, a malformed row rejects the whole payload (null).
+ */
+export function parseStaffApplicationIntakes(
+  value: unknown,
+): Readonly<Record<string, string | null>> | null {
+  if (!Array.isArray(value)) return null;
+  const result: Record<string, string | null> = {};
+  for (const row of value) {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return null;
+    const record = row as Record<string, unknown>;
+    const id = platformApplicationUuid(record.applicationId);
+    const label = record.intakeLabel;
+    if (id === null || (label !== null && typeof label !== "string")) return null;
+    result[id] = label;
+  }
+  return Object.freeze(result);
+}
+
 export type PlatformApplicationQueueRow = Readonly<{
   organizationId: string;
   universityApplicationId: string;

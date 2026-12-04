@@ -208,8 +208,8 @@ export function ProgramPicker({
     setQuery("");
     setExpanded(false);
   };
-  const labels: Readonly<Record<Facet, string>> = { level: strings.levelLabel, field: strings.programFieldLabel, month: strings.programMonthLabel, duration: strings.duration };
-  const anyLabels: Readonly<Record<Facet, string>> = { level: strings.programsAnyLevel, field: strings.programsAnyField, month: strings.programsAnyMonth, duration: strings.programsAnyDuration };
+  const labels: Readonly<Record<Facet, string>> = { level: strings.levelLabel, field: strings.programFieldLabel, duration: strings.duration };
+  const anyLabels: Readonly<Record<Facet, string>> = { level: strings.programsAnyLevel, field: strings.programsAnyField, duration: strings.programsAnyDuration };
   return (
     <View style={{ gap: 16 }}>
       {filter ? (

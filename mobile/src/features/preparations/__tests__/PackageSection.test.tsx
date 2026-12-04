@@ -48,7 +48,7 @@ const withPicked = (selected: Raw[], over: Raw = {}) => readinessWithSelections(
 const savedDraftChoice = () => selectionEcho(0, 4, { selection: { kind: "program_upload", documentVersionId: versionId(4), uploadContextId: uploadId(4) } });
 
 async function open(options: { ready: unknown; extra?: Record<string, unknown>; lang?: "ru" | "ky"; wrap?: (inner: RpcTransport) => RpcTransport }) {
-  const { transport, calls } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)], application_package_readiness_v1: options.ready, ...options.extra });
+  const { transport, calls } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)], application_package_readiness_v1: options.ready, ...options.extra });
   const view = await renderPortal(<PreparationScreen applicationId={APPLICATION_ID} io={makeIo().io} />, testApi(options.wrap ? options.wrap(transport) : transport), options.lang);
   return { ...view, calls, packageCalls: (name: string) => calls.filter((call) => call.name === name) };
 }
@@ -547,7 +547,8 @@ describe("последний комплект и стартовый список
     await fireEvent.press(screen.getByTestId("prep-package-open-toggle"));
     const view = await screen.findByTestId(`prep-package-detail-${summary.packageId as string}`);
     expect(screen.getByTestId("prep-package-open-toggle").props.accessibilityState).toMatchObject({ expanded: true });
-    expect(within(view).getByText("Информатика · Осень 2027")).toBeTruthy();
+    expect(within(view).getByText("Информатика")).toBeTruthy();
+    expect(within(view).queryByText(/Осень 2027/)).toBeNull();
     expect(t.packageCalls("application_package_detail_v1")[0]!.args).toMatchObject({ p_package_id: summary.packageId });
     await fireEvent.press(screen.getByTestId("prep-package-open-toggle"));
     expect(screen.queryByTestId(`prep-package-detail-${summary.packageId as string}`)).toBeNull();
@@ -617,7 +618,7 @@ describe("состояние выбора", () => {
   });
 
   it("смена участника или программы начинает выбор с чистого состояния", async () => {
-    const { transport } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)], application_package_readiness_v1: current() });
+    const { transport } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)], application_package_readiness_v1: current() });
     const client = testClient();
     const tree = (membershipId: string) => (
       <PortalShell api={testApi(transport, { membershipId })} client={client}>

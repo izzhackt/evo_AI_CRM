@@ -2,17 +2,6 @@ import type { ReactNode } from "react";
 
 import type { UniversityLevel } from "@/lib/platform-university-catalog";
 
-/** Набор программы для таблицы карточки: срок и начало уже посчитаны сервером в поясе набора. */
-export type IntakeRow = Readonly<{
-  key: string;
-  label: string;
-  deadline: Readonly<{ dateTime: string; text: string; zone: string | null; word: Readonly<{ text: string; tone: "today" | "upcoming" }> | null }> | null;
-  start: Readonly<{ dateTime: string; text: string; mono: boolean }> | null;
-  state: string | null;
-  verified: Readonly<{ dateTime: string; text: string }>;
-  sourceUrl: string;
-}>;
-
 export type ProgramView = Readonly<{
   id: string;
   title: string;
@@ -24,7 +13,6 @@ export type ProgramView = Readonly<{
   language: string | null;
   summary: string;
   sourceUrl: string;
-  intakes: readonly IntakeRow[];
 }>;
 
 export type UniversityDetailProps = Readonly<{

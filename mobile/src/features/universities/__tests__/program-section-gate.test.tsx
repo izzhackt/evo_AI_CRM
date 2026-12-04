@@ -1,5 +1,5 @@
-// Переход на страницу программы идёт, только если окно ИМЕННО этой программы ещё открыто (ревью #1571). Здесь наборы подменены заглушкой,
-// и тест сам вызывает обработчик «открыть страницу» запоздавшего набора: так видно, что его не заменяет проверка «какое-то окно открыто».
+// Переход на страницу программы идёт, только если окно ИМЕННО этой программы ещё открыто (ревью #1571). Здесь действие добавления подменено заглушкой,
+// и тест сам вызывает обработчик «открыть страницу» запоздавшего действия: так видно, что его не заменяет проверка «какое-то окно открыто».
 // Ещё: два выбора подряд дают один переход к первой заявке, а программа, пропавшая из карточки вуза, закрывает окно и «открытость».
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
@@ -18,10 +18,10 @@ jest.mock("expo-router", () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => false, setParams: jest.fn(), navigate: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() },
 }));
 jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhost:46421", supabasePublishableKey: "k", portalBaseUrl: "http://localhost:46430" }) }));
-const mockIntakes: Record<string, { onOpenApplication: (applicationId: string) => void }> = {};
-jest.mock("@/features/universities/IntakeSelect", () => ({
-  IntakeSelect: (props: { program: { id: string }; onOpenApplication: (applicationId: string) => void }) => {
-    mockIntakes[props.program.id] = props;
+const mockSelects: Record<string, { onOpenApplication: (applicationId: string) => void }> = {};
+jest.mock("@/features/universities/ProgramSelect", () => ({
+  ProgramSelect: (props: { program: { id: string }; onOpenApplication: (applicationId: string) => void }) => {
+    mockSelects[props.program.id] = props;
     return null;
   },
 }));
@@ -64,11 +64,11 @@ async function show() {
 }
 
 describe("ProgramSection: переход на страницу программы", () => {
-  it("запоздавший набор закрытой программы, пока открыта другая, перехода не делает; набор открытой - делает один раз", async () => {
+  it("запоздавшее действие закрытой программы, пока открыта другая, перехода не делает; действие открытой - делает один раз", async () => {
     await show();
     await fireEvent.press(screen.getByTestId("program-cs-b"));
     await screen.findByTestId("program-dialog-title");
-    const stale = mockIntakes["cs-b"]!.onOpenApplication;
+    const stale = mockSelects["cs-b"]!.onOpenApplication;
     await fireEvent.press(screen.getByTestId("program-dialog-close"));
     await fireEvent.press(screen.getByTestId("program-ai-m"));
     expect((await screen.findByTestId("program-dialog-title")).props.children).toBe("Master of Artificial Intelligence");
@@ -81,17 +81,17 @@ describe("ProgramSection: переход на страницу программ�
     expect(screen.getByTestId("program-dialog-title")).toBeTruthy(); // окно второй программы не тронуто
 
     await act(async () => {
-      mockIntakes["ai-m"]!.onOpenApplication(item.applicationId);
+      mockSelects["ai-m"]!.onOpenApplication(item.applicationId);
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1), { timeout: 10_000 });
     expect(router.push).toHaveBeenCalledWith(preparationHref(item.applicationId));
   });
 
-  it("окно закрыто совсем: запоздавший набор перехода не делает", async () => {
+  it("окно закрыто совсем: запоздавшее действие перехода не делает", async () => {
     await show();
     await fireEvent.press(screen.getByTestId("program-cs-b"));
     await screen.findByTestId("program-dialog-title");
-    const stale = mockIntakes["cs-b"]!.onOpenApplication;
+    const stale = mockSelects["cs-b"]!.onOpenApplication;
     await fireEvent.press(screen.getByTestId("program-dialog-close"));
     await act(async () => {
       stale(item.applicationId);
@@ -104,7 +104,7 @@ describe("ProgramSection: переход на страницу программ�
     await show();
     await fireEvent.press(screen.getByTestId("program-cs-b"));
     await screen.findByTestId("program-dialog-title");
-    const complete = mockIntakes["cs-b"]!.onOpenApplication;
+    const complete = mockSelects["cs-b"]!.onOpenApplication;
     const first = uuidN(21, "bbbbbbbb");
     const second = uuidN(22, "bbbbbbbb");
     await act(async () => {
@@ -121,7 +121,7 @@ describe("ProgramSection: переход на страницу программ�
     const { publish } = await show();
     await fireEvent.press(screen.getByTestId("program-cs-b"));
     await screen.findByTestId("program-dialog-title");
-    const stale = mockIntakes["cs-b"]!.onOpenApplication;
+    const stale = mockSelects["cs-b"]!.onOpenApplication;
 
     await publish([programs[1]!]);
     await waitFor(() => expect(screen.queryByTestId("program-dialog-title")).toBeNull());
@@ -141,7 +141,7 @@ describe("ProgramSection: переход на страницу программ�
     await show();
     await fireEvent.press(screen.getByTestId("program-cs-b"));
     await screen.findByTestId("program-dialog-title");
-    const openA = mockIntakes["cs-b"]!.onOpenApplication;
+    const openA = mockSelects["cs-b"]!.onOpenApplication;
     await act(async () => {
       openA(item.applicationId); // «Открыть»: окно A закрывается, переход ждёт его закрытия или таймера (900 мс)
     });

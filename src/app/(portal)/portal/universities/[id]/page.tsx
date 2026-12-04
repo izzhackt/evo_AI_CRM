@@ -15,14 +15,17 @@ import {
   type StudentUniversityDetail,
 } from "@/lib/portal/university-index";
 import { UniversityNotFoundError, readStudentUniversityDetail } from "@/lib/portal/university-index-source";
+import { readStudentCatalogPreparationsFor } from "@/lib/portal/catalog-preparations-source";
 import { requireStudentPortalActor } from "@/lib/student-portal-guards";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Страница вуза (PORT-3a, S3): один RPC `student_university_detail_v1`
- * вместо четырёх чтений: карточка, страна и город для пути по каталогу,
- * избранное, открытая консультация, подготовки и опубликованная стоимость.
+ * Страница вуза (PORT-3a, S3): RPC `student_university_detail_v1` (карточка,
+ * страна и город для пути по каталогу, избранное, открытая консультация,
+ * опубликованная стоимость) и параллельно список выбранных программ
+ * `student_catalog_preparations_v2` (выбор «вуз + программа», 392; поле
+ * `preparations` карточки знает только прежний выбор набора).
  * Вуз чужой, неизвестный или вне шести стран: 404, как раньше.
  */
 export default async function UniversityPage({
@@ -37,6 +40,8 @@ export default async function UniversityPage({
   ]);
   const id = universityUuid(route.id) ?? notFound();
   const strings = getPortalStrings("universities", locale);
+  // Сбой списка не прячет карточку: кнопка честно говорит, что список недоступен.
+  const chosen = readStudentCatalogPreparationsFor(actor).catch(() => null);
   let detail: StudentUniversityDetail;
   try {
     detail = await readStudentUniversityDetail(id);
@@ -54,9 +59,7 @@ export default async function UniversityPage({
     { label: localizedText(country.name, locale), href: countryHref(country.code) },
     ...(city ? [{ label: localizedText(city.name, locale), href: cityHref(country.code, city.key) }] : []),
   ];
-  // Подготовки читаются в том же вызове; дело кабинета другое или не
-  // читается: кнопка выбора честно не знает о прежнем выборе (как раньше).
-  const preparations = detail.preparations?.studentCaseId === actor.studentCaseId ? detail.preparations.items : null;
+  const preparations = await chosen;
   return (
     <main className="pt-page">
       <UniversityDetailView
@@ -65,12 +68,12 @@ export default async function UniversityPage({
         costs={detail.costs}
         strings={strings}
         locale={locale}
-        now={new Date()}
         favored={detail.favored}
         selection={{
           scope: { organizationId: actor.organizationId, membershipId: actor.membershipId, studentCaseId: actor.studentCaseId },
           canSelect: actor.caseState === "active" && Boolean(actor.portalActivatedAt),
-          bindings: preparations?.map(({ applicationId, institutionId, programId, intakeId }) => ({ applicationId, institutionId, programId, intakeId })) ?? null,
+          bindings: preparations?.filter((item) => item.institutionId === university.id)
+            .map(({ applicationId, institutionId, programId }) => ({ applicationId, institutionId, programId })) ?? null,
           strings: getPortalStrings("preparations", locale),
         }}
         // #1356: у клиента с сопровождением один вход к команде — чат; запрос консультации остаётся

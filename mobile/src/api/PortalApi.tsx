@@ -9,7 +9,7 @@ import type { AccessTier } from "@/session/access";
 
 export type PortalApi = Readonly<{
   transport: RpcTransport;
-  /** Идентификатор дела: аргумент `student_catalog_preparations_v1`. */
+  /** Идентификатор дела: аргумент `student_catalog_preparations_v2`. */
   studentCaseId: string;
   /** Имя для приветствия (из полномочий). */
   displayName: string;

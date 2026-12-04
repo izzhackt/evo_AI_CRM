@@ -27,8 +27,8 @@ export class RpcError extends Error {
   /** Именованный отказ 22023 из закрытого списка (например, срок теста вышел); текст сервера не хранится. */
   readonly named: RpcNamedFailure | null;
   /**
-   * Причина отказа выбора программы каталога (`student_select_catalog_intake_v1`): имя из закрытого списка веба
-   * (`catalogPreparationFailure`), например «набор закрыт» или «публикация устарела». `forbidden` и `unavailable` здесь не
+   * Причина отказа выбора программы каталога (`student_select_catalog_program_v1`): имя из закрытого списка веба
+   * (`catalogPreparationFailure`), например «публикация устарела» или «программа недоступна». `forbidden` и `unavailable` здесь не
    * хранятся: их несёт `kind`. Текст сервера не хранится.
    */
   readonly catalog: CatalogPreparationFailure | null;

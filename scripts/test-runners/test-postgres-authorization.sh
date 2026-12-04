@@ -6674,6 +6674,33 @@ SQL
       exit 1
     fi
   fi
+  # «Свои направления сотрудника» (migration 393, 04.12.2026). Matched by name, not number. Right after it a second apply
+  # refuses (a393_already_applied), then the suite, insisting on its marker. The suite proves: EXECUTE to authenticated only;
+  # a staff member reads exactly their own staff-card directions, sorted, [] without a card or directions; a student, another
+  # organization, no organization and anon get 42501; the read writes nothing.
+  if [[ "$(basename "$migration")" == *_platform_staff_own_directions.sql ]]; then
+    t393_again_log="$(mktemp -t evo-t393-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t393_again_log" 2>&1; then
+      echo "migration 393 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a393_already_applied" "$t393_again_log"; then
+      echo "a second apply of migration 393 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t393_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t393_again_log"
+    own_directions_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_staff_own_directions.sql </dev/null)"
+    printf '%s\n' "$own_directions_log"
+    if ! grep -q 'A393_STAFF_OWN_DIRECTIONS_SUITE_PASSED' <<<"$own_directions_log"; then
+      echo "platform_staff_own_directions.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Кто дал поручение — постоянным id» (migration 391, 04.12.2026). Matched by name, not number. Right after it a second
   # apply refuses (a391_run_json_anchor_drift), then the suite, insisting on its marker. The suite proves: the run row names
   # its starter by membership id (null for runs nobody started), every key of 317 keeps its value, exactly one key is new, and

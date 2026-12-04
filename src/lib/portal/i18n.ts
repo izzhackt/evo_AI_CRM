@@ -2611,7 +2611,7 @@ const applyKy: Readonly<Record<ApplyKey, string>> = {
   myApplication: "Менин өтүнмөм",
   pageTitle: "Тапшырууну баштаңыз",
   pageDescription: "Пландарыңыз жөнүндө айтып, EVO порталына жеке кирүү мүмкүнчүлүгүн алыңыз.",
-  loginLink: "Порталда катталгансызбы? Кирүү",
+  loginLink: "Порталга кирүү мүмкүнчүлүгүңүз барбы? Кирүү",
   registerLink: "Шилтеме аркылуу каттоо",
   languageAria: "Анкета тили",
   stepOf: "{total} кадамдын {step}-кадамы",

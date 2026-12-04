@@ -73,7 +73,7 @@ export const REGISTRATION_KY: Readonly<Record<RegistrationStringKey, string>> = 
   "apply.pasteContinue": "Улантуу",
   "apply.pasteInvalid": "Бул EVO'нун жеке шилтемесине окшобойт. Аны каттан же билдирүүдөн толугу менен көчүрүңүз.",
   "apply.noLink": "Шилтеме жокпу? EVO менеджерине жазыңыз: порталга кирүү мүмкүнчүлүгү жеке шилтеме менен гана түзүлөт.",
-  "apply.toSignIn": "Порталда катталгансызбы? Кирүү",
+  "apply.toSignIn": "Порталга кирүү мүмкүнчүлүгүңүз барбы? Кирүү",
   "apply.signInLink": "Шилтеме аркылуу каттоо",
   "apply.changeLink": "Башка шилтеме",
   "wizard.stepOf": "{step}-кадам / {total}",

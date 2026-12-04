@@ -1,6 +1,8 @@
 /**
- * Шаги «Воронки поступления» по направлениям (уровень 1, решение владельца 03.12.2026): по одному файлу на
- * направление в `src/content/pipelines/admissions/*.json` (как «Путь поступления» в `src/content/timelines/`).
+ * Шаги «Воронки поступления» по доскам (уровень 1, решение владельца 03.12.2026): по одному файлу на доску в
+ * `src/content/pipelines/admissions/*.json`. Доска — направление поступления; у «Европы» своя доска у каждой страны
+ * (Италия, Чехия, Польша — решение владельца 05.12.2026: «Италия отдельно, Чехия и Польша тоже отдельно, убираешь
+ * Europe»), а куратор и права по-прежнему по направлению EUROPE (как «Путь поступления» в `src/content/timelines/`).
  * Подпись, порядок и вкладку шага меняют в одном файле и выпускают релиз. Схема файлов: `SCHEMA.md` рядом с ними.
  *
  * Этот модуль — единственный шов: доска, «Студенты», шапка дела, «Добавить студента» и действие перемещения берут
@@ -16,7 +18,9 @@
  */
 import cn from "../content/pipelines/admissions/cn.json" with { type: "json" };
 import my from "../content/pipelines/admissions/my.json" with { type: "json" };
-import europe from "../content/pipelines/admissions/europe.json" with { type: "json" };
+import it from "../content/pipelines/admissions/it.json" with { type: "json" };
+import cz from "../content/pipelines/admissions/cz.json" with { type: "json" };
+import pl from "../content/pipelines/admissions/pl.json" with { type: "json" };
 import ae from "../content/pipelines/admissions/ae.json" with { type: "json" };
 import tr from "../content/pipelines/admissions/tr.json" with { type: "json" };
 import fallback from "../content/pipelines/admissions/default.json" with { type: "json" };
@@ -26,11 +30,25 @@ import {
   type AdmissionsPipelineTab,
 } from "./platform-admissions-pipeline-contract.ts";
 import { strictOneOf, strictRecord, type StrictContentCtx } from "./strict-content.ts";
-import { STAFF_DIRECTIONS, studyCountryDirection, studyCountryFromText, type StaffDirection } from "./study-countries.ts";
+import { STUDY_COUNTRY_CODES, studyCountryDirection, studyCountryFromText } from "./study-countries.ts";
 
-/** Пять направлений поступления — из `study-countries.json` (как `admissions_direction` в базе, миграция 137). */
-export const ADMISSIONS_PIPELINE_DIRECTIONS: readonly StaffDirection[] = STAFF_DIRECTIONS;
-export type AdmissionsPipelineDirection = StaffDirection;
+/** Направление сотрудников, чьи страны идут каждая своей доской. */
+const PER_COUNTRY_DIRECTION = "EUROPE";
+
+/** Доска страны из `study-countries.json`: направление страны, а у «Европы» — сама страна. */
+function boardOfCountry(code: string): string | null {
+  const direction = studyCountryDirection(code);
+  return direction === PER_COUNTRY_DIRECTION ? code : direction;
+}
+
+/**
+ * Доски «Воронки поступления» по порядку стран: CN, MY, AE, TR, IT, CZ, PL. Имя исторически — «направления»: значение
+ * передают экраны как `direction` (`admissionsPipelineDirectionOfCountry`).
+ */
+export const ADMISSIONS_PIPELINE_DIRECTIONS: readonly string[] = Object.freeze([
+  ...new Set(STUDY_COUNTRY_CODES.map(boardOfCountry).filter((board): board is string => board !== null)),
+]);
+export type AdmissionsPipelineDirection = string;
 
 /** Вкладки доски по порядку: сперва «Поступление», потом «Виза и выезд». */
 export const ADMISSIONS_PIPELINE_TABS = ["admission", "visa"] as const satisfies readonly AdmissionsPipelineTab[];
@@ -49,7 +67,7 @@ export type AdmissionsPipelineConfig = Readonly<{
   steps: readonly AdmissionsPipelineStep[];
 }>;
 
-/** Ключи файлов: пять направлений строчными и общий файл. */
+/** Ключи файлов: доски строчными и общий файл. */
 export const ADMISSIONS_PIPELINE_FILE_KEYS = Object.freeze([
   ...ADMISSIONS_PIPELINE_DIRECTIONS.map((direction) => direction.toLowerCase()),
   "default",
@@ -123,9 +141,9 @@ export function parseAdmissionsPipelineFile(value: unknown, key: string): Admiss
 const DEFAULT_CONFIG = parseAdmissionsPipelineFile(fallback, "default");
 // Набор файлов — ровно направления из `study-countries.json` и общий файл: новое направление без файла (или файл
 // без направления) ломает сборку.
-const FILES: Readonly<Record<string, unknown>> = Object.freeze({ cn, my, europe, ae, tr });
+const FILES: Readonly<Record<string, unknown>> = Object.freeze({ cn, my, ae, tr, it, cz, pl });
 if (Object.keys(FILES).sort().join(",") !== ADMISSIONS_PIPELINE_DIRECTIONS.map((code) => code.toLowerCase()).sort().join(",")) {
-  throw new Error("admissions pipeline: the files differ from the directions of study-countries.json");
+  throw new Error("admissions pipeline: the files differ from the boards of study-countries.json");
 }
 const CONFIGS = Object.freeze(Object.fromEntries(ADMISSIONS_PIPELINE_DIRECTIONS.map((direction) =>
   [direction, parseAdmissionsPipelineFile(FILES[direction.toLowerCase()], direction.toLowerCase())]))) as Readonly<Record<AdmissionsPipelineDirection, AdmissionsPipelineConfig>>;
@@ -207,13 +225,14 @@ export function stageTabFor(stage: AdmissionsPipelineStage, direction?: string |
 }
 
 /**
- * Направление дела по стране дела (`target_country`, свободный текст: `CN`, «Китай», «China»): CN, MY, AE, TR —
- * свои файлы, Италия и Чехия — «Европа» (поле `direction` в `study-countries.json`). Страна вне шести или пустая —
- * null (общий файл). То же правило, что у
- * фильтра «Страна» доски (`study_country_from_text`, миграции 284 и 375).
+ * Доска дела по стране дела (`target_country`, свободный текст: `CN`, «Китай», «China»): CN, MY, AE, TR — доска
+ * направления (поле `direction` в `study-countries.json`), Италия, Чехия и Польша — каждая своя (05.12.2026). Страна
+ * вне списка или пустая — null (общий файл). То же правило, что у фильтра «Страна» доски (`study_country_from_text`,
+ * миграции 284 и 375).
  */
 export function admissionsPipelineDirectionOfCountry(country: string | null | undefined): AdmissionsPipelineDirection | null {
-  return studyCountryDirection(studyCountryFromText(country));
+  const code = studyCountryFromText(country);
+  return code === null ? null : boardOfCountry(code);
 }
 
 /**

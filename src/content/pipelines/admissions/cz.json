@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "direction": "CZ",
+  "entryStage": "ready_to_submit",
+  "steps": [
+    {
+      "key": "ready_to_submit",
+      "label": "Подача",
+      "tab": "admission"
+    },
+    {
+      "key": "confirmed",
+      "label": "Жильё",
+      "tab": "visa"
+    },
+    {
+      "key": "visa",
+      "label": "Виза",
+      "tab": "visa"
+    },
+    {
+      "key": "insurance",
+      "label": "Мед. страховка",
+      "tab": "visa"
+    },
+    {
+      "key": "predeparture",
+      "label": "Подготовка к вылету",
+      "tab": "visa"
+    }
+  ]
+}

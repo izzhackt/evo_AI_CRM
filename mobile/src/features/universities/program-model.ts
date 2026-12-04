@@ -2,7 +2,7 @@
 // `program-facets.ts` (направление, длительность и правило «неизвестное не прячет программу»). Здесь только то, что
 // веб собирает на сервере в Detail.tsx: строки подбора, варианты полей с числом программ, подписи.
 import { PROGRAM_DURATIONS, PROGRAM_FIELDS, programFacets, programMatches, visiblePrograms, type ProgramFacets, type ProgramPick } from "@web/lib/portal/program-facets";
-import { matchesSearch } from "@web/lib/portal/university-search";
+import { searchByText } from "@web/lib/portal/university-search";
 import type { UniversityContent, UniversityLevel, UniversityProgram } from "@web/lib/platform-university-catalog";
 import { formatPortalString } from "@web/lib/portal/i18n";
 import { countForm } from "@web/lib/portal/university-index";
@@ -67,7 +67,7 @@ export type PickerView = Readonly<{
 
 /** Результат подбора (веб: ProgramList.tsx). Запрос - уже обрезанный от пробелов. */
 export function pickPrograms(rows: readonly ProgramRow[], query: string, picked: ProgramPick, expanded: boolean, filter: boolean): PickerView {
-  const found = query ? rows.filter((row) => matchesSearch(row.search, query)) : rows;
+  const found = query ? searchByText(rows, query, (row) => row.search) : rows;
   const shown = found.filter((row) => programMatches(asItem(row), picked));
   const active = Boolean(query || picked.level || picked.field || picked.duration);
   const visible = filter ? visiblePrograms(shown, active, expanded) : shown;

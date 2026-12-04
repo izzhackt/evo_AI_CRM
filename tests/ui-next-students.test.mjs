@@ -272,13 +272,13 @@ test("прежний адрес EVO Docs (`?section=docs`, с видом и по
 
 /** Страница доски с подменёнными границами сервера и клиентскими частями: нужны только её решения (переадресация, 404, части шапки). */
 const boardPage = (params, who = ADMIN, directions = [], data = {}) => {
-  const seen = { board: 0, curators: 0, directions: 0, country: undefined, facts: 0 };
+  const seen = { board: 0, curators: 0, directions: 0, country: undefined, query: undefined, facts: 0 };
   const part = (name) => ({ [name]: (props) => createElement("div", { "data-part": name, ...Object.fromEntries(Object.keys(props).filter((key) => typeof props[key] === "string").map((key) => [`data-${key}`, props[key]])) }) });
   const stubs = {
     ...browserStubs,
     "src/lib/platform-guards.ts": { requireV3PageActor: async () => who },
     "src/lib/platform-admissions-pipeline.ts": { readAdmissionsPipelineBoard: async (_actor, input) => {
-      seen.board += 1; seen.country = input.country; return { rows: data.rows ?? [], truncated: false };
+      seen.board += 1; seen.country = input.country; seen.query = input.query; return { rows: data.rows ?? [], truncated: false };
     } },
     "src/lib/v3/case-tags-source.ts": {
       readCaseTagOptions: async () => data.tagOptions ?? [],
@@ -289,7 +289,7 @@ const boardPage = (params, who = ADMIN, directions = [], data = {}) => {
     "src/lib/v3/admissions-direct-student-source.ts": { readAdmissionsDirectCuratorOptions: async () => ({ options: [], withoutCurator: true }) },
     "src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextLazy.tsx": part("AdmissionsPipelineNextLazy"),
     "src/components/staff/admissions/AddStudentDrawer.tsx": part("AddStudentDrawer"),
-    "src/components/staff/board/Board.tsx": { ...part("BoardSearch"), ...part("BoardReset") },
+    "src/components/staff/board/BoardInstantSearch.tsx": { ...part("BoardInstantSearch"), ...part("LiveFilterPanel") },
     "src/components/staff/board/BoardToolbar.tsx": { ...part("BoardFilters"), ...part("NavigateSelect") },
   };
   const element = () => loader(stubs)("src/app/(staff)/admissions-pipeline/page.tsx").default({ searchParams: Promise.resolve(params) });
@@ -328,8 +328,6 @@ function boardToolbarPart(board, match) {
 }
 const boardFilterPanel = (board) => boardToolbarPart(board, (node) => Array.isArray(node.props?.menus));
 const boardCountryMenu = (board) => boardFilterPanel(board).props.menus.find((menu) => menu.key === "country");
-/** «Сбросить» строки поиска (часть `BoardReset`): адрес или null, если её нет. */
-const boardSearchReset = (board) => boardToolbarPart(board, (node) => node.type?.name === "BoardReset")?.props.href ?? null;
 
 test("«Воронка поступления» открывается страной куратора (направление в карточке), явная страна в адресе главнее (04.12.2026)", async () => {
   // Куратор Малайзии без `country=`: доска читается по Малайзии, ссылки несут MY, «Все страны» — явное `country=all`.
@@ -344,7 +342,7 @@ test("«Воронка поступления» открывается стра�
   assert.equal(myMenu.options.find((option) => option.key === "CN").href, "/admissions-pipeline?country=CN");
   // Поиск отправляет страну явно: найденное остаётся в выбранной стране, а не «прыгает» обратно к умолчанию.
   const hiddenCountry = (board) => {
-    const search = boardToolbarPart(board, (node) => node.type?.name === "BoardSearch");
+    const search = boardToolbarPart(board, (node) => node.type?.name === "BoardInstantSearch");
     const inputs = [search.props.hidden.props.children].flat(2).filter(Boolean);
     return inputs.find((input) => input.props.name === "country")?.props.value ?? null;
   };
@@ -379,10 +377,11 @@ test("«Воронка поступления» открывается стра�
   assert.equal(boardFilterPanel(myBoard).props.resetHref, null, "страна по умолчанию «Сбросить» не включает");
   assert.equal(boardFilterPanel(await boardPage({ country: "CN" }, STAFF, ["MY"]).element()).props.resetHref, "/admissions-pipeline");
   assert.equal(boardFilterPanel(allBoard).props.resetHref, "/admissions-pipeline?tab=visa", "сброс оставляет раздел");
-  assert.equal(boardSearchReset(await boardPage({ q: "Ким" }, STAFF, ["MY"]).element()), "/admissions-pipeline",
-    "поиск без выбранных фильтров сбрасывается строкой и у куратора со страной");
-  assert.equal(boardSearchReset(await boardPage({ q: "Ким", country: "CN" }, STAFF, ["MY"]).element()), null, "при выбранной стране сброс — в панели");
-  assert.equal(boardSearchReset(await boardPage({ q: "Ким" }, ADMIN, []).element()), "/admissions-pipeline");
+  // Поиск (04.12.2026) отбирает карточки на клиенте: доска читается без запроса, а «Сбросить» в панели снимает и его.
+  const searched = boardPage({ q: "Ким" }, STAFF, ["MY"]);
+  assert.equal(boardFilterPanel(await searched.element()).props.resetHref, "/admissions-pipeline");
+  assert.deepEqual([searched.seen.board, searched.seen.country, searched.seen.query], [1, "MY", null]);
+  assert.equal(boardFilterPanel(await boardPage({ q: "Ким" }, ADMIN, []).element()).props.resetHref, "/admissions-pipeline");
 });
 
 /* ---------------------------------------------------------------- «Университеты»: список, карточка, управление, рамка вложенных страниц */

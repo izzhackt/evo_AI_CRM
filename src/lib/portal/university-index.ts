@@ -32,7 +32,7 @@ import {
 } from "../catalog-text.ts";
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
 import { parseCatalogPreparations, type CatalogPreparation } from "./catalog-preparations.ts";
-import { matchesSearch } from "./university-search.ts";
+import { searchByText } from "./university-search.ts";
 import { parseConsultationReceipt, type ConsultationReceipt } from "./consultation.ts";
 
 export type LocalizedText = Readonly<{ ru: string; ky: string }>;
@@ -742,7 +742,7 @@ export function cityUniversities(index: StudentUniversityIndex, cityKey: string)
   return index.universities.filter((entry) => entry.cityKey === cityKey);
 }
 
-export { matchesSearch, normalizeUniversitySearch, searchUniversities } from "./university-search.ts";
+export { matchesSearch, normalizeUniversitySearch, searchByText, searchUniversities } from "./university-search.ts";
 
 /**
  * Текст для поиска по вузу сверх названия: город (по-русски, по-кыргызски и
@@ -771,12 +771,12 @@ export function searchIndexUniversities(
   country: string | null = null,
 ): readonly IndexUniversity[] {
   const scope = country === null ? index.universities : index.universities.filter((item) => item.country === country);
-  return scope.filter((item) => matchesSearch(`${item.name} ${universitySearchText(index, item)}`, query));
+  return searchByText(scope, query, (item) => `${item.name} ${universitySearchText(index, item)}`);
 }
 
 /** Города страны по названию (порядок входа сохраняется). */
 export function searchCities<T extends Pick<IndexCity, "key" | "name">>(cities: readonly T[], query: string): readonly T[] {
-  return cities.filter((entry) => matchesSearch(citySearchText(entry), query));
+  return searchByText(cities, query, citySearchText);
 }
 
 /** Склонение счётчика по правилам русского; у кыргызского форма одна. */

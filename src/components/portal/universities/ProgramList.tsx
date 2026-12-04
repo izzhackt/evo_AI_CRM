@@ -9,7 +9,7 @@ import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
 import {
   PROGRAMS_FIRST, programMatches, visiblePrograms, type ProgramDuration, type ProgramField, type ProgramPick,
 } from "@/lib/portal/program-facets";
-import { matchesSearch } from "@/lib/portal/university-search";
+import { searchByText } from "@/lib/portal/university-search";
 
 /** У вуза с таким числом программ и меньше подбора нет: карточек и так немного. */
 const FILTER_FROM = 4;
@@ -55,7 +55,7 @@ export function ProgramList({ items, options, totalLabel, strings }: Readonly<{
   const grid = useRef<HTMLDivElement>(null);
   const focusNew = useRef(false);
   const trimmed = useDeferredValue(query).trim();
-  const found = useMemo(() => (trimmed ? items.filter((item) => matchesSearch(item.search, trimmed)) : items), [items, trimmed]);
+  const found = useMemo(() => (trimmed ? searchByText(items, trimmed, (item) => item.search) : items), [items, trimmed]);
   const shown = found.filter((item) => programMatches(item, picked));
   const active = Boolean(trimmed || picked.level || picked.field || picked.duration);
   const count = (facet: Facet, value: string) => found.filter((item) => programMatches(item, { ...picked, [facet]: value })).length;

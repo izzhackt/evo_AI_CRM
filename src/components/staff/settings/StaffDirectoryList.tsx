@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import type { StaffDepartment, StaffWorkspaceMember } from "@/lib/v3/staff-workspace-contract";
 import type { StaffRoleMember } from "@/lib/v3/staff-roles-contract";
 import { staffDirectoryAccessSummary } from "@/lib/v3/wording";
+import { filterBySearch } from "@/lib/search-match";
 
 /** Поле строки инструментов — как у «Университетов»: 44 px, значение говорит, что выбрано. */
 const CONTROL = "h-11 w-full min-w-0 rounded-ctl border border-control-edge bg-surface t-body-compact text-fg hover:bg-surface-2";
@@ -32,14 +33,12 @@ export function StaffDirectoryList({ members, accessMembers, departments, select
   const [status, setStatus] = useState("");
   const departmentNames = new Map(departments.map((department) => [department.id, department.name]));
   const accessByMember = new Map(accessMembers.map((member) => [member.membershipId, member]));
-  const needle = search.trim().toLocaleLowerCase("ru");
-  const visible = members.filter((member) => {
+  // Имя, должность, отдел — общим поиском (`src/lib/search-match.ts`): ё = е, латиница ↔ кириллица, опечатка.
+  const visible = filterBySearch(members.filter((member) => {
     const matchesDepartment = !departmentId || (departmentId === "unassigned"
       ? member.metadata.departmentId === null : member.metadata.departmentId === departmentId);
-    const searchable = [member.displayName, member.metadata.jobTitle, departmentNames.get(member.metadata.departmentId ?? "")]
-      .filter(Boolean).join(" ").toLocaleLowerCase("ru");
-    return matchesDepartment && (!status || member.status === status) && (!needle || searchable.includes(needle));
-  });
+    return matchesDepartment && (!status || member.status === status);
+  }), search, (member) => [member.displayName, member.metadata.jobTitle, departmentNames.get(member.metadata.departmentId ?? "")]);
 
   return <div className="space-y-3">
     <div role="search" aria-label="Поиск сотрудников"

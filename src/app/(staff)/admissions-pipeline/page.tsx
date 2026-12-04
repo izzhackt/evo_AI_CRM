@@ -2,8 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { AdmissionsPipelineNextLazy } from "@/components/staff/admissions-pipeline-next/AdmissionsPipelineNextLazy";
 import { AddStudentDrawer } from "@/components/staff/admissions/AddStudentDrawer";
-import { BoardReset, BoardSearch } from "@/components/staff/board/Board";
-import { FilterPanel } from "@/components/staff/list-next/LinkFilters";
+import { BoardInstantSearch, LiveFilterPanel } from "@/components/staff/board/BoardInstantSearch";
 import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
@@ -102,12 +101,16 @@ export default async function AdmissionsPipelinePart({
   const canAddStudent = !isStaffPreview(actor) && staffHasPermission(actor, "case.create.direct");
   const assignsCurators = !isStaffPreview(actor) && staffHasPermission(actor, "case.curator.assign");
 
+  // Поиск (04.12.2026) отбирает карточки на клиенте при наборе (`src/lib/search-match.ts`), поэтому доска читается без
+  // запроса. Только если дел больше предела чтения (400), запрос из адреса отбирает и сервер, чтобы нужное дело не потерялось.
+  const readBoard = async () => {
+    const all = await readAdmissionsPipelineBoard(actor, { country, curatorMembershipId: query.curator, query: null });
+    return all.truncated && query.q !== null
+      ? readAdmissionsPipelineBoard(actor, { country, curatorMembershipId: query.curator, query: query.q })
+      : all;
+  };
   const [boardResult, curatorsResult, addCuratorsResult, tagOptionsResult] = await Promise.allSettled([
-    readAdmissionsPipelineBoard(actor, {
-      country,
-      curatorMembershipId: query.curator,
-      query: query.q,
-    }),
+    readBoard(),
     // Same gate as /profile: who assigns curators (the Admin and
     // `case.curator.assign`, migration 248) reads their names; a curator
     // never issues a call that always fails.
@@ -192,12 +195,14 @@ export default async function AdmissionsPipelinePart({
   ];
 
   const search = (
-    <BoardSearch
+    <BoardInstantSearch
       key={boardHref(query)}
       action="/admissions-pipeline"
+      serverSubmit={board?.truncated ?? false}
       defaultValue={query.q ?? ""}
       maxLength={MAX_QUERY_LENGTH}
-      placeholder="Имя студента"
+      label="Поиск по воронке"
+      placeholder="Студент, куратор, страна, вуз"
       hidden={
         <>
           <input type="hidden" name="tab" value={query.tab} />
@@ -209,10 +214,7 @@ export default async function AdmissionsPipelinePart({
     />
   );
   const resetHref = boardHref({ tab: query.tab, q: null, country: null, curator: null, filters: NO_BOARD_FILTERS });
-  const filters = <FilterPanel menus={filterMenus} resetHref={filtersActive ? resetHref : null} />;
-  // Поиск без фильтров «Сбросить» в панели не показывает (там его нет): строка оставляет свою ссылку только для поиска.
-  const reset = query.q !== null && parsed.countryParam.kind === "absent" && query.curator === null && !boardFiltersActive(query.filters)
-    ? <BoardReset href={resetHref} /> : null;
+  const filters = <LiveFilterPanel menus={filterMenus} resetHref={filtersActive ? resetHref : null} />;
 
   // «Новый вид» (переключатель администратора): те же чтения и права, другая расстановка — вкладки разделов, колонки-карточки с
   // перетаскиванием (`@dnd-kit/core`) и те же части строки инструментов.
@@ -227,7 +229,7 @@ export default async function AdmissionsPipelinePart({
       }))}
       toolbar={(
         <div className="flex flex-wrap items-center gap-2 @2xl:gap-3">
-          {search}{filters}{reset}
+          {search}{filters}
           {factsMissing ? (
             <p role="status" className="basis-full t-meta text-fg-2" data-testid="v3-admissions-facts-missing">
               Не удалось прочитать теги, задачи и кабинеты — фильтры по ним сейчас не применены.

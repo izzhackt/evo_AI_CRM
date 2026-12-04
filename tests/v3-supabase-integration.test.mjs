@@ -35,6 +35,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-agreement-source.ts",
     "case-chat-source.ts",
     "case-operations-source.ts",
+    "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2: город и стоимость в CRM (283, S3.5, 16.10.2026)
     "chat-focus.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
@@ -157,6 +158,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-agreement-source.ts",
     "case-chat-source.ts",
     "case-operations-source.ts",
+    "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2 (283, S3.5, 16.10.2026)
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026): RPC сотрудника от его имени

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
+import type { CaseTag, CaseTagOption } from "@/lib/case-tags-contract";
 import type { CaseClosure } from "@/lib/platform-closure-contract";
 import type { StudentCaseCabinet } from "@/lib/student-account-contract";
 import { cabinetWords } from "@/lib/v3/cabinet-wording";
@@ -67,6 +68,10 @@ export type CaseWorkPartsInput = Readonly<{
   }>) | null;
   /** Закрытие дела (246) для шапки и «⋯»; null — не прочитано. */
   closure?: CaseClosure | null;
+  /** «Теги» (397): теги дела и список организации; null — не прочитано. Право менять — `case.update.append` вне просмотра роли. */
+  tags?: Readonly<{
+    tags: readonly CaseTag[]; options: readonly CaseTagOption[]; requestIds: Readonly<{ add: string; remove: string }>;
+  }> | null;
   hrefFor: (tab: string) => string;
   /** `?panel=curator`: открыта панель «Сменить куратора» — прочитанное замещение по делу; null — панель закрыта. */
   curatorChange?: Readonly<{ coverage: StudentsCoverage; requestId: string }> | null;
@@ -283,6 +288,11 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     },
     handedOffBy: draft.handedOffBy ?? null,
     cabinet,
+    tags: input.tags ? {
+      studentCaseId: caseId, tags: input.tags.tags, options: input.tags.options,
+      canEdit: !preview && staffHasPermission(actor, "case.update.append") && admissions.caseState === "active",
+      requestIds: input.tags.requestIds,
+    } : null,
     sales: salesVisible && sales ? { manager: sales.lead.currentOwnerDisplayName, nextAction: sales.lead.nextActionText } : null,
     handoffEditable: !preview && !assignOnly && input.stepAccess.kind === "edit",
     hrefs: {

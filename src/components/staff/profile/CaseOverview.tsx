@@ -32,6 +32,7 @@ import {
   type CaseWorkRead,
 } from "./case-work-view";
 import { COVERAGE_VIEW_HREF, coverageHref } from "./students-coverage-view";
+import type { CaseTagsInput } from "./CaseTags";
 
 /** Ссылка факта своей строкой под значением (блочная, 44 px): не прилипает к тексту значения. */
 const FACT_LINK = "flex min-h-11 w-fit items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg";
@@ -76,6 +77,8 @@ export type CaseOverviewInput = Readonly<{
    * (`CaseCabinetAccount` или решение по регистрации); null — состояние не читается этим сотрудником, карточки нет.
    */
   cabinet: Readonly<{ view: CabinetCardView; action: ReactNode }> | null;
+  /** «Теги» (397) в «Сведениях»: теги дела, список организации и право менять; null — не прочитано (строки нет). */
+  tags?: (CaseTagsInput & Readonly<{ requestIds: Readonly<{ add: string; remove: string }> }>) | null;
   /** Продажа в «Сведениях»; null — у сотрудника нет чтения продаж. */
   sales: Readonly<{ manager: string | null; nextAction: string | null }> | null;
   /** Кнопка «Собрать передачу» (миграция 383): те же держатели, что у записи шага дела; в просмотре роли и у закрытого дела её нет. */

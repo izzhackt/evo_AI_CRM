@@ -836,6 +836,48 @@
 .v3-world[data-surface="staff"] :is([data-channel="unknown"], [data-channel="without_lead"]) { --channel: var(--channel-unknown); }
 .v3-world[data-surface="staff"] [data-channel="cabinet"] { --channel: var(--channel-cabinet); }
 
+/*
+ * «Воронка поступления» — цвет каждого этапа (решение владельца 04.12.2026: «всё серое, неудобно»; как в amoCRM — у
+ * колонки своя цветная линия). Исключение из «не раскрашивать данные» — только для этой доски: полоса сверху колонки и
+ * точка этапа на карточке; слово этапа остаётся заголовком колонки. Ключ — постоянный код этапа (`AdmissionsPipelineStage`),
+ * тест расхождения (`tests/admissions-stage-colours.test.mjs`) сверяет коды с ADMISSIONS_PIPELINE_STAGES и контраст.
+ * Порядок колонок — ход дела: синие и бирюзовые — подбор и документы, охра — «ждём решения», зелёный — подтверждено,
+ * фиолетовый — виза (как фаза «Виза»), слива — перед отъездом, олива — прибыл. Красного нет: он бренд и проблема.
+ * Каждый ≥ 3:1 к белому листу колонки (полоса — нетекстовый элемент); соседние колонки при обычном зрении ΔE ≥ 17,
+ * при дейтеранопии/протанопии ≥ 14, кроме пары «Готовы к подаче» — «Ждём решения» при дейтеранопии (9, у них разная светлота).
+ */
+.v3-world[data-surface="staff"] {
+  --stage-new: #3c56ac;
+  --stage-shortlist: #3496c2;
+  --stage-documents: #006c6c;
+  --stage-ready_to_submit: #42a162;
+  --stage-awaiting_decision: #a2650a;
+  --stage-confirmed: #2e7c35;
+  --stage-visa: #6b4cae;
+  --stage-predeparture: #c76a99;
+  --stage-arrived: #656019;
+}
+.v3-world[data-surface="staff"] [data-stage-tone="new"] { --stage-tone: var(--stage-new); }
+.v3-world[data-surface="staff"] [data-stage-tone="shortlist"] { --stage-tone: var(--stage-shortlist); }
+.v3-world[data-surface="staff"] [data-stage-tone="documents"] { --stage-tone: var(--stage-documents); }
+.v3-world[data-surface="staff"] [data-stage-tone="ready_to_submit"] { --stage-tone: var(--stage-ready_to_submit); }
+.v3-world[data-surface="staff"] [data-stage-tone="awaiting_decision"] { --stage-tone: var(--stage-awaiting_decision); }
+.v3-world[data-surface="staff"] [data-stage-tone="confirmed"] { --stage-tone: var(--stage-confirmed); }
+.v3-world[data-surface="staff"] [data-stage-tone="visa"] { --stage-tone: var(--stage-visa); }
+.v3-world[data-surface="staff"] [data-stage-tone="predeparture"] { --stage-tone: var(--stage-predeparture); }
+.v3-world[data-surface="staff"] [data-stage-tone="arrived"] { --stage-tone: var(--stage-arrived); }
+/* Полоса — внутри рамки колонки и по её скруглению; это не тень-возвышение, колонка остаётся плоской. */
+.v3-world[data-surface="staff"] .v3-stage-band {
+  box-shadow: inset 0 4px 0 var(--stage-tone);
+}
+.v3-world[data-surface="staff"] .v3-stage-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--stage-tone);
+}
+
 .v3-world[data-surface="staff"] .v3-channel {
   display: inline-flex;
   max-width: 100%;

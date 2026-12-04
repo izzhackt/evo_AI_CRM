@@ -39,8 +39,10 @@ export type ApplicationPackageSummary = Readonly<{
   itemCount: number; isCurrentRequirements: boolean; latestReview: ApplicationPackageReview | null;
 }>;
 export type ApplicationPackageProgram = Readonly<{
-  institutionId: string; publicationId: string; programId: string; intakeId: string;
-  universityTitle: string; programTitle: string; intakeLabel: string;
+  institutionId: string; publicationId: string; programId: string;
+  universityTitle: string; programTitle: string;
+  /** Только у старого выбора набора; выбор программы (392) этих ключей не несёт. */
+  intakeId?: string; intakeLabel?: string;
 }>;
 export type ApplicationPackageItem = Readonly<{
   packageItemId: string; requirementItemId: string; definition: ApplicationDocumentDefinition;
@@ -245,11 +247,18 @@ export function parseApplicationPackageRecovery(value: unknown, operation: Appli
   return receipt ? { ...identity, status: "committed", receipt } : null;
 }
 
+/** Терпимое чтение снимка: нужные ключи обязательны, лишние пропускаются; набор — оба ключа или ни одного. */
 function program(value: unknown): ApplicationPackageProgram | null {
   const row = record(value);
-  return row && exact(row, ["institutionId", "publicationId", "programId", "intakeId", "universityTitle", "programTitle", "intakeLabel"])
-    && [row.institutionId, row.publicationId, row.intakeId].every(uuid) && typeof row.programId === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/u.test(row.programId)
-    && [row.universityTitle, row.programTitle, row.intakeLabel].every(v => scalarText(v, 1000)) ? { ...row } as ApplicationPackageProgram : null;
+  if (!row || !["institutionId", "publicationId", "programId", "universityTitle", "programTitle"].every(key => Object.hasOwn(row, key))
+    || ![row.institutionId, row.publicationId].every(uuid) || typeof row.programId !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(row.programId)
+    || ![row.universityTitle, row.programTitle].every(v => scalarText(v, 1000))) return null;
+  const base = { institutionId: row.institutionId as string, publicationId: row.publicationId as string, programId: row.programId,
+    universityTitle: row.universityTitle as string, programTitle: row.programTitle as string };
+  const hasIntake = Object.hasOwn(row, "intakeId") || Object.hasOwn(row, "intakeLabel");
+  if (!hasIntake) return base;
+  return uuid(row.intakeId) && scalarText(row.intakeLabel, 1000)
+    ? { ...base, intakeId: row.intakeId as string, intakeLabel: row.intakeLabel as string } : null;
 }
 function packageItem(value: unknown): ApplicationPackageItem | null {
   const row = record(value);

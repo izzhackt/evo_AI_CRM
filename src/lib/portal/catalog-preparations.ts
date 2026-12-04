@@ -217,3 +217,127 @@ export function catalogPreparationRpcArgs(intent: CatalogPreparationIntent) {
     p_request_id: intent.requestId,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Выбор «вуз + программа» без набора (миграция 392, решение владельца 04.12.2026).
+// Команды `student_select_catalog_program_v1` / `staff_select_catalog_program_v1`, чтения
+// `student_catalog_preparations_v2` / `staff_case_catalog_preparations_v2`. Запись строгая, чтение терпимое
+// (правило 3): нужные ключи обязательны и проверяются, лишние ключи ответа пропускаются.
+// ---------------------------------------------------------------------------
+
+/** Keep this intent unchanged until the server confirms the result. */
+export type CatalogProgramIntent = Readonly<{
+  studentCaseId: string;
+  institutionId: string;
+  programId: string;
+  publicationVersion: number;
+  requestId: string;
+}>;
+
+export type CatalogProgramBinding = Readonly<{
+  applicationId: string;
+  studentCaseId: string;
+  institutionId: string;
+  programId: string;
+  publicationId: string;
+  publicationVersion: number;
+  catalogLevel: UniversityLevel;
+  applicationDegree: PlatformApplicationDegree;
+  selectedAt: string;
+}>;
+
+/** An immutable command receipt, not the application's current status. */
+export type CatalogProgramReceipt = CatalogProgramBinding & Readonly<{ requestId: string }>;
+
+export type CatalogProgramPreparation = CatalogProgramBinding & Readonly<{
+  applicationStatus: PlatformApplicationStatus;
+  applicationVersion: string;
+  content: UniversityContent;
+}>;
+
+export type CatalogProgramActionResult =
+  | Readonly<{ ok: true; receipt: CatalogProgramReceipt }>
+  | Readonly<{ ok: false; reason: CatalogPreparationFailure }>;
+
+const PROGRAM_INTENT_KEYS = ["studentCaseId", "institutionId", "programId", "publicationVersion", "requestId"] as const;
+const PROGRAM_BINDING_KEYS = [
+  "applicationId", "studentCaseId", "institutionId", "programId", "publicationId",
+  "publicationVersion", "catalogLevel", "applicationDegree", "selectedAt",
+] as const;
+
+function present(row: Record<string, unknown>, keys: readonly string[]): boolean {
+  return keys.every((key) => Object.hasOwn(row, key));
+}
+
+/** Strict: a stored or submitted intent must have exactly these keys. */
+export function parseCatalogProgramIntent(value: unknown): CatalogProgramIntent | null {
+  const row = record(value);
+  if (!row || !exact(row, PROGRAM_INTENT_KEYS) || !uuid(row.studentCaseId) || !uuid(row.institutionId)
+    || !programId(row.programId) || !publicationVersion(row.publicationVersion) || !uuid(row.requestId)) return null;
+  return {
+    studentCaseId: row.studentCaseId, institutionId: row.institutionId, programId: row.programId,
+    publicationVersion: row.publicationVersion, requestId: row.requestId,
+  };
+}
+
+function parseProgramBinding(row: Record<string, unknown>): CatalogProgramBinding | null {
+  if (!present(row, PROGRAM_BINDING_KEYS) || !uuid(row.applicationId) || !uuid(row.studentCaseId)
+    || !uuid(row.institutionId) || !programId(row.programId) || !uuid(row.publicationId)
+    || !publicationVersion(row.publicationVersion)
+    || !UNIVERSITY_LEVELS.includes(row.catalogLevel as UniversityLevel)
+    || row.applicationDegree !== catalogApplicationDegree(row.catalogLevel as UniversityLevel)
+    || typeof row.selectedAt !== "string" || !TIMESTAMP.test(row.selectedAt)
+    || !Number.isFinite(Date.parse(row.selectedAt))) return null;
+  return {
+    applicationId: row.applicationId, studentCaseId: row.studentCaseId, institutionId: row.institutionId,
+    programId: row.programId, publicationId: row.publicationId, publicationVersion: row.publicationVersion,
+    catalogLevel: row.catalogLevel as UniversityLevel,
+    applicationDegree: row.applicationDegree as PlatformApplicationDegree, selectedAt: row.selectedAt,
+  };
+}
+
+export function parseCatalogProgramReceipt(value: unknown, intent: CatalogProgramIntent): CatalogProgramReceipt | null {
+  const row = record(value);
+  const binding = row ? parseProgramBinding(row) : null;
+  if (!row || !binding || row.requestId !== intent.requestId || binding.studentCaseId !== intent.studentCaseId
+    || binding.institutionId !== intent.institutionId || binding.programId !== intent.programId) return null;
+  // A new request for an already chosen programme returns its original publication version.
+  return { ...binding, requestId: intent.requestId };
+}
+
+/** Fail as a whole on malformed, duplicate or wrong-case rows; never fake an empty list. */
+export function parseCatalogProgramPreparations(
+  value: unknown,
+  studentCaseId: string,
+): readonly CatalogProgramPreparation[] | null {
+  if (!uuid(studentCaseId) || !Array.isArray(value)) return null;
+  const result: CatalogProgramPreparation[] = [];
+  const applicationIds = new Set<string>();
+  for (const item of value) {
+    const row = record(item);
+    const binding = row ? parseProgramBinding(row) : null;
+    if (!row || !binding || binding.studentCaseId !== studentCaseId || applicationIds.has(binding.applicationId)
+      || !PLATFORM_APPLICATION_STATUSES.includes(row.applicationStatus as PlatformApplicationStatus)
+      || !applicationVersion(row.applicationVersion)) return null;
+    const content = parseUniversityContent(row.content);
+    if (!content || !isPlatformApplicationCountryCode(content.country)) return null;
+    const program = content.programs.find((entry) => entry.id === binding.programId);
+    if (!program || program.level !== binding.catalogLevel) return null;
+    applicationIds.add(binding.applicationId);
+    result.push({
+      ...binding, applicationStatus: row.applicationStatus as PlatformApplicationStatus,
+      applicationVersion: row.applicationVersion as string, content,
+    });
+  }
+  return result;
+}
+
+export function catalogProgramRpcArgs(intent: CatalogProgramIntent) {
+  return {
+    p_student_case_id: intent.studentCaseId,
+    p_catalog_institution_id: intent.institutionId,
+    p_program_id: intent.programId,
+    p_publication_version: intent.publicationVersion,
+    p_request_id: intent.requestId,
+  };
+}

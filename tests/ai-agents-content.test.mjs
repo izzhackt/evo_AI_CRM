@@ -37,8 +37,8 @@ const CONTENT_DIR = path.join(ROOT, "src", "content", "ai-agents");
 const GENERATOR = path.join(ROOT, "scripts", "maintenance", "build-ai-agent-prompts.mjs");
 
 const MARKER = "<!-- red-line -->";
-const WITH_INSTRUCTIONS = ["director", "sales", "curator-cn", "curator-my"];
-const PLACEHOLDERS = ["curator-eu", "curator-ae", "curator-tr"];
+const WITH_INSTRUCTIONS = ["director", "sales", "curator-cn", "curator-my", "curator-eu"];
+const PLACEHOLDERS = ["curator-ae", "curator-tr"];
 
 const rawFile = (name) => readFileSync(path.join(CONTENT_DIR, name), "utf8");
 /** Сырой источник инструкции: role.md + rules.md в папке агента. */
@@ -85,7 +85,7 @@ test("для каждого ключа каталога есть файл, front
   }
 });
 
-test("hasInstructions: четыре роли с текстом, три заготовки пустые", () => {
+test("hasInstructions: пять ролей с текстом, две заготовки пустые", () => {
   for (const key of WITH_INSTRUCTIONS) assert.equal(AI_AGENT_DEFAULTS[key].hasInstructions, true, key);
   for (const key of PLACEHOLDERS) {
     assert.equal(AI_AGENT_DEFAULTS[key].hasInstructions, false, key);
@@ -109,7 +109,7 @@ test("размеры: пределы контракта и объём по ро�
   assert.ok(AI_AGENT_PREAMBLE.length <= LIMITS.preambleMaxChars);
   const preambleWords = wordCount(AI_AGENT_PREAMBLE);
   assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
-  const ranges = { director: [800, 1500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000] };
+  const ranges = { director: [800, 1500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
     const words = wordCount(AI_AGENT_DEFAULTS[key].instructions);
     assert.ok(words >= min && words <= max, `${key}: ${words} слов, ожидалось ${min}–${max}`);
@@ -172,6 +172,25 @@ test("ответы владельца 23.10: регламент Малайзии
   assert.ok(my.includes("не предлагай визу по прилёту") || my.includes("Не предлагай визу по прилёту"));
   assert.ok(my.includes("Агентскую скидку университета никогда не называй стипендией"));
   assert.ok(AI_AGENT_PREAMBLE.includes("VPN"));
+});
+
+test("Европа (решение владельца 04.12): основа — документы куратора по Италии, подаёт сама EVO, без гарантий; Чехия — без регламента", () => {
+  const eu = AI_AGENT_DEFAULTS["curator-eu"].instructions;
+  assert.match(eu, /^# Роль: Куратор Европа\n\n## Основа инструкции: документы куратора по Италии/);
+  assert.match(eu, /«Регламент отдела продаж: Италия» и «SOP куратора: Италия»/);
+  assert.match(eu, /Документы в университеты Италии подаёт сама EVO/);
+  assert.match(eu, /зачисление, DSU, DDV и визу не гарантируй/);
+  assert.match(eu, /Отдельного регламента по Чехии пока нет/);
+  // Реклама из старых презентаций не повторяется, даже как цитата обещания.
+  assert.match(eu, /Обещания из рекламы[^\n]*не повторяй никогда/);
+  // Обход дел идёт по направлению EUROPE, срочное — notify_staff с ним же.
+  assert.match(eu, /`direction: EUROPE`/);
+  assert.match(eu, /`notify_staff` с направлением EUROPE/);
+  // Девять этапов доски «Европа» названы так же, как в файле воронки.
+  const pipeline = JSON.parse(readFileSync(path.join(ROOT, "src", "content", "pipelines", "admissions", "europe.json"), "utf8"));
+  for (const step of pipeline.steps) assert.ok(eu.includes(`**${step.label}**`), `этап «${step.label}» в инструкции`);
+  // Пароли и коды не просит, красные линии на месте.
+  assert.match(eu, /Пароли и коды подтверждения[^\n]*не проси/);
 });
 
 test("Малайзия: что такое «регламент» в правиле конфликта; пересказ не главнее полного текста", () => {
@@ -377,9 +396,12 @@ test("факты в инструменте, не в промпте: нет су�
   assert.ok(facts("sales").includes("Рассрочку и дополнительные скидки не обещай"));
 });
 
-test("темы фактов в инструкциях: существуют в посеве 381 и доступны агенту по умолчанию или по указанному audience", () => {
-  const sql = readFileSync(path.join(ROOT, "supabase", "migrations", "381_platform_company_facts.sql"), "utf8");
-  const seed = JSON.parse(/\$seed\$(\[.*?\])\$seed\$/su.exec(sql)[1]);
+test("темы фактов в инструкциях: существуют в посевах 381 и 398 и доступны агенту по умолчанию или по указанному audience", () => {
+  const seedOf = (file) => {
+    const sql = readFileSync(path.join(ROOT, "supabase", "migrations", file), "utf8");
+    return JSON.parse(/\$seed\$(\[.*?\])\$seed\$/su.exec(sql)[1]);
+  };
+  const seed = [...seedOf("381_platform_company_facts.sql"), ...seedOf("398_platform_company_facts_italy.sql")];
   // Умолчание инструмента: продажи видят клиентские факты, остальные роли клиентские и внутренние (both).
   const defaultAudience = (key) => (key === "sales" ? "client" : "both");
   for (const key of WITH_INSTRUCTIONS) {
@@ -393,7 +415,7 @@ test("темы фактов в инструкциях: существуют в �
     assert.ok(refs.length >= 1, `${key}: инструкция называет темы фактов`);
     for (const { ref, line } of refs) {
       const matched = seed.filter((row) => row.topic === ref || row.topic.startsWith(ref.endsWith(".") ? ref : `${ref}.`));
-      assert.ok(matched.length > 0, `${key}: темы «${ref}» нет в посеве 381`);
+      assert.ok(matched.length > 0, `${key}: темы «${ref}» нет в посевах 381 и 398`);
       const needsInternal = matched.some((row) => row.audience === "internal");
       const explicit = /audience:\s*"(?:both|internal)"/.test(line);
       if (needsInternal && defaultAudience(key) === "client") {

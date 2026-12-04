@@ -95,6 +95,10 @@ export const PLATFORM_AUDIT_MAX_EXPORT_WINDOW_MS = 31 * 24 * 60 * 60 * 1_000;
 // and `retire_timeline_video_v1`: one row per publish, replace or retire of a timeline video) and the resource type
 // `timeline_video` by the same rename-and-union wrappers (`..._pre_timeline_videos`). The rows keep the key, the state and the
 // source kind, never a title. It takes the `["record_status"]` default of `expectedChangedFieldCodes`.
+// Migration 397 («Теги дела») adds the action `case.tag.change` (written by `platform.case_tag_add_v1` and
+// `case_tag_remove_v1`: one row per add or remove of a tag on a case; resource type `student_case`, already allowlisted) by the
+// same rename-and-union wrapper (`..._pre_case_tags`). The rows keep the tag id and name (a counter-agent label, not a person's
+// data) and whether anything changed. It takes the `["record_status"]` default of `expectedChangedFieldCodes`.
 // Migration 320 («Согласие студента на ИИ-помощников», docs/PLAN_CHANGES.md «2026-10-25 · Согласие студента на
 // ИИ-помощников, база данных (миграция 320)») adds two actions, `ai.consent.grant` and `ai.consent.decline`
 // (written by `platform.portal_ai_consent_set_v1`: one row per change of the decision), and the resource type
@@ -218,6 +222,7 @@ export const PLATFORM_AUDIT_ACTIONS = [
   "case.pipeline.move",
   "case.route.change",
   "case.sales.owner.sync",
+  "case.tag.change",
   "case.tranche.save",
   "case.update.append",
   "catalog.import.batch.create",

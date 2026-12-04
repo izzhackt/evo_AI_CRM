@@ -22,11 +22,10 @@ const idle = (requestId: string): CaseTagActionState => ({ status: "idle", reque
 export function CaseTags({ input, requestIds }: Readonly<{ input: CaseTagsInput; requestIds: Readonly<{ add: string; remove: string }> }>) {
   const [add, addAction, adding] = useActionState(addCaseTagAction, idle(requestIds.add));
   const [remove, removeAction, removing] = useActionState(removeCaseTagAction, idle(requestIds.remove));
-  const [name, setName] = useState("");
+  // Слова итога — только последнего действия.
+  const [last, setLast] = useState<"add" | "remove" | null>(null);
   const on = new Set(input.tags.map((tag) => tag.id));
-  const clean = cleanCaseTagName(name);
-  const existing = clean ? input.options.find((option) => option.name.toLocaleLowerCase("ru-RU") === clean.toLocaleLowerCase("ru-RU")) : undefined;
-  const message = add.message ?? remove.message;
+  const message = last === "add" ? add.message : last === "remove" ? remove.message : null;
   const chips = input.tags.length > 0
     ? <span className="flex flex-wrap gap-1" data-testid="v3-case-tags">{input.tags.map((tag) => <StatusBadge key={tag.id} label={tag.name} tone="neutral" />)}</span>
     : <span className="text-fg-3">Нет</span>;
@@ -35,7 +34,7 @@ export function CaseTags({ input, requestIds }: Readonly<{ input: CaseTagsInput;
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {chips}
       <DetailSheet title="Теги дела" description="Контрагент или другая метка дела" trigger={(
-        <Button type="button" variant="link" className="h-auto p-0 t-meta" data-testid="v3-case-tags-edit">Изменить</Button>
+        <Button type="button" variant="link" className="min-h-11 px-1 t-meta" data-testid="v3-case-tags-edit">Изменить</Button>
       )}>
         <div className="grid gap-4">
           {input.options.length > 0 ? (
@@ -44,13 +43,13 @@ export function CaseTags({ input, requestIds }: Readonly<{ input: CaseTagsInput;
                 const checked = on.has(option.id);
                 return (
                   <li key={option.id}>
-                    <form action={checked ? removeAction : addAction}>
+                    <form action={checked ? removeAction : addAction} onSubmit={() => setLast(checked ? "remove" : "add")}>
                       <input type="hidden" name="student_case_id" value={input.studentCaseId} />
                       <input type="hidden" name="tag_id" value={option.id} />
                       {checked ? null : <input type="hidden" name="new_name" value="" />}
                       <input type="hidden" name="request_id" value={checked ? remove.requestId : add.requestId} />
-                      <button type="submit" disabled={adding || removing} aria-pressed={checked}
-                        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-ctl px-3 text-start t-body-compact hover:bg-surface-2 disabled:text-fg-3 aria-pressed:font-semibold">
+                      <button type="submit" disabled={adding || removing}
+                        className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-ctl px-3 text-start t-body-compact hover:bg-surface-2 disabled:text-fg-3 ${checked ? "font-semibold" : ""}`}>
                         <span className="min-w-0 truncate">{option.name}</span>
                         <span className="t-meta text-fg-2">{checked ? "Снять" : "Поставить"}</span>
                       </button>
@@ -60,21 +59,34 @@ export function CaseTags({ input, requestIds }: Readonly<{ input: CaseTagsInput;
               })}
             </ul>
           ) : null}
-          <form action={addAction} className="grid gap-2">
-            <label className="t-caption text-fg-2" htmlFor="case-tag-new">Новый тег</label>
-            <div className="flex gap-2">
-              <Input id="case-tag-new" value={name} onChange={(event) => setName(event.target.value)} maxLength={CASE_TAG_NAME_MAX}
-                autoComplete="off" placeholder="Например, ALEX" data-testid="v3-case-tags-new" />
-              <input type="hidden" name="student_case_id" value={input.studentCaseId} />
-              <input type="hidden" name="tag_id" value={existing?.id ?? ""} />
-              <input type="hidden" name="new_name" value={existing ? "" : clean ?? ""} />
-              <input type="hidden" name="request_id" value={add.requestId} />
-              <Button type="submit" disabled={adding || clean === null || (existing !== undefined && on.has(existing.id))}>Добавить</Button>
-            </div>
-          </form>
+          {/* Ключ — идентификатор запроса: после записи он новый, и поле открывается пустым; после отказа имя остаётся. */}
+          <NewTagForm key={add.requestId} input={input} on={on} requestId={add.requestId} action={addAction} busy={adding}
+            onSubmit={() => setLast("add")} />
           {message ? <p role="alert" className="t-body-compact text-danger">{message}</p> : null}
         </div>
       </DetailSheet>
     </span>
+  );
+}
+
+function NewTagForm({ input, on, requestId, action, busy, onSubmit }: Readonly<{
+  input: CaseTagsInput; on: ReadonlySet<string>; requestId: string; action: (form: FormData) => void; busy: boolean; onSubmit: () => void;
+}>) {
+  const [name, setName] = useState("");
+  const clean = cleanCaseTagName(name);
+  const existing = clean ? input.options.find((option) => option.name.toLocaleLowerCase("ru-RU") === clean.toLocaleLowerCase("ru-RU")) : undefined;
+  return (
+    <form action={action} className="grid gap-2" onSubmit={onSubmit}>
+      <label className="t-caption text-fg-2" htmlFor="case-tag-new">Новый тег</label>
+      <div className="flex gap-2">
+        <Input id="case-tag-new" value={name} onChange={(event) => setName(event.target.value)} maxLength={CASE_TAG_NAME_MAX}
+          autoComplete="off" placeholder="Имя контрагента" data-testid="v3-case-tags-new" />
+        <input type="hidden" name="student_case_id" value={input.studentCaseId} />
+        <input type="hidden" name="tag_id" value={existing?.id ?? ""} />
+        <input type="hidden" name="new_name" value={existing ? "" : clean ?? ""} />
+        <input type="hidden" name="request_id" value={requestId} />
+        <Button type="submit" disabled={busy || clean === null || (existing !== undefined && on.has(existing.id))}>Добавить</Button>
+      </div>
+    </form>
   );
 }

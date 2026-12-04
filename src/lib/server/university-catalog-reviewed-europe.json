@@ -190,20 +190,7 @@
           "language": "Английский",
           "summary": "Англоязычная программа сестринского дела. Приём 2026 уже завершён.",
           "sourceUrl": "https://gumed.edu.pl/en/candidates/programmes-and-courses-in-english",
-          "intakes": [
-            {
-              "label": "Приём 2026",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": "2026-07-31",
-              "deadlineTime": null,
-              "timezone": "Europe/Warsaw",
-              "status": "closed",
-              "note": "Дедлайн регистрации по официальному FAQ; следующий набор здесь не объявляется.",
-              "sourceUrl": "https://admission.mug.edu.pl/53202.html",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         },
         {
           "id": "pharmacy",
@@ -249,20 +236,7 @@
           "language": "Английский",
           "summary": "Обучение медицине после школы; не исследовательская докторантура. Официальный приём оценивает школьные результаты и компетентностное испытание; освобождения зависят от документов кандидата.",
           "sourceUrl": "https://ed.wum.edu.pl/en/recruitment-paths",
-          "intakes": [
-            {
-              "label": "Основной путь приёма 2026",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": "2026-06-30",
-              "deadlineTime": null,
-              "timezone": "Europe/Warsaw",
-              "status": "closed",
-              "note": "Последний день регистрации на основной путь с competency test; не универсальный срок всех специальных маршрутов.",
-              "sourceUrl": "https://ed.wum.edu.pl/en/recruitment-paths",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -314,20 +288,7 @@
           "language": "Английский",
           "summary": "Лидерство, маркетинг, бухгалтерский учёт, финансы, право и управление; направления специализации Business, Finance или Governance.",
           "sourceUrl": "https://law.uwr.edu.pl/enrollment/bachelor-of-business-and-administration-enrolment/",
-          "intakes": [
-            {
-              "label": "2026/27",
-              "startDate": "2026-10-01",
-              "startMonth": null,
-              "applicationDeadline": "2026-08-31",
-              "deadlineTime": null,
-              "timezone": "Europe/Warsaw",
-              "status": "closed",
-              "note": "Официальная страница закрывает приём 31 августа 2026; летний набор факультет не предлагает.",
-              "sourceUrl": "https://law.uwr.edu.pl/enrollment/bachelor-of-business-and-administration-enrolment/",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         },
         {
           "id": "global-studies",
@@ -425,20 +386,7 @@
           "language": "Английский",
           "summary": "Графика, прикладное искусство, дизайн, изобразительное искусство и архитектура. Для поступления нужны профильный бакалавриат, портфолио и онлайн-собеседование. Для архитектуры требуется предыдущая степень BA именно по архитектуре. Стоимость по FAQ университета — 89 000 CZK за семестр.",
           "sourceUrl": "https://www.umprum.cz/en/web/applicant/ma-program-in-english/application-process-and-other-faq",
-          "intakes": [
-            {
-              "label": "2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": "2026-03-31",
-              "deadlineTime": null,
-              "timezone": "Europe/Prague",
-              "status": "closed",
-              "note": "Официальный дедлайн электронных заявок. Архитектура требует предшествующий BA по архитектуре.",
-              "sourceUrl": "https://www.umprum.cz/www/en/web/applicant/ma-program-in-english",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -500,20 +448,7 @@
           "language": "Английский",
           "summary": "Очный англоязычный бакалавриат. Требуются школьный документ, подтверждение математической подготовки и английского. Правила Computer Science 2026 включают IELTS 6.5 среди принимаемых языковых подтверждений; условия зависят от школьной квалификации. Срок подачи заявления отличается от срока последующей доставки оригиналов.",
           "sourceUrl": "https://is.cuni.cz/studium/eng/prijimacky/index.php?do=detail_obor&id_obor=34738",
-          "intakes": [
-            {
-              "label": "2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": "2026-04-30",
-              "deadlineTime": null,
-              "timezone": "Europe/Prague",
-              "status": "closed",
-              "note": "Срок подачи, не крайняя дата последующей доставки оригиналов.",
-              "sourceUrl": "https://is.cuni.cz/studium/eng/prijimacky/index.php?do=detail_obor&id_obor=34738",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -601,20 +536,7 @@
           "language": "Английский",
           "summary": "Менеджмент, финансы, маркетинг, экономика, количественные методы и прикладные проекты. Отбор оценивает академическую готовность и английский. На странице программы указана стоимость 120 000 CZK за учебный год.",
           "sourceUrl": "https://www.econ.muni.cz/en/admissions/bachelor-studies/26520-business-management-and-finance",
-          "intakes": [
-            {
-              "label": "Раунд 15 июня–31 октября 2026",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": "2026-10-31",
-              "deadlineTime": null,
-              "timezone": "Europe/Prague",
-              "status": "open",
-              "note": "Даты опубликованы на странице программы. Начало обучения и визовый график подтвердить для конкретного зачисления.",
-              "sourceUrl": "https://www.econ.muni.cz/en/admissions/bachelor-studies/26520-business-management-and-finance",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -686,20 +608,7 @@
           "language": "Английский",
           "summary": "Международный бизнес и иностранные языки; приём 2026/27 официально закрыт.",
           "sourceUrl": "https://ibb.vse.cz/admission-process/entrance-exam/",
-          "intakes": [
-            {
-              "label": "2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": "Europe/Prague",
-              "status": "closed",
-              "note": "Сайт программы прямо сообщает о завершении приёма; следующий набор не подставлен вместо него.",
-              "sourceUrl": "https://ibb.vse.cz/admission-process/entrance-exam/",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -751,20 +660,7 @@
           "language": "Английский",
           "summary": "Текстильные технологии, материалы и наноматериалы. Университет прямо указывает, что англоязычный набор 2026/27 не открывается.",
           "sourceUrl": "https://www.tul.cz/en/admissions/study-programmes/detailed-information-for-english-programmes/undergraduate-programmes/bachelor-textile-technologies-materials-and-nanomaterials/",
-          "intakes": [
-            {
-              "label": "2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": "Europe/Prague",
-              "status": "closed",
-              "note": "В официальной карточке: программа не открывается в этом учебном году. Не принимать заявления как на действующий набор.",
-              "sourceUrl": "https://www.tul.cz/en/admissions/study-programmes/detailed-information-for-english-programmes/undergraduate-programmes/bachelor-textile-technologies-materials-and-nanomaterials/",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -1226,20 +1122,7 @@
           "language": "Английский",
           "summary": "Математика, программирование, схемотехника, сигналы и системы; на третьем году лаборатории и выбор профильных дисциплин. Для поступления указан тест CISIA CEnT-S.",
           "sourceUrl": "https://apply.unipd.it/courses/course/182-information-engineering",
-          "intakes": [
-            {
-              "label": "2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": "Europe/Rome",
-              "status": "closed",
-              "note": "Официальная карточка сообщает, что приём завершён; начало занятий 1 октября 2026.",
-              "sourceUrl": "https://apply.unipd.it/courses/course/182-information-engineering",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -1509,20 +1392,7 @@
           "language": "Английский",
           "summary": "Англоязычный бакалавриат экономики и управления с прикладной деловой подготовкой.",
           "sourceUrl": "https://international.unicatt.it/ucscinternational-undergraduate-programs-economics-and-management",
-          "intakes": [
-            {
-              "label": "2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": "Europe/Rome",
-              "status": "closed",
-              "note": "Сайт сообщает, что заявления 2026/27 закрыты; следующий период 2027/28 ожидается осенью 2026, точная дата не задана.",
-              "sourceUrl": "https://international.unicatt.it/ucscinternational-undergraduate-programs-economics-and-management",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -1548,20 +1418,7 @@
           "language": "Английский",
           "summary": "Англоязычная магистратура 120 ECTS; для поступления оцениваются предыдущая подготовка и собеседование. Стипендия в международном конкурсе 2026/27 присуждается по результатам отбора, а не всем кандидатам.",
           "sourceUrl": "https://www.unical.it/media/medias/2026/Bando_Unicaladmission_Lauree_Magistrali_aa_26-27_ING.pdf",
-          "intakes": [
-            {
-              "label": "Международный конкурс non-EU2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": "2026-03-30",
-              "deadlineTime": null,
-              "timezone": "Europe/Rome",
-              "status": "closed",
-              "note": "Дедлайн именно этого конкурса. Стипендия конкурсная, не гарантируется всем кандидатам.",
-              "sourceUrl": "https://www.unical.it/media/medias/2026/Bando_Unicaladmission_Lauree_Magistrali_aa_26-27_ING.pdf",
-              "verifiedOn": "2026-09-10"
-            }
-          ]
+          "intakes": []
         }
       ]
     }

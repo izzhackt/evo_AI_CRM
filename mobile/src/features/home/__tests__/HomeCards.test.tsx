@@ -68,7 +68,7 @@ describe("«Ближайшие даты»", () => {
     const { transport } = fakeTransport(homeHandlers("MY", { student_portal_overview_v2: [OVERVIEW_ROW_EMPTY], student_portal_finance_v2: [], student_university_favorites_v1: [] }));
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByText("Дат пока нет")).toBeTruthy();
-    expect(screen.getByText("Здесь появятся сроки ваших действий и даты избранных вузов.")).toBeTruthy();
+    expect(screen.getByText("Здесь появятся сроки ваших действий.")).toBeTruthy();
     expect(screen.getByTestId("week-strip", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId("dates-later")).toBeNull();
   });

@@ -8,11 +8,11 @@ import { ManageIndexNextLazy } from "@/components/staff/universities-next/Univer
 import { manageIndexProps } from "@/components/staff/universities-next/manage-index-model";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import { UniversityContentView, UniversityUnavailable, universityCountry } from "@/components/staff/universities/UniversityCatalogue";
-import { UniversityEditor, UniversityIntakeIdentityForm, UniversityReviewForm } from "@/components/staff/universities/UniversityEditor";
+import { UniversityEditor, UniversityReviewForm } from "@/components/staff/universities/UniversityEditor";
 import { UniversityBatchReview } from "@/components/staff/universities/UniversityBatchReview";
 import { universityBatchRows } from "@/lib/server/university-catalog-batch";
 import { requireV3PageActor } from "@/lib/platform-guards";
-import { withUniversityIntakeIds, type UniversityContent } from "@/lib/platform-university-catalog";
+import type { UniversityContent } from "@/lib/platform-university-catalog";
 import { readStaffUniversities, readUniversityDrafts, readUniversityManageDraftPage, readUniversityBatchSnapshot, reviewedUniversityTemplates } from "@/lib/v3/university-source";
 import { parseManageRoute, parseManageListContext, manageListHref, manageListContext, manageEditorHref } from "@/lib/university-manage-contract";
 export const dynamic = "force-dynamic";
@@ -33,7 +33,6 @@ export default async function UniversityManagePage({ searchParams }: { searchPar
   const listIndex = parseManageListContext(listContext) ?? { q: "", cursor: null };
   const draftId = mode === "draft" ? value : null;
   const editId = mode === "edit" ? value : null;
-  const identifyId = mode === "identify" ? value : null;
   const today = new Date().toISOString().slice(0, 10);
   const back = <Link className={BACK} href={manageListHref(listIndex)}><Icon name="arrow-left" size={16} />Управление каталогом</Link>;
   if (draftId) {
@@ -41,7 +40,7 @@ export default async function UniversityManagePage({ searchParams }: { searchPar
     try { drafts = await readUniversityDrafts(actor, draftId); } catch { return <UniversityShell title="Проверка карточки"><UniversityUnavailable /></UniversityShell>; }
     const draft = drafts[0];
     if (!draft) return <UniversityShell title="Проверка карточки" back={back}><p role="status" className={`mb-4 ${NOTE}`}>Черновик уже обработан или недоступен. Не создавайте дубликат: проверьте опубликованный каталог.</p><Link className={link} href="/universities">Открыть опубликованный каталог</Link></UniversityShell>;
-    return <UniversityShell title={`Проверка: ${draft.content.name}`} back={back}><p className={`mb-5 ${NOTE}`}>{draft.reviewKind === "intake_ids" ? "Технический черновик" : "Черновик"} на основе версии {draft.baseVersion}. Студенты его не видят. Причина: {draft.reason}</p><UniversityContentView content={draft.content} now={new Date()} /><div className="mt-6"><UniversityReviewForm draftId={draft.id} requestId={randomUUID()} reviewKind={draft.reviewKind} /></div></UniversityShell>;
+    return <UniversityShell title={`Проверка: ${draft.content.name}`} back={back}><p className={`mb-5 ${NOTE}`}>{draft.reviewKind === "intake_ids" ? "Технический черновик (старый)" : "Черновик"} на основе версии {draft.baseVersion}. Студенты его не видят. Причина: {draft.reason}</p><UniversityContentView content={draft.content} now={new Date()} /><div className="mt-6"><UniversityReviewForm draftId={draft.id} requestId={randomUUID()} /></div></UniversityShell>;
   }
   // Шаблоны (~4,9 МБ JSON) нужны только режимам «batch», «template» и списку управления: остальные их не разбирают.
   if (mode === "batch") {
@@ -50,23 +49,15 @@ export default async function UniversityManagePage({ searchParams }: { searchPar
     catch { return <UniversityShell title="Публикация подготовленного каталога" back={back}><UniversityUnavailable /></UniversityShell>; }
     return <UniversityShell title="Публикация подготовленного каталога" back={back}><UniversityBatchReview initialRows={rows} /></UniversityShell>;
   }
-  if (mode === "template" || editId || identifyId || mode === "new") {
+  if (mode === "template" || editId || mode === "new") {
     let content: UniversityContent, version = 0;
-    if (editId || identifyId) {
+    if (editId) {
       let page;
-      try { page = await readStaffUniversities(actor, undefined, editId ?? identifyId); } catch { return <UniversityShell title="Обновление карточки"><UniversityUnavailable /></UniversityShell>; }
+      try { page = await readStaffUniversities(actor, undefined, editId); } catch { return <UniversityShell title="Обновление карточки"><UniversityUnavailable /></UniversityShell>; }
       const university = page.items[0] ?? notFound(); content = university.content; version = university.version;
     } else if (mode === "template") content = reviewedUniversityTemplates().find((item) => item.key === value)?.content ?? notFound();
     else content = { name: "", country: "CN", city: null, overview: "", websiteUrl: "", sourceUrl: "", verifiedOn: today, notes: "", photoKey: null, programs: [{ id: "program-1", title: "", level: "bachelor", duration: null, language: null, summary: "", sourceUrl: "", intakes: [] }] };
-    const missingIds = content.programs.reduce((total, program) => total + program.intakes.filter((intake) => intake.id === undefined).length, 0);
-    // Generate once on the server, then preserve the seed through edits and exact retries.
-    const identifiedContent = withUniversityIntakeIds(content, randomUUID);
-    if (identifyId) return <UniversityShell title={`Идентификаторы наборов: ${content.name}`} back={back}>{missingIds === 0 ? <p role="status" className={NOTE}>У всех наборов идентификаторы уже есть: техническая версия не нужна.</p> : <div className="space-y-6">
-      <p className={`max-w-3xl ${NOTE}`}>Добавим постоянные идентификаторы {missingIds} {missingIds % 10 === 1 && missingIds % 100 !== 11 ? "набору" : "наборам"} из опубликованной версии {version}. Сведения и даты не меняются.</p>
-      <UniversityContentView content={content} now={new Date()} />
-      <UniversityIntakeIdentityForm content={identifiedContent} listContext={listContext} institutionId={identifyId} baseVersion={version} requestId={randomUUID()} />
-    </div>}</UniversityShell>;
-    return <UniversityShell title={editId ? "Новая версия карточки" : "Подготовка карточки"} back={back}>{editId && missingIds > 0 ? <p className={`mb-5 max-w-3xl ${NOTE}`}>Если сведения остаются прежними, можно <Link className="text-accent-text underline underline-offset-4" href={manageEditorHref("identify", editId, listContext)}>добавить идентификаторы наборов без изменения карточки</Link>.</p> : null}<UniversityEditor listContext={listContext} content={identifiedContent} institutionId={editId} baseVersion={version} requestId={randomUUID()} today={today} /></UniversityShell>;
+    return <UniversityShell title={editId ? "Новая версия карточки" : "Подготовка карточки"} back={back}><UniversityEditor listContext={listContext} content={content} institutionId={editId} baseVersion={version} requestId={randomUUID()} /></UniversityShell>;
   }
   if (route.kind !== "index") notFound();
   const { index } = route;

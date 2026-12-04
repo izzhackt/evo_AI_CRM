@@ -83,18 +83,8 @@ test("China 2026-11: new cards state the worksheet provenance, promise nothing a
   }
 });
 
-test("China 2026-11: every table intake is a month label with unknown status, dated by the worksheet, never an invented date", () => {
-  for (const card of cards) {
-    for (const program of card.content.programs.filter(isWorksheetProgramme)) {
-      for (const intake of program.intakes) {
-        assert.equal(intake.status, "unknown", `${card.key}/${program.id}: ${intake.status}`);
-        assert.equal(intake.verifiedOn, WORKSHEET_DATE, `${card.key}/${program.id}`);
-        assert.ok(intake.startDate === null && intake.startMonth === null && intake.applicationDeadline === null && intake.deadlineTime === null && intake.timezone === null, `${card.key}/${program.id}`);
-        assert.match(intake.label, /^(Март|Сентябрь|Октябрь|В течение года) \(по таблице EVO\)$/u, `${card.key}/${program.id}`);
-        assert.equal(intake.sourceUrl, program.sourceUrl);
-      }
-    }
-  }
+test("China 2026-11: no card carries catalogue intakes (removed 04.12.2026); the empty key stays for shipped apps", () => {
+  for (const card of cards) for (const program of card.content.programs) assert.deepEqual(program.intakes, [], `${card.key}/${program.id}`);
 });
 
 test("China 2026-11: the public repository carries no partner codes, process notes or Chinese text from the worksheet", () => {

@@ -27,6 +27,15 @@ import {
 } from "../src/lib/admissions-direct-student-contract.ts";
 import { ADMISSIONS_PIPELINE_STAGES } from "../src/lib/platform-admissions-pipeline-contract.ts";
 import { studyCountryFromText } from "../src/lib/study-countries.ts";
+import {
+  admissionsPipelineAllCountriesParam,
+  admissionsPipelineCountry,
+  admissionsPipelineDefaultCountry,
+  admissionsPipelineUrlCountry,
+  parseAdmissionsPipelineCountry,
+  parseStaffOwnDirections,
+} from "../src/lib/v3/admissions-pipeline-country.ts";
+import { admissionsBoardReturnHref, parseAdmissionsBoardReturnTo } from "../src/lib/v3/admissions-board-return.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const json = (key) => JSON.parse(read(`src/content/pipelines/admissions/${key}.json`));
@@ -166,8 +175,8 @@ test("the board places every card by columnFor and takes its steps from the «С
   assert.match(board, /rows=\{board\.cards\.filter\(\(row\) => board\.columnOf\(row\) === stage\)\}/u);
   assert.doesNotMatch(board, /row\.pipelineStage === stage/u, "no card is filtered by its raw step");
   assert.match(page, /stageTabFor\(row\.pipelineStage, direction\) === tabKey/u);
-  // Фильтр «Страна» (решение владельца 03.12.2026: отдельного переключателя нет) уже передаётся в чтение доски.
-  assert.match(page, /readAdmissionsPipelineBoard\(actor, \{\s*country: query\.country,/u);
+  // Что фильтр «Страна» доходит до чтения доски, проверяет поведением тест страницы в tests/ui-next-students.test.mjs
+  // («открывается страной куратора…»): страница вызывается и смотрится, с какой страной читается доска.
 });
 
 test("direction of a case: the «Страна» rule of the board (study_country_from_text, 284) in TypeScript", () => {
@@ -235,6 +244,43 @@ test("«Добавить студента»: the case starts on the entry step o
   // Сервер разбирает тот же черновик заново и отказывает так же.
   assert.notEqual(parseAdmissionsDirectPayload(ok.payload), null);
   assert.equal(parseAdmissionsDirectPayload({ ...ok.payload, pipelineStage: "new" }), null);
+});
+
+test("страна доски по умолчанию: одно направление с одной страной — она; иначе все страны; адрес главнее (04.12.2026)", () => {
+  assert.equal(admissionsPipelineDefaultCountry(["MY"]), "MY");
+  assert.equal(admissionsPipelineDefaultCountry(["CN"]), "CN");
+  assert.equal(admissionsPipelineDefaultCountry(["TR", "TR"]), "TR", "повтор направления — одно направление");
+  assert.equal(admissionsPipelineDefaultCountry(["AE", "XX", null]), "AE", "незнакомые значения не считаются");
+  assert.equal(admissionsPipelineDefaultCountry([]), null);
+  assert.equal(admissionsPipelineDefaultCountry(["CN", "MY"]), null, "два направления — какую страну открыть, не ясно");
+  assert.equal(admissionsPipelineDefaultCountry(["EUROPE"]), null, "в «Европе» две страны (Италия, Чехия)");
+  // Ответ базы читается терпимо: лишние ключи и незнакомые коды пропускаются, кривой ответ — нет направлений (все страны).
+  assert.deepEqual(parseStaffOwnDirections({ schemaVersion: 1, directions: ["MY"] }), ["MY"]);
+  assert.deepEqual(parseStaffOwnDirections({ schemaVersion: 2, directions: ["CN", "XX", "CN"], extra: true }), ["CN"]);
+  for (const bad of [null, [], "MY", { directions: "MY" }, {}]) assert.deepEqual(parseStaffOwnDirections(bad), [], JSON.stringify(bad));
+
+  assert.deepEqual(parseAdmissionsPipelineCountry(undefined), { kind: "absent" });
+  assert.deepEqual(parseAdmissionsPipelineCountry(""), { kind: "absent" });
+  assert.deepEqual(parseAdmissionsPipelineCountry("all"), { kind: "all" });
+  assert.deepEqual(parseAdmissionsPipelineCountry("MY"), { kind: "country", code: "MY" });
+  assert.equal(parseAdmissionsPipelineCountry("EUROPE"), null);
+
+  const absent = { kind: "absent" }, all = { kind: "all" }, cn = { kind: "country", code: "CN" };
+  assert.equal(admissionsPipelineCountry(absent, "MY"), "MY");
+  assert.equal(admissionsPipelineCountry(absent, null), null);
+  assert.equal(admissionsPipelineCountry(all, "MY"), null, "явное «все страны» главнее страны куратора");
+  assert.equal(admissionsPipelineCountry(cn, "MY"), "CN", "явная страна главнее");
+  assert.equal(admissionsPipelineUrlCountry(absent, "MY"), "MY", "ссылки несут страну, которую видно");
+  assert.equal(admissionsPipelineUrlCountry(absent, null), null);
+  assert.equal(admissionsPipelineUrlCountry(all, null), "all");
+  assert.equal(admissionsPipelineAllCountriesParam(absent, "MY"), "all");
+  assert.equal(admissionsPipelineAllCountriesParam(absent, null), null);
+  assert.equal(admissionsPipelineAllCountriesParam(cn, null), "all");
+
+  // «Назад» с дела хранит явное «все страны».
+  assert.equal(admissionsBoardReturnHref({ country: "all", tab: "visa" }), "/admissions-pipeline?country=all&tab=visa");
+  assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=all"), "/admissions-pipeline?country=all");
+  assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=EUROPE"), null);
 });
 
 test("цвета этапов доски (04.12.2026): у каждого кода этапа свой цвет, ≥ 3:1 к белому листу, без красного бренда", () => {

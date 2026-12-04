@@ -1,16 +1,13 @@
-import { StatusBadge, type DataTableColumn, type StatusTone } from "@/components/kit";
+import { StatusBadge, type DataTableColumn } from "@/components/kit";
 import { CompanyFactVerifyButton } from "@/components/staff/settings/CompanyFactForm";
 import { Button } from "@/components/ui/button";
 import { companyFactDateLabel, type CompanyFact } from "@/lib/ai-agents/company-facts";
 import {
   COMPANY_FACT_AUDIENCE_WORD,
   COMPANY_FACT_SOURCE_WORD,
-  COMPANY_FACT_VALIDITY_WORD,
   companyFactTopicTitle,
   companyFactWords,
 } from "@/lib/v3/wording";
-
-const VALIDITY_TONE: Readonly<Record<CompanyFact["validity"], StatusTone>> = { unlimited: "neutral", ok: "ok", expiring: "warn", expired: "danger" };
 
 export function unavailableLine(status: "not_ready" | "denied" | "unavailable"): string {
   return status === "denied" ? companyFactWords.denied : status === "not_ready" ? companyFactWords.notReady : companyFactWords.unavailable;
@@ -51,22 +48,13 @@ export function buildColumns(canEdit: boolean, onEdit: (fact: CompanyFact) => vo
       ),
     },
     {
-      id: "until", accessorFn: (fact) => fact.validUntil ?? "9999-12-31", header: companyFactWords.validUntil,
-      cell: ({ row }) => {
-        const fact = row.original;
-        const flagged = fact.status === "active" && (fact.validity === "expired" || fact.validity === "expiring");
-        return (
-          <span className="block min-w-0" data-validity={fact.validity}>
-            <span className="block tabular-nums text-fg">{fact.validUntil ? companyFactDateLabel(fact.validUntil) : companyFactWords.noLimit}</span>
-            {flagged
-              ? <StatusBadge tone={VALIDITY_TONE[fact.validity]} label={COMPANY_FACT_VALIDITY_WORD[fact.validity] ?? ""} title={companyFactWords.validityLine(fact.validity, fact.daysLeft)} className="mt-1" />
-              : null}
-            {flagged ? <span className="block t-meta text-fg-3">{companyFactWords.validityLine(fact.validity, fact.daysLeft)}</span> : null}
-            <span className="mt-1 block t-meta text-fg-3">{companyFactWords.verifiedAt} {companyFactDateLabel(fact.verifiedAt)}</span>
-            <span className="block t-meta text-fg-3 [overflow-wrap:anywhere] max-md:hidden">{companyFactWords.verifiedBy(fact.verifiedByName)}</span>
-          </span>
-        );
-      },
+      id: "verified", accessorFn: (fact) => fact.verifiedAt, header: companyFactWords.verifiedAt,
+      cell: ({ row }) => (
+        <span className="block min-w-28">
+          <span className="block tabular-nums text-fg">{companyFactDateLabel(row.original.verifiedAt)}</span>
+          <span className="block t-meta text-fg-3 [overflow-wrap:anywhere] max-md:hidden">{companyFactWords.verifiedBy(row.original.verifiedByName)}</span>
+        </span>
+      ),
     },
   ];
   if (canEdit) {

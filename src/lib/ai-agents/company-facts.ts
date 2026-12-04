@@ -1,7 +1,8 @@
 /**
- * «Факты компании» («мозг компании», миграция 381): проверенные факты со сроком годности отдельно от инструкций агентов.
+ * «Факты компании» («мозг компании», миграции 381 и 396): проверенные факты отдельно от инструкций агентов. Срока годности нет
+ * (решение владельца 04.12.2026): факт действует, пока его не изменят или не снимут.
  * Чистый модуль без React, сервера и ввода-вывода: имена RPC, пределы, строгий разбор ответов базы и состояния форм.
- * Слова для людей (темы, аудитория, источник, срок) живут в `src/lib/v3/wording.ts`, здесь их нет.
+ * Слова для людей (темы, аудитория, источник) живут в `src/lib/v3/wording.ts`, здесь их нет.
  *
  * Импорты внутри src/lib — относительные с `.ts`: тесты идут через `node --experimental-strip-types`.
  */
@@ -20,13 +21,8 @@ export const COMPANY_FACT_SOURCES = ["owner", "agent_instruction", "kb_node", "c
 export type CompanyFactSource = (typeof COMPANY_FACT_SOURCES)[number];
 export const COMPANY_FACT_STATUSES = ["active", "draft", "retired"] as const;
 export type CompanyFactStatus = (typeof COMPANY_FACT_STATUSES)[number];
-/** Состояние срока: без срока / в порядке / истекает в ближайшие 30 дней / просрочен. */
-export const COMPANY_FACT_VALIDITIES = ["unlimited", "ok", "expiring", "expired"] as const;
-export type CompanyFactValidity = (typeof COMPANY_FACT_VALIDITIES)[number];
 
 export const COMPANY_FACT_LIMITS = { statementMaxChars: 1500, sourceRefMaxChars: 300, topicMaxChars: 120, listMax: 500 } as const;
-/** Дней до конца срока, с которых факт помечается «скоро истечёт». Столько же считает база. */
-export const COMPANY_FACT_EXPIRING_DAYS = 30;
 export const COMPANY_FACT_TOPIC_PATTERN = /^[a-z0-9]+(\.[a-z0-9_-]+)+$/u;
 
 export const isCompanyFactAudience = (value: unknown): value is CompanyFactAudience =>
@@ -45,13 +41,9 @@ export type CompanyFact = Readonly<{
   sourceRef: string | null;
   /** Дата `YYYY-MM-DD`. */
   verifiedAt: string;
-  validUntil: string | null;
   supersedesId: string | null;
   verifiedByName: string | null;
   status: CompanyFactStatus;
-  validity: CompanyFactValidity;
-  /** Дней до конца срока (отрицательное — просрочен); null — без срока. */
-  daysLeft: number | null;
   updatedAt: string;
 }>;
 
@@ -61,7 +53,8 @@ export type CompanyFactsData = Readonly<{
   truncated: boolean;
   /** Сегодня по Бишкеку, как считает база. */
   today: string;
-  counts: Readonly<{ active: number; expired: number; expiring: number }>;
+  /** Действующих фактов в организации. */
+  counts: Readonly<{ active: number }>;
   canManage: boolean;
 }>;
 
@@ -91,35 +84,35 @@ function parseFact(raw: unknown): CompanyFact | null {
     || !text(raw.statementRu, COMPANY_FACT_LIMITS.statementMaxChars)
     || !optionalText(raw.statementKy, COMPANY_FACT_LIMITS.statementMaxChars) || !optionalText(raw.statementEn, COMPANY_FACT_LIMITS.statementMaxChars)
     || !isCompanyFactAudience(raw.audience) || !isCompanyFactSource(raw.source) || !optionalText(raw.sourceRef, COMPANY_FACT_LIMITS.sourceRefMaxChars)
-    || !date(raw.verifiedAt) || !(raw.validUntil === null || date(raw.validUntil))
+    || !date(raw.verifiedAt)
     || !(raw.supersedesId === null || uuid(raw.supersedesId))
     || !(raw.verifiedByName === null || text(raw.verifiedByName, 300))
     || !(COMPANY_FACT_STATUSES as readonly unknown[]).includes(raw.status)
-    || !(COMPANY_FACT_VALIDITIES as readonly unknown[]).includes(raw.validity)
-    || !(raw.daysLeft === null || (typeof raw.daysLeft === "number" && Number.isSafeInteger(raw.daysLeft)))
     || typeof raw.updatedAt !== "string") return null;
   return {
     id: raw.id.toLowerCase(), topic, statementRu: raw.statementRu, statementKy: raw.statementKy, statementEn: raw.statementEn,
-    audience: raw.audience, source: raw.source, sourceRef: raw.sourceRef, verifiedAt: raw.verifiedAt, validUntil: raw.validUntil as string | null,
+    audience: raw.audience, source: raw.source, sourceRef: raw.sourceRef, verifiedAt: raw.verifiedAt,
     supersedesId: raw.supersedesId === null ? null : (raw.supersedesId as string).toLowerCase(), verifiedByName: raw.verifiedByName as string | null,
-    status: raw.status as CompanyFactStatus, validity: raw.validity as CompanyFactValidity, daysLeft: raw.daysLeft as number | null,
-    updatedAt: raw.updatedAt,
+    status: raw.status as CompanyFactStatus, updatedAt: raw.updatedAt,
   };
 }
 
-/** Ответ `ai_company_facts_list_v1`; кривая форма — null (страница скажет «не удалось прочитать»). */
+/**
+ * Ответ `ai_company_facts_list_v1`; кривая форма — null (страница скажет «не удалось прочитать»). Чтение терпимое: лишние ключи
+ * (например, `validUntil`, `validity`, `daysLeft` и `counts.expired` ответа до миграции 396) пропускаются.
+ */
 export function parseCompanyFacts(data: unknown): CompanyFactsData | null {
   if (!isRecord(data) || !Array.isArray(data.facts) || data.facts.length > COMPANY_FACT_LIMITS.listMax
     || typeof data.truncated !== "boolean" || !date(data.today) || typeof data.canManage !== "boolean" || !isRecord(data.counts)) return null;
   const counts = data.counts;
-  if (!count(counts.active) || !count(counts.expired) || !count(counts.expiring)) return null;
+  if (!count(counts.active)) return null;
   const facts: CompanyFact[] = [];
   for (const raw of data.facts) {
     const fact = parseFact(raw);
     if (!fact) return null;
     facts.push(fact);
   }
-  return { facts, truncated: data.truncated, today: data.today, counts: { active: counts.active, expired: counts.expired, expiring: counts.expiring }, canManage: data.canManage };
+  return { facts, truncated: data.truncated, today: data.today, counts: { active: counts.active }, canManage: data.canManage };
 }
 
 export type CompanyFactSaveStatus = "saved" | "unchanged" | "retired";
@@ -130,7 +123,7 @@ export function parseCompanyFactSaved(data: unknown): Readonly<{ factId: string;
 }
 
 export type CompanyFactFailure =
-  | "forbidden" | "invalid" | "verification_required" | "invalid_dates" | "topic_exists" | "stale" | "not_found" | "request_conflict"
+  | "forbidden" | "invalid" | "verification_required" | "topic_exists" | "stale" | "not_found" | "request_conflict"
   | "not_ready" | "unavailable";
 
 /** Код базы -> понятный итог; текст ошибки несёт слово `company_fact_*`, код SQLSTATE — запасной признак. */
@@ -141,7 +134,6 @@ export function mapCompanyFactError(error: Readonly<{ code?: string | null; mess
   const table: readonly (readonly [RegExp, CompanyFactFailure])[] = [
     [/ai_agent_forbidden/u, "forbidden"],
     [/company_fact_verification_required/u, "verification_required"],
-    [/company_fact_invalid_dates/u, "invalid_dates"],
     [/company_fact_invalid_patch|company_fact_invalid_filter/u, "invalid"],
     [/company_fact_topic_exists/u, "topic_exists"],
     [/company_fact_request_conflict/u, "request_conflict"],

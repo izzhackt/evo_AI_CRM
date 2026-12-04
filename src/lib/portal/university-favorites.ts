@@ -22,8 +22,8 @@ export type FavoriteActionResult =
 export const FAVORITES_BY_IDS_CAP = 30;
 
 /**
- * Строгий разбор ответа student_university_favorites_v1. Любое отклонение
- * формы — null (честная ошибка вместо тихо неполного списка).
+ * Разбор ответа student_university_favorites_v1: лишние ключи пропускаются,
+ * любое другое отклонение формы — null (честная ошибка вместо тихо неполного списка).
  */
 export function parseUniversityFavorites(
   value: unknown,
@@ -33,8 +33,8 @@ export function parseUniversityFavorites(
   for (const entry of value) {
     if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return null;
     const row = entry as Record<string, unknown>;
-    const keys = Object.keys(row);
-    if (keys.length !== 2 || !("institutionId" in row) || !("createdAt" in row)) return null;
+    // Терпимое чтение (правило 3 CLAUDE.md): лишние ключи ответа пропускаются.
+    if (!Object.hasOwn(row, "institutionId") || !Object.hasOwn(row, "createdAt")) return null;
     const institutionId = universityUuid(row.institutionId);
     if (
       !institutionId
@@ -63,13 +63,13 @@ export function chunkInstitutionIds(
 
 /**
  * Разбор ответа student_hidden_university_favorites_v1 (282): число своих
- * избранных вузов, страны которых больше нет в списке продукта. Любое
- * отклонение формы даёт null.
+ * избранных вузов, страны которых больше нет в списке продукта. Лишние
+ * ключи пропускаются, любое другое отклонение формы даёт null.
  */
 export function parseHiddenUniversityFavorites(value: unknown): number | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  if (Object.keys(row).length !== 1 || !Number.isSafeInteger(row.hiddenCount) || (row.hiddenCount as number) < 0) return null;
+  if (!Number.isSafeInteger(row.hiddenCount) || (row.hiddenCount as number) < 0) return null;
   return row.hiddenCount as number;
 }
 

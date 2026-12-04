@@ -4,8 +4,8 @@
 //     «Повторить» и «Продолжить» после обрыва или отмены шлют тот же ключ.
 //  2. Новый ключ только при выборе другого файла (или после успеха).
 //  3. Размер и тип проверяются до отправки; ответ сервера в сообщение не попадает,
-//     из него берётся только код статуса и точная квитанция.
-import { UPLOAD_MAX_BYTES, isUploadDocumentMimeType } from "@web/lib/portal/upload-limits";
+//     из него берётся только код статуса и проверенная квитанция.
+import { parseUploadReceipt as parseWebUploadReceipt } from "@web/lib/portal/upload-receipt";
 import { checkPickedFile, type PickedFile } from "@/domain/documents-model";
 import type { DocumentMimeType } from "@/domain/portal-source";
 
@@ -44,30 +44,9 @@ export type UploadAttempt = Readonly<{
 export type UploadResponse = Readonly<{ status: number; body: unknown }>;
 export type UploadSend = (attempt: UploadAttempt) => Promise<UploadResponse>;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/** Точная квитанция `201 {document:{...}}` (веб: exactUploadReceipt). */
+/** Квитанция `201 {document:{...}}`: общий разборщик веба (терпит лишние ключи ответа). */
 export function parseUploadReceipt(body: unknown, slotId: string): boolean {
-  const exact = (value: unknown, keys: readonly string[]): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).sort().join() === [...keys].sort().join();
-  if (!exact(body, ["document"])) return false;
-  const doc = body.document;
-  return (
-    exact(doc, ["documentSlotId", "documentVersionId", "versionNumber", "originalFilename", "declaredMimeType", "byteSize"]) &&
-    doc.documentSlotId === slotId &&
-    typeof doc.documentVersionId === "string" &&
-    UUID.test(doc.documentVersionId) &&
-    doc.documentVersionId !== "00000000-0000-0000-0000-000000000000" &&
-    Number.isSafeInteger(doc.versionNumber) &&
-    Number(doc.versionNumber) >= 1 &&
-    typeof doc.originalFilename === "string" &&
-    doc.originalFilename.length >= 1 &&
-    doc.originalFilename.length <= 255 &&
-    isUploadDocumentMimeType(doc.declaredMimeType) &&
-    Number.isSafeInteger(doc.byteSize) &&
-    Number(doc.byteSize) >= 1 &&
-    Number(doc.byteSize) <= UPLOAD_MAX_BYTES
-  );
+  return parseWebUploadReceipt(body, slotId) !== null;
 }
 
 /** Статус ответа в ключ строки (веб: uploadFailureMessage) и можно ли повторить без нового файла. */

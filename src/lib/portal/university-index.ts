@@ -176,9 +176,13 @@ function record(value: unknown): Row | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Row : null;
 }
 
-function exact(row: Row, keys: readonly string[]): boolean {
-  const present = Object.keys(row);
-  return present.length === keys.length && present.every((key) => keys.includes(key));
+/**
+ * Терпимое чтение (правило 3 CLAUDE.md): нужные ключи обязаны быть, лишние
+ * ключи ответа пропускаются. Новое поле сервера не роняет уже выпущенные веб
+ * и приложение; значения по-прежнему проверяются строго.
+ */
+function hasKeys(row: Row, keys: readonly string[]): boolean {
+  return keys.every((key) => Object.hasOwn(row, key));
 }
 
 /** Текст каталога 283: то же правило, что `catalog_text_ok` в базе. */
@@ -199,7 +203,7 @@ function count(value: unknown): value is number {
 
 function localized(value: unknown, max: number): LocalizedText | null {
   const row = record(value);
-  if (!row || !exact(row, ["ru", "ky"]) || !text(row.ru, max) || !text(row.ky, max)) return null;
+  if (!row || !hasKeys(row, ["ru", "ky"]) || !text(row.ru, max) || !text(row.ky, max)) return null;
   return { ru: row.ru, ky: row.ky };
 }
 
@@ -207,7 +211,7 @@ const PHOTO_KEYS = ["path", "width", "height", "author", "authorUrl", "sourceNam
 
 function photo(value: unknown, scope: "countries" | "cities"): GeographyPhoto | null {
   const row = record(value);
-  if (!row || !exact(row, PHOTO_KEYS)) return null;
+  if (!row || !hasKeys(row, PHOTO_KEYS)) return null;
   const pattern = new RegExp(`^geography/${scope}/[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{12}\\.(?:jpg|png|webp|avif)$`, "u");
   if (typeof row.path !== "string" || !pattern.test(row.path)
     || !Number.isSafeInteger(row.width) || Number(row.width) < 1 || Number(row.width) > 99999
@@ -230,7 +234,7 @@ function photo(value: unknown, scope: "countries" | "cities"): GeographyPhoto | 
 
 function fact(value: unknown): CityFact | null {
   const row = record(value);
-  if (!row || !exact(row, ["ru", "ky", "sourceUrl", "verifiedOn"]) || !text(row.ru, 200) || !text(row.ky, 200)
+  if (!row || !hasKeys(row, ["ru", "ky", "sourceUrl", "verifiedOn"]) || !text(row.ru, 200) || !text(row.ky, 200)
     || !catalogUrl(row.sourceUrl) || !universityDate(row.verifiedOn)) return null;
   return { ru: row.ru, ky: row.ky, sourceUrl: row.sourceUrl, verifiedOn: row.verifiedOn };
 }
@@ -245,7 +249,7 @@ function cityKeyOf(value: unknown): string | null {
 function city(value: unknown, withCount: boolean): Parsed<DetailCity & { universityCount?: number }> {
   const row = record(value);
   const keys = ["key", "country", "name", "photo", "summary", "fact", ...(withCount ? ["universityCount"] : [])];
-  if (!row || !exact(row, keys)) return bad("keys");
+  if (!row || !hasKeys(row, keys)) return bad("keys");
   if (typeof row.key !== "string" || !CITY_KEY.test(row.key)) return bad("key");
   if (typeof row.country !== "string" || !STUDY_COUNTRY_CODES.includes(row.country)) return bad("country");
   const name = localized(row.name, 100);
@@ -273,7 +277,7 @@ function month(value: unknown): value is string {
 
 function intake(value: unknown): IndexIntake | null {
   const row = record(value);
-  if (!row || !exact(row, ["deadline", "start", "startMonth"])
+  if (!row || !hasKeys(row, ["deadline", "start", "startMonth"])
     || !(row.deadline === null || universityDate(row.deadline))
     || !(row.start === null || universityDate(row.start))
     || !(row.startMonth === null || month(row.startMonth))) return null;
@@ -295,7 +299,7 @@ function university(value: unknown, report: CatalogParseReporter): Parsed<IndexU
   if (!contentText(row.name, 300)) return bad("name");
   if (typeof row.country !== "string" || !STUDY_COUNTRY_CODES.includes(row.country)) return bad("country");
   const note = (reason: string) => report({ item: "university", key: id, reason });
-  if (!exact(row, UNIVERSITY_KEYS)) note("keys");
+  if (!hasKeys(row, UNIVERSITY_KEYS)) note("keys");
   let cityKey: string | null = null;
   if (row.cityKey !== null && row.cityKey !== undefined) {
     if (typeof row.cityKey === "string" && CITY_KEY.test(row.cityKey)) cityKey = row.cityKey;
@@ -350,7 +354,7 @@ const COUNTRY_KEYS = ["code", "name", "photo", "summary", "universityCount", "ci
 /** Карточка страны: код и порядок обязательны (282), остальное деградирует. */
 function country(item: Row, code: string, report: CatalogParseReporter): Omit<IndexCountry, "universityCount" | "cityCount"> {
   const note = (reason: string) => report({ item: "country", key: code, reason });
-  if (!exact(item, COUNTRY_KEYS)) note("keys");
+  if (!hasKeys(item, COUNTRY_KEYS)) note("keys");
   let name = localized(item.name, 100);
   if (!name) {
     note("name");
@@ -371,30 +375,42 @@ function country(item: Row, code: string, report: CatalogParseReporter): Omit<In
 
 /**
  * Разбор `student_university_index_v1`. Отказ всего индекса (null) только
- * при неверной обёртке: ключи ответа, версия, шесть стран в порядке
- * продукта. Неверный город, вуз или поле страны отбрасываются по одному
- * (`report`), счётчики считаются по тому, что осталось (приёмка 7.6.2).
+ * при неверной обёртке: нет нужного ключа, неверная версия или ни одной
+ * известной страны. Лишние ключи ответа пропускаются. Страны идут в порядке
+ * продукта (282) независимо от порядка в ответе; страна, которой нет в
+ * списке продукта этой сборки, или повтор отбрасываются по одному.
+ * Неверный город, вуз или поле страны отбрасываются по одному (`report`),
+ * счётчики считаются по тому, что осталось (приёмка 7.6.2).
  */
 export function parseStudentUniversityIndexResponse(value: unknown, report: CatalogParseReporter = ignore): StudentUniversityIndexResponse | null {
   const row = record(value);
   if (!row) return null;
   if (row.notModified === true) {
-    return exact(row, ["notModified", "version"]) && version(row.version)
-      ? { notModified: true, version: row.version }
-      : null;
+    return version(row.version) ? { notModified: true, version: row.version } : null;
   }
-  if (row.notModified !== false || !exact(row, ["notModified", "version", "countries", "cities", "universities"])
+  if (row.notModified !== false || !hasKeys(row, ["version", "countries", "cities", "universities"])
     || !version(row.version) || !Array.isArray(row.countries) || !Array.isArray(row.cities)
     || !Array.isArray(row.universities) || row.universities.length > 5000 || row.cities.length > 1000
-    || row.countries.length !== STUDY_COUNTRY_CODES.length) return null;
+    || row.countries.length > 100) return null;
 
-  // Страны всегда шесть и в порядке продукта (282).
-  const countryItems: Row[] = [];
-  for (const [index, entry] of row.countries.entries()) {
+  // Страны продукта этой сборки в её порядке (282); незнакомый код (новая
+  // страна сервера) и повтор пропускаются, а не роняют каталог.
+  const countryByCode = new Map<string, Row>();
+  for (const entry of row.countries) {
     const item = record(entry);
-    if (!item || item.code !== STUDY_COUNTRY_CODES[index]) return null;
-    countryItems.push(item);
+    const code = item && typeof item.code === "string" ? item.code : null;
+    if (!item || !code || !STUDY_COUNTRY_CODES.includes(code)) {
+      report({ item: "country", key: code && /^[A-Z]{2}$/u.test(code) ? code : null, reason: "code" });
+      continue;
+    }
+    if (countryByCode.has(code)) {
+      report({ item: "country", key: code, reason: "duplicate" });
+      continue;
+    }
+    countryByCode.set(code, item);
   }
+  const countryCodes = STUDY_COUNTRY_CODES.filter((code) => countryByCode.has(code));
+  if (countryCodes.length === 0) return null;
 
   const cities: (DetailCity & { universityCount?: number })[] = [];
   const cityCountry = new Map<string, string>();
@@ -403,6 +419,11 @@ export function parseStudentUniversityIndexResponse(value: unknown, report: Cata
     const key = parsed.ok ? parsed.value.key : cityKeyOf(entry);
     if (!parsed.ok) {
       report({ item: "city", key, reason: parsed.reason });
+      continue;
+    }
+    // Город страны, которой нет в этой выдаче: страницы для него нет.
+    if (!countryByCode.has(parsed.value.country)) {
+      report({ item: "city", key, reason: "country" });
       continue;
     }
     if (cityCountry.has(parsed.value.key)) {
@@ -422,6 +443,12 @@ export function parseStudentUniversityIndexResponse(value: unknown, report: Cata
       continue;
     }
     let item = parsed.value;
+    // Вуз страны, которой нет в этой выдаче, не попадает ни в одну страну:
+    // сумма вузов по странам должна сходиться с их числом (7.6.2).
+    if (!countryByCode.has(item.country)) {
+      report({ item: "university", key: item.id, reason: "country" });
+      continue;
+    }
     if (ids.has(item.id)) {
       report({ item: "university", key: item.id, reason: "duplicate" });
       continue;
@@ -449,8 +476,8 @@ export function parseStudentUniversityIndexResponse(value: unknown, report: Cata
     if (entry.universityCount !== own) report({ item: "city", key: entry.key, reason: "count" });
     indexCities.push({ ...entry, universityCount: own });
   }
-  const countries: IndexCountry[] = countryItems.map((item, index) => {
-    const code = STUDY_COUNTRY_CODES[index]!;
+  const countries: IndexCountry[] = countryCodes.map((code) => {
+    const item = countryByCode.get(code)!;
     const universityCount = universities.filter((entry) => entry.country === code).length;
     const cityCount = indexCities.filter((entry) => entry.country === code).length;
     if (item.universityCount !== universityCount || item.cityCount !== cityCount) report({ item: "country", key: code, reason: "count" });
@@ -471,7 +498,7 @@ function amount(value: unknown): value is number {
 
 function costRow(value: unknown): Parsed<CostRow> {
   const row = record(value);
-  if (!row || !exact(row, COST_KEYS)) return bad("keys");
+  if (!row || !hasKeys(row, COST_KEYS)) return bad("keys");
   const id = universityUuid(row.id);
   if (!id) return bad("id");
   if (!COST_KINDS.includes(row.kind as CostKind)) return bad("kind");
@@ -488,7 +515,7 @@ function costRow(value: unknown): Parsed<CostRow> {
   const note = row.note === null ? null : localized(row.note, 300);
   if (row.note !== null && !note) return bad("note");
   const source = record(row.source);
-  if (!source || !exact(source, ["kind", "url"])
+  if (!source || !hasKeys(source, ["kind", "url"])
     || !(source.kind === "official" ? catalogUrl(source.url) : ((source.kind === "agency" || source.kind === "evo_document") && source.url === null))) return bad("source");
   if (!universityDate(row.verifiedOn)) return bad("verifiedOn");
   return good({
@@ -515,7 +542,7 @@ function costRow(value: unknown): Parsed<CostRow> {
 
 function fxRate(value: unknown): FxRate | null {
   const row = record(value);
-  if (!row || !exact(row, ["currency", "unitsPerUsd", "asOf", "sourceName"])
+  if (!row || !hasKeys(row, ["currency", "unitsPerUsd", "asOf", "sourceName"])
     || typeof row.currency !== "string" || !/^[A-Z]{3}$/u.test(row.currency)
     || typeof row.unitsPerUsd !== "number" || !Number.isFinite(row.unitsPerUsd) || row.unitsPerUsd <= 0
     || !universityDate(row.asOf) || !text(row.sourceName, 200)) return null;
@@ -530,7 +557,7 @@ function fxRate(value: unknown): FxRate | null {
 function costs(value: unknown, report: CatalogParseReporter): UniversityCosts | null {
   if (value === null) return null;
   const row = record(value);
-  if (!row || !exact(row, ["rows", "fxRates"]) || !Array.isArray(row.rows) || !Array.isArray(row.fxRates)) {
+  if (!row || !hasKeys(row, ["rows", "fxRates"]) || !Array.isArray(row.rows) || !Array.isArray(row.fxRates)) {
     report({ item: "costs", key: null, reason: "shape" });
     return null;
   }
@@ -581,7 +608,7 @@ function costs(value: unknown, report: CatalogParseReporter): UniversityCosts | 
  */
 export function parseStudentUniversityDetail(value: unknown, expectedId: string, report: CatalogParseReporter = ignore): StudentUniversityDetail | null {
   const row = record(value);
-  if (!row || !exact(row, ["university", "country", "city", "favored", "openConsultation", "preparations", "costs"])) return null;
+  if (!row || !hasKeys(row, ["university", "country", "city", "favored", "openConsultation", "preparations", "costs"])) return null;
   const page = parseUniversityPage({ items: [row.university], nextOffset: null });
   const item = page?.items[0];
   const countryRow = record(row.country);
@@ -591,7 +618,7 @@ export function parseStudentUniversityDetail(value: unknown, expectedId: string,
     || typeof row.favored !== "boolean"
     || (row.openConsultation !== null && !openConsultation)) return null;
   const code = countryRow.code;
-  let countryName = exact(countryRow, ["code", "name"]) ? localized(countryRow.name, 100) : null;
+  let countryName = hasKeys(countryRow, ["code", "name"]) ? localized(countryRow.name, 100) : null;
   if (!countryName) {
     report({ item: "country", key: code, reason: "name" });
     countryName = { ru: studyCountryName(code, "ru") ?? code, ky: studyCountryName(code, "ky") ?? code };
@@ -607,7 +634,7 @@ export function parseStudentUniversityDetail(value: unknown, expectedId: string,
   if (row.preparations !== null) {
     const prep = record(row.preparations);
     const studentCaseId = universityUuid(prep?.studentCaseId);
-    if (!prep || !exact(prep, ["studentCaseId", "items"]) || !studentCaseId) return null;
+    if (!prep || !hasKeys(prep, ["studentCaseId", "items"]) || !studentCaseId) return null;
     const items = parseCatalogPreparations(prep.items, studentCaseId);
     if (!items || items.some((entry) => entry.institutionId !== item.id)) return null;
     preparations = { studentCaseId, items };

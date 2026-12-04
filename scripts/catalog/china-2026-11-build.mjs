@@ -25,7 +25,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  CARD_NOTES, acceptCostItems, autoFillRows, basicMajorClean, buildCostRows, cleanedTitleIsFaithful, buildIntakes, buildSummary, collapse, collapseFeeAutoFill, lettersOnly, mergeIntoExisting,
+  CARD_NOTES, acceptCostItems, autoFillRows, basicMajorClean, buildCostRows, cleanedTitleIsFaithful, buildSummary, collapse, collapseFeeAutoFill, lettersOnly, mergeIntoExisting,
   normalizeLanguage, parseAge, parseDurationYears, programmesSentence, scrubOverview, slugify, uniqueProgramId, yearsRu,
 } from "./china-2026-11-lib.mjs";
 import { parseUniversityContent } from "../../src/lib/platform-university-catalog.ts";
@@ -100,7 +100,6 @@ export function programmesForRows(rows, { majors, overrides, sourceUrl, scholars
     if (badAge.has(row.row)) blanked.push({ row: row.row, field: "age" });
     if (badDeadline.has(row.row)) blanked.push({ row: row.row, field: "deadline" });
     const part = {
-      intakeRaw: row.intakeRaw, deadlineRaw: badDeadline.has(row.row) ? "" : row.deadline,
       ageRu: badAge.has(row.row) ? null : parseAge(row.req), scholarship: scholarshipByRow.get(row.row) === true,
     };
     for (const title of titles.map((entry) => overrides.titleOverrides?.[entry] ?? entry)) {
@@ -118,7 +117,8 @@ export function programmesForRows(rows, { majors, overrides, sourceUrl, scholars
     const ages = entry.parts.map((part) => part.ageRu);
     entry.programme = {
       id: entry.id, level: "bachelor", title: entry.title,
-      intakes: buildIntakes({ intakeRaw: entry.parts.map((part) => part.intakeRaw), deadlineRaw: entry.parts.map((part) => part.deadlineRaw), sourceUrl }),
+      // Catalogue intakes were removed (04.12.2026); the key stays empty for the apps that still require it.
+      intakes: [],
       summary: buildSummary({ languageRu: entry.language.ru, ageRu: ages.every((age) => age === ages[0]) ? ages[0] : null, scholarship: entry.parts.some((part) => part.scholarship) }),
       duration: entry.years === null ? null : yearsRu(entry.years), language: entry.language.ru, sourceUrl,
     };

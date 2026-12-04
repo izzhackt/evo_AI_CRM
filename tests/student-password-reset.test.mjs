@@ -229,7 +229,7 @@ test("the cabinet card's reads and requests: its own reset request, read on ever
     "the reset never reuses the cabinet form's request");
   assert.match(page,
     /caseTarget && !isStaffPreview\(actor\)\s+&& \(actor\.systemRole === "admin" \|\| staffHasPermission\(actor, "case\.read\.full"\)\)\s+\? readStudentCaseCabinet\(actor, caseTarget\.studentCaseId\)\.catch\(\(\) => null\) : null,/u,
-    "the Admin and a curator read the cabinet on every tab: the badge «Кабинет» in the case header stands above all tabs");
+    "the Admin and a curator read the cabinet on every tab: the badge «Портал» in the case header stands above all tabs");
   assert.match(read("src/components/staff/profile/CaseCabinetReset.tsx"), /useActionState\(resetStudentPasswordAction,/u);
 });
 

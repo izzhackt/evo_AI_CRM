@@ -4,9 +4,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
-import { parseUniversityContent, parseUniversityDrafts, parseUniversityFilters, parseUniversityPage, universityPublicUrl, universityIntakeId, universityIntakeLabel, UNIVERSITY_PHOTOS } from "../src/lib/platform-university-catalog.ts";
-import { universityBatchRequestId, universityContentHash, universityBatchRows, universityMissingIntakeIds, withStableUniversityIntakeIds } from "../src/lib/server/university-catalog-batch.ts";
-import { universityIntakeStatusKey } from "../src/lib/portal/universities.ts";
+import { parseUniversityContent, parseUniversityDrafts, parseUniversityFilters, parseUniversityPage, readUniversityContent, universityPublicUrl, UNIVERSITY_PHOTOS } from "../src/lib/platform-university-catalog.ts";
+import { universityBatchRequestId, universityContentHash, universityBatchRows } from "../src/lib/server/university-catalog-batch.ts";
 import { universityPhotoUrl } from "../src/lib/university-photo-url.ts";
 import { photoKeyForCard } from "../scripts/catalog/china-photos-sql.mjs";
 // The reader resolves managed photo addresses from NEXT_PUBLIC_SUPABASE_URL (docs/runbooks/selfhosted-cutover.md).
@@ -55,7 +54,7 @@ test("the Student university detail route uses a neutral reader description", ()
     new URL("../src/lib/portal/i18n.ts", import.meta.url),
     "utf8",
   );
-  assert.match(dictionary, /detailLead: "Программы, условия поступления и даты наборов\."/);
+  assert.match(dictionary, /detailLead: "Программы и условия поступления\."/);
   for (const route of [
     "../src/app/(portal)/portal/universities/[id]/page.tsx",
     "../src/components/portal/universities/Detail.tsx",
@@ -94,26 +93,6 @@ test("content hashes ignore JSON property order and exact review retries retain 
   assert.notEqual(universityBatchRequestId(scope, "stage"), universityBatchRequestId(scope, "publish"));
   assert.notEqual(universityBatchRequestId(scope, "stage"), universityBatchRequestId([...scope, "changed"], "stage"));
 });
-test("batch intake identities are stable per published version, valid, unique and change nothing else", () => {
-  const entry = current.find((row) => row.content.programs.filter((program) => program.intakes.length > 0).length >= 2);
-  const bare = { ...entry.content, programs: entry.content.programs.map((program) => ({ ...program, intakes: program.intakes.map(({ id: _id, ...intake }) => intake) })) };
-  const total = bare.programs.reduce((sum, program) => sum + program.intakes.length, 0);
-  assert.equal(universityMissingIntakeIds(bare), total);
-  const kept = "59948000-0000-4000-8000-0000000000aa";
-  const partly = { ...bare, programs: bare.programs.map((program, index) => index === 0 ? { ...program, intakes: program.intakes.map((intake, at) => at === 0 ? { ...intake, id: kept } : intake) } : program) };
-  const identified = withStableUniversityIntakeIds(partly, id, 3);
-  assert.equal(universityMissingIntakeIds(identified), 0);
-  assert.deepEqual(parseUniversityContent(identified), identified);
-  assert.deepEqual(withStableUniversityIntakeIds(partly, id, 3), identified);
-  const ids = identified.programs.flatMap((program) => program.intakes.map((intake) => intake.id));
-  assert.equal(ids[0], kept);
-  assert.equal(new Set(ids).size, ids.length);
-  assert.ok(ids.every(universityIntakeId));
-  const strip = (content) => content.programs.map((program) => program.intakes.map(({ id: _id, ...intake }) => intake));
-  assert.deepEqual(strip(identified), strip(partly));
-  assert.deepEqual({ ...identified, programs: null }, { ...partly, programs: null });
-  assert.notDeepEqual(withStableUniversityIntakeIds(partly, id, 4).programs, identified.programs);
-});
 test("language courses have their own valid filter rather than masquerading as degree programmes", () => {
   assert.ok(current.flatMap((row) => row.content.programs).filter((p) => p.level === "language").length >= 27);
   assert.equal(parseUniversityFilters({ level: "language" }).level, "language");
@@ -147,14 +126,9 @@ test("all real editorial templates have sources and no implied partnerships", ()
   }
   assert.equal(clone().photoKey, "apu");
 });
-test("source gaps remain null instead of imported stale or cross-level deadlines", () => {
-  for (const key of ["apu", "sunway", "mmu"]) assert.ok(current.find((row) => row.key === key).content.programs.every((program) => program.intakes.every((intake) => intake.applicationDeadline === null)));
-  const uncertain = clone().programs.find((p) => p.level === "foundation").intakes.find((i) => i.status === "needs_reconfirmation");
-  assert.equal(uncertain.startDate, null); assert.equal(uncertain.startMonth, "2026-11"); assert.equal(uncertain.applicationDeadline, null);
-});
 test("content is closed at all nesting levels and rejects private metadata", () => {
-  for (const target of ["root", "program", "intake"]) {
-    const value = clone(); const row = target === "root" ? value : target === "program" ? value.programs[0] : value.programs[0].intakes[0];
+  for (const target of ["root", "program"]) {
+    const value = clone(); const row = target === "root" ? value : value.programs[0];
     row.internalNotes = "private"; assert.equal(parseUniversityContent(value), null);
   }
   for (const value of [null, {}, [], "text", 1]) assert.equal(parseUniversityContent(value), null);
@@ -163,12 +137,11 @@ test("HTTPS links reject credentials, ports, private literals, fragments and sec
   for (const url of ["http://university.edu", "https://user:pass@university.edu", "https://127.0.0.1", "https://[::1]", "https://university.local", "https://university.edu:8080", "https://university.edu#token", "https://university.edu?token=x", "https://university.edu?%74oken=x", "https://university.edu?authorization", "https://university.edu\\@other.edu", " HTTPS://university.edu"]) assert.equal(universityPublicUrl(url), false, url);
   assert.equal(universityPublicUrl("https://future-university.ac.uk/course?id=123"), true);
 });
-test("dates, timezone, repeated program IDs and control characters are rejected", () => {
+test("dates, intakes (removed from the catalogue), repeated program IDs and control characters are rejected", () => {
   const variants = [
-    (v) => v.programs[0].intakes[0].applicationDeadline = "2026-02-30",
-    (v) => v.programs[0].intakes[0].deadlineTime = "17:00",
-    (v) => v.programs[0].intakes[0].timezone = "not/a-timezone",
-    (v) => v.programs[0].intakes[0].startMonth = "2026-11",
+    (v) => v.programs[0].intakes = [{ label: "Сентябрь 2026" }],
+    (v) => delete v.programs[0].intakes,
+    (v) => v.verifiedOn = "2026-02-30",
     (v) => v.programs.push(structuredClone(v.programs[0])),
     (v) => v.programs[0].id = 1,
     (v) => v.name += "\u0000",
@@ -176,44 +149,44 @@ test("dates, timezone, repeated program IDs and control characters are rejected"
   ];
   for (const mutate of variants) { const v = clone(); mutate(v); assert.equal(parseUniversityContent(v), null); }
 });
-test("deadline display ages correctly in declared timezone without opening unknown intakes", () => {
-  const intake = { ...clone().programs[0].intakes[0], applicationDeadline: "2026-09-23", deadlineTime: "17:00", timezone: "Asia/Shanghai", status: "open" };
-  assert.match(universityIntakeLabel(intake, new Date("2026-09-23T08:59:00Z")), /открыт/);
-  assert.match(universityIntakeLabel(intake, new Date("2026-09-23T09:00:00Z")), /срок приёма прошёл/);
-  assert.equal(universityIntakeStatusKey(intake, new Date("2026-09-23T09:00:00Z")), "intakeStatus.closed");
-  assert.match(universityIntakeLabel(intake, new Date("2026-09-23T09:01:00Z")), /срок приёма прошёл/);
-  assert.match(universityIntakeLabel({ ...intake, applicationDeadline: null, deadlineTime: null, status: "unknown" }, new Date("2026-09-23T09:01:00Z")), /уточнения/);
-});
-test("uncertain deadlines cannot become expired by a date comparison or an assumed UTC zone", () => {
-  const now = new Date("2026-09-23T09:01:00Z");
-  const past = { ...clone().programs[0].intakes[0], applicationDeadline: "2026-09-01", deadlineTime: "17:00", timezone: "Asia/Shanghai", status: "open" };
-  for (const [status, portalStatus, staffLabel] of [
-    ["unknown", "intakeStatus.unclear", /уточнения/],
-    ["needs_reconfirmation", "intakeStatus.needsConfirmation", /подтвердить/],
-  ]) {
-    assert.equal(universityIntakeStatusKey({ ...past, status }, now), portalStatus);
-    assert.match(universityIntakeLabel({ ...past, status }, now), staffLabel);
-  }
-  const unzoned = { ...past, deadlineTime: null, timezone: null };
-  assert.equal(universityIntakeStatusKey(unzoned, now), "intakeStatus.needsConfirmation");
-  assert.match(universityIntakeLabel(unzoned, now), /уточнить/);
-  const abbreviated = { ...past, timezone: "CET" };
-  assert.equal(universityIntakeStatusKey(abbreviated, now), "intakeStatus.needsConfirmation");
-  assert.match(universityIntakeLabel(abbreviated, now), /уточнить/);
-  assert.equal(universityIntakeStatusKey({ ...unzoned, status: "closed" }, now), "intakeStatus.closed");
-  assert.match(universityIntakeLabel({ ...unzoned, status: "closed" }, now), /закрыт/);
-});
 test("query filters reject duplicate/unknown fields and retain non-initial countries", () => {
   assert.deepEqual(parseUniversityFilters({ q: "University", country: "DE", level: "master", offset: "30" }), { query: "University", country: "DE", level: "master", offset: 30 });
   for (const value of [{ country: ["CN", "MY"] }, { q: ["a", "b"] }, { case: id }, { offset: "01" }, { offset: "50001" }, { level: "all" }, { country: "China" }]) assert.equal(parseUniversityFilters(value), null);
 });
-test("published and draft DTOs reject raw registry/provenance extras and malformed versions", () => {
+test("written content stays strict; read content ignores unknown keys and copies none", () => {
+  const content = clone();
+  const extra = structuredClone(content);
+  extra.newField = 1;
+  extra.programs[0].newField = 1;
+  assert.deepEqual(readUniversityContent(content), parseUniversityContent(content));
+  assert.deepEqual(readUniversityContent(extra), parseUniversityContent(content));
+  assert.equal(JSON.stringify(readUniversityContent(extra)).includes("newField"), false);
+  // Old content that still carries intakes reads as the same card with none: a reader ignores them, a writer rejects them.
+  const legacy = structuredClone(content);
+  legacy.programs[0].intakes = [{ label: "Сентябрь 2026", status: "open", note: "", whatever: 1 }];
+  assert.deepEqual(readUniversityContent(legacy), content);
+  assert.equal(parseUniversityContent(legacy), null);
+  for (const broken of [{ ...content, newField: 1 }, { ...content, programs: [{ ...content.programs[0], newField: 1 }] }]) {
+    assert.equal(parseUniversityContent(broken), null, "the editor and save action keep rejecting unknown keys");
+  }
+  const { overview: _missing, ...withoutOverview } = content;
+  assert.equal(readUniversityContent(withoutOverview), null);
+  assert.equal(readUniversityContent({ ...extra, verifiedOn: "2026-02-30" }), null);
+});
+test("published pages drop unknown extras; drafts reject them; malformed versions fail", () => {
   const item = { id, version: 1, publishedAt: "2026-09-10T00:00:00+00:00", content: clone() };
   assert.deepEqual(parseUniversityPage({ items: [item], nextOffset: null }), { items: [item], nextOffset: null });
-  assert.equal(parseUniversityPage({ items: [{ ...item, source_registry_id: id }], nextOffset: null }), null);
+  // Rule 3 (tolerant reader): a published page is a read response; an unknown
+  // extra key is ignored at every level and never reaches the DTO.
+  const extra = structuredClone(item);
+  extra.source_registry_id = id;
+  extra.content.registryNote = "raw";
+  extra.content.programs[0].ranking = 1;
+  extra.content.programs[0].intakes = [{ internalNote: "raw" }];
+  assert.deepEqual(parseUniversityPage({ items: [extra], nextOffset: null, total: 1 }), { items: [item], nextOffset: null });
   assert.equal(parseUniversityPage({ items: [item, item], nextOffset: null }), null);
   assert.equal(parseUniversityPage({ items: [{ ...item, version: "1" }], nextOffset: null }), null);
-  // `reviewKind` is part of the draft DTO since the intake-id review (content | intake_ids); `intake_ids` needs a published base.
+  // `reviewKind` is part of the draft DTO (content | intake_ids); old `intake_ids` drafts stay readable, `intake_ids` needs a published base.
   const draft = { id, institutionId: null, baseVersion: 0, createdAt: "2026-09-10T00:00:00Z", status: "draft", content: clone(), reason: "Review source", reviewKind: "content" };
   assert.deepEqual(parseUniversityDrafts([draft]), [draft]);
   assert.equal(parseUniversityDrafts([{ ...draft, email: "private@example.invalid" }]), null);
@@ -224,7 +197,7 @@ test("published and draft DTOs reject raw registry/provenance extras and malform
   assert.equal(parseUniversityDrafts([{ ...draft, reviewKind: "intake_ids" }]), null, "intake_ids needs a published institution and base version");
   assert.deepEqual(parseUniversityDrafts([{ ...draft, reviewKind: "intake_ids", institutionId: id, baseVersion: 1 }]), [{ ...draft, reviewKind: "intake_ids", institutionId: id, baseVersion: 1 }]);
 });
-test("real catalogue content renders known facts without missing-field or uncertain-intake UI", async () => {
+test("real catalogue content renders known facts without missing-field or intake UI", async () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   // Compile the actual shared reader and photo component. React, ReactDOM and
   // Next remain real package imports; the child uses their ordinary SSR exports
@@ -307,25 +280,16 @@ test("real catalogue content renders known facts without missing-field or uncert
       assert.equal(/<dt\b[^>]*>Язык обучения<\/dt>/.test(article), program.language !== null, `${key}/${program.id}: language row`);
       if (program.duration) assert.ok(article.includes(escape(program.duration)), `${key}/${program.id}: duration value`);
       if (program.language) assert.ok(article.includes(escape(program.language)), `${key}/${program.id}: language value`);
-      // Э6: intakes are rows of the programme's table — the label is the row header.
-      const shown = [...article.matchAll(/<th role="rowheader" scope="row"[^>]*>([\s\S]*?)<\/th>/g)].map((match) => match[1]);
-      const known = program.intakes.filter((intake) => ["announced", "open", "closed"].includes(intake.status));
-      assert.deepEqual(shown, known.map((intake) => escape(intake.label)), `${key}/${program.id}: only known intakes`);
-      const cells = (name) => [...article.matchAll(new RegExp(`<td[^>]*data-cell="${name}"[^>]*>([\\s\\S]*?)</td>`, "g"))].map((match) => match[1]);
-      assert.equal(cells("start").filter((cell) => cell.includes("<time")).length, known.filter((intake) => intake.startDate || intake.startMonth).length, `${key}/${program.id}: start dates`);
-      assert.equal(cells("deadline").filter((cell) => cell.includes("<time")).length, known.filter((intake) => intake.applicationDeadline).length, `${key}/${program.id}: deadlines`);
+      // Наборы ушли из каталога (решение владельца 04.12.2026): у программы нет строк наборов.
+      assert.doesNotMatch(article, /<th role="rowheader" scope="row"|data-cell="(?:start|deadline)"/u, `${key}/${program.id}: no intake rows`);
     }
   }
   const apu = rendered.find((row) => row.key === "apu").html;
-  assert.doesNotMatch(apu, /Ноябрь 2026 — уточнить день/);
-  assert.match(apu, /datetime="2026-09-28"/i);
+  assert.doesNotMatch(apu, /Ноябрь 2026 — уточнить день|datetime="2026-09-28"/i, "no intake dates on the card");
   const utm = rendered.find((row) => row.key === "utm").html;
-  assert.match(utm, /datetime="2026-07-17"/i);
-  assert.match(utm, /Приём[^<]*закрыт/);
+  assert.doesNotMatch(utm, /datetime="2026-07-17"|Приём[^<]*закрыт/i, "no intake dates or status on the card");
   const ecust = rendered.find((row) => row.key === "ecust").html;
-  assert.match(ecust, /datetime="2026-07-10"/i);
-  assert.match(ecust, /self-sponsored/);
-  assert.match(ecust, /30 апреля/);
+  assert.doesNotMatch(ecust, /datetime="2026-07-10"/i);
   const macerata = rendered.find((row) => row.key === "university-of-macerata").html;
   assert.match(macerata, /12 лет/);
   assert.match(macerata, /английский B2/);
@@ -333,6 +297,5 @@ test("real catalogue content renders known facts without missing-field or uncert
   const ema = rendered.find((row) => row.key === "ecole-de-management-applique").html;
   assert.doesNotMatch(ema, /Язык обучения|язык группы уточнить/);
   const xisu = rendered.find((row) => row.key === "xi-an-international-studies-university").html;
-  assert.match(xisu, /datetime="2026-03-31"/i);
-  assert.match(xisu, /Срок подачи относится к стипендиальному маршруту набора 2026/);
+  assert.doesNotMatch(xisu, /datetime="2026-03-31"/i, "no intake deadline on the card");
 });

@@ -35,7 +35,7 @@ export const REQUEST_SOURCE_WORDS: Readonly<Record<RequestRow["source"], string>
   website: "Сайт", whatsapp: "WhatsApp", phone_call: "Звонок", platform_application: "Анкета", portal_consultation: "Консультация",
 };
 const KIND_WORDS: Readonly<Record<RequestKind, string>> = {
-  lead: "Заявки с сайта и WhatsApp", application: "Анкеты", consultation: "Консультации из кабинета",
+  lead: "Заявки с сайта и WhatsApp", application: "Анкеты", consultation: "Консультации с портала",
 };
 
 const TIME = new Intl.DateTimeFormat("en-GB", {
@@ -151,10 +151,10 @@ const ARRIVALS: Readonly<Record<Exclude<RequestSourceFilter, "all">, string>> = 
   whatsapp: "обращения из WhatsApp, когда он подключён",
   phone_call: "звонки с неизвестных номеров",
   platform_application: "анкеты поступающих с сайта",
-  portal_consultation: "запросы консультаций из кабинета студента",
+  portal_consultation: "запросы консультаций с портала студента",
 };
 const KIND_ARRIVALS: Readonly<Record<RequestKind, string>> = {
-  lead: "заявки с сайта и из WhatsApp", application: "анкеты поступающих", consultation: "запросы консультаций из кабинета студента",
+  lead: "заявки с сайта и из WhatsApp", application: "анкеты поступающих", consultation: "запросы консультаций с портала студента",
 };
 
 /**

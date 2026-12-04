@@ -3,12 +3,13 @@
  * Чистый модуль: без React, сервера и ввода-вывода. Общий словарь для CRM (чип в Student 360), для тестов и для
  * кода, который читает ответы `platform.portal_ai_consent_get_v1` / `platform.staff_student_ai_consent_v1`.
  *
- * Версия текста политики ЗДЕСЬ и в базе (`platform_private.student_ai_consent_policy_version()`) — одно значение:
- * `tests/ai-agents-consent.test.mjs` сверяет их по тексту миграции. Новая версия — новая миграция и эта константа.
+ * Версия текста политики — одна константа `AI_CONSENT_POLICY_VERSION` в `src/lib/portal/ai-consent.ts` (её же берут
+ * кабинет и приложение); в базе то же значение возвращает `platform_private.student_ai_consent_policy_version()`, и
+ * `tests/portal-ai-consent.test.mjs` сверяет их по последней миграции. Новая версия — новая миграция и та константа.
  */
 
 /** Действующая версия текста политики; решение студента на другой версии считается «не решено». */
-export const AI_CONSENT_POLICY_VERSION = "2026-10-25";
+export { AI_CONSENT_POLICY_VERSION } from "../portal/ai-consent.ts";
 
 export const AI_CONSENT_STATUSES = ["granted", "declined"] as const;
 export type AiConsentStatus = (typeof AI_CONSENT_STATUSES)[number];
@@ -83,7 +84,7 @@ export function aiConsentChip(consent: StaffAiConsent): AiConsentChip {
     return { tone: "neutral", label: "ИИ: разрешено", title: "Студент разрешил ИИ-помощников: помощники могут читать его документы и переписку." };
   }
   return consent.aiAllowed
-    ? { tone: "neutral", label: "ИИ: не спрашивали", title: "У студента нет кабинета: помощники работают по договору и политике конфиденциальности." }
+    ? { tone: "neutral", label: "ИИ: не спрашивали", title: "У студента нет портала: помощники работают по договору и политике конфиденциальности." }
     : { tone: "neutral", label: "ИИ: не спрашивали", title: "Студент ещё не решил или разрешил на прежней версии текста: пока он не разрешит снова, помощники не читают его документы и переписку." };
 }
 
@@ -97,5 +98,5 @@ export function aiConsentLine(consent: StaffAiConsent): Readonly<{ words: string
   const { title } = aiConsentChip(consent);
   if (consent.status === "declined") return { words: "Студент не разрешил", hint: title };
   if (consent.status === "granted") return { words: "Студент разрешил", hint: title };
-  return { words: consent.aiAllowed ? "У студента нет кабинета" : "Студент ещё не решил", hint: title };
+  return { words: consent.aiAllowed ? "У студента нет портала" : "Студент ещё не решил", hint: title };
 }

@@ -50,7 +50,7 @@ export function AnswerCaseHelpForm({ caseId, request, onSaved }: { caseId: strin
   return <form className="mt-4 space-y-3" onSubmit={event => { event.preventDefault(); command.submit({ caseId, id: request.id, answer, version: request.version, requestId: crypto.randomUUID() }); }}>
     <label className="grid gap-1.5 text-sm text-fg-2">Ответ студенту<textarea className={INPUT} required rows={3} maxLength={4000} readOnly={command.blocked} value={answer} onChange={event => setAnswer(event.target.value)} /></label>
     <Result command={command} />
-    {command.result?.ok ? <button type="button" className={SECONDARY} onClick={command.reset}>Дополнить ответ</button> : <button className={QUEUE_CONFIRM} disabled={command.pending || Boolean(command.result && !command.result.ok && ["stale", "request_conflict"].includes(command.result.code))}>{command.pending ? "Сохраняем…" : command.result && !command.result.ok && command.result.code === "unavailable" ? "Проверить сохранение" : "Сохранить ответ в кабинете"}</button>}
+    {command.result?.ok ? <button type="button" className={SECONDARY} onClick={command.reset}>Дополнить ответ</button> : <button className={QUEUE_CONFIRM} disabled={command.pending || Boolean(command.result && !command.result.ok && ["stale", "request_conflict"].includes(command.result.code))}>{command.pending ? "Сохраняем…" : command.result && !command.result.ok && command.result.code === "unavailable" ? "Проверить сохранение" : "Сохранить ответ на портале"}</button>}
   </form>;
 }
 function generatedLabel(file: PacketGeneratedExport) {

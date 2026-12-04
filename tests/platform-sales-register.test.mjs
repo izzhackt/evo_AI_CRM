@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseSalesDate, parseSalesInteger, parseSalesRegisterWorkspace } from "../src/lib/platform-sales-register-contract.ts";
+import { ADMISSIONS_DIRECT_CURRENCIES } from "../src/lib/admissions-direct-student-contract.ts";
+import { SPEND_CURRENCIES } from "../src/lib/marketing-contract.ts";
+import { MONEY_CURRENCIES } from "../src/lib/money-currencies.ts";
+import { parseSalesDate, parseSalesInteger, parseSalesRegisterWorkspace, SALES_CURRENCIES } from "../src/lib/platform-sales-register-contract.ts";
 
 // Pure boundary/source assertions; no fake successful RPC or business actor.
 test("sales scalar boundaries reject date rollover, infinity and unsafe money", () => {
@@ -242,4 +245,13 @@ test("migration 258 patches the released sale command by one verified anchor and
   // 182 and 130 stay untouched: the fix is on the writing side (the code, comments aside, never names them).
   const code = sql.split("\n").filter((line) => !/^\s*--/u.test(line)).join("\n");
   assert.doesNotMatch(code, /respond_student_case_handoff|ALTER TABLE platform\.student_case_handoff_acknowledgements/u);
+});
+
+// One currency list for staff money (CLAUDE.md, rule 1, owner 04.12.2026).
+test("sale, direct-student and marketing money use one currency set; the spend form keeps its own order", () => {
+  assert.deepEqual([...MONEY_CURRENCIES], ["USD", "EUR", "KGS"]);
+  assert.equal(SALES_CURRENCIES, MONEY_CURRENCIES);
+  assert.equal(ADMISSIONS_DIRECT_CURRENCIES, MONEY_CURRENCIES);
+  assert.deepEqual([...SPEND_CURRENCIES], ["USD", "KGS", "EUR"], "the spend form's display order");
+  assert.deepEqual([...SPEND_CURRENCIES].sort(), [...MONEY_CURRENCIES].sort(), "same currencies as the shared set");
 });

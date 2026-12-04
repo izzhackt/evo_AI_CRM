@@ -11,7 +11,6 @@ import {
   countryUniversitiesWithoutCity,
   countryUniversityGroups,
   countryViewFromQuery,
-  nearestIndexIntake,
   parseStudentUniversityDetail,
   parseStudentUniversityIndexResponse,
   resolveUniversitiesRoute,
@@ -32,7 +31,8 @@ import {
   summarizeCosts,
 } from "../src/lib/portal/university-costs.ts";
 import { PORTAL_DICTIONARIES } from "../src/lib/portal/i18n.ts";
-import { nearestUniversityIntake } from "../src/lib/portal/universities.ts";
+import { bishkekDay } from "../src/lib/platform-organization-time.ts";
+import { dayInOrganizationTimezone } from "../src/lib/platform-task-deadline.ts";
 
 /**
  * Контракт веба S3 с миграцией 283 (docs/catalog/geography-costs-contract.md,
@@ -65,6 +65,7 @@ const city = (key, country, universityCount, ru) => ({
 const university = (id, uniName, country, cityKey, overrides = {}) => ({
   id, name: uniName, country, cityKey, cityLabel: cityKey ? "Город" : null,
   levels: ["language", "bachelor"], photoKey: "apu",
+  // Old responses still carry `intakes`: the reader ignores them.
   intakes: [{ deadline: "2027-03-31", start: "2027-09-01", startMonth: "2027-09" }],
   hasCosts: true, ...overrides,
 });
@@ -109,7 +110,7 @@ test("the index parser accepts the contract shape and a notModified reply", () =
     parseStudentUniversityIndexResponse({ notModified: true, version: "g1.abc" }),
     { notModified: true, version: "g1.abc" },
   );
-  assert.equal(parseStudentUniversityIndexResponse({ notModified: true, version: "g1.abc", countries: [] }), null);
+  assert.equal(parseStudentUniversityIndexResponse({ notModified: true, version: "g1.\n" }), null);
   // Ключ фото вне библиотеки этой сборки: заглушка «нет фото», каталог цел.
   const unknownPhoto = indexFixture();
   unknownPhoto.universities[0].photoKey = "not-in-library";
@@ -118,11 +119,9 @@ test("the index parser accepts the contract shape and a notModified reply", () =
 
 test("the index parser refuses only a broken envelope", () => {
   const broken = [
-    (value) => { value.extra = 1; },
-    (value) => { value.countries.reverse(); },
-    (value) => { value.countries.pop(); },
-    (value) => { value.countries[0].code = "PL"; },
-    (value) => { value.countries[2] = null; },
+    (value) => { delete value.cities; },
+    (value) => { delete value.version; },
+    (value) => { value.countries = value.countries.map((entry) => ({ ...entry, code: "PL" })); },
     (value) => { value.version = "g1.\n"; },
     (value) => { value.cities = {}; },
     (value) => { value.universities = null; },
@@ -133,6 +132,62 @@ test("the index parser refuses only a broken envelope", () => {
     mutate(value);
     assert.equal(parseStudentUniversityIndexResponse(value), null, `mutation ${index}`);
   }
+});
+
+// Правило 3 CLAUDE.md (терпимое чтение): новое поле или новая страна
+// сервера не роняют каталог уже выпущенных веба и приложения.
+test("unknown extra keys anywhere in the index parse to the same result", () => {
+  const expected = parseStudentUniversityIndexResponse(indexFixture());
+  const value = indexFixture();
+  value.extra = 1;
+  value.countries.forEach((entry) => { entry.flag = "🇨🇳"; });
+  value.cities.forEach((entry) => { entry.population = 1; });
+  value.cities[0].photo.blurhash = "x";
+  value.cities[0].fact.extra = "x";
+  value.universities.forEach((entry) => { entry.rank = 1; });
+  const issues = [];
+  assert.deepEqual(parseStudentUniversityIndexResponse(value, (issue) => issues.push(issue)), expected);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(
+    parseStudentUniversityIndexResponse({ notModified: true, version: "g1.abc", countries: [] }),
+    { notModified: true, version: "g1.abc" },
+  );
+});
+
+test("countries follow the product order; unknown, repeated or missing countries degrade alone", () => {
+  const expected = parseStudentUniversityIndexResponse(indexFixture());
+  const reversed = indexFixture();
+  reversed.countries.reverse();
+  assert.deepEqual(parseStudentUniversityIndexResponse(reversed), expected);
+
+  // Седьмая страна сервера, которой нет в этой сборке, и повтор пропускаются.
+  const seventh = indexFixture();
+  seventh.countries.splice(3, 0, { ...seventh.countries[0], code: "PL" }, clone(seventh.countries[1]), null);
+  seventh.cities.push(city("warsaw", "PL", 1, "Варшава"));
+  seventh.universities.push(university("0b9c2f8e-3f0a-4b8e-9d55-7a1d2c3e4f60", "Warsaw University", "PL", "warsaw"));
+  const issues = [];
+  assert.deepEqual(parseStudentUniversityIndexResponse(seventh, (issue) => issues.push(issue)), expected);
+  assert.deepEqual(issues, [
+    { item: "country", key: "PL", reason: "code" },
+    { item: "country", key: "MY", reason: "duplicate" },
+    { item: "country", key: null, reason: "code" },
+    { item: "city", key: "warsaw", reason: "country" },
+    { item: "university", key: "0b9c2f8e-3f0a-4b8e-9d55-7a1d2c3e4f60", reason: "country" },
+  ]);
+
+  // Страны продукта нет в выдаче: нет ни её карточки, ни её городов и вузов.
+  const fewer = indexFixture();
+  fewer.countries = fewer.countries.filter((entry) => entry.code !== "TR");
+  const missing = [];
+  const parsed = parseStudentUniversityIndexResponse(fewer, (issue) => missing.push(issue));
+  assert.deepEqual(parsed.index.countries.map((entry) => entry.code), ["CN", "MY", "AE", "IT", "CZ"]);
+  assert.equal(parsed.index.universities.some((entry) => entry.country === "TR"), false);
+  assert.equal(parsed.index.cities.some((entry) => entry.country === "TR"), false);
+  assert.equal(parsed.index.countries.reduce((sum, entry) => sum + entry.universityCount, 0), parsed.index.universities.length);
+  assert.deepEqual(missing, [
+    { item: "city", key: "istanbul", reason: "country" },
+    { item: "university", key: ids[0], reason: "country" },
+  ]);
 });
 
 // Review S3 веба, F12: одна неверная карточка больше не делает весь
@@ -181,9 +236,6 @@ test("one broken city, university or country field degrades only itself", () => 
     ["a city fact over http", (v) => { v.cities[0].fact.sourceUrl = "http://example.org/fact"; }, null, "fact"],
     ["a city without its summary", (v) => { v.cities[0].summary = null; }, null, "summary"],
     ["a city name with a soft hyphen", (v) => { v.cities[0].name.ru = "Шан\u00adхай"; }, null, "name"],
-    ["an impossible intake date", (v) => { v.universities[2].intakes = [{ deadline: "2027-02-30", start: null, startMonth: null }]; },
-      (index) => assert.deepEqual(index.universities.find((entry) => entry.id === ids[2]).intakes, []),
-      [{ item: "university", key: ids[2], reason: "intakes" }]],
     ["repeated levels", (v) => { v.universities[2].levels = ["bachelor", "bachelor"]; },
       (index) => assert.deepEqual(index.universities.find((entry) => entry.id === ids[2]).levels, ["bachelor"]),
       [{ item: "university", key: ids[2], reason: "levels" }]],
@@ -283,13 +335,16 @@ test("search finds universities by city (Russian, Latin key) and country, and ci
   assert.deepEqual(searchCities(index.cities, "  "), []);
 });
 
-test("the nearest intake from the index follows the full-card rule", () => {
-  const content = JSON.parse(read("src/lib/server/university-catalog-reviewed-malaysia.json")).find((entry) => entry.key === "apu").content;
-  const intakes = content.programs.flatMap((program) => program.intakes)
-    .filter((intake) => intake.status === "open" || intake.status === "announced")
-    .map((intake) => ({ deadline: intake.applicationDeadline, start: intake.startDate, startMonth: intake.startMonth }));
-  for (const now of ["2026-01-01", "2026-09-25", "2026-11-25", "2030-01-01"]) {
-    assert.deepEqual(nearestIndexIntake(intakes, new Date(`${now}T12:00:00Z`)), nearestUniversityIntake(content, new Date(`${now}T12:00:00Z`)), now);
+test("bishkekDay is the organization calendar day, the same as the Asia/Bishkek formatter", () => {
+  assert.equal(bishkekDay(new Date("2026-12-03T17:59:59.999Z")), "2026-12-03");
+  assert.equal(bishkekDay(new Date("2026-12-03T18:00:00Z")), "2026-12-04", "00:00 in Bishkek is the new day");
+  assert.equal(bishkekDay(Date.UTC(2026, 11, 31, 18)), "2027-01-01");
+  assert.throws(() => bishkekDay(new Date("not a date")), RangeError);
+  const zone = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bishkek", year: "numeric", month: "2-digit", day: "2-digit" });
+  for (let ms = Date.UTC(2026, 0, 1); ms < Date.UTC(2028, 0, 1); ms += 7 * 3_600_000 + 13 * 60_000) {
+    const at = new Date(ms);
+    assert.equal(bishkekDay(at), zone.format(at), at.toISOString());
+    assert.equal(dayInOrganizationTimezone(at), zone.format(at), at.toISOString());
   }
 });
 
@@ -404,13 +459,43 @@ test("the detail parser takes the single-call page and hides nothing it was give
   assert.equal(parseStudentUniversityDetail(withoutCity, UNIVERSITY_ID).city, null);
 });
 
+test("unknown extra keys in the university detail parse to the same result", () => {
+  const expected = parseStudentUniversityDetail(detailFixture(), UNIVERSITY_ID);
+  const value = detailFixture();
+  value.extra = true;
+  value.university.extra = 1;
+  value.university.content.extra = 1;
+  value.university.content.programs[0].extra = 1;
+  value.university.content.programs[0].intakes = [{ extra: 1 }];
+  value.country.extra = 1;
+  if (value.city) value.city.extra = 1;
+  if (value.costs) {
+    value.costs.extra = 1;
+    value.costs.rows.forEach((row) => { row.extra = 1; });
+    value.costs.fxRates.forEach((row) => { row.extra = 1; });
+  }
+  assert.notEqual(expected, null);
+  assert.deepEqual(parseStudentUniversityDetail(value, UNIVERSITY_ID), expected);
+
+  // Открытая заявка на консультацию с лишним полем.
+  const receipt = { requestId: "2c1f0a3e-5b6d-4e7f-8a9b-0c1d2e3f4a5b", status: "requested", institutionId: UNIVERSITY_ID,
+    institutionName: "APU", note: null, requestedAt: "2026-09-19T10:00:00+00:00", handledAt: null };
+  const withReceipt = detailFixture();
+  withReceipt.openConsultation = receipt;
+  const withExtraReceipt = detailFixture();
+  withExtraReceipt.openConsultation = { ...receipt, channel: "app" };
+  const parsed = parseStudentUniversityDetail(withReceipt, UNIVERSITY_ID);
+  assert.deepEqual(parsed.openConsultation, receipt);
+  assert.deepEqual(parseStudentUniversityDetail(withExtraReceipt, UNIVERSITY_ID), parsed);
+});
+
 test("the detail parser refuses another university and broken personal state", () => {
   assert.equal(parseStudentUniversityDetail(detailFixture(), "c9a9ae33-e396-49ec-8c6c-1e42a80dc627"), null);
   const broken = [
     (value) => { value.country.code = "CN"; },
     (value) => { value.country = null; },
     (value) => { value.favored = "yes"; },
-    (value) => { value.extra = true; },
+    (value) => { delete value.favored; },
     (value) => { value.university.content = null; },
     (value) => { value.openConsultation = { requestId: "x" }; },
     (value) => { value.preparations = { studentCaseId: "x", items: [] }; },
@@ -432,8 +517,13 @@ test("a broken cost row, rate or city degrades only itself on the university pag
       (d) => assert.deepEqual(rowIds(d), ["1", "3"]), [{ item: "cost", key: "785b342e-0000-4000-8000-000000000002", reason: "source" }]],
     ["an official row without an address", (v) => { v.costs.rows[0].source = { kind: "official", url: null }; },
       (d) => assert.deepEqual(rowIds(d), ["2", "3"]), [{ item: "cost", key: "785b342e-0000-4000-8000-000000000001", reason: "source" }]],
-    ["an agency name on a row", (v) => { v.costs.rows[0].sourceName = "EDUPRCHINA"; },
-      (d) => assert.deepEqual(rowIds(d), ["2", "3"]), [{ item: "cost", key: "785b342e-0000-4000-8000-000000000001", reason: "keys" }]],
+    // Лишнее поле строки (правило 3, терпимое чтение) не роняет строку и не
+    // доходит до экрана: разборщик отдаёт только известные поля.
+    ["an unknown extra field on a row", (v) => { v.costs.rows[0].sourceName = "EDUPRCHINA"; },
+      (d) => {
+        assert.deepEqual(rowIds(d), ["1", "2", "3"]);
+        assert.equal(Object.hasOwn(d.costs.rows[0], "sourceName"), false);
+      }, []],
     ["a maximum below the minimum", (v) => { v.costs.rows[0].amountMaxMinor = 100; }, (d) => assert.deepEqual(rowIds(d), ["2", "3"]),
       [{ item: "cost", key: "785b342e-0000-4000-8000-000000000001", reason: "amount" }]],
     ["a fractional amount", (v) => { v.costs.rows[0].amountMinMinor = 1.5; }, (d) => assert.deepEqual(rowIds(d), ["2", "3"]),
@@ -549,7 +639,9 @@ test("catalog screens read one cached index and the university page one RPC", ()
   assert.match(source, /const first = await callIndex\(known\);\s*if \(!first\.notModified\) return remember/u);
   const detailPage = read("src/app/(portal)/portal/universities/[id]/page.tsx");
   assert.match(detailPage, /readStudentUniversityDetail\(id\)/u);
-  assert.doesNotMatch(detailPage, /readStudentUniversities\(|readStudentCatalogPreparations|readOwnConsultationRequests|readStudentUniversityFavorites/u);
+  // Выбранные программы (v2, 392) читаются параллельно с карточкой: `preparations` карточки знает только прежний выбор набора.
+  assert.match(detailPage, /const chosen = readStudentCatalogPreparationsFor\(actor\)\.catch\(\(\) => null\);/u);
+  assert.doesNotMatch(detailPage, /readStudentUniversities\(|readStudentCatalogPreparations\(|readOwnConsultationRequests|readStudentUniversityFavorites/u);
   for (const page of ["page.tsx", "country/[code]/page.tsx", "country/[code]/[city]/page.tsx"]) {
     const screen = read(`src/app/(portal)/portal/universities/${page}`);
     assert.match(screen, /readStudentUniversityIndex\(actor\)/u, page);

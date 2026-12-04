@@ -1,5 +1,6 @@
-import { universityIntakeId } from "../platform-university-catalog.ts";
+import { canonicalUuid } from "../platform-university-catalog.ts";
 import {
+  APPLICATION_REQUIREMENT_ASSOCIATION_REASONS as ASSOCIATION_REASONS,
   APPLICATION_REQUIREMENT_KEYS,
   APPLICATION_REQUIREMENT_CONFIGURATION_REASONS,
   APPLICATION_REQUIREMENT_UNAVAILABLE_REASONS,
@@ -8,6 +9,7 @@ import {
   type ApplicationRequirementItem,
   type ApplicationRequirementsTarget,
 } from "./application-requirements.ts";
+import { DOCUMENT_REVIEW_DECISIONS as REVIEW_DECISIONS, DOCUMENT_SLOT_STATUSES as SLOT_STATUSES } from "./portal-decoders.ts";
 
 export type ApplicationRequirementDeadline = Readonly<{
   date: string;
@@ -51,16 +53,18 @@ const ITEM_KEYS = [
   "instructions", "compatibilityKey", "slotStatus", "currentVersionId", "currentVersionNo", "reviewDecision",
   "reviewReason", "reviewedAt", "technicalAvailability", "unavailableReasons", "deadline", "reviewScope", "definitionImpact",
 ] as const;
-const SLOT_STATUSES = ["required", "submitted", "approved", "correction_required", "rejected"] as const;
-const REVIEW_DECISIONS = ["approved", "correction_required", "rejected"] as const;
-const ASSOCIATION_REASONS = ["slot_missing", "slot_removed", "application_link_missing", "slot_metadata_changed"] as const;
 const BIGINT_MAX = "9223372036854775807";
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
+/** Strict shape for written payloads (the staff editor reuses `deadline`). */
 function exact(row: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(row).length === keys.length && keys.every((key) => Object.hasOwn(row, key));
+}
+/** Терпимое чтение ответа (правило 3 CLAUDE.md): нужные ключи есть, лишние пропускаются. */
+function hasKeys(row: Record<string, unknown>, keys: readonly string[]): boolean {
+  return keys.every((key) => Object.hasOwn(row, key));
 }
 function member<T extends string>(value: unknown, values: readonly T[]): value is T {
   return typeof value === "string" && values.includes(value as T);
@@ -119,17 +123,26 @@ function publicSourceUrl(value: unknown): value is string {
     return url.protocol === "https:" && !url.username && !url.password;
   } catch { return false; }
 }
+const DEADLINE_KEYS = ["date", "time", "timezone", "sourceUrl", "verifiedOn"] as const;
+/** Strict deadline: the staff editor's write payload and application documents use it. */
 export function deadline(value: unknown): ApplicationRequirementDeadline | null {
   const row = record(value);
-  if (!row || !exact(row, ["date", "time", "timezone", "sourceUrl", "verifiedOn"])
-    || !calendarDate(row.date) || !calendarDate(row.verifiedOn)
+  return row && exact(row, DEADLINE_KEYS) ? deadlineValues(row) : null;
+}
+/** Deadline inside a read response: same value rules, unknown extra keys ignored. */
+function readDeadline(value: unknown): ApplicationRequirementDeadline | null {
+  const row = record(value);
+  return row && hasKeys(row, DEADLINE_KEYS) ? deadlineValues(row) : null;
+}
+function deadlineValues(row: Record<string, unknown>): ApplicationRequirementDeadline | null {
+  if (!calendarDate(row.date) || !calendarDate(row.verifiedOn)
     || (row.time !== null && (typeof row.time !== "string" || /^(?:[01]\d|2[0-3]):[0-5]\d$/u.exec(row.time)?.[0] !== row.time))
     || (row.timezone !== null && !timezone(row.timezone)) || (row.time !== null && row.timezone === null)
     || (row.sourceUrl !== null && !publicSourceUrl(row.sourceUrl))) return null;
   return { date: row.date, time: row.time, timezone: row.timezone, sourceUrl: row.sourceUrl, verifiedOn: row.verifiedOn };
 }
 function revision(row: Record<string, unknown>): RevisionMetadata | null {
-  if (!universityIntakeId(row.revisionId) || !decimalVersion(row.revisionVersion) || !timestamp(row.initializedAt)) return null;
+  if (!canonicalUuid(row.revisionId) || !decimalVersion(row.revisionVersion) || !timestamp(row.initializedAt)) return null;
   const identity = { revisionId: row.revisionId, revisionVersion: row.revisionVersion, initializedAt: row.initializedAt };
   if (row.origin === "evo_starter" && row.configurationState === "needs_confirmation") return { ...identity, origin: row.origin, configurationState: row.configurationState };
   if (row.origin === "staff_confirmed" && row.configurationState === "confirmed") return { ...identity, origin: row.origin, configurationState: row.configurationState };
@@ -137,10 +150,10 @@ function revision(row: Record<string, unknown>): RevisionMetadata | null {
 }
 function item(value: unknown, index: number, starter: boolean): ApplicationRequirementItemV2 | null {
   const row = record(value);
-  if (!row || !exact(row, ITEM_KEYS)) return null;
+  if (!row || !hasKeys(row, ITEM_KEYS)) return null;
   const unavailableReasons = reasonList(row.unavailableReasons, APPLICATION_REQUIREMENT_UNAVAILABLE_REASONS);
-  const materialDeadline = row.deadline === null ? null : deadline(row.deadline);
-  if (!unavailableReasons || !universityIntakeId(row.requirementItemId) || !universityIntakeId(row.documentSlotId)
+  const materialDeadline = row.deadline === null ? null : readDeadline(row.deadline);
+  if (!unavailableReasons || !canonicalUuid(row.requirementItemId) || !canonicalUuid(row.documentSlotId)
     || !requirementKey(row.requirementKey) || !requirementKey(row.compatibilityKey)
     || row.position !== index + 1 || typeof row.required !== "boolean"
     || !scalarText(row.label, 500) || !scalarText(row.groupLabel, 200) || !scalarText(row.instructions, 4000)
@@ -148,7 +161,7 @@ function item(value: unknown, index: number, starter: boolean): ApplicationRequi
     || (row.deadline !== null && materialDeadline === null) || row.reviewScope !== "document_version"
     || (row.definitionImpact !== null && row.definitionImpact !== "changed")
     || (row.slotStatus !== null && !member(row.slotStatus, SLOT_STATUSES))
-    || (row.currentVersionId !== null && !universityIntakeId(row.currentVersionId))
+    || (row.currentVersionId !== null && !canonicalUuid(row.currentVersionId))
     || (row.currentVersionNo !== null && !decimalVersion(row.currentVersionNo))
     || ((row.currentVersionId === null) !== (row.currentVersionNo === null))
     || (row.reviewDecision !== null && !member(row.reviewDecision, REVIEW_DECISIONS))
@@ -181,11 +194,11 @@ function item(value: unknown, index: number, starter: boolean): ApplicationRequi
   };
 }
 
-/** Strict read-only v2 protocol; v1 initialization and receipt parsing stay independent. */
+/** Read-only v2 protocol: strict values, unknown extra keys ignored; v1 initialization and receipt parsing stay independent. */
 export function parseApplicationRequirementsV2(value: unknown, studentCaseId: string, applicationId: string): ApplicationRequirementsV2 | null {
   const target = parseApplicationRequirementsTarget({ studentCaseId, applicationId });
   const row = record(value);
-  if (!target || !row || !exact(row, ["protocolVersion", "studentCaseId", "applicationId", "state", ...REVISION_KEYS, "configurationReasons", "items"])
+  if (!target || !row || !hasKeys(row, ["protocolVersion", "studentCaseId", "applicationId", "state", ...REVISION_KEYS, "configurationReasons", "items"])
     || row.protocolVersion !== 2 || row.studentCaseId !== target.studentCaseId || row.applicationId !== target.applicationId || !Array.isArray(row.items)) return null;
   const configurationReasons = reasonList(row.configurationReasons, APPLICATION_REQUIREMENT_CONFIGURATION_REASONS);
   if (!configurationReasons) return null;

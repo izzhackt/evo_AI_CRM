@@ -71,14 +71,27 @@ describe("процент загрузки", () => {
 });
 
 describe("квитанция и ошибки", () => {
-  it("квитанция точная и для этого слота", () => {
+  it("квитанция для этого слота с проверенными значениями", () => {
     expect(parseUploadReceipt(receipt(), SLOT)).toBe(true);
     expect(parseUploadReceipt(receipt({ documentSlotId: VERSION }), SLOT)).toBe(false);
-    expect(parseUploadReceipt(receipt({ extra: 1 }), SLOT)).toBe(false);
     expect(parseUploadReceipt(receipt({ byteSize: 0 }), SLOT)).toBe(false);
     expect(parseUploadReceipt(receipt({ declaredMimeType: "image/gif" }), SLOT)).toBe(false);
-    expect(parseUploadReceipt({ document: receipt().document, x: 1 }, SLOT)).toBe(false);
+    expect(parseUploadReceipt(receipt({ documentVersionId: "00000000-0000-0000-0000-000000000000" }), SLOT)).toBe(false);
+    const { byteSize: _missing, ...withoutSize } = receipt().document;
+    expect(parseUploadReceipt({ document: withoutSize }, SLOT)).toBe(false);
     expect(parseUploadReceipt(null, SLOT)).toBe(false);
+  });
+  it("новое поле в ответе сервера не делает сохранённый файл ошибкой", () => {
+    expect(parseUploadReceipt(receipt({ extra: 1 }), SLOT)).toBe(true);
+    expect(parseUploadReceipt({ document: receipt().document, x: 1 }, SLOT)).toBe(true);
+  });
+  it("лишнее поле в ответе: загрузка успешна, повторной загрузки нет", async () => {
+    const { controller, attempts, settle, uploaded } = setup([{ status: 201, body: { ...receipt({ scanState: "pending" }), requestId: "r" } }]);
+    controller.select(pdf);
+    await settle();
+    expect(controller.getState().status).toBe("success");
+    expect(attempts).toHaveLength(1);
+    expect(uploaded()).toBe(1);
   });
   it("статусы в ключи строк веба", () => {
     expect(failureOf(400)).toEqual({ error: "errorBadFile", retryable: false });

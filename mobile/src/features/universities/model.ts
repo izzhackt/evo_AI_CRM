@@ -14,15 +14,13 @@ import {
   matchesSearch,
   searchIndexUniversities,
   localizedText,
-  nearestIndexIntake,
   type CountryUniversityGroup,
   type IndexCity,
   type IndexCountry,
   type IndexUniversity,
-  type NearestIndexIntake,
   type StudentUniversityIndex,
 } from "@web/lib/portal/university-index";
-import { universityCountryLabel, universityDateLabel, universityLevelKey, universityMonthLabel } from "@web/lib/portal/universities";
+import { universityCountryLabel, universityLevelKey } from "@web/lib/portal/universities";
 
 import type { Lang } from "@/i18n";
 
@@ -47,14 +45,6 @@ export function placeCounts(strings: UniversityStrings, universities: number, ci
   return `${uni} · ${keep(formatPortalString(strings[`count.city.${form(cities)}`], { count: String(cities) }))}`;
 }
 
-export function intakeText(nearest: NearestIndexIntake | null, strings: UniversityStrings, lang: Lang): string {
-  if (nearest === null) return strings.intakeDatesPending;
-  if (nearest.kind === "deadline") return formatPortalString(strings.intakeDeadlineByDate, { date: universityDateLabel(nearest.value, lang) });
-  return formatPortalString(strings.intakeStartFromDate, {
-    date: nearest.kind === "start" ? universityDateLabel(nearest.value, lang) : universityMonthLabel(nearest.value, lang),
-  });
-}
-
 /** Подпись места вуза: город из карточки города, иначе строка карточки вуза. */
 export function universityPlace(index: StudentUniversityIndex, item: IndexUniversity, lang: Lang): string {
   const country = universityCountryLabel(item.country, lang);
@@ -68,21 +58,19 @@ export type TileModel = Readonly<{
   name: string;
   place: string | null;
   levels: readonly string[];
-  intake: string;
   photoKey: string | null;
 }>;
 
 export function tileModel(
   index: StudentUniversityIndex,
   item: IndexUniversity,
-  options: Readonly<{ strings: UniversityStrings; lang: Lang; now: Date; showPlace: boolean }>,
+  options: Readonly<{ strings: UniversityStrings; lang: Lang; showPlace: boolean }>,
 ): TileModel {
   return {
     id: item.id,
     name: item.name,
     place: options.showPlace ? universityPlace(index, item, options.lang) : null,
     levels: item.levels.map((level) => options.strings[universityLevelKey(level)]),
-    intake: intakeText(nearestIndexIntake(item.intakes, options.now), options.strings, options.lang),
     photoKey: item.photoKey,
   };
 }

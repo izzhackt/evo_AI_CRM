@@ -907,7 +907,7 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "lead.admissions.gate.contract.confirmed": "Подтверждён договор для передачи",
   "lead.admissions.gate.firstpayment.confirmed": "Подтверждён первый платёж для передачи",
   "lead.admissions.gate.overridden": "Передача разрешена в обход условий",
-  "lead.cabinet.prepare": "Кабинет лида подготовлен",
+  "lead.cabinet.prepare": "Портал лида подготовлен",
   "lead.registration.link.create": "Создана ссылка для регистрации",
   "membership.permission.change": "Права сотрудника изменены",
   "membership.provision": "Сотрудник заведён",
@@ -939,9 +939,9 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "snippet.create": "Шаблон ответа создан",
   "snippet.update": "Шаблон ответа изменён",
   // С 363 кабинет по делу открывает и куратор, с 374 он же сбрасывает пароль: кто именно, журнал показывает отдельно.
-  "student.account.create": "Сотрудник создал кабинет студента",
+  "student.account.create": "Сотрудник создал портал студента",
   "student.password.reset": "Сотрудник сбросил пароль студента",
-  "student.portal.authority.activate": "Доступ студента в кабинет активирован",
+  "student.portal.authority.activate": "Доступ студента на портал активирован",
   "student.profile.upsert": "Анкета студента обновлена",
   "task.change": "Задача изменена",
   "task.create": "Задача создана",
@@ -1689,7 +1689,7 @@ export const chromeWords = {
     title: "Такой страницы здесь нет",
     staffTitle: "Страница не найдена",
     staffText: "Ссылка устарела или адрес неверный.",
-    studentText: "Ссылка устарела или адрес введён неверно. Вернитесь в личный кабинет и откройте нужный раздел заново.",
+    studentText: "Ссылка устарела или адрес введён неверно. Вернитесь на портал и откройте нужный раздел заново.",
     staffAction: "В мой раздел",
     studentAction: "Перейти в «Поступление»",
   },
@@ -1702,7 +1702,7 @@ export const chromeWords = {
     staleText: "Эта вкладка открыта на прошлой версии CRM. После обновления экран откроется заново.",
     staleAction: "Обновить страницу",
     staffAction: "В мой раздел",
-    studentAction: "В личный кабинет",
+    studentAction: "На портал",
   },
 } as const;
 
@@ -1716,26 +1716,6 @@ export function settingsBlockedWahaDetail(status: string | undefined): string {
     case "UNREACHABLE": return "Сервис WhatsApp не отвечает.";
     default: return "Состояние подключения не подтверждено.";
   }
-}
-
-/**
- * PORT-1b (193): точная классификация занятого email при отправке
- * приглашения в портал (вместо одноразмерного
- * `portal_invite_already_accepted`, который остаётся честным fallback-ом,
- * когда admin-lookup недоступен).
- */
-export function studentPortalInviteFailure(value: string): string | null {
-  const labels: Record<string, string> = {
-    already_accepted_invite:
-      "Приглашение для этого email уже принято: аккаунт создан по инвайту. Повторная отправка не выполняется.",
-    existing_student_account:
-      "Этот email уже принадлежит студенческому аккаунту (регистрация через анкету). Новое приглашение на него не отправляется.",
-    existing_staff_account:
-      "Этот email принадлежит аккаунту сотрудника. Для студенческого доступа нужен другой email.",
-    portal_invite_already_accepted:
-      "Email уже занят существующим аккаунтом; его тип подтвердить не удалось. Письмо не отправлено.",
-  };
-  return labels[value] ?? null;
 }
 
 /**

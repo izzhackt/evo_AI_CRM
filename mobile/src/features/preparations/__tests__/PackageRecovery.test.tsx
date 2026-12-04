@@ -46,7 +46,7 @@ const seed = () => packagesPending.persist(scope, "submit", REVISION_ID, intent(
 const packageKeys = async () => (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith("evo.application-packages.v1:"));
 
 async function open(extra: Record<string, unknown> = {}, ready: unknown = current(), wrap?: (inner: RpcTransport) => RpcTransport, lang?: "ru" | "ky") {
-  const { transport, calls } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)], application_package_readiness_v1: ready, ...extra });
+  const { transport, calls } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)], application_package_readiness_v1: ready, ...extra });
   const view = await renderPortal(<PreparationScreen applicationId={APPLICATION_ID} io={makeIo().io} />, testApi(wrap ? wrap(transport) : transport), lang);
   return { ...view, calls, named: (name: string) => calls.filter((call) => call.name === name) };
 }

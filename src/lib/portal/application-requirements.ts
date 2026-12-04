@@ -1,4 +1,5 @@
-import { universityIntakeId } from "../platform-university-catalog.ts";
+import { canonicalUuid } from "../platform-university-catalog.ts";
+import { DOCUMENT_REVIEW_DECISIONS, DOCUMENT_SLOT_STATUSES } from "./portal-decoders.ts";
 
 export const APPLICATION_REQUIREMENT_KEYS = ["evo.photo.v1", "evo.passport.v1"] as const;
 export const APPLICATION_REQUIREMENT_CONFIGURATION_REASONS = [
@@ -10,9 +11,12 @@ export const APPLICATION_REQUIREMENT_UNAVAILABLE_REASONS = [
   "file_missing", "upload_not_finalized", "integrity_pending", "integrity_failed",
   "malware_pending", "malware_infected", "malware_error",
 ] as const;
-const SLOT_STATUSES = ["required", "submitted", "approved", "correction_required", "rejected"] as const;
-const REVIEW_DECISIONS = ["approved", "correction_required", "rejected"] as const;
-const ASSOCIATION_REASONS = ["slot_missing", "slot_removed", "application_link_missing", "slot_metadata_changed"] as const;
+/** Статус и решение по слоту документа — те же списки, что у документов кабинета (`portal-decoders.ts`). */
+const SLOT_STATUSES = DOCUMENT_SLOT_STATUSES;
+const REVIEW_DECISIONS = DOCUMENT_REVIEW_DECISIONS;
+/** Причины, по которым пункт требований потерял связь со слотом документа; v1, v2 и редактор берут их отсюда. */
+export const APPLICATION_REQUIREMENT_ASSOCIATION_REASONS = ["slot_missing", "slot_removed", "application_link_missing", "slot_metadata_changed"] as const;
+const ASSOCIATION_REASONS = APPLICATION_REQUIREMENT_ASSOCIATION_REASONS;
 
 export type ApplicationRequirementKey = typeof APPLICATION_REQUIREMENT_KEYS[number];
 export type ApplicationRequirementConfigurationReason = typeof APPLICATION_REQUIREMENT_CONFIGURATION_REASONS[number];
@@ -103,8 +107,17 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown> : null;
 }
+/** Строгая запись: намерение или запрос без лишних ключей. */
 function exact(row: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(row).length === keys.length && keys.every((key) => Object.hasOwn(row, key));
+}
+/** Терпимое чтение ответа (правило 3 CLAUDE.md): нужные ключи есть, лишние пропускаются. */
+function hasKeys(row: Record<string, unknown>, keys: readonly string[]): boolean {
+  return keys.every((key) => Object.hasOwn(row, key));
+}
+/** `protocolVersion` is a known discriminator, not an unknown extra: v1 has none, so a v2 reply is never a v1 success. */
+function declaresProtocol(row: Record<string, unknown>): boolean {
+  return Object.hasOwn(row, "protocolVersion");
 }
 function member<T extends string>(value: unknown, values: readonly T[]): value is T {
   return typeof value === "string" && values.includes(value as T);
@@ -134,17 +147,17 @@ function timestamp(value: unknown): value is string {
 export function parseApplicationRequirementsTarget(value: unknown): ApplicationRequirementsTarget | null {
   const row = record(value);
   return row && exact(row, ["studentCaseId", "applicationId"])
-    && universityIntakeId(row.studentCaseId) && universityIntakeId(row.applicationId)
+    && canonicalUuid(row.studentCaseId) && canonicalUuid(row.applicationId)
     ? { studentCaseId: row.studentCaseId, applicationId: row.applicationId } : null;
 }
 export function parseApplicationRequirementsIntent(value: unknown): ApplicationRequirementsIntent | null {
   const row = record(value);
-  if (!row || !exact(row, INTENT_KEYS) || !universityIntakeId(row.studentCaseId)
-    || !universityIntakeId(row.applicationId) || !universityIntakeId(row.requestId)) return null;
+  if (!row || !exact(row, INTENT_KEYS) || !canonicalUuid(row.studentCaseId)
+    || !canonicalUuid(row.applicationId) || !canonicalUuid(row.requestId)) return null;
   return { studentCaseId: row.studentCaseId, applicationId: row.applicationId, requestId: row.requestId };
 }
 function revision(row: Record<string, unknown>): RevisionMetadata | null {
-  if (!universityIntakeId(row.revisionId) || !decimalVersion(row.revisionVersion)
+  if (!canonicalUuid(row.revisionId) || !decimalVersion(row.revisionVersion)
     || row.origin !== "evo_starter" || row.configurationState !== "needs_confirmation"
     || !timestamp(row.initializedAt)) return null;
   return {
@@ -154,8 +167,8 @@ function revision(row: Record<string, unknown>): RevisionMetadata | null {
 }
 function binding(row: Record<string, unknown>, index: number): ApplicationRequirementBinding | null {
   const expectedKey = APPLICATION_REQUIREMENT_KEYS[index];
-  if (!expectedKey || row.requirementKey !== expectedKey || !universityIntakeId(row.requirementItemId)
-    || !universityIntakeId(row.documentSlotId)) return null;
+  if (!expectedKey || row.requirementKey !== expectedKey || !canonicalUuid(row.requirementItemId)
+    || !canonicalUuid(row.documentSlotId)) return null;
   return { requirementItemId: row.requirementItemId, requirementKey: expectedKey, documentSlotId: row.documentSlotId };
 }
 function uniqueBindings(items: readonly ApplicationRequirementBinding[]): boolean {
@@ -170,7 +183,7 @@ export function parseApplicationRequirementsReceipt(
 ): ApplicationRequirementsReceipt | null {
   const expected = parseApplicationRequirementsIntent(intent);
   const row = record(value);
-  if (!expected || !row || !exact(row, [...INTENT_KEYS, ...REVISION_KEYS, "items"])
+  if (!expected || !row || !hasKeys(row, [...INTENT_KEYS, ...REVISION_KEYS, "items"]) || declaresProtocol(row)
     || row.studentCaseId !== expected.studentCaseId || row.applicationId !== expected.applicationId
     || row.requestId !== expected.requestId || !Array.isArray(row.items)
     || row.items.length !== APPLICATION_REQUIREMENT_KEYS.length) return null;
@@ -179,7 +192,7 @@ export function parseApplicationRequirementsReceipt(
   const items: ApplicationRequirementBinding[] = [];
   for (const [index, value] of row.items.entries()) {
     const itemRow = record(value);
-    const item = itemRow && exact(itemRow, BINDING_KEYS) && binding(itemRow, index);
+    const item = itemRow && hasKeys(itemRow, BINDING_KEYS) && binding(itemRow, index);
     if (!item) return null;
     items.push(item);
   }
@@ -188,14 +201,14 @@ export function parseApplicationRequirementsReceipt(
 
 function parseItem(value: unknown, index: number): ApplicationRequirementItem | null {
   const row = record(value);
-  if (!row || !exact(row, ITEM_KEYS)) return null;
+  if (!row || !hasKeys(row, ITEM_KEYS)) return null;
   const item = binding(row, index);
   const unavailableReasons = reasons(row.unavailableReasons, APPLICATION_REQUIREMENT_UNAVAILABLE_REASONS);
   if (!item || !unavailableReasons || row.position !== index + 1 || row.required !== true
     || !text(row.label) || !text(row.groupLabel) || !text(row.instructions)
     || row.compatibilityKey !== item.requirementKey
     || (row.slotStatus !== null && !member(row.slotStatus, SLOT_STATUSES))
-    || (row.currentVersionId !== null && !universityIntakeId(row.currentVersionId))
+    || (row.currentVersionId !== null && !canonicalUuid(row.currentVersionId))
     || (row.currentVersionNo !== null && !decimalVersion(row.currentVersionNo))
     || ((row.currentVersionId === null) !== (row.currentVersionNo === null))
     || (row.reviewDecision !== null && !member(row.reviewDecision, REVIEW_DECISIONS))
@@ -235,7 +248,7 @@ export function parseApplicationRequirements(
 ): ApplicationRequirements | null {
   const target = parseApplicationRequirementsTarget({ studentCaseId, applicationId });
   const row = record(value);
-  if (!target || !row || !exact(row, ["studentCaseId", "applicationId", "state", ...REVISION_KEYS, "configurationReasons", "items"])
+  if (!target || !row || !hasKeys(row, ["studentCaseId", "applicationId", "state", ...REVISION_KEYS, "configurationReasons", "items"]) || declaresProtocol(row)
     || row.studentCaseId !== target.studentCaseId || row.applicationId !== target.applicationId
     || !Array.isArray(row.items)) return null;
   const configurationReasons = reasons(row.configurationReasons, APPLICATION_REQUIREMENT_CONFIGURATION_REASONS);

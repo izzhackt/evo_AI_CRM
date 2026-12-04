@@ -40,7 +40,7 @@ const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top:
 const strings = getPortalStrings("universities", "ru");
 const onToggle = jest.fn();
 
-const model = (over: Partial<TileModel> = {}): TileModel => ({ id: "u1", name: "Университет Зета", place: "Куала-Лумпур", levels: ["Бакалавриат", "Магистратура"], intake: "Осень 2027", photoKey: null, ...over });
+const model = (over: Partial<TileModel> = {}): TileModel => ({ id: "u1", name: "Университет Зета", place: "Куала-Лумпур", levels: ["Бакалавриат", "Магистратура"], photoKey: null, ...over });
 
 type Props = Parameters<typeof UniversityTileView>[0];
 const tree = (props: Props) => (
@@ -80,13 +80,13 @@ describe("UniversityTileView: перерисовка только по делу"
   });
 
   // То же: счёт вызовов `universityUrls` (при компиляторе он ниже). Только без компилятора.
-  itUncompiledOnly("изменились уровни или ближайший набор: карточка показывает новое", async () => {
+  itUncompiledOnly("изменились уровни: карточка показывает новое", async () => {
     const view = await render(tree(base()));
     await view.rerender(tree(base({ tile: model({ levels: ["Бакалавриат"] }) })));
     expect(mockDrawn).toHaveBeenCalledTimes(2);
-    await view.rerender(tree(base({ tile: model({ levels: ["Бакалавриат"], intake: "Весна 2028" }) })));
+    await view.rerender(tree(base({ tile: model({ levels: ["Магистратура"] }) })));
     expect(mockDrawn).toHaveBeenCalledTimes(3);
-    expect(screen.getByText(/Весна 2028/)).toBeTruthy();
+    expect(screen.getByText(/Магистратура/)).toBeTruthy();
   });
 });
 

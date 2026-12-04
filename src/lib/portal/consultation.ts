@@ -31,14 +31,17 @@ function timestamp(value: unknown): value is string {
   );
 }
 
-/** Строгий разбор receipt: любое отклонение формы — null. */
+const RECEIPT_KEYS = ["requestId", "status", "institutionId", "institutionName", "note", "requestedAt", "handledAt"] as const;
+
+/**
+ * Разбор receipt: все ключи обязаны быть и пройти проверку, лишние ключи
+ * ответа пропускаются (правило 3 CLAUDE.md, терпимое чтение); любое другое
+ * отклонение формы — null.
+ */
 export function parseConsultationReceipt(value: unknown): ConsultationReceipt | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  if (
-    Object.keys(row).sort().join(",")
-    !== "handledAt,institutionId,institutionName,note,requestId,requestedAt,status"
-  ) return null;
+  if (!RECEIPT_KEYS.every((key) => Object.hasOwn(row, key))) return null;
   if (
     !universityUuid(row.requestId)
     || (row.status !== "requested" && row.status !== "handled")

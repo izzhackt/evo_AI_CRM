@@ -1,5 +1,5 @@
-// «Кабинет студента» в карточке дела (решение владельца 03.12.2026, docs/PLAN_CHANGES.md): пять состояний, по одному-два
-// действия, одно слово «кабинет». Состояние считает чистая `cabinetCardView` из прочитанного (кабинет из базы, дата входа с 388,
+// «Портал студента» в карточке дела (решения владельца 03.12.2026 и 04.12.2026, docs/PLAN_CHANGES.md): пять состояний, по одному-два
+// действия, одно слово «портал» (до 04.12.2026 было «кабинет»). Состояние считает чистая `cabinetCardView` из прочитанного (кабинет из базы, дата входа с 388,
 // состояние дела, регистрация студента); страница — настоящая сборка «Нового вида» на синтетических данных (тех же сценариев,
 // что у tests/ui-next-card.test.mjs, tests/e2e/card-next-static-render.cjs --json). Имена, логины и даты выдуманы, записей EVO
 // здесь нет. Чтение кабинета и права проверяют наборы базы (343, 363, 374, 388); щелчки по форме (пароль виден один раз и
@@ -23,10 +23,10 @@ const pending = { status: "pending", decisionReason: null };
 
 test("the five states: the word, the tone and the one thing offered", () => {
   const states = [
-    ["no cabinet", { cabinet: none() }, { state: "none", word: "Кабинета нет", tone: "neutral", action: "open", resetLabel: null }],
+    ["no cabinet", { cabinet: none() }, { state: "none", word: "Портал не открыт", tone: "neutral", action: "open", resetLabel: null }],
     ["never signed in", { cabinet: open({ lastSignInAt: null }) }, { state: "never", word: "Не входил", tone: "warn", action: "reset", resetLabel: "Выдать новый пароль" }],
     ["signed in", { cabinet: open({ lastSignInAt: SIGNED_IN }) }, { state: "signedIn", word: "Входил 21.09", tone: "ok", action: "reset", resetLabel: "Сбросить пароль" }],
-    ["case closed, cabinet was open", { caseState: "closed", cabinet: open({ lastSignInAt: SIGNED_IN }) }, { state: "closed", word: "Закрыт", tone: "neutral", action: null, resetLabel: null }],
+    ["case closed, cabinet was open", { caseState: "closed", cabinet: open({ lastSignInAt: SIGNED_IN }) }, { state: "closed", word: "Портал закрыт", tone: "neutral", action: null, resetLabel: null }],
     ["registration waits", { cabinet: none(), application: pending, canDecide: true }, { state: "pending", word: "Ждёт решения", tone: "warn", action: "decide", resetLabel: null }],
   ];
   for (const [name, input, expected] of states) {
@@ -40,11 +40,11 @@ test("the sign-in date decides «Не входил» and «Входил»; a dat
   const read = card({ cabinet: open({ lastSignInAt: SIGNED_IN }) });
   assert.deepEqual(read.lines, ["Последний вход: 21.09 15:30.", "Логин: aidai.chynarova"], "the day and time are the organization's (Bishkek), not UTC");
   const never = card({ cabinet: open({ lastSignInAt: null }) });
-  assert.deepEqual(never.lines, ["Кабинет открыт, студент ни разу не входил.", "Логин: aidai.chynarova"]);
+  assert.deepEqual(never.lines, ["Портал открыт, студент ни разу не входил.", "Логин: aidai.chynarova"]);
   // База ответила без даты (ещё без 388 или значение испорчено): это не «не входил» и не «входил», дата не выдумывается.
   const unread = card({ cabinet: open() });
   assert.equal(unread.state, "open");
-  assert.equal(unread.word, "Кабинет открыт");
+  assert.equal(unread.word, "Портал открыт");
   assert.ok(!unread.lines.some((line) => /ни разу|Последний вход/u.test(line)), unread.lines.join(" | "));
   assert.equal(unread.action, "reset", "the cabinet is open, the new password is still offered");
 });
@@ -56,14 +56,14 @@ test("the sign-in day is the organization's day, and the year shows only when it
   assert.equal(card({ cabinet: open({ lastSignInAt: "2025-12-01T10:00:00.000Z" }) }).word, "Входил 01.12.25");
 });
 
-test("a closed case offers nothing: «Закрыт» with the last sign-in, or «Кабинета нет» when there never was one", () => {
+test("a closed case offers nothing: «Портал закрыт» with the last sign-in, or «Портал не открыт» when there never was one", () => {
   const withCabinet = card({ caseState: "closed", cabinet: open({ lastSignInAt: SIGNED_IN }) });
   assert.deepEqual(withCabinet.lines, ["Дело закрыто. Последний вход: 21.09 15:30.", "Логин: aidai.chynarova"]);
   assert.equal(card({ caseState: "closed", cabinet: open({ lastSignInAt: null }) }).lines[0], "Дело закрыто, студент ни разу не входил.");
   assert.equal(card({ caseState: "closed", cabinet: open() }).lines[0], "Дело закрыто.", "a date that was not read is not turned into «не входил»");
   const none_ = card({ caseState: "closed", cabinet: none({ refusal: "case_closed" }) });
   assert.equal(none_.state, "none");
-  assert.equal(none_.word, "Кабинета нет");
+  assert.equal(none_.word, "Портал не открыт");
   assert.equal(none_.action, null);
   // Закрытому делу и ждущая регистрация кнопок не даёт.
   assert.equal(card({ caseState: "closed", cabinet: open({ lastSignInAt: null }), application: pending, canDecide: true }).action, null);
@@ -117,7 +117,7 @@ test("a student the database does not read (blocked profile, inactive membership
   // 388: у такого студента дата входа пуста, как у не входившего, но и логина, и почты нет; сброс база откажет (student_case_no_cabinet).
   const blocked = card({ cabinet: open({ login: null, email: null, lastSignInAt: null }) });
   assert.equal(blocked.state, "open");
-  assert.equal(blocked.word, "Кабинет открыт");
+  assert.equal(blocked.word, "Портал открыт");
   assert.equal(blocked.tone, "warn");
   assert.equal(blocked.action, null);
   assert.deepEqual(blocked.lines, ["Студент не читается: его профиль заблокирован или неактивен. Пароль выдать нельзя."]);
@@ -127,7 +127,7 @@ test("a student the database does not read (blocked profile, inactive membership
   const byEmail = card({ cabinet: open({ login: null, email: "student@example.invalid", lastSignInAt: null }) });
   assert.equal(byEmail.state, "never");
   assert.equal(byEmail.action, "reset");
-  assert.deepEqual(byEmail.lines, ["Кабинет открыт, студент ни разу не входил.", "Почта: student@example.invalid"]);
+  assert.deepEqual(byEmail.lines, ["Портал открыт, студент ни разу не входил.", "Почта: student@example.invalid"]);
   // Причина отказа регистрации не теряется и у «читателя нет»; запасное показание по-прежнему предлагает сброс, как для входившего.
   const reasoned = { status: "rejected", decisionReason: "Не прислал документы" };
   assert.ok(card({ cabinet: open({ login: null, email: null, lastSignInAt: null }), application: reasoned }).lines.includes("Регистрацию отклонили: Не прислал документы"));
@@ -168,12 +168,13 @@ test("what wins when facts disagree: a waiting registration beats an open cabine
   assert.equal(closedWaiting.action, null);
   const closedInvited = card({ caseState: "closed", cabinet: { state: "bound", refusal: "case_has_cabinet", login: null, email: null, lastSignInAt: null } });
   assert.equal(closedInvited.state, "none");
-  assert.deepEqual(closedInvited.lines, ["Дело закрыто: кабинет не открывается."]);
+  assert.deepEqual(closedInvited.lines, ["Дело закрыто: портал не открывается."]);
 });
 
-// --- слова: одно слово «кабинет» --------------------------------------------------------------------------------------
+// --- слова: одно слово «портал» ---------------------------------------------------------------------------------------
 
-const FORBIDDEN = /портал|платформ|аккаунт|заявк/iu;
+// С 04.12.2026 «Портал» — единственное слово (CLAUDE.md, правило 8): «кабинет», «платформа» и «аккаунт» в тексте карточки нельзя.
+const FORBIDDEN = /платформ|аккаунт|заявк|кабинет/iu;
 const strings = (value, found = []) => {
   if (typeof value === "string") found.push(value);
   else if (typeof value === "function") found.push(value("Образец"));
@@ -181,7 +182,7 @@ const strings = (value, found = []) => {
   return found;
 };
 
-test("the words of the card say «кабинет»: no «портал», «платформа», «аккаунт» or «заявка» in them", () => {
+test("the words of the card say «портал»: no «кабинет», «платформа», «аккаунт» or «заявка» in them", () => {
   const words = strings(cabinetWords);
   assert.ok(words.length > 40, "the whole dictionary is checked");
   assert.ok(words.includes("Студент принял приглашение, но регистрацию ещё не прислал."), "the functions of the dictionary are called too");
@@ -194,7 +195,7 @@ test("the words of the card say «кабинет»: no «портал», «пл�
     card({ cabinet: none(), application: { status: "rejected", decisionReason: "Причина" } }),
   ].flatMap((view) => [view.word, ...view.lines]);
   for (const line of lines) assert.doesNotMatch(line, FORBIDDEN, line);
-  assert.equal(cabinetWords.title, "Кабинет студента");
+  assert.equal(cabinetWords.title, "Портал студента");
 });
 
 // --- страница: настоящая сборка «Нового вида» -------------------------------------------------------------------------
@@ -211,7 +212,7 @@ const CASE_PAGES = [...pages.keys()].filter((name) => name.startsWith("case-"));
 /** Карточка «Кабинет студента»: от её метки до карточки «Сведения» — так она и стоит справа. */
 function cabinetCard(html) {
   const mark = html.indexOf('data-testid="v3-case-cabinet"');
-  assert.ok(mark > 0, "the card «Кабинет студента» is on the page");
+  assert.ok(mark > 0, "the card «Портал студента» is on the page");
   const facts = html.indexOf('data-testid="v3-case-facts"', mark);
   assert.ok(facts > mark, "the card stands above «Сведения»");
   // От начала тега карточки до начала тега следующей карточки: обрывков тегов в тексте нет.
@@ -224,25 +225,25 @@ const badge = (html) => {
   return found ? { href: found[1].replaceAll("&amp;", "&"), word: text(found[2]) } : null;
 };
 
-test("page: «Кабинета нет» offers the form «Открыть кабинет» with the login that will be made, and nothing else", () => {
+test("page: «Портал не открыт» offers the form «Открыть портал» with the login that will be made, and nothing else", () => {
   const html = page("case-curator-cabinet");
   const body = cabinetCard(html);
-  assert.match(text(body), /^Кабинет студента Кабинета нет Студент пока не может войти\. Имя Фамилия Почта, если есть Логин: aidai\.chynarova Открыть кабинет$/u);
-  assert.deepEqual(buttons(body), ["Открыть кабинет"]);
+  assert.match(text(body), /^Портал студента Портал не открыт Студент пока не может войти\. Имя Фамилия Почта, если есть Логин: aidai\.chynarova Открыть портал$/u);
+  assert.deepEqual(buttons(body), ["Открыть портал"]);
   for (const field of ["first_name", "last_name", "email", "request_id", "student_case_id"]) assert.match(body, new RegExp(`name="${field}"`, "u"), field);
   assert.match(body, /name="first_name" value="Айдай"/u, "the name comes from the анкета or the case name");
-  assert.equal(badge(html)?.word, "Кабинета нет");
+  assert.equal(badge(html)?.word, "Портал не открыт");
 });
 
 test("page: «Не входил» offers a new password and no form; «Входил 21.09» offers the reset", () => {
   const never = page("case-cabinet-never");
-  assert.match(text(cabinetCard(never)), /^Кабинет студента Не входил Кабинет открыт, студент ни разу не входил\. Логин: aidai\.chynarova Выдать новый пароль$/u);
+  assert.match(text(cabinetCard(never)), /^Портал студента Не входил Портал открыт, студент ни разу не входил\. Логин: aidai\.chynarova Выдать новый пароль$/u);
   assert.deepEqual(buttons(cabinetCard(never)), ["Выдать новый пароль"]);
-  assert.doesNotMatch(cabinetCard(never), /name="first_name"|Открыть кабинет/u);
+  assert.doesNotMatch(cabinetCard(never), /name="first_name"|Открыть портал/u);
   assert.equal(badge(never)?.word, "Не входил");
 
   const signedIn = page("case-cabinet-signed-in");
-  assert.match(text(cabinetCard(signedIn)), /^Кабинет студента Входил 21\.09 Последний вход: 21\.09 15:30\. Логин: aidai\.chynarova Сбросить пароль$/u);
+  assert.match(text(cabinetCard(signedIn)), /^Портал студента Входил 21\.09 Последний вход: 21\.09 15:30\. Логин: aidai\.chynarova Сбросить пароль$/u);
   assert.deepEqual(buttons(cabinetCard(signedIn)), ["Сбросить пароль"]);
   assert.equal(badge(signedIn)?.word, "Входил 21.09");
   // Новый пароль не открывает форму кабинета и не стоит рядом с «Не входил».
@@ -252,26 +253,26 @@ test("page: «Не входил» offers a new password and no form; «Вход�
 test("page: a sign-in date that was not read is never shown as «Не входил»", () => {
   const html = page("case-curator-cabinet-open");
   const body = text(cabinetCard(html));
-  assert.match(body, /^Кабинет студента Кабинет открыт Входил ли студент в кабинет, не прочитано\. Логин: aidai\.chynarova Сбросить пароль$/u);
+  assert.match(body, /^Портал студента Портал открыт Входил ли студент на портал, не прочитано\. Логин: aidai\.chynarova Сбросить пароль$/u);
   assert.doesNotMatch(body, /Не входил|ни разу|Последний вход/u);
-  assert.equal(badge(html)?.word, "Кабинет открыт");
+  assert.equal(badge(html)?.word, "Портал открыт");
 });
 
-test("page: a closed case shows «Закрыт» or «Кабинета нет» and no buttons", () => {
+test("page: a closed case shows «Портал закрыт» or «Портал не открыт» and no buttons", () => {
   const closed = page("case-cabinet-closed");
-  assert.match(text(cabinetCard(closed)), /^Кабинет студента Закрыт Дело закрыто\. Последний вход: 21\.09 15:30\. Логин: aidai\.chynarova$/u);
+  assert.match(text(cabinetCard(closed)), /^Портал студента Портал закрыт Дело закрыто\. Последний вход: 21\.09 15:30\. Логин: aidai\.chynarova$/u);
   assert.deepEqual(buttons(cabinetCard(closed)), []);
-  assert.equal(badge(closed)?.word, "Закрыт");
+  assert.equal(badge(closed)?.word, "Портал закрыт");
   const noCabinet = page("case-cabinet-closed-none");
-  assert.match(text(cabinetCard(noCabinet)), /^Кабинет студента Кабинета нет Дело закрыто: кабинет не открывается\.$/u);
+  assert.match(text(cabinetCard(noCabinet)), /^Портал студента Портал не открыт Дело закрыто: портал не открывается\.$/u);
   assert.deepEqual(buttons(cabinetCard(noCabinet)), []);
-  assert.equal(badge(noCabinet)?.word, "Кабинета нет");
+  assert.equal(badge(noCabinet)?.word, "Портал не открыт");
 });
 
 test("page: the reason of a refusal stands instead of the form", () => {
   const html = page("case-cabinet-refused");
   const body = cabinetCard(html);
-  assert.match(text(body), /^Кабинет студента Кабинета нет Студент пока не может войти\. Дело ждёт продажи: сначала сохраните продажу\.$/u);
+  assert.match(text(body), /^Портал студента Портал не открыт Студент пока не может войти\. Дело ждёт продажи: сначала сохраните продажу\.$/u);
   assert.deepEqual(buttons(body), []);
   assert.doesNotMatch(body, /name="first_name"/u);
 });
@@ -279,8 +280,8 @@ test("page: the reason of a refusal stands instead of the form", () => {
 test("page: a waiting registration is decided right in the card", () => {
   const html = page("case-cabinet-pending");
   const body = cabinetCard(html);
-  assert.match(text(body), /^Кабинет студента Ждёт решения Студент сам прислал регистрацию\. Одобрение откроет ему кабинет\. Решение Одобрить Отклонить /u);
-  assert.deepEqual(buttons(body), ["Одобрить и открыть кабинет"]);
+  assert.match(text(body), /^Портал студента Ждёт решения Студент сам прислал регистрацию\. Одобрение откроет ему портал\. Решение Одобрить Отклонить /u);
+  assert.deepEqual(buttons(body), ["Одобрить и открыть портал"]);
   assert.equal(badge(html)?.word, "Ждёт решения");
   assert.doesNotMatch(text(body), /аккаунт|заявк/iu);
 });
@@ -320,13 +321,13 @@ test("page: the case overview has no «Данные продажи» block, no s
   assert.doesNotMatch(text(html), /Данные продажи/u);
 });
 
-test("page: a student the database does not read shows «Кабинет открыт» with the reason and no buttons", () => {
+test("page: a student the database does not read shows «Портал открыт» with the reason and no buttons", () => {
   const html = page("case-cabinet-blocked");
   const body = cabinetCard(html);
-  assert.match(text(body), /^Кабинет студента Кабинет открыт Студент не читается: его профиль заблокирован или неактивен\. Пароль выдать нельзя\.$/u);
+  assert.match(text(body), /^Портал студента Портал открыт Студент не читается: его профиль заблокирован или неактивен\. Пароль выдать нельзя\.$/u);
   assert.deepEqual(buttons(body), []);
   assert.doesNotMatch(text(body), /Не входил|ни разу/u);
-  assert.equal(badge(html)?.word, "Кабинет открыт");
+  assert.equal(badge(html)?.word, "Портал открыт");
 });
 
 test("page: a role preview reads and shows nothing about the cabinet even when an answer exists", () => {

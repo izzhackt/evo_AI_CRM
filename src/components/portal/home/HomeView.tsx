@@ -3,19 +3,15 @@ import type { ComponentProps, ReactNode } from "react";
 import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 
 import type { Locale } from "@/lib/i18n-data";
-import type { PublishedUniversity } from "@/lib/platform-university-catalog";
-import type { CatalogPreparation } from "@/lib/portal/catalog-preparations";
 import { todayForTimeline } from "@/lib/portal/country-timeline";
 import {
   bishkekDay,
   homeDayMonth,
   homeDaysUntil,
-  preparationHomeDates,
   upcomingHomeDates,
   type HomeDateItem,
 } from "@/lib/portal/home-dates";
-import { formatPortalString, getPortalStrings } from "@/lib/portal/i18n";
-import { nearestUniversityIntake } from "@/lib/portal/universities";
+import { getPortalStrings } from "@/lib/portal/i18n";
 import type { StudentPortalNotification, StudentPortalOverview } from "@/lib/v3/portal-source";
 
 import { CheckMark } from "../CheckMark";
@@ -64,12 +60,10 @@ export function HomeView({
   overview,
   overviewFailed = false,
   news = null,
-  favorites,
   info = null,
   list = null,
   wideList = null,
   dates = [],
-  preparations = null,
   application = null,
   path = null,
   countryChoice = null,
@@ -90,7 +84,6 @@ export function HomeView({
   /** Лента «Что нового» (только assisted); `null` — чтение не удалось. */
   news?: readonly StudentPortalNotification[] | null;
   /** Первые избранные вузы: из них берутся даты «Ближайших дат»; `null` — чтение не удалось. */
-  favorites: readonly PublishedUniversity[] | null;
   /** Заявка на рассмотрении и задача EVO (OverviewView): под шапкой; null, если нечего показать. */
   info?: ReactNode;
   /** «Мой список»: вкладки «Вузы» и «Мои программы» карточкой; место выбирает HomeView (колонка или вся ширина). */
@@ -99,8 +92,6 @@ export function HomeView({
   wideList?: ReactNode;
   /** Даты, которые «Главная» читает помимо дел и избранного (официальные даты CSCA). */
   dates?: readonly HomeDateItem[];
-  /** «Мои программы»: их сроки идут в «Ближайшие даты»; `null` — не прочитаны. */
-  preparations?: readonly CatalogPreparation[] | null;
   /** Своя анкета (только до договора, tier approved): даты отметок в «Ваша анкета»; `null` — нет или не прочиталась. */
   application?: Readonly<{ status: "pending" | "approved" | "rejected"; submittedAt: string; decidedAt: string | null }> | null;
   /**
@@ -121,23 +112,12 @@ export function HomeView({
   // колонка длинная — даты плюс «Что нового» (клиент) или CSCA (Китай). Иначе её последняя карточка растянулась бы пустой.
   const listInColumn = list !== null && path !== null && (tier === "assisted" || csca !== null);
 
-  // «Ближайшие даты»: сроки дел, сроки своих программ и дедлайн или старт избранных вузов. Если у вуза есть своя
-  // программа, общая строка вуза не повторяет её.
+  // «Ближайшие даты»: сроки дел и даты пути. Сроков наборов из каталога нет (наборы ушли из каталога, 04.12.2026).
   const today = todayForTimeline(now);
-  const programDates = preparationHomeDates(preparations ?? [], today, strings);
-  const programInstitutions = new Set(programDates.map((item) => item.institutionId));
   const dated: HomeDateItem[] = [
     ...(overview?.studentActions ?? []).flatMap((action) => action.dueAt
       ? [{ day: bishkekDay(action.dueAt), title: actionTitle(action, admission), href: actionHref(action) }]
       : []),
-    ...programDates.map(({ day, title, href }) => ({ day, title, href })),
-    ...(favorites ?? []).flatMap((item) => {
-      if (programInstitutions.has(item.id)) return [];
-      const nearest = nearestUniversityIntake(item.content, now);
-      if (nearest === null || nearest.kind === "startMonth") return [];
-      const template = nearest.kind === "deadline" ? strings.dateDeadline : strings.dateStart;
-      return [{ day: nearest.value, title: formatPortalString(template, { name: item.content.name }), href: `/portal/universities/${item.id}` }];
-    }),
     ...dates,
   ];
   const nearest = upcomingHomeDates(dated, today)[0] ?? null;

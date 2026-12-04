@@ -1,11 +1,12 @@
 import "server-only";
 
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createRecoveryRateLimiter } from "../student-password-recovery-rate-limit.ts";
 import type { StudentPasswordChangeStatus } from "../student-password-change-contract.ts";
 import { getSupabasePublicConfig } from "../supabase/config.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
+import { createStatelessSupabaseClient } from "../supabase/stateless-client.ts";
 import { getPlatformSupabaseBackendConfig } from "./platform-supabase-backend-config.ts";
 import { createPlatformSupabaseServiceClient } from "./platform-supabase-service-client.ts";
 
@@ -19,10 +20,7 @@ const limiter = createRecoveryRateLimiter();
 const RULE = { limit: 5, windowMs: 15 * 60 * 1000 } as const;
 
 function isolatedClient(): SupabaseClient {
-  const config = getSupabasePublicConfig();
-  return createClient(config.url, config.publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  return createStatelessSupabaseClient(getSupabasePublicConfig());
 }
 
 function errorFields(error: unknown): Readonly<{ code: string | null; status: number | null }> {

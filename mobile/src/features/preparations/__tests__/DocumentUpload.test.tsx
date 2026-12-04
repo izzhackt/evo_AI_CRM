@@ -50,7 +50,7 @@ type DbError = Readonly<{ code: string; message: string; status: number }>;
 async function open(options: { ready: unknown; extra?: Record<string, unknown>; errors?: Record<string, DbError>; io?: FakeIo; lang?: "ru" | "ky"; /** Ответ о требованиях задерживается, пока это обещание не выполнено. */ hold?: Promise<void>; /** Ответ на «отправить на проверку» задерживается так же. */ holdSubmit?: Promise<void> }) {
   const fake = options.io ?? makeIo();
   const inner = fakeTransport({
-    student_catalog_preparations_v1: [preparationRow(1)],
+    student_catalog_preparations_v2: [preparationRow(1)],
     application_package_readiness_v1: options.ready,
     ...options.extra,
   });

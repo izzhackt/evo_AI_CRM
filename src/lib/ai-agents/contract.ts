@@ -9,6 +9,7 @@
  * Импорты внутри src/lib — относительные с `.ts`: тесты идут через
  * `node --experimental-strip-types` и не знают алиаса `@/`.
  */
+import { ANTHROPIC_API_BASE_URL } from "../integrations/anthropic.ts";
 import { STAFF_DIRECTIONS, type StaffDirection } from "../study-countries.ts";
 
 /* ------------------------------------------------------------------ каталог */
@@ -163,7 +164,7 @@ export const AI_AGENT_DRAFT_CHANNELS = ["whatsapp", "portal"] as const;
 export type AiAgentDraftChannel = (typeof AI_AGENT_DRAFT_CHANNELS)[number];
 export const AI_AGENT_DRAFT_CHANNEL_LABELS: Readonly<Record<AiAgentDraftChannel, string>> = {
   whatsapp: "WhatsApp",
-  portal: "Кабинет студента",
+  portal: "Портал студента",
 };
 
 export const AI_AGENT_DRAFT_STATUSES = [
@@ -269,9 +270,9 @@ export const AI_AGENTS_ENV = {
   organizationId: "EVO_PLATFORM_ORGANIZATION_ID",
 } as const;
 
+/** Адрес и версия протокола Claude API — в адаптере `src/lib/integrations/anthropic.ts`; здесь — то, что нужно агентам. */
 export const ANTHROPIC_API = {
-  baseUrl: "https://api.anthropic.com",
-  version: "2023-06-01",
+  baseUrl: ANTHROPIC_API_BASE_URL,
   betaHeaderValue: "managed-agents-2026-04-01",
   agentToolset: "agent_toolset_20260401",
 } as const;
@@ -391,7 +392,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   },
   {
     name: "get_case_dossier", title: "Досье дела студента", kind: "read", audit: "read", rpc: toolRpc("get_case_dossier"),
-    description: "Start here: one call returns the whole student case (about 12 000 characters) — curator, country, degree, THREE separate stages (process stage, curator board column, step of the country path) with a mismatch flag, next step, the student's own questionnaire (self-reported), document slots without files, applications with intake, MONEY IN THREE BLOCKS that are never added (sale conditions before the contract, live contract tranches and payments, catalog prices that are not a debt), open tasks, notes, the last 10 cabinet chat messages (only if the student allows AI helpers) and the lead source. Use get_case, get_case_chat, get_document_file and the other read tools only to load more. Начните отсюда: всё дело одним вызовом, три этапа отдельно, деньги тремя блоками, документы, заявки, задачи, чат кабинета (при согласии).",
+    description: "Start here: one call returns the whole student case (about 12 000 characters) — curator, country, degree, THREE separate stages (process stage, curator board column, step of the country path) with a mismatch flag, next step, the student's own questionnaire (self-reported), document slots without files, applications with intake, MONEY IN THREE BLOCKS that are never added (sale conditions before the contract, live contract tranches and payments, catalog prices that are not a debt), open tasks, notes, the last 10 portal chat messages (only if the student allows AI helpers) and the lead source. Use get_case, get_case_chat, get_document_file and the other read tools only to load more. Начните отсюда: всё дело одним вызовом, три этапа отдельно, деньги тремя блоками, документы, заявки, задачи, чат портала (при согласии).",
     inputSchema: objectArg({ case_id: uuidArg("Student case id.") }, ["case_id"]),
   },
   {
@@ -457,8 +458,8 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     inputSchema: objectArg({ conversation_id: uuidArg("Conversation id."), limit: intArg("Messages to return.", 1, 60, 30), before: CURSOR }, ["conversation_id"]),
   },
   {
-    name: "get_case_chat", title: "Чат с студентом в кабинете", kind: "read", audit: "read", rpc: toolRpc("get_case_chat"),
-    description: "Student portal chat of a case (staff and student messages). Чат по делу в кабинете студента.",
+    name: "get_case_chat", title: "Чат со студентом на портале", kind: "read", audit: "read", rpc: toolRpc("get_case_chat"),
+    description: "Student portal chat of a case (staff and student messages). Чат по делу на портале студента.",
     inputSchema: objectArg({ case_id: uuidArg("Student case id."), limit: intArg("Messages to return.", 1, 60, 30), before: CURSOR }, ["case_id"]),
   },
   {
@@ -697,6 +698,8 @@ export type AiAgentRunRow = Readonly<{
   costCents: number;
   sendAuthority: boolean;
   startedByName: string | null;
+  /** Членство того, кто дал поручение (миграция 391); null — запуск не по поручению или база до 391. «Вы» решает он, не имя. */
+  startedByMembershipId: string | null;
   actionsCount: number;
   draftsCount: number;
 }>;

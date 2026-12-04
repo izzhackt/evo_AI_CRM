@@ -82,7 +82,7 @@ const REVIEW_MESSAGES: Readonly<Record<DocumentReviewOutcome, string>> = {
   stale: "Документ уже изменён или проверен. Обновите данные и проверьте актуальную версию.",
   request_conflict: "Этот запрос уже использован. Обновите данные перед новым решением.",
   file_unavailable: "Файл ещё недоступен для проверки. Обновите данные после завершения загрузки и проверки файла.",
-  notification_unavailable: "Сервер не подтвердил решение: уведомление студента недоступно. Нужны активный доступ студента к делу и включённые уведомления кабинета.",
+  notification_unavailable: "Сервер не подтвердил решение: уведомление студента недоступно. Нужны активный доступ студента к делу и включённые уведомления портала.",
   unavailable: "Сервер не подтвердил результат. Повторите тот же запрос: решение и причина сохранены.",
 };
 
@@ -653,7 +653,7 @@ export function DocumentRow({
                   aria-describedby={`${reasonId}-help`}
                   onChange={(event) => setReason(event.target.value)}
                 />
-                <p id={`${reasonId}-help`} className="mt-1 t-meta text-fg-2">Причину увидит студент, если у него есть кабинет.</p>
+                <p id={`${reasonId}-help`} className="mt-1 t-meta text-fg-2">Причину увидит студент, если у него есть портал.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="submit" value="correction_required" className={QUEUE_CONFIRM} disabled={reviewLocked}>

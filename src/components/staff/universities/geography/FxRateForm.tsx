@@ -9,14 +9,15 @@ const FIELD_ERRORS: Readonly<Record<FxField, string>> = {
   currency: "Код валюты ISO 4217, кроме USD.",
   asOf: "Дата курса не позже сегодняшней.",
   unitsPerUsd: "Сколько единиц валюты за 1 USD, число больше нуля.",
-  sourceName: "Название источника курса, до 200 знаков.",
+  sourceName: "Название источника курса до 200 знаков или пусто.",
   sourceUrl: "Адрес https:// или пусто.",
 };
 
 /**
- * «Внести курс» (план 7.1: admin раз в месяц, с источником; внешних API нет).
- * Тот же день той же валюты исправляет курс. Источник подставляется из
- * последнего курса валюты, его можно изменить.
+ * «Внести курс» (план 7.1: admin раз в месяц; внешних API нет). Источник и
+ * адрес необязательны (решение владельца 04.12.2026). Тот же день той же
+ * валюты исправляет курс. Источник подставляется из последнего курса валюты,
+ * его можно изменить или стереть.
  */
 export function FxRateForm({ currencies, latest, initialCurrency, today }: Readonly<{ currencies: readonly string[]; latest: readonly GeoFxRate[]; initialCurrency: string; today: string }>) {
   const from = (currency: string) => latest.find((rate) => rate.currency === currency) ?? null;
@@ -41,7 +42,7 @@ export function FxRateForm({ currencies, latest, initialCurrency, today }: Reado
       <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,8rem)_minmax(0,11rem)_minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)]">
         <legend className="sr-only">Курс валюты к USD</legend>
         <label className={LABEL}>Валюта
-          <select className={FIELD} value={draft.currency} {...control("currency")} onChange={(event) => { const rate = from(event.target.value); setDraft((current) => ({ ...current, currency: event.target.value, sourceName: rate?.sourceName ?? current.sourceName, sourceUrl: rate?.sourceUrl ?? current.sourceUrl })); }}>
+          <select className={FIELD} value={draft.currency} {...control("currency")} onChange={(event) => { const rate = from(event.target.value); setDraft((current) => ({ ...current, currency: event.target.value, sourceName: rate ? rate.sourceName ?? "" : current.sourceName, sourceUrl: rate ? rate.sourceUrl ?? "" : current.sourceUrl })); }}>
             {currencies.map((code) => <option key={code} value={code}>{code}</option>)}
           </select>
         </label>
@@ -50,7 +51,7 @@ export function FxRateForm({ currencies, latest, initialCurrency, today }: Reado
           <span className="flex items-center gap-2"><input className={`${FIELD} tabular-nums`} inputMode="decimal" value={draft.unitsPerUsd} {...control("unitsPerUsd")} onChange={(event) => set("unitsPerUsd", event.target.value)} required /><span className="mt-1 t-body-compact text-fg-2">{draft.currency}</span></span>
           <FieldError id={`${id}-unitsPerUsd-error`} text={error("unitsPerUsd")} />
         </label>
-        <label className={LABEL}>Источник курса<input className={FIELD} value={draft.sourceName} maxLength={200} {...control("sourceName")} onChange={(event) => set("sourceName", event.target.value)} required /><FieldError id={`${id}-sourceName-error`} text={error("sourceName")} /></label>
+        <label className={LABEL}>Источник курса, если есть<input className={FIELD} value={draft.sourceName} maxLength={200} {...control("sourceName")} onChange={(event) => set("sourceName", event.target.value)} /><FieldError id={`${id}-sourceName-error`} text={error("sourceName")} /></label>
         <label className={LABEL}>Адрес источника, если есть<input className={FIELD} type="url" value={draft.sourceUrl} {...control("sourceUrl")} onChange={(event) => set("sourceUrl", event.target.value)} /><FieldError id={`${id}-sourceUrl-error`} text={error("sourceUrl")} /></label>
       </fieldset>
       {/* Кнопка над итогом и одного размера во время запроса (review CRM V2). */}

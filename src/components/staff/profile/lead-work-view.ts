@@ -15,9 +15,6 @@ import {
 /** id панели «Что дальше»: её открывают главное действие и «Изменить» в шапке (`popoverTarget`). */
 export const LEAD_STEP_DRAWER_ID = "lead-next-step";
 
-/** id группы «Доступ к порталу» в «Данных лида»: адрес с этим якорем раскрывает её. */
-export const LEAD_PORTAL_GROUP_ID = "portal-access";
-
 /** Якорь подтверждения вручную наверху вкладки «Договор и оплата» лида: туда ведёт «Изменить» полосы «Передача». */
 export const LEAD_GATE_ANCHOR = "handoff-confirm";
 

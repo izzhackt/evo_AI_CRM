@@ -11,7 +11,6 @@ import type { Locale } from "../i18n-data.ts";
 import {
   UNIVERSITY_LEVELS,
   type UniversityContent,
-  type UniversityIntake,
   type UniversityLevel,
 } from "../platform-university-catalog.ts";
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
@@ -27,13 +26,6 @@ export type UniversityMapPin = Readonly<{
   lat: number;
   lng: number;
 }>;
-
-export type PortalIntakeStatusKey =
-  | "intakeStatus.closed"
-  | "intakeStatus.needsConfirmation"
-  | "intakeStatus.open"
-  | "intakeStatus.announced"
-  | "intakeStatus.unclear";
 
 export function universityLevelKey(level: UniversityLevel): `level.${UniversityLevel}` {
   return `level.${level}`;
@@ -98,81 +90,4 @@ export function universityMonthLabel(value: string, locale: Locale): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${value}-01T12:00:00Z`));
-}
-
-/** Confirmed deadlines use the intake's own timezone; uncertain facts never imply expiry. */
-export function universityIntakeStatusKey(
-  intake: UniversityIntake,
-  now = new Date(),
-): PortalIntakeStatusKey {
-  if (intake.status === "closed") return "intakeStatus.closed";
-  if (intake.status === "needs_reconfirmation") return "intakeStatus.needsConfirmation";
-  if (intake.status === "unknown") return "intakeStatus.unclear";
-  if (intake.applicationDeadline) {
-    if (!intake.timezone || (!(intake.timezone === "UTC" || intake.timezone === "GMT")
-      && !/^[A-Za-z_]+\/[A-Za-z0-9_+/-]+$/.test(intake.timezone))
-      || /^(posix|right)\//.test(intake.timezone)) return "intakeStatus.needsConfirmation";
-    try {
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: intake.timezone, year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-      }).formatToParts(now);
-      const at = (key: string) => parts.find((part) => part.type === key)?.value ?? "";
-      const day = `${at("year")}-${at("month")}-${at("day")}`;
-      if (intake.applicationDeadline < day || (intake.applicationDeadline === day
-        && intake.deadlineTime && intake.deadlineTime <= `${at("hour")}:${at("minute")}`)) return "intakeStatus.closed";
-    } catch {
-      return "intakeStatus.needsConfirmation";
-    }
-  }
-  return intake.status === "open" ? "intakeStatus.open" : "intakeStatus.announced";
-}
-
-/**
- * Ближайший будущий рубеж наборов карточки для строки «Ближайший набор»:
- * сначала ближайший срок подачи, иначе ближайшее начало обучения. Считаются
- * только наборы со статусом open/announced — непроверенные даты не
- * показываются как факт (план §6, «Каталог и материалы»).
- */
-export type NearestUniversityIntake = Readonly<{
-  kind: "deadline" | "start" | "startMonth";
-  value: string;
-}>;
-
-export function nearestUniversityIntake(
-  content: UniversityContent,
-  now: Date,
-): NearestUniversityIntake | null {
-  const today = now.toISOString().slice(0, 10);
-  const thisMonth = today.slice(0, 7);
-  let deadline: string | null = null;
-  let start: string | null = null;
-  let startMonth: string | null = null;
-  for (const program of content.programs) {
-    for (const intake of program.intakes) {
-      if (intake.status !== "open" && intake.status !== "announced") continue;
-      if (
-        intake.applicationDeadline
-        && intake.applicationDeadline >= today
-        && (deadline === null || intake.applicationDeadline < deadline)
-      ) deadline = intake.applicationDeadline;
-      if (
-        intake.startDate
-        && intake.startDate >= today
-        && (start === null || intake.startDate < start)
-      ) start = intake.startDate;
-      if (
-        !intake.startDate
-        && intake.startMonth
-        && intake.startMonth >= thisMonth
-        && (startMonth === null || intake.startMonth < startMonth)
-      ) startMonth = intake.startMonth;
-    }
-  }
-  if (deadline !== null) return { kind: "deadline", value: deadline };
-  if (start !== null && (startMonth === null || start.slice(0, 7) <= startMonth)) {
-    return { kind: "start", value: start };
-  }
-  if (startMonth !== null) return { kind: "startMonth", value: startMonth };
-  return null;
 }

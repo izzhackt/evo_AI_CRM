@@ -1,5 +1,5 @@
 import type { Locale } from "../i18n-data.ts";
-import type { CatalogPreparation } from "./catalog-preparations.ts";
+import { bishkekDay as organizationDay } from "../platform-organization-time.ts";
 import { todayForTimeline } from "./country-timeline.ts";
 import { formatPortalString, type PortalStrings } from "./i18n.ts";
 
@@ -19,7 +19,7 @@ function dayNumber(day: string): number {
 
 /** День Бишкека (YYYY-MM-DD) для момента ISO. */
 export function bishkekDay(iso: string): string {
-  return todayForTimeline(new Date(iso));
+  return organizationDay(new Date(iso));
 }
 
 /** `count` дней подряд, начиная с `today` (YYYY-MM-DD). */
@@ -61,35 +61,6 @@ export function homeDaysLabel(days: number, locale: Locale, strings: PortalStrin
     ? (form === "one" ? "dateOverdue.one" : form === "few" ? "dateOverdue.few" : "dateOverdue.many")
     : (form === "one" ? "dateIn.one" : form === "few" ? "dateIn.few" : "dateIn.many");
   return formatPortalString(strings[key], { count: String(count) });
-}
-
-/**
- * Сроки своих программ (18.11.2026): программа, которую куратор открыл в «Мои программы», с её набором — последний день
- * подачи, а без него начало учёбы. Только пока по программе готовят документы (заявка не подана), только у набора,
- * который открыт или объявлен, и только если срок при выборе подтверждён (10.11: «уточнить с куратором» датой не
- * считается). `institutionId` — чтобы общая строка того же вуза из избранного не повторяла программу.
- */
-export function preparationHomeDates(
-  items: readonly CatalogPreparation[],
-  today: string,
-  strings: PortalStrings<"home">,
-): (HomeDateItem & Readonly<{ institutionId: string }>)[] {
-  return items.flatMap((item) => {
-    if (item.applicationStatus !== "preparation" && item.applicationStatus !== "ready") return [];
-    if (item.deadlineStateAtSelection !== "confirmed") return [];
-    const program = item.content.programs.find((candidate) => candidate.id === item.programId);
-    const intake = program?.intakes.find((candidate) => candidate.id === item.intakeId);
-    if (!program || !intake || (intake.status !== "open" && intake.status !== "announced")) return [];
-    const names = { program: program.title, university: item.content.name };
-    const href = `/portal/preparations/${item.applicationId}`;
-    if (intake.applicationDeadline && intake.applicationDeadline >= today) {
-      return [{ day: intake.applicationDeadline, title: formatPortalString(strings.dateProgramDeadline, names), href, institutionId: item.institutionId }];
-    }
-    if (intake.startDate && intake.startDate >= today) {
-      return [{ day: intake.startDate, title: formatPortalString(strings.dateProgramStart, names), href, institutionId: item.institutionId }];
-    }
-    return [];
-  });
 }
 
 /** Первый пункт позже окна «Ближайших дат»: его показывают строкой «Дальше», когда в окне пусто. */

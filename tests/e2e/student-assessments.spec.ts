@@ -183,7 +183,7 @@ test("unsaved answers survive immediate portal navigation, logout and browser Ba
   await context.setOffline(true);
   try {
     await last.check();
-    await page.getByRole("navigation", { name: "Разделы кабинета" }).getByRole("link", { name: "Документы", exact: true }).click();
+    await page.getByRole("navigation", { name: "Разделы портала" }).getByRole("link", { name: "Документы", exact: true }).click();
     await expect(page).toHaveURL(attemptUrl);
     await expect(page.getByTestId("assessment-runner").getByRole("alert")).toContainText("Переход остановлен");
     await expect(last).toBeChecked();

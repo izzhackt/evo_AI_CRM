@@ -6674,6 +6674,131 @@ SQL
       exit 1
     fi
   fi
+  # «Свои направления сотрудника» (migration 393, 04.12.2026). Matched by name, not number. Right after it a second apply
+  # refuses (a393_already_applied), then the suite, insisting on its marker. The suite proves: EXECUTE to authenticated only;
+  # a staff member reads exactly their own staff-card directions, sorted, [] without a card or directions; a student, another
+  # organization, no organization and anon get 42501; the read writes nothing.
+  if [[ "$(basename "$migration")" == *_platform_staff_own_directions.sql ]]; then
+    t393_again_log="$(mktemp -t evo-t393-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t393_again_log" 2>&1; then
+      echo "migration 393 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a393_already_applied" "$t393_again_log"; then
+      echo "a second apply of migration 393 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t393_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t393_again_log"
+    own_directions_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_staff_own_directions.sql </dev/null)"
+    printf '%s\n' "$own_directions_log"
+    if ! grep -q 'A393_STAFF_OWN_DIRECTIONS_SUITE_PASSED' <<<"$own_directions_log"; then
+      echo "platform_staff_own_directions.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Кто дал поручение — постоянным id» (migration 391, 04.12.2026). Matched by name, not number. Right after it a second
+  # apply refuses (a391_run_json_anchor_drift), then the suite, insisting on its marker. The suite proves: the run row names
+  # its starter by membership id (null for runs nobody started), every key of 317 keeps its value, exactly one key is new, and
+  # the function keeps SECURITY DEFINER with the empty search_path.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_run_starter.sql ]]; then
+    t391_again_log="$(mktemp -t evo-t391-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t391_again_log" 2>&1; then
+      echo "migration 391 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a391_run_json_anchor_drift" "$t391_again_log"; then
+      echo "a second apply of migration 391 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t391_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t391_again_log"
+    run_starter_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_run_starter.sql </dev/null)"
+    printf '%s\n' "$run_starter_log"
+    if ! grep -q 'A391_RUN_STARTER_SUITE_PASSED' <<<"$run_starter_log"; then
+      echo "platform_ai_agent_run_starter.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Выбор «вуз + программа» без набора» (migration 392, решение владельца 04.12.2026). Matched by name, not number. Right
+  # after it a second apply refuses (a392_already_applied), then the suite, insisting on its marker. The suite proves: a
+  # programme choice without an intake (application in preparation, no catalogue deadline, binding without intake, one
+  # event, journal rows); replay, reopen, conflict and the named refusals; staff choice and reopening an old intake
+  # choice; v2 readers in the programme shape while v1 readers keep only intake rows; the insert guard; the package
+  # snapshot and the requirements editor for a programme choice; grants.
+  if [[ "$(basename "$migration")" == *_platform_catalog_program_selection.sql ]]; then
+    t392_again_log="$(mktemp -t evo-t392-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t392_again_log" 2>&1; then
+      echo "migration 392 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a392_already_applied" "$t392_again_log"; then
+      echo "a second apply of migration 392 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t392_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t392_again_log"
+    program_selection_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_catalog_program_selection.sql </dev/null)"
+    printf '%s\n' "$program_selection_log"
+    if ! grep -q 'A392_CATALOG_PROGRAM_SELECTION_SUITE_PASSED' <<<"$program_selection_log"; then
+      echo "platform_catalog_program_selection.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Курсы валют: источник необязателен» (migration 394, 04.12.2026). Matched by name, not number. Right after it the
+  # suite proves: a rate saves without a source name and URL (NULL), a KGS rate saves, replay by request_id; an empty or
+  # padded name, an http URL, USD and a future date are still refused and the CHECK refuses an empty name; the student
+  # cost block names a rate without a source 'EVO' and keeps its USD estimate; the grants did not move.
+  if [[ "$(basename "$migration")" == *_platform_catalog_fx_rate_optional_source.sql ]]; then
+    fx_optional_source_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_catalog_fx_rate_optional_source.sql </dev/null)"
+    printf '%s\n' "$fx_optional_source_log"
+    if ! grep -q 'A394_FX_OPTIONAL_SOURCE_SUITE_PASSED' <<<"$fx_optional_source_log"; then
+      echo "platform_catalog_fx_rate_optional_source.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Наборы уходят из каталога» (migration 395, решение владельца 04.12.2026). Matched by name, not number. Right after it a
+  # second apply refuses (a395_already_applied), then the suite, insisting on its marker. The suite proves: a card without
+  # intakes is staged and published; a card with an intake is refused at staging and a draft with an intake cannot be
+  # published (it can be rejected); stored publications with intakes still pass the content CHECK; the «Номера наборов»
+  # command is gone; the helper is callable by no client role.
+  if [[ "$(basename "$migration")" == *_platform_catalog_without_intakes.sql ]]; then
+    t395_again_log="$(mktemp -t evo-t393-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t395_again_log" 2>&1; then
+      echo "migration 395 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a395_already_applied" "$t395_again_log"; then
+      echo "a second apply of migration 395 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t395_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t395_again_log"
+    catalog_without_intakes_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_catalog_without_intakes.sql </dev/null)"
+    printf '%s\n' "$catalog_without_intakes_log"
+    if ! grep -q 'A395_CATALOG_WITHOUT_INTAKES_SUITE_PASSED' <<<"$catalog_without_intakes_log"; then
+      echo "platform_catalog_without_intakes.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

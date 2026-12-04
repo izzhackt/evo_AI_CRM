@@ -1,4 +1,4 @@
-// Неотправленные до конца запросы выбора программ (G39): хранятся по студенту, делу и набору, переживают закрытие экрана,
+// Неотправленные до конца запросы выбора программ (G39): хранятся по студенту, делу и программе, переживают закрытие экрана,
 // удаляются при известном исходе и при выходе.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -15,7 +15,7 @@ jest.mock("expo-file-system", () => {
 });
 
 const scope = { userKey: "user-a", studentCaseId: STUDENT_CASE_ID };
-const identity = { institutionId: uuidN(1), programId: "cs", intakeId: "11111111-1111-4111-8111-111111111111" };
+const identity = { institutionId: uuidN(1), programId: "cs" };
 const intent = { ...identity, studentCaseId: STUDENT_CASE_ID, publicationVersion: 3, requestId: uuidN(5, "eeeeeeee") };
 const requirements = { studentCaseId: STUDENT_CASE_ID, applicationId: uuidN(9, "bbbbbbbb"), requestId: uuidN(6, "eeeeeeee") };
 
@@ -24,15 +24,15 @@ beforeEach(async () => {
 });
 
 describe("хранилище запросов", () => {
-  it("запрос выбора читается по набору, в том числе новым сеансом (после перезапуска)", async () => {
+  it("запрос выбора читается по программе, в том числе новым сеансом (после перезапуска)", async () => {
     const store = intentStore(scope);
     expect(await store.readSelection(selectionTarget(identity))).toBeNull();
     await store.persist(intent);
     expect(await intentStore(scope).readSelection(selectionTarget(identity))).toEqual(intent);
   });
 
-  it("личность выбора - вуз, программа и набор: версия публикации её не меняет", () => {
-    expect(selectionTarget(identity)).toBe(`${identity.institutionId}:cs:${identity.intakeId}`);
+  it("личность выбора - вуз и программа: версия публикации её не меняет", () => {
+    expect(selectionTarget(identity)).toBe(`${identity.institutionId}:cs`);
     expect(selectionTarget({ ...identity, ...{ publicationVersion: 9 } } as typeof identity)).toBe(selectionTarget(identity));
   });
 
@@ -55,13 +55,24 @@ describe("хранилище запросов", () => {
     expect(await AsyncStorage.getAllKeys()).toEqual([]);
   });
 
-  it("очистка удаляет только свой запрос: новый запрос по тому же набору не затирается", async () => {
+  it("очистка удаляет только свой запрос: новый запрос по той же программе не затирается", async () => {
     const store = intentStore(scope);
     await store.persist(intent);
     await store.clear({ ...intent, requestId: uuidN(7, "eeeeeeee") }); // чужой, прежний запрос
     expect(await store.readSelection(selectionTarget(identity))).toEqual(intent);
     await store.clear(intent);
     expect(await store.readSelection(selectionTarget(identity))).toBeNull();
+  });
+
+  it("запись прежней версии приложения (с набором) не читается и удаляется, новый выбор не блокируется", async () => {
+    const store = intentStore(scope);
+    await store.persist(intent);
+    const [key] = await AsyncStorage.getAllKeys();
+    await AsyncStorage.setItem(key!, JSON.stringify({ ...intent, intakeId: "11111111-1111-4111-8111-111111111111" }));
+    expect(await store.readSelection(selectionTarget(identity))).toBeNull();
+    expect(await AsyncStorage.getItem(key!)).toBeNull();
+    await store.persist(intent);
+    expect(await store.readSelection(selectionTarget(identity))).toEqual(intent);
   });
 
   it("испорченная запись не мешает: читается как «нет запроса» и удаляется", async () => {

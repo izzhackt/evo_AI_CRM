@@ -23,7 +23,7 @@ const OTHER_ID = "19500000-0000-4000-8000-000000000602";
 // PORT-3b: разбор ответа student_university_favorites_v1 строгий — форма
 // с сервера либо принимается целиком, либо честно отклоняется (null), без
 // тихо укороченного списка.
-test("favourites payload parses strictly and fails closed on any drift", () => {
+test("favourites payload parses strictly and fails closed on any value drift", () => {
   assert.deepEqual(parseUniversityFavorites([]), []);
   assert.deepEqual(
     parseUniversityFavorites([FAVORITE, { ...FAVORITE, institutionId: OTHER_ID }]),
@@ -37,7 +37,6 @@ test("favourites payload parses strictly and fails closed on any drift", () => {
     [null],
     [[FAVORITE.institutionId, FAVORITE.createdAt]],
     [{ institutionId: FAVORITE.institutionId }],
-    [{ ...FAVORITE, extra: true }],
     [{ ...FAVORITE, institutionId: "not-a-uuid" }],
     [{ ...FAVORITE, createdAt: "2026-09-19" }],
     [{ ...FAVORITE, createdAt: "2026-99-99T00:00:00Z" }],
@@ -45,6 +44,8 @@ test("favourites payload parses strictly and fails closed on any drift", () => {
   ]) {
     assert.equal(parseUniversityFavorites(broken), null, JSON.stringify(broken));
   }
+  // Правило 3 (терпимое чтение): новое поле ответа не делает список ошибкой.
+  assert.deepEqual(parseUniversityFavorites([{ ...FAVORITE, extra: true }]), [FAVORITE]);
 });
 
 // 282: число своих избранных вузов вне списка стран, строка «Больше нет в
@@ -52,9 +53,10 @@ test("favourites payload parses strictly and fails closed on any drift", () => {
 test("hidden favourites count parses strictly and the page shows the line only when it is positive", () => {
   assert.equal(parseHiddenUniversityFavorites({ hiddenCount: 0 }), 0);
   assert.equal(parseHiddenUniversityFavorites({ hiddenCount: 3 }), 3);
-  for (const broken of [null, [], 3, {}, { hiddenCount: -1 }, { hiddenCount: 1.5 }, { hiddenCount: "1" }, { hiddenCount: 1, extra: true }]) {
+  for (const broken of [null, [], 3, {}, { hiddenCount: -1 }, { hiddenCount: 1.5 }, { hiddenCount: "1" }, { extra: 1 }]) {
     assert.equal(parseHiddenUniversityFavorites(broken), null, JSON.stringify(broken));
   }
+  assert.equal(parseHiddenUniversityFavorites({ hiddenCount: 1, extra: true }), 1);
   // 03.11.2026: the list is the «Вузы» tab of /portal; the old route redirects there.
   const page = source("src/components/portal/favorites/FavoritesSection.tsx");
   assert.match(page, /readStudentHiddenUniversityFavorites\(\)\.catch\(\(\) => 0\)/);
@@ -143,9 +145,10 @@ test("comparison stays factual: no ratings or admission-chance vocabulary", asyn
     }
   }
   const view = source("src/components/portal/favorites/FavoritesView.tsx");
-  for (const row of ["compareCountry", "compareLevels", "comparePrograms", "compareIntake"]) {
+  for (const row of ["compareCountry", "compareLevels", "comparePrograms"]) {
     assert.match(view, new RegExp(`strings\\.${row}`, "u"));
   }
+  assert.doesNotMatch(view, /strings\.compareIntake/u, "no intake row: intakes left the catalogue (04.12.2026)");
 });
 
 // «Мои вузы» карточками (перенесено из #1423, Айвар): фото только из нашего бакета, без hotlink; нет фото — серая подложка;

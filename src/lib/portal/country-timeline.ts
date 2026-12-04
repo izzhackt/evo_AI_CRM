@@ -29,11 +29,18 @@ import { bishkekDay, PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organiza
 /** Значение выбора «Пока не решил» в RPC выбора страны (284) и здесь. */
 export const TIMELINE_UNDECIDED = "UNDECIDED";
 
-/** Ключи файлов: шесть стран в порядке продукта и общий маршрут. */
+const RAW: Readonly<Record<string, unknown>> = { cn, my, ae, tr, it, cz, undecided };
+
+/**
+ * Ключи файлов: страны продукта в порядке продукта, у которых есть файл, и общий маршрут. Страна списка без файла (Польша,
+ * 04.12.2026: текст пути ждёт решения владельца) не ломает импорт и не выдумывает путь: `selectCountryTimeline` показывает
+ * для неё общий маршрут с названием страны, как для любой страны без утверждённого файла. Файл, который есть, но неверен,
+ * по-прежнему бросает ошибку с путём поля.
+ */
 export const COUNTRY_TIMELINE_FILE_KEYS: readonly string[] = Object.freeze([
   ...STUDY_COUNTRY_CODES.map((code) => code.toLowerCase()),
   "undecided",
-]);
+].filter((key) => key in RAW));
 
 export type TimelineLocale = "ru" | "ky";
 export type L10n = Readonly<{ ru: string; ky: string }>;
@@ -436,9 +443,7 @@ export function parseCountryTimelineFile(value: unknown, key: string): CountryTi
   });
 }
 
-const RAW: Readonly<Record<string, unknown>> = { cn, my, ae, tr, it, cz, undecided };
-
-/** Все семь файлов, разобранные при импорте. */
+/** Все файлы пути, разобранные при импорте. */
 export const COUNTRY_TIMELINES: Readonly<Record<string, CountryTimelineFile>> = Object.freeze(
   Object.fromEntries(COUNTRY_TIMELINE_FILE_KEYS.map((key) => [key, parseCountryTimelineFile(RAW[key], key)])),
 );

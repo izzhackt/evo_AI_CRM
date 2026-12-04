@@ -22,13 +22,13 @@ export const STUDENT_AI_CONSENT_METADATA_KEY = "student_ai_consent_choice";
  */
 export const STUDENT_APPLICATION_COUNTRIES: readonly string[] = Object.freeze([...STUDY_COUNTRY_CODES, STUDY_COUNTRY_UNDECIDED]);
 /**
- * Коды анкеты до 282, которых больше нет в списке. Их по-прежнему шлют старые
+ * Коды анкеты до 282, которых больше нет в списке (Польша вернулась в список в 399). Их по-прежнему шлют старые
  * сборки iPhone (0.1.0, 1.0), вкладка, открытая до выката, и сохранённый
  * черновик, поэтому сервер их принимает, как CHECK таблицы и
  * submit_student_application_v1 (план §4.1, §6.4). Новый интерфейс их не
  * предлагает и снимает с выбора в восстановленном черновике.
  */
-export const STUDENT_APPLICATION_LEGACY_COUNTRIES: readonly string[] = Object.freeze(["DE", "FR", "ES", "NL", "PL", "HU", "AT", "GB", "CY"]);
+export const STUDENT_APPLICATION_LEGACY_COUNTRIES: readonly string[] = Object.freeze(["DE", "FR", "ES", "NL", "HU", "AT", "GB", "CY"]);
 export const STUDENT_APPLICATION_INTAKE_SEASONS = ["spring", "summer", "autumn", "winter", "undecided"] as const;
 export const STUDENT_APPLICATION_EDUCATION_LEVELS = ["secondary", "high_school", "foundation", "diploma", "bachelor", "master", "phd"] as const;
 export const STUDENT_APPLICATION_STUDY_LEVELS = ["foundation", "bachelor", "master", "phd", "diploma", "language"] as const;

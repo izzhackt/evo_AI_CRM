@@ -210,7 +210,8 @@ export function loadGeographySeed({ seedDir, allowMissing = false, today = new D
   const problems = [];
   const studyCountries = JSON.parse(readFileSync(resolve(REPO_ROOT, "src/lib/study-countries.json"), "utf8")).countries;
   const codes = studyCountries.map((country) => country.code);
-  if (JSON.stringify(codes) !== JSON.stringify(STUDY_COUNTRY_CODES)) problems.push("src/lib/study-countries.json: codes differ from CN, MY, AE, TR, IT, CZ");
+  // Сид 283 написан для шести стран; страны, добавленные позже (399: PL), идут в списке после них и в этот сид не входят.
+  if (JSON.stringify(codes.slice(0, STUDY_COUNTRY_CODES.length)) !== JSON.stringify(STUDY_COUNTRY_CODES)) problems.push("src/lib/study-countries.json: codes differ from CN, MY, AE, TR, IT, CZ");
   const inputs = Object.fromEntries(Object.entries(SEED_FILES).map(([part, name]) => [part, readJsonFile(resolve(seedDir, name), problems, allowMissing)]));
 
   const manifest = new Map();

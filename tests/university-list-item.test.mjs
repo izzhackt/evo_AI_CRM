@@ -110,7 +110,7 @@ test("the programme count and the order are the same from the light row and from
 
 test("narrow card geography: one institution, its own costs and the cities of its country only", () => {
   const id = "36400000-0000-4000-8000-000000000701";
-  const countries = [["CN", "Китай"], ["MY", "Малайзия"], ["AE", "ОАЭ"], ["TR", "Турция"], ["IT", "Италия"], ["CZ", "Чехия"]]
+  const countries = [["CN", "Китай"], ["MY", "Малайзия"], ["AE", "ОАЭ"], ["TR", "Турция"], ["IT", "Италия"], ["CZ", "Чехия"], ["PL", "Польша"]]
     .map(([code, nameRu]) => ({ code, nameRu, nameKy: nameRu, nameEn: code, photo: null, summaryRu: null, summaryKy: null, kyReview: "pending" }));
   const city = (key, country) => ({ key, country, nameRu: key, nameKy: key, nameEn: key, lat: null, lng: null, photo: null, summaryRu: null, summaryKy: null,
     factRu: null, factKy: null, factSourceUrl: null, factVerifiedOn: null, kyReview: "pending", status: "draft", publishedAt: null, publishedVia: null,

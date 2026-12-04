@@ -1,6 +1,6 @@
 /**
- * Один список стран продукта (решение владельца 16.10.2026): CN, MY, AE, TR,
- * IT, CZ в этом порядке и «Пока не решил» для форм, которым он нужен. С
+ * Один список стран продукта (решение владельца 16.10.2026, Польша возвращена 04.12.2026):
+ * CN, MY, AE, TR, IT, CZ, PL в этом порядке и «Пока не решил» для форм, которым он нужен. С
  * 03.12.2026 тот же файл — источник пяти направлений сотрудников (CN, MY,
  * EUROPE, AE, TR, слово владельца: «add direction to study-countries.json…
  * derive the rest from it»): у каждой страны поле `direction`, а секция
@@ -10,7 +10,7 @@
  * Источник один: `study-countries.json`. Этот модуль читает его для веба и
  * CRM; iPhone берёт тот же файл ресурсом bundle (`ios/project.yml`, Swift
  * `JSONDecoder` пропускает новые поля); база держит коды стран в
- * `platform_private.study_country_codes()` (миграция 282) и направления в
+ * `platform_private.study_country_codes()` (миграции 282 и 399) и направления в
  * своих проверках и функциях — тесты сверяют их с этим файлом
  * (`tests/staff-directions.test.mjs`). Гражданство анкеты (все ISO-страны) —
  * не этот список.
@@ -118,7 +118,7 @@ export function studyCountryOptions(
 }
 
 /**
- * Значения, которые шлёт форма сайта с новым списком: шесть стран и
+ * Значения, которые шлёт форма сайта с новым списком: семь стран и
  * «Undecided». Приёмник CRM принимает и прежние значения
  * (`website-enquiry-contract.ts`, план §6.4).
  */
@@ -145,6 +145,7 @@ const COUNTRY_SPELLINGS: Readonly<Record<string, string>> = Object.freeze({
   turkey: "TR", "türkiye": "TR", turkiye: "TR", "турция": "TR", "түркия": "TR",
   italy: "IT", "италия": "IT",
   czechia: "CZ", "czech republic": "CZ", "чехия": "CZ", "чешская республика": "CZ",
+  poland: "PL", "польша": "PL", polska: "PL", "republic of poland": "PL",
 });
 
 /** Код страны продукта по свободному тексту (`CN`, «Китай», «China»); `null`, если это не одна из стран списка. */
@@ -168,12 +169,12 @@ export function staffDirectionLabel(code: string | null | undefined): string | n
   return DIRECTIONS.find((row) => row.code === code)?.ru ?? null;
 }
 
-/** Пояснение направления («Италия, Чехия и другие страны Европы»); `null`, если его нет. */
+/** Пояснение направления («Италия, Чехия, Польша и другие страны Европы»); `null`, если его нет. */
 export function staffDirectionNote(code: string | null | undefined): string | null {
   return DIRECTIONS.find((row) => row.code === code)?.note ?? null;
 }
 
-/** Направление страны продукта (IT, CZ — EUROPE); `null` для кода вне шести. */
+/** Направление страны продукта (IT, CZ, PL — EUROPE); `null` для кода вне списка. */
 export function studyCountryDirection(code: string | null | undefined): StaffDirection | null {
   return (COUNTRIES.find((row) => row.code === code)?.direction as StaffDirection | undefined) ?? null;
 }

@@ -121,7 +121,7 @@ test("the index parser refuses only a broken envelope", () => {
   const broken = [
     (value) => { delete value.cities; },
     (value) => { delete value.version; },
-    (value) => { value.countries = value.countries.map((entry) => ({ ...entry, code: "PL" })); },
+    (value) => { value.countries = value.countries.map((entry) => ({ ...entry, code: "GB" })); },
     (value) => { value.version = "g1.\n"; },
     (value) => { value.cities = {}; },
     (value) => { value.universities = null; },
@@ -160,18 +160,18 @@ test("countries follow the product order; unknown, repeated or missing countries
   reversed.countries.reverse();
   assert.deepEqual(parseStudentUniversityIndexResponse(reversed), expected);
 
-  // Седьмая страна сервера, которой нет в этой сборке, и повтор пропускаются.
+  // Страна сервера, которой нет в этой сборке (Великобритания), и повтор пропускаются.
   const seventh = indexFixture();
-  seventh.countries.splice(3, 0, { ...seventh.countries[0], code: "PL" }, clone(seventh.countries[1]), null);
-  seventh.cities.push(city("warsaw", "PL", 1, "Варшава"));
-  seventh.universities.push(university("0b9c2f8e-3f0a-4b8e-9d55-7a1d2c3e4f60", "Warsaw University", "PL", "warsaw"));
+  seventh.countries.splice(3, 0, { ...seventh.countries[0], code: "GB" }, clone(seventh.countries[1]), null);
+  seventh.cities.push(city("london", "GB", 1, "Лондон"));
+  seventh.universities.push(university("0b9c2f8e-3f0a-4b8e-9d55-7a1d2c3e4f60", "London University", "GB", "london"));
   const issues = [];
   assert.deepEqual(parseStudentUniversityIndexResponse(seventh, (issue) => issues.push(issue)), expected);
   assert.deepEqual(issues, [
-    { item: "country", key: "PL", reason: "code" },
+    { item: "country", key: "GB", reason: "code" },
     { item: "country", key: "MY", reason: "duplicate" },
     { item: "country", key: null, reason: "code" },
-    { item: "city", key: "warsaw", reason: "country" },
+    { item: "city", key: "london", reason: "country" },
     { item: "university", key: "0b9c2f8e-3f0a-4b8e-9d55-7a1d2c3e4f60", reason: "country" },
   ]);
 
@@ -218,7 +218,7 @@ test("one broken city, university or country field degrades only itself", () => 
         assert.equal(index.cities.find((entry) => entry.key === "shanghai").universityCount, 1);
       },
       [{ item: "university", key: ids[0], reason: "duplicate" }, { item: "city", key: "shanghai", reason: "count" }, { item: "country", key: "CN", reason: "count" }]],
-    ["a university outside the six countries", (v) => { v.universities[1].country = "PL"; },
+    ["a university outside the six countries", (v) => { v.universities[1].country = "GB"; },
       (index) => assert.equal(index.universities.some((entry) => entry.id === ids[1]), false),
       [{ item: "university", key: ids[1], reason: "country" }, { item: "city", key: "shanghai", reason: "count" }, { item: "country", key: "CN", reason: "count" }]],
     ["a city photo outside the bucket path", (v) => { v.cities[0].photo.path = "photos/shanghai.jpg"; },
@@ -288,7 +288,7 @@ test("country and city helpers keep every university visible", () => {
   assert.equal(countryHref("CN", "cities"), "/portal/universities/country/cn");
   assert.equal(cityHref("MY", "kuala-lumpur"), "/portal/universities/country/my/kuala-lumpur");
   assert.equal(countryCodeFromSlug("cn"), "CN");
-  for (const slug of ["CN", "pl", "chn", ""]) assert.equal(countryCodeFromSlug(slug), null, slug);
+  for (const slug of ["CN", "gb", "chn", ""]) assert.equal(countryCodeFromSlug(slug), null, slug);
 });
 
 test("search by name works over all six countries, without case or diacritics", () => {
@@ -365,7 +365,7 @@ test("old list and map addresses lead to the new screens", () => {
     [{ q: " Tongji ", country: "CN", offset: "30" }, { kind: "redirect", href: "/portal/universities?q=Tongji" }],
     [{ view: "map" }, { kind: "redirect", href: "/portal/universities" }],
     [{ level: "master" }, { kind: "redirect", href: "/portal/universities" }],
-    [{ country: "PL" }, { kind: "invalid" }],
+    [{ country: "GB" }, { kind: "invalid" }],
     [{ view: "grid" }, { kind: "invalid" }],
     [{ level: "phd" }, { kind: "invalid" }],
     [{ offset: "-1" }, { kind: "invalid" }],
@@ -388,7 +388,7 @@ test("catalog entry opens the student's own country unless search, the all marke
   assert.equal(universitiesEntryTarget({ query: "", all: true }, { country: "MY" }), null);
   assert.equal(universitiesEntryTarget(plain, { country: "UNDECIDED" }), null);
   assert.equal(universitiesEntryTarget(plain, { country: null }), null);
-  assert.equal(universitiesEntryTarget(plain, { country: "PL" }), null);
+  assert.equal(universitiesEntryTarget(plain, { country: "GB" }), null);
   assert.equal(universitiesEntryTarget(plain, null), null);
 });
 

@@ -44,8 +44,7 @@ function universityContent(name, country, city, overview) {
     programs: [{
       id: "cs", title: "Computer Science (синтетическая программа)", level: "bachelor", duration: null, language: null,
       summary: "Синтетическая программа для проверки приложения", sourceUrl: "https://university.example-mobiledev.edu/programs/cs",
-      intakes: [{ label: "September intake", startDate: "2027-09-01", startMonth: "2027-09", applicationDeadline: "2027-06-30",
-        deadlineTime: null, timezone: null, status: "open", note: "", sourceUrl: "https://university.example-mobiledev.edu/admissions", verifiedOn: "2026-11-01" }],
+      intakes: [],
     }],
   };
 }

@@ -12,12 +12,18 @@ import {
   type AdmissionsPipelineTab,
 } from "@/lib/platform-admissions-pipeline";
 import { ADMISSIONS_PIPELINE_TABS, admissionsPipelineDirectionOfCountry, stageTabFor } from "@/lib/admissions-pipeline-steps";
-import {
-  PLATFORM_APPLICATION_COUNTRIES,
-  isPlatformApplicationCountryCode,
-} from "@/lib/platform-application-contract";
+import { PLATFORM_APPLICATION_COUNTRIES } from "@/lib/platform-application-contract";
 import { listStudentPortalActiveCurators } from "@/lib/server/student-portal-curator-options";
 import { readAdmissionsDirectCuratorOptions } from "@/lib/v3/admissions-direct-student-source";
+import {
+  admissionsPipelineAllCountriesParam,
+  admissionsPipelineCountry,
+  admissionsPipelineDefaultCountry,
+  admissionsPipelineUrlCountry,
+  parseAdmissionsPipelineCountry,
+  type AdmissionsPipelineCountryParam,
+} from "@/lib/v3/admissions-pipeline-country";
+import { readStaffOwnDirections } from "@/lib/v3/staff-own-directions-source";
 import { admissionsPipelineTab, country as countryLabel } from "@/lib/v3/wording";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +45,7 @@ type SearchParams = Readonly<{
   stage?: string | string[];
 }>;
 
+/** Состояние адреса; `country` — значение параметра `country=` (код, `all` или нет), а не страна, по которой читается доска. */
 type BoardQuery = Readonly<{
   tab: AdmissionsPipelineTab;
   q: string | null;
@@ -63,7 +70,14 @@ export default async function AdmissionsPipelinePart({
   if (view !== undefined && view !== "documents" && view !== "packages") notFound();
   // Прежние подстраницы доски (`?view=documents|packages`) убраны: доска — одна страница.
   if (view !== undefined) redirect("/admissions-pipeline");
-  const query = parseBoardQuery(params);
+  const parsed = parseBoardQuery(params);
+  // 04.12.2026, решение владельца: без `country=` доска открывается со страной куратора (направление в его карточке),
+  // явный выбор в адресе главнее. Направления читаются, только когда страны в адресе нет.
+  const defaultCountry = parsed.countryParam.kind === "absent"
+    ? admissionsPipelineDefaultCountry(await readStaffOwnDirections(actor))
+    : null;
+  const country = admissionsPipelineCountry(parsed.countryParam, defaultCountry);
+  const query: BoardQuery = { ...parsed.query, country: admissionsPipelineUrlCountry(parsed.countryParam, defaultCountry) };
   // «Добавить студента» (миграция 281): у держателей `case.create.direct` вне
   // просмотра роли. Назначающий кураторов (`case.curator.assign`) выбирает
   // куратора или оставляет дело ждать его; куратор заводит студента себе.
@@ -72,7 +86,7 @@ export default async function AdmissionsPipelinePart({
 
   const [boardResult, curatorsResult, addCuratorsResult] = await Promise.allSettled([
     readAdmissionsPipelineBoard(actor, {
-      country: query.country,
+      country,
       curatorMembershipId: query.curator,
       query: query.q,
     }),
@@ -89,10 +103,11 @@ export default async function AdmissionsPipelinePart({
   const board = boardResult.status === "fulfilled" ? boardResult.value : null;
   const curatorOptions = curatorsResult.status === "fulfilled" ? curatorsResult.value : [];
 
-  const filtersActive = query.q !== null || query.country !== null || query.curator !== null;
+  // Страна сотрудника по умолчанию — не фильтр: «Сбросить» нужен, только когда страну выбрали в адресе.
+  const filtersActive = query.q !== null || parsed.countryParam.kind !== "absent" || query.curator !== null;
   // Числа разделов — из того же чтения доски; при усечении или без чтения
   // числа нет. Раздел дела — вкладка его колонки на доске направления, выбранного фильтром «Страна».
-  const direction = admissionsPipelineDirectionOfCountry(query.country);
+  const direction = admissionsPipelineDirectionOfCountry(country);
   const tabCount = (tabKey: AdmissionsPipelineTab) =>
     board && !board.truncated ? board.rows.filter((row) => stageTabFor(row.pipelineStage, direction) === tabKey).length : null;
 
@@ -113,12 +128,15 @@ export default async function AdmissionsPipelinePart({
   // списков в строке. Адреса прежние (`country`, `curator`): фильтр по стране набора дела (`target_country`), список стран — тот
   // же. 27.11.2026, решение владельца: поле называется «Страна» (в нём шесть стран), а не «Направление», как у списка «Студентов».
   const countryChoices = [
-    { key: "all", label: "Все страны", href: boardHref({ ...query, country: null }), selected: query.country === null },
+    {
+      key: "all", label: "Все страны", selected: country === null,
+      href: boardHref({ ...query, country: admissionsPipelineAllCountriesParam(parsed.countryParam, defaultCountry) }),
+    },
     ...PLATFORM_APPLICATION_COUNTRIES.map((code) => ({
       key: code,
       label: countryLabel(code) ?? code,
       href: boardHref({ ...query, country: code }),
-      selected: query.country === code,
+      selected: country === code,
     })),
   ];
   const curatorChoices = [
@@ -157,7 +175,7 @@ export default async function AdmissionsPipelinePart({
   const resetHref = boardHref({ tab: query.tab, q: null, country: null, curator: null });
   const filters = <FilterPanel menus={filterMenus} resetHref={filtersActive ? resetHref : null} />;
   // Поиск без фильтров «Сбросить» в панели не показывает (там его нет): строка оставляет свою ссылку только для поиска.
-  const reset = query.q !== null && query.country === null && query.curator === null ? <BoardReset href={resetHref} /> : null;
+  const reset = query.q !== null && parsed.countryParam.kind === "absent" && query.curator === null ? <BoardReset href={resetHref} /> : null;
 
   // «Новый вид» (переключатель администратора): те же чтения и права, другая расстановка — вкладки разделов, колонки-карточки с
   // перетаскиванием (`@dnd-kit/core`) и те же части строки инструментов.
@@ -175,7 +193,7 @@ export default async function AdmissionsPipelinePart({
       truncated={board?.truncated ?? false}
       boardUnavailable={boardResult.status === "rejected"}
       tab={query.tab}
-      query={{ q: query.q, country: query.country, curator: query.curator }}
+      query={{ q: query.q, country, curator: query.curator, countryParam: query.country }}
       requestedStage={singleValue(params.stage) ?? null}
     />
   );
@@ -191,12 +209,14 @@ function boardHref(query: BoardQuery): string {
   return search ? `/admissions-pipeline?${search}` : "/admissions-pipeline";
 }
 
-function parseBoardQuery(params: SearchParams): BoardQuery {
+function parseBoardQuery(params: SearchParams): Readonly<{ query: Omit<BoardQuery, "country">; countryParam: AdmissionsPipelineCountryParam }> {
   return Object.freeze({
-    tab: parseTab(params.tab),
-    q: parseSearchText(params.q),
-    country: parseCountry(params.country),
-    curator: parseCurator(params.curator),
+    query: Object.freeze({
+      tab: parseTab(params.tab),
+      q: parseSearchText(params.q),
+      curator: parseCurator(params.curator),
+    }),
+    countryParam: parseCountry(params.country),
   });
 }
 
@@ -215,11 +235,8 @@ function parseSearchText(raw: string | string[] | undefined): string | null {
   return normalized === "" ? null : normalized;
 }
 
-function parseCountry(raw: string | string[] | undefined): string | null {
-  const value = singleValue(raw);
-  if (value === undefined || value === "") return null;
-  if (!isPlatformApplicationCountryCode(value)) notFound();
-  return value;
+function parseCountry(raw: string | string[] | undefined): AdmissionsPipelineCountryParam {
+  return parseAdmissionsPipelineCountry(singleValue(raw)) ?? notFound();
 }
 
 function parseCurator(raw: string | string[] | undefined): string | null {

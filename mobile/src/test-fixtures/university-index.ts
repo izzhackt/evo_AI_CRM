@@ -39,7 +39,7 @@ export function cityRow(key: string, country: string, ru: string, ky: string, un
   };
 }
 
-export function uniRow(n: number, name: string, country: string, opts: { cityKey?: string | null; cityLabel?: string | null; photoKey?: string | null; deadline?: string | null; levels?: string[] } = {}) {
+export function uniRow(n: number, name: string, country: string, opts: { cityKey?: string | null; cityLabel?: string | null; photoKey?: string | null; levels?: string[] } = {}) {
   return {
     id: uuidN(n),
     name,
@@ -48,7 +48,6 @@ export function uniRow(n: number, name: string, country: string, opts: { cityKey
     cityLabel: opts.cityLabel ?? null,
     levels: opts.levels ?? ["bachelor"],
     photoKey: opts.photoKey ?? null,
-    intakes: [{ deadline: opts.deadline ?? null, start: null, startMonth: "2027-09" }],
     hasCosts: false,
   };
 }
@@ -59,7 +58,7 @@ export function uniRow(n: number, name: string, country: string, opts: { cityKey
  */
 export function indexBody(version = "v1") {
   const universities = [
-    uniRow(1, "Университет Зета", "MY", { cityKey: "kuala-lumpur", photoKey: "apu", deadline: "2099-05-01" }),
+    uniRow(1, "Университет Зета", "MY", { cityKey: "kuala-lumpur", photoKey: "apu" }),
     uniRow(2, "Академия Альфа", "MY", { cityKey: "kuala-lumpur", photoKey: "sunway" }),
     uniRow(3, "Колледж Пенанг", "MY", { cityKey: "penang" }),
     uniRow(4, "Институт без города", "MY", { cityLabel: "Путраджая" }),

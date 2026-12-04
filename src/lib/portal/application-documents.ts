@@ -1,5 +1,5 @@
 import { UPLOAD_MAX_BYTES, isUploadDocumentMimeType } from "./upload-limits.ts";
-import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
+import { canonicalUuid as uuid } from "../platform-university-catalog.ts";
 import { decimalVersion, scalarText, timestamp, deadline, requirementKey, parseApplicationRequirementsV2,
   type ApplicationRequirementsV2, type ApplicationRequirementDeadline } from "./application-requirements-v2.ts";
 

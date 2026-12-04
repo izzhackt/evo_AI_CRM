@@ -1,4 +1,4 @@
-import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
+import { canonicalUuid as uuid } from "../platform-university-catalog.ts";
 import {
   applicationDocumentCanonical as canonical, applicationDocumentExact as exact, applicationDocumentRecord as record,
   parseApplicationDocumentUploadIntent, parseApplicationDocumentSubmitIntent, parseApplicationDocumentReviewIntent,

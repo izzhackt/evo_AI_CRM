@@ -1,4 +1,4 @@
-import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
+import { canonicalUuid as uuid } from "../platform-university-catalog.ts";
 import { APPLICATION_REQUIREMENT_ASSOCIATION_REASONS, APPLICATION_REQUIREMENT_KEYS, type ApplicationRequirementsTarget, type ApplicationRequirementSlotStatus, type ApplicationRequirementReviewDecision } from "./application-requirements.ts";
 import { DOCUMENT_REVIEW_DECISIONS as REVIEWS, DOCUMENT_SLOT_STATUSES as SLOT_STATUSES } from "./portal-decoders.ts";
 import { scalarText as v2ScalarText, requirementKey, decimalVersion, calendarDate, timestamp, deadline, parseApplicationRequirementsV2, type ApplicationRequirementDeadline, type ApplicationRequirementsV2 } from "./application-requirements-v2.ts";

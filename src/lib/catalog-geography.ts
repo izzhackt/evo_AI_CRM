@@ -60,7 +60,13 @@ export const TEACHING_LANGUAGES: Readonly<Record<string, string>> = {
 /** Валюта вуза по стране; USD и EUR нужны всем (вузы Турции часто в USD). */
 export const COUNTRY_CURRENCY: Readonly<Record<string, string>> = { CN: "CNY", MY: "MYR", AE: "AED", TR: "TRY", IT: "EUR", CZ: "CZK" };
 export const COST_CURRENCIES = ["CNY", "MYR", "AED", "TRY", "EUR", "CZK", "USD"] as const;
-/** Курс старше этого числа дней CRM помечает как устаревший (план 7.5). */
+/**
+ * Валюты формы «Внести курс»: валюты строк стоимости без USD и KGS (сом, «1 USD = x KGS», решение владельца
+ * 04.12.2026). База принимает любой код ISO 4217, кроме USD; ориентир в USD у студентов считается только для валют
+ * опубликованных строк стоимости.
+ */
+export const FX_RATE_CURRENCIES: readonly string[] = [...COST_CURRENCIES.filter((code) => code !== "USD"), "KGS"];
+/** Курс старше этого числа дней CRM помечает как устаревший в стоимости вуза (план 7.5); на «Курсах валют» пометки нет. */
 export const FX_STALE_DAYS = 45;
 
 export type GeoPhoto = Readonly<{
@@ -82,7 +88,8 @@ export type GeoCost = Readonly<{
   sourceUrl: string | null; verifiedOn: string; confirmedOn: string | null; confirmationReason: string | null; confirmedByName: string | null;
   status: CostStatus; version: number; importKey: string | null;
 }>;
-export type GeoFxRate = Readonly<{ currency: string; asOf: string; unitsPerUsd: number; sourceName: string; sourceUrl: string | null; setAt: string; ageDays: number; latest: boolean }>;
+/** Источник курса необязателен (394): без него sourceName и sourceUrl равны null. ageDays на «Курсах валют» не рисуется. */
+export type GeoFxRate = Readonly<{ currency: string; asOf: string; unitsPerUsd: number; sourceName: string | null; sourceUrl: string | null; setAt: string; ageDays: number; latest: boolean }>;
 export type StaffGeography = Readonly<{ countries: readonly GeoCountry[]; cities: readonly GeoCity[]; institutions: readonly GeoInstitution[]; costs: readonly GeoCost[]; fxRates: readonly GeoFxRate[] }>;
 
 /* ------------------------------------------------------------- разбор ответа */
@@ -160,7 +167,7 @@ function cost(value: unknown): GeoCost | null {
 function fxRate(value: unknown): GeoFxRate | null {
   const row = object(value);
   if (!row || !str(row.currency) || !/^[A-Z]{3}$/.test(row.currency) || !day(row.asOf) || typeof row.unitsPerUsd !== "number" || !(row.unitsPerUsd > 0)
-    || !str(row.sourceName) || !strOrNull(row.sourceUrl) || !str(row.setAt) || !int(row.ageDays) || typeof row.latest !== "boolean") return null;
+    || !strOrNull(row.sourceName) || !strOrNull(row.sourceUrl) || !str(row.setAt) || !int(row.ageDays) || typeof row.latest !== "boolean") return null;
   return { currency: row.currency, asOf: row.asOf, unitsPerUsd: row.unitsPerUsd, sourceName: row.sourceName, sourceUrl: row.sourceUrl, setAt: row.setAt, ageDays: row.ageDays, latest: row.latest };
 }
 function list<T>(value: unknown, parse: (item: unknown) => T | null): T[] | null {
@@ -561,7 +568,8 @@ export function costDraftNotes(mine: CostDraft, base: GeoCost | null, countryCod
 }
 
 export type FxDraft = { currency: string; asOf: string; unitsPerUsd: string; sourceName: string; sourceUrl: string };
-export type FxInput = Readonly<{ currency: string; asOf: string; unitsPerUsd: number; sourceName: string; sourceUrl: string | null }>;
+/** Источник и адрес необязательны: пустое поле уходит как null; заданное проверяется как прежде. */
+export type FxInput = Readonly<{ currency: string; asOf: string; unitsPerUsd: number; sourceName: string | null; sourceUrl: string | null }>;
 export type FxField = keyof FxDraft;
 export function fxInput(draft: FxDraft, today: string): { input: FxInput; errors: FieldErrors<FxField> } {
   const errors = new Map<FxField, string | null>();
@@ -571,8 +579,8 @@ export function fxInput(draft: FxDraft, today: string): { input: FxInput; errors
   const raw = draft.unitsPerUsd.trim().replace(",", ".");
   const units = /^\d{1,9}(\.\d{1,10})?$/.test(raw) ? Number(raw) : Number.NaN;
   if (!(units > 0 && units < 1_000_000_000)) errors.set("unitsPerUsd", null);
-  const sourceName = draft.sourceName.trim(), sourceUrl = draft.sourceUrl.trim() || null;
-  const nameIssue = catalogTextIssue(sourceName, 200, false);
+  const sourceName = draft.sourceName.trim() || null, sourceUrl = draft.sourceUrl.trim() || null;
+  const nameIssue = sourceName === null ? null : catalogTextIssue(sourceName, 200, false);
   if (nameIssue) errors.set("sourceName", nameIssue);
   if (sourceUrl !== null && !catalogUrl(sourceUrl)) errors.set("sourceUrl", URL_ISSUE);
   return { input: { currency, asOf: draft.asOf.trim(), unitsPerUsd: units, sourceName, sourceUrl }, errors };

@@ -13,8 +13,11 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     .sort();
   assert.deepEqual(typescriptFiles, [
     "account-deletion-source.ts", // удаление аккаунта по запросу (280, 07.10.2026)
+    "admissions-board-filters.ts", // фильтры «Воронки поступления» (04.12.2026): чистые правила без Supabase
     "admissions-board-return.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "admissions-board-search.ts", // поиск «Воронки поступления» (04.12.2026): чистый модуль без Supabase
     "admissions-direct-student-source.ts", // «Добавить студента» без отдела продаж (281, 16.10.2026)
+    "admissions-pipeline-country.ts", // страна «Воронки поступления» по умолчанию (04.12.2026), чистые правила без Supabase
     "admissions-source.ts",
     // «ИИ-агент» P1–P4 (06–07.10.2026): RPC «ИИ-агента» от имени сотрудника; P1–P3
     // не внесли свои файлы сюда, P4 вносит все вместе со своими.
@@ -35,6 +38,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-agreement-source.ts",
     "case-chat-source.ts",
     "case-operations-source.ts",
+    "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2: город и стоимость в CRM (283, S3.5, 16.10.2026)
     "chat-focus.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
@@ -69,7 +73,6 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "personal-calendar-contract.ts", // #963 (21.09.2026)
     "pipeline-return.ts", // #1064 (26.09.2026)
     "pipeline-source.ts",
-    "portal-invite-email.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "portal-source.ts",
     "possible-duplicates.ts", // предупреждение о дубле студента (07.11.2026)
     "profile-activity-parse.ts", // 03.12.2026: pure parser of the case journal RPC, split out of profile-activity-source.ts (no server-only, no I/O)
@@ -98,6 +101,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "staff-invitation-access.ts",
     "staff-notification-actions.ts",
     "staff-notification-source.ts",
+    "staff-own-directions-source.ts", // свои направления сотрудника (393, 04.12.2026): RPC сотрудника от его имени
     "staff-requirements-editor-actions.ts", // #988 (21.09.2026)
     "staff-roles-contract.ts",
     "staff-task-source.ts",
@@ -157,6 +161,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-agreement-source.ts",
     "case-chat-source.ts",
     "case-operations-source.ts",
+    "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2 (283, S3.5, 16.10.2026)
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026): RPC сотрудника от его имени
@@ -195,6 +200,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "sales-register-source.ts",
     "settings-source.ts",
     "staff-notification-source.ts",
+    "staff-own-directions-source.ts", // свои направления сотрудника (393, 04.12.2026): RPC сотрудника от его имени
     "staff-task-source.ts",
     "staff-workspace-source.ts",
     "student-application-source.ts",

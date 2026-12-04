@@ -5,13 +5,12 @@ import test from "node:test";
 import { parseInstitutionGeography } from "../src/lib/catalog-geography.ts";
 import { UNIVERSITY_LEVELS, parseUniversityContent } from "../src/lib/platform-university-catalog.ts";
 import { listItemProgramCount, parseUniversityListRead, universityListItem } from "../src/lib/university-list-item.ts";
-import { staffUniversityDeadline } from "../src/lib/university-staff-deadline.ts";
-import { catalogueProgramCount, sortCatalogueRows, universityDeadlineView } from "../src/lib/v3/university-view.ts";
+import { catalogueProgramCount, sortCatalogueRows } from "../src/lib/v3/university-view.ts";
 
 /**
  * Лёгкая строка каталога (миграция 364): список, страны, страна и город сортируют и считают по ней то же, что прежде по
- * полной карточке. Здесь: проекция из полной карточки, строгий разбор ответа `staff_university_catalog_rows_v1` и
- * равенство «ближайшего срока», числа программ и порядка по лёгкой и по полной карточке. SQL-сторона (что база отдаёт
+ * полной карточке. Здесь: проекция из полной карточки, разбор ответа `staff_university_catalog_rows_v1` (лишние ключи SQL
+ * не мешают) и равенство числа программ и порядка по лёгкой и по полной карточке. SQL-сторона (что база отдаёт
  * ту же проекцию) — `supabase/tests/platform_university_catalog_speed.sql`.
  */
 
@@ -48,16 +47,13 @@ const SYNTHETIC = [
   card("Дельта", [["m", "master", [intake({ applicationDeadline: "2026-11-30" })]], ["n", "master", [intake({ applicationDeadline: "2026-11-30", timezone: "Asia/Tokyo" })]],
     ["o", "foundation", [intake({ applicationDeadline: "2026-11-24", verifiedOn: "2026-11-25" })]]]),
 ];
-const INSTANTS = ["2026-11-20T03:00:00Z", "2026-11-20T04:00:00Z", "2026-11-20T15:58:00Z", "2026-11-21T15:59:00Z", "2026-11-26T00:00:00Z"].map((value) => new Date(value));
 const LEVELS = ["", ...UNIVERSITY_LEVELS];
 
-test("projection: counts by level, only open and announced intakes in card order, no long texts", () => {
+test("projection: counts by level, no long texts and no intakes", () => {
   const item = universityListItem(SYNTHETIC[0]);
   assert.deepEqual(item.levels, { bachelor: 1, master: 1 });
-  assert.deepEqual(item.deadlinePrograms.map((program) => [program.id, program.intakes.map((entry) => entry.status)]), [["a", ["open"]], ["b", ["announced"]]]);
   assert.deepEqual(Object.keys(item.content).sort(), ["city", "country", "name", "photoKey", "verifiedOn"]);
-  assert.doesNotMatch(JSON.stringify(item), /Описание|Кратко|example\.org\/p"/u, "no overview, summary or programme link");
-  assert.deepEqual(universityListItem(SYNTHETIC[2]).deadlinePrograms.map((program) => program.intakes.length), [1], "needs_reconfirmation is not carried");
+  assert.doesNotMatch(JSON.stringify(item), /Описание|Кратко|example\.org\/p"|intake|Intake|deadline/u, "no overview, summary, programme link or intakes");
 });
 
 test("parse: what the projection produces is accepted unchanged, for every reviewed template and the synthetic cards", () => {
@@ -66,6 +62,14 @@ test("parse: what the projection produces is accepted unchanged, for every revie
   const answer = JSON.parse(JSON.stringify({ organizationId: ORG, complete: true, items }));
   assert.deepEqual(parseUniversityListRead(answer, ORG), { complete: true, items });
   assert.deepEqual(parseUniversityListRead({ organizationId: ORG, complete: false, items: [] }, ORG), { complete: false });
+});
+
+test("parse: unknown extra keys are ignored, as the old SQL still sends deadlinePrograms", () => {
+  const good = JSON.parse(JSON.stringify(universityListItem(SYNTHETIC[1])));
+  const withExtras = { ...good, deadlinePrograms: [{ id: "a", level: "bachelor", title: "x", intakes: [] }], newColumn: 1, content: { ...good.content, overview: "x" } };
+  const read = parseUniversityListRead({ organizationId: ORG, complete: true, items: [withExtras] }, ORG);
+  assert.deepEqual(read, { complete: true, items: [universityListItem(SYNTHETIC[1])] });
+  assert.equal("deadlinePrograms" in read.items[0], false);
 });
 
 test("parse: a wrong answer is a failed read, not a shorter catalogue", () => {
@@ -78,54 +82,30 @@ test("parse: a wrong answer is a failed read, not a shorter catalogue", () => {
     "incomplete with rows": { organizationId: ORG, complete: false, items: [good] },
     "over the limit": answer(Array.from({ length: 1201 }, () => good)),
     "duplicate id": answer([good, good]),
-    "extra row key": broken((row) => { row.programs = []; }),
-    "extra content key": broken((row) => { row.content.overview = "x"; }),
     "control character": broken((row) => { row.content.name = "Бета\u0007"; }),
     "lower-case country": broken((row) => { row.content.country = "cn"; }),
     "unknown photo key": broken((row) => { row.content.photoKey = "not-a-photo"; }),
     "unknown level": broken((row) => { row.levels.phd = 1; }),
     "zero count": broken((row) => { row.levels.language = 0; }),
-    "no programmes": broken((row) => { row.levels = {}; row.deadlinePrograms = []; }),
-    "deadline programme of an absent level": broken((row) => { row.levels = { language: 1 }; }),
-    "closed intake": broken((row) => { row.deadlinePrograms[0].intakes[0].status = "closed"; }),
-    "programme without intakes": broken((row) => { row.deadlinePrograms[0].intakes = []; }),
-    "bad time zone": broken((row) => { row.deadlinePrograms[0].intakes[0].timezone = "Mars/Olympus"; }),
-    "time without a zone": broken((row) => { row.deadlinePrograms[0].intakes[0].timezone = null; }),
-    "private source link": broken((row) => { row.deadlinePrograms[0].intakes[0].sourceUrl = "http://intranet.local/x"; }),
-    "duplicate programme": broken((row) => { row.deadlinePrograms.push(row.deadlinePrograms[0]); }),
+    "no programmes": broken((row) => { row.levels = {}; }),
+    "missing content key": broken((row) => { delete row.content.city; }),
   };
   for (const [name, value] of Object.entries(cases)) assert.equal(parseUniversityListRead(value, ORG), null, name);
 });
 
-test("the nearest deadline, the programme count and the order are the same from the light row and from the full card", () => {
+test("the programme count and the order are the same from the light row and from the full card", () => {
   const cards = [...TEMPLATES, ...SYNTHETIC];
-  let compared = 0;
-  for (const now of INSTANTS) {
-    for (const level of LEVELS) {
-      for (const full of cards) {
-        const light = universityListItem(full);
-        const expected = staffUniversityDeadline(full.content.programs, level, now);
-        const actual = staffUniversityDeadline(light.deadlinePrograms, level, now);
-        assert.deepEqual(actual && [actual.program.id, actual.program.title, actual.intake.label, actual.applicationDeadline, actual.sameDateCount],
-          expected && [expected.program.id, expected.program.title, expected.intake.label, expected.applicationDeadline, expected.sameDateCount],
-          `${full.content.name} ${level || "all"} ${now.toISOString()}`);
-        assert.equal(catalogueProgramCount(light, level), level ? full.content.programs.filter((program) => program.level === level).length : full.content.programs.length);
-        if (expected) compared += 1;
-      }
-      const sorted = sortCatalogueRows(cards.map(universityListItem), level, now).map((row) => [row.university.id, row.deadline?.dateTime ?? null]);
-      const reference = cards
-        .map((full) => ({ id: full.id, name: full.content.name, deadline: staffUniversityDeadline(full.content.programs, level, now)?.applicationDeadline ?? null }))
-        .sort((a, b) => (a.deadline && b.deadline && a.deadline !== b.deadline ? (a.deadline < b.deadline ? -1 : 1)
-          : a.deadline && !b.deadline ? -1 : !a.deadline && b.deadline ? 1
-            : new Intl.Collator("ru", { sensitivity: "base", numeric: true }).compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)))
-        .map((row) => [row.id, row.deadline]);
-      assert.deepEqual(sorted, reference, `order ${level || "all"} ${now.toISOString()}`);
+  const collator = new Intl.Collator("ru", { sensitivity: "base", numeric: true });
+  for (const level of LEVELS) {
+    for (const full of cards) {
+      assert.equal(catalogueProgramCount(universityListItem(full), level), level ? full.content.programs.filter((program) => program.level === level).length : full.content.programs.length);
     }
+    const sorted = sortCatalogueRows(cards.map(universityListItem), level).map((row) => row.university.id);
+    const reference = cards.map((full) => ({ id: full.id, name: full.content.name }))
+      .sort((a, b) => collator.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((row) => row.id);
+    assert.deepEqual(sorted, reference, `order ${level || "all"}`);
   }
-  assert.ok(compared > 20, `the fixture reaches real deadlines (${compared})`);
   assert.equal(listItemProgramCount(universityListItem(SYNTHETIC[1]), ""), 3);
-  const view = universityDeadlineView(universityListItem(SYNTHETIC[0]), "", INSTANTS[0]);
-  assert.deepEqual(view && [view.dateTime, view.text, view.program, view.intake, view.timezone], ["2026-11-21", "21.11 23:59", "Программа a", "Набор", "Asia/Shanghai"]);
 });
 
 test("narrow card geography: one institution, its own costs and the cities of its country only", () => {
@@ -152,17 +132,16 @@ test("narrow card geography: one institution, its own costs and the cities of it
 
 test("«Порядок» в адресе сортирует весь прочитанный каталог: по названию А→Я и по числу программ уровня (25.11.2026)", async () => {
   const { parseUniversityFilters } = await import("../src/lib/platform-university-catalog.ts");
-  const now = new Date("2026-11-25T08:00:00Z");
   const items = TEMPLATES.map(universityListItem);
   const collator = new Intl.Collator("ru", { sensitivity: "base", numeric: true });
-  const byName = sortCatalogueRows(items, "", now, "name").map((row) => row.university.content.name);
+  const byName = sortCatalogueRows(items, "", "name").map((row) => row.university.content.name);
   assert.deepEqual(byName, [...byName].sort((a, b) => collator.compare(a, b)), "по названию — весь каталог, не страница");
   assert.equal(byName.length, items.length);
   for (const level of ["", "bachelor"]) {
-    const counts = sortCatalogueRows(items, level, now, "programs").map((row) => catalogueProgramCount(row.university, level));
+    const counts = sortCatalogueRows(items, level, "programs").map((row) => catalogueProgramCount(row.university, level));
     assert.deepEqual(counts, [...counts].sort((a, b) => b - a), `больше программ выше (${level || "все уровни"})`);
   }
-  assert.deepEqual(sortCatalogueRows(items, "", now).map((row) => row.university.id), sortCatalogueRows(items, "", now, undefined).map((row) => row.university.id), "без sort — прежний порядок по сроку");
+  assert.deepEqual(sortCatalogueRows(items, "").map((row) => row.university.id), sortCatalogueRows(items, "", "name").map((row) => row.university.id), "без sort — по названию");
   assert.equal(parseUniversityFilters({ sort: "name" })?.sort, "name");
   assert.equal(parseUniversityFilters({ sort: "programs", level: "master" })?.sort, "programs");
   assert.equal(parseUniversityFilters({ sort: "deadline" }), null, "порядок по умолчанию в адрес не пишется");

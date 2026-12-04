@@ -82,20 +82,7 @@
           "language": "Английский",
           "summary": "Программирование и образовательная робототехника, программная инженерия, искусственный интеллект, облачные технологии, сети и безопасность. Очная программа в Никосии.",
           "sourceUrl": "https://euc.ac.cy/en/programs/bachelor-computer-science/",
-          "intakes": [
-            {
-              "label": "Октябрь 2026",
-              "startDate": null,
-              "startMonth": "2026-10",
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "announced",
-              "note": "Университет указал следующий набор в октябре 2026 года. Точный день и крайний срок международной подачи не опубликованы в проверенном фрагменте.",
-              "sourceUrl": "https://euc.ac.cy/en/programs/bachelor-computer-science/",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -157,20 +144,7 @@
           "language": "Английский",
           "summary": "Бакалавриат по компьютерным системам и программированию. Английский язык и четырёхлетний срок указаны в официальном списке 2025/26.",
           "sourceUrl": "https://aday.neu.edu.tr/2025-2026-academic-year-program-fees/?lang=en",
-          "intakes": [
-            {
-              "label": "Следующий международный набор",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "needs_reconfirmation",
-              "note": "Набор и крайний срок подачи нужно подтвердить у приёмной комиссии.",
-              "sourceUrl": "https://aday.neu.edu.tr/2025-2026-academic-year-program-fees/?lang=en",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -284,20 +258,7 @@
           "language": "Немецкий",
           "summary": "Программирование, алгоритмы, базы данных и искусственный интеллект. Можно углубляться в Data Science, Media Informatics, Medical Informatics или Scientific Computing. Требуются отдельная вступительная процедура и подтверждение немецкого C1.",
           "sourceUrl": "https://aufnahmeverfahren.univie.ac.at/en/computer-science",
-          "intakes": [
-            {
-              "label": "Вступительная процедура 2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": "2026-05-04",
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "closed",
-              "note": "Регистрация на вступительную процедуру проходила со 2 марта по 4 мая 2026 года и уже завершена. Следующий цикл не подтверждён.",
-              "sourceUrl": "https://aufnahmeverfahren.univie.ac.at/en/computer-science",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         },
         {
           "id": "business-administration",
@@ -307,20 +268,7 @@
           "language": "Немецкий",
           "summary": "Управление, маркетинг, бухгалтерский учёт, финансы, экономика, статистика и IT. На зимний семестр 2026/27 запланировано изменение учебного плана; используется план года зачисления. Для начала обучения требуется подтверждение немецкого C1.",
           "sourceUrl": "https://aufnahmeverfahren.univie.ac.at/en/business-administration",
-          "intakes": [
-            {
-              "label": "Вступительная процедура 2026/27",
-              "startDate": null,
-              "startMonth": null,
-              "applicationDeadline": "2026-05-04",
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "closed",
-              "note": "Регистрация на вступительную процедуру проходила со 2 марта по 4 мая 2026 года и уже завершена. Следующий цикл не подтверждён.",
-              "sourceUrl": "https://aufnahmeverfahren.univie.ac.at/en/business-administration",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -408,32 +356,7 @@
           "language": "Английский",
           "summary": "Программирование, алгоритмы, анализ данных, машинное обучение, AI и кибербезопасность. В описании программы перечислены кампусы Madrid, Paris, Heidelberg и Tampa.",
           "sourceUrl": "https://www.schiller.edu/programs/bachelor-of-science-in-computer-science/",
-          "intakes": [
-            {
-              "label": "Сентябрь 2026",
-              "startDate": "2026-09-21",
-              "startMonth": "2026-09",
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "announced",
-              "note": "Опубликована дата начала обучения. Наличие мест, срок подачи и применимость к конкретному кампусу нужно подтвердить.",
-              "sourceUrl": "https://www.schiller.edu/programs/bachelor-of-science-in-computer-science/",
-              "verifiedOn": "2026-09-11"
-            },
-            {
-              "label": "Февраль 2027",
-              "startDate": "2027-02-01",
-              "startMonth": "2027-02",
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "announced",
-              "note": "Опубликована дата начала обучения. Это не крайний срок подачи; условия выбранного кампуса нужно подтвердить.",
-              "sourceUrl": "https://www.schiller.edu/programs/bachelor-of-science-in-computer-science/",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         },
         {
           "id": "international-business",
@@ -443,32 +366,7 @@
           "language": "Английский",
           "summary": "Международная бизнес-стратегия, лидерство, предпринимательство, работа с данными и устойчивое развитие. Очное обучение на английском.",
           "sourceUrl": "https://www.schiller.edu/programs/bachelor-of-science-in-international-business/",
-          "intakes": [
-            {
-              "label": "Сентябрь 2026",
-              "startDate": "2026-09-21",
-              "startMonth": "2026-09",
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "announced",
-              "note": "Опубликована дата начала обучения. Наличие мест, срок подачи и применимость к конкретному кампусу нужно подтвердить.",
-              "sourceUrl": "https://www.schiller.edu/programs/bachelor-of-science-in-international-business/",
-              "verifiedOn": "2026-09-11"
-            },
-            {
-              "label": "Февраль 2027",
-              "startDate": "2027-02-01",
-              "startMonth": "2027-02",
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "announced",
-              "note": "Опубликована дата начала обучения. Это не крайний срок подачи; условия выбранного кампуса нужно подтвердить.",
-              "sourceUrl": "https://www.schiller.edu/programs/bachelor-of-science-in-international-business/",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         }
       ]
     }

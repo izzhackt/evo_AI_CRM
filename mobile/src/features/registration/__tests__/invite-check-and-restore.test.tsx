@@ -6,6 +6,8 @@ import { router } from "expo-router";
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
 import { ApplyScreen } from "@/features/registration/ApplyScreen";
 import { loadPendingSignup, savePendingSignup } from "@/features/registration/pending-store";
 import type { InviteCheck, PendingConfirmation, RegistrationApi, RegistrationRequest, ResendResult } from "@/features/registration/registration-api";
@@ -72,7 +74,8 @@ const type = (id: string, text: string) => fireEvent.changeText(screen.getByTest
 const TEXT = {
   used: "Эта ссылка уже использована. Если аккаунт создавали вы, войдите.",
   expired: "Срок ссылки истёк. Попросите менеджера прислать новую.",
-  unknown: "Аккаунт в кабинете EVO создаётся по личной ссылке. Напишите нам в WhatsApp, и менеджер пришлёт ссылку.",
+  // Слова про портал лежат в общем словаре веба: тест читает их оттуда и идёт за словарём.
+  unknown: getPortalStrings("apply", "ru")["invite.text"],
   unavailable: "Не удалось проверить ссылку. Обновите страницу.",
 };
 

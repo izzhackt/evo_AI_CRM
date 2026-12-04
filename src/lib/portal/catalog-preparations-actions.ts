@@ -22,8 +22,8 @@ async function selectPreparation(
   try {
     const client = await createSupabaseServerClient();
     const response = organizationId === undefined
-      ? await client.schema("platform").rpc("student_select_catalog_intake_v1", catalogPreparationRpcArgs(intent))
-      : await client.schema("platform").rpc("staff_select_catalog_intake_v1", {
+      ? await client.schema("platform").rpc("student_select_catalog_program_v1", catalogPreparationRpcArgs(intent))
+      : await client.schema("platform").rpc("staff_select_catalog_program_v1", {
         p_organization_id: organizationId,
         ...catalogPreparationRpcArgs(intent),
       });
@@ -39,14 +39,14 @@ async function selectPreparation(
   }
 }
 
-export async function selectStudentCatalogIntakeAction(value: unknown): Promise<CatalogPreparationActionResult> {
+export async function selectStudentCatalogProgramAction(value: unknown): Promise<CatalogPreparationActionResult> {
   await requireStudentPortalActor();
   const intent = parseCatalogPreparationIntent(value);
   if (!intent) return { ok: false, reason: "invalid" };
   return selectPreparation(intent);
 }
 
-export async function selectStaffCatalogIntakeAction(value: unknown): Promise<CatalogPreparationActionResult> {
+export async function selectStaffCatalogProgramAction(value: unknown): Promise<CatalogPreparationActionResult> {
   const actor = await requirePlatformStaffActor();
   if (isStaffPreview(actor) || !staffHasPermission(actor, "application.manage")) {
     return { ok: false, reason: "forbidden" };

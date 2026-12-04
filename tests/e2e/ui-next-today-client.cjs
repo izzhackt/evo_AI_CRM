@@ -281,7 +281,7 @@ async function main() {
     report(`${key}: application panel shows answers and the verification warning`, (await dialog.getByText("Сведения со слов поступающего, их нужно проверить.").count()) === 1 && (await dialog.getByText("Заполнено поступающим").count()) >= 1, null);
     await shot(page, `rn-sheet-application-${key}`);
     await axe(page, `${key}: application panel`, "[role=dialog]");
-    await page.getByRole("form", { name: "Решение по заявке" }).getByRole("button", { name: "Одобрить и открыть кабинет" }).click();
+    await page.getByRole("form", { name: "Решение по заявке" }).getByRole("button", { name: "Одобрить и открыть портал" }).click();
     await page.waitForFunction(() => (window.__decisions || []).length === 1);
     const decided = await page.evaluate(() => ({ decisions: window.__decisions ?? [], ids: window.__ids }));
     report(`${key}: decision form posts the application and the page's request_id`, decided.decisions.length === 1 && decided.decisions[0].application_id === application.id && decided.decisions[0].request_id === decided.ids.decision, decided);

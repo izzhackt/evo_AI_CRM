@@ -36,7 +36,7 @@ function staleOn(verifiedOn: string, today: string): string | null {
  * карточки, как прежде. Справочник не прочитался (`null`) — тоже подпись карточки.
  */
 export function universityListRows(page: CataloguePage, level: UniversityFilters["level"], today: string, directory: CityDirectory | null = null): UniversityListRow[] {
-  return page.rows.map(({ university, deadline }) => ({
+  return page.rows.map(({ university }) => ({
     id: university.id,
     name: university.content.name,
     city: universityCityName(university, directory),
@@ -46,14 +46,10 @@ export function universityListRows(page: CataloguePage, level: UniversityFilters
     verifiedOn: university.content.verifiedOn,
     hidden: !isStudyCountryCode(university.content.country),
     thumb: <UniversityPhoto content={university.content} variant="thumb" />,
-    deadline: deadline ? {
-      dateTime: deadline.dateTime, text: deadline.text, zone: deadline.timezone, verifiedOn: deadline.verifiedOn, word: deadline.word,
-      program: deadline.program, intake: deadline.intake, sameDateCount: deadline.sameDateCount,
-    } : null,
   }));
 }
 
-const SORT_LABELS = { deadline: "Ближайший срок", name: "По названию", programs: "Больше программ" } as const;
+const SORT_LABELS = { name: "По названию", programs: "Больше программ" } as const;
 
 /**
  * Меню фильтров каталога. «Порядок» (25.11.2026) — тоже ссылка: сортирует сервер весь прочитанный каталог, а не строки страницы;
@@ -64,7 +60,7 @@ export function universityFilterBar(filters: UniversityFilters, countries: reado
     .map((option) => ({ code: option.code, label: `${universityCountry(option.code)}${option.unavailable ? " — нет опубликованных карточек" : ""}` }))
     .sort((a, b) => a.label.localeCompare(b.label, "ru"));
   const href = (next: Partial<Pick<UniversityFilters, "country" | "level" | "sort">>) => universitiesHref({ query: filters.query, country: filters.country, level: filters.level, sort: filters.sort, ...next });
-  const sort = filters.sort ?? "deadline";
+  const sort = filters.sort ?? "name";
   return {
     menus: [
       { key: "country", label: "Страна", valueLabel: filters.country ? country.find((option) => option.code === filters.country)?.label ?? filters.country : null,
@@ -74,7 +70,7 @@ export function universityFilterBar(filters: UniversityFilters, countries: reado
         options: [{ key: "all", label: "Все уровни", href: href({ level: "" }), selected: filters.level === "" },
           ...UNIVERSITY_LEVELS.map((level) => ({ key: level, label: UNIVERSITY_LEVEL_LABELS[level], href: href({ level }), selected: filters.level === level }))] },
       ...(sortable ? [{ key: "sort", label: "Порядок", valueLabel: filters.sort ? SORT_LABELS[filters.sort].toLowerCase() : null,
-        options: (["deadline", "name", "programs"] as const).map((key) => ({ key, label: SORT_LABELS[key], href: href({ sort: key === "deadline" ? undefined : key }), selected: sort === key })) }] : []),
+        options: (["name", "programs"] as const).map((key) => ({ key, label: SORT_LABELS[key], href: href({ sort: key === "name" ? undefined : key }), selected: sort === key })) }] : []),
     ],
     resetHref: filters.query || filters.country || filters.level || filters.sort ? BASE : null,
   };
@@ -92,7 +88,7 @@ export function universityListProps(page: CataloguePage, filters: UniversityFilt
     page: paging,
     query: filters.query,
     searchHidden: { country: filters.country || null, level: filters.level || null, sort: filters.sort ?? null },
-    filters: universityFilterBar(filters, countries, page.order !== "name"),
+    filters: universityFilterBar(filters, countries, page.order === "full"),
     canManage,
     empty: {
       title: page.first === 0 && page.previousOffset !== null ? "На этой странице университетов нет" : "Пока нет опубликованных карточек по этому запросу",

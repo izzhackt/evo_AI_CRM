@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
 import { btnCls } from "@/components/ui";
-import { isStaffPreview, staffCan, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
+import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import type { PlatformSalesOwnerOption, PlatformSalesStage } from "@/lib/platform-sales-contract";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
@@ -12,6 +12,7 @@ import { callRecordingItems, callbackDayBounds, type LeadCallsState } from "@/li
 import { DIAL_TOUCH_HINT, type DialOptions } from "@/lib/v3/telephony-dial";
 import { stageTrack } from "@/lib/v3/stages";
 import type { CaseAgreementReadResult } from "@/lib/v3/case-agreement-source";
+import { cabinetWords } from "@/lib/v3/cabinet-wording";
 import { leadTestWords, source as sourceWord, sourceUnderLabel } from "@/lib/v3/wording";
 import type { SalesHandoffAcknowledgement } from "@/lib/platform-handoff-acknowledgement";
 
@@ -35,12 +36,10 @@ import { LeadNoteComposer } from "./LeadNoteComposer";
 import { LeadSaleConditions } from "./LeadSaleConditions";
 import { LeadStepDrawer } from "./LeadStepDrawer";
 import { HandoffResponseSummary, HandoffStripBlock, StripLine } from "./ProfileSalesTransition";
-import { StudentPortalAccessControls } from "./StudentPortalAccessCard";
-import { inviteEmailConfirmed } from "@/lib/v3/portal-invite-email";
-import { PlatformAccessCard } from "./tabs";
+import { LeadCabinet } from "./LeadCabinet";
+import { LEAD_CABINET_ID, leadCabinetView } from "./lead-cabinet-view";
 import {
   LEAD_GATE_ANCHOR,
-  LEAD_PORTAL_GROUP_ID,
   LEAD_STEP_DRAWER_ID,
   contractWorkspaceWritable,
   hasHandoffGateForms,
@@ -81,18 +80,11 @@ export type LeadWorkPartsInput = Readonly<{
   notes: ProfileNotesSnapshot;
   notesOlderHref: string | null;
   notesLatestHref: string | null;
-  /**
-   * `portal` — приглашение в кабинет дела, `cabinetPortal` — ожидающего
-   * кабинета лида: детерминированные id команды (`studentPortalProvisioningRequestId`);
-   * пустая строка — такого дела нет.
-   */
-  requestIds: ProfileSalesRequestIds & Readonly<{ step: string; note: string; portal: string; cabinetPortal: string; testFlag: string }>;
+  requestIds: ProfileSalesRequestIds & Readonly<{ step: string; note: string; testFlag: string }>;
   /** Этапы формы решения — рабочие этапы доски, без «Переданы». */
   stages: readonly Readonly<{ key: PlatformSalesStage; title: string }>[];
   ownerOptions: readonly PlatformSalesOwnerOption[];
   ownerOptionsHaveMore: boolean;
-  curators: readonly Readonly<{ membershipId: string; displayName: string }>[];
-  curatorsAvailable: boolean;
   /**
    * Договор и платежи дела лида (чтение 188) для полосы «Передача» (Э8.4);
    * null — дела нет или «Обзор» не открыт. Отказ и сбой — полоса без них.
@@ -201,21 +193,6 @@ function Fact({ term, children }: Readonly<{ term: string; children: ReactNode }
       <dd className="mt-0.5 min-w-0 break-words t-body-compact text-fg">{children}</dd>
     </div>
   );
-}
-
-/** Состояние доступа к порталу словами — строка группы «Доступ к порталу». */
-function portalSummary(draft: ProfileDraft): string {
-  const application = draft.studentApplication;
-  const cabinet = draft.admissions
-    ? { state: draft.admissions.caseState }
-    : draft.leadCabinetCase;
-  if (application === null) {
-    if (cabinet) return cabinet.state === "closed" ? "дело закрыто" : "дело создано";
-    return "кабинет не подготовлен";
-  }
-  if (application.status === "approved") return "анкета одобрена";
-  if (application.status === "rejected") return "анкета отклонена";
-  return "анкета ждёт решения";
 }
 
 /**
@@ -343,7 +320,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
           </>}
         />
       </> : null}
-      {/* «⋯» — только «Закрыть лид» (246); «Доступ к порталу» — своя группа в «Данных лида» (Э8.4). */}
+      {/* «⋯» — только «Закрыть лид» (246); «Кабинет студента» — своя группа в «Данных лида» (Э8.4). */}
       {closable && !sales.handoff.handedOffAt ? (
         <LeadMoreMenu
           leadId={leadId}
@@ -627,38 +604,13 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
   const conditions = draft.saleConditions;
   const summaries = conditions ? leadGroupSummaries(conditions) : null;
   const conditionsReadOnly = preview || !staffHasPermission(actor, "lead.sales.workflow.manage");
-  const portalControls = !preview && profile.student && draft.admissions
-    && (actor.systemRole === "admin" || (draft.admissions.isCabinetCase && staffCan(actor, "sales.write"))) ? (
-      <StudentPortalAccessControls
-        organizationId={actor.organizationId}
-        studentCaseId={draft.admissions.studentCaseId}
-        email={profile.email}
-        emailConfirmed={inviteEmailConfirmed(profile.email, draft.studentApplication)}
-        displayName={profile.person}
-        caseState={draft.admissions.caseState}
-        isCabinetCase={draft.admissions.isCabinetCase}
-        requestId={input.requestIds.portal}
-        curatorOptions={input.curators}
-        curatorOptionsAvailable={input.curatorsAvailable}
-        quiet
-      />
-    ) : !preview && !draft.admissions && draft.leadCabinetCase?.cabinetInvite ? (
-      // Решение владельца C (миграция 248): ожидающий кабинет лида —
-      // приглашение отсюда же, у Sales с правом на этот лид.
-      <StudentPortalAccessControls
-        organizationId={actor.organizationId}
-        studentCaseId={draft.leadCabinetCase.studentCaseId}
-        email={profile.email}
-        emailConfirmed={inviteEmailConfirmed(profile.email, draft.studentApplication)}
-        displayName={profile.person}
-        caseState="pending"
-        isCabinetCase
-        requestId={input.requestIds.cabinetPortal}
-        curatorOptions={[]}
-        curatorOptionsAvailable
-        quiet
-      />
-    ) : null;
+  // «Кабинет студента» лида (срез 3, 04.12.2026): регистрация по личной ссылке и дело, в котором кабинет живёт.
+  const cabinet = leadCabinetView({
+    application: draft.studentApplication,
+    leadCase: draft.admissions ? { studentCaseId: draft.admissions.studentCaseId, state: draft.admissions.caseState } : draft.leadCabinetCase,
+    readOnly: preview,
+    leadId,
+  });
   const groupsBody = (
     <LeadEditGroups>
       {conditions && summaries ? (
@@ -681,19 +633,15 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
           </EditGroup>
         </SaleConditionsRevisionProvider>
       ) : null}
-      <EditGroup id={LEAD_PORTAL_GROUP_ID} title="Доступ к порталу" summary={portalSummary(draft)} testId="v3-lead-group-portal">
-        <PlatformAccessCard
+      <EditGroup id={LEAD_CABINET_ID} title={cabinetWords.title} summary={cabinet.word} testId="v3-lead-group-cabinet">
+        <LeadCabinet
+          view={cabinet}
           application={draft.studentApplication}
           requestId={input.requestIds.platformAccess}
-          readOnly={preview}
           leadId={leadId}
-          leadCabinetCase={draft.admissions ? { studentCaseId: draft.admissions.studentCaseId, state: draft.admissions.caseState } : draft.leadCabinetCase}
-          prepareRequestId={input.requestIds.prepareLeadCabinet}
           caseLink={staffPresentationCan(actor, "admissions.read")}
           bare
-        >
-          {portalControls}
-        </PlatformAccessCard>
+        />
       </EditGroup>
       {typeof input.isTest === "boolean" ? (
         <EditGroup title={leadTestWords.label} summary={input.isTest ? leadTestWords.summaryOn : leadTestWords.summaryOff} testId="v3-lead-group-test">

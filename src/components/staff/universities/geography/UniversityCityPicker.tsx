@@ -39,7 +39,7 @@ export function UniversityCityPicker({ institution, cities }: Readonly<{ institu
   return (
     <section aria-labelledby="university-city-heading" className="space-y-3" data-testid="university-city-picker">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="university-city-heading" className="t-section text-fg">Город в кабинете студента</h2>
+        <h2 id="university-city-heading" className="t-section text-fg">Город на портале студента</h2>
         <Link className="inline-flex min-h-11 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg" href="/universities/cities">Все города</Link>
       </div>
       <form

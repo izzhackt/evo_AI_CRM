@@ -18,6 +18,8 @@ import {
   parsePlatformApplicationDegreeDetailsInput,
   parsePlatformApplicationDegreeInput,
   parsePlatformApplicationDetailsReceipt,
+  parsePlatformApplicationIntakeLabelInput,
+  parsePlatformApplicationIntakeReceipt,
   parsePlatformApplicationPrimaryCheckbox,
   PLATFORM_APPLICATION_EVIDENCE_STATUSES,
   PLATFORM_APPLICATION_STATUSES,
@@ -61,6 +63,13 @@ const UPDATE_APPLICATION_DETAILS_FIELDS = [
   "university_deadline_on",
   "country",
   "degree",
+  "request_id",
+  "expected_version",
+] as const;
+const UPDATE_APPLICATION_INTAKE_FIELDS = [
+  "application_id",
+  "intake_label",
+  "university_deadline_on",
   "request_id",
   "expected_version",
 ] as const;
@@ -528,6 +537,90 @@ export async function updatePlatformUniversityApplicationDetailsAction(
       universityDeadlineOn,
       country,
       degree,
+      requestId,
+      expectedVersion,
+    });
+    if (!receipt) {
+      return applicationFailureState(
+        form,
+        "unavailable",
+        applicationId,
+        requestId,
+      );
+    }
+    revalidateApplication(receipt.studentCaseId);
+    return Object.freeze({
+      status: "saved" as const,
+      requestId: randomUUID(),
+      universityApplicationId: applicationId,
+      version: receipt.version,
+    });
+  } catch {
+    return applicationFailureState(
+      form,
+      "unavailable",
+      applicationId,
+      requestId,
+    );
+  }
+}
+
+export async function updatePlatformUniversityApplicationIntakeAction(
+  _previous: PlatformUniversityApplicationActionState,
+  form: FormData,
+): Promise<PlatformUniversityApplicationActionState> {
+  const actor = await requirePlatformStaffActor();
+  if (isStaffPreview(actor) || !staffHasPermission(actor, "application.manage")) {
+    return applicationFailureState(form, "forbidden");
+  }
+  const fields = exactApplicationFields(form, UPDATE_APPLICATION_INTAKE_FIELDS);
+  if (!fields) return applicationFailureState(form, "invalid");
+
+  const applicationId = applicationUuid(applicationField(fields, "application_id"));
+  const requestId = applicationUuid(applicationField(fields, "request_id"));
+  const expectedVersion = applicationVersion(
+    applicationField(fields, "expected_version"),
+    false,
+  );
+  const intakeLabel = parsePlatformApplicationIntakeLabelInput(
+    rawApplicationField(fields, "intake_label"),
+  );
+  const universityDeadlineOn = parsePlatformApplicationDeadlineInput(
+    rawApplicationField(fields, "university_deadline_on"),
+  );
+  if (
+    !applicationId || !requestId || !expectedVersion ||
+    intakeLabel === undefined || universityDeadlineOn === undefined
+  ) {
+    return applicationFailureState(form, "invalid", applicationId, requestId);
+  }
+
+  try {
+    const client = await createSupabaseServerClient();
+    const response = await client.schema("platform").rpc(
+      "update_university_application_intake_v1",
+      {
+        p_organization_id: actor.organizationId,
+        p_university_application_id: applicationId,
+        p_intake_label: intakeLabel,
+        p_university_deadline_on: universityDeadlineOn,
+        p_expected_version: expectedVersion,
+        p_request_id: requestId,
+      },
+    );
+    if (response.error) {
+      return applicationFailureState(
+        form,
+        applicationErrorStatus(response.error),
+        applicationId,
+        requestId,
+      );
+    }
+    const receipt = parsePlatformApplicationIntakeReceipt(response.data, {
+      organizationId: actor.organizationId,
+      universityApplicationId: applicationId,
+      intakeLabel,
+      universityDeadlineOn,
       requestId,
       expectedVersion,
     });

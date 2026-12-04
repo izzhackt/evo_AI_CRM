@@ -153,9 +153,7 @@ function preparation(n, fields) {
       programs: [{
         id: programId, title: fields.program, level: "bachelor", duration: "4 года", language: "английский", summary: "Синтетика.",
         sourceUrl: "https://example.invalid/program",
-        intakes: [{ id: intakeId, label: fields.intake ?? "Осень 2027", startDate: null, startMonth: "2027-09",
-          applicationDeadline: fields.deadline ?? null, deadlineTime: null, timezone: "Asia/Shanghai", status: "open", note: "",
-          sourceUrl: "https://example.invalid/intake", verifiedOn: "2026-09-01" }],
+        intakes: [],
       }],
     },
   };
@@ -189,6 +187,7 @@ const SCENARIOS = {
       application(3, { institution: "Чжэцзянский университет", program: "Экономика", status: "offer", deadline: "2026-08-15" }),
     ],
     preparations: [preparation(1, { institution: "Шанхайский университет", program: "Международная торговля", deadline: "2026-11-30" })],
+    intakes: { [uuid("66666666", 2)]: "сентябрь 2027" },
     partner: [{ applicationId: uuid("66666666", 3), version: "4", partnerContact: "Партнёр «Синтетика»", externalLink: "https://example.invalid/offer",
       decisionReference: "Оффер № 0000", decisionNote: null }],
   },
@@ -241,11 +240,12 @@ function draft(item) {
     responsible: "Айгүл Осмонова", provider: null, person: [], study: [], profileFields: null, studentApplication: null,
     profileFieldSources: [], documents: [], otherFiles: [], budget: null, currency: null, payments: [], paid: null, remaining: null, paidPercent: null,
     admissions: {
-      studentCaseId: CASE_ID, caseState: "active", isCabinetCase: false, direction: "CN", applications: item.applications, visa: null, finance: null,
+      studentCaseId: CASE_ID, caseState: "active", direction: "CN", applications: item.applications, applicationIntakes: item.intakes ?? null, visa: null, finance: null,
       requestIds: {
         createApplication: uuid("22222222", 1),
         applications: Object.fromEntries(item.applications.map((row, n) => [row.universityApplicationId, uuid("23232323", n + 1)])),
         applicationDetails: Object.fromEntries(item.applications.map((row, n) => [row.universityApplicationId, uuid("24242424", n + 1)])),
+        applicationIntake: Object.fromEntries(item.applications.map((row, n) => [row.universityApplicationId, uuid("27272727", n + 1)])),
         createStops: {}, resolveStops: {},
         partnerDetails: Object.fromEntries(item.applications.map((row, n) => [row.universityApplicationId, uuid("25252525", n + 1)])),
         changeStatus: Object.fromEntries(item.applications.map((row, n) => [row.universityApplicationId, uuid("26262626", n + 1)])),
@@ -272,7 +272,7 @@ function caseBody(name) {
   // Страница лида рисует свою шапку (Lead 360); здесь у неё только вкладки — предмет сценария — «Приём дела» во вкладке.
   const parts = item.lead ? { header: null, actions: null } : caseWorkParts({
     actor: CURATOR, profile: person, draft: details, sales: null, work, stepAccess: queueView.nextStepAccess(editor, work.row, []),
-    requestIds: Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "prepareLeadCabinet",
+    requestIds: Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions",
       "wishesCard", "educationCard", "conditionsCard", "step", "assignCurator", "portal", "note"].map((key, n) => [key, uuid("12121212", n + 1)])),
     notes: NOTES, curators: [], curatorsAvailable: true, hrefFor, closure: null,
   });
@@ -282,8 +282,8 @@ function caseBody(name) {
     packetsInitiallyOpen: item.packetsOpen ?? false, packetApplicationId: item.packetApplication ?? null,
   });
   return { actions: parts.actions, body: createElement(Profile, {
-    profile: person, draft: details, sales: null, actor: CURATOR, organizationId: ORG, studentPortalCurators: [], studentPortalCuratorsAvailable: true,
-    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "", wishesCard: "", educationCard: "", conditionsCard: "" },
+    profile: person, draft: details, sales: null, actor: CURATOR, organizationId: ORG,
+    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", wishesCard: "", educationCard: "", conditionsCard: "" },
     noteRequestId: uuid("12121212", 15), notes: NOTES, notesOlderHref: null, notesLatestHref: null,
     tab: "route", hrefFor, caseHeader: parts.header ?? undefined, universityProgramsTab: tab,
   }) };

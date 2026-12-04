@@ -112,6 +112,21 @@ test("city link and FX rate reach their RPCs with exact arguments", async () => 
   assert.equal(harness.calls[0].args.p_units_per_usd, 3.6725);
 });
 
+test("an FX rate without a source reaches the RPC as NULLs; a padded or empty-string source stops before it", async () => {
+  reset(); harness.response = { data: { requestId, currency: "KGS", asOf: "2026-10-01", unitsPerUsd: 87.45 }, error: null };
+  const bare = { currency: "KGS", asOf: "2026-10-01", unitsPerUsd: 87.45, sourceName: null, sourceUrl: null };
+  assert.equal((await mutateCatalogGeographyAction(previous, form("fx_rate_set", bare))).status, "saved");
+  assert.equal(harness.calls[0].name, "staff_catalog_fx_rate_set_v1");
+  assert.equal(harness.calls[0].args.p_currency, "KGS");
+  assert.equal(harness.calls[0].args.p_source_name, null);
+  assert.equal(harness.calls[0].args.p_source_url, null);
+  for (const payload of [{ ...bare, sourceName: "" }, { ...bare, sourceName: " ECB" }, { ...bare, sourceUrl: "" }, { ...bare, sourceUrl: "http://bank.example/" }]) {
+    reset();
+    assert.equal((await mutateCatalogGeographyAction(previous, form("fx_rate_set", payload))).status, "invalid", JSON.stringify(payload));
+    assert.equal(harness.calls.length, 0);
+  }
+});
+
 const city = { key: "suzhou", country: "CN", nameRu: "Сучжоу", nameKy: "Сучжоу", nameEn: "Suzhou", lat: 31.3, lng: 120.62,
   photo: { path: "geography/cities/cn-suzhou-0123456789ab.jpg", width: 2400, height: 1600, author: "Demo Author", authorUrl: null, sourceName: "Pexels",
     sourceUrl: "https://www.pexels.com/photo/suzhou-1/", license: "Pexels License", licenseUrl: "https://www.pexels.com/license/" },

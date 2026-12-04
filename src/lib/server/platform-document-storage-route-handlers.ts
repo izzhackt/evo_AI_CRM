@@ -27,7 +27,7 @@ import {
   uploadSupabaseStorageObjectWithTus,
 } from "./platform-storage-resumable-upload.ts";
 
-import { universityIntakeId as applicationUuid } from "../platform-university-catalog.ts";
+import { canonicalUuid as applicationUuid } from "../platform-university-catalog.ts";
 import { applicationDocumentCanonical, applicationDocumentHash, applicationDocumentFailure, parseApplicationDocumentItemTarget, parseApplicationDocumentUploadIntent, parseApplicationDocumentUploadReceipt,
   type ApplicationDocumentUploadIntent, type ApplicationDocumentUploadReceipt, type ApplicationDocumentFailure } from "../portal/application-documents.ts";
 import { decodeApplicationDocumentUploadHeader, APPLICATION_DOCUMENT_UPLOAD_HEADER } from "../portal/application-documents-upload.ts";

@@ -9,7 +9,9 @@
       "@/assets/*": ["./assets/*"],
       "@web/*": ["../src/*"],
       "react": ["./node_modules/@types/react"],
-      "react/*": ["./node_modules/@types/react/*"]
+      "react/*": ["./node_modules/@types/react/*"],
+      // Общий поиск (../src/lib/search-match.ts) подключает uFuzzy: в CI он есть только в приложении.
+      "@leeoniya/ufuzzy": ["./node_modules/@leeoniya/ufuzzy"]
     }
   }
 }

@@ -1,4 +1,4 @@
-import { staffPresentationCan, staffHasPermission, isStaffPreview, staffCan } from "../platform-access.ts";
+import { staffPresentationCan, staffHasPermission, isStaffPreview } from "../platform-access.ts";
 import "server-only";
 
 import { randomUUID } from "node:crypto";
@@ -7,7 +7,7 @@ import { caseSectionAccessForState, parseCaseSectionAccess, readCaseProfileSecti
 import { loadProfileSalesContext } from "./profile-route-load";
 import { loadStudentApplicationForCase, loadStudentApplicationForLead } from "./student-application-source";
 import { readLeadSaleConditions } from "./lead-sale-conditions-source";
-import { readLeadCabinetCase, readStudentCaseCabinetOrigin } from "./lead-cabinet-source";
+import { readLeadCabinetCase } from "./lead-cabinet-source";
 import { readLeadHandoffStrip } from "./sales-numbers-source";
 import { withWhatsAppTitles } from "./whatsapp-contact-source";
 import type { StudentApplication } from "@/lib/student-application-contract";
@@ -49,6 +49,7 @@ import {
   type PlatformStudentCaseState,
   type PlatformStudentCaseView,
 } from "@/lib/platform-admissions";
+import { parseStaffApplicationIntakes } from "@/lib/platform-application-contract";
 import { getPlatformCaseVisa } from "@/lib/platform-case-operations";
 import {
   readCaseNotes,
@@ -164,6 +165,7 @@ type FullCaseData = Readonly<{
   access: CaseSectionAccess;
   studentCase: PlatformStudentCaseSnapshot;
   applications: readonly PlatformApplicationQueueRow[];
+  applicationIntakes: Readonly<Record<string, string | null>> | null;
   visa: PlatformCaseVisa | null;
   finance: PlatformCaseFinanceControl | null;
   studentProfile: PlatformStudentProfileSnapshot | null;
@@ -478,20 +480,33 @@ function profileFacts(
   };
 }
 
+/** «Набор» of every application of the case; a failed read never breaks the card. */
+async function readApplicationIntakes(
+  studentCaseId: string,
+): Promise<Readonly<Record<string, string | null>> | null> {
+  try {
+    const client = await createSupabaseServerClient();
+    const response = await client.schema("platform").rpc(
+      "staff_case_application_intakes_v1",
+      { p_student_case_id: studentCaseId },
+    );
+    return response.error ? null : parseStaffApplicationIntakes(response.data);
+  } catch {
+    return null;
+  }
+}
+
 function admissionsWorkspace(
   data: FullCaseData,
-  isCabinetCase: boolean,
 ): ProfileAdmissionsWorkspace {
   return {
     studentCaseId: data.studentCase.studentCaseId,
     caseState: data.studentCase.state,
-    // S8 (plan §4): source_key-derived, NOT caseState-derived — a legacy
-    // pending case and a cabinet-pending case share the same caseState.
-    isCabinetCase,
     // Unified workflow S4: CaseHeader used to fetch this separately via the
     // now-deleted route workspace read; the case DTO already carries it.
     direction: data.studentCase.admissionsDirection ?? null,
     applications: data.applications,
+    applicationIntakes: data.applicationIntakes,
     visa: data.visa,
     finance: data.finance,
     requestIds: {
@@ -503,6 +518,12 @@ function admissionsWorkspace(
         ]),
       ),
       applicationDetails: Object.fromEntries(
+        data.applications.map((application) => [
+          application.universityApplicationId,
+          randomUUID(),
+        ]),
+      ),
+      applicationIntake: Object.fromEntries(
         data.applications.map((application) => [
           application.universityApplicationId,
           randomUUID(),
@@ -566,6 +587,7 @@ async function loadFullCase(
   const access = caseSectionAccessForState(snapshotAccess, studentCase.state);
   const [
     applicationsPage,
+    applicationIntakes,
     visa,
     sections,
     handoff,
@@ -574,6 +596,7 @@ async function loadFullCase(
     studentApplication,
   ] = await Promise.all([
     listPlatformApplicationsForStudentCase(actor, studentCaseId, { pageSize: 100 }),
+    readApplicationIntakes(studentCaseId),
     getPlatformCaseVisa(actor, studentCaseId),
     readCaseProfileSections(access, {
       finance: () => getPlatformCaseFinanceControl(actor, studentCaseId),
@@ -620,6 +643,7 @@ async function loadFullCase(
     studentApplication,
     studentCase,
     applications: applicationsPage.rows,
+    applicationIntakes,
     visa,
     handoff,
     handoffAcknowledgement,
@@ -637,7 +661,6 @@ function fullCaseDetails(
   data: FullCaseData,
   routeTarget: ProfileRouteTarget,
   contractSignedAt: string | null,
-  isCabinetCase: boolean,
 ): ProfileDraft {
   const facts = profileFacts(data.studentCase, data.studentProfile);
   const money = financeSummary(data.finance);
@@ -677,7 +700,7 @@ function fullCaseDetails(
     ) : [],
     otherFiles: [],
     ...money,
-    admissions: admissionsWorkspace(data, isCabinetCase),
+    admissions: admissionsWorkspace(data),
     contract,
     handoffAcknowledgement: {
       ...data.handoffAcknowledgement,
@@ -693,7 +716,7 @@ function fullCaseDetails(
     // below); the case card shows no «Данные продажи» (owner, 03.12.2026).
     saleConditions: null,
     // Same scoping as saleConditions above: a full case already exists by
-    // definition on this branch, so there is nothing left to "prepare".
+    // definition on this branch, so the lead's cabinet case is not read here.
     leadCabinetCase: null,
     contractSignedAt,
     handedOffBy: data.handoff ? { name: data.handoff.actorDisplayName, at: data.handoff.handedOffAt } : null,
@@ -716,7 +739,6 @@ function caseTimeline(studentCase: PlatformStudentCaseSnapshot): PersonProfile["
 type KnownCaseReads = Readonly<{
   view: PlatformStudentCaseView;
   fullCaseRead: Promise<FullCaseData>;
-  cabinetRead: Promise<boolean> | null;
 }>;
 
 async function readCaseProfile(
@@ -736,15 +758,11 @@ async function readCaseProfile(
   if (view === null || view.access !== "full") return null;
 
   const canonicalCaseId = view.studentCase.studentCaseId;
-  // Разделы дела и происхождение кабинета зависят только от дела, которое мы уже прочли: страница читает их в любом
+  // Разделы дела зависят только от дела, которое мы уже прочли: страница читает их в любом
   // случае (через лид дела или без него), поэтому они стартуют сразу, а не после цепочки «лид, передача, условия» (#speed-students).
   // Один и тот же набор чтений и в той и в другой ветке; отброшенный ответ при сбое ветки лида не оставляет необработанной ошибки.
   const fullCaseRead = loadFullCase(actor, view.studentCase);
   fullCaseRead.catch(() => {});
-  // Происхождение кабинета (только `pending`) зависит от номера дела, а не от разделов дела: идёт вместе с ними, а не
-  // шагами после. Карточка дела его больше не использует (03.12.2026), оно нужно карточке лида и уйдёт вместе с ней.
-  const cabinetRead = view.studentCase.state === "pending" ? readStudentCaseCabinetOrigin(actor, canonicalCaseId) : null;
-  cabinetRead?.catch(() => {});
   const links = earlyLinks !== null && requestedCaseId === canonicalCaseId
     ? await earlyLinks
     : await listPlatformStudentCaseLeadLinks(actor, [canonicalCaseId]);
@@ -756,7 +774,7 @@ async function readCaseProfile(
       link.leadId,
       { leadId: null, studentCaseId: canonicalCaseId },
       canonicalCaseId,
-      { view, fullCaseRead, cabinetRead },
+      { view, fullCaseRead },
     );
     if (leadProfile) return leadProfile;
   }
@@ -765,11 +783,6 @@ async function readCaseProfile(
   if (link && data.handoff && data.handoff.leadId !== link.leadId) {
     throw new Error("V3 profile handoff lead does not match the canonical case link.");
   }
-  // S8: only a 'pending' case can ever be cabinet_pending (184's shape) —
-  // skip the extra read for active/closed cases, where it can never matter.
-  const isCabinetCase = data.studentCase.state === "pending"
-    ? await (cabinetRead ?? readStudentCaseCabinetOrigin(actor, canonicalCaseId))
-    : false;
   const profile: PersonProfile = {
     leadId: link?.leadId ?? null,
     person: data.studentCase.studentDisplayName,
@@ -800,7 +813,6 @@ async function readCaseProfile(
         data,
         { leadId: null, studentCaseId: canonicalCaseId },
         null,
-        isCabinetCase,
       ),
     },
     sales: null,
@@ -812,7 +824,7 @@ async function readLeadProfile(
   leadId: string,
   routeTarget: ProfileRouteTarget,
   expectedStudentCaseId: string | null = null,
-  // Дело, уже прочитанное маршрутом дела (`readCaseProfile`): снимок дела, разделы и происхождение кабинета стартовали
+  // Дело, уже прочитанное маршрутом дела (`readCaseProfile`): снимок дела и разделы стартовали
   // вместе с чтением лида. Только вместе с `expectedStudentCaseId`; лид без дела по адресу читает всё сам.
   known: KnownCaseReads | null = null,
 ): Promise<V3ProfileCoreView | null> {
@@ -905,7 +917,7 @@ async function readLeadProfile(
     timeline: studentCase ? caseTimeline(studentCase) : [],
   };
   const money = financeSummary(finance);
-  // «Доступ к платформе» (unified workflow S1): before Admissions takes over
+  // «Кабинет студента» (unified workflow S1): before Admissions takes over
   // a full case, the lead card still needs to show/decide the linked platform
   // анкета. staff_student_application_for_lead_v1 authorizes off the SAME
   // canonical-lead read the rest of this branch already established.
@@ -914,24 +926,13 @@ async function readLeadProfile(
   // later reads back through platform.create_sales_report_handoff. Keep this
   // same revisioned row available after handoff for linked full-case cards.
   const saleConditions = await saleConditionsRead;
-  // «Подготовить кабинет» (unified workflow S7): whether this lead already
+  // Кабинет студента (unified workflow S7): whether this lead already
   // has a linked case — regardless of anketa (site/WhatsApp leads never have
   // one) and regardless of admissions.read (a handed-off case the actor can't
-  // fully open still means "don't show the prepare button again").
+  // fully open still shows «Дело создано»).
   const leadCabinetCase = fullCase ? null : needsCaseDiscovery
     ? discoveredCase
     : await readLeadCabinetCase(actor, leadId);
-  // Решение владельца C (миграция 248): Sales с правом на лид отправляет и
-  // повторяет приглашение в кабинет с карточки лида — само дело ему не открыть
-  // (нет case.read.full). Чтение 185/248 подтверждает, что ожидающее дело —
-  // кабинет лида, к которому у него есть доступ; при отказе приглашения нет.
-  const cabinetInvite = leadCabinetCase?.state === "pending" && !isStaffPreview(actor) && staffCan(actor, "sales.write")
-    ? await readStudentCaseCabinetOrigin(actor, leadCabinetCase.studentCaseId)
-    : false;
-  // S8: same pending-only optimization as readCaseProfile above.
-  const isCabinetCase = fullCase && fullCase.studentCase.state === "pending" && caseId
-    ? await (known?.cabinetRead && fullCase.studentCase === known.view.studentCase ? known.cabinetRead : readStudentCaseCabinetOrigin(actor, caseId))
-    : false;
   const details: ProfileDraft = fullCase
     ? {
         ...fullCaseDetails(
@@ -939,7 +940,6 @@ async function readLeadProfile(
           fullCase,
           routeTarget,
           gate.contractConfirmedAt ? formatDate(gate.contractConfirmedAt, true) : null,
-          isCabinetCase,
         ),
         saleConditions,
       }
@@ -961,7 +961,7 @@ async function readLeadProfile(
         handoffAcknowledgement: null,
         salesHandoffAcknowledgement,
         saleConditions,
-        leadCabinetCase: leadCabinetCase ? { ...leadCabinetCase, cabinetInvite } : null,
+        leadCabinetCase,
         contractSignedAt: gate.contractConfirmedAt
           ? formatDate(gate.contractConfirmedAt, true)
           : null,

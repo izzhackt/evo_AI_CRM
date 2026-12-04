@@ -164,7 +164,7 @@ export const AI_AGENT_DRAFT_CHANNELS = ["whatsapp", "portal"] as const;
 export type AiAgentDraftChannel = (typeof AI_AGENT_DRAFT_CHANNELS)[number];
 export const AI_AGENT_DRAFT_CHANNEL_LABELS: Readonly<Record<AiAgentDraftChannel, string>> = {
   whatsapp: "WhatsApp",
-  portal: "Кабинет студента",
+  portal: "Портал студента",
 };
 
 export const AI_AGENT_DRAFT_STATUSES = [
@@ -392,7 +392,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   },
   {
     name: "get_case_dossier", title: "Досье дела студента", kind: "read", audit: "read", rpc: toolRpc("get_case_dossier"),
-    description: "Start here: one call returns the whole student case (about 12 000 characters) — curator, country, degree, THREE separate stages (process stage, curator board column, step of the country path) with a mismatch flag, next step, the student's own questionnaire (self-reported), document slots without files, applications with intake, MONEY IN THREE BLOCKS that are never added (sale conditions before the contract, live contract tranches and payments, catalog prices that are not a debt), open tasks, notes, the last 10 cabinet chat messages (only if the student allows AI helpers) and the lead source. Use get_case, get_case_chat, get_document_file and the other read tools only to load more. Начните отсюда: всё дело одним вызовом, три этапа отдельно, деньги тремя блоками, документы, заявки, задачи, чат кабинета (при согласии).",
+    description: "Start here: one call returns the whole student case (about 12 000 characters) — curator, country, degree, THREE separate stages (process stage, curator board column, step of the country path) with a mismatch flag, next step, the student's own questionnaire (self-reported), document slots without files, applications with intake, MONEY IN THREE BLOCKS that are never added (sale conditions before the contract, live contract tranches and payments, catalog prices that are not a debt), open tasks, notes, the last 10 portal chat messages (only if the student allows AI helpers) and the lead source. Use get_case, get_case_chat, get_document_file and the other read tools only to load more. Начните отсюда: всё дело одним вызовом, три этапа отдельно, деньги тремя блоками, документы, заявки, задачи, чат портала (при согласии).",
     inputSchema: objectArg({ case_id: uuidArg("Student case id.") }, ["case_id"]),
   },
   {
@@ -458,8 +458,8 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     inputSchema: objectArg({ conversation_id: uuidArg("Conversation id."), limit: intArg("Messages to return.", 1, 60, 30), before: CURSOR }, ["conversation_id"]),
   },
   {
-    name: "get_case_chat", title: "Чат с студентом в кабинете", kind: "read", audit: "read", rpc: toolRpc("get_case_chat"),
-    description: "Student portal chat of a case (staff and student messages). Чат по делу в кабинете студента.",
+    name: "get_case_chat", title: "Чат со студентом на портале", kind: "read", audit: "read", rpc: toolRpc("get_case_chat"),
+    description: "Student portal chat of a case (staff and student messages). Чат по делу на портале студента.",
     inputSchema: objectArg({ case_id: uuidArg("Student case id."), limit: intArg("Messages to return.", 1, 60, 30), before: CURSOR }, ["case_id"]),
   },
   {
@@ -509,7 +509,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   },
   {
     name: "get_company_facts", title: "Факты компании", kind: "read", audit: "none", rpc: toolRpc("get_company_facts"),
-    description: "Verified company facts with an expiry date: course prices and terms, promises and refusals, intake calendars, procedure terms. Only active, unexpired facts are returned; name verified_at when quoting a price or a date. Default audience: client for the sales agent, both for every other agent (default: client for sales, both for other agents); an explicit audience wins. По умолчанию: у агента продаж только клиентские факты, у остальных агентов оба вида; явный audience сильнее. Проверенные факты компании со сроком годности: цены и условия курсов, обещания, календари наборов, процедурные сроки.",
+    description: "Verified company facts: course prices and terms, promises and refusals, intake calendars, procedure terms. Every active fact is returned: a fact stays valid until staff edit or retire it; name verified_at when quoting a price or a date. Default audience: client for the sales agent, both for every other agent (default: client for sales, both for other agents); an explicit audience wins. По умолчанию: у агента продаж только клиентские факты, у остальных агентов оба вида; явный audience сильнее. Проверенные факты компании (действуют, пока сотрудник их не изменит или не снимет): цены и условия курсов, обещания, календари наборов, процедурные сроки.",
     inputSchema: objectArg({
       topic_prefix: { type: "string", pattern: "^[a-z0-9][a-z0-9._-]*$", minLength: 1, maxLength: 80, description: "Topic prefix, e.g. course. or calendar.cn." },
       audience: enumArg(["client", "internal", "both"], "Fact audience: client (may be told to clients), internal, or both. Default: client for sales, both for other agents."),

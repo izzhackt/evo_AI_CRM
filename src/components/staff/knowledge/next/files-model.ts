@@ -1,6 +1,7 @@
 import type { KnowledgeCanonicalSelection } from "@/lib/knowledge-canonical-export-contract";
 
 import { COMPANY_ROOT_ID, isDescendant, type KnowledgeFile, type KnowledgeFolder } from "../../FileManager";
+import { filterBySearch, hasSearchText } from "@/lib/search-match";
 
 /** Строка таблицы «Документов»: подпапка текущей папки или файл. Сортировка по названию — по-русски, как в прежнем списке. */
 export type FileEntry =
@@ -22,10 +23,11 @@ export function filesModel(folders: readonly KnowledgeFolder[], files: readonly 
     path.unshift(cursor);
     visited.add(cursor.id);
   }
-  const needle = query.trim().toLocaleLowerCase("ru");
+  const needle = hasSearchText(query);
   const count = (folderId: string) => folders.filter((folder) => folder.parentId === folderId).length + files.filter((file) => file.folderId === folderId).length;
   const subfolders = needle ? [] : folders.filter((folder) => folder.parentId === currentId).toSorted(byName);
-  const shownFiles = files.filter((file) => (needle ? file.name.toLocaleLowerCase("ru").includes(needle) : file.folderId === currentId)).toSorted(byName);
+  // Имя файла — общим поиском (`src/lib/search-match.ts`): ё = е, латиница ↔ кириллица, опечатка.
+  const shownFiles = (needle ? filterBySearch(files, query, (file) => [file.name]) : files.filter((file) => file.folderId === currentId)).toSorted(byName);
   const entries: FileEntry[] = [
     ...subfolders.map((folder) => ({ key: `folder:${folder.id}`, kind: "folder" as const, name: folder.name, folder, count: count(folder.id) })),
     ...shownFiles.map((file) => ({ key: `file:${file.id}`, kind: "file" as const, name: file.name, file, place: needle && file.folderId ? byId.get(file.folderId)?.name ?? "Закрытая папка" : null })),

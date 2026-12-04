@@ -4,7 +4,7 @@ import test from "node:test";
 
 import {
   amountToMinor, catalogTextIssue, cityDraft, cityDraftChanged, cityDraftNotes, cityInput, cityMissing, costDraft, costDraftChanged, costDraftNotes, costInput,
-  draftSync, exactCityInput, exactCostInput, formatCostAmount, fxInput, geographyMessage, geographyRefusal, minorToAmount, parseStaffGeography, rateIsStale, usdApprox,
+  draftSync, exactCityInput, exactCostInput, formatCostAmount, fxInput, geographyMessage, geographyRefusal, minorToAmount, parseStaffGeography, rateIsStale, usdApprox, FX_RATE_CURRENCIES,
 } from "../src/lib/catalog-geography.ts";
 import { catalogAgencyUrl, catalogText, catalogUrl } from "../src/lib/catalog-text.ts";
 import { STUDENT_UNIVERSITY_INDEX_TAG } from "../src/lib/portal/university-index-tag.ts";
@@ -106,6 +106,30 @@ test("cost row: agency and official need an https source, program fixes its leve
   assert.deepEqual(fx.input, { currency: "AED", asOf: today, unitsPerUsd: 3.6725, sourceName: "Central Bank of the UAE", sourceUrl: null });
   assert.ok(fxInput({ ...fx.input, unitsPerUsd: "0", sourceUrl: "" }, today).errors.has("unitsPerUsd"));
   assert.ok(fxInput({ currency: "USD", asOf: today, unitsPerUsd: "1", sourceName: "x", sourceUrl: "" }, today).errors.has("currency"));
+});
+
+test("FX rate: source name and URL are optional, a given value is still checked; KGS is offered", () => {
+  const bare = fxInput({ currency: "KGS", asOf: today, unitsPerUsd: "87,45", sourceName: "  ", sourceUrl: "" }, today);
+  assert.equal(bare.errors.size, 0);
+  assert.deepEqual(bare.input, { currency: "KGS", asOf: today, unitsPerUsd: 87.45, sourceName: null, sourceUrl: null });
+  const withUrlOnly = fxInput({ currency: "CNY", asOf: today, unitsPerUsd: "7.1", sourceName: "", sourceUrl: "https://www.ecb.europa.eu/" }, today);
+  assert.equal(withUrlOnly.errors.size, 0);
+  assert.equal(withUrlOnly.input.sourceName, null);
+  assert.ok(fxInput({ currency: "CNY", asOf: today, unitsPerUsd: "7.1", sourceName: "", sourceUrl: "http://bank.example/" }, today).errors.has("sourceUrl"));
+  assert.ok(fxInput({ currency: "CNY", asOf: today, unitsPerUsd: "7.1", sourceName: "ECB\u200b", sourceUrl: "" }, today).errors.has("sourceName"));
+  assert.ok(fxInput({ currency: "CNY", asOf: today, unitsPerUsd: "", sourceName: "", sourceUrl: "" }, today).errors.has("unitsPerUsd"));
+  assert.ok(FX_RATE_CURRENCIES.includes("KGS"));
+  assert.ok(!FX_RATE_CURRENCIES.includes("USD"));
+});
+
+test("staff geography reader accepts a rate without a source and still refuses a malformed one", () => {
+  const rate = geography.fxRates[0];
+  const parsed = parseStaffGeography({ ...geography, fxRates: [{ ...rate, sourceName: null, sourceUrl: null }, { ...rate, currency: "KGS", unitsPerUsd: 87.45 }] });
+  assert.ok(parsed);
+  assert.equal(parsed.fxRates[0].sourceName, null);
+  assert.equal(parsed.fxRates[1].currency, "KGS");
+  assert.equal(parseStaffGeography({ ...geography, fxRates: [{ ...rate, sourceName: 5 }] }), null);
+  assert.equal(parseStaffGeography({ ...geography, fxRates: [{ ...rate, unitsPerUsd: 0 }] }), null);
 });
 
 test("city editor is dirty by meaning, not by raw form strings (review CRM R2)", () => {
@@ -238,8 +262,9 @@ test("CRM editor never prints the curator phrase and shares the student index ca
   for (const file of files) {
     const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(text, /Стоимость уточняет куратор/u, file);
-    // Human copy of these screens has no long or medium dash (EVO text rule).
-    assert.doesNotMatch(text, /[–—]/u, file);
+    // Human copy of these screens has no long or medium dash (EVO text rule). The one exception is the
+    // empty-cell mark of a rate without a source: a lone dash hidden from screen readers, not prose.
+    assert.doesNotMatch(text.replace(/<span aria-hidden="true">—<\/span>/gu, ""), /[–—]/u, file);
   }
   const action = readFileSync(new URL("../src/lib/catalog-geography-actions.ts", import.meta.url), "utf8");
   assert.match(action, /revalidateTag\(STUDENT_UNIVERSITY_INDEX_TAG, \{ expire: 0 \}\)/u);

@@ -39,7 +39,7 @@ export function RegistrationLinkAction({ leadId }: Readonly<{ leadId: string }>)
 
   if (state.status === "created") {
     const until = DAY.format(new Date(state.expiresAt));
-    const message = `Здравствуйте! Ваша ссылка для регистрации в кабинете EVO: ${state.link}\nСсылка работает до ${until}.`;
+    const message = `Здравствуйте! Ваша ссылка для регистрации на портале EVO: ${state.link}\nСсылка работает до ${until}.`;
     return (
       <div className="space-y-2" data-testid="registration-link">
         <label htmlFor="registration-link-url" className="text-sm font-medium text-fg">

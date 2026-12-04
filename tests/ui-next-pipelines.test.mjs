@@ -539,7 +539,7 @@ test("«Воронка продаж»: вкладка этапа — строк�
 
 test("«Воронка поступления» (25.11.2026): «Страна» и «Куратор» — в панели «Фильтры», как на «Студентах» и в «Воронке продаж», без выпадающих списков в строке", () => {
   const page = readFileSync(new URL("../src/app/(staff)/admissions-pipeline/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /<FilterPanel menus=\{filterMenus\}/u);
+  assert.match(page, /<LiveFilterPanel menus=\{filterMenus\}/u);
   // Решение владельца 27.11.2026: в списке шесть стран, поэтому «Страна / Все страны», а не «Направление» списка студентов.
   assert.match(page, /key: "country", label: "Страна"/u, "поле — «Страна»");
   assert.match(page, /label: "Все страны"/u);
@@ -556,15 +556,17 @@ test("«Воронка поступления» (25.11.2026): «Страна» �
   assert.doesNotMatch(text(uae), /Айжан Примерова|Бекзат Тестов/u, "дел других стран на доске нет");
   assert.ok(all(nextBoards.get("next-admissions"), /data-student-case-id="([^"]+)"/gu).length > 1, "без выбора — все дела раздела");
   // То, что панель прячет: выбор доходит до чтения и до адреса, куратора предлагают, «Сбросить» снимает оба, поиск без фильтров сбрасывается строкой.
-  assert.match(page, /readAdmissionsPipelineBoard\(actor, \{\s*country: query\.country,\s*curatorMembershipId: query\.curator,\s*query: query\.q,?\s*\}\)/u);
-  assert.match(page, /href: boardHref\(\{ \.\.\.query, country: code \}\),\s*selected: query\.country === code/u);
+  // Страна до чтения доски, адреса пунктов «Страна» и «Сбросить» — поведением в tests/ui-next-students.test.mjs
+  // («открывается страной куратора…», 04.12.2026): страница вызывается, а не ищется текстом.
   assert.match(page, /href: boardHref\(\{ \.\.\.query, curator: option\.membershipId \}\),\s*selected: query\.curator === option\.membershipId/u);
   assert.match(page, /\.\.\.\(curatorOptions\.length > 0 \|\| query\.curator !== null \? \[\{ key: "curator", label: "Куратор", valueLabel: null, options: curatorChoices \}\] : \[\]\)/u);
   assert.match(page, /\.\.\.\(query\.curator !== null && !curatorOptions\.some\(\(option\) => option\.membershipId === query\.curator\)\s*\? \[\{ key: query\.curator, label: "Выбранный куратор", href: boardHref\(query\), selected: true \}\]/u,
     "куратор из адреса, которого нет в списке, не пропадает из панели");
-  assert.match(page, /const resetHref = boardHref\(\{ tab: query\.tab, q: null, country: null, curator: null \}\);/u, "«Сбросить» снимает оба");
-  assert.match(page, /<FilterPanel menus=\{filterMenus\} resetHref=\{filtersActive \? resetHref : null\} \/>/u, "«Сбросить» в панели, когда что-то выбрано");
-  assert.match(page, /const reset = query\.q !== null && query\.country === null && query\.curator === null \? <BoardReset href=\{resetHref\} \/> : null;/u);
+  // Что «Сбросить» снимает все фильтры, проверяет поведением тест страницы в tests/ui-next-students.test.mjs.
+  assert.match(page, /<LiveFilterPanel menus=\{filterMenus\} resetHref=\{filtersActive \? resetHref : null\} \/>/u, "«Сбросить» в панели, когда что-то выбрано");
+  // 04.12.2026: поиск отбирает карточки на месте и стирается своей кнопкой «Очистить поиск» в поле, отдельной ссылки «Сбросить» в строке нет.
+  assert.match(page, /<BoardInstantSearch\s/u);
+  assert.doesNotMatch(page, /<BoardReset /u);
 });
 
 test("«Воронка поступления» (26.11.2026): длинная колонка — первые 20 дел и «Показать ещё»; куратор на карточке — видимым коротким именем, круг только украшает", () => {
@@ -576,7 +578,11 @@ test("«Воронка поступления» (26.11.2026): длинная к�
   // Решение владельца 06.11.2026 (подтверждено 27.11): «Умут М.» — видимый текст карточки, круг с буквами только украшает; «страна · вуз» — своя строка.
   const card = read("src/components/staff/admissions-pipeline-next/AdmissionsCardNext.tsx");
   assert.match(card, /<span className="min-w-0 truncate">\{shortPersonName\(curator\)\}<\/span>/u, "имя куратора — видимый текст");
-  assert.doesNotMatch(card, /sr-only/u, "имя куратора не спрятано для глаз");
+  // Имя куратора — видимый текст на настоящей доске, а не подпись только для читалки.
+  for (const [, inner] of nextBoards.get("next-admissions").matchAll(/data-testid="v3-admissions-card-curator">([\s\S]*?)<\/p>/gu)) {
+    assert.match(inner, /<span class="min-w-0 truncate">[^<]+<\/span>/u);
+    assert.doesNotMatch(inner, /sr-only/u, "имя куратора не спрятано для глаз");
+  }
   assert.match(card, /<p className="t-meta min-w-0 truncate pe-8 text-fg-2" title=\{secondLine\}>\{secondLine\}<\/p>/u, "«страна · вуз» — одна строка");
 });
 
@@ -640,4 +646,26 @@ test("«Воронка продаж»: поиск на вкладке этапа
   const missingBlock = missing.slice(missing.lastIndexOf("<p", missingAt), missing.indexOf("</p>", missingAt) + 4);
   assert.equal(text(missingBlock), "Лид не найден на доске — возможно, закрыт или ссылка устарела. Закрытые");
   assert.match(missingBlock, /href="\/pipeline\?view=closed"/u);
+});
+
+test("«Воронка поступления» (04.12.2026): у каждой колонки цвет своего этапа, у карточки — точка цвета её колонки", () => {
+  for (const name of ["next-admissions", "next-admissions-visa", "next-admissions-cn", "next-admissions-cn-visa"]) {
+    const html = nextBoards.get(name);
+    const columns = [...html.matchAll(/<section[^>]*data-testid="v3-admissions-pipeline-column"[^>]*>/gu)].map(([tag]) => tag);
+    assert.ok(columns.length > 0, `${name}: колонки есть`);
+    for (const tag of columns) {
+      const stage = /data-stage="([^"]+)"/u.exec(tag)?.[1];
+      assert.equal(/data-stage-tone="([^"]+)"/u.exec(tag)?.[1], stage, `${name}: цвет колонки — её этап`);
+    }
+    assert.equal((html.match(/class="[^"]*v3-stage-band/gu) ?? []).length, columns.length, `${name}: полоса у каждой колонки`);
+    // Карточка: точка цвета её колонки (этап так, как его показывает доска направления), без слов только для читалки.
+    for (const [, columnStage, body] of html.matchAll(/data-testid="v3-admissions-pipeline-column" data-stage="([^"]+)"([\s\S]*?)(?=data-testid="v3-admissions-pipeline-column"|$)/gu)) {
+      for (const [, cardTone] of body.matchAll(/data-stage-tone="([^"]+)" data-testid="v3-admissions-card-stage"/gu)) {
+        assert.equal(cardTone, columnStage, `${name}: точка карточки — цвет колонки ${columnStage}`);
+      }
+    }
+    assert.doesNotMatch(html, /Этап: /u, `${name}: точка ничего не говорит словами — этап назван колонкой`);
+  }
+  const dots = (nextBoards.get("next-admissions").match(/data-testid="v3-admissions-card-stage"/gu) ?? []).length;
+  assert.equal(dots, (nextBoards.get("next-admissions").match(/data-testid="v3-admissions-pipeline-card"/gu) ?? []).length, "точка у каждой карточки");
 });

@@ -252,10 +252,10 @@ function draft(fields = {}) {
     otherFiles: [], budget: null, currency: null, payments: [], paid: fields.paid ?? null, remaining: fields.remaining ?? null,
     paidPercent: fields.paidPercent ?? null,
     admissions: {
-      studentCaseId: CASE_ID, caseState: fields.state ?? "active", isCabinetCase: false, direction: fields.direction === undefined ? "CN" : fields.direction,
-      applications: APPLICATIONS,
+      studentCaseId: CASE_ID, caseState: fields.state ?? "active", direction: fields.direction === undefined ? "CN" : fields.direction,
+      applications: APPLICATIONS, applicationIntakes: null,
       visa: null, finance: null,
-      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
+      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, applicationIntake: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
     },
     contract: null, handoffAcknowledgement: fields.handoff ?? HANDOFF_ACCEPTED, salesHandoffAcknowledgement: null,
     saleConditions: fields.saleConditions ?? null,
@@ -430,7 +430,7 @@ const SCENARIOS = {
     work: work({ aiConsent: { status: null, decidedAt: null, aiAllowed: false } }) },
   "ai-consent-none-no-portal": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
     work: work({ aiConsent: { status: null, decidedAt: null, aiAllowed: true } }) },
-  // Admin по делу, связанному с лидом: контакты, доступ к порталу, продажа, оплата.
+  // Admin по делу, связанному с лидом: контакты, кабинет, продажа, оплата.
   "admin": { actor: ADMIN, profile: profile({ leadId: LEAD_ID, email: "student@example.invalid", phone: "+996 000 000 001" }),
     draft: draft({ finance: true, contract: true, paidPercent: 40, paid: "600 USD", remaining: "900 USD", saleConditions: SALE_CONDITIONS,
       studentApplication: { id: uuid("11111111", 1), status: "approved", revision: 1, email: "student@example.invalid", questionnaire: {},
@@ -544,7 +544,7 @@ function buildParts(name) {
     stepAccess: item.work.row ? queueView.nextStepAccess(editor, item.work.row, []) : { kind: "read_only", reason: null },
     requestIds: {
       contract: uuid("12121212", 1), firstPayment: uuid("12121212", 2), override: uuid("12121212", 3), handoff: uuid("12121212", 4),
-      platformAccess: uuid("12121212", 5), saleConditions: uuid("12121212", 6), prepareLeadCabinet: uuid("12121212", 7),
+      platformAccess: uuid("12121212", 5), saleConditions: uuid("12121212", 6),
       wishesCard: uuid("12121212", 8), educationCard: uuid("12121212", 9), conditionsCard: uuid("12121212", 10),
       step: uuid("12121212", 11), assignCurator: uuid("12121212", 12), portal: uuid("12121212", 13), note: uuid("12121212", 14),
       direction: uuid("12121212", 17),
@@ -560,8 +560,7 @@ function caseBody(name, tab = "overview") {
   const { item, parts, hrefFor } = buildParts(name);
   return { actions: parts.actions, body: createElement(Profile, {
     profile: item.profile, draft: item.draft, sales: item.sales, actor: item.actor, organizationId: ORG,
-    studentPortalCurators: [], studentPortalCuratorsAvailable: true,
-    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "", wishesCard: "", educationCard: "", conditionsCard: "" },
+    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", wishesCard: "", educationCard: "", conditionsCard: "" },
     noteRequestId: uuid("12121212", 15), notes: NOTES, notesOlderHref: null, notesLatestHref: null,
     tab, hrefFor, caseHeader: parts.header, caseOverview: parts.overview,
   }) };
@@ -629,9 +628,8 @@ function renderLeadPage(root) {
     createElement("a", { href: "/profile", className: "inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline" }, "К списку студентов"),
     createElement(RootProfile, {
       profile: LEAD.profile, draft: LEAD.draft, sales: LEAD.sales, actor: LEAD.actor, organizationId: ORG,
-      studentPortalCurators: [], studentPortalCuratorsAvailable: true,
       requestIds: { contract: uuid("13131313", 1), firstPayment: uuid("13131313", 2), override: uuid("13131313", 3), handoff: uuid("13131313", 4),
-        platformAccess: uuid("13131313", 5), saleConditions: uuid("13131313", 6), prepareLeadCabinet: uuid("13131313", 7),
+        platformAccess: uuid("13131313", 5), saleConditions: uuid("13131313", 6),
         wishesCard: uuid("13131313", 8), educationCard: uuid("13131313", 9), conditionsCard: uuid("13131313", 10) },
       noteRequestId: uuid("13131313", 11), notes: { ...NOTES, subject: { leadId: LEAD_ID, studentCaseId: null } },
       notesOlderHref: null, notesLatestHref: null, tab: "overview", hrefFor,
@@ -1224,7 +1222,7 @@ function Page() {
   return h(AppRouterContext.Provider, { value: router },
     h("main", { className: "p-6" },
       h("section", { "data-testid": "cabinet-slot", className: "max-w-xl space-y-3" },
-        h("p", { "data-testid": "cabinet-phase" }, phase.mode === "open" ? "Кабинета нет" : "Кабинет открыт"),
+        h("p", { "data-testid": "cabinet-phase" }, phase.mode === "open" ? "Портал не открыт" : "Портал открыт"),
         h(CaseCabinetAccount, {
           studentCaseId: fixture.caseId, requestId: fixture.requestId, firstName: "Айдай", lastName: "Чынарова",
           portalOrigin: "https://app.example.invalid", mode: phase.mode,
@@ -1276,7 +1274,7 @@ async function cabinetCheck() {
   writeFileSync(htmlPath, [
     "<!DOCTYPE html>",
     '<html lang="ru" data-theme="light" class="h-full antialiased">',
-    `<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Кабинет студента — синтетические данные</title><style>${await compileCss()}</style></head>`,
+    `<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Портал студента — синтетические данные</title><style>${await compileCss()}</style></head>`,
     `<body class="min-h-full"><div id="root"></div><script type="application/json" id="cabinet-fixture">${JSON.stringify({
       caseId: CASE_ID, requestId: uuid("12121212", 20), resetRequestId: uuid("12121212", 21),
     })}</script><script src="cabinet-client.js"></script></body></html>`,
@@ -1285,8 +1283,8 @@ async function cabinetCheck() {
   const browser = await chromium.launch();
   const failures = [];
   const check = (ok, what) => { process.stdout.write(`${ok ? "ok" : "FAIL"} — ${what}\n`); if (!ok) failures.push(what); };
-  const OPEN_MESSAGE = "Здравствуйте, Айдай! Ваш кабинет EVO: https://app.example.invalid/login\nЛогин: aidai.chynarova\nВременный пароль: 482915\nПри первом входе придумайте свой пароль.";
-  const RESET_MESSAGE = "Здравствуйте! Пароль от вашего кабинета EVO сброшен: https://app.example.invalid/login\nЛогин: aidai.chynarova\nВременный пароль: 739104\nПри входе придумайте свой пароль.";
+  const OPEN_MESSAGE = "Здравствуйте, Айдай! Ваш портал EVO: https://app.example.invalid/login\nЛогин: aidai.chynarova\nВременный пароль: 482915\nПри первом входе придумайте свой пароль.";
+  const RESET_MESSAGE = "Здравствуйте! Пароль от вашего портала EVO сброшен: https://app.example.invalid/login\nЛогин: aidai.chynarova\nВременный пароль: 739104\nПри входе придумайте свой пароль.";
   try {
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       const w = viewport.width;
@@ -1324,12 +1322,12 @@ async function cabinetCheck() {
         await page.screenshot({ path: join(outDir, `cabinet-form-${w}.png`) });
         const small = (await heights(page)).filter((box) => box.h < 44);
         check(small.length === 0, `${w}: the form's buttons and fields are 44 px (${JSON.stringify(small)})`);
-        await page.getByRole("button", { name: "Открыть кабинет", exact: true }).click();
+        await page.getByRole("button", { name: "Открыть портал", exact: true }).click();
         const created = page.getByTestId("case-cabinet-created");
         await created.waitFor();
         const createdText = await created.innerText();
         check(createdText.includes("Пароль виден только сейчас: отправьте его студенту.") && createdText.includes("Логин: aidai.chynarova") && createdText.includes("Временный пароль: 482915"),
-          `${w}: «Открыть кабинет» shows the login and the temporary password once, with the warning`);
+          `${w}: «Открыть портал» shows the login and the temporary password once, with the warning`);
         await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "case-cabinet-created");
         check(await focused(page) === "div:case-cabinet-created", `${w}: focus moves to the new password, which the staff member dictates or copies`);
         let calls = await page.evaluate(() => window.__cab.calls);
@@ -1339,8 +1337,8 @@ async function cabinetCheck() {
         // Карточка обновилась: сервер ответил «кабинет открыт, не входил» — действие стало «Выдать новый пароль», а пароль остался.
         await page.waitForFunction(() => window.__cab.flips === 1, null, { timeout: 5000 });
         const phase = await page.getByTestId("cabinet-phase").innerText();
-        check(phase === "Кабинет открыт" && await created.isVisible() && (await created.innerText()).includes("Временный пароль: 482915"),
-          `${w}: after the card refreshes («Кабинета нет» → «Кабинет открыт») the password shown once is still on screen`);
+        check(phase === "Портал открыт" && await created.isVisible() && (await created.innerText()).includes("Временный пароль: 482915"),
+          `${w}: after the card refreshes («Портал не открыт» → «Портал открыт») the password shown once is still on screen`);
         check(await page.getByRole("button", { name: "Выдать новый пароль" }).count() === 0, `${w}: the new-password button does not replace the shown password`);
         await page.screenshot({ path: join(outDir, `cabinet-created-${w}.png`) });
         await page.getByRole("button", { name: "Скопировать сообщение для WhatsApp" }).click();
@@ -1355,12 +1353,12 @@ async function cabinetCheck() {
       // новый пароль вместо формы, а не остаётся с устаревшим «Кабинета нет».
       {
         const { context, page, errors } = await open("?create=already");
-        await page.getByRole("button", { name: "Открыть кабинет", exact: true }).click();
-        await page.getByText("Этот кабинет уже открыт: логин aidai.chynarova. Пароль показывался один раз.").waitFor();
+        await page.getByRole("button", { name: "Открыть портал", exact: true }).click();
+        await page.getByText("Этот портал уже открыт: логин aidai.chynarova. Пароль показывался один раз.").waitFor();
         await page.waitForFunction(() => window.__cab.flips === 1, null, { timeout: 5000 });
         check(await page.evaluate(() => window.__cab.refreshes) === 1, `${w}: «уже открыт» refreshes the card once`);
         await page.getByRole("button", { name: "Выдать новый пароль", exact: true }).waitFor();
-        check(await page.getByTestId("cabinet-phase").innerText() === "Кабинет открыт" && await page.getByLabel("Имя").count() === 0,
+        check(await page.getByTestId("cabinet-phase").innerText() === "Портал открыт" && await page.getByLabel("Имя").count() === 0,
           `${w}: after «уже открыт» the card shows the open cabinet and its new-password action, not the stale form`);
         check(errors.length === 0, `${w}: no browser errors («уже открыт»)${errors.length ? `: ${errors.join("; ")}` : ""}`);
         await context.close();

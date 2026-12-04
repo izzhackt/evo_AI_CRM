@@ -412,7 +412,7 @@ const GATE = {
   exceptionalHandoffAllowed: false, canConfirmContract: true, canConfirmFirstPayment: true, canOverrideGate: true, updatedAt: "2026-09-20T05:00:00Z",
 };
 const REQUESTS = { contract: LEAD, firstPayment: LEAD, override: LEAD, handoff: LEAD, platformAccess: LEAD, saleConditions: LEAD,
-  prepareLeadCabinet: LEAD, wishesCard: LEAD, educationCard: LEAD, conditionsCard: LEAD };
+  wishesCard: LEAD, educationCard: LEAD, conditionsCard: LEAD };
 function renderCard(view, gate = GATE, actor = { systemRole: "admin", presentationRole: null }) {
   return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh: inert } },
     createElement(transition.ProfileSalesTransition, { actor, gate, view, requestIds: REQUESTS })));

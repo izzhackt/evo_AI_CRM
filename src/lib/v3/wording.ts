@@ -907,7 +907,7 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "lead.admissions.gate.contract.confirmed": "Подтверждён договор для передачи",
   "lead.admissions.gate.firstpayment.confirmed": "Подтверждён первый платёж для передачи",
   "lead.admissions.gate.overridden": "Передача разрешена в обход условий",
-  "lead.cabinet.prepare": "Кабинет лида подготовлен",
+  "lead.cabinet.prepare": "Портал лида подготовлен",
   "lead.registration.link.create": "Создана ссылка для регистрации",
   "membership.permission.change": "Права сотрудника изменены",
   "membership.provision": "Сотрудник заведён",
@@ -939,9 +939,9 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "snippet.create": "Шаблон ответа создан",
   "snippet.update": "Шаблон ответа изменён",
   // С 363 кабинет по делу открывает и куратор, с 374 он же сбрасывает пароль: кто именно, журнал показывает отдельно.
-  "student.account.create": "Сотрудник создал кабинет студента",
+  "student.account.create": "Сотрудник создал портал студента",
   "student.password.reset": "Сотрудник сбросил пароль студента",
-  "student.portal.authority.activate": "Доступ студента в кабинет активирован",
+  "student.portal.authority.activate": "Доступ студента на портал активирован",
   "student.profile.upsert": "Анкета студента обновлена",
   "task.change": "Задача изменена",
   "task.create": "Задача создана",
@@ -1089,6 +1089,8 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "privacy.policy.accept": "Студент принял политику конфиденциальности",
   // Видео в шагах пути (миграция 390). В записи только ключ, состояние и вид источника.
   "timeline.video.change": "Видео в пути студента изменено",
+  // Теги дела (миграция 397): поставлен или снят тег (у Китая — контрагент).
+  "case.tag.change": "Теги дела изменены",
 } satisfies Readonly<Record<PlatformAuditAction, string>>;
 
 const JOURNAL_OBJECT_WORD: Readonly<Record<string, string>> = {
@@ -1689,7 +1691,7 @@ export const chromeWords = {
     title: "Такой страницы здесь нет",
     staffTitle: "Страница не найдена",
     staffText: "Ссылка устарела или адрес неверный.",
-    studentText: "Ссылка устарела или адрес введён неверно. Вернитесь в личный кабинет и откройте нужный раздел заново.",
+    studentText: "Ссылка устарела или адрес введён неверно. Вернитесь на портал и откройте нужный раздел заново.",
     staffAction: "В мой раздел",
     studentAction: "Перейти в «Поступление»",
   },
@@ -1702,7 +1704,7 @@ export const chromeWords = {
     staleText: "Эта вкладка открыта на прошлой версии CRM. После обновления экран откроется заново.",
     staleAction: "Обновить страницу",
     staffAction: "В мой раздел",
-    studentAction: "В личный кабинет",
+    studentAction: "На портал",
   },
 } as const;
 
@@ -1716,26 +1718,6 @@ export function settingsBlockedWahaDetail(status: string | undefined): string {
     case "UNREACHABLE": return "Сервис WhatsApp не отвечает.";
     default: return "Состояние подключения не подтверждено.";
   }
-}
-
-/**
- * PORT-1b (193): точная классификация занятого email при отправке
- * приглашения в портал (вместо одноразмерного
- * `portal_invite_already_accepted`, который остаётся честным fallback-ом,
- * когда admin-lookup недоступен).
- */
-export function studentPortalInviteFailure(value: string): string | null {
-  const labels: Record<string, string> = {
-    already_accepted_invite:
-      "Приглашение для этого email уже принято: аккаунт создан по инвайту. Повторная отправка не выполняется.",
-    existing_student_account:
-      "Этот email уже принадлежит студенческому аккаунту (регистрация через анкету). Новое приглашение на него не отправляется.",
-    existing_staff_account:
-      "Этот email принадлежит аккаунту сотрудника. Для студенческого доступа нужен другой email.",
-    portal_invite_already_accepted:
-      "Email уже занят существующим аккаунтом; его тип подтвердить не удалось. Письмо не отправлено.",
-  };
-  return labels[value] ?? null;
 }
 
 /**
@@ -2198,7 +2180,7 @@ export const companyFactTopicKeys = (): readonly string[] => Object.keys(COMPANY
 
 export const companyFactWords = {
   title: "Факты компании",
-  intro: "Проверенные факты со сроком годности: цены, условия курсов, обещания, календари и сроки. ИИ-агенты берут их отсюда, а не из своих инструкций: дату или цену меняют в одном месте.",
+  intro: "Проверенные факты: цены, условия курсов, обещания, календари и сроки. ИИ-агенты берут их отсюда, а не из своих инструкций: дату или цену меняют в одном месте.",
   add: "Добавить факт",
   edit: "Изменить",
   verify: "Проверено",
@@ -2215,8 +2197,6 @@ export const companyFactWords = {
   source: "Источник",
   sourceRef: "Где подтверждено",
   verifiedAt: "Проверено",
-  validUntil: "Годен до",
-  noLimit: "Без срока",
   topicKey: "Ключ темы (латиницей, через точки: course.sat.group)",
   topicKeyHint: "Одна тема и одна аудитория — один действующий факт.",
   search: "Найти факт",
@@ -2226,29 +2206,15 @@ export const companyFactWords = {
   unchanged: "Без изменений.",
   retired: "Факт снят.",
   history: "Предыдущая версия",
-  expiredBanner: (count: number) => `Просрочено фактов: ${count}. Агенты их не видят, пока срок не продлён.`,
-  expiringBanner: (count: number) => `Скоро истекает срок у фактов: ${count}.`,
-  allFine: "Просроченных фактов нет.",
-  filterAll: "Все",
-  filterExpired: "Просрочены",
-  filterExpiring: "Скоро истекают",
   verifiedBy: (name: string | null) => (name ? `Проверил: ${name}` : "Перенесён из инструкции"),
-  validityLine: (validity: string, daysLeft: number | null): string => {
-    if (validity === "unlimited" || daysLeft === null) return "Без срока";
-    if (validity === "expired") return daysLeft === -1 ? "Просрочен вчера" : `Просрочен ${Math.abs(daysLeft)} дн. назад`;
-    if (daysLeft === 0) return "Последний день";
-    if (validity === "expiring") return `Осталось ${daysLeft} дн.`;
-    return "Действует";
-  },
   readOnly: "Правка фактов доступна тем, у кого есть право управлять ИИ-агентами. Вы можете читать.",
   denied: "Факты компании видят сотрудники с доступом к ИИ-агентам.",
   notReady: "Раздел готовится.",
   unavailable: "Не удалось прочитать факты. Попробуйте ещё раз.",
   truncated: "Показана часть фактов. Сузьте поиск, чтобы найти нужный.",
-  verifyCheckbox: "Проверено сегодня: текст и срок актуальны",
+  verifyCheckbox: "Проверено сегодня: текст актуален",
   verifyCheckboxCreate: "Подтверждаю: факт проверен сегодня",
   refresh: "Обновить",
-  filterGroup: "Фильтр по сроку",
   actions: "Действия",
   retiredBadge: "Снят",
   save: "Сохранить",
@@ -2258,7 +2224,6 @@ export const companyFactWords = {
   retireConfirm: "Да, снять факт",
   retiring: "Снимаем…",
   verifying: "Проверяем…",
-  validUntilHint: "Пусто: без срока. После этой даты агенты факт не видят.",
   langKy: "KY",
   langEn: "EN",
 } as const;
@@ -2346,13 +2311,6 @@ export const COMPANY_FACT_SOURCE_WORD: Readonly<Record<string, string>> = {
   timeline: "Календарь страны",
   contract: "Договор",
 };
-export const COMPANY_FACT_VALIDITY_WORD: Readonly<Record<string, string>> = {
-  unlimited: "Без срока",
-  ok: "Действует",
-  expiring: "Скоро истечёт",
-  expired: "Просрочен",
-};
-
 /** Слова ответа формы факта; ключи — `CompanyFactFormState["status"]`. */
 export const COMPANY_FACT_FORM_MESSAGE: Readonly<Record<string, string>> = {
   idle: "",
@@ -2360,9 +2318,8 @@ export const COMPANY_FACT_FORM_MESSAGE: Readonly<Record<string, string>> = {
   unchanged: "Без изменений.",
   retired: "Факт снят.",
   forbidden: "Править факты могут сотрудники с правом управлять ИИ-агентами.",
-  invalid: `Не удалось принять значения. Проверьте поля: тема латиницей через точки, текст не длиннее ${COMPANY_FACT_LIMITS.statementMaxChars} знаков, срок датой. Если нажимали «Проверено», обновите страницу и повторите.`,
+  invalid: `Не удалось принять значения. Проверьте поля: тема латиницей через точки, текст не длиннее ${COMPANY_FACT_LIMITS.statementMaxChars} знаков. Если нажимали «Проверено», обновите страницу и повторите.`,
   verification_required: "Изменили текст: отметьте «Проверено сегодня».",
-  invalid_dates: "Срок «Годен до» не может быть раньше даты проверки.",
   topic_exists: "Такой факт для этой темы и аудитории уже есть. Измените его в списке.",
   stale: "Факт уже изменили или сняли. Обновите страницу.",
   not_found: "Факт не найден. Обновите страницу.",

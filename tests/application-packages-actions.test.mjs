@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as codec from '../src/lib/portal/application-packages.ts';
 import * as documents from '../src/lib/portal/application-documents.ts';
-import { universityIntakeId } from '../src/lib/platform-university-catalog.ts';
+import { canonicalUuid } from '../src/lib/platform-university-catalog.ts';
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const target = { studentCaseId: id(3), applicationId: id(4) };
@@ -60,7 +60,7 @@ function harness({ actor = scope, studentStatus = 'authenticated', preview = fal
     if (name.endsWith('platform-guards')) return { requirePlatformStaffActor: actorPort };
     if (name.endsWith('platform-access.ts')) return { isStaffPreview: () => preview, staffHasPermission(_actor, permission) { permissionsChecked.push(permission); return permissions.includes(permission); } };
     if (name.endsWith('supabase/server')) return { createSupabaseServerClient: async () => ({ schema(schema) { assert.equal(schema, 'platform'); return this; }, async rpc(name, args) { calls.push([name, args]); return typeof response === 'function' ? response(name, args) : response; } }) };
-    if (name.endsWith('platform-university-catalog.ts')) return { universityIntakeId };
+    if (name.endsWith('platform-university-catalog.ts')) return { canonicalUuid };
     if (name.endsWith('application-documents.ts')) return documents;
     if (name.endsWith('application-packages.ts')) return codec;
     if (name.endsWith('application-packages-actions')) return actions;

@@ -114,7 +114,7 @@ function PackageDetailView({ detail, frozenReview, strings }: { detail: Applicat
         {strings.version} {detail.package.packageVersion}
       </Text>
       <Text variant="body">
-        {detail.program.programTitle} · {detail.program.intakeLabel}
+        {detail.program.programTitle}
       </Text>
       {detail.package.origin === "evo_starter" ? (
         <View style={{ gap: 4 }}>

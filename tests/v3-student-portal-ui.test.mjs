@@ -17,7 +17,6 @@ import {
   homeDaysUntil,
   homeTimeLabel,
   laterHomeDate,
-  preparationHomeDates,
 } from "../src/lib/portal/home-dates.ts";
 
 // PORT-6a: строки экранов сопровождения живут в неймспейсе admission;
@@ -278,10 +277,8 @@ test("the home screen continues real work, keeps the smoke root and omits invent
 
   assert.doesNotMatch(view, /готовност|processed|percent/iu);
 
-  // Избранное — даты ближайшего набора в «Ближайших датах» (только open/announced внутри helper'а); сами вузы —
-  // в «Моём списке» под колонками.
-  assert.match(view, /nearestUniversityIntake/u);
-  assert.match(view, /\/portal\/universities\/\$\{item\.id\}/u);
+  // Наборы ушли из каталога (04.12.2026): сроков избранных вузов в «Ближайших датах» нет; сами вузы — в «Моём списке».
+  assert.doesNotMatch(view, /nearestUniversityIntake/u);
   assert.match(page, /<FavoritesSection institutionIds=/u);
   assert.match(page, /<HomeFavorites/u);
 
@@ -334,9 +331,8 @@ test("the home lifts «Мой список» next to the case and keeps the expl
   // В одну колонку путь стоит раньше списка (08.11.2026: путь не уезжает за вузы).
   assert.match(css, /\.pt-home-slot\[data-slot="list"\] \{ order: 3; \}/u);
   assert.doesNotMatch(css, /data-slot="path"/u, "18.11.2026: path card removed; the whole path stands under the header");
-  // Под фото вуза — ближайший срок тем же текстом, что у каталога; без открытого набора строки нет.
-  assert.match(favorites, /const intake = nearest \? intakeText\(nearest, universityStrings, locale\) : null;/u);
-  assert.match(favorites, /\{intake \? <span className="pt-home-fav-intake">\{intake\}<\/span> : null\}/u);
+  // Под фото вуза — место; строки ближайшего набора нет (наборы ушли из каталога, 04.12.2026).
+  assert.doesNotMatch(favorites, /pt-home-fav-intake/u);
 
   // Дело: кнопка одна, следующие два дела строками. Образец документа пробовали и сняли (18.11.2026).
   assert.doesNotMatch(homeCase, /documentGuideView|DocumentSampleFigure|pt-home-case-sample/u);
@@ -404,30 +400,10 @@ test("the home lifts «Мой список» next to the case and keeps the expl
   assert.ok(PORTAL_DICTIONARIES.home.ky.caseHint.length > 0);
 });
 
-test("the home dates add own programmes and the first later date; news and the application read in words", () => {
+test("the home dates show the first later date; news and the application read in words", () => {
   // 18.11.2026: четыре дополнения «Главной» без новых данных и схемы.
   const ru = PORTAL_DICTIONARIES.home.ru;
   const today = "2026-09-20";
-  const intake = (patch = {}) => ({ id: "i1", label: "Сентябрь 2027", startDate: "2027-09-01", startMonth: "2027-09", applicationDeadline: "2026-10-05", deadlineTime: null, timezone: null, status: "open", note: "", sourceUrl: "https://example.edu", verifiedOn: "2026-09-01", ...patch });
-  const prep = (patch = {}, intakePatch = {}) => ({
-    applicationId: "a1", institutionId: "u1", programId: "p1", intakeId: "i1", deadlineStateAtSelection: "confirmed", applicationStatus: "preparation",
-    content: { name: "Wuhan University", programs: [{ id: "p1", title: "Computer Science", intakes: [intake(intakePatch)] }] },
-    ...patch,
-  });
-  // Срок своей программы: подача, без неё — старт; ссылка на программу; вуз для снятия общей строки избранного.
-  assert.deepEqual(preparationHomeDates([prep()], today, ru), [
-    { day: "2026-10-05", title: "Computer Science, Wuhan University: последний день подачи", href: "/portal/preparations/a1", institutionId: "u1" },
-  ]);
-  assert.equal(preparationHomeDates([prep({}, { applicationDeadline: null })], today, ru)[0].title, "Computer Science, Wuhan University: начало учёбы");
-  assert.equal(preparationHomeDates([prep({}, { applicationDeadline: "2026-09-01" })], today, ru)[0].day, "2027-09-01", "a passed deadline falls back to the start");
-  // Заявка подана, срок «уточнить с куратором», набор закрыт — строки нет.
-  for (const [patch, intakePatch] of [[{ applicationStatus: "submitted" }, {}], [{ deadlineStateAtSelection: "needs_confirmation" }, {}], [{}, { status: "closed" }], [{ intakeId: "other" }, {}]]) {
-    assert.deepEqual(preparationHomeDates([prep(patch, intakePatch)], today, ru), [], JSON.stringify([patch, intakePatch]));
-  }
-  const view = source("src/components/portal/home/HomeView.tsx");
-  assert.match(view, /if \(programInstitutions\.has\(item\.id\)\) return \[\];/u, "a favourite with an own programme does not repeat it");
-  assert.match(source("src/app/(portal)/portal/page.tsx"), /preparations=\{preparations\}/u);
-
   // «Дальше»: первая дата позже окна в 60 дней, только когда в окне пусто.
   const later = laterHomeDate([{ day: "2027-05-31", title: "UM", href: "/u" }, { day: "2027-03-01", title: "X", href: "/x" }, { day: "2026-10-01", title: "near", href: "/n" }], today);
   assert.equal(later?.day, "2027-03-01");
@@ -449,12 +425,13 @@ test("the home dates add own programmes and the first later date; news and the a
 
 
   // «Ваша анкета» до договора: отметки с датами из своей анкеты; чтение — только у approved, сбой — прежняя карточка.
+  const view = source("src/components/portal/home/HomeView.tsx");
   const page = source("src/app/(portal)/portal/page.tsx");
   assert.match(page, /tier === "approved" \? readOwnStudentApplication\(\)\.catch\(\(\): null => null\) : Promise\.resolve\(null\)/u);
   assert.match(view, /\{strings\.applicationSent\}/u);
   assert.match(view, /application\?\.status === "approved" && application\.decidedAt/u);
   for (const locale of ["ru", "ky"]) {
-    for (const key of ["dateProgramDeadline", "dateProgramStart", "datesLater", "timeToday", "timeYesterday", "timeDaysAgo.one", "timeDaysAgo.few", "timeDaysAgo.many", "applicationSent", "applicationApproved"]) {
+    for (const key of ["datesLater", "timeToday", "timeYesterday", "timeDaysAgo.one", "timeDaysAgo.few", "timeDaysAgo.many", "applicationSent", "applicationApproved"]) {
       assert.ok(PORTAL_DICTIONARIES.home[locale][key], `${locale} ${key}`);
     }
   }
@@ -1060,7 +1037,7 @@ test("markup keeps responsive hooks and semantic navigation for the later browse
     );
   }
   assert.match(shell, /data-testid="student-portal-shell"/u);
-  assert.match(shell, /aria-label="Разделы кабинета"/u);
+  assert.match(shell, /aria-label="Разделы портала"/u);
   assert.match(shell, /href="#portal-content"/u);
   assert.match(shell, /tabIndex=\{-1\}/u);
   assert.match(shell, /aria-current=\{active \? "page" : undefined\}/u);

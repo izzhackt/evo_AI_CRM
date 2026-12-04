@@ -17,9 +17,9 @@ import { selectStudentJourney } from "@web/lib/portal/student-journey";
 import { timelineVideoHrefs } from "@web/lib/portal/timeline-video-routes";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
 
-import { HOME_FAVORITES_LIMIT, collectHomeDates, homeCountdown, homeParams, homeSlots, homeToday, showCountryChoice, type HomeListTab, type HomeSlotId } from "@/domain/home-model";
+import { collectHomeDates, homeCountdown, homeParams, homeSlots, homeToday, showCountryChoice, type HomeListTab, type HomeSlotId } from "@/domain/home-model";
 import { usePortalApi } from "@/api/PortalApi";
-import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useOverview, usePreparations, useRefetchOnFocus, useTimelineVideos } from "@/api/queries";
+import { useCountryChoice, useCscaHome, useFavorites, useHomeApplication, useOverview, useRefetchOnFocus, useTimelineVideos } from "@/api/queries";
 import { JourneyBody, useJourney, type Journey } from "@/features/admission/JourneySection";
 import { ApplicationCard, CaseCard, CscaCard, DatesCard, EvoTaskCard } from "@/features/home/HomeCards";
 import { campusHeroPhoto } from "@/features/home/campus-photo";
@@ -132,10 +132,7 @@ export function HomeScreen() {
   useRefetchOnFocus();
   const overview = useOverview();
   const favorites = useFavorites();
-  // Те же чтения, что у «Моего списка» (один запрос на ключ): сроки своих программ идут в «Ближайшие даты».
-  const preparations = usePreparations();
   const application = useHomeApplication();
-  const homeItems = favorites.data?.items.slice(0, HOME_FAVORITES_LIMIT) ?? null;
   const choice = useCountryChoice();
   const choiceData = choice.data ?? null;
   const cscaVisible = cscaAvailableFor(choiceData);
@@ -257,11 +254,8 @@ export function HomeScreen() {
 
   const dated = collectHomeDates({
     overview: overview.data ?? null,
-    favorites: homeItems,
-    preparations: preparations.data ?? null,
     csca: cscaHomeDates({ choice: choiceData, home: csca.data ?? null, homeStrings: home }),
     admission,
-    home,
     now,
   });
   const countdown = homeCountdown({ overview: overview.data ?? null, dated, now, admission });

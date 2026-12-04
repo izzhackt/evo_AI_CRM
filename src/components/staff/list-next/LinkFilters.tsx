@@ -26,8 +26,11 @@ let removedChip: HTMLElement | null = null;
 /** Выбранный вариант фильтра, если он не первый (первый — «Все …», «Любой срок», «Открытые», «По сроку шага»: значение по умолчанию). */
 function chosenOf(menu: LinkFilterMenu): Readonly<{ option: LinkFilterOption; clearHref: string }> | null {
   const [first] = menu.options;
-  const option = menu.options.find((entry) => entry.selected);
-  return first && option && option.key !== first.key ? { option, clearHref: first.href } : null;
+  // Меню с несколькими выбранными (теги доски поступления, 04.12.2026) — один чип со всеми именами через запятую.
+  const chosen = menu.options.filter((entry) => entry.selected && entry.key !== first?.key);
+  if (!first || chosen.length === 0) return null;
+  const option = chosen.length === 1 ? chosen[0] : { ...chosen[0], label: chosen.map((entry) => entry.label).join(", ") };
+  return { option, clearHref: first.href };
 }
 
 /**
@@ -35,8 +38,10 @@ function chosenOf(menu: LinkFilterMenu): Readonly<{ option: LinkFilterOption; cl
  * раздел (`name` у `details`): открыл «Этап» — «Направление» свернулся, панель не разрастается. Внутри — ровный список.
  */
 function FilterSection({ menu }: Readonly<{ menu: LinkFilterMenu }>) {
-  const current = menu.options.find((option) => option.selected)?.label ?? menu.valueLabel ?? "";
-  const changed = chosenOf(menu) !== null;
+  const chosen = chosenOf(menu);
+  // Несколько выбранных (теги) — все имена, как у чипа; иначе — выбранный пункт.
+  const current = chosen?.option.label ?? menu.options.find((option) => option.selected)?.label ?? menu.valueLabel ?? "";
+  const changed = chosen !== null;
   return (
     <details name="list-filters" className="group border-b border-border last:border-b-0" data-testid={`list-filter-${menu.key}`}>
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-nav py-2 [&::-webkit-details-marker]:hidden">

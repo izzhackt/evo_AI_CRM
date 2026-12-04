@@ -247,7 +247,7 @@ test("the app-store strings exist in both portal languages, say nothing about An
     assert.match(dictionary.heading, /iPhone/u);
   }
   assert.equal(ru.heading, "Приложение EVO для iPhone");
-  assert.equal(ru.hint, "Входите с логином и паролем кабинета.");
+  assert.equal(ru.hint, "Входите с логином и паролем портала.");
 });
 
 test("the Apple credit line names every Apple mark in the text and is pinned whole, with no-break spaces", () => {

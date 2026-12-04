@@ -17,7 +17,7 @@ import {
   type ApplicationDocumentSubmitResult,
   type ApplicationDocumentVersionCursor,
 } from "@web/lib/portal/application-documents";
-import { universityIntakeId } from "@web/lib/platform-university-catalog";
+import { canonicalUuid } from "@web/lib/platform-university-catalog";
 
 import { callRpc, failureForParser } from "@/api/preparations-rpc";
 import { PortalDecodeError } from "@/domain/portal-source";
@@ -63,7 +63,7 @@ export async function readReusableVersions(
   cursor: ApplicationDocumentVersionCursor | null = null,
 ): Promise<ApplicationDocumentReusableVersionsPage> {
   const target = parseApplicationDocumentTarget({ studentCaseId: input.studentCaseId, applicationId: input.applicationId });
-  if (!target || !universityIntakeId(input.requirementItemId) || (cursor !== null && !parseApplicationDocumentVersionCursor(cursor))) throw new PortalDecodeError();
+  if (!target || !canonicalUuid(input.requirementItemId) || (cursor !== null && !parseApplicationDocumentVersionCursor(cursor))) throw new PortalDecodeError();
   const data = await rpcRead(transport, "application_document_reusable_versions_v1", {
     p_student_case_id: target.studentCaseId,
     p_application_id: target.applicationId,
@@ -84,7 +84,7 @@ export async function readDocumentHistory(
 ): Promise<ApplicationDocumentHistoryPage> {
   const target = parseApplicationDocumentTarget({ studentCaseId: input.studentCaseId, applicationId: input.applicationId });
   const item = input.requirementItemId;
-  if (!target || (item !== null && !universityIntakeId(item)) || (cursor !== null && !parseApplicationDocumentCursor(cursor))) throw new PortalDecodeError();
+  if (!target || (item !== null && !canonicalUuid(item)) || (cursor !== null && !parseApplicationDocumentCursor(cursor))) throw new PortalDecodeError();
   const data = await rpcRead(transport, "application_document_history_v1", {
     p_student_case_id: target.studentCaseId,
     p_application_id: target.applicationId,

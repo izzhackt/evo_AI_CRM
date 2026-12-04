@@ -6,7 +6,7 @@ import { resolveStudentPortalActor } from "../student-portal-auth.ts";
 import { requirePlatformStaffActor } from "../platform-guards";
 import { isStaffPreview, staffHasPermission } from "../platform-access.ts";
 import { createSupabaseServerClient } from "../supabase/server";
-import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
+import { canonicalUuid as uuid } from "../platform-university-catalog.ts";
 import {
   applicationDocumentFailure, parseApplicationDocuments, parseApplicationDocumentTarget, parseApplicationDocumentSubmitIntent, parseApplicationDocumentSubmitReceipt,
   parseApplicationDocumentReviewIntent, parseApplicationDocumentReviewReceipt, parseApplicationDocumentHistoryPage, parseApplicationDocumentReusableVersionsPage,

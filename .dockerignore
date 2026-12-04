@@ -25,6 +25,8 @@ drizzle
 tests
 docs/archive
 docs/evidence
+# Parked UI drafts. Not part of the Next.js app or the production image.
+docs/drafts
 
 docs/PUBLIC_PROMISE_LIVE_AUDIT.md
 scripts/__pycache__

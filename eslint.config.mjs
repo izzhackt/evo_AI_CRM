@@ -20,6 +20,8 @@ const eslintConfig = defineConfig([
     "mobile/**",
     // Immutable Claude Design export kept as documentation, not runtime code.
     "docs/design/evo-platform/prototype/**",
+    // Parked UI drafts. Not imported by the Next.js app.
+    "docs/drafts/**",
   ]),
 ]);
 

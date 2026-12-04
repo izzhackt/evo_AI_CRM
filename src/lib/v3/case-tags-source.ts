@@ -34,15 +34,16 @@ export async function readCaseTagOptions(actor: ActivePlatformActor): Promise<re
   }
 }
 
-/** Теги, открытые задачи и кабинет для дел доски (до 400 за раз). */
-export async function readAdmissionsBoardFacts(actor: ActivePlatformActor, studentCaseIds: readonly string[]): Promise<ReadonlyMap<string, AdmissionsBoardFacts>> {
+/** Теги, открытые задачи и кабинет для дел доски (до 400 за раз); null — не прочиталось (отказ, сбой или база до 397). */
+export async function readAdmissionsBoardFacts(actor: ActivePlatformActor, studentCaseIds: readonly string[]): Promise<ReadonlyMap<string, AdmissionsBoardFacts> | null> {
   const ids = [...new Set(studentCaseIds)].slice(0, ADMISSIONS_BOARD_FACTS_MAX);
-  if (ids.length === 0 || !staffHasPermission(actor, "case.read.full")) return new Map();
+  if (ids.length === 0) return new Map();
+  if (!staffHasPermission(actor, "case.read.full")) return null;
   try {
     const { data, error } = await rpc(CASE_TAG_RPC.boardFacts, { p_organization_id: actor.organizationId, p_student_case_ids: ids });
-    return error ? new Map() : parseAdmissionsBoardFacts(data);
+    return error ? null : parseAdmissionsBoardFacts(data);
   } catch {
-    return new Map();
+    return null;
   }
 }
 
@@ -51,7 +52,7 @@ export async function readCaseTagsForCase(actor: ActivePlatformActor, studentCas
   tags: readonly CaseTag[]; options: readonly CaseTagOption[];
 }> | null> {
   const [facts, options] = await Promise.all([readAdmissionsBoardFacts(actor, [studentCaseId]), readCaseTagOptions(actor)]);
-  const row = facts.get(studentCaseId.toLowerCase());
+  const row = facts?.get(studentCaseId.toLowerCase());
   return row ? { tags: row.tags, options } : null;
 }
 

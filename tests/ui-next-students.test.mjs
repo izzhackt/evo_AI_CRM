@@ -282,7 +282,7 @@ const boardPage = (params, who = ADMIN, directions = [], data = {}) => {
     } },
     "src/lib/v3/case-tags-source.ts": {
       readCaseTagOptions: async () => data.tagOptions ?? [],
-      readAdmissionsBoardFacts: async () => { seen.facts += 1; return data.facts ?? new Map(); },
+      readAdmissionsBoardFacts: async () => { seen.facts += 1; return data.facts === undefined ? new Map() : data.facts; },
     },
     "src/lib/v3/staff-own-directions-source.ts": { readStaffOwnDirections: async () => { seen.directions += 1; return directions; } },
     "src/lib/server/student-portal-curator-options.ts": { listStudentPortalActiveCurators: async () => { seen.curators += 1; return []; } },
@@ -668,16 +668,16 @@ test("«Воронка поступления»: фильтры тегов, на
     needsReply: false, intakeLabel: null, ...over });
   const rows = [row(1, { intakeLabel: "Осень 2027" }), row(2, { overdue: true }), row(3)];
   const facts = new Map([
-    [id(1), { studentCaseId: id(1), tags: [{ id: TAG_A, name: "ALEX" }], openTasks: 0, cabinet: "signed_in" }],
-    [id(2), { studentCaseId: id(2), tags: [{ id: TAG_B, name: "CHIVISION" }], openTasks: 1, cabinet: "never" }],
+    [id(1), { studentCaseId: id(1), tags: [{ id: TAG_A, name: "Agent A" }], openTasks: 0, cabinet: "signed_in" }],
+    [id(2), { studentCaseId: id(2), tags: [{ id: TAG_B, name: "Agent B" }], openTasks: 1, cabinet: "never" }],
     [id(3), { studentCaseId: id(3), tags: [], openTasks: 0, cabinet: "none" }],
   ]);
-  const data = { rows, facts, tagOptions: [{ id: TAG_A, name: "ALEX", cases: 1 }, { id: TAG_B, name: "CHIVISION", cases: 1 }] };
+  const data = { rows, facts, tagOptions: [{ id: TAG_A, name: "Agent A", cases: 1 }, { id: TAG_B, name: "Agent B", cases: 1 }] };
   const menu = (board, key) => boardFilterPanel(board).props.menus.find((entry) => entry.key === key);
 
   const all = await boardPage({ country: "CN" }, ADMIN, [], data).element();
   assert.deepEqual(all.props.rows.map((card) => card.studentCaseId), [id(1), id(2), id(3)]);
-  assert.deepEqual(all.props.rows[0].tags, [{ id: TAG_A, name: "ALEX" }], "теги — на карточке");
+  assert.deepEqual(all.props.rows[0].tags, [{ id: TAG_A, name: "Agent A" }], "теги — на карточке");
   assert.deepEqual(["tag", "intake", "tasks", "cabinet"].map((key) => Boolean(menu(all, key))), [true, true, true, true]);
   assert.equal(menu(all, "tag").options.find((option) => option.key === TAG_B).href, `/admissions-pipeline?country=CN&tag=${TAG_B}`);
   assert.equal(boardFilterPanel(all).props.resetHref, "/admissions-pipeline", "выбранная страна — фильтр: «Сбросить» есть");
@@ -693,4 +693,9 @@ test("«Воронка поступления»: фильтры тегов, на
   const overdue = await boardPage({ country: "CN", tasks: "overdue", intake: "Осень 2027" }, ADMIN, [], data).element();
   assert.deepEqual(overdue.props.rows, [], "фильтры складываются");
   await assert.rejects(boardPage({ tasks: "later" }, ADMIN, [], data).element(), /NEXT_NOT_FOUND/u, "чужое значение — 404");
+  // Сведения доски не прочитались: фильтр по тегу не применяется, и об этом сказано строкой, а не «ничего не найдено».
+  const failed = await boardPage({ country: "CN", tag: TAG_A }, ADMIN, [], { ...data, facts: null }).element();
+  assert.equal(failed.props.rows.length, rows.length);
+  assert.ok(boardToolbarPart(failed, (node) => node.props?.["data-testid"] === "v3-admissions-facts-missing"), "строка о несчитанных сведениях");
+  assert.equal(boardToolbarPart(all, (node) => node.props?.["data-testid"] === "v3-admissions-facts-missing"), null);
 });

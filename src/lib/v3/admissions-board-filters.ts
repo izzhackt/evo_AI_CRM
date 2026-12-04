@@ -66,8 +66,17 @@ export function boardFilterParams(filters: AdmissionsBoardFilterState): readonly
 
 export type AdmissionsBoardCard = AdmissionsPipelineRow & Readonly<{ tags?: readonly CaseTag[] }>;
 
-/** Отбор дел доски и теги на карточках. Нет сведений по делу — фильтры по тегам, задачам и кабинету его не пропускают. */
-export function filterAdmissionsBoard(rows: readonly AdmissionsPipelineRow[], facts: ReadonlyMap<string, AdmissionsBoardFacts>, filters: AdmissionsBoardFilterState): readonly AdmissionsBoardCard[] {
+/** Фильтры, которым нужны сведения доски (теги, «без задач», кабинет). */
+export const boardFactsFiltersActive = (filters: AdmissionsBoardFilterState): boolean =>
+  filters.tags.length > 0 || filters.tasks === "none" || filters.cabinet !== null;
+
+/**
+ * Отбор дел доски и теги на карточках. Нет сведений по делу — фильтры по тегам, задачам и кабинету его не пропускают.
+ * Сведения не прочитались совсем (`null`) — эти фильтры не применяются (страница говорит об этом), чтобы сбой чтения
+ * не выглядел как «ничего не найдено».
+ */
+export function filterAdmissionsBoard(rows: readonly AdmissionsPipelineRow[], facts: ReadonlyMap<string, AdmissionsBoardFacts> | null, filters: AdmissionsBoardFilterState): readonly AdmissionsBoardCard[] {
+  if (facts === null) return filterAdmissionsBoard(rows, new Map(), { ...filters, tags: [], tasks: filters.tasks === "none" ? null : filters.tasks, cabinet: null });
   const wanted = new Set(filters.tags);
   return rows.flatMap((row) => {
     const fact = facts.get(row.studentCaseId.toLowerCase());
@@ -90,13 +99,16 @@ export function admissionsBoardFilterChoices(input: Readonly<{
   filters: AdmissionsBoardFilterState;
   tagOptions: readonly CaseTagOption[];
   rows: readonly AdmissionsPipelineRow[];
-  facts: ReadonlyMap<string, AdmissionsBoardFacts>;
+  facts: ReadonlyMap<string, AdmissionsBoardFacts> | null;
 }>): Readonly<{ tags: readonly BoardFilterChoice[]; intake: readonly BoardFilterChoice[]; tasks: readonly BoardFilterChoice[]; cabinet: readonly BoardFilterChoice[] }> {
   const { filters } = input;
   const toggle = (id: string) => (filters.tags.includes(id) ? filters.tags.filter((tag) => tag !== id) : [...filters.tags, id]);
+  // Выбранный в адресе тег, которого нет в списке (список не прочитался или ссылка старая), не пропадает из меню.
+  const unknown = filters.tags.filter((id) => !input.tagOptions.some((tag) => tag.id === id));
   const tagOptions = input.tagOptions.length > 0 || filters.tags.length > 0 ? [
     { key: "all", label: "Все теги", filters: { ...filters, tags: [] }, selected: filters.tags.length === 0 },
     ...input.tagOptions.map((tag) => ({ key: tag.id, label: tag.name, filters: { ...filters, tags: toggle(tag.id) }, selected: filters.tags.includes(tag.id) })),
+    ...unknown.map((id) => ({ key: id, label: "Выбранный тег", filters: { ...filters, tags: toggle(id) }, selected: true })),
   ] : [];
   const intakes = [...new Set(input.rows.map((row) => row.intakeLabel).filter((label): label is string => label !== null))].sort((a, b) => a.localeCompare(b, "ru"));
   if (filters.intake !== null && !intakes.includes(filters.intake)) intakes.push(filters.intake);
@@ -109,7 +121,7 @@ export function admissionsBoardFilterChoices(input: Readonly<{
     { key: "none", label: "Без задач", filters: { ...filters, tasks: "none" as const }, selected: filters.tasks === "none" },
     { key: "overdue", label: "Просрочено", filters: { ...filters, tasks: "overdue" as const }, selected: filters.tasks === "overdue" },
   ];
-  const seesCabinets = [...input.facts.values()].some((fact) => fact.cabinet !== null) || filters.cabinet !== null;
+  const seesCabinets = [...(input.facts?.values() ?? [])].some((fact) => fact.cabinet !== null) || filters.cabinet !== null;
   const cabinetWords: Readonly<Record<AdmissionsBoardCabinet, string>> = { signed_in: "Входил", never: "Не входил", none: "Кабинета нет" };
   const cabinet = seesCabinets ? [
     { key: "all", label: "Все", filters: { ...filters, cabinet: null }, selected: filters.cabinet === null },

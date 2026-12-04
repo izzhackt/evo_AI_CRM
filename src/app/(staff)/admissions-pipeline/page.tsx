@@ -28,6 +28,7 @@ import {
   NO_BOARD_FILTERS,
   admissionsBoardFilterChoices,
   boardFilterParams,
+  boardFactsFiltersActive,
   boardFiltersActive,
   filterAdmissionsBoard,
   parseAdmissionsBoardFilterState,
@@ -122,6 +123,8 @@ export default async function AdmissionsPipelinePart({
   const board = boardResult.status === "fulfilled" ? boardResult.value : null;
   // Теги, открытые задачи и кабинет дел доски (397) одним чтением: теги — на карточках, остальное — для фильтров.
   const facts = board ? await readAdmissionsBoardFacts(actor, board.rows.map((row) => row.studentCaseId)) : new Map();
+  // Сведения не прочитались, а фильтр по ним выбран: фильтр не применяется, и это сказано, а не выдано за «ничего не найдено».
+  const factsMissing = facts === null && boardFactsFiltersActive(query.filters);
   const rows = board ? filterAdmissionsBoard(board.rows, facts, query.filters) : [];
   const choices = admissionsBoardFilterChoices({
     filters: query.filters, rows: board?.rows ?? [], facts,
@@ -222,7 +225,16 @@ export default async function AdmissionsPipelinePart({
         count: tabCount(tabKey),
         href: boardHref({ ...query, tab: tabKey }),
       }))}
-      toolbar={<div className="flex flex-wrap items-center gap-2 @2xl:gap-3">{search}{filters}{reset}</div>}
+      toolbar={(
+        <div className="flex flex-wrap items-center gap-2 @2xl:gap-3">
+          {search}{filters}{reset}
+          {factsMissing ? (
+            <p role="status" className="basis-full t-meta text-fg-2" data-testid="v3-admissions-facts-missing">
+              Не удалось прочитать теги, задачи и кабинеты — фильтры по ним сейчас не применены.
+            </p>
+          ) : null}
+        </div>
+      )}
       rows={rows}
       truncated={board?.truncated ?? false}
       boardUnavailable={boardResult.status === "rejected"}

@@ -6,6 +6,8 @@
  * Импорты внутри src/lib — относительные с `.ts`: тесты идут через `node --experimental-strip-types`.
  */
 
+import { bishkekDay } from "../platform-organization-time.ts";
+
 export const COMPANY_FACT_RPC = {
   list: "ai_company_facts_list_v1",
   save: "ai_company_facts_save_v1",
@@ -162,9 +164,9 @@ export type CompanyFactFormState = Readonly<{
 
 export const COMPANY_FACT_FORM_GOOD: ReadonlySet<CompanyFactFormState["status"]> = new Set(["saved", "unchanged", "retired"]);
 
-/** Сегодняшняя дата по Бишкеку (UTC+6, без летнего времени) в виде `YYYY-MM-DD`: форма подсказывает «проверено сегодня». */
+/** Сегодняшняя дата по Бишкеку в виде `YYYY-MM-DD` (общий `bishkekDay`): форма подсказывает «проверено сегодня». */
 export function bishkekToday(now: Date): string {
-  return new Date(now.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return bishkekDay(now);
 }
 
 /** `2026-10-23` -> `23.10.2026` (дата без времени и пояса: сдвигов нет). */

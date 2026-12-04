@@ -1,5 +1,3 @@
-import { NextResponse } from "next/server";
-
 import type { FixedRole } from "./fixed-role-policy";
 import {
   resolvePlatformActor,
@@ -31,29 +29,4 @@ export async function currentUser(): Promise<SessionUser | null> {
   return result.status === "authenticated"
     ? actorToSessionUser(result.actor)
     : null;
-}
-
-export type AdminApiAuthorization =
-  | { user: SessionUser; response?: never }
-  | { user?: never; response: NextResponse };
-
-export async function requireAdminApi(): Promise<AdminApiAuthorization> {
-  const user = await currentUser();
-  if (!user) {
-    return {
-      response: NextResponse.json(
-        { error: "authentication_required" },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
-      ),
-    };
-  }
-  if (user.systemRole !== "admin" || user.presentationRole !== null) {
-    return {
-      response: NextResponse.json(
-        { error: "forbidden" },
-        { status: 403, headers: { "Cache-Control": "no-store" } },
-      ),
-    };
-  }
-  return { user };
 }

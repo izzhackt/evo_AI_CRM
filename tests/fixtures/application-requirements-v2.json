@@ -4542,8 +4542,9 @@
       "value": "{}"
     },
     {
-      "name": "unexpected_outer_key",
-      "valid": false,
+      "name": "extra_outer_key_ignored",
+      "valid": true,
+      "ignoredKey": ["actorId"],
       "value": {
         "protocolVersion": 2,
         "studentCaseId": "b3e10000-0000-4000-8000-000000000001",
@@ -7504,8 +7505,9 @@
       }
     },
     {
-      "name": "unexpected_item_key",
-      "valid": false,
+      "name": "extra_item_key_ignored",
+      "valid": true,
+      "ignoredKey": ["items", 0, "storageKey"],
       "value": {
         "protocolVersion": 2,
         "studentCaseId": "b3e10000-0000-4000-8000-000000000001",
@@ -10179,8 +10181,9 @@
       }
     },
     {
-      "name": "unexpected_deadline_key",
-      "valid": false,
+      "name": "extra_deadline_key_ignored",
+      "valid": true,
+      "ignoredKey": ["items", 0, "deadline", "privateSource"],
       "value": {
         "protocolVersion": 2,
         "studentCaseId": "b3e10000-0000-4000-8000-000000000001",

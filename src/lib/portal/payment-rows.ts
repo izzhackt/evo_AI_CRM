@@ -5,6 +5,7 @@
 // а не у уже полностью зачтённой оплаты без файла: второй чек на тот же платёж куратор не смог бы принять.
 // У принятой оплаты без файла студент прикладывает файл как доказательство (миграция 360, `proofEventId`):
 // новой оплаты нет, итоги и статус не меняются, куратор ничего не проверяет.
+import { bishkekDay } from "../platform-organization-time.ts";
 import type { PaymentCenter, PaymentDue, PaymentEntry, PaymentEntryFileKind } from "./payment-center.ts";
 
 const RECEIVED_IN_CURRENCY = /^Получено в [A-Z]{3}$/;
@@ -86,16 +87,11 @@ export type PaymentSchedule = Readonly<{
   added: readonly PaymentLine[];
 }>;
 
-function bishkekDay(value: string | null): string | null {
+function dueDay(value: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return null;
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Bishkek",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+  return bishkekDay(date);
 }
 
 function lineFromEntry(due: PaymentDue, entry: PaymentEntry, replace: boolean, canUpload: boolean): PaymentLine {
@@ -126,7 +122,7 @@ function missingLine(due: PaymentDue, canUpload: boolean, amountMinor: number): 
   return {
     key: `missing:${due.obligationId}`,
     obligationId: due.obligationId,
-    onDate: bishkekDay(due.dueAt),
+    onDate: dueDay(due.dueAt),
     amountMinor,
     currency: due.currency,
     negative: false,

@@ -16,6 +16,5 @@ application except through the build chain in `package.json` and `Dockerfile`.
 
 Container paths are unchanged: the image still carries `/app/*-maintenance.mjs`,
 `/app/wazzup-ops.mjs`, `/app/scripts/waha-history-import.mjs` and
-`/app/scripts/waha-runtime-binding.mjs`. `transcribe_mlx_chunks.py` stays at the
-top level because `src/app/api/transcription/jobs/route.ts` and the image use that path.
+`/app/scripts/waha-runtime-binding.mjs`.
 `knowledge_ingestion/` keeps its underscore because Python imports it as a module.

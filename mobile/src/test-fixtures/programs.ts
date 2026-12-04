@@ -50,7 +50,7 @@ export function program(spec: Spec): UniversityProgram {
 }
 
 /**
- * Карточка вуза с набором программ в форме `student_university_detail_v1` (страна Малайзия, без стоимости и фото). `preparations`:
+ * Карточка вуза с набором программ в форме `student_university_detail_v1` (поле `preparations` у неё хранит только прежние строки с набором, приложение его не читает) (страна Малайзия, без стоимости и фото). `preparations`:
  * `null` - список не читается, массив - уже добавленные программы этого вуза.
  */
 export function detailBody(programs: readonly UniversityProgram[], extra: { preparations?: unknown; id?: string; version?: number } = {}) {
@@ -101,29 +101,26 @@ export function twelvePrograms(): readonly UniversityProgram[] {
   ];
 }
 
-/** Строка `student_catalog_preparations_v1`: уже добавленная программа (заявка номер n) вуза из `detailBody`. */
-export function preparationItem(spec: { n: number; programs: readonly UniversityProgram[]; programId: string; status?: string; intakeIndex?: number; id?: string }) {
+/** Строка `student_catalog_preparations_v2`: уже добавленная программа (заявка номер n) вуза из `detailBody`. */
+export function preparationItem(spec: { n: number; programs: readonly UniversityProgram[]; programId: string; status?: string; id?: string }) {
   const program = spec.programs.find((entry) => entry.id === spec.programId)!;
-  const intake = program.intakes[spec.intakeIndex ?? 0]!;
   return {
     applicationId: uuidN(spec.n, "bbbbbbbb"),
     studentCaseId: STUDENT_CASE_ID,
     institutionId: spec.id ?? uuidN(1),
     programId: program.id,
-    intakeId: intake.id,
     publicationId: uuidN(spec.n, "cccccccc"),
     publicationVersion: 3,
     catalogLevel: program.level,
     applicationDegree: program.level,
     selectedAt: "2026-11-09T08:00:00+00:00",
-    deadlineStateAtSelection: "confirmed",
     applicationStatus: spec.status ?? "preparation",
     applicationVersion: "1",
     content: detailBody(spec.programs, { id: spec.id }).university.content,
   };
 }
 
-/** Ответ `student_select_catalog_intake_v1`: квитанция о выборе (то, что вернул бы сервер на этот запрос). */
+/** Ответ `student_select_catalog_program_v1`: квитанция о выборе (то, что вернул бы сервер на этот запрос). */
 export function selectReceipt(item: ReturnType<typeof preparationItem>, args: Record<string, unknown> | undefined) {
   const { applicationStatus, applicationVersion, content, ...binding } = item;
   void applicationStatus;

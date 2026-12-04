@@ -17,7 +17,7 @@ const navigate = router.navigate as jest.Mock;
 const params = useLocalSearchParams as jest.Mock;
 
 function handlers(country = "MY", extra: Record<string, unknown> = {}) {
-  return homeHandlers(country, { student_catalog_preparations_v1: [preparationRow(1)], ...extra });
+  return homeHandlers(country, { student_catalog_preparations_v2: [preparationRow(1)], ...extra });
 }
 
 beforeEach(async () => {
@@ -299,8 +299,7 @@ describe("Главная: «Мой список»", () => {
     await fireEvent.press(screen.getByTestId("tab-programs"));
     const row = await screen.findByTestId(`program-${uuidN(1, "bbbbbbbb")}`);
     expect(within(row).getByText("Информатика")).toBeTruthy();
-    expect(within(row).getByText("Осень 2027")).toBeTruthy();
-    expect(within(row).getByText("Сроки этого набора нужно подтвердить с куратором.")).toBeTruthy();
+    expect(within(row).queryByText("Осень 2027")).toBeNull(); // набора каталога у программы нет
     expect(within(row).getByText("Университет 1")).toBeTruthy();
     // вкладки - чипы: выбранная тёмная (цвет текста темы), вторая на поверхности с рамкой
     expect(screen.getByText("Программы 1")).toBeTruthy();
@@ -321,7 +320,7 @@ describe("Главная: «Мой список»", () => {
   });
 
   it("выбор программ закрыт для дела: ссылка в шапке - «Каталог университетов», и она есть всегда, даже когда список пуст", async () => {
-    const { transport } = fakeTransport(handlers("MY", { student_catalog_preparations_v1: [] }));
+    const { transport } = fakeTransport(handlers("MY", { student_catalog_preparations_v2: [] }));
     await renderPortal(<HomeScreen />, testApi(transport, { canSelectPrograms: false }));
     await fireEvent.press(screen.getByTestId("tab-programs"));
     expect(await screen.findByTestId("programs-empty")).toHaveTextContent(/^Пока здесь пусто\./);
@@ -393,7 +392,7 @@ describe("Главная: «Мой список»", () => {
   });
 
   it("пустые состояния: нет вузов, нет программ", async () => {
-    const { transport } = fakeTransport(handlers("MY", { student_university_favorites_v1: [], student_catalog_preparations_v1: [] }));
+    const { transport } = fakeTransport(handlers("MY", { student_university_favorites_v1: [], student_catalog_preparations_v2: [] }));
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByText("Пока ничего не сохранено")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("tab-programs"));
@@ -401,7 +400,7 @@ describe("Главная: «Мой список»", () => {
   });
 
   it("выбор программ закрыт для дела: подсказка про каталог", async () => {
-    const { transport } = fakeTransport(handlers("MY", { student_catalog_preparations_v1: [] }));
+    const { transport } = fakeTransport(handlers("MY", { student_catalog_preparations_v2: [] }));
     await renderPortal(<HomeScreen />, testApi(transport, { canSelectPrograms: false }));
     await fireEvent.press(screen.getByTestId("tab-programs"));
     expect(await screen.findByText(/Пока здесь пусто\. Программы появятся/)).toBeTruthy();
@@ -409,7 +408,7 @@ describe("Главная: «Мой список»", () => {
 
   it("сбой чтения программ: плашка и повтор, без текста сервера", async () => {
     let attempt = 0;
-    const { transport } = fakeTransport(handlers("MY", { student_catalog_preparations_v1: () => (++attempt === 1 ? failure("XX000", 500) : [preparationRow(1)]) }));
+    const { transport } = fakeTransport(handlers("MY", { student_catalog_preparations_v2: () => (++attempt === 1 ? failure("XX000", 500) : [preparationRow(1)]) }));
     await renderPortal(<HomeScreen />, testApi(transport));
     await fireEvent.press(screen.getByTestId("tab-programs"));
     const alert = await screen.findByTestId("programs-error");
@@ -419,7 +418,7 @@ describe("Главная: «Мой список»", () => {
   });
 
   it("чужая форма строки подготовки не показывается", async () => {
-    const { transport } = fakeTransport(handlers("MY", { student_catalog_preparations_v1: [{ ...preparationRow(1), studentCaseId: uuidN(9) }] }));
+    const { transport } = fakeTransport(handlers("MY", { student_catalog_preparations_v2: [{ ...preparationRow(1), studentCaseId: uuidN(9) }] }));
     await renderPortal(<HomeScreen />, testApi(transport));
     await fireEvent.press(screen.getByTestId("tab-programs"));
     expect(await screen.findByTestId("programs-error")).toBeTruthy();

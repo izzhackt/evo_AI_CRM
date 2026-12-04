@@ -109,7 +109,7 @@ const P7A_WRAPPER_MIGRATIONS = [
   ["358_platform_student_payment_receipts.sql", "student_receipts"],
   // «Чек студента к уже принятой оплате»: одно действие finance.receipt.attach, объект payment_receipt_file (нового типа нет).
   ["360_platform_student_payment_proof.sql", "student_payment_proof"],
-  // «Мозг компании» (факты со сроком годности для ИИ-агентов): одно действие ai.fact.change и тип объекта ai_company_fact.
+  // «Мозг компании» (проверенные факты для ИИ-агентов): одно действие ai.fact.change и тип объекта ai_company_fact.
   ["381_platform_company_facts.sql", "company_facts"],
   // «Тестовый лид»: одно действие lead.testflag.change, объект lead (нового типа нет).
   ["385_platform_leads_is_test.sql", "leads_is_test"],

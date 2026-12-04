@@ -61,7 +61,7 @@ test("the public Student анкета answers and the access-only decision form 
   assert.match(output.decision, /name="expected_revision" value="3"/);
   assert.match(output.decision, /name="request_id" value="33333333-3333-4333-8333-333333333333"/);
   assert.match(output.decision, /name="reason" value=""/);
-  assert.match(output.decision, /Одобрить и открыть кабинет/);
+  assert.match(output.decision, /Одобрить и открыть портал/);
   // The direction/curator pickers are gone entirely (plan §4: access alone,
   // never an Admissions assignment) — no leftover select, option or label.
   // (The approved-status "Открыть дело" link now lives on the caller —

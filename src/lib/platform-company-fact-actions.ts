@@ -20,9 +20,8 @@ import { retireCompanyFact, saveCompanyFact } from "./v3/company-facts-source";
  * Id запроса форма повторяет при неизвестном итоге, и база отвечает прежней квитанцией, а не второй записью.
  */
 
-const SAVE_FIELDS = ["request_id", "fact_id", "topic", "audience", "statement_ru", "statement_ky", "statement_en", "source", "source_ref", "valid_until", "mark_verified"] as const;
+const SAVE_FIELDS = ["request_id", "fact_id", "topic", "audience", "statement_ru", "statement_ky", "statement_en", "source", "source_ref", "mark_verified"] as const;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
-const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 const fail = (status: CompanyFactFormState["status"], requestId: string | null, previous: CompanyFactFormState): CompanyFactFormState =>
   ({ status, requestId: requestId ?? previous.requestId });
@@ -44,15 +43,13 @@ export async function saveCompanyFactAction(previous: CompanyFactFormState, form
   const en = clean(fields.get("statement_en")!);
   const source = fields.get("source")!;
   const sourceRef = clean(fields.get("source_ref")!);
-  const until = fields.get("valid_until")!;
   const verified = fields.get("mark_verified")! === "1";
   if ((rawFact !== "" && !factId) || ru === "" || !okText(ru, COMPANY_FACT_LIMITS.statementMaxChars) || !okText(ky, COMPANY_FACT_LIMITS.statementMaxChars)
-    || !okText(en, COMPANY_FACT_LIMITS.statementMaxChars) || !isCompanyFactSource(source) || !okText(sourceRef, COMPANY_FACT_LIMITS.sourceRefMaxChars)
-    || !(until === "" || DATE.test(until))) return fail("invalid", requestId, previous);
+    || !okText(en, COMPANY_FACT_LIMITS.statementMaxChars) || !isCompanyFactSource(source) || !okText(sourceRef, COMPANY_FACT_LIMITS.sourceRefMaxChars)) return fail("invalid", requestId, previous);
 
   const patch: Record<string, unknown> = {
     statementRu: ru, statementKy: ky === "" ? null : ky, statementEn: en === "" ? null : en, source,
-    sourceRef: sourceRef === "" ? null : sourceRef, validUntil: until === "" ? null : until, markVerified: verified,
+    sourceRef: sourceRef === "" ? null : sourceRef, markVerified: verified,
   };
   if (factId === null) {
     const topic = fields.get("topic")!.trim();

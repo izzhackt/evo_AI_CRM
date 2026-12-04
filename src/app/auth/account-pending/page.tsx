@@ -88,7 +88,7 @@ export default async function StudentAccountPendingPage() {
           </span>
         </div>
         <h1 id="pending-title" className="text-2xl font-bold leading-tight text-fg">
-          Доступ к кабинету готовится
+          Доступ к порталу готовится
         </h1>
         <p className="mt-2 text-sm leading-6 text-fg-3">
           Приглашение принято, но настройка доступа ещё не завершена. Можно

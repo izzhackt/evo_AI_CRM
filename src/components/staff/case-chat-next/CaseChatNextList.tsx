@@ -25,7 +25,7 @@ export function CaseChatNextList({
 }: CaseChatListProps) {
   const showRows = !loading && current;
   return (
-    <nav aria-label="Переписки кабинета студента" className={cn(hidden ? "hidden @2xl:flex" : "flex", "w-full flex-col border-border @2xl:w-[320px] @2xl:shrink-0 @2xl:border-e")}>
+    <nav aria-label="Переписки портала студента" className={cn(hidden ? "hidden @2xl:flex" : "flex", "w-full flex-col border-border @2xl:w-[320px] @2xl:shrink-0 @2xl:border-e")}>
       <div className="flex flex-col gap-2 border-b border-border p-3">
         <div role="group" aria-label="Очередь переписок" data-testid="case-chat-queues" className="-mx-1 flex flex-wrap">
           {CASE_CHAT_QUEUE_ORDER.map((value) => {

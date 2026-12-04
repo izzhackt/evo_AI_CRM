@@ -6827,6 +6827,34 @@ SQL
       exit 1
     fi
   fi
+  # «Факты компании без срока годности» (migration 396, owner decision 04.12.2026). Matched by name, not number. Right after it
+  # a second apply refuses (a396_already_applied), then the suite, insisting on its marker. The suite proves: the expiry column,
+  # its date check, the 381 seed and the dated helper are gone; the tool gives agents every active fact however old, never a
+  # draft, a retired fact or another organization, and no valid_until; the staff list has no expiry keys and counts only
+  # active facts; save works without a date and refuses validUntil as an unknown key; the journal carries no expiry.
+  if [[ "$(basename "$migration")" == *_platform_company_facts_no_expiry.sql ]]; then
+    t396_again_log="$(mktemp -t evo-t396-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t396_again_log" 2>&1; then
+      echo "migration 396 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a396_already_applied" "$t396_again_log"; then
+      echo "a second apply of migration 396 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t396_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t396_again_log"
+    company_facts_no_expiry_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_company_facts_no_expiry.sql </dev/null)"
+    printf '%s\n' "$company_facts_no_expiry_log"
+    if ! grep -q 'A396_COMPANY_FACTS_NO_EXPIRY_SUITE_PASSED' <<<"$company_facts_no_expiry_log"; then
+      echo "platform_company_facts_no_expiry.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

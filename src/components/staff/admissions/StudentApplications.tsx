@@ -15,7 +15,7 @@ import { cabinetWords } from "@/lib/v3/cabinet-wording";
 const REQUEST_WORDS = {
   label: "Решение по заявке",
   reject: "Отклонить заявку",
-  conflict: "Заявка уже изменилась или связана с существующим кабинетом. Обновите данные перед решением.",
+  conflict: "Заявка уже изменилась или связана с уже созданным порталом студента. Обновите данные перед решением.",
   refresh: "Обновить заявку",
 } as const;
 
@@ -92,19 +92,19 @@ export function ApplicationDecision({ application, requestId, quiet = false, fla
       </div>
       {draft.decision === "approve" ? <>
         <input type="hidden" name="reason" value="" />
-        <p className="text-sm text-fg-2">После одобрения студент получит доступ к кабинету.</p>
+        <p className="text-sm text-fg-2">После одобрения студент получит доступ к порталу.</p>
       </> : <label className="block text-sm text-fg-2">Причина отказа — её увидит студент
         <textarea name="reason" required minLength={3} maxLength={1000} rows={3} value={draft.reason} onChange={(event) => change({ reason: event.target.value })} className={inputClass} />
       </label>}
       <button type="submit" className={quiet
         ? "min-h-11 rounded-lg border border-control-edge bg-surface px-4 py-2 text-sm font-semibold text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
         : "min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-50"}>
-        {pending ? "Сохраняем…" : draft.decision === "approve" ? "Одобрить и открыть кабинет" : words.reject}
+        {pending ? "Сохраняем…" : draft.decision === "approve" ? "Одобрить и открыть портал" : words.reject}
       </button>
     </fieldset>
     {currentResult === "possible_duplicate" && state.matches ? <PossibleDuplicatesNotice matches={state.matches} pending={pending}
       onConfirm={approveAnyway} confirmLabel="Всё равно одобрить"
-      hint="Если это он, не одобряйте: появятся второй лид и второе дело. Откройте его дело: «Кабинет студента» → «Открыть кабинет»." /> : null}
+      hint="Если это он, не одобряйте: появятся второй лид и второе дело. Откройте его дело: «Портал студента» → «Открыть портал»." /> : null}
     <div role="status" aria-live="polite" aria-atomic="true" className="text-sm text-fg-2">{message}</div>
     {currentResult === "conflict" ? <button type="button" className="min-h-11 text-sm font-semibold text-accent hover:underline" onClick={() => router.refresh()}>{words.refresh}</button> : null}
   </form>;

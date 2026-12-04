@@ -79,7 +79,7 @@ export function PaymentDetailsNext({ read, readOnly, requestId }: Readonly<{ rea
   return (
     <WidgetCard headingLevel={3} title="Реквизиты для оплаты" bodyClassName="grid gap-4" data-testid="v3-settings-payment-details">
       <p className="t-body-compact text-fg-2">
-        Одни реквизиты для всех студентов. Они показываются вверху «Оплаты» в кабинете и в приложении. Пока здесь пусто, блока у студентов нет.
+        Одни реквизиты для всех студентов. Они показываются вверху «Оплаты» на портале и в приложении. Пока здесь пусто, блока у студентов нет.
       </p>
       <form onSubmit={save} className="grid max-w-2xl gap-4" aria-busy={state === "saving"}>
         <label className="block">

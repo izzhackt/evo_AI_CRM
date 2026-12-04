@@ -107,18 +107,11 @@ export function CompanyFactForm({ fact, onDone, onLockedChange }: Readonly<{
         <Textarea id={`${id}-en`} name="statement_en" maxLength={COMPANY_FACT_LIMITS.statementMaxChars} rows={3} defaultValue={fact?.statementEn ?? ""}
           disabled={saved} onChange={() => setVerified(true)} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor={`${id}-source`} className={LABEL}>{companyFactWords.source}</label>
-          <NativeSelect id={`${id}-source`} name="source" defaultValue={fact?.source ?? "owner"} disabled={saved}>
-            {COMPANY_FACT_SOURCES.map((value) => <option key={value} value={value}>{COMPANY_FACT_SOURCE_WORD[value]}</option>)}
-          </NativeSelect>
-        </div>
-        <div>
-          <label htmlFor={`${id}-until`} className={LABEL}>{companyFactWords.validUntil}</label>
-          <input id={`${id}-until`} name="valid_until" type="date" defaultValue={fact?.validUntil ?? ""} className={QUEUE_FIELD} disabled={saved} />
-          <p className="mt-1 t-meta text-fg-3">{companyFactWords.validUntilHint}</p>
-        </div>
+      <div>
+        <label htmlFor={`${id}-source`} className={LABEL}>{companyFactWords.source}</label>
+        <NativeSelect id={`${id}-source`} name="source" defaultValue={fact?.source ?? "owner"} disabled={saved}>
+          {COMPANY_FACT_SOURCES.map((value) => <option key={value} value={value}>{COMPANY_FACT_SOURCE_WORD[value]}</option>)}
+        </NativeSelect>
       </div>
       <div>
         <label htmlFor={`${id}-ref`} className={LABEL}>{companyFactWords.sourceRef}</label>
@@ -140,7 +133,7 @@ export function CompanyFactForm({ fact, onDone, onLockedChange }: Readonly<{
   );
 }
 
-/** «Проверено»: тот же текст и срок, новая версия с сегодняшней датой проверки и вами как проверяющим. */
+/** «Проверено»: тот же текст, новая версия с сегодняшней датой проверки и вами как проверяющим (агенты называют эту дату). */
 export function CompanyFactVerifyButton({ fact }: Readonly<{ fact: CompanyFact }>) {
   const { request, state, run, pending } = useFactAction(saveCompanyFactAction);
   const failed = state.status !== "idle" && !COMPANY_FACT_FORM_GOOD.has(state.status);
@@ -158,7 +151,6 @@ export function CompanyFactVerifyButton({ fact }: Readonly<{ fact: CompanyFact }
       <input type="hidden" name="statement_en" value={fact.statementEn ?? ""} />
       <input type="hidden" name="source" value={fact.source} />
       <input type="hidden" name="source_ref" value={fact.sourceRef ?? ""} />
-      <input type="hidden" name="valid_until" value={fact.validUntil ?? ""} />
       <input type="hidden" name="mark_verified" value="1" />
       <button type="submit" className={QUEUE_SECONDARY} disabled={pending} aria-label={`${companyFactWords.verify}: ${companyFactTopicTitle(fact.topic)}`}>
         {pending ? companyFactWords.verifying : companyFactWords.verify}

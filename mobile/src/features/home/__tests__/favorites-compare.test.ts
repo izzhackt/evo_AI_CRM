@@ -10,7 +10,6 @@ import { COMPARE_MIN, compareRows, publishedTile, selectedUniversities } from "@
 import { universityRow } from "@/test-fixtures/universities";
 
 const FAVORITES_VIEW = path.resolve(__dirname, "../../../../../src/components/portal/favorites/FavoritesView.tsx");
-const NOW = new Date("2026-09-08T05:00:00Z");
 
 const favorites = getPortalStrings("favorites", "ru");
 const universities = getPortalStrings("universities", "ru");
@@ -24,36 +23,31 @@ function university(n: number, edit: (content: Record<string, unknown>) => void 
 }
 
 describe("карточка избранного (веб publishedTileModel)", () => {
-  it("название, «город · страна», уровни словами и ближайший срок подачи", () => {
-    const tile = publishedTile(university(1), universities, "ru", NOW);
+  it("название, «город · страна» и уровни словами (ближайшего набора нет: наборы ушли из каталога)", () => {
+    const tile = publishedTile(university(1), universities, "ru");
     expect(tile).toEqual({
       id: university(1).id,
       name: "Университет 1",
       place: "Куала-Лумпур · Малайзия",
       levels: ["Бакалавриат"],
-      intake: "подача до 1 мая 2027 г.",
       photoKey: null,
     });
   });
 
-  it("города нет - место одна страна; нет открытого набора - «Даты уточняются» (у плитки строка есть всегда)", () => {
+  it("города нет - место одна страна", () => {
     const tile = publishedTile(
       university(2, (content) => {
         content.city = null;
-        const programs = content.programs as { intakes: Record<string, unknown>[] }[];
-        programs[0].intakes[0] = { ...programs[0].intakes[0], applicationDeadline: null, startMonth: null };
       }),
       universities,
       "ru",
-      NOW,
     );
     expect(tile.place).toBe("Малайзия");
-    expect(tile.intake).toBe(universities.intakeDatesPending);
   });
 
   it("кыргызский: слова уровня и страны из словаря", () => {
     const ky = getPortalStrings("universities", "ky");
-    const tile = publishedTile(university(1), ky, "ky", NOW);
+    const tile = publishedTile(university(1), ky, "ky");
     expect(tile.levels).toEqual([ky["level.bachelor"]]);
     expect(tile.place).toContain("·");
   });
@@ -70,38 +64,27 @@ describe("таблица сравнения (веб CompareTable)", () => {
     "Университет Б",
   );
 
-  it("четыре строки в порядке веба: страна и город, уровни, программы, ближайший набор", () => {
-    const rows = compareRows([first, second], favorites, universities, "ru", NOW);
+  it("три строки в порядке веба: страна и город, уровни, программы", () => {
+    const rows = compareRows([first, second], favorites, universities, "ru");
     expect(rows.map((row) => [row.key, row.label])).toEqual([
       ["country", "Страна и город"],
       ["levels", "Уровни"],
       ["programs", "Программы"],
-      ["intake", "Ближайший набор"],
     ]);
   });
 
-  it("ячейки: город или «Город не указан», уровни через запятую, программы «название — уровень», срок подачи", () => {
-    const [country, levels, programs, intake] = compareRows([first, second], favorites, universities, "ru", NOW);
+  it("ячейки: город или «Город не указан», уровни через запятую, программы «название — уровень»", () => {
+    const [country, levels, programs] = compareRows([first, second], favorites, universities, "ru");
     expect(country.cells.map((cell) => cell.lines)).toEqual([["Малайзия · Куала-Лумпур"], ["Малайзия · Город не указан"]]);
     expect(levels.cells.map((cell) => cell.lines)).toEqual([["Бакалавриат"], ["Бакалавриат, Магистратура"]]);
     expect(programs.cells.map((cell) => cell.lines)).toEqual([["Информатика — Бакалавриат"], ["Информатика — Бакалавриат", "Прикладная математика — Магистратура"]]);
-    expect(intake.cells.map((cell) => cell.lines)).toEqual([["подача до 1 мая 2027 г."], ["подача до 1 мая 2027 г."]]);
     expect(country.cells.map((cell) => cell.name)).toEqual(["Университет 1", "Университет Б"]);
   });
 
-  it("у вуза без открытого набора в таблице «Даты уточняются» (в таблице строка есть, на карточке ленты нет)", () => {
-    const noDates = university(3, (content) => {
-      const programs = content.programs as { intakes: Record<string, unknown>[] }[];
-      programs[0].intakes[0] = { ...programs[0].intakes[0], applicationDeadline: null, startMonth: null };
-    });
-    const intake = compareRows([first, noDates], favorites, universities, "ru", NOW)[3];
-    expect(intake.cells[1].lines).toEqual([universities.intakeDatesPending]);
-  });
-
   it("кыргызский: подписи строк из общего словаря", () => {
-    const rows = compareRows([first, second], getPortalStrings("favorites", "ky"), getPortalStrings("universities", "ky"), "ky", NOW);
+    const rows = compareRows([first, second], getPortalStrings("favorites", "ky"), getPortalStrings("universities", "ky"), "ky");
     const ky = getPortalStrings("favorites", "ky");
-    expect(rows.map((row) => row.label)).toEqual([ky.compareCountry, ky.compareLevels, ky.comparePrograms, ky.compareIntake]);
+    expect(rows.map((row) => row.label)).toEqual([ky.compareCountry, ky.compareLevels, ky.comparePrograms]);
     expect(rows[0].cells[1].lines[0]).toContain(ky.cityUnknown);
   });
 });
@@ -125,7 +108,8 @@ describe("сверка с веб-файлом FavoritesView.tsx", () => {
 
   it("те же строки в том же порядке, тот же порог и те же разделители", () => {
     const order = [...source.matchAll(/<th scope="row">\{strings\.(compare\w+)\}<\/th>/g)].map((match) => match[1]);
-    expect(order).toEqual(["compareCountry", "compareLevels", "comparePrograms", "compareIntake"]);
+    // строка «Ближайший набор» ушла вместе с наборами каталога; порядок остальных тот же
+    expect(order.filter((key) => key !== "compareIntake")).toEqual(["compareCountry", "compareLevels", "comparePrograms"]);
     expect(source).toMatch(/selected\.length >= 2/);
     expect(source).toContain("` · ${strings.cityUnknown}`"); // нет города
     expect(source).toContain('{" — "}'); // программа и уровень

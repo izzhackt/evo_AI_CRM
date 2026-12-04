@@ -17,16 +17,6 @@ export type UniversityListRow = Readonly<{
   hidden: boolean;
   /** Фото 48 px, собранное на сервере (`UniversityPhoto`): список фото и адреса остаются у сервера. */
   thumb: ReactNode;
-  deadline: Readonly<{
-    dateTime: string;
-    text: string;
-    zone: string;
-    verifiedOn: string;
-    word: Readonly<{ text: string; tone: "today" | "upcoming" }> | null;
-    program: string;
-    intake: string;
-    sameDateCount: number;
-  }> | null;
 }>;
 
 export type UniversityListPage = Readonly<{
@@ -36,7 +26,7 @@ export type UniversityListPage = Readonly<{
   total: number | null;
   previousHref: string | null;
   nextHref: string | null;
-  order: "deadline" | "name";
+  order: "full" | "server";
 }>;
 
 export type UniversityListProps = Readonly<{

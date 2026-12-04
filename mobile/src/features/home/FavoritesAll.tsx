@@ -89,8 +89,7 @@ function CompareTable({ names, rows, propertyLabel }: { names: readonly { id: st
                 testID={`compare-cell-${row.key}-${item.id}`}
               >
                 {item.lines.map((line, index) => (
-                  // Ближайший набор - моноширинным, как `pt-data` в веб-таблице.
-                  <Text key={`${index}-${line}`} variant={row.key === "intake" ? "data" : "secondary"}>
+                  <Text key={`${index}-${line}`} variant="secondary">
                     {line}
                   </Text>
                 ))}
@@ -103,7 +102,7 @@ function CompareTable({ names, rows, propertyLabel }: { names: readonly { id: st
   );
 }
 
-export function FavoritesAll({ now }: { now: Date }) {
+export function FavoritesAll() {
   const { lang, m, t, format } = useLang();
   const strings = t("favorites");
   const universities = t("universities");
@@ -160,7 +159,7 @@ export function FavoritesAll({ now }: { now: Date }) {
               <View key={item.id} style={{ gap: 4 }} testID={`favorite-entry-${item.id}`}>
                 <ComparePick id={item.id} label={format(strings.compareSelect, { name: item.content.name })} checked={keptIds.includes(item.id)} onToggle={() => toggle(item.id)} />
                 {/* Запись из избранного по определению: сердечко закрашено, пока его состояние не прочитано (после снятия - как в каталоге). */}
-                <UniversityTileView tile={publishedTile(item, universities, lang, now)} strings={universities} favored={marks.isFavored(item.id) ?? true} onToggle={marks.toggle} />
+                <UniversityTileView tile={publishedTile(item, universities, lang)} strings={universities} favored={marks.isFavored(item.id) ?? true} onToggle={marks.toggle} />
               </View>
             ))}
           </View>
@@ -171,7 +170,7 @@ export function FavoritesAll({ now }: { now: Date }) {
             {selected.length >= COMPARE_MIN ? (
               <CompareTable
                 names={selected.map((item) => ({ id: item.id, name: item.content.name }))}
-                rows={compareRows(selected, strings, universities, lang, now)}
+                rows={compareRows(selected, strings, universities, lang)}
                 propertyLabel={strings.compareProperty}
               />
             ) : (

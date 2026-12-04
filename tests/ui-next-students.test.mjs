@@ -163,7 +163,6 @@ const profilePage = (cookie, who, params, input, overrides = {}) => {
     "src/lib/v3/telephony-lead-calls-source.ts": { readLeadCalls: async () => null },
     "src/lib/v3/telephony-dial-source.ts": { readDialOptions: async () => ({ status: "off" }) },
     "src/lib/server/platform-staff-task-repository.ts": { readLeadTaskLinks: async () => ({ rows: [] }) },
-    "src/lib/server/student-portal-command-ids.ts": { studentPortalProvisioningRequestId: () => "00000000-0000-4000-8000-000000000000" },
     "src/components/staff/profile/LeadChannelFact.tsx": { LeadChannelFact: () => null },
     "src/components/staff/profile/LeadInterestFact.tsx": { LeadInterestFact: () => null },
     "src/components/staff/profile/WebsiteLeadSubmissions.tsx": { WebsiteLeadSubmissions: () => null },
@@ -382,7 +381,7 @@ test("«Университеты»: каталог в новом виде у к�
   assert.match(broken, /Не удалось загрузить каталог\. Обновите страницу\. Это не означает, что опубликованных университетов нет\./u, "ошибка чтения — на виду и в новом виде");
 });
 
-test("«Университеты»: карточка вуза — программы и наборы, сроки посчитаны сервером; права на управление и панель города — те же", async () => {
+test("«Университеты»: карточка вуза — программы без наборов; права на управление и панель города — те же", async () => {
   const id = CATALOGUE.find((item) => item.key === "utm").id;
   for (const [label, cookie, who, isNext] of MODES) {
     const run = universityPage("[id]/page.tsx", cookie, who, { __id: id });
@@ -392,8 +391,8 @@ test("«Университеты»: карточка вуза — програм
     if (isNext) {
       assertFlightProps((await run.element()).props, "UniversityDetailNextLazy");
       assert.equal([...html.matchAll(/<h1 /gu)].length, 1);
-      assert.match(html, /<section[^>]*data-program=/u, "программа — раздел со своей таблицей наборов");
-      assert.match(html, /aria-label="Наборы: /u);
+      assert.match(html, /<section[^>]*data-program=/u, "программа — раздел карточки");
+      assert.doesNotMatch(html, /aria-label="Наборы: |Срок подачи/u, "наборов в каталоге нет: таблицы наборов на карточке нет");
       if (who === ADMIN) {
         assert.match(html, /data-testid="geography-panel"/u, "панель города и стоимости — прежняя, под карточкой");
         assert.match(html, /data-testid="university-manage-menu"/u, "управление каталогом — меню «⋯»");
@@ -442,7 +441,6 @@ test("«Управление каталогом»: шаблоны разбира
     return { count, html };
   };
   assert.equal((await calls({ new: "1" })).count, 0, "«новый университет»: шаблоны не нужны");
-  assert.equal((await calls({ intakeIds: "1" })).count, 0, "«номера наборов»: шаблоны не нужны");
   assert.equal((await calls({ edit: published[0].id })).count, 0, "правка карточки: шаблоны не нужны");
   assert.equal((await calls({ draft: "dddddddd-7777-4777-8777-000000000001" })).count, 0, "черновик: шаблоны не нужны");
   assert.equal((await calls({})).count, 1, "индекс управления: один разбор");

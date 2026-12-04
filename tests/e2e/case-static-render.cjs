@@ -252,10 +252,10 @@ function draft(fields = {}) {
     otherFiles: [], budget: null, currency: null, payments: [], paid: fields.paid ?? null, remaining: fields.remaining ?? null,
     paidPercent: fields.paidPercent ?? null,
     admissions: {
-      studentCaseId: CASE_ID, caseState: fields.state ?? "active", isCabinetCase: false, direction: fields.direction === undefined ? "CN" : fields.direction,
-      applications: APPLICATIONS,
+      studentCaseId: CASE_ID, caseState: fields.state ?? "active", direction: fields.direction === undefined ? "CN" : fields.direction,
+      applications: APPLICATIONS, applicationIntakes: null,
       visa: null, finance: null,
-      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
+      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, applicationIntake: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
     },
     contract: null, handoffAcknowledgement: fields.handoff ?? HANDOFF_ACCEPTED, salesHandoffAcknowledgement: null,
     saleConditions: fields.saleConditions ?? null,
@@ -430,7 +430,7 @@ const SCENARIOS = {
     work: work({ aiConsent: { status: null, decidedAt: null, aiAllowed: false } }) },
   "ai-consent-none-no-portal": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
     work: work({ aiConsent: { status: null, decidedAt: null, aiAllowed: true } }) },
-  // Admin по делу, связанному с лидом: контакты, доступ к порталу, продажа, оплата.
+  // Admin по делу, связанному с лидом: контакты, кабинет, продажа, оплата.
   "admin": { actor: ADMIN, profile: profile({ leadId: LEAD_ID, email: "student@example.invalid", phone: "+996 000 000 001" }),
     draft: draft({ finance: true, contract: true, paidPercent: 40, paid: "600 USD", remaining: "900 USD", saleConditions: SALE_CONDITIONS,
       studentApplication: { id: uuid("11111111", 1), status: "approved", revision: 1, email: "student@example.invalid", questionnaire: {},
@@ -544,7 +544,7 @@ function buildParts(name) {
     stepAccess: item.work.row ? queueView.nextStepAccess(editor, item.work.row, []) : { kind: "read_only", reason: null },
     requestIds: {
       contract: uuid("12121212", 1), firstPayment: uuid("12121212", 2), override: uuid("12121212", 3), handoff: uuid("12121212", 4),
-      platformAccess: uuid("12121212", 5), saleConditions: uuid("12121212", 6), prepareLeadCabinet: uuid("12121212", 7),
+      platformAccess: uuid("12121212", 5), saleConditions: uuid("12121212", 6),
       wishesCard: uuid("12121212", 8), educationCard: uuid("12121212", 9), conditionsCard: uuid("12121212", 10),
       step: uuid("12121212", 11), assignCurator: uuid("12121212", 12), portal: uuid("12121212", 13), note: uuid("12121212", 14),
       direction: uuid("12121212", 17),
@@ -560,8 +560,7 @@ function caseBody(name, tab = "overview") {
   const { item, parts, hrefFor } = buildParts(name);
   return { actions: parts.actions, body: createElement(Profile, {
     profile: item.profile, draft: item.draft, sales: item.sales, actor: item.actor, organizationId: ORG,
-    studentPortalCurators: [], studentPortalCuratorsAvailable: true,
-    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "", wishesCard: "", educationCard: "", conditionsCard: "" },
+    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", wishesCard: "", educationCard: "", conditionsCard: "" },
     noteRequestId: uuid("12121212", 15), notes: NOTES, notesOlderHref: null, notesLatestHref: null,
     tab, hrefFor, caseHeader: parts.header, caseOverview: parts.overview,
   }) };
@@ -629,9 +628,8 @@ function renderLeadPage(root) {
     createElement("a", { href: "/profile", className: "inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline" }, "К списку студентов"),
     createElement(RootProfile, {
       profile: LEAD.profile, draft: LEAD.draft, sales: LEAD.sales, actor: LEAD.actor, organizationId: ORG,
-      studentPortalCurators: [], studentPortalCuratorsAvailable: true,
       requestIds: { contract: uuid("13131313", 1), firstPayment: uuid("13131313", 2), override: uuid("13131313", 3), handoff: uuid("13131313", 4),
-        platformAccess: uuid("13131313", 5), saleConditions: uuid("13131313", 6), prepareLeadCabinet: uuid("13131313", 7),
+        platformAccess: uuid("13131313", 5), saleConditions: uuid("13131313", 6),
         wishesCard: uuid("13131313", 8), educationCard: uuid("13131313", 9), conditionsCard: uuid("13131313", 10) },
       noteRequestId: uuid("13131313", 11), notes: { ...NOTES, subject: { leadId: LEAD_ID, studentCaseId: null } },
       notesOlderHref: null, notesLatestHref: null, tab: "overview", hrefFor,

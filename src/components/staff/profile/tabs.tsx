@@ -1,7 +1,7 @@
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { Pill, type PillTone } from "@/components/staff/Pill";
 import {
   allDayDate,
@@ -31,9 +31,7 @@ import { FinanceEntryWorkspace } from "./FinanceEntryWorkspace";
 import { LeadInterestSummary } from "./LeadInterestSummary";
 import { StudentProfileFields } from "./StudentProfileFields";
 import { StaffDisclosure } from "../settings/StaffDisclosure";
-import { ApplicationDecision, StudentApplicationAnswers } from "../admissions/StudentApplications";
-import type { StudentApplication } from "@/lib/student-application-contract";
-import type { LeadCabinetCase } from "@/lib/v3/lead-cabinet-source";
+import { StudentApplicationAnswers } from "../admissions/StudentApplications";
 import {
   ProfileAdmissionsWorkspacePanel,
   ProfileFinanceControls,
@@ -41,8 +39,6 @@ import {
 import { ProfileHandoffAcknowledgement, ProfileSalesHandoffAcknowledgement, ProfileSalesTransition } from "./ProfileSalesTransition";
 import { LeadSaleConditions } from "./LeadSaleConditions";
 import { LeadConditionsCard, LeadEducationCard, LeadWishesCard, SaleConditionsRevisionProvider } from "./LeadCardFieldsForm";
-import { PrepareLeadCabinetAction } from "./PrepareLeadCabinetAction";
-import { RegistrationLinkAction } from "./RegistrationLinkAction";
 import { handoffStripView } from "./handoff-strip-view";
 import type {
   Fact,
@@ -81,68 +77,6 @@ const STATUS_TONE: Record<string, PillTone> = {
   pending: "neutral", draft: "neutral", blocked: "danger", rejected: "danger",
 };
 const tone = (s: string): PillTone => STATUS_TONE[s] ?? "neutral";
-
-/**
- * «Доступ к платформе» — unified workflow S1 (plan §4): approving a platform
- * анкета never assigns a curator or direction, only opens the portal
- * cabinet. Admissions handoff stays a separate, later fact (Sales report).
- */
-export function PlatformAccessCard({ application, requestId, readOnly, leadId, leadCabinetCase, prepareRequestId, caseLink = true, bare = false, children }: {
-  application: StudentApplication | null; requestId: string; readOnly: boolean;
-  /** «Подготовить кабинет» (unified workflow S7): for a lead with no анкета and no linked case. */
-  leadId: string | null; leadCabinetCase: LeadCabinetCase | null; prepareRequestId: string;
-  /** «Открыть дело» — только тому, кто открывает дела (без `admissions.read` ссылка вела бы в пустоту). */
-  caseLink?: boolean;
-  /** Lead 360 (Э4): группа «Доступ к порталу» без своей карточки — заголовок у раскрытия. */
-  bare?: boolean;
-  children?: ReactNode;
-}) {
-  const body = (
-    <>
-      <div className={bare ? "space-y-3" : "space-y-3 px-4 py-3"}>
-        {application === null && leadCabinetCase !== null ? (
-          <p className="text-sm text-fg-2">
-            {leadCabinetCase.state === "closed" ? "Дело закрыто." : "Дело уже создано."}
-            {caseLink ? <>{" "}<Link className="text-fg underline underline-offset-4 hover:text-fg-2" href={`/profile?case=${encodeURIComponent(leadCabinetCase.studentCaseId)}&tab=anketa`}>
-              Открыть дело
-            </Link></> : null}
-          </p>
-        ) : application === null ? (readOnly || leadId === null ? (
-          <p className="text-sm text-fg-2">Заявка на доступ не заполнена. Подготовка кабинета недоступна в этом режиме.</p>
-        ) : (
-          <div className="space-y-3">
-            {/* 07.11.2026: регистрация только по личной ссылке (341); прежняя подготовка кабинета остаётся. */}
-            <RegistrationLinkAction leadId={leadId} />
-            <PrepareLeadCabinetAction leadId={leadId} requestId={prepareRequestId} caseLink={caseLink} quiet />
-          </div>
-        )) : application.status === "approved" ? (
-          <p className="text-sm text-fg-2">
-            Заявка на доступ одобрена.{" "}
-            {application.studentCaseId ? (
-              <Link className="text-fg underline underline-offset-4 hover:text-fg-2" href={`/profile?case=${encodeURIComponent(application.studentCaseId)}&tab=anketa`}>
-                Открыть дело
-              </Link>
-            ) : null}
-          </p>
-        ) : application.status === "rejected" ? (
-          <div className="space-y-1">
-            <p className="text-sm text-fg-2">Заявка на доступ отклонена.</p>
-            {application.decisionReason ? <p className="whitespace-pre-wrap break-words text-sm text-fg-3">{application.decisionReason}</p> : null}
-          </div>
-        ) : readOnly ? (
-          <p className="text-sm text-fg-2">Анкета ожидает решения. В режиме просмотра решения недоступны.</p>
-        ) : (
-          <>
-            <p className="text-sm text-fg-2">Анкета ожидает решения.</p>
-            <ApplicationDecision application={application} requestId={requestId} quiet />
-          </>
-        )}
-      </div>
-      {children ? <div className={bare ? "mt-3 border-t border-border" : "border-t border-border"}>{children}</div> : null}
-    </>
-  );
-  return bare ? body : <Card title="Доступ к порталу" id="portal-access">{body}</Card>;
-}
 
 /**
  * Card ↔ chat link (plan §4/§12): only when a linked conversation already

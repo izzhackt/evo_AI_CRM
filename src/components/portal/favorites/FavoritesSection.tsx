@@ -73,7 +73,6 @@ export async function FavoritesSection({ institutionIds, locale }: Readonly<{
           strings={strings}
           universitiesStrings={universitiesStrings}
           locale={locale}
-          now={now}
         />
       )}
     </>

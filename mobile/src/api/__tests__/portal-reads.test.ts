@@ -133,10 +133,10 @@ describe("избранное", () => {
 
 describe("подготовки программ", () => {
   it("читает по делу студента; чужое дело в строке отклоняется", async () => {
-    const { transport, calls } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)] });
+    const { transport, calls } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)] });
     await expect(readPreparations(transport, STUDENT_CASE_ID)).resolves.toHaveLength(1);
     expect(calls[0].args).toEqual({ p_student_case_id: STUDENT_CASE_ID });
-    const other = fakeTransport({ student_catalog_preparations_v1: [{ ...preparationRow(1), studentCaseId: uuidN(9) }] });
+    const other = fakeTransport({ student_catalog_preparations_v2: [{ ...preparationRow(1), studentCaseId: uuidN(9) }] });
     await expect(readPreparations(other.transport, STUDENT_CASE_ID)).rejects.toBeInstanceOf(PortalDecodeError);
   });
 });

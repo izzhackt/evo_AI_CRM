@@ -33,7 +33,7 @@ const announceNative = AccessibilityInfo.announceForAccessibility as unknown as 
 type Handlers = Record<string, unknown>;
 const row = (status = "preparation", over: Record<string, unknown> = {}) => ({ ...preparationRow(1, status), ...over });
 const handlers = (ready: unknown, extra: Handlers = {}, rows: unknown[] = [row()]): Handlers => ({
-  student_catalog_preparations_v1: rows,
+  student_catalog_preparations_v2: rows,
   application_package_readiness_v1: ready,
   ...extra,
 });
@@ -49,36 +49,22 @@ beforeEach(() => {
 });
 
 describe("шапка программы", () => {
-  it("вуз, программа, набор, статус, пояснения и срок подачи набора", async () => {
+  it("вуз, программа, статус и пояснения; набора каталога и срока подачи в шапке нет", async () => {
     await open(handlers(starterReadiness()));
     expect(await screen.findByTestId("prep-title")).toHaveTextContent("Информатика", { exact: false });
     expect(screen.getByTestId("prep-university")).toHaveTextContent("Университет 1", { exact: false });
-    expect(screen.getByTestId("prep-intake")).toHaveTextContent("Осень 2027", { exact: false });
+    expect(screen.queryByTestId("prep-intake")).toBeNull();
+    expect(screen.queryByTestId("prep-intake-deadline")).toBeNull();
+    expect(screen.queryByTestId("prep-saved-deadline")).toBeNull();
     expect(screen.getByTestId("prep-status")).toHaveTextContent("Собираем документы", { exact: false });
     expect(screen.getByText("Программа добавлена в «Мои программы». Заявка в университет при этом не отправляется.")).toBeTruthy();
     expect(screen.getByText("Показаны сведения, сохранённые при выборе программы.")).toBeTruthy();
-    expect(within(screen.getByTestId("prep-intake-deadline")).getByText("Срок подачи")).toBeTruthy();
-    expect(within(screen.getByTestId("prep-intake-deadline")).getByText("1 мая 2027 г.")).toBeTruthy();
-    expect(screen.getByTestId("prep-saved-deadline")).toHaveTextContent("Сроки этого набора нужно подтвердить с куратором.", { exact: false });
   });
 
-  it("срок подачи с временем и поясом; сроки подтверждены - пометки нет; статус «Подано»", async () => {
-    const content = preparationRow(1).content;
-    const intake = { ...content.programs[0]!.intakes[0]!, deadlineTime: "18:00", timezone: "Asia/Shanghai" };
-    const custom = { ...content, programs: [{ ...content.programs[0]!, intakes: [intake] }] };
-    await open(handlers(starterReadiness(), {}, [row("submitted", { content: custom, deadlineStateAtSelection: "confirmed" })]));
-    expect(await screen.findByText("1 мая 2027 г., 18:00 (Asia/Shanghai)")).toBeTruthy();
-    expect(screen.getByTestId("prep-status")).toHaveTextContent("Подано", { exact: false });
-    expect(screen.queryByTestId("prep-saved-deadline")).toBeNull();
-  });
-
-  it("набора без срока подачи нет блока срока", async () => {
-    const content = preparationRow(1).content;
-    const intake = { ...content.programs[0]!.intakes[0]!, applicationDeadline: null };
-    const custom = { ...content, programs: [{ ...content.programs[0]!, intakes: [intake] }] };
-    await open(handlers(starterReadiness(), {}, [row("preparation", { content: custom })]));
+  it("статус «Подано» читается словом", async () => {
+    await open(handlers(starterReadiness(), {}, [row("submitted")]));
     await screen.findByTestId("prep-title");
-    expect(screen.queryByTestId("prep-intake-deadline")).toBeNull();
+    expect(screen.getByTestId("prep-status")).toHaveTextContent("Подано", { exact: false });
   });
 
   it("кыргызский язык: слова берутся из общего словаря веба", async () => {
@@ -266,7 +252,7 @@ describe("«Открыть список документов»", () => {
     await fireEvent.press(screen.getByTestId("prep-continue"));
     expect(await screen.findByTestId("prep-requirement-list")).toBeTruthy();
     // свежее чтение, запись с запросом, контрольное чтение
-    expect(calls.map((c) => c.name).filter((name) => name !== "student_catalog_preparations_v1")).toEqual([
+    expect(calls.map((c) => c.name).filter((name) => name !== "student_catalog_preparations_v2")).toEqual([
       "application_package_readiness_v1",
       "application_package_readiness_v1",
       "student_initialize_application_requirements_v1",
@@ -306,7 +292,7 @@ describe("«Открыть список документов»", () => {
       release = resolve;
     });
     const { transport } = fakeTransport({
-      student_catalog_preparations_v1: [row()],
+      student_catalog_preparations_v2: [row()],
       application_package_readiness_v1: (_args: unknown, call: number) => (call <= 2 ? uninitializedReadiness() : starterReadiness()),
       student_initialize_application_requirements_v1: undefined,
     });
@@ -500,7 +486,7 @@ describe("нет программы и сбой списка", () => {
     const { calls } = await open(
       handlers(starterReadiness(), {
         // прежний список без этой программы; обновление (потянуть вниз) не удаётся; повтор приносит список с программой
-        student_catalog_preparations_v1: (_args: unknown, call: number) => (call === 1 ? [preparationRow(2)] : call === 2 ? failure("PT500", 500) : [preparationRow(1)]),
+        student_catalog_preparations_v2: (_args: unknown, call: number) => (call === 1 ? [preparationRow(2)] : call === 2 ? failure("PT500", 500) : [preparationRow(1)]),
       }),
     );
     expect(await screen.findByTestId("prep-not-found")).toBeTruthy();
@@ -512,7 +498,7 @@ describe("нет программы и сбой списка", () => {
     await fireEvent.press(within(alert).getByText("Повторить"));
     expect(await screen.findByTestId("prep-title")).toHaveTextContent("Информатика", { exact: false });
     expect(screen.queryByTestId("prep-error-list")).toBeNull();
-    expect(calls.filter((c) => c.name === "student_catalog_preparations_v1")).toHaveLength(3);
+    expect(calls.filter((c) => c.name === "student_catalog_preparations_v2")).toHaveLength(3);
   });
 
   it("«потянуть вниз» там, где программы нет в списке: список перечитывается, а закрытый запрос требований не уходит", async () => {
@@ -521,7 +507,7 @@ describe("нет программы и сбой списка", () => {
     await act(async () => {
       await screen.getByTestId("screen-scroll").props.refreshControl.props.onRefresh();
     });
-    expect(calls.filter((c) => c.name === "student_catalog_preparations_v1")).toHaveLength(2);
+    expect(calls.filter((c) => c.name === "student_catalog_preparations_v2")).toHaveLength(2);
     expect(calls.some((c) => c.name === "application_package_readiness_v1")).toBe(false);
   });
 
@@ -538,9 +524,9 @@ describe("нет программы и сбой списка", () => {
       release = resolve;
     });
     let lists = 0;
-    const { transport } = fakeTransport({ student_catalog_preparations_v1: [], application_package_readiness_v1: starterReadiness() });
+    const { transport } = fakeTransport({ student_catalog_preparations_v2: [], application_package_readiness_v1: starterReadiness() });
     const slowSecond: typeof transport = async (name, args, options) => {
-      if (name === "student_catalog_preparations_v1" && (lists += 1) === 2) {
+      if (name === "student_catalog_preparations_v2" && (lists += 1) === 2) {
         await gate;
         return { data: [row()], error: null, status: 200 };
       }
@@ -574,7 +560,7 @@ describe("нет программы и сбой списка", () => {
   });
 
   it("список программ не загрузился: плашка с повтором, без текста сервера", async () => {
-    const { calls } = await open(handlers(starterReadiness(), { student_catalog_preparations_v1: failure("PT500", 500) }));
+    const { calls } = await open(handlers(starterReadiness(), { student_catalog_preparations_v2: failure("PT500", 500) }));
     expect(await screen.findByTestId("prep-error-list")).toBeTruthy();
     expect(screen.getByText("Сервис временно недоступен. Повторите позже.")).toBeTruthy();
     expect(screen.queryByTestId("prep-title")).toBeNull();
@@ -583,8 +569,8 @@ describe("нет программы и сбой списка", () => {
 
   it("список программ загружается: скелетон с подписью для читалки", async () => {
     const never = new Promise(() => undefined);
-    const { transport } = fakeTransport({ student_catalog_preparations_v1: [], application_package_readiness_v1: [] });
-    const hung: typeof transport = (name, args, options) => (name === "student_catalog_preparations_v1" ? never.then(() => ({ data: null, error: null })) : transport(name, args, options));
+    const { transport } = fakeTransport({ student_catalog_preparations_v2: [], application_package_readiness_v1: [] });
+    const hung: typeof transport = (name, args, options) => (name === "student_catalog_preparations_v2" ? never.then(() => ({ data: null, error: null })) : transport(name, args, options));
     await renderPortal(<PreparationScreen applicationId={APPLICATION_ID} />, testApi(hung));
     expect(screen.getByTestId("prep-loading").props.accessibilityLabel).toBe("Загрузка");
   });

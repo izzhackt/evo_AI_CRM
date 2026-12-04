@@ -4,8 +4,8 @@ import { UniversityPhotoFrame } from "@/components/platform/universities/Univers
 import type { Locale } from "@/lib/i18n-data";
 import type { PublishedUniversity } from "@/lib/platform-university-catalog";
 import { getPortalStrings } from "@/lib/portal/i18n";
-import { intakeText, universityTilePhoto } from "@/lib/portal/university-tiles";
-import { nearestUniversityIntake, universityCountryLabel } from "@/lib/portal/universities";
+import { universityTilePhoto } from "@/lib/portal/university-tiles";
+import { universityCountryLabel } from "@/lib/portal/universities";
 
 import { HomeFavoritesStrip } from "./HomeFavoritesStrip";
 import { HomeEmpty } from "./HomeParts";
@@ -22,18 +22,15 @@ export const HOME_FAVORITES_ALL_HREF = "/portal?all=1#list";
  * Вся карточка — ссылка на вуз. «Всё избранное» открывает полный список со сравнением. Фото берётся только из нашего
  * бакета (universityTilePhoto); нет фото или оно не загрузилось — серая подложка без надписи, название под ней.
  * Пусто — значок и кнопка в каталог; `null` — чтение не удалось. 18.11.2026: в левой колонке под «Что сделать сейчас»
- * две карточки в ряд, во всю ширину четыре, на телефоне лента вбок; под названием — ближайший срок подачи или старт
- * тем же текстом, что у карточек каталога; без открытого набора строки нет.
+ * две карточки в ряд, во всю ширину четыре, на телефоне лента вбок; под названием — место.
  */
-export function HomeFavorites({ favorites, total, locale, now }: Readonly<{
+export function HomeFavorites({ favorites, total, locale }: Readonly<{
   favorites: readonly PublishedUniversity[] | null;
   total: number;
   locale: Locale;
-  now: Date;
 }>) {
   const strings = getPortalStrings("home", locale);
   const favoritesStrings = getPortalStrings("favorites", locale);
-  const universityStrings = getPortalStrings("universities", locale);
 
   if (favorites === null) return <p role="alert" className="pt-alert">{favoritesStrings.unavailable}</p>;
   if (favorites.length === 0) {
@@ -58,8 +55,6 @@ export function HomeFavorites({ favorites, total, locale, now }: Readonly<{
           // Без ключа фото адрес не собирается вовсе: серая подложка без похода в настройки хранилища.
           const photo = item.content.photoKey ? universityTilePhoto(item.content.photoKey) : null;
           const country = universityCountryLabel(item.content.country, locale);
-          const nearest = nearestUniversityIntake(item.content, now);
-          const intake = nearest ? intakeText(nearest, universityStrings, locale) : null;
           return (
             <li key={item.id}>
               <IntentPrefetchLink href={`/portal/universities/${item.id}`} className="pt-home-fav-card">
@@ -81,7 +76,6 @@ export function HomeFavorites({ favorites, total, locale, now }: Readonly<{
                 )}
                 <span className="pt-home-fav-name">{item.content.name}</span>
                 <span className="pt-home-fav-place">{item.content.city ? `${item.content.city} · ${country}` : country}</span>
-                {intake ? <span className="pt-home-fav-intake">{intake}</span> : null}
               </IntentPrefetchLink>
             </li>
           );

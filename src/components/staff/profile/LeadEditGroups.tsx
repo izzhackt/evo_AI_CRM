@@ -6,7 +6,7 @@ import { CloseRecordMenu } from "../closure/Closure";
 
 /**
  * Раскрыть группу правки и показать её: адрес с якорем группы (`#sale-conditions` из отчёта и вкладки «Договор и
- * оплата», у лида `#portal-access`). Группы — `<details name>`: открыта одна, браузер закрывает соседнюю сам.
+ * оплата», у лида `#lead-cabinet`). Группы — `<details name>`: открыта одна, браузер закрывает соседнюю сам.
  */
 function openLeadGroup(id: string): boolean {
   const target = document.getElementById(id);
@@ -40,7 +40,7 @@ export function LeadEditGroups({ children }: Readonly<{ children: ReactNode }>) 
 /**
  * «⋯» Lead 360: «Закрыть лид…» — прежнее окно закрытия (246). Переданный лид
  * закрыть нельзя — пункт недоступен и называет причину. Без права закрытия
- * меню нет вовсе (решает `leadWorkParts`). «Доступ к порталу» — своя группа в
+ * меню нет вовсе (решает `leadWorkParts`). «Кабинет студента» — своя группа в
  * «Данных лида», не пункт меню (Э8.4).
  */
 export function LeadMoreMenu({

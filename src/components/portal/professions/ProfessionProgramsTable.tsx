@@ -38,7 +38,6 @@ export function ProfessionProgramsTable({
           <th scope="col">{strings.colProgram}</th>
           <th scope="col">{strings.colCountry}</th>
           <th scope="col">{strings.colCost}</th>
-          <th scope="col">{strings.colIntake}</th>
           <th scope="col"><span className="pt-sr-only">{strings.colFavorite}</span></th>
         </tr>
       </thead>
@@ -62,9 +61,6 @@ export function ProfessionProgramsTable({
             <td data-label={strings.colCost} className="pt-data">
               {row.tuition ? tuitionLabel(row.tuition, locale, strings) : missing}
             </td>
-            <td data-label={strings.colIntake}>
-              {row.nextStartMonth ? monthLabel(row.nextStartMonth, locale) : missing}
-            </td>
             <td className="pt-prof-program-action">
               {row.institutionId ? (
                 <FavoriteButton
@@ -81,13 +77,6 @@ export function ProfessionProgramsTable({
       </tbody>
     </table>
   );
-}
-
-/** «Март 2027»: месяц в именительном и год, без «г.» (как в драфте владельца). */
-function monthLabel(value: string, locale: Locale): string {
-  const date = new Date(`${value}-01T12:00:00Z`);
-  const month = new Intl.DateTimeFormat(locale === "ky" ? "ky" : "ru", { month: "long", timeZone: "UTC" }).format(date);
-  return `${month.charAt(0).toLocaleUpperCase()}${month.slice(1)} ${value.slice(0, 4)}`;
 }
 
 function tuitionLabel(tuition: ProgramTuition, locale: Locale, strings: Strings): string {

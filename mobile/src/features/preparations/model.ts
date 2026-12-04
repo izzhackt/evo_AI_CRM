@@ -1,19 +1,15 @@
-// Чистая модель экрана «Требования программы»: подписи сроков, выбор программы и набора из карточки каталога, правила
+// Чистая модель экрана «Требования программы»: подписи сроков, правила
 // показа заметок, состояние файла у одного требования. Порт чистых частей `ApplicationRequirementsUI.tsx`,
 // `ProgramDocumentItem.tsx` и `ProgramDocumentEvidence.tsx` веба; без React и без нативных модулей.
-import type { UniversityIntake, UniversityProgram } from "@web/lib/platform-university-catalog";
 import type { PlatformApplicationStatus } from "@web/lib/platform-application-contract";
 import type {
   ApplicationDocumentItemState,
   ApplicationDocumentSubmission,
   ApplicationDocumentUpload,
 } from "@web/lib/portal/application-documents";
-import type { CatalogPreparation } from "@web/lib/portal/catalog-preparations";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 import type { ApplicationRequirementDeadline, ApplicationRequirementItemV2, ApplicationRequirementsV2 } from "@web/lib/portal/application-requirements-v2";
-import { universityDateLabel } from "@web/lib/portal/universities";
 
-import type { Lang } from "@/i18n";
 import { PREPARATIONS_RU } from "@/i18n/strings-preparations";
 
 /** Куда ведёт «К моему поступлению»: «Мои программы» на «Главной» (веб: `/portal?view=programs#list`). */
@@ -27,12 +23,6 @@ export function dottedDate(value: string): string {
 /** Срок документа: `31.12.2026, 23:59 (Asia/Bishkek)`; время и пояс только если они есть (веб, `Requirement`). */
 export function materialDeadlineLine(deadline: Pick<ApplicationRequirementDeadline, "date" | "time" | "timezone">): string {
   return `${dottedDate(deadline.date)}${deadline.time ? `, ${deadline.time}` : ""}${deadline.timezone ? ` (${deadline.timezone})` : ""}`;
-}
-
-/** Срок подачи набора из шапки программы: `1 мая 2027 г., 23:59 (Asia/Bishkek)`; пояс и время независимы, как на странице веба. */
-export function intakeDeadlineLine(intake: Pick<UniversityIntake, "applicationDeadline" | "deadlineTime" | "timezone">, lang: Lang): string | null {
-  if (!intake.applicationDeadline) return null;
-  return `${universityDateLabel(intake.applicationDeadline, lang)}${intake.deadlineTime ? `, ${intake.deadlineTime}` : ""}${intake.timezone ? ` (${intake.timezone})` : ""}`;
 }
 
 /**
@@ -53,15 +43,6 @@ export function programTime(value: string): string {
   const date = new Date(value);
   const moment = Number.isFinite(date.valueOf()) ? PROGRAM_MOMENT.format(date) : value;
   return `${moment} ${PREPARATIONS_RU["prep.timeZone"]}`;
-}
-
-/** Программа и набор, выбранные студентом (веб: `saved.content.programs.find`, `program.intakes.find`). */
-export function selectedProgramOf(saved: Pick<CatalogPreparation, "content" | "programId" | "intakeId">): Readonly<{
-  program: UniversityProgram | undefined;
-  intake: UniversityIntake | undefined;
-}> {
-  const program = saved.content.programs.find((entry) => entry.id === saved.programId);
-  return { program, intake: program?.intakes.find((entry) => entry.id === saved.intakeId) };
 }
 
 /** Причины, по которым связь документа с программой недоступна (показываются у требования, остальные - у файла). */

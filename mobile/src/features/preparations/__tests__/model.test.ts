@@ -1,4 +1,4 @@
-// Чистая модель экрана «Требования программы»: подписи сроков, выбор набора, правила заметок, состояние файла.
+// Чистая модель экрана «Требования программы»: подписи сроков, правила заметок, состояние файла.
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import {
@@ -7,15 +7,12 @@ import {
   availabilityText,
   canInitializeRequirements,
   dottedDate,
-  intakeDeadlineLine,
   itemDocumentView,
   materialDeadlineLine,
   programTime,
   requirementsNotes,
-  selectedProgramOf,
 } from "@/features/preparations/model";
 import { PREPARATIONS_KY, PREPARATIONS_RU } from "@/i18n/strings-preparations";
-import { preparationRow } from "@/test-fixtures/universities";
 
 describe("сроки", () => {
   it("dottedDate: ГГГГ-ММ-ДД -> ДД.ММ.ГГГГ", () => {
@@ -27,16 +24,6 @@ describe("сроки", () => {
     expect(materialDeadlineLine({ date: "2026-12-31", time: "23:59", timezone: "Asia/Bishkek" })).toBe("31.12.2026, 23:59 (Asia/Bishkek)");
     expect(materialDeadlineLine({ date: "2026-12-31", time: null, timezone: "UTC" })).toBe("31.12.2026 (UTC)");
     expect(materialDeadlineLine({ date: "2026-12-31", time: null, timezone: null })).toBe("31.12.2026");
-  });
-
-  it("срок подачи набора: дата словом по языку, время и пояс независимы", () => {
-    const intake = { applicationDeadline: "2027-05-01", deadlineTime: "18:00", timezone: "Asia/Shanghai" };
-    expect(intakeDeadlineLine(intake, "ru")).toBe("1 мая 2027 г., 18:00 (Asia/Shanghai)");
-    expect(intakeDeadlineLine({ ...intake, deadlineTime: null }, "ru")).toBe("1 мая 2027 г. (Asia/Shanghai)");
-    expect(intakeDeadlineLine({ ...intake, timezone: null }, "ru")).toBe("1 мая 2027 г., 18:00");
-    expect(intakeDeadlineLine({ applicationDeadline: null, deadlineTime: null, timezone: null }, "ru")).toBeNull();
-    // Кыргызская форма даётся самой средой; важно, что год и пояс на месте и строка не пуста.
-    expect(intakeDeadlineLine(intake, "ky")).toMatch(/2027.*18:00 \(Asia\/Shanghai\)$/u);
   });
 
   it("момент по Бишкеку (UTC+6) с подписью пояса, как у сайта: «7 окт. 2026 г., 16:05 (Бишкек)»", () => {
@@ -54,21 +41,6 @@ describe("сроки", () => {
 
   it("подпись пояса одна и в русском, и в кыргызском словаре (сайт пишет одно слово)", () => {
     expect(PREPARATIONS_KY["prep.timeZone"]).toBe(PREPARATIONS_RU["prep.timeZone"]);
-  });
-});
-
-describe("программа и набор", () => {
-  it("находятся по идентификаторам выбранной программы", () => {
-    const row = preparationRow(1) as unknown as Parameters<typeof selectedProgramOf>[0];
-    const { program, intake } = selectedProgramOf(row);
-    expect(program?.title).toBe("Информатика");
-    expect(intake?.label).toBe("Осень 2027");
-  });
-
-  it("программы или набора, которых нет в карточке, нет и в ответе (экран падает на название вуза)", () => {
-    const row = preparationRow(1) as unknown as Parameters<typeof selectedProgramOf>[0];
-    expect(selectedProgramOf({ ...row, programId: "missing" })).toEqual({ program: undefined, intake: undefined });
-    expect(selectedProgramOf({ ...row, intakeId: "99999999-9999-4999-8999-999999999999" }).intake).toBeUndefined();
   });
 });
 

@@ -205,7 +205,7 @@ test("AI consent (320): the header chip is only the «не разрешено» 
   assert.equal(fact("ai-consent-granted").words, "Студент разрешил");
   assert.equal(fact("ai-consent-declined").words, "Студент не разрешил");
   assert.equal(fact("ai-consent-none").words, "Студент ещё не решил");
-  assert.equal(fact("ai-consent-none-no-portal").words, "У студента нет кабинета");
+  assert.equal(fact("ai-consent-none-no-portal").words, "У студента нет портала");
   // Пояснение то же, что было строкой: теперь текст «?» (`aiConsentLine().hint`).
   assert.match(read("src/components/staff/profile/CaseOverview.tsx"), /<HelpTip label="Пояснение: ИИ-помощники">\{line\.hint\}<\/HelpTip>/u);
   assert.doesNotMatch(texts(surfaces.get("ai-consent-granted")), /Студент разрешил ИИ-помощников: помощники могут читать/u);
@@ -240,11 +240,11 @@ test("329: the staff sees that a student has no cabinet and the agent gets an ho
   assert.doesNotMatch(source, /CREATE FUNCTION platform\./u, "no function is added to the API");
   assert.match(source, /RAISE EXCEPTION 'no_student_portal' USING ERRCODE = '55000'/u);
   assert.match(fileOf("src/lib/ai-agents/contract.ts"), /"no_student_portal"/u);
-  assert.match(fileOf("src/lib/server/ai-agents/mcp-tools.ts"), /no_student_portal: "У студента нет кабинета/u);
+  assert.match(fileOf("src/lib/server/ai-agents/mcp-tools.ts"), /no_student_portal: "У студента нет портала/u);
   assert.match(fileOf("src/lib/v3/case-chat-source.ts"), /typeof data\.studentHasPortal === "boolean" \? data\.studentHasPortal : null/u);
   const thread = fileOf("src/components/staff/case-chat/CaseChatThread.tsx");
   assert.match(thread, /page\.studentHasPortal === false \?/u, "null stays silent: only a confirmed absence warns");
-  assert.match(thread, /У студента нет кабинета: он не увидит это сообщение\./u);
+  assert.match(thread, /У студента нет портала: он не увидит это сообщение\./u);
   for (const agent of ["curator-my", "curator-cn"]) {
     const prompt = fileOf(`src/content/ai-agents/${agent}/role.md`) + fileOf(`src/content/ai-agents/${agent}/rules.md`);
     assert.match(prompt, /`student_has_portal: false`/u, agent);

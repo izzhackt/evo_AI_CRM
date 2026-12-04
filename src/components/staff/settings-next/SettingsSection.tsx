@@ -35,7 +35,7 @@ function SectionBody(props: SettingsNextProps) {
   if (section === "students") {
     return props.studentAccounts
       ? <StudentAccountsNext {...props.studentAccounts} />
-      : <p className="t-body-compact text-fg-2">В режиме просмотра роли кабинеты не создаются.</p>;
+      : <p className="t-body-compact text-fg-2">В режиме просмотра роли портал не создаётся.</p>;
   }
   if (section === "facts" && props.companyFacts) return <CompanyFactsNext {...props.companyFacts} />;
   if (section === "videos" && props.timelineVideos) return <TimelineVideosNext {...props.timelineVideos} />;

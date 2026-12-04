@@ -6,6 +6,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-
 import { router } from "expo-router";
 import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet } from "react-native";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
 import { EnglishLessonScreen } from "@/features/learning/english/EnglishLessonScreen";
 import { announceSignOut } from "@/session/sign-out-signal";
 import { TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
@@ -23,6 +25,8 @@ const START = "start_learning_lesson_v1";
 const SAVE = "save_learning_answer_v1";
 const COMPLETE = "complete_learning_lesson_v1";
 const READ = "learning_lesson_v1";
+// Слова отказа в доступе называют портал и лежат в общем словаре веба: тест читает их оттуда и идёт за словарём.
+const DENIED = getPortalStrings("english", "ru").errorDenied;
 const SPEC = { n: 1 };
 const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
 const hidden = { includeHiddenElements: true };
@@ -309,7 +313,7 @@ describe("задания и вердикт (G54, G56)", () => {
     await screen.findByTestId("english-counter");
     await choose("b");
     await fireEvent.press(screen.getByTestId("english-answer"));
-    expect(await screen.findByTestId("english-run-error")).toHaveTextContent("Урок недоступен. Войдите в кабинет заново.");
+    expect(await screen.findByTestId("english-run-error")).toHaveTextContent(DENIED);
     expect(screen.queryByTestId("english-retry")).toBeNull();
     expect(screen.queryByTestId("english-reload")).toBeNull();
   });

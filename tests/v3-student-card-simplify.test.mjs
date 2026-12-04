@@ -95,7 +95,7 @@ test("#7: согласие на ИИ — слова, а не чип «не сп�
   assert.equal(words("granted", true), "Студент разрешил");
   assert.equal(words("declined", false), "Студент не разрешил");
   assert.equal(words(null, false), "Студент ещё не решил");
-  assert.equal(words(null, true), "У студента нет кабинета");
+  assert.equal(words(null, true), "У студента нет портала");
   for (const [status, allowed] of [["granted", true], ["declined", false], [null, false], [null, true]]) {
     const line = aiConsentLine({ status, decidedAt: status ? "2026-10-25T05:00:00Z" : null, aiAllowed: allowed });
     assert.doesNotMatch(line.words, /не спрашивали|ИИ:/u);

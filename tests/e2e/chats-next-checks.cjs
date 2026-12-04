@@ -418,14 +418,14 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   }
   {
     const { context, page } = await open("messages-answered", "d1280");
-    report("answered d1280: the empty queue and the right side say it once each", /Нет переписок, ждущих ответа\./u.test(await page.locator("nav[aria-label='Переписки кабинета студента']").innerText()) && (await page.locator("[data-testid=case-chat-next]").innerText()).trim() === "Все ответы даны", null);
+    report("answered d1280: the empty queue and the right side say it once each", /Нет переписок, ждущих ответа\./u.test(await page.locator("nav[aria-label='Переписки портала студента']").innerText()) && (await page.locator("[data-testid=case-chat-next]").innerText()).trim() === "Все ответы даны", null);
     await context.close();
   }
   // Пустой результат поиска и пустая очередь читаются вслух (WCAG 4.1.3): текст стоит в области `role="status"`, которая была в списке ДО поиска.
   for (const key of ["d1280", "m390"]) {
     for (const [name, phrase] of [["messages-cabinet", "В этой очереди нет переписок по вашему запросу."], ["messages-all", "По вашему запросу переписок не найдено."]]) {
       const { context, page } = await open(name, key);
-      const region = page.locator("nav[aria-label='Переписки кабинета студента'] [aria-busy] > [role=status]");
+      const region = page.locator("nav[aria-label='Переписки портала студента'] [aria-busy] > [role=status]");
       report(`${name} ${key}: the list has its live region before any search, empty`, await region.count() === 1 && (await region.innerText()).trim() === "", await region.count());
       const handle = (await region.count()) === 1 ? await region.elementHandle() : null;
       await page.getByRole("searchbox", { name: "Поиск по студенту" }).fill("Несуществующий студент");

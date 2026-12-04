@@ -21,11 +21,11 @@ import { SHELL_KY, SHELL_RU } from "@/i18n/strings-shell";
 import { UNIVERSITIES_KY, UNIVERSITIES_RU } from "@/i18n/strings-universities";
 
 const ru = {
-  "auth.title": "Кабинет студента",
+  "auth.title": "Портал студента",
   "auth.intro": "Ваше поступление и документы в EVO.",
   "auth.login": "Логин или почта",
   "auth.password": "Пароль",
-  "auth.signIn": "Войти в кабинет",
+  "auth.signIn": "Войти на портал",
   "auth.signingIn": "Входим…",
   "auth.showPassword": "Показать пароль",
   "auth.hidePassword": "Скрыть пароль",
@@ -47,9 +47,9 @@ const ru = {
   "gate.serverTitle": "Сервис временно недоступен",
   "gate.retry": "Повторить",
   "gate.pendingTitle": "Доступ готовится",
-  "gate.pendingBody": "Кабинет пока недоступен для этого аккаунта. Если вы ждёте доступа, напишите куратору EVO.",
+  "gate.pendingBody": "Портал пока недоступен для этого аккаунта. Если вы ждёте доступа, напишите куратору EVO.",
   "gate.status.pending": "На рассмотрении",
-  "gate.status.approved": "Одобрена, кабинет скоро откроется",
+  "gate.status.approved": "Одобрена, портал скоро откроется",
   "gate.status.rejected": "Требует исправления",
   "gate.refresh": "Обновить статус",
   "profile.theme": "Тема оформления",
@@ -87,11 +87,11 @@ const ru = {
 export type MobileStringKey = keyof typeof ru;
 
 const ky: Readonly<Record<MobileStringKey, string>> = {
-  "auth.title": "Студенттин кабинети",
+  "auth.title": "Студенттин порталы",
   "auth.intro": "EVO'догу окууга тапшырууңуз жана документтериңиз.",
   "auth.login": "Логин же почта",
   "auth.password": "Сырсөз",
-  "auth.signIn": "Кабинетке кирүү",
+  "auth.signIn": "Порталга кирүү",
   "auth.signingIn": "Кирип жатабыз…",
   "auth.showPassword": "Сырсөздү көрсөтүү",
   "auth.hidePassword": "Сырсөздү жашыруу",
@@ -113,9 +113,9 @@ const ky: Readonly<Record<MobileStringKey, string>> = {
   "gate.serverTitle": "Кызмат убактылуу жеткиликсиз",
   "gate.retry": "Кайталоо",
   "gate.pendingTitle": "Мүмкүнчүлүк даярдалууда",
-  "gate.pendingBody": "Бул аккаунт үчүн кабинет азырынча жеткиликсиз. Мүмкүнчүлүктү күтүп жатсаңыз, EVO куратору менен байланышыңыз.",
+  "gate.pendingBody": "Бул аккаунт үчүн портал азырынча жеткиликсиз. Мүмкүнчүлүктү күтүп жатсаңыз, EVO куратору менен байланышыңыз.",
   "gate.status.pending": "Каралууда",
-  "gate.status.approved": "Жактырылды, кабинет жакында ачылат",
+  "gate.status.approved": "Жактырылды, портал жакында ачылат",
   "gate.status.rejected": "Оңдоону талап кылат",
   "gate.refresh": "Абалды жаңыртуу",
   "profile.theme": "Тема",

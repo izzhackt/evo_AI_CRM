@@ -6,6 +6,8 @@ import {
   formatPortalString,
   getPortalStrings,
 } from "../src/lib/portal/i18n.ts";
+import { getBoundaryStrings } from "../src/lib/portal/boundary-i18n.ts";
+import { getPasswordRecoveryStrings } from "../src/lib/portal/password-recovery-i18n.ts";
 import {
   documentReviewDecision,
   documentSlotStatus,
@@ -195,7 +197,7 @@ const DATA_REMINDER = [
   /Anthropic|Gemini|Claude/u,
   /не передаётся куратору|не показываются сотрудникам|без вашего имени|обезлич/iu,
   /кураторго берилбейт|атыңызсыз|кызматкерлерине көрсөтүлбөйт|жеке маалыматтарсыз/iu,
-  /только в вашем кабинете|не назначает куратору|кабинетиңизде гана|кураторго тапшырма дайындабайт/iu,
+  /только в вашем кабинете|только на вашем портале|не назначает куратору|кабинетиңизде гана|порталыңызда гана|кураторго тапшырма дайындабайт/iu,
   /конфиденциальн|купуялык|политик\S* (?:приват|конфиден)/iu,
   /хранятся закрыто|жабык сакталат/iu,
 ];
@@ -216,4 +218,26 @@ test("working screens carry no data reminders in RU or KY (owner, 14.11.2026)", 
   assert.equal(PORTAL_DICTIONARIES.profile.ru.privacyHeading, "Конфиденциальность");
   assert.equal(PORTAL_DICTIONARIES.profile.ru.privacyPolicy, "Политика конфиденциальности");
   assert.equal(PORTAL_DICTIONARIES.aiConsent.ru.revoke, "Отозвать согласие на ИИ");
+});
+
+// Слово владельца 04.12.2026 (CLAUDE.md, правило 8): одно слово «Портал», в тексте интерфейса нет «кабинет». Здесь исключений нет: подсказки про
+// чужие личные кабинеты (вузов, центров экзаменов) лежат в `document-guides.ts`, это не словарь портала.
+test("student portal texts say «портал», never «кабинет» (RU and KY, owner 04.12.2026)", () => {
+  const OLD_WORD = /кабинет|cabinet/iu;
+  const found = [];
+  const walk = (value, path) => {
+    if (typeof value === "string") {
+      if (OLD_WORD.test(value)) found.push(path);
+    } else if (value && typeof value === "object") {
+      for (const [key, inner] of Object.entries(value)) walk(inner, `${path}.${key}`);
+    }
+  };
+  for (const [namespace, dictionary] of Object.entries(PORTAL_DICTIONARIES)) {
+    for (const locale of ["ru", "ky"]) walk(dictionary[locale], `${namespace}.${locale}`);
+  }
+  for (const locale of ["ru", "ky"]) {
+    walk(getBoundaryStrings(locale), `boundary.${locale}`);
+    walk(getPasswordRecoveryStrings(locale), `recovery.${locale}`);
+  }
+  assert.deepEqual(found, []);
 });

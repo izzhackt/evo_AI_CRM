@@ -30,7 +30,7 @@ jest.mock("@/lib/supabase", () => ({
 }));
 
 describe("«Открыть анкету» у approved: экран анкеты только для чтения", () => {
-  it("статус и ответы показаны, а «Открыть кабинет», «Выйти» и исправления нет", async () => {
+  it("статус и ответы показаны, а «Открыть портал», «Выйти» и исправления нет", async () => {
     await renderPortal(<ApplicationRoute />, testApi(async () => ({ data: null, error: null, status: 200 }), { tier: "approved" }));
     expect(await screen.findByText("Тест Студентов")).toBeTruthy();
     expect(screen.getByTestId("application-status-pill")).toBeTruthy();

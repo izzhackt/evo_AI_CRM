@@ -226,7 +226,7 @@ const ANSWERED_ROWS = ALL_ROWS.map((item) => item.awaitState === "needs_reply"
 function threadPage() {
   const lines = [
     [false, "2026-09-24T04:10:00.000Z", "Здравствуйте! Хочу поступать в Китай на бакалавриат, с чего начать?"],
-    [true, "2026-09-24T04:40:00.000Z", "Здравствуйте! Начнём с документов: паспорт, аттестат и его перевод. Список уже в кабинете."],
+    [true, "2026-09-24T04:40:00.000Z", "Здравствуйте! Начнём с документов: паспорт, аттестат и его перевод. Список уже на портале."],
     [false, "2026-09-24T09:15:00.000Z", "Паспорт загрузила, аттестат отправлю завтра."],
     [true, "2026-09-24T10:02:00.000Z", "Отлично, паспорт видим. Проверим его сегодня."],
     [false, "2026-09-25T08:00:00.000Z", "Добрый день! Какие документы нужны для визы?"],
@@ -241,7 +241,7 @@ function threadPage() {
 
 const SNIPPETS = [
   { replySnippetId: "99999999-5555-4555-8555-000000000001", title: "Документы получены", body: "Документы получили, спасибо! Проверим в течение двух рабочих дней и напишем здесь.", audience: "admissions" },
-  { replySnippetId: "99999999-5555-4555-8555-000000000002", title: "Список документов для визы", body: "Для визы нужны: паспорт, фото 3×4, письмо о зачислении и справка о здоровье. Полный список — в разделе «Документы» кабинета.", audience: "all" },
+  { replySnippetId: "99999999-5555-4555-8555-000000000002", title: "Список документов для визы", body: "Для визы нужны: паспорт, фото 3×4, письмо о зачислении и справка о здоровье. Полный список — в разделе «Документы» портала.", audience: "all" },
   { replySnippetId: "99999999-5555-4555-8555-000000000003", title: "Перевод диплома", body: "Перевод диплома делаем в партнёрском бюро, срок — пять рабочих дней.", audience: "admissions" },
 ];
 
@@ -596,7 +596,7 @@ function pageMetrics() {
   const box = (element) => { if (!visible(element)) return null; const rect = element.getBoundingClientRect(); return { top: Math.round(rect.top * 10) / 10, bottom: Math.round(rect.bottom * 10) / 10 }; };
   const paint = (element) => (element ? { bg: getComputedStyle(element).backgroundColor, color: getComputedStyle(element).color, tone: element.dataset.tone ?? null } : null);
   const h1 = [...document.querySelectorAll("h1")].find(visible);
-  const list = document.querySelector('nav[aria-label="Переписки кабинета студента"]');
+  const list = document.querySelector('nav[aria-label="Переписки портала студента"]');
   const header = document.querySelector('[data-testid="case-chat-thread-header"]');
   const composer = main ? [...main.querySelectorAll("textarea")].find(visible) : null;
   const popover = document.querySelector("[popover]:popover-open");
@@ -611,7 +611,7 @@ function pageMetrics() {
     facts: document.querySelector('[data-testid="case-chat-case-facts"]')?.innerText.replace(/\s+/gu, " ").trim() ?? null,
     next: (() => { const pane = document.querySelector('[data-testid="case-chat-next"]'); return visible(pane) ? pane.textContent.trim() : null; })(),
     rows: [...document.querySelectorAll("[data-case-chat-row]")].filter(visible).map((element) => element.querySelector(".t-item")?.textContent.trim()),
-    listEmpty: document.querySelector('nav[aria-label="Переписки кабинета студента"] [role="status"]')?.parentElement.textContent.trim() ?? null,
+    listEmpty: document.querySelector('nav[aria-label="Переписки портала студента"] [role="status"]')?.parentElement.textContent.trim() ?? null,
     // Место заголовка: одна высота у обеих страниц переписки.
     // Шапка страницы, скрытая для глаз (`sr-only`), — корень в 1 px: h1 внутри сохраняет свой размер.
     h1Shown: h1 ? h1.parentElement.parentElement.getBoundingClientRect().height > 1 : false,

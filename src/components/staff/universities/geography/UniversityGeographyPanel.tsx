@@ -21,7 +21,7 @@ export function UniversityGeographyPanel({ institutionId, content, geography, ca
   }
   const institution = geography.institutions.find((item) => item.id === institutionId);
   if (!institution || !isStudyCountryCode(content.country)) {
-    return <div className={frame}><p className="t-body-compact text-fg-2">Город и стоимость ведутся только для вузов шести стран кабинета студента.</p></div>;
+    return <div className={frame}><p className="t-body-compact text-fg-2">Город и стоимость ведутся только для вузов шести стран портала студента.</p></div>;
   }
   return (
     <div className={frame} data-testid="university-geography">

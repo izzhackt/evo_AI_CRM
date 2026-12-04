@@ -156,7 +156,7 @@ test("prefers-reduced-motion zeroes the tokens and switches every entrance off",
 test("the shell keeps its smoke anchors while gaining the route wrapper and one tab indicator", () => {
   const shell = source("src/components/portal/Shell.tsx");
   assert.match(shell, /data-testid="student-portal-shell"/u);
-  assert.match(shell, /aria-label="Разделы кабинета"/u);
+  assert.match(shell, /aria-label="Разделы портала"/u);
   assert.match(shell, /<div id="portal-content" tabIndex=\{-1\} className="pt-content v3-world">/u);
   assert.match(shell, /<div key=\{pathname\} className="pt-route">\s*\{children\}\s*<\/div>/u);
   assert.match(shell, /<span aria-hidden="true" className="pt-nav-indicator" \/>/u);

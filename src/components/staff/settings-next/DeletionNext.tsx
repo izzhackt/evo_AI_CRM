@@ -83,7 +83,7 @@ export function DeletionNext({ queue, detail, listHref, nowIso }: Readonly<{ que
         onRowClick={(row) => go(row.id, `${listHref}&request=${encodeURIComponent(row.id)}`)}
         searchPlaceholder="Найти запрос"
         columnMenu={false}
-        empty={<div data-testid="v3-deletions-empty"><EmptyState title="Запросов на удаление нет" description="Запрос появится здесь, когда человек нажмёт «Удалить аккаунт» в кабинете или в приложении iPhone. Срок — 30 дней с даты запроса." /></div>}
+        empty={<div data-testid="v3-deletions-empty"><EmptyState title="Запросов на удаление нет" description="Запрос появится здесь, когда человек нажмёт «Удалить аккаунт» на портале или в приложении iPhone. Срок — 30 дней с даты запроса." /></div>}
       />
       <DetailSheet onEscapeKeyDown={sheetEscape} open={target !== null} onOpenChange={(next) => { if (!next && guard.allowClose()) go(null, listHref); }} title={title}
         description={ready && detail.status === "ready" ? `${accountDeletionKindWord(detail.detail.kind, detail.detail.applicationSubmitted)}${detail.detail.email ? ` · ${detail.detail.email}` : ""}` : undefined}>

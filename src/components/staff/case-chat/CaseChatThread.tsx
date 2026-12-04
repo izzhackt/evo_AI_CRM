@@ -754,7 +754,7 @@ function CaseChatThreadView({
       {failureNotice}
       {page.studentHasPortal === false ? (
         <p role="status" data-testid="v3-case-chat-no-portal" className="border-b border-border px-3 py-2 t-body-compact text-warn">
-          У студента нет кабинета: он не увидит это сообщение. Свяжитесь с ним другим способом.
+          У студента нет портала: он не увидит это сообщение. Свяжитесь с ним другим способом.
         </p>
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -822,7 +822,7 @@ function CaseChatList({
 }>) {
   const showRows = !loading && current;
   return (
-    <nav aria-label="Переписки кабинета студента" className={`${hidden ? "hidden @2xl:flex" : "flex"} w-full flex-col border-border @2xl:w-[320px] @2xl:shrink-0 @2xl:border-e`}>
+    <nav aria-label="Переписки портала студента" className={`${hidden ? "hidden @2xl:flex" : "flex"} w-full flex-col border-border @2xl:w-[320px] @2xl:shrink-0 @2xl:border-e`}>
       <div className="flex flex-col gap-2 border-b border-border p-3">
         {/* Очереди на виду (Э5): число — из того же чтения, только из полного; «Все» без числа. */}
         <div role="group" aria-label="Очередь переписок" data-testid="case-chat-queues" className="-mx-1 flex flex-wrap">

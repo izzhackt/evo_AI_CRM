@@ -1089,6 +1089,8 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "privacy.policy.accept": "Студент принял политику конфиденциальности",
   // Видео в шагах пути (миграция 390). В записи только ключ, состояние и вид источника.
   "timeline.video.change": "Видео в пути студента изменено",
+  // Теги дела (миграция 397): поставлен или снят тег (у Китая — контрагент).
+  "case.tag.change": "Теги дела изменены",
 } satisfies Readonly<Record<PlatformAuditAction, string>>;
 
 const JOURNAL_OBJECT_WORD: Readonly<Record<string, string>> = {

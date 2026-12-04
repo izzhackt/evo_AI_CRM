@@ -6701,6 +6701,34 @@ SQL
       exit 1
     fi
   fi
+  # «Теги дела и сведения доски» (migration 397, 04.12.2026). Matched by name, not number. Right after it a second apply refuses
+  # (a397_already_applied), then the suite, insisting on its marker. The suite proves: forced RLS and no grants on both tables;
+  # adding and removing a tag needs case.update.append on the case; one name per organization; replay and conflict by request_id;
+  # the tag list and board facts for staff with case.read.full only; the cabinet state only for the administrator and the case's
+  # curator; the journal allowlist has case.tag.change.
+  if [[ "$(basename "$migration")" == *_platform_case_tags.sql ]]; then
+    t397_again_log="$(mktemp -t evo-t397-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t397_again_log" 2>&1; then
+      echo "migration 397 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a397_already_applied" "$t397_again_log"; then
+      echo "a second apply of migration 397 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t397_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t397_again_log"
+    case_tags_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_tags.sql </dev/null)"
+    printf '%s\n' "$case_tags_log"
+    if ! grep -q 'A397_CASE_TAGS_SUITE_PASSED' <<<"$case_tags_log"; then
+      echo "platform_case_tags.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Кто дал поручение — постоянным id» (migration 391, 04.12.2026). Matched by name, not number. Right after it a second
   # apply refuses (a391_run_json_anchor_drift), then the suite, insisting on its marker. The suite proves: the run row names
   # its starter by membership id (null for runs nobody started), every key of 317 keeps its value, exactly one key is new, and

@@ -32,8 +32,8 @@ function Moment({ at, label, exact }: Readonly<{ at: string; label: string; exac
 
 type Focus = Readonly<{
   /**
-   * Первая строка, открытая «Показать ещё»: фокус переходит на неё
-   * (`FeedMore`), а не падает на страницу.
+   * Первая строка, открытая «Показать ещё»: фокус переходит на неё,
+   * а не падает на страницу.
    */
   focusTarget?: boolean;
 }>;

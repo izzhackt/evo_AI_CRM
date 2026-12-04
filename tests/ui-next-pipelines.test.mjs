@@ -562,7 +562,7 @@ test("«Воронка поступления» (25.11.2026): «Страна» �
   assert.match(page, /\.\.\.\(curatorOptions\.length > 0 \|\| query\.curator !== null \? \[\{ key: "curator", label: "Куратор", valueLabel: null, options: curatorChoices \}\] : \[\]\)/u);
   assert.match(page, /\.\.\.\(query\.curator !== null && !curatorOptions\.some\(\(option\) => option\.membershipId === query\.curator\)\s*\? \[\{ key: query\.curator, label: "Выбранный куратор", href: boardHref\(query\), selected: true \}\]/u,
     "куратор из адреса, которого нет в списке, не пропадает из панели");
-  assert.match(page, /const resetHref = boardHref\(\{ tab: query\.tab, q: null, country: null, curator: null \}\);/u, "«Сбросить» снимает оба");
+  // Что «Сбросить» снимает все фильтры, проверяет поведением тест страницы в tests/ui-next-students.test.mjs.
   assert.match(page, /<FilterPanel menus=\{filterMenus\} resetHref=\{filtersActive \? resetHref : null\} \/>/u, "«Сбросить» в панели, когда что-то выбрано");
 });
 

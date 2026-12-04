@@ -26,8 +26,11 @@ let removedChip: HTMLElement | null = null;
 /** Выбранный вариант фильтра, если он не первый (первый — «Все …», «Любой срок», «Открытые», «По сроку шага»: значение по умолчанию). */
 function chosenOf(menu: LinkFilterMenu): Readonly<{ option: LinkFilterOption; clearHref: string }> | null {
   const [first] = menu.options;
-  const option = menu.options.find((entry) => entry.selected);
-  return first && option && option.key !== first.key ? { option, clearHref: first.href } : null;
+  // Меню с несколькими выбранными (теги доски поступления, 04.12.2026) — один чип со всеми именами через запятую.
+  const chosen = menu.options.filter((entry) => entry.selected && entry.key !== first?.key);
+  if (!first || chosen.length === 0) return null;
+  const option = chosen.length === 1 ? chosen[0] : { ...chosen[0], label: chosen.map((entry) => entry.label).join(", ") };
+  return { option, clearHref: first.href };
 }
 
 /**

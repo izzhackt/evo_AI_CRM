@@ -272,15 +272,19 @@ test("прежний адрес EVO Docs (`?section=docs`, с видом и по
 /* ---------------------------------------------------------------- «Воронка поступления»: прежние адреса очередей проверки */
 
 /** Страница доски с подменёнными границами сервера и клиентскими частями: нужны только её решения (переадресация, 404, части шапки). */
-const boardPage = (params, who = ADMIN, directions = []) => {
-  const seen = { board: 0, curators: 0, directions: 0, country: undefined };
+const boardPage = (params, who = ADMIN, directions = [], data = {}) => {
+  const seen = { board: 0, curators: 0, directions: 0, country: undefined, facts: 0 };
   const part = (name) => ({ [name]: (props) => createElement("div", { "data-part": name, ...Object.fromEntries(Object.keys(props).filter((key) => typeof props[key] === "string").map((key) => [`data-${key}`, props[key]])) }) });
   const stubs = {
     ...browserStubs,
     "src/lib/platform-guards.ts": { requireV3PageActor: async () => who },
     "src/lib/platform-admissions-pipeline.ts": { readAdmissionsPipelineBoard: async (_actor, input) => {
-      seen.board += 1; seen.country = input.country; return { rows: [], truncated: false };
+      seen.board += 1; seen.country = input.country; return { rows: data.rows ?? [], truncated: false };
     } },
+    "src/lib/v3/case-tags-source.ts": {
+      readCaseTagOptions: async () => data.tagOptions ?? [],
+      readAdmissionsBoardFacts: async () => { seen.facts += 1; return data.facts ?? new Map(); },
+    },
     "src/lib/v3/staff-own-directions-source.ts": { readStaffOwnDirections: async () => { seen.directions += 1; return directions; } },
     "src/lib/server/student-portal-curator-options.ts": { listStudentPortalActiveCurators: async () => { seen.curators += 1; return []; } },
     "src/lib/v3/admissions-direct-student-source.ts": { readAdmissionsDirectCuratorOptions: async () => ({ options: [], withoutCurator: true }) },
@@ -334,7 +338,7 @@ test("«Воронка поступления» открывается стра�
   const myBoard = await my.element();
   assert.equal(my.seen.country, "MY");
   assert.equal(my.seen.directions, 1);
-  assert.deepEqual(myBoard.props.query, { q: null, country: "MY", curator: null, countryParam: "MY" });
+  assert.deepEqual(myBoard.props.query, { q: null, country: "MY", curator: null, countryParam: "MY", filterParams: [] });
   const myMenu = boardCountryMenu(myBoard);
   assert.equal(myMenu.options.find((option) => option.selected).key, "MY");
   assert.equal(myMenu.options.find((option) => option.key === "all").href, "/admissions-pipeline?country=all");
@@ -342,7 +346,7 @@ test("«Воронка поступления» открывается стра�
   // Поиск отправляет страну явно: найденное остаётся в выбранной стране, а не «прыгает» обратно к умолчанию.
   const hiddenCountry = (board) => {
     const search = boardToolbarPart(board, (node) => node.type?.name === "BoardSearch");
-    const inputs = [search.props.hidden.props.children].flat().filter(Boolean);
+    const inputs = [search.props.hidden.props.children].flat(2).filter(Boolean);
     return inputs.find((input) => input.props.name === "country")?.props.value ?? null;
   };
   assert.equal(hiddenCountry(myBoard), "MY");
@@ -355,7 +359,7 @@ test("«Воронка поступления» открывается стра�
     const run = boardPage({}, ADMIN, directions);
     const board = await run.element();
     assert.equal(run.seen.country, null, JSON.stringify(directions));
-    assert.deepEqual(board.props.query, { q: null, country: null, curator: null, countryParam: null }, JSON.stringify(directions));
+    assert.deepEqual(board.props.query, { q: null, country: null, curator: null, countryParam: null, filterParams: [] }, JSON.stringify(directions));
     const menu = boardCountryMenu(board);
     assert.equal(menu.options.find((option) => option.selected).key, "all");
     assert.equal(menu.options.find((option) => option.key === "all").href, "/admissions-pipeline", "у сотрудника без страны «Все страны» — без параметра");
@@ -367,7 +371,7 @@ test("«Воронка поступления» открывается стра�
   const all = boardPage({ country: "all", tab: "visa" }, STAFF, ["MY"]);
   const allBoard = await all.element();
   assert.deepEqual([all.seen.country, all.seen.directions], [null, 0]);
-  assert.deepEqual(allBoard.props.query, { q: null, country: null, curator: null, countryParam: "all" });
+  assert.deepEqual(allBoard.props.query, { q: null, country: null, curator: null, countryParam: "all", filterParams: [] });
   assert.equal(allBoard.props.tabs.find((tab) => tab.key === "admission").href, "/admissions-pipeline?country=all", "вкладки не теряют «все страны»");
   assert.equal(hiddenCountry(allBoard), "all", "и поиск тоже");
   assert.equal(hiddenCountry(await boardPage({}, ADMIN, []).element()), null, "у сотрудника без страны поиск без параметра, как раньше");
@@ -654,4 +658,40 @@ test("«?» и текст: пояснения за «?», предупрежде
   assert.match(read("src/components/staff/universities-next/ManageIndexNext.tsx"), /Не удалось загрузить черновики\./u);
   assert.match(read("src/components/staff/universities-next/ManageIndexNext.tsx"), /help="Исходные материалы для проверки, не опубликованные записи;/u, "пояснение о подготовленных сведениях — за «?»");
   assert.match(read("src/components/staff/universities-next/UniversitiesListNext.tsx"), /Каталог длиннее предела полного чтения: порядок — по названию/u);
+});
+
+test("«Воронка поступления»: фильтры тегов, набора, задач и кабинета — в панели и в адресе; доска получает только подходящие дела (04.12.2026)", async () => {
+  const id = (n) => `dddddddd-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const TAG_A = "aaaaaaaa-0000-4000-8000-000000000001";
+  const TAG_B = "bbbbbbbb-0000-4000-8000-000000000002";
+  const row = (n, over = {}) => ({ studentCaseId: id(n), studentDisplayName: `Студент ${n}`, targetCountry: "CN", primaryInstitutionName: null,
+    currentCuratorMembershipId: null, currentCuratorDisplayName: null, pipelineStage: "documents", awaitingAck: false, overdue: false,
+    needsReply: false, intakeLabel: null, ...over });
+  const rows = [row(1, { intakeLabel: "Осень 2027" }), row(2, { overdue: true }), row(3)];
+  const facts = new Map([
+    [id(1), { studentCaseId: id(1), tags: [{ id: TAG_A, name: "ALEX" }], openTasks: 0, cabinet: "signed_in" }],
+    [id(2), { studentCaseId: id(2), tags: [{ id: TAG_B, name: "CHIVISION" }], openTasks: 1, cabinet: "never" }],
+    [id(3), { studentCaseId: id(3), tags: [], openTasks: 0, cabinet: "none" }],
+  ]);
+  const data = { rows, facts, tagOptions: [{ id: TAG_A, name: "ALEX", cases: 1 }, { id: TAG_B, name: "CHIVISION", cases: 1 }] };
+  const menu = (board, key) => boardFilterPanel(board).props.menus.find((entry) => entry.key === key);
+
+  const all = await boardPage({ country: "CN" }, ADMIN, [], data).element();
+  assert.deepEqual(all.props.rows.map((card) => card.studentCaseId), [id(1), id(2), id(3)]);
+  assert.deepEqual(all.props.rows[0].tags, [{ id: TAG_A, name: "ALEX" }], "теги — на карточке");
+  assert.deepEqual(["tag", "intake", "tasks", "cabinet"].map((key) => Boolean(menu(all, key))), [true, true, true, true]);
+  assert.equal(menu(all, "tag").options.find((option) => option.key === TAG_B).href, `/admissions-pipeline?country=CN&tag=${TAG_B}`);
+  assert.equal(boardFilterPanel(all).props.resetHref, "/admissions-pipeline", "выбранная страна — фильтр: «Сбросить» есть");
+
+  const tagged = await boardPage({ country: "CN", tag: [TAG_A, TAG_B] }, ADMIN, [], data).element();
+  assert.deepEqual(tagged.props.rows.map((card) => card.studentCaseId), [id(1), id(2)], "любой из выбранных тегов");
+  assert.equal(menu(tagged, "tag").options.find((option) => option.key === TAG_A).href, `/admissions-pipeline?country=CN&tag=${TAG_B}`, "повторное нажатие снимает тег");
+  assert.deepEqual(tagged.props.query.filterParams, [["tag", TAG_A], ["tag", TAG_B]], "фильтры уходят в ссылки доски и в «Назад» с дела");
+  assert.equal(tagged.props.tabs.find((tab) => tab.key === "visa").href, `/admissions-pipeline?tab=visa&country=CN&tag=${TAG_A}&tag=${TAG_B}`);
+
+  const noTasks = await boardPage({ country: "CN", tasks: "none", cabinet: "none" }, ADMIN, [], data).element();
+  assert.deepEqual(noTasks.props.rows.map((card) => card.studentCaseId), [id(3)]);
+  const overdue = await boardPage({ country: "CN", tasks: "overdue", intake: "Осень 2027" }, ADMIN, [], data).element();
+  assert.deepEqual(overdue.props.rows, [], "фильтры складываются");
+  await assert.rejects(boardPage({ tasks: "later" }, ADMIN, [], data).element(), /NEXT_NOT_FOUND/u, "чужое значение — 404");
 });

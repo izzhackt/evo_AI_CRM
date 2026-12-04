@@ -19,6 +19,13 @@ import {
   parseCaseTagOptions,
   parseCaseTagWrite,
 } from "../src/lib/case-tags-contract.ts";
+import {
+  admissionsBoardFilterChoices,
+  boardFilterParams,
+  filterAdmissionsBoard,
+  parseAdmissionsBoardFilterState,
+} from "../src/lib/v3/admissions-board-filters.ts";
+import { admissionsBoardReturnHref, parseAdmissionsBoardReturnTo } from "../src/lib/v3/admissions-board-return.ts";
 
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -96,4 +103,59 @@ test("«Теги» в «Сведениях» дела: чипы с именам�
   const editable = render({ tags: [{ id: A, name: "ALEX" }], canEdit: true });
   assert.match(editable, /data-testid="v3-case-tags-edit"[^>]*>Изменить</u);
   assert.match(render({ tags: [], canEdit: false }), />Нет</u);
+});
+
+const row = (n, over = {}) => ({
+  studentCaseId: `dddddddd-0000-4000-8000-${String(n).padStart(12, "0")}`, studentDisplayName: `Студент ${n}`, targetCountry: "CN",
+  primaryInstitutionName: null, currentCuratorMembershipId: null, currentCuratorDisplayName: null, pipelineStage: "documents",
+  awaitingAck: false, overdue: false, needsReply: false, intakeLabel: null, ...over,
+});
+
+test("фильтры доски: разбор адреса; чужое значение — 404 (null); порядок параметров постоянный", () => {
+  assert.deepEqual(parseAdmissionsBoardFilterState({}), { tags: [], intake: null, tasks: null, cabinet: null });
+  assert.deepEqual(parseAdmissionsBoardFilterState({ tag: [A, B.toUpperCase(), A], intake: " Осень 2027 ", tasks: "none", cabinet: "never" }),
+    { tags: [A, B], intake: "Осень 2027", tasks: "none", cabinet: "never" });
+  for (const bad of [{ tag: "x" }, { tasks: "later" }, { cabinet: "yes" }, { intake: ["a", "b"] }, { intake: "a\u0007" },
+    { tag: Array.from({ length: 11 }, (_, i) => `aaaaaaaa-0000-4000-8000-${String(i).padStart(12, "0")}`) }]) {
+    assert.equal(parseAdmissionsBoardFilterState(bad), null, JSON.stringify(bad));
+  }
+  assert.deepEqual(boardFilterParams({ tags: [A, B], intake: "Осень 2027", tasks: "overdue", cabinet: "signed_in" }),
+    [["tag", A], ["tag", B], ["intake", "Осень 2027"], ["tasks", "overdue"], ["cabinet", "signed_in"]]);
+});
+
+test("фильтры доски: тег — любой из выбранных; набор; без задач; просрочено; кабинет — только у дел, чьё состояние видно", () => {
+  const rows = [row(1, { intakeLabel: "Осень 2027" }), row(2, { overdue: true }), row(3), row(4)];
+  const facts = parseAdmissionsBoardFacts({ rows: [
+    { student_case_id: rows[0].studentCaseId, tags: [{ id: A, name: "ALEX" }], open_tasks: 0, cabinet: "signed_in" },
+    { student_case_id: rows[1].studentCaseId, tags: [{ id: B, name: "CHIVISION" }], open_tasks: 2, cabinet: null },
+    { student_case_id: rows[2].studentCaseId, tags: [], open_tasks: 0, cabinet: "never" },
+  ] });
+  const ids = (filters) => filterAdmissionsBoard(rows, facts, { tags: [], intake: null, tasks: null, cabinet: null, ...filters }).map((card) => Number(card.studentCaseId.slice(-1)));
+  assert.deepEqual(ids({}), [1, 2, 3, 4], "без фильтров — все дела");
+  assert.deepEqual(ids({ tags: [A] }), [1]);
+  assert.deepEqual(ids({ tags: [A, B] }), [1, 2], "любой из выбранных тегов");
+  assert.deepEqual(ids({ intake: "Осень 2027" }), [1]);
+  assert.deepEqual(ids({ tasks: "overdue" }), [2]);
+  assert.deepEqual(ids({ tasks: "none" }), [1, 3], "дело без сведений (4) под «без задач» не попадает");
+  assert.deepEqual(ids({ cabinet: "never" }), [3]);
+  assert.deepEqual(ids({ cabinet: "signed_in", tags: [A] }), [1], "фильтры складываются");
+  assert.deepEqual(filterAdmissionsBoard(rows, facts, { tags: [], intake: null, tasks: null, cabinet: null })[0].tags, [{ id: A, name: "ALEX" }], "теги — на карточке");
+
+  const choices = admissionsBoardFilterChoices({ filters: { tags: [A], intake: null, tasks: null, cabinet: null }, rows, facts,
+    tagOptions: [{ id: A, name: "ALEX", cases: 1 }, { id: B, name: "CHIVISION", cases: 1 }] });
+  assert.deepEqual(choices.tags.map((choice) => [choice.key, choice.selected, choice.filters.tags]),
+    [["all", false, []], [A, true, []], [B, false, [A, B]]], "тег — переключатель в наборе");
+  assert.deepEqual(choices.intake.map((choice) => choice.label), ["Все наборы", "Осень 2027"], "наборы — только встречающиеся");
+  assert.deepEqual(choices.cabinet.map((choice) => choice.label), ["Все", "Входил", "Не входил", "Кабинета нет"]);
+  const blind = admissionsBoardFilterChoices({ filters: { tags: [], intake: null, tasks: null, cabinet: null }, rows, tagOptions: [],
+    facts: parseAdmissionsBoardFacts({ rows: [{ student_case_id: rows[0].studentCaseId, tags: [], open_tasks: 0, cabinet: null }] }) });
+  assert.deepEqual([blind.tags, blind.cabinet], [[], []], "без тегов и без видимых кабинетов — этих меню нет");
+});
+
+test("«Назад» с дела хранит фильтры доски: теги повторяются, чужие значения не переносятся", () => {
+  const href = admissionsBoardReturnHref({ country: "CN" }, [["tag", A], ["tag", B], ["tasks", "none"], ["cabinet", "x"]]);
+  assert.equal(href, `/admissions-pipeline?country=CN&tag=${A}&tag=${B}&tasks=none`);
+  assert.equal(parseAdmissionsBoardReturnTo(href), href);
+  assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?tasks=none&tasks=overdue"), null, "один параметр — один раз, кроме тегов");
+  assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?intake=%D0%9E%D1%81%D0%B5%D0%BD%D1%8C"), "/admissions-pipeline?intake=%D0%9E%D1%81%D0%B5%D0%BD%D1%8C");
 });

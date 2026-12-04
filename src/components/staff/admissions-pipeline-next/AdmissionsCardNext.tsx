@@ -10,6 +10,7 @@ import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { cn } from "@/lib/utils";
 import { columnFor } from "@/lib/admissions-pipeline-steps";
+import type { CaseTag } from "@/lib/case-tags-contract";
 import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
 import { admissionsBoardCaseHref } from "@/lib/v3/admissions-board-return";
 import { caseChatAwaitState, caseCountry } from "@/lib/v3/wording";
@@ -44,7 +45,8 @@ function StageDot({ stage, direction }: Readonly<{ stage: AdmissionsPipelineStag
 }
 
 export function AdmissionsCardBody({ row, showCurator, returnTo, direction = null }: Readonly<{
-  row: AdmissionsPipelineRow;
+  /** Строка доски; `tags` — теги дела (397) из сведений доски, когда они прочитаны. */
+  row: AdmissionsPipelineRow & Readonly<{ tags?: readonly CaseTag[] }>;
   showCurator: boolean;
   returnTo: string;
   /** Направление доски: точка этапа берёт цвет колонки, в которой доска показывает дело. */
@@ -57,6 +59,17 @@ export function AdmissionsCardBody({ row, showCurator, returnTo, direction = nul
     row.intakeLabel ? (
       <span key="intake" data-testid="v3-admissions-card-intake" className="inline-flex max-w-full min-w-0" title={`Набор: ${row.intakeLabel}`}>
         <StatusBadge label={row.intakeLabel} tone="neutral" className="max-w-full min-w-0 shrink truncate" />
+      </span>
+    ) : null,
+    // Теги дела (04.12.2026, контрагент у Китая): нейтральные чипы, два первых и «+N» — данные не раскрашиваются.
+    ...(row.tags ?? []).slice(0, 2).map((tag) => (
+      <span key={`tag:${tag.id}`} data-testid="v3-admissions-card-tag" className="inline-flex max-w-full min-w-0" title={`Тег: ${tag.name}`}>
+        <StatusBadge label={tag.name} tone="neutral" className="max-w-full min-w-0 shrink truncate" />
+      </span>
+    )),
+    (row.tags?.length ?? 0) > 2 ? (
+      <span key="tags-more" title={(row.tags ?? []).slice(2).map((tag) => tag.name).join(", ")}>
+        <StatusBadge label={`+${(row.tags?.length ?? 0) - 2}`} tone="neutral" />
       </span>
     ) : null,
     row.overdue ? <StatusBadge key="overdue" label="просрочено" tone="danger" /> : null,

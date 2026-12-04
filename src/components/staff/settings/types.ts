@@ -30,7 +30,7 @@ export const SECTIONS = [
   { key: "reports", view: null, title: "Отчёты" },
   { key: "curators", view: null, title: "Кураторы стран" },
   { key: "payment", view: null, title: "Реквизиты для оплаты" },
-  { key: "students", view: null, title: "Кабинеты студентов" },
+  { key: "students", view: null, title: "Портал студента" },
   { key: "facts", view: null, title: "Факты" },
   { key: "videos", view: null, title: "Видео" },
   { key: "journal", view: null, title: "Журнал действий" },

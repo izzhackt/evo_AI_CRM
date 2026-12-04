@@ -413,7 +413,7 @@ export function Shell({
           {/* Смоук-якорь: aria-label не локализуется до совместного PR со смоук-скриптом. */}
           <nav
             ref={navRef}
-            aria-label="Разделы кабинета"
+            aria-label="Разделы портала"
             className="pt-nav"
             onBlur={closeWhenFocusLeaves}
           >

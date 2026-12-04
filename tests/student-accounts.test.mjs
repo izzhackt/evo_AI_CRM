@@ -386,8 +386,8 @@ test("the case card (363, 374): the curator whom the database gave the cabinet s
     [fileURLToPath(new URL("./e2e/case-static-render.cjs", import.meta.url)), "--json"],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })).map((surface) => [surface.name, surface.html]));
   const form = surfaces.get("curator-cabinet");
-  assert.match(form, /data-testid="case-cabinet-account"/u, "the curator of the case sees «Открыть кабинет»");
-  assert.doesNotMatch(form, />Доступ к порталу</u, "«⋯» has no «Доступ к порталу»: the cabinet is the card «Кабинет студента»");
+  assert.match(form, /data-testid="case-cabinet-account"/u, "the curator of the case sees «Открыть портал»");
+  assert.doesNotMatch(form, />Доступ к порталу</u, "«⋯» has no «Доступ к порталу»: the portal is the card «Портал студента»");
   const open = surfaces.get("curator-cabinet-open");
   assert.match(open, /data-testid="case-cabinet-reset"/u, "the curator of the case sees the new-password action of an open cabinet (374)");
   assert.match(open, /aidai\.chynarova/u, "… with the student's login");

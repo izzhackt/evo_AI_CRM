@@ -84,7 +84,7 @@ export function aiConsentChip(consent: StaffAiConsent): AiConsentChip {
     return { tone: "neutral", label: "ИИ: разрешено", title: "Студент разрешил ИИ-помощников: помощники могут читать его документы и переписку." };
   }
   return consent.aiAllowed
-    ? { tone: "neutral", label: "ИИ: не спрашивали", title: "У студента нет кабинета: помощники работают по договору и политике конфиденциальности." }
+    ? { tone: "neutral", label: "ИИ: не спрашивали", title: "У студента нет портала: помощники работают по договору и политике конфиденциальности." }
     : { tone: "neutral", label: "ИИ: не спрашивали", title: "Студент ещё не решил или разрешил на прежней версии текста: пока он не разрешит снова, помощники не читают его документы и переписку." };
 }
 
@@ -98,5 +98,5 @@ export function aiConsentLine(consent: StaffAiConsent): Readonly<{ words: string
   const { title } = aiConsentChip(consent);
   if (consent.status === "declined") return { words: "Студент не разрешил", hint: title };
   if (consent.status === "granted") return { words: "Студент разрешил", hint: title };
-  return { words: consent.aiAllowed ? "У студента нет кабинета" : "Студент ещё не решил", hint: title };
+  return { words: consent.aiAllowed ? "У студента нет портала" : "Студент ещё не решил", hint: title };
 }

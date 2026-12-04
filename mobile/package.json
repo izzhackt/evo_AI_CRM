@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@formatjs/intl-pluralrules": "^7.0.4",
+    "@leeoniya/ufuzzy": "1.0.19",
     "@maplibre/maplibre-react-native": "^11.5.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.119.0",
@@ -80,6 +81,7 @@
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/src/$1",
       "^@web/(.*)$": "<rootDir>/../src/$1",
+      "^@leeoniya/ufuzzy$": "<rootDir>/node_modules/@leeoniya/ufuzzy",
       "^react$": "<rootDir>/node_modules/react",
       "^react/(.*)$": "<rootDir>/node_modules/react/$1",
       "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",

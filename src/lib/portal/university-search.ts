@@ -1,7 +1,11 @@
+import { filterBySearch, hasSearchText, matchesQuery, rankBySearch } from "../search-match.ts";
+
 /**
- * Поиск по названию вуза (S3, план 7.3). Отдельный файл без зависимостей:
- * его выполняет браузер на первом экране «Университетов», и в клиентскую
- * сборку не попадают разборщики и библиотека фото.
+ * Поиск по названию вуза (S3, план 7.3). Отдельный файл без разборщиков: его
+ * выполняет браузер на первом экране «Университетов», и в клиентскую сборку не
+ * попадают разборщики и библиотека фото. Сравнение — общий модуль
+ * `src/lib/search-match.ts` (04.12.2026): ё = е, латиница ↔ кириллица, начало
+ * слова, подстрока, опечатка.
  */
 /**
  * Нормализация для поиска по названию: без регистра и диакритики, единый
@@ -21,20 +25,19 @@ export function normalizeUniversitySearch(value: string): string {
     .trim();
 }
 
-/** Все слова запроса есть в тексте (без регистра и диакритики); пустой запрос ничего не находит. */
+/** Все слова запроса нашлись в тексте (общий поиск); пустой запрос ничего не находит. */
 export function matchesSearch(haystack: string, query: string): boolean {
-  const words = normalizeUniversitySearch(query).split(" ").filter(Boolean);
-  if (words.length === 0) return false;
-  const text = normalizeUniversitySearch(haystack);
-  return words.every((word) => text.includes(word));
+  return hasSearchText(query) && matchesQuery(query, haystack);
 }
 
 /**
- * Вузы, в названии которых (или в `search`: город, страна) есть все слова
- * запроса; порядок индекса сохраняется.
+ * Вузы, в названии которых (или в `search`: город, страна) нашлись все слова
+ * запроса; пустой запрос ничего не находит. Лучшие совпадения сверху (название
+ * целиком, начало слова, подстрока, опечатка), внутри — порядок индекса.
  */
 export function searchUniversities<T extends Readonly<{ name: string; search?: string }>>(items: readonly T[], query: string): readonly T[] {
-  return items.filter((item) => matchesSearch(item.search ? `${item.name} ${item.search}` : item.name, query));
+  if (!hasSearchText(query)) return [];
+  return rankBySearch(items, query, (item) => [item.name, item.search]);
 }
 
 /**
@@ -42,5 +45,15 @@ export function searchUniversities<T extends Readonly<{ name: string; search?: s
  * программ английские, описания русские — по одному названию «компьютер» и «магистратура» не находили ничего.
  */
 export function searchPrograms<T extends Readonly<{ title: string; summary: string }>>(items: readonly T[], query: string): readonly T[] {
-  return items.filter((item) => matchesSearch(`${item.title} ${item.summary}`, query));
+  if (!hasSearchText(query)) return [];
+  return filterBySearch(items, query, (item) => [item.title, item.summary]);
+}
+
+/**
+ * Записи, в тексте которых нашлись все слова запроса, в прежнем порядке; пустой запрос ничего не находит. Одним проходом
+ * по списку, а не `matchesSearch` на каждую строку: опечатки ищутся сразу по всем записям.
+ */
+export function searchByText<T>(items: readonly T[], query: string, text: (item: T) => string): readonly T[] {
+  if (!hasSearchText(query)) return [];
+  return filterBySearch(items, query, (item) => [text(item)]);
 }

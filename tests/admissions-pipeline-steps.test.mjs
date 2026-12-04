@@ -172,7 +172,8 @@ test("the board places every card by columnFor and takes its steps from the «С
   const page = read("src/app/(staff)/admissions-pipeline/page.tsx");
   assert.match(engine, /const direction = admissionsPipelineDirectionOfCountry\(query\.country\);/u);
   assert.match(engine, /const tabStages = pipelineTabSteps\(direction, tab\)\.map\(\(step\) => step\.key\);/u);
-  assert.match(board, /rows=\{board\.cards\.filter\(\(row\) => board\.columnOf\(row\) === stage\)\}/u);
+  // Колонка получает дела, отобранные поиском (`cards`), и раскладывает их тем же columnOf.
+  assert.match(board, /rows=\{cards\.filter\(\(row\) => board\.columnOf\(row\) === stage\)\}/u);
   assert.doesNotMatch(board, /row\.pipelineStage === stage/u, "no card is filtered by its raw step");
   assert.match(page, /stageTabFor\(row\.pipelineStage, direction\) === tabKey/u);
   // Что фильтр «Страна» доходит до чтения доски, проверяет поведением тест страницы в tests/ui-next-students.test.mjs

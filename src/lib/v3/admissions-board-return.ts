@@ -1,5 +1,6 @@
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "../platform-admissions-pipeline-contract.ts";
 import { isPlatformApplicationCountryCode } from "../platform-application-contract.ts";
+import { ADMISSIONS_PIPELINE_ALL_COUNTRIES } from "./admissions-pipeline-country.ts";
 
 /**
  * Дело из «Воронки поступления» (решение владельца 06.11.2026): карточка открывается на вкладке, которая соответствует
@@ -17,7 +18,8 @@ const CONTROL = /[\u0000-\u001F\u007F]/u;
 const VALID: Readonly<Record<string, (value: string) => boolean>> = Object.freeze({
   tab: (value) => value === "admission" || value === "visa",
   q: (value) => value.length <= 200 && !CONTROL.test(value),
-  country: (value) => isPlatformApplicationCountryCode(value),
+  // `all` — явное «Все страны» (без параметра доска открывается страной куратора, 04.12.2026).
+  country: (value) => value === ADMISSIONS_PIPELINE_ALL_COUNTRIES || isPlatformApplicationCountryCode(value),
   curator: (value) => UUID.test(value),
   stage: (value) => (ADMISSIONS_PIPELINE_STAGES as readonly string[]).includes(value),
 });

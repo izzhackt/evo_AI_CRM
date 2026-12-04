@@ -93,8 +93,9 @@ function plan(operation: GeographyOperation, payload: Row, requestId: string, to
     }
     case "fx_rate_set": {
       if (!exact(payload, ["currency", "asOf", "unitsPerUsd", "sourceName", "sourceUrl"]) || typeof payload.unitsPerUsd !== "number"
-        || ![payload.currency, payload.asOf, payload.sourceName].every((item) => typeof item === "string") || !(payload.sourceUrl === null || typeof payload.sourceUrl === "string")) return null;
-      const { input, errors } = fxInput({ currency: payload.currency as string, asOf: payload.asOf as string, unitsPerUsd: String(payload.unitsPerUsd), sourceName: payload.sourceName as string, sourceUrl: (payload.sourceUrl as string | null) ?? "" }, today);
+        || ![payload.currency, payload.asOf].every((item) => typeof item === "string")
+        || ![payload.sourceName, payload.sourceUrl].every((item) => item === null || typeof item === "string")) return null;
+      const { input, errors } = fxInput({ currency: payload.currency as string, asOf: payload.asOf as string, unitsPerUsd: String(payload.unitsPerUsd), sourceName: (payload.sourceName as string | null) ?? "", sourceUrl: (payload.sourceUrl as string | null) ?? "" }, today);
       if (errors.size || input.currency !== payload.currency || input.sourceName !== payload.sourceName || input.sourceUrl !== payload.sourceUrl || input.unitsPerUsd !== payload.unitsPerUsd) return null;
       return { rpc: "staff_catalog_fx_rate_set_v1", args: { p_currency: input.currency, p_as_of: input.asOf, p_units_per_usd: input.unitsPerUsd, p_source_name: input.sourceName, p_source_url: input.sourceUrl, p_actor_membership_id: null },
         receipt: (data) => keys(data, "asOf,currency,requestId,unitsPerUsd") && data.currency === input.currency && data.asOf === input.asOf && Number(data.unitsPerUsd) === input.unitsPerUsd,

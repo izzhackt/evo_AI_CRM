@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
-import { parseUniversityContent, parseUniversityDrafts, parseUniversityFilters, parseUniversityPage, universityPublicUrl, universityIntakeId, universityIntakeLabel, UNIVERSITY_PHOTOS } from "../src/lib/platform-university-catalog.ts";
+import { parseUniversityContent, parseUniversityDrafts, parseUniversityFilters, parseUniversityPage, readUniversityContent, universityPublicUrl, universityIntakeId, universityIntakeLabel, UNIVERSITY_PHOTOS } from "../src/lib/platform-university-catalog.ts";
 import { universityBatchRequestId, universityContentHash, universityBatchRows, universityMissingIntakeIds, withStableUniversityIntakeIds } from "../src/lib/server/university-catalog-batch.ts";
 import { universityIntakeStatusKey } from "../src/lib/portal/universities.ts";
 import { universityPhotoUrl } from "../src/lib/university-photo-url.ts";
@@ -207,10 +207,33 @@ test("query filters reject duplicate/unknown fields and retain non-initial count
   assert.deepEqual(parseUniversityFilters({ q: "University", country: "DE", level: "master", offset: "30" }), { query: "University", country: "DE", level: "master", offset: 30 });
   for (const value of [{ country: ["CN", "MY"] }, { q: ["a", "b"] }, { case: id }, { offset: "01" }, { offset: "50001" }, { level: "all" }, { country: "China" }]) assert.equal(parseUniversityFilters(value), null);
 });
-test("published and draft DTOs reject raw registry/provenance extras and malformed versions", () => {
+test("written content stays strict; read content ignores unknown keys and copies none", () => {
+  const content = clone();
+  const extra = structuredClone(content);
+  extra.newField = 1;
+  extra.programs[0].newField = 1;
+  extra.programs[0].intakes[0].newField = 1;
+  assert.deepEqual(readUniversityContent(content), parseUniversityContent(content));
+  assert.deepEqual(readUniversityContent(extra), parseUniversityContent(content));
+  assert.equal(JSON.stringify(readUniversityContent(extra)).includes("newField"), false);
+  for (const broken of [{ ...content, newField: 1 }, { ...content, programs: [{ ...content.programs[0], newField: 1 }] }]) {
+    assert.equal(parseUniversityContent(broken), null, "the editor and save action keep rejecting unknown keys");
+  }
+  const { overview: _missing, ...withoutOverview } = content;
+  assert.equal(readUniversityContent(withoutOverview), null);
+  assert.equal(readUniversityContent({ ...extra, verifiedOn: "2026-02-30" }), null);
+});
+test("published pages drop unknown extras; drafts reject them; malformed versions fail", () => {
   const item = { id, version: 1, publishedAt: "2026-09-10T00:00:00+00:00", content: clone() };
   assert.deepEqual(parseUniversityPage({ items: [item], nextOffset: null }), { items: [item], nextOffset: null });
-  assert.equal(parseUniversityPage({ items: [{ ...item, source_registry_id: id }], nextOffset: null }), null);
+  // Rule 3 (tolerant reader): a published page is a read response; an unknown
+  // extra key is ignored at every level and never reaches the DTO.
+  const extra = structuredClone(item);
+  extra.source_registry_id = id;
+  extra.content.registryNote = "raw";
+  extra.content.programs[0].ranking = 1;
+  extra.content.programs[0].intakes[0].internalNote = "raw";
+  assert.deepEqual(parseUniversityPage({ items: [extra], nextOffset: null, total: 1 }), { items: [item], nextOffset: null });
   assert.equal(parseUniversityPage({ items: [item, item], nextOffset: null }), null);
   assert.equal(parseUniversityPage({ items: [{ ...item, version: "1" }], nextOffset: null }), null);
   // `reviewKind` is part of the draft DTO since the intake-id review (content | intake_ids); `intake_ids` needs a published base.

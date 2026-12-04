@@ -463,6 +463,10 @@ test("unknown extra keys in the university detail parse to the same result", () 
   const expected = parseStudentUniversityDetail(detailFixture(), UNIVERSITY_ID);
   const value = detailFixture();
   value.extra = true;
+  value.university.extra = 1;
+  value.university.content.extra = 1;
+  value.university.content.programs[0].extra = 1;
+  value.university.content.programs[0].intakes[0].extra = 1;
   value.country.extra = 1;
   if (value.city) value.city.extra = 1;
   if (value.costs) {
@@ -472,6 +476,17 @@ test("unknown extra keys in the university detail parse to the same result", () 
   }
   assert.notEqual(expected, null);
   assert.deepEqual(parseStudentUniversityDetail(value, UNIVERSITY_ID), expected);
+
+  // Открытая заявка на консультацию с лишним полем.
+  const receipt = { requestId: "2c1f0a3e-5b6d-4e7f-8a9b-0c1d2e3f4a5b", status: "requested", institutionId: UNIVERSITY_ID,
+    institutionName: "APU", note: null, requestedAt: "2026-09-19T10:00:00+00:00", handledAt: null };
+  const withReceipt = detailFixture();
+  withReceipt.openConsultation = receipt;
+  const withExtraReceipt = detailFixture();
+  withExtraReceipt.openConsultation = { ...receipt, channel: "app" };
+  const parsed = parseStudentUniversityDetail(withReceipt, UNIVERSITY_ID);
+  assert.deepEqual(parsed.openConsultation, receipt);
+  assert.deepEqual(parseStudentUniversityDetail(withExtraReceipt, UNIVERSITY_ID), parsed);
 });
 
 test("the detail parser refuses another university and broken personal state", () => {

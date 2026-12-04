@@ -6,7 +6,7 @@ import {
 } from "../platform-application-contract.ts";
 import {
   UNIVERSITY_LEVELS,
-  parseUniversityContent,
+  readUniversityContent,
   universityIntakeId,
   universityUuid,
   type UniversityContent,
@@ -187,7 +187,7 @@ export function parseCatalogPreparations(
     const row = record(item);
     if (!row || !hasKeys(row, [...BINDING_KEYS, "applicationStatus", "applicationVersion", "content"])) return null;
     const binding = parseBinding(row);
-    const content = parseUniversityContent(row.content);
+    const content = readUniversityContent(row.content);
     if (!binding || binding.studentCaseId !== studentCaseId || !content
       || !isPlatformApplicationCountryCode(content.country)
       || !PLATFORM_APPLICATION_STATUSES.includes(row.applicationStatus as PlatformApplicationStatus)

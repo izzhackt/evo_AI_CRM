@@ -220,6 +220,8 @@ export type ProfileAdmissionsRequestIds = Readonly<{
   createApplication: string;
   applications: Readonly<Record<string, string>>;
   applicationDetails: Readonly<Record<string, string>>;
+  /** «Набор и срок подачи» save per application, own id/form/RPC. */
+  applicationIntake: Readonly<Record<string, string>>;
   createStops: Readonly<Record<string, string>>;
   resolveStops: Readonly<Record<string, string>>;
   /** «Партнёр и решение» save per application (unified workflow S7). */
@@ -249,6 +251,8 @@ export type ProfileAdmissionsWorkspace = Readonly<{
   /** Unified workflow S4: the case DTO's own direction, replacing CaseHeader's deleted route-workspace read. */
   direction: AdmissionsDirection | null;
   applications: readonly PlatformApplicationQueueRow[];
+  /** «Набор» of each application by id; null when the read is unavailable. */
+  applicationIntakes: Readonly<Record<string, string | null>> | null;
   /**
    * Kept in the model, intentionally not rendered (unified workflow S4): the
    * visa-case CRUD Card is retired (plan §11 — no separate visa case,

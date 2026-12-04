@@ -16,7 +16,7 @@ import { createWrite, RpcError, rpcRead, rpcWrite, type RpcTransport } from "@/l
 import { selectProgram, selectProgramWrite } from "./api";
 import { selectionTarget, type IntentStore } from "./pending-intents";
 
-/** Что выбирается: вуз, программа, набор и версия карточки, по которой студент смотрел (дело добавляется оркестровкой). */
+/** Что выбирается: вуз, программа и версия карточки, по которой студент смотрел (дело добавляется оркестровкой). */
 export type AddTarget = Omit<CatalogPreparationIntent, "requestId" | "studentCaseId">;
 
 export type AddDeps = Readonly<{
@@ -64,11 +64,6 @@ export function selectionMessage(reason: CatalogPreparationFailure, strings: Por
       return strings.requestConflict;
     case "unsupported_country":
       return strings.unsupportedCountry;
-    case "intake_identity_required":
-      return strings.identityMissing;
-    case "intake_closed":
-    case "intake_expired":
-      return strings.closedIntake;
     default:
       return strings.choiceUnavailable;
   }
@@ -77,11 +72,11 @@ export function selectionMessage(reason: CatalogPreparationFailure, strings: Por
 /**
  * Выбор программы. Неопределённый исход (`uncertain`) оставляет запрос в хранилище, окончательный отказ удаляет его.
  * Сбой хранилища выбор не останавливает: повтор внутри открытого экрана держит тот же запрос в памяти (хук), а потеря записи
- * после перезапуска безопасна, потому что список читается перед отправкой, а сервер на новый запрос по тому же набору отдаёт
+ * после перезапуска безопасна, потому что список читается перед отправкой, а сервер на новый запрос по той же программе отдаёт
  * прежнюю связь.
  */
 export async function addProgram(deps: AddDeps, target: AddTarget): Promise<AddOutcome> {
-  const identity = { institutionId: target.institutionId, programId: target.programId, intakeId: target.intakeId };
+  const identity = { institutionId: target.institutionId, programId: target.programId };
   const targetKey = selectionTarget(identity);
   const stored = await deps.store.readSelection(targetKey).catch(() => null);
   const intent: CatalogPreparationIntent = stored ?? { ...target, studentCaseId: deps.studentCaseId, requestId: deps.newId() };
@@ -91,7 +86,7 @@ export async function addProgram(deps: AddDeps, target: AddTarget): Promise<AddO
   try {
     // Список читается до отправки: потерянный ответ мог уже сохранить этот выбор, тогда второй раз он не отправляется.
     const current = await readPreparations(deps.transport, deps.studentCaseId);
-    const saved = current.find((item) => item.institutionId === intent.institutionId && item.programId === intent.programId && item.intakeId === intent.intakeId);
+    const saved = current.find((item) => item.institutionId === intent.institutionId && item.programId === intent.programId);
     if (saved) {
       applicationId = saved.applicationId;
     } else {

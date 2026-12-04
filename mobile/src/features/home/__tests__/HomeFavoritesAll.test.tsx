@@ -81,11 +81,11 @@ describe("«Всё избранное»: ссылка и полный списо
     expect(screen.getByTestId(`tile-${uuidN(2)}`)).toBeTruthy();
     expect(screen.queryByTestId("home-favorites")).toBeNull();
     expect(screen.queryByTestId("favorites-all")).toBeNull();
-    // карточка каталога: место, уровень и ближайший срок словами, как на вебе
+    // карточка каталога: место и уровень
     const tile = screen.getByTestId(`tile-${uuidN(1)}`);
     expect(within(tile).getByText("Куала-Лумпур · Малайзия")).toBeTruthy();
     expect(within(tile).getByText(/Бакалавриат$/)).toBeTruthy();
-    expect(within(tile).getByText(/подача до 1 мая 2027 г\.$/)).toBeTruthy();
+    expect(within(tile).queryByText(/подача до/)).toBeNull();
     await fireEvent.press(tile);
     expect(push).toHaveBeenCalledWith(`/universities/${uuidN(1)}`);
   });
@@ -334,11 +334,11 @@ describe("сравнение", () => {
     const heads = within(table).getAllByTestId(/^compare-head-/, { includeHiddenElements: true });
     expect(heads.map((head) => head.props.testID)).toEqual([`compare-head-${uuidN(1)}`, `compare-head-${uuidN(3)}`]);
     expect(within(table).getByText("Свойство", { includeHiddenElements: true })).toBeTruthy();
-    for (const label of ["Страна и город", "Уровни", "Программы", "Ближайший набор"]) expect(within(table).getByText(label, { includeHiddenElements: true })).toBeTruthy();
+    for (const label of ["Страна и город", "Уровни", "Программы"]) expect(within(table).getByText(label, { includeHiddenElements: true })).toBeTruthy();
     const country = within(screen.getByTestId(`compare-cell-country-${uuidN(1)}`)).getByText("Малайзия · Куала-Лумпур");
     expect(country).toBeTruthy();
     expect(within(screen.getByTestId(`compare-cell-programs-${uuidN(3)}`)).getByText("Информатика — Бакалавриат")).toBeTruthy();
-    expect(within(screen.getByTestId(`compare-cell-intake-${uuidN(3)}`)).getByText("подача до 1 мая 2027 г.")).toBeTruthy();
+    expect(screen.queryByTestId(`compare-cell-intake-${uuidN(3)}`)).toBeNull();
     // для читалки ячейка называет вуз, свойство и значение
     expect(screen.getByTestId(`compare-cell-levels-${uuidN(1)}`).props.accessibilityLabel).toBe(`${ordinal(1)}. Уровни: Бакалавриат`);
     // таблица шире экрана прокручивается вбок

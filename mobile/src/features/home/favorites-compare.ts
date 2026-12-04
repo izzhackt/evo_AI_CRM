@@ -1,18 +1,17 @@
 // «Всё избранное» на «Главной»: модель карточек и таблица сравнения. Источник правил - веб `FavoritesView.tsx` (раздел
-// «Сравнение»: страна и город, уровни, программы, ближайший набор) и `publishedTileModel` (карточка избранного, веб
+// «Сравнение»: страна и город, уровни, программы) и `publishedTileModel` (карточка избранного, веб
 // `university-tiles.ts`). Файлы веба нельзя импортировать (клиентский компонент, `server-only`), поэтому копия
 // здесь, а совпадение держит тест `favorites-compare.test.ts`.
 import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 import { universityCountryLabel, universityLevelKey, universityLevels } from "@web/lib/portal/universities";
 
-import { nearestIntakeText } from "@/features/home/HomeCards";
 import type { TileModel } from "@/features/universities/model";
 
 type Lang = "ru" | "ky";
 
-/** Карточка избранного вуза для общей плитки каталога (веб `publishedTileModel`): место, уровни, ближайший набор. */
-export function publishedTile(item: PublishedUniversity, strings: PortalStrings<"universities">, lang: Lang, now: Date): TileModel {
+/** Карточка избранного вуза для общей плитки каталога (веб `publishedTileModel`): место и уровни. */
+export function publishedTile(item: PublishedUniversity, strings: PortalStrings<"universities">, lang: Lang): TileModel {
   const content = item.content;
   const country = universityCountryLabel(content.country, lang);
   return {
@@ -20,13 +19,11 @@ export function publishedTile(item: PublishedUniversity, strings: PortalStrings<
     name: content.name,
     place: content.city ? `${content.city} · ${country}` : country,
     levels: universityLevels(content).map((level) => strings[universityLevelKey(level)]),
-    // Нет открытого набора - «Даты уточняются у источника»: у плитки каталога строка есть всегда (веб `intakeText`).
-    intake: nearestIntakeText(item, lang, now, strings),
     photoKey: content.photoKey,
   };
 }
 
-export type CompareRowKey = "country" | "levels" | "programs" | "intake";
+export type CompareRowKey = "country" | "levels" | "programs";
 
 /** Ячейка таблицы: текст или список строк (программы). */
 export type CompareCell = Readonly<{ id: string; name: string; lines: readonly string[] }>;
@@ -36,14 +33,13 @@ export type CompareRow = Readonly<{ key: CompareRowKey; label: string; cells: re
 /**
  * Таблица сравнения выбранных вузов (веб `CompareTable`): колонки - вузы в порядке избранного, строки - свойства.
  * «Страна и город»: «Малайзия · Куала-Лумпур» или «Малайзия · Город не указан»; «Уровни» - через запятую; «Программы» -
- * «название — уровень» по одной на строку; «Ближайший набор» - срок подачи или старт, без набора - «Даты уточняются».
+ * «название — уровень» по одной на строку.
  */
 export function compareRows(
   selected: readonly PublishedUniversity[],
   favorites: PortalStrings<"favorites">,
   universities: PortalStrings<"universities">,
   lang: Lang,
-  now: Date,
 ): readonly CompareRow[] {
   const row = (key: CompareRowKey, label: string, lines: (item: PublishedUniversity) => readonly string[]): CompareRow => ({
     key,
@@ -62,7 +58,6 @@ export function compareRows(
     row("programs", favorites.comparePrograms, (item) =>
       item.content.programs.map((program) => `${program.title} — ${universities[universityLevelKey(program.level)]}`),
     ),
-    row("intake", favorites.compareIntake, (item) => [nearestIntakeText(item, lang, now, universities)]),
   ];
 }
 

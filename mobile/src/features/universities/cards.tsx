@@ -179,7 +179,7 @@ function sameTileProps(a: TileViewProps, b: TileViewProps): boolean {
     a.onToggle === b.onToggle &&
     a.photoActive === b.photoActive &&
     a.priority === b.priority &&
-    (x === y || (x.id === y.id && x.name === y.name && x.place === y.place && x.intake === y.intake && x.photoKey === y.photoKey && x.levels.length === y.levels.length && x.levels.every((level, i) => level === y.levels[i])))
+    (x === y || (x.id === y.id && x.name === y.name && x.place === y.place && x.photoKey === y.photoKey && x.levels.length === y.levels.length && x.levels.every((level, i) => level === y.levels[i])))
   );
 }
 
@@ -204,7 +204,7 @@ export const UniversityTileView = memo(function UniversityTileView({
   const credit = universityPhotoCredit(tile.photoKey);
   const hasPhoto = urls !== null;
   const [shown, setShown] = useState(hasPhoto);
-  const label = [tile.name, tile.place, tile.levels.length > 0 ? `${strings.levelLabel}: ${tile.levels.join(", ")}` : null, `${strings.nearestIntake}: ${tile.intake}`].filter((part): part is string => part !== null && part !== "").join(". ");
+  const label = [tile.name, tile.place, tile.levels.length > 0 ? `${strings.levelLabel}: ${tile.levels.join(", ")}` : null].filter((part): part is string => part !== null && part !== "").join(". ");
   return (
     <CardShell
       onPress={() => open(universityRoute(tile.id))}
@@ -229,20 +229,7 @@ export const UniversityTileView = memo(function UniversityTileView({
             не прочиталось, чтобы название не переносилось заново, когда сердечко появится. */}
         <CardTitle title={tile.name} sub={tile.place} endInset={hasPhoto ? 0 : NO_PHOTO_HEART_INSET} />
         {tile.levels.length > 0 ? <LevelChips levels={tile.levels} /> : null}
-        <Text variant="secondary">
-          <Text variant="secondary" tone="text2">
-            {strings.nearestIntake}:{" "}
-          </Text>
-          {keepDateTogether(tile.intake)}
-        </Text>
       </View>
     </CardShell>
   );
 }, sameTileProps);
-
-/** Дата набора переносится целиком: «30 июня 2027 г.» не рвётся, и «г.» не уходит на отдельную строку. */
-export function keepDateTogether(text: string): string {
-  return text.replace(/(\d{1,2})\s(\p{L}+)\s(\d{4})(\s?г\.)?/gu, (_m, day: string, month: string, year: string, suffix: string | undefined) =>
-    [day, month, year].join("\u00a0") + (suffix ? `\u00a0${suffix.trim()}` : ""),
-  );
-}

@@ -8,7 +8,6 @@
 import { useLocalSearchParams } from "expo-router";
 import { MessageCircle } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
-import { useMemo } from "react";
 
 import { universityUuid } from "@web/lib/platform-university-catalog";
 import { localizedText } from "@web/lib/portal/university-index";
@@ -79,7 +78,6 @@ function DetailView({ detail, strings, onRefresh }: { detail: StudentUniversityD
   const { lang, t } = useLang();
   const favorites = useFavoriteState();
   const pixels = usePhotoPixels();
-  const now = useMemo(() => new Date(), []);
   const { tier } = usePortalApi();
   const { university, country, city, costs } = detail;
   const content = university.content;
@@ -128,7 +126,7 @@ function DetailView({ detail, strings, onRefresh }: { detail: StudentUniversityD
 
       {cost ? <CostSection cost={cost} strings={strings} /> : null}
 
-      <ProgramSection detail={detail} strings={strings} now={now} onRefresh={onRefresh} />
+      <ProgramSection detail={detail} strings={strings} onRefresh={onRefresh} />
       <ExternalLink url={content.sourceUrl} label={strings.cardSource} />
     </>
   );

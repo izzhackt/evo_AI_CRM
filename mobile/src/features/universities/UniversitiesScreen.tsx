@@ -4,7 +4,7 @@
 // строки под заголовком нет (01.12.2026).
 import { useLocalSearchParams } from "expo-router";
 import { Heart } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { universitiesEntryCountry } from "@web/lib/portal/university-index";
@@ -39,7 +39,6 @@ export function UniversitiesScreen() {
   const strings = t("universities");
   const [query, setQuery] = useState("");
   const favorites = useFavoriteState();
-  const now = useMemo(() => new Date(), []);
   // Строка «‹ Учёба» есть только у входа в раздел; глубже в стеке (открыт из «Все страны») её нет, и прижимать заголовок не к чему.
   const back = useSectionBack("universities");
   // Каталог открывается на стране студента; «Все страны» (`?all=1`) и отсутствие страны дают этот экран.
@@ -112,7 +111,7 @@ export function UniversitiesScreen() {
                   <NearList
                     gap={CARD_GAP}
                     listKey={`search:${trimmed}`}
-                    items={found.map((item, position) => tileItem({ id: item.id, tile: tileModel(index, item, { strings, lang, now, showPlace: true }), strings, favorites, position }))}
+                    items={found.map((item, position) => tileItem({ id: item.id, tile: tileModel(index, item, { strings, lang, showPlace: true }), strings, favorites, position }))}
                   />
                 ) : null}
               </>

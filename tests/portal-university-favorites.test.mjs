@@ -145,9 +145,10 @@ test("comparison stays factual: no ratings or admission-chance vocabulary", asyn
     }
   }
   const view = source("src/components/portal/favorites/FavoritesView.tsx");
-  for (const row of ["compareCountry", "compareLevels", "comparePrograms", "compareIntake"]) {
+  for (const row of ["compareCountry", "compareLevels", "comparePrograms"]) {
     assert.match(view, new RegExp(`strings\\.${row}`, "u"));
   }
+  assert.doesNotMatch(view, /strings\.compareIntake/u, "no intake row: intakes left the catalogue (04.12.2026)");
 });
 
 // «Мои вузы» карточками (перенесено из #1423, Айвар): фото только из нашего бакета, без hotlink; нет фото — серая подложка;

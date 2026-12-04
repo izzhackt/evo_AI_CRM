@@ -3,10 +3,10 @@ import test from "node:test";
 
 import {
   catalogPreparationFailure,
-  catalogProgramRpcArgs,
-  parseCatalogProgramIntent,
-  parseCatalogProgramPreparations,
-  parseCatalogProgramReceipt,
+  catalogPreparationRpcArgs,
+  parseCatalogPreparationIntent,
+  parseCatalogPreparations,
+  parseCatalogPreparationReceipt,
 } from "../src/lib/portal/catalog-preparations.ts";
 
 // Выбор «вуз + программа» без набора (миграция 392). Синтетические данные; база, Auth и экран не участвуют.
@@ -31,60 +31,60 @@ const binding = (over = {}) => ({
 const row = (over = {}) => ({ ...binding(), applicationStatus: "preparation", applicationVersion: "1", content, ...over });
 
 test("an intent is strict: exactly the five keys, valid ids and version", () => {
-  assert.deepEqual(parseCatalogProgramIntent(intent), intent);
-  assert.equal(parseCatalogProgramIntent({ ...intent, intakeId: id(841) }), null, "no intake in a programme intent");
-  assert.equal(parseCatalogProgramIntent({ ...intent, programId: "Bad Id" }), null);
-  assert.equal(parseCatalogProgramIntent({ ...intent, publicationVersion: 0 }), null);
-  assert.equal(parseCatalogProgramIntent({ ...intent, requestId: "not-a-uuid" }), null);
+  assert.deepEqual(parseCatalogPreparationIntent(intent), intent);
+  assert.equal(parseCatalogPreparationIntent({ ...intent, intakeId: id(841) }), null, "no intake in a programme intent");
+  assert.equal(parseCatalogPreparationIntent({ ...intent, programId: "Bad Id" }), null);
+  assert.equal(parseCatalogPreparationIntent({ ...intent, publicationVersion: 0 }), null);
+  assert.equal(parseCatalogPreparationIntent({ ...intent, requestId: "not-a-uuid" }), null);
 });
 
 test("the RPC arguments carry no intake", () => {
-  assert.deepEqual(catalogProgramRpcArgs(intent), {
+  assert.deepEqual(catalogPreparationRpcArgs(intent), {
     p_student_case_id: id(501), p_catalog_institution_id: id(801), p_program_id: "cs", p_publication_version: 1, p_request_id: id(901),
   });
 });
 
 test("a receipt must answer the same case, university and programme; extra keys are ignored", () => {
   const receipt = { ...binding(), requestId: id(901) };
-  assert.deepEqual(parseCatalogProgramReceipt(receipt, intent), receipt);
-  assert.deepEqual(parseCatalogProgramReceipt({ ...receipt, futureKey: true }, intent), receipt);
+  assert.deepEqual(parseCatalogPreparationReceipt(receipt, intent), receipt);
+  assert.deepEqual(parseCatalogPreparationReceipt({ ...receipt, futureKey: true }, intent), receipt);
   // A new request for a programme chosen earlier may return the original publication version.
-  assert.ok(parseCatalogProgramReceipt({ ...receipt, publicationVersion: 3 }, intent));
-  assert.equal(parseCatalogProgramReceipt({ ...receipt, programId: "law" }, intent), null);
-  assert.equal(parseCatalogProgramReceipt({ ...receipt, requestId: id(902) }, intent), null);
-  assert.equal(parseCatalogProgramReceipt({ ...receipt, applicationDegree: "phd" }, intent), null);
+  assert.ok(parseCatalogPreparationReceipt({ ...receipt, publicationVersion: 3 }, intent));
+  assert.equal(parseCatalogPreparationReceipt({ ...receipt, programId: "law" }, intent), null);
+  assert.equal(parseCatalogPreparationReceipt({ ...receipt, requestId: id(902) }, intent), null);
+  assert.equal(parseCatalogPreparationReceipt({ ...receipt, applicationDegree: "phd" }, intent), null);
   const withoutTime = { ...receipt };
   delete withoutTime.selectedAt;
-  assert.equal(parseCatalogProgramReceipt(withoutTime, intent), null);
+  assert.equal(parseCatalogPreparationReceipt(withoutTime, intent), null);
 });
 
 test("the v2 list reads every programme choice and fails as a whole on a bad row", () => {
   const law = row({ applicationId: id(702), programId: "law", catalogLevel: "doctorate", applicationDegree: "phd" });
-  const parsed = parseCatalogProgramPreparations([row(), law], id(501));
+  const parsed = parseCatalogPreparations([row(), law], id(501));
   assert.equal(parsed.length, 2);
   assert.equal(parsed[1].applicationDegree, "phd");
   assert.equal(parsed[0].content.name, "Synthetic University");
-  assert.deepEqual(parseCatalogProgramPreparations([], id(501)), []);
+  assert.deepEqual(parseCatalogPreparations([], id(501)), []);
   // An old intake choice in v2 carries no intake keys; if a later server adds keys, they are ignored.
-  assert.equal(parseCatalogProgramPreparations([row({ futureKey: 1 })], id(501)).length, 1);
-  assert.equal(parseCatalogProgramPreparations([row(), row()], id(501)), null, "duplicate application");
-  assert.equal(parseCatalogProgramPreparations([row({ studentCaseId: id(502) })], id(501)), null, "another case");
-  assert.equal(parseCatalogProgramPreparations([row({ programId: "math" })], id(501)), null, "programme not in the snapshot");
-  assert.equal(parseCatalogProgramPreparations([row({ catalogLevel: "master", applicationDegree: "master" })], id(501)), null);
-  assert.equal(parseCatalogProgramPreparations([row({ applicationStatus: "unknown" })], id(501)), null);
-  assert.equal(parseCatalogProgramPreparations({}, id(501)), null);
+  assert.equal(parseCatalogPreparations([row({ futureKey: 1 })], id(501)).length, 1);
+  assert.equal(parseCatalogPreparations([row(), row()], id(501)), null, "duplicate application");
+  assert.equal(parseCatalogPreparations([row({ studentCaseId: id(502) })], id(501)), null, "another case");
+  assert.equal(parseCatalogPreparations([row({ programId: "math" })], id(501)), null, "programme not in the snapshot");
+  assert.equal(parseCatalogPreparations([row({ catalogLevel: "master", applicationDegree: "master" })], id(501)), null);
+  assert.equal(parseCatalogPreparations([row({ applicationStatus: "unknown" })], id(501)), null);
+  assert.equal(parseCatalogPreparations({}, id(501)), null);
 });
 
 test("the application «Набор» and deadline are optional, read tolerantly and checked when present", () => {
   assert.deepEqual(
-    parseCatalogProgramPreparations([row()], id(501)).map(({ intakeLabel, universityDeadlineOn }) => ({ intakeLabel, universityDeadlineOn })),
+    parseCatalogPreparations([row()], id(501)).map(({ intakeLabel, universityDeadlineOn }) => ({ intakeLabel, universityDeadlineOn })),
     [{ intakeLabel: null, universityDeadlineOn: null }], "absent keys read as not filled");
-  const filled = parseCatalogProgramPreparations([row({ intakeLabel: "сентябрь 2027", universityDeadlineOn: "2027-05-31" })], id(501))[0];
+  const filled = parseCatalogPreparations([row({ intakeLabel: "сентябрь 2027", universityDeadlineOn: "2027-05-31" })], id(501))[0];
   assert.equal(filled.intakeLabel, "сентябрь 2027");
   assert.equal(filled.universityDeadlineOn, "2027-05-31");
-  assert.equal(parseCatalogProgramPreparations([row({ intakeLabel: "" })], id(501)), null);
-  assert.equal(parseCatalogProgramPreparations([row({ intakeLabel: "x".repeat(121) })], id(501)), null);
-  assert.equal(parseCatalogProgramPreparations([row({ universityDeadlineOn: "31.05.2027" })], id(501)), null);
+  assert.equal(parseCatalogPreparations([row({ intakeLabel: "" })], id(501)), null);
+  assert.equal(parseCatalogPreparations([row({ intakeLabel: "x".repeat(121) })], id(501)), null);
+  assert.equal(parseCatalogPreparations([row({ universityDeadlineOn: "31.05.2027" })], id(501)), null);
 });
 
 test("refusals of the programme command map to the same closed list", () => {

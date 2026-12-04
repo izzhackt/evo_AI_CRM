@@ -44,7 +44,7 @@ const submission = (n: number) => uuidN(n, "33333333");
 const cursorOf = (summary: Raw) => ({ createdAt: summary.submittedAt, id: summary.packageId });
 
 async function open(extra: Record<string, unknown>, ready: unknown = base(), io = makeIo()) {
-  const { transport, calls } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)], application_package_readiness_v1: ready, ...extra });
+  const { transport, calls } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)], application_package_readiness_v1: ready, ...extra });
   const view = await renderPortal(<PreparationScreen applicationId={APPLICATION_ID} io={io.io} />, testApi(transport));
   return { ...view, calls, io, named: (name: string) => calls.filter((call) => call.name === name) };
 }
@@ -158,7 +158,7 @@ describe("комплект подробно", () => {
     const summary = packageSummary(1, 1);
     const id = summary.packageId as string;
     const { transport, calls } = fakeTransport({
-      student_catalog_preparations_v1: [preparationRow(1)],
+      student_catalog_preparations_v2: [preparationRow(1)],
       application_package_readiness_v1: base(),
       application_package_history_v1: packageHistoryPage([summary]),
       application_package_detail_v1: detailOf(summary),
@@ -191,7 +191,8 @@ describe("комплект подробно", () => {
     expect(toggle.props.accessibilityLabel).toBe("Открыть комплект: Комплект 1");
     expect(t.named("application_package_detail_v1")[0]!.args).toMatchObject({ p_package_id: summary.packageId, p_application_id: APPLICATION_ID });
     expect(within(view).getByText("Комплект 1")).toBeTruthy();
-    expect(within(view).getByText("Информатика · Осень 2027")).toBeTruthy();
+    expect(within(view).getByText("Информатика")).toBeTruthy();
+    expect(within(view).queryByText(/Осень 2027/)).toBeNull();
     expect(within(view).getByText(/Отправлен:/)).toBeTruthy();
     expect(within(view).getByText("Отправлен на проверку EVO")).toBeTruthy();
     const item = screen.getByTestId(`prep-package-item-${FIRST}`);

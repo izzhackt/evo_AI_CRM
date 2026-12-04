@@ -5,8 +5,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { createElement, type ReactElement } from "react";
-import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
-import type { CatalogPreparation } from "@web/lib/portal/catalog-preparations";
 import { todayForTimeline } from "@web/lib/portal/country-timeline";
 import type { HomeDateItem } from "@web/lib/portal/home-dates";
 import { getPortalStrings } from "@web/lib/portal/i18n";
@@ -33,7 +31,7 @@ import { HeroContent } from "@/features/home/HomeHero";
 import type { AccessTier } from "@/session/access";
 import { NOTIFICATION_ROW } from "@/test-fixtures/rpc-rows";
 import { renderPortal, testApi } from "@/test-fixtures/render";
-import { fakeTransport, preparationRow, universityRow } from "@/test-fixtures/universities";
+import { fakeTransport } from "@/test-fixtures/universities";
 import { byClass, expand, findAll, firstByClass, nativeFragments, visibleFragments, webModule, webText, type WebNode } from "@/test-fixtures/web-oracle";
 
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
@@ -57,22 +55,6 @@ const overview = (actions: StudentPortalAction[], evo = false): StudentPortalOve
   curatorDisplayName: null,
 });
 
-/** Вуз с одним набором: срок подачи, начало или месяц начала; `status` набора. */
-function uni(n: number, intake: { applicationDeadline?: string | null; startDate?: string | null; startMonth?: string | null; status?: string }): PublishedUniversity {
-  const row = universityRow(n);
-  const content = JSON.parse(JSON.stringify(row.content)) as { programs: { intakes: Record<string, unknown>[] }[] };
-  content.programs[0].intakes[0] = { ...content.programs[0].intakes[0], applicationDeadline: null, startDate: null, startMonth: null, ...intake };
-  return { ...row, content } as never;
-}
-
-/** Программа студента: срок подтверждён, набор с датами. */
-function program(n: number, intake: { applicationDeadline?: string | null; startDate?: string | null; status?: string }, extra: Record<string, unknown> = {}): CatalogPreparation {
-  const row = preparationRow(n, "preparation") as unknown as { content: { programs: { intakes: Record<string, unknown>[] }[] } } & Record<string, unknown>;
-  const content = JSON.parse(JSON.stringify(row.content)) as typeof row.content;
-  content.programs[0].intakes[0] = { ...content.programs[0].intakes[0], applicationDeadline: null, startDate: null, startMonth: null, ...intake };
-  return { ...row, content, deadlineStateAtSelection: "confirmed", ...extra } as never;
-}
-
 const note = (n: number, createdAt: string, extra: Record<string, unknown> = {}): StudentPortalNotification =>
   normalizeStudentPortalNotification({ ...NOTIFICATION_ROW, notification_id: `66666666-6666-4666-8666-${String(n).padStart(12, "0")}`, created_at: at(createdAt), read_at: null, ...extra });
 
@@ -81,8 +63,6 @@ type World = Readonly<{
   now?: Date;
   overview?: StudentPortalOverview | null;
   news?: readonly StudentPortalNotification[] | null;
-  favorites?: readonly PublishedUniversity[] | null;
-  preparations?: readonly CatalogPreparation[] | null;
   application?: HomeApplication | null;
   csca?: readonly HomeDateItem[];
   studyCountry?: string | null;
@@ -107,28 +87,9 @@ const WORLDS: Readonly<Record<string, World>> = {
     overview: overview([pay("Взнос 1", "2026-09-06T08:00:00"), doc(2, "Паспорт", "2026-09-09T03:00:00"), doc(3, "Аттестат", "2026-09-20T03:00:00"), pay("Взнос 2", "2026-10-01T08:00:00", 7000, "EUR"), doc(4, "Справка", null)]),
   },
   "дела без срока": { tier: "assisted", overview: overview([doc(1, "Паспорт", null), pay("Взнос", null, 2500)]) },
-  "задача EVO и вузы с разными наборами": {
+  "задача EVO и дело со сроком": {
     tier: "assisted",
     overview: overview([doc(1, "Паспорт", "2026-09-30T03:00:00")], true),
-    favorites: [
-      uni(1, { applicationDeadline: "2026-10-15" }),
-      uni(2, { startDate: "2026-11-01" }),
-      uni(3, { startMonth: "2026-12" }), // месяц без дня в даты не идёт
-      uni(4, { applicationDeadline: "2027-05-01" }), // дальше 60 дней
-    ],
-  },
-  "свои программы: срок подтверждён, закрытый набор и чужой статус не идут; вуз с программой не повторяется": {
-    tier: "assisted",
-    overview: overview([]),
-    favorites: [uni(1, { applicationDeadline: "2026-10-20" }), uni(2, { applicationDeadline: "2026-10-21" })],
-    preparations: [
-      program(1, { applicationDeadline: "2026-10-05", status: "open" }),
-      program(2, { startDate: "2026-12-01", status: "announced" }), // нет срока подачи - берётся старт, но дальше окна
-      program(3, { applicationDeadline: "2026-09-30", status: "closed" }),
-      program(4, { applicationDeadline: "2026-09-25", status: "open" }, { applicationStatus: "submitted" }),
-      program(5, { applicationDeadline: "2026-09-26", status: "open" }, { deadlineStateAtSelection: "needs_confirmation" }),
-      program(6, { applicationDeadline: "2026-09-08", status: "open" }), // срок сегодня
-    ],
   },
   "даты официальные CSCA": {
     tier: "assisted",
@@ -140,7 +101,7 @@ const WORLDS: Readonly<Record<string, World>> = {
     studyCountry: "Китай",
     intake: "Набор на сентябрь 2027 года",
   },
-  "в окне дат нет, позже есть: «Дальше» с годом": { tier: "assisted", overview: overview([]), favorites: [uni(1, { applicationDeadline: "2027-05-01" })] },
+  "дата дальше окна: «Дальше» с годом": { tier: "assisted", overview: overview([doc(1, "Паспорт", "2027-05-01T03:00:00")]) },
   "дат нет совсем": { tier: "assisted", overview: overview([]) },
   "шесть дат: показываются пять": {
     tier: "assisted",
@@ -162,7 +123,6 @@ const WORLDS: Readonly<Record<string, World>> = {
   "до договора: анкета отправлена и одобрена": {
     tier: "approved",
     application: { status: "approved", submittedAt: at("2026-09-02T04:00:00"), decidedAt: at("2026-09-06T09:00:00") },
-    favorites: [uni(1, { applicationDeadline: "2026-10-15" })],
   },
   "до договора: анкета на рассмотрении, прошлый год": { tier: "approved", application: { status: "pending", submittedAt: at("2025-12-31T04:00:00"), decidedAt: null } },
   "до договора: анкета не прочиталась": { tier: "approved", application: null },
@@ -182,9 +142,9 @@ function webView(world: World, lang: Lang): WebNode {
       overview: world.overview ?? null,
       overviewFailed: false,
       news: world.news === undefined ? null : world.news,
-      favorites: world.favorites ?? null,
+      favorites: null,
       dates: world.csca ?? [],
-      preparations: world.preparations ?? null,
+      preparations: null,
       application: world.application ?? null,
       info: null,
       list: null,
@@ -216,15 +176,11 @@ async function appFragments(element: ReactElement, lang: Lang): Promise<string[]
 
 function appInputs(world: World, lang: Lang) {
   const now = world.now ?? NOW;
-  const home = getPortalStrings("home", lang);
   const admission = getPortalStrings("admission", lang);
   const dated = collectHomeDates({
     overview: world.overview ?? null,
-    favorites: world.favorites ?? null,
-    preparations: world.preparations ?? null,
     csca: world.csca ?? [],
     admission,
-    home,
     now,
   });
   return { now, dated, countdown: homeCountdown({ overview: world.overview ?? null, dated, now, admission }) };

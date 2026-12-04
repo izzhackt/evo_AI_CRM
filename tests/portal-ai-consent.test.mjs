@@ -21,6 +21,7 @@ import {
   writeAiConsentWith,
 } from "../src/lib/portal/ai-consent-rpc.ts";
 import { PORTAL_DICTIONARIES } from "../src/lib/portal/i18n.ts";
+import { isUuid, NIL_UUID } from "../src/lib/uuid.ts";
 
 // Согласие студента на ИИ-помощников (решение владельца 25.10.2026, Apple
 // 5.1.2(i)), веб-поток. Контракт RPC живёт в миграции 320 (поток db): здесь
@@ -453,4 +454,16 @@ test("345: the Profile row reads for every cabinet student, the Home card only f
   for (const tier of [undefined, null, "pending", ""]) {
     assert.deepEqual(await readAiConsentForProfile(tier, open), { status: "not_applicable" }, String(tier));
   }
+});
+
+// The request id check uses the shared pure isUuid (src/lib/uuid.ts).
+test("isUuid accepts the 8-4-4-4-12 hex shape in any case and nothing else", () => {
+  for (const value of ["7f9c24e8-3b12-4c4d-9e8f-0123456789ab", "7F9C24E8-3B12-4C4D-9E8F-0123456789AB", NIL_UUID]) {
+    assert.equal(isUuid(value), true, value);
+  }
+  for (const value of ["", "7f9c24e8-3b12-4c4d-9e8f-0123456789a", "7f9c24e83b124c4d9e8f0123456789ab", " 7f9c24e8-3b12-4c4d-9e8f-0123456789ab",
+    "7f9c24e8-3b12-4c4d-9e8f-0123456789ag", null, undefined, 1, {}]) {
+    assert.equal(isUuid(value), false, String(value));
+  }
+  assert.equal(NIL_UUID, "00000000-0000-0000-0000-000000000000");
 });

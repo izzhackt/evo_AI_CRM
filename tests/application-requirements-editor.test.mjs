@@ -288,3 +288,13 @@ test("226 action distinguishes after-replay no-write failure from unknown/malfor
   }
   const a = actions({ response: { data: {}, error: null } }); assert.equal((await a.api.saveStaffRequirementsEditorAction(scope, intent())).resolution, "retain");
 });
+test("226 context opens a programme choice without an intake (392); intake keys come all together or not at all", () => {
+  const c = context();
+  const binding = { ...c.binding };
+  for (const key of ["intakeId", "intakeLabel", "deadlineStateAtSelection"]) delete binding[key];
+  const programme = { ...c, binding };
+  assert.deepEqual(parseContext(programme), programme);
+  assert.equal(parseContext({ ...c, binding: { ...binding, intakeLabel: "Protocol intake" } }), null);
+  assert.equal(parseContext({ ...c, binding: { ...binding, intakeId: id(72), intakeLabel: "x", deadlineStateAtSelection: "maybe" } }), null);
+  assert.deepEqual(parseContext(c), c, "an intake choice keeps its keys");
+});

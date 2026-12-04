@@ -38,10 +38,10 @@ export function StudentApplicationAnswers({ application }: { application: Studen
 
 /**
  * Access-only decision (unified workflow S1): direction/curator pickers are
- * gone — approving only opens the portal cabinet, never a curator assignment
+ * gone — approving only opens the student's cabinet, never a curator assignment
  * (that now happens only through a Sales report handoff, a later slice).
- * Reused by both the Продажи «Заявки» queue and the lead-card «Доступ к
- * платформе» block, so it stays a small, self-contained form.
+ * Reused by both the Продажи «Заявки» queue and the lead-card «Кабинет
+ * студента» block, so it stays a small, self-contained form.
  */
 export function ApplicationDecision({ application, requestId, quiet = false, flat = false, registration = false }: {
   application: StudentApplication; requestId: string;

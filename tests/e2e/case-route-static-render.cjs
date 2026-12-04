@@ -241,7 +241,7 @@ function draft(item) {
     responsible: "Айгүл Осмонова", provider: null, person: [], study: [], profileFields: null, studentApplication: null,
     profileFieldSources: [], documents: [], otherFiles: [], budget: null, currency: null, payments: [], paid: null, remaining: null, paidPercent: null,
     admissions: {
-      studentCaseId: CASE_ID, caseState: "active", isCabinetCase: false, direction: "CN", applications: item.applications, visa: null, finance: null,
+      studentCaseId: CASE_ID, caseState: "active", direction: "CN", applications: item.applications, visa: null, finance: null,
       requestIds: {
         createApplication: uuid("22222222", 1),
         applications: Object.fromEntries(item.applications.map((row, n) => [row.universityApplicationId, uuid("23232323", n + 1)])),
@@ -272,7 +272,7 @@ function caseBody(name) {
   // Страница лида рисует свою шапку (Lead 360); здесь у неё только вкладки — предмет сценария — «Приём дела» во вкладке.
   const parts = item.lead ? { header: null, actions: null } : caseWorkParts({
     actor: CURATOR, profile: person, draft: details, sales: null, work, stepAccess: queueView.nextStepAccess(editor, work.row, []),
-    requestIds: Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "prepareLeadCabinet",
+    requestIds: Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions",
       "wishesCard", "educationCard", "conditionsCard", "step", "assignCurator", "portal", "note"].map((key, n) => [key, uuid("12121212", n + 1)])),
     notes: NOTES, curators: [], curatorsAvailable: true, hrefFor, closure: null,
   });
@@ -282,8 +282,8 @@ function caseBody(name) {
     packetsInitiallyOpen: item.packetsOpen ?? false, packetApplicationId: item.packetApplication ?? null,
   });
   return { actions: parts.actions, body: createElement(Profile, {
-    profile: person, draft: details, sales: null, actor: CURATOR, organizationId: ORG, studentPortalCurators: [], studentPortalCuratorsAvailable: true,
-    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "", wishesCard: "", educationCard: "", conditionsCard: "" },
+    profile: person, draft: details, sales: null, actor: CURATOR, organizationId: ORG,
+    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", wishesCard: "", educationCard: "", conditionsCard: "" },
     noteRequestId: uuid("12121212", 15), notes: NOTES, notesOlderHref: null, notesLatestHref: null,
     tab: "route", hrefFor, caseHeader: parts.header ?? undefined, universityProgramsTab: tab,
   }) };

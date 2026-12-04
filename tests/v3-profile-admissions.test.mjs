@@ -65,7 +65,7 @@ test("the public Student анкета answers and the access-only decision form 
   // The direction/curator pickers are gone entirely (plan §4: access alone,
   // never an Admissions assignment) — no leftover select, option or label.
   // (The approved-status "Открыть дело" link now lives on the caller —
-  // tabs.tsx's PlatformAccessCard and the /requests row — not on this
+  // LeadCabinet.tsx's «Кабинет студента» block and the /requests row — not on this
   // form, which no longer branches on application.status at all.)
   assert.doesNotMatch(output.decision, /Направление|Куратор|admissions_direction|curator_membership_id/);
   assert.doesNotMatch(output.decision, /<select/);

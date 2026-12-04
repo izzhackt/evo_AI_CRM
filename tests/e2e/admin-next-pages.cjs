@@ -41,6 +41,8 @@ const nodeCrypto = require("node:crypto");
 const RENDER_BASE = 1_000_000;
 let uuidCounter = 0;
 nodeCrypto.randomUUID = () => `00000000-0000-4000-8000-${String(uuidCounter++).padStart(12, "0")}`;
+// Формы «Фактов» берут номер у `globalThis.crypto` (как в браузере), а не у `node:crypto`: тот же счётчик.
+globalThis.crypto.randomUUID = nodeCrypto.randomUUID;
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Как `renderSettled`, но счётчик номеров возвращается к началу отрисовки перед каждой отдачей. */
@@ -88,6 +90,7 @@ const deletion = require(join(ROOT, "src/lib/v3/account-deletion-source.ts"));
 const salesRegister = require(join(ROOT, "src/lib/v3/sales-register-source.ts"));
 const marketingSource = require(join(ROOT, "src/lib/v3/marketing-source.ts"));
 const aiSource = require(join(ROOT, "src/lib/v3/ai-agent-source.ts"));
+const companyFacts = require(join(ROOT, "src/lib/v3/company-facts-source.ts"));
 const autosendSource = require(join(ROOT, "src/lib/v3/ai-agent-autosend-source.ts"));
 const aiHandlers = require(join(ROOT, "src/lib/server/ai-agent-route-handlers.ts"));
 const aiSend = require(join(ROOT, "src/lib/server/ai-agent-send-config.ts"));
@@ -103,6 +106,7 @@ settingsSource.readJournal = async () => ({ entries: scenario.journal === "unnam
 settingsSource.readJournalFacets = async () => S.JOURNAL_FACETS;
 settingsSource.readPlatformFact = async () => "не проверялось";
 settingsSource.readWhatsAppConnection = async () => (scenario.wazzup ? { status: null, wazzup: { transport: S.WAZZUP_TRANSPORT, intakeEnabled: true } } : { status: "SCAN_QR_CODE" });
+companyFacts.readCompanyFacts = async () => ({ status: "available", data: S.COMPANY_FACTS });
 telephonyAdmin.readTelephonyAdmin = async () => S.telephonyRead();
 reportLinks.readReportLink = async (_actor, key) => (key === "finance" && scenario.finance === "denied" ? { status: "denied" } : S.REPORT_LINK(key, key === "finance" ? scenario.finance === "configured" : scenario.reports));
 staffWorkspace.readStaffWorkspace = async () => S.STAFF_DATA;
@@ -153,6 +157,7 @@ const SCREENS = [
   ["settings-deletion-detail", "settings", { section: "deletion", request: S.DELETION_ROWS[0].id }, {}],
   ["settings-documents", "settings", { section: "documents" }, {}],
   ["settings-platform", "settings", { section: "platform" }, {}],
+  ["settings-facts", "settings", { section: "facts" }, {}],
   ["marketing-overview", "marketing", {}, {}],
   ["marketing-leads", "marketing", { view: "leads" }, {}],
   ["marketing-reports", "marketing", { view: "reports" }, {}],

@@ -246,8 +246,6 @@ export type ApplicationPartnerDetails = Readonly<{
 export type ProfileAdmissionsWorkspace = Readonly<{
   studentCaseId: string;
   caseState: "pending" | "active" | "closed";
-  /** Unified workflow S8: source_key-derived, NOT caseState-derived (a legacy pending case and a cabinet-pending case share caseState==='pending'). */
-  isCabinetCase: boolean;
   /** Unified workflow S4: the case DTO's own direction, replacing CaseHeader's deleted route-workspace read. */
   direction: AdmissionsDirection | null;
   applications: readonly PlatformApplicationQueueRow[];
@@ -288,8 +286,6 @@ export type ProfileSalesRequestIds = Readonly<{
   platformAccess: string;
   /** «Условия продажи» save on the lead card Overview (unified workflow S2). */
   saleConditions: string;
-  /** «Подготовить кабинет» on the lead card «Доступ к платформе» (unified workflow S7). */
-  prepareLeadCabinet: string;
   /**
    * «Пожелания» / «Образование» / «Условия» (unified workflow S7): own
    * request ids, distinct from `saleConditions` above — all four blocks
@@ -362,9 +358,9 @@ export type ProfileDraft = Readonly<{
    */
   saleConditions: LeadSaleConditions | null;
   /**
-   * «Подготовить кабинет» (unified workflow S7): populated only on the
-   * lead-only Overview branch, same scoping as `saleConditions` above. null
-   * on a full case (a case already exists by definition there).
+   * Дело лида, в котором живёт кабинет студента (unified workflow S7): populated
+   * only on the lead-only Overview branch, same scoping as `saleConditions`
+   * above. null on a full case (a case already exists by definition there).
    */
   leadCabinetCase: LeadCabinetCase | null;
   /**

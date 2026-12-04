@@ -245,7 +245,7 @@ function draft(fields = {}) {
       { id: "obligation-2", name: "Второй платёж — после оффера", amount: "900 USD", paidPart: null, state: "overdue", at: "2026-09-20T18:00:00.000Z" },
     ],
     admissions: {
-      studentCaseId: CASE_ID, caseState: "active", isCabinetCase: false, direction: "CN", applications: [], visa: null,
+      studentCaseId: CASE_ID, caseState: "active", direction: "CN", applications: [], visa: null,
       finance: financeControl(fields.stop ?? false),
       requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {},
         createStops: { [uuid("71717171", 1)]: uuid("22222222", 2), [uuid("71717171", 2)]: uuid("22222222", 3) },
@@ -316,15 +316,14 @@ function caseBody(name) {
     work: { row, tasks: { kind: "ready", tasks: [], assignees: [] }, chat: { kind: "forbidden" },
       needsCurator: false, deletionRequested: false, today: TODAY, nowIso: NOW.toISOString() },
     stepAccess: queueView.nextStepAccess(editor, row, []),
-    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "",
+    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "",
       wishesCard: "", educationCard: "", conditionsCard: "", step: uuid("12121212", 1), assignCurator: uuid("12121212", 2), portal: uuid("12121212", 3), note: uuid("12121212", 4) },
     notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] },
     curators: [], curatorsAvailable: true, hrefFor, closure: null,
   });
   return { actions: parts.actions, body: createElement(Profile, {
     profile: item.profile, draft: item.draft, sales: null, actor: item.actor, organizationId: ORG,
-    studentPortalCurators: [], studentPortalCuratorsAvailable: true,
-    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", prepareLeadCabinet: "", wishesCard: "", educationCard: "", conditionsCard: "" },
+    requestIds: { contract: "", firstPayment: "", override: "", handoff: "", platformAccess: "", saleConditions: "", wishesCard: "", educationCard: "", conditionsCard: "" },
     noteRequestId: uuid("12121212", 5), notes: { subject: { leadId: null, studentCaseId: CASE_ID }, rows: [] }, notesOlderHref: null, notesLatestHref: null,
     tab: "money", hrefFor, caseHeader: parts.header, caseOverview: parts.overview,
   }) };

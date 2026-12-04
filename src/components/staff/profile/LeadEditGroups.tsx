@@ -6,7 +6,7 @@ import { CloseRecordMenu } from "../closure/Closure";
 
 /**
  * Раскрыть группу правки и показать её: адрес с якорем группы (`#sale-conditions` из отчёта и вкладки «Договор и
- * оплата», у лида `#portal-access`). Группы — `<details name>`: открыта одна, браузер закрывает соседнюю сам.
+ * оплата», у лида `#lead-cabinet`). Группы — `<details name>`: открыта одна, браузер закрывает соседнюю сам.
  */
 function openLeadGroup(id: string): boolean {
   const target = document.getElementById(id);

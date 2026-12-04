@@ -189,29 +189,23 @@ test("B: assign, the case header and both curator filters follow case.curator.as
   assert.match(parts, /coverage(?:=\{|: )!preview && staffHasPermission\(actor, "case\.curator\.assign"\)/u);
   const work = source("src/lib/v3/case-work-source.ts");
   assert.match(work, /: !isStaffPreview\(actor\) && staffHasPermission\(actor, "case\.curator\.assign"\)\s+\? \(await readCaseAttentionFlags/u);
+  // Страница `/profile`: варианты кураторов читаются у того, кто назначает кураторов (администратор и владелец
+  // `case.curator.assign`), вне просмотра роли, и питают форму «Назначить куратора» и фильтр «Куратор». Выбор куратора
+  // для кабинета по почте ушёл вместе с письмами-приглашениями (срез 3 ряда «Кабинет студента», 04.12.2026).
+  const page = source("src/app/(staff)/profile/page.tsx");
+  assert.match(page, /const curatorsRead[^=]*=\s*studentsQueueActor\(actor\)\.coverage &&[\s\S]*?listStudentPortalActiveCurators\(actor\)/u);
+  assert.match(page, /coverage: !preview && staffHasPermission\(actor, "case\.curator\.assign"\)/u);
+  assert.match(page, /@\/lib\/server\/student-portal-curator-options/u);
+  assert.doesNotMatch(page, /@\/lib\/platform-case-assignment/u);
 });
 
-test("C: the lead card offers the cabinet invite to Sales with the lead permission", () => {
-  const profileSource = source("src/lib/v3/profile-source.ts");
-  assert.match(profileSource, /const cabinetInvite = leadCabinetCase\?\.state === "pending" && !isStaffPreview\(actor\) && staffCan\(actor, "sales\.write"\)\s+\? await readStudentCaseCabinetOrigin\(actor, leadCabinetCase\.studentCaseId\)\s+: false;/u);
-  assert.match(profileSource, /leadCabinetCase: leadCabinetCase \? \{ \.\.\.leadCabinetCase, cabinetInvite \} : null,/u);
-  const profile = source("src/components/staff/profile/Profile.tsx");
-  assert.match(profile, /: !isStaffPreview\(actor\) && !draft\.admissions && draft\.leadCabinetCase\?\.cabinetInvite \? \([\s\S]*?<StudentPortalAccessControls[\s\S]*?studentCaseId=\{draft\.leadCabinetCase\.studentCaseId\}[\s\S]*?caseState="pending"\s+isCabinetCase[\s\S]*?\/>/u);
-  // «Открыть дело» only for those who open cases: without admissions.read the
-  // link led to an empty page.
-  assert.match(profile, /caseLink=\{staffPresentationCan\(actor, "admissions\.read"\)\}/u);
-  const tabs = source("src/components/staff/profile/tabs.tsx");
-  assert.match(tabs, /\{caseLink \? <>\{" "\}<Link [^>]*href=\{`\/profile\?case=\$\{encodeURIComponent\(leadCabinetCase\.studentCaseId\)\}&tab=anketa`\}>/u);
-  assert.match(tabs, /<PrepareLeadCabinetAction leadId=\{leadId\} requestId=\{prepareRequestId\} caseLink=\{caseLink\} quiet \/>/u);
-  // Lead 360 (Э4): то же приглашение — в группе «Доступ к порталу», по тому же условию.
-  const leadParts = source("src/components/staff/profile/LeadWorkParts.tsx");
-  assert.match(leadParts, /: !preview && !draft\.admissions && draft\.leadCabinetCase\?\.cabinetInvite \? \([\s\S]*?<StudentPortalAccessControls[\s\S]*?studentCaseId=\{draft\.leadCabinetCase\.studentCaseId\}[\s\S]*?caseState="pending"\s+isCabinetCase[\s\S]*?\/>/u);
-  assert.match(leadParts, /caseLink=\{staffPresentationCan\(actor, "admissions\.read"\)\}/u);
-  const prepare = source("src/components/staff/profile/PrepareLeadCabinetAction.tsx");
-  assert.doesNotMatch(prepare, /Приглашение отправляет администратор/u);
-  // Right after «Подготовить кабинет» the same rule: no «Открыть дело» for
-  // Sales without admissions.read, not even until the refresh.
-  assert.match(prepare, /Кабинет подготовлен\.\s*\{caseLink \? <>\{" "\}<Link [^>]*href=\{`\/profile\?case=\$\{encodeURIComponent\(state\.studentCaseId\)\}&tab=anketa`\}>/u);
+test("C: «Открыть дело» in the lead card's cabinet block is offered only to those who open cases", () => {
+  // Без `admissions.read` ссылка вела бы на пустую страницу: обе отрисовки карточки лида передают блоку «Кабинет студента»
+  // это право, а сам блок рисует ссылку только при нём. Письма-приглашения с карточки лида больше нет (срез 3, 04.12.2026).
+  const gate = /<LeadCabinet[\s\S]*?caseLink=\{staffPresentationCan\(actor, "admissions\.read"\)\}/u;
+  assert.match(source("src/components/staff/profile/Profile.tsx"), gate);
+  assert.match(source("src/components/staff/profile/LeadWorkParts.tsx"), gate);
+  assert.match(source("src/components/staff/profile/LeadCabinet.tsx"), /view\.caseId && caseLink/u);
 });
 
 // ---------------------------------------------------------------------------

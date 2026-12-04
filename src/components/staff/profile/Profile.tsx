@@ -1,6 +1,6 @@
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { randomUUID } from "node:crypto";
-import { isStaffPreview, staffCan, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
+import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
 import Link from "next/link";
 
 import { Icon } from "@/components/icons";
@@ -9,16 +9,15 @@ import { SectionTabs } from "@/components/kit/SectionTabs";
 import { Pill } from "@/components/staff/Pill";
 import { TaskComposerDialog } from "@/components/staff/tasks/TaskComposerDialog";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
-import { studentPortalProvisioningRequestId } from "@/lib/server/student-portal-command-ids";
 import { personState } from "@/lib/v3/wording";
 
 import { Documents } from "./Documents";
 import { ProfileContractWorkspace } from "./ProfileContractWorkspace";
 import { ProfileNotes } from "./ProfileNotes";
-import { StudentPortalAccessControls } from "./StudentPortalAccessCard";
-import { inviteEmailConfirmed } from "@/lib/v3/portal-invite-email";
+import { LeadCabinet } from "./LeadCabinet";
+import { leadCabinetView } from "./lead-cabinet-view";
 import { profileNotesSubjectKey } from "./profile-notes-view";
-import { Anketa, History, Money, Overview, PlatformAccessCard } from "./tabs";
+import { Anketa, History, Money, Overview } from "./tabs";
 import { QueueTabStrip } from "../queue/QueueTabStrip";
 import { HandoffGateForms } from "./ProfileSalesTransition";
 import { LEAD_GATE_ANCHOR, hasHandoffGateForms } from "./lead-work-view";
@@ -65,8 +64,6 @@ export function Profile({
   sales,
   actor,
   organizationId,
-  studentPortalCurators,
-  studentPortalCuratorsAvailable,
   requestIds,
   noteRequestId,
   notes,
@@ -113,11 +110,6 @@ export function Profile({
   sales: ProfileSalesSnapshot | null;
   actor: ActivePlatformActor;
   organizationId: string;
-  studentPortalCurators: readonly Readonly<{
-    membershipId: string;
-    displayName: string;
-  }>[];
-  studentPortalCuratorsAvailable: boolean;
   requestIds: ProfileSalesRequestIds;
   noteRequestId: string;
   notes: ProfileNotesSnapshot;
@@ -243,60 +235,21 @@ export function Profile({
       {current === "overview" && !caseOverview ? (
         <div className="space-y-4">
           {sales || draft.admissions || draft.studentApplication ? (
-            <PlatformAccessCard
+            <LeadCabinet
+              view={leadCabinetView({
+                application: draft.studentApplication,
+                leadCase: draft.admissions ? {
+                  studentCaseId: draft.admissions.studentCaseId,
+                  state: draft.admissions.caseState,
+                } : draft.leadCabinetCase,
+                readOnly: isStaffPreview(actor) || sales === null,
+                leadId: sales?.lead.leadId ?? null,
+              })}
               application={draft.studentApplication}
               requestId={requestIds.platformAccess}
-              readOnly={isStaffPreview(actor) || sales === null}
               leadId={sales?.lead.leadId ?? null}
-              leadCabinetCase={draft.admissions ? {
-                studentCaseId: draft.admissions.studentCaseId,
-                state: draft.admissions.caseState,
-              } : draft.leadCabinetCase}
-              prepareRequestId={requestIds.prepareLeadCabinet}
               caseLink={staffPresentationCan(actor, "admissions.read")}
-            >
-              {!isStaffPreview(actor) &&
-              profile.student &&
-              draft.admissions &&
-              (actor.systemRole === "admin" ||
-                (draft.admissions.isCabinetCase && staffCan(actor, "sales.write"))) ? (
-                <StudentPortalAccessControls
-                  organizationId={organizationId}
-                  studentCaseId={draft.admissions.studentCaseId}
-                  email={profile.email}
-                  emailConfirmed={inviteEmailConfirmed(profile.email, draft.studentApplication)}
-                  displayName={profile.person}
-                  caseState={draft.admissions.caseState}
-                  isCabinetCase={draft.admissions.isCabinetCase}
-                  requestId={studentPortalProvisioningRequestId(
-                    organizationId,
-                    draft.admissions.studentCaseId,
-                  )}
-                  curatorOptions={studentPortalCurators}
-                  curatorOptionsAvailable={studentPortalCuratorsAvailable}
-                  quiet
-                />
-              ) : !isStaffPreview(actor) && !draft.admissions && draft.leadCabinetCase?.cabinetInvite ? (
-                // Решение владельца C (миграция 248): ожидающий кабинет лида —
-                // приглашение отсюда же, у Sales с правом на этот лид.
-                <StudentPortalAccessControls
-                  organizationId={organizationId}
-                  studentCaseId={draft.leadCabinetCase.studentCaseId}
-                  email={profile.email}
-                  emailConfirmed={inviteEmailConfirmed(profile.email, draft.studentApplication)}
-                  displayName={profile.person}
-                  caseState="pending"
-                  isCabinetCase
-                  requestId={studentPortalProvisioningRequestId(
-                    organizationId,
-                    draft.leadCabinetCase.studentCaseId,
-                  )}
-                  curatorOptions={[]}
-                  curatorOptionsAvailable
-                  quiet
-                />
-              ) : null}
-            </PlatformAccessCard>
+            />
           ) : null}
           <Overview
             profile={profile}

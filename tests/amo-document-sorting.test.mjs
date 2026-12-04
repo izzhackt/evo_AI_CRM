@@ -14,7 +14,7 @@ import {
 } from "../src/lib/server/document-classification-batch.ts";
 import { runDocumentClassificationCli } from "../scripts/maintenance/run-document-classification.ts";
 
-// Разбор файлов из amoCRM (миграция 333): контракт видов, провайдер, пакетная команда с подставными зависимостями (никакого живого
+// Разбор импортированных файлов (миграция 333; группа «Импорт: не разобрано» с 400): контракт видов, провайдер, пакетная команда с подставными зависимостями (никакого живого
 // провайдера, базы и файлов: данные выдуманы) и настоящий рендер вкладки (tests/e2e/amo-sorting-static-render.cjs --json).
 const ORG = "11111111-1111-4111-8111-111111111111";
 const uuid = (n) => `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`;
@@ -39,8 +39,26 @@ test("kinds: the closed list matches the SQL check, labels are Russian, other is
   assert.deepEqual(chosenKinds, kinds.DOCUMENT_KINDS.map((kind) => kind.key));
   assert.equal(kinds.isDocumentKindKey("other"), false);
   assert.ok(kinds.DOCUMENT_KINDS.every((kind) => /[А-Яа-я]/.test(kind.label)));
-  assert.equal(kinds.isAmoUnsortedGroup("Из amoCRM (не разобрано)"), true);
-  assert.equal(kinds.isAmoUnsortedGroup("Документы студента"), false);
+});
+
+// 05.12.2026 (владелец): группа разбора называется «Импорт: не разобрано» (миграция 400). Прежние «Из amoCRM…» (перенос amoCRM и
+// Google Диска; у удалённых пунктов название не меняется) панель узнаёт по-прежнему; обычные группы в неё не попадают.
+test("import review group: the new name and the old «Из amoCRM…» names open the review panel, other groups do not", () => {
+  assert.equal(kinds.IMPORT_UNSORTED_GROUP_LABEL, "Импорт: не разобрано");
+  for (const label of ["Импорт: не разобрано", "  Импорт: не разобрано ", "Из amoCRM (не разобрано)", "Из amoCRM · Google Диск (не разобрано)",
+    " из AMOCRM (не разобрано)"]) assert.equal(kinds.isImportUnsortedGroup(label), true, label);
+  for (const label of ["Документы студента", "Импорт", "импорт: не разобрано", "Файлы из amoCRM", "Импорт: не разобрано (2)", ""]) {
+    assert.equal(kinds.isImportUnsortedGroup(label), false, label);
+  }
+  const item = (id, overrides = {}) => ({ id, presence: "present", status: "submitted", intentKind: "custom", currentVersionId: `v-${id}`,
+    currentFilename: `${id}.pdf`, currentVersionCreatedAt: "2026-12-05T08:00:00.000Z", downloadReady: true, ...overrides });
+  const groups = [
+    { kind: "active", title: "Импорт: не разобрано", items: [item("new"), item("approved", { status: "approved" })] },
+    { kind: "active", title: "Из amoCRM · Google Диск (не разобрано)", items: [item("drive")] },
+    { kind: "active", title: "Из amoCRM (не разобрано)", items: [item("amo"), item("baseline", { intentKind: "baseline" })] },
+    { kind: "active", title: "Документы студента", items: [item("sorted")] },
+  ];
+  assert.deepEqual(sortingView.amoSortingFiles(groups).map((file) => file.slotId), ["new", "drive", "amo"]);
 });
 
 test("confidence bands: only a confident known kind is accepted in bulk", () => {

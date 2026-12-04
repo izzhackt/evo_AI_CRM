@@ -6913,6 +6913,34 @@ SQL
       exit 1
     fi
   fi
+  # «Импорт: не разобрано» (migration 400, 05.12.2026). Matched by name, not number. Right after it a second apply refuses
+  # (a400_already_applied), then the suite, insisting on its marker. The suite proves: the label and the old prefix equal
+  # src/lib/import-review-group.json; the unsorted set of 333 takes the new group and both old «Из amoCRM…» groups, never an
+  # ordinary group, a removed item or an item without a file; the rename moves only active old-group items (group and version),
+  # keeps removed items, repeats as a no-op; the same files stay unsorted; the functions stay closed to every API role.
+  if [[ "$(basename "$migration")" == *_platform_import_review_group.sql ]]; then
+    t400_again_log="$(mktemp -t evo-t400-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t400_again_log" 2>&1; then
+      echo "migration 400 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a400_already_applied" "$t400_again_log"; then
+      echo "a second apply of migration 400 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t400_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t400_again_log"
+    import_review_group_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_import_review_group.sql </dev/null)"
+    printf '%s\n' "$import_review_group_log"
+    if ! grep -q 'A400_IMPORT_REVIEW_GROUP_SUITE_PASSED' <<<"$import_review_group_log"; then
+      echo "platform_import_review_group.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

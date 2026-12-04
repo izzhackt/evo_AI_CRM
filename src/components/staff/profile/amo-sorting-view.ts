@@ -3,7 +3,7 @@
  * что показывает строка и что берёт «Принять все уверенные». Подсказки приходят из базы уже с учётом согласия студента.
  */
 import {
-  isAmoUnsortedGroup, suggestionView, type CaseDocumentSuggestions, type DocumentKindKey, type DocumentSuggestion,
+  isImportUnsortedGroup, suggestionView, type CaseDocumentSuggestions, type DocumentKindKey, type DocumentSuggestion,
 } from "../../../lib/document-classification.ts";
 import type { ActiveDocumentGroup } from "./document-types.ts";
 
@@ -22,11 +22,11 @@ export type SortingRow = Readonly<{
   text: string | null;
 }>;
 
-/** Неразобранные: пункт группы «Из amoCRM…», файл есть и ждёт проверки. Принятые и возвращённые на исправление сюда не попадают. */
+/** Неразобранные: пункт группы разбора импорта («Импорт: не разобрано» или прежнее «Из amoCRM…»), файл есть и ждёт проверки. Принятые и возвращённые на исправление сюда не попадают. */
 export function amoSortingFiles(groups: readonly ActiveDocumentGroup[]): readonly SortingFile[] {
   const files: SortingFile[] = [];
   for (const group of groups) {
-    if (!isAmoUnsortedGroup(group.title)) continue;
+    if (!isImportUnsortedGroup(group.title)) continue;
     for (const item of group.items) {
       if (item.presence !== "present" || item.status !== "submitted" || item.intentKind !== "custom") continue;
       files.push(Object.freeze({ slotId: item.id, versionId: item.currentVersionId, filename: item.currentFilename,

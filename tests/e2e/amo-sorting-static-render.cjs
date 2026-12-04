@@ -49,13 +49,13 @@ const PREVIEW = ACTOR({ systemRole: "admin", presentationRole: "admissions", per
 const READER = ACTOR({ systemRole: "staff", presentationRole: null, permissionKeys: ["case.read.full", "document.read.full"] });
 
 function item(n, file, fields = {}) {
-  return { id: uuid("88888888", n), name: `Файл amoCRM: ${file}`, groupLabel: "Из amoCRM (не разобрано)", intentKind: "custom", version: 1, status: "submitted",
+  return { id: uuid("88888888", n), name: `Файл amoCRM: ${file}`, groupLabel: "Импорт: не разобрано", intentKind: "custom", version: 1, status: "submitted",
     uploadRequestId: null, metadataRequestId: null, removalRequestId: null, caseLinkTargets: [], presence: "present",
     currentVersionId: uuid("77777777", n), downloadReady: fields.ready ?? true, currentVersionNumber: 1, currentFilename: file,
     currentVersionCreatedAt: "2026-11-02T10:00:00.000Z", latestReview: null, reviewRequestId: null };
 }
 const GROUPS = [
-  { kind: "active", title: "Из amoCRM (не разобрано)", items: [
+  { kind: "active", title: "Импорт: не разобрано", items: [
     item(1, "00000000-aaaa-4000-8000-000000000001.png"), item(2, "00000000-aaaa-4000-8000-000000000002.png"),
     item(3, "00000000-aaaa-4000-8000-000000000003.jpg"), item(4, "00000000-aaaa-4000-8000-000000000004.png"),
     item(5, "00000000-aaaa-4000-8000-000000000005.pdf"), item(6, "00000000-aaaa-4000-8000-000000000006.png", { ready: false })] },

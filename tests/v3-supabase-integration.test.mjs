@@ -15,6 +15,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "account-deletion-source.ts", // удаление аккаунта по запросу (280, 07.10.2026)
     "admissions-board-return.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "admissions-direct-student-source.ts", // «Добавить студента» без отдела продаж (281, 16.10.2026)
+    "admissions-pipeline-country.ts", // страна «Воронки поступления» по умолчанию (04.12.2026), чистые правила без Supabase
     "admissions-source.ts",
     // «ИИ-агент» P1–P4 (06–07.10.2026): RPC «ИИ-агента» от имени сотрудника; P1–P3
     // не внесли свои файлы сюда, P4 вносит все вместе со своими.
@@ -98,6 +99,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "staff-invitation-access.ts",
     "staff-notification-actions.ts",
     "staff-notification-source.ts",
+    "staff-own-directions-source.ts", // свои направления сотрудника (393, 04.12.2026): RPC сотрудника от его имени
     "staff-requirements-editor-actions.ts", // #988 (21.09.2026)
     "staff-roles-contract.ts",
     "staff-task-source.ts",
@@ -195,6 +197,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "sales-register-source.ts",
     "settings-source.ts",
     "staff-notification-source.ts",
+    "staff-own-directions-source.ts", // свои направления сотрудника (393, 04.12.2026): RPC сотрудника от его имени
     "staff-task-source.ts",
     "staff-workspace-source.ts",
     "student-application-source.ts",

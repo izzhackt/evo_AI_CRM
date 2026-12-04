@@ -200,9 +200,10 @@ test("«Воронка поступления», «Страна: Китай»: �
   assert.match(documents, /Айжан Примерова/u);
   assert.match(documents, /Нурсултан-Бекмурза/u);
   assert.equal(navText(china, "Разделы воронки поступления"), "Поступление 3 Виза и выезд 2");
-  // Все страны — сегодняшние девять колонок.
+  // Все страны — все известные колонки (шаги досок Европы, миграция 401, — на вкладке «Виза и выезд»).
   assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions"))), ["new", "shortlist", "documents", "ready_to_submit", "awaiting_decision"]);
-  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions-visa"))), ["confirmed", "visa", "predeparture", "arrived"]);
+  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions-visa"))),
+    ["confirmed", "scholarship", "ddv", "visa", "insurance", "predeparture", "arrived"]);
 });
 
 test("«Воронка поступления»: перетаскивание — `@dnd-kit/core` с теми же серверными действиями; клавиатура и телефон — прежнее меню «⋯ → Переместить в…»; движок общий с прежней доской", () => {

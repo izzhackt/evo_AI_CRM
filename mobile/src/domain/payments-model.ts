@@ -5,6 +5,7 @@
 import type { PaymentCenter, PaymentDue, PaymentEntryFileKind } from "@web/lib/portal/payment-center";
 import { amountCopyValue, amountToPayMinor, nextUnpaidTranche, type HowToPayAmount } from "@web/lib/portal/how-to-pay";
 import { formatPortalString, type PortalStrings } from "@web/lib/portal/i18n";
+import { bishkekDay } from "@web/lib/platform-organization-time";
 import {
   buildPaymentSchedule,
   isGeneratedReceivedLabel,
@@ -22,21 +23,19 @@ type AdmissionStrings = PortalStrings<"admission">;
 /** Минус суммы возврата: тот же знак, что в вебе (`−`, не дефис). */
 const MINUS = "−";
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** Бишкек - UTC+6 круглый год (перехода на летнее время нет), поэтому день считается сдвигом, а не форматтером устройства. */
-const BISHKEK_OFFSET_MS = 6 * 60 * 60 * 1000;
-/** Самый поздний момент, который понимает `Date` (±8,64e15 мс): за ним `toISOString` бросает исключение. */
-const MAX_DATE_MS = 8.64e15;
-
-/** День по Бишкеку для момента `ms` (миллисекунды Unix): `YYYY-MM-DD`. 17:59:59.999 UTC - ещё тот же день, 18:00:00 UTC - уже следующий. */
-export function bishkekDay(ms: number): string {
-  return new Date(ms + BISHKEK_OFFSET_MS).toISOString().slice(0, 10);
-}
+/** День по Бишкеку для момента `ms` (миллисекунды Unix): `YYYY-MM-DD` — общий расчёт веба (`bishkekDay`, сдвиг UTC+6, не форматтер устройства). */
+export { bishkekDay };
 
 /** День срока транша по Бишкеку. Нет срока, он не разбирается или не помещается в `Date` - `null`. */
 function dueDay(dueAt: string | null): string | null {
   if (dueAt === null) return null;
   const ms = Date.parse(dueAt);
-  return Number.isFinite(ms) && Math.abs(ms + BISHKEK_OFFSET_MS) <= MAX_DATE_MS ? bishkekDay(ms) : null;
+  if (!Number.isFinite(ms)) return null;
+  try {
+    return bishkekDay(ms);
+  } catch {
+    return null;
+  }
 }
 
 export function paymentCategoryLabel(payment: Pick<PaymentDue, "category">, strings: AdmissionStrings): string | null {

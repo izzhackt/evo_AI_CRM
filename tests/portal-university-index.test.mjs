@@ -33,6 +33,8 @@ import {
 } from "../src/lib/portal/university-costs.ts";
 import { PORTAL_DICTIONARIES } from "../src/lib/portal/i18n.ts";
 import { nearestUniversityIntake } from "../src/lib/portal/universities.ts";
+import { bishkekDay } from "../src/lib/platform-organization-time.ts";
+import { dayInOrganizationTimezone } from "../src/lib/platform-task-deadline.ts";
 
 /**
  * Контракт веба S3 с миграцией 283 (docs/catalog/geography-costs-contract.md,
@@ -291,6 +293,38 @@ test("the nearest intake from the index follows the full-card rule", () => {
   for (const now of ["2026-01-01", "2026-09-25", "2026-11-25", "2030-01-01"]) {
     assert.deepEqual(nearestIndexIntake(intakes, new Date(`${now}T12:00:00Z`)), nearestUniversityIntake(content, new Date(`${now}T12:00:00Z`)), now);
   }
+});
+
+test("bishkekDay is the organization calendar day, the same as the Asia/Bishkek formatter", () => {
+  assert.equal(bishkekDay(new Date("2026-12-03T17:59:59.999Z")), "2026-12-03");
+  assert.equal(bishkekDay(new Date("2026-12-03T18:00:00Z")), "2026-12-04", "00:00 in Bishkek is the new day");
+  assert.equal(bishkekDay(Date.UTC(2026, 11, 31, 18)), "2027-01-01");
+  assert.throws(() => bishkekDay(new Date("not a date")), RangeError);
+  const zone = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bishkek", year: "numeric", month: "2-digit", day: "2-digit" });
+  for (let ms = Date.UTC(2026, 0, 1); ms < Date.UTC(2028, 0, 1); ms += 7 * 3_600_000 + 13 * 60_000) {
+    const at = new Date(ms);
+    assert.equal(bishkekDay(at), zone.format(at), at.toISOString());
+    assert.equal(dayInOrganizationTimezone(at), zone.format(at), at.toISOString());
+  }
+});
+
+test("after midnight in Bishkek yesterday's deadline is no longer the nearest intake", () => {
+  // 2026-12-03T20:30Z — 04.12 02:30 in Bishkek: for the student the 03.12 deadline has already passed.
+  const now = new Date("2026-12-03T20:30:00Z");
+  const dates = [
+    { deadline: "2026-12-03", start: null, startMonth: null },
+    { deadline: "2026-12-04", start: null, startMonth: null },
+  ];
+  assert.deepEqual(nearestIndexIntake(dates, now), { kind: "deadline", value: "2026-12-04" });
+  const content = { programs: [{ intakes: dates.map((entry) => ({
+    status: "open", applicationDeadline: entry.deadline, startDate: null, startMonth: null,
+  })) }] };
+  assert.deepEqual(nearestUniversityIntake(content, now), { kind: "deadline", value: "2026-12-04" });
+  // Start dates follow the same day: a 03.12 start is in the past at 04.12 02:30.
+  assert.deepEqual(nearestIndexIntake([
+    { deadline: null, start: "2026-12-03", startMonth: null },
+    { deadline: null, start: "2026-12-04", startMonth: null },
+  ], now), { kind: "start", value: "2026-12-04" });
 });
 
 test("old list and map addresses lead to the new screens", () => {

@@ -1,15 +1,10 @@
 import {
   PLATFORM_ORGANIZATION_TIMEZONE,
   PLATFORM_ORGANIZATION_UTC_OFFSET,
+  bishkekDay,
 } from "./platform-organization-time.ts";
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_PARTS = new Intl.DateTimeFormat("en-CA", {
-  timeZone: PLATFORM_ORGANIZATION_TIMEZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
 const TIME_PARTS = new Intl.DateTimeFormat("en-GB", {
   timeZone: PLATFORM_ORGANIZATION_TIMEZONE,
   hour: "2-digit",
@@ -30,8 +25,7 @@ export function dayInOrganizationTimezone(value: Date): string {
   if (!Number.isFinite(value.getTime())) {
     throw new Error("Platform task calendar received an invalid clock.");
   }
-  const parts = DAY_PARTS.formatToParts(value);
-  return `${part(parts, "year")}-${part(parts, "month")}-${part(parts, "day")}`;
+  return bishkekDay(value);
 }
 
 function minutesInOrganizationTimezone(value: Date): number {

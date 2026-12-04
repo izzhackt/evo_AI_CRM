@@ -2,6 +2,7 @@
 import type { Locale } from "../../../lib/i18n-data.ts";
 import { formatPortalString, type PortalStrings } from "../../../lib/portal/i18n.ts";
 import { cscaBishkekLabel, cscaDayLabel, daysBetween, type CscaSession } from "../../../lib/portal/csca.ts";
+import { bishkekDay as organizationDay } from "../../../lib/platform-organization-time.ts";
 
 type Strings = PortalStrings<"csca">;
 
@@ -24,12 +25,7 @@ export function sessionDatesLabel(session: CscaSession, locale: Locale, strings:
 
 /** День метки времени по Бишкеку, `YYYY-MM-DD` (окно регистрации csca.cn публикует по Пекину). */
 export function bishkekDay(value: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone: "Asia/Bishkek",
-  }).format(new Date(value));
+  return organizationDay(new Date(value));
 }
 
 /** «закрывается через 4 дня» с русскими формами числа; KY без форм. */

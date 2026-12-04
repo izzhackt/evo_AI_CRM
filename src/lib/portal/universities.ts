@@ -14,6 +14,7 @@ import {
   type UniversityIntake,
   type UniversityLevel,
 } from "../platform-university-catalog.ts";
+import { bishkekDay } from "../platform-organization-time.ts";
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
 
 /**
@@ -143,7 +144,7 @@ export function nearestUniversityIntake(
   content: UniversityContent,
   now: Date,
 ): NearestUniversityIntake | null {
-  const today = now.toISOString().slice(0, 10);
+  const today = bishkekDay(now);
   const thisMonth = today.slice(0, 7);
   let deadline: string | null = null;
   let start: string | null = null;

@@ -6701,7 +6701,6 @@ SQL
       exit 1
     fi
   fi
-<<<<<<< HEAD
   # «Теги дела и сведения доски» (migration 397, 04.12.2026). Matched by name, not number. Right after it a second apply refuses
   # (a397_already_applied), then the suite, insisting on its marker. The suite proves: forced RLS and no grants on both tables;
   # adding and removing a tag needs case.update.append on the case; one name per organization; replay and conflict by request_id;
@@ -6730,8 +6729,6 @@ SQL
       exit 1
     fi
   fi
-=======
->>>>>>> origin/feat/pipeline-default-country
   # «Кто дал поручение — постоянным id» (migration 391, 04.12.2026). Matched by name, not number. Right after it a second
   # apply refuses (a391_run_json_anchor_drift), then the suite, insisting on its marker. The suite proves: the run row names
   # its starter by membership id (null for runs nobody started), every key of 317 keeps its value, exactly one key is new, and
@@ -6756,8 +6753,6 @@ SQL
     printf '%s\n' "$run_starter_log"
     if ! grep -q 'A391_RUN_STARTER_SUITE_PASSED' <<<"$run_starter_log"; then
       echo "platform_ai_agent_run_starter.sql did not reach its PASSED marker" >&2
-<<<<<<< HEAD
-=======
       exit 1
     fi
   fi
@@ -6787,7 +6782,6 @@ SQL
     printf '%s\n' "$program_selection_log"
     if ! grep -q 'A392_CATALOG_PROGRAM_SELECTION_SUITE_PASSED' <<<"$program_selection_log"; then
       echo "platform_catalog_program_selection.sql did not reach its PASSED marker" >&2
->>>>>>> origin/feat/pipeline-default-country
       exit 1
     fi
   fi

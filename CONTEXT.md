@@ -591,7 +591,7 @@ The precedence used to resolve competing claims: latest user or EVO director con
 _Avoid_: newest file wins, all sources are equal
 
 **Student Cabinet** («кабинет»):
-The student's own login space in EVO, on the website and in the phone app, where the student sees the case, the documents and the chat with the team. Students already read «Кабинет студента», «Войти в кабинет» and «Ваш кабинет EVO», so «кабинет» is the one Russian word for it in every staff screen, ready message, error and document (decision of the owner, 2026-12-03). «Платформа» stays only the name of the EVO Platform product and its Settings section; the English "Student Portal" in architecture documents means the same thing as the cabinet.
+The student's own login space in EVO, on the website and in the phone app, where the student sees the case, the documents and the chat with the team. Students already read «Кабинет студента», «Войти в кабинет» and «Ваш кабинет EVO», so «кабинет» is the one Russian word for it in every staff screen, ready message, error and document (decision of the owner, 2026-12-03). «Платформа» stays only the name of the EVO Platform product and its Settings section; since 2026-12-04 «Портал» is the name of the website app.evoadmissions.com (the English "Student Portal" in architecture documents), and the cabinet is the student's own space on the portal and in the app; «портал» is not a name of the cabinet (decision of the owner, CLAUDE.md rule 8).
 _Avoid_: портал, платформа, аккаунт, личный кабинет, «доступ к порталу», «доступ к платформе» (as names of the cabinet)
 
 **Cabinet State**:

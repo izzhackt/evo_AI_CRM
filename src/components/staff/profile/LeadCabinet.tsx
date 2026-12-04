@@ -27,7 +27,7 @@ export function LeadCabinet({ view, application, requestId, leadId, caseLink, ba
   bare?: boolean;
 }>) {
   const body = (
-    <div className={bare ? "space-y-3" : "space-y-3 px-4 py-3"} data-testid="lead-cabinet" data-state={view.state}>
+    <div className={bare ? "space-y-3" : "space-y-3 px-4 py-3"}>
       <div><StatusChip label={view.word} tone={view.tone} /></div>
       {view.lines.length > 0 ? (
         <div className="space-y-1">

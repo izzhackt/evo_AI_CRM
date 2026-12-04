@@ -9,7 +9,7 @@ import { Initials } from "@/components/staff/blocks/Initials";
 import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { cn } from "@/lib/utils";
-import { stageLabel } from "@/lib/admissions-pipeline-steps";
+import { columnFor } from "@/lib/admissions-pipeline-steps";
 import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
 import { admissionsBoardCaseHref } from "@/lib/v3/admissions-board-return";
 import { caseChatAwaitState, caseCountry } from "@/lib/v3/wording";
@@ -30,26 +30,25 @@ const keepPressInMenu = (event: SyntheticEvent) => {
  * (`admissionsBoardCaseHref`) с возвратом на доску в то же состояние (`returnTo`).
  */
 /**
- * Точка этапа дела (04.12.2026, цвет этапа): обычно совпадает с колонкой и только повторяет её цвет. Когда доска направления
- * сводит несколько этапов в одну колонку (`columnFor`), точка говорит настоящий этап — тогда у неё подсказка и слово для читалки.
+ * Точка этапа (04.12.2026, цвет этапа): цвет этапа так, как его показывает доска направления (`columnFor`) — у карточки всегда
+ * цвет её колонки, и у поднятой при перетаскивании тоже. Настоящий этап, сведённый доской направления в соседнюю колонку,
+ * отдельным цветом не показывается: у доски одни названия этапов, и цвет без слова говорил бы то, чего нет в колонке.
  */
-function StageDot({ stage, direction, column }: Readonly<{ stage: AdmissionsPipelineStage; direction: string | null; column: AdmissionsPipelineStage | null }>) {
-  const label = column !== null && column !== stage ? stageLabel(stage, direction) : null;
+function StageDot({ stage, direction }: Readonly<{ stage: AdmissionsPipelineStage; direction: string | null }>) {
   return (
-    <span data-stage-tone={stage} data-testid="v3-admissions-card-stage" className="me-1.5 inline-flex h-(--type-item-leading) items-center align-top" title={label ?? undefined}>
-      <span aria-hidden="true" className="v3-stage-dot" />
-      {label ? <span className="sr-only">Этап: {label}.</span> : null}
+    <span data-stage-tone={columnFor(stage, direction)} data-testid="v3-admissions-card-stage" aria-hidden="true"
+      className="me-1.5 inline-flex h-(--type-item-leading) items-center align-top">
+      <span className="v3-stage-dot" />
     </span>
   );
 }
 
-export function AdmissionsCardBody({ row, showCurator, returnTo, direction = null, column = null }: Readonly<{
+export function AdmissionsCardBody({ row, showCurator, returnTo, direction = null }: Readonly<{
   row: AdmissionsPipelineRow;
   showCurator: boolean;
   returnTo: string;
+  /** Направление доски: точка этапа берёт цвет колонки, в которой доска показывает дело. */
   direction?: string | null;
-  /** Колонка, в которой лежит карточка; `null` — поднятая карточка перетаскивания. */
-  column?: AdmissionsPipelineStage | null;
 }>) {
   const secondLine = [caseCountry(row.targetCountry), row.primaryInstitutionName].filter((value): value is string => Boolean(value)).join(" · ");
   const curator = showCurator ? row.currentCuratorDisplayName : null;
@@ -71,7 +70,7 @@ export function AdmissionsCardBody({ row, showCurator, returnTo, direction = nul
   return (
     <>
       <p className="flex min-w-0 pe-10">
-        <StageDot stage={row.pipelineStage} direction={direction} column={column} />
+        <StageDot stage={row.pipelineStage} direction={direction} />
         <Link href={admissionsBoardCaseHref(row, returnTo)} prefetch={false} draggable={false} title={row.studentDisplayName}
           className="t-item line-clamp-2 block min-w-0 break-words text-fg after:absolute after:inset-0 after:rounded-ctl hover:underline hover:underline-offset-4">
           {row.studentDisplayName}
@@ -96,13 +95,11 @@ export function AdmissionsCardBody({ row, showCurator, returnTo, direction = nul
  * внутри колонки: порядок задаёт сервер) и всегда — меню «⋯ → Переместить в…» (клавиатура и телефон, как у прежней доски). На мыши «⋯» видно
  * при наведении на карточку и при фокусе внутри неё (`.v3-card-menu`, staff.css), на экране касания — всегда.
  */
-export function AdmissionsCardNext({ row, tab, direction, column, showCurator, returnTo, onMove }: Readonly<{
+export function AdmissionsCardNext({ row, tab, direction, showCurator, returnTo, onMove }: Readonly<{
   row: AdmissionsPipelineRow;
   tab: AdmissionsPipelineTab;
   /** Направление доски (фильтр «Страна»): её шаги в меню «Переместить в…». */
   direction: string | null;
-  /** Колонка (этап доски), в которой лежит карточка: точка этапа называет этап, только когда он другой. */
-  column: AdmissionsPipelineStage;
   showCurator: boolean;
   returnTo: string;
   onMove: (target: MoveTarget) => void;
@@ -111,7 +108,7 @@ export function AdmissionsCardNext({ row, tab, direction, column, showCurator, r
   return (
     <article ref={setNodeRef} {...listeners} data-testid="v3-admissions-pipeline-card" data-student-case-id={row.studentCaseId}
       className={cn(BOARD_CARD_CLASS, "cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-40")}>
-      <AdmissionsCardBody row={row} showCurator={showCurator} returnTo={returnTo} direction={direction} column={column} />
+      <AdmissionsCardBody row={row} showCurator={showCurator} returnTo={returnTo} direction={direction} />
       <div className="v3-card-menu absolute end-0.5 top-0.5" onMouseDown={keepPressInMenu} onTouchStart={keepPressInMenu}>
         <AdmissionsCardMenu row={row} tab={tab} direction={direction} onMove={onMove} />
       </div>

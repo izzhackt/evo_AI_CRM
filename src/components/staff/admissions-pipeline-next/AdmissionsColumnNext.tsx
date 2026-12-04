@@ -45,7 +45,7 @@ export function AdmissionsColumnNext({ stage, title, direction, rows, tab, showC
         <ul ref={listRef} className="flex flex-col gap-1.5">
           {rows.slice(0, limit).map((row) => (
             <li key={row.studentCaseId}>
-              <AdmissionsCardNext row={row} tab={tab} direction={direction} column={stage} showCurator={showCurator} returnTo={returnTo} onMove={(target) => onMove(row.studentCaseId, target)} />
+              <AdmissionsCardNext row={row} tab={tab} direction={direction} showCurator={showCurator} returnTo={returnTo} onMove={(target) => onMove(row.studentCaseId, target)} />
             </li>
           ))}
           {rows.length === 0 ? <li className="t-meta px-1.5 py-1 text-fg-3">{BOARD_EMPTY.cases}</li> : null}

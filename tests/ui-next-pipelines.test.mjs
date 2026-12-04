@@ -646,7 +646,7 @@ test("«Воронка продаж»: поиск на вкладке этапа
   assert.match(missingBlock, /href="\/pipeline\?view=closed"/u);
 });
 
-test("«Воронка поступления» (04.12.2026): у каждой колонки цвет своего этапа, у карточки — точка её этапа; другой этап в колонке назван", () => {
+test("«Воронка поступления» (04.12.2026): у каждой колонки цвет своего этапа, у карточки — точка цвета её колонки", () => {
   for (const name of ["next-admissions", "next-admissions-visa", "next-admissions-cn", "next-admissions-cn-visa"]) {
     const html = nextBoards.get(name);
     const columns = [...html.matchAll(/<section[^>]*data-testid="v3-admissions-pipeline-column"[^>]*>/gu)].map(([tag]) => tag);
@@ -656,13 +656,13 @@ test("«Воронка поступления» (04.12.2026): у каждой к
       assert.equal(/data-stage-tone="([^"]+)"/u.exec(tag)?.[1], stage, `${name}: цвет колонки — её этап`);
     }
     assert.equal((html.match(/class="[^"]*v3-stage-band/gu) ?? []).length, columns.length, `${name}: полоса у каждой колонки`);
-    // Карточка: точка своего этапа; подпись для читалки — только когда этап дела не совпадает с колонкой.
+    // Карточка: точка цвета её колонки (этап так, как его показывает доска направления), без слов только для читалки.
     for (const [, columnStage, body] of html.matchAll(/data-testid="v3-admissions-pipeline-column" data-stage="([^"]+)"([\s\S]*?)(?=data-testid="v3-admissions-pipeline-column"|$)/gu)) {
-      for (const [, cardStage, rest] of body.matchAll(/data-stage-tone="([^"]+)" data-testid="v3-admissions-card-stage"([^>]*>[\s\S]{0,200})/gu)) {
-        const named = /Этап: /u.test(rest);
-        assert.equal(named, cardStage !== columnStage, `${name}: дело этапа ${cardStage} в колонке ${columnStage}`);
+      for (const [, cardTone] of body.matchAll(/data-stage-tone="([^"]+)" data-testid="v3-admissions-card-stage"/gu)) {
+        assert.equal(cardTone, columnStage, `${name}: точка карточки — цвет колонки ${columnStage}`);
       }
     }
+    assert.doesNotMatch(html, /Этап: /u, `${name}: точка ничего не говорит словами — этап назван колонкой`);
   }
   const dots = (nextBoards.get("next-admissions").match(/data-testid="v3-admissions-card-stage"/gu) ?? []).length;
   assert.equal(dots, (nextBoards.get("next-admissions").match(/data-testid="v3-admissions-pipeline-card"/gu) ?? []).length, "точка у каждой карточки");

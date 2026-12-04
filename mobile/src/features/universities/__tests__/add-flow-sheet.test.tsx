@@ -9,7 +9,7 @@ import { router } from "expo-router";
 import { UniversityScreen } from "@/features/universities/UniversityScreen";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { detailBody, documentsBody, initializeReceipt, preparationItem, program, selectReceipt } from "@/test-fixtures/programs";
-import { fakeTransport, STUDENT_CASE_ID, uuidN } from "@/test-fixtures/universities";
+import { fakeTransport, uuidN } from "@/test-fixtures/universities";
 
 const mockParams: { current: Record<string, string> } = { current: {} };
 jest.mock("expo-router", () => ({
@@ -47,7 +47,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-const programs = [program({ id: "cs-b", title: "Bachelor of Computer Science", intakes: [{ label: "Сентябрь 2027", startMonth: "2027-09", n: 11 }] })];
+const programs = [program({ id: "cs-b", title: "Bachelor of Computer Science" })];
 const item = preparationItem({ n: 9, programs, programId: "cs-b" });
 
 const idle = (ms: number) =>
@@ -59,10 +59,10 @@ const idle = (ms: number) =>
 function world(gate: Promise<void>, list = programs) {
   const state = { selected: false };
   const t = fakeTransport({
-    student_university_detail_v1: () => detailBody(list, { preparations: { studentCaseId: STUDENT_CASE_ID, items: state.selected ? [item] : [] } }),
+    student_university_detail_v1: () => detailBody(list),
     student_university_favorites_v1: [],
-    student_catalog_preparations_v1: () => (state.selected ? [item] : []),
-    student_select_catalog_intake_v1: async (args: Record<string, unknown> | undefined) => {
+    student_catalog_preparations_v2: () => (state.selected ? [item] : []),
+    student_select_catalog_program_v1: async (args: Record<string, unknown> | undefined) => {
       await gate;
       state.selected = true;
       return selectReceipt(item, args);
@@ -77,7 +77,7 @@ async function startAdd(w: ReturnType<typeof world>) {
   const view = await renderPortal(<UniversityScreen />, testApi(w.transport));
   await fireEvent.press(await screen.findByTestId("program-cs-b"));
   await screen.findByTestId("program-dialog-title");
-  await fireEvent.press(screen.getByTestId("program-add"));
+  await fireEvent.press(await screen.findByTestId("program-add"));
   return view;
 }
 
@@ -120,13 +120,13 @@ describe("окно закрыли, пока выбор шёл, а содержи
   });
 
   it("закрыли и открыли другую программу: выбор первой переходов не делает", async () => {
-    const second = program({ id: "ai-m", title: "Master of Artificial Intelligence", level: "master", intakes: [{ label: "Октябрь 2027", startMonth: "2027-10", n: 12 }] });
+    const second = program({ id: "ai-m", title: "Master of Artificial Intelligence", level: "master" });
     let release!: () => void;
     const w = world(new Promise<void>((resolve) => (release = resolve)), [programs[0]!, second]);
     await renderPortal(<UniversityScreen />, testApi(w.transport));
     await fireEvent.press(await screen.findByTestId("program-cs-b"));
     await screen.findByTestId("program-dialog-title");
-    await fireEvent.press(screen.getByTestId("program-add"));
+    await fireEvent.press(await screen.findByTestId("program-add"));
     await fireEvent.press(screen.getByTestId("program-dialog-close"));
     await act(async () => {
       mockSheets["program-dialog"]!.finish();

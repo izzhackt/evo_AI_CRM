@@ -213,7 +213,7 @@ describe("«Требования программы» в оболочке: ст�
   const real = { "(app)/preparations/[applicationId]": PreparationRoute };
 
   function useHandlers(extra: Record<string, unknown> = {}, readiness: unknown = starterReadiness()) {
-    const { transport, calls } = fakeTransport({ student_catalog_preparations_v1: rows, application_package_readiness_v1: readiness, ...extra });
+    const { transport, calls } = fakeTransport({ student_catalog_preparations_v2: rows, application_package_readiness_v1: readiness, ...extra });
     mockTransport = transport;
     return calls;
   }

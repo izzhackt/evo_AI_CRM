@@ -13,14 +13,14 @@ export const PENDING_INTENT_PREFIX = "evo.portal.preparation-intent.v1";
 export type PendingScope = Readonly<{ userKey: string; studentCaseId: string }>;
 export type PendingIntent = CatalogPreparationIntent | ApplicationRequirementsIntent;
 
-/** Выбор набора определяют вуз, программа и набор; версия публикации личность выбора не меняет (веб: `selectionTarget`). */
-export function selectionTarget(intent: Pick<CatalogPreparationIntent, "institutionId" | "programId" | "intakeId">): string {
-  return [intent.institutionId, intent.programId, intent.intakeId].join(":");
+/** Выбор определяют вуз и программа (набора каталога нет); версия публикации личность выбора не меняет (веб: `selectionTarget`). */
+export function selectionTarget(intent: Pick<CatalogPreparationIntent, "institutionId" | "programId">): string {
+  return [intent.institutionId, intent.programId].join(":");
 }
 
 const isSelection = (intent: PendingIntent): intent is CatalogPreparationIntent => "institutionId" in intent;
 
-function keyOf(scope: PendingScope, kind: "selection" | "requirements", target: string): string {
+function keyOf(scope: PendingScope, kind: "selection-v2" | "requirements", target: string): string {
   return [PENDING_INTENT_PREFIX, scope.userKey, scope.studentCaseId, kind, target].join(":");
 }
 
@@ -55,7 +55,7 @@ async function read<T extends PendingIntent>(key: string, parse: (value: unknown
 export function intentStore(scope: PendingScope): IntentStore {
   return {
     readSelection: (target) =>
-      read(keyOf(scope, "selection", target), parseCatalogPreparationIntent, (intent) => intent.studentCaseId === scope.studentCaseId && selectionTarget(intent) === target),
+      read(keyOf(scope, "selection-v2", target), parseCatalogPreparationIntent, (intent) => intent.studentCaseId === scope.studentCaseId && selectionTarget(intent) === target),
     readRequirements: (applicationId) =>
       read(keyOf(scope, "requirements", applicationId), parseApplicationRequirementsIntent, (intent) => intent.studentCaseId === scope.studentCaseId && intent.applicationId === applicationId),
     async persist(intent) {
@@ -63,11 +63,11 @@ export function intentStore(scope: PendingScope): IntentStore {
       const selection = isSelection(intent);
       const parsed = selection ? parseCatalogPreparationIntent(intent) : parseApplicationRequirementsIntent(intent);
       if (parsed === null) throw new Error("Invalid pending intent");
-      await AsyncStorage.setItem(keyOf(scope, selection ? "selection" : "requirements", selection ? selectionTarget(intent) : intent.applicationId), JSON.stringify(parsed));
+      await AsyncStorage.setItem(keyOf(scope, selection ? "selection-v2" : "requirements", selection ? selectionTarget(intent) : intent.applicationId), JSON.stringify(parsed));
     },
     async clear(intent) {
       const selection = isSelection(intent);
-      const key = keyOf(scope, selection ? "selection" : "requirements", selection ? selectionTarget(intent) : intent.applicationId);
+      const key = keyOf(scope, selection ? "selection-v2" : "requirements", selection ? selectionTarget(intent) : intent.applicationId);
       try {
         const raw = await AsyncStorage.getItem(key);
         if (raw !== null && (JSON.parse(raw) as { requestId?: unknown }).requestId === intent.requestId) await AsyncStorage.removeItem(key);

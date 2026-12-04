@@ -599,7 +599,7 @@ test("328 pins the 068 review wrapper by md5 and only adds the shortcut for a ca
   assert.match(added, /student_membership_id IS NULL OR student_case\.portal_activated_at IS NULL/u);
   assert.equal(body328.replace(added, "").replace("  no_portal_account BOOLEAN;\n", ""), body068, "only the no-portal shortcut is added");
   assert.ok(source328.indexOf("a328_already_applied") < source328.indexOf("a328_anchor_drift"), "a repeat is told apart from drift");
-  assert.match(fileOf("src/components/staff/profile/DocumentRow.tsx"), /Причину увидит студент, если у него есть кабинет\./u);
+  assert.match(fileOf("src/components/staff/profile/DocumentRow.tsx"), /Причину увидит студент, если у него есть портал\./u);
   const script = fileOf("scripts/test-runners/test-postgres-authorization.sh");
   assert.match(fileOf("supabase/tests/platform_document_review_without_portal.sql"), /ROLLBACK;\s*$/u);
   assert.ok(script.indexOf("A328_DOCUMENT_REVIEW_WITHOUT_PORTAL_SUITE_PASSED") > 0 && script.indexOf("A328_DOCUMENT_REVIEW_WITHOUT_PORTAL_SUITE_PASSED") < script.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));

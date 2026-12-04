@@ -23,10 +23,8 @@ import {
   COMPANY_FACT_AUDIENCE_WORD,
   COMPANY_FACT_FORM_MESSAGE,
   COMPANY_FACT_SOURCE_WORD,
-  COMPANY_FACT_VALIDITY_WORD,
   companyFactTopicKeys,
   companyFactTopicTitle,
-  companyFactWords,
 } from "../src/lib/v3/wording.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -35,29 +33,29 @@ const read = (path) => readFileSync(root(path), "utf8");
 const ID = (n) => `38000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const FACT = (n, over = {}) => ({
   id: ID(n), topic: "course.sat.group", statementRu: "Групповой курс SAT: 10 недель, 299 долларов США.", statementKy: null, statementEn: null,
-  audience: "client", source: "agent_instruction", sourceRef: "src/content/ai-agents/sales.md#Курсы", verifiedAt: "2026-10-23", validUntil: "2026-12-31",
-  supersedesId: null, verifiedByMembershipId: null, verifiedByName: null, status: "active", validity: "ok", daysLeft: 33, updatedAt: "2026-11-28T09:00:00Z", ...over,
+  audience: "client", source: "agent_instruction", sourceRef: "src/content/ai-agents/sales.md#Курсы", verifiedAt: "2026-10-23",
+  supersedesId: null, verifiedByMembershipId: null, verifiedByName: null, status: "active", updatedAt: "2026-11-28T09:00:00Z", ...over,
 });
 const DATA = (facts, over = {}) => ({
-  facts, truncated: false, today: "2026-11-28", counts: { active: facts.filter((f) => f.status === "active").length, expired: 0, expiring: 0 }, canManage: true, ...over,
+  facts, truncated: false, today: "2026-11-28", counts: { active: facts.filter((f) => f.status === "active").length }, canManage: true, ...over,
 });
 
 /* -------------------------------------------------------------------------------- разбор ответа базы */
 
 test("the list answer is parsed strictly: shape, dates, ids, topics, texts and counts", () => {
-  const ok = parseCompanyFacts(DATA([FACT(1), FACT(2, { topic: "promise.admission", audience: "internal", validUntil: null, validity: "unlimited", daysLeft: null })]));
+  const ok = parseCompanyFacts(DATA([FACT(1), FACT(2, { topic: "promise.admission", audience: "internal" })]));
   assert.equal(ok?.facts.length, 2);
   assert.equal(ok?.today, "2026-11-28");
-  assert.equal(ok?.facts[1].validUntil, null);
+  assert.deepEqual(ok?.counts, { active: 2 });
   const bad = (patch) => assert.equal(parseCompanyFacts({ ...DATA([FACT(1)]), ...patch }), null);
   bad({ facts: "no" });
   bad({ truncated: "no" });
   bad({ today: "28.11.2026" });
   bad({ canManage: 1 });
-  bad({ counts: { active: -1, expired: 0, expiring: 0 } });
-  bad({ counts: { active: 1, expired: 0 } });
+  bad({ counts: { active: -1 } });
+  bad({ counts: { expired: 0 } });
   for (const patch of [{ id: "x" }, { topic: "Bad Topic" }, { topic: "single" }, { statementRu: "" }, { statementRu: "я".repeat(COMPANY_FACT_LIMITS.statementMaxChars + 1) },
-    { audience: "everyone" }, { source: "web" }, { verifiedAt: "2026-02-30" }, { validity: "weird" }, { status: "published" }, { daysLeft: 1.5 }, { statementKy: "" }]) {
+    { audience: "everyone" }, { source: "web" }, { verifiedAt: "2026-02-30" }, { status: "published" }, { statementKy: "" }]) {
     assert.equal(parseCompanyFacts(DATA([FACT(1, patch)])), null, JSON.stringify(patch));
   }
   assert.deepEqual(parseCompanyFactSaved({ factId: ID(5).toUpperCase(), status: "saved" }), { factId: ID(5), status: "saved" });
@@ -65,11 +63,21 @@ test("the list answer is parsed strictly: shape, dates, ids, topics, texts and c
   assert.equal(parseCompanyFactSaved({ factId: ID(5), status: "done" }), null);
 });
 
+test("facts have no expiry (migration 396): an answer from before it still parses, and nothing about a date of expiry is kept", () => {
+  const old = parseCompanyFacts({
+    ...DATA([FACT(1, { validUntil: "2020-01-01", validity: "expired", daysLeft: -2000 }), FACT(2, { topic: "promise.admission", validUntil: null, validity: "unlimited", daysLeft: null })]),
+    counts: { active: 2, expired: 1, expiring: 0 },
+  });
+  assert.equal(old?.facts.length, 2, "the extra keys of the old answer are skipped, not refused");
+  assert.deepEqual(old?.counts, { active: 2 });
+  for (const fact of old?.facts ?? []) for (const key of ["validUntil", "validity", "daysLeft"]) assert.ok(!(key in fact), `${key} is not kept`);
+});
+
 test("database errors become the outcomes the form speaks in", () => {
   const table = [
     [{ code: "42501", message: "ai_agent_forbidden" }, "forbidden"],
     [{ code: "22023", message: "company_fact_verification_required" }, "verification_required"],
-    [{ code: "22023", message: "company_fact_invalid_dates" }, "invalid_dates"],
+    [{ code: "22023", message: "company_fact_invalid_dates" }, "invalid"],
     [{ code: "22023", message: "company_fact_invalid_patch" }, "invalid"],
     [{ code: "23505", message: "company_fact_topic_exists" }, "topic_exists"],
     [{ code: "40001", message: "company_fact_stale" }, "stale"],
@@ -81,7 +89,7 @@ test("database errors become the outcomes the form speaks in", () => {
   ];
   for (const [error, expected] of table) assert.equal(mapCompanyFactError(error), expected, JSON.stringify(error));
   // Every outcome has words; none is a raw code.
-  for (const key of ["forbidden", "invalid", "verification_required", "invalid_dates", "topic_exists", "stale", "not_found", "request_conflict", "not_ready", "unavailable", "saved", "unchanged", "retired"]) {
+  for (const key of ["forbidden", "invalid", "verification_required", "topic_exists", "stale", "not_found", "request_conflict", "not_ready", "unavailable", "saved", "unchanged", "retired"]) {
     assert.match(COMPANY_FACT_FORM_MESSAGE[key], /[А-Яа-я]/u, key);
     assert.doesNotMatch(COMPANY_FACT_FORM_MESSAGE[key], /company_fact|ai_agent|_/u, key);
   }
@@ -109,14 +117,9 @@ test("every topic the migration seeds has its own title; no title or word shows 
   assert.equal(titled.size, seed.length, "no title without a seeded topic");
   assert.equal(companyFactTopicTitle("course.unknown.thing"), "Курсы", "an unknown topic falls back to its group word");
   assert.equal(companyFactTopicTitle("zzz.unknown"), "Факт", "an unknown group is still words");
-  for (const map of [COMPANY_FACT_AUDIENCE_WORD, COMPANY_FACT_SOURCE_WORD, COMPANY_FACT_VALIDITY_WORD]) {
+  for (const map of [COMPANY_FACT_AUDIENCE_WORD, COMPANY_FACT_SOURCE_WORD]) {
     for (const [key, word] of Object.entries(map)) assert.match(word, /[А-Яа-я]/u, key);
   }
-  assert.equal(companyFactWords.validityLine("expired", -1), "Просрочен вчера");
-  assert.equal(companyFactWords.validityLine("expired", -5), "Просрочен 5 дн. назад");
-  assert.equal(companyFactWords.validityLine("expiring", 0), "Последний день");
-  assert.equal(companyFactWords.validityLine("expiring", 12), "Осталось 12 дн.");
-  assert.equal(companyFactWords.validityLine("unlimited", null), "Без срока");
 });
 
 /* ---------------------------------------------------------------------------- сборка настоящих модулей */
@@ -233,7 +236,7 @@ function form(fields) {
 }
 const SAVE_FIELDS = (over = {}) => ({
   request_id: ID(200), fact_id: ID(3), topic: "", audience: "", statement_ru: "Новый текст", statement_ky: "", statement_en: "", source: "owner",
-  source_ref: "", valid_until: "2027-01-31", mark_verified: "1", ...over,
+  source_ref: "", mark_verified: "1", ...over,
 });
 const PREVIOUS = { status: "idle", requestId: ID(199) };
 
@@ -246,15 +249,15 @@ test("the save action: preview and malformed forms are refused before the databa
   assert.deepEqual(saved, { status: "saved", requestId: ID(200) });
   assert.deepEqual(globalThis.__rpc.calls[0].args, {
     p_organization_id: ID(1), p_fact_id: ID(3), p_request_id: ID(200),
-    p_patch: { statementRu: "Новый текст", statementKy: null, statementEn: null, source: "owner", sourceRef: null, validUntil: "2027-01-31", markVerified: true },
+    p_patch: { statementRu: "Новый текст", statementKy: null, statementEn: null, source: "owner", sourceRef: null, markVerified: true },
   });
   assert.deepEqual(globalThis.__revalidated, ["/settings"]);
 
   // A new fact carries its topic and audience; an edit never does.
   globalThis.__rpc.calls = [];
-  await saveCompanyFactAction(PREVIOUS, form(SAVE_FIELDS({ fact_id: "", topic: "promise.test", audience: "internal", valid_until: "" })));
+  await saveCompanyFactAction(PREVIOUS, form(SAVE_FIELDS({ fact_id: "", topic: "promise.test", audience: "internal" })));
   assert.deepEqual(globalThis.__rpc.calls[0].args.p_patch, {
-    statementRu: "Новый текст", statementKy: null, statementEn: null, source: "owner", sourceRef: null, validUntil: null, markVerified: true, topic: "promise.test", audience: "internal",
+    statementRu: "Новый текст", statementKy: null, statementEn: null, source: "owner", sourceRef: null, markVerified: true, topic: "promise.test", audience: "internal",
   });
   assert.equal(globalThis.__rpc.calls[0].args.p_fact_id, null);
 
@@ -265,7 +268,7 @@ test("the save action: preview and malformed forms are refused before the databa
     [ACTOR, SAVE_FIELDS({ statement_ru: "   " }), "invalid"],
     [ACTOR, SAVE_FIELDS({ statement_ru: "я".repeat(1501) }), "invalid"],
     [ACTOR, SAVE_FIELDS({ source: "web" }), "invalid"],
-    [ACTOR, SAVE_FIELDS({ valid_until: "tomorrow" }), "invalid"],
+    [ACTOR, SAVE_FIELDS({ valid_until: "2027-01-31" }), "invalid"],
     [ACTOR, SAVE_FIELDS({ fact_id: "not-an-id" }), "invalid"],
     [ACTOR, SAVE_FIELDS({ fact_id: "", topic: "Bad Topic", audience: "client" }), "invalid"],
     [ACTOR, SAVE_FIELDS({ fact_id: "", topic: "promise.test", audience: "everyone" }), "invalid"],
@@ -302,15 +305,15 @@ test("the retire action is refused in preview, needs both ids and reports the da
 
 const LIST = [
   FACT(1),
-  FACT(2, { topic: "calendar.cn.intake_2027.2026_11", audience: "client", validUntil: "2026-11-01", validity: "expired", daysLeft: -27, statementRu: "Ноябрь 2026: регистрация на HSK и CSCA." }),
-  FACT(3, { topic: "docs.cn.bank_statement", validUntil: "2026-12-10", validity: "expiring", daysLeft: 12, statementKy: "Банк тастыктамасы", statementEn: "Bank statement" }),
-  FACT(4, { topic: "promise.admission", audience: "internal", validUntil: null, validity: "unlimited", daysLeft: null, verifiedByName: "Ольга Синтетическая" }),
-  FACT(5, { topic: "course.ielts.group", status: "retired", validity: "ok" }),
+  FACT(2, { topic: "calendar.cn.intake_2027.2026_11", audience: "client", verifiedAt: "2025-01-10", statementRu: "Ноябрь 2026: регистрация на HSK и CSCA." }),
+  FACT(3, { topic: "docs.cn.bank_statement", statementKy: "Банк тастыктамасы", statementEn: "Bank statement" }),
+  FACT(4, { topic: "promise.admission", audience: "internal", verifiedByName: "Ольга Синтетическая" }),
+  FACT(5, { topic: "course.ielts.group", status: "retired" }),
 ];
-const COUNTS = { active: 4, expired: 1, expiring: 1 };
+const COUNTS = { active: 4 };
 const AVAILABLE = (over = {}) => ({ status: "available", data: DATA(LIST, { counts: COUNTS, ...over }) });
 
-test("the table shows the topic in words with the key small, the text, the audience, the source, the dates and the marks", async () => {
+test("the table shows the topic in words with the key small, the text, the audience, the source and who checked it when", async () => {
   const { html } = await view();
   const markup = strip(html.list({ read: AVAILABLE(), readOnly: false }));
   assert.match(markup, /data-testid="v3-settings-company-facts"/u);
@@ -323,22 +326,16 @@ test("the table shows the topic in words with the key small, the text, the audie
   assert.match(markup, /Внутренний/u);
   assert.match(markup, /Инструкция агента/u);
   assert.match(markup, /23\.10\.2026/u);
-  assert.match(markup, /31\.12\.2026/u);
-  assert.match(markup, /Без срока/u);
+  assert.match(markup, /10\.01\.2025/u, "a fact checked long ago is shown as it is, with its date");
   assert.match(markup, /Ольга Синтетическая/u);
   assert.match(markup, /Перенесён из инструкции/u);
-  // The marks: expired and expiring are worded and counted; the banner says how many.
-  assert.match(markup, /Просрочен/u);
-  assert.match(markup, /Просрочен 27 дн\. назад/u);
-  assert.match(markup, /Скоро истечёт/u);
-  assert.match(markup, /Осталось 12 дн\./u);
-  assert.match(markup, /data-testid="v3-company-facts-expired"[^>]*>Просрочено фактов: 1\./u);
-  assert.match(markup, /data-testid="v3-company-facts-expiring"[^>]*>Скоро истекает срок у фактов: 1\./u);
-  assert.match(markup, /Просрочены · 1/u);
-  assert.match(markup, /Скоро истекают · 1/u);
+  // No expiry anywhere (owner decision 04.12.2026): no column, filter, banner or mark.
+  const shown = markup.replace(/<[^>]*>/gu, " ");
+  assert.doesNotMatch(shown, /Годен до|Просрочен|Скоро истек|Без срока|Осталось \d+ дн|Последний день/u);
+  assert.doesNotMatch(markup, /v3-company-facts-expired|v3-company-facts-expiring|aria-pressed/u);
   // No raw code reaches the screen.
   const visibleText = markup.replace(/<[^>]*>/gu, " ");
-  for (const raw of ["agent_instruction", "unlimited", "expiring", "expired", "kb_node", "catalog_cost", "client", "internal", "supersedes", "valid_until"]) {
+  for (const raw of ["agent_instruction", "kb_node", "catalog_cost", "client", "internal", "supersedes", "valid_until"]) {
     assert.ok(!visibleText.includes(raw), `${raw} is not on screen`);
   }
 });
@@ -360,10 +357,8 @@ test("retired facts are hidden until asked; the actions exist only for active fa
   assert.match(strip(html.list({ read: AVAILABLE({ canManage: false }), readOnly: false })), /Правка фактов доступна тем, у кого есть право управлять ИИ-агентами/u);
 });
 
-test("nothing expired: no banner; an empty list says what to do; broken reads are one sentence", async () => {
+test("an empty list says what to do; broken reads are one sentence", async () => {
   const { html } = await view();
-  const calm = strip(html.list({ read: { status: "available", data: DATA([FACT(1)]) }, readOnly: false }));
-  assert.doesNotMatch(calm, /v3-company-facts-expired|v3-company-facts-expiring/u);
   const empty = strip(html.list({ read: { status: "available", data: DATA([]) }, readOnly: false }));
   assert.match(empty, /Фактов пока нет\. Добавьте первый/u);
   assert.match(strip(html.list({ read: { status: "denied" }, readOnly: false })), /Факты компании видят сотрудники с доступом к ИИ-агентам\./u);
@@ -390,15 +385,15 @@ test("the forms: a new fact asks for topic and audience; an edit keeps them fixe
   assert.match(edit, /Курс SAT: группа и цена/u);
   assert.match(edit, new RegExp(`name="fact_id" value="${ID(1)}"`, "u"));
   assert.match(edit, /name="mark_verified" value="0"/u, "an edit starts unverified; the box is ticked when the text changes");
-  assert.match(edit, /Проверено сегодня: текст и срок актуальны/u);
+  assert.match(edit, /Проверено сегодня: текст актуален/u);
   assert.match(edit, /maxLength="1500"|maxlength="1500"/iu);
   assert.match(edit, /Кыргызча/u);
-  assert.match(edit, /name="valid_until"[^>]*value="2026-12-31"/u);
-  // The one-click «Проверено» sends the same text and dates and marks them verified.
-  const verify = strip(html.verify(FACT(3, { statementKy: "Банк", validUntil: "2026-12-10" })));
+  assert.doesNotMatch(edit + created, /name="valid_until"|Годен до/u, "the form has no expiry field");
+  // The one-click «Проверено» sends the same text and marks it verified today.
+  const verify = strip(html.verify(FACT(3, { statementKy: "Банк" })));
   assert.match(verify, /name="fact_id" value="[^"]+"/u);
   assert.match(verify, /name="statement_ru" value="Групповой курс SAT/u);
-  assert.match(verify, /name="valid_until" value="2026-12-10"/u);
+  assert.doesNotMatch(verify, /name="valid_until"/u);
   assert.match(verify, /name="mark_verified" value="1"/u);
   assert.match(verify, /aria-label="Проверено: /u);
   const retire = strip(html.retire(FACT(1)));

@@ -190,14 +190,14 @@ test("a role that cannot read every kind: «Все» names the closed kinds and 
   // Чистые функции: только читаемые виды; вкладка своего вида — своя фраза; закрыто всё — ничего не обещаем.
   const queue = (lead, application, consultation) => ({ states: { lead, application, consultation } });
   assert.equal(requestEmptyWhat(queue("ready", "forbidden", "ready"), "all"),
-    "Сюда приходят заявки с сайта и из WhatsApp, а также запросы консультаций из кабинета студента.");
+    "Сюда приходят заявки с сайта и из WhatsApp, а также запросы консультаций с портала студента.");
   assert.equal(requestEmptyWhat(queue("ready", "forbidden", "forbidden"), "all"), "Сюда приходят заявки с сайта и из WhatsApp.");
   assert.equal(requestEmptyWhat(queue("forbidden", "forbidden", "forbidden"), "all"), null);
   assert.equal(requestEmptyWhat(queue("ready", "forbidden", "ready"), "platform_application"), null);
   assert.equal(requestEmptyWhat(queue("ready", "ready", "ready"), "website"), "Сюда приходят заявки с формы сайта.");
   assert.equal(requestClosedLine(queue("ready", "ready", "ready")), null);
   assert.equal(requestClosedLine(queue("ready", "forbidden", "forbidden")),
-    "Анкеты и консультации из кабинета вашей роли недоступны: список и числа ниже — без них.");
+    "Анкеты и консультации с портала вашей роли недоступны: список и числа ниже — без них.");
   // Закрытая вкладка своего вида — пустота «… вашей роли недоступны», без обещаний (экран нового вида).
   assert.match(read("src/components/staff/requests-next/RequestsNextEmpty.tsx"), /вашей роли недоступны/u);
 });

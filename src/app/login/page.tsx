@@ -97,17 +97,17 @@ const AUDIENCE_COPY: Record<Locale, Record<PlatformAudience, Readonly<{
   title: string; intro: string; signIn: string; otherSignIn: string; panelTitle: string; panelText: string; panelNote: string | null;
 }>>> = {
   ru: {
-    staff: { title: "Вход для сотрудников", intro: "Рабочее пространство EVO.", signIn: "Войти в CRM", otherSignIn: "Кабинет студента",
+    staff: { title: "Вход для сотрудников", intro: "Рабочее пространство EVO.", signIn: "Войти в CRM", otherSignIn: "Портал студента",
       panelTitle: "EVO Admissions CRM", panelText: "Студенты, продажи, документы и переписка в одном месте.", panelNote: null },
-    student: { title: "Кабинет студента", intro: "Ваше поступление и документы в EVO.", signIn: "Войти в кабинет", otherSignIn: "Вход для сотрудников",
-      panelTitle: "Поступление за рубеж", panelText: "Вузы, документы, оплата и чат с куратором в одном кабинете.",
+    student: { title: "Портал студента", intro: "Ваше поступление и документы в EVO.", signIn: "Войти на портал", otherSignIn: "Вход для сотрудников",
+      panelTitle: "Поступление за рубеж", panelText: "Вузы, документы, оплата и чат с куратором на одном портале.",
       panelNote: "Китай · Малайзия · ОАЭ · Турция · Европа" },
   },
   ky: {
-    staff: { title: "Кызматкерлер үчүн кирүү", intro: "EVO иш мейкиндиги.", signIn: "CRMге кирүү", otherSignIn: "Студенттин кабинети",
+    staff: { title: "Кызматкерлер үчүн кирүү", intro: "EVO иш мейкиндиги.", signIn: "CRMге кирүү", otherSignIn: "Студенттин порталы",
       panelTitle: "EVO Admissions CRM", panelText: "Студенттер, сатуулар, документтер жана кат алышуу бир жерде.", panelNote: null },
-    student: { title: "Студенттин кабинети", intro: "EVO'догу окууга тапшырууңуз жана документтериңиз.", signIn: "Кабинетке кирүү", otherSignIn: "Кызматкерлер үчүн кирүү",
-      panelTitle: "Чет өлкөдө окуу", panelText: "Университеттер, документтер, төлөм жана куратор менен чат бир кабинетте.",
+    student: { title: "Студенттин порталы", intro: "EVO'догу окууга тапшырууңуз жана документтериңиз.", signIn: "Порталга кирүү", otherSignIn: "Кызматкерлер үчүн кирүү",
+      panelTitle: "Чет өлкөдө окуу", panelText: "Университеттер, документтер, төлөм жана куратор менен чат бир порталда.",
       panelNote: "Кытай · Малайзия · БАЭ · Түркия · Европа" },
   },
   en: {

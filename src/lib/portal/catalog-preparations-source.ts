@@ -10,7 +10,7 @@ import { parseCatalogPreparations, type CatalogPreparation } from "./catalog-pre
 
 async function readPreparations(
   studentCaseId: string,
-  rpc: "student_catalog_preparations_v1" | "staff_case_catalog_preparations_v1",
+  rpc: "student_catalog_preparations_v2" | "staff_case_catalog_preparations_v2",
 ): Promise<readonly CatalogPreparation[]> {
   if (!universityUuid(studentCaseId) || studentCaseId !== studentCaseId.toLowerCase()) {
     throw new Error("Program preparations unavailable");
@@ -25,7 +25,7 @@ async function readPreparations(
 /** The RPC checks current ownership; case IDs never select a different actor. */
 export async function readStudentCatalogPreparations(studentCaseId: string) {
   await requireStudentPortalActor();
-  return readPreparations(studentCaseId, "student_catalog_preparations_v1");
+  return readPreparations(studentCaseId, "student_catalog_preparations_v2");
 }
 
 /**
@@ -34,12 +34,12 @@ export async function readStudentCatalogPreparations(studentCaseId: string) {
  * same two RPCs (план A). The RPC still checks ownership in PostgreSQL.
  */
 export async function readStudentCatalogPreparationsFor(actor: ActiveStudentPortalActor) {
-  return readPreparations(actor.studentCaseId, "student_catalog_preparations_v1");
+  return readPreparations(actor.studentCaseId, "student_catalog_preparations_v2");
 }
 
 /** Finance availability is deliberately not a prerequisite for this read. */
 export async function readStaffCaseCatalogPreparations(studentCaseId: string) {
   const actor = await requirePlatformStaffActor();
   if (isStaffPreview(actor)) throw new Error("Program preparations unavailable");
-  return readPreparations(studentCaseId, "staff_case_catalog_preparations_v1");
+  return readPreparations(studentCaseId, "staff_case_catalog_preparations_v2");
 }

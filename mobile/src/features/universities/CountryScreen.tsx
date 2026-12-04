@@ -3,7 +3,7 @@
 // Веб: src/app/(portal)/portal/universities/country/[code]/page.tsx. Новый вид (30.11.2026): шапка `PlaceHeader` (название 30 и
 // «Все страны» справа), заголовки групп 19 жирным с числом в сером кружке, сбой карты и пустая страна - белой карточкой.
 import { useLocalSearchParams, router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { countryCodeFromSlug } from "@web/lib/portal/university-index";
@@ -55,7 +55,6 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
   const strings = t("universities");
   const favorites = useFavoriteState();
   const pixels = usePhotoPixels();
-  const now = useMemo(() => new Date(), []);
   // Загрузка карты: номер попытки и номер той, что не удалась. Пока сбой показан, карта не смонтирована, поэтому новая попытка
   // (кнопка «Повторить» или выбор «Карта» после сбоя) монтирует её заново. Сбой не липнет к экрану (у веба он жил, пока открыт вид).
   const [mapAttempt, setMapAttempt] = useState(0);
@@ -68,7 +67,7 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
         const page = countryPageModel(index, code, strings, lang);
         if (page === null) return <NotFoundBlock embedded />;
         const tile = (item: (typeof page.others)[number], showPlace: boolean, position: number, spaceBefore?: number) =>
-          tileItem({ id: item.id, tile: tileModel(index, item, { strings, lang, now, showPlace }), strings, favorites, position, spaceBefore });
+          tileItem({ id: item.id, tile: tileModel(index, item, { strings, lang, showPlace }), strings, favorites, position, spaceBefore });
         const trimmed = query.trim();
         const found = view === "cities" && trimmed !== "" ? searchCountry(index, page, trimmed) : null;
         const foundCount = found === null ? null : found.cities.length + found.universities.length;

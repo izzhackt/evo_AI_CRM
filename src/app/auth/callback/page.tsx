@@ -100,7 +100,7 @@ export default async function StudentInviteCallbackPage({
         </div>
 
         <h1 id="invite-title" className="text-2xl font-bold leading-tight text-fg">
-          Приглашение в личный кабинет
+          Приглашение на портал
         </h1>
 
         {canVerify ? (

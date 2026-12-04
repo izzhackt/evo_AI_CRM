@@ -16,7 +16,6 @@ const intent = {
   studentCaseId: STUDENT_CASE_ID,
   institutionId: item.institutionId,
   programId: item.programId,
-  intakeId: item.intakeId!,
   publicationVersion: 3,
   requestId: uuidN(9, "dddddddd"),
 };

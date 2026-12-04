@@ -10,8 +10,6 @@ export const WORKSHEET_DATE = "2026-01-16";
 export const WORKSHEET_NAME = "Рабочая таблица EVO, набор 2026";
 export const ACADEMIC_YEAR = "2026/27";
 
-const MONTH_RU = Object.freeze({ 1: "Январь", 2: "Февраль", 3: "Март", 4: "Апрель", 5: "Май", 6: "Июнь", 7: "Июль", 8: "Август", 9: "Сентябрь", 10: "Октябрь", 11: "Ноябрь", 12: "Декабрь" });
-
 export const collapse = (text) => String(text ?? "").replace(/[ 　\s]+/gu, " ").trim();
 
 /** Латинский slug для id программы и ключа карточки (`^[a-z0-9][a-z0-9-]{0,63}$`). */
@@ -32,58 +30,6 @@ export function normalizeLanguage(raw) {
   if (english) return { ru: "Английский", iso: "en" };
   if (chinese) return { ru: "Китайский", iso: "zh" };
   return { ru: null, iso: null };
-}
-
-/** Колонка Intake: какие месяцы набора названы (март 3, сентябрь 9, октябрь 10) и есть ли «в течение года». */
-export function parseIntake(raw) {
-  const text = collapse(raw).toLowerCase();
-  const months = [];
-  if (/\bmar/u.test(text)) months.push(3);
-  if (/\bsep/u.test(text)) months.push(9);
-  if (/\boct/u.test(text)) months.push(10);
-  return { months, rolling: /anytime|rolling|all year/u.test(text) };
-}
-
-const DEADLINE_WORDS = new Set(["jan", "january", "feb", "february", "mar", "march", "apr", "april", "may", "jun", "june", "jul", "july",
-  "aug", "august", "sep", "sept", "september", "oct", "october", "nov", "november", "dec", "december", "to", "and", "or", "until", "full",
-  "the", "end", "of", "entry", "spring", "fall", "autumn", "intake", "anytime", "scholarship", "self", "supporting", "student", "students",
-  "deadline", "application", "time", "registration", "is", "for", "from", "by", "before"]);
-
-/**
- * Колонка Deadline: очищенный текст срока или null. Текст берётся только если он состоит из слов срока (месяцы, числа,
- * «deadline», «spring entry», «until full»); любая другая фраза (процесс подачи, виза, стипендия, оплата, JW202) отбрасывается
- * целиком. Даты из текста НЕ разбираются: год в нём часто не указан, а окна «осень 2026 / весна» бывают и в будущем.
- */
-export function cleanDeadlineText(raw) {
-  // Chinese remarks after the English deadline are cut off together with the trailing punctuation.
-  const text = collapse(String(raw ?? "").replace(/[\uff0c\u3001]/gu, ",").replace(/[\uff1a]/gu, ":").split(/[\u3400-\u9fff]/u)[0]).replace(/[\s,;:-]+$/u, "");
-  if (text === "") return null;
-  const words = text.replace(/(\d)\s*(?:st|nd|rd|th)\b/giu, "$1").match(/[A-Za-z]+/gu) ?? [];
-  if (words.length === 0 || !words.every((word) => DEADLINE_WORDS.has(word.toLowerCase()))) return null;
-  if (!deadlineIsPlausible(text)) return null;
-  return text.length > 200 ? `${text.slice(0, 197)}...` : text;
-}
-
-const MONTH_INDEX = Object.freeze({ jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 });
-const MONTH_DAYS = Object.freeze({ 1: 31, 2: 29, 3: 31, 4: 30, 5: 31, 6: 30, 7: 31, 8: 31, 9: 30, 10: 31, 11: 30, 12: 31 });
-
-/** Срок из таблицы с невозможной датой («June 31») или перевёрнутым диапазоном («November 2026 to Feb 15, 2026») не показывается. */
-export function deadlineIsPlausible(text) {
-  const names = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
-  const flat = String(text).replace(/(\d)\s*(?:st|nd|rd|th)\b/giu, "$1");
-  for (const match of flat.matchAll(new RegExp(`\\b(${names})[a-z]*\\.?[\\s,]*(\\d{1,2})(?!\\d)`, "giu"))) {
-    if (Number(match[2]) < 1 || Number(match[2]) > MONTH_DAYS[MONTH_INDEX[match[1].toLowerCase()]]) return false;
-  }
-  for (const match of flat.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})[\\s,]*(${names})[a-z]*`, "giu"))) {
-    if (Number(match[1]) < 1 || Number(match[1]) > MONTH_DAYS[MONTH_INDEX[match[2].toLowerCase()]]) return false;
-  }
-  const range = new RegExp(`(${names})[a-z]*\\.?\\s*\\d{0,2}[\\s,]*(20\\d\\d)?\\s*(?:to|-)\\s*(${names})[a-z]*\\.?\\s*\\d{0,2}[\\s,]*(20\\d\\d)?`, "giu");
-  for (const match of flat.matchAll(range)) {
-    const [, first, firstYear, last, lastYear] = match;
-    if (firstYear && lastYear && (Number(firstYear) > Number(lastYear)
-      || (firstYear === lastYear && MONTH_INDEX[first.toLowerCase()] > MONTH_INDEX[last.toLowerCase()]))) return false;
-  }
-  return true;
 }
 
 /**
@@ -204,40 +150,6 @@ export function parseDurationYears(rawMajor) {
 }
 
 export const yearsRu = (years) => `${years} ${years === 1 ? "год" : years < 5 ? "года" : "лет"}`;
-
-/**
- * Один набор на каждый месяц колонки Intake. Год и срок подачи как даты не записываются (статус «unknown», дат нет):
- * таблица описывает набор 2026, а даты ближайшего набора подтверждает менеджер у университета. Срок из таблицы
- * остаётся словами в заметке.
- */
-export function buildIntakes({ intakeRaw, deadlineRaw, sourceUrl }) {
-  // Rows of one programme that repeat in the worksheet (March and September on separate rows) are passed as lists and united.
-  const monthSet = new Set();
-  let rolling = false;
-  for (const raw of Array.isArray(intakeRaw) ? intakeRaw : [intakeRaw]) {
-    const parsed = parseIntake(raw);
-    for (const month of parsed.months) monthSet.add(month);
-    rolling ||= parsed.rolling;
-  }
-  const months = [...monthSet].sort((a, b) => a - b);
-  const texts = [...new Set((Array.isArray(deadlineRaw) ? deadlineRaw : [deadlineRaw]).map(cleanDeadlineText).filter((text) => text !== null))];
-  const deadline = texts.length === 0 ? null : texts.join("; ").slice(0, 400);
-  const base = "Месяц набора по таблице EVO (набор 2026, файл от 16.01.2026). Даты ближайшего набора и срок подачи подтверждает менеджер у университета.";
-  const note = (extra) => (extra ? `${base} Срок по таблице: ${extra}.` : base).slice(0, 1000);
-  const intakes = months.map((month) => ({
-    label: `${MONTH_RU[month]} (по таблице EVO)`,
-    startDate: null, startMonth: null, applicationDeadline: null, deadlineTime: null, timezone: null,
-    status: "unknown", note: note(deadline), sourceUrl, verifiedOn: WORKSHEET_DATE,
-  }));
-  if (months.length === 0 && rolling) {
-    intakes.push({
-      label: "В течение года (по таблице EVO)",
-      startDate: null, startMonth: null, applicationDeadline: null, deadlineTime: null, timezone: null,
-      status: "unknown", note: note(deadline), sourceUrl, verifiedOn: WORKSHEET_DATE,
-    });
-  }
-  return intakes;
-}
 
 const SCHOLARSHIP_POINTER = "В таблице EVO для программы указаны стипендиальные условия; тип, размер и наличие мест подтверждает менеджер.";
 

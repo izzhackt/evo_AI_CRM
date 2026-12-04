@@ -13,7 +13,7 @@ export const APP_RU = {
   // Экран «страница не найдена» (G5): слова веба (`chromeWords.notFound`, src/lib/v3/wording.ts), кнопка ведёт в кабинет.
   "app.notFound.kicker": "Страница не найдена",
   "app.notFound.title": "Такой страницы здесь нет",
-  "app.notFound.text": "Ссылка устарела или адрес введён неверно. Вернитесь в личный кабинет и откройте нужный раздел заново.",
+  "app.notFound.text": "Ссылка устарела или адрес введён неверно. Вернитесь на портал и откройте нужный раздел заново.",
   "app.notFound.action": "На главную",
 } as const;
 
@@ -25,6 +25,6 @@ export const APP_KY: Readonly<Record<AppStringKey, string>> = {
   "app.update.later": "Кийинчерээк", // KY: needs native proofreading
   "app.notFound.kicker": "Барак табылган жок", // KY: needs native proofreading
   "app.notFound.title": "Мындай барак бул жерде жок", // KY: needs native proofreading
-  "app.notFound.text": "Шилтеме эскирген же дарек туура эмес терилген. Жеке кабинетке кайтып, керектүү бөлүмдү кайрадан ачыңыз.", // KY: needs native proofreading
+  "app.notFound.text": "Шилтеме эскирген же дарек туура эмес терилген. Порталга кайтып, керектүү бөлүмдү кайрадан ачыңыз.", // KY: needs native proofreading
   "app.notFound.action": "Башкы бетке", // KY: needs native proofreading
 };

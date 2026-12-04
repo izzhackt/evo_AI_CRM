@@ -14,7 +14,7 @@ import { parseStudentUniversityIndexResponse } from "@web/lib/portal/university-
 import { PortalApiProvider } from "@/api/PortalApi";
 import { CARD_RADIUS } from "@/features/hub/parts";
 import { loadProfessionPrograms } from "@/features/learning/professions/api";
-import { institutionIdsForRefs, monthLabel, orvisProfileFromAttempt, resolveProgramRows, tuitionLabel } from "@/features/learning/professions/model";
+import { institutionIdsForRefs, orvisProfileFromAttempt, resolveProgramRows, tuitionLabel } from "@/features/learning/professions/model";
 import { ProfessionCardScreen } from "@/features/learning/professions/ProfessionCardScreen";
 import { ProfessionsScreen } from "@/features/learning/professions/ProfessionsScreen";
 import { normalizeAssessmentAttempt } from "@/features/learning/tests/assessment-decode";
@@ -226,17 +226,17 @@ describe("модель: «Где учиться в EVO»", () => {
   const universities = index && !index.notModified ? index.index.universities : [];
   const parsed = (value: unknown) => {
     const { transport } = fakeTransport({ student_university_detail_v1: value });
-    return loadProfessionPrograms(transport, [REF_FOUND, REF_NO_PROGRAM, REF_NO_UNI], universities, new Date("2026-11-18T12:00:00Z"));
+    return loadProfessionPrograms(transport, [REF_FOUND, REF_NO_PROGRAM, REF_NO_UNI], universities);
   };
 
   it("вуз ищется по ключу фото; повторы и чужие ключи не читаются", () => {
     expect(institutionIdsForRefs([REF_FOUND, REF_NO_PROGRAM, REF_NO_UNI], universities)).toEqual([uuidN(1)]);
   });
 
-  it("цена, ближайший набор, избранное и честные строки без вуза и без программы", async () => {
+  it("цена, избранное и честные строки без вуза и без программы", async () => {
     const rows = await parsed(detail({ favored: true }));
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatchObject({ institutionId: uuidN(1), programFound: true, favored: true, nextStartMonth: "2027-09" });
+    expect(rows[0]).toMatchObject({ institutionId: uuidN(1), programFound: true, favored: true, nextStartMonth: null });
     expect(rows[0]?.tuition).toMatchObject({ currency: "MYR", usdMin: 7500 });
     expect(rows[1]).toMatchObject({ institutionId: uuidN(1), programFound: false, nextStartMonth: null });
     expect(rows[2]).toMatchObject({ institutionId: null, countryName: null, tuition: null });
@@ -244,20 +244,19 @@ describe("модель: «Где учиться в EVO»", () => {
 
   it("вуз снят с публикации (42501) - строка без ссылки; иной сбой поднимается", async () => {
     const gone = fakeTransport({ student_university_detail_v1: failure("42501", 403) });
-    const rows = await loadProfessionPrograms(gone.transport, [REF_FOUND], universities, new Date());
+    const rows = await loadProfessionPrograms(gone.transport, [REF_FOUND], universities);
     expect(rows[0]).toMatchObject({ institutionId: null, programFound: false });
     const broken = fakeTransport({ student_university_detail_v1: new RpcError("server", "500", 500) });
-    await expect(loadProfessionPrograms(broken.transport, [REF_FOUND], universities, new Date())).rejects.toBeTruthy();
-    expect(await loadProfessionPrograms(broken.transport, [], universities, new Date())).toEqual([]);
+    await expect(loadProfessionPrograms(broken.transport, [REF_FOUND], universities)).rejects.toBeTruthy();
+    expect(await loadProfessionPrograms(broken.transport, [], universities)).toEqual([]);
   });
 
-  it("подписи: валюта вуза с ориентиром USD, USD как есть, месяц набора на двух языках", () => {
+  it("подписи: валюта вуза с ориентиром USD, USD как есть", () => {
     const tuition = { currency: "MYR", exponent: 2, minMinor: 3500000, maxMinor: null, usdMin: 7500, usdMax: null };
     expect(tuitionLabel(tuition, "ru", "≈ {amount}")).toBe("≈ $7\u00a0500");
     expect(tuitionLabel({ ...tuition, currency: "EUR", usdMin: null }, "ru", "≈ {amount}")).toBe("35\u00a0000 EUR");
     expect(tuitionLabel({ currency: "USD", exponent: 0, minMinor: 3000, maxMinor: 4200, usdMin: 3000, usdMax: 4200 }, "ru", "≈ {amount}")).toBe("$3\u00a0000–4\u00a0200");
-    expect(monthLabel("2027-09", "ru")).toBe("Сентябрь 2027");
-    expect(resolveProgramRows([REF_FOUND], [], new Date())[0]?.institutionName).toBeNull();
+    expect(resolveProgramRows([REF_FOUND], [])[0]?.institutionName).toBeNull();
   });
 });
 
@@ -333,13 +332,13 @@ describe("экран профессии: «Где учиться в EVO»", () =
     ...extra,
   });
 
-  it("программы: вуз-ссылка, цена, набор, страна; строки без вуза и без программы с пояснением", async () => {
+  it("программы: вуз-ссылка, цена, страна; строки без вуза и без программы с пояснением", async () => {
     const t = fakeTransport(handlers());
     await renderPortal(<ProfessionCardScreen cardId={CARD_A} />, testApi(t.transport));
     expect(await screen.findByTestId("profession-programs")).toBeTruthy();
     expect(screen.getAllByText("Университет Зета")).toHaveLength(2);
     expect(screen.getByText("≈ $7\u00a0500")).toBeTruthy();
-    expect(screen.getByText("Сентябрь 2027")).toBeTruthy();
+    expect(screen.queryByText("Сентябрь 2027")).toBeNull(); // набора каталога в строке нет
     expect(screen.getAllByText("Малайзия").length).toBeGreaterThan(0);
     expect(screen.getByText(/Точной программы в карточке вуза сейчас нет/)).toBeTruthy();
     expect(screen.getByText(/Вуза с этой программой сейчас нет в каталоге/)).toBeTruthy();
@@ -907,13 +906,13 @@ describe("новый вид страницы профессии", () => {
     expect(link.props.accessibilityLabel).toBe("Университет Зета. Информатика");
     expect(within(link).getByText("Университет Зета")).toBeTruthy();
     expect(within(link).getByText("Информатика")).toBeTruthy();
-    // Цена, страна и набор - строками «подпись: значение» (читалка слышит их одной фразой).
+    // Цена и страна - строками «подпись: значение» (читалка слышит их одной фразой).
     expect(within(found!).getByLabelText("Стоимость в год: ≈ $7 500")).toBeTruthy();
     expect(within(found!).getByLabelText("Страна: Малайзия")).toBeTruthy();
     expect(within(found!).queryByText("нет данных")).toBeNull();
-    // Программа не найдена: страна есть, цены и набора нет - «нет данных», не ноль.
-    expect(within(noProgram!).getAllByText("нет данных")).toHaveLength(2);
-    // Вуза нет в каталоге: три «нет данных» ничего не сообщали бы - фактов и кнопки избранного нет, оговорка на месте.
+    // Программа не найдена: страна есть, цены нет - «нет данных», не ноль.
+    expect(within(noProgram!).getAllByText("нет данных")).toHaveLength(1);
+    // Вуза нет в каталоге: «нет данных» ничего не сообщали бы - фактов и кнопки избранного нет, оговорка на месте.
     const missing = screen.getByTestId("program-sunway-x");
     expect(within(missing).queryByText("Страна")).toBeNull();
     expect(within(missing).queryByText("нет данных")).toBeNull();

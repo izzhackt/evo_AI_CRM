@@ -1,4 +1,4 @@
-import { universityIntakeId } from "../platform-university-catalog.ts";
+import { canonicalUuid } from "../platform-university-catalog.ts";
 import { DOCUMENT_REVIEW_DECISIONS, DOCUMENT_SLOT_STATUSES } from "./portal-decoders.ts";
 
 export const APPLICATION_REQUIREMENT_KEYS = ["evo.photo.v1", "evo.passport.v1"] as const;
@@ -147,17 +147,17 @@ function timestamp(value: unknown): value is string {
 export function parseApplicationRequirementsTarget(value: unknown): ApplicationRequirementsTarget | null {
   const row = record(value);
   return row && exact(row, ["studentCaseId", "applicationId"])
-    && universityIntakeId(row.studentCaseId) && universityIntakeId(row.applicationId)
+    && canonicalUuid(row.studentCaseId) && canonicalUuid(row.applicationId)
     ? { studentCaseId: row.studentCaseId, applicationId: row.applicationId } : null;
 }
 export function parseApplicationRequirementsIntent(value: unknown): ApplicationRequirementsIntent | null {
   const row = record(value);
-  if (!row || !exact(row, INTENT_KEYS) || !universityIntakeId(row.studentCaseId)
-    || !universityIntakeId(row.applicationId) || !universityIntakeId(row.requestId)) return null;
+  if (!row || !exact(row, INTENT_KEYS) || !canonicalUuid(row.studentCaseId)
+    || !canonicalUuid(row.applicationId) || !canonicalUuid(row.requestId)) return null;
   return { studentCaseId: row.studentCaseId, applicationId: row.applicationId, requestId: row.requestId };
 }
 function revision(row: Record<string, unknown>): RevisionMetadata | null {
-  if (!universityIntakeId(row.revisionId) || !decimalVersion(row.revisionVersion)
+  if (!canonicalUuid(row.revisionId) || !decimalVersion(row.revisionVersion)
     || row.origin !== "evo_starter" || row.configurationState !== "needs_confirmation"
     || !timestamp(row.initializedAt)) return null;
   return {
@@ -167,8 +167,8 @@ function revision(row: Record<string, unknown>): RevisionMetadata | null {
 }
 function binding(row: Record<string, unknown>, index: number): ApplicationRequirementBinding | null {
   const expectedKey = APPLICATION_REQUIREMENT_KEYS[index];
-  if (!expectedKey || row.requirementKey !== expectedKey || !universityIntakeId(row.requirementItemId)
-    || !universityIntakeId(row.documentSlotId)) return null;
+  if (!expectedKey || row.requirementKey !== expectedKey || !canonicalUuid(row.requirementItemId)
+    || !canonicalUuid(row.documentSlotId)) return null;
   return { requirementItemId: row.requirementItemId, requirementKey: expectedKey, documentSlotId: row.documentSlotId };
 }
 function uniqueBindings(items: readonly ApplicationRequirementBinding[]): boolean {
@@ -208,7 +208,7 @@ function parseItem(value: unknown, index: number): ApplicationRequirementItem | 
     || !text(row.label) || !text(row.groupLabel) || !text(row.instructions)
     || row.compatibilityKey !== item.requirementKey
     || (row.slotStatus !== null && !member(row.slotStatus, SLOT_STATUSES))
-    || (row.currentVersionId !== null && !universityIntakeId(row.currentVersionId))
+    || (row.currentVersionId !== null && !canonicalUuid(row.currentVersionId))
     || (row.currentVersionNo !== null && !decimalVersion(row.currentVersionNo))
     || ((row.currentVersionId === null) !== (row.currentVersionNo === null))
     || (row.reviewDecision !== null && !member(row.reviewDecision, REVIEW_DECISIONS))

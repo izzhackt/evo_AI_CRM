@@ -205,7 +205,7 @@ test("AI consent (320): the header chip is only the «не разрешено» 
   assert.equal(fact("ai-consent-granted").words, "Студент разрешил");
   assert.equal(fact("ai-consent-declined").words, "Студент не разрешил");
   assert.equal(fact("ai-consent-none").words, "Студент ещё не решил");
-  assert.equal(fact("ai-consent-none-no-portal").words, "У студента нет кабинета");
+  assert.equal(fact("ai-consent-none-no-portal").words, "У студента нет портала");
   // Пояснение то же, что было строкой: теперь текст «?» (`aiConsentLine().hint`).
   assert.match(read("src/components/staff/profile/CaseOverview.tsx"), /<HelpTip label="Пояснение: ИИ-помощники">\{line\.hint\}<\/HelpTip>/u);
   assert.doesNotMatch(texts(surfaces.get("ai-consent-granted")), /Студент разрешил ИИ-помощников: помощники могут читать/u);
@@ -240,11 +240,11 @@ test("329: the staff sees that a student has no cabinet and the agent gets an ho
   assert.doesNotMatch(source, /CREATE FUNCTION platform\./u, "no function is added to the API");
   assert.match(source, /RAISE EXCEPTION 'no_student_portal' USING ERRCODE = '55000'/u);
   assert.match(fileOf("src/lib/ai-agents/contract.ts"), /"no_student_portal"/u);
-  assert.match(fileOf("src/lib/server/ai-agents/mcp-tools.ts"), /no_student_portal: "У студента нет кабинета/u);
+  assert.match(fileOf("src/lib/server/ai-agents/mcp-tools.ts"), /no_student_portal: "У студента нет портала/u);
   assert.match(fileOf("src/lib/v3/case-chat-source.ts"), /typeof data\.studentHasPortal === "boolean" \? data\.studentHasPortal : null/u);
   const thread = fileOf("src/components/staff/case-chat/CaseChatThread.tsx");
   assert.match(thread, /page\.studentHasPortal === false \?/u, "null stays silent: only a confirmed absence warns");
-  assert.match(thread, /У студента нет кабинета: он не увидит это сообщение\./u);
+  assert.match(thread, /У студента нет портала: он не увидит это сообщение\./u);
   for (const agent of ["curator-my", "curator-cn"]) {
     const prompt = fileOf(`src/content/ai-agents/${agent}/role.md`) + fileOf(`src/content/ai-agents/${agent}/rules.md`);
     assert.match(prompt, /`student_has_portal: false`/u, agent);
@@ -429,33 +429,7 @@ test("the direction is the snapshot's only: no queue-row or target-country fallb
   for (const inherited of ["constructor", "__proto__", "toString", "valueOf"]) assert.equal(country(inherited), null, inherited);
 });
 
-test("the invite address stays visible after a blocked answer (the form stays), and hides only once an invite is issued or pending", async () => {
-  const { inviteAddressVisible } = await import("../src/lib/v3/portal-invite-email.ts");
-  for (const status of [undefined, "invalid", "unavailable", "inviteFailed", "forbidden", "blocked"]) {
-    assert.equal(inviteAddressVisible(status), true, String(status));
-  }
-  for (const status of ["inviteIssued", "portalActivated", "reconciliationRequired", "accountPending", "reissueAvailable"]) {
-    assert.equal(inviteAddressVisible(status), false, status);
-  }
-  assert.match(read("src/components/staff/profile/StudentPortalAccessCard.tsx"), /const inviteOpen = inviteAddressVisible\(state\?\.status\);/u);
-});
-
-test("the invite address counts as confirmed only when it matches the student's approved application", async () => {
-  const { inviteEmailConfirmed } = await import("../src/lib/v3/portal-invite-email.ts");
-  const approved = { status: "approved", email: "Student@Example.invalid " };
-  assert.equal(inviteEmailConfirmed("student@example.invalid", approved), true);
-  assert.equal(inviteEmailConfirmed("other@example.invalid", approved), false, "another address is not confirmed by the application");
-  assert.equal(inviteEmailConfirmed("student@example.invalid", { ...approved, status: "pending" }), false, "a pending application confirms nothing");
-  assert.equal(inviteEmailConfirmed("student@example.invalid", null), false);
-  assert.equal(inviteEmailConfirmed(null, approved), false);
-  // Все места, где блок рисуется (карточка дела его больше не рисует, 03.12.2026), передают это решение, а не значение по умолчанию.
-  for (const path of ["LeadWorkParts", "Profile"]) {
-    const file = readFileSync(new URL(`../src/components/staff/profile/${path}.tsx`, import.meta.url), "utf8");
-    assert.equal((file.match(/<StudentPortalAccessControls/gu) ?? []).length, (file.match(/emailConfirmed=\{inviteEmailConfirmed\(/gu) ?? []).length, path);
-  }
-});
-
-test("the case-only branch of readCaseProfile keeps the client e-mail/phone null (portal access needs a confirmed e-mail) and reads no sale conditions", () => {
+test("the case-only branch of readCaseProfile keeps the client e-mail/phone null (an unconfirmed анкета value is not the client's e-mail) and reads no sale conditions", () => {
   const source = read("src/lib/v3/profile-source.ts");
   const branch = source.slice(source.indexOf("async function readCaseProfile("), source.indexOf("async function readLeadProfile("));
   assert.match(branch, /person: data\.studentCase\.studentDisplayName,[\s\S]*?email: null,\n {4}phone: null,\n {4}student: true,/u);

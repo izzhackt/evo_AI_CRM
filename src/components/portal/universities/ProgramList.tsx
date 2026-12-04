@@ -9,7 +9,7 @@ import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
 import {
   PROGRAMS_FIRST, programMatches, visiblePrograms, type ProgramDuration, type ProgramField, type ProgramPick,
 } from "@/lib/portal/program-facets";
-import { matchesSearch } from "@/lib/portal/university-search";
+import { searchByText } from "@/lib/portal/university-search";
 
 /** У вуза с таким числом программ и меньше подбора нет: карточек и так немного. */
 const FILTER_FROM = 4;
@@ -18,7 +18,6 @@ export type ProgramListItem = Readonly<{
   id: string;
   level: UniversityLevel;
   field: ProgramField;
-  months: readonly number[];
   duration: ProgramDuration | null;
   search: string;
   node: ReactNode;
@@ -26,14 +25,14 @@ export type ProgramListItem = Readonly<{
 type Facet = keyof ProgramPick;
 type Option = Readonly<{ value: string; label: string }>;
 
-const NONE: ProgramPick = { level: "", field: "", month: "", duration: "" };
+const NONE: ProgramPick = { level: "", field: "", duration: "" };
 
 /**
- * Подбор программ вуза (10.11.2026, «детальный фильтр … карточки программ с изображением»): поиск и четыре поля -
- * уровень, направление, месяц начала, длительность. У каждого варианта число программ с учётом остальных полей; варианты
+ * Подбор программ вуза (10.11.2026, «детальный фильтр … карточки программ с изображением»): поиск и три поля -
+ * уровень, направление, длительность (месяца начала нет: наборы ушли из каталога, 04.12.2026). У каждого варианта число программ с учётом остальных полей; варианты
  * без программ недоступны. Пока ничего не выбрано - первые четыре карточки и «Показать все»; с любым фильтром или
  * поиском - все подходящие («только 4 сначала выведем, потом когда юзер будет фильтровать - все»). Программа с
- * неизвестным месяцем или длительностью не прячется (`programMatches`). Карточки рисует сервер (`Detail`), здесь только выбор, какие
+ * неизвестной длительностью не прячется (`programMatches`). Карточки рисует сервер (`Detail`), здесь только выбор, какие
  * показать. Выбор живёт в адресе через Next (`replaceState(null)`), поэтому обновление и «Назад» возвращают ту же выдачу.
  */
 export function ProgramList({ items, options, totalLabel, strings }: Readonly<{
@@ -49,16 +48,16 @@ export function ProgramList({ items, options, totalLabel, strings }: Readonly<{
   const [picked, setPicked] = useState<ProgramPick>(() => {
     if (!filter) return NONE;
     const read = (facet: Facet) => options[facet].find((option) => option.value === params.get(facet))?.value ?? "";
-    return { level: read("level"), field: read("field"), month: read("month"), duration: read("duration") };
+    return { level: read("level"), field: read("field"), duration: read("duration") };
   });
   const [query, setQuery] = useState(() => (filter ? (params.get("q") ?? "").slice(0, 100) : ""));
   const [expanded, setExpanded] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const focusNew = useRef(false);
   const trimmed = useDeferredValue(query).trim();
-  const found = useMemo(() => (trimmed ? items.filter((item) => matchesSearch(item.search, trimmed)) : items), [items, trimmed]);
+  const found = useMemo(() => (trimmed ? searchByText(items, trimmed, (item) => item.search) : items), [items, trimmed]);
   const shown = found.filter((item) => programMatches(item, picked));
-  const active = Boolean(trimmed || picked.level || picked.field || picked.month || picked.duration);
+  const active = Boolean(trimmed || picked.level || picked.field || picked.duration);
   const count = (facet: Facet, value: string) => found.filter((item) => programMatches(item, { ...picked, [facet]: value })).length;
   const visible = filter ? visiblePrograms(shown, active, expanded) : shown;
 
@@ -85,10 +84,10 @@ export function ProgramList({ items, options, totalLabel, strings }: Readonly<{
     grid.current?.querySelectorAll<HTMLButtonElement>("[data-program-open]")[PROGRAMS_FIRST]?.focus();
   }, [expanded]);
   const labels: Readonly<Record<Facet, string>> = {
-    level: strings.levelLabel, field: strings.programFieldLabel, month: strings.programMonthLabel, duration: strings.duration,
+    level: strings.levelLabel, field: strings.programFieldLabel, duration: strings.duration,
   };
   const anyLabels: Readonly<Record<Facet, string>> = {
-    level: strings.programsAnyLevel, field: strings.programsAnyField, month: strings.programsAnyMonth, duration: strings.programsAnyDuration,
+    level: strings.programsAnyLevel, field: strings.programsAnyField, duration: strings.programsAnyDuration,
   };
 
   return (
@@ -125,7 +124,7 @@ export function ProgramList({ items, options, totalLabel, strings }: Readonly<{
             ) : null}
           </form>
           <div className="pt-program-facets">
-            {(["level", "field", "month", "duration"] as const).filter((facet) => options[facet].length > 1).map((facet) => (
+            {(["level", "field", "duration"] as const).filter((facet) => options[facet].length > 1).map((facet) => (
               <label key={facet} className="pt-field">
                 <span className="pt-field-label">{labels[facet]}</span>
                 <select className="pt-input pt-program-select" value={picked[facet]} onChange={(event) => pick(facet, event.target.value)}>

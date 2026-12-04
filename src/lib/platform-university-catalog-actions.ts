@@ -20,7 +20,7 @@ export async function mutateUniversityCatalogAction(previous: UniversityActionSt
   const draftId = fields.get("draft_id") || null;
   if (targetId !== null && !universityUuid(targetId)) return result("invalid");
   let rpc: string, args: Record<string, unknown>;
-  const staging = operation === "stage" || operation === "stage_intake_ids";
+  const staging = operation === "stage";
   if (staging) {
     let parsed: unknown;
     const raw = fields.get("content")!;
@@ -28,8 +28,7 @@ export async function mutateUniversityCatalogAction(previous: UniversityActionSt
     try { parsed = JSON.parse(raw); } catch { return result("invalid"); }
     const content = parseUniversityContent(parsed), version = Number(fields.get("base_version")), reason = fields.get("reason")!.trim();
     if (!content || !Number.isSafeInteger(version) || version < 0 || version > Number.MAX_SAFE_INTEGER - 1 || !reason || reason.length > 500 || /[\u0000-\u001f\u007f]/.test(reason)) return result("invalid");
-    if (operation === "stage_intake_ids" && (targetId === null || version < 1)) return result("invalid");
-    rpc = operation === "stage_intake_ids" ? "stage_university_intake_identity_publication" : "stage_university_catalog_publication";
+    rpc = "stage_university_catalog_publication";
     args = { p_institution_id: targetId, p_base_version: version, p_content: content, p_reason: reason };
   } else if (operation === "publish" || operation === "reject") {
     if (!universityUuid(draftId) || fields.get("confirmed") !== "yes" || targetId !== null || fields.get("content") !== "" || fields.get("reason") !== "" || fields.get("base_version") !== "") return result("invalid");

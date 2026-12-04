@@ -1,4 +1,4 @@
-import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
+import { canonicalUuid as uuid } from "../platform-university-catalog.ts";
 import { APPLICATION_REQUIREMENT_ASSOCIATION_REASONS, APPLICATION_REQUIREMENT_KEYS, type ApplicationRequirementsTarget, type ApplicationRequirementSlotStatus, type ApplicationRequirementReviewDecision } from "./application-requirements.ts";
 import { DOCUMENT_REVIEW_DECISIONS as REVIEWS, DOCUMENT_SLOT_STATUSES as SLOT_STATUSES } from "./portal-decoders.ts";
 import { scalarText as v2ScalarText, requirementKey, decimalVersion, calendarDate, timestamp, deadline, parseApplicationRequirementsV2, type ApplicationRequirementDeadline, type ApplicationRequirementsV2 } from "./application-requirements-v2.ts";
@@ -26,7 +26,8 @@ export type ApplicationRequirementsEditorSource = Readonly<{
   | Readonly<{ kind: "link"; reference: Readonly<{ linkId: string }> }>
   | Readonly<{ kind: "application"; reference: Readonly<{ applicationVersion: string }> }>
 );
-type Binding = Readonly<{ institutionId: string; publicationId: string; publicationVersion: number; programId: string; intakeId: string; institutionName: string; programTitle: string; intakeLabel: string; selectedAt: string; deadlineStateAtSelection: "confirmed" | "needs_confirmation" }>;
+/** Ключи набора (`intakeId`, `intakeLabel`, `deadlineStateAtSelection`) есть только у старого выбора набора; у выбора программы (392) их нет. */
+type Binding = Readonly<{ institutionId: string; publicationId: string; publicationVersion: number; programId: string; institutionName: string; programTitle: string; selectedAt: string; intakeId?: string; intakeLabel?: string; deadlineStateAtSelection?: "confirmed" | "needs_confirmation" }>;
 type LegacyApplication = Readonly<{ documentsApplicability: null | "needs_confirmation" | "required" | "not_required"; documentsSource: string | null; documentsCheckedOn: string | null; documentSlotIds: readonly string[]; documentExceptionSlotIds: readonly string[]; documentsExceptionReason: string | null; documentsExceptionEvidence: string | null }>;
 export type ApplicationRequirementsEditorContext = ApplicationRequirementsTarget & Readonly<{
   protocolVersion: 1; applicationVersion: string; admissionsVersion: string; binding: Binding; requirements: ApplicationRequirementsV2;
@@ -78,13 +79,20 @@ function jsonbText(value: unknown): string {
   throw new Error("Unsupported payload value");
 }
 
+const BINDING_KEYS = ["institutionId", "publicationId", "publicationVersion", "programId", "institutionName", "programTitle", "selectedAt"] as const;
+const BINDING_INTAKE_KEYS = ["intakeId", "intakeLabel", "deadlineStateAtSelection"] as const;
+/** Терпимое чтение (правило 3): нужные ключи обязательны, лишние пропускаются; ключи набора — все три или ни одного. */
 function parseBinding(value: unknown): Binding | null {
   const r = row(value);
-  if (!r || !exact(r, ["institutionId", "publicationId", "publicationVersion", "programId", "intakeId", "institutionName", "programTitle", "intakeLabel", "selectedAt", "deadlineStateAtSelection"])
-    || !uuid(r.institutionId) || !uuid(r.publicationId) || !uuid(r.intakeId) || typeof r.publicationVersion !== "number" || !Number.isSafeInteger(r.publicationVersion) || r.publicationVersion < 1 || r.publicationVersion > 9007199254740990
+  if (!r || !BINDING_KEYS.every(key => Object.hasOwn(r, key))
+    || !uuid(r.institutionId) || !uuid(r.publicationId) || typeof r.publicationVersion !== "number" || !Number.isSafeInteger(r.publicationVersion) || r.publicationVersion < 1 || r.publicationVersion > 9007199254740990
     || typeof r.programId !== "string" || r.programId.length > 64 || /^[a-z0-9][a-z0-9-]*$/u.exec(r.programId)?.[0] !== r.programId
-    || !scalarText(r.institutionName) || !scalarText(r.programTitle) || !scalarText(r.intakeLabel) || !timestamp(r.selectedAt) || !member(r.deadlineStateAtSelection, ["confirmed", "needs_confirmation"])) return null;
-  return r as unknown as Binding;
+    || !scalarText(r.institutionName) || !scalarText(r.programTitle) || !timestamp(r.selectedAt)) return null;
+  const base = Object.fromEntries(BINDING_KEYS.map(key => [key, r[key]]));
+  const present = BINDING_INTAKE_KEYS.filter(key => Object.hasOwn(r, key)).length;
+  if (present === 0) return base as unknown as Binding;
+  if (present !== BINDING_INTAKE_KEYS.length || !uuid(r.intakeId) || !scalarText(r.intakeLabel) || !member(r.deadlineStateAtSelection, ["confirmed", "needs_confirmation"])) return null;
+  return { ...base, intakeId: r.intakeId, intakeLabel: r.intakeLabel, deadlineStateAtSelection: r.deadlineStateAtSelection } as unknown as Binding;
 }
 function parseLegacy(value: unknown): LegacyApplication | null {
   const r = row(value);

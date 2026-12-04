@@ -13,6 +13,7 @@ import type { PlatformAdmissionsTaskQueueRow, PlatformCaseTaskPriority, Platform
 import type { StaffTask } from "../platform-staff-task-contract.ts";
 import { platformTaskDeadlineSortTime } from "../platform-task-deadline.ts";
 import { DUE_BUCKETS, dueBucket, parseDueFilter, type DueBucket, type DueFilter } from "../../components/staff/queue/due-bucket.ts";
+import { matchesQuery as matchesSearchQuery } from "../search-match.ts";
 
 export const TASK_QUEUE_VIEWS = ["mine", "created", "all"] as const;
 export type TaskQueueView = (typeof TASK_QUEUE_VIEWS)[number];
@@ -125,11 +126,9 @@ function inView(task: QueueTask, view: TaskQueueView, actorMembershipId: string)
   return true;
 }
 
+/** Название, студент, исполнитель — общим поиском (`src/lib/search-match.ts`); пустой запрос — все задачи. */
 function matchesQuery(task: QueueTask, query: string): boolean {
-  if (!query) return true;
-  const needle = query.toLocaleLowerCase("ru");
-  return [task.title, task.studentDisplayName, task.assigneeDisplayName]
-    .some((value) => value !== null && value.toLocaleLowerCase("ru").includes(needle));
+  return matchesSearchQuery(query, task.title, task.studentDisplayName, task.assigneeDisplayName);
 }
 
 /** Открытые — по сроку, без срока в конце (как канонические очереди); закрытые — последние изменения сверху. */

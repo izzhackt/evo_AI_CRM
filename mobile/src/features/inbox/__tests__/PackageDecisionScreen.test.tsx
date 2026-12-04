@@ -29,7 +29,7 @@ jest.mock("@/features/inbox/visibility", () => ({ useScreenVisible: jest.fn(() =
 const navigate = router.navigate as jest.Mock;
 const announce = AccessibilityInfo.announceForAccessibility as unknown as jest.Mock;
 const AUTH = "11111111-1111-4111-8111-111111111111";
-const NOT_FOUND_SPOKEN = "Такой страницы здесь нет. Ссылка устарела или адрес введён неверно. Вернитесь в личный кабинет и откройте нужный раздел заново.";
+const NOT_FOUND_SPOKEN = "Такой страницы здесь нет. Ссылка устарела или адрес введён неверно. Вернитесь на портал и откройте нужный раздел заново.";
 beforeEach(() => {
   navigate.mockClear();
   announce.mockClear();
@@ -56,7 +56,9 @@ describe("Решение по комплекту (веб: /portal/package-notifi
     // какие материалы нужно исправить: название из состава, а не идентификатор
     expect(within(screen.getByTestId("package-affected")).getByText("Паспорт")).toBeTruthy();
     expect(screen.getByText("Комплект 2")).toBeTruthy();
-    expect(screen.getByText("Программная инженерия · Осень 2027")).toBeTruthy();
+    // у старого комплекта в ответе ещё есть набор: на экране только название программы
+    expect(screen.getByText("Программная инженерия")).toBeTruthy();
+    expect(screen.queryByText(/Осень 2027/)).toBeNull();
     const passport = screen.getByTestId("package-item-e1e1e1e1-e1e1-41e1-81e1-e1e1e1e1e1e1");
     expect(passport).toHaveTextContent("Личные документы · Обязательно", { exact: false });
     expect(passport).toHaveTextContent("passport.pdf", { exact: false });

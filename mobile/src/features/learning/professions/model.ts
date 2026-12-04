@@ -3,7 +3,6 @@
 // сайте делает сервер: профиль из собственного теста интересов и разбор связей «где учиться» по каталогу.
 import { formatPortalString } from "@web/lib/portal/i18n";
 import {
-  programNextStartMonth,
   programTuition,
   type OrvisProfile,
   type ProfessionProgramRow,
@@ -33,12 +32,11 @@ export function institutionIdsForRefs(refs: readonly ProfessionLinkedProgramRef[
 
 /**
  * Строки «Где учиться в EVO» (то же, что `readProfessionPrograms` веба): вуз и программа ищутся в каталоге;
- * не найден - честная строка без ссылки, цены и даты, не выдумка.
+ * не найден - честная строка без ссылки и цены, не выдумка. Начала набора у строки нет (наборы ушли из каталога, решение владельца 04.12.2026): `nextStartMonth` всегда `null`.
  */
 export function resolveProgramRows(
   refs: readonly ProfessionLinkedProgramRef[],
   details: readonly StudentUniversityDetail[],
-  now: Date,
 ): ProfessionProgramRow[] {
   return refs.map((ref) => {
     const detail = details.find((item) => item.university.content.photoKey === ref.institution_photo_key);
@@ -54,16 +52,9 @@ export function resolveProgramRows(
       programFound: program !== null,
       favored: detail.favored,
       tuition: programTuition(detail.costs?.rows ?? [], program),
-      nextStartMonth: program ? programNextStartMonth(program, now) : null,
+      nextStartMonth: null,
     };
   });
-}
-
-/** «Март 2027»: месяц в именительном и год (как таблица веба). */
-export function monthLabel(value: string, lang: Lang): string {
-  const date = new Date(`${value}-01T12:00:00Z`);
-  const month = new Intl.DateTimeFormat(lang === "ky" ? "ky" : "ru", { month: "long", timeZone: "UTC" }).format(date);
-  return `${month.charAt(0).toLocaleUpperCase()}${month.slice(1)} ${value.slice(0, 4)}`;
 }
 
 /** Цена за год: USD или «≈ $…» по ориентиру, иначе в валюте вуза. */

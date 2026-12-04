@@ -42,7 +42,8 @@ const KINDS = ["tuition", "accommodation", "application_fee", "insurance", "othe
 const PERIODS = ["year", "semester", "month", "week", "day", "once", "program"];
 const LEVELS = ["language", "foundation", "diploma", "bachelor", "master", "doctorate"];
 const SOURCES = ["official", "agency", "evo_document"];
-const STUDY_COUNTRIES = ["CN", "MY", "AE", "TR", "IT", "CZ"];
+// Страны продукта: один источник, тот же файл, что у веба и приложения (399: Польша).
+const STUDY_COUNTRIES = JSON.parse(readFileSync(new URL("../../src/lib/study-countries.json", import.meta.url), "utf8")).countries.map((row) => row.code);
 const ROW_KEYS = new Set(["importKey", "institutionId", "country", "institutionName", "programId", "studyLevel", "teachingLanguage",
   "costKind", "period", "amountMin", "amountMax", "amountMinMinor", "amountMaxMinor", "currency", "academicYear", "noteRu", "noteKy",
   "sourceKind", "sourceName", "sourceUrl", "verifiedOn", "confirmation", "publish"]);

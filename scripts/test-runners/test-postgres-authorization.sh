@@ -6701,6 +6701,36 @@ SQL
       exit 1
     fi
   fi
+  # «Польша возвращается в список стран» (migration 399, 04.12.2026). Matched by name, not number. Right after it a second apply
+  # refuses (a399_already_applied), then the suite, insisting on its marker. The suite proves: the DB list, website values and
+  # country cards equal src/lib/study-countries.json with PL seventh in the EUROPE direction; the student catalogue shows a
+  # published Polish card and still hides Great Britain (staff see both); the student's own choice accepts PL and refuses GB;
+  # the website receiver accepts «Poland» as a current value (direction EU) and the legacy values, and refuses the rest; an
+  # application may name PL and not GB; the helpers stay closed to every client role. The suites of 282 and 283 compare the
+  # file as it was at their migration (without PL), this one compares all of it.
+  if [[ "$(basename "$migration")" == *_platform_poland_country.sql ]]; then
+    t399_again_log="$(mktemp -t evo-t399-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t399_again_log" 2>&1; then
+      echo "migration 399 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a399_already_applied" "$t399_again_log"; then
+      echo "a second apply of migration 399 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t399_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t399_again_log"
+    poland_country_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_poland_country.sql </dev/null)"
+    printf '%s\n' "$poland_country_log"
+    if ! grep -q 'A399_POLAND_COUNTRY_SUITE_PASSED' <<<"$poland_country_log"; then
+      echo "platform_poland_country.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

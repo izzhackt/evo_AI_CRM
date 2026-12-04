@@ -312,7 +312,8 @@ test("only an approved country is shown as its own timeline; the others show the
   for (const code of STUDY_COUNTRY_CODES) {
     for (const locale of ["ru", "ky"]) {
       const view = selectCountryTimeline(code, { locale, today: BEFORE });
-      const approved = COUNTRY_TIMELINES[code.toLowerCase()].status === "approved";
+      // Страна списка без файла пути (Польша, 04.12.2026: текст ждёт владельца) показывает общий маршрут со своим названием.
+      const approved = COUNTRY_TIMELINES[code.toLowerCase()]?.status === "approved";
       assert.equal(view.kind, approved ? "country" : "general", code);
       assert.equal(view.file, approved ? code.toLowerCase() : "undecided", code);
       assert.equal(view.countryCode, code);
@@ -338,7 +339,7 @@ test("only an approved country is shown as its own timeline; the others show the
   assert.equal(undecided.steps.length, 7);
   assert.ok(undecided.steps.every((step) => step.timing === null));
   // Unknown and form-only values are not a choice.
-  for (const value of ["PL", "undecided", "cn", "", null, undefined, 1]) {
+  for (const value of ["GB", "undecided", "cn", "", null, undefined, 1]) {
     assert.equal(isTimelineChoice(value), false, String(value));
     assert.equal(selectCountryTimeline(value, { today: BEFORE }), null, String(value));
   }
@@ -420,13 +421,13 @@ test("only well-formed, unique published rows give a video link key", () => {
 });
 
 test("the country choice answer parses strictly; the SQL list is the same product list", () => {
-  assert.deepEqual(COUNTRY_CHOICE_VALUES, ["CN", "MY", "AE", "TR", "IT", "CZ", "UNDECIDED"]);
+  assert.deepEqual(COUNTRY_CHOICE_VALUES, ["CN", "MY", "AE", "TR", "IT", "CZ", "PL", "UNDECIDED"]);
   const saved = { country: "UNDECIDED", source: "saved", savedAt: "2026-10-16T10:00:00.123456+00:00" };
   assert.deepEqual(parseStudentCountryChoice(saved), saved);
   assert.deepEqual(parseStudentCountryChoice({ country: "CN", source: "application", savedAt: null }), { country: "CN", source: "application", savedAt: null });
   assert.deepEqual(parseStudentCountryChoice({ country: "MY", source: "case", savedAt: null }), { country: "MY", source: "case", savedAt: null });
   assert.deepEqual(parseStudentCountryChoice({ country: null, source: "none", savedAt: null }), { country: null, source: "none", savedAt: null });
-  for (const bad of [null, [], {}, { ...saved, extra: 1 }, { ...saved, country: "PL" }, { ...saved, country: "undecided" },
+  for (const bad of [null, [], {}, { ...saved, extra: 1 }, { ...saved, country: "GB" }, { ...saved, country: "undecided" },
     { ...saved, savedAt: null }, { ...saved, savedAt: "yesterday" }, { country: "UNDECIDED", source: "application", savedAt: null },
     { country: "CN", source: "case", savedAt: saved.savedAt }, { country: "CN", source: "none", savedAt: null },
     { country: null, source: "saved", savedAt: saved.savedAt }, { country: "CN", source: "staff", savedAt: null }]) {
@@ -438,9 +439,11 @@ test("the country choice answer parses strictly; the SQL list is the same produc
   // Free text of a case: every name of study-countries.json (RU, KY, site value) is recognised.
   const countries = JSON.parse(read("src/lib/study-countries.json")).countries;
   const mapping = sql.match(/FUNCTION platform_private\.study_country_from_text[\s\S]*?\$\$;/)[0];
+  // 399 (Польша) adds its spellings to that function by a checked fragment.
+  const mapping399 = read("supabase/migrations/399_platform_poland_country.sql");
   for (const row of countries) {
     for (const name of [row.ru, row.ky, row.website]) {
-      assert.match(mapping, new RegExp(`WHEN '${name.toLowerCase().replace("ё", "е")}' THEN '${row.code}'`), `${row.code} ${name}`);
+      assert.match(mapping + mapping399, new RegExp(`WHEN '${name.toLowerCase().replace("ё", "е")}' THEN '${row.code}'`), `${row.code} ${name}`);
     }
   }
 });

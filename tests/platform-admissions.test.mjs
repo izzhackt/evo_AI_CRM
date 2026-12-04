@@ -685,7 +685,7 @@ test("new application geography values accept only canonical select options", ()
   }
 });
 
-test("application countries are restricted to the exact six-country allowlist", () => {
+test("application countries are restricted to the exact product-country allowlist", () => {
   const databaseValidUnicodeDegree = `\u00a0${"🎓".repeat(100)}\u00a0`;
   const normalized = normalizePlatformApplicationQueueRow(
     applicationRow({ country: "MY", degree: databaseValidUnicodeDegree }),
@@ -700,6 +700,7 @@ test("application countries are restricted to the exact six-country allowlist", 
     "TR",
     "IT",
     "CZ",
+    "PL",
   ]);
   // «diploma» - самостоятельная степень (решение #946, 21.09.2026: «Keep diploma as its own level»;
   // каталог 151/283 тоже различает её). Список степеней - все семь, в порядке PLATFORM_APPLICATION_DEGREES.
@@ -748,6 +749,7 @@ test("application countries are restricted to the exact six-country allowlist", 
     "TR",
     "IT",
     "CZ",
+    "PL",
   ]);
   for (const country of ["ZZ", "AA", "US"]) {
     assert.throws(

@@ -187,13 +187,15 @@ test("direction of a case: the «Страна» rule of the board (study_country
   // Зеркало SQL: каждое написание из функции 284 даёт тот же код, коды стран — сами себя.
   const sql = read("supabase/migrations/284_platform_student_country_choice.sql");
   const body = sql.match(/CREATE FUNCTION platform_private\.study_country_from_text[\s\S]*?\$\$;/u)?.[0] ?? "";
-  const pairs = [...body.matchAll(/WHEN '([^']+)' THEN '([A-Z]{2})'/gu)].map(([, text, code]) => [text, code]);
+  // Польша (399) дописывает свои написания в эту функцию проверенным фрагментом.
+  const poland = read("supabase/migrations/399_platform_poland_country.sql").match(/\$new\$WHEN 'чешская республика' THEN 'CZ'\s*(WHEN[\s\S]*?)\$new\$/u)?.[1] ?? "";
+  const pairs = [...(body + poland).matchAll(/WHEN '([^']+)' THEN '([A-Z]{2})'/gu)].map(([, text, code]) => [text, code]);
   assert.ok(pairs.length >= 20, `spellings: ${pairs.length}`);
   for (const [text, code] of pairs) {
     assert.equal(studyCountryFromText(text), code, text);
     assert.equal(studyCountryFromText(text.toUpperCase()), code, `${text} in capitals`);
   }
-  const codes = read("supabase/migrations/282_platform_single_country_list.sql").match(/ARRAY\[([^\]]+)\]::TEXT\[\]/u)?.[1] ?? "";
+  const codes = read("supabase/migrations/399_platform_poland_country.sql").match(/SELECT ARRAY\[([^\]]+)\]::TEXT\[\]/u)?.[1] ?? "";
   for (const code of codes.match(/[A-Z]{2}/gu) ?? []) assert.equal(studyCountryFromText(code.toLowerCase()), code);
   // Больше написаний, чем знает SQL, в TypeScript нет: иначе доска и фильтр «Страна» разошлись бы.
   const tsSpellings = read("src/lib/study-countries.ts").match(/const COUNTRY_SPELLINGS[\s\S]*?\}\);/u)?.[0] ?? "";

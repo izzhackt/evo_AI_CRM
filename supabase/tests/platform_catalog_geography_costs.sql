@@ -335,6 +335,10 @@ SELECT pg_temp.n283_assert((SELECT array_agg(s.country_code || ':' || s.name_ru 
   = ARRAY['CN:Китай:Кытай', 'MY:Малайзия:Малайзия', 'AE:ОАЭ:БАЭ', 'TR:Турция:Түркия', 'IT:Италия:Италия', 'CZ:Чехия:Чехия'],
   'study_countries is not the six product countries with the names of src/lib/study-countries.json');
 \set n283_json `cat /workspace/src/lib/study-countries.json`
+-- Migration 399 (04.12.2026) added PL to the file. This suite proves the list valid at 283 (six countries), so it compares
+-- against the file without the countries added after it; the post-399 suite platform_poland_country.sql compares the whole file.
+SELECT jsonb_set(:'n283_json'::JSONB, '{countries}', (SELECT jsonb_agg(c ORDER BY i)
+  FROM jsonb_array_elements(:'n283_json'::JSONB -> 'countries') WITH ORDINALITY AS x(c, i) WHERE c ->> 'code' <> 'PL')) AS n283_json \gset
 SELECT pg_temp.n283_assert((SELECT array_agg(s.country_code || ':' || s.name_ru || ':' || s.name_ky ORDER BY s.sort_order) FROM platform.study_countries s)
   = ARRAY(SELECT (c ->> 'code') || ':' || (c ->> 'ru') || ':' || (c ->> 'ky')
       FROM jsonb_array_elements(:'n283_json'::JSONB -> 'countries') WITH ORDINALITY AS x(c, i) ORDER BY i),

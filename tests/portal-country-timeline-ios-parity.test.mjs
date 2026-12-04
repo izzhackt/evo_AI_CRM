@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { COUNTRY_TIMELINES, COUNTRY_TIMELINE_FILE_KEYS, parseCountryTimelineFile } from "../src/lib/portal/country-timeline.ts";
 import { parseStudentCountryChoice } from "../src/lib/portal/country-choice.ts";
+import { STUDY_COUNTRY_CODES } from "../src/lib/study-countries.ts";
 import { TIMELINE_MODULE_ROUTES } from "../src/lib/portal/timeline-module-routes.ts";
 import { PARITY_DATES, PARITY_FIXTURE, parityFixtureText } from "../scripts/portal/write-country-timeline-ios-parity.mjs";
 
@@ -63,7 +64,7 @@ test("the parity fixture pins the validUntil boundary: dates stay on that day an
     assert.ok(PARITY_DATES.includes(next.toISOString().slice(0, 10)), `${key}: the fixture has no case after validUntil`);
   }
   // Китай с модулем CSCA на RU и KY: условный маршрут и настоящая карта веба; затем с картой роликов веба и приложения.
-  assert.equal(fixture.cases.length, 7 * 2 * PARITY_DATES.length + 8);
+  assert.equal(fixture.cases.length, (STUDY_COUNTRY_CODES.length + 1) * 2 * PARITY_DATES.length + 8);
   assert.deepEqual(
     fixture.cases.filter((entry) => !entry.videos && entry.modules && entry.modules.csca === TIMELINE_MODULE_ROUTES.csca).map((entry) => entry.locale),
     ["ru", "ky"],

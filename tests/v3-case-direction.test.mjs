@@ -100,7 +100,7 @@ test("every refusal of the command has an honest status and a Russian word", () 
   assert.equal(caseDirectionOutcome("playbook_bound"), "Направление этого дела задано регламентом, его не меняют.");
   assert.equal(caseDirectionWords.set, "Задать направление");
   assert.equal(caseDirectionWords.change, "Сменить");
-  assert.equal(caseDirectionOptionNote("EUROPE"), "Италия, Чехия и другие страны Европы");
+  assert.equal(caseDirectionOptionNote("EUROPE"), "Италия, Чехия, Польша и другие страны Европы");
   assert.equal(caseDirectionOptionNote("CN"), null);
 });
 

@@ -255,7 +255,7 @@ test("offline plan validates metadata and splits records by exact license allowl
     assert.ok(isOfficialMediaLicense(library[key].license), key);
     assert.ok(sites.get(key).every(website => onOfficialSite(library[key].sourceUrl, website)), key);
   }
-  assert.ok(plan.ineligible.some(entry => entry.key === "kozminski-university"), "a non-catalogue photo stays ineligible");
+  assert.ok(plan.ineligible.some(entry => entry.key === "university-of-vienna-universitat-wien"), "a photo of a university outside the product countries stays ineligible");
   // Review S3 веба, раунд 3: GBS Dubai и Guangzhou Huashang больше не с
   // сайтов агентства и родственной школы, а со своих официальных сайтов;
   // Chang’an University с Wikimedia Commons (CC BY-SA 3.0).

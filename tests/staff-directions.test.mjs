@@ -28,14 +28,15 @@ test("the file: five directions in product order, a direction for each country, 
   assert.deepEqual([...STAFF_DIRECTIONS], DIRECTIONS);
   assert.deepEqual(FILE.directions.map((row) => row.code), DIRECTIONS);
   assert.deepEqual(Object.fromEntries(FILE.countries.map((row) => [row.code, row.direction])),
-    { CN: "CN", MY: "MY", AE: "AE", TR: "TR", IT: "EUROPE", CZ: "EUROPE" });
+    { CN: "CN", MY: "MY", AE: "AE", TR: "TR", IT: "EUROPE", CZ: "EUROPE", PL: "EUROPE" });
   assert.equal(staffDirectionLabel("EUROPE"), "Европа");
-  assert.equal(staffDirectionNote("EUROPE"), "Италия, Чехия и другие страны Европы");
+  assert.equal(staffDirectionNote("EUROPE"), "Италия, Чехия, Польша и другие страны Европы");
   assert.equal(staffDirectionNote("CN"), null);
   assert.equal(staffDirectionLabel("unknown"), null);
   assert.equal(isStaffDirection("IT"), false, "a study country is not a direction");
   assert.equal(studyCountryDirection("CZ"), "EUROPE");
-  assert.equal(studyCountryDirection("DE"), null, "outside the six countries");
+  assert.equal(studyCountryDirection("PL"), "EUROPE");
+  assert.equal(studyCountryDirection("DE"), null, "outside the product list");
   // Прежние европейские значения анкеты — EUROPE, как раньше.
   assert.equal(studentApplicationCountryDirection("DE"), "EUROPE");
   assert.equal(studentApplicationCountryDirection("IT"), "EUROPE");

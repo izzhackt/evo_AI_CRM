@@ -5,7 +5,7 @@
  *   node scripts/catalog/strip-catalog-intakes-sql.mjs [--commit] [--actor-membership UUID] > strip-intakes.sql
  *
  * Скрипт ничего не выполняет: он печатает SQL. Без --commit транзакция заканчивается ROLLBACK (сухой прогон, в конце
- * печатается отчёт). С --commit — COMMIT. Запуск на production (self-hosted Supabase), после миграции 393:
+ * печатается отчёт). С --commit — COMMIT. Запуск на production (self-hosted Supabase), после миграции 395:
  *
  *   ssh hermes-vps 'docker exec -i evo-supabase-db psql -U postgres -d postgres -X -q -At -F "	" -v ON_ERROR_STOP=1' < strip-intakes.sql
  *
@@ -49,7 +49,7 @@ DECLARE
   c RECORD; stripped JSONB; removed INT; digest TEXT; draft JSONB; pub JSONB;
 BEGIN
   IF to_regprocedure('platform_private.university_content_without_intakes(jsonb)') IS NULL THEN
-    RAISE EXCEPTION 'apply migration 393 first';
+    RAISE EXCEPTION 'apply migration 395 first';
   END IF;
   FOR c IN
     SELECT DISTINCT ON (p.institution_id) p.institution_id, p.version, p.content

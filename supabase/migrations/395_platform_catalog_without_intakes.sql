@@ -1,4 +1,4 @@
--- 393: наборы уходят из каталога вузов (решение владельца 04.12.2026; план — docs/PLAN_CHANGES.md, запись «2026-12-04 ·
+-- 395: наборы уходят из каталога вузов (решение владельца 04.12.2026; план — docs/PLAN_CHANGES.md, запись «2026-12-04 ·
 -- Выбор «вуз + программа» без набора», срез 3). Выбор уже не связан с наборами (392); здесь закрывается запись наборов.
 --
 -- Что делает:
@@ -18,16 +18,16 @@
 -- от имени системного Admin (отдельный шаг владельца/ведущей сессии, сухой прогон по умолчанию).
 --
 -- Не меняется: чтения карточек (старые версии читаются как есть, у новых `intakes: []`), старые команды выбора набора 214
--- (выпущенное приложение их ещё вызывает; без наборов они отказывают), права. Повторный запуск: a393_already_applied (55000).
+-- (выпущенное приложение их ещё вызывает; без наборов они отказывают), права. Повторный запуск: a395_already_applied (55000).
 BEGIN;
 
-DO $a393_guard$
+DO $a395_guard$
 BEGIN
   IF to_regprocedure('platform_private.university_content_without_intakes(jsonb)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a393_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a395_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a393_guard$;
+$a395_guard$;
 
 CREATE FUNCTION platform_private.university_content_without_intakes(p_content JSONB)
 RETURNS BOOLEAN LANGUAGE SQL IMMUTABLE SET search_path = '' AS $$
@@ -39,7 +39,7 @@ $$;
 REVOKE ALL ON FUNCTION platform_private.university_content_without_intakes(JSONB)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 
-DO $a393_write$
+DO $a395_write$
 DECLARE definition TEXT; old_fragment TEXT; new_fragment TEXT;
 BEGIN
   SELECT pg_get_functiondef(
@@ -48,14 +48,14 @@ BEGIN
   old_fragment := $old$IF p_review_kind IS NULL OR p_review_kind NOT IN ('content','intake_ids')$old$;
   new_fragment := $new$IF p_review_kind IS NULL OR p_review_kind <> 'content'$new$;
   IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
-    RAISE EXCEPTION 'a393_stage_anchor_drift' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a395_stage_anchor_drift' USING ERRCODE = '55000';
   END IF;
   definition := replace(definition, old_fragment, new_fragment);
   old_fragment := $old$OR NOT COALESCE(platform_private.valid_university_content(p_content),FALSE) THEN$old$;
   new_fragment := $new$OR NOT COALESCE(platform_private.valid_university_content(p_content),FALSE)
   OR NOT platform_private.university_content_without_intakes(p_content) THEN$new$;
   IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
-    RAISE EXCEPTION 'a393_stage_anchor_drift' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a395_stage_anchor_drift' USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(definition, old_fragment, new_fragment);
 
@@ -66,11 +66,11 @@ BEGIN
     OR NOT platform_private.university_content_without_intakes(d.content)
   THEN RAISE EXCEPTION 'Invalid reviewed catalogue content' USING ERRCODE='22023'; END IF;$new$;
   IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
-    RAISE EXCEPTION 'a393_review_anchor_drift' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a395_review_anchor_drift' USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(definition, old_fragment, new_fragment);
 END
-$a393_write$;
+$a395_write$;
 
 DROP FUNCTION platform.stage_university_intake_identity_publication(UUID,UUID,BIGINT,JSONB,TEXT,UUID);
 

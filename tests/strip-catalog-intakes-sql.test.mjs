@@ -12,9 +12,9 @@ test("the generated SQL is a dry run unless --commit is given", () => {
   assert.match(buildSql({ commit: true }), /\nCOMMIT;\n$/u);
 });
 
-test("it refuses to run before migration 393 and writes through the Admin catalogue commands only", () => {
+test("it refuses to run before migration 395 and writes through the Admin catalogue commands only", () => {
   const sql = buildSql();
-  assert.match(sql, /apply migration 393 first/u);
+  assert.match(sql, /apply migration 395 first/u);
   assert.match(sql, /platform\.stage_university_catalog_publication\(/u);
   assert.match(sql, /platform\.review_university_catalog_publication\(/u);
   assert.doesNotMatch(sql, /UPDATE platform_private\.university_catalog_publications|INSERT INTO platform_private/u, "history is never rewritten");
@@ -22,5 +22,5 @@ test("it refuses to run before migration 393 and writes through the Admin catalo
 
 test("an actor membership must be a UUID", () => {
   assert.throws(() => buildSql({ actorMembership: "admin" }), /must be a UUID/u);
-  assert.match(buildSql({ actorMembership: "39300000-0000-4000-8000-000000000301" }), /AND m\.id = '39300000-0000-4000-8000-000000000301'/u);
+  assert.match(buildSql({ actorMembership: "39500000-0000-4000-8000-000000000301" }), /AND m\.id = '39500000-0000-4000-8000-000000000301'/u);
 });

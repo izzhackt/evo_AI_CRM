@@ -64,35 +64,6 @@ export function homeDaysLabel(days: number, locale: Locale, strings: PortalStrin
   return formatPortalString(strings[key], { count: String(count) });
 }
 
-/**
- * Сроки своих программ (18.11.2026): программа, которую куратор открыл в «Мои программы», с её набором — последний день
- * подачи, а без него начало учёбы. Только пока по программе готовят документы (заявка не подана), только у набора,
- * который открыт или объявлен, и только если срок при выборе подтверждён (10.11: «уточнить с куратором» датой не
- * считается). `institutionId` — чтобы общая строка того же вуза из избранного не повторяла программу.
- */
-export function preparationHomeDates(
-  items: readonly CatalogPreparation[],
-  today: string,
-  strings: PortalStrings<"home">,
-): (HomeDateItem & Readonly<{ institutionId: string }>)[] {
-  return items.flatMap((item) => {
-    if (item.applicationStatus !== "preparation" && item.applicationStatus !== "ready") return [];
-    if (item.deadlineStateAtSelection !== "confirmed") return [];
-    const program = item.content.programs.find((candidate) => candidate.id === item.programId);
-    const intake = program?.intakes.find((candidate) => candidate.id === item.intakeId);
-    if (!program || !intake || (intake.status !== "open" && intake.status !== "announced")) return [];
-    const names = { program: program.title, university: item.content.name };
-    const href = `/portal/preparations/${item.applicationId}`;
-    if (intake.applicationDeadline && intake.applicationDeadline >= today) {
-      return [{ day: intake.applicationDeadline, title: formatPortalString(strings.dateProgramDeadline, names), href, institutionId: item.institutionId }];
-    }
-    if (intake.startDate && intake.startDate >= today) {
-      return [{ day: intake.startDate, title: formatPortalString(strings.dateProgramStart, names), href, institutionId: item.institutionId }];
-    }
-    return [];
-  });
-}
-
 /** Первый пункт позже окна «Ближайших дат»: его показывают строкой «Дальше», когда в окне пусто. */
 export function laterHomeDate(items: readonly HomeDateItem[], today: string, horizonDays = 60): HomeDateItem | null {
   const to = dayNumber(today) + horizonDays * DAY_MS;

@@ -7,8 +7,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@/assets/*": ["./assets/*"],
-      "@web/*": ["../src/*"],
-      "@leeoniya/ufuzzy": ["./node_modules/@leeoniya/ufuzzy"]
+      "@web/*": ["../src/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]

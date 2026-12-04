@@ -17,10 +17,10 @@ import { cabinetWords } from "@/lib/v3/cabinet-wording";
 
 const MESSAGES: Readonly<Record<"invalid" | "forbidden" | "email_taken" | "unavailable" | "unconfirmed", string>> = {
   invalid: cabinetWords.refusals.invalid,
-  forbidden: "Кабинеты создаёт только администратор.",
+  forbidden: "Создавать портал может только администратор.",
   email_taken: cabinetWords.refusals.email_taken,
-  unavailable: "Кабинет не создан. Повторите.",
-  unconfirmed: "Ответ не пришёл: кабинет мог создаться. Не создавайте его заново с той же почтой, пока не проверите.",
+  unavailable: "Не удалось создать портал. Повторите.",
+  unconfirmed: "Ответ не пришёл: портал мог создаться. Не создавайте его заново с той же почтой, пока не проверите.",
 };
 
 type Draft = Readonly<{ firstName: string; lastName: string; email: string }>;
@@ -69,14 +69,14 @@ export function StudentAccountsNext({ requestId, portalOrigin }: Readonly<{ requ
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `evo-kabinety-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `evo-portaly-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
 
   return (
     <div className="grid min-w-0 gap-4" data-testid="v3-settings-student-accounts">
-      <WidgetCard headingLevel={3} title="Создать кабинет" bodyClassName="grid gap-3">
+      <WidgetCard headingLevel={3} title="Создать портал" bodyClassName="grid gap-3">
         <form ref={formRef} action={action} className="grid gap-3 @2xl:grid-cols-3">
           <input type="hidden" name="request_id" value={state.requestId} />
           <input ref={confirmRef} type="hidden" name="confirm_duplicate" defaultValue="" />
@@ -93,14 +93,14 @@ export function StudentAccountsNext({ requestId, portalOrigin }: Readonly<{ requ
             <input name="email" type="email" defaultValue={draft.email} maxLength={254} autoComplete="off" className={cn(inputCls, "min-h-11 w-full")} />
           </label>
           <div className="@2xl:col-span-3">
-            <Button type="submit" disabled={pending}>{pending ? "Создаём…" : "Создать кабинет"}</Button>
+            <Button type="submit" disabled={pending}>{pending ? "Создаём…" : "Создать портал"}</Button>
           </div>
         </form>
         {state.status === "possible_duplicate"
           ? <PossibleDuplicatesNotice matches={state.matches} pending={pending} onConfirm={createAnyway} confirmLabel="Всё равно создать"
-            hint="Если это он, откройте его дело: «Кабинет студента» → «Открыть кабинет». Кабинет отсюда сделает его вторым лидом и вторым делом." />
+            hint="Если это он, откройте его дело: «Портал студента» → «Открыть портал». Портал, созданный здесь, сделает его вторым лидом и вторым делом." />
           : state.status === "already_created"
-          ? <p role="alert" className="t-body-compact text-danger">Этот кабинет уже создан: логин {state.login}. Пароль показывался один раз.</p>
+          ? <p role="alert" className="t-body-compact text-danger">Этот портал уже создан: логин {state.login}. Пароль показывался один раз.</p>
           : state.status !== "idle" && state.status !== "created"
             ? <p role="alert" className="t-body-compact text-danger">{MESSAGES[state.status]}</p> : null}
       </WidgetCard>
@@ -126,7 +126,7 @@ export function StudentAccountsNext({ requestId, portalOrigin }: Readonly<{ requ
           <p role="status" aria-live="polite" className="t-meta text-fg-2">{copied ? cabinetWords.once.copied : ""}</p>
         </WidgetCard>
       ) : null}
-      <p className="t-meta text-fg-3">Студент входит по логину и временному паролю и сразу придумывает свой. Без почты он позже добавит её в профиле.</p>
+      <p className="t-meta text-fg-3">Студент входит на портал по логину и временному паролю и сразу придумывает свой. Без почты он позже добавит её в профиле.</p>
     </div>
   );
 }

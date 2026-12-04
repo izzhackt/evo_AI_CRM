@@ -162,7 +162,7 @@ export function studentPasswordResetMessage(
   const line = signIn.login ? `Логин: ${signIn.login}
 ` : signIn.email ? `Почта: ${signIn.email}
 ` : "";
-  return `Здравствуйте! Пароль от вашего кабинета EVO сброшен: ${portalOrigin}/login
+  return `Здравствуйте! Пароль от вашего портала EVO сброшен: ${portalOrigin}/login
 `
     + `${line}Временный пароль: ${password}
 `
@@ -171,7 +171,7 @@ export function studentPasswordResetMessage(
 
 /** Сообщение для WhatsApp с логином и временным паролем. */
 export function studentAccountMessage(account: Pick<StudentAccountResult, "firstName" | "login" | "password">, portalOrigin: string): string {
-  return `Здравствуйте, ${account.firstName}! Ваш кабинет EVO: ${portalOrigin}/login\n`
+  return `Здравствуйте, ${account.firstName}! Ваш портал EVO: ${portalOrigin}/login\n`
     + `Логин: ${account.login}\nВременный пароль: ${account.password}\n`
     + "При первом входе придумайте свой пароль.";
 }

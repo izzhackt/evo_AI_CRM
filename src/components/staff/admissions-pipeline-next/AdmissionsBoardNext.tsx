@@ -100,7 +100,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
               ))}
             </div>
             <DragOverlay dropAnimation={null}>
-              {active ? <article className={`${BOARD_CARD_CLASS} cursor-grabbing shadow-evo-lg`}><AdmissionsCardBody row={active} showCurator={board.showCurator} returnTo={returnTo} /></article> : null}
+              {active ? <article className={`${BOARD_CARD_CLASS} cursor-grabbing shadow-evo-lg`}><AdmissionsCardBody row={active} showCurator={board.showCurator} returnTo={returnTo} direction={board.direction} /></article> : null}
             </DragOverlay>
           </DndContext>
         </>

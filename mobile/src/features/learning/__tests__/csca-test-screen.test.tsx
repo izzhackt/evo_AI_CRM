@@ -41,6 +41,8 @@ jest.mock("@/features/learning/test-runner/TestNavigator", () => {
 
 const fx = (name: string) => JSON.parse(readFileSync(path.join(__dirname, "../../../test-fixtures/csca", `${name}.json`), "utf8"));
 const DIAGNOSTIC = "1d2696aa-39b5-5b89-8f3e-e645a1b61dc2";
+// Слова отказа в доступе называют портал и лежат в общем словаре веба: тест читает их оттуда и идёт за словарём.
+const DENIED = getPortalStrings("csca", "ru").errorDenied;
 
 let announce: jest.SpyInstance;
 beforeEach(() => {
@@ -632,7 +634,7 @@ describe("слова ошибок", () => {
     const { transport } = fakeTransport({ learning_track_home_v1: fx("csca_home_after"), start_learning_test_v1: failure("42501", 403) });
     await renderPortal(<TestScreen formId={DIAGNOSTIC} attemptId={null} />, testApi(transport));
     await fireEvent.press(await screen.findByTestId("test-begin"));
-    expect(await screen.findByTestId("test-start-error")).toHaveTextContent("Раздел недоступен. Войдите в кабинет заново.");
+    expect(await screen.findByTestId("test-start-error")).toHaveTextContent(DENIED);
   });
 });
 
@@ -717,7 +719,7 @@ describe("сообщение о сбое в видимой части (QA 24, N2
 
   it.each([
     ["ответ не принят", failure("22023", 400), "Ответ не принят. Откройте тест заново."],
-    ["нет доступа", failure("42501", 403), "Раздел недоступен. Войдите в кабинет заново."],
+    ["нет доступа", failure("42501", 403), DENIED],
   ])("%s при сохранении посреди теста, пока студент внизу страницы: сообщение об ошибке появилось, страница стоит", async (_name, reply, words) => {
     await openRunning(240, { save_learning_test_v1: reply });
     await layout("test-runner", 16);

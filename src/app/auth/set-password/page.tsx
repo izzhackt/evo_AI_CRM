@@ -51,8 +51,8 @@ export default async function StudentSetPasswordPage() {
           Задайте пароль
         </h1>
         <p className="mt-2 text-sm leading-6 text-fg-3">
-          Этот пароль будет использоваться для защищённого входа в личный
-          кабинет EVO.
+          Этот пароль будет использоваться для защищённого входа на
+          портал EVO.
         </p>
         <StudentSetPasswordForm />
       </section>

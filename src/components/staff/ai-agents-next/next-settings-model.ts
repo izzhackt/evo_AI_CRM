@@ -31,6 +31,33 @@ export function initialSettings(detail: AiAgentDetail) {
 }
 export type SettingsValues = ReturnType<typeof initialSettings>;
 
+/**
+ * Состояние формы: `base` — значения сервера, от которых считаются правки; `version` — версия настроек, с которой их прочли;
+ * `form` — то, что на экране.
+ */
+export type SettingsFormState = Readonly<{ version: number; base: SettingsValues; form: SettingsValues }>;
+
+export function openSettings(detail: AiAgentDetail): SettingsFormState {
+  const base = initialSettings(detail);
+  return { version: detail.configVersion, base, form: base };
+}
+
+/**
+ * Новое чтение сервера при открытой форме. Версия сменилась (запись прошла) — форма заново равна серверу. Версия та же, но
+ * значения другие — их поменял не человек в форме: синхронизация с Claude пишет ID агента, не трогая версию. Тогда поле,
+ * которое человек не правил, берёт значение сервера, а его правки остаются. Без этого форма считала бы пустой ID правкой:
+ * лишняя «Сохранить настройки», а сохранение отвязало бы агента. Ничего не поменялось — возвращается то же состояние.
+ */
+export function settingsOnRead(state: SettingsFormState, detail: AiAgentDetail): SettingsFormState {
+  const base = initialSettings(detail);
+  if (state.version !== detail.configVersion) return { version: detail.configVersion, base, form: base };
+  const keys = Object.keys(base) as (keyof SettingsValues)[];
+  if (keys.every((key) => state.base[key] === base[key])) return state;
+  const form: Record<string, unknown> = { ...base };
+  for (const key of keys) if (state.form[key] !== state.base[key]) form[key] = state.form[key];
+  return { version: state.version, base, form: form as SettingsValues };
+}
+
 export function settingsCron(form: SettingsValues): string | null {
   return form.kind === "custom" ? (form.cron.trim() === "" ? null : form.cron.trim()) : cronFromPlan({ kind: form.kind, time: form.time, weekday: form.weekday });
 }
@@ -52,7 +79,8 @@ export function settingsPatch(form: SettingsValues, base: SettingsValues, detail
   const cron = settingsCron(form);
   const budget = Number(form.budget.replace(",", "."));
   if (form.model !== base.model) patch.model = form.model;
-  if (cron !== detail.scheduleCron) patch.scheduleCron = cron;
+  // Сравнение с расписанием сервера, приведённым к виду формы: «00 9 * * *» и «0 9 * * *» — одно расписание, а не правка.
+  if (cron !== settingsCron(base)) patch.scheduleCron = cron;
   if (form.tz !== base.tz) patch.scheduleTz = form.tz;
   if (form.prompt.trim() !== base.prompt.trim()) patch.schedulePromptOverride = form.prompt.trim() === "" ? null : form.prompt;
   if (form.website !== base.website) patch.triggerWebsiteLead = form.website;

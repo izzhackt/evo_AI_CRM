@@ -75,6 +75,7 @@ import { NextAgentsView } from "@/components/staff/ai-agents-next/NextAgentsView
 import { NextAgentSwitches } from "@/components/staff/ai-agents-next/NextAgentSwitches";
 import { NextOverview } from "@/components/staff/ai-agents-next/NextOverview";
 import { NextSettings } from "@/components/staff/ai-agents-next/NextSettings";
+import { openSettings, settingsOnRead, settingsPatch, settingsProblems } from "@/components/staff/ai-agents-next/next-settings-model";
 import { NextRunSheetBody } from "@/components/staff/ai-agents-next/NextRunSheet";
 import { DraftCard } from "@/components/staff/ai-agents/DraftCard";
 import { agentGate as realAgentGate } from "@/components/staff/ai-agents-next/agent-gate";
@@ -114,6 +115,8 @@ export const html = {
   runSheet: (props) => renderToStaticMarkup(<NextRunSheetBody {...props} />),
   draftCard: (props) => renderToStaticMarkup(<DraftCard {...props} />),
   agentGate: (input) => realAgentGate({ defaultHasInstructions: nextAgentsHasDefault()[input.detail.key], ...input }),
+  // Форма «Настроек» вне React: те же функции, которыми NextSettings открывает форму, принимает новое чтение и считает патч.
+  settingsModel: { openSettings, settingsOnRead, patch: (state, detail) => settingsPatch(state.form, state.base, detail, settingsProblems(state.form)) },
 };
 `;
 
@@ -1679,4 +1682,34 @@ test("«Чат»: агенту, которому сейчас нельзя да�
   assert.match(strip(await agentPage(noKey, "director", { run: "11111111-1111-4111-8111-000000000001" })), /data-aia-full=""/u, "разговор по ссылке `?run=` открывается в чате");
   // Просмотр роли считается как сама роль: агент роли готов — чат (запертый словами «в просмотре роли»), а не «Обзор».
   assert.match(strip(await agentPage(world(PREVIEW, "next"), "sales", {})), /data-aia-full=""[\s\S]*В просмотре роли писать агенту нельзя\./u);
+});
+
+test("«Настройки»: синхронизация без новой версии не поднимает «Сохранить настройки», правка человека — поднимает и переживает её", async () => {
+  const { settingsModel: m } = await views();
+  // «Куратор Европа» включили: агента в Claude ещё нет, форма открыта на версии 13.
+  const before = F.detail("curator-eu", { enabled: true, configVersion: 13, sync: F.sync({ status: "never", claudeAgentId: null }) });
+  const opened = m.openSettings(before);
+  assert.deepEqual(m.patch(opened, before), {}, "открытая форма — без правок");
+  // Синхронизация записала ID агента в Claude; версия настроек та же (sync_finish её не трогает), страница перечитана.
+  const synced = { ...before, sync: { ...before.sync, status: "ok", claudeAgentId: "agent_01EuropeSynth01" } };
+  const afterSync = m.settingsOnRead(opened, synced);
+  assert.deepEqual(m.patch(afterSync, synced), {}, "после синхронизации правок нет: панели «Сохранить настройки» нет");
+  assert.equal(afterSync.form.claudeId, "agent_01EuropeSynth01", "поле ID показывает агента, которого привязала синхронизация");
+  assert.equal(m.settingsOnRead(afterSync, synced), afterSync, "повторное чтение тех же данных ничего не меняет");
+  // Человек правит потолок расхода — это правка; синхронизация во время правки её не стирает.
+  const edited = { ...opened, form: { ...opened.form, budget: "7" } };
+  assert.deepEqual(m.patch(edited, before), { runBudgetUsd: 7 });
+  const editedThenSynced = m.settingsOnRead(edited, synced);
+  assert.deepEqual(m.patch(editedThenSynced, synced), { runBudgetUsd: 7 }, "правка осталась, ID агента не уходит в патч");
+  // Запись прошла (новая версия) — форма заново равна серверу.
+  const saved = { ...synced, runBudgetUsd: 7, configVersion: 14 };
+  assert.deepEqual(m.patch(m.settingsOnRead(editedThenSynced, saved), saved), {});
+});
+
+test("«Настройки»: расписание сервера в другом написании — не правка", async () => {
+  const { settingsModel: m } = await views();
+  const detail = F.detail("director", { scheduleCron: "00 9 * * 7" });
+  const state = m.openSettings(detail);
+  assert.deepEqual(m.patch(state, detail), {}, "«00 9 * * 7» и «0 9 * * 0» — одно расписание");
+  assert.deepEqual(m.patch({ ...state, form: { ...state.form, time: "10:00" } }, detail), { scheduleCron: "0 10 * * 0" });
 });

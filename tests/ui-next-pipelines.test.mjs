@@ -539,7 +539,7 @@ test("«Воронка продаж»: вкладка этапа — строк�
 
 test("«Воронка поступления» (25.11.2026): «Страна» и «Куратор» — в панели «Фильтры», как на «Студентах» и в «Воронке продаж», без выпадающих списков в строке", () => {
   const page = readFileSync(new URL("../src/app/(staff)/admissions-pipeline/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /<FilterPanel menus=\{filterMenus\}/u);
+  assert.match(page, /<LiveFilterPanel menus=\{filterMenus\}/u);
   // Решение владельца 27.11.2026: в списке шесть стран, поэтому «Страна / Все страны», а не «Направление» списка студентов.
   assert.match(page, /key: "country", label: "Страна"/u, "поле — «Страна»");
   assert.match(page, /label: "Все страны"/u);
@@ -563,7 +563,7 @@ test("«Воронка поступления» (25.11.2026): «Страна» �
   assert.match(page, /\.\.\.\(query\.curator !== null && !curatorOptions\.some\(\(option\) => option\.membershipId === query\.curator\)\s*\? \[\{ key: query\.curator, label: "Выбранный куратор", href: boardHref\(query\), selected: true \}\]/u,
     "куратор из адреса, которого нет в списке, не пропадает из панели");
   assert.match(page, /const resetHref = boardHref\(\{ tab: query\.tab, q: null, country: null, curator: null \}\);/u, "«Сбросить» снимает оба");
-  assert.match(page, /<FilterPanel menus=\{filterMenus\} resetHref=\{filtersActive \? resetHref : null\} \/>/u, "«Сбросить» в панели, когда что-то выбрано");
+  assert.match(page, /<LiveFilterPanel menus=\{filterMenus\} resetHref=\{filtersActive \? resetHref : null\} \/>/u, "«Сбросить» в панели, когда что-то выбрано");
   // 04.12.2026: поиск отбирает карточки на месте и стирается своей кнопкой «Очистить поиск» в поле, отдельной ссылки «Сбросить» в строке нет.
   assert.match(page, /<BoardInstantSearch\s/u);
   assert.doesNotMatch(page, /<BoardReset /u);

@@ -1,4 +1,4 @@
-import { hasSearchText, matchesQuery, rankBySearch } from "../search-match.ts";
+import { filterBySearch, hasSearchText, matchesQuery, rankBySearch } from "../search-match.ts";
 
 /**
  * Поиск по названию вуза (S3, план 7.3). Отдельный файл без разборщиков: его
@@ -45,5 +45,15 @@ export function searchUniversities<T extends Readonly<{ name: string; search?: s
  * программ английские, описания русские — по одному названию «компьютер» и «магистратура» не находили ничего.
  */
 export function searchPrograms<T extends Readonly<{ title: string; summary: string }>>(items: readonly T[], query: string): readonly T[] {
-  return items.filter((item) => matchesSearch(`${item.title} ${item.summary}`, query));
+  if (!hasSearchText(query)) return [];
+  return filterBySearch(items, query, (item) => [item.title, item.summary]);
+}
+
+/**
+ * Записи, в тексте которых нашлись все слова запроса, в прежнем порядке; пустой запрос ничего не находит. Одним проходом
+ * по списку, а не `matchesSearch` на каждую строку: опечатки ищутся сразу по всем записям.
+ */
+export function searchByText<T>(items: readonly T[], query: string, text: (item: T) => string): readonly T[] {
+  if (!hasSearchText(query)) return [];
+  return filterBySearch(items, query, (item) => [text(item)]);
 }

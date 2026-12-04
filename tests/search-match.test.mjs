@@ -94,3 +94,14 @@ test("a run of one letter is not shortened into a one-letter query", () => {
   assert.notEqual(searchKey("zzz").length, 1);
   assert.deepEqual(filterBySearch(["Zayed University", "Zhejiang University"], "zzz", (item) => [item]), []);
 });
+
+test("different sounds stay apart: «хен» is not «Чен», «шан» is not «хан»; short queries stay at word starts", () => {
+  assert.equal(matchesQuery("хен", "Чен Ли"), false);
+  assert.equal(matchesQuery("хан", "Шан Юй"), false);
+  assert.ok(matchesQuery("Чен", "Chen Li"));
+  assert.ok(matchesQuery("Саша", "Sasha"));
+  assert.ok(matchesQuery("Александр", "Alexander"));
+  // Две буквы — только начало слова: «ел» не находит «Асель».
+  assert.equal(matchesQuery("ел", "Асель Бакирова"), false);
+  assert.ok(matchesQuery("сел", "Асель Бакирова"));
+});

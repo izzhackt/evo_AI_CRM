@@ -2,8 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { AdmissionsPipelineNextLazy } from "@/components/staff/admissions-pipeline-next/AdmissionsPipelineNextLazy";
 import { AddStudentDrawer } from "@/components/staff/admissions/AddStudentDrawer";
-import { BoardInstantSearch } from "@/components/staff/board/BoardInstantSearch";
-import { FilterPanel } from "@/components/staff/list-next/LinkFilters";
+import { BoardInstantSearch, LiveFilterPanel } from "@/components/staff/board/BoardInstantSearch";
 import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
@@ -144,7 +143,9 @@ export default async function AdmissionsPipelinePart({
 
   const search = (
     <BoardInstantSearch
+      key={boardHref(query)}
       action="/admissions-pipeline"
+      serverSubmit={board?.truncated ?? false}
       defaultValue={query.q ?? ""}
       maxLength={MAX_QUERY_LENGTH}
       label="Поиск по воронке"
@@ -159,7 +160,7 @@ export default async function AdmissionsPipelinePart({
     />
   );
   const resetHref = boardHref({ tab: query.tab, q: null, country: null, curator: null });
-  const filters = <FilterPanel menus={filterMenus} resetHref={filtersActive ? resetHref : null} />;
+  const filters = <LiveFilterPanel menus={filterMenus} resetHref={filtersActive ? resetHref : null} />;
 
   // «Новый вид» (переключатель администратора): те же чтения и права, другая расстановка — вкладки разделов, колонки-карточки с
   // перетаскиванием (`@dnd-kit/core`) и те же части строки инструментов.

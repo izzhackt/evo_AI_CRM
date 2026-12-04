@@ -13,7 +13,7 @@ import type { ActivePlatformActor } from "../platform-auth.ts";
 import { staffCanAccessRoute, staffPresentationCan } from "../platform-access.ts";
 import type { V3Navigation, V3NavigationLink } from "./navigation.ts";
 import { caseCountry, caseDegree } from "./wording.ts";
-import { matchesQuery } from "../search-match.ts";
+import { SEARCH_LEVEL, searchLevel } from "../search-match.ts";
 
 /** Поиск начинается с двух символов: один символ находит почти всех. */
 export const PALETTE_MIN_QUERY = 2;
@@ -156,10 +156,12 @@ export function paletteDestinations(navigation: Pick<V3Navigation, "home" | "gro
 
 /**
  * Совпадение названия или отдела общим поиском (`src/lib/search-match.ts`): начало слова («зад» → «Задачи», «вор» → обе
- * «Воронки»), подстрока, опечатка, ё = е и раскладка латиницей. Пустой запрос подходит всем.
+ * «Воронки»), опечатка, ё = е и латиница. Подстрока внутри слова здесь не считается: разделов два десятка, и «ск» нашло бы
+ * половину. Пустой запрос подходит всем.
  */
 export function paletteMatches(query: string, ...texts: readonly string[]): boolean {
-  return matchesQuery(query, ...texts);
+  const level = searchLevel(query, ...texts);
+  return level !== null && level !== SEARCH_LEVEL.substring;
 }
 
 /** Ctrl+K / ⌘K на любой раскладке: русская «л» — та же клавиша K (`code`). */

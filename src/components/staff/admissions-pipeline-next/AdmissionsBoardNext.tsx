@@ -65,7 +65,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
     <div data-testid="v3-admissions-pipeline-board" className="flex min-w-0 flex-col">
       <AdmissionsNotices error={board.error} errorRef={board.errorRef} noticeRef={board.noticeRef} removal={board.removal} moveShown={board.moveShown}
         moveText={board.moveText} crossTabHint={board.crossTabHint} undoNote={board.undoNote} tabHref={board.tabHref} onRestore={board.restoreRemoved} />
-      {truncated ? <p className="t-meta mb-3 text-fg-3">Показаны первые 400 дел — уточните поиск.</p> : null}
+      {truncated ? <p className="t-meta mb-3 text-fg-3">Показаны первые 400 дел — чтобы искать по всем, нажмите Enter в поиске.</p> : null}
       {boardUnavailable ? (
         <div role="alert" className="grid justify-items-start gap-3 rounded-card border border-danger bg-danger-weak p-4">
           <p className="t-body-compact text-danger">Не удалось загрузить воронку поступления.</p>

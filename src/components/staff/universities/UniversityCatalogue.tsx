@@ -232,7 +232,15 @@ export function UniversityList({
  */
 const INTAKE_GRID = "grid grid-cols-1 gap-x-3 gap-y-0.5 @min-[40rem]/university:grid-cols-[minmax(0,20fr)_minmax(0,22fr)_minmax(0,14fr)_minmax(0,18fr)_minmax(0,12fr)_minmax(0,14fr)] @min-[40rem]/university:items-baseline";
 const INTAKE_HEAD = "t-caption text-start text-fg-2";
-const INTAKE_COLUMNS = ["Набор", "Срок подачи", "Начало", "Состояние", "Проверено", "Источник"] as const;
+/** Колонки таблицы наборов: `id` решает вид (у источника заголовок только для читалки), `label` — подпись. */
+const INTAKE_COLUMNS = [
+  { id: "intake", label: "Набор" },
+  { id: "deadline", label: "Срок подачи" },
+  { id: "start", label: "Начало" },
+  { id: "state", label: "Состояние" },
+  { id: "verified", label: "Проверено" },
+  { id: "source", label: "Источник" },
+] as const;
 
 function StackLabel({ children }: { children: string }) {
   return <span className="me-1.5 t-caption text-fg-3 @min-[40rem]/university:sr-only">{children}:</span>;
@@ -257,8 +265,8 @@ function Program({ program, now, today }: { program: UniversityProgram; now: Dat
           <caption className="sr-only">Наборы: {program.title}</caption>
           <thead role="rowgroup" className="sr-only @min-[40rem]/university:not-sr-only @min-[40rem]/university:block">
             <tr role="row" className={`${INTAKE_GRID} border-b border-border pb-1.5`}>
-              {INTAKE_COLUMNS.map((label) => (
-                <th key={label} role="columnheader" scope="col" className={label === "Источник" ? `${INTAKE_HEAD} sr-only` : INTAKE_HEAD}>{label}</th>
+              {INTAKE_COLUMNS.map((column) => (
+                <th key={column.id} role="columnheader" scope="col" className={column.id === "source" ? `${INTAKE_HEAD} sr-only` : INTAKE_HEAD}>{column.label}</th>
               ))}
             </tr>
           </thead>

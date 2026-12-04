@@ -119,8 +119,7 @@ admin API: в них ключ сайта. Подробная процедура 
 (`Caddyfile.evo-edge:45`, `default-src 'self'`, без `frame-src`): встроенные окна браузер не блокирует, а лишь пишет
 предупреждение в консоль, приложение для `/v3/*` своей CSP не ставит. При переводе CSP блока `(evo_app)` в обязательный
 режим `frame-src` = `'self' blob: https://lookerstudio.google.com https://docs.evoadmissions.com` плюс хосты, найденные по
-консоли Report-Only при проверках отчётов Looker Studio («Маркетинг → Отчёты», «Финансы»), плюс хост сцены Spline, если
-`NEXT_PUBLIC_TRANSCRIPTION_SPLINE_SCENE_URL` задана (иначе это окно убрать). `blob:` нужен предпросмотру документа
+консоли Report-Only при проверках отчётов Looker Studio («Маркетинг → Отчёты», «Финансы»). `blob:` нужен предпросмотру документа
 (`DocumentPreviewButton`). Перевод — одним согласованным окном пакета с разрешения владельца, в рамках «Как править» выше;
 отчёты Looker Studio (миграция 323) файл edge не меняют (`docs/plans/2026-10-27-looker-reports-plan.md`, §8).
 

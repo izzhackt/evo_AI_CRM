@@ -11,6 +11,7 @@
  */
 import { admissionsPipelineDirectionOfCountry, entryStage, isStageOnBoard } from "./admissions-pipeline-steps.ts";
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "./platform-admissions-pipeline-contract.ts";
+import { bishkekDay } from "./platform-organization-time.ts";
 import {
   PLATFORM_APPLICATION_COUNTRIES,
   PLATFORM_APPLICATION_DEGREES,
@@ -264,9 +265,9 @@ function isCalendarDate(value: string): boolean {
   return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-/** Сегодня в Бишкеке (UTC+6), как `today` в 281. */
+/** Сегодня в Бишкеке (UTC+6), как `today` в 281; расчёт — общий `bishkekDay`. */
 export function bishkekToday(now: Date = new Date()): string {
-  return new Date(now.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return bishkekDay(now);
 }
 
 function isCurrency(value: string): value is AdmissionsDirectCurrency {

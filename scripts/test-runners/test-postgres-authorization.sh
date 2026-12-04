@@ -6855,6 +6855,34 @@ SQL
       exit 1
     fi
   fi
+  # «Факты компании» по Италии для агента «Куратор Европа» (migration 398, решение владельца 04.12.2026). Matched by name,
+  # not number. Right after it a second apply refuses (a398_already_applied), then the suite, insisting on its marker. The
+  # suite proves: the seed helper is a closed definer function; an organization gets the 15 Italy facts once (owner source,
+  # document reference, dates, audiences, no phone, e-mail or link), a topic already kept on «Факты» is left as it is; the
+  # real get_company_facts tool returns them to an enabled «Куратор Европа» by the prefixes its instruction names.
+  if [[ "$(basename "$migration")" == *_platform_company_facts_italy.sql ]]; then
+    t398_again_log="$(mktemp -t evo-t398-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t398_again_log" 2>&1; then
+      echo "migration 398 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a398_already_applied" "$t398_again_log"; then
+      echo "a second apply of migration 398 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t398_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t398_again_log"
+    company_facts_italy_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_company_facts_italy.sql </dev/null)"
+    printf '%s\n' "$company_facts_italy_log"
+    if ! grep -q 'A398_COMPANY_FACTS_ITALY_SUITE_PASSED' <<<"$company_facts_italy_log"; then
+      echo "platform_company_facts_italy.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

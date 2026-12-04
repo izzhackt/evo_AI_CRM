@@ -31,10 +31,11 @@ function makeFixtures(catalog) {
   const listItem = (entry, over = {}) => ({
     ...entry, enabled: true, autoSend: false, model: "claude-sonnet-5-5", hasInstructionsOverride: true, sync: sync(), stats: stats(), ...over,
   });
-  const unset = new Set(["curator-eu", "curator-ae", "curator-tr"]);
+  const unset = new Set(["curator-ae", "curator-tr"]);
   const LIST = {
     agents: catalog.map((entry) => unset.has(entry.key)
       ? listItem(entry, { enabled: false, hasInstructionsOverride: false, sync: sync({ status: "never", claudeAgentId: null, configHash: null }), stats: stats({ runs7d: 0, costCents7d: 0, draftsPending: 0, lastRunAt: null, lastRunStatus: null, runsPerDay14: new Array(14).fill(0) }) })
+      : entry.key === "curator-eu" ? listItem(entry, { stats: stats({ runs7d: 0, failed7d: 0, actions7d: 0, costCents7d: 0, draftsPending: 0, lastRunAt: null, lastRunStatus: null, runsPerDay14: new Array(14).fill(0) }) })
       : entry.key === "sales" ? listItem(entry, { autoSend: true, stats: stats({ draftsPending: 7 }) })
         : entry.key === "curator-cn" ? listItem(entry, { stats: stats({ draftsPending: 0, lastRunStatus: "failed" }) })
           : listItem(entry)),

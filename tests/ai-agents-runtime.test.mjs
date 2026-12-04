@@ -419,9 +419,9 @@ test("sync: отказы до обращения к Claude — нет ключа
   assert.deepEqual([previewed.ok, previewed.code], [false, "preview_read_only"]);
   assert.equal(staff.claude.calls.length + preview.claude.calls.length, 0);
 
-  // Агент без инструкции («Куратор Европа»): синхронизировать нельзя.
-  const empty = syncSetup({ config: { ...FRESH_CONFIG, key: "curator-eu", title: "Куратор Европа", instructionsOverride: null, scheduleCron: null, schedulePromptOverride: null, enabled: false } });
-  const instructions = await syncAiAgent(empty.ctx, { key: "curator-eu", requestId: REQ_ID }, empty.deps);
+  // Агент без инструкции («Куратор ОАЭ»): синхронизировать нельзя.
+  const empty = syncSetup({ config: { ...FRESH_CONFIG, key: "curator-ae", title: "Куратор ОАЭ", instructionsOverride: null, scheduleCron: null, schedulePromptOverride: null, enabled: false } });
+  const instructions = await syncAiAgent(empty.ctx, { key: "curator-ae", requestId: REQ_ID }, empty.deps);
   assert.deepEqual([instructions.ok, instructions.code], [false, "instructions_empty"]);
   assert.equal(empty.claude.calls.length, 0);
   assert.equal(empty.service.called("ai_agent_runtime_sync_record_v1").length, 0);

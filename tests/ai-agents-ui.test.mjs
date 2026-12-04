@@ -1575,7 +1575,7 @@ test("браузер: «Включить агента» на «Обзоре» о
     await page.waitForFunction(() => window.__fake.forms.some((form) => form.name === "update"), null, { timeout: 5000 });
     const sent = await page.evaluate(() => window.__fake.forms.filter((form) => form.name === "update"));
     assert.equal(sent.length, 1, "одно нажатие — одно включение");
-    assert.equal(sent[0].fields.key, "curator-eu");
+    assert.equal(sent[0].fields.key, "curator-ae");
     assert.equal(sent[0].fields.expected_version, "12");
     assert.deepEqual(JSON.parse(sent[0].fields.patch), { enabled: true });
   } finally { await context.close(); }
@@ -1648,7 +1648,7 @@ test("следующий шаг запуска агента: инструкци�
 });
 
 const unsetDetail = (over = {}) => ({
-  ...DETAIL, key: "curator-eu", title: "Куратор Европа", roleLine: "Европа (Италия, Чехия)", hasInstructionsOverride: false, instructionsOverride: null, enabled: false,
+  ...DETAIL, key: "curator-ae", title: "Куратор ОАЭ", roleLine: "ОАЭ", hasInstructionsOverride: false, instructionsOverride: null, enabled: false,
   sync: sync({ status: "never", claudeAgentId: null, agentVersion: null, environmentId: null, vaultId: null, configHash: null }),
   stats: stats({ runs7d: 0, failed7d: 0, actions7d: 0, costCents7d: 0, draftsPending: 0, lastRunAt: null, lastRunStatus: null }),
   charts: { runsPerDay: [], spendPerDay: [], actionsByTool: [] }, lastDigest: null, ...over,
@@ -1658,14 +1658,14 @@ test("ненастроенный агент: «Обзор» — три шага 
   const { body } = await views();
   const overview = body(bodyProps({ detail: unsetDetail(), digests: { status: "available", data: { digests: [] } } }));
   assert.match(overview, /data-testid="v3-aia-setup"[\s\S]*Агент не настроен[\s\S]*Правила агента[\s\S]*Написать правила[\s\S]*Включение[\s\S]*Отправка в Claude/u);
-  assert.match(overview, /<a[^>]*data-testid="v3-aia-setup-instructions" href="\/ai-agents\/curator-eu\?tab=instructions">Написать правила<\/a>/u);
+  assert.match(overview, /<a[^>]*data-testid="v3-aia-setup-instructions" href="\/ai-agents\/curator-ae\?tab=instructions">Написать правила<\/a>/u);
   assert.doesNotMatch(overview, /Запусков ещё не было|Поручите агенту первую задачу|v3-aia-first-run/u, "«Поручить» не предлагается, пока оно заперто (раньше два экрана противоречили друг другу)");
   assert.doesNotMatch(overview, /Запусков за 7 дней|v3-aia-day-bars|Отчётов пока нет/u, "десяти пустых блоков нет");
 
   const chat = body(bodyProps({ tab: "command", detail: unsetDetail() }));
   assert.match(chat, /Писать агенту пока нельзя[\s\S]*У агента нет правил\. Без них его не включить\.[\s\S]*Написать правила/u);
   assert.doesNotMatch(chat, /data-testid="v3-aia-input"|Включает его системный администратор переключателем/u);
-  assert.doesNotMatch(chat, /<h3[^>]*>Куратор Европа<\/h3>|Европа \(Италия, Чехия\)/u, "название и роль под заголовком страницы не повторяются");
+  assert.doesNotMatch(chat, /<h3[^>]*>Куратор ОАЭ<\/h3>|<p[^>]*>ОАЭ<\/p>/u, "название и роль под заголовком страницы не повторяются");
 
   // Инструкция есть, агент выключен: первый шаг — «Включить агента» (то же действие, что у «Включён» в шапке)
   const off = unsetDetail({ hasInstructionsOverride: true, instructionsOverride: "Инструкция" });
@@ -1687,7 +1687,7 @@ test("ненастроенный агент: «Обзор» — три шага 
   // «Синхронизировать» без инструкции заперта и объясняет причину ссылкой
   const settings = body(bodyProps({ tab: "settings", detail: unsetDetail() }));
   assert.match(settings, /<button[^>]*disabled=""[^>]*data-testid="v3-aia-sync"/u);
-  assert.match(settings, /Сначала напишите <a[^>]*href="\/ai-agents\/curator-eu\?tab=instructions">правила<\/a>/u);
+  assert.match(settings, /Сначала напишите <a[^>]*href="\/ai-agents\/curator-ae\?tab=instructions">правила<\/a>/u);
 });
 
 test("запуск: ошибки действий словами, неудавшиеся выше, «Готово» при ошибках говорит об этом, действия — над своим поручением", async () => {

@@ -13,11 +13,12 @@ import {
   type StudentAccountActionState,
   type StudentAccountResult,
 } from "@/lib/student-account-contract";
+import { cabinetWords } from "@/lib/v3/cabinet-wording";
 
 const MESSAGES: Readonly<Record<"invalid" | "forbidden" | "email_taken" | "unavailable" | "unconfirmed", string>> = {
-  invalid: "Проверьте имя, фамилию и почту.",
+  invalid: cabinetWords.refusals.invalid,
   forbidden: "Кабинеты создаёт только администратор.",
-  email_taken: "Аккаунт с этой почтой уже есть. Оставьте почту пустой или укажите другую.",
+  email_taken: cabinetWords.refusals.email_taken,
   unavailable: "Кабинет не создан. Повторите.",
   unconfirmed: "Ответ не пришёл: кабинет мог создаться. Не создавайте его заново с той же почтой, пока не проверите.",
 };
@@ -80,15 +81,15 @@ export function StudentAccountsNext({ requestId, portalOrigin }: Readonly<{ requ
           <input type="hidden" name="request_id" value={state.requestId} />
           <input ref={confirmRef} type="hidden" name="confirm_duplicate" defaultValue="" />
           <label className="block min-w-0">
-            <span className={fieldLabelCls}>Имя</span>
+            <span className={fieldLabelCls}>{cabinetWords.open.firstName}</span>
             <input name="first_name" defaultValue={draft.firstName} required maxLength={60} autoComplete="off" className={cn(inputCls, "min-h-11 w-full")} />
           </label>
           <label className="block min-w-0">
-            <span className={fieldLabelCls}>Фамилия</span>
+            <span className={fieldLabelCls}>{cabinetWords.open.lastName}</span>
             <input name="last_name" defaultValue={draft.lastName} required maxLength={60} autoComplete="off" className={cn(inputCls, "min-h-11 w-full")} />
           </label>
           <label className="block min-w-0">
-            <span className={fieldLabelCls}>Почта, если есть</span>
+            <span className={fieldLabelCls}>{cabinetWords.open.email}</span>
             <input name="email" type="email" defaultValue={draft.email} maxLength={254} autoComplete="off" className={cn(inputCls, "min-h-11 w-full")} />
           </label>
           <div className="@2xl:col-span-3">
@@ -111,18 +112,18 @@ export function StudentAccountsNext({ requestId, portalOrigin }: Readonly<{ requ
             {created.map((account) => (
               <li key={account.login} className="grid gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
                 <span className="t-item text-fg">{account.lastName} {account.firstName}</span>
-                <span className="t-body-compact text-fg-2">Логин: <span className="font-mono text-fg">{account.login}</span></span>
-                <span className="t-body-compact text-fg-2">Временный пароль: <span className="font-mono text-fg">{account.password}</span></span>
+                <span className="t-body-compact text-fg-2">{cabinetWords.labels.login}: <span className="font-mono text-fg">{account.login}</span></span>
+                <span className="t-body-compact text-fg-2">{cabinetWords.reset.temporary}: <span className="font-mono text-fg">{account.password}</span></span>
                 <span>
                   <Button type="button" variant="outline" size="sm" onClick={() => copy(account.login, studentAccountMessage(account, portalOrigin))}>
-                    Скопировать сообщение для WhatsApp
+                    {cabinetWords.once.copy}
                   </Button>
                 </span>
               </li>
             ))}
           </ul>
           <div><Button type="button" onClick={download}>Скачать таблицу (CSV)</Button></div>
-          <p role="status" aria-live="polite" className="t-meta text-fg-2">{copied ? "Сообщение скопировано." : ""}</p>
+          <p role="status" aria-live="polite" className="t-meta text-fg-2">{copied ? cabinetWords.once.copied : ""}</p>
         </WidgetCard>
       ) : null}
       <p className="t-meta text-fg-3">Студент входит по логину и временному паролю и сразу придумывает свой. Без почты он позже добавит её в профиле.</p>

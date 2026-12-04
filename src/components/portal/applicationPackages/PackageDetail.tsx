@@ -52,7 +52,7 @@ export function PackageDetail({ detail, scope, audience, strings: t, documentStr
   const { review, newerReview, items, warnings } = packageReviewPresentation(detail, frozenReview);
   return <section className={p.preview} aria-label={`${t.version} ${detail.package.packageVersion}`}>
     <h3 className={s.heading}>{t.version} {detail.package.packageVersion}</h3>
-    <p>{detail.program.programTitle} · {detail.program.intakeLabel}</p>
+    <p>{[detail.program.programTitle, detail.program.intakeLabel].filter(Boolean).join(" · ")}</p>
     {detail.package.origin === "evo_starter" ? <><p className={s.note}>{t.starter}</p><p className={s.note}>{t.starterHelp}</p></> : null}
     {!detail.package.isCurrentRequirements ? <p className={s.note}>{t.older}</p> : null}
     <p className={s.meta}>{t.submittedAt}: <ProgramDocumentTime value={detail.package.submittedAt} /></p>

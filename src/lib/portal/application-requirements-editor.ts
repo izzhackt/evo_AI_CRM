@@ -1,5 +1,6 @@
 import { universityIntakeId as uuid } from "../platform-university-catalog.ts";
-import { APPLICATION_REQUIREMENT_KEYS, type ApplicationRequirementsTarget, type ApplicationRequirementSlotStatus, type ApplicationRequirementReviewDecision } from "./application-requirements.ts";
+import { APPLICATION_REQUIREMENT_ASSOCIATION_REASONS, APPLICATION_REQUIREMENT_KEYS, type ApplicationRequirementsTarget, type ApplicationRequirementSlotStatus, type ApplicationRequirementReviewDecision } from "./application-requirements.ts";
+import { DOCUMENT_REVIEW_DECISIONS as REVIEWS, DOCUMENT_SLOT_STATUSES as SLOT_STATUSES } from "./portal-decoders.ts";
 import { scalarText as v2ScalarText, requirementKey, decimalVersion, calendarDate, timestamp, deadline, parseApplicationRequirementsV2, type ApplicationRequirementDeadline, type ApplicationRequirementsV2 } from "./application-requirements-v2.ts";
 
 export type RequirementsEditorOwner = Readonly<{ organizationId: string; membershipId: string }>;
@@ -25,7 +26,8 @@ export type ApplicationRequirementsEditorSource = Readonly<{
   | Readonly<{ kind: "link"; reference: Readonly<{ linkId: string }> }>
   | Readonly<{ kind: "application"; reference: Readonly<{ applicationVersion: string }> }>
 );
-type Binding = Readonly<{ institutionId: string; publicationId: string; publicationVersion: number; programId: string; intakeId: string; institutionName: string; programTitle: string; intakeLabel: string; selectedAt: string; deadlineStateAtSelection: "confirmed" | "needs_confirmation" }>;
+/** Ключи набора (`intakeId`, `intakeLabel`, `deadlineStateAtSelection`) есть только у старого выбора набора; у выбора программы (392) их нет. */
+type Binding = Readonly<{ institutionId: string; publicationId: string; publicationVersion: number; programId: string; institutionName: string; programTitle: string; selectedAt: string; intakeId?: string; intakeLabel?: string; deadlineStateAtSelection?: "confirmed" | "needs_confirmation" }>;
 type LegacyApplication = Readonly<{ documentsApplicability: null | "needs_confirmation" | "required" | "not_required"; documentsSource: string | null; documentsCheckedOn: string | null; documentSlotIds: readonly string[]; documentExceptionSlotIds: readonly string[]; documentsExceptionReason: string | null; documentsExceptionEvidence: string | null }>;
 export type ApplicationRequirementsEditorContext = ApplicationRequirementsTarget & Readonly<{
   protocolVersion: 1; applicationVersion: string; admissionsVersion: string; binding: Binding; requirements: ApplicationRequirementsV2;
@@ -43,8 +45,6 @@ export type ApplicationRequirementsEditorReceipt = ApplicationRequirementsTarget
 export type ApplicationRequirementsEditorFailure = "invalid" | "forbidden" | "request_conflict" | "stale_context" | "case_ineligible" | "application_ineligible" | "legacy_configuration_conflict" | "editor_limit" | "unavailable";
 export type ApplicationRequirementsEditorResult = Readonly<{ ok: true; receipt: ApplicationRequirementsEditorReceipt }> | Readonly<{ ok: false; reason: ApplicationRequirementsEditorFailure; resolution: "retain" | "not_written" }>;
 
-const SLOT_STATUSES = ["required", "submitted", "approved", "correction_required", "rejected"] as const;
-const REVIEWS = ["approved", "correction_required", "rejected"] as const;
 const FILE_REASONS = ["file_missing", "upload_not_finalized", "integrity_pending", "integrity_failed", "malware_pending", "malware_infected", "malware_error"] as const;
 // PostgreSQL JSONB cannot represent U+0000. Keep the existing v2 read validator unchanged.
 function scalarText(value: unknown, maximum = Infinity): value is string { return v2ScalarText(value, maximum) && !value.includes("\u0000"); }
@@ -79,13 +79,20 @@ function jsonbText(value: unknown): string {
   throw new Error("Unsupported payload value");
 }
 
+const BINDING_KEYS = ["institutionId", "publicationId", "publicationVersion", "programId", "institutionName", "programTitle", "selectedAt"] as const;
+const BINDING_INTAKE_KEYS = ["intakeId", "intakeLabel", "deadlineStateAtSelection"] as const;
+/** Терпимое чтение (правило 3): нужные ключи обязательны, лишние пропускаются; ключи набора — все три или ни одного. */
 function parseBinding(value: unknown): Binding | null {
   const r = row(value);
-  if (!r || !exact(r, ["institutionId", "publicationId", "publicationVersion", "programId", "intakeId", "institutionName", "programTitle", "intakeLabel", "selectedAt", "deadlineStateAtSelection"])
-    || !uuid(r.institutionId) || !uuid(r.publicationId) || !uuid(r.intakeId) || typeof r.publicationVersion !== "number" || !Number.isSafeInteger(r.publicationVersion) || r.publicationVersion < 1 || r.publicationVersion > 9007199254740990
+  if (!r || !BINDING_KEYS.every(key => Object.hasOwn(r, key))
+    || !uuid(r.institutionId) || !uuid(r.publicationId) || typeof r.publicationVersion !== "number" || !Number.isSafeInteger(r.publicationVersion) || r.publicationVersion < 1 || r.publicationVersion > 9007199254740990
     || typeof r.programId !== "string" || r.programId.length > 64 || /^[a-z0-9][a-z0-9-]*$/u.exec(r.programId)?.[0] !== r.programId
-    || !scalarText(r.institutionName) || !scalarText(r.programTitle) || !scalarText(r.intakeLabel) || !timestamp(r.selectedAt) || !member(r.deadlineStateAtSelection, ["confirmed", "needs_confirmation"])) return null;
-  return r as unknown as Binding;
+    || !scalarText(r.institutionName) || !scalarText(r.programTitle) || !timestamp(r.selectedAt)) return null;
+  const base = Object.fromEntries(BINDING_KEYS.map(key => [key, r[key]]));
+  const present = BINDING_INTAKE_KEYS.filter(key => Object.hasOwn(r, key)).length;
+  if (present === 0) return base as unknown as Binding;
+  if (present !== BINDING_INTAKE_KEYS.length || !uuid(r.intakeId) || !scalarText(r.intakeLabel) || !member(r.deadlineStateAtSelection, ["confirmed", "needs_confirmation"])) return null;
+  return { ...base, intakeId: r.intakeId, intakeLabel: r.intakeLabel, deadlineStateAtSelection: r.deadlineStateAtSelection } as unknown as Binding;
 }
 function parseLegacy(value: unknown): LegacyApplication | null {
   const r = row(value);
@@ -188,7 +195,7 @@ export function parseApplicationRequirementsEditorContext(value: unknown, studen
   }
   for (const item of requirements.items) {
     // Masked mappings remain masked; never reconstruct their file/review through candidates.
-    if (item.unavailableReasons.some(reason => ["slot_missing", "slot_removed", "application_link_missing", "slot_metadata_changed"].includes(reason))) continue;
+    if (item.unavailableReasons.some(reason => (APPLICATION_REQUIREMENT_ASSOCIATION_REASONS as readonly string[]).includes(reason))) continue;
     const c = candidateById.get(item.documentSlotId);
     if (!c || !c.links.some(l => l.targetKind === "university_application" && l.targetId === applicationId)
       || item.slotStatus !== c.slotStatus || item.currentVersionId !== c.currentVersionId || item.currentVersionNo !== c.currentVersionNo || item.reviewDecision !== c.reviewDecision

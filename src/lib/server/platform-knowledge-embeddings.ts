@@ -1,5 +1,6 @@
 import "server-only";
 
+import { geminiModelMethodUrl, geminiPostJson } from "../integrations/gemini.ts";
 import {
   platformKnowledgeImportError,
   type PlatformKnowledgeImportError,
@@ -101,14 +102,10 @@ export function createPlatformKnowledgeGeminiEmbedder(input: Readonly<{
         try {
           let response: Response;
           try {
-            response = await fetchImpl(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(options.model)}:batchEmbedContents`,
-            {
-              method: "POST",
-              headers: { "content-type": "application/json", "x-goog-api-key": input.apiKey },
-              signal: controller.signal,
-              body,
-            },
+            response = await geminiPostJson(
+              fetchImpl,
+              geminiModelMethodUrl(options.model, "batchEmbedContents", { encodeModel: true }),
+              { apiKey: input.apiKey, body, signal: controller.signal },
             );
           } catch {
             throw platformKnowledgeImportError("transport_failed", "Gemini embeddings transport failed");

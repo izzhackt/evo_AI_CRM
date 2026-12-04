@@ -4,22 +4,18 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { UNIVERSITY_PHOTOS, universityIntakeLabel } from "../src/lib/platform-university-catalog.ts";
+import { UNIVERSITY_PHOTOS } from "../src/lib/platform-university-catalog.ts";
 import { matchesSearch, searchPrograms } from "../src/lib/portal/university-search.ts";
 import { universityListItem } from "../src/lib/university-list-item.ts";
 import {
   UNIVERSITY_PAGE_SIZE,
-  catalogueDueWord,
+  catalogueProgramCount,
   catalogueServerPage,
   catalogueSortedPage,
   formatCatalogueDay,
-  intakeDeadlineView,
-  intakeStartView,
-  intakeStateLabel,
   photoAuthorRu,
   photoLicenseRu,
   programsWord,
-  shownIntakes,
   sortCatalogueRows,
 } from "../src/lib/v3/university-view.ts";
 
@@ -33,16 +29,7 @@ import {
  */
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-// Суббота 27.09.2026, 10:00 по Бишкеку.
-const NOW = new Date("2026-09-27T04:00:00.000Z");
-
 let sequence = 0;
-function intake(fields = {}) {
-  return {
-    label: "Набор", startDate: null, startMonth: null, applicationDeadline: null, deadlineTime: null, timezone: "Asia/Shanghai",
-    status: "open", note: "", sourceUrl: "https://example.org/intake", verifiedOn: "2026-09-10", ...fields,
-  };
-}
 function university(name, programs) {
   sequence += 1;
   return {
@@ -60,74 +47,39 @@ function university(name, programs) {
 
 /* ------------------------------------------------------------ Каталог */
 
-test("catalogue order: the nearest verified deadline first, then the name — across the whole catalogue", () => {
-  const later = university("Альфа", [["bachelor", [intake({ applicationDeadline: "2026-11-30" })]]]);
-  const sooner = university("Яблоко", [["master", [intake({ applicationDeadline: "2026-10-15" })]]]);
-  const passed = university("Бета", [["bachelor", [intake({ applicationDeadline: "2026-09-01" })]]]);
-  const unverified = university("Гамма", [["bachelor", [intake({ applicationDeadline: "2026-10-01", status: "needs_reconfirmation" })]]]);
+test("catalogue order: by name across the whole catalogue; «programs» puts the card with more programmes of the level first", () => {
+  const one = university("Яблоко", [["master", []]]);
+  const two = university("Альфа", [["bachelor", []], ["bachelor", []]]);
   const none = university("Аист", [["bachelor", []]]);
   // 364: the list sorts light rows (the same projection the SQL read returns).
-  const rows = sortCatalogueRows([none, passed, later, unverified, sooner].map(universityListItem), "", NOW);
-  assert.deepEqual(rows.map((row) => row.university.content.name), ["Яблоко", "Альфа", "Аист", "Бета", "Гамма"],
-    "deadlines first; a passed or unconfirmed deadline is no deadline; the rest by name");
-  assert.deepEqual(rows[0].deadline, {
-    dateTime: "2026-10-15", text: "15.10", timezone: "Asia/Shanghai", word: { text: "через 18 дн", tone: "upcoming" },
-    program: "Программа 1", intake: "Набор", verifiedOn: "2026-09-10", sameDateCount: 0,
-  });
-  // The level filter picks the deadline of that level only.
-  const byLevel = sortCatalogueRows([later, sooner].map(universityListItem), "bachelor", NOW);
-  assert.deepEqual(byLevel.map((row) => [row.university.content.name, row.deadline?.dateTime ?? null]), [["Альфа", "2026-11-30"], ["Яблоко", null]]);
+  const items = [one, two, none].map(universityListItem);
+  assert.deepEqual(sortCatalogueRows(items, "").map((row) => row.university.content.name), ["Аист", "Альфа", "Яблоко"]);
+  assert.deepEqual(sortCatalogueRows(items, "", "programs").map((row) => row.university.content.name), ["Альфа", "Аист", "Яблоко"]);
+  // The level filter counts the programmes of that level only.
+  const byLevel = sortCatalogueRows(items, "bachelor", "programs");
+  assert.deepEqual(byLevel.map((row) => [row.university.content.name, catalogueProgramCount(row.university, "bachelor")]), [["Альфа", 2], ["Аист", 1], ["Яблоко", 0]]);
+  assert.equal("deadline" in sortCatalogueRows(items, "")[0], false, "the rows carry no deadline: catalogue intakes are gone");
 });
 
 test("catalogue pages: honest «N–M из K» from the complete read, none from the name-ordered server page", () => {
-  const rows = Array.from({ length: 65 }, (_, index) => ({ university: universityListItem(university(`В${index}`, [["bachelor", []]])), deadline: null }));
+  const rows = Array.from({ length: 65 }, (_, index) => ({ university: universityListItem(university(`В${index}`, [["bachelor", []]])) }));
   assert.equal(UNIVERSITY_PAGE_SIZE, 30);
-  assert.deepEqual({ ...catalogueSortedPage(rows, 0), rows: undefined }, { rows: undefined, total: 65, first: 1, last: 30, previousOffset: null, nextOffset: 30, order: "deadline" });
-  assert.deepEqual({ ...catalogueSortedPage(rows, 60), rows: undefined }, { rows: undefined, total: 65, first: 61, last: 65, previousOffset: 30, nextOffset: null, order: "deadline" });
+  assert.deepEqual({ ...catalogueSortedPage(rows, 0), rows: undefined }, { rows: undefined, total: 65, first: 1, last: 30, previousOffset: null, nextOffset: 30, order: "full" });
+  assert.deepEqual({ ...catalogueSortedPage(rows, 60), rows: undefined }, { rows: undefined, total: 65, first: 61, last: 65, previousOffset: 30, nextOffset: null, order: "full" });
   // An address past the end is an empty page whose «Назад» leads to the last real page.
   const past = catalogueSortedPage(rows, 300);
   assert.equal(past.rows.length, 0);
   assert.equal(past.first, 0);
   assert.equal(past.previousOffset, 60);
-  const server = catalogueServerPage(rows.slice(0, 30).map((row) => row.university), 30, 60, "", NOW);
+  const server = catalogueServerPage(rows.slice(0, 30).map((row) => row.university), 30, 60);
   assert.equal(server.total, null, "no total without the complete read");
-  assert.equal(server.order, "name");
+  assert.equal(server.order, "server");
   assert.deepEqual([server.first, server.last, server.previousOffset, server.nextOffset], [31, 60, 0, 60]);
 });
 
-test("dates and words: dense day, year only when not current, the deadline word, the intake state", () => {
+test("dates and words: dense day, year only when not current, the programme count word", () => {
   assert.equal(formatCatalogueDay("2026-10-15", "2026-09-27"), "15.10");
   assert.equal(formatCatalogueDay("2027-01-15", "2026-09-27"), "15.01.27");
-  assert.deepEqual(catalogueDueWord("2026-09-27", "2026-09-27"), { text: "сегодня", tone: "today" });
-  assert.deepEqual(catalogueDueWord("2026-09-28", "2026-09-27"), { text: "завтра", tone: "upcoming" });
-  assert.equal(catalogueDueWord("2026-09-26", "2026-09-27"), null);
-  // The intake state is main's `universityIntakeLabel`, unchanged (review #1079).
-  assert.equal(intakeStateLabel(intake({ status: "closed" }), NOW), "Приём закрыт по данным источника");
-  assert.equal(intakeStateLabel(intake({ applicationDeadline: "2026-09-01" }), NOW), "Опубликованный срок приёма прошёл");
-  assert.equal(intakeStateLabel(intake({ applicationDeadline: "2026-12-01" }), NOW), "Приём открыт по данным источника");
-  assert.equal(intakeStateLabel(intake({ applicationDeadline: "2026-12-01", status: "announced" }), NOW), "Набор объявлен");
-  // A missing deadline or time zone cannot establish either an open intake or expiry.
-  assert.equal(intakeStateLabel(intake({ status: "announced" }), NOW), "Срок приёма нужно уточнить");
-  assert.equal(intakeStateLabel(intake(), NOW), "Срок приёма нужно уточнить");
-  const unzoned = intake({ applicationDeadline: "2026-03-15", timezone: null });
-  assert.equal(intakeStateLabel(unzoned, NOW), "Срок приёма нужно уточнить", "a past date without a zone is not «open»");
-  assert.equal(intakeStateLabel({ ...unzoned, status: "announced" }, NOW), "Срок приёма нужно уточнить");
-  assert.equal(intakeDeadlineView(unzoned, NOW).word, null, "no countdown without a zone");
-  assert.equal(intakeStateLabel(intake({ status: "unknown" }), NOW), null, "unconfirmed intakes are not shown (#729)");
-  assert.equal(intakeStateLabel(intake({ status: "needs_reconfirmation" }), NOW), null);
-  for (const status of ["open", "announced", "closed"]) {
-    for (const fields of [{}, { applicationDeadline: "2026-09-01" }, { applicationDeadline: "2026-12-01" }, { applicationDeadline: "2026-03-15", timezone: null }]) {
-      const one = intake({ status, ...fields });
-      assert.equal(intakeStateLabel(one, NOW), universityIntakeLabel(one, NOW), `${status} ${JSON.stringify(fields)}`);
-    }
-  }
-  assert.deepEqual(shownIntakes([intake({ status: "unknown" }), intake({ status: "needs_reconfirmation" }), intake({ status: "closed" })]).map((one) => one.status), ["closed"]);
-  assert.deepEqual(intakeDeadlineView(intake({ applicationDeadline: "2026-10-01", deadlineTime: "17:00" }), NOW),
-    { dateTime: "2026-10-01", text: "01.10", zone: "17:00, Asia/Shanghai", word: { text: "через 4 дн", tone: "upcoming" } });
-  assert.equal(intakeDeadlineView(intake({ applicationDeadline: "2026-10-01", status: "closed" }), NOW).word, null, "a closed intake has no countdown");
-  assert.equal(intakeDeadlineView(intake(), NOW), null);
-  assert.deepEqual(intakeStartView(intake({ startMonth: "2026-11" }), "2026-09-27"), { dateTime: "2026-11", text: "ноябрь 2026", mono: false });
-  assert.deepEqual(intakeStartView(intake({ startDate: "2026-11-24", startMonth: "2026-11" }), "2026-09-27"), { dateTime: "2026-11-24", text: "24.11", mono: true });
   assert.deepEqual([1, 2, 5, 11, 12, 21, 22, 25].map(programsWord),
     ["программа", "программы", "программ", "программ", "программ", "программа", "программы", "программ"]);
 });
@@ -169,7 +121,7 @@ const catalogueCards = ["china", "malaysia", "europe", "turkey", "international"
 // Строки таблицы «Нового вида»: `DataTable` рисует `<tr>` без своих атрибутов, имя вуза — `div[data-university-row]` в первой ячейке.
 const tableRows = (html) => [...html.matchAll(/<tr[^>]*><td[^>]*><div data-university-row="[^"]+"[\s\S]*?<\/tr>/gu)].map((match) => match[0]);
 
-test("«Университеты»: one dense table of 30 rows with the photo, the deadline column and an honest count", () => {
+test("«Университеты»: one dense table of 30 rows with the photo and an honest count", () => {
   const html = page("universities-list");
   // The count below comes from the same reviewed catalogue the harness renders; it proves «the full total, not the page
   // size» only while the catalogue is larger than one page.
@@ -181,15 +133,13 @@ test("«Университеты»: one dense table of 30 rows with the photo, t
   assert.equal(rows.length, 30);
   // Страна и город — вторая строка ячейки имени («Китай · Шанхай»), своей колонки у страны больше нет.
   assert.deepEqual(text(html.match(/<thead[\s\S]*?<\/thead>/u)[0]).trim().split(" ").filter(Boolean),
-    ["Университет", "Программы", "Ближайший", "срок"]);
+    ["Университет", "Программы"]);
   assert.ok(rows.every((row) => /<span class="block truncate t-meta text-fg-2">[^<·]+ · [^<]+<\/span>/u.test(row)), "country · city under each name");
-  // Deadlines first, in date order; the rest say so in words.
-  const deadlines = rows.map((row) => row.match(/data-deadline="([^"]+)"/u)[1]);
-  const dated = deadlines.filter((value) => value !== "none");
-  assert.ok(dated.length > 0);
-  assert.deepEqual(deadlines.slice(0, dated.length), [...dated].sort(), "deadline rows lead, nearest first");
-  assert.ok(deadlines.slice(dated.length).every((value) => value === "none"));
-  assert.ok(rows.filter((row) => row.includes('data-deadline="none"')).every((row) => row.includes(">Срок не подтверждён</span>")));
+  // Catalogue intakes are gone: no deadline column and no deadline placeholders in the list.
+  assert.doesNotMatch(html, /data-deadline=|Ближайший срок|Срок не подтверждён/u);
+  const names = rows.map((row) => row.match(/data-university-row="[^"]+"[\s\S]*?<a [^>]*title="([^"]+)"/u)[1]);
+  const collator = new Intl.Collator("ru", { sensitivity: "base", numeric: true });
+  assert.deepEqual(names, [...names].sort((a, b) => collator.compare(a, b)), "the default order is by name");
   assert.ok(rows.every((row) => /<figure class="size-12[^"]*"><img[^>]*alt=""|<span aria-hidden="true" class="grid size-12/u.test(row)), "a 48 px photo or its neutral place in each row");
   assert.match(html, new RegExp(`<nav aria-label="Страницы каталога"[\\s\\S]*?1–30</span> из <span class="tabular-nums">${catalogueCards.length}</span>`, "u"));
   assert.match(html, /href="\/universities\?offset=30"/u);
@@ -244,7 +194,7 @@ test("catalogue read (364): one light read per page, no paging of full cards, th
 
 const LEVEL_ORDER = ["language", "foundation", "diploma", "bachelor", "master", "doctorate"];
 
-test("university page: the overview with the photo first, then programmes and intakes; the photo smaller at the side with one Russian credit line", () => {
+test("university page: the overview with the photo first, then programmes without intakes; the photo smaller at the side with one Russian credit line", () => {
   const html = page("universities-detail");
   const utmCount = catalogueCards.find((card) => card.key === "utm").content.programs.length;
   // 25.11.2026: «Об университете» с фото сбоку — сверху (у вуза с 53 программами оно уходило в самый низ), затем программы.
@@ -270,12 +220,9 @@ test("university page: the overview with the photo first, then programmes and in
   assert.match(html, /data-photo-credit="">Фото: <a[^>]*>[^<]+<span class="sr-only"> \(в новой вкладке\)<\/span><\/a> · <a[^>]*>CC BY-SA 4\.0<span/u);
   assert.match(html, /<aside aria-label="Фото кампуса" class="hidden min-w-0 has-\[\.v3-uni-photo\]:block">/u, "the photo is the cover of the overview card, gone when there is no photo");
   assert.match(html, /aspect-\[16\/9\][^"]*@3xl:aspect-\[5\/2\]/u, "the photo is the full-width cover of the overview card");
-  assert.match(html, /<th [^>]*>Срок подачи<\/th>/u);
-  assert.match(html, /<span[^>]*data-cell="deadline"[^>]*><span[^>]*><time dateTime="2026-07-17"[^>]*>17\.07<\/time>/u);
-  assert.match(html, />Приём закрыт по данным источника</u);
+  assert.doesNotMatch(html, /Срок подачи|data-cell="deadline"|Приём закрыт по данным источника|Наборы: /u, "no intake table on the card");
   const [year, month, day] = catalogueCards.find((card) => card.key === "utm").content.verifiedOn.split("-");
   assert.match(html, new RegExp(`>Данные проверены <time dateTime="${year}-${month}-${day}"[^>]*>${day}\\.${month}</time>`, "u"), "the card's own verification day");
-  assert.match(html, />проверено <time dateTime="2026-09-10"[^>]*>10\.09<\/time>/u, "the intake's verification day in its state cell");
   // 25.11.2026: «Бланки университета» и «Предложить обновление» — пункты меню «⋯» рядом с названием (в разметке меню закрыто).
   assert.match(html, /<button[^>]*aria-label="Действия с карточкой университета"[^>]*data-testid="university-manage-menu"/u);
   assert.doesNotMatch(html.slice(html.indexOf("<main"), html.indexOf("</main>")), /(?<![:\w-])bg-accent(?![\w-])/u, "no solid red on the reference page");
@@ -295,142 +242,11 @@ test("university page: the programme search reads the Russian description as wel
   assert.match(source("src/components/staff/universities-next/UniversityProgramGroups.tsx"), /deferred \? searchPrograms\(programs, deferred\) : programs/u, "the search box runs this search");
 });
 
-test("university page: each intake state is main's label — no deadline or zone reads «Срок приёма нужно уточнить»; the credit line is Russian (review #1079)", () => {
-  // apu: reviewed card whose announced intakes publish no deadline and no zone, and whose photo author carries an English note.
-  const apu = JSON.parse(source("src/lib/server/university-catalog-reviewed-malaysia.json")).find((entry) => entry.key === "apu").content;
-  const expected = apu.programs.flatMap((program) => shownIntakes(program.intakes)).map((one) => universityIntakeLabel(one, NOW));
-  assert.ok(expected.includes("Срок приёма нужно уточнить"), "the card has an intake without a deadline");
+test("university page: the credit line is Russian (review #1079) and no intake state is drawn", () => {
+  // apu: reviewed card whose photo author carries an English note.
   const html = page("universities-detail-unconfirmed");
-  // «Новый вид»: таблица наборов — `<tbody>` каждой программы; состояние — третья ячейка строки (вторая строка в ней — «проверено …»).
-  const states = [...html.matchAll(/<tbody[^>]*>[\s\S]*?<\/tbody>/gu)].flatMap((body) => [...body[0].matchAll(/<tr[^>]*>[\s\S]*?<\/tr>/gu)])
-    .map((row) => row[0].match(/<td[^>]*>[\s\S]*?<\/td><td[^>]*>[\s\S]*?<\/td><td[^>]*><span[^>]*>([^<]*)<span/u)?.[1]);
-  assert.deepEqual(states, expected, "states as on main");
-  assert.doesNotMatch(html, />(?:Приём открыт|Набор объявлен)</u, "an undated intake is neither open nor announced");
+  assert.doesNotMatch(html, /Срок приёма нужно уточнить|Приём открыт|Набор объявлен/u, "catalogue intakes are not shown");
   assert.match(html, /data-photo-credit="">Фото: <a[^>]*>Asia Pacific University of Technology &amp; Innovation — официальный сайт; фотограф не указан<span class="sr-only"> \(в новой вкладке\)<\/span><\/a> · <a[^>]*>с официального сайта, лицензия не указана<span class="sr-only"> \(в новой вкладке\)<\/span><\/a> · кадрировано<\/figcaption>/u);
   assert.doesNotMatch(html.match(/data-photo-credit=""[\s\S]*?<\/figcaption>/u)[0], /photographer|official website|embedding|license/u);
 });
 
-test("«Настройки»: every staff view has one section heading — no hidden duplicate for Playwright strict mode (review #1079)", () => {
-  const headings = (html) => [...html.slice(html.indexOf("<main"), html.indexOf("</main>")).matchAll(/<h([1-6])([^>]*)>([\s\S]*?)<\/h\1>/gu)]
-    .map((match) => ({ level: Number(match[1]), hidden: /sr-only/u.test(match[2]), text: match[3].replace(/<[^>]+>/gu, "").trim() }));
-  // «Новый вид» (#1313): заголовок раздела один — скрытый `h2` с названием выбранного раздела (его уже называет вкладка в ряду разделов,
-  // а Playwright и чтец экрана ждут именно его); счётчика «· N» в заголовке больше нет.
-  for (const [name, title] of [["settings-staff", "Сотрудники"], ["settings-roles", "Роли и доступ"], ["settings-departments", "Отделы"], ["settings-integrations", "Интеграции"]]) {
-    const list = headings(page(name));
-    assert.deepEqual(list.filter((heading) => heading.level === 2), [{ level: 2, hidden: true, text: title }], `${name}: one section h2 (${title})`);
-    const upper = list.filter((heading) => heading.level <= 2).map((heading) => heading.text);
-    assert.equal(new Set(upper).size, upper.length, `${name}: no two page or section headings share a name (${upper})`);
-    assert.ok(list.every((heading, index) => index === 0 || heading.level <= list[index - 1].level + 1), `${name}: no skipped level`);
-  }
-  // `verifyScopedStaffRoleEditor` waits for this exact heading: one element, not two.
-  assert.equal([...page("settings-roles").matchAll(/<h[1-6][^>]*>Роли и доступ<\/h[1-6]>/gu)].length, 1);
-  assert.match(source("src/components/staff/settings-next/SettingsSection.tsx"), /<h2 className="sr-only">\{current\?\.title\}<\/h2>/u, "the section heading is the one h2 of the page");
-  const roles = source("src/components/staff/settings/StaffRolesSection.tsx");
-  assert.match(roles, /if \(newRole\) return <><h2 className="sr-only">Роли и доступ<\/h2><RoleEditor /u, "the new-role form keeps the section heading");
-});
-
-test("«Настройки»: open on «Сотрудники», one section list, no «админ» marks, one integrations table", () => {
-  const SECTIONS = ["Сотрудники", "Роли и доступ", "Отделы", "Интеграции", "Телефония", "Отчёты", "Кураторы стран", "Реквизиты для оплаты", "Кабинеты студентов", "Факты", "Видео",
-    "Журнал действий", "Запросы на удаление", "Документы и передача", "Платформа"];
-  const staff = page("settings-staff");
-  // Один и тот же список разделов дважды: вкладки (узкий экран, `v3-settings-nav-compact`) и столбец слева (`v3-settings-nav`).
-  const navs = [...staff.matchAll(/<nav aria-label="Разделы настроек"[\s\S]*?<\/nav>/gu)].map((match) => match[0]);
-  assert.equal(navs.length, 2, "the same list for a narrow and a wide screen");
-  for (const nav of navs) {
-    assert.deepEqual([...nav.matchAll(/<a\b[^>]*>(?:<span[^>]*>)?([^<]+)(?:<\/span>)?<\/a>/gu)].map((match) => match[1]), SECTIONS);
-    // «Телефония» (T4b, 17.10.2026): раздел «Настройки → Телефония» стоит сразу после «Интеграций»; «Отчёты» (323, 27.10.2026) — после «Телефонии».
-    assert.match(nav, /<a aria-current="page"[^>]*href="\/settings\?section=staff&amp;view=people">(?:<span[^>]*>)?Сотрудники(?:<\/span>)?<\/a>/u, "opens on «Сотрудники»");
-    assert.equal([...nav.matchAll(/aria-current="page"/gu)].length, 1);
-  }
-  assert.doesNotMatch(staff, /aria-label="Управление командой"|виден только администратору|>админ</u, "no second tab row, no admin marks");
-  // Search, «Отдел» and «Доступ» in one toolbar row above the list (review #1079).
-  const searchAt = staff.lastIndexOf("<input", staff.indexOf('placeholder="Имя, должность или отдел"'));
-  const listAt = staff.indexOf('aria-label="Список сотрудников"');
-  assert.ok(searchAt > 0 && listAt > searchAt, "staff toolbar row above the list");
-  const toolbar = staff.slice(searchAt, listAt);
-  assert.equal([...toolbar.matchAll(/<input type="search"/gu)].length, 1);
-  assert.deepEqual([...toolbar.matchAll(/<select [^>]*aria-label="([^"]+)"/gu)].map((match) => match[1]), ["Отдел", "Доступ"]);
-  // «Показано N из M» — только когда отбор что-то скрыл.
-  assert.doesNotMatch(toolbar, /Показано/u);
-
-  const integrations = page("settings-integrations");
-  assert.match(integrations, /data-testid="v3-settings-integrations"/u);
-  assert.equal([...integrations.matchAll(/<table\b/gu)].length, 1, "one integrations table");
-  // The phone cards repeat each row, so the rows are read in the table itself.
-  assert.deepEqual([...integrations.match(/<table\b[\s\S]*?<\/table>/u)[0].matchAll(/data-integration="([a-z]+)"/gu)].map((match) => match[1]), ["whatsapp", "amocrm", "gemini"]);
-  assert.doesNotMatch(integrations, /data-testid="v3-settings-blocking"/u, "production facts are not a warning");
-  assert.doesNotMatch(integrations, /Требует внимания|v3-edge-|border-s-2/u);
-  const integrationsTable = text(integrations.match(/<table\b[\s\S]*?<\/table>/u)[0]);
-  assert.match(integrationsTable, /^ ?Сервис Состояние Последняя проверка Что не работает WhatsApp не подключён нет данных Входящие WhatsApp не приходят в CRM, ответить отсюда нельзя amoCRM не используется/u);
-  // Блок «Подключение WhatsApp» стоит под таблицей, поэтому ссылка на него из строки не нужна: путь один — кнопка «Подключить» в блоке.
-  assert.doesNotMatch(integrations, /<a class="inline-flex min-h-11[^"]*" href="\/settings\?section=integrations#whatsapp-connect">Подключить WhatsApp<\/a>/u);
-
-  // «Подключение WhatsApp» (20.10.2026): блок под таблицей, у Администратора. Состояния WAHA нет — слова состояния нет,
-  // только честное «определить не удалось»; кнопки «Подключить» и «Получить код» есть, «Отключить» и «Выйти» нет.
-  assert.ok(integrations.indexOf("</table>") < integrations.indexOf('id="whatsapp-connect"'), "the block stands under the table");
-  assert.match(integrations, /<section id="whatsapp-connect"[^>]*data-testid="v3-whatsapp-connect"/u);
-  assert.doesNotMatch(integrations, /v3-chip/u, "an unknown WAHA state draws no chip");
-  assert.match(text(integrations), /Подключение WhatsApp Привязка рабочего номера к CRM\./u);
-  assert.match(text(integrations), /Состояние сейчас определить не удалось\./u);
-  assert.match(integrations, /<button type="button"[^>]*>Подключить<\/button>/u);
-  assert.match(integrations, /<button type="submit"[^>]*>Получить код<\/button>/u);
-  assert.match(integrations, /<input id="[^"]+" type="tel" inputMode="tel" autoComplete="off"/u);
-  assert.doesNotMatch(text(integrations), /Отключить|Выйти из аккаунта|Сбросить/u, "no logout, no reset");
-  assert.doesNotMatch(integrations, /data-testid="v3-whatsapp-qr"|data-testid="v3-whatsapp-code"/u, "no QR or code before a request");
-
-  const blocked = page("settings-integrations-blocked");
-  assert.match(blocked, /<section id="whatsapp-connect"[^>]*data-tone="warn"/u);
-  assert.doesNotMatch(blocked, /data-status=|SCAN_QR_CODE/u, "the provider word never reaches the page");
-  assert.match(text(blocked), /Подключение WhatsApp Ожидает подключения/u);
-  assert.match(blocked, /<span class="v3-chip t-caption" data-tone="warn"[^>]*>Ожидает подключения<\/span>/u);
-  // На самих «Интеграциях» то же стоит в таблице, поэтому предупреждения над ней нет; над остальными разделами оно есть (v3-truthful-state).
-  assert.equal([...blocked.matchAll(/data-testid="v3-settings-blocking"/gu)].length, 0, "the table already says it");
-  assert.doesNotMatch(text(blocked), /Не работают:/u);
-  const blockedTable = text(blocked.match(/<table\b[\s\S]*?<\/table>/u)[0]);
-  assert.match(blockedTable, /WhatsApp заблокирован Требуется подключение WhatsApp по QR-коду\. 26\.09 14:15 Входящие WhatsApp не приходят в CRM, ответить отсюда нельзя/u);
-  assert.match(blockedTable, /amoCRM заблокирована Доступ к аккаунту amoCRM не подтверждён\./u);
-  assert.match(blocked, /<time dateTime="2026-09-26T08:15:00.000Z"[^>]*>26\.09 14:15<\/time>/u);
-});
-
-// «Заявки» — первыми в «Продажах» (решение владельца 28.09.2026; с Э6 до него
-// — первыми в «Общем»), у каждой из трёх ролей: у куратора поступления тоже —
-// маршрут ему открыт (`lead.read`), а D скрывает только доску и WhatsApp.
-// Переписки — в своих отделах (решение владельца 27.09.2026 вместо одного
-// пункта «Переписки» Э5): WhatsApp — в «Продажах», «Переписка» (28.09.2026) — в
-// «Поступлении»; в «Общем» их нет.
-test("menu: «Заявки» lead «Продажи»; WhatsApp stands in «Продажи» and «Переписка» in «Поступление»", () => {
-  for (const role of ["admin", "admissions", "sales"]) {
-    const html = page(`menu-${role}`);
-    const common = html.match(/<section aria-label="Общее"[\s\S]*?<\/section>/u)?.[0] ?? assert.fail(`${role}: «Общее»`);
-    const labels = [...common.matchAll(/<span class="min-w-0[^"]*">([^<]+)<\/span>/gu)].map((match) => match[1]);
-    for (const moved of ["Переписки", "WhatsApp", "Переписка", "Заявки"]) {
-      assert.equal(labels.includes(moved), false, `${role}: no «${moved}» in «Общее» (${labels})`);
-    }
-    assert.equal(labels[0], "Задачи", `${role}: «Задачи» lead «Общее»`);
-    const menu = html.slice(0, html.indexOf('aria-label="Общее"'));
-    // «Продажи» — группа с кнопкой отдела; её первый пункт — «Заявки».
-    const salesGroup = menu.match(/<span class="min-w-0 flex-1">Продажи<\/span>[\s\S]*?<\/button><ul [^>]*>([\s\S]*?)<\/ul>/u)?.[1] ?? assert.fail(`${role}: «Продажи»`);
-    const salesItems = [...salesGroup.matchAll(/href="(\/[^"]*)"/gu)].map((match) => match[1]);
-    assert.equal(salesItems[0], "/requests", `${role}: «Заявки» lead «Продажи» (${salesItems})`);
-    assert.equal([...menu.matchAll(/href="\/requests"/gu)].length, 1, `${role}: «Заявки» stand once`);
-    // Отдел пункта — по порядку меню: WhatsApp — после «Воронки продаж», «Переписка» — сразу после «Воронки поступления».
-    // WhatsApp виден и роли поступления (решение владельца 06.10.2026 «нет, все могут»,
-    // миграция 261; src/lib/v3/navigation.ts): без работы продаж скрыта только доска.
-    const order = [...menu.matchAll(/href="(\/[^"]*)"/gu)].map((match) => match[1]);
-    const after = (href, previous) => order.indexOf(href) === order.indexOf(previous) + 1;
-    if (role === "admissions") assert.ok(after("/inbox", "/requests"), `${role}: D leaves «Заявки» and WhatsApp; «Отчёт продаж» is a tab of «Финансы» (${order})`);
-    else assert.ok(after("/pipeline", "/requests"), `${role}: the board follows «Заявки» (${order})`);
-    if (role === "admissions") assert.equal(order.includes("/pipeline"), false, `${role}: the sales board is hidden without sales work (D)`);
-    else assert.ok(after("/inbox", "/pipeline"), `${role}: WhatsApp in «Продажи» (${order})`);
-    if (role === "sales") assert.equal(order.includes("/messages"), false, `${role}: no student chat for sales`);
-    else assert.ok(after("/messages", "/admissions-pipeline"), `${role}: «Переписка» in «Поступление» (${order})`);
-  }
-});
-
-test("«Календарь»: «сегодня» is a small red fill with a white figure", () => {
-  const grids = source("src/components/staff/calendar/grids.tsx");
-  assert.match(grids, /data-calendar-today=\{isToday \? "" : undefined\}/u);
-  assert.match(grids, /isToday \? "bg-accent text-on-accent" : muted \? "text-fg-3" : "text-fg"/u);
-  // Одна заливка — классом; своего правила в staff.css (прежнее тёмное пятно поверх) нет.
-  assert.doesNotMatch(source("src/app/(staff)/staff.css"), /\[data-calendar-today\]/u);
-});

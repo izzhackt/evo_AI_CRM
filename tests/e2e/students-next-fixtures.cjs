@@ -72,7 +72,7 @@ function universities() {
   const today = "2026-09-27";
   const { universityListItem } = src("lib/university-list-item.ts");
   // 364: the list sorts the light rows of the SQL read; the same projection from the full cards.
-  const page = (items, filters, offset = 0) => view.catalogueSortedPage(view.sortCatalogueRows(items.map(universityListItem), filters.level, NOW), offset);
+  const page = (items, filters, offset = 0) => view.catalogueSortedPage(view.sortCatalogueRows(items.map(universityListItem), filters.level), offset);
   const countries = [...new Set(published.map((item) => item.content.country))].sort();
   const props = (items, filters, offset = 0, day = today) => {
     const filtered = list.universityListProps(page(items, filters, offset), { query: "", country: "", level: "", offset, ...filters }, countries, true, day);
@@ -81,7 +81,7 @@ function universities() {
   const byName = (key) => published.find((item) => all.find((entry) => entry.key === key)?.id === item.id) ?? published[0];
   const detailOf = (item, canManage = true) => ({
     id: item.id, name: item.content.name, place: detail.universityPlaceText(item.content, universityCountry(item.content.country)),
-    programs: detail.universityPrograms(item.content, NOW), overview: item.content.overview, websiteUrl: item.content.websiteUrl, sourceUrl: item.content.sourceUrl,
+    programs: detail.universityPrograms(item.content), overview: item.content.overview, websiteUrl: item.content.websiteUrl, sourceUrl: item.content.sourceUrl,
     verified: detail.universityVerified(item.content, NOW), canManage,
     manage: canManage ? { formsHref: `/universities/${item.id}/forms`, editHref: `/universities/manage?edit=${item.id}` } : null,
   });

@@ -452,10 +452,7 @@ test("a case message notification does not repeat the author as the case", () =>
   assert.match(source("src/components/staff/StaffNotifications.tsx"), /return caseMessageNotificationCopy\(item\.actorDisplayName, item\.studentDisplayName\);/u);
 });
 
-test("placeholders say what is missing: an unconfirmed deadline, an unknown country", () => {
-  const catalogue = source("src/components/staff/universities/UniversityCatalogue.tsx");
-  assert.match(catalogue, />Срок не подтверждён<\/p>/u);
-  assert.doesNotMatch(catalogue, /Сроки подачи — в карточке/u);
+test("placeholders say what is missing: an unknown country", () => {
   // Одна склейка строки студента: «Страна не указана» только для пустой страны, а записанная страна — словом.
   const rowMeta = source("src/components/staff/students/StudentsQueueTable.tsx");
   assert.match(rowMeta, /row\.targetCountry\?\.trim\(\) \? caseCountry\(row\.targetCountry\) : "Страна не указана"/u);

@@ -45,9 +45,11 @@ test("the file: five directions in product order, a direction for each country, 
 });
 
 test("every TypeScript list of directions is the file's list", () => {
-  for (const list of [ADMISSIONS_DIRECTIONS, STUDENT_APPLICATION_DIRECTIONS, AI_AGENT_DIRECTIONS, ADMISSIONS_PIPELINE_DIRECTIONS]) {
+  for (const list of [ADMISSIONS_DIRECTIONS, STUDENT_APPLICATION_DIRECTIONS, AI_AGENT_DIRECTIONS]) {
     assert.equal(list, STAFF_DIRECTIONS, "the same frozen list, not a copy");
   }
+  // Доски воронки — не направления (05.12.2026): у «Европы» своя доска у каждой страны, остальные — как направления.
+  assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], [...STAFF_DIRECTIONS.filter((code) => code !== "EUROPE"), "IT", "CZ", "PL"]);
   // Схемы инструментов агентов отдают тот же массив, что был списком в контракте (текст схем не меняется).
   const enums = JSON.stringify(AI_AGENT_TOOLS).match(/"enum":\["CN","MY","EUROPE","AE","TR"\]/gu) ?? [];
   assert.equal(enums.length, 5);

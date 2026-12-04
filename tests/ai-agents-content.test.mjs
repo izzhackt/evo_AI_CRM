@@ -186,9 +186,11 @@ test("Европа (решение владельца 04.12): основа — �
   // Обход дел идёт по направлению EUROPE, срочное — notify_staff с ним же.
   assert.match(eu, /`direction: EUROPE`/);
   assert.match(eu, /`notify_staff` с направлением EUROPE/);
-  // Девять этапов доски «Европа» названы так же, как в файле воронки.
-  const pipeline = JSON.parse(readFileSync(path.join(ROOT, "src", "content", "pipelines", "admissions", "europe.json"), "utf8"));
-  for (const step of pipeline.steps) assert.ok(eu.includes(`**${step.label}**`), `этап «${step.label}» в инструкции`);
+  // Этапы досок Италии, Чехии и Польши (05.12.2026) названы так же, как в файлах воронки.
+  for (const board of ["it", "cz", "pl"]) {
+    const pipeline = JSON.parse(readFileSync(path.join(ROOT, "src", "content", "pipelines", "admissions", `${board}.json`), "utf8"));
+    for (const step of pipeline.steps) assert.ok(eu.includes(`**${step.label}**`), `${board}: этап «${step.label}» в инструкции`);
+  }
   // Пароли и коды не просит, красные линии на месте.
   assert.match(eu, /Пароли и коды подтверждения[^\n]*не проси/);
 });

@@ -62,10 +62,37 @@ const CHINA = [
   ["predeparture", "Билеты & выезд", "visa"],
 ].map(([key, label, tab]) => ({ key, label, tab }));
 
-test("files: one per direction plus default, nothing else in the folder", () => {
+test("files: one per board plus default, nothing else in the folder", () => {
   const files = readdirSync(new URL("../src/content/pipelines/admissions/", import.meta.url)).sort();
   assert.deepEqual(files, [...ADMISSIONS_PIPELINE_FILE_KEYS.map((key) => `${key}.json`), "SCHEMA.md"].sort());
-  assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], ["CN", "MY", "EUROPE", "AE", "TR"]);
+  assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], ["CN", "MY", "AE", "TR", "IT", "CZ", "PL"]);
+});
+
+test("Europe: Italy, Czechia and Poland have their own boards (owner, 05.12.2026)", () => {
+  const words = (board) => pipelineStepsFor(board).map((step) => step.label);
+  assert.deepEqual(words("IT"), ["Сбор документов", "Подача", "Ожидание", "Приглашение", "Стипендия", "DDV", "Виза", "Билет"]);
+  const czechPoland = ["Подача", "Жильё", "Виза", "Мед. страховка", "Подготовка к вылету"];
+  assert.deepEqual(words("CZ"), czechPoland);
+  assert.deepEqual(words("PL"), czechPoland);
+  assert.equal(entryStage("IT"), "documents");
+  assert.equal(entryStage("CZ"), "ready_to_submit");
+  assert.deepEqual(pipelineTabSteps("IT", "admission").map((step) => step.label), ["Сбор документов", "Подача", "Ожидание"]);
+  assert.deepEqual(pipelineTabSteps("PL", "admission").map((step) => step.label), ["Подача"]);
+  // Страна дела выбирает доску; направление сотрудников «Европа» — не доска (фильтр «Направление» берёт общий файл).
+  for (const [country, board] of [["Италия", "IT"], ["Czechia", "CZ"], ["PL", "PL"], ["Польша", "PL"], ["CN", "CN"], ["ОАЭ", "AE"]]) {
+    assert.equal(admissionsPipelineDirectionOfCountry(country), board, country);
+  }
+  assert.equal(admissionsPipelineDirectionOfCountry("Германия"), null);
+  assert.deepEqual(pipelineStepsFor("EUROPE").map((step) => step.key), [...ADMISSIONS_PIPELINE_STAGES]);
+  // Дело Италии в шаге, которого нет на её доске, стоит в ближайшей колонке; Чехия и Польша — так же.
+  assert.equal(stageLabel("new", "IT"), "Сбор документов");
+  assert.equal(stageLabel("arrived", "IT"), "Билет");
+  assert.equal(stageLabel("documents", "CZ"), "Подача");
+  assert.equal(stageLabel("awaiting_decision", "CZ"), "Подача", "equal distance — the earlier column");
+  assert.equal(stageLabel("confirmed", "CZ"), "Жильё");
+  assert.equal(stageLabel("ddv", "PL"), "Виза");
+  assert.equal(isStageOnBoard("scholarship", "CZ"), false);
+  assert.equal(isStageOnBoard("insurance", "PL"), true);
 });
 
 test("China has six steps; other directions keep today's nine steps; «Все страны» has every known step", () => {
@@ -73,7 +100,7 @@ test("China has six steps; other directions keep today's nine steps; «Все с
   assert.equal(entryStage("CN"), "documents");
   assert.deepEqual(pipelineTabSteps("CN", "admission").map((step) => step.key), ["documents", "ready_to_submit", "awaiting_decision"]);
   assert.deepEqual(pipelineTabSteps("CN", "visa").map((step) => step.key), ["confirmed", "visa", "predeparture"]);
-  for (const direction of ["MY", "EUROPE", "AE", "TR"]) {
+  for (const direction of ["MY", "AE", "TR"]) {
     assert.deepEqual(pipelineStepsFor(direction).map((step) => ({ ...step })), NINE, String(direction));
     assert.equal(entryStage(direction), "new", String(direction));
   }
@@ -102,7 +129,7 @@ test("the strict parser refuses every bad file shape (a bad file breaks the buil
     return () => parseAdmissionsPipelineFile(copy, key);
   };
   assert.doesNotThrow(() => parseAdmissionsPipelineFile(good, "cn"));
-  assert.throws(() => parseAdmissionsPipelineFile(good, "it"), /unknown file key/u);
+  assert.throws(() => parseAdmissionsPipelineFile(good, "europe"), /unknown file key/u);
   assert.throws(() => parseAdmissionsPipelineFile(good, "my"), /\$\.direction: not MY/u);
   assert.throws(bad((file) => { file.extra = 1; }), /unknown key extra/u);
   assert.throws(bad((file) => { delete file.entryStage; }), /missing entryStage/u);
@@ -195,8 +222,8 @@ test("direction of a case: the «Страна» rule of the board (study_country
   assert.equal(admissionsPipelineDirectionOfCountry(" Китай "), "CN");
   assert.equal(admissionsPipelineDirectionOfCountry("China"), "CN");
   assert.equal(admissionsPipelineDirectionOfCountry("United Arab Emirates"), "AE");
-  assert.equal(admissionsPipelineDirectionOfCountry("IT"), "EUROPE");
-  assert.equal(admissionsPipelineDirectionOfCountry("Czech Republic"), "EUROPE");
+  assert.equal(admissionsPipelineDirectionOfCountry("IT"), "IT");
+  assert.equal(admissionsPipelineDirectionOfCountry("Czech Republic"), "CZ");
   assert.equal(admissionsPipelineDirectionOfCountry("Germany"), null);
   assert.equal(admissionsPipelineDirectionOfCountry(null), null);
   // Одно правило везде (доска, действие, «Студенты», шапка дела, переписка): только страна дела.

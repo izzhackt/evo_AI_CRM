@@ -14,15 +14,13 @@ import { dueWordOf, formatQueueDay, type DueWordView } from "../queue/due-bucket
 export type UniversityPathTone = "neutral" | "ok" | "danger";
 
 /**
- * Срок подачи строки: «30.11» по Бишкеку (год — только не текущий) и слово
- * срока, пока заявка не подана. Срок из каталога, который при выборе нужно
- * было подтвердить, словом срока не пугает — он назван «нужно подтвердить».
+ * Срок подачи строки — только записанный в заявке («Параметры заявки»): «30.11» по Бишкеку (год — только не текущий)
+ * и слово срока, пока заявка не подана. Сроков из каталога нет: наборы ушли из каталога (решение владельца 04.12.2026).
  */
 export type UniversityDeadline = Readonly<{
   dateTime: string;
   text: string;
   word: DueWordView | null;
-  unconfirmed: boolean;
 }>;
 
 export type UniversityRow = Readonly<{
@@ -32,8 +30,6 @@ export type UniversityRow = Readonly<{
   preparation: CatalogPreparation | null;
   university: string;
   program: string | null;
-  /** Набор — только у подготовки из каталога: `intake` строки заявки — набор дела, он одинаков у всех строк. */
-  intake: string | null;
   primary: boolean;
   status: PlatformApplicationStatus;
   /** Шаг пути «вариант → заявка подана → решение»; null — заявка с пути сошла (отозвана, закрыта). */
@@ -53,29 +49,18 @@ function pathTone(status: PlatformApplicationStatus): UniversityPathTone {
   return status === "rejected" ? "danger" : "neutral";
 }
 
-function selection(preparation: CatalogPreparation | null) {
-  const program = preparation?.content.programs.find((item) => item.id === preparation.programId) ?? null;
-  const intake = program?.intakes.find((item) => item.id === preparation?.intakeId) ?? null;
-  return { program, intake };
-}
-
 function rowDeadline(
   application: PlatformApplicationQueueRow | null,
-  preparation: CatalogPreparation | null,
   status: PlatformApplicationStatus,
   now: Date,
 ): UniversityDeadline | null {
-  // Срок, записанный в заявке («Параметры заявки»), главнее опубликованного в каталоге.
-  const own = application?.universityDeadlineOn ?? null;
-  const day = own ?? selection(preparation).intake?.applicationDeadline ?? null;
+  const day = application?.universityDeadlineOn ?? null;
   if (!day || !DAY.test(day)) return null;
-  const unconfirmed = own === null && preparation?.deadlineStateAtSelection === "needs_confirmation";
   const beforeSubmission = status === "preparation" || status === "ready";
   return Object.freeze({
     dateTime: day,
     text: formatQueueDay(day, dayInOrganizationTimezone(now)),
-    word: beforeSubmission && !unconfirmed ? dueWordOf({ dueOn: day, dueAt: null }, now) : null,
-    unconfirmed,
+    word: beforeSubmission ? dueWordOf({ dueOn: day, dueAt: null }, now) : null,
   });
 }
 
@@ -84,7 +69,7 @@ function universityRow(
   preparation: CatalogPreparation | null,
   now: Date,
 ): UniversityRow {
-  const { program, intake } = selection(preparation);
+  const program = preparation?.content.programs.find((item) => item.id === preparation.programId) ?? null;
   // Статус подготовки читается вместе с ней (218) и свежее строки заявки — как прежде.
   const status = preparation?.applicationStatus ?? application!.status;
   const facts = application
@@ -96,13 +81,12 @@ function universityRow(
     preparation,
     university: preparation?.content.name ?? application!.institutionName,
     program: program?.title ?? application?.programName ?? null,
-    intake: intake?.label ?? null,
     primary: application?.isPrimary ?? false,
     status,
     step: applicationPathStep(status),
     word: applicationPathWord(status),
     tone: pathTone(status),
-    deadline: rowDeadline(application, preparation, status, now),
+    deadline: rowDeadline(application, status, now),
     facts: Object.freeze(facts.filter((fact): fact is string => fact !== null)),
     addedBy: application?.createdByDisplayName ?? null,
   });

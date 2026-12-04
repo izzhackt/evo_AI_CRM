@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { btnCls, btnGhostCls, inputCls, fieldLabelCls } from "@/components/ui";
-import { UNIVERSITY_LEVEL_LABELS, universityIntakeLabel, type PublishedUniversity, type UniversityIntake, type UniversityPage, type UniversityProgram } from "@/lib/platform-university-catalog";
+import { UNIVERSITY_LEVEL_LABELS, type PublishedUniversity, type UniversityPage, type UniversityProgram } from "@/lib/platform-university-catalog";
 import type { CatalogPreparation, CatalogPreparationIntent } from "@/lib/portal/catalog-preparations";
 import { readStaffPreparationsAction, searchStaffPreparationCatalogAction, selectStaffPreparationAction, type StaffPreparationRead } from "@/lib/v3/staff-catalog-preparation-actions";
 import { STUDY_COUNTRY_CODES } from "@/lib/study-countries";
@@ -26,7 +26,8 @@ type PickerProps = {
 
 /**
  * «+ Вуз из каталога» (Э8.2): одна кнопка добавления на «Вузах и программах»
- * открывает прежний выбор программы и набора в окне верхнего слоя (та же
+ * открывает выбор программы (вуз + программа, без набора — решение владельца
+ * 04.12.2026) в окне верхнего слоя (та же
  * оболочка, что у «Добавить вручную»). Окно остаётся в разметке закрытым —
  * набранный поиск не теряется. Сплошной красной кнопка бывает, только когда
  * это главное действие страницы (`primary`): если у заголовка дела уже есть
@@ -137,7 +138,7 @@ function StaffCatalogPreparationPicker({ scope, canSelect, canInitialize, initia
       setPreparations(current);
       if (current.status !== "ready") { setMessage("Не удалось прочитать сохранённые подготовки. Новый выбор не отправлен."); return; }
       if (retained) {
-        const existing = current.value.find((item) => item.institutionId === retained.institutionId && item.programId === retained.programId && item.intakeId === retained.intakeId);
+        const existing = current.value.find((item) => item.institutionId === retained.institutionId && item.programId === retained.programId);
         if (existing) { setMessage("Подготовка найдена. Её можно открыть; сохранённый запрос доступен для точного повтора."); open(existing.applicationId); return; }
       }
       setMessage("Сохранённые подготовки обновлены."); router.refresh();
@@ -159,23 +160,23 @@ function StaffCatalogPreparationPicker({ scope, canSelect, canInitialize, initia
     }
     setMessage(notice); open(result.receipt.applicationId);
   }
-  async function choose(program: UniversityProgram, intake: UniversityIntake) {
+  async function choose(program: UniversityProgram) {
     if (busy.current || !university || storageBlocked || retained) return;
     busy.current = true; setPending(true); setMessage(null);
     try {
       // Fresh successful case read comes before any new intent. Existing bindings
-      // reopen even if the publication, deadline or case status has since changed.
+      // reopen even if the publication or case status has since changed.
       const current = await readStaffPreparationsAction(scope.studentCaseId);
       setPreparations(current);
       if (current.status !== "ready") { setMessage("Не удалось проверить сохранённые подготовки. Новый выбор не отправлен."); return; }
-      const existing = current.value.find((item) => item.institutionId === university.id && item.programId === program.id && item.intakeId === intake.id);
+      const existing = current.value.find((item) => item.institutionId === university.id && item.programId === program.id);
       if (existing) { open(existing.applicationId, true); return; }
-      if (!canSelect || !intake.id || intake.status === "closed" || !countries.has(university.content.country)) return;
+      if (!canSelect || !countries.has(university.content.country)) return;
       const latest = await searchStaffPreparationCatalogAction({ query: "", offset: 0, institutionId: university.id });
       const published = latest.status === "ready" ? latest.value.items.find((item) => item.id === university.id) : null;
       if (!published) { setMessage("Не удалось перечитать карточку университета. Новый выбор не отправлен."); return; }
       if (published.version !== university.version) { setUniversity(published); setMessage(preparationError.stale_publication); return; }
-      const intent: CatalogPreparationIntent = { studentCaseId: scope.studentCaseId, institutionId: university.id, publicationVersion: university.version, programId: program.id, intakeId: intake.id, requestId: crypto.randomUUID() };
+      const intent: CatalogPreparationIntent = { studentCaseId: scope.studentCaseId, institutionId: university.id, publicationVersion: university.version, programId: program.id, requestId: crypto.randomUUID() };
       saveStaffPending(scope, intent);
       await send(intent);
     } catch { setMessage("Результат не подтверждён. Если запрос сохранён, повторите его; новый запрос автоматически не отправляется."); }
@@ -209,16 +210,13 @@ function StaffCatalogPreparationPicker({ scope, canSelect, canInitialize, initia
         <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="t-item min-w-0 break-words text-fg">{university.content.name}</h4><button type="button" className={btnGhostCls} disabled={pending} onClick={() => setUniversity(null)}>Другой университет</button></div>
         <a href={`/universities/${university.id}`} className="inline-flex min-h-11 items-center text-sm text-fg-2 underline underline-offset-4 hover:text-fg">Карточка университета и источники</a>
         {!countries.has(university.content.country) ? <p className="text-sm text-fg-2">Для этой страны пока доступно ручное добавление заявки.</p> : null}
-        {university.content.programs.map((program) => <section key={program.id} className="border-t border-border pt-3">
-          <h5 className="t-item break-words text-fg">{program.title}</h5><p className="mt-1 text-sm text-fg-3">{UNIVERSITY_LEVEL_LABELS[program.level]}{program.language ? ` · ${program.language}` : ""}</p>
-          {!program.intakes.length ? <p className="py-2 text-sm text-fg-2">Сведения о наборах ещё не опубликованы.</p> : <ul className="mt-2 divide-y divide-border">{program.intakes.map((intake, index) => {
-            const existing = preparations.status === "ready" ? preparations.value.find((item) => item.institutionId === university.id && item.programId === program.id && item.intakeId === intake.id) : undefined;
-            return <li key={intake.id ?? `legacy-${index}`} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0"><p className="break-words text-sm font-medium text-fg">{intake.label}</p><p className="mt-1 text-sm text-fg-3">{universityIntakeLabel(intake)}</p>{intake.applicationDeadline ? <p className="mt-1 text-sm text-fg-3">Опубликованная дата: {intake.applicationDeadline}{intake.deadlineTime ? ` ${intake.deadlineTime}` : ""}{intake.timezone ? ` (${intake.timezone})` : ""}</p> : null}{!intake.id ? <p className="mt-1 text-sm text-fg-3">Сведения о наборе нужно уточнить перед выбором.</p> : null}</div>
-              <button type="button" className={`${btnGhostCls} shrink-0`} disabled={pending || preparations.status !== "ready" || (!existing && (!!retained || storageBlocked || !canSelect || !intake.id || intake.status === "closed" || !countries.has(university.content.country)))} onClick={() => existing ? open(existing.applicationId, true) : void choose(program, intake)}>{existing ? "Открыть подготовку" : "Начать подготовку"}</button>
-            </li>;
-          })}</ul>}
-        </section>)}
+        <ul className="divide-y divide-border">{university.content.programs.map((program) => {
+          const existing = preparations.status === "ready" ? preparations.value.find((item) => item.institutionId === university.id && item.programId === program.id) : undefined;
+          return <li key={program.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0"><h5 className="t-item break-words text-fg">{program.title}</h5><p className="mt-1 text-sm text-fg-3">{UNIVERSITY_LEVEL_LABELS[program.level]}{program.language ? ` · ${program.language}` : ""}</p></div>
+            <button type="button" className={`${btnGhostCls} shrink-0`} disabled={pending || preparations.status !== "ready" || (!existing && (!!retained || storageBlocked || !canSelect || !countries.has(university.content.country)))} onClick={() => existing ? open(existing.applicationId, true) : void choose(program)}>{existing ? "Открыть подготовку" : "Начать подготовку"}</button>
+          </li>;
+        })}</ul>
       </div> : null}
       {message ? <p role="status" className="text-sm leading-6 text-fg-2">{message}</p> : null}
       {savedId ? <a href={`#preparation-${savedId}`} className={btnGhostCls} onClick={() => open(savedId, true)}>К сохранённой подготовке</a> : null}

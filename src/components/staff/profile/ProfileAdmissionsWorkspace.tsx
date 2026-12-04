@@ -597,7 +597,7 @@ function UniversityRowItem({
             {row.primary ? <span className="ms-2 whitespace-nowrap t-meta text-fg-2"><span aria-hidden="true">★ </span>основной</span> : null}
           </p>
           <p className="mt-0.5 break-words t-body-compact text-fg-2">
-            {row.program ?? "Программа не указана"}{row.intake ? ` · ${row.intake}` : ""}
+            {row.program ?? "Программа не указана"}
           </p>
           {meta.length ? <p className="mt-0.5 break-words t-meta text-fg-2">{meta.join(" · ")}</p> : null}
         </div>
@@ -608,7 +608,6 @@ function UniversityRowItem({
               Срок подачи{" "}
               <time dateTime={row.deadline.dateTime} className="font-mono tabular-nums text-fg">{row.deadline.text}</time>
               {row.deadline.word ? <> <DueWord view={row.deadline.word} /></> : null}
-              {row.deadline.unconfirmed ? " · нужно подтвердить" : null}
             </p>
           ) : null}
         </div>

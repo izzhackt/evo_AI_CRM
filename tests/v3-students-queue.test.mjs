@@ -29,6 +29,7 @@ import { ADMISSIONS_PIPELINE_STAGES } from "../src/lib/platform-admissions-pipel
 import { caseNextActionOutcome, journalEvent } from "../src/lib/v3/wording.ts";
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+import { widenedBy401 } from "./helpers/migration-401-stage-keys.mjs";
 const migration = source("supabase/migrations/241_platform_case_next_action_queue.sql");
 const pendingMigration = source("supabase/migrations/242_platform_case_queue_pending_view.sql");
 const signalsMigration = source("supabase/migrations/245_platform_case_work_signals.sql");
@@ -81,7 +82,7 @@ test("vocabularies match the SQL contract exactly", () => {
   assert.match(pendingMigration, /'pending', count\(\*\) FILTER \(WHERE platform_private\.case_queue_in_view\('pending', state, is_mine, flags\)\)/u);
   assert.match(migration, /p_sort NOT IN \('due', 'updated'\)/u);
   for (const band of CASE_NEXT_ACTION_BANDS) assert.match(migration, new RegExp(`'${band}'`, "u"));
-  const stageChecks = [...migration.matchAll(/p_pipeline_stage NOT IN \(([^)]*)\)/gu)];
+  const stageChecks = [...widenedBy401(migration).matchAll(/p_pipeline_stage NOT IN \(([^)]*)\)/gu)];
   assert.equal(stageChecks.length, 2, "queue and counts both validate the board stage");
   for (const check of stageChecks) {
     assert.deepEqual([...check[1].matchAll(/'([a-z_]+)'/gu)].map((match) => match[1]), [...ADMISSIONS_PIPELINE_STAGES]);

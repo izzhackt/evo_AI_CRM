@@ -853,7 +853,10 @@
   --stage-ready_to_submit: #42a162;
   --stage-awaiting_decision: #a2650a;
   --stage-confirmed: #2e7c35;
+  --stage-scholarship: #8a6d00;
+  --stage-ddv: #9a4a2a;
   --stage-visa: #6b4cae;
+  --stage-insurance: #2a6d8c;
   --stage-predeparture: #c76a99;
   --stage-arrived: #656019;
 }
@@ -863,7 +866,10 @@
 .v3-world[data-surface="staff"] [data-stage-tone="ready_to_submit"] { --stage-tone: var(--stage-ready_to_submit); }
 .v3-world[data-surface="staff"] [data-stage-tone="awaiting_decision"] { --stage-tone: var(--stage-awaiting_decision); }
 .v3-world[data-surface="staff"] [data-stage-tone="confirmed"] { --stage-tone: var(--stage-confirmed); }
+.v3-world[data-surface="staff"] [data-stage-tone="scholarship"] { --stage-tone: var(--stage-scholarship); }
+.v3-world[data-surface="staff"] [data-stage-tone="ddv"] { --stage-tone: var(--stage-ddv); }
 .v3-world[data-surface="staff"] [data-stage-tone="visa"] { --stage-tone: var(--stage-visa); }
+.v3-world[data-surface="staff"] [data-stage-tone="insurance"] { --stage-tone: var(--stage-insurance); }
 .v3-world[data-surface="staff"] [data-stage-tone="predeparture"] { --stage-tone: var(--stage-predeparture); }
 .v3-world[data-surface="staff"] [data-stage-tone="arrived"] { --stage-tone: var(--stage-arrived); }
 /* Полоса — внутри рамки колонки и по её скруглению; это не тень-возвышение, колонка остаётся плоской. */

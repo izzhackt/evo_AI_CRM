@@ -5,8 +5,8 @@
  * the client bundle otherwise — the Build gate enforces it).
  */
 /**
- * The 9 known step keys, in board order — the database rule (`CHECK` of migration 187, the lists of
- * `move_case_pipeline_v2`; `tests/admissions-pipeline-steps.test.mjs` pins both sides). Which of them a board shows,
+ * The 12 known step keys, in board order — the database rule (`CHECK` of migration 187, widened by 401 with
+ * `scholarship`, `ddv` and `insurance` for the Europe boards; the lists of `move_case_pipeline_v2`; `tests/admissions-pipeline-steps.test.mjs` pins both sides). Which of them a board shows,
  * their words and tabs live per direction in `src/content/pipelines/admissions/*.json`, read only through
  * `admissions-pipeline-steps.ts`.
  */
@@ -17,7 +17,10 @@ export const ADMISSIONS_PIPELINE_STAGES = [
   "ready_to_submit",
   "awaiting_decision",
   "confirmed",
+  "scholarship",
+  "ddv",
   "visa",
+  "insurance",
   "predeparture",
   "arrived",
 ] as const;

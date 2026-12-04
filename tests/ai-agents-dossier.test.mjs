@@ -13,6 +13,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { widenedBy401 } from "./helpers/migration-401-stage-keys.mjs";
 import test from "node:test";
 
 import { AI_AGENT_KEYS, AI_AGENT_TOOLS } from "../src/lib/ai-agents/contract.ts";
@@ -46,7 +47,8 @@ import {
   taskStatus,
 } from "../src/lib/v3/wording.ts";
 
-const SQL = readFileSync(new URL("../supabase/migrations/382_platform_ai_agent_dossiers.sql", import.meta.url), "utf8");
+// Слова и таблица колонок — как в живой базе: 401 добавила шаги досок Европы заменой фрагментов.
+const SQL = widenedBy401(readFileSync(new URL("../supabase/migrations/382_platform_ai_agent_dossiers.sql", import.meta.url), "utf8"));
 const SUITE = readFileSync(new URL("../supabase/tests/platform_ai_agent_dossiers.sql", import.meta.url), "utf8");
 const RUNNER = readFileSync(new URL("../scripts/test-runners/test-postgres-authorization.sh", import.meta.url), "utf8");
 
@@ -69,8 +71,8 @@ test("слова досье: этап продаж, процесс, колонк
   const processKeys = [...TIMELINE_STAGE_KEYS, "contract_confirmed", "admissions_handoff", "completed", "closed"].sort();
   assert.deepEqual(Object.keys(asMap("process_stage")).sort(), processKeys, "одиннадцать ключей процесса");
   for (const [key, word] of Object.entries(asMap("process_stage"))) assert.equal(studentOperationalStage(key), word, key);
-  assert.deepEqual(Object.keys(asMap("board_column")).sort(), [...ADMISSIONS_PIPELINE_STAGES].sort(), "девять колонок доски");
-  // Слова досье — общий файл доски (`default.json`, девять шагов). Слова Китая (`cn.json`) досье в базе не знает:
+  assert.deepEqual(Object.keys(asMap("board_column")).sort(), [...ADMISSIONS_PIPELINE_STAGES].sort(), "все колонки доски");
+  // Слова досье — общий файл доски (`default.json`, все шаги). Слова Китая (`cn.json`) досье в базе не знает:
   // уровень 1 без изменений базы (03.12.2026), досье Китая называет колонку общим словом.
   for (const [key, word] of Object.entries(asMap("board_column"))) assert.equal(stageLabel(key), word, key);
   // Слово «индивидуальный этап сопровождения» — то, что wording.ts даёт ключу вне списка; SQL повторяет его в одном месте.

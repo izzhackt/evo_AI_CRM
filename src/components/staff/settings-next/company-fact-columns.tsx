@@ -21,9 +21,9 @@ export function buildColumns(canEdit: boolean, onEdit: (fact: CompanyFact) => vo
     {
       id: "topic", accessorFn: (fact) => `${companyFactTopicTitle(fact.topic)} ${fact.topic} ${COMPANY_FACT_AUDIENCE_WORD[fact.audience] ?? ""}`, header: companyFactWords.topic, meta: { mobile: "title" }, enableHiding: false,
       cell: ({ row }) => (
-        <span className="block min-w-52 max-w-64">
+        <span className="block min-w-52 md:max-w-64">
           <span className="block font-medium text-fg [overflow-wrap:anywhere]">{companyFactTopicTitle(row.original.topic)}</span>
-          <span className="block truncate t-meta text-fg-3 [contain:inline-size]" title={row.original.topic}>{row.original.topic}</span>
+          <span className="block t-meta text-fg-3 [overflow-wrap:anywhere] md:truncate md:[contain:inline-size]" title={row.original.topic}>{row.original.topic}</span>
           <span className="flex flex-wrap gap-1">
             <StatusBadge tone={row.original.audience === "client" ? "info" : "neutral"} label={COMPANY_FACT_AUDIENCE_WORD[row.original.audience] ?? ""} className="mt-1" />
             {row.original.status === "retired" ? <StatusBadge tone="neutral" label={companyFactWords.retiredBadge} className="mt-1" /> : null}
@@ -63,7 +63,7 @@ export function buildColumns(canEdit: boolean, onEdit: (fact: CompanyFact) => vo
               : null}
             {flagged ? <span className="block t-meta text-fg-3">{companyFactWords.validityLine(fact.validity, fact.daysLeft)}</span> : null}
             <span className="mt-1 block t-meta text-fg-3">{companyFactWords.verifiedAt} {companyFactDateLabel(fact.verifiedAt)}</span>
-            <span className="block truncate t-meta text-fg-3 [contain:inline-size] max-md:hidden" title={companyFactWords.verifiedBy(fact.verifiedByName)}>{companyFactWords.verifiedBy(fact.verifiedByName)}</span>
+            <span className="block t-meta text-fg-3 [overflow-wrap:anywhere] max-md:hidden">{companyFactWords.verifiedBy(fact.verifiedByName)}</span>
           </span>
         );
       },

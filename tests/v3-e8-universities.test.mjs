@@ -92,14 +92,16 @@ test("one row per university: an application and its catalogue preparation merge
   const rows = universityRows([
     application(1, { institution: "Ручной вуз", country: "CN", degree: "bachelor", addedBy: "Сотрудник" }),
     application(2, { institution: "Имя из заявки", primary: true }),
-  ], [preparation(2, { name: "Имя из каталога" }), preparation(3, { name: "Без строки заявки" })], NOW);
+  ], [preparation(2, { name: "Имя из каталога" }), preparation(3, { name: "Без строки заявки" })], NOW, { [id(1)]: "сентябрь 2027", [id(3)]: null });
   assert.deepEqual(rows.map((row) => row.university), ["Имя из каталога", "Ручной вуз", "Без строки заявки"]);
   const [main, manual, orphan] = rows;
   assert.equal(main.primary, true);
   assert.equal(main.program, "Программа каталога");
-  assert.equal("intake" in main, false, "no catalogue intake: the case «Набор» is the same on every row and is not repeated");
+  assert.equal(main.intake, null, "no intake unless the counselor filled it for this application (nothing from the catalogue or the case)");
   assert.deepEqual(manual.facts, ["Китай", "Бакалавриат"]);
   assert.equal(manual.addedBy, "Сотрудник");
+  assert.equal(manual.intake, "сентябрь 2027", "the application's own «Набор» from the intakes map");
+  assert.equal(orphan.intake, null, "a null in the map is no intake");
   assert.equal(orphan.application, null);
   assert.equal(orphan.applicationId, id(3));
   assert.deepEqual(orphan.facts, ["Малайзия"]);
@@ -172,8 +174,12 @@ test("a row: university · program, the path with one chip, the own deadline and
   assert.match(rows[2], /<span class="v3-chip t-caption" data-tone="ok">получен оффер<\/span>/u);
   assert.match(rows[1], /<time dateTime="2026-09-30" class="font-mono tabular-nums text-fg">30\.09<\/time>/u, "the application's own deadline stays");
   // «⋯»: три формы строки и пакет партнёру; формы стоят скрытыми под строкой.
-  assert.match(rows[1], /aria-label="Ещё: Университет Малайи"[\s\S]*?>Параметры заявки<[\s\S]*?>Отметить статус<[\s\S]*?>Партнёр и решение<[\s\S]*?href="[^"]*&amp;panel=packets&amp;packet_application=66666666-5555-4555-8555-000000000002#partner-packets"[^>]*>Пакет партнёру</u);
-  for (const panel of ["details", "status", "partner"]) assert.match(rows[1], new RegExp(`<section hidden="" [^>]*data-row-panel="${panel}"`, "u"));
+  assert.match(rows[1], /aria-label="Ещё: Университет Малайи"[\s\S]*?>Параметры заявки<[\s\S]*?>Набор и срок подачи<[\s\S]*?>Отметить статус<[\s\S]*?>Партнёр и решение<[\s\S]*?href="[^"]*&amp;panel=packets&amp;packet_application=66666666-5555-4555-8555-000000000002#partner-packets"[^>]*>Пакет партнёру</u);
+  assert.match(text(visible(rows[1])), /Компьютерные науки · Набор: сентябрь 2027/u, "the counselor's «Набор» sits on the secondary line");
+  assert.match(rows[1], /name="intake_label"[^>]*maxLength="120"|maxLength="120"[^>]*name="intake_label"/u);
+  assert.equal([...rows[1].matchAll(/name="university_deadline_on"/gu)].length, 2, "the deadline: one hidden copy in the details form, one date input in the intake form");
+  assert.doesNotMatch(rows[0], /Набор:/u, "no «Набор» when none is set");
+  for (const panel of ["details", "intake", "status", "partner"]) assert.match(rows[1], new RegExp(`<section hidden="" [^>]*data-row-panel="${panel}"`, "u"));
   assert.match(rows[1], /<form[^>]*>[\s\S]*?name="application_id" value="66666666-5555-4555-8555-000000000002"[\s\S]*?<select name="status" required=""/u);
   const many = surfaces.get("many");
   assert.match(text(visible(many)), /Карлов университет Медицина Чехия · Магистратура · Добавил: Айгүл Осмонова отозвана/u, "off the path: only the status word");

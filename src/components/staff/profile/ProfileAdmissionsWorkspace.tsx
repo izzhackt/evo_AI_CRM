@@ -15,6 +15,7 @@ import {
   changePlatformUniversityApplicationAction,
   updateApplicationPartnerDetailsAction,
   updatePlatformUniversityApplicationDetailsAction,
+  updatePlatformUniversityApplicationIntakeAction,
   type PlatformUniversityApplicationActionState,
 } from "@/lib/platform-admissions-actions";
 import {
@@ -254,17 +255,10 @@ function ApplicationDetailsForm({
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="request_id" value={state.requestId} />
       <input type="hidden" name="expected_version" value={state.version ?? application.version} />
+      {/* Срок подачи правится в «Набор и срок подачи»; здесь он уходит прежним. */}
+      <input type="hidden" name="university_deadline_on" value={application.universityDeadlineOn ?? ""} />
       <fieldset disabled={locked} className="grid gap-3 md:grid-cols-2">
         <PrimaryApplicationField defaultChecked={application.isPrimary} />
-        <label>
-          <span className={fieldLabelCls}>Срок подачи</span>
-          <input
-            name="university_deadline_on"
-            type="date"
-            defaultValue={application.universityDeadlineOn ?? ""}
-            className={inputCls}
-          />
-        </label>
         <ApplicationCountryField defaultValue={application.country ?? ""} />
         <ApplicationDegreeField defaultValue={application.degree ?? ""} />
         <button type="submit" className={btnGhostCls} disabled={locked}>
@@ -475,9 +469,68 @@ function FinanceStopResolveForm({
   );
 }
 
-type RowPanel = "details" | "status" | "partner";
+/** «Набор и срок подачи»: два необязательных поля заявки, их заполняет куратор (решение владельца 04.12.2026). */
+function ApplicationIntakeForm({
+  workspace,
+  application,
+  intakeLabel,
+}: Readonly<{
+  workspace: ProfileAdmissionsWorkspace;
+  application: PlatformApplicationQueueRow;
+  intakeLabel: string | null;
+}>) {
+  const initialState: PlatformUniversityApplicationActionState = {
+    status: "idle",
+    requestId: workspace.requestIds.applicationIntake[application.universityApplicationId],
+    universityApplicationId: application.universityApplicationId,
+    version: application.version,
+  };
+  const [state, action, pending] = useActionState(
+    updatePlatformUniversityApplicationIntakeAction,
+    initialState,
+  );
+  useCanonicalRefresh(state.status);
+  const locked = pending || state.status === "saved" || state.status === "stale";
+
+  return (
+    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+      <input type="hidden" name="application_id" value={application.universityApplicationId} />
+      <input type="hidden" name="request_id" value={state.requestId} />
+      <input type="hidden" name="expected_version" value={state.version ?? application.version} />
+      <fieldset disabled={locked} className="grid gap-3 md:grid-cols-2">
+        <label>
+          <span className={fieldLabelCls}>Набор</span>
+          <input
+            name="intake_label"
+            type="text"
+            maxLength={120}
+            placeholder="например, сентябрь 2027"
+            defaultValue={intakeLabel ?? ""}
+            className={inputCls}
+          />
+        </label>
+        <label>
+          <span className={fieldLabelCls}>Срок подачи</span>
+          <input
+            name="university_deadline_on"
+            type="date"
+            defaultValue={application.universityDeadlineOn ?? ""}
+            className={inputCls}
+          />
+        </label>
+        <button type="submit" className={cn(btnGhostCls, "w-fit justify-self-start")} disabled={locked}>
+          {pending ? "Сохраняем…" : "Сохранить"}
+        </button>
+      </fieldset>
+      <StateBanner status={state.status} />
+    </form>
+  );
+}
+
+type RowPanel = "details" | "intake" | "status" | "partner";
 const ROW_PANEL_TITLES: Readonly<Record<RowPanel, string>> = {
   details: "Параметры заявки",
+  intake: "Набор и срок подачи",
   status: "Отметить статус",
   partner: "Партнёр и решение",
 };
@@ -565,6 +618,12 @@ function UniversityRowItem({
         workspace={workspace}
         application={application}
       />],
+      ["intake", <ApplicationIntakeForm
+        key={`intake-${application.universityApplicationId}-${application.version}`}
+        workspace={workspace}
+        application={application}
+        intakeLabel={row.intake}
+      />],
       ["status", <ApplicationStatusForm
         key={`status-${application.universityApplicationId}-${application.version}`}
         workspace={workspace}
@@ -598,6 +657,7 @@ function UniversityRowItem({
           </p>
           <p className="mt-0.5 break-words t-body-compact text-fg-2">
             {row.program ?? "Программа не указана"}
+            {row.intake ? ` · Набор: ${row.intake}` : null}
           </p>
           {meta.length ? <p className="mt-0.5 break-words t-meta text-fg-2">{meta.join(" · ")}</p> : null}
         </div>
@@ -738,7 +798,7 @@ export function ProfileAdmissionsWorkspacePanel({
   const canReadRequirements = !isStaffPreview(actor) && staffHasPermission(actor, "document.read.full");
   const canInitializeRequirements = canWrite && staffHasPermission(actor, "document.manage");
   const canReviewDocuments = canWrite && staffHasPermission(actor, "document.review");
-  const rows = universityRows(workspace.applications, saved, new Date(nowIso));
+  const rows = universityRows(workspace.applications, saved, new Date(nowIso), workspace.applicationIntakes ?? undefined);
 
   const notice = preparations && preparations.status !== "ready" ? (
     <p role="status" className={bare ? "mb-3 t-body-compact text-fg-2" : "mt-2 t-body-compact text-fg-2"}>

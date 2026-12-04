@@ -201,8 +201,8 @@ function draft(fields) {
     profileFields: null, studentApplication: null, profileFieldSources: [], documents: fields.documents,
     otherFiles: [], budget: null, currency: null, payments: [], paid: null, remaining: null, paidPercent: null,
     admissions: {
-      studentCaseId: CASE_ID, caseState: "active", direction: "CN", applications: [], visa: null, finance: null,
-      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
+      studentCaseId: CASE_ID, caseState: "active", direction: "CN", applications: [], applicationIntakes: null, visa: null, finance: null,
+      requestIds: { createApplication: uuid("22222222", 1), applications: {}, applicationDetails: {}, applicationIntake: {}, createStops: {}, resolveStops: {}, partnerDetails: {}, changeStatus: {} },
     },
     contract: null, handoffAcknowledgement: fields.handoff, salesHandoffAcknowledgement: null,
     saleConditions: null, leadCabinetCase: null, contractSignedAt: null, handedOffBy: null,

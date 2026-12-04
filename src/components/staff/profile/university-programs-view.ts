@@ -30,6 +30,8 @@ export type UniversityRow = Readonly<{
   preparation: CatalogPreparation | null;
   university: string;
   program: string | null;
+  /** «Набор» заявки (свободный текст куратора); null — не заполнен. */
+  intake: string | null;
   primary: boolean;
   status: PlatformApplicationStatus;
   /** Шаг пути «вариант → заявка подана → решение»; null — заявка с пути сошла (отозвана, закрыта). */
@@ -68,6 +70,7 @@ function universityRow(
   application: PlatformApplicationQueueRow | null,
   preparation: CatalogPreparation | null,
   now: Date,
+  intakes: Readonly<Record<string, string | null>>,
 ): UniversityRow {
   const program = preparation?.content.programs.find((item) => item.id === preparation.programId) ?? null;
   // Статус подготовки читается вместе с ней (218) и свежее строки заявки — как прежде.
@@ -75,12 +78,14 @@ function universityRow(
   const facts = application
     ? [country(application.country), degree(application.degree)]
     : [country(preparation?.content.country)];
+  const applicationId = application?.universityApplicationId ?? preparation!.applicationId;
   return Object.freeze({
-    applicationId: application?.universityApplicationId ?? preparation!.applicationId,
+    applicationId,
     application,
     preparation,
     university: preparation?.content.name ?? application!.institutionName,
     program: program?.title ?? application?.programName ?? null,
+    intake: intakes[applicationId] ?? null,
     primary: application?.isPrimary ?? false,
     status,
     step: applicationPathStep(status),
@@ -101,14 +106,15 @@ export function universityRows(
   applications: readonly PlatformApplicationQueueRow[],
   preparations: readonly CatalogPreparation[],
   now: Date,
+  intakes: Readonly<Record<string, string | null>> = {},
 ): readonly UniversityRow[] {
   const byApplication = new Map(preparations.map((preparation) => [preparation.applicationId, preparation]));
   const rows = [...applications]
     .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))
-    .map((application) => universityRow(application, byApplication.get(application.universityApplicationId) ?? null, now));
+    .map((application) => universityRow(application, byApplication.get(application.universityApplicationId) ?? null, now, intakes));
   const listed = new Set(applications.map((application) => application.universityApplicationId));
   const orphans = preparations.filter((preparation) => !listed.has(preparation.applicationId))
-    .map((preparation) => universityRow(null, preparation, now));
+    .map((preparation) => universityRow(null, preparation, now, intakes));
   return Object.freeze([...rows, ...orphans]);
 }
 

@@ -281,6 +281,7 @@ test("страна доски по умолчанию: одно направле
   assert.equal(admissionsBoardReturnHref({ country: "all", tab: "visa" }), "/admissions-pipeline?country=all&tab=visa");
   assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=all"), "/admissions-pipeline?country=all");
   assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=EUROPE"), null);
+});
 
 test("цвета этапов доски (04.12.2026): у каждого кода этапа свой цвет, ≥ 3:1 к белому листу, без красного бренда", () => {
   const css = read("src/app/(staff)/staff.css");

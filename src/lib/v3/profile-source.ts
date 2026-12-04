@@ -889,7 +889,7 @@ async function readLeadProfile(
     timeline: studentCase ? caseTimeline(studentCase) : [],
   };
   const money = financeSummary(finance);
-  // «Доступ к платформе» (unified workflow S1): before Admissions takes over
+  // «Кабинет студента» (unified workflow S1): before Admissions takes over
   // a full case, the lead card still needs to show/decide the linked platform
   // анкета. staff_student_application_for_lead_v1 authorizes off the SAME
   // canonical-lead read the rest of this branch already established.

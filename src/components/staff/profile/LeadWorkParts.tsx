@@ -320,7 +320,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
           </>}
         />
       </> : null}
-      {/* «⋯» — только «Закрыть лид» (246); «Доступ к порталу» — своя группа в «Данных лида» (Э8.4). */}
+      {/* «⋯» — только «Закрыть лид» (246); «Кабинет студента» — своя группа в «Данных лида» (Э8.4). */}
       {closable && !sales.handoff.handedOffAt ? (
         <LeadMoreMenu
           leadId={leadId}

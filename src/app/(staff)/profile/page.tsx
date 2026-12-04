@@ -376,7 +376,7 @@ export default async function ProfilePart({
   // `case.curator.assign`, миграция 248), — то же условие, что у вида очереди.
   const curatorsRead: Promise<Readonly<{ curators: readonly StudentPortalCuratorOption[]; available: boolean }>> =
     studentsQueueActor(actor).coverage &&
-    (directoryMode || view?.details.admissions?.caseState === "pending")
+    (directoryMode || (view?.details.routeTarget.studentCaseId && view.details.admissions?.caseState === "pending"))
       ? listStudentPortalActiveCurators(actor).then((curators) => ({ curators, available: true }), () => ({ curators: [], available: false }))
       : Promise.resolve({ curators: [], available: true });
   // Дело студента (`?case=`, решение владельца 26.09.2026): строка очереди,

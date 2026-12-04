@@ -430,7 +430,7 @@ const SCENARIOS = {
     work: work({ aiConsent: { status: null, decidedAt: null, aiAllowed: false } }) },
   "ai-consent-none-no-portal": { actor: CURATOR, profile: profile(), draft: draft({ handoff: { ...HANDOFF_ACCEPTED, canRespond: true } }), sales: null,
     work: work({ aiConsent: { status: null, decidedAt: null, aiAllowed: true } }) },
-  // Admin по делу, связанному с лидом: контакты, доступ к порталу, продажа, оплата.
+  // Admin по делу, связанному с лидом: контакты, кабинет, продажа, оплата.
   "admin": { actor: ADMIN, profile: profile({ leadId: LEAD_ID, email: "student@example.invalid", phone: "+996 000 000 001" }),
     draft: draft({ finance: true, contract: true, paidPercent: 40, paid: "600 USD", remaining: "900 USD", saleConditions: SALE_CONDITIONS,
       studentApplication: { id: uuid("11111111", 1), status: "approved", revision: 1, email: "student@example.invalid", questionnaire: {},

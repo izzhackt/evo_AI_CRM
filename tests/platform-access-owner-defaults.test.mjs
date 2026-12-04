@@ -199,14 +199,8 @@ test("B: assign, the case header and both curator filters follow case.curator.as
   assert.doesNotMatch(page, /@\/lib\/platform-case-assignment/u);
 });
 
-test("C: «Открыть дело» in the lead card's cabinet block is offered only to those who open cases", () => {
-  // Без `admissions.read` ссылка вела бы на пустую страницу: обе отрисовки карточки лида передают блоку «Кабинет студента»
-  // это право, а сам блок рисует ссылку только при нём. Письма-приглашения с карточки лида больше нет (срез 3, 04.12.2026).
-  const gate = /<LeadCabinet[\s\S]*?caseLink=\{staffPresentationCan\(actor, "admissions\.read"\)\}/u;
-  assert.match(source("src/components/staff/profile/Profile.tsx"), gate);
-  assert.match(source("src/components/staff/profile/LeadWorkParts.tsx"), gate);
-  assert.match(source("src/components/staff/profile/LeadCabinet.tsx"), /view\.caseId && caseLink/u);
-});
+// C («Открыть дело» в карточке лида — только тому, кто открывает дела) проверяет настоящая отрисовка, а не текст исходников:
+// tests/lead-cabinet.test.mjs, сценарии leadcab-sales-approved, leadcab-old-sales-approved и leadcab-preview-*.
 
 // ---------------------------------------------------------------------------
 // D: the menu with every real role bundle (keys of the 244 fixture, the

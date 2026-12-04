@@ -24,7 +24,8 @@ const NONE_READ_ONLY = "В режиме просмотра ссылка для �
 const PENDING_LINE = "Студент сам прислал регистрацию. Одобрение откроет ему кабинет.";
 const PENDING_READ_ONLY = "Студент прислал регистрацию. В режиме просмотра решение недоступно.";
 const APPROVED_LINE = "Одобрение открыло студенту кабинет. Состояние кабинета — в деле.";
-const IN_CASE_LINE = "Состояние кабинета, логин и пароль — в деле.";
+const IN_CASE_LINE = "Кабинет открывают и смотрят в деле.";
+const CLOSED_LINE = "Состояние кабинета — в деле.";
 
 const registration = (status, fields = {}) => ({ status, decisionReason: null, studentCaseId: null, ...fields });
 const caseOf = (state, studentCaseId = CASE_B) => ({ studentCaseId, state });
@@ -43,11 +44,11 @@ test("the six states: the word, the tone, the one thing offered, the case it lea
     ["the registration was approved", { application: registration("approved", { studentCaseId: CASE_A }) },
       { state: "approved", word: "Регистрация одобрена", tone: "ok", action: null, caseId: CASE_A, lines: [APPROVED_LINE] }],
     ["a case without a registration", { leadCase: caseOf("active", CASE_A) },
-      { state: "inCase", word: "Кабинет в деле", tone: "neutral", action: null, caseId: CASE_A, lines: [IN_CASE_LINE] }],
-    ["a case that waits for the sale is still «в деле»", { leadCase: caseOf("pending", CASE_A) },
-      { state: "inCase", word: "Кабинет в деле", tone: "neutral", action: null, caseId: CASE_A, lines: [IN_CASE_LINE] }],
+      { state: "inCase", word: "Дело создано", tone: "neutral", action: null, caseId: CASE_A, lines: [IN_CASE_LINE] }],
+    ["a case that waits for the sale still says «Дело создано»", { leadCase: caseOf("pending", CASE_A) },
+      { state: "inCase", word: "Дело создано", tone: "neutral", action: null, caseId: CASE_A, lines: [IN_CASE_LINE] }],
     ["a closed case without a registration", { leadCase: caseOf("closed", CASE_A) },
-      { state: "closed", word: "Дело закрыто", tone: "neutral", action: null, caseId: CASE_A, lines: [IN_CASE_LINE] }],
+      { state: "closed", word: "Дело закрыто", tone: "neutral", action: null, caseId: CASE_A, lines: [CLOSED_LINE] }],
   ];
   for (const [name, input, expected] of states) assert.deepEqual({ ...view(input) }, expected, name);
   assert.equal(LEAD_CABINET_ID, "lead-cabinet", "the anchor of the group in «Данные лида» and of the card of the older overview");
@@ -269,8 +270,8 @@ test("page: a rejected registration shows its reason and offers nothing", () => 
 test("page: an approved registration and a case lead to the cabinet card in the case, and press nothing", () => {
   const expected = [
     ["leadcab-approved", "Регистрация одобрена", "ok", APPROVED_LINE],
-    ["leadcab-case", "Кабинет в деле", "neutral", IN_CASE_LINE],
-    ["leadcab-case-closed", "Дело закрыто", "neutral", IN_CASE_LINE],
+    ["leadcab-case", "Дело создано", "neutral", IN_CASE_LINE],
+    ["leadcab-case-closed", "Дело закрыто", "neutral", CLOSED_LINE],
   ];
   for (const [name, word, tone, line] of expected) {
     const group = cabinetGroup(page(name));
@@ -311,12 +312,12 @@ test("page: a role preview reads the block and presses nothing; «Открыть
 
   // Поступление открывает дела: ссылка остаётся, нажимать нечего. Продажи дел не открывают: ссылки нет.
   const admissions = cabinetGroup(page("leadcab-preview-case"));
-  assert.equal(text(bodyOf(admissions)), `Кабинет в деле ${IN_CASE_LINE} Открыть дело`);
+  assert.equal(text(bodyOf(admissions)), `Дело создано ${IN_CASE_LINE} Открыть дело`);
   assert.deepEqual(links(admissions), [{ href: caseHref(CASE_A), label: "Открыть дело" }]);
   assert.deepEqual(buttons(admissions), []);
   const sales = cabinetGroup(page("leadcab-preview-sales-case"));
-  assert.equal(summaryOf(sales), "Кабинет студента Кабинет в деле");
-  assert.equal(text(bodyOf(sales)), `Кабинет в деле ${IN_CASE_LINE}`);
+  assert.equal(summaryOf(sales), "Кабинет студента Дело создано");
+  assert.equal(text(bodyOf(sales)), `Дело создано ${IN_CASE_LINE}`);
   assert.deepEqual(links(sales), []);
   assert.deepEqual(buttons(sales), []);
 });

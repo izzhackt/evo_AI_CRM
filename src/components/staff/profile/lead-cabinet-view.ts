@@ -57,7 +57,7 @@ function view(
  * - «Ждёт решения» — студент сам прислал регистрацию: «Одобрить» и «Отклонить» (в режиме просмотра без кнопок);
  * - «Регистрацию отклонили» — причина видна, действий нет;
  * - «Регистрация одобрена» — кабинет студенту открыт, дальше всё в деле;
- * - «Кабинет в деле» и «Дело закрыто» — дело создано без регистрации (прямой студент или передача): всё про кабинет в деле;
+ * - «Дело создано» и «Дело закрыто» — дело есть без регистрации (прямой студент или передача): кабинет открывают и смотрят в деле;
  * - «Кабинета нет» — ни регистрации, ни дела: «Ссылка для регистрации».
  */
 export function leadCabinetView(input: LeadCabinetInput): LeadCabinetView {
@@ -76,7 +76,7 @@ export function leadCabinetView(input: LeadCabinetInput): LeadCabinetView {
   }
   if (leadCase) {
     return leadCase.state === "closed"
-      ? view("closed", words.closed, "neutral", [words.lines.inCase], null, leadCase.studentCaseId)
+      ? view("closed", words.closed, "neutral", [words.lines.closed], null, leadCase.studentCaseId)
       : view("inCase", words.inCase, "neutral", [words.lines.inCase], null, leadCase.studentCaseId);
   }
   const canLink = !readOnly && leadId !== null;

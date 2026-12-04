@@ -19,6 +19,8 @@ const DELETED_FILES = [
   "src/lib/server/student-portal-provisioning-form.ts",
   "src/lib/server/student-portal-command-ids.ts",
   "src/lib/v3/portal-invite-email.ts",
+  "src/lib/server/student-portal-invite-runtime.ts",
+  "src/lib/server/student-portal-invite-reconciler.ts",
 ];
 
 /** Имена удалённого кода: ни один файл в `src/` не должен их упоминать. */
@@ -36,6 +38,8 @@ const REMOVED_NAMES = [
   "PlatformAccessCard",
   "student-portal-provisioning",
   "student-portal-command-ids",
+  "student-portal-invite-runtime",
+  "student-portal-invite-reconciler",
 ];
 
 function filesUnder(directory) {

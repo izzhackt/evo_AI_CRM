@@ -282,7 +282,7 @@ export type ProfileSalesRequestIds = Readonly<{
   firstPayment: string;
   override: string;
   handoff: string;
-  /** «Доступ к платформе» approve/reject on the lead card Overview (unified workflow S1). */
+  /** «Кабинет студента» on the lead card: approve/reject of the student's registration (unified workflow S1). */
   platformAccess: string;
   /** «Условия продажи» save on the lead card Overview (unified workflow S2). */
   saleConditions: string;

@@ -1,7 +1,7 @@
 import { getPortalStrings, getPasswordRecoveryStrings } from "@/i18n";
 import { PENDING_OWNER_KEYS } from "@/i18n/strings-documents";
 import { MOBILE_STRINGS } from "@/i18n/mobile-strings";
-import { REGISTRATION_RU } from "@/i18n/strings-registration";
+import { REGISTRATION_KY, REGISTRATION_RU } from "@/i18n/strings-registration";
 
 describe("строки", () => {
   it("общий словарь веба доступен без копий (RU и KY)", () => {
@@ -40,5 +40,17 @@ describe("рабочие экраны без напоминаний о данн�
         for (const pattern of DATA_REMINDER) expect([key, lang, pattern.test(value)]).toEqual([key, lang, false]);
       }
     }
+  });
+});
+
+// 05.12.2026 (владелец): на экранах регистрации — «портал», а не «аккаунт» (CLAUDE.md, правило 8). Общие слова анкеты и
+// подтверждения почты проверяет tests/portal-i18n.test.mjs; «Удалить аккаунт» живёт в словаре удаления и не меняется.
+describe("регистрация без слова «аккаунт»", () => {
+  it.each([["ru", REGISTRATION_RU], ["ky", REGISTRATION_KY]] as const)("%s: строки регистрации приложения", (_lang, strings) => {
+    for (const [key, value] of Object.entries(strings)) expect([key, /аккаунт/iu.test(value)]).toEqual([key, false]);
+  });
+  it("ссылка ко входу на экране регистрации называет портал", () => {
+    expect(REGISTRATION_RU["apply.toSignIn"]).toMatch(/портал/u);
+    expect(REGISTRATION_KY["apply.toSignIn"]).toMatch(/портал/iu);
   });
 });

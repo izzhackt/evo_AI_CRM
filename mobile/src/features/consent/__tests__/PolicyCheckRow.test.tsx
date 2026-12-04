@@ -7,6 +7,8 @@ import type { ReactElement } from "react";
 import { Linking } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
 import { PolicyCheckRow } from "@/features/consent/PolicyCheckRow";
 import { ApplyScreen } from "@/features/registration/ApplyScreen";
 import type { RegistrationApi } from "@/features/registration/registration-api";
@@ -109,8 +111,8 @@ describe("в мастере анкеты", () => {
       expect(screen.getByTestId("consent").props.accessibilityState).toEqual({ checked: false });
       await fireEvent.press(screen.getByTestId("consent"));
       expect(screen.getByTestId("consent").props.accessibilityState).toEqual({ checked: true });
-      // вторая галочка (ИИ-помощники) осталась обычной строкой-флажком: ссылок две, политика и «Уже есть аккаунт? Войти» в шапке (#1554)
-      expect(screen.getAllByRole("link").map((node) => node.props.accessibilityLabel).sort()).toEqual(["Политику конфиденциальности", "Уже есть аккаунт? Войти"].sort());
+      // вторая галочка (ИИ-помощники) осталась обычной строкой-флажком: ссылок две, политика и «Войти» в шапке (#1554)
+      expect(screen.getAllByRole("link").map((node) => node.props.accessibilityLabel).sort()).toEqual(["Политику конфиденциальности", getPortalStrings("apply", "ru").loginLink].sort());
     } finally {
       open.mockRestore();
     }

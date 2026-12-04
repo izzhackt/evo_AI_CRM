@@ -12,6 +12,7 @@ import GateScreen from "@/app/gate";
 import { localizedCountryLabel } from "@/features/registration/application-contract";
 import { SignedInWizard } from "@/features/registration/SignedInApplication";
 import { LangProvider } from "@/i18n/LangProvider";
+import { REGISTRATION_KY, REGISTRATION_RU } from "@/i18n/strings-registration";
 import type { SessionState } from "@/session/access";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { validDraft } from "@/test-fixtures/registration";
@@ -142,7 +143,7 @@ describe("мастер вошедшего заявителя: выход и уд
     expect(screen.queryByTestId("wizard-sign-out-confirm")).toBeNull();
     await press("wizard-sign-out");
     expect(screen.getByTestId("wizard-sign-out-confirm")).toBeTruthy();
-    expect(screen.getByText("Выйти из аккаунта?")).toBeTruthy();
+    expect(screen.getByText(REGISTRATION_RU["wizard.signOutTitle"])).toBeTruthy();
     expect(screen.getByText("Ответы анкеты, сохранённые на этом телефоне, будут стёрты. После входа анкету можно будет заполнить заново.")).toBeTruthy();
     expect(mockSignOut).not.toHaveBeenCalled();
     await press("wizard-sign-out-cancel");
@@ -155,7 +156,7 @@ describe("мастер вошедшего заявителя: выход и уд
   it("KY: вопрос о выходе на кыргызском", async () => {
     await renderScreen(<SignedInWizard email="me@example.test" expectedRevision={0} onDone={() => undefined} />, "ky");
     await fireEvent.press(await screen.findByText("Чыгуу"));
-    expect(await screen.findByText("Аккаунттан чыгасызбы?")).toBeTruthy();
+    expect(await screen.findByText(REGISTRATION_KY["wizard.signOutTitle"])).toBeTruthy();
   });
 
   it("«Удалить аккаунт» вверху прокручивает к секции удаления внизу", async () => {
@@ -371,7 +372,7 @@ describe("статус анкеты: добавки веба и удаление
 
 describe("ConflictAction: «аккаунт уже есть» ведёт ко входу", () => {
   // Отдельный набор в ApplyScreen.test.tsx; здесь проверен только выход заявителя из мастера без стирания ответов.
-  it("у вошедшего нет ссылки «Уже есть аккаунт? Войти»", async () => {
+  it("у вошедшего нет ссылки «Войти» в шапке", async () => {
     await renderScreen(<SignedInWizard email="me@example.test" expectedRevision={0} onDone={() => undefined} />);
     await screen.findByTestId("wizard-sign-out");
     expect(screen.queryByTestId("wizard-login-link")).toBeNull();

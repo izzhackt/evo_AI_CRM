@@ -10,8 +10,8 @@ export const REGISTRATION_RU = {
   "apply.pastePlaceholder": "https://app.evoadmissions.com/apply?invite=…",
   "apply.pasteContinue": "Продолжить",
   "apply.pasteInvalid": "Это не похоже на личную ссылку EVO. Скопируйте её из письма или сообщения целиком.",
-  "apply.noLink": "Нет ссылки? Напишите менеджеру EVO: аккаунт создаётся только по личной ссылке.",
-  "apply.toSignIn": "Уже есть аккаунт? Войти",
+  "apply.noLink": "Нет ссылки? Напишите менеджеру EVO: доступ к порталу создаётся только по личной ссылке.",
+  "apply.toSignIn": "Уже есть доступ к порталу? Войти",
   "apply.signInLink": "Регистрация по ссылке",
   "apply.changeLink": "Другая ссылка",
   "wizard.stepOf": "Шаг {step} из {total}",
@@ -55,7 +55,7 @@ export const REGISTRATION_RU = {
   // Экран «Придумайте свой пароль» после входа с временным паролем: слова веба слово в слово
   // (src/components/student-application/NewPasswordForm.tsx; там они лежат внутри компонента, а не в общем словаре).
   // Подтверждение выхода из мастера анкеты: выход стирает ответы, сохранённые на этом телефоне (рецензия #1554).
-  "wizard.signOutTitle": "Выйти из аккаунта?",
+  "wizard.signOutTitle": "Выйти из портала?",
   "wizard.signOutNote": "Ответы анкеты, сохранённые на этом телефоне, будут стёрты. После входа анкету можно будет заполнить заново.",
   "newPassword.title": "Придумайте свой пароль",
   "newPassword.intro": "Вы вошли с временным паролем. Придумайте свой — дальше входите с ним.",
@@ -72,8 +72,8 @@ export const REGISTRATION_KY: Readonly<Record<RegistrationStringKey, string>> = 
   "apply.pastePlaceholder": "https://app.evoadmissions.com/apply?invite=…",
   "apply.pasteContinue": "Улантуу",
   "apply.pasteInvalid": "Бул EVO'нун жеке шилтемесине окшобойт. Аны каттан же билдирүүдөн толугу менен көчүрүңүз.",
-  "apply.noLink": "Шилтеме жокпу? EVO менеджерине жазыңыз: аккаунт жеке шилтеме менен гана түзүлөт.",
-  "apply.toSignIn": "Аккаунтуңуз барбы? Кирүү",
+  "apply.noLink": "Шилтеме жокпу? EVO менеджерине жазыңыз: порталга кирүү мүмкүнчүлүгү жеке шилтеме менен гана түзүлөт.",
+  "apply.toSignIn": "Порталда катталгансызбы? Кирүү",
   "apply.signInLink": "Шилтеме аркылуу каттоо",
   "apply.changeLink": "Башка шилтеме",
   "wizard.stepOf": "{step}-кадам / {total}",
@@ -114,7 +114,7 @@ export const REGISTRATION_KY: Readonly<Record<RegistrationStringKey, string>> = 
   "status.resubmitHint": "Жоопторуңузду оңдоп, анкетаны кайра жөнөтүңүз.",
   "status.refreshing": "Жаңыртылууда…",
   "status.loadFailed": "Анкетанын жоопторун жүктөй алган жокпуз.",
-  "wizard.signOutTitle": "Аккаунттан чыгасызбы?", // KY: needs native proofreading
+  "wizard.signOutTitle": "Порталдан чыгасызбы?", // KY: needs native proofreading
   "wizard.signOutNote": "Бул телефондо сакталган анкетанын жооптору өчүрүлөт. Кирген соң анкетаны кайра толтурууга болот.", // KY: needs native proofreading
   "newPassword.title": "Өз сырсөзүңүздү ойлоп табыңыз", // KY: needs native proofreading (текст веба NewPasswordForm.tsx)
   "newPassword.intro": "Сиз убактылуу сырсөз менен кирдиңиз. Өзүңүздүкүн ойлоп табыңыз — мындан ары аны менен кириңиз.", // KY: needs native proofreading

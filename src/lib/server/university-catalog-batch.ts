@@ -34,4 +34,3 @@ export function universityBatchRows(templates: readonly { key: string; content: 
     return { key, name: content.name, country: content.country, programs: content.programs.length, hash, institutionId: existing?.id ?? null, baseVersion: existing?.version ?? 0, state };
   });
 }
-

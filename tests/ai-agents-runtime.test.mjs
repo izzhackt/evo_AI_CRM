@@ -631,7 +631,7 @@ function runRow(overrides = {}) {
     id: RUN_ID, agentKey: "director", status: "running", triggerKind: "command", startedAt: t(0), endedAt: null, durationSeconds: null,
     promptPreview: "Покажи настройки", summary: null, errorCode: null, errorMessage: null, model: "claude-sonnet-5-5", agentVersion: 2,
     sessionId: "sesn_1", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costCents: 0, sendAuthority: false,
-    startedByName: "Сотрудник", actionsCount: 0, draftsCount: 0, ...overrides,
+    startedByName: "Сотрудник", startedByMembershipId: STAFF_ID, actionsCount: 0, draftsCount: 0, ...overrides,
   };
 }
 

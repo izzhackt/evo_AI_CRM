@@ -178,17 +178,18 @@ const CURATOR_CHINA = person(CURATOR_CN, 2);
 const PREVIEW_SALES = person({ ...ADMIN, presentationRole: "sales" }, 3);
 const ADMIN_PERSON = person(ADMIN, 4);
 
-const runOf = (agentKey) => ({
+/** Запуск `RUN`: по умолчанию поручение продажника `SALES_PERSON` (его членство — автор, как пишет миграция 391). */
+const runOf = (agentKey, over = {}) => ({
   id: RUN, agentKey, status: "completed", triggerKind: "command", startedAt: "2026-11-29T09:00:00.000Z", endedAt: "2026-11-29T09:01:00.000Z",
   durationSeconds: 60, promptPreview: "Поручение синтетическое", summary: "Итог синтетический", errorCode: null, errorMessage: null,
   model: "claude-sonnet-5-5", agentVersion: 1, sessionId: "sesn_role_1", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costCents: 0,
-  sendAuthority: false, startedByName: "Сотрудник синтетический 1", actionsCount: 0, draftsCount: 0,
+  sendAuthority: false, startedByName: "Сотрудник синтетический 1", startedByMembershipId: uuid(641), actionsCount: 0, draftsCount: 0, ...over,
 });
 
 /** Подставные база сотрудника, service и Claude: запуск `RUN` и черновик `DRAFT` агента `agentKey`; все вызовы записываются. */
-function world(agentKey, { draftRead } = {}) {
+function world(agentKey, { draftRead, run } = {}) {
   const staffRpc = fakeRpc({
-    ai_agents_run_get_v1: () => ({ data: { run: runOf(agentKey), actions: [], drafts: [] } }),
+    ai_agents_run_get_v1: () => ({ data: { run: runOf(agentKey, run), actions: [], drafts: [] } }),
     ai_agents_run_authorize_v1: () => ({ data: {
       agentKey, title: "Агент синтетический", enabled: true, autoSend: false, model: "claude-sonnet-5-5", runBudgetUsd: 5, membershipId: uuid(641),
       claude: { agentId: "agent_role_1", agentVersion: 1, environmentId: "env_role_1", vaultId: "vlt_role_1" },
@@ -258,6 +259,53 @@ test("рантайм: свой агент и администратор — пр
   const service = world("curator-my");
   const polledService = await pollAiAgentRun({ staffClient: service.staffRpc.client, actor: CURATOR_CHINA }, { runId: RUN, cursor: null }, service.deps);
   assert.equal(polledService.ok, true);
+});
+
+/** Второй продажник: тот же агент роли, но поручение не его. */
+const OTHER_SALES_PERSON = person(SALESPERSON, 5);
+const NO_AUTHOR = { triggerKind: "website_lead", startedByName: null, startedByMembershipId: null };
+const OWNER_ONLY = "Остановить или продолжить поручение могут только его автор и администратор";
+
+test("рантайм: остановить и продолжить поручение могут только его автор и администратор; запуск без автора — только администратор (решение владельца 05.12.2026)", async () => {
+  for (const [label, actor, run, allowed] of [
+    ["автор", SALES_PERSON, {}, true],
+    ["другой продажник, тот же агент", OTHER_SALES_PERSON, {}, false],
+    ["администратор, чужое поручение", ADMIN_PERSON, {}, true],
+    ["продажник, запуск по заявке с сайта", SALES_PERSON, NO_AUTHOR, false],
+    ["администратор, запуск по заявке с сайта", ADMIN_PERSON, NO_AUTHOR, true],
+  ]) {
+    const talk = world("sales", { run });
+    const followUp = await followUpAiAgentRun(roleCtx(actor, talk), { runId: RUN, text: "Ещё вопрос", requestId: REQUEST }, talk.deps);
+    const stop = world("sales", { run });
+    const interrupt = await interruptAiAgentRun(roleCtx(actor, stop), { runId: RUN }, stop.deps);
+    if (allowed) {
+      assert.deepEqual([followUp, interrupt], [{ ok: true }, { ok: true }], label);
+      assert.deepEqual(stop.claude.callsFor("POST", "/v1/sessions/sesn_role_1/events")[0].body, { events: [{ type: "user.interrupt" }] }, `${label}: остановка ушла в сессию`);
+      continue;
+    }
+    for (const [what, result, w] of [["продолжение", followUp, talk], ["остановка", interrupt, stop]]) {
+      assert.deepEqual(result, { ok: false, code: "not_run_owner", message: OWNER_ONLY }, `${label}: ${what}`);
+      assert.equal(w.claude.calls.length, 0, `${label}: ${what} — Claude не вызывается`);
+      assert.equal(w.service.calls.length, 0, `${label}: ${what} — записи нет`);
+      assert.deepEqual(fnsOf(w.staffRpc), ["ai_agents_run_get_v1"], `${label}: ${what} — только чтение запуска`);
+    }
+  }
+});
+
+test("действия раздела: чужое поручение — понятный отказ словами, без Claude", async () => {
+  const actions = await sectionActions();
+  const words = aiAgentsErrorCopy("not_run_owner");
+  assert.equal(words, `${OWNER_ONLY}.`);
+  const w = world("sales");
+  const outcomes = await asStaff(OTHER_SALES_PERSON, w, async () => ({
+    followUp: await actions.followUpAiAgentRunAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, run_id: RUN, text: "Ещё вопрос" })),
+    interrupt: await actions.interruptAiAgentRunAction(RUN),
+    poll: await actions.pollAiAgentRunAction(RUN, null),
+  }));
+  assert.deepEqual(outcomes.followUp, { status: "failed", code: "not_run_owner", message: words, requestId: REQUEST });
+  assert.deepEqual(outcomes.interrupt, { ok: false, code: "not_run_owner", message: words });
+  assert.equal(outcomes.poll.ok, true, "читать чужой запуск своего агента по-прежнему можно");
+  assert.equal(w.claude.callsFor("POST", "/v1/sessions/sesn_role_1/events").length, 0);
 });
 
 test("рантайм: поручение агенту не своей роли — forbidden до базы и Claude; своему — прежний путь", async () => {

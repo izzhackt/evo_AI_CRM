@@ -81,6 +81,7 @@
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/src/$1",
       "^@web/(.*)$": "<rootDir>/../src/$1",
+      "^@leeoniya/ufuzzy$": "<rootDir>/node_modules/@leeoniya/ufuzzy",
       "^react$": "<rootDir>/node_modules/react",
       "^react/(.*)$": "<rootDir>/node_modules/react/$1",
       "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",

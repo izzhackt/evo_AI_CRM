@@ -116,10 +116,11 @@ function bad(code: Extract<AiAgentSyncResult, { ok: false }>["code"], message: s
   return { ok: false, code, message };
 }
 
+/** Слова для человека; технический текст Claude (тип, request-id, сообщение) пишется в `sync_error` и в журнал, не сюда. */
 function describeAnthropicError(error: AnthropicApiError): string {
-  if (error.status === 401 || error.status === 403) return "Claude отклонил ключ API — проверьте EVO_ANTHROPIC_API_KEY";
+  if (error.status === 401 || error.status === 403) return "Claude отклонил ключ API";
   if (error.status === 429) return "Claude ограничил число запросов — повторите через минуту";
-  return `Claude вернул ошибку: ${truncate(error.message, 200)}`;
+  return "Claude вернул ошибку — повторите позже";
 }
 
 /** Среда с именем `evo-crm-agents` в Claude: находится по имени среди неархивных, иначе создаётся. */
@@ -371,12 +372,16 @@ export async function syncAiAgentImpl(
   if (!isAiAgentKey(input.key) || !UUID_PATTERN.test(input.requestId)) return bad("unavailable", "Неизвестный агент");
   const deps = resolveDeps(overrides);
   const anthropic = deps.anthropic();
-  if (!anthropic) return bad("api_key_missing", "Ключ Claude API не задан (EVO_ANTHROPIC_API_KEY)");
+  if (!anthropic) {
+    deps.log({ op: "sync", status: "error", agent: input.key, reason: "api_key_missing" });
+    return bad("api_key_missing", "Ключ Claude API не задан в CRM");
+  }
   let mcpUrl: string;
   try {
     mcpUrl = resolveAiAgentsMcpUrl(deps.env());
   } catch {
-    return bad("unavailable", "Адрес MCP в настройках приложения некорректен (EVO_AI_AGENTS_MCP_URL)");
+    deps.log({ op: "sync", status: "error", agent: input.key, reason: "mcp_url_invalid" });
+    return bad("unavailable", "Адрес CRM для агентов в настройках сервера некорректен");
   }
   const scope = `${ctx.actor.organizationId}:${input.key}`;
   if (inFlight.has(scope)) return bad("conflict", "Синхронизация этого агента уже идёт");

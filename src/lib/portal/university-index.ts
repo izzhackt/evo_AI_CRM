@@ -30,6 +30,7 @@ import {
   catalogUrl,
   type CatalogPhotoSource,
 } from "../catalog-text.ts";
+import { bishkekDay } from "../platform-organization-time.ts";
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
 import { parseCatalogPreparations, type CatalogPreparation } from "./catalog-preparations.ts";
 import { matchesSearch } from "./university-search.ts";
@@ -818,7 +819,7 @@ export type NearestIndexIntake = Readonly<{ kind: "deadline" | "start" | "startM
  * срок подачи, иначе ближайшее начало (дата раньше месяца без даты).
  */
 export function nearestIndexIntake(intakes: readonly IndexIntake[], now: Date): NearestIndexIntake | null {
-  const today = now.toISOString().slice(0, 10);
+  const today = bishkekDay(now);
   const thisMonth = today.slice(0, 7);
   let deadline: string | null = null;
   let start: string | null = null;

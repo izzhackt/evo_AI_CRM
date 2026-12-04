@@ -52,7 +52,7 @@ export default async function ProfessionCardPage({
   // Сбой каталога не роняет страницу: направления остаются текстом.
   let rows: ProfessionProgramRow[] | null = null;
   try {
-    rows = await readProfessionPrograms(actor, body.linked_program_refs, new Date());
+    rows = await readProfessionPrograms(actor, body.linked_program_refs);
   } catch {
     rows = null;
   }

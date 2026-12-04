@@ -23,7 +23,7 @@ function RecoveryEntry({ scope, intent, audience, strings: t, onSaved }: { scope
       if ("packageId" in intent) {
         const result = await readApplicationPackageDetailAction(scope, { studentCaseId: scope.studentCaseId, applicationId: scope.applicationId }, intent.packageId);
         if (!result.ok || result.detail.items.length !== intent.documentReviews.length || result.detail.items.some((item, index) => item.requirementItemId !== intent.documentReviews[index].requirementItemId || item.submission.submissionId !== intent.documentReviews[index].submissionId)) throw Error();
-        setProgramTitle(`${result.detail.program.programTitle} · ${result.detail.program.intakeLabel}`);
+        setProgramTitle([result.detail.program.programTitle, result.detail.program.intakeLabel].filter(Boolean).join(" · "));
         setFiles(result.detail.items.map(item => ({ label: item.definition.label, filename: item.submission.file.originalFilename, version: item.submission.file.versionNo, affected: intent.affectedItemIds.includes(item.requirementItemId), sourceReviewId: intent.reuseApprovals.find(value => value.requirementItemId === item.requirementItemId)?.sourceReviewId })));
       } else {
         const rows = await Promise.all(intent.items.map(async item => {

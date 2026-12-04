@@ -1,11 +1,13 @@
 // Страница «Незавершённые отправки на этом устройстве»: все программы владельца, где отправка комплекта оборвалась.
-// Веб: `src/app/(portal)/portal/package-recovery/page.tsx`. Над каждой программой подпись «вуз, программа, набор» из общего
+// Веб: `src/app/(portal)/portal/package-recovery/page.tsx`. Над каждой программой подпись «вуз, программа» из общего
 // списка «Мои программы» (на сайте подписи нет; без неё при двух программах не понять, к какой относится запись).
 import { View } from "react-native";
 
+import { catalogPreparationProgram } from "@web/lib/portal/catalog-preparations";
+
 import { usePreparations } from "@/api/queries";
 import { PackageOwnerRecovery, PackageRecovery } from "@/features/preparations/PackageRecovery";
-import { PROGRAMS_LIST_ROUTE, selectedProgramOf } from "@/features/preparations/model";
+import { PROGRAMS_LIST_ROUTE } from "@/features/preparations/model";
 import { usePackageStrings } from "@/features/preparations/package-strings";
 import { goStamped } from "@/features/portal/navigation";
 import { LinkButton } from "@/ui/CardParts";
@@ -17,7 +19,7 @@ function ScopeTitle({ applicationId }: { applicationId: string }) {
   const preparations = usePreparations();
   const saved = preparations.data?.find((item) => item.applicationId === applicationId) ?? null;
   if (!saved) return null;
-  const { program, intake } = selectedProgramOf(saved);
+  const program = catalogPreparationProgram(saved);
   return (
     <View style={{ gap: 2 }} testID={`prep-recovery-program-${applicationId}`}>
       <Text variant="caption" tone="text2">
@@ -26,11 +28,6 @@ function ScopeTitle({ applicationId }: { applicationId: string }) {
       <Text variant="body" bold accessibilityRole="header">
         {program?.title ?? saved.content.name}
       </Text>
-      {intake ? (
-        <Text variant="secondary" tone="text2">
-          {intake.label}
-        </Text>
-      ) : null}
     </View>
   );
 }

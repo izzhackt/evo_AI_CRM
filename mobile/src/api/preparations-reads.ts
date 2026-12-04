@@ -1,6 +1,6 @@
 // Чтения экрана «Требования программы» через RPC схемы `platform`. Транспорт приходит аргументом, поэтому слой не знает
 // про Supabase и проверяется без сети. Веб читает то же: страница `portal/preparations/[applicationId]` берёт
-// `student_catalog_preparations_v1` (общая `readPreparations`, она уже есть в `portal-reads.ts`) и
+// `student_catalog_preparations_v2` (общая `readPreparations`, она уже есть в `portal-reads.ts`) и
 // `application_package_readiness_v1` (требования v2, состояние документов и готовность комплекта одним ответом).
 // Форму ответа проверяют строгие разборщики веба целиком: чужая форма - ошибка данных, а не выдуманный пустой список.
 import {

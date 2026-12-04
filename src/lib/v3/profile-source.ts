@@ -49,6 +49,7 @@ import {
   type PlatformStudentCaseState,
   type PlatformStudentCaseView,
 } from "@/lib/platform-admissions";
+import { parseStaffApplicationIntakes } from "@/lib/platform-application-contract";
 import { getPlatformCaseVisa } from "@/lib/platform-case-operations";
 import {
   readCaseNotes,
@@ -164,6 +165,7 @@ type FullCaseData = Readonly<{
   access: CaseSectionAccess;
   studentCase: PlatformStudentCaseSnapshot;
   applications: readonly PlatformApplicationQueueRow[];
+  applicationIntakes: Readonly<Record<string, string | null>> | null;
   visa: PlatformCaseVisa | null;
   finance: PlatformCaseFinanceControl | null;
   studentProfile: PlatformStudentProfileSnapshot | null;
@@ -478,6 +480,22 @@ function profileFacts(
   };
 }
 
+/** «Набор» of every application of the case; a failed read never breaks the card. */
+async function readApplicationIntakes(
+  studentCaseId: string,
+): Promise<Readonly<Record<string, string | null>> | null> {
+  try {
+    const client = await createSupabaseServerClient();
+    const response = await client.schema("platform").rpc(
+      "staff_case_application_intakes_v1",
+      { p_student_case_id: studentCaseId },
+    );
+    return response.error ? null : parseStaffApplicationIntakes(response.data);
+  } catch {
+    return null;
+  }
+}
+
 function admissionsWorkspace(
   data: FullCaseData,
 ): ProfileAdmissionsWorkspace {
@@ -488,6 +506,7 @@ function admissionsWorkspace(
     // now-deleted route workspace read; the case DTO already carries it.
     direction: data.studentCase.admissionsDirection ?? null,
     applications: data.applications,
+    applicationIntakes: data.applicationIntakes,
     visa: data.visa,
     finance: data.finance,
     requestIds: {
@@ -499,6 +518,12 @@ function admissionsWorkspace(
         ]),
       ),
       applicationDetails: Object.fromEntries(
+        data.applications.map((application) => [
+          application.universityApplicationId,
+          randomUUID(),
+        ]),
+      ),
+      applicationIntake: Object.fromEntries(
         data.applications.map((application) => [
           application.universityApplicationId,
           randomUUID(),
@@ -562,6 +587,7 @@ async function loadFullCase(
   const access = caseSectionAccessForState(snapshotAccess, studentCase.state);
   const [
     applicationsPage,
+    applicationIntakes,
     visa,
     sections,
     handoff,
@@ -570,6 +596,7 @@ async function loadFullCase(
     studentApplication,
   ] = await Promise.all([
     listPlatformApplicationsForStudentCase(actor, studentCaseId, { pageSize: 100 }),
+    readApplicationIntakes(studentCaseId),
     getPlatformCaseVisa(actor, studentCaseId),
     readCaseProfileSections(access, {
       finance: () => getPlatformCaseFinanceControl(actor, studentCaseId),
@@ -616,6 +643,7 @@ async function loadFullCase(
     studentApplication,
     studentCase,
     applications: applicationsPage.rows,
+    applicationIntakes,
     visa,
     handoff,
     handoffAcknowledgement,

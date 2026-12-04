@@ -16,7 +16,7 @@ import {
 export type StudentSelectionContext = Readonly<{
   scope: StudentPreparationScope;
   canSelect: boolean;
-  bindings: readonly Readonly<{ applicationId: string; institutionId: string; programId: string; intakeId: string }>[] | null;
+  bindings: readonly Readonly<{ applicationId: string; institutionId: string; programId: string }>[] | null;
   strings: PortalStrings<"preparations">;
 }>;
 
@@ -28,8 +28,6 @@ function selectionError(reason: CatalogPreparationFailure, strings: PortalString
     case "case_ineligible": return strings.caseIneligible;
     case "request_conflict": return strings.requestConflict;
     case "unsupported_country": return strings.unsupportedCountry;
-    case "intake_identity_required": return strings.identityMissing;
-    case "intake_closed": case "intake_expired": return strings.closedIntake;
     default: return strings.choiceUnavailable;
   }
 }
@@ -39,12 +37,11 @@ function subscribePending(callback: () => void) {
   return () => window.removeEventListener("storage", callback);
 }
 
-export function SelectionAction({ context, target, existingApplicationId, blocked, uncertainDeadline }: {
+export function SelectionAction({ context, target, existingApplicationId, blocked }: {
   context: StudentSelectionContext;
   target: Omit<CatalogPreparationIntent, "requestId"> | null;
   existingApplicationId: string | null;
-  blocked: "closedIntake" | "identityMissing" | "unsupportedCountry" | null;
-  uncertainDeadline: boolean;
+  blocked: "unsupportedCountry" | null;
 }) {
   const { scope, strings } = context;
   const router = useRouter();
@@ -117,14 +114,13 @@ export function SelectionAction({ context, target, existingApplicationId, blocke
 
   if (existingApplicationId) return <div className="pt-prep-selection"><Link className="pt-btn" href={`/portal/preparations/${existingApplicationId}`}>{strings.open}</Link></div>;
   // Выбор закрыт для всего дела: одно объяснение стоит над списком программ
-  // (UniversityDetailView), на каждом наборе оно не повторяется.
+  // (UniversityDetailView), на каждой программе оно не повторяется.
   if (!context.canSelect && context.bindings !== null) return null;
   const unavailable = context.bindings === null ? strings.listUnavailable
     : !context.canSelect ? strings.caseIneligible : blocked ? strings[blocked] : null;
   return <div className="pt-prep-selection">
     {unavailable ? <p className="pt-prep-note">{unavailable}</p> : <>
       <p className="pt-prep-note">{strings.selectionHint}</p>
-      {uncertainDeadline ? <p className="pt-prep-note">{strings.confirmDeadline}</p> : null}
       {!terminal ? <button type="button" className="pt-btn" disabled={busy} onClick={select}>
         {busy ? strings.selecting : pending || stored === "pending" ? strings.retrySelection : strings.select}
       </button> : null}

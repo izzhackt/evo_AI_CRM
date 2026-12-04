@@ -2,19 +2,15 @@
 // Источник правил: src/components/portal/home/HomeView.tsx, HomeCase.tsx, HomeHero.tsx и стили
 // `.pt-home-slot[data-slot]` в portal.css (веб #1412, #1489, 18-20.11.2026).
 import { todayForTimeline } from "@web/lib/portal/country-timeline";
-import type { CatalogPreparation } from "@web/lib/portal/catalog-preparations";
 import {
   bishkekDay,
   homeDayMonth,
   homeDaysLabel,
   homeDaysUntil,
-  preparationHomeDates,
   upcomingHomeDates,
   type HomeDateItem,
 } from "@web/lib/portal/home-dates";
 import { formatPortalString, type PortalStrings } from "@web/lib/portal/i18n";
-import type { PublishedUniversity } from "@web/lib/platform-university-catalog";
-import { nearestUniversityIntake } from "@web/lib/portal/universities";
 
 import { actionHref, actionTitle, linkTarget } from "@/domain/presentation";
 import type { StudentPortalOverview } from "@/domain/portal-source";
@@ -90,38 +86,22 @@ function appRoute(href: string): string {
 
 /**
  * Датированные пункты «Ближайших дат» (HomeView.tsx, веб #1489): сроки действий дела (документ ведёт на свою строку
- * «Документов»), сроки своих программ из «Мои программы» (`preparationHomeDates`, ведут на экран программы), дедлайн или
- * старт избранного вуза (месяц старта без дня пропускается; у вуза, чья программа уже в списке, общей строки нет) и
+ * «Документов»), и
  * официальные даты CSCA для выбравшего Китай (`cscaHomeDates`). Свои чтения и выдуманные даты не добавляются.
  */
 export function collectHomeDates(input: Readonly<{
   overview: StudentPortalOverview | null;
-  favorites: readonly PublishedUniversity[] | null;
-  preparations: readonly CatalogPreparation[] | null;
   /** Результат `cscaHomeDates`: пусто не для Китая и пока главная трека CSCA не прочитана. Адреса в нём веба. */
   csca: readonly HomeDateItem[];
   admission: PortalStrings<"admission">;
-  home: PortalStrings<"home">;
   now: Date;
 }>): HomeDate[] {
-  const today = todayForTimeline(input.now);
   const fromActions = (input.overview?.studentActions ?? []).flatMap((action) => {
     if (!action.dueAt) return [];
     return [{ day: bishkekDay(action.dueAt), title: actionTitle(action, input.admission), href: actionHref(action) }];
   });
-  const programDates = preparationHomeDates(input.preparations ?? [], today, input.home);
-  const programInstitutions = new Set(programDates.map((item) => item.institutionId));
-  // Срок программы ведёт на её экран (веб: `/portal/preparations/<applicationId>`), а не на общий список.
-  const fromPrograms = programDates.map(({ day, title, href }) => ({ day, title, href: appRoute(href) }));
-  const fromFavorites = (input.favorites ?? []).flatMap((item) => {
-    if (programInstitutions.has(item.id)) return [];
-    const nearest = nearestUniversityIntake(item.content, input.now);
-    if (nearest === null || nearest.kind === "startMonth") return [];
-    const template = nearest.kind === "deadline" ? input.home.dateDeadline : input.home.dateStart;
-    return [{ day: nearest.value, title: formatPortalString(template, { name: item.content.name }), href: `/universities/${item.id}` }];
-  });
   const fromCsca = input.csca.map((item) => ({ ...item, href: appRoute(item.href) }));
-  return [...fromActions, ...fromPrograms, ...fromFavorites, ...fromCsca];
+  return [...fromActions, ...fromCsca];
 }
 
 /** Отсчёт в шапке: ближайшая дата «Ближайших дат» и сколько до неё дней (0 - сегодня); `overdue` - просроченное дело. */
@@ -138,13 +118,13 @@ export function homeCountdown(input: Readonly<{
   now: Date;
   admission: PortalStrings<"admission">;
 }>): HomeCountdown | null {
-  const today = todayForTimeline(input.now);
   const overdue = (input.overview?.studentActions ?? [])
     .filter((action) => action.dueAt !== null && Date.parse(action.dueAt) < input.now.getTime())
     .sort((a, b) => Date.parse(a.dueAt ?? "") - Date.parse(b.dueAt ?? ""))[0] ?? null;
   if (overdue?.dueAt) {
     return { day: bishkekDay(overdue.dueAt), title: actionTitle(overdue, input.admission), href: actionHref(overdue), days: 0, overdue: true };
   }
+  const today = todayForTimeline(input.now);
   const nearest = upcomingHomeDates(input.dated, today)[0] ?? null;
   return nearest ? { ...nearest, days: homeDaysUntil(nearest.day, today) } : null;
 }

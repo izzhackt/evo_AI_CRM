@@ -19,7 +19,7 @@ const navigate = router.navigate as jest.Mock;
 const scope = { organizationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", membershipId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", studentCaseId: STUDENT_CASE_ID, applicationId: APPLICATION_ID };
 
 async function renderList(tab: "universities" | "programs") {
-  const { transport } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)] });
+  const { transport } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)] });
   await renderPortal(<HomeList tab={tab} onTabChange={() => undefined} favoritesAll={false} onFavoritesAll={() => undefined} now={new Date("2026-11-25T05:00:00Z")} />, testApi(transport));
   await waitFor(() => expect(AsyncStorage.getAllKeys).toHaveBeenCalled());
   await act(async () => undefined);

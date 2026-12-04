@@ -66,6 +66,8 @@ export const COST_CURRENCIES = ["CNY", "MYR", "AED", "TRY", "EUR", "CZK", "USD"]
  * опубликованных строк стоимости.
  */
 export const FX_RATE_CURRENCIES: readonly string[] = [...COST_CURRENCIES.filter((code) => code !== "USD"), "KGS"];
+/** Курс старше этого числа дней CRM помечает как устаревший в стоимости вуза (план 7.5); на «Курсах валют» пометки нет. */
+export const FX_STALE_DAYS = 45;
 
 export type GeoPhoto = Readonly<{
   path: string; width: number; height: number; author: string; authorUrl: string | null;
@@ -86,7 +88,7 @@ export type GeoCost = Readonly<{
   sourceUrl: string | null; verifiedOn: string; confirmedOn: string | null; confirmationReason: string | null; confirmedByName: string | null;
   status: CostStatus; version: number; importKey: string | null;
 }>;
-/** Источник курса необязателен (394): без него sourceName и sourceUrl равны null. ageDays есть в модели, намеренно не рисуется. */
+/** Источник курса необязателен (394): без него sourceName и sourceUrl равны null. ageDays на «Курсах валют» не рисуется. */
 export type GeoFxRate = Readonly<{ currency: string; asOf: string; unitsPerUsd: number; sourceName: string | null; sourceUrl: string | null; setAt: string; ageDays: number; latest: boolean }>;
 export type StaffGeography = Readonly<{ countries: readonly GeoCountry[]; cities: readonly GeoCity[]; institutions: readonly GeoInstitution[]; costs: readonly GeoCost[]; fxRates: readonly GeoFxRate[] }>;
 
@@ -273,6 +275,9 @@ export function usdApprox(minor: number, currency: string, exponent: number, uni
 }
 export function latestRates(rates: readonly GeoFxRate[]): Map<string, GeoFxRate> {
   return new Map(rates.filter((rate) => rate.latest).map((rate) => [rate.currency, rate]));
+}
+export function rateIsStale(rate: Pick<GeoFxRate, "ageDays">): boolean {
+  return rate.ageDays > FX_STALE_DAYS;
 }
 /** «1 USD = 7,1234 CNY». */
 export function formatRate(rate: Pick<GeoFxRate, "unitsPerUsd" | "currency">): string {

@@ -4,7 +4,7 @@ import test from "node:test";
 
 import {
   amountToMinor, catalogTextIssue, cityDraft, cityDraftChanged, cityDraftNotes, cityInput, cityMissing, costDraft, costDraftChanged, costDraftNotes, costInput,
-  draftSync, exactCityInput, exactCostInput, formatCostAmount, fxInput, geographyMessage, geographyRefusal, minorToAmount, parseStaffGeography, usdApprox, FX_RATE_CURRENCIES,
+  draftSync, exactCityInput, exactCostInput, formatCostAmount, fxInput, geographyMessage, geographyRefusal, minorToAmount, parseStaffGeography, rateIsStale, usdApprox, FX_RATE_CURRENCIES,
 } from "../src/lib/catalog-geography.ts";
 import { catalogAgencyUrl, catalogText, catalogUrl } from "../src/lib/catalog-text.ts";
 import { STUDENT_UNIVERSITY_INDEX_TAG } from "../src/lib/portal/university-index-tag.ts";
@@ -54,6 +54,8 @@ test("money: minor units round-trip and USD reference follows SQL catalog_usd_ap
   assert.equal(usdApprox(500000, "USD", 2, 1), null);
   assert.equal(usdApprox(500000, "MYR", 2, null), null);
   assert.equal(formatCostAmount(cost).replace(/\s/g, " "), "от 25 000 до 35 000 CNY");
+  assert.equal(rateIsStale({ ageDays: 45 }), false);
+  assert.equal(rateIsStale({ ageDays: 46 }), true);
 });
 
 test("city card: complete only with photo, text, fact, source and date; photo sources limited", () => {

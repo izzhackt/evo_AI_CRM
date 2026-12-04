@@ -6,7 +6,7 @@ import { Icon } from "@/components/icons";
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
 import {
   COST_CURRENCIES, COST_KINDS, COST_KIND_LABELS, COST_PERIODS, COST_PERIOD_LABELS, COST_SOURCE_KINDS, COST_SOURCE_LABELS, COST_STATUS_LABELS,
-  TEACHING_LANGUAGES, catalogTextIssue, costDraft, costDraftChanged, costDraftNotes, costInput, costWhat, formatCostAmount, usdApprox,
+  TEACHING_LANGUAGES, catalogTextIssue, costDraft, costDraftChanged, costDraftNotes, costInput, costWhat, formatCostAmount, rateIsStale, usdApprox,
   type CostDraft, type CostField, type CostStatus, type GeoCost, type GeoFxRate,
 } from "@/lib/catalog-geography";
 import { UNIVERSITY_LEVELS, UNIVERSITY_LEVEL_LABELS, type UniversityLevel } from "@/lib/platform-university-catalog";
@@ -99,9 +99,13 @@ export function UniversityCosts({ institutionId, country, programs, costs, rates
   );
 }
 
-/** Валюты строк без курса. Возраст курса не подписывается (решение владельца 04.12.2026): дата стоит на «Курсах валют». */
+/** Курсы валют строк: нет курса или курс старше 45 дней. Исправный курс не подписывается. */
 function RateNotes({ currencies, latest }: Readonly<{ currencies: readonly string[]; latest: ReadonlyMap<string, GeoFxRate> }>) {
-  const notes = currencies.filter((code) => !latest.has(code)).map((code) => `Нет курса ${code}: студенты видят сумму в ${code} без ориентира в USD.`);
+  const notes = currencies.flatMap((code) => {
+    const rate = latest.get(code);
+    if (!rate) return [`Нет курса ${code}: студенты видят сумму в ${code} без ориентира в USD.`];
+    return rateIsStale(rate) ? [`Курс ${code} от ${dayText(rate.asOf)} старше 45 дней (${rate.ageDays} дн.): ориентир в USD считается по нему.`] : [];
+  });
   if (!notes.length) return null;
   return (
     <div role="status" className="flex flex-wrap items-start gap-x-3 gap-y-1 rounded-card bg-warn-weak px-4 py-2.5 text-warn" data-testid="university-costs-rate-notes">

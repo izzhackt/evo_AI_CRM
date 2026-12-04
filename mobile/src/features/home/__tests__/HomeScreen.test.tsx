@@ -186,7 +186,7 @@ describe("Главная: выбор страны", () => {
     expect(screen.getByTestId("home-hero")).toBeTruthy();
     expect(screen.queryByTestId("journey-now")).toBeNull();
     expect(screen.queryByTestId("hero-sub")).toBeNull();
-    expect(screen.getAllByTestId(/^country-[A-Z]+$/)).toHaveLength(7); // шесть стран и «Пока не решил»
+    expect(screen.getAllByTestId(/^country-[A-Z]+$/)).toHaveLength(8); // семь стран и «Пока не решил»
     await fireEvent.press(screen.getByTestId("country-MY"));
     await screen.findByTestId("journey-now");
     expect(screen.queryByText("Выберите страну")).toBeNull();

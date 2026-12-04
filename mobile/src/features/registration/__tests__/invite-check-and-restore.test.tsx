@@ -7,6 +7,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { getPortalStrings } from "@web/lib/portal/i18n";
+import { getSignupConfirmationStrings } from "@web/lib/portal/signup-confirmation-i18n";
 
 import { ApplyScreen } from "@/features/registration/ApplyScreen";
 import { loadPendingSignup, savePendingSignup } from "@/features/registration/pending-store";
@@ -72,7 +73,7 @@ const press = (id: string) => fireEvent.press(screen.getByTestId(id));
 const type = (id: string, text: string) => fireEvent.changeText(screen.getByTestId(id), text);
 
 const TEXT = {
-  used: "Эта ссылка уже использована. Если аккаунт создавали вы, войдите.",
+  used: getPortalStrings("apply", "ru")["invite.used"],
   expired: "Срок ссылки истёк. Попросите менеджера прислать новую.",
   // Слова про портал лежат в общем словаре веба: тест читает их оттуда и идёт за словарём.
   unknown: getPortalStrings("apply", "ru")["invite.text"],
@@ -256,7 +257,7 @@ describe("«Подтвердите почту» после перезапуск�
   it.each([
     ["confirmed", "Почта подтверждена. Войдите, чтобы продолжить."],
     ["expired", "Повторная отправка из этой формы недоступна. Если почта ещё не подтверждена, напишите в EVO."],
-    ["account_conflict", "Вы вошли в другой аккаунт. Откройте ссылку в приватном окне или выйдите из текущего аккаунта самостоятельно."],
+    ["account_conflict", getSignupConfirmationStrings("ru").account_conflict],
   ] as const)("итог %s: ожидание стёрто, повтор спрятан, остаётся «Войти»", async (reason, text) => {
     await savePendingSignup({ ...PENDING, retryAfterSeconds: 0 });
     const result: ResendResult = { ok: false, reason };

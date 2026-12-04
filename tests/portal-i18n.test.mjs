@@ -8,6 +8,7 @@ import {
 } from "../src/lib/portal/i18n.ts";
 import { getBoundaryStrings } from "../src/lib/portal/boundary-i18n.ts";
 import { getPasswordRecoveryStrings } from "../src/lib/portal/password-recovery-i18n.ts";
+import { getSignupConfirmationStrings } from "../src/lib/portal/signup-confirmation-i18n.ts";
 import {
   documentReviewDecision,
   documentSlotStatus,
@@ -162,7 +163,6 @@ test("apply ru option labels mirror APPLICATION_LABELS byte-for-byte", () => {
   // PORT-8c — существующие RU-тексты анкеты не меняются). Исключение по решению
   // пользователя 07.11.2026 (345): согласие анкеты принимает ещё и Политику
   // конфиденциальности ({policy} — ссылка), новая версия согласия.
-  assert.equal(ru["question.account"], "Создайте аккаунт EVO");
   assert.equal(
     ru.consentLabel,
     "Согласен передать анкету команде EVO для рассмотрения заявки и связи со мной по вопросам поступления и принимаю {policy}.",
@@ -240,4 +240,19 @@ test("student portal texts say «портал», never «кабинет» (RU an
     walk(getPasswordRecoveryStrings(locale), `recovery.${locale}`);
   }
   assert.deepEqual(found, []);
+});
+
+// 05.12.2026 (владелец): на экранах регистрации — анкета /apply, «Регистрация по приглашению», подтверждение почты и
+// ссылка «Регистрация по ссылке» на входе — слово «портал», а не «аккаунт» (CLAUDE.md, правило 8). «Удалить аккаунт»
+// и тексты согласий живут в своих словарях и здесь не проверяются: их требуют магазины и версии согласий.
+test("registration screens speak of the portal, never of an «аккаунт», in Russian and Kyrgyz", () => {
+  for (const locale of ["ru", "ky"]) {
+    const apply = getPortalStrings("apply", locale);
+    const confirmation = getSignupConfirmationStrings(locale);
+    for (const [key, value] of [...Object.entries(apply), ...Object.entries(confirmation)]) {
+      assert.doesNotMatch(value, /аккаунт/iu, `${locale}: ${key}`);
+    }
+    assert.match(apply.loginLink, /портал/iu, `${locale}: the sign-in link names the portal`);
+    assert.ok(apply.registerLink.length > 0, `${locale}: the sign-in page links to registration`);
+  }
 });

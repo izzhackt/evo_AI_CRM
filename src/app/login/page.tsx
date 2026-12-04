@@ -220,7 +220,7 @@ export default async function LoginPage({
               }}
             />
           </div>
-          {audience !== "staff" && <a href="/apply" className="mt-5 flex min-h-11 items-center justify-center rounded-ctl border border-control-edge px-4 text-sm font-semibold text-fg">{locale === "ky" ? "Студенттик аккаунт түзүү" : "Создать аккаунт студента"}</a>}
+          {audience !== "staff" && <a href="/apply" className="mt-5 flex min-h-11 items-center justify-center rounded-ctl border border-control-edge px-4 text-sm font-semibold text-fg">{getPortalStrings("apply", locale).registerLink}</a>}
           <a
             href={`${audience === "staff" ? PRODUCTION_STUDENT_ORIGIN : PRODUCTION_STAFF_ORIGIN}/login`}
             className="mt-4 inline-flex min-h-11 items-center text-sm text-fg-2 underline-offset-4 hover:text-fg hover:underline focus-visible:underline"

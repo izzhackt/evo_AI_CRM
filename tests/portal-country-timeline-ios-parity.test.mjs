@@ -23,7 +23,7 @@ const rawFile = (key) => readFileSync(new URL(`../src/content/timelines/${key}.j
 const canonical = (text) => `${JSON.stringify(JSON.parse(text), null, 2)}\n`;
 
 test("every timeline file is canonical JSON: no repeated key, no byte order mark, one formatting", () => {
-  assert.deepEqual(COUNTRY_TIMELINE_FILE_KEYS, ["cn", "my", "ae", "tr", "it", "cz", "undecided"]);
+  assert.deepEqual(COUNTRY_TIMELINE_FILE_KEYS, ["cn", "my", "ae", "tr", "it", "cz", "pl", "undecided"]);
   for (const key of COUNTRY_TIMELINE_FILE_KEYS) {
     const text = rawFile(key);
     assert.equal(text.charCodeAt(0) === 0xfeff, false, `${key}.json starts with a byte order mark`);

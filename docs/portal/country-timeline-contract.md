@@ -26,7 +26,7 @@
 | `src/content/timelines/undecided.json` | общий маршрут: 7 рабочих этапов продукта, без дат | `approved` |
 | `src/content/timelines/SCHEMA.md` | схема полей и правила текста | |
 
-- Веб: `src/lib/portal/country-timeline.ts` импортирует все семь файлов и разбирает их при импорте. Импортируйте модуль в серверном компоненте и отдавайте клиенту только результат `selectCountryTimeline` (от 10 до 24 КБ JSON на один путь вместо 260 КБ всех файлов, замер 16.10).
+- Веб: `src/lib/portal/country-timeline.ts` импортирует все файлы (с 05.12.2026 восемь, добавлена Польша) и разбирает их при импорте. Импортируйте модуль в серверном компоненте и отдавайте клиенту только результат `selectCountryTimeline` (от 10 до 24 КБ JSON на один путь вместо 260 КБ всех файлов, замер 16.10).
 - iPhone: те же файлы ресурсами bundle обеих целей (`ios/project.yml`, приложение и `EVOAdmissionsTests`), плоско в корне bundle: `Bundle(for: …).url(forResource: "cn", withExtension: "json")`. Копий в Swift нет. Тест `tests/portal-country-timeline.test.mjs` проверяет, что `project.yml` и `project.pbxproj` указывают ровно на эти семь файлов; сборка `EVOAdmissionsTests` 16.10 положила в bundle файлы, байт в байт равные репозиторию.
 - Правка текста: меняется JSON, растёт `contentVersion`, тест контента должен пройти. Статус страны меняется на `approved` только после подтверждения владельца (план §8.2, §8.5 п. 3).
 

@@ -51,10 +51,10 @@ function l10nObjects(value, path = "$") {
     .flatMap(([key, v]) => l10nObjects(v, `${path}.${key}`));
 }
 
-test("the content folder holds exactly the seven files and every file passes the strict schema", () => {
+test("the content folder holds exactly the eight files and every file passes the strict schema", () => {
   const files = readdirSync(new URL("../src/content/timelines", import.meta.url)).filter((name) => name.endsWith(".json")).sort();
   assert.deepEqual(files, [...COUNTRY_TIMELINE_FILE_KEYS].map((key) => `${key}.json`).sort());
-  assert.deepEqual(COUNTRY_TIMELINE_FILE_KEYS, ["cn", "my", "ae", "tr", "it", "cz", "undecided"]);
+  assert.deepEqual(COUNTRY_TIMELINE_FILE_KEYS, ["cn", "my", "ae", "tr", "it", "cz", "pl", "undecided"]);
   for (const key of COUNTRY_TIMELINE_FILE_KEYS) {
     const file = parseCountryTimelineFile(raw(key), key);
     assert.equal(file.schemaVersion, 1, key);
@@ -134,7 +134,7 @@ test("the strict parser refuses drifted content", () => {
   ];
   for (const [mutate, message] of cases) assert.throws(broken(mutate), message, String(message));
   assert.throws(() => parseCountryTimelineFile(raw("undecided"), "cn"), /not CN|unknown key|missing/);
-  assert.throws(() => parseCountryTimelineFile(cn, "pl"), /unknown file key/);
+  assert.throws(() => parseCountryTimelineFile(cn, "xx"), /unknown file key/);
 });
 
 // Review s4-web-review-1 F1: «на счёте не меньше 2» / «500 долларов США» on 1440 px.
@@ -309,7 +309,7 @@ test("verify items are never shown", () => {
 test("only an approved country is shown as its own timeline; the others show the general route with their name", () => {
   // 18.10.2026: the owner approved Italy, Turkey, UAE and Czechia (decisions Q10), so all six countries show their own path.
   assert.deepEqual(COUNTRY_TIMELINE_FILE_KEYS.filter((key) => COUNTRY_TIMELINES[key].status === "approved"),
-    ["cn", "my", "ae", "tr", "it", "cz", "undecided"]);
+    ["cn", "my", "ae", "tr", "it", "cz", "pl", "undecided"]);
   for (const code of STUDY_COUNTRY_CODES) {
     for (const locale of ["ru", "ky"]) {
       const view = selectCountryTimeline(code, { locale, today: BEFORE });
@@ -325,7 +325,7 @@ test("only an approved country is shown as its own timeline; the others show the
       }
     }
   }
-  for (const [code, steps] of [["AE", 6], ["TR", 6], ["IT", 8], ["CZ", 6]]) {
+  for (const [code, steps] of [["AE", 6], ["TR", 6], ["IT", 8], ["CZ", 7], ["PL", 6]]) {
     for (const locale of ["ru", "ky"]) {
       const view = selectCountryTimeline(code, { locale, today: BEFORE });
       assert.equal(view.kind, "country", `${code} ${locale}`);

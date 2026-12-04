@@ -649,7 +649,7 @@ test("env: EVO_AI_AGENT_AUTOSEND is '', 0 or 1; 1 needs the agent secret and its
     EVO_PLATFORM_SUPABASE_SECRET_KEY: "sb_secret_ssssssssssssssssssssssss", EVO_PLATFORM_ORGANIZATION_ID: "11111111-1111-4111-8111-111111111111",
     EVO_STAFF_ADMIN_LOGIN_EMAIL: "", EVO_PLATFORM_WAHA_INGRESS_ENABLED: "0", EVO_PLATFORM_WAHA_WEBHOOK_HMAC_SECRET: "",
     EVO_PLATFORM_WAHA_INTAKE_SALES_MEMBERSHIP_ID: "", EVO_PLATFORM_P7B_OBSERVABILITY_ENABLED: "0", EVO_PLATFORM_P7B_OBSERVABILITY_SECRET: "",
-    ANTHROPIC_API_KEY: "", ZAI_API_KEY: "", NEXT_PUBLIC_TRANSCRIPTION_SPLINE_SCENE_URL: "", EVO_ENABLE_LOCAL_TRANSCRIPTION: "0",
+    ANTHROPIC_API_KEY: "",
   };
   const text = (extra = {}) => Object.entries({ ...base, ...extra }).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}=${value}`).join("\n");
   const check = (actualText) => validateAppEnvironmentContract({ exampleText, actualText, expectedSupabaseProjectRef: ref });

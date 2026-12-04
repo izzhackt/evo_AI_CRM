@@ -17,7 +17,11 @@
 --      and keep the old shape for an intake binding; the old intake command refuses a programme already chosen
 --      without an intake; the AI dossier labels a programme choice with the case «Набор»;
 --  (g) the new private helpers are callable by no client role; the public commands by authenticated only;
---  (h) the cabinet light poll (309) changes the «Поступление» version when a programme is chosen.
+--  (h) the cabinet light poll (309) changes the «Поступление» version when a programme is chosen;
+--  (i) the application «Набор» and university deadline (owner refinement 04.12): staff set and clear both, a catalogue
+--      choice's deadline is editable, replay/conflict/version/unchanged/invalid are refused, a Student and a member
+--      without case authority are refused; the staff intake read and the v2 readers show them; the dossier prefers the
+--      application «Набор».
 -- Isolated synthetic fixtures only, rolled back: no real person, provider or production action.
 BEGIN;
 
@@ -276,8 +280,8 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.n392_assert(jsonb_array_length(platform.student_catalog_preparations_v2(pg_temp.n392_id(501))) = 3,
   'v2 lists every choice of the case');
 SELECT pg_temp.n392_assert(bool_and(pg_temp.n392_keys(item) = ARRAY['applicationDegree', 'applicationId',
-    'applicationStatus', 'applicationVersion', 'catalogLevel', 'content', 'institutionId', 'programId', 'publicationId',
-    'publicationVersion', 'selectedAt', 'studentCaseId']),
+    'applicationStatus', 'applicationVersion', 'catalogLevel', 'content', 'institutionId', 'intakeLabel', 'programId',
+    'publicationId', 'publicationVersion', 'selectedAt', 'studentCaseId', 'universityDeadlineOn']),
   'v2 rows have the programme shape, the intake choice included')
 FROM jsonb_array_elements(platform.student_catalog_preparations_v2(pg_temp.n392_id(501))) AS item;
 SELECT pg_temp.n392_assert((SELECT array_agg(item ->> 'programId' ORDER BY item ->> 'programId')
@@ -366,6 +370,86 @@ SELECT pg_temp.n392_assert(
   'the dossier labels a programme choice with the case intake and an intake choice as before');
 
 -- ---------------------------------------------------------------------------
+-- (i) «Набор» and the university deadline of the application.
+-- ---------------------------------------------------------------------------
+SET LOCAL request.jwt.claims TO :'n392_admin';
+SET LOCAL ROLE authenticated;
+INSERT INTO n392_receipts SELECT 'intake_set', platform.update_university_application_intake_v1(pg_temp.n392_id(1),
+  (receipt ->> 'applicationId')::UUID, '  сентябрь 2027 ', DATE '2027-05-31', 1, pg_temp.n392_id(920))
+FROM n392_receipts WHERE label = 'student_cs';
+SELECT pg_temp.n392_assert(receipt ->> 'intake_label' = 'сентябрь 2027' AND receipt ->> 'university_deadline_on' = '2027-05-31'
+    AND receipt ->> 'version' = '2', 'staff set the trimmed «Набор» and the deadline of a catalogue choice')
+FROM n392_receipts WHERE label = 'intake_set';
+SELECT pg_temp.n392_assert(platform.update_university_application_intake_v1(pg_temp.n392_id(1),
+    (r.receipt ->> 'applicationId')::UUID, '  сентябрь 2027 ', DATE '2027-05-31', 1, pg_temp.n392_id(920)) = i.receipt,
+  'the same request replays the same receipt')
+FROM n392_receipts r, n392_receipts i WHERE r.label = 'student_cs' AND i.label = 'intake_set';
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
+    'SELECT platform.update_university_application_intake_v1(%L, %L, %L, NULL, 1, %L)',
+    pg_temp.n392_id(1), receipt ->> 'applicationId', 'весна 2028', pg_temp.n392_id(921)))
+  = 'PT409:admissions_version_conflict', 'a stale version is refused') FROM n392_receipts WHERE label = 'student_cs';
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
+    'SELECT platform.update_university_application_intake_v1(%L, %L, %L, %L, 2, %L)',
+    pg_temp.n392_id(1), receipt ->> 'applicationId', 'сентябрь 2027', '2027-05-31', pg_temp.n392_id(922)))
+  = '22023:application_intake_unchanged', 'nothing to change is refused') FROM n392_receipts WHERE label = 'student_cs';
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
+    'SELECT platform.update_university_application_intake_v1(%L, %L, %L, NULL, 2, %L)',
+    pg_temp.n392_id(1), receipt ->> 'applicationId', repeat('я', 121), pg_temp.n392_id(923)))
+  = '22023:application_intake_invalid', 'an over-long «Набор» is refused') FROM n392_receipts WHERE label = 'student_cs';
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
+    'SELECT platform.update_university_application_intake_v1(%L, %L, %L, NULL, 2, %L)',
+    pg_temp.n392_id(1), receipt ->> 'applicationId', E'a\nb', pg_temp.n392_id(924)))
+  = '22023:application_intake_invalid', 'a control character is refused') FROM n392_receipts WHERE label = 'student_cs';
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
+    'SELECT platform.update_university_application_intake_v1(%L, %L, %L, NULL, 2, %L)',
+    pg_temp.n392_id(1), receipt ->> 'applicationId', 'весна 2028', pg_temp.n392_id(920)))
+  = '22023:catalog_preparation_request_conflict' OR pg_temp.n392_error(format(
+    'SELECT platform.update_university_application_intake_v1(%L, %L, %L, NULL, 2, %L)',
+    pg_temp.n392_id(1), receipt ->> 'applicationId', 'весна 2028', pg_temp.n392_id(920))) LIKE '22023:request_id %',
+  'a reused request ID for other values is refused') FROM n392_receipts WHERE label = 'student_cs';
+INSERT INTO n392_receipts SELECT 'intake_clear', platform.update_university_application_intake_v1(pg_temp.n392_id(1),
+  (receipt ->> 'applicationId')::UUID, '', NULL, 2, pg_temp.n392_id(925))
+FROM n392_receipts WHERE label = 'student_cs';
+SELECT pg_temp.n392_assert(receipt -> 'intake_label' = 'null'::JSONB AND receipt -> 'university_deadline_on' = 'null'::JSONB,
+  'an empty «Набор» and no date clear both fields') FROM n392_receipts WHERE label = 'intake_clear';
+SELECT platform.update_university_application_intake_v1(pg_temp.n392_id(1), (receipt ->> 'applicationId')::UUID,
+  'октябрь 2027', DATE '2027-05-31', 3, pg_temp.n392_id(926)) FROM n392_receipts WHERE label = 'student_cs';
+SELECT pg_temp.n392_assert((SELECT item ->> 'intakeLabel' FROM jsonb_array_elements(
+    platform.staff_case_application_intakes_v1(pg_temp.n392_id(501))) item
+    WHERE item ->> 'applicationId' = r.receipt ->> 'applicationId') = 'октябрь 2027'
+  AND jsonb_array_length(platform.staff_case_application_intakes_v1(pg_temp.n392_id(501))) = 3,
+  'the staff intake read lists every application of the case') FROM n392_receipts r WHERE r.label = 'student_cs';
+RESET ROLE;
+SELECT pg_temp.n392_assert((SELECT count(*) = 3 FROM platform.audit_events
+  WHERE organization_id = pg_temp.n392_id(1) AND action = 'application.details.update'
+    AND reason = 'University application intake and deadline updated'), 'one journal row per accepted change');
+
+SET LOCAL request.jwt.claims TO :'n392_student';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.n392_assert((SELECT item ->> 'intakeLabel' = 'октябрь 2027' AND item ->> 'universityDeadlineOn' = '2027-05-31'
+    FROM jsonb_array_elements(platform.student_catalog_preparations_v2(pg_temp.n392_id(501))) item
+    WHERE item ->> 'programId' = 'cs'), 'the Student reads the «Набор» and the deadline');
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
+    'SELECT platform.update_university_application_intake_v1(%L, %L, %L, NULL, 4, %L)',
+    pg_temp.n392_id(1), receipt ->> 'applicationId', 'весна 2028', pg_temp.n392_id(927))) LIKE '42501:%',
+  'a Student cannot change it') FROM n392_receipts WHERE label = 'student_cs';
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format('SELECT platform.staff_case_application_intakes_v1(%L)',
+    pg_temp.n392_id(501))) LIKE '42501:%', 'a Student cannot use the staff intake read');
+RESET ROLE;
+SET LOCAL request.jwt.claims TO :'n392_sales';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.n392_assert(pg_temp.n392_error(format(
+    'SELECT platform.update_university_application_intake_v1(%L, %L, %L, NULL, 4, %L)',
+    pg_temp.n392_id(1), receipt ->> 'applicationId', 'весна 2028', pg_temp.n392_id(928))) LIKE '42501:%',
+  'a member without case authority cannot change it') FROM n392_receipts WHERE label = 'student_cs';
+RESET ROLE;
+SELECT pg_temp.n392_assert(
+    jsonb_path_query_first(platform_private.ai_agent_case_dossier_build(pg_temp.n392_id(1), pg_temp.n392_id(501), 0),
+      '$.** ? (exists (@.application_id) && @.program == "N392 computer science")')
+    @> '{"intake_label": "октябрь 2027", "deadline": "2027-05-31"}'::JSONB,
+  'the dossier shows the application «Набор» and deadline');
+
+-- ---------------------------------------------------------------------------
 -- (g) Grants.
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.n392_assert(bool_and(has_function_privilege('authenticated', f, 'EXECUTE')
@@ -375,7 +459,9 @@ FROM unnest(ARRAY[
   'platform.student_select_catalog_program_v1(uuid,uuid,text,bigint,uuid)'::REGPROCEDURE,
   'platform.staff_select_catalog_program_v1(uuid,uuid,uuid,text,bigint,uuid)'::REGPROCEDURE,
   'platform.student_catalog_preparations_v2(uuid)'::REGPROCEDURE,
-  'platform.staff_case_catalog_preparations_v2(uuid)'::REGPROCEDURE]) AS f;
+  'platform.staff_case_catalog_preparations_v2(uuid)'::REGPROCEDURE,
+  'platform.update_university_application_intake_v1(uuid,uuid,text,date,bigint,uuid)'::REGPROCEDURE,
+  'platform.staff_case_application_intakes_v1(uuid)'::REGPROCEDURE]) AS f;
 SELECT pg_temp.n392_assert(bool_and(NOT has_function_privilege(r, f, 'EXECUTE')),
   'private helpers: no client role')
 FROM unnest(ARRAY[

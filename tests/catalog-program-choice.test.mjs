@@ -75,6 +75,18 @@ test("the v2 list reads every programme choice and fails as a whole on a bad row
   assert.equal(parseCatalogProgramPreparations({}, id(501)), null);
 });
 
+test("the application «Набор» and deadline are optional, read tolerantly and checked when present", () => {
+  assert.deepEqual(
+    parseCatalogProgramPreparations([row()], id(501)).map(({ intakeLabel, universityDeadlineOn }) => ({ intakeLabel, universityDeadlineOn })),
+    [{ intakeLabel: null, universityDeadlineOn: null }], "absent keys read as not filled");
+  const filled = parseCatalogProgramPreparations([row({ intakeLabel: "сентябрь 2027", universityDeadlineOn: "2027-05-31" })], id(501))[0];
+  assert.equal(filled.intakeLabel, "сентябрь 2027");
+  assert.equal(filled.universityDeadlineOn, "2027-05-31");
+  assert.equal(parseCatalogProgramPreparations([row({ intakeLabel: "" })], id(501)), null);
+  assert.equal(parseCatalogProgramPreparations([row({ intakeLabel: "x".repeat(121) })], id(501)), null);
+  assert.equal(parseCatalogProgramPreparations([row({ universityDeadlineOn: "31.05.2027" })], id(501)), null);
+});
+
 test("refusals of the programme command map to the same closed list", () => {
   for (const reason of ["case_ineligible", "stale_publication", "program_unavailable", "unsupported_country"]) {
     assert.equal(catalogPreparationFailure({ code: "PT409", message: `catalog_preparation_${reason}` }), reason);

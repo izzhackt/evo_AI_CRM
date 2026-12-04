@@ -253,6 +253,10 @@ export type CatalogProgramPreparation = CatalogProgramBinding & Readonly<{
   applicationStatus: PlatformApplicationStatus;
   applicationVersion: string;
   content: UniversityContent;
+  /** «Набор» заявки (свободный текст куратора) или null — не заполнен; поле читается терпимо. */
+  intakeLabel: string | null;
+  /** Срок вуза заявки (YYYY-MM-DD) или null — не заполнен. */
+  universityDeadlineOn: string | null;
 }>;
 
 export type CatalogProgramActionResult =
@@ -264,6 +268,19 @@ const PROGRAM_BINDING_KEYS = [
   "applicationId", "studentCaseId", "institutionId", "programId", "publicationId",
   "publicationVersion", "catalogLevel", "applicationDegree", "selectedAt",
 ] as const;
+
+const CALENDAR_DATE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
+
+/** Необязательное поле заявки: нет ключа или null — null; есть — проверяется; неверное — undefined (ошибка строки). */
+function optionalIntakeLabel(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return null;
+  return typeof value === "string" && value.length >= 1 && value.length <= 120 && value === value.trim()
+    && !/[\u0000-\u001f\u007f]/u.test(value) ? value : undefined;
+}
+function optionalDeadline(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return null;
+  return typeof value === "string" && CALENDAR_DATE.test(value) ? value : undefined;
+}
 
 function present(row: Record<string, unknown>, keys: readonly string[]): boolean {
   return keys.every((key) => Object.hasOwn(row, key));
@@ -323,10 +340,13 @@ export function parseCatalogProgramPreparations(
     if (!content || !isPlatformApplicationCountryCode(content.country)) return null;
     const program = content.programs.find((entry) => entry.id === binding.programId);
     if (!program || program.level !== binding.catalogLevel) return null;
+    const intakeLabel = optionalIntakeLabel(row.intakeLabel);
+    const universityDeadlineOn = optionalDeadline(row.universityDeadlineOn);
+    if (intakeLabel === undefined || universityDeadlineOn === undefined) return null;
     applicationIds.add(binding.applicationId);
     result.push({
       ...binding, applicationStatus: row.applicationStatus as PlatformApplicationStatus,
-      applicationVersion: row.applicationVersion as string, content,
+      applicationVersion: row.applicationVersion as string, content, intakeLabel, universityDeadlineOn,
     });
   }
   return result;

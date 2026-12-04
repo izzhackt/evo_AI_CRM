@@ -32,8 +32,15 @@
 --      фрагмента), чтобы выбор программы обновлял экран; ответ опроса прежний, версия у всех один раз сменится.
 --   8. Старая команда выбора набора отказывает (`catalog_preparation_intake_unavailable`), если та же программа уже выбрана
 --      без набора, — вторая заявка на одну программу не появляется (на проде недостижимо: у наборов нет `id`).
---   9. Досье дела для ИИ-агента (382): у программного выбора подпись набора — из поля дела «Набор», `intake_identity`
---      'missing'; у выбора набора — как прежде.
+--   9. Досье дела для ИИ-агента (382): у программного выбора подпись набора — «Набор» заявки (10), иначе поле дела «Набор»;
+--      `intake_identity` 'missing'; у выбора набора — как прежде.
+--  10. Уточнение владельца 04.12.2026: у заявки необязательные «Набор» (`university_applications.intake_label`, свободный
+--      текст, «сентябрь 2027») и срок вуза (`university_deadline_on`, уже есть). Их заполняет и правит куратор в подготовке и
+--      позже: команда `platform.update_university_application_intake_v1` (строгая запись, повтор по `request_id`, журнал
+--      `application.details.update`). Триггер 214 больше не запрещает менять срок вуза у заявки из каталога (раньше срок
+--      копировался из набора и был частью выбора). Чтение для карточки дела — `platform.staff_case_application_intakes_v1`;
+--      в чтениях v2 у каждого выбора есть `intakeLabel` и `universityDeadlineOn` заявки (студент видит их только для чтения).
+--      Подсказок из каталога нет: каталог наборов больше не содержит (срез 3).
 --
 -- Безопасно для production: привязок на проде 0; новые объекты и проверяемые замены; права прежние. Применение — отдельный
 -- gate владельца. Повторный запуск отказывает: a392_already_applied (55000).
@@ -47,6 +54,8 @@ BEGIN
   -- Полная замена пишется против тел 214; если их уже меняли, миграцию надо пересмотреть.
   IF (SELECT md5(prosrc) FROM pg_proc WHERE oid = 'platform_private.guard_catalog_preparation_insert()'::REGPROCEDURE)
       IS DISTINCT FROM '7a368d6ea3c70c4f527d2cda55b8c575'
+    OR (SELECT md5(prosrc) FROM pg_proc WHERE oid = 'platform_private.guard_catalog_preparation_application()'::REGPROCEDURE)
+      IS DISTINCT FROM '413d43aba226fa71f05f9ceea0075d5c'
     OR (SELECT md5(prosrc) FROM pg_proc
       WHERE oid = 'platform_private.catalog_preparations_for_case(uuid,uuid,boolean)'::REGPROCEDURE)
       IS DISTINCT FROM '96b5b25a1b2d605bc7b5ee20c58ed5e0'
@@ -268,7 +277,8 @@ DECLARE result JSONB;
 BEGIN
   PERFORM 1 FROM platform_private.catalog_preparation_actor(p_organization_id, p_student_case_id, p_student, FALSE);
   SELECT COALESCE(jsonb_agg(platform_private.catalog_program_binding_json(b.application_id)
-    || jsonb_build_object('applicationStatus', a.status, 'applicationVersion', a.version::TEXT, 'content', p.content)
+    || jsonb_build_object('applicationStatus', a.status, 'applicationVersion', a.version::TEXT, 'content', p.content,
+      'intakeLabel', a.intake_label, 'universityDeadlineOn', a.university_deadline_on)
     ORDER BY b.selected_at, b.application_id), '[]'::JSONB)
   INTO result
   FROM platform_private.catalog_preparation_bindings b
@@ -370,9 +380,115 @@ BEGIN
   IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
     RAISE EXCEPTION 'a392_dossier_anchor_drift' USING ERRCODE = '55000';
   END IF;
+  definition := replace(definition, old_fragment, new_fragment);
+  old_fragment := $old$ELSE NULLIF(platform_private.ai_agent_dossier_cut(btrim(COALESCE(s.intake, '')), 60), '') END AS intake_label$old$;
+  new_fragment := $new$ELSE COALESCE(NULLIF(platform_private.ai_agent_dossier_cut(btrim(COALESCE(u.intake_label, '')), 60), ''),
+          NULLIF(platform_private.ai_agent_dossier_cut(btrim(COALESCE(s.intake, '')), 60), '')) END AS intake_label$new$;
+  IF (length(definition) - length(replace(definition, old_fragment, ''))) / length(old_fragment) <> 1 THEN
+    RAISE EXCEPTION 'a392_dossier_anchor_drift' USING ERRCODE = '55000';
+  END IF;
   EXECUTE replace(definition, old_fragment, new_fragment);
 END
 $a392_dossier$;
+
+-- 10. «Набор» и срок вуза у заявки — необязательные, заполняет куратор.
+ALTER TABLE platform.university_applications
+  ADD COLUMN intake_label TEXT NULL
+    CONSTRAINT university_applications_intake_label_check
+    CHECK (intake_label IS NULL OR (char_length(intake_label) BETWEEN 1 AND 120
+      AND intake_label = btrim(intake_label) AND intake_label !~ '[[:cntrl:]]'));
+
+-- Триггер 214: выбор программы по-прежнему неизменен (вуз, название, программа, страна, степень, итоговый статус), а срок
+-- вуза теперь правит куратор — он больше не часть выбора.
+CREATE OR REPLACE FUNCTION platform_private.guard_catalog_preparation_application()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM platform_private.catalog_preparation_bindings b
+    WHERE b.application_id = OLD.id AND b.organization_id = OLD.organization_id) THEN
+    IF ROW(NEW.catalog_institution_id, NEW.institution_name, NEW.program_name, NEW.country, NEW.degree)
+       IS DISTINCT FROM ROW(OLD.catalog_institution_id, OLD.institution_name, OLD.program_name, OLD.country, OLD.degree)
+    THEN RAISE EXCEPTION 'catalog_preparation_binding_immutable' USING ERRCODE = '55000'; END IF;
+    IF OLD.status IN ('rejected','enrolled','withdrawn','closed')
+      AND NEW.status NOT IN ('rejected','enrolled','withdrawn','closed')
+    THEN RAISE EXCEPTION 'catalog_preparation_terminal' USING ERRCODE = 'PT409'; END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION platform.update_university_application_intake_v1(
+  p_organization_id UUID, p_university_application_id UUID, p_intake_label TEXT,
+  p_university_deadline_on DATE, p_expected_version BIGINT, p_request_id UUID
+) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE actor RECORD; target_case_id UUID; application_row platform.university_applications%ROWTYPE;
+  label TEXT := NULLIF(btrim(p_intake_label), ''); replay_shape JSONB; replayed JSONB; result JSONB;
+  next_version BIGINT; changed_at TIMESTAMPTZ;
+  fixed_reason CONSTANT TEXT := 'University application intake and deadline updated';
+BEGIN
+  -- Строгая запись: пустая строка — «нет набора»; длинный текст, управляющие символы и бесконечная дата — отказ.
+  IF p_organization_id IS NULL OR p_university_application_id IS NULL OR p_request_id IS NULL
+    OR p_expected_version IS NULL OR p_expected_version < 1
+    OR (p_intake_label IS NOT NULL AND (p_intake_label ~ '[[:cntrl:]]' OR char_length(p_intake_label) > 120))
+    OR (p_university_deadline_on IS NOT NULL AND (NOT pg_catalog.isfinite(p_university_deadline_on)
+      OR p_university_deadline_on NOT BETWEEN DATE '2000-01-01' AND DATE '2100-12-31'))
+  THEN RAISE EXCEPTION 'application_intake_invalid' USING ERRCODE = '22023'; END IF;
+  PERFORM platform_private.lock_p2d_request(p_request_id);
+  PERFORM 1 FROM platform_private.require_domain_actor(p_organization_id, 'application.manage');
+  SELECT application.student_case_id INTO target_case_id FROM platform.university_applications application
+    WHERE application.organization_id = p_organization_id AND application.id = p_university_application_id;
+  IF target_case_id IS NULL THEN RAISE EXCEPTION 'University application is unavailable' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO actor FROM platform_private.require_case_operator(p_organization_id, target_case_id, 'application.manage');
+  replay_shape := jsonb_build_object('organization_id', p_organization_id,
+    'university_application_id', p_university_application_id, 'intake_label', label,
+    'university_deadline_on', p_university_deadline_on, 'expected_version', p_expected_version::TEXT,
+    'request_id', p_request_id, 'actor_membership_id', actor.actor_membership_id);
+  replayed := platform_private.replay_audit(p_request_id, 'application.details.update', 'university_application',
+    p_university_application_id, fixed_reason, replay_shape);
+  IF replayed IS NOT NULL THEN RETURN replayed; END IF;
+  -- Порядок блокировок, как у правки заявки (118): дело, затем строки заявок дела; права проверяются снова после ожидания.
+  PERFORM 1 FROM platform.student_cases c WHERE c.organization_id = p_organization_id AND c.id = target_case_id FOR UPDATE;
+  PERFORM application.id FROM platform.university_applications application
+    WHERE application.organization_id = p_organization_id AND application.student_case_id = target_case_id
+    ORDER BY application.id FOR UPDATE;
+  SELECT * INTO application_row FROM platform.university_applications application
+    WHERE application.organization_id = p_organization_id AND application.id = p_university_application_id;
+  IF application_row.id IS NULL OR application_row.student_case_id IS DISTINCT FROM target_case_id
+  THEN RAISE EXCEPTION 'University application is unavailable' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO actor FROM platform_private.require_case_operator(p_organization_id, target_case_id, 'application.manage');
+  IF application_row.version <> p_expected_version OR application_row.version = 9223372036854775807
+  THEN RAISE EXCEPTION 'admissions_version_conflict' USING ERRCODE = 'PT409'; END IF;
+  IF application_row.intake_label IS NOT DISTINCT FROM label
+    AND application_row.university_deadline_on IS NOT DISTINCT FROM p_university_deadline_on
+  THEN RAISE EXCEPTION 'application_intake_unchanged' USING ERRCODE = '22023'; END IF;
+  UPDATE platform.university_applications application
+    SET intake_label = label, university_deadline_on = p_university_deadline_on, version = application_row.version + 1
+    WHERE application.organization_id = p_organization_id AND application.id = p_university_application_id
+    RETURNING application.version, application.updated_at INTO next_version, changed_at;
+  result := replay_shape || jsonb_build_object('student_case_id', target_case_id, 'version', next_version::TEXT,
+    'changed_at', changed_at);
+  INSERT INTO platform.audit_events (organization_id, actor_kind, actor_profile_id, actor_principal, action,
+    resource_type, resource_id, before_state, after_state, reason, request_id)
+  VALUES (p_organization_id, 'user', actor.actor_profile_id, 'auth:' || actor.actor_auth_user_id::TEXT,
+    'application.details.update', 'university_application', p_university_application_id,
+    jsonb_build_object('intake_label', application_row.intake_label,
+      'university_deadline_on', application_row.university_deadline_on, 'version', application_row.version::TEXT),
+    result, fixed_reason, p_request_id);
+  RETURN result;
+END $$;
+
+-- «Набор» заявок дела для карточки сотрудника (тот же круг, что читает заявки дела: case.read.full на дело).
+CREATE FUNCTION platform.staff_case_application_intakes_v1(p_student_case_id UUID)
+RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE a RECORD; result JSONB;
+BEGIN
+  SELECT * INTO a FROM platform.current_actor_authority();
+  IF a.membership_id IS NULL OR a.platform_role = 'student' OR p_student_case_id IS NULL
+    OR NOT platform_private.staff_can_access_for_actor(a.organization_id, 'case.read.full', 'student_case', p_student_case_id)
+  THEN RAISE EXCEPTION 'application_intake_unavailable' USING ERRCODE = '42501'; END IF;
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('applicationId', u.id, 'intakeLabel', u.intake_label) ORDER BY u.id), '[]'::JSONB)
+    INTO result FROM platform.university_applications u
+    WHERE u.organization_id = a.organization_id AND u.student_case_id = p_student_case_id;
+  RETURN result;
+END $$;
 
 -- 7. «Лёгкий опрос» кабинета (309): версия раздела «Поступление» считается по v2, иначе выбор программы не обновит экран.
 DO $a392_poll$
@@ -395,13 +511,17 @@ REVOKE ALL ON FUNCTION
   platform.student_select_catalog_program_v1(UUID,UUID,TEXT,BIGINT,UUID),
   platform.staff_select_catalog_program_v1(UUID,UUID,UUID,TEXT,BIGINT,UUID),
   platform.student_catalog_preparations_v2(UUID),
-  platform.staff_case_catalog_preparations_v2(UUID)
+  platform.staff_case_catalog_preparations_v2(UUID),
+  platform.update_university_application_intake_v1(UUID,UUID,TEXT,DATE,BIGINT,UUID),
+  platform.staff_case_application_intakes_v1(UUID)
 FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION
   platform.student_select_catalog_program_v1(UUID,UUID,TEXT,BIGINT,UUID),
   platform.staff_select_catalog_program_v1(UUID,UUID,UUID,TEXT,BIGINT,UUID),
   platform.student_catalog_preparations_v2(UUID),
-  platform.staff_case_catalog_preparations_v2(UUID)
+  platform.staff_case_catalog_preparations_v2(UUID),
+  platform.update_university_application_intake_v1(UUID,UUID,TEXT,DATE,BIGINT,UUID),
+  platform.staff_case_application_intakes_v1(UUID)
 TO authenticated;
 NOTIFY pgrst, 'reload schema';
 COMMIT;

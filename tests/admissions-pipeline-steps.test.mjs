@@ -163,7 +163,8 @@ test("the board places every card by columnFor and takes its steps from the «С
   const page = read("src/app/(staff)/admissions-pipeline/page.tsx");
   assert.match(engine, /const direction = admissionsPipelineDirectionOfCountry\(query\.country\);/u);
   assert.match(engine, /const tabStages = pipelineTabSteps\(direction, tab\)\.map\(\(step\) => step\.key\);/u);
-  assert.match(board, /rows=\{board\.cards\.filter\(\(row\) => board\.columnOf\(row\) === stage\)\}/u);
+  // Колонка получает дела, отобранные поиском (`cards`), и раскладывает их тем же columnOf.
+  assert.match(board, /rows=\{cards\.filter\(\(row\) => board\.columnOf\(row\) === stage\)\}/u);
   assert.doesNotMatch(board, /row\.pipelineStage === stage/u, "no card is filtered by its raw step");
   assert.match(page, /stageTabFor\(row\.pipelineStage, direction\) === tabKey/u);
   // Фильтр «Страна» (решение владельца 03.12.2026: отдельного переключателя нет) уже передаётся в чтение доски.

@@ -564,7 +564,9 @@ test("«Воронка поступления» (25.11.2026): «Страна» �
     "куратор из адреса, которого нет в списке, не пропадает из панели");
   assert.match(page, /const resetHref = boardHref\(\{ tab: query\.tab, q: null, country: null, curator: null \}\);/u, "«Сбросить» снимает оба");
   assert.match(page, /<FilterPanel menus=\{filterMenus\} resetHref=\{filtersActive \? resetHref : null\} \/>/u, "«Сбросить» в панели, когда что-то выбрано");
-  assert.match(page, /const reset = query\.q !== null && query\.country === null && query\.curator === null \? <BoardReset href=\{resetHref\} \/> : null;/u);
+  // 04.12.2026: поиск отбирает карточки на месте и стирается своей кнопкой «Очистить поиск» в поле, отдельной ссылки «Сбросить» в строке нет.
+  assert.match(page, /<BoardInstantSearch\s/u);
+  assert.doesNotMatch(page, /<BoardReset /u);
 });
 
 test("«Воронка поступления» (26.11.2026): длинная колонка — первые 20 дел и «Показать ещё»; куратор на карточке — видимым коротким именем, круг только украшает", () => {

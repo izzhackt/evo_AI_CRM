@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { filterBySearch, matchesQuery, rankBySearch, searchKey, searchLevel, SEARCH_LEVEL } from "../src/lib/search-match.ts";
+import { admissionsCaseSearchFields, filterAdmissionsCases } from "../src/lib/v3/admissions-board-search.ts";
+import { matchesSearch, searchUniversities } from "../src/lib/portal/university-search.ts";
+
+// Выдуманные записи: имя, куратор, страна, вуз.
+const people = [
+  ["Aivar Tokonov", "Умут", "Китай", "Zhejiang University"],
+  ["Азимбек Сыдыков", "Абдылда", "Малайзия", "UCSI University"],
+  ["Алёна Ким", null, "Китай", null],
+  ["Али Осмонов", "Умут", "Турция", null],
+  ["Асель Бакирова", "Абдылда", "Малайзия", "Taylor's University"],
+  ["Эльмира Жумабаева", "Умут", "Турция", "Boğaziçi Üniversitesi"],
+];
+const names = (query) => filterBySearch(people, query, (person) => person).map((person) => person[0]);
+
+test("Latin and Cyrillic spellings find each other in both directions", () => {
+  assert.deepEqual(names("Айвар"), ["Aivar Tokonov"]);
+  assert.deepEqual(names("aivar"), ["Aivar Tokonov"]);
+  assert.deepEqual(names("Azimbek"), ["Азимбек Сыдыков"]);
+  assert.deepEqual(names("Zhumabaeva"), ["Эльмира Жумабаева"]);
+  assert.equal(searchKey("Айбек"), searchKey("Aybek"));
+  assert.equal(searchKey("Хасан"), searchKey("Khasan"));
+  // Кыргызские буквы ө ү ң сводятся к o u n.
+  assert.equal(searchKey("Өмүрбек Аңсар"), searchKey("Omurbek Ansar"));
+});
+
+test("case and ё/е do not matter", () => {
+  assert.deepEqual(names("алена"), ["Алёна Ким"]);
+  assert.deepEqual(names("АЛЁНА"), ["Алёна Ким"]);
+  assert.ok(matchesQuery("Семён", "семен"));
+});
+
+test("a typo of one letter still finds the person, from four letters", () => {
+  assert.deepEqual(names("Азимбекк"), ["Азимбек Сыдыков"]);
+  assert.deepEqual(names("Азимбке"), ["Азимбек Сыдыков"]);
+  assert.equal(searchLevel("Азимбке", "Азимбек Сыдыков"), SEARCH_LEVEL.fuzzy);
+  assert.deepEqual(names("Акивар"), ["Aivar Tokonov"]);
+});
+
+test("one or two letters match only word starts (and substrings from two), never typos", () => {
+  // Одна буква — только начала слов: у «Эльмиры» ни одно слово не начинается на «а».
+  assert.deepEqual(names("а"), ["Aivar Tokonov", "Азимбек Сыдыков", "Алёна Ким", "Али Осмонов", "Асель Бакирова"]);
+  assert.deepEqual(names("ас"), ["Асель Бакирова"]);
+  assert.deepEqual(names("зз"), []);
+  // Три буквы — ещё без опечаток: «али» не находит «Асель» через «Taylor's».
+  assert.deepEqual(names("али"), ["Али Осмонов"]);
+  assert.deepEqual(names("юю"), []);
+});
+
+test("every word of the query may hit a different field: curator, country, university", () => {
+  assert.deepEqual(names("Абдылда"), ["Азимбек Сыдыков", "Асель Бакирова"]);
+  assert.deepEqual(names("малайзия"), ["Азимбек Сыдыков", "Асель Бакирова"]);
+  assert.deepEqual(names("taylor"), ["Асель Бакирова"]);
+  assert.deepEqual(names("bogazici"), ["Эльмира Жумабаева"]);
+  assert.deepEqual(names("айвар китай"), ["Aivar Tokonov"]);
+  assert.deepEqual(names("айвар турция"), []);
+});
+
+test("an empty query keeps everything; ranking puts exact and prefix before substring and typo", () => {
+  assert.equal(names("   ").length, people.length);
+  assert.equal(names("—").length, people.length);
+  const items = ["Ivanova Aliya", "Ali", "Kalinina", "Alina"];
+  assert.deepEqual(rankBySearch(items, "али", (item) => [item]), ["Ali", "Ivanova Aliya", "Alina", "Kalinina"]);
+});
+
+test("the admissions board searches student, curator, country word and university of a case", () => {
+  const row = (studentDisplayName, currentCuratorDisplayName, targetCountry, primaryInstitutionName) =>
+    ({ studentDisplayName, currentCuratorDisplayName, targetCountry, primaryInstitutionName });
+  const rows = [row("Aivar Tokonov", "Умут Асанов", "CN", "Zhejiang University"), row("Асель Бакирова", "Абдылда", "MY", null)];
+  const found = (query) => filterAdmissionsCases(rows, query).map((item) => item.studentDisplayName);
+  assert.deepEqual(found("Айвар"), ["Aivar Tokonov"]);
+  assert.deepEqual(found("китай"), ["Aivar Tokonov"]);
+  assert.deepEqual(found("малайз"), ["Асель Бакирова"]);
+  assert.deepEqual(found("умут"), ["Aivar Tokonov"]);
+  assert.deepEqual(found("zhejiang"), ["Aivar Tokonov"]);
+  assert.deepEqual(found(""), ["Aivar Tokonov", "Асель Бакирова"]);
+  assert.ok(admissionsCaseSearchFields(rows[0]).includes("Zhejiang University"));
+});
+
+test("student university search keeps its rules: empty finds nothing, diacritics and apostrophes fold", () => {
+  const items = [{ name: "Boğaziçi University", search: "Стамбул Турция" }, { name: "Xi’an Jiaotong University", search: "Сиань Китай" }];
+  assert.deepEqual(searchUniversities(items, ""), []);
+  assert.deepEqual(searchUniversities(items, "bogazici").map((item) => item.name), ["Boğaziçi University"]);
+  assert.deepEqual(searchUniversities(items, "Xi'an").map((item) => item.name), ["Xi’an Jiaotong University"]);
+  assert.deepEqual(searchUniversities(items, "стамбул").map((item) => item.name), ["Boğaziçi University"]);
+  assert.equal(matchesSearch("Universiti Malaya", ""), false);
+  assert.equal(matchesSearch("Universiti Malaya", "малая"), true);
+});
+
+test("a run of one letter is not shortened into a one-letter query", () => {
+  assert.notEqual(searchKey("zzz").length, 1);
+  assert.deepEqual(filterBySearch(["Zayed University", "Zhejiang University"], "zzz", (item) => [item]), []);
+});

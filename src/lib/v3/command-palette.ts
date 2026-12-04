@@ -13,6 +13,7 @@ import type { ActivePlatformActor } from "../platform-auth.ts";
 import { staffCanAccessRoute, staffPresentationCan } from "../platform-access.ts";
 import type { V3Navigation, V3NavigationLink } from "./navigation.ts";
 import { caseCountry, caseDegree } from "./wording.ts";
+import { matchesQuery } from "../search-match.ts";
 
 /** Поиск начинается с двух символов: один символ находит почти всех. */
 export const PALETTE_MIN_QUERY = 2;
@@ -153,15 +154,12 @@ export function paletteDestinations(navigation: Pick<V3Navigation, "home" | "gro
   ];
 }
 
-function fold(value: string): string {
-  return value.toLocaleLowerCase("ru").replaceAll("ё", "е");
-}
-
-/** Совпадение по началу любого слова названия или отдела: «зад» → «Задачи», «вор» → обе «Воронки». */
+/**
+ * Совпадение названия или отдела общим поиском (`src/lib/search-match.ts`): начало слова («зад» → «Задачи», «вор» → обе
+ * «Воронки»), подстрока, опечатка, ё = е и раскладка латиницей. Пустой запрос подходит всем.
+ */
 export function paletteMatches(query: string, ...texts: readonly string[]): boolean {
-  const needle = fold(query.trim());
-  if (!needle) return true;
-  return texts.some((text) => fold(text).split(/[\s«»"().,·—-]+/u).some((word) => word.startsWith(needle)) || fold(text).startsWith(needle));
+  return matchesQuery(query, ...texts);
 }
 
 /** Ctrl+K / ⌘K на любой раскладке: русская «л» — та же клавиша K (`code`). */

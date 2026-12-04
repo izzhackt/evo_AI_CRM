@@ -14,6 +14,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
   assert.deepEqual(typescriptFiles, [
     "account-deletion-source.ts", // удаление аккаунта по запросу (280, 07.10.2026)
     "admissions-board-return.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "admissions-board-search.ts", // поиск «Воронки поступления» (04.12.2026): чистый модуль без Supabase
     "admissions-direct-student-source.ts", // «Добавить студента» без отдела продаж (281, 16.10.2026)
     "admissions-source.ts",
     // «ИИ-агент» P1–P4 (06–07.10.2026): RPC «ИИ-агента» от имени сотрудника; P1–P3

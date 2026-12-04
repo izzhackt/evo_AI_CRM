@@ -486,6 +486,9 @@ test("the board column picks the step among steps of one stage (user, 09.11.2026
   assert.equal(current("IT", "visa_and_predeparture", "confirmed"), 5);
   assert.equal(current("IT", "visa_and_predeparture", "visa"), 7);
   assert.equal(current("IT", "visa_and_predeparture", "predeparture"), 7);
+  // Доска Италии (05.12.2026): «Стипендия» — DSU (5), «DDV» — признание образования (6).
+  assert.equal(current("IT", "visa_and_predeparture", "scholarship"), 5);
+  assert.equal(current("IT", "visa_and_predeparture", "ddv"), 6);
   // Колонка не закреплена за шагом, не из этого этапа или неизвестна — первый шаг этапа, как раньше.
   assert.equal(current("CN", "documents", "documents"), 2);
   assert.equal(current("MY", "documents", "documents"), 2);

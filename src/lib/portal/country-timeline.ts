@@ -482,9 +482,11 @@ export const TIMELINE_BOARD_STEPS: Readonly<Record<string, readonly AdmissionsPi
   // Малайзия: «Виза» — пока поступление подтверждено и идёт виза; «Билет, SEV, MDAC и жильё» — подготовка к выезду.
   "my-4-eval": ["confirmed", "visa"],
   "my-5-predeparture": ["predeparture"],
-  // Италия: стипендия DSU — подтверждение и колонка «Стипендия»; «Студенческая виза D» — колонки DDV, визы и выезда.
+  // Италия: стипендия DSU — подтверждение и колонка «Стипендия»; «Признание образования» — колонка «DDV»;
+  // «Студенческая виза D» — колонки визы и билета.
   "it-5-dsu": ["confirmed", "scholarship"],
-  "it-7-visa": ["ddv", "visa", "predeparture"],
+  "it-6-recognition": ["ddv"],
+  "it-7-visa": ["visa", "predeparture"],
 });
 
 // Таблица проверяется при импорте, как и файлы: шаг существует, колонка ведёт в его этап, в одном пути колонка

@@ -28,7 +28,6 @@ export async function loadProfessionPrograms(
   transport: RpcTransport,
   refs: readonly ProfessionLinkedProgramRef[],
   universities: readonly IndexUniversity[],
-  now: Date,
 ): Promise<ProfessionProgramRow[]> {
   if (refs.length === 0) return [];
   const ids = institutionIdsForRefs(refs, universities);
@@ -45,5 +44,5 @@ export async function loadProfessionPrograms(
       ),
     )
   ).filter((detail): detail is StudentUniversityDetail => detail !== null);
-  return resolveProgramRows(refs, details, now);
+  return resolveProgramRows(refs, details);
 }

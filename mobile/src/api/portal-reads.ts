@@ -115,7 +115,7 @@ export async function readCscaHome(transport: RpcTransport): Promise<CscaHome> {
 }
 
 export async function readPreparations(transport: RpcTransport, studentCaseId: string): Promise<readonly CatalogPreparation[]> {
-  const items = parseCatalogPreparations(await rpcRead(transport, "student_catalog_preparations_v1", { p_student_case_id: studentCaseId }), studentCaseId);
+  const items = parseCatalogPreparations(await rpcRead(transport, "student_catalog_preparations_v2", { p_student_case_id: studentCaseId }), studentCaseId);
   if (!items) throw new PortalDecodeError();
   return items;
 }

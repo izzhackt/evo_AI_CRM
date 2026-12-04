@@ -1,4 +1,4 @@
-import { universityIntakeId } from "../platform-university-catalog.ts";
+import { canonicalUuid } from "../platform-university-catalog.ts";
 import {
   APPLICATION_REQUIREMENT_ASSOCIATION_REASONS as ASSOCIATION_REASONS,
   APPLICATION_REQUIREMENT_KEYS,
@@ -142,7 +142,7 @@ function deadlineValues(row: Record<string, unknown>): ApplicationRequirementDea
   return { date: row.date, time: row.time, timezone: row.timezone, sourceUrl: row.sourceUrl, verifiedOn: row.verifiedOn };
 }
 function revision(row: Record<string, unknown>): RevisionMetadata | null {
-  if (!universityIntakeId(row.revisionId) || !decimalVersion(row.revisionVersion) || !timestamp(row.initializedAt)) return null;
+  if (!canonicalUuid(row.revisionId) || !decimalVersion(row.revisionVersion) || !timestamp(row.initializedAt)) return null;
   const identity = { revisionId: row.revisionId, revisionVersion: row.revisionVersion, initializedAt: row.initializedAt };
   if (row.origin === "evo_starter" && row.configurationState === "needs_confirmation") return { ...identity, origin: row.origin, configurationState: row.configurationState };
   if (row.origin === "staff_confirmed" && row.configurationState === "confirmed") return { ...identity, origin: row.origin, configurationState: row.configurationState };
@@ -153,7 +153,7 @@ function item(value: unknown, index: number, starter: boolean): ApplicationRequi
   if (!row || !hasKeys(row, ITEM_KEYS)) return null;
   const unavailableReasons = reasonList(row.unavailableReasons, APPLICATION_REQUIREMENT_UNAVAILABLE_REASONS);
   const materialDeadline = row.deadline === null ? null : readDeadline(row.deadline);
-  if (!unavailableReasons || !universityIntakeId(row.requirementItemId) || !universityIntakeId(row.documentSlotId)
+  if (!unavailableReasons || !canonicalUuid(row.requirementItemId) || !canonicalUuid(row.documentSlotId)
     || !requirementKey(row.requirementKey) || !requirementKey(row.compatibilityKey)
     || row.position !== index + 1 || typeof row.required !== "boolean"
     || !scalarText(row.label, 500) || !scalarText(row.groupLabel, 200) || !scalarText(row.instructions, 4000)
@@ -161,7 +161,7 @@ function item(value: unknown, index: number, starter: boolean): ApplicationRequi
     || (row.deadline !== null && materialDeadline === null) || row.reviewScope !== "document_version"
     || (row.definitionImpact !== null && row.definitionImpact !== "changed")
     || (row.slotStatus !== null && !member(row.slotStatus, SLOT_STATUSES))
-    || (row.currentVersionId !== null && !universityIntakeId(row.currentVersionId))
+    || (row.currentVersionId !== null && !canonicalUuid(row.currentVersionId))
     || (row.currentVersionNo !== null && !decimalVersion(row.currentVersionNo))
     || ((row.currentVersionId === null) !== (row.currentVersionNo === null))
     || (row.reviewDecision !== null && !member(row.reviewDecision, REVIEW_DECISIONS))

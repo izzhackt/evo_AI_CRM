@@ -8,7 +8,6 @@ import { readStudentAssessmentAttempt, readStudentAssessments } from "../v3/stud
 import { UniversityNotFoundError, readStudentUniversityDetail, readStudentUniversityIndex } from "./university-index-source";
 import type { StudentUniversityDetail } from "./university-index";
 import {
-  programNextStartMonth,
   programTuition,
   type OrvisProfile,
   type OrvisState,
@@ -59,14 +58,13 @@ export async function readProfessionCard(cardId: string, client?: SupabaseClient
  * Связи «куда учиться» -> вузы каталога с ценой, набором и избранным
  * (разбор владельца 10.11.2026, «Вести к вузам»). photoKey ищется в индексе
  * шести стран (одна выдача, повтор из кэша по версии), страница вуза
- * читается одним вызовом на вуз, все параллельно: в ней программы с
- * наборами, опубликованная стоимость и своё избранное. Ненайденный вуз или
- * программа — честная строка без ссылки, цены и даты, а не выдумка.
+ * читается одним вызовом на вуз, все параллельно: в ней программы,
+ * опубликованная стоимость и своё избранное. Ненайденный вуз или
+ * программа — честная строка без ссылки и цены, а не выдумка.
  */
 export async function readProfessionPrograms(
   actor: ActiveStudentPortalActor,
   refs: readonly ProfessionLinkedProgramRef[],
-  now: Date,
 ): Promise<ProfessionProgramRow[]> {
   if (refs.length === 0) return [];
   const index = await readStudentUniversityIndex(actor);
@@ -87,7 +85,7 @@ export async function readProfessionPrograms(
     if (!detail) {
       return {
         ref, institutionId: null, institutionName: null, countryName: null, programFound: false,
-        favored: false, tuition: null, nextStartMonth: null,
+        favored: false, tuition: null,
       };
     }
     const program = detail.university.content.programs.find((item) => item.title === ref.program_hint) ?? null;
@@ -99,7 +97,6 @@ export async function readProfessionPrograms(
       programFound: program !== null,
       favored: detail.favored,
       tuition: programTuition(detail.costs?.rows ?? [], program),
-      nextStartMonth: program ? programNextStartMonth(program, now) : null,
     };
   });
 }

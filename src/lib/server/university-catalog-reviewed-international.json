@@ -20,20 +20,7 @@
           "language": "Английский",
           "summary": "Управление, маркетинг, финансы, экономика, работа с данными, цифровая трансформация и выпускной исследовательский проект. Объём — 60 ECTS в год; квалификацию присуждает GBS HE Malta.",
           "sourceUrl": "https://gbs.edu.mt/courses/bsc-hons-business-management/",
-          "intakes": [
-            {
-              "label": "Объявленный февральский набор 2027",
-              "startDate": null,
-              "startMonth": "2027-02",
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "announced",
-              "note": "Официальная таблица содержит February’27/May/October. Здесь указан только месяц с явно опубликованным годом; доступность мест и срок подачи не подтверждены.",
-              "sourceUrl": "https://gbs.edu.mt/courses/bsc-hons-business-management/",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         }
       ]
     }
@@ -111,20 +98,7 @@
           "language": "Английский",
           "summary": "Морские операции, управление, метеоокеанографические процессы и регулирование; шестимесячный Honours Project. Степень присуждает University of Plymouth. Типичные входные основания — профильный HND/Foundation Degree либо морская квалификация с соответствующим опытом; это маршрут продолжения образования для специалистов.",
           "sourceUrl": "https://www.mla.ac.uk/programmes/degrees/bsc-hons-sustainable-maritime-operations/",
-          "intakes": [
-            {
-              "label": "Опубликованный ближайший старт",
-              "startDate": "2026-09-28",
-              "startMonth": null,
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "announced",
-              "note": "Официальная страница указывает 28 сентября 2026 года. Последний день подачи и наличие мест нужно уточнить; обучение дистанционное.",
-              "sourceUrl": "https://www.mla.ac.uk/programmes/degrees/bsc-hons-sustainable-maritime-operations/",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         },
         {
           "id": "sustainable-maritime-msc",
@@ -134,20 +108,7 @@
           "language": "Английский",
           "summary": "Программа для перехода от технической или операционной работы к управлению: морская наука, проекты и данные, декарбонизация, морская политика и самостоятельное исследование. University of Plymouth — awarding body. Подходящий диплом, профессиональные квалификации и опыт оцениваются индивидуально.",
           "sourceUrl": "https://www.mla.ac.uk/programmes/degrees/msc-sustainable-maritime-operations/",
-          "intakes": [
-            {
-              "label": "Опубликованный ближайший старт",
-              "startDate": "2026-09-28",
-              "startMonth": null,
-              "applicationDeadline": null,
-              "deadlineTime": null,
-              "timezone": null,
-              "status": "announced",
-              "note": "Старт 28 сентября 2026 года указан на странице программы; точный дедлайн приёма не опубликован в проверенных сведениях.",
-              "sourceUrl": "https://www.mla.ac.uk/programmes/degrees/msc-sustainable-maritime-operations/",
-              "verifiedOn": "2026-09-11"
-            }
-          ]
+          "intakes": []
         }
       ]
     }

@@ -47,7 +47,7 @@ const answer = (item: Raw, state: Raw) => readiness(requirements([item]), [state
 
 async function open(options: { ready: unknown; extra?: Record<string, unknown>; io?: FakeIo }) {
   const fake = options.io ?? makeIo();
-  const { transport, calls } = fakeTransport({ student_catalog_preparations_v1: [preparationRow(1)], application_package_readiness_v1: options.ready, ...options.extra });
+  const { transport, calls } = fakeTransport({ student_catalog_preparations_v2: [preparationRow(1)], application_package_readiness_v1: options.ready, ...options.extra });
   const view = await renderPortal(<PreparationScreen applicationId={APPLICATION_ID} io={fake.io} />, testApi(transport));
   return { ...view, calls, fake };
 }

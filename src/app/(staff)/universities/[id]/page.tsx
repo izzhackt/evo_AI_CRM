@@ -32,7 +32,7 @@ export default async function UniversityPage({ params }: { params: Promise<{ id:
     <UniversityDetailNextLazy
       name={content.name}
       place={universityPlaceText({ ...content, city: universityCityName(university, directory) }, universityCountry(content.country))}
-      programs={universityPrograms(content, now)}
+      programs={universityPrograms(content)}
       overview={universityOverviewText(content.overview)}
       websiteUrl={content.websiteUrl}
       sourceUrl={content.sourceUrl}

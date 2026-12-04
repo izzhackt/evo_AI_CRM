@@ -57,7 +57,8 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
   // (в адресе уже был `?stage=` или он не тот, что открывается по умолчанию).
   const stagePicked = props.requestedStage != null || board.narrowStage !== admissionsNarrowStage(board.direction, tab, props.rows, null);
   const returnTo = admissionsBoardReturnHref({
-    tab: tab === "admission" ? null : tab, q: searching ? q.trim() : null, country: query.country, curator: query.curator, stage: stagePicked ? board.narrowStage : null,
+    tab: tab === "admission" ? null : tab, q: searching ? q.trim() : null, country: query.countryParam ?? query.country, curator: query.curator,
+    stage: stagePicked ? board.narrowStage : null,
   });
   const active = board.cards.find((row) => row.studentCaseId === dragging) ?? null;
   const empty = searching || query.country !== null || query.curator !== null ? "Ничего не найдено." : "Дел в работе нет.";

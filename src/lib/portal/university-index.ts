@@ -30,7 +30,6 @@ import {
   catalogUrl,
   type CatalogPhotoSource,
 } from "../catalog-text.ts";
-import { bishkekDay } from "../platform-organization-time.ts";
 import { STUDY_COUNTRY_CODES, studyCountryName } from "../study-countries.ts";
 import { parseCatalogPreparations, type CatalogPreparation } from "./catalog-preparations.ts";
 import { searchByText } from "./university-search.ts";
@@ -72,8 +71,6 @@ export type IndexCity = Readonly<{
   universityCount: number;
 }>;
 
-export type IndexIntake = Readonly<{ deadline: string | null; start: string | null; startMonth: string | null }>;
-
 export type IndexUniversity = Readonly<{
   id: string;
   name: string;
@@ -82,7 +79,6 @@ export type IndexUniversity = Readonly<{
   cityLabel: string | null;
   levels: readonly UniversityLevel[];
   photoKey: UniversityPhotoKey | null;
-  intakes: readonly IndexIntake[];
   hasCosts: boolean;
 }>;
 
@@ -271,25 +267,11 @@ function city(value: unknown, withCount: boolean): Parsed<DetailCity & { univers
   });
 }
 
-function month(value: unknown): value is string {
-  return typeof value === "string" && /^\d{4}-(?:0[1-9]|1[0-2])$/u.test(value);
-}
-
-function intake(value: unknown): IndexIntake | null {
-  const row = record(value);
-  if (!row || !hasKeys(row, ["deadline", "start", "startMonth"])
-    || !(row.deadline === null || universityDate(row.deadline))
-    || !(row.start === null || universityDate(row.start))
-    || !(row.startMonth === null || month(row.startMonth))) return null;
-  return { deadline: row.deadline as string | null, start: row.start as string | null, startMonth: row.startMonth as string | null };
-}
-
-const UNIVERSITY_KEYS = ["id", "name", "country", "cityKey", "cityLabel", "levels", "photoKey", "intakes", "hasCosts"] as const;
+const UNIVERSITY_KEYS = ["id", "name", "country", "cityKey", "cityLabel", "levels", "photoKey", "hasCosts"] as const;
 
 /**
  * Краткая карточка вуза. Без id, названия и страны вуза нет; остальное
- * деградирует по полю: неверный набор дат даёт «даты уточняются», неверный
- * ключ города или подпись города уводят вуз в «Другие вузы страны».
+ * деградирует по полю: неверный ключ города или подпись города уводят вуз в «Другие вузы страны».
  */
 function university(value: unknown, report: CatalogParseReporter): Parsed<IndexUniversity> {
   const row = record(value);
@@ -313,19 +295,6 @@ function university(value: unknown, report: CatalogParseReporter): Parsed<IndexU
   const rawLevels = Array.isArray(row.levels) ? row.levels : [];
   if (!Array.isArray(row.levels) || rawLevels.some((level) => !UNIVERSITY_LEVELS.includes(level as UniversityLevel))
     || new Set(rawLevels).size !== rawLevels.length) note("levels");
-  const intakes: IndexIntake[] = [];
-  if (Array.isArray(row.intakes) && row.intakes.length <= 400) {
-    for (const entry of row.intakes) {
-      const parsed = intake(entry);
-      if (!parsed) {
-        // Один неверный срок: честное «даты уточняются», а не чужой срок.
-        note("intakes");
-        intakes.length = 0;
-        break;
-      }
-      intakes.push(parsed);
-    }
-  } else note("intakes");
   if (typeof row.hasCosts !== "boolean") note("hasCosts");
   // Ключ фото, которого нет в библиотеке этой сборки: честная заглушка
   // «фото не добавлено», а не отказ всего каталога.
@@ -340,7 +309,6 @@ function university(value: unknown, report: CatalogParseReporter): Parsed<IndexU
     cityLabel,
     levels: UNIVERSITY_LEVELS.filter((level) => rawLevels.includes(level)),
     photoKey,
-    intakes,
     hasCosts: row.hasCosts === true,
   });
 }
@@ -809,31 +777,6 @@ export function searchIndexUniversities(
 /** Города страны по названию (порядок входа сохраняется). */
 export function searchCities<T extends Pick<IndexCity, "key" | "name">>(cities: readonly T[], query: string): readonly T[] {
   return searchByText(cities, query, citySearchText);
-}
-
-export type NearestIndexIntake = Readonly<{ kind: "deadline" | "start" | "startMonth"; value: string }>;
-
-/**
- * «Ближайший набор» по датам индекса тем же правилом, что
- * `nearestUniversityIntake` для полной карточки: сначала ближайший будущий
- * срок подачи, иначе ближайшее начало (дата раньше месяца без даты).
- */
-export function nearestIndexIntake(intakes: readonly IndexIntake[], now: Date): NearestIndexIntake | null {
-  const today = bishkekDay(now);
-  const thisMonth = today.slice(0, 7);
-  let deadline: string | null = null;
-  let start: string | null = null;
-  let startMonth: string | null = null;
-  for (const entry of intakes) {
-    if (entry.deadline && entry.deadline >= today && (deadline === null || entry.deadline < deadline)) deadline = entry.deadline;
-    if (entry.start && entry.start >= today && (start === null || entry.start < start)) start = entry.start;
-    if (!entry.start && entry.startMonth && entry.startMonth >= thisMonth
-      && (startMonth === null || entry.startMonth < startMonth)) startMonth = entry.startMonth;
-  }
-  if (deadline !== null) return { kind: "deadline", value: deadline };
-  if (start !== null && (startMonth === null || start.slice(0, 7) <= startMonth)) return { kind: "start", value: start };
-  if (startMonth !== null) return { kind: "startMonth", value: startMonth };
-  return null;
 }
 
 /** Склонение счётчика по правилам русского; у кыргызского форма одна. */

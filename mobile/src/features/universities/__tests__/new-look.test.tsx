@@ -193,7 +193,7 @@ describe("страница вуза", () => {
 
 describe("карточка вуза без фото (P3-3, дизайн-проверка #1634)", () => {
   const strings = getPortalStrings("universities", "ru");
-  const tile = (over: Partial<TileModel> = {}): TileModel => ({ id: "u1", name: "Университет Зета", place: "Куала-Лумпур", levels: ["Бакалавриат"], intake: "Осень 2027", photoKey: null, ...over });
+  const tile = (over: Partial<TileModel> = {}): TileModel => ({ id: "u1", name: "Университет Зета", place: "Куала-Лумпур", levels: ["Бакалавриат"], photoKey: null, ...over });
   const show = (model: TileModel, favored: boolean | null = false) => renderPortal(<UniversityTileView tile={model} strings={strings} favored={favored} onToggle={jest.fn()} photoActive />, catalogue());
 
   type Json = { type: string; props: { style?: unknown }; children: (Json | string)[] | null };
@@ -222,7 +222,7 @@ describe("карточка вуза без фото (P3-3, дизайн-пров
     expect(screen.queryByTestId("uni-photo-u1-placeholder", { includeHiddenElements: true })).toBeNull();
     expect(icons()).toHaveLength(0);
     expect(photoBlocks()).toHaveLength(0);
-    expect(screen.getByTestId("tile-u1")).toHaveAccessibleName(/^Университет Зета\. Куала-Лумпур\. .*Бакалавриат.*\./);
+    expect(screen.getByTestId("tile-u1")).toHaveAccessibleName(/^Университет Зета\. Куала-Лумпур\. .*Бакалавриат/);
     expect(screen.getByText("Университет Зета")).toBeTruthy();
     expect(screen.queryByTestId("credit-u1")).toBeNull(); // «©» нет без фото
   });

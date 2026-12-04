@@ -81,8 +81,8 @@ const TABS = {
   route: (state) => {
     const applications = state.applications ?? fx.ROUTE.applications;
     const ids = state.draft.admissions.requestIds;
-    return { draft: { ...state.draft, admissions: { ...state.draft.admissions, applications, requestIds: { ...ids, applications: forApplications(applications, "23232323"),
-      applicationDetails: forApplications(applications, "24242424"), partnerDetails: forApplications(applications, "25252525"), changeStatus: forApplications(applications, "26262626") } } } };
+    return { draft: { ...state.draft, admissions: { ...state.draft.admissions, applications, applicationIntakes: null, requestIds: { ...ids, applications: forApplications(applications, "23232323"),
+      applicationDetails: forApplications(applications, "24242424"), applicationIntake: forApplications(applications, "27272727"), partnerDetails: forApplications(applications, "25252525"), changeStatus: forApplications(applications, "26262626") } } } };
   },
   anketa: (state) => ({
     profile: { ...state.profile, qualification: state.simple ? "Квалифицирован: 11 класс, IELTS 6.0, Малайзия, осень 2027." : null },

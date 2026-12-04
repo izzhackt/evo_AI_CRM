@@ -74,14 +74,14 @@ const hasSelections = (args: Raw | undefined) => Array.isArray(args?.p_selection
 
 async function open(ready: (args: Raw | undefined) => unknown, extra: Record<string, unknown> = {}) {
   const { transport, calls } = fakeTransport({
-    student_catalog_preparations_v1: [preparationRow(1)],
+    student_catalog_preparations_v2: [preparationRow(1)],
     application_package_readiness_v1: (args: Raw | undefined) => (hasSelections(args) ? withPicked() : ready(args)),
     ...extra,
   });
   // Ответ на список программ и на «Проверить состав» можно задержать: чтение «идёт», пока тест не отпустит.
   const hold = { list: null as Promise<void> | null, preview: null as Promise<void> | null, previewStarted: 0 };
   const wrapped: RpcTransport = async (name, args, options) => {
-    if (hold.list && name === "student_catalog_preparations_v1") await hold.list;
+    if (hold.list && name === "student_catalog_preparations_v2") await hold.list;
     if (name === "application_package_readiness_v1" && hasSelections(args as Raw | undefined)) {
       hold.previewStarted += 1;
       if (hold.preview) await hold.preview;

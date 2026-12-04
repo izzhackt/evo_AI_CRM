@@ -675,20 +675,7 @@ const favoriteUniversityFixture = {
         language: "EN",
         summary: "Бакалавриат по информатике.",
         sourceUrl: "https://um.edu.my",
-        intakes: [
-          {
-            label: "Сентябрь 2027",
-            startDate: "2027-09-01",
-            startMonth: "2027-09",
-            applicationDeadline: "2027-05-31",
-            deadlineTime: null,
-            timezone: null,
-            status: "open",
-            note: "",
-            sourceUrl: "https://um.edu.my",
-            verifiedOn: "2026-09-01",
-          },
-        ],
+        intakes: [],
       },
     ],
   },
@@ -742,7 +729,6 @@ const homeFavoritesFixture = [
       city: "Ухань",
       programs: favoriteUniversityFixture.content.programs.map((program) => ({
         ...program,
-        intakes: program.intakes.map((intake) => ({ ...intake, applicationDeadline: "2026-10-15" })),
       })),
     },
   },
@@ -778,7 +764,6 @@ const homePreparationsFixture = [
       city: "Ухань",
       programs: favoriteUniversityFixture.content.programs.map((program) => ({
         ...program,
-        intakes: program.intakes.map((intake) => ({ ...intake, id: "fb111111-1111-4111-8111-111111111111", applicationDeadline: "2026-10-05" })),
       })),
     },
   },

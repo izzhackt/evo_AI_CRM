@@ -556,8 +556,8 @@ test("«Воронка поступления» (25.11.2026): «Страна» �
   assert.doesNotMatch(text(uae), /Айжан Примерова|Бекзат Тестов/u, "дел других стран на доске нет");
   assert.ok(all(nextBoards.get("next-admissions"), /data-student-case-id="([^"]+)"/gu).length > 1, "без выбора — все дела раздела");
   // То, что панель прячет: выбор доходит до чтения и до адреса, куратора предлагают, «Сбросить» снимает оба, поиск без фильтров сбрасывается строкой.
-  assert.match(page, /readAdmissionsPipelineBoard\(actor, \{\s*country: query\.country,\s*curatorMembershipId: query\.curator,\s*query: query\.q,?\s*\}\)/u);
-  assert.match(page, /href: boardHref\(\{ \.\.\.query, country: code \}\),\s*selected: query\.country === code/u);
+  // Страна до чтения доски, адреса пунктов «Страна» и «Сбросить» — поведением в tests/ui-next-students.test.mjs
+  // («открывается страной куратора…», 04.12.2026): страница вызывается, а не ищется текстом.
   assert.match(page, /href: boardHref\(\{ \.\.\.query, curator: option\.membershipId \}\),\s*selected: query\.curator === option\.membershipId/u);
   assert.match(page, /\.\.\.\(curatorOptions\.length > 0 \|\| query\.curator !== null \? \[\{ key: "curator", label: "Куратор", valueLabel: null, options: curatorChoices \}\] : \[\]\)/u);
   assert.match(page, /\.\.\.\(query\.curator !== null && !curatorOptions\.some\(\(option\) => option\.membershipId === query\.curator\)\s*\? \[\{ key: query\.curator, label: "Выбранный куратор", href: boardHref\(query\), selected: true \}\]/u,

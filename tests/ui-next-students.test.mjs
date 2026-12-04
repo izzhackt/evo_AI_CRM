@@ -271,18 +271,21 @@ test("прежний адрес EVO Docs (`?section=docs`, с видом и по
 /* ---------------------------------------------------------------- «Воронка поступления»: прежние адреса очередей проверки */
 
 /** Страница доски с подменёнными границами сервера и клиентскими частями: нужны только её решения (переадресация, 404, части шапки). */
-const boardPage = (params, who = ADMIN) => {
-  const seen = { board: 0, curators: 0 };
+const boardPage = (params, who = ADMIN, directions = []) => {
+  const seen = { board: 0, curators: 0, directions: 0, country: undefined, query: undefined };
   const part = (name) => ({ [name]: (props) => createElement("div", { "data-part": name, ...Object.fromEntries(Object.keys(props).filter((key) => typeof props[key] === "string").map((key) => [`data-${key}`, props[key]])) }) });
   const stubs = {
     ...browserStubs,
     "src/lib/platform-guards.ts": { requireV3PageActor: async () => who },
-    "src/lib/platform-admissions-pipeline.ts": { readAdmissionsPipelineBoard: async () => { seen.board += 1; return { rows: [], truncated: false }; } },
+    "src/lib/platform-admissions-pipeline.ts": { readAdmissionsPipelineBoard: async (_actor, input) => {
+      seen.board += 1; seen.country = input.country; seen.query = input.query; return { rows: [], truncated: false };
+    } },
+    "src/lib/v3/staff-own-directions-source.ts": { readStaffOwnDirections: async () => { seen.directions += 1; return directions; } },
     "src/lib/server/student-portal-curator-options.ts": { listStudentPortalActiveCurators: async () => { seen.curators += 1; return []; } },
     "src/lib/v3/admissions-direct-student-source.ts": { readAdmissionsDirectCuratorOptions: async () => ({ options: [], withoutCurator: true }) },
     "src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextLazy.tsx": part("AdmissionsPipelineNextLazy"),
     "src/components/staff/admissions/AddStudentDrawer.tsx": part("AddStudentDrawer"),
-    "src/components/staff/board/Board.tsx": { ...part("BoardSearch"), ...part("BoardReset") },
+    "src/components/staff/board/BoardInstantSearch.tsx": { ...part("BoardInstantSearch"), ...part("LiveFilterPanel") },
     "src/components/staff/board/BoardToolbar.tsx": { ...part("BoardFilters"), ...part("NavigateSelect") },
   };
   const element = () => loader(stubs)("src/app/(staff)/admissions-pipeline/page.tsx").default({ searchParams: Promise.resolve(params) });
@@ -294,7 +297,7 @@ test("«Воронка поступления»: прежние адреса `?v
     for (const extra of [{}, { q: "Ким", tab: "visa", country: "CN" }]) {
       const run = boardPage({ view, ...extra });
       await assert.rejects(run.element(), (error) => error.message === "NEXT_REDIRECT /admissions-pipeline", `${view} ${JSON.stringify(extra)}`);
-      assert.deepEqual(run.seen, { board: 0, curators: 0 }, `${view}: переадресация раньше любых чтений`);
+      assert.deepEqual([run.seen.board, run.seen.curators, run.seen.directions], [0, 0, 0], `${view}: переадресация раньше любых чтений`);
     }
   }
   await assert.rejects(boardPage({ view: "other" }).element(), /NEXT_NOT_FOUND/u, "чужое значение — 404, как раньше");
@@ -307,6 +310,74 @@ test("«Воронка поступления»: прежние адреса `?v
   const withAdd = await boardPage({}, ADMIN).element();
   assert.equal(withAdd.props.actions?.type.name, "AddStudentDrawer", "у Admin в шапке одно «Добавить студента», без обёртки для ссылок");
   assert.doesNotMatch(read("src/app/(staff)/admissions-pipeline/page.tsx"), /readStaffApplication|Очереди на проверку|document\.read\.full|section=docs/u);
+});
+
+/** Меню «Страна» панели фильтров доски: пункты с адресами и отметкой выбранного. */
+function boardToolbarPart(board, match) {
+  const find = (node) => {
+    if (!node || typeof node !== "object") return null;
+    if (Array.isArray(node)) return node.map(find).find(Boolean) ?? null;
+    if (match(node)) return node;
+    return find(node.props?.children);
+  };
+  return find(board.props.toolbar);
+}
+const boardFilterPanel = (board) => boardToolbarPart(board, (node) => Array.isArray(node.props?.menus));
+const boardCountryMenu = (board) => boardFilterPanel(board).props.menus.find((menu) => menu.key === "country");
+
+test("«Воронка поступления» открывается страной куратора (направление в карточке), явная страна в адресе главнее (04.12.2026)", async () => {
+  // Куратор Малайзии без `country=`: доска читается по Малайзии, ссылки несут MY, «Все страны» — явное `country=all`.
+  const my = boardPage({}, STAFF, ["MY"]);
+  const myBoard = await my.element();
+  assert.equal(my.seen.country, "MY");
+  assert.equal(my.seen.directions, 1);
+  assert.deepEqual(myBoard.props.query, { q: null, country: "MY", curator: null, countryParam: "MY" });
+  const myMenu = boardCountryMenu(myBoard);
+  assert.equal(myMenu.options.find((option) => option.selected).key, "MY");
+  assert.equal(myMenu.options.find((option) => option.key === "all").href, "/admissions-pipeline?country=all");
+  assert.equal(myMenu.options.find((option) => option.key === "CN").href, "/admissions-pipeline?country=CN");
+  // Поиск отправляет страну явно: найденное остаётся в выбранной стране, а не «прыгает» обратно к умолчанию.
+  const hiddenCountry = (board) => {
+    const search = boardToolbarPart(board, (node) => node.type?.name === "BoardInstantSearch");
+    const inputs = [search.props.hidden.props.children].flat().filter(Boolean);
+    return inputs.find((input) => input.props.name === "country")?.props.value ?? null;
+  };
+  assert.equal(hiddenCountry(myBoard), "MY");
+  // Куратор Китая — Китай.
+  const cn = boardPage({}, STAFF, ["CN"]);
+  assert.equal((await cn.element()).props.query.country, "CN");
+  assert.equal(cn.seen.country, "CN");
+  // Без страны (нет направлений, их несколько, «Европа» — две страны): все страны, адреса прежние.
+  for (const directions of [[], ["CN", "MY"], ["EUROPE"]]) {
+    const run = boardPage({}, ADMIN, directions);
+    const board = await run.element();
+    assert.equal(run.seen.country, null, JSON.stringify(directions));
+    assert.deepEqual(board.props.query, { q: null, country: null, curator: null, countryParam: null }, JSON.stringify(directions));
+    const menu = boardCountryMenu(board);
+    assert.equal(menu.options.find((option) => option.selected).key, "all");
+    assert.equal(menu.options.find((option) => option.key === "all").href, "/admissions-pipeline", "у сотрудника без страны «Все страны» — без параметра");
+  }
+  // Явный выбор в адресе главнее страны куратора, и направления тогда не читаются.
+  const explicit = boardPage({ country: "CN" }, STAFF, ["MY"]);
+  assert.equal((await explicit.element()).props.query.country, "CN");
+  assert.deepEqual([explicit.seen.country, explicit.seen.directions], ["CN", 0]);
+  const all = boardPage({ country: "all", tab: "visa" }, STAFF, ["MY"]);
+  const allBoard = await all.element();
+  assert.deepEqual([all.seen.country, all.seen.directions], [null, 0]);
+  assert.deepEqual(allBoard.props.query, { q: null, country: null, curator: null, countryParam: "all" });
+  assert.equal(allBoard.props.tabs.find((tab) => tab.key === "admission").href, "/admissions-pipeline?country=all", "вкладки не теряют «все страны»");
+  assert.equal(hiddenCountry(allBoard), "all", "и поиск тоже");
+  assert.equal(hiddenCountry(await boardPage({}, ADMIN, []).element()), null, "у сотрудника без страны поиск без параметра, как раньше");
+  await assert.rejects(boardPage({ country: "XX" }, STAFF, ["MY"]).element(), /NEXT_NOT_FOUND/u, "чужая страна — 404, как раньше");
+  // «Сбросить»: страна куратора по умолчанию — не фильтр; выбранная в адресе страна — фильтр, сброс ведёт к доске без параметров.
+  assert.equal(boardFilterPanel(myBoard).props.resetHref, null, "страна по умолчанию «Сбросить» не включает");
+  assert.equal(boardFilterPanel(await boardPage({ country: "CN" }, STAFF, ["MY"]).element()).props.resetHref, "/admissions-pipeline");
+  assert.equal(boardFilterPanel(allBoard).props.resetHref, "/admissions-pipeline?tab=visa", "сброс оставляет раздел");
+  // Поиск (04.12.2026) отбирает карточки на клиенте: доска читается без запроса, а «Сбросить» в панели снимает и его.
+  const searched = boardPage({ q: "Ким" }, STAFF, ["MY"]);
+  assert.equal(boardFilterPanel(await searched.element()).props.resetHref, "/admissions-pipeline");
+  assert.deepEqual([searched.seen.board, searched.seen.country, searched.seen.query], [1, "MY", null]);
+  assert.equal(boardFilterPanel(await boardPage({ q: "Ким" }, ADMIN, []).element()).props.resetHref, "/admissions-pipeline");
 });
 
 /* ---------------------------------------------------------------- «Университеты»: список, карточка, управление, рамка вложенных страниц */
@@ -381,7 +452,7 @@ test("«Университеты»: каталог в новом виде у к�
   assert.match(broken, /Не удалось загрузить каталог\. Обновите страницу\. Это не означает, что опубликованных университетов нет\./u, "ошибка чтения — на виду и в новом виде");
 });
 
-test("«Университеты»: карточка вуза — программы и наборы, сроки посчитаны сервером; права на управление и панель города — те же", async () => {
+test("«Университеты»: карточка вуза — программы без наборов; права на управление и панель города — те же", async () => {
   const id = CATALOGUE.find((item) => item.key === "utm").id;
   for (const [label, cookie, who, isNext] of MODES) {
     const run = universityPage("[id]/page.tsx", cookie, who, { __id: id });
@@ -391,8 +462,8 @@ test("«Университеты»: карточка вуза — програм
     if (isNext) {
       assertFlightProps((await run.element()).props, "UniversityDetailNextLazy");
       assert.equal([...html.matchAll(/<h1 /gu)].length, 1);
-      assert.match(html, /<section[^>]*data-program=/u, "программа — раздел со своей таблицей наборов");
-      assert.match(html, /aria-label="Наборы: /u);
+      assert.match(html, /<section[^>]*data-program=/u, "программа — раздел карточки");
+      assert.doesNotMatch(html, /aria-label="Наборы: |Срок подачи/u, "наборов в каталоге нет: таблицы наборов на карточке нет");
       if (who === ADMIN) {
         assert.match(html, /data-testid="geography-panel"/u, "панель города и стоимости — прежняя, под карточкой");
         assert.match(html, /data-testid="university-manage-menu"/u, "управление каталогом — меню «⋯»");
@@ -441,7 +512,6 @@ test("«Управление каталогом»: шаблоны разбира
     return { count, html };
   };
   assert.equal((await calls({ new: "1" })).count, 0, "«новый университет»: шаблоны не нужны");
-  assert.equal((await calls({ intakeIds: "1" })).count, 0, "«номера наборов»: шаблоны не нужны");
   assert.equal((await calls({ edit: published[0].id })).count, 0, "правка карточки: шаблоны не нужны");
   assert.equal((await calls({ draft: "dddddddd-7777-4777-8777-000000000001" })).count, 0, "черновик: шаблоны не нужны");
   assert.equal((await calls({})).count, 1, "индекс управления: один разбор");

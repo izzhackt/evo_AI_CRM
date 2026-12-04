@@ -1504,11 +1504,6 @@
   color: var(--pt-text-2);
 }
 
-.pt-uni-intake {
-  margin: 0;
-  color: var(--pt-text-2);
-}
-
 .pt-uni-card-action {
   margin-top: auto;
 }
@@ -2503,34 +2498,6 @@
 
 .pt-fact dd {
   margin: 2px 0 0;
-}
-
-.pt-intake-list {
-  display: grid;
-  gap: 12px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pt-intake {
-  padding: 14px 16px;
-  background: var(--pt-bg);
-  border: 1px solid var(--pt-line);
-  border-radius: var(--pt-radius-item);
-}
-
-.pt-intake-title {
-  margin: 0;
-  font-size: var(--pt-size-secondary);
-  font-weight: 600;
-}
-
-.pt-intake-status {
-  margin: 4px 0 0;
-  font-size: var(--pt-size-caption);
-  font-weight: 500;
-  color: var(--pt-text-2);
 }
 
 /* ---------- Подбор программ вуза (10.11.2026) ----------
@@ -9718,17 +9685,6 @@ a.pt-pay-file {
 .pt-home-fav-place {
   color: var(--pt-text-2);
   font-size: var(--pt-size-caption);
-}
-
-/* Ближайший срок подачи или старт — текстом каталога («подача до …»), с заглавной. */
-.pt-home-fav-intake {
-  margin-top: 2px;
-  font-size: var(--pt-size-caption);
-  font-weight: 600;
-}
-
-.pt-home-fav-intake::first-letter {
-  text-transform: uppercase;
 }
 
 .pt-home-fav-more {

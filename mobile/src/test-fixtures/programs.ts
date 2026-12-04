@@ -4,11 +4,6 @@ import type { UniversityLevel, UniversityProgram } from "@web/lib/platform-unive
 
 import { STUDENT_CASE_ID, uuidN } from "@/test-fixtures/universities";
 
-export const INTAKE_BASE = "11111111-1111-4111-8111-";
-
-/** Идентификатор набора номер n: настоящий UUID, как требует разборщик каталога. */
-export const intakeUuid = (n: number) => `${INTAKE_BASE}${String(n).padStart(12, "0")}`;
-
 type Spec = Readonly<{
   id: string;
   title: string;
@@ -16,12 +11,7 @@ type Spec = Readonly<{
   duration?: string | null;
   language?: string | null;
   summary?: string;
-  /** Наборы: подпись, месяц начала (`2027-09`), срок подачи, статус. */
-  intakes?: readonly Readonly<{ label: string; startMonth?: string | null; deadline?: string | null; status?: string; n: number }>[];
 }>;
-
-/** Номера наборов по умолчанию: у разных программ одного вуза идентификаторы наборов разные (иначе разборщик отвергает карточку). */
-let defaultIntake = 500;
 
 /** Программа в форме строгого разборщика каталога. */
 export function program(spec: Spec): UniversityProgram {
@@ -33,24 +23,13 @@ export function program(spec: Spec): UniversityProgram {
     language: spec.language === undefined ? "Английский" : spec.language,
     summary: spec.summary ?? `Описание программы ${spec.title}.`,
     sourceUrl: `https://example.org/${spec.id}`.replace("example.org", "uni.edu.my"),
-    intakes: (spec.intakes ?? [{ label: "Сентябрь 2027", startMonth: "2027-09", deadline: "2099-05-01", n: ++defaultIntake }]).map((intake) => ({
-      id: intakeUuid(intake.n),
-      label: intake.label,
-      startDate: null,
-      startMonth: intake.startMonth === undefined ? "2027-09" : intake.startMonth,
-      applicationDeadline: intake.deadline === undefined ? "2099-05-01" : intake.deadline,
-      deadlineTime: null,
-      timezone: null,
-      status: (intake.status ?? "open") as UniversityProgram["intakes"][number]["status"],
-      note: "",
-      sourceUrl: "https://uni.edu.my/intake",
-      verifiedOn: "2026-10-01",
-    })),
+    // Наборы каталога убраны (04.12.2026); ключ остаётся пустым, его требуют выпущенные приложения.
+    intakes: [],
   };
 }
 
 /**
- * Карточка вуза с набором программ в форме `student_university_detail_v1` (страна Малайзия, без стоимости и фото). `preparations`:
+ * Карточка вуза с набором программ в форме `student_university_detail_v1` (поле `preparations` у неё хранит только прежние строки с набором, приложение его не читает) (страна Малайзия, без стоимости и фото). `preparations`:
  * `null` - список не читается, массив - уже добавленные программы этого вуза.
  */
 export function detailBody(programs: readonly UniversityProgram[], extra: { preparations?: unknown; id?: string; version?: number } = {}) {
@@ -85,45 +64,42 @@ export function detailBody(programs: readonly UniversityProgram[], extra: { prep
 /** Все направления и несколько уровней, месяцев и длительностей: 12 программ, на которых видны все поля подбора. */
 export function twelvePrograms(): readonly UniversityProgram[] {
   return [
-    program({ id: "cs-b", title: "Bachelor of Computer Science", level: "bachelor", duration: "3 года", intakes: [{ label: "Февраль / сентябрь", startMonth: "2027-09", n: 11 }] }),
-    program({ id: "ai-m", title: "Master of Artificial Intelligence", level: "master", duration: "2 года", intakes: [{ label: "Октябрь 2027", startMonth: "2027-10", n: 12 }] }),
-    program({ id: "mba", title: "Master of Business Administration", level: "master", duration: "1,5 года", intakes: [{ label: "Июль 2027", startMonth: "2027-07", n: 13 }] }),
-    program({ id: "fin-b", title: "Bachelor of Finance", level: "bachelor", duration: "3 года", intakes: [{ label: "Сентябрь 2027", startMonth: "2027-09", n: 14 }] }),
-    program({ id: "civil-b", title: "Bachelor of Civil Engineering", level: "bachelor", duration: "4 года", intakes: [{ label: "Сентябрь 2027", startMonth: "2027-09", n: 15 }] }),
-    program({ id: "nurse-d", title: "Diploma in Nursing", level: "diploma", duration: "3 года", intakes: [{ label: "Январь 2028", startMonth: "2028-01", n: 16 }] }),
-    program({ id: "law-b", title: "Bachelor of Laws", level: "bachelor", duration: "4 года", intakes: [{ label: "Сентябрь 2027", startMonth: "2027-09", n: 17 }] }),
-    program({ id: "design-b", title: "Bachelor of Graphic Design", level: "bachelor", duration: "3 года", intakes: [{ label: "Сентябрь 2027", startMonth: "2027-09", n: 18 }] }),
-    program({ id: "fdn", title: "Foundation in Science", level: "foundation", duration: "1 год", intakes: [{ label: "Июль 2027", startMonth: "2027-07", n: 19 }] }),
-    program({ id: "edu-m", title: "Master of Education", level: "master", duration: "2 года", intakes: [{ label: "Октябрь 2027", startMonth: "2027-10", n: 20 }] }),
-    program({ id: "tour-b", title: "Bachelor of Tourism Management", level: "bachelor", duration: "3 года", intakes: [{ label: "Сентябрь 2027", startMonth: "2027-09", n: 21 }] }),
+    program({ id: "cs-b", title: "Bachelor of Computer Science", level: "bachelor", duration: "3 года" }),
+    program({ id: "ai-m", title: "Master of Artificial Intelligence", level: "master", duration: "2 года" }),
+    program({ id: "mba", title: "Master of Business Administration", level: "master", duration: "1,5 года" }),
+    program({ id: "fin-b", title: "Bachelor of Finance", level: "bachelor", duration: "3 года" }),
+    program({ id: "civil-b", title: "Bachelor of Civil Engineering", level: "bachelor", duration: "4 года" }),
+    program({ id: "nurse-d", title: "Diploma in Nursing", level: "diploma", duration: "3 года" }),
+    program({ id: "law-b", title: "Bachelor of Laws", level: "bachelor", duration: "4 года" }),
+    program({ id: "design-b", title: "Bachelor of Graphic Design", level: "bachelor", duration: "3 года" }),
+    program({ id: "fdn", title: "Foundation in Science", level: "foundation", duration: "1 год" }),
+    program({ id: "edu-m", title: "Master of Education", level: "master", duration: "2 года" }),
+    program({ id: "tour-b", title: "Bachelor of Tourism Management", level: "bachelor", duration: "3 года" }),
     // без известного месяца и длительности: такую программу выбор месяца и длительности не прячет
-    program({ id: "unknown-b", title: "Bachelor of Quiet Practice", level: "bachelor", duration: null, intakes: [{ label: "Уточняется", startMonth: null, deadline: null, status: "unknown", n: 22 }] }),
+    program({ id: "unknown-b", title: "Bachelor of Quiet Practice", level: "bachelor", duration: null }),
   ];
 }
 
-/** Строка `student_catalog_preparations_v1`: уже добавленная программа (заявка номер n) вуза из `detailBody`. */
-export function preparationItem(spec: { n: number; programs: readonly UniversityProgram[]; programId: string; status?: string; intakeIndex?: number; id?: string }) {
+/** Строка `student_catalog_preparations_v2`: уже добавленная программа (заявка номер n) вуза из `detailBody`. */
+export function preparationItem(spec: { n: number; programs: readonly UniversityProgram[]; programId: string; status?: string; id?: string }) {
   const program = spec.programs.find((entry) => entry.id === spec.programId)!;
-  const intake = program.intakes[spec.intakeIndex ?? 0]!;
   return {
     applicationId: uuidN(spec.n, "bbbbbbbb"),
     studentCaseId: STUDENT_CASE_ID,
     institutionId: spec.id ?? uuidN(1),
     programId: program.id,
-    intakeId: intake.id,
     publicationId: uuidN(spec.n, "cccccccc"),
     publicationVersion: 3,
     catalogLevel: program.level,
     applicationDegree: program.level,
     selectedAt: "2026-11-09T08:00:00+00:00",
-    deadlineStateAtSelection: "confirmed",
     applicationStatus: spec.status ?? "preparation",
     applicationVersion: "1",
     content: detailBody(spec.programs, { id: spec.id }).university.content,
   };
 }
 
-/** Ответ `student_select_catalog_intake_v1`: квитанция о выборе (то, что вернул бы сервер на этот запрос). */
+/** Ответ `student_select_catalog_program_v1`: квитанция о выборе (то, что вернул бы сервер на этот запрос). */
 export function selectReceipt(item: ReturnType<typeof preparationItem>, args: Record<string, unknown> | undefined) {
   const { applicationStatus, applicationVersion, content, ...binding } = item;
   void applicationStatus;

@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 
 async function openScreen(programs = twelvePrograms(), lang: "ru" | "ky" = "ru") {
-  const t = fakeTransport({ student_university_detail_v1: detailBody(programs), student_university_favorites_v1: [] });
+  const t = fakeTransport({ student_university_detail_v1: detailBody(programs), student_university_favorites_v1: [], student_catalog_preparations_v2: [] });
   await renderPortal(<UniversityScreen />, testApi(t.transport), lang);
   await screen.findByText(lang === "ru" ? "Программы вуза" : "Университеттин программалары");
   return t;
@@ -51,17 +51,17 @@ describe("первые четыре и «Показать все»", () => {
     expect(screen.queryByTestId("program-show-all")).toBeNull();
   });
 
-  it("карточка: направление, уровень, название, длительность и месяцы; читалке одна кнопка с подсказкой «Подробнее»", async () => {
+  it("карточка: направление, уровень, название, длительность; читалке одна кнопка с подсказкой «Подробнее»", async () => {
     await openScreen();
     const card = screen.getByTestId("program-cs-b");
     expect(card.props.accessibilityRole).toBe("button");
     expect(card.props.accessibilityHint).toBe("Подробнее");
-    expect(card.props.accessibilityLabel).toBe("Bachelor of Computer Science. Бакалавриат. IT и данные. 3 года. Февраль / сентябрь");
+    expect(card.props.accessibilityLabel).toBe("Bachelor of Computer Science. Бакалавриат. IT и данные. 3 года");
     expect(within(card).getByText("IT и данные")).toBeTruthy();
     expect(within(card).getByText("Бакалавриат")).toBeTruthy();
     expect(within(card).getByText("Bachelor of Computer Science")).toBeTruthy();
     expect(within(card).getByText("3 года")).toBeTruthy();
-    expect(within(card).getByText("Февраль / сентябрь")).toBeTruthy();
+    expect(within(card).queryByText("Февраль / сентябрь")).toBeNull(); // набора каталога на карточке нет
     expect(within(card).getByText("Подробнее")).toBeTruthy();
   });
 });
@@ -118,14 +118,13 @@ describe("поиск и поля", () => {
     expect(cards().map((card) => card.props.testID)).toEqual(["program-mba"]);
   });
 
-  it("месяц и длительность: неизвестные программе не мешают; названия месяцев по-русски с заглавной", async () => {
+  it("поля подбора: уровень, направление и длительность; поля «месяц начала» нет, неизвестная длительность программу не прячет", async () => {
     await openScreen();
-    await fireEvent.press(screen.getByTestId("facet-month"));
-    expect(within(screen.getByTestId("facet-month-7")).getByText(/^Июль \(\d+\)$/)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("facet-month-7"));
-    // июль: «Июль 2027» (MBA, Foundation) и программа без известного месяца
+    expect(screen.queryByTestId("facet-month")).toBeNull();
+    await fireEvent.press(screen.getByTestId("facet-duration"));
+    await fireEvent.press(screen.getByTestId("facet-duration-four"));
     await waitFor(() => expect(screen.getByTestId("program-found").props.children).toBe("Подходит 3 из 12"));
-    expect(cards().map((card) => card.props.testID).sort()).toEqual(["program-fdn", "program-mba", "program-unknown-b"]);
+    expect(cards().map((card) => card.props.testID).sort()).toEqual(["program-civil-b", "program-law-b", "program-unknown-b"]);
   });
 
   it("ничего не нашлось: сообщение и «Сбросить фильтр»", async () => {
@@ -159,7 +158,7 @@ describe("поиск и поля", () => {
 });
 
 describe("окно программы", () => {
-  it("нажатие по карточке открывает окно: уровень, название, длительность, язык, описание, страница программы, наборы", async () => {
+  it("нажатие по карточке открывает окно: уровень, название, длительность, язык, описание, страница программы, кнопка добавления", async () => {
     await openScreen();
     await fireEvent.press(screen.getByTestId("program-cs-b"));
     expect(await screen.findByTestId("program-dialog-title")).toBeTruthy();
@@ -168,8 +167,8 @@ describe("окно программы", () => {
     expect(within(dialog).getByText("Описание программы Bachelor of Computer Science.")).toBeTruthy();
     expect(within(dialog).getByText("Язык обучения:")).toBeTruthy();
     expect(within(dialog).getByText("Официальная страница программы")).toBeTruthy();
-    expect(within(dialog).getAllByTestId("intake")).toHaveLength(1);
-    expect(within(dialog).getByTestId("program-add")).toBeTruthy();
+    expect(within(dialog).queryByTestId("intake")).toBeNull(); // списка наборов каталога нет
+    expect(await within(dialog).findByTestId("program-add")).toBeTruthy();
     expect(screen.getByTestId("program-dialog-close").props.accessibilityLabel).toBe("Закрыть");
     await fireEvent.press(screen.getByTestId("program-dialog-close"));
     await waitFor(() => expect(screen.queryByTestId("program-dialog-title")).toBeNull());
@@ -203,7 +202,7 @@ describe("ссылки наружу", () => {
 describe("длинный список: UTM, 270 программ", () => {
   // Порции собираются с паузой между кадрами, на медленном раннере CI это секунды: ждём по времени с запасом, а не по числу тактов.
   it("на странице четыре карточки; после «Показать все» они собираются порциями, а не одним куском", async () => {
-    const many = Array.from({ length: 120 }, (_, i) => program({ id: `p-${i}`, title: `Bachelor of Computer Science ${i + 1}`, intakes: [{ label: "Сентябрь 2027", n: 100 + i }] }));
+    const many = Array.from({ length: 120 }, (_, i) => program({ id: `p-${i}`, title: `Bachelor of Computer Science ${i + 1}` }));
     await openScreen(many);
     expect(cards()).toHaveLength(4);
     expect(screen.getByTestId("program-found").props.children).toBe("120 программ");

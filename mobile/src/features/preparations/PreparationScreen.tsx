@@ -1,5 +1,5 @@
 // «Требования программы» (веб: /portal/preparations/[applicationId]): шапка выбранной программы и список документов,
-// которые нужны для неё, с состоянием файла и решением EVO. Экран читает `student_catalog_preparations_v1` (общий
+// которые нужны для неё, с состоянием файла и решением EVO. Экран читает `student_catalog_preparations_v2` (общий
 // запрос «Мои программы») и `application_package_readiness_v1`; единственная запись здесь - «Открыть список документов»
 // (`student_initialize_application_requirements_v1`), только для дела на сопровождении и программы «Собираем документы».
 // Файл к требованию (загрузка, отправка на проверку, сохранённые версии, история) и комплект программы (выбор файлов,
@@ -60,10 +60,9 @@ export function PreparationScreen({ applicationId: raw, io = nativePreparationIo
 }
 
 function PreparationBody({ applicationId, io }: { applicationId: string; io: PreparationIo }) {
-  const { lang, m, t } = useLang();
+  const { m, t } = useLang();
   const strings = t("preparations");
   const documentStrings = useDocumentStrings();
-  const universityStrings = t("universities");
   const { transport, studentCaseId, organizationId, membershipId, tier, canSelectPrograms } = usePortalApi();
   useRefetchOnFocus();
   const preparations = usePreparations();
@@ -189,7 +188,7 @@ function PreparationBody({ applicationId, io }: { applicationId: string; io: Pre
   } else {
     body = (
       <>
-        <PreparationHeader saved={saved} strings={strings} universityStrings={universityStrings} lang={lang} />
+        <PreparationHeader saved={saved} strings={strings} />
         <RequirementsSection
           documents={documents}
           loading={readiness.isPending}

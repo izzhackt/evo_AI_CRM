@@ -710,7 +710,7 @@ function UniversityRowItem({
                 className="v3-anchored v3-anchored-end w-60 rounded-ctl border border-border bg-surface p-1 text-fg shadow-evo-lg"
                 data-testid="v3-application-menu"
               >
-                {writable ? (Object.keys(ROW_PANEL_TITLES) as RowPanel[]).map((key) => (
+                {writable ? panels.map(([key]) => key).map((key) => (
                   <button key={key} type="button" className={MENU_ITEM} aria-expanded={panel === key} onClick={() => openPanel(key)}>
                     {ROW_PANEL_TITLES[key]}
                   </button>

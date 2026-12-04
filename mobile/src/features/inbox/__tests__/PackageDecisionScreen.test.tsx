@@ -29,7 +29,7 @@ jest.mock("@/features/inbox/visibility", () => ({ useScreenVisible: jest.fn(() =
 const navigate = router.navigate as jest.Mock;
 const announce = AccessibilityInfo.announceForAccessibility as unknown as jest.Mock;
 const AUTH = "11111111-1111-4111-8111-111111111111";
-const NOT_FOUND_SPOKEN = "Такой страницы здесь нет. Ссылка устарела или адрес введён неверно. Вернитесь в личный кабинет и откройте нужный раздел заново.";
+const NOT_FOUND_SPOKEN = "Такой страницы здесь нет. Ссылка устарела или адрес введён неверно. Вернитесь на портал и откройте нужный раздел заново.";
 beforeEach(() => {
   navigate.mockClear();
   announce.mockClear();

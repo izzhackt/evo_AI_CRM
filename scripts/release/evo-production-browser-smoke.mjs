@@ -338,7 +338,7 @@ export async function runProductionBrowserSmoke({ environment = process.env } = 
       await Promise.all([
         page.waitForURL(`${configuration.studentBaseUrl}/portal`, { waitUntil: "domcontentloaded", timeout: 30_000 }),
         // #1412: в навигации две ссылки «Главная» (рейл/меню и нижняя панель телефона) — кликаем видимую.
-        page.getByRole("navigation", { name: "Разделы кабинета", exact: true }).locator('a[href="/portal"]:visible').click(),
+        page.getByRole("navigation", { name: "Разделы портала", exact: true }).locator('a[href="/portal"]:visible').click(),
       ]);
       await page.getByRole("heading", { name: /^(Что сделать сейчас|Ваша анкета|Моё поступление)$/u }).waitFor({ state: "visible", timeout: 30_000 });
       if (page.url() !== `${configuration.studentBaseUrl}/portal` || runtimeError) {

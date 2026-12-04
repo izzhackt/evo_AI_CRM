@@ -115,7 +115,7 @@ export async function decideAiAgentDraftImpl(
       return { ok: true, status: "failed", failureCode: "target_not_found" };
     }
     deps.log({ op: "draft_portal_send", status: "error", code: sent.code });
-    return bad("unavailable", "Не удалось отправить в кабинет студента. Повторите позже");
+    return bad("unavailable", "Не удалось отправить на портал студента. Повторите позже");
   }
 
   if (channel === "whatsapp") {

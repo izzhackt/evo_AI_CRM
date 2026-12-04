@@ -38,7 +38,7 @@ export default async function UniversityCitiesPage({ searchParams }: { searchPar
   if (cityKey !== null || fresh !== null) {
     const city = cityKey ? geography.cities.find((item) => item.key === cityKey) ?? notFound() : null;
     return (
-      <UniversityShell title={city ? city.nameRu : "Новый город"} back={back(`/universities/cities?country=${city?.country ?? fresh}`, "Города")} meta={city ? `${city.nameEn} · ${geography.countries.find((item) => item.code === city.country)?.nameRu ?? city.country}` : "Карточка города для кабинета студента"}>
+      <UniversityShell title={city ? city.nameRu : "Новый город"} back={back(`/universities/cities?country=${city?.country ?? fresh}`, "Города")} meta={city ? `${city.nameEn} · ${geography.countries.find((item) => item.code === city.country)?.nameRu ?? city.country}` : "Карточка города для портала студента"}>
         <CityEditor key={city?.key ?? `new-${fresh}`} city={city} country={city?.country ?? fresh!} today={today} photoBase={geographyPhotoBase()} />
       </UniversityShell>
     );

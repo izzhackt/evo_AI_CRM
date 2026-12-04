@@ -216,6 +216,13 @@ test("written content stays strict; read content ignores unknown keys and copies
   assert.deepEqual(readUniversityContent(content), parseUniversityContent(content));
   assert.deepEqual(readUniversityContent(extra), parseUniversityContent(content));
   assert.equal(JSON.stringify(readUniversityContent(extra)).includes("newField"), false);
+  // A legacy intake without an id stays without one on the read path too.
+  const legacy = structuredClone(extra);
+  delete legacy.programs[0].intakes[0].id;
+  const legacyClean = structuredClone(content);
+  delete legacyClean.programs[0].intakes[0].id;
+  assert.deepEqual(readUniversityContent(legacy), parseUniversityContent(legacyClean));
+  assert.equal(Object.hasOwn(readUniversityContent(legacy).programs[0].intakes[0], "id"), false);
   for (const broken of [{ ...content, newField: 1 }, { ...content, programs: [{ ...content.programs[0], newField: 1 }] }]) {
     assert.equal(parseUniversityContent(broken), null, "the editor and save action keep rejecting unknown keys");
   }

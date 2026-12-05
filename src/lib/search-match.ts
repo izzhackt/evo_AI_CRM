@@ -89,14 +89,30 @@ function fuzzyEngine(): uFuzzy {
 }
 
 /**
+ * Скелеты полей, посчитанные один раз для списка записей. Списку, который ищут при каждом нажатии (доска, таблица),
+ * индекс строится один раз на список (`useMemo` по записям), а на нажатие считается только запрос: без индекса каждое
+ * нажатие заново гоняет нормализацию по всем полям всех записей.
+ */
+export type SearchIndex = Readonly<{ records: readonly Prepared[] }>;
+
+export function searchIndex(records: readonly SearchFields[]): SearchIndex {
+  return { records: records.map(prepare) };
+}
+
+/**
  * Уровни записей для одного запроса. `null` — запись не подходит. Пустой запрос (без букв и цифр) — у всех уровень 0:
  * фильтр не применяется.
  */
 export function searchLevels(query: string, records: readonly SearchFields[]): (SearchLevel | null)[] {
+  return searchLevelsIn(query, searchIndex(records));
+}
+
+/** То же по готовому индексу (`searchIndex`). */
+export function searchLevelsIn(query: string, index: SearchIndex): (SearchLevel | null)[] {
+  const prepared = index.records;
   const key = searchKey(query);
-  if (!key) return records.map(() => SEARCH_LEVEL.exact);
+  if (!key) return prepared.map(() => SEARCH_LEVEL.exact);
   const tokens = key.split(" ");
-  const prepared = records.map(prepare);
   const perToken = prepared.map((record) => tokens.map((token) => tokenLevel(token, record)));
   // Опечатка — только для записей, где какое-то слово запроса не нашлось, и только для слов от четырёх знаков.
   const missing = new Set<string>();
@@ -142,6 +158,20 @@ export function hasSearchText(query: string): boolean {
 export function filterBySearch<T>(items: readonly T[], query: string, fields: (item: T) => SearchFields): T[] {
   const levels = searchLevels(query, items.map(fields));
   return items.filter((_, index) => levels[index] !== null);
+}
+
+/**
+ * Отбор для списка, который ищут при каждом нажатии: поля записей приводятся к скелету один раз (здесь), а возвращённая
+ * функция на каждый запрос считает только его. Пустой запрос — весь список (тот же массив).
+ */
+export function searchFilter<T>(items: readonly T[], fields: (item: T) => SearchFields): (query: string) => readonly T[] {
+  let index: SearchIndex | null = null;
+  return (query) => {
+    if (!hasSearchText(query)) return items;
+    index ??= searchIndex(items.map(fields));
+    const levels = searchLevelsIn(query, index);
+    return items.filter((_, position) => levels[position] !== null);
+  };
 }
 
 /** Записи, подходящие под запрос, лучшие сверху: целиком, начало слова, подстрока, опечатка; внутри уровня — прежний порядок. */

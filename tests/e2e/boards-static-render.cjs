@@ -52,6 +52,13 @@
  *       действие ведёт версию положения, как `move_case_pipeline_v2`
  *       (tests/e2e/boards-fixtures.cjs).
  *
+ *   node tests/e2e/boards-static-render.cjs --hydrate-search
+ *     → поиск «Воронки поступления» при наборе (05.12.2026) на 100 и 400 выдуманных делах (`?__rows=admissions-<N>`),
+ *       React в сборке production: печать по букве, затем доска отобрана, в адресе `?q=`, запросов к серверу нет, Esc
+ *       возвращает все дела. В stdout — замеры: сколько длилась обработка каждого нажатия (Event Timing), долгие задачи и
+ *       через сколько после последней буквы доска отобрана (в это время входит пауза набора 120 мс). Порогов нет —
+ *       замер не падает от медленной машины; падает, только если доска не отобралась или не вернулась.
+ *
  *   node tests/e2e/boards-static-render.cjs --f1 [outDir]
  *     → Э7 «Одна боковая панель везде»: гидратированная «Воронка продаж» с
  *       панелью лида, открытой по адресу (`?lead=`), на 1440×900, 1280×800,
@@ -73,7 +80,7 @@ const ts = require("typescript");
 const ROOT = resolve(__dirname, "../..");
 const FIXTURES = join(__dirname, "boards-fixtures.cjs");
 const LOGO = join(ROOT, "public/brand/evo-logo.png");
-const HYDRATE = ["--hydrate", "--hydrate-close", "--hydrate-undo", "--f1"].some((flag) => process.argv.includes(flag));
+const HYDRATE = ["--hydrate", "--hydrate-close", "--hydrate-undo", "--hydrate-search", "--f1"].some((flag) => process.argv.includes(flag));
 
 // --- require-hook: .ts/.tsx компилируются TypeScript'ом в CJS ---------------
 const compile = (source) =>
@@ -330,6 +337,8 @@ async function main() {
     await hydrateClose();
   } else if (process.argv.includes("--hydrate-undo")) {
     await hydrateUndo();
+  } else if (process.argv.includes("--hydrate-search")) {
+    await hydrateSearch();
   } else if (process.argv.includes("--f1")) {
     await f1();
   } else if (HYDRATE) {
@@ -581,6 +590,9 @@ const h = React.createElement;
 const IMAGE = { ...imageConfigDefault, unoptimized: true };
 async function renderPage(pathname, search) {
   globalThis.__harnessUuid = fixtures.syntheticUuids();
+  // Доска замера поиска (\`--hydrate-search\`): дела выбирает параметр \`__rows\`, как на сервере.
+  const rows = new URLSearchParams(search).get("__rows");
+  if (rows) fixtures.selectSalesRows(rows);
   return PAGES[pathname]()({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(search))) });
 }
 function Harness({ initial }) {
@@ -620,10 +632,20 @@ function Harness({ initial }) {
 }
 (async () => {
   window.__harness = { pushes: [], refreshes: [], recoverable: [] };
-  // Next.js встраивает history.pushState в свой маршрутизатор: useSearchParams
-  // видит новый адрес. Здесь то же самое делает событие для Harness.
-  const pushState = history.pushState.bind(history);
-  history.pushState = (...args) => { pushState(...args); window.dispatchEvent(new Event("harness:pushstate")); };
+  // Next.js встраивает history.pushState и replaceState в свой маршрутизатор: useSearchParams
+  // видит новый адрес. Здесь то же самое делает событие для Harness. Как в Next (app-router.js), вызов со
+  // своим состоянием (метка \`__NA\` — она есть в history.state каждой страницы) маршрутизатор считает
+  // внутренним и адрес не передаёт; метку страница получает при загрузке.
+  const nextInternal = (data) => Boolean(data && (data.__NA || data._N));
+  for (const method of ["pushState", "replaceState"]) {
+    const original = history[method].bind(history);
+    history[method] = (data, unused, url) => {
+      if (nextInternal(data)) return original(data, unused, url);
+      original({ ...(data || {}), __NA: true }, unused, url);
+      window.dispatchEvent(new Event("harness:pushstate"));
+    };
+  }
+  history.replaceState({ __NA: true }, "", location.href);
   const initial = { pathname: location.pathname, search: location.search.slice(1), content: await renderPage(location.pathname, location.search) };
   hydrateRoot(document.getElementById("root"), h(Harness, { initial }), {
     onRecoverableError: (error) => window.__harness.recoverable.push(String((error && error.message) || error)),
@@ -631,7 +653,7 @@ function Harness({ initial }) {
 })();
 `;
 
-async function bundleHydration() {
+async function bundleHydration(nodeEnv = "development") {
   const esbuild = require("esbuild");
   // Фильтры esbuild — регулярные выражения Go: без флага `u`.
   const stubPattern = new RegExp(`^(${Object.keys(STUBS).map((key) => key.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&")).join("|")})$`);
@@ -685,8 +707,8 @@ async function bundleHydration() {
     target: "chrome120",
     jsx: "automatic",
     tsconfig: join(ROOT, "tsconfig.json"),
-    define: { "process.env.NODE_ENV": JSON.stringify("development") },
-    banner: { js: `var process = globalThis.process || { env: { NODE_ENV: "development" } };` },
+    define: { "process.env.NODE_ENV": JSON.stringify(nodeEnv) },
+    banner: { js: `var process = globalThis.process || { env: { NODE_ENV: ${JSON.stringify(nodeEnv)} } };` },
     plugins: [plugin],
     logLevel: "silent",
   });
@@ -721,7 +743,9 @@ async function startServer(css, bundle) {
         response.end();
         return;
       }
-      const markup = renderToString(await renderPageTree(pageKey, url.search.slice(1), { menuCollapsed: /(?:^|;\s*)evo-menu=rail(?:;|$)/u.test(request.headers.cookie ?? "") }));
+      const markup = renderToString(await renderPageTree(pageKey, url.search.slice(1), {
+        menuCollapsed: /(?:^|;\s*)evo-menu=rail(?:;|$)/u.test(request.headers.cookie ?? ""), rows: url.searchParams.get("__rows") ?? "default",
+      }));
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       response.end([
         "<!DOCTYPE html>",
@@ -735,7 +759,13 @@ async function startServer(css, bundle) {
     }
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return { server, origin: `http://127.0.0.1:${server.address().port}` };
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  // Ленивые входы досок (`next/dynamic`) грузятся при первом рендере на сервере: первый ответ страницы бывает 500
+  // («suspended while responding to synchronous input»), следующие — страница. Прогреваем до первой открытой вкладки.
+  for (const pathname of Object.keys(pageKeys)) {
+    for (let attempt = 0; attempt < 20 && (await fetch(`${origin}${pathname}`)).status !== 200; attempt += 1) await new Promise((done) => setTimeout(done, 50));
+  }
+  return { server, origin };
 }
 
 async function hydrate() {
@@ -1047,6 +1077,82 @@ async function hydrate() {
         recoverable: await page.evaluate(() => window.__harness.recoverable), console: console_ });
       if (opened.select !== "documents" || chosen.search !== "?country=AE&stage=ready_to_submit" || chosen.pushes.length || chosen.refreshes.length
         || reloaded.select !== "ready_to_submit" || reloaded.column.join() !== "Готовы к подаче") process.exitCode = 1;
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+/**
+ * Поиск «Воронки поступления» при наборе на 100 и 400 делах (описание — в начале файла, `--hydrate-search`).
+ */
+async function hydrateSearch() {
+  const [css, bundle] = await Promise.all([compileCss("/__fonts"), bundleHydration("production")]);
+  const { server, origin } = await startServer(css, bundle);
+  const { chromium } = require("playwright");
+  const browser = await chromium.launch();
+  const report = (entry) => process.stdout.write(`${JSON.stringify(entry)}\n`);
+  const typed = "aisul";
+  try {
+    for (const count of [100, 400]) {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await context.newPage();
+      const console_ = [];
+      // 404 — значок вкладки, у сервера рендера его нет.
+      page.on("console", (message) => { if (message.type() === "error" && !/status of 404/u.test(message.text())) console_.push(message.text()); });
+      page.on("pageerror", (error) => console_.push(`pageerror: ${error.message}`));
+      const opened = await page.goto(`${origin}/admissions-pipeline?__rows=admissions-${count}`, { waitUntil: "load" });
+      if (opened.status() !== 200) throw new Error(`${count}: ${opened.status()} ${(await opened.text()).slice(0, 600)}`);
+      await page.waitForSelector("html[data-hydrated=true]", { timeout: 15_000 });
+      await page.waitForSelector('[data-testid="v3-admissions-pipeline-card"]');
+      const requests = [];
+      page.on("request", (request) => requests.push(request.url()));
+      const before = await page.locator('[data-testid="v3-admissions-pipeline-card"]').count();
+      await page.evaluate(() => {
+        const probe = { keys: [], toPaint: [], events: [], longTasks: [], filteredAt: null };
+        window.__searchProbe = probe;
+        new PerformanceObserver((list) => list.getEntries().filter((entry) => /^(key|beforeinput|input)/u.test(entry.name))
+          .forEach((entry) => probe.events.push({ name: entry.name, duration: entry.duration })))
+          .observe({ type: "event", durationThreshold: 16, buffered: false });
+        new PerformanceObserver((list) => list.getEntries().forEach((entry) => probe.longTasks.push(Math.round(entry.duration)))).observe({ type: "longtask" });
+        // Нажатие → следующий кадр: сколько страница занята буквой, пока её не видно в поле.
+        document.addEventListener("keydown", () => {
+          const at = performance.now();
+          probe.keys.push(at);
+          requestAnimationFrame(() => setTimeout(() => probe.toPaint.push(Math.round(performance.now() - at))));
+        }, true);
+        const cards = () => document.querySelectorAll('[data-testid="v3-admissions-pipeline-card"]').length;
+        const initial = cards();
+        const watch = () => {
+          if (probe.filteredAt === null && location.search.includes("q=") && cards() !== initial) probe.filteredAt = performance.now();
+          else requestAnimationFrame(watch);
+        };
+        requestAnimationFrame(watch);
+      });
+      await page.getByRole("searchbox", { name: "Поиск по воронке" }).click();
+      await page.keyboard.type(typed, { delay: 80 });
+      await page.waitForFunction(() => window.__searchProbe.filteredAt !== null, null, { timeout: 5_000 }).catch(() => {});
+      const probe = await page.evaluate(() => window.__searchProbe);
+      const names = await page.locator('[data-testid="v3-admissions-pipeline-card"] a[href^="/profile"]').allTextContents();
+      const search = await page.evaluate(() => location.search);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction((expected) => document.querySelectorAll('[data-testid="v3-admissions-pipeline-card"]').length === expected, before, { timeout: 5_000 })
+        .catch(() => {});
+      const restored = await page.locator('[data-testid="v3-admissions-pipeline-card"]').count();
+      const cleared = await page.evaluate(() => location.search);
+      const filteredMs = probe.filteredAt === null ? null : Math.round(probe.filteredAt - probe.keys.at(-1));
+      const entry = {
+        journey: `admissions-search-${count}`, typed, cardsBefore: before, cardsAfter: names.length, search, filteredAfterLastKeyMs: filteredMs,
+        keyToPaintMs: probe.toPaint.slice(0, typed.length), keyEventsOver16Ms: probe.events.map((event) => `${event.name} ${Math.round(event.duration)}`),
+        longTasksMs: probe.longTasks,
+        serverRequests: requests.filter((url) => !url.endsWith("/__hydrate.js")), restored, cleared, console: console_,
+      };
+      report(entry);
+      const failed = filteredMs === null || names.length === 0 || !names.every((name) => name.includes("Айсулуу")) || !search.includes(`q=${typed}`)
+        || entry.serverRequests.length > 0 || restored !== before || cleared.includes("q=") || console_.length > 0;
+      if (failed) process.exitCode = 1;
       await context.close();
     }
   } finally {

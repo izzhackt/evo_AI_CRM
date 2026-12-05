@@ -5,13 +5,14 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 
 import { Icon } from "@/components/icons";
 import { FilterPanel } from "@/components/staff/list-next/LinkFilters";
+import { replaceSearchParam } from "@/lib/live-search-url";
 
 /** Пауза набора перед обновлением адреса и выдачи (≤150 мс по решению владельца 04.12.2026). */
 const PAUSE_MS = 120;
 
 /**
- * Текущий запрос доски из адреса. Поле ниже меняет адрес через `history.replaceState`, а Next.js сам обновляет
- * `useSearchParams`, поэтому доска фильтруется на месте без запроса к серверу.
+ * Текущий запрос доски из адреса. Поле ниже меняет адрес через `history.replaceState` (`replaceSearchParam`), а Next.js сам
+ * обновляет `useSearchParams`, поэтому доска фильтруется на месте без запроса к серверу.
  */
 export function useLiveSearchParam(name = "q"): string {
   return useSearchParams().get(name) ?? "";
@@ -61,13 +62,7 @@ export function BoardInstantSearch({ action, name = "q", defaultValue, placehold
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // Адрес изменили не отсюда («Очистить поиск» в пустой выдаче, «Назад»): поле показывает запрос адреса.
 
-  const write = (value: string) => {
-    const url = new URL(window.location.href);
-    const trimmed = value.trim();
-    if (trimmed) url.searchParams.set(name, trimmed); else url.searchParams.delete(name);
-    const next = `${url.pathname}${url.search}${url.hash}`;
-    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, "", next);
-  };
+  const write = (value: string) => replaceSearchParam(name, value);
   const change = (value: string, now = false) => {
     setText(value);
     if (timer.current) clearTimeout(timer.current);

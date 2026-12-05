@@ -117,7 +117,8 @@ test("a board filter reads each row's fields once, however many letters are type
   // Пустой запрос — тот же список, поля не читаются.
   assert.equal(filter(""), people);
   assert.equal(reads, 0);
-  for (const query of ["a", "ai", "aiv", "aiva", "aivar", "Айвар", "малайз", "Zhumabaeva", "Ахмед"]) {
+  // С опечаткой («aivr», «Bakirva») — ветка uFuzzy, где позиции кандидатов сводятся к записям.
+  for (const query of ["a", "ai", "aiv", "aiva", "aivar", "aivr", "Bakirva", "Айвар", "малайз", "Zhumabaeva", "Ахмед"]) {
     assert.deepEqual(filter(query), filterBySearch(people, query, (person) => person), query);
   }
   assert.equal(reads, people.length);

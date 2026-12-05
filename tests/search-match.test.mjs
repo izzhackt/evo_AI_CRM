@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { filterBySearch, matchesQuery, rankBySearch, searchKey, searchLevel, SEARCH_LEVEL } from "../src/lib/search-match.ts";
-import { admissionsCaseSearchFields, filterAdmissionsCases } from "../src/lib/v3/admissions-board-search.ts";
+import { replaceSearchParam } from "../src/lib/live-search-url.ts";
+import { filterBySearch, matchesQuery, rankBySearch, searchFilter, searchKey, searchLevel, SEARCH_LEVEL } from "../src/lib/search-match.ts";
+import { admissionsCaseFilter, admissionsCaseSearchFields, filterAdmissionsCases } from "../src/lib/v3/admissions-board-search.ts";
 import { matchesSearch, searchUniversities } from "../src/lib/portal/university-search.ts";
 
 // Выдуманные записи: имя, куратор, страна, вуз.
@@ -108,4 +109,51 @@ test("different sounds stay apart: «хен» is not «Чен», «шан» is n
   // Две буквы — только начало слова: «ел» не находит «Асель».
   assert.equal(matchesQuery("ел", "Асель Бакирова"), false);
   assert.ok(matchesQuery("сел", "Асель Бакирова"));
+});
+
+test("a board filter reads each row's fields once, however many letters are typed, and finds what filterBySearch finds", () => {
+  let reads = 0;
+  const filter = searchFilter(people, (person) => { reads += 1; return person; });
+  // Пустой запрос — тот же список, поля не читаются.
+  assert.equal(filter(""), people);
+  assert.equal(reads, 0);
+  // С опечаткой («aivr», «Bakirva») — ветка uFuzzy, где позиции кандидатов сводятся к записям.
+  for (const query of ["a", "ai", "aiv", "aiva", "aivar", "aivr", "Bakirva", "Айвар", "малайз", "Zhumabaeva", "Ахмед"]) {
+    assert.deepEqual(filter(query), filterBySearch(people, query, (person) => person), query);
+  }
+  assert.equal(reads, people.length);
+  const row = (studentDisplayName, targetCountry) => ({ studentDisplayName, currentCuratorDisplayName: null, targetCountry, primaryInstitutionName: null });
+  const cases = [row("Aivar Tokonov", "CN"), row("Асель Бакирова", "MY")];
+  assert.deepEqual(admissionsCaseFilter(cases)("китай"), [cases[0]]);
+});
+
+/**
+ * Next.js App Router подменяет `history.replaceState`: вызов со своим состоянием (метка `__NA`) он считает внутренним и в
+ * `useSearchParams` не передаёт, с чужим — переносит свои поля и обновляет адрес маршрутизатора. Здесь — та же развилка.
+ */
+function nextHistory(href) {
+  const url = new URL(href);
+  const location = { href: url.href, pathname: url.pathname, search: url.search, hash: url.hash };
+  const routerUrls = [];
+  const history = {
+    state: { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: {} },
+    replaceState(data, _unused, next) {
+      const moved = new URL(next, location.href);
+      Object.assign(location, { href: moved.href, pathname: moved.pathname, search: moved.search, hash: moved.hash });
+      if (data?.__NA || data?._N) return;
+      routerUrls.push(`${moved.pathname}${moved.search}${moved.hash}`);
+    },
+  };
+  return { location, history, routerUrls };
+}
+
+test("the board search query reaches useSearchParams in Next.js: the address keeps other filters, clearing removes q", () => {
+  const page = nextHistory("https://crm.example/admissions-pipeline?tab=visa&country=MY");
+  replaceSearchParam("q", " aiv ", page.location, page.history);
+  assert.deepEqual(page.routerUrls, ["/admissions-pipeline?tab=visa&country=MY&q=aiv"]);
+  // Тот же адрес — второго вызова нет.
+  replaceSearchParam("q", "aiv", page.location, page.history);
+  assert.equal(page.routerUrls.length, 1);
+  replaceSearchParam("q", "", page.location, page.history);
+  assert.deepEqual(page.routerUrls.at(-1), "/admissions-pipeline?tab=visa&country=MY");
 });

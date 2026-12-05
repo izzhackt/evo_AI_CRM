@@ -140,7 +140,28 @@ const ADMISSIONS_VOLUME_ROWS = [
     intakeLabel: index % 4 === 0 ? "Осень 2027" : null, ...(index % 2 ? CURATOR_TWO : {}),
   })),
 ];
-const pipeline = new Map(ADMISSIONS_VOLUME_ROWS.map((one) => [one.studentCaseId, { stage: one.pipelineStage, hidden: false, version: 1 }]));
+// Доска для замера поиска (`--hydrate-search`, 05.12.2026): до 400 выдуманных дел с длинными именами, кураторами, странами,
+// вузами, наборами, отметками и тегами, большая часть — в «Документах», как на проде. Выбирается строками `admissions-<N>`.
+const PERF_FIRST = ["Айсулуу", "Курманжан", "Толгонай", "Нурбек", "Асылбек", "Айдана", "Бекжан", "Мээрим", "Aibek", "Aidana", "Temirlan", "Zhyldyz"];
+const PERF_LAST = ["Примерова Тестовна", "Образцова Демовна", "Макетов Условный", "Черновикова", "Эскизов-Прототипов", "Testov", "Primerova",
+  "Obraztsova Uulu", "Шаблонов Нурбекович", "Выдуманова Айсулуу Эсеновна"];
+const PERF_STAGES = ["new", "shortlist", "documents", "documents", "documents", "documents", "documents", "ready_to_submit", "awaiting_decision",
+  "confirmed", "visa", "predeparture"];
+const PERF_COUNTRIES = ["CN", "MY", "IT", "CZ", "PL", "MY"];
+const PERF_INSTITUTIONS = [null, "UCSI University", "INTI International University", null, "Шанхайский университет", "Politecnico di Milano"];
+const PERF_INTAKES = ["Осень 2027", null, "Весна 2027", "Зима 2027", "Следующий год"];
+const PERF_TAGS = [{ id: "dddddddd-5555-4555-8555-000000000001", name: "Контрагент Альфа" }, { id: "dddddddd-5555-4555-8555-000000000002", name: "Грант" },
+  { id: "dddddddd-5555-4555-8555-000000000003", name: "Родители платят частями" }];
+const PERF_ROWS = Array.from({ length: 400 }, (_, index) => row(1000 + index, {
+  studentDisplayName: `${PERF_LAST[index % PERF_LAST.length]} ${PERF_FIRST[(index * 7) % PERF_FIRST.length]} ${index + 1}`,
+  targetCountry: PERF_COUNTRIES[index % PERF_COUNTRIES.length], primaryInstitutionName: PERF_INSTITUTIONS[index % PERF_INSTITUTIONS.length],
+  pipelineStage: PERF_STAGES[(index * 5) % PERF_STAGES.length], intakeLabel: PERF_INTAKES[index % PERF_INTAKES.length],
+  overdue: index % 9 === 0, needsReply: index % 11 === 0, awaitingAck: index % 13 === 0, ...(index % 2 ? CURATOR_TWO : {}),
+}));
+const perfFacts = (ids) => new Map(ids.map((id, index) => [id.toLowerCase(), {
+  studentCaseId: id.toLowerCase(), tags: PERF_TAGS.slice(0, index % 4), openTasks: index % 3, cabinet: index % 2 ? "signed_in" : "never",
+}]));
+const pipeline = new Map([...ADMISSIONS_VOLUME_ROWS, ...PERF_ROWS].map((one) => [one.studentCaseId, { stage: one.pipelineStage, hidden: false, version: 1 }]));
 const pipelineCalls = [];
 function movePipeline(input) {
   pipelineCalls.push(input);
@@ -208,6 +229,7 @@ const LOPSIDED_ROWS = VOLUME_ROWS.filter((row) => row.stageKey === "new" || row.
 function selectSalesRows(kind) {
   state.salesRows = kind === "volume" ? VOLUME_ROWS : kind === "lopsided" ? LOPSIDED_ROWS : SALES_ROWS;
   state.admissionsVolume = kind === "admissions-volume";
+  state.admissionsCount = Number(/^admissions-(\d+)$/u.exec(kind)?.[1] ?? 0);
   // «Усечённое чтение»: страницы лидов не кончаются (`hasNext` всегда истина), чтение останавливается на пределе страниц, как при 4000+ лидов.
   state.truncated = kind === "truncated";
   state.pagesRead = 0;
@@ -293,11 +315,16 @@ const STUBS = {
     // Фильтр «Страна» — как у настоящего чтения (Э8.11: на телефоне первый
     // этап раздела бывает пуст).
     readAdmissionsPipelineBoard: async (_actor, filters = {}) => ({
-      rows: (state.admissionsVolume ? ADMISSIONS_VOLUME_ROWS : ADMISSIONS_ROWS).filter((one) => !pipeline.get(one.studentCaseId).hidden)
+      rows: (state.admissionsCount ? PERF_ROWS.slice(0, state.admissionsCount) : state.admissionsVolume ? ADMISSIONS_VOLUME_ROWS : ADMISSIONS_ROWS).filter((one) => !pipeline.get(one.studentCaseId).hidden)
         .filter((one) => !filters.country || one.targetCountry === filters.country)
         .map((one) => ({ ...one, pipelineStage: pipeline.get(one.studentCaseId).stage })),
       truncated: false,
     }),
+  },
+  // Теги и сведения доски (397): у доски замера поиска — теги на карточках; у остальных сценариев, как прежде без базы, сведений нет.
+  "@/lib/v3/case-tags-source": {
+    readAdmissionsBoardFacts: async (_actor, ids) => (state.admissionsCount ? perfFacts(ids) : null),
+    readCaseTagOptions: async () => (state.admissionsCount ? PERF_TAGS.map((tag) => ({ ...tag, cases: 1 })) : []),
   },
   "@/lib/platform-admissions-pipeline-actions": {
     moveCasePipelineAction: async (input) => {

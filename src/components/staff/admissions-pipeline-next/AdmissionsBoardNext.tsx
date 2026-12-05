@@ -16,7 +16,7 @@ import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { admissionsNarrowStage } from "@/lib/admissions-pipeline-steps";
 import type { AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 import { admissionsBoardReturnHref } from "@/lib/v3/admissions-board-return";
-import { filterAdmissionsCases } from "@/lib/v3/admissions-board-search";
+import { admissionsCaseFilter } from "@/lib/v3/admissions-board-search";
 
 /**
  * Объявления перетаскивания для читалки — по-русски. Итог перемещения («перемещено в …») говорит строка уведомлений доски, не дублируем;
@@ -39,7 +39,9 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
   const board = useAdmissionsBoard(props);
   // Поиск отбирает карточки на месте при наборе (запрос из адреса, `BoardInstantSearch`); перемещения идут по всем делам.
   const q = useLiveSearchParam();
-  const cards = useMemo(() => filterAdmissionsCases(board.cards, q), [board.cards, q]);
+  // Поля дел приводятся к скелету поиска один раз на список дел, а не на каждое нажатие.
+  const filterCards = useMemo(() => admissionsCaseFilter(board.cards), [board.cards]);
+  const cards = useMemo(() => filterCards(q), [filterCards, q]);
   const searching = q.trim() !== "";
   const [dragging, setDragging] = useState<string | null>(null);
   const sensors = useSensors(

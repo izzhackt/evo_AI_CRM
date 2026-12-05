@@ -4,7 +4,7 @@ import { PageShell, SectionTabs, type SectionTab } from "@/components/kit";
 import { AdmissionsBoardNext } from "@/components/staff/admissions-pipeline-next/AdmissionsBoardNext";
 import { useLiveSearchParam } from "@/components/staff/board/BoardInstantSearch";
 import { admissionsPipelineDirectionOfCountry, stageTabFor } from "@/lib/admissions-pipeline-steps";
-import { filterAdmissionsCases } from "@/lib/v3/admissions-board-search";
+import { admissionsCaseFilter } from "@/lib/v3/admissions-board-search";
 
 /**
  * «Воронка поступления» нового вида целиком: рамка страницы («Добавить студента» приходит готовым со страницы, это та же
@@ -18,15 +18,16 @@ export function AdmissionsPipelineNextPage({ actions, tabs, toolbar, ...board }:
   toolbar: React.ReactNode;
 } & React.ComponentProps<typeof AdmissionsBoardNext>>) {
   const q = useLiveSearchParam();
+  const filterRows = useMemo(() => admissionsCaseFilter(board.rows), [board.rows]);
   const liveTabs = useMemo(() => {
     const direction = admissionsPipelineDirectionOfCountry(board.query.country);
-    const matched = filterAdmissionsCases(board.rows, q);
+    const matched = filterRows(q);
     return tabs.map((tab) => ({
       ...tab,
       count: tab.count == null ? tab.count : matched.filter((row) => stageTabFor(row.pipelineStage, direction) === tab.key).length,
       href: tab.href ? withQuery(tab.href, q) : tab.href,
     }));
-  }, [tabs, board.rows, board.query.country, q]);
+  }, [tabs, filterRows, board.query.country, q]);
   return (
     <PageShell title="Воронка поступления" testId="v3-admissions-pipeline" actions={actions}>
       <SectionTabs label="Разделы воронки поступления" tabs={liveTabs} value={board.tab} />

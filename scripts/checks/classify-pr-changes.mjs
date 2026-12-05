@@ -39,6 +39,10 @@ const DOCUMENT_ASSET_EXTENSIONS = new Set([
 // documentation until a seed-generator slice turns them into migrations.
 const CONTENT_DRAFT_PREFIX = "docs/design/portal/content/";
 const CONTENT_DRAFT_EXTENSIONS = new Set([".json", ".md"]);
+// Parked UI drafts. Any file type: the tree is not the Next.js app (root
+// tsconfig, ESLint, the Tailwind scan and the Docker context all skip it).
+// A pull request that only touches this prefix is ordinary documentation.
+const PARKED_DRAFT_PREFIX = "docs/drafts/";
 const DOCUMENT_ASSET_PATHS = new Set([
   "docs/evidence/public-student-onboarding-local-2026-09-18.json",
   "docs/qa/student-public-onboarding-177-local-2026-09-18.json",
@@ -171,7 +175,8 @@ function isOrdinaryProsePath(path) {
   const isDocumentationAsset = path.startsWith("docs/") && DOCUMENT_ASSET_EXTENSIONS.has(extension);
   const isContentDraft = path.startsWith(CONTENT_DRAFT_PREFIX)
     && CONTENT_DRAFT_EXTENSIONS.has(extension);
-  return (isRootProse || isDocumentationAsset || isContentDraft || DOCUMENT_ASSET_PATHS.has(path)) && !isContractPath(path);
+  const isParkedDraft = path.startsWith(PARKED_DRAFT_PREFIX);
+  return (isRootProse || isDocumentationAsset || isContentDraft || isParkedDraft || DOCUMENT_ASSET_PATHS.has(path)) && !isContractPath(path);
 }
 
 function isMobilePath(path) {

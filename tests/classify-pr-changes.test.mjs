@@ -413,3 +413,32 @@ test("root .gitattributes is known configuration, not unknown", () => {
   assert.equal(result.unknown, false);
   assert.equal(result.build, false);
 });
+
+test("parked drafts under docs/drafts are ordinary documentation for any file type", () => {
+  for (const path of [
+    "docs/drafts/chinese-course/README.md",
+    "docs/drafts/chinese-course/screens/02-home-first-view.png",
+    "docs/drafts/chinese-course/src/App.tsx",
+    "docs/drafts/chinese-course/package.json",
+    "docs/drafts/chinese-course/export-site/index.html",
+    "docs/drafts/chinese-course/shoot.mjs",
+  ]) {
+    const result = classifyNameStatus(nul("A", path));
+    assert.equal(result.ordinary_docs, true, path);
+    assert.equal(result.code, false, path);
+    assert.equal(result.lint, false, path);
+    assert.equal(result.build, false, path);
+    assert.equal(result.mobile, false, path);
+    assert.equal(result.unknown, false, path);
+  }
+  assert.equal(classifyNameStatus(nul("A", "docs/draft/src/App.tsx")).unknown, true);
+  const mixed = classifyNameStatus(nul(
+    "A", "docs/drafts/chinese-course/src/App.tsx",
+    "M", "src/app/page.tsx",
+  ));
+  assert.equal(mixed.ordinary_docs, false);
+  assert.equal(mixed.unknown, false);
+  assert.equal(mixed.code, true);
+  assert.equal(mixed.lint, true);
+  assert.equal(mixed.build, true);
+});

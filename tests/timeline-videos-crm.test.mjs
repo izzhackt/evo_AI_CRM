@@ -7,8 +7,9 @@ import test from "node:test";
 
 import { SECTIONS, isSectionKey } from "../src/components/staff/settings/types.ts";
 import { isConnectedPlatformApi } from "../src/lib/platform-route-contract.ts";
-import { TIMELINE_VIDEO_MAX_BYTES } from "../src/lib/timeline-video-limits.ts";
-import { parseTimelineVideoLink, timelineVideoObjectName } from "../src/lib/timeline-video-links.ts";
+import { TIMELINE_VIDEO_CREDIT_MAX, TIMELINE_VIDEO_MAX_BYTES } from "../src/lib/timeline-video-limits.ts";
+import { parseTimelineVideoCredit, parseTimelineVideoLink, timelineVideoObjectName } from "../src/lib/timeline-video-links.ts";
+import { COUNTRY_TIMELINES } from "../src/lib/portal/country-timeline.ts";
 import { knownTimelineVideoKeys, parseStaffTimelineVideos, timelineVideoRows, timelineVideoSlots } from "../src/lib/timeline-videos-contract.ts";
 import { createTimelineVideoUploadHandler, looksLikeMp4 } from "../src/lib/server/timeline-video-route-handlers.ts";
 
@@ -70,6 +71,35 @@ test("the staff list parser is exact: own organization, consistent source, no du
   assert.equal(ok([VIDEO(), VIDEO()]), null, "a key twice");
 });
 
+test("China path asks for the Alipay and eSIM videos: «Настройки → Видео» has a row for each, before anything is uploaded", () => {
+  const rows = timelineVideoRows(timelineVideoSlots(COUNTRY_TIMELINES), []);
+  const row = (key) => rows.find((entry) => entry.videoKey === key);
+  for (const [key, step] of [["cn-alipay", 7], ["cn-esim", 8]]) {
+    assert.ok(row(key), `${key} has a row`);
+    assert.equal(row(key).inTimeline, true);
+    assert.equal(row(key).video, null, `${key} waits for an upload`);
+    assert.deepEqual(row(key).places.map((place) => [place.country, place.step]), [["Китай", step]]);
+  }
+  assert.ok(knownTimelineVideoKeys().has("cn-alipay") && knownTimelineVideoKeys().has("cn-esim"), "upload accepts the new keys");
+});
+
+test("the video author (404) is optional: written strictly, read tolerantly", () => {
+  assert.equal(parseTimelineVideoCredit("  Кирилл Скидан, @s_kid_an "), "Кирилл Скидан, @s_kid_an");
+  assert.equal(parseTimelineVideoCredit(""), null, "empty: no author");
+  assert.equal(parseTimelineVideoCredit("   "), null);
+  assert.equal(parseTimelineVideoCredit("x".repeat(TIMELINE_VIDEO_CREDIT_MAX)), "x".repeat(TIMELINE_VIDEO_CREDIT_MAX));
+  for (const bad of ["x".repeat(TIMELINE_VIDEO_CREDIT_MAX + 1), "a\tb", undefined, null, 42]) assert.equal(parseTimelineVideoCredit(bad), undefined, String(bad));
+  const ok = (over) => parseStaffTimelineVideos({ organization_id: ORG, videos: [VIDEO(over)] }, ORG)[0];
+  assert.equal(ok({ credit: "Кирилл Скидан, @s_kid_an" }).credit, "Кирилл Скидан, @s_kid_an");
+  assert.equal(ok({}).credit, null, "a database before 404 has no credit key");
+  assert.equal(ok({ credit: 42 }).credit, null, "a broken author does not break the row");
+  assert.equal(ok({ credit: "x".repeat(TIMELINE_VIDEO_CREDIT_MAX + 1) }).credit, null);
+  // Один предел на три слоя: модуль, CHECK столбца и функция записи в миграции 404.
+  const migration = read("supabase/migrations/404_platform_timeline_video_credit.sql");
+  assert.match(migration, new RegExp(`char_length\\(credit\\) BETWEEN 1 AND ${TIMELINE_VIDEO_CREDIT_MAX}\\b`, "u"));
+  assert.match(migration, new RegExp(`char_length\\(c\\) > ${TIMELINE_VIDEO_CREDIT_MAX}\\b`, "u"));
+});
+
 const mp4 = (size = 64) => { const bytes = new Uint8Array(size); bytes.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70], 0); return bytes; };
 function harness({ gate = { data: {}, error: null }, record = { data: { video_key: "cn-insurance-buy", object_path: `timeline/cn-insurance-buy/${OBJ}.mp4`, replaced_object_path: null, replayed: false }, error: null }, authorize, store = true } = {}) {
   const log = { rpc: [], stored: [], removed: [] };
@@ -83,9 +113,10 @@ function harness({ gate = { data: {}, error: null }, record = { data: { video_ke
   });
   return { handler, log };
 }
-function upload({ key = "cn-insurance-buy", type = "video/mp4", bytes = mp4(), extra = {} } = {}) {
+function upload({ key = "cn-insurance-buy", type = "video/mp4", bytes = mp4(), credit = "", extra = {} } = {}) {
   const form = new FormData();
   form.set("request_id", REQ); form.set("video_key", key); form.set("title_ru", "Как оплатить"); form.set("title_ky", "Кантип төлөө");
+  if (credit !== null) form.set("credit", credit);
   form.set("file", new File([bytes], "a.mp4", { type }));
   for (const [name, value] of Object.entries(extra)) form.set(name, value);
   return new Request("http://localhost/api/v3/settings/timeline-videos", { method: "POST", body: form });
@@ -111,6 +142,9 @@ test("the upload handler refuses non-admins, wrong type, wrong signature, size a
     [upload({ bytes: new Uint8Array(64) }), [400, "file_signature_mismatch"]],
     [upload({ key: "cn-unknown" }), [400, "timeline_video_unknown_key"]],
     [upload({ extra: { more: "x" } }), [400, "timeline_video_invalid"]],
+    [upload({ credit: null }), [400, "timeline_video_invalid"]],
+    [upload({ credit: "x".repeat(TIMELINE_VIDEO_CREDIT_MAX + 1) }), [400, "timeline_video_invalid"]],
+    [upload({ credit: "Кирилл\nСкидан" }), [400, "timeline_video_invalid"]],
     [new Request("http://localhost/x", { method: "POST", body: "x", headers: { "content-type": "text/plain" } }), [415, "multipart_required"]],
     [new Request("http://localhost/x", { method: "POST", body: "x", headers: { "content-type": "multipart/form-data; boundary=x", "content-length": String(TIMELINE_VIDEO_MAX_BYTES * 2) } }), [413, "file_too_large"]],
   ]) {
@@ -130,9 +164,12 @@ test("the upload handler records the file, removes the new object on a failed re
   let response = await h.handler(upload());
   assert.equal(response.status, 200);
   assert.deepEqual(h.log.stored, [[path, 64]]);
-  assert.deepEqual(h.log.rpc.at(-1), ["record_timeline_video_v1", { p_organization_id: ORG, p_video_key: "cn-insurance-buy", p_title_ru: "Как оплатить",
-    p_title_ky: "Кантип төлөө", p_source_kind: "file", p_object_path: path, p_byte_size: 64, p_external_url: null, p_youtube_id: null, p_request_id: REQ }]);
+  assert.deepEqual(h.log.rpc.at(-1), ["record_timeline_video_v2", { p_organization_id: ORG, p_video_key: "cn-insurance-buy", p_title_ru: "Как оплатить",
+    p_title_ky: "Кантип төлөө", p_credit: null, p_source_kind: "file", p_object_path: path, p_byte_size: 64, p_external_url: null, p_youtube_id: null, p_request_id: REQ }]);
   assert.deepEqual(h.log.removed, []);
+  h = harness();
+  assert.equal((await h.handler(upload({ credit: " Кирилл Скидан, @s_kid_an " }))).status, 200);
+  assert.equal(h.log.rpc.at(-1)[1].p_credit, "Кирилл Скидан, @s_kid_an", "the author goes with the file");
 
   for (const error of [{ code: "22023" }, { code: "42501" }, { code: "XX000" }]) {
     h = harness({ record: { data: null, error } });
@@ -149,7 +186,7 @@ test("the upload handler records the file, removes the new object on a failed re
   }
   h = harness({ store: false });
   assert.deepEqual(await code(await h.handler(upload())), [503, "storage_unavailable"]);
-  assert.equal(h.log.rpc.some(([name]) => name === "record_timeline_video_v1"), false, "no record without a stored object");
+  assert.equal(h.log.rpc.some(([name]) => name.startsWith("record_timeline_video")), false, "no record without a stored object");
 
   const first = `timeline/cn-insurance-buy/39000000-0000-4000-8000-0000000000cc.mp4`;
   h = harness({ record: { data: { video_key: "cn-insurance-buy", object_path: first, replaced_object_path: null, replayed: true }, error: null } });

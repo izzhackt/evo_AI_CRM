@@ -44,7 +44,7 @@ const SEP = "\u001f";
 export const PARITY_DATES = Object.freeze(["2026-10-16", "2027-10-31", "2027-11-01"]);
 const CSCA_MODULE = { csca: "evo-app://csca" };
 /** Опубликованные ключи роликов пути и условный адрес сайта приложения. */
-const PARITY_VIDEO_KEYS = Object.freeze(["cn-insurance-buy", "cn-insurance-treatment"]);
+const PARITY_VIDEO_KEYS = Object.freeze(["cn-insurance-buy", "cn-insurance-treatment", "cn-alipay", "cn-esim"]);
 const PARITY_APP_BASE = "https://portal.example.test";
 
 const n = (value) => (value === null ? NUL : value);

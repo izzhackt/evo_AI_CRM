@@ -51,7 +51,8 @@ export default async function TimelineVideoPage(props: Props) {
   };
   if (read.status === "ok") {
     const title = lang === "ky" ? read.video.titleKy : read.video.titleRu;
-    return <TimelineVideoView {...view} title={title} hint={null} playback={read.playback} />;
+    const credit = read.video.credit ? formatPortalString(strings.credit, { credit: read.video.credit }) : null;
+    return <TimelineVideoView {...view} title={title} hint={null} credit={credit} playback={read.playback} />;
   }
   const missing = read.status === "missing";
   return (
@@ -59,6 +60,7 @@ export default async function TimelineVideoPage(props: Props) {
       {...view}
       title={missing ? strings.missingTitle : strings.unavailableTitle}
       hint={missing ? strings.missingHint : strings.unavailableHint}
+      credit={null}
       playback={null}
     />
   );

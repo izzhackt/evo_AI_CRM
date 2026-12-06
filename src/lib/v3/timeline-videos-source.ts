@@ -53,13 +53,14 @@ export async function removeTimelineVideoObject(path: unknown): Promise<void> {
   }
 }
 
-/** Названия и ссылка (`link`) или только названия (`link: null` - прежний источник остаётся). */
+/** Названия, автор (`credit`, 404; `null` - нет) и ссылка (`link`) или без ссылки (`link: null` - прежний источник остаётся). */
 export async function recordTimelineVideoWithoutFile(actor: ActivePlatformActor, input: Readonly<{
-  videoKey: string; titleRu: string; titleKy: string; link: TimelineVideoLink | null; requestId: string;
+  videoKey: string; titleRu: string; titleKy: string; credit: string | null; link: TimelineVideoLink | null; requestId: string;
 }>): Promise<TimelineVideoCommandStatus> {
   try {
-    const { data, error } = await (await createSupabaseServerClient()).schema("platform").rpc("record_timeline_video_v1", {
+    const { data, error } = await (await createSupabaseServerClient()).schema("platform").rpc("record_timeline_video_v2", {
       p_organization_id: actor.organizationId, p_video_key: input.videoKey, p_title_ru: input.titleRu, p_title_ky: input.titleKy,
+      p_credit: input.credit,
       p_source_kind: input.link?.kind ?? "keep", p_object_path: null, p_byte_size: null,
       p_external_url: input.link?.kind === "mp4_url" ? input.link.url : null,
       p_youtube_id: input.link?.kind === "youtube" ? input.link.youtubeId : null, p_request_id: input.requestId,

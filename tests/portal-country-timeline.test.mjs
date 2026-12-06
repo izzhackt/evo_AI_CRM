@@ -401,6 +401,15 @@ test("a video link shows only when its key is published, through the one href bu
     ["cn-7-04", { id: "insurance-video", label: "Видео: как оплатить страховку", href: "https://portal.example.test/videos/cn-insurance-buy?lang=ru", external: true }],
     ["cn-8-06", { id: "treatment-video", label: "Видео: как лечиться по страховке", href: "https://portal.example.test/videos/cn-insurance-treatment?lang=ru", external: true }],
   ]);
+  // Alipay и eSIM (07.12.2026, владелец): каждый у своего пункта, только когда опубликован, и не трогает прочие ссылки пункта.
+  assert.deepEqual(videoLinks({ videos: timelineVideoHrefs(["cn-alipay"], "ru") }), [
+    ["cn-7-05", { id: "alipay-video", label: "Видео: как настроить Alipay", href: "/videos/cn-alipay?lang=ru&from=portal", external: false }],
+  ]);
+  assert.deepEqual(videoLinks({ locale: "ky", videos: timelineVideoHrefs(["cn-esim", "cn-alipay"], "ky", "https://portal.example.test") }), [
+    ["cn-7-05", { id: "alipay-video", label: "Видео: Alipayди кантип жөндөө керек", href: "https://portal.example.test/videos/cn-alipay?lang=ky", external: true }],
+    ["cn-8-05", { id: "esim-video", label: "Видео: Кытай үчүн eSIM", href: "https://portal.example.test/videos/cn-esim?lang=ky", external: true }],
+  ]);
+  for (const id of ["cn-7-05", "cn-8-05"]) assert.deepEqual(items({}).find((item) => item.id === id).links, [], `${id} has no dead button before upload`);
   // Ключ из прототипа объекта ссылкой не становится.
   assert.deepEqual(videoLinks({ videos: Object.create({ "cn-insurance-buy": "/x" }) }), []);
   // Построитель: ключ не по шаблону и не http(s)-origin - null; язык только ru|ky.

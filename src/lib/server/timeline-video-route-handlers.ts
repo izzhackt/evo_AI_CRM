@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { TIMELINE_VIDEO_OBJECT_PATTERN, isTimelineVideoKey, timelineVideoObjectName } from "../timeline-video-links.ts";
+import { TIMELINE_VIDEO_OBJECT_PATTERN, isTimelineVideoKey, parseTimelineVideoCredit, timelineVideoObjectName } from "../timeline-video-links.ts";
 import { TIMELINE_VIDEO_BUCKET, TIMELINE_VIDEO_MAX_BYTES, TIMELINE_VIDEO_MIME_TYPES } from "../timeline-video-limits.ts";
 import { knownTimelineVideoKeys } from "../timeline-videos-contract.ts";
 import { errorResponse } from "./platform-case-agreement-storage-route-handlers.ts";
@@ -15,14 +15,14 @@ import { STANDARD_UPLOAD_MAX_BYTES, uploadSupabaseStorageObjectWithTus } from ".
  * `POST /api/v3/settings/timeline-videos` (миграция 390): системный администратор вне просмотра роли загружает mp4 к ключу пути.
  * Байты идут через наш сервер (шаблон «Реквизитов», #551), прямой загрузки из браузера в Storage нет. Порядок: сессия и Origin,
  * отказ в просмотре роли, предел тела, поля, MIME и сигнатура `ftyp`, право в базе (42501 - до хранения байтов), объект с новым
- * именем (TUS частями по 6 МиБ), запись `record_timeline_video_v1` с id запроса. Отказ базы (SQLSTATE) или повтор удаляет новый объект, обрыв - нет;
+ * именем (TUS частями по 6 МиБ), запись `record_timeline_video_v2` (с автором ролика, миграция 404) с id запроса. Отказ базы (SQLSTATE) или повтор удаляет новый объект, обрыв - нет;
  * успешная замена удаляет прежний (публичная отдача кэшируется 7 дней, поэтому имя каждый раз новое).
  * ClamAV здесь намеренно не вызывается (решение владельца Р2): загружает только администратор, ролик обучающий, а clamd не
  * проверен на 50 МБ (StreamMaxLength).
  */
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 const MULTIPART_MAX_BYTES = TIMELINE_VIDEO_MAX_BYTES + 1024 * 1024;
-const FIELDS = new Set(["request_id", "video_key", "title_ru", "title_ky", "file"]);
+const FIELDS = new Set(["request_id", "video_key", "title_ru", "title_ky", "credit", "file"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 export type TimelineVideoAdmin = Readonly<{ organizationId: string; userClient: SupabaseClient }>;
@@ -86,8 +86,9 @@ export function createTimelineVideoUploadHandler(overrides?: Partial<TimelineVid
       const videoKey = form.get("video_key");
       const titleRu = title(form.get("title_ru"));
       const titleKy = title(form.get("title_ky"));
+      const credit = parseTimelineVideoCredit(form.get("credit"));
       const file = form.get("file");
-      if (typeof requestId !== "string" || !UUID.test(requestId) || !titleRu || !titleKy || !(file instanceof File)) {
+      if (typeof requestId !== "string" || !UUID.test(requestId) || !titleRu || !titleKy || credit === undefined || !(file instanceof File)) {
         return errorResponse(400, "timeline_video_invalid");
       }
       if (!isTimelineVideoKey(videoKey) || !deps.knownKeys().has(videoKey)) return errorResponse(400, "timeline_video_unknown_key");
@@ -105,8 +106,9 @@ export function createTimelineVideoUploadHandler(overrides?: Partial<TimelineVid
       }
       let saved: Awaited<ReturnType<SupabaseClient["rpc"]>>;
       try {
-        saved = await admin.userClient.schema("platform").rpc("record_timeline_video_v1", {
-          p_organization_id: admin.organizationId, p_video_key: videoKey, p_title_ru: titleRu, p_title_ky: titleKy, p_source_kind: "file",
+        saved = await admin.userClient.schema("platform").rpc("record_timeline_video_v2", {
+          p_organization_id: admin.organizationId, p_video_key: videoKey, p_title_ru: titleRu, p_title_ky: titleKy, p_credit: credit,
+          p_source_kind: "file",
           p_object_path: objectName, p_byte_size: bytes.byteLength, p_external_url: null, p_youtube_id: null, p_request_id: requestId.toLowerCase(),
         });
       } catch {

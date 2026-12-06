@@ -5,7 +5,7 @@
  * (11 знаков), не вставленный адрес: плеер собирает свой адрес youtube-nocookie сам. Шаблоны те же, что в
  * `platform.record_timeline_video_v1` (база проверит ещё раз и ответит 22023).
  */
-import { TIMELINE_VIDEO_KEY_PATTERN } from "./timeline-video-limits.ts";
+import { TIMELINE_VIDEO_CREDIT_MAX, TIMELINE_VIDEO_KEY_PATTERN } from "./timeline-video-limits.ts";
 
 export type TimelineVideoLink =
   | Readonly<{ kind: "youtube"; youtubeId: string }>
@@ -60,4 +60,22 @@ export function parseTimelineVideoLink(raw: unknown): TimelineVideoLink | null {
   }
   if (url.protocol !== "https:" || url.hash || !MP4_URL.test(text)) return null;
   return { kind: "mp4_url", url: text };
+}
+
+/**
+ * Автор ролика (миграция 404) для записи: пусто - `null` (автора нет), строка 1-120 знаков без управляющих - она без
+ * пробелов по краям, всё остальное - `undefined` (запись отклоняется). База проверит ещё раз и ответит 22023.
+ */
+export function parseTimelineVideoCredit(raw: unknown): string | null | undefined {
+  if (typeof raw !== "string") return undefined;
+  const text = raw.trim();
+  if (text === "") return null;
+  // Знаки считаются как в SQL `char_length` (кодовые точки), а не единицы UTF-16.
+  return [...text].length <= TIMELINE_VIDEO_CREDIT_MAX && !/\p{Cc}/u.test(text) ? text : undefined;
+}
+
+/** Автор ролика при чтении: подпись, а не данные ролика - кривой или отсутствующий даёт `null` и ролик не ломает. */
+export function readTimelineVideoCredit(raw: unknown): string | null {
+  const credit = parseTimelineVideoCredit(raw);
+  return typeof credit === "string" && credit === raw ? credit : null;
 }

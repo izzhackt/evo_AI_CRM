@@ -16,6 +16,7 @@ export function TimelineVideoView({
   lang,
   title,
   hint,
+  credit,
   playback,
   context,
   strings,
@@ -24,6 +25,8 @@ export function TimelineVideoView({
   title: string;
   /** Подсказка спокойного состояния; у ролика её нет. */
   hint: string | null;
+  /** Строка автора («Видео: …») уже собрана; `null` - строки нет. */
+  credit: string | null;
   playback: TimelineVideoPlayback | null;
   context: TimelineVideoContext | null;
   /** `stepOf` уже с подставленными номерами. */
@@ -69,6 +72,7 @@ export function TimelineVideoView({
               title={title}
             />
           ) : null}
+          {credit ? <p className="mt-2 text-sm leading-6 text-fg-2 [overflow-wrap:anywhere]">{credit}</p> : null}
           {context ? <p className="mt-4 text-[15px] leading-6 text-fg">{context.item}</p> : null}
           {context && context.links.length > 0 ? (
             <ul className="mt-3 flex flex-wrap gap-2">

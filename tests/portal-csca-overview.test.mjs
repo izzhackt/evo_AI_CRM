@@ -178,10 +178,6 @@ test("photo files match the manifest, stay under 600 KB and are bundled by stati
   const bundled = [...imports.matchAll(/"(photos\/[a-z0-9-]+\.(?:webp|jpg))": /gu)].map((match) => match[1]).sort();
   assert.deepEqual(bundled, manifestFiles.map((file) => file.path).sort());
   for (const path of bundled) assert.match(imports, new RegExp(`from "\\.\\./\\.\\./\\.\\./content/csca/${path.replace(".", "\\.")}"`, "u"));
-  // No captions at all (the texts are checked above for partner wording): alt text and the discreet © credit only.
-  const overview = read("src/components/portal/csca/Overview.tsx");
-  assert.match(overview, /<PhotoRights/u);
-  assert.doesNotMatch(overview, /<figcaption/u);
 });
 
 test("the CSCA page is two link tabs: the exam overview first and by default, lessons on ?view=lessons", () => {

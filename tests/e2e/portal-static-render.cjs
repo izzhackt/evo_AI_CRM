@@ -563,7 +563,8 @@ const timelineChoose = createElement(CountryTimeline, {
 });
 /**
  * Фото столицы — фон шапки пути на «Главной» (18.11.2026). Адрес на стенде не грузится (нет хранилища): проверяется
- * разметка, «©» и контраст текста на подложке; снимки экрана подставляют настоящий файл бакета.
+ * разметка и контраст текста на подложке; снимки экрана подставляют настоящий файл бакета. Подписи автора и лицензии у
+ * фото нет (решение владельца 07.12.2026), поэтому в модели фото их нет.
  */
 const beijingPhotoFixture = {
   country: "CN",
@@ -572,21 +573,12 @@ const beijingPhotoFixture = {
     srcSet: null,
     width: 2000,
     height: 1501,
-    credit: {
-      kind: "author",
-      author: "BI ravencrow",
-      authorUrl: "https://www.pexels.com/@biravencrow/",
-      license: "Pexels License",
-      licenseUrl: "https://www.pexels.com/license/",
-      source: { name: "Pexels", url: "https://www.pexels.com/photo/traditional-architecture-of-the-forbidden-city-39468928/" },
-    },
   },
 };
-const universitiesStrings = getPortalStrings("universities", "ru");
 const timelineChina = createElement(CountryTimeline, {
   view: selectCountryTimeline("CN", { locale: "ru", today: "2026-10-16" }),
   source: "application", readFailed: false, options: timelineOptions, strings: timelineStrings,
-  photo: beijingPhotoFixture, photoStrings: universitiesStrings,
+  photo: beijingPhotoFixture,
 });
 /** Путь Китая клиента на этапе «Документы» (строка текущего шага и полоса шагов) — весь путь под шапкой «Главной». */
 const chinaJourney = selectStudentJourney({ country: "CN", stage: "documents", locale: "ru", now: new Date("2026-10-16T12:00:00Z") });
@@ -1019,7 +1011,7 @@ const surfaces = [
           path: {
             view: chinaJourney.view, progress: chinaJourney.progress, documentsHref: "/portal/documents",
             source: "application", readFailed: false, options: timelineOptions, strings: timelineStrings,
-            photo: beijingPhotoFixture, photoStrings: universitiesStrings,
+            photo: beijingPhotoFixture,
             // 19.11.2026: строка под шапкой — «Шаг N из M · дальше — …», как у iPhone.
             stripStrings: { step: homeStrings.stripStep, next: homeStrings.stripNext, done: homeStrings.stripDone },
             stage: "documents",
@@ -1056,7 +1048,7 @@ const surfaces = [
           path: {
             view: chinaFinished.view, progress: chinaFinished.progress, documentsHref: "/portal/documents",
             source: "application", readFailed: false, options: timelineOptions, strings: timelineStrings,
-            photo: beijingPhotoFixture, photoStrings: universitiesStrings,
+            photo: beijingPhotoFixture,
             stripStrings: { step: homeStrings.stripStep, next: homeStrings.stripNext, done: homeStrings.stripDone },
             stage: "completed",
           },

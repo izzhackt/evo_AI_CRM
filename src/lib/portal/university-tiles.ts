@@ -1,11 +1,9 @@
 import "server-only";
 
-import type { PhotoCredit } from "@/components/portal/universities/PhotoRights";
 import type { TilePhoto, UniversityTileModel, UniversityTileStrings } from "@/components/portal/universities/UniversityTile";
 import type { Locale } from "../i18n-data.ts";
 import { UNIVERSITY_PHOTOS, type PublishedUniversity, type UniversityPhotoKey } from "../platform-university-catalog.ts";
 import { geographyPhotoSources, managedUniversityPhotoUrl, universityPhotoSrcSet } from "../university-photo-url.ts";
-import { isOfficialMediaLicense } from "../university-photo-rights.ts";
 import type { PortalStrings } from "./i18n.ts";
 import {
   localizedText,
@@ -31,23 +29,14 @@ type Strings = PortalStrings<"universities">;
 const TILE_WIDTHS = [480, 640] as const;
 
 /**
- * Подпись по кнопке «©»: у официальных медиа вуза «Фото: <вуз>, официальный
- * сайт» со ссылкой на страницу источника, у остальных автор и лицензия.
+ * Фото карточки вуза. Автор и лицензия фото есть в библиотеке (`UNIVERSITY_PHOTOS`), намеренно не рисуются (решение владельца
+ * 07.12.2026): в модель карточки они не попадают.
  */
-export function universityPhotoCredit(photoKey: UniversityPhotoKey | null): PhotoCredit | null {
-  const entry = photoKey ? UNIVERSITY_PHOTOS[photoKey] : null;
-  if (!entry) return null;
-  return isOfficialMediaLicense(entry.license)
-    ? { kind: "official", sourceUrl: entry.sourceUrl }
-    : { kind: "author", author: entry.author, authorUrl: entry.sourceUrl, license: entry.license, licenseUrl: entry.licenseUrl, source: null };
-}
-
 export function universityTilePhoto(photoKey: UniversityPhotoKey | null): TilePhoto | null {
   const entry = photoKey ? UNIVERSITY_PHOTOS[photoKey] : null;
   const src = managedUniversityPhotoUrl(photoKey);
-  const credit = universityPhotoCredit(photoKey);
-  if (!entry || src === null || credit === null) return null;
-  return { src, srcSet: universityPhotoSrcSet(photoKey, TILE_WIDTHS), alt: entry.caption, credit };
+  if (!entry || src === null) return null;
+  return { src, srcSet: universityPhotoSrcSet(photoKey, TILE_WIDTHS), alt: entry.caption };
 }
 
 /** Подпись места вуза: город из карточки города, иначе строка карточки вуза. */
@@ -102,11 +91,6 @@ export function tileStrings(strings: Strings): UniversityTileStrings {
     openCard: strings.openCard,
     photoMissing: strings.photoMissing,
     photoFailed: strings.photoFailed,
-    photoRights: strings.photoRights,
-    photoCredit: strings.photoCredit,
-    photoCreditSource: strings.photoCreditSource,
-    photoCreditOfficial: strings.photoCreditOfficial,
-    newTab: strings.newTab,
   };
 }
 
@@ -115,8 +99,6 @@ export type PlacePhoto = Readonly<{
   srcSet: string | null;
   width: number;
   height: number;
-  /** Автор, источник и лицензия по кнопке «©» (у мест всегда есть). */
-  credit: PhotoCredit;
 }>;
 
 /** Ширины копий фото мест: карточка (до ~400 px) и шапка (до ширины колонки). */
@@ -148,20 +130,6 @@ export function placePhoto(photo: GeographyPhoto | null, widths: readonly number
   if (sources === null) return null;
   // Оригинал: последний вариант набора: экрану шире копий нужен он сам.
   const srcSet = sources.srcSet === null ? null : `${sources.srcSet}, ${sources.src} ${photo.width}w`;
-  return {
-    src: sources.src,
-    srcSet,
-    width: photo.width,
-    height: photo.height,
-    // Автор ведёт на свою страницу (если она есть), источник всегда на
-    // страницу файла (review S3 веба, F13).
-    credit: {
-      kind: "author",
-      author: photo.author,
-      authorUrl: photo.authorUrl,
-      license: photo.license,
-      licenseUrl: photo.licenseUrl,
-      source: { name: photo.sourceName, url: photo.sourceUrl },
-    },
-  };
+  // Автор, источник и лицензия (`photo.author`, `photo.license`...) есть в индексе каталога, намеренно не рисуются.
+  return { src: sources.src, srcSet, width: photo.width, height: photo.height };
 }

@@ -2,18 +2,17 @@ import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 import { UniversityPhotoFrame } from "@/components/platform/universities/UniversityPhotoFrame";
 
 import { FavoriteToggle, type FavoriteToggleStrings } from "./FavoriteToggle";
-import { PhotoRights, type PhotoCredit, type PhotoRightsStrings } from "./PhotoRights";
 
 /**
  * Карточка вуза «Атласа» (S3): одна для города, «Других вузов страны»,
  * поиска и «Избранного». Данные уже подготовлены сервером (фото нужного
  * размера, подписи уровней, ближайший набор), поэтому карточку рисует и
  * серверная страница, и клиентский поиск. Вся карточка — одна ссылка:
- * ссылка названия растянута на карточку, сердечко и «©» лежат над ней. Подписи лицензии под фото нет
- * (приёмка 7.6.5): автор и лицензия по тихой кнопке «©» на фото.
+ * ссылка названия растянута на карточку, сердечко лежит над ней. Подписи автора и лицензии у фото нет (решение владельца
+ * 07.12.2026): они есть в библиотеке фото, а карточка их намеренно не получает и не рисует.
  */
 
-export type TilePhoto = Readonly<{ src: string; srcSet: string | null; alt: string; credit: PhotoCredit }>;
+export type TilePhoto = Readonly<{ src: string; srcSet: string | null; alt: string }>;
 
 export type UniversityTileModel = Readonly<{
   id: string;
@@ -29,7 +28,7 @@ export type UniversityTileModel = Readonly<{
   search?: string;
 }>;
 
-export type UniversityTileStrings = FavoriteToggleStrings & PhotoRightsStrings & Readonly<{
+export type UniversityTileStrings = FavoriteToggleStrings & Readonly<{
   levelLabel: string;
   openCard: string;
   photoMissing: string;
@@ -66,7 +65,7 @@ export function UniversityTile({
           emptyClassName="pt-photo-empty"
           failedText={strings.photoFailed}
         >
-          <PhotoRights credit={model.photo.credit} universityName={model.name} strings={strings} placement="bottom" />
+          {null}
         </UniversityPhotoFrame>
       ) : (
         <div className="pt-photo-empty">{strings.photoMissing}</div>

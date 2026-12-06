@@ -116,7 +116,7 @@ export default async function UniversitiesPage({
       >
         <section aria-labelledby="portal-countries-heading">
           <h2 id="portal-countries-heading" className="pt-sr-only">{strings.countriesHeading}</h2>
-          <CountryCards countries={countries} strings={strings} label={strings.countriesHeading} />
+          <CountryCards countries={countries} label={strings.countriesHeading} />
         </section>
       </UniversitySearch>
     </main>

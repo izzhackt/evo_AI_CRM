@@ -330,7 +330,7 @@ test("the controls keep the decision honest: pending lock, stable attempt id, co
 test("the styles use portal tokens only: no raw colours, no side stripes, targets of 44 px", () => {
   const css = read("src/app/(portal)/portal.css");
   const start = css.indexOf("«Профиль → Конфиденциальность» (решение владельца 14.11.2026)");
-  const end = css.indexOf("/* ---------- Фото с атрибуцией ---------- */");
+  const end = css.indexOf("/* ---------- Фото ---------- */");
   assert.ok(start > 0 && end > start);
   const block = css.slice(start, end);
   assert.doesNotMatch(block, /#[0-9a-f]{3,8}\b|rgba?\(|hsl/iu, "colours come from --pt-* tokens");

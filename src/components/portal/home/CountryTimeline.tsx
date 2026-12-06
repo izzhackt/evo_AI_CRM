@@ -22,7 +22,6 @@ import { JOURNEY_ANCHOR } from "@/lib/portal/journey-anchor";
 import { journeyStrip } from "@/lib/portal/journey-strip";
 import type { PlacePhoto } from "@/lib/portal/university-tiles";
 
-import { PhotoRights, type PhotoRightsStrings } from "../universities/PhotoRights";
 import { PlaceImage } from "../universities/PlaceImage";
 
 /**
@@ -281,7 +280,6 @@ export function CountryTimeline({
   options,
   strings,
   photo = null,
-  photoStrings = null,
   hero = null,
   stripStrings = null,
   stage = null,
@@ -299,11 +297,10 @@ export function CountryTimeline({
   options: readonly CountryOption[];
   strings: Strings;
   /**
-   * Фото столицы страны (18.11.2026, «Главная»): фон шапки пути с автором по «©». Показывается, только пока страна
-   * фото совпадает со страной пути; `null` — шапка без фото, как раньше.
+   * Фото столицы страны (18.11.2026, «Главная»): фон шапки пути. Показывается, только пока страна фото совпадает со
+   * страной пути; `null` — шапка без фото, как раньше. Подписи автора и лицензии нет (решение владельца 07.12.2026).
    */
   photo?: Readonly<{ country: string; image: PlacePhoto }> | null;
-  photoStrings?: PhotoRightsStrings | null;
   /**
    * Шапка «Главной» (приветствие, «страна · набор», отсчёт; 18.11.2026, пользователь: одна шапка на фото вместо двух
    * тёмных плашек). С ней шапка пути — это шапка страницы: название пути остаётся заголовком блока для читалки.
@@ -492,7 +489,6 @@ export function CountryTimeline({
               {strings.changeCountry}
             </button>
           </div>
-          {headPhoto && photoStrings ? <PhotoRights credit={headPhoto.credit} strings={photoStrings} placement="bottom" /> : null}
         </header>
       ) : (
       <header className="pt-journey-head" data-photo={headPhoto ? "" : undefined}>
@@ -508,7 +504,6 @@ export function CountryTimeline({
             />
           </div>
         ) : null}
-        {headPhoto && photoStrings ? <PhotoRights credit={headPhoto.credit} strings={photoStrings} placement="top" /> : null}
         <div className="pt-journey-head-main">
           <h2 id={headingId} ref={headingRef} tabIndex={-1} className="pt-journey-title">{title}</h2>
           {view ? (

@@ -4,16 +4,15 @@ import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
 import type { PlacePhoto } from "@/lib/portal/university-tiles";
 
-import { PhotoRights, type PhotoRightsStrings } from "./PhotoRights";
 import { PlaceImage } from "./PlaceImage";
 
 /**
  * Места «Атласа» (S3): карточки стран и городов, шапка места и путь по
  * каталогу. Фото несёт атмосферу, текст поверх фото лежит на затемнении и
  * остаётся читаемым и без фото (тёмная подложка). Вся карточка: одна
- * ссылка: заголовок растягивает свою ссылку на карточку. Автор, источник и
- * лицензия фото открываются тихой кнопкой «©» в углу фото (план 4.4): она
- * лежит над растянутой ссылкой и нажимается отдельно.
+ * ссылка: заголовок растягивает свою ссылку на карточку. Подписи автора и
+ * лицензии у фото нет (решение владельца 07.12.2026): они есть в данных места,
+ * а карточка и шапка их намеренно не рисуют.
  */
 
 type Strings = PortalStrings<"universities">;
@@ -44,11 +43,9 @@ export type CityCardModel = Readonly<{
 
 export function CountryCards({
   countries,
-  strings,
   label,
 }: {
   countries: readonly CountryCardModel[];
-  strings: PhotoRightsStrings;
   label: string;
 }) {
   return (
@@ -68,7 +65,6 @@ export function CountryCards({
                   className="pt-place-img"
                 />
               ) : null}
-              {country.photo ? <PhotoRights credit={country.photo.credit} strings={strings} placement="top" /> : null}
             </div>
             <div className="pt-place-overlay">
               <h3 className="pt-place-name">
@@ -89,7 +85,7 @@ export function CityCards({
   label,
 }: {
   cities: readonly CityCardModel[];
-  strings: Pick<Strings, "cityFactLabel"> & PhotoRightsStrings;
+  strings: Pick<Strings, "cityFactLabel">;
   label: string;
 }) {
   return (
@@ -108,7 +104,6 @@ export function CityCards({
                 className="pt-place-img"
               />
               <p className="pt-city-count">{city.count}</p>
-              <PhotoRights credit={city.photo.credit} strings={strings} placement="top" />
             </div>
             <div className="pt-city-body">
               <h3 className="pt-city-name">
@@ -131,14 +126,12 @@ export function PlaceHero({
   title,
   counts,
   photo,
-  strings,
   compact = false,
   children,
 }: {
   title: string;
   counts: string;
   photo: PlacePhoto | null;
-  strings: PhotoRightsStrings;
   /** Узкая шапка над картой: карта видна на первом экране. */
   compact?: boolean;
   children?: ReactNode;
@@ -161,7 +154,6 @@ export function PlaceHero({
           <h1 className="pt-place-hero-name">{title}</h1>
           <p className="pt-place-hero-count">{counts}</p>
         </div>
-        {photo ? <PhotoRights credit={photo.credit} strings={strings} placement="top" /> : null}
       </div>
       {children}
     </header>

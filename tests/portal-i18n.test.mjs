@@ -82,7 +82,6 @@ test("universities dictionary covers levels and honest map lines", () => {
   assert.equal(ky["level.foundation"], "Даярдоо программасы");
   for (const strings of [ru, ky]) {
     assert.ok(strings.mapWithoutPoint.includes("{count}"));
-    assert.ok(strings.photoCredit.includes("{author}") && strings.photoCredit.includes("{license}"));
   }
 });
 

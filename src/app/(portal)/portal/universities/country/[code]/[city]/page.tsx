@@ -79,7 +79,6 @@ export default async function CityPage({
         title={name}
         counts={placeCountsLabel(strings, city.universityCount, null, countForm)}
         photo={photo}
-        strings={strings}
       >
         <p className="pt-place-summary">{localizedText(city.summary, locale)}</p>
         <aside className="pt-place-fact" aria-labelledby="portal-city-fact">

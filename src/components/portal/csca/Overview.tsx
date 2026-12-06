@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { PhotoRights, type PhotoRightsStrings } from "@/components/portal/universities/PhotoRights";
 import type { Locale } from "@/lib/i18n-data";
 import { cscaDayLabel } from "@/lib/portal/csca";
 import {
@@ -27,8 +26,8 @@ type Strings = PortalStrings<"csca">;
 /**
  * Фото обзора: WebP 720 и 1280 и JPEG 720 запасным вариантом, файлы уже ужаты
  * под ширины (оптимизатор Next не нужен). Лицензия Pexels атрибуции не
- * требует, но портал подписывает фото (дизайн-контракт «Атлас»): автор и
- * лицензия по тихой кнопке «©», как у фото вузов.
+ * требует; автор и лицензия (`photo.author`, `photo.licence`) есть в модели
+ * обзора, намеренно не рисуются (решение владельца 07.12.2026).
  */
 function OverviewPhoto({
   photo,
@@ -36,14 +35,12 @@ function OverviewPhoto({
   sizes,
   className,
   eager,
-  rightsStrings,
 }: {
   photo: CscaPhoto;
   locale: Locale;
   sizes: string;
   className: string;
   eager: boolean;
-  rightsStrings: PhotoRightsStrings;
 }) {
   const { webp, fallback } = cscaPhotoSources(photo);
   const large = webp.filter((file) => file.width >= 720);
@@ -62,11 +59,6 @@ function OverviewPhoto({
           style={{ objectPosition: photo.objectPosition }}
         />
       </picture>
-      <PhotoRights
-        credit={{ kind: "author", author: photo.author, authorUrl: photo.sourceUrl, license: photo.licence, licenseUrl: photo.licenceUrl, source: null }}
-        strings={rightsStrings}
-        placement="bottom"
-      />
     </figure>
   );
 }
@@ -207,7 +199,6 @@ export function CscaOverview({
   sessionsShown,
   sessions,
   strings,
-  rightsStrings,
 }: {
   locale: Locale;
   /** На странице есть блок сессий, к нему ведёт ответ о датах. */
@@ -215,7 +206,6 @@ export function CscaOverview({
   /** Календарь сессий csca.cn (SessionPicker) под вводной частью. */
   sessions: ReactNode;
   strings: Strings;
-  rightsStrings: PhotoRightsStrings;
 }) {
   const o = CSCA_OVERVIEW;
   const lang = locale === "ky" ? "ky" : "ru";
@@ -240,7 +230,6 @@ export function CscaOverview({
           sizes="(min-width: 1100px) 440px, 100vw"
           className="cs-ov-photo cs-ov-photo-audience"
           eager={false}
-          rightsStrings={rightsStrings}
         />
         <div className="cs-ov-audience-text">
           <h2 id="cs-ov-audience-title" className="cs-ov-h2">{t(o.audience.title)}</h2>
@@ -330,7 +319,6 @@ export function CscaOverview({
             sizes="(min-width: 1100px) 560px, 100vw"
             className="cs-ov-photo cs-ov-photo-hero"
             eager
-            rightsStrings={rightsStrings}
           />
         </div>
       </section>

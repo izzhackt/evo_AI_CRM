@@ -25,7 +25,6 @@ export function TeamChatMessageRow({ message, quote, ownMembershipId, canModerat
   // replyCount counts legacy root children, not incoming direct quotes to a reply.
   const compactDeleted = Boolean(message.deletedAt) && message.parentMessageId === null
     && message.replyCount === 0 && quote === null;
-  const initials = message.authorName.trim().split(/\s+/u).slice(0, 2).map((part) => part[0]).join("").toLocaleUpperCase("ru-RU");
   const mentionedNames = message.mentionedMembershipIds.map((id) => participants.find((person) => person.membershipId === id)?.displayName ?? "Участник");
   function closeMenu() { if (menu.current) menu.current.open = false; }
   // «Копировать ссылку» копирует адрес сообщения; если браузер не даёт доступ к буферу — честно говорит об этом,
@@ -39,7 +38,6 @@ export function TeamChatMessageRow({ message, quote, ownMembershipId, canModerat
   }
   return <article id={`team-message-channel-${message.id}`} data-chat-row={message.id} tabIndex={-1}
     className={`${styles.message} ${isOwn ? styles.ownMessage : ""} ${highlighted ? styles.highlighted : ""} ${continuation ? styles.continuation : ""} ${compactDeleted ? styles.compactDeleted : ""}`}>
-    {!isOwn ? <span className={`t-caption ${styles.authorAvatar} ${continuation ? styles.continuationAvatar : ""}`} aria-hidden="true">{initials}</span> : null}
     <div className={styles.messageContent}>
       <div className={continuation || isOwn ? styles.srOnly : `t-meta ${styles.messageHeader}`}>
         <strong>{message.authorName}</strong>

@@ -608,7 +608,7 @@ async function screenshots() {
       if (item.badge) check(item.badge.bg === INK && item.badge.size >= 12, `${label}: unread badge ${JSON.stringify(item.badge)}`);
     }
     if (metrics.headerAvatar) check(metrics.headerAvatar.icon && metrics.headerAvatar.text === "", `${label}: header avatar ${JSON.stringify(metrics.headerAvatar)}`);
-    for (const avatar of metrics.authorAvatars) check(avatar.size === 12 && avatar.weight === "500", `${label}: author initials ${JSON.stringify(avatar)}`);
+    check(metrics.authorAvatars.length === 0, `${label}: no author initials circles (owner 07.12.2026) ${JSON.stringify(metrics.authorAvatars)}`);
     if (metrics.own) check(metrics.own.bg === SELECTED, `${label}: own bubble ${JSON.stringify(metrics.own)}`);
     if (metrics.other) check(metrics.other.bg === "rgb(255, 255, 255)" && metrics.other.borderWidth === "1px", `${label}: other bubble ${JSON.stringify(metrics.other)}`);
     for (const outline of metrics.highlight) check(outline.outline === INK && outline.style === "solid" && (outline.clear === null || outline.clear >= 0), `${label}: highlight ${JSON.stringify(outline)}`);

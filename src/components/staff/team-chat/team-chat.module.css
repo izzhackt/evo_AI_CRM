@@ -16,8 +16,8 @@
 /* Выбранный канал — общий вид «выбрано» (`v3-choice` + aria-current). */
 .channel { display: flex; align-items: center; gap: 12px; min-height: 78px; border-radius: 10px; padding: 12px; margin: 4px 0; color: var(--text); text-decoration: none; }
 .channel:hover { background: var(--bg); }
-/* Знак канала и инициалы автора — нейтральные круги (знаки отделов меню, без цвета). */
-.channelAvatar, .authorAvatar { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
+/* Знак канала — нейтральный круг (знаки отделов меню, без цвета). Автор сообщения — именем, без круга с инициалами. */
+.channelAvatar { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
 .channelCopy { flex: 1; min-width: 0; }
 .channelHeading { display: flex; align-items: baseline; gap: 8px; }
 .channelName { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-item); line-height: var(--type-item-leading); font-weight: 600; }
@@ -40,11 +40,8 @@
 .dateDivider span { padding: 5px 12px; border-radius: 10px; background: color-mix(in srgb, var(--text) 4%, var(--bg)); color: var(--text-3); font-size: var(--type-meta); line-height: var(--type-meta-leading); }
 .message { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0 12px; scroll-margin: 16px; }
 .continuation { padding-top: 2px; padding-bottom: 6px; }
-.continuationAvatar { visibility: hidden; }
 .continuation .bubble { margin-top: 2px; padding-block: 8px; }
 .messageContent { min-width: 0; max-width: min(680px, 85%); }
-/* Инициалы — роль t-caption (12 px) в нейтральном круге. */
-.authorAvatar { flex-basis: 32px; width: 32px; height: 32px; }
 .ownMessage { justify-content: flex-end; }
 .ownMessage .messageHeader, .ownMessage .messageActions { justify-content: flex-end; }
 /* Пузырь — как в «Переписке»: скругление контрола, текст t-body-compact, автор и
@@ -145,7 +142,6 @@
   .conversationHeader .channelAvatar { display: none; }
   .message { gap: 8px; }
   .messageContent { max-width: 90%; }
-  .authorAvatar { flex-basis: 30px; width: 30px; height: 30px; }
   .composerInput { gap: 4px; padding: 4px; }
   .search { padding: 8px 12px; }
   .history { padding: 12px; }

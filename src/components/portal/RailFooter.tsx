@@ -1,16 +1,17 @@
+import { CircleUserRound } from "lucide-react";
+
 import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Locale } from "@/lib/i18n-data";
 import { getPortalStrings } from "@/lib/portal/i18n";
 import type { Theme } from "@/lib/theme";
 
-import { accountInitials } from "./initials";
 import { LanguageSwitch } from "./LanguageSwitch";
 
 /**
  * Низ рейла на широком экране (03.11.2026, по образцу кабинета, присланного
  * пользователем): переключатель языка RU | KY, кнопка темы и карточка
- * студента — инициалы,
+ * студента — значок «Профиля» (без инициалов, решение владельца 07.12.2026),
  * имя целиком, страна поступления и роль («Малайзия · Студент») — со ссылкой
  * на «Профиль» (отдельного пункта «Профиль» в рейле нет).
  */
@@ -32,7 +33,7 @@ export function RailFooter({ displayName, studyCountry, locale, theme, current }
         <ThemeToggle locale={locale} initialTheme={theme} />
       </div>
       <IntentPrefetchLink href="/portal/profile" aria-current={current ? "page" : undefined} className="pt-nav-account">
-        <span className="pt-nav-account-initials" aria-hidden="true">{accountInitials(displayName)}</span>
+        <span className="pt-nav-account-icon"><CircleUserRound size={20} strokeWidth={1.75} aria-hidden="true" /></span>
         <span className="pt-nav-account-text">
           <span className="pt-sr-only">{shell["nav.profile"]}: </span>
           <span className="pt-nav-account-name">{displayName}</span>

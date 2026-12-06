@@ -55,7 +55,6 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const block = (name) => require(join(ROOT, "src/components/staff/blocks", name));
 const { StatusChip, StageChip } = block("StatusChip.tsx");
 const { DueWord } = block("DueWord.tsx");
-const { Initials } = block("Initials.tsx");
 const { ProgressBar } = block("ProgressBar.tsx");
 const { StageTrack } = block("StageTrack.tsx");
 const { UndoToast } = block("UndoToast.tsx");
@@ -81,11 +80,6 @@ const CASES = {
   "due-later": createElement(DueWord, { view: due("2026-09-28") }),
   "due-closed": createElement(DueWord, { view: due("2026-09-23", null, false) }),
   "due-none": createElement(DueWord, { view: due(null) }),
-  "initials": createElement(Initials, { name: "Имя Фамилия" }),
-  "initials-other": createElement(Initials, { name: "Другое Имя" }),
-  "initials-decorative": createElement(Initials, { name: "Имя Фамилия", decorative: true }),
-  "initials-sm": createElement(Initials, { name: "Имя Фамилия", size: "sm" }),
-  "initials-empty": createElement(Initials, { name: "  " }),
   "progress": createElement(ProgressBar, { done: 3, total: 7, word: "принято" }),
   "progress-full": createElement(ProgressBar, { done: 7, total: 7, word: "принято" }),
   "progress-unread": createElement(ProgressBar, { done: null, total: null, word: "принято" }),

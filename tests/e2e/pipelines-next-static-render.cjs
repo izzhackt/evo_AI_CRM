@@ -144,20 +144,22 @@ async function main() {
         look.row === 3 && !look.inRow && look.heights.length === 1 && look.heights[0] === 44 && (key === "m390" || look.tops.length === 1), look);
       report(`${name}: «Переданы» ${key === "m390" ? "in its place in the scrolling row" : "sticks to the right end of the row, fully visible, no fade on it"}`, look.handed, look);
       if (key !== "m390") report(`${name}: column counts and lists each on one line`, look.countTops.length === 1 && look.listTops.length === 1, look);
-      // Карточка лида (15.11.2026): срок в правом верхнем углу, инициалы в правом нижнем — на любой ширине; в широкой карточке (телефон) срок
+      // Карточка лида (15.11.2026): срок в правом верхнем углу, ответственный коротким именем (без круга с инициалами, 07.12.2026) в правом нижнем — на любой ширине; в широкой карточке (телефон) срок
       // в одной строке с именем, в узкой колонке (шесть этапов на ноутбуке) — уголком над именем. Строки «на этапе» нет.
       const card = await page.evaluate(() => {
         const box = (element) => element.getBoundingClientRect();
-        const one = [...document.querySelectorAll('[data-testid="v3-pipeline-card"]')].find((item) => item.getClientRects().length && item.querySelector(".v3-due") && item.querySelector(".v3-initials"));
-        const [whole, name, due, initials] = [one, one.querySelector("[data-lead-link]"), one.querySelector(".v3-due"), one.querySelector(".v3-initials")].map(box);
+        const one = [...document.querySelectorAll('[data-testid="v3-pipeline-card"]')].find((item) => item.getClientRects().length && item.querySelector(".v3-due") && item.querySelector('[data-testid="v3-pipeline-card-owner"]'));
+        const [whole, name, due, ownerBox] = [one, one.querySelector("[data-lead-link]"), one.querySelector(".v3-due"), one.querySelector('[data-testid="v3-pipeline-card-owner"]')].map(box);
         return {
-          dueOnNameRow: Math.abs(due.top - name.top) < name.height / 2, dueAboveName: due.bottom <= name.top + 1, dueRight: Math.round(whole.right - due.right), dueTop: Math.round(due.top - whole.top), initialsRight: Math.round(whole.right - initials.right),
-          initialsBottom: Math.round(whole.bottom - initials.bottom), initialsBelowDue: initials.top >= due.bottom - 1, dueWithInitials: initials.top < due.bottom && due.top < initials.bottom,
+          dueOnNameRow: Math.abs(due.top - name.top) < name.height / 2, dueAboveName: due.bottom <= name.top + 1, dueRight: Math.round(whole.right - due.right), dueTop: Math.round(due.top - whole.top), ownerRight: Math.round(whole.right - ownerBox.right),
+          ownerBottom: Math.round(whole.bottom - ownerBox.bottom), ownerBelowDue: ownerBox.top >= due.bottom - 1, dueWithOwner: ownerBox.top < due.bottom && due.top < ownerBox.bottom,
           age: [...document.querySelectorAll('[data-testid="v3-pipeline-card"]')].some((item) => /на этапе/u.test(item.textContent)),
+          owner: one.querySelector('[data-testid="v3-pipeline-card-owner"]').textContent.trim(),
+          circles: document.querySelectorAll(".v3-initials").length,
         };
       });
-      report(`${name}: lead card — due word top-right${key === "m390" ? " on the name row" : " above the name"}, initials bottom-right; no «на этапе»`,
-        !card.age && card.dueRight <= 14 && card.dueTop <= 12 && card.initialsRight <= 14 && card.initialsBottom <= 12 && card.initialsBelowDue && (key === "m390" ? card.dueOnNameRow : card.dueAboveName), card);
+      report(`${name}: lead card — due word top-right${key === "m390" ? " on the name row" : " above the name"}, owner short name bottom-right, no initials circle; no «на этапе»`,
+        !card.age && card.circles === 0 && /^\S+ \S\.$|^\S+$/u.test(card.owner) && card.dueRight <= 14 && card.dueTop <= 12 && card.ownerRight <= 14 && card.ownerBottom <= 12 && card.ownerBelowDue && (key === "m390" ? card.dueOnNameRow : card.dueAboveName), card);
       if (key === "d1440") {
         await page.locator('[data-testid="list-filters"]').click();
         await page.locator('[data-testid="list-filters-panel"]').waitFor();

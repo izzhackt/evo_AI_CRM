@@ -7,7 +7,7 @@ import { router } from "expo-router";
 import { StyleSheet } from "react-native";
 import * as studentJourney from "@web/lib/portal/student-journey";
 
-import { MoreScreen, nameInitial } from "@/features/hub/MoreScreen";
+import { MoreScreen } from "@/features/hub/MoreScreen";
 import { lightTokens } from "@/theme/tokens.generated";
 import { restoreNow, saved, setNow } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -78,22 +78,16 @@ describe("оглавление «Ещё»", () => {
     expect(screen.getByTestId("theme-toggle")).toBeTruthy();
   });
 
-  it("профиль: круг 58 цветом текста с белой буквой имени, имя и «Китай · набор на …» как в шапке «Главной»; ведёт в «Профиль»", async () => {
+  it("профиль: имя и «Китай · набор на …» как в шапке «Главной», без буквы имени в круге; ведёт в «Профиль»", async () => {
     await open();
     const card = screen.getByTestId("more-profile");
-    // Круг декоративный (имя читается рядом), поэтому поиск со скрытыми от читалки элементами.
-    const letter = within(card).getByText("Т", { includeHiddenElements: true });
-    expect(flat(letter)).toMatchObject({ color: lightTokens.surface, fontSize: 22, fontFamily: "GolosText-Bold" });
+    // Решение владельца 07.12.2026: инициалов нет - ни буквы имени отдельно от имени, даже скрытой от читалки.
+    expect(within(card).queryByText("Т", { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId("more-profile-name")).toHaveTextContent("Тест Студентов");
     expect(screen.getByTestId("more-profile-sub")).toHaveTextContent(/^Китай · набор на сентябрь 2027 года$/);
     expect(card.props.accessibilityLabel).toBe("Профиль. Тест Студентов. Китай · набор на сентябрь 2027 года");
     await fireEvent.press(card);
     expect(router.navigate).toHaveBeenCalledWith("/profile");
-  });
-
-  it("первая буква имени для круга: заглавная, пустое имя - «?»", () => {
-    expect(nameInitial("айбек Токтогулов")).toBe("А");
-    expect(nameInitial("  ")).toBe("?");
   });
 });
 

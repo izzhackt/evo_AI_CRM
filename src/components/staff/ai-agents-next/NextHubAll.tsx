@@ -13,10 +13,9 @@ import { NextHubPending } from "./NextHubPending";
  * «N ждут решения». Своя небольшая шапка «Все агенты» с возвратом на старт и тихими ссылками «Работа за 7 дней» (числа недели —
  * на своей странице, решение Айвара 29.11.2026) и «Помощник в чате WhatsApp» (на телефоне старта их нет); поля поручения здесь нет — оно на старте.
  */
-export function NextHubAll({ list, running, faces, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {} }: Readonly<{
+export function NextHubAll({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {} }: Readonly<{
   list: AiAgentsListResult;
   running: HubRunning;
-  faces: readonly string[];
   runtimeConfigured: boolean;
   preview: boolean;
   previewRole: string | null;
@@ -42,7 +41,7 @@ export function NextHubAll({ list, running, faces, runtimeConfigured, preview, p
         {runtimeConfigured ? null : <NextHubKeyMissing className="px-1" />}
         <NextHubAgents rows={model.rows} rules={model.rules} />
         {model.waiting ? (
-          <NextHubPending waiting={model.waiting} faces={faces} className="justify-self-center" />
+          <NextHubPending waiting={model.waiting} className="justify-self-center" />
         ) : null}
       </div>
     </main>

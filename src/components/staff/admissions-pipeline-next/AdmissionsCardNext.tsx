@@ -5,7 +5,6 @@ import type { SyntheticEvent } from "react";
 import { StatusBadge } from "@/components/kit";
 import { AdmissionsCardMenu } from "@/components/staff/admissions-board/AdmissionsCardMenu";
 import type { MoveTarget } from "@/components/staff/admissions-board/board-model";
-import { Initials } from "@/components/staff/blocks/Initials";
 import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { cn } from "@/lib/utils";
@@ -93,10 +92,7 @@ export function AdmissionsCardBody({ row, showCurator, returnTo, direction = nul
         <p className="t-meta min-w-0 truncate pe-8 text-fg-2" title={secondLine}>{secondLine}</p>
       ) : null}
       {curator ? (
-        <p className="t-meta flex min-w-0 items-center gap-1.5 text-fg-2" title={curator} data-testid="v3-admissions-card-curator">
-          <Initials name={curator} size="sm" decorative />
-          <span className="min-w-0 truncate">{shortPersonName(curator)}</span>
-        </p>
+        <p className="t-meta min-w-0 truncate text-fg-2" title={curator} data-testid="v3-admissions-card-curator">{shortPersonName(curator)}</p>
       ) : null}
       {marks.length > 0 ? <p className="flex min-w-0 max-w-full flex-wrap gap-1 py-px">{marks}</p> : null}
     </>

@@ -4,7 +4,7 @@
 // шефа: не в «Ещё»). Внизу «Выйти» (#1360: выход есть не только в «Профиле»,
 // как раньше в меню ☰), рядом с заголовком кнопка темы (решение 02.10: смена темы одним нажатием). Язык и три варианта темы - в «Профиле».
 import { router } from "expo-router";
-import { BriefcaseBusiness, LogOut, Wallet } from "lucide-react-native";
+import { BriefcaseBusiness, CircleUserRound, LogOut, Wallet } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -30,14 +30,8 @@ import { EnterItem } from "@/ui/motion";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 
-/** Первая буква имени для круга профиля (макет: одна буква). */
-export function nameInitial(name: string): string {
-  return (Array.from(name.trim())[0] ?? "?").toLocaleUpperCase();
-}
-
 function ProfileCard() {
   const { lang, shell, t } = useLang();
-  const { tokens } = useTheme();
   const { displayName } = usePortalApi();
   const choice = useCountryChoice();
   const country = choice.data?.country ?? null;
@@ -49,11 +43,8 @@ function ProfileCard() {
   const sub = heroSub({ studyCountry, intake, home: t("home") });
   return (
     <NavCard label={[shell["nav.profile"], displayName, sub].filter(Boolean).join(". ")} onPress={() => router.navigate("/profile")} testID="more-profile">
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: tokens.text, alignItems: "center", justifyContent: "center" }}>
-        <Text variant="heading" style={{ ...font.cardTitle, fontSize: 22, lineHeight: 28, color: tokens.surface }}>
-          {nameInitial(displayName)}
-        </Text>
-      </View>
+      {/* Значок «Профиля», как у соседних карточек; буквы имени в круге нет (решение владельца 07.12.2026, как на вебе). */}
+      <IconTile icon={CircleUserRound} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="heading" style={font.cardTitle} numberOfLines={2} testID="more-profile-name">
           {displayName}

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowLeftIcon, FolderOpenIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Initials } from "@/components/staff/blocks/Initials";
 import { ChatHeaderLink } from "@/components/staff/chats-next/ChatHeaderLink";
 import { StageChip } from "@/components/staff/blocks/StatusChip";
 import { AWAIT_CONTROL_ORDER, awaitTone, type CaseChatHeaderProps } from "@/components/staff/case-chat/CaseChatThread";
@@ -33,7 +32,6 @@ export function CaseChatNextHeader({ name, facts, caseId, listHref, awaitState, 
           <Button variant="ghost" size="icon" asChild className="-my-1 -ms-2 text-fg-2 @2xl:hidden">
             <Link href={listHref} scroll={false} aria-label="К списку" title="К списку"><ArrowLeftIcon aria-hidden="true" /></Link>
           </Button>
-          {name ? <span className="mt-0.5 hidden shrink-0 @2xl:block"><Initials name={name} decorative /></span> : null}
           <div className="min-w-0">
             <h2 className="t-section break-words text-fg @max-2xl:line-clamp-2 @2xl:truncate">{name ?? "Переписка"}</h2>
             {direction || stage ? (

@@ -13,7 +13,6 @@ import { Pill } from "../Pill";
 import { formatQueueDay } from "../queue/due-bucket";
 import { studentsDocumentsLine, studentsHandoffPending } from "../students/students-queue-view";
 import { aiConsentLine } from "@/lib/ai-agents/consent";
-import { Initials } from "../blocks/Initials";
 import { ProgressBar } from "../blocks/ProgressBar";
 import { StatusChip } from "../blocks/StatusChip";
 import type { TaskRowPermissions } from "../tasks/TaskQueueRow";
@@ -277,7 +276,7 @@ export function caseFactValues(input: CaseOverviewInput, options: Readonly<{ lin
     curator: (
       <>
         {(curator.name ? (
-          <span className="inline-flex items-center gap-2"><Initials name={curator.name} decorative />{curator.name}</span>
+          <span>{curator.name}</span>
         ) : null) ?? (input.work.needsCurator ? <span className="font-medium text-danger">нужен куратор</span> : <span className="text-fg-2">не назначен</span>)}
         {curator.coverage && !input.work.needsCurator ? (
           <Link href={curator.membershipId ? curator.change?.href ?? coverageHref(curator.membershipId, input.studentCaseId) : COVERAGE_VIEW_HREF}

@@ -29,7 +29,6 @@ import {
 
 import { ApplicationDecision } from "../admissions/StudentApplications";
 import { BoardSegments } from "../board/Board";
-import { Initials } from "../blocks/Initials";
 import { StatusChip } from "../blocks/StatusChip";
 import { ManualLeadTrigger } from "../ManualLeadForm";
 import { queueRowReturn, sidePanelSplit } from "../panel/side-panel";
@@ -91,7 +90,6 @@ function TriageCell({ row, triage, props, listHref }: Readonly<{
         <span className="flex min-w-0 items-center gap-2 t-body-compact text-fg">
           {/* Без своей колонки ответственный помечен «отв.» — как «исп.» у «Задач». */}
           <span className="t-meta text-fg-3 @min-[56rem]:hidden">отв.</span>
-          {!triage.mine ? <Initials name={triage.name} decorative /> : null}
           <span className="min-w-0 truncate" title={triage.name}>{triage.name}</span>
         </span>
       );

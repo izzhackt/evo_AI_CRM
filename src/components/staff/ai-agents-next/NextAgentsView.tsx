@@ -44,7 +44,6 @@ export function NextAgentsView({
   read,
   view = "start",
   running = {},
-  faces = [],
   runtimeConfigured,
   preview,
   previewRole = null,
@@ -56,8 +55,6 @@ export function NextAgentsView({
   view?: NextHubView;
   /** Чем занят работающий агент (повод и начало запуска); пусто — строка говорит то, что знает список. */
   running?: HubRunning;
-  /** Инициалы адресатов свежих черновиков для строки «N ждут решения». */
-  faces?: readonly string[];
   runtimeConfigured: boolean;
   preview: boolean;
   /** Чьими глазами смотрит администратор («Приёмная»); вне просмотра роли — null. */
@@ -86,6 +83,6 @@ export function NextAgentsView({
     );
   }
   if (view === "week") return <NextHubWeek list={list} preview={preview} previewRole={previewRole} />;
-  const props = { list, running, faces, runtimeConfigured, preview, previewRole, hasDefault, unsynced };
+  const props = { list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced };
   return view === "all" ? <NextHubAll {...props} /> : <NextHub {...props} />;
 }

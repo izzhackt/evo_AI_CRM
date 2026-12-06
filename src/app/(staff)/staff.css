@@ -731,7 +731,6 @@
  * - `.v3-stage` — этап: точка цвета фазы и слово доски; слово переносится.
  * - `.v3-due` — срок словом; «сегодня» — маленькая красная заливка:
  *   белый на `#d70217` 5.4:1.
- * - `.v3-initials` — нейтральный круг 24 px: `--text-2` на `--surface-2` 8:1.
  * - `.v3-progress` — подпись «N из M» и полоса 4 px.
  * - `.v3-track` — дорожка этапа: текущий отрезок шире и выше.
  * - `.v3-toasts` — «Отменить» у нижнего края окна в верхнем слое;
@@ -971,26 +970,6 @@
   background: var(--accent);
   padding: 0 5px;
   color: var(--on-accent);
-}
-
-.v3-world[data-surface="staff"] .v3-initials {
-  display: inline-grid;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* В строке карточки доски (16 px) круг 20 px не раздвигает строку. */
-.v3-world[data-surface="staff"] .v3-initials[data-size="sm"] {
-  width: 20px;
-  height: 20px;
-  margin-block: -2px;
 }
 
 /*

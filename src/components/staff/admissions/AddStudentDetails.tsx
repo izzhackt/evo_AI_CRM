@@ -1,6 +1,5 @@
 "use client";
 
-import { UserRoundPlusIcon } from "lucide-react";
 import { Fragment, useId, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
@@ -81,16 +80,6 @@ function SectionSummary({ parts, invalid }: Readonly<{ parts: readonly SummaryPa
           <span className={part.preset ? "text-fg-3" : undefined}>{part.text}</span>
         </Fragment>
       ))}
-    </span>
-  );
-}
-
-/** Круг шапки: инициалы студента, как только их набрали; до этого — знак «новый человек». */
-export function DraftAvatar({ firstName, lastName }: Readonly<{ firstName: string; lastName: string }>) {
-  const initials = [firstName, lastName].map((part) => Array.from(part.trim())[0] ?? "").join("").toLocaleUpperCase("ru-RU");
-  return (
-    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 t-item text-fg-2">
-      {initials || <UserRoundPlusIcon size={20} strokeWidth={1.8} />}
     </span>
   );
 }

@@ -16,7 +16,6 @@ import { useCountryChoice, useOverview } from "@/api/queries";
 import { stageLabel } from "@/domain/presentation";
 import { ConsultationCard } from "@/features/consultation/ConsultationCard";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
-import { nameInitial } from "@/features/hub/MoreScreen";
 import { HubCard, HubTitle, ListRow, RowLine } from "@/features/hub/parts";
 import { go, WRITE_EVO_ROUTE } from "@/features/portal/navigation";
 import { ChoiceSheet } from "@/features/profile/ChoiceSheet";
@@ -58,16 +57,13 @@ function FieldRow({ label, value, testID, divider }: { label: string; value: str
   );
 }
 
-/** Имя со страной и этапом под ним (метки читаются отдельно от профиля: сбой чтения - без метки, как на вебе). */
+/**
+ * Имя со страной и этапом под ним (метки читаются отдельно от профиля: сбой чтения - без метки, как на вебе). Круга с буквой
+ * имени нет (решение владельца 07.12.2026, как в «Профиле» на вебе): имя - главное в шапке.
+ */
 function Identity({ name, chips }: { name: string; chips: readonly string[] }) {
-  const { tokens } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }} testID="profile-hero">
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tokens.text, alignItems: "center", justifyContent: "center" }} testID="profile-avatar">
-        <Text variant="heading" bold style={{ color: tokens.surface }}>
-          {nameInitial(name)}
-        </Text>
-      </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text variant="heading" bold numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} testID="profile-hero-name" style={{ fontSize: 18, lineHeight: 23 }}>
           {name}

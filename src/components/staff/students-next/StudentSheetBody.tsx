@@ -9,7 +9,6 @@ import type { CaseNextActionReceipt, StudentCaseQueueRow } from "@/lib/platform-
 import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissions-pipeline-steps";
 
 import { DueWord } from "../blocks/DueWord";
-import { Initials } from "../blocks/Initials";
 import { StageTrack } from "../blocks/StageTrack";
 import { ClosedLine, CloseRecordButton } from "../closure/Closure";
 import { ProfileHandoffAcknowledgement } from "../profile/ProfileSalesTransition";
@@ -72,7 +71,7 @@ export function StudentSheetBody({ row, today, now, access, tasks, handoff, clos
   const due = row.nextAction && row.nextActionDueOn ? queueDue({ dueOn: row.nextActionDueOn, dueAt: null }, now, row.state === "active") : null;
   const dueWord = due ? dueWordOf({ dueOn: row.nextActionDueOn, dueAt: null }, now, row.state === "active") : null;
   const curator = answered === "declined" ? NEED_CURATOR
-    : row.currentCuratorDisplayName ? <span className="inline-flex items-center gap-2"><Initials name={row.currentCuratorDisplayName} decorative />{row.currentCuratorDisplayName}</span>
+    : row.currentCuratorDisplayName ? <span>{row.currentCuratorDisplayName}</span>
     : row.attentionFlags.includes("needs_curator") ? NEED_CURATOR : <span className="text-fg-3">не назначен</span>;
   const state = row.state === "closed" && closedFacts ? (
     <ClosedLine key={row.admissionsVersion} kind="case" subjectId={row.studentCaseId} expectedVersion={row.admissionsVersion}

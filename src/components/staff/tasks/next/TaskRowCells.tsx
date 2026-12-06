@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 import { DueWord } from "../../blocks/DueWord";
-import { Initials } from "../../blocks/Initials";
 import { dueWordOf, queueDue } from "../../queue/due-bucket";
 import { DialButton } from "../../telephony/DialButton";
 import { taskRowAbilities } from "../TaskQueueRow";
@@ -33,10 +32,7 @@ export function TaskDueCell({ row }: Readonly<{ row: TaskRow }>) {
 export function TaskAssigneeCell({ row }: Readonly<{ row: TaskRow }>) {
   const name = row.task.assigneeDisplayName;
   return (
-    <span className="flex min-w-0 items-center gap-2 t-body-compact text-fg-2" title={name}>
-      <Initials name={name} decorative />
-      <span className="truncate">{name}</span>
-    </span>
+    <span className="block min-w-0 truncate t-body-compact text-fg-2" title={name}>{name}</span>
   );
 }
 

@@ -1,11 +1,8 @@
 import type { ReactNode } from "react";
 
-import { accountInitials } from "@/components/portal/initials";
-
 /**
- * Карточка студента наверху «Профиля» (03.11.2026): место под фото — пока
- * инициалы в круге, как у кнопки аккаунта (поля фото у студента в модели
- * нет), имя из профиля 196, метки страны и этапа. Справа — действие
+ * Карточка студента наверху «Профиля» (03.11.2026): имя из профиля 196, метки
+ * страны и этапа; круга с инициалами нет (решение владельца 07.12.2026). Справа — действие
  * аккаунта («Выйти»), под чертой — строка-ссылка (результаты тестов). Ссылку
  * и серверное действие передаёт страница: они остаются в её исходнике.
  */
@@ -24,7 +21,6 @@ export function ProfileHero({
   return (
     <section aria-labelledby="portal-profile-data" className="pt-profile-hero">
       <div className="pt-profile-hero-main">
-        <span className="pt-profile-avatar" aria-hidden="true">{accountInitials(displayName)}</span>
         <div className="pt-profile-identity">
           <h2 id="portal-profile-data" className="pt-profile-name">{displayName}</h2>
           {chips.length > 0 ? (

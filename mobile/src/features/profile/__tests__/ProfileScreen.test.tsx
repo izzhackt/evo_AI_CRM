@@ -287,16 +287,16 @@ describe("две части и «‹ Ещё» (новый вид, 30.11.2026)", 
 });
 
 describe("карточка студента наверху «Профиля» (G16)", () => {
-  it("буква имени, имя, страна и этап одной строкой у студента на сопровождении", async () => {
+  it("имя, страна и этап одной строкой у студента на сопровождении; круга с буквой имени нет", async () => {
     const { transport } = fakeTransport(
       handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] }),
     );
     await renderPortal(<ProfileScreen />, testApi(transport));
     expect(await screen.findByText("Малайзия · Этап: сбор документов")).toBeTruthy();
     expect(screen.getByTestId("profile-hero-name")).toHaveTextContent("Тест Студентов");
-    // круг с буквой имени (как в «Ещё») скрыт от читалки (имя рядом читается целиком): виден только с includeHiddenElements
-    const avatar = screen.getByTestId("profile-avatar", { includeHiddenElements: true });
-    expect(within(avatar).getByText("Т", { includeHiddenElements: true })).toBeTruthy();
+    // решение владельца 07.12.2026: инициалов нет нигде - ни круга, ни одной буквы имени отдельно от имени
+    expect(screen.queryByTestId("profile-avatar", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText("Т", { includeHiddenElements: true })).toBeNull();
   });
 
   it("у самостоятельного студента метки этапа нет, страна есть, обзор дела не читается", async () => {
@@ -446,21 +446,20 @@ describe("запись на консультацию в «Профиле» (G14)
   });
 });
 
-// QA#2, D6: «Сопровождаемый» ломалось посреди слова рядом с «Выйти». В новом виде «Выйти» в «Настройках», рядом с именем только круг
-// с буквой. Раскладку в Jest не померить, поэтому проверяются правила, на которых она держится; на самом крупном шрифте - устройство.
+// QA#2, D6: «Сопровождаемый» ломалось посреди слова рядом с «Выйти». В новом виде «Выйти» в «Настройках», рядом с именем ничего нет
+// (круг с буквой убран 07.12.2026). Раскладку в Jest не померить, поэтому проверяются правила, на которых она держится; на самом крупном шрифте - устройство.
 describe("шапка с именем: у имени своя колонка, кнопок рядом нет (QA#2, D6)", () => {
   const LONG_NAME = "Сопровождаемый";
   const withName = (displayName: string) => handlers({ get_own_portal_profile_v1: { ...PROFILE, displayName } });
 
-  it("в шапке только круг и колонка имени; колонка растёт на остаток строки и сжимается", async () => {
+  it("в шапке только колонка имени; она растёт на остаток строки и сжимается", async () => {
     const { transport } = fakeTransport(withName(LONG_NAME));
     await renderPortal(<ProfileScreen />, testApi(transport));
     await screen.findByTestId("profile-hero");
     const hero = findNode(screen.toJSON() as unknown as JsonNode, "profile-hero")!;
     const kids = (hero.children ?? []).filter((child): child is JsonNode => typeof child !== "string");
-    expect(kids).toHaveLength(2);
-    expect(kids[0]?.props?.testID).toBe("profile-avatar");
-    expect(flat(kids[1] as never)).toMatchObject({ flex: 1, minWidth: 0 });
+    expect(kids).toHaveLength(1);
+    expect(flat(kids[0] as never)).toMatchObject({ flex: 1, minWidth: 0 });
     expect(findNode(hero, "sign-out")).toBeNull();
   });
 

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -440,6 +440,31 @@ test("темы фактов в инструкциях: существуют в �
   }
   // Внутренние факты называют только роли, у которых к ним есть доступ.
   assert.match(AI_AGENT_DEFAULTS.sales.instructions, /topic_prefix: course\.`, `audience: "both"`/);
+});
+
+test("вузы живут в каталоге и фактах: в преамбуле и инструкциях нет вузов из каталога", () => {
+  // Решение владельца 07.12.2026: данные о вузах (порядок подачи, платежи, сроки) берутся из search_catalog и фактов uni.<страна>.*,
+  // поэтому инструкция не называет ни одного вуза каталога — ни полным названием, ни коротким ключом (INTI, Taylor's, MMU).
+  // Ссылки на темы фактов в обратных кавычках (`uni.my.mmu`) не считаются: это адрес данных, а не данные.
+  const dir = path.join(ROOT, "src", "lib", "server");
+  const catalog = readdirSync(dir)
+    .filter((file) => /^university-catalog-reviewed-[a-z-]+\.json$/.test(file))
+    .flatMap((file) => JSON.parse(readFileSync(path.join(dir, file), "utf8")));
+  assert.ok(catalog.length >= 100, `каталог прочитан: ${catalog.length} вузов`);
+  const names = catalog.map((entry) => entry.content.name.toLowerCase());
+  const keys = catalog.map((entry) => entry.key).filter((key) => /^[a-z]{3,}$/.test(key));
+  assert.ok(keys.includes("inti") && keys.includes("taylors"), "короткие ключи вузов Малайзии есть в каталоге");
+  const texts = [{ label: "преамбула", text: AI_AGENT_PREAMBLE }];
+  for (const key of AI_AGENT_KEYS) {
+    texts.push({ label: key, text: `${AI_AGENT_DEFAULTS[key].instructions}\n${AI_AGENT_DEFAULTS[key].schedulePrompt ?? ""}` });
+  }
+  for (const { label, text } of texts) {
+    const plain = text.replace(/`[^`\n]*`/g, " ").replace(/['’]/g, "").toLowerCase();
+    for (const name of names) assert.equal(plain.includes(name.replace(/['’]/g, "")), false, `${label}: вуз «${name}»`);
+    for (const key of keys) {
+      assert.equal(new RegExp(`(?<![\\p{L}\\p{N}])${key}(?![\\p{L}\\p{N}])`, "u").test(plain), false, `${label}: вуз «${key}»`);
+    }
+  }
 });
 
 test("парсер: блок schedule_prompt, комментарии, ошибки", () => {

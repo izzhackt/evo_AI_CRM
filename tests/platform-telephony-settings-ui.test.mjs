@@ -6,6 +6,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
+import { SECTIONS } from "../src/components/staff/settings/types.ts";
 import * as telephonyHealth from "../src/lib/v3/telephony-health.ts";
 import * as telephonySettings from "../src/lib/v3/telephony-settings.ts";
 
@@ -328,11 +329,11 @@ test("the page keeps the Admin sections as they were and gives a non-Admin holde
 });
 
 test("the sections list gets «Телефония» right after «Интеграции»; the list is otherwise as before (plus «Отчёты», 323, after «Телефонии»)", () => {
-  const types = source("src/components/staff/settings/types.ts");
-  const keys = [...types.matchAll(/\{ key: "([a-z]+)", view: (?:"[a-z]+"|null), title: "([^"]+)" \}/gu)].map((match) => `${match[1]}:${match[2]}`);
+  const keys = SECTIONS.map((entry) => `${entry.key}:${entry.title}`);
   assert.deepEqual(keys, ["staff:Сотрудники", "staff:Роли и доступ", "staff:Отделы", "integrations:Интеграции", "telephony:Телефония", "reports:Отчёты",
-    // Позже добавлены «Кураторы стран», «Реквизиты для оплаты» и «Кабинеты студентов» (после «Отчётов», до «Журнала действий»).
-    "curators:Кураторы стран", "payment:Реквизиты для оплаты", "students:Портал студента", "facts:Факты", "videos:Видео",
+    // Позже добавлены «Кураторы стран», «Реквизиты для оплаты» и «Кабинеты студентов» (после «Отчётов», до «Журнала действий»);
+    // «Факты» с 07.12.2026 — вкладка «Базы знаний», а не раздел настроек.
+    "curators:Кураторы стран", "payment:Реквизиты для оплаты", "students:Портал студента", "videos:Видео",
     "journal:Журнал действий", "deletion:Запросы на удаление", "documents:Документы и передача", "platform:Платформа"]);
   assert.match(source("src/components/staff/settings-next/SettingsSection.tsx"), /section === "telephony" && props\.telephony\) return <TelephonyNext \{\.\.\.props\.telephony\}/u);
 });

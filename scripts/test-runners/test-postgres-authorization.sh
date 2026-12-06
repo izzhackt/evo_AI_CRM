@@ -7023,6 +7023,9 @@ SQL
     printf '%s\n' "$company_facts_prompt_dedupe_log"
     if ! grep -q 'A403_COMPANY_FACTS_PROMPT_DEDUPE_SUITE_PASSED' <<<"$company_facts_prompt_dedupe_log"; then
       echo "platform_company_facts_prompt_dedupe.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Автор ролика» в «Видео в шагах пути» (migration 404, решение владельца 07.12.2026). Matched by name, not number. Right
   # after it a second apply refuses (a404_already_applied), then the suite, insisting on its marker. The suite proves: the
   # optional credit column and its CHECK; record_timeline_video_v2 open to authenticated only and only to the system

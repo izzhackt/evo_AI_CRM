@@ -5,14 +5,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 /**
- * Настоящие страницы потока «tools» («Календарь», «База знаний» с разделами «Документы» и «Шаблоны ответов», «Командный чат» и
- * прежние `/documents`, `/reply-snippets`) в четырёх режимах: администратор, администратор
+ * Настоящие страницы потока «tools» («Календарь», «База знаний» с разделами «Факты», «Документы» и «Шаблоны ответов», «Командный чат»
+ * и прежние `/documents`, `/reply-snippets`, `/settings?section=facts`) в четырёх режимах: администратор, администратор
  * без cookie, просмотр роли с cookie, сотрудник с cookie. Подменены только границы страницы: актёр, cookie и читатели данных
  * (синтетика `tools-next-fixtures.cjs`); `page.tsx`, его проверки прав и выбор вида — настоящие. Данные ВЫДУМАНЫ и не являются
  * записями EVO.
  *
  *   node tests/e2e/tools-next-pages.cjs --json
- *     → stdout: JSON [{ name, html | rejected | redirect }] — разметка страницы без оболочки (для tests/ui-next-tools.test.mjs).
+ *     → stdout: JSON [{ name, html | rejected | redirect, factReads }] — разметка страницы без оболочки (для tests/ui-next-tools.test.mjs).
  *       Свойства ленивых входов нового вида проверяются на сериализацию (`assertFlightProps`): не сериализуются — бросает.
  */
 
@@ -56,6 +56,14 @@ const { ImageConfigContext } = require("next/dist/shared/lib/image-config-contex
 const { imageConfigDefault } = require("next/dist/shared/lib/image-config");
 
 const routerStub = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
+/**
+ * Формы «Фактов» берут номер запроса у `globalThis.crypto` во время отрисовки (как в браузере): при повторных отдачах `renderSettled`
+ * они разошлись бы. Счётчик детерминирован и в начале каждой отдачи возвращается к нулю (`ResetRenderUuid` — корень дерева).
+ */
+let renderUuid = 0;
+globalThis.crypto.randomUUID = () => `00000000-0000-4000-8000-${String(renderUuid++).padStart(12, "0")}`;
+function ResetRenderUuid({ children }) { renderUuid = 0; return children; }
+
 const withContexts = (node, pathname = "/knowledge", search = "") =>
   createElement(AppRouterContext.Provider, { value: routerStub },
     createElement(PathnameContext.Provider, { value: pathname },
@@ -87,6 +95,7 @@ const calendarSource = require(join(ROOT, "src/lib/v3/calendar-source.ts"));
 const knowledgeSource = require(join(ROOT, "src/lib/v3/knowledge-source.ts"));
 const snippetsSource = require(join(ROOT, "src/lib/v3/reply-snippets-source.ts"));
 const chatSource = require(join(ROOT, "src/lib/v3/team-chat-source.ts"));
+const companyFacts = require(join(ROOT, "src/lib/v3/company-facts-source.ts"));
 const supabaseConfig = require(join(ROOT, "src/lib/supabase/config.ts"));
 require(join(ROOT, "src/lib/i18n.ts")).getLocale = async () => "ru";
 
@@ -105,6 +114,9 @@ knowledgeSource.readKnowledgeDocuments = async () => ({
   documents: fx.FILES.filter((file) => file.kind === "student").map((file) => ({ versionId: file.currentVersionId, caseId: fx.id("dddddddd", 41), name: file.name, size: file.size, addedAt: file.addedAt })), complete: true,
 });
 snippetsSource.readV3ReplySnippets = async () => fx.SNIPPETS.map((item) => item.snippet);
+// Сколько раз страница прочитала факты: «Базе знаний» они нужны только во вкладке «Факты».
+let factReads = 0;
+companyFacts.readCompanyFacts = async () => { factReads += 1; return { status: "available", data: fx.COMPANY_FACTS }; };
 supabaseConfig.getSupabasePublicConfig = () => ({ url: "http://127.0.0.1:9", publishableKey: "synthetic-harness-key" });
 let chatFails = false;
 chatSource.readV3TeamChatFeed = async () => {
@@ -118,6 +130,9 @@ const SCREENS = [
   ["knowledge-library", "knowledge", {}, "/knowledge", "area=internal"],
   ["knowledge-documents", "knowledge", { section: "documents" }, "/knowledge", "section=documents"],
   ["knowledge-snippets", "knowledge", { section: "snippets" }, "/knowledge", "section=snippets"],
+  ["knowledge-facts", "knowledge", { section: "facts" }, "/knowledge", "section=facts"],
+  // Прежний адрес «Настройки → Факты» (до 07.12.2026): страница настроек сразу уводит в «Базу знаний».
+  ["settings-facts", "settings", { section: "facts" }, "/settings", "section=facts"],
   ["team-chat", "team-chat", { channel: "general" }, "/team-chat", "channel=general"],
   ["team-chat-failure", "team-chat", { channel: "general" }, "/team-chat", "channel=general", true],
   ["documents-page", "documents", {}, "/documents", ""],
@@ -137,16 +152,17 @@ async function renderAll(modes) {
       guards.requireV3PageActor = async () => who;
       for (const [name, route, query, pathname, search, fails] of SCREENS) {
         chatFails = Boolean(fails);
+        factReads = 0;
         const label = `${name}:${mode}`;
         try {
           const element = await page(route)({ searchParams: Promise.resolve(query) });
           const resolved = await resolveServer(element);
           if (who.systemRole === "admin" && !who.presentationRole) assertFlightProps(resolved.props, `${label}: ленивый вход`);
-          out.push({ name: label, html: await renderSettled(withContexts(resolved, pathname, search)) });
+          out.push({ name: label, html: await renderSettled(createElement(ResetRenderUuid, null, withContexts(resolved, pathname, search))), factReads });
         } catch (error) {
           const text = String(error?.digest ?? error?.message ?? error);
-          if (/NEXT_REDIRECT/u.test(text)) out.push({ name: label, redirect: text.split(";")[2] ?? text });
-          else if (/knowledge_forbidden/u.test(text)) out.push({ name: label, rejected: "knowledge_forbidden" });
+          if (/NEXT_REDIRECT/u.test(text)) out.push({ name: label, redirect: text.split(";")[2] ?? text, factReads });
+          else if (/knowledge_forbidden/u.test(text)) out.push({ name: label, rejected: "knowledge_forbidden", factReads });
           else throw error;
         }
       }

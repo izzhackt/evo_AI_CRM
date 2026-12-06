@@ -179,6 +179,9 @@ const PAGES = {
   "knowledge-clients": kb("area=clients"),
   "knowledge-item": kb("area=internal&folder=@bjdocs&item=@editor"),
   "knowledge-loading": kb("area=internal", { hang: true }),
+  // «Факты» (07.12.2026 переехали сюда из «Настроек»): темы разной длины, длинный источник — ширина колонок; правка и только чтение.
+  "facts": base("facts", "/knowledge", "section=facts", { facts: { read: { status: "available", data: fx.COMPANY_FACTS }, readOnly: false } }),
+  "facts-readonly": base("facts", "/knowledge", "section=facts", { facts: { read: { status: "available", data: { ...fx.COMPANY_FACTS, canManage: false } }, readOnly: false } }),
   "chat": base("chat", "/team-chat", "channel=general", { chat: chat() }),
   "chat-channels": base("chat", "/team-chat", "", { chat: chat({ showChannelsInitially: true }) }),
   "chat-failure": base("chat", "/team-chat", "channel=general", { chat: chat(), failure: { text: "Не удалось загрузить канал. Проверьте связь и повторите.", retryHref: "/team-chat?channel=general" } }),

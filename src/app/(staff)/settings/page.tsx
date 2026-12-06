@@ -4,7 +4,6 @@ import { isStaffPreview } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { settingsNextProps } from "@/lib/v3/settings-next-props";
 import { readTelephonyAdmin, telephonyIntegrationFactsFrom } from "@/lib/server/platform-telephony-admin";
-import { readCompanyFacts } from "@/lib/v3/company-facts-source";
 import { readTimelineVideos } from "@/lib/v3/timeline-videos-source";
 import { readCountryCurators } from "@/lib/v3/country-curators-source";
 import { readPaymentDetailsAdmin } from "@/lib/v3/student-receipts-source";
@@ -50,6 +49,8 @@ export default async function SettingsPart({
   if (params.section === "access") redirect("/settings?section=staff&view=roles");
   // «Состояние» стало таблицей «Интеграции» (Э6): прежний адрес ведёт туда.
   if (params.section === "state") redirect("/settings?section=integrations");
+  // «Факты» переехали в «Базу знаний» (решение владельца 07.12.2026): прежний адрес ведёт туда.
+  if (params.section === "facts") redirect("/knowledge?section=facts");
   // Настройки открываются на «Сотрудниках» (Э6, 27.09.2026).
   const section = isSectionKey(params.section) ? params.section : "staff";
   const staffView = staffViewOf(params.view);
@@ -74,13 +75,11 @@ export default async function SettingsPart({
     ? Promise.all([readReportLink(actor, "marketing"), readReportLink(actor, "finance")]).then(([marketing, finance]) => ({ marketing, finance }))
     : Promise.resolve(undefined);
   // «Кураторы стран» (миграция 335): читается только в своём разделе.
-  // «Факты» (миграция 381): читаются только в своём разделе; права чтения (`ai.agent.use`) проверяет база.
-  const companyFactsRead = section === "facts" ? readCompanyFacts(actor) : Promise.resolve(undefined);
   // «Видео» (миграция 390): только в своём разделе; право (системный администратор) проверяет база.
   const timelineVideosRead = section === "videos" ? readTimelineVideos(actor) : Promise.resolve(undefined);
   const paymentDetailsRead = section === "payment" ? readPaymentDetailsAdmin(actor) : Promise.resolve(undefined);
   const countryCuratorsRead = section === "curators" ? readCountryCurators(actor) : Promise.resolve(undefined);
-  const [integrations, journalRead, journalFacets, gates, platform, staff, staffRoles, salesManagement, deletionQueue, deletionDetail, deletionOpen, telephony, whatsappConnection, reports, countryCurators, paymentDetails, companyFacts, timelineVideos] = await Promise.all([
+  const [integrations, journalRead, journalFacets, gates, platform, staff, staffRoles, salesManagement, deletionQueue, deletionDetail, deletionOpen, telephony, whatsappConnection, reports, countryCurators, paymentDetails, timelineVideos] = await Promise.all([
     telephonyRead.then((read) => readIntegrations(actor, new Date(), telephonyIntegrationFactsFrom(read))),
     isAdmin
       ? readJournal(actor, journalFilters, {
@@ -108,7 +107,6 @@ export default async function SettingsPart({
     reportsRead,
     countryCuratorsRead,
     paymentDetailsRead,
-    companyFactsRead,
     timelineVideosRead,
   ]);
 
@@ -149,7 +147,6 @@ export default async function SettingsPart({
         reportsReadOnly: isStaffPreview(actor),
         countryCurators,
         paymentDetails,
-        companyFacts,
         timelineVideos,
         journal,
         journalStatus: journalRead.status,

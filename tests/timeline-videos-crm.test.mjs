@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { SECTIONS, isSectionKey } from "../src/components/staff/settings/types.ts";
 import { isConnectedPlatformApi } from "../src/lib/platform-route-contract.ts";
 import { TIMELINE_VIDEO_MAX_BYTES } from "../src/lib/timeline-video-limits.ts";
 import { parseTimelineVideoLink, timelineVideoObjectName } from "../src/lib/timeline-video-links.ts";
@@ -167,7 +168,10 @@ test("route contract, route file, settings section and server actions are wired;
   const route = read("src/app/api/v3/settings/timeline-videos/route.ts");
   assert.match(route, /export const runtime = "nodejs";/u);
   assert.match(route, /export const POST = createTimelineVideoUploadHandler\(\);/u);
-  assert.match(read("src/components/staff/settings/types.ts"), /\{ key: "facts", view: null, title: "Факты" \},\n {2}\{ key: "videos", view: null, title: "Видео" \},/u);
+  // «Видео» — раздел настроек сразу после «Портала студента» («Факты» перед ним с 07.12.2026 живут в «Базе знаний»).
+  assert.equal(isSectionKey("videos"), true);
+  const keys = SECTIONS.map((entry) => entry.key);
+  assert.equal(keys.indexOf("videos"), keys.indexOf("students") + 1);
   const page = read("src/app/(staff)/settings/page.tsx");
   assert.match(page, /const timelineVideosRead = section === "videos" \? readTimelineVideos\(actor\) : Promise\.resolve\(undefined\);/u);
   assert.ok(page.indexOf("const timelineVideosRead") > page.indexOf('if (actor.systemRole !== "admin")'), "read only after the non-Admin early return");

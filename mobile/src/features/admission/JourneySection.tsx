@@ -11,11 +11,11 @@ import { journeyStrip } from "@web/lib/portal/journey-strip";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { useFolded, useOpenSteps } from "@/features/admission/useOpenSteps";
-import { HeroCredit, HeroPhotoLayer, HeroWash } from "@/features/home/HomeHero";
+import { HeroPhotoLayer, HeroWash } from "@/features/home/HomeHero";
 import { CountryPicker } from "@/features/portal/CountryChoiceCard";
 import { JourneyMeter } from "@/features/portal/JourneyMeter";
 import { go, openLink } from "@/features/portal/navigation";
-import type { PhotoCreditView, PhotoUrls } from "@/features/universities/photos";
+import type { PhotoUrls } from "@/features/universities/photos";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme, type Tokens } from "@/theme/ThemeProvider";
 import { MIN_TARGET, InlineAlert } from "@/ui/CardParts";
@@ -109,8 +109,8 @@ function StepPanel({ step }: { step: TimelineViewStep }) {
   );
 }
 
-/** Фото шапки: адреса копий (`geographyPhotoUrls`) и подпись автора по «©». */
-export type JourneyPhoto = Readonly<{ urls: PhotoUrls; credit: PhotoCreditView }>;
+/** Фото шапки: адреса копий (`geographyPhotoUrls`). Автор и лицензия фото есть в модели (`photos.ts`), намеренно не рисуются. */
+export type JourneyPhoto = Readonly<{ urls: PhotoUrls }>;
 
 /** Шапка «Главной» (приветствие, «страна · набор», отсчёт): `onPhoto` - лежит ли она на фото (тогда подпись белая). */
 export type HeroRender = (onPhoto: boolean) => ReactNode;
@@ -155,7 +155,7 @@ export function useJourney({
   const [showDone, setShowDone] = useState(false);
   // Высота строки шага: от неё зависит, закреплять ли её (`rowPinned`), поэтому это состояние, а не только запись в `layouts`.
   const [nowHeight, setNowHeight] = useState(0);
-  // Фото, которое не загрузилось: шапка остаётся тёмной плашкой, «©» не к чему.
+  // Фото, которое не загрузилось: шапка остаётся тёмной плашкой.
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const layouts = useRef<Layouts>({ body: 0, list: 0, now: 0, steps: {} });
   const pendingJump = useRef<string | null>(null);
@@ -361,7 +361,7 @@ function FoldButton({ journey, onHero }: { journey: Journey; onHero: boolean }) 
 /**
  * Шапка пути на «Главной» (веб `CountryTimeline` с проп `hero`): приветствие, «страна · набор» и отсчёт на фото столицы
  * (нет фото - тёмная плашка с красными пятнами), под ними «Сменить страну» и, пока нет строки текущего шага, «Все шаги»;
- * «©» с автором внизу; выбор страны раскрывается под шапкой. Заголовок пути для читалки - скрытый заголовок (веб: h2).
+ * выбор страны раскрывается под шапкой. Заголовок пути для читалки - скрытый заголовок (веб: h2).
  */
 export function JourneyHead({
   journey,
@@ -402,7 +402,7 @@ export function JourneyHead({
   return (
     <View testID="journey" style={[cardEdge(tokens, scheme, edge), { overflow: "hidden" }]}>
       <View testID="home-hero" style={{ overflow: "hidden", borderTopWidth: 3, borderTopColor: tokens.brandRed, backgroundColor: tokens.heroBg }}>
-        {/* Слои шапки лежат в постоянных обёртках, а не прямо в шапке: фото, отсчёт и «©» приходят позже первой отрисовки, и вставка
+        {/* Слои шапки лежат в постоянных обёртках, а не прямо в шапке: фото и отсчёт приходят позже первой отрисовки, и вставка
             нового вида между уже смонтированными (красные пятна, содержимое) на iPhone ложилась в нативном дереве на чужое место
             (Fabric: индекс вставки меньше ожидаемого на число пятен и содержимого перед ней). Из-за этого фото оказывалось под красными
             пятнами, а в отладочной сборке React Native обрывал приложение на «Attempt to unmount a view which has a different index».
@@ -415,8 +415,8 @@ export function JourneyHead({
           {shownPhoto ? <HeroPhotoLayer key={shownPhoto.urls.original} urls={shownPhoto.urls} onFailed={() => setFailedPhoto(shownPhoto.urls.original)} /> : null}
         </View>
         {/* Низ шапки 52 всегда, с фото и без (веб: `.pt-journey-head[data-hero]` на узкой шапке): фото приходит позже индекса каталога,
-            и шапка не должна вырасти на 32 после первой отрисовки; под «©» и так нужно место. `collapsable={false}`: содержимое
-            лежит внутри этого вида, а не поднимается в шапку к соседям (так отсчёт и «©» не делят список с красными пятнами и фото). */}
+            и шапка не должна вырасти на 32 после первой отрисовки. `collapsable={false}`: содержимое лежит внутри этого вида, а не
+            поднимается в шапку к соседям (так отсчёт не делит список с красными пятнами и фото). */}
         <View testID="hero-content" collapsable={false} style={{ gap: 16, paddingHorizontal: 16, paddingTop: 22, paddingBottom: HERO_BOTTOM }}>
           {/* Приветствие первым, за ним заголовок пути (веб: h1 приветствия, затем скрытый h2). Заголовок лежит в левом нижнем
               углу блока приветствия: и по порядку в разметке, и по месту на экране он идёт после приветствия, отсчёта и «страны». */}
@@ -448,8 +448,6 @@ export function JourneyHead({
               </Text>
             </Pressable>
           </View>
-          {/* Последней в колонке: раскрытая подпись встаёт под кнопками и не закрывает их, кнопка «©» лежит в углу шапки. */}
-          {shownPhoto ? <HeroCredit credit={shownPhoto.credit} /> : null}
         </View>
       </View>
       {showExtras ? (

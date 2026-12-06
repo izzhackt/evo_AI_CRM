@@ -34,7 +34,6 @@ import { CountryChoiceCard, CountryPicker } from "@/features/portal/CountryChoic
 import { loadOf } from "@/features/portal/load";
 import { useUniversityIndex } from "@/features/universities/hooks";
 import { geographyUrls, usePhotoPixels } from "@/features/universities/parts";
-import { geographyPhotoCredit } from "@/features/universities/photos";
 import { useLang } from "@/i18n/LangProvider";
 import { useFocusEffect } from "@/lib/focus";
 import { useTopNoticeShown } from "@/shell/top-chrome";
@@ -264,7 +263,7 @@ export function HomeScreen() {
   const capitalUrls = capital ? geographyUrls(capital, photoPixels) : null;
   // Китай - кадр кампуса из сборки (макет B); не загрузился - фото столицы, как у остальных стран.
   const campus = journey.view ? campusHeroPhoto(country) : null;
-  const capitalPhoto = capital && capitalUrls && failedPhoto !== capitalUrls.original ? { urls: capitalUrls, credit: geographyPhotoCredit(capital) } : null;
+  const capitalPhoto = capital && capitalUrls && failedPhoto !== capitalUrls.original ? { urls: capitalUrls } : null;
   const photo = campus && failedPhoto !== campus.urls.original ? campus : capitalPhoto;
   const view = journeyState.view;
   // Заголовок пути («Путь поступления: Китай»; «Пока не решил» - без страны): скрытый заголовок шапки и название карточки шагов.

@@ -1,4 +1,4 @@
-// Страница вуза: путь, фото с подписью, сердечко, обзор, сайт, «Стоимость» (если есть опубликованные
+// Страница вуза: путь, фото, сердечко, обзор, сайт, «Стоимость» (если есть опубликованные
 // строки), «Программы вуза» (подбор, окно программы, кнопка «Добавить в мои программы» - ProgramSection.tsx).
 // Программы по #1357: описание программ вуза живёт здесь (каталог), а выбранные студентом программы -
 // ОДНО место, «Мои программы» (вкладка «Мой список» на Главной); это название везде одно.
@@ -15,7 +15,7 @@ import { localizedText } from "@web/lib/portal/university-index";
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey } from "@/api/queries";
 import { ConsultationCard } from "@/features/consultation/ConsultationCard";
-import { HubCard, SectionHeading, font } from "@/features/hub/parts";
+import { CARD_RADIUS, HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { go, WRITE_EVO_ROUTE } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -33,10 +33,9 @@ import { useUniversityDetail } from "./hooks";
 import { ACTION_BUTTON } from "./look";
 import { ProgramSection } from "./ProgramSection";
 import { NotFoundBlock } from "./NotFoundBlock";
-import { closeCreditPanel } from "./PhotoCredit";
 import { usePullRefresh } from "./use-pull-refresh";
-import { cityRoute, countryRoute, CreditedPhoto, FavoriteHeart, PathRow, universityUrls, usePhotoPixels } from "./parts";
-import { universityPhotoCaption, universityPhotoCredit } from "./photos";
+import { cityRoute, countryRoute, FavoriteHeart, PathRow, RemotePhoto, universityUrls, usePhotoPixels } from "./parts";
+import { universityPhotoCaption } from "./photos";
 import type { StudentUniversityDetail } from "@web/lib/portal/university-index";
 import type { UniversityStrings } from "./model";
 
@@ -56,8 +55,7 @@ function UniversityBody({ id }: { id: string }) {
   const { refreshing, pull } = usePullRefresh(detail.refetch);
   return (
     <Screen topInset={false} tabBar onRefresh={() => void pull()} refreshing={refreshing}>
-      {/* Касание содержимого (мимо подписи фото) и начало прокрутки закрывают открытую панель «©». */}
-      <View style={{ gap: 16 }} onTouchStart={closeCreditPanel} testID="university-content">
+      <View style={{ gap: 16 }} testID="university-content">
         {detail.error instanceof UniversityNotFoundError ? (
           <NotFoundBlock embedded />
         ) : detail.data ? (
@@ -89,16 +87,14 @@ function DetailView({ detail, strings, onRefresh }: { detail: StudentUniversityD
     ...(city ? [{ label: localizedText(city.name, lang), href: cityRoute(country.code, city.key) }] : []),
   ];
   // Шапка с фото есть, только когда есть проверенная копия в нашем бакете: без неё блока нет вовсе (веб: PhotoFigure.tsx, review S3 N6),
-  // серая плашка «фото не добавлено» первым экраном ничего не говорила. «©» в нижнем углу фото, подпись фото - его описание из библиотеки.
+  // серая плашка «фото не добавлено» первым экраном ничего не говорила. Описание фото из библиотеки - подпись для читалки; автора и
+  // лицензии на экране нет (решение владельца 07.12.2026, они в модели).
   const heroUrls = universityUrls(content.photoKey, pixels);
-  const heroCredit = universityPhotoCredit(content.photoKey);
   return (
     <>
       <PathRow crumbs={crumbs} strings={strings} />
       <View style={{ gap: 12 }}>
-        {heroUrls !== null && heroCredit !== null ? (
-          <CreditedPhoto urls={heroUrls} height={190} label={universityPhotoCaption(content.photoKey) ?? content.name} strings={strings} credit={heroCredit} universityName={content.name} placement="bottom" />
-        ) : null}
+        {heroUrls !== null ? <RemotePhoto urls={heroUrls} height={190} label={universityPhotoCaption(content.photoKey) ?? content.name} strings={strings} radius={CARD_RADIUS} testID="university-photo" /> : null}
         {/* Название крупно (26: у вузов длинные названия, 30 корня раздела перенесло бы их на 4-5 строк), сердечко справа: его цель
             44 выше строки названия, поэтому оно поднято на полстроки и стоит значком у правого края. */}
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>

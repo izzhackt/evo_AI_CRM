@@ -1,13 +1,12 @@
-// Общие части «Университетов»: фото с запасным адресом и «©», сердечко, строка пути. Карточки страны, города и вуза - в
+// Общие части «Университетов»: фото с запасным адресом, сердечко, строка пути. Карточки страны, города и вуза - в
 // cards.tsx. Фото вуза - только из нашего бакета по манифесту, без него блока фото нет (веб: план 4.4, приёмка 7.6.5).
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { ChevronLeft, ChevronRight, Heart, ImageOff } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PixelRatio, Pressable, View, useWindowDimensions } from "react-native";
 
 import { getConfig } from "@/config";
-import { CARD_RADIUS } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { useSectionBack } from "@/shell/useSectionBack";
 import { sansFont } from "@/theme/fonts";
@@ -16,12 +15,8 @@ import { MIN_TARGET } from "@/ui/CardParts";
 import { Pop } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 
-import { PhotoCredit, type CreditPlacement } from "./PhotoCredit";
 import type { UniversityStrings } from "./model";
-import { geographyPhotoUrls, universityPhotoUrls, type PhotoCreditView, type PhotoUrls } from "./photos";
-
-export { creditLine } from "./credit";
-export { PhotoCredit } from "./PhotoCredit";
+import { geographyPhotoUrls, universityPhotoUrls, type PhotoUrls } from "./photos";
 
 /** «Все страны»: маркер `all=1` отключает вход в страну студента. */
 export const ALL_COUNTRIES_ROUTE = "/universities?all=1";
@@ -41,8 +36,8 @@ function supabaseUrl(): string {
  * нет вовсе, а не серая плашка со значком перечёркнутой картинки, которая читалась как сбой (дизайн-проверка #1634, P3-3). Карточка
  * вуза в этом случае собирает себя без фото (`cards.tsx`).
  * `active={false}` - окно прокрутки (NearList): фото далеко от экрана, вместо него ровная подложка того же размера, картинка не
- * грузится и не занимает память; раскладка от этого не меняется. `onDisplay` сообщает, есть ли что показывать (адрес есть и оба
- * запроса не отказали): рядом стоящая «©» прячется вместе с фото, как у веба (`.pt-place-media:not(:has(img)) .pt-photo-rights`).
+ * грузится и не занимает память; раскладка от этого не меняется. Подписи автора и лицензии на фото нет (решение владельца
+ * 07.12.2026): они в модели (`photos.ts`), на экране не рисуются.
  */
 export function RemotePhoto({
   urls,
@@ -55,7 +50,6 @@ export function RemotePhoto({
   decorative = false,
   active = true,
   priority,
-  onDisplay,
   testID,
 }: {
   urls: PhotoUrls | null;
@@ -74,17 +68,12 @@ export function RemotePhoto({
   decorative?: boolean;
   active?: boolean;
   priority?: "low" | "normal" | "high";
-  onDisplay?: (shown: boolean) => void;
   testID?: string;
 }) {
   const { tokens } = useTheme();
   const [stage, setStage] = useState<"sized" | "original" | "failed">("sized");
   const uri = urls === null ? null : stage === "sized" ? (urls.sized ?? urls.original) : stage === "original" ? urls.original : null;
   const radius = corner ?? (rounded ? tokens.radiusItem : 0);
-  const shown = uri !== null;
-  useEffect(() => {
-    onDisplay?.(shown);
-  }, [onDisplay, shown]);
   if (uri !== null && !active) {
     // Далеко от экрана: ровная подложка без значка и надписи, чтобы не мигать подписью «нет фото» (фото есть, оно только не загружено).
     return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={testID ? `${testID}-idle` : undefined} style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton }} />;
@@ -127,41 +116,6 @@ export function RemotePhoto({
       onError={() => setStage((s) => (s === "sized" && urls?.sized ? "original" : "failed"))}
       style={{ height, borderRadius: radius, backgroundColor: tokens.skeleton }}
     />
-  );
-}
-
-/**
- * Фото-шапка с «©» в углу (страна, город, вуз): фото и кнопка одним блоком, кнопка прячется, если фото не показано.
- * `credit` без фото (нет адреса) ничего не рисует, кроме заглушки фото. Скругление - как у карточек нового вида (20): контейнер
- * фото не обрезает, иначе панель подписи на низкой шапке (110 у «Списком» и «Карты») срезалась бы.
- */
-export function CreditedPhoto({
-  urls,
-  height,
-  label,
-  strings,
-  credit,
-  universityName,
-  placement,
-  decorative = false,
-  testID,
-}: {
-  urls: PhotoUrls | null;
-  height: number;
-  label: string;
-  strings: UniversityStrings;
-  credit: PhotoCreditView | null;
-  universityName?: string;
-  placement: CreditPlacement;
-  decorative?: boolean;
-  testID?: string;
-}) {
-  const [shown, setShown] = useState(urls !== null);
-  return (
-    <View>
-      <RemotePhoto urls={urls} height={height} label={label} strings={strings} radius={CARD_RADIUS} decorative={decorative} onDisplay={setShown} testID={testID} />
-      {shown ? <PhotoCredit credit={credit} universityName={universityName} strings={strings} placement={placement} /> : null}
-    </View>
   );
 }
 

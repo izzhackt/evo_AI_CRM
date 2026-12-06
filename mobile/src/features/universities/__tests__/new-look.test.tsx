@@ -224,7 +224,6 @@ describe("карточка вуза без фото (P3-3, дизайн-пров
     expect(photoBlocks()).toHaveLength(0);
     expect(screen.getByTestId("tile-u1")).toHaveAccessibleName(/^Университет Зета\. Куала-Лумпур\. .*Бакалавриат/);
     expect(screen.getByText("Университет Зета")).toBeTruthy();
-    expect(screen.queryByTestId("credit-u1")).toBeNull(); // «©» нет без фото
   });
 
   it("фото есть в библиотеке, но не перенесено в бакет (в приложении его не показывают): то же, что без ключа", async () => {
@@ -254,6 +253,9 @@ describe("карточка вуза без фото (P3-3, дизайн-пров
     const heart = screen.getByTestId("heart-Университет Зета");
     expect(flat(heart.props.style)?.backgroundColor).toBe(lightTokens.surface);
     expect(flat(screen.getByText("Университет Зета").parent!.props.style)?.paddingRight).toBe(0);
+    // у фото `sunway` в библиотеке есть автор и лицензия (CC BY-SA), на карточке их и кнопки «©» нет
+    expect(screen.queryByText("©", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("credit-u1")).toBeNull();
   });
 
   it("«Списком»: карточки без фото стоят в списке на своих местах и без плашек, карточки с фото - со снимком", async () => {

@@ -19,7 +19,7 @@ beforeEach(async () => {
 
 const view = (country: string, locale: "ru" | "ky" = "ru") => selectCountryTimeline(country, { locale, today: "2026-11-25" })!;
 const api = () => testApi(fakeTransport({}).transport);
-const plain = { urls: { sized: "https://example.test/sized.jpg", original: "https://example.test/original.jpg" }, credit: { kind: "official" as const, sourceUrl: "https://example.test/source" } };
+const plain = { urls: { sized: "https://example.test/sized.jpg", original: "https://example.test/original.jpg" } };
 
 describe("строка под шапкой", () => {
   it("все шаги пройдены: «Поступление завершено» и вся полоса зелёная", async () => {
@@ -60,19 +60,18 @@ describe("строка под шапкой", () => {
 });
 
 describe("шапка с фото и без", () => {
-  it("с фото шапка получает onPhoto=true и «©»; не загрузилось - onPhoto=false и плашка", async () => {
+  it("с фото шапка получает onPhoto=true, без подписи «©»; не загрузилось - onPhoto=false и плашка", async () => {
     const seen: boolean[] = [];
     await renderPortal(
       <JourneySection view={view("MY")} progress={null} source="saved" readFailed={false} assisted={false} photo={plain} hero={(onPhoto) => { seen.push(onPhoto); return null; }} />,
       api(),
     );
     const photo = screen.getByTestId("hero-photo", { includeHiddenElements: true });
-    expect(screen.getByTestId("hero-credit")).toBeTruthy();
+    expect(screen.queryByTestId("hero-credit")).toBeNull();
     expect(seen.at(-1)).toBe(true);
     await fireEvent(photo, "error", { nativeEvent: { error: "x" } }); // копия -> оригинал
     await fireEvent(screen.getByTestId("hero-photo", { includeHiddenElements: true }), "error", { nativeEvent: { error: "x" } }); // оригинал -> плашка
     expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
-    expect(screen.queryByTestId("hero-credit")).toBeNull();
     expect(seen.at(-1)).toBe(false);
   });
 

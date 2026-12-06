@@ -1,6 +1,7 @@
-// Карточки каталога: страна, город, вуз. Вся карточка - одна кнопка (веб: ссылка названия растянута на карточку), а «©» и
-// сердечко лежат над ней отдельными элементами на углах фото и нажимаются сами по себе: так их слышит читалка
-// (вложенная кнопка скрывается вместе с содержимым карточки, G44) и так же устроен веб (UniversityTile.tsx, Places.tsx).
+// Карточки каталога: страна, город, вуз. Вся карточка - одна кнопка (веб: ссылка названия растянута на карточку), а сердечко
+// лежит над ней отдельным элементом на углу фото и нажимается само по себе: так его слышит читалка (вложенная кнопка
+// скрывается вместе с содержимым карточки, G44) и так же устроен веб (UniversityTile.tsx). Подписи автора и лицензии у фото нет
+// (решение владельца 07.12.2026): они в модели (`photos.ts`), на экране не рисуются.
 // Новый вид (30.11.2026): белая карточка `HubCard` (радиус 20, мягкая тень только в светлой теме, без рамки), название 19 жирным,
 // подпись серым. У карточки города нет энциклопедического абзаца (замечание владельца 01.12.2026, как на странице города): название,
 // число вузов и «Интересный факт» серым блоком; описание `summary` в модели остаётся.
@@ -13,9 +14,7 @@ import { Text } from "@/ui/Text";
 
 import { INSET_RADIUS } from "./look";
 import type { CityCard, CountryCard, TileModel, UniversityStrings } from "./model";
-import { PhotoCredit } from "./PhotoCredit";
 import { cityRoute, countryRoute, FavoriteHeart, geographyUrls, open, RemotePhoto, universityRoute, universityUrls, usePhotoPixels } from "./parts";
-import { geographyPhotoCredit, universityPhotoCredit } from "./photos";
 
 /** Высоты фото карточек (px). */
 export const COUNTRY_PHOTO = 140;
@@ -34,8 +33,8 @@ export const TILE_PHOTO_PIXELS = 640;
 export const PLACE_PHOTO_PIXELS = 1200;
 
 /**
- * Каркас карточки: одна кнопка с подписью читалки и слой над фото для «©» и сердечка. Нажатие сжимает всю карточку, как
- * прежде (слой лежит вне кнопки, поэтому состояние нажатия хранит каркас).
+ * Каркас карточки: одна кнопка с подписью читалки и слой над фото для сердечка. Нажатие сжимает всю карточку, как
+ * прежде (слой лежит вне кнопки, поэтому состояние нажатия хранит каркас). `photoHeight` нужен только слою над фото.
  */
 function CardShell({
   onPress,
@@ -50,7 +49,7 @@ function CardShell({
   label: string;
   hint?: string;
   testID?: string;
-  photoHeight: number;
+  photoHeight?: number;
   overlay?: ReactNode;
   children: ReactNode;
 }) {
@@ -105,16 +104,9 @@ function FactInset({ label, fact }: { label: string; fact: string }) {
 export function CountryCardView({ card, strings, photoActive = true }: { card: CountryCard; strings: UniversityStrings; photoActive?: boolean }) {
   const pixels = usePhotoPixels(PLACE_PHOTO_PIXELS);
   const urls = geographyUrls(card.photo, pixels);
-  const [shown, setShown] = useState(urls !== null);
   return (
-    <CardShell
-      onPress={() => open(countryRoute(card.code))}
-      label={`${card.name}. ${card.counts}`}
-      testID={`country-${card.code}`}
-      photoHeight={COUNTRY_PHOTO}
-      overlay={card.photo !== null && shown ? <PhotoCredit credit={geographyPhotoCredit(card.photo)} strings={strings} placement="top" testID={`credit-${card.code}`} /> : null}
-    >
-      <RemotePhoto urls={urls} height={COUNTRY_PHOTO} label={card.name} strings={strings} rounded={false} decorative active={photoActive} onDisplay={setShown} testID={`photo-${card.code}`} />
+    <CardShell onPress={() => open(countryRoute(card.code))} label={`${card.name}. ${card.counts}`} testID={`country-${card.code}`}>
+      <RemotePhoto urls={urls} height={COUNTRY_PHOTO} label={card.name} strings={strings} rounded={false} decorative active={photoActive} testID={`photo-${card.code}`} />
       <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
         <CardTitle title={card.name} sub={card.counts} />
       </View>
@@ -125,16 +117,13 @@ export function CountryCardView({ card, strings, photoActive = true }: { card: C
 export function CityCardView({ card, code, strings, photoActive = true }: { card: CityCard; code: string; strings: UniversityStrings; photoActive?: boolean }) {
   const pixels = usePhotoPixels(PLACE_PHOTO_PIXELS);
   const urls = geographyUrls(card.photo, pixels);
-  const [shown, setShown] = useState(urls !== null);
   return (
     <CardShell
       onPress={() => open(cityRoute(code, card.key))}
       label={[card.name, card.count, `${strings.cityFactLabel}: ${card.fact}`].join(". ")}
       testID={`city-${card.key}`}
-      photoHeight={CITY_PHOTO}
-      overlay={shown ? <PhotoCredit credit={geographyPhotoCredit(card.photo)} strings={strings} placement="top" testID={`credit-${card.key}`} /> : null}
     >
-      <RemotePhoto urls={urls} height={CITY_PHOTO} label={card.name} strings={strings} rounded={false} decorative active={photoActive} onDisplay={setShown} testID={`photo-${card.key}`} />
+      <RemotePhoto urls={urls} height={CITY_PHOTO} label={card.name} strings={strings} rounded={false} decorative active={photoActive} testID={`photo-${card.key}`} />
       <View style={{ padding: 16, gap: 12 }}>
         <CardTitle title={card.name} sub={card.count} />
         {/* «Интересный факт», как у веба (Places.tsx, CityCards). Абзаца-описания нет (01.12.2026), `card.summary` в модели остаётся. */}
@@ -184,7 +173,7 @@ function sameTileProps(a: TileViewProps, b: TileViewProps): boolean {
 }
 
 /**
- * Карточка вуза: фото, место, название, уровни, ближайший набор. Сердечко (если избранное известно) в углу фото, «©» в другом.
+ * Карточка вуза: фото, место, название, уровни, ближайший набор. Сердечко (если избранное известно) в углу фото.
  * Файла фото нет (нет ключа или копии в бакете: в боевом каталоге таких десятки) - блока фото нет вовсе, карточка начинается с названия,
  * а сердечко стоит у его края без белого круга (как на странице вуза, где без фото нет и шапки; P3-3 дизайн-проверки #1634).
  * `photoActive` - окно прокрутки (NearList): вдали от экрана фото не грузится. Подпись читалки собрана из всего, что видит глаз:
@@ -201,9 +190,7 @@ export const UniversityTileView = memo(function UniversityTileView({
 }: TileViewProps) {
   const pixels = usePhotoPixels(TILE_PHOTO_PIXELS);
   const urls = universityUrls(tile.photoKey, pixels);
-  const credit = universityPhotoCredit(tile.photoKey);
   const hasPhoto = urls !== null;
-  const [shown, setShown] = useState(hasPhoto);
   const label = [tile.name, tile.place, tile.levels.length > 0 ? `${strings.levelLabel}: ${tile.levels.join(", ")}` : null].filter((part): part is string => part !== null && part !== "").join(". ");
   return (
     <CardShell
@@ -213,17 +200,14 @@ export const UniversityTileView = memo(function UniversityTileView({
       testID={`tile-${tile.id}`}
       photoHeight={hasPhoto ? TILE_PHOTO : NO_PHOTO_OVERLAY}
       overlay={
-        <>
-          {favored !== null ? (
-            <View style={{ position: "absolute", top: hasPhoto ? 10 : 6, right: hasPhoto ? 10 : 6 }}>
-              <FavoriteHeart favored={favored} name={tile.name} onToggle={() => onToggle(tile.id, !favored)} strings={strings} onPhoto={hasPhoto} />
-            </View>
-          ) : null}
-          {shown && credit !== null ? <PhotoCredit credit={credit} universityName={tile.name} strings={strings} placement="bottom" testID={`credit-${tile.id}`} /> : null}
-        </>
+        favored !== null ? (
+          <View style={{ position: "absolute", top: hasPhoto ? 10 : 6, right: hasPhoto ? 10 : 6 }}>
+            <FavoriteHeart favored={favored} name={tile.name} onToggle={() => onToggle(tile.id, !favored)} strings={strings} onPhoto={hasPhoto} />
+          </View>
+        ) : null
       }
     >
-      {hasPhoto ? <RemotePhoto urls={urls} height={TILE_PHOTO} label={tile.name} strings={strings} rounded={false} active={photoActive} priority={priority} onDisplay={setShown} testID={`uni-photo-${tile.id}`} /> : null}
+      {hasPhoto ? <RemotePhoto urls={urls} height={TILE_PHOTO} label={tile.name} strings={strings} rounded={false} active={photoActive} priority={priority} testID={`uni-photo-${tile.id}`} /> : null}
       <View style={{ padding: 16, gap: 10 }}>
         {/* Без фото сердечку нужно место справа от названия, у карточки с фото оно лежит на снимке. Место держится и пока избранное
             не прочиталось, чтобы название не переносилось заново, когда сердечко появится. */}

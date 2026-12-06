@@ -113,7 +113,7 @@ describe("«Всё избранное»: ссылка и полный списо
   });
 });
 
-describe("запись избранного на карточке каталога (#1558): флажок, сердечко и «©»", () => {
+describe("запись избранного на карточке каталога (#1558): флажок и сердечко", () => {
   const withPhoto = (args?: Record<string, unknown>) => ({
     items: ((args?.p_institution_ids as string[]) ?? []).map((id) => {
       const n = Number(id.slice(-12));
@@ -123,7 +123,7 @@ describe("запись избранного на карточке каталог
     nextOffset: null,
   });
 
-  it("флажок «Сравнивать» стоит над карточкой, в потоке; сердечко и «©» лежат на фото карточки в разных углах и не пересекаются", async () => {
+  it("флажок «Сравнивать» стоит над карточкой, в потоке; сердечко лежит на фото карточки у верхнего края; подписи «©» у фото нет", async () => {
     await openAll(2, { student_university_catalog_by_ids_v1: withPhoto });
     const id = uuidN(1);
     const heartId = "heart-Университет 1";
@@ -133,28 +133,25 @@ describe("запись избранного на карточке каталог
     // строка флажка и карточка - соседи записи: флажок не лежит на фото и ничего не закрывает
     expect(chainTo(pick, `compare-pick-${id}`)).not.toBeNull();
     expect(styleOf(pick).position).toBeUndefined();
-    for (const testID of [`tile-${id}`, heartId, `credit-${id}`]) {
-      expect(chainTo(pick, testID)).toBeNull(); // ни карточки, ни сердечка, ни «©» в строке флажка
-      expect(chainTo(card, testID)).not.toBeNull(); // они все - в карточке
+    for (const testID of [`tile-${id}`, heartId]) {
+      expect(chainTo(pick, testID)).toBeNull(); // ни карточки, ни сердечка в строке флажка
+      expect(chainTo(card, testID)).not.toBeNull(); // они оба - в карточке
     }
-    // сердечко (над фото сверху справа) и «©» (над фото снизу справа) считаем по настоящим стилям карточки каталога
+    // у вуза с фото в данных есть автор и лицензия (`sunway`: CC BY-SA), на карточке фото есть, а подписи и кнопки «©» нет
+    expect(chainTo(card, `uni-photo-${id}`)).not.toBeNull();
+    expect(chainTo(card, `credit-${id}`)).toBeNull();
+    expect(within(screen.getByTestId(`favorite-entry-${id}`)).queryByText("©", { includeHiddenElements: true })).toBeNull();
+    // сердечко лежит над фото сверху справа, цель нажатия не меньше 44 и целиком на фото (слой над фото задаёт карточка каталога)
     const heart = chainTo(card, heartId)!;
-    const credit = chainTo(card, `credit-${id}`)!;
     const absolute = (chain: Json[]) => chain.map(styleOf).filter((style) => style.position === "absolute");
-    // слой над фото растянут на всю ширину (`left` и `right`), у угла прижат один край (`right`) и верх или низ
+    // слой над фото растянут на всю ширину (`left` и `right`), у угла прижат один край (`right`) и верх
     const layer = absolute(heart).find((style) => typeof style.height === "number" && style.left !== undefined);
     const heartCorner = absolute(heart).filter((style) => style.top !== undefined && style.right !== undefined && style.left === undefined).at(-1);
-    const creditCorner = absolute(credit).filter((style) => style.bottom !== undefined && style.right !== undefined && style.left === undefined).at(-1);
     expect(layer).toBeDefined();
     expect(heartCorner).toBeDefined();
-    expect(creditCorner).toBeDefined();
-    const target = (chain: Json[]) => styleOf(chain.at(-1)!).height as number; // цель нажатия кнопки
-    const heartBottom = (heartCorner!.top as number) + target(heart);
-    const creditTop = (layer!.height as number) - (creditCorner!.bottom as number) - target(credit);
-    expect(target(heart)).toBeGreaterThanOrEqual(44);
-    expect(target(credit)).toBeGreaterThanOrEqual(44);
-    expect(heartBottom).toBeLessThanOrEqual(creditTop); // сердечко кончается выше, чем начинается «©»
-    expect(creditTop + target(credit)).toBeLessThanOrEqual(layer!.height as number); // и обе кнопки целиком на фото
+    const target = styleOf(heart.at(-1)!).height as number;
+    expect(target).toBeGreaterThanOrEqual(44);
+    expect((heartCorner!.top as number) + target).toBeLessThanOrEqual(layer!.height as number);
   });
 
   it("строка флажка «Сравнивать» - цель нажатия не меньше 44 pt, как у остальных кнопок (кружок флажка внутри 24)", async () => {
@@ -165,11 +162,10 @@ describe("запись избранного на карточке каталог
     expect(pick.props.accessibilityState).toMatchObject({ checked: false });
   });
 
-  it("вуз без фото: сердечко на месте, «©» нет; флажок над карточкой, как у вуза с фото", async () => {
+  it("вуз без фото: сердечко на месте; флажок над карточкой, как у вуза с фото", async () => {
     await openAll(2, { student_university_catalog_by_ids_v1: withPhoto });
     const second = within(screen.getByTestId(`favorite-entry-${uuidN(2)}`));
     expect(second.getByTestId("heart-Университет 2")).toBeTruthy();
-    expect(second.queryByTestId(`credit-${uuidN(2)}`)).toBeNull();
     expect(second.getByTestId(`compare-pick-${uuidN(2)}`)).toBeTruthy();
   });
 

@@ -9,7 +9,7 @@ import { Pressable, View } from "react-native";
 import { countryCodeFromSlug } from "@web/lib/portal/university-index";
 import { formatPortalString } from "@web/lib/portal/i18n";
 
-import { Chevron, HubCard, SectionHeading, font } from "@/features/hub/parts";
+import { CARD_RADIUS, Chevron, HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import type { Lang } from "@/i18n";
 import { Button } from "@/ui/Button";
@@ -27,9 +27,8 @@ import { ACTION_BUTTON, AFTER_GROUP_HEADING, AFTER_HEADING, CARD_GAP, CountBadge
 import { countryPageModel, placeCounts, searchCountry, tileModel, type UniversityStrings } from "./model";
 import { NearList, type NearItem } from "./NearList";
 import { NotFoundBlock } from "./NotFoundBlock";
-import { ALL_COUNTRIES_ROUTE, cityRoute, CreditedPhoto, geographyUrls, open, PathRow, universityRoute, usePhotoPixels } from "./parts";
+import { ALL_COUNTRIES_ROUTE, cityRoute, geographyUrls, open, PathRow, RemotePhoto, universityRoute, usePhotoPixels } from "./parts";
 import { PlaceHeader } from "./PlaceHeader";
-import { geographyPhotoCredit } from "./photos";
 
 type View_ = "cities" | "list" | "map";
 
@@ -77,13 +76,12 @@ function CountryBody({ code, view }: { code: string; view: View_ }) {
             <PathRow crumbs={[{ label: page.name, href: null }]} strings={strings} />
             <PlaceHeader
               photo={
-                <CreditedPhoto
+                <RemotePhoto
                   urls={geographyUrls(page.country.photo, pixels)}
                   height={view === "cities" ? 180 : 110}
                   label={page.name}
                   strings={strings}
-                  credit={page.country.photo ? geographyPhotoCredit(page.country.photo) : null}
-                  placement="top"
+                  radius={CARD_RADIUS}
                   decorative
                   testID="country-photo"
                 />

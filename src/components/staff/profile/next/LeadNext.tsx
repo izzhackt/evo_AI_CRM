@@ -4,7 +4,6 @@ import { HelpTip } from "@/components/kit/HelpTip";
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import { leadTestWords } from "@/lib/v3/wording";
 
-import { Initials } from "../../blocks/Initials";
 import type { LeadNextSource } from "../LeadWorkParts";
 import { LeadNextOverview } from "./LeadNextOverview";
 import { PhoneValue } from "./LeadSideFacts";
@@ -31,7 +30,7 @@ export function leadNextParts(source: LeadNextSource): Readonly<{ header: ReactN
         {
           label: "Ответственный",
           value: facts.owner
-            ? <span className="inline-flex items-center gap-2"><Initials name={facts.owner} decorative />{facts.owner}</span>
+            ? <span>{facts.owner}</span>
             : <span className="text-fg-2">не назначен</span>,
         },
         { label: "Телефон", value: facts.phone ? <PhoneValue phone={facts.phone} /> : null },

@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Синтетические данные «Нового вида» потока «tools» (Календарь, Документы, Шаблоны ответов, База знаний, Командный чат):
+ * Синтетические данные «Нового вида» потока «tools» (Календарь, Документы, Шаблоны ответов, База знаний с «Фактами», Командный чат):
  * люди, задачи, файлы, материалы и сообщения ВЫДУМАНЫ для проверки вёрстки и не являются записями EVO. Файл читают
  * `tools-next-static-render.cjs` (Chromium) и `tools-next-pages.cjs` (настоящие страницы на Node).
  */
@@ -213,7 +213,26 @@ function knowledgeFixture() {
   return { folders, items, aliases: Object.fromEntries(Object.entries(F).map(([key, value]) => [key, value.id])), editor: editor.id };
 }
 
+// «Факты» («База знаний», миграции 381 и 396, без срока): темы разной длины, в том числе самая длинная тема посева и длинный источник — проверка ширины колонок.
+const fact = (n, fields) => ({
+  id: id("38000000", n), topic: "course.sat.group", statementRu: "Групповой курс SAT: 10 недель, 299 долларов США.", statementKy: null, statementEn: null,
+  audience: "client", source: "agent_instruction", sourceRef: "src/content/ai-agents/sales.md#Курсы", verifiedAt: "2026-10-23",
+  supersedesId: null, verifiedByMembershipId: null, verifiedByName: null, status: "active", updatedAt: "2026-11-28T09:00:00Z", ...fields,
+});
+const COMPANY_FACTS = {
+  today: "2026-11-28", truncated: false, canManage: true, counts: { active: 4 },
+  facts: [
+    fact(1, { topic: "calendar.cn.intake_2027.exam_registration_risk", audience: "internal", source: "timeline", sourceRef: "docs/knowledge/countries/china/intake-2027-calendar.md#Регистрация-на-экзамены",
+      statementRu: "Если студент не зарегистрировался на CSCA до конца декабря, подача в вузы первой волны набора 2027 сдвигается на весну, и часть программ уже будет закрыта. Куратор напоминает о регистрации на первой встрече." }),
+    fact(2, { topic: "promise.discount_not_scholarship", source: "owner", sourceRef: null, verifiedByName: "Синтетический Админ",
+      statementRu: "Скидка агента — это скидка EVO на услуги, а не стипендия университета. Не называть её стипендией в разговоре с клиентом." , statementEn: "An agent discount is an EVO service discount, not a university scholarship." }),
+    fact(3, { topic: "course.sat.group" }),
+    fact(4, { topic: "docs.cn.bank_statement", source: "kb_node", sourceRef: "Китай / Документы / Банковская справка",
+      statementRu: "Банковская справка: остаток не меньше 5 000 долларов США на имя родителя, выдана не раньше чем за месяц до подачи." }),
+  ],
+};
+
 module.exports = {
   id, uuid, ORG, ME, B, C, NAMES, NOW, TODAY, ADMIN, STAFF, PREVIEW, PARTICIPANTS,
-  WEEK, MONTH_EXTRA, CASE_OPTIONS, SNIPPETS, SNIPPETS_MANY, FOLDERS, FILES, CHAT, messageId, knowledgeFixture,
+  WEEK, MONTH_EXTRA, CASE_OPTIONS, SNIPPETS, SNIPPETS_MANY, FOLDERS, FILES, CHAT, messageId, knowledgeFixture, COMPANY_FACTS,
 };

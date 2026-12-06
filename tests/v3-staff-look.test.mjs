@@ -119,7 +119,7 @@ test("the student portal keeps its look: it renders in .v3-world without the sta
   );
   assert.doesNotMatch(block(".v3-world"), /--shadow-raised|--phase-|--shell-/u, "staff-only tokens are not on the shared base");
   // Всё, что меняет вид, — только под корнем staff CRM: общие блоки, тень, подчёркивание, оболочка.
-  for (const marker of [".v3-chip", ".v3-stage", ".v3-due", ".v3-initials", ".v3-progress", ".v3-track", ".v3-toast", ".v3-card-meta", ".v3-raised", "[data-shell-menu]", "[data-shell-content]"]) {
+  for (const marker of [".v3-chip", ".v3-stage", ".v3-due", ".v3-progress", ".v3-track", ".v3-toast", ".v3-card-meta", ".v3-raised", "[data-shell-menu]", "[data-shell-content]"]) {
     const rules = [...css.matchAll(/^([^\n{}]*)\{$/gmu)].map((match) => match[1]).filter((selector) => selector.includes(marker));
     assert.ok(rules.length > 0, marker);
     for (const selector of rules) assert.ok(selector.trim().startsWith(STAFF), `${selector.trim()} is staff-only`);

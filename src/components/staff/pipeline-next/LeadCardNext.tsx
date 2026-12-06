@@ -2,17 +2,17 @@ import Link from "next/link";
 import type { MouseEvent } from "react";
 
 import { DueWord } from "@/components/staff/blocks/DueWord";
-import { Initials } from "@/components/staff/blocks/Initials";
 import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { DueWordView } from "@/components/staff/queue/due-bucket";
+import { shortPersonName } from "@/components/staff/queue/person-name";
 import { leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
 
 /**
  * Карточка лида на доске нового вида. Четыре данных: имя, срок словом в правом верхнем углу, следующее действие и ответственный
- * (инициалы) в правом нижнем. 15.11.2026 (карточки были перегружены, списки колонок начинались на разной высоте;
- * срок — в правый верхний угол, инициалы — в правый нижний, и в узкой колонке тоже): имя — до двух строк, а не одна (в одну строку в узкой колонке резались
+ * (коротким именем «Имя Ф.», без круга с инициалами — решение владельца 07.12.2026) в правом нижнем. 15.11.2026 (карточки были перегружены, списки колонок начинались на разной высоте;
+ * срок — в правый верхний угол, ответственный — в правый нижний, и в узкой колонке тоже): имя — до двух строк, а не одна (в одну строку в узкой колонке резались
  * фамилии и последние цифры, по которым различаются лиды звонков — ревью 15.11), возраст этапа —
  * только в панели лида («На этапе»). Нажимается вся карточка: ссылка растянута на неё. Те же `data-testid` и `data-lead-*`, что у
  * прежней карточки: на них опираются возврат фокуса, переходы из «Сегодня» и стенды.
@@ -29,7 +29,9 @@ export function LeadCardNext({ lead, terminal, selected, showOwner, href, onOpen
   const owner = lead.workflow.currentOwnerDisplayName;
   const word = terminal ? null : dueWord;
   const showAction = !(terminal && !lead.nextAction);
-  const initials = showOwner && owner ? <Initials name={owner} size="sm" /> : null;
+  const ownerName = showOwner && owner
+    ? <span className="shrink-0 whitespace-nowrap t-meta text-fg-3" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span>
+    : null;
   return (
     <article
       data-testid="v3-pipeline-card"
@@ -57,14 +59,16 @@ export function LeadCardNext({ lead, terminal, selected, showOwner, href, onOpen
             <DueWord view={word} />
           </span>
         ) : null}
-        {showAction ? null : initials}
+        {showAction ? null : ownerName}
       </p>
+      {/* Имя ответственного шире круга, что был до 07.12.2026: в узкой карточке (шесть колонок на ноутбуке) оно уходит своей
+          строкой вправо, а не съедает действие до «Позво…»; в широкой — в одной строке с действием. */}
       {showAction ? (
-        <p className="t-meta flex min-w-0 items-baseline gap-2">
-          <span className={`min-w-0 flex-1 truncate ${lead.nextAction ? "text-fg-2" : "text-fg-3"}`} title={lead.nextAction ?? undefined}>
+        <p className="t-meta flex min-w-0 flex-wrap items-baseline justify-end gap-x-2">
+          <span className={`min-w-0 flex-[1_1_6rem] truncate ${lead.nextAction ? "text-fg-2" : "text-fg-3"}`} title={lead.nextAction ?? undefined}>
             {lead.nextAction ?? "Без действия"}
           </span>
-          {initials}
+          {ownerName}
         </p>
       ) : null}
     </article>

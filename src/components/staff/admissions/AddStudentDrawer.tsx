@@ -24,7 +24,7 @@ import {
 } from "@/lib/admissions-direct-student-contract";
 
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
-import { DetailsSection, DraftAvatar, sectionSummary, type AddStudentSection } from "./AddStudentDetails";
+import { DetailsSection, sectionSummary, type AddStudentSection } from "./AddStudentDetails";
 import {
   MainFields,
   NoteFields,
@@ -335,7 +335,6 @@ export function AddStudentDrawer({ curator }: Readonly<{ curator: AddStudentCura
     >
       <form ref={formRef} noValidate onSubmit={submit} aria-busy={pending} className="flex min-h-full flex-col">
         <div ref={headerRef} className="sticky top-0 z-10 flex min-h-16 items-center gap-3 border-b border-border bg-surface ps-4 pe-2">
-          <DraftAvatar firstName={draft.firstName} lastName={draft.lastName} />
           <h2 id={headingId} className="t-section min-w-0 flex-1 truncate text-fg">Новый студент</h2>
           <button type="button" onClick={close} aria-label="Закрыть"
             className="flex size-11 shrink-0 items-center justify-center rounded-nav text-fg-2 hover:bg-surface-2 hover:text-fg">

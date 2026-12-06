@@ -833,7 +833,7 @@
     padding: 12px 8px 16px;
   }
 
-  /* Свёрнутый низ — только кружок с инициалами; язык и тема — в развёрнутом. */
+  /* Свёрнутый низ — только значок «Профиля»; язык и тема — в развёрнутом. */
   [data-rail="collapsed"] .pt-rail-controls {
     display: none;
   }
@@ -949,18 +949,13 @@
   text-underline-offset: 3px;
 }
 
-.pt-nav-account-initials {
+/* Значок «Профиля», как у пункта меню: без инициалов (решение владельца 07.12.2026). В свёрнутом рейле он один на виду. */
+.pt-nav-account-icon {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--pt-radius-chip);
-  background: var(--pt-surface);
-  box-shadow: inset 0 0 0 1px var(--pt-line);
   color: var(--pt-text-2);
-  font-size: var(--pt-size-caption);
-  font-weight: 600;
-  letter-spacing: 0.02em;
 }
 
 .pt-nav-account-text {
@@ -1651,8 +1646,8 @@
 
 /*
  * Раскладка по образцу кабинета, присланного пользователем (akylman.org.kg):
- * одна колонка по центру шириной до 768 px; сверху карточка студента — место
- * под фото (пока инициалы, как у кнопки аккаунта), имя, почта, «Выйти»
+ * одна колонка по центру шириной до 768 px; сверху карточка студента — имя
+ * (без круга с инициалами), почта, «Выйти»
  * справа и строка-ссылка под чертой; у карточек ниже — заголовок с иконкой
  * над волосяной линией. Цвета — прежние токены кабинета, новых нет.
  *
@@ -1670,25 +1665,10 @@
 
 .pt-profile-hero-main {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 12px 16px;
   padding: 20px 24px;
-}
-
-/* Место под фото: пока инициалы в нейтральном круге. */
-.pt-profile-avatar {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: var(--pt-radius-chip);
-  background: var(--pt-bg);
-  box-shadow: inset 0 0 0 1px var(--pt-line);
-  color: var(--pt-text-2);
-  font-size: var(--pt-size-heading);
-  font-weight: 600;
-  letter-spacing: 0.02em;
 }
 
 .pt-profile-identity {
@@ -1781,7 +1761,7 @@
 
 @media (min-width: 640px) {
   .pt-profile-hero-main {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .pt-profile-hero-action {

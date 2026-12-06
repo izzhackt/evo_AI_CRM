@@ -17,7 +17,6 @@ import { leadTestWords, source as sourceWord, sourceUnderLabel } from "@/lib/v3/
 import type { SalesHandoffAcknowledgement } from "@/lib/platform-handoff-acknowledgement";
 
 import { DueWord } from "../blocks/DueWord";
-import { Initials } from "../blocks/Initials";
 import { StageTrack } from "../blocks/StageTrack";
 import { DialButton } from "../telephony/DialButton";
 import { dueWordOf } from "../queue/due-bucket";
@@ -419,7 +418,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
       <h2 id="lead-facts-title" className="t-section text-fg">Сведения</h2>
       <dl className="mt-1">
         <Fact term="Ответственный">
-          {owner ? <span className="inline-flex items-center gap-2"><Initials name={owner} decorative />{owner}</span>
+          {owner ? <span>{owner}</span>
             : <span className="text-fg-2">не назначен</span>}
         </Fact>
         <Fact term="Источник">

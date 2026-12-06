@@ -1,7 +1,6 @@
 import "../ai-agents.css";
 
 import { NextAgentsViewLazy } from "@/components/staff/ai-agents-next/NextAgentsLazy";
-import { personInitials } from "@/components/staff/queue/person-name";
 import { isStaffPreview } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { aiAgentKeysFor } from "@/lib/server/ai-agents/agent-access";
@@ -25,7 +24,7 @@ type Query = Record<string, string | string[] | undefined>;
  * роли: список фильтрует `readAiAgents` (правило владельца 27.11.2026). Чтения — RPC сотрудника, сверка запусков — через
  * рантайм (не бросает). Просмотр роли видит то же, что роль, и ничего не меняет. Каталог текстов агентов остаётся на сервере:
  * новому виду уходит только «есть ли инструкция» — и только про агентов роли (`nextAgentsHasDefault`). Адресаты ждущих
- * черновиков (инициалы) читаются и уходят в браузер только для «Всех агентов»: старту и «Работе за 7 дней» они не нужны.
+ * черновиков не читаются и в браузер не уходят: «N ждут решения» — только число (без инициалов, решение владельца 07.12.2026).
  */
 export default async function AiAgentsPage({ searchParams }: Readonly<{ searchParams: Promise<Query> }>) {
   const { view } = await searchParams;
@@ -38,23 +37,19 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
     try { await reconcileAiAgentRuns({ staffClient: await createSupabaseServerClient(), actor }, {}); } catch { /* сверка ленивая */ }
   }
   const list = await readAiAgents(actor);
-  // «Работе за 7 дней» хватает чисел списка: чем занят агент и кому черновики, она не дочитывает. Кому черновики (инициалы) —
-  // только «Всем агентам»: старт их не рисует, и семь лишних чтений ему ни к чему.
+  // «Работе за 7 дней» хватает чисел списка: чем занят агент, она не дочитывает. Кому черновики, хаб не читает нигде.
   // «Не синхронизирован» (03.12.2026): только агенты роли, наружу — ключ и причина словами; сбой чтения — значков нет.
   const [now, unsynced] = list.status === "available" && hubView !== "week"
     ? await Promise.all([
-      readAiAgentsHubNow(actor, list.data, { faces: hubView === "all" }),
+      readAiAgentsHubNow(actor, list.data),
       readAiAgentSyncBadges(actor.organizationId, list.data.agents.map((agent) => agent.key)),
     ])
     : [null, {}];
-  // «N ждут решения» называет людей только инициалами: имена клиентов в браузер не уходят.
-  const faces = hubView === "all" ? (now?.waitingTargets ?? []).map(personInitials).filter(Boolean) : [];
   return (
     <NextAgentsViewLazy
       read={list}
       view={hubView}
       running={now?.running ?? {}}
-      faces={faces}
       runtimeConfigured={runtime.configured}
       preview={preview}
       previewRole={preview ? roleTitle(actor.presentationRole) : null}

@@ -337,11 +337,12 @@ test("rendered Lead 360: name as h1, stage and «Что дальше» in the he
   assert.doesNotMatch(actions, />Создать задачу</u);
   // Итог сохранения шага — в строке состояния шапки, а не внутри закрытой панели.
   assert.match(potential, /<p role="status" aria-live="polite" class="sr-only" data-testid="v3-lead-step-status"><\/p><div id="lead-next-step" popover="auto"/u);
-  // Блоки Э1.3: дорожка этапа, срок словом, инициалы.
+  // Блоки Э1.3: дорожка этапа, срок словом; ответственный — именем, без круга с инициалами (решение владельца 07.12.2026).
   assert.match(pages.get("lead-early"), /data-track="sales"/u);
   assert.match(pages.get("lead-early"), /<span class="sr-only">Связались, текущий этап, Продажи<\/span>/u);
   assert.match(pages.get("lead-early"), /class="v3-due t-caption" data-due="upcoming">через 2 дн</u);
-  assert.match(pages.get("lead-early"), /v3-initials/u);
+  assert.match(text(pages.get("lead-early")), /Ответственный Санжар Эскизов/u);
+  assert.doesNotMatch(pages.get("lead-early"), /v3-initials|>СЭ</u);
   assert.match(text(pages.get("lead-potential")), /Подписать договор 26\.09 прошёл 1 дн Изменить/u);
 });
 
@@ -354,7 +355,7 @@ test("rendered Lead 360 (Э8.4): feed and groups in the work column, only facts 
   assert.match(text(page), /Лента Новая заметка Добавить заметку Встреча прошла.*? Санжар Эскизов · 23\.09 16:15 Назначили встречу.*? Квалифицирован:.*? Лид создан · сайт 05\.09 11:00/u);
   // Порядок чтения (и телефона), как у дела: «Сведения», «Передача», лента, группы правки.
   // Дата появления — «05.09» (этот год), без «.2026».
-  assert.match(text(page), /Сведения Ответственный СЭ Санжар Эскизов Источник сайт · 05\.09 Контакты \+996 000 000 002 lead@example\.invalid Последний контакт 23\.09 16:15 · заметка Передача договор и первый платёж не подтверждены Подтвердить договор и оплату Лента .*? Лид создан · сайт 05\.09 11:00 Данные лида/u);
+  assert.match(text(page), /Сведения Ответственный Санжар Эскизов Источник сайт · 05\.09 Контакты \+996 000 000 002 lead@example\.invalid Последний контакт 23\.09 16:15 · заметка Передача договор и первый платёж не подтверждены Подтвердить договор и оплату Лента .*? Лид создан · сайт 05\.09 11:00 Данные лида/u);
   assert.doesNotMatch(page, /05\.09\.2026/u);
   assert.match(page, /<a href="tel:\+996000000002" class="flex min-h-11/u);
   // До первого доказательства «Передача» — одна строка, не пять прочерков; первый факт — полоса.

@@ -78,6 +78,9 @@ test("«Настройки»: те же десять разделов с тем�
   assert.match(next, /aria-label="Разделы настроек"/u, "ряд разделов — ссылки");
   assert.match(next, /aria-current="page"[^>]*>(?:<span[^>]*>)?Сотрудники</u, "текущий раздел назван");
   assert.match(text(next), /Запросы на удаление 2/u, "число открытых запросов");
+  // «Факты» переехали в «Базу знаний» (07.12.2026): пункта и ссылки на них в «Настройках» нет.
+  assert.ok(!hrefs(next).includes("/settings?section=facts"), "«Факты» больше не раздел настроек");
+  assert.doesNotMatch(next, />Факты</u, "пункта «Факты» в ряду разделов нет");
   // Сломанный настроенный сервис — одна строка над разделами, кроме самих «Интеграций»; текст тот же.
   const banner = (value) => text(value.slice(value.indexOf('data-testid="v3-settings-blocking"'), value.indexOf('data-testid="v3-settings-blocking"') + 900)).split("Открыть")[0];
   for (const name of ["settings-journal", "settings-reports"]) assert.doesNotMatch(html(`${name}:admin-cookie`), /v3-settings-blocking/u, `${name}: сервисы в порядке`);

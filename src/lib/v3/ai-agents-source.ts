@@ -104,49 +104,33 @@ export function readAiAgentDigests(
   }, parseAiAgentDigests);
 }
 
-/** Что хаб показывает сверх списка агентов: чем занят работающий агент и кому адресованы свежие черновики. */
+/** Что хаб показывает сверх списка агентов: чем занят работающий агент. */
 export type AiAgentsHubNow = Readonly<{
   /** Агент, чей последний запуск ещё идёт: повод этого запуска и когда он начат. */
   running: Readonly<Partial<Record<AiAgentKey, Readonly<{ triggerKind: AiAgentTriggerKind; startedAt: string }>>>>;
-  /** Адресаты самых свежих черновиков, ждущих решения у агентов роли (до трёх): только имена — для инициалов строки «Всех агентов». */
-  waitingTargets: readonly string[];
 }>;
 
-const HUB_FACES = 3;
-
 /**
- * Дочитывает хаб по списку агентов (`readAiAgents`): одно чтение последнего запуска у агента, который сейчас работает, и —
- * только когда нужны инициалы (`faces`, «Все агенты») — свежие ждущие черновики у агентов, где они есть. Старт и «Работа за 7
- * дней» инициалов не рисуют: черновики для них не читаются (до семи чтений на отрисовку и чужие инициалы в браузере зря).
+ * Дочитывает хаб по списку агентов (`readAiAgents`): одно чтение последнего запуска у агента, который сейчас работает.
+ * Черновики хаб не дочитывает: «N ждут решения» говорит число словами, без инициалов адресатов (решение владельца 07.12.2026).
  * Фильтр роли — свой, `aiAgentKeysFor(actor)`: читаются только агенты роли, как бы ни собран пришедший список. Сбой любого
- * чтения не роняет хаб: строка агента говорит то, что знает список, а строка «N ждут решения» остаётся без инициалов.
+ * чтения не роняет хаб: строка агента говорит то, что знает список.
  */
 export async function readAiAgentsHubNow(
   actor: ActivePlatformActor,
   list: AiAgentsListResult,
-  options: Readonly<{ faces?: boolean }> = {},
 ): Promise<AiAgentsHubNow> {
   const allowed = new Set<AiAgentKey>(aiAgentKeysFor(actor));
   const own = list.agents.filter((agent) => allowed.has(agent.key));
   const runningKeys = own
     .filter((agent) => agent.stats.runsRunning > 0 && agent.stats.lastRunStatus !== null && aiAgentRunIsActive(agent.stats.lastRunStatus))
     .map((agent) => agent.key);
-  const waitingKeys = options.faces ? own.filter((agent) => agent.stats.draftsPending > 0).map((agent) => agent.key) : [];
-  const [runs, drafts] = await Promise.all([
-    Promise.all(runningKeys.map((key) => readAiAgentRuns(actor, key, { limit: 1 }))),
-    Promise.all(waitingKeys.map((key) => readAiAgentDrafts(actor, { key, status: "pending", limit: HUB_FACES }))),
-  ]);
+  const runs = await Promise.all(runningKeys.map((key) => readAiAgentRuns(actor, key, { limit: 1 })));
   const running: Partial<Record<AiAgentKey, Readonly<{ triggerKind: AiAgentTriggerKind; startedAt: string }>>> = {};
   runningKeys.forEach((key, index) => {
     const answer = runs[index];
     const run = answer.status === "available" ? answer.data.runs[0] : undefined;
     if (run && run.agentKey === key && aiAgentRunIsActive(run.status)) running[key] = { triggerKind: run.triggerKind, startedAt: run.startedAt };
   });
-  const waitingTargets = drafts
-    .flatMap((answer) => (answer.status === "available" ? answer.data.drafts : []))
-    .filter((draft) => draft.status === "pending" && waitingKeys.includes(draft.agentKey) && draft.targetLabel?.trim())
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-    .slice(0, HUB_FACES)
-    .map((draft) => (draft.targetLabel ?? "").trim());
-  return { running, waitingTargets };
+  return { running };
 }

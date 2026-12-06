@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 import { ActionMessage } from "@/components/staff/ai-agents/Notices";
 import { useAgentsAction } from "@/components/staff/ai-agents/useAgentsAction";
 import { useDirtyGuard } from "@/components/staff/ai-agents/useDirtyGuard";
-import { personInitials } from "@/components/staff/queue/person-name";
 import { AI_AGENT_DRAFT_CHANNEL_LABELS, AI_AGENT_LIMITS, type AiAgentDraftRow } from "@/lib/ai-agents/contract";
 import { decideAiAgentDraftAction } from "@/lib/platform-ai-agents-actions";
 import { draftStatusWords, draftTargetHref, formatDateTimeRu, relativeTimeRu } from "@/lib/v3/ai-agents-view";
@@ -68,16 +67,13 @@ export function NextChatDraft({ draft, canDecide, now }: Readonly<{ draft: AiAge
   }
 
   return (
-    <li ref={card} className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 md:grid md:grid-cols-[2rem_minmax(0,1fr)] md:gap-x-3 md:pe-[1.125rem] md:pb-4" data-testid="v3-aia-draft" data-status={outcome ?? draft.status}>
-      <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-3 md:contents">
-        <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-bg t-caption text-fg md:size-8">{personInitials(who) || "?"}</span>
-        <p className="min-w-0 t-body-compact text-fg-3 md:hidden">
-          <span className="block truncate t-item text-fg">{who}</span>
-          {AI_AGENT_DRAFT_CHANNEL_LABELS[draft.channel]} · {relativeTimeRu(draft.createdAt, now)}
-        </p>
-      </div>
+    <li ref={card} className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 md:pe-[1.125rem] md:pb-4" data-testid="v3-aia-draft" data-status={outcome ?? draft.status}>
+      <p className="min-w-0 t-body-compact text-fg-3 md:hidden">
+        <span className="block truncate t-item text-fg">{who}</span>
+        {AI_AGENT_DRAFT_CHANNEL_LABELS[draft.channel]} · {relativeTimeRu(draft.createdAt, now)}
+      </p>
       <div className="flex min-w-0 flex-col gap-3">
-        <div className={cn("flex flex-col gap-0.5 md:pt-1.5", draft.sourceMessage ? null : "max-md:hidden")}>
+        <div className={cn("flex flex-col gap-0.5", draft.sourceMessage ? null : "max-md:hidden")}>
           <p className="t-body-compact text-fg-3 max-md:hidden">
             <span className="t-item text-fg">{who}</span> · {AI_AGENT_DRAFT_CHANNEL_LABELS[draft.channel]} · {relativeTimeRu(draft.createdAt, now)}
           </p>

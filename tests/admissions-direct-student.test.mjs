@@ -195,7 +195,6 @@ function addStudentDetails() {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
   } }).outputText;
   const stubs = {
-    "lucide-react": { UserRoundPlusIcon: () => null },
     "@/components/icons": { Icon: () => null },
     "@/lib/admissions-direct-student-contract": contract,
     "@/lib/v3/wording": wording,

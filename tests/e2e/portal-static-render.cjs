@@ -1101,7 +1101,7 @@ const surfaces = [
         createElement(
           Fragment,
           null,
-          // Карточка студента (03.11.2026): круг с инициалами, имя, почта, «Выйти», ссылка.
+          // Карточка студента (03.11.2026; без круга с инициалами с 07.12.2026): имя, почта, «Выйти», ссылка.
           createElement(ProfileHero, {
             displayName: "Айбек Токтогулов",
             chips: ["Малайзия", `${admission.stageTerm}: ${admission["stage.applications"]}`],

@@ -65,11 +65,10 @@ function makeFixtures(catalog) {
 
   /**
    * Что хаб дочитывает к списку (`readAiAgentsHubNow`): повод и начало идущего запуска (нужны, только когда у агента
-   * `runsRunning > 0`, — `LIST_RUNNING`) и адресаты свежих черновиков, ждущих решения, — для инициалов островка.
+   * `runsRunning > 0`, — `LIST_RUNNING`). Адресатов черновиков хаб не читает: инициалов нет (решение владельца 07.12.2026).
    */
   const HUB_NOW = {
     running: { sales: { triggerKind: "website_lead", startedAt: ago(12) }, director: { triggerKind: "schedule", startedAt: ago(30) } },
-    waitingTargets: ["Клиент Синтетический 1", "Клиент Синтетический 2", "Клиент Синтетический 3"],
   };
 
   const digest = (id, title, minutes, over = {}) => ({

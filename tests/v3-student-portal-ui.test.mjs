@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 
 import {
@@ -382,7 +383,7 @@ test("the home lifts «Мой список» next to the case and keeps the expl
   // Шапка (18.11.2026, выбор пользователя): набор рядом со страной и отсчёт до ближайшей даты; куратора в шапке нет.
   const hero = source("src/components/portal/home/HomeHero.tsx");
   assert.equal(hero.match(/<h1 /gu)?.length, 1, "one h1: the greeting");
-  assert.doesNotMatch(hero, /curator|accountInitials/u);
+  assert.doesNotMatch(hero, /curator/u);
   assert.match(view, /const nearest = upcomingHomeDates\(dated, today\)\[0\] \?\? null;/u);
   assert.match(page, /intake=\{journey\.view\?\.intake\.label \?\? null\}/u);
   assert.match(hero, /className="pt-home-hero-count"/u);
@@ -1162,4 +1163,16 @@ test("the home shows the pending-packages link above the tabs on every view", ()
   assert.match(source("src/components/portal/home/HomeList.tsx"), /<nav className="pt-pill-tabs" aria-label=\{admission\.tabsLabel\}>/u);
   assert.match(source("src/components/portal/applicationPackages/PendingPackagesLink.tsx"), /href="\/portal\/package-recovery"/u);
   assert.match(source("src/app/(portal)/portal.css"), /\.pt-pending-packages:not\(:empty\)/u);
+});
+
+test("портал: людей называют по имени — ни в карточке внизу рейла, ни в шапке «Профиля» нет инициалов (решение владельца 07.12.2026)", () => {
+  // Настоящие компоненты в отдельном процессе (tests/e2e/portal-account-static-render.cjs): здесь React грузится как react-server.
+  const { name, rail, hero } = JSON.parse(execFileSync(process.execPath, [new URL("e2e/portal-account-static-render.cjs", import.meta.url).pathname], { encoding: "utf8" }));
+  const plain = (html) => html.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ").trim();
+  const account = rail.match(/<a [^>]*class="pt-nav-account"[^>]*>[\s\S]*?<\/a>/u)?.[0] ?? "";
+  assert.equal(plain(account), `Профиль: ${name} Малайзия · Студент`, "имя целиком и подпись, без букв «АС»");
+  // В свёрнутом рейле текст скрыт — на виду значок «Профиля» (рисунок, скрыт от читалки), а не буквы имени.
+  assert.match(account, /<span class="pt-nav-account-icon"><svg[^>]*aria-hidden="true"/u);
+  assert.equal(plain(hero), `${name} Малайзия`, "в шапке «Профиля» только имя и метки");
+  assert.doesNotMatch(rail + hero, /\bАС\b|avatar|initials/u);
 });

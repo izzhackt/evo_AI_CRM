@@ -56,14 +56,10 @@ test("#6: «Назад» на доску: возврат хранит разде
   assert.match(page, /requestsReturnTo \|\| studentsReturnTo \|\| pipelineReturnTo \? null/u);
 });
 
-test("#7: куратор на карточке доски — коротким именем, круг с буквами только украшает", () => {
+test("#7: куратор на карточке доски — коротким именем (без круга с инициалами с 07.12.2026; разметка — tests/ui-next-pipelines.test.mjs)", () => {
   assert.equal(shortPersonName("Умут Синтетический"), "Умут С.");
   assert.equal(shortPersonName("Администратор"), "Администратор");
-  const card = read("src/components/staff/admissions-pipeline-next/AdmissionsCardNext.tsx");
-  assert.match(card, /<Initials name=\{curator\} size="sm" decorative \/>/u);
-  assert.match(card, /\{shortPersonName\(curator\)\}/u);
-  assert.match(card, /title=\{curator\}/u, "полное имя — в подсказке");
-  assert.doesNotMatch(card, /<Initials name=\{curator\} size="sm" \/>/u, "голых инициалов нет");
+  assert.equal(shortPersonName("Администратор (синтетический)"), "Администратор (синтетический)");
   // Доска передаёт возврат всем карточкам и «поднятой» карточке перетаскивания.
   const boardSource = read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx");
   assert.match(boardSource, /admissionsBoardReturnHref\(\{/u);

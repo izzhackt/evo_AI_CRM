@@ -1,7 +1,6 @@
 import type { PaymentDetailsRead } from "@/lib/v3/student-receipts-source";
 import type { PlatformWhatsAppTransport } from "@/lib/platform-whatsapp-transport";
 import type { AccountDeletionOpenCount } from "@/lib/account-deletion-contract";
-import type { CompanyFactsRead } from "@/lib/ai-agents/company-facts";
 import type { TimelineVideosRead } from "@/lib/timeline-videos-contract";
 import type { CountryCuratorDirection, CountryCuratorsRead } from "@/lib/country-curator-contract";
 import type { ReportKey, ReportLinkRead } from "@/lib/report-link-contract";
@@ -77,8 +76,6 @@ export type SettingsNextProps = Readonly<{
   paymentDetails?: Readonly<{ read: PaymentDetailsRead; readOnly: boolean; requestId: string }>;
   /** «Кабинеты студентов» (миграция 342): id запроса формы и адрес кабинета для текста рассылки; в просмотре роли — нет. */
   studentAccounts?: Readonly<{ requestId: string; portalOrigin: string }>;
-  /** «Факты» (миграция 381): чтение фактов компании и режим просмотра роли. */
-  companyFacts?: Readonly<{ read: CompanyFactsRead; readOnly: boolean }>;
   /** «Видео» (миграция 390): строки ключей пути и режим просмотра роли. */
   timelineVideos?: Readonly<{ read: TimelineVideosRead; readOnly: boolean }>;
   journal?: SettingsJournalProps;

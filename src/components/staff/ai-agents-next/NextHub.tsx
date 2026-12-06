@@ -23,8 +23,6 @@ import { NextHubUnset } from "./NextHubUnset";
 export function NextHub({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {} }: Readonly<{
   list: AiAgentsListResult;
   running: HubRunning;
-  /** Инициалы адресатов черновиков — есть в модели, намеренно не рисуется: чип старта без инициалов (холст P3). */
-  faces: readonly string[];
   runtimeConfigured: boolean;
   preview: boolean;
   previewRole: string | null;

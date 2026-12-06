@@ -58,6 +58,8 @@ CREATE FUNCTION pg_temp.a404_record(p_actor INTEGER, p_key TEXT, p_credit TEXT, 
     'SELECT platform.record_timeline_video_v2(%L::uuid, %L, %L, %L, %L, %L, NULL, NULL, NULL, %L, %L::uuid)',
     pg_temp.a404_id(1), p_key, p_title, p_title || ' ky', p_credit, p_kind, p_youtube, pg_temp.a404_id(p_request)))
 $$;
+-- A write and its check are separate statements: a STABLE read in the same statement sees the snapshot before the write.
+CREATE TEMP TABLE a404_out(n INTEGER PRIMARY KEY, r JSONB);
 CREATE FUNCTION pg_temp.a404_credit(p_key TEXT) RETURNS TEXT LANGUAGE SQL STABLE AS $$
   SELECT credit FROM platform.timeline_videos WHERE organization_id = pg_temp.a404_id(1) AND video_key = p_key
 $$;
@@ -126,9 +128,8 @@ SELECT pg_temp.a404_assert(NOT EXISTS (SELECT 1 FROM platform.timeline_videos WH
 -- ---------------------------------------------------------------------------
 -- 3. The author is stored with the video and read back.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a404_assert(
-  (pg_temp.a404_record(1, 'cn-alipay', '  A404 Автор, @a404_author  ', 'youtube', 'dQw4w9WgXcQ', 801) ->> 'replayed') = 'false',
-  'the administrator records through v2');
+INSERT INTO a404_out SELECT 801, pg_temp.a404_record(1, 'cn-alipay', '  A404 Автор, @a404_author  ', 'youtube', 'dQw4w9WgXcQ', 801);
+SELECT pg_temp.a404_assert((SELECT r ->> 'replayed' FROM a404_out WHERE n = 801) = 'false', 'the administrator records through v2');
 SELECT pg_temp.a404_assert(pg_temp.a404_credit('cn-alipay') = 'A404 Автор, @a404_author', 'the author is stored trimmed');
 SELECT pg_temp.a404_assert(
   (SELECT v ->> 'credit' FROM jsonb_array_elements(pg_temp.a404_staff(1, format('SELECT platform.staff_timeline_videos_v1(%L::uuid)',
@@ -138,22 +139,24 @@ SELECT pg_temp.a404_assert(
   (SELECT v ->> 'credit' FROM jsonb_array_elements(pg_temp.a404_svc(format('SELECT platform.portal_timeline_videos_v1(%L::uuid)',
     pg_temp.a404_id(1)))) v WHERE v ->> 'video_key' = 'cn-alipay') = 'A404 Автор, @a404_author',
   'the published read (player page) returns the author');
-SELECT pg_temp.a404_assert(pg_temp.a404_record(1, 'cn-esim', NULL, 'youtube', 'dQw4w9WgXcQ', 802) ? 'video_key'
+INSERT INTO a404_out SELECT 802, pg_temp.a404_record(1, 'cn-esim', NULL, 'youtube', 'dQw4w9WgXcQ', 802);
+SELECT pg_temp.a404_assert((SELECT r ->> 'replayed' FROM a404_out WHERE n = 802) = 'false'
+  AND EXISTS (SELECT 1 FROM platform.timeline_videos WHERE organization_id = pg_temp.a404_id(1) AND video_key = 'cn-esim')
   AND pg_temp.a404_credit('cn-esim') IS NULL, 'no author: NULL');
 
 -- ---------------------------------------------------------------------------
 -- 4. A replay keeps the first outcome.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a404_assert(
-  (pg_temp.a404_record(1, 'cn-alipay', 'A404 Другой автор', 'youtube', 'dQw4w9WgXcQ', 801) ->> 'replayed') = 'true'
+INSERT INTO a404_out SELECT 1801, pg_temp.a404_record(1, 'cn-alipay', 'A404 Другой автор', 'youtube', 'dQw4w9WgXcQ', 801);
+SELECT pg_temp.a404_assert((SELECT r ->> 'replayed' FROM a404_out WHERE n = 1801) = 'true'
   AND pg_temp.a404_credit('cn-alipay') = 'A404 Автор, @a404_author',
   'a replayed request does not apply its author');
 
 -- ---------------------------------------------------------------------------
 -- 5. «keep» with an empty author clears it; titles and source stay.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a404_record(1, 'cn-alipay', '   ', 'keep', NULL, 803, 'A404 Новое название');
-SELECT pg_temp.a404_assert(
+INSERT INTO a404_out SELECT 803, pg_temp.a404_record(1, 'cn-alipay', '   ', 'keep', NULL, 803, 'A404 Новое название');
+SELECT pg_temp.a404_assert((SELECT r ->> 'replayed' FROM a404_out WHERE n = 803) = 'false' AND
   (SELECT credit IS NULL AND title_ru = 'A404 Новое название' AND source_kind = 'youtube' AND youtube_id = 'dQw4w9WgXcQ'
     FROM platform.timeline_videos WHERE organization_id = pg_temp.a404_id(1) AND video_key = 'cn-alipay'),
   'keep + empty author: author cleared, titles changed, source kept');
@@ -161,24 +164,27 @@ SELECT pg_temp.a404_assert(
 -- ---------------------------------------------------------------------------
 -- 6. Bad authors are refused and change nothing.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a404_record(1, 'cn-alipay', 'A404 Автор', 'keep', NULL, 804);
+INSERT INTO a404_out SELECT 804, pg_temp.a404_record(1, 'cn-alipay', 'A404 Автор', 'keep', NULL, 804);
+SELECT pg_temp.a404_assert(pg_temp.a404_credit('cn-alipay') = 'A404 Автор', 'keep sets the author');
+INSERT INTO a404_out SELECT 805, pg_temp.a404_record(1, 'cn-alipay', repeat('x', 121), 'keep', NULL, 805);
+INSERT INTO a404_out SELECT 806, pg_temp.a404_record(1, 'cn-alipay', 'A404' || chr(10) || 'Автор', 'keep', NULL, 806);
 SELECT pg_temp.a404_assert(
-  (pg_temp.a404_record(1, 'cn-alipay', repeat('x', 121), 'keep', NULL, 805) ->> 'error') = '22023'
-  AND (pg_temp.a404_record(1, 'cn-alipay', 'A404' || chr(10) || 'Автор', 'keep', NULL, 806) ->> 'error') = '22023'
+  (SELECT r ->> 'error' FROM a404_out WHERE n = 805) = '22023' AND (SELECT r ->> 'error' FROM a404_out WHERE n = 806) = '22023'
   AND pg_temp.a404_credit('cn-alipay') = 'A404 Автор',
   'an author over 120 characters or with a control character is 22023');
-SELECT pg_temp.a404_assert(
-  (pg_temp.a404_record(1, 'cn-alipay', repeat('я', 120), 'keep', NULL, 807) ->> 'replayed') = 'false'
+INSERT INTO a404_out SELECT 807, pg_temp.a404_record(1, 'cn-alipay', repeat('я', 120), 'keep', NULL, 807);
+SELECT pg_temp.a404_assert((SELECT r ->> 'replayed' FROM a404_out WHERE n = 807) = 'false'
   AND pg_temp.a404_credit('cn-alipay') = repeat('я', 120),
   'exactly 120 characters is accepted');
 
 -- ---------------------------------------------------------------------------
 -- 7. v1 still records and leaves the author alone.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a404_assert(
-  (pg_temp.a404_staff(1, format(
-    'SELECT platform.record_timeline_video_v1(%L::uuid, %L, %L, %L, %L, NULL, NULL, NULL, NULL, %L::uuid)',
-    pg_temp.a404_id(1), 'cn-alipay', 'A404 v1', 'A404 v1 ky', 'keep', pg_temp.a404_id(808))) ->> 'replayed') = 'false'
+INSERT INTO a404_out SELECT 808, pg_temp.a404_staff(1, format(
+  'SELECT platform.record_timeline_video_v1(%L::uuid, %L, %L, %L, %L, NULL, NULL, NULL, NULL, %L::uuid)',
+  pg_temp.a404_id(1), 'cn-alipay', 'A404 v1', 'A404 v1 ky', 'keep', pg_temp.a404_id(808)));
+SELECT pg_temp.a404_assert((SELECT r ->> 'replayed' FROM a404_out WHERE n = 808) = 'false'
+  AND (SELECT title_ru FROM platform.timeline_videos WHERE organization_id = pg_temp.a404_id(1) AND video_key = 'cn-alipay') = 'A404 v1'
   AND pg_temp.a404_credit('cn-alipay') = repeat('я', 120),
   'v1 keeps working and does not touch the author');
 

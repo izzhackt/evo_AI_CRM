@@ -106,12 +106,14 @@ export function NavCard({ label, onPress, testID, children }: { label: string; o
 
 /** Строка списка внутри карточки: значок, название, значение справа и шеврон; линия-разделитель рисует `RowLine`. */
 /** `chevron={false}` - действие на месте («Выйти»), а не переход: стрелки нет. */
-export function ListRow({ icon, title, value = null, label, onPress, inset = 16, chevron = true, testID }: { icon: LucideIcon; title: string; value?: string | null; label?: string; onPress: () => void; inset?: number; chevron?: boolean; testID?: string }) {
+/** `expanded` - строка раскрывает блок под карточкой («Страна поступления» в «Настройках»): читалка слышит «свёрнуто/развёрнуто». */
+export function ListRow({ icon, title, value = null, label, onPress, inset = 16, chevron = true, expanded, testID }: { icon: LucideIcon; title: string; value?: string | null; label?: string; onPress: () => void; inset?: number; chevron?: boolean; expanded?: boolean; testID?: string }) {
   const { tokens } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label ?? (value ? `${title}. ${value}` : title)}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: inset, paddingVertical: 8, backgroundColor: pressed ? tokens.bg : undefined })}

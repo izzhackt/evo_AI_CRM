@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Linking } from "react-native";
+import { AccessibilityInfo, Linking } from "react-native";
 
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
@@ -79,7 +79,7 @@ function orderOf(ids: readonly string[]): string[] {
   return seen;
 }
 
-/** «Настройки» - вторая часть «Профиля» (новый вид, 30.11.2026): язык, тема, пароль, конфиденциальность, «Выйти», версия. */
+/** «Настройки» - вторая часть «Профиля» (новый вид, 30.11.2026): язык, тема, страна, пароль, конфиденциальность, «Выйти», версия. */
 async function openSettings() {
   await fireEvent.press(await screen.findByTestId("profile-part-settings"));
 }
@@ -95,6 +95,7 @@ let openURL: jest.SpyInstance;
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockSession.signOut.mockClear();
+  (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
   openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 });
 afterEach(() => openURL.mockRestore());
@@ -283,6 +284,140 @@ describe("две части и «‹ Ещё» (новый вид, 30.11.2026)", 
     await fireEvent.press(screen.getByTestId("password-cancel"));
     expect(screen.queryByTestId("password-form")).toBeNull();
     expect(screen.getByTestId("password-open")).toBeTruthy();
+  });
+});
+
+describe("«Страна поступления» в «Настройках»: единственное место смены страны (владелец, 07.12.2026)", () => {
+  const SET = "set_student_country_choice_v1";
+  /** Выбор, который «сервер» помнит между чтениями: запись его меняет, следующее чтение отдаёт новый. */
+  function liveChoice(start: unknown, extra: Record<string, unknown> = {}) {
+    let choice = start;
+    return handlers({
+      student_country_choice_v1: () => choice,
+      [SET]: (args: Record<string, unknown> | undefined) => (choice = saved(args?.p_country as string)),
+      ...extra,
+    });
+  }
+  /** Экран «Настроек» со строкой страны (страна уже прочитана) и её узел. */
+  async function openCountryRow(label: string, lang: "ru" | "ky" = "ru") {
+    const { transport, calls } = fakeTransport(liveChoice(saved("MY")));
+    await renderPortal(<ProfileScreen />, testApi(transport), lang);
+    await openSettings();
+    return { calls, row: await screen.findByLabelText(label) };
+  }
+
+  it("строка стоит в первой карточке «Настроек» между «Темой» и «Паролем»; в ней страна, читалка слышит «Страна поступления: Малайзия»", async () => {
+    const { row } = await openCountryRow("Страна поступления: Малайзия");
+    expect(orderOf(["profile-lang-row", "profile-theme-row", "profile-country-row", "password-open"])).toEqual(["profile-lang-row", "profile-theme-row", "profile-country-row", "password-open"]);
+    expect(row).toBe(screen.getByTestId("profile-country-row"));
+    expect(within(row).getByText("Малайзия")).toBeTruthy();
+    expect(row.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.queryByTestId("country-MY")).toBeNull(); // свёрнуто, пока студент не нажал
+    // в «Данных» строки смены страны нет
+    await fireEvent.press(screen.getByTestId("profile-part-data"));
+    expect(screen.queryByTestId("profile-country-row")).toBeNull();
+  });
+
+  it("смена: строка раскрывает выбор, запрос уходит, строка и метка в шапке получают новую страну, читалка её называет", async () => {
+    const { calls, row } = await openCountryRow("Страна поступления: Малайзия");
+    await fireEvent.press(row);
+    expect(screen.getByTestId("profile-country-row").props.accessibilityState).toMatchObject({ expanded: true });
+    expect((await screen.findByTestId("country-MY")).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByText("Путь обновится сразу после выбора.")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("country-AE"));
+    expect(await screen.findByLabelText("Страна поступления: ОАЭ")).toBeTruthy();
+    expect(screen.queryByTestId("country-AE")).toBeNull(); // выбор закрылся
+    expect(screen.getByTestId("profile-country-row").props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.getByTestId("profile-chips")).toHaveTextContent("ОАЭ"); // метка шапки читает тот же кэш
+    expect(calls.find((c) => c.name === SET)?.args).toMatchObject({ p_country: "AE" });
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith("Страна поступления: ОАЭ");
+  });
+
+  it("«Отмена» и повторное нажатие на строку закрывают выбор, ничего не записывая", async () => {
+    const { calls, row } = await openCountryRow("Страна поступления: Малайзия");
+    await fireEvent.press(row);
+    await fireEvent.press(await screen.findByTestId("country-cancel"));
+    expect(screen.queryByTestId("country-MY")).toBeNull();
+    await fireEvent.press(screen.getByTestId("profile-country-row"));
+    expect(await screen.findByTestId("country-MY")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("profile-country-row"));
+    expect(screen.queryByTestId("country-MY")).toBeNull();
+    expect(calls.map((c) => c.name)).not.toContain(SET);
+    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+  });
+
+  it("повторный выбор уже сохранённой страны ничего не пишет", async () => {
+    const { calls, row } = await openCountryRow("Страна поступления: Малайзия");
+    await fireEvent.press(row);
+    await fireEvent.press(await screen.findByTestId("country-MY"));
+    expect(screen.queryByTestId("country-MY")).toBeNull();
+    expect(calls.map((c) => c.name)).not.toContain(SET);
+    expect(screen.getByLabelText("Страна поступления: Малайзия")).toBeTruthy();
+  });
+
+  it.each([
+    ["application", "Страна из вашей анкеты."],
+    ["case", "Страна из вашего дела."],
+  ])("страна из %s: подпись источника стоит в подсказке выбора; выбор той же страны всё же сохраняется", async (source, note) => {
+    const { transport, calls } = fakeTransport(handlers({ student_country_choice_v1: { country: "MY", source, savedAt: null }, [SET]: saved("MY") }));
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    expect(screen.queryByText(note)).toBeNull(); // на самой строке подписи нет
+    await fireEvent.press(await screen.findByLabelText("Страна поступления: Малайзия"));
+    expect(await screen.findByText(`${note} Путь обновится сразу после выбора.`)).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId("country-MY"));
+    await waitFor(() => expect(calls.map((c) => c.name)).toContain(SET));
+    await waitFor(() => expect(screen.queryByTestId("country-MY")).toBeNull());
+  });
+
+  it("страны ещё нет: у строки нет значения; первый выбор из «Настроек» пишется и появляется в строке и в шапке", async () => {
+    const { transport, calls } = fakeTransport(liveChoice({ country: null, source: "none", savedAt: null }));
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    const row = await screen.findByTestId("profile-country-row");
+    expect(row).toHaveAccessibleName("Страна поступления");
+    await fireEvent.press(row);
+    await fireEvent.press(await screen.findByTestId("country-CN"));
+    expect(await screen.findByLabelText("Страна поступления: Китай")).toBeTruthy();
+    expect(screen.getByTestId("profile-chips")).toHaveTextContent("Китай");
+    expect(calls.find((c) => c.name === SET)?.args).toMatchObject({ p_country: "CN" });
+  });
+
+  it("«Пока не решил»: в строке это название, в шапке метки страны нет", async () => {
+    const { transport } = fakeTransport(handlers({ student_country_choice_v1: saved("UNDECIDED") }));
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    expect(await screen.findByLabelText("Страна поступления: Пока не решил")).toBeTruthy();
+    expect(screen.queryByTestId("profile-chips")).toBeNull();
+  });
+
+  it("сбой записи: строка со словом веба, выбор остаётся открытым, страна прежняя; повтор проходит", async () => {
+    let fail = true;
+    const { transport } = fakeTransport(liveChoice(saved("MY"), { [SET]: (args: Record<string, unknown> | undefined) => (fail ? failure("XX000", 500) : saved(args?.p_country as string)) }));
+    await renderPortal(<ProfileScreen />, testApi(transport));
+    await openSettings();
+    await fireEvent.press(await screen.findByLabelText("Страна поступления: Малайзия"));
+    await fireEvent.press(await screen.findByTestId("country-AE"));
+    expect(await screen.findByText("Не удалось сохранить выбор, попробуйте ещё раз.")).toBeTruthy();
+    expect(screen.getByTestId("country-AE")).toBeTruthy();
+    expect(screen.getByTestId("profile-country-row")).toHaveAccessibleName("Страна поступления: Малайзия");
+    fail = false;
+    await fireEvent.press(screen.getByTestId("country-AE"));
+    expect(await screen.findByLabelText("Страна поступления: ОАЭ")).toBeTruthy();
+  });
+
+  it("у самостоятельного студента (approved) строка тоже есть: веб показывает карточку всем", async () => {
+    const { transport } = fakeTransport(handlers({ student_country_choice_v1: saved("CN") }));
+    await renderPortal(<ProfileScreen />, testApi(transport, { tier: "approved" }));
+    await openSettings();
+    expect(await screen.findByLabelText("Страна поступления: Китай")).toBeTruthy();
+  });
+
+  it("KY: название строки и страны на кыргызском, выбор тоже", async () => {
+    const { row } = await openCountryRow("Тапшыра турган өлкө: Малайзия", "ky");
+    await fireEvent.press(row);
+    expect(await screen.findByText("Тандагандан кийин жол дароо жаңырат.")).toBeTruthy();
+    expect(screen.getByTestId("country-MY")).toBeTruthy();
   });
 });
 

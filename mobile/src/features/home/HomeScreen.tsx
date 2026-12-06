@@ -4,13 +4,14 @@
 // нет - графитовая плашка и выбор страны. Ниже лист со скруглённым верхом, который заходит на фото, и на нём блоки из
 // domain/home-model.ts: задача EVO, «Что сделать сейчас» (у approved «Ваша анкета»), «Мой список» (вузы лентой и программы),
 // даты (дела, программы, избранное, CSCA), «Что нового» (assisted), CSCA (Китай); блоки входят по очереди. Пилюля шага
-// открывает весь «Путь поступления» карточкой первой на листе (JourneyBody), строка «страна · набор» - выбор страны.
+// открывает весь «Путь поступления» карточкой первой на листе (JourneyBody); строка «страна · набор» - просто текст, страну
+// меняют в «Профиле → Настройки → Страна поступления» (владелец, 07.12.2026); первый выбор страны остаётся здесь.
 // Все блоки - прямые блоки списка ScrollView: их места (onLayout) - места в прокрутке, к ним ведут ссылки и пилюля.
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { ChevronUp } from "lucide-react-native";
-import { useCallback, useContext, useEffect, useRef, useState, type ReactElement } from "react";
-import { AccessibilityInfo, BackHandler, Pressable, View, type LayoutChangeEvent } from "react-native";
+import { useCallback, useContext, useRef, useState, type ReactElement } from "react";
+import { BackHandler, Pressable, View, type LayoutChangeEvent } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { cscaAvailableFor, cscaHomeDates, selectCscaHomeCard } from "@web/lib/portal/csca-home-card";
 import { selectStudentJourney } from "@web/lib/portal/student-journey";
@@ -30,7 +31,7 @@ import { SHEET_OVERLAP, SheetCard, sheetCardStyle } from "@/features/home/sheet"
 import { StatusBarBacking } from "@/features/home/StatusBarBacking";
 import { useHeroStatusBar } from "@/features/home/useHeroStatusBar";
 import { useHomeNow } from "@/features/home/useHomeNow";
-import { CountryChoiceCard, CountryPicker } from "@/features/portal/CountryChoiceCard";
+import { CountryChoiceCard } from "@/features/portal/CountryChoiceCard";
 import { loadOf } from "@/features/portal/load";
 import { useUniversityIndex } from "@/features/universities/hooks";
 import { geographyUrls, usePhotoPixels } from "@/features/universities/parts";
@@ -234,7 +235,7 @@ export function HomeScreen() {
     },
   });
   // Потянуть вниз перечитывает источники и даёт фото шапки, которое не загрузилось, ещё одну попытку (веб: перезагрузка страницы).
-  const { failedPhoto, setFailedPhoto, pickerOpen, setPickerOpen } = journeyState;
+  const { failedPhoto, setFailedPhoto } = journeyState;
   const refresh = useCallback(async () => {
     setRefreshing(true);
     setFailedPhoto(null);
@@ -268,15 +269,6 @@ export function HomeScreen() {
   const view = journeyState.view;
   // Заголовок пути («Путь поступления: Китай»; «Пока не решил» - без страны): скрытый заголовок шапки и название карточки шагов.
   const pathTitle = view ? (view.countryName ? format(timeline.headingCountry, { country: view.countryName }) : timeline.heading) : null;
-
-  // После сохранения страны читалка называет новый заголовок пути (веб: фокус на заголовок блока). Пока заголовок прежний, ждём:
-  // выбор уже сохранён, а ответ ещё обновляет путь.
-  const announceFrom = useRef<string | null>(null);
-  useEffect(() => {
-    if (announceFrom.current === null || pathTitle === null || pathTitle === announceFrom.current) return;
-    AccessibilityInfo.announceForAccessibility(pathTitle);
-    announceFrom.current = null;
-  }, [pathTitle]);
 
   // Блок встаёт на место после раскладки: прокрутка к нему, когда его место известно (y - от верха содержимого).
   const placed = (slot: "list" | "path") => (y: number) => {
@@ -336,7 +328,6 @@ export function HomeScreen() {
           studyCountry,
           intake: journey.view?.intake.label ?? null,
           countdown,
-          country: view ? { open: pickerOpen, onPress: () => setPickerOpen(!pickerOpen) } : null,
         }}
         bell={assisted}
         photo={photo}
@@ -349,27 +340,6 @@ export function HomeScreen() {
     </View>,
   ];
   const gap = () => (blocks.length === 1 ? FIRST_GAP : BLOCK_GAP);
-  if (view && pickerOpen) {
-    // Откуда страна. На шапке подписи нет (19.11.2026): её говорит подсказка выбора страны, когда студент его открывает.
-    const source = choiceData?.source ?? null;
-    const sourceNote = source === "application" ? timeline.sourceApplication : source === "case" ? timeline.sourceCase : null;
-    blocks.push(
-      <View key="country-picker" testID="country-picker" style={{ marginTop: gap() }}>
-        <SheetCard>
-          <CountryPicker
-            current={view.choice}
-            source={source}
-            lead={sourceNote ? `${sourceNote} ${timeline.changeLead}` : timeline.changeLead}
-            onDone={() => {
-              setPickerOpen(false);
-              announceFrom.current = pathTitle;
-            }}
-            onCancel={() => setPickerOpen(false)}
-          />
-        </SheetCard>
-      </View>,
-    );
-  }
   if (view && !journeyState.folded && pathTitle) {
     blocks.push(<PathCard key="journey-path" journey={journeyState} assisted={assisted} title={pathTitle} marginTop={gap()} onLayout={(y) => placed("path")(y)} />);
   }

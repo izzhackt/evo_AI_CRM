@@ -1,13 +1,13 @@
 // Шапка «Главной» в новом виде (вариант B «Живой EVO», одобрен владельцем 30.11.2026): фото столицы во всю ширину от самого
 // верха экрана, под строкой состояния, с тёмным градиентом снизу (нет фото - ровная графитовая плашка). Сверху знак EVO и
 // колокольчик (только у клиента с сопровождением: у approved ленты «Что нового» нет), внизу слева белым: приветствие,
-// «страна · набор» (открывает смену страны вместо прежней кнопки), отсчёт до ближайшей даты крупным числом и белая пилюля
+// «страна · набор» (просто текст: страну меняют в «Профиле → Настройки», 07.12.2026), отсчёт до ближайшей даты крупным числом и белая пилюля
 // текущего шага (открывает все шаги). Тексты те же, что у шапки веба (#1412, #1489): сверку держит
 // src/domain/__tests__/home-web-parity.test.tsx. HeroWash и HeroPhotoLayer берут и другие
 // экраны (шапка пути JourneySection, карточка программы), поэтому их прежний вид по умолчанию не меняется.
 // Подписи автора и лицензии у фото шапки нет (решение владельца 07.12.2026): они в модели, на экране не рисуются.
 import { Image } from "expo-image";
-import { Check, ChevronDown, ChevronRight, ListOrdered } from "lucide-react-native";
+import { Check, ChevronRight, ListOrdered } from "lucide-react-native";
 import { useContext, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
@@ -94,24 +94,22 @@ export type HeroContentProps = Readonly<{
   intake: string | null;
   /** Ближайшая дата из «Ближайших дат»; `null` - в ближайшие 60 дней дат нет. */
   countdown: HomeCountdown | null;
-  /** «Страна · набор» открывает смену страны (вместо прежней кнопки «Сменить страну»); без этого строка - просто текст. */
-  country?: Readonly<{ open: boolean; onPress: () => void }> | null;
 }>;
 
-/** Приветствие (единственный заголовок «Главной»), «страна · набор» и отсчёт до ближайшей даты: белым на фото или плашке. */
-export function HeroContent({ displayName, studyCountry, intake, countdown, country = null }: HeroContentProps) {
+/**
+ * Приветствие (единственный заголовок «Главной»), «страна · набор» и отсчёт до ближайшей даты: белым на фото или плашке.
+ * Строка «страна · набор» - просто текст: страну меняют в «Профиль → Настройки → Страна поступления» (владелец, 07.12.2026).
+ */
+export function HeroContent({ displayName, studyCountry, intake, countdown }: HeroContentProps) {
   const { lang, t, format } = useLang();
   const { tokens } = useTheme();
   const home = t("home");
-  const timeline = t("timeline");
   const sub = heroSub({ studyCountry, intake, home });
   const when = countdown ? countdownWhen(countdown, lang, home) : null;
   const ink = tokens.heroInk;
   // «Сегодня», «Завтра» и «Просрочено» стоят на месте числа и мельче: у числа `when.word` - единица («дней до»), у слова он пуст.
   const bigIsWord = when !== null && !when.word;
   const bigSize = bigIsWord ? tokens.sizeDisplay : BIG_NUMBER;
-  // Запас до цели нажатия 44 вокруг одной строки «страна · набор» (вторичный текст: 15 pt, интерлиньяж 1.45).
-  const subPad = Math.max(0, (MIN_TARGET - tokens.sizeSecondary * tokens.leading) / 2);
   const subText = sub ? (
     <Text variant="secondary" testID="hero-sub" style={{ flexShrink: 1, color: ink, fontFamily: sansFont("medium") }}>
       {sub}
@@ -133,29 +131,7 @@ export function HeroContent({ displayName, studyCountry, intake, countdown, coun
         >
           {format(home.greeting, { name: displayName })}
         </Text>
-        {country ? (
-          // Строка «Китай · набор на …» с ⌄ открывает выбор страны под шапкой. Цель нажатия 44, а строка стоит так же плотно под
-          // приветствием: запас по высоте съедают отрицательные поля. Запас - отступы вокруг текста, а не высота строки: строка,
-          // перенесённая на вторую (кыргызский «… кабыл алуу», крупный шрифт), растёт вниз и не наезжает на приветствие (QA
-          // 30.11.2026). У «Пока не решил» строки страны нет: на её месте «Сменить страну», иначе сменить страну было бы негде.
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={sub ? `${sub}. ${timeline.changeCountry}` : timeline.changeCountry}
-            accessibilityState={{ expanded: country.open }}
-            onPress={country.onPress}
-            testID="change-country"
-            style={({ pressed }) => ({ alignSelf: "flex-start", maxWidth: "100%", minHeight: MIN_TARGET, paddingVertical: subPad, marginVertical: -8, flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.8 : 1 })}
-          >
-            {subText ?? (
-              <Text variant="secondary" style={{ flexShrink: 1, color: ink, fontFamily: sansFont("medium") }}>
-                {timeline.changeCountry}
-              </Text>
-            )}
-            <ChevronDown size={18} strokeWidth={2} color={ink} />
-          </Pressable>
-        ) : (
-          subText
-        )}
+        {subText}
       </View>
       {countdown && when ? (
         <Pressable

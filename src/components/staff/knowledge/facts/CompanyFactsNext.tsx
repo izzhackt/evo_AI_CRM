@@ -44,7 +44,7 @@ export function CompanyFactsNext({ read, readOnly }: Readonly<{ read: CompanyFac
   const open = data.facts.find((fact) => fact.id === openId) ?? null;
   const retiredCount = data.facts.filter((fact) => fact.status === "retired").length;
   return (
-    <div className="grid min-w-0 gap-4" data-testid="v3-settings-company-facts">
+    <div className="grid min-w-0 gap-4" data-testid="v3-company-facts">
       <p className="max-w-prose t-body-compact text-fg-2">{companyFactWords.intro}</p>
       {data.truncated ? <p role="status" className="t-meta text-fg-3">{companyFactWords.truncated}</p> : null}
       {!data.canManage ? <p className="t-meta text-fg-3">{companyFactWords.readOnly}</p> : null}

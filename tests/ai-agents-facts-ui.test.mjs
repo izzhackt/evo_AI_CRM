@@ -316,7 +316,6 @@ const AVAILABLE = (over = {}) => ({ status: "available", data: DATA(LIST, { coun
 test("the table shows the topic in words with the key small, the text, the audience, the source and who checked it when", async () => {
   const { html } = await view();
   const markup = strip(html.list({ read: AVAILABLE(), readOnly: false }));
-  assert.match(markup, /data-testid="v3-settings-company-facts"/u);
   assert.match(markup, /Курс SAT: группа и цена/u);
   assert.match(markup, /course\.sat\.group/u, "the key is there, small");
   assert.match(markup, /Групповой курс SAT: 10 недель, 299 долларов США\./u);

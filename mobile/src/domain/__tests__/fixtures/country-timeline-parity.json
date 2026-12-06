@@ -27,9 +27,9 @@
       "sha256": "00d8b3a1dc2dd41ac137862b6edf04dd32e3cef4e030b4eee6fde699bd6c9c5e"
     },
     "cz": {
-      "contentVersion": 6,
+      "contentVersion": 7,
       "validUntil": "2027-10-31",
-      "sha256": "4083f98ee57ca7ca1d9bed0396c864c613b481e609b31cbbc49814f1fe18c412"
+      "sha256": "8440a8e4d90fee4d031e3d2670c55322b95c5f5bb5636398b28fbd9944b3683f"
     },
     "pl": {
       "contentVersion": 1,
@@ -444,7 +444,7 @@
       "datesHidden": false,
       "steps": 7,
       "items": 47,
-      "sha256": "d85e5e9162c8db135133d91c8f3ce044fa369261a3e99338ba4ed2f5dceabb5d"
+      "sha256": "6079cf341191292fc5472271f1fecb5b08c8addd925616d1f9f5f21063b71e01"
     },
     {
       "choice": "CZ",
@@ -457,7 +457,7 @@
       "datesHidden": false,
       "steps": 7,
       "items": 47,
-      "sha256": "d85e5e9162c8db135133d91c8f3ce044fa369261a3e99338ba4ed2f5dceabb5d"
+      "sha256": "6079cf341191292fc5472271f1fecb5b08c8addd925616d1f9f5f21063b71e01"
     },
     {
       "choice": "CZ",
@@ -470,7 +470,7 @@
       "datesHidden": true,
       "steps": 7,
       "items": 47,
-      "sha256": "46b9927d698d9d93d7d4e3099eeeb8e3fbe32e982a290e406e71423b49d196c8"
+      "sha256": "1911b1bd3765316ffa57ba6e67749d8caf9bb9583538d9c7652f16cc9c5f26c6"
     },
     {
       "choice": "CZ",
@@ -483,7 +483,7 @@
       "datesHidden": false,
       "steps": 7,
       "items": 47,
-      "sha256": "cf2f4de225e75da287ea1926799d1ce2559876679960fb9f01005acecc1a7ee9"
+      "sha256": "eb0b04c7fb0db68b21201343ad4ac8ab2d17b5ab218c95d231947fa635b1df92"
     },
     {
       "choice": "CZ",
@@ -496,7 +496,7 @@
       "datesHidden": false,
       "steps": 7,
       "items": 47,
-      "sha256": "cf2f4de225e75da287ea1926799d1ce2559876679960fb9f01005acecc1a7ee9"
+      "sha256": "eb0b04c7fb0db68b21201343ad4ac8ab2d17b5ab218c95d231947fa635b1df92"
     },
     {
       "choice": "CZ",
@@ -509,7 +509,7 @@
       "datesHidden": true,
       "steps": 7,
       "items": 47,
-      "sha256": "93b553e01a500582cdaeac211fec9e1aa8d678a7ef095f05918712dbc49b84a3"
+      "sha256": "857538802f8dbc91015cad58bf163bb0fd015e1d6099cb5f2726b0b93106a292"
     },
     {
       "choice": "PL",

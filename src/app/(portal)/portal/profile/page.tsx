@@ -6,6 +6,7 @@ import { AiConsentSettingsRow } from "@/components/portal/consent/AiConsent";
 import { ConsultationRequest } from "@/components/portal/consultation/ConsultationRequest";
 import { AccountDeletionPanel } from "@/components/account-deletion/AccountDeletionPanel";
 import { LanguageSwitch } from "@/components/portal/LanguageSwitch";
+import { CountryChoiceSetting } from "@/components/portal/profile/CountryChoiceSetting";
 import { ProfileHero } from "@/components/portal/profile/ProfileHero";
 import { PasswordChangeForm } from "@/components/portal/profile/PasswordChangeForm";
 import { ProfileIcon } from "@/components/portal/profile/ProfileIcon";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/portal/consultation";
 import { readOwnConsultationRequests } from "@/lib/portal/consultation-source";
 import { formatPortalString, getPortalStrings, type PortalStrings } from "@/lib/portal/i18n";
+import { timelineCountryOptions } from "@/lib/portal/student-journey";
 import { readOwnAccountDeletion } from "@/lib/account-deletion/own-source";
 import { AI_CONSENT_PRIVACY_URL, PORTAL_SUPPORT_URL } from "@/lib/portal/ai-consent";
 import { readOwnAiConsentForProfile } from "@/lib/portal/ai-consent-source";
@@ -100,8 +102,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Экран «Профиль» (PORT-5a, план §6 «Профиль», §13; дизайн-контракт §6):
- * «Мои данные» (#1360: имя, почта и логин для входа, телефон и имя правит куратор; пароль меняется здесь же), язык RU/KY (RPC 196 + cookie в одном действии), личные
- * результаты тестов, выход и одна короткая секция «Конфиденциальность» (решение владельца 14.11.2026): ссылки на
+ * «Мои данные» (#1360: имя, почта и логин для входа, телефон и имя правит куратор; пароль меняется здесь же),
+ * «Страна поступления» (с 07.12.2026 единственное место смены страны, на «Главной» кнопки нет), язык RU/KY
+ * (RPC 196 + cookie в одном действии), личные результаты тестов, выход и одна короткая секция «Конфиденциальность» (решение владельца 14.11.2026): ссылки на
  * политику и поддержку, согласие на ИИ-помощников (320) одной строкой и удаление аккаунта (280) с его статусом
  * с сервера. Объяснений о данных на рабочем экране нет: условия студент читает при регистрации и на экране
  * «Конфиденциальность» при первом входе.
@@ -141,6 +144,7 @@ export default async function ProfilePage() {
     readOwnAiConsentForProfile(actor.accessTier),
   ]);
   const admissionStrings = getPortalStrings("admission", locale);
+  const timelineStrings = getPortalStrings("timeline", locale);
   const country = countryChoice?.country ?? null;
   const stage = overview ? stageLabel(overview.operationalStage, admissionStrings) : null;
   const heroChips = [
@@ -228,6 +232,21 @@ export default async function ProfilePage() {
                   <Link href={WRITE_EVO_HREF} className="pt-link">{strings.dataWrite}</Link>
                 ) : null}
               </p>
+            </section>
+
+            {/* Единственное место смены страны (владелец, 07.12.2026): на «Главной» кнопки «Сменить страну» нет. */}
+            <section aria-labelledby="portal-profile-country" className="pt-profile-card" data-testid="profile-country-section">
+              <h2 id="portal-profile-country" className="pt-section-title">
+                <ProfileIcon name="country" />
+                {timelineStrings.choiceGroup}
+              </h2>
+              <CountryChoiceSetting
+                choice={country}
+                source={countryChoice?.source ?? null}
+                readFailed={countryChoice === null}
+                options={timelineCountryOptions(locale)}
+                strings={timelineStrings}
+              />
             </section>
 
             <section aria-labelledby="portal-profile-consultation" className="pt-profile-card">

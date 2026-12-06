@@ -21,6 +21,20 @@ const source = read("src/lib/portal/country-choice-source.ts");
 const css = read("src/app/(portal)/portal.css");
 const hero = read("src/components/portal/home/HomeHero.tsx");
 
+// Стенд рендерит настоящие компоненты в отдельном процессе без react-server (как проверка доступности); один раз на файл.
+let standSurfaces;
+const stand = () => standSurfaces ??= JSON.parse(execFileSync(process.execPath, [new URL("./e2e/portal-static-render.cjs", import.meta.url).pathname], {
+  encoding: "utf8",
+  maxBuffer: 64 * 1024 * 1024,
+}));
+/** Разметка страницы без `<head>` со вшитым portal.css: в стилях тоже есть слова интерфейса. */
+const standBody = (name) => {
+  const html = stand().find((surface) => surface.name === name)?.html ?? "";
+  assert.ok(html, `${name}: the surface is on the stand`);
+  return html.slice(html.indexOf("<body>"));
+};
+const textOf = (html) => html.replace(/<span class="pt-sr-only">[^<]*<\/span>/gu, "").replace(/<[^>]+>/gu, "");
+
 test("the choice is read in the same wave as the other reads on both pages", () => {
   const wave = page.match(/await Promise\.all\(\[\n([\s\S]*?)\n {2}\]\);/u);
   assert.ok(wave, "home reads stay in one Promise.all");
@@ -113,11 +127,8 @@ test("a module link stays in the app: same tab, no external icon, named by its l
 });
 
 test("country choice uses the 284 RPC with an idempotent request id", () => {
-  assert.match(block, /retry\.current\?\.country === code \? retry\.current\.requestId : crypto\.randomUUID\(\)/u);
-  assert.match(block, /setStudentCountryChoiceAction\(code, requestId\)/u);
-  assert.match(block, /strings\.saveError/u);
-  assert.match(block, /strings\.readError/u);
-  assert.match(block, /event\.key === "Escape"/u);
+  // Поведение выбора (новый requestId на действие, тот же при повторе после сбоя, Esc, фокус, сообщения) проверяет
+  // tests/portal-country-setting.test.mjs в настоящем браузере: выбор живёт в «Профиле» и в первом выборе на «Главной».
   assert.match(action, /^"use server";/u);
   assert.ok(action.indexOf("await requireStudentPortalActor()") < action.indexOf("try {"), "guard runs before the RPC");
   assert.match(action, /COUNTRY_CHOICE_VALUES\.includes\(country\)/u);
@@ -276,21 +287,16 @@ test("the home step line renders the current step, a finished case and the bar o
   assert.doesNotMatch(finished.html, /class="pt-step"[^>]*data-progress=/u);
 });
 
-test("the home header keeps quiet outline buttons, a big day count and no source line (user chose variant A, 19.11.2026)", () => {
-  // Подписи «Страна из вашей анкеты» на шапке нет: её говорит выбор страны, когда студент его открывает. Проверка — на
-  // отрисованной «Главной» клиента (страна из анкеты), а не по тексту файла.
-  const surfaces = JSON.parse(execFileSync(process.execPath, [new URL("./e2e/portal-static-render.cjs", import.meta.url).pathname], {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  }));
-  const assisted = surfaces.find((surface) => surface.name === "home-assisted")?.html ?? "";
+test("the home header keeps a quiet outline button, a big day count, no source line and no «Сменить страну» (user chose variant A, 19.11.2026; owner 07.12.2026)", () => {
+  // Подписи «Страна из вашей анкеты» на шапке нет: её говорит выбор страны в «Профиле». Проверка — на отрисованной
+  // «Главной» клиента (страна из анкеты), а не по тексту файла.
+  const assisted = standBody("home-assisted");
   assert.match(assisted, /<header class="pt-journey-head" data-hero=""/u);
   assert.doesNotMatch(assisted, /class="pt-journey-source"|из вашей анкеты/u);
   const { ru, ky } = PORTAL_DICTIONARIES.timeline;
   for (const lang of [ru, ky]) assert.match(`${lang.sourceApplication} ${lang.changeLead}`, /^[^.]+\. [^.]+\.$/u, "two whole sentences");
-  assert.match(block, /lead=\{view \? \(hero && sourceNote \? `\$\{sourceNote\} \$\{strings\.changeLead\}` : strings\.changeLead\) : null\}/u);
-  // Кнопки контуром на плотной части подложки; число дней крупное, на узкой шапке меньше.
-  assert.match(css, /\.pt-journey-head\[data-hero\] \.pt-journey-change :is\(\.pt-btn-ghost, \.pt-journey-fold\) \{\n {2}border: 1px solid var\(--pt-hero-ink\);\n {2}background: transparent;\n {2}color: var\(--pt-hero-ink\);/u);
+  // Кнопка «Все шаги» контуром на плотной части подложки; число дней крупное, на узкой шапке меньше.
+  assert.match(css, /\.pt-journey-head\[data-hero\] \.pt-journey-change \.pt-journey-fold \{\n {2}border: 1px solid var\(--pt-hero-ink\);\n {2}background: transparent;\n {2}color: var\(--pt-hero-ink\);/u);
   assert.match(css, /\.pt-home-hero-count-big \{\n {2}font-size: calc\(var\(--pt-size-display\) \* 2\);/u);
   assert.match(css, /font-size: calc\(var\(--pt-size-display\) \* 1\.375\);/u);
   // «Сегодня» и «Завтра» на месте числа — прежнего размера: крупное только число.
@@ -306,10 +312,61 @@ test("every cabinet page has the same content width as the user's sample (08.11.
   assert.doesNotMatch(css, /\.pt-page\.pt-profile \{\n {2}max-width/u);
 });
 
-// Перенесено из #1423 (Айвар): без текущего шага «Все шаги» стоит в шапке рядом с «Сменить страну», а не одна строка внизу.
-test("without a current step the fold button sits next to «Сменить страну» in the header", () => {
-  assert.match(block, /<div className="pt-journey-change">\s*\{\/\*[^]*?\*\/\}\s*\{nowRow \? null : foldButton\}\s*<button\s+ref=\{changeRef\}/u);
-  assert.doesNotMatch(block, /pt-journey-fold-row/u);
+// Перенесено из #1423 (Айвар): без текущего шага «Все шаги» стоит в шапке, а не одна строка внизу. С 07.12.2026 (владелец:
+// «Что бы не было мысли поменять страну на главном экране») «Сменить страну» рядом с ней нет: страну меняют в «Профиле».
+test("home and path show no «Сменить страну» and open no picker; «Все шаги» stands alone in the header row only without a current step (owner, 07.12.2026)", () => {
+  const { ru } = PORTAL_DICTIONARIES.timeline;
+  const rows = (html) => [...html.matchAll(/<div class="pt-journey-change">([\s\S]*?)<\/div>/gu)].map((match) => match[1]);
+  const buttonsOf = (html) => [...html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gu)].map((match) => textOf(match[1]));
+  for (const name of ["home-approved", "home-approved-path", "home-assisted", "home-path-finished", "admission-overview", "admission-path-choose"]) {
+    const html = standBody(name);
+    assert.ok(!buttonsOf(html).includes(ru.changeCountry), `${name}: no change-country button`);
+    assert.doesNotMatch(html, /aria-controls="[^"]*-picker"/u, `${name}: nothing opens a picker`);
+  }
+  // Без строки текущего шага (нет дела): в ряду шапки одна кнопка «Все шаги».
+  for (const name of ["home-approved-path", "admission-overview"]) {
+    const found = rows(standBody(name));
+    assert.equal(found.length, 1, `${name}: one header row`);
+    assert.deepEqual(buttonsOf(found[0]), [ru.showSteps], `${name}: only «Все шаги»`);
+  }
+  // Со строкой текущего шага «Все шаги» стоит в ней, а в шапке нет ни пустого ряда (лишний промежуток), ни кнопок.
+  for (const name of ["home-assisted", "home-path-finished"]) {
+    const html = standBody(name);
+    assert.deepEqual(rows(html), [], `${name}: no header row`);
+    assert.equal(buttonsOf(html).filter((label) => label === ru.showSteps).length, 1, `${name}: one «Все шаги», in the step line`);
+    const header = html.match(/<header class="pt-journey-head"[\s\S]*?<\/header>/u)?.[0] ?? "";
+    assert.ok(header.length > 0 && !/<button\b/u.test(header.replace(/<details[\s\S]*?<\/details>/u, "")), `${name}: no buttons in the hero header`);
+  }
+  // Страны ещё нет: выбор открыт сразу и без «Отмены» — отменять нечего (первый выбор остаётся на «Главной»).
+  for (const name of ["home-approved", "admission-path-choose"]) {
+    const html = standBody(name);
+    assert.equal([...html.matchAll(/<button type="button" class="pt-journey-option"/gu)].length, 8, `${name}: seven countries and «Пока не решил»`);
+    assert.ok(!buttonsOf(html).includes(ru.cancelChange), `${name}: no cancel`);
+  }
   assert.doesNotMatch(css, /pt-journey-fold-row/u);
   assert.match(css, /\.pt-journey-change \{\n {2}display: flex;\n {2}flex-wrap: wrap;/u);
+});
+
+test("the profile shows the country and a quiet «Сменить страну» when one is chosen, and the picker at once when not (owner, 07.12.2026)", () => {
+  const { ru } = PORTAL_DICTIONARIES.timeline;
+  const cards = standBody("profile-country").split("<section ").slice(1);
+  assert.equal(cards.length, 4, "chosen from the application, undecided, no choice, choice not read");
+  const buttonsOf = (html) => [...html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gu)].map((match) => textOf(match[1]));
+  const optionNames = new Map([...cards[2].matchAll(/data-option="(\w+)"[^>]*>[\s\S]*?class="pt-journey-option-name">([^<]+)</gu)].map((match) => [match[1], match[2]]));
+  assert.equal(optionNames.size, 8);
+  // Страна выбрана: её название, тихая кнопка, выбор закрыт; читалка слышит страну у кнопки.
+  for (const [card, code] of [[cards[0], "MY"], [cards[1], "UNDECIDED"]]) {
+    const row = card.match(/<p id="([^"]+)" class="pt-profile-country-now">([^<]+)<\/p>/u);
+    assert.ok(row, code);
+    assert.equal(row[2], optionNames.get(code), `${code}: the row names the country`);
+    assert.match(card, new RegExp(`<button type="button" class="pt-btn-ghost" aria-expanded="false" aria-describedby="${row[1]}">${ru.changeCountry}</button>`, "u"));
+    assert.doesNotMatch(card, /pt-journey-picker/u, `${code}: the picker is closed`);
+  }
+  // Выбора нет или он не прочитался: выбор открыт сразу, кнопки «Сменить страну» и «Отмены» нет.
+  for (const card of cards.slice(2)) {
+    assert.equal([...card.matchAll(/<button type="button" class="pt-journey-option"/gu)].length, 8);
+    assert.deepEqual(buttonsOf(card).filter((label) => label === ru.changeCountry || label === ru.cancelChange), []);
+  }
+  assert.match(cards[3], new RegExp(`<p role="alert" class="pt-journey-alert">${ru.readError}</p>`, "u"));
+  assert.doesNotMatch(cards[2], /role="alert"/u);
 });

@@ -88,6 +88,8 @@ const { EviRobot } = require(join(ROOT, "src/components/portal/evi/EviRobot.tsx"
 const { LanguageSwitch } = require(join(ROOT, "src/components/portal/LanguageSwitch.tsx"));
 const { ProfileHero } = require(join(ROOT, "src/components/portal/profile/ProfileHero.tsx"));
 const { ProfileIcon } = require(join(ROOT, "src/components/portal/profile/ProfileIcon.tsx"));
+// 07.12.2026: «Страна поступления» в «Профиле» — единственное место смены страны.
+const { CountryChoiceSetting } = require(join(ROOT, "src/components/portal/profile/CountryChoiceSetting.tsx"));
 const { AppStoreBadge } = require(join(ROOT, "src/components/AppStoreBadge.tsx"));
 const { AccountDeletionPanel } = require(join(ROOT, "src/components/account-deletion/AccountDeletionPanel.tsx"));
 const { ConsultationRequest } = require(join(ROOT, "src/components/portal/consultation/ConsultationRequest.tsx"));
@@ -559,7 +561,7 @@ const timelineOptions = studyCountryOptions("ru", { undecided: true }).map((opti
 }));
 /** Карточка «Выберите страну» (выбора нет) и путь Китая (страна из анкеты). */
 const timelineChoose = createElement(CountryTimeline, {
-  view: null, source: "none", readFailed: false, options: timelineOptions, strings: timelineStrings,
+  view: null, readFailed: false, options: timelineOptions, strings: timelineStrings,
 });
 /**
  * Фото столицы — фон шапки пути на «Главной» (18.11.2026). Адрес на стенде не грузится (нет хранилища): проверяется
@@ -577,13 +579,15 @@ const beijingPhotoFixture = {
 };
 const timelineChina = createElement(CountryTimeline, {
   view: selectCountryTimeline("CN", { locale: "ru", today: "2026-10-16" }),
-  source: "application", readFailed: false, options: timelineOptions, strings: timelineStrings,
+  readFailed: false, options: timelineOptions, strings: timelineStrings,
   photo: beijingPhotoFixture,
 });
 /** Путь Китая клиента на этапе «Документы» (строка текущего шага и полоса шагов) — весь путь под шапкой «Главной». */
 const chinaJourney = selectStudentJourney({ country: "CN", stage: "documents", locale: "ru", now: new Date("2026-10-16T12:00:00Z") });
 /** То же дело завершено: этапа `completed` нет среди этапов пути, отметок по шагам нет. */
 const chinaFinished = selectStudentJourney({ country: "CN", stage: "completed", locale: "ru", now: new Date("2026-10-16T12:00:00Z") });
+/** Студент без дела (approved): страна выбрана, прогресса по шагам нет, строки текущего шага под шапкой нет. */
+const chinaNoCase = selectStudentJourney({ country: "CN", stage: undefined, locale: "ru", now: new Date("2026-10-16T12:00:00Z") });
 
 const learningModulesDraftFixture = [
   {
@@ -1010,7 +1014,7 @@ const surfaces = [
           // Со страной шапка «Главной» и весь путь — один блок на фото Пекина, под ним строка текущего шага.
           path: {
             view: chinaJourney.view, progress: chinaJourney.progress, documentsHref: "/portal/documents",
-            source: "application", readFailed: false, options: timelineOptions, strings: timelineStrings,
+            readFailed: false, options: timelineOptions, strings: timelineStrings,
             photo: beijingPhotoFixture,
             // 19.11.2026: строка под шапкой — «Шаг N из M · дальше — …», как у iPhone.
             stripStrings: { step: homeStrings.stripStep, next: homeStrings.stripNext, done: homeStrings.stripDone },
@@ -1047,10 +1051,44 @@ const surfaces = [
           csca: null,
           path: {
             view: chinaFinished.view, progress: chinaFinished.progress, documentsHref: "/portal/documents",
-            source: "application", readFailed: false, options: timelineOptions, strings: timelineStrings,
+            readFailed: false, options: timelineOptions, strings: timelineStrings,
             photo: beijingPhotoFixture,
             stripStrings: { step: homeStrings.stripStep, next: homeStrings.stripNext, done: homeStrings.stripDone },
             stage: "completed",
+          },
+          locale: "ru",
+          now: HOME_NOW,
+        }),
+      ),
+    ),
+  },
+  // 07.12.2026: страна выбрана, дела нет — в шапке «Главной» только «Все шаги» (кнопки «Сменить страну» нет: страну меняют
+  // в «Профиле»), строки текущего шага под шапкой нет.
+  {
+    name: "home-approved-path",
+    html: renderSurface(
+      "Главная — approved, страна выбрана — a11y",
+      pageShell(
+        null,
+        homeStrings.title,
+        null,
+        createElement(HomeView, {
+          tier: "approved",
+          displayName: "Айгерим Асанова",
+          studyCountry: "Китай",
+          intake: chinaNoCase.view.intake.label,
+          overview: null,
+          overviewFailed: false,
+          favorites: [favoriteUniversityFixture],
+          favoritesTotal: 1,
+          list: homeList([favoriteUniversityFixture]),
+          application: homeApplicationFixture,
+          path: {
+            view: chinaNoCase.view, progress: chinaNoCase.progress, documentsHref: null,
+            readFailed: false, options: timelineOptions, strings: timelineStrings,
+            photo: beijingPhotoFixture,
+            stripStrings: { step: homeStrings.stripStep, next: homeStrings.stripNext, done: homeStrings.stripDone },
+            stage: undefined,
           },
           locale: "ru",
           now: HOME_NOW,
@@ -1076,6 +1114,41 @@ const surfaces = [
             requestId: "0b9b3a4e-5c1d-4f6e-8a2b-7d3c9e1f2a4b",
             next: "/portal",
           }),
+        ),
+      ),
+    ),
+  },
+  // «Профиль → Страна поступления» (владелец, 07.12.2026): единственное место смены страны. Четыре состояния подряд:
+  // страна из анкеты и «Пока не решил», сохранённые (выбор закрыт, тихая кнопка «Сменить страну»), выбора нет (выбор
+  // открыт сразу) и выбор не прочитался (тот же выбор и сообщение).
+  {
+    name: "profile-country",
+    html: renderSurface(
+      "Профиль — Страна поступления — a11y",
+      pageShell(
+        null,
+        profileStrings.title,
+        null,
+        createElement(
+          "div",
+          { className: "pt-profile-sections" },
+          ...[
+            { choice: "MY", source: "application", readFailed: false },
+            { choice: TIMELINE_UNDECIDED, source: "saved", readFailed: false },
+            { choice: null, source: "none", readFailed: false },
+            { choice: null, source: null, readFailed: true },
+          ].map((state, index) =>
+            createElement(
+              "section",
+              { key: index, "aria-labelledby": `portal-profile-country-${index}`, className: "pt-profile-card" },
+              createElement(
+                "h2",
+                { id: `portal-profile-country-${index}`, className: "pt-section-title" },
+                createElement(ProfileIcon, { name: "country" }),
+                timelineStrings.choiceGroup,
+              ),
+              createElement(CountryChoiceSetting, { ...state, options: timelineOptions, strings: timelineStrings }),
+            )),
         ),
       ),
     ),

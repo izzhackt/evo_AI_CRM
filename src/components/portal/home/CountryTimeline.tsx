@@ -8,14 +8,10 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  useTransition,
-  type KeyboardEvent,
   type ReactNode,
 } from "react";
 
 import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
-import type { CountryChoiceSource } from "@/lib/portal/country-choice";
-import { setStudentCountryChoiceAction } from "@/lib/portal/country-choice-actions";
 import type { CountryTimelineView, TimelineStepProgress, TimelineViewStep } from "@/lib/portal/country-timeline";
 import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
 import { JOURNEY_ANCHOR } from "@/lib/portal/journey-anchor";
@@ -23,6 +19,7 @@ import { journeyStrip } from "@/lib/portal/journey-strip";
 import type { PlacePhoto } from "@/lib/portal/university-tiles";
 
 import { PlaceImage } from "../universities/PlaceImage";
+import { CountryPicker, useCountryChoiceSave, type CountryOption } from "../CountryPicker";
 
 /**
  * «Путь поступления» (S4, план §8.4; контракт docs/portal/country-timeline-contract.md
@@ -31,11 +28,10 @@ import { PlaceImage } from "../universities/PlaceImage";
  * локализовал путь (`selectCountryTimeline`): сюда приходит только он, без
  * всех файлов контента. Шаги раскрываются в пункты (только чтение, отметок
  * нет); раскрытые шаги помнит браузер, ключ с `file` и `contentVersion`.
- * Выбор страны пишет `set_student_country_choice_v1` через серверный экшен:
- * новый requestId на каждое действие, тот же при повторе после сбоя.
+ * Первый выбор страны (`view = null`) пишет `set_student_country_choice_v1` через серверный экшен
+ * (`CountryPicker`): новый requestId на каждое действие, тот же при повторе после сбоя.
+ * Сменить страну здесь нельзя (владелец, 07.12.2026): это «Профиль → Страна поступления».
  */
-
-export type CountryOption = Readonly<{ code: string; label: string }>;
 
 type Strings = PortalStrings<"timeline">;
 
@@ -199,83 +195,10 @@ function StepPanel({ step, strings, panelId }: Readonly<{ step: TimelineViewStep
   );
 }
 
-function CountryPicker({
-  id,
-  options,
-  current,
-  savingCode,
-  busy,
-  lead,
-  strings,
-  onChoose,
-  onCancel,
-}: Readonly<{
-  id: string;
-  options: readonly CountryOption[];
-  current: string | null;
-  savingCode: string | null;
-  busy: boolean;
-  lead: string | null;
-  strings: Strings;
-  onChoose: (code: string) => void;
-  onCancel: (() => void) | null;
-}>) {
-  const labelId = `${id}-label`;
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape" && onCancel) {
-      event.preventDefault();
-      onCancel();
-    }
-  };
-  return (
-    <div id={id} className="pt-journey-picker" role="group" aria-labelledby={labelId} onKeyDown={onKeyDown}>
-      <p id={labelId} className={lead ? "pt-journey-picker-lead" : "pt-sr-only"}>
-        {lead ? <span className="pt-sr-only">{strings.choiceGroup}. </span> : strings.choiceGroup}
-        {lead}
-      </p>
-      <ul className="pt-journey-options">
-        {options.map((option) => {
-          const pressed = option.code === current;
-          const saving = option.code === savingCode;
-          return (
-            <li key={option.code}>
-              <button
-                type="button"
-                className="pt-journey-option"
-                data-option={option.code}
-                aria-pressed={pressed}
-                aria-disabled={busy || undefined}
-                data-saving={saving || undefined}
-                onClick={() => onChoose(option.code)}
-              >
-                <span className="pt-journey-option-name">{option.label}</span>
-                {saving ? (
-                  <span className="pt-journey-option-mark">{strings.saving}</span>
-                ) : pressed ? (
-                  <span className="pt-journey-option-mark">
-                    <Icon path={ICON.check} className="pt-journey-option-icon" />
-                    {strings.current}
-                  </span>
-                ) : null}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {onCancel ? (
-        <button type="button" className="pt-btn-ghost pt-journey-cancel" onClick={onCancel}>
-          {strings.cancelChange}
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
 export function CountryTimeline({
   view,
   progress = null,
   documentsHref = null,
-  source,
   readFailed,
   options,
   strings,
@@ -290,8 +213,6 @@ export function CountryTimeline({
   progress?: Readonly<Record<string, TimelineStepProgress>> | null;
   /** «Документы» кабинета, если студенту они открыты; текущий шаг этапа документов ведёт туда. */
   documentsHref?: string | null;
-  /** Откуда выбор; `null`, если чтение выбора не удалось. */
-  source: CountryChoiceSource | null;
   readFailed: boolean;
   /** Шесть стран и «Пока не решил» (код UNDECIDED), названия из study-countries.json. */
   options: readonly CountryOption[];
@@ -318,17 +239,11 @@ export function CountryTimeline({
   const headingId = `${baseId}-heading`;
   const pickerId = `${baseId}-picker`;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const changeRef = useRef<HTMLButtonElement>(null);
-  const pickerWrapRef = useRef<HTMLDivElement>(null);
   const nowRef = useRef<HTMLDivElement>(null);
 
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [savingCode, setSavingCode] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState(0);
-  const [busy, startTransition] = useTransition();
-  // Повтор после сбоя идёт с тем же requestId: RPC вернёт исходную квитанцию.
-  const retry = useRef<{ country: string; requestId: string } | null>(null);
+  // Первый выбор страны; повтор после сбоя идёт с тем же requestId (внутри `useCountryChoiceSave`).
+  const { busy, savingCode, failed, save } = useCountryChoiceSave(() => setSavedCount((count) => count + 1));
 
   const progressOf = (id: string): TimelineStepProgress | null => progress?.[id] ?? null;
   const doneSteps = view?.steps.filter((step) => progressOf(step.id) === "done") ?? [];
@@ -379,71 +294,17 @@ export function CountryTimeline({
     </button>
   );
 
-  const showPicker = view === null || pickerOpen;
-
-  // Фокус: открытый выбор начинается с текущей страны; после сохранения фокус
-  // переходит на заголовок блока, и читалка называет новую страну.
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const root = pickerWrapRef.current;
-    const target = root?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
-      ?? root?.querySelector<HTMLButtonElement>(".pt-journey-option");
-    target?.focus();
-  }, [pickerOpen]);
-
+  // После сохранения фокус переходит на заголовок блока, и читалка называет новую страну.
   useEffect(() => {
     if (savedCount > 0) headingRef.current?.focus();
   }, [savedCount]);
-
-  const closePicker = () => {
-    setPickerOpen(false);
-    setFailed(false);
-    changeRef.current?.focus();
-  };
-
-  const choose = (code: string) => {
-    if (busy) return;
-    if (view && code === view.choice && source === "saved") {
-      closePicker();
-      return;
-    }
-    const requestId = retry.current?.country === code ? retry.current.requestId : crypto.randomUUID();
-    retry.current = { country: code, requestId };
-    setFailed(false);
-    setSavingCode(code);
-    startTransition(async () => {
-      let ok = false;
-      try {
-        ok = (await setStudentCountryChoiceAction(code, requestId)).ok;
-      } catch {
-        ok = false;
-      }
-      startTransition(() => {
-        setSavingCode(null);
-        if (ok) {
-          retry.current = null;
-          setPickerOpen(false);
-          setSavedCount((count) => count + 1);
-        } else {
-          setFailed(true);
-        }
-      });
-    });
-  };
 
   const title = view
     ? view.countryName
       ? formatPortalString(strings.headingCountry, { country: view.countryName })
       : strings.heading
     : strings.chooseTitle;
-  // Откуда страна. На шапке «Главной» подписи нет (19.11.2026, пользователь выбрал шапку без неё): её говорит выбор
-  // страны, когда студент его открывает.
-  const sourceNote = source === "application"
-    ? strings.sourceApplication
-    : source === "case"
-      ? strings.sourceCase
-      : null;
-  // Фото — только своей страны: после смены страны до обновления страницы шапка идёт без фото.
+  // Фото — только своей страны: если страна пути и страна фото разошлись, шапка идёт без фото.
   const headPhoto = view && photo && photo.country === view.choice ? photo.image : null;
   const timed = view?.steps.some((step) => step.timing !== null) ?? false;
   const total = view?.steps.length ?? 0;
@@ -476,19 +337,8 @@ export function CountryTimeline({
           {hero}
           {/* Заголовок блока для читалки: путь страны под приветствием-h1. */}
           <h2 id={headingId} ref={headingRef} tabIndex={-1} className="pt-sr-only">{title}</h2>
-          <div className="pt-journey-change">
-            {nowRow ? null : foldButton}
-            <button
-              ref={changeRef}
-              type="button"
-              className="pt-btn-ghost"
-              aria-expanded={pickerOpen}
-              aria-controls={pickerOpen ? pickerId : undefined}
-              onClick={() => (pickerOpen ? closePicker() : setPickerOpen(true))}
-            >
-              {strings.changeCountry}
-            </button>
-          </div>
+          {/* Кнопки «Сменить страну» нет (07.12.2026): ряд остаётся только для «Все шаги» без строки текущего шага. */}
+          {nowRow ? null : <div className="pt-journey-change">{foldButton}</div>}
         </header>
       ) : (
       <header className="pt-journey-head" data-photo={headPhoto ? "" : undefined}>
@@ -518,41 +368,28 @@ export function CountryTimeline({
             <p className="pt-journey-intake-note">{strings.chooseLead}</p>
           )}
         </div>
-        {view ? (
-          <div className="pt-journey-change">
-            {/* Без строки под шапкой «Все шаги» стоит в шапке рядом со сменой страны, а не одна внизу (перенесено из #1423, Айвар). */}
-            {nowRow ? null : foldButton}
-            <button
-              ref={changeRef}
-              type="button"
-              className="pt-btn-ghost"
-              aria-expanded={pickerOpen}
-              aria-controls={pickerOpen ? pickerId : undefined}
-              onClick={() => (pickerOpen ? closePicker() : setPickerOpen(true))}
-            >
-              {strings.changeCountry}
-            </button>
-            {sourceNote ? <p className="pt-journey-source">{sourceNote}</p> : null}
-          </div>
-        ) : null}
+        {/* Без строки под шапкой «Все шаги» стоит в шапке, а не одна внизу (перенесено из #1423, Айвар). Кнопки
+            «Сменить страну» нет (07.12.2026): страну меняют в «Профиле». */}
+        {view && !nowRow ? <div className="pt-journey-change">{foldButton}</div> : null}
       </header>
       )}
 
       <p role="status" className="pt-sr-only">{busy ? strings.saving : ""}</p>
       {readFailed ? <p role="alert" className="pt-journey-alert">{strings.readError}</p> : null}
 
-      {showPicker ? (
-        <div ref={pickerWrapRef} className="pt-journey-picker-wrap" data-mode={view ? "change" : "choose"}>
+      {/* Выбор открыт только пока страны нет: её смена живёт в «Профиле» (`profile/CountryChoiceSetting`). */}
+      {view === null ? (
+        <div className="pt-journey-picker-wrap" data-mode="choose">
           <CountryPicker
             id={pickerId}
             options={options}
-            current={view?.choice ?? null}
+            current={null}
             savingCode={savingCode}
             busy={busy}
-            lead={view ? (hero && sourceNote ? `${sourceNote} ${strings.changeLead}` : strings.changeLead) : null}
+            lead={null}
             strings={strings}
-            onChoose={choose}
-            onCancel={view ? closePicker : null}
+            onChoose={save}
+            onCancel={null}
           />
           {failed ? <p role="alert" className="pt-journey-alert">{strings.saveError}</p> : null}
         </div>

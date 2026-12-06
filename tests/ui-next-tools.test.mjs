@@ -62,6 +62,33 @@ test("«База знаний»: новый вид единственный, р�
   assert.match(read("src/components/staff/knowledge/KnowledgeDocuments.tsx"), /allowExport=\{embedded\}/u);
 });
 
+test("«Факты» — вкладка «Базы знаний» (07.12.2026): тот же экран, те же права, читаются только в своей вкладке; прежний адрес «Настроек» ведёт сюда", () => {
+  for (const mode of ["admin-cookie", "admin-no-cookie"]) {
+    const facts = html(`knowledge-facts:${mode}`);
+    assert.match(facts, /data-testid="v3-knowledge-next"/u, `${mode}: рамка «Базы знаний»`);
+    assert.match(facts, /aria-current="page"[^>]*>Факты</u, `${mode}: «Факты» — текущая вкладка`);
+    assert.equal(count(facts, /<h1[ >]/gu), 1, `${mode}: один h1`);
+    assert.match(facts, /aria-label="Список фактов"/u, `${mode}: таблица фактов`);
+    assert.match(facts, /placeholder="Найти факт"/u, `${mode}: поиск`);
+    assert.match(text(facts), /Добавить факт/u, `${mode}: администратор с правом управлять агентами добавляет факт`);
+    assert.ok(count(facts, /data-testid="v3-company-fact-verify"/gu) > 0, `${mode}: «Проверено» в строках`);
+    assert.match(text(facts), /Проверено/u, `${mode}: колонка «Проверено»`);
+    assert.equal(pages.get(`knowledge-facts:${mode}`).factReads, 1, `${mode}: одно чтение фактов`);
+  }
+  // Факты читаются только во вкладке «Факты»: другие вкладки базы знаний за ними не ходят.
+  for (const name of ["knowledge-library", "knowledge-documents", "knowledge-snippets"]) assert.equal(pages.get(`${name}:admin-cookie`).factReads, 0, name);
+  // Доступ прежний: просмотр роли и сотрудник без прав администратора «Факты» не открывают и ничего не читают (в «Настройках» их тоже не было).
+  for (const mode of ["preview-cookie", "staff-cookie"]) {
+    assert.equal(pages.get(`knowledge-facts:${mode}`).rejected, "knowledge_forbidden", mode);
+    assert.equal(pages.get(`knowledge-facts:${mode}`).factReads, 0, `${mode}: без чтения`);
+  }
+  // `/settings?section=facts` (ссылки и закладки до переезда) уводит в «Базу знаний» до любого чтения.
+  for (const mode of MODES) {
+    assert.equal(pages.get(`settings-facts:${mode}`).redirect, "/knowledge?section=facts", mode);
+    assert.equal(pages.get(`settings-facts:${mode}`).factReads, 0, `${mode}: без чтения`);
+  }
+});
+
 test("«Командный чат»: новая рамка у каждой роли (#1327); один h1 — шапка страницы; движок чата тот же", () => {
   for (const mode of MODES) {
     const next = html(`team-chat:${mode}`);
@@ -106,9 +133,9 @@ test("«Документы»: те же файлы, папки студенто�
   assert.match(html("knowledge-documents:admin-cookie"), /data-company-file-search/u, "поиск документов — тот же атрибут");
 });
 
-test("«База знаний»: рамка с тремя вкладками-ссылками и список материалов; адреса разделов прежние", () => {
+test("«База знаний»: рамка с четырьмя вкладками-ссылками («Факты» — сразу за «Материалами») и список материалов; адреса разделов прежние", () => {
   const library = html("knowledge-library:admin-cookie");
-  assert.deepEqual(all(library.slice(library.indexOf('data-testid="queue-view-tabs"')), /<a [^>]*href="([^"]+)"/gu).slice(0, 3), ["/knowledge", "/knowledge?section=documents", "/knowledge?section=snippets"]);
+  assert.deepEqual(all(library.slice(library.indexOf('data-testid="queue-view-tabs"')), /<a [^>]*href="([^"]+)"/gu).slice(0, 4), ["/knowledge", "/knowledge?section=facts", "/knowledge?section=documents", "/knowledge?section=snippets"]);
   assert.match(library, /aria-current="page"[^>]*>Материалы</u, "Материалы — текущий раздел");
   assert.match(library, /data-testid="knowledge-library"/u);
   assert.match(library, /aria-label="Папки базы знаний"/u, "дерево папок слева");

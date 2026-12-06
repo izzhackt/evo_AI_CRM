@@ -1,4 +1,4 @@
-// «Мозг компании» (миграция 381, 28.11.2026): экран «Настройки → Факты», его чтения и действия. Данные синтетические; настоящие
+// «Мозг компании» (миграция 381, 28.11.2026): экран «Факты» («База знаний», до 07.12.2026 — «Настройки»), его чтения и действия. Данные синтетические; настоящие
 // модули собираются esbuild с подменой только границ (`server-only`, клиент базы, охрана страницы, действия формы).
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/ai-agents-facts-ui.test.mjs
@@ -174,8 +174,8 @@ const actions = async () => (actionsModule ??= await bundle("actions", `export *
 let viewModule;
 const view = async () => (viewModule ??= await bundle("view", `
 import { renderToStaticMarkup } from "react-dom/server";
-import { CompanyFactsNext } from "@/components/staff/settings-next/CompanyFactsNext";
-import { CompanyFactForm, CompanyFactRetire, CompanyFactVerifyButton } from "@/components/staff/settings/CompanyFactForm";
+import { CompanyFactsNext } from "@/components/staff/knowledge/facts/CompanyFactsNext";
+import { CompanyFactForm, CompanyFactRetire, CompanyFactVerifyButton } from "@/components/staff/knowledge/facts/CompanyFactForm";
 export const html = {
   list: (props) => renderToStaticMarkup(<CompanyFactsNext {...props} />),
   form: (fact) => renderToStaticMarkup(<CompanyFactForm fact={fact} />),
@@ -251,7 +251,7 @@ test("the save action: preview and malformed forms are refused before the databa
     p_organization_id: ID(1), p_fact_id: ID(3), p_request_id: ID(200),
     p_patch: { statementRu: "Новый текст", statementKy: null, statementEn: null, source: "owner", sourceRef: null, markVerified: true },
   });
-  assert.deepEqual(globalThis.__revalidated, ["/settings"]);
+  assert.deepEqual(globalThis.__revalidated, ["/knowledge"], "the «Факты» tab of «База знаний» reads again");
 
   // A new fact carries its topic and audience; an edit never does.
   globalThis.__rpc.calls = [];
@@ -365,7 +365,7 @@ test("an empty list says what to do; broken reads are one sentence", async () =>
   assert.match(strip(html.list({ read: { status: "not_ready" }, readOnly: false })), /Раздел готовится\./u);
   const down = strip(html.list({ read: { status: "unavailable" }, readOnly: false }));
   assert.match(down, /Не удалось прочитать факты\./u);
-  assert.match(down, /href="\/settings\?section=facts"/u);
+  assert.match(down, /href="\/knowledge\?section=facts"/u);
   const cut = strip(html.list({ read: { status: "available", data: DATA([FACT(1)], { truncated: true }) }, readOnly: false }));
   assert.match(cut, /Показана часть фактов\./u);
 });
@@ -404,16 +404,11 @@ test("the forms: a new fact asks for topic and audience; an edit keeps them fixe
 
 /* ------------------------------------------------------------------------------------- проводка */
 
-test("«Факты» is a settings section read only for its own section, rendered by its own branch, with no new vocabulary", () => {
-  const types = read("src/components/staff/settings/types.ts");
-  assert.match(types, /\{ key: "facts", view: null, title: "Факты" \}/u);
-  const page = read("src/app/(staff)/settings/page.tsx");
-  assert.match(page, /const companyFactsRead = section === "facts" \? readCompanyFacts\(actor\) : Promise\.resolve\(undefined\);/u);
-  assert.ok(page.indexOf("const companyFactsRead") > page.indexOf("if (actor.systemRole !== \"admin\")"), "read only after the non-Admin early return");
-  assert.match(read("src/components/staff/settings-next/SettingsSection.tsx"), /section === "facts" && props\.companyFacts\) return <CompanyFactsNext \{\.\.\.props\.companyFacts\} \/>/u);
-  assert.match(read("src/lib/v3/settings-next-props.ts"), /companyFacts: section === "facts" && input\.companyFacts \? \{ read: input\.companyFacts, readOnly: input\.reportsReadOnly \} : undefined/u);
+// Где экран живёт (вкладка «Базы знаний», прежний адрес «Настроек», кто его открывает и когда он читается) проверяет настоящая страница:
+// tests/ui-next-tools.test.mjs («Факты»).
+test("the facts screen has no new vocabulary and talks to the database only through the staff client", () => {
   // Words live in wording.ts: no Cyrillic label table in the components or the source.
-  for (const file of ["src/components/staff/settings-next/CompanyFactsNext.tsx", "src/lib/v3/company-facts-source.ts", "src/lib/ai-agents/company-facts.ts"]) {
+  for (const file of ["src/components/staff/knowledge/facts/CompanyFactsNext.tsx", "src/lib/v3/company-facts-source.ts", "src/lib/ai-agents/company-facts.ts"]) {
     assert.doesNotMatch(read(file), /(client|internal|owner|agent_instruction): ?"[А-Яа-я]/u, `${file} holds no private label table`);
   }
   // The actions are server actions and call only the source; the source calls only the three database functions.
@@ -424,7 +419,7 @@ test("«Факты» is a settings section read only for its own section, render
 });
 
 test("no label of the facts screen is written in the components: all of them come from wording.ts", () => {
-  for (const file of ["src/components/staff/settings-next/CompanyFactsNext.tsx", "src/components/staff/settings-next/company-fact-columns.tsx", "src/components/staff/settings/CompanyFactForm.tsx"]) {
+  for (const file of ["src/components/staff/knowledge/facts/CompanyFactsNext.tsx", "src/components/staff/knowledge/facts/company-fact-columns.tsx", "src/components/staff/knowledge/facts/CompanyFactForm.tsx"]) {
     const code = read(file).replace(/\/\*[\s\S]*?\*\//gu, "").replace(/^\s*\/\/.*$/gmu, "");
     const lines = code.split("\n").filter((line) => /[А-Яа-я]/u.test(line));
     assert.deepEqual(lines, [], `${file} has Russian text outside wording.ts`);

@@ -15,7 +15,7 @@ import { exactActionStringFields } from "./server/action-form-fields";
 import { retireCompanyFact, saveCompanyFact } from "./v3/company-facts-source";
 
 /**
- * «Настройки → Факты» («мозг компании», миграция 381): добавить или поправить факт и снять его. Просмотр роли отказывает до любого
+ * «База знаний → Факты» («мозг компании», миграция 381): добавить или поправить факт и снять его. Просмотр роли отказывает до любого
  * чтения и записи; дальше один вызов RPC с id запроса: права (`ai.agent.manage`), «Проверено», версия и повтор решает база.
  * Id запроса форма повторяет при неизвестном итоге, и база отвечает прежней квитанцией, а не второй записью.
  */
@@ -62,7 +62,7 @@ export async function saveCompanyFactAction(previous: CompanyFactFormState, form
   }
   const result = await saveCompanyFact(actor, { factId, patch, requestId });
   if (result.status !== "saved" && result.status !== "unchanged") return fail(result.status, requestId, previous);
-  revalidatePath("/settings");
+  revalidatePath("/knowledge");
   return { status: result.status, requestId };
 }
 
@@ -75,6 +75,6 @@ export async function retireCompanyFactAction(previous: CompanyFactFormState, fo
   if (!fields || !requestId || !factId) return fail("invalid", requestId, previous);
   const result = await retireCompanyFact(actor, factId, requestId);
   if (result.status !== "retired") return fail(result.status, requestId, previous);
-  revalidatePath("/settings");
+  revalidatePath("/knowledge");
   return { status: "retired", requestId };
 }

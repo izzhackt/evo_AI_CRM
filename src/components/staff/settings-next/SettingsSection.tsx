@@ -1,4 +1,3 @@
-import { CompanyFactsNext } from "./CompanyFactsNext";
 import { PaymentDetailsNext } from "./PaymentDetailsNext";
 import { CountryCuratorsNext } from "./CountryCuratorsNext";
 import { DeletionNext } from "./DeletionNext";
@@ -37,7 +36,6 @@ function SectionBody(props: SettingsNextProps) {
       ? <StudentAccountsNext {...props.studentAccounts} />
       : <p className="t-body-compact text-fg-2">В режиме просмотра роли портал не создаётся.</p>;
   }
-  if (section === "facts" && props.companyFacts) return <CompanyFactsNext {...props.companyFacts} />;
   if (section === "videos" && props.timelineVideos) return <TimelineVideosNext {...props.timelineVideos} />;
   if (section === "journal" && props.journal) return <JournalNext {...props.journal} />;
   if (section === "deletion" && props.deletion) return <DeletionNext {...props.deletion} nowIso={props.nowIso} />;

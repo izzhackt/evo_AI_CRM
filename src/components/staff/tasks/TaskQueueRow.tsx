@@ -13,7 +13,6 @@ import type { QueueTask } from "@/lib/v3/task-queue";
 import { taskStatus } from "@/lib/v3/wording";
 
 import { DueWord } from "../blocks/DueWord";
-import { Initials } from "../blocks/Initials";
 import { StatusChip } from "../blocks/StatusChip";
 import { DialButton } from "../telephony/DialButton";
 import { dueWordOf, queueDue } from "../queue/due-bucket";
@@ -366,9 +365,8 @@ export function TaskQueueRow({
       </div>
 
       {showAssignee && !stacked ? (
-        <p className="hidden min-w-0 items-center gap-2 t-body-compact text-fg-2 @3xl:flex" title={task.assigneeDisplayName}>
-          <Initials name={task.assigneeDisplayName} decorative />
-          <span className="truncate">{task.assigneeDisplayName}</span>
+        <p className="hidden min-w-0 t-body-compact text-fg-2 @3xl:block" title={task.assigneeDisplayName}>
+          <span className="block truncate">{task.assigneeDisplayName}</span>
         </p>
       ) : null}
 

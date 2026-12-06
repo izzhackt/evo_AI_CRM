@@ -382,7 +382,7 @@ test("the home lifts «Мой список» next to the case and keeps the expl
   // Шапка (18.11.2026, выбор пользователя): набор рядом со страной и отсчёт до ближайшей даты; куратора в шапке нет.
   const hero = source("src/components/portal/home/HomeHero.tsx");
   assert.equal(hero.match(/<h1 /gu)?.length, 1, "one h1: the greeting");
-  assert.doesNotMatch(hero, /curator|accountInitials/u);
+  assert.doesNotMatch(hero, /curator/u);
   assert.match(view, /const nearest = upcomingHomeDates\(dated, today\)\[0\] \?\? null;/u);
   assert.match(page, /intake=\{journey\.view\?\.intake\.label \?\? null\}/u);
   assert.match(hero, /className="pt-home-hero-count"/u);

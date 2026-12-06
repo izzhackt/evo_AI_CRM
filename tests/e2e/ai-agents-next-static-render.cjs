@@ -158,7 +158,7 @@ const params = new URLSearchParams(fixture.search);
 const tab = params.get("tab") ?? "command";
 const runId = params.get("run");
 // Данные одной сцены в других состояниях — параметрами адреса файла: ?agent=<ключ> и ?drafts=<число ждущих> (страница агента), ?hub=<состояние> (главная):
-// waiting (по умолчанию: строка «13 ждут решения» с инициалами), plain (черновиков нет — строки нет),
+// waiting (по умолчанию: строка «13 ждут решения»), plain (черновиков нет — строки нет),
 // running / running-staff (идёт работа; второе — не администратор), key (ключ Claude не задан), off (ни один агент не включён),
 // unsynced (агенты включены, но ни один не синхронизирован),
 // preview (просмотр роли «Приёмная»), no-runs (за 7 дней агенты не запускались), unavailable / denied / not-ready (список агентов
@@ -193,7 +193,7 @@ if (fixture.path === "/ai-agents") {
   const list = aiAgentsListOnly(notAdmin ? { ...base, isAdmin: false, canManage: false } : base, keys);
   const failure = { unavailable: "unavailable", denied: "denied", "not-ready": "not_ready" }[hubMode];
   page = h(NextAgentsView, {
-    read: failure ? { status: failure } : F.available(list), view: hubView, running: F.HUB_NOW.running, faces: ["АТ", "ЭС", "НБ"],
+    read: failure ? { status: failure } : F.available(list), view: hubView, running: F.HUB_NOW.running,
     runtimeConfigured: hubMode !== "key", preview: hubMode.startsWith("preview"), previewRole: hubMode === "preview" ? "Приёмная" : hubMode === "preview-sales" ? "Продажи" : null,
     hasDefault: hubMode === "unset" ? {} : nextAgentsHasDefault(keys),
   });

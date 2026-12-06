@@ -5,7 +5,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { dueWordOf } from "../src/components/staff/queue/due-bucket.ts";
-import { personInitials } from "../src/components/staff/queue/person-name.ts";
 import { progressOf } from "../src/components/staff/blocks/progress.ts";
 import { QUEUE_PASSIVE_POPOVER, popoverBlocksQueueKeys } from "../src/components/staff/queue/queue-navigation.ts";
 import { resumedUndoDeadline } from "../src/components/staff/tasks/undo-deadline.ts";
@@ -41,7 +40,7 @@ const render = (script, ...flags) => new Map(JSON.parse(execFileSync(
 const blocks = render("blocks-static-render.cjs");
 const css = read("src/app/(staff)/staff.css");
 const NOW = new Date("2026-09-26T06:00:00.000Z");
-const BLOCK_CLASSES = /\bv3-(?:chip|stage|phase-dot|due|initials|progress|track|toasts?)\b/u;
+const BLOCK_CLASSES = /\bv3-(?:chip|stage|phase-dot|due|progress|track|toasts?)\b/u;
 const textOf = (html) => html.replace(/<[^>]+>/gu, "").trim();
 
 // --- слова этапов (Э1.4, умолчания владельца 26.09) -------------------------
@@ -155,21 +154,6 @@ test("chips always carry a word; colour only supports it, phase colour only with
     if (/^(?:stage|track)-/u.test(name)) continue;
     assert.doesNotMatch(html, /data-phase=/u, `${name} has no phase colour`);
   }
-});
-
-// --- инициалы ---------------------------------------------------------------
-
-test("initials are a neutral circle: no per-person colour, the name in the title and for screen readers", () => {
-  assert.equal(personInitials("Имя Фамилия"), "ИФ");
-  assert.equal(personInitials("Администратор (синтетический)"), "А");
-  assert.equal(personInitials("  "), "");
-  const one = blocks.get("initials");
-  const other = blocks.get("initials-other");
-  assert.equal(one, '<span class="v3-initials t-caption" title="Имя Фамилия"><span aria-hidden="true">ИФ</span><span class="sr-only">Имя Фамилия</span></span>');
-  assert.equal(one.replace(/Имя Фамилия|ИФ/gu, ""), other.replace(/Другое Имя|ДИ/gu, ""), "two people differ only by their letters and name");
-  assert.doesNotMatch(one + other, /style=|data-color|--person/u);
-  assert.equal(blocks.get("initials-decorative"), '<span class="v3-initials t-caption" aria-hidden="true">ИФ</span>', "next to a written name the circle is only a drawing");
-  assert.equal(blocks.get("initials-empty"), "");
 });
 
 // --- полоса прогресса ---------------------------------------------------------
@@ -367,7 +351,7 @@ test("block styles live only under the staff CRM root, set no font sizes and kee
     for (const status of ["ok", "warn", "danger", "info", "accent"]) assert.notEqual(phase, next[status], "a phase is not a status colour");
   }
   assert.ok(contrast(next["on-accent"], next.accent) >= 4.5, "«сегодня»: white on red");
-  assert.ok(contrast(next["text-2"], next["surface-2"]) >= 4.5, "initials letters");
+  assert.ok(contrast(next["text-2"], next["surface-2"]) >= 4.5, "muted text on surface-2");
   assert.ok(contrast(next.surface, next.text) >= 4.5, "undo row");
   assert.match(css, /\.v3-world\[data-surface="staff"\] \.v3-due\[data-due="today"\] \{[^}]*background: var\(--accent\);[^}]*color: var\(--on-accent\);/u);
   assert.match(css, /\.v3-world\[data-surface="staff"\] \.v3-due\[data-due="overdue"\] \{\s*color: var\(--danger\);/u);

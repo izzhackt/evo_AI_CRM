@@ -6,7 +6,6 @@ import { createBrowserClient } from "@supabase/ssr";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { Icon } from "@/components/icons";
-import { Initials } from "@/components/staff/blocks/Initials";
 import { StageChip, StatusChip } from "@/components/staff/blocks/StatusChip";
 import type { PillTone } from "@/components/staff/Pill";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
@@ -443,7 +442,6 @@ function ThreadHeader({
             className="-my-1 -ms-2 inline-flex size-11 shrink-0 items-center justify-center rounded-nav text-fg-2 hover:bg-surface-2 hover:text-fg @2xl:hidden">
             <Icon name="arrow-left" size={20} className="shrink-0" />
           </Link>
-          {name ? <span className="mt-0.5 hidden shrink-0 @2xl:block"><Initials name={name} decorative /></span> : null}
           <div className="min-w-0">
             {/* Узко имя встаёт в две строки, а не в «Студент …»: с кем переписка — главное. */}
             <h2 className="t-section break-words text-fg @max-2xl:line-clamp-2 @2xl:truncate">{name ?? "Переписка"}</h2>
@@ -867,7 +865,6 @@ function CaseChatList({
               aria-current={active ? "page" : undefined}
               data-case-chat-row={row.studentCaseId}
               className={`flex w-full items-start gap-2.5 border-b border-border px-3 py-3 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring ${active ? "bg-accent-weak" : "hover:bg-surface-2"}`}>
-              <span className="mt-0.5 shrink-0"><Initials name={row.studentDisplayName} decorative /></span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate t-item text-fg">{row.studentDisplayName}</span>

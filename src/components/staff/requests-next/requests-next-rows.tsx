@@ -11,7 +11,6 @@ import {
   type RequestTriage,
 } from "@/lib/v3/requests-view";
 
-import { Initials } from "../blocks/Initials";
 import type { ViewProps } from "../requests/RequestsQueueView";
 import { TakeLeadButton } from "../requests/TakeLead";
 import { DialButton } from "../telephony/DialButton";
@@ -62,7 +61,6 @@ function TriageCell({ row, triage, props, listHref }: Readonly<{ row: RequestRow
     case "owner":
       return (
         <span className="flex min-w-0 items-center gap-2 t-body-compact text-fg">
-          {!triage.mine ? <Initials name={triage.name} decorative /> : null}
           <span className="min-w-0 truncate" title={triage.name}>{triage.name}</span>
         </span>
       );

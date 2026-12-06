@@ -12,6 +12,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { shortPersonName } from "../src/components/staff/queue/person-name.ts";
+
 const here = (path) => fileURLToPath(new URL(`./e2e/${path}`, import.meta.url));
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const spawnJson = (script, flag) => new Map(JSON.parse(execFileSync(process.execPath, [here(script), flag], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 })).map((surface) => [surface.name, surface.html]));
@@ -570,21 +572,34 @@ test("«Воронка поступления» (25.11.2026): «Страна» �
   assert.doesNotMatch(page, /<BoardReset /u);
 });
 
-test("«Воронка поступления» (26.11.2026): длинная колонка — первые 20 дел и «Показать ещё»; куратор на карточке — видимым коротким именем, круг только украшает", () => {
+test("«Воронка поступления» (26.11.2026): длинная колонка — первые 20 дел и «Показать ещё»; куратор на карточке — видимым коротким именем, без круга с инициалами", () => {
   const column = read("src/components/staff/admissions-pipeline-next/AdmissionsColumnNext.tsx");
   assert.match(column, /const COLUMN_STEP = 20;/u);
   assert.match(column, /\{rows\.slice\(0, limit\)\.map\(/u);
   assert.match(column, /data-testid="v3-admissions-column-more"/u);
   assert.match(column, /useDroppable\(\{ id: stage/u, "бросить можно и на свёрнутую колонку");
-  // Решение владельца 06.11.2026 (подтверждено 27.11): «Умут М.» — видимый текст карточки, круг с буквами только украшает; «страна · вуз» — своя строка.
+  // Решение владельца 06.11.2026 (подтверждено 27.11): «Умут М.» — видимый текст карточки; «страна · вуз» — своя строка.
+  // 07.12.2026 владелец убрал круги с инициалами («БЖ», «АМ», «УМ») везде: у куратора на карточке только имя.
   const card = read("src/components/staff/admissions-pipeline-next/AdmissionsCardNext.tsx");
-  assert.match(card, /<span className="min-w-0 truncate">\{shortPersonName\(curator\)\}<\/span>/u, "имя куратора — видимый текст");
-  // Имя куратора — видимый текст на настоящей доске, а не подпись только для читалки.
-  for (const [, inner] of nextBoards.get("next-admissions").matchAll(/data-testid="v3-admissions-card-curator">([\s\S]*?)<\/p>/gu)) {
-    assert.match(inner, /<span class="min-w-0 truncate">[^<]+<\/span>/u);
-    assert.doesNotMatch(inner, /sr-only/u, "имя куратора не спрятано для глаз");
+  // Имя куратора — видимый текст на настоящей доске, полное — в подсказке; ни круга, ни подписи только для читалки.
+  const board = nextBoards.get("next-admissions");
+  const curators = [...board.matchAll(/<p class="[^"]*" title="([^"]+)" data-testid="v3-admissions-card-curator">([\s\S]*?)<\/p>/gu)];
+  assert.ok(curators.length > 0, "на доске есть карточки с куратором");
+  for (const [, full, inner] of curators) {
+    assert.equal(inner, shortPersonName(full), `«${full}» — коротким именем, одним текстом`);
+    assert.doesNotMatch(inner, /</u, "внутри строки куратора нет ни круга, ни вложенных подписей");
   }
+  assert.doesNotMatch(board, /v3-initials/u, "кругов с инициалами на доске нет");
   assert.match(card, /<p className="t-meta min-w-0 truncate pe-8 text-fg-2" title=\{secondLine\}>\{secondLine\}<\/p>/u, "«страна · вуз» — одна строка");
+});
+
+test("«Воронка продаж» (07.12.2026, владелец убрал инициалы): ответственный на карточке — коротким именем с полным в подсказке, кругов нет; в «Моих» его нет", () => {
+  const board = mainOf(nextBoards.get("next-sales"));
+  const owners = [...board.matchAll(/<span class="[^"]*" title="([^"]+)" data-testid="v3-pipeline-card-owner">([^<]*)<\/span>/gu)];
+  assert.ok(owners.length > 0, "на доске есть лиды с ответственным");
+  for (const [, full, shown] of owners) assert.equal(shown, shortPersonName(full), `«${full}» — «Имя Ф.»`);
+  assert.doesNotMatch(board, /v3-initials/u, "кругов с инициалами нет");
+  assert.doesNotMatch(mainOf(nextBoards.get("next-sales-mine")), /data-testid="v3-pipeline-card-owner"/u, "в «Моих» ответственный не назван");
 });
 
 test("«Воронка продаж»: пустой поиск по видимой доске с учётом фильтров, лид не на доске — сказано почему, замка у этапа нет", async () => {

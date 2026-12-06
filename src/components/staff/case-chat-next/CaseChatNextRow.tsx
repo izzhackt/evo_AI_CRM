@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/kit/StatusBadge";
-import { Initials } from "@/components/staff/blocks/Initials";
 import { rowTime, threadRowBadges } from "@/components/staff/case-chat/CaseChatThread";
 import { caseChatHref, type CaseChatQueue, type CaseChatThreadRow } from "@/lib/platform-case-chat-contract";
 import { cn } from "@/lib/utils";
@@ -22,7 +21,6 @@ export function CaseChatNextRow({ row, active, query, queue, readAt, membershipI
       data-case-chat-row={row.studentCaseId}
       className={cn("flex w-full items-start gap-2.5 border-b border-border px-3 py-3 text-start focus-visible:-outline-offset-2", active ? "bg-accent-weak" : "hover:bg-surface-2")}
     >
-      <span className="mt-0.5 shrink-0"><Initials name={row.studentDisplayName} decorative /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center justify-between gap-2">
           <span className="truncate t-item text-fg">{row.studentDisplayName}</span>

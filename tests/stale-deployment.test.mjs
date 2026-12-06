@@ -1046,7 +1046,6 @@ async function caseChatThread(error) {
     "next/navigation": { useRouter: () => ({ push() {} }), useSearchParams: () => new URLSearchParams("case=case-1") },
     "@supabase/ssr": realtime.module,
     "@/components/icons": { Icon: () => null },
-    "@/components/staff/blocks/Initials": { Initials: () => null },
     "@/components/staff/blocks/StatusChip": { StageChip: () => null, StatusChip: () => null },
     "@/components/staff/queue/queue-buttons": { QUEUE_SECONDARY: "" },
     "@/components/staff/queue/useAnchoredPopover": { useAnchoredPopover: () => ({ popoverId: "p", popoverStyle: {}, anchorProps: {} }) },

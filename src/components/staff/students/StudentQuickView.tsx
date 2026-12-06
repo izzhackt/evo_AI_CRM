@@ -10,7 +10,6 @@ import { admissionsPipelineDirectionOfCountry, stageLabel } from "@/lib/admissio
 import { caseDocumentsWords, taskStatus } from "@/lib/v3/wording";
 
 import { DueWord } from "../blocks/DueWord";
-import { Initials } from "../blocks/Initials";
 import { ProgressBar } from "../blocks/ProgressBar";
 import { StageTrack } from "../blocks/StageTrack";
 import { StatusChip } from "../blocks/StatusChip";
@@ -155,7 +154,7 @@ export function StudentQuickView({
           {/* Отказ возможен только по переданному делу, поэтому после него дело ждёт куратора — как в строке списка. */}
           {answered === "declined" ? <span className="font-medium text-danger">нужен куратор</span>
             : (row.currentCuratorDisplayName ? (
-              <span className="inline-flex items-center gap-2"><Initials name={row.currentCuratorDisplayName} decorative />{row.currentCuratorDisplayName}</span>
+              <span>{row.currentCuratorDisplayName}</span>
             ) : null) ?? (row.attentionFlags.includes("needs_curator") ? <span className="font-medium text-danger">нужен куратор</span> : <span className="text-fg-3">не назначен</span>)}
           {awaiting ? <span className="block font-medium text-warn">ждёт принятия</span> : null}
         </Fact>

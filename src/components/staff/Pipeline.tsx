@@ -17,9 +17,9 @@ import {
   boardTracks,
 } from "@/components/staff/board/Board";
 import { DueWord } from "@/components/staff/blocks/DueWord";
-import { Initials } from "@/components/staff/blocks/Initials";
 import { StageTrack } from "@/components/staff/blocks/StageTrack";
 import { dueWordOf, type DueWordView } from "@/components/staff/queue/due-bucket";
+import { shortPersonName } from "@/components/staff/queue/person-name";
 import { PipelineDecisionForm } from "@/components/staff/PipelineDecisionForm";
 import { ClosedLine, CloseRecordMenu } from "@/components/staff/closure/Closure";
 import { attributeReturn } from "@/components/staff/panel/side-panel";
@@ -161,7 +161,8 @@ function LeadCard({
     </p>
   ) : null;
   const actionLine = !(terminal && !lead.nextAction);
-  const initials = showOwner && owner ? <Initials name={owner} size="sm" /> : null;
+  // Ответственный — коротким именем («Имя Ф.»), полное — в подсказке; кругов с инициалами нет (решение владельца 07.12.2026).
+  const ownerName = showOwner && owner ? <span className="shrink-0 whitespace-nowrap t-meta text-fg-3" title={owner}>{shortPersonName(owner)}</span> : null;
 
   return (
     <article
@@ -185,15 +186,15 @@ function LeadCard({
         >
           {leadLabel(lead)}
         </Link>
-        {/* Переданный лид без действия: инициалы у имени, а не одни в строке. */}
-        {actionLine ? null : initials ? <span className="t-meta text-fg-3">{initials}</span> : null}
+        {/* Переданный лид без действия: ответственный у имени, а не один в строке. */}
+        {actionLine ? null : ownerName}
       </p>
       {actionLine ? (
         <p className="t-meta flex min-w-0 items-baseline gap-2 text-fg-3">
           <span className={`min-w-0 flex-1 truncate ${lead.nextAction ? "text-fg-2" : ""}`} title={lead.nextAction ?? undefined}>
             {lead.nextAction ?? "Без действия"}
           </span>
-          {initials}
+          {ownerName}
         </p>
       ) : null}
       {meta}

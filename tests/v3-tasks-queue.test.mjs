@@ -422,8 +422,11 @@ test("the assignee is marked wherever it has no column of its own", () => {
   assert.match(row, /<span class="hidden min-w-0 shrink-\[0\.5\] truncate @min-\[32rem\]:inline @3xl:hidden" title="Исполнитель: Айгүл Осмонова">· <span aria-hidden="true">исп\. Айгүл О\.<\/span><span class="sr-only">исполнитель Айгүл Осмонова<\/span><\/span>/u);
   // Phone: its own line with the full name.
   assert.match(row, /<p class="truncate pb-1 t-meta text-fg-2 @min-\[32rem\]:hidden" title="Исполнитель: Айгүл Осмонова"><span aria-hidden="true">исп\.<\/span><span class="sr-only">исполнитель<\/span> Айгүл Осмонова<\/p>/u);
-  // ≥48rem: its own column — a neutral initials circle beside the full name (Э1.3).
-  assert.match(row, /<p class="hidden min-w-0 items-center gap-2 t-body-compact text-fg-2 @3xl:flex" title="Айгүл Осмонова"><span class="v3-initials t-caption" aria-hidden="true">АО<\/span><span class="truncate">Айгүл Осмонова<\/span><\/p>/u);
+  // ≥48rem: its own column — the full name, no initials circle (owner 07.12.2026).
+  const column = row.match(/<p class="hidden min-w-0 t-body-compact text-fg-2 @3xl:block" title="Айгүл Осмонова">([\s\S]*?)<\/p>/u);
+  assert.ok(column, "the assignee column is there");
+  assert.equal(column[1].replace(/<[^>]+>/gu, ""), "Айгүл Осмонова");
+  assert.doesNotMatch(row, /v3-initials|>АО</u, "no initials anywhere in the row");
   // «Мои» shows no assignee at all.
   assert.doesNotMatch(surfaces.get("mine-default"), /исп\./u);
 });

@@ -8,29 +8,16 @@ import type { HubWaiting } from "./hub-wait";
 
 /**
  * «N ждут решения · Разобрать →» — одна тихая строка по центру (хаб C, холст владельца 29.11.2026; вместо тёмного островка):
- * «Разобрать» ведёт в «На одобрение» агента, у которого их больше всего (общей очереди нет, у каждого агента своя). Инициалы —
- * адресаты свежих черновиков: нейтральные круги, только буквы и только рисунок — число сказано словами; в области уже 336 px
- * (телефон 360 px) их нет, чтобы строка не переносилась. Ждать нечего — строки нет.
+ * «Разобрать» ведёт в «На одобрение» агента, у которого их больше всего (общей очереди нет, у каждого агента своя). Без
+ * инициалов адресатов (решение владельца 07.12.2026): число сказано словами. Ждать нечего — строки нет.
  */
-export function NextHubPending({ waiting: { total, href, agent }, faces, className }: Readonly<{ waiting: HubWaiting; faces: readonly string[]; className?: string }>) {
+export function NextHubPending({ waiting: { total, href, agent }, className }: Readonly<{ waiting: HubWaiting; className?: string }>) {
   return (
     <Link
       href={href}
       data-testid="v3-aia-pending"
       className={cn("group/pending inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full px-2 text-fg @2xl:gap-x-2.5", className)}
     >
-      {faces.length > 0 ? (
-        <span aria-hidden="true" className="hidden shrink-0 items-center @min-[21rem]:flex">
-          {faces.map((face, index) => (
-            <span
-              key={`${face}-${index}`}
-              className={cn("flex size-7 items-center justify-center rounded-full border-2 border-bg bg-surface-2 t-caption text-fg-2 @2xl:size-8", index > 0 && "-ms-1 @2xl:-ms-1.5")}
-            >
-              {face}
-            </span>
-          ))}
-        </span>
-      ) : null}
       <span className="t-label whitespace-nowrap">
         <span className="font-semibold tabular-nums">{total}</span> {pluralRu(total, ["ждёт", "ждут", "ждут"])} решения
       </span>

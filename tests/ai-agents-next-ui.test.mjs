@@ -106,7 +106,7 @@ export const html = {
   legacyBody: (props) => renderToStaticMarkup(<AgentBody {...props} />),
   // Каталог текстов читает сервер (страница): новому виду он приходит готовым, как в страницах ai-agents.
   nextPage: (props) => renderToStaticMarkup(<NextAgentPage {...props} defaults={nextAgentDefaults(props.detail.key, props.tab)} />),
-  nextHub: (read, runtimeConfigured, preview, extra = {}) => renderToStaticMarkup(<NextAgentsView read={served(read)} view={extra.view} running={extra.running} faces={extra.faces} runtimeConfigured={runtimeConfigured} preview={preview} previewRole={extra.previewRole} hasDefault={extra.hasDefault ?? nextAgentsHasDefault()} />),
+  nextHub: (read, runtimeConfigured, preview, extra = {}) => renderToStaticMarkup(<NextAgentsView read={served(read)} view={extra.view} running={extra.running} runtimeConfigured={runtimeConfigured} preview={preview} previewRole={extra.previewRole} hasDefault={extra.hasDefault ?? nextAgentsHasDefault()} />),
   // Модель старта хаба C на списке, как его отдаёт сервер.
   start: (list, extra = {}) => hubStart({ list: aiAgentsListOnly(list, AI_AGENT_KEYS), running: {}, runtimeConfigured: true, preview: false, hasDefault: nextAgentsHasDefault(), ...extra }),
   switches: (props) => renderToStaticMarkup(<NextAgentSwitches {...props} />),
@@ -322,8 +322,8 @@ const totalsOf = (markup) => [...(markup.match(/<dl[^>]*data-testid="v3-aia-week
 const weekKeys = (markup) => [...markup.matchAll(/data-testid="v3-aia-week-row-([a-z-]+)"/gu)].map((match) => match[1]);
 const weekRowOf = (markup, key) => markup.match(new RegExp(`<li[^>]*data-testid="v3-aia-week-row-${key}"[\\s\\S]*?</li>`, "u"))?.[0] ?? "";
 const quietOf = (markup) => textOf(markup.match(/<li[^>]*data-testid="v3-aia-week-quiet"[\s\S]*?<\/li>/u)?.[0] ?? "");
-/** Хаб в состоянии «агенты дочитаны»: повод идущего запуска и инициалы «N ждут решения», как отдаёт страница. */
-const NOW_VIEW = { running: F.HUB_NOW.running, faces: ["АТ", "ЭС", "НБ"] };
+/** Хаб в состоянии «агенты дочитаны»: повод идущего запуска, как отдаёт страница (инициалов адресатов нет с 07.12.2026). */
+const NOW_VIEW = { running: F.HUB_NOW.running };
 
 test("хаб C: старт «Что поручить агентам?» — тихая строка сверху, плитки агентов роли кнопками, поле выбранному агенту, «N ждут решения» и «Все агенты»; строк списка на старте нет", async () => {
   const { nextHub } = await views();
@@ -457,7 +457,7 @@ test("хаб C, «Все агенты и их работа» (`view=all`): св�
   assert.match(textOf(rules), /^ОАЭ, Турция Правил пока нет — выключены Написать правила/u);
   assert.equal(hrefOf(anchorOf(all, "v3-aia-write-rules")), "/ai-agents/curator-ae?tab=instructions");
   for (const key of ["curator-ae", "curator-tr"]) assert.doesNotMatch(all, new RegExp(`v3-aia-row-${key}`, "u"), `${key}: не отдельной строкой`);
-  assert.equal(textOf(pendingOf(all)), "АТ ЭС НБ 13 ждут решения · Разобрать : Продажи (Closer)", "«Разобрать» называет для читалки, чью очередь открывает (7 из 13 — на самой вкладке)");
+  assert.equal(textOf(pendingOf(all)), "13 ждут решения · Разобрать : Продажи (Closer)", "«Разобрать» называет для читалки, чью очередь открывает (7 из 13 — на самой вкладке); инициалов адресатов нет (07.12.2026)");
   assert.doesNotMatch(all, /v3-aia-island|<img|Считает продажи, воронку/u, "без островка, маскотов и строки роли агента");
 });
 
@@ -781,10 +781,10 @@ test("хаб C, «N ждут решения»: число — черновики
   const pending = of(F.LIST, NOW_VIEW);
   assert.doesNotMatch(pending, /\bsticky\b|\bshadow|АТ|ЭС|НБ/u, "тихий чип, а не тёмный островок; инициалов нет");
   assert.match(pending, /<span class="inline-flex h-9 max-w-full items-center gap-2 rounded-full border border-border bg-surface /u, "видимый чип 36 px внутри ссылки 44 px");
-  // На «Всех агентах» — прежняя строка «N ждут решения · Разобрать» с инициалами (рисунок), в узкой области — без них.
+  // На «Всех агентах» — прежняя строка «N ждут решения · Разобрать», без кругов с инициалами адресатов (решение владельца 07.12.2026).
   const all = pendingOf(strip(nextHub(F.available(F.LIST), true, false, { ...NOW_VIEW, view: "all" })));
-  assert.equal(textOf(all), "АТ ЭС НБ 13 ждут решения · Разобрать : Продажи (Closer)");
-  assert.match(all, /<span aria-hidden="true" class="hidden shrink-0 items-center @min-\[21rem\]:flex">/u, "в узкой области инициалов нет — строка не переносится");
+  assert.equal(textOf(all), "13 ждут решения · Разобрать : Продажи (Closer)");
+  assert.doesNotMatch(all, /rounded-full border-2/u, "кругов с буквами нет");
 });
 
 test("хаб C, роль с одним агентом (решение владельца 30.11.2026): ни ряда плиток, ни «×» — только подпись «@ Агент»; у администратора с «+» ряд остаётся", async () => {
@@ -900,7 +900,7 @@ test("хаб C на токенах: текст ≥4,5:1 (имена под пл�
   for (const [what, fg, backs] of [
     ["имя под плиткой", text2, [surface, watermark]], ["имя серой плитки (агент не берёт поручение)", text3, [surface, watermark]], ["выбранное имя", text, [surface, watermark]], ["«Работает» на столе", ok, [bg]], ["«Ошибка» на столе", danger, [bg]],
     ["«Нужно внимание» на столе", warn, [bg]], ["строка поля на листе", text2, [surface]], ["«ждут решения» в чипе", text, [surface]], ["число чипа — белым на графите", surface, [text]],
-    ["инициалы", text2, [surface2]], ["упоминание агента в поле", text, [surface2]], ["«@» упоминания", text2, [surface2]], ["ярлык «Авто вкл»", warn, [warnWeak, surface]],
+    ["упоминание агента в поле", text, [surface2]], ["«@» упоминания", text2, [surface2]], ["ярлык «Авто вкл»", warn, [warnWeak, surface]],
     ["пример поручения", text2, [surface, watermark, surface2]], ["тихие ссылки старта", text, [surface, watermark]], ["«Все агенты» на телефоне", text2, [surface, watermark]],
     ["вторая строка «Всех агентов» на листе", text3, [surface]], ["«!» знака на красном круге", onAccent, [danger]], ["подпись итога недели на листе", text3, [surface]],
     ["итог недели на листе", text, [surface]], ["числа агента за неделю на листе", text2, [surface]], ["тихая ссылка «Работа за 7 дней» на столе", text, [bg]],
@@ -938,15 +938,15 @@ test("хаб C на токенах: текст ≥4,5:1 (имена под пл�
   assert.match(loading, /<div className="hidden @2xl:flex @2xl:min-h-11 @2xl:items-center @2xl:justify-end">/u);
 });
 
-test("главная дочитывает хаб (`readAiAgentsHubNow`) один раз — списком роли; список недоступен — не дочитывает; в браузер уходят инициалы, а не имена", async () => {
+test("главная дочитывает хаб (`readAiAgentsHubNow`) один раз — списком роли; список недоступен — не дочитывает; адресаты черновиков в браузер не уходят", async () => {
   const { hubPage, hubElement } = await views();
   globalThis.__nowCalls = [];
   await hubPage(world(STAFF, "next", STAFF_LIST));
   assert.equal(globalThis.__nowCalls.length, 1, "одно чтение на страницу");
-  const [actor, list, options] = globalThis.__nowCalls[0];
+  const [actor, list, ...rest] = globalThis.__nowCalls[0];
   assert.deepEqual(actor, STAFF, "от имени вошедшего сотрудника");
   assert.deepEqual(list.agents.map((agent) => agent.key), ["sales"], "только агенты роли");
-  assert.deepEqual(options, { faces: false }, "старт инициалов не рисует — черновики для них не читаются");
+  assert.deepEqual(rest, [], "без просьбы о черновиках: инициалов нигде нет (07.12.2026)");
   for (const status of ["denied", "unavailable", "not_ready", "missing"]) {
     globalThis.__nowCalls = [];
     await hubPage(world(ADMIN, "next", { list: { status } }));
@@ -954,14 +954,14 @@ test("главная дочитывает хаб (`readAiAgentsHubNow`) один
   }
   const props = (await hubElement(world(ADMIN, "next"))).props;
   assert.deepEqual(props.running, F.HUB_NOW.running);
-  assert.deepEqual(props.faces, [], "старт инициалов не рисует — в браузер они не уходят");
+  assert.equal("faces" in props, false, "инициалов адресатов нет — в браузер не уходит ничего о них");
   assert.deepEqual(Object.keys(props.hasDefault).sort(), ["curator-ae", "curator-cn", "curator-eu", "curator-my", "curator-tr", "director", "sales"], "администратору — про всех семь агентов");
   assert.equal(JSON.stringify(props).includes("Синтетический"), false, "имена адресатов в браузер не уходят");
-  // «Все агенты» — единственный вид с инициалами: черновики читаются только для него, имена клиентов в браузер не уходят.
+  // «Все агенты» дочитывают так же, как старт: без черновиков, имена и инициалы клиентов в браузер не уходят (07.12.2026).
   globalThis.__nowCalls = [];
   const allProps = (await hubElement(world(ADMIN, "next"), { view: "all" })).props;
-  assert.deepEqual(globalThis.__nowCalls[0][2], { faces: true });
-  assert.deepEqual(allProps.faces, ["КС", "КС", "КС"], "«Клиент Синтетический 1» → «КС»");
+  assert.equal(globalThis.__nowCalls[0].length, 2);
+  assert.equal("faces" in allProps, false);
   assert.equal(JSON.stringify(allProps).includes("Синтетический"), false);
   // Роль получает булево «есть ли правила по умолчанию» только про своих агентов: про чужих браузеру не говорят ничего.
   assert.deepEqual(Object.keys((await hubElement(world(STAFF, "next", STAFF_LIST))).props.hasDefault), ["sales"], "продажнику — только «Продажи»");
@@ -979,7 +979,7 @@ test("главная дочитывает хаб (`readAiAgentsHubNow`) один
   globalThis.__nowCalls = [];
   const week = (await hubElement(world(STAFF, "next", STAFF_LIST), { view: "week" })).props;
   assert.deepEqual(globalThis.__nowCalls, [], "без дочитывания");
-  assert.deepEqual([week.running, week.faces], [{}, []]);
+  assert.deepEqual(week.running, {});
   assert.equal((await hubElement(world(PREVIEW_CURATOR, "next"))).props.previewRole, "Приёмная");
 });
 
@@ -998,7 +998,7 @@ test("настоящие `readAiAgents` и `readAiAgentsHubNow` с подста�
   assert.deepEqual((await readAiAgents(ACCOUNTANT)).data.agents, []);
   answer({ ai_agents_list_v1: () => ({ data: null, error: { code: "42501", message: "ai_agent_forbidden" } }) });
   assert.deepEqual(await readAiAgents(STAFF), { status: "denied" });
-  // Дочитывание: последний запуск — только у агента, чей последний запуск идёт; черновики — только у агентов, где они ждут.
+  // Дочитывание: последний запуск — только у агента, чей последний запуск идёт; черновиков хаб не читает (инициалов нет, 07.12.2026).
   const RUNNING = F.listVariant({ sales: { stats: { runsRunning: 1, lastRunStatus: "running" } }, director: { stats: { runsRunning: 1, lastRunStatus: "running" } } });
   const drafts = { sales: [["Клиент А", 40], ["Клиент Б", 90]], director: [["Клиент В", 10]], "curator-my": [["Клиент Г", 60]] };
   const draftRow = (key, [label, minutes], index) => ({ ...F.DRAFTS_ALL.drafts[0], id: `dr-${key}-${index}`, agentKey: key, targetLabel: label, createdAt: new Date(Date.parse(F.NOW) - minutes * 60_000).toISOString() });
@@ -1006,36 +1006,26 @@ test("настоящие `readAiAgents` и `readAiAgentsHubNow` с подста�
     ai_agents_runs_list_v1: (args) => ({ data: { runs: [{ ...F.RUNS[7], agentKey: args.p_key, status: args.p_key === "sales" ? "running" : "completed", triggerKind: "website_lead" }], hasMore: true }, error: null }),
     ai_agents_drafts_list_v1: (args) => ({ data: { drafts: (drafts[args.p_key] ?? []).map((row, index) => draftRow(args.p_key, row, index)), counts: F.DRAFTS_ALL.counts }, error: null }),
   });
-  // Черновики (инициалы «Всех агентов») читаются только по просьбе `faces`: старту они не нужны — ни чтений, ни чужих имён.
-  const bare = await readAiAgentsHubNow(ADMIN, RUNNING);
-  assert.deepEqual(globalThis.__rpc.calls.map((call) => call.name).sort(), ["ai_agents_runs_list_v1", "ai_agents_runs_list_v1"], "без `faces` — только запуски идущих агентов");
-  assert.deepEqual(bare.waitingTargets, []);
-  assert.deepEqual(Object.keys(bare.running).sort(), ["sales"]);
-  globalThis.__rpc.calls = [];
-  const now = await readAiAgentsHubNow(ADMIN, RUNNING, { faces: true });
-  const calls = globalThis.__rpc.calls.map((call) => [call.name, call.args.p_key, call.args.p_limit, call.args.p_status ?? null]);
-  assert.deepEqual(calls.sort(), [
-    ["ai_agents_drafts_list_v1", "curator-my", 3, "pending"], ["ai_agents_drafts_list_v1", "director", 3, "pending"], ["ai_agents_drafts_list_v1", "sales", 3, "pending"],
-    ["ai_agents_runs_list_v1", "director", 1, null], ["ai_agents_runs_list_v1", "sales", 1, null],
-  ]);
-  assert.deepEqual(now, { running: { sales: { triggerKind: "website_lead", startedAt: F.RUNS[7].startedAt } }, waitingTargets: ["Клиент В", "Клиент А", "Клиент Г"] }, "закончившийся запуск Директора — не «работает»; адресаты — три самых свежих");
-  for (const leak of ["Здравствуйте", "sourceMessage", "reason", "conversationId"]) assert.equal(JSON.stringify(now).includes(leak), false, `наружу не уходит «${leak}»`);
+  const now = await readAiAgentsHubNow(ADMIN, RUNNING);
+  const calls = globalThis.__rpc.calls.map((call) => [call.name, call.args.p_key, call.args.p_limit]);
+  assert.deepEqual(calls.sort(), [["ai_agents_runs_list_v1", "director", 1], ["ai_agents_runs_list_v1", "sales", 1]], "только запуски идущих агентов, черновики не читаются");
+  assert.deepEqual(now, { running: { sales: { triggerKind: "website_lead", startedAt: F.RUNS[7].startedAt } } }, "закончившийся запуск Директора — не «работает»");
+  for (const leak of ["Клиент", "Здравствуйте", "sourceMessage", "reason", "conversationId"]) assert.equal(JSON.stringify(now).includes(leak), false, `наружу не уходит «${leak}»`);
   // Список роли продажника — чтения только его агента.
   globalThis.__rpc.calls = [];
-  await readAiAgentsHubNow(STAFF, { ...RUNNING, agents: RUNNING.agents.filter((agent) => agent.key === "sales") }, { faces: true });
-  assert.deepEqual(globalThis.__rpc.calls.map((call) => call.args.p_key), ["sales", "sales"]);
-  // Фильтр роли — свой: пришёл список всех семи (как бы ни собрал его вызывающий) — читаются только агенты роли, чужие имена не уходят.
+  await readAiAgentsHubNow(STAFF, { ...RUNNING, agents: RUNNING.agents.filter((agent) => agent.key === "sales") });
+  assert.deepEqual(globalThis.__rpc.calls.map((call) => call.args.p_key), ["sales"]);
+  // Фильтр роли — свой: пришёл список всех семи (как бы ни собрал его вызывающий) — читаются только агенты роли.
   globalThis.__rpc.calls = [];
-  const wide = await readAiAgentsHubNow(STAFF, RUNNING, { faces: true });
-  assert.deepEqual(globalThis.__rpc.calls.map((call) => call.args.p_key), ["sales", "sales"], "продажник — только «Продажи», хотя в списке и Директор, и кураторы");
+  const wide = await readAiAgentsHubNow(STAFF, RUNNING);
+  assert.deepEqual(globalThis.__rpc.calls.map((call) => call.args.p_key), ["sales"], "продажник — только «Продажи», хотя в списке и Директор, и кураторы");
   assert.deepEqual(Object.keys(wide.running), ["sales"]);
-  assert.deepEqual(wide.waitingTargets, ["Клиент А", "Клиент Б"], "ни «Клиент В» (Директор), ни «Клиент Г» (Куратор Малайзия)");
   globalThis.__rpc.calls = [];
-  await readAiAgentsHubNow(ACCOUNTANT, RUNNING, { faces: true });
+  await readAiAgentsHubNow(ACCOUNTANT, RUNNING);
   assert.deepEqual(globalThis.__rpc.calls, [], "сотрудник без агентов — ни одного чтения");
   // Отказ любого чтения — пусто, без исключения.
   answer({ ai_agents_runs_list_v1: () => ({ data: null, error: { code: "XX000", message: "boom" } }), ai_agents_drafts_list_v1: () => { throw new Error("сеть"); } });
-  assert.deepEqual(await readAiAgentsHubNow(ADMIN, RUNNING), { running: {}, waitingTargets: [] });
+  assert.deepEqual(await readAiAgentsHubNow(ADMIN, RUNNING), { running: {} });
 });
 
 test("`nextScheduledRunRu` и `dayTimeRu`: следующий запуск по простому плану расписания временем Бишкека; сложное расписание не угадываем", () => {

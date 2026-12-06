@@ -16,7 +16,7 @@
 /* Выбранный канал — общий вид «выбрано» (`v3-choice` + aria-current). */
 .channel { display: flex; align-items: center; gap: 12px; min-height: 78px; border-radius: 10px; padding: 12px; margin: 4px 0; color: var(--text); text-decoration: none; }
 .channel:hover { background: var(--bg); }
-/* Знак канала и инициалы автора — нейтральные круги (знаки отделов меню, без цвета). */
+/* Знак канала — нейтральный круг (знаки отделов меню, без цвета). Автор сообщения — именем, без круга с инициалами. */
 .channelAvatar { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
 .channelCopy { flex: 1; min-width: 0; }
 .channelHeading { display: flex; align-items: baseline; gap: 8px; }

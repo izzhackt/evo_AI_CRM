@@ -883,7 +883,7 @@ test("«На одобрение»: внизу «Ещё N у других аге�
   assert.match(source, /elsewhere: tab === "drafts" && agentsRead\?\.status === "available" \? waitingElsewhere\(agentsRead\.data, key\) : undefined/u);
 });
 
-test("хаб C на токенах: текст ≥4,5:1 (имена под плитками, «!» знака, строка поля, «N ждут», инициалы, итоги недели), знаки, кольцо выбранной плитки и рамка фокуса ≥3:1; крупный заголовок — правилом ai-agents.css; заготовка загрузки — форма старта", () => {
+test("хаб C на токенах: текст ≥4,5:1 (имена под плитками, «!» знака, строка поля, «N ждут», итоги недели), знаки, кольцо выбранной плитки и рамка фокуса ≥3:1; крупный заголовок — правилом ai-agents.css; заготовка загрузки — форма старта", () => {
   const staff = read("src/app/(staff)/staff.css");
   const base = staff.match(/\.v3-world \{[\s\S]*?\n\}/u)[0];
   const token = (block, name) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`, "u"))?.[1];

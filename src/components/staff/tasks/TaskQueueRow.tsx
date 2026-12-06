@@ -163,7 +163,7 @@ export function TaskQueueRow({
   const now = new Date(nowIso);
   const can = taskRowAbilities(task, permissions, open, now);
   const due = queueDue(task, now, open);
-  // Э1.3: срок словом (`DueWord`), инициалы исполнителя, слово-исключение
+  // Э1.3: срок словом (`DueWord`), имя исполнителя, слово-исключение
   // чипом; «Отменить» — у списка строкой в верхнем слое (UndoToast).
   const word = exceptionWord(task, open);
   const done = Boolean(recent);

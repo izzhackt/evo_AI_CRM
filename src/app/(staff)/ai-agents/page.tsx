@@ -37,8 +37,7 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
     try { await reconcileAiAgentRuns({ staffClient: await createSupabaseServerClient(), actor }, {}); } catch { /* сверка ленивая */ }
   }
   const list = await readAiAgents(actor);
-  // «Работе за 7 дней» хватает чисел списка: чем занят агент и кому черновики, она не дочитывает. Кому черновики (инициалы) —
-  // только «Всем агентам»: старт их не рисует, и семь лишних чтений ему ни к чему.
+  // «Работе за 7 дней» хватает чисел списка: чем занят агент, она не дочитывает. Кому черновики, хаб не читает нигде.
   // «Не синхронизирован» (03.12.2026): только агенты роли, наружу — ключ и причина словами; сбой чтения — значков нет.
   const [now, unsynced] = list.status === "available" && hubView !== "week"
     ? await Promise.all([

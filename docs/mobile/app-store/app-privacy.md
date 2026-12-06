@@ -131,7 +131,7 @@ Apple требует указать причину для каждой груп�
 | Ответы в «Ошибках» | «CSCA» → «Ошибки» | `record_learning_review_v1` | Other User Content, Product Interaction |
 | Сообщение об ошибке в задании, до 500 символов | «Сообщить об ошибке» | `report_learning_item_v1` | Customer Support |
 | Целевая сессия экзамена | «CSCA» → календарь сессий | `set_learning_target_session_v1` | Product Interaction |
-| Выбранная страна или «Пока не решил» | «Главная» → «Путь поступления» → «Сменить страну» | `set_student_country_choice_v1` (284) | Product Interaction |
+| Выбранная страна или «Пока не решил» | Первый выбор: карточка «Выберите страну» на «Главной»; смена: «Профиль» → «Настройки» → «Страна поступления» (с 07.12.2026 на «Главной» кнопки смены нет) | `set_student_country_choice_v1` (284) | Product Interaction |
 
 Без новых данных от студента (чтение; `learning_review_v2` ещё завершает просроченные тесты по уже сохранённым ответам): индекс и страница вуза (`student_university_index_v1`, `student_university_detail_v1`), главная, прогресс и уроки CSCA (`learning_track_home_v1`, `learning_track_progress_v1`, `learning_lesson_v2`, `learning_review_v2`, `learning_test_attempt_v1`), выбор страны (`student_country_choice_v1`). Поиск по названию вуза в версии 1.1 идёт на устройстве по индексу и на сервер не уходит (строка Search History в разделе 3 остаётся верной).
 

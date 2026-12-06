@@ -52,7 +52,7 @@ If EVO has sent you an invitation, tap «У меня есть приглашен
 
 ADMISSION PATH
 • On Home: the admission steps for the country you choose, approximate timing, what to do at each step and when the step is done.
-• Change the country at any time with «Сменить страну» (Change country).
+• Change the country at any time in Profile → «Настройки» (Settings) → «Страна поступления» (Country of admission).
 
 UNIVERSITIES
 • Catalog by country and city: country and city overviews, interesting facts, the universities of each city.

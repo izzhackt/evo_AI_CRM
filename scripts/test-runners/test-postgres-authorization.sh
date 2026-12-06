@@ -6997,6 +6997,35 @@ SQL
       exit 1
     fi
   fi
+  # «Факты компании» забирают данные из инструкций кураторов Малайзии и Китая (migration 403, решение владельца 07.12.2026).
+  # Matched by name, not number. Right after it a second apply refuses (a403_already_applied), then the suite, insisting on its
+  # marker. The suite proves: both helpers are closed definer functions; a fact with the 381 seed wording gets a new active
+  # version (old one retired, supersedes_id, same audience, source and verified date), a second run changes nothing, a fact
+  # edited on «Факты» is kept with a warning, a retired or missing topic is not recreated; the real get_company_facts tool
+  # returns the new wording to an enabled «Куратор Малайзия» (internal) and «Куратор Китай».
+  if [[ "$(basename "$migration")" == *_platform_company_facts_prompt_dedupe.sql ]]; then
+    t403_again_log="$(mktemp -t evo-t403-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t403_again_log" 2>&1; then
+      echo "migration 403 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a403_already_applied" "$t403_again_log"; then
+      echo "a second apply of migration 403 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t403_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t403_again_log"
+    company_facts_prompt_dedupe_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_company_facts_prompt_dedupe.sql </dev/null 2>&1)"
+    printf '%s\n' "$company_facts_prompt_dedupe_log"
+    if ! grep -q 'A403_COMPANY_FACTS_PROMPT_DEDUPE_SUITE_PASSED' <<<"$company_facts_prompt_dedupe_log"; then
+      echo "platform_company_facts_prompt_dedupe.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

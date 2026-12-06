@@ -6,7 +6,7 @@
  * убрали - его можно снять). Кривой ответ базы - `null`, страница говорит «не удалось прочитать».
  */
 import { COUNTRY_TIMELINES } from "./portal/country-timeline.ts";
-import { TIMELINE_VIDEO_OBJECT_PATTERN, isTimelineVideoKey } from "./timeline-video-links.ts";
+import { TIMELINE_VIDEO_OBJECT_PATTERN, isTimelineVideoKey, readTimelineVideoCredit } from "./timeline-video-links.ts";
 import { TIMELINE_VIDEO_MAX_BYTES, TIMELINE_VIDEO_SOURCE_KINDS, type TimelineVideoSourceKind } from "./timeline-video-limits.ts";
 
 type Words = Readonly<{ ru: string; ky: string }>;
@@ -27,6 +27,8 @@ export type TimelineVideo = Readonly<{
   videoKey: string;
   titleRu: string;
   titleKy: string;
+  /** Автор ролика (404); `null` - нет или база ещё без 404. */
+  credit: string | null;
   state: "published" | "retired";
   sourceKind: TimelineVideoSourceKind | null;
   /** есть в модели, намеренно не рисуется: путь объекта в бакете. */
@@ -100,7 +102,7 @@ function parseVideo(raw: unknown): TimelineVideo | null {
       && (kind === "mp4_url") === (v.external_url !== null) && (kind === "youtube") === (v.youtube_id !== null);
   if (!consistent) return null;
   return {
-    videoKey: v.video_key, titleRu: v.title_ru, titleKy: v.title_ky, state: v.state, sourceKind: kind, objectPath: v.object_path,
+    videoKey: v.video_key, titleRu: v.title_ru, titleKy: v.title_ky, credit: readTimelineVideoCredit(v.credit), state: v.state, sourceKind: kind, objectPath: v.object_path,
     externalUrl: v.external_url, youtubeId: v.youtube_id, byteSize: v.byte_size, updatedAt: v.updated_at,
     updatedByDisplayName: v.updated_by_display_name,
   };

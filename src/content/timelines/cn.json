@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "contentVersion": 6,
+  "contentVersion": 7,
   "country": "CN",
   "name": {
     "ru": "Китай",
     "ky": "Кытай"
   },
   "status": "approved",
-  "updatedOn": "2026-12-03",
+  "updatedOn": "2026-12-07",
   "validUntil": "2027-10-31",
   "kyStatus": "needs_native_proofreading",
   "intake": {
@@ -1029,6 +1029,16 @@
             "ru": "В Китае без VPN не работают Google, WhatsApp и Instagram. Официально действуют ограничения на несертифицированные VPN, правила могут меняться.",
             "ky": "Кытайда VPNсиз Google, WhatsApp жана Instagram иштебейт. Расмий түрдө сертификаты жок VPNдерге чектөөлөр бар, эрежелер өзгөрүшү мүмкүн."
           },
+          "links": [
+            {
+              "id": "alipay-video",
+              "label": {
+                "ru": "Видео: как настроить Alipay",
+                "ky": "Видео: Alipayди кантип жөндөө керек"
+              },
+              "video": "cn-alipay"
+            }
+          ],
           "sources": [
             "S1",
             "S5"
@@ -1218,6 +1228,16 @@
             "ru": "Откройте банковский счёт, подключите Alipay или WeChat Pay, купите местную SIM-карту.",
             "ky": "Банк эсебин ачып, Alipay же WeChat Pay туташтырыңыз, жергиликтүү SIM-карта сатып алыңыз."
           },
+          "links": [
+            {
+              "id": "esim-video",
+              "label": {
+                "ru": "Видео: eSIM для Китая",
+                "ky": "Видео: Кытай үчүн eSIM"
+              },
+              "video": "cn-esim"
+            }
+          ],
           "sources": [
             "S1"
           ]

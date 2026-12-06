@@ -5,7 +5,7 @@
  * `portal-videos` и наш шаблон имени объекта (как `university-photo-url.ts`); прямая ссылка проходит тот же разбор, что
  * при сохранении; YouTube - только youtube-nocookie по 11-значному id. Всё иное - `null`, а не выдуманная ссылка.
  */
-import { TIMELINE_VIDEO_OBJECT_PATTERN, isTimelineVideoKey, parseTimelineVideoLink } from "./timeline-video-links.ts";
+import { TIMELINE_VIDEO_OBJECT_PATTERN, isTimelineVideoKey, parseTimelineVideoLink, readTimelineVideoCredit } from "./timeline-video-links.ts";
 import { TIMELINE_VIDEO_BUCKET } from "./timeline-video-limits.ts";
 
 export type TimelineVideoLang = "ru" | "ky";
@@ -19,6 +19,8 @@ export type PublicTimelineVideo = Readonly<{
   videoKey: string;
   titleRu: string;
   titleKy: string;
+  /** Автор ролика (404), страница плеера пишет «Видео: <автор>»; `null` - строки нет. */
+  credit: string | null;
   source: PublicTimelineVideoSource;
 }>;
 
@@ -52,7 +54,7 @@ function parseRow(raw: unknown): PublicTimelineVideo | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const v = raw as Record<string, unknown>;
   if (!isTimelineVideoKey(v.video_key) || !title(v.title_ru) || !title(v.title_ky)) return null;
-  const base = { videoKey: v.video_key, titleRu: v.title_ru, titleKy: v.title_ky };
+  const base = { videoKey: v.video_key, titleRu: v.title_ru, titleKy: v.title_ky, credit: readTimelineVideoCredit(v.credit) };
   if (v.source_kind === "file" && typeof v.object_path === "string" && TIMELINE_VIDEO_OBJECT_PATTERN.test(v.object_path)
     && v.external_url === null && v.youtube_id === null) {
     return { ...base, source: { kind: "file", objectPath: v.object_path } };

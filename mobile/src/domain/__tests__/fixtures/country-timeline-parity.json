@@ -2,9 +2,9 @@
   "generatedBy": "scripts/portal/write-country-timeline-ios-parity.mjs",
   "files": {
     "cn": {
-      "contentVersion": 6,
+      "contentVersion": 7,
       "validUntil": "2027-10-31",
-      "sha256": "3860a99504bbaed48227515387f358abae6c5764296eed6b877d0c22bb0bc5f9"
+      "sha256": "9dbccb084a9742994bcac73fb33db5814a9c0068ceae48a13663d981ed2bf86b"
     },
     "my": {
       "contentVersion": 5,
@@ -54,7 +54,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "e0abbcc00713f34ace50145b6ce9db1b447a5b8929291d47e742c091a1ddd60e"
+      "sha256": "54db42d9d17522df80fc99e4e4da47ccb3cfb334f9c471a3ce2b613e6904d63d"
     },
     {
       "choice": "CN",
@@ -67,7 +67,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "e0abbcc00713f34ace50145b6ce9db1b447a5b8929291d47e742c091a1ddd60e"
+      "sha256": "54db42d9d17522df80fc99e4e4da47ccb3cfb334f9c471a3ce2b613e6904d63d"
     },
     {
       "choice": "CN",
@@ -80,7 +80,7 @@
       "datesHidden": true,
       "steps": 8,
       "items": 58,
-      "sha256": "59e4cf018028383d12e268ead81a0f28a18fd0f49d3bbee57d1ee3567388fecf"
+      "sha256": "89f762bb0747b480eec3b4e275c33ca6d4ac702ed96f9aa150e454aac2633cb4"
     },
     {
       "choice": "CN",
@@ -93,7 +93,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "ff2cc002116df2b784c55ee6589f302821939a527a8ae85bac47c7b099ae5b57"
+      "sha256": "a16baac9d37519b1ae1db82394c460d4c84c01c2b8e02dd44bd18d22f54be9e1"
     },
     {
       "choice": "CN",
@@ -106,7 +106,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "ff2cc002116df2b784c55ee6589f302821939a527a8ae85bac47c7b099ae5b57"
+      "sha256": "a16baac9d37519b1ae1db82394c460d4c84c01c2b8e02dd44bd18d22f54be9e1"
     },
     {
       "choice": "CN",
@@ -119,7 +119,7 @@
       "datesHidden": true,
       "steps": 8,
       "items": 58,
-      "sha256": "19ca89831d7a5e867918231ff455a29b54770cf726646765b00995a593e114fd"
+      "sha256": "f9aa2a01879ab7914a1b94e95e4d07d9574f159cf164f3b825149c0279e42b3e"
     },
     {
       "choice": "MY",
@@ -680,7 +680,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "0bd1cb741d2aa7a1cdf089c6f060af3061bdd9ea1da427aa9ab220b80eeb00b9"
+      "sha256": "f7cf2c02523f5fe51f2716a9a719b5e984bb1e298d7fa7a9826df39d6882109c"
     },
     {
       "choice": "CN",
@@ -695,7 +695,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "7307938411ca017743cac6fc66f6107ff996fb7725e847d8f7f7b5d6556900bd"
+      "sha256": "321006abd71929e939a0781ad33f0348b53f9d104a575632559c196d7093bf1a"
     },
     {
       "choice": "CN",
@@ -710,7 +710,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "e8a830a359d820581604c145eee820badcc5769bec608ce08da3e16c4c345c56"
+      "sha256": "a26edd2a88525a50772c51d7ce1e96514aa1280aba59e4490627c0559aa5d996"
     },
     {
       "choice": "CN",
@@ -725,7 +725,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "3ca94ca69009cb83f6f2c6a9421ea57a118c62920deb87d56597db0e0f6ff57b"
+      "sha256": "b5b94ae77389a110abc58cdba305eefef9cccc9bca2c1cd2c4e8372b26742b49"
     },
     {
       "choice": "CN",
@@ -736,14 +736,16 @@
       },
       "videos": {
         "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ru&from=portal",
-        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ru&from=portal"
+        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ru&from=portal",
+        "cn-alipay": "/videos/cn-alipay?lang=ru&from=portal",
+        "cn-esim": "/videos/cn-esim?lang=ru&from=portal"
       },
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "367951323f2bb7c7ca3862c57fcc4d9acb3ffd7e72f6642754850ba2a0c21652"
+      "sha256": "41d2ace5c355d45cce1a4f3a3d6ebe08c8fb29d6830c88d7fc344fa0faabedc2"
     },
     {
       "choice": "CN",
@@ -754,14 +756,16 @@
       },
       "videos": {
         "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ky&from=portal",
-        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ky&from=portal"
+        "cn-insurance-treatment": "/videos/cn-insurance-treatment?lang=ky&from=portal",
+        "cn-alipay": "/videos/cn-alipay?lang=ky&from=portal",
+        "cn-esim": "/videos/cn-esim?lang=ky&from=portal"
       },
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "37897ff9f10d8cd15e91369faa30a0c1895255beae2fec92ffed86bca9bc62fa"
+      "sha256": "d65a2dae33c47cd91d1c72ec0b72900fb6a9177f136811467913866e3203c96d"
     },
     {
       "choice": "CN",
@@ -772,14 +776,16 @@
       },
       "videos": {
         "cn-insurance-buy": "https://portal.example.test/videos/cn-insurance-buy?lang=ru",
-        "cn-insurance-treatment": "https://portal.example.test/videos/cn-insurance-treatment?lang=ru"
+        "cn-insurance-treatment": "https://portal.example.test/videos/cn-insurance-treatment?lang=ru",
+        "cn-alipay": "https://portal.example.test/videos/cn-alipay?lang=ru",
+        "cn-esim": "https://portal.example.test/videos/cn-esim?lang=ru"
       },
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "fb91d9fb0d5e0148221218772799544a308f0ecba95abe160deda06d20988895"
+      "sha256": "64ee14ce87a7c17e9d84099e50d9cddf545bfba67644d080f304b2bdf61f78d6"
     },
     {
       "choice": "CN",
@@ -790,14 +796,16 @@
       },
       "videos": {
         "cn-insurance-buy": "https://portal.example.test/videos/cn-insurance-buy?lang=ky",
-        "cn-insurance-treatment": "https://portal.example.test/videos/cn-insurance-treatment?lang=ky"
+        "cn-insurance-treatment": "https://portal.example.test/videos/cn-insurance-treatment?lang=ky",
+        "cn-alipay": "https://portal.example.test/videos/cn-alipay?lang=ky",
+        "cn-esim": "https://portal.example.test/videos/cn-esim?lang=ky"
       },
       "kind": "country",
       "file": "cn",
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "b8a0de044d979090a1b02484fa4c7f5b38d6d141a06bfcd76c17a853e9b2a8b8"
+      "sha256": "32e9015017b6fc7d3c5b574d8173d03ec5e48842aff5e24987446038f58f3017"
     }
   ]
 }

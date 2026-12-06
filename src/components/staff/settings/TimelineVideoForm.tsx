@@ -43,6 +43,7 @@ export function TimelineVideoForm({ row, onLockedChange }: Readonly<{ row: Timel
     if (busy) return;
     const form = new FormData(event.currentTarget);
     const titles = { title_ru: String(form.get("title_ru") ?? ""), title_ky: String(form.get("title_ky") ?? "") };
+    const credit = String(form.get("credit") ?? "");
     if (source === "file") {
       const file = fileRef.current?.files?.[0];
       if (!file) return setPhase({ kind: "error", message: errorWord("no_file") });
@@ -51,6 +52,7 @@ export function TimelineVideoForm({ row, onLockedChange }: Readonly<{ row: Timel
       body.set("video_key", row.videoKey);
       body.set("title_ru", titles.title_ru);
       body.set("title_ky", titles.title_ky);
+      body.set("credit", credit);
       body.set("file", file);
       const xhr = new XMLHttpRequest();
       xhrRef.current = xhr;
@@ -70,6 +72,7 @@ export function TimelineVideoForm({ row, onLockedChange }: Readonly<{ row: Timel
     payload.set("video_key", row.videoKey);
     payload.set("title_ru", titles.title_ru);
     payload.set("title_ky", titles.title_ky);
+    payload.set("credit", credit);
     payload.set("link", link);
     setPhase({ kind: "sending", percent: 0 });
     try {
@@ -92,6 +95,10 @@ export function TimelineVideoForm({ row, onLockedChange }: Readonly<{ row: Timel
       </label>
       <label className={LABEL}>{W.titleKy}
         <input name="title_ky" required maxLength={200} defaultValue={row.video?.titleKy ?? row.label.ky} disabled={busy} className={QUEUE_FIELD} />
+      </label>
+      <label className={LABEL}>{W.credit}
+        <input name="credit" maxLength={120} defaultValue={row.video?.credit ?? ""} disabled={busy} className={QUEUE_FIELD} />
+        <span className="mt-1 block t-meta text-fg-3">{W.creditHint}</span>
       </label>
       <fieldset className="grid gap-2">
         <legend className={LABEL}>{W.source}</legend>

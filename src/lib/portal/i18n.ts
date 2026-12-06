@@ -3538,6 +3538,7 @@ const videoRu = {
   backToPath: "К моему пути",
   play: "Смотреть видео",
   stepOf: "Шаг {step} из {total}",
+  credit: "Видео: {credit}",
 } as const;
 
 type VideoKey = keyof typeof videoRu;
@@ -3552,6 +3553,7 @@ const videoKy: Readonly<Record<VideoKey, string>> = {
   backToPath: "Менин жолума",
   play: "Видеону көрүү",
   stepOf: "{total} кадамдын {step}-кадамы",
+  credit: "Видео: {credit}",
 };
 
 export const PORTAL_DICTIONARIES = {

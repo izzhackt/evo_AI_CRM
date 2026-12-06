@@ -2,8 +2,13 @@
 // `portal_timeline_videos_v1`, адрес файла только из нашего бакета и шаблона, YouTube только youtube-nocookie, язык из
 // `?lang`, разметка страницы. Исключение прокси и шаблон маршрута проверяет tests/app-links.test.mjs.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 import { PORTAL_DICTIONARIES } from "../src/lib/portal/i18n.ts";
 import {
@@ -52,7 +57,10 @@ test("language: ?lang=ky is Kyrgyz, everything else Russian", () => {
 
 test("published video by key: strict rows, missing key is a calm state, a broken answer is not", () => {
   const file = findPublishedTimelineVideo([ROW(), ROW({ video_key: "other" })], "cn-insurance-buy");
-  assert.deepEqual(file, { videoKey: "cn-insurance-buy", titleRu: "Как оплатить страховку", titleKy: "Камсыздандырууну кантип төлөө", source: { kind: "file", objectPath: OBJECT } });
+  assert.deepEqual(file, { videoKey: "cn-insurance-buy", titleRu: "Как оплатить страховку", titleKy: "Камсыздандырууну кантип төлөө", credit: null, source: { kind: "file", objectPath: OBJECT } });
+  // Автор (404) - подпись: есть - строка, кривой - нет строки, сам ролик открывается.
+  assert.equal(findPublishedTimelineVideo([ROW({ credit: "Кирилл Скидан, @s_kid_an" })], "cn-insurance-buy").credit, "Кирилл Скидан, @s_kid_an");
+  for (const credit of [42, "", " x", "x".repeat(121)]) assert.equal(findPublishedTimelineVideo([ROW({ credit })], "cn-insurance-buy").credit, null, JSON.stringify(credit));
   assert.deepEqual(timelineVideoPlayback(file, SUPABASE), { kind: "video", src: `${SUPABASE}/storage/v1/object/public/portal-videos/${OBJECT}` });
 
   const yt = findPublishedTimelineVideo([ROW({ source_kind: "youtube", object_path: null, youtube_id: "dQw4w9WgXcQ" })], "cn-insurance-buy");
@@ -150,4 +158,63 @@ test("step card: the video's place in the path, ru and ky, only external https l
   const own = timelineVideoContext("demo-video", "ru", TODAY, { x: file("draft", links), y: file("approved", links) });
   assert.equal(own.total, 2);
   assert.deepEqual(own.links.map((l) => l.href), ["https://example.test/a", "https://example.test/m"], "videos are not item links here");
+});
+
+/* ------------------------------------------------------------------ настоящая страница, подменено только чтение базы */
+
+const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+let pageModule;
+async function renderPage() {
+  if (pageModule) return pageModule;
+  const dir = mkdtempSync(join(tmpdir(), "video-page-"));
+  try {
+    writeFileSync(join(dir, "entry.tsx"), `
+import { renderToStaticMarkup } from "react-dom/server";
+import Page from "@/app/videos/[key]/page";
+export async function html(key, query) {
+  return renderToStaticMarkup(await Page({ params: Promise.resolve({ key }), searchParams: Promise.resolve(query) }));
+}`);
+    const outfile = join(dir, "out.cjs");
+    const stub = (filter, contents) => ({ filter, contents });
+    const stubs = [
+      stub(/timeline-video-public-source(\.ts)?$/, "export async function readPublishedTimelineVideo(key) { return globalThis.__videoRead(key); }"),
+      stub(/^next\/navigation$/, "export function notFound() { throw new Error('notfound'); }"),
+      stub(/brand\/EvoLogo$/, "export function EvoLogo() { return null; }"),
+    ];
+    await build({
+      entryPoints: [join(dir, "entry.tsx")], outfile, bundle: true, platform: "node", format: "cjs", jsx: "automatic",
+      tsconfig: root("tsconfig.json"), absWorkingDir: root(""), nodePaths: [root("node_modules")], logLevel: "silent",
+      define: { "process.env.NODE_ENV": '"production"' },
+      plugins: [{ name: "video-page-test", setup(b) {
+        stubs.forEach(({ filter }, i) => {
+          b.onResolve({ filter }, () => ({ path: `stub-${i}`, namespace: "stub" }));
+        });
+        b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: stubs[Number(args.path.slice(5))].contents, loader: "js" }));
+      } }],
+    });
+    pageModule = createRequire(root("package.json"))(outfile);
+    return pageModule;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const playing = (credit) => ({ status: "ok", playback: { kind: "youtube", src: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" },
+  video: { videoKey: "cn-alipay", titleRu: "Как настроить Alipay", titleKy: "Alipayди кантип жөндөө керек", credit, source: { kind: "youtube", youtubeId: "dQw4w9WgXcQ" } } });
+
+test("player page: the author line shows under the video when it is set, in the visitor's language, and not otherwise", async () => {
+  const { html } = await renderPage();
+  globalThis.__videoRead = () => playing("Кирилл Скидан, @s_kid_an");
+  const ru = await html("cn-alipay", {});
+  assert.match(ru, /<h1[^>]*>Как настроить Alipay<\/h1>/u);
+  assert.match(ru, />Видео: Кирилл Скидан, @s_kid_an</u);
+  assert.match(ru, /Установите до вылета WeChat, Alipay/u, "the Alipay video sits at the install-before-departure item");
+  const ky = await html("cn-alipay", { lang: "ky" });
+  assert.match(ky, />Видео: Кирилл Скидан, @s_kid_an</u);
+  globalThis.__videoRead = () => playing(null);
+  assert.doesNotMatch(await html("cn-alipay", {}), /Кирилл|Видео: /u, "no author, no line");
+  globalThis.__videoRead = () => ({ status: "missing" });
+  const missing = await html("cn-esim", {});
+  assert.match(missing, /Видео пока не загружено/u);
+  assert.match(missing, /SIM-карту/u, "the eSIM video sits at the local SIM item on arrival");
+  assert.doesNotMatch(missing, /Видео: /u);
 });

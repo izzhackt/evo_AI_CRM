@@ -21,3 +21,6 @@ export const TIMELINE_VIDEO_KEY_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
 /** Источник ролика: файл в бакете, прямая https-ссылка на .mp4 или YouTube. */
 export const TIMELINE_VIDEO_SOURCE_KINDS = ["file", "mp4_url", "youtube"] as const;
 export type TimelineVideoSourceKind = (typeof TIMELINE_VIDEO_SOURCE_KINDS)[number];
+
+/** Автор ролика (миграция 404): до 120 знаков, тот же предел в CHECK столбца `credit` и в `record_timeline_video_v2`. */
+export const TIMELINE_VIDEO_CREDIT_MAX = 120;

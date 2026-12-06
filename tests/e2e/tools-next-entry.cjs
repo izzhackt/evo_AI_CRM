@@ -2,7 +2,7 @@
 
 /**
  * Браузерная точка входа стенда `tools-next-static-render.cjs`: настоящие компоненты «Нового вида» («Календарь», «Документы»,
- * «Шаблоны ответов», «База знаний», «Командный чат») внутри настоящей оболочки на синтетике из `tools-next-fixtures.cjs`.
+ * «Шаблоны ответов», «База знаний» с «Фактами», «Командный чат») внутри настоящей оболочки на синтетике из `tools-next-fixtures.cjs`.
  * Адрес стенда — состояние: `router.push` меняет его с задержкой (так отвечает сервер), и страница пересчитывает свойства
  * так, как это делает `page.tsx` (вид и день календаря, открытая задача, раздел базы знаний). Серверные действия подменены
  * (`window.__harness.calls` пишет вызов и поля формы), `/api/v3/knowledge/*` отвечает заглушка `fetch`.
@@ -20,6 +20,7 @@ const { gridDays, resolveDay, resolveView } = require("@/components/staff/calend
 const { SnippetsNext } = require("@/components/staff/reply-snippets/next/SnippetsNext");
 const { FilesNext } = require("@/components/staff/knowledge/next/FilesNext");
 const { KnowledgeNextPage } = require("@/components/staff/knowledge/next/KnowledgeNextPage");
+const { CompanyFactsNext } = require("@/components/staff/knowledge/facts/CompanyFactsNext");
 const { TeamChatNextPage, TeamChatNextFailure } = require("@/components/staff/team-chat/next/TeamChatNextPage");
 const h = React.createElement;
 const fx = JSON.parse(document.getElementById("fixture").textContent);
@@ -106,6 +107,7 @@ function body(search, epoch) {
   if (fx.screen === "snippets") return h(KnowledgeNextPage, { commandScope: "x", section: "snippets" }, h(SnippetsNext, { ...fx.snippets, createRequestId: renewed(fx.snippets.createRequestId, epoch) }));
   if (fx.screen === "documents") return h(KnowledgeNextPage, { commandScope: "x", section: "documents" }, h(FilesNext, { ...fx.files, createFolderRequestId: renewed(fx.files.createFolderRequestId, epoch), createFileRequestId: renewed(fx.files.createFileRequestId, epoch) }));
   if (fx.screen === "knowledge") return h(KnowledgeNextPage, { commandScope: fx.org + ":" + fx.me, section: null });
+  if (fx.screen === "facts") return h(KnowledgeNextPage, { commandScope: "x", section: "facts" }, h(CompanyFactsNext, fx.facts));
   throw new Error("unknown screen " + fx.screen);
 }
 

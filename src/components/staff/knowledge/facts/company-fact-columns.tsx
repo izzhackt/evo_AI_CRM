@@ -1,5 +1,5 @@
 import { StatusBadge, type DataTableColumn } from "@/components/kit";
-import { CompanyFactVerifyButton } from "@/components/staff/settings/CompanyFactForm";
+import { CompanyFactVerifyButton } from "./CompanyFactForm";
 import { Button } from "@/components/ui/button";
 import { companyFactDateLabel, type CompanyFact } from "@/lib/ai-agents/company-facts";
 import {

@@ -9,8 +9,8 @@ import type { Locale } from "../i18n-data.ts";
  * и в списке по умолчанию platform_private.default_document_checklist (миграция 406); проверка в конце цепочки миграций
  * (scripts/checks/check-document-catalog-sql.mjs) сверяет базу с этим файлом.
  *
- * Код — машинный ключ и не меняется; название, подсказка и порядок — оформление. Чего здесь нет, того нет: списков для
- * Европы и других стран нет, значит у таких дел форма предлагает все виды. KY ждёт вычитки носителем языка.
+ * Код — машинный ключ и не меняется; название, подсказка и порядок — оформление. Чего здесь нет, того нет: у стран без
+ * списка (ОАЭ, Турция, Европа кроме Италии, Чехии и Польши) форма предлагает все виды. KY ждёт вычитки носителем языка.
  * Файл клиент-безопасный: без server-only и без Supabase, приложение берёт его как `@web/lib/portal/document-catalog`.
  */
 
@@ -116,6 +116,11 @@ export const DOCUMENT_KIND_CATALOG = Object.freeze([
     aliases: ["Чек", "Төлөм чеги", "Чек (төлөм)", "Payment receipt", "Receipt"],
   },
   { code: "contract", label: "Договор", group: "additional", aliases: ["Келишим", "Contract", "Agreement"] },
+  // Виды списков Европы (408, задача владельца 07.12.2026). Договор и чек вуза — не договор и не чек EVO: те уходят в «Деньги».
+  { code: "cv", label: "CV (резюме)", group: "required", aliases: ["CV", "Резюме"] },
+  { code: "certified_translation", label: "Нотариальный перевод документов", group: "required", aliases: [] },
+  { code: "university_contract", label: "Договор с университетом", group: "required", aliases: [] },
+  { code: "university_payment_receipt", label: "Чек об оплате вузу", group: "required", aliases: [] },
 ] as const satisfies readonly KindEntry[]);
 export type DocumentKindCode = (typeof DOCUMENT_KIND_CATALOG)[number]["code"];
 export type DocumentKind = Readonly<{
@@ -128,11 +133,18 @@ export type DocumentKind = Readonly<{
 
 export type CountryChecklistItem = Readonly<{ kind: DocumentKindCode; group: DocumentGroupCode; label: string }>;
 
+/** Ключ списка: направление (Китай, Малайзия) или страна Европы со своим списком. */
+export const DOCUMENT_CHECKLIST_KEYS = Object.freeze(["CN", "MY", "IT", "CZ", "PL"] as const);
+export type DocumentChecklistKey = (typeof DOCUMENT_CHECKLIST_KEYS)[number];
+
 /**
- * Списки по умолчанию по направлению дела — ровно как в базе (338, Китай по руководству куратора — 371): порядок, названия
+ * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408): порядок, названия
  * пунктов (с условием после запятой) и группы. Название пункта входит в id пункта (338), поэтому меняется только миграцией.
+ * Европа — только поступление, без визовых пакетов (как и Китай). Источники Европы (данные владельца): Италия —
+ * src/content/ai-agents/curator-eu/rules.md, «3. Документы», «Базовый пакет» (апостиль — отметка на аттестате, не пункт);
+ * Чехия — факт docs.cz.application_package, Польша — факт docs.pl.application_package (миграция 402).
  */
-export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<"CN" | "MY", readonly CountryChecklistItem[]>> = Object.freeze({
+export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, readonly CountryChecklistItem[]>> = Object.freeze({
   CN: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "required", label: "Загранпаспорт" },
     { kind: "photo", group: "required", label: "Фото" },
@@ -154,6 +166,29 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<"CN" | "MY", readonly 
     { kind: "photo", group: "required", label: "Фото" },
     { kind: "attestat", group: "required", label: "Аттестат или транскрипт" },
     { kind: "language_certificate", group: "required", label: "Сертификат по языку (IELTS, TOEFL)" },
+  ]),
+  IT: Object.freeze<CountryChecklistItem[]>([
+    { kind: "passport", group: "required", label: "Загранпаспорт" },
+    { kind: "attestat", group: "required", label: "Аттестат или диплом с приложением или транскриптом" },
+    { kind: "certified_translation", group: "required", label: "Нотариальный перевод на итальянский" },
+    { kind: "language_certificate", group: "required", label: "Сертификат IELTS или TOEFL" },
+    { kind: "motivation_letter", group: "required", label: "Мотивационное письмо" },
+    { kind: "recommendation_letter", group: "required", label: "Рекомендательные письма" },
+    { kind: "cv", group: "required", label: "CV в формате Europass" },
+    { kind: "birth_certificate", group: "required", label: "Свидетельство о рождении" },
+    { kind: "photo", group: "required", label: "Фото" },
+  ]),
+  CZ: Object.freeze<CountryChecklistItem[]>([
+    { kind: "passport", group: "required", label: "Загранпаспорт" },
+    { kind: "attestat", group: "required", label: "Аттестат или диплом" },
+    { kind: "transcript", group: "required", label: "Приложение с оценками (транскрипт)" },
+  ]),
+  PL: Object.freeze<CountryChecklistItem[]>([
+    { kind: "passport", group: "required", label: "Загранпаспорт" },
+    { kind: "attestat", group: "required", label: "Аттестат или диплом с переводом на английский и заверением" },
+    { kind: "language_certificate", group: "required", label: "Сертификат TOEFL или IELTS" },
+    { kind: "university_contract", group: "required", label: "Договор с университетом" },
+    { kind: "university_payment_receipt", group: "required", label: "Чек об оплате контракта и application fee" },
   ]),
 });
 
@@ -233,8 +268,23 @@ export function documentKindHint(input: Readonly<{ requirementKey: string | null
   return locale === "ky" ? hint.ky : hint.ru;
 }
 
-/** Список направления дела (`CN`, `MY`); для остальных направлений списка нет — пусто. */
-export function countryDocumentChecklist(direction: string | null | undefined): readonly CountryChecklistItem[] {
+function isDocumentChecklistKey(value: string): value is DocumentChecklistKey {
+  return (DOCUMENT_CHECKLIST_KEYS as readonly string[]).includes(value);
+}
+
+/**
+ * Ключ списка дела — то же правило, что в seed_default_document_checklist (408): Китай и Малайзия — по направлению, Европа —
+ * по целевой стране (у Италии, Чехии и Польши свой список). Остальным — null.
+ */
+export function documentChecklistKey(direction: string | null | undefined, targetCountry: string | null | undefined): DocumentChecklistKey | null {
   const code = direction?.trim().toUpperCase();
-  return code === "CN" || code === "MY" ? COUNTRY_DOCUMENT_CHECKLISTS[code] : [];
+  if (code === "CN" || code === "MY") return code;
+  const country = targetCountry?.trim().toUpperCase() ?? "";
+  return code === "EUROPE" && (country === "IT" || country === "CZ" || country === "PL") ? country : null;
+}
+
+/** Список по ключу (`documentChecklistKey`); без списка — пусто. */
+export function countryDocumentChecklist(key: string | null | undefined): readonly CountryChecklistItem[] {
+  const code = key?.trim().toUpperCase() ?? "";
+  return isDocumentChecklistKey(code) ? COUNTRY_DOCUMENT_CHECKLISTS[code] : [];
 }

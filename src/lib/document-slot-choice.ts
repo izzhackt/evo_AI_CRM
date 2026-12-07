@@ -53,12 +53,12 @@ function isSelectableGroup(value: string): value is DocumentGroupCode {
  * рекомендательное письмо). Направление без списка — все виды во второй части.
  */
 export function documentKindOptions(
-  direction: string | null | undefined,
+  listKey: string | null | undefined,
   presentKinds: Iterable<DocumentKindCode | null | undefined>,
 ): DocumentKindOptions {
   const present = new Set<DocumentKindCode>();
   for (const kind of presentKinds) if (kind) present.add(kind);
-  const country = countryDocumentChecklist(direction)
+  const country = countryDocumentChecklist(listKey)
     .filter((item) => !present.has(item.kind))
     .map((item) => Object.freeze({ kind: item.kind, label: item.label, group: item.group }));
   const offered = new Set(country.map((item) => item.kind));

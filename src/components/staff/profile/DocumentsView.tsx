@@ -27,8 +27,8 @@ export type DocumentsViewInput = Readonly<{
   nextUi?: boolean;
   /** Разбор файлов из amoCRM (`AmoDocumentSorting`); null - разбирать нечего. */
   sorting?: ReactNode;
-  /** Направление дела (`CN`, `MY`, …): «Новый документ» предлагает сначала документы списка этой страны. */
-  caseDirection?: string | null;
+  /** Ключ списка документов дела (`documentChecklistKey`): «Новый документ» предлагает сначала документы этого списка. */
+  documentListKey?: string | null;
 }>;
 
 /**
@@ -61,7 +61,7 @@ export function documentsView(input: DocumentsViewInput): ReactElement {
         <ProgressBar done={counts.approved} total={counts.total} word="принято" />
       )}
       checklistEmpty={checklistEmpty}
-      kindOptions={documentKindOptions(input.caseDirection ?? null,
+      kindOptions={documentKindOptions(input.documentListKey ?? null,
         activeGroups.flatMap((group) => group.items.map((item) => item.kindCode)))}
       nextUi={input.nextUi}
       sorting={input.sorting ?? null}

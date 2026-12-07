@@ -101,13 +101,13 @@ SELECT pg_temp.a406_id(900 + s.n), pg_temp.a406_id(1), pg_temp.a406_id(800 + s.c
   CASE WHEN s.removed THEN 'A406 synthetic removal' END, s.kind
 FROM (VALUES
   (1, 3, 'Загранпаспорт', 'Обязательные документы', 'required', 1, FALSE, NULL::TEXT),
-  (2, 3, '  Паспорт ', 'Документы студента', 'approved', 4, FALSE, NULL),
+  (2, 3, '  Паспорт ', 'Документы студента', 'required', 4, FALSE, NULL),
   (3, 3, 'Паспорт отца', 'Документы студента', 'required', 1, FALSE, NULL),
-  (4, 3, 'паспорт', 'Импорт: не разобрано', 'submitted', 2, FALSE, NULL),
+  (4, 3, 'паспорт', 'Импорт: не разобрано', 'required', 2, FALSE, NULL),
   (5, 3, 'Фото', 'Обязательные документы', 'required', 2, TRUE, NULL),
   (6, 3, 'Справка из банка', 'Мои документы', 'required', 1, FALSE, 'bank_statement'),
   (7, 3, 'Сертификат по языку (IELTS, TOEFL), если есть', 'Если есть', 'required', 1, FALSE, NULL),
-  (8, 3, 'Scan 0001.pdf', 'Из amoCRM (не разобрано)', 'submitted', 2, FALSE, NULL),
+  (8, 3, 'Scan 0001.pdf', 'Из amoCRM (не разобрано)', 'required', 2, FALSE, NULL),
   (9, 3, 'Рекомендательное письмо 2', ' Дополнительные документы ', 'required', 1, FALSE, NULL),
   (10, 4, 'Банковская выписка', 'Документы студента', 'required', 1, FALSE, NULL),
   (11, 4, 'Своя справка', 'Документы студента', 'required', 1, FALSE, NULL)

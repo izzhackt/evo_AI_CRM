@@ -170,7 +170,7 @@ function CreateChecklistItem({
     >
       <input type="hidden" name="student_case_id" value={studentCaseId} />
       <input type="hidden" name="request_id" value={state.requestId || requestId} />
-      <DocumentKindFields options={kindOptions} initial={{ kind: "", label: "", group: "additional" }} disabled={locked} />
+      <DocumentKindFields options={kindOptions} initial={{ kind: "", label: "", group: "other" }} disabled={locked} />
       <button type="submit" className={QUEUE_CONFIRM} disabled={locked}>
         {pending ? "Добавляем…" : "Добавить"}
       </button>

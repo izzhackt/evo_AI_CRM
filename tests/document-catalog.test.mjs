@@ -3,9 +3,9 @@ import test from "node:test";
 
 import {
   COUNTRY_DOCUMENT_CHECKLISTS, DOCUMENT_GROUPS, DOCUMENT_KIND_CATALOG, countryDocumentChecklist, documentChecklistKey, documentGroupForLabel,
-  documentGroupLabel, documentKindForLabel, documentKindHint, documentKindOf, isDocumentKindCode,
+  documentGroupLabel, documentKindForLabel, documentKindHint, documentKindOf, isDocumentGroupCode, isDocumentKindCode,
 } from "../src/lib/portal/document-catalog.ts";
-import { DOCUMENT_KINDS, IMPORT_UNSORTED_GROUP_LABEL, CLASSIFIED_GROUP_LABEL } from "../src/lib/document-classification.ts";
+import { DOCUMENT_KINDS, IMPORT_UNSORTED_GROUP_LABEL, classifiedGroupCode } from "../src/lib/document-classification.ts";
 import { DOCUMENT_GUIDE_TYPES, documentGuideView } from "../src/lib/portal/document-guides.ts";
 import {
   compareDocumentCatalogState, expectedDocumentCatalogState, parseDocumentCatalogState,
@@ -26,9 +26,38 @@ test("the AI kinds, the guides and the sorting groups come from the catalog", ()
   assert.equal(DOCUMENT_KINDS.length, 13);
   for (const kind of DOCUMENT_KINDS) assert.equal(kind.label, DOCUMENT_KIND_CATALOG.find((item) => item.code === kind.key).label);
   for (const type of DOCUMENT_GUIDE_TYPES) assert.ok(isDocumentKindCode(type), type);
-  assert.equal(documentGroupLabel("student_documents"), CLASSIFIED_GROUP_LABEL);
   assert.equal(documentGroupLabel("import_unsorted"), IMPORT_UNSORTED_GROUP_LABEL);
   assert.equal(DOCUMENT_GROUPS.find((group) => group.code === "import_unsorted").selectable, false);
+});
+
+// 07.12.2026 (владелец): группы по этапам вместо смеси важности, условий и служебного (миграция 409).
+test("groups are stages: six to choose plus the import group; the condition stays in the item name, not in a group", () => {
+  assert.deepEqual(DOCUMENT_GROUPS.map((group) => [group.code, group.label, group.selectable]), [
+    ["core", "Основные документы", true], ["admission", "Для поступления", true], ["visa", "Для визы", true],
+    ["after_arrival", "После приезда", true], ["contracts_payments", "Договоры и оплата", true], ["other", "Другое", true],
+    ["import_unsorted", IMPORT_UNSORTED_GROUP_LABEL, false],
+  ]);
+  for (const code of ["required", "bachelor", "if_studying", "under_18", "if_available", "additional", "student_documents"]) {
+    assert.equal(isDocumentGroupCode(code), false, `${code} is retired`);
+  }
+  const groupOf = (code) => DOCUMENT_KIND_CATALOG.find((kind) => kind.code === code).group;
+  for (const code of ["passport", "photo", "attestat", "transcript", "birth_certificate", "id_card", "parents_documents"]) assert.equal(groupOf(code), "core", code);
+  for (const code of ["language_certificate", "csca_result", "motivation_letter", "recommendation_letter", "cv", "certified_translation",
+    "study_certificate", "application_form", "police_certificate", "medical", "bank_statement", "parental_consent"]) assert.equal(groupOf(code), "admission", code);
+  for (const code of ["contract", "payment_receipt", "university_contract", "university_payment_receipt"]) assert.equal(groupOf(code), "contracts_payments", code);
+  // Условие осталось в названии пункта списка.
+  const cn = countryDocumentChecklist("CN");
+  assert.equal(cn.find((item) => item.kind === "birth_certificate").label, "Свидетельство о рождении, если вам нет 18 лет");
+  assert.equal(cn.find((item) => item.kind === "birth_certificate").group, "core");
+  assert.equal(cn.find((item) => item.kind === "police_certificate").group, "admission");
+  for (const list of Object.values(COUNTRY_DOCUMENT_CHECKLISTS)) for (const item of list) assert.notEqual(item.group, "import_unsorted");
+});
+
+test("an accepted import file goes to the group of its kind; a custom name goes to «Другое»", () => {
+  assert.equal(classifiedGroupCode("passport"), "core");
+  assert.equal(classifiedGroupCode("medical"), "admission");
+  assert.equal(classifiedGroupCode("payment_receipt"), "contracts_payments");
+  assert.equal(classifiedGroupCode(null), "other");
 });
 
 test("lists: China and Malaysia by direction, Europe by target country (Italy, Czechia, Poland); others get none", () => {
@@ -56,7 +85,7 @@ test("the Europe lists are the owner's packages: admission only, no visa and no 
   assert.deepEqual(kinds("PL"), ["passport", "attestat", "language_certificate", "university_contract", "university_payment_receipt"]);
   for (const key of ["IT", "CZ", "PL"]) {
     for (const item of countryDocumentChecklist(key)) {
-      assert.equal(item.group, "required", `${key}: ${item.label}`);
+      assert.ok(["core", "admission", "contracts_payments"].includes(item.group), `${key}: ${item.label}`);
       assert.doesNotMatch(item.label, /виз|апостиль/iu, `${key}: ${item.label}`);
     }
   }
@@ -74,7 +103,8 @@ test("an old item gets a kind only by its exact label or an explicit synonym", (
   for (const label of ["паспорт", "Паспорт отца", "Рекомендательное письмо 2", "Scan 0001.pdf", "", "Другое…"]) {
     assert.equal(documentKindForLabel(label), null, label);
   }
-  assert.equal(documentGroupForLabel(" Обязательные документы "), "required");
+  assert.equal(documentGroupForLabel(" Основные документы "), "core");
+  assert.equal(documentGroupForLabel("Обязательные документы"), null, "a retired group label is not a group any more");
   assert.equal(documentGroupForLabel("Мои документы"), null);
 });
 
@@ -130,9 +160,20 @@ test("the database check compares values, not key order: jsonb of the database o
   assert.deepEqual(compareDocumentCatalogState(fromDatabase, expected), []);
   // A real drift is still found with the database key order.
   const drifted = structuredClone(fromDatabase);
-  drifted.kinds[0].group = "additional";
+  drifted.kinds[0].group = "other";
   drifted.checklists.MY[3].label = "Сертификат по языку";
   const problems = compareDocumentCatalogState(drifted, expected).join("\n");
-  assert.match(problems, /виды: .*нет в базе: .*"code":"passport".*лишнее в базе: .*"group":"additional"/u);
+  assert.match(problems, /виды: .*нет в базе: .*"code":"passport".*лишнее в базе: .*"group":"other"/u);
   assert.match(problems, /список MY/u);
+});
+
+test("the Documents tab shows stage groups in catalog order; a group without a code follows them in its own order", async () => {
+  const { orderDocumentGroupsByStage } = await import("../src/lib/document-slot-choice.ts");
+  const group = (title, ...codes) => ({ title, items: codes.map((groupCode) => ({ groupCode })) });
+  const ordered = orderDocumentGroupsByStage([
+    group("Импорт: не разобрано", "import_unsorted"), group("Мои документы", null), group("Другое", "other"),
+    group("Для поступления", "admission"), group("Документы для поступления", null), group("Основные документы", "core"),
+  ]);
+  assert.deepEqual(ordered.map((item) => item.title),
+    ["Основные документы", "Для поступления", "Другое", "Импорт: не разобрано", "Мои документы", "Документы для поступления"]);
 });

@@ -44,8 +44,8 @@ function item(overrides) {
 }
 const importItem = (overrides = {}) => item({ documentSlotId: importSlotId, requirementLabel: "scan_0001.pdf", groupLabel: "Импорт: не разобрано",
   groupCode: "import_unsorted", status: "submitted", currentVersionId: versionId, currentVersionNumber: 1, version: 2, ...overrides });
-const emptyPassport = (overrides = {}) => item({ documentSlotId: emptySlotId, requirementLabel: "Загранпаспорт", groupLabel: "Обязательные документы",
-  kindCode: "passport", groupCode: "required", status: "required", currentVersionId: null, version: 3, ...overrides });
+const emptyPassport = (overrides = {}) => item({ documentSlotId: emptySlotId, requirementLabel: "Загранпаспорт", groupLabel: "Основные документы",
+  kindCode: "passport", groupCode: "core", status: "required", currentVersionId: null, version: 3, ...overrides });
 
 function reset(slots) {
   harness.actor = { systemRole: "admin", permissionKeys: [], assignments: [], presentationRole: null, organizationId, membershipId: "m-1" };
@@ -72,7 +72,7 @@ test("an empty item of the same kind takes the file: its name, group and codes, 
   const [moved, removed, reviewed] = harness.calls.map((call) => call.args);
   assert.equal(moved.p_document_slot_id, importSlotId);
   assert.deepEqual([moved.p_label, moved.p_group_label, moved.p_kind_code, moved.p_group_code],
-    ["Загранпаспорт", "Обязательные документы", "passport", "required"]);
+    ["Загранпаспорт", "Основные документы", "passport", "core"]);
   assert.deepEqual([removed.p_document_slot_id, removed.p_expected_version], [emptySlotId, "3"]);
   assert.deepEqual([reviewed.p_document_version_id, reviewed.p_decision], [versionId, "approved"]);
   assert.equal(new Set(harness.calls.map((call) => call.args.p_request_id)).size, 4, "every step has its own repeatable id");
@@ -110,11 +110,19 @@ test("an empty item with something that would be lost on removal (a deadline, a 
   }
 });
 
-test("no item of that kind: the file gets the kind name in «Документы студента», nothing is removed", async () => {
+test("no item of that kind: the file gets the kind name in the group of its kind (409), nothing is removed", async () => {
   reset([importItem(), emptyPassport()]);
   assert.equal((await accept("photo")).outcome, "saved");
   assert.deepEqual(names(), ["change_document_slot_metadata", "review_document_version", "staff_resolve_document_suggestion_v1"]);
-  assert.deepEqual([harness.calls[0].args.p_kind_code, harness.calls[0].args.p_group_code], ["photo", "student_documents"]);
+  assert.deepEqual([harness.calls[0].args.p_kind_code, harness.calls[0].args.p_group_code, harness.calls[0].args.p_group_label],
+    ["photo", "core", "Основные документы"]);
+  reset([importItem()]);
+  assert.equal((await accept("medical")).outcome, "saved");
+  assert.deepEqual([harness.calls[0].args.p_group_code, harness.calls[0].args.p_group_label], ["admission", "Для поступления"]);
+  // Повтор после обрыва: файл уже в группе своего вида под названием вида - переименования нет, только приём.
+  reset([importItem({ requirementLabel: "Медицинская справка", groupLabel: "Для поступления", kindCode: "medical", groupCode: "admission" })]);
+  assert.equal((await accept("medical")).outcome, "saved");
+  assert.deepEqual(names(), ["review_document_version", "staff_resolve_document_suggestion_v1"]);
 });
 
 test("a failed removal leaves the file in place unaccepted, and a repeat removes the empty item and accepts the file", async () => {
@@ -124,7 +132,7 @@ test("a failed removal leaves the file in place unaccepted, and a repeat removes
   assert.deepEqual(names(), ["change_document_slot_metadata", "remove_document_slot"]);
   const firstRemovalId = harness.calls[1].args.p_request_id;
   // Состояние после сбоя: пункт импорта уже под названием пустого пункта, пустой пункт ещё на месте.
-  reset([importItem({ requirementLabel: "Загранпаспорт", groupLabel: "Обязательные документы", kindCode: "passport", groupCode: "required", version: 3 }),
+  reset([importItem({ requirementLabel: "Загранпаспорт", groupLabel: "Основные документы", kindCode: "passport", groupCode: "core", version: 3 }),
     emptyPassport()]);
   assert.deepEqual(await accept("passport"), { outcome: "saved" });
   assert.deepEqual(names(), ["remove_document_slot", "review_document_version", "staff_resolve_document_suggestion_v1"]);
@@ -132,9 +140,9 @@ test("a failed removal leaves the file in place unaccepted, and a repeat removes
 });
 
 test("receipts and custom names are never folded into another item", async () => {
-  reset([importItem(), item({ documentSlotId: emptySlotId, requirementLabel: "Справка о прописке", groupLabel: "Дополнительные документы",
+  reset([importItem(), item({ documentSlotId: emptySlotId, requirementLabel: "Справка о прописке", groupLabel: "Другое", groupCode: "other",
     status: "required", currentVersionId: null })]);
   assert.equal((await accept("other", "Справка о прописке")).outcome, "saved");
   assert.deepEqual(names(), ["change_document_slot_metadata", "review_document_version", "staff_resolve_document_suggestion_v1"]);
-  assert.equal(harness.calls[0].args.p_group_label, "Документы студента");
+  assert.deepEqual([harness.calls[0].args.p_group_code, harness.calls[0].args.p_group_label], ["other", "Другое"]);
 });

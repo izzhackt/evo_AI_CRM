@@ -110,7 +110,23 @@ export function resolveDocumentSlotChoice(
   return Object.freeze({ kindCode, label: slotLabel, groupCode: group, groupLabel: documentGroupLabel(group) });
 }
 
-/** Группа по умолчанию для вида; для «Другое…» — «Дополнительные документы». */
+/** Группа по умолчанию для вида; для «Другое…» — «Другое». */
 export function defaultDocumentGroup(kind: string): DocumentGroupCode {
-  return isDocumentKindCode(kind) ? documentKind(kind).group : "additional";
+  return isDocumentKindCode(kind) ? documentKind(kind).group : "other";
+}
+
+/**
+ * Порядок групп вкладки «Документы» (409): группы по этапам — в порядке каталога («Основные документы», «Для поступления»…),
+ * группа без кода (своя или прежняя группа импорта) — после них, в порядке появления. Группа узнаётся по коду любого её пункта.
+ */
+export function orderDocumentGroupsByStage<T extends Readonly<{ items: readonly Readonly<{ groupCode: DocumentGroupCode | null }>[] }>>(
+  groups: readonly T[],
+): T[] {
+  const stage = (group: T): number => {
+    const index = DOCUMENT_GROUPS.findIndex((entry) => group.items.some((item) => item.groupCode === entry.code));
+    return index < 0 ? DOCUMENT_GROUPS.length : index;
+  };
+  return groups.map((group, appearance) => ({ group, appearance, order: stage(group) }))
+    .sort((left, right) => left.order - right.order || left.appearance - right.appearance)
+    .map(({ group }) => group);
 }

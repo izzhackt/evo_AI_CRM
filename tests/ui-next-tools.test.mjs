@@ -386,7 +386,7 @@ test("колонки выбора и «Скачать» узкие (`meta.fit`),
 
 test("подписи «Документов»: число записей папки — под названием, размер — у файла (null не рисуется), в панели файла студента размер один раз", () => {
   const columns = read("src/components/staff/knowledge/next/files-columns.tsx");
-  assert.match(columns, /entry\.kind === "folder" \? <span className="block t-meta text-fg-3">\{entry\.count\} \{plural\(entry\.count, RECORDS\)\}<\/span>/u);
+  assert.match(columns, /entry\.kind === "folder" && entry\.count !== null \? <span className="block t-meta text-fg-3">\{entry\.count\} \{plural\(entry\.count, RECORDS\)\}<\/span>/u);
   assert.match(columns, /accessorFn: \(entry\) => \(entry\.kind === "file" \? entry\.file\.size : null\)/u);
   assert.doesNotMatch(columns, /\?\? "—"/u, "прочерк вместо null не рисуется");
   assert.match(columns, /id: "size"[^\n]*meta: \{ label: "Размер", mobile: "hide" \}/u, "на телефоне размер — под названием файла, а не пустая строка «Размер» у папки");

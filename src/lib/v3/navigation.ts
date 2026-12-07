@@ -136,7 +136,7 @@ const COMMON: readonly V3NavigationLink[] = [
 // только у настоящего администратора (закрыто по умолчанию).
 const SECTIONS: readonly V3NavigationLink[] = [
   { id: "marketing", href: "/marketing", route: "/marketing", label: "Маркетинг" },
-  { id: "finance", href: "/finance", route: "/finance", label: "Финансы" },
+  { id: "finance", href: "/finance", route: "/finance", label: "Отчёты" },
 ];
 
 function isSingleValue(query: NavigationQuery, name: string, value: string) {

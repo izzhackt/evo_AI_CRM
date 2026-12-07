@@ -11,7 +11,6 @@ import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { loadV3KnowledgeSurface } from "@/lib/v3/knowledge-surface";
 import {
   readCompanyKnowledge,
-  readKnowledgeDocuments,
   readKnowledgeStudents,
 } from "@/lib/v3/knowledge-source";
 import {
@@ -25,16 +24,11 @@ export async function KnowledgeDocuments({ actor, embedded = false, next = false
   const surface = await loadV3KnowledgeSurface(actor, {
     readCompany: readCompanyKnowledge,
     readStudents: readKnowledgeStudents,
-    readDocuments: readKnowledgeDocuments,
     readSnippets: readV3ReplySnippets,
   });
   const documentSurface = surface.documents;
   const company = documentSurface?.company ?? { folders: [], files: [] };
   const students = documentSurface?.students ?? [];
-  const studentDocuments = documentSurface?.studentDocuments ?? {
-    documents: [],
-    complete: true,
-  };
 
   const folders: KnowledgeFolder[] = [
     ...(surface.canReadCompanyFiles ? [{
@@ -97,34 +91,16 @@ export async function KnowledgeDocuments({ actor, embedded = false, next = false
       archiveRequestId: randomUUID(),
       uploadRequestId: randomUUID(),
     })),
-    ...studentDocuments.documents.map((document) => ({
-      id: `student-file-${document.versionId}`,
-      folderId: `student-${document.caseId}`,
-      name: document.name,
-      addedAt: document.addedAt,
-      size: document.size,
-      kind: "student" as const,
-      version: null,
-      currentVersionId: document.versionId,
-      downloadHref: `/api/v2/document-versions/${document.versionId}/download`,
-      renameRequestId: null,
-      moveRequestId: null,
-      archiveRequestId: null,
-      uploadRequestId: null,
-    })),
   ];
 
   // «Новый вид»: те же папки, файлы, права и request_id, другая расстановка (таблица и панели).
+  // Файлы студентов приходят, когда папку студента открывают (`FilesNext` → `loadStudentFolderFilesAction`), а не одним общим списком.
   if (next) {
-    return <>
-      {!studentDocuments.complete && <p role="alert" className="mb-3 t-body-compact text-warn">Откройте документы нужного клиента в его карточке: общий список не помещается на этом экране.</p>}
-      <FilesNextLazy folders={folders} files={files} canManage={surface.canManageCompanyFiles} canUpload={surface.canUploadCompanyFiles}
-        createFolderRequestId={randomUUID()} createFileRequestId={randomUUID()} allowExport={embedded} />
-    </>;
+    return <FilesNextLazy folders={folders} files={files} canManage={surface.canManageCompanyFiles} canUpload={surface.canUploadCompanyFiles}
+      createFolderRequestId={randomUUID()} createFileRequestId={randomUUID()} allowExport={embedded} />;
   }
 
   return <>
-    {!studentDocuments.complete && <p role="alert" className="mb-3 t-body-compact text-warn">Откройте документы нужного клиента в его карточке: общий список не помещается на этом экране.</p>}
     <FileManager embedded={embedded} allowKnowledgeExport={embedded} rootLabel="Документы" folders={folders} files={files} canManage={surface.canManageCompanyFiles}
       canUpload={surface.canUploadCompanyFiles} createFolderRequestId={randomUUID()} createFileRequestId={randomUUID()} />
   </>;

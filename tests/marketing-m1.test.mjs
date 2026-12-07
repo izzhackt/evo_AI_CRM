@@ -197,7 +197,7 @@ test("«Финансы» opens for the real Admin and a holder of finance.read.f
   const element = await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve({ tab: "finance" }) });
   const html = renderToStaticMarkup(createElement(load("src/components/staff/finance-next/FinanceNextPage.tsx").FinanceNextPage, element.props));
   assert.deepEqual(guards, ["/finance"]);
-  assert.match(html, /<h1 class="t-page-title[^>]*>Финансы<\/h1>/u);
+  assert.match(html, /<h1 class="t-page-title[^>]*>Отчёты<\/h1>/u);
   assert.match(html, /Отчёт ещё не подключён\./u);
   assert.match(html, /Ссылку добавляет администратор\./u, "the accountant does not add the link");
   // Ничего выдуманного: ни цифр, ни форм, ни таблиц, ни окна без подключённого отчёта.

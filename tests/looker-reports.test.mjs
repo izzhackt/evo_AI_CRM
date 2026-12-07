@@ -520,7 +520,7 @@ async function financePage(actor, readResult, tab = "finance") {
 test("«Финансы», not connected: an honest empty state, different words for the Admin (a link to the settings) and the accountant; nothing invented", async () => {
   const adminPage = await financePage(admin, notConnected);
   assert.deepEqual(adminPage.reads, [[true, "finance"]]);
-  assert.match(adminPage.html, /<h1 class="t-page-title[^>]*>Финансы<\/h1>/u);
+  assert.match(adminPage.html, /<h1 class="t-page-title[^>]*>Отчёты<\/h1>/u);
   assert.match(adminPage.html, /Отчёт ещё не подключён\./u);
   assert.match(adminPage.html, /<a [^>]*href="\/settings\?section=reports"[^>]*>Добавить ссылку<\/a>/u);
   assert.match(adminPage.html, /Цифры — из Google Таблицы финансиста, а не из CRM\./u, "the source is named");
@@ -660,7 +660,7 @@ test("«Настройки → Отчёты»: two cards with the state word; th
   assert.match(html, /Подключён · изменён 27\.10, 15:32/u, "Asia/Bishkek time of the change");
   assert.match(html, /Не подключён/u);
   assert.match(html, /<a [^>]*href="\/marketing\?view=reports"[^>]*>Открыть раздел<\/a>/u);
-  assert.doesNotMatch(html, /href="\/finance"/u, "an unconnected report has no «Открыть раздел»");
+  assert.doesNotMatch(html, /href="\/finance(?:\?[^"]*)?"/u, "an unconnected report has no «Открыть раздел»");
   assert.equal([...html.matchAll(/<textarea/gu)].length, 2);
   assert.equal([...html.matchAll(/Код или ссылка для встраивания из Looker Studio/gu)].length, 2);
   assert.equal([...html.matchAll(/Looker Studio → Файл → Встроить отчёт → Включить встраивание → скопировать код\./gu)].length, 2);

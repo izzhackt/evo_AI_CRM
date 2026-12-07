@@ -10,7 +10,7 @@ import { readStudentReceiptQueue } from "@/lib/v3/student-receipts-source";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Финансы" };
+export const metadata = { title: "Отчёты" };
 
 /**
  * «Финансы» (решения владельца 26.10.2026 и 06.11.2026): одна страница с вкладками «Отчёт продаж», «Финансовый отчёт» (Looker Studio из

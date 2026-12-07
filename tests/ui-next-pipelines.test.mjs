@@ -81,8 +81,8 @@ test("«Отчёт продаж»: новый вид у каждой роли, c
     assert.match(html, /data-testid="sales-report-toolbar"/u, `${name}: строка фильтров`);
   }
   // Отчёт — вкладка «Финансов» (06.11.2026): страница «Финансы», ряд вкладок, продажник видит только «Отчёт продаж».
-  assert.match(admin, /<h1[^>]*>Финансы<\/h1>/u);
-  assert.match(admin, /aria-label="Разделы «Финансов»"/u);
+  assert.match(admin, /<h1[^>]*>Отчёты<\/h1>/u);
+  assert.match(admin, /aria-label="Разделы «Отчётов»"/u);
   for (const label of ["Отчёт продаж", "Финансовый отчёт", "Долги студентов"]) assert.match(admin, new RegExp(`>${label}<`, "u"), `администратор: вкладка «${label}»`);
   const staff = report.get("staff-cookie");
   assert.match(staff, />Отчёт продаж</u);

@@ -29,7 +29,7 @@ export function FinanceNextPage({ tabs, current, finance, debts, receipts, today
   adminNote: string | null;
 }>) {
   return (
-    <PageShell title="Финансы" testId="v3-finance" meta={current === "finance" ? source : undefined} tabs={tabs}>
+    <PageShell title="Отчёты" testId="v3-finance" meta={current === "finance" ? source : undefined} tabs={tabs}>
       {current === "finance" && finance && finance.status !== "denied" ? (
         <LookerReportNext reportKey="finance" read={finance} canManage={isAdmin} retryHref="/finance?tab=finance" adminNote={adminNote ?? undefined} />
       ) : current === "receipts" && receipts ? (
@@ -41,7 +41,7 @@ export function FinanceNextPage({ tabs, current, finance, debts, receipts, today
         <StudentDebtsNext read={debts} />
       ) : (
         <div className="rounded-card border border-border bg-surface" data-testid="v3-finance-denied">
-          <EmptyState title="Нет доступа к странице «Финансы»: нужно право на «Отчёт продаж» или «Полный просмотр финансов» на всю организацию." />
+          <EmptyState title="Нет доступа к странице «Отчёты»: нужно право на «Отчёт продаж» или «Полный просмотр финансов» на всю организацию." />
         </div>
       )}
     </PageShell>

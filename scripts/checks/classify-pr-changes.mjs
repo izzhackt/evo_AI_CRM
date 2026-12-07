@@ -21,6 +21,12 @@ const MIGRATION_BOUNDARY_PATHS = new Set([
   "scripts/test-runners/test-postgres-authorization.sh",
   "scripts/test-runners/migration-baseline.mjs",
 ]);
+// Code that an end-of-chain database check compares with the migrations (the document catalog, migration 406): a change to it runs
+// the migration boundary AND every ordinary code check, so it is never a lightweight path.
+const MIGRATION_BOUNDARY_CODE_PATHS = new Set([
+  "src/lib/portal/document-catalog.ts",
+  "scripts/checks/check-document-catalog-sql.mjs",
+]);
 const MIGRATION_BOUNDARY_PREFIXES = ["supabase/migrations/", "supabase/tests/"];
 const PROSE_EXTENSIONS = new Set([".md", ".mdx", ".txt", ".rst", ".adoc"]);
 const DOCUMENT_ASSET_EXTENSIONS = new Set([
@@ -162,7 +168,8 @@ function isContractPath(path) {
 }
 
 function isMigrationBoundaryPath(path) {
-  return MIGRATION_BOUNDARY_PATHS.has(path) || hasPrefix(path, MIGRATION_BOUNDARY_PREFIXES);
+  return MIGRATION_BOUNDARY_PATHS.has(path) || MIGRATION_BOUNDARY_CODE_PATHS.has(path)
+    || hasPrefix(path, MIGRATION_BOUNDARY_PREFIXES);
 }
 
 function isOrdinaryProsePath(path) {
@@ -201,7 +208,7 @@ export function classifyChangedEntries(entries) {
   const knownLightweight = new Set([
     ...mobilePaths,
     ...contractPaths,
-    ...migrationBoundaryPaths,
+    ...migrationBoundaryPaths.filter((path) => !MIGRATION_BOUNDARY_CODE_PATHS.has(path)),
     ...ordinaryProsePaths,
   ]);
   const strongPaths = paths.filter((path) => !knownLightweight.has(path));

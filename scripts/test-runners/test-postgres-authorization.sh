@@ -7081,6 +7081,35 @@ SQL
       exit 1
     fi
   fi
+  # «Коды видов и групп документов дела» (migration 406, 07.12.2026). Matched by name, not number. Right after it a second apply
+  # refuses (a406_already_applied), then the suite, insisting on its marker. The suite proves: the default lists keep labels, order
+  # and groups and carry the codes; new cases get items with codes; old items get a kind code only for an exact label and a group
+  # code only for an exact group label, nothing else changes; unknown codes are refused; the student reads the kind code in
+  # requirement_key; the staff workspace reads kind_code and group_code. Equality with src/lib/portal/document-catalog.ts is the
+  # end-of-chain check below.
+  if [[ "$(basename "$migration")" == *_platform_document_kind_codes.sql ]]; then
+    t406_again_log="$(mktemp -t evo-t406-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t406_again_log" 2>&1; then
+      echo "migration 406 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a406_already_applied" "$t406_again_log"; then
+      echo "a second apply of migration 406 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t406_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t406_again_log"
+    document_kind_codes_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_document_kind_codes.sql </dev/null)"
+    printf '%s\n' "$document_kind_codes_log"
+    if ! grep -q 'A406_DOCUMENT_KIND_CODES_SUITE_PASSED' <<<"$document_kind_codes_log"; then
+      echo "platform_document_kind_codes.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort
@@ -7173,6 +7202,20 @@ BEGIN
 END
 $a376_end_of_chain$;
 SQL
+
+# Единый каталог документов (migration 406, задача владельца 07.12.2026): on the LATEST chain the kinds, groups, exact label
+# aliases and default checklists of the database must equal src/lib/portal/document-catalog.ts (rule 1, one source of truth). A
+# later migration or a catalog edit that leaves the other side behind fails here. The catalog file is a migration-boundary path
+# (scripts/checks/classify-pr-changes.mjs), so editing it alone runs this check too.
+document_catalog_log="$(mktemp -t evo-document-catalog.XXXXXX)"
+docker exec "$container_name" \
+  psql -X -v ON_ERROR_STOP=1 -At -h 127.0.0.1 -U postgres -d "$test_database" \
+  -f /workspace/supabase/tests/platform_document_catalog_state.sql \
+  >"$document_catalog_log"
+node --experimental-strip-types \
+  "$repo_root/scripts/checks/check-document-catalog-sql.mjs" \
+  "$document_catalog_log"
+rm -f "$document_catalog_log"
 
 # P7A journal contract (fix for PLAN_CHANGES 29.09.2026 — «Журнал действий»:
 # контракт аудита отстал от сервера): proves src/lib/platform-audit.ts's

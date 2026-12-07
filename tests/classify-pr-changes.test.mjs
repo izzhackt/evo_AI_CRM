@@ -141,6 +141,17 @@ test("migration paths request the explicit migration-boundary lane", () => {
   assert.equal(result.build, false);
 });
 
+test("the document catalog runs the migration boundary and every code check", () => {
+  // Migration 406: the end-of-chain check compares the catalog with the database, so a catalog-only change must reach it,
+  // and it is still code (types, lint, build, the app).
+  const result = classifyNameStatus(nul("M", "src/lib/portal/document-catalog.ts"));
+  assert.equal(result.migration_boundary, true);
+  assert.equal(result.code, true);
+  assert.equal(result.lint, true);
+  assert.equal(result.mobile, true);
+  assert.equal(result.unknown, false);
+});
+
 test("known code, mixed and rename histories route to stronger checks", () => {
   for (const input of [
     nul("M", "src/app/page.tsx"),

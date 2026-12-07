@@ -10,7 +10,7 @@ import { randomUUID } from "expo-crypto";
 import { Download, Upload } from "lucide-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Linking, Platform, View } from "react-native";
-import { defaultDocumentHint } from "@web/lib/portal/document-hints";
+import { documentKindHint } from "@web/lib/portal/document-catalog";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { useInvalidateAfterUpload } from "@/api/queries";
@@ -60,7 +60,7 @@ export function DocumentRow({ document, io, now, country = null }: { document: S
   const status = documentStatusLabel(document.status, strings);
   const guide = guideFor(document.requirementLabel, document.requirementKey, lang, country);
   // Своя инструкция куратора важнее общей подсказки (веб: DocumentsView.tsx). В строке - первая фраза, целиком - в листе.
-  const hint = document.instructions ?? defaultDocumentHint(document.requirementLabel, lang);
+  const hint = document.instructions ?? documentKindHint({ requirementKey: document.requirementKey, label: document.requirementLabel }, lang);
   const uploadedOn = document.documentVersionId ? formatPortalDeadline(document.submittedAt) : null;
   // Срок по часам сервера (как «просрочено» на «Главной»; `now` приходит с экрана, часов при отрисовке здесь нет): у непринятого он важнее
   // даты загрузки и подсказки.

@@ -1,5 +1,6 @@
 import type { Locale } from "../i18n-data.ts";
 
+import type { DocumentKindCode } from "./document-catalog.ts";
 import { CN_DOCUMENT_GUIDES, type CountryDocumentGuide } from "./document-guides-cn.ts";
 import { DOCUMENT_SAMPLE_SETS } from "./document-sample-sets.ts";
 
@@ -39,7 +40,7 @@ export const DOCUMENT_GUIDE_TYPES = [
   "csca_result",
   "parents_documents",
   "parental_consent",
-] as const;
+] as const satisfies readonly DocumentKindCode[];
 
 export type DocumentGuideType = (typeof DOCUMENT_GUIDE_TYPES)[number];
 
@@ -724,7 +725,7 @@ export type GuideCountry = "CN" | "MY";
 /** Без «Как сфотографировать»: само фото, договор EVO (скачивают) и отчёты тестов (скачивают PDF из кабинета теста). */
 const NO_PHOTO_TIPS: ReadonlySet<DocumentGuideType> = new Set(["photo", "contract", "csca_result", "language_certificate"]);
 
-const COUNTRY_GUIDES: Readonly<Record<GuideCountry, Readonly<Partial<Record<string, CountryDocumentGuide>>>>> = {
+const COUNTRY_GUIDES: Readonly<Record<GuideCountry, Readonly<Partial<Record<DocumentKindCode, CountryDocumentGuide>>>>> = {
   CN: CN_DOCUMENT_GUIDES,
   MY: {},
 };

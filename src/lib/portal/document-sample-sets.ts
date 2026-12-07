@@ -14,6 +14,7 @@
  *
  * Если у документа есть наборы для страны дела, справка показывает их вместо нарисованной схемы.
  */
+import type { DocumentKindCode } from "./document-catalog.ts";
 import type { GuideCountry } from "./document-guides.ts";
 
 type Line = Readonly<{ ru: string; ky: string }>;
@@ -38,7 +39,7 @@ const FICTIONAL: Line = { ru: "Пример, данные вымышлены", k
 /** Официального образца нет нигде (CSCA): вид примерный, настоящий отчёт может выглядеть иначе. */
 const APPROXIMATE: Line = { ru: "Примерный вид, данные вымышлены", ky: "Болжолдуу көрүнүшү, маалыматтар ойдон чыгарылган" };
 
-export const DOCUMENT_SAMPLE_SETS: Readonly<Partial<Record<string, readonly DocumentSampleSetSource[]>>> = {
+export const DOCUMENT_SAMPLE_SETS: Readonly<Partial<Record<DocumentKindCode, readonly DocumentSampleSetSource[]>>> = {
   passport: [
     {
       id: "passport",

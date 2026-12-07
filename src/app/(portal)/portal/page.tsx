@@ -200,7 +200,6 @@ export default async function StudentPortalHomePage({
           view: journey.view,
           progress: journey.progress,
           documentsHref: assisted ? "/portal/documents" : null,
-          source: choice?.source ?? null,
           readFailed: choice === null,
           options: timelineCountryOptions(locale),
           strings: getPortalStrings("timeline", locale),
@@ -212,7 +211,6 @@ export default async function StudentPortalHomePage({
         countryChoice={journey.view ? null : (
           <CountryTimeline
             view={null}
-            source={choice?.source ?? null}
             readFailed={choice === null}
             options={timelineCountryOptions(locale)}
             strings={getPortalStrings("timeline", locale)}

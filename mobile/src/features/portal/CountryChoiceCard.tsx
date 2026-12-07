@@ -1,5 +1,6 @@
 // Выбор страны пути (CountryTimeline.tsx -> CountryPicker, веб): шесть стран и «Пока не
-// решил». Запись идёт через `useSaveCountryChoice`: повтор после сбоя шлёт тот же запрос.
+// решил». Запись идёт через `useSaveCountryChoice`: повтор после сбоя шлёт тот же запрос. Первый выбор - карточка на «Главной»
+// (`CountryChoiceCard`); сменить страну можно только в «Профиле → Настройки» (владелец, 07.12.2026): там тот же `CountryPicker`.
 import { Pressable, View } from "react-native";
 import { Check } from "lucide-react-native";
 import type { CountryChoiceSource } from "@web/lib/portal/country-choice";
@@ -23,7 +24,8 @@ export function CountryPicker({
   current: string | null;
   /** Откуда выбор: тот же код, уже сохранённый студентом, повторно не пишется. */
   source?: CountryChoiceSource | null;
-  onDone?: () => void;
+  /** Выбор сохранён (или та же страна уже сохранена студентом): код страны, чтобы экран назвал её читалке. */
+  onDone?: (code: string) => void;
   /** «Отмена» под вариантами при смене страны (веб: кнопка есть, только когда страна уже выбрана); без неё кнопки нет. */
   onCancel?: () => void;
   lead: string | null;
@@ -38,10 +40,10 @@ export function CountryPicker({
   const choose = (code: string) => {
     if (save.isPending) return;
     if (code === current && source === "saved") {
-      onDone?.();
+      onDone?.(code);
       return;
     }
-    save.mutate(code, { onSuccess: () => onDone?.() });
+    save.mutate(code, { onSuccess: () => onDone?.(code) });
   };
 
   return (

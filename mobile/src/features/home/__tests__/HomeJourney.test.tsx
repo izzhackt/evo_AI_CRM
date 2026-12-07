@@ -3,7 +3,7 @@
 // блоков по очереди. Правила закрепления и рамок частей пути (JourneySection) проверяются здесь же: ими живёт шапка пути.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { AccessibilityInfo, Animated, ScrollView } from "react-native";
+import { Animated, ScrollView } from "react-native";
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import { PIN_MAX_SHARE, cardEdge, journeyEdges, rowPinned } from "@/features/admission/JourneySection";
@@ -11,7 +11,7 @@ import { HomeScreen } from "@/features/home/HomeScreen";
 import { SHEET_OVERLAP } from "@/features/home/sheet";
 import { lightTokens } from "@/theme/tokens.generated";
 import { setReducedMotionForTests } from "@/ui/motion";
-import { homeHandlers, moveNow, restoreNow, saved, setNow } from "@/test-fixtures/home";
+import { homeHandlers, moveNow, restoreNow, setNow } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport } from "@/test-fixtures/universities";
 
@@ -35,7 +35,6 @@ beforeEach(async () => {
   jest.requireMock("expo-file-system").__files.clear();
   await AsyncStorage.clear();
   scrollTo.mockClear();
-  (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
   setNow("2026-09-08T05:00:00Z");
 });
 afterEach(() => {
@@ -102,7 +101,7 @@ describe("блоки экрана: шапка за полями экрана, п
     expect(sticky).toBeUndefined();
     expect(screen.queryByTestId("journey-now")).toBeNull();
     expect(screen.queryByTestId("journey-all")).toBeNull();
-    expect(screen.queryByTestId("change-country")).toBeNull();
+    expect(screen.queryByText("Сменить страну")).toBeNull();
     expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
   });
 
@@ -262,26 +261,6 @@ describe("шапка на фото и плашка", () => {
     await screen.findByTestId("hero-sub");
     expect(flat(screen.getByTestId("hero-content"))).toMatchObject({ paddingBottom: SHEET_OVERLAP + 18 });
     expect(flat(screen.getByTestId("home-hero")).minHeight).toBeGreaterThanOrEqual(360);
-  });
-
-  it("после сохранения страны читалка называет новый заголовок пути; тот же выбор ничего не объявляет", async () => {
-    let choice: unknown = saved("MY");
-    const { transport } = fakeTransport(
-      homeHandlers("MY", {
-        student_country_choice_v1: () => choice,
-        set_student_country_choice_v1: (args: Record<string, unknown> | undefined) => (choice = saved(args?.p_country as string)),
-      }),
-    );
-    await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId("change-country"));
-    await fireEvent.press(await screen.findByTestId("country-AE"));
-    await waitFor(() => expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith("Путь поступления: ОАЭ"));
-    expect(screen.getByTestId("journey-heading")).toHaveTextContent("Путь поступления: ОАЭ");
-    (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
-    await fireEvent.press(screen.getByTestId("change-country"));
-    await fireEvent.press(await screen.findByTestId("country-AE")); // та же страна: запись не идёт, объявлять нечего
-    await waitFor(() => expect(screen.queryByTestId("country-AE")).toBeNull());
-    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
   });
 
   it("«Пока не решил»: заголовок пути без названия страны", async () => {

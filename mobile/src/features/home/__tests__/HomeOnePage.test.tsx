@@ -99,7 +99,7 @@ describe("Главная: весь «Путь поступления»", () => {
     expect(screen.queryByTestId("journey-body")).toBeNull(); // свёрнут
     // пилюля стоит в шапке под строкой «страна · набор»
     expect(within(screen.getByTestId("home-hero")).getByTestId("journey-now")).toBeTruthy();
-    expect(within(screen.getByTestId("home-hero")).getByTestId("change-country")).toBeTruthy();
+    expect(within(screen.getByTestId("home-hero")).getByTestId("hero-sub")).toBeTruthy();
   });
 
   it("дело завершено: на пилюле «Поступление завершено» с галочкой, она раскрывает путь", async () => {
@@ -211,30 +211,21 @@ describe("Главная: весь «Путь поступления»", () => {
     expect(screen.queryByTestId("hero-photo")).toBeNull();
   });
 
-  it("смена страны: выбор открывается, пишет запрос и обновляет путь", async () => {
-    let choice: unknown = saved("MY");
-    const { transport, calls } = fakeTransport(
-      handlers("MY", {
-        student_country_choice_v1: () => choice,
-        set_student_country_choice_v1: (args: Record<string, unknown> | undefined) => (choice = saved(args?.p_country as string)),
-      }),
-    );
+  // Владелец, 07.12.2026: на «Главной» смены страны нет совсем, её меняют в «Профиле → Настройки» (ProfileScreen.test.tsx).
+  it.each([
+    ["сохранена студентом", saved("MY")],
+    ["взята из анкеты", { country: "MY", source: "application", savedAt: null }],
+    ["взята из дела", { country: "MY", source: "case", savedAt: null }],
+    ["«Пока не решил»", saved("UNDECIDED")],
+  ])("страна %s: на «Главной» нет ни «Сменить страну», ни выбора страны; путь и шапка на месте", async (_, choice) => {
+    const { transport, calls } = fakeTransport(handlers("MY", { student_country_choice_v1: choice }));
     await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId("change-country"));
-    const my = await screen.findByTestId("country-MY");
-    expect(my.props.accessibilityState).toMatchObject({ selected: true });
-    await fireEvent.press(screen.getByTestId("country-AE"));
-    expect(await screen.findByTestId("hero-sub")).toHaveTextContent(/^ОАЭ · /);
-    expect(screen.queryByTestId("country-AE")).toBeNull(); // выбор закрылся
-    expect(calls.find((c) => c.name === "set_student_country_choice_v1")?.args).toMatchObject({ p_country: "AE" });
-  });
-
-  it("«Отмена» закрывает выбор страны, ничего не записывая; у первого выбора страны кнопки «Отмена» нет", async () => {
-    const { transport, calls } = fakeTransport(handlers("MY"));
-    await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId("change-country"));
-    await fireEvent.press(await screen.findByTestId("country-cancel"));
-    await waitFor(() => expect(screen.queryByTestId("country-MY")).toBeNull());
+    expect(await screen.findByTestId("journey-now")).toBeTruthy();
+    expect(screen.queryByText("Сменить страну")).toBeNull();
+    expect(screen.queryByText("Выберите страну")).toBeNull();
+    expect(screen.queryByText(/Страна из вашей анкеты|Страна из вашего дела/)).toBeNull();
+    expect(screen.queryByTestId("country-MY")).toBeNull();
+    expect(screen.queryByTestId("country-cancel")).toBeNull();
     expect(calls.map((c) => c.name)).not.toContain("set_student_country_choice_v1");
   });
 
@@ -245,29 +236,20 @@ describe("Главная: весь «Путь поступления»", () => {
     expect(screen.queryByTestId("country-cancel")).toBeNull();
   });
 
-  it("повторный выбор уже сохранённой страны ничего не пишет", async () => {
-    const { transport, calls } = fakeTransport(handlers("MY"));
-    await renderPortal(<HomeScreen />, testApi(transport));
-    await fireEvent.press(await screen.findByTestId("change-country"));
-    await fireEvent.press(await screen.findByTestId("country-MY"));
-    await waitFor(() => expect(screen.queryByTestId("country-MY")).toBeNull());
-    expect(calls.map((c) => c.name)).not.toContain("set_student_country_choice_v1");
-  });
-
-  it("страна из анкеты: подпись источника стоит в подсказке выбора, не в шапке; выбор той же страны всё же сохраняется", async () => {
+  it("первый выбор страны остаётся на «Главной»: нажатие пишет страну, выбор закрывается и открывается путь", async () => {
+    let choice: unknown = { country: null, source: "none", savedAt: null };
     const { transport, calls } = fakeTransport(
       handlers("MY", {
-        student_country_choice_v1: { country: "MY", source: "application", savedAt: null },
-        set_student_country_choice_v1: saved("MY"),
+        student_country_choice_v1: () => choice,
+        set_student_country_choice_v1: (args: Record<string, unknown> | undefined) => (choice = saved(args?.p_country as string)),
       }),
     );
     await renderPortal(<HomeScreen />, testApi(transport));
-    await screen.findByTestId("hero-sub");
-    expect(screen.queryByText(/Страна из вашей анкеты/)).toBeNull(); // на шапке подписи нет (веб, 19.11.2026)
-    await fireEvent.press(screen.getByTestId("change-country"));
-    expect(await screen.findByText("Страна из вашей анкеты. Путь обновится сразу после выбора.")).toBeTruthy();
-    await fireEvent.press(await screen.findByTestId("country-MY"));
-    await waitFor(() => expect(calls.map((c) => c.name)).toContain("set_student_country_choice_v1"));
+    await fireEvent.press(await screen.findByTestId("country-AE"));
+    expect(await screen.findByTestId("hero-sub")).toHaveTextContent(/^ОАЭ · /);
+    expect(screen.queryByTestId("country-AE")).toBeNull(); // выбор закрылся
+    expect(screen.queryByText("Выберите страну")).toBeNull();
+    expect(calls.find((c) => c.name === "set_student_country_choice_v1")?.args).toMatchObject({ p_country: "AE" });
   });
 
   it("страны нет: вместо пути выбор страны", async () => {

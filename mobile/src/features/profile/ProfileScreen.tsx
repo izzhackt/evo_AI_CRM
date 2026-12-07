@@ -1,14 +1,17 @@
 // Профиль (веб: portal/profile/page.tsx). Новый вид (30.11.2026, вариант C по выбору Айвара): «‹ Ещё», заголовок, имя со страной и
 // этапом и переключатель «Данные | Настройки» - каждая часть на один экран.
 // «Данные»: мои данные (имя, почта, логин только для чтения, меняет куратор), «Ваша анкета», результаты тестов, консультация.
-// «Настройки»: язык и тема (окно выбора), смена пароля, поддержка, «Конфиденциальность» (отдельный экран: политика, согласие на ИИ,
-// удаление аккаунта - замечание владельца 01.12.2026: не на основной странице), «Выйти», версия и лицензии.
+// «Настройки»: язык и тема (окно выбора), «Страна поступления» (единственное место смены страны - владелец, 07.12.2026: на «Главной»
+// строки смены нет; строка раскрывает тот же выбор страны, что первый выбор на «Главной»), смена пароля, поддержка,
+// «Конфиденциальность» (отдельный экран: политика, согласие на ИИ, удаление аккаунта - замечание владельца 01.12.2026: не на основной
+// странице), «Выйти», версия и лицензии.
 // Телефон не меняется: на вебе такой строки нет (меняет куратор), поэтому и здесь только чтение имени и почты.
 import { useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { KeyRound, Languages, LifeBuoy, ListChecks, LogOut, ShieldCheck, SunMoon } from "lucide-react-native";
+import { KeyRound, Languages, LifeBuoy, ListChecks, LogOut, MapPin, ShieldCheck, SunMoon } from "lucide-react-native";
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
+import { AccessibilityInfo, Pressable, View } from "react-native";
+import { timelineCountryOptions } from "@web/lib/portal/student-journey";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
 
 import { usePortalApi } from "@/api/PortalApi";
@@ -17,6 +20,7 @@ import { stageLabel } from "@/domain/presentation";
 import { ConsultationCard } from "@/features/consultation/ConsultationCard";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { HubCard, HubTitle, ListRow, RowLine } from "@/features/hub/parts";
+import { CountryPicker } from "@/features/portal/CountryChoiceCard";
 import { go, WRITE_EVO_ROUTE } from "@/features/portal/navigation";
 import { ChoiceSheet } from "@/features/profile/ChoiceSheet";
 import { openExternal, SUPPORT_URL } from "@/features/profile/external";
@@ -93,6 +97,7 @@ export function ProfileScreen() {
   const [part, setPart] = useState<Part>("data");
   const [sheet, setSheet] = useState<"lang" | "theme" | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [countryOpen, setCountryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [licensesOpen, setLicensesOpen] = useState(false);
@@ -101,9 +106,15 @@ export function ProfileScreen() {
   const name = profile.data?.displayName ?? (state.kind === "active" ? state.session.authority.displayName : "");
   const version = Constants.expoConfig?.version ?? "";
   const admission = t("admission");
+  const timeline = t("timeline");
   const apply = t("apply") as unknown as Readonly<Record<string, string>>;
   // Метки как на вебе: страна поступления (если выбрана) и этап дела (только у клиента на сопровождении).
   const country = countryChoice.data?.country ?? null;
+  // Название для строки «Страна поступления»: шесть стран и «Пока не решил» (у него в метках шапки названия нет).
+  const countryOptions = timelineCountryOptions(lang);
+  const countryLabel = country === null ? null : (countryOptions.find((option) => option.code === country)?.label ?? null);
+  const countrySource = countryChoice.data?.source ?? null;
+  const sourceNote = countrySource === "application" ? timeline.sourceApplication : countrySource === "case" ? timeline.sourceCase : null;
   const stage = tier === "assisted" && overview.data ? stageLabel(overview.data.operationalStage, admission) : null;
   const chips = [country !== null && isStudyCountryCode(country) ? studyCountryName(country, lang) : null, stage ? `${admission.stageTerm}: ${stage}` : null].filter(
     (chip): chip is string => chip !== null,
@@ -205,9 +216,35 @@ export function ProfileScreen() {
         <RowLine />
         <ListRow icon={SunMoon} title={m("profile.theme")} value={themeOptions.find((o) => o.value === choice)?.label ?? null} onPress={() => setSheet("theme")} testID="profile-theme-row" />
         <RowLine />
+        <ListRow
+          icon={MapPin}
+          title={timeline.choiceGroup}
+          value={countryLabel}
+          label={countryLabel ? `${timeline.choiceGroup}: ${countryLabel}` : timeline.choiceGroup}
+          expanded={countryOpen}
+          onPress={() => setCountryOpen(!countryOpen)}
+          testID="profile-country-row"
+        />
+        <RowLine />
         <ListRow icon={KeyRound} title={m("profile.passwordOpen")} onPress={() => setPasswordOpen(true)} testID="password-open" />
       </HubCard>
       {saveLanguage.isError ? <InlineAlert message={web.languageError} testID="profile-lang-error" /> : null}
+      {countryOpen ? (
+        <Card>
+          <CountryPicker
+            current={country}
+            source={countrySource}
+            lead={sourceNote ? `${sourceNote} ${timeline.changeLead}` : timeline.changeLead}
+            onDone={(code) => {
+              setCountryOpen(false);
+              // Как веб (фокус возвращается на кнопку): читалка называет новую страну, строка уже закрыта.
+              const next = countryOptions.find((option) => option.code === code)?.label;
+              if (next) AccessibilityInfo.announceForAccessibility(`${timeline.choiceGroup}: ${next}`);
+            }}
+            onCancel={() => setCountryOpen(false)}
+          />
+        </Card>
+      ) : null}
       {passwordOpen ? <PasswordCard startOpen onClose={() => setPasswordOpen(false)} /> : null}
 
       <HubCard style={{ overflow: "hidden" }}>

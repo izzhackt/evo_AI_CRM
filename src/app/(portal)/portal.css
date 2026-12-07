@@ -1845,6 +1845,34 @@
   max-width: 60ch;
 }
 
+/* «Страна поступления» (07.12.2026): страна слева, тихая кнопка справа; выбор раскрывается под строкой. */
+.pt-profile-country {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pt-profile-country-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.pt-profile-country-now {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--pt-size-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Отступы вокруг выбора задаёт сама карточка (gap), а не поля выбора «Главной». */
+.pt-profile-country > :is(.pt-journey-picker-wrap, .pt-journey-alert) {
+  margin-top: 0;
+}
+
 /*
  * «Профиль → Приложение EVO для iPhone» (29.11.2026): строка «фраза и значок App Store» и строка Apple об авторских правах.
  * Значок — официальный файл Apple без правок (components/AppStoreBadge.tsx): здесь нет ни наведения, ни нажатия, ни
@@ -9671,26 +9699,14 @@ a.pt-pay-file {
   padding-left: 28px;
 }
 
-/* Действия шапки пути в один ряд: «Все шаги» (без текущего шага) и «Сменить страну»; подпись источника под ними. */
+/* Действие шапки пути: «Все шаги» (без текущего шага). «Сменить страну» здесь нет: страну меняют в «Профиле» (07.12.2026). */
 .pt-journey-change {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px 8px;
-  /* Две кнопки в ряд, подпись под ними: без предела ширина блока складывалась из всех трёх и он уходил под заголовок. */
   max-width: 300px;
-}
-
-.pt-journey-change > .pt-journey-source {
-  flex-basis: 100%;
-  text-align: right;
-}
-
-.pt-journey-source {
-  margin: 0;
-  color: var(--pt-text-2);
-  font-size: var(--pt-size-caption);
 }
 
 /*
@@ -9771,7 +9787,7 @@ a.pt-pay-file {
   font-size: var(--pt-size-secondary);
 }
 
-.pt-journey-head[data-photo] :is(.pt-journey-intake, .pt-journey-intake-icon, .pt-journey-intake-note, .pt-journey-source) {
+.pt-journey-head[data-photo] :is(.pt-journey-intake, .pt-journey-intake-icon, .pt-journey-intake-note) {
   color: var(--pt-place-on);
 }
 
@@ -9783,10 +9799,6 @@ a.pt-pay-file {
 .pt-journey-head[data-photo] .pt-journey-change {
   justify-content: flex-start;
   max-width: none;
-}
-
-.pt-journey-head[data-photo] .pt-journey-change > .pt-journey-source {
-  text-align: left;
 }
 
 /* Кнопки на фото — на своей подложке поверхности, как обычные кнопки кабинета. */
@@ -9860,11 +9872,12 @@ a.pt-pay-file {
 }
 
 /*
- * Кнопки шапки «Главной» — контуром (19.11.2026, пользователь выбрал вариант A): «Сменить страну» нужна редко и не
- * спорит с приветствием и отсчётом. Белые текст и рамка — цвет самой шапки (есть и без фото); стоят на плотной части
- * подложки: на белом пикселе снимка под ними не меньше 8:1, без фото — тёмная плашка.
+ * Кнопка шапки «Главной» — контуром (19.11.2026, пользователь выбрал вариант A): «Все шаги» не спорит с приветствием и
+ * отсчётом. «Сменить страну» в шапке больше нет: владелец убрал её с «Главной» (07.12.2026), страну меняют в «Профиле».
+ * Белые текст и рамка — цвет самой шапки (есть и без фото); стоят на плотной части подложки: на белом пикселе снимка
+ * под ними не меньше 8:1, без фото — тёмная плашка.
  */
-.pt-journey-head[data-hero] .pt-journey-change :is(.pt-btn-ghost, .pt-journey-fold) {
+.pt-journey-head[data-hero] .pt-journey-change .pt-journey-fold {
   border: 1px solid var(--pt-hero-ink);
   background: transparent;
   color: var(--pt-hero-ink);
@@ -9875,7 +9888,7 @@ a.pt-pay-file {
 }
 
 @media (hover: hover) {
-  .pt-journey-head[data-hero] .pt-journey-change :is(.pt-btn-ghost, .pt-journey-fold):hover {
+  .pt-journey-head[data-hero] .pt-journey-change .pt-journey-fold:hover {
     background: var(--pt-hero-line);
   }
 }
@@ -10821,10 +10834,6 @@ button.pt-journey-now-step {
 
   .pt-journey-change {
     justify-content: flex-start;
-  }
-
-  .pt-journey-change > .pt-journey-source {
-    text-align: left;
   }
 
   .pt-journey-intake + .pt-journey-intake-note {

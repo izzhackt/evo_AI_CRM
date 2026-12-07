@@ -1,4 +1,5 @@
-// Шапка «Главной» (веб #1489, новый вид 30.11.2026): фото столицы без подписи автора, «страна · набор» (открывает смену страны), отсчёт до
+// Шапка «Главной» (веб #1489, новый вид 30.11.2026): фото столицы без подписи автора, «страна · набор» (просто текст: страну меняют в
+// «Профиле → Настройки», 07.12.2026), отсчёт до
 // ближайшей даты крупным числом, белая пилюля шага, графитовая плашка без фото и без страны, светлая и тёмная темы.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
@@ -77,37 +78,42 @@ describe("шапка на фото столицы", () => {
     expect(slot.paddingTop).toBe(14);
     expect(slot.paddingRight).toBeUndefined();
     // пилюля - в той же колонке, что и приветствие, «страна · набор» и отсчёт, и идёт после них
-    const column = columnOf(screen.toJSON(), "journey-now", "change-country");
+    const column = columnOf(screen.toJSON(), "journey-now", "hero-sub");
     expect(column).not.toBeNull();
     const children = column!.children as JsonNode[];
     const at = (testID: string) => children.findIndex((child) => containsTestId(child, testID));
-    expect(at("journey-now")).toBeGreaterThan(at("change-country"));
-    expect(at("change-country")).toBe(at("hero-countdown"));
+    expect(at("journey-now")).toBeGreaterThan(at("hero-sub"));
+    expect(at("hero-sub")).toBe(at("hero-countdown"));
   });
 
-  it("строка «страна · набор ⌄» - кнопка смены страны: открывает выбор под шапкой и закрывает его", async () => {
+  it("строка «страна · набор» - просто текст (владелец, 07.12.2026): не кнопка, ни стрелки, ни «Сменить страну»; нажатие ничего не открывает", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    const line = await screen.findByTestId("change-country");
-    expect(line.props.accessibilityRole).toBe("button");
-    expect(line.props.accessibilityLabel).toMatch(/^Малайзия · .+\. Сменить страну$/);
-    expect(line.props.accessibilityState).toMatchObject({ expanded: false });
-    expect(within(line).getByTestId("hero-sub")).toHaveTextContent(/^Малайзия · /);
+    const line = await screen.findByTestId("hero-sub");
+    expect(line).toHaveTextContent(/^Малайзия · /);
+    expect(screen.queryByText("Сменить страну")).toBeNull();
+    // у строки и у всех её предков до шапки нет ни нажатия, ни роли кнопки
+    let ancestors = 0;
+    for (let node: typeof line | null = line; node && node.props.testID !== "home-hero"; node = node.parent) {
+      expect(node.props.onPress).toBeUndefined();
+      expect(node.props.accessibilityRole).not.toBe("button");
+      ancestors += 1;
+    }
+    expect(ancestors).toBeGreaterThan(0); // обход действительно прошёл по предкам, а не стоял на месте
+    expect(screen.queryAllByRole("button", { name: /^Малайзия · / })).toHaveLength(0); // прежняя кнопка называлась «Малайзия · … Сменить страну»
     await fireEvent.press(line);
-    expect(await screen.findByTestId("country-picker")).toBeTruthy();
-    expect(screen.getByTestId("change-country").props.accessibilityState).toMatchObject({ expanded: true });
-    await fireEvent.press(screen.getByTestId("change-country"));
-    await waitFor(() => expect(screen.queryByTestId("country-picker")).toBeNull());
+    expect(screen.queryByTestId("country-MY")).toBeNull();
+    expect(screen.queryByTestId("country-AE")).toBeNull();
   });
 
-  it("«Пока не решил»: строки страны нет, на её месте «Сменить страну» - выбор страны остаётся доступен", async () => {
+  it("«Пока не решил»: на «Главной» нет ни строки страны, ни «Сменить страну»: страну меняют в «Профиле → Настройки»", async () => {
     const { transport } = fakeTransport(homeHandlers("UNDECIDED"));
     await renderPortal(<HomeScreen />, testApi(transport));
-    const line = await screen.findByTestId("change-country");
+    await screen.findByText("Здравствуйте, Тест Студентов");
+    expect(await screen.findByTestId("journey-now")).toBeTruthy(); // общий путь на месте
     expect(screen.queryByTestId("hero-sub")).toBeNull();
-    expect(within(line).getByText("Сменить страну")).toBeTruthy();
-    await fireEvent.press(line);
-    expect(await screen.findByTestId("country-picker")).toBeTruthy();
+    expect(screen.queryByText("Сменить страну")).toBeNull();
+    expect(screen.queryByTestId("country-MY")).toBeNull();
   });
 
   it("копия не загрузилась - оригинал; и он не загрузился - тёмная плашка", async () => {
@@ -120,9 +126,9 @@ describe("шапка на фото столицы", () => {
     expect(uriOf(second)).toBe("http://localhost:46421/storage/v1/object/public/portal-university-photos/geography/cities/kuala-lumpur-0123456789ab.jpg");
     await fireEvent(second, "error", { nativeEvent: { error: "load failed" } });
     await waitFor(() => expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull());
-    // шапка осталась: текст, «Сменить страну» и строка шага на месте
+    // шапка осталась: текст, «страна · набор» и строка шага на месте
     expect(screen.getByText("Здравствуйте, Тест Студентов")).toBeTruthy();
-    expect(screen.getByTestId("change-country")).toBeTruthy();
+    expect(screen.getByTestId("hero-sub")).toBeTruthy();
     expect(screen.getByTestId("journey-now")).toBeTruthy();
   });
 
@@ -206,7 +212,7 @@ describe("шапка на фото столицы", () => {
     expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByTestId("hero-sub")).toBeNull();
     expect(await screen.findByTestId("hero-countdown")).toBeTruthy(); // отсчёт есть и у тёмной плашки (веб #1489)
-    expect(screen.queryByTestId("change-country")).toBeNull(); // выбор страны - карточкой на листе
+    expect(screen.queryByText("Сменить страну")).toBeNull(); // выбор страны - карточкой на листе
     expect(screen.queryByTestId("journey-now")).toBeNull();
   });
 });
@@ -233,22 +239,14 @@ describe("приветствие", () => {
     expect(greeting.props).toMatchObject({ numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.6, maxFontSizeMultiplier: 1.2 });
   });
 
-  // QA 30.11.2026: в кыргызском «Кытай · 2027-жылдын сентябрындагы кабыл алуу» переносится, и прежняя строка высотой 44 с полями
-  // -8 поднимала две строки текста на приветствие - четыре строки читались одним блоком.
-  it("«страна · набор» в две строки (кыргызский) не наезжает на приветствие: запас до 44 - отступы вокруг текста", async () => {
+  // QA 30.11.2026: в кыргызском «Кытай · 2027-жылдын сентябрындагы кабыл алуу» переносится на две строки; прежняя строка-кнопка высотой 44
+  // с полями -8 поднимала их на приветствие. С 07.12.2026 это обычный текст под приветствием, а не кнопка.
+  it("«страна · набор» на кыргызском - обычный текст, а не кнопка", async () => {
     const { transport } = fakeTransport(homeHandlers("CN"));
     await renderPortal(<HomeScreen />, testApi(transport), "ky");
-    const line = await screen.findByTestId("change-country");
-    const lineHeight = flat(within(line).getByTestId("hero-sub")).lineHeight as number; // 15 pt, интерлиньяж 1.45
-    const style = flat(line);
-    // одна строка с отступами - та же цель нажатия 44
-    expect(style.minHeight).toBe(44);
-    expect(lineHeight + 2 * (style.paddingVertical as number)).toBeCloseTo(44);
-    // текст начинается на верхнем отступе, а не по центру высоты 44: промежуток колонки, поле и отступ отделяют его от приветствия
-    // одинаково при одной и двух строках (перенос растит строку вниз)
-    const clearance = (flat(line.parent!).gap as number) + (style.marginVertical as number) + (style.paddingVertical as number);
-    expect(clearance).toBeCloseTo(4 - 8 + (44 - lineHeight) / 2);
-    expect(clearance).toBeGreaterThan(0);
+    expect(await screen.findByTestId("hero-sub")).toHaveTextContent(/^Кытай · /);
+    expect(screen.queryByRole("button", { name: /Кытай/ })).toBeNull();
+    expect(screen.queryByText("Өлкөнү алмаштыруу")).toBeNull();
   });
 });
 

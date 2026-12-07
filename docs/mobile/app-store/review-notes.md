@@ -39,7 +39,7 @@ The interface is in Russian (default) and Kyrgyz; with an English device languag
 «Профессии» Careers, «Профиль» Profile
 
 WHERE TO FIND FEATURES
-1. Home, «Путь поступления»: admission steps for the student's country. «Сменить страну» changes the country.
+1. Home, «Путь поступления»: admission steps for the student's country. The country is changed in Profile → «Настройки» → «Страна поступления» (there is no change button on Home; on first sign-in Home shows the country choice).
 2. Universities tab: pick a country, then cities («Города») or «Карта» (map). A university card shows programs, intakes and costs.
 3. English tab: «CSCA» at the top opens CSCA math prep (lessons, timed tests, «Ошибки» = mistakes); English lessons follow.
 4. Home, «Все тесты и результаты»: English and interests tests. Only the student sees answers and results.

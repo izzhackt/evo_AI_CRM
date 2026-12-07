@@ -200,9 +200,12 @@ function CaseLinkTargetForm({
 /** Форма изменения пункта предлагает все виды каталога одним списком: список страны нужен только новому пункту. */
 const EDIT_KIND_OPTIONS = documentKindOptions(null, []);
 
-/** Начальный выбор формы изменения: код вида пункта (или точное название вида), иначе «Другое…» с прежним названием. */
+/**
+ * Начальный выбор формы изменения: вид, который каталог знает по названию пункта (у пункта с кодом это его код), иначе
+ * «Другое…» с прежним названием — пункт не переименовывается молча.
+ */
 function checklistItemChoice(item: DocumentItem): DocumentKindFieldsInitial {
-  const kind = item.kindCode ?? documentKindForLabel(item.name);
+  const kind = documentKindForLabel(item.name);
   const group = item.groupCode && SELECTABLE_DOCUMENT_GROUPS.some((option) => option.code === item.groupCode)
     ? item.groupCode
     : defaultDocumentGroup(kind ?? OTHER_DOCUMENT_KIND);

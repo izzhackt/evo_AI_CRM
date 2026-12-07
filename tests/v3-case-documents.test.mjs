@@ -147,9 +147,11 @@ test("«Новый документ» is a choice: the country documents the cas
   const html = form("all");
   assert.doesNotMatch(html, /name="group_label"|Например, справка из банка/u, "no free name, no free group");
   const country = html.slice(html.indexOf('<optgroup label="Документы страны">'), html.indexOf("</optgroup>"));
-  // The China list without the kinds the case already has (passport, attestat, photo, language, police, medical, bank, motivation).
+  // The China list without the kinds the case already has by code (passport, attestat, police, medical, motivation); items
+  // without a code («Фото 3×4», «Выписка из банка») do not hide a kind.
   assert.deepEqual([...country.matchAll(/<option value="([^"]+)"/gu)].map(([, value]) => value),
-    ["csca_result", "recommendation_letter", "parents_documents", "study_certificate", "parental_consent", "birth_certificate"]);
+    ["photo", "language_certificate", "csca_result", "bank_statement", "recommendation_letter", "parents_documents", "study_certificate",
+      "parental_consent", "birth_certificate"]);
   const kinds = options(html, "kind");
   assert.deepEqual(kinds[0], ["", "Выберите документ"]);
   assert.deepEqual(kinds.at(-1), ["other", "Другое…"]);

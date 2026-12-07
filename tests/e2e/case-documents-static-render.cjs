@@ -144,7 +144,7 @@ function checklist(allowed = true) {
         review: { at: "2026-09-19T04:10:00.000Z" } }),
       doc(2, { allowed, name: "Аттестат", kind: "attestat", status: "submitted", file: "attestat-s-prilozheniem-v2.pdf", versionNumber: 2, at: "2026-09-27T05:10:00.000Z" }),
       doc(3, { allowed, name: "Перевод аттестата", status: "submitted", ready: false, file: "perevod-attestata.pdf", at: "2026-09-28T03:40:00.000Z" }),
-      doc(4, { allowed, name: "Фото 3×4", kind: "photo", status: "correction_required", file: "foto.jpg", at: "2026-09-20T08:15:00.000Z",
+      doc(4, { allowed, name: "Фото 3×4", status: "correction_required", file: "foto.jpg", at: "2026-09-20T08:15:00.000Z",
         review: { reason: "Нужен светлый фон, без очков.", at: "2026-09-21T06:00:00.000Z" } }),
       doc(5, { allowed, name: "Мотивационное письмо", kind: "motivation_letter", status: "rejected",
         file: "motivatsionnoe-pismo-dlya-postupleniya-na-programmu-mezhdunarodnaya-torgovlya-final-versiya-3.pdf",
@@ -153,8 +153,8 @@ function checklist(allowed = true) {
       doc(7, { allowed, name: "Справка о несудимости", kind: "police_certificate", status: "required" }),
     ] },
     { kind: "active", title: "Дополнительные документы", items: [
-      doc(8, { allowed, name: "Выписка из банка", kind: "bank_statement", group: "Дополнительные документы", groupCode: "additional", intent: "custom", status: "required", links: [APPLICATION_LINK] }),
-      doc(9, { allowed, name: "Сертификат IELTS", kind: "language_certificate", group: "Дополнительные документы", groupCode: "additional", intent: "custom", status: "approved",
+      doc(8, { allowed, name: "Выписка из банка", group: "Дополнительные документы", groupCode: "additional", intent: "custom", status: "required", links: [APPLICATION_LINK] }),
+      doc(9, { allowed, name: "Сертификат IELTS", group: "Дополнительные документы", groupCode: "additional", intent: "custom", status: "approved",
         file: "ielts-6-5.pdf", at: "2025-12-03T08:00:00.000Z", review: { at: "2025-12-04T08:00:00.000Z" } }),
     ] },
     { kind: "removed", title: "Документы", items: [

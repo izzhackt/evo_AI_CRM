@@ -152,9 +152,9 @@ function checklist(allowed = true) {
       doc(6, { allowed, name: "Медицинская справка", kind: "medical", status: "required" }),
       doc(7, { allowed, name: "Справка о несудимости", kind: "police_certificate", status: "required" }),
     ] },
-    { kind: "active", title: "Дополнительные документы", items: [
-      doc(8, { allowed, name: "Выписка из банка", group: "Дополнительные документы", groupCode: "additional", intent: "custom", status: "required", links: [APPLICATION_LINK] }),
-      doc(9, { allowed, name: "Сертификат IELTS", group: "Дополнительные документы", groupCode: "additional", intent: "custom", status: "approved",
+    { kind: "active", title: "Другое", items: [
+      doc(8, { allowed, name: "Выписка из банка", group: "Другое", groupCode: "other", intent: "custom", status: "required", links: [APPLICATION_LINK] }),
+      doc(9, { allowed, name: "Сертификат IELTS", group: "Другое", groupCode: "other", intent: "custom", status: "approved",
         file: "ielts-6-5.pdf", at: "2025-12-03T08:00:00.000Z", review: { at: "2025-12-04T08:00:00.000Z" } }),
     ] },
     { kind: "removed", title: "Документы", items: [

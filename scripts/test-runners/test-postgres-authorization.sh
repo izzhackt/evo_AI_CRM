@@ -7166,6 +7166,34 @@ SQL
       exit 1
     fi
   fi
+  # «Группы документов по этапам» (migration 409, 07.12.2026). Matched by name, not number. Right after it a second apply
+  # refuses (a409_already_applied), then the suite, insisting on its marker. The suite proves: six stage groups and the import
+  # group; the pre-409 codes are gone and cannot be written; kinds and country lists carry stage groups with the same labels and
+  # ids; the move rule; a new case gets its list in the stage groups; the move rule is closed. Equality with
+  # src/lib/portal/document-catalog.ts is the end-of-chain check below.
+  if [[ "$(basename "$migration")" == *_platform_document_stage_groups.sql ]]; then
+    t409_again_log="$(mktemp -t evo-t409-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t409_again_log" 2>&1; then
+      echo "migration 409 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a409_already_applied" "$t409_again_log"; then
+      echo "a second apply of migration 409 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t409_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t409_again_log"
+    document_stage_groups_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_document_stage_groups.sql </dev/null)"
+    printf '%s\n' "$document_stage_groups_log"
+    if ! grep -q 'A409_DOCUMENT_STAGE_GROUPS_SUITE_PASSED' <<<"$document_stage_groups_log"; then
+      echo "platform_document_stage_groups.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

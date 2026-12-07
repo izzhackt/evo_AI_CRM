@@ -16,15 +16,23 @@ import type { Locale } from "../i18n-data.ts";
 
 type Text = Readonly<{ ru: string; ky: string }>;
 
+/**
+ * Группы по этапам (решение владельца 07.12.2026: «это норм варианты?» — прежние 7 групп смешивали важность, условия и
+ * служебное). Условие пункта («если вам нет 18 лет», «для бакалавриата») остаётся в его названии, а не в группе. Прежние
+ * коды (required, bachelor, if_studying, under_18, if_available, additional, student_documents) удалены миграцией 409 после
+ * переноса пунктов: чтение их терпит (неизвестный код — null), запись их не принимает.
+ */
 export const DOCUMENT_GROUPS = Object.freeze([
-  { code: "required", label: "Обязательные документы", selectable: true },
-  { code: "bachelor", label: "Для бакалавриата", selectable: true },
-  { code: "if_studying", label: "Если сейчас учитесь", selectable: true },
-  { code: "under_18", label: "Если вам нет 18 лет", selectable: true },
-  { code: "if_available", label: "Если есть", selectable: true },
-  { code: "additional", label: "Дополнительные документы", selectable: true },
-  /** Сюда ИИ-сортировка кладёт принятый файл (CLASSIFIED_GROUP_LABEL). */
-  { code: "student_documents", label: "Документы студента", selectable: true },
+  /** Нужны на каждом этапе. */
+  { code: "core", label: "Основные документы", selectable: true },
+  { code: "admission", label: "Для поступления", selectable: true },
+  { code: "visa", label: "Для визы", selectable: true },
+  /** Нострификация, вид на жительство. */
+  { code: "after_arrival", label: "После приезда", selectable: true },
+  /** Договор и чек EVO, договор и чек вуза. */
+  { code: "contracts_payments", label: "Договоры и оплата", selectable: true },
+  /** «Другое…» со своим названием. */
+  { code: "other", label: "Другое", selectable: true },
   /** Группа разбора импорта (миграция 400): ставит только импорт, сотрудник её не выбирает. */
   { code: "import_unsorted", label: importReviewGroup.label, selectable: false },
 ] as const);
@@ -42,18 +50,18 @@ type KindEntry = Readonly<{
 /** Порядок — порядок «остальных видов» в форме сотрудника. */
 export const DOCUMENT_KIND_CATALOG = Object.freeze([
   {
-    code: "passport", label: "Загранпаспорт", group: "required", aliases: ["Паспорт", "Passport"],
+    code: "passport", label: "Загранпаспорт", group: "core", aliases: ["Паспорт", "Passport"],
     hint: {
       ru: "Разворот с фото и данными: все углы и буквы видны, без бликов.",
       ky: "Сүрөтү жана маалыматы бар бет: бардык бурчтары жана тамгалары көрүнүп турсун.",
     },
   },
   {
-    code: "photo", label: "Фото", group: "required", aliases: ["Сүрөт", "Photo"],
+    code: "photo", label: "Фото", group: "core", aliases: ["Сүрөт", "Photo"],
     hint: { ru: "Цветное фото на светлом фоне, как на документы.", ky: "Ачык фондогу түстүү сүрөт, документтерге тартылгандай." },
   },
   {
-    code: "attestat", label: "Аттестат или диплом", group: "required",
+    code: "attestat", label: "Аттестат или диплом", group: "core",
     aliases: ["Аттестат / диплом", "Аттестат", "Диплом", "Certificate / diploma", "Diploma", "School certificate"],
     hint: {
       ru: "Все страницы с оценками. Если ещё учитесь — текущие оценки.",
@@ -61,26 +69,26 @@ export const DOCUMENT_KIND_CATALOG = Object.freeze([
     },
   },
   {
-    code: "transcript", label: "Транскрипт / приложение к аттестату", group: "required",
+    code: "transcript", label: "Транскрипт / приложение к аттестату", group: "core",
     aliases: ["Транскрипт", "Transcript", "Academic transcript"],
   },
   {
-    code: "language_certificate", label: "Сертификат по языку", group: "required",
+    code: "language_certificate", label: "Сертификат по языку", group: "admission",
     aliases: ["Сертификат о знании языка", "Тил билүү сертификаты", "Language certificate"],
     hint: { ru: "Скан результата языкового теста.", ky: "Тил тестинин жыйынтыгынын сканы." },
   },
-  { code: "csca_result", label: "Результаты CSCA", group: "bachelor", aliases: [] },
+  { code: "csca_result", label: "Результаты CSCA", group: "admission", aliases: [] },
   {
-    code: "police_certificate", label: "Справка о несудимости", group: "required",
+    code: "police_certificate", label: "Справка о несудимости", group: "admission",
     aliases: ["Соттолбогондугу тууралуу справка", "Police certificate", "Police clearance certificate"],
     hint: { ru: "Свежая справка. Какой срок нужен, подскажет куратор.", ky: "Жаңы маалымкат. Канча мөөнөт керек экенин куратор айтып берет." },
   },
   {
-    code: "medical", label: "Медицинская справка", group: "required", aliases: ["Медициналык справка", "Medical certificate"],
+    code: "medical", label: "Медицинская справка", group: "admission", aliases: ["Медициналык справка", "Medical certificate"],
     hint: { ru: "Бланк и где пройти осмотр, подскажет куратор.", ky: "Бланкты жана кайда текшерүүдөн өтүүнү куратор айтып берет." },
   },
   {
-    code: "bank_statement", label: "Справка из банка", group: "required",
+    code: "bank_statement", label: "Справка из банка", group: "admission",
     aliases: ["Банковская выписка", "Банк көчүрмөсү", "Bank statement"],
     hint: {
       ru: "Выписка об остатке на счёте. Нужную сумму подскажет куратор.",
@@ -88,39 +96,39 @@ export const DOCUMENT_KIND_CATALOG = Object.freeze([
     },
   },
   {
-    code: "motivation_letter", label: "Мотивационное письмо", group: "required", aliases: ["Мотивациялык кат", "Motivation letter"],
+    code: "motivation_letter", label: "Мотивационное письмо", group: "admission", aliases: ["Мотивациялык кат", "Motivation letter"],
     hint: { ru: "Почему вы выбрали эту страну, вуз и программу.", ky: "Бул өлкөнү, окуу жайды жана программаны эмне үчүн тандадыңыз." },
   },
   {
-    code: "recommendation_letter", label: "Рекомендательные письма", group: "required",
+    code: "recommendation_letter", label: "Рекомендательные письма", group: "admission",
     aliases: ["Рекомендательное письмо", "Сунуштама кат", "Recommendation letter"],
     hint: { ru: "От учителей или преподавателей, с подписью и контактами.", ky: "Мугалимдерден же окутуучулардан, колу жана байланышы менен." },
   },
-  { code: "parents_documents", label: "Паспорта и данные родителей", group: "required", aliases: [] },
+  { code: "parents_documents", label: "Паспорта и данные родителей", group: "core", aliases: [] },
   {
-    code: "study_certificate", label: "Справка с места учёбы", group: "if_studying", aliases: [],
+    code: "study_certificate", label: "Справка с места учёбы", group: "admission", aliases: [],
     hint: { ru: "Из школы или вуза, где вы учитесь сейчас, с печатью.", ky: "Азыр окуган мектептен же жогорку окуу жайдан, мөөрү менен." },
   },
-  { code: "parental_consent", label: "Нотариальное согласие родителей на выезд", group: "under_18", aliases: [] },
+  { code: "parental_consent", label: "Нотариальное согласие родителей на выезд", group: "admission", aliases: [] },
   {
-    code: "birth_certificate", label: "Свидетельство о рождении", group: "under_18",
+    code: "birth_certificate", label: "Свидетельство о рождении", group: "core",
     aliases: ["Туулгандыгы тууралуу күбөлүк", "Birth certificate"],
   },
   {
-    code: "application_form", label: "Анкета / заявление", group: "additional",
+    code: "application_form", label: "Анкета / заявление", group: "admission",
     aliases: ["Анкета", "Заявление", "Анкета / арыз", "Арыз", "Application form"],
   },
-  { code: "id_card", label: "ID-карта", group: "additional", aliases: [] },
+  { code: "id_card", label: "ID-карта", group: "core", aliases: [] },
   {
-    code: "payment_receipt", label: "Чек об оплате", group: "additional",
+    code: "payment_receipt", label: "Чек об оплате", group: "contracts_payments",
     aliases: ["Чек", "Төлөм чеги", "Чек (төлөм)", "Payment receipt", "Receipt"],
   },
-  { code: "contract", label: "Договор", group: "additional", aliases: ["Келишим", "Contract", "Agreement"] },
+  { code: "contract", label: "Договор", group: "contracts_payments", aliases: ["Келишим", "Contract", "Agreement"] },
   // Виды списков Европы (408, задача владельца 07.12.2026). Договор и чек вуза — не договор и не чек EVO: те уходят в «Деньги».
-  { code: "cv", label: "CV (резюме)", group: "required", aliases: ["CV", "Резюме"] },
-  { code: "certified_translation", label: "Нотариальный перевод документов", group: "required", aliases: [] },
-  { code: "university_contract", label: "Договор с университетом", group: "required", aliases: [] },
-  { code: "university_payment_receipt", label: "Чек об оплате вузу", group: "required", aliases: [] },
+  { code: "cv", label: "CV (резюме)", group: "admission", aliases: ["CV", "Резюме"] },
+  { code: "certified_translation", label: "Нотариальный перевод документов", group: "admission", aliases: [] },
+  { code: "university_contract", label: "Договор с университетом", group: "contracts_payments", aliases: [] },
+  { code: "university_payment_receipt", label: "Чек об оплате вузу", group: "contracts_payments", aliases: [] },
 ] as const satisfies readonly KindEntry[]);
 export type DocumentKindCode = (typeof DOCUMENT_KIND_CATALOG)[number]["code"];
 export type DocumentKind = Readonly<{
@@ -138,57 +146,58 @@ export const DOCUMENT_CHECKLIST_KEYS = Object.freeze(["CN", "MY", "IT", "CZ", "P
 export type DocumentChecklistKey = (typeof DOCUMENT_CHECKLIST_KEYS)[number];
 
 /**
- * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408): порядок, названия
- * пунктов (с условием после запятой) и группы. Название пункта входит в id пункта (338), поэтому меняется только миграцией.
+ * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408, группы по этапам — 409):
+ * порядок, названия пунктов (с условием после запятой) и группы. Группу пункта задаёт список страны по источнику; сейчас она
+ * везде совпадает с группой вида (справка о несудимости, медицинская справка и справка из банка Китая — «Для поступления»). Название пункта входит в id пункта (338), поэтому меняется только миграцией.
  * Европа — только поступление, без визовых пакетов (как и Китай). Источники Европы (данные владельца): Италия —
  * src/content/ai-agents/curator-eu/rules.md, «3. Документы», «Базовый пакет» (апостиль — отметка на аттестате, не пункт);
  * Чехия — факт docs.cz.application_package, Польша — факт docs.pl.application_package (миграция 402).
  */
 export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, readonly CountryChecklistItem[]>> = Object.freeze({
   CN: Object.freeze<CountryChecklistItem[]>([
-    { kind: "passport", group: "required", label: "Загранпаспорт" },
-    { kind: "photo", group: "required", label: "Фото" },
-    { kind: "attestat", group: "required", label: "Аттестат или транскрипт" },
-    { kind: "language_certificate", group: "required", label: "Сертификат по языку (HSK, IELTS или TOEFL)" },
-    { kind: "csca_result", group: "bachelor", label: "Результаты CSCA, для бакалавриата" },
-    { kind: "police_certificate", group: "required", label: "Справка о несудимости" },
-    { kind: "medical", group: "required", label: "Медицинская справка" },
-    { kind: "bank_statement", group: "required", label: "Справка из банка" },
-    { kind: "motivation_letter", group: "required", label: "Мотивационное письмо" },
-    { kind: "recommendation_letter", group: "required", label: "Рекомендательные письма" },
-    { kind: "parents_documents", group: "required", label: "Паспорта и данные родителей" },
-    { kind: "study_certificate", group: "if_studying", label: "Справка с места учёбы, если сейчас учитесь" },
-    { kind: "parental_consent", group: "under_18", label: "Нотариальное согласие родителей на выезд, если вам нет 18 лет" },
-    { kind: "birth_certificate", group: "under_18", label: "Свидетельство о рождении, если вам нет 18 лет" },
+    { kind: "passport", group: "core", label: "Загранпаспорт" },
+    { kind: "photo", group: "core", label: "Фото" },
+    { kind: "attestat", group: "core", label: "Аттестат или транскрипт" },
+    { kind: "language_certificate", group: "admission", label: "Сертификат по языку (HSK, IELTS или TOEFL)" },
+    { kind: "csca_result", group: "admission", label: "Результаты CSCA, для бакалавриата" },
+    { kind: "police_certificate", group: "admission", label: "Справка о несудимости" },
+    { kind: "medical", group: "admission", label: "Медицинская справка" },
+    { kind: "bank_statement", group: "admission", label: "Справка из банка" },
+    { kind: "motivation_letter", group: "admission", label: "Мотивационное письмо" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательные письма" },
+    { kind: "parents_documents", group: "core", label: "Паспорта и данные родителей" },
+    { kind: "study_certificate", group: "admission", label: "Справка с места учёбы, если сейчас учитесь" },
+    { kind: "parental_consent", group: "admission", label: "Нотариальное согласие родителей на выезд, если вам нет 18 лет" },
+    { kind: "birth_certificate", group: "core", label: "Свидетельство о рождении, если вам нет 18 лет" },
   ]),
   MY: Object.freeze<CountryChecklistItem[]>([
-    { kind: "passport", group: "required", label: "Загранпаспорт" },
-    { kind: "photo", group: "required", label: "Фото" },
-    { kind: "attestat", group: "required", label: "Аттестат или транскрипт" },
-    { kind: "language_certificate", group: "required", label: "Сертификат по языку (IELTS, TOEFL)" },
+    { kind: "passport", group: "core", label: "Загранпаспорт" },
+    { kind: "photo", group: "core", label: "Фото" },
+    { kind: "attestat", group: "core", label: "Аттестат или транскрипт" },
+    { kind: "language_certificate", group: "admission", label: "Сертификат по языку (IELTS, TOEFL)" },
   ]),
   IT: Object.freeze<CountryChecklistItem[]>([
-    { kind: "passport", group: "required", label: "Загранпаспорт" },
-    { kind: "attestat", group: "required", label: "Аттестат или диплом с приложением или транскриптом" },
-    { kind: "certified_translation", group: "required", label: "Нотариальный перевод на итальянский" },
-    { kind: "language_certificate", group: "required", label: "Сертификат IELTS или TOEFL" },
-    { kind: "motivation_letter", group: "required", label: "Мотивационное письмо" },
-    { kind: "recommendation_letter", group: "required", label: "Рекомендательные письма" },
-    { kind: "cv", group: "required", label: "CV в формате Europass" },
-    { kind: "birth_certificate", group: "required", label: "Свидетельство о рождении" },
-    { kind: "photo", group: "required", label: "Фото" },
+    { kind: "passport", group: "core", label: "Загранпаспорт" },
+    { kind: "attestat", group: "core", label: "Аттестат или диплом с приложением или транскриптом" },
+    { kind: "certified_translation", group: "admission", label: "Нотариальный перевод на итальянский" },
+    { kind: "language_certificate", group: "admission", label: "Сертификат IELTS или TOEFL" },
+    { kind: "motivation_letter", group: "admission", label: "Мотивационное письмо" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательные письма" },
+    { kind: "cv", group: "admission", label: "CV в формате Europass" },
+    { kind: "birth_certificate", group: "core", label: "Свидетельство о рождении" },
+    { kind: "photo", group: "core", label: "Фото" },
   ]),
   CZ: Object.freeze<CountryChecklistItem[]>([
-    { kind: "passport", group: "required", label: "Загранпаспорт" },
-    { kind: "attestat", group: "required", label: "Аттестат или диплом" },
-    { kind: "transcript", group: "required", label: "Приложение с оценками (транскрипт)" },
+    { kind: "passport", group: "core", label: "Загранпаспорт" },
+    { kind: "attestat", group: "core", label: "Аттестат или диплом" },
+    { kind: "transcript", group: "core", label: "Приложение с оценками (транскрипт)" },
   ]),
   PL: Object.freeze<CountryChecklistItem[]>([
-    { kind: "passport", group: "required", label: "Загранпаспорт" },
-    { kind: "attestat", group: "required", label: "Аттестат или диплом с переводом на английский и заверением" },
-    { kind: "language_certificate", group: "required", label: "Сертификат TOEFL или IELTS" },
-    { kind: "university_contract", group: "required", label: "Договор с университетом" },
-    { kind: "university_payment_receipt", group: "required", label: "Чек об оплате контракта и application fee" },
+    { kind: "passport", group: "core", label: "Загранпаспорт" },
+    { kind: "attestat", group: "core", label: "Аттестат или диплом с переводом на английский и заверением" },
+    { kind: "language_certificate", group: "admission", label: "Сертификат TOEFL или IELTS" },
+    { kind: "university_contract", group: "contracts_payments", label: "Договор с университетом" },
+    { kind: "university_payment_receipt", group: "contracts_payments", label: "Чек об оплате контракта и application fee" },
   ]),
 });
 

@@ -574,10 +574,10 @@ test("workspace reads the kind and group codes of 406 tolerantly", () => {
   assert.equal(before.slots[0].kindCode, null);
   assert.equal(before.slots[0].groupCode, null);
   const coded = normalizePlatformCaseDocumentWorkspace(
-    workspace({ slots: [{ ...slot(), kind_code: "passport", group_code: "required" }] }), ORGANIZATION_ID, CASE_ID,
+    workspace({ slots: [{ ...slot(), kind_code: "passport", group_code: "core" }] }), ORGANIZATION_ID, CASE_ID,
   );
   assert.equal(coded.slots[0].kindCode, "passport");
-  assert.equal(coded.slots[0].groupCode, "required");
+  assert.equal(coded.slots[0].groupCode, "core");
   const future = normalizePlatformCaseDocumentWorkspace(
     workspace({ slots: [{ ...slot(), kind_code: "visa_photo", group_code: 7, added_later: true }] }), ORGANIZATION_ID, CASE_ID,
   );

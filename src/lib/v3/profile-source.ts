@@ -10,6 +10,7 @@ import { readLeadSaleConditions } from "./lead-sale-conditions-source";
 import { readLeadCabinetCase } from "./lead-cabinet-source";
 import { readLeadHandoffStrip } from "./sales-numbers-source";
 import { withWhatsAppTitles } from "./whatsapp-contact-source";
+import { orderDocumentGroupsByStage } from "@/lib/document-slot-choice";
 import { documentChecklistKey } from "@/lib/portal/document-catalog";
 import type { StudentApplication } from "@/lib/student-application-contract";
 import { countryLabel } from "@/lib/student-application-presentation";
@@ -413,11 +414,12 @@ function profileDocuments(
     groups.set(slot.groupLabel, group);
   }
 
-  const activeGroups: ActiveGroup[] = [...groups.entries()].map(([title, items]) => ({
-    kind: "active",
+  // Группы по этапам (409) — в порядке каталога, своя группа без кода — после них (orderDocumentGroupsByStage).
+  const activeGroups: ActiveGroup[] = orderDocumentGroupsByStage([...groups.entries()].map(([title, items]) => ({
+    kind: "active" as const,
     title,
     items: Object.freeze(items),
-  }));
+  })));
 
   const removedGroups = new Map<string, RemovedGroup["items"][number][]>();
   for (const slot of workspace.removedSlots) {

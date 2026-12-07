@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import {
-  acceptKindLabel, CLASSIFIED_GROUP_CODE, CLASSIFIED_GROUP_LABEL, confidenceBand, dedupeAppliesTo, isAcceptKindKey, isImportUnsortedGroup, isDocumentKindKey,
+  acceptKindLabel, classifiedGroupCode, classifiedGroupLabel, confidenceBand, dedupeAppliesTo, isAcceptKindKey, isImportUnsortedGroup, isDocumentKindKey,
   isFinanceKind, matchStandardKindLabel, normalizeCustomDocumentLabel, type AcceptKindKey,
 } from "./document-classification";
 import { MAX_BULK_ACCEPT, sortingRequestId } from "./document-sorting-ids";
@@ -113,7 +113,7 @@ async function acceptOne(
       && (item.requirementLabel === label || (kindCode !== null && item.kindCode === kindCode)))
     : [];
   // Уже разобран (повтор после обрыва): пункт вне группы разбора с названием этого вида или названием пустого пункта, который он занял.
-  const relabelled = (slot.requirementLabel === label && slot.groupLabel === CLASSIFIED_GROUP_LABEL)
+  const relabelled = (slot.requirementLabel === label && slot.groupLabel === classifiedGroupLabel(kindCode))
     || (dedupeAppliesTo(kind) && !isImportUnsortedGroup(slot.groupLabel) && kindCode !== null && slot.kindCode === kindCode);
   let emptyItem: PlatformDocumentSlot | null = null;
   if (!relabelled) {
@@ -134,16 +134,16 @@ async function acceptOne(
     if (handoff !== "ok") return "finance_failed";
   }
   if (!relabelled) {
-    // Пустой пункт есть - файл встаёт на его место: его название, группа и коды. Иначе - название вида в группе «Документы студента».
+    // Пустой пункт есть - файл встаёт на его место: его название, группа и коды. Иначе - название вида в группе этого вида (409: «Основные документы», «Для поступления»…).
     const moved = await client.schema("platform").rpc("change_document_slot_metadata", {
       p_organization_id: actor.organizationId, p_student_case_id: studentCaseId, p_document_slot_id: slotId,
-      p_label: emptyItem ? emptyItem.requirementLabel : label, p_group_label: emptyItem ? emptyItem.groupLabel : CLASSIFIED_GROUP_LABEL,
+      p_label: emptyItem ? emptyItem.requirementLabel : label, p_group_label: emptyItem ? emptyItem.groupLabel : classifiedGroupLabel(kindCode),
       p_expected_version: String(slot.version),
       p_reason: emptyItem ? "Файл из импорта положен в пустой пункт чек-листа" : "Файл из amoCRM разобран по чек-листу",
       p_request_id: sortingRequestId(versionId, requestKind, "metadata"),
       // 407: коды вида и группы пишутся вместе с названием; «Другое…» получает код только по точному названию вида.
       p_kind_code: emptyItem ? emptyItem.kindCode ?? kindCode : kindCode,
-      p_group_code: emptyItem ? emptyItem.groupCode : CLASSIFIED_GROUP_CODE,
+      p_group_code: emptyItem ? emptyItem.groupCode : classifiedGroupCode(kindCode),
     });
     if (moved.error) return errorOutcome(moved.error);
   }

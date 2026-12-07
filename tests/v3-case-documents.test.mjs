@@ -158,7 +158,8 @@ test("«Новый документ» is a choice: the country documents the cas
   assert.ok(kinds.some(([value]) => value === "passport"), "a kind the case has stays among the other kinds");
   assert.equal(new Set(kinds.map(([value]) => value)).size, kinds.length, "each kind is offered once");
   const groups = options(html, "group");
-  assert.ok(groups.some(([value, label]) => value === "additional" && label === "Дополнительные документы"));
+  assert.deepEqual(groups.map(([value]) => value), ["core", "admission", "visa", "after_arrival", "contracts_payments", "other"],
+    "the six stage groups; a new item starts in «Другое» until a kind is chosen");
   assert.ok(!groups.some(([value]) => value === "import_unsorted"), "the import review group is not a choice");
   // An empty case of a direction with a list offers its whole list first.
   const empty = form("empty");

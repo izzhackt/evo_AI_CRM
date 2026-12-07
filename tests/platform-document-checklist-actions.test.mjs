@@ -70,41 +70,43 @@ const change = (fields) => actions.changePlatformDocumentSlotMetadataAction(idle
 
 test("a catalog kind becomes an item with the kind label, its codes and the group label", async () => {
   reset();
-  const state = await create({ kind: "bank_statement", label: "", group: "additional" });
+  const state = await create({ kind: "bank_statement", label: "", group: "other" });
   assert.equal(state.status, "saved");
   assert.equal(state.documentSlotId, slotId);
   assert.equal(state.version, "1");
   assert.deepEqual(harness.calls, [{ schema: "platform", name: "create_custom_document_slot", args: {
     p_organization_id: organizationId, p_student_case_id: studentCaseId, p_label: "Справка из банка",
-    p_group_label: "Дополнительные документы", p_request_id: requestId, p_kind_code: "bank_statement", p_group_code: "additional" } }]);
+    p_group_label: "Другое", p_request_id: requestId, p_kind_code: "bank_statement", p_group_code: "other" } }]);
   assert.deepEqual(harness.revalidated, [["/profile"], ["/knowledge"]]);
 });
 
 test("a country list item keeps its own label; «Другое…» keeps the typed name and gets a code only for an exact kind name", async () => {
   reset();
-  assert.equal((await create({ kind: "study_certificate", label: "Справка с места учёбы, если сейчас учитесь", group: "if_studying" })).status, "saved");
-  assert.equal((await create({ kind: "other", label: "  Справка о прописке ", group: "additional" })).status, "saved");
-  assert.equal((await create({ kind: "other", label: "Загранпаспорт", group: "required" })).status, "saved");
+  assert.equal((await create({ kind: "study_certificate", label: "Справка с места учёбы, если сейчас учитесь", group: "admission" })).status, "saved");
+  assert.equal((await create({ kind: "other", label: "  Справка о прописке ", group: "other" })).status, "saved");
+  assert.equal((await create({ kind: "other", label: "Загранпаспорт", group: "core" })).status, "saved");
   assert.deepEqual(harness.calls.map(({ args }) => [args.p_label, args.p_kind_code, args.p_group_code, args.p_group_label]), [
-    ["Справка с места учёбы, если сейчас учитесь", "study_certificate", "if_studying", "Если сейчас учитесь"],
-    ["Справка о прописке", null, "additional", "Дополнительные документы"],
-    ["Загранпаспорт", "passport", "required", "Обязательные документы"],
+    ["Справка с места учёбы, если сейчас учитесь", "study_certificate", "admission", "Для поступления"],
+    ["Справка о прописке", null, "other", "Другое"],
+    ["Загранпаспорт", "passport", "core", "Основные документы"],
   ]);
 });
 
-test("unknown kinds, free group names, the import group, a label of another kind and loose fields are refused before any RPC", async () => {
+test("unknown kinds, free group names, the import group, retired group codes, a label of another kind and loose fields are refused before any RPC", async () => {
   reset();
   for (const fields of [
-    { kind: "visa_photo", label: "", group: "additional" },
-    { kind: "bank_statement", label: "", group: "Дополнительные документы" },
+    { kind: "visa_photo", label: "", group: "other" },
+    { kind: "bank_statement", label: "", group: "Другое" },
     { kind: "bank_statement", label: "", group: "import_unsorted" },
-    { kind: "bank_statement", label: "Загранпаспорт", group: "required" },
-    { kind: "bank_statement", label: "Выписка за полгода", group: "required" },
-    { kind: "other", label: "   ", group: "additional" },
-    { kind: "other", label: "Справка\u0007", group: "additional" },
-    { kind: "other", label: "x".repeat(501), group: "additional" },
-    { label: "Справка из банка", group: "additional" },
-    { kind: "bank_statement", label: "", group: "additional", group_label: "Дополнительные документы" },
+    { kind: "bank_statement", label: "", group: "additional" },
+    { kind: "passport", label: "", group: "required" },
+    { kind: "bank_statement", label: "Загранпаспорт", group: "core" },
+    { kind: "bank_statement", label: "Выписка за полгода", group: "core" },
+    { kind: "other", label: "   ", group: "other" },
+    { kind: "other", label: "Справка\u0007", group: "other" },
+    { kind: "other", label: "x".repeat(501), group: "other" },
+    { label: "Справка из банка", group: "other" },
+    { kind: "bank_statement", label: "", group: "other", group_label: "Другое" },
   ]) {
     const state = await create(fields);
     assert.equal(state.status, "invalid", JSON.stringify(fields));
@@ -116,20 +118,20 @@ test("unknown kinds, free group names, the import group, a label of another kind
 test("role preview and staff without document.manage stop before any RPC", async () => {
   for (const actor of [{ preview: "sales" }, { role: "staff", permissions: ["case.read.full"] }]) {
     reset(actor);
-    assert.equal((await create({ kind: "photo", label: "", group: "required" })).status, "forbidden");
-    assert.equal((await change({ kind: "photo", label: "", group: "required" })).status, "forbidden");
+    assert.equal((await create({ kind: "photo", label: "", group: "core" })).status, "forbidden");
+    assert.equal((await change({ kind: "photo", label: "", group: "core" })).status, "forbidden");
     assert.equal(harness.calls.length, 0);
   }
   reset({ role: "staff", permissions: ["document.manage"] });
-  assert.equal((await create({ kind: "photo", label: "", group: "required" })).status, "saved");
+  assert.equal((await create({ kind: "photo", label: "", group: "core" })).status, "saved");
 });
 
 test("a receipt that does not match the request is not reported as saved, and database errors map to safe statuses", async () => {
   reset();
   harness.respond = (name, args) => ({ data: { ...receipt(name, args), group_label: "Документы студента" }, error: null });
-  assert.equal((await create({ kind: "photo", label: "", group: "required" })).status, "unavailable");
+  assert.equal((await create({ kind: "photo", label: "", group: "core" })).status, "unavailable");
   harness.respond = (name, args) => ({ data: { ...receipt(name, args), kind_code: "photo" }, error: null });
-  assert.equal((await create({ kind: "photo", label: "", group: "required" })).status, "unavailable");
+  assert.equal((await create({ kind: "photo", label: "", group: "core" })).status, "unavailable");
   assert.equal(harness.revalidated.length, 0);
   for (const [error, status] of [
     [{ code: "22023", message: "Document kind or group code is not in the catalog" }, "invalid"],
@@ -138,7 +140,7 @@ test("a receipt that does not match the request is not reported as saved, and da
     [{ code: "XX000", message: "private provider detail" }, "unavailable"],
   ]) {
     harness.respond = () => ({ data: null, error });
-    const state = await change({ kind: "photo", label: "", group: "required" });
+    const state = await change({ kind: "photo", label: "", group: "core" });
     assert.equal(state.status, status);
     if (status === "stale") assert.notEqual(state.requestId, requestId);
   }
@@ -146,15 +148,15 @@ test("a receipt that does not match the request is not reported as saved, and da
 
 test("changing an item keeps a known label of the same kind, writes the codes and checks the increment", async () => {
   reset();
-  const state = await change({ kind: "language_certificate", label: "Сертификат по языку (HSK, IELTS или TOEFL)", group: "if_available" });
+  const state = await change({ kind: "language_certificate", label: "Сертификат по языку (HSK, IELTS или TOEFL)", group: "admission" });
   assert.deepEqual({ status: state.status, version: state.version }, { status: "saved", version: "4" });
   assert.deepEqual(harness.calls[0].args, { p_organization_id: organizationId, p_student_case_id: studentCaseId, p_document_slot_id: slotId,
-    p_label: "Сертификат по языку (HSK, IELTS или TOEFL)", p_group_label: "Если есть", p_expected_version: "3",
-    p_reason: "Обновление пункта", p_request_id: requestId, p_kind_code: "language_certificate", p_group_code: "if_available" });
+    p_label: "Сертификат по языку (HSK, IELTS или TOEFL)", p_group_label: "Для поступления", p_expected_version: "3",
+    p_reason: "Обновление пункта", p_request_id: requestId, p_kind_code: "language_certificate", p_group_code: "admission" });
   harness.respond = (name, args) => ({ data: { ...receipt(name, args), version: "5" }, error: null });
-  assert.equal((await change({ kind: "other", label: "Своё название", group: "additional" })).status, "unavailable");
-  assert.equal((await change({ kind: "language_certificate", label: "Сертификат", group: "if_available" })).status, "invalid");
-  assert.equal((await change({ kind: "photo", label: "", group: "required", expected_version: "0" })).status, "invalid");
+  assert.equal((await change({ kind: "other", label: "Своё название", group: "other" })).status, "unavailable");
+  assert.equal((await change({ kind: "language_certificate", label: "Сертификат", group: "admission" })).status, "invalid");
+  assert.equal((await change({ kind: "photo", label: "", group: "core", expected_version: "0" })).status, "invalid");
 });
 
 test("removing an item still binds the session organization and checks the receipt", async () => {

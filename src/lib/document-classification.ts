@@ -23,9 +23,17 @@ export function isImportUnsortedGroup(label: string): boolean {
   return trimmed === IMPORT_UNSORTED_GROUP_LABEL || trimmed.toLocaleLowerCase("ru").startsWith(LEGACY_PREFIX);
 }
 
-/** Куда попадает принятый файл: пункт получает название вида и эту группу (команда change_document_slot_metadata). */
-export const CLASSIFIED_GROUP_CODE = "student_documents" satisfies DocumentGroupCode;
-export const CLASSIFIED_GROUP_LABEL = documentGroupLabel(CLASSIFIED_GROUP_CODE);
+/**
+ * Куда попадает принятый файл (решение владельца 07.12.2026, миграция 409): в группу его вида («Загранпаспорт» — «Основные
+ * документы», «Чек об оплате» — «Договоры и оплата»); «Другое…» со своим названием — в «Другое». Прежняя общая группа
+ * «Документы студента» удалена.
+ */
+export function classifiedGroupCode(kindCode: DocumentKindCode | null): DocumentGroupCode {
+  return kindCode ? documentKind(kindCode).group : "other";
+}
+export function classifiedGroupLabel(kindCode: DocumentKindCode | null): string {
+  return documentGroupLabel(classifiedGroupCode(kindCode));
+}
 
 /**
  * 13 видов, которые знает ИИ (политика doc-kind-v1). Коды и порядок не меняются: тот же список стоит в проверке базы (333);

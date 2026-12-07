@@ -93,7 +93,7 @@ export async function readAdmissionsDirectCuratorOptions(actor: PlatformActor): 
 }
 
 /**
- * «Из лидов» (миграция 410): поиск открытого лида по имени или телефону, `admissions_lead_pick_v1`. Право —
+ * «Из лидов» (миграция 412): поиск открытого лида по имени или телефону, `admissions_lead_pick_v1`. Право —
  * `case.create.direct`, как у кнопки; чтение доски продаж сюда не подходит (у Admissions там только «свои» лиды).
  */
 export async function searchAdmissionsLeads(actor: PlatformActor, query: string): Promise<AdmissionsLeadSearch> {
@@ -108,7 +108,7 @@ export async function searchAdmissionsLeads(actor: PlatformActor, query: string)
 }
 
 /**
- * «Из лидов» (миграция 410): дело на выбранном лиде, `create_admissions_case_from_lead_v1`. Имя, телефон и
+ * «Из лидов» (миграция 412): дело на выбранном лиде, `create_admissions_case_from_lead_v1`. Имя, телефон и
  * продажник — из лида; лид становится переданным в поступление. Повтор с тем же `requestId` — то же дело.
  */
 export async function createAdmissionsCaseFromLead(

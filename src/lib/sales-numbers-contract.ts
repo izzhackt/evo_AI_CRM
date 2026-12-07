@@ -85,7 +85,7 @@ export type LeadHandoffStrip = Readonly<{
   stage: ResolvedSalesStage;
   /**
    * Завершённая передача: когда и чем доказана (088, квитанция отчёта 208 или дело, которое поступление
-   * завело из лида, 410).
+   * завело из лида, 412).
    * `acceptanceRecordable` — может ли куратор вообще ответить на неё: ответ
    * (182) требует строки 088. С миграции 258 путь 208 (продажа в уже открытый
    * кабинет) тоже пишет эту строку, поэтому для него флаг обычно `true`, а
@@ -131,7 +131,7 @@ export type LeadHandoffStripRead =
 function parseHandoff(value: unknown): LeadHandoffStrip["handoff"] | undefined {
   if (value === null) return null;
   const row = object(value, ["completed_at", "evidence", "acceptance_recordable"]);
-  // `admissions` (410): поступление само завело дело из лида («Добавить студента» → «Из лидов»).
+  // `admissions` (412): поступление само завело дело из лида («Добавить студента» → «Из лидов»).
   if (!row || !timestamp(row.completed_at)
     || (row.evidence !== "handoff" && row.evidence !== "sales_report" && row.evidence !== "admissions")
     || typeof row.acceptance_recordable !== "boolean"

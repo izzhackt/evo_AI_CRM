@@ -48,7 +48,7 @@ export async function createAdmissionsStudentAction(input: unknown): Promise<Adm
   }
 }
 
-/** «Из лидов» (миграция 410): поиск лида. Короткий запрос — пустой список без обращения к базе. */
+/** «Из лидов» (миграция 412): поиск лида. Короткий запрос — пустой список без обращения к базе. */
 export async function searchAdmissionsLeadsAction(query: unknown): Promise<AdmissionsLeadSearch> {
   const actor = await requirePlatformStaffActor();
   if (isStaffPreview(actor) || !staffHasPermission(actor, "case.create.direct")) return { status: "forbidden" };
@@ -63,7 +63,7 @@ export async function searchAdmissionsLeadsAction(query: unknown): Promise<Admis
   }
 }
 
-/** «Из лидов» (миграция 410): дело на выбранном лиде. Повтор с тем же `requestId` безопасен. */
+/** «Из лидов» (миграция 412): дело на выбранном лиде. Повтор с тем же `requestId` безопасен. */
 export async function createAdmissionsCaseFromLeadAction(input: unknown): Promise<AdmissionsFromLeadResult> {
   const actor = await requirePlatformStaffActor();
   if (isStaffPreview(actor) || !staffHasPermission(actor, "case.create.direct")) return { status: "forbidden" };

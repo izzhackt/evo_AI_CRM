@@ -1,4 +1,4 @@
--- 410: «Добавить студента» → «Из лидов»: дело из выбранного лида, и передача срабатывает сама
+-- 412: «Добавить студента» → «Из лидов»: дело из выбранного лида, и передача срабатывает сама
 -- (решения владельца 08.12.2026, docs/design/v3/product.md «08.12 — Добавить студента из лида»).
 --
 -- Было: «Добавить студента» (281, 378) заводит дело по имени и телефону из формы. Лид продаж берётся, только
@@ -37,10 +37,10 @@
 --     только country, curatorMembershipId, pipelineStage (строго); имя, телефон и почта берутся у клиента лида,
 --     страна по умолчанию — направление лида, если это одна страна. Дальше — путь (a).
 --
--- Forward-only. Повтор — a410_already_applied. Права, владелец и сигнатуры существующих функций не меняются.
+-- Forward-only. Повтор — a412_already_applied. Права, владелец и сигнатуры существующих функций не меняются.
 BEGIN;
 
-DO $a410_anchor$
+DO $a412_anchor$
 BEGIN
   IF to_regprocedure('platform_private.create_admissions_student_case(uuid,uuid,uuid,jsonb,text,text,text)') IS NULL
     OR to_regprocedure('platform_private.sales_lead_handoffs(uuid,uuid[])') IS NULL
@@ -53,26 +53,26 @@ BEGIN
     OR to_regclass('platform_private.admissions_direct_case_receipts') IS NULL
     OR to_regclass('platform.lead_admissions_gates') IS NULL
     OR to_regclass('platform_private.sales_register') IS NULL THEN
-    RAISE EXCEPTION 'a410_anchor_drift: the 247 / 281 / 378 objects this migration builds on are missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a412_anchor_drift: the 247 / 281 / 378 objects this migration builds on are missing' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform.create_admissions_case_from_lead_v1(uuid,uuid,uuid,jsonb)') IS NOT NULL
     OR position('picked_lead_id' IN pg_get_functiondef(
       'platform_private.create_admissions_student_case(uuid,uuid,uuid,jsonb,text,text,text)'::regprocedure)) > 0 THEN
-    RAISE EXCEPTION 'a410_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a412_already_applied' USING ERRCODE = '55000';
   END IF;
   -- sales_lead_handoffs is replaced whole: it must still be 247's body.
   IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
       WHERE p.oid = 'platform_private.sales_lead_handoffs(uuid,uuid[])'::regprocedure)
     IS DISTINCT FROM 'bb8451d942a4b07d4cb46ecf38dae837' THEN
-    RAISE EXCEPTION 'a410_anchor_drift: sales_lead_handoffs is not 247''s definition' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a412_anchor_drift: sales_lead_handoffs is not 247''s definition' USING ERRCODE = '55000';
   END IF;
 END
-$a410_anchor$;
+$a412_anchor$;
 
 -- ---------------------------------------------------------------------------
 -- a) The one creation path learns the picked lead.
 -- ---------------------------------------------------------------------------
-DO $a410_direct$
+DO $a412_direct$
 DECLARE
   sig CONSTANT TEXT := 'platform_private.create_admissions_student_case(uuid,uuid,uuid,jsonb,text,text,text)';
   body TEXT;
@@ -92,7 +92,7 @@ BEGIN
     -- 3. leadId: a uuid, the staff command only.
     ARRAY[$o3$  note_text := platform_private.admissions_direct_text(payload, 'note', 3500, TRUE);$o3$,
           $n3$  note_text := platform_private.admissions_direct_text(payload, 'note', 3500, TRUE);
-  -- 410: «Из лидов» — the case is created on this lead.
+  -- 412: «Из лидов» — the case is created on this lead.
   IF platform_private.admissions_direct_text(payload, 'leadId', 36) IS NOT NULL THEN
     IF is_import OR platform_private.admissions_direct_text(payload, 'leadId', 36)
         !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
@@ -104,7 +104,7 @@ BEGIN
     ARRAY[$o4$  IF phone_norm IS NOT NULL OR email_norm IS NOT NULL THEN
     -- A case in work for this person: find it in «Студенты».$o4$,
           $n4$  IF picked_lead_id IS NOT NULL THEN
-    -- 410: the organization first, as a sales handoff takes it (FOR UPDATE) before the lead: one order of
+    -- 412: the organization first, as a sales handoff takes it (FOR UPDATE) before the lead: one order of
     -- locks, no deadlock. Then the lead and its client, the rows 088 / 208 lock: a sales handoff and a
     -- second pick of the same lead wait here and then see this case.
     PERFORM 1 FROM platform.organizations o WHERE o.id = p_organization_id FOR KEY SHARE;
@@ -158,14 +158,14 @@ BEGIN
 
   FOR n IN 1 .. array_length(pairs, 1) LOOP
     IF (length(body) - length(replace(body, pairs[n][1], ''))) / length(pairs[n][1]) <> 1 THEN
-      RAISE EXCEPTION 'a410_anchor_drift:%', n;
+      RAISE EXCEPTION 'a412_anchor_drift:%', n;
     END IF;
     body := replace(body, pairs[n][1], pairs[n][2]);
   END LOOP;
 
   EXECUTE body;
 END
-$a410_direct$;
+$a412_direct$;
 
 -- ---------------------------------------------------------------------------
 -- b) The one definition of a completed handoff gains the admissions pick.
@@ -203,7 +203,7 @@ AS $function$
     WHERE r.organization_id = p_organization_id AND r.source_kind = 'pipeline'
       AND r.source_snapshot->>'activation' = 'pending_case'
     UNION ALL
-    -- 410: admissions created the case on this lead («Добавить студента» → «Из лидов»). The immutable
+    -- 412: admissions created the case on this lead («Добавить студента» → «Из лидов»). The immutable
     -- receipt of 281 is the evidence; the lead stays open, as after 088.
     SELECT r.lead_id, r.created_at, r.student_case_id, 'admissions'::TEXT
     FROM platform_private.admissions_direct_case_receipts r
@@ -280,7 +280,7 @@ REVOKE ALL ON FUNCTION platform.admissions_lead_pick_v1(UUID, TEXT)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION platform.admissions_lead_pick_v1(UUID, TEXT) TO authenticated;
 COMMENT ON FUNCTION platform.admissions_lead_pick_v1(UUID, TEXT) IS
-  'Migration 410: open leads by name or phone for «Добавить студента» → «Из лидов» (case.create.direct): lead, client name and phone, direction, seller, whether a sale is recorded, the case in work if any. Up to 20 rows.';
+  'Migration 412: open leads by name or phone for «Добавить студента» → «Из лидов» (case.create.direct): lead, client name and phone, direction, seller, whether a sale is recorded, the case in work if any. Up to 20 rows.';
 
 -- ---------------------------------------------------------------------------
 -- d) The staff command: a case from the picked lead.
@@ -341,6 +341,6 @@ REVOKE ALL ON FUNCTION platform.create_admissions_case_from_lead_v1(UUID, UUID, 
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION platform.create_admissions_case_from_lead_v1(UUID, UUID, UUID, JSONB) TO authenticated;
 COMMENT ON FUNCTION platform.create_admissions_case_from_lead_v1(UUID, UUID, UUID, JSONB) IS
-  'Migration 410: «Добавить студента» → «Из лидов». The case of 281 on the picked open lead (its client, name, phone, seller); the lead stays open and counts as handed off (sales_lead_handoffs evidence admissions). Payload: country, curatorMembershipId, pipelineStage. Idempotent by request id; a second pick of the same lead answers admissions_direct_case_exists with the case in DETAIL.';
+  'Migration 412: «Добавить студента» → «Из лидов». The case of 281 on the picked open lead (its client, name, phone, seller); the lead stays open and counts as handed off (sales_lead_handoffs evidence admissions). Payload: country, curatorMembershipId, pipelineStage. Idempotent by request id; a second pick of the same lead answers admissions_direct_case_exists with the case in DETAIL.';
 
 COMMIT;

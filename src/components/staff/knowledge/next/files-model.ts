@@ -5,14 +5,15 @@ import { filterBySearch, hasSearchText } from "@/lib/search-match";
 
 /** Строка таблицы «Документов»: подпапка текущей папки или файл. Сортировка по названию — по-русски, как в прежнем списке. */
 export type FileEntry =
-  | Readonly<{ key: string; kind: "folder"; name: string; folder: KnowledgeFolder; count: number }>
+  | Readonly<{ key: string; kind: "folder"; name: string; folder: KnowledgeFolder; count: number | null }>
   | Readonly<{ key: string; kind: "file"; name: string; file: KnowledgeFile; place: string | null }>;
 
 const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name, "ru");
 
 /**
  * Что показывает «Документы» для текущей папки и запроса: без запроса — подпапки и файлы папки; с запросом — файлы всех
- * папок, в названии которых есть слово (под названием — папка), без подпапок. Всё это считал и прежний `FileManager`.
+ * уже загруженных папок, в названии которых есть слово (под названием — папка), и папки студентов с таким именем.
+ * Число записей у папки студента неизвестно, пока её не открыли, поэтому `null` (ложного нуля нет).
  */
 export function filesModel(folders: readonly KnowledgeFolder[], files: readonly KnowledgeFile[], currentId: string | null, query: string) {
   const byId = new Map(folders.map((folder) => [folder.id, folder] as const));
@@ -25,11 +26,11 @@ export function filesModel(folders: readonly KnowledgeFolder[], files: readonly 
   }
   const needle = hasSearchText(query);
   const count = (folderId: string) => folders.filter((folder) => folder.parentId === folderId).length + files.filter((file) => file.folderId === folderId).length;
-  const subfolders = needle ? [] : folders.filter((folder) => folder.parentId === currentId).toSorted(byName);
+  const subfolders = needle ? filterBySearch(folders.filter((folder) => folder.kind === "student"), query, (folder) => [folder.name]).toSorted(byName) : folders.filter((folder) => folder.parentId === currentId).toSorted(byName);
   // Имя файла — общим поиском (`src/lib/search-match.ts`): ё = е, латиница ↔ кириллица, опечатка.
   const shownFiles = (needle ? filterBySearch(files, query, (file) => [file.name]) : files.filter((file) => file.folderId === currentId)).toSorted(byName);
   const entries: FileEntry[] = [
-    ...subfolders.map((folder) => ({ key: `folder:${folder.id}`, kind: "folder" as const, name: folder.name, folder, count: count(folder.id) })),
+    ...subfolders.map((folder) => ({ key: `folder:${folder.id}`, kind: "folder" as const, name: folder.name, folder, count: folder.kind === "student" ? null : count(folder.id) })),
     ...shownFiles.map((file) => ({ key: `file:${file.id}`, kind: "file" as const, name: file.name, file, place: needle && file.folderId ? byId.get(file.folderId)?.name ?? "Закрытая папка" : null })),
   ];
   const company = folders.filter((folder) => folder.kind === "company-root" || folder.kind === "company");

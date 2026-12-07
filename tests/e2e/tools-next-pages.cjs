@@ -110,9 +110,6 @@ knowledgeSource.readCompanyKnowledge = async () => ({
   files: fx.FILES.filter((file) => file.kind === "company").map((file) => ({ id: file.id, folderId: file.folderId === "company" ? null : file.folderId, name: file.name, version: file.version, currentVersionId: file.currentVersionId, size: file.size, addedAt: file.addedAt })),
 });
 knowledgeSource.readKnowledgeStudents = async () => [{ id: fx.id("dddddddd", 41), name: "Айдана Сыдыкова" }];
-knowledgeSource.readKnowledgeDocuments = async () => ({
-  documents: fx.FILES.filter((file) => file.kind === "student").map((file) => ({ versionId: file.currentVersionId, caseId: fx.id("dddddddd", 41), name: file.name, size: file.size, addedAt: file.addedAt })), complete: true,
-});
 snippetsSource.readV3ReplySnippets = async () => fx.SNIPPETS.map((item) => item.snippet);
 // Сколько раз страница прочитала факты: «Базе знаний» они нужны только во вкладке «Факты».
 let factReads = 0;

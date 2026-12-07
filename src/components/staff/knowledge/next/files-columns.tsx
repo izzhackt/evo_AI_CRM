@@ -44,7 +44,7 @@ export function fileColumns({ selectable, downloadable, selected, allChosen, onT
             <span className="min-w-0">
               <span className="block font-medium text-fg [overflow-wrap:anywhere]">{entry.name}</span>
               {entry.kind === "file" && entry.place ? <span className="block t-meta text-fg-3">{entry.place}</span> : null}
-              {entry.kind === "folder" ? <span className="block t-meta text-fg-3">{entry.count} {plural(entry.count, RECORDS)}</span> : null}
+              {entry.kind === "folder" && entry.count !== null ? <span className="block t-meta text-fg-3">{entry.count} {plural(entry.count, RECORDS)}</span> : null}
               {entry.kind === "file" && entry.file.size ? <span className="block t-meta text-fg-3 md:hidden">{entry.file.size}</span> : null}
             </span>
           </span>

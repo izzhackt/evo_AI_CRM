@@ -175,7 +175,7 @@ test("visible mutation controls follow presentation role and authorship", () => 
 });
 
 test("Sales presentation never invokes knowledge document readers", async () => {
-  const calls = { company: 0, students: 0, documents: 0, snippets: 0 };
+  const calls = { company: 0, students: 0, snippets: 0 };
   const result = await loadV3KnowledgeSurface(actor("sales", "admin"), {
     readCompany: async () => {
       calls.company += 1;
@@ -183,10 +183,6 @@ test("Sales presentation never invokes knowledge document readers", async () => 
     },
     readStudents: async () => {
       calls.students += 1;
-      throw new Error("document reader must not run");
-    },
-    readDocuments: async () => {
-      calls.documents += 1;
       throw new Error("document reader must not run");
     },
     readSnippets: async () => {
@@ -199,7 +195,7 @@ test("Sales presentation never invokes knowledge document readers", async () => 
   assert.equal(result.snippets, ALL_SNIPPETS);
   assert.equal(result.canReadDocuments, false);
   assert.equal(result.canReadSnippets, true);
-  assert.deepEqual(calls, { company: 0, students: 0, documents: 0, snippets: 1 });
+  assert.deepEqual(calls, { company: 0, students: 0, snippets: 1 });
 });
 
 test("Admissions presentation composes document and snippet readers", async () => {
@@ -213,17 +209,13 @@ test("Admissions presentation composes document and snippet readers", async () =
       calls.push("students");
       return [];
     },
-    readDocuments: async () => {
-      calls.push("documents");
-      return { documents: [], complete: true };
-    },
     readSnippets: async () => {
       calls.push("snippets");
       return ALL_SNIPPETS;
     },
   });
 
-  assert.deepEqual(calls.toSorted(), ["company", "documents", "snippets", "students"]);
+  assert.deepEqual(calls.toSorted(), ["company", "snippets", "students"]);
   assert.notEqual(result.documents, null);
   assert.equal(result.canReadDocuments, true);
   assert.equal(result.canReadSnippets, true);

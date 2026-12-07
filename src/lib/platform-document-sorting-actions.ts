@@ -11,7 +11,7 @@ import { documentKindForLabel, isDocumentKindCode } from "./portal/document-cata
 import { isStaffPreview, staffCan, staffHasPermission } from "./platform-access.ts";
 import { parsePlatformAdmissionsUuid } from "./platform-admissions";
 import { requirePlatformStaffActor } from "./platform-guards";
-import { getPlatformCaseDocumentWorkspace } from "./platform-private-documents";
+import { getPlatformCaseDocumentWorkspace, type PlatformDocumentSlot } from "./platform-private-documents";
 import { exactActionStringFields } from "./server/action-form-fields";
 import { financeWritable, sendDocumentToFinance } from "./server/document-finance-handoff";
 import { createSupabaseServerClient } from "./supabase/server";
@@ -21,6 +21,12 @@ import { readCaseDocumentSuggestions } from "./v3/document-suggestions-source";
 // с их правами (change_document_slot_metadata: document.manage; review_document_version: documents.write), затем решение
 // куратора записывается отдельно от подсказки ИИ. Идентификаторы команд выводятся из версии файла и вида, поэтому повтор
 // после обрыва ничего не двоит.
+//
+// 07.12.2026 (владелец): «если существующий пункт пустой, CRM сама кладёт туда файл; если в пункте уже есть файл, спрашивает
+// куратора, как сейчас». Пункт того же документа ищется по коду вида (406) или по названию. Версию файла между пунктами не
+// переносим: на неё ссылаются хранилище, проверка на вирусы, решения и подсказки ИИ (27 внешних ключей). Вместо этого пункт
+// импорта принимает название, группу и коды пустого пункта, а пустой пункт убирается той же мягкой командой, что «Не нужное».
+// Для куратора итог тот же: один пункт с этим названием в той же группе, файл в нём принят.
 
 export type DocumentSortingOutcome =
   | "saved" | "decision_not_recorded" | "invalid" | "forbidden" | "stale" | "target_exists" | "file_unavailable" | "partly_saved" | "unavailable"
@@ -28,6 +34,12 @@ export type DocumentSortingOutcome =
 export type DocumentSortingResult = Readonly<{ outcome: DocumentSortingOutcome }>;
 export type DocumentSortingBulkResult = Readonly<{ outcome: "done" | "invalid" | "forbidden" | "unavailable"; accepted: number; failed: number; skipped: number; unrecorded: number }>;
 
+
+/** Пустой пункт можно занять файлом из импорта: без файла и без того, что пропало бы при его удалении (связи, срок, следующий шаг). */
+function fillableEmptyItem(item: PlatformDocumentSlot): boolean {
+  return item.status === "required" && item.currentVersionId === null && item.intentKind === "custom"
+    && item.caseLinks.length === 0 && item.deadline === null && item.nextAction === null;
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -92,14 +104,29 @@ async function acceptOne(
     return removed.error ? errorOutcome(removed.error) : "saved";
   }
 
-  const relabelled = slot.requirementLabel === label && slot.groupLabel === CLASSIFIED_GROUP_LABEL;
+  // Код вида пункта: выбранный вид или, для «Другое…», вид с точно таким названием в каталоге.
+  const kindCode = isDocumentKindCode(kind) ? kind : documentKindForLabel(label ?? "");
+  // Пункты того же документа (по коду вида или по названию). Виды, которых по природе несколько (чек об оплате, договор, своё
+  // название), не сводятся: у них одинаковые названия - обычное дело.
+  const sameDocument = dedupeAppliesTo(kind)
+    ? workspace.slots.filter((item) => item.documentSlotId !== slotId
+      && (item.requirementLabel === label || (kindCode !== null && item.kindCode === kindCode)))
+    : [];
+  // Уже разобран (повтор после обрыва): пункт вне группы разбора с названием этого вида или названием пустого пункта, который он занял.
+  const relabelled = (slot.requirementLabel === label && slot.groupLabel === CLASSIFIED_GROUP_LABEL)
+    || (dedupeAppliesTo(kind) && !isImportUnsortedGroup(slot.groupLabel) && kindCode !== null && slot.kindCode === kindCode);
+  let emptyItem: PlatformDocumentSlot | null = null;
   if (!relabelled) {
     // Только ещё не разобранный пользовательский пункт группы разбора импорта «На проверке».
     if (slot.intentKind !== "custom" || !isImportUnsortedGroup(slot.groupLabel) || slot.status !== "submitted") return "stale";
-    // Пункт с таким названием уже есть (пустой или с файлом): второго «Паспорта» не заводим и файл в чужой пункт молча не вливаем.
-    // Самое безопасное: отказ с пояснением, куратор сам решает, что делать с двумя файлами. Виды, которых по природе несколько
-    // (чек об оплате, договор, своё название), проверку не проходят: у них одинаковые названия - обычное дело.
-    if (dedupeAppliesTo(kind) && workspace.slots.some((item) => item.documentSlotId !== slotId && item.requirementLabel === label)) return "target_exists";
+    // Пункт того же документа уже с файлом: второго «Паспорта» не заводим и файл в чужой пункт молча не вливаем - куратор сам
+    // решает, какой файл оставить. Пустой пункт файл занимает.
+    if (sameDocument.some((item) => !fillableEmptyItem(item))) return "target_exists";
+    emptyItem = sameDocument[0] ?? null;
+  } else {
+    // Повтор после обрыва между переименованием и удалением: остался пустой пункт с тем же названием и группой - убираем его.
+    emptyItem = sameDocument.find((item) => fillableEmptyItem(item)
+      && item.requirementLabel === slot.requirementLabel && item.groupLabel === slot.groupLabel) ?? null;
   }
   // Договор / чек: сначала «Деньги». Сбой здесь - файл ещё в списке разбора, повтор безопасен (имя объекта и запись вычислены из версии).
   if (isFinanceKind(kind)) {
@@ -107,14 +134,28 @@ async function acceptOne(
     if (handoff !== "ok") return "finance_failed";
   }
   if (!relabelled) {
+    // Пустой пункт есть - файл встаёт на его место: его название, группа и коды. Иначе - название вида в группе «Документы студента».
     const moved = await client.schema("platform").rpc("change_document_slot_metadata", {
-      p_organization_id: actor.organizationId, p_student_case_id: studentCaseId, p_document_slot_id: slotId, p_label: label,
-      p_group_label: CLASSIFIED_GROUP_LABEL, p_expected_version: String(slot.version),
-      p_reason: "Файл из amoCRM разобран по чек-листу", p_request_id: sortingRequestId(versionId, requestKind, "metadata"),
+      p_organization_id: actor.organizationId, p_student_case_id: studentCaseId, p_document_slot_id: slotId,
+      p_label: emptyItem ? emptyItem.requirementLabel : label, p_group_label: emptyItem ? emptyItem.groupLabel : CLASSIFIED_GROUP_LABEL,
+      p_expected_version: String(slot.version),
+      p_reason: emptyItem ? "Файл из импорта положен в пустой пункт чек-листа" : "Файл из amoCRM разобран по чек-листу",
+      p_request_id: sortingRequestId(versionId, requestKind, "metadata"),
       // 407: коды вида и группы пишутся вместе с названием; «Другое…» получает код только по точному названию вида.
-      p_kind_code: isDocumentKindCode(kind) ? kind : documentKindForLabel(label ?? ""), p_group_code: CLASSIFIED_GROUP_CODE,
+      p_kind_code: emptyItem ? emptyItem.kindCode ?? kindCode : kindCode,
+      p_group_code: emptyItem ? emptyItem.groupCode : CLASSIFIED_GROUP_CODE,
     });
     if (moved.error) return errorOutcome(moved.error);
+  }
+  if (emptyItem) {
+    // Пустой пункт больше не нужен: файл уже лежит под его названием. Мягкое удаление, как у «Не нужное»; повтор безопасен.
+    // Сбой здесь - файл уже на месте, но не принят: повтор уберёт пустой пункт и примет файл.
+    const removed = await client.schema("platform").rpc("remove_document_slot", {
+      p_organization_id: actor.organizationId, p_student_case_id: studentCaseId, p_document_slot_id: emptyItem.documentSlotId,
+      p_expected_version: String(emptyItem.version), p_reason: "Файл из импорта положен в этот пункт",
+      p_request_id: sortingRequestId(versionId, requestKind, "fill"),
+    });
+    if (removed.error) return "partly_saved";
   }
   if (slot.status !== "approved") {
     const reviewed = await client.schema("platform").rpc("review_document_version", {

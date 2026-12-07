@@ -1,7 +1,8 @@
 import { FinanceNextLazy } from "@/components/staff/finance-next/FinanceNextLazy";
 import { FinanceTabs, type FinanceTabKey } from "@/components/staff/finance-next/FinanceTabs";
+import { DepartmentsTabView } from "@/components/staff/finance-next/DepartmentsTabView";
 import { SalesTabView } from "@/components/staff/sales-next/SalesTabView";
-import { staffCanFinanceTabHint, staffCanSalesTab } from "@/lib/platform-access";
+import { staffCanDepartmentsTab, staffCanFinanceTabHint, staffCanSalesTab } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import type { ReportLinkRead } from "@/lib/report-link-contract";
 import { readReportLink } from "@/lib/v3/report-links-source";
@@ -39,11 +40,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     ...(finance.status !== "denied" ? ["finance" as const, "debts" as const] : []),
     ...(receipts?.status === "ok" ? ["receipts" as const] : []),
     ...(staffCanPortalUsageTab(actor) ? ["portals" as const] : []),
+    ...(staffCanDepartmentsTab(actor) ? ["departments" as const] : []),
   ];
   const requested = typeof query.tab === "string" ? query.tab : null;
   const current = keys.find((key) => key === requested) ?? keys[0] ?? null;
   const tabs = current ? <FinanceTabs tabs={keys} current={current} receiptsCount={receipts?.status === "ok" ? receipts.queue.total : null} /> : null;
   if (current === "sales") return <SalesTabView actor={actor} query={query} tabs={tabs} />;
+  if (current === "departments") return <DepartmentsTabView actor={actor} tabs={tabs} />;
   const isAdmin = actor.systemRole === "admin";
   const source = "Цифры — из Google Таблицы финансиста, а не из CRM. Они могут не совпадать с «Отчётом продаж» и вкладкой «Деньги».";
   const adminNote = "Отчёт открывает Google, а не CRM. Снятие роли в CRM не закрывает отчёт: когда человек уходит, уберите его в «Поделиться» отчёта и таблицы.";

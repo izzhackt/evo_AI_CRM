@@ -251,7 +251,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
   assert.doesNotMatch(searchReaders, /@\/lib\/server\/database/);
   assert.match(adapterSources, /listPlatformConversations/);
   assert.match(adapterSources, /listPlatformAdmissionsTaskQueue/);
-  assert.match(adapterSources, /listPlatformDocumentQueue/);
+  assert.match(adapterSources, /getPlatformCaseDocumentWorkspace/);
   assert.match(adapterSources, /getPlatformCompanyFileWorkspace/);
 });
 
@@ -272,17 +272,10 @@ test("V3 has Supabase staff auth and no sample business-data path", () => {
     knowledgePage,
     /requireV3PageActor\("\/knowledge"\)/,
   );
-  // The notice's own data-testid ("v3-knowledge-student-documents-limited")
-  // was dropped in that move and is not referenced by any other test or e2e
-  // spec (grepped repo-wide); the safety invariant it guarded — a truncated
-  // student-documents list must say so, never pretend to be complete — is
-  // still enforced here by the same studentDocuments.complete flag and a
-  // role="alert" notice with the same warning text.
+  // 08.12.2026: файлы студентов больше не читаются общим списком на 100 записей (он молча обнулял все папки);
+  // они приходят при открытии папки — поведение проверяет tests/knowledge-student-folder-files.test.mjs.
   assert.match(knowledgePage, /<KnowledgeDocuments actor=\{actor\} embedded next \/>/);
-  assert.match(
-    knowledgeDocuments,
-    /\{!studentDocuments\.complete && <p role="alert" className="[^"]*">Откройте документы нужного клиента в его карточке: общий список не помещается на этом экране\.<\/p>\}/,
-  );
+  assert.doesNotMatch(knowledgeDocuments, /studentDocuments/);
   assert.equal(
     existsSync(new URL("../src/app/(staff)/profile/sample.ts", import.meta.url)),
     false,

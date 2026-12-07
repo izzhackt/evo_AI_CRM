@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  COUNTRY_DOCUMENT_CHECKLISTS, DOCUMENT_GROUPS, DOCUMENT_KIND_CATALOG, countryDocumentChecklist, documentGroupForLabel,
+  COUNTRY_DOCUMENT_CHECKLISTS, DOCUMENT_GROUPS, DOCUMENT_KIND_CATALOG, countryDocumentChecklist, documentChecklistKey, documentGroupForLabel,
   documentGroupLabel, documentKindForLabel, documentKindHint, documentKindOf, isDocumentKindCode,
 } from "../src/lib/portal/document-catalog.ts";
 import { DOCUMENT_KINDS, IMPORT_UNSORTED_GROUP_LABEL, CLASSIFIED_GROUP_LABEL } from "../src/lib/document-classification.ts";
@@ -31,13 +31,38 @@ test("the AI kinds, the guides and the sorting groups come from the catalog", ()
   assert.equal(DOCUMENT_GROUPS.find((group) => group.code === "import_unsorted").selectable, false);
 });
 
-test("country lists exist only for China and Malaysia; other directions get none", () => {
-  assert.equal(countryDocumentChecklist("CN").length, 14);
-  assert.equal(countryDocumentChecklist(" my ").length, 4);
-  for (const direction of ["EUROPE", "IT", "AE", "TR", "", null, undefined]) assert.deepEqual(countryDocumentChecklist(direction), []);
+test("lists: China and Malaysia by direction, Europe by target country (Italy, Czechia, Poland); others get none", () => {
+  assert.equal(documentChecklistKey("CN", null), "CN");
+  assert.equal(documentChecklistKey(" my ", "MY"), "MY");
+  assert.equal(documentChecklistKey("EUROPE", " it "), "IT");
+  assert.equal(documentChecklistKey("EUROPE", "CZ"), "CZ");
+  assert.equal(documentChecklistKey("EUROPE", "PL"), "PL");
+  for (const [direction, country] of [["EUROPE", "DE"], ["EUROPE", null], ["IT", "IT"], ["AE", "AE"], ["TR", null], [null, "IT"], ["", ""]]) {
+    assert.equal(documentChecklistKey(direction, country), null, `${direction}/${country}`);
+  }
+  assert.deepEqual([["CN", 14], [" my ", 4], ["IT", 9], ["cz", 3], ["PL", 5]].map(([key]) => countryDocumentChecklist(key).length), [14, 4, 9, 3, 5]);
+  for (const key of ["EUROPE", "DE", "AE", "TR", "", null, undefined]) assert.deepEqual(countryDocumentChecklist(key), []);
   for (const list of Object.values(COUNTRY_DOCUMENT_CHECKLISTS)) {
     assert.equal(new Set(list.map((item) => item.kind)).size, list.length, "one item per kind in a list");
+    for (const item of list) assert.equal(documentKindForLabel(item.label), item.kind, `${item.label} names its own kind`);
   }
+});
+
+test("the Europe lists are the owner's packages: admission only, no visa and no apostille item", () => {
+  const kinds = (key) => countryDocumentChecklist(key).map((item) => item.kind);
+  assert.deepEqual(kinds("IT"), ["passport", "attestat", "certified_translation", "language_certificate", "motivation_letter",
+    "recommendation_letter", "cv", "birth_certificate", "photo"]);
+  assert.deepEqual(kinds("CZ"), ["passport", "attestat", "transcript"]);
+  assert.deepEqual(kinds("PL"), ["passport", "attestat", "language_certificate", "university_contract", "university_payment_receipt"]);
+  for (const key of ["IT", "CZ", "PL"]) {
+    for (const item of countryDocumentChecklist(key)) {
+      assert.equal(item.group, "required", `${key}: ${item.label}`);
+      assert.doesNotMatch(item.label, /виз|апостиль/iu, `${key}: ${item.label}`);
+    }
+  }
+  // The university's contract and receipt are not EVO's: «Договор» and «Чек об оплате» go to «Деньги» in the import review.
+  assert.notEqual(documentKindForLabel("Договор с университетом"), "contract");
+  assert.notEqual(documentKindForLabel("Чек об оплате контракта и application fee"), "payment_receipt");
 });
 
 test("an old item gets a kind only by its exact label or an explicit synonym", () => {
@@ -99,7 +124,7 @@ test("the database check compares values, not key order: jsonb of the database o
     kinds: expected.kinds.map(reorder),
     groups: expected.groups.map(reorder),
     aliases: Object.fromEntries(Object.entries(expected.aliases).reverse()),
-    checklists: { CN: expected.checklists.CN.map(reorder), MY: expected.checklists.MY.map(reorder) },
+    checklists: Object.fromEntries(Object.entries(expected.checklists).map(([key, items]) => [key, items.map(reorder)])),
   };
   assert.deepEqual(Object.keys(fromDatabase.kinds[0]), ["code", "group", "label"], "the fixture really has another key order");
   assert.deepEqual(compareDocumentCatalogState(fromDatabase, expected), []);

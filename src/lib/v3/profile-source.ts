@@ -10,6 +10,7 @@ import { readLeadSaleConditions } from "./lead-sale-conditions-source";
 import { readLeadCabinetCase } from "./lead-cabinet-source";
 import { readLeadHandoffStrip } from "./sales-numbers-source";
 import { withWhatsAppTitles } from "./whatsapp-contact-source";
+import { documentChecklistKey } from "@/lib/portal/document-catalog";
 import type { StudentApplication } from "@/lib/student-application-contract";
 import { countryLabel } from "@/lib/student-application-presentation";
 import { allDayDate, applicationStatus, caseCountry, caseDegree, caseIntake, caseProgram, visaStatus } from "@/lib/v3/wording";
@@ -507,6 +508,7 @@ function admissionsWorkspace(
     // Unified workflow S4: CaseHeader used to fetch this separately via the
     // now-deleted route workspace read; the case DTO already carries it.
     direction: data.studentCase.admissionsDirection ?? null,
+    documentListKey: documentChecklistKey(data.studentCase.admissionsDirection, data.studentCase.targetCountry),
     applications: data.applications,
     applicationIntakes: data.applicationIntakes,
     visa: data.visa,

@@ -280,7 +280,7 @@ export function Profile({
           studentCaseId={draft.admissions?.studentCaseId ?? null}
           actor={actor}
           nextUi={nextUi}
-          caseDirection={draft.admissions?.direction ?? null}
+          documentListKey={draft.admissions?.documentListKey ?? null}
         />
       ) : null}
       {current === "money" && leadGate ? (

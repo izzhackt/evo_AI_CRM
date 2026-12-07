@@ -26,7 +26,7 @@ export function expectedDocumentCatalogState() {
     kinds: DOCUMENT_KIND_CATALOG.map((kind) => ({ code: kind.code, label: kind.label, group: kind.group })),
     groups: DOCUMENT_GROUPS.map((group) => ({ code: group.code, label: group.label })),
     aliases: Object.fromEntries(DOCUMENT_KIND_LABELS),
-    checklists: { CN: checklist(COUNTRY_DOCUMENT_CHECKLISTS.CN), MY: checklist(COUNTRY_DOCUMENT_CHECKLISTS.MY) },
+    checklists: Object.fromEntries(Object.entries(COUNTRY_DOCUMENT_CHECKLISTS).map(([key, items]) => [key, checklist(items)])),
   };
 }
 

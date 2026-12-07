@@ -244,7 +244,7 @@ function tabInput(name) {
   const allowed = uploadAccess === "allowed";
   return {
     groups: scenario.documents, uploadAccess, studentCaseId: CASE_ID,
-    today: TODAY, caseDirection: "CN",
+    today: TODAY, documentListKey: "CN",
     createRequestId: allowed ? uuid("17000000", 1) : null,
     baselineOptions: allowed && scenario.baseline === "options"
       ? [{ countryRequirementVersionId: uuid("18000000", 1), label: "Китай · Бакалавриат · версия 3 — 7 документов" }] : [],

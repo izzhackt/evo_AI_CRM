@@ -1,4 +1,5 @@
 import type { FixedRole } from "@/lib/fixed-role-policy";
+import type { DocumentChecklistKey } from "@/lib/portal/document-catalog";
 import type { StudentApplication } from "@/lib/student-application-contract";
 import type {
   PlatformApplicationQueueRow,
@@ -250,6 +251,8 @@ export type ProfileAdmissionsWorkspace = Readonly<{
   caseState: "pending" | "active" | "closed";
   /** Unified workflow S4: the case DTO's own direction, replacing CaseHeader's deleted route-workspace read. */
   direction: AdmissionsDirection | null;
+  /** Ключ списка документов дела (`documentChecklistKey`: CN, MY или страна Европы IT/CZ/PL); null — списка нет. */
+  documentListKey?: DocumentChecklistKey | null;
   applications: readonly PlatformApplicationQueueRow[];
   /** «Набор» of each application by id; null when the read is unavailable. */
   applicationIntakes: Readonly<Record<string, string | null>> | null;

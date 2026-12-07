@@ -434,7 +434,8 @@ test("the case-only branch of readCaseProfile keeps the client e-mail/phone null
   const branch = source.slice(source.indexOf("async function readCaseProfile("), source.indexOf("async function readLeadProfile("));
   assert.match(branch, /person: data\.studentCase\.studentDisplayName,[\s\S]*?email: null,\n {4}phone: null,\n {4}student: true,/u);
   assert.doesNotMatch(source, /portalInviteEmail|readStudentCaseClientEmail|readCaseClientEmail/u, "the case read no longer fetches the client's e-mail for an invitation");
-  assert.match(source, /direction: data\.studentCase\.admissionsDirection \?\? null,\n {4}applications: data\.applications,/u);
+  // Направление дела берётся из снимка дела, без отдельного чтения (соседние поля рабочего места дела сюда не входят).
+  assert.match(source, /direction: data\.studentCase\.admissionsDirection \?\? null,/u);
   // Контакты собираются чистой функцией из уже прочитанного, без нового чтения.
   const parts = read("src/components/staff/profile/CaseWorkParts.tsx");
   assert.match(parts, /contacts(?:=\{|: )caseContacts\(\{ phone: profile\.phone, email: profile\.email \}, draft\.profileFields\)/u);

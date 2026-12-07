@@ -260,15 +260,11 @@ test("шапка дела на телефоне: строка «Документ
   assert.match(page, /caseNextParts\(caseParts\.next, caseParts\.actions, tab\)/u);
 });
 
-test("«Предложить шаг» и «Передача» (383): кнопка без шага, строка предложения с «Принять» и «Не то», страница передачи в «Обзоре»", () => {
+test("«Предложить шаг» (383): кнопка без шага, строка предложения с «Принять» и «Не то», блока «Передача» в «Обзоре» нет", () => {
   const empty = page("case-agent-empty");
   assert.match(empty, /data-testid="v3-agent-suggest"[^>]*>Предложить шаг</u, "шага нет: кнопка «Предложить шаг»");
   assert.doesNotMatch(empty, /data-testid="v3-agent-suggestion"/u);
-  // Страницы передачи нет: карточка с пояснением и кнопкой «Собрать передачу».
-  const emptyHandoff = empty.slice(empty.indexOf('data-testid="v3-case-handoff"'));
-  assert.match(emptyHandoff, /data-testid="v3-case-handoff-empty"/u);
-  assert.match(emptyHandoff, /data-testid="v3-case-handoff-build"[^>]*>Собрать передачу</u);
-  assert.match(empty, /<h2 data-slot="card-title"[^>]*id="case-handoff-title"[^>]*>Передача</u);
+  assert.doesNotMatch(empty, /v3-case-handoff|Собрать передачу/u, "блока «Передача» в «Обзоре» дела нет");
 
   const suggested = page("case-agent-suggestion");
   const row = suggested.slice(suggested.indexOf('data-testid="v3-agent-suggestion"'));
@@ -279,20 +275,12 @@ test("«Предложить шаг» и «Передача» (383): кнопк�
   assert.match(row, /data-testid="v3-agent-suggestion-reason"[^>]*>Почему: В деле нет скана паспорта/u);
   assert.match(row, />Принять<\/button>[\s\S]*>Не то<\/button>/u);
   assert.doesNotMatch(suggested, /data-testid="v3-agent-suggest"/u, "пока предложение висит, кнопки «Предложить шаг» нет");
-  // Страница передачи: подписи полей, деньги тремя отдельными строками, пометка «внутренняя».
-  const handoff = text(suggested.slice(suggested.indexOf('data-testid="v3-case-handoff-page"')));
-  for (const part of ["Студент", "Что обещали", "Условия продажи (до договора, не долг)", "По договору", "Каталог вузов", "Документы", "Следующий шаг",
-    "Открытые вопросы", "решает родитель", "Собрал агент: Куратор Китай", "Внутренняя страница: клиент и студент её не видят."]) {
-    assert.ok(handoff.includes(part), part);
-  }
-  assert.match(suggested, /data-testid="v3-case-handoff-build"[^>]*>Собрать заново</u);
 
-  // Шаг уже задан: предложение не показывается, кнопки нет; страница передачи не прочитана — сказано словами.
+  // Шаг уже задан: предложение не показывается, кнопки нет.
   const set = page("case-agent-step-set");
   assert.doesNotMatch(set, /data-testid="v3-agent-suggestion"|data-testid="v3-agent-suggest"/u);
-  assert.match(set, /data-testid="v3-case-handoff-unread"[^>]*>Страница передачи сейчас не прочитана/u);
-  // Дела без агентских данных (читатель «Ждут куратора», прежние сценарии): ни кнопок, ни карточки «Передача».
+  // Дела без агентских данных (читатель «Ждут куратора», прежние сценарии): ни кнопок.
   for (const name of ["case-admin", "case-assign-only", "case-closed-outcome"]) {
-    assert.doesNotMatch(page(name), /v3-agent-suggest|v3-case-handoff"/u, name);
+    assert.doesNotMatch(page(name), /v3-agent-suggest|v3-case-handoff/u, name);
   }
 });

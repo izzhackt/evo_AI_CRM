@@ -294,7 +294,6 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
       requestIds: input.tags.requestIds,
     } : null,
     sales: salesVisible && sales ? { manager: sales.lead.currentOwnerDisplayName, nextAction: sales.lead.nextActionText } : null,
-    handoffEditable: !preview && !assignOnly && input.stepAccess.kind === "edit",
     hrefs: {
       documents: tabHref("documents"),
       route: tabHref("route"),

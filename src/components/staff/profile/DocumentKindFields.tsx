@@ -54,7 +54,7 @@ export function DocumentKindFields({
 
   return (
     <>
-      <div className="min-w-0 flex-1 basis-56">
+      <div className="min-w-0 flex-1 basis-64">
         <label htmlFor={`${id}-kind`} className={fieldLabelCls}>Документ</label>
         <NativeSelect id={`${id}-kind`} name="kind" required value={kind} disabled={disabled}
           onChange={(event) => choose(event.target.value)}>
@@ -71,7 +71,7 @@ export function DocumentKindFields({
         </NativeSelect>
       </div>
       {other ? (
-        <div className="min-w-0 flex-1 basis-56">
+        <div className="min-w-0 flex-1 basis-64">
           <label htmlFor={`${id}-label`} className={fieldLabelCls}>Название</label>
           <Input id={`${id}-label`} name="label" required maxLength={500} value={customLabel} disabled={disabled}
             onChange={(event) => setCustomLabel(event.target.value)} />
@@ -79,7 +79,7 @@ export function DocumentKindFields({
       ) : (
         <input type="hidden" name="label" value={catalogLabel} />
       )}
-      <div className="min-w-0 flex-1 basis-56">
+      <div className="min-w-0 flex-1 basis-64">
         <label htmlFor={`${id}-group`} className={fieldLabelCls}>Группа</label>
         <NativeSelect id={`${id}-group`} name="group" required value={group} disabled={disabled}
           onChange={(event) => setGroup(event.target.value)}>

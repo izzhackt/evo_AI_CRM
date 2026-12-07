@@ -394,11 +394,10 @@ test("the page wiring: server action, source and batch never import the kit, and
   }
 });
 
-test("accept: a same-name item (empty or not) blocks, the decision write is retried once and reported, bulk is chunked", () => {
+test("accept: the decision write is retried once and reported, bulk is chunked", () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
   const actions = read("../src/lib/platform-document-sorting-actions.ts");
-  assert.match(actions, /item\.requirementLabel === label\)\) return "target_exists"/, "any same-label item blocks, not only an empty one");
-  assert.equal(/requirementLabel === label && item\.currentVersionId === null/.test(actions), false);
+  // Пункт того же документа: с файлом - отказ, пустой - файл встаёт на его место (tests/platform-document-sorting-actions.test.mjs).
   assert.match(actions, /attempt < 2/, "the decision write is tried twice");
   assert.match(actions, /decision_not_recorded/);
   assert.match(actions, /ids\.length > MAX_BULK_ACCEPT/);
@@ -449,7 +448,6 @@ test("the accept action: finance gate before any change, dedupe through the exem
   assert.match(actions, /kind === "contract" && !\(await financeWritable\(/, "only the contract needs the money write door");
   assert.equal(/isFinanceKind\(kind\) && !\(await financeWritable/.test(actions), false, "queueing a receipt is a document action: no money write door");
   assert.match(actions, /matchStandardKindLabel\(requestedLabel\)/, "«Другое…» with a standard kind name is folded to that kind on the server");
-  assert.match(actions, /dedupeAppliesTo\(kind\) && workspace\.slots\.some\(\(item\) => item\.documentSlotId !== slotId && item\.requirementLabel === label\)\) return "target_exists"/);
   assert.match(actions, /rpc\("remove_document_slot"/, "«Не нужное» uses the existing soft removal, never a delete");
   assert.equal(/\.delete\(|DELETE FROM/i.test(actions), false);
   assert.ok(actions.indexOf("sendDocumentToFinance(") < actions.indexOf('rpc("change_document_slot_metadata"'), "money first: a failed hand-off leaves the file in the sorting list for a safe retry");

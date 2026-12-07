@@ -10,9 +10,9 @@ export const REPORT_KEYS = ["marketing", "finance"] as const;
 export type ReportKey = (typeof REPORT_KEYS)[number];
 export const isReportKey = (value: unknown): value is ReportKey => value === "marketing" || value === "finance";
 
-export const REPORT_TITLE: Readonly<Record<ReportKey, string>> = { marketing: "Маркетинг", finance: "Финансы" };
+export const REPORT_TITLE: Readonly<Record<ReportKey, string>> = { marketing: "Маркетинг", finance: "Финансовый отчёт" };
 /** Куда ведёт «Открыть раздел» после сохранения. */
-export const REPORT_SECTION_HREF: Readonly<Record<ReportKey, string>> = { marketing: "/marketing?view=reports", finance: "/finance" };
+export const REPORT_SECTION_HREF: Readonly<Record<ReportKey, string>> = { marketing: "/marketing?view=reports", finance: "/finance?tab=finance" };
 
 export type ReportLink = Readonly<{
   reportKey: ReportKey;

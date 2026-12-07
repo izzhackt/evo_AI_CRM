@@ -6,7 +6,7 @@ import {
 } from "@/lib/platform-admissions";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { getPlatformCompanyFileWorkspace } from "@/lib/platform-company-files";
-import { listPlatformDocumentQueue } from "@/lib/platform-private-documents";
+import { getPlatformCaseDocumentWorkspace } from "@/lib/platform-private-documents";
 import { ORG_TIMEZONE } from "@/lib/v3/period";
 
 export type KnowledgeStudent = Readonly<{
@@ -20,11 +20,7 @@ export type KnowledgeDocument = Readonly<{
   name: string;
   size: string;
   addedAt: string;
-}>;
-
-export type KnowledgeDocumentWorkspace = Readonly<{
-  documents: readonly KnowledgeDocument[];
-  complete: boolean;
+  downloadReady: boolean;
 }>;
 
 export type KnowledgeCompanyFolder = Readonly<{
@@ -102,34 +98,29 @@ export async function readKnowledgeStudents(
     left.name.localeCompare(right.name, "ru"));
 }
 
-/** Finalized private document versions exposed by the canonical queue. */
-export async function readKnowledgeDocuments(
+/**
+ * Current finalized files of ONE student case, read through the canonical case document workspace
+ * (the same RLS-enforced read as the case «Документы» tab). Called when a student folder is opened.
+ */
+export async function readKnowledgeCaseDocuments(
   actor: ActivePlatformActor,
-): Promise<KnowledgeDocumentWorkspace> {
-  const queue = await listPlatformDocumentQueue(actor, PAGE_SIZE);
-  if (queue.hasMore) {
-    return { documents: [], complete: false };
-  }
-
-  const documents = queue.rows.flatMap((row) => {
-    if (
-      row.currentVersionId === null ||
-      row.currentOriginalFilename === null ||
-      row.currentByteSize === null ||
-      row.currentVersionFinalizedAt === null
-    ) {
-      return [];
-    }
-
+  caseId: string,
+  read: typeof getPlatformCaseDocumentWorkspace = getPlatformCaseDocumentWorkspace,
+): Promise<readonly KnowledgeDocument[]> {
+  const workspace = await read(actor, caseId);
+  return workspace.slots.flatMap((slot) => {
+    const version = slot.versions.find((item) =>
+      item.documentVersionId === slot.currentVersionId);
+    if (!version || !version.storageFinalized || version.finalizedAt === null) return [];
     return [{
-      versionId: row.currentVersionId,
-      caseId: row.studentCaseId,
-      name: row.currentOriginalFilename,
-      size: humanSize(row.currentByteSize),
-      addedAt: DAY_MONTH.format(new Date(row.currentVersionFinalizedAt)),
+      versionId: version.documentVersionId,
+      caseId,
+      name: version.originalFilename,
+      size: humanSize(version.byteSize),
+      addedAt: DAY_MONTH.format(new Date(version.finalizedAt)),
+      downloadReady: version.downloadReady,
     } satisfies KnowledgeDocument];
   });
-  return { documents, complete: true };
 }
 
 /**

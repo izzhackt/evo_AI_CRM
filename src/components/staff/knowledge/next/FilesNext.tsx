@@ -16,13 +16,15 @@ import { FileSheetBody } from "./FileSheetBody";
 import { fileColumns } from "./files-columns";
 import { filesModel, folderExportOf, selectedExportOf, type FileEntry } from "./files-model";
 import { PhoneSelectAll } from "./PhoneSelectAll";
+import { loadStudentFolderFilesAction } from "@/lib/knowledge-student-documents-action";
+import { useStudentFolderFiles } from "./student-folder-files";
 
 /**
  * «Документы» в новом виде: путь, поиск и таблица (подпапки и файлы папки; поиск — по названиям файлов во всех папках, как раньше).
  * Подпапка открывается нажатием на строку, файл — панелью с управлением (заменить, переименовать, переместить, удалить) и «Скачать».
  * Данные, права, действия и request_id приходят с сервера теми же, что у `FileManager`; выгрузка — прежнее окно `KnowledgeExport`.
  */
-export function FilesNext({ folders, files, canManage, canUpload, createFolderRequestId, createFileRequestId, rootLabel = "Документы", allowExport = false }: Readonly<{
+export function FilesNext({ folders, files: baseFiles, canManage, canUpload, createFolderRequestId, createFileRequestId, rootLabel = "Документы", allowExport = false }: Readonly<{
   folders: readonly KnowledgeFolder[];
   files: readonly KnowledgeFile[];
   canManage: boolean;
@@ -34,10 +36,15 @@ export function FilesNext({ folders, files, canManage, canUpload, createFolderRe
   allowExport?: boolean;
 }>) {
   const params = useSearchParams();
+  const student = useStudentFolderFiles(loadStudentFolderFilesAction);
+  const files = useMemo(() => [...baseFiles, ...student.files], [baseFiles, student.files]);
   const [currentId, setCurrentId] = useState<string | null>(() => {
     const requested = params.get("documentFolder");
     return requested && folders.some((folder) => folder.id === requested) ? requested : null;
   });
+  const loadStudent = student.load;
+  useEffect(() => { if (currentId) loadStudent(currentId); }, [currentId, loadStudent]);
+  const folderState = currentId ? student.states[currentId] : undefined;
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [openFileId, setOpenFileId] = useState<string | null>(null);
@@ -86,7 +93,9 @@ export function FilesNext({ folders, files, canManage, canUpload, createFolderRe
             createFolderRequestId={createFolderRequestId} createFileRequestId={createFileRequestId}
           />
         )}
-        empty={<EmptyState title={model.needle ? "Документы не найдены." : "В этой папке документов нет."} />}
+        empty={folderState === "loading" ? <EmptyState title="Загружаем документы…" />
+          : folderState === "failed" ? <EmptyState title="Не удалось загрузить документы." action={<Button variant="outline" onClick={() => currentId && student.load(currentId)}>Повторить</Button>} />
+          : <EmptyState title={model.needle ? "Документы не найдены." : "В этой папке документов нет."} />}
       />
       <DetailSheet
         open={openFile !== null}

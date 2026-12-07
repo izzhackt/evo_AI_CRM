@@ -19,7 +19,8 @@ const UNIVERSITY_PHOTO_PUBLIC_BASE_URL = universityPhotoPublicBaseUrl(process.en
  * карточкой не печатается. Источник фото стран и городов в репозитории — сид
  * миграции 283 (генерируется из photos-manifest.json контент-потока).
  * Фото вуза студент видит только из нашего бакета (hotlink с сайтов вузов
- * нет); автор и лицензия открываются кнопкой «©».
+ * нет). Автор, источник и лицензия остаются в данных, на экране их нет
+ * (решение владельца 07.12.2026; экраны проверяет portal-photo-rights.test.mjs).
  */
 
 const ROOT = new URL("../", import.meta.url);
@@ -108,23 +109,26 @@ test("no university photo of the six countries reaches the student as a hotlink 
   }
 });
 
-test("the student interface prints no licence line under cards; author and licence sit behind ©", () => {
-  const tile = read("src/components/portal/universities/UniversityTile.tsx");
-  assert.doesNotMatch(tile, /figcaption|strings\.photoCredit|license|licence/u, "university cards carry no attribution line");
-  assert.match(tile, /<PhotoRights credit=\{model\.photo\.credit\} universityName=\{model\.name\}/u);
-  const places = read("src/components/portal/universities/Places.tsx");
-  assert.doesNotMatch(places, /figcaption|pt-place-credit|photoCredit\.split/u, "places print no attribution line");
-  for (const [from, to] of [["export function CountryCards", "export function CityCards"],
-    ["export function CityCards", "export function PlaceHero"], ["export function PlaceHero", "export type Crumb"]]) {
-    assert.match(places.slice(places.indexOf(from), places.indexOf(to)), /<PhotoRights credit=\{[a-z.]*photo\.credit\}/u, from);
+test("the photo models of the student screens carry the address and size, not the author, source or licence", async (t) => {
+  // Автор и лицензия есть в библиотеке и в индексе мест (проверено выше), но в модель карточки и шапки не попадают.
+  // Адрес места собирается из публичной конфигурации Supabase: на время теста ключ выдуманный, потом прежний.
+  const savedKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_photo-model-test";
+  t.after(() => {
+    if (savedKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY; else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = savedKey;
+  });
+  const { universityTilePhoto, placePhoto } = await import("../src/lib/portal/university-tiles.ts");
+  const key = [...sixCountryKeys].find((candidate) => managedUniversityPhotoUrl(candidate) !== null);
+  assert.ok(key, "a university photo with a managed copy");
+  const tile = universityTilePhoto(key);
+  assert.equal(tile?.alt, library[key].caption, "the description stays for screen readers");
+  assert.ok(tile?.src.startsWith(`${UNIVERSITY_PHOTO_PUBLIC_BASE_URL}/${key}.`));
+  const place = placePhoto(geographyPhotos[0], [480, 800]);
+  assert.ok(place?.src.includes(geographyPhotos[0].path));
+  assert.deepEqual([place?.width, place?.height], [geographyPhotos[0].width, geographyPhotos[0].height]);
+  for (const model of [tile, place]) {
+    assert.deepEqual(Object.keys(model).filter((name) => /credit|author|licen[cs]e|source/iu.test(name)), []);
   }
-  assert.match(read("src/components/portal/universities/PhotoFigure.tsx"), /<PhotoRights credit=\{credit\} universityName=\{content\.name\}/u);
-  // Официальные медиа вуза: «Фото: <вуз>, официальный сайт».
-  const tiles = read("src/lib/portal/university-tiles.ts");
-  assert.match(tiles, /isOfficialMediaLicense\(entry\.license\)\s*\? \{ kind: "official", sourceUrl: entry\.sourceUrl \}/u);
-  const i18n = read("src/lib/portal/i18n.ts");
-  assert.match(i18n, /photoCreditOfficial: "Фото: \{university\}, официальный сайт"/u);
-  assert.match(i18n, /photoCreditOfficial: "Сүрөт: \{university\}, расмий сайт"/u);
 });
 
 test("place photos come from the project's own bucket with reduced copies", () => {

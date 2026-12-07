@@ -1,21 +1,22 @@
-// Шапка «Главной» (`HomeHero`): слои лежат в постоянных обёртках, а фото, подложки и «©», которые приходят после первой отрисовки,
-// входят и уходят внутри них. Это то самое свойство, что держит `JourneySection.hero-layers.test.tsx` для шапки пути: прежде фото и
-// «©» вставлялись прямо в список видов шапки между уже смонтированными, и Fabric на iPhone клал их в нативном дереве на чужое место;
+// Шапка «Главной» (`HomeHero`): слои лежат в постоянных обёртках, а фото и подложки, которые приходят после первой отрисовки,
+// входят и уходят внутри них. Это то самое свойство, что держит `JourneySection.hero-layers.test.tsx` для шапки пути: прежде фото
+// вставлялось прямо в список видов шапки между уже смонтированными, и Fabric на iPhone клал его в нативном дереве на чужое место;
 // отладочная сборка React Native обрывала приложение на «Attempt to unmount a view which has a different index» (#1631). Шапку нового
 // вида «Живой EVO» (30.11.2026) собрали заново, а теста её структуры не было; здесь он (код-ревью #1633).
 // Нативного дерева в Jest нет, поэтому тест держит свойство, от которого зависит исправление: состав и порядок прямых видов шапки и
-// её слоёв не зависят от того, есть ли фото и «©», новые виды появляются только в конце своего слоя (после того, что уже смонтировано),
-// а подложка под строкой состояния приходит вместе с фото внутри слоя фото, а не отдельным видом шапки.
-import { fireEvent, screen, within } from "@testing-library/react-native";
+// её слоёв не зависят от того, есть ли фото, новые виды появляются только внутри своего слоя, а подложка под строкой состояния
+// приходит вместе с фото внутри слоя фото, а не отдельным видом шапки. Кнопки «©» с подписью автора в шапке больше нет (решение
+// владельца 07.12.2026): колонка текста - две постоянные обёртки, и с фото, и без него, и когда фото пришло позже первой отрисовки.
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { HomeHero, type HeroStep } from "@/features/home/HomeHero";
-import { renderPortal, testApi } from "@/test-fixtures/render";
+import { PortalShell, renderPortal, testApi, testClient } from "@/test-fixtures/render";
 import { fakeTransport } from "@/test-fixtures/universities";
 
 jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
 
-const plain = { urls: { sized: "https://example.test/sized.jpg", original: "https://example.test/original.jpg" }, credit: { kind: "official" as const, sourceUrl: "https://example.test/source" } };
+const plain = { urls: { sized: "https://example.test/sized.jpg", original: "https://example.test/original.jpg" } };
 const hidden = { includeHiddenElements: true };
 const content = { displayName: "Айбек Садыков", studyCountry: "Китай", intake: "набор на сентябрь 2027 года", countdown: null, country: null };
 
@@ -46,32 +47,54 @@ const mount = (photo: typeof plain | null, withStep: HeroStep | null = step) =>
   );
 
 describe("слои шапки «Главной»: состав и порядок не зависят от фото", () => {
-  it("без фото: слой фото, содержимое, край листа; слой фото пуст, «©» нет", async () => {
+  it("без фото: слой фото, содержимое, край листа; слой фото пуст", async () => {
     await mount(null);
     expect(directChildren("home-hero")).toEqual(LAYERS);
     expect(directChildren("hero-photo-layer")).toEqual([]);
-    expect(screen.queryByTestId("hero-credit")).toBeNull();
     // колонка текста: обёртка содержимого и обёртка пилюли - оба вида стоят всегда, даже когда пилюли нет
     expect(directChildren("hero-text")).toEqual([undefined, undefined]);
   });
 
-  it("с фото: те же три вида в том же порядке; фото, градиент и подложка под строкой состояния внутри слоя фото, «©» последней в колонке текста", async () => {
+  it("с фото: те же три вида в том же порядке; фото, градиент и подложка под строкой состояния внутри слоя фото; в колонке текста те же две обёртки, подписи «©» нет", async () => {
     await mount(plain);
     expect(directChildren("home-hero")).toEqual(LAYERS);
     expect(directChildren("hero-photo-layer")).toEqual(["hero-photo", "hero-gradient", "hero-top-scrim"]);
     expect(within(screen.getByTestId("hero-photo-layer")).getByTestId("hero-top-scrim", hidden)).toBeTruthy();
-    expect(within(screen.getByTestId("hero-content")).getByTestId("hero-credit")).toBeTruthy();
-    expect(directChildren("hero-text")).toEqual([undefined, undefined, "hero-credit"]);
+    expect(directChildren("hero-text")).toEqual([undefined, undefined]);
+    expect(screen.queryByTestId("hero-credit")).toBeNull();
+    expect(screen.queryByText("©", hidden)).toBeNull();
   });
 
   it("пилюли шага нет (страна не выбрана): обёртка пилюли на месте и пуста, состав шапки прежний", async () => {
     await mount(plain, null);
     expect(directChildren("home-hero")).toEqual(LAYERS);
-    expect(directChildren("hero-text")).toEqual([undefined, undefined, "hero-credit"]);
+    expect(directChildren("hero-text")).toEqual([undefined, undefined]);
     expect(screen.queryByTestId("journey-all")).toBeNull();
   });
 
-  it("фото не загрузилось (копия, затем оригинал): список видов шапки тот же, слой фото опустел вместе с градиентом и подложкой, «©» ушла", async () => {
+  it("фото пришло после первой отрисовки: список видов шапки и колонки текста тот же, фото легло внутрь своего слоя", async () => {
+    const api = testApi(fakeTransport({}).transport);
+    const client = testClient();
+    const tree = (photo: typeof plain | null) => (
+      <PortalShell api={api} client={client}>
+        <HomeHero content={content} bell={false} photo={photo} onPhotoFailed={() => undefined} step={step} stepsOpen={false} onStep={() => undefined} pathHeading="Путь поступления: Китай" />
+      </PortalShell>
+    );
+    const view = await render(tree(null));
+    const before = { hero: directChildren("home-hero"), text: directChildren("hero-text"), photo: directChildren("hero-photo-layer") };
+    expect(before).toEqual({ hero: LAYERS, text: [undefined, undefined], photo: [] });
+    await view.rerender(tree(plain));
+    // новые виды (фото, градиент, подложка) вошли только в слой фото; ничего не встало среди смонтированных соседей
+    expect(directChildren("home-hero")).toEqual(before.hero);
+    expect(directChildren("hero-text")).toEqual(before.text);
+    expect(directChildren("hero-photo-layer")).toEqual(["hero-photo", "hero-gradient", "hero-top-scrim"]);
+    await view.rerender(tree(null));
+    expect(directChildren("home-hero")).toEqual(before.hero);
+    expect(directChildren("hero-text")).toEqual(before.text);
+    expect(directChildren("hero-photo-layer")).toEqual([]);
+  });
+
+  it("фото не загрузилось (копия, затем оригинал): список видов шапки тот же, слой фото опустел вместе с градиентом и подложкой", async () => {
     await mount(plain);
     await fireEvent(screen.getByTestId("hero-photo", hidden), "error", { nativeEvent: { error: "x" } });
     expect(directChildren("home-hero")).toEqual(LAYERS);

@@ -438,7 +438,7 @@ test("the home dates show the first later date; news and the application read in
   }
 });
 
-test("the path header on «Главная» stands on a real photo of the capital, with credit, only for its own country", async (t) => {
+test("the path header on «Главная» stands on a real photo of the capital, without a credit line, only for its own country", async (t) => {
   // 18.11.2026: фото столицы — фон компактной шапки пути; нет фото столицы (ОАЭ) — фото страны; нет и его — без фото.
   // Адрес фото собирается из публичного адреса Supabase: на время теста — выдуманные значения, потом прежние.
   const saved = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY };
@@ -465,7 +465,7 @@ test("the path header on «Главная» stands on a real photo of the capita
     ],
   };
   assert.match(capitalPhoto(index, "CN")?.src ?? "", /geography\/cities\/cn-beijing-7288cd4b2583\.jpg$/u);
-  assert.equal(capitalPhoto(index, "CN")?.credit.author, "A");
+  assert.equal("credit" in (capitalPhoto(index, "CN") ?? {}), false, "the author stays in the index, the header gets the photo only (07.12.2026)");
   assert.match(capitalPhoto(index, "AE")?.src ?? "", /geography\/countries\/ae-1ca7d146ccef\.jpg$/u, "no Abu Dhabi: the country photo");
   assert.equal(capitalPhoto(index, "IT"), null);
 
@@ -474,7 +474,6 @@ test("the path header on «Главная» stands on a real photo of the capita
   assert.match(page, /photo: capital\?\.image \? \{ country: capital\.country, image: capital\.image \} : null,/u);
   const block = source("src/components/portal/home/CountryTimeline.tsx");
   assert.match(block, /const headPhoto = view && photo && photo\.country === view\.choice \? photo\.image : null;/u);
-  assert.match(block, /<PhotoRights credit=\{headPhoto\.credit\} strings=\{photoStrings\} placement="top" \/>/u);
   // Белый текст на фото — на тёмной подложке; значения те же, что у мест каталога, объявлены в одном месте.
   const css = source("src/app/(portal)/portal.css");
   assert.match(css, /\.pt-atlas,\n\.pt-journey-head\[data-photo\] \{/u);

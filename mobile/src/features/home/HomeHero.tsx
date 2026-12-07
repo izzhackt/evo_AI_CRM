@@ -3,12 +3,13 @@
 // колокольчик (только у клиента с сопровождением: у approved ленты «Что нового» нет), внизу слева белым: приветствие,
 // «страна · набор» (открывает смену страны вместо прежней кнопки), отсчёт до ближайшей даты крупным числом и белая пилюля
 // текущего шага (открывает все шаги). Тексты те же, что у шапки веба (#1412, #1489): сверку держит
-// src/domain/__tests__/home-web-parity.test.tsx. HeroWash, HeroPhotoLayer и HeroCredit берут и другие
+// src/domain/__tests__/home-web-parity.test.tsx. HeroWash и HeroPhotoLayer берут и другие
 // экраны (шапка пути JourneySection, карточка программы), поэтому их прежний вид по умолчанию не меняется.
+// Подписи автора и лицензии у фото шапки нет (решение владельца 07.12.2026): они в модели, на экране не рисуются.
 import { Image } from "expo-image";
 import { Check, ChevronDown, ChevronRight, ListOrdered } from "lucide-react-native";
 import { useContext, useState, type ReactNode } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { homeDayMonth } from "@web/lib/portal/home-dates";
@@ -17,9 +18,7 @@ import { universityDateLabel } from "@web/lib/portal/universities";
 import { countdownWhen, heroSub, type HomeCountdown } from "@/domain/home-model";
 import { HERO_TOP_GAP, SHEET_OVERLAP, SHEET_RADIUS } from "@/features/home/sheet";
 import { goStamped } from "@/features/portal/navigation";
-import { creditSourceUrl } from "@/features/universities/credit";
-import { creditLine } from "@/features/universities/parts";
-import type { PhotoCreditView, PhotoUrls } from "@/features/universities/photos";
+import type { PhotoUrls } from "@/features/universities/photos";
 import { useLang } from "@/i18n/LangProvider";
 import { NotificationBell } from "@/shell/NotificationBell";
 import { sansFont } from "@/theme/fonts";
@@ -283,7 +282,7 @@ function HeroTopScrim() {
 
 /**
  * Фото на всю шапку под тёмной подложкой: ровной (шапка пути) или градиентом снизу (`scrim="bottom"`, «Главная»). Копия нужной
- * ширины, при отказе оригинал, при отказе обоих `onFailed`: шапка остаётся плашкой, «©» не к чему.
+ * ширины, при отказе оригинал, при отказе обоих `onFailed`: шапка остаётся плашкой.
  */
 export function HeroPhotoLayer({ urls, local, onFailed, scrim = "flat" }: { urls: PhotoUrls; local?: number; onFailed: () => void; scrim?: "flat" | "bottom" }) {
   const reduced = useReducedMotion();
@@ -315,59 +314,10 @@ export function HeroPhotoLayer({ urls, local, onFailed, scrim = "flat" }: { urls
 }
 
 /**
- * «©» в нижнем углу шапки: автор, источник и лицензия по нажатию (PhotoRights, веб). Подпись, раскрытая по нажатию, стоит в
- * потоке шапки под её содержимым, а не всплывает поверх (QA 25.11.2026: поверх кнопок она ложилась). Компонент стоит последним в
- * колонке содержимого; `corner` - где кнопка в этой колонке (у шапки пути - в запасе под кнопками, у «Главной» - рядом с пилюлей).
+ * Фото шапки: адреса копий (`geographyPhotoUrls`). `local` - кадр из сборки приложения (кампус для Китая, `campus-photo.ts`): тогда
+ * `urls.original` - только его ключ для «не загрузилось». Автор и лицензия фото есть в модели (`photos.ts`), намеренно не рисуются.
  */
-export function HeroCredit({ credit, corner = { right: 2, bottom: 6 } }: { credit: PhotoCreditView; corner?: Readonly<{ right: number; bottom: number }> }) {
-  const { t, m } = useLang();
-  const { tokens } = useTheme();
-  const strings = t("universities");
-  const [shown, setShown] = useState(false);
-  // Ссылка открывает внешний сайт: только безопасный https-адрес, а у фото мест ещё и хост названного источника (как в панели «©»).
-  const link = creditSourceUrl(credit);
-  // Правый край подписи на одной линии с кружком «©»: колонка содержимого отступает на 16, кружок - на 10.
-  const panel = { alignSelf: "flex-end", marginRight: -6, maxWidth: 260, minHeight: MIN_TARGET, justifyContent: "center", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: "rgba(20,16,12,0.86)" } as const;
-  return (
-    <>
-      {shown ? (
-        link === null ? (
-          <View testID="hero-credit-text" style={panel}>
-            <Text variant="caption" style={{ color: tokens.heroInk }}>
-              {creditLine(credit, strings)}
-            </Text>
-          </View>
-        ) : (
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(link).catch(() => undefined)} testID="hero-credit-text" style={panel}>
-            <Text variant="caption" style={{ color: tokens.heroInk, textDecorationLine: "underline" }}>
-              {creditLine(credit, strings)}
-            </Text>
-          </Pressable>
-        )
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={shown ? m("uni.creditHide") : strings.photoRights}
-        accessibilityState={{ expanded: shown }}
-        onPress={() => setShown((value) => !value)}
-        testID="hero-credit"
-        style={{ position: "absolute", right: corner.right, bottom: corner.bottom, width: MIN_TARGET, height: MIN_TARGET, alignItems: "center", justifyContent: "center" }}
-      >
-        <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: shown ? "rgba(20,16,12,0.86)" : "rgba(20,16,12,0.55)" }}>
-          <Text variant="secondary" style={{ color: tokens.heroInk, lineHeight: 16 }}>
-            ©
-          </Text>
-        </View>
-      </Pressable>
-    </>
-  );
-}
-
-/**
- * Фото шапки: адреса копий (`geographyPhotoUrls`) и подпись автора по «©». `local` - кадр из сборки приложения (кампус для Китая,
- * `campus-photo.ts`): тогда `urls.original` - только его ключ для «не загрузилось».
- */
-export type HeroPhoto = Readonly<{ urls: PhotoUrls; credit: PhotoCreditView; local?: number }>;
+export type HeroPhoto = Readonly<{ urls: PhotoUrls; local?: number }>;
 
 /**
  * Что стоит на белой пилюле: текущий шаг пути («2 из 8» и название), «Поступление завершено» или, пока прогресса нет (дела на
@@ -452,7 +402,7 @@ function StepPill({ step, open, onPress }: { step: HeroStep; open: boolean; onPr
  * Шапка «Главной» (новый вид). Экран ставит её первым блоком за своими полями: от самого верха (под строкой состояния) и во
  * всю ширину; лист с карточками заходит на её низ (SHEET_OVERLAP), поэтому содержимое кончается выше на этот запас.
  *
- * Слои лежат в постоянных обёртках, а не прямо в шапке: фото, пилюля и «©» приходят позже первой отрисовки, и вставка нового
+ * Слои лежат в постоянных обёртках, а не прямо в шапке: фото и пилюля приходят позже первой отрисовки, и вставка нового
  * вида между уже смонтированными на iPhone ложилась в нативном дереве на чужое место (Fabric: «Attempt to unmount a view which
  * has a different index» в отладочной сборке, фото под соседним слоем). Обёртки смонтированы всегда и стоят в одном порядке.
  */
@@ -517,11 +467,9 @@ export function HomeHero({
               </Text>
             ) : null}
           </View>
-          {/* Пилюля не шире колонки без кружка «©» справа: подпись фото не ложится на неё. */}
-          <View collapsable={false} style={{ paddingTop: step ? 14 : 0, paddingRight: photo ? MIN_TARGET : 0 }}>
+          <View collapsable={false} style={{ paddingTop: step ? 14 : 0 }}>
             {step ? <StepPill step={step} open={stepsOpen} onPress={onStep} /> : null}
           </View>
-          {photo ? <HeroCredit credit={photo.credit} corner={{ right: -10, bottom: step ? 2 : 0 }} /> : null}
         </View>
       </View>
       {/* Скруглённый верх листа: лист цвета страницы заходит на низ фото, карточки «Главной» начинаются на нём. */}

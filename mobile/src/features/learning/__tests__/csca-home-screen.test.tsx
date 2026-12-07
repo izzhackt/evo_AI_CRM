@@ -522,29 +522,23 @@ describe("«Об экзамене»: обзор", () => {
     expect(screen.getByText("Новый единый стандартизированный тест для иностранных абитуриентов бакалавриата.")).toBeTruthy();
   });
 
-  it("подпись фото: «©» открывает автора и лицензию со ссылками на страницу фото и на лицензию", async () => {
-    const spy = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  it("фото обзора на месте, а подписи нет: ни «©», ни автора и лицензии кадра (в данных обзора они есть)", async () => {
     await open();
     await screen.findByTestId("csca-overview");
-    const [hero] = screen.getAllByTestId("photo-credit-toggle");
-    expect(hero.props.accessibilityLabel).toBe("Автор и лицензия фото");
+    expect(screen.getByTestId("overview-photo-hero")).toBeTruthy();
+    expect(screen.queryByTestId("photo-credit-toggle")).toBeNull();
     expect(screen.queryByTestId("photo-credit")).toBeNull();
-    await fireEvent.press(hero);
-    const credit = within(screen.getByTestId("photo-credit"));
-    expect(screen.getByTestId("photo-credit")).toHaveTextContent("Фото: Oli Liao, Pexels License");
-    await fireEvent.press(credit.getByText("Oli Liao"));
-    expect(spy).toHaveBeenLastCalledWith("https://www.pexels.com/photo/historic-building-at-sichuan-university-chengdu-37333836/");
-    await fireEvent.press(credit.getByText("Pexels License"));
-    expect(spy).toHaveBeenLastCalledWith("https://www.pexels.com/license/");
-    spy.mockRestore();
+    expect(screen.queryByText("©", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText(/Oli Liao|Pexels/, { includeHiddenElements: true })).toBeNull();
   });
 
-  it("KY: названия вкладок, заголовки и подпись фото на кыргызском", async () => {
+  it("KY: названия вкладок и заголовки на кыргызском, подписи фото нет и там", async () => {
     await open(homeAfter(), {}, "ky");
     await screen.findByTestId("csca-overview");
     expect(screen.getByTestId("csca-tab-about")).toHaveTextContent("Экзамен жөнүндө");
     expect(screen.getByTestId("csca-tab-lessons")).toHaveTextContent("Сабактар");
-    await fireEvent.press(screen.getAllByTestId("photo-credit-toggle")[0]);
-    expect(screen.getByTestId("photo-credit")).toHaveTextContent("Сүрөт: Oli Liao, Pexels License");
+    expect(screen.getByTestId("overview-photo-hero")).toBeTruthy();
+    expect(screen.queryByTestId("photo-credit-toggle")).toBeNull();
+    expect(screen.queryByText(/Oli Liao|Pexels/, { includeHiddenElements: true })).toBeNull();
   });
 });

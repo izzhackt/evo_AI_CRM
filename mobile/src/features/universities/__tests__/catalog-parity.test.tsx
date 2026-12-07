@@ -1,8 +1,9 @@
-// Каталог как в вебе (аудит паритета 25.11.2026, G41, G42, G44, G47): «©» на каждой поверхности с фото, карточка города с фактом,
-// путь ссылками, общая «страница не найдена», поиск, подписи читалки и сердечко, не вложенное в карточку.
+// Каталог как в вебе (аудит паритета 25.11.2026, G41, G42, G44, G47): карточка города с фактом, путь ссылками, общая «страница не
+// найдена», поиск, подписи читалки и сердечко, не вложенное в карточку. Подписи автора у фото (кнопка «©», автор, источник, лицензия)
+// на экранах каталога нет (решение владельца 07.12.2026): фото показывается, а в данных автор и лицензия остаются.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Linking } from "react-native";
+import { UNIVERSITY_PHOTOS } from "@web/lib/platform-university-catalog";
 
 import { CityScreen } from "@/features/universities/CityScreen";
 import { CountryScreen } from "@/features/universities/CountryScreen";
@@ -76,54 +77,54 @@ function transport(extra: Record<string, unknown> = {}) {
   });
 }
 
-describe("«©» на каждой поверхности с фото (G41)", () => {
-  it("карточка страны с фото несёт «©», у страны без фото кнопки нет; панель показывает автора, источник и лицензию со ссылками", async () => {
+/** Подписи фото на экране нет: ни кнопки «©», ни автора, источника и лицензии (в тестовом каталоге они у фото есть). */
+function expectNoPhotoCredit(extra: RegExp | null = null) {
+  expect(screen.queryByText("©", { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByText(/Автор Тестов|Wikimedia Commons|CC BY/, { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByTestId(/(^|-)credit(-|$)/, { includeHiddenElements: true })).toBeNull();
+  if (extra) expect(screen.queryByText(extra, { includeHiddenElements: true })).toBeNull();
+}
+
+describe("фото каталога без подписи автора: на каждой поверхности с фото есть фото, а «©» и текста подписи нет (G41, решение 07.12.2026)", () => {
+  it("карточка страны: фото Малайзии на месте, подписи нет; у страны без фото блок остаётся подложкой, тоже без подписи", async () => {
     mockParams.current = { all: "1" };
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     await renderPortal(<UniversitiesScreen />, testApi(transport().transport));
     expect(await screen.findByTestId("country-MY")).toBeTruthy();
-    expect(screen.getByTestId("credit-MY").props.accessibilityLabel).toBe("Автор и лицензия фото");
-    expect(screen.queryByTestId("credit-CN")).toBeNull();
-    await fireEvent.press(screen.getByTestId("credit-MY"));
-    expect(screen.getByText("Wikimedia Commons")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("credit-MY-link"));
-    expect(open).toHaveBeenCalledWith("https://commons.wikimedia.org/wiki/File:Test.jpg");
-    open.mockRestore();
+    expect(screen.getByTestId("photo-MY", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId("photo-CN-placeholder", { includeHiddenElements: true })).toBeTruthy();
+    expectNoPhotoCredit();
   });
 
-  it("«©» не вложена в нажимаемую карточку: она её соседка, и нажатие по ней не открывает карточку", async () => {
+  it("карточка страны - одна кнопка: нажатие открывает страну", async () => {
     mockParams.current = { all: "1" };
     await renderPortal(<UniversitiesScreen />, testApi(transport().transport));
     const card = await screen.findByTestId("country-MY");
-    expect(within(card).queryByTestId("credit-MY")).toBeNull();
-    await fireEvent.press(screen.getByTestId("credit-MY"));
-    expect(router.push).not.toHaveBeenCalled();
+    await fireEvent.press(card);
+    expect(router.push).toHaveBeenCalledWith("/universities/country/my");
   });
 
-  it("карточка города: «©» и «Интересный факт» без энциклопедического абзаца (01.12.2026, как на странице города); читалка слышит то же", async () => {
+  it("карточка города: фото и «Интересный факт» без энциклопедического абзаца (01.12.2026, как на странице города), подписи нет; читалка слышит то же", async () => {
     mockParams.current = { code: "my" };
     await renderPortal(<CountryScreen />, testApi(transport().transport));
     const card = await screen.findByTestId("city-penang");
-    expect(screen.getByTestId("credit-penang")).toBeTruthy();
+    expect(screen.getByTestId("photo-penang", { includeHiddenElements: true })).toBeTruthy();
+    expectNoPhotoCredit();
     expect(within(card).queryByText("Город Пенанг")).toBeNull();
     expect(within(card).getByText("Интересный факт")).toBeTruthy();
     expect(within(card).getByText("Факт Пенанг")).toBeTruthy();
     expect(card.props.accessibilityLabel).toBe("Пенанг. 1 университет. Интересный факт: Факт Пенанг");
   });
 
-  it("карточка вуза с фото несёт «©», вуз без фото нет; сердечко и «©» лежат рядом с карточкой, а не внутри неё", async () => {
+  it("карточка вуза с фото: фото на месте, подписи нет (у `sunway` в библиотеке автор и лицензия есть); сердечко лежит рядом с карточкой, а не внутри неё", async () => {
     mockParams.current = { code: "my", view: "list" };
     await renderPortal(<CountryScreen />, testApi(transport().transport));
     const tile = await screen.findByTestId(`tile-${uuidN(1)}`); // Университет Зета, фото apu
-    expect(screen.getByTestId(`credit-${uuidN(1)}`)).toBeTruthy();
+    expect(screen.getByTestId(`uni-photo-${uuidN(1)}`, { includeHiddenElements: true })).toBeTruthy();
+    expectNoPhotoCredit();
     expect(within(tile).queryByTestId("heart-Университет Зета")).toBeNull();
-    expect(within(tile).queryByTestId(`credit-${uuidN(1)}`)).toBeNull();
     expect(screen.getByTestId("heart-Университет Зета").props.accessibilityLabel).toBe("В избранное: Университет Зета");
-    expect(screen.queryByTestId(`credit-${uuidN(3)}`)).toBeNull(); // Колледж Пенанг: фото нет
-    // нажатие по «©» не открывает карточку
-    await fireEvent.press(screen.getByTestId(`credit-${uuidN(1)}`));
-    expect(router.push).not.toHaveBeenCalled();
-    // нажатие по карточке открывает
+    expect(screen.queryByTestId(`uni-photo-${uuidN(3)}`, { includeHiddenElements: true })).toBeNull(); // Колледж Пенанг: фото нет
+    // нажатие по карточке открывает вуз
     await fireEvent.press(tile);
     expect(router.push).toHaveBeenCalledWith(`/universities/${uuidN(1)}`);
   });
@@ -137,13 +138,18 @@ describe("«©» на каждой поверхности с фото (G41)", ()
     expect(within(tile).getByText("Бакалавриат")).toBeTruthy(); // уровень таблеткой
   });
 
-  it("шапки страны и города несут «©» сверху", async () => {
+  it("шапка страны: фото на месте, подписи сверху нет", async () => {
     mockParams.current = { code: "my", view: "list" };
     await renderPortal(<CountryScreen />, testApi(transport().transport));
-    expect(await screen.findByTestId("photo-credit")).toBeTruthy();
+    expect(await screen.findByTestId("country-photo", { includeHiddenElements: true })).toBeTruthy();
+    expectNoPhotoCredit();
+  });
+
+  it("шапка города: фото на месте, подписи сверху нет", async () => {
     mockParams.current = { code: "my", city: "penang" };
     await renderPortal(<CityScreen />, testApi(transport().transport));
-    await waitFor(() => expect(screen.getAllByTestId("photo-credit").length).toBeGreaterThan(0));
+    expect(await screen.findByTestId("city-photo", { includeHiddenElements: true })).toBeTruthy();
+    expectNoPhotoCredit();
   });
 });
 
@@ -163,21 +169,38 @@ describe("страница вуза: шапка и путь", () => {
     costs: null,
   });
 
-  it("без проверенной копии фото шапки нет вовсе (ни серой плашки, ни «©»)", async () => {
+  it("без проверенной копии фото шапки нет вовсе (ни серой плашки, ни подписи)", async () => {
     mockParams.current = { id: uuidN(1) };
     const t = fakeTransport({ student_university_detail_v1: detail(null), student_university_favorites_v1: [] });
     await renderPortal(<UniversityScreen />, testApi(t.transport));
     expect(await screen.findByText("Университет Зета")).toBeTruthy();
     expect(screen.queryByText("Проверенное фото кампуса пока не добавлено")).toBeNull();
-    expect(screen.queryByTestId("photo-credit")).toBeNull();
+    expect(screen.queryByTestId("university-photo", { includeHiddenElements: true })).toBeNull();
+    expectNoPhotoCredit();
   });
 
-  it("с фото: шапка, «©» снизу, описание фото вместо названия для читалки", async () => {
+  it("с фото: шапка с описанием фото вместо названия для читалки; автора и лицензии из библиотеки (CC BY-SA) и кнопки «©» на экране нет", async () => {
     mockParams.current = { id: uuidN(1) };
     const t = fakeTransport({ student_university_detail_v1: detail("sunway"), student_university_favorites_v1: [] });
     await renderPortal(<UniversityScreen />, testApi(t.transport));
-    expect(await screen.findByTestId("photo-credit")).toBeTruthy();
-    expect(screen.getByLabelText("Корпус кампуса Sunway University")).toBeTruthy();
+    expect(await screen.findByLabelText("Корпус кампуса Sunway University")).toBeTruthy();
+    expect(screen.getByTestId("university-photo")).toBeTruthy();
+    // у фото в библиотеке автор и лицензия есть: ищем именно их, а не только слова тестового каталога
+    const { author, license } = UNIVERSITY_PHOTOS.sunway;
+    expect(license).toMatch(/^CC BY/);
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    expectNoPhotoCredit(new RegExp(`${escape(author)}|${escape(license)}`));
+  });
+
+  it("с фото, но оно не загрузилось (копия, затем оригинал): вместо фото заглушка «Не удалось загрузить фото кампуса», подписи нет", async () => {
+    mockParams.current = { id: uuidN(1) };
+    const t = fakeTransport({ student_university_detail_v1: detail("sunway"), student_university_favorites_v1: [] });
+    await renderPortal(<UniversityScreen />, testApi(t.transport));
+    const photo = await screen.findByTestId("university-photo");
+    await fireEvent(photo, "error", { nativeEvent: { error: "load failed" } });
+    await fireEvent(screen.getByTestId("university-photo"), "error", { nativeEvent: { error: "load failed" } });
+    expect(within(screen.getByTestId("university-photo-placeholder")).getByText("Не удалось загрузить фото кампуса")).toBeTruthy();
+    expectNoPhotoCredit();
   });
 
   it("путь: «Университеты › Страна › Город» ссылками, названия вуза в пути нет; нажатие ведёт на страницу", async () => {

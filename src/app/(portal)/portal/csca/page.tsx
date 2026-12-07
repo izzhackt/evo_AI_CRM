@@ -38,7 +38,6 @@ export default async function CscaHomePage({
   ]);
   const view = params.view === "lessons" ? "lessons" : "about";
   const strings = getPortalStrings("csca", locale);
-  const universities = getPortalStrings("universities", locale);
   const track = home?.modules[0] ?? null;
   const sessionsShown = home !== null && track !== null && home.sessions.length > 0;
 
@@ -73,13 +72,6 @@ export default async function CscaHomePage({
             />
           ) : null}
           strings={strings}
-          rightsStrings={{
-            photoRights: universities.photoRights,
-            photoCredit: universities.photoCredit,
-            photoCreditSource: universities.photoCreditSource,
-            photoCreditOfficial: universities.photoCreditOfficial,
-            newTab: universities.newTab,
-          }}
         />
       ) : home === null ? (
         <p role="alert" className="pt-alert">{strings.unavailable}</p>

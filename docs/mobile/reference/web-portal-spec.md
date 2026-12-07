@@ -314,7 +314,7 @@ Browser-only (not server): `sessionStorage` wizard draft, pending-document and p
 - Page frame: `<main class="pt-page">`, header with title (32px/700) and optional lead; content cards with 1px line and 12 radius.
 - Home hero (dark card with red gradients, stage dots), stat tiles, pill tabs, status chips, red-tinted empty-state circles are the signature of #1412.
 - Documents rows (#1417): status icon square at left, title, instructions, facts line, status chip plus Upload/Download on the right; checklist card with "Принято N из M" and a segmented meter.
-- Universities: photo cards with scrim (`--pt-place-scrim`), country/city heroes with credits (photo rights block `PhotoRights.tsx`: author, source, license are mandatory next to each photo).
+- Universities: photo cards with scrim (`--pt-place-scrim`), country/city heroes without any photo credit: the photo rights block (`PhotoRights.tsx`, the «©» button) was removed on 07.12.2026 by the owner's decision, in the web and in the app; author, source and licence stay in the data only.
 
 ---
 

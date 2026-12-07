@@ -1,9 +1,8 @@
-// Шапка «Главной» (веб #1489, новый вид 30.11.2026): фото столицы с «©», «страна · набор» (открывает смену страны), отсчёт до
+// Шапка «Главной» (веб #1489, новый вид 30.11.2026): фото столицы без подписи автора, «страна · набор» (открывает смену страны), отсчёт до
 // ближайшей даты крупным числом, белая пилюля шага, графитовая плашка без фото и без страны, светлая и тёмная темы.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Linking } from "react-native";
 import { homeDayMonth } from "@web/lib/portal/home-dates";
 import { formatPortalString, getPortalStrings } from "@web/lib/portal/i18n";
 
@@ -53,7 +52,7 @@ beforeEach(async () => {
 afterEach(restoreNow);
 
 describe("шапка на фото столицы", () => {
-  it("фото города-столицы из нашего бакета, подпись автора по «©», приветствие и «страна · набор» поверх", async () => {
+  it("фото города-столицы из нашего бакета без подписи: у фото есть автор и лицензия в данных, а «©» и текста подписи на экране нет", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     const photo = await screen.findByTestId("hero-photo", { includeHiddenElements: true });
@@ -63,47 +62,27 @@ describe("шапка на фото столицы", () => {
     expect(screen.getByTestId("hero-sub")).toHaveTextContent(/^Малайзия · /);
     // фото не читается экранной читалкой: это декор, название страны уже в тексте
     expect(photo.props.accessibilityElementsHidden).toBe(true);
-    // «©» сворачивается; по нажатию - автор, источник и лицензия, ссылка ведёт на страницу файла
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
-    expect(screen.queryByTestId("hero-credit-text")).toBeNull();
-    await fireEvent.press(screen.getByTestId("hero-credit"));
-    const line = screen.getByTestId("hero-credit-text");
-    expect(within(line).getByText("Фото: Автор Тестов, Wikimedia Commons, CC BY 4.0")).toBeTruthy();
-    await fireEvent.press(line);
-    expect(open).toHaveBeenCalledWith("https://commons.wikimedia.org/wiki/File:Test.jpg");
-    open.mockRestore();
+    // подписи автора нет (решение владельца 07.12.2026): ни кнопки «©», ни автора, источника и лицензии кадра (они в данных теста есть)
+    expect(screen.queryByTestId("hero-credit")).toBeNull();
+    expect(screen.queryByText("©", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText(/Автор Тестов|Wikimedia Commons|CC BY/, { includeHiddenElements: true })).toBeNull();
   });
 
-  it("раскрытая подпись «©» не закрывает пилюлю шага: стоит в потоке под ней, а кнопка «©» лежит справа от пилюли", async () => {
+  it("пилюля шага стоит в колонке текста после приветствия, страны и отсчёта и может занять всю её ширину: справа нет места под «©»", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-photo", { includeHiddenElements: true });
-    // кнопка «©» - справа внизу колонки текста, на уровне пилюли (пилюля 48, кнопка 44), а пилюля не заходит под неё
-    const button = screen.getByTestId("hero-credit");
-    expect(flat(button)).toMatchObject({ position: "absolute", right: -10, bottom: 2, width: 44, height: 44 });
-    expect(flat(screen.getByTestId("journey-now").parent!).paddingRight).toBe(44);
-    await fireEvent.press(button);
-    const text = screen.getByTestId("hero-credit-text");
-    // подпись не абсолютная и не лежит ни в одном абсолютном блоке до самой шапки: она в потоке, значит не поверх чего-либо
-    expect(flat(text).position).toBeUndefined();
-    let ancestors = 0;
-    for (let node = text.parent; node && node.props.testID !== "home-hero"; node = node.parent) {
-      expect(flat(node).position).not.toBe("absolute"); // `flat` сворачивает и стили-массивы
-      ancestors += 1;
-    }
-    expect(ancestors).toBeGreaterThan(0); // обход действительно прошёл по предкам, а не стоял на месте
-    // и она идёт в колонке шапки ПОСЛЕ пилюли шага, а пилюля - после приветствия, страны и отсчёта
-    const column = columnOf(screen.toJSON(), "journey-now", "hero-credit-text");
+    // обёртка пилюли: отступ сверху как был, отступа справа под кружок «©» (раньше 44 с фото) больше нет
+    const slot = flat(screen.getByTestId("journey-now").parent!);
+    expect(slot.paddingTop).toBe(14);
+    expect(slot.paddingRight).toBeUndefined();
+    // пилюля - в той же колонке, что и приветствие, «страна · набор» и отсчёт, и идёт после них
+    const column = columnOf(screen.toJSON(), "journey-now", "change-country");
     expect(column).not.toBeNull();
     const children = column!.children as JsonNode[];
     const at = (testID: string) => children.findIndex((child) => containsTestId(child, testID));
-    expect(at("hero-credit-text")).toBeGreaterThan(at("journey-now"));
     expect(at("journey-now")).toBeGreaterThan(at("change-country"));
     expect(at("change-country")).toBe(at("hero-countdown"));
-    // повторное нажатие сворачивает подпись, шапка возвращается к прежней высоте
-    await fireEvent.press(button);
-    expect(screen.queryByTestId("hero-credit-text")).toBeNull();
-    expect(screen.getByTestId("hero-credit").props.accessibilityState).toMatchObject({ expanded: false });
   });
 
   it("строка «страна · набор ⌄» - кнопка смены страны: открывает выбор под шапкой и закрывает его", async () => {
@@ -131,7 +110,7 @@ describe("шапка на фото столицы", () => {
     expect(await screen.findByTestId("country-picker")).toBeTruthy();
   });
 
-  it("копия не загрузилась - оригинал; и он не загрузился - тёмная плашка без «©»", async () => {
+  it("копия не загрузилась - оригинал; и он не загрузился - тёмная плашка", async () => {
     const { transport } = fakeTransport(homeHandlers("MY"));
     await renderPortal(<HomeScreen />, testApi(transport));
     const first = await screen.findByTestId("hero-photo", { includeHiddenElements: true });
@@ -141,7 +120,6 @@ describe("шапка на фото столицы", () => {
     expect(uriOf(second)).toBe("http://localhost:46421/storage/v1/object/public/portal-university-photos/geography/cities/kuala-lumpur-0123456789ab.jpg");
     await fireEvent(second, "error", { nativeEvent: { error: "load failed" } });
     await waitFor(() => expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull());
-    expect(screen.queryByTestId("hero-credit")).toBeNull();
     // шапка осталась: текст, «Сменить страну» и строка шага на месте
     expect(screen.getByText("Здравствуйте, Тест Студентов")).toBeTruthy();
     expect(screen.getByTestId("change-country")).toBeTruthy();
@@ -174,17 +152,17 @@ describe("шапка на фото столицы", () => {
     // снова копия нужной ширины, а не оригинал: попытка начинается сначала
     const again = await screen.findByTestId("hero-photo", { includeHiddenElements: true });
     expect(uriOf(again)).toContain("/render/image/public/");
-    expect(screen.getByTestId("hero-credit")).toBeTruthy();
   });
 
-  it("Китай: кампус в Сямэне из сборки (макет B), даже когда фото столицы в каталоге нет; «©» с автором кадра", async () => {
+  it("Китай: кампус в Сямэне из сборки (макет B), даже когда фото столицы в каталоге нет; автора кадра на экране нет", async () => {
     const { transport } = fakeTransport(homeHandlers("CN"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("hero-sub");
     const photo = screen.getByTestId("hero-photo", { includeHiddenElements: true });
     // кадр из сборки (файл обзора CSCA), а не адрес каталога
     expect(JSON.stringify(photo.props.source)).toContain("campus-xiamen");
-    expect(screen.getByTestId("hero-credit")).toBeTruthy();
+    // автор и лицензия кадра (Pexels) есть в данных обзора CSCA, на экране их нет
+    expect(screen.queryByText(/Oli Liao|Pexels/, { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId("hero-sub")).toHaveTextContent(/^Китай · набор на сентябрь 2027 года$/);
   });
 
@@ -194,10 +172,9 @@ describe("шапка на фото столицы", () => {
     await screen.findByTestId("hero-sub");
     await fireEvent(screen.getByTestId("hero-photo", { includeHiddenElements: true }), "error", { nativeEvent: { error: "load failed" } });
     expect(screen.queryByTestId("hero-photo", { includeHiddenElements: true })).toBeNull();
-    expect(screen.queryByTestId("hero-credit")).toBeNull();
   });
 
-  it("Китай: кадр кампуса не загрузился, а Пекин с фото в каталоге есть - шапка берёт фото Пекина с «©», а не остаётся без фото", async () => {
+  it("Китай: кадр кампуса не загрузился, а Пекин с фото в каталоге есть - шапка берёт фото Пекина, а не остаётся без фото", async () => {
     // Город без вузов разбор индекса отбрасывает: у Пекина в каталоге есть вуз.
     const index = indexBody();
     index.cities.push(cityRow("beijing", "CN", "Пекин", "Бээжин", 1));
@@ -210,7 +187,6 @@ describe("шапка на фото столицы", () => {
     await fireEvent(campus, "error", { nativeEvent: { error: "load failed" } });
     const capital = await screen.findByTestId("hero-photo", { includeHiddenElements: true });
     expect(uriOf(capital)).toContain("/portal-university-photos/geography/cities/beijing-0123456789ab.jpg");
-    expect(screen.getByTestId("hero-credit")).toBeTruthy();
   });
 
   it("индекс каталога не прочитался - шапка без фото, страница не падает", async () => {
@@ -222,7 +198,7 @@ describe("шапка на фото столицы", () => {
     expect(screen.getByTestId("journey-now")).toBeTruthy(); // путь на месте: пилюля шага есть
   });
 
-  it("без страны - графитовая плашка с приветствием и отсчётом, фото, «©» и пилюли нет", async () => {
+  it("без страны - графитовая плашка с приветствием и отсчётом, фото и пилюли нет", async () => {
     const { transport } = fakeTransport(homeHandlers("MY", { student_country_choice_v1: { country: null, source: "none", savedAt: null } }));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByText("Выберите страну");

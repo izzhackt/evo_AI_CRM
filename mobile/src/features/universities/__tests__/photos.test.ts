@@ -1,4 +1,4 @@
-import { geographyPhotoUrls, photoWidthStep, universityPhotoCredit, universityPhotoUrls } from "@/features/universities/photos";
+import { geographyPhotoUrls, photoWidthStep, universityPhotoCaption, universityPhotoCredit, universityPhotoUrls } from "@/features/universities/photos";
 
 const BASE = "http://localhost:46421/";
 
@@ -28,8 +28,15 @@ describe("адреса фото (бакет portal-university-photos)", () => {
     expect(photoWidthStep(5000)).toBe(2048);
   });
 
-  it("подпись: автор и лицензия; неизвестный ключ - нет подписи", () => {
+  // Модель: автор и лицензия остаются в данных, хотя на экране их нет (решение владельца 07.12.2026).
+  it("автор и лицензия фото вуза есть в модели; неизвестный ключ - нет записи", () => {
     expect(universityPhotoCredit("sunway")).toMatchObject({ kind: "author", license: "CC BY-SA 4.0" });
     expect(universityPhotoCredit("нет")).toBeNull();
+  });
+
+  it("описание фото (подпись для читалки): из библиотеки, неизвестный ключ и null - нет описания", () => {
+    expect(universityPhotoCaption("sunway")).toBe("Корпус кампуса Sunway University");
+    expect(universityPhotoCaption("нет-такого")).toBeNull();
+    expect(universityPhotoCaption(null)).toBeNull();
   });
 });

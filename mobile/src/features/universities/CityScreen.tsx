@@ -6,7 +6,7 @@ import { View } from "react-native";
 
 import { countryCodeFromSlug, localizedText } from "@web/lib/portal/university-index";
 
-import { HubCard, SectionHeading, font } from "@/features/hub/parts";
+import { CARD_RADIUS, HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { Text } from "@/ui/Text";
 
@@ -18,9 +18,8 @@ import { CARD_GAP } from "./look";
 import { cityPageModel, tileModel } from "./model";
 import { NearList } from "./NearList";
 import { NotFoundBlock } from "./NotFoundBlock";
-import { countryRoute, CreditedPhoto, geographyUrls, PathRow, usePhotoPixels } from "./parts";
+import { countryRoute, geographyUrls, PathRow, RemotePhoto, usePhotoPixels } from "./parts";
 import { PlaceHeader } from "./PlaceHeader";
-import { geographyPhotoCredit } from "./photos";
 
 export function CityScreen() {
   const params = useLocalSearchParams<{ code: string; city: string }>();
@@ -47,8 +46,8 @@ export function CityScreen() {
               strings={strings}
             />
             <PlaceHeader
-              // Фото места - фон: его смысл несёт текст рядом, поэтому читалке оно не нужно (веб: `alt=""`). «©» в верхнем углу, как в вебе.
-              photo={<CreditedPhoto urls={geographyUrls(page.city.photo, pixels)} height={180} label={page.name} strings={strings} credit={geographyPhotoCredit(page.city.photo)} placement="top" decorative />}
+              // Фото места - фон: его смысл несёт текст рядом, поэтому читалке оно не нужно (веб: `alt=""`). Подписи автора на нём нет.
+              photo={<RemotePhoto urls={geographyUrls(page.city.photo, pixels)} height={180} label={page.name} strings={strings} radius={CARD_RADIUS} decorative testID="city-photo" />}
               title={page.name}
               counts={page.counts}
             />

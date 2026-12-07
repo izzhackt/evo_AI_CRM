@@ -146,7 +146,6 @@ export default async function CountryPage({
           ? placeCountsLabel(strings, country.universityCount, country.cityCount, countForm)
           : strings.countryNoUniversities}
         photo={placePhoto(country.photo, PLACE_HERO_WIDTHS)}
-        strings={strings}
         compact={view !== "cities"}
       >
         {country.summary && view === "cities" ? <p className="pt-place-summary">{localizedText(country.summary, locale)}</p> : null}

@@ -43,7 +43,7 @@ const migration = source("supabase/migrations/281_platform_admissions_direct_stu
 const suite = source("supabase/tests/platform_admissions_direct_student.sql");
 const script = source("scripts/test-runners/test-postgres-authorization.sh");
 // 27.11.2026 (дизайн «Главное и подробности»): форма — панель и три файла частей; проверки читают их вместе.
-const drawer = ["AddStudentDrawer", "AddStudentFields", "AddStudentMoney", "AddStudentDetails"]
+const drawer = ["AddStudent", "AddStudentDrawer", "AddStudentFields", "AddStudentMoney", "AddStudentDetails"]
   .map((name) => source(`src/components/staff/admissions/${name}.tsx`)).join("\n");
 const page = source("src/app/(staff)/admissions-pipeline/page.tsx");
 const directSource = source("src/lib/v3/admissions-direct-student-source.ts");

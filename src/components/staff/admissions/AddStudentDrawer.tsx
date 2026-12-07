@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { Icon } from "@/components/icons";
 import { btnCls } from "@/components/ui";
@@ -50,6 +50,12 @@ export type AddStudentCuratorChoice =
     withoutCurator: boolean;
   }>;
 
+/** Выдвижная панель справа — одна на «Новый студент» и «Из лидов». */
+export const ADD_STUDENT_DRAWER_CLS = "fixed inset-y-0 end-0 start-auto m-0 h-dvh max-h-none w-full max-w-[40rem] scroll-pt-20 scroll-pb-24 overflow-y-auto overscroll-contain border-0 border-s border-border bg-bg p-0 text-fg shadow-evo-lg backdrop:bg-black/45 animate-in fade-in slide-in-from-right-6 duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none";
+
+/** Открыть панель из меню «Добавить студента». */
+export type AddStudentDrawerHandle = Readonly<{ open: () => void }>;
+
 const CHINA_COST_MINOR = Number(CHINA_DEFAULT_COST.amount) * 100;
 
 /** «Главное» открыто всегда: в нём оба обязательных поля — имя и страна. */
@@ -96,7 +102,12 @@ type FocusRequest =
  * назначают. «Сохранение не подтверждено» оставляет форму и ключ запроса:
  * повтор безопасен.
  */
-export function AddStudentDrawer({ curator }: Readonly<{ curator: AddStudentCuratorChoice }>) {
+export function AddStudentDrawer({ curator, handle, returnFocusId }: Readonly<{
+  curator: AddStudentCuratorChoice;
+  /** Из меню «Добавить студента»: панель открывает меню, своей кнопки нет, фокус после закрытия — на `returnFocusId`. */
+  handle?: Ref<AddStudentDrawerHandle>;
+  returnFocusId?: string;
+}>) {
   const router = useRouter();
   // Ключ запроса живёт с панелью: повтор после «не подтверждено» идёт с тем же
   // ключом, а возврат на доску (новый экземпляр) начинает новый запрос.
@@ -129,11 +140,12 @@ export function AddStudentDrawer({ curator }: Readonly<{ curator: AddStudentCura
     const dialog = dialogRef.current;
     if (!dialog) return;
     const onClose = () => {
-      if (triggerRef.current?.isConnected) triggerRef.current.focus();
+      const back = returnFocusId ? document.getElementById(returnFocusId) : triggerRef.current;
+      if (back?.isConnected) back.focus();
     };
     dialog.addEventListener("close", onClose);
     return () => dialog.removeEventListener("close", onClose);
-  }, []);
+  }, [returnFocusId]);
 
   // Фокус на первую ошибку — после отрисовки, когда раскрытия с ошибками уже открыты.
   useEffect(() => {
@@ -155,6 +167,7 @@ export function AddStudentDrawer({ curator }: Readonly<{ curator: AddStudentCura
     document.getElementById(ids.firstName)?.focus();
   };
   const close = () => dialogRef.current?.close();
+  useImperativeHandle(handle, () => ({ open }));
 
   const set = <K extends keyof AdmissionsDirectDraft>(key: K, value: AdmissionsDirectDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -322,16 +335,16 @@ export function AddStudentDrawer({ curator }: Readonly<{ curator: AddStudentCura
   const saved = result?.status === "saved";
 
   return <>
-    <button ref={triggerRef} type="button" aria-haspopup="dialog" onClick={open} className={btnCls}
+    {handle ? null : <button ref={triggerRef} type="button" aria-haspopup="dialog" onClick={open} className={btnCls}
       data-testid="v3-admissions-add-student">
       <Icon name="plus" size={18} />
       Добавить студента
-    </button>
+    </button>}
     <dialog
       ref={dialogRef}
       aria-labelledby={headingId}
       data-testid="v3-admissions-add-student-drawer"
-      className="fixed inset-y-0 end-0 start-auto m-0 h-dvh max-h-none w-full max-w-[40rem] scroll-pt-20 scroll-pb-24 overflow-y-auto overscroll-contain border-0 border-s border-border bg-bg p-0 text-fg shadow-evo-lg backdrop:bg-black/45 animate-in fade-in slide-in-from-right-6 duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none"
+      className={ADD_STUDENT_DRAWER_CLS}
     >
       <form ref={formRef} noValidate onSubmit={submit} aria-busy={pending} className="flex min-h-full flex-col">
         <div ref={headerRef} className="sticky top-0 z-10 flex min-h-16 items-center gap-3 border-b border-border bg-surface ps-4 pe-2">

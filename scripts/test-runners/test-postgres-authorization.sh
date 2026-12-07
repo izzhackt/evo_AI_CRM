@@ -7194,6 +7194,97 @@ SQL
       exit 1
     fi
   fi
+  # «Добавить студента» → «Из лидов» (migration 410, 08.12.2026). Matched by name, not number. Right after it a second apply
+  # refuses (a410_already_applied), then the suite, insisting on its marker: the search and the command (rights, idempotency,
+  # a lead with a case, a lead without a sale, «Ждут куратора», the lead stays open and counts as handed off, nothing of sales
+  # written). Then the race in two real sessions: A picks the lead and holds its transaction, B picks it with another
+  # request and must wait on A's locks; after A commits B is refused with A's case in DETAIL and the lead has one case.
+  if [[ "$(basename "$migration")" == *_platform_admissions_case_from_lead.sql ]]; then
+    t410_again_log="$(mktemp -t evo-t410-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t410_again_log" 2>&1; then
+      echo "migration 410 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a410_already_applied" "$t410_again_log"; then
+      echo "a second apply of migration 410 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t410_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t410_again_log"
+    case_from_lead_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_admissions_case_from_lead.sql </dev/null)"
+    printf '%s\n' "$case_from_lead_log"
+    if ! grep -q 'A410_ADMISSIONS_CASE_FROM_LEAD_SUITE_PASSED' <<<"$case_from_lead_log"; then
+      echo "platform_admissions_case_from_lead.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+    if ! docker exec "$container_name" \
+      psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_admissions_case_from_lead_race_setup.sql </dev/null | grep -q 'A410_RACE_SETUP_DONE'; then
+      echo "the 410 race setup failed" >&2
+      exit 1
+    fi
+    t410_race_a_log="$(mktemp -t evo-t410-race-a.XXXXXX)"
+    t410_race_b_log="$(mktemp -t evo-t410-race-b.XXXXXX)"
+    node "$deadline_runner" 60000 docker exec "$container_name" \
+      psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -v request=41100000-0000-4000-8000-000000005001 -v hold=4 \
+      -f /workspace/supabase/tests/platform_admissions_case_from_lead_race_worker.sql \
+      </dev/null >"$t410_race_a_log" 2>&1 &
+    t410_race_a_pid=$!
+    t410_race_ready=0
+    for _ in {1..100}; do
+      if [[ "$(docker exec "$container_name" psql -X -qAt -h 127.0.0.1 -U postgres -d "$test_database" \
+        -c "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = 0 AND objid = 410410001 AND granted" \
+        2>/dev/null || true)" == "1" ]]; then
+        t410_race_ready=1
+        break
+      fi
+      sleep 0.1
+    done
+    if [[ "$t410_race_ready" != "1" ]]; then
+      echo "410 race: worker A did not reach its hold" >&2
+      cat "$t410_race_a_log" >&2
+      exit 1
+    fi
+    node "$deadline_runner" 60000 docker exec "$container_name" \
+      psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -v request=41100000-0000-4000-8000-000000005002 -v hold=0 \
+      -f /workspace/supabase/tests/platform_admissions_case_from_lead_race_worker.sql \
+      </dev/null >"$t410_race_b_log" 2>&1 &
+    t410_race_b_pid=$!
+    t410_race_waited=0
+    for _ in {1..30}; do
+      if [[ "$(docker exec "$container_name" psql -X -qAt -h 127.0.0.1 -U postgres -d "$test_database" \
+        -c "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%a410_worker%'" \
+        2>/dev/null || true)" == "1" ]]; then
+        t410_race_waited=1
+        break
+      fi
+      sleep 0.1
+    done
+    if ! wait "$t410_race_a_pid" || ! wait "$t410_race_b_pid"; then
+      echo "410 race: a worker failed" >&2
+      cat "$t410_race_a_log" "$t410_race_b_log" >&2
+      exit 1
+    fi
+    t410_case="$(sed -n 's/.*A410_RACE_RESULT=\([0-9a-f-]\{36\}\)$/\1/p' "$t410_race_a_log")"
+    t410_cases="$(docker exec "$container_name" psql -X -qAt -h 127.0.0.1 -U postgres -d "$test_database" \
+      -c "SELECT count(*) FROM platform.student_cases c JOIN public.a410_race_state s ON c.canonical_lead_id = s.lead_id")"
+    if [[ "$t410_race_waited" != "1" || -z "$t410_case" || "$t410_cases" != "1" ]] \
+      || ! grep -Fq "A410_RACE_RESULT=admissions_direct_case_exists $t410_case" "$t410_race_b_log"; then
+      echo "410 race failed: waited=$t410_race_waited case=$t410_case cases_on_lead=$t410_cases" >&2
+      cat "$t410_race_a_log" "$t410_race_b_log" >&2
+      exit 1
+    fi
+    docker exec "$container_name" psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -c "DROP TABLE public.a410_race_state" >/dev/null
+    rm -f "$t410_race_a_log" "$t410_race_b_log"
+    echo "A410_RACE_PASSED: two sessions on one lead, one case, the second refused with it"
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

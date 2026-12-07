@@ -84,7 +84,8 @@ export type LeadHandoffStrip = Readonly<{
   /** Этап по одному правилу доски (`sales_lead_stage`). */
   stage: ResolvedSalesStage;
   /**
-   * Завершённая передача: когда и чем доказана (088 или квитанция отчёта 208).
+   * Завершённая передача: когда и чем доказана (088, квитанция отчёта 208 или дело, которое поступление
+   * завело из лида, 410).
    * `acceptanceRecordable` — может ли куратор вообще ответить на неё: ответ
    * (182) требует строки 088. С миграции 258 путь 208 (продажа в уже открытый
    * кабинет) тоже пишет эту строку, поэтому для него флаг обычно `true`, а
@@ -92,7 +93,7 @@ export type LeadHandoffStrip = Readonly<{
    * которого строки 088 нет и восстановить её нечем: «ждёт ответа» было бы
    * шагом, который никто не может сделать.
    */
-  handoff: Readonly<{ completedAt: string; evidence: "handoff" | "sales_report"; acceptanceRecordable: boolean }> | null;
+  handoff: Readonly<{ completedAt: string; evidence: "handoff" | "sales_report" | "admissions"; acceptanceRecordable: boolean }> | null;
   contract: Readonly<{ confirmed: boolean; confirmedAt: string | null }>;
   firstPayment: Readonly<{ receivedDate: string | null }>;
   /** `denied` — роль не читает отчёт продаж: пункта в полосе нет. */
@@ -130,7 +131,9 @@ export type LeadHandoffStripRead =
 function parseHandoff(value: unknown): LeadHandoffStrip["handoff"] | undefined {
   if (value === null) return null;
   const row = object(value, ["completed_at", "evidence", "acceptance_recordable"]);
-  if (!row || !timestamp(row.completed_at) || (row.evidence !== "handoff" && row.evidence !== "sales_report")
+  // `admissions` (410): поступление само завело дело из лида («Добавить студента» → «Из лидов»).
+  if (!row || !timestamp(row.completed_at)
+    || (row.evidence !== "handoff" && row.evidence !== "sales_report" && row.evidence !== "admissions")
     || typeof row.acceptance_recordable !== "boolean"
     // Передача 088 — это и есть строка, на которую отвечает куратор.
     || (row.evidence === "handoff" && !row.acceptance_recordable)) return undefined;

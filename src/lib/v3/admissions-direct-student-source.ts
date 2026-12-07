@@ -2,6 +2,12 @@ import "server-only";
 
 import type { PlatformActor } from "../platform-auth";
 import type { AdmissionsDirectPayload, AdmissionsDirectResult } from "../admissions-direct-student-contract";
+import {
+  parseAdmissionsLeadPicks,
+  type AdmissionsFromLeadPayload,
+  type AdmissionsFromLeadResult,
+  type AdmissionsLeadSearch,
+} from "../admissions-from-lead-contract";
 import { normalizeStudentPortalCuratorOptions, type StudentPortalCuratorOption } from "../server/student-portal-curator-options";
 import { createSupabaseServerClient } from "../supabase/server";
 
@@ -84,4 +90,59 @@ export async function readAdmissionsDirectCuratorOptions(actor: PlatformActor): 
     options: normalizeStudentPortalCuratorOptions({ organization_id: row.organization_id, owners: row.owners }, actor.organizationId),
     withoutCurator: row.without_curator,
   });
+}
+
+/**
+ * «Из лидов» (миграция 410): поиск открытого лида по имени или телефону, `admissions_lead_pick_v1`. Право —
+ * `case.create.direct`, как у кнопки; чтение доски продаж сюда не подходит (у Admissions там только «свои» лиды).
+ */
+export async function searchAdmissionsLeads(actor: PlatformActor, query: string): Promise<AdmissionsLeadSearch> {
+  const client = await createSupabaseServerClient();
+  const { data, error } = await client.schema("platform").rpc("admissions_lead_pick_v1", {
+    p_organization_id: actor.organizationId,
+    p_query: query,
+  });
+  if (error) return { status: error.code === "42501" ? "forbidden" : "unavailable" };
+  const leads = parseAdmissionsLeadPicks(data, actor.organizationId);
+  return leads === null ? { status: "unavailable" } : { status: "ready", leads };
+}
+
+/**
+ * «Из лидов» (миграция 410): дело на выбранном лиде, `create_admissions_case_from_lead_v1`. Имя, телефон и
+ * продажник — из лида; лид становится переданным в поступление. Повтор с тем же `requestId` — то же дело.
+ */
+export async function createAdmissionsCaseFromLead(
+  actor: PlatformActor,
+  requestId: string,
+  leadId: string,
+  payload: AdmissionsFromLeadPayload,
+): Promise<AdmissionsFromLeadResult> {
+  const client = await createSupabaseServerClient();
+  const { data, error } = await client.schema("platform").rpc("create_admissions_case_from_lead_v1", {
+    p_organization_id: actor.organizationId,
+    p_request_id: requestId,
+    p_lead_id: leadId,
+    p_payload: payload,
+  });
+  if (error) {
+    const message = typeof error.message === "string" ? error.message : "";
+    if (error.code === "42501" && message === "admissions_direct_curator_forbidden") return { status: "curator_forbidden" };
+    if (error.code === "42501") return { status: "forbidden" };
+    if (error.code === "PT409" && message === "admissions_direct_case_exists") {
+      const detail = typeof error.details === "string" && UUID_PATTERN.test(error.details) ? error.details.toLowerCase() : null;
+      return { status: "case_exists", studentCaseId: detail };
+    }
+    if (error.code === "PT409" && message === "admissions_direct_lead_unavailable") return { status: "lead_unavailable" };
+    if (error.code === "22023" && message === "admissions_direct_request_conflict") return { status: "request_conflict" };
+    if (error.code === "22023" && message.startsWith(INVALID_PREFIX)) return { status: "invalid" };
+    return { status: "unavailable" };
+  }
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return { status: "unavailable" };
+  const receipt = data as Record<string, unknown>;
+  if (typeof receipt.student_case_id !== "string" || !UUID_PATTERN.test(receipt.student_case_id)
+    || receipt.organization_id !== actor.organizationId
+    || (receipt.state !== "active" && receipt.state !== "pending")) {
+    return { status: "unavailable" };
+  }
+  return { status: "saved", studentCaseId: receipt.student_case_id.toLowerCase(), state: receipt.state };
 }

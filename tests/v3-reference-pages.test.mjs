@@ -102,6 +102,7 @@ test("photo credit: every licence note and author note of the library reads in R
   assert.equal(photoAuthorRu("Some future (note)"), "Some future (note)", "an unknown note is shown as is");
   assert.equal(photoLicenseRu("CC BY-SA 4.0"), "CC BY-SA 4.0");
   assert.equal(photoLicenseRu("Official-source embedding; no reuse license stated"), "с официального сайта, лицензия не указана");
+  assert.equal(photoLicenseRu("Agency-source embedding; owner-accepted risk; no reuse license stated"), "с сайта агентства, лицензия не указана");
   assert.equal(photoLicenseRu("Some future note"), "Some future note", "an unknown note is shown as is, not guessed");
 });
 

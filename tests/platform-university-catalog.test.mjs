@@ -109,8 +109,10 @@ test("forward migration photo vocabulary matches the fixed reviewed image regist
   // library. The older 151 entry harbin-institute-of-technology-shenzhen stays; that card gets its own new key.
   const china = keysOf("365_platform_university_photo_keys_china.sql");
   const c8 = JSON.parse(readFileSync(new URL("../scripts/catalog/data/china-2026-11/photo-keys.json", import.meta.url), "utf8"));
-  assert.deepEqual(china, c8.map(photoKeyForCard).sort());
-  assert.deepEqual([...values, ...added, ...china].sort(), Object.keys(UNIVERSITY_PHOTOS).sort());
+  // Migration 405 adds the photos of China cards taken from an agency site (owner decision 07.12.2026); photo-keys.json lists both slices.
+  const agency = keysOf("405_platform_university_photo_keys_agency.sql");
+  assert.deepEqual([...china, ...agency].sort(), c8.map(photoKeyForCard).sort());
+  assert.deepEqual([...values, ...added, ...china, ...agency].sort(), Object.keys(UNIVERSITY_PHOTOS).sort());
   assert.match(sql, /platform_private\.valid_university_content\(jsonb\)/);
   assert.match(sql, /platform_private\.university_catalog_page\(uuid,text,text,text,uuid,integer\)/);
   assert.match(sql, /'doctorate','language'/);

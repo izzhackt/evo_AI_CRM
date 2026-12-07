@@ -37,8 +37,10 @@ import sharp from "sharp";
 import { getPlatformSupabaseBackendConfig } from "../../src/lib/server/platform-supabase-backend-config.ts";
 import { jwtRefAcceptable, matchSupabaseTarget, SELFHOSTED_SUPABASE_ORIGIN } from "../lib/evo-supabase-target.mjs";
 import {
+  agencyMediaAllowed,
   isOfficialMediaLicense,
   onOfficialSite,
+  PHOTO_RIGHTS_AGENCY_MEDIA,
   PHOTO_RIGHTS_OFFICIAL_MEDIA,
   PHOTO_RIGHTS_OPEN_LICENSE,
 } from "../../src/lib/university-photo-rights.ts";
@@ -65,6 +67,8 @@ const LIBRARY_FIELDS = Object.freeze(["path", "author", "title", "caption", "sou
 const STUDY_COUNTRIES_URL = new URL("../../src/lib/study-countries.json", import.meta.url);
 const REVIEWED_BUNDLES = Object.freeze(["china", "malaysia", "europe", "turkey", "international", "other"]);
 
+export const AGENCY_MEDIA_ACCEPTED_ON = "2026-12-07";
+export const AGENCY_MEDIA_TAKEDOWN = "removed within 24 hours on request of the rights holder";
 class MigrationError extends Error { constructor(code) { super(code); this.code = code; } }
 const fail = code => { throw new MigrationError(code); };
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -132,10 +136,13 @@ export function readStudentCatalogSites() {
 /**
  * Основание копирования байтов: открытая лицензия, либо официальные медиа
  * вуза каталога студента (точная строка лицензии и страница источника на
- * домене официального сайта каждой карточки с этим фото); иначе null.
+ * домене официального сайта каждой карточки с этим фото), либо узкая категория
+ * агентских медиа (явный список карточек и домен агентства на каждую, решение
+ * владельца 07.12.2026, src/lib/university-photo-rights.ts); иначе null.
  */
 export function universityPhotoRights(key, record, sites) {
   if (licenseAllowsRedistribution(record.license)) return PHOTO_RIGHTS_OPEN_LICENSE;
+  if (agencyMediaAllowed(key, record)) return PHOTO_RIGHTS_AGENCY_MEDIA;
   const websites = sites.get(key) ?? [];
   return isOfficialMediaLicense(record.license) && websites.length > 0
     && websites.every(website => typeof website === "string" && onOfficialSite(record.sourceUrl, website))
@@ -145,17 +152,18 @@ export function universityPhotoRights(key, record, sites) {
 
 export function planUniversityPhotoMigration(library, sites = readStudentCatalogSites()) {
   const keys = Object.keys(library).sort();
-  const invalid = [], eligible = [], ineligible = [], officialMedia = [];
+  const invalid = [], eligible = [], ineligible = [], officialMedia = [], agencyMedia = [];
   for (const key of keys) {
     const problems = libraryEntryProblems(key, library[key]);
     if (problems.length > 0) { invalid.push({ key, problems }); continue; }
     const rights = universityPhotoRights(key, library[key], sites);
     (rights === null ? ineligible : eligible).push(key);
     if (rights === PHOTO_RIGHTS_OFFICIAL_MEDIA) officialMedia.push(key);
+    if (rights === PHOTO_RIGHTS_AGENCY_MEDIA) agencyMedia.push(key);
   }
   return { schema: "evo-university-photos-plan/v1", bucket: UNIVERSITY_PHOTO_BUCKET.id, projectRef: "selfhosted",
-    totals: { entries: keys.length, eligible: eligible.length, officialMedia: officialMedia.length, ineligible: ineligible.length, invalid: invalid.length },
-    eligible, officialMedia, ineligible: ineligible.map(key => ({ key, license: library[key].license })), invalid };
+    totals: { entries: keys.length, eligible: eligible.length, officialMedia: officialMedia.length, agencyMedia: agencyMedia.length, ineligible: ineligible.length, invalid: invalid.length },
+    eligible, officialMedia, agencyMedia, ineligible: ineligible.map(key => ({ key, license: library[key].license })), invalid };
 }
 
 async function downloadPhoto(url, fetchImpl) {
@@ -216,9 +224,10 @@ export async function checkUniversityPhotoMigration({ library, sites, fetchImpl 
     if (previous?.schema !== UNIVERSITY_PHOTO_MANIFEST_SCHEMA || !previous.entries || unknown.length > 0 || selected.size === 0) {
       return { exitCode: 1, report: { schema: "evo-university-photos-check/v1", status: "only_invalid", unknown }, manifest: null };
     }
-    const officialKeys = new Set(plan.officialMedia);
-    const stale = Object.keys(library).filter((key) => !selected.has(key) && !manifestMatchesLibrary(previous.entries[key], library[key],
-      plan.eligible.includes(key) ? (officialKeys.has(key) ? PHOTO_RIGHTS_OFFICIAL_MEDIA : PHOTO_RIGHTS_OPEN_LICENSE) : null));
+    const officialKeys = new Set(plan.officialMedia), agencyKeys = new Set(plan.agencyMedia);
+    const rightsOf = (key) => !plan.eligible.includes(key) ? null
+      : officialKeys.has(key) ? PHOTO_RIGHTS_OFFICIAL_MEDIA : agencyKeys.has(key) ? PHOTO_RIGHTS_AGENCY_MEDIA : PHOTO_RIGHTS_OPEN_LICENSE;
+    const stale = Object.keys(library).filter((key) => !selected.has(key) && !manifestMatchesLibrary(previous.entries[key], library[key], rightsOf(key)));
     if (stale.length > 0) {
       return { exitCode: 1, report: { schema: "evo-university-photos-check/v1", status: "manifest_stale_run_full_check", stale }, manifest: null };
     }
@@ -229,11 +238,14 @@ export async function checkUniversityPhotoMigration({ library, sites, fetchImpl 
     entries[key] = { ...baseManifestEntry(library[key], null), status: "ineligible", reason: "license_not_redistributable" };
   }
   const queue = plan.eligible.filter((key) => selected === null || selected.has(key));
-  const official = new Set(plan.officialMedia);
+  const official = new Set(plan.officialMedia), agency = new Set(plan.agencyMedia);
   const worker = async () => {
     for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
       const record = library[key], result = await downloadPhoto(record.path, fetchImpl);
-      const entry = baseManifestEntry(record, official.has(key) ? PHOTO_RIGHTS_OFFICIAL_MEDIA : PHOTO_RIGHTS_OPEN_LICENSE);
+      const entry = baseManifestEntry(record, official.has(key) ? PHOTO_RIGHTS_OFFICIAL_MEDIA
+        : agency.has(key) ? PHOTO_RIGHTS_AGENCY_MEDIA : PHOTO_RIGHTS_OPEN_LICENSE);
+      // Агентские медиа: решение владельца 07.12.2026, вуз - сама карточка (ключ записи), снятие по запросу правообладателя.
+      if (agency.has(key)) Object.assign(entry, { acceptedOn: AGENCY_MEDIA_ACCEPTED_ON, takedown: AGENCY_MEDIA_TAKEDOWN });
       const stored = result.failure ? result : await storedCopy(result);
       if (stored.failure) { entry.reason = stored.failure; }
       else {

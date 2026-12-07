@@ -2185,5 +2185,50 @@
     "sourceUrl": "https://en.hitsz.edu.cn/Campus.htm",
     "license": "Official-source embedding; no reuse license stated",
     "licenseUrl": "https://en.hitsz.edu.cn/Campus.htm"
+  },
+  "china-west-normal-university": {
+    "path": "https://media.china-admissions.com/uploads/school_pictures/China_West_Normal_University_(CWNU)_1.png",
+    "author": "China West Normal University — фото с сайта агентства China Admissions; фотограф не указан",
+    "title": "China West Normal University, фото с сайта агентства",
+    "caption": "Главный учебный корпус China West Normal University; фотография с сайта агентства",
+    "sourceUrl": "https://apply.china-admissions.com/university/china-west-normal-university/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://apply.china-admissions.com/university/china-west-normal-university/"
+  },
+  "fujian-agriculture-and-forestry-university": {
+    "path": "https://media.china-admissions.com/uploads/school_pictures/Fujian_Agriculture_and_Forestry_University_(FAFU)_2.png",
+    "author": "Fujian Agriculture and Forestry University — фото с сайта агентства China Admissions; фотограф не указан",
+    "title": "Fujian Agriculture and Forestry University, фото с сайта агентства",
+    "caption": "Корпус Fujian Agriculture and Forestry University у воды; фотография с сайта агентства",
+    "sourceUrl": "https://apply.china-admissions.com/university/fujian-agriculture-and-forestry-university/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://apply.china-admissions.com/university/fujian-agriculture-and-forestry-university/"
+  },
+  "henan-university-of-science-and-technology": {
+    "path": "https://media.china-admissions.com/uploads/school_pictures/Henan_University_of_Science_and_Technology_(HAUST)_5.png",
+    "author": "Henan University of Science and Technology — фото с сайта агентства China Admissions; фотограф не указан",
+    "title": "Henan University of Science and Technology, фото с сайта агентства",
+    "caption": "Учебный корпус Henan University of Science and Technology с высоты; фотография с сайта агентства",
+    "sourceUrl": "https://apply.china-admissions.com/university/henan-university-of-science-and-technology/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://apply.china-admissions.com/university/henan-university-of-science-and-technology/"
+  },
+  "huanghuai-university": {
+    "path": "https://media.china-admissions.com/uploads/school_pictures/Huanghuai_University_(HU)_2.png",
+    "author": "Huanghuai University — фото с сайта агентства China Admissions; фотограф не указан",
+    "title": "Huanghuai University, фото с сайта агентства",
+    "caption": "Главное здание Huanghuai University у воды; фотография с сайта агентства",
+    "sourceUrl": "https://apply.china-admissions.com/university/huanghuai-university/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://apply.china-admissions.com/university/huanghuai-university/"
+  },
+  "zhejiang-university-of-science-and-technology": {
+    "path": "https://media.china-admissions.com/uploads/school_pictures/ZUST-Campus-4.jpg",
+    "author": "Zhejiang University of Science and Technology — фото с сайта агентства China Admissions; фотограф не указан",
+    "title": "Zhejiang University of Science and Technology, фото с сайта агентства",
+    "caption": "Корпус Zhejiang University of Science and Technology у воды вечером; фотография с сайта агентства",
+    "sourceUrl": "https://apply.china-admissions.com/university/zhejiang-university-science-and-technology/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://apply.china-admissions.com/university/zhejiang-university-science-and-technology/"
   }
 }

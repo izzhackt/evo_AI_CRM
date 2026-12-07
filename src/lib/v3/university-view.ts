@@ -112,6 +112,7 @@ const LICENSE_RU: Readonly<Record<string, string>> = {
   "Official related-school source embedding; no reuse license stated": "с сайта связанной школы, лицензия не указана",
   "Official shared-campus source embedding; no reuse license stated": "с сайта общего кампуса, лицензия не указана",
   "Official partner-source embedding; no reuse license stated": "с сайта партнёра, лицензия не указана",
+  "Agency-source embedding; owner-accepted risk; no reuse license stated": "с сайта агентства, лицензия не указана",
   "All rights reserved; official-source embedding": "все права защищены, с официального сайта",
   "© Rights holder; supplier-source embedding; no reuse license stated": "© правообладатель, с сайта поставщика, лицензия не указана",
 };

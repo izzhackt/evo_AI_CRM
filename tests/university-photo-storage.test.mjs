@@ -22,8 +22,12 @@ import {
   universityPhotoRights,
 } from "../scripts/portal/migrate-university-photos.mjs";
 import {
+  AGENCY_MEDIA_LICENSE,
+  AGENCY_MEDIA_PHOTOS,
+  agencyMediaAllowed,
   isOfficialMediaLicense,
   onOfficialSite,
+  PHOTO_RIGHTS_AGENCY_MEDIA,
   PHOTO_RIGHTS_OFFICIAL_MEDIA,
   PHOTO_RIGHTS_OPEN_LICENSE,
   siteDomain,
@@ -184,7 +188,7 @@ test("committed manifest schema is complete, honest and attribution-preserving",
   for (const [key, entry] of Object.entries(manifest.entries)) {
     const record = library[key];
     assert.deepEqual(
-      Object.keys(entry).filter(field => field !== "derivedFrom").sort(),
+      Object.keys(entry).filter(field => !["derivedFrom", "acceptedOn", "takedown"].includes(field)).sort(),
       ["attribution", "bytes", "contentType", "finalUrl", "license", "licenseUrl", "migrated",
         "objectPath", "pageUrl", "reason", "rights", "sha256", "sourceUrl", "status"],
       key,
@@ -198,6 +202,13 @@ test("committed manifest schema is complete, honest and attribution-preserving",
       assert.notEqual(entry.derivedFrom.sha256, entry.sha256, key);
       assert.ok(entry.derivedFrom.width * entry.derivedFrom.height > RENDER_MAX_SOURCE_PIXELS, key);
       assert.ok(Number.isSafeInteger(entry.derivedFrom.bytes) && entry.derivedFrom.bytes <= UNIVERSITY_PHOTO_BUCKET.file_size_limit, key);
+    }
+    // Агентские медиа: дата решения владельца и условие снятия лежат в самой записи манифеста.
+    assert.equal(entry.rights === PHOTO_RIGHTS_AGENCY_MEDIA, Object.hasOwn(entry, "acceptedOn"), key);
+    assert.equal(entry.rights === PHOTO_RIGHTS_AGENCY_MEDIA, Object.hasOwn(entry, "takedown"), key);
+    if (entry.rights === PHOTO_RIGHTS_AGENCY_MEDIA) {
+      assert.equal(entry.acceptedOn, "2026-12-07", key);
+      assert.match(entry.takedown, /within 24 hours/u, key);
     }
     // Атрибуция CC переживает миграцию байт-в-байт: манифест дублирует библиотеку.
     assert.equal(entry.sourceUrl, record.path, key);
@@ -221,7 +232,9 @@ test("committed manifest schema is complete, honest and attribution-preserving",
       assert.ok(entry.objectPath.startsWith(`${key}.`), key);
       assert.ok(entry.rights === PHOTO_RIGHTS_OPEN_LICENSE
         ? licenseAllowsRedistribution(entry.license)
-        : isOfficialMediaLicense(entry.license) && sites.has(key), key);
+        : entry.rights === PHOTO_RIGHTS_AGENCY_MEDIA
+          ? agencyMediaAllowed(key, record)
+          : isOfficialMediaLicense(entry.license) && sites.has(key), key);
     } else {
       assert.equal(entry.sha256, null, key);
       assert.equal(entry.bytes, null, key);
@@ -245,12 +258,19 @@ test("offline plan validates metadata and splits records by exact license allowl
   assert.deepEqual(plan.invalid, []);
   assert.equal(plan.totals.eligible + plan.totals.ineligible, plan.totals.entries);
   for (const key of plan.eligible) {
-    assert.ok(REDISTRIBUTABLE_LICENSES.includes(library[key].license) || plan.officialMedia.includes(key), key);
+    assert.ok(REDISTRIBUTABLE_LICENSES.includes(library[key].license) || plan.officialMedia.includes(key) || plan.agencyMedia.includes(key), key);
   }
   for (const { license } of plan.ineligible) assert.equal(REDISTRIBUTABLE_LICENSES.includes(license), false);
   // Официальные медиа: только вузы шести стран каталога студента и только
   // страница на домене официального сайта вуза.
   assert.equal(plan.totals.officialMedia, plan.officialMedia.length);
+  // Агентские медиа: только явный список карточек (src/lib/university-photo-rights.ts), каждая вне списка официальных.
+  assert.equal(plan.totals.agencyMedia, plan.agencyMedia.length);
+  assert.ok(plan.agencyMedia.length >= 1);
+  for (const key of plan.agencyMedia) {
+    assert.ok(Object.hasOwn(AGENCY_MEDIA_PHOTOS, key), key);
+    assert.equal(plan.officialMedia.includes(key), false, key);
+  }
   for (const key of plan.officialMedia) {
     assert.ok(isOfficialMediaLicense(library[key].license), key);
     assert.ok(sites.get(key).every(website => onOfficialSite(library[key].sourceUrl, website)), key);
@@ -309,6 +329,54 @@ test("official media of a catalogue university are copied with a visible categor
   assert.equal(result.manifest.entries.official.status, "verified");
   assert.equal(result.manifest.entries.official.rights, PHOTO_RIGHTS_OFFICIAL_MEDIA);
   assert.equal(result.manifest.entries.official.migrated, false);
+});
+
+test("agency media: only the listed cards, only from the agency domain named for each; the R3 rule stays as it was", async () => {
+  const record = {
+    path: "https://media.china-admissions.com/uploads/school_pictures/Huanghuai_University_(HU)_2.png",
+    author: "Huanghuai University — фото с сайта агентства China Admissions; фотограф не указан", title: "Huanghuai University, фото с сайта агентства",
+    caption: "Главное здание Huanghuai University у воды; фотография с сайта агентства",
+    sourceUrl: "https://apply.china-admissions.com/university/huanghuai-university/", license: AGENCY_MEDIA_LICENSE,
+    licenseUrl: "https://apply.china-admissions.com/university/huanghuai-university/",
+  };
+  const key = "huanghuai-university";
+  assert.ok(Object.hasOwn(AGENCY_MEDIA_PHOTOS, key));
+  assert.equal(agencyMediaAllowed(key, record), true);
+  assert.equal(universityPhotoRights(key, record, new Map()), PHOTO_RIGHTS_AGENCY_MEDIA, "no student-catalogue site is needed");
+  // Another university with the same photo and licence: not on the list.
+  assert.equal(agencyMediaAllowed("bohai-university", record), false);
+  assert.equal(universityPhotoRights("bohai-university", record, new Map()), null);
+  // Another agency domain, for the page or for the file itself, for the listed card.
+  assert.equal(agencyMediaAllowed(key, { ...record, sourceUrl: "https://studyinchinas.com/university/huanghuai-university/" }), false);
+  assert.equal(agencyMediaAllowed(key, { ...record, path: "https://cdn.other-agency.example/huanghuai.png" }), false);
+  assert.equal(agencyMediaAllowed(key, { ...record, path: "http://media.china-admissions.com/x.png" }), false, "https only");
+  assert.equal(agencyMediaAllowed(key, { ...record, sourceUrl: "https://china-admissions.com.evil.example/x" }), false, "the domain, not a prefix");
+  // The licence string is exact; the official-site licence does not open the agency category and vice versa.
+  assert.equal(agencyMediaAllowed(key, { ...record, license: "Official-source embedding; no reuse license stated" }), false);
+  assert.equal(agencyMediaAllowed(key, { ...record, license: "All rights reserved" }), false);
+  assert.equal(isOfficialMediaLicense(AGENCY_MEDIA_LICENSE), false);
+  // R3 for everything else is unchanged: an agency photo of a catalogue university without the category stays ineligible,
+  // an official photo of a catalogue university is still copied.
+  const catalogue = new Map([[key, ["https://www.huanghuai.edu.cn/"]]]);
+  assert.equal(universityPhotoRights(key, { ...record, license: "All rights reserved" }, catalogue), null);
+  assert.equal(universityPhotoRights(key, { ...record, license: "Official-source embedding; no reuse license stated" }, catalogue), null,
+    "the page is not on the university's own site");
+  assert.equal(universityPhotoRights(key, { ...record, license: "Official-source embedding; no reuse license stated",
+    sourceUrl: "https://www.huanghuai.edu.cn/", path: "https://www.huanghuai.edu.cn/a.jpg" }, catalogue), PHOTO_RIGHTS_OFFICIAL_MEDIA);
+
+  // The plan and the check put every listed library entry into the new category; the manifest says since when and how it is taken down.
+  const plan = planUniversityPhotoMigration({ [key]: record, other: { ...record, path: "https://media.china-admissions.com/b.png" } }, new Map());
+  assert.deepEqual(plan.agencyMedia, [key]);
+  assert.deepEqual(plan.ineligible.map(entry => entry.key), ["other"]);
+  const fetchImpl = async url => (url === record.path ? imageResponse(OK_BYTES) : new Response("x", { status: 404 }));
+  const result = await checkUniversityPhotoMigration({ library: { [key]: record }, sites: new Map(), fetchImpl });
+  const entry = result.manifest.entries[key];
+  assert.equal(entry.status, "verified");
+  assert.equal(entry.rights, PHOTO_RIGHTS_AGENCY_MEDIA);
+  assert.equal(entry.pageUrl, record.sourceUrl);
+  assert.equal(entry.acceptedOn, "2026-12-07");
+  assert.match(entry.takedown, /within 24 hours/u);
+  assert.equal(entry.migrated, false);
 });
 
 test("check --only re-checks named keys and keeps every other entry byte for byte", async () => {

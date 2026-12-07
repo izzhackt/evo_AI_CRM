@@ -15,6 +15,7 @@
   "china-three-gorges-university",
   "china-university-of-mining-and-technology",
   "china-university-of-petroleum-beijing",
+  "china-west-normal-university",
   "chongqing-jiaotong-university",
   "chongqing-technology-and-business-university",
   "chongqing-university",
@@ -23,6 +24,7 @@
   "dali-university",
   "dalian-polytechnic-university",
   "dalian-university-of-technology",
+  "fujian-agriculture-and-forestry-university",
   "gannan-normal-university",
   "guangdong-polytechnic-normal-university",
   "guangdong-university-of-finance",
@@ -36,7 +38,9 @@
   "hebei-university",
   "hebei-university-of-technology",
   "henan-polytechnic-university",
+  "henan-university-of-science-and-technology",
   "huai-an-university",
+  "huanghuai-university",
   "huangshan-university",
   "jiangsu-normal-university",
   "jiangsu-ocean-university",
@@ -92,5 +96,6 @@
   "yanshan-university",
   "yunnan-university",
   "zaozhuang-university",
+  "zhejiang-university-of-science-and-technology",
   "zhengzhou-university"
 ]

@@ -1,12 +1,12 @@
 {
   "schema": "evo-university-photos-manifest/v1",
-  "generatedAt": "2026-12-04T03:53:24.310Z",
+  "generatedAt": "2026-12-07T07:09:14.204Z",
   "projectRef": "selfhosted",
   "bucket": "portal-university-photos",
   "source": "src/lib/university-photo-library.json",
   "totals": {
-    "entries": 243,
-    "verified": 232,
+    "entries": 248,
+    "verified": 237,
     "ineligible": 9,
     "failed": 2,
     "migrated": 225
@@ -563,6 +563,24 @@
       "reason": null,
       "migrated": true
     },
+    "china-west-normal-university": {
+      "sourceUrl": "https://media.china-admissions.com/uploads/school_pictures/China_West_Normal_University_(CWNU)_1.png",
+      "finalUrl": null,
+      "pageUrl": "https://apply.china-admissions.com/university/china-west-normal-university/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://apply.china-admissions.com/university/china-west-normal-university/",
+      "attribution": "China West Normal University — фото с сайта агентства China Admissions; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "2653fd02d0afa68d3cf677fe4b8e72541c36f05fee7bedfd4d29e97c81397e05",
+      "bytes": 989860,
+      "contentType": "image/png",
+      "objectPath": "china-west-normal-university.png",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder"
+    },
     "chongqing-jiaotong-university": {
       "sourceUrl": "https://www.cqjtu.edu.cn/__local/3/54/F9/1D8FA28B79514329F09EAB8EDD6_1E487B50_11DEA5F.jpg",
       "finalUrl": null,
@@ -889,6 +907,24 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "fujian-agriculture-and-forestry-university": {
+      "sourceUrl": "https://media.china-admissions.com/uploads/school_pictures/Fujian_Agriculture_and_Forestry_University_(FAFU)_2.png",
+      "finalUrl": null,
+      "pageUrl": "https://apply.china-admissions.com/university/fujian-agriculture-and-forestry-university/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://apply.china-admissions.com/university/fujian-agriculture-and-forestry-university/",
+      "attribution": "Fujian Agriculture and Forestry University — фото с сайта агентства China Admissions; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "429a45e31ef0d39f3ada8d5cfe189750f0ad6358429323e1bc1692b9bcda3ea0",
+      "bytes": 656581,
+      "contentType": "image/png",
+      "objectPath": "fujian-agriculture-and-forestry-university.png",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder"
     },
     "gannan-normal-university": {
       "sourceUrl": "https://www.gnnu.edu.cn/__local/9/3C/1F/5F62FD4639F52E984CB92FF48D1_1446C266_48B2F.jpg",
@@ -1256,6 +1292,24 @@
       "reason": null,
       "migrated": true
     },
+    "henan-university-of-science-and-technology": {
+      "sourceUrl": "https://media.china-admissions.com/uploads/school_pictures/Henan_University_of_Science_and_Technology_(HAUST)_5.png",
+      "finalUrl": null,
+      "pageUrl": "https://apply.china-admissions.com/university/henan-university-of-science-and-technology/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://apply.china-admissions.com/university/henan-university-of-science-and-technology/",
+      "attribution": "Henan University of Science and Technology — фото с сайта агентства China Admissions; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "4d6747c7e0fec162b2f4b7dc0764526a13487c04ed5fb709469f5bbbda4c8409",
+      "bytes": 538704,
+      "contentType": "image/png",
+      "objectPath": "henan-university-of-science-and-technology.png",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder"
+    },
     "huai-an-university": {
       "sourceUrl": "https://en.hau.edu.cn/__local/E/29/7A/927806A13E74650261CE4FD95CC_156329F9_7CF73.jpg",
       "finalUrl": null,
@@ -1271,6 +1325,24 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "huanghuai-university": {
+      "sourceUrl": "https://media.china-admissions.com/uploads/school_pictures/Huanghuai_University_(HU)_2.png",
+      "finalUrl": null,
+      "pageUrl": "https://apply.china-admissions.com/university/huanghuai-university/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://apply.china-admissions.com/university/huanghuai-university/",
+      "attribution": "Huanghuai University — фото с сайта агентства China Admissions; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "9dd24790217ff363512ecec0216a4feb59b3e7399be6e638f4eb5199df0d806e",
+      "bytes": 674360,
+      "contentType": "image/png",
+      "objectPath": "huanghuai-university.png",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder"
     },
     "huangshan-university-campus": {
       "sourceUrl": "https://www.hsu.edu.cn/_upload/article/images/9b/16/f6ce0f7b4f26b99ff1653b4c29ac/6eca2e86-af59-4013-a0c0-5ed8bc66fc8d.jpg",
@@ -3937,6 +4009,24 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "zhejiang-university-of-science-and-technology": {
+      "sourceUrl": "https://media.china-admissions.com/uploads/school_pictures/ZUST-Campus-4.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://apply.china-admissions.com/university/zhejiang-university-science-and-technology/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://apply.china-admissions.com/university/zhejiang-university-science-and-technology/",
+      "attribution": "Zhejiang University of Science and Technology — фото с сайта агентства China Admissions; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "ea40c374a68d2bcd0e7e3310f658da292be0501903a366e6772dd8696bfede77",
+      "bytes": 78406,
+      "contentType": "image/jpeg",
+      "objectPath": "zhejiang-university-of-science-and-technology.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder"
     },
     "zhengzhou-university": {
       "sourceUrl": "https://ao.zzu.edu.cn/__local/2/62/61/6B3FCF758065201C28619852558_1F346780_64B5F.jpg",

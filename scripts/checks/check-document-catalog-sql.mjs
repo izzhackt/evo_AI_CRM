@@ -90,5 +90,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const expected = expectedDocumentCatalogState();
   console.log(`Document catalog matches the database: ${expected.kinds.length} kinds, ${expected.groups.length} groups, `
-    + `${Object.keys(expected.aliases).length} exact labels, CN ${expected.checklists.CN.length} and MY ${expected.checklists.MY.length} items.`);
+    + `${Object.keys(expected.aliases).length} exact labels, lists `
+    + `${Object.entries(expected.checklists).map(([key, items]) => `${key} ${items.length}`).join(", ")}.`);
 }

@@ -8,7 +8,8 @@
 --  * входы — auth.users.last_sign_in_at привязанного студента (388): «ни разу не входил», «входил за 7 дней», «за 30 дней» считаются
 --    только по открытым порталам. Продление сессии дату не меняет, поэтому это «входил заново», а не «был на сайте».
 --  * регистрации — platform_private.student_applications (177): сколько ждёт решения сейчас и сколько прислано за 30 дней.
---  * «Где студент принял условия» — platform_private.student_privacy_consents.source (356: portal_web, ios, android). Это одно действие
+--  * «Где студент принял условия» — platform_private.student_privacy_consents.source (356: portal_web, ios, android), разные студенты
+--    (новая версия политики даёт вторую строку того же студента, она не считается дважды). Это одно действие
 --    при первом входе, а не вход: сайт и приложение по входам база НЕ различает (Auth не хранит, откуда вошли), поэтому «входы с сайта
 --    и из приложения» не считаются.
 -- Кто читает: только системный Admin этой организации. Остальные — 42501 (`portal_usage_report_forbidden`). Просмотр роли — это
@@ -74,9 +75,9 @@ BEGIN
   INTO v_regs FROM platform_private.student_applications WHERE organization_id = p_organization_id;
 
   SELECT jsonb_build_object(
-    'web', count(*) FILTER (WHERE source = 'portal_web'),
-    'ios', count(*) FILTER (WHERE source = 'ios'),
-    'android', count(*) FILTER (WHERE source = 'android'))
+    'web', count(DISTINCT auth_user_id) FILTER (WHERE source = 'portal_web'),
+    'ios', count(DISTINCT auth_user_id) FILTER (WHERE source = 'ios'),
+    'android', count(DISTINCT auth_user_id) FILTER (WHERE source = 'android'))
   INTO v_consents FROM platform_private.student_privacy_consents WHERE organization_id = p_organization_id;
 
   RETURN jsonb_build_object('schema_version', 1, 'organization_id', p_organization_id,

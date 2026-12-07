@@ -122,15 +122,17 @@ test("an empty organization shows an honest empty state; a failed or refused rea
   assert.match((await financePage(admin, "portals", { usage: { status: "denied" } })).html, /только администратору/u);
 });
 
-test("the answer is parsed strictly: exact keys, the same organization, sums that add up", () => {
+test("the answer is read tolerantly but checked: unknown extra keys are skipped, missing or bad figures, another organization or sums that do not add up are refused", () => {
   const parsed = parsePortalUsage(answer(), ORG);
+  // A new column of the database must not break the shipped screen (owner rule 04.12.2026: tolerant read).
+  assert.equal(parsePortalUsage(answer({ extra: 1, cases: { ...answer().cases, later: 2 } }), ORG).cases.open, 80);
   assert.equal(parsed.cases.open, 80);
   assert.equal(parsed.termsAcceptedIn.android, 5);
   const cases = (over) => ({ ...answer().cases, ...over });
-  for (const bad of [answer({ organization_id: "10000000-0000-4000-8000-0000000000ff" }), answer({ schema_version: 2 }), answer({ extra: 1 }),
+  for (const bad of [answer({ organization_id: "10000000-0000-4000-8000-0000000000ff" }), answer({ schema_version: 2 }), answer({ cases: (({ open, ...rest }) => rest)(answer().cases) }),
     answer({ cases: cases({ open: 79 }) }), answer({ cases: cases({ signed_in_7d: 45 }) }), answer({ cases: cases({ never_signed_in: 50 }) }),
     answer({ cases: cases({ total: -1 }) }), answer({ cases: cases({ open: "80" }) }), answer({ registrations: { pending: 3 } }),
-    answer({ terms_accepted_in: { web: 1, ios: 1, android: 1, other: 1 } }), null, [], "x"]) {
+    answer({ terms_accepted_in: { web: 1, ios: 1 } }), null, [], "x"]) {
     assert.throws(() => parsePortalUsage(bad, ORG));
   }
 });

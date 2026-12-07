@@ -1,6 +1,7 @@
 /**
- * «Порталы и приложение» (миграция 410, `platform.portal_usage_report_v1`): только числа, без имён. Разбор строгий (ответ другой формы —
- * ошибка, а не нули) и сверяет суммы: открытые + закрытые + не открытые = все дела; входившие за 7 дней входили и за 30; ни разу не
+ * «Порталы и приложение» (миграция 410, `platform.portal_usage_report_v1`): только числа, без имён. Чтение терпимое (правило владельца
+ * 04.12.2026): новые лишние ключи ответа пропускаются, а нужные ключи обязаны быть числами (ответ другой формы — ошибка, а не нули). Разбор
+ * сверяет суммы: открытые + закрытые + не открытые = все дела; входившие за 7 дней входили и за 30; ни разу не
  * входивший не входил и за 30. Откуда студент входит (сайт или приложение), база не различает, поэтому такого поля нет.
  */
 export type PortalUsage = Readonly<{
@@ -15,10 +16,11 @@ export type PortalUsageRead =
   | Readonly<{ status: "unavailable" }>;
 
 function fail(): never { throw new Error("Portal usage is unavailable."); }
+/** Объект с нужными ключами; лишние ключи пропускаются (новое поле базы не ломает выпущенный экран). */
 function exact(value: unknown, keys: readonly string[]): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return fail();
   const record = value as Record<string, unknown>;
-  if (Object.keys(record).length !== keys.length || Object.keys(record).some((key) => !keys.includes(key))) fail();
+  if (keys.some((key) => !(key in record))) fail();
   return record;
 }
 const count = (value: unknown): number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fail();

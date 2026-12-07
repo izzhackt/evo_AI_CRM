@@ -44,7 +44,10 @@ export async function Documents({
   studentCaseId,
   actor,
   nextUi = false,
+  caseDirection = null,
 }: Readonly<{
+  /** Направление дела: список документов страны для «Новый документ». */
+  caseDirection?: string | null;
   groups: readonly DocumentGroup[];
   uploadAccess: DocumentUploadAccess;
   studentCaseId: string | null;
@@ -121,5 +124,6 @@ export async function Documents({
     baselineTemplatesAbsent,
     baselineChecklistRequestId,
     nextUi,
+    caseDirection,
   });
 }

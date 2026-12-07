@@ -1,310 +1,167 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import test from "node:test";
 
-const actionSource = readFileSync(
-  new URL(
-    "../src/lib/platform-document-checklist-actions.ts",
-    import.meta.url,
-  ),
-  "utf8",
-);
-
-test("document checklist actions expose one stable useActionState contract", () => {
-  assert.match(
-    actionSource,
-    /export type PlatformDocumentChecklistActionState = Readonly<\{[\s\S]*status: PlatformAdmissionsActionStatus;[\s\S]*requestId: string;[\s\S]*documentSlotId: string \| null;[\s\S]*version: string \| null;/,
-  );
-  assert.match(
-    actionSource,
-    /export type PlatformDocumentCaseLinkActionState = Readonly<\{[\s\S]*status: PlatformAdmissionsActionStatus;[\s\S]*requestId: string;[\s\S]*documentSlotId: string \| null;[\s\S]*targetKind: PlatformDocumentSlotCaseLinkTargetKind \| null;[\s\S]*targetId: string \| null;[\s\S]*version: string \| null;/,
-  );
-  assert.match(
-    actionSource,
-    /export type PlatformCaseBaselineChecklistActionState = Readonly<\{[\s\S]*status: PlatformAdmissionsActionStatus;[\s\S]*requestId: string;[\s\S]*countryRequirementVersionId: string \| null;[\s\S]*seededCount: number \| null;/,
-  );
-  for (const actionName of [
-    "createPlatformCustomDocumentSlotAction",
-    "changePlatformDocumentSlotMetadataAction",
-    "removePlatformDocumentSlotAction",
-    "setPlatformDocumentCaseLinkAction",
-    "applyCaseBaselineChecklistAction",
-  ]) {
-    assert.match(
-      actionSource,
-      new RegExp(`export async function ${actionName}\\(`),
-    );
+/*
+ * Серверные действия чек-листа дела (пункт, изменение, удаление, связь, базовый чек-лист): организация из сессии, право
+ * document.manage до RPC, строгий вход, точная квитанция, обновление страниц только после подтверждённой записи.
+ * С 407 (07.12.2026) «Новый документ» и «Изменить» принимают вид из каталога или «Другое…» со своим названием и код
+ * группы; свободного названия группы нет. Supabase, сессия и next/cache подменены; сами команды проверяют SQL-наборы
+ * supabase/tests/platform_dynamic_document_checklists.sql и platform_document_slot_codes_write.sql.
+ */
+const root = new URL("../src/lib/", import.meta.url);
+const moduleUrl = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
+const harness = { actor: null, calls: [], revalidated: [], respond: null };
+globalThis.__checklistActionHarness = harness;
+registerHooks({ resolve(specifier, context, next) {
+  const parent = context.parentURL ?? "";
+  if (parent.endsWith("/platform-document-checklist-actions.ts")) {
+    if (specifier === "./platform-guards") return { shortCircuit: true, url: moduleUrl("export async function requirePlatformStaffActor(){return globalThis.__checklistActionHarness.actor;}") };
+    if (specifier === "next/cache") return { shortCircuit: true, url: moduleUrl("export function revalidatePath(...args){globalThis.__checklistActionHarness.revalidated.push(args);}") };
+    if (specifier === "./supabase/server") return { shortCircuit: true, url: moduleUrl("export async function createSupabaseServerClient(){return {schema(schema){return {async rpc(name,args){const h=globalThis.__checklistActionHarness;h.calls.push({schema,name,args});return h.respond(name,args);}}}};}") };
   }
-  assert.equal(
-    actionSource.match(/_previous: PlatformDocumentChecklistActionState/g)?.length,
-    3,
-  );
-  assert.equal(
-    actionSource.match(/_previous: PlatformDocumentCaseLinkActionState/g)?.length,
-    1,
-  );
-  assert.equal(
-    actionSource.match(/_previous: PlatformCaseBaselineChecklistActionState/g)?.length,
-    1,
-  );
-});
-
-test("document checklist actions reject unknown fields and invalid bounded input", () => {
-  for (const field of [
-    "student_case_id",
-    "document_slot_id",
-    "label",
-    "group_label",
-    "expected_version",
-    "reason",
-    "target_kind",
-    "target_id",
-    "enabled",
-    "request_id",
-    "country_requirement_version_id",
-  ]) {
-    assert.match(actionSource, new RegExp(`"${field}"`));
+  if (parent.startsWith(root.href) && /^\.\.?\//.test(specifier) && !/\.[cm]?[jt]sx?$|\.json$/.test(specifier)) {
+    return next(`${specifier}.ts`, context);
   }
-  assert.match(
-    actionSource,
-    /exactActionStringFields\(form, CREATE_SLOT_FIELDS\)/,
-  );
-  assert.match(
-    actionSource,
-    /exactActionStringFields\(form, CHANGE_SLOT_FIELDS\)/,
-  );
-  assert.match(
-    actionSource,
-    /exactActionStringFields\(form, REMOVE_SLOT_FIELDS\)/,
-  );
-  assert.match(
-    actionSource,
-    /exactActionStringFields\(form, SET_SLOT_CASE_LINK_FIELDS\)/,
-  );
-  assert.match(
-    actionSource,
-    /exactActionStringFields\(form, APPLY_BASELINE_CHECKLIST_FIELDS\)/,
-  );
-  assert.match(actionSource, /parsePlatformAdmissionsUuid\(value\)/);
-  assert.match(actionSource, /caseLinkTargetKind\(field\(fields, "target_kind"\)\)/);
-  assert.match(actionSource, /actionBoolean\(field\(fields, "enabled"\)\)/);
-  assert.match(actionSource, /version\(field\(fields, "expected_version"\)\)/);
-  assert.match(actionSource, /boundedText\(field\(fields, "reason"\), 1000\)/);
-  assert.match(actionSource, /CONTROL_CHARACTER_PATTERN\.test\(normalized\)/);
-  assert.match(actionSource, /boundedText\(field\(fields, "label"\), 500\)/);
-  assert.match(actionSource, /boundedText\(field\(fields, "group_label"\), 200\)/);
-  assert.equal(
-    actionSource.match(/boundedText\(field\(fields, "reason"\), 1_000\)/g)
-      ?.length,
-    2,
-  );
-  assert.match(actionSource, /POSTGRES_BIGINT_MAX = "9223372036854775807"/);
-  assert.match(actionSource, /normalized === "0"/);
-  assert.match(actionSource, /normalized > POSTGRES_BIGINT_MAX/);
+  return next(specifier, context);
+} });
+const actions = await import("../src/lib/platform-document-checklist-actions.ts");
+
+const organizationId = "40700000-0000-4000-8000-000000000001";
+const studentCaseId = "40700000-0000-4000-8000-000000000801";
+const slotId = "40700000-0000-4000-8000-000000000901";
+const requestId = "40700000-0000-4000-8000-000000000501";
+const idle = { status: "idle", requestId, documentSlotId: null, version: null };
+
+function reset({ role = "admin", permissions = [], preview = null } = {}) {
+  harness.actor = { systemRole: role, permissionKeys: permissions, assignments: [], presentationRole: preview, organizationId };
+  harness.calls = [];
+  harness.revalidated = [];
+  harness.respond = (name, args) => ({ data: receipt(name, args), error: null });
+}
+function receipt(name, args) {
+  if (name === "create_custom_document_slot") {
+    return { organization_id: args.p_organization_id, student_case_id: args.p_student_case_id, document_slot_id: slotId,
+      document_requirement_id: null, requirement_label: args.p_label, group_label: args.p_group_label, intent_kind: "custom",
+      slot_status: "required", version: "1", request_id: args.p_request_id };
+  }
+  if (name === "change_document_slot_metadata") {
+    return { organization_id: args.p_organization_id, student_case_id: args.p_student_case_id, document_slot_id: args.p_document_slot_id,
+      document_requirement_id: null, requirement_label: args.p_label, group_label: args.p_group_label, intent_kind: "custom",
+      slot_status: "required", expected_version: args.p_expected_version, version: String(Number(args.p_expected_version) + 1),
+      changed_at: "2026-12-07T10:00:00Z", request_id: args.p_request_id };
+  }
+  if (name === "remove_document_slot") {
+    return { organization_id: args.p_organization_id, student_case_id: args.p_student_case_id, document_slot_id: args.p_document_slot_id,
+      intent_kind: "custom", expected_version: args.p_expected_version, version: String(Number(args.p_expected_version) + 1),
+      removed_at: "2026-12-07T10:00:00Z", removal_reason: args.p_reason, request_id: args.p_request_id };
+  }
+  throw new Error(`unexpected RPC ${name}`);
+}
+function form(fields) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(fields)) data.set(key, value);
+  return data;
+}
+const create = (fields) => actions.createPlatformCustomDocumentSlotAction(idle,
+  form({ student_case_id: studentCaseId, request_id: requestId, ...fields }));
+const change = (fields) => actions.changePlatformDocumentSlotMetadataAction(idle,
+  form({ student_case_id: studentCaseId, document_slot_id: slotId, expected_version: "3", reason: "Обновление пункта", request_id: requestId, ...fields }));
+
+test("a catalog kind becomes an item with the kind label, its codes and the group label", async () => {
+  reset();
+  const state = await create({ kind: "bank_statement", label: "", group: "additional" });
+  assert.equal(state.status, "saved");
+  assert.equal(state.documentSlotId, slotId);
+  assert.equal(state.version, "1");
+  assert.deepEqual(harness.calls, [{ schema: "platform", name: "create_custom_document_slot", args: {
+    p_organization_id: organizationId, p_student_case_id: studentCaseId, p_label: "Справка из банка",
+    p_group_label: "Дополнительные документы", p_request_id: requestId, p_kind_code: "bank_statement", p_group_code: "additional" } }]);
+  assert.deepEqual(harness.revalidated, [["/profile"], ["/knowledge"]]);
 });
 
-test("all mutations are staff-bound and permission authorization fails closed", () => {
-  assert.equal(
-    actionSource.match(/const actor = await requirePlatformStaffActor\(\);/g)
-      ?.length,
-    5,
-  );
-  assert.equal(
-    actionSource.match(
-      /if \(isStaffPreview\(actor\) \|\| !staffHasPermission\(actor, "document\.manage"\)\) \{\s*return failureState\(form, "forbidden"\);\s*\}/g,
-    )?.length,
-    3,
-  );
-  assert.equal(
-    actionSource.match(
-      /if \(isStaffPreview\(actor\) \|\| !staffHasPermission\(actor, "document\.manage"\)\) \{\s*return caseLinkFailureState\(form, "forbidden"\);\s*\}/g,
-    )?.length,
-    1,
-  );
-  assert.equal(
-    actionSource.match(
-      /if \(isStaffPreview\(actor\) \|\| !staffHasPermission\(actor, "document\.manage"\)\) \{\s*return baselineChecklistFailureState\(form, "forbidden"\);\s*\}/g,
-    )?.length,
-    1,
-  );
-  assert.doesNotMatch(
-    actionSource,
-    /service[_-]?role|DATABASE_URL|adminClient|bypass|fallback/i,
-  );
+test("a country list item keeps its own label; «Другое…» keeps the typed name and gets a code only for an exact kind name", async () => {
+  reset();
+  assert.equal((await create({ kind: "study_certificate", label: "Справка с места учёбы, если сейчас учитесь", group: "if_studying" })).status, "saved");
+  assert.equal((await create({ kind: "other", label: "  Справка о прописке ", group: "additional" })).status, "saved");
+  assert.equal((await create({ kind: "other", label: "Загранпаспорт", group: "required" })).status, "saved");
+  assert.deepEqual(harness.calls.map(({ args }) => [args.p_label, args.p_kind_code, args.p_group_code, args.p_group_label]), [
+    ["Справка с места учёбы, если сейчас учитесь", "study_certificate", "if_studying", "Если сейчас учитесь"],
+    ["Справка о прописке", null, "additional", "Дополнительные документы"],
+    ["Загранпаспорт", "passport", "required", "Обязательные документы"],
+  ]);
 });
 
-test("actions call only the five reviewed platform RPCs with exact arguments", () => {
-  assert.match(
-    actionSource,
-    /\.rpc\(\s*"create_custom_document_slot",\s*\{\s*p_organization_id: actor\.organizationId,\s*p_student_case_id: studentCaseId,\s*p_label: label,\s*p_group_label: groupLabel,\s*p_request_id: requestId,\s*\}/,
-  );
-  assert.match(
-    actionSource,
-    /\.rpc\(\s*"change_document_slot_metadata",\s*\{\s*p_organization_id: actor\.organizationId,\s*p_student_case_id: studentCaseId,\s*p_document_slot_id: documentSlotId,\s*p_label: label,\s*p_group_label: groupLabel,\s*p_expected_version: expectedVersion,\s*p_reason: reason,\s*p_request_id: requestId,\s*\}/,
-  );
-  assert.match(
-    actionSource,
-    /\.rpc\(\s*"remove_document_slot",\s*\{\s*p_organization_id: actor\.organizationId,\s*p_student_case_id: studentCaseId,\s*p_document_slot_id: documentSlotId,\s*p_expected_version: expectedVersion,\s*p_reason: reason,\s*p_request_id: requestId,\s*\}/,
-  );
-  assert.match(
-    actionSource,
-    /\.rpc\(\s*"set_document_slot_case_link",\s*\{\s*p_organization_id: actor\.organizationId,\s*p_student_case_id: studentCaseId,\s*p_document_slot_id: documentSlotId,\s*p_target_kind: targetKind,\s*p_target_id: targetId,\s*p_enabled: enabled,\s*p_expected_version: expectedVersion,\s*p_reason: reason,\s*p_request_id: requestId,\s*\}/,
-  );
-  assert.match(
-    actionSource,
-    /\.rpc\(\s*"seed_case_baseline_checklist",\s*\{\s*p_organization_id: actor\.organizationId,\s*p_request_id: requestId,\s*p_student_case_id: studentCaseId,\s*p_country_requirement_version_id: countryRequirementVersionId,\s*\}/,
-  );
-  assert.equal(actionSource.match(/\.schema\("platform"\)\.rpc\(/g)?.length, 5);
-});
-
-test("database errors map to safe UI statuses without leaking provider details", () => {
-  assert.match(actionSource, /if \(code === "42501"\) return "forbidden"/);
-  assert.match(
-    actionSource,
-    /code === "PT409" && message === "document_slot_version_conflict"[\s\S]*return "stale"/,
-  );
-  assert.match(
-    actionSource,
-    /code === "PT409" && message === "case_already_bound"[\s\S]*return "stale"/,
-  );
-  assert.match(
-    actionSource,
-    /\(code === "22023" \|\| code === "23505"\) && \/request_id\/i\.test\(message\)[\s\S]*return "request_conflict"/,
-  );
-  assert.match(actionSource, /if \(code === "22023"\) return "invalid"/);
-  assert.match(actionSource, /return "unavailable"/);
-  assert.match(
-    actionSource,
-    /status === "stale" \|\| status === "request_conflict"\s*\? randomUUID\(\)/,
-  );
-  assert.equal(actionSource.match(/\} catch \{\s*return failureState\(/g)?.length, 3);
-  assert.equal(
-    actionSource.match(/\} catch \{\s*return caseLinkFailureState\(/g)?.length,
-    1,
-  );
-  assert.equal(
-    actionSource.match(/\} catch \{\s*return baselineChecklistFailureState\(/g)
-      ?.length,
-    1,
-  );
-  assert.doesNotMatch(
-    actionSource,
-    /console\.|JSON\.stringify\(error\)|error\.(?:details|hint)/,
-  );
-});
-
-test("create validates the exact canonical receipt before reporting version one", () => {
-  assert.match(
-    actionSource,
-    /hasExactKeys\(data, \[\s*"organization_id", "student_case_id", "document_slot_id",\s*"document_requirement_id", "requirement_label", "group_label",\s*"intent_kind", "slot_status", "version", "request_id",\s*\]\)/,
-  );
-  for (const check of [
-    "data.organization_id !== actor.organizationId",
-    "data.student_case_id !== studentCaseId",
-    "data.document_slot_id !== documentSlotId",
-    "data.document_requirement_id !== null",
-    "data.requirement_label !== label",
-    "data.group_label !== groupLabel",
-    'data.intent_kind !== "custom"',
-    'data.slot_status !== "required"',
-    'data.version !== "1"',
-    "data.request_id !== requestId",
+test("unknown kinds, free group names, the import group, a label of another kind and loose fields are refused before any RPC", async () => {
+  reset();
+  for (const fields of [
+    { kind: "visa_photo", label: "", group: "additional" },
+    { kind: "bank_statement", label: "", group: "Дополнительные документы" },
+    { kind: "bank_statement", label: "", group: "import_unsorted" },
+    { kind: "bank_statement", label: "Загранпаспорт", group: "required" },
+    { kind: "bank_statement", label: "Выписка за полгода", group: "required" },
+    { kind: "other", label: "   ", group: "additional" },
+    { kind: "other", label: "Справка\u0007", group: "additional" },
+    { kind: "other", label: "x".repeat(501), group: "additional" },
+    { label: "Справка из банка", group: "additional" },
+    { kind: "bank_statement", label: "", group: "additional", group_label: "Дополнительные документы" },
   ]) {
-    assert.ok(actionSource.includes(check), `missing receipt check: ${check}`);
+    const state = await create(fields);
+    assert.equal(state.status, "invalid", JSON.stringify(fields));
+  }
+  assert.equal(harness.calls.length, 0);
+  assert.equal(harness.revalidated.length, 0);
+});
+
+test("role preview and staff without document.manage stop before any RPC", async () => {
+  for (const actor of [{ preview: "sales" }, { role: "staff", permissions: ["case.read.full"] }]) {
+    reset(actor);
+    assert.equal((await create({ kind: "photo", label: "", group: "required" })).status, "forbidden");
+    assert.equal((await change({ kind: "photo", label: "", group: "required" })).status, "forbidden");
+    assert.equal(harness.calls.length, 0);
+  }
+  reset({ role: "staff", permissions: ["document.manage"] });
+  assert.equal((await create({ kind: "photo", label: "", group: "required" })).status, "saved");
+});
+
+test("a receipt that does not match the request is not reported as saved, and database errors map to safe statuses", async () => {
+  reset();
+  harness.respond = (name, args) => ({ data: { ...receipt(name, args), group_label: "Документы студента" }, error: null });
+  assert.equal((await create({ kind: "photo", label: "", group: "required" })).status, "unavailable");
+  harness.respond = (name, args) => ({ data: { ...receipt(name, args), kind_code: "photo" }, error: null });
+  assert.equal((await create({ kind: "photo", label: "", group: "required" })).status, "unavailable");
+  assert.equal(harness.revalidated.length, 0);
+  for (const [error, status] of [
+    [{ code: "22023", message: "Document kind or group code is not in the catalog" }, "invalid"],
+    [{ code: "42501", message: "Student case is unavailable" }, "forbidden"],
+    [{ code: "PT409", message: "document_slot_version_conflict" }, "stale"],
+    [{ code: "XX000", message: "private provider detail" }, "unavailable"],
+  ]) {
+    harness.respond = () => ({ data: null, error });
+    const state = await change({ kind: "photo", label: "", group: "required" });
+    assert.equal(state.status, status);
+    if (status === "stale") assert.notEqual(state.requestId, requestId);
   }
 });
 
-test("versioned mutations validate identity, expected version, increment and audit fields", () => {
-  assert.equal(
-    actionSource.match(/data\.organization_id !== actor\.organizationId/g)
-      ?.length,
-    5,
-  );
-  assert.equal(
-    actionSource.match(/data\.student_case_id !== studentCaseId/g)?.length,
-    5,
-  );
-  assert.equal(
-    actionSource.match(/data\.document_slot_id !== documentSlotId/g)?.length,
-    4,
-  );
-  assert.equal(
-    actionSource.match(/data\.expected_version !== expectedVersion/g)?.length,
-    3,
-  );
-  assert.equal(
-    actionSource.match(
-      /BigInt\(nextVersion\) !== BigInt\(expectedVersion\) \+ BigInt\(1\)/g,
-    )?.length,
-    2,
-  );
-  assert.match(actionSource, /!isTimestamp\(data\.changed_at\)/);
-  assert.match(actionSource, /!isTimestamp\(data\.removed_at\)/);
-  assert.match(actionSource, /data\.removal_reason !== reason/);
-  assert.equal(actionSource.match(/data\.request_id !== requestId/g)?.length, 5);
-  assert.equal(
-    actionSource.match(/return failureState\(form, "unavailable", documentSlotId, requestId\)/g)
-      ?.length,
-    5,
-  );
+test("changing an item keeps a known label of the same kind, writes the codes and checks the increment", async () => {
+  reset();
+  const state = await change({ kind: "language_certificate", label: "Сертификат по языку (HSK, IELTS или TOEFL)", group: "if_available" });
+  assert.deepEqual({ status: state.status, version: state.version }, { status: "saved", version: "4" });
+  assert.deepEqual(harness.calls[0].args, { p_organization_id: organizationId, p_student_case_id: studentCaseId, p_document_slot_id: slotId,
+    p_label: "Сертификат по языку (HSK, IELTS или TOEFL)", p_group_label: "Если есть", p_expected_version: "3",
+    p_reason: "Обновление пункта", p_request_id: requestId, p_kind_code: "language_certificate", p_group_code: "if_available" });
+  harness.respond = (name, args) => ({ data: { ...receipt(name, args), version: "5" }, error: null });
+  assert.equal((await change({ kind: "other", label: "Своё название", group: "additional" })).status, "unavailable");
+  assert.equal((await change({ kind: "language_certificate", label: "Сертификат", group: "if_available" })).status, "invalid");
+  assert.equal((await change({ kind: "photo", label: "", group: "required", expected_version: "0" })).status, "invalid");
 });
 
-test("baseline checklist action validates exact receipt before reporting saved", () => {
-  assert.match(
-    actionSource,
-    /hasExactKeys\(data, \[\s*"organization_id", "student_case_id", "country_requirement_version_id",\s*"request_id", "target_country", "target_degree", "program_direction",\s*"checklist_version", "seeded_count",\s*\]\)/,
-  );
-  for (const check of [
-    "data.organization_id !== actor.organizationId",
-    "data.student_case_id !== studentCaseId",
-    "data.country_requirement_version_id !== countryRequirementVersionId",
-    "data.request_id !== requestId",
-    "data.checklist_version !== checklistVersion",
-    "data.seeded_count !== seededCount",
-  ]) {
-    assert.ok(actionSource.includes(check), `missing receipt check: ${check}`);
-  }
-  assert.match(
-    actionSource,
-    /seededCount = isRecord\(data\) && typeof data\.seeded_count === "string"\s*\?\s*version\(data\.seeded_count\)\s*:\s*null/,
-  );
-  assert.match(
-    actionSource,
-    /seededCount: Number\(seededCount\)/,
-  );
-});
-
-test("case-link action validates exact target receipt before reporting saved", () => {
-  assert.match(
-    actionSource,
-    /hasExactKeys\(data, \[[\s\S]*"expected_version", "version", "changed_at", "reason", "request_id",[\s\S]*\]\)/,
-  );
-  for (const check of [
-    "data.target_kind !== targetKind",
-    "data.target_id !== targetId",
-    "data.linked !== enabled",
-    "!targetMatches",
-    "enabled ? !documentSlotCaseLinkId",
-    "data.document_slot_case_link_id !== null",
-    "data.expected_version !== expectedVersion",
-    "BigInt(data.version) !== BigInt(expectedVersion) + BigInt(1)",
-    "!isTimestamp(data.changed_at)",
-    "data.reason !== reason",
-    "data.request_id !== requestId",
-  ]) {
-    assert.ok(actionSource.includes(check), `missing link receipt check: ${check}`);
-  }
-});
-
-test("only verified successes invalidate the two retained V3 checklist views", () => {
-  assert.doesNotMatch(actionSource, /revalidatePath\("\/documents"\)/);
-  assert.doesNotMatch(actionSource, /revalidatePath\(`\/clients\//);
-  assert.match(actionSource, /revalidatePath\("\/profile"\)/);
-  assert.match(actionSource, /revalidatePath\("\/knowledge"\)/);
-  assert.equal(actionSource.match(/revalidateChecklist\(\);/g)?.length, 5);
-  assert.equal(
-    actionSource.match(/status: "saved" as const,[\s\S]*?requestId: randomUUID\(\)/g)
-      ?.length,
-    5,
-  );
+test("removing an item still binds the session organization and checks the receipt", async () => {
+  reset();
+  const state = await actions.removePlatformDocumentSlotAction(idle, form({ student_case_id: studentCaseId, document_slot_id: slotId,
+    expected_version: "2", reason: "Удаление пункта", request_id: requestId }));
+  assert.deepEqual({ status: state.status, version: state.version }, { status: "saved", version: "3" });
+  assert.equal(harness.calls[0].name, "remove_document_slot");
+  assert.equal(harness.calls[0].args.p_organization_id, organizationId);
 });

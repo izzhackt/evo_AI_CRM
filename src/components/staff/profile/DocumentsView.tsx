@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 
 import { ProgressBar } from "@/components/staff/blocks/ProgressBar";
+import { documentKindOptions } from "@/lib/document-slot-choice";
 
 import { caseChecklistCounts } from "./case-work-view";
 import type {
@@ -26,6 +27,8 @@ export type DocumentsViewInput = Readonly<{
   nextUi?: boolean;
   /** Разбор файлов из amoCRM (`AmoDocumentSorting`); null - разбирать нечего. */
   sorting?: ReactNode;
+  /** Направление дела (`CN`, `MY`, …): «Новый документ» предлагает сначала документы списка этой страны. */
+  caseDirection?: string | null;
 }>;
 
 /**
@@ -58,6 +61,8 @@ export function documentsView(input: DocumentsViewInput): ReactElement {
         <ProgressBar done={counts.approved} total={counts.total} word="принято" />
       )}
       checklistEmpty={checklistEmpty}
+      kindOptions={documentKindOptions(input.caseDirection ?? null,
+        activeGroups.flatMap((group) => group.items.map((item) => item.kindCode)))}
       nextUi={input.nextUi}
       sorting={input.sorting ?? null}
     />

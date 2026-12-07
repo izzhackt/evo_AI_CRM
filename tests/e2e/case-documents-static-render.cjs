@@ -120,6 +120,7 @@ function doc(n, fields) {
   const allowed = fields.allowed ?? true;
   return {
     id: uuid("88888888", n), name: fields.name, groupLabel: fields.group ?? "Документы", intentKind: fields.intent ?? "baseline",
+    kindCode: fields.kind ?? null, groupCode: fields.groupCode ?? null,
     version: fields.version ?? 1, status: fields.status,
     uploadRequestId: allowed ? uuid("12000000", n) : null, metadataRequestId: allowed ? uuid("13000000", n) : null,
     removalRequestId: allowed ? uuid("14000000", n) : null, caseLinkTargets: fields.links ?? [],
@@ -139,21 +140,21 @@ const APPLICATION_LINK = { kind: "university_application", id: uuid("66666666", 
 function checklist(allowed = true) {
   return [
     { kind: "active", title: "Документы", items: [
-      doc(1, { allowed, name: "Паспорт", status: "approved", file: "passport-scan.pdf", at: "2026-09-18T10:58:00.000Z",
+      doc(1, { allowed, name: "Паспорт", kind: "passport", status: "approved", file: "passport-scan.pdf", at: "2026-09-18T10:58:00.000Z",
         review: { at: "2026-09-19T04:10:00.000Z" } }),
-      doc(2, { allowed, name: "Аттестат", status: "submitted", file: "attestat-s-prilozheniem-v2.pdf", versionNumber: 2, at: "2026-09-27T05:10:00.000Z" }),
+      doc(2, { allowed, name: "Аттестат", kind: "attestat", status: "submitted", file: "attestat-s-prilozheniem-v2.pdf", versionNumber: 2, at: "2026-09-27T05:10:00.000Z" }),
       doc(3, { allowed, name: "Перевод аттестата", status: "submitted", ready: false, file: "perevod-attestata.pdf", at: "2026-09-28T03:40:00.000Z" }),
-      doc(4, { allowed, name: "Фото 3×4", status: "correction_required", file: "foto.jpg", at: "2026-09-20T08:15:00.000Z",
+      doc(4, { allowed, name: "Фото 3×4", kind: "photo", status: "correction_required", file: "foto.jpg", at: "2026-09-20T08:15:00.000Z",
         review: { reason: "Нужен светлый фон, без очков.", at: "2026-09-21T06:00:00.000Z" } }),
-      doc(5, { allowed, name: "Мотивационное письмо", status: "rejected",
+      doc(5, { allowed, name: "Мотивационное письмо", kind: "motivation_letter", status: "rejected",
         file: "motivatsionnoe-pismo-dlya-postupleniya-na-programmu-mezhdunarodnaya-torgovlya-final-versiya-3.pdf",
         at: "2026-09-22T11:30:00.000Z", review: { reason: "Письмо написано для другого вуза — нужен текст для этой программы.", at: "2026-09-23T05:00:00.000Z" } }),
-      doc(6, { allowed, name: "Медицинская справка", status: "required" }),
-      doc(7, { allowed, name: "Справка о несудимости", status: "required" }),
+      doc(6, { allowed, name: "Медицинская справка", kind: "medical", status: "required" }),
+      doc(7, { allowed, name: "Справка о несудимости", kind: "police_certificate", status: "required" }),
     ] },
     { kind: "active", title: "Дополнительные документы", items: [
-      doc(8, { allowed, name: "Выписка из банка", group: "Дополнительные документы", intent: "custom", status: "required", links: [APPLICATION_LINK] }),
-      doc(9, { allowed, name: "Сертификат IELTS", group: "Дополнительные документы", intent: "custom", status: "approved",
+      doc(8, { allowed, name: "Выписка из банка", kind: "bank_statement", group: "Дополнительные документы", groupCode: "additional", intent: "custom", status: "required", links: [APPLICATION_LINK] }),
+      doc(9, { allowed, name: "Сертификат IELTS", kind: "language_certificate", group: "Дополнительные документы", groupCode: "additional", intent: "custom", status: "approved",
         file: "ielts-6-5.pdf", at: "2025-12-03T08:00:00.000Z", review: { at: "2025-12-04T08:00:00.000Z" } }),
     ] },
     { kind: "removed", title: "Документы", items: [
@@ -243,7 +244,7 @@ function tabInput(name) {
   const allowed = uploadAccess === "allowed";
   return {
     groups: scenario.documents, uploadAccess, studentCaseId: CASE_ID,
-    today: TODAY,
+    today: TODAY, caseDirection: "CN",
     createRequestId: allowed ? uuid("17000000", 1) : null,
     baselineOptions: allowed && scenario.baseline === "options"
       ? [{ countryRequirementVersionId: uuid("18000000", 1), label: "Китай · Бакалавриат · версия 3 — 7 документов" }] : [],

@@ -27,9 +27,17 @@ import {
 } from "@/lib/platform-document-checklist-actions";
 import { reviewPlatformDocumentAction, type DocumentReviewOutcome } from "@/lib/platform-document-review-action";
 import type { PlatformDocumentReviewDecision } from "@/lib/platform-private-documents";
+import {
+  OTHER_DOCUMENT_KIND,
+  SELECTABLE_DOCUMENT_GROUPS,
+  defaultDocumentGroup,
+  documentKindOptions,
+} from "@/lib/document-slot-choice";
+import { documentKindForLabel } from "@/lib/portal/document-catalog";
 
 import { caseMomentLabel } from "./case-work-view";
 import { ChecklistFeedback, useRefreshAfterSave } from "./DocumentChecklistFeedback";
+import { DocumentKindFields, type DocumentKindFieldsInitial } from "./DocumentKindFields";
 import { DocumentPreviewButton, PREVIEW_LINK } from "./DocumentPreviewButton";
 import { DOCUMENT_UPLOAD_TYPES, type DocumentUploadState } from "./document-upload";
 import { documentStatusChip } from "./documents-view";
@@ -189,6 +197,18 @@ function CaseLinkTargetForm({
   );
 }
 
+/** Форма изменения пункта предлагает все виды каталога одним списком: список страны нужен только новому пункту. */
+const EDIT_KIND_OPTIONS = documentKindOptions(null, []);
+
+/** Начальный выбор формы изменения: код вида пункта (или точное название вида), иначе «Другое…» с прежним названием. */
+function checklistItemChoice(item: DocumentItem): DocumentKindFieldsInitial {
+  const kind = item.kindCode ?? documentKindForLabel(item.name);
+  const group = item.groupCode && SELECTABLE_DOCUMENT_GROUPS.some((option) => option.code === item.groupCode)
+    ? item.groupCode
+    : defaultDocumentGroup(kind ?? OTHER_DOCUMENT_KIND);
+  return { kind: kind ?? OTHER_DOCUMENT_KIND, label: item.name, group };
+}
+
 function ChecklistItemEdit({
   item,
   studentCaseId,
@@ -215,7 +235,7 @@ function ChecklistItemEdit({
   return (
     <form
       action={action}
-      className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_auto] md:items-end"
+      className="flex flex-wrap items-end gap-3"
       aria-busy={pending}
       data-testid="v3-document-checklist-edit"
     >
@@ -224,18 +244,11 @@ function ChecklistItemEdit({
       <input type="hidden" name="expected_version" value={state.version ?? baseVersion} />
       <input type="hidden" name="request_id" value={state.requestId || requestId} />
       <input type="hidden" name="reason" value="Обновление пункта чек-листа сотрудником" />
-      <label>
-        <span className={fieldLabelCls}>Название</span>
-        <input required name="label" maxLength={500} className={inputCls} defaultValue={item.name} disabled={locked} />
-      </label>
-      <label>
-        <span className={fieldLabelCls}>Группа</span>
-        <input required name="group_label" maxLength={200} className={inputCls} defaultValue={item.groupLabel} disabled={locked} />
-      </label>
+      <DocumentKindFields options={EDIT_KIND_OPTIONS} initial={checklistItemChoice(item)} disabled={locked} />
       <button type="submit" className={QUEUE_CONFIRM} disabled={locked}>
         {pending ? "Сохраняем…" : "Сохранить"}
       </button>
-      <div className="md:col-span-3">
+      <div className="w-full">
         <ChecklistFeedback state={state} />
       </div>
     </form>

@@ -1,5 +1,6 @@
 import type { DocumentPresence } from "@/lib/v3/wording";
 import type { PlatformDocumentReview, PlatformDocumentSlotStatus } from "@/lib/platform-private-documents";
+import type { DocumentGroupCode, DocumentKindCode } from "@/lib/portal/document-catalog";
 
 export type DocumentCaseLinkTargetKind = "university_application" | "visa_case";
 
@@ -21,6 +22,10 @@ type DocumentItemBase = Readonly<{
   metadataRequestId: string | null;
   removalRequestId: string | null;
   groupLabel: string;
+  /** Код вида из каталога (406); null — пункт без кода. Есть в модели, на экран идёт только через форму изменения. */
+  kindCode: DocumentKindCode | null;
+  /** Код группы (406); null — группа вне каталога. */
+  groupCode: DocumentGroupCode | null;
   intentKind: "baseline" | "custom";
   version: number;
   status: PlatformDocumentSlotStatus;

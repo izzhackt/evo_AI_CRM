@@ -133,3 +133,32 @@ test("role preview stays read-only: no upload, no decision, no checklist change"
   assert.doesNotMatch(html, />(?:Заменить файл|Изменить пункт|Убрать в архив…)</u);
   assert.match(html, /data-testid="v3-document-download"/u, "download stays for a readable file");
 });
+
+test("«Новый документ» is a choice: the country documents the case lacks first, other kinds next, «Другое…» last; the group is a choice too", () => {
+  const form = (name) => {
+    const html = rendered.get(name);
+    const start = html.indexOf('data-testid="v3-document-checklist-create"');
+    return html.slice(start, html.indexOf("</form>", start));
+  };
+  const options = (html, field) => {
+    const select = html.slice(html.indexOf(`name="${field}"`), html.indexOf("</select>", html.indexOf(`name="${field}"`)));
+    return [...select.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/gu)].map(([, value, label]) => [value, label]);
+  };
+  const html = form("all");
+  assert.doesNotMatch(html, /name="group_label"|Например, справка из банка/u, "no free name, no free group");
+  const country = html.slice(html.indexOf('<optgroup label="Документы страны">'), html.indexOf("</optgroup>"));
+  // The China list without the kinds the case already has (passport, attestat, photo, language, police, medical, bank, motivation).
+  assert.deepEqual([...country.matchAll(/<option value="([^"]+)"/gu)].map(([, value]) => value),
+    ["csca_result", "recommendation_letter", "parents_documents", "study_certificate", "parental_consent", "birth_certificate"]);
+  const kinds = options(html, "kind");
+  assert.deepEqual(kinds[0], ["", "Выберите документ"]);
+  assert.deepEqual(kinds.at(-1), ["other", "Другое…"]);
+  assert.ok(kinds.some(([value]) => value === "passport"), "a kind the case has stays among the other kinds");
+  assert.equal(new Set(kinds.map(([value]) => value)).size, kinds.length, "each kind is offered once");
+  const groups = options(html, "group");
+  assert.ok(groups.some(([value, label]) => value === "additional" && label === "Дополнительные документы"));
+  assert.ok(!groups.some(([value]) => value === "import_unsorted"), "the import review group is not a choice");
+  // An empty case of a direction with a list offers its whole list first.
+  const empty = form("empty");
+  assert.equal((empty.slice(empty.indexOf('<optgroup label="Документы страны">'), empty.indexOf("</optgroup>")).match(/<option /gu) ?? []).length, 14);
+});

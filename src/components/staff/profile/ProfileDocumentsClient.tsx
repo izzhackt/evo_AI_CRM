@@ -5,6 +5,7 @@ import { useActionState, useRef, useState, useTransition, type ReactNode } from 
 
 import { Icon } from "@/components/icons";
 import { fieldLabelCls, inputCls } from "@/components/ui";
+import type { DocumentKindOptions } from "@/lib/document-slot-choice";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import {
   applyCaseBaselineChecklistAction,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/platform-document-checklist-actions";
 
 import { ChecklistFeedback, useRefreshAfterSave } from "./DocumentChecklistFeedback";
+import { DocumentKindFields } from "./DocumentKindFields";
 import { DocumentRow, useHydrated } from "./DocumentRow";
 import {
   DOCUMENT_UPLOAD_HINT,
@@ -140,9 +142,11 @@ function BaselineChecklistUnavailable() {
 function CreateChecklistItem({
   studentCaseId,
   requestId,
+  kindOptions,
 }: Readonly<{
   studentCaseId: string;
   requestId: string;
+  kindOptions: DocumentKindOptions;
 }>) {
   const initialState: PlatformDocumentChecklistActionState = {
     status: "idle",
@@ -160,38 +164,17 @@ function CreateChecklistItem({
   return (
     <form
       action={action}
-      className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_auto] md:items-end"
+      className="flex flex-wrap items-end gap-3"
       aria-busy={pending}
       data-testid="v3-document-checklist-create"
     >
       <input type="hidden" name="student_case_id" value={studentCaseId} />
       <input type="hidden" name="request_id" value={state.requestId || requestId} />
-      <label>
-        <span className={fieldLabelCls}>Новый документ</span>
-        <input
-          required
-          name="label"
-          maxLength={500}
-          className={inputCls}
-          placeholder="Например, справка из банка"
-          disabled={locked}
-        />
-      </label>
-      <label>
-        <span className={fieldLabelCls}>Группа</span>
-        <input
-          required
-          name="group_label"
-          maxLength={200}
-          className={inputCls}
-          defaultValue="Дополнительные документы"
-          disabled={locked}
-        />
-      </label>
+      <DocumentKindFields options={kindOptions} initial={{ kind: "", label: "", group: "additional" }} disabled={locked} />
       <button type="submit" className={QUEUE_CONFIRM} disabled={locked}>
         {pending ? "Добавляем…" : "Добавить"}
       </button>
-      <div className="md:col-span-3">
+      <div className="w-full">
         <ChecklistFeedback state={state} />
       </div>
     </form>
@@ -235,7 +218,10 @@ export function ProfileDocumentsClient({
   checklistEmpty = false,
   nextUi = false,
   sorting = null,
+  kindOptions,
 }: Readonly<{
+  /** Варианты «Документ» для нового пункта: документы страны дела, которых нет, потом остальные виды (`documentKindOptions`). */
+  kindOptions: DocumentKindOptions;
   /** Разбор файлов из amoCRM: рисуется над чек-листом. */
   sorting?: ReactNode;
   /** «Новый вид»: тот же список и те же команды в карточках набора (`DocumentsNextLayout`); без признака разметка прежняя. */
@@ -362,6 +348,7 @@ export function ProfileDocumentsClient({
         key={createRequestId}
         studentCaseId={studentCaseId}
         requestId={createRequestId}
+        kindOptions={kindOptions}
       />
     </div>
   ) : null;

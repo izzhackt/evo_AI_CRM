@@ -363,6 +363,8 @@ function profileDocuments(
       id: slot.documentSlotId,
       name: slot.requirementLabel,
       groupLabel: slot.groupLabel,
+      kindCode: slot.kindCode,
+      groupCode: slot.groupCode,
       intentKind: slot.intentKind,
       version: slot.version,
       status: slot.status,

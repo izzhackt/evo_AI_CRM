@@ -211,7 +211,7 @@ test("V3 profile mutates one canonical case checklist with versioned commands", 
   assert.match(row, /changePlatformDocumentSlotMetadataAction/u);
   assert.match(row, /removePlatformDocumentSlotAction/u);
   assert.match(row, /setPlatformDocumentCaseLinkAction/u);
-  for (const field of ["student_case_id", "document_slot_id", "expected_version", "group_label", "reason", "request_id"]) {
+  for (const field of ["student_case_id", "document_slot_id", "expected_version", "reason", "request_id"]) {
     assert.match(both, new RegExp(`name="${field}"`, "u"));
   }
   assert.match(row, /Файл останется в истории дела/u);
@@ -489,6 +489,7 @@ function documentsClient(router) {
     if (id === "./DocumentChecklistFeedback") return { ChecklistFeedback: () => null, useRefreshAfterSave: () => {} };
     if (id === "./DocumentPreviewButton") return { DocumentPreviewButton: () => null };
     if (id === "./DocumentRow") return { DocumentRow: () => null, useHydrated: () => true };
+    if (id === "./DocumentKindFields") return { DocumentKindFields: () => null };
     if (id === "./document-upload") return documentUpload;
     if (id === "./documents-view") return documentsViewModule;
     // «Новый вид» (27.10.2026): раскладка карточками - отдельный файл; прежний вид её не рисует, проверка берёт пустую заглушку.

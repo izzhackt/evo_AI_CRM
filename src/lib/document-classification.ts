@@ -3,6 +3,7 @@
 // confidence bands and the exact shapes that cross the boundary. Shared by the batch command, the staff read and the UI.
 
 import importReviewGroup from "./import-review-group.json" with { type: "json" };
+import { DOCUMENT_KIND_LABELS, documentGroupLabel, documentKind, type DocumentKindCode } from "./portal/document-catalog.ts";
 
 export const DOCUMENT_CLASSIFICATION_POLICY = "doc-kind-v1";
 
@@ -23,24 +24,20 @@ export function isImportUnsortedGroup(label: string): boolean {
 }
 
 /** Куда попадает принятый файл: пункт получает название вида и эту группу (команда change_document_slot_metadata). */
-export const CLASSIFIED_GROUP_LABEL = "Документы студента";
+export const CLASSIFIED_GROUP_LABEL = documentGroupLabel("student_documents");
 
-export const DOCUMENT_KINDS = Object.freeze([
-  { key: "passport", label: "Паспорт" },
-  { key: "attestat", label: "Аттестат / диплом" },
-  { key: "transcript", label: "Транскрипт / приложение к аттестату" },
-  { key: "photo", label: "Фото" },
-  { key: "medical", label: "Медицинская справка" },
-  { key: "police_certificate", label: "Справка о несудимости" },
-  { key: "bank_statement", label: "Банковская выписка" },
-  { key: "motivation_letter", label: "Мотивационное письмо" },
-  { key: "language_certificate", label: "Сертификат о знании языка" },
-  { key: "birth_certificate", label: "Свидетельство о рождении" },
-  { key: "recommendation_letter", label: "Рекомендательное письмо" },
-  { key: "application_form", label: "Анкета / заявление" },
-  { key: "payment_receipt", label: "Чек об оплате" },
-] as const);
-export type DocumentKindKey = (typeof DOCUMENT_KINDS)[number]["key"];
+/**
+ * 13 видов, которые знает ИИ (политика doc-kind-v1). Коды и порядок не меняются: тот же список стоит в проверке базы (333);
+ * названия берутся из общего каталога документов (src/lib/portal/document-catalog.ts).
+ */
+const AI_KIND_CODES = [
+  "passport", "attestat", "transcript", "photo", "medical", "police_certificate", "bank_statement", "motivation_letter",
+  "language_certificate", "birth_certificate", "recommendation_letter", "application_form", "payment_receipt",
+] as const satisfies readonly DocumentKindCode[];
+export const DOCUMENT_KINDS: readonly Readonly<{ key: (typeof AI_KIND_CODES)[number]; label: string }>[] = Object.freeze(
+  AI_KIND_CODES.map((key) => Object.freeze({ key, label: documentKind(key).label })),
+);
+export type DocumentKindKey = (typeof AI_KIND_CODES)[number];
 /** Ответ модели может быть «другое»: такой файл остаётся на ручной выбор и никогда не принимается пачкой. */
 export type DocumentClassificationKey = DocumentKindKey | "other";
 export const DOCUMENT_CLASSIFICATION_KEYS = Object.freeze([...DOCUMENT_KINDS.map((kind) => kind.key), "other"] as DocumentClassificationKey[]);
@@ -61,13 +58,13 @@ export function documentKindLabel(key: DocumentKindKey): string {
  *  - not_needed: пункт скрывается мягким удалением (`remove_document_slot`), файл остаётся в архиве удалённых пунктов.
  */
 export const STAFF_EXTRA_KINDS = Object.freeze([
-  { key: "contract", label: "Договор" },
+  { key: "contract", label: documentKind("contract").label },
   { key: "other", label: "Другое…" },
   { key: "not_needed", label: "Не нужное" },
 ] as const);
 export type StaffExtraKindKey = (typeof STAFF_EXTRA_KINDS)[number]["key"];
 export type AcceptKindKey = DocumentKindKey | StaffExtraKindKey;
-export const CONTRACT_KIND_LABEL = "Договор";
+export const CONTRACT_KIND_LABEL: string = documentKind("contract").label;
 const STAFF_EXTRA_KEYS: ReadonlySet<string> = new Set(STAFF_EXTRA_KINDS.map((kind) => kind.key));
 export function isAcceptKindKey(value: unknown): value is AcceptKindKey {
   return isDocumentKindKey(value) || (typeof value === "string" && STAFF_EXTRA_KEYS.has(value));
@@ -98,30 +95,16 @@ export function normalizeCustomDocumentLabel(raw: unknown): string | null {
  * действует как при выборе из списка, включая отказ «пункт с таким названием уже есть». Сравнение без регистра, пробелов и
  * знаков препинания («Аттестат/диплом» = «аттестат / диплом»). «Другое…» как название вида не считается (null).
  */
-const STANDARD_KIND_ALIASES: Readonly<Record<Exclude<AcceptKindKey, "other">, readonly string[]>> = Object.freeze({
-  passport: ["Паспорт", "Passport"],
-  attestat: ["Аттестат / диплом", "Аттестат", "Диплом", "Certificate / diploma", "Diploma", "School certificate"],
-  transcript: ["Транскрипт / приложение к аттестату", "Транскрипт", "Transcript", "Academic transcript"],
-  photo: ["Фото", "Сүрөт", "Photo"],
-  medical: ["Медицинская справка", "Медициналык справка", "Medical certificate"],
-  police_certificate: ["Справка о несудимости", "Соттолбогондугу тууралуу справка", "Police certificate", "Police clearance certificate"],
-  bank_statement: ["Банковская выписка", "Банк көчүрмөсү", "Bank statement"],
-  motivation_letter: ["Мотивационное письмо", "Мотивациялык кат", "Motivation letter"],
-  language_certificate: ["Сертификат о знании языка", "Тил билүү сертификаты", "Language certificate"],
-  birth_certificate: ["Свидетельство о рождении", "Туулгандыгы тууралуу күбөлүк", "Birth certificate"],
-  recommendation_letter: ["Рекомендательное письмо", "Сунуштама кат", "Recommendation letter"],
-  application_form: ["Анкета / заявление", "Анкета", "Заявление", "Анкета / арыз", "Арыз", "Application form"],
-  payment_receipt: ["Чек об оплате", "Чек", "Төлөм чеги", "Чек (төлөм)", "Payment receipt", "Receipt"],
-  contract: ["Договор", "Келишим", "Contract", "Agreement"],
-  not_needed: ["Не нужное", "Кереги жок", "Not needed"],
-});
+const NOT_NEEDED_ALIASES: readonly string[] = ["Не нужное", "Кереги жок", "Not needed"];
 function foldKindLabel(raw: string): string {
   return raw.normalize("NFKC").toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
-const STANDARD_KIND_BY_FOLDED: ReadonlyMap<string, AcceptKindKey> = new Map(
-  (Object.entries(STANDARD_KIND_ALIASES) as [AcceptKindKey, readonly string[]][])
-    .flatMap(([key, labels]) => labels.map((label): [string, AcceptKindKey] => [foldKindLabel(label), key])),
-);
+// Названия и синонимы видов - из общего каталога (точные названия, синонимы, пункты списков стран); здесь только виды приёма.
+const STANDARD_KIND_BY_FOLDED: ReadonlyMap<string, AcceptKindKey> = new Map([
+  ...[...DOCUMENT_KIND_LABELS].filter(([, key]) => isAcceptKindKey(key))
+    .map(([label, key]): [string, AcceptKindKey] => [foldKindLabel(label), key as AcceptKindKey]),
+  ...NOT_NEEDED_ALIASES.map((label): [string, AcceptKindKey] => [foldKindLabel(label), "not_needed"]),
+]);
 export function matchStandardKindLabel(raw: string): AcceptKindKey | null {
   const folded = foldKindLabel(raw);
   return folded === "" ? null : STANDARD_KIND_BY_FOLDED.get(folded) ?? null;

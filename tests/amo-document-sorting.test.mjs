@@ -68,10 +68,10 @@ test("confidence bands: only a confident known kind is accepted in bulk", () => 
   assert.equal(kinds.confidenceBand("other", 0.99), "unknown");
   assert.equal(kinds.classificationStatus("other", 0.99), "unsure");
   assert.equal(kinds.classificationStatus("photo", 0.7), "suggested");
-  assert.equal(kinds.suggestionView({ kind: "passport", confidence: 0.95, status: "suggested" }).text, "Похоже на: Паспорт (уверенно)");
+  assert.equal(kinds.suggestionView({ kind: "passport", confidence: 0.95, status: "suggested" }).text, `Похоже на: ${kinds.documentKindLabel("passport")} (уверенно)`);
   assert.equal(kinds.suggestionView({ kind: "photo", confidence: 0.7, status: "suggested" }).text, "Похоже на: Фото (возможно)");
   assert.equal(kinds.suggestionView({ kind: "photo", confidence: 0.3, status: "unsure" }).text, null);
-  assert.equal(kinds.acceptLabel("passport"), "Принять как Паспорт");
+  assert.equal(kinds.acceptLabel("passport"), `Принять как ${kinds.documentKindLabel("passport")}`);
 });
 
 test("shapes: a model answer and a staff read are accepted only in the exact form", () => {
@@ -333,10 +333,10 @@ test("curator: thumbnails, suggestions in words, accept buttons, a bulk button w
     assert.match(html, /Разобрать файлы из amoCRM · 6/);
     assert.equal(count(html, /data-testid="amo-sorting-card"/g), 6);
     assert.equal(count(html, /data-testid="amo-sorting-thumb"/g), 6);
-    assert.match(html, /Похоже на: Паспорт \(уверенно\)/);
-    assert.match(html, /Похоже на: Аттестат \/ диплом \(уверенно\)/);
+    assert.ok(html.includes(`Похоже на: ${kinds.documentKindLabel("passport")} (уверенно)`));
+    assert.ok(html.includes(`Похоже на: ${kinds.documentKindLabel("attestat")} (уверенно)`));
     assert.match(html, /Похоже на: Фото \(возможно\)/);
-    assert.match(html, /Принять как Паспорт/);
+    assert.ok(html.includes(`Принять как ${kinds.documentKindLabel("passport")}`));
     // 1 and 2 are confident and readable; 6 is confident but has no readable preview (not downloadable) -> not in bulk; 4 is "other".
     assert.match(html, /Принять все уверенные · 2/);
     assert.equal(count(html, /data-testid="amo-sorting-none"/g), 2, "«other» and the unnamed PDF stay for a manual choice");
@@ -484,5 +484,9 @@ test("«Другое…» with a standard kind name folds to that kind (RU/KY/EN
   assert.equal(kinds.matchStandardKindLabel("Сүрөт"), "photo");
   for (const kind of kinds.DOCUMENT_KINDS) assert.equal(kinds.matchStandardKindLabel(kind.label), kind.key, kind.label);
   for (const kind of kinds.STAFF_EXTRA_KINDS) if (kind.key !== "other") assert.equal(kinds.matchStandardKindLabel(kind.label), kind.key, kind.label);
-  for (const own of ["Справка из банка", "Паспорт отца", "Другое…", "Другое", "", "   ", "Чек на такси"]) assert.equal(kinds.matchStandardKindLabel(own), null, own);
+  // Названия видов едины с каталогом документов (406): «Справка из банка» и «Загранпаспорт» - те же виды, что выписка и паспорт.
+  assert.equal(kinds.matchStandardKindLabel("Справка из банка"), "bank_statement");
+  assert.equal(kinds.matchStandardKindLabel("банковская выписка"), "bank_statement");
+  assert.equal(kinds.matchStandardKindLabel("Загранпаспорт"), "passport");
+  for (const own of ["Паспорт отца", "Справка с места учёбы", "Другое…", "Другое", "", "   ", "Чек на такси"]) assert.equal(kinds.matchStandardKindLabel(own), null, own);
 });

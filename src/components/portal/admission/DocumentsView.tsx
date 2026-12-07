@@ -6,7 +6,7 @@ import { EmptyIcon } from "@/components/portal/home/HomeParts";
 import type { Locale } from "@/lib/i18n-data";
 import { formatPortalString, getPortalStrings } from "@/lib/portal/i18n";
 import { documentGuideCountry, documentGuideView } from "@/lib/portal/document-guides";
-import { defaultDocumentHint } from "@/lib/portal/document-hints";
+import { documentKindHint } from "@/lib/portal/document-catalog";
 import type { StudentPortalDocument } from "@/lib/v3/portal-source";
 
 import { DocumentGuideSlot } from "./DocumentGuide";
@@ -129,7 +129,8 @@ export function DocumentsView({
             locale,
             guideCountry,
           );
-          const hint = document.instructions ?? (guide ? null : defaultDocumentHint(document.requirementLabel, locale));
+          const hint = document.instructions
+            ?? (guide ? null : documentKindHint({ requirementKey: document.requirementKey, label: document.requirementLabel }, locale));
           const acceptedDownload = document.status === "approved" && document.documentVersionId
             ? {
               href: `/api/portal/document-versions/${encodeURIComponent(document.documentVersionId)}/download`,

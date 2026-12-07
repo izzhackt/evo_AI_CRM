@@ -1,3 +1,9 @@
+import {
+  isDocumentGroupCode,
+  isDocumentKindCode,
+  type DocumentGroupCode,
+  type DocumentKindCode,
+} from "./portal/document-catalog.ts";
 import { UPLOAD_DOCUMENT_MIME_TYPES } from "./portal/upload-limits.ts";
 import { staffCan, staffHasPermission } from "./platform-access.ts";
 import type { PlatformActor } from "./platform-auth";
@@ -79,6 +85,10 @@ export type PlatformDocumentSlot = Readonly<{
   requirementKey: string | null;
   requirementLabel: string;
   groupLabel: string;
+  /** Код вида из единого каталога (406); null — пункт без кода или код, которого этот выпуск ещё не знает. */
+  kindCode: DocumentKindCode | null;
+  /** Код группы из единого каталога (406); null — так же. */
+  groupCode: DocumentGroupCode | null;
   intentKind: PlatformDocumentSlotIntent;
   version: number;
   instructions: string | null;
@@ -197,6 +207,11 @@ function failClosed(error: unknown): never {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Терпимое чтение (правило 3): все нужные ключи есть, лишние новые ключи не мешают. */
+function hasKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return keys.every((key) => Object.hasOwn(value, key));
 }
 
 function exact(value: Record<string, unknown>, keys: readonly string[]): boolean {
@@ -407,7 +422,7 @@ export function normalizePlatformDocumentSlot(
 ): PlatformDocumentSlot {
   if (
     !isRecord(value)
-    || !exact(value, [
+    || !hasKeys(value, [
       "document_slot_id",
       "document_requirement_id",
       "requirement_key",
@@ -487,6 +502,8 @@ export function normalizePlatformDocumentSlot(
     requirementKey,
     requirementLabel: requiredText(value.requirement_label, 500),
     groupLabel: requiredText(value.group_label, 200),
+    kindCode: isDocumentKindCode(value.kind_code) ? value.kind_code : null,
+    groupCode: isDocumentGroupCode(value.group_code) ? value.group_code : null,
     intentKind,
     version: integer(value.slot_version, 1),
     instructions: optionalText(value.instructions, 4000),
@@ -508,7 +525,7 @@ export function normalizePlatformRemovedDocumentSlot(
 ): PlatformRemovedDocumentSlot {
   if (
     !isRecord(value)
-    || !exact(value, [
+    || !hasKeys(value, [
       "document_slot_id",
       "document_requirement_id",
       "requirement_key",

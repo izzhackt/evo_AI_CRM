@@ -48,7 +48,11 @@ export const HELPER_PATHS = [
 export const INPUT_PATHSPECS = [MIGRATIONS_DIR, TESTS_DIR, HARNESS_PATH, ...HELPER_PATHS];
 // Files the harness reads only AFTER the migration loop. They run in both modes, so they are not inputs of the saved
 // database. tests/migration-boundary-plan.test.mjs fails when the harness reads any other file than the inputs and these.
-export const END_OF_CHAIN_ONLY_PATHS = ["scripts/checks/check-platform-audit-journal-contract.mjs"];
+export const END_OF_CHAIN_ONLY_PATHS = [
+  "scripts/checks/check-platform-audit-journal-contract.mjs",
+  // Единый каталог документов (406): сверка таблиц каталога с src/lib/portal/document-catalog.ts на последней цепочке.
+  "scripts/checks/check-document-catalog-sql.mjs",
+];
 
 const LOOP_START = /^while IFS= read -r migration; do$/u;
 const LOOP_END = /^done < <\($/u;

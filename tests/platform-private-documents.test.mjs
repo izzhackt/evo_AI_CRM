@@ -567,3 +567,21 @@ test("document runtime source has one Supabase authority and no local-file fallb
     /EVO_PRIVATE_DOCUMENT_ROOT|private-document-repository|filesystem|drizzle|fallback/i,
   );
 });
+
+test("workspace reads the kind and group codes of 406 tolerantly", () => {
+  // Без кодов (база до 406) — null; известные коды — коды каталога; незнакомый будущий код и лишний новый ключ не ломают чтение.
+  const before = normalizePlatformCaseDocumentWorkspace(workspace(), ORGANIZATION_ID, CASE_ID);
+  assert.equal(before.slots[0].kindCode, null);
+  assert.equal(before.slots[0].groupCode, null);
+  const coded = normalizePlatformCaseDocumentWorkspace(
+    workspace({ slots: [{ ...slot(), kind_code: "passport", group_code: "required" }] }), ORGANIZATION_ID, CASE_ID,
+  );
+  assert.equal(coded.slots[0].kindCode, "passport");
+  assert.equal(coded.slots[0].groupCode, "required");
+  const future = normalizePlatformCaseDocumentWorkspace(
+    workspace({ slots: [{ ...slot(), kind_code: "visa_photo", group_code: 7, added_later: true }] }), ORGANIZATION_ID, CASE_ID,
+  );
+  assert.equal(future.slots[0].kindCode, null);
+  assert.equal(future.slots[0].groupCode, null);
+  assert.equal(future.slots[0].requirementLabel, coded.slots[0].requirementLabel);
+});

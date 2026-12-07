@@ -5,6 +5,8 @@
  * руководителем 20.11.2026. Только требования к самому документу и месяц из таблицы «Когда» (раздел 4), без лет:
  * даты с годами живут в «Пути поступления» (src/content/timelines/cn.json). KY — черновик для вычитки.
  */
+import type { DocumentKindCode } from "./document-catalog.ts";
+
 type Line = Readonly<{ ru: string; ky: string }>;
 type Lines = Readonly<{ ru: readonly string[]; ky: readonly string[] }>;
 
@@ -21,7 +23,7 @@ export type CountryDocumentGuide = Readonly<{
   sections?: readonly Readonly<{ title: Line; items: Lines }>[];
 }>;
 
-export const CN_DOCUMENT_GUIDES: Readonly<Partial<Record<string, CountryDocumentGuide>>> = {
+export const CN_DOCUMENT_GUIDES: Readonly<Partial<Record<DocumentKindCode, CountryDocumentGuide>>> = {
   passport: {
     when: { ru: "Сразу", ky: "Дароо" },
     where: {

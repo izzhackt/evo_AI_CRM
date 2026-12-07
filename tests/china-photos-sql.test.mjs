@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { PHOTO_KEY_FOR_CARD, buildSql, isPhotoOnlyUpdate, loadPhotoInputs, photoKeyForCard, photoTargets } from "../scripts/catalog/china-photos-sql.mjs";
-import { isOfficialMediaLicense, onOfficialSite } from "../src/lib/university-photo-rights.ts";
+import { agencyMediaAllowed, isAgencyMediaLicense, isOfficialMediaLicense, onOfficialSite } from "../src/lib/university-photo-rights.ts";
 
 const content = (photoKey, extra = {}) => ({
   name: "Example University", country: "CN", city: "Пример", overview: "Обзор.", websiteUrl: "https://www.example.edu.cn/",
@@ -104,6 +104,9 @@ test("C8 data: every listed card shows its own library photo; official photos co
     if (isOfficialMediaLicense(photo.license)) {
       assert.ok(onOfficialSite(photo.sourceUrl, card.content.websiteUrl), `${card.key}: ${photo.sourceUrl} is not on ${card.content.websiteUrl}`);
       assert.match(photo.author, new RegExp(`^${card.content.name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")} — официальный сайт; (?:фотограф не указан|фото: [^;]+)$`, "u"), card.key);
+    }
+    if (isAgencyMediaLicense(photo.license)) {
+      assert.ok(agencyMediaAllowed(photoKeyForCard(card.key), photo), `${card.key}: the agency photo is outside the owner-accepted list`);
     }
     assert.doesNotMatch(photo.caption, /[.]$/u, card.key);
   }

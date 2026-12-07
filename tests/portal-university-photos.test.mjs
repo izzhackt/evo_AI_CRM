@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { agencyMediaAllowed } from "../src/lib/university-photo-rights.ts";
+
 import {
   managedUniversityPhotoUrl,
   resolveGeographyPhotoSources,
@@ -79,8 +81,12 @@ test("every university photo of the six countries has author, source and licence
     assert.ok(photo.author?.trim(), `${key}: author or university`);
     assert.ok(photo.license?.trim(), `${key}: licence`);
     assert.ok(photo.sourceUrl?.startsWith("https://"), `${key}: source`);
+    // Owner decision 07.12.2026 («да мой риск»): the narrow category agency_media_owner_accepted lets a listed card
+    // keep a photo from an agency site; for every other card the agency ban stays whole.
+    const accepted = agencyMediaAllowed(key, photo);
     for (const url of [photo.sourceUrl, photo.path, photo.licenseUrl].filter(Boolean)) {
-      assert.doesNotMatch(host(url), AGENCY_HOSTS, `${key}: agency host ${url}`);
+      if (accepted) continue;
+      assert.doesNotMatch(url.startsWith("https://") ? host(url) : "", AGENCY_HOSTS, `${key}: agency host ${url}`);
     }
   }
 });

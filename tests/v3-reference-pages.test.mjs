@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { UNIVERSITY_PHOTOS } from "../src/lib/platform-university-catalog.ts";
+import { isAgencyMediaLicense } from "../src/lib/university-photo-rights.ts";
 import { matchesSearch, searchPrograms } from "../src/lib/portal/university-search.ts";
 import { universityListItem } from "../src/lib/university-list-item.ts";
 import {
@@ -86,6 +87,8 @@ test("dates and words: dense day, year only when not current, the programme coun
 
 test("photo credit: every licence note and author note of the library reads in Russian; licence names and author names stay as in the source", () => {
   for (const [key, photo] of Object.entries(UNIVERSITY_PHOTOS)) {
+    // Фото «с сайта агентства» (решение владельца 07.12.2026) подписи не имеет нигде: перевод строки лицензии не нужен.
+    if (isAgencyMediaLicense(photo.license)) continue;
     const license = photoLicenseRu(photo.license);
     assert.doesNotMatch(license, /embedding|license|reserved|Public domain|Rights holder/u, `${key}: ${photo.license}`);
     // Review #1079: 21 author strings carried «(photographer not named)» or «(official website; photographer not stated)».

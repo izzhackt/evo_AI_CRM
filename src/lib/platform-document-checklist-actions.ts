@@ -15,22 +15,27 @@ import {
   type PlatformDocumentSlotCaseLinkTargetKind,
 } from "./platform-private-documents";
 import { exactActionStringFields } from "./server/action-form-fields";
+import { resolveDocumentSlotChoice } from "./document-slot-choice";
 import { createSupabaseServerClient } from "./supabase/server";
 
 const CONTROL_CHARACTER_PATTERN =
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const POSTGRES_BIGINT_MAX = "9223372036854775807";
+// 407 (07.12.2026): вид документа — код каталога или «other», название — только для «Другое…» или названия, которое
+// каталог знает для этого вида, группа — код группы (`resolveDocumentSlotChoice`). Свободное название группы не принимается.
 const CREATE_SLOT_FIELDS = [
   "student_case_id",
+  "kind",
   "label",
-  "group_label",
+  "group",
   "request_id",
 ] as const;
 const CHANGE_SLOT_FIELDS = [
   "student_case_id",
   "document_slot_id",
+  "kind",
   "label",
-  "group_label",
+  "group",
   "expected_version",
   "reason",
   "request_id",
@@ -267,12 +272,16 @@ export async function createPlatformCustomDocumentSlotAction(
   if (!fields) return failureState(form, "invalid");
 
   const studentCaseId = uuid(field(fields, "student_case_id"));
-  const label = boundedText(field(fields, "label"), 500);
-  const groupLabel = boundedText(field(fields, "group_label"), 200);
+  const choice = resolveDocumentSlotChoice({
+    kind: field(fields, "kind"),
+    label: field(fields, "label"),
+    group: field(fields, "group"),
+  });
   const requestId = uuid(field(fields, "request_id"));
-  if (!studentCaseId || !label || !groupLabel || !requestId) {
+  if (!studentCaseId || !choice || !requestId) {
     return failureState(form, "invalid", null, requestId);
   }
+  const { label, groupLabel } = choice;
 
   try {
     const client = await createSupabaseServerClient();
@@ -284,6 +293,8 @@ export async function createPlatformCustomDocumentSlotAction(
         p_label: label,
         p_group_label: groupLabel,
         p_request_id: requestId,
+        p_kind_code: choice.kindCode,
+        p_group_code: choice.groupCode,
       },
     );
     if (response.error) {
@@ -336,17 +347,21 @@ export async function changePlatformDocumentSlotMetadataAction(
 
   const studentCaseId = uuid(field(fields, "student_case_id"));
   const documentSlotId = uuid(field(fields, "document_slot_id"));
-  const label = boundedText(field(fields, "label"), 500);
-  const groupLabel = boundedText(field(fields, "group_label"), 200);
+  const choice = resolveDocumentSlotChoice({
+    kind: field(fields, "kind"),
+    label: field(fields, "label"),
+    group: field(fields, "group"),
+  });
   const expectedVersion = version(field(fields, "expected_version"));
   const reason = boundedText(field(fields, "reason"), 1_000);
   const requestId = uuid(field(fields, "request_id"));
   if (
-    !studentCaseId || !documentSlotId || !label || !groupLabel ||
+    !studentCaseId || !documentSlotId || !choice ||
     !expectedVersion || !reason || !requestId
   ) {
     return failureState(form, "invalid", documentSlotId, requestId);
   }
+  const { label, groupLabel } = choice;
 
   try {
     const client = await createSupabaseServerClient();
@@ -361,6 +376,8 @@ export async function changePlatformDocumentSlotMetadataAction(
         p_expected_version: expectedVersion,
         p_reason: reason,
         p_request_id: requestId,
+        p_kind_code: choice.kindCode,
+        p_group_code: choice.groupCode,
       },
     );
     if (response.error) {

@@ -3,7 +3,7 @@
 // confidence bands and the exact shapes that cross the boundary. Shared by the batch command, the staff read and the UI.
 
 import importReviewGroup from "./import-review-group.json" with { type: "json" };
-import { DOCUMENT_KIND_LABELS, documentGroupLabel, documentKind, type DocumentKindCode } from "./portal/document-catalog.ts";
+import { DOCUMENT_KIND_LABELS, documentGroupLabel, documentKind, type DocumentGroupCode, type DocumentKindCode } from "./portal/document-catalog.ts";
 
 export const DOCUMENT_CLASSIFICATION_POLICY = "doc-kind-v1";
 
@@ -24,7 +24,8 @@ export function isImportUnsortedGroup(label: string): boolean {
 }
 
 /** Куда попадает принятый файл: пункт получает название вида и эту группу (команда change_document_slot_metadata). */
-export const CLASSIFIED_GROUP_LABEL = documentGroupLabel("student_documents");
+export const CLASSIFIED_GROUP_CODE = "student_documents" satisfies DocumentGroupCode;
+export const CLASSIFIED_GROUP_LABEL = documentGroupLabel(CLASSIFIED_GROUP_CODE);
 
 /**
  * 13 видов, которые знает ИИ (политика doc-kind-v1). Коды и порядок не меняются: тот же список стоит в проверке базы (333);

@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 
 import {
-  acceptKindLabel, CLASSIFIED_GROUP_LABEL, confidenceBand, dedupeAppliesTo, isAcceptKindKey, isImportUnsortedGroup, isDocumentKindKey,
+  acceptKindLabel, CLASSIFIED_GROUP_CODE, CLASSIFIED_GROUP_LABEL, confidenceBand, dedupeAppliesTo, isAcceptKindKey, isImportUnsortedGroup, isDocumentKindKey,
   isFinanceKind, matchStandardKindLabel, normalizeCustomDocumentLabel, type AcceptKindKey,
 } from "./document-classification";
 import { MAX_BULK_ACCEPT, sortingRequestId } from "./document-sorting-ids";
+import { documentKindForLabel, isDocumentKindCode } from "./portal/document-catalog.ts";
 import { isStaffPreview, staffCan, staffHasPermission } from "./platform-access.ts";
 import { parsePlatformAdmissionsUuid } from "./platform-admissions";
 import { requirePlatformStaffActor } from "./platform-guards";
@@ -110,6 +111,8 @@ async function acceptOne(
       p_organization_id: actor.organizationId, p_student_case_id: studentCaseId, p_document_slot_id: slotId, p_label: label,
       p_group_label: CLASSIFIED_GROUP_LABEL, p_expected_version: String(slot.version),
       p_reason: "Файл из amoCRM разобран по чек-листу", p_request_id: sortingRequestId(versionId, requestKind, "metadata"),
+      // 407: коды вида и группы пишутся вместе с названием; «Другое…» получает код только по точному названию вида.
+      p_kind_code: isDocumentKindCode(kind) ? kind : documentKindForLabel(label ?? ""), p_group_code: CLASSIFIED_GROUP_CODE,
     });
     if (moved.error) return errorOutcome(moved.error);
   }

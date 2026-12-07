@@ -1,0 +1,116 @@
+import {
+  DOCUMENT_GROUPS,
+  DOCUMENT_KIND_CATALOG,
+  countryDocumentChecklist,
+  documentGroupLabel,
+  documentKind,
+  documentKindForLabel,
+  isDocumentGroupCode,
+  isDocumentKindCode,
+  type DocumentGroupCode,
+  type DocumentKindCode,
+} from "./portal/document-catalog.ts";
+
+/**
+ * Выбор пункта дела сотрудником (задача владельца 07.12.2026: «почему тут не выборы?»): вид документа из каталога или
+ * «Другое…» со своим названием и группа из кодов групп. Одна функция для формы (варианты) и для сервера (строгая проверка).
+ */
+
+/** Значение «Другое…» в выборе вида: своё название, без кода вида. */
+export const OTHER_DOCUMENT_KIND = "other";
+
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001F\u007F]/;
+const MAX_LABEL_LENGTH = 500;
+
+export type DocumentKindOption = Readonly<{
+  kind: DocumentKindCode;
+  /** Название пункта: из списка страны дела (с условием) или название вида. */
+  label: string;
+  group: DocumentGroupCode;
+}>;
+
+export type DocumentKindOptions = Readonly<{
+  /** Документы списка страны дела, которых в деле ещё нет, в порядке списка. */
+  country: readonly DocumentKindOption[];
+  /** Остальные виды каталога в порядке каталога. */
+  other: readonly DocumentKindOption[];
+}>;
+
+export type DocumentGroupOption = Readonly<{ code: DocumentGroupCode; label: string }>;
+
+/** Группы, которые сотрудник может выбрать (без служебной группы импорта). */
+export const SELECTABLE_DOCUMENT_GROUPS: readonly DocumentGroupOption[] = Object.freeze(
+  DOCUMENT_GROUPS.filter((group) => group.selectable).map((group) => Object.freeze({ code: group.code, label: group.label })),
+);
+
+function isSelectableGroup(value: string): value is DocumentGroupCode {
+  return isDocumentGroupCode(value) && SELECTABLE_DOCUMENT_GROUPS.some((group) => group.code === value);
+}
+
+/**
+ * Варианты «Новый документ»: сначала документы списка страны, которых в деле нет, потом остальные виды. Вид, который уже
+ * есть в деле, в первой части не предлагается; во второй он остаётся (второй экземпляр бывает нужен, например второе
+ * рекомендательное письмо). Направление без списка — все виды во второй части.
+ */
+export function documentKindOptions(
+  direction: string | null | undefined,
+  presentKinds: Iterable<DocumentKindCode | null | undefined>,
+): DocumentKindOptions {
+  const present = new Set<DocumentKindCode>();
+  for (const kind of presentKinds) if (kind) present.add(kind);
+  const country = countryDocumentChecklist(direction)
+    .filter((item) => !present.has(item.kind))
+    .map((item) => Object.freeze({ kind: item.kind, label: item.label, group: item.group }));
+  const offered = new Set(country.map((item) => item.kind));
+  const other = DOCUMENT_KIND_CATALOG
+    .filter((kind) => !offered.has(kind.code))
+    .map((kind) => Object.freeze({ kind: kind.code, label: kind.label, group: kind.group }));
+  return Object.freeze({ country: Object.freeze(country), other: Object.freeze(other) });
+}
+
+export type DocumentSlotChoice = Readonly<{
+  kindCode: DocumentKindCode | null;
+  label: string;
+  groupCode: DocumentGroupCode;
+  groupLabel: string;
+}>;
+
+/**
+ * Строгая проверка выбора перед записью. Принимает:
+ *   - вид из каталога и пустое название — пункт получает название вида;
+ *   - вид из каталога и название, которое каталог знает именно для этого вида (название пункта списка страны, прежнее
+ *     название) — так форма изменения сохраняет «Сертификат по языку (HSK, IELTS или TOEFL)», не переименовывая его;
+ *   - «Другое…» и своё название (1–500 знаков без управляющих символов); если это точное название вида, пункт получает
+ *     его код;
+ *   - группу — только из выбираемых кодов групп.
+ * Всё остальное — null (сервер отвечает «invalid»).
+ */
+export function resolveDocumentSlotChoice(
+  input: Readonly<{ kind: string; label: string; group: string }>,
+): DocumentSlotChoice | null {
+  const kind = input.kind.trim();
+  const label = input.label.trim();
+  const group = input.group.trim();
+  if (!isSelectableGroup(group)) return null;
+  if (label.length > MAX_LABEL_LENGTH || CONTROL_CHARACTER_PATTERN.test(label)) return null;
+
+  let kindCode: DocumentKindCode | null;
+  let slotLabel: string;
+  if (kind === OTHER_DOCUMENT_KIND) {
+    if (label.length === 0) return null;
+    kindCode = documentKindForLabel(label);
+    slotLabel = label;
+  } else if (isDocumentKindCode(kind)) {
+    if (label.length > 0 && documentKindForLabel(label) !== kind) return null;
+    kindCode = kind;
+    slotLabel = label.length > 0 ? label : documentKind(kind).label;
+  } else {
+    return null;
+  }
+  return Object.freeze({ kindCode, label: slotLabel, groupCode: group, groupLabel: documentGroupLabel(group) });
+}
+
+/** Группа по умолчанию для вида; для «Другое…» — «Дополнительные документы». */
+export function defaultDocumentGroup(kind: string): DocumentGroupCode {
+  return isDocumentKindCode(kind) ? documentKind(kind).group : "additional";
+}

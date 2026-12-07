@@ -16,18 +16,22 @@ const person = (name: string | null) => (
 );
 const num = (value: number) => <span className="block tabular-nums">{number.format(value)}</span>;
 
-function salesColumns(calls: SalesDepartmentView["calls"]): DataTableColumn<SalesDepartmentRow>[] {
+const dash = <span className="block text-fg-3" title="Подпись менеджера не сопоставлена с сотрудником">—</span>;
+
+function salesColumns({ calls, salesShown }: SalesDepartmentView): DataTableColumn<SalesDepartmentRow>[] {
   const columns: DataTableColumn<SalesDepartmentRow>[] = [
     { id: "name", header: "Менеджер", accessorFn: (row) => row.name ?? NO_NAME, meta: { mobile: "title" }, enableHiding: false, cell: ({ row }) => person(row.original.name) },
-    { id: "open", header: "Лидов в работе", accessorFn: (row) => row.leadsOpen, meta: { align: "end", label: "Лидов в работе" }, cell: ({ row }) => num(row.original.leadsOpen) },
-    { id: "new", header: "Новых за период", accessorFn: (row) => row.leadsNew, meta: { align: "end", label: "Новых за период" }, cell: ({ row }) => num(row.original.leadsNew) },
   ];
+  if (salesShown) {
+    columns.push({ id: "sales", header: "Продаж за месяц", accessorFn: (row) => row.sales ?? -1, meta: { align: "end", label: "Продаж за месяц" }, cell: ({ row }) => row.original.sales === null ? dash : num(row.original.sales) });
+  }
+  columns.push({ id: "open", header: "Лидов в работе", accessorFn: (row) => row.leadsOpen ?? -1, meta: { align: "end", label: "Лидов в работе" }, cell: ({ row }) => row.original.leadsOpen === null ? dash : num(row.original.leadsOpen) });
   if (calls === "off") return columns;
   columns.push({
-    id: "calls", header: "Звонков за период", accessorFn: (row) => row.calls?.total ?? -1, meta: { align: "end", label: "Звонков за период" },
+    id: "calls", header: "Звонков за месяц", accessorFn: (row) => row.calls?.total ?? -1, meta: { align: "end", label: "Звонков за месяц" },
     cell: ({ row }) => row.original.calls
       ? <span className="block tabular-nums" title="Всего звонков, из них отвеченных">{number.format(row.original.calls.total)} <span className="text-fg-3">(отвечено {number.format(row.original.calls.answered)})</span></span>
-      : <span className="block text-fg-3">—</span>,
+      : dash,
   });
   return columns;
 }
@@ -52,7 +56,7 @@ const ADMISSIONS_COLUMNS: DataTableColumn<DepartmentAdmissionsRow>[] = [
   { id: "docs", header: "Документов на проверке", accessorFn: (row) => row.documentsWaiting, meta: { align: "end", label: "Документов на проверке" }, cell: ({ row }) => num(row.original.documentsWaiting) },
 ];
 
-const SALES_HELP = "Лиды считаются по сотруднику, за которым они числятся: «в работе» — открытые сейчас, «новые» — созданные за период. Звонки — из отчёта по звонкам за тот же период. Число продаж по менеджерам — во вкладке «Отчёт продаж»: запись отчёта привязана к подписи менеджера, а не к сотруднику.";
+const SALES_HELP = "Менеджеры и число продаж за месяц — из «Отчёта продаж» (без архивных и убранных из продаж). Лиды в работе и звонки есть только у тех, чью подпись сопоставили с сотрудником («Менеджеры в отчёте»): у остальных прочерк. Лиды — открытые сейчас, закреплённые за сотрудником; звонки — из отчёта по звонкам за месяц.";
 const ADMISSIONS_HELP = "Куратор дела — как указано в деле, а не ответственный из amoCRM. Считаются дела в работе. Фаза — по шагу дела на доске его направления. Просрочено — открытые задачи куратора со сроком раньше сегодняшнего дня. На проверке — присланные документы его дел, которые ещё никто не принял.";
 
 /**
@@ -70,14 +74,17 @@ export function DepartmentsNext({ read, sales, periodText }: Readonly<{ read: De
       </div>
     );
   }
-  const { admissions } = read.reports;
+  const { admissions, leadsOpenTotal, leadsOpenOwned } = read.reports;
   return (
     <div className="grid min-w-0 gap-4" data-testid="v3-departments">
       <WidgetCard title="Продажи" help={SALES_HELP} actions={<Button variant="outline" size="sm" asChild><Link href="/finance?tab=sales">Отчёт продаж</Link></Button>}>
         <p className="mb-3 t-meta text-fg-2" data-testid="departments-period">Период: {periodText}</p>
         {sales.rows.length === 0
-          ? <EmptyState title="Нет лидов у сотрудников и нет звонков." />
-          : <DataTable label="Продажи по сотрудникам" data={sales.rows} columns={salesColumns(sales.calls)} getRowId={(row) => row.membershipId} searchable={false} paginate={false} columnMenu={false} />}
+          ? <EmptyState title="Нет продаж в этом месяце, нет лидов и звонков у сотрудников." />
+          : <DataTable label="Продажи по сотрудникам" data={sales.rows} columns={salesColumns(sales)} getRowId={(row) => row.id} searchable={false} paginate={false} columnMenu={false} />}
+        {leadsOpenOwned * 2 < leadsOpenTotal
+          ? <p className="mt-3 t-meta text-fg-2" data-testid="departments-leads-owned">За сотрудниками закреплено {number.format(leadsOpenOwned)} из {number.format(leadsOpenTotal)} открытых лидов.</p> : null}
+        {!sales.salesShown ? <p className="mt-3 t-meta text-fg-2" role="status">Продажи месяца не загрузились, остальные числа выше посчитаны.</p> : null}
         {sales.calls === "unavailable" ? <p className="mt-3 t-meta text-fg-2" role="status">Звонки не загрузились, остальные числа выше посчитаны.</p> : null}
       </WidgetCard>
       <WidgetCard title="Поступление" help={ADMISSIONS_HELP}>

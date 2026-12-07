@@ -7,13 +7,13 @@ import { parseSalesUuid } from "./platform-sales-register-contract.ts";
  * недостающее или кривое поле — ошибка, а не нулевая строка.
  */
 export type DepartmentSalesRow = Readonly<{ membershipId: string; name: string | null; leadsOpen: number; leadsNew: number }>;
-export type DepartmentStageCount = Readonly<{ direction: string | null; stage: string; count: number }>;
+export type DepartmentStageCount = Readonly<{ /** `student_cases.target_country` как хранится (код или слово); доску направления выводит страница. */ country: string | null; stage: string; count: number }>;
 export type DepartmentAdmissionsRow = Readonly<{
   membershipId: string; name: string | null; casesOpen: number; stages: readonly DepartmentStageCount[];
   tasksOverdue: number; documentsWaiting: number;
 }>;
 export type DepartmentReports = Readonly<{
-  from: string; to: string; sales: readonly DepartmentSalesRow[]; admissions: readonly DepartmentAdmissionsRow[];
+  from: string; to: string; leadsOpenTotal: number; leadsOpenOwned: number; sales: readonly DepartmentSalesRow[]; admissions: readonly DepartmentAdmissionsRow[];
 }>;
 export type DepartmentReportsRead =
   | Readonly<{ status: "available"; reports: DepartmentReports }>
@@ -45,12 +45,14 @@ export function parseDepartmentReports(raw: unknown, organizationId: string, per
     const stages = list(row.stages).map((one) => {
       const stage = record(one);
       if (typeof stage.stage !== "string" || stage.stage.length === 0 || stage.stage.length > 64) fail();
-      return Object.freeze({ direction: text(stage.direction), stage: stage.stage, count: count(stage.count) });
+      return Object.freeze({ country: text(stage.country), stage: stage.stage, count: count(stage.count) });
     });
     const casesOpen = count(row.cases_open);
     if (stages.reduce((sum, one) => sum + one.count, 0) > casesOpen) fail();
     return Object.freeze({ membershipId: parseSalesUuid(row.membership_id) ?? fail(), name: text(row.name), casesOpen,
       stages: Object.freeze(stages), tasksOverdue: count(row.tasks_overdue), documentsWaiting: count(row.documents_waiting) });
   });
-  return Object.freeze({ from: day(r.from), to: day(r.to), sales: Object.freeze(sales), admissions: Object.freeze(admissions) });
+  const leadsOpenTotal = count(r.leads_open_total), leadsOpenOwned = count(r.leads_open_owned);
+  if (leadsOpenOwned > leadsOpenTotal) fail();
+  return Object.freeze({ from: day(r.from), to: day(r.to), leadsOpenTotal, leadsOpenOwned, sales: Object.freeze(sales), admissions: Object.freeze(admissions) });
 }

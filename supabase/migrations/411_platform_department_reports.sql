@@ -5,9 +5,11 @@
 --   запись отчёта привязана к подписи менеджера, а не к сотруднику, их считает сам «Отчёт продаж». Звонки на сотрудника берёт страница
 --   из `telephony_report_v1` (миграция 301), здесь их нет.
 -- Поступление — строка на куратора дела (`student_cases.current_curator_membership_id`) по делам в работе (`state = 'active'`): число дел,
---   дела по шагам доски и направлению (страница сама переводит шаг в фазу «Поступление» / «Виза и выезд» по правилу доски), задачи куратора с
+--   дела по шагам доски и стране дела `target_country` (страница сама переводит страну в доску направления, а шаг — в фазу «Поступление» / «Виза и выезд»), задачи куратора с
 --   пройденным сроком (открыта, в работе или заблокирована; срок со временем — `due_at` раньше сейчас, на весь день — `due_on` раньше
 --   `p_today`) и документы его дел, ждущие проверки (`document_slots.status = 'submitted'`, не убранные).
+-- Ответ несёт и итоги по организации: открытых лидов всего и закреплённых за сотрудником (`leads_open_total`, `leads_open_owned`):
+--   страница честно говорит, сколько лидов ни за кем не числится.
 -- Ответ без имён студентов: только сотрудник (id и имя профиля) и числа.
 -- Кто читает: только настоящий системный Admin организации (то же, что вкладка «Маркетинг»); остальные — 42501 (`department_reports_forbidden`).
 -- Таблицы клиентским ролям не открываются: читает определитель функции. EXECUTE — только authenticated.
@@ -33,6 +35,8 @@ DECLARE
   v_actor RECORD;
   v_sales JSONB;
   v_admissions JSONB;
+  v_open_total BIGINT;
+  v_open_owned BIGINT;
 BEGIN
   SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
   FROM platform.current_actor_authority() a
@@ -62,14 +66,17 @@ BEGIN
   LEFT JOIN platform.organization_memberships m ON m.organization_id = p_organization_id AND m.id = s.mid
   LEFT JOIN platform.profiles pr ON pr.id = m.profile_id;
 
+  SELECT count(*)::BIGINT, count(l.current_owner_membership_id)::BIGINT INTO v_open_total, v_open_owned
+  FROM platform.leads l WHERE l.organization_id = p_organization_id AND l.lifecycle_state = 'open';
+
   SELECT coalesce(jsonb_agg(jsonb_build_object('membership_id', k.mid, 'name', pr.display_name,
       'cases_open', k.cases_open,
-      'stages', (SELECT coalesce(jsonb_agg(jsonb_build_object('direction', g.direction, 'stage', g.stage, 'count', g.cnt)
-          ORDER BY g.direction, g.stage), '[]'::JSONB)
-        FROM (SELECT c.program_direction AS direction, c.pipeline_stage AS stage, count(*)::BIGINT AS cnt
+      'stages', (SELECT coalesce(jsonb_agg(jsonb_build_object('country', g.country, 'stage', g.stage, 'count', g.cnt)
+          ORDER BY g.country, g.stage), '[]'::JSONB)
+        FROM (SELECT c.target_country AS country, c.pipeline_stage AS stage, count(*)::BIGINT AS cnt
           FROM platform.student_cases c
           WHERE c.organization_id = p_organization_id AND c.state = 'active' AND c.current_curator_membership_id = k.mid
-          GROUP BY c.program_direction, c.pipeline_stage) g),
+          GROUP BY c.target_country, c.pipeline_stage) g),
       'tasks_overdue', (SELECT count(*)::BIGINT FROM platform.case_tasks t
         WHERE t.organization_id = p_organization_id AND t.assignee_membership_id = k.mid
           AND t.status IN ('open', 'in_progress', 'blocked')
@@ -90,13 +97,13 @@ BEGIN
   LEFT JOIN platform.profiles pr ON pr.id = m.profile_id;
 
   RETURN jsonb_build_object('schema_version', 1, 'organization_id', p_organization_id, 'from', p_from, 'to', p_to,
-    'sales', v_sales, 'admissions', v_admissions);
+    'leads_open_total', v_open_total, 'leads_open_owned', v_open_owned, 'sales', v_sales, 'admissions', v_admissions);
 END
 $$;
 REVOKE ALL ON FUNCTION platform.department_reports_v1(UUID, DATE, DATE, DATE) FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION platform.department_reports_v1(UUID, DATE, DATE, DATE) TO authenticated;
 COMMENT ON FUNCTION platform.department_reports_v1(UUID, DATE, DATE, DATE) IS
-  'Migration 411: per-employee counts for the «Отделы» report tab. Sales: open leads now and new leads in the period per lead owner. Admissions: active cases, cases per direction and pipeline step, overdue tasks and documents waiting for review per curator. No student names. Read only. Real system Admin only; others 42501.';
+  'Migration 411: per-employee counts for the «Отделы» report tab. Sales: open leads now and new leads in the period per lead owner, plus organization totals of open leads and owned open leads. Admissions: active cases, cases per country and pipeline step, overdue tasks and documents waiting for review per curator. No student names. Read only. Real system Admin only; others 42501.';
 
 NOTIFY pgrst, 'reload schema';
 

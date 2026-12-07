@@ -51,11 +51,11 @@ const salesperson = { ...base, systemRole: "staff", permissionKeys: ["lead.read"
 const accountant = { ...base, systemRole: "staff", permissionKeys: ["finance.read.full"] };
 
 const good = () => ({
-  schema_version: 1, organization_id: ORG, from: PERIOD.from, to: PERIOD.to,
+  schema_version: 1, organization_id: ORG, from: PERIOD.from, to: PERIOD.to, leads_open_total: 673, leads_open_owned: 157,
   sales: [{ membership_id: M1, name: "Айбек Тестов", leads_open: 12, leads_new: 5 }, { membership_id: M2, name: null, leads_open: 0, leads_new: 2 }],
   admissions: [{
     membership_id: M3, name: "Бурулай Примерова", cases_open: 9,
-    stages: [{ direction: "CN", stage: "documents", count: 4 }, { direction: "CN", stage: "visa_pending", count: 3 }, { direction: null, stage: "no_such_step", count: 1 }],
+    stages: [{ country: "CN", stage: "documents", count: 4 }, { country: "Китай", stage: "visa", count: 3 }, { country: null, stage: "no_such_step", count: 1 }],
     tasks_overdue: 2, documents_waiting: 7,
   }],
 });
@@ -94,7 +94,11 @@ test("the finance page lists «Отделы» last for the admin and not at all 
 });
 
 test("a good answer parses, extra keys are ignored, a malformed one is refused", () => {
-  const parsed = parseDepartmentReports({ ...good(), future_key: 1 }, ORG, PERIOD);
+  const withExtras = good();
+  withExtras.sales[0].future_key = 1; withExtras.admissions[0].future_key = 1; withExtras.admissions[0].stages[0].future_key = 1;
+  const parsed = parseDepartmentReports({ ...withExtras, future_key: 1 }, ORG, PERIOD);
+  assert.equal(parsed.leadsOpenTotal, 673);
+  assert.equal(parsed.leadsOpenOwned, 157);
   assert.equal(parsed.sales.length, 2);
   assert.equal(parsed.sales[1].name, null);
   assert.equal(parsed.admissions[0].documentsWaiting, 7);
@@ -105,49 +109,77 @@ test("a good answer parses, extra keys are ignored, a malformed one is refused",
     { ...good(), sales: [{ membership_id: "nope", name: "X", leads_open: 1, leads_new: 1 }] },
     { ...good(), sales: [{ membership_id: M1, name: "X", leads_open: -1, leads_new: 1 }] },
     { ...good(), sales: "none" },
+    { ...good(), leads_open_owned: 900 },
+    { ...good(), leads_open_total: undefined },
     { ...good(), admissions: [{ ...good().admissions[0], cases_open: 2 }] },
   ];
   for (const raw of bad) assert.throws(() => parseDepartmentReports(raw, ORG, PERIOD));
   assert.throws(() => parseDepartmentReports(null, ORG, PERIOD));
 });
 
-test("case steps become phases by words; a step outside the board set is not counted", () => {
+test("case steps become phases by words, with the board taken from the case country (not from the free-text programme); an unknown step is not counted", () => {
   const [row] = parseDepartmentReports(good(), ORG, PERIOD).admissions;
   const phases = admissionsPhaseCounts(row.stages);
-  assert.ok(phases.every((one) => one.title.length > 0 && one.count > 0));
-  assert.ok(phases.reduce((sum, one) => sum + one.count, 0) <= 7);
+  assert.deepEqual(phases.map((one) => [one.title.length > 0, one.count]), [[true, 4], [true, 3]], "documents → admission, visa → visa; no_such_step is dropped");
   assert.deepEqual(admissionsPhaseCounts([]), []);
+  const phaseOf = (country, stage) => admissionsPhaseCounts([{ country, stage, count: 1 }])[0]?.phase ?? null;
+  // Страна словом и кодом — одна доска; свободный текст вместо страны не ломает разбор, а даёт общую доску.
+  for (const stage of ["documents", "confirmed", "visa", "arrived"]) {
+    assert.equal(phaseOf("Китай", stage), phaseOf("CN", stage), stage);
+    assert.equal(phaseOf("Яз год", stage), phaseOf(null, stage), stage);
+  }
+  assert.equal(phaseOf("CN", "documents"), "admission");
+  assert.equal(phaseOf("MY", "visa"), "visa");
 });
 
-test("calls join the sales rows by employee; no telephony means no calls column, unreadable telephony says so", () => {
+test("sales rows come from the register by manager; leads and calls only for mapped labels; staff without a sale still get a row", () => {
   const { sales } = parseDepartmentReports(good(), ORG, PERIOD);
   const metrics = (calls, answered) => ({ calls: { in: calls, out: 0 }, answered: { in: answered, out: 0 } });
-  const ready = { status: "ready", report: { managers: [{ membershipId: M1, name: "Айбек Тестов", ...metrics(10, 6) }, { membershipId: "41100000-0000-4000-8000-000000000009", name: "Нурлан Образцов", ...metrics(3, 1) }] } };
-  const view = salesDepartmentView(sales, ready);
+  const NURLAN = "41100000-0000-4000-8000-000000000009";
+  const register = [
+    { key: "айбек т.", name: "Айбек Тестов", count: 4, membershipId: M1 },
+    { key: "гульзат", name: "Гульзат Образцова", count: 9, membershipId: null },
+  ];
+  const ready = { status: "ready", report: { managers: [{ membershipId: M1, name: "Айбек Тестов", ...metrics(10, 6) }, { membershipId: NURLAN, name: "Нурлан Образцов", ...metrics(3, 1) }] } };
+  const view = salesDepartmentView(sales, register, ready);
   assert.equal(view.calls, "ready");
-  assert.deepEqual(view.rows.find((r) => r.membershipId === M1).calls, { total: 10, answered: 6 });
-  assert.deepEqual(view.rows.find((r) => r.membershipId === M2).calls, { total: 0, answered: 0 });
-  assert.equal(view.rows.find((r) => r.name === "Нурлан Образцов").leadsOpen, 0);
-  assert.equal(salesDepartmentView(sales, { status: "off" }).rows.every((r) => r.calls === null), true);
-  assert.equal(salesDepartmentView(sales, { status: "unavailable" }).calls, "unavailable");
+  assert.equal(view.salesShown, true);
+  const mapped = view.rows.find((r) => r.name === "Айбек Тестов");
+  assert.deepEqual([mapped.sales, mapped.leadsOpen, mapped.calls], [4, 12, { total: 10, answered: 6 }]);
+  const unmapped = view.rows.find((r) => r.name === "Гульзат Образцова");
+  assert.deepEqual([unmapped.sales, unmapped.leadsOpen, unmapped.calls], [9, null, null]);
+  assert.equal(view.rows[0].name, "Гульзат Образцова", "most sales first");
+  const callsOnly = view.rows.find((r) => r.name === "Нурлан Образцов");
+  assert.deepEqual([callsOnly.sales, callsOnly.leadsOpen, callsOnly.calls], [null, 0, { total: 3, answered: 1 }]);
+  assert.ok(view.rows.some((r) => r.id === M2 && r.leadsOpen === 0 && r.sales === null), "an owner of leads without a sale keeps a row");
+  assert.equal(salesDepartmentView(sales, register, { status: "off" }).rows.every((r) => r.calls === null), true);
+  assert.equal(salesDepartmentView(sales, register, { status: "unavailable" }).calls, "unavailable");
+  const noRegister = salesDepartmentView(sales, null, { status: "off" });
+  assert.equal(noRegister.salesShown, false);
+  assert.ok(noRegister.rows.every((r) => r.sales === null));
 });
 
 test("the screen shows each department with its rows, short names, empty and failed states", () => {
   const load = loader({});
   const { DepartmentsNext } = load("src/components/staff/finance-next/DepartmentsNext.tsx");
   const reports = parseDepartmentReports(good(), ORG, PERIOD);
+  const register = [{ key: "гульзат", name: "Гульзат Образцова", count: 9, membershipId: null }];
   const show = (props) => renderToStaticMarkup(createElement(DepartmentsNext, props));
-  const html = show({ read: { status: "available", reports }, sales: salesDepartmentView(reports.sales, { status: "off" }), periodText: "декабрь" });
+  const html = show({ read: { status: "available", reports }, sales: salesDepartmentView(reports.sales, register, { status: "off" }), periodText: "декабрь" });
   assert.match(html, /Продажи/u);
   assert.match(html, /Поступление/u);
   assert.match(html, /Айбек Т\./u);
   assert.match(html, /Бурулай П\./u);
   assert.match(html, /Без имени/u);
-  assert.doesNotMatch(html, /Звонков за период/u, "telephony off: no calls column");
-  const empty = { status: "available", reports: { ...reports, sales: [], admissions: [] } };
-  const emptyHtml = show({ read: empty, sales: salesDepartmentView([], { status: "off" }), periodText: "декабрь" });
+  assert.match(html, /Гульзат О\./u);
+  assert.match(html, /Продаж за месяц/u);
+  assert.doesNotMatch(html, /Звонков за месяц/u, "telephony off: no calls column");
+  assert.match(html, /За сотрудниками закреплено 157 из 673 открытых лидов\./u);
+  const empty = { status: "available", reports: { ...reports, sales: [], admissions: [], leadsOpenTotal: 10, leadsOpenOwned: 9 } };
+  const emptyHtml = show({ read: empty, sales: salesDepartmentView([], [], { status: "off" }), periodText: "декабрь" });
   assert.match(emptyHtml, /Ни за одним куратором нет дел в работе\./u);
-  assert.match(emptyHtml, /Нет лидов у сотрудников и нет звонков\./u);
+  assert.match(emptyHtml, /Нет продаж в этом месяце, нет лидов и звонков у сотрудников\./u);
+  assert.doesNotMatch(emptyHtml, /За сотрудниками закреплено/u, "no warning when most leads have an owner");
   assert.match(show({ read: { status: "unavailable" }, sales: null, periodText: "" }), /Не удалось загрузить/u);
   assert.match(show({ read: { status: "denied" }, sales: null, periodText: "" }), /Нет доступа/u);
 });

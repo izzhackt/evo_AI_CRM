@@ -2230,5 +2230,58 @@
     "sourceUrl": "https://apply.china-admissions.com/university/zhejiang-university-science-and-technology/",
     "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
     "licenseUrl": "https://apply.china-admissions.com/university/zhejiang-university-science-and-technology/"
+  },
+  "bohai-university": {
+    "path": "owner-file:bohai-university_studyinchina_1.jpg",
+    "author": "Bohai University — фото с сайта агентства studyinchina, прислал владелец; фотограф не указан",
+    "title": "Bohai University, фото с сайта агентства",
+    "caption": "Кампус Bohai University; фотография с сайта агентства",
+    "sourceUrl": "https://studyinchinas.com/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://studyinchinas.com/",
+    "ownerFile": {
+      "sha256": "266b766b991e051293ad3d0da347a42edeace5cfdedb0da4fa5c1c5534fc62d2",
+      "site": "studyinchina"
+    }
+  },
+  "shanghai-lixin-university-of-accounting-and-finance": {
+    "path": "owner-file:shanghai-lixin-university-of-accounting-and-finance_eduprchina_3.jpg",
+    "author": "Shanghai Lixin University of Accounting and Finance — фото с сайта агентства eduprchina, прислал владелец; фотограф не указан",
+    "title": "Shanghai Lixin University of Accounting and Finance, фото с сайта агентства",
+    "caption": "Кампус Shanghai Lixin University of Accounting and Finance; фотография с сайта агентства",
+    "sourceUrl": "https://www.eduprchina.com/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://www.eduprchina.com/",
+    "ownerFile": {
+      "sha256": "38a7219524959d831130d08d5c2b9d920b5e19469b24a0eea033e7b9840ef181",
+      "site": "eduprchina"
+    }
+  },
+  "university-of-science-and-technology-liaoning": {
+    "path": "owner-file:university-of-science-and-technology-liaoning_eduprchina_6.jpg",
+    "author": "University of Science and Technology Liaoning — фото с сайта агентства eduprchina, прислал владелец; фотограф не указан",
+    "title": "University of Science and Technology Liaoning, фото с сайта агентства",
+    "caption": "Кампус University of Science and Technology Liaoning; фотография с сайта агентства",
+    "sourceUrl": "https://www.eduprchina.com/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://www.eduprchina.com/",
+    "ownerFile": {
+      "sha256": "a69fb4b833f0c8ac5dc0fd9919c425ac9b25defeb78ba04a3693ac4695e8cbe5",
+      "site": "eduprchina"
+    }
+  },
+  "fuzhou-university-of-international-studies-and-trade": {
+    "path": "owner-file:fuzhou-university-of-international-studies-and-trade_studyinchina_1_upscaled.jpg",
+    "author": "Fuzhou University of International Studies and Trade — фото с сайта агентства studyinchina, прислал владелец; фотограф не указан",
+    "title": "Fuzhou University of International Studies and Trade, фото с сайта агентства",
+    "caption": "Кампус Fuzhou University of International Studies and Trade; фотография с сайта агентства",
+    "sourceUrl": "https://studyinchinas.com/",
+    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+    "licenseUrl": "https://studyinchinas.com/",
+    "ownerFile": {
+      "sha256": "f148f12c491b02dbd8b70d6c4f9f5666b45dcaa2e553027c7067bc2e3bc03776",
+      "site": "studyinchina",
+      "note": "увеличено из 375 px, 07.12.2026"
+    }
   }
 }

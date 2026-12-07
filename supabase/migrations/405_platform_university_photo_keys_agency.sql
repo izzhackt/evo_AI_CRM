@@ -1,10 +1,10 @@
 -- ============================================================
 -- 405_platform_university_photo_keys_agency.sql
 --
--- Фото карточек Китая, найденных владельцем на сайте агентства China Admissions (решение владельца 07.12.2026 «да мой риск /
+-- Фото карточек Китая с сайтов агентств China Admissions, studyinchina и eduprchina (решение владельца 07.12.2026 «да мой риск /
 -- ставь», узкая категория прав `agency_media_owner_accepted`, src/lib/university-photo-rights.ts). Проверка карточки допускает
 -- только ключи фото из закрытого списка `value->>'photoKey' IN (...)` (151, 353, 365); он равен ключам
--- src/lib/university-photo-library.json. Добавляются ровно 5 ключей новых записей библиотеки, по одному на карточку (ключ фото
+-- src/lib/university-photo-library.json. Добавляются ровно 9 ключей новых записей библиотеки, по одному на карточку (ключ фото
 -- равен ключу карточки). Остальная проверка карточки не меняется.
 --
 -- Тело `platform_private.valid_university_content(jsonb)` меняется заменой одного проверенного фрагмента (шаблон 353, 365):
@@ -21,7 +21,7 @@ DECLARE
   definition TEXT;
   found TEXT[];
   old_list TEXT;
-  new_keys CONSTANT TEXT[] := ARRAY['china-west-normal-university', 'fujian-agriculture-and-forestry-university', 'henan-university-of-science-and-technology', 'huanghuai-university', 'zhejiang-university-of-science-and-technology'];
+  new_keys CONSTANT TEXT[] := ARRAY['china-west-normal-university', 'fujian-agriculture-and-forestry-university', 'henan-university-of-science-and-technology', 'huanghuai-university', 'zhejiang-university-of-science-and-technology', 'bohai-university', 'shanghai-lixin-university-of-accounting-and-finance', 'university-of-science-and-technology-liaoning', 'fuzhou-university-of-international-studies-and-trade'];
   k TEXT;
   occurrences INTEGER;
 BEGIN

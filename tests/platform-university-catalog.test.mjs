@@ -6,6 +6,7 @@ import test from "node:test";
 import { build } from "esbuild";
 import { parseUniversityContent, parseUniversityDrafts, parseUniversityFilters, parseUniversityPage, readUniversityContent, universityPublicUrl, UNIVERSITY_PHOTOS } from "../src/lib/platform-university-catalog.ts";
 import { universityBatchRequestId, universityContentHash, universityBatchRows } from "../src/lib/server/university-catalog-batch.ts";
+import { isAgencyMediaLicense, ownerFileName } from "../src/lib/university-photo-rights.ts";
 import { universityPhotoUrl } from "../src/lib/university-photo-url.ts";
 import { photoKeyForCard } from "../scripts/catalog/china-photos-sql.mjs";
 // The reader resolves managed photo addresses from NEXT_PUBLIC_SUPABASE_URL (docs/runbooks/selfhosted-cutover.md).
@@ -32,7 +33,7 @@ test("the complete real research package parses, has campus photos, and retains 
     assert.ok(entry.content.photoKey, entry.key);
     const photo = UNIVERSITY_PHOTOS[entry.content.photoKey];
     assert.ok(photo?.caption && photo.author && photo.title && photo.license, entry.key);
-    assert.ok(photo.path.startsWith("https://"), entry.key);
+    assert.ok(photo.path.startsWith("https://") || ownerFileName(photo.path) !== null, entry.key);
     assert.ok(universityPublicUrl(photo.sourceUrl), entry.key);
   }
   for (const old of acceptedIdentities) {
@@ -265,11 +266,21 @@ test("real catalogue content renders known facts without missing-field or intake
     // PORT-9d: the photo comes from our managed bucket once the manifest says migrated, otherwise from the library's hotlink.
     if (content.photoKey === null) assert.ok(AWAITING_PHOTO.has(key) || WORKSHEET_CARD({ content }), `${key}: only cards awaiting a photo may have none`);
     else {
-    assert.ok(html.includes(`src="${escape(universityPhotoUrl(content.photoKey) ?? UNIVERSITY_PHOTOS[content.photoKey].path)}"`), `${key}: real photo markup`);
+    const agencyPhoto = isAgencyMediaLicense(UNIVERSITY_PHOTOS[content.photoKey].license);
+    const photoSrc = universityPhotoUrl(content.photoKey);
+    // A photo from an owner file has no address until it is in our bucket: no markup, never the file name as an address.
+    if (photoSrc !== null) assert.ok(html.includes(`src="${escape(photoSrc)}"`), `${key}: real photo markup`);
+    else assert.doesNotMatch(html, /src="owner-file:/u, `${key}: no file name as an address`);
+    if (agencyPhoto) {
+      // Owner decision 07.12.2026: the agency photo carries no caption, no source and no licence on screen.
+      assert.doesNotMatch(html, /data-photo-credit/u, `${key}: no credit line for an agency photo`);
+      assert.equal(html.includes(`href="${escape(UNIVERSITY_PHOTOS[content.photoKey].licenseUrl)}"`), false, `${key}: no source link for an agency photo`);
+    } else {
     assert.ok(html.includes(`href="${escape(UNIVERSITY_PHOTOS[content.photoKey].licenseUrl)}"`), `${key}: photo attribution`);
     // Э6: one short Russian credit line — author, licence, «кадрировано»; no English licence notes.
     assert.match(html, /data-photo-credit="">Фото: <a\b[^>]*>[^<]+<span class="sr-only">[^<]*<\/span><\/a> · <a\b[^>]*>[^<]+<span class="sr-only">[^<]*<\/span><\/a> · кадрировано</u, `${key}: credit line`);
     assert.doesNotMatch(html, /embedding|no reuse license|All rights reserved|Public domain/u, `${key}: licence note translated`);
+    }
     }
     const articles = [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)].map((match) => match[1]);
     assert.equal(articles.length, content.programs.length, `${key}: authored programmes retained`);

@@ -1,6 +1,7 @@
 import { Icon } from "@/components/icons";
 import { UniversityPhotoFrame } from "@/components/platform/universities/UniversityPhotoFrame";
 import { UNIVERSITY_PHOTOS, type UniversityContent } from "@/lib/platform-university-catalog";
+import { isAgencyMediaLicense } from "@/lib/university-photo-rights";
 import { universityPhotoSrcSet, universityPhotoUrl } from "@/lib/university-photo-url";
 import { photoAuthorRu, photoLicenseRu } from "@/lib/v3/university-view";
 
@@ -15,13 +16,15 @@ import { photoAuthorRu, photoLicenseRu } from "@/lib/v3/university-view";
  *   наборов); под ней одна короткая строка авторства по-русски — автор со ссылкой на источник
  *   (английские пометки при имени переведены), лицензия со ссылкой, «кадрировано» (фото обрезано под рамку).
  *   Нет фото — подпись «Проверенное фото кампуса пока не добавлено», как было.
+ * - Фото категории «с сайта агентства» (`agency_media_owner_accepted`, решение владельца 07.12.2026) подписи не имеет вообще:
+ *   «У фото нет подписей» (docs/design/v3/product.md); источник и дата лежат только в данных.
  * - `cover` — обложка карточки «Об университете» во всю её ширину (25.11.2026), та же строка авторства; нет фото
  *   или оно не загрузилось — места под него нет.
  */
 export function UniversityPhoto({ content, variant }: { content: Pick<UniversityContent, "photoKey">; variant: "thumb" | "side" | "cover" }) {
   const photo = content.photoKey ? UNIVERSITY_PHOTOS[content.photoKey] : null;
-  // PORT-9d: managed-URL после migrated=true в манифесте, иначе прежний hotlink.
-  const src = universityPhotoUrl(content.photoKey) ?? photo?.path ?? null;
+  // PORT-9d: managed-URL после migrated=true в манифесте, иначе прежний hotlink; файл владельца без копии в бакете - null.
+  const src = universityPhotoUrl(content.photoKey);
   if (variant === "thumb") {
     const empty = "grid size-12 shrink-0 place-items-center rounded-nav border border-border bg-surface-2 text-fg-3";
     if (!photo || src === null) {
@@ -38,12 +41,14 @@ export function UniversityPhoto({ content, variant }: { content: Pick<University
     if (!photo || src === null) return <div className={emptyClassName}>Проверенное фото кампуса пока не добавлено</div>;
     return (
       <UniversityPhotoFrame src={src} srcSet={universityPhotoSrcSet(content.photoKey, [480, 800])} sizes="(min-width: 1024px) 320px, 100vw" priority alt={photo.caption} className="min-w-0" imageClassName="aspect-[4/3] w-full rounded-card border border-border bg-surface-2 object-cover" emptyClassName={emptyClassName} failedText="Не удалось загрузить фото кампуса">
-        <figcaption className="t-meta mt-1.5 text-fg-3 [overflow-wrap:anywhere]" data-photo-credit="">
+        {!isAgencyMediaLicense(photo.license) && (
+          <figcaption className="t-meta mt-1.5 text-fg-3 [overflow-wrap:anywhere]" data-photo-credit="">
           Фото: <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">{photoAuthorRu(photo.author)}<span className="sr-only"> (в новой вкладке)</span></a>
           {" · "}
           <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">{photoLicenseRu(photo.license)}<span className="sr-only"> (в новой вкладке)</span></a>
           {" · кадрировано"}
         </figcaption>
+        )}
       </UniversityPhotoFrame>
     );
   }
@@ -52,12 +57,14 @@ export function UniversityPhoto({ content, variant }: { content: Pick<University
   if (!photo || src === null) return null;
   return (
     <UniversityPhotoFrame src={src} srcSet={universityPhotoSrcSet(content.photoKey, [480, 960, 1440])} sizes="(min-width: 1024px) 960px, 100vw" priority alt={photo.caption} className="v3-uni-photo min-w-0" imageClassName="aspect-[16/9] max-h-80 w-full bg-surface-2 object-cover @3xl:aspect-[5/2]" emptyClassName="hidden" failedText="">
-      <figcaption className="t-caption px-4 pt-2 text-fg-3 [overflow-wrap:anywhere] sm:px-5" data-photo-credit="">
+      {!isAgencyMediaLicense(photo.license) && (
+        <figcaption className="t-caption px-4 pt-2 text-fg-3 [overflow-wrap:anywhere] sm:px-5" data-photo-credit="">
         Фото: <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">{photoAuthorRu(photo.author)}<span className="sr-only"> (в новой вкладке)</span></a>
         {" · "}
         <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">{photoLicenseRu(photo.license)}<span className="sr-only"> (в новой вкладке)</span></a>
         {" · кадрировано"}
       </figcaption>
+      )}
     </UniversityPhotoFrame>
   );
 }

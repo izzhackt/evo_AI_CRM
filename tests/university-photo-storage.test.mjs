@@ -135,7 +135,7 @@ test("staff screens fall back to the library address until migrated; the student
     const entry = manifest.entries[key];
     assert.equal(
       resolved,
-      entry.migrated === true ? `${UNIVERSITY_PHOTO_PUBLIC_BASE_URL}/${entry.objectPath}` : record.path,
+      entry.migrated === true ? `${UNIVERSITY_PHOTO_PUBLIC_BASE_URL}/${entry.objectPath}` : record.path.startsWith("https://") ? record.path : null,
       key,
     );
   }
@@ -188,7 +188,7 @@ test("committed manifest schema is complete, honest and attribution-preserving",
   for (const [key, entry] of Object.entries(manifest.entries)) {
     const record = library[key];
     assert.deepEqual(
-      Object.keys(entry).filter(field => !["derivedFrom", "acceptedOn", "takedown"].includes(field)).sort(),
+      Object.keys(entry).filter(field => !["derivedFrom", "acceptedOn", "takedown", "ownerFile", "provenance", "note"].includes(field)).sort(),
       ["attribution", "bytes", "contentType", "finalUrl", "license", "licenseUrl", "migrated",
         "objectPath", "pageUrl", "reason", "rights", "sha256", "sourceUrl", "status"],
       key,
@@ -209,6 +209,14 @@ test("committed manifest schema is complete, honest and attribution-preserving",
     if (entry.rights === PHOTO_RIGHTS_AGENCY_MEDIA) {
       assert.equal(entry.acceptedOn, "2026-12-07", key);
       assert.match(entry.takedown, /within 24 hours/u, key);
+    }
+    // Файл владельца: записи манифеста и библиотеки называют один и тот же файл (sha256), с пометкой и без текста для экрана.
+    assert.equal(Object.hasOwn(entry, "ownerFile"), record.ownerFile !== undefined, key);
+    if (record.ownerFile) {
+      assert.equal(entry.ownerFile.sha256, record.ownerFile.sha256, key);
+      assert.equal(entry.rights, PHOTO_RIGHTS_AGENCY_MEDIA, key);
+      assert.match(entry.provenance, /^прислал владелец 07\.12\.2026, сайт агентства (?:studyinchina|eduprchina)$/u, key);
+      if (entry.status === "verified" && !entry.derivedFrom) assert.equal(entry.sha256, record.ownerFile.sha256, key);
     }
     // Атрибуция CC переживает миграцию байт-в-байт: манифест дублирует библиотеку.
     assert.equal(entry.sourceUrl, record.path, key);
@@ -344,8 +352,10 @@ test("agency media: only the listed cards, only from the agency domain named for
   assert.equal(agencyMediaAllowed(key, record), true);
   assert.equal(universityPhotoRights(key, record, new Map()), PHOTO_RIGHTS_AGENCY_MEDIA, "no student-catalogue site is needed");
   // Another university with the same photo and licence: not on the list.
-  assert.equal(agencyMediaAllowed("bohai-university", record), false);
-  assert.equal(universityPhotoRights("bohai-university", record, new Map()), null);
+  assert.equal(agencyMediaAllowed("peking-university", record), false);
+  assert.equal(universityPhotoRights("peking-university", record, new Map()), null);
+  // A card that takes an owner file does not take an address: the same record with an https path is refused.
+  assert.equal(agencyMediaAllowed("bohai-university", { ...record, sourceUrl: "https://studyinchinas.com/", path: "https://studyinchinas.com/a.jpg" }), false);
   // Another agency domain, for the page or for the file itself, for the listed card.
   assert.equal(agencyMediaAllowed(key, { ...record, sourceUrl: "https://studyinchinas.com/university/huanghuai-university/" }), false);
   assert.equal(agencyMediaAllowed(key, { ...record, path: "https://cdn.other-agency.example/huanghuai.png" }), false);
@@ -377,6 +387,97 @@ test("agency media: only the listed cards, only from the agency domain named for
   assert.equal(entry.acceptedOn, "2026-12-07");
   assert.match(entry.takedown, /within 24 hours/u);
   assert.equal(entry.migrated, false);
+});
+
+test("owner file: the bytes come from disk and must match the sha256; missing, wrong sha and other categories are errors", async () => {
+  const bytes = await sharp(Buffer.from(Array.from({ length: 64 * 64 * 3 }, (_, index) => (index * 37 + (index >> 3)) % 256)), { raw: { width: 64, height: 64, channels: 3 } })
+    .jpeg({ quality: 95 }).toBuffer();
+  assert.ok(bytes.byteLength >= 1024);
+  const key = "bohai-university", name = "bohai-university_studyinchina_1.jpg";
+  const record = { path: `owner-file:${name}`, author: "Bohai University — фото с сайта агентства studyinchina, прислал владелец; фотограф не указан",
+    title: "Bohai University, фото с сайта агентства", caption: "Кампус Bohai University; фотография с сайта агентства",
+    sourceUrl: "https://studyinchinas.com/", license: AGENCY_MEDIA_LICENSE, licenseUrl: "https://studyinchinas.com/",
+    ownerFile: { sha256: sha256(bytes), site: "studyinchina", note: "увеличено из 375 px, 07.12.2026" } };
+  const files = new Map([[name, bytes]]);
+  const readOwnerFile = file => files.get(file) ?? null;
+  const never = () => assert.fail("an owner file must not touch the network");
+
+  // The rule: the listed card, its agency site and a file with a name and a sha256.
+  assert.equal(agencyMediaAllowed(key, record), true);
+  assert.equal(universityPhotoRights(key, record, new Map()), PHOTO_RIGHTS_AGENCY_MEDIA);
+  assert.deepEqual(libraryEntryProblems(key, record), []);
+  // Other categories and cards never take an owner file: an open licence, official media, a card off the list, another site.
+  assert.equal(universityPhotoRights(key, { ...record, license: "CC BY 4.0" }, new Map()), null);
+  assert.equal(universityPhotoRights(key, { ...record, license: "Official-source embedding; no reuse license stated" }, new Map([[key, ["https://studyinchinas.com/"]]])), null);
+  assert.equal(universityPhotoRights("peking-university", record, new Map()), null);
+  assert.equal(agencyMediaAllowed(key, { ...record, ownerFile: { ...record.ownerFile, site: "eduprchina" } }), false);
+  assert.equal(agencyMediaAllowed(key, { ...record, sourceUrl: "https://www.eduprchina.com/", licenseUrl: "https://www.eduprchina.com/" }), false);
+  assert.equal(agencyMediaAllowed(key, { ...record, ownerFile: { ...record.ownerFile, sha256: "xyz" } }), false);
+  assert.equal(agencyMediaAllowed(key, { ...record, path: "owner-file:../secret.jpg" }), false);
+  // An owner file without the matching shape is an invalid library entry, not a quiet skip.
+  assert.deepEqual(libraryEntryProblems(key, { ...record, ownerFile: undefined }), ["owner_file_mismatch"]);
+  assert.deepEqual(libraryEntryProblems(key, { ...record, path: "https://studyinchinas.com/a.jpg" }), ["owner_file_mismatch"]);
+  assert.deepEqual(libraryEntryProblems(key, { ...record, ownerFile: { sha256: "xyz", site: "studyinchina" } }), ["owner_file_invalid"]);
+  assert.deepEqual(libraryEntryProblems(key, { ...record, path: "owner-file:../a.jpg" }), ["path_owner_file_name"]);
+
+  // check: the right sha passes; the manifest says whose file it is and carries the note, with no network call.
+  const ok = await checkUniversityPhotoMigration({ library: { [key]: record }, sites: new Map(), fetchImpl: never, readOwnerFile });
+  assert.equal(ok.exitCode, 0);
+  const entry = ok.manifest.entries[key];
+  assert.equal(entry.status, "verified");
+  assert.equal(entry.rights, PHOTO_RIGHTS_AGENCY_MEDIA);
+  assert.equal(entry.sha256, sha256(bytes));
+  assert.equal(entry.sourceUrl, record.path);
+  assert.deepEqual(entry.ownerFile, { sha256: sha256(bytes) });
+  assert.equal(entry.provenance, "прислал владелец 07.12.2026, сайт агентства studyinchina");
+  assert.equal(entry.note, "увеличено из 375 px, 07.12.2026");
+  assert.equal(entry.migrated, false);
+
+  // check: a wrong sha, a missing file and a file that is not an image fail the whole run and write no manifest.
+  const wrongSha = await checkUniversityPhotoMigration({ library: { [key]: record }, sites: new Map(), fetchImpl: never, readOwnerFile: () => Buffer.concat([bytes, Buffer.from("x")]) });
+  assert.equal(wrongSha.exitCode, 1);
+  assert.equal(wrongSha.manifest, null);
+  assert.deepEqual(wrongSha.report.ownerFailures, [{ key, reason: "owner_file_sha_mismatch" }]);
+  const missing = await checkUniversityPhotoMigration({ library: { [key]: record }, sites: new Map(), fetchImpl: never, readOwnerFile: () => null });
+  assert.equal(missing.exitCode, 1);
+  assert.equal(missing.manifest, null);
+  assert.deepEqual(missing.report.ownerFailures, [{ key, reason: "owner_file_missing" }]);
+  const notImage = Buffer.alloc(2048, 7);
+  const garbage = await checkUniversityPhotoMigration({ library: { [key]: { ...record, ownerFile: { ...record.ownerFile, sha256: sha256(notImage) } } }, sites: new Map(), fetchImpl: never, readOwnerFile: () => notImage });
+  assert.equal(garbage.exitCode, 1);
+  assert.match(garbage.report.ownerFailures[0].reason, /^unsupported_content_type/u);
+
+  // apply: the bytes are read from disk, compared with the sha256 and uploaded; a missing or changed file is an error.
+  const manifestOf = value => ({ ...ok.manifest, entries: { [key]: value } });
+  const calls = [];
+  let bucketReads = 0;
+  const fetchImpl = async (url, init = {}) => {
+    const method = init.method ?? "GET";
+    calls.push(`${method} ${url}`);
+    if (url.endsWith(`/storage/v1/bucket/${UNIVERSITY_PHOTO_BUCKET.id}`)) {
+      bucketReads += 1;
+      return Response.json({ ...UNIVERSITY_PHOTO_BUCKET, allowed_mime_types: [...UNIVERSITY_PHOTO_BUCKET.allowed_mime_types] });
+    }
+    if (method === "POST" && url.endsWith(`/storage/v1/object/${UNIVERSITY_PHOTO_BUCKET.id}/${key}.jpg`)) {
+      assert.equal(sha256(Buffer.from(init.body)), sha256(bytes));
+      return Response.json({ Key: `${key}.jpg` }, { status: 200 });
+    }
+    if (url === universityPhotoPublicUrl(`${key}.jpg`)) return imageResponse(bytes);
+    throw new Error(`unexpected request: ${method} ${url}`);
+  };
+  const applied = await applyUniversityPhotoMigration({ environment: applyEnvironment, manifest: manifestOf(entry), fetchImpl, readOwnerFile });
+  assert.equal(applied.exitCode, 0);
+  assert.deepEqual(applied.report.uploaded, [key]);
+  assert.equal(applied.manifest.entries[key].migrated, true);
+  assert.equal(calls.filter(call => call.includes("owner-file")).length, 0, "the owner file name is never fetched as an address");
+  for (const [label, read, reason] of [["missing", () => null, "owner_file_missing"], ["changed", () => Buffer.concat([bytes, Buffer.from("x")]), "owner_file_sha_mismatch"]]) {
+    const failed = await applyUniversityPhotoMigration({ environment: applyEnvironment, manifest: manifestOf(entry), readOwnerFile: read,
+      fetchImpl: async (url, init = {}) => url.includes("/storage/v1/bucket") ? fetchImpl(url, init) : assert.fail(`${label}: nothing may be uploaded`) });
+    assert.equal(failed.exitCode, 1, label);
+    assert.deepEqual(failed.report.failures, [{ key, reason }], label);
+    assert.equal(failed.manifest.entries[key].migrated, false, label);
+    assert.equal(failed.manifest.entries[key].status, "verified", `${label}: the entry stays as it was`);
+  }
 });
 
 test("check --only re-checks named keys and keeps every other entry byte for byte", async () => {

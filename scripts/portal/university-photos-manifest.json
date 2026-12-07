@@ -1,12 +1,12 @@
 {
   "schema": "evo-university-photos-manifest/v1",
-  "generatedAt": "2026-12-07T07:09:14.204Z",
+  "generatedAt": "2026-12-07T07:17:51.141Z",
   "projectRef": "selfhosted",
   "bucket": "portal-university-photos",
   "source": "src/lib/university-photo-library.json",
   "totals": {
-    "entries": 248,
-    "verified": 237,
+    "entries": 252,
+    "verified": 241,
     "ineligible": 9,
     "failed": 2,
     "migrated": 225
@@ -370,6 +370,28 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "bohai-university": {
+      "sourceUrl": "owner-file:bohai-university_studyinchina_1.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://studyinchinas.com/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://studyinchinas.com/",
+      "attribution": "Bohai University — фото с сайта агентства studyinchina, прислал владелец; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "266b766b991e051293ad3d0da347a42edeace5cfdedb0da4fa5c1c5534fc62d2",
+      "bytes": 183398,
+      "contentType": "image/jpeg",
+      "objectPath": "bohai-university.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder",
+      "ownerFile": {
+        "sha256": "266b766b991e051293ad3d0da347a42edeace5cfdedb0da4fa5c1c5534fc62d2"
+      },
+      "provenance": "прислал владелец 07.12.2026, сайт агентства studyinchina"
     },
     "brno-university-of-technology": {
       "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Budova_VUT_Anton%C3%ADnsk%C3%A1.jpg/1280px-Budova_VUT_Anton%C3%ADnsk%C3%A1.jpg",
@@ -925,6 +947,29 @@
       "migrated": false,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder"
+    },
+    "fuzhou-university-of-international-studies-and-trade": {
+      "sourceUrl": "owner-file:fuzhou-university-of-international-studies-and-trade_studyinchina_1_upscaled.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://studyinchinas.com/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://studyinchinas.com/",
+      "attribution": "Fuzhou University of International Studies and Trade — фото с сайта агентства studyinchina, прислал владелец; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "f148f12c491b02dbd8b70d6c4f9f5666b45dcaa2e553027c7067bc2e3bc03776",
+      "bytes": 169891,
+      "contentType": "image/jpeg",
+      "objectPath": "fuzhou-university-of-international-studies-and-trade.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder",
+      "ownerFile": {
+        "sha256": "f148f12c491b02dbd8b70d6c4f9f5666b45dcaa2e553027c7067bc2e3bc03776"
+      },
+      "provenance": "прислал владелец 07.12.2026, сайт агентства studyinchina",
+      "note": "увеличено из 375 px, 07.12.2026"
     },
     "gannan-normal-university": {
       "sourceUrl": "https://www.gnnu.edu.cn/__local/9/3C/1F/5F62FD4639F52E984CB92FF48D1_1446C266_48B2F.jpg",
@@ -2389,6 +2434,28 @@
       "reason": null,
       "migrated": true
     },
+    "shanghai-lixin-university-of-accounting-and-finance": {
+      "sourceUrl": "owner-file:shanghai-lixin-university-of-accounting-and-finance_eduprchina_3.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.eduprchina.com/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://www.eduprchina.com/",
+      "attribution": "Shanghai Lixin University of Accounting and Finance — фото с сайта агентства eduprchina, прислал владелец; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "38a7219524959d831130d08d5c2b9d920b5e19469b24a0eea033e7b9840ef181",
+      "bytes": 189157,
+      "contentType": "image/jpeg",
+      "objectPath": "shanghai-lixin-university-of-accounting-and-finance.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder",
+      "ownerFile": {
+        "sha256": "38a7219524959d831130d08d5c2b9d920b5e19469b24a0eea033e7b9840ef181"
+      },
+      "provenance": "прислал владелец 07.12.2026, сайт агентства eduprchina"
+    },
     "shanghai-normal-university": {
       "sourceUrl": "https://cls.shnu.edu.cn/_upload/article/images/d4/59/c63bc1bc464a9b324c159cfb35c8/411b3cf6-7730-40f8-8cb1-d7e342d13d4c.jpg",
       "finalUrl": null,
@@ -3385,6 +3452,28 @@
         "width": 5400,
         "height": 3200
       }
+    },
+    "university-of-science-and-technology-liaoning": {
+      "sourceUrl": "owner-file:university-of-science-and-technology-liaoning_eduprchina_6.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.eduprchina.com/",
+      "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
+      "licenseUrl": "https://www.eduprchina.com/",
+      "attribution": "University of Science and Technology Liaoning — фото с сайта агентства eduprchina, прислал владелец; фотограф не указан",
+      "rights": "agency_media_owner_accepted",
+      "sha256": "a69fb4b833f0c8ac5dc0fd9919c425ac9b25defeb78ba04a3693ac4695e8cbe5",
+      "bytes": 103484,
+      "contentType": "image/jpeg",
+      "objectPath": "university-of-science-and-technology-liaoning.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "acceptedOn": "2026-12-07",
+      "takedown": "removed within 24 hours on request of the rights holder",
+      "ownerFile": {
+        "sha256": "a69fb4b833f0c8ac5dc0fd9919c425ac9b25defeb78ba04a3693ac4695e8cbe5"
+      },
+      "provenance": "прислал владелец 07.12.2026, сайт агентства eduprchina"
     },
     "university-of-science-and-technology-of-china-ustc": {
       "sourceUrl": "https://en.ustc.edu.cn/style/home-banner5.jpg",

@@ -66,7 +66,10 @@ export function resolveUniversityPhotoUrl(
 ): string | null {
   if (photoKey === null || !Object.hasOwn(photos, photoKey)) return null;
   const objectPath = managedObjectPath(photoKey, entries);
-  return objectPath === null ? photos[photoKey].path : `${baseUrl}/${objectPath}`;
+  if (objectPath !== null) return `${baseUrl}/${objectPath}`;
+  // Файл владельца (`owner-file:<имя>`) не адрес: пока его нет в нашем бакете, показывать нечего.
+  const fallback = photos[photoKey].path;
+  return fallback.startsWith("https://") ? fallback : null;
 }
 
 /**

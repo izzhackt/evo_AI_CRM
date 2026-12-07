@@ -2,9 +2,9 @@
 -- Boundary suite for migration 405 «ключи фото карточек Китая с сайта агентства». Runs on the real chain right after 405
 -- inside one transaction that is rolled back. Synthetic data only.
 --
--- Proves: the 5 new keys are accepted by the card validator that stage_university_catalog_publication calls, the older keys
+-- Proves: the 9 new keys are accepted by the card validator that stage_university_catalog_publication calls, the older keys
 -- (151, 353, 365) still are, other university keys and near misses are refused, a null key is still accepted, the rest of
--- the validation still refuses, the allow-list holds exactly the 248 library keys, and the function keeps STABLE, an empty
+-- the validation still refuses, the allow-list holds exactly the 252 library keys, and the function keeps STABLE, an empty
 -- search_path and no grant for any client role.
 BEGIN;
 
@@ -33,24 +33,25 @@ $$;
 SELECT pg_temp.a405_assert(platform_private.valid_university_content(pg_temp.a405_card(k)), 'new key ' || k || ' is accepted')
 FROM unnest(ARRAY[
   'china-west-normal-university', 'fujian-agriculture-and-forestry-university', 'henan-university-of-science-and-technology',
-  'huanghuai-university', 'zhejiang-university-of-science-and-technology'
+  'huanghuai-university', 'zhejiang-university-of-science-and-technology', 'bohai-university',
+  'shanghai-lixin-university-of-accounting-and-finance', 'university-of-science-and-technology-liaoning',
+  'fuzhou-university-of-international-studies-and-trade'
 ]) AS k;
 SELECT pg_temp.a405_assert(platform_private.valid_university_content(pg_temp.a405_card(k)), 'old key ' || k || ' is still accepted')
 FROM unnest(ARRAY['sunway', 'um', 'inti-penang', 'anhui-jianzhu-university', 'zhengzhou-university', 'harbin-institute-of-technology-shenzhen',
   'tsinghua-university']) AS k;
 SELECT pg_temp.a405_assert(platform_private.valid_university_content(pg_temp.a405_card(NULL)), 'a null key is accepted');
--- Other universities of the same agency list (no photo accepted for them) and near misses stay refused.
+-- Other universities of the agency lists (no photo accepted for them) and near misses stay refused.
 SELECT pg_temp.a405_assert(NOT platform_private.valid_university_content(pg_temp.a405_card(k)), 'key ' || k || ' is refused')
-FROM unnest(ARRAY['bohai-university', 'shanghai-lixin-university-of-accounting-and-finance', 'university-of-science-and-technology-liaoning',
-  'fuzhou-university-of-international-studies-and-trade', 'huanghuai-university ', 'HUANGHUAI-UNIVERSITY', 'huanghuai-university-campus', '']) AS k;
+FROM unnest(ARRAY['huanghuai-university ', 'HUANGHUAI-UNIVERSITY', 'huanghuai-university-campus', '']) AS k;
 SELECT pg_temp.a405_assert(NOT platform_private.valid_university_content(jsonb_set(pg_temp.a405_card('huanghuai-university'), '{programs,0,level}', '"phd"')),
   'the rest of the validation still refuses');
 
 SELECT pg_temp.a405_assert(
   (SELECT count(*) FROM regexp_matches(
      (regexp_match(pg_get_functiondef('platform_private.valid_university_content(jsonb)'::regprocedure), 'value->>''photoKey'' IN \(([^)]*)\)'))[1],
-     '''[a-z0-9-]+''', 'g')) = 248,
-  'the allow-list holds exactly the 248 library keys');
+     '''[a-z0-9-]+''', 'g')) = 252,
+  'the allow-list holds exactly the 252 library keys');
 SELECT pg_temp.a405_assert(
   (SELECT p.provolatile = 's' AND NOT p.prosecdef AND p.proconfig = ARRAY['search_path=""']
      FROM pg_proc p WHERE p.oid = 'platform_private.valid_university_content(jsonb)'::regprocedure),

@@ -31,7 +31,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { getPlatformSupabaseBackendConfig } from "../../src/lib/server/platform-supabase-backend-config.ts";
@@ -40,6 +40,8 @@ import {
   agencyMediaAllowed,
   isOfficialMediaLicense,
   onOfficialSite,
+  OWNER_FILE_PREFIX,
+  ownerFileName,
   PHOTO_RIGHTS_AGENCY_MEDIA,
   PHOTO_RIGHTS_OFFICIAL_MEDIA,
   PHOTO_RIGHTS_OPEN_LICENSE,
@@ -69,6 +71,10 @@ const REVIEWED_BUNDLES = Object.freeze(["china", "malaysia", "europe", "turkey",
 
 export const AGENCY_MEDIA_ACCEPTED_ON = "2026-12-07";
 export const AGENCY_MEDIA_TAKEDOWN = "removed within 24 hours on request of the rights holder";
+/** Папка файлов владельца (в Git не лежит): `EVO_OWNER_PHOTO_DIR` или папка присланных 07.12.2026 рядом с проектом. */
+export const OWNER_PHOTO_DIR_DEFAULT = fileURLToPath(new URL("../../data/private/china-2026-12-07-photos/img/", import.meta.url));
+export const ownerPhotoDir = (environment = process.env) => environment.EVO_OWNER_PHOTO_DIR || OWNER_PHOTO_DIR_DEFAULT;
+const OWNER_FILE_SITES = Object.freeze(["studyinchina", "eduprchina"]);
 class MigrationError extends Error { constructor(code) { super(code); this.code = code; } }
 const fail = code => { throw new MigrationError(code); };
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -110,8 +116,14 @@ export function libraryEntryProblems(key, entry) {
   for (const field of LIBRARY_FIELDS) {
     const value = entry[field];
     if (typeof value !== "string" || value.trim().length === 0) problems.push(`${field}_missing`);
-    else if (["path", "sourceUrl", "licenseUrl"].includes(field) && !value.startsWith("https://")) problems.push(`${field}_not_https`);
+    else if (field === "path" && value.startsWith(OWNER_FILE_PREFIX)) {
+      if (ownerFileName(value) === null) problems.push("path_owner_file_name");
+    } else if (["path", "sourceUrl", "licenseUrl"].includes(field) && !value.startsWith("https://")) problems.push(`${field}_not_https`);
   }
+  const owner = entry.ownerFile, isOwnerPath = typeof entry.path === "string" && entry.path.startsWith(OWNER_FILE_PREFIX);
+  if (isOwnerPath !== (owner !== undefined)) problems.push("owner_file_mismatch");
+  else if (owner !== undefined && (owner === null || typeof owner !== "object" || !/^[0-9a-f]{64}$/u.test(owner.sha256 ?? "")
+    || !OWNER_FILE_SITES.includes(owner.site) || (owner.note !== undefined && typeof owner.note !== "string"))) problems.push("owner_file_invalid");
   return problems;
 }
 export const licenseAllowsRedistribution = license => REDISTRIBUTABLE_LICENSES.includes(license);
@@ -141,6 +153,8 @@ export function readStudentCatalogSites() {
  * владельца 07.12.2026, src/lib/university-photo-rights.ts); иначе null.
  */
 export function universityPhotoRights(key, record, sites) {
+  // Файл владельца разрешён только в агентской категории и только для её карточек: ни открытая лицензия, ни официальные медиа его не пропускают.
+  if (record.ownerFile !== undefined || String(record.path).startsWith(OWNER_FILE_PREFIX)) return agencyMediaAllowed(key, record) ? PHOTO_RIGHTS_AGENCY_MEDIA : null;
   if (licenseAllowsRedistribution(record.license)) return PHOTO_RIGHTS_OPEN_LICENSE;
   if (agencyMediaAllowed(key, record)) return PHOTO_RIGHTS_AGENCY_MEDIA;
   const websites = sites.get(key) ?? [];
@@ -185,6 +199,27 @@ async function downloadPhoto(url, fetchImpl) {
   } finally { clearTimeout(timer); stop.abort(); }
 }
 
+const OWNER_FILE_TYPES = Object.freeze({ jpeg: "image/jpeg", png: "image/png", webp: "image/webp" });
+/**
+ * Файл владельца: байты берутся с диска и сверяются с sha256 из библиотеки. Нет файла или другой sha256 - отказ с
+ * причиной (никогда тихий пропуск). `readOwnerFile(name)` возвращает Buffer или null; по умолчанию читает ownerPhotoDir().
+ */
+export async function loadOwnerFile(record, readOwnerFile) {
+  const name = ownerFileName(record.path);
+  if (name === null) return { failure: "owner_file_name_invalid" };
+  let bytes = null;
+  try { bytes = readOwnerFile(name); } catch { bytes = null; }
+  if (!bytes || bytes.byteLength === 0) return { failure: "owner_file_missing" };
+  if (sha256(bytes) !== record.ownerFile.sha256) return { failure: "owner_file_sha_mismatch" };
+  if (bytes.byteLength < MIN_BYTES) return { failure: `size_below_minimum:${bytes.byteLength}` };
+  if (bytes.byteLength > MAX_BYTES) return { failure: `size_over_limit:${bytes.byteLength}` };
+  let format = null;
+  try { ({ format = null } = await sharp(bytes).metadata()); } catch { /* not an image */ }
+  if (!Object.hasOwn(OWNER_FILE_TYPES, format ?? "")) return { failure: `unsupported_content_type:${format ?? "unreadable"}` };
+  return { bytes, contentType: OWNER_FILE_TYPES[format], finalUrl: null };
+}
+const defaultReadOwnerFile = environment => name => { try { return readFileSync(join(ownerPhotoDir(environment), name)); } catch { return null; } };
+
 function readExistingManifest() {
   let raw;
   try { raw = readFileSync(MANIFEST_URL, "utf8"); } catch { return null; }
@@ -208,10 +243,11 @@ const baseManifestEntry = (record, rights) => ({ sourceUrl: record.path, finalUr
 /** Запись манифеста повторяет библиотеку (атрибуция переживает миграцию). */
 function manifestMatchesLibrary(entry, record, rights) {
   return entry?.sourceUrl === record.path && entry.pageUrl === record.sourceUrl && entry.license === record.license
-    && entry.licenseUrl === record.licenseUrl && entry.attribution === record.author && entry.rights === rights;
+    && entry.licenseUrl === record.licenseUrl && entry.attribution === record.author && entry.rights === rights
+    && (record.ownerFile === undefined || entry.ownerFile?.sha256 === record.ownerFile.sha256);
 }
 
-export async function checkUniversityPhotoMigration({ library, sites, fetchImpl = fetch, previous = null, concurrency = 4, only = null } = {}) {
+export async function checkUniversityPhotoMigration({ library, sites, fetchImpl = fetch, previous = null, concurrency = 4, only = null, readOwnerFile = defaultReadOwnerFile(process.env) } = {}) {
   const plan = planUniversityPhotoMigration(library, sites);
   if (plan.totals.invalid > 0) return { exitCode: 1, report: { ...plan, status: "library_invalid" }, manifest: null };
   const entries = {};
@@ -238,14 +274,22 @@ export async function checkUniversityPhotoMigration({ library, sites, fetchImpl 
     entries[key] = { ...baseManifestEntry(library[key], null), status: "ineligible", reason: "license_not_redistributable" };
   }
   const queue = plan.eligible.filter((key) => selected === null || selected.has(key));
-  const official = new Set(plan.officialMedia), agency = new Set(plan.agencyMedia);
+  const official = new Set(plan.officialMedia), agency = new Set(plan.agencyMedia), ownerFailures = [];
   const worker = async () => {
     for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
-      const record = library[key], result = await downloadPhoto(record.path, fetchImpl);
+      const record = library[key];
+      const result = record.ownerFile ? await loadOwnerFile(record, readOwnerFile) : await downloadPhoto(record.path, fetchImpl);
+      if (record.ownerFile && result.failure) ownerFailures.push({ key, reason: result.failure });
       const entry = baseManifestEntry(record, official.has(key) ? PHOTO_RIGHTS_OFFICIAL_MEDIA
         : agency.has(key) ? PHOTO_RIGHTS_AGENCY_MEDIA : PHOTO_RIGHTS_OPEN_LICENSE);
       // Агентские медиа: решение владельца 07.12.2026, вуз - сама карточка (ключ записи), снятие по запросу правообладателя.
       if (agency.has(key)) Object.assign(entry, { acceptedOn: AGENCY_MEDIA_ACCEPTED_ON, takedown: AGENCY_MEDIA_TAKEDOWN });
+      // Файл владельца: источник - присланный файл (имя и sha256), а не адрес; пометка и примечание остаются в данных, на экран не идут.
+      if (record.ownerFile) {
+        entry.ownerFile = { sha256: record.ownerFile.sha256 };
+        entry.provenance = `прислал владелец 07.12.2026, сайт агентства ${record.ownerFile.site}`;
+        if (record.ownerFile.note) entry.note = record.ownerFile.note;
+      }
       const stored = result.failure ? result : await storedCopy(result);
       if (stored.failure) { entry.reason = stored.failure; }
       else {
@@ -268,6 +312,10 @@ export async function checkUniversityPhotoMigration({ library, sites, fetchImpl 
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, queue.length)) }, worker));
+  // Файл владельца, которого нет или у которого другой sha256, - ошибка всей проверки: манифест не пишется.
+  if (ownerFailures.length > 0) {
+    return { exitCode: 1, report: { schema: "evo-university-photos-check/v1", status: "owner_file_failed", ownerFailures: ownerFailures.sort((a, b) => a.key.localeCompare(b.key)) }, manifest: null };
+  }
   const sorted = Object.fromEntries(Object.keys(entries).sort().map(key => [key, entries[key]]));
   const manifest = { schema: UNIVERSITY_PHOTO_MANIFEST_SCHEMA, generatedAt: new Date().toISOString(),
     projectRef: "selfhosted", bucket: UNIVERSITY_PHOTO_BUCKET.id, source: "src/lib/university-photo-library.json",
@@ -314,9 +362,12 @@ async function ensureBucket(origin, headers, fetchImpl, report) {
 export const universityPhotoPublicUrl = (objectPath, origin = ORIGIN) =>
   `${origin}/storage/v1/object/public/${UNIVERSITY_PHOTO_BUCKET.id}/${objectPath.split("/").map(encodeURIComponent).join("/")}`;
 
-async function uploadVerifiedEntry(origin, key, entry, headers, fetchImpl) {
-  const source = await downloadPhoto(entry.sourceUrl, fetchImpl);
-  if (source.failure) return `redownload_failed:${source.failure}`;
+async function uploadVerifiedEntry(origin, key, entry, headers, fetchImpl, readOwnerFile) {
+  // Файл владельца читается с диска и сверяется с sha256 из манифеста; нет файла или другой sha256 - ошибка, не пропуск.
+  const source = entry.ownerFile
+    ? await loadOwnerFile({ path: entry.sourceUrl, ownerFile: entry.ownerFile }, readOwnerFile)
+    : await downloadPhoto(entry.sourceUrl, fetchImpl);
+  if (source.failure) return entry.ownerFile ? source.failure : `redownload_failed:${source.failure}`;
   // The bytes to store are what --check recorded: the source itself, or its reduced copy (derivedFrom).
   const stored = await storedCopy(source);
   if (stored.failure) return `redownload_failed:${stored.failure}`;
@@ -349,7 +400,7 @@ async function uploadVerifiedEntry(origin, key, entry, headers, fetchImpl) {
   } finally { clearTimeout(timer); stop.abort(); }
 }
 
-export async function applyUniversityPhotoMigration({ environment = process.env, fetchImpl = fetch, manifest } = {}) {
+export async function applyUniversityPhotoMigration({ environment = process.env, fetchImpl = fetch, manifest, readOwnerFile = defaultReadOwnerFile(environment) } = {}) {
   const report = { schema: "evo-university-photos-apply/v1", status: "failed", bucketStatus: "unknown", mutationAttempted: false,
     uploaded: [], alreadyMigrated: [], failures: [] };
   if (manifest?.schema !== UNIVERSITY_PHOTO_MANIFEST_SCHEMA || manifest.entries === null || typeof manifest.entries !== "object") {
@@ -372,9 +423,13 @@ export async function applyUniversityPhotoMigration({ environment = process.env,
     for (const [photoKey, entry] of Object.entries(entries)) {
       if (entry.status !== "verified") continue;
       if (entry.migrated === true) { report.alreadyMigrated.push(photoKey); continue; }
-      const failure = await uploadVerifiedEntry(target.origin, photoKey, entry, headers, fetchImpl);
+      const failure = await uploadVerifiedEntry(target.origin, photoKey, entry, headers, fetchImpl, readOwnerFile);
       if (failure === null) { entries[photoKey] = { ...entry, migrated: true, reason: null }; report.uploaded.push(photoKey); }
-      else { entries[photoKey] = { ...entry, status: "failed", migrated: false, reason: failure }; report.failures.push({ key: photoKey, reason: failure }); }
+      else {
+        // Нет файла владельца или другой sha256: ошибка в отчёте и код выхода 1, запись манифеста остаётся как есть (положите файл и повторите).
+        if (!failure.startsWith("owner_file_")) entries[photoKey] = { ...entry, status: "failed", migrated: false, reason: failure };
+        report.failures.push({ key: photoKey, reason: failure });
+      }
     }
     const next = { ...manifest, generatedAt: new Date().toISOString(), totals: manifestTotals(entries), entries };
     report.status = report.failures.length === 0 ? "applied" : "applied_with_failures";

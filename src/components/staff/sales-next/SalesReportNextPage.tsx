@@ -47,7 +47,7 @@ export type SalesReportNextProps = Readonly<{
 export function SalesReportNextPage({ period, addHref, alerts, headline, saved, failure, money, archive, toolbar, variantNote, slice, table, pagination, cash, plan, dynamics, tabs, managers }: SalesReportNextProps) {
   return (
     <PageShell
-      title={tabs ? "Финансы" : "Отчёт продаж"}
+      title={tabs ? "Отчёты" : "Отчёт продаж"}
       testId="v3-sales-report"
       tabs={tabs}
       actions={<>{period}{addHref ? <Button asChild><Link href={addHref}>Добавить продажу</Link></Button> : null}</>}

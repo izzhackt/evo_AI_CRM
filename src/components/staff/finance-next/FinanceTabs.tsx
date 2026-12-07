@@ -16,7 +16,7 @@ export const financeTabHref = (key: FinanceTabKey): string => `/finance?tab=${ke
 export function FinanceTabs({ tabs, current, receiptsCount = null }: Readonly<{ tabs: readonly FinanceTabKey[]; current: FinanceTabKey; receiptsCount?: number | null }>) {
   return (
     <QueueViewTabs
-      label="Разделы «Финансов»"
+      label="Разделы «Отчётов»"
       tabs={tabs.map((key) => ({ key, label: FINANCE_TAB_LABEL[key], href: financeTabHref(key), count: key === "receipts" ? receiptsCount : null, current: key === current }))}
     />
   );

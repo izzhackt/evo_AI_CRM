@@ -1,11 +1,12 @@
 import { QueueViewTabs } from "@/components/staff/queue/QueueViewTabs";
 
-export type FinanceTabKey = "sales" | "finance" | "debts" | "receipts";
+export type FinanceTabKey = "sales" | "finance" | "debts" | "receipts" | "portals";
 export const FINANCE_TAB_LABEL: Readonly<Record<FinanceTabKey, string>> = {
   sales: "Отчёт продаж",
   finance: "Финансовый отчёт",
   debts: "Долги студентов",
   receipts: "Чеки на проверке",
+  portals: "Порталы и приложение",
 };
 export const financeTabHref = (key: FinanceTabKey): string => `/finance?tab=${key}`;
 

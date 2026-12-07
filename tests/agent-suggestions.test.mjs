@@ -15,16 +15,14 @@ import {
 import {
   agentSuggestionStatusFromRpcError,
   curatorAgentKey,
-  handoffCommandText,
   nextStepCommandText,
   parseAgentCaseTarget,
   parseAgentSuggestion,
   parseAgentSuggestionDecided,
-  parseHandoffNote,
 } from "../src/lib/agent-suggestions-contract.ts";
 import { AI_AGENT_DEFAULTS } from "../src/content/ai-agents/index.ts";
 import { AI_AGENT_TOOL_GRANTS } from "../src/content/ai-agents/tool-grants.generated.ts";
-import { decideAgentSuggestion, readAgentSuggestion, readCaseHandoffNote } from "../src/lib/platform-agent-suggestions.ts";
+import { decideAgentSuggestion, readAgentSuggestion } from "../src/lib/platform-agent-suggestions.ts";
 import { runAgentWork } from "../src/lib/platform-agent-work.ts";
 import { agentSuggestionOutcome, agentSuggestionWords } from "../src/lib/v3/wording.ts";
 import { AI_AGENTS_ERROR_COPY, agentRunStartOutcome } from "../src/lib/v3/ai-agents-view.ts";
@@ -68,26 +66,15 @@ test("поручения кнопок: дело названо id, клиент�
   for (const part of ["get_case_dossier", "ОДИН следующий шаг", "propose_next_step", "300 символов", "клиенту не пиши", "этапы не двигай"]) {
     assert.ok(next.includes(part), part);
   }
-  const handoff = handoffCommandText(CASE);
-  for (const part of ["get_case_dossier", "get_lead_dossier", "add_note", "«Передача дела»", "клиенту не пиши"]) assert.ok(handoff.includes(part), part);
-  for (const text of [next, handoff]) assert.ok(text.length < AI_AGENT_LIMITS.commandTextMaxChars);
+  assert.ok(next.length < AI_AGENT_LIMITS.commandTextMaxChars);
 });
 
-test("правила кураторов Китая и Малайзии несут шаблон «Передача дела»: поля по порядку, деньги тремя строками, «не сказано»", () => {
-  for (const key of ["curator-cn", "curator-my"]) {
+test("правила кураторов Китая, Малайзии и Европы несут «Предложить шаг» и не несут сборку страницы передачи", () => {
+  for (const key of ["curator-cn", "curator-my", "curator-eu"]) {
     const text = AI_AGENT_DEFAULTS[key].instructions;
-    const start = text.indexOf("### «Собрать передачу»");
-    assert.ok(start > 0, `${key}: раздел есть`);
-    const section = text.slice(start, text.indexOf("## Общение со студентом"));
-    const order = ["Студент:", "Что обещали:", "Деньги", "Документы:", "Следующий шаг:", "Открытые вопросы:", "Несовершеннолетний / решает родитель:"].map((label) => section.indexOf(label));
-    assert.ok(order.every((index) => index > 0), `${key}: все поля`);
-    assert.deepEqual([...order].sort((a, b) => a - b), order, `${key}: порядок полей`);
-    for (const money of ["Условия продажи (до договора, не долг)", "По договору", "Каталог вузов"]) assert.ok(section.includes(money), `${key}: ${money}`);
-    assert.match(section, /«Не сказано» вместо догадок/u);
-    assert.match(section, /«да — по словам …»[\s\S]*«не сказано»/u);
-    assert.match(section, /`add_note`/u);
-    assert.match(text, /### «Предложить шаг»[\s\S]*`propose_next_step`/u);
-    assert.match(text, /Шаг не пишется в дело сам: его принимает куратор/u);
+    assert.match(text, /### «Предложить шаг»[\s\S]*`propose_next_step`/u, key);
+    assert.match(text, /Шаг не пишется в дело сам: его принимает куратор/u, key);
+    assert.doesNotMatch(text, /Собрать передачу/u, key);
   }
 });
 
@@ -140,30 +127,14 @@ test("агент по делу: сначала страна (Китай, Мал�
   assert.equal(curatorAgentKey({ direction: "MARS", country: "Атлантида" }), null);
 });
 
-test("страница передачи: заметка «Передача дела» разбирается в поля; чужая заметка — null", () => {
-  const body = ["[ИИ «Куратор Малайзия»] Передача дела", "Студент: Тестов, Малайзия, бакалавриат", "Что обещали: не сказано",
-    "Деньги:", "— Условия продажи (до договора, не долг): план 1 000 USD", "- По договору: нет обязательств", "Открытые вопросы", ""].join("\n");
-  const note = parseHandoffNote({ case_note_id: NOTE, body, created_at: "2026-11-28T10:00:00+00:00" });
-  assert.equal(note.agentTitle, "Куратор Малайзия");
-  assert.deepEqual(note.lines[0], { label: "Студент", text: "Тестов, Малайзия, бакалавриат", sub: false });
-  assert.deepEqual(note.lines[1], { label: "Что обещали", text: "не сказано", sub: false });
-  assert.deepEqual(note.lines[3], { label: "Условия продажи (до договора, не долг)", text: "план 1 000 USD", sub: true });
-  assert.deepEqual(note.lines[4], { label: "По договору", text: "нет обязательств", sub: true });
-  assert.deepEqual(note.lines[5], { label: null, text: "Открытые вопросы", sub: false });
-  assert.equal(parseHandoffNote({ case_note_id: NOTE, body: "Обычная заметка", created_at: "2026-11-28T10:00:00+00:00" }), null);
-  assert.equal(parseHandoffNote({ case_note_id: "x", body, created_at: "2026-11-28T10:00:00+00:00" }), null);
-  assert.equal(parseHandoffNote(null), null);
-});
-
 /* ------------------------------------------------------------- чтения и решение */
 
-test("чтение предложения и страницы: аргументы RPC, отказ базы — forbidden, сбой и непонятная форма — не «пусто»", async () => {
-  const fake = fakeRpc({ agent_suggestion_read_v1: () => ({ data: suggestionAnswer() }), case_handoff_note_v1: () => ({ data: null }) });
+test("чтение предложения: аргументы RPC, отказ базы — forbidden, сбой и непонятная форма — не «пусто»", async () => {
+  const fake = fakeRpc({ agent_suggestion_read_v1: () => ({ data: suggestionAnswer() }) });
   const read1 = await readAgentSuggestion(actor(), CASE, fake.client);
   assert.equal(read1.kind, "ready");
   assert.equal(read1.value.text, "Запросить скан загранпаспорта");
   assert.deepEqual(fake.called("agent_suggestion_read_v1")[0].args, { p_organization_id: ORG, p_student_case_id: CASE });
-  assert.deepEqual(await readCaseHandoffNote(actor(), CASE, fake.client), { kind: "ready", value: null });
 
   const none = fakeRpc({ agent_suggestion_read_v1: () => ({ data: null }) });
   assert.deepEqual(await readAgentSuggestion(actor(), CASE, none.client), { kind: "ready", value: null });
@@ -252,11 +223,11 @@ test("«Предложить шаг»: запуск агента-куратор�
   assert.equal(serviceRpc.called("ai_agent_runtime_run_reserve_v1")[0].args.p_dedupe_key, `cmd:${REQ_ID}`);
   const message = claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text;
   assert.equal(message, nextStepCommandText(CASE));
-  // Китай: другой агент; «Собрать передачу»: другое поручение.
+  // Китай: другой агент.
   const china = workSetup({ staff: { agent_case_target_v1: () => ({ data: { ...TARGET, admissions_direction: "CN", target_country: "CN" } }), ai_agents_run_authorize_v1: () => ({ data: { ...AUTH, agentKey: "curator-cn" } }) } });
-  await runAgentWork(china.ctx, { ...WORK, kind: "handoff" }, china.deps);
+  await runAgentWork(china.ctx, WORK, china.deps);
   assert.equal(china.staffRpc.called("ai_agents_run_authorize_v1")[0].args.p_key, "curator-cn");
-  assert.equal(china.claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text, handoffCommandText(CASE));
+  assert.equal(china.claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text, nextStepCommandText(CASE));
 });
 
 test("«Предложить шаг»: агент выключен, не синхронизирован, ключа нет, прав нет — понятное слово, а не падение, Claude не вызывается", async () => {
@@ -308,7 +279,6 @@ test("слова кнопок и ошибок запуска: по-русски,
   assert.equal(agentSuggestionWords.thinking, "Агент думает…");
   assert.equal(agentSuggestionWords.accept, "Принять");
   assert.equal(agentSuggestionWords.dismiss, "Не то");
-  assert.equal(agentSuggestionWords.handoffBuild, "Собрать передачу");
 });
 
 /* ---------------------------------------------------------------- миграция и экран */
@@ -333,7 +303,7 @@ test("383: журнал и права в самой миграции, табли
   assert.match(read("scripts/test-runners/test-postgres-authorization.sh"), /platform_agent_suggestions\.sql did not reach its PASSED marker/u);
 });
 
-test("экран: строка предложения под «Шаг не задан», «Принять» с версией дела, «Агент думает…», блок «Передача» в «Обзоре»", () => {
+test("экран: строка предложения под «Шаг не задан», «Принять» с версией дела, «Агент думает…», блока «Передача» в «Обзоре» нет", () => {
   const component = read("src/components/staff/profile/AgentNextStep.tsx");
   const row = read("src/components/staff/profile/AgentSuggestionRow.tsx");
   assert.match(component, /form\.set\("expected_version", decision === "accept" \? version \?\? "" : ""\)/u);
@@ -348,13 +318,14 @@ test("экран: строка предложения под «Шаг не за�
   const header = read("src/components/staff/profile/CaseHeader.tsx");
   assert.match(header, /agent=\{work\.agent && row \?/u);
   const overview = read("src/components/staff/profile/next/CaseNextOverview.tsx");
-  assert.match(overview, /<TasksCard input=\{input\} \/>\s*<CaseHandoff input=\{input\} \/>/u);
+  assert.match(overview, /<TasksCard input=\{input\} \/>/u);
+  assert.doesNotMatch(overview, /CaseHandoff\b/u);
   const hook = read("src/components/staff/profile/use-agent-work.ts");
   assert.match(hook, /pollAgentWorkAction/u);
   assert.match(hook, /router\.refresh\(\)/u);
   const source = read("src/lib/v3/case-work-source.ts");
   assert.match(source, /readAgentSuggestion\(actor, target\.studentCaseId\)/u);
-  assert.match(source, /overview \? readCaseHandoffNote/u);
+  assert.doesNotMatch(source, /readCaseHandoffNote/u);
 });
 
 test("«Предложить шаг»: страну и направление сервер читает сам, форма их не несёт; дело не в работе и нет права записи шага — отказ", async () => {
@@ -370,12 +341,10 @@ test("«Предложить шаг»: страну и направление с
   const refused = await runAgentWork(closed.ctx, WORK, closed.deps);
   assert.equal(refused.message, agentRunStartOutcome("not_active"));
   assert.equal(closed.staffRpc.called("ai_agents_run_authorize_v1").length, 0);
-  // Нет права записи шага (42501 от базы): отказ до запуска, для обоих видов кнопок.
-  for (const kind of ["next_step", "handoff"]) {
-    const no = workSetup({ staff: { agent_case_target_v1: () => ({ error: { code: "42501", message: "Student case is unavailable" } }) } });
-    assert.equal((await runAgentWork(no.ctx, { ...WORK, kind }, no.deps)).message, agentRunStartOutcome("forbidden"));
-    assert.equal(no.claude.calls.length, 0);
-  }
+  // Нет права записи шага (42501 от базы): отказ до запуска.
+  const no = workSetup({ staff: { agent_case_target_v1: () => ({ error: { code: "42501", message: "Student case is unavailable" } }) } });
+  assert.equal((await runAgentWork(no.ctx, WORK, no.deps)).message, agentRunStartOutcome("forbidden"));
+  assert.equal(no.claude.calls.length, 0);
   assert.deepEqual(parseAgentCaseTarget({ student_case_id: CASE, state: "active", admissions_direction: null, target_country: "MY" }, CASE),
     { studentCaseId: CASE, state: "active", direction: null, country: "MY" });
   assert.equal(parseAgentCaseTarget({ student_case_id: CASE, state: "weird" }, CASE), null);
@@ -391,18 +360,15 @@ test("слова отказов запуска берутся из словар�
   assert.match(read("src/components/staff/profile/use-agent-work.ts"), /kind: "starting"/u);
   assert.match(ui, /disabled=\{running\}/u);
   assert.match(ui, /onAccepted\(state\.receipt, id\)/u, "в квитанции шага id решения, не запуска");
-  assert.match(read("src/components/staff/profile/next/CaseHandoffCard.tsx"), /handoffNoNote/u);
   const smoke = read("scripts/checks/ai-agents-mcp-smoke.mjs");
   assert.match(smoke, /EXPECTED_TOOLS = readToolNames\(\)\.length/u);
   assert.doesNotMatch(read("docs/runbooks/ai-agents-managed.md"), /\(26 инструментов\)/u);
 });
 
-test("предложение не прочиталось — об этом сказано словами, а не пустым местом; «Передача» без лишних знаков", () => {
+test("предложение не прочиталось — об этом сказано словами, а не пустым местом", () => {
   assert.match(read("src/lib/v3/case-work-source.ts"), /suggestionRead: suggestion\.kind/u);
   const ui = read("src/components/staff/profile/AgentNextStep.tsx");
   assert.match(ui, /data-testid="v3-agent-unread">\{words\.suggestionUnread\}/u);
   assert.match(agentSuggestionWords.suggestionUnread, /Не удалось прочитать предложение агента/u);
-  const card = read("src/components/staff/profile/next/CaseHandoffCard.tsx");
-  assert.doesNotMatch(card, /;;|\)\n\s*\/\/ Какая/u);
   assert.match(read("supabase/migrations/383_platform_agent_suggestions.sql"), /\|aed\)\\y\)'\)\)/u, "денежная ветка словами кончается границей слова");
 });

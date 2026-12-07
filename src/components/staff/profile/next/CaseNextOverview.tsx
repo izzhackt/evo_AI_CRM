@@ -5,7 +5,6 @@ import { CaseTaskList } from "../CaseTaskList";
 import { caseFactValues, type CaseOverviewInput } from "../CaseOverview";
 import { CASE_FACTS_ID } from "../case-work-view";
 import { ApplicationsValue } from "./CaseApplications";
-import { CaseHandoff } from "./CaseHandoff";
 import { CaseTags } from "../CaseTags";
 import { NamedCard } from "./NamedCard";
 
@@ -73,7 +72,6 @@ export function CaseNextOverview({ input, values }: Props) {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]" data-testid="v3-case-overview">
       <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-1 xl:row-start-1">
         <TasksCard input={input} />
-        <CaseHandoff input={input} />
       </div>
       <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
         {input.cabinet ? <CaseCabinetCard view={input.cabinet.view} action={input.cabinet.action} /> : null}

@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { CaseWorkAgent, CaseWorkChat, CaseWorkRead, CaseWorkRow, CaseWorkTasks } from "@/components/staff/profile/case-work-view";
 import { caseChatWork, caseOpenTasks } from "@/components/staff/profile/case-work-view";
 
-import { readAgentSuggestion, readCaseHandoffNote } from "../platform-agent-suggestions";
+import { readAgentSuggestion } from "../platform-agent-suggestions";
 import { hasOpenAccountDeletionRequestForCase } from "../platform-account-deletion";
 import { readCaseAiConsent } from "./ai-consent-source";
 import { readCaseAttentionFlags } from "../platform-admissions";
@@ -73,22 +73,15 @@ async function readCaseChat(actor: ActivePlatformActor, target: CaseWorkTarget):
 }
 
 /**
- * Предложение агента по шагу (шапка, любая вкладка) и страница передачи (только «Обзор»). Права решает база тем же правом
- * чтения дела: отказ или сбой не роняют страницу — предложения и страницы просто нет, а сбой страницы передачи назван.
+ * Предложение агента по шагу (шапка, любая вкладка). Права решает база тем же правом чтения дела: отказ или сбой не роняют
+ * страницу — предложения просто нет.
  */
-async function readCaseAgent(actor: ActivePlatformActor, target: CaseWorkTarget, overview: boolean): Promise<CaseWorkAgent> {
-  const [suggestion, handoff] = await Promise.all([
-    readAgentSuggestion(actor, target.studentCaseId),
-    overview ? readCaseHandoffNote(actor, target.studentCaseId) : null,
-  ]);
+async function readCaseAgent(actor: ActivePlatformActor, target: CaseWorkTarget): Promise<CaseWorkAgent> {
+  const suggestion = await readAgentSuggestion(actor, target.studentCaseId);
   return Object.freeze({
     suggestion: suggestion.kind === "ready" ? suggestion.value : null,
     suggestionRead: suggestion.kind,
-    handoff: handoff === null ? Object.freeze({ kind: "not_read" as const })
-      : handoff.kind === "ready" ? Object.freeze({ kind: "ready" as const, note: handoff.value })
-        : Object.freeze({ kind: "unavailable" as const }),
     nextStepRequestId: randomUUID(),
-    handoffRequestId: randomUUID(),
   });
 }
 
@@ -121,8 +114,8 @@ export async function readCaseWork(
     hasOpenAccountDeletionRequestForCase(actor, target.studentCaseId),
     // Чип «ИИ: ...» шапки (миграция 320): тому же читателю, что видит дело целиком; без права - без чипа.
     assignOnly ? null : readCaseAiConsent(actor, target.studentCaseId),
-    // «Предложить шаг» и «Передача» (миграция 383).
-    assignOnly ? null : readCaseAgent(actor, target, options.overview),
+    // «Предложить шаг» (миграция 383).
+    assignOnly ? null : readCaseAgent(actor, target),
   ]);
   // «Нужен куратор» — флаг строки очереди (как в списке); без строки тот, кто назначает
   // кураторов (Admin и `case.curator.assign`, миграция 248), читает его отдельно (182).

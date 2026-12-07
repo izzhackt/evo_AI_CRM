@@ -80,8 +80,6 @@ export type CaseOverviewInput = Readonly<{
   tags?: (CaseTagsInput & Readonly<{ requestIds: Readonly<{ add: string; remove: string }> }>) | null;
   /** Продажа в «Сведениях»; null — у сотрудника нет чтения продаж. */
   sales: Readonly<{ manager: string | null; nextAction: string | null }> | null;
-  /** Кнопка «Собрать передачу» (миграция 383): те же держатели, что у записи шага дела; в просмотре роли и у закрытого дела её нет. */
-  handoffEditable?: boolean;
   hrefs: Readonly<{ documents: string | null; route: string | null; money: string | null; messages: string }>;
 }>;
 

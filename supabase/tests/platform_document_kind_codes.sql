@@ -210,8 +210,10 @@ SELECT pg_temp.a406_assert((SELECT string_agg(p.requirement_label || '=' || COAL
 -- ---------------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.a406_id(101),
   'claims', jsonb_build_object('sub', pg_temp.a406_id(101), 'role', 'authenticated'))) -> 'claims')::TEXT, TRUE);
+-- The case id is read before the role switch: authenticated may not run the pg_temp helpers.
+SELECT pg_temp.a406_id(803) AS a406_workspace_case \gset
 SET LOCAL ROLE authenticated;
-CREATE TEMP TABLE a406_workspace AS SELECT platform.staff_student_case_document_workspace(pg_temp.a406_id(803)) AS payload;
+CREATE TEMP TABLE a406_workspace AS SELECT platform.staff_student_case_document_workspace(:'a406_workspace_case'::UUID) AS payload;
 RESET ROLE;
 SELECT set_config('request.jwt.claims', '', TRUE);
 SELECT pg_temp.a406_assert((SELECT string_agg((slot ->> 'requirement_label') || '=' || COALESCE(slot ->> 'kind_code', '-') || '/'

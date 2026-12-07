@@ -1,6 +1,6 @@
 {
   "schema": "evo-university-photos-manifest/v1",
-  "generatedAt": "2026-12-07T07:17:51.141Z",
+  "generatedAt": "2026-12-07T07:29:47.420Z",
   "projectRef": "selfhosted",
   "bucket": "portal-university-photos",
   "source": "src/lib/university-photo-library.json",
@@ -9,7 +9,7 @@
     "verified": 241,
     "ineligible": 9,
     "failed": 2,
-    "migrated": 225
+    "migrated": 234
   },
   "entries": {
     "academy-of-arts-architecture-and-design-in-prague": {
@@ -385,7 +385,7 @@
       "objectPath": "bohai-university.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder",
       "ownerFile": {
@@ -599,7 +599,7 @@
       "objectPath": "china-west-normal-university.png",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder"
     },
@@ -944,7 +944,7 @@
       "objectPath": "fujian-agriculture-and-forestry-university.png",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder"
     },
@@ -962,7 +962,7 @@
       "objectPath": "fuzhou-university-of-international-studies-and-trade.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder",
       "ownerFile": {
@@ -1351,7 +1351,7 @@
       "objectPath": "henan-university-of-science-and-technology.png",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder"
     },
@@ -1385,7 +1385,7 @@
       "objectPath": "huanghuai-university.png",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder"
     },
@@ -2448,7 +2448,7 @@
       "objectPath": "shanghai-lixin-university-of-accounting-and-finance.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder",
       "ownerFile": {
@@ -3467,7 +3467,7 @@
       "objectPath": "university-of-science-and-technology-liaoning.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder",
       "ownerFile": {
@@ -4113,7 +4113,7 @@
       "objectPath": "zhejiang-university-of-science-and-technology.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder"
     },

@@ -30,9 +30,22 @@ export function expectedDocumentCatalogState() {
   };
 }
 
+/**
+ * Запись в виде для сравнения: ключи по алфавиту на всех уровнях. jsonb базы хранит ключи в своём порядке
+ * (`{"code","group","label"}`), каталог — в порядке объявления, поэтому сравнивать надо значения, а не текст.
+ */
+export function canonicalCatalogEntry(value) {
+  const sortKeys = (item) => {
+    if (Array.isArray(item)) return item.map(sortKeys);
+    if (item === null || typeof item !== "object") return item;
+    return Object.fromEntries(Object.keys(item).sort().map((key) => [key, sortKeys(item[key])]));
+  };
+  return JSON.stringify(sortKeys(value));
+}
+
 function sameList(name, actual, expected, problems) {
-  const a = (actual ?? []).map((item) => JSON.stringify(item));
-  const e = expected.map((item) => JSON.stringify(item));
+  const a = (actual ?? []).map(canonicalCatalogEntry);
+  const e = expected.map(canonicalCatalogEntry);
   if (a.length === e.length && a.every((item, index) => item === e[index])) return;
   const missing = e.filter((item) => !a.includes(item));
   const extra = a.filter((item) => !e.includes(item));

@@ -89,3 +89,25 @@ test("the database check passes on the catalog and names every drift", () => {
   assert.deepEqual(parseDocumentCatalogState(output), expected);
   assert.throws(() => parseDocumentCatalogState("nothing"), /одна строка/u);
 });
+
+test("the database check compares values, not key order: jsonb of the database orders keys its own way", () => {
+  const expected = expectedDocumentCatalogState();
+  // What platform_document_catalog_state.sql prints: jsonb keeps keys sorted by length, then bytes.
+  const reorder = (item) => Object.fromEntries(Object.entries(item).sort(([left], [right]) =>
+    left.length - right.length || (left < right ? -1 : left > right ? 1 : 0)));
+  const fromDatabase = {
+    kinds: expected.kinds.map(reorder),
+    groups: expected.groups.map(reorder),
+    aliases: Object.fromEntries(Object.entries(expected.aliases).reverse()),
+    checklists: { CN: expected.checklists.CN.map(reorder), MY: expected.checklists.MY.map(reorder) },
+  };
+  assert.deepEqual(Object.keys(fromDatabase.kinds[0]), ["code", "group", "label"], "the fixture really has another key order");
+  assert.deepEqual(compareDocumentCatalogState(fromDatabase, expected), []);
+  // A real drift is still found with the database key order.
+  const drifted = structuredClone(fromDatabase);
+  drifted.kinds[0].group = "additional";
+  drifted.checklists.MY[3].label = "Сертификат по языку";
+  const problems = compareDocumentCatalogState(drifted, expected).join("\n");
+  assert.match(problems, /виды: .*нет в базе: .*"code":"passport".*лишнее в базе: .*"group":"additional"/u);
+  assert.match(problems, /список MY/u);
+});

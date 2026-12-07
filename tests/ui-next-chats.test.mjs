@@ -277,7 +277,7 @@ test("ленивые входы: «use client» и подгрузка насто
   assert.match(messages, /import\("\.\/CaseChatNextFailure"\)\.then\(\(module\) => module\.CaseChatNextFailure\)\.catch\(onScreenLoadFailed\)/u);
   const engine = read("src/components/staff/case-chat/CaseChatThread.tsx");
   assert.match(engine, /const LEGACY_FRAME: CaseChatFrame = \{ List: CaseChatList, Header: ThreadHeader, Idle: NextThreadPane \};/u);
-  assert.match(engine, /initialPageFailure, caseFacts = null, snippets = null, documentsAwaitCurator = false, frame = LEGACY_FRAME,/u);
+  assert.match(engine, /initialPageFailure, caseFacts = null, documentsAwaitCurator = false, frame = LEGACY_FRAME,/u);
   assert.match(engine, /<frame\.List threads=\{threads\}/u);
   assert.match(engine, /<frame\.Idle read=\{queueRead\}/u);
   assert.match(engine, /<CaseChatThreadView Header=\{frame\.Header\} caseId=\{selectedCaseId\}/u);

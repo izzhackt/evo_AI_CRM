@@ -1,16 +1,14 @@
 import { notFound } from "next/navigation";
-import { type CaseChatCaseFacts, type CaseChatSnippets } from "@/components/staff/case-chat/CaseChatThread";
+import { type CaseChatCaseFacts } from "@/components/staff/case-chat/CaseChatThread";
 import { CaseChatNextFailureLazy, CaseChatNextLazy } from "@/components/staff/case-chat-next/CaseChatNextLazy";
 import { DIRECTION_LABELS } from "@/components/staff/profile/admissions-view";
 import { admissionsPipelineDirectionOfCountry } from "@/lib/admissions-pipeline-steps";
-import { staffCan } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { CASE_CHAT_FAILURE_COPY, caseChatHref, caseChatUuid, parseCaseChatAttachParam, parseCaseChatQueue } from "@/lib/platform-case-chat-contract";
 import { getPlatformStudentCaseView } from "@/lib/platform-admissions";
 import { caseDocumentsAwaitCurator } from "@/lib/v3/case-access-contract";
 import { CaseChatReadError, readCaseChatPage, readStaffCaseChatQueue } from "@/lib/v3/case-chat-source";
 import { readCaseQueueRow } from "@/lib/v3/case-work-source";
-import { readV3ReplySnippets } from "@/lib/v3/reply-snippets-source";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +53,6 @@ export default async function MessagesPage({ searchParams }: {
   // Список «Кабинета студента» — только дела в работе (чтение 234).
   let caseState: "pending" | "active" | "closed" = "active";
   let caseFacts: CaseChatCaseFacts | null = null;
-  let snippets: CaseChatSnippets = null;
   if (rawCase) {
     try {
       initialPage = await readCaseChatPage(actor, rawCase, "latest");
@@ -72,25 +69,15 @@ export default async function MessagesPage({ searchParams }: {
       pageFailure = error instanceof CaseChatReadError ? error.status : "unavailable";
     }
     const name = studentDisplayName;
-    const [row, snippetRead] = await Promise.all([
-      // Направление и этап — строка очереди 241, как у шапки дела; нет строки — нет фактов.
-      name !== null && initialPage !== null
-        ? readCaseQueueRow(actor, { studentCaseId: rawCase, studentDisplayName: name, state: caseState })
-        : Promise.resolve(null),
-      // Шаблоны — то же чтение и то же право, что у WhatsApp; вставляются без отправки.
-      initialPage !== null && staffCan(actor, "snippets.read")
-        ? readV3ReplySnippets(actor).then(
-          (items): CaseChatSnippets => ({ status: "ready", items: items.map(({ replySnippetId, title, body }) => ({ replySnippetId, title, body })) }),
-          (): CaseChatSnippets => ({ status: "unavailable" }),
-        )
-        : Promise.resolve(null),
-    ]);
+    // Направление и этап — строка очереди 241, как у шапки дела; нет строки — нет фактов.
+    const row = name !== null && initialPage !== null
+      ? await readCaseQueueRow(actor, { studentCaseId: rawCase, studentDisplayName: name, state: caseState })
+      : null;
     caseFacts = row ? {
       direction: row.admissionsDirection ? DIRECTION_LABELS[row.admissionsDirection] : null,
       stage: row.pipelineStage,
       pipelineDirection: admissionsPipelineDirectionOfCountry(row.targetCountry),
     } : null;
-    snippets = snippetRead;
   }
 
   const realtimeConfig = getSupabasePublicConfig();
@@ -105,7 +92,6 @@ export default async function MessagesPage({ searchParams }: {
       initialPage={initialPage}
       initialPageFailure={pageFailure}
       caseFacts={caseFacts}
-      snippets={snippets}
       documentsAwaitCurator={caseDocumentsAwaitCurator(caseState)}
     />
   );

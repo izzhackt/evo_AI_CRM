@@ -76,19 +76,19 @@ test("live permissions select sections and fixed choices are only protected Admi
   assert.equal(staffPresentationCan(preview, "admissions.read"), false);
   assert.equal(staffCanAccessRoute(preview, "/settings"), false);
 });
-test("report-only and snippet-only roles do not inherit lead, case or communication sections", () => {
+test("report-only roles do not inherit lead, case or communication sections", () => {
   const reporting = actor(["sales.register.read"]);
   assert.equal(staffHomeRoute(reporting), "/main");
   assert.equal(staffCan(reporting, "sales.report.read"), true);
   assert.equal(staffCan(reporting, "sales.read"), false);
   assert.equal(staffCanAccessRoute(reporting, "/pipeline"), false);
   assert.equal(staffCanAccessRoute(reporting, "/profile"), false);
-  const snippets = actor(["reply.snippet.sales", "reply.snippet.manage"]);
-  assert.equal(staffHomeRoute(snippets), "/reply-snippets");
-  assert.equal(staffCan(snippets, "snippets.write"), true);
-  assert.equal(staffCan(snippets, "messaging.read"), false);
-  assert.equal(staffCanAccessRoute(snippets, "/inbox"), false);
-  assert.equal(staffCan(snippets, "documents.write"), false);
+  // Права на шаблоны ответов остаются в базе до миграции, но разделов больше не открывают.
+  const legacySnippets = actor(["reply.snippet.sales", "reply.snippet.manage"]);
+  assert.equal(staffHomeRoute(legacySnippets), "/access-denied");
+  assert.equal(staffCan(legacySnippets, "messaging.read"), false);
+  assert.equal(staffCanAccessRoute(legacySnippets, "/inbox"), false);
+  assert.equal(staffCan(legacySnippets, "documents.write"), false);
   const caseTasks = actor(["case.read.full", "task.create"]);
   assert.equal(staffCanAccessRoute(caseTasks, "/tasks"), true);
   assert.equal(staffHasPermission(caseTasks, "staff.task.read"), false);

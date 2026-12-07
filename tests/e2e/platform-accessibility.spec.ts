@@ -164,9 +164,6 @@ async function expectRoleKnowledgeSurface(page: Page, role: FixedRole) {
   await expect(page.getByTestId("v3-knowledge-documents")).toHaveCount(
     role === "sales" ? 0 : 1,
   );
-  await expect(page.getByTestId("v3-knowledge-reply-snippets")).toHaveCount(
-    role === "sales" ? 1 : 0,
-  );
   if (role === "sales") {
     await expect(page.getByTestId("v3-knowledge-folder-link")).toHaveCount(0);
   }

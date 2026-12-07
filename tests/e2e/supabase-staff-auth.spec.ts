@@ -638,26 +638,18 @@ async function expectDirectRouteAllowed(
 
 async function expectKnowledgeSurface(
   page: Page,
-  expected: Readonly<{ documents: boolean; snippets: boolean }>,
+  expected: Readonly<{ documents: boolean }>,
 ) {
   await expect(page.getByTestId("v3-knowledge-documents")).toHaveCount(
     expected.documents ? 1 : 0,
-  );
-  await expect(page.getByTestId("v3-knowledge-reply-snippets")).toHaveCount(
-    expected.snippets ? 1 : 0,
   );
   if (!expected.documents) {
     await expect(page.getByTestId("v3-knowledge-folder-link")).toHaveCount(0);
   }
 }
 
-async function expectKnowledgeDocumentsAndSnippets(page: Page) {
-  await expectKnowledgeSurface(page, { documents: true, snippets: false });
-  await page
-    .getByRole("link", { name: "Шаблоны ответов", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/knowledge\?tab=snippets$/);
-  await expectKnowledgeSurface(page, { documents: false, snippets: true });
+async function expectKnowledgeDocuments(page: Page) {
+  await expectKnowledgeSurface(page, { documents: true });
 }
 
 async function expectExactSupabaseSalesRead(
@@ -902,7 +894,7 @@ test("Sales and Admissions are denied outside their server-authorized interfaces
   ] as const) {
     await expectDirectRouteAllowed(page, path);
   }
-  await expectKnowledgeSurface(page, { documents: false, snippets: true });
+  await expectKnowledgeSurface(page, { documents: false });
 
   for (const path of ["/preview/student", "/preview/student/tests/english"]) {
     const response = await page.goto(path);
@@ -920,7 +912,7 @@ test("Sales and Admissions are denied outside their server-authorized interfaces
   await expectDirectRouteDenied(page, "/settings");
   await expectDirectRouteAllowed(page, "/calendar");
   await expectDirectRouteAllowed(page, "/knowledge");
-  await expectKnowledgeDocumentsAndSnippets(page);
+  await expectKnowledgeDocuments(page);
   await expectDirectRouteAllowed(page, "/inbox");
   for (const path of ["/preview/student", "/preview/student/tests/career"]) {
     const response = await page.goto(path);
@@ -3054,7 +3046,7 @@ test("Admin preview changes only the effective interface, not Supabase authority
   await signIn(page, "admin");
   await expectActiveRole(page, "admin");
   await expectDirectRouteAllowed(page, "/knowledge");
-  await expectKnowledgeDocumentsAndSnippets(page);
+  await expectKnowledgeDocuments(page);
   await expectExactSupabaseSalesRead(page, leadId);
   await page.goto("/settings?section=staff&view=roles");
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
@@ -3068,7 +3060,7 @@ test("Admin preview changes only the effective interface, not Supabase authority
   await expectDirectRouteAllowed(page, "/pipeline");
   await expectDirectRouteDenied(page, "/calendar");
   await expectDirectRouteAllowed(page, "/knowledge");
-  await expectKnowledgeSurface(page, { documents: false, snippets: true });
+  await expectKnowledgeSurface(page, { documents: false });
   await expectDirectRouteDenied(page, "/settings");
 
   await page.getByTestId("preview-role-admin").click();
@@ -3082,7 +3074,7 @@ test("Admin preview changes only the effective interface, not Supabase authority
   await expectDirectRouteDenied(page, "/pipeline");
   await expectDirectRouteDenied(page, "/settings");
   await expectDirectRouteAllowed(page, "/knowledge");
-  await expectKnowledgeDocumentsAndSnippets(page);
+  await expectKnowledgeDocuments(page);
   await page.goto(`/profile?id=${leadId}`);
   await expect(page.getByTestId("v3-profile")).toHaveCount(0);
   await expect(

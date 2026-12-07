@@ -31,29 +31,6 @@ async function escKeepsText({ page, report, label, field, text }) {
   report(`${label}: the second Esc closes the panel`, kept.dialogs === 1 && (await dialog.count()) === 0, await dialog.count());
 }
 
-const escSnippets = {
-  name: "esc-snippets",
-  async run({ open, report }) {
-    for (const key of ["d1280", "m390"]) {
-      {
-        const { context, page, errors } = await open("snippets", key);
-        await clickRow(page, key, rowOf(page, key, "Документы для визы X1"), 1);
-        await page.getByRole("dialog").waitFor();
-        await escKeepsText({ page, report, label: `snippets ${key} «Текст ответа»`, field: page.getByRole("dialog").getByLabel("Текст ответа"), text: "Правка текста ответа: добавить срок до пятницы" });
-        report(`snippets ${key} «Текст ответа»: console clean`, errors.length === 0, errors);
-        await context.close();
-      }
-      {
-        const { context, page } = await open("snippets", key);
-        await page.getByRole("button", { name: "Новый шаблон", exact: true }).click();
-        await page.getByRole("dialog").waitFor();
-        await escKeepsText({ page, report, label: `snippets ${key} «Новый шаблон»`, field: page.getByRole("dialog").getByLabel("Название"), text: "Черновик нового шаблона" });
-        await context.close();
-      }
-    }
-  },
-};
-
 const escDocuments = {
   name: "esc-documents",
   async run({ open, report }) {
@@ -99,4 +76,4 @@ const escCalendar = {
   },
 };
 
-module.exports = { flows: [escSnippets, escDocuments, escCalendar] };
+module.exports = { flows: [escDocuments, escCalendar] };

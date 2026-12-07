@@ -59,8 +59,8 @@ function links(model) {
 // «Поступление» and before «Общее»; real Admin only, never a role preview.
 const expectedRoleLinks = {
   admin: ["home", "requests", "pipeline", "inbox", "admissions-pipeline", "messages", "admissions-worklist", "universities", "marketing", "finance", "tasks", "team-chat", "calendar", "knowledge", "ai-agents", "settings"],
-  sales: ["home", "requests", "pipeline", "inbox", "sales-dynamics", "admissions-worklist", "universities", "tasks", "team-chat", "reply-snippets", "ai-agents"],
-  admissions: ["home", "inbox", "admissions-pipeline", "messages", "admissions-worklist", "universities", "tasks", "team-chat", "calendar", "documents", "reply-snippets", "ai-agents"],
+  sales: ["home", "requests", "pipeline", "inbox", "sales-dynamics", "admissions-worklist", "universities", "tasks", "team-chat", "ai-agents"],
+  admissions: ["home", "inbox", "admissions-pipeline", "messages", "admissions-worklist", "universities", "tasks", "team-chat", "calendar", "documents", "ai-agents"],
 };
 
 for (const role of ["admin", "sales", "admissions"]) {
@@ -73,9 +73,9 @@ for (const role of ["admin", "sales", "admissions"]) {
     // conversation stands in «Общее»: each lives in its department. Since
     // 28.09.2026 «Заявки» are not there either: they lead «Продажи».
     assert.deepEqual(model.common.map((link) => link.label), role === "sales"
-      ? ["Задачи", "Командный чат", "Шаблоны ответов", "ИИ-агенты"]
+      ? ["Задачи", "Командный чат", "ИИ-агенты"]
       : role === "admin" ? ["Задачи", "Командный чат", "Календарь", "База знаний", "ИИ-агенты"]
-      : ["Задачи", "Командный чат", "Календарь", "Документы", "Шаблоны ответов", "ИИ-агенты"]);
+      : ["Задачи", "Командный чат", "Календарь", "Документы", "ИИ-агенты"]);
     const every = links(model);
     assert.equal(every.find((link) => link.id === "inbox")?.href, "/inbox", `${role}: WhatsApp (06.10.2026)`);
     assert.equal(every.find((link) => link.id === "messages")?.href, role === "sales" ? undefined : "/messages");
@@ -142,7 +142,7 @@ test("Э6: every destination has one fixed place for all roles, and no role sees
   assert.equal(places.get("messages"), "admissions");
   // «Продажи» and «Общее» keep one order for everyone: roles only drop items.
   const salesOrder = ["requests", "pipeline", "inbox", "sales-dynamics"];
-  const order = ["tasks", "team-chat", "calendar", "documents", "reply-snippets", "knowledge", "ai-agents"];
+  const order = ["tasks", "team-chat", "calendar", "documents", "knowledge", "ai-agents"];
   for (const role of ["admin", "sales", "admissions"]) {
     const model = navigation(role);
     const common = model.common.map((link) => link.id);
@@ -474,7 +474,6 @@ test("each sidebar destination opens under a heading with the same words", () =>
     ["team-chat", `${V3}/team-chat/page.tsx`, true], ["team-chat", "src/components/staff/team-chat/TeamChat.tsx", false],
     ["calendar", `${V3}/calendar/page.tsx`, true], ["calendar", `${V3}/calendar/loading.tsx`, true],
     ["documents", `${V3}/documents/page.tsx`, true],
-    ["reply-snippets", `${V3}/reply-snippets/page.tsx`, true],
     ["knowledge", `${V3}/knowledge/page.tsx`, true],
     ["marketing", `${V3}/marketing/page.tsx`, true],
     ["finance", `${V3}/finance/page.tsx`, true],

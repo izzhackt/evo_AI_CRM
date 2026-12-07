@@ -75,13 +75,11 @@ test("CI Node suite runs the former security and unit surface once", () => {
     "tests/platform-admissions.test.mjs",
     "tests/v3-profile-admissions.test.mjs",
     "tests/platform-queue-read-extensions.test.mjs",
-    "tests/platform-reply-snippets.test.mjs",
     "tests/platform-message-media-case-attach.test.mjs",
   ]) {
     assert.ok(plan.files.includes(requiredD1Test), requiredD1Test);
   }
   for (const requiredD2Test of [
-    "tests/v3-reply-snippets-ui.test.mjs",
     "tests/v3-profile-pipeline-notes.test.mjs",
     "tests/v3-calendar-d2.test.mjs",
     "tests/platform-media-route.test.mjs",
@@ -201,7 +199,6 @@ test("focused D1 command validates every required test before execution", () => 
     "tests/platform-admissions.test.mjs",
     "tests/v3-profile-admissions.test.mjs",
     "tests/platform-queue-read-extensions.test.mjs",
-    "tests/platform-reply-snippets.test.mjs",
     "tests/platform-message-media-case-attach.test.mjs",
   ]);
 });

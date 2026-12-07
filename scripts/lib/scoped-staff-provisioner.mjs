@@ -480,7 +480,7 @@ export async function acceptScopedStaffInvitations({ browser, adminClient, authA
         const surface = new Map([["/login", "LOGIN"], ["/", "HOME"],
           ["/platform-pending", "STAFF_PENDING"], ["/access-denied", "ACCESS_DENIED"],
           ["/auth/account-pending", "STUDENT_PENDING"], ["/portal", "STUDENT_PORTAL"]]).get(pathname)
-          ?? (/^\/(?:main|pipeline|admissions-pipeline|inbox|profile|requests|calendar|tasks|team-chat|messages|universities|documents|reply-snippets|knowledge|marketing|finance|settings|ai-agents?)(?:\/|$)/u.test(pathname) ? "STAFF" : "OTHER");
+          ?? (/^\/(?:main|pipeline|admissions-pipeline|inbox|profile|requests|calendar|tasks|team-chat|messages|universities|documents|knowledge|marketing|finance|settings|ai-agents?)(?:\/|$)/u.test(pathname) ? "STAFF" : "OTHER");
         browserStage = `LOGIN_SHELL_${surface}`;
         if (loginClientError) browserStage += `_CLIENT_${loginClientError}`;
       } catch { /* Keep the fixed stage if the page has already closed. */ }

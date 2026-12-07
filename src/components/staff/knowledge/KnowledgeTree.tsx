@@ -44,10 +44,10 @@ export function KnowledgeTree({ folders, folderError = false, onRetryFolders, ar
   area: KnowledgeArea;
   parentId: string | null;
   view: KnowledgeView;
-  section: "documents" | "snippets" | null;
+  section: "documents" | null;
   href: Href;
   onNavigate?: () => void;
-  /** Группа «Файлы и шаблоны» (Документы, Шаблоны ответов); в новом виде их открывают вкладки страницы, и группы здесь нет. */
+  /** Группа «Файлы» (Документы); в новом виде их открывает вкладка страницы, и группы здесь нет. */
   sections?: boolean;
 }>) {
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -130,10 +130,9 @@ export function KnowledgeTree({ folders, folderError = false, onRetryFolders, ar
     {/* Две подписанные группы: без подписей шесть ссылок читались вложенными в «Секреты и доступы», а «Входящие» совпадало с папкой того же имени. */}
     <nav aria-label="Разделы базы знаний" className="space-y-2 border-t border-border pt-1">
       {sections ? <div>
-        <p className={GROUP_LABEL}>Файлы и шаблоны</p>
+        <p className={GROUP_LABEL}>Файлы</p>
         <ul className="space-y-0.5">
           <li><Link href="/knowledge?section=documents" aria-current={section === "documents" ? "page" : undefined} onClick={onNavigate} className={VIEW_LINK}>Документы</Link></li>
-          <li><Link href="/knowledge?section=snippets" aria-current={section === "snippets" ? "page" : undefined} onClick={onNavigate} className={VIEW_LINK}>Шаблоны ответов</Link></li>
         </ul>
       </div> : null}
       <div>

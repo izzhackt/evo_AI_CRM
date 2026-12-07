@@ -95,9 +95,7 @@ test("the redesign keeps URLs, commands and access unchanged", () => {
   for (const key of ["area", "folder", "item", "view", "case"]) assert.match(key === "case" ? read(`${nextDir}/KnowledgeNextLibrary.tsx`) : knowledgeData, new RegExp(`params\\.get\\("${key}"\\)`, "u"), `reads ?${key}=`);
   const page = read("src/app/(staff)/knowledge/page.tsx");
   assert.match(page, /requireV3PageActor\("\/knowledge"\); requireKnowledgeAdmin\(actor\);/u);
-  assert.match(page, /if \(query\.tab === "snippets"\) redirect\("\/knowledge\?section=snippets"\);/u);
   assert.match(read("src/app/(staff)/documents/page.tsx"), /section=documents/u);
-  assert.match(read("src/app/(staff)/reply-snippets/page.tsx"), /section=snippets/u);
   const nextSources = readdirSync(new URL(`../${nextDir}`, import.meta.url)).filter((name) => /\.(tsx|ts)$/u.test(name)).map((name) => read(`${nextDir}/${name}`));
   const ops = new Set([...[...Object.values(source), ...nextSources].join("\n").matchAll(/\{ op: "([a-z_]+)"/gu)].map((match) => match[1]));
   assert.deepEqual([...ops].sort(), ["assign_case", "create", "edit", "move", "reserve_blob", "restore_version"]);

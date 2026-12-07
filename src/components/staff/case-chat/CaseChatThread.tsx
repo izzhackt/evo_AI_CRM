@@ -9,8 +9,6 @@ import { Icon } from "@/components/icons";
 import { StageChip, StatusChip } from "@/components/staff/blocks/StatusChip";
 import type { PillTone } from "@/components/staff/Pill";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
-import { useAnchoredPopover } from "@/components/staff/queue/useAnchoredPopover";
-import { ReplySnippetPicker, type ReplySnippetPickerItem } from "@/components/staff/reply-snippets/ReplySnippetPicker";
 import {
   loadStaffCaseChatThreadsAction, markCaseChatReadAction, postCaseChatMessageAction,
   readCaseChatPageAction, setCaseChatAwaitAction,
@@ -83,16 +81,6 @@ function StateWord({ tone, label }: Readonly<{ tone: PillTone; label: string }>)
 /** Порядок видимого переключателя состояния в шапке переписки. */
 export const AWAIT_CONTROL_ORDER = ["needs_reply", "awaiting_student", "none"] as const satisfies readonly CaseChatAwaitState[];
 
-/**
- * Шаблоны ответа для поля ответа (Э5): то же чтение и то же право, что у
- * WhatsApp (`readV3ReplySnippets`, `snippets.read`). null — права нет, кнопки
- * «Шаблон» нет; «unavailable» — чтение не удалось, окно говорит об этом.
- */
-export type CaseChatSnippets =
-  | Readonly<{ status: "ready"; items: readonly ReplySnippetPickerItem[] }>
-  | Readonly<{ status: "unavailable" }>
-  | null;
-
 /** Факты дела для шапки переписки: направление и этап словами доски; null — строки очереди 241 нет. */
 export type CaseChatCaseFacts = Readonly<{
   direction: string | null;
@@ -159,7 +147,6 @@ function CaseChatComposer(props: Readonly<{
   caseId: string; storageScope: string; pendingAttachment: CaseChatPendingAttachment | null;
   onAttachmentConsumed: () => void;
   replyTo: CaseChatMessage | null; onClearReply: () => void; onSaved: () => void;
-  snippets: CaseChatSnippets;
 }>) {
   const mounted = useSyncExternalStore(subscribeNever, clientTrue, serverFalse);
   // До монтирования — рамка поля без подписи: черновик читается из localStorage только в браузере.
@@ -175,12 +162,11 @@ const COMPOSER_MAX_LINES = 8;
 const CHIP_CLOSE = "inline-flex size-11 shrink-0 items-center justify-center rounded-nav text-fg-3 hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
 function MountedCaseChatComposer({
-  caseId, storageScope, pendingAttachment, onAttachmentConsumed, replyTo, onClearReply, onSaved, snippets,
+  caseId, storageScope, pendingAttachment, onAttachmentConsumed, replyTo, onClearReply, onSaved,
 }: Readonly<{
   caseId: string; storageScope: string; pendingAttachment: CaseChatPendingAttachment | null;
   onAttachmentConsumed: () => void;
   replyTo: CaseChatMessage | null; onClearReply: () => void; onSaved: () => void;
-  snippets: CaseChatSnippets;
 }>) {
   const key = draftStorageKey(storageScope, caseId);
   const [initial] = useState<Draft>(() => {
@@ -226,12 +212,8 @@ function MountedCaseChatComposer({
   const bodyLength = Array.from(draft.body).length;
   const tooLong = bodyLength > CASE_CHAT_BODY_LIMIT;
   const canSend = !pending && !stale && (draft.body.trim().length > 0 || draft.attachment !== null) && !tooLong;
-  // Шаблон вставляется в текст и ничего не отправляет. Пока ответ отправляется
-  // или повтор заморожен («Повторить»), текст менять нельзя — и шаблон тоже.
-  const picker = useAnchoredPopover("start");
-  const canPick = snippets !== null && !pending && !uncertain;
 
-  // Поле растёт с текстом до восьми строк (после вставки шаблона — тоже).
+  // Поле растёт с текстом до восьми строк.
   useLayoutEffect(() => {
     const field = textarea.current;
     if (!field) return;
@@ -243,28 +225,6 @@ function MountedCaseChatComposer({
     field.style.height = `${next}px`;
     field.style.overflowY = field.scrollHeight > next ? "auto" : "hidden";
   }, [draft.body]);
-
-  useEffect(() => {
-    const element = document.getElementById(picker.popoverId);
-    if (!element) return;
-    const onToggle = (event: Event) => {
-      if ((event as ToggleEvent).newState === "open") {
-        element.querySelector<HTMLElement>("select, button, a[href]")?.focus();
-        return;
-      }
-      requestAnimationFrame(() => {
-        const active = document.activeElement;
-        if (!active || active === document.body || element.contains(active)) textarea.current?.focus();
-      });
-    };
-    element.addEventListener("toggle", onToggle);
-    return () => element.removeEventListener("toggle", onToggle);
-  }, [picker.popoverId]);
-
-  function openPicker() {
-    const element = document.getElementById(picker.popoverId);
-    if (element && !element.matches(":popover-open")) element.showPopover();
-  }
 
   async function submit(form: FormData) {
     setPending(true);
@@ -322,19 +282,9 @@ function MountedCaseChatComposer({
         </div>
       ) : null}
 
-      {/* Одна рамка, как у чата WhatsApp: «Шаблон» слева, поле растёт, справа круглая «Отправить» —
+      {/* Одна рамка, как у чата WhatsApp: поле растёт, справа круглая «Отправить» —
           красная, только когда есть что отправить. Фокус рисует рамка, а не поле внутри неё. */}
       <div className="flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
-        {snippets !== null ? (
-          <button
-            type="button" id={picker.triggerId} popoverTarget={picker.popoverId} style={picker.triggerStyle}
-            aria-haspopup="dialog" disabled={!canPick}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-ctl px-2.5 t-label text-fg-2 hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:text-fg-3 @max-md:w-11 @max-md:justify-center @max-md:px-0"
-          >
-            <Icon name="file-text" size={18} className="shrink-0" />
-            <span className="@max-md:sr-only">Шаблон</span>
-          </button>
-        ) : null}
         <label className="sr-only" htmlFor={`${key}-body`}>Сообщение в переписке</label>
         <textarea
           id={`${key}-body`} ref={textarea} value={draft.body} rows={1} maxLength={CASE_CHAT_BODY_LIMIT + 200}
@@ -346,13 +296,6 @@ function MountedCaseChatComposer({
           onCompositionEnd={() => { composing.current = false; }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return;
-            // «/» в пустом поле открывает шаблоны, как кнопка «Шаблон»; сам знак не печатается.
-            if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-              if (!canPick || draft.body !== "") return;
-              event.preventDefault();
-              openPicker();
-              return;
-            }
             // Клавиши те же, что у чата WhatsApp (решение владельца 24.10.2026): Enter или Ctrl/⌘+Enter
             // отправляют, Shift+Enter — новая строка; на сенсорном экране Enter — новая строка.
             if (event.key !== "Enter" || event.shiftKey || event.altKey) return;
@@ -376,29 +319,6 @@ function MountedCaseChatComposer({
       {tooLong ? <p role="alert" className="mt-1 t-body-compact text-danger">Сократите сообщение до {CASE_CHAT_BODY_LIMIT} символов.</p> : null}
       {state.status !== "idle" && state.status !== "saved" ? <p role="alert" className="mt-1 t-body-compact text-danger">{CASE_CHAT_FAILURE_COPY[state.status]}</p> : null}
       {storageError ? <p className="mt-1 t-body-compact text-fg-3">Браузер не сохраняет черновик в этой вкладке.</p> : null}
-      {snippets !== null ? (
-        <div
-          id={picker.popoverId} popover="auto" role="dialog" aria-label="Шаблон ответа" style={picker.popoverStyle}
-          data-testid="case-chat-snippet-popover"
-          className="v3-anchored w-[min(24rem,calc(100vw-1rem))] rounded-ctl border border-border bg-surface p-1 text-fg shadow-evo-lg"
-        >
-          {snippets.status === "ready" ? (
-            <ReplySnippetPicker
-              snippets={snippets.items}
-              messageText={draft.body}
-              textareaRef={textarea}
-              maxCodePoints={CASE_CHAT_BODY_LIMIT}
-              disabled={!canPick}
-              onMessageTextChange={(value) => {
-                persist({ ...draft, body: value });
-                document.getElementById(picker.popoverId)?.hidePopover();
-              }}
-            />
-          ) : (
-            <p role="alert" className="p-2 t-body-compact text-danger">Шаблоны не загрузились. Обновите страницу.</p>
-          )}
-        </div>
-      ) : null}
     </form>
   );
 }
@@ -543,13 +463,13 @@ function MessageRow({
 
 function CaseChatThreadView({
   caseId, initialPage, initialFailure, storageScope, membershipId, pendingAttachment, onAttachmentConsumed,
-  organizationId, realtimeConfig, studentDisplayName, listHref, onListChanged, facts, snippets, documentsAwaitCurator, readAt, Header,
+  organizationId, realtimeConfig, studentDisplayName, listHref, onListChanged, facts, documentsAwaitCurator, readAt, Header,
 }: Readonly<{
   caseId: string; initialPage: CaseChatPage | null; initialFailure: CaseChatFailure | null; readAt: string;
   storageScope: string; membershipId: string; pendingAttachment: CaseChatPendingAttachment | null;
   onAttachmentConsumed: () => void; organizationId: string; realtimeConfig: SupabasePublicConfig;
   studentDisplayName: string | null; listHref: string; onListChanged: () => void;
-  facts: CaseChatCaseFacts | null; snippets: CaseChatSnippets; documentsAwaitCurator: boolean;
+  facts: CaseChatCaseFacts | null; documentsAwaitCurator: boolean;
   /** Шапка переписки рамки (прежняя `ThreadHeader` или шапка «Нового вида»): движок один. */
   Header: ComponentType<CaseChatHeaderProps>;
 }>) {
@@ -785,7 +705,7 @@ function CaseChatThreadView({
       </div>
       <CaseChatComposer caseId={caseId} storageScope={storageScope} pendingAttachment={pendingAttachment}
         onAttachmentConsumed={onAttachmentConsumed} replyTo={replyTo} onClearReply={() => setReplyTo(null)}
-        onSaved={() => { nearBottom.current = true; startTransition(() => { void refresh(); }); }} snippets={snippets} />
+        onSaved={() => { nearBottom.current = true; startTransition(() => { void refresh(); }); }} />
     </div>
   );
 }
@@ -936,7 +856,7 @@ const LEGACY_FRAME: CaseChatFrame = { List: CaseChatList, Header: ThreadHeader, 
 
 export function CaseChatWorkspace({
   organizationId, membershipId, realtimeConfig, initialQueue, initialStudentDisplayName, selectedCaseId, initialPage,
-  initialPageFailure, caseFacts = null, snippets = null, documentsAwaitCurator = false, frame = LEGACY_FRAME,
+  initialPageFailure, caseFacts = null, documentsAwaitCurator = false, frame = LEGACY_FRAME,
 }: Readonly<{
   organizationId: string; membershipId: string; realtimeConfig: SupabasePublicConfig;
   initialQueue: CaseChatQueueRead; selectedCaseId: string | null;
@@ -944,7 +864,6 @@ export function CaseChatWorkspace({
   initialPage: CaseChatPage | null; initialPageFailure: CaseChatFailure | null;
   /** Направление и этап открытого дела (строка очереди 241); null — нет строки. */
   caseFacts?: CaseChatCaseFacts | null;
-  snippets?: CaseChatSnippets;
   /** Дело ждёт куратора (`caseDocumentsAwaitCurator`, считает страница): вложение-документ без ссылки на вкладку, которой нет. */
   documentsAwaitCurator?: boolean;
   /** Рамка вида; без неё — прежняя. */
@@ -1091,7 +1010,7 @@ export function CaseChatWorkspace({
           storageScope={`${organizationId}:${membershipId}`} membershipId={membershipId} pendingAttachment={attachment}
           onAttachmentConsumed={consumeAttachment} organizationId={organizationId} realtimeConfig={realtimeConfig}
           studentDisplayName={row?.studentDisplayName ?? initialStudentDisplayName} onListChanged={refreshList}
-          listHref={caseChatHref(query, queue)} facts={caseFacts} snippets={snippets} documentsAwaitCurator={documentsAwaitCurator}
+          listHref={caseChatHref(query, queue)} facts={caseFacts} documentsAwaitCurator={documentsAwaitCurator}
           readAt={queueRead.readAt} />
       ) : (
         <frame.Idle read={queueRead} membershipId={membershipId} query={query} queue={queue} loading={loading} failure={failure} />

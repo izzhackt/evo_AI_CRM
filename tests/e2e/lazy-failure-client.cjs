@@ -21,7 +21,7 @@ const { join, resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 const ROOT = resolve(__dirname, "../..");
-const FAILING = /[\\/](HelpTipImpl|FeedOverflowImpl|SectionTabsInPlaceImpl|TodayNextPage|RequestsNextPage|CalendarNextPage|SnippetsNext|FilesNext|KnowledgeNextPage|TeamChatNextPage|SettingsNextPage|MarketingNextPage|FinanceNextPage|AiAgentNextPage)\.tsx$/;
+const FAILING = /[\\/](HelpTipImpl|FeedOverflowImpl|SectionTabsInPlaceImpl|TodayNextPage|RequestsNextPage|CalendarNextPage|FilesNext|KnowledgeNextPage|TeamChatNextPage|SettingsNextPage|MarketingNextPage|FinanceNextPage|AiAgentNextPage)\.tsx$/;
 
 /** Запись помощника отказа в `console.error`: приставка и сама ошибка (в тексте записи Chromium — её сообщение). */
 const isLazyLog = (text) => /Новый вид/u.test(text) && /ChunkLoadError/u.test(text);
@@ -37,7 +37,6 @@ const { FeedOverflow } = require("@/components/staff/profile/next/FeedOverflow")
 const { RequestsNextLazy } = require("@/components/staff/requests-next/RequestsNextLazy");
 const { TodayNextLazy } = require("@/components/staff/today-next/TodayNextLazy");
 const { CalendarNextLazy } = require("@/components/staff/calendar/next/CalendarNextLazy");
-const { SnippetsNextLazy } = require("@/components/staff/reply-snippets/next/SnippetsNextLazy");
 const { FilesNextLazy } = require("@/components/staff/knowledge/next/FilesNextLazy");
 const { KnowledgeNextLazy } = require("@/components/staff/knowledge/next/KnowledgeNextLazy");
 const { TeamChatNextLazy } = require("@/components/staff/team-chat/next/TeamChatNextLazy");
@@ -54,7 +53,7 @@ class Boundary extends React.Component {
 }
 const mode = new URLSearchParams(location.search).get("mode");
 const screens = {
-  today: h(TodayNextLazy, {}), requests: h(RequestsNextLazy, {}), calendar: h(CalendarNextLazy, {}), snippets: h(SnippetsNextLazy, {}),
+  today: h(TodayNextLazy, {}), requests: h(RequestsNextLazy, {}), calendar: h(CalendarNextLazy, {}),
   files: h(FilesNextLazy, {}), knowledge: h(KnowledgeNextLazy, {}), chat: h(TeamChatNextLazy, {}),
   settings: h(SettingsNextLazy, {}), marketing: h(MarketingNextLazy, {}), finance: h(FinanceNextLazy, {}), aiAgent: h(AiAgentNextLazy, {}),
 };
@@ -121,7 +120,7 @@ async function main() {
     report("widgets: each of the three failures is written to console.error once", logged.filter(isLazyLog).length === 3, logged);
     await page.context().close();
   }
-  for (const mode of ["today", "requests", "calendar", "snippets", "files", "knowledge", "chat", "settings", "marketing", "finance", "aiAgent"]) {
+  for (const mode of ["today", "requests", "calendar", "files", "knowledge", "chat", "settings", "marketing", "finance", "aiAgent"]) {
     const { page, logged } = await open(mode);
     report(`${mode}: no error-boundary screen`, (await page.locator("#boundary").count()) === 0, await page.locator("#boundary").allTextContents());
     report(`${mode}: load-failed row with a reload button`, (await page.locator("[data-testid=v3-load-failed]").count()) === 1 && (await page.getByRole("button", { name: "Обновить страницу" }).count()) === 1, null);
@@ -133,7 +132,7 @@ async function main() {
     await page.context().close();
   }
   // Ошибка в коде куска: не «проверьте связь», а граница ошибок; помощник молчит.
-  for (const mode of ["widgets", "today", "requests", "calendar", "snippets", "files", "knowledge", "chat", "settings", "marketing", "finance", "aiAgent"]) {
+  for (const mode of ["widgets", "today", "requests", "calendar", "files", "knowledge", "chat", "settings", "marketing", "finance", "aiAgent"]) {
     const { page, logged } = await open(mode, "bug");
     report(`bug ${mode}: the error reaches the error boundary`, (await page.locator("#boundary").count()) === 1 && /ошибка в коде куска/u.test((await page.locator("#boundary").allTextContents()).join("")), await page.locator("#boundary").allTextContents());
     report(`bug ${mode}: no load-failed row and no stub`, (await page.locator("[data-testid=v3-load-failed]").count()) === 0 && (await page.locator("#alive").count()) === 0, null);

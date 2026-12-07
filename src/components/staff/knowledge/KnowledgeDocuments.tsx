@@ -13,10 +13,6 @@ import {
   readCompanyKnowledge,
   readKnowledgeStudents,
 } from "@/lib/v3/knowledge-source";
-import {
-  readV3ReplySnippets,
-} from "@/lib/v3/reply-snippets-source";
-
 
 const STUDENTS_ROOT = "students";
 
@@ -24,7 +20,6 @@ export async function KnowledgeDocuments({ actor, embedded = false, next = false
   const surface = await loadV3KnowledgeSurface(actor, {
     readCompany: readCompanyKnowledge,
     readStudents: readKnowledgeStudents,
-    readSnippets: readV3ReplySnippets,
   });
   const documentSurface = surface.documents;
   const company = documentSurface?.company ?? { folders: [], files: [] };

@@ -18,7 +18,9 @@ export async function searchKnowledgeCanonical(actor: ActivePlatformActor, url: 
   });
   if (error) knowledgeRpcError(error);
   if (!data || data.organizationId !== actor.organizationId || !Array.isArray(data.items) || typeof data.hasMore !== "boolean") throw new KnowledgeError("knowledge_response_invalid");
-  const items: KnowledgeCanonicalResult[] = data.items.slice(0, limit).map((value: Record<string, unknown>) => {
+  // До миграции, убравшей шаблоны ответов из поиска, база ещё может вернуть строки вида «snippet»: они не показываются
+  // и не ломают ответ (терпимое чтение).
+  const items: KnowledgeCanonicalResult[] = data.items.slice(0, limit).filter((value: Record<string, unknown>) => value.source_kind !== "snippet").map((value: Record<string, unknown>) => {
     const { id, source_kind: kind, title, context, case_id: caseId, folder_id: folderId, updated_at: updatedAt } = value;
     if (typeof id !== "string" || !KNOWLEDGE_UUID.test(id) || !KNOWLEDGE_CANONICAL_KINDS.includes(kind as KnowledgeCanonicalKind)
       || typeof title !== "string" || typeof context !== "string" || typeof updatedAt !== "string" || !Number.isFinite(Date.parse(updatedAt))
@@ -26,7 +28,6 @@ export async function searchKnowledgeCanonical(actor: ActivePlatformActor, url: 
       || (folderId !== null && (typeof folderId !== "string" || !KNOWLEDGE_UUID.test(folderId)))
       || ((kind === "case" || kind === "document") && !caseId)) throw new KnowledgeError("knowledge_response_invalid");
     const href = kind === "document" || kind === "case" ? `/knowledge?area=clients&case=${caseId}`
-      : kind === "snippet" ? `/knowledge?section=snippets#reply-snippet-${id}`
       : `/knowledge?section=documents&documentFolder=${folderId ?? "company"}`;
     const downloadHref = kind === "document" ? `/api/v2/document-versions/${id}/download`
       : kind === "company" ? `/api/v3/company-file-versions/${id}/download` : null;

@@ -16,7 +16,6 @@ export type V3NavigationLinkId =
   | "messages"
   | "team-chat"
   | "documents"
-  | "reply-snippets"
   | "knowledge"
   | "marketing"
   | "finance"
@@ -116,7 +115,6 @@ const COMMON: readonly V3NavigationLink[] = [
   { id: "team-chat", href: "/team-chat", route: "/team-chat", label: "Командный чат" },
   { id: "calendar", href: "/calendar", route: "/calendar", label: "Календарь" },
   { id: "documents", href: "/documents", route: "/documents", label: "Документы" },
-  { id: "reply-snippets", href: "/reply-snippets", route: "/reply-snippets", label: "Шаблоны ответов" },
   { id: "knowledge", href: "/knowledge", route: "/knowledge", label: "База знаний" },
   // «ИИ-агенты» (решение владельца 22.10.2026): отдел агентов Claude, хаб с
   // карточками по группам; Gemini-помощник «ИИ-агент» (план ИИ-агента §12.2)
@@ -243,10 +241,9 @@ export function buildV3Navigation(
     links: group.links.filter((link) => allowed(link) && inGroup(group, link)),
   })).filter((group) => group.links.length > 0);
   const sections = SECTIONS.filter((link) => allowed(link));
-  // «Документы» и «Шаблоны ответов» у того, кому открыта «База знаний», —
-  // внутри неё: пункт скрыт, а не задвоен.
+  // «Документы» у того, кому открыта «База знаний», — внутри неё: пункт скрыт, а не задвоен.
   const common = COMMON.filter((link) => allowed(link)
-    && (!staffCanAccessRoute(actor, "/knowledge") || (link.id !== "documents" && link.id !== "reply-snippets")));
+    && (!staffCanAccessRoute(actor, "/knowledge") || link.id !== "documents"));
   const links = [
     ...(home ? [home] : []),
     ...visibleGroups.flatMap((group) => group.links),

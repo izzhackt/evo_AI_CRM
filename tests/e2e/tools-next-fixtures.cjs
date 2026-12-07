@@ -55,29 +55,6 @@ const MONTH_EXTRA = ["Перевести паспорт", "Заверить у �
   caseTask(12 + index, { title, person: "Санжар Алиев", dueAt: `2026-09-15T0${3 + index}:00:00.000Z`, day: "2026-09-15", minutes: 540 + index * 60, state: index === 0 ? "blocked" : "open" }));
 const CASE_OPTIONS = [["Айдана Сыдыкова", 1], ["Тимур Абдылдаев", 2], ["Мээрим Жолдошева", 3]].map(([name, n]) => ({ id: id("dddddddd", 40 + n), name }));
 
-/* ------------------------------------------------------------ шаблоны ответов */
-
-const snippet = (n, audience, title, body, extra = {}) => ({
-  snippet: {
-    replySnippetId: id("99999999", n), audience, title, body, version: "2", createdByMembershipId: extra.author ?? B,
-    createdByDisplayName: NAMES[extra.author ?? B], createdAt: "2026-09-10T05:00:00.000Z", updatedAt: "2026-09-12T05:00:00.000Z",
-  },
-  canMutate: extra.canMutate ?? true, updateRequestId: id("88888888", n), archiveRequestId: id("77777777", n),
-});
-const SNIPPETS = [
-  snippet(1, "sales", "Первый ответ на заявку", "Здравствуйте! Спасибо за обращение в EVO Admissions. Подскажите, пожалуйста, в какую страну и на какую программу вы хотите поступать? Мы подберём варианты и расскажем про сроки подачи."),
-  snippet(2, "all", "Документы для визы X1", "Для визы X1 понадобятся: загранпаспорт, приглашение от вуза, справка об оплате, медицинская справка и фото 3×4. Список с примерами пришлю отдельным сообщением."),
-  snippet(3, "admissions", "Напоминание о сроке подачи", "Напоминаем: срок подачи документов в выбранный вуз — через неделю. Если нужна помощь с переводом, напишите нам сегодня.", { author: C }),
-  snippet(4, "sales", "Стоимость обучения — общий ответ", "Стоимость зависит от вуза и программы: в Китае от 2 500 до 4 500 долларов в год, в Малайзии — от 4 000. Точную цифру назовём после выбора программы.", { canMutate: false, author: C }),
-];
-
-/** Двенадцать шаблонов: двенадцатый не попадает на первую страницу таблицы (по 10 строк) — на нём проверяется ссылка `#reply-snippet-<id>`. */
-const SNIPPETS_MANY = [
-  ...SNIPPETS,
-  ...["Приглашение на консультацию", "Как оплатить обучение", "Сроки рассмотрения заявки", "Список документов для поступления", "Перенос консультации", "Напоминание о договоре", "Что делать после оплаты", "Итоговое напоминание о подписании"]
-    .map((title, index) => snippet(5 + index, ["sales", "admissions", "all"][index % 3], title, `Синтетический текст шаблона «${title}».`)),
-];
-
 /* ------------------------------------------------------------------ документы */
 
 const folder = (key, name, parentId, kind = "company", number = 0) => ({
@@ -234,5 +211,5 @@ const COMPANY_FACTS = {
 
 module.exports = {
   id, uuid, ORG, ME, B, C, NAMES, NOW, TODAY, ADMIN, STAFF, PREVIEW, PARTICIPANTS,
-  WEEK, MONTH_EXTRA, CASE_OPTIONS, SNIPPETS, SNIPPETS_MANY, FOLDERS, FILES, CHAT, messageId, knowledgeFixture, COMPANY_FACTS,
+  WEEK, MONTH_EXTRA, CASE_OPTIONS, FOLDERS, FILES, CHAT, messageId, knowledgeFixture, COMPANY_FACTS,
 };

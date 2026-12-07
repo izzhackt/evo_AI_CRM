@@ -1,13 +1,11 @@
 import { fixedRoleCan, fixedRoleCanAccessRoute, type FixedRoleCapability, type FixedRoleRoute } from "./fixed-role-policy.ts";
 import type { ActivePlatformActor, PlatformActor } from "./platform-auth.ts";
 
-export type StaffCapability = FixedRoleCapability | "sales.report.read" | "snippets.read" | "snippets.write" | "finance.read" | "finance.write" | "catalog.read" | "knowledge.read" | "tasks.read" | "tasks.write" | "chat.read";
+export type StaffCapability = FixedRoleCapability | "sales.report.read" | "finance.read" | "finance.write" | "catalog.read" | "knowledge.read" | "tasks.read" | "tasks.write" | "chat.read";
 const CAPABILITY_PERMISSIONS: Record<StaffCapability, readonly string[]> = {
   "dashboard.read": ["lead.read", "case.read.full", "case.read.summary", "profile.read.full"],
   "sales.read": ["lead.read"],
   "sales.report.read": ["sales.register.read"],
-  "snippets.read": ["reply.snippet.sales", "reply.snippet.admissions", "reply.snippet.all"],
-  "snippets.write": ["reply.snippet.manage", "reply.snippet.moderate"],
   "sales.write": ["lead.sales.workflow.manage", "lead.sales.owner.assign", "sales.register.manage"],
   "admissions.read": ["case.read.full", "profile.read.full"],
   "admissions.write": ["case.route.manage", "case.lifecycle.change", "case.update.append", "case.curator.assign", "profile.manage", "application.manage", "visa.manage", "task.manage"],
@@ -86,19 +84,18 @@ export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRole
     "/team-chat": ["chat.read"],
     "/messages": ["admissions.read"],
     "/universities": ["catalog.read"],
-    "/knowledge": ["knowledge.read", "documents.read", "snippets.read"],
+    "/knowledge": ["knowledge.read", "documents.read"],
     "/marketing": ["admin.preview"],
     "/finance": ["admin.preview"],
     "/ui-kit": ["admin.preview"],
     "/ai-agent": ["admin.preview"],
     "/ai-agents": ["admin.preview"],
     "/documents": ["documents.read"],
-    "/reply-snippets": ["snippets.read"],
     "/settings": ["admin.preview"],
   };
   return routeCapabilities[route].some((capability) => staffCan(actor, capability));
 }
 export function staffHomeRoute(actor: ActivePlatformActor): FixedRoleRoute | "/access-denied" {
-  const routes: readonly FixedRoleRoute[] = ["/main", "/calendar", "/tasks", "/team-chat", "/inbox", "/profile", "/universities", "/documents", "/reply-snippets", "/knowledge"];
+  const routes: readonly FixedRoleRoute[] = ["/main", "/calendar", "/tasks", "/team-chat", "/inbox", "/profile", "/universities", "/documents", "/knowledge"];
   return routes.find((route) => staffCanAccessRoute(actor, route)) ?? "/access-denied";
 }

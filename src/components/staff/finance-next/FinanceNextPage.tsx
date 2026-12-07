@@ -3,10 +3,12 @@
 import { EmptyState, PageShell } from "@/components/kit";
 import { LookerReportNext } from "@/components/staff/reports-next/LookerReportNext";
 import type { ReportLinkRead } from "@/lib/report-link-contract";
+import type { PortalUsageRead } from "@/lib/portal-usage-contract";
 import type { StudentDebtsRead } from "@/lib/student-debts-contract";
 import type { StudentReceiptQueue } from "@/lib/platform-student-receipts-contract";
 import { StudentReceiptsReview } from "@/components/staff/profile/StudentReceiptsReview";
 
+import { PortalUsageNext } from "./PortalUsageNext";
 import { StudentDebtsNext } from "./StudentDebtsNext";
 
 /**
@@ -15,14 +17,16 @@ import { StudentDebtsNext } from "./StudentDebtsNext";
  * нет права на всю организацию — «Нет доступа» без окна и адреса отчёта. Откуда цифры — строка под заголовком, видимая: отчёт может
  * не совпасть с «Отчётом продаж», и это нельзя прятать за «?».
  */
-export function FinanceNextPage({ tabs, current, finance, debts, receipts, today, isAdmin, source, adminNote }: Readonly<{
+export function FinanceNextPage({ tabs, current, finance, debts, receipts, portals, today, isAdmin, source, adminNote }: Readonly<{
   /** Ряд вкладок (сервер собирает его по правам); пустой — нет ни одной вкладки, «Нет доступа». */
   tabs: React.ReactNode;
-  current: "finance" | "debts" | "receipts" | null;
+  current: "finance" | "debts" | "receipts" | "portals" | null;
   finance: ReportLinkRead | null;
   debts: StudentDebtsRead | null;
   /** Вкладка «Чеки на проверке» (миграция 358). */
   receipts: StudentReceiptQueue | null;
+  /** Вкладка «Порталы и приложение» (миграция 410): только настоящий Admin. */
+  portals: PortalUsageRead | null;
   today: string;
   isAdmin: boolean;
   source: string;
@@ -37,6 +41,8 @@ export function FinanceNextPage({ tabs, current, finance, debts, receipts, today
           <p className="py-2 t-body-compact text-fg-2">Чеки, которые студенты приложили сами. Пока чек не принят, деньги не засчитаны.</p>
           <StudentReceiptsReview receipts={receipts.receipts} showStudent today={today} emptyText="Чеков на проверке нет." />
         </div>
+      ) : current === "portals" && portals ? (
+        <PortalUsageNext read={portals} />
       ) : current === "debts" && debts ? (
         <StudentDebtsNext read={debts} />
       ) : (

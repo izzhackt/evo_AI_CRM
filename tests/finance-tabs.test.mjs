@@ -93,7 +93,8 @@ test("the Admin and an accountant who reads the register see all three tabs, the
   for (const actor of [accountantWithRegister, admin]) {
     const first = await financePage(actor, null);
     assert.equal(first.sales, true);
-    assert.deepEqual(labels(first.tabs), ["Отчёт продаж", "Финансовый отчёт", "Долги студентов"]);
+    // Вкладку «Порталы и приложение» (миграция 410) видит только настоящий Admin; её проверяет tests/reports-portals.test.mjs.
+    assert.deepEqual(labels(first.tabs), ["Отчёт продаж", "Финансовый отчёт", "Долги студентов", ...(actor === admin ? ["Порталы и приложение"] : [])]);
     assert.match(first.tabs, /<a aria-current="page"[^>]*href="\/finance\?tab=sales"/u);
     const finance = await financePage(actor, "finance");
     assert.match(finance.html, /Отчёт ещё не подключён\./u);

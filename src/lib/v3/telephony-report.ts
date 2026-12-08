@@ -5,7 +5,7 @@
  *
  * Что показывать и кому, решает база: `platform.telephony_report_v1(организация, с, по)`
  * отдаёт строки только при включённом `ui_enabled` и праве `telephony.report.read.all`
- * (вся команда) или `…read.own` (одна строка сотрудника), номер клиента — только маской,
+ * (вся команда) или `…read.own` (одна строка сотрудника), номер клиента — целиком (миграция 416),
  * а счётчики — целыми числами. Сюда приходит ответ базы как есть: любое расхождение формы
  * или арифметики (отвеченных больше, чем звонков; доли не складываются в целое) —
  * `TelephonyReportShapeError`, а экран говорит «не удалось загрузить» вместо того, чтобы
@@ -73,7 +73,7 @@ export type ReportUnassigned = Readonly<{ firstCall: ReportFirstCall; missed: Re
 export type ReportMissedItem = Readonly<{
   callId: string;
   startedAt: string;
-  /** Только маска («+996 ••• 12 46 64»). */
+  /** Полный номер «+996 700 12 46 64» (миграция 416); ответ старой базы — маска «+996 ••• 12 46 64». */
   phone: string;
   leadId: string | null;
   ownerName: string | null;
@@ -105,8 +105,13 @@ export type TelephonyReportState =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u;
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
-/** Маска базы: «+996 ••• 12 46 64» — код страны, три точки, не больше шести цифр парами справа. */
+/**
+ * Номер клиента: полный («+996 700 12 46 64», миграция 416) или маска «+996 ••• 12 46 64» старого ответа (чтение терпимое).
+ * Те же две формы проверяет `src/lib/phone-display.ts`; файл остаётся без импортов, как и вся его пара «контракт + Node-тест».
+ */
 const MASKED_PHONE = /^\+\d{1,3} ••• \d{1,2}(?: \d{2}){0,2}$/u;
+const FULL_PHONE = /^\+[1-9]\d{0,2}(?: \d{1,12})? \d{1,2}(?: \d{2}){0,2}$/u;
+const isDisplayPhone = (value: unknown): value is string => typeof value === "string" && (FULL_PHONE.test(value) || MASKED_PHONE.test(value));
 const CONTROL = /[\u0000-\u001F\u007F]/u;
 const MAX_COUNT = 10_000_000;
 const MAX_SECONDS = 4_000_000_000;
@@ -226,9 +231,9 @@ function item(value: unknown): ReportMissedItem {
   return Object.freeze({
     callId: uuid(row.callId),
     startedAt: timestamp(row.startedAt),
-    // Строка, не похожая на маску, — признак утечки номера: чужая форма, а не «показать как есть».
+    // Номер — полный («+996 700 12 46 64», миграция 416) или маска старого ответа; любая другая строка — чужая форма.
     phone: (() => {
-      if (typeof row.phone !== "string" || !MASKED_PHONE.test(row.phone)) fail();
+      if (!isDisplayPhone(row.phone)) fail();
       return row.phone;
     })(),
     leadId: nullable(row.leadId, uuid),

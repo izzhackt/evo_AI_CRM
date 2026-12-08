@@ -191,12 +191,15 @@ test("contract: scope decides which blocks exist", () => {
   rejects(all({ scope: null }));
 });
 
-test("contract: a number that is not a mask is a leak, not text to show", () => {
+test("contract: the missed list shows the whole number (416) or an old mask; any other digit string is a foreign shape", () => {
   for (const phone of ["+996700000004", "996700000004", "+996 700 000 004", "0700000004", "+996 ••• 123 456 789", "", null, 5, "+996 ••• 12 46 64 11"]) {
     rejects(mutated(all(), "missedList.0.phone", phone), String(phone));
   }
   assert.doesNotThrow(() => normalizeTelephonyReport(mutated(all(), "missedList.0.phone", "+996 ••• 12 46 64"), PERIOD));
   assert.doesNotThrow(() => normalizeTelephonyReport(mutated(all(), "missedList.0.phone", "+7 ••• 64"), PERIOD));
+  for (const whole of ["+996 700 12 46 64", "+7 9991 23 45 67"]) {
+    assert.equal(normalizeTelephonyReport(mutated(all(), "missedList.0.phone", whole), PERIOD).missedList[0].phone, whole, whole);
+  }
 });
 
 test("contract: the missed list is the without-callback figure, at most fifty, with a flag for the rest", () => {

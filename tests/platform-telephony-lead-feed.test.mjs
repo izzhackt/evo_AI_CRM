@@ -135,9 +135,12 @@ test("contract: values are checked one by one", () => {
   bad({ participants: [{ name: "Имя", state: "missed", phone: "+996700000001" }] }, "extra participant key");
 });
 
-test("contract: the phone is only ever a mask — anything that looks like a number is a leak and a foreign shape", () => {
+test("contract: the phone is the whole number as the database groups it (416) or an old mask — any other digit string is a foreign shape", () => {
   for (const masked of ["+996 ••• 00 00 01", "+7 ••• 1 23 45", "+1 ••• 2 34 56", "+971 ••• 5 66 77", "+86 ••• 12 34"]) {
     assert.equal(normalizeLeadCallsRead(payload([row(1, { phone: masked })])).calls[0].phone, masked, masked);
+  }
+  for (const whole of ["+996 700 12 46 64", "+7 9991 23 45 67", "+971 501 23 45 67", "+49 30 12 34 56"]) {
+    assert.equal(normalizeLeadCallsRead(payload([row(1, { phone: whole })])).calls[0].phone, whole, whole);
   }
   assert.equal(normalizeLeadCallsRead(payload([row(1, { phone: null })])).calls[0].phone, null, "a call without a number has none");
   for (const leaked of ["+996700000001", "996700000001", "+996 700 000 001", "0700 000 001", "+996 ••• 700000001", "+996 •••", "••• 00 00 01",

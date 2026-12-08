@@ -5,7 +5,7 @@
 -- Proves:
 --  1. the table and all ten template functions are gone;
 --  2. «Материалы CRM»: the export and the search no longer mention templates, the search still takes the other kinds and
---     keeps its closed posture (SECURITY DEFINER, empty search_path, authenticated only); 
+--     keeps its closed posture (SECURITY DEFINER, empty search_path, authenticated only);
 --  3. what stays on purpose: the permission codes (append-only catalog) and the audit allow-lists, so old journal rows still read.
 BEGIN;
 

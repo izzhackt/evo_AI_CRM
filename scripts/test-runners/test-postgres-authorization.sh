@@ -7311,6 +7311,31 @@ SQL
       exit 1
     fi
   fi
+  # «Удаление функции заметки передачи» (migration 414, 08.12.2026). Matched by name, not number. A second apply refuses
+  # (a414_already_applied), then the suite, insisting on its marker: the function is gone, the live handoff functions stay.
+  if [[ "$(basename "$migration")" == *_platform_drop_case_handoff_note.sql ]]; then
+    t414_again_log="$(mktemp -t evo-t414-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t414_again_log" 2>&1; then
+      echo "migration 414 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a414_already_applied" "$t414_again_log"; then
+      echo "a second apply of migration 414 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t414_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t414_again_log"
+    drop_case_handoff_note_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_drop_case_handoff_note.sql </dev/null)"
+    printf '%s\n' "$drop_case_handoff_note_log"
+    if ! grep -q 'A414_DROP_CASE_HANDOFF_NOTE_SUITE_PASSED' <<<"$drop_case_handoff_note_log"; then
+      echo "platform_drop_case_handoff_note.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

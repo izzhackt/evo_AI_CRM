@@ -1,6 +1,6 @@
 /**
  * «Предложение агента, которое принимает человек» (миграция 383, решение владельца 28.11.2026): чистые функции без ввода-вывода.
- * Читают ответы трёх RPC сотрудника (`agent_suggestion_read_v1`, `agent_suggestion_decide_v1`, `case_handoff_note_v1`),
+ * Читают ответы RPC сотрудника (`agent_suggestion_read_v1`, `agent_suggestion_decide_v1`, `agent_case_target_v1`),
  * выбирают агента-куратора по делу и строят тексты поручений. Правила базы повторять здесь не нужно: это подсказки экрана.
  */
 import type { AiAgentKey } from "./ai-agents/contract.ts";
@@ -132,46 +132,4 @@ export function curatorAgentKey(input: Readonly<{ direction: string | null; coun
 /** Поручение агенту по кнопке «Предложить шаг»: одно предложение, клиенту не пишет, этапы не двигает. */
 export function nextStepCommandText(studentCaseId: string): string {
   return `Дело case_id=${studentCaseId}: вызови get_case_dossier, предложи ОДИН следующий шаг через propose_next_step (≤300 символов, срок, исполнитель); клиенту не пиши, этапы не двигай.`;
-}
-
-/** Поручение агенту по кнопке «Собрать передачу»: страница по шаблону из правил куратора, заметка дела «Передача дела». */
-export function handoffCommandText(studentCaseId: string): string {
-  return `Дело case_id=${studentCaseId}: вызови get_case_dossier и, если у дела есть лид, get_lead_dossier; собери страницу передачи по шаблону и сохрани через add_note с заголовком «Передача дела»; клиенту не пиши.`;
-}
-
-/* ------------------------------------------------------- страница передачи */
-
-export type HandoffLine = Readonly<{ label: string | null; text: string; sub: boolean }>;
-export type HandoffNote = Readonly<{
-  noteId: string;
-  createdAt: string;
-  agentTitle: string;
-  lines: readonly HandoffLine[];
-}>;
-
-const HANDOFF_HEADER = /^\[ИИ «([^»]{1,120})»\] Передача дела(?:\r?\n|$)/u;
-
-/**
- * Ответ `case_handoff_note_v1`: заметка «Передача дела». Строки — поля страницы: «Подпись: значение» делится на подпись и
- * текст, строки-подпункты («— Условия продажи: …», «- …») помечены `sub`. Своего хранилища нет: это обычная заметка дела.
- */
-export function parseHandoffNote(value: unknown): HandoffNote | null {
-  if (!isRecord(value) || typeof value.body !== "string" || typeof value.case_note_id !== "string" || !UUID.test(value.case_note_id)
-    || typeof value.created_at !== "string" || !DATE_TIME.test(value.created_at)) return null;
-  const header = HANDOFF_HEADER.exec(value.body);
-  if (!header) return null;
-  const lines: HandoffLine[] = [];
-  for (const raw of value.body.slice(header[0].length).split(/\r?\n/u)) {
-    let text = raw.trim();
-    if (!text) continue;
-    const sub = /^[-—–•]\s+/u.test(text);
-    if (sub) text = text.replace(/^[-—–•]\s+/u, "");
-    const colon = text.indexOf(":");
-    if (colon > 0 && colon <= 60 && !text.slice(0, colon).includes("  ")) {
-      lines.push({ label: text.slice(0, colon).trim(), text: text.slice(colon + 1).trim(), sub });
-    } else {
-      lines.push({ label: null, text, sub });
-    }
-  }
-  return Object.freeze({ noteId: value.case_note_id, createdAt: value.created_at, agentTitle: header[1], lines: Object.freeze(lines) });
 }

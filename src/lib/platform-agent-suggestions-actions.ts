@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * Серверные действия карточки дела для агента-куратора (миграция 383): «Предложить шаг», «Собрать передачу»,
+ * Серверные действия карточки дела для агента-куратора (миграция 383): «Предложить шаг»,
  * «Принять» / «Не то» и опрос запуска. Тонкие обёртки: сотрудник проверяется здесь (вошёл, не просмотр роли, держатель
  * записи шага дела), а право на дело и запись шага решает база (RPC сотрудника, те же, что у «Следующего шага»).
  * Запуск агента идёт существующим путём «Поручить» (`startAiAgentRun`, право ai.agent.use проверяет база); агент выключен,
@@ -45,7 +45,7 @@ async function authorize(): Promise<Authorized> {
 }
 
 /**
- * «Предложить шаг» (`kind=next_step`) и «Собрать передачу» (`kind=handoff`): поручение агенту-куратору. Поля формы:
+ * «Предложить шаг» (`kind=next_step`): поручение агенту-куратору. Поля формы:
  * `student_case_id`, `kind`, `request_id`; страну и направление сервер читает сам (`runAgentWork`), из формы их нет.
  */
 export async function requestAgentWorkAction(_previous: AgentWorkActionState, form: FormData): Promise<AgentWorkActionState> {
@@ -55,7 +55,7 @@ export async function requestAgentWorkAction(_previous: AgentWorkActionState, fo
     requestId = parseQueueUuid(fields?.get("request_id"));
     const studentCaseId = parseQueueUuid(fields?.get("student_case_id"));
     const kind = fields?.get("kind");
-    if (!fields || !requestId || !studentCaseId || (kind !== "next_step" && kind !== "handoff")) {
+    if (!fields || !requestId || !studentCaseId || (kind !== "next_step")) {
       return agentWorkFailed("invalid_input", requestId);
     }
     const access = await authorize();

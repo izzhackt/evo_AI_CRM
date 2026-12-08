@@ -342,7 +342,7 @@ test("«Маркетинг» and «Финансы» are one-link sections at the
   // Тот же пункт — и в рейке досок: значок с подписью-подсказкой, как «Сегодня».
   const rail = surface("rail-admin");
   assert.match(rail, /href="\/marketing"[^>]*>(?:(?!<\/a>).)*<span class="min-w-0 md:sr-only">Маркетинг<\/span>/u);
-  assert.match(rail, /href="\/finance"[^>]*>(?:(?!<\/a>).)*<span class="min-w-0 md:sr-only">Финансы<\/span>/u);
+  assert.match(rail, /href="\/finance"[^>]*>(?:(?!<\/a>).)*<span class="min-w-0 md:sr-only">Отчёты<\/span>/u);
   // Роли без прав их не получают, а «Общее» не теряет и не приобретает пункты.
   // С 06.11.2026 «Финансы» открыты и тем, кто читает «Отчёт продаж» (его вкладка), но «Маркетинг» — только Admin; просмотр роли «Приёмная» ничего из этого не видит.
   assert.doesNotMatch(surface("home-admissions"), /href="\/(?:marketing|finance)"/u, "home-admissions");

@@ -1,5 +1,5 @@
 /**
- * Чтение и решение по предложениям агента, чтение страницы передачи (миграция 383). Только RPC сотрудника
+ * Чтение и решение по предложениям агента (миграция 383). Только RPC сотрудника
  * (`authenticated`): права проверяет база — те же, что у записи шага дела; экранные подсказки лишь прячут кнопки.
  * Разбор ответов — `agent-suggestions-contract.ts`. Чтение отвечает «не прочитано» (а не «нет предложения»), пока база не
  * ответила, поэтому сбой не выглядит пустым местом.
@@ -10,13 +10,11 @@ import {
   parseAgentCaseTarget,
   parseAgentSuggestion,
   parseAgentSuggestionDecided,
-  parseHandoffNote,
   type AgentCaseTarget,
   type AgentSuggestion,
   type AgentSuggestionDecided,
   type AgentSuggestionDecision,
   type AgentSuggestionStatus,
-  type HandoffNote,
 } from "./agent-suggestions-contract.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -77,15 +75,6 @@ export function readAgentSuggestion(
   client?: RpcClient,
 ): Promise<AgentSuggestionRead<AgentSuggestion>> {
   return readOne(actor, "agent_suggestion_read_v1", studentCaseId, (data) => parseAgentSuggestion(data, studentCaseId), client);
-}
-
-/** Последняя заметка дела «Передача дела» — `case_handoff_note_v1`. */
-export function readCaseHandoffNote(
-  actor: Pick<ActivePlatformActor, "organizationId">,
-  studentCaseId: string,
-  client?: RpcClient,
-): Promise<AgentSuggestionRead<HandoffNote>> {
-  return readOne(actor, "case_handoff_note_v1", studentCaseId, parseHandoffNote, client);
 }
 
 export class AgentSuggestionError extends Error {

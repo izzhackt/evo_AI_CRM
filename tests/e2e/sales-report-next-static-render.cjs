@@ -22,7 +22,7 @@ const { join, resolve } = require("node:path");
 globalThis.__harnessConfig = {
   fixtures: join(__dirname, "sales-report-fixtures.cjs"),
   pages: { "/finance": "src/app/(staff)/finance/page.tsx" },
-  titles: { "/finance": "Финансы" },
+  titles: { "/finance": "Отчёты" },
 };
 const { ROOT, bundleHydration, compileCss, fixtures, renderRequest, resolveServer, startServer } = require("./pipelines-next-harness.cjs");
 

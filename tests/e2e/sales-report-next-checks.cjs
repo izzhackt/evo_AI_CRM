@@ -73,7 +73,7 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
       report(`${name}: new view (data-ui=next, kit table)`, await page.evaluate(() => Boolean(document.querySelector('.v3-world[data-ui="next"] [data-testid="v3-sales-report"] [data-slot="data-table"]'))), null);
       report(`${name}: hydrated without recoverable errors`, (await page.evaluate(() => window.__harness.recoverable)).length === 0, await page.evaluate(() => window.__harness.recoverable));
       report(`${name}: no horizontal scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]));
-      report(`${name}: one h1`, await page.evaluate(() => [...document.querySelectorAll("h1")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()).join("|") === "Финансы"), null);
+      report(`${name}: one h1`, await page.evaluate(() => [...document.querySelectorAll("h1")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()).join("|") === "Отчёты"), null);
       const targets = await small(page, "[data-testid=v3-sales-report]");
       report(`${name}: targets >= 44px`, targets.length === 0, targets);
       const axe = await axeOf(page, "[data-testid=v3-sales-report]");

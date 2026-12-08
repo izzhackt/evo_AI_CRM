@@ -1,18 +1,18 @@
 /**
- * Поручение агенту-куратору по кнопкам карточки дела («Предложить шаг», «Собрать передачу») — ядро без Next и без входа
+ * Поручение агенту-куратору по кнопкам карточки дела («Предложить шаг») — ядро без Next и без входа
  * сотрудника, чтобы его можно было проверять с подставными RPC и подставным Claude (`platform-agent-suggestions-actions.ts`
  * лишь проверяет сотрудника и зовёт его). Запуск — существующий путь «Поручить» (`startAiAgentRun`): право `ai.agent.use`,
  * «агент включён», «синхронизирован» и ключ Claude проверяют база и рантайм. Отказ — слово из `wording.ts`, не падение.
  */
 import { randomUUID } from "node:crypto";
 
-import { curatorAgentKey, handoffCommandText, nextStepCommandText } from "./agent-suggestions-contract.ts";
+import { curatorAgentKey, nextStepCommandText } from "./agent-suggestions-contract.ts";
 import { readAgentCaseTarget } from "./platform-agent-suggestions.ts";
 import { startAiAgentRun, type AiAgentsStaffContext } from "./server/ai-agents/runtime.ts";
 import type { AiAgentsRuntimeDeps } from "./server/ai-agents/deps.ts";
 import { agentRunStartOutcome } from "./v3/ai-agents-view.ts";
 
-export type AgentWorkKind = "next_step" | "handoff";
+export type AgentWorkKind = "next_step";
 
 export type AgentWorkActionState = Readonly<{
   status: "idle" | "started" | "failed";
@@ -45,7 +45,7 @@ export async function runAgentWork(
   if (!key) return agentWorkFailed("no_agent", input.requestId);
   const result = await startAiAgentRun(ctx, {
     key,
-    text: input.kind === "next_step" ? nextStepCommandText(input.studentCaseId) : handoffCommandText(input.studentCaseId),
+    text: nextStepCommandText(input.studentCaseId),
     sendAuthority: false,
     requestId: input.requestId,
   }, deps);

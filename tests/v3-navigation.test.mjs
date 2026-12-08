@@ -395,7 +395,7 @@ test("the browser tab names the sidebar item that the same address highlights", 
   }
   for (const [href, title] of [
     ["/main?period=month", "Сегодня"],
-    ["/finance?tab=sales&year=2026&month=9", "Финансы"],
+    ["/finance?tab=sales&year=2026&month=9", "Отчёты"],
     ["/profile?case=record&tab=route", "Студенты"],
     ["/profile?section=docs&section=docs", "Студенты"],
     ["/profile?case=record&tab=anketa&section=docs", "Студенты"],
@@ -520,7 +520,7 @@ test("«Маркетинг» and «Финансы» stand as top-level sections 
   const admin = { systemRole: "admin", presentationRole: null, platformAccessVersion: 1, assignments: [], permissionKeys: [] };
   const full = model(admin);
   // Before: «Маркетинг» was the last item of «Общее»; now both are sections, in this order, and «Общее» holds neither.
-  assert.deepEqual(full.sections.map((link) => [link.id, link.label, link.href]), [["marketing", "Маркетинг", "/marketing"], ["finance", "Финансы", "/finance"]]);
+  assert.deepEqual(full.sections.map((link) => [link.id, link.label, link.href]), [["marketing", "Маркетинг", "/marketing"], ["finance", "Отчёты", "/finance"]]);
   assert.equal(full.common.some((link) => link.id === "marketing" || link.id === "finance"), false);
   // Menu order: Сегодня · Продажи · Поступление · Маркетинг · Финансы · Общее · Настройки.
   const order = ids(admin);
@@ -539,7 +539,7 @@ test("«Маркетинг» and «Финансы» stand as top-level sections 
   }
   // Вкладка браузера называет раздел теми же словами.
   assert.equal(v3SectionTitle("/marketing"), "Маркетинг");
-  assert.equal(v3SectionTitle("/finance"), "Финансы");
+  assert.equal(v3SectionTitle("/finance"), "Отчёты");
   // Адрес раздела с видом — тот же пункт, выбранный; ни один отдел при этом не раскрывается.
   const marketing = model(admin, "/marketing?view=leads");
   assert.equal(marketing.activeId, "marketing");

@@ -303,19 +303,6 @@ test("«Сортировка» in the page and the poll: «Сначала нов
   assert.match(adapter, /newest: buildV3InboxHref\(\{\s*conversationId: selected\?\.id,\s*filters: Object\.freeze\(\{ query: options\.query, sort: "newest" \}\),/u);
 });
 
-test("V3 Inbox loads exact-audience reply snippets only for a chat the member may answer", () => {
-  const page = source("src/app/(staff)/inbox/page.tsx");
-  const picker = source("src/components/staff/reply-snippets/ReplySnippetPicker.tsx");
-
-  assert.match(page, /if \(view\.selected\)[\s\S]*canReply \? readSnippets\(actor\)/u);
-  assert.match(page, /if \(!staffPresentationCan\(actor, "messaging\.send"\)\) return null;\s*const snippets = await readV3ReplySnippets\(actor\);/u);
-  assert.match(page, /\(\{ replySnippetId, title, body \}\) => \(\{ replySnippetId, title, body \}\)/u);
-  assert.match(page, /replySnippets=\{replySnippets\}/u);
-  assert.match(picker, /type="button"/u);
-  assert.match(picker, /role="alert"/u);
-  assert.doesNotMatch(picker, /sendPlatform|type="submit"|form action/u);
-});
-
 test("V3 Inbox warns about a WhatsApp problem only; a working channel is not announced (07.10.2026)", () => {
   const adapter = source("src/lib/v3/inbox-source.ts");
   const inbox = source("src/components/staff/Inbox.tsx");

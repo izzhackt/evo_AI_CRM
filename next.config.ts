@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
       // `/v3/:path*` with an empty path would produce an empty Location, so the bare entry is its own rule.
       { source: "/v3", destination: "/", permanent: true },
       { source: "/v3/:path*", destination: "/:path*", permanent: true },
+      // «Шаблоны ответов» удалены (решение владельца 08.12.2026): старые закладки ведут в «Базу знаний».
+      { source: "/reply-snippets", destination: "/knowledge", permanent: true },
     ];
   },
   // Invitation/recovery links carry one-use credentials, including in local dev.

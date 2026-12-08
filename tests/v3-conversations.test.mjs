@@ -16,9 +16,6 @@ import {
   caseChatNextLine, caseChatWaitingWord, composeCaseChatQueue, oldestFirst, readCaseChatQueueWith,
 } from "../src/components/staff/case-chat/case-chat-queue.ts";
 import {
-  insertReplySnippetWithinCodePointLimit, REPLY_MESSAGE_MAX_CODE_POINTS,
-} from "../src/components/staff/reply-snippets/insert-reply-snippet.ts";
-import {
   CASE_CHAT_BODY_LIMIT, CASE_CHAT_QUEUE_ORDER, caseChatHref, parseCaseChatQueue,
 } from "../src/lib/platform-case-chat-contract.ts";
 import { staffCanAccessRoute } from "../src/lib/platform-access.ts";
@@ -259,24 +256,8 @@ test("the header state control is visible and calls the existing set_await comma
   assert.match(read("src/lib/v3/wording.ts"), /const CASE_CHAT_AWAIT_CHOICE: Record<string, string> = \{\s*needs_reply: "Нужен ответ",\s*awaiting_student: "Ждём студента",\s*none: "Не требуется",\s*\};/u);
 });
 
-test("a template is inserted into the text without sending: the same picker, reader and permission as WhatsApp", () => {
-  // Предел переписки по делу — 8000; у WhatsApp остаётся 3000.
-  const long = "а".repeat(CASE_CHAT_BODY_LIMIT - 5);
-  assert.equal(insertReplySnippetWithinCodePointLimit(long, "12345", long.length, long.length, CASE_CHAT_BODY_LIMIT).accepted, true);
-  assert.equal(insertReplySnippetWithinCodePointLimit(long, "123456", long.length, long.length, CASE_CHAT_BODY_LIMIT).accepted, false);
-  assert.equal(insertReplySnippetWithinCodePointLimit("", "а".repeat(3001)).accepted, false, `WhatsApp keeps ${REPLY_MESSAGE_MAX_CODE_POINTS}`);
-  const inserted = insertReplySnippetWithinCodePointLimit("Здравствуйте! ", "Документы получили.", 14, 14, CASE_CHAT_BODY_LIMIT);
-  assert.deepEqual(inserted, { accepted: true, value: "Здравствуйте! Документы получили.", selectionStart: 33, selectionEnd: 33 });
-
+test("case chat and WhatsApp composers share the same keys; no keyboard hints", () => {
   const component = read("src/components/staff/case-chat/CaseChatThread.tsx");
-  const picker = component.slice(component.indexOf("<ReplySnippetPicker"), component.indexOf("/>", component.indexOf("<ReplySnippetPicker")));
-  assert.match(picker, /maxCodePoints=\{CASE_CHAT_BODY_LIMIT\}/u);
-  assert.match(picker, /onMessageTextChange=\{\(value\) => \{\s*persist\(\{ \.\.\.draft, body: value \}\);\s*document\.getElementById\(picker\.popoverId\)\?\.hidePopover\(\);\s*\}\}/u);
-  assert.doesNotMatch(picker, /postCaseChatMessageAction|requestSubmit|submit\(/u, "inserting never sends");
-  // «Шаблон» и «/» в пустом поле открывают одно окно в верхнем слое.
-  assert.match(component, /popoverTarget=\{picker\.popoverId\}/u);
-  assert.match(component, /popover="auto" role="dialog" aria-label="Шаблон ответа"/u);
-  assert.match(component, /if \(event\.key === "\/" && !event\.ctrlKey && !event\.metaKey && !event\.altKey\) \{\s*if \(!canPick \|\| draft\.body !== ""\) return;\s*event\.preventDefault\(\);\s*openPicker\(\);/u);
   // 24.10.2026: клавиши поля «Переписки» — те же, что у чата WhatsApp (InboxComposer): Enter и Ctrl/⌘+Enter
   // отправляют, Shift+Enter — строка, на сенсорном экране Enter — строка, IME (isComposing, 229) не отправляет.
   const keys = (source) => source.slice(source.indexOf("onKeyDown={(event) => {"), source.indexOf("/>", source.indexOf("onKeyDown={(event) => {")));
@@ -294,12 +275,6 @@ test("a template is inserted into the text without sending: the same picker, rea
   assert.doesNotMatch(caseKeys, /\(!event\.ctrlKey && !event\.metaKey\) \|\| event\.altKey/u, "a plain Enter is no longer a newline on a mouse and keyboard");
   assert.match(caseKeys, /canSend && !uncertain\) event\.currentTarget\.form\?\.requestSubmit\(\)/u, "a frozen retry is still sent only by «Повторить»");
   assert.doesNotMatch(component, /(?:placeholder|title|aria-label|aria-description)=(?:"[^"]*|\{`[^`]*)(?:Enter|Ctrl|⌘)|>[^<>{}\n=]*(?:Enter|Ctrl|⌘)[^<>{}\n]*</u, "no keyboard hint in the interface");
-  const page = read("src/app/(staff)/messages/page.tsx");
-  assert.match(page, /staffCan\(actor, "snippets\.read"\)\s*\? readV3ReplySnippets\(actor\)/u);
-  assert.match(read("src/app/(staff)/inbox/page.tsx"), /readV3ReplySnippets\(actor\)/u);
-  const shared = read("src/components/staff/reply-snippets/ReplySnippetPicker.tsx");
-  assert.match(shared, /maxCodePoints = REPLY_MESSAGE_MAX_CODE_POINTS,/u);
-  assert.doesNotMatch(shared, /type="submit"/u);
 });
 
 test("each page has its own title: «Переписка» and «WhatsApp» are separate routes, no channel tabs component", () => {

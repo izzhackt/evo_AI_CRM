@@ -17,7 +17,6 @@ const { imageConfigDefault } = require("next/dist/shared/lib/image-config");
 const { AppShell } = require("@/components/staff/AppShell");
 const { CalendarNextPage } = require("@/components/staff/calendar/next/CalendarNextPage");
 const { gridDays, resolveDay, resolveView } = require("@/components/staff/calendar/types");
-const { SnippetsNext } = require("@/components/staff/reply-snippets/next/SnippetsNext");
 const { FilesNext } = require("@/components/staff/knowledge/next/FilesNext");
 const { KnowledgeNextPage } = require("@/components/staff/knowledge/next/KnowledgeNextPage");
 const { CompanyFactsNext } = require("@/components/staff/knowledge/facts/CompanyFactsNext");
@@ -99,12 +98,11 @@ window.fetch = async (input, init) => {
 function all0() { return [...K.folders, ...K.items]; }
 
 /* ---- приложение ---- */
-/* Страница после router.refresh(): сервер читает заново и присылает НОВЫЕ request_id создания (fx.refreshIds), как KnowledgeDocuments и KnowledgeSnippets. */
+/* Страница после router.refresh(): сервер читает заново и присылает НОВЫЕ request_id создания (fx.refreshIds), как KnowledgeDocuments. */
 const renewed = (value, epoch) => (epoch === 0 ? value : value + ":r" + epoch);
 function body(search, epoch) {
   if (fx.screen === "calendar") return h(CalendarNextPage, serveCalendar(search));
   if (fx.screen === "chat") return fx.failure ? h(TeamChatNextFailure, fx.failure) : h(TeamChatNextPage, fx.chat);
-  if (fx.screen === "snippets") return h(KnowledgeNextPage, { commandScope: "x", section: "snippets" }, h(SnippetsNext, { ...fx.snippets, createRequestId: renewed(fx.snippets.createRequestId, epoch) }));
   if (fx.screen === "documents") return h(KnowledgeNextPage, { commandScope: "x", section: "documents" }, h(FilesNext, { ...fx.files, createFolderRequestId: renewed(fx.files.createFolderRequestId, epoch), createFileRequestId: renewed(fx.files.createFileRequestId, epoch) }));
   if (fx.screen === "knowledge") return h(KnowledgeNextPage, { commandScope: fx.org + ":" + fx.me, section: null });
   if (fx.screen === "facts") return h(KnowledgeNextPage, { commandScope: "x", section: "facts" }, h(CompanyFactsNext, fx.facts));

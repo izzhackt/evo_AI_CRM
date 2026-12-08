@@ -8,7 +8,6 @@ import { ChatHeaderLink } from "@/components/staff/chats-next/ChatHeaderLink";
 import { ContactPhone, channelWarning, spokenPhone, type InboxView } from "@/components/staff/Inbox";
 import type { InboxAssistantConfig } from "@/components/staff/inbox/InboxAiAssistant";
 import { InboxChat } from "@/components/staff/inbox/InboxChat";
-import type { ReplySnippetPickerItem } from "@/components/staff/reply-snippets/ReplySnippetPicker";
 import { DialButton } from "@/components/staff/telephony/DialButton";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
@@ -18,7 +17,6 @@ export type InboxNextThreadProps = Readonly<{
   profileHref: string | null;
   profileLabel: string;
   storageScope: string;
-  replySnippets: readonly ReplySnippetPickerItem[] | null;
   mediaAttachmentContext: V3InboxMediaAttachmentContext | null;
   assistant: InboxAssistantConfig | null;
   dial: DialOptions | null;
@@ -30,7 +28,7 @@ export type InboxNextThreadProps = Readonly<{
  * черновики, ворота отправки и строка «Только чтение» (Wazzup, `receive_only`) — его. Своего поля ответа и вызова
  * отправки у шапки нет.
  */
-export function InboxNextThread({ view, profileHref, profileLabel, storageScope, replySnippets, mediaAttachmentContext, assistant, dial }: InboxNextThreadProps) {
+export function InboxNextThread({ view, profileHref, profileLabel, storageScope, mediaAttachmentContext, assistant, dial }: InboxNextThreadProps) {
   const open = view.selected;
   if (!open) return null;
   const warning = channelWarning(open.channelState);
@@ -76,7 +74,6 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
         searchQuery={view.searchQuery}
         sort={view.sort}
         storageScope={storageScope}
-        replySnippets={replySnippets}
         mediaAttachmentContext={mediaAttachmentContext}
         assistant={assistant}
       />

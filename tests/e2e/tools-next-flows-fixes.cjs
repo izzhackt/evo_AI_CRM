@@ -24,39 +24,6 @@ const active = (page) => page.evaluate(() => {
   return { tag: element?.tagName, type: element?.getAttribute("type"), role: element?.getAttribute("role"), aria: element?.getAttribute("aria-current"), name: element?.getAttribute("aria-label"), text: (element?.textContent ?? "").trim().slice(0, 60) };
 });
 
-/* 1. Ссылка из «Материалов CRM» на шаблон: `#reply-snippet-<id>` открывает панель этого шаблона, даже со второй страницы таблицы. */
-const snippetLink = {
-  name: "snippet-link",
-  async run({ open, report }) {
-    for (const key of ["d1280", "m390"]) {
-      const label = `snippets ${key}`;
-      const { context, page, errors } = await open("snippets-deep", key);
-      const dialog = page.getByRole("dialog");
-      const shown = await dialog.waitFor({ timeout: 2500 }).then(() => true, () => false);
-      const text = shown ? await dialog.innerText() : "";
-      report(`${label}: #reply-snippet-<id> of a snippet beyond the first page opens its panel`, shown && /Итоговое напоминание о подписании/u.test(text), text.slice(0, 80));
-      if (shown) {
-        await page.keyboard.press("Escape");
-        await page.waitForTimeout(200);
-        report(`${label}: the target is not on the first page, and Esc closes the panel without reopening it`, (await dialog.count()) === 0 && (await rowOf(page, key, "Итоговое напоминание").count()) === 0, null);
-      }
-      report(`${label}: console clean`, errors.length === 0, errors);
-      await context.close();
-    }
-    // Адрес меняется при открытой странице: hashchange открывает панель нужного шаблона; чужой и пустой адрес ничего не открывают.
-    const { context, page } = await open("snippets", "d1280");
-    await page.evaluate((id) => { window.location.hash = `#reply-snippet-${id}`; }, fx.id("99999999", 3));
-    const changed = await page.getByRole("dialog").waitFor({ timeout: 2500 }).then(() => true, () => false);
-    report("snippets d1280: hashchange to a snippet opens its panel", changed && /Напоминание о сроке подачи/u.test(await page.getByRole("dialog").innerText()), null);
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(150);
-    await page.evaluate(() => { window.location.hash = "#reply-snippet-00000000-0000-4000-8000-000000000000"; });
-    await page.waitForTimeout(250);
-    report("snippets d1280: an unknown snippet in the address opens nothing", (await page.getByRole("dialog").count()) === 0, null);
-    await context.close();
-  },
-};
-
 /* 2. Календарь: Esc на задаче, которая ещё грузится, не возвращает ранее закрытую задачу. */
 const calendarEsc = {
   name: "calendar-esc",
@@ -139,26 +106,6 @@ const selection = {
   },
 };
 
-/* 4. Автор шаблона виден в панели у того, кто управляет (в том числе когда колонка «Автор» скрыта по ширине). */
-const author = {
-  name: "snippet-author",
-  async run({ open, report }) {
-    for (const key of ["d1280", "m390"]) {
-      const { context, page } = await open("snippets", key);
-      await clickRow(page, key, rowOf(page, key, "Документы для визы X1"), 1);
-      await page.getByRole("dialog").waitFor();
-      const editable = await page.getByRole("dialog").innerText();
-      report(`snippets ${key}: the panel of an editable snippet names its author`, /Автор: Айгерим Макетова/u.test(editable) && /Сохранить/u.test(editable), editable.slice(0, 120));
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(150);
-      await clickRow(page, key, rowOf(page, key, "Стоимость обучения"), 1);
-      await page.getByRole("dialog").waitFor();
-      report(`snippets ${key}: the panel of a read-only snippet still names its author`, /Автор: Тимур Образцов/u.test(await page.getByRole("dialog").innerText()), null);
-      await context.close();
-    }
-  },
-};
-
 /* 5. Фокус: открытие подпапки и путь, вопрос перед удалением/архивом в панели. */
 const focus = {
   name: "focus",
@@ -199,19 +146,6 @@ const focus = {
     const back = await active(p);
     report("documents d1440: «Отмена» returns focus to «Удалить файл»", back.tag === "BUTTON" && back.text === "Удалить файл", back);
     await documents.context.close();
-    const snippets = await open("snippets", "d1280");
-    const s = snippets.page;
-    await clickRow(s, "d1280", rowOf(s, "d1280", "Документы для визы X1"), 1);
-    await s.getByRole("dialog").waitFor();
-    await s.getByRole("dialog").getByRole("button", { name: "Архивировать", exact: true }).focus();
-    await s.keyboard.press("Enter");
-    const ask = await active(s);
-    report("snippets d1280: «Архивировать» puts focus on the confirming «Архивировать»", ask.tag === "BUTTON" && ask.type === "submit" && ask.text === "Архивировать", ask);
-    await s.keyboard.press("Tab");
-    await s.keyboard.press("Enter");
-    const cancelled = await active(s);
-    report("snippets d1280: «Отмена» returns focus to the first «Архивировать»", cancelled.tag === "BUTTON" && cancelled.type === "button" && cancelled.text === "Архивировать", cancelled);
-    await snippets.context.close();
   },
 };
 
@@ -284,4 +218,4 @@ const chatPhone = {
   },
 };
 
-module.exports = { flows: [snippetLink, calendarEsc, selection, author, focus, createSheets, copy, chatPhone] };
+module.exports = { flows: [calendarEsc, selection, focus, createSheets, copy, chatPhone] };

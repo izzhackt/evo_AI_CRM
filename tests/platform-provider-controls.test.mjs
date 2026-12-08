@@ -40,13 +40,10 @@ test("an unknown result is checked for THAT attempt without a resend", () => {
   assert.match(chat, /Вернуть текст в поле/u);
 });
 
-test("templates only edit the text; Enter sends with a mouse, Shift+Enter and touch Enter make a new line, IME never sends", () => {
-  assert.match(composer, /<ReplySnippetPicker[\s\S]*onMessageTextChange=\{\(next\) => \{\s*onChange\(next\);/u);
-  assert.doesNotMatch(composer.match(/<ReplySnippetPicker[\s\S]*?\/>/u)?.[0] ?? "", /onSend|type="submit"/u);
+test("Enter sends with a mouse, Shift+Enter and touch Enter make a new line, IME never sends", () => {
   assert.match(composer, /native\.isComposing \|\| composing\.current \|\| event\.keyCode === 229/u);
   assert.match(composer, /event\.key !== "Enter" \|\| event\.shiftKey/u);
   assert.match(composer, /\(pointer: coarse\)/u);
-  assert.match(composer, /event\.key === "\/" && value === ""/u);
 });
 
 test("the page offers the composer only to a member who may answer this chat", () => {
@@ -55,7 +52,5 @@ test("the page offers the composer only to a member who may answer this chat", (
   assert.match(inboxSource, /sessionName: conversation\.wahaSessionName/u);
   assert.match(replyRules, /if \(!input\.hasClientMessage\) return "no_client_message";/u);
   assert.match(replyRules, /if \(input\.sessionName !== "crm_primary"\) return "old_session";/u);
-  assert.match(page, /canReply \? readSnippets\(actor\) : Promise\.resolve\(null\)/u);
-  assert.match(page, /staffPresentationCan\(actor, "messaging\.send"\)/u);
   assert.doesNotMatch(`${page}\n${inboxSource}`, /service[_-]?role|EVO_PLATFORM_SUPABASE_SECRET_KEY|recipient|rawChat|fallback/iu);
 });

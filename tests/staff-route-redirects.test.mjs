@@ -18,6 +18,8 @@ test("old /v3 addresses answer a permanent redirect to the same path without the
   assert.deepEqual(redirects, [
     { source: "/v3", destination: "/", permanent: true },
     { source: "/v3/:path*", destination: "/:path*", permanent: true },
+    // «Шаблоны ответов» удалены (08.12.2026): старая закладка ведёт в «Базу знаний».
+    { source: "/reply-snippets", destination: "/knowledge", permanent: true },
   ]);
   assert.ok(redirects.every((rule) => !rule.source.startsWith("/api")), "/api/v3 stays where it is");
 });

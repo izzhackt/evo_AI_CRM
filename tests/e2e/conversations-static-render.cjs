@@ -239,12 +239,6 @@ function threadPage() {
   return { messages, cursor: "1", hasMore: false, thread: { awaitState: "needs_reply", lastMessageAt: messages[0].createdAt, lastMessageSequenceId: "5" }, readSequenceId: "5" };
 }
 
-const SNIPPETS = [
-  { replySnippetId: "99999999-5555-4555-8555-000000000001", title: "Документы получены", body: "Документы получили, спасибо! Проверим в течение двух рабочих дней и напишем здесь.", audience: "admissions" },
-  { replySnippetId: "99999999-5555-4555-8555-000000000002", title: "Список документов для визы", body: "Для визы нужны: паспорт, фото 3×4, письмо о зачислении и справка о здоровье. Полный список — в разделе «Документы» портала.", audience: "all" },
-  { replySnippetId: "99999999-5555-4555-8555-000000000003", title: "Перевод диплома", body: "Перевод диплома делаем в партнёрском бюро, срок — пять рабочих дней.", audience: "admissions" },
-];
-
 // Строка очереди 241 открытого дела: направление и этап доски.
 const QUEUE_ROW = {
   studentCaseId: caseId(1), studentDisplayName: "Нурай Образцова", state: "active", admissionsDirection: "CN", targetCountry: null, targetDegree: "Бакалавриат",
@@ -273,7 +267,6 @@ function stubReads({ actor, rows, inbox = NOT_CONNECTED_VIEW }) {
   }, queue, () => new Date(READ_AT));
   chat.readCaseChatPage = async () => threadPage();
   require(join(ROOT, "src/lib/v3/case-work-source.ts")).readCaseQueueRow = async (_actor, target) => target.studentCaseId === QUEUE_ROW.studentCaseId ? QUEUE_ROW : null;
-  require(join(ROOT, "src/lib/v3/reply-snippets-source.ts")).readV3ReplySnippets = async () => SNIPPETS;
   require(join(ROOT, "src/lib/supabase/config.ts")).getSupabasePublicConfig = () => ({ url: "http://127.0.0.1:9", publishableKey: "synthetic-harness-key" });
   require(join(ROOT, "src/lib/i18n.ts")).getLocale = async () => "ru";
   require(join(ROOT, "src/lib/v3/inbox-source.ts")).readInbox = async () => ({ view: inbox });
@@ -788,35 +781,6 @@ async function screenshots() {
       check(cabinet?.h1 && whatsapp?.h1 && cabinet.h1.top === whatsapp.h1.top, `page titles at different heights at ${viewportKey}: ${JSON.stringify({ cabinet, whatsapp })}`);
     }
 
-    // Выбор шаблона: кнопкой «Шаблон» (все окна) и «/» в пустом поле (1440).
-    // Вставка — в текст, без отправки; окно закрывается, фокус — в поле.
-    for (const [viewportKey, via] of [["1440", "button"], ["1280", "button"], ["390", "button"], ["1440", "slash"]]) {
-      const session = await open(htmlFor.thread, viewportKey);
-      const { page } = session;
-      if (via === "button") await page.locator('form[aria-label="Новое сообщение"] button[aria-haspopup="dialog"]').click();
-      else {
-        await page.locator('form[aria-label="Новое сообщение"] textarea').focus();
-        await page.keyboard.press("/");
-      }
-      await page.waitForSelector('[data-testid="case-chat-snippet-popover"]:popover-open');
-      await page.waitForTimeout(100);
-      const opened = await page.evaluate(pageMetrics);
-      const file = `${prefix}-thread-picker-${via === "slash" ? "slash-" : ""}${viewportKey}.png`;
-      await page.screenshot({ path: join(outDir, file) });
-      await page.locator('[data-testid="case-chat-snippet-popover"] button', { hasText: "Список документов для визы" }).click();
-      await page.waitForTimeout(150);
-      const inserted = await page.evaluate(() => ({
-        text: document.querySelector('form[aria-label="Новое сообщение"] textarea').value,
-        open: Boolean(document.querySelector("[popover]:popover-open")),
-        focus: document.activeElement?.tagName ?? null,
-        actions: window.__harness.actions,
-      }));
-      await finish(session, file);
-      report({ journey: "snippet", file, via, popover: opened.popover, inserted });
-      check(opened.popover?.label === "Шаблон ответа" && opened.popover.focus === "BUTTON" && opened.popover.inViewport, `${file}: picker ${JSON.stringify(opened.popover)}`);
-      check(inserted.text.startsWith("Для визы нужны:") && !inserted.open && inserted.focus === "TEXTAREA", `${file}: insert ${JSON.stringify(inserted)}`);
-      check(!inserted.actions.includes("post"), `${file}: inserting a template sent the message`);
-    }
     // Переключатель состояния — прежняя команда set_await: «Ждём студента»
     // уходит с делом открытой переписки, выбранное меняется, список
     // перечитан (onListChanged → refreshList): дело ушло из «Нужен ответ»,
@@ -1235,22 +1199,6 @@ async function whatsappScreenshots() {
         check(!after.open && after.onTrigger, `${file}: Escape ${JSON.stringify(after)}`);
         await close(session, file);
       }
-    }
-
-    // Окно шаблонов кнопкой «Шаблон» и «/» в пустом поле; вставка — без отправки.
-    for (const viewportKey of ["1440", "390"]) {
-      const session = await open("chat", viewportKey);
-      const { page } = session;
-      await page.locator('[data-testid="v3-inbox-composer"] textarea').click();
-      await page.keyboard.press("/");
-      await page.waitForTimeout(150);
-      const metrics = await shot(session, `picker-${viewportKey}.png`);
-      check(metrics.popover?.label === "Шаблон ответа" && metrics.popover.inViewport, `picker-${viewportKey}: ${JSON.stringify(metrics.popover)}`);
-      await page.locator('[data-testid="v3-reply-snippet-picker"] button').first().click();
-      await page.waitForTimeout(150);
-      const value = await page.locator('[data-testid="v3-inbox-composer"] textarea').inputValue();
-      const harness = await close(session, `picker-${viewportKey}`);
-      check(value.startsWith("Документы получили") && !harness.actions.some((action) => action.startsWith("send:")), `picker-${viewportKey}: inserted ${JSON.stringify(value.slice(0, 30))} ${JSON.stringify(harness.actions)}`);
     }
 
     // Отправка: Enter → «Отправляется…» → связь прервалась → «Повторить» тем же запросом.

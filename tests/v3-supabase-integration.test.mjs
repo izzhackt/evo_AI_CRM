@@ -83,7 +83,6 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-activity-source.ts",
     "profile-route-load.ts",
     "profile-source.ts",
-    "reply-snippets-source.ts",
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "requests-queue-source.ts",
     "requests-source.ts",
@@ -192,7 +191,6 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "portal-usage-source.ts", // 410 (08.12.2026)
     "profile-activity-source.ts",
     "profile-source.ts",
-    "reply-snippets-source.ts",
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "requests-queue-source.ts",
     "requests-source.ts",

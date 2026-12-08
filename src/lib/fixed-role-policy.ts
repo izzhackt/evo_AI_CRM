@@ -41,7 +41,6 @@ export const FIXED_ROLE_ROUTES = [
   "/ui-kit",
   "/ai-agent",
   "/ai-agents",
-  "/reply-snippets",
   "/documents",
   "/settings",
 ] as const;
@@ -96,7 +95,6 @@ const ROUTE_CAPABILITY_ANY_OF = {
   // «ИИ-агенты» (отдел агентов Claude, 22.10.2026) — те же сотрудники.
   "/ai-agents": ["dashboard.read"],
   "/documents": ["documents.read"],
-  "/reply-snippets": ["sales.read", "admissions.read"],
   "/settings": ["admin.preview"],
 } as const satisfies Record<FixedRoleRoute, RouteCapabilityRequirement>;
 

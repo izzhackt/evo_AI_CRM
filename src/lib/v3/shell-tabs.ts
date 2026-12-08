@@ -15,8 +15,6 @@ import type { V3Navigation, V3NavigationGroup, V3NavigationLink, V3NavigationLin
  * подсказка, поэтому три переписки различимы: «Переписка» поступления —
  * квадратный пузырь, WhatsApp — круглый (его собственная форма), «Командный
  * чат» — два пузыря (решение владельца 27.09.2026 развело «Переписки» Э5).
- * «Шаблоны ответов» — пузырь со строками текста (24.10.2026): `quote` остался
- * за «Ответить с цитатой», `file-text` — за «Документами».
  */
 export const LINK_ICONS = {
   // «Сегодня» (Э3).
@@ -33,7 +31,6 @@ export const LINK_ICONS = {
   messages: "message-square",
   "team-chat": "messages-square",
   documents: "file-text",
-  "reply-snippets": "message-square-text",
   knowledge: "book-open",
   marketing: "megaphone",
   // «Финансы» (26.10.2026): банкнота — свой знак; кошелёк занят отделом «Продажи».
@@ -61,7 +58,6 @@ const SHORT_TAB_LABELS: Partial<Record<V3NavigationLinkId, string>> = {
   "admissions-pipeline": "Воронка",
   "sales-dynamics": "Динамика",
   "team-chat": "Чат",
-  "reply-snippets": "Шаблоны",
 };
 
 /** Подпись вкладки и доступное имя, если подпись короче пункта меню. */

@@ -29,7 +29,6 @@ const PLATFORM_STAFF_PAGE_ALLOWLIST = new Set([
   "/ai-agent",
   // «ИИ-агенты» (решение владельца 22.10.2026): хаб; страница агента — ниже по ключу каталога.
   "/ai-agents",
-  "/reply-snippets",
   "/documents",
   "/calendar",
   "/tasks",

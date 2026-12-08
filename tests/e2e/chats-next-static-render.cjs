@@ -72,7 +72,6 @@ function stubShared(actor) {
   require(join(ROOT, "src/lib/platform-guards.ts")).requireV3PageActor = async () => actor;
   require(join(ROOT, "src/lib/supabase/config.ts")).getSupabasePublicConfig = () => ({ url: "http://127.0.0.1:9", publishableKey: "synthetic-harness-key" });
   require(join(ROOT, "src/lib/i18n.ts")).getLocale = async () => "ru";
-  require(join(ROOT, "src/lib/v3/reply-snippets-source.ts")).readV3ReplySnippets = async () => fx.SNIPPETS;
 }
 function stubInbox(actor, scenario) {
   stubShared(actor);

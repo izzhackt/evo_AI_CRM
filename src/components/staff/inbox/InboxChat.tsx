@@ -14,7 +14,6 @@ import {
 import { useRouter } from "next/navigation";
 
 import { Icon } from "@/components/icons";
-import type { ReplySnippetPickerItem } from "@/components/staff/reply-snippets/ReplySnippetPicker";
 import {
   reconcilePlatformWhatsAppSendAction,
   sendPlatformWhatsAppMessageAction,
@@ -358,7 +357,6 @@ export function InboxChat({
   searchQuery,
   sort,
   storageScope,
-  replySnippets,
   mediaAttachmentContext,
   assistant = null,
 }: Readonly<{
@@ -372,7 +370,6 @@ export function InboxChat({
   sort: V3InboxSort;
   /** «организация:сотрудник» — черновики разных сотрудников не смешиваются. */
   storageScope: string;
-  replySnippets: readonly ReplySnippetPickerItem[] | null;
   mediaAttachmentContext: V3InboxMediaAttachmentContext | null;
   /**
    * Окно ИИ (план ИИ-агента §12.1): капсула справа внизу ленты, свёрнуто по
@@ -814,7 +811,6 @@ export function InboxChat({
           }}
           onSend={send}
           blocked={blocked}
-          snippets={replySnippets}
           textareaRef={textarea}
           aiAdded={aiAdded > 0}
         >

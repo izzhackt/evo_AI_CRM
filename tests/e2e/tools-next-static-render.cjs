@@ -147,7 +147,6 @@ const calendar = (tasks, extra = {}) => ({ tasks, readAccess: { caseTasks: true,
 const files = (extra = {}) => ({
   folders: fx.FOLDERS, files: fx.FILES, canManage: true, canUpload: true, createFolderRequestId: fx.id("66666666", 1), createFileRequestId: fx.id("66666666", 2), ...extra,
 });
-const snippets = (extra = {}) => ({ items: fx.SNIPPETS, canManage: true, availableAudiences: ["sales", "admissions", "all"], createRequestId: fx.id("66666666", 3), ...extra });
 const chat = (extra = {}) => ({
   initial: { page: fx.CHAT.page, channels: fx.CHAT.channels, participants: fx.CHAT.participants }, channel: "general", organizationId: fx.ORG, membershipId: fx.ME,
   realtimeConfig: { url: "http://127.0.0.1:9", publishableKey: "synthetic-harness-key" }, canModerate: true, initialMessageId: null, showChannelsInitially: false, ...extra,
@@ -163,11 +162,6 @@ const PAGES = {
   "calendar-empty": base("calendar", "/calendar", "view=week&date=2026-09-26", { calendar: calendar([]) }),
   "calendar-denied": base("calendar", "/calendar", "view=week&date=2026-09-26", { calendar: calendar([], { readAccess: { caseTasks: false, staffTasks: false, tasks: false } }) }),
   "calendar-panel": base("calendar", "/calendar", `view=week&date=2026-09-24&case=${fx.id("dddddddd", 41)}&task=${fx.id("cccccccc", 41)}`, { calendar: calendar(fx.WEEK) }),
-  "snippets": base("snippets", "/knowledge", "section=snippets", { snippets: snippets() }),
-  // Двенадцатый шаблон — на второй странице таблицы; ссылка из «Материалов CRM» ведёт на него (`search.ts`: `#reply-snippet-<id>`).
-  "snippets-deep": base("snippets", "/knowledge", "section=snippets", { snippets: snippets({ items: fx.SNIPPETS_MANY }), hash: `#reply-snippet-${fx.id("99999999", 12)}` }),
-  "snippets-readonly": base("snippets", "/knowledge", "section=snippets", { snippets: snippets({ canManage: false }) }),
-  "snippets-empty": base("snippets", "/knowledge", "section=snippets", { snippets: snippets({ items: [] }) }),
   "documents": base("documents", "/knowledge", "section=documents", { files: files() }),
   "documents-folder": base("documents", "/knowledge", `section=documents&documentFolder=${fx.id("60000000", 1)}`, { files: files() }),
   "documents-student": base("documents", "/knowledge", `section=documents&documentFolder=student-${fx.id("dddddddd", 41)}`, { files: files() }),

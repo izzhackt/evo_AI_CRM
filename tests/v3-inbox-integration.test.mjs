@@ -351,7 +351,17 @@ test("WhatsApp chat names: the 278 row is exact — a name or null, the number m
     normalizePlatformWhatsAppContact({ conversation_id: CHAT_B, contact_name: null, contact_phone: "+7 ••• 23 45 67" }),
     { conversationId: CHAT_B, name: null, phone: "+7 ••• 23 45 67" },
   );
+  // 415: a member who may read the chat's client gets the whole number, grouped as the database writes it.
+  assert.deepEqual(
+    normalizePlatformWhatsAppContact({ conversation_id: CHAT_A, contact_name: "Айгуль", contact_phone: "+996 700 12 46 64" }),
+    { conversationId: CHAT_A, name: "Айгуль", phone: "+996 700 12 46 64" },
+  );
+  assert.deepEqual(
+    normalizePlatformWhatsAppContact({ conversation_id: CHAT_B, contact_name: null, contact_phone: "+7 9991 23 45 67" }),
+    { conversationId: CHAT_B, name: null, phone: "+7 9991 23 45 67" },
+  );
   for (const row of [
+    { conversation_id: CHAT_A, contact_name: "Айгуль", contact_phone: "+996 700 12 46 64 99 99" },
     { conversation_id: CHAT_A, contact_name: "Айгуль", contact_phone: "+996700124664" },
     { conversation_id: CHAT_A, contact_name: "Айгуль", contact_phone: "WhatsApp ••••4664" },
     { conversation_id: CHAT_A, contact_name: "Айгуль", contact_phone: null },

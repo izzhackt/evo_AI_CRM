@@ -288,7 +288,7 @@ const boardPage = (params, who = ADMIN, directions = [], data = {}) => {
     "src/lib/server/student-portal-curator-options.ts": { listStudentPortalActiveCurators: async () => { seen.curators += 1; return []; } },
     "src/lib/v3/admissions-direct-student-source.ts": { readAdmissionsDirectCuratorOptions: async () => ({ options: [], withoutCurator: true }) },
     "src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextLazy.tsx": part("AdmissionsPipelineNextLazy"),
-    "src/components/staff/admissions/AddStudentDrawer.tsx": part("AddStudentDrawer"),
+    "src/components/staff/admissions/AddStudent.tsx": part("AddStudent"),
     "src/components/staff/board/BoardInstantSearch.tsx": { ...part("BoardInstantSearch"), ...part("LiveFilterPanel") },
     "src/components/staff/board/BoardToolbar.tsx": { ...part("BoardFilters"), ...part("NavigateSelect") },
   };
@@ -312,7 +312,7 @@ test("«Воронка поступления»: прежние адреса `?v
   assert.equal(run.seen.board, 1);
   assert.equal(board.props.actions, null, "у сотрудника без права добавлять студентов шапка пуста: ссылок «Документы на проверку» и «Комплекты на проверку» нет");
   const withAdd = await boardPage({}, ADMIN).element();
-  assert.equal(withAdd.props.actions?.type.name, "AddStudentDrawer", "у Admin в шапке одно «Добавить студента», без обёртки для ссылок");
+  assert.equal(withAdd.props.actions?.type.name, "AddStudent", "у Admin в шапке одно «Добавить студента», без обёртки для ссылок");
   assert.doesNotMatch(read("src/app/(staff)/admissions-pipeline/page.tsx"), /readStaffApplication|Очереди на проверку|document\.read\.full|section=docs/u);
 });
 

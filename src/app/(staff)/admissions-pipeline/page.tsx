@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { AdmissionsPipelineNextLazy } from "@/components/staff/admissions-pipeline-next/AdmissionsPipelineNextLazy";
-import { AddStudentDrawer } from "@/components/staff/admissions/AddStudentDrawer";
+import { AddStudent } from "@/components/staff/admissions/AddStudent";
 import { BoardInstantSearch, LiveFilterPanel } from "@/components/staff/board/BoardInstantSearch";
 import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
@@ -151,7 +151,7 @@ export default async function AdmissionsPipelinePart({
     ? addCuratorsResult.value
     : { options: curatorOptions, withoutCurator: true };
   const addStudent = canAddStudent ? (
-    <AddStudentDrawer
+    <AddStudent
       curator={assignsCurators
         ? { kind: "choose", options: addCurators.options, withoutCurator: addCurators.withoutCurator }
         : { kind: "self", membershipId: actor.membershipId }}

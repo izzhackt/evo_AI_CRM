@@ -118,7 +118,10 @@ test("#9: куратор и направление с их действиями 
   assert.doesNotMatch(next, /label: "Куратор"|label: "Направление"/u, "в шапке их нет");
   assert.match(next, /summary=\{parts\.length > 0/u);
   const overview = read("src/components/staff/profile/next/CaseNextOverview.tsx");
-  for (const label of ["Куратор", "Направление", "Документы", "Оплата", "ИИ-помощники"]) assert.match(overview, new RegExp(`label: "${label}"`, "u"), label);
+  for (const label of ["Куратор", "Направление", "ИИ-помощники"]) assert.match(overview, new RegExp(`label: "${label}"`, "u"), label);
+  // Документы и оплата с 08.12.2026 — в «Ходе дела» слева, под задачами.
+  const progress = read("src/components/staff/profile/next/CaseProgressCard.tsx");
+  for (const label of ["Документы", "Оплата"]) assert.match(progress, new RegExp(`label: "${label}"`, "u"), label);
   // Значения — те же, что были в шапке: «Сменить куратора» и «Задать направление / Сменить» не потеряны.
   const values = read("src/components/staff/profile/CaseOverview.tsx");
   assert.match(values, /Сменить куратора/u);

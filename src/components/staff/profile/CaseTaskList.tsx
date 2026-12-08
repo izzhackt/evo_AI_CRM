@@ -27,10 +27,13 @@ export function CaseTaskList({
   tasks,
   permissions,
   nowIso,
+  showAssignee = true,
 }: Readonly<{
   tasks: readonly QueueTask[];
   permissions: TaskRowPermissions;
   nowIso: string;
+  /** Исполнитель в строке. `false` — он один у всех задач и назван один раз над списком («Обзор» дела, 08.12.2026). */
+  showAssignee?: boolean;
 }>) {
   const [all, setAll] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -55,7 +58,7 @@ export function CaseTaskList({
             moveHref={taskHref(task, true)}
             selected={false}
             open
-            showAssignee
+            showAssignee={showAssignee}
             hideStudent
             nowIso={nowIso}
             permissions={permissions}

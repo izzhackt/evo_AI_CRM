@@ -308,7 +308,8 @@ test("the page: name as h1, «Дело студента» tab title, back to the
   assert.match(page, /stepAccess: caseWork\.row \? nextStepAccess\(editor\.input, caseWork\.row, editor\.recordScopes\) : \{ kind: "read_only", reason: null \}/u);
   assert.match(page, /editor: editor\.input,\n    recordScopes: editor\.recordScopes,/u);
   const profile = read("src/components/staff/profile/Profile.tsx");
-  assert.match(profile, /\{current === "overview" && caseOverview \? caseOverview : null\}/u);
+  // «Анкета» — внизу левой колонки «Обзора» дела (08.12.2026), у прежнего вида — под «Обзором».
+  assert.match(profile, /return caseOverviewWith \? caseOverviewWith\(anketa\) : <>\{caseOverview\}\{anketa\}<\/>;/u);
   assert.match(profile, /\{current === "overview" && !caseOverview \? \(/u);
   assert.match(profile, /<Overview\n/u);
   // Полоса вкладок прокручивается и обрезала бы внешнюю рамку фокуса — у её вкладок рамка внутри

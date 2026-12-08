@@ -76,6 +76,7 @@ export function Profile({
   universityProgramsTab,
   caseHeader,
   caseOverview,
+  caseOverviewWith,
   caseHistory,
   headerMenu,
   nextUi = false,
@@ -93,6 +94,8 @@ export function Profile({
    * работа. Вид лида (`?id=`) с Э4 (27.09.2026) получает свой — `leadWorkParts`.
    */
   caseOverview?: React.ReactNode;
+  /** Тот же «Обзор» дела с «Анкетой» внизу левой колонки (08.12.2026); нет - «Анкета» под «Обзором» во всю ширину. */
+  caseOverviewWith?: (footer: React.ReactNode) => React.ReactNode;
   /**
    * «История» дела студента (`?case=`, решение владельца 03.12.2026): заметка и одна хронология заметок, журнала и
    * переписки (`CaseHistoryNext`). Нет — прежняя «История» (`History`: лид, журнал без заметок).
@@ -216,8 +219,8 @@ export function Profile({
       ) : null}
 
       {current === "route" ? universityProgramsTab : null}
-      {current === "overview" && caseOverview ? caseOverview : null}
-      {current === "overview" && caseOverview && anketaInOverview ? (
+      {current === "overview" && caseOverview ? (() => {
+        const anketa = anketaInOverview ? (
         <details id="case-anketa" open={anketaOpen} data-testid="v3-case-anketa-section" className="group scroll-mt-4 rounded-card border border-border bg-card">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-1.5 t-section text-fg [&::-webkit-details-marker]:hidden">
             Анкета и сведения дела
@@ -231,7 +234,9 @@ export function Profile({
               routeHref={tabs.some((entry) => entry.key === "route") ? hrefFor("route") : null} />
           </div>
         </details>
-      ) : null}
+        ) : null;
+        return caseOverviewWith ? caseOverviewWith(anketa) : <>{caseOverview}{anketa}</>;
+      })() : null}
       {current === "overview" && !caseOverview ? (
         <div className="space-y-4">
           {sales || draft.admissions || draft.studentApplication ? (

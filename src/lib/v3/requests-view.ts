@@ -61,6 +61,15 @@ export function requestReceived(occurredAt: string, now: Date): RequestReceived 
   });
 }
 
+/**
+ * Одно слово времени для колонки «Пришла»: сегодня и вчера — «сегодня 21:28» / «вчера 21:28», раньше — «08.12 21:28».
+ * Дата и слово про один и тот же день вместе были повтором.
+ */
+export function requestReceivedLabel(received: RequestReceived): string {
+  const clock = received.text.slice(received.text.lastIndexOf(" ") + 1);
+  return received.word === "сегодня" || received.word === "вчера" ? `${received.word} ${clock}` : received.text;
+}
+
 /** Разбор строки: кто взял лид или в каком состоянии анкета и консультация. */
 export type RequestTriage =
   | Readonly<{ kind: "owner"; name: string; mine: boolean }>

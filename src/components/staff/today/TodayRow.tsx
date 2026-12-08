@@ -63,6 +63,10 @@ export function TodayRow({ item, nowIso, dial = null, hideReason = false, stacke
   // На узкой строке слово срока остаётся только у «Ближайших» и там, где даты
   // нет: «прошёл» и «сегодня» повторили бы заголовок группы.
   const phoneWord = when?.word && (item.band === "upcoming" || when.text === null) ? when.word : null;
+  // Заявка без ответственного: названием строки служит человек («Номер +996 …»), а не одинаковое «Новая заявка» у каждой строки;
+  // слово заявки остаётся в имени ссылки «Открыть». Тогда «кто» в мете не повторяется.
+  const personTitle = item.source === "requests" && item.who ? item.who.name : null;
+  const rowTitle = personTitle ?? item.title;
   const wordTone = when?.overdue ? "text-danger" : null;
   return (
     <li
@@ -82,7 +86,7 @@ export function TodayRow({ item, nowIso, dial = null, hideReason = false, stacke
       </p>
 
       <div className="min-w-0 py-0.5">
-        <p title={item.title} className={joinClasses("line-clamp-2 break-words py-0.5 t-item text-fg", wide("@min-[32rem]:line-clamp-1"))}>{item.title}</p>
+        <p title={rowTitle} className={joinClasses("line-clamp-2 break-words py-0.5 t-item text-fg", wide("@min-[32rem]:line-clamp-1"))}>{rowTitle}</p>
         <div className="overflow-hidden">
           <p className="-ms-3 flex flex-wrap t-meta text-fg-2" data-today-meta="">
             {/* Узкая строка: срок первым, как колонка срока на широкой. */}
@@ -98,7 +102,7 @@ export function TodayRow({ item, nowIso, dial = null, hideReason = false, stacke
             {(hideReason ? [] : item.reason.split(" · ")).map((part, index) => (
               <span key={`${index}:${part}`} className={joinClasses(PIECE, "order-1 max-w-full", wide("@min-[32rem]:order-2"))} data-today-reason="">{part}</span>
             ))}
-            {item.who ? (
+            {item.who && !personTitle ? (
               <span className={joinClasses(PIECE, "order-2 min-w-[5.5rem] flex-1 basis-0", wide("@min-[32rem]:order-1 @min-[32rem]:min-w-0 @min-[32rem]:max-w-full @min-[32rem]:flex-initial @min-[32rem]:basis-auto"))}>
                 {/* Рамка фокуса внутрь: у края обрезанной строки внешняя срезалась бы. */}
                 <IntentPrefetchLink href={item.who.href} title={item.who.name}

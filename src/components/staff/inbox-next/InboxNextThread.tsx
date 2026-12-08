@@ -31,7 +31,9 @@ export type InboxNextThreadProps = Readonly<{
 export function InboxNextThread({ view, profileHref, profileLabel, storageScope, mediaAttachmentContext, assistant, dial }: InboxNextThreadProps) {
   const open = view.selected;
   if (!open) return null;
-  const warning = channelWarning(open.channelState);
+  // Над полем ответа та же беда уже сказана своей строкой («требует проверки», «не подключён»): в шапке второй раз её нет.
+  const sayInComposer = open.chat.replyAccess === "attention" || open.chat.replyAccess === "not_connected";
+  const warning = sayInComposer ? null : channelWarning(open.channelState);
   const spokenTitle = `${open.person}${open.phone ? `, ${spokenPhone(open.phone)}` : ""}`;
   // Значок по месту назначения (подпись «Открыть дело» / «Карточка лида» страница выбирает по тому же адресу): дело — папка, как в «Переписке».
   const profileIcon = profileHref?.startsWith("/profile?case=") ? FolderOpenIcon : UserRoundIcon;

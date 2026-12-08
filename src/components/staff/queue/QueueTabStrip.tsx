@@ -17,8 +17,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  * правого края ряда прилипшей (`position: sticky`): тогда её ширина уходит в
  * `--tab-pin`, и затухание кончается перед ней, а не на ней.
  */
-export function QueueTabStrip({ id, label, focusable = false, testId = "queue-view-tabs", children }: Readonly<{
-  id?: string; label: string; focusable?: boolean; testId?: string; children: ReactNode;
+export function QueueTabStrip({ id, label, focusable = false, wrap = false, testId = "queue-view-tabs", children }: Readonly<{
+  id?: string; label: string; focusable?: boolean; /** От `sm` вкладки переносятся на новую строку, а не прокручиваются (ряд без обрезки). */ wrap?: boolean; testId?: string; children: ReactNode;
 }>) {
   const ref = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
@@ -68,7 +68,7 @@ export function QueueTabStrip({ id, label, focusable = false, testId = "queue-vi
       data-tab-strip={focusable ? "" : undefined}
       data-fade-start={edges.start ? "" : undefined}
       data-fade-end={edges.end ? "" : undefined}
-      className="v3-tab-strip -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+      className={wrap ? "v3-tab-strip -mx-4 overflow-x-auto px-4 sm:mx-0 sm:overflow-visible sm:px-0" : "v3-tab-strip -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"}
       data-testid={testId}
     >
       {children}

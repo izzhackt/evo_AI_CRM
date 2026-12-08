@@ -30,6 +30,7 @@ export function SectionTabs({
   className,
   focusable = false,
   pinnedKey,
+  wrap = false,
 }: Readonly<{
   label: string;
   tabs: readonly SectionTab[];
@@ -41,6 +42,8 @@ export function SectionTabs({
   focusable?: boolean;
   /** Ряд ссылок: вкладка с этим ключом стоит справа вне прокрутки и видна на любой ширине. */
   pinnedKey?: string;
+  /** Ряд ссылок: от `sm` вкладки переносятся, а не листаются вбок. */
+  wrap?: boolean;
 }>) {
   if (tabs.length > 0 && tabs.every((tab) => tab.href)) {
     return (
@@ -49,6 +52,7 @@ export function SectionTabs({
           label={label}
           focusable={focusable}
           pinnedKey={pinnedKey}
+          wrap={wrap}
           tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, href: tab.href ?? "#", count: tab.count ?? null, current: tab.key === value }))}
         />
       </div>

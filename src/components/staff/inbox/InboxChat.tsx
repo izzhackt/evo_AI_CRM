@@ -784,7 +784,7 @@ export function InboxChat({
             <Icon name="chevron-down" size={16} className="shrink-0" />
           </button>
         ) : null}
-        {assistant && canSend && chat.replyAccess !== "attention" ? (
+        {assistant && canSend ? (
           <InboxAiAssistant
             conversationId={conversationId}
             latestInboundMessageId={chat.latestInboundMessageId}

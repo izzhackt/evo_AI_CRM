@@ -42,17 +42,16 @@ export function SectionTabs({
   focusable?: boolean;
   /** Ряд ссылок: вкладка с этим ключом стоит справа вне прокрутки и видна на любой ширине. */
   pinnedKey?: string;
-  /** Ряд ссылок: от `sm` вкладки переносятся, а не листаются вбок. */
+  /** Ряд ссылок: от 640 px вкладки переносятся, а не листаются вбок (правило в staff.css по `data-tabs-wrap`). */
   wrap?: boolean;
 }>) {
   if (tabs.length > 0 && tabs.every((tab) => tab.href)) {
     return (
-      <div className={cn("min-w-0", className)}>
+      <div className={cn("min-w-0", className)} data-tabs-wrap={wrap ? "" : undefined}>
         <QueueViewTabs
           label={label}
           focusable={focusable}
           pinnedKey={pinnedKey}
-          wrap={wrap}
           tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, href: tab.href ?? "#", count: tab.count ?? null, current: tab.key === value }))}
         />
       </div>

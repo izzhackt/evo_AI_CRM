@@ -122,11 +122,10 @@ test("воронка: карточка и строка этапа — «Без �
 
 test("воронка: ряд вкладок этапов переносится (без обрезки и прилипшей вкладки), прежние ряды остаются прокручиваемыми", async () => {
   const { tabsWrapped: wrapped, tabsScrolled: scrolled } = await load();
-  assert.match(wrapped, /sm:overflow-visible/u);
-  assert.match(wrapped, /sm:flex-wrap/u);
+  assert.match(wrapped, /data-tabs-wrap=""/u, "the row asks to wrap (staff.css turns scrolling into wrapping from 640 px)");
   assert.doesNotMatch(wrapped, /sticky/u, "no pinned tab when the row wraps");
   assert.match(wrapped, /Потенциальный клиент/u);
-  assert.doesNotMatch(scrolled, /sm:overflow-visible|sm:flex-wrap/u);
+  assert.doesNotMatch(scrolled, /data-tabs-wrap/u, "other rows keep scrolling");
   assert.match(scrolled, /sticky/u);
 });
 

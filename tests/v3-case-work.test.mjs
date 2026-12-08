@@ -686,7 +686,7 @@ test("the preparation panel, the dossier chat attachment and the Messages thread
   assert.match(page, /import \{ caseDocumentsAwaitCurator \} from "@\/lib\/v3\/case-access-contract";/u);
   assert.match(page, /documentsAwaitCurator=\{caseDocumentsAwaitCurator\(caseState\)\}/u);
   const thread = read("src/components/staff/case-chat/CaseChatThread.tsx");
-  assert.match(thread, /caseFacts = null, snippets = null, documentsAwaitCurator = false,/u, "the other screens that render the workspace keep the link");
+  assert.match(thread, /caseFacts = null, documentsAwaitCurator = false,/u, "the other screens that render the workspace keep the link");
   const cardStart = thread.indexOf("function AttachmentCard(");
   const cardEnd = thread.indexOf("function MessageRow(");
   assert.ok(cardStart !== -1 && cardEnd > cardStart, "AttachmentCard is found");

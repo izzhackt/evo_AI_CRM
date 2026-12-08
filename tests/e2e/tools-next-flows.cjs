@@ -135,62 +135,6 @@ const calendar = {
   },
 };
 
-/* ------------------------------------------------------------------------------------- Шаблоны ответов */
-
-const snippets = {
-  name: "snippets",
-  async run({ open, report, shot }) {
-    for (const key of ["d1280", "m390"]) {
-      const label = `snippets ${key}`;
-      const { context, page, errors } = await open("snippets", key);
-      const row = rowOf(page, key, "Документы для визы X1");
-      await clickRow(page, key, row, 1);
-      await page.getByRole("dialog").waitFor();
-      await overlay(page, report, `${label}: sheet`, "[data-slot=sheet-content]");
-      await shot(page, `snippets-sheet-${key}`);
-      await page.getByRole("dialog").getByLabel("Название", { exact: true }).fill("Документы для визы X1 (новое)");
-      await page.getByRole("dialog").getByRole("button", { name: "Сохранить", exact: true }).click();
-      await page.getByText("Сохранено.").waitFor();
-      const saved = await call(page, "updatePlatformReplySnippetAction");
-      report(`${label}: «Сохранить» calls the same action with version and request id`, saved?.[1]?.expected_version === "2" && saved[1].reply_snippet_id === fx.id("99999999", 2) && saved[1].request_id === fx.id("88888888", 2) && saved[1].title === "Документы для визы X1 (новое)" && saved[1].audience === "all", saved);
-      // Архив спрашивает сначала.
-      await page.getByRole("dialog").getByRole("button", { name: "Архивировать", exact: true }).click();
-      report(`${label}: archive asks first and has not called the action`, await page.getByText("Архивировать шаблон?").isVisible() && !(await call(page, "archivePlatformReplySnippetAction")), null);
-      await page.getByRole("dialog").getByRole("button", { name: "Архивировать", exact: true }).last().click();
-      await page.waitForTimeout(100);
-      const archived = await call(page, "archivePlatformReplySnippetAction");
-      report(`${label}: confirmed archive sends version and its own request id`, archived?.[1]?.request_id === fx.id("77777777", 2) && archived[1].expected_version === "2", archived);
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(120);
-      report(`${label}: Esc closes the sheet and returns focus to the row`, (await page.getByRole("dialog").count()) === 0 && /Открыть: Документы для визы X1/u.test(await focusedId(page)), await focusedId(page));
-      // Новый шаблон — единственная красная кнопка, создаёт тем же действием.
-      const create = page.getByRole("button", { name: "Новый шаблон", exact: true });
-      const color = await create.evaluate((element) => getComputedStyle(element).backgroundColor);
-      report(`${label}: «Новый шаблон» is the one red button`, color === "rgb(215, 2, 23)", color);
-      await create.click();
-      await page.getByRole("dialog").waitFor();
-      await page.getByRole("dialog").getByLabel("Название", { exact: true }).fill("Тестовый шаблон");
-      await page.getByRole("dialog").getByLabel("Текст ответа", { exact: true }).fill("Текст тестового шаблона.");
-      await page.getByRole("dialog").getByRole("button", { name: "Создать шаблон", exact: true }).click();
-      await page.getByText("Сохранено.").waitFor();
-      const created = await call(page, "createPlatformReplySnippetAction");
-      report(`${label}: «Создать шаблон» sends the page request id and the three fields`, created?.[1]?.request_id === fx.id("66666666", 3) && created[1].title === "Тестовый шаблон" && created[1].body === "Текст тестового шаблона." && ["sales", "admissions", "all"].includes(created[1].audience), created);
-      report(`${label}: console clean`, errors.length === 0, errors);
-      await context.close();
-    }
-    // Роль без права управлять: текст виден, форм и красной кнопки нет.
-    const readonly = await open("snippets-readonly", "d1280");
-    await clickRow(readonly.page, "d1280", rowOf(readonly.page, "d1280", "Первый ответ"), 1);
-    await readonly.page.getByRole("dialog").waitFor();
-    const dialog = await readonly.page.getByRole("dialog").innerText();
-    report("snippets-readonly: the text is shown and there is no form or «Новый шаблон»", /Здравствуйте! Спасибо/u.test(dialog) && (await readonly.page.getByRole("button", { name: "Сохранить" }).count()) === 0 && (await readonly.page.getByRole("button", { name: "Новый шаблон" }).count()) === 0 && !/Автор:/u.test(dialog), dialog.slice(0, 120));
-    await readonly.context.close();
-    const empty = await open("snippets-empty", "d1280");
-    report("snippets-empty: says so in words", /Шаблонов пока нет/u.test(await empty.page.locator("main").innerText()), null);
-    await empty.context.close();
-  },
-};
-
 /* ---------------------------------------------------------------------------------------------- Документы */
 
 const documents = {
@@ -256,8 +200,8 @@ const knowledge = {
     for (const key of ["d1280", "m390"]) {
       const label = `knowledge ${key}`;
       const { context, page, errors } = await open("knowledge-folder", key);
-      const links = await page.getByRole("navigation", { name: "Материалы, документы, шаблоны ответов" }).getByRole("link").evaluateAll((els) => els.map((el) => [el.textContent.trim(), el.getAttribute("href"), el.getAttribute("aria-current")]));
-      report(`${label}: section tabs are links to the same addresses`, JSON.stringify(links.slice(0, 3)) === JSON.stringify([["Материалы", "/knowledge", "page"], ["Документы", "/knowledge?section=documents", null], ["Шаблоны ответов", "/knowledge?section=snippets", null]]), links);
+      const links = await page.getByRole("navigation", { name: "Материалы, документы" }).getByRole("link").evaluateAll((els) => els.map((el) => [el.textContent.trim(), el.getAttribute("href"), el.getAttribute("aria-current")]));
+      report(`${label}: section tabs are links to the same addresses`, JSON.stringify(links.slice(0, 2)) === JSON.stringify([["Материалы", "/knowledge", "page"], ["Документы", "/knowledge?section=documents", null]]), links);
       await page.getByRole("button", { name: /Показать ещё/u }).count();
       report(`${label}: the list is the server's rows`, (await (key === "m390" ? page.locator("[data-slot=data-table-cards] > li") : page.locator("tbody tr")).count()) === 5, null);
       // Окна из меню: Esc закрывает окно, фокус возвращается на кнопку меню, откуда его открыли.
@@ -385,4 +329,4 @@ const chat = {
   },
 };
 
-module.exports = { flows: [calendar, snippets, documents, knowledge, chat] };
+module.exports = { flows: [calendar, documents, knowledge, chat] };

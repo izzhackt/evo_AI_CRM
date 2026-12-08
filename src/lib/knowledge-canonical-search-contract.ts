@@ -1,4 +1,4 @@
-export const KNOWLEDGE_CANONICAL_KINDS = ["document", "company", "company_folder", "snippet", "case"] as const;
+export const KNOWLEDGE_CANONICAL_KINDS = ["document", "company", "company_folder", "case"] as const;
 export type KnowledgeCanonicalKind = (typeof KNOWLEDGE_CANONICAL_KINDS)[number];
 export type KnowledgeCanonicalCursor = { title: string; kind: KnowledgeCanonicalKind; id: string };
 export type KnowledgeCanonicalResult = {

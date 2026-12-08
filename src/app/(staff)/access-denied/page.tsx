@@ -30,7 +30,6 @@ const ROUTE_LABELS: Record<FixedRoleRoute, string> = {
   "/ai-agent": "Помощник в чате WhatsApp",
   "/ai-agents": "ИИ-агенты",
   "/documents": "Документы",
-  "/reply-snippets": "Шаблоны ответов",
   "/settings": "Настройки",
 };
 

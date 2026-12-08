@@ -1,8 +1,7 @@
-import { isStaffPreview, staffCan, staffHasPermission, staffPresentationCan } from "../platform-access.ts";
+import { isStaffPreview, staffHasPermission, staffPresentationCan } from "../platform-access.ts";
 import "server-only";
 
 import type { ActivePlatformActor } from "../platform-auth.ts";
-import type { PlatformReplySnippet } from "../platform-reply-snippets.ts";
 import type {
   KnowledgeCompanyWorkspace,
   KnowledgeStudent,
@@ -15,11 +14,8 @@ export type V3KnowledgeDocumentSurface = Readonly<{
 
 export type V3KnowledgeSurface = Readonly<{
   documents: V3KnowledgeDocumentSurface | null;
-  snippets: readonly PlatformReplySnippet[];
   canReadDocuments: boolean;
-  canReadSnippets: boolean;
   canManageDocuments: boolean;
-  canManageSnippets: boolean;
   canReadCompanyFiles: boolean;
   canManageCompanyFiles: boolean;
   canUploadCompanyFiles: boolean;
@@ -29,7 +25,6 @@ export type V3KnowledgeSurface = Readonly<{
 export type V3KnowledgeSurfaceReaders = Readonly<{
   readCompany: (actor: ActivePlatformActor) => Promise<KnowledgeCompanyWorkspace>;
   readStudents: (actor: ActivePlatformActor) => Promise<readonly KnowledgeStudent[]>;
-  readSnippets: (actor: ActivePlatformActor) => Promise<readonly PlatformReplySnippet[]>;
 }>;
 
 export async function loadV3KnowledgeSurface(
@@ -39,31 +34,24 @@ export async function loadV3KnowledgeSurface(
   const previewAllowsDocuments = !isStaffPreview(actor) || staffPresentationCan(actor, "documents.read");
   const canReadDocuments = staffHasPermission(actor, "document.read.full") && previewAllowsDocuments;
   const canReadCompanyFiles = staffHasPermission(actor, "company.file.read") && previewAllowsDocuments;
-  const canReadSnippets = staffCan(actor, "snippets.read");
 
-  const [documents, snippets] = await Promise.all([
-    canReadDocuments || canReadCompanyFiles
-      ? Promise.all([
-          canReadCompanyFiles ? readers.readCompany(actor) : null,
-          canReadDocuments && staffPresentationCan(actor, "admissions.read") ? readers.readStudents(actor) : [],
-        ]).then(([company, students]) => ({
-          company,
-          students,
-        }))
-      : Promise.resolve(null),
-    canReadSnippets ? readers.readSnippets(actor) : Promise.resolve([]),
-  ]);
+  const documents = canReadDocuments || canReadCompanyFiles
+    ? await Promise.all([
+        canReadCompanyFiles ? readers.readCompany(actor) : null,
+        canReadDocuments && staffPresentationCan(actor, "admissions.read") ? readers.readStudents(actor) : [],
+      ]).then(([company, students]) => ({
+        company,
+        students,
+      }))
+    : null;
 
   return {
     documents,
-    snippets,
     canReadDocuments,
-    canReadSnippets,
     canReadCompanyFiles,
     canManageCompanyFiles: !isStaffPreview(actor) && staffHasPermission(actor, "company.file.manage"),
     canUploadCompanyFiles: !isStaffPreview(actor) && staffHasPermission(actor, "company.file.upload"),
     canDownloadCompanyFiles: staffHasPermission(actor, "company.file.download") && previewAllowsDocuments,
     canManageDocuments: !isStaffPreview(actor) && staffPresentationCan(actor, "documents.write"),
-    canManageSnippets: !isStaffPreview(actor) && staffHasPermission(actor, "reply.snippet.manage"),
   };
 }

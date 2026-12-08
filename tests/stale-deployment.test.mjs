@@ -1049,7 +1049,6 @@ async function caseChatThread(error) {
     "@/components/staff/blocks/StatusChip": { StageChip: () => null, StatusChip: () => null },
     "@/components/staff/queue/queue-buttons": { QUEUE_SECONDARY: "" },
     "@/components/staff/queue/useAnchoredPopover": { useAnchoredPopover: () => ({ popoverId: "p", popoverStyle: {}, anchorProps: {} }) },
-    "@/components/staff/reply-snippets/ReplySnippetPicker": { ReplySnippetPicker: () => null },
     "@/lib/platform-case-chat-actions": {
       loadStaffCaseChatThreadsAction: async () => { calls.list += 1; throw failure(); },
       markCaseChatReadAction: async () => { calls.mark += 1; throw failure(); },

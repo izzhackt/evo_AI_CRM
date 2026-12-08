@@ -139,12 +139,6 @@ test("icons tell the rail items apart: one glyph per meaning, three conversation
   assert.equal(LINK_ICONS.messages, "message-square");
   assert.equal(LINK_ICONS.inbox, "message-circle");
   assert.notEqual(LINK_ICONS.inbox, "phone", "conversations, not a call");
-  assert.notEqual(LINK_ICONS["reply-snippets"], "send", "templates are text, not a send action");
-  // 24.10.2026: `quote` — «Ответить с цитатой» в переписке, `file-text` — «Документы»; у шаблонов свой знак.
-  assert.equal(LINK_ICONS["reply-snippets"], "message-square-text");
-  assert.notEqual(LINK_ICONS["reply-snippets"], "quote");
-  assert.notEqual(LINK_ICONS["reply-snippets"], LINK_ICONS.documents);
-  assert.match(read("src/components/icons.tsx"), /"message-square-text": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"\/>/u, "the glyph is drawn, not just named");
   assert.deepEqual(new Set([LINK_ICONS.messages, LINK_ICONS.inbox, LINK_ICONS["team-chat"]]).size, 3);
   // Групп и «Ещё» это тоже касается: их знаки не совпадают с пунктами.
   for (const icon of [...Object.values(GROUP_ICONS), "menu"]) assert.ok(!byIcon.has(icon), icon);
@@ -289,10 +283,10 @@ const MENU_BY_ROLE = {
   admin: { sales: ["/requests", "/pipeline", "/inbox"], sections: ["/marketing", "/finance"], common: ["/tasks", "/team-chat", "/calendar", "/knowledge", "/ai-agents"] },
   // Просмотр «Приёмной»: у фиксированной роли нет sales.read — ни доски, ни «Заявок», как и раньше;
   // WhatsApp у неё с 06.10.2026 («нет, все могут»): единственный пункт «Продаж».
-  admissions: { sales: ["/inbox"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents", "/reply-snippets", "/ai-agents"] },
+  admissions: { sales: ["/inbox"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents", "/ai-agents"] },
   // Куратор с lead.read: правило D скрывает доску, «Заявки» остаются; «Финансы» ей не даются, её «Динамика продаж» осталась под «Сегодня» (06.11.2026), а WhatsApp с 06.10.2026 виден (communication.read.full).
-  "admissions-staff": { sales: ["/requests", "/inbox", "/main?view=sales"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents", "/reply-snippets"] },
-  sales: { sales: ["/requests", "/pipeline", "/inbox"], sections: ["/finance"], common: ["/tasks", "/team-chat", "/calendar", "/reply-snippets"] },
+  "admissions-staff": { sales: ["/requests", "/inbox", "/main?view=sales"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents"] },
+  sales: { sales: ["/requests", "/pipeline", "/inbox"], sections: ["/finance"], common: ["/tasks", "/team-chat", "/calendar"] },
 };
 function menuOf(html) {
   const list = html.slice(html.indexOf('<ul aria-label="Навигация по разделам"'), html.indexOf('<section aria-label="Общее"'));
@@ -457,7 +451,7 @@ test("collapse is the employee's choice and survives reloads: one cookie name, w
 
 // Ревью #1378: `loading.tsx` — граница Suspense маршрута, и ответ 307/404 страницы становится 200.
 test("routes that redirect or answer 404 from the page have no route-level loading boundary", () => {
-  for (const route of ["documents", "reply-snippets", "messages"]) {
+  for (const route of ["documents", "messages"]) {
     assert.equal(existsSync(new URL(`../src/app/(staff)/${route}/loading.tsx`, import.meta.url)), false, `${route}: loading.tsx нет: страница отвечает редиректом или notFound()`);
     assert.match(read(`src/app/(staff)/${route}/page.tsx`), /redirect\(|notFound\(/u, `${route}: страница сама решает статус`);
   }

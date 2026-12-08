@@ -6,7 +6,7 @@
 
 /**
  * Настоящие страницы потока «tools» («Календарь», «База знаний» с разделами «Факты», «Документы» и «Шаблоны ответов», «Командный чат»
- * и прежние `/documents`, `/reply-snippets`, `/settings?section=facts`) в четырёх режимах: администратор, администратор
+ * и прежние `/documents`, `/settings?section=facts`) в четырёх режимах: администратор, администратор
  * без cookie, просмотр роли с cookie, сотрудник с cookie. Подменены только границы страницы: актёр, cookie и читатели данных
  * (синтетика `tools-next-fixtures.cjs`); `page.tsx`, его проверки прав и выбор вида — настоящие. Данные ВЫДУМАНЫ и не являются
  * записями EVO.
@@ -71,7 +71,7 @@ const withContexts = (node, pathname = "/knowledge", search = "") =>
         createElement(ImageConfigContext.Provider, { value: { ...imageConfigDefault, unoptimized: true } }, node))));
 
 const AsyncFunction = (async () => {}).constructor;
-/** Асинхронные серверные компоненты (`KnowledgeDocuments`, `KnowledgeSnippets`) Next читает сам; здесь — их результат в дерево. */
+/** Асинхронные серверные компоненты (`KnowledgeDocuments`) Next читает сам; здесь — их результат в дерево. */
 async function resolveServer(node) {
   if (Array.isArray(node)) return Promise.all(node.map(resolveServer));
   if (!isValidElement(node)) return node;
@@ -93,7 +93,6 @@ const MODES = [
 const guards = require(join(ROOT, "src/lib/platform-guards.ts"));
 const calendarSource = require(join(ROOT, "src/lib/v3/calendar-source.ts"));
 const knowledgeSource = require(join(ROOT, "src/lib/v3/knowledge-source.ts"));
-const snippetsSource = require(join(ROOT, "src/lib/v3/reply-snippets-source.ts"));
 const chatSource = require(join(ROOT, "src/lib/v3/team-chat-source.ts"));
 const companyFacts = require(join(ROOT, "src/lib/v3/company-facts-source.ts"));
 const supabaseConfig = require(join(ROOT, "src/lib/supabase/config.ts"));
@@ -110,7 +109,6 @@ knowledgeSource.readCompanyKnowledge = async () => ({
   files: fx.FILES.filter((file) => file.kind === "company").map((file) => ({ id: file.id, folderId: file.folderId === "company" ? null : file.folderId, name: file.name, version: file.version, currentVersionId: file.currentVersionId, size: file.size, addedAt: file.addedAt })),
 });
 knowledgeSource.readKnowledgeStudents = async () => [{ id: fx.id("dddddddd", 41), name: "Айдана Сыдыкова" }];
-snippetsSource.readV3ReplySnippets = async () => fx.SNIPPETS.map((item) => item.snippet);
 // Сколько раз страница прочитала факты: «Базе знаний» они нужны только во вкладке «Факты».
 let factReads = 0;
 companyFacts.readCompanyFacts = async () => { factReads += 1; return { status: "available", data: fx.COMPANY_FACTS }; };
@@ -126,14 +124,12 @@ const SCREENS = [
   ["calendar", "calendar", {}, "/calendar", "view=week&date=2026-09-26"],
   ["knowledge-library", "knowledge", {}, "/knowledge", "area=internal"],
   ["knowledge-documents", "knowledge", { section: "documents" }, "/knowledge", "section=documents"],
-  ["knowledge-snippets", "knowledge", { section: "snippets" }, "/knowledge", "section=snippets"],
   ["knowledge-facts", "knowledge", { section: "facts" }, "/knowledge", "section=facts"],
   // Прежний адрес «Настройки → Факты» (до 07.12.2026): страница настроек сразу уводит в «Базу знаний».
   ["settings-facts", "settings", { section: "facts" }, "/settings", "section=facts"],
   ["team-chat", "team-chat", { channel: "general" }, "/team-chat", "channel=general"],
   ["team-chat-failure", "team-chat", { channel: "general" }, "/team-chat", "channel=general", true],
   ["documents-page", "documents", {}, "/documents", ""],
-  ["reply-snippets-page", "reply-snippets", {}, "/reply-snippets", ""],
 ];
 
 async function renderAll(modes) {

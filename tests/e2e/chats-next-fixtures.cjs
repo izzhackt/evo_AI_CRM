@@ -62,10 +62,6 @@ function threadPage() {
   })).reverse();
   return { messages, cursor: "1", hasMore: false, thread: { awaitState: "needs_reply", lastMessageAt: messages[0].createdAt, lastMessageSequenceId: "5" }, readSequenceId: "5" };
 }
-const SNIPPETS = [
-  { replySnippetId: "99999999-5555-4555-8555-000000000001", title: "Документы получены", body: "Документы получили, спасибо! Проверим в течение двух рабочих дней и напишем здесь.", audience: "admissions" },
-  { replySnippetId: "99999999-5555-4555-8555-000000000002", title: "Список документов для визы", body: "Для визы нужны: паспорт, фото 3×4, письмо о зачислении и справка о здоровье.", audience: "all" },
-];
 const QUEUE_ROW = {
   studentCaseId: caseId(1), studentDisplayName: "Нурай Образцова", state: "active", admissionsDirection: "CN", targetCountry: null, targetDegree: "Бакалавриат",
   pipelineStage: "documents", pipelineHidden: false, nextAction: null, nextActionDueOn: null, dueBand: "no_step", admissionsVersion: "3",
@@ -161,6 +157,6 @@ const INBOX_SCENARIOS = {
 };
 
 module.exports = {
-  ORG, ME, ACTORS, READ_AT, ALL_ROWS, ANSWERED_ROWS, caseId, threadPage, SNIPPETS, QUEUE_ROW, MESSAGES_SCENARIOS,
+  ORG, ME, ACTORS, READ_AT, ALL_ROWS, ANSWERED_ROWS, caseId, threadPage, QUEUE_ROW, MESSAGES_SCENARIOS,
   WA_READ_AT, WA_CONVERSATION, waId, WA_ROWS, waView, INBOX_SCENARIOS, WAZZUP_CHAT,
 };

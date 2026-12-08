@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { inboxNotConnected } from "@/components/staff/Inbox";
 import { InboxNextLazy } from "@/components/staff/inbox-next/InboxNextLazy";
-import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
+import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import {
   parsePlatformConversationCursor,
   parsePlatformRouteUuid,
@@ -16,7 +16,6 @@ import { readV3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { readInbox } from "@/lib/v3/inbox-source";
 import { DIAL_OFF, type DialOptions } from "@/lib/v3/telephony-dial";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
-import { readV3ReplySnippets } from "@/lib/v3/reply-snippets-source";
 import { aiAgentFeatureOn } from "@/lib/server/ai-agent-internal-auth";
 
 export const dynamic = "force-dynamic";
@@ -87,7 +86,6 @@ export default async function InboxPart({
 
   let profileHref: string | null = null;
   let profileLabel = "Открыть профиль";
-  let replySnippets: Awaited<ReturnType<typeof readSnippets>> = null;
   let mediaAttachmentContext: Awaited<
     ReturnType<typeof readV3InboxMediaAttachmentContext>
   > = null;
@@ -96,9 +94,7 @@ export default async function InboxPart({
   let dial: DialOptions = DIAL_OFF;
   if (view.selected) {
     const selected = view.selected;
-    const canReply = selected.chat.replyAccess === "allowed" || selected.chat.replyAccess === "attention";
-    [replySnippets, mediaAttachmentContext, dial] = await Promise.all([
-      canReply ? readSnippets(actor) : Promise.resolve(null),
+    [mediaAttachmentContext, dial] = await Promise.all([
       readV3InboxMediaAttachmentContext(actor, {
         conversationId: selected.id,
         studentCaseId: selected.canonicalContext.studentCaseId,
@@ -133,20 +129,12 @@ export default async function InboxPart({
       profileLabel={profileLabel}
       settingsHref={settingsHref}
       storageScope={`${actor.organizationId}:${actor.membershipId}`}
-      replySnippets={replySnippets}
       mediaAttachmentContext={mediaAttachmentContext}
       assistant={assistant}
       dial={dial}
       count={notConnected || paged ? null : view.conversations.length}
     />
   );
-}
-
-/** Шаблоны ответа — только тому, кто может ответить и читает шаблоны. */
-async function readSnippets(actor: Awaited<ReturnType<typeof requireV3PageActor>>) {
-  if (!staffPresentationCan(actor, "messaging.send")) return null;
-  const snippets = await readV3ReplySnippets(actor);
-  return snippets.map(({ replySnippetId, title, body }) => ({ replySnippetId, title, body }));
 }
 
 function assertExpectedQueryKeys(params: SearchParams): void {

@@ -9,7 +9,6 @@ import { Pill } from "@/components/staff/Pill";
 import { FilterMenu } from "@/components/staff/queue/FilterMenu";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import { DialButton } from "@/components/staff/telephony/DialButton";
-import type { ReplySnippetPickerItem } from "@/components/staff/reply-snippets/ReplySnippetPicker";
 import type { V3InboxSort } from "@/lib/v3/inbox-href";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
@@ -142,7 +141,6 @@ export function Inbox({
   profileLabel = "Открыть профиль",
   settingsHref = null,
   storageScope,
-  replySnippets = null,
   mediaAttachmentContext = null,
   assistant = null,
   dial = null,
@@ -155,7 +153,6 @@ export function Inbox({
   settingsHref?: string | null;
   /** «организация:сотрудник» — черновики и очередь отправки этого сотрудника. */
   storageScope: string;
-  replySnippets?: readonly ReplySnippetPickerItem[] | null;
   mediaAttachmentContext?: V3InboxMediaAttachmentContext | null;
   /** Окно ИИ (план ИИ-агента §12.1): null — у сотрудника нет права ai.agent.use. */
   assistant?: InboxAssistantConfig | null;
@@ -437,7 +434,6 @@ export function Inbox({
             searchQuery={view.searchQuery}
             sort={view.sort}
             storageScope={storageScope}
-            replySnippets={replySnippets}
             mediaAttachmentContext={mediaAttachmentContext}
             assistant={assistant}
           />

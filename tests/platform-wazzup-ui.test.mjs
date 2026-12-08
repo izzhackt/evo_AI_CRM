@@ -242,7 +242,6 @@ test("the read-only line is one short sentence, shared by the chat, the table an
   const chat = read("src/components/staff/inbox/InboxChat.tsx");
   assert.match(chat, /const canSend = chat\.replyAccess === "allowed" \|\| chat\.replyAccess === "attention";/u);
   assert.match(chat, /data-reason=\{chat\.replyAccess\}/u);
-  assert.match(read("src/app/(staff)/inbox/page.tsx"), /const canReply = selected\.chat\.replyAccess === "allowed" \|\| selected\.chat\.replyAccess === "attention";/u);
   // Отказ при гонке (путь переключили, пока сотрудник писал) прежний: текст остаётся в поле.
   assert.match(SEND_REFUSAL_COPY.receive_only, /Текст остался в поле/u);
 });

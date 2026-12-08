@@ -369,7 +369,7 @@ test("входы нового вида ленивые, с заглушкой п�
     const imports = [...page.matchAll(/^import .* from "(@\/components\/staff\/[^"]+)";$/gmu)].map((match) => match[1]);
     // Исключение (06.11.2026, «Финансы» с вкладками): серверные части страницы — ряд вкладок и вкладка «Отчёт продаж». Они не входят в клиентскую
     // сборку: у них нет `"use client"`, а тяжёлый кусок они отдают тем же ленивым входам (`SalesNextLazy`). Любой другой модуль нового вида — только ленивый вход и типы.
-    const SERVER_PARTS = new Set(["@/components/staff/finance-next/FinanceTabs", "@/components/staff/sales-next/SalesTabView"]);
+    const SERVER_PARTS = new Set(["@/components/staff/finance-next/FinanceTabs", "@/components/staff/sales-next/SalesTabView", "@/components/staff/finance-next/DepartmentsTabView"]);
     for (const path of imports.filter((value) => /-next\//u.test(value))) {
       if (SERVER_PARTS.has(path)) {
         assert.equal(route, "finance", `${route}: серверные части вкладок только у «Финансов»`);

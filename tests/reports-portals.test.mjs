@@ -77,9 +77,10 @@ async function financePage(actor, tab, { usage = { status: "available", usage: p
 }
 const labels = (tabs) => [...tabs.matchAll(/<a [^>]*>([^<]+)<\/a>/gu)].map((match) => match[1].trim());
 
-test("only the real Admin gets the «Порталы и приложение» tab, last in the row; the others never see it or reach the database", async () => {
+test("only the real Admin gets the «Порталы и приложение» tab, right after the finance tabs; the others never see it or reach the database", async () => {
   const page = await financePage(admin, "portals");
-  assert.equal(labels(page.tabs).at(-1), "Порталы и приложение");
+  const row = labels(page.tabs);
+  assert.equal(row[row.indexOf("Долги студентов") + 1], "Порталы и приложение");
   assert.match(page.tabs, /tab=portals/u);
   assert.deepEqual(page.usageReads, [1]);
   assert.match(page.html, /data-testid="v3-portal-usage"/u);

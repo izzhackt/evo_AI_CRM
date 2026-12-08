@@ -54,6 +54,10 @@ export function staffCanSalesTab(actor: ActivePlatformActor): boolean {
   // и не `finance.read.full`: бухгалтер без права на записи видит только финансовые вкладки, поступление «Финансы» не получает (решение владельца 06.11.2026).
   return !isStaffPreview(actor) && staffCan(actor, "sales.report.read");
 }
+/** Вкладка «Отделы» страницы «Отчёты» (08.12.2026): только настоящий системный администратор, не просмотр роли; проверку повторяет база (миграция 411). */
+export function staffCanDepartmentsTab(actor: Pick<ActivePlatformActor, "systemRole" | "presentationRole">): boolean {
+  return actor.systemRole === "admin" && !isStaffPreview(actor);
+}
 export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRoleRoute): boolean {
   // «Финансы» (решение владельца 26.10.2026 «Админы + бухгалтер»): настоящий Admin без просмотра роли или держатель
   // finance.read.full. Это подсказка раздела: область «вся организация» проверяет база (RPC отчёта) и сборка меню

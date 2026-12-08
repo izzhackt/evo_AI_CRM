@@ -27,7 +27,7 @@ export type InboxConversation = Readonly<{
    * «WhatsApp»; без номера (не WhatsApp-чат, номер неизвестен) — тема чата.
    */
   person: string;
-  /** «+996 ••• 12 46 64»: код страны и последние шесть цифр (миграция 278). */
+  /** «+996 ••• 12 46 64» (миграция 278) или полный «+996 555 12 46 64», если сотруднику можно читать клиента (415). */
   phone: string | null;
   /** Kept for server command scope; intentionally not rendered as a raw role. */
   queue: "sales" | "admissions";

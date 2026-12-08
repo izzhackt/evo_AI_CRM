@@ -7285,6 +7285,32 @@ SQL
     rm -f "$t412_race_a_log" "$t412_race_b_log"
     echo "A412_RACE_PASSED: two sessions on one lead, one case, the second refused with it"
   fi
+  # «Удаление шаблонов ответов» (migration 413, 08.12.2026). Matched by name, not number. A second apply refuses
+  # (a413_already_applied), then the suite, insisting on its marker: the table and functions are gone, the materials export and
+  # search no longer read templates, the permission codes and audit allow-lists stay on purpose.
+  if [[ "$(basename "$migration")" == *_platform_drop_reply_snippets.sql ]]; then
+    t413_again_log="$(mktemp -t evo-t413-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t413_again_log" 2>&1; then
+      echo "migration 413 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a413_already_applied" "$t413_again_log"; then
+      echo "a second apply of migration 413 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t413_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t413_again_log"
+    drop_reply_snippets_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_drop_reply_snippets.sql </dev/null)"
+    printf '%s\n' "$drop_reply_snippets_log"
+    if ! grep -q 'A413_DROP_REPLY_SNIPPETS_SUITE_PASSED' <<<"$drop_reply_snippets_log"; then
+      echo "platform_drop_reply_snippets.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

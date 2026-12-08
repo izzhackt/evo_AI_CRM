@@ -615,6 +615,7 @@ export default async function ProfilePart({
               packetApplicationId={singleSearchParam(params.packet_application) ?? null} nextUi={nextParts !== null} /> : undefined}
             caseHeader={nextParts?.header ?? caseParts?.header ?? leadParts?.header ?? undefined}
             caseOverview={nextParts?.overview ?? caseParts?.overview ?? leadParts?.overview ?? undefined}
+            caseOverviewWith={caseNext?.overviewWith}
             caseHistory={caseNext?.history ?? undefined}
             nextUi={nextParts !== null}
             draft={view.details}

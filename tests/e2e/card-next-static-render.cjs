@@ -112,7 +112,7 @@ function pageBody({ title, backHref, backLabel, next, profile, draft, sales, act
   const profileElement = createElement(Profile, {
     profile, draft, sales, actor, organizationId: ORG, requestIds,
     noteRequestId: uuid("12121212", 15), notes, notesOlderHref: null, notesLatestHref: null, tab: "overview", hrefFor,
-    caseHeader: next.header, caseOverview: next.overview, nextUi: true,
+    caseHeader: next.header, caseOverview: next.overview, caseOverviewWith: next.overviewWith, nextUi: true,
   });
   return createElement(ProfileNextShell, { title, actions: next.actions, back }, createElement("div", { className: "space-y-4" }, profileElement));
 }

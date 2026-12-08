@@ -22,7 +22,14 @@ export const CASE_SUMMARY_REPEATED_ON = ["overview"] as const;
  * Ссылки «Открыть документы / вузы / договор / переписку» не рисуются: те же переходы есть у вкладок и у «Написать».
  * `tab` - открытая вкладка: по ней на телефоне решается, рисовать ли строку сводки (`CASE_SUMMARY_REPEATED_ON`).
  */
-export function caseNextParts(source: CaseNextSource, actions: ReactNode, tab: string | null = null): Readonly<{ header: ReactNode; overview: ReactNode; history: ReactNode; actions: ReactNode }> {
+export function caseNextParts(source: CaseNextSource, actions: ReactNode, tab: string | null = null): Readonly<{
+  header: ReactNode;
+  overview: ReactNode;
+  /** «Обзор» с блоком внизу левой колонки - свёрнутой «Анкетой», которую собирает `Profile`. */
+  overviewWith: (footer: ReactNode) => ReactNode;
+  history: ReactNode;
+  actions: ReactNode;
+}> {
   const values = caseFactValues(source.overview, { links: false, flush: true });
   const parts = caseSummaryParts(source.overview);
   const header = (
@@ -46,5 +53,6 @@ export function caseNextParts(source: CaseNextSource, actions: ReactNode, tab: s
       </SummaryCard>
     </>
   );
-  return { header, overview: <CaseNextOverview input={source.overview} values={values} />, history: source.history, actions };
+  const overviewWith = (footer: ReactNode) => <CaseNextOverview input={source.overview} values={values} footer={footer} />;
+  return { header, overview: overviewWith(null), overviewWith, history: source.history, actions };
 }

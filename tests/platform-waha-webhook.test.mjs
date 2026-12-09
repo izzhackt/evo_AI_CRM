@@ -24,11 +24,20 @@ function configureEnvironment() {
     SALES_MEMBERSHIP_ID;
 }
 
-function platformClient(rpc) {
+const AGENT_CONVERSATION_RPC = "ai_agent_runtime_waha_message_conversation_v1";
+
+// The agent wake-up asks which chat the message landed in (migration 420). Tests that pin the projection calls do not
+// see that question; the tests about the wake-up pass `agentConversation` to answer it.
+function platformClient(rpc, agentConversation = null) {
   return {
     schema(name) {
       assert.equal(name, "platform");
-      return { rpc };
+      return {
+        rpc: (fn, args) =>
+          fn === AGENT_CONVERSATION_RPC
+            ? Promise.resolve({ data: typeof agentConversation === "function" ? agentConversation(args) : agentConversation, error: null })
+            : rpc(fn, args),
+      };
     },
   };
 }
@@ -2342,4 +2351,103 @@ test("POST stores a long text in full instead of refusing it: customer and phone
   );
   assert.equal(response.status, 413);
   assert.deepEqual(await response.json(), { ok: false, error: "payload_too_large" });
+});
+
+const CHAT_A = "77100000-0000-4000-8000-0000000000a1";
+
+function projectingRpc() {
+  return async (name) => {
+    if (name === "persist_provider_webhook_event") return { data: { provider_webhook_event_id: PROVIDER_EVENT_ID, deduplicated: false }, error: null };
+    if (name === "enqueue_verified_webhook_work") return { data: { work_item_id: WORK_ITEM_ID, state: "pending", deduplicated: false }, error: null };
+    if (name === "claim_waha_webhook_work_item") {
+      return {
+        data: {
+          claimed: true, completed: false, requested_work_item_id: WORK_ITEM_ID, organization_id: ORGANIZATION_ID, work_item_id: WORK_ITEM_ID,
+          attempt_id: ATTEMPT_ID, source_webhook_event_id: PROVIDER_EVENT_ID, kind: "provider_webhook_process", event_type: "message.any",
+          queue: "platform_work_v1", queue_message_id: 91, attempt_number: 1, max_attempts: 8, lease_expires_at: "2026-09-02T10:00:00Z",
+        },
+        error: null,
+      };
+    }
+    if (name === "project_claimed_waha_event") {
+      return { data: { organization_id: ORGANIZATION_ID, work_item_id: WORK_ITEM_ID, attempt_id: ATTEMPT_ID, disposition: "succeeded", evidence_ref: `waha-inbound-projected:${PROVIDER_EVENT_ID}`, error_code: null }, error: null };
+    }
+    if (name === "finish_waha_webhook_work") return { data: { organization_id: ORGANIZATION_ID, work_item_id: WORK_ITEM_ID, attempt_id: ATTEMPT_ID, outcome: "succeeded", state: "succeeded" }, error: null };
+    throw new Error(`Unexpected RPC: ${name}`);
+  };
+}
+
+const INBOUND = {
+  id: "evt-wake-1",
+  event: "message.any",
+  session: "crm_primary",
+  timestamp: 1_727_745_026,
+  payload: { id: "false_996999111222@c.us_WAKE1", from: "996999111222@c.us", fromMe: false, body: "Hello EVO" },
+};
+
+test("POST wakes the AI agents with the conversation the inbound message landed in", async () => {
+  configureEnvironment();
+  const woken = [];
+  const asked = [];
+  const handler = createPlatformWahaWebhookHandler({
+    createServiceClient: () => platformClient(projectingRpc(), (args) => { asked.push(args); return CHAT_A; }),
+    scheduleAiAgentEvent: (event) => woken.push(event),
+  });
+  const response = await handler(signedRequest(INBOUND));
+  assert.equal(response.status, 200);
+  assert.deepEqual(woken, [{ kind: "whatsapp_inbound", ref: CHAT_A }]);
+  assert.deepEqual(asked, [{ p_organization_id: ORGANIZATION_ID, p_waha_message_id: "false_996999111222@c.us_WAKE1" }]);
+});
+
+test("POST wakes the AI agents without a chat when the conversation is unknown, and never for own messages", async () => {
+  configureEnvironment();
+  const woken = [];
+  const handler = createPlatformWahaWebhookHandler({
+    createServiceClient: () => platformClient(projectingRpc(), null),
+    scheduleAiAgentEvent: (event) => woken.push(event),
+  });
+  assert.equal((await handler(signedRequest(INBOUND))).status, 200);
+  assert.deepEqual(woken, [{ kind: "whatsapp_inbound", ref: null }], "no answer: the sweep path, as before");
+
+  const own = createPlatformWahaWebhookHandler({
+    createServiceClient: () => platformClient(projectingRpc(), CHAT_A),
+    scheduleAiAgentEvent: (event) => woken.push(event),
+  });
+  const fromMe = { ...INBOUND, id: "evt-wake-2", payload: { ...INBOUND.payload, id: "true_996999111222@c.us_WAKE2", fromMe: true, to: "996999111222@c.us", from: "996555000111@c.us" } };
+  await own(signedRequest(fromMe));
+  assert.equal(woken.length, 1, "an own message wakes nobody");
+});
+
+test("a WAHA inbound message starts an agent run tied to that chat only", async () => {
+  configureEnvironment();
+  const { dispatchAiAgentEvent } = await import("../src/lib/server/ai-agents/dispatch.ts");
+  const { fakeClaude, fakeRpc, runtimeDeps, ORG } = await import("./ai-agents-fakes.mjs");
+  const CHAT_B = "77100000-0000-4000-8000-0000000000b2";
+  const RUN = "77777777-7777-4777-8777-777777777777";
+  const service = fakeRpc({
+    ai_agent_runtime_dispatch_targets_v1: () => ({
+      data: [{ key: "sales", title: "Продажи", model: "m", claudeAgentId: "agent_01", agentVersion: 1, environmentId: "env_01", vaultId: "vlt_01", runBudgetUsd: 5 }],
+    }),
+    ai_agent_runtime_daily_spend_v1: () => ({ data: { day: "2026-10-22", dayStart: "2026-10-21T18:00:00+00:00", spentCents: 0, open: [] } }),
+    ai_agent_runtime_run_reserve_v1: () => ({ data: { reserved: true, runId: RUN } }),
+    ai_agent_runtime_run_trigger_v1: () => ({ data: { leadId: null } }),
+    ai_agent_runtime_run_update_v1: () => ({ data: { ok: true } }),
+  });
+  const claude = fakeClaude({ "POST /v1/sessions": () => ({ id: "sesn_01", status: "running" }) });
+  const { deps } = runtimeDeps({ claude, service });
+  const pending = [];
+  const handler = createPlatformWahaWebhookHandler({
+    createServiceClient: () => platformClient(projectingRpc(), CHAT_A),
+    scheduleAiAgentEvent: (event) => pending.push(dispatchAiAgentEvent(event, deps)),
+  });
+  assert.equal((await handler(signedRequest(INBOUND))).status, 200);
+  await Promise.all(pending);
+
+  // The run is tied to the chat of the message: the database scope check then lets the agent send into CHAT_A and
+  // refuses CHAT_B (checked in the SQL harness of migration 420 and by the MCP wiring tests).
+  const trigger = service.called("ai_agent_runtime_run_trigger_v1");
+  assert.deepEqual(trigger.map((call) => call.args), [{ p_organization_id: ORG, p_run_id: RUN, p_ref: CHAT_A }]);
+  const prompt = claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text;
+  assert.ok(prompt.includes(CHAT_A) && !prompt.includes(CHAT_B));
+  assert.doesNotMatch(prompt, /list_conversations/u);
 });

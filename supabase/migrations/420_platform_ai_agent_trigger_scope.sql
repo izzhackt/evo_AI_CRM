@@ -21,6 +21,8 @@
 --      Любой id в аргументах (conversation_id, case_id, lead_id, client_id, document_version_id, slot_id) вне списка —
 --      отказ. Запуск «обход» (по событию без id) не знает цели: ему закрыты `send_message`, `get_document_file` и
 --      `get_case_chat`, остальное читается как раньше.
+--   Входящее WAHA раньше будило агентов без id беседы. Теперь приём после проекции спрашивает беседу по id сообщения
+--   (`ai_agent_runtime_waha_message_conversation_v1`) и передаёт её в событие, как путь Wazzup.
 --   Запись и чтение без указания id (создать задачу без дела, поиск по имени и т. п.) не меняются.
 --   3) Резерв запуска (`ai_agent_runtime_run_reserve_v1`): раньше один открытый запуск агента по событию закрывал дорогу
 --      следующим, потому что первый запуск сам «обходил все неотвеченные чаты» и новые заявки. Теперь каждый запуск видит
@@ -116,6 +118,25 @@ BEGIN
   END IF;
   UPDATE platform_private.ai_agent_runs x SET trigger_ref = p_ref WHERE x.id = r.id;
   RETURN jsonb_build_object('leadId', v_lead);
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Беседа входящего сообщения WAHA по id сообщения (`waha_message_id`): приём привязывает запуск агента к этой беседе.
+-- Проекция WAHA беседу в ответе не отдаёт, поэтому спрашиваем после неё. Нет сообщения — null (запуск без цели).
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION platform.ai_agent_runtime_waha_message_conversation_v1(p_organization_id UUID, p_waha_message_id TEXT)
+RETURNS UUID LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_conversation UUID;
+BEGIN
+  PERFORM platform_private.require_p2g_service();
+  IF p_organization_id IS NULL OR p_waha_message_id IS NULL OR p_waha_message_id = '' THEN
+    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
+  END IF;
+  SELECT m.conversation_id INTO v_conversation FROM platform.communication_messages m
+  WHERE m.organization_id = p_organization_id AND m.waha_message_id = p_waha_message_id AND m.direction::TEXT = 'inbound'
+  ORDER BY m.created_at DESC LIMIT 1;
+  RETURN v_conversation;
 END
 $$;
 
@@ -236,6 +257,9 @@ $$;
 REVOKE ALL ON FUNCTION platform.ai_agent_runtime_run_trigger_v1(UUID, UUID, UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 GRANT EXECUTE ON FUNCTION platform.ai_agent_runtime_run_trigger_v1(UUID, UUID, UUID) TO service_role;
+REVOKE ALL ON FUNCTION platform.ai_agent_runtime_waha_message_conversation_v1(UUID, TEXT)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+GRANT EXECUTE ON FUNCTION platform.ai_agent_runtime_waha_message_conversation_v1(UUID, TEXT) TO service_role;
 REVOKE ALL ON FUNCTION platform.ai_agent_mcp_scope_check_v1(UUID, TEXT, TEXT, JSONB)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 GRANT EXECUTE ON FUNCTION platform.ai_agent_mcp_scope_check_v1(UUID, TEXT, TEXT, JSONB) TO service_role;

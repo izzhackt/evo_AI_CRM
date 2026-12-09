@@ -315,6 +315,8 @@ export const AI_AGENT_RUNTIME_RPC = {
   eventLeadIsTest: "ai_agent_runtime_event_lead_is_test_v1",
   /** Миграция 420: запись события (заявка сайта, беседа WhatsApp) на запуск по событию; возвращает лид события. */
   runTrigger: "ai_agent_runtime_run_trigger_v1",
+  /** Миграция 420: беседа входящего сообщения WAHA по его id; приём передаёт её в событие агентов. */
+  wahaMessageConversation: "ai_agent_runtime_waha_message_conversation_v1",
   draftGet: "ai_agent_runtime_draft_get_v1",
   draftMark: "ai_agent_runtime_draft_mark_v1",
   portalSend: "ai_agent_runtime_portal_send_v1",

@@ -116,7 +116,7 @@ test("every RPC the contract names exists in the migration, in the right schema"
   // 385 adds the one runtime function that tells whether the lead of an event is a test lead.
   const created385 = new Set([...SOURCE_385.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   const created420 = new Set([...SOURCE_420.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
-  assert.deepEqual([...created420].sort(), [AI_AGENT_RUNTIME_RPC.runTrigger, AI_AGENT_MCP_RPC.scopeCheck].sort(), "420 adds exactly the two functions");
+  assert.deepEqual([...created420].sort(), [AI_AGENT_RUNTIME_RPC.runTrigger, AI_AGENT_RUNTIME_RPC.wahaMessageConversation, AI_AGENT_MCP_RPC.scopeCheck].sort(), "420 adds exactly the three functions");
   // The auto-sync migration adds exactly the three runtime functions: states, lock claim and lock release.
   assert.equal(AUTO_SYNC_FILE.length, 1, "one auto-sync migration");
   const createdAutoSync = new Set([...SOURCE_AUTO_SYNC.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));

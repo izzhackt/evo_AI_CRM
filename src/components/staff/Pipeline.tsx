@@ -47,8 +47,8 @@ export type PipelineStage = Readonly<{
  * Имя лида на доске: лид, которого завёл звонок с неизвестного номера, база называет «Звонок +996 ••• …», а экраны
  * пишут «Номер +996 ••• …» (как «Заявки» и «Сегодня»). Только показ: данные лида и поиск остаются как в базе.
  */
-function leadLabel(lead: Pick<PipelineLead, "source" | "name">): string {
-  return leadDisplayName(lead.source, lead.name);
+function leadLabel(lead: Pick<PipelineLead, "source" | "name" | "phone">): string {
+  return leadDisplayName(lead.source, lead.name, lead.phone);
 }
 
 export type PipelineLead = Readonly<{
@@ -56,6 +56,8 @@ export type PipelineLead = Readonly<{
   name: string;
   stageKey: PipelineStageKey;
   source: string;
+  /** Номер клиента лида (читается вместе с лидом): им «Номер +996 ••• …» звонка с неизвестного номера пишется целиком. */
+  phone?: string | null;
   nextAction: string | null;
   nextActionAt: string | null;
   due: "overdue" | "today" | "later" | "none";

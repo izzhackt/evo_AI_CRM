@@ -466,7 +466,7 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
       source: "leads",
       band,
       title: lead.nextAction ?? "Назначить следующее действие",
-      who: { name: leadDisplayName(lead.source, lead.name), href: queueHref("/profile", { id: lead.id }) },
+      who: { name: leadDisplayName(lead.source, lead.name, lead.phone), href: queueHref("/profile", { id: lead.id }) },
       reason: band === "overdue" ? "действие просрочено"
         : band === "today" ? "действие на сегодня"
         : band === "no_step" ? lead.nextAction ? "срок не назначен" : "действие не назначено"
@@ -500,7 +500,7 @@ export function todayRequestItems(leads: readonly PipelineLead[], options: Reado
     if (lead.stageKey === "handed_off" || lead.workflow.currentOwnerMembershipId !== null) continue;
     // Лид, которого завёл звонок с неизвестного номера, называется так же, как в «Заявках»: «Номер +996 …», а не «Звонок +996 …» —
     // слово «звонок» уже стоит в причине как источник, и вторым именем его строка не повторяет.
-    const name = leadDisplayName(lead.source, lead.name);
+    const name = leadDisplayName(lead.source, lead.name, lead.phone);
     const from = sourceWord(lead.source);
     items.push(Object.freeze({
       key: `lead:${lead.id}`,

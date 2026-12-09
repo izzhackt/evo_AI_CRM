@@ -27,6 +27,7 @@ import type {
   PlatformDocumentSlotStatus,
 } from "../platform-private-documents.ts";
 import { PROFILE_FIELDS } from "../student-profile-fields.ts";
+import { formatFullPhone } from "../phone-display.ts";
 // Смена направления в «Журнале» и «Истории» (блок рядом с `journalActor`): названия направлений - тот же словарь, что у очереди, доски и дела.
 import { DIRECTION_LABELS } from "../../components/staff/profile/admissions-view.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
@@ -704,14 +705,35 @@ export const source = (v: string | null | undefined) => lookup(SOURCE, v);
  * и лиды других источников остаются как есть: узнаётся только то, что записала сама база.
  */
 const UNKNOWN_CALLER = /^Звонок (\+\d{1,3} ••• \d{1,2}(?: \d{2})*|••••\d{4})$/u;
-/** Имя, как его записала база для неизвестного номера, → «Номер …»; любое другое имя — без изменений. Источник лида экран не знает (задача) — работает по одному имени. */
-export function callerDisplayName(name: string): string {
-  const match = UNKNOWN_CALLER.exec(name);
-  return match ? `Номер ${match[1]}` : name;
+/** Полный номер вместо маски имени («+996 ••• 12 46 64», «••••4521»), если хвост маски — последние цифры номера клиента; иначе null. */
+function fullPhoneForMask(mask: string, phone: string | null | undefined): string | null {
+  const full = formatFullPhone(phone);
+  // Цифры после последней точки маски: «12 46 64» или «4521».
+  const maskTail = mask.slice(mask.lastIndexOf("•") + 1).replace(/\D/gu, "");
+  return full !== null && maskTail !== "" && (phone ?? "").replace(/\D/gu, "").endsWith(maskTail) ? full : null;
 }
-/** То же для лида с известным источником: переименовываются только лиды из звонков (`phone_call`). */
-export function leadDisplayName(source: string | null | undefined, name: string): string {
-  return source === "phone_call" ? callerDisplayName(name) : name;
+/**
+ * Имя, как его записала база для неизвестного номера, → «Номер …»; любое другое имя — без изменений. Источник лида экран не
+ * знает (задача) — работает по одному имени. Решение владельца 09.12.2026: номер — целиком. Имя в базе остаётся с маской,
+ * поэтому, если у экрана есть номер клиента (строка лида, которую сотрудник и так читает), маска заменяется полным
+ * «Номер +996 700 12 46 64» — но только если хвост маски совпал с последними цифрами номера: чужой номер имени не подставить.
+ */
+export function callerDisplayName(name: string, phone?: string | null): string {
+  const match = UNKNOWN_CALLER.exec(name);
+  if (!match) return name;
+  return `Номер ${fullPhoneForMask(match[1], phone) ?? match[1]}`;
+}
+/** Заглушка, которую база пишет клиенту WhatsApp без имени в профиле: «WhatsApp +996 ••• 12 46 64» или «WhatsApp ••••4664» (278). */
+const WHATSAPP_PLACEHOLDER = /^WhatsApp (\+\d{1,3} ••• \d{1,2}(?: \d{2})*|••••\d{4})$/u;
+/**
+ * То же для лида с известным источником: переименовываются только лиды из звонков (`phone_call`). Заглушка клиента WhatsApp
+ * тоже пишется с полным номером, если он передан; без номера или с чужим номером имя остаётся как есть.
+ */
+export function leadDisplayName(source: string | null | undefined, name: string, phone?: string | null): string {
+  if (source === "phone_call") return callerDisplayName(name, phone);
+  const placeholder = WHATSAPP_PLACEHOLDER.exec(name);
+  const full = placeholder ? fullPhoneForMask(placeholder[1], phone) : null;
+  return full ? `WhatsApp ${full}` : name;
 }
 
 /**

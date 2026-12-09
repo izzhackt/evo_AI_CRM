@@ -7362,6 +7362,32 @@ SQL
       exit 1
     fi
   fi
+  # «Полный номер везде» (migration 416, 09.12.2026). Matched by name, not number. A second apply refuses
+  # (a416_already_applied), then the suite, insisting on its marker: WhatsApp chats (WAHA, Wazzup), the lead's calls,
+  # the «Заявки» batch and the report's missed list carry the whole number for whoever already reads the row.
+  if [[ "$(basename "$migration")" == *_platform_full_phone_everywhere.sql ]]; then
+    t416_again_log="$(mktemp -t evo-t416-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t416_again_log" 2>&1; then
+      echo "migration 416 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a416_already_applied" "$t416_again_log"; then
+      echo "a second apply of migration 416 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t416_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t416_again_log"
+    full_phone_everywhere_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_full_phone_everywhere.sql </dev/null)"
+    printf '%s\n' "$full_phone_everywhere_log"
+    if ! grep -q 'A416_FULL_PHONE_EVERYWHERE_SUITE_PASSED' <<<"$full_phone_everywhere_log"; then
+      echo "platform_full_phone_everywhere.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

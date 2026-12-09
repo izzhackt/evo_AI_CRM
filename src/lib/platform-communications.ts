@@ -1,4 +1,5 @@
 import { staffCan } from "./platform-access.ts";
+import { isDisplayPhone } from "./phone-display.ts";
 import type { PlatformActor } from "./platform-auth";
 
 const UUID_PATTERN =
@@ -1487,8 +1488,8 @@ export async function getPlatformWhatsAppChatState(
  * Имя и номер WhatsApp-чата (миграция 278, просьба владельца 07.10.2026):
  * имя — набранное сотрудником или имя из профиля WhatsApp (null — имени нет,
  * экран пишет «WhatsApp»), номер — код страны и последние шесть цифр,
- * замаскированные в базе («+996 ••• 12 46 64»); с миграции 415 — полный номер
- * («+996 555 12 46 64»), если сотруднику можно читать клиента чата. Строка есть только у чата,
+ * замаскированные в базе («+996 ••• 12 46 64»); с миграции 416 — полный номер
+ * («+996 555 12 46 64») каждому, кто читает чат (в 415 — только тому, кому можно читать клиента чата). Строка есть только у чата,
  * которого тема — заглушка цепочки WAHA, и только с известным номером.
  */
 export type PlatformWhatsAppContact = Readonly<{
@@ -1499,9 +1500,6 @@ export type PlatformWhatsAppContact = Readonly<{
 
 const WHATSAPP_CONTACT_KEYS = Object.freeze(["conversation_id", "contact_name", "contact_phone"]);
 const WHATSAPP_CONTACT_LIMIT = 60;
-const MASKED_PHONE_PATTERN = /^\+[1-9]\d{0,2} ••• \d{1,2}(?: \d{2}){0,2}$/u;
-/** Миграция 415: полный номер «+996 555 12 46 64» для сотрудника, которому можно читать клиента чата. */
-const FULL_PHONE_PATTERN = /^\+[1-9]\d{0,2}(?: \d{1,12})? \d{1,2}(?: \d{2}){0,2}$/u;
 
 function whatsAppContactRowId(value: unknown): string | null {
   if (!isRecord(value) || !hasExactKeys(value, WHATSAPP_CONTACT_KEYS)) return null;
@@ -1514,7 +1512,7 @@ function parseWhatsAppContact(value: unknown): PlatformWhatsAppContact | null {
   if (conversationId === null || !isRecord(value)) return null;
   const name = value.contact_name === null ? null : parseRequiredText(value.contact_name);
   const phone = typeof value.contact_phone === "string"
-    && (MASKED_PHONE_PATTERN.test(value.contact_phone) || FULL_PHONE_PATTERN.test(value.contact_phone))
+    && isDisplayPhone(value.contact_phone)
     ? value.contact_phone
     : null;
   if ((value.contact_name !== null && (name === null || name.length > 500)) || phone === null) return null;

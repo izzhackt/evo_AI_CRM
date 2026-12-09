@@ -924,10 +924,25 @@ test("a lead made by an unknown number is «Номер …» on the lead card, t
   assert.equal(leadDisplayName("phone_call", "Звонок +996 ••• 12 46 64"), "Номер +996 ••• 12 46 64");
   assert.equal(leadDisplayName("website", "Звонок +996 ••• 12 46 64"), "Звонок +996 ••• 12 46 64", "a lead of another source keeps its name");
   assert.equal(leadDisplayName(null, "Звонок ••••4521"), "Звонок ••••4521");
+  // 416: with the client's number at hand (the lead row the member already reads) the mask gives way to the whole number,
+  // only when the mask's last digits agree with that number; a number-less or foreign-number row keeps the database mask.
+  assert.equal(callerDisplayName("Звонок +996 ••• 12 46 64", "+996700124664"), "Номер +996 700 12 46 64");
+  assert.equal(callerDisplayName("Звонок ••••4521", "+996555904521"), "Номер +996 555 90 45 21");
+  assert.equal(callerDisplayName("Звонок +996 ••• 12 46 64", "+996700000001"), "Номер +996 ••• 12 46 64", "a number that does not end like the mask is not put in");
+  assert.equal(callerDisplayName("Звонок +996 ••• 12 46 64", null), "Номер +996 ••• 12 46 64");
+  assert.equal(callerDisplayName("Звонок родителей", "+996700124664"), "Звонок родителей", "a name a member typed is never replaced");
+  assert.equal(leadDisplayName("phone_call", "Звонок +996 ••• 12 46 64", "+996700124664"), "Номер +996 700 12 46 64");
+  assert.equal(leadDisplayName("website", "Звонок +996 ••• 12 46 64", "+996700124664"), "Звонок +996 ••• 12 46 64");
+  // The placeholder name of a WhatsApp client without a profile name (278) gets the whole number the same way.
+  assert.equal(leadDisplayName("whatsapp", "WhatsApp ••••4664", "+996700124664"), "WhatsApp +996 700 12 46 64");
+  assert.equal(leadDisplayName("whatsapp", "WhatsApp +996 ••• 12 46 64", "+996700124664"), "WhatsApp +996 700 12 46 64");
+  assert.equal(leadDisplayName("whatsapp", "WhatsApp ••••4664", "+996700000001"), "WhatsApp ••••4664");
+  assert.equal(leadDisplayName("whatsapp", "WhatsApp ••••4664"), "WhatsApp ••••4664");
+  assert.equal(leadDisplayName("whatsapp", "Айгуль", "+996700124664"), "Айгуль");
   // The lead card: the page title, and the heading of the plain profile header, from the lead's own source. The name that profile
   // data carries is not touched: the portal-access forms send it as the student's display name.
   const profilePage = read("src/app/(staff)/profile/page.tsx");
-  assert.match(profilePage, /title(?:=\{| = )view \? leadDisplayName\(view\.profile\.source, view\.profile\.person\)\n\s+: closedLead/u);
+  assert.match(profilePage, /title(?:=\{| = )view \? leadDisplayName\(view\.profile\.source, view\.profile\.person, view\.profile\.phone\)\n\s+: closedLead/u);
   // The plain profile header no longer repeats the name as a second heading: the page title (h1) already says it.
   assert.doesNotMatch(read("src/components/staff/profile/Profile.tsx"), /leadDisplayName/u);
   assert.doesNotMatch(read("src/lib/v3/profile-source.ts"), /leadDisplayName|callerDisplayName/u, "the data keeps the database name");
@@ -941,7 +956,7 @@ test("a lead made by an unknown number is «Номер …» on the lead card, t
   assert.match(leadCards, /`\/pipeline\?q=\$\{encodeURIComponent\(lead\.clientDisplayName \?\? ""\)\}`/u, "the pipeline search link keeps the database name");
   // The board («Новый вид»): the card (text and title), the side panel (title and the close menu) and the «closed» line.
   assert.match(read("src/components/staff/pipeline-next/pipeline-next-model.ts"),
-    /export const leadLabel = \(lead: Pick<PipelineLead, "source" \| "name">\): string => leadDisplayName\(lead\.source, lead\.name\);/u);
+    /export const leadLabel = \(lead: Pick<PipelineLead, "source" \| "name" \| "phone">\): string => leadDisplayName\(lead\.source, lead\.name, lead\.phone\);/u);
   const card = read("src/components/staff/pipeline-next/LeadCardNext.tsx");
   assert.equal((card.match(/leadLabel\(lead\)/gu) ?? []).length, 2, "card title and text");
   const sheet = read("src/components/staff/pipeline-next/LeadSheetNext.tsx");

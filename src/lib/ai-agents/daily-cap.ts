@@ -34,7 +34,13 @@ export const AI_AGENT_CAP_TIME_ZONE = "Asia/Bishkek";
  * («Остановить» у запуска).
  */
 export const AI_AGENT_CAP_OPEN_RUN_WINDOW_MINUTES = 60;
-/** Вид запуска, который держит резерв (и которого касается лимит). */
+/**
+ * Виды запусков по событию, которых касается лимит и которые держат резерв: входящий WhatsApp и заявка сайта
+ * (заявки с сайта открыты всем в интернете, лимит приёма — 100 в час на организацию, так что без этого лимита
+ * они могли бы запустить сотню запусков по $5). Расписание и поручения сотрудников лимитом не останавливаются.
+ */
+export const AI_AGENT_CAP_EVENT_TRIGGERS: readonly string[] = ["whatsapp_inbound", "website_lead"];
+/** Вид запуска, который держит резерв (оставлено для совместимости). */
 export const AI_AGENT_CAP_RESERVING_TRIGGER = "whatsapp_inbound";
 
 const DAILY_BUDGET_FORMAT = /^\d{1,6}(?:\.\d{1,2})?$/u;
@@ -61,8 +67,8 @@ export function readWhatsappDailyBudgetCents(env: Readonly<Record<string, string
 export { bishkekDay };
 
 /** Ключ единственной строки «лимит исчерпан» на агента и сутки: повтор в тот же день ничего не добавляет. */
-export function dailyCapRecordKey(nowMs: number): string {
-  return `wacap:${bishkekDay(nowMs)}`;
+export function dailyCapRecordKey(nowMs: number, triggerKind: string = "whatsapp_inbound"): string {
+  return `${triggerKind === "whatsapp_inbound" ? "wacap" : "evcap"}:${bishkekDay(nowMs)}`;
 }
 
 /* --------------------------------------------------------------------- деньги */
@@ -74,8 +80,9 @@ export function formatCapUsd(cents: number): string {
 }
 
 /** Слова строки запуска и журнала, когда лимит исчерпан. */
-export function dailyCapReachedMessage(capCents: number): string {
-  return `Дневной лимит ${formatCapUsd(capCents)} на WhatsApp исчерпан — до завтра агент не запускается`;
+export function dailyCapReachedMessage(capCents: number, triggerKind: string = "whatsapp_inbound"): string {
+  const what = triggerKind === "whatsapp_inbound" ? "на WhatsApp" : "на запуски по событиям";
+  return `Дневной лимит ${formatCapUsd(capCents)} ${what} исчерпан — до завтра агент не запускается`;
 }
 
 /**
@@ -192,7 +199,7 @@ export function evaluateWhatsappDailyCap(input: Readonly<{
   const ceilingCents = runBudgetCents > 0 ? runBudgetCents : capCents;
   const spentCents = Math.max(0, Math.round(input.facts.spentCents));
   const reservedCents = input.facts.open.reduce(
-    (sum, run) => (!run.triggerKind || run.triggerKind === AI_AGENT_CAP_RESERVING_TRIGGER
+    (sum, run) => (!run.triggerKind || AI_AGENT_CAP_EVENT_TRIGGERS.includes(run.triggerKind)
       ? sum + Math.max(0, ceilingCents - Math.round(run.costCents))
       : sum),
     0,

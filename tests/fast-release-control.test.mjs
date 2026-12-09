@@ -211,7 +211,7 @@ test("release health accepts only the canonical staff host and existing loopback
   for (const [url, accepted] of [
     ["https://crm.evoadmissions.com/api/health", true],
     ["http://127.0.0.1:9/api/health", true],
-    ["https://evo-crm.72.62.119.112.sslip.io/api/health", false],
+    ["https://evo-crm.203.0.113.10.sslip.io/api/health", false],
     ["https://app.evoadmissions.com/api/health", false],
     ["http://crm.evoadmissions.com/api/health", false],
     ["https://crm.evoadmissions.com.attacker.invalid/api/health", false],

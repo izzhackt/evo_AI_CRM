@@ -325,7 +325,7 @@ test("production release health is pinned to the canonical staff domain", () => 
   assert.ok(guard, "actual production health guard must exist");
   for (const [url, accepted] of [
     ["https://crm.evoadmissions.com/api/health", true],
-    ["https://evo-crm.72.62.119.112.sslip.io/api/health", false],
+    ["https://evo-crm.203.0.113.10.sslip.io/api/health", false],
     ["https://app.evoadmissions.com/api/health", false],
     ["http://crm.evoadmissions.com/api/health", false],
     ["http://127.0.0.1:9/api/health", false],

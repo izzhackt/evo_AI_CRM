@@ -167,7 +167,7 @@ At10:40 UTC root read back the following, independently of the CI result:
   `sha256:b1afa1fe483e116e18d56981446bf55c89d39422c77d67dd7eb6de432b329b05`;
   healthy, zero restarts, IPs172.16.8.4/172.16.1.4 unchanged, pending pointer absent.
 - Public HTTPS `/api/health`200 from the VPS and localhost `/api/health`200.
-  Production: <https://evo-crm.72.62.119.112.sslip.io>.
+  Production: <https://evo-crm.<production-host>.sslip.io>.
   Same-server preview: <http://localhost:3000/v3/universities>.
 - Genuine Admin browser reload after final rollout retained16 distinct published
   institution UUIDs and the `Университеты` heading. The catalogue remains open.

@@ -318,10 +318,12 @@ test("«Звонки»: the tab, its number and its rows exist only when the rea
   assert.equal(tableRows(waiting), 2, "only the two unowned calls wait");
   assert.equal(count(waiting, />Взять себе</gu), 4, "a button in the table row and in the phone card, for each of the two");
   // The database names a lead made by an unknown number «Звонок …»; the column already says «Звонок», so the row says «Номер …» (short: the digits that tell leads apart must stay on a 390 px line).
-  assert.match(waiting, /Номер ••••4521/u);
+  // 416: the row's own number (the staff member already reads it) writes the name out in full; no mask is left on the page.
+  assert.match(waiting, /Номер \+996 700 00 45 21/u);
   assert.doesNotMatch(waiting, />Звонок ••••/u);
+  assert.doesNotMatch(waiting, /Номер ••••/u);
   // «Взять себе» speaks the same name (its accessible name, and the receipt line after taking, come from one prop).
-  assert.match(waiting, /aria-label="Взять себе: Номер ••••4521"/u);
+  assert.match(waiting, /aria-label="Взять себе: Номер \+996 700 00 45 21"/u);
   assert.doesNotMatch(waiting, /aria-label="Взять себе: Звонок/u);
   const nextSources = ["requests-next-rows.tsx", "RequestSheetBody.tsx"].map((file) => read(`src/components/staff/requests-next/${file}`)).join("\n");
   assert.match(nextSources, /personName=\{requestDisplayName\(row\)\}/u, "the row button");
@@ -334,10 +336,12 @@ test("«Звонки»: the tab, its number and its rows exist only when the rea
   assert.equal(count(waiting, />Звонок</gu) >= 2, true, "the source column says «Звонок»");
   const all = main(surfaces.get("calls"));
   assert.equal(tableRows(all), 12);
-  assert.match(all, /Номер ••••7788/u);
+  assert.match(all, /Номер \+996 555 00 77 88/u);
   // A name staff already changed stays as it is, and only phone calls are renamed.
   assert.equal(requestDisplayName({ source: "phone_call", personName: "Звонок +996 ••• 00 02 01" }), "Номер +996 ••• 00 02 01");
   assert.equal(requestDisplayName({ source: "phone_call", personName: "Звонок ••••4521" }), "Номер ••••4521", "the number without a country code has the shorter mask");
+  assert.equal(requestDisplayName({ source: "phone_call", personName: "Звонок ••••4521", phone: "+996 700 004 521" }), "Номер +996 700 00 45 21", "with the row's number the mask gives way to the whole number");
+  assert.equal(requestDisplayName({ source: "phone_call", personName: "Звонок ••••4521", phone: "+996 700 000 001" }), "Номер ••••4521", "a number that does not end like the mask is not put in");
   assert.equal(requestDisplayName({ source: "phone_call", personName: "Новый Клиент" }), "Новый Клиент");
   assert.equal(requestDisplayName({ source: "phone_call", personName: "Звонок родителей" }), "Звонок родителей", "only the name the database wrote («Звонок» + the mask) is renamed, not any name that begins with the word");
   assert.equal(requestDisplayName({ source: "phone_call", personName: "Звонок +996 ••• 00 02 01 Айгерим" }), "Звонок +996 ••• 00 02 01 Айгерим");

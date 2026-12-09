@@ -257,6 +257,7 @@ export async function readPipelineLeads(
         "Лид без имени",
       stageKey,
       source: row.sourceKey,
+      phone: row.clientPhone,
       nextAction: row.nextActionText,
       nextActionAt: formatDueDate(row.nextActionDueDate),
       due: dueState(row.nextActionDueDate, today),

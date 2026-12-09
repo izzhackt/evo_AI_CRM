@@ -5,8 +5,8 @@
  * маршрут результата, лента и Node-тесты.
  *
  * Что показывать и что можно нажать, решает база: `platform.telephony_lead_calls_v1`
- * отдаёт строки только при `ui_enabled`, номер клиента — только маской
- * («+996 ••• 12 46 64»), ссылку на запись не отдаёт вовсе (плеер — срез T6), а
+ * отдаёт строки только при `ui_enabled`, номер клиента — целиком
+ * («+996 700 12 46 64», с миграции 416; раньше маской), ссылку на запись не отдаёт вовсе (плеер — срез T6), а
  * `resultEditable` — уже сложенное право (`telephony.call.dial`, `dial_enabled`,
  * «свои»/«все», окно времени). Чужая форма ответа — ошибка
  * (`TelephonyShapeError`), а не пустая лента.
@@ -56,7 +56,7 @@ export type LeadCall = Readonly<{
   endedAt: string | null;
   /** Время разговора приходит только из сверки: до неё null, в интерфейсе «—». */
   talkSeconds: number | null;
-  /** Только маска («+996 ••• 12 46 64»); полного номера здесь нет и быть не может. */
+  /** Полный номер «+996 700 12 46 64» (миграция 416); ответ старой базы — маска «+996 ••• 12 46 64». */
   phone: string | null;
   managerName: string | null;
   participants: readonly LeadCallParticipant[];
@@ -101,8 +101,13 @@ export type LeadCallsState =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u;
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
-/** Маска базы: «+996 ••• 12 46 64» — код страны, три точки, не больше шести цифр парами справа. */
+/**
+ * Номер клиента: полный («+996 700 12 46 64», миграция 416) или маска «+996 ••• 12 46 64» старого ответа (чтение терпимое).
+ * Те же две формы проверяет `src/lib/phone-display.ts`; файл остаётся без импортов, как и вся его пара «контракт + Node-тест».
+ */
 const MASKED_PHONE = /^\+\d{1,3} ••• \d{1,2}(?: \d{2}){0,2}$/u;
+const FULL_PHONE = /^\+[1-9]\d{0,2}(?: \d{1,12})? \d{1,2}(?: \d{2}){0,2}$/u;
+const isDisplayPhone = (value: unknown): value is string => typeof value === "string" && (FULL_PHONE.test(value) || MASKED_PHONE.test(value));
 const CONTROL = /[\u0000-\u001F\u007F]/u;
 const ROW_KEYS = [
   "callId", "direction", "state", "outcome", "outcomeSource", "startedAt", "answeredAt", "endedAt", "talkSeconds", "phone",
@@ -191,9 +196,9 @@ function call(value: unknown): LeadCall {
     answeredAt: nullable(row.answeredAt, timestamp),
     endedAt: nullable(row.endedAt, timestamp),
     talkSeconds,
-    // Строка, не похожая на маску, — признак утечки: чужая форма, а не «показать как есть».
+    // Номер — полный («+996 700 12 46 64», миграция 416) или маска старого ответа; любая другая строка — чужая форма.
     phone: nullable(row.phone, (phone) => {
-      if (typeof phone !== "string" || !MASKED_PHONE.test(phone)) fail();
+      if (!isDisplayPhone(phone)) fail();
       return phone;
     }),
     managerName: nullable(row.managerName, text),

@@ -583,7 +583,7 @@ export default async function ProfilePart({
     </Link>
   ) : undefined;
 
-  const title = view ? leadDisplayName(view.profile.source, view.profile.person)
+  const title = view ? leadDisplayName(view.profile.source, view.profile.person, view.profile.phone)
     : closedLead ? closedLead.name ?? "Лид без имени" : "Студенты";
   // «Новый вид» рисует и закрытый лид, и «не найден» вокруг карточки (явный адрес лида или дела), не только живую карточку.
   const nextCard = nextParts !== null || closedLead !== null || invalidIdentityShape || missing;

@@ -27,8 +27,8 @@ export const REQUEST_TAB_LABELS: Readonly<Record<RequestSourceFilter, string>> =
  * здесь это «Номер …», потому что слово «Звонок» уже стоит в колонке источника. Правило одно с
  * «Сегодня» (`leadDisplayName`); имя, которое сотрудник уже поменял, остаётся как есть.
  */
-export function requestDisplayName(row: Pick<RequestRow, "source" | "personName">): string {
-  return leadDisplayName(row.source, row.personName);
+export function requestDisplayName(row: Pick<RequestRow, "source" | "personName"> & { phone?: string | null }): string {
+  return leadDisplayName(row.source, row.personName, row.phone);
 }
 export const REQUEST_STATUS_LABELS: Readonly<Record<RequestStatusFilter, string>> = { waiting: "Ждут разбора", all: "Включая разобранные" };
 export const REQUEST_SOURCE_WORDS: Readonly<Record<RequestRow["source"], string>> = {

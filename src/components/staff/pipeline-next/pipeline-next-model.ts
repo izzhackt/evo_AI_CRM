@@ -23,7 +23,7 @@ export function columnLimit(inStage: readonly PipelineLead[], shown: number | un
   return inStage.length - limit <= COLUMN_SLACK ? inStage.length : limit;
 }
 
-export const leadLabel = (lead: Pick<PipelineLead, "source" | "name">): string => leadDisplayName(lead.source, lead.name);
+export const leadLabel = (lead: Pick<PipelineLead, "source" | "name" | "phone">): string => leadDisplayName(lead.source, lead.name, lead.phone);
 
 /** Срок лида словом от полудня сегодняшнего дня Бишкека, который прочитала страница; без срока — null. */
 export function leadDueWord(lead: PipelineLead, today: string): DueWordView | null {

@@ -13520,3 +13520,76 @@ a.pt-btn.pt-doc-guide-download:hover {
     animation: none;
   }
 }
+
+/* ---------- «Китайский»: карточка следующего урока (миграция 417) ---------- */
+
+.pt-chinese-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 560px;
+  margin-top: 24px;
+  padding: 24px;
+  background: var(--pt-surface);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-card);
+}
+
+.pt-chinese-card .pt-page-kicker,
+.pt-chinese-card .pt-section-title,
+.pt-chinese-card .pt-chip-row,
+.pt-chinese-when,
+.pt-chinese-note {
+  margin: 0;
+}
+
+.pt-chinese-when {
+  color: var(--pt-text-2);
+}
+
+.pt-chinese-signed {
+  border-color: var(--pt-text);
+  color: var(--pt-text);
+  font-weight: 600;
+}
+
+.pt-chinese-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  background: var(--pt-bg);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-control);
+}
+
+.pt-chinese-link-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pt-chinese-cancel {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pt-chinese-note {
+  color: var(--pt-text-2);
+}
+
+.pt-chinese-records {
+  margin-top: 32px;
+}
+
+.pt-chinese-records .pt-empty {
+  margin-top: 12px;
+}

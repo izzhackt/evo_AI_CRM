@@ -14,21 +14,21 @@ import type { StudentApplication } from "./student-application-contract.ts";
  * `phoneCalls`, и без него звонков в чтении нет вовсе (ни строк, ни числа), чтобы слияние
  * кода ничего не открывало до приёмки (план телефонии §9.1).
  */
-export const REQUEST_SOURCE_FILTERS = ["all", "website", "whatsapp", "phone_call", "platform_application", "portal_consultation"] as const;
+export const REQUEST_SOURCE_FILTERS = ["all", "website", "whatsapp", "phone_call", "chinese_lesson", "platform_application", "portal_consultation"] as const;
 export type RequestSourceFilter = typeof REQUEST_SOURCE_FILTERS[number];
 export const REQUEST_STATUS_FILTERS = ["waiting", "all"] as const;
 export type RequestStatusFilter = typeof REQUEST_STATUS_FILTERS[number];
 export const REQUEST_KINDS = ["lead", "application", "consultation"] as const;
 export type RequestKind = typeof REQUEST_KINDS[number];
 export type RequestKindState = "ready" | "forbidden";
-/** Ключи чисел вкладок: у лидов три источника, у анкет и консультаций — по одному. */
-export const REQUEST_TABS = ["website", "whatsapp", "phone_call", "application", "consultation"] as const;
+/** Ключи чисел вкладок: у лидов четыре источника (с 09.12.2026 и «Китайский: урок», миграция 418), у анкет и консультаций — по одному. */
+export const REQUEST_TABS = ["website", "whatsapp", "phone_call", "chinese_lesson", "application", "consultation"] as const;
 export type RequestTab = typeof REQUEST_TABS[number];
 export const REQUEST_TAB_SOURCE: Readonly<Record<RequestTab, Exclude<RequestSourceFilter, "all">>> = {
-  website: "website", whatsapp: "whatsapp", phone_call: "phone_call", application: "platform_application", consultation: "portal_consultation",
+  website: "website", whatsapp: "whatsapp", phone_call: "phone_call", chinese_lesson: "chinese_lesson", application: "platform_application", consultation: "portal_consultation",
 };
 const TAB_KIND: Readonly<Record<RequestTab, RequestKind>> = {
-  website: "lead", whatsapp: "lead", phone_call: "lead", application: "application", consultation: "consultation",
+  website: "lead", whatsapp: "lead", phone_call: "lead", chinese_lesson: "lead", application: "application", consultation: "consultation",
 };
 export const REQUESTS_PAGE_SIZE = 50;
 
@@ -65,9 +65,11 @@ export type RequestLeadTake = Readonly<{
   nextActionText: string | null;
   nextActionDueDate: string | null;
 }>;
+/** Источники лидов очереди. */
+export type RequestLeadSource = "website" | "whatsapp" | "phone_call" | "chinese_lesson";
 type RowBase = Readonly<{ id: string; occurredAt: string; personName: string }>;
 export type RequestLeadRow = RowBase & Readonly<{
-  kind: "lead"; source: "website" | "whatsapp" | "phone_call"; email: string | null; phone: string | null; leadId: string;
+  kind: "lead"; source: RequestLeadSource; email: string | null; phone: string | null; leadId: string;
   owner: RequestLeadOwner | null; handedOff: boolean; take: RequestLeadTake | null;
 }>;
 export type RequestApplicationRow = RowBase & Readonly<{
@@ -112,8 +114,8 @@ function date(value: unknown): value is string {
 function sameFilters(value: Record<string, unknown>, filters: RequestFilters): boolean {
   return value.source === filters.source && value.status === filters.status && value.limit === filters.limit;
 }
-function isLeadSource(source: string): source is "website" | "whatsapp" | "phone_call" {
-  return source === "website" || source === "whatsapp" || source === "phone_call";
+function isLeadSource(source: string): source is RequestLeadSource {
+  return source === "website" || source === "whatsapp" || source === "phone_call" || source === "chinese_lesson";
 }
 export function requestKindOfSource(source: Exclude<RequestSourceFilter, "all">): RequestKind {
   return isLeadSource(source) ? "lead" : source === "platform_application" ? "application" : "consultation";
@@ -260,7 +262,7 @@ export function parseRequestsQueue(
     || value.version !== 4 || value.organizationId !== organizationId || !sameFilters(value, selection)
     || !Number.isSafeInteger(value.offset) || (value.offset as number) < 0
     || !keys(value.states, "application,consultation,lead")
-    || !keys(value.counts, "application,consultation,phone_call,website,whatsapp")
+    || !keys(value.counts, "application,chinese_lesson,consultation,phone_call,website,whatsapp")
     || typeof value.phoneCalls !== "boolean"
     || (value.latestAt !== null && !timestamp(value.latestAt))
     || !Array.isArray(value.rows) || value.rows.length > selection.limit) return invalid();
@@ -293,7 +295,7 @@ export function parseRequestsQueue(
       // Взять можно только лид без ответственного и не переданный; «Ждут разбора» — только такие.
       if ((take && (owner || raw.handedOff)) || (selection.status === "waiting" && (owner || raw.handedOff))) return invalid();
       return {
-        ...base, kind: "lead", source: raw.source as "website" | "whatsapp" | "phone_call", leadId: raw.id, email: raw.email as string | null, phone: raw.phone as string | null,
+        ...base, kind: "lead", source: raw.source as RequestLeadSource, leadId: raw.id, email: raw.email as string | null, phone: raw.phone as string | null,
         owner, handedOff: raw.handedOff, take,
       };
     }

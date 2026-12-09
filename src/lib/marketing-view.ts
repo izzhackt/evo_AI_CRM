@@ -125,7 +125,7 @@ export function shiftIsoDate(iso: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-export type MarketingView = "overview" | "leads" | "reports";
+export type MarketingView = "overview" | "leads" | "reports" | "chinese";
 /**
  * Вкладки раздела. «Отчёты» (миграция 323: отчёт Looker Studio) рисуется только при подключённой ссылке — «Вкладки без
  * данных не рисуются» (план «Маркетинга» §…, 06.10.2026); решает страница, а не этот список.
@@ -134,9 +134,11 @@ export const MARKETING_VIEWS: readonly Readonly<{ key: MarketingView; title: str
   { key: "overview", title: "Обзор" },
   { key: "leads", title: "Заявки" },
   { key: "reports", title: "Отчёты" },
+  // 09.12.2026: бесплатный урок китайского — следующий урок и записавшиеся (миграция 417); периода и фильтров у вкладки нет.
+  { key: "chinese", title: "Китайский" },
 ];
 export function parseMarketingView(value: unknown): MarketingView {
-  return value === "leads" ? "leads" : value === "reports" ? "reports" : "overview";
+  return value === "leads" ? "leads" : value === "reports" ? "reports" : value === "chinese" ? "chinese" : "overview";
 }
 
 /**
@@ -150,6 +152,8 @@ export function marketingHref(input: Readonly<{
 }>): string {
   // Вид «Отчёты» — окно Looker Studio: ни периода, ни фильтров (даты выбираются внутри отчёта).
   if (input.view === "reports") return "/marketing?view=reports";
+  // Вкладка «Китайский»: один урок, периода и фильтров нет.
+  if (input.view === "chinese") return "/marketing?view=chinese";
   const query = new URLSearchParams();
   if (input.view === "leads") query.set("view", "leads");
   if (input.period.key !== "month") query.set("period", input.period.key);

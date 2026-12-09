@@ -197,15 +197,15 @@ const SALES_ROWS = [
 ];
 
 const TAB_OF = (row) => (row.raw.kind === "lead" ? row.raw.source : row.raw.kind);
-const SOURCE_OF_TAB = { website: "website", whatsapp: "whatsapp", phone_call: "phone_call", application: "platform_application", consultation: "portal_consultation" };
+const SOURCE_OF_TAB = { website: "website", whatsapp: "whatsapp", phone_call: "phone_call", chinese_lesson: "chinese_lesson", application: "platform_application", consultation: "portal_consultation" };
 
 /**
  * Ответ v3 так, как его собрал бы сервер: отбор, числа всех вкладок, последняя заявка.
  * Звонки (`phoneCalls`) входят в чтение, только когда телефония включена для сотрудников.
  */
 function queueResponse(rows, states, source, status, limit, calls = false) {
-  const tabs = ["website", "whatsapp", "phone_call", "application", "consultation"];
-  const kindOfTab = { website: "lead", whatsapp: "lead", phone_call: "lead", application: "application", consultation: "consultation" };
+  const tabs = ["website", "whatsapp", "phone_call", "chinese_lesson", "application", "consultation"];
+  const kindOfTab = { website: "lead", whatsapp: "lead", phone_call: "lead", chinese_lesson: "lead", application: "application", consultation: "consultation" };
   const phoneCalls = calls && states.lead === "ready";
   const readable = rows.filter((row) => states[row.raw.kind] === "ready" && (phoneCalls || TAB_OF(row) !== "phone_call"));
   const counts = Object.fromEntries(tabs.map((tab) => [tab, states[kindOfTab[tab]] === "ready" && (tab !== "phone_call" || phoneCalls)

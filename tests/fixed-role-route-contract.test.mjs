@@ -340,6 +340,7 @@ test("Student Portal and auth-only routes are exact and disjoint from tombstones
     "/portal/csca",
     "/portal/csca/math/review",
     "/portal/csca/math/progress",
+    "/portal/chinese",
     "/portal/professions",
     // PORT-5c: сообщения по делу (assisted; граница — RPC миграции 200).
     "/portal/messages",

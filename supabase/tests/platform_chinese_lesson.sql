@@ -311,12 +311,15 @@ SELECT pg_temp.p417_assert(pg_temp.p417_cancel(112, :'p417_lesson_one'::UUID) #>
       WHERE membership_id = (SELECT student_membership_id FROM platform.student_cases WHERE id = :'p417_case_112')) = :'p417_lead_112'::UUID,
   'cancel / sign up again was not idempotent or created another lead');
 -- Client 113 (China): recorded, no lead.
-SELECT pg_temp.p417_assert(pg_temp.p417_sign(113, :'p417_lesson_one'::UUID) #>> '{ok,lesson,signedUp}' = 'true'
+SELECT pg_temp.p417_sign(113, :'p417_lesson_one'::UUID) #>> '{ok,lesson,signedUp}' AS p417_sign_113 \gset
+-- (a separate statement: the check below must see the row the sign-up wrote)
+SELECT pg_temp.p417_assert(:'p417_sign_113' = 'true'
     AND pg_temp.p417_read(113) #>> '{ok,audience}' = 'client'
     AND (SELECT count(*) FROM platform.leads WHERE organization_id = pg_temp.p417_id(1)) = :p417_leads_before + 1
     AND (SELECT as_client AND lead_id IS NULL FROM platform_private.chinese_lesson_signups
       WHERE membership_id = (SELECT student_membership_id FROM platform.student_cases WHERE id = :'p417_case_113')),
-  'a client sign-up was not recorded without a lead');
+  'a client sign-up was not recorded without a lead: ' || pg_temp.p417_read(113)::TEXT || ' / ' ||
+    COALESCE((SELECT jsonb_agg(to_jsonb(x))::TEXT FROM platform_private.chinese_lesson_signups x), 'none'));
 
 -- ---------------------------------------------------------------------------
 -- (g) The CRM list.
@@ -386,16 +389,16 @@ SELECT pg_temp.p417_assert(:'p417_set_three'::JSONB #>> '{ok,lesson,id}' NOT IN 
     AND (SELECT count(*) FROM platform_private.chinese_lessons) = 3,
   'a new lesson did not replace the finished one');
 
--- A configured intake owner (an active Sales) owns a newly created lead (prospect 116, no lead on the case).
+-- A configured intake owner (an eligible owner, here the Admin) owns a newly created lead (prospect 116, no lead on the case).
 SET LOCAL session_replication_role = replica;
 UPDATE platform.student_cases SET canonical_lead_id = NULL WHERE id = :'p417_case_116';
 SET LOCAL session_replication_role = origin;
-UPDATE platform_private.student_application_configuration SET intake_owner_membership_id = pg_temp.p417_id(302) WHERE singleton;
-SELECT pg_temp.p417_assert(pg_temp.p417_sign(116, :'p417_set_three'::JSONB #>> '{ok,lesson,id}' ::UUID) #>> '{ok,lesson,signedUp}' = 'true',
-  'prospect 116 could not sign up');
+UPDATE platform_private.student_application_configuration SET intake_owner_membership_id = pg_temp.p417_id(301) WHERE singleton;
+SELECT pg_temp.p417_assert(pg_temp.p417_sign(116, (:'p417_set_three'::JSONB #>> '{ok,lesson,id}')::UUID) #>> '{ok,lesson,signedUp}' = 'true',
+  'prospect 116 could not sign up: ' || pg_temp.p417_sign(116, (:'p417_set_three'::JSONB #>> '{ok,lesson,id}')::UUID)::TEXT);
 SELECT pg_temp.p417_assert((SELECT l.current_owner_membership_id FROM platform_private.chinese_lesson_signups x
     JOIN platform.leads l ON l.id = x.lead_id
-    WHERE x.membership_id = (SELECT student_membership_id FROM platform.student_cases WHERE id = :'p417_case_116')) = pg_temp.p417_id(302)
+    WHERE x.membership_id = (SELECT student_membership_id FROM platform.student_cases WHERE id = :'p417_case_116')) = pg_temp.p417_id(301)
   AND (SELECT l.source_key FROM platform_private.chinese_lesson_signups x JOIN platform.leads l ON l.id = x.lead_id
     WHERE x.membership_id = (SELECT student_membership_id FROM platform.student_cases WHERE id = :'p417_case_116')) = 'chinese_lesson',
   'the configured intake owner did not own the new lead');

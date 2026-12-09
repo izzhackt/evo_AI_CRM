@@ -202,10 +202,7 @@ BEGIN
       -- Владелец — как у анкеты кабинета: настроенный приёмщик, если он сейчас активный продавец; иначе лид без владельца.
       SELECT c.intake_owner_membership_id INTO owner FROM platform_private.student_application_configuration c
       WHERE c.singleton AND c.organization_id = s.v_org
-        AND EXISTS (SELECT 1 FROM platform.organization_memberships m
-          JOIN platform.profiles p ON p.id = m.profile_id
-          WHERE m.organization_id = s.v_org AND m.id = c.intake_owner_membership_id
-            AND m.status = 'active' AND m."current_role" = 'sales' AND p.status = 'active');
+        AND platform_private.is_eligible_sales_owner(s.v_org, c.intake_owner_membership_id);
       lead := platform_private.create_or_link_lead(s.v_org, client, owner, 'new', 'chinese_lesson', 'evo_platform', 'lead',
         'chinese_lesson:' || s.v_case::TEXT, 'chinese_lesson_signup', statement_timestamp(), NULL, NULL);
     END IF;

@@ -231,8 +231,8 @@ commits and are not the running image authority.
 
 `evo-edge-caddy` is the public route owner. At audit time:
 
-- `https://evo-crm.72.62.119.112.sslip.io/login` returned HTTP 200;
-- `https://evo-inbox.72.62.119.112.sslip.io/api/health` returned HTTP 200;
+- `https://evo-crm.<production-host>.sslip.io/login` returned HTTP 200;
+- `https://evo-inbox.<production-host>.sslip.io/api/health` returned HTTP 200;
 - `crm.evoadmissions.com` had no A/AAAA answer;
 - `inbox.evoadmissions.com` had no A/AAAA answer.
 

@@ -74,8 +74,8 @@ pending. WAHA/ClamAV IDs и images сохранены; healthy/0. Сеть и al
 на «Меню». Временный размер сброшен; главная вкладка оставлена открытой.
 Admin preview не загружает личное дело и не доказывает настоящую Student-сессию.
 
-Рабочие адреса: [Student Portal](https://evo-crm.72.62.119.112.sslip.io/portal)
-и [Admin preview](https://evo-crm.72.62.119.112.sslip.io/preview/student).
+Рабочие адреса: [Student Portal](https://evo-crm.<production-host>.sslip.io/portal)
+и [Admin preview](https://evo-crm.<production-host>.sslip.io/preview/student).
 Требуется действующий вход соответствующей роли. Тестовые desktop/mobile
 скриншоты сохранены локально в ignored `output/portal-workflow`; приватные
 Auth traces и сырые журналы не публикуются.

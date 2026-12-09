@@ -27,7 +27,7 @@ Sales и Admissions identities, а private Storage не содержит исх�
 
 На VPS старый `evo-crm-app-1` уже отсутствует. Caddy имеет валидный TLS и
 готовый единственный production route
-`https://evo-crm.72.62.119.112.sslip.io -> evo-crm-app:3000`; до deployment
+`https://evo-crm.<production-host>.sslip.io -> evo-crm-app:3000`; до deployment
 этот маршрут закономерно возвращает `502`. Решением owner-а от 2026-09-06
 sslip URL является текущим production hostname, а `crm.evoadmissions.com`
 отложен и не блокирует release. Remote staging contour и GitHub `staging`

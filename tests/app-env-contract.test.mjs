@@ -166,7 +166,7 @@ test("rejects missing names, duplicate names, empty Supabase authority, and know
   expectInvalid(valid().replace(/^EVO_CRM_DOMAIN=.*\n/mu, ""), "required_env_name_missing");
   expectInvalid(`${valid()}EVO_CRM_DOMAIN=duplicate.example\n`, "duplicate_env_name");
   for (const EVO_CRM_DOMAIN of [
-    "evo-crm.72.62.119.112.sslip.io",
+    "evo-crm.203.0.113.10.sslip.io",
     "app.evoadmissions.com",
     "crm.evoadmissions.com.attacker.invalid",
     "https://crm.evoadmissions.com",

@@ -55,7 +55,7 @@ test("the Smart App Banner is for the student portal host only: never staff, loc
   for (const host of [
     "crm.evoadmissions.com", "localhost", "localhost:3000", "127.0.0.1:3000", "app.evoadmissions.com:3000",
     "app.evoadmissions.com.evil.example", "evil-app.evoadmissions.com", "evoadmissions.com", "www.evoadmissions.com",
-    "evo-crm.72.62.119.112.sslip.io", "", null,
+    "evo-crm.203.0.113.10.sslip.io", "", null,
   ]) {
     assert.equal(smartAppBannerForHost(host), null, String(host));
     assert.equal(smartAppBannerForHost(host, `/apply?invite=${INVITE_PARAM}`), null, `${host}: a path never turns the banner on`);

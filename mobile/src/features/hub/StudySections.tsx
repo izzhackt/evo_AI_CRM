@@ -3,7 +3,7 @@
 // у заголовка - «Все тесты» к странице «Тесты» с историей; профориентации здесь и там нет, она только в «Профессиях» (02-03.12.2026,
 // `tests/catalog-visibility.ts`). «Университеты» -
 // строка каталога со счётом избранного (замечание шефа 02.12.2026: не в «Ещё», а в «Учёбе»).
-import { Landmark, Languages, ListChecks, SpellCheck, type LucideIcon } from "lucide-react-native";
+import { CaseSensitive, Landmark, ListChecks, SpellCheck, type LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
 
 import { loadErrorKey, useFavorites } from "@/api/queries";
@@ -32,7 +32,7 @@ export function EnglishStudySection({ index }: { index: number }) {
         <SectionHeading title={shell["nav.english"]} />
         {/* Сбой чтения строку не прячет: раздел открывается и сам показывает ошибку с повтором. */}
         <NavCard label={progress ? `${title}. ${progress}` : title} onPress={() => openSection("english", "/english")} testID="study-english">
-          <IconTile icon={Languages} />
+          <IconTile icon={CaseSensitive} />
           <View style={{ flex: 1, gap: 6 }}>
             <Text variant="body" style={font.rowTitle}>
               {title}

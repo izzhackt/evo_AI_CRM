@@ -43,7 +43,7 @@ On `hermes-vps`, `/opt/evo-crm`, Compose project `evo-crm`:
 - Actual `evo-crm-app-1` container `63f67e7de349` has the matching image/revision
   and version above. App and `evo-crm-clamav-1` are healthy, with zero restarts.
 - Normal verified-TLS request from the VPS to
-  `https://evo-crm.72.62.119.112.sslip.io/api/health` returned HTTP 200 and
+  `https://evo-crm.<production-host>.sslip.io/api/health` returned HTTP 200 and
   `{"ok":true,"status":"live","service":"evo-crm"}`. DNS/TLS was not changed.
 - `EVO_PRODUCTION_RELEASE_ARMED=false`, confirmed using a fresh GitHub API read;
   variable `updated_at=2026-09-09T19:00:06Z`. Do not leave the lane armed.

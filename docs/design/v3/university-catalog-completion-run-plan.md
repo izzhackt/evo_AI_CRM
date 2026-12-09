@@ -141,7 +141,7 @@ snapshot16 canonical identities. История исходного файла с
   143 уникальных ID, 251 программа, 143 загруженных фото. Обе заменённые
   фотографии открылись также в read-only Admin Student preview.
 - [Каталог через SSH tunnel](http://localhost:3000/v3/universities) и
-  [production](https://evo-crm.72.62.119.112.sslip.io/v3/universities)
+  [production](https://evo-crm.<production-host>.sslip.io/v3/universities)
   показывают одну серверную версию/базу. Туннель должен оставаться запущенным.
 
 ## Минимальная техническая доработка

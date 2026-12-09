@@ -103,7 +103,7 @@ arm=false was read back after completion.
 | Acceptance SHA-256 | `71ee2a2b36ac828c5e8833d4c3a98a35da7d4fc6b904cb4e2b44baef53e367fd`; independent server `sha256sum` matches the pointer |
 | Container | Healthy; restarts `0` at readback |
 | Pending release | Absent at accepted-state readback |
-| Public HTTPS | Fallback `https://evo-crm.72.62.119.112.sslip.io` login returned HTTP `200` |
+| Public HTTPS | Fallback `https://evo-crm.<production-host>.sslip.io` login returned HTTP `200` |
 | Release arm | `false`, verified after release |
 
 The executor opened the new batch screen in real Chrome through

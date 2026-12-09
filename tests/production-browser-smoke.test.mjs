@@ -63,7 +63,7 @@ test("configuration is exact and rejects unsafe or normalized authority values",
   for (const [name, value] of [
     ["EVO_RELEASE_EXTERNAL_HEALTH_URL", "http://crm.evoadmissions.com/api/health"],
     ["EVO_RELEASE_EXTERNAL_HEALTH_URL", "https://crm.evoadmissions.com/api/health?ok=1"],
-    ["EVO_RELEASE_EXTERNAL_HEALTH_URL", "https://evo-crm.72.62.119.112.sslip.io/api/health"],
+    ["EVO_RELEASE_EXTERNAL_HEALTH_URL", "https://evo-crm.203.0.113.10.sslip.io/api/health"],
     ["EVO_RELEASE_EXTERNAL_HEALTH_URL", "https://app.evoadmissions.com/api/health"],
     ["EVO_RELEASE_EXTERNAL_HEALTH_URL", "https://crm.evoadmissions.com.attacker.invalid/api/health"],
     ["EVO_RELEASE_REVISION", REVISION.toUpperCase()],

@@ -87,7 +87,7 @@ S2 добавляет редактируемые отделы и бизнес-р
 ### Почта: проверенное состояние и следующий шаг
 
 На13.09.2026 17:15UTC в production Dashboard custom SMTP выключен. Site URL —
-`https://evo-crm.72.62.119.112.sslip.io`, allowlist содержит тот же origin с `/**`.
+`https://evo-crm.<production-host>.sslip.io`, allowlist содержит тот же origin с `/**`.
 Стандартный Invite user использует `{{ .ConfirmationURL }}`; текущий staff callback
 поддерживает этот implicit flow, но настоящее письмо/вход ещё не проверены.
 Не менять общие шаблоны вслепую: ими пользуются также приглашения Student.

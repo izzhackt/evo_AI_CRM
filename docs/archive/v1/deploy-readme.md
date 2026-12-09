@@ -109,9 +109,9 @@ Verify fallback routes after the reload:
 
 ```bash
 curl -fsS -o /dev/null -w '%{http_code}\n' \
-  https://evo-crm.72.62.119.112.sslip.io/login
+  https://evo-crm.<production-host>.sslip.io/login
 curl -fsS -o /dev/null -w '%{http_code}\n' \
-  https://evo-inbox.72.62.119.112.sslip.io/api/health
+  https://evo-inbox.<production-host>.sslip.io/api/health
 ```
 
 Check `crm.evoadmissions.com` and `inbox.evoadmissions.com` separately as DNS
@@ -195,7 +195,7 @@ projection. Repository configuration alone is not provider proof.
 Create this public DNS record before expecting HTTPS to validate:
 
 ```txt
-crm.evoadmissions.com.  A  72.62.119.112
+crm.evoadmissions.com.  A  <production-host>
 ```
 
 ## Transcription Lab

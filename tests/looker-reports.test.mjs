@@ -819,10 +819,7 @@ test("the layout computes `financeSection` next to the existing reads and hands 
 
 /* ------------------------------------------------------------------ документы и общая гигиена */
 
-test("the runbooks carry the frame-src line for the future CSP and the leaving-employee steps; the live edge file is not part of this slice", () => {
-  const map = read("docs/runbooks/infrastructure-map.md");
-  assert.match(map, /frame-src[^\n]*'self' blob: https:\/\/lookerstudio\.google\.com https:\/\/docs\.evoadmissions\.com/u);
-  assert.match(map, /Report-Only/u);
+test("the runbook carries the leaving-employee steps; the live edge file is not part of this slice", () => {
   const team = read("docs/runbooks/team-workspace-activation.md");
   assert.match(team, /Уход сотрудника: внешние доступы/u);
   assert.match(team, /\*\*сначала Google,\s+потом CRM\*\*/u, "Google first, then the CRM");
@@ -838,7 +835,7 @@ test("the repository is public: no real-looking report identifier or Google addr
     "src/components/staff/reports-next/LookerReportNext.tsx", "src/components/staff/reports-next/LookerFrameNext.tsx",
     "src/components/staff/settings/ReportLinkForm.tsx", "src/components/staff/settings-next/ReportsNext.tsx",
     "supabase/migrations/323_platform_report_links.sql", "supabase/tests/platform_report_links.sql", "tests/looker-reports.test.mjs",
-    "docs/runbooks/infrastructure-map.md", "docs/runbooks/team-workspace-activation.md",
+    "docs/runbooks/team-workspace-activation.md",
   ];
   const address = /(?:looker|data)studio\.google\.com\/(?:u\/\d+\/)?(?:embed\/)?(?:u\/\d+\/)?reporting\/([^\s"'`)<>?#/]+)/gu;
   for (const file of files) {

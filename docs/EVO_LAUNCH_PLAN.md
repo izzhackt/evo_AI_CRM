@@ -1538,7 +1538,7 @@ Web-X billing clarification is separate from this cutover: do not cancel the
 domain, delete old hosting data or send support requests in this run.
 
 Preparation receipt: both exact A records are saved with TTL300 and read back
-as `72.62.119.112` from both authoritative Spaceship nameservers. Bootstrap and
+as `<production-host>` from both authoritative Spaceship nameservers. Bootstrap and
 final configuration are separate: keep the old application proxy only during
 this bounded cutover, then retire it after canonical-domain release acceptance.
 No application/edge deployment or new-domain login was claimed by that
@@ -1584,7 +1584,7 @@ preparation receipt; the accepted result follows.
   still resets its TLS connection, whereas Chrome and VPS HTTPS checks pass;
   no network/trust-store setting was changed.
 
-Both exact DNS A records retain TTL300 and resolve to 72.62.119.112 on both
+Both exact DNS A records retain TTL300 and resolve to <production-host> on both
 authoritative servers, public Google/Cloudflare resolvers and the Mac system
 resolver. The old technical hostname is now navigation-only, not a parallel
 application. Passwords, memberships, databases and provider credentials remain
@@ -1657,7 +1657,7 @@ is healthy, restarts0, pending release absent and release arm read back `false`.
 Private intake app/edge key, organization and eligible-owner checks passed
 without exposing their values; migration170 was already applied.
 
-Only apex/www A records changed to `72.62.119.112` (TTL300). Around 22:30 UTC,
+Only apex/www A records changed to `<production-host>` (TTL300). Around 22:30 UTC,
 both public HTTPS addresses returned200 with valid TLS and the deployed website
 `d2ab537` HTML hash. All five prior edge routes remained healthy. Chrome opened
 the new apex site and its Apply Now control reached the visible form; no form
@@ -3377,7 +3377,7 @@ The production successor uses:
 ### Current public hostname
 
 The owner's 2026-09-06 decision makes
-`https://evo-crm.72.62.119.112.sslip.io` the sole current production hostname.
+`https://evo-crm.<production-host>.sslip.io` the sole current production hostname.
 The hostname resolves to the EVO VPS from its embedded IPv4 address, and the
 existing EVO edge Caddy already serves it with an individually issued publicly
 trusted certificate. `EVO_CRM_DOMAIN`, the release external-health URL and all
@@ -6818,8 +6818,8 @@ block is merged or explicitly abandoned.
 3. **Production release reconciliation**
    - Do not deploy from either dirty production checkout.
    - Preserve the active Caddy additions currently routing
-     `invite-bishkek.72.62.119.112.sslip.io` and
-     `inbox.72.62.119.112.sslip.io` as a separately reviewed infrastructure
+     `invite-bishkek.<production-host>.sslip.io` and
+     `inbox.<production-host>.sslip.io` as a separately reviewed infrastructure
      change before replacing the server checkout.
    - Preserve the `/opt/evo-crm/evo-lead-agent.git-backup-*` material until the
      owner explicitly approves archival or removal.
@@ -6833,7 +6833,7 @@ block is merged or explicitly abandoned.
 
 4. **Canonical domains**
    - Create `A` records for `crm.evoadmissions.com` and
-     `inbox.evoadmissions.com` pointing to `72.62.119.112` only through the
+     `inbox.evoadmissions.com` pointing to `<production-host>` only through the
      authoritative DNS provider.
    - Verify public resolution, valid TLS, the expected login redirect, and Caddy
      routing. If authoritative DNS access is unavailable, record that exact
@@ -8198,7 +8198,7 @@ production authority by itself.
 Issue #242 corrects the pre-deployment connectivity gate discovered after the
 P8D4J control merged. `inbox.evoadmissions.com` currently has no DNS record,
 while the already-configured and TLS-valid EVO edge fallback
-`evo-inbox.72.62.119.112.sslip.io` reaches the same Inbox application. The two
+`evo-inbox.<production-host>.sslip.io` reaches the same Inbox application. The two
 authorized draft-only staff pilot POSTs must use that exact fallback origin;
 all paths, cookie handling, call limits, body-free audit verification,
 side-effect checks and rollback rules remain unchanged. This correction makes
@@ -10011,7 +10011,7 @@ effect. These blockers prohibit a direct application-only production update.
 | Boundary | Stable V1 production | V2 staging and V1 acceptance |
 | --- | --- | --- |
 | Git | protected `main` plus immutable `v1.0.0` tag | protected long-lived `v2` branch created from `v1.0.0` |
-| Public URL | `https://crm.evoadmissions.com` | temporary owner test URL `https://staging-crm.72.62.119.112.sslip.io`; canonical `https://staging.crm.evoadmissions.com` deferred |
+| Public URL | `https://crm.evoadmissions.com` | temporary owner test URL `https://staging-crm.<production-host>.sslip.io`; canonical `https://staging.crm.evoadmissions.com` deferred |
 | GitHub Environment | `production` | `staging` |
 | Server root | `/opt/evo-crm` secrets plus immutable `/opt/evo-releases/<sha>/repo` source | `/opt/evo-crm-staging` secrets plus a distinct immutable release root |
 | Compose project | `evo-crm` | `evo-crm-staging` |
@@ -10117,7 +10117,7 @@ read-only smoke of `/sales`, `/clients`, `/applications`, `/whatsapp` and
 `/settings?tab=staff` succeeded against the live staging app without fatal or
 console errors by using a temporary SSH loopback path. That is operator smoke
 evidence, not owner-network acceptance. Public owner testing through
-`https://staging-crm.72.62.119.112.sslip.io` remains open, and certificate
+`https://staging-crm.<production-host>.sslip.io` remains open, and certificate
 warnings must never be bypassed. Local Fortinet interception previously caused
 `ERR_CERT_AUTHORITY_INVALID` even though the sslip route answered HTTP 200 with
 valid VPS-origin TLS.
@@ -15703,26 +15703,8 @@ Read-only аудит production после выпуска r135: план и GitH
 перед реальной работой — открытые пункты, ждут решений владельца; этот
 раздел ни один из них не закрывает.
 
-- WhatsApp не подключён к платформе: приём WAHA в приложении выключен
-  (проверено 26.09), таблицы переписок и состояния сессии пусты. Сессия
-  шлёт события на прежний, уже удалённый адрес вебхука — около 30 тыс.
-  отказов 403 в сутки (проверено 26.09 по журналу WAHA за 24 ч). Решение
-  владельца: снять прежний вебхук либо отдельно разрешить подключение
-  (действие у провайдера).
-- Путь заявки с сайта в CRM ни разу не пройден целиком: квитанций приёма с
-  сайта 0 за всё время. Решение: одна помеченная тестовая заявка владельца с
-  архивированием после проверки — агентам создавать заявки нельзя.
-- Уведомлений вне приложения нет: ни письма о новой заявке или назначенной
-  задаче, ни расписания для обработчика просрочек.
-- Нет свежей резервной копии Storage: ежедневные копии Supabase файлы не
-  включают, последний отдельный экспорт базы вместе со Storage — 08.09.
-- Защита входа учётной записи Admin не усилена (подробности — в отчёте
-  аудита, не в публичном репозитории).
-- Сервер: вход по SSH и сетевой фильтр не ужесточены (проверено 26.09;
-  подробности — в отчёте аудита, не в публичном репозитории). Нужно окно
-  работ, согласованное с владельцем.
-- Нет DMARC у домена, с которого идут письма подтверждения, приглашения и
-  восстановления (проверено 26.09).
+- Список остальных открытых пунктов аудита 26.09 (сервер, резервные копии, вход, почта) перенесён
+  в приватный `izzhackt/evo-ops`.
 - Допуск выпуска изредка падает на `main_ref_http 403` (например, release
   35944671775 24.09): оба шага secretless admission читают `git/ref/heads/main`
   без авторизации. Вероятная причина — анонимный лимит GitHub API на адрес,
@@ -16032,7 +16014,7 @@ CI 36312251172 (`workflow_dispatch` в 10:21 UTC) — SUCCESS; release 363122723
 успешны, включая оба guard перед изменением (GitHub в 10:25:02 UTC и ledger).
 Упал шаг 17 «Transfer exact release allowlist» (10:25:04–10:27:20 UTC): первая
 же команда `ssh` с раннера GitHub (создание папки переноса) не подключилась —
-`ssh: connect to host 72.62.119.112 port 22: Connection timed out`, код
+`ssh: connect to host <production-host> port 22: Connection timed out`, код
 выхода 255. Шаги 18–24 (pending, smoke, откаты, accept) пропущены; шаг
 очистки закончился в ту же секунду: отметка переноса ставится только после
 создания папки, и удалять было нечего. Причину таймаута эта квитанция не
@@ -16726,7 +16708,7 @@ healthy/restart 0, WAHA healthy/restart 0, `pending-current.json`
 - C5, edge Caddy. Живой Caddyfile `evo-edge-caddy` (одиночный `ro` bind-mount из
   `/opt/evo-releases/<sha>/repo/agent-lead2-inbox/deploy/Caddyfile.evo-edge`)
   отличался от `origin/main`: в репозитории два блока хоста
-  (`invite-bishkek.72.62.119.112.sslip.io`, `inbox.72.62.119.112.sslip.io`),
+  (`invite-bishkek.<production-host>.sslip.io`, `inbox.<production-host>.sslip.io`),
   которых в живом файле нет. По runbook репозиторный файл **не применялся**
   (проверка C5 требует разницы ровно в одну строку). Вместо этого в живом
   файле изменена только строка 8 — `@private` в `(evo_app)` получила

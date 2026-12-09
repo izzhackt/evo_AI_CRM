@@ -121,7 +121,7 @@ test("real proxy forwards exact login POST unchanged while rejecting cross-audie
 test("canonical audience hosts relocate only exact known pages, not API authority", () => {
   assert.equal(platformAudienceForHost("crm.evoadmissions.com"), "staff");
   assert.equal(platformAudienceForHost("app.evoadmissions.com"), "student");
-  for (const host of [null, "", "127.0.0.1:3000", "evo-crm.72.62.119.112.sslip.io",
+  for (const host of [null, "", "127.0.0.1:3000", "evo-crm.203.0.113.10.sslip.io",
     "app.evoadmissions.com.attacker.invalid", "app.evoadmissions.com, crm.evoadmissions.com"]) {
     assert.equal(platformAudienceForHost(host), null);
     assert.equal(canonicalPlatformPageOrigin(host, "/portal"), null);

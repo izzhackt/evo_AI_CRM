@@ -147,12 +147,14 @@ test("dispatch: заявка сайта — запуск привязан к з�
   const { claude } = setup();
   const withTrigger = fakeRpc({
     ai_agent_runtime_dispatch_targets_v1: () => ({ data: [TARGET] }),
+    ai_agent_runtime_daily_spend_v1: NO_SPEND,
     ai_agent_runtime_run_reserve_v1: () => ({ data: { reserved: true, runId: RUN } }),
     ai_agent_runtime_run_update_v1: () => ({ data: { ok: true } }),
     ai_agent_runtime_run_trigger_v1: () => ({ data: { leadId: LEAD } }),
   });
   const run = runtimeDeps({ claude, service: withTrigger });
   assert.deepEqual(await dispatchAiAgentEvent({ kind: "website_lead", ref: REQUEST_ID }, run.deps), { started: 1 });
+  assert.equal(withTrigger.called("ai_agent_runtime_daily_spend_v1").length, 1, "the daily cap gate applies to website leads too");
   assert.deepEqual(withTrigger.called("ai_agent_runtime_run_trigger_v1")[0].args, { p_organization_id: ORG, p_run_id: RUN, p_ref: REQUEST_ID });
   const text = claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text;
   assert.ok(text.includes(`lead_id=${LEAD}`), "агент получает лид заявки и не ищет его среди чужих");

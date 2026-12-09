@@ -7388,6 +7388,32 @@ SQL
       exit 1
     fi
   fi
+  # «Китайский» (migration 417, 09.12.2026). Matched by name, not number. A second apply refuses (a417_already_applied),
+  # then the suite, insisting on its marker: who sees the section, strict writes, the link only for a signed-up student,
+  # the lead rules of a sign-up, one active lesson, the Admin-only CRM list.
+  if [[ "$(basename "$migration")" == *_platform_chinese_lesson.sql ]]; then
+    t417_again_log="$(mktemp -t evo-t417-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t417_again_log" 2>&1; then
+      echo "migration 417 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a417_already_applied" "$t417_again_log"; then
+      echo "a second apply of migration 417 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t417_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t417_again_log"
+    chinese_lesson_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_chinese_lesson.sql </dev/null)"
+    printf '%s\n' "$chinese_lesson_log"
+    if ! grep -q 'A417_CHINESE_LESSON_SUITE_PASSED' <<<"$chinese_lesson_log"; then
+      echo "platform_chinese_lesson.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

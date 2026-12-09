@@ -313,6 +313,10 @@ export const AI_AGENT_RUNTIME_RPC = {
   dispatchTargets: "ai_agent_runtime_dispatch_targets_v1",
   /** Миграция 385: лид события (заявка сайта, чат WhatsApp) помечен «Тестовый лид» — такое событие агентов не будит. */
   eventLeadIsTest: "ai_agent_runtime_event_lead_is_test_v1",
+  /** Миграция 420: запись события (заявка сайта, беседа WhatsApp) на запуск по событию; возвращает лид события. */
+  runTrigger: "ai_agent_runtime_run_trigger_v1",
+  /** Миграция 420: беседа входящего сообщения WAHA по его id; приём передаёт её в событие агентов. */
+  wahaMessageConversation: "ai_agent_runtime_waha_message_conversation_v1",
   draftGet: "ai_agent_runtime_draft_get_v1",
   draftMark: "ai_agent_runtime_draft_mark_v1",
   portalSend: "ai_agent_runtime_portal_send_v1",
@@ -332,6 +336,8 @@ export const AI_AGENT_MCP_RPC = {
   auth: "ai_agent_mcp_auth_v1",
   log: "ai_agent_mcp_log_v1",
   fileResolve: "ai_agent_mcp_file_resolve_v1",
+  /** Миграция 420: запуск по событию работает только с чатом, лидом и делом события; проверка перед инструментом. */
+  scopeCheck: "ai_agent_mcp_scope_check_v1",
 } as const;
 
 /* ----------------------------------------------------- реестр MCP-инструментов */

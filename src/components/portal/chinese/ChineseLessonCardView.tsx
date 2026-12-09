@@ -19,6 +19,11 @@ import { getPortalStrings } from "@/lib/portal/i18n";
 type Notice = "unavailable" | "changed" | null;
 
 /** Карточка следующего урока: «Записаться», затем «Вы записаны», ссылка, «Скопировать», «Отменить запись». Тексты и правила живут в `src/lib/portal`. */
+/** Адрес с местами переноса после «/» и «.»: на узкой карточке он рвётся по ним, а не посреди слова. */
+function breakableUrl(text: string) {
+  return text.split(/(?<=[/.])/u).flatMap((part, index) => (index ? [<wbr key={`b${index}`} />, part] : [part]));
+}
+
 export function ChineseLessonCardView({ initial, locale }: Readonly<{ initial: ChineseLessonCard; locale: Locale }>) {
   const strings = getPortalStrings("chinese", locale);
   const [card, setCard] = useState(initial);
@@ -74,7 +79,7 @@ export function ChineseLessonCardView({ initial, locale }: Readonly<{ initial: C
           <div className="pt-chinese-link">
             <span className="pt-chinese-link-text">
               <span className="pt-page-kicker">{strings.linkLabel}</span>
-              <span className="pt-data">{chineseLessonLinkText(lesson.joinUrl ?? "")}</span>
+              <span className="pt-data pt-chinese-url">{breakableUrl(chineseLessonLinkText(lesson.joinUrl ?? ""))}</span>
             </span>
             <button type="button" className="pt-btn-ghost" onClick={copy}>{copied === "done" ? strings.copied : strings.copyLink}</button>
           </div>

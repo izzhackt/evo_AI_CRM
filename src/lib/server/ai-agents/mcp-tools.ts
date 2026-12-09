@@ -576,6 +576,52 @@ async function embedSearchQuery(
   }
 }
 
+/* ----------------------------------------------------- граница запуска по событию */
+
+/** Аргументы, которыми инструмент называет чужой чат, лид, дело, клиента или документ (миграция 420). */
+const SCOPE_ID_KEYS = ["conversation_id", "case_id", "lead_id", "client_id", "document_version_id", "slot_id"] as const;
+
+const TRIGGER_SCOPE_MESSAGE =
+  "Запуск начат по событию (заявка сайта или сообщение клиента): можно работать только с чатом, лидом и делом этого события. "
+  + "Чужие данные не запрашивайте и никуда не отправляйте; если нужно другое, оставьте задачу сотруднику.";
+
+/**
+ * Инструмент называет чужие данные организации или перечисляет все чаты — тогда база сверяет его с событием, которое
+ * запустило агента (`ai_agent_mcp_scope_check_v1`). Остальные вызовы (поиск, отчёты, справочники) лишней проверки не ждут.
+ */
+function touchesOrganizationData(def: AiAgentToolDefinition, args: Readonly<Record<string, unknown>>): boolean {
+  return def.name === "list_conversations" || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
+}
+
+/**
+ * У агента есть открытый запуск по событию — работать можно только с его чатом, лидом и делом. Запуск сотрудника, по
+ * расписанию и вызов без открытого события не ограничиваются. Ответ не разобрать или база недоступна — отказ: граница
+ * не должна открываться из-за сбоя.
+ */
+async function checkTriggerScope(
+  runtime: McpToolRuntime,
+  ctx: McpToolContext,
+  def: AiAgentToolDefinition,
+  args: Readonly<Record<string, unknown>>,
+): Promise<"allowed" | "denied" | "unavailable"> {
+  let response: RpcResponse;
+  try {
+    response = (await withDeadline(
+      runtime.client.schema("platform").rpc(AI_AGENT_MCP_RPC.scopeCheck, {
+        p_organization_id: ctx.organizationId,
+        p_agent_key: ctx.agentKey,
+        p_tool: def.name,
+        p_args: args,
+      }),
+      runtime.rpcDeadlineMs,
+    )) as RpcResponse;
+  } catch {
+    return "unavailable";
+  }
+  if (response.error || !isPlainObject(response.data) || typeof response.data.allowed !== "boolean") return "unavailable";
+  return response.data.allowed ? "allowed" : "denied";
+}
+
 /** Один вызов инструмента: проверка аргументов → функция базы → разбор ответа. Не бросает. */
 export async function executeAiAgentTool(
   runtime: McpToolRuntime,
@@ -600,6 +646,12 @@ export async function executeAiAgentTool(
   const checked = validateToolArguments(def.inputSchema, rawArguments);
   if (!checked.ok) return fail("invalid_arguments", keysOnly(rawArguments), { fields: checked.issues });
   const args = checked.value;
+
+  if (touchesOrganizationData(def, args)) {
+    const scope = await checkTriggerScope(runtime, ctx, def, args);
+    if (scope === "unavailable") return fail("unavailable", args);
+    if (scope === "denied") return fail("forbidden", args, { message: TRIGGER_SCOPE_MESSAGE });
+  }
 
   const queryEmbedding = def.name === "search_knowledge" ? await embedSearchQuery(runtime, ctx, args.query) : null;
 

@@ -117,27 +117,61 @@ test("dispatch: WhatsApp с id беседы — ключ на чат, пачка
   assert.equal(service.called("ai_agent_runtime_run_reserve_v1")[0].args.p_dedupe_key, key(CHAT_A, NOW));
   const text = claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text;
   assert.match(text, new RegExp(`get_conversation conversation_id=${CHAT_A}`, "u"));
-  assert.match(text, /Начни с чата/u);
-  assert.match(text, /list_conversations, filter=unanswered/u, "промпт чата покрывает и остальные неотвеченные");
+  assert.doesNotMatch(text, /list_conversations/u, "420: запуск по чату не обходит остальные чаты");
+  // Запуск помнит чат, который его вызвал: так инструменты MCP не выпускают его за пределы этого чата.
+  const trigger = service.called("ai_agent_runtime_run_trigger_v1");
+  assert.equal(trigger.length, 1);
+  assert.deepEqual(trigger[0].args, { p_organization_id: ORG, p_run_id: RUN, p_ref: CHAT_A });
 });
 
-test("dispatch: два чата в одном окне — второй получает run_in_progress, а промпт первого покрывает остальные неотвеченные", async () => {
+test("dispatch: два чата — у каждого свой запуск, и каждый запуск привязан к своему чату", async () => {
+  const runs = [RUN, RUN_OLD];
   let calls = 0;
-  const { service, claude, deps } = setup({
-    reserve: () => {
-      calls += 1;
-      return { data: calls === 1 ? { reserved: true, runId: RUN } : { reserved: false, reason: "run_in_progress", existingRunId: RUN } };
-    },
-  });
+  const { service, claude, deps } = setup({ reserve: () => ({ data: { reserved: true, runId: runs[calls++] } }) });
   assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: CHAT_A }, deps), { started: 1 });
-  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: CHAT_B }, deps), { started: 0 });
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: CHAT_B }, deps), { started: 1 });
   const keys = service.called("ai_agent_runtime_run_reserve_v1").map((call) => call.args.p_dedupe_key);
   assert.notEqual(keys[0], keys[1], "у чатов свои ключи");
-  assert.equal(claude.callsFor("POST", "/v1/sessions").length, 1, "сессия одна");
+  assert.equal(claude.callsFor("POST", "/v1/sessions").length, 2, "сессии две");
+  assert.deepEqual(
+    service.called("ai_agent_runtime_run_trigger_v1").map((call) => [call.args.p_run_id, call.args.p_ref]),
+    [[RUN, CHAT_A], [RUN_OLD, CHAT_B]],
+  );
+  const [first, second] = claude.callsFor("POST", "/v1/sessions").map((call) => call.body.initial_events[0].content[0].text);
+  assert.ok(first.includes(CHAT_A) && !first.includes(CHAT_B), "первое поручение называет только свой чат");
+  assert.ok(second.includes(CHAT_B) && !second.includes(CHAT_A), "второе — только свой");
+});
+
+test("dispatch: заявка сайта — запуск привязан к заявке, поручение называет лид заявки", async () => {
+  const LEAD = "5c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5";
+  const { claude } = setup();
+  const withTrigger = fakeRpc({
+    ai_agent_runtime_dispatch_targets_v1: () => ({ data: [TARGET] }),
+    ai_agent_runtime_run_reserve_v1: () => ({ data: { reserved: true, runId: RUN } }),
+    ai_agent_runtime_run_update_v1: () => ({ data: { ok: true } }),
+    ai_agent_runtime_run_trigger_v1: () => ({ data: { leadId: LEAD } }),
+  });
+  const run = runtimeDeps({ claude, service: withTrigger });
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "website_lead", ref: REQUEST_ID }, run.deps), { started: 1 });
+  assert.deepEqual(withTrigger.called("ai_agent_runtime_run_trigger_v1")[0].args, { p_organization_id: ORG, p_run_id: RUN, p_ref: REQUEST_ID });
   const text = claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text;
-  assert.match(text, new RegExp(`conversation_id=${CHAT_A}`, "u"));
-  assert.match(text, /остальные неотвеченные/u);
-  assert.match(text, /list_conversations, filter=unanswered/u);
+  assert.ok(text.includes(`lead_id=${LEAD}`), "агент получает лид заявки и не ищет его среди чужих");
+  assert.doesNotMatch(text, /list_leads/u);
+});
+
+test("dispatch: запись события на запуск не удалась — запуск всё равно идёт, но без цели и без чужого лида в поручении", async () => {
+  const { service, claude, deps, logs } = setup();
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: CHAT_A }, deps), { started: 1 });
+  assert.equal(service.called("ai_agent_runtime_run_trigger_v1").length, 1, "вопрос задан, ответа нет (функции нет)");
+  assert.ok(logs.some((entry) => entry.op === "dispatch_trigger" && entry.status === "error"), "сбой записан в журнал приложения");
+  assert.equal(claude.callsFor("POST", "/v1/sessions").length, 1);
+});
+
+test("dispatch: событие без id (обход по таймеру) к событию не привязывается", async () => {
+  const { service, deps } = setup();
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: null }, deps), { started: 1 });
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: "не-uuid" }, deps), { started: 1 });
+  assert.equal(service.called("ai_agent_runtime_run_trigger_v1").length, 0);
 });
 
 test("dispatch: резерв отказал (повтор или уже идёт запуск) — сессия не создаётся", async () => {

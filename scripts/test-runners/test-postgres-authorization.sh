@@ -6756,6 +6756,34 @@ SQL
       exit 1
     fi
   fi
+  # «Агент роли проверяется в базе» (migration 421, пакет безопасности «Г», 09.12.2026). Matched by name, not number. Right
+  # after it a second apply refuses (a421_already_applied), then the suite, insisting on its marker. The suite proves: the two
+  # private helpers are closed to API roles; the hub, drafts, runs, digests, the agent page and the run authorization give each
+  # role only its own agents (admin all, Sales only sales, a curator its direction, no direction - all curators, a member with
+  # only ai.agent.use none); a foreign draft can be neither approved nor discarded.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_role_scope.sql ]]; then
+    t421_again_log="$(mktemp -t evo-t421-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t421_again_log" 2>&1; then
+      echo "migration 421 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a421_already_applied" "$t421_again_log"; then
+      echo "a second apply of migration 421 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t421_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t421_again_log"
+    role_scope_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_role_scope.sql </dev/null)"
+    printf '%s\n' "$role_scope_log"
+    if ! grep -q 'A421_AI_AGENT_ROLE_SCOPE_SUITE_PASSED' <<<"$role_scope_log"; then
+      echo "platform_ai_agent_role_scope.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Выбор «вуз + программа» без набора» (migration 392, решение владельца 04.12.2026). Matched by name, not number. Right
   # after it a second apply refuses (a392_already_applied), then the suite, insisting on its marker. The suite proves: a
   # programme choice without an intake (application in preparation, no catalogue deadline, binding without intake, one

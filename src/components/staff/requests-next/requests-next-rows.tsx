@@ -7,6 +7,7 @@ import {
   REQUEST_SOURCE_WORDS,
   requestDisplayName,
   requestReceived,
+  requestReceivedLabel,
   requestTriage,
   type RequestTriage,
 } from "@/lib/v3/requests-view";
@@ -76,6 +77,7 @@ export function buildRequestRow(row: RequestRow, props: ViewProps, listHref: str
   const name = requestDisplayName(row);
   const leadId = rowLeadId(row);
   const received = requestReceived(row.occurredAt, now);
+  const receivedLabel = requestReceivedLabel(received);
   const triage = requestTriage(row, { actorMembershipId: props.actorMembershipId, canAct: !props.readOnly });
   const source = REQUEST_SOURCE_WORDS[row.source];
   const callLine = leadId && row.source === "phone_call" ? props.callLines?.[leadId] ?? null : null;
@@ -86,7 +88,7 @@ export function buildRequestRow(row: RequestRow, props: ViewProps, listHref: str
     sortAt: row.occurredAt,
     name,
     source: [source, callLine].filter(Boolean).join(" "),
-    received: `${received.text} ${received.word}`,
+    received: receivedLabel,
     triage: triageWord(triage),
     cells: {
       name: leadId ? <>
@@ -100,10 +102,7 @@ export function buildRequestRow(row: RequestRow, props: ViewProps, listHref: str
         {source}
         {callLine ? <span className="block t-meta text-fg" data-testid="requests-call-outcome">{callLine}</span> : null}
       </>,
-      received: <span className="whitespace-nowrap">
-        <time dateTime={received.dateTime} className="font-mono tabular-nums text-fg">{received.text}</time>{" "}
-        <span className="t-meta text-fg-3">{received.word}</span>
-      </span>,
+      received: <time dateTime={received.dateTime} className="whitespace-nowrap font-mono tabular-nums text-fg">{receivedLabel}</time>,
       triage: <span className="flex min-w-0 flex-wrap items-center gap-2">
         <TriageCell row={row} triage={triage} props={props} listHref={listHref} />
         {dialLeadId && props.dial?.status === "ready" ? <DialButton leadId={dialLeadId} mapped={props.dial.mapped} subject={name} iconOnly sharedHint /> : null}

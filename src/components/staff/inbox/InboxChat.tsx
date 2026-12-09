@@ -813,6 +813,7 @@ export function InboxChat({
           blocked={blocked}
           textareaRef={textarea}
           aiAdded={aiAdded > 0}
+          disabled={chat.replyAccess === "attention"}
         >
           {chat.replyAccess === "attention" ? (
             <p className="mb-2 flex items-center gap-1.5 t-body-compact text-warn">

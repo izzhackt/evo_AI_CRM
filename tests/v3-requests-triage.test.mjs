@@ -5,7 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { parseRequestSelection, requestsHref } from "../src/lib/requests-queue-contract.ts";
-import { requestClosedLine, requestDisplayName, requestEmptyWhat, requestLatestLine, requestReceived, requestTabs, requestTriage } from "../src/lib/v3/requests-view.ts";
+import { requestClosedLine, requestDisplayName, requestEmptyWhat, requestLatestLine, requestReceived, requestReceivedLabel, requestTabs, requestTriage } from "../src/lib/v3/requests-view.ts";
 import { buildTodayQueue, todayRequestItems } from "../src/lib/v3/today-queue.ts";
 
 
@@ -144,7 +144,8 @@ test("rows: name to Lead 360 with the way back, source, when it came without SLA
   assert.match(html, new RegExp(`href="/profile\\?id=${LEAD_1}&amp;returnTo=%2Frequests%3Fstatus%3Dall"`, "u"));
   // Строка открывается нажатием (`onRowClick` → `openHref`), поэтому адрес «Открыть» лежит в данных строки, а не в разметке.
   assert.match(read("src/components/staff/requests-next/requests-next-rows.tsx"), /openHref: requestsHref\(props\.selection, key\),/u, "one open address per row, with the tab kept");
-  assert.match(html, /<time dateTime="2026-09-27T03:12:00.000000Z" class="font-mono tabular-nums text-fg">27\.09 09:12<\/time>/u);
+  // «Пришла»: одно слово времени, а не «27.09 09:12» рядом со словом «сегодня».
+  assert.match(html, /<time dateTime="2026-09-27T03:12:00.000000Z" [^>]*>сегодня 09:12<\/time>/u);
   assert.doesNotMatch(html, /Больше 2 ч|text-danger/u, "no SLA group and no overdue colour on requests");
   for (const word of ["ждёт решения", "Бекболот Примеров", "открыта", "Вы", "Передан в поступление", "отклонена", "обработана"]) {
     assert.ok(html.includes(word), word);
@@ -152,6 +153,10 @@ test("rows: name to Lead 360 with the way back, source, when it came without SLA
   assert.equal(requestReceived("2026-09-26T19:30:00.000000Z", NOW).word, "сегодня", "Bishkek day: 01:30 on 27.09");
   assert.equal(requestReceived("2026-09-26T13:05:00.000000Z", NOW).word, "вчера");
   assert.deepEqual(requestReceived("2026-09-20T04:00:00.000000Z", NOW), { dateTime: "2026-09-20T04:00:00.000000Z", text: "20.09 10:00", word: "7 дн назад" });
+  // «Пришла»: одно слово времени — «сегодня 01:30» / «вчера 19:05» либо дата, но не дата и слово вместе.
+  assert.equal(requestReceivedLabel(requestReceived("2026-09-26T19:30:00.000000Z", NOW)), "сегодня 01:30");
+  assert.equal(requestReceivedLabel(requestReceived("2026-09-26T13:05:00.000000Z", NOW)), "вчера 19:05");
+  assert.equal(requestReceivedLabel(requestReceived("2026-09-20T04:00:00.000000Z", NOW)), "20.09 10:00");
 });
 
 test("one solid red: «Добавить лида» in the header; the empty queue says what comes here and when the last came", () => {

@@ -1,0 +1,148 @@
+// Мелкие правки видов продаж (09.12.2026): «Сегодня» → «Ждут вас», воронка (карточка и строка этапа, ряд вкладок), «WhatsApp»
+// (строка списка, шапка, поле ответа). Настоящие компоненты рисуются на синтетических данных; проверяется то, что видит человек.
+//
+//   node --conditions=react-server --experimental-strip-types --test tests/sales-view-details.test.mjs
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+import { splitPhones } from "../src/components/staff/pipeline-next/split-phones.ts";
+
+const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+const LINK_SHIM = `const React = require("react");
+function Link(props) { const { href, prefetch, scroll, replace, children, ...rest } = props; return React.createElement("a", { ...rest, href: String(href) }, children); }
+module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;`;
+
+const ENTRY = `
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { TodayRow } from "@/components/staff/today/TodayRow";
+import { LeadCardNext } from "@/components/staff/pipeline-next/LeadCardNext";
+import { PipelineStageList } from "@/components/staff/pipeline-next/PipelineStageList";
+import { SectionTabs } from "@/components/kit/SectionTabs";
+import { InboxNextRow } from "@/components/staff/inbox-next/InboxNextRow";
+import { InboxComposer } from "@/components/staff/inbox/InboxComposer";
+
+const render = (Component, props) => renderToStaticMarkup(createElement(Component, props));
+const NOW = "2026-12-09T06:00:00.000Z";
+const NUMBER = "Номер +996 ••• 25 62 82";
+const request = { key: "lead:1", source: "requests", band: "waiting", title: "Новая заявка", who: { name: NUMBER, href: "/profile?id=1" },
+  reason: "нет ответственного · звонок", due: null, since: null, waitingDays: 2, openHref: "/requests?open=lead:1", task: null };
+const other = { ...request, key: "lead:2", source: "leads", band: "overdue", title: "Позвонить клиенту", reason: "действие просрочено" };
+const lead = (patch = {}) => ({ id: "l1", name: "Звонок +996 ••• 25 62 82", source: "phone_call", stageKey: "new", nextAction: null, nextActionAt: null, isTest: false,
+  workflow: { currentOwnerDisplayName: "Айжан Примерова", nextActionDueDate: null }, ...patch });
+const card = (patch) => render(LeadCardNext, { lead: lead(patch), terminal: false, selected: false, showOwner: true, href: "/pipeline?lead=l1", onOpen: () => {}, dueWord: null });
+const row = (patch) => render(PipelineStageList, { leads: [lead(patch)], selectedId: null, showOwner: true, today: "2026-12-09", hrefFor: () => "/pipeline?lead=l1", openLead: () => () => {} });
+const tabs = [{ key: "all", label: "Все этапы", count: 9, href: "/pipeline" }, { key: "potential", label: "Потенциальный клиент", count: 4, href: "/pipeline?stage=potential" },
+  { key: "handed_off", label: "Переданы", count: 5, href: "/pipeline?stage=handed_off" }];
+const conversation = { id: "c1", person: "WhatsApp", phone: "+996 ••• 12 46 64", queue: "sales", status: "open", updatedAt: "08.12 12:40",
+  waitingSince: "08.10 12:40", awaitingReplyFor: "63 дн", href: "/inbox?conversation=c1" };
+const composer = { fieldId: "f", value: "Здравствуйте", onChange: () => {}, onSend: () => {}, blocked: false, textareaRef: { current: null } };
+
+process.stdout.write(JSON.stringify({
+  todayRequest: render(TodayRow, { item: request, nowIso: NOW }),
+  todayOther: render(TodayRow, { item: other, nowIso: NOW }),
+  cardBare: card({}), cardAction: card({ nextAction: "Позвонить" }),
+  rowBare: row({}), rowAction: row({ nextAction: "Позвонить" }),
+  tabsWrapped: render(SectionTabs, { label: "Этапы воронки", tabs, value: "all", wrap: true }),
+  tabsScrolled: render(SectionTabs, { label: "Этапы", tabs, value: "all", pinnedKey: "handed_off" }),
+  chatHealthy: render(InboxNextRow, { conversation, active: false, channelHealthy: true }),
+  chatDefault: render(InboxNextRow, { conversation, active: false }),
+  chatUnhealthy: render(InboxNextRow, { conversation, active: false, channelHealthy: false }),
+  composerLive: render(InboxComposer, composer),
+  composerOff: render(InboxComposer, { ...composer, disabled: true, children: "WhatsApp требует проверки — сообщение может не уйти." }),
+}));
+`;
+
+let rendered = null;
+/** Собирает настоящие компоненты и рисует их в отдельном процессе (без условия react-server: `react-dom/server` в нём недоступен). */
+async function load() {
+  if (rendered) return rendered;
+  const dir = mkdtempSync(root(".sales-view-"));
+  try {
+    writeFileSync(join(dir, "entry.tsx"), ENTRY);
+    const outfile = join(dir, "out.cjs");
+    await build({
+      entryPoints: [join(dir, "entry.tsx")], outfile, bundle: true, platform: "node", format: "cjs", jsx: "automatic",
+      tsconfig: root("tsconfig.json"), absWorkingDir: root(""), nodePaths: [root("node_modules")], logLevel: "silent",
+      external: ["react", "react-dom", "react-dom/server", "react/jsx-runtime", "next", "next/*", "@opentelemetry/api"],
+      define: { "process.env.NODE_ENV": '"production"' },
+      plugins: [{
+        name: "sales-view-test",
+        setup(b) {
+          b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
+          b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
+          b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "next-link", namespace: "link" }));
+          b.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_SHIM, resolveDir: root(""), loader: "js" }));
+          b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
+        },
+      }],
+    });
+    const run = spawnSync(process.execPath, [outfile], { encoding: "utf8", cwd: root(""), maxBuffer: 64 * 1024 * 1024, env: { ...process.env, NODE_OPTIONS: "" } });
+    assert.equal(run.status, 0, run.stderr);
+    rendered = JSON.parse(run.stdout);
+    return rendered;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const text = (html) => html.replace(/<[^>]+>/gu, " ").replace(/&#x27;/gu, "'").replace(/\s+/gu, " ").trim();
+const NUMBER = "Номер +996 ••• 25 62 82";
+
+test("номер с маской не рвётся посреди цифр: перенос возможен только перед «+»", () => {
+  assert.deepEqual(splitPhones(NUMBER), [{ text: "Номер ", phone: false }, { text: "+996 ••• 25 62 82", phone: true }]);
+  assert.deepEqual(splitPhones("Эльмира Формова"), [{ text: "Эльмира Формова", phone: false }]);
+  assert.deepEqual(splitPhones("Звонок +996 ••• 12 46 64 родителей").map((part) => part.phone), [false, true, false]);
+});
+
+test("«Сегодня» → «Ждут вас»: название строки — человек, а не одинаковое «Новая заявка»; слово заявки остаётся в имени ссылки", async () => {
+  const { todayRequest: html, todayOther } = await load();
+  assert.match(html, /<p title="Номер \+996 ••• 25 62 82"[^>]*>Номер \+996 ••• 25 62 82<\/p>/u, "the person is the row title");
+  assert.doesNotMatch(text(html.replace(/aria-label="[^"]*"/gu, "")), /Новая заявка/u, "the repeated word is not on screen");
+  assert.match(html, /aria-label="Открыть: Новая заявка — Номер/u, "…but a screen reader still hears it");
+  assert.equal(html.split("Номер +996").length - 1, 3, "title text, its tooltip and the link name — and no second copy in the meta line");
+  assert.match(text(todayOther), /Позвонить клиенту/u, "other «Сегодня» rows keep their title");
+});
+
+test("воронка: карточка и строка этапа — «Без действия» не пишется, номер не рвётся; с действием строка на месте", async () => {
+  const { cardBare, cardAction, rowBare, rowAction } = await load();
+  assert.doesNotMatch(text(cardBare), /Без действия/u);
+  assert.match(cardBare, /<span class="whitespace-nowrap">\+996 ••• 25 62 82<\/span>/u, "the number is one unbreakable piece");
+  assert.match(text(cardBare), /Айжан П\./u, "the owner is still named");
+  assert.match(text(cardAction), /Позвонить/u);
+  assert.doesNotMatch(text(rowBare), /Без действия|Следующее действие:/u);
+  assert.match(rowBare, /<span class="whitespace-nowrap">\+996 ••• 25 62 82<\/span>/u);
+  assert.match(text(rowAction), /Следующее действие: Позвонить/u);
+});
+
+test("воронка: ряд вкладок этапов переносится (без обрезки и прилипшей вкладки), прежние ряды остаются прокручиваемыми", async () => {
+  const { tabsWrapped: wrapped, tabsScrolled: scrolled } = await load();
+  assert.match(wrapped, /data-tabs-wrap=""/u, "the row asks to wrap (staff.css turns scrolling into wrapping from 640 px)");
+  assert.doesNotMatch(wrapped, /sticky/u, "no pinned tab when the row wraps");
+  assert.match(wrapped, /Потенциальный клиент/u);
+  assert.doesNotMatch(scrolled, /data-tabs-wrap/u, "other rows keep scrolling");
+  assert.match(scrolled, /sticky/u);
+});
+
+test("«WhatsApp»: «Ждёт ответа · 63 дн» в списке только при исправном канале", async () => {
+  const { chatHealthy, chatDefault, chatUnhealthy } = await load();
+  assert.match(text(chatHealthy), /Ждёт ответа · 63 дн/u);
+  assert.match(text(chatDefault), /Ждёт ответа · 63 дн/u, "healthy by default");
+  assert.doesNotMatch(text(chatUnhealthy), /Ждёт ответа/u);
+});
+
+test("«WhatsApp»: когда канал требует проверки, поле ответа и «Отправить» выключены, черновик остаётся", async () => {
+  const { composerLive: live, composerOff: off } = await load();
+  const send = /<button[^>]*\sdisabled=""[^>]*data-testid="v3-inbox-send"|<button[^>]*data-testid="v3-inbox-send"[^>]*\sdisabled=""/u;
+  assert.doesNotMatch(live, /<textarea[^>]*\sdisabled=""/u);
+  assert.doesNotMatch(live, send);
+  assert.match(off, /<textarea[^>]*\sdisabled=""/u);
+  assert.match(off, send);
+  assert.match(off, />Здравствуйте<\/textarea>/u, "the draft is kept");
+  assert.match(text(off), /WhatsApp требует проверки/u, "the warning stays");
+});

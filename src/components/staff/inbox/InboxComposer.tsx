@@ -30,6 +30,7 @@ export function InboxComposer({
   blocked,
   textareaRef,
   aiAdded = false,
+  disabled = false,
   children,
 }: Readonly<{
   fieldId: string;
@@ -41,6 +42,8 @@ export function InboxComposer({
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   /** Окно ИИ только что добавило текст: рамка поля на 380 мс подкрашивается (ai-agent.css). */
   aiAdded?: boolean;
+  /** Отправлять нельзя (WhatsApp требует проверки): поле и «Отправить» выключены, текст черновика остаётся. */
+  disabled?: boolean;
   /** Строки под полем: отказ, предупреждение канала. */
   children?: React.ReactNode;
 }>) {
@@ -48,7 +51,7 @@ export function InboxComposer({
   const length = chatTextLength(value);
   const tooLong = length > WHATSAPP_CHAT_TEXT_LIMIT;
   const empty = value.trim().length === 0;
-  const canSend = !empty && !tooLong && !blocked;
+  const canSend = !disabled && !empty && !tooLong && !blocked;
 
   // Поле растёт с текстом до восьми строк.
   useLayoutEffect(() => {
@@ -84,11 +87,12 @@ export function InboxComposer({
           ref={textareaRef}
           value={value}
           rows={1}
+          disabled={disabled}
           placeholder="Сообщение…"
           aria-invalid={tooLong || undefined}
           aria-describedby={tooLong || length >= WHATSAPP_CHAT_COUNTER_FROM ? `${fieldId}-count` : undefined}
           data-composer-input=""
-          className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3"
+          className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3 disabled:cursor-not-allowed disabled:text-fg-3"
           onChange={(event) => onChange(event.target.value)}
           onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={() => { composing.current = false; }}

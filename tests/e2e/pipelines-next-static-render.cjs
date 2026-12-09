@@ -129,12 +129,11 @@ async function main() {
         return {
           row: row.length, inRow: Boolean(document.querySelector('[data-testid="v3-pipeline"] select, nav[aria-label="Срок"]')),
           heights: [...new Set(row.map((element) => Math.round(box(element).height)))], tops: [...new Set(row.map((element) => Math.round(box(element).top)))],
-          // Шире 42rem — прилипает к правому краю ряда (sticky), видна целиком, затухание кончается перед ней (`--tab-pin`); на телефоне —
+          // От `sm` ряд переносится (09.12.2026): вкладки видны целиком, прокрутки нет; на телефоне —
           // на своём месте в листаемом ряду. Копия одна.
           handed: Boolean(handed) && [...nav.querySelectorAll("a")].filter((link) => /^Переданы/u.test(link.textContent.trim())).length === 1 && (window.innerWidth < 500
             ? getComputedStyle(handed.closest("li")).position === "static"
-            : getComputedStyle(handed.closest("li")).position === "sticky" && box(handed).right <= box(strip).right + 0.5 && box(handed).right <= window.innerWidth
-              && parseFloat(strip.style.getPropertyValue("--tab-pin")) >= Math.floor(box(handed.closest("li")).width)),
+            : box(handed).right <= box(strip).right + 0.5 && box(handed).right <= window.innerWidth && strip.scrollWidth <= strip.clientWidth + 1),
           countTops: [...new Set(counts.map((element) => Math.round(box(element).top)))],
           // Списки всех колонок начинаются на одной линии (общая строка шапок, subgrid) — то, что убрало «волну».
           listTops: [...new Set([...document.querySelectorAll('[data-testid="v3-pipeline-column"] [data-slot="card-content"]')].filter(shown).map((element) => Math.round(box(element).top)))],
@@ -142,7 +141,7 @@ async function main() {
       });
       report(`${name}: filter row — search, «Фильтры», «Закрытые»; 44 px${key === "m390" ? "" : ", one line"}; no list or «Срок» chips in the row`,
         look.row === 3 && !look.inRow && look.heights.length === 1 && look.heights[0] === 44 && (key === "m390" || look.tops.length === 1), look);
-      report(`${name}: «Переданы» ${key === "m390" ? "in its place in the scrolling row" : "sticks to the right end of the row, fully visible, no fade on it"}`, look.handed, look);
+      report(`${name}: «Переданы» ${key === "m390" ? "in its place in the scrolling row" : "the stage row wraps: every tab fully visible, nothing clipped or scrolled"}`, look.handed, look);
       if (key !== "m390") report(`${name}: column counts and lists each on one line`, look.countTops.length === 1 && look.listTops.length === 1, look);
       // Карточка лида (15.11.2026): срок в правом верхнем углу, ответственный коротким именем (без круга с инициалами, 07.12.2026) в правом нижнем — на любой ширине; в широкой карточке (телефон) срок
       // в одной строке с именем, в узкой колонке (шесть этапов на ноутбуке) — уголком над именем. Строки «на этапе» нет.

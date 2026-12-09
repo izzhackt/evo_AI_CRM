@@ -8,8 +8,13 @@ import { cn } from "@/lib/utils";
  * Строка диалога: имя, время, номер и «Ждёт ответа» — четыре данных, не больше. Вся строка — ссылка на диалог
  * (`aria-current` у открытого). Слова и маска номера те же, что у прежней строки.
  */
-export function InboxNextRow({ conversation, active }: Readonly<{ conversation: InboxConversation; active: boolean }>) {
-  const waiting = conversation.waitingSince
+export function InboxNextRow({ conversation, active, channelHealthy = true }: Readonly<{
+  conversation: InboxConversation;
+  active: boolean;
+  /** Канал исправен. Если нет, «Ждёт ответа · 63 дн» не рисуется: беда канала уже названа один раз над списком, а срок без связи сбивает с толку. */
+  channelHealthy?: boolean;
+}>) {
+  const waiting = conversation.waitingSince && channelHealthy
     ? `Ждёт ответа${conversation.awaitingReplyFor ? ` · ${conversation.awaitingReplyFor}` : ` с ${conversation.waitingSince}`}`
     : null;
   return (

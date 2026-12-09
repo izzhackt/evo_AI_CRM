@@ -7,6 +7,7 @@ import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { DueWordView } from "@/components/staff/queue/due-bucket";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
 
 /**
@@ -28,7 +29,8 @@ export function LeadCardNext({ lead, terminal, selected, showOwner, href, onOpen
 }>) {
   const owner = lead.workflow.currentOwnerDisplayName;
   const word = terminal ? null : dueWord;
-  const showAction = !(terminal && !lead.nextAction);
+  // Без следующего действия строки нет: одинаковое «Без действия» на каждой карточке ничего не сообщает.
+  const showAction = Boolean(lead.nextAction);
   const ownerName = showOwner && owner
     ? <span className="shrink-0 whitespace-nowrap t-meta text-fg-3" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span>
     : null;
@@ -37,7 +39,7 @@ export function LeadCardNext({ lead, terminal, selected, showOwner, href, onOpen
       data-testid="v3-pipeline-card"
       data-lead-id={lead.id}
       aria-current={selected ? "true" : undefined}
-      className={`${BOARD_CARD_CLASS} @container aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2`}
+      className={`${BOARD_CARD_CLASS} @container min-h-11 aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2`}
     >
       {/* Широкая карточка (от 12rem: телефон, фокус на этапе, широкий экран): срок в одной строке с именем, справа. Узкая (шесть
           колонок на ноутбуке): срок уголком над именем, а имя — во всю ширину под ним, иначе от него осталось бы «Айжа…». */}
@@ -51,7 +53,7 @@ export function LeadCardNext({ lead, terminal, selected, showOwner, href, onOpen
           data-lead-link={lead.id}
           className={`t-item line-clamp-2 min-w-0 flex-1 break-words text-fg after:absolute after:inset-0 after:rounded-ctl ${word ? "basis-full @[12rem]:basis-auto" : ""}`}
         >
-          {leadLabel(lead)}
+          <UnbrokenPhone text={leadLabel(lead)} />
           {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
         </Link>
         {word ? (
@@ -65,8 +67,8 @@ export function LeadCardNext({ lead, terminal, selected, showOwner, href, onOpen
           строкой вправо, а не съедает действие до «Позво…»; в широкой — в одной строке с действием. */}
       {showAction ? (
         <p className="t-meta flex min-w-0 flex-wrap items-baseline justify-end gap-x-2">
-          <span className={`min-w-0 flex-[1_1_6rem] truncate ${lead.nextAction ? "text-fg-2" : "text-fg-3"}`} title={lead.nextAction ?? undefined}>
-            {lead.nextAction ?? "Без действия"}
+          <span className="min-w-0 flex-[1_1_6rem] truncate text-fg-2" title={lead.nextAction ?? undefined}>
+            {lead.nextAction}
           </span>
           {ownerName}
         </p>

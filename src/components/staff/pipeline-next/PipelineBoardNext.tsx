@@ -118,9 +118,9 @@ export function PipelineBoardNext({ stages, leads, allCount, ownerOptions, owner
     <div ref={rootRef} className="grid min-w-0 gap-4">
       {closed ? <PipelineClosedNotice ref={noticeRef} notice={closed} onDismiss={dismissNotice}
         onReopened={() => { setClosed((notice) => (notice ? { ...notice, reopened: true } : notice)); router.refresh(); }} /> : null}
-      {/* «Переданы» — единственный вход к переданным лидам (в «Всех этапах» их колонки нет), поэтому от 42rem вкладка прилипает к правому
-          краю ряда и не уходит под затухание на ноутбуке (15.11.2026); на телефоне — на своём месте в ряду, который листают пальцем. */}
-      <SectionTabs label="Этапы воронки" tabs={tabs} value={filteredStage} pinnedKey="handed_off" />
+      {/* «Переданы» — единственный вход к переданным лидам (в «Всех этапах» их колонки нет),
+          на широком экране (от `sm`) ряд переносится на вторую строку, а не режется краем (09.12.2026); на телефоне ряд листают пальцем. */}
+      <SectionTabs label="Этапы воронки" tabs={tabs} value={filteredStage} wrap />
       {leadMissing ? (
         <p role="status" className="flex flex-wrap items-center gap-x-3 t-body-compact text-fg-2" data-testid="v3-pipeline-lead-missing">
           {readFiltered ? pipelineWords.leadFiltered : pipelineWords.leadMissing}

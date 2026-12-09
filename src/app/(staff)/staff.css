@@ -471,6 +471,17 @@
   mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem - var(--tab-pin, 0px)), transparent calc(100% - var(--tab-pin, 0px)), #000 calc(100% - var(--tab-pin, 0px)));
 }
 
+/* Ряд вкладок с `wrap` (`SectionTabs`, воронка продаж): от 640 px вкладки переносятся на новую строку, а не прячутся за краем. */
+@media (min-width: 640px) {
+  .v3-world [data-tabs-wrap] .v3-tab-strip {
+    overflow: visible;
+  }
+  .v3-world [data-tabs-wrap] .v3-tab-strip > ul {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+}
+
 /*
  * Липкий заголовок группы по сроку («Студенты»): непрозрачный во всю высоту,
  * с волосяной линией на своей ячейке. Когда он прилип к верху, под ним

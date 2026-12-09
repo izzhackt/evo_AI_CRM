@@ -71,13 +71,13 @@ const taskItem = (n, title = CALLBACK) => ({
 
 /* ------------------------------------------------------------------ лиды задач-перезвонов: одно чтение */
 
-function leadsSource(refsImpl) {
+function leadsSource(refsImpl, contextImpl = null) {
   const calls = { refs: [], leadContext: 0 };
   const load = loader({
     "../server/platform-staff-task-repository.ts": {
       STAFF_TASK_LEAD_REFS_LIMIT: 50,
       readStaffTaskLeadRefs: async (_actor, ids) => { calls.refs.push([...ids]); return refsImpl(ids); },
-      readStaffTaskLeadContext: async () => { calls.leadContext += 1; throw new Error("not used"); },
+      readStaffTaskLeadContext: async (_actor, leadId) => { calls.leadContext += 1; if (!contextImpl) throw new Error("not used"); return contextImpl(leadId); },
     },
   });
   return { ...load("src/lib/v3/telephony-task-leads-source.ts"), calls };
@@ -108,6 +108,14 @@ test("строка задачи-перезвона называет клиент
   assert.equal(today[callbacks[2].key].name, "Номер +996 ••• 12 46 64", "нет номера — прежнее имя");
   const queue = await readTaskLeadRefs(admin, [{ key: callbacks[0].key, id: id(1) }]);
   assert.equal(queue[callbacks[0].key].name, "Номер +996 700 12 46 64");
+});
+
+test("панель задачи (одно имя лида) называет клиента неизвестного номера целиком, если база отдала номер (418)", async () => {
+  const context = (clientPhone) => async (leadId) => ({ leadId, clientDisplayName: "Звонок ••••4664", clientPhone });
+  const { readLeadRef } = leadsSource(refsFor, context("+996700124664"));
+  assert.equal((await readLeadRef(admin, id(7))).name, "Номер +996 700 12 46 64");
+  const { readLeadRef: withoutPhone } = leadsSource(refsFor, context(null));
+  assert.equal((await withoutPhone(admin, id(7))).name, "Номер ••••4664");
 });
 
 test("«Сегодня»: предел 15 строк сохранён, задача без записи ответа (лид закрыт или недоступен) остаётся без клиента", async () => {

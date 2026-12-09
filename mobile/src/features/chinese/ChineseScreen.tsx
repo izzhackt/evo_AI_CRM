@@ -2,7 +2,8 @@
 // строка ссылки с «Скопировать», «Отменить запись») и «Записи уроков» с честным пустым состоянием. Правила и тексты общие с вебом
 // (`@web/lib/portal/chinese-lesson`, словарь «chinese»); экран только рисует. Без урока - «Следующий урок скоро».
 import * as Clipboard from "expo-clipboard";
-import { CalendarX, Copy, Video } from "lucide-react-native";
+import { CalendarX, Copy } from "lucide-react-native";
+import { ChineseIcon } from "@/features/hub/language-icons";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 
@@ -31,7 +32,7 @@ function LessonCard({ card }: { card: ChineseLessonCard }) {
   if (state === "empty" || lesson === null) {
     return (
       <Card>
-        <EmptyBlock icon={Video} title={c.emptyTitle} body={c.emptyBody} />
+        <EmptyBlock icon={ChineseIcon} title={c.emptyTitle} body={c.emptyBody} />
       </Card>
     );
   }

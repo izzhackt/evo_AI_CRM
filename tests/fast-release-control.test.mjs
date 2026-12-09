@@ -911,7 +911,8 @@ test("workflow binds exact green main to one runner-built immutable release", ()
   assert.doesNotMatch(workflow, /StrictHostKeyChecking no/u);
   assert.doesNotMatch(workflow, /git pull/u);
   assert.doesNotMatch(workflow, /EVO_REQUIRED_HEALTHY_CONTAINERS/u);
-  assert.doesNotMatch(workflow, /^\s*environment:/mu);
+  // Release secrets come only from the protected «production» Environment, on the deploy job only.
+  assert.deepEqual(workflow.match(/^\s*environment:.*$/gmu)?.map((line) => line.trim()), ["environment: production"]);
   assert.doesNotMatch(workflow, /staging/iu);
 });
 test("active platform CI executes only the root successor product", () => {

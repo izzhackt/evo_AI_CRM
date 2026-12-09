@@ -5,7 +5,7 @@
 // начатого), название до трёх строк и серая строка «Заданий: N» (у пройденного «Верно: N из M»).
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Languages, ListChecks, Redo2 } from "lucide-react-native";
+import { CaseSensitive, ListChecks, Redo2 } from "lucide-react-native";
 import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
 
@@ -193,7 +193,7 @@ export function EnglishScreen() {
           )
         ) : list.length === 0 ? (
           <Card>
-            <EmptyBlock icon={Languages} title={e.emptyTitle} body={e.emptyBody} />
+            <EmptyBlock icon={CaseSensitive} title={e.emptyTitle} body={e.emptyBody} />
           </Card>
         ) : (
           list.map((module, index) => <ModuleBlock key={module.moduleId} module={module} index={index} />)

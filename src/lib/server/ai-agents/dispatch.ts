@@ -21,12 +21,12 @@ import {
  * `scheduleAiAgentEvent` и никогда не ждут: `dispatchAiAgentEvent` не бросает и
  * сама глотает любую ошибку. Работает только для включённых и синхронизированных
  * агентов с нужным триггером (решает БД: `dispatch_targets_v1`), только при
- * заданном ключе Claude API. Запуски по входящему WhatsApp, кроме того, стоят за дневным лимитом расхода агента
+ * заданном ключе Claude API. Запуски по входящему WhatsApp и по заявке сайта, кроме того, стоят за дневным лимитом расхода агента
  * ($10 по умолчанию, сутки по Бишкеку; `daily-cap.ts`): исчерпан — запуск не стартует, а в «Запусках» агента
  * появляется строка с причиной `daily_budget_reached`. Если лимит держит только резерв под запуск по WhatsApp в
  * работе (`daily_budget_reserved`), приём сначала закрывает по сессиям открытые запуски агента — тот, что уже кончился
  * в Claude, отдаёт настоящий расход и снимает резерв, — и проверяет лимит ещё раз (как с `run_in_progress` ниже).
- * Заявки сайта этим лимитом не останавливаются.
+ * Лимит один на агента и сутки, общий для обоих видов событий.
  *
  * Тестовый лид (миграция 385, пометка «Тестовый лид» на карточке) агентов не будит: перед выбором целей спрашиваем базу
  * (`ai_agent_runtime_event_lead_is_test_v1`: лид заявки по id запроса, лид чата по id беседы); тестовый — событие не
@@ -129,8 +129,9 @@ export async function dispatchAiAgentEvent(
     const dedupeKey = eventDedupeKey(event, deps.now());
     const text = EVENT_PROMPTS[event.kind](event.ref, null);
     const triggerRef = eventTriggerRef(event);
-    // Дневной лимит касается только входящего WhatsApp: заявки сайта, расписание и поручения его не читают.
-    const dailyCapCents = event.kind === "whatsapp_inbound" ? readWhatsappDailyBudgetCents(deps.env()) : 0;
+    // Дневной лимит касается каждого вида события (заявка сайта и входящий WhatsApp); расписание и поручения его не читают.
+    // Пустое или нулевое значение окружения даёт лимит по умолчанию, «без лимита» не бывает.
+    const dailyCapCents = readWhatsappDailyBudgetCents(deps.env());
 
     for (const raw of list) {
       if (!isRecord(raw)) continue;
@@ -141,7 +142,7 @@ export async function dispatchAiAgentEvent(
       if (!key || !agentId || !environmentId || !vaultId) { skipped += 1; continue; }
       const version = numberOr(raw.agentVersion, NaN);
       try {
-        if (event.kind === "whatsapp_inbound") {
+        {
           const gateArgs = {
             client,
             organizationId,
@@ -177,6 +178,7 @@ export async function dispatchAiAgentEvent(
                 organizationId,
                 target: { key, model: stringOrNull(raw.model), agentVersion: Number.isFinite(version) && version > 0 ? Math.floor(version) : null },
                 capCents: dailyCapCents,
+                triggerKind: event.kind,
                 deps,
               });
             }

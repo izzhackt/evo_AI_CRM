@@ -3,7 +3,7 @@
 // из ссылки (`module`), без неё первый, как на сайте. Пустой банк - значок, «Повторять пока нечего» и «К урокам»; разобрали всё -
 // «Разобрано: N из M» и «Все уроки».
 import { router } from "expo-router";
-import { Languages } from "lucide-react-native";
+import { CaseSensitive } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -75,7 +75,7 @@ export function EnglishReviewScreen({ moduleId: requested = null }: { moduleId?:
       <LessonPage header={header} scrollRef={scroller} testID="english-review-screen">
         <Card>
           <View testID="english-review-empty">
-            <EmptyBlock icon={Languages} title={e.reviewEmptyTitle} body={e.reviewEmptyBody} action={<Button variant="ghost" label={e.reviewEmptyAction} onPress={() => router.navigate("/english")} testID="english-review-empty-action" />} />
+            <EmptyBlock icon={CaseSensitive} title={e.reviewEmptyTitle} body={e.reviewEmptyBody} action={<Button variant="ghost" label={e.reviewEmptyAction} onPress={() => router.navigate("/english")} testID="english-review-empty-action" />} />
           </View>
         </Card>
       </LessonPage>

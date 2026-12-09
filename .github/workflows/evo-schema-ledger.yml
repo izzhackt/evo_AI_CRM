@@ -32,6 +32,8 @@ permissions: {}
 jobs:
   ledger:
     name: Schema ledger (${{ inputs.mode }})
+    # The SSH key lives only in the protected «production» Environment (main only, owner approval).
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -45,9 +47,9 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # Guards against a mistaken dispatch from another branch (the release SSH key next to a
-      # script nobody merged). It is not a barrier against someone who can edit this workflow on
-      # a branch; that needs a protected GitHub Environment.
+      # Guards against a mistaken dispatch from another branch. The barrier against someone who
+      # edits this workflow on a branch is the «production» Environment above: its secrets are
+      # given only to main and only after the owner approves the run.
       - name: Require main for self-hosted database access
         env:
           EVO_REF: ${{ github.ref }}

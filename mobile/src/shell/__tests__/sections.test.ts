@@ -31,7 +31,7 @@ describe("разделы по уровню (Shell.tsx веба, #1355)", () => {
   });
   it("assisted видит всё, approved - всё кроме Документов, Оплаты и Входящих", () => {
     expect(SECTIONS.filter((s) => isAllowed(s.id, "assisted"))).toHaveLength(SECTIONS.length);
-    expect(SECTIONS.filter((s) => isAllowed(s.id, "approved")).map((s) => s.id)).toEqual(["home", "universities", "professions", "english", "csca", "tests", "profile"]);
+    expect(SECTIONS.filter((s) => isAllowed(s.id, "approved")).map((s) => s.id)).toEqual(["home", "universities", "professions", "english", "csca", "chinese", "tests", "profile"]);
   });
   it("CSCA по уровню доступна обоим: от страны зависит только карточка в «Учёбе», сам раздел закрывает охранник маршрута", () => {
     expect(isAllowed("csca", "approved")).toBe(true);
@@ -43,7 +43,7 @@ describe("разделы по уровню (Shell.tsx веба, #1355)", () => {
     expect(tabOfPath("/documents")).toBe("documents");
     expect(tabOfPath("/messages/chat")).toBe("messages");
     // «Университеты» - раздел «Учёбы», а не «Ещё» (замечание шефа 02.12.2026).
-    for (const path of ["/study", "/english", "/english/lesson/1", "/csca", "/tests/career", "/universities", "/universities/cn"]) expect(tabOfPath(path)).toBe("study");
+    for (const path of ["/study", "/english", "/english/lesson/1", "/csca", "/chinese", "/tests/career", "/universities", "/universities/cn"]) expect(tabOfPath(path)).toBe("study");
     for (const path of ["/more", "/payments", "/professions", "/professions/evi", "/profile"]) expect(tabOfPath(path)).toBe("more");
     for (const path of ["/application", "/preparations/1", "/preparations/recovery"]) expect(tabOfPath(path)).toBe("home");
   });

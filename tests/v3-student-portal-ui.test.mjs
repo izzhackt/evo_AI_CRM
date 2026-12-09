@@ -50,6 +50,7 @@ test("the Student workspace preserves four portal pages, private tests and publi
   // with its own reader/view — see the "direct strict E2 result" test below.
   assert.deepEqual(pageFiles, [
     "src/app/(portal)/portal/applications/page.tsx",
+    "src/app/(portal)/portal/chinese/page.tsx",
     // S5.1 (миграции 285, 286): CSCA, предмет в пути оставляет место физике и химии.
     "src/app/(portal)/portal/csca/math/lesson/[lessonId]/page.tsx",
     "src/app/(portal)/portal/csca/math/progress/page.tsx",
@@ -113,6 +114,7 @@ test("the Student workspace preserves four portal pages, private tests and publi
       "/portal/english",
       // S5.1: CSCA рядом с «Английским»; с 21.11.2026 пункт только для Китая (cscaOnly).
       "/portal/csca",
+      "/portal/chinese",
       // 03.11.2026: «Уведомления» вошли во «Входящие» (/portal/messages,
       // лента «Что нового»); сама страница осталась для старых ссылок.
       "/portal/tests",
@@ -131,7 +133,7 @@ test("the portal uses the Student guard and never mounts the staff shell", () =>
 
   assert.match(layout, /requireStudentPortalActor\(\)/u);
   // 02.10: Shell получает тему запроса для кнопки «солнце/луна».
-  assert.match(layout, /<Shell\s+displayName=\{actor\.displayName\}\s+accessTier=\{actor\.accessTier\}\s+locale=\{locale\}\s+theme=\{theme\}\s+release=\{[^}]*\}\s+studyCountry=\{studyCountry\}\s+cscaAvailable=\{cscaAvailableFor\(countryChoice\)\}\s+railCollapsed=\{portalRailCollapsed\(cookieStore\.get\(PORTAL_RAIL_COOKIE\)\?\.value\)\}\s*>/u);
+  assert.match(layout, /<Shell\s+displayName=\{actor\.displayName\}\s+accessTier=\{actor\.accessTier\}\s+locale=\{locale\}\s+theme=\{theme\}\s+release=\{[^}]*\}\s+studyCountry=\{studyCountry\}\s+cscaAvailable=\{cscaAvailableFor\(countryChoice\)\}\s+chineseAvailable=\{chineseLessonAvailableFor\(actor\.accessTier,\s*countryChoice\)\}\s+railCollapsed=\{portalRailCollapsed\(cookieStore\.get\(PORTAL_RAIL_COOKIE\)\?\.value\)\}\s*>/u);
   // 03.11.2026: страна поступления для карточки внизу рейла — то же чтение 284,
   // сбой не роняет кабинет.
   assert.match(layout, /readStudentCountryChoice\(\)\.catch\(\(\): null => null\)/u);

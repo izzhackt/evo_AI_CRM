@@ -8,6 +8,7 @@ import { getLocale } from "@/lib/i18n";
 import { consentGateDestination, consentGateRequired, CONSENT_GATE_PATH_HEADER, isConsentGatePath } from "@/lib/portal/consent-gate";
 import { readOwnConsentStatus } from "@/lib/portal/consent-gate-source";
 import { readStudentCountryChoice } from "@/lib/portal/country-choice-source";
+import { chineseLessonAvailableFor } from "@/lib/portal/chinese-lesson";
 import { cscaAvailableFor } from "@/lib/portal/csca-home-card";
 import { PORTAL_RAIL_COOKIE, portalRailCollapsed } from "@/lib/portal/rail-choice";
 import { readReleaseMetadata } from "@/lib/release-metadata";
@@ -66,6 +67,7 @@ export default async function StudentPortalLayout({
       release={metadata.status === "available" ? metadata.revision : null}
       studyCountry={studyCountry}
       cscaAvailable={cscaAvailableFor(countryChoice)}
+      chineseAvailable={chineseLessonAvailableFor(actor.accessTier, countryChoice)}
       railCollapsed={portalRailCollapsed(cookieStore.get(PORTAL_RAIL_COOKIE)?.value)}
     >
       {children}

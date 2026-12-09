@@ -12,7 +12,7 @@ import {
   type RequestsQueue,
   type RequestStatusFilter,
 } from "../requests-queue-contract.ts";
-import { leadDisplayName } from "./wording.ts";
+import { leadDisplayName, source as sourceWord } from "./wording.ts";
 
 /**
  * Представление «Заявок» (Э3, 27.09.2026): слова вкладок, источников и
@@ -20,7 +20,7 @@ import { leadDisplayName } from "./wording.ts";
  * функции: их проверяют тесты и статический рендер.
  */
 export const REQUEST_TAB_LABELS: Readonly<Record<RequestSourceFilter, string>> = {
-  all: "Все", website: "Сайт", whatsapp: "WhatsApp", phone_call: "Звонки", platform_application: "Анкеты", portal_consultation: "Консультации",
+  all: "Все", website: "Сайт", whatsapp: "WhatsApp", phone_call: "Звонки", chinese_lesson: "Китайский", platform_application: "Анкеты", portal_consultation: "Консультации",
 };
 /**
  * Имя строки: лид, созданный звонком с неизвестного номера, база называет «Звонок +996 ••• 00 02 01» —
@@ -32,7 +32,7 @@ export function requestDisplayName(row: Pick<RequestRow, "source" | "personName"
 }
 export const REQUEST_STATUS_LABELS: Readonly<Record<RequestStatusFilter, string>> = { waiting: "Ждут разбора", all: "Включая разобранные" };
 export const REQUEST_SOURCE_WORDS: Readonly<Record<RequestRow["source"], string>> = {
-  website: "Сайт", whatsapp: "WhatsApp", phone_call: "Звонок", platform_application: "Анкета", portal_consultation: "Консультация",
+  website: "Сайт", whatsapp: "WhatsApp", phone_call: "Звонок", chinese_lesson: sourceWord("chinese_lesson") ?? "Китайский: урок", platform_application: "Анкета", portal_consultation: "Консультация",
 };
 const KIND_WORDS: Readonly<Record<RequestKind, string>> = {
   lead: "Заявки с сайта и WhatsApp", application: "Анкеты", consultation: "Консультации с портала",
@@ -115,7 +115,7 @@ function kindOfSource(source: Exclude<RequestSourceFilter, "all">): RequestKind 
  * всегда, чтобы устаревшая ссылка не вела на страницу без места.
  */
 export function requestTabs(selection: RequestSelection, queue: RequestsQueue | null): readonly RequestTabView[] {
-  const sources: readonly RequestSourceFilter[] = ["all", "website", "whatsapp", "phone_call", "platform_application", "portal_consultation"];
+  const sources: readonly RequestSourceFilter[] = ["all", "website", "whatsapp", "phone_call", "chinese_lesson", "platform_application", "portal_consultation"];
   return sources
     .filter((source) => source === "all" || source === selection.source
       || (source === "phone_call" ? queue !== null && queue.phoneCalls
@@ -159,6 +159,7 @@ const ARRIVALS: Readonly<Record<Exclude<RequestSourceFilter, "all">, string>> = 
   website: "заявки с формы сайта",
   whatsapp: "обращения из WhatsApp, когда он подключён",
   phone_call: "звонки с неизвестных номеров",
+  chinese_lesson: "записи на бесплатный урок китайского",
   platform_application: "анкеты поступающих с сайта",
   portal_consultation: "запросы консультаций с портала студента",
 };

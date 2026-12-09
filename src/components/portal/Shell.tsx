@@ -16,6 +16,7 @@ import {
   MessageCircle,
   MessagesSquare,
   NotebookPen,
+  Video,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -105,6 +106,8 @@ const SECTIONS = [
   { href: "/portal/english", key: "nav.english", tiers: ["approved", "assisted"], group: "nav.groupPrep" },
   // S5.1: CSCA рядом с «Английским». С 21.11.2026 пункт только у студента с выбором «Китай» (`cscaOnly`).
   { href: "/portal/csca", key: "nav.csca", tiers: ["approved", "assisted"], cscaOnly: true },
+  // 09.12.2026: «Китайский» — бесплатные онлайн-уроки; не клиенту всегда, клиенту только с выбором «Китай» (`chineseOnly`).
+  { href: "/portal/chinese", key: "nav.chinese", tiers: ["approved", "assisted"], chineseOnly: true },
   { href: "/portal/tests", key: "nav.tests", tiers: ["approved", "assisted"] },
   { href: "/portal/profile", key: "nav.profile", tiers: ["approved", "assisted"] },
 ] as const satisfies readonly {
@@ -115,6 +118,8 @@ const SECTIONS = [
   group?: keyof PortalStrings<"shell">;
   /** Пункт только для студента, чей выбор страны — Китай. */
   cscaOnly?: true;
+  /** Пункт «Китайский»: виден, когда раздел доступен студенту (`chineseLessonAvailableFor`). */
+  chineseOnly?: true;
 }[];
 
 /**
@@ -218,6 +223,8 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
   "nav.english": Languages,
   // CSCA: тетрадь с ручкой — подготовка к экзамену.
   "nav.csca": NotebookPen,
+  // Китайский: онлайн-урок.
+  "nav.chinese": Video,
   // Тесты: список с отметками.
   "nav.tests": ListChecks,
   "nav.profile": CircleUserRound,
@@ -237,6 +244,7 @@ export function Shell({
   release = null,
   studyCountry = null,
   cscaAvailable = false,
+  chineseAvailable = false,
   railCollapsed = false,
 }: {
   children: React.ReactNode;
@@ -250,13 +258,16 @@ export function Shell({
   studyCountry?: string | null;
   /** Раздел CSCA доступен: выбор страны студента — Китай (`cscaAvailableFor`). */
   cscaAvailable?: boolean;
+  /** Раздел «Китайский» доступен (`chineseLessonAvailableFor`). */
+  chineseAvailable?: boolean;
   /** Рейл свёрнут до значков (cookie `portal_rail`, читает layout). */
   railCollapsed?: boolean;
 }) {
   const pathname = usePathname();
   const strings = getPortalStrings("shell", locale);
   const sections = SECTIONS.filter((section) =>
-    (section.tiers as readonly PortalAccessTier[]).includes(accessTier) && (cscaAvailable || !("cscaOnly" in section)));
+    (section.tiers as readonly PortalAccessTier[]).includes(accessTier) && (cscaAvailable || !("cscaOnly" in section))
+    && (chineseAvailable || !("chineseOnly" in section)));
   // Плавающая кнопка «Написать EVO» (10.11.2026): чат есть только у клиента с сопровождением; на самих «Входящих»
   // она лишняя. Экраны согласий, входа и анкеты живут вне оболочки, поэтому кнопки там нет по построению.
   const chatFab = accessTier === "assisted" && pathname !== "/portal/messages" && !pathname.startsWith("/portal/messages/");

@@ -11,6 +11,7 @@ export type SectionId =
   | "professions"
   | "english"
   | "csca"
+  | "chinese"
   | "tests"
   | "profile";
 
@@ -23,6 +24,7 @@ export type NavKey =
   | "nav.professions"
   | "nav.english"
   | "nav.csca"
+  | "nav.chinese"
   | "nav.tests"
   | "nav.profile";
 
@@ -46,6 +48,8 @@ export const SECTIONS: readonly Section[] = [
   { id: "professions", navKey: "nav.professions", tiers: BOTH, milestone: "M4" },
   { id: "english", navKey: "nav.english", tiers: BOTH, milestone: "M5" },
   { id: "csca", navKey: "nav.csca", tiers: BOTH, milestone: "M5" },
+  // 09.12.2026: бесплатные онлайн-уроки китайского; не клиенту всегда, клиенту только с выбором «Китай» (охранник маршрута).
+  { id: "chinese", navKey: "nav.chinese", tiers: BOTH, milestone: "M5" },
   { id: "tests", navKey: "nav.tests", tiers: BOTH, milestone: "M5" },
   { id: "profile", navKey: "nav.profile", tiers: BOTH, milestone: "M6" },
 ];
@@ -66,7 +70,7 @@ export const tabIdsFor = (tier: AccessTier): readonly TabId[] =>
 
 // Разделы, которые открываются из «Учёбы» и «Ещё»: на них горит своя вкладка, а не «Главная». «Университеты» - в «Учёбе», а не в «Ещё»
 // (замечание шефа 02.12.2026, `docs/design/v3/product.md`).
-const STUDY_ROUTES: readonly string[] = ["study", "english", "csca", "tests", "universities"];
+const STUDY_ROUTES: readonly string[] = ["study", "english", "csca", "chinese", "tests", "universities"];
 // Анкета (`/application`) и требования программы (`/preparations`) открываются с «Главной» («Открыть анкету», «Мой список»), в «Ещё»
 // таких строк нет: на них горит «Главная».
 const MORE_ROUTES: readonly string[] = ["more", "payments", "professions", "profile"];

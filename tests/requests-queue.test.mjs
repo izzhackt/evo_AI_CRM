@@ -24,7 +24,7 @@ const page = (rows = [], filters = selection) => ({
   version: 4, offset: 0, organizationId: org, source: filters.source, status: filters.status, limit: filters.limit,
   states: { lead: "ready", application: "ready", consultation: "forbidden" },
   phoneCalls: false,
-  counts: { website: rows.length, whatsapp: 0, phone_call: null, application: 0, consultation: null },
+  counts: { website: rows.length, whatsapp: 0, phone_call: null, chinese_lesson: 0, application: 0, consultation: null },
   latestAt: "2026-09-21T00:00:00.000000Z",
   rows, nextCursor: null, previousCursor: null,
 });
@@ -76,11 +76,11 @@ test("an unreadable kind has no count, never a fabricated zero; «Все» sums 
   assert.throws(() => parse({ ...raw, counts: { ...raw.counts, consultation: 0 } }));
   assert.throws(() => parse({ ...raw, counts: { ...raw.counts, website: null } }));
   assert.throws(() => parse({ ...raw, states: { ...raw.states, lead: "not-requested" } }));
-  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: null, application: null, consultation: 4 }, "all"), 7);
-  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: 3, application: null, consultation: 4 }, "all"), 10);
-  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: 3, application: null, consultation: 4 }, "phone_call"), 3);
-  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: null, application: null, consultation: 4 }, "platform_application"), null);
-  assert.equal(requestTabCount({ website: null, whatsapp: null, phone_call: null, application: null, consultation: null }, "all"), null);
+  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: null, chinese_lesson: null, application: null, consultation: 4 }, "all"), 7);
+  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: 3, chinese_lesson: null, application: null, consultation: 4 }, "all"), 10);
+  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: 3, chinese_lesson: null, application: null, consultation: 4 }, "phone_call"), 3);
+  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: null, chinese_lesson: null, application: null, consultation: 4 }, "platform_application"), null);
+  assert.equal(requestTabCount({ website: null, whatsapp: null, phone_call: null, chinese_lesson: null, application: null, consultation: null }, "all"), null);
 });
 
 test("response organization, filter echo, unexpected fields and row scope fail closed", () => {
@@ -140,7 +140,7 @@ test("a page emptied by a changed queue can return across its original cursor", 
 // Телефония T9: вкладка «Звонки» — лиды `phone_call`, которые есть в чтении, только пока телефония включена.
 const callPage = (rows = [], filters = selection, counts = {}, phoneCalls = true) => ({
   ...page([], filters), phoneCalls,
-  counts: { website: 0, whatsapp: 0, phone_call: phoneCalls ? rows.length : null, application: 0, consultation: null, ...counts },
+  counts: { website: 0, whatsapp: 0, phone_call: phoneCalls ? rows.length : null, chinese_lesson: 0, application: 0, consultation: null, ...counts },
   rows,
 });
 const callsSelection = parseRequestSelection({ source: "phone_call", status: "all" });
@@ -215,7 +215,7 @@ test("377: page numbers — `page` in the address is an offset, never together w
   for (const bad of ["0", "01", "x", String(REQUESTS_MAX_PAGE + 1)]) assert.throws(() => parseRequestSelection({ page: bad }), undefined, bad);
   const rows = Array.from({ length: 3 }, (_, index) => row(index + 1, `2026-09-2${3 - index}T00:00:00.000000Z`));
   const selection3 = parseRequestSelection({ source: "website", status: "all", limit: "1", page: "3" });
-  const third3 = { ...page([rows[2]], selection3), latestAt: rows[0].occurredAt, counts: { website: 3, whatsapp: 0, phone_call: null, application: 0, consultation: null }, offset: 2 };
+  const third3 = { ...page([rows[2]], selection3), latestAt: rows[0].occurredAt, counts: { website: 3, whatsapp: 0, phone_call: null, chinese_lesson: 0, application: 0, consultation: null }, offset: 2 };
   assert.equal(parseRequestsQueue(third3, org, selection3, unexpectedKind, unexpectedKind).offset, 2);
   assert.throws(() => parseRequestsQueue({ ...third3, offset: 1 }, org, selection3, unexpectedKind, unexpectedKind), undefined, "offset must be the one asked for");
   assert.throws(() => parseRequestsQueue({ ...third3, version: 3 }, org, selection3, unexpectedKind, unexpectedKind), undefined, "v3 answers are not read any more");

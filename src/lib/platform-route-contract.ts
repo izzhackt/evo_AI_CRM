@@ -69,6 +69,8 @@ const STUDENT_PORTAL_PAGE_ALLOWLIST = new Set([
   "/portal/csca",
   "/portal/csca/math/review",
   "/portal/csca/math/progress",
+  // 417: бесплатные онлайн-уроки китайского; видимость решает страница (то же правило, что у пункта меню).
+  "/portal/chinese",
   "/portal/professions",
   // PORT-5c: сообщения по делу (assisted; граница — RPC миграции 200).
   "/portal/messages",

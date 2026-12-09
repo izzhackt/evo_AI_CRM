@@ -634,7 +634,9 @@ test("the marketing address and tabs: the new view is `reports`, it writes neith
   assert.equal(parseMarketingView("leads"), "leads");
   assert.equal(parseMarketingView("unknown"), "overview");
   assert.equal(parseMarketingView(undefined), "overview");
-  assert.deepEqual(MARKETING_VIEWS.map((tab) => [tab.key, tab.title]), [["overview", "Обзор"], ["leads", "Заявки"], ["reports", "Отчёты"]]);
+  assert.deepEqual(MARKETING_VIEWS.map((tab) => [tab.key, tab.title]), [["overview", "Обзор"], ["leads", "Заявки"], ["reports", "Отчёты"], ["chinese", "Китайский"]]);
+  assert.equal(parseMarketingView("chinese"), "chinese");
+  assert.equal(marketingHref({ view: "chinese", period: { key: "week" } }), "/marketing?view=chinese");
   assert.equal(marketingHref({ view: "reports", period: { key: "week" }, filters: undefined }), "/marketing?view=reports");
   assert.equal(marketingHref({ view: "reports", period: { key: "custom", from: "2026-10-01", to: "2026-10-05" } }), "/marketing?view=reports");
   assert.equal(marketingHref({ view: "overview", period: { key: "month" } }), "/marketing");

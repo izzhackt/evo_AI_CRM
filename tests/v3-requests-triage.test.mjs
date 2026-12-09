@@ -120,18 +120,18 @@ test("«Взять себе» only where the read says the server allows and the
 });
 
 test("counts come only from the read: tabs show the read's numbers, hide a kind the role cannot read, and have none on failure", () => {
-  assert.deepEqual(tabs(surfaces.get("populated")), ["Все 9", "Сайт 4", "WhatsApp 1", "Анкеты 2", "Консультации 2"]);
-  assert.deepEqual(tabs(surfaces.get("waiting")), ["Все 4", "Сайт 2", "WhatsApp 0", "Анкеты 1", "Консультации 1"]);
+  assert.deepEqual(tabs(surfaces.get("populated")), ["Все 9", "Сайт 4", "WhatsApp 1", "Китайский 0", "Анкеты 2", "Консультации 2"]);
+  assert.deepEqual(tabs(surfaces.get("waiting")), ["Все 4", "Сайт 2", "WhatsApp 0", "Китайский 0", "Анкеты 1", "Консультации 1"]);
   // Анкеты роли закрыты: вкладки нет, «Все» — сумма читаемых видов.
-  assert.deepEqual(tabs(surfaces.get("sales-empty")), ["Все 0", "Сайт 0", "WhatsApp 0", "Консультации 0"]);
+  assert.deepEqual(tabs(surfaces.get("sales-empty")), ["Все 0", "Сайт 0", "WhatsApp 0", "Китайский 0", "Консультации 0"]);
   const error = main(surfaces.get("error"));
-  assert.deepEqual(tabs(surfaces.get("error")), ["Все", "Сайт", "WhatsApp", "Анкеты", "Консультации"]);
+  assert.deepEqual(tabs(surfaces.get("error")), ["Все", "Сайт", "WhatsApp", "Китайский", "Анкеты", "Консультации"]);
   assert.match(error, /data-testid="queue-error"/u);
   assert.match(error, /Заявки не загрузились\. Список и числа сейчас неизвестны\./u);
   assert.equal(count(error, /data-queue-row=/gu), 0);
   // Без чтения вкладки не выдумывают числа; вкладка текущего вида остаётся.
   const selection = parseRequestSelection({ source: "platform_application" });
-  assert.deepEqual(requestTabs(selection, null).map((tab) => tab.count), [null, null, null, null, null]);
+  assert.deepEqual(requestTabs(selection, null).map((tab) => tab.count), [null, null, null, null, null, null]);
   // Прежней строки счётчиков и «Применить» больше нет.
   for (const html of [main(surfaces.get("populated")), main(surfaces.get("empty"))]) {
     assert.doesNotMatch(html, /На странице|Всего по фильтру|Применить|Анкет ожидают решения|Открытых консультаций/u);
@@ -312,8 +312,8 @@ test("«Звонки» (телефония T9): the page reads v3 only, v3 is th
 
 test("«Звонки»: the tab, its number and its rows exist only when the read carries phone calls; «Все» adds them; an old link says so in words", () => {
   // Телефония включена: вкладка с числом, строки с источником «Звонок», «Взять себе» как у любого лида.
-  assert.deepEqual(tabs(surfaces.get("calls")), ["Все 12", "Сайт 4", "WhatsApp 1", "Звонки 3", "Анкеты 2", "Консультации 2"]);
-  assert.deepEqual(tabs(surfaces.get("calls-waiting")), ["Все 6", "Сайт 2", "WhatsApp 0", "Звонки 2", "Анкеты 1", "Консультации 1"]);
+  assert.deepEqual(tabs(surfaces.get("calls")), ["Все 12", "Сайт 4", "WhatsApp 1", "Звонки 3", "Китайский 0", "Анкеты 2", "Консультации 2"]);
+  assert.deepEqual(tabs(surfaces.get("calls-waiting")), ["Все 6", "Сайт 2", "WhatsApp 0", "Звонки 2", "Китайский 0", "Анкеты 1", "Консультации 1"]);
   const waiting = main(surfaces.get("calls-waiting"));
   assert.equal(tableRows(waiting), 2, "only the two unowned calls wait");
   assert.equal(count(waiting, />Взять себе</gu), 4, "a button in the table row and in the phone card, for each of the two");
@@ -353,30 +353,30 @@ test("«Звонки»: the tab, its number and its rows exist only when the rea
   assert.doesNotMatch(dialled, /<span aria-hidden="true">·<\/span>/u, "no loose «·» spans between the pieces");
   assert.equal(count(dialled, /data-testid="v3-dial-button"/gu) >= 2, true, "«Позвонить» sits by the pieces' row");
   // Телефония выключена: звонки есть в базе, но ни вкладки, ни строк, ни числа; «Все» — как раньше.
-  assert.deepEqual(tabs(surfaces.get("calls-hidden")), ["Все 9", "Сайт 4", "WhatsApp 1", "Анкеты 2", "Консультации 2"]);
+  assert.deepEqual(tabs(surfaces.get("calls-hidden")), ["Все 9", "Сайт 4", "WhatsApp 1", "Китайский 0", "Анкеты 2", "Консультации 2"]);
   assert.equal(tableRows(main(surfaces.get("calls-hidden"))), 9);
   assert.doesNotMatch(main(surfaces.get("calls-hidden")), /Звонок ••••|Номер ••••/u);
   // Устаревшая ссылка на «Звонки»: вкладка остаётся (выбранная), числа нет, слова вместо «пусто».
   const link = main(surfaces.get("calls-off-link"));
-  assert.deepEqual(tabs(surfaces.get("calls-off-link")), ["Все 4", "Сайт 2", "WhatsApp 0", "Звонки", "Анкеты 1", "Консультации 1"]);
+  assert.deepEqual(tabs(surfaces.get("calls-off-link")), ["Все 4", "Сайт 2", "WhatsApp 0", "Звонки", "Китайский 0", "Анкеты 1", "Консультации 1"]);
   assert.match(link, /Звонки пока не подключены\./u);
   assert.equal(tableRows(link), 0);
   // Чистые функции представления: без чтения «Звонков» нет; пустая очередь не обещает звонков, пока они выключены.
   const selection = parseRequestSelection({ source: "website" });
-  assert.deepEqual(requestTabs(selection, null).map((tab) => tab.key), ["all", "website", "whatsapp", "platform_application", "portal_consultation"]);
+  assert.deepEqual(requestTabs(selection, null).map((tab) => tab.key), ["all", "website", "whatsapp", "chinese_lesson", "platform_application", "portal_consultation"]);
   const queue = (phoneCalls) => ({
     rows: [], states: { lead: "ready", application: "ready", consultation: "ready" }, phoneCalls,
-    counts: { website: 0, whatsapp: 0, phone_call: phoneCalls ? 0 : null, application: 0, consultation: 0 }, latestAt: null, nextCursor: null, previousCursor: null, offset: 0,
+    counts: { website: 0, whatsapp: 0, phone_call: phoneCalls ? 0 : null, chinese_lesson: 0, application: 0, consultation: 0 }, latestAt: null, nextCursor: null, previousCursor: null, offset: 0,
   });
   assert.match(requestEmptyWhat(queue(true), "all"), /звонки с неизвестных номеров/u);
   assert.doesNotMatch(requestEmptyWhat(queue(false), "all"), /звонки/u);
   assert.match(requestEmptyWhat(queue(true), "phone_call"), /звонки с неизвестных номеров/u);
   assert.deepEqual(requestTabs(parseRequestSelection({ source: "phone_call" }), queue(false)).map((tab) => tab.key),
-    ["all", "website", "whatsapp", "phone_call", "platform_application", "portal_consultation"]);
+    ["all", "website", "whatsapp", "phone_call", "chinese_lesson", "platform_application", "portal_consultation"]);
   assert.deepEqual(requestTabs(selection, queue(true)).map((tab) => tab.key),
-    ["all", "website", "whatsapp", "phone_call", "platform_application", "portal_consultation"]);
+    ["all", "website", "whatsapp", "phone_call", "chinese_lesson", "platform_application", "portal_consultation"]);
   assert.deepEqual(requestTabs(selection, queue(false)).map((tab) => tab.key),
-    ["all", "website", "whatsapp", "platform_application", "portal_consultation"]);
+    ["all", "website", "whatsapp", "chinese_lesson", "platform_application", "portal_consultation"]);
   // «Сегодня» не меняется: неразобранный лид по звонку по-прежнему открывается панелью доски (его вкладка бывает выключена);
   // это держит тест выше «website and WhatsApp requests open «Заявки», other unowned leads keep the board panel».
 });

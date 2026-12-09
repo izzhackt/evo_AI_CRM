@@ -42,6 +42,7 @@ const shellRu = {
   "nav.professions": "Профессии",
   "nav.english": "Английский",
   "nav.csca": "CSCA",
+  "nav.chinese": "Китайский",
   "nav.favorites": "Избранное",
   "nav.payments": "Оплата",
   "nav.notifications": "Что нового",
@@ -83,6 +84,7 @@ const shellKy: Readonly<Record<ShellKey, string>> = {
   "nav.professions": "Кесиптер",
   "nav.english": "Англис тили",
   "nav.csca": "CSCA",
+  "nav.chinese": "Кытай тили",
   "nav.favorites": "Тандалмалар",
   "nav.payments": "Төлөм",
   "nav.notifications": "Эмне жаңы",
@@ -3548,6 +3550,62 @@ const videoKy: Readonly<Record<VideoKey, string>> = {
   credit: "Видео: {credit}",
 };
 
+/**
+ * Раздел «Китайский» (миграция 417): ближайший бесплатный онлайн-урок, запись на него и ссылка записавшемуся. Записей уроков
+ * пока нет: пустое состояние честное, без выдуманных записей. Подписи без напоминаний о данных (правило владельца 14.11.2026).
+ */
+const chineseRu = {
+  title: "Китайский",
+  lessonTitleFallback: "Бесплатный урок китайского",
+  nextLesson: "Следующий урок",
+  free: "Бесплатно",
+  signUp: "Записаться",
+  signingUp: "Записываем…",
+  signedUp: "Вы записаны",
+  join: "Перейти к уроку",
+  linkLabel: "Ссылка на урок",
+  copyLink: "Скопировать",
+  copied: "Скопировано",
+  copyFailed: "Не получилось скопировать",
+  cancel: "Отменить запись",
+  cancelling: "Отменяем…",
+  recordsHeading: "Записи уроков",
+  recordsEmptyTitle: "Записей пока нет",
+  recordsEmptyBody: "После уроков записи появятся здесь.",
+  emptyTitle: "Следующий урок скоро",
+  emptyBody: "Как только урок назначат, он появится здесь.",
+  unavailable: "Не удалось загрузить раздел. Обновите страницу.",
+  errorUnavailable: "Не получилось. Попробуйте ещё раз.",
+  errorChanged: "Урок изменился. Показываем актуальный.",
+} as const;
+
+type ChineseKey = keyof typeof chineseRu;
+
+const chineseKy: Readonly<Record<ChineseKey, string>> = {
+  title: "Кытай тили",
+  lessonTitleFallback: "Кытай тилинен акысыз сабак",
+  nextLesson: "Кийинки сабак",
+  free: "Акысыз",
+  signUp: "Жазылуу",
+  signingUp: "Жазып жатабыз…",
+  signedUp: "Сиз жазылдыңыз",
+  join: "Сабакка өтүү",
+  linkLabel: "Сабактын шилтемеси",
+  copyLink: "Көчүрүү",
+  copied: "Көчүрүлдү",
+  copyFailed: "Көчүрүү мүмкүн болгон жок",
+  cancel: "Жазылууну жокко чыгаруу",
+  cancelling: "Жокко чыгарып жатабыз…",
+  recordsHeading: "Сабактардын жазуулары",
+  recordsEmptyTitle: "Азырынча жазуулар жок",
+  recordsEmptyBody: "Сабактардан кийин жазуулар ушул жерде чыгат.",
+  emptyTitle: "Кийинки сабак жакында",
+  emptyBody: "Сабак дайындалганда ушул жерде чыгат.",
+  unavailable: "Бөлүм жүктөлгөн жок. Баракты жаңыртыңыз.",
+  errorUnavailable: "Болгон жок. Дагы бир жолу аракет кылыңыз.",
+  errorChanged: "Сабак өзгөрдү. Актуалдуусун көрсөтөбүз.",
+};
+
 export const PORTAL_DICTIONARIES = {
   programDocuments: { ru: programDocumentsRu, ky: programDocumentsKy },
   preparations: { ru: preparationsRu, ky: preparationsKy },
@@ -3563,6 +3621,7 @@ export const PORTAL_DICTIONARIES = {
   consultation: { ru: consultationRu, ky: consultationKy },
   english: { ru: englishRu, ky: englishKy },
   csca: { ru: cscaRu, ky: cscaKy },
+  chinese: { ru: chineseRu, ky: chineseKy },
   professions: { ru: professionsRu, ky: professionsKy },
   tests: { ru: testsRu, ky: testsKy },
   apply: { ru: applyRu, ky: applyKy },

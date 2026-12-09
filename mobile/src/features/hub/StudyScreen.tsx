@@ -4,6 +4,8 @@
 import { View } from "react-native";
 
 import { useRefetchOnFocus } from "@/api/queries";
+import { ChineseStudyRow } from "@/features/chinese/ChineseStudyRow";
+import { useChineseAccess } from "@/features/chinese/queries";
 import { CscaStudyCard } from "@/features/hub/CscaStudyCard";
 import { HubTitle } from "@/features/hub/parts";
 import { EnglishStudySection, TestsStudySection, UniversitiesStudySection } from "@/features/hub/StudySections";
@@ -17,9 +19,10 @@ export function StudyScreen() {
   const { m } = useLang();
   useRefetchOnFocus();
   const csca = useCscaAccess();
+  const chinese = useChineseAccess();
   const { refreshing, refresh } = usePortalRefresh();
   // Пока выбор страны читается, карточки CSCA нет (не мигает у остальных стран); секции ниже от неё не зависят.
-  const offset = csca.available ? 1 : 0;
+  const offset = (csca.available ? 1 : 0) + (chinese.available ? 1 : 0);
   return (
     <Screen topInset={false} tabBar onRefresh={refresh} refreshing={refreshing}>
       <View style={{ gap: 16 }} testID="study-screen">
@@ -29,6 +32,7 @@ export function StudyScreen() {
             <CscaStudyCard />
           </EnterItem>
         ) : null}
+        {chinese.available ? <ChineseStudyRow index={csca.available ? 1 : 0} /> : null}
         <EnglishStudySection index={offset} />
         <TestsStudySection index={offset + 1} />
         <UniversitiesStudySection index={offset + 2} />

@@ -3,6 +3,7 @@
 import { PageShell, SectionTabs } from "@/components/kit";
 import { LookerReportNext } from "@/components/staff/reports-next/LookerReportNext";
 
+import { ChineseLessonNext } from "./ChineseLessonNext";
 import { LeadsNext } from "./LeadsNext";
 import { MarketingPeriodBar } from "./MarketingPeriodBar";
 import { OverviewNext } from "./OverviewNext";
@@ -22,6 +23,7 @@ export function MarketingNextPage({ view, meta, tabs, period, body }: MarketingN
       </div>
       {body.kind === "overview" ? <OverviewNext body={body} /> : null}
       {body.kind === "leads" ? <LeadsNext body={body} /> : null}
+      {body.kind === "chinese" ? <ChineseLessonNext body={body} /> : null}
       {body.kind === "reports" ? <LookerReportNext reportKey="marketing" read={body.read} canManage retryHref={body.retryHref} /> : null}
     </PageShell>
   );

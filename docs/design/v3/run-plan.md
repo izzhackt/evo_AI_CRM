@@ -174,7 +174,7 @@ Production mutations выполняет один оператор, послед�
    `evo-fast-release.yml`: он строит sealed image artifact, проверяет ledger,
    PAT/arm/actor/current SHA и выполняет app-only release/acceptance. Следить за
    связанным downstream run, не повторять его build/deploy/smoke вручную.
-   Первый public URL: `https://evo-crm.72.62.119.112.sslip.io`.
+   Первый public URL: `https://evo-crm.<production-host>.sslip.io`.
 
 ### 3. Принять результат, disarm и закрыть запуск
 
@@ -190,7 +190,7 @@ Production mutations выполняет один оператор, послед�
   → terminal disarm. При изменении candidate SHA нужен новый freeze/proof.
 - [ ] Только после accepted V3 завершить scoped retirement в
   [#552](https://github.com/izzhackt/evo_AI_CRM/issues/552): из live Caddy убрать только
-  `evo-inbox.72.62.119.112.sslip.io → evo-inbox-app:3000`; после свежего exact-ID,
+  `evo-inbox.<production-host>.sslip.io → evo-inbox-app:3000`; после свежего exact-ID,
   project-label и exited-state check удалить только stopped `evo-inbox-app-1`
   и `evo-inbox-waha` без force/volume removal. Сохранить оба WAHA volumes, images,
   `/opt/evo-inbox`, историю и активный bind-mounted edge file. Не трогать `inbox`,

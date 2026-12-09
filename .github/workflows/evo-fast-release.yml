@@ -337,6 +337,10 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       vars.EVO_PRODUCTION_RELEASE_ARMED == 'true'
     needs: build
+    # Release secrets (SSH key, smoke logins) live only in the protected «production» Environment:
+    # only main may use it and every run waits for the owner's approval. A workflow edited on a
+    # branch never sees them.
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

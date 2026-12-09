@@ -1736,8 +1736,8 @@ EVO edge proxy owns public ingress, but the running CRM app, WAHA, and Lead
 Agent still depend on `acadis_acadis_web`. The running images use mutable tags
 without OCI source/revision/version labels. The live edge Caddyfile also
 contains two intentional routes that are not yet represented in Git:
-`invite-bishkek.72.62.119.112.sslip.io` and
-`inbox.72.62.119.112.sslip.io`. The production CRM checkout contains a retained
+`invite-bishkek.<production-host>.sslip.io` and
+`inbox.<production-host>.sslip.io`. The production CRM checkout contains a retained
 untracked Git backup directory and the Inbox checkout contains the live Caddy
 edit, so neither checkout is a safe deployment source. Canonical EVO DNS remains
 absent and is not part of this code block.
@@ -3414,11 +3414,11 @@ Reason:
 Verified source boundary:
 
 - The Ultimate EVO document was inspected read-only on 2026-07-30:
-  <https://docs.google.com/document/d/1-ZrRawX2gdCmwz-vq8vYEBXnzSDVC-10wUeCuPhwlaA/edit>.
+  (ссылка в приватном `izzhackt/evo-ops`).
 - The linked China checklist is an accessible 21-page source with document
   requirements and linked examples/templates. It is operational input pending
   owner review, not proof of current legal/university/consular validity:
-  <https://drive.google.com/file/d/1EKZOzQKli3Ub2tVxsX1qlpRj21kAJ6C9/view>.
+  (ссылка в приватном `izzhackt/evo-ops`).
 - The linked admissions Sheet was inspected only for workbook and tab metadata
   (Dubai, Italy 2026, Italy 2027, Poland, China and Czech 2026). Student rows
   were not read or copied. The linked Drive folder was confirmed accessible
@@ -7719,7 +7719,7 @@ Issue: #242.
 Reason: the post-merge P8D4G gate found that the runner's hardcoded pilot
 origin `https://inbox.evoadmissions.com` has no live A, AAAA or CNAME record.
 The already-reviewed EVO edge Caddy configuration serves the same Inbox
-application at `https://evo-inbox.72.62.119.112.sslip.io`; live read-only
+application at `https://evo-inbox.<production-host>.sslip.io`; live read-only
 evidence resolves it to Hermes and verifies TLS with an HTTP 307 authentication
 redirect. Proceeding with the unresolved origin would defer a deterministic
 connectivity failure until after deployment.
@@ -7727,7 +7727,7 @@ connectivity failure until after deployment.
 Decision:
 
 - bind both authorized draft-only staff pilot POSTs to the exact existing
-  fallback origin `https://evo-inbox.72.62.119.112.sslip.io`;
+  fallback origin `https://evo-inbox.<production-host>.sslip.io`;
 - retain the exact paths, staff-cookie transport, request bodies, two-call cap,
   audit/source/side-effect verification and all P8D4G rollback behavior;
 - do not change DNS, Caddy, WAHA, Supabase, customer data, containers or the
@@ -9983,7 +9983,7 @@ After acceptance, cleanup may remove only an itemized set of unreferenced
 release directories and images while retaining one known-good rollback; never
 prune volumes, WAHA sessions, Supabase data, or the active/rollback image.
 
-Canonical routing must point `crm.evoadmissions.com` to `72.62.119.112` and
+Canonical routing must point `crm.evoadmissions.com` to `<production-host>` and
 serve the unified CRM application. `inbox.evoadmissions.com` may resolve to the
 same edge only to redirect users into the communications module of the one CRM
 shell; it must not remain a second product or data authority. Validate the
@@ -10019,7 +10019,7 @@ Reason: the owner explicitly deferred canonical DNS/TLS as non-essential for
 the current stage and chose the existing server HTTPS address for ordinary
 validation. Canonical domains must therefore stop blocking the controlled
 server rollout, without being misreported as configured.
-Decision: use `https://evo-crm.72.62.119.112.sslip.io` as the current Platform
+Decision: use `https://evo-crm.<production-host>.sslip.io` as the current Platform
 entry and leave `crm.evoadmissions.com` and `inbox.evoadmissions.com` unchanged.
 Do not perform DNS-provider changes or claim canonical TLS. Keep the repository
 edge source on its existing `sslip.io` routes for this release. Reconcile only
@@ -11794,7 +11794,7 @@ Executed evidence:
    were not started; outbound WhatsApp, autonomous replies and amoCRM writes
    remain disabled.
 7. The existing `evo-edge-caddy` received only the fallback route
-   `staging-crm.72.62.119.112.sslip.io -> evo-crm-staging-app:3000` through a
+   `staging-crm.<production-host>.sslip.io -> evo-crm-staging-app:3000` through a
    validated hot reload. The previous Caddyfile is retained under the private
    staging evidence root. VPS-origin SNI verification proved a valid Let's
    Encrypt certificate and HTTP `200` health response.
@@ -11839,7 +11839,7 @@ Affected plan section: R2 staging address and the opening browser checks of R3.
 
 Owner decision:
 
-- use `https://staging-crm.72.62.119.112.sslip.io` as the temporary V1 staging
+- use `https://staging-crm.<production-host>.sslip.io` as the temporary V1 staging
   URL for the owner's feedback-and-fix round;
 - defer `staging.crm.evoadmissions.com`; a canonical staging DNS record is not
   a prerequisite for this feedback round;
@@ -19572,7 +19572,7 @@ Affected plan sections: Order 7 / #551, Order 8 / #552 and Order 9 / #553.
 The owner confirmed that EVO does not currently control usable custom CRM DNS
 and directed the program to finish on the existing server-derived sslip
 hostname instead of waiting. Read-only verification found that
-`evo-crm.72.62.119.112.sslip.io` resolves to the EVO VPS, the EVO edge Caddy
+`evo-crm.<production-host>.sslip.io` resolves to the EVO VPS, the EVO edge Caddy
 already owns exactly one CRM route for it, and a publicly trusted individual
 certificate is valid. The route currently returns `502` only because the V3
 application container is intentionally absent. `crm.evoadmissions.com` remains
@@ -19580,7 +19580,7 @@ unresolved and is not an active release input.
 
 Decision:
 
-- make `https://evo-crm.72.62.119.112.sslip.io` the sole current production
+- make `https://evo-crm.<production-host>.sslip.io` the sole current production
   hostname for `EVO_CRM_DOMAIN`, external health and authenticated browser
   acceptance;
 - defer `crm.evoadmissions.com` until EVO controls working DNS, without keeping
@@ -20227,9 +20227,9 @@ Therefore Decision 5 of
 `EVO-V3-E0-STUDENT-PORTAL-INVITE-SAFETY-CORRECTION-2026-09-07` is superseded:
 
 1. Managed Supabase Auth Site URL for first launch is exactly
-   `https://evo-crm.72.62.119.112.sslip.io`.
+   `https://evo-crm.<production-host>.sslip.io`.
 2. The sole production invite callback allowlist entry is exactly
-   `https://evo-crm.72.62.119.112.sslip.io/auth/callback`; no wildcard or
+   `https://evo-crm.<production-host>.sslip.io/auth/callback`; no wildcard or
    parallel custom-domain callback is added.
 3. `https://crm.evoadmissions.com` remains deferred until EVO controls working
    DNS and a separately approved cutover changes the shared release authority.
@@ -27461,7 +27461,7 @@ Automatic managed release35156824957 passed. Independent server readback verifie
 
 Edge config SHA256 `9a49f6a38a4dabe2896ca6a85bf94f93d30d6c9c9fbda9fe7205bacc836d9e4d`
 was validated and gracefully applied at22:23:54 UTC. Only apex/www A records
-changed to `72.62.119.112`, TTL300; authoritative/public resolver readback passed.
+changed to `<production-host>`, TTL300; authoritative/public resolver readback passed.
 Initial www ACME validation still reached the old IP. After TTL propagation and
 public resolver confirmation, one validated same-config forced graceful reload
 at22:29:41.949 completed issuance. This followed Caddy's documented
@@ -27587,7 +27587,7 @@ Do not share cookies with the marketing hostname or add a wildcard origin bypass
 Live Caddy drift is legitimate unrelated-site work: source/mount hash
 `ac70ee8a09032ba8b5140dbc489f45862e40d1a853cf6fec320a00c9bfc3acb2`
 is the current canonical file plus the appended
-`invite-bishkek-site.72.62.119.112.sslip.io` route to
+`invite-bishkek-site.<production-host>.sslip.io` route to
 `invite-bishkek-site-caddy:80`. Preserve and reconcile that exact block. No other
 project service is changed by this cutover.
 
@@ -42491,7 +42491,7 @@ Ctrl+K с результатами и окна «?» на 1440×900, 1280×800 �
   (#1084, `staff_requests_queue_v2`; v1 остаётся для прежнего выпуска) в
   10:20 UTC до выпуска своего кода; первая попытка `470c0b7d` (release
   36312272381) — шаг «Transfer exact release allowlist», `ssh` с раннера
-  GitHub к 72.62.119.112:22 — `Connection timed out` (код 255), production
+  GitHub к <production-host>:22 — `Connection timed out` (код 255), production
   остался на r140 (`42361a71`), папка evidence не создана, повтор — новым
   запуском CI, не rerun; выпуск r142 (`470c0b7d`, волна E: #1083 EVO Docs
   «Не хватает · Комплекты» и сроки вузов на 14 дней в «Сегодня», #1084
@@ -46517,7 +46517,7 @@ SQL — `supabase/tests/platform_marketing_m1.sql`; приложение — `te
 Записи выше не переписываются. Владелец: два блока «не нужны».
 
 - В `agent-lead2-inbox/deploy/Caddyfile.evo-edge` удалены только блоки
-  `invite-bishkek.72.62.119.112.sslip.io` и `inbox.72.62.119.112.sslip.io`
+  `invite-bishkek.<production-host>.sslip.io` и `inbox.<production-host>.sslip.io`
   (в живом файле их не было). Production не менялся, `caddy reload` не делался.
 - Это снимает пункт «сохранить два блока как отдельно проверенное изменение»
   из раздела про сверку production-релиза выше. Остальные расхождения
@@ -59904,7 +59904,7 @@ Reviewer notes: независимое review на точном head: нет П�
 **Решение владельца.** В чате 19.10: «это тоже начни делать, у тебя же есть доступ, в браузере можешь делать» — создать DNS-запись в панели Spaceship и изменить маршруты edge, чтобы self-hosted Supabase (`/opt/evo-supabase`, compose-проект `evo-supabase`) получил публичный адрес. Другие записи DNS, маршруты и сервисы не менялись.
 
 **Сделано.**
-- DNS (Spaceship, вход владельца в его Chrome): добавлена одна запись `A supabase → 72.62.119.112`, TTL 30 мин. Записей было 11 (3 пересылки почты Spaceship и 8 своих: `@`, `app`, `crm`, `mail`, `www` типа A, `rsend` и `send` типа CNAME, `resend._domainkey` типа TXT), стало 12; остальные записи не менялись. Ответ авторитетных серверов и публичных резолверов: `72.62.119.112`.
+- DNS (Spaceship, вход владельца в его Chrome): добавлена одна запись `A supabase → <production-host>`, TTL 30 мин. Записей было 11 (3 пересылки почты Spaceship и 8 своих: `@`, `app`, `crm`, `mail`, `www` типа A, `rsend` и `send` типа CNAME, `resend._domainkey` типа TXT), стало 12; остальные записи не менялись. Ответ авторитетных серверов и публичных резолверов: `<production-host>`.
 - Сеть: шлюз `evo-supabase-api-gw` подключён к `evo_public_web` под алиасом `evo-supabase-gw` (`docker network connect`, без пересоздания). В `docker-compose.evo.yml` только у `api-gw` добавлена внешняя сеть `evo_public_web` с этим алиасом, чтобы связь пережила пересоздание шлюза. Другие сервисы Supabase (`db`, `studio`, `meta` и остальные) в `evo_public_web` не входят.
 - Edge: в `Caddyfile.evo-edge` добавлен блок `supabase.evoadmissions.com`: на шлюз идут только `/auth/v1/*`, `/rest/v1/*`, `/storage/v1/*`, `/realtime/v1/*`, всё остальное (Studio, `/pg`, `/analytics`, `/functions`, корень) отвечает 404. Блок без журнала доступа: в нём проходят `apikey`, `Authorization` и ключ в адресе WebSocket. Остаток: журнал ошибок Caddy по умолчанию при недоступном шлюзе пишет в stderr контейнера заголовок `apikey` и адрес с `?apikey=` (воспроизвёл независимый рецензент на Caddy 2.11.7; `Authorization` Caddy скрывает сам). Фильтр общего журнала не добавлялся, чтобы не менять общий edge за рамками поручения. Прокси не пересоздавался: `caddy validate`, затем `caddy reload`; сертификат Let's Encrypt получен сразу по HTTP-01.
 - Настройки Supabase: в `.env` на сервере `SUPABASE_PUBLIC_URL=https://supabase.evoadmissions.com` и `API_EXTERNAL_URL=https://supabase.evoadmissions.com/auth/v1`. Пересозданы только `auth`, `storage`, `studio` (`up -d --no-deps`, около 5 секунд); `db`, `api-gw` и остальные не перезапускались. `SITE_URL`, редиректы и SMTP не менялись.
@@ -59922,14 +59922,14 @@ Reviewer notes: независимое review на точном head: нет П�
 **Не проверено.** Realtime до подписки на канал (`phx_join`) и сообщения по нему. Вход пользователя, письма и OAuth через публичный адрес: SMTP выключен, `SITE_URL` по-прежнему `http://127.0.0.1:3000`. Связь «шлюз — `evo_public_web`» после пересоздания шлюза: она закреплена в файле, но шлюз не пересоздавался, сейчас действует ручное подключение. Приложения (CRM, кабинет, iPhone) на новый адрес не переключались.
 
 **Открытое.**
-- Расхождение живого edge-файла и `main`, найденное при сверке и не относящееся к этому срезу. На `main` есть блоки `codex.72.62.119.112.sslip.io` (на `172.19.0.1:8787`) и `invite-bishkek-site.72.62.119.112.sslip.io`, а в живом файле их нет; у `soodacloser.com` на `main` прежняя схема (всё идёт в приложение), а в живом файле лендинг на `soodacloser.com`, приложение на `app.soodacloser.com`, редирект с остальных путей. Блок Supabase в обоих файлах побайтно одинаковый, остальное не выравнивалось. Нужно решение владельца: какой вариант считать верным, прежде чем выкатывать `main` как edge, иначе выкат вернёт или уберёт чужие маршруты.
+- Расхождение живого edge-файла и `main`, найденное при сверке и не относящееся к этому срезу. На `main` есть блоки `codex.<production-host>.sslip.io` (на `172.19.0.1:8787`) и `invite-bishkek-site.<production-host>.sslip.io`, а в живом файле их нет; у `soodacloser.com` на `main` прежняя схема (всё идёт в приложение), а в живом файле лендинг на `soodacloser.com`, приложение на `app.soodacloser.com`, редирект с остальных путей. Блок Supabase в обоих файлах побайтно одинаковый, остальное не выравнивалось. Нужно решение владельца: какой вариант считать верным, прежде чем выкатывать `main` как edge, иначе выкат вернёт или уберёт чужие маршруты.
 - Пара блоков `www.soodacloser.com` и `soodacloser.com` в живом файле ведётся репозиторием soodacloser; правка их в этом репозитории без согласования с ним не делалась.
 - Перед тем как приложения начнут ходить на `https://supabase.evoadmissions.com` с service-ключом: добавить в общий журнал edge фильтр, который стирает заголовок `apikey` и параметр `apikey` в адресе (`format filter` с `wrap json`), иначе при перезапуске шлюза ключ может попасть в журнал контейнера `evo-edge-caddy` (json-file, 10 МБ × 5, читает только root).
 - Переключение приложений на `https://supabase.evoadmissions.com`, `SITE_URL`, список редиректов и SMTP — отдельные срезы с решением владельца.
 
 ## 2026-10-19 — Карта инфраструктуры, Caddyfile в репозитории равен живому, срок домена и автопродление
 
-**Решение владельца.** В чате 19.10: «тоже сохрани и другие детали тоже сохрани у себя локально на этом репо». Про `codex.72.62.119.112.sslip.io` и `invite-bishkek-site.72.62.119.112.sslip.io`: «они не нужны, я ими не пользуюсь»; остальные маршруты нужны, но если не удалятся и будут продолжать работать — нормально. Вопрос: «этот домен сколько ещё будет работать?». Тип среза: только документы и репозиторный файл edge; на сервере, в DNS и в Spaceship ничего не менялось.
+**Решение владельца.** В чате 19.10: «тоже сохрани и другие детали тоже сохрани у себя локально на этом репо». Про `codex.<production-host>.sslip.io` и `invite-bishkek-site.<production-host>.sslip.io`: «они не нужны, я ими не пользуюсь»; остальные маршруты нужны, но если не удалятся и будут продолжать работать — нормально. Вопрос: «этот домен сколько ещё будет работать?». Тип среза: только документы и репозиторный файл edge; на сервере, в DNS и в Spaceship ничего не менялось.
 
 **Сделано.**
 - Новый `docs/runbooks/infrastructure-map.md`: домен и DNS (12 записей), сервер `hermes-vps`, edge Caddy (как править, блоки, резервные копии), рабочая CRM, self-hosted Supabase (версии, лимиты служб, порты, остановка и запуск), копия CRM для проверок, что осталось до переключения, что не проверено. Паролей, ключей, JWT, значений `.env`, содержимого DKIM и персональных данных в нём нет.
@@ -59941,7 +59941,7 @@ Reviewer notes: независимое review на точном head: нет П�
 - `scripts/test-p7b-caddy-runtime.sh` (закреплённый Caddy 2.11.3, тот же digest, что у живого `evo-edge-caddy`): прошёл, закрытые пути 404, заголовки учётных данных не попадают в журнал.
 - Утверждения `agent-lead2-inbox/src/lib/deployment-config.test.ts` о Caddyfile (36 штук) воспроизведены скриптом на новом файле вместе с проверкой отсутствия двух убранных хостов (38 проверок, ни одна не упала); сам vitest не запускался (в этом чекауте нет `node_modules`). `node --test tests/classify-pr-changes.test.mjs` — 26 из 26.
 - DNS: значения всех 9 собственных записей и пересылки почты совпали с таблицей карты (публичный резолвер); TTL в этой проверке не перечитывались. RDAP Verisign: создан 2026-01-24, истекает 2027-01-24 07:07:29 UTC, статус `client transfer prohibited`.
-- Контейнеры, лимиты (`docker inspect`: `db` 2.0 CPU / 1536m и так далее, `cpu_shares` 256, `oom_score_adj` 500), loopback-порты и `ufw inactive`: только чтение.
+- Контейнеры, лимиты (`docker inspect`: `db` 2.0 CPU / 1536m и так далее, `cpu_shares` 256, `oom_score_adj` 500): только чтение.
 
 **Срок домена и автопродление (Spaceship, вкладка владельца, только чтение, ничего не переключалось).** `evoadmissions.com` истекает 2027-01-24; от 19.10 осталось 97 дней. Автопродление **включено**, но на аккаунте **нет способа оплаты** (страница Payment Methods: способа оплаты нет); остаток на счёте не смотрели. Поэтому продление само, скорее всего, не пройдёт: владельцу нужно привязать способ оплаты или пополнить счёт заранее. Что происходит после даты (льготный период, цена выкупа), не проверено.
 
@@ -60672,7 +60672,7 @@ Affected plan section: `docs/runbooks/infrastructure-map.md` (шапка, §3–
 [ADR 0034](adr/0034-run-production-on-self-hosted-supabase.md), который заменяет ADR 0024 только в части
 места базы. Факты те же, что в записи выше: self-hosted — рабочая база с 2026-10-20 00:47 UTC; облачный
 проект не удалён и не менялся, держится только на чтение как источник отката (технической блокировки
-записи нет); резервных копий нет — по решению владельца, он скажет, когда.
+записи нет); про резервные копии — решение владельца, детали в приватном `izzhackt/evo-ops`.
 
 **Аудит публичного репозитория перед слиянием.** Весь дифф ветки (скрипты `deploy/selfhosted-cutover/`,
 Caddyfile, runbook, записи) проверен на `sb_secret`/`sb_publishable`, JWT, ключи Resend, пароли, адреса,

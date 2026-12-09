@@ -270,7 +270,7 @@ Do not label those requests healthy or infer causation from retirement. The
 configured release-health origin is checked separately by the managed release.
 
 Follow-up: this is the existing September6 owner decision, not a retirement
-regression. `evo-crm.72.62.119.112.sslip.io` remains the sole configured production
+regression. `evo-crm.<production-host>.sslip.io` remains the sole configured production
 hostname (CONTEXT/launch-plan); active Caddy has that host → `evo-crm-app:3000`
 and no custom CRM host. VPS sslip login returned200 with TLS verification0.
 Both VPS DNS and Google DNS from Mac returned NXDOMAIN for the deferred custom
@@ -380,7 +380,7 @@ WAHA и ClamAV сохранили IDs/images, private-доступ, healthy и 0
 `01a0a5cd17a772d0ae34b7bec4f11afe`. Пользовательский
 `crm.evoadmissions.com` при этой сверке не разрешился с VPS (`curl` exit 6).
 Подтверждён HTTPS именно настроенного fallback
-`evo-crm.72.62.119.112.sslip.io`, не custom hostname; TLS-проверка не обходилась.
+`evo-crm.<production-host>.sslip.io`, не custom hostname; TLS-проверка не обходилась.
 
 После выпуска обычная Admin-сессия через localhost-туннель перечитала роли:
 четыре черновика, создание/редактирование доступны; назначения и приглашения

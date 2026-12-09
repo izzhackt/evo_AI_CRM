@@ -184,7 +184,7 @@ test("the edge handler: public path on crm. only, 1 MiB, overwritten address hea
   const snippet = edge.slice(edge.indexOf("(evo_app) {"), edge.indexOf("(evo_canonical_api_paths)"));
   assert.match(snippet, /request>uri query \{\n\t\t\t\treplace token_hash REDACTED\n\t\t\t\treplace token REDACTED\n\t\t\t\}/u);
   // The retired technical host has no Wazzup route at all.
-  const retired = edge.slice(edge.indexOf("(evo_retired_app) {"), edge.indexOf("evo-crm.72.62.119.112.sslip.io {"));
+  const retired = edge.slice(edge.indexOf("(evo_retired_app) {"), edge.search(/^evo-crm\.[0-9.]+\.sslip\.io \{/mu));
   assert.ok(!retired.includes("wazzup"));
 });
 

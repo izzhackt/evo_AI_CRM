@@ -5,21 +5,21 @@ import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 import { usePathname } from "next/navigation";
 import {
   BriefcaseBusiness,
+  CaseSensitive,
   CircleUserRound,
   FileText,
   House,
   Landmark,
   LogOut,
-  Languages,
   ListChecks,
   Menu,
   MessageCircle,
   MessagesSquare,
   NotebookPen,
-  Video,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { ChineseIcon } from "@/components/portal/language-icons";
 import {
   useEffect,
   useId,
@@ -219,12 +219,12 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
   "nav.universities": Landmark,
   // Профессии: портфель.
   "nav.professions": BriefcaseBusiness,
-  // Английский: значок перевода «文A».
-  "nav.english": Languages,
+  // Английский: латинские буквы «Aa» (09.12.2026: без китайского знака).
+  "nav.english": CaseSensitive,
   // CSCA: тетрадь с ручкой — подготовка к экзамену.
   "nav.csca": NotebookPen,
-  // Китайский: онлайн-урок.
-  "nav.chinese": Video,
+  // Китайский: иероглиф «中».
+  "nav.chinese": ChineseIcon,
   // Тесты: список с отметками.
   "nav.tests": ListChecks,
   "nav.profile": CircleUserRound,

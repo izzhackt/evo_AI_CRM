@@ -186,12 +186,13 @@ test("лимит агента задан иначе — арифметика т�
   assert.equal(decide(1, [], { capCents: 0 }).blocked, true);
 });
 
-test("резерв держат только запуски по WhatsApp: два поручения сотрудников при нулевом расходе WhatsApp не закрывают", () => {
+test("резерв держат только запуски по событиям (WhatsApp и заявка сайта): два поручения сотрудников при нулевом расходе WhatsApp не закрывают", () => {
   // Три одновременных поручения (потолок $5 каждое) раньше резервировали $15 и останавливали WhatsApp при расходе $0.
   const commands = decide(0, [[0, "command"], [0, "command"], [0, "command"]]);
   assert.deepEqual([commands.blocked, commands.reason, commands.reservedCents, commands.usedCents], [false, null, 0, 0]);
-  // Расписание и заявка сайта - то же.
-  assert.equal(decide(0, [[0, "schedule"], [0, "website_lead"]]).reservedCents, 0);
+  // Расписание - то же; заявка сайта резерв держит (лимит касается и её).
+  assert.equal(decide(0, [[0, "schedule"]]).reservedCents, 0);
+  assert.equal(decide(0, [[0, "website_lead"]]).reservedCents, 500);
   // «Без потолка» (0): одно поручение больше не закрывает WhatsApp, а один запуск по WhatsApp - резервирует остаток.
   assert.equal(decide(0, [[0, "command"]], { runBudgetUsd: 0 }).blocked, false);
   assert.equal(decide(0, [0], { runBudgetUsd: 0 }).blocked, true);
@@ -486,7 +487,7 @@ test("WhatsApp: сверка не удалась (список открытых 
 
 test("WhatsApp: поручения сотрудников, расписание и заявка в работе резерва не держат — три одновременных поручения не закрывают WhatsApp при нулевом расходе", async () => {
   const { service, claude, deps, logs } = setup({
-    spend: spent(0, [[0, "command"], [0, "command"], [0, "command"], [0, "schedule"], [0, "website_lead"]]),
+    spend: spent(0, [[0, "command"], [0, "command"], [0, "command"], [0, "schedule"]]),
   });
   assert.deepEqual(await dispatchAiAgentEvent(WA, deps), { started: 1 });
   assert.equal(claude.callsFor("POST", "/v1/sessions").length, 1);
@@ -540,15 +541,40 @@ test("лимит из окружения: $3 останавливает на $3,
   }
 });
 
-test("заявка сайта лимитом WhatsApp не останавливается и расход не читает, даже если у агента расход давно выше $10", async () => {
-  const { service, claude, deps } = setup({ spend: spent(999_999) });
-  assert.deepEqual(await dispatchAiAgentEvent({ kind: "website_lead", ref: REQUEST_ID }, deps), { started: 1 });
-  assert.equal(claude.callsFor("POST", "/v1/sessions").length, 1);
-  assert.equal(service.called(RPC).length, 0, "расход для заявок не читается");
-  const reserve = service.called("ai_agent_runtime_run_reserve_v1");
-  assert.equal(reserve.length, 1);
-  assert.equal(reserve[0].args.p_dedupe_key, `wl:${REQUEST_ID}`);
-  assert.equal(service.called("ai_agent_runtime_run_update_v1").every((call) => call.args.p_patch.status !== "budget_reached"), true);
+const LEAD = { kind: "website_lead", ref: REQUEST_ID };
+
+test("заявка сайта: расход исчерпан — запуска нет, в «Запусках» одна строка о лимите; ниже лимита — запускается", async () => {
+  const over = setup({ spend: spent(1000) });
+  assert.deepEqual(await dispatchAiAgentEvent(LEAD, over.deps), { started: 0 });
+  assert.equal(over.claude.callsFor("POST", "/v1/sessions").length, 0);
+  const row = over.service.called("ai_agent_runtime_run_reserve_v1");
+  assert.equal(row.length, 1);
+  assert.equal(row[0].args.p_trigger_kind, "website_lead");
+  assert.equal(row[0].args.p_dedupe_key, `evcap:${bishkekDay(NOW)}`);
+  assert.equal(over.service.called("ai_agent_runtime_run_update_v1")[0].args.p_patch.status, "budget_reached");
+  assert.match(over.service.called("ai_agent_runtime_run_update_v1")[0].args.p_patch.errorMessage, /^Дневной лимит \$10 /u);
+
+  const under = setup({ spend: spent(499) });
+  assert.deepEqual(await dispatchAiAgentEvent(LEAD, under.deps), { started: 1 });
+  assert.equal(under.claude.callsFor("POST", "/v1/sessions").length, 1);
+  assert.equal(under.service.called("ai_agent_runtime_run_reserve_v1")[0].args.p_dedupe_key, `wl:${REQUEST_ID}`);
+});
+
+test("заявка сайта: идущие запуски по заявкам держат резерв — всплеск заявок не стартует сотню запусков", async () => {
+  // Два запуска по заявке в работе: 2 x $5 = $10 резерва — третья заявка ждёт человека.
+  const { claude, deps } = setup({ spend: spent(0, [[0, "website_lead"], [0, "website_lead"]]) });
+  assert.deepEqual(await dispatchAiAgentEvent(LEAD, deps), { started: 0 });
+  assert.equal(claude.calls.length, 0);
+});
+
+test("заявка сайта: пустой, нулевой и мусорный лимит в окружении — лимит по умолчанию, не «без лимита»", async () => {
+  for (const garbage of [undefined, "", "0", "-1", "много"]) {
+    const env = garbage === undefined ? undefined : { EVO_AI_AGENT_WHATSAPP_DAILY_BUDGET_USD: garbage };
+    const blocked = setup({ spend: spent(1000), env });
+    assert.deepEqual(await dispatchAiAgentEvent(LEAD, blocked.deps), { started: 0 }, `${garbage}`);
+    const ok = setup({ spend: spent(999), env });
+    assert.deepEqual(await dispatchAiAgentEvent(LEAD, ok.deps), { started: 1 }, `${garbage}`);
+  }
 });
 
 test("в одном приёме лимит у каждого агента свой: у одного исчерпан, другой запускается", async () => {
@@ -578,9 +604,10 @@ test("расход прочитать не удалось (нет функции
     assert.deepEqual([cap.status, cap.code], ["error", code]);
     assert.deepEqual([logs.at(-1).status, logs.at(-1).failed], ["error", 1]);
   }
-  // Заявки сайта при том же сбое идут как раньше: лимит их не касается.
+  // Заявка сайта при том же сбое тоже не стартует: лимит нельзя проверить.
   const lead = setup({ spend: () => ({ error: { code: "PGRST202", message: "no function" } }) });
-  assert.deepEqual(await dispatchAiAgentEvent({ kind: "website_lead", ref: REQUEST_ID }, lead.deps), { started: 1 });
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "website_lead", ref: REQUEST_ID }, lead.deps), { started: 0 });
+  assert.equal(lead.claude.calls.length, 0);
 });
 
 test("лимит исчерпан, а записать строку не удалось — запуск всё равно не стартует, остановка видна в журнале", async () => {

@@ -18,7 +18,7 @@ tests Version 1.
   restart count `0` while staging was created; no production container, data,
   secret or volume was replaced.
 - `staging.crm.evoadmissions.com` remains the reserved canonical V1 test
-  hostname, but the owner approved `https://staging-crm.72.62.119.112.sslip.io`
+  hostname, but the owner approved `https://staging-crm.<production-host>.sslip.io`
   as the temporary test URL on 2026-08-27, so canonical staging DNS is no
   longer a prerequisite for the first feedback loop. The sslip route answered
   HTTP 200 and presented valid VPS-origin Let's Encrypt TLS when verified at

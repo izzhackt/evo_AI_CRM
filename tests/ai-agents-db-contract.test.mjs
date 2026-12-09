@@ -59,6 +59,8 @@ const SOURCE_322 = readFileSync(new URL("../supabase/migrations/322_platform_ai_
 const SOURCE_336 = readFileSync(new URL("../supabase/migrations/336_platform_ai_agent_case_questionnaire.sql", import.meta.url), "utf8");
 const SCHEMA_UPDATES = new Map([...SOURCE_336.matchAll(/UPDATE platform_private\.ai_agent_tool_schemas SET input_schema = \$j\$(.*?)\$j\$::jsonb\s*WHERE tool = '([a-z_]+)';/gsu)]
   .map(([, schema, name]) => [name, JSON.parse(schema)]));
+// 420 adds the run trigger function (runtime) and the scope check (MCP) and replaces nothing but the reserve guard.
+const SOURCE_420 = readFileSync(new URL("../supabase/migrations/420_platform_ai_agent_trigger_scope.sql", import.meta.url), "utf8");
 const SOURCE_385 = readFileSync(new URL("../supabase/migrations/385_platform_leads_is_test.sql", import.meta.url), "utf8");
 // Автосинхронизация (03.12.2026): файл ищется по имени, а не номеру — номер берётся свободный на момент слияния.
 const AUTO_SYNC_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agents_auto_sync.sql"));
@@ -113,6 +115,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
   for (const name of created318) assert.ok(!created.has(name), `${name} is new in 318`);
   // 385 adds the one runtime function that tells whether the lead of an event is a test lead.
   const created385 = new Set([...SOURCE_385.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  const created420 = new Set([...SOURCE_420.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...created420].sort(), [AI_AGENT_RUNTIME_RPC.runTrigger, AI_AGENT_RUNTIME_RPC.wahaMessageConversation, AI_AGENT_MCP_RPC.scopeCheck].sort(), "420 adds exactly the three functions");
   // The auto-sync migration adds exactly the three runtime functions: states, lock claim and lock release.
   assert.equal(AUTO_SYNC_FILE.length, 1, "one auto-sync migration");
   const createdAutoSync = new Set([...SOURCE_AUTO_SYNC.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
@@ -127,7 +131,7 @@ test("every RPC the contract names exists in the migration, in the right schema"
     ...AI_AGENT_TOOLS.map((tool) => tool.rpc),
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
-      || createdAutoSync.has(name), `platform.${name} is created by 317, 318, 381, 382, 383, 385 or the auto-sync migration`);
+      || created420.has(name) || createdAutoSync.has(name), `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420 or the auto-sync migration`);
   }
   // Nothing extra in the public schema: 9 + 14 + 3 + 24 functions in 317, the two environment-lease functions in 318.
   assert.equal(created.size, 9 + 14 + 3 + 24);

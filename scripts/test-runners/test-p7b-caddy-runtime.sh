@@ -93,7 +93,7 @@ cat >>"${TEST_CADDYFILE}" <<'CADDY'
 http://evoadmissions.com:8080, http://www.evoadmissions.com:8080 {
 	import evo_website
 }
-http://evo-crm.72.62.119.112.sslip.io:8080 {
+http://evo-crm.203.0.113.10.sslip.io:8080 {
 	import evo_retired_app
 }
 # An upstream that cannot be resolved makes Caddy write an http.log.error entry through the
@@ -191,7 +191,7 @@ done
 # application upstream or authentication success is simulated by these checks.
 for legacy_path in /login /portal /portal/documents /auth/callback; do
   legacy_headers="$(curl --silent --show-error --dump-header - \
-    --output /dev/null --header 'Host: evo-crm.72.62.119.112.sslip.io' \
+    --output /dev/null --header 'Host: evo-crm.203.0.113.10.sslip.io' \
     "${edge_origin}${legacy_path}")" || fail "The retired-host request failed."
   case "${legacy_path}" in
     /portal*) canonical_origin='https://app.evoadmissions.com' ;;
@@ -204,12 +204,12 @@ done
 for legacy_path in /login /auth/callback /auth/staff; do
   status="$(curl --silent --show-error --request POST \
     --output /dev/null --write-out '%{http_code}' \
-    --header 'Host: evo-crm.72.62.119.112.sslip.io' \
+    --header 'Host: evo-crm.203.0.113.10.sslip.io' \
     "${edge_origin}${legacy_path}")" || fail "The retired-host POST check failed."
   [[ "${status}" == '405' ]] || fail "Retired hostname forwarded a mutation."
 done
 status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-  --header 'Host: evo-crm.72.62.119.112.sslip.io' \
+  --header 'Host: evo-crm.203.0.113.10.sslip.io' \
   "${edge_origin}/api/public/website-leads")" || fail "The retired private-path check failed."
 [[ "${status}" == '404' ]] || fail "Retired hostname exposed the private receiver."
 

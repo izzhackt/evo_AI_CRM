@@ -77,9 +77,11 @@ function harness({
   now,
   embedQuery,
   embedDeadlineMs,
+  scope = () => ({ data: { scoped: false, allowed: true, reason: null }, error: null }),
 } = {}) {
-  const state = { calls: [], logs: [], dispatches: [], schemas: [] };
-  const defaultRpc = (name) => {
+  const state = { calls: [], logs: [], dispatches: [], schemas: [], scope };
+  const defaultRpc = (name, args) => {
+    if (name === "ai_agent_mcp_scope_check_v1") return scope(args);
     if (name === "ai_agent_mcp_auth_v1") return { data: principal, error: null };
     if (name === "ai_agent_mcp_log_v1") return { data: { actionId: 1 }, error: null };
     if (name === "ai_agent_tool_get_my_settings_v1") return { data: { agent_key: "sales", auto_send: false }, error: null };
@@ -125,6 +127,7 @@ function rpcWith(tool, { principal = PRINCIPAL } = {}) {
       return { data: args.p_token_sha256 === sha256(TOKEN) ? principal : null, error: null };
     }
     if (name === "ai_agent_mcp_log_v1") return { data: { actionId: 1 }, error: null };
+    if (name === "ai_agent_mcp_scope_check_v1") return state.scope(args);
     return tool(name, args, state);
   };
 }
@@ -1277,4 +1280,113 @@ test("search_knowledge: база не знает аргумента вектор
   const noVector = harness({ rpc: rpcWith(() => ({ data: null, error: { code: "PGRST202", message: "x" } })) });
   await toolCall(noVector.handler, "search_knowledge", { query: "dormitory fee" });
   assert.equal(noVector.toolCalls().length, 1, "без вектора повтора нет");
+});
+
+/* ------------------------------------------ 420: запуск по событию не выходит за своё событие */
+
+const OTHER_CONVERSATION = "77300000-0000-4000-8000-0000000000c2";
+const CASE_A = "77300000-0000-4000-8000-0000000000a2";
+const CASE_B = "77300000-0000-4000-8000-0000000000b2";
+const VERSION_A = "77300000-0000-4000-8000-0000000000f1";
+const VERSION_B = "77300000-0000-4000-8000-0000000000f2";
+
+// Модель правила базы (миграция 420) для проверки проводки: у агента открыт запуск по событию из чата CONVERSATION
+// (дело CASE_A, документ VERSION_A) — всё остальное чужое; запуск сотрудника или без события не ограничен. Настоящее
+// правило считает база; здесь проверяется, что сервер спрашивает её перед инструментом и честно исполняет ответ.
+function eventScope(open) {
+  return (args) => {
+    if (!open) return { data: { scoped: false, allowed: true, reason: null }, error: null };
+    const a = args.p_args;
+    const foreign =
+      args.p_tool === "list_conversations" ||
+      (a.conversation_id !== undefined && a.conversation_id !== CONVERSATION) ||
+      (a.case_id !== undefined && a.case_id !== CASE_A) ||
+      (a.document_version_id !== undefined && a.document_version_id !== VERSION_A);
+    return { data: { scoped: true, allowed: !foreign, reason: foreign ? "conversation" : null }, error: null };
+  };
+}
+
+// What the database tools would answer if the call got through.
+function eventTools(name) {
+  if (name === "ai_agent_tool_get_document_file_v1") return { data: { token: randomBytes(32).toString("base64url"), file_name: "a.pdf" }, error: null };
+  if (name === "ai_agent_tool_send_message_v1") return { data: NEEDS_DISPATCH, error: null };
+  return { data: { items: [], next_cursor: null }, error: null };
+}
+
+const FOREIGN_CALLS = [
+  ["send_message", { channel: "whatsapp", conversation_id: OTHER_CONVERSATION, text: "Здравствуйте, это EVO." }],
+  ["send_message", { channel: "portal", case_id: CASE_B, text: "Здравствуйте, это EVO." }],
+  ["list_conversations", { filter: "all" }],
+  ["get_conversation", { conversation_id: OTHER_CONVERSATION }],
+  ["get_case_chat", { case_id: CASE_B }],
+  ["get_document_file", { document_version_id: VERSION_B }],
+];
+
+test("event run: another chat, another case, another student's file and the list of all chats are refused before the database tool runs", async () => {
+  const { handler, state, toolCalls, logCalls } = harness({
+    rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR,
+    scope: eventScope(true),
+  });
+  for (const [name, args] of FOREIGN_CALLS) {
+    const { result, body } = await toolCall(handler, name, args);
+    assert.equal(result.isError, true, name);
+    assert.equal(body.error_code, "forbidden", name);
+    assert.match(body.message, /событ/u, `${name}: the refusal explains the event boundary`);
+  }
+  assert.equal(toolCalls().length, 0, "no database tool ran");
+  assert.equal(state.dispatches.length, 0, "nothing was sent to WhatsApp");
+  assert.deepEqual(
+    logCalls().map((entry) => entry.args.p_status),
+    FOREIGN_CALLS.map(() => "denied"),
+    "every refusal is a denied row in the action log",
+  );
+  const asked = state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1");
+  assert.equal(asked.length, FOREIGN_CALLS.length);
+  assert.deepEqual(asked[0].args, {
+    p_organization_id: ORG,
+    p_agent_key: "curator-cn",
+    p_tool: "send_message",
+    p_args: FOREIGN_CALLS[0][1],
+  });
+});
+
+test("event run: its own chat, case and file still work; staff runs and calls without an event are not limited", async () => {
+  const own = harness({ rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR, scope: eventScope(true) });
+  const sent = await toolCall(own.handler, "send_message", SEND_ARGS);
+  assert.equal(sent.result.isError, false);
+  assert.equal(own.state.dispatches.length, 1, "the reply to the event chat goes out");
+  const chat = await toolCall(own.handler, "get_conversation", { conversation_id: CONVERSATION });
+  assert.equal(chat.result.isError, false);
+
+  // No open event run (a staff «Поручить», the schedule): the database says unscoped, behaviour is as before.
+  const staff = harness({ rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR, scope: eventScope(false) });
+  for (const [name, args] of FOREIGN_CALLS) {
+    const { result } = await toolCall(staff.handler, name, args);
+    assert.equal(result.isError, false, `${name} is allowed for a staff run`);
+  }
+});
+
+test("event run: tools that name no chat, case, lead or file do not ask the database for a scope", async () => {
+  const { handler, state } = harness({ rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null })), scope: eventScope(true) });
+  for (const [name, args] of [["search_clients", { query: "ab" }], ["get_my_settings", {}], ["search_knowledge", { query: "dormitory fee" }]]) {
+    const { result } = await toolCall(handler, name, args);
+    assert.equal(result.isError, false, name);
+  }
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
+});
+
+test("event run: a scope check that fails or answers nonsense closes the tool instead of opening it", async () => {
+  for (const scope of [
+    () => ({ data: null, error: { code: "PGRST202", message: "no function" } }),
+    () => ({ data: { scoped: true }, error: null }),
+    () => ({ data: "yes", error: null }),
+    () => { throw new Error("boom"); },
+  ]) {
+    const { handler, toolCalls, state } = harness({ rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR, scope });
+    const { result, body } = await toolCall(handler, "send_message", SEND_ARGS);
+    assert.equal(result.isError, true);
+    assert.equal(body.error_code, "unavailable");
+    assert.equal(toolCalls().length, 0);
+    assert.equal(state.dispatches.length, 0);
+  }
 });

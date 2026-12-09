@@ -89,7 +89,7 @@ Independent server readback:
 
 At approximately 09:52, normal system `/usr/bin/curl` on the Mac failed with
 code 60 (unable to get local issuer certificate). Independent read-only TLS
-checks from Mac and VPS used the same IP 72.62.119.112 and hostname/SNI:
+checks from Mac and VPS used the same IP <production-host> and hostname/SNI:
 
 | Evidence | Mac path | VPS path |
 | --- | --- | --- |

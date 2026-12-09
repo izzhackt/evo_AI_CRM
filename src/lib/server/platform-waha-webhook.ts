@@ -81,7 +81,29 @@ type RpcClient = Pick<SupabaseClient, "schema">;
 
 export type PlatformWahaWebhookDependencies = Readonly<{
   createServiceClient(config: PlatformMessagingBackendConfig): RpcClient;
+  /** Будит ИИ-агентов по входящему (по умолчанию `scheduleAiAgentEvent`); подмена нужна тестам. */
+  scheduleAiAgentEvent?: typeof scheduleAiAgentEvent;
 }>;
+
+/**
+ * Беседа спроецированного входящего (миграция 420): по id сообщения WAHA. Запуск агента по событию привязывается к этой
+ * беседе и работает только с ней. Не нашли или сбой — null: событие идёт без id («обход»), как раньше.
+ */
+async function inboundConversationRef(
+  client: RpcClient,
+  organizationId: string,
+  wahaMessageId: string,
+): Promise<string | null> {
+  try {
+    const { data, error } = await client.schema("platform").rpc("ai_agent_runtime_waha_message_conversation_v1", {
+      p_organization_id: organizationId,
+      p_waha_message_id: wahaMessageId,
+    });
+    return !error && typeof data === "string" && UUID_PATTERN.test(data) ? data.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
 
 const defaultDependencies: PlatformWahaWebhookDependencies = {
   createServiceClient: createPlatformSupabaseServiceClient,
@@ -917,7 +939,8 @@ export function createPlatformWahaWebhookHandler(
         body.payload.fromMe === false &&
         !(persisted.deduplicated || projection.deduplicated)
       ) {
-        scheduleAiAgentEvent({ kind: "whatsapp_inbound", ref: null });
+        const ref = await inboundConversationRef(client, config.organizationId, descriptor.payloadId);
+        (dependencies.scheduleAiAgentEvent ?? scheduleAiAgentEvent)({ kind: "whatsapp_inbound", ref });
       }
       return json(200, {
         ok: true,

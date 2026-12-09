@@ -37,7 +37,7 @@ Exact callbacks are `https://crm.evoadmissions.com/auth/staff` and
 `https://app.evoadmissions.com/auth/callback`.
 
 At the preparation checkpoint, both authoritative nameservers returned
-`72.62.119.112` with TTL 300; final Caddy validation had passed without reload.
+`<production-host>` with TTL 300; final Caddy validation had passed without reload.
 That checkpoint is superseded by the [launch-plan receipt](../docs/EVO_LAUNCH_PLAN.md):
 CI `35166365096` and managed release `35167122534` succeeded for
 `62b16ca8a12d8181ffbad03a000ca0695cb59689`. Server readback at 00:43:03 UTC

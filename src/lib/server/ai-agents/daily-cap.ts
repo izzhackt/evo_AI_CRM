@@ -95,18 +95,21 @@ export async function recordWhatsappDailyCapReached(args: Readonly<{
   organizationId: string;
   target: Readonly<{ key: string; model: string | null; agentVersion: number | null }>;
   capCents: number;
+  /** Вид события, остановленного лимитом; по умолчанию — входящий WhatsApp. */
+  triggerKind?: string;
   deps: AiAgentsRuntimeDeps;
 }>): Promise<DailyCapRecord> {
   try {
     const nowMs = args.deps.now();
+    const triggerKind = args.triggerKind ?? "whatsapp_inbound";
     const reserved = await callRpc(args.client, AI_AGENT_RUNTIME_RPC.runReserve, {
       p_organization_id: args.organizationId,
       p_key: args.target.key,
-      p_trigger_kind: "whatsapp_inbound",
-      p_dedupe_key: dailyCapRecordKey(nowMs),
+      p_trigger_kind: triggerKind,
+      p_dedupe_key: dailyCapRecordKey(nowMs, triggerKind),
       p_started_by_membership_id: null,
       p_send_authority_sha256: null,
-      p_prompt_preview: "Новое сообщение в WhatsApp",
+      p_prompt_preview: triggerKind === "whatsapp_inbound" ? "Новое сообщение в WhatsApp" : "Новая заявка с сайта",
       p_model: args.target.model,
       p_agent_version: args.target.agentVersion,
     });
@@ -120,7 +123,7 @@ export async function recordWhatsappDailyCapReached(args: Readonly<{
       status: "budget_reached",
       endedAt: new Date(nowMs).toISOString(),
       errorCode: AI_AGENT_DAILY_BUDGET_REACHED_CODE,
-      errorMessage: dailyCapReachedMessage(args.capCents),
+      errorMessage: dailyCapReachedMessage(args.capCents, triggerKind),
     };
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const updated = await callRpc(args.client, AI_AGENT_RUNTIME_RPC.runUpdate, {

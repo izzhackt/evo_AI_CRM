@@ -185,6 +185,7 @@ test("dispatch: запуск по событию действительно ид
   let reserveCalls = 0;
   const service = fakeRpc({
     ai_agent_runtime_dispatch_targets_v1: () => ({ data: [TARGET] }),
+    ai_agent_runtime_daily_spend_v1: NO_SPEND,
     ai_agent_runtime_run_reserve_v1: () => { reserveCalls += 1; return { data: { reserved: false, reason: "run_in_progress", existingRunId: RUN_OLD } }; },
     ai_agent_runtime_runs_open_v1: () => ({ data: [
       { runId: RUN_OLD, agentKey: "sales", sessionId: "sesn_old", status: "running", startedAt: new Date(NOW - 60_000).toISOString(), lastReconciledAt: null },

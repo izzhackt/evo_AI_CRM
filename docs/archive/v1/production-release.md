@@ -630,7 +630,7 @@ docker compose -p evo-crm \
 docker compose -p evo-crm \
   -f "$EVO_RELEASE_REPO/docker-compose.prod.yml" ps waha
 curl -fsS --max-time 20 -o /dev/null \
-  https://evo-crm.72.62.119.112.sslip.io/login
+  https://evo-crm.<production-host>.sslip.io/login
 ```
 
 A healthy WAHA process does not prove that the canonical `evo-inbox` session is
@@ -648,7 +648,7 @@ docker compose -p evo-crm \
 docker compose -p evo-crm \
   -f "$EVO_RELEASE_REPO/docker-compose.prod.yml" ps lead-agent
 curl -fsS --max-time 20 -o /dev/null \
-  https://evo-crm.72.62.119.112.sslip.io/login
+  https://evo-crm.<production-host>.sslip.io/login
 ```
 
 Container health proves only the process health endpoint. It does not prove
@@ -663,7 +663,7 @@ docker compose -p evo-crm \
 docker compose -p evo-crm \
   -f "$EVO_RELEASE_REPO/docker-compose.prod.yml" ps app
 curl -fsS --max-time 20 -o /dev/null \
-  https://evo-crm.72.62.119.112.sslip.io/login
+  https://evo-crm.<production-host>.sslip.io/login
 ```
 
 Stop and roll back this boundary if either health or fallback HTTP fails.
@@ -680,7 +680,7 @@ docker compose -p evo-inbox \
   -f "$EVO_RELEASE_REPO/agent-lead2-inbox/deploy/docker-compose.inbox.prod.yml" \
   ps waha
 curl -fsS --max-time 20 \
-  https://evo-inbox.72.62.119.112.sslip.io/api/health
+  https://evo-inbox.<production-host>.sslip.io/api/health
 ```
 
 ### 8.5 EVO Inbox application
@@ -695,7 +695,7 @@ docker compose -p evo-inbox \
   -f "$EVO_RELEASE_REPO/agent-lead2-inbox/deploy/docker-compose.inbox.prod.yml" \
   ps app
 curl -fsS --max-time 20 \
-  https://evo-inbox.72.62.119.112.sslip.io/api/health
+  https://evo-inbox.<production-host>.sslip.io/api/health
 ```
 
 ### 8.6 EVO edge
@@ -731,11 +731,11 @@ check_edge_url() {
   esac
 }
 
-check_edge_url 'https://evo-crm.72.62.119.112.sslip.io/login'
-check_edge_url 'https://evo-inbox.72.62.119.112.sslip.io/api/health'
-check_edge_url 'https://invite-bishkek.72.62.119.112.sslip.io/'
-check_edge_url 'https://inbox.72.62.119.112.sslip.io/'
-check_edge_url 'https://codex.72.62.119.112.sslip.io/'
+check_edge_url 'https://evo-crm.<production-host>.sslip.io/login'
+check_edge_url 'https://evo-inbox.<production-host>.sslip.io/api/health'
+check_edge_url 'https://invite-bishkek.<production-host>.sslip.io/'
+check_edge_url 'https://inbox.<production-host>.sslip.io/'
+check_edge_url 'https://codex.<production-host>.sslip.io/'
 ```
 
 ## 9. Verify the final production boundary
@@ -778,7 +778,7 @@ fallback deployment and not permission to change DNS:
 for canonical_host in crm.evoadmissions.com inbox.evoadmissions.com
 do
   if getent ahostsv4 "$canonical_host" | awk '{print $1}' \
-    | grep -qx '72.62.119.112'
+    | grep -qx '<production-host>'
   then
     if curl -fsS --max-time 20 -o /dev/null \
       "https://${canonical_host}/"
@@ -789,7 +789,7 @@ do
         "$canonical_host"
     fi
   else
-    printf 'DNS_BLOCKED %s does not resolve to 72.62.119.112\n' \
+    printf 'DNS_BLOCKED %s does not resolve to <production-host>\n' \
       "$canonical_host"
   fi
 done | tee "$EVO_RELEASE_EVIDENCE/canonical-dns-check.txt"

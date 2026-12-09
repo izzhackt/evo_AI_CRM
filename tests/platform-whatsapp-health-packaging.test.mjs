@@ -148,20 +148,7 @@ test("migration 321 exists, is additive, and its copy matches the rules in the a
   assert.match(read("supabase/tests/platform_whatsapp_health_alerts.sql"), /A321_WHATSAPP_HEALTH_ALERTS_SUITE_PASSED/u);
 });
 
-test("the runbook and the deploy note describe the alert, the timer install and the rollback", () => {
-  const runbook = read("docs/runbooks/whatsapp-go-live.md");
-  assert.match(runbook, /Тревога об отключении и тишине/u);
-  for (const phrase of [
-    "evo-whatsapp-health.timer",
-    "systemctl disable --now evo-whatsapp-health.timer",
-    "/app/whatsapp-health-maintenance.mjs",
-    "миграция 321",
-    "EVO_PLATFORM_WAHA_INGRESS_ENABLED",
-    "10 минут",
-    "3 рабочих часа",
-  ]) {
-    assert.ok(runbook.includes(phrase), phrase);
-  }
+test("the deploy note describes the alert, the timer install and the rollback", () => {
   const deploy = read("deploy/whatsapp/README.md");
   assert.match(deploy, /systemctl enable --now evo-whatsapp-health\.timer/u);
   assert.match(deploy, /systemctl disable --now evo-whatsapp-health\.timer/u);

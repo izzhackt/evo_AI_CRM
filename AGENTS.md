@@ -239,7 +239,7 @@ instructions to run a full heavy suite for every change or release candidate.
 
 - Latest September10 continuation approves the audited business gaps and adds
   universities with real pictures/details/deadlines, production update and
-  same-server localhost tunnel. Read
+  production update. Read
   `docs/design/v3/business-operations-universities-run-plan.md` first. It extends
   the team candidate, canonical Sales/Finance/Admissions and existing reviewed
   university catalog boundary056. Keep staff-only records out of Student DTOs.
@@ -259,8 +259,7 @@ instructions to run a full heavy suite for every change or release candidate.
   Native staff chat/tasks must work independently; prepare activation instructions.
   Do not extend the earlier fictional Student QA permission to staff identities.
 - Latest September 9 owner direction: release the implemented Student/Admissions
-  work without a new backup for now and expose the same server through a local
-  SSH tunnel. See the narrow owner waiver in `docs/EVO_LAUNCH_PLAN.md` and the
+  work under a narrow owner waiver recorded in `docs/EVO_LAUNCH_PLAN.md` and the
   latest `docs/PLAN_CHANGES.md`; no backup/restore success may be fabricated, and
   all other release controls remain. At that time a cloud Supabase project was
   the single persistent product source; production has run on the self-hosted
@@ -269,19 +268,16 @@ instructions to run a full heavy suite for every change or release candidate.
   requested. Resolve the exact single-account target
   and dependencies before consolidation; no permanent one-user product limit,
   Auth bypass or removal of Student-private authority is authorized.
-- Since 2026-10-20 00:47 UTC the production database is the self-hosted
-  Supabase on hermes-vps (`/opt/evo-supabase`, public address
-  `https://supabase.evoadmissions.com`), and since 2026-11-04 it is the only
-  database path: the cloud branch was removed from the release workflow, the
-  schema ledger, the env contract, operator scripts and the application
-  (#1271, ADR 0037). Do not add a cloud or second-database path, a target
-  selector or a fallback: an unreachable self-hosted Supabase stops the release.
-  The owner cancelled the cloud plan on 2026-11-04 and decided not to return;
-  only the owner may delete the old cloud project. There are no backups of the
-  self-hosted database yet, by owner decision; the owner will say when.
-  ADR 0034 records the cutover and ADR 0037 supersedes ADR 0024; the order of
-  the cutover is in `docs/runbooks/selfhosted-cutover.md` (history) and the
-  current facts in `docs/runbooks/infrastructure-map.md`.
+- Since 2026-10-20 the production database is the self-hosted Supabase, and
+  since 2026-11-04 it is the only database path: the cloud branch was removed
+  from the release workflow, the schema ledger, the env contract, operator
+  scripts and the application (#1271, ADR 0037). Do not add a cloud or
+  second-database path, a target selector or a fallback: an unreachable
+  self-hosted Supabase stops the release. The owner cancelled the cloud plan on
+  2026-11-04 and decided not to return; only the owner may delete the old cloud
+  project. Server details and operating state are in the private repository
+  `izzhackt/evo-ops` (owner only). ADR 0034 records the cutover and ADR 0037
+  supersedes ADR 0024.
 - The current September 9 owner-authorized run is
   `docs/design/v3/student-admissions-run-plan.md`: extend the existing Student
   Portal with native English/career-interest tests and implement China/Malaysia
@@ -447,7 +443,7 @@ instructions to run a full heavy suite for every change or release candidate.
   `desktop-linux`, `default`, or another container context, and do not claim
   local container validation unless it ran on OrbStack.
 - This policy applies only to local macOS execution. It does not change the
-  remote Docker Compose runtime on `hermes-vps`.
+  remote Docker Compose runtime on the production server.
 
 ## EVO Knowledge Base Conventions
 
@@ -480,9 +476,11 @@ instructions to run a full heavy suite for every change or release candidate.
 
 ## Production Server
 
-- Target server: `hermes-vps` (`root@72.62.119.112` via SSH config).
-- Target path: `/opt/evo-crm`.
-- Current public URLs: `https://crm.evoadmissions.com` for staff and
+Server address, paths, ports, containers, jobs and recovery notes live only in
+the private repository `izzhackt/evo-ops` (owner access). Do not copy them back
+into this public repository, issues or PR descriptions.
+
+- Public URLs: `https://crm.evoadmissions.com` for staff and
   `https://app.evoadmissions.com` for Students, both on the same app. Domain
   cutover was accepted on 2026-09-17; `docs/EVO_LAUNCH_PLAN.md` records the exact
   release, DNS/TLS, edge and Auth proof. Real Student sign-in is not claimed.
@@ -491,15 +489,10 @@ instructions to run a full heavy suite for every change or release candidate.
   `https://crm.evoadmissions.com/auth/staff`; Student callback is exactly
   `https://app.evoadmissions.com/auth/callback`.
 - Release health is exactly `https://crm.evoadmissions.com/api/health`.
-  The retired sslip origin uses GET-only navigation redirects; never redirect
-  auth POSTs or restore sslip as an active app fallback. See `deploy/README.md`.
-- Production runs with `docker compose -f docker-compose.prod.yml` as project
-  `evo-crm`.
-- The app container is `evo-crm-app-1`, image `evo-crm:latest`, private network
-  alias `evo-crm-app:3000`.
-- Public EVO routes should be served by `evo-edge-caddy` on `evo_public_web`
-  (config in `deploy/edge/`), not by `/opt/acadis` or any `acadis_*` Docker
-  network.
+  The retired technical origin uses GET-only navigation redirects; never redirect
+  auth POSTs or restore it as an active app fallback. See `deploy/README.md`.
+- Production runs from `docker-compose.prod.yml` as project `evo-crm`; the
+  public edge config is in `deploy/edge/`.
 - Do not introduce new EVO dependencies on the `acadis_*` Docker networks;
   Arcadis/acadis is a separate project boundary. EVO services should use their
   own Compose projects and neutral EVO-owned proxy/network names.
@@ -526,16 +519,12 @@ instructions to run a full heavy suite for every change or release candidate.
   log out or restart a session, and never enable broadcasts or auto-replies
   without the owner's explicit permission. AI only writes drafts for staff
   review. The Admin links WhatsApp himself from «Настройки → Интеграции».
-- `/opt/evo-crm/.env.waha` keeps only `WAHA_API_KEY=sha512:<hash>`; the plain
-  key lives only in the Supabase Vault runtime binding. Keep separate secrets
-  for the WAHA webhook HMAC and for Wazzup.
-- Public EVO routes go through `evo-edge-caddy` on `evo_public_web`; its
-  config in Git is `deploy/edge/` (`Caddyfile.evo-edge`,
-  `docker-compose.edge.yml`). The running container (checked 03.12.2026) still
-  mounts its files from the old release snapshot
-  `/opt/evo-releases/ee8a825…/repo/agent-lead2-inbox/deploy/`, so that server
-  folder is live; see `deploy/edge/README.md`. No EVO service may depend on
-  `acadis_*` networks.
+- The WAHA key lives only in the Supabase Vault runtime binding (server file
+  locations: private `izzhackt/evo-ops`). Keep separate secrets for the WAHA
+  webhook HMAC and for Wazzup.
+- Public EVO routes go through `evo-edge-caddy`; its config in Git is
+  `deploy/edge/` (`Caddyfile.evo-edge`, `docker-compose.edge.yml`); see
+  `deploy/edge/README.md`. No EVO service may depend on `acadis_*` networks.
 - Runbooks: `docs/runbooks/wazzup-whatsapp.md`,
   `docs/runbooks/whatsapp-go-live.md`, `docs/runbooks/whatsapp-history-import.md`.
 

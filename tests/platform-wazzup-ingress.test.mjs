@@ -232,7 +232,7 @@ test("a missing or malformed token in the environment is 503 before the body is 
 
 test("a Host other than crm.evoadmissions.com is 404 with no body, before the token is looked at", async () => {
   const { handler, state } = harness();
-  for (const host of ["app.evoadmissions.com", "evo-crm.72.62.119.112.sslip.io", "crm.evoadmissions.com.evil.test", "evil-crm.evoadmissions.com", "localhost:3000", ""]) {
+  for (const host of ["app.evoadmissions.com", "evo-crm.203.0.113.10.sslip.io", "crm.evoadmissions.com.evil.test", "evil-crm.evoadmissions.com", "localhost:3000", ""]) {
     const request = new Request(url({ host: "crm.evoadmissions.com" }), {
       method: "POST",
       headers: { ...(host === "" ? {} : { host }), "x-evo-wazzup-ip": "203.0.113.7" },

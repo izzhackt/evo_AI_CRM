@@ -159,7 +159,7 @@ test("callback POST fails closed for cross-origin, ambiguous headers or CSRF", (
     { origin: "https://user:pass@app.evoadmissions.com" },
     { origin: "https://app.evoadmissions.com/path" },
     { origin: "https://crm.evoadmissions.com", host: "crm.evoadmissions.com" },
-    { origin: "https://evo-crm.72.62.119.112.sslip.io", host: "evo-crm.72.62.119.112.sslip.io" },
+    { origin: "https://evo-crm.203.0.113.10.sslip.io", host: "evo-crm.203.0.113.10.sslip.io" },
     { host: "attacker.invalid" },
     { host: "app.evoadmissions.com, attacker.invalid" },
     { forwardedHost: "attacker.invalid" },

@@ -74,7 +74,7 @@ Read-only verification on `hermes-vps`, `/opt/evo-crm`, at `00:59:23` confirmed:
   `rollback-command.sh` is mode `0700`. Its recorded predecessor remains the
   [accepted September 9 release](2026-09-09-student-admissions-production.md),
   `v3-r34391907814-a1-76c62b90`, not a frozen V1 runtime.
-- HTTPS `/api/health` at `https://evo-crm.72.62.119.112.sslip.io` returned 200
+- HTTPS `/api/health` at `https://evo-crm.<production-host>.sslip.io` returned 200
   from Hermes with ordinary certificate validation; no TLS bypass was used.
 - The coordinator disarmed after acceptance. A separate GitHub API read at
   `00:59:55` confirmed `EVO_PRODUCTION_RELEASE_ARMED=false`; the variable's

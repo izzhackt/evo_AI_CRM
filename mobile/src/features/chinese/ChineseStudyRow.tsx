@@ -1,6 +1,6 @@
 // Строка «Китайский» на «Учёбе» (09.12.2026): ведёт в раздел и одной строкой говорит, когда следующий урок или что запись есть.
 // Показывается, только когда раздел доступен студенту (`useChineseAccess`); сбой чтения строку не прячет: раздел сам покажет ошибку.
-import { Video } from "lucide-react-native";
+import { ChineseIcon } from "@/features/hub/language-icons";
 import { View } from "react-native";
 
 import { chineseLessonState, chineseLessonWhen } from "@web/lib/portal/chinese-lesson";
@@ -24,7 +24,7 @@ export function ChineseStudyRow({ index }: { index: number }) {
   return (
     <EnterItem index={index}>
       <NavCard label={sub ? `${title}. ${sub}` : title} onPress={() => openSection("chinese", "/chinese")} testID="study-chinese">
-        <IconTile icon={Video} />
+        <IconTile icon={ChineseIcon} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="body" style={font.rowTitle}>
             {title}

@@ -952,7 +952,7 @@ test("a lead made by an unknown number is «Номер …» on the lead card, t
   assert.match(tasks, /sourceLead=\{sourceLead\}/u);
   const leadCards = read("src/components/staff/tasks/next/TaskSourceCards.tsx");
   assert.match(leadCards, /const name = lead\.clientDisplayName \?\? "Имя клиента не указано";/u);
-  assert.match(leadCards, /title=\{callerDisplayName\(name\)\}/u);
+  assert.match(leadCards, /title=\{callerDisplayName\(name, lead\.clientPhone\)\}/u);
   assert.match(leadCards, /`\/pipeline\?q=\$\{encodeURIComponent\(lead\.clientDisplayName \?\? ""\)\}`/u, "the pipeline search link keeps the database name");
   // The board («Новый вид»): the card (text and title), the side panel (title and the close menu) and the «closed» line.
   assert.match(read("src/components/staff/pipeline-next/pipeline-next-model.ts"),
@@ -985,7 +985,7 @@ test("callback task: the Today row and the task panel name the client, and only 
   for (const title of ["Перезвонить родителям", "Перезвонить клиенту завтра", "Подготовить документы", "перезвонить клиенту", ""]) {
     assert.equal(isCallbackTaskTitle(title), false, `«${title}» is not a telephony call-back task`);
   }
-  assert.match(source, /name: callerDisplayName\(lead\.clientDisplayName\)/u, "a lead made from an unknown number is named as in «Заявки» and «Сегодня»");
+  // The name of a lead made from an unknown number («Номер …», with the whole number since 418) is behaviour: tests/v3-today-speed.test.mjs.
   assert.match(source, /catch \{\s*return null;/u, "a failed read leaves the row as it was");
   const main = read("src/app/(staff)/main/page.tsx");
   assert.match(main, /const taskLeads = dial\.status === "ready"\s*\? await readTodayTaskLeads\(actor, \{ bands: sections\.flatMap\(\(section\) => section\.queue\.bands\) \}, await early\.taskLeads\)\s*: null;/u, "no extra reads while dial is closed to this employee; the read starts early (see tests/v3-today-speed.test.mjs)");

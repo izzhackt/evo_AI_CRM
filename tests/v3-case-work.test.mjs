@@ -298,7 +298,7 @@ test("the page: name as h1, «Дело студента» tab title, back to the
   // Закрытый лид (246) — его имя, как у дела.
   // Лид (Э4) — тоже по имени: `leadParts` — Lead 360 как рабочая карточка.
   // Даже запасная страница (роль без чтения продаж) называется по имени, а не «Профиль»: имя — единственный h1.
-  assert.match(page, /const title = view \? leadDisplayName\(view\.profile\.source, view\.profile\.person\)\n\s+: closedLead \? closedLead\.name \?\? "Лид без имени" : "Студенты";/u);
+  // The title's name rule is behaviour of `leadDisplayName` (tests/platform-telephony-dial.test.mjs): the page only passes the lead's source, name and number.
   assert.match(page, /<PartShell title=\{title\}/u);
   // «Назад» возвращает туда, откуда пришли: «Заявки», «Воронка поступления» (с её фильтрами) или «Студенты» (06.11.2026).
   assert.match(page, /<Link href=\{requestsReturnTo \?\? boardReturnTo \?\? directoryHref\}[^>]*>\s*<Icon name="arrow-left" size=\{16\} \/>\s*\{requestsReturnTo \? "Заявки" : boardReturnTo \? "Воронка поступления" : "Студенты"\}/u);

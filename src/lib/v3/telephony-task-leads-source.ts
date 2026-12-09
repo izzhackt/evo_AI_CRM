@@ -25,7 +25,7 @@ export async function readLeadRef(actor: ActivePlatformActor, leadId: string): P
   try {
     const lead = await readStaffTaskLeadContext(actor, leadId);
     // Лид, которого завёл звонок с неизвестного номера, называется здесь так же, как в «Заявках» и в «Сегодня».
-    return Object.freeze({ leadId: lead.leadId, name: callerDisplayName(lead.clientDisplayName), href: leadCardHref(lead.leadId) });
+    return Object.freeze({ leadId: lead.leadId, name: callerDisplayName(lead.clientDisplayName, lead.clientPhone), href: leadCardHref(lead.leadId) });
   } catch {
     return null;
   }
@@ -44,7 +44,7 @@ export async function readTaskLeadRefs(actor: ActivePlatformActor, tasks: readon
     const byTask = new Map<string, StaffTaskLeadRef>(refs.map((ref) => [ref.taskId, ref]));
     return Object.freeze(Object.fromEntries(tasks.flatMap((task): [string, TaskLeadRef][] => {
       const ref = byTask.get(task.id.toLowerCase());
-      return ref ? [[task.key, Object.freeze({ leadId: ref.leadId, name: callerDisplayName(ref.clientDisplayName), href: leadCardHref(ref.leadId) })]] : [];
+      return ref ? [[task.key, Object.freeze({ leadId: ref.leadId, name: callerDisplayName(ref.clientDisplayName, ref.clientPhone), href: leadCardHref(ref.leadId) })]] : [];
     })));
   } catch {
     return Object.freeze({});

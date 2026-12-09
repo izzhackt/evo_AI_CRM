@@ -28,6 +28,10 @@ export async function readStaffTaskContext(actor: ActivePlatformActor, taskId: s
   });
   return { leadId: data.lead_id, outcomes, truncated: data.outcomes_truncated };
 }
+/** Номер клиента лида (418): терпимое чтение — нет поля, не строка или слишком длинная строка значат «номера нет». */
+function staffTaskClientPhone(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 && value.length <= 64 ? value : null;
+}
 export async function readStaffTaskLeadContext(actor: ActivePlatformActor, leadId: string) {
   assertStaff(actor);
   const client = await createSupabaseServerClient();
@@ -37,12 +41,12 @@ export async function readStaffTaskLeadContext(actor: ActivePlatformActor, leadI
     || (data.next_action !== null && (typeof data.next_action !== "string" || data.next_action.length > 1000))
     || (data.next_action_due_date !== null && (typeof data.next_action_due_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data.next_action_due_date)))
     || typeof data.can_open_pipeline !== "boolean") throw new Error("Lead task context is unavailable.");
-  return { leadId: data.lead_id as string, clientDisplayName: data.client_name as string,
+  return { leadId: data.lead_id as string, clientDisplayName: data.client_name as string, clientPhone: staffTaskClientPhone(data.client_phone),
     workflowVersion: data.workflow_version as string, nextActionText: data.next_action as string | null,
     nextActionDueDate: data.next_action_due_date as string | null, canOpenPipeline: data.can_open_pipeline as boolean };
 }
-/** Лид и имя клиента задачи (`staff_task_lead_refs_v1`, миграция 367). */
-export type StaffTaskLeadRef = Readonly<{ taskId: string; leadId: string; clientDisplayName: string }>;
+/** Лид, имя и номер клиента задачи (`staff_task_lead_refs_v1`, миграции 367, 418). */
+export type StaffTaskLeadRef = Readonly<{ taskId: string; leadId: string; clientDisplayName: string; clientPhone: string | null }>;
 
 /** Не больше, чем принимает функция базы за одно чтение. */
 export const STAFF_TASK_LEAD_REFS_LIMIT = 50;
@@ -66,7 +70,7 @@ export async function readStaffTaskLeadRefs(actor: ActivePlatformActor, taskIds:
     const value = row as Record<string, unknown>;
     const taskId = staffTaskUuid(value.task_id), leadId = staffTaskUuid(value.lead_id);
     if (!taskId || !leadId || !asked.delete(taskId) || typeof value.client_name !== "string" || value.client_name.length > 1000) throw new Error("Task lead refs are unavailable.");
-    return { taskId, leadId, clientDisplayName: value.client_name };
+    return { taskId, leadId, clientDisplayName: value.client_name, clientPhone: staffTaskClientPhone(value.client_phone) };
   });
   return refs;
 }

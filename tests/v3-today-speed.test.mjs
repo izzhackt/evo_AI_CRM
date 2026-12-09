@@ -96,6 +96,20 @@ test("«Сегодня»: лиды видимых задач-перезвоно�
   assert.equal(result[callbacks[0].key].href, `/profile?id=${encodeURIComponent(id(5000))}`);
 });
 
+test("строка задачи-перезвона называет клиента неизвестного номера целиком, если база отдала номер (418)", async () => {
+  const mask = "Звонок +996 ••• 12 46 64";
+  const { readTodayTaskLeads, readTaskLeadRefs } = leadsSource((ids) => ids.map((taskId, index) => ({
+    taskId, leadId: id(5000 + index), clientDisplayName: mask, clientPhone: index === 0 ? "+996700124664" : index === 1 ? "+996700999999" : null,
+  })));
+  const callbacks = [1, 2, 3].map((n) => taskItem(n));
+  const today = await readTodayTaskLeads(admin, bandOf(callbacks));
+  assert.equal(today[callbacks[0].key].name, "Номер +996 700 12 46 64", "номер клиента вместо маски");
+  assert.equal(today[callbacks[1].key].name, "Номер +996 ••• 12 46 64", "чужой номер имени не подставляется");
+  assert.equal(today[callbacks[2].key].name, "Номер +996 ••• 12 46 64", "нет номера — прежнее имя");
+  const queue = await readTaskLeadRefs(admin, [{ key: callbacks[0].key, id: id(1) }]);
+  assert.equal(queue[callbacks[0].key].name, "Номер +996 700 12 46 64");
+});
+
 test("«Сегодня»: предел 15 строк сохранён, задача без записи ответа (лид закрыт или недоступен) остаётся без клиента", async () => {
   const { readTodayTaskLeads, calls } = leadsSource((ids) => refsFor(ids).filter((_ref, index) => index !== 1));
   const items = Array.from({ length: 20 }, (_, index) => taskItem(index + 1));

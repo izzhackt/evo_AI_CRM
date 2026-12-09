@@ -7388,6 +7388,32 @@ SQL
       exit 1
     fi
   fi
+  # «Полный номер в задачах» (migration 418, 09.12.2026). Matched by name, not number. A second apply refuses
+  # (a418_already_applied), then the suite, insisting on its marker: the task lead readers carry the client's phone for
+  # whoever already reads the lead, and nobody else.
+  if [[ "$(basename "$migration")" == *_platform_task_full_phone.sql ]]; then
+    t418_again_log="$(mktemp -t evo-t418-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t418_again_log" 2>&1; then
+      echo "migration 418 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a418_already_applied" "$t418_again_log"; then
+      echo "a second apply of migration 418 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t418_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t418_again_log"
+    task_full_phone_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_task_full_phone.sql </dev/null)"
+    printf '%s\n' "$task_full_phone_log"
+    if ! grep -q 'A418_TASK_FULL_PHONE_SUITE_PASSED' <<<"$task_full_phone_log"; then
+      echo "platform_task_full_phone.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

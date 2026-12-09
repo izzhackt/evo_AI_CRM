@@ -24,6 +24,8 @@ export function TaskMessageCard({ message }: Readonly<{ message: Readonly<{ id: 
 export type TaskLeadCardData = Readonly<{
   leadId: string;
   clientDisplayName: string | null;
+  /** Номер клиента лида: маска в имени неизвестного звонящего заменяется им (418). */
+  clientPhone?: string | null;
   nextActionText: string | null;
   nextActionDueDate: string | null;
   canOpenPipeline: boolean;
@@ -41,7 +43,7 @@ export function TaskLeadCards({ lead, links, composer, urlIntent }: Readonly<{
   return (
     <>
       <WidgetCard
-        title={callerDisplayName(name)}
+        title={callerDisplayName(name, lead.clientPhone)}
         actions={<NewTaskButton key={lead.leadId} composer={composer} urlIntent={urlIntent} showButton label="Новая задача по лиду" variant="outline" />}
       >
         <KeyFacts columns={2} facts={[

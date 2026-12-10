@@ -337,6 +337,18 @@ while IFS= read -r migration; do
     is_fast_migration "$migration" || continue
     fast_applied=$((fast_applied + 1))
   fi
+  # Migration 423 widens the live WhatsApp media bucket by audio/mp4. Production already holds that bucket (config.toml made it
+  # with the 062 set), so the chain seeds it exactly that way first; the suite then proves the bucket was widened.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_media.sql ]]; then
+    docker exec -i "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" <<'SQL'
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('platform-whatsapp-media', 'platform-whatsapp-media', FALSE, 52428800,
+  ARRAY['application/octet-stream', 'application/pdf', 'image/gif', 'image/jpeg', 'image/png', 'image/webp', 'audio/mpeg', 'audio/ogg',
+    'audio/wav', 'video/mp4'])
+ON CONFLICT (id) DO NOTHING;
+SQL
+  fi
   # Preserve one migration-060-compatible direct-chat identity just before
   # 085. Its short numeric identifier is intentionally outside U3's supported
   # E.164-sized range, so the forward migration must leave it untouched rather

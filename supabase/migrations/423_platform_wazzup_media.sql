@@ -26,10 +26,11 @@
 --     хранилище с тем же размером и типом (свидетельство хранилища, а не слово сервера); ошибка - повтор с паузой или
 --     окончательная. Аудит `media.archive.finish`.
 --
--- Скан на вирусы (ClamAV), проверка типа по содержимому, предел 25 МБ и охрана адреса ссылки - в одном серверном модуле
--- src/lib/server/platform-wazzup-media.ts; база их не повторяет, а проверяет то, что может: форму описания и наличие объекта.
--- Набор типов не расширен (он совпадает с `allowed_mime_types` корзины в config.toml): голосовые - audio/ogg, остальное
--- неизвестное - application/octet-stream с именем файла.
+-- Скан на вирусы (ClamAV), проверка типа по содержимому, предел 50 МБ (предел корзины и таблицы) и охрана адреса ссылки - в
+-- одном серверном модуле src/lib/server/platform-wazzup-media.ts; база их не повторяет, а проверяет то, что может: форму
+-- описания и наличие объекта.
+-- Набор типов расширен ровно на audio/mp4 (аудио m4a с iPhone, чтобы его играл плеер в чате): в таблице вложений, в корзине
+-- platform-whatsapp-media и в config.toml одновременно. Остальное неизвестное - application/octet-stream с именем файла.
 --
 -- Forward-only: повтор - a423_already_applied. Хук набора в scripts/test-runners/test-postgres-authorization.sh привязан к имени файла.
 -- ============================================================
@@ -83,6 +84,52 @@ DROP TRIGGER enforce_crm_primary_waha_write ON platform_private.waha_media_objec
 CREATE TRIGGER enforce_media_binding_session_write BEFORE INSERT OR UPDATE OF waha_session_name
   ON platform_private.waha_media_object_bindings
   FOR EACH ROW EXECUTE FUNCTION platform_private.enforce_media_binding_session_write();
+
+-- Тип audio/mp4 (m4a): таблица вложений и корзина. Остальные виды и типы прежние (062).
+ALTER TABLE platform.communication_message_media
+  DROP CONSTRAINT communication_message_media_mime_type_check,
+  DROP CONSTRAINT communication_message_media_archived_shape_check,
+  ADD CONSTRAINT communication_message_media_mime_type_check CHECK (
+    mime_type IS NULL
+    OR mime_type IN ('application/octet-stream', 'application/pdf', 'image/gif', 'image/jpeg', 'image/png', 'image/webp',
+      'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'video/mp4')),
+  ADD CONSTRAINT communication_message_media_archived_shape_check CHECK (
+    (
+      archival_status = 'archived'
+      AND mime_type IS NOT NULL AND file_name IS NOT NULL AND file_size_bytes IS NOT NULL AND archived_at IS NOT NULL
+      AND (
+        (media_kind = 'image' AND mime_type IN ('image/gif', 'image/jpeg', 'image/png', 'image/webp'))
+        OR (media_kind = 'video' AND mime_type = 'video/mp4')
+        OR (media_kind = 'audio' AND mime_type IN ('audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav'))
+        OR (media_kind = 'pdf' AND mime_type = 'application/pdf')
+        OR (media_kind = 'file' AND mime_type = 'application/octet-stream')
+      )
+    )
+    OR (
+      archival_status <> 'archived' AND media_kind = 'file'
+      AND mime_type IS NULL AND file_name IS NULL AND file_size_bytes IS NULL AND archived_at IS NULL
+    )
+  );
+
+DO $a423_bucket$
+BEGIN
+  -- Корзина, если она уже заведена, обязана быть ровно той, что описана в config.toml до этой миграции: иначе не чиним молча,
+  -- а падаем. Если её нет (голый Postgres тестов), её заведёт config.toml уже с новым набором.
+  IF to_regclass('storage.buckets') IS NOT NULL
+    AND EXISTS (SELECT 1 FROM storage.buckets b WHERE b.id = 'platform-whatsapp-media') THEN
+    IF NOT EXISTS (SELECT 1 FROM storage.buckets b WHERE b.id = 'platform-whatsapp-media' AND NOT b.public
+      AND b.file_size_limit = 52428800
+      AND b.allowed_mime_types = ARRAY['application/octet-stream', 'application/pdf', 'image/gif', 'image/jpeg', 'image/png',
+        'image/webp', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'video/mp4']) THEN
+      RAISE EXCEPTION 'a423_whatsapp_media_bucket_drift' USING ERRCODE = '55000';
+    END IF;
+    UPDATE storage.buckets
+    SET allowed_mime_types = ARRAY['application/octet-stream', 'application/pdf', 'image/gif', 'image/jpeg', 'image/png',
+      'image/webp', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'video/mp4']
+    WHERE id = 'platform-whatsapp-media';
+  END IF;
+END
+$a423_bucket$;
 
 CREATE INDEX wazzup_event_projections_media_idx
   ON platform_private.wazzup_event_projections (organization_id, updated_at, event_id)
@@ -235,7 +282,7 @@ BEGIN
       OR NOT (
         (v_kind = 'image' AND v_mime IN ('image/gif', 'image/jpeg', 'image/png', 'image/webp'))
         OR (v_kind = 'video' AND v_mime = 'video/mp4')
-        OR (v_kind = 'audio' AND v_mime IN ('audio/mpeg', 'audio/ogg', 'audio/wav'))
+        OR (v_kind = 'audio' AND v_mime IN ('audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav'))
         OR (v_kind = 'pdf' AND v_mime = 'application/pdf')
         OR (v_kind = 'file' AND v_mime = 'application/octet-stream')
       ) THEN

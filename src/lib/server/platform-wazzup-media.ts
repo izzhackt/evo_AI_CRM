@@ -4,8 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { UPLOAD_MAX_BYTES } from "../portal/upload-limits.ts";
-import { ClamdScanError, scanBytesWithClamd } from "./clamd-malware-scanner.ts";
+import { CLAMD_MAX_SCAN_BYTES, ClamdScanError, scanBytesWithClamd } from "./clamd-malware-scanner.ts";
 import {
   getPlatformMessagingBackendConfig,
   type PlatformMessagingBackendConfig,
@@ -25,18 +24,20 @@ import { isPlatformWazzupIngressEnabled } from "./platform-wazzup-ingress-config
  *  - только https, порт 443, без логина, имя хоста - `wazzup24.com` / `wazzup24.ru` или их поддомен (файлы лежат на
  *    store.wazzup24.com); IP-адреса и любые другие хосты отказ. Редиректы вручную, не больше 2, каждый адрес проверяется так же;
  *  - ключ Wazzup и любые заголовки авторизации НЕ отправляются (ссылка открыта; требует ли она ключ, документация не говорит);
- *  - предел 25 МБ (общий предел загрузки CRM): по заголовку длины и по прочитанному потоку; таймаут 30 с на всё скачивание;
- *  - тип - только по сигнатуре файла: фото JPEG/PNG/GIF/WebP, голосовые Ogg и MP3/WAV, видео MP4, PDF, офисные документы
+ *  - предел 50 МБ (предел корзины platform-whatsapp-media): по заголовку длины и по прочитанному потоку; таймаут 90 с на всё
+ *    скачивание;
+ *  - тип - только по сигнатуре файла: фото JPEG/PNG/GIF/WebP, голосовые Ogg, MP3/WAV и M4A, видео MP4, PDF, офисные документы
  *    (OOXML/старый Office) и простой текст как «документ». Остальное и несовпадение с заявленным типом Wazzup - отказ.
  * Журнал и ошибки - только фиксированные слова: ни адреса, ни имени файла, ни текста ответа.
  */
 
-export const WAZZUP_MEDIA_MAX_BYTES = UPLOAD_MAX_BYTES;
+export const WAZZUP_MEDIA_MAX_BYTES = CLAMD_MAX_SCAN_BYTES;
 export const WAZZUP_MEDIA_HOST_SUFFIXES: readonly string[] = Object.freeze(["wazzup24.com", "wazzup24.ru"]);
 export const WAZZUP_MEDIA_BUCKET = "platform-whatsapp-media";
-const FETCH_TIMEOUT_MS = 30_000;
+const FETCH_TIMEOUT_MS = 90_000;
 const MAX_REDIRECTS = 2;
-const LEASE_SECONDS = 180;
+// Аренда покрывает скачивание (90 с), скан (до 30 с) и загрузку в корзину.
+const LEASE_SECONDS = 300;
 const WORKER_REF = "platform-wazzup-media";
 const MAX_URL_LENGTH = 2048;
 
@@ -97,9 +98,9 @@ export function classifyWazzupMedia(
   else if (ascii(bytes, 0, "OggS")) found = { kind: "audio", mime: "audio/ogg", extension: "ogg" };
   else if (ascii(bytes, 0, "ID3") || (bytes[0] === 0xff && ((bytes[1] ?? 0) & 0xe0) === 0xe0)) found = { kind: "audio", mime: "audio/mpeg", extension: "mp3" };
   else if (ascii(bytes, 4, "ftyp")) {
-    // MP4: видео остаётся видео; звук в MP4 (m4a) корзина как звук не принимает - сохраняется файлом.
+    // MP4: видео остаётся видео; звук в MP4 (m4a) - аудио audio/mp4, его играет плеер в чате.
     found = wazzupType === "audio"
-      ? { kind: "file", mime: "application/octet-stream", extension: "m4a" }
+      ? { kind: "audio", mime: "audio/mp4", extension: "m4a" }
       : { kind: "video", mime: "video/mp4", extension: "mp4" };
   } else if (wazzupType === "document") {
     const zip = startsWith(bytes, [0x50, 0x4b, 0x03, 0x04]);
@@ -109,7 +110,7 @@ export function classifyWazzupMedia(
   }
   if (found === null) return null;
   if (wazzupType === "image" && found.kind !== "image") return null;
-  if (wazzupType === "audio" && found.kind !== "audio" && found.extension !== "m4a") return null;
+  if (wazzupType === "audio" && found.kind !== "audio") return null;
   if (wazzupType === "video" && found.kind !== "video") return null;
   return found;
 }
@@ -247,7 +248,7 @@ export function defaultWazzupMediaDependencies(): WazzupMediaDependencies {
     environment: process.env,
     createServiceClient: createPlatformSupabaseServiceClient,
     fetch: (input, init) => fetch(input, init),
-    scanFile: (bytes) => scanBytesWithClamd(bytes),
+    scanFile: (bytes) => scanBytesWithClamd(bytes, undefined, { maxBytes: WAZZUP_MEDIA_MAX_BYTES }),
     now: Date.now,
     maxItems: 5,
     budgetMs: 20_000,

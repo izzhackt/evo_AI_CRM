@@ -64,8 +64,8 @@ test("the type comes from the content, and a mismatch with the kind Wazzup annou
   assert.equal(classifyWazzupMedia(OGG, "audio/ogg; codecs=opus", "audio")?.mime, "audio/ogg");
   assert.equal(classifyWazzupMedia(MP4, "video/mp4", "video")?.mime, "video/mp4");
   assert.equal(classifyWazzupMedia(PDF, null, "document")?.kind, "pdf");
-  // Voice notes inside MP4 are stored as a file (the bucket has no audio/mp4), never as video.
-  assert.deepEqual(classifyWazzupMedia(MP4, null, "audio")?.kind, "file");
+  // Audio inside MP4 (m4a from iPhone) is audio the chat player can play, never video.
+  assert.deepEqual(classifyWazzupMedia(MP4, null, "audio"), { kind: "audio", mime: "audio/mp4", extension: "m4a" });
   assert.equal(classifyWazzupMedia(ZIP, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "document")?.mime, "application/octet-stream");
   // Refused: an image announced but a PDF delivered, HTML in any wrapper, a zip announced as a photo, unknown bytes, empty.
   assert.equal(classifyWazzupMedia(PDF, null, "image"), null);
@@ -164,6 +164,9 @@ test("a file that fails any check never reaches the bucket and is finished with 
   const huge = world({ claim: claimOf(), response: ok(JPEG, { "content-length": String(WAZZUP_MEDIA_MAX_BYTES + 1) }) });
   await huge.run();
   assert.equal(huge.finishArgs().p_error_code, "too-large");
+
+  // The limit is the 50 MB bucket limit, not the 25 MB portal upload limit.
+  assert.equal(WAZZUP_MEDIA_MAX_BYTES, 50 * 1024 * 1024);
 
   const busy = world({ claim: claimOf(), response: new Response("x", { status: 503 }) });
   await busy.run();

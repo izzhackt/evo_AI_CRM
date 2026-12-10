@@ -278,11 +278,11 @@ SELECT pg_temp.a423_assert(
 -- ---------------------------------------------------------------------------
 -- 3. The finish.
 -- ---------------------------------------------------------------------------
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('platform-whatsapp-media', 'platform-whatsapp-media', FALSE, 52428800,
-  ARRAY['application/octet-stream', 'application/pdf', 'image/gif', 'image/jpeg', 'image/png', 'image/webp', 'audio/mpeg', 'audio/ogg',
-    'audio/wav', 'video/mp4'])
-ON CONFLICT (id) DO NOTHING;
+-- The runner seeds the bucket the way production holds it before 423; the migration widened it by audio/mp4 only.
+SELECT pg_temp.a423_assert((SELECT b.allowed_mime_types = ARRAY['application/octet-stream', 'application/pdf', 'image/gif', 'image/jpeg',
+    'image/png', 'image/webp', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'video/mp4'] AND b.file_size_limit = 52428800 AND NOT b.public
+    FROM storage.buckets b WHERE b.id = 'platform-whatsapp-media'),
+  'the existing WhatsApp media bucket now takes audio/mp4 and nothing else changed');
 -- c1 is the item we archive (photo or whichever was first); read its names.
 SELECT (:'a423_c1'::JSONB ->> 'workId') AS a423_w1, (:'a423_c1'::JSONB ->> 'attemptId') AS a423_a1, (:'a423_c1'::JSONB ->> 'mediaId') AS a423_m1,
   (:'a423_c1'::JSONB ->> 'objectName') AS a423_o1 \gset
@@ -311,6 +311,28 @@ SELECT pg_temp.a423_assert((:'a423_f1'::JSONB ->> 'state') = 'archived'
   'the archived finish fills the descriptor, closes the work and writes the audit event');
 SELECT pg_temp.a423_assert(pg_temp.a423_err(pg_temp.a423_fin(:'a423_w1', :'a423_a1', 'archived', NULL, 'image', 'image/jpeg', 'foto.jpg', '5')) = '55000',
   'a finished item cannot be finished again');
+-- m4a (audio/mp4) is a playable audio descriptor now; audio/mp4 is still not an image, and an unknown type stays refused.
+SAVEPOINT a423_m4a;
+UPDATE platform.communication_message_media SET media_kind = 'audio', mime_type = 'audio/mp4', file_name = 'golos.m4a'
+  WHERE id = :'a423_m1'::UUID;
+SELECT pg_temp.a423_assert((SELECT media_kind = 'audio' AND mime_type = 'audio/mp4' FROM platform.communication_message_media
+    WHERE id = :'a423_m1'::UUID), 'an archived m4a is stored as audio/mp4 audio');
+ROLLBACK TO SAVEPOINT a423_m4a;
+SELECT set_config('a423.m1', :'a423_m1', TRUE) AS a423_m1_setting \gset
+DO $a423_m4a_refusals$
+BEGIN
+  BEGIN
+    UPDATE platform.communication_message_media SET mime_type = 'audio/mp4' WHERE id = current_setting('a423.m1')::UUID;
+    RAISE EXCEPTION 'a423_m4a_image_accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    UPDATE platform.communication_message_media SET media_kind = 'audio', mime_type = 'audio/aac' WHERE id = current_setting('a423.m1')::UUID;
+    RAISE EXCEPTION 'a423_unknown_audio_accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END
+$a423_m4a_refusals$;
 
 -- The re-claimed item (c3 -> c5): a retryable failure waits, the descriptor stays neutral.
 SELECT pg_temp.a423_fin(:'a423_c5'::JSONB ->> 'workId', :'a423_c5'::JSONB ->> 'attemptId', 'retryable_error', 'provider-busy', NULL, NULL, NULL, 'NULL') AS a423_f3 \gset

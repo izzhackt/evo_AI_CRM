@@ -338,7 +338,7 @@ test("declares the exact private Platform document and WhatsApp media buckets an
   assert.match(mediaBucketSection[1], /^file_size_limit\s*=\s*"50MiB"$/m);
   assert.match(
     mediaBucketSection[1],
-    /^allowed_mime_types\s*=\s*\["application\/octet-stream",\s*"application\/pdf",\s*"image\/gif",\s*"image\/jpeg",\s*"image\/png",\s*"image\/webp",\s*"audio\/mpeg",\s*"audio\/ogg",\s*"audio\/wav",\s*"video\/mp4"\]$/m,
+    /^allowed_mime_types\s*=\s*\["application\/octet-stream",\s*"application\/pdf",\s*"image\/gif",\s*"image\/jpeg",\s*"image\/png",\s*"image\/webp",\s*"audio\/mpeg",\s*"audio\/mp4",\s*"audio\/ogg",\s*"audio\/wav",\s*"video\/mp4"\]$/m,
   );
 });
 

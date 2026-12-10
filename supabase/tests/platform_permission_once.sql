@@ -1302,11 +1302,14 @@ BEGIN
   PERFORM pg_temp.pw_same_ids('case snapshot', p_n,
     pg_temp.pw_ids(p_n, format($q$SELECT s.student_case_id FROM unnest(%s) AS u(id), LATERAL platform.staff_student_case_read_snapshot(u.id) AS s WHERE s.access_mode = 'full'$q$, all_cases)),
     t_read, TRUE);
-  -- the register: exactly the visible, not archived records of the year
+  -- the register: exactly the visible, not archived records sold in the year (427: the month is the sale date)
   PERFORM pg_temp.pw_same_ids('register v5', p_n,
     pg_temp.pw_ids(p_n, format($q$SELECT (r ->> 'id')::UUID FROM jsonb_array_elements(platform.read_sales_register_v5(%s, 2026) -> 'rows') AS r$q$, o1)),
     COALESCE((SELECT array_agg(r.id ORDER BY r.id) FROM platform_private.sales_register r
-      WHERE r.id = ANY (t_reg) AND NOT r.archived AND r.report_month BETWEEN DATE '2026-01-01' AND DATE '2026-12-01'), ARRAY[]::UUID[]), TRUE);
+      WHERE r.id = ANY (t_reg) AND NOT r.archived
+        AND CASE WHEN to_regclass('platform_private.sales_fx_rates') IS NULL
+          THEN r.report_month BETWEEN DATE '2026-01-01' AND DATE '2026-12-01'
+          ELSE NULLIF(r.fields ->> 'signing_date', '')::DATE BETWEEN DATE '2026-01-01' AND DATE '2026-12-31' END), ARRAY[]::UUID[]), TRUE);
   -- «Продажи»: the count equals the visible, not archived, not refused records dated in the year
   got := pg_temp.pw_user(p_n, format($q$SELECT platform.staff_sales_count_v1(%s, DATE '2026-01-01', DATE '2026-12-31') ->> 'sales'$q$, o1));
   SELECT count(*) INTO truth_count FROM platform_private.sales_register r

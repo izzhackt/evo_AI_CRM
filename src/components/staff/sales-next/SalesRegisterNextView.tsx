@@ -13,8 +13,8 @@ import { SalesReportNextLazy } from "./SalesNextLazy";
 import { buildSalesSheet } from "./sales-next-sheet";
 import { salesRowData, salesMoney, salesTidy } from "./sales-next-rows";
 import { SALE_SLICE_TITLE } from "../SalesRegisterView";
-import { salesArchiveText, salesCashData, salesHeadlineData, salesMoneyData } from "./sales-next-summary";
-import { salesManagerSummary } from "./sales-next-manager-summary";
+import { salesArchiveText, salesCashData } from "./sales-next-summary";
+import { salesBandData, salesManagersData } from "./sales-next-band";
 import { salesToolbarInputs } from "./sales-next-toolbar";
 
 const dateLabel = (date: string | null) => (date ? date.split("-").reverse().join(".") : "Дата не указана");
@@ -28,7 +28,7 @@ const dateLabel = (date: string | null) => (date ? date.split("-").reverse().joi
 export async function SalesRegisterNextView({ actor, query, dynamics = null, tabs }: Readonly<{ actor: ActivePlatformActor; query: SalesReportQuery; dynamics?: React.ReactNode; tabs?: React.ReactNode }>) {
   const page = await readSalesRegisterPage(actor, query);
   const { workspace, year, month, offset, searchQuery, valid, reportMonth, href, clearFiltersHref, writeAccess, canManage, creating, creatingForm, editingRecord,
-    archiveView, hasFilters, rowFilters, showReportMonth, saleSlice, headlinePeriod, salesCount, target, intakeOptions, initialLead, backHref } = page;
+    archiveView, hasFilters, showReportMonth, saleSlice, headlinePeriod, salesCount, target, intakeOptions, initialLead, backHref } = page;
 
   if (creatingForm) {
     // Новая продажа — отдельная страница формы; форма та же (с её заголовком и «← К отчёту»), в карточке нового вида.
@@ -46,10 +46,10 @@ export async function SalesRegisterNextView({ actor, query, dynamics = null, tab
   const tools = salesToolbarInputs(page, query, actor);
   const managerName = (row: { managerKey: string | null; managerLabel: string }) => workspace?.managerOptions.find((option) => option.key === row.managerKey)?.name ?? salesTidy(row.managerLabel);
   const showAction = canManage && !archiveView;
-  const rows = workspace?.rows.map((row) => salesRowData(row, { year, href: href({ record: row.id }), manager: managerName(row), showReportMonth, actionRequestId: showAction && !row.archived ? randomUUID() : null })) ?? [];
+  const rates = page.rates ?? {};
+  const rows = workspace?.rows.map((row) => salesRowData(row, { year, href: href({ record: row.id }), manager: managerName(row), showReportMonth, rates, actionRequestId: showAction && !row.archived ? randomUUID() : null })) ?? [];
   const savedRow = page.saved;
   const yearOnly = month === undefined;
-  const filedElsewhere = saleSlice === "filed_elsewhere";
   const emptyTitle = offset > 0 ? "На этой странице записей нет." : hasFilters ? "По выбранным фильтрам записей не найдено." : "В выбранном периоде записей нет.";
   const emptyAction = offset > 0 ? { href: href({ offset: "0" }), label: "К началу списка" } : hasFilters ? { href: clearFiltersHref, label: "Сбросить фильтры" } : null;
   const planForm = page.showTargetForm && month && !archiveView
@@ -64,18 +64,18 @@ export async function SalesRegisterNextView({ actor, query, dynamics = null, tab
         ...(writeAccess === "unavailable" ? [{ role: "alert" as const, text: "Не удалось проверить права на запись продажи. Обновите страницу перед добавлением или изменением." }] : []),
         ...((creating || editingRecord) && writeAccess === "denied" ? [{ role: "status" as const, text: "Добавление и исправление продаж доступны Sales Manager." }] : []),
       ]}
-      headline={salesCount && headlinePeriod ? salesHeadlineData(salesCount, { label: headlinePeriod.label, retryHref: href(), filtered: hasFilters, sliceHref: page.saleSliceHref, target: month && !archiveView ? target?.targetCount ?? null : null }) : null}
+      band={workspace && !archiveView ? salesBandData({ totals: page.totals, count: salesCount, workspace, rates: page.rates, target: month ? target?.targetCount ?? null : null,
+        planRead: page.management.status === "ready" && Boolean(month), filtered: hasFilters, undatedHref: page.saleSliceHref("undated"), rateEditable: page.canTarget }) : null}
+      bandActions={workspace && !archiveView ? { planForm, importHref, rates: page.canTarget ? rates : null, unavailable: page.managementUnavailable } : null}
       saved={savedRow ? { name: savedRow.applicantName, facts: `${dateLabel(savedRow.signingDate)} · ${salesMoney(savedRow.serviceCostMinor, savedRow.serviceCostCurrency) ?? "Не уточнено"}`,
         caseCreated: page.savedCaseId !== null, openHref: page.canOpenSavedCase && page.savedCaseId ? `/profile?case=${encodeURIComponent(page.savedCaseId)}` : savedRow.leadId ? `/profile?id=${encodeURIComponent(savedRow.leadId)}` : null } : null}
       failure={workspace ? null : { text: searchQuery === null ? "Введите поисковый запрос до 200 символов без переносов строк." : valid ? "Не удалось загрузить отчёт. Проверьте подключение и повторите загрузку." : "Проверьте год, месяц и номер страницы.",
         link: { href: SALES_REPORT_HREF, label: "Открыть текущий месяц" } }}
       managers={workspace && !archiveView ? {
-        data: page.summaryRead?.rows ? salesManagerSummary(page.summaryRead.rows, managerName) : null,
-        caption: `Число продаж и сумма стоимости по каждому менеджеру: ${headlinePeriod?.label ?? "выбранный период"}, без архива и без убранных из продаж. Суммы в валюте записи, без пересчёта.${hasFilters ? " Учтены выбранные фильтры." : ""}`,
+        data: page.summaryRead?.rows && page.totals ? salesManagersData(page.summaryRead.rows, page.totals, rates, managerName) : null,
+        caption: `Продажи, стоимость и долг каждого менеджера: ${headlinePeriod?.label ?? "выбранный период"}, по дате продажи, без архива и отказов. Суммы — в валюте договора; оплата в сомах пересчитана по курсу EVO, если менеджер не указал сумму в валюте договора.${hasFilters ? " Учтены выбранные фильтры." : ""}`,
         note: page.summaryRead && page.summaryRead.rows === null ? "Сводка по менеджерам не показана: записей слишком много или их не удалось прочитать целиком. Выберите месяц." : null,
       } : null}
-      money={workspace && !archiveView ? salesMoneyData({ workspace, summary: page.summary, basis: page.summaryBasis, reason: page.summaryRead && page.summaryRead.rows === null ? page.summaryRead.reason : null,
-        filtered: filedElsewhere ? rowFilters : hasFilters, yearOnly, filedElsewhere }) : null}
       archive={workspace && archiveView ? salesArchiveText(workspace.totalCount, yearOnly, Boolean(searchQuery || query.manager || query.direction || query.review)) : null}
       toolbar={workspace ? (
         <SalesFilterBar workspace={workspace} query={query} params={page.params} searchQuery={searchQuery} hidden={tools.hidden}

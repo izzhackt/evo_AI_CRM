@@ -80,30 +80,37 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
       report(`${name}: axe`, axe.length === 0, axe);
       const red = await page.evaluate(() => [...document.querySelectorAll("[data-testid=v3-sales-report] a, [data-testid=v3-sales-report] button")].filter((e) => getComputedStyle(e).backgroundColor === "rgb(215, 2, 23)" && e.getBoundingClientRect().width > 0).map((e) => e.textContent.trim()));
       report(`${name}: one red button (Добавить продажу)`, red.length === 1 && red[0] === "Добавить продажу", red);
-      // «Суммы»: основа сумм и правила — за «?», на виду — строка отказа и что не вошло (15.11.2026, решение упростить отчёт).
-      const moneyText = (await page.getByTestId("sales-money-summary").innerText()).replace(/\s+/gu, " ");
-      report(`${name}: money card keeps the refusal and «не вошли» visible, the basis and rules are not on the card`,
-        /Отказ — 1 запись/u.test(moneyText) && /Не вошли: без стоимости — 1 запись, оплата не указана — 1 запись\./u.test(moneyText) && !/Суммы по 7|Остаток не считается|Валюты не пересчитываются/u.test(moneyText), moneyText);
-      await page.getByRole("button", { name: "Пояснение: Суммы" }).click();
-      const moneyHelp = page.getByRole("dialog", { name: "Пояснение: Суммы" });
-      const helpText = (await moneyHelp.innerText()).replace(/\s+/gu, " ");
-      report(`${name}: «?» of Суммы tells the basis and the rules`, /Суммы по 7 записям месяца отчёта, из них 1 без даты продажи\. Остаток не считается, если оплата в другой валюте и нет суммы в валюте договора\. Валюты не пересчитываются; это записи отчёта, не поступления за месяц\./u.test(helpText), helpText);
-      if (key !== "d1280") await shot(page, `report-money-help-${key}`);
-      await page.keyboard.press("Escape");
-      report(`${name}: Escape closes the «?» of Суммы`, !(await moneyHelp.isVisible()), null);
+      // Сводка (11.12.2026): продажи, стоимость, оплачено, долг — одна карточка; предупреждения о данных и курс EVO на виду.
+      const bandText = (await page.getByTestId("v3-sales-summary").innerText()).replace(/\s+/gu, " ");
+      report(`${name}: summary keeps the undated, refusal and «долг не посчитан» notes and the EVO rate visible`,
+        /Без даты продажи — 1 запись: в отчёт месяца не входят\./u.test(bandText) && /Отказ — 1 запись/u.test(bandText)
+        && /Долг не посчитан по 2 продажам: нет стоимости — 1, оплата не указана — 1\./u.test(bandText) && /Курс EVO: 1 USD = 87,5 KGS · EUR — не задан/u.test(bandText), bandText);
       const facts = await page.evaluate(() => ({
-        headline: document.querySelector('[data-testid="v3-sales-headline"]')?.getAttribute("data-sales"),
-        tiles: document.querySelectorAll('[data-testid="v3-sales-summary"] [data-sales-cell]').length,
-        money: Boolean(document.querySelector('[data-testid="sales-money-table"]')), withdrawn: Boolean(document.querySelector('[data-testid="sales-withdrawn-summary"]')),
+        sales: document.querySelector('[data-testid="v3-sales-summary"]')?.getAttribute("data-sales"),
+        cells: document.querySelectorAll('[data-testid="v3-sales-summary"] [data-sales-cell]').length,
         rows: [...document.querySelectorAll("[data-slot=data-table] tbody tr, [data-slot=data-table-cards] > li")].filter((e) => e.getClientRects().length).length,
+        managers: Boolean(document.querySelector('[data-testid="sales-manager-summary"]')),
         cash: Boolean(document.querySelector('[data-testid="sales-cash-totals"]')), dynamics: Boolean(document.querySelector("#sales-dynamics")),
       }));
-      report(`${name}: headline number, plan tile, money table, refusal line, rows, cash, dynamics`, facts.headline === "6" && facts.tiles === 2 && facts.money && facts.withdrawn && facts.rows === 8 && facts.cash && facts.dynamics, facts);
+      if (key !== "d1280") {
+        // «Курс EVO»: панель с полем на валюту, заданный курс подставлен словами «87,5», Esc закрывает.
+        await page.getByRole("button", { name: "Курс EVO" }).click();
+        const sheet = page.getByRole("dialog", { name: "Курс EVO" });
+        await sheet.waitFor();
+        const values = [await sheet.getByLabel("1 USD в сомах").inputValue(), await sheet.getByLabel("1 EUR в сомах").inputValue()];
+        report(`${name}: «Курс EVO» opens a panel with one field per currency, the set rate filled in`, values[0] === "87,5" && values[1] === "", values);
+        const sheetAxe = await axeOf(page, '[role="dialog"]');
+        report(`${name}: «Курс EVO» panel axe`, sheetAxe.length === 0, sheetAxe);
+        await shot(page, `report-rate-${key}`);
+        await page.keyboard.press("Escape");
+        report(`${name}: Escape closes «Курс EVO»`, !(await sheet.isVisible()), null);
+      }
+      report(`${name}: summary number and four cells, rows of the month by sale date, managers, cash, dynamics`, facts.sales === "6" && facts.cells === 4 && facts.rows === 7 && facts.managers && facts.cash && facts.dynamics, facts);
       report(`${name}: console clean`, errors.length === 0, errors);
       await context.close();
     }
 
-    // 1b. Суммы и поступления на 1440, 1280, 390, 360 и 320: страница не шире окна; на широком экране — таблица целиком (стопки нет); на узком (карточка уже 34rem) —
+    // 1b. Поступления на 1440, 1280, 390, 360 и 320: страница не шире окна; на широком экране — таблица целиком (стопки нет); на узком (карточка уже 34rem) —
     // стопка «валюта: подпись — число», таблица скрыта. Ни одно число не обрезано краем карточки (раньше последний столбец, «Итого» и «Остаток», прятался за
     // прокруткой без подсказки), а числа стопки те же, что в таблице.
     for (const key of ["d1440", "d1280", "m390", "m360", "m320"]) {
@@ -131,24 +138,27 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
             same: JSON.stringify(rows) === JSON.stringify(blocks), rows: rows.length, blockCount: blocks.length, regionFocusable: region.tabIndex === 0 && region.getAttribute("role") === "region" });
         }
         return out;
-      }, [["sales-money-table", "sales-money-stack"], ["sales-cash-totals", "sales-cash-stack"]]);
+      }, [["sales-cash-totals", "sales-cash-stack"]]);
       report(`${name}: page is not wider than the window (layout viewport stays ${width})`, fit.page[0] <= fit.page[1] + 1 && fit.page[1] <= width, fit.page);
-      report(`${name}: money and cash show ${phone ? "a stack by currency (table hidden)" : "the whole table (stack hidden)"}, nothing cut by the card edge, the same numbers either way`,
+      report(`${name}: cash shows ${phone ? "a stack by currency (table hidden)" : "the whole table (stack hidden)"}, nothing cut by the card edge, the same numbers either way`,
         fit.blocks.every((one) => one.tableShown === !phone && one.listShown === phone && one.insideCard <= 1 && one.clipped === 0 && one.textOverflow <= 1 && one.same && one.rows > 0 && one.rows === one.blockCount && one.regionFocusable), fit.blocks);
       await shot(page, `report-${key}-fit`, { fullPage: true });
       // Шапки карточек: короткое действие стоит рядом с заголовком, пока им вместе хватает места.
       const wrapped = await page.evaluate(headerWrapViolations);
       report(`${name}: card headers keep a short action beside the title`, wrapped.length === 0, wrapped);
-      // Сводка: «Продажи» и «План» — в одной строке с линией между ними; «Изменить план» в той же карточке; ни одна подпись не шире карточки.
+      // Сводка: 4 ячейки в ряд от 44rem карточки, на телефоне 2×2; «Изменить план» в той же карточке; ни одна подпись и сумма не шире ячейки.
       const summary = await page.evaluate(() => {
         const card = document.querySelector('[data-testid="v3-sales-summary"]');
         const box = card.getBoundingClientRect();
-        const cells = [...card.querySelectorAll("[data-sales-cell]")].map((cell) => cell.getBoundingClientRect());
+        const cells = [...card.querySelectorAll("[data-sales-cell]")];
+        const rects = cells.map((cell) => cell.getBoundingClientRect());
+        const tops = new Set(rects.map((rect) => Math.round(rect.top)));
         const button = [...card.querySelectorAll("button")].find((one) => one.textContent.trim() === "Изменить план");
-        return { cells: cells.length, oneRow: cells.every((cell) => Math.abs(cell.top - cells[0].top) < 1), inside: [...card.querySelectorAll("p, button")].every((node) => node.getBoundingClientRect().right <= box.right + 1),
-          button: Boolean(button), narrowest: Math.round(Math.min(...cells.map((cell) => cell.width))) };
+        return { cells: cells.length, rows: tops.size, inside: [...card.querySelectorAll("p, button, span")].every((node) => node.getBoundingClientRect().right <= box.right + 1),
+          clipped: cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.dataset.salesCell), button: Boolean(button), cardWidth: Math.round(box.width) };
       });
-      report(`${name}: summary — «Продажи» and «План» side by side, «Изменить план» in the same card, nothing past its edge`, summary.cells === 2 && summary.oneRow && summary.inside && summary.button && summary.narrowest >= 120, summary);
+      report(`${name}: summary — four cells (${phone ? "2×2" : "one row"}), «Изменить план» in the same card, nothing past its edge`,
+        summary.cells === 4 && summary.rows === (summary.cardWidth >= 704 ? 1 : 2) && summary.inside && summary.clipped.length === 0 && summary.button, summary);
       const axe = await axeOf(page, "[data-testid=v3-sales-report]");
       report(`${name}: axe (scrollable regions are focusable)`, axe.length === 0, axe);
       report(`${name}: console clean`, errors.length === 0, errors);
@@ -286,7 +296,7 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
         return { input: Math.round(input.getBoundingClientRect().width), toolbar: Math.round(input.closest('[data-testid="sales-report-toolbar"]').getBoundingClientRect().width), clipped: input.scrollWidth > input.clientWidth };
       });
       if (key === "d1440") {
-        const plan = await page.evaluate(() => ({ tile: Boolean([...document.querySelectorAll('[data-testid="v3-sales-summary"] [data-sales-cell]')].find((cell) => /План\s*35/u.test(cell.textContent))),
+        const plan = await page.evaluate(() => ({ tile: Boolean([...document.querySelectorAll('[data-testid="v3-sales-summary"] [data-sales-cell]')].find((cell) => /план\s*35/u.test(cell.textContent))),
           sentence: /План на месяц: 35/u.test(document.body.innerText), card: Boolean([...document.querySelectorAll("h2")].find((h) => h.textContent.trim() === "План месяца")) }));
         report("report plan: the number stands in the summary once; no separate «План месяца» card at the bottom", plan.tile && !plan.card && !plan.sentence, plan);
       }
@@ -369,7 +379,7 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
       await page.locator("[popover]:popover-open").getByRole("button", { name: "Убрать", exact: true }).click();
       await page.waitForFunction(() => [...document.querySelectorAll('[data-row-withdrawal]')].filter((e) => e.getClientRects().length).length === 2, null, { timeout: 10_000 });
       const calls = await page.evaluate(() => globalThis.__salesReportFixture?.calls ?? null);
-      report("report withdraw: the action runs with the same fields, the row shows the refusal word, the summary counts two", /Отказ — 2 записи/u.test(await page.getByTestId("sales-withdrawn-summary").textContent()) && (await row.getByText("Отказ, без оплаты").count()) > 0, calls);
+      report("report withdraw: the action runs with the same fields, the row shows the refusal word, the summary counts two", /Отказ — 2 записи/u.test(await page.getByTestId("v3-sales-summary").textContent()) && (await row.getByText("Отказ, без оплаты").count()) > 0, calls);
       await row.getByRole("button", { name: /Вернуть в продажи: Тимур Образцов/u }).click();
       await page.waitForFunction(() => [...document.querySelectorAll('[data-row-withdrawal]')].filter((e) => e.getClientRects().length).length === 1, null, { timeout: 10_000 });
       report("report withdraw: «Вернуть» is one press and the row loses the refusal word", true, null);
@@ -404,10 +414,10 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
       const review = panel.getByTestId("list-filter-review");
       await review.locator("summary").click();
       const reviewItems = (await review.getByRole("link").allInnerTexts()).map((item) => item.replace(/\s+/gu, " ").trim());
-      report("report filters: «Сверка» keeps the «Нужно уточнить» count from the read", reviewItems.join("|") === "Все|Нужно уточнить 5|Сверено", reviewItems);
+      report("report filters: «Сверка» keeps the «Нужно уточнить» count from the read", reviewItems.join("|") === "Все|Нужно уточнить 4|Сверено", reviewItems);
       await review.getByRole("link", { name: /Нужно уточнить/u }).click();
       await page.waitForFunction(() => location.search.includes("review=true"), null, { timeout: 10_000 });
-      await page.waitForFunction(() => [...document.querySelectorAll("[data-slot=data-table] tbody tr")].filter((e) => e.getClientRects().length).length === 5, null, { timeout: 10_000 });
+      await page.waitForFunction(() => [...document.querySelectorAll("[data-slot=data-table] tbody tr")].filter((e) => e.getClientRects().length).length === 4, null, { timeout: 10_000 });
       report("report filters: «Нужно уточнить» writes review=true and shows only flagged rows", true, url(page));
       await shot(page, "report-filter-panel-d1440");
       report("report filters: console clean", errors.length === 0, errors);

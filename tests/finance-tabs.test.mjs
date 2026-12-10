@@ -45,7 +45,10 @@ function loader(overrides = {}) {
 }
 
 const sharedLoad = loader({});
-const { salesManagerSummary } = sharedLoad("src/components/staff/sales-next/sales-next-manager-summary.ts");
+const { salesManagersData } = sharedLoad("src/components/staff/sales-next/sales-next-band.ts");
+const { salesReportTotals } = sharedLoad("src/lib/sales-report-totals.ts");
+const { salesBandData, salesRateText } = sharedLoad("src/components/staff/sales-next/sales-next-band.ts");
+const { parseSalesEvoRates, parseSalesRateInput, salesConvertMinor } = sharedLoad("src/lib/sales-evo-rate.ts");
 const { salesRowData } = sharedLoad("src/components/staff/sales-next/sales-next-rows.ts");
 
 const ORG = "10000000-0000-4000-8000-000000000332";
@@ -222,7 +225,7 @@ const saleRow = (over) => ({ id: "78000000-0000-4000-8000-000000000001", version
   sourceKey: null, sourceKind: "manual", leadId: null, clientId: null, sourceSha256: null, sourceSheet: null, sourceRow: null, updatedAt: "2026-09-10T00:00:00Z",
   paidContractMinor: null, paidContractCurrency: null, reviewReasons: [], importFlags: [], managerKey: "тестовый менеджер а", withdrawal: null, ...over });
 
-test("the sales table carries the owner's columns as stored, the debt is cost - paid (never converted), and a row without data shows no invented number", () => {
+test("the sales table carries the owner's columns as stored, the debt is cost - paid (a payment in som only by the EVO rate), and a row without data shows no invented number", () => {
   const ctx = { year: 2026, href: "/finance?tab=sales", manager: "Тестовый Менеджер А", showReportMonth: false, actionRequestId: null };
   const row = salesRowData(saleRow({}), ctx);
   assert.deepEqual([row.country, row.university, row.program, row.intake, row.status, row.manager], ["Китай", "Тестовый университет", "Тестовая программа", "Осень 2026", "Оплачено частично", "Тестовый Менеджер А"]);
@@ -230,8 +233,16 @@ test("the sales table carries the owner's columns as stored, the debt is cost - 
   assert.match(row.remainder, /600 USD/u);
   const noCost = salesRowData(saleRow({ serviceCostMinor: null, serviceCostCurrency: null }), ctx);
   assert.equal(noCost.debtMinor, null, "no cost - no debt number");
-  const other = salesRowData(saleRow({ paidCurrency: "KGS" }), ctx);
-  assert.equal(other.debtMinor, null, "different currencies are never subtracted");
+  const other = salesRowData(saleRow({ paidCurrency: "KGS", paidMinor: 4375000 }), ctx);
+  assert.equal(other.debtMinor, null, "without the EVO rate different currencies are never subtracted");
+  // 11.12.2026 «Курс EVO»: 43 750 KGS at 87,5 = 500 USD, so 500 USD are still owed; the row names where the 500 come from.
+  const byRate = salesRowData(saleRow({ paidCurrency: "KGS", paidMinor: 4375000 }), { ...ctx, rates: { USD: 87.5 } });
+  assert.equal(byRate.debtMinor, 50000);
+  assert.match(byRate.paidContract.replace(/\u00a0/gu, " "), /^500 USD по курсу EVO$/u);
+  // The manager's own «Оплачено в валюте договора» wins over the rate.
+  const exact = salesRowData(saleRow({ paidCurrency: "KGS", paidMinor: 4375000, paidContractMinor: 60000, paidContractCurrency: "USD" }), { ...ctx, rates: { USD: 87.5 } });
+  assert.equal(exact.debtMinor, 40000);
+  assert.match(exact.paidContract.replace(/\u00a0/gu, " "), /^600 USD в валюте договора$/u);
   const cells = read("src/components/staff/sales-next/SalesRecordCells.tsx");
   // 15.11.2026 (решение упростить отчёт): поля владельца те же; родственные — одной ячейкой двумя строками, у каждого имя для читалки.
   for (const header of ["ФИО студента", "Стоимость", "Оплачено", "Долг", "Менеджер"]) assert.match(cells, new RegExp(`header: "${header}"`, "u"), header);
@@ -241,17 +252,68 @@ test("the sales table carries the owner's columns as stored, the debt is cost - 
   assert.match(cells, /text-danger/u, "a debt above zero is highlighted (and has the word «Долг» for a screen reader)");
 });
 
-test("the month summary: per salesperson the count and the sum per currency as stored, a total row, archived and withdrawn sales out, no conversion", () => {
+test("the month summary: per salesperson the count, the cost and the debt per contract currency, a total row equal to the summary, archived and withdrawn sales out", () => {
   const name = (row) => row.managerLabel;
-  const summary = salesManagerSummary([
-    saleRow({ id: "1" }), saleRow({ id: "2", serviceCostMinor: 250000 }), saleRow({ id: "3", managerLabel: "Тестовый Менеджер Б", managerKey: "б", serviceCostCurrency: "KGS", serviceCostMinor: 90000 }),
+  const rows = [
+    saleRow({ id: "1" }), saleRow({ id: "2", serviceCostMinor: 250000 }), saleRow({ id: "3", managerLabel: "Тестовый Менеджер Б", managerKey: "б", serviceCostCurrency: "KGS", serviceCostMinor: 90000, paidCurrency: "KGS", paidMinor: 90000 }),
     saleRow({ id: "4", archived: true }), saleRow({ id: "5", withdrawal: { kind: "unpaid", at: "2026-09-12T00:00:00Z", by: "x", note: null } }),
     saleRow({ id: "6", serviceCostMinor: null, serviceCostCurrency: null }),
-  ], name);
+    // paid in som against a USD contract: 87 500 KGS at 87,5 = 1 000 USD of 1 000, nothing owed
+    saleRow({ id: "7", paidCurrency: "KGS", paidMinor: 8750000 }),
+  ];
+  const rates = { USD: 87.5 };
+  const totals = salesReportTotals(rows, rates);
+  const summary = salesManagersData(rows, totals, rates, name);
   const plain = (list) => list.map((value) => value.replace(/\u00a0/gu, " "));
-  assert.deepEqual(summary.managers.map((m) => [m.name, m.count, plain(m.sums), m.noCost]), [["Тестовый Менеджер А", 3, ["3 500 USD"], 1], ["Тестовый Менеджер Б", 1, ["900 KGS"], 0]]);
-  assert.deepEqual([summary.total.count, plain(summary.total.sums), summary.total.noCost], [4, ["900 KGS", "3 500 USD"], 1], "currencies stay apart");
-  assert.deepEqual(salesManagerSummary([], name).managers, []);
+  assert.deepEqual(summary.managers.map((m) => [m.name, m.count, plain(m.cost), plain(m.debt)]),
+    [["Тестовый Менеджер А", 4, ["4 500 USD"], ["2 700 USD"]], ["Тестовый Менеджер Б", 1, ["900 KGS"], []]]);
+  assert.deepEqual([summary.total.count, plain(summary.total.cost), plain(summary.total.debt)], [5, ["900 KGS", "4 500 USD"], ["2 700 USD"]], "currencies stay apart");
+  assert.equal(totals.sales, summary.total.count, "the summary and the total row count the same sales");
+  assert.deepEqual([totals.byRate, totals.noDebt], [1, { noCost: 1, paidUnknown: 0, noRate: 0 }]);
+  assert.deepEqual(salesManagersData([], salesReportTotals([], rates), rates, name).managers, []);
+});
+
+test("«Курс EVO» (11.12.2026): the form reads «87,5», the server answer is read tolerantly, and money crosses currencies only through som", () => {
+  assert.equal(parseSalesRateInput(" 87,5 "), 87.5);
+  assert.equal(parseSalesRateInput("100.1234"), 100.1234);
+  for (const bad of ["", "0", "-1", "abc", "1.12345", "100001", "1e3"]) assert.equal(parseSalesRateInput(bad), null, bad);
+  assert.deepEqual(parseSalesEvoRates([{ currency: "USD", kgs_per_unit: "87.5000", updated_at: "2026-12-11T00:00:00Z", extra: 1 }, { currency: "GBP", kgs_per_unit: "110" }, { currency: "EUR", kgs_per_unit: "0" }]), { USD: 87.5 });
+  assert.equal(parseSalesEvoRates({ USD: "87.5" }), null, "not a list - not read");
+  assert.equal(salesConvertMinor(4375000, "KGS", "USD", { USD: 87.5 }), 50000);
+  assert.equal(salesConvertMinor(10000, "USD", "EUR", { USD: 87.5, EUR: 100 }), 8750);
+  assert.equal(salesConvertMinor(10000, "KGS", "EUR", { USD: 87.5 }), null, "no EUR rate - no number");
+  assert.equal(salesConvertMinor(123, "USD", "USD", {}), 123);
+});
+
+test("the sales summary: debt by the EVO rate, honest notes about what is left out, the plan said only when it was read", () => {
+  const rows = [
+    saleRow({ id: "1" }),
+    saleRow({ id: "2", serviceCostCurrency: "EUR", serviceCostMinor: 200000, paidCurrency: "KGS", paidMinor: 10000000 }),
+    saleRow({ id: "3", paidCurrency: "KGS", paidMinor: 4375000 }),
+  ];
+  const rates = { USD: 87.5 };
+  const totals = salesReportTotals(rows, rates);
+  const workspace = { withdrawn: { count: 0, paid: [] } };
+  const count = { status: "available", count: { from: "2026-09-01", to: "2026-09-30", sales: 3, undated: 2, otherSaleDate: 0, filedElsewhere: 0 } };
+  const base = { totals, count, workspace, rates, target: 5, planRead: true, filtered: false, undatedHref: "/finance?tab=sales&sale=undated", rateEditable: true };
+  const band = salesBandData(base);
+  const plain = (value) => value.replace(/\u00a0/gu, " ");
+  assert.equal(band.sales, 3);
+  assert.equal(band.plan, "план 5 · осталось 2");
+  assert.deepEqual(band.money.debt.map(plain), ["1 100 USD"], "600 + 500 USD owed; the EUR sale has no rate and no invented debt");
+  assert.deepEqual(band.notes.map((note) => plain(note.text)), [
+    "Без даты продажи — 2 записи: в отчёт месяца не входят.",
+    "Долг не посчитан по 1 продаже: нет курса EUR — 1. Задайте курс кнопкой «Курс EVO».",
+  ]);
+  assert.equal(band.notes[0].link.href, "/finance?tab=sales&sale=undated");
+  assert.equal(band.rateText, "Курс EVO: 1 USD = 87,5 KGS · EUR — не задан");
+  assert.doesNotMatch(salesBandData({ ...base, rateEditable: false }).notes[1].text, /Задайте курс/u, "only those who may set the rate are told to");
+  assert.equal(salesBandData({ ...base, target: null }).plan, "план не задан");
+  assert.equal(salesBandData({ ...base, target: null, planRead: false }).plan, null, "no read - nothing said about the plan");
+  assert.equal(salesBandData({ ...base, target: 3 }).plan, "план 3 · план выполнен");
+  assert.equal(salesBandData({ ...base, filtered: true }).plan, null, "with filters the plan is not compared");
+  assert.equal(salesRateText({}, false), null, "no rate and no foreign payment - no line");
+  assert.match(salesRateText(null, true), /не прочитан/u);
 });
 
 test("admissions staff with only lead.read never get «Финансы»; their «Динамика по дням» stays under «Сегодня» with its own links", () => {

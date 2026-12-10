@@ -29,6 +29,8 @@ export type SalesRowData = Readonly<{
   costMinor: number | null;
   paid: string | null;
   paidTitle: string | null;
+  /** Оплата в другой валюте, пересчитанная в валюту договора: «500 USD по курсу EVO» или «… в валюте договора»; иначе null. */
+  paidContract: string | null;
   paidMinor: number | null;
   remainder: string | null;
   remainderTitle: string | null;
@@ -41,28 +43,22 @@ export type SalesRowData = Readonly<{
   action: Readonly<{ version: number; withdrawn: boolean; requestId: string }> | null;
 }>;
 
-export type SalesHeadlineData =
-  | Readonly<{ kind: "error"; text: string; retryHref: string }>
-  | Readonly<{
-    kind: "ok";
-    sales: number;
-    target: number | null;
-    /** «по дате продажи, без архива и без фильтров». */
-    basis: string;
-    /** «осталось 16» / «план выполнен»; null — плана нет. */
-    left: string | null;
-    notes: readonly Readonly<{ lead: string; links: readonly Readonly<{ text: string; href: string | null }>[] }>[];
-  }>;
-
-export type SalesMoneyData = Readonly<{
-  /** Основа сумм и правила (пары валют, без пересчёта) — пояснение за «?». */
-  help: string;
-  refusal: string | null;
-  lines: readonly Readonly<{ currency: string; cost: string; paid: string; rest: string | null }>[];
-  showRest: boolean;
-  cross: readonly Readonly<{ key: string; label: string; title: string; sr: string; cost: string | null; paid: string | null }>[];
-  /** Что не вошло в суммы и почему остатка нет — предупреждение о данных, на виду. */
-  warning: string | null;
+/** Предупреждение сводки на виду: что не вошло или почему долг не посчитан, и где это поправить. */
+export type SalesBandNote = Readonly<{ text: string; link: Readonly<{ href: string; label: string }> | null }>;
+/** Сводка периода: продажи против плана и деньги по валюте договора (строки валют, без пересчёта между ними). */
+export type SalesBandData = Readonly<{
+  /** null — числа нет (чтение не удалось или строк слишком много при фильтрах). */
+  sales: number | null;
+  salesError: string | null;
+  /** «по дате продажи», «…, с фильтрами». */
+  basis: string;
+  /** «план 35 · осталось 29», «план не задан» (только по прочитанному плану); null — о плане сказать нечего или выбраны фильтры. */
+  plan: string | null;
+  /** null — суммы не посчитаны (строк больше, чем читается целиком). */
+  money: Readonly<{ cost: readonly string[]; paid: readonly string[]; debt: readonly string[] }> | null;
+  notes: readonly SalesBandNote[];
+  /** «Курс EVO: 1 USD = 87,5 KGS · EUR — не задан»; null — курс не нужен и не задан. */
+  rateText: string | null;
 }>;
 
 export type SalesCashData =
@@ -77,6 +73,6 @@ export type SalesSavedData = Readonly<{
   openHref: string | null;
 }>;
 
-/** «Продажи по менеджерам» за период: число продаж и суммы стоимости по валютам, как записаны (без пересчёта). */
-export type SalesManagerSummaryLine = Readonly<{ name: string; count: number; sums: readonly string[]; noCost: number }>;
-export type SalesManagerSummaryData = Readonly<{ managers: readonly SalesManagerSummaryLine[]; total: SalesManagerSummaryLine }>;
+/** «Продажи по менеджерам»: число, стоимость и долг по валюте договора (по тем же правилам, что у сводки). */
+export type SalesManagersLine = Readonly<{ name: string; count: number; cost: readonly string[]; debt: readonly string[] }>;
+export type SalesManagersData = Readonly<{ managers: readonly SalesManagersLine[]; total: SalesManagersLine }>;

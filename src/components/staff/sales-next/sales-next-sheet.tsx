@@ -19,7 +19,7 @@ const PANEL_HEADING = "sale-panel-title";
  * Строится на сервере: телефон, заметки и источник записи остаются у сервера, в свойства таблицы не идут.
  */
 export function buildSalesSheet(page: SalesRegisterPage, query: SalesReportQuery, actor: ActivePlatformActor, helpers: Readonly<{ managerName: (row: SalesRegisterRow) => string }>): SalesSheetContent | null {
-  const { workspace, editing, canManage, year, reportMonth, href, backHref, recordHref, linkedRecord, leadLink, showLeadRow } = page;
+  const { workspace, editing, canManage, year, reportMonth, href, backHref, recordHref, linkedRecord, leadLink, showLeadRow, rates } = page;
   if (!workspace) return null;
   const header = salesRecordPanelHeader(workspace.selected ?? null, editing);
   const selected = workspace.selected ?? null;
@@ -38,7 +38,7 @@ export function buildSalesSheet(page: SalesRegisterPage, query: SalesReportQuery
             canChooseOwner={canManage} requestId={randomUUID()} archiveRequestId={randomUUID()} backHref={recordHref} readUnavailable={false}
             ownMembershipId={actor.membershipId} ownLabel={actor.displayName} panelHeadingId={PANEL_HEADING} />
         ) : (
-          <SalesRecordPreview record={selected} backHref={backHref} panelHeadingId={PANEL_HEADING} managerName={selected ? helpers.managerName(selected) : null} year={year}
+          <SalesRecordPreview record={selected} backHref={backHref} panelHeadingId={PANEL_HEADING} managerName={selected ? helpers.managerName(selected) : null} year={year} rates={rates ?? undefined}
             editHref={canManage && selected ? href({ record: selected.id, edit: "true" }) : null}
             withdrawalAction={canManage && selected && !selected.archived ? (
               <SalesWithdrawalControl record={{ id: selected.id, version: selected.version }} name={selected.applicantName} withdrawn={selected.withdrawal !== null} requestId={randomUUID()} align="start" />

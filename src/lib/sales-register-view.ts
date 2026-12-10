@@ -6,6 +6,7 @@
  * чтения — нет числа.
  */
 import type { SalesRegisterRow, SalesWithdrawalKind } from "./platform-sales-register-contract.ts";
+import { salesConvertMinor, type SalesEvoRates } from "./sales-evo-rate.ts";
 
 /**
  * Тон чипа и ребра отказной строки (307): оплатил часть и ушёл — янтарный (`warn`),
@@ -169,13 +170,26 @@ export type SalesNoRemainderReason = "archived" | "withdrawn" | "no_cost" | "pai
  * Запись с отказом (307) остаётся в отчёте, но ждать с неё остаток нечего: долг человека,
  * который ушёл, в «Остаток» не входит, а то, что он успел оплатить, названо отдельно.
  */
-export function salesRowNoRemainder(row: SalesRegisterRow): SalesNoRemainderReason | null {
+export function salesRowNoRemainder(row: SalesRegisterRow, rates?: SalesEvoRates): SalesNoRemainderReason | null {
   if (row.archived) return "archived";
   if (row.withdrawal !== null) return "withdrawn";
   if (row.serviceCostMinor === null || row.serviceCostCurrency === null) return "no_cost";
   if (row.paidMinor === null) return row.paidRaw.trim() ? "paid_unclear" : "paid_missing";
-  if (row.paidCurrency !== row.serviceCostCurrency && salesRowContractPaid(row) === null) return "other_currency";
+  if (row.paidCurrency !== row.serviceCostCurrency && salesRowContractPaidAt(row, rates) === null) return "other_currency";
   return null;
+}
+
+/**
+ * Оплата в валюте договора и откуда она: сумма менеджера («Оплачено в валюте договора», 253) или пересчёт по курсу EVO (427),
+ * если суммы менеджера нет. Оплата в валюте договора или курса нет — null.
+ */
+export type SalesContractPaid = Readonly<{ minor: number; byRate: boolean }>;
+export function salesRowContractPaidAt(row: SalesRegisterRow, rates?: SalesEvoRates): SalesContractPaid | null {
+  const exact = salesRowContractPaid(row);
+  if (exact !== null) return { minor: exact, byRate: false };
+  if (!rates || row.paidMinor === null || !row.paidCurrency || !row.serviceCostCurrency || row.paidCurrency === row.serviceCostCurrency) return null;
+  const minor = salesConvertMinor(row.paidMinor, row.paidCurrency, row.serviceCostCurrency, rates);
+  return minor === null ? null : { minor, byRate: true };
 }
 
 export const SALES_NO_REMAINDER_TEXT: Readonly<Record<SalesNoRemainderReason, string>> = {
@@ -184,7 +198,7 @@ export const SALES_NO_REMAINDER_TEXT: Readonly<Record<SalesNoRemainderReason, st
   no_cost: "нет стоимости",
   paid_unclear: "оплата не разобрана",
   paid_missing: "оплата не указана",
-  other_currency: "оплата в другой валюте без суммы в валюте договора",
+  other_currency: "оплата в другой валюте, нет курса EVO",
 };
 
 /**
@@ -194,9 +208,9 @@ export const SALES_NO_REMAINDER_TEXT: Readonly<Record<SalesNoRemainderReason, st
  * другой валюте без суммы в валюте договора, запись в архиве — остатка нет
  * (null): неизвестное не считается нулём, валюты не пересчитываются.
  */
-export function salesRowRemainder(row: SalesRegisterRow): number | null {
-  if (salesRowNoRemainder(row) !== null) return null;
-  return row.serviceCostMinor! - (salesRowContractPaid(row) ?? row.paidMinor!);
+export function salesRowRemainder(row: SalesRegisterRow, rates?: SalesEvoRates): number | null {
+  if (salesRowNoRemainder(row, rates) !== null) return null;
+  return row.serviceCostMinor! - (salesRowContractPaidAt(row, rates)?.minor ?? row.paidMinor!);
 }
 
 export type SalesMoneyLine = Readonly<{ currency: string; costMinor: number; paidMinor: number; remainderMinor: number; count: number }>;

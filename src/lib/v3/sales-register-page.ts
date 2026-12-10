@@ -12,6 +12,8 @@ import { SALES_PAGE_SIZE, SALES_SUMMARY_MAX_PAGES, salesMoneySummary, salesSumma
 import { readMonthlyPaymentSummary } from "@/lib/v3/finance-entry-source";
 import { ORG_TIMEZONE } from "@/lib/v3/period";
 import { readSalesCount } from "@/lib/v3/sales-numbers-source";
+import { readSalesEvoRates } from "@/lib/v3/sales-evo-rate-source";
+import { salesReportTotals } from "@/lib/sales-report-totals";
 import {
   readSalesRecordLeadLink, readSalesRegisterDirections, readSalesRegisterIntakeOptions, readSalesRegisterManagement, readSalesRegisterWorkspace,
   readSalesRegisterWriteAccess,
@@ -59,6 +61,8 @@ export async function readSalesRegisterPage(actor: ActivePlatformActor, query: S
     ? readSalesRegisterManagement(actor, month && query.archived !== "true" ? reportMonth : null)
     : Promise.resolve({ status: "denied" });
   const checkFinanceAccess = staffHasPermission(actor, "finance.read.full") && !isStaffPreview(actor);
+  // Курс EVO (427): долг продаж, оплаченных в другой валюте; нет чтения — такой долг не считается.
+  const ratesPromise = valid && !creatingForm ? readSalesEvoRates(actor) : Promise.resolve(null);
   const selection = {
     year, month, archived: query.archived === "true", manager: query.manager, direction: query.direction,
     needsReview: query.review ? query.review === "true" : null, query: searchQuery, saleSlice,
@@ -95,6 +99,9 @@ export async function readSalesRegisterPage(actor: ActivePlatformActor, query: S
   const summaryRead = workspace && !creatingForm && !archiveView ? await readSummaryRows(actor, workspace, offset, selection) : null;
   const summary = summaryRead?.rows ? salesMoneySummary(summaryRead.rows) : null;
   const summaryBasis = summaryRead?.rows ? salesSummaryBasis(summaryRead.rows, { year, month }) : null;
+  const rates = await ratesPromise;
+  // Итоги нового вида: сводка и «Продажи по менеджерам» из одних строк (по дате продажи, 427), долг — с курсом EVO.
+  const totals = summaryRead?.rows ? salesReportTotals(summaryRead.rows, rates ?? {}) : null;
   const management = await managementPromise;
   const canTarget = management.status === "ready" && management.data.canManageTarget;
   const canImport = management.status === "ready" && management.data.canImport;
@@ -127,7 +134,7 @@ export async function readSalesRegisterPage(actor: ActivePlatformActor, query: S
   // Запись открывается просмотром (Э8.6); «Исправить запись» — форма, «Отмена» формы — снова просмотр.
   const recordHref = workspace?.selected ? href({ record: workspace.selected.id }) : backHref;
   return {
-    year, month, offset, searchQuery, saleSlice, saleSliceHref, valid, reportMonth, params, href, clearFiltersHref, importHref, writeAccess, canManage, viewingRecord, creating, editingRecord, creatingForm, workspace, intakeOptions, cash, headlinePeriod, salesCount, reviewCount, initialLead, archiveView, summaryRead, summary, summaryBasis, management, canTarget, canImport, managementUnavailable, showTargetForm, directions, directionControl, rowFilters, hasFilters, showReportMonth, saved, savedCaseId, canOpenSavedCase, target, backHref, panelOpen, editing, linkedRecord, showLeadLink, leadLinkRead, leadLink, showLeadRow, recordHref,
+    year, month, offset, searchQuery, saleSlice, saleSliceHref, valid, reportMonth, params, href, clearFiltersHref, importHref, writeAccess, canManage, viewingRecord, creating, editingRecord, creatingForm, workspace, intakeOptions, cash, headlinePeriod, salesCount, reviewCount, initialLead, archiveView, summaryRead, summary, summaryBasis, rates, totals, management, canTarget, canImport, managementUnavailable, showTargetForm, directions, directionControl, rowFilters, hasFilters, showReportMonth, saved, savedCaseId, canOpenSavedCase, target, backHref, panelOpen, editing, linkedRecord, showLeadLink, leadLinkRead, leadLink, showLeadRow, recordHref,
   };
 }
 

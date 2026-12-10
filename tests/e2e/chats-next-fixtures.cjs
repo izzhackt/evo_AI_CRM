@@ -135,6 +135,14 @@ const WAZZUP_CHAT = {
   ],
   hasOlder: false, attempts: [], replyAccess: "receive_only",
 };
+// Поиск «Тимур»: по имени нашёлся один чат, по тексту сообщений — ещё два («Найдено в сообщениях», миграция 430).
+const waHit = (n, person, phone, updatedAt, snippet) => ({
+  id: waId(n), person, phone, updatedAt, snippet, href: `/inbox?q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80&conversation=${waId(n)}`,
+});
+const WA_MESSAGE_HITS = [
+  waHit(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "…передайте, что мой брат Тимур тоже хочет поступить, у него есть IELTS 6.5"),
+  waHit(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45", "Тимур, добрый день! Отправляю вам список документов для подачи в университет, проверьте, пожалуйста, всё ли на месте…"),
+];
 const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, awaitingReplyFor: null }));
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
@@ -145,6 +153,7 @@ const INBOX_SCENARIOS = {
   "list-answered": { search: {}, inbox: waView({ selected: false, rows: WA_ANSWERED_ROWS, extra: { queueOlderHref: null } }) },
   "list-unanswered": { search: { sort: "unanswered" }, inbox: waView({ selected: false, sort: "unanswered" }) },
   empty: { search: {}, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null } }) },
+  "list-message-hits": { search: { q: "Тимур" }, inbox: waView({ selected: false, rows: [WA_ROWS[2]], extra: { searchQuery: "Тимур", queueOlderHref: null, messageHits: WA_MESSAGE_HITS } }) },
   "empty-filtered": { search: { q: "Нет такого" }, inbox: waView({ selected: false, rows: [], extra: { searchQuery: "Нет такого", queueOlderHref: null } }) },
   "empty-paged": { search: { before_at: "2026-10-01T00:00:00.000Z", before_id: waId(1) }, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null, queueNewestHref: "/inbox" } }) },
   "not-connected": { search: {}, inbox: waView({ selected: false, rows: [], channelState: "not_connected", extra: { queueOlderHref: null } }) },

@@ -183,7 +183,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     const facts = await page.locator("[data-testid=v3-inbox-row]").first().innerText();
     report(`inbox list ${key}: first row = name, time, number, waiting (4 facts)`, /Аружан Примерова[\s\S]*06\.10 13:40[\s\S]*\+996[\s\S]*Ждёт ответа · 20 мин/u.test(facts), facts);
     const form = await page.evaluate(() => { const f = document.querySelector("form[role=search]"); return { action: f.getAttribute("action"), method: f.getAttribute("method"), input: f.querySelector("input[name=q]")?.getAttribute("placeholder"), button: f.querySelector("button[type=submit]")?.getAttribute("aria-label") }; });
-    report(`inbox list ${key}: search is the same GET form`, form.action === "/inbox" && form.method === "get" && form.input === "Имя, телефон или тема" && form.button === "Найти", form);
+    report(`inbox list ${key}: search is the same GET form`, form.action === "/inbox" && form.method === "get" && form.input === "Имя, телефон или текст" && form.button === "Найти", form);
     // Строка — ссылка на диалог: мышь и клавиатура.
     await page.locator("[data-testid=v3-inbox-row] a").nth(2).click();
     report(`inbox list ${key}: a row opens its conversation`, (await harness(page)).pushes.at(-1) === `/inbox?conversation=${fx.waId(3)}`, (await harness(page)).pushes);
@@ -221,6 +221,22 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     const value = await page.getByRole("button", { name: /Сортировка/u }).innerText();
     report("unanswered: sort button names the current order", /неотвеченные/u.test(value), value);
     report("unanswered: hidden sort field in the search form", await page.locator("form[role=search] input[name=sort][value=unanswered]").count() === 1, null);
+    await context.close();
+  }
+  // 3a. «Найдено в сообщениях»: чаты, найденные только по тексту, под списком; совпадение выделено, строка открывает чат.
+  for (const key of ["d1280", "m390"]) {
+    const { context, page } = await open("inbox-list-message-hits", key);
+    const block = page.locator("[data-testid=v3-inbox-message-hits]");
+    report(`message hits ${key}: the block stands under the name rows with its heading`, await block.isVisible() && /Найдено в сообщениях/u.test(await block.innerText()) && await page.locator("[data-testid=v3-inbox-row]").count() === 1, await block.innerText());
+    const hits = page.locator("[data-testid=v3-inbox-message-hit]");
+    report(`message hits ${key}: two chats, no empty state`, await hits.count() === 2 && await page.locator("[data-testid=v3-inbox-empty]").count() === 0, await hits.count());
+    const marks = await page.locator("[data-testid=v3-inbox-message-hit-snippet] mark").evaluateAll((items) => items.map((item) => ({ text: item.textContent, weight: getComputedStyle(item).fontWeight, background: getComputedStyle(item).backgroundColor })));
+    report(`message hits ${key}: the match is emphasised by weight, without a background colour`, marks.length === 2 && marks.every((mark) => mark.text === "Тимур" && Number(mark.weight) >= 600 && /rgba\(0, 0, 0, 0\)|transparent/u.test(mark.background)), marks);
+    const metricsHits = await metrics(page);
+    report(`message hits ${key}: no horizontal scroll, targets >= 44px`, metricsHits.overflowX <= 0 && metricsHits.small.length === 0, [metricsHits.overflowX, metricsHits.small]);
+    await shot(page, `inbox-message-hits-${key}`);
+    await hits.nth(1).locator("a").click();
+    report(`message hits ${key}: a hit opens its conversation and keeps the search`, (await harness(page)).pushes.at(-1) === `/inbox?q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80&conversation=${fx.waId(6)}`, (await harness(page)).pushes);
     await context.close();
   }
   for (const [name, expected, absent] of [["inbox-empty-filtered", "По выбранным условиям диалогов нет", false], ["inbox-empty-paged", "На этой странице диалогов нет", true]]) {

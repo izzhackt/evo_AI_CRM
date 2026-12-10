@@ -906,6 +906,74 @@ export async function listPlatformConversations(
   }
 }
 
+/** A chat found by the text of one of its messages (430). */
+export type PlatformConversationMessageHit = Readonly<{
+  conversationId: string;
+  messageId: string;
+  /** When the newest matching message of the chat was written. */
+  messageAt: string;
+  /** Chat subject; the person's name comes from the contacts read, not from here. */
+  subject: string;
+  /** Up to 120 characters around the match, line breaks collapsed. */
+  snippet: string;
+}>;
+
+export const PLATFORM_MESSAGE_SEARCH_MIN = 3;
+export const PLATFORM_MESSAGE_SEARCH_MAX = 100;
+const PLATFORM_MESSAGE_SEARCH_LIMIT = 50;
+
+/**
+ * Chats whose message text contains `query` (migration 430): the newest matching message of each chat, newest chat
+ * first, only chats the caller reads in full. An add-on to the list, so it is tolerant: a query outside 3..100
+ * characters, an RPC error (for example before 430 is applied) or a row of a wrong shape gives fewer hits, never an
+ * error for the page; extra keys in a row are ignored. Programming errors in the actor still fail closed.
+ */
+export async function searchPlatformConversationMessages(
+  actor: PlatformActor,
+  options: Readonly<{ query: string; limit?: number; queue?: PlatformConversationQueue }>,
+  dependencies: PlatformCommunicationsDependencies = {},
+): Promise<readonly PlatformConversationMessageHit[]> {
+  try {
+    const organizationId = requireMessagingOrganization(actor);
+    const query = typeof options.query === "string" ? options.query.trim() : "";
+    if (query.length < PLATFORM_MESSAGE_SEARCH_MIN || query.length > PLATFORM_MESSAGE_SEARCH_MAX) return [];
+    const limit = Math.min(Math.max(Math.trunc(options.limit ?? 20) || 20, 1), PLATFORM_MESSAGE_SEARCH_LIMIT);
+    const client = await getPlatformClient(dependencies.client);
+    const response = await client.schema("platform").rpc(
+      "staff_communication_message_search",
+      compactGetRpcArgs({
+        p_organization_id: organizationId,
+        p_query: query,
+        p_limit: limit,
+        p_queue: toPlatformConversationQueueWire(options.queue),
+      }),
+      { get: true },
+    );
+    if (response.error || !Array.isArray(response.data)) return [];
+    const seen = new Set<string>();
+    const hits: PlatformConversationMessageHit[] = [];
+    for (const raw of response.data) {
+      if (!isRecord(raw)) continue;
+      const conversationId = parsePlatformRouteUuid(raw.conversation_id);
+      const messageId = parsePlatformRouteUuid(raw.message_id);
+      const messageAt = parseTimestamp(raw.message_at);
+      if (conversationId === null || messageId === null || messageAt === null || seen.has(conversationId)) continue;
+      if (typeof raw.snippet !== "string" || raw.snippet === "") continue;
+      seen.add(conversationId);
+      hits.push(Object.freeze({
+        conversationId,
+        messageId,
+        messageAt,
+        subject: typeof raw.subject === "string" ? raw.subject : "",
+        snippet: raw.snippet.slice(0, 200),
+      }));
+    }
+    return Object.freeze(hits.slice(0, limit));
+  } catch (error) {
+    return failClosed(error);
+  }
+}
+
 export async function getPlatformConversationThread(
   actor: PlatformActor,
   id: string,

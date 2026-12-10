@@ -13,6 +13,8 @@ import {
   getPlatformWhatsAppChatState,
   getPlatformWhatsAppThread,
   listPlatformConversations,
+  searchPlatformConversationMessages,
+  type PlatformConversationMessageHit,
   type PlatformConversationCursor,
   type PlatformConversationQueueCursor,
   type PlatformConversationSummary,
@@ -32,6 +34,7 @@ import { aiAutosendServerState } from "@/lib/server/ai-agent-send-config";
 import { aiAutosendAnswersHere } from "@/lib/v3/ai-agent-autosend";
 import { readAiAutosendChat } from "@/lib/v3/ai-agent-autosend-source";
 import { buildV3InboxHref, type V3InboxHrefFilters } from "@/lib/v3/inbox-href";
+import { textOnlyHits, type InboxMessageHit } from "@/lib/v3/inbox-search";
 import { inboxPresentationQueue, inboxReplyActor } from "@/lib/v3/inbox-access";
 import {
   readV3InboxMediaAttachmentContext,
@@ -303,6 +306,43 @@ async function readAutoreplyAtNight(
 }
 
 /**
+ * «Найдено в сообщениях»: поиск по тексту сообщений идёт рядом со списком и только на его первой странице (курсор списка
+ * листает чаты по имени и номеру, смешивать с ним тексты значило бы терять или повторять строки). Чтение
+ * информационное: сбой или ещё не применённая миграция - пустой ответ, список работает как прежде.
+ */
+async function readMessageHits(
+  actor: ActivePlatformActor,
+  options: InboxReadOptions,
+  queue: ReturnType<typeof inboxPresentationQueue>,
+): Promise<readonly PlatformConversationMessageHit[]> {
+  if (!options.query || options.queueCursor) return [];
+  try {
+    return await searchPlatformConversationMessages(actor, {
+      query: options.query,
+      ...(queue ? { queue } : {}),
+    });
+  } catch {
+    return [];
+  }
+}
+
+function toInboxMessageHit(
+  hit: PlatformConversationMessageHit,
+  filters: V3InboxHrefFilters,
+  contact: PlatformWhatsAppContact | undefined,
+): InboxMessageHit {
+  const title = whatsAppChatTitle(hit.subject, contact);
+  return Object.freeze({
+    id: hit.conversationId,
+    person: title.name,
+    phone: title.phone,
+    updatedAt: formatInboxTime(hit.messageAt),
+    snippet: hit.snippet,
+    href: buildV3InboxHref({ conversationId: hit.conversationId, filters }),
+  });
+}
+
+/**
  * One bounded canonical Inbox view. The queue and the selected chat keep
  * their independent reads; transcripts are never preloaded for queue rows.
  * The selected chat is resolved again through the authenticated conversation
@@ -326,7 +366,7 @@ export async function readInbox(
   const transportRead = readPlatformWhatsAppTransport(actor);
   const earlyChannelStatus = options.conversationId ? null : readInboxChannelStatus(actor, transportRead);
   earlyChannelStatus?.catch(() => {});
-  const [queue, resolvedThread] = await Promise.all([
+  const [queue, resolvedThread, foundHits] = await Promise.all([
     listPlatformConversations(actor, {
       cursor: options.queueCursor,
       pageSize: INBOX_PAGE_SIZE,
@@ -339,7 +379,9 @@ export async function readInbox(
           pageSize: MESSAGE_PAGE_SIZE,
         })
       : Promise.resolve(null),
+    readMessageHits(actor, options, presentationQueue),
   ]);
+  const messageHits = textOnlyHits(foundHits, queue.rows.map((row) => row.id));
   const thread =
     resolvedThread &&
     (presentationQueue === undefined ||
@@ -353,6 +395,7 @@ export async function readInbox(
   // Name and number of every shown chat (278): one read beside the others.
   const contactsPromise = readWhatsAppContacts(actor, [
     ...queue.rows.map((row) => row.id),
+    ...messageHits.map((hit) => hit.conversationId),
     ...(thread ? [thread.conversation.id] : []),
   ]);
   if (thread) {
@@ -409,6 +452,7 @@ export async function readInbox(
         ),
       ),
       selected,
+      messageHits: Object.freeze(messageHits.map((hit) => toInboxMessageHit(hit, filters, contacts.get(hit.conversationId)))),
       searchQuery: options.query,
       sort: options.sort,
       // Другой порядок — снова с первой страницы; открытый чат остаётся открытым.

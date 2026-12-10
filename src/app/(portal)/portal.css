@@ -13605,6 +13605,48 @@ a.pt-btn.pt-doc-guide-download:hover {
   margin-top: 32px;
 }
 
-.pt-chinese-records .pt-empty {
-  margin-top: 12px;
+.pt-chinese-record-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.pt-chinese-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-item);
+  background: var(--pt-surface);
+  color: var(--pt-text);
+  text-decoration: none;
+}
+
+@media (max-width: 520px) {
+  .pt-chinese-record {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.pt-chinese-record:hover .pt-chinese-record-title,
+.pt-chinese-record:focus-visible .pt-chinese-record-title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.pt-chinese-record-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.pt-chinese-record-date {
+  color: var(--pt-text-2);
 }

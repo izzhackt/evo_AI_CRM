@@ -1,13 +1,20 @@
 // «Китайский» в приложении (09.12.2026): карточка следующего бесплатного урока («Записаться», затем «Вы записаны», «Перейти к уроку»,
-// строка ссылки с «Скопировать», «Отменить запись») и «Записи уроков» с честным пустым состоянием. Правила и тексты общие с вебом
+// строка ссылки с «Скопировать», «Отменить запись») и «Записи уроков» (список ссылок от администратора; пусто - раздела нет). Правила и тексты общие с вебом
 // (`@web/lib/portal/chinese-lesson`, словарь «chinese»); экран только рисует. Без урока - «Следующий урок скоро».
 import * as Clipboard from "expo-clipboard";
-import { CalendarX, Copy } from "lucide-react-native";
+import { Copy } from "lucide-react-native";
 import { ChineseIcon } from "@/features/hub/language-icons";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 
-import { chineseLessonLinkText, chineseLessonState, chineseLessonWhen, type ChineseLessonCard } from "@web/lib/portal/chinese-lesson";
+import {
+  chineseLessonLinkText,
+  chineseLessonState,
+  chineseLessonWhen,
+  chineseRecordingDate,
+  type ChineseLessonCard,
+  type ChineseLessonRecording,
+} from "@web/lib/portal/chinese-lesson";
 
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
 import { useChineseLesson, useChineseLessonWrite } from "@/features/chinese/queries";
@@ -96,6 +103,33 @@ function LessonCard({ card }: { card: ChineseLessonCard }) {
   );
 }
 
+/** «Записи уроков»: тема и дата, нажатие открывает ссылку так же, как «Перейти к уроку». Пусто - ничего не рисуется. */
+function Recordings({ items }: { items: readonly ChineseLessonRecording[] }) {
+  const { lang, t } = useLang();
+  if (items.length === 0) return null;
+  return (
+    <View style={{ gap: 10 }} testID="chinese-recordings">
+      <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
+        {t("chinese").recordsHeading}
+      </Text>
+      <Card>
+        {items.map((item) => (
+          <Pressable
+            key={item.id}
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(item.url).catch(() => undefined)}
+            testID="chinese-recording"
+            style={{ minHeight: MIN_TARGET, justifyContent: "center", gap: 2 }}
+          >
+            <Text variant="body" style={font.rowTitle}>{item.title}</Text>
+            <Text variant="secondary" tone="text2" style={font.sub}>{chineseRecordingDate(item.addedAt, lang)}</Text>
+          </Pressable>
+        ))}
+      </Card>
+    </View>
+  );
+}
+
 export function ChineseScreen() {
   const { m, t } = useLang();
   const c = t("chinese");
@@ -115,14 +149,7 @@ export function ChineseScreen() {
         ) : (
           <CardSkeleton label={m("state.loading")} lines={3} />
         )}
-        <View style={{ gap: 10 }}>
-          <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
-            {c.recordsHeading}
-          </Text>
-          <Card>
-            <EmptyBlock icon={CalendarX} title={c.recordsEmptyTitle} body={c.recordsEmptyBody} />
-          </Card>
-        </View>
+        {lesson.data ? <Recordings items={lesson.data.recordings} /> : null}
       </View>
     </Screen>
   );

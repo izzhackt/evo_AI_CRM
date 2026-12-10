@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { EmptyState, WidgetCard } from "@/components/kit";
 import { ChineseLessonForm } from "@/components/staff/marketing-next/ChineseLessonForm";
+import { ChineseLessonRecordings } from "@/components/staff/marketing-next/ChineseLessonRecordings";
 import type { MarketingChineseBody } from "@/components/staff/marketing-next/marketing-next-types";
 import { chineseLessonWhen, type ChineseLessonStaffSignup } from "@/lib/portal/chinese-lesson";
 
@@ -60,6 +61,9 @@ export function ChineseLessonNext({ body }: Readonly<{ body: MarketingChineseBod
       </WidgetCard>
       <WidgetCard title={`Записались: ${staff.signups.count}`}>
         <Signups staff={staff} />
+      </WidgetCard>
+      <WidgetCard title="Записи уроков" className="@4xl:col-span-2">
+        <ChineseLessonRecordings recordings={staff.recordings} />
       </WidgetCard>
     </div>
   );

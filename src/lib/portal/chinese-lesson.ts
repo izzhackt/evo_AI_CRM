@@ -19,6 +19,9 @@ export const CHINESE_LESSON_HREF = "/portal/chinese";
 export const CHINESE_LESSON_TITLE_LIMIT = 80;
 export const CHINESE_LESSON_URL_MIN = 12;
 export const CHINESE_LESSON_URL_LIMIT = 500;
+/** «Записи уроков» (миграция 422): та же запись, что у ссылки на урок; тема обязательна. */
+export const CHINESE_RECORDING_TITLE_LIMIT = CHINESE_LESSON_TITLE_LIMIT;
+export const CHINESE_RECORDING_URL_LIMIT = CHINESE_LESSON_URL_LIMIT;
 
 /** Источник лида записи и его подпись (одна подпись для всех экранов — `sourceWord` в src/lib/v3/wording.ts). */
 export const CHINESE_LESSON_SOURCE_KEY = "chinese_lesson";
@@ -50,10 +53,15 @@ export type ChineseLesson = Readonly<{
   joinUrl: string | null;
 }>;
 
+/** Запись прошедшего урока: тема и ссылка (только https), `addedAt` - момент добавления. */
+export type ChineseLessonRecording = Readonly<{ id: string; title: string; url: string; addedAt: string }>;
+
 export type ChineseLessonCard = Readonly<{
   /** Для кого карточка: не клиент (`prospect`) или клиент с Китаем (`client`). */
   audience: "prospect" | "client";
   lesson: ChineseLesson | null;
+  /** Записи прошедших уроков, новые первыми; пусто - раздела записей на экране нет. */
+  recordings: readonly ChineseLessonRecording[];
 }>;
 
 /** Состояние карточки: урока нет, можно записаться, записан. */
@@ -87,6 +95,24 @@ export function isChineseLessonJoinUrl(value: unknown): value is string {
     && /^https:\/\/[^\s\u0000-\u001f\u007f]+$/u.test(value);
 }
 
+/**
+ * Список записей из ответа (миграция 422). Чтение терпимое: нет ключа или не список - пусто, неверные элементы
+ * (не https, нет темы, битый id или время) отбрасываются, остальные остаются.
+ */
+export function parseChineseLessonRecordings(value: unknown): ChineseLessonRecording[] {
+  if (!Array.isArray(value)) return [];
+  const items: ChineseLessonRecording[] = [];
+  for (const entry of value) {
+    const item = record(entry);
+    const id = item ? chineseLessonUuid(item.id) : null;
+    const addedAt = item ? instant(item.addedAt) : null;
+    if (item === null || id === null || addedAt === null || typeof item.title !== "string" || item.title.trim() === ""
+      || item.title.length > CHINESE_RECORDING_TITLE_LIMIT || !isChineseLessonJoinUrl(item.url)) continue;
+    items.push({ id, title: item.title, url: item.url, addedAt });
+  }
+  return items;
+}
+
 function parseTitle(value: unknown): string | null | undefined {
   if (value === null) return null;
   if (typeof value !== "string" || value.length < 1 || value.length > CHINESE_LESSON_TITLE_LIMIT) return undefined;
@@ -97,18 +123,19 @@ function parseTitle(value: unknown): string | null | undefined {
 export function parseChineseLessonCard(value: unknown): ChineseLessonCard | null {
   const row = record(value);
   if (row === null || (row.audience !== "prospect" && row.audience !== "client") || !Object.hasOwn(row, "lesson")) return null;
-  if (row.lesson === null) return { audience: row.audience, lesson: null };
+  const recordings = parseChineseLessonRecordings(row.recordings);
+  if (row.lesson === null) return { audience: row.audience, lesson: null, recordings };
   const lesson = record(row.lesson);
   const id = lesson ? chineseLessonUuid(lesson.id) : null;
   const startsAt = lesson ? instant(lesson.startsAt) : null;
   const title = lesson ? parseTitle(lesson.title) : undefined;
   if (lesson === null || id === null || startsAt === null || title === undefined || typeof lesson.signedUp !== "boolean") return null;
   if (!lesson.signedUp) {
-    return { audience: row.audience, lesson: { id, startsAt, title, signedUp: false, signedUpAt: null, joinUrl: null } };
+    return { audience: row.audience, lesson: { id, startsAt, title, signedUp: false, signedUpAt: null, joinUrl: null }, recordings };
   }
   const signedUpAt = instant(lesson.signedUpAt);
   if (signedUpAt === null || !isChineseLessonJoinUrl(lesson.joinUrl)) return null;
-  return { audience: row.audience, lesson: { id, startsAt, title, signedUp: true, signedUpAt, joinUrl: lesson.joinUrl } };
+  return { audience: row.audience, lesson: { id, startsAt, title, signedUp: true, signedUpAt, joinUrl: lesson.joinUrl }, recordings };
 }
 
 export type ChineseLessonActionResult =
@@ -136,6 +163,18 @@ export function chineseLessonWhen(startsAt: string, locale: Locale): string | nu
   }).format(date);
 }
 
+/** Дата добавления записи по Бишкеку: «10.12.2026»; `null` - момент не разобрался. */
+export function chineseRecordingDate(addedAt: string, locale: Locale): string | null {
+  const date = new Date(addedAt);
+  if (Number.isNaN(date.valueOf())) return null;
+  return new Intl.DateTimeFormat(locale === "ky" ? "ky" : "ru", {
+    timeZone: CHINESE_LESSON_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
 /** Ссылка в строке карточки без схемы и хвостового «/»: «zoom.us/j/1234567890». */
 export function chineseLessonLinkText(joinUrl: string): string {
   return joinUrl.replace(/^https:\/\//u, "").replace(/\/$/u, "");
@@ -156,6 +195,7 @@ export type ChineseLessonStaffSignup = Readonly<{
 export type ChineseLessonStaff = Readonly<{
   lesson: Readonly<{ id: string; startsAt: string; title: string | null; joinUrl: string; past: boolean }> | null;
   signups: Readonly<{ count: number; items: readonly ChineseLessonStaffSignup[] }>;
+  recordings: readonly ChineseLessonRecording[];
 }>;
 
 /** Ответ `staff_chinese_lesson_v1` и обеих записывающих RPC сотрудника; лишние ключи пропускаются. */
@@ -174,14 +214,15 @@ export function parseChineseLessonStaff(value: unknown): ChineseLessonStaff | nu
     if ((item.leadId !== null && leadId === null) || (item.caseId !== null && caseId === null)) return null;
     items.push({ name: item.name, isClient: item.isClient, leadId, caseId, signedUpAt });
   }
-  if (row.lesson === null) return { lesson: null, signups: { count: signups.count, items } };
+  const recordings = parseChineseLessonRecordings(row.recordings);
+  if (row.lesson === null) return { lesson: null, signups: { count: signups.count, items }, recordings };
   const lesson = record(row.lesson);
   const id = lesson ? chineseLessonUuid(lesson.id) : null;
   const startsAt = lesson ? instant(lesson.startsAt) : null;
   const title = lesson ? parseTitle(lesson.title) : undefined;
   if (lesson === null || id === null || startsAt === null || title === undefined || !isChineseLessonJoinUrl(lesson.joinUrl)
     || typeof lesson.past !== "boolean") return null;
-  return { lesson: { id, startsAt, title, joinUrl: lesson.joinUrl, past: lesson.past }, signups: { count: signups.count, items } };
+  return { lesson: { id, startsAt, title, joinUrl: lesson.joinUrl, past: lesson.past }, signups: { count: signups.count, items }, recordings };
 }
 
 export type ChineseLessonInput = Readonly<{ startsAt: string; title: string | null; joinUrl: string }>;
@@ -232,6 +273,23 @@ export function validateChineseLessonInput(
   const url = input.url.trim();
   if (!isChineseLessonJoinUrl(url)) return { ok: false, field: "url" };
   return { ok: true, value: { startsAt, title: title === "" ? null : title, joinUrl: url } };
+}
+
+export type ChineseRecordingInput = Readonly<{ title: string; url: string }>;
+
+/** Строгая проверка формы «Записи уроков» (то же, что RPC 422): тема 1-80 знаков без управляющих, ссылка https. */
+export function validateChineseRecordingInput(
+  input: Readonly<{ title: unknown; url: unknown }>,
+): Readonly<{ ok: true; value: ChineseRecordingInput }> | Readonly<{ ok: false; field: "title" | "url" }> {
+  if (typeof input.title !== "string") return { ok: false, field: "title" };
+  const title = input.title.trim();
+  if (title === "" || title.length > CHINESE_RECORDING_TITLE_LIMIT || /[\u0000-\u001f\u007f]/u.test(title)) {
+    return { ok: false, field: "title" };
+  }
+  if (typeof input.url !== "string") return { ok: false, field: "url" };
+  const url = input.url.trim();
+  if (!isChineseLessonJoinUrl(url)) return { ok: false, field: "url" };
+  return { ok: true, value: { title, url } };
 }
 
 export type ChineseLessonStaffResult =

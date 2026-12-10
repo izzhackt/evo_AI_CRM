@@ -26,7 +26,6 @@ function subscribeSpeed(listener: () => void) {
 let playing: HTMLAudioElement | null = null;
 
 const focusCls = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-const btnCls = `inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-ctl border border-control-edge bg-surface text-fg hover:bg-surface-2 ${focusCls}`;
 
 /**
  * Голосовое в пузыре: пауза/пуск, перемотка (полоса принимает стрелки), время «0:12 / 0:47» и скорость 1× → 1,5× → 2×.
@@ -60,9 +59,8 @@ export function InboxVoicePlayer({ src }: Readonly<{ src: string }>) {
   }
 
   const known = Number.isFinite(duration) && duration > 0;
-  const total = known ? formatClock(duration) : "—:——";
   return (
-    <div className="mt-1 flex min-h-11 w-full min-w-56 max-w-80 items-center gap-2" data-testid="v3-inbox-voice-player">
+    <div className="mt-1 flex min-h-11 w-60 min-w-0 max-w-full sm:w-72 items-center gap-1.5" data-testid="v3-inbox-voice-player">
       <audio
         ref={audio}
         src={src}
@@ -86,23 +84,23 @@ export function InboxVoicePlayer({ src }: Readonly<{ src: string }>) {
           setBuffering(false);
         }}
       />
-      <button type="button" onClick={toggle} aria-label={failed ? "Повторить" : isPlaying ? "Пауза" : "Слушать голосовое"} className={btnCls}>
-        {failed ? <RotateCcw size={18} aria-hidden="true" /> : buffering && isPlaying ? <Loader2 size={18} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : isPlaying ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+      <button type="button" onClick={toggle} aria-label={failed ? "Повторить" : isPlaying ? "Пауза" : "Слушать голосовое"} className={`-mx-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full ${focusCls}`}>
+        <span className="inline-flex size-9 items-center justify-center rounded-full border border-control-edge bg-surface text-fg">
+          {failed ? <RotateCcw size={16} aria-hidden="true" /> : buffering && isPlaying ? <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+        </span>
       </button>
-      <div className="flex min-w-0 flex-1 flex-col justify-center">
-        <InboxVoiceScrubber
-          value={time}
-          duration={duration}
-          onSeek={(next) => {
-            if (audio.current) audio.current.currentTime = next;
-            setTime(next);
-          }}
-          onToggle={toggle}
-        />
-        <p className="t-meta text-fg-2 tabular-nums" role={failed ? "alert" : undefined}>
-          {failed ? "Не удалось воспроизвести" : buffering ? "Загружаем…" : `${formatClock(time)} / ${total}`}
-        </p>
-      </div>
+      <InboxVoiceScrubber
+        value={time}
+        duration={duration}
+        onSeek={(next) => {
+          if (audio.current) audio.current.currentTime = next;
+          setTime(next);
+        }}
+        onToggle={toggle}
+      />
+      <p className="t-caption shrink-0 whitespace-nowrap text-fg-2 tabular-nums" role={failed ? "alert" : undefined}>
+        {failed ? "Ошибка" : known ? `${formatClock(time)} / ${formatClock(duration)}` : formatClock(time)}
+      </p>
       <button
         type="button"
         onClick={() => {
@@ -112,7 +110,7 @@ export function InboxVoicePlayer({ src }: Readonly<{ src: string }>) {
           speedListeners.forEach((notify) => notify());
         }}
         aria-label={`Скорость ${speedLabel(speed)}`}
-        className={`${btnCls} px-1.5 t-label tabular-nums`}
+        className={`-mx-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-nav px-1 t-label text-fg-2 tabular-nums hover:text-fg ${focusCls}`}
       >
         {speedLabel(speed)}
       </button>

@@ -1731,3 +1731,19 @@ mic button in the composer to record and send voice notes directly.»
 Панель лида, ответы владельца 11.12: телефон и направление лида — «Да, сразу с правкой» (сейчас они задаются только при
 создании; нужна новая правка в базе с проверкой прав и дублей). «История» — «Сделка + файлы чата»: у лида одна сделка
 (услуга, сумма, оплачено, ссылка на отчёт продаж) и список файлов этой переписки; нескольких сделок у лида в модели нет.
+
+Ещё (в чате, 11.12, дословно): «Quick Replies (/ Shortcut): Typing / in the composer opens a searchable list of saved
+scripts (prices, university lists, payment details) so reps stop copy-pasting. Inline System Events: Show tiny muted text
+inside the chat stream when CRM actions happen (e.g., "Stage changed to Consultation by Bermet • 14:20"). This turns the
+chat into a full timeline. Queue Filters: Quick tabs at the top of the left pane: Mine, Unassigned, Unread, and All.
+Waiting-Time Badge (SLA): Show how long a lead has been waiting for a reply (e.g., 14m). Turn it amber/red after your
+threshold (e.g., 15–30 min) so neglected leads jump out visually. Search Bar: Fast search in the left pane by lead name,
+phone number, or message text.» Позже: «and maybe do for instagram as well. отдельно раздел Instagram.»
+
+Ответы владельца 11.12:
+- «/» в поле ответа возвращается (это меняет решение 08.12 об удалении «Шаблонов ответов»): тексты берутся «из базы
+  знания, специальная папка». Отдельного раздела и пункта меню нет; выбранный текст вставляется в поле, сам не уходит.
+- Вкладки списка: «Мои · Ждут ответа · Все». «Неназначенных» нет (у каждого чата WhatsApp есть ответственный),
+  отдельного «непрочитано» по сотруднику не храним.
+- Ожидание ответа: жёлтое после 15 минут, красное после 30, «Круглые сутки» (без рабочих часов).
+- Instagram — отдельным разделом рядом с WhatsApp, на тех же частях интерфейса, когда Instagram Direct подключён.

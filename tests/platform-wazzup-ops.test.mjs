@@ -432,6 +432,26 @@ test("transport: passes the path and the switches through; an omitted switch is 
   assert.equal((await run(["transport", "waha"], "waha")).call.args.p_transport, "waha");
 });
 
+test("send: on and off reach the database function with the organization; anything else is refused before any call", async () => {
+  const answer = (enabled) => ({ data: { transport: "wazzup", sendEnabled: enabled, version: 6, replayed: false }, error: null });
+  for (const [mode, expected] of [["on", true], ["off", false]]) {
+    const h = harness({ rpc: { whatsapp_transport_send_v1: () => answer(expected) } });
+    assert.equal(await h.run(["send", mode]), 0);
+    const call = h.state.rpcCalls.find((item) => item.fn === "whatsapp_transport_send_v1");
+    assert.deepEqual({ ...call.args, p_request_id: "x" }, { p_organization_id: ORGANIZATION_ID, p_enabled: expected, p_request_id: "x" });
+    assert.deepEqual(h.state.prints, [{ ok: true, command: "send", transport: "wazzup", sendEnabled: expected, version: 6 }]);
+  }
+  for (const argv of [["send"], ["send", "maybe"], ["send", "on", "off"], ["send", "on", "--extra", "x"]]) {
+    const h = harness();
+    assert.equal(await h.run(argv), 2, argv.join(" "));
+    assert.equal(h.state.rpcCalls.filter((item) => item.fn === "whatsapp_transport_send_v1").length, 0);
+  }
+  // A database refusal (the path is not wazzup) is a plain failure word, not the raw message.
+  const refused = harness({ rpc: { whatsapp_transport_send_v1: () => ({ data: null, error: { code: "55000", message: "whatsapp_transport_not_wazzup" } }) } });
+  assert.equal(await refused.run(["send", "on"]), 1);
+  assert.equal(refused.state.prints[0].error, "send_not_changed");
+});
+
 test("transport: Gemini for Wazzup chats needs the owner's explicit approval flag; turning it off does not", async () => {
   const configure = () => ({ data: { transport: "wazzup", aiTriggerEnabled: false, geminiEnabled: true, sendEnabled: false, version: 5, closedAlerts: 0 }, error: null });
   const without = harness({ rpc: { whatsapp_transport_configure_v1: configure } });

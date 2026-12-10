@@ -88,7 +88,7 @@ function formatInboxTime(value: string): string {
  * `receiveOnly` - действующий путь Wazzup: ответить из EVO нельзя ни в одном чате, в том числе в прежних чатах WAHA
  * (план Wazzup §8, ворота отправки в базе). В вид страницы попадает только `channelState`.
  */
-type InboxChannelStatus = Pick<InboxSelectedConversation, "channelState"> & Readonly<{ receiveOnly?: boolean }>;
+type InboxChannelStatus = Pick<InboxSelectedConversation, "channelState"> & Readonly<{ receiveOnly?: boolean; wazzupSend?: boolean }>;
 
 async function readInboxChannelStatus(
   actor: ActivePlatformActor,
@@ -103,6 +103,7 @@ async function readInboxChannelStatus(
       return Object.freeze({
         channelState: wazzupInboxChannelState(transport, isPlatformWazzupIngressEnabled()),
         receiveOnly: true,
+        wazzupSend: transport.canReply && transport.replyMode === "wazzup",
       });
     }
     if (!probeWaha) return Object.freeze({ channelState: "unknown" });
@@ -249,14 +250,16 @@ function replyAccessOf(
   conversation: PlatformConversationSummary,
   state: PlatformWhatsAppChatState,
   channelState: InboxSelectedConversation["channelState"],
-  /** Действующий путь - Wazzup: ответов из EVO нет ни в одном чате. */
+  /** Действующий путь - Wazzup: прежние чаты WAHA закрыты, беседы Wazzup отвечаемы только при включённой отправке. */
   receiveOnly: boolean,
+  wazzupSend: boolean,
 ): InboxReplyAccess {
   const who = inboxReplyActor(actor);
   return replyAccessFor({
     role: who,
     sessionName: conversation.wahaSessionName,
     receiveOnly,
+    wazzupSend,
     open: conversation.status === "open",
     hasClientMessage: state.latestInboundMessageId !== null,
     channelState,
@@ -377,7 +380,7 @@ export async function readInbox(
       hasOlder: thread.nextMessageCursor !== null,
       attempts: Object.freeze(state.attempts.map((attempt) => toInboxChatAttempt(attempt, actor.membershipId))),
       latestInboundMessageId: state.latestInboundMessageId,
-      replyAccess: replyAccessOf(actor, thread.conversation, state, channelStatus.channelState, channelStatus.receiveOnly === true),
+      replyAccess: replyAccessOf(actor, thread.conversation, state, channelStatus.channelState, channelStatus.receiveOnly === true, channelStatus.wazzupSend === true),
       stage,
       autoreplyAtNight,
       readAt,

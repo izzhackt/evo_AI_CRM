@@ -4,13 +4,16 @@ import "server-only";
  * Клиент API Wazzup (docs/plans/2026-10-27-wazzup-whatsapp-plan.md §5.5). Базовый адрес `https://api.wazzup24.com`,
  * заголовок `Authorization: Bearer <ключ>` (wazzup24.ru/help/api-ru/avtorizaciya/, прочитано 27.10.2026).
  *
- * Только три вызова, и ровно те, что разрешены Sidecar-ключу интеграции (страница «Способы подключения»:
+ * Только четыре вызова, и ровно те, что разрешены Sidecar-ключу интеграции (страница «Способы подключения»:
  * `GET /channels`, `POST /message`, `GET /webhooks`, `PATCH /webhooks`, `GET /v3/templates/whatsapp`):
  *  - `listChannels` - `GET /v3/channels` (состояние канала, таймер и команды оператора);
  *  - `getWebhooks` - `GET /v3/webhooks` (занят ли адрес, какие подписки);
- *  - `patchWebhooks` - `PATCH /v3/webhooks` (только по команде оператора).
- * Вызова `POST /v3/message` в этапе 1 нет и быть не должно: отправка из EVO закрыта в базе (§6 B.9), а этот модуль не
- * умеет писать клиентам вовсе. Тест проверяет, что других путей нет.
+ *  - `patchWebhooks` - `PATCH /v3/webhooks` (только по команде оператора; тело ответа Wazzup не читается: при успехе оно
+ *    не JSON, а проверка результата - повторное чтение `getWebhooks`);
+ *  - `sendMessage` - `POST /v3/message` (текст сотрудника в чат; с 10.12.2026, миграция 424: ворота и флаг отправки
+ *    проверяет база, этот модуль сам клиентам не пишет и вызывается только цепочкой ручной отправки). Ответ 201 с
+ *    `messageId`; повтор того же `crmMessageId` в течение 60 секунд Wazzup отклоняет.
+ * Тест проверяет, что других путей нет.
  *
  * Ключ даёт право писать от имени номера продаж, поэтому он секрет того же класса, что ключ WAHA: он живёт только в
  * замыкании клиента, в заголовке запроса, и ни в одной ошибке, строке журнала или поле результата не появляется.
@@ -21,10 +24,15 @@ import "server-only";
 export const WAZZUP_API_BASE_URL = "https://api.wazzup24.com";
 export const WAZZUP_CHANNELS_PATH = "/v3/channels";
 export const WAZZUP_WEBHOOKS_PATH = "/v3/webhooks";
+export const WAZZUP_MESSAGE_PATH = "/v3/message";
 /** Пути, которые модуль вообще умеет вызывать (тест сверяет это с реально отправленными запросами). */
-export const WAZZUP_CLIENT_PATHS: readonly string[] = Object.freeze([WAZZUP_CHANNELS_PATH, WAZZUP_WEBHOOKS_PATH]);
+export const WAZZUP_CLIENT_PATHS: readonly string[] = Object.freeze([WAZZUP_CHANNELS_PATH, WAZZUP_WEBHOOKS_PATH, WAZZUP_MESSAGE_PATH]);
+/** Документация Wazzup: до 10 000 знаков в тексте сообщения WhatsApp. */
+export const WAZZUP_MAX_TEXT_LENGTH = 10_000;
 export const WAZZUP_DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 256 * 1024;
+const MESSAGE_ID = /^[ -~]{1,128}$/u;
+const CHAT_DIGITS = /^[1-9][0-9]{6,14}$/u;
 const CHANNEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const STATE_WORD = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
 const TRANSPORT_WORD = /^[a-z][a-z0-9_]{0,31}$/u;
@@ -85,8 +93,15 @@ export type WazzupWebhooksState = Readonly<{
   subscriptions: WazzupSubscriptions;
 }>;
 
+export type WazzupSentMessage = Readonly<{
+  /** Идентификатор сообщения у Wazzup: по нему эхо этого же сообщения привязывается к записи в CRM. */
+  messageId: string;
+}>;
+
 export type WazzupClient = Readonly<{
   listChannels(): Promise<readonly WazzupChannel[]>;
+  /** `POST /v3/message`: текст в личный чат WhatsApp. `crmMessageId` - защита Wazzup от повтора в течение 60 секунд. */
+  sendMessage(input: Readonly<{ channelId: string; chatId: string; text: string; crmMessageId: string }>): Promise<WazzupSentMessage>;
   getWebhooks(): Promise<WazzupWebhooksState>;
   patchWebhooks(input: Readonly<{ webhooksUri: string; subscriptions: WazzupSubscriptions }>): Promise<void>;
 }>;
@@ -212,7 +227,12 @@ export function createWazzupClient(options: WazzupClientOptions): WazzupClient {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? WAZZUP_DEFAULT_TIMEOUT_MS;
 
-  async function call(method: "GET" | "PATCH", path: string, body?: unknown): Promise<unknown> {
+  async function call(
+    method: "GET" | "PATCH" | "POST",
+    path: string,
+    body?: unknown,
+    options: Readonly<{ ignoreBody?: boolean }> = {},
+  ): Promise<unknown> {
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -250,6 +270,8 @@ export function createWazzupClient(options: WazzupClientOptions): WazzupClient {
       if (status === 429) throw new WazzupApiError("rate_limited", { status });
       if (status >= 500) throw new WazzupApiError("server", { status });
       if (status < 200 || status >= 300) throw new WazzupApiError("http_error", { status });
+      // `PATCH /v3/webhooks` отвечает 2xx не-JSON телом, хотя изменение применено: для него успех - сам статус.
+      if (options.ignoreBody === true) return null;
       if (text === null) throw new WazzupApiError("invalid_response", { status });
       return text === "" ? null : parseJson(text);
     } finally {
@@ -274,7 +296,25 @@ export function createWazzupClient(options: WazzupClientOptions): WazzupClient {
           channelsUpdates: input.subscriptions.channelsUpdates,
           templateStatus: input.subscriptions.templateStatus,
         },
+      }, { ignoreBody: true });
+    },
+    async sendMessage(input) {
+      if (!CHANNEL_ID.test(input.channelId) || !CHAT_DIGITS.test(input.chatId) || input.text.trim() === ""
+        || input.text.length > WAZZUP_MAX_TEXT_LENGTH || !MESSAGE_ID.test(input.crmMessageId)) {
+        throw new RangeError("wazzup message input is invalid");
+      }
+      const reply = await call("POST", WAZZUP_MESSAGE_PATH, {
+        channelId: input.channelId,
+        chatType: "whatsapp",
+        chatId: input.chatId,
+        text: input.text,
+        crmMessageId: input.crmMessageId,
       });
+      // 201 без messageId - не «не ушло»: сообщение могло уйти, поэтому вызывающий считает исход неизвестным.
+      if (!isObject(reply) || typeof reply.messageId !== "string" || !MESSAGE_ID.test(reply.messageId)) {
+        throw new WazzupApiError("invalid_response");
+      }
+      return Object.freeze({ messageId: reply.messageId });
     },
   });
 }

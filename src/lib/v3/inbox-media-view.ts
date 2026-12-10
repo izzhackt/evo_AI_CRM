@@ -12,6 +12,20 @@ export function v3InboxMediaPreviewKind(media: Readonly<{ state: "available" | "
   return "file";
 }
 
+/**
+ * Как назвать вложение на экране и для скринридера. Фото, голосовое и видео показаны прямо в чате: имя файла у них служебное
+ * (Wazzup и WhatsApp называют их вида «6bbfa566-….jpg»), поэтому их называет вид. Имя файла остаётся у документов.
+ */
+export function v3InboxMediaTitle(media: Readonly<{
+  state: "available" | "processing" | "unavailable";
+  mimeType: string | null;
+  fileName: string | null;
+  kindLabel: string;
+}>): Readonly<{ text: string; showFileName: boolean }> {
+  const showFileName = v3InboxMediaPreviewKind(media) === "file";
+  return { text: (showFileName ? media.fileName : null) ?? media.kindLabel, showFileName };
+}
+
 // Метка вложения в тексте сообщения Wazzup (миграция 325, wazzup_message_content): «📎 Фото — откройте в WhatsApp продаж».
 const WAZZUP_MEDIA_PLACEHOLDER = /^📎 [^\n]* — откройте в WhatsApp продаж\n?/u;
 

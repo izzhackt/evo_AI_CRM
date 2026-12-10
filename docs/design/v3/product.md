@@ -1707,3 +1707,10 @@ the proper places and, just like the other links, put them. Credit: Кирилл
 Затем владелец добавил (в чате, 11.12, дословно): «Right Pane — Lead Context Card (280–340px, collapsible): Inline-editable
 CRM fields (Phone, Budget, Target Country/Product, Source). Current Deal stage & value. Quick Tasks / Follow-up reminder
 button (e.g., "Remind me in 2 days"). Collapsible history of past deals or files sent.» — «это надо добавить».
+
+Ещё одним сообщением (в чате, 11.12, дословно): «Show quoted replies clearly, plus inline audio players with 1.5x / 2x
+speed toggles (crucial for sales reps). Single grey check (sent), double grey (delivered), double blue (read), red ! (failed +
+click to retry). Heavy use of PDFs, contracts, voice notes. Make PDFs/docs previewable in a modal, not forced downloads.»
+
+- Синие галочки «прочитано» — прямое решение владельца: это знак WhatsApp, а не украшение; цвет всегда со знаком и
+  словом для читалки.

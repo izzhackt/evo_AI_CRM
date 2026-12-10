@@ -73,7 +73,7 @@ describe("история комплектов", () => {
     await fireEvent.press(toggle);
     await waitFor(() => expect(screen.getByTestId(`prep-package-row-${p3.packageId as string}`)).toBeTruthy());
     expect(t.named("application_package_history_v1")[0]!.args).toMatchObject({ p_student_case_id: STUDENT_CASE_ID, p_application_id: APPLICATION_ID, p_cursor: null, p_limit: 20 });
-    expect(within(screen.getByTestId(`prep-package-row-${p3.packageId as string}`)).getByText("Комплект 3 · Нужны исправления")).toBeTruthy();
+    expect(within(screen.getByTestId(`prep-package-row-${p3.packageId as string}`)).getByText("Комплект 3 · Нужно исправить")).toBeTruthy();
     expect(within(screen.getByTestId(`prep-package-row-${p2.packageId as string}`)).getByText("Комплект 2 · Комплект проверен")).toBeTruthy();
     expect(within(screen.getByTestId(`prep-package-row-${p1.packageId as string}`)).getByText("Комплект 1 · Отправлен на проверку EVO")).toBeTruthy();
     expect(within(screen.getByTestId(`prep-package-row-${p1.packageId as string}`)).getByText(/\(Бишкек\)/)).toBeTruthy();
@@ -209,7 +209,7 @@ describe("комплект подробно", () => {
     const correction = packageSummary(2, 1, { latestReview: packageReview(2, 2, [0], "correction_required", "Скан обрезан.", [0]) });
     await toRowDetail(correction, { application_package_detail_v1: detailOf(correction) });
     const view = await screen.findByTestId(`prep-package-detail-${correction.packageId as string}`);
-    expect(within(view).getByText("Нужны исправления")).toBeTruthy();
+    expect(within(view).getByText("Нужно исправить")).toBeTruthy();
     expect(within(view).getByText("Скан обрезан.")).toBeTruthy();
     expect(within(view).getByText("Какие материалы нужно исправить")).toBeTruthy();
     expect(within(view).getByText("• Требование 1")).toBeTruthy();

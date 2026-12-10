@@ -53,7 +53,7 @@ const MAX_QUESTIONNAIRE_JSON_CHARS = 12000;
 const REGISTRATION_KEYS = "aiConsent,email,invite,password,questionnaire";
 const BODY_READ_DEADLINE_MS = 5000;
 // v1 (`email-confirmation-v1`, anonymous, no invite) is RETIRED (SEC-1): it answers 426 and creates nothing.
-// v2 requires the personal link and the current consents; the resend route speaks v2 as well.
+// v2 takes an optional personal link and requires the current consents; the resend route speaks v2 as well.
 const NATIVE_SIGNUP_FLOW_V2 = "email-confirmation-v2";
 
 type RegistrationStatus = SignupFailure["status"];
@@ -62,7 +62,7 @@ const defaultCreateAccount: CreateAccount = async (email, password, draft, invit
   const { beginStudentSignup } = await import("./student-signup-confirmation-runtime.ts");
   return beginStudentSignup(email, password, draft, invite, aiConsent);
 };
-// `invite` (341, the personal registration link) is required, as in the web action: an empty one answers 403 `invite`.
+// `invite` (341, the personal registration link) is optional since 10.12.2026; a given but unusable one answers 403 `invite`.
 const REGISTRATION_HTTP_STATUS: Readonly<Record<RegistrationStatus, number>> = {
   invalid: 400, password: 400, password_too_long: 400, conflict: 409,
   rate_limit: 429, unavailable: 503, create_unknown: 503, invite: 403,
@@ -196,8 +196,7 @@ export function createStudentPortalRegistrationHandler(
     ) {
       return statusResponse(400, "invalid");
     }
-    // 341: a new account only by personal link; without one there is no registration.
-    if (invite.length === 0) return statusResponse(403, "invite");
+    // 10.12.2026: the personal link (341) is optional; an empty `invite` registers without one.
     const created = await createAccount(normalizedEmail, password, draft, invite, true);
     return created.status === "pending_confirmation" ? pendingResponse(created)
       : statusResponse(REGISTRATION_HTTP_STATUS[created.status], created.status);

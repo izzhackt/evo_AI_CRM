@@ -62,7 +62,7 @@ async function dispatch(config: StudentSignupConfirmationConfig, payload: Signup
 }
 
 /**
- * `invite` — the personal registration link (341), required for the website and the app alike.
+ * `invite` — the personal registration link (341), optional since 10.12.2026 (empty = registration without a link).
  * `aiConsent` — the website's required AI-assistants box (345); the iPhone app keeps its own card in the cabinet.
  */
 export async function beginStudentSignup(

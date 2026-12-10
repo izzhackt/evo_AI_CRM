@@ -193,13 +193,20 @@ test("registration normalizes email exactly like the web action and passes the d
   assert.equal(account.calls[0].aiConsent, true);
 });
 
-test("registration without an invite answers 403 invite before any account work", async () => {
+test("registration without an invite reaches account creation with an empty link (open since 10.12.2026)", async () => {
   const account = accountStub();
   const handler = createStudentPortalRegistrationHandler(account);
   const response = await handler(registrationRequest({ body: regBody({ invite: "" }) }));
+  assert.ok(response.ok);
+  assert.equal(account.calls.length, 1);
+  assert.equal(account.calls[0].invite, "");
+});
+
+test("an unusable personal link still answers 403 invite", async () => {
+  const handler = createStudentPortalRegistrationHandler(accountStub("invite"));
+  const response = await handler(registrationRequest({ body: regBody({ invite: "x".repeat(32) }) }));
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { status: "invite" });
-  assert.equal(account.calls.length, 0);
 });
 
 test("registration requires the current consent version like the web action", async () => {

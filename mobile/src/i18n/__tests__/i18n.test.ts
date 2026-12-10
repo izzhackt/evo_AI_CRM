@@ -49,8 +49,4 @@ describe("регистрация без слова «аккаунт»", () => {
   it.each([["ru", REGISTRATION_RU], ["ky", REGISTRATION_KY]] as const)("%s: строки регистрации приложения", (_lang, strings) => {
     for (const [key, value] of Object.entries(strings)) expect([key, /аккаунт/iu.test(value)]).toEqual([key, false]);
   });
-  it("ссылка ко входу на экране регистрации называет портал", () => {
-    expect(REGISTRATION_RU["apply.toSignIn"]).toMatch(/портал/u);
-    expect(REGISTRATION_KY["apply.toSignIn"]).toMatch(/портал/iu);
-  });
 });

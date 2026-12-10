@@ -1,6 +1,6 @@
-// «Регистрация по приглашению»: ссылка не открыла анкету (веб: RegistrationInviteRequired.tsx, 341). Аккаунт создаётся только
-// по личной ссылке менеджера; здесь человек узнаёт, что именно не так со ссылкой (уже использована, срок вышел, не удалось
-// проверить, такой нет), и куда идти: войти, если аккаунт уже создан, или вставить другую ссылку.
+// «Регистрация по приглашению»: личная ссылка менеджера не открыла анкету (веб: RegistrationInviteRequired.tsx, 341). Человек
+// узнаёт, что именно не так со ссылкой (уже использована, срок вышел, не удалось проверить, такой нет), и куда идти: войти,
+// если доступ уже есть, или зарегистрироваться без ссылки (с 10.12.2026 регистрация открыта всем).
 import { View } from "react-native";
 
 import { useLang } from "@/i18n/LangProvider";
@@ -13,12 +13,12 @@ export type InviteProblem = "used" | "expired" | "unknown" | "unavailable";
 export function InviteRequired({
   status,
   onSignIn,
-  onChangeLink,
+  onRegister,
   onRetry,
 }: {
   status: InviteProblem;
   onSignIn: () => void;
-  onChangeLink: () => void;
+  onRegister: () => void;
   /** Только у «не удалось проверить»: проверку можно повторить (веб просит обновить страницу). */
   onRetry?: () => void;
 }) {
@@ -36,7 +36,7 @@ export function InviteRequired({
         </Text>
         {status === "unavailable" && onRetry ? <Button label={m("gate.retry")} onPress={onRetry} testID="invite-required-retry" /> : null}
         <Button label={strings["invite.login"]} variant={status === "unavailable" && onRetry ? "ghost" : "primary"} onPress={onSignIn} testID="invite-required-sign-in" />
-        <Button label={m("apply.changeLink")} variant="ghost" onPress={onChangeLink} testID="invite-required-change-link" />
+        <Button label={strings["invite.register"]} variant="ghost" onPress={onRegister} testID="invite-required-register" />
       </View>
     </Card>
   );

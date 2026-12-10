@@ -17,7 +17,7 @@ import { Text } from "@/ui/Text";
 
 export type ProgramDocumentStrings = PortalStrings<"programDocuments">;
 
-/** Слово решения по файлу («Принят для этой программы», «Нужно исправить», «Не принят») или «Ожидает проверки EVO». */
+/** Слово решения по файлу («Принят для этой программы», «Нужно исправить»; решение «не принят» студенту тоже «Нужно исправить», владелец 11.12.2026) или «Ожидает проверки EVO». */
 export function reviewWord(review: Pick<ApplicationDocumentReview, "decision"> | null, docs: ProgramDocumentStrings): string {
   return review ? docs[`review.${review.decision}`] : docs.waitingReview;
 }

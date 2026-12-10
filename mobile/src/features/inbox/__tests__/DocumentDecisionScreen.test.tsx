@@ -40,7 +40,7 @@ describe("Решение по документу программы (веб: /po
 
   it.each([
     ["approved", null, "Принят для этой программы"],
-    ["rejected", "Документ не подходит для этой программы.", "Не принят"],
+    ["rejected", "Документ не подходит для этой программы.", "Нужно исправить"],
   ] as const)("решение «%s»: своё слово; замечание только если оно есть", async (decision, reason, word) => {
     const { transport } = fakeTransport({ student_application_document_notification_v1: documentNotificationRow({ review: reviewRow(REVIEW_1, decision, reason) }) });
     await render(transport);

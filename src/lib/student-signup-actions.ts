@@ -75,9 +75,8 @@ export async function registerStudentAction(_previous: StudentSignupState, form:
       const pending = await readPendingStudentSignup();
       if (pending) return pending.status === "pending_confirmation" ? pending : { status: "create_unknown" };
       stage = "create_confirmation";
-      // 341: новый аккаунт — только по личной ссылке; без неё регистрации нет.
+      // 341: личная ссылка — по желанию (с 10.12.2026); пустая — регистрация без неё.
       const invite = fields.get("invite") ?? "";
-      if (invite.length === 0) return { status: "invite" };
       const created = await beginStudentSignup(email, password, draft, invite, true);
       return created.status === "pending_confirmation" ? await rememberStudentSignup(created) : created;
     }

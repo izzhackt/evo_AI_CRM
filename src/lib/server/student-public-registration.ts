@@ -17,9 +17,10 @@ type StudentAccountCreation = { status: "created"; authUserId: string }
 
 /**
  * Creates only a new identity. Existing accounts, including invitations, are never changed.
- * 341 (07.11.2026): the website registers only through a personal registration link (`invite`). The link is checked
- * before anything is written and used right after the identity exists; if it cannot be used, that fresh identity is
- * removed again. `invite` is required for every client (website and app); there is no link-less registration.
+ * 10.12.2026 (owner): registration is open again — anyone who downloads the app or opens the website fills the анкета,
+ * confirms the e-mail and waits for a staff decision (approval still opens the portal). The personal registration
+ * link (341, `invite`) stays optional: when one is given it is checked before anything is written and used right after
+ * the identity exists; if it cannot be used, that fresh identity is removed again. An empty `invite` skips the link.
  * The student's login (name.surname, 340) is claimed last; without it the student still signs in by e-mail.
  * 345: the website's required AI-assistants consent waits in user_metadata until the confirmed student signs in.
  */
@@ -36,10 +37,12 @@ export async function createPublicStudentAccount(
   try {
     // Missing/unspecified OTP configuration must fail before any quota or Auth write.
     getStudentSignupConfirmationRuntimeConfig();
-    stage = "check_invite";
-    const link = await checkRegistrationLink(invite);
-    if (link.status === "unavailable") return { status: "unavailable" };
-    if (link.status !== "valid") return { status: "invite" };
+    if (invite.length > 0) {
+      stage = "check_invite";
+      const link = await checkRegistrationLink(invite);
+      if (link.status === "unavailable") return { status: "unavailable" };
+      if (link.status !== "valid") return { status: "invite" };
+    }
     const service = createPlatformSupabaseServiceClient(getPlatformSupabaseBackendConfig());
     stage = "reserve_attempt";
     const reserved = await service.schema("platform").rpc("reserve_student_signup_attempt_v1", { p_email: email })
@@ -73,7 +76,7 @@ export async function createPublicStudentAccount(
     }
     const authUserId = data.user.id;
     stage = "consume_invite";
-    const used = await consumeRegistrationLink(invite, authUserId);
+    const used = invite.length > 0 ? await consumeRegistrationLink(invite, authUserId) : "consumed";
     if (used !== "consumed") {
       // Another registration took the link in the meantime, or it could not be marked: no account without it.
       logStudentSignupFailure(stage);
@@ -81,7 +84,7 @@ export async function createPublicStudentAccount(
       if (removed.error) logStudentSignupFailure("remove_identity", removed.error);
       return { status: used === "unavailable" ? "unavailable" : "invite" };
     }
-    // The account and the used link stand from here on: a missing login never undoes them.
+    // The account (and the used link, if any) stand from here on: a missing login never undoes them.
     try {
       const login = await service.schema("platform")
         .rpc("claim_student_login_v1", { p_auth_user_id: authUserId, p_base: studentLoginBase(draft.firstName, draft.lastName) })

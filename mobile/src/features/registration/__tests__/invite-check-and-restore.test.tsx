@@ -70,11 +70,10 @@ function fakeApi(over: Partial<RegistrationApi> = {}) {
 }
 
 const press = (id: string) => fireEvent.press(screen.getByTestId(id));
-const type = (id: string, text: string) => fireEvent.changeText(screen.getByTestId(id), text);
 
 const TEXT = {
   used: getPortalStrings("apply", "ru")["invite.used"],
-  expired: "Срок ссылки истёк. Попросите менеджера прислать новую.",
+  expired: "Срок ссылки истёк. Зарегистрируйтесь без неё.",
   // Слова про портал лежат в общем словаре веба: тест читает их оттуда и идёт за словарём.
   unknown: getPortalStrings("apply", "ru")["invite.text"],
   unavailable: "Не удалось проверить ссылку. Обновите страницу.",
@@ -110,8 +109,7 @@ describe("проверка ссылки до анкеты (G11)", () => {
     });
     const { api } = fakeApi({ checkInvite: () => slow });
     await renderPlain(<ApplyScreen api={api} inviteParam={INVITE} />);
-    await waitFor(() => expect(screen.queryByTestId("invite-input")).toBeNull());
-    expect(screen.queryByTestId("wizard-next")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("wizard-next")).toBeNull());
     release({ status: "valid", prefill: null });
     expect(await screen.findByTestId("wizard-next")).toBeTruthy();
   });
@@ -147,22 +145,24 @@ describe("проверка ссылки до анкеты (G11)", () => {
     expect(await AsyncStorage.getItem("evo.application-draft.v1:anonymous")).toBeNull();
   });
 
-  it("на экране отказа «Войти» ведёт ко входу, «Другая ссылка» - к вводу ссылки", async () => {
+  it("на экране отказа «Войти» ведёт ко входу, «Зарегистрироваться» открывает анкету без ссылки", async () => {
     const { api } = fakeApi({ checkInvite: async () => ({ status: "used" }) });
     await renderPlain(<ApplyScreen api={api} inviteParam={INVITE} />);
     await press("invite-required-sign-in");
     expect(router.replace).toHaveBeenCalledWith("/sign-in");
-    await press("invite-required-change-link");
-    expect(await screen.findByTestId("invite-input")).toBeTruthy();
+    await press("invite-required-register");
+    expect(await screen.findByTestId("wizard-step-label")).toHaveTextContent("Шаг 1 из 7");
     expect(screen.queryByTestId("invite-required-used")).toBeNull();
+    expect(mockSecure.size).toBe(0);
   });
 
   it("KY: тексты кыргызские (словарь веба)", async () => {
     const { api } = fakeApi({ checkInvite: async () => ({ status: "expired" }) });
     await renderPlain(<ApplyScreen api={api} inviteParam={INVITE} />, "ky");
-    expect(await screen.findByTestId("invite-required-text")).toHaveTextContent("Шилтеменин мөөнөтү бүттү. Менеджерден жаңысын сураңыз.");
+    expect(await screen.findByTestId("invite-required-text")).toHaveTextContent("Шилтеменин мөөнөтү бүттү. Шилтемесиз катталыңыз.");
     expect(screen.getByText("Чакыруу менен катталуу")).toBeTruthy();
     expect(screen.getByText("Кирүү")).toBeTruthy();
+    expect(screen.getByText("Катталуу")).toBeTruthy();
   });
 
   it("«Не удалось проверить»: ссылка и черновик остаются, повтор проверяет заново и открывает анкету", async () => {
@@ -181,15 +181,6 @@ describe("проверка ссылки до анкеты (G11)", () => {
     await press("invite-required-retry");
     expect(await screen.findByTestId("wizard-next")).toBeTruthy();
     expect(call).toBe(2);
-  });
-
-  it("вставленная вручную ссылка проверяется так же", async () => {
-    const { api, checks } = fakeApi({ checkInvite: async () => ({ status: "used" }) });
-    await renderPlain(<ApplyScreen api={api} />);
-    await type("invite-input", `evoadmissions://apply?invite=${INVITE}`);
-    await press("invite-continue");
-    expect(await screen.findByTestId("invite-required-used")).toBeTruthy();
-    expect(checks).toEqual([]);
   });
 
   it("сохранённая ранее ссылка проверяется при открытии экрана", async () => {
@@ -227,7 +218,6 @@ describe("«Подтвердите почту» после перезапуск�
     expect(await screen.findByTestId("pending-masked-email")).toHaveTextContent("t***@example.test");
     expect(screen.getByTestId("pending-dispatch")).toHaveTextContent("Подтверждение почты ещё не завершено. Если письма нет, запросите его ещё раз.");
     expect(screen.queryByTestId("wizard-next")).toBeNull();
-    expect(screen.queryByTestId("invite-input")).toBeNull();
     expect(screen.getByTestId("pending-resend")).toBeTruthy();
     expect(screen.getByTestId("pending-sign-in")).toBeTruthy();
   });
@@ -273,11 +263,11 @@ describe("«Подтвердите почту» после перезапуск�
     expect(mockSecure.size).toBe(0);
   });
 
-  it("ожидание с вышедшим сроком не возвращается: ввод ссылки, запись стёрта", async () => {
+  it("ожидание с вышедшим сроком не возвращается: анкета без ссылки, запись стёрта", async () => {
     await savePendingSignup({ ...PENDING, expiresAt: new Date(Date.now() - 1000).toISOString() });
     const { api } = fakeApi();
     await renderPlain(<ApplyScreen api={api} />);
-    expect(await screen.findByTestId("invite-input")).toBeTruthy();
+    expect(await screen.findByTestId("wizard-step-label")).toBeTruthy();
     expect(screen.queryByTestId("pending-masked-email")).toBeNull();
     expect(mockSecure.size).toBe(0);
   });
@@ -368,7 +358,7 @@ describe("ожидание подтверждения почты и ссылка
     });
     const { api } = fakeApi({ checkInvite: () => slow });
     await renderPlain(<ApplyScreen api={api} inviteParam={INVITE} />);
-    await waitFor(() => expect(screen.queryByTestId("invite-input")).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("wizard-next")).toBeNull());
     expect(await loadPendingSignup()).not.toBeNull();
     expect([...mockSecure.keys()]).toEqual(["evo.registration-pending.v1"]);
     release({ status: "used" });

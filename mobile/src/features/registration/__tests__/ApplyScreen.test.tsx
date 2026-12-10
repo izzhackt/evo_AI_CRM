@@ -96,24 +96,14 @@ beforeEach(async () => {
 });
 
 describe("вход по ссылке", () => {
-  it("без ссылки: поле для вставки, неверный текст отклоняется", async () => {
-    const { api } = fakeApi();
+  it("без ссылки анкета открывается сразу (регистрация открыта с 10.12.2026) и уходит с пустой ссылкой", async () => {
+    const { api, requests } = fakeApi();
     await renderPlain(<ApplyScreen api={api} />);
-    expect(await screen.findByTestId("invite-input")).toBeTruthy();
-    await type("invite-input", "https://evil.example/apply?invite=" + INVITE);
-    await press("invite-continue");
-    expect(await screen.findByTestId("invite-error")).toBeTruthy();
-    expect(screen.queryByTestId("wizard-next")).toBeNull();
-  });
-
-  it("вставленная ссылка схемы приложения открывает анкету; токен лежит в защищённом хранилище, не в черновике", async () => {
-    const { api } = fakeApi();
-    await renderPlain(<ApplyScreen api={api} />);
-    await type("invite-input", `evoadmissions://apply?invite=${INVITE}`);
-    await press("invite-continue");
     expect(await screen.findByTestId("wizard-step-label")).toHaveTextContent("Шаг 1 из 7");
-    expect([...mockSecure.values()]).toContain(INVITE);
-    expect(JSON.stringify(await AsyncStorage.getAllKeys())).not.toContain(INVITE);
+    await fillAllSteps();
+    await next();
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0].invite).toBe("");
   });
 
   it("параметр маршрута (universal link) сразу открывает анкету", async () => {
@@ -231,16 +221,28 @@ describe("регистрация и «Проверьте почту»", () => {
     expect(screen.getByTestId("country-CN").props.accessibilityState.checked).toBe(true);
   });
 
-  it("отказ invite: ссылка и черновик стираются, возврат к вводу ссылки с пояснением", async () => {
-    const { api } = fakeApi({ register: async () => ({ ok: false, reason: "invite" }) });
+  it("отказ invite: ссылка забывается, ответы остаются, повторная отправка уходит без ссылки", async () => {
+    let calls = 0;
+    const base = fakeApi();
+    const requests = base.requests;
+    const { api } = fakeApi({
+      register: async (request) => {
+        calls += 1;
+        if (calls > 1) return base.api.register(request);
+        requests.push(request);
+        return { ok: false, reason: "invite" };
+      },
+    });
     await renderPlain(<ApplyScreen api={api} inviteParam={INVITE} />);
     await screen.findByTestId("wizard-next");
     await fillAllSteps();
     await next();
-    expect(await screen.findByTestId("invite-notice")).toHaveTextContent(/Ссылка для регистрации больше не действует/);
-    expect(screen.getByTestId("invite-input")).toBeTruthy();
+    expect(await screen.findByTestId("wizard-error")).toHaveTextContent(/Ссылка для регистрации больше не действует/);
     expect(mockSecure.size).toBe(0);
-    expect(await AsyncStorage.getItem("evo.application-draft.v1:anonymous")).toBeNull();
+    await next();
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[0].invite).toBe(INVITE);
+    expect(requests[1].invite).toBe("");
   });
 
   it("без галочек и с коротким паролем отправка не уходит", async () => {

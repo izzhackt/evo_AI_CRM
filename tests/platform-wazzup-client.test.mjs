@@ -2,7 +2,6 @@
 // Everything is synthetic. Run with:
 // node --conditions=react-server --experimental-strip-types --test tests/platform-wazzup-client.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -199,23 +198,84 @@ test("no error, JSON form or string the client can produce contains the key", as
   }
 });
 
-test("the client can reach only the three allowed calls: channels, webhooks (GET and PATCH) - there is no way to send a message", async () => {
-  const { calls, fetchImpl } = recorder((url) => (url.endsWith("/v3/channels") ? jsonResponse([]) : jsonResponse({ webhooksUri: null, subscriptions: {} })));
+test("the client can reach only the four allowed calls: channels, webhooks (GET and PATCH) and one message send", async () => {
+  const { calls, fetchImpl } = recorder((url) => (url.endsWith("/v3/channels") ? jsonResponse([])
+    : url.endsWith("/v3/message") ? jsonResponse({ messageId: "wz-1", chatId: "996000000001" }, 201)
+      : jsonResponse({ webhooksUri: null, subscriptions: {} })));
   const client = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl });
-  assert.deepEqual(Object.keys(client).sort(), ["getWebhooks", "listChannels", "patchWebhooks"]);
+  assert.deepEqual(Object.keys(client).sort(), ["getWebhooks", "listChannels", "patchWebhooks", "sendMessage"]);
   await client.listChannels();
   await client.getWebhooks();
   await client.patchWebhooks({ webhooksUri: URI_WITH_TOKEN, subscriptions: { messagesAndStatuses: true, contactsAndDealsCreation: false, channelsUpdates: true, templateStatus: false } });
+  await client.sendMessage({ channelId: CHANNEL, chatId: "996000000001", text: "Здравствуйте", crmMessageId: "work-1" });
   assert.deepEqual(
     calls.map((call) => `${call.init.method} ${new URL(call.url).pathname}`),
-    ["GET /v3/channels", "GET /v3/webhooks", "PATCH /v3/webhooks"],
+    ["GET /v3/channels", "GET /v3/webhooks", "PATCH /v3/webhooks", "POST /v3/message"],
   );
-  assert.deepEqual([...WAZZUP_CLIENT_PATHS], ["/v3/channels", "/v3/webhooks"]);
-  // The source mentions no message endpoint at all, and no POST.
-  const source = readFileSync(new URL("../src/lib/server/platform-wazzup-client.ts", import.meta.url), "utf8");
-  const code = source.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/\/\/.*$/gmu, "");
-  assert.ok(!/v3\/message|\/message["'`]/u.test(code), "no message path in the code");
-  assert.ok(!/"POST"|'POST'|method:\s*["']POST/u.test(code), "no POST in the code");
+  assert.deepEqual([...WAZZUP_CLIENT_PATHS].sort(), ["/v3/channels", "/v3/message", "/v3/webhooks"]);
+});
+
+test("POST /v3/message: exact body, bearer key, the messageId comes back; text and ids are checked before any request", async () => {
+  const { calls, fetchImpl } = recorder(() => jsonResponse({ messageId: "wz-sent-1", chatId: "996000000001" }, 201));
+  const client = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl });
+  const sent = await client.sendMessage({ channelId: CHANNEL, chatId: "996000000001", text: "Привет", crmMessageId: "work-1" });
+  assert.deepEqual(sent, { messageId: "wz-sent-1" });
+  assert.equal(calls[0].url, `${WAZZUP_API_BASE_URL}/v3/message`);
+  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init.headers.authorization, `Bearer ${SYNTH_KEY}`);
+  assert.equal(calls[0].init.redirect, "error");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { channelId: CHANNEL, chatType: "whatsapp", chatId: "996000000001", text: "Привет", crmMessageId: "work-1" });
+  const bad = [
+    { channelId: "x", chatId: "996000000001", text: "t", crmMessageId: "w" },
+    { channelId: CHANNEL, chatId: "+996000000001", text: "t", crmMessageId: "w" },
+    { channelId: CHANNEL, chatId: "996000000001", text: "   ", crmMessageId: "w" },
+    { channelId: CHANNEL, chatId: "996000000001", text: "a".repeat(10_001), crmMessageId: "w" },
+    { channelId: CHANNEL, chatId: "996000000001", text: "t", crmMessageId: "" },
+  ];
+  for (const input of bad) await assert.rejects(() => client.sendMessage(input), RangeError);
+  assert.equal(calls.length, 1, "nothing invalid reached the network");
+  await client.sendMessage({ channelId: CHANNEL, chatId: "996000000001", text: "a".repeat(10_000), crmMessageId: "w" });
+  assert.equal(calls.length, 2, "the documented maximum goes through");
+});
+
+test("POST /v3/message failures: fixed kinds with the status, never the response text; a reply without messageId is an invalid response", async () => {
+  const cases = [
+    [() => jsonResponse({ error: "REPEATED_CRM_MESSAGE_ID", description: "secret text" }, 400), "bad_request", "REPEATED_CRM_MESSAGE_ID"],
+    [() => jsonResponse({ error: "WRONG_TRANSPORT" }, 400), "bad_request", "WRONG_TRANSPORT"],
+    [() => jsonResponse({}, 401), "unauthorized", null],
+    [() => jsonResponse({}, 403), "forbidden", null],
+    [() => jsonResponse({}, 429), "rate_limited", null],
+    [() => jsonResponse({}, 502), "server", null],
+    [() => jsonResponse({ chatId: "996000000001" }, 201), "invalid_response", null],
+    [() => new Response("not json", { status: 201 }), "invalid_response", null],
+  ];
+  for (const [respond, kind, code] of cases) {
+    const client = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl: async () => respond() });
+    const error = await client.sendMessage({ channelId: CHANNEL, chatId: "996000000001", text: "t", crmMessageId: "w" }).then(() => null, (caught) => caught);
+    assert.ok(error instanceof WazzupApiError);
+    assert.equal(error.kind, kind);
+    assert.equal(error.code, code);
+    assert.ok(!JSON.stringify({ m: error.message, k: error.kind, c: error.code }).includes("secret text"));
+  }
+  const down = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl: async () => { throw new Error("socket closed"); } });
+  const network = await down.sendMessage({ channelId: CHANNEL, chatId: "996000000001", text: "t", crmMessageId: "w" }).then(() => null, (caught) => caught);
+  assert.equal(network.kind, "network");
+});
+
+test("PATCH /v3/webhooks succeeds on any 2xx body (Wazzup answers with a body that is not JSON); errors still fail", async () => {
+  for (const body of ["OK", "", "<html>ok</html>", "{not json"]) {
+    const client = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl: async () => new Response(body, { status: 200 }) });
+    await client.patchWebhooks({ webhooksUri: URI_WITH_TOKEN, subscriptions: { messagesAndStatuses: true, contactsAndDealsCreation: false, channelsUpdates: true, templateStatus: false } });
+  }
+  const created = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl: async () => new Response("created", { status: 201 }) });
+  await created.patchWebhooks({ webhooksUri: URI_WITH_TOKEN, subscriptions: { messagesAndStatuses: true, contactsAndDealsCreation: false, channelsUpdates: true, templateStatus: false } });
+  const refused = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl: async () => new Response("no", { status: 403 }) });
+  const error = await refused.patchWebhooks({ webhooksUri: URI_WITH_TOKEN, subscriptions: { messagesAndStatuses: true, contactsAndDealsCreation: false, channelsUpdates: true, templateStatus: false } }).then(() => null, (caught) => caught);
+  assert.equal(error.kind, "forbidden");
+  // GET still insists on JSON.
+  const strict = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl: async () => new Response("OK", { status: 200 }) });
+  const invalid = await strict.getWebhooks().then(() => null, (caught) => caught);
+  assert.equal(invalid.kind, "invalid_response");
 });
 
 test("resolveWazzupApiKey: the Vault answer becomes a ready key and a fingerprint, or a reason word", async () => {

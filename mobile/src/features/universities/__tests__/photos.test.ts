@@ -1,6 +1,16 @@
+import { UNIVERSITY_PHOTOS } from "@web/lib/platform-university-catalog";
+
+import manifest from "@/features/universities/photo-manifest.generated.json";
 import { geographyPhotoUrls, photoWidthStep, universityPhotoCaption, universityPhotoCredit, universityPhotoUrls } from "@/features/universities/photos";
 
 const BASE = "http://localhost:46421/";
+
+/** Ключ с фото в библиотеке, но без копии в бакете. Берётся из данных, а не зашит: тест не ломается, когда очередное фото переносят в бакет. */
+function keyWithoutCopy(): string {
+  const key = Object.keys(UNIVERSITY_PHOTOS).find((candidate) => !Object.hasOwn(manifest.entries, candidate));
+  if (key === undefined) throw new Error("в библиотеке нет фото без копии в бакете: этому тесту нужен такой ключ");
+  return key;
+}
 
 describe("адреса фото (бакет portal-university-photos)", () => {
   it("вуз: только копия из манифеста, ключ без копии или неизвестный - заглушка", () => {
@@ -8,7 +18,7 @@ describe("адреса фото (бакет portal-university-photos)", () => {
     expect(urls?.original).toBe("http://localhost:46421/storage/v1/object/public/portal-university-photos/sunway.jpg");
     expect(urls?.sized).toBe("http://localhost:46421/storage/v1/render/image/public/portal-university-photos/sunway.jpg?width=800&height=2500&resize=contain&quality=70");
     // фото есть в библиотеке, но не перенесено в бакет: hotlink запрещён
-    expect(universityPhotoUrls("kozminski-university", BASE)).toBeNull();
+    expect(universityPhotoUrls(keyWithoutCopy(), BASE)).toBeNull();
     expect(universityPhotoUrls("нет-такого", BASE)).toBeNull();
     expect(universityPhotoUrls(null, BASE)).toBeNull();
   });

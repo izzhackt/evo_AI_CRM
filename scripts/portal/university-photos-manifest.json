@@ -9,7 +9,7 @@
     "verified": 253,
     "ineligible": 9,
     "failed": 0,
-    "migrated": 246
+    "migrated": 253
   },
   "entries": {
     "academy-of-arts-architecture-and-design-in-prague": {
@@ -58,7 +58,7 @@
       "objectPath": "alfa.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "anhui-jianzhu-university": {
       "sourceUrl": "https://www.ahjzu.edu.cn/_upload/article/images/92/72/4729b07646b3b637b606d9532e86/353a184b-8c8f-4cdf-974f-e20c8bead367.jpg",
@@ -1529,7 +1529,7 @@
       "objectPath": "iium.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "inti": {
       "sourceUrl": "https://newinti.edu.my/wp-content/uploads/2025/03/INTI-1.jpg",
@@ -1561,7 +1561,7 @@
       "objectPath": "inti-penang.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "inti-subang": {
       "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/INTI_Subang_-_Mapillary_%28FrFeVDhUppVU9dh1EVMB5W%29.jpg/1280px-INTI_Subang_-_Mapillary_%28FrFeVDhUppVU9dh1EVMB5W%29.jpg",
@@ -1577,7 +1577,7 @@
       "objectPath": "inti-subang.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "istanbul-ayd-n-university": {
       "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/%C4%B0stanbul_Ayd%C4%B1n_%C3%9Cniversitesi_Florya_Kamp%C3%BCs%C3%BC_Bah%C3%A7esi.jpg/960px-%C4%B0stanbul_Ayd%C4%B1n_%C3%9Cniversitesi_Florya_Kamp%C3%BCs%C3%BC_Bah%C3%A7esi.jpg",
@@ -1824,7 +1824,7 @@
       "objectPath": "kozminski-university.webp",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "krakow-university-of-economics-uniwersytet-ekonomiczny-w-krakowie": {
       "sourceUrl": "https://100lat.uek.krakow.pl/wp-content/uploads/sites/5/2024/07/04-kampus-1024x780.webp",
@@ -1840,7 +1840,7 @@
       "objectPath": "krakow-university-of-economics-uniwersytet-ekonomiczny-w-krakowie.webp",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "lanzhou-jiaotong-university": {
       "sourceUrl": "https://en.lzjtu.edu.cn/__local/E/5B/A4/6AB11D4F58B3C39DF9CCB976BFD_B8A732F0_59D3DB.jpg",
@@ -3122,7 +3122,7 @@
       "objectPath": "um.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "unikl": {
       "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Universiti_kuala_lumpur_city_campus_front.JPG/960px-Universiti_kuala_lumpur_city_campus_front.JPG",

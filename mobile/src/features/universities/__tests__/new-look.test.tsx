@@ -5,6 +5,7 @@ import { fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Linking, StyleSheet } from "react-native";
 
+import { UNIVERSITY_PHOTOS } from "@web/lib/platform-university-catalog";
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import { UniversityTileView } from "@/features/universities/cards";
@@ -13,6 +14,7 @@ import { CountryScreen } from "@/features/universities/CountryScreen";
 import { UniversitiesScreen } from "@/features/universities/UniversitiesScreen";
 import { UniversityScreen } from "@/features/universities/UniversityScreen";
 import type { TileModel } from "@/features/universities/model";
+import manifest from "@/features/universities/photo-manifest.generated.json";
 import { detailBody, twelvePrograms } from "@/test-fixtures/programs";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport, uuidN } from "@/test-fixtures/universities";
@@ -227,7 +229,10 @@ describe("карточка вуза без фото (P3-3, дизайн-пров
   });
 
   it("фото есть в библиотеке, но не перенесено в бакет (в приложении его не показывают): то же, что без ключа", async () => {
-    await show(tile({ photoKey: "kozminski-university" }), null);
+    // Ключ берётся из данных, а не зашит: тест не ломается, когда очередное фото переносят в бакет.
+    const keyWithoutCopy = Object.keys(UNIVERSITY_PHOTOS).find((key) => !Object.hasOwn(manifest.entries, key));
+    if (keyWithoutCopy === undefined) throw new Error("в библиотеке нет фото без копии в бакете: этому тесту нужен такой ключ");
+    await show(tile({ photoKey: keyWithoutCopy }), null);
     expect(screen.queryByTestId("uni-photo-u1", { includeHiddenElements: true })).toBeNull();
     expect(icons()).toHaveLength(0);
     expect(photoBlocks()).toHaveLength(0);

@@ -4,6 +4,7 @@ import type { ActivePlatformActor } from "../platform-auth.ts";
 import {
   parseChineseLessonStaff,
   type ChineseLessonInput,
+  type ChineseRecordingInput,
   type ChineseLessonStaffResult,
 } from "../portal/chinese-lesson.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
@@ -16,8 +17,10 @@ import { canUseMarketing } from "./marketing-source.ts";
  */
 async function call(
   actor: ActivePlatformActor,
-  name: "staff_chinese_lesson_v1" | "staff_chinese_lesson_set_v1" | "staff_chinese_lesson_clear_v1",
-  args?: Readonly<{ p_starts_at: string; p_title: string | null; p_join_url: string }>,
+  name: "staff_chinese_lesson_v1" | "staff_chinese_lesson_set_v1" | "staff_chinese_lesson_clear_v1"
+    | "staff_chinese_lesson_recording_add_v1" | "staff_chinese_lesson_recording_remove_v1",
+  args?: Readonly<{ p_starts_at: string; p_title: string | null; p_join_url: string }>
+    | Readonly<{ p_title: string; p_url: string }> | Readonly<{ p_recording_id: string }>,
 ): Promise<ChineseLessonStaffResult> {
   if (!canUseMarketing(actor)) return { ok: false, reason: "forbidden" };
   try {
@@ -43,4 +46,14 @@ export function setChineseLesson(actor: ActivePlatformActor, input: ChineseLesso
 
 export function clearChineseLesson(actor: ActivePlatformActor): Promise<ChineseLessonStaffResult> {
   return call(actor, "staff_chinese_lesson_clear_v1");
+}
+
+/** «Записи уроков» (миграция 422): добавить ссылку на запись прошедшего урока. */
+export function addChineseRecording(actor: ActivePlatformActor, input: ChineseRecordingInput): Promise<ChineseLessonStaffResult> {
+  return call(actor, "staff_chinese_lesson_recording_add_v1", { p_title: input.title, p_url: input.url });
+}
+
+/** Убрать запись из списка (без отмены; неизвестный id база пропускает). */
+export function removeChineseRecording(actor: ActivePlatformActor, recordingId: string): Promise<ChineseLessonStaffResult> {
+  return call(actor, "staff_chinese_lesson_recording_remove_v1", { p_recording_id: recordingId });
 }

@@ -18,10 +18,12 @@ const {
   chineseLessonLinkText,
   chineseLessonState,
   chineseLessonWhen,
+  chineseRecordingDate,
   isoToBishkekFields,
   parseChineseLessonCard,
   parseChineseLessonStaff,
   validateChineseLessonInput,
+  validateChineseRecordingInput,
 } = contract;
 
 const id = (n) => `41700000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -59,7 +61,7 @@ test("the client rule is exactly the CSCA rule (one country rule, not two)", () 
 // ---------------------------------------------------------------------------
 test("the card decoder ignores unknown keys and never hands a link to a student who is not signed up", () => {
   const card = parseChineseLessonCard({ audience: "prospect", extra: 1, lesson: { ...lesson(), futureField: "x", joinUrl: URL_OK } });
-  assert.deepEqual(card, { audience: "prospect", lesson: lesson() });
+  assert.deepEqual(card, { audience: "prospect", lesson: lesson(), recordings: [] });
   assert.equal(card.lesson.joinUrl, null);
   assert.equal(chineseLessonState(card), "open");
   const signed = parseChineseLessonCard({ audience: "client", lesson: signedLesson() });
@@ -318,6 +320,58 @@ test("the page guard sends a student without the section to Home", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// «Записи уроков» (миграция 422): терпимое чтение, строгая запись.
+// ---------------------------------------------------------------------------
+const rec = (n, patch = {}) => ({ id: id(100 + n), title: `Урок ${n}`, url: `https://rec.example.invalid/${n}`, addedAt: "2026-12-10T08:00:00Z", ...patch });
+
+test("recordings: a card without the key reads as no recordings, a list keeps its order and drops malformed items", () => {
+  assert.deepEqual(parseChineseLessonCard({ audience: "prospect", lesson: null }).recordings, []);
+  assert.deepEqual(parseChineseLessonCard({ audience: "prospect", lesson: null, recordings: "x" }).recordings, []);
+  assert.deepEqual(parseChineseLessonCard({ audience: "prospect", lesson: null, recordings: null }).recordings, []);
+  const card = parseChineseLessonCard({
+    audience: "client",
+    lesson: lesson(),
+    recordings: [
+      rec(1, { future: true }),
+      rec(2, { url: "http://rec.example.invalid/2" }),
+      rec(3, { url: "javascript:alert(1)" }),
+      rec(4, { title: "" }),
+      rec(5, { id: "bad" }),
+      rec(6, { addedAt: "yesterday" }),
+      null,
+      rec(7),
+    ],
+  });
+  assert.deepEqual(card.recordings.map((item) => item.title), ["Урок 1", "Урок 7"]);
+  assert.deepEqual(Object.keys(card.recordings[0]).sort(), ["addedAt", "id", "title", "url"]);
+  // Битые записи не портят карточку урока: она остаётся читаемой.
+  assert.equal(card.lesson.id, id(1));
+});
+
+test("recordings reach the CRM read as well, and a missing key is an empty list", () => {
+  const base = { lesson: null, signups: { count: 0, items: [] } };
+  assert.deepEqual(parseChineseLessonStaff(base).recordings, []);
+  assert.deepEqual(parseChineseLessonStaff({ ...base, recordings: [rec(1), rec(2, { url: "ftp://x.example.invalid/2" })] }).recordings.map((r) => r.title), ["Урок 1"]);
+});
+
+test("the recording form is strict: a title and an https link, trimmed", () => {
+  assert.deepEqual(validateChineseRecordingInput({ title: "  Урок 1  ", url: " https://rec.example.invalid/1 " }),
+    { ok: true, value: { title: "Урок 1", url: "https://rec.example.invalid/1" } });
+  for (const [patch, field] of [
+    [{ title: "   " }, "title"], [{ title: "я".repeat(81) }, "title"], [{ title: "Урок\u0007" }, "title"], [{ title: 5 }, "title"],
+    [{ url: "http://rec.example.invalid/1" }, "url"], [{ url: "https://rec.example.invalid/a b" }, "url"], [{ url: "" }, "url"],
+    [{ url: "https://rec.example.invalid/" + "a".repeat(480) }, "url"], [{ url: null }, "url"],
+  ]) {
+    assert.deepEqual(validateChineseRecordingInput({ title: "Урок 1", url: "https://rec.example.invalid/1", ...patch }), { ok: false, field }, JSON.stringify(patch));
+  }
+});
+
+test("a recording date is shown by Bishkek time as dd.MM.yyyy", () => {
+  assert.equal(chineseRecordingDate("2026-12-10T20:30:00Z", "ru"), "11.12.2026");
+  assert.equal(chineseRecordingDate("nonsense", "ru"), null);
+});
+
+// ---------------------------------------------------------------------------
 // Действия сотрудника.
 // ---------------------------------------------------------------------------
 const STAFF_ANSWER = { lesson: { id: id(1), startsAt: STARTS, title: "Урок 4", joinUrl: URL_OK, past: false }, signups: { count: 0, items: [] } };
@@ -402,4 +456,24 @@ test("clearing the lesson calls its own RPC; a database refusal or malformed ans
   const drift = staffHarness({ rpc: () => ({ data: { lesson: null }, error: null }) });
   assert.deepEqual(await drift.actions.clearChineseLessonAction({ status: "idle" }, toForm({})), { status: "unavailable" });
   assert.deepEqual(drift.refreshed, []);
+});
+
+test("the Admin adds and removes a recording through their own RPCs; bad input and non-Admins never reach the database", async () => {
+  const answer = { ...STAFF_ANSWER, recordings: [rec(1)] };
+  const h = staffHarness({ rpc: () => ({ data: answer, error: null }) });
+  assert.deepEqual(await h.actions.addChineseRecordingAction({ status: "idle" }, toForm({ title: " Урок 1 ", url: "https://rec.example.invalid/1" })), { status: "added" });
+  assert.deepEqual(plain(h.calls.at(-1)), ["staff_chinese_lesson_recording_add_v1", { p_title: "Урок 1", p_url: "https://rec.example.invalid/1" }]);
+  assert.deepEqual(await h.actions.removeChineseRecordingAction({ status: "idle" }, toForm({ id: id(101) })), { status: "removed" });
+  assert.deepEqual(plain(h.calls.at(-1)), ["staff_chinese_lesson_recording_remove_v1", { p_recording_id: id(101) }]);
+  assert.deepEqual(h.refreshed, ["/marketing", "/marketing"]);
+  const writes = h.calls.length;
+  assert.deepEqual(await h.actions.addChineseRecordingAction({ status: "idle" }, toForm({ title: "Урок", url: "http://rec.example.invalid/1" })), { status: "invalid", field: "url" });
+  assert.deepEqual(await h.actions.addChineseRecordingAction({ status: "idle" }, toForm({ title: "", url: "https://rec.example.invalid/1" })), { status: "invalid", field: "title" });
+  assert.deepEqual(await h.actions.addChineseRecordingAction({ status: "idle" }, toForm({ title: "Урок", url: "https://rec.example.invalid/1", extra: "x" })), { status: "invalid" });
+  assert.deepEqual(await h.actions.removeChineseRecordingAction({ status: "idle" }, toForm({ id: "not-a-uuid" })), { status: "invalid" });
+  assert.equal(h.calls.length, writes);
+  const other = staffHarness({ admin: false });
+  assert.deepEqual(await other.actions.addChineseRecordingAction({ status: "idle" }, toForm({ title: "Урок", url: "https://rec.example.invalid/1" })), { status: "forbidden" });
+  assert.deepEqual(await other.actions.removeChineseRecordingAction({ status: "idle" }, toForm({ id: id(101) })), { status: "forbidden" });
+  assert.equal(other.calls.length, 0);
 });

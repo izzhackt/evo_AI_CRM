@@ -102,12 +102,37 @@ describe("карточка следующего урока", () => {
 });
 
 describe("без урока и записи уроков", () => {
-  it("«Следующий урок скоро» и честное пустое состояние «Записи уроков» (выдуманных записей нет)", async () => {
-    await render({ portal_chinese_lesson_v1: { audience: "prospect", lesson: null } });
+  const recording = (n: number, patch: Record<string, unknown> = {}) => ({
+    id: `42200000-0000-4000-8000-00000000010${n}`, title: `Урок ${n} · Приветствие`, url: `https://rec.example.invalid/${n}`, addedAt: "2026-12-10T08:00:00Z", ...patch,
+  });
+
+  it("«Следующий урок скоро»; пока записей нет, раздела «Записи уроков» на экране нет вовсе", async () => {
+    await render({ portal_chinese_lesson_v1: { audience: "prospect", lesson: null, recordings: [] } });
     expect(await screen.findByText("Следующий урок скоро")).toBeTruthy();
-    expect(screen.getByText("Записи уроков")).toBeTruthy();
-    expect(screen.getByText("Записей пока нет")).toBeTruthy();
+    expect(screen.queryByText("Записи уроков")).toBeNull();
+    expect(screen.queryByTestId("chinese-recordings")).toBeNull();
     expect(screen.queryByTestId("chinese-sign-up")).toBeNull();
+  });
+
+  it("ответ без ключа записей (старая база) читается как «записей нет»", async () => {
+    await render({ portal_chinese_lesson_v1: open });
+    expect(await screen.findByText("Урок 4 · Время и даты")).toBeTruthy();
+    expect(screen.queryByTestId("chinese-recordings")).toBeNull();
+  });
+
+  it("записи показаны списком (тема и дата) даже без записи на урок; нажатие открывает ссылку", async () => {
+    const openUrl = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    await render({ portal_chinese_lesson_v1: { ...open, recordings: [recording(2), recording(1), recording(3, { url: "http://rec.example.invalid/3" })] } });
+    expect(await screen.findByText("Записи уроков")).toBeTruthy();
+    const rows = screen.getAllByTestId("chinese-recording");
+    // Запись с небезопасной ссылкой отброшена, порядок базы (новые первыми) сохранён.
+    expect(rows).toHaveLength(2);
+    expect(screen.getByText("Урок 2 · Приветствие")).toBeTruthy();
+    expect(screen.getAllByText("10.12.2026")).toHaveLength(2);
+    expect(screen.queryByTestId("chinese-join")).toBeNull();
+    await fireEvent.press(rows[0]);
+    expect(openUrl).toHaveBeenCalledWith("https://rec.example.invalid/2");
+    openUrl.mockRestore();
   });
 });
 

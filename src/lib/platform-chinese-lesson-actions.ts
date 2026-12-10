@@ -3,12 +3,14 @@ import { revalidatePath } from "next/cache";
 
 import { requirePlatformStaffActor } from "./platform-guards";
 import {
+  chineseLessonUuid,
   validateChineseLessonInput,
+  validateChineseRecordingInput,
   type ChineseLessonInputField,
   type ChineseLessonStaffResult,
 } from "./portal/chinese-lesson";
 import { exactActionStringFields } from "./server/action-form-fields";
-import { clearChineseLesson, readChineseLessonStaff, setChineseLesson } from "./v3/chinese-lesson-source";
+import { addChineseRecording, clearChineseLesson, readChineseLessonStaff, removeChineseRecording, setChineseLesson } from "./v3/chinese-lesson-source";
 
 /** Состояние формы «Задать урок»: `field` — первое неверное поле. */
 export type ChineseLessonFormState = Readonly<{
@@ -49,4 +51,37 @@ export async function clearChineseLessonAction(_previous: ChineseLessonFormState
   const actor = await requirePlatformStaffActor();
   if (!exactActionStringFields(form, [])) return { status: "invalid" };
   return outcome(await clearChineseLesson(actor), "cleared");
+}
+
+/** Состояние формы «Записи уроков»: `field` - первое неверное поле. */
+export type ChineseRecordingFormState = Readonly<{
+  status: "idle" | "added" | "removed" | "invalid" | "forbidden" | "unavailable";
+  field?: "title" | "url";
+}>;
+
+function recordingOutcome(result: ChineseLessonStaffResult, ok: "added" | "removed"): ChineseRecordingFormState {
+  if (result.ok) {
+    revalidatePath("/marketing");
+    return { status: ok };
+  }
+  return { status: result.reason };
+}
+
+/** «Добавить» запись урока (`staff_chinese_lesson_recording_add_v1`, 422): тема и ссылка https. Только настоящий администратор. */
+export async function addChineseRecordingAction(_previous: ChineseRecordingFormState, form: FormData): Promise<ChineseRecordingFormState> {
+  const actor = await requirePlatformStaffActor();
+  const fields = exactActionStringFields(form, ["title", "url"]);
+  if (!fields) return { status: "invalid" };
+  const checked = validateChineseRecordingInput({ title: fields.get("title"), url: fields.get("url") });
+  if (!checked.ok) return { status: "invalid", field: checked.field };
+  return recordingOutcome(await addChineseRecording(actor, checked.value), "added");
+}
+
+/** «Убрать» запись из списка (`staff_chinese_lesson_recording_remove_v1`). */
+export async function removeChineseRecordingAction(_previous: ChineseRecordingFormState, form: FormData): Promise<ChineseRecordingFormState> {
+  const actor = await requirePlatformStaffActor();
+  const fields = exactActionStringFields(form, ["id"]);
+  const id = fields ? chineseLessonUuid(fields.get("id")) : null;
+  if (id === null) return { status: "invalid" };
+  return recordingOutcome(await removeChineseRecording(actor, id), "removed");
 }

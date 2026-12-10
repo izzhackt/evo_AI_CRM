@@ -8,6 +8,7 @@ import {
   attachPlatformMessageMediaToCaseAction,
   type PlatformMediaAttachActionStatus,
 } from "@/lib/platform-media-attach-actions";
+import { InboxMediaPreview } from "./InboxMediaPreview";
 import type {
   V3InboxMediaAttachmentContext,
   V3InboxMediaAttachmentSlot,
@@ -167,6 +168,7 @@ export function InboxMessageMedia({
             key={item.mediaId ?? `unavailable-media-${index}`}
             className="min-w-0 border-t border-current/20 pt-2"
           >
+            <InboxMediaPreview item={item} />
             <p className="t-item truncate">
               {item.fileName ?? item.kindLabel}
             </p>

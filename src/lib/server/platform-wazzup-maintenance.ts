@@ -78,6 +78,9 @@ const DEFAULT_SWEEP_MAX_ROUNDS = 4;
 const DEFAULT_SWEEP_BUDGET_MS = 40_000;
 /** Запуск ИИ-агентов идёт после трёх шагов и ждёт не дольше этого срока: 70 с блока + 15 с остаются в 100 с хард-стопа скрипта. */
 const DEFAULT_AI_DISPATCH_DEADLINE_MS = 15_000;
+/** Шаг вложений: новые файлы берутся не дольше 8 с и не больше 5 за проход (хард-стоп скрипта 100 с); остальное - на следующем проходе. */
+const DEFAULT_MEDIA_MAX_ITEMS = 5;
+const DEFAULT_MEDIA_BUDGET_MS = 8_000;
 /** Весь блок: хард-стоп скрипта 100 с, шаг WAHA до него тоже тратит время. */
 const DEFAULT_TOTAL_BUDGET_MS = 70_000;
 
@@ -96,6 +99,8 @@ export type WazzupMaintenanceDependencies = Readonly<{
   readAmocrmInboundCount(day: string): Promise<number | null>;
   /** Запуск включённых ИИ-агентов по событию «входящее WhatsApp»; не бросает. */
   dispatchAiAgents(): Promise<void>;
+  /** Скачивание вложений Wazzup в закрытую корзину (миграция 423, platform-wazzup-media.ts); не бросает. */
+  fetchWazzupMedia(): Promise<Readonly<{ status: string; claimed: number; archived: number; retryable: number; terminal: number }>>;
   now(): number;
   rpcDeadlineMs: number;
   sweepLimit: number;
@@ -126,6 +131,14 @@ export function defaultWazzupMaintenanceDependencies(): WazzupMaintenanceDepende
         await dispatch.dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: null });
       } catch {
         // dispatchAiAgentEvent и так не бросает; сбой загрузки - не сбой прохода.
+      }
+    },
+    async fetchWazzupMedia() {
+      try {
+        const media = await import("./platform-wazzup-media.ts");
+        return await media.runWazzupMediaFetch({ budgetMs: DEFAULT_MEDIA_BUDGET_MS, maxItems: DEFAULT_MEDIA_MAX_ITEMS });
+      } catch {
+        return { status: "failed", claimed: 0, archived: 0, retryable: 0, terminal: 0 };
       }
     },
     now: Date.now,
@@ -527,6 +540,20 @@ export async function runWazzupMaintenance(
     failed("reconcile", error);
   }
 
+  // ---------------------------------------------------------------- г) вложения (догрузка пропущенных после вебхука)
+  // Не влияет на итог прохода, пока работает: идущее ожидание повтора - обычное дело. Тихо, если делать нечего.
+  if (intakeOpen && (view === null || view.active) && !overBudget()) {
+    const media = await dependencies.fetchWazzupMedia().catch(() => null);
+    if (media === null || media.status === "failed") {
+      log.media_status = "failed";
+    } else if (media.status === "ok") {
+      log.media_status = "ok";
+      log.media_archived = media.archived;
+      if (media.retryable > 0) log.media_retry = media.retryable;
+      if (media.terminal > 0) log.media_terminal = media.terminal;
+    }
+  }
+
   // ---------------------------------------------------------------- запуск ИИ-агентов (после а), б), в))
   if (aiDispatchWanted) {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -559,7 +586,7 @@ export async function runWazzupMaintenance(
   }
   // «Пропущено» - не «в порядке»: шаг, который не бежал из-за бюджета, или запуск ИИ, не уложившийся в срок.
   const degraded = mismatch !== null || log.backlog === "degraded" || log.health_status === "skipped"
-    || log.reconcile_status === "skipped" || log.sweep_ai_dispatch === "deadline";
+    || log.reconcile_status === "skipped" || log.sweep_ai_dispatch === "deadline" || log.media_status === "failed";
   log.status = degraded ? "degraded" : "ok";
   return done(0);
 }

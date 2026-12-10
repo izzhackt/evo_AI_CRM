@@ -20,6 +20,7 @@ import {
 } from "@/lib/platform-provider-actions";
 import type { V3InboxSort } from "@/lib/v3/inbox-href";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
+import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
 import {
   AUTOREPLY_LABEL,
   CONNECTION_LOST_COPY,
@@ -160,6 +161,8 @@ function MessageBubble({
   message,
   attachmentContext,
 }: Readonly<{ message: InboxChatMessage; attachmentContext: V3InboxMediaAttachmentContext | null }>) {
+  // Метка «📎 Фото — откройте в WhatsApp продаж» нужна, пока вложения нет; с вложением остаётся подпись клиента.
+  const caption = v3InboxCaptionWithoutPlaceholder(message.body, message.media.length > 0);
   return (
     <li
       className={`flex ${message.inbound ? "justify-start" : "justify-end"}`}
@@ -173,7 +176,7 @@ function MessageBubble({
         }`}
       >
         <span className="sr-only">{speakerPrefix(message)} </span>
-        <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{message.body}</p>
+        {caption !== "" ? <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{caption}</p> : null}
         <InboxMessageMedia items={message.media} inbound={message.inbound} attachmentContext={attachmentContext} />
         <MessageMeta message={message} />
       </div>

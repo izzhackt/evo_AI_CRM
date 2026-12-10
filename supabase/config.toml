@@ -85,7 +85,7 @@ allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "text/plain"
 [storage.buckets.platform-whatsapp-media]
 public = false
 file_size_limit = "50MiB"
-allowed_mime_types = ["application/octet-stream", "application/pdf", "image/gif", "image/jpeg", "image/png", "image/webp", "audio/mpeg", "audio/ogg", "audio/wav", "video/mp4"]
+allowed_mime_types = ["application/octet-stream", "application/pdf", "image/gif", "image/jpeg", "image/png", "image/webp", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "video/mp4"]
 
 # Migration 390: public instructional videos of the student timeline (no
 # personal data, owner decision 03.12.2026). Only the CRM server writes here

@@ -41,6 +41,8 @@ import {
  *
  * Команды: set-key, channels, webhooks-get, webhooks-patch --on|--off [--token current|next], bind-channel <channelId>
  * [--confirm-last4 NNNN], transport <none|waha|wazzup> [--ai-trigger on|off] [--gemini on|off --owner-approved],
+ * send <on|off> (ответы сотрудников из EVO через Wazzup; выключено по умолчанию и после любой смены пути; только при пути
+ * wazzup; миграция 424),
  * replay <id события>… [--token current|next] (проверка A6: сохранённые события по их идентификаторам; идентификаторы -
  * не секрет, пакет собирает база функцией `platform.whatsapp_intake_events_read_v1`, миграция 326).
  */
@@ -72,7 +74,7 @@ class OpsExit extends Error {
 const usage = (error: string): OpsExit => new OpsExit(2, error);
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-const COMMANDS: readonly string[] = ["set-key", "channels", "webhooks-get", "webhooks-patch", "bind-channel", "transport", "replay"];
+const COMMANDS: readonly string[] = ["set-key", "channels", "webhooks-get", "webhooks-patch", "bind-channel", "transport", "send", "replay"];
 /** Столько событий за одну команду `replay` (предел чтения базы `whatsapp_intake_events_read_v1`). */
 const REPLAY_MAX_EVENTS = 100;
 /** Элементов в одном POST повтора: тело пакета остаётся далеко под пределом маршрута (1 МиБ). */
@@ -494,6 +496,30 @@ export async function runWazzupOps(
           sendEnabled: data.sendEnabled === true,
           version: typeof data.version === "number" ? data.version : null,
           closedAlerts: typeof data.closedAlerts === "number" ? data.closedAlerts : 0,
+        });
+        return 0;
+      }
+
+      case "send": {
+        const parsed = parseArguments(args, [], []);
+        if (parsed.positional.length !== 1) throw usage("on_or_off_required");
+        const mode = parsed.positional[0];
+        if (mode !== "on" && mode !== "off") throw usage("on_or_off_required");
+        const outcome = await service().client.schema("platform").rpc("whatsapp_transport_send_v1", {
+          p_organization_id: service().config.organizationId,
+          p_enabled: mode === "on",
+          p_request_id: randomUUID(),
+        });
+        const data = outcome.error ? null : outcome.data;
+        if (!isObject(data) || typeof data.sendEnabled !== "boolean") {
+          throw new OpsExit(1, "send_not_changed", { reason: databaseCode(outcome.error) });
+        }
+        deps.print({
+          ok: true,
+          command,
+          transport: typeof data.transport === "string" ? data.transport : null,
+          sendEnabled: data.sendEnabled,
+          version: typeof data.version === "number" ? data.version : null,
         });
         return 0;
       }

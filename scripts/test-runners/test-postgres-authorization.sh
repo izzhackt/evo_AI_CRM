@@ -943,6 +943,43 @@ SQL
     done
   fi
 
+  # Migration 424 anchors (see below): each replaced function, edited after its own migration, must stop the migration.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_send.sql ]]; then
+    for t424_pinned in \
+      'platform.request_manual_whatsapp_send_with_authorization(uuid,uuid,uuid,uuid,text,text,text,uuid)' \
+      'platform.claim_manual_whatsapp_send_item(uuid,uuid,integer,text,uuid)' \
+      'platform_private.claim_next_manual_whatsapp_send_internal(uuid,integer,text,uuid,uuid)' \
+      'platform_private.require_private_manual_send_binding()' \
+      'platform_private.wazzup_project_core(uuid,uuid,uuid,uuid,boolean)' \
+      'platform.staff_whatsapp_transport_v1(uuid)'; do
+      t424_tamper_log="$(mktemp -t evo-t424-anchor.XXXXXX)"
+      if docker exec -i "$container_name" \
+        psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+        -v "pinned_function=$t424_pinned" \
+        -v "migration_file=/workspace/$migration" \
+        >"$t424_tamper_log" 2>&1 <<'SQL'
+BEGIN;
+SELECT replace(
+  pg_get_functiondef(:'pinned_function'::regprocedure),
+  '$function$',
+  '$function$ /* tampered after its own migration */'
+) AS tampered_definition \gset
+:tampered_definition ;
+\i :migration_file
+SQL
+      then
+        echo "migration 424 accepted an edited $t424_pinned" >&2
+        exit 1
+      fi
+      if ! grep -Fq "a424_anchor_drift" "$t424_tamper_log"; then
+        echo "migration 424 failed for the wrong pre-image reason ($t424_pinned)" >&2
+        sed -n '1,60p' "$t424_tamper_log" >&2
+        exit 1
+      fi
+      rm -f "$t424_tamper_log"
+    done
+  fi
+
   # «WhatsApp продаж через Wazzup: приём и запрет отправки» (миграция 325, план этапа 1 EVO_WAZZUP_WHATSAPP_PLAN_2026-10-27,
   # срез W1). Matched by name, not number. IMMEDIATELY BEFORE the ordinary apply the migration must refuse with
   # a325_anchor_drift, inside a transaction that the failure rolls back, for each of the twenty-five functions it replaces
@@ -7557,6 +7594,59 @@ SQL
     printf '%s\n' "$wazzup_media_log"
     if ! grep -q 'A423_WAZZUP_MEDIA_SUITE_PASSED' <<<"$wazzup_media_log"; then
       echo "platform_wazzup_media.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Ответ сотрудника из CRM через Wazzup» (migration 424, 10.12.2026). Matched by name. IMMEDIATELY BEFORE the ordinary apply the
+  # migration must refuse with a424_anchor_drift, inside a transaction that the failure rolls back, for each of the six functions
+  # it replaces when that function is edited after its own migration (the md5 pre-image anchors; the edit is a comment placed
+  # right after the body's opening delimiter). A second apply refuses (a424_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_send.sql ]]; then
+    t424_again_log="$(mktemp -t evo-t424-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t424_again_log" 2>&1; then
+      echo "migration 424 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a424_already_applied" "$t424_again_log"; then
+      echo "a second apply of migration 424 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t424_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t424_again_log"
+    wazzup_send_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_send.sql </dev/null)"
+    printf '%s\n' "$wazzup_send_log"
+    if ! grep -q 'A424_WAZZUP_SEND_SUITE_PASSED' <<<"$wazzup_send_log"; then
+      echo "platform_wazzup_send.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Вложения Wazzup у сообщений на проверке» (migration 425, владелец 10.12.2026). Matched by name. A second apply refuses
+  # (a425_already_applied), then the suite: a needs_review message that is already in the chat is queued like a projected one,
+  # an event without a message and a failed event are not, the helper stays closed.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_media_review_messages.sql ]]; then
+    t425_again_log="$(mktemp -t evo-t425-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t425_again_log" 2>&1; then
+      echo "migration 425 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a425_already_applied" "$t425_again_log"; then
+      echo "a second apply of migration 425 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t425_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t425_again_log"
+    wazzup_media_review_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_media_review.sql </dev/null)"
+    printf '%s\n' "$wazzup_media_review_log"
+    if ! grep -q 'A425_WAZZUP_MEDIA_REVIEW_SUITE_PASSED' <<<"$wazzup_media_review_log"; then
+      echo "platform_wazzup_media_review.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

@@ -73,7 +73,7 @@ describe("Документы: чек-лист", () => {
     // кольцо читалке не видно (его читает подпись центра), поэтому ищем со скрытыми
     expect(screen.getAllByTestId(/^ring-arc-/, { includeHiddenElements: true }).map((node) => node.props.testID)).toEqual(["ring-arc-approved", "ring-arc-fix", "ring-arc-missing"]);
     expect(screen.getByTestId("legend-review").props.accessibilityLabel).toBe("На проверке: 0");
-    expect(screen.getByTestId("legend-fix").props.accessibilityLabel).toBe("Исправить: 1");
+    expect(screen.getByTestId("legend-fix").props.accessibilityLabel).toBe("Нужно исправить: 1");
     expect(screen.getByTestId("legend-missing").props.accessibilityLabel).toBe("Не загружено: 1");
     expect(calls.find((c) => c.name === "student_portal_documents")?.get).toBe(true);
   });
@@ -89,7 +89,7 @@ describe("Документы: чек-лист", () => {
     expect(StyleSheet.flatten(within(label).getByTestId("checklist-share-dot").props.style)).toMatchObject({ width: 7, height: 7 });
   });
 
-  it("группы со счётчиками по порядку, пустая не рисуется; в строке одна серая строка и круглая кнопка; замечание - в листе", async () => {
+  it("группы со счётчиками по порядку, пустая не рисуется; в строке одна серая строка и круглая кнопка; замечание - в карточке, как на сайте", async () => {
     // без срока: срок занял бы серую строку (его правила - в DocumentRow.test.tsx)
     const { transport } = fakeTransport(handlers([ATTESTAT, APPROVED, { ...DOCUMENT_ROW_CORRECTION, deadline: null }]));
     await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport));
@@ -99,10 +99,13 @@ describe("Документы: чек-лист", () => {
     expect(screen.getByTestId(`line-${SLOT_ID}`)).toHaveTextContent("Загружен 05.09.2026");
     expect(screen.getByTestId(`line-${SLOT_3}`)).toHaveTextContent("Все страницы с оценками.");
     expect(screen.queryByText(/Если ещё учитесь/)).toBeNull();
-    // плашки статуса, повторяющие группу, «Пример» под названием, формат и блок замечания из строк убраны
+    // плашки статуса, повторяющие группу, «Пример» под названием и формат из строк убраны
     expect(screen.queryByTestId(`status-${SLOT_ID}`)).toBeNull();
-    expect(screen.queryByText("Фото не видно")).toBeNull();
-    expect(screen.queryByText("Что нужно исправить")).toBeNull();
+    // замечание куратора видно прямо в карточке «исправить», как на сайте (10.12.2026); у других строк его нет
+    expect(screen.getByTestId(`reason-${SLOT_ID}`).props.accessibilityLabel).toBe("Что нужно исправить: Фото не видно");
+    expect(screen.getAllByText("Фото не видно")).toHaveLength(1);
+    expect(screen.queryByTestId(`reason-${SLOT_3}`)).toBeNull();
+    expect(screen.queryByTestId(`reason-${SLOT_2}`)).toBeNull();
     expect(screen.queryByText("PDF, JPG или PNG, до 25 МБ.")).toBeNull();
     expect(screen.queryByText("Принятый документ доступен только для скачивания.")).toBeNull();
     // справа: «Заменить» у загруженного, «Загрузить» у пустого, у принятого вместо загрузки «Скачать»
@@ -131,6 +134,20 @@ describe("Документы: чек-лист", () => {
     expect(within(sheet).getByTestId(`download-${SLOT_ID}`)).toBeTruthy();
     await fireEvent.press(within(sheet).getByTestId("pick-cancel"));
     expect(screen.queryByTestId("source-sheet")).toBeNull();
+  });
+
+  it("нажимается вся карточка: у непринятого открывает лист загрузки, у принятого - справку «Пример» (10.12.2026)", async () => {
+    const { transport } = fakeTransport(handlers([APPROVED, DOCUMENT_ROW_CORRECTION]));
+    await renderPortal(<DocumentsScreen io={makeIo().io} />, testApi(transport));
+    await fireEvent.press(await screen.findByTestId(`document-${SLOT_ID}`));
+    const sheet = screen.getByTestId("source-sheet");
+    expect(within(sheet).getByRole("header", { name: "Загранпаспорт" })).toBeTruthy();
+    expect(within(sheet).getByTestId("source-sheet-reason")).toBeTruthy();
+    await fireEvent.press(within(sheet).getByTestId("pick-cancel"));
+    expect(screen.queryByTestId("source-sheet")).toBeNull();
+    await fireEvent.press(screen.getByTestId(`document-${SLOT_2}`));
+    expect(screen.queryByTestId("source-sheet")).toBeNull();
+    expect(await screen.findByTestId(`guide-${SLOT_2}-sheet`)).toBeTruthy();
   });
 
   it("образец в листе загрузки закрывает лист и открывает справку «Пример» этого документа", async () => {

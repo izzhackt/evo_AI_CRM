@@ -117,13 +117,17 @@ export function replyAccessFor(input: Readonly<{
   /** Сессия WAHA беседы; null - беседа Wazzup. */
   sessionName: string | null;
   receiveOnly: boolean;
+  /** Отправка через Wazzup включена (путь Wazzup, `send_enabled`, миграция 424): беседы Wazzup отвечаемы, прежние WAHA - нет. */
+  wazzupSend?: boolean;
   open: boolean;
   hasClientMessage: boolean;
   channelState: "ready" | "attention" | "not_connected" | "unknown" | "unavailable" | "intake_off";
 }>): InboxReplyAccess {
   if (input.role !== "allowed") return input.role;
-  if (conversationIsReceiveOnly(input.receiveOnly, input.sessionName)) return "receive_only";
-  if (input.sessionName !== "crm_primary") return "old_session";
+  if (input.wazzupSend === true && input.sessionName === null) {
+    // Беседа Wazzup при включённой отправке: дальше те же причины, что у WAHA (диалог, сообщение клиента, канал).
+  } else if (conversationIsReceiveOnly(input.receiveOnly, input.sessionName)) return "receive_only";
+  else if (input.sessionName !== "crm_primary") return "old_session";
   if (!input.open) return "closed";
   if (!input.hasClientMessage) return "no_client_message";
   if (input.channelState === "not_connected") return "not_connected";

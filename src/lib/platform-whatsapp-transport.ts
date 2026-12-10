@@ -15,7 +15,7 @@ export type PlatformWhatsAppActiveTransport = "none" | "waha" | "wazzup";
 export type PlatformWhatsAppTransport = Readonly<{
   activeTransport: PlatformWhatsAppActiveTransport;
   canReply: boolean;
-  replyMode: "waha" | "receive_only";
+  replyMode: "waha" | "receive_only" | "wazzup";
   channel: Readonly<{
     transport: "whatsapp" | "wapi";
     state: string | null;
@@ -52,9 +52,13 @@ export function parsePlatformWhatsAppTransport(value: unknown): PlatformWhatsApp
   const active = value.activeTransport;
   if (active !== "none" && active !== "waha" && active !== "wazzup") return null;
   if (typeof value.canReply !== "boolean") return null;
-  if (value.replyMode !== "waha" && value.replyMode !== "receive_only") return null;
-  // Согласованность: при Wazzup отвечать из EVO нельзя, и режим - только чтение; иначе - прежний путь WAHA.
-  if ((active === "wazzup") !== (value.replyMode === "receive_only") || value.canReply !== (active !== "wazzup")) return null;
+  if (value.replyMode !== "waha" && value.replyMode !== "receive_only" && value.replyMode !== "wazzup") return null;
+  // Согласованность: при Wazzup режим - только чтение (отправка выключена) либо `wazzup` (отправка включена командой
+  // оператора, миграция 424; тогда canReply истинно); иначе - прежний путь WAHA.
+  if (active === "wazzup") {
+    if (value.replyMode === "waha") return null;
+    if ((value.replyMode === "wazzup") !== value.canReply) return null;
+  } else if (value.replyMode !== "waha" || value.canReply !== true) return null;
   const lastInboundAt = optionalTimestamp(value.lastInboundAt);
   if (lastInboundAt === undefined) return null;
   let channel: PlatformWhatsAppTransport["channel"] = null;

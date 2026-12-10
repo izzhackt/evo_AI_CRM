@@ -4,7 +4,7 @@
 // данные синтетические.
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { StyleSheet } from "react-native";
+import { Alert, StyleSheet } from "react-native";
 import * as studentJourney from "@web/lib/portal/student-journey";
 
 import { MoreScreen } from "@/features/hub/MoreScreen";
@@ -72,7 +72,7 @@ describe("оглавление «Ещё»", () => {
     await open();
     expect(screen.getByTestId("title-more")).toHaveTextContent("Ещё");
     expect(flat(screen.getByTestId("title-more"))).toMatchObject({ fontSize: 30, fontFamily: "GolosText-Bold" });
-    // Кнопка «Выйти» «Профиля» (`sign-out`) здесь не повторяется: в «Ещё» своя строка `more-sign-out`.
+    // «Выйти» только здесь, строкой `more-sign-out` (в «Профиле» её нет с 10.12.2026).
     expect(screen.queryByTestId("sign-out")).toBeNull();
     expect(screen.getByTestId("more-sign-out")).toBeTruthy();
     expect(screen.getByTestId("theme-toggle")).toBeTruthy();
@@ -167,19 +167,39 @@ describe("«Выбор»", () => {
 });
 
 describe("«Выйти» и тема в «Ещё» (#1360, решение 02.10)", () => {
-  it("«Выйти» - последняя строка, без стрелки; нажатие выходит, пока выход идёт - «Выходим…» и второе нажатие ничего не делает", async () => {
-    let finish: () => void = () => undefined;
-    mockSignOut = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  it("«Выйти» - последняя строка, без стрелки; сначала окно «Выйти из портала?», «Отмена» ничего не делает (10.12.2026)", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     await open();
     const row = screen.getByTestId("more-sign-out");
     expect(row).toHaveAccessibleName("Выйти");
     await fireEvent.press(row);
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledTimes(1);
+    const [title, , buttons] = alert.mock.calls[0]!;
+    expect(title).toBe("Выйти из портала?");
+    expect(buttons?.map((b) => [b.text, b.style])).toEqual([
+      ["Отмена", "cancel"],
+      ["Выйти", "destructive"],
+    ]);
+    buttons?.[0]?.onPress?.();
+    expect(mockSignOut).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it("подтверждённый выход: «Выходим…», и второе нажатие ничего не делает", async () => {
+    let finish: () => void = () => undefined;
+    mockSignOut = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const alert = jest.spyOn(Alert, "alert").mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
+    await open();
+    await act(async () => fireEvent.press(screen.getByTestId("more-sign-out")));
     expect(mockSignOut).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("more-sign-out")).toHaveAccessibleName("Выходим…");
     await fireEvent.press(screen.getByTestId("more-sign-out"));
     expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect(screen.getByTestId("more-sign-out")).toHaveAccessibleName("Выйти");
+    alert.mockRestore();
   });
 
   it("у заголовка кнопка темы: одно нажатие - тёмная тема, без захода в «Профиль»", async () => {

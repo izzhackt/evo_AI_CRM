@@ -19,6 +19,11 @@ import {
   createPlatformWahaProvider,
   type PlatformWahaProvider,
 } from "./platform-waha-provider.ts";
+import {
+  PlatformWazzupProviderError,
+  resolvePlatformWazzupProvider,
+  type PlatformWazzupProvider,
+} from "./platform-wazzup-provider.ts";
 
 export type PlatformManualWhatsAppSendExecutionResult =
   | Readonly<{
@@ -49,6 +54,11 @@ export type PlatformWahaProviderFactory = (
   runtime: Parameters<typeof createPlatformWahaProvider>[0],
 ) => PlatformWahaProvider;
 
+export type PlatformWazzupProviderResolver = (
+  serviceClient: PlatformProviderRpcClient,
+  organizationId: string,
+) => Promise<PlatformWazzupProvider>;
+
 function claimMatchesAuthorization(
   claim: Extract<
     Awaited<ReturnType<typeof claimManualWhatsAppSendItem>>,
@@ -73,7 +83,7 @@ function manualSendFailure(error: unknown): Readonly<{
   outcome: "terminal_error" | "unknown_result";
   errorCode: string;
 }> {
-  if (error instanceof PlatformWahaProviderError) {
+  if (error instanceof PlatformWahaProviderError || error instanceof PlatformWazzupProviderError) {
     return Object.freeze({
       outcome:
         error.disposition === "failed" ? "terminal_error" : "unknown_result",
@@ -103,6 +113,7 @@ export async function executePlatformManualWhatsAppSend(
   }>,
   dependencies: Readonly<{
     createWahaProvider?: PlatformWahaProviderFactory;
+    resolveWazzupProvider?: PlatformWazzupProviderResolver;
   }> = {},
   options: Readonly<{ quoteSource?: boolean }> = {},
 ): Promise<PlatformManualWhatsAppSendExecutionResult> {
@@ -147,6 +158,7 @@ export async function sendClaimedManualWhatsApp(
   completionRequestId: string,
   dependencies: Readonly<{
     createWahaProvider?: PlatformWahaProviderFactory;
+    resolveWazzupProvider?: PlatformWazzupProviderResolver;
   }> = {},
   options: Readonly<{ quoteSource?: boolean }> = {},
 ): Promise<Extract<PlatformManualWhatsAppSendExecutionResult, { status: "finished" }>> {
@@ -162,22 +174,37 @@ export async function sendClaimedManualWhatsApp(
       providerMessageId: null,
       providerObservedAt: null,
       requestId: completionRequestId,
+      ...(claim.transport === "wazzup" ? { transport: "wazzup" as const } : {}),
     };
   } else {
     try {
-      const runtime = await resolveManualSendWahaRuntime(
-        serviceClient,
-        claim.organizationId,
-      );
-      const createWahaProvider =
-        dependencies.createWahaProvider ??
-        ((resolvedRuntime) => createPlatformWahaProvider(resolvedRuntime));
-      const provider = createWahaProvider(runtime);
-      const providerResult = await provider.sendText({
-        recipientId: claim.rawChatId,
-        text: claim.finalText,
-        replyTo: options.quoteSource === false ? null : claim.rawReplyTo,
-      });
+      // Один вызов провайдера на захват: Wazzup (миграция 424) или WAHA; запись результата и права те же.
+      const providerResult = claim.transport === "wazzup"
+        ? await (dependencies.resolveWazzupProvider ?? resolvePlatformWazzupProvider)(
+            serviceClient,
+            claim.organizationId,
+          ).then((wazzup) =>
+            wazzup.sendText({
+              channelId: claim.wazzupChannelId,
+              chatId: claim.rawChatId,
+              text: claim.finalText,
+              crmMessageId: claim.workItemId,
+            }),
+          )
+        : await (async () => {
+            const runtime = await resolveManualSendWahaRuntime(
+              serviceClient,
+              claim.organizationId,
+            );
+            const createWahaProvider =
+              dependencies.createWahaProvider ??
+              ((resolvedRuntime) => createPlatformWahaProvider(resolvedRuntime));
+            return createWahaProvider(runtime).sendText({
+              recipientId: claim.rawChatId,
+              text: claim.finalText,
+              replyTo: options.quoteSource === false ? null : claim.rawReplyTo,
+            });
+          })();
       finishInput = {
         organizationId: claim.organizationId,
         workItemId: claim.workItemId,
@@ -188,6 +215,7 @@ export async function sendClaimedManualWhatsApp(
         providerMessageId: providerResult.providerMessageId,
         providerObservedAt: providerResult.providerObservedAt,
         requestId: completionRequestId,
+        ...(claim.transport === "wazzup" ? { transport: "wazzup" as const } : {}),
       };
     } catch (error) {
       const failure = manualSendFailure(error);
@@ -201,6 +229,7 @@ export async function sendClaimedManualWhatsApp(
         providerMessageId: null,
         providerObservedAt: null,
         requestId: completionRequestId,
+        ...(claim.transport === "wazzup" ? { transport: "wazzup" as const } : {}),
       };
     }
   }

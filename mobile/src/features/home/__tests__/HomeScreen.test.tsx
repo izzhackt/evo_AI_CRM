@@ -42,9 +42,9 @@ describe("Главная: assisted", () => {
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByTestId("case-open")).toBeTruthy();
     // главное дело: слово дела над названием, читалка слышит их одной фразой
-    expect(within(screen.getByTestId("case-primary")).getByText("Замените документ")).toBeTruthy();
+    expect(within(screen.getByTestId("case-primary")).getByText("Нужно исправить")).toBeTruthy();
     expect(within(screen.getByTestId("case-primary")).getByText("Паспорт")).toBeTruthy();
-    expect(screen.getByTestId("case-primary-title").props.accessibilityLabel).toBe("Замените документ: Паспорт");
+    expect(screen.getByTestId("case-primary-title").props.accessibilityLabel).toBe("Нужно исправить: Паспорт");
     expect(screen.getByText("Что сделать сейчас")).toBeTruthy();
     // число дел стоит у заголовка; срок первого дела - словом в пилюле
     expect(within(screen.getByTestId("slot-case")).getByText("2")).toBeTruthy();

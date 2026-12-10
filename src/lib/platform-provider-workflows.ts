@@ -402,6 +402,8 @@ export type PlatformManualWhatsAppUnavailableClaim = Readonly<{
 
 export type PlatformManualWhatsAppClaimedItem = Readonly<{
   claimed: true;
+  /** Нет у захвата WAHA; у захвата Wazzup (миграция 424) - `wazzup`. */
+  transport?: undefined;
   organizationId: string;
   workItemId: string;
   requestedWorkItemId: string;
@@ -421,9 +423,32 @@ export type PlatformManualWhatsAppClaimedItem = Readonly<{
   queuePayloadIsPointerOnly: true;
 }>;
 
+/** Захват ответа в чат Wazzup (миграция 424): канал и номер чата вместо сессии WAHA и цитаты. */
+export type PlatformManualWazzupClaimedItem = Readonly<{
+  claimed: true;
+  transport: "wazzup";
+  organizationId: string;
+  workItemId: string;
+  requestedWorkItemId: string;
+  attemptId: string;
+  kind: "manual_whatsapp_send";
+  manualSendAuthorizationId: string;
+  conversationId: string;
+  sourceMessageId: string;
+  wazzupChannelId: string;
+  rawChatId: string;
+  finalText: string;
+  finalTextSha256: string;
+  attemptNumber: 1;
+  maxAttempts: 1;
+  leaseExpiresAt: string;
+  queuePayloadIsPointerOnly: true;
+}>;
+
 export type PlatformManualWhatsAppClaimResult =
   | PlatformManualWhatsAppUnavailableClaim
-  | PlatformManualWhatsAppClaimedItem;
+  | PlatformManualWhatsAppClaimedItem
+  | PlatformManualWazzupClaimedItem;
 
 const MANUAL_SEND_UNAVAILABLE_CLAIM_KEYS = Object.freeze([
   "claimed",
@@ -451,6 +476,12 @@ const MANUAL_SEND_CLAIMED_ITEM_KEYS = Object.freeze([
   "lease_expires_at",
   "queue_payload_is_pointer_only",
 ] as const);
+
+const MANUAL_SEND_WAZZUP_CLAIMED_ITEM_KEYS: readonly string[] = Object.freeze(
+  (MANUAL_SEND_CLAIMED_ITEM_KEYS as readonly string[])
+    .filter((key) => key !== "waha_session_name" && key !== "raw_reply_to")
+    .concat(["transport", "wazzup_channel_id"]),
+);
 
 export async function claimManualWhatsAppSendItem(
   client: PlatformProviderRpcClient,
@@ -481,6 +512,36 @@ export async function claimManualWhatsAppSendItem(
       requestedWorkItemId: requiredUuid(data.requested_work_item_id),
     });
     return result.requestedWorkItemId === workItemId ? result : unavailable();
+  }
+
+  if (data.claimed === true && data.transport === "wazzup") {
+    if (!hasExactKeys(data, MANUAL_SEND_WAZZUP_CLAIMED_ITEM_KEYS)) return unavailable();
+    const wazzupResult: PlatformManualWazzupClaimedItem = Object.freeze({
+      claimed: true,
+      transport: "wazzup",
+      organizationId: requiredUuid(data.organization_id),
+      workItemId: requiredUuid(data.work_item_id),
+      requestedWorkItemId: requiredUuid(data.requested_work_item_id),
+      attemptId: requiredUuid(data.attempt_id),
+      kind: requiredEnum(data.kind, ["manual_whatsapp_send"] as const),
+      manualSendAuthorizationId: requiredUuid(data.manual_send_authorization_id),
+      conversationId: requiredUuid(data.conversation_id),
+      sourceMessageId: requiredUuid(data.source_message_id),
+      wazzupChannelId: requiredUuid(data.wazzup_channel_id),
+      rawChatId: requiredSafeIdentifier(data.raw_chat_id),
+      finalText: requiredTrimmedText(data.final_text, 1, 16_000),
+      finalTextSha256: requiredSha256(data.final_text_sha256),
+      attemptNumber: requiredInteger(data.attempt_number, 1, 1) as 1,
+      maxAttempts: requiredInteger(data.max_attempts, 1, 1) as 1,
+      leaseExpiresAt: requiredTimestamp(data.lease_expires_at),
+      queuePayloadIsPointerOnly: requiredBoolean(data.queue_payload_is_pointer_only) as true,
+    });
+    return wazzupResult.organizationId === organizationId &&
+        wazzupResult.workItemId === workItemId &&
+        wazzupResult.requestedWorkItemId === workItemId &&
+        wazzupResult.queuePayloadIsPointerOnly === true
+      ? wazzupResult
+      : unavailable();
   }
 
   if (
@@ -578,6 +639,8 @@ export type PlatformManualWhatsAppFinishRequest = Readonly<{
   providerMessageId: string | null;
   providerObservedAt: string | null;
   requestId: string;
+  /** `wazzup` записывает результат ответа в чат Wazzup (миграция 424); по умолчанию - WAHA. */
+  transport?: "waha" | "wazzup";
 }>;
 
 export type PlatformManualWhatsAppFinishResult = Readonly<{
@@ -623,7 +686,7 @@ export async function finishManualWhatsAppSend(
     return unavailable();
   }
 
-  const data = await callRpc(client, "finish_manual_whatsapp_send", {
+  const data = await callRpc(client, input.transport === "wazzup" ? "finish_manual_wazzup_send_v1" : "finish_manual_whatsapp_send", {
     p_organization_id: organizationId,
     p_work_item_id: workItemId,
     p_attempt_id: attemptId,

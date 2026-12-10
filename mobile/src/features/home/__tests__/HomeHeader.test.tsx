@@ -257,9 +257,9 @@ describe("отсчёт до ближайшей даты", () => {
     const count = await screen.findByTestId("hero-countdown");
     expect(within(count).getByText("4", { includeHiddenElements: true })).toBeTruthy();
     expect(within(count).getByText("дня до 12 сент.", { includeHiddenElements: true })).toBeTruthy();
-    expect(within(count).getByText("Замените документ: Паспорт", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(count).getByText("Нужно исправить: Паспорт", { includeHiddenElements: true })).toBeTruthy();
     // читалка слышит одну фразу: «4 дня до: дело, полная дата»
-    expect(count.props.accessibilityLabel).toBe("4 дня до: Замените документ: Паспорт, 12 сентября 2026 г.");
+    expect(count.props.accessibilityLabel).toBe("4 дня до: Нужно исправить: Паспорт, 12 сентября 2026 г.");
     await fireEvent.press(count);
     expect(navigate).toHaveBeenCalledWith(`/documents?focus=${SLOT_ID}`);
   });
@@ -303,7 +303,7 @@ describe("отсчёт до ближайшей даты", () => {
     await renderPortal(<HomeScreen />, testApi(transport));
     const count = await screen.findByTestId("hero-countdown");
     expect(within(count).getByText("Просрочено", { includeHiddenElements: true })).toBeTruthy();
-    expect(within(count).getByText("Замените документ: Паспорт", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(count).getByText("Нужно исправить: Паспорт", { includeHiddenElements: true })).toBeTruthy();
     expect(flat(screen.getByTestId("hero-countdown-big", { includeHiddenElements: true })).backgroundColor).toBe(lightTokens.brandRed);
     await fireEvent.press(count);
     expect(navigate).toHaveBeenCalledWith(`/documents?focus=${SLOT_ID}`);
@@ -333,7 +333,7 @@ describe("отсчёт до ближайшей даты", () => {
     const count = await screen.findByTestId("hero-countdown");
     const line = within(count).getByText("дня до 12 сент.", { includeHiddenElements: true });
     expect(flat(line)).toMatchObject({ fontSize: 22, fontFamily: "GolosText-Bold" });
-    const title = within(count).getByText("Замените документ: Паспорт", { includeHiddenElements: true });
+    const title = within(count).getByText("Нужно исправить: Паспорт", { includeHiddenElements: true });
     expect(String(flat(title).fontFamily)).toMatch(/^GolosText/);
     expect(String(flat(within(count).getByText("4", { includeHiddenElements: true })).fontFamily)).toBe("GolosText-Bold");
   });
@@ -348,7 +348,7 @@ describe("отсчёт до ближайшей даты", () => {
     // столбец подписи растёт на остаток строки, сжимается и не требует меньше 180 pt; нулевой минимум - чтобы название не распирало шапку
     expect(flat(text)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0 });
     // название дела не длиннее двух строк, дата - над ним
-    expect(within(text).getByText("Замените документ: Паспорт", { includeHiddenElements: true }).props.numberOfLines).toBe(2);
+    expect(within(text).getByText("Нужно исправить: Паспорт", { includeHiddenElements: true }).props.numberOfLines).toBe(2);
   });
 
   it("дат на 60 дней нет - отсчёта нет", async () => {

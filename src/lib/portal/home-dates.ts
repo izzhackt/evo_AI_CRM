@@ -63,6 +63,31 @@ export function homeDaysLabel(days: number, locale: Locale, strings: PortalStrin
   return formatPortalString(strings[key], { count: String(count) });
 }
 
+/** Сколько дней до срока ещё «тёплые»: срок ближе этого заметен цветом (10.12.2026, владелец: «через 3 дня» не как «через 41 день»). */
+export const HOME_DUE_SOON_DAYS = 7;
+
+export type HomeDueTone = "danger" | "warn" | "neutral";
+
+/**
+ * Срок дела словом и тоном пилюли — одно правило для веба и приложения (10.12.2026): просрочено — «опасно», до
+ * `HOME_DUE_SOON_DAYS` дней — «внимание», дальше — нейтрально. Дни — по календарю Бишкека, как «Ближайшие даты». Срок,
+ * прошедший сегодня по часам, — уже «просрочено», как у сервера и страницы «Оплата» (due_at раньше текущего момента).
+ */
+export function homeDueStatus(
+  dueAt: string,
+  today: string,
+  now: Date,
+  locale: Locale,
+  strings: PortalStrings<"home">,
+): Readonly<{ label: string; tone: HomeDueTone }> {
+  const days = homeDaysUntil(bishkekDay(dueAt), today);
+  if (days >= 0 && Date.parse(dueAt) < now.getTime()) return { label: strings.dateOverdueNow, tone: "danger" };
+  return {
+    label: homeDaysLabel(days, locale, strings),
+    tone: days < 0 ? "danger" : days <= HOME_DUE_SOON_DAYS ? "warn" : "neutral",
+  };
+}
+
 /** Первый пункт позже окна «Ближайших дат»: его показывают строкой «Дальше», когда в окне пусто. */
 export function laterHomeDate(items: readonly HomeDateItem[], today: string, horizonDays = 60): HomeDateItem | null {
   const to = dayNumber(today) + horizonDays * DAY_MS;

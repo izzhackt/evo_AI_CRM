@@ -8,6 +8,7 @@ import {
   attachPlatformMessageMediaToCaseAction,
   type PlatformMediaAttachActionStatus,
 } from "@/lib/platform-media-attach-actions";
+import { v3InboxMediaTitle } from "@/lib/v3/inbox-media-view";
 import { InboxMediaPreview } from "./InboxMediaPreview";
 import type {
   V3InboxMediaAttachmentContext,
@@ -163,15 +164,14 @@ export function InboxMessageMedia({
         // Наши пузыри с 06.10.2026 — светлое «выбрано» (`--accent-weak`), не
         // красная заливка: приглушённый текст один для обеих сторон.
         const statusTone = inbound ? "text-fg-3" : "text-fg-2";
+        const title = v3InboxMediaTitle(item);
         return (
           <li
             key={item.mediaId ?? `unavailable-media-${index}`}
             className="min-w-0 border-t border-current/20 pt-2"
           >
             <InboxMediaPreview item={item} />
-            <p className="t-item truncate">
-              {item.fileName ?? item.kindLabel}
-            </p>
+            {title.showFileName ? <p className="t-item truncate">{title.text}</p> : null}
             {mediaTypeLabel(item.mimeType) || item.fileSizeLabel ? (
               <p className={`t-meta mt-0.5 ${statusTone}`}>
                 {[mediaTypeLabel(item.mimeType), item.fileSizeLabel].filter(Boolean).join(" · ")}
@@ -184,14 +184,14 @@ export function InboxMessageMedia({
                   href={item.previewHref}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label={`Открыть вложение ${item.fileName ?? item.kindLabel}`}
+                  aria-label={`Открыть вложение ${title.text}`}
                   className={mediaActionCls}
                 >
                   Открыть
                 </a>
                 <a
                   href={item.downloadHref}
-                  aria-label={`Скачать вложение ${item.fileName ?? item.kindLabel}`}
+                  aria-label={`Скачать вложение ${title.text}`}
                   className={mediaActionCls}
                 >
                   Скачать

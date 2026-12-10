@@ -50,7 +50,7 @@ describe("Решение по комплекту (веб: /portal/package-notifi
     await render(transport);
     expect(await screen.findByTestId("package-detail")).toBeTruthy();
     expect(screen.getByTestId("detail-title")).toHaveTextContent("Решение по комплекту");
-    expect(screen.getByTestId("package-decision-word")).toHaveTextContent("Нужны исправления");
+    expect(screen.getByTestId("package-decision-word")).toHaveTextContent("Нужно исправить");
     expect(screen.getByText("Решение от: 21.11.2026, 17:00 (Бишкек)")).toBeTruthy(); // 11:00 UTC
     expect(screen.getByTestId("package-decision-reason")).toHaveTextContent("Заверьте перевод и пришлите чёткий скан паспорта.");
     // какие материалы нужно исправить: название из состава, а не идентификатор
@@ -108,7 +108,7 @@ describe("Решение по комплекту (веб: /portal/package-notifi
     });
     await render(transport);
     // Состав комплекта читается вторым запросом, после уведомления: слово решения может появиться раньше, чем «позднее решение».
-    expect(await screen.findByTestId("package-decision-word")).toHaveTextContent("Нужны исправления"); // решение из уведомления не подменяется
+    expect(await screen.findByTestId("package-decision-word")).toHaveTextContent("Нужно исправить"); // решение из уведомления не подменяется
     expect(within(await screen.findByTestId("package-newer")).getByText("Есть более позднее решение по комплекту")).toBeTruthy();
     expect(await screen.findByTestId("package-newer-decision-word")).toHaveTextContent("Комплект проверен");
     expect(within(await screen.findByTestId("package-warnings")).getByText("Паспорт: Решение по файлу изменилось")).toBeTruthy();
@@ -162,7 +162,7 @@ describe("Решение по комплекту (веб: /portal/package-notifi
     await render(transport);
     expect(await screen.findByTestId("package-detail-error")).toBeTruthy();
     expect(screen.getByText("Не удалось обновить данные. Попробуйте ещё раз.")).toBeTruthy();
-    expect(screen.getByTestId("package-decision-word")).toHaveTextContent("Нужны исправления");
+    expect(screen.getByTestId("package-decision-word")).toHaveTextContent("Нужно исправить");
     await fireEvent.press(within(screen.getByTestId("package-detail-error")).getByText("Обновить"));
     expect(await screen.findByTestId("package-detail")).toBeTruthy();
   });
@@ -212,7 +212,7 @@ describe("Решение по комплекту (веб: /portal/package-notifi
   it("кыргызский язык: слова решения из пакетного словаря", async () => {
     const { transport } = fakeTransport({ application_package_notification_v1: packageNotificationRow(), application_package_detail_v1: packageDetailRow() });
     await render(transport, "ky");
-    expect(await screen.findByTestId("package-decision-word")).toHaveTextContent("Оңдоолор керек");
+    expect(await screen.findByTestId("package-decision-word")).toHaveTextContent("Оңдоо керек");
     expect(screen.getByTestId("detail-title")).toHaveTextContent("Топтом боюнча чечим");
   });
 
@@ -236,7 +236,7 @@ describe("Решение по комплекту (веб: /portal/package-notifi
       expect(read.get).toBe(false); // курсор — объект (jsonb), поэтому POST
       expect(read.args).toMatchObject({ p_cursor: null, p_limit: 20, p_application_id: APPLICATION_ID });
       expect(screen.getByTestId(`package-history-decision-${latest.packageReviewId}-word`)).toHaveTextContent("Комплект проверен");
-      expect(screen.getByTestId(`package-history-decision-${earlier.packageReviewId}-word`)).toHaveTextContent("Нужны исправления");
+      expect(screen.getByTestId(`package-history-decision-${earlier.packageReviewId}-word`)).toHaveTextContent("Нужно исправить");
       expect(within(screen.getByTestId(`package-history-${earlier.packageReviewId}`)).getByText("Не хватает перевода диплома.")).toBeTruthy();
       // «Паспорт»: в списке «Какие материалы нужно исправить» и заголовком проверки; «Диплом» только заголовком проверки
       expect(within(screen.getByTestId(`package-history-${earlier.packageReviewId}`)).getAllByText("Паспорт")).toHaveLength(2);

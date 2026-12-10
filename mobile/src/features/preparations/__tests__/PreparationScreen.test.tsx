@@ -200,7 +200,7 @@ describe("файл у требования", () => {
     const cases: [string, ReturnType<typeof reviewOf>, string][] = [
       ["approved", reviewOf(1, "approved"), "Принят для этой программы"],
       ["correction_required", reviewOf(2, "correction_required", "Скан обрезан справа."), "Нужно исправить"],
-      ["rejected", reviewOf(3, "rejected", "Документ не по форме."), "Не принят"],
+      ["rejected", reviewOf(3, "rejected", "Документ не по форме."), "Нужно исправить"],
     ];
     for (const [decision, review, word] of cases) {
       const items = [requirementItem(0, { slotStatus: decision === "approved" ? "approved" : decision, currentVersionId: versionId(1), currentVersionNo: "1", technicalAvailability: "available", unavailableReasons: [], reviewDecision: decision, reviewReason: review.reason, reviewedAt: review.reviewedAt })];

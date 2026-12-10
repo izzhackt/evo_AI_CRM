@@ -145,7 +145,7 @@ test("student words: «Платежи» replaced «Начисления», the e
   assert.equal(ru.paymentsWriteCurator, "Написать куратору");
   assert.equal(ru.receiptStatusReview, "На проверке");
   assert.equal(ru.receiptStatusAccepted, "Принято");
-  assert.equal(ru.receiptStatusRejected, "Отклонено");
+  assert.equal(ru.receiptStatusRejected, "Нужно исправить");
   for (const strings of [ru, ky]) for (const value of Object.values(strings)) assert.doesNotMatch(String(value), /[Нн]ачислен|[Ээ]септөө/);
   assert.notEqual(ky.paymentsHeading, ru.paymentsHeading);
 });

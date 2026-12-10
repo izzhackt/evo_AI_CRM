@@ -86,10 +86,10 @@ describe("howToPayAmount (#1476)", () => {
 });
 
 describe("слова строки (веб: LineStatus, Money, shownDate)", () => {
-  it("статусы и тон, как в таблице сайта; «Отклонён» из receiptDeclined, а не «Отклонено»", () => {
+  it("статусы и тон, как в таблице сайта; «Нужно исправить» из receiptDeclined", () => {
     expect(lineStatus({ status: "accepted" }, ru)).toEqual({ label: "Принято", tone: "ok" });
     expect(lineStatus({ status: "review" }, ru)).toEqual({ label: "На проверке", tone: "info" });
-    expect(lineStatus({ status: "rejected" }, ru)).toEqual({ label: "Отклонён", tone: "danger" });
+    expect(lineStatus({ status: "rejected" }, ru)).toEqual({ label: "Нужно исправить", tone: "danger" });
     expect(lineStatus({ status: "refund" }, ru)).toEqual({ label: "Возврат", tone: "neutral" });
     expect(lineStatus({ status: "missing" }, ru)).toEqual({ label: "Нет чека", tone: "neutral" });
     expect(lineStatus({ status: "rejected" }, ky).label).toBe(ky.receiptDeclined);
@@ -223,7 +223,7 @@ describe("правила строк как на сайте (payment-rows.ts)", (
     const only = lines({ dues: [due({ outstandingMinor: 30000, entries: [rejected] })] });
     expect(only.map(flags)).toEqual([["rejected", "replace", false]]);
     expect(only[0]?.rejectReason).toBe("не видно сумму");
-    expect(only[0]?.status).toEqual({ label: "Отклонён", tone: "danger" });
+    expect(only[0]?.status).toEqual({ label: "Нужно исправить", tone: "danger" });
     expect(only[0]?.file).toEqual({ fileKind: "student_receipt", fileId: C, filename: "blur.jpg" });
     // есть чек на проверке - заменять нечего
     const both = lines({ dues: [due({ entries: [receipt(), rejected] })] });

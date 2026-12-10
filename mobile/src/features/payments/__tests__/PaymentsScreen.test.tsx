@@ -247,13 +247,13 @@ describe("Оплата: страница как на сайте (#1452)", () => 
     expect(screen.getByTestId("payment-0-entry-0-status")).toHaveTextContent("Нет чека");
   });
 
-  it("принятая и отклонённая запись: «Принято» и «Отклонён» (как на сайте), причина отказа красным", async () => {
+  it("принятая и отклонённая запись: «Принято» и «Нужно исправить» (как на сайте), причина отказа красным", async () => {
     const accepted = paymentEntryRow({ status: "accepted", kind: "payment", entry_id: ENTRY_ID(46), file_kind: "receipt" });
     const rejected = paymentEntryRow({ status: "rejected", reject_reason: "Не видна сумма", entry_id: REJECTED_ID, on_date: "2026-11-04" });
     const { transport } = center({ dues: [paymentDueRow({ entries: [accepted, rejected] })] });
     await renderPortal(<PaymentsScreen io={makeIo().io} />, testApi(transport));
     expect(await screen.findByTestId("payment-0-entry-0-status")).toHaveTextContent("Принято");
-    expect(screen.getByTestId("payment-0-entry-1-status")).toHaveTextContent("Отклонён");
+    expect(screen.getByTestId("payment-0-entry-1-status")).toHaveTextContent("Нужно исправить");
     expect(screen.queryByText("Отклонено")).toBeNull();
     expect(screen.getByTestId("payment-0-entry-1-reason")).toHaveTextContent("Не видна сумма");
   });
@@ -352,7 +352,7 @@ describe("Оплата: когда чек можно приложить или �
     expect(screen.queryByText("Заменить")).toBeNull();
     expect(screen.queryByTestId("payments-add")).toBeNull();
     expect(screen.getByTestId("payment-0-entry-0-status")).toHaveTextContent("Принято");
-    expect(screen.getByTestId("payment-0-entry-1-status")).toHaveTextContent("Отклонён");
+    expect(screen.getByTestId("payment-0-entry-1-status")).toHaveTextContent("Нужно исправить");
   });
 });
 
@@ -585,7 +585,7 @@ describe("Оплата: «Добавленные платежи» (чеки бе
     expect(await screen.findByText("Добавленные платежи")).toBeTruthy();
     expect(screen.queryByText("Куратор отнесёт их к нужному платежу.")).toBeNull();
     expect(screen.getByTestId("added-entry-0-date")).toHaveTextContent("10.11.2026");
-    expect(screen.getByTestId("added-entry-0-status")).toHaveTextContent("Отклонён");
+    expect(screen.getByTestId("added-entry-0-status")).toHaveTextContent("Нужно исправить");
     expect(screen.getByTestId("added-entry-0-reason")).toHaveTextContent("Размыто");
     expect(screen.getByTestId("added-entry-0-slot-replace")).toBeTruthy();
     expect(screen.getByTestId("added-entry-1-status")).toHaveTextContent("На проверке");
@@ -1268,7 +1268,7 @@ describe("Оплата: новый вид (01.12.2026, как «Профиль»
     expect(flat(screen.getByTestId("amount-paid-aside-0")).textAlign).toBe("right");
   });
 
-  it("состояния словом: «Принято» зелёным чипом, «Отклонён» и «просрочено» - красным словом на мягком красном; остальное серым", async () => {
+  it("состояния словом: «Принято» зелёным чипом, «Нужно исправить» и «просрочено» - красным словом на мягком красном; остальное серым", async () => {
     const accepted = paymentEntryRow({ status: "accepted", kind: "payment", entry_id: ENTRY_ID(90), file_kind: "receipt" });
     const rejected = paymentEntryRow({ status: "rejected", reject_reason: "Не видна сумма", entry_id: ENTRY_ID(91), on_date: "2026-11-04" });
     const { transport } = center({ dues: [paymentDueRow({ overdue: true, derived_status: "overdue", entries: [accepted, rejected] })] });
@@ -1277,7 +1277,7 @@ describe("Оплата: новый вид (01.12.2026, как «Профиль»
     for (const id of ["payment-0-entry-1-status", "payment-0-entry-2-overdue"]) {
       const chip = screen.getByTestId(id);
       expect(flat(chip).backgroundColor).toBe(lightTokens.accentSoft);
-      expect(flat(within(chip).getByText(/Отклонён|просрочено/u)).color).toBe(lightTokens.error);
+      expect(flat(within(chip).getByText(/Нужно исправить|просрочено/u)).color).toBe(lightTokens.error);
     }
     expect(flat(screen.getByTestId("payment-0-entry-2-status")).backgroundColor).toBe(lightTokens.bg);
     expect(screen.getByTestId("payment-0-entry-2-status")).toHaveTextContent("Нет чека");

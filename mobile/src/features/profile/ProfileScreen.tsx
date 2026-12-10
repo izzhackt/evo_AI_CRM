@@ -8,15 +8,14 @@
 // Телефон не меняется: на вебе такой строки нет (меняет куратор), поэтому и здесь только чтение имени и почты.
 import { useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { KeyRound, Languages, LifeBuoy, ListChecks, LogOut, MapPin, ShieldCheck, SunMoon } from "lucide-react-native";
+import { KeyRound, Languages, LifeBuoy, ListChecks, MapPin, ShieldCheck, SunMoon } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 import { timelineCountryOptions } from "@web/lib/portal/student-journey";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
 
 import { usePortalApi } from "@/api/PortalApi";
-import { useCountryChoice, useOverview } from "@/api/queries";
-import { stageLabel } from "@/domain/presentation";
+import { useCountryChoice } from "@/api/queries";
 import { ConsultationCard } from "@/features/consultation/ConsultationCard";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { HubCard, HubTitle, ListRow, RowLine } from "@/features/hub/parts";
@@ -85,40 +84,35 @@ function Identity({ name, chips }: { name: string; chips: readonly string[] }) {
 export function ProfileScreen() {
   const { lang, setLang, profile: web, m, format, t } = useLang();
   const { choice, setChoice } = useTheme();
-  const { state, signOut } = useSession();
+  const { state } = useSession();
   const { userKey, tier } = usePortalApi();
   const client = useQueryClient();
   const profile = useOwnProfile();
   const login = useOwnLogin();
   const application = useOwnApplication();
   const countryChoice = useCountryChoice();
-  const overview = useOverview();
   const saveLanguage = useSaveLanguage();
   const [part, setPart] = useState<Part>("data");
   const [sheet, setSheet] = useState<"lang" | "theme" | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [licensesOpen, setLicensesOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [linkFailed, setLinkFailed] = useState(false);
   const name = profile.data?.displayName ?? (state.kind === "active" ? state.session.authority.displayName : "");
   const version = Constants.expoConfig?.version ?? "";
-  const admission = t("admission");
   const timeline = t("timeline");
   const apply = t("apply") as unknown as Readonly<Record<string, string>>;
-  // Метки как на вебе: страна поступления (если выбрана) и этап дела (только у клиента на сопровождении).
+  // Метка как на вебе: страна поступления (если выбрана). Этапа дела нет (10.12.2026, владелец): путь студента - на «Главной».
   const country = countryChoice.data?.country ?? null;
   // Название для строки «Страна поступления»: шесть стран и «Пока не решил» (у него в метках шапки названия нет).
   const countryOptions = timelineCountryOptions(lang);
   const countryLabel = country === null ? null : (countryOptions.find((option) => option.code === country)?.label ?? null);
   const countrySource = countryChoice.data?.source ?? null;
   const sourceNote = countrySource === "application" ? timeline.sourceApplication : countrySource === "case" ? timeline.sourceCase : null;
-  const stage = tier === "assisted" && overview.data ? stageLabel(overview.data.operationalStage, admission) : null;
-  const chips = [country !== null && isStudyCountryCode(country) ? studyCountryName(country, lang) : null, stage ? `${admission.stageTerm}: ${stage}` : null].filter(
-    (chip): chip is string => chip !== null,
-  );
+  const countryChip = country !== null && isStudyCountryCode(country) ? studyCountryName(country, lang) : null;
+  const chips = countryChip ? [countryChip] : [];
   const langOptions = [
     { value: "ru" as const, label: web.languageRu },
     { value: "ky" as const, label: web.languageKy },
@@ -253,20 +247,6 @@ export function ProfileScreen() {
         <ListRow icon={ShieldCheck} title={web.privacyHeading} onPress={() => setPrivacyOpen(true)} testID="profile-privacy-row" />
       </HubCard>
       {linkFailed ? <InlineAlert message={m("profile.openFailed")} /> : null}
-
-      <HubCard style={{ overflow: "hidden" }}>
-        <ListRow
-          icon={LogOut}
-          title={busy ? m("profile.signingOut") : web.logout}
-          chevron={false}
-          onPress={() => {
-            if (busy) return;
-            setBusy(true);
-            void signOut().finally(() => setBusy(false));
-          }}
-          testID="sign-out"
-        />
-      </HubCard>
 
       <View style={{ alignItems: "center", gap: 2 }}>
         {version ? (

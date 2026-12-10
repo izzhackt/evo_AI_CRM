@@ -52,7 +52,7 @@ describe("ближайшие даты", () => {
   it("сроки действий ведут на свои строки; сроки программ и наборов каталога в датах не участвуют", () => {
     const overview = buildPortalOverview([OVERVIEW_ROW], [PAYMENT_ROW]);
     const dates = collectHomeDates({ ...base, overview });
-    expect(dates.map((d) => d.title)).toEqual(["Замените документ: Паспорт", "Оплата: Услуги EVO"]);
+    expect(dates.map((d) => d.title)).toEqual(["Нужно исправить: Паспорт", "Оплата: Услуги EVO"]);
     expect(dates.map((d) => d.day)).toEqual(["2026-09-12", "2026-10-01"]);
     // документ ведёт на свою строку «Документов» (веб `/portal/documents#document-<slotId>`), оплата - на «Оплату»
     expect(dates.map((d) => d.href)).toEqual([`/documents?focus=${SLOT_ID}`, "/payments"]);
@@ -75,7 +75,7 @@ describe("отсчёт в шапке", () => {
   const home = getPortalStrings("home", "ru");
   const admission = getPortalStrings("admission", "ru");
   const overview = buildPortalOverview([OVERVIEW_ROW], [PAYMENT_ROW]);
-  const dated = [{ day: "2026-09-12", title: "Замените документ: Паспорт", href: "/documents" }, { day: "2026-10-01", title: "Оплата: Услуги EVO", href: "/payments" }];
+  const dated = [{ day: "2026-09-12", title: "Нужно исправить: Паспорт", href: "/documents" }, { day: "2026-10-01", title: "Оплата: Услуги EVO", href: "/payments" }];
 
   it("ближайшая дата окна и сколько до неё дней", () => {
     expect(homeCountdown({ overview, dated, now: new Date("2026-09-01T05:00:00Z"), admission })).toEqual({ ...dated[0], days: 11 });
@@ -87,7 +87,7 @@ describe("отсчёт в шапке", () => {
   it("просроченное дело важнее будущей даты: слово «Просрочено» и ссылка на это дело", () => {
     // срок паспорта 12.09 03:00 UTC (09:00 Бишкека) прошёл; ближайшая дата окна - платёж 1.10
     const countdown = homeCountdown({ overview, dated: [dated[1]], now: new Date("2026-09-20T05:00:00Z"), admission });
-    expect(countdown).toEqual({ day: "2026-09-12", title: "Замените документ: Паспорт", href: `/documents?focus=${SLOT_ID}`, days: 0, overdue: true });
+    expect(countdown).toEqual({ day: "2026-09-12", title: "Нужно исправить: Паспорт", href: `/documents?focus=${SLOT_ID}`, days: 0, overdue: true });
     expect(countdownWhen(countdown!, "ru", home)).toEqual({ big: "Просрочено", word: null });
   });
 
@@ -122,8 +122,11 @@ describe("срок дела словом", () => {
   const home = getPortalStrings("home", "ru");
   const now = new Date("2026-09-10T05:00:00Z"); // 11:00 в Бишкеке
   const status = (dueAt: string) => homeDueStatus(dueAt, now, "ru", home);
-  it("дальше - нейтрально, завтра и сегодня - внимание, прошло - опасно", () => {
-    expect(status("2026-09-12T03:00:00+00:00")).toEqual({ label: "через 2 дня", tone: "neutral" });
+  it("дальше недели - нейтрально, неделя и ближе - внимание, прошло - опасно (10.12.2026)", () => {
+    expect(status("2026-10-21T03:00:00+00:00")).toEqual({ label: "через 41 день", tone: "neutral" });
+    expect(status("2026-09-18T03:00:00+00:00")).toEqual({ label: "через 8 дней", tone: "neutral" });
+    expect(status("2026-09-17T03:00:00+00:00")).toEqual({ label: "через 7 дней", tone: "warn" });
+    expect(status("2026-09-13T03:00:00+00:00")).toEqual({ label: "через 3 дня", tone: "warn" });
     expect(status("2026-09-11T03:00:00+00:00")).toEqual({ label: "завтра", tone: "warn" });
     expect(status("2026-09-10T08:00:00+00:00")).toEqual({ label: "сегодня", tone: "warn" });
     expect(status("2026-09-07T03:00:00+00:00")).toEqual({ label: "просрочено на 3 дня", tone: "danger" });

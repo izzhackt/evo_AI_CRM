@@ -129,11 +129,11 @@ describe("Документы: правки QA нового вида (30.11.2026)
     expect(await line(S_SUBMITTED)).toHaveTextContent("Загружен 05.09.2026");
     expect(await line(S_REVIEW_LATER)).toHaveTextContent(`До ${FUTURE_LABEL}`);
     expect(await line(S_ACCEPTED)).toHaveTextContent("Загружен 05.09.2026");
-    // причина исправления в строку не выводится (решение владельца): она только в листе
-    expect(screen.queryByText("Фото не видно")).toBeNull();
+    // серая строка - срок или дата; причина исправления не в ней, а отдельным блоком карточки (10.12.2026, как на сайте)
+    expect(await line(S_SUBMITTED)).not.toHaveTextContent("Фото не видно");
   });
 
-  it("лист: статус словом (у отклонённого «Отклонён»), «Решение EVO», если оно не повторяет статус; у загруженного над способами «Заменить файл»", async () => {
+  it("лист: статус словом (у отклонённого тоже «Нужно исправить», 10.12.2026), «Решение EVO», если оно не повторяет статус; у загруженного над способами «Заменить файл»", async () => {
     await renderDocs([
       DOCUMENT_ROW_EMPTY,
       ROWS[2]!,
@@ -142,9 +142,9 @@ describe("Документы: правки QA нового вида (30.11.2026)
     await fireEvent.press(await screen.findByTestId(`upload-${S_REJECTED}`));
     let sheet = screen.getByTestId("source-sheet");
     const pill = within(sheet).getByTestId("source-sheet-status");
-    expect(pill).toHaveTextContent("Отклонён");
+    expect(pill).toHaveTextContent("Нужно исправить");
     expect(flat(pill)).toMatchObject({ borderColor: lightTokens.error });
-    // решение «отклонён» повторило бы статус - отдельной строки нет
+    // решение повторило бы статус - отдельной строки нет
     expect(within(sheet).queryByTestId("source-sheet-decision")).toBeNull();
     expect(within(sheet).getByRole("header", { name: "Заменить файл" })).toBeTruthy();
     await fireEvent.press(within(sheet).getByTestId("pick-cancel"));
@@ -152,7 +152,8 @@ describe("Документы: правки QA нового вида (30.11.2026)
     await fireEvent.press(screen.getByTestId(`upload-${S_CORRECTION}`));
     sheet = screen.getByTestId("source-sheet");
     expect(within(sheet).getByTestId("source-sheet-status")).toHaveTextContent("Нужно исправить");
-    expect(within(sheet).getByTestId("source-sheet-decision")).toHaveTextContent("Решение EVO отклонён");
+    // решение «отклонён» для студента тоже «нужно исправить»: оно повторило бы статус - отдельной строки нет
+    expect(within(sheet).queryByTestId("source-sheet-decision")).toBeNull();
     expect(flat(within(sheet).getByTestId("source-sheet-deadline")).color).toBe(lightTokens.warn);
     await fireEvent.press(within(sheet).getByTestId("pick-cancel"));
 

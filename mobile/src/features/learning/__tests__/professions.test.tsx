@@ -402,13 +402,13 @@ const withConsent = (consent: unknown, handlers: Record<string, unknown>) => ({ 
 const heroRobot = () => [...mockRobots].reverse().find((props) => props.testID === "evi-hero-robot");
 
 describe("верх «Профессий»: вход в Эви или карточка теста", () => {
-  it("есть ключ на сервере и согласие: вход в Эви (робот, «Подбор с Эви», «Не знаешь, кем стать?»), карточки теста сверху нет", async () => {
+  it("есть ключ на сервере и согласие: вход в Эви (робот, «Подбор с Эви», «Не знаете, кем стать?»), карточки теста сверху нет", async () => {
     const { transport } = fakeTransport(withConsent(GRANTED, baseHandlers(true)));
     await renderPortal(<ProfessionsScreen />, testApi(transport));
     expect(await screen.findByTestId("professions-evi-open")).toBeTruthy();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(screen.getByText("Подбор с Эви")).toBeTruthy();
-    expect(screen.getByText("Не знаешь, кем стать?")).toBeTruthy();
+    expect(screen.getByText("Не знаете, кем стать?")).toBeTruthy();
     // Поясняющей строки под заголовком нет (правило владельца 01.12.2026: заголовки, данные и кнопки); ключ в словаре веба остался.
     expect(screen.queryByText("Несколько вопросов — и три профессии из каталога")).toBeNull();
     expect(screen.getByText("Поговорить с Эви")).toBeTruthy();
@@ -436,7 +436,7 @@ describe("верх «Профессий»: вход в Эви или карто�
     await renderPortal(<ProfessionsScreen />, testApi(transport));
     expect(await screen.findByTestId("professions-test-open")).toBeTruthy();
     expect(screen.queryByTestId("professions-evi-open")).toBeNull();
-    expect(screen.getByText("Не знаешь, кем стать?")).toBeTruthy();
+    expect(screen.getByText("Не знаете, кем стать?")).toBeTruthy();
     expect(screen.queryByText("Подбор с Эви")).toBeNull();
   });
 

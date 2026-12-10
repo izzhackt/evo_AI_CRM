@@ -1,6 +1,6 @@
 {
   "schema": "evo-university-photos-manifest/v1",
-  "generatedAt": "2026-12-10T17:32:12.033Z",
+  "generatedAt": "2026-12-10T22:29:21.041Z",
   "projectRef": "selfhosted",
   "bucket": "portal-university-photos",
   "source": "src/lib/university-photo-library.json",
@@ -9,7 +9,7 @@
     "verified": 253,
     "ineligible": 9,
     "failed": 0,
-    "migrated": 234
+    "migrated": 246
   },
   "entries": {
     "academy-of-arts-architecture-and-design-in-prague": {
@@ -617,7 +617,7 @@
       "objectPath": "chongqing-institute-of-foreign-studies.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "derivedFrom": {
         "sha256": "0ac58c2bc404732995cc3ee7155bdaf1073849c2d74d08bbbed0e0f9f403faba",
         "bytes": 6322424,
@@ -1358,7 +1358,7 @@
       "objectPath": "hebei-vocational-university-of-industry-and-technology.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "henan-polytechnic-university": {
       "sourceUrl": "https://en.hpu.edu.cn/images/banner0720240704.png",
@@ -1497,7 +1497,7 @@
       "objectPath": "hubei-university-of-technology.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "icn-business-school": {
       "sourceUrl": "https://www.icn-artem.com/wp-content/uploads/2026/03/Campus-Nancy.jpg",
@@ -2112,7 +2112,7 @@
       "objectPath": "nanjing-university-of-information-science-and-technology.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "nanjing-university-of-science-and-technology": {
       "sourceUrl": "https://english.njust.edu.cn/_upload/article/images/5c/08/0db6e636442cace6a067b80ab2c5/28fecb2a-59a4-4c48-8a28-4980e9f01d88.jpg",
@@ -2160,7 +2160,7 @@
       "objectPath": "neusoft-institute-guangdong.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "north-china-electric-power-university": {
       "sourceUrl": "https://news.ncepu.edu.cn/images/2025-12/bc567b1a601d42f38a62c3b18962ed28.jpg",
@@ -2455,7 +2455,7 @@
       "objectPath": "shandong-university-of-science-and-technology.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "shandong-university-of-technology": {
       "sourceUrl": "https://en.sdut.edu.cn/_upload/article/images/e3/2f/bc9ed3e84590814d7d309ad48239/9b864823-53bc-4a51-8b6d-862332e95983_d.jpg",
@@ -2621,7 +2621,7 @@
       "objectPath": "shanghai-university-of-electric-power.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "derivedFrom": {
         "sha256": "1a947bf07964035b6696c3367f63f8da832b1b665983d26785ea8f2c7571c9eb",
         "bytes": 14049009,
@@ -2724,7 +2724,7 @@
       "objectPath": "shenyang-agricultural-university.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "shenyang-jianzhu-university": {
       "sourceUrl": "https://news.sjzu.edu.cn/__local/0/A2/E3/70A187D382B4D35940ED22BCCE6_2C5A7F71_90B0E.jpg",
@@ -2740,7 +2740,7 @@
       "objectPath": "shenyang-jianzhu-university.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "shenyang-university-of-chemical-technology": {
       "sourceUrl": "https://english.syuct.edu.cn/images/campus-life.png",
@@ -2843,7 +2843,7 @@
       "objectPath": "southwest-petroleum-university.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "southwest-university": {
       "sourceUrl": "https://admissions.swu.edu.cn/dfiles/22419/r/cms/admissions/admissions/images/news/6374f1e30881e4c879f01c444db918d9.jpg",
@@ -3250,7 +3250,7 @@
       "objectPath": "university-of-cassino-and-southern-lazio.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false,
+      "migrated": true,
       "derivedFrom": {
         "sha256": "f06f914d865360de3f2dc626afd7806098edf10c055c06c78e8b5d6700c08375",
         "bytes": 9901272,
@@ -4246,7 +4246,7 @@
       "objectPath": "zhejiang-normal-university.jpg",
       "status": "verified",
       "reason": null,
-      "migrated": false
+      "migrated": true
     },
     "zhejiang-sci-tech-university": {
       "sourceUrl": "https://admission.zstu.edu.cn/upload/20220220/7227cbdc-dc34-461a-b2ef-703fa7580a0f.jpg",

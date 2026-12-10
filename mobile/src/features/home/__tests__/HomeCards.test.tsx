@@ -35,7 +35,7 @@ describe("«Ближайшие даты»", () => {
     const row = await screen.findByTestId("date-2026-09-12");
     expect(within(row).getByText("12", { includeHiddenElements: true })).toBeTruthy();
     expect(within(row).getByText("сент.", { includeHiddenElements: true })).toBeTruthy();
-    expect(within(row).getByText("Замените документ: Паспорт")).toBeTruthy();
+    expect(within(row).getByText("Нужно исправить: Паспорт")).toBeTruthy();
     // срок паспорта - завтра: слово «завтра» весом, платёж через три недели - обычным
     expect(within(row).getByTestId("date-left-2026-09-12")).toHaveTextContent("завтра");
     expect(flat(within(row).getByTestId("date-left-2026-09-12")).fontFamily).toBe("GolosText-SemiBold");

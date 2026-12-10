@@ -104,8 +104,9 @@ test("admission ru values keep the production smoke anchors byte-for-byte", () =
 test("admission ru domain statuses mirror the staff wording byte-for-byte", () => {
   const ru = getPortalStrings("admission", "ru");
   for (const [prefix, mapper, values] of [
-    ["docStatus", documentSlotStatus, ["required", "submitted", "approved", "correction_required", "rejected"]],
-    ["reviewDecision", documentReviewDecision, ["approved", "correction_required", "rejected"]],
+    // «rejected» сознательно расходится (10.12.2026, владелец): студенту — тот же шаг «Нужно исправить», сотруднику — «Отклонён».
+    ["docStatus", documentSlotStatus, ["required", "submitted", "approved", "correction_required"]],
+    ["reviewDecision", documentReviewDecision, ["approved", "correction_required"]],
     ["payStatus", paymentObligationStatus, ["pending", "partially_paid", "paid", "overdue"]],
     ["payCategory", paymentObligationCategory, ["evo_service_fee", "third_party_cost"]],
     ["taskStatus", taskStatus, ["open", "in_progress", "blocked", "done", "completed", "cancelled", "overdue"]],
@@ -120,6 +121,10 @@ test("admission ru domain statuses mirror the staff wording byte-for-byte", () =
       assert.equal(ru[`${prefix}.${value}`], mapper(value), `${prefix}.${value}`);
     }
   }
+  // Для студента «отклонён» и «нужно исправить» — одно название и одно решение.
+  assert.equal(ru["docStatus.rejected"], ru["docStatus.correction_required"]);
+  assert.equal(ru["reviewDecision.rejected"], ru["reviewDecision.correction_required"]);
+  assert.equal(documentSlotStatus("rejected"), "Отклонён");
   // Нестандартный этап показывается честным общим словом, RU — как у staff.
   assert.equal(ru.stageCustom, studentOperationalStage("nonstandard_stage_value"));
   // Словарь pending-кабинета переехал в admission.pending* без изменения RU.

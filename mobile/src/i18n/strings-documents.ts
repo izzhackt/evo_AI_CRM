@@ -24,7 +24,7 @@ export const DOCS_RU = {
   "docs.progress": "Загружено {percent}%",
   // Новый вид «Документов» (30.11.2026): группа и подписи кольца, серая строка и имя круглой кнопки строки.
   "docs.groupMissing": "Не загружено",
-  "docs.legendFix": "Исправить",
+  "docs.legendFix": "Нужно исправить",
   "docs.uploadedOn": "Загружен {date}",
   "docs.uploadAria": "Загрузить {name}",
   "docs.replaceAria": "Заменить {name}",
@@ -62,7 +62,7 @@ export const DOCS_KY: Readonly<Record<DocsStringKey, string>> = {
   "docs.emptyAction": "EVO'го жазуу",
   "docs.progress": "Жүктөлдү: {percent}%",
   "docs.groupMissing": "Жүктөлө элек", // KY: needs native proofreading
-  "docs.legendFix": "Оңдоо", // KY: needs native proofreading
+  "docs.legendFix": "Оңдоо керек", // KY: needs native proofreading
   "docs.uploadedOn": "Жүктөлдү: {date}", // KY: needs native proofreading
   "docs.uploadAria": "{name} жүктөө", // KY: needs native proofreading
   "docs.replaceAria": "{name} алмаштыруу", // KY: needs native proofreading

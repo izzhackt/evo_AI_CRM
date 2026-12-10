@@ -226,26 +226,22 @@ describe("ProfileScreen", () => {
     }
   });
 
-  it("выход: signOut вызывается; согласие на ИИ и удаление аккаунта - на экране «Конфиденциальность»", async () => {
+  it("согласие на ИИ и удаление аккаунта - на экране «Конфиденциальность»", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
     await openPrivacy();
     await screen.findByTestId("ai-consent-row");
     await screen.findByTestId("deletion-start");
-    await fireEvent.press(screen.getByTestId("privacy-close"));
-    await fireEvent.press(screen.getByTestId("sign-out"));
-    await waitFor(() => expect(mockSession.signOut).toHaveBeenCalledTimes(1));
   });
 
-  it("«Выйти» одна, в «Настройках», а не в шапке с именем; в «Данных» её нет", async () => {
+  it("«Выйти» в «Профиле» нет ни в «Данных», ни в «Настройках»: выход только в «Ещё» (10.12.2026)", async () => {
     const { transport } = fakeTransport(handlers());
     await renderPortal(<ProfileScreen />, testApi(transport));
     await screen.findByTestId("profile-hero");
     expect(screen.queryByTestId("sign-out")).toBeNull();
     await openSettings();
-    expect(screen.getAllByTestId("sign-out")).toHaveLength(1);
-    expect(screen.getByTestId("sign-out")).toHaveAccessibleName("Выйти");
-    expect(within(screen.getByTestId("profile-hero")).queryByTestId("sign-out")).toBeNull();
+    expect(screen.queryByTestId("sign-out")).toBeNull();
+    expect(screen.queryByText("Выйти")).toBeNull();
   });
 });
 
@@ -422,19 +418,20 @@ describe("«Страна поступления» в «Настройках»: �
 });
 
 describe("карточка студента наверху «Профиля» (G16)", () => {
-  it("имя, страна и этап одной строкой у студента на сопровождении; круга с буквой имени нет", async () => {
+  it("у студента на сопровождении имя и страна, служебного этапа нет (10.12.2026); круга с буквой имени нет", async () => {
     const { transport } = fakeTransport(
       handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] }),
     );
     await renderPortal(<ProfileScreen />, testApi(transport));
-    expect(await screen.findByText("Малайзия · Этап: сбор документов")).toBeTruthy();
+    expect(await screen.findByText("Малайзия")).toBeTruthy();
+    expect(screen.queryByText(/Этап/)).toBeNull();
     expect(screen.getByTestId("profile-hero-name")).toHaveTextContent("Тест Студентов");
     // решение владельца 07.12.2026: инициалов нет нигде - ни круга, ни одной буквы имени отдельно от имени
     expect(screen.queryByTestId("profile-avatar", { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByText("Т", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("у самостоятельного студента метки этапа нет, страна есть, обзор дела не читается", async () => {
+  it("у самостоятельного студента страна есть, обзор дела не читается", async () => {
     const { transport, calls } = fakeTransport(handlers({ student_country_choice_v1: saved("CN") }));
     await renderPortal(<ProfileScreen />, testApi(transport, { tier: "approved" }));
     expect(await screen.findByText("Китай")).toBeTruthy();
@@ -449,12 +446,13 @@ describe("карточка студента наверху «Профиля» (G
     expect(screen.queryByTestId("profile-chips")).toBeNull();
   });
 
-  it("KY: название страны и слово «Этап» на кыргызском", async () => {
+  it("KY: название страны на кыргызском, этапа нет", async () => {
     const { transport } = fakeTransport(
       handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] }),
     );
     await renderPortal(<ProfileScreen />, testApi(transport), "ky");
-    expect(await screen.findByText("Малайзия · Этап: документтерди чогултуу")).toBeTruthy();
+    expect(await screen.findByTestId("profile-chips")).toHaveTextContent(/^Малайзия$/);
+    expect(screen.queryByText(/Этап/)).toBeNull();
   });
 
   it("«Личные результаты тестов» ведёт на экран тестов", async () => {

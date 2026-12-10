@@ -10,9 +10,7 @@ import { CountryChoiceSetting } from "@/components/portal/profile/CountryChoiceS
 import { ProfileHero } from "@/components/portal/profile/ProfileHero";
 import { PasswordChangeForm } from "@/components/portal/profile/PasswordChangeForm";
 import { ProfileIcon } from "@/components/portal/profile/ProfileIcon";
-import { stageLabel } from "@/components/portal/admission/OverviewView";
 import { readStudentCountryChoice } from "@/lib/portal/country-choice-source";
-import { readStudentPortalOverview } from "@/lib/v3/portal-source";
 import { isStudyCountryCode, studyCountryName } from "@/lib/study-countries";
 import { getLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-data";
@@ -129,28 +127,23 @@ export default async function ProfilePage() {
   // (320, 25.10.2026) — тоже отдельное чтение со своей честной строкой сбоя,
   // у любого студента кабинета (345, 07.11.2026): согласие даётся при регистрации,
   // поэтому и самостоятельный студент (accessTier approved) видит его и может отозвать.
-  // Метки карточки студента (03.11.2026): страна поступления (чтение 284) и
-  // этап дела (обзор, только у клиента на сопровождении); сбой — без метки.
+  // Метка карточки студента (03.11.2026): страна поступления (чтение 284); сбой — без метки.
+  // Этапа дела здесь нет (10.12.2026, владелец): это внутренний этап сотрудников, а путь студента — на «Главной».
   // Своя анкета (/apply, 03.11.2026): только чтение; у студента без анкеты
   // (приглашённого или заведённого вручную) блока нет, сбой — честная строка.
-  const [profile, deletion, consultationHistory, countryChoice, overview, application, ownLogin, aiConsent] = await Promise.all([
+  const [profile, deletion, consultationHistory, countryChoice, application, ownLogin, aiConsent] = await Promise.all([
     readOwnPortalProfile().catch((): PortalProfile | null => null),
     readOwnAccountDeletion(),
     readOwnConsultationRequests().catch((): readonly ConsultationReceipt[] | null => null),
     readStudentCountryChoice().catch((): null => null),
-    actor.accessTier === "assisted" ? readStudentPortalOverview().catch((): null => null) : null,
     readOwnStudentApplication().catch((): undefined => undefined),
     readOwnStudentLogin(),
     readOwnAiConsentForProfile(actor.accessTier),
   ]);
-  const admissionStrings = getPortalStrings("admission", locale);
   const timelineStrings = getPortalStrings("timeline", locale);
   const country = countryChoice?.country ?? null;
-  const stage = overview ? stageLabel(overview.operationalStage, admissionStrings) : null;
-  const heroChips = [
-    country !== null && isStudyCountryCode(country) ? studyCountryName(country, locale) : null,
-    stage ? `${admissionStrings.stageTerm}: ${stage}` : null,
-  ].filter((chip): chip is string => chip !== null);
+  const countryChip = country !== null && isStudyCountryCode(country) ? studyCountryName(country, locale) : null;
+  const heroChips = countryChip ? [countryChip] : [];
 
   return (
     <main className="pt-page pt-profile">

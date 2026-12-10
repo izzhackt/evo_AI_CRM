@@ -6,7 +6,7 @@
 import { router } from "expo-router";
 import { BriefcaseBusiness, CircleUserRound, LogOut, Wallet } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 
 import { selectStudentJourney } from "@web/lib/portal/student-journey";
 import { isStudyCountryCode, studyCountryName } from "@web/lib/study-countries";
@@ -105,11 +105,19 @@ function ChoiceGroup() {
   );
 }
 
-/** «Выйти» внизу «Ещё», как было в меню ☰ (#1360). Пока выход идёт, строка говорит «Выходим…» и второе нажатие ничего не делает. */
+/**
+ * «Выйти» внизу «Ещё», как было в меню ☰ (#1360); единственное место выхода в приложении (10.12.2026, владелец: из «Профиля»
+ * убрано). Сначала системное окно «Выйти из портала?» с «Отмена» (10.12.2026). Пока выход идёт, строка говорит «Выходим…» и
+ * второе нажатие ничего не делает.
+ */
 function SignOutRow() {
   const { shell, m } = useLang();
   const { signOut } = useSession();
   const [busy, setBusy] = useState(false);
+  const leave = () => {
+    setBusy(true);
+    void signOut().finally(() => setBusy(false));
+  };
   return (
     <HubCard style={{ overflow: "hidden" }}>
       <ListRow
@@ -118,8 +126,10 @@ function SignOutRow() {
         chevron={false}
         onPress={() => {
           if (busy) return;
-          setBusy(true);
-          void signOut().finally(() => setBusy(false));
+          Alert.alert(m("profile.signOutTitle"), undefined, [
+            { text: m("profile.signOutCancel"), style: "cancel" },
+            { text: m("profile.signOutConfirm"), style: "destructive", onPress: leave },
+          ]);
         }}
         testID="more-sign-out"
       />

@@ -33,7 +33,7 @@ describe("действия дела", () => {
   const overview = normalizeStudentPortalOverview(OVERVIEW_ROW);
   it("подпись и цель", () => {
     const action = overview.studentAction!;
-    expect(actionTitle(action, ru)).toBe("Замените документ: Паспорт");
+    expect(actionTitle(action, ru)).toBe("Нужно исправить: Паспорт");
     expect(actionTitle(action, ky)).toContain("Паспорт");
     expect(actionTarget(action)).toEqual({ route: "/documents", slotId: SLOT_ID });
     expect(actionTarget({ kind: "payment", label: "x", dueAt: null, amountMinor: 1, currency: "USD" })).toEqual({ route: "/payments", slotId: null });

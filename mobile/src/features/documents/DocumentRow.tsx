@@ -5,11 +5,15 @@
 // (веб: DocumentGuide.tsx); принятый документ заменить нельзя - справа «Скачать».
 // Правки QA (30.11.2026): у непринятого документа со сроком серая строка - срок («До …», просроченный - тёплым); образец в
 // миниатюре только у незагруженного (это «что загрузить»), у загруженного - нейтральный значок файла, чтобы образец не
-// выглядел своим файлом. Причина исправления в строку не выводится (решение владельца): она в листе.
+// выглядел своим файлом.
+// 10.12.2026 (владелец): причина исправления видна прямо в карточке, как на сайте (блок «Что нужно исправить», веб:
+// DocumentsView.tsx `.pt-doc-rework`), и нажимается вся карточка: у непринятого она открывает лист загрузки (тот же, что
+// круглая кнопка), у принятого - справку «Пример» со «Скачать». Миниатюра и круглая кнопка внутри карточки работают
+// по-прежнему, для VoiceOver карточка не группирует их (те же действия у кнопок).
 import { randomUUID } from "expo-crypto";
 import { Download, Upload } from "lucide-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { Linking, Platform, View } from "react-native";
+import { Linking, Platform, Pressable, View } from "react-native";
 import { documentKindHint } from "@web/lib/portal/document-catalog";
 
 import { usePortalApi } from "@/api/PortalApi";
@@ -147,6 +151,15 @@ export function DocumentRow({ document, io, now, country = null }: { document: S
   const settings = notice?.kind === "camera" && !notice.canAskAgain;
   const extra = busy || feedback !== null || retry || upload.status === "cancelled" || settings;
 
+  // Причина исправления - в карточке, как на сайте (только у строки «исправить»: у принятой старой причины не показываем).
+  const reworkReason = fix ? document.reworkReason : null;
+  // Нажатие на карточку: у непринятого - лист загрузки, у принятого - справка «Пример» со «Скачать»; во время загрузки - ничего.
+  const cardPressable = approved ? guide !== null : !busy;
+  const onCardPress = () => {
+    if (approved) guideHandle.current?.open();
+    else if (!busy) setSheet(true);
+  };
+
   // Образец - «что загрузить», поэтому он только у незагруженного; у загруженного нейтральный значок файла (миниатюра всё так же
   // открывает справку «Пример»).
   const thumb = <DocumentThumb guide={group === "missing" ? guide : null} base={api.portalBaseUrl} width={THUMB.width} height={THUMB.height} radius={THUMB.radius} testID={`thumb-${id}`} />;
@@ -154,9 +167,20 @@ export function DocumentRow({ document, io, now, country = null }: { document: S
   return (
     // Тёплая карточка «исправить» - оттенок warn поверх белого листа (оттенок рассчитан на поверхность карточки).
     <View style={{ borderRadius: 18, backgroundColor: tokens.surface, boxShadow: scheme === "light" && !fix ? tokens.shadowCard : undefined }}>
-      <View
+      <Pressable
         testID={`document-${id}`}
-        style={{ borderRadius: 18, padding: 11, gap: 10, backgroundColor: fix ? tint(tokens.warn, 8) : tokens.surface, borderWidth: fix ? 1 : 0, borderColor: fix ? tint(tokens.warn, 30) : undefined }}
+        accessible={false}
+        disabled={!cardPressable}
+        onPress={onCardPress}
+        style={({ pressed }) => ({
+          borderRadius: 18,
+          padding: 11,
+          gap: 10,
+          backgroundColor: fix ? tint(tokens.warn, 8) : tokens.surface,
+          borderWidth: fix ? 1 : 0,
+          borderColor: fix ? tint(tokens.warn, 30) : undefined,
+          transform: [{ scale: pressed ? tokens.pressScale : 1 }],
+        })}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           {guide ? (
@@ -203,6 +227,22 @@ export function DocumentRow({ document, io, now, country = null }: { document: S
           )}
         </View>
 
+        {reworkReason ? (
+          <View
+            accessible
+            accessibilityLabel={`${strings.reworkTitle}: ${reworkReason}`}
+            testID={`reason-${id}`}
+            style={{ paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: tokens.warn, gap: 2 }}
+          >
+            <Text variant="caption" bold>
+              {strings.reworkTitle}
+            </Text>
+            <Text variant="secondary" tone="text2">
+              {reworkReason}
+            </Text>
+          </View>
+        ) : null}
+
         {extra ? (
           <View style={{ gap: 6 }}>
             {busy ? (
@@ -223,7 +263,7 @@ export function DocumentRow({ document, io, now, country = null }: { document: S
             </View>
           </View>
         ) : null}
-      </View>
+      </Pressable>
       <SourceSheet
         visible={sheet}
         title={document.requirementLabel}

@@ -1714,3 +1714,16 @@ click to retry). Heavy use of PDFs, contracts, voice notes. Make PDFs/docs previ
 
 - Синие галочки «прочитано» — прямое решение владельца: это знак WhatsApp, а не украшение; цвет всегда со знаком и
   словом для читалки.
+
+Ещё (в чате, 11.12, дословно): «Collision Detection: Show a tiny avatar or "Aykul is viewing / typing..." indicator in the
+chat header when another rep opens the same conversation. Prevents two reps from replying to the same lead at once.» —
+«Scroll Discipline: Never hijack the rep's scroll position. If they are scrolled up reading older messages and a new
+message arrives, don't force-scroll to the bottom—show a floating "↓ New message" pill instead.» — «Optimistic UI + Retry:
+When a rep hits Enter, show the message immediately at ~70% opacity so it feels instant. If the send fails, turn it red
+with the ! icon and a one-click Retry button.» — «Voice Note Recorder: You have playback (1.5x/2x), but reps also need a
+mic button in the composer to record and send voice notes directly.»
+
+- «Кто смотрит / печатает» — без кругов с инициалами (решение 07.12): короткое имя словом («Айкуль С. смотрит»).
+- Прокрутка: так уже работает (кнопка «Новые сообщения»), в новом виде сохраняется.
+- «~70% opacity» у отправляемого сообщения — прямое решение владельца, исключение из запрета прозрачности для этого
+  состояния; текст при этом должен оставаться читаемым (контраст проверяется расчётом).

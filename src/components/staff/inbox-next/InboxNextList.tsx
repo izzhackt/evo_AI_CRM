@@ -6,6 +6,7 @@ import { channelWarning, type InboxView } from "@/components/staff/Inbox";
 import { InboxListPulse } from "@/components/staff/inbox/InboxListPulse";
 import { cn } from "@/lib/utils";
 
+import { InboxHeading } from "./InboxHeading";
 import { InboxNextRow } from "./InboxNextRow";
 import { InboxNextSearch } from "./InboxNextSearch";
 
@@ -15,7 +16,7 @@ const LINK_ROW = "flex min-h-12 items-center px-3 py-1";
  * Список диалогов слева: полоса о беде канала (на виду, `--warn-weak`), поиск и «Сортировка», строки, «Ранее →». На
  * телефоне с открытым диалогом список скрыт, остаётся «Назад» в шапке диалога. Опрос списка — прежний `InboxListPulse`.
  */
-export function InboxNextList({ view }: Readonly<{ view: InboxView }>) {
+export function InboxNextList({ view, count }: Readonly<{ view: InboxView; count: number | null }>) {
   const open = view.selected;
   const warning = channelWarning(view.channelState);
   const filtered = Boolean(view.searchQuery);
@@ -23,7 +24,9 @@ export function InboxNextList({ view }: Readonly<{ view: InboxView }>) {
     ? "На этой странице диалогов нет"
     : filtered ? "По выбранным условиям диалогов нет" : "Пока нет доступных диалогов";
   return (
-    <section aria-label="Диалоги" className={cn("flex min-h-0 min-w-0 flex-col border-border @4xl:border-e", open && "hidden @4xl:flex")}>
+    <section aria-label="Диалоги" className={cn("flex min-h-0 min-w-0 flex-col border-border @4xl:border-e", open && "@max-4xl:absolute @max-4xl:size-px @max-4xl:overflow-hidden")}>
+      <InboxHeading count={count} hidden={open !== null} />
+      <div className={cn("flex min-h-0 flex-1 flex-col", open && "@max-4xl:hidden")}>
       {!open && warning ? (
         <div className="border-b border-border bg-warn-weak px-4 py-3" role="status" data-testid="v3-inbox-channel-status">
           <p className="t-body-compact text-warn">{warning}</p>
@@ -54,6 +57,7 @@ export function InboxNextList({ view }: Readonly<{ view: InboxView }>) {
           </li>
         ) : null}
       </ol>
+      </div>
     </section>
   );
 }

@@ -83,7 +83,8 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       small: targets,
       under12: texts.filter((element) => parseFloat(getComputedStyle(element).fontSize) < 12).map((element) => element.textContent.trim().slice(0, 20)),
       red: [...main.querySelectorAll("a, button")].filter((element) => visible(element) && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)").map((element) => element.textContent.trim().slice(0, 20)),
-      headerRule: main.matches(":has(> div:first-child > div:first-child > h1.t-page-title)"),
+      // «Переписка» — шапка страницы из набора; «WhatsApp» на весь экран — рамка без отступов, заголовок сверху списка.
+      headerRule: main.matches(":has(> div:first-child > div:first-child > h1.t-page-title)") || (main.classList.contains("v3-inbox-frame") && getComputedStyle(main).paddingTop === "0px" && getComputedStyle(main).maxWidth === "none"),
       world: Boolean(main.closest('.v3-world[data-ui="next"]')),
       textareas: [...document.querySelectorAll("main textarea")].filter(visible).length,
       mainHeight: Math.round(main.getBoundingClientRect().height),
@@ -272,6 +273,25 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     }
     const composerIn = await page.evaluate(() => { const box = document.querySelector("[data-testid=v3-inbox-chat] textarea").getBoundingClientRect(); return box.bottom <= window.innerHeight; });
     report(`chat ${key}: the reply field is inside the window`, composerIn, null);
+    // «Помочь с ответом» — кнопка в строке ответа слева от поля (решение владельца 11.12.2026); окно открывается над строкой и поле не закрывает.
+    {
+      const trigger = page.locator("[data-testid=v3-ai-capsule]");
+      report(`chat ${key}: «Помочь с ответом» is one button with a name`, await trigger.count() === 1 && /Помочь с ответом/u.test(await trigger.getAttribute("aria-label") ?? ""), null);
+      const field = await page.locator("[data-testid=v3-inbox-chat] textarea").boundingBox();
+      const before = await trigger.boundingBox();
+      report(`chat ${key}: the AI button is left of the reply field, in its row, 44 px high`, before.x + before.width <= field.x + 1 && before.y >= field.y - 24 && before.height >= 43.5, [before, field]);
+      report(`chat ${key}: the AI label shows on a wide screen, icon only on a phone`, (await trigger.locator("span.t-label").isVisible()) === (key === "d1280"), null);
+      await trigger.click();
+      await page.locator("[data-testid=v3-ai-window]").waitFor();
+      const card = await page.locator("[data-testid=v3-ai-window]").boundingBox();
+      const fieldNow = await page.locator("[data-testid=v3-inbox-chat] textarea").boundingBox();
+      report(`chat ${key}: the AI window opens above the reply field and does not cover it`, card.y + card.height <= fieldNow.y + 0.5 && card.x >= 0 && card.x + card.width <= (key === "m390" ? 390 : 1280), [card, fieldNow]);
+      await shot(page, `inbox-chat-ai-open-${key}`);
+      report(`chat ${key}: the AI button says it is expanded`, await trigger.getAttribute("aria-expanded") === "true", null);
+      await trigger.click();
+      await page.locator("[data-testid=v3-ai-window]").waitFor({ state: "detached" });
+      report(`chat ${key}: the AI button closes the window again`, await trigger.getAttribute("aria-expanded") === "false", null);
+    }
     await context.close();
   }
   // Длинное имя: и в списке, и в шапке не раздвигает страницу (боковая прокрутка меряется выше); шапка называет номер.
@@ -337,7 +357,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       const send = await page.evaluate(() => ({
         textareas: document.querySelectorAll("main textarea").length,
         sendButtons: [...document.querySelectorAll("main button, main a")].filter((element) => /^(Отправить|Отправить сообщение|Шаблон)$/u.test(element.textContent.trim()) || /Отправить/u.test(element.getAttribute("aria-label") ?? "")).length,
-        assistant: document.querySelectorAll("[data-testid^=v3-inbox-ai], [data-ai-space]").length,
+        assistant: document.querySelectorAll("[data-testid^=v3-ai]").length,
         echo: [...document.querySelectorAll('[data-testid="v3-inbox-message"][data-origin="wazzup"] p.t-meta > span')].map((element) => element.textContent.trim()),
         origins: [...document.querySelectorAll('[data-testid="v3-inbox-message"]')].map((element) => element.dataset.origin),
       }));

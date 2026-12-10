@@ -46,6 +46,12 @@ independent Wazzup steps (nested under `wazzup` in the JSON line):
   in EVO and, where an amoCRM read is configured, compares them (more than
   `max(3, 2 %)` missing in EVO opens a `gap` task, a matching count closes it).
 
+- `media` (migration 423): downloads WhatsApp attachments (photos, voice notes, video, documents) from the Wazzup
+  file link into the private `platform-whatsapp-media` bucket after ClamAV, at most 5 files / 8 s of new work per run; the
+  webhook starts the same download right after it answers, this step retries the missed ones (4 attempts,
+  1-5 minutes apart). Silent when there is nothing to do; `media_status: failed` makes the run `degraded`. It needs the
+  app container's ClamAV settings (`EVO_CLAMD_*`) and the Supabase service key it already has; no new env.
+
 While the database transport is not Wazzup, `sweep` and `health` say `transport_inactive`
 and `reconcile` says `not_due` outside its 00:10-06:00 window (the window is checked before
 the path, so in an evening release window it is always `not_due`) and `transport_inactive`

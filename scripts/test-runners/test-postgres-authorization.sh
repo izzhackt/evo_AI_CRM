@@ -7519,6 +7519,35 @@ SQL
       exit 1
     fi
   fi
+  # «Вложения WhatsApp продаж из Wazzup» (migration 423, владелец 10.12.2026). Matched by name, not number. Right after it a
+  # second apply refuses (a423_already_applied), then the suite, insisting on its marker. The suite proves: the posture of the
+  # claim / finish functions and the closed enqueue helper; the queue (only projected Wazzup media with a file link and inside two
+  # days, one item per message, leases, retry and terminal); the finish (the exact Storage object with the same size and type, stale
+  # attempts refused, neutral descriptor on failure); and that the existing staff page, grant and signing authorisation serve the
+  # archived item without exposing the link or the Storage name.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_media.sql ]]; then
+    t423_again_log="$(mktemp -t evo-t423-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t423_again_log" 2>&1; then
+      echo "migration 423 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a423_already_applied" "$t423_again_log"; then
+      echo "a second apply of migration 423 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t423_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t423_again_log"
+    wazzup_media_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_media.sql </dev/null)"
+    printf '%s\n' "$wazzup_media_log"
+    if ! grep -q 'A423_WAZZUP_MEDIA_SUITE_PASSED' <<<"$wazzup_media_log"; then
+      echo "platform_wazzup_media.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

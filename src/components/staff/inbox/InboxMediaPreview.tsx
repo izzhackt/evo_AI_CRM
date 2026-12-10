@@ -1,5 +1,5 @@
 import type { V3InboxMessageMedia } from "@/lib/v3/inbox-media";
-import { v3InboxMediaPreviewKind } from "@/lib/v3/inbox-media-view";
+import { v3InboxMediaPreviewKind, v3InboxMediaTitle } from "@/lib/v3/inbox-media-view";
 
 /**
  * Готовое вложение прямо в чате: фото миниатюрой (нажатие открывает целиком), голосовое и видео с родными кнопками браузера.
@@ -9,14 +9,14 @@ import { v3InboxMediaPreviewKind } from "@/lib/v3/inbox-media-view";
 export function InboxMediaPreview({ item }: Readonly<{ item: V3InboxMessageMedia }>) {
   const kind = v3InboxMediaPreviewKind(item);
   if (kind === "file" || item.previewHref === null) return null;
-  const name = item.fileName ?? item.kindLabel;
+  const name = v3InboxMediaTitle(item).text;
   if (kind === "image") {
     return (
       <a
         href={item.previewHref}
         target="_blank"
         rel="noreferrer"
-        aria-label={`Открыть фото ${name} целиком`}
+        aria-label="Открыть фото целиком"
         className="mt-1 block w-fit max-w-full rounded-ctl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
         {/* Подписанный адрес живёт секунды: next/image с кэшем оптимизации здесь не нужен. */}
@@ -33,7 +33,7 @@ export function InboxMediaPreview({ item }: Readonly<{ item: V3InboxMessageMedia
   }
   if (kind === "audio") {
     return (
-      <audio controls preload="none" src={item.previewHref} aria-label={`Голосовое сообщение ${name}`} className="mt-1 h-11 w-full min-w-48 max-w-full" />
+      <audio controls preload="none" src={item.previewHref} aria-label="Голосовое сообщение" className="mt-1 h-11 w-full min-w-48 max-w-full" />
     );
   }
   return (
@@ -41,7 +41,7 @@ export function InboxMediaPreview({ item }: Readonly<{ item: V3InboxMessageMedia
       controls
       preload="metadata"
       src={item.previewHref}
-      aria-label={`Видео ${name}`}
+      aria-label="Видео"
       className="mt-1 max-h-72 w-full max-w-full rounded-ctl border border-border bg-surface-2"
     />
   );

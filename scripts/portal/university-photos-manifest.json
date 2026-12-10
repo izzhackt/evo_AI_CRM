@@ -1,14 +1,14 @@
 {
   "schema": "evo-university-photos-manifest/v1",
-  "generatedAt": "2026-12-07T07:29:47.420Z",
+  "generatedAt": "2026-12-10T17:32:12.033Z",
   "projectRef": "selfhosted",
   "bucket": "portal-university-photos",
   "source": "src/lib/university-photo-library.json",
   "totals": {
-    "entries": 252,
-    "verified": 241,
+    "entries": 262,
+    "verified": 253,
     "ineligible": 9,
-    "failed": 2,
+    "failed": 0,
     "migrated": 234
   },
   "entries": {
@@ -602,6 +602,29 @@
       "migrated": true,
       "acceptedOn": "2026-12-07",
       "takedown": "removed within 24 hours on request of the rights holder"
+    },
+    "chongqing-institute-of-foreign-studies": {
+      "sourceUrl": "https://www.cqifs.edu.cn/SITE_ATTACHE/default/2026-06-05/upload/image/20260605/Plqb_1780646217109089325.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.cqifs.edu.cn/channel_495.html",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://www.cqifs.edu.cn/channel_495.html",
+      "attribution": "Chongqing Institute of Foreign Studies — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "31956ba072ee80044ec81175c7ee57bbf520d9abcdb9594251f271360246c6fc",
+      "bytes": 1065532,
+      "contentType": "image/jpeg",
+      "objectPath": "chongqing-institute-of-foreign-studies.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "derivedFrom": {
+        "sha256": "0ac58c2bc404732995cc3ee7155bdaf1073849c2d74d08bbbed0e0f9f403faba",
+        "bytes": 6322424,
+        "contentType": "image/jpeg",
+        "width": 7360,
+        "height": 4912
+      }
     },
     "chongqing-jiaotong-university": {
       "sourceUrl": "https://www.cqjtu.edu.cn/__local/3/54/F9/1D8FA28B79514329F09EAB8EDD6_1E487B50_11DEA5F.jpg",
@@ -1321,6 +1344,22 @@
       "reason": null,
       "migrated": true
     },
+    "hebei-vocational-university-of-industry-and-technology": {
+      "sourceUrl": "https://www.hbcit.edu.cn/__local/C/F8/B2/BFF09A79B94965B1FD010353F11_CFB6F7C3_28B48.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.hbcit.edu.cn/info/1055/6291.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://www.hbcit.edu.cn/info/1055/6291.htm",
+      "attribution": "Hebei Vocational University of Industry and Technology — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "54e5b7e94646bb4013a26095330e3c7cedb2d19dfa94c49bff7b7aa9cf83276b",
+      "bytes": 166728,
+      "contentType": "image/jpeg",
+      "objectPath": "hebei-vocational-university-of-industry-and-technology.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false
+    },
     "henan-polytechnic-university": {
       "sourceUrl": "https://en.hpu.edu.cn/images/banner0720240704.png",
       "finalUrl": null,
@@ -1443,6 +1482,22 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "hubei-university-of-technology": {
+      "sourceUrl": "https://news.hbut.edu.cn/virtual_attach_file.vsb?afc=xLRnJVMmUYM49Zn07MkL8-4U4GaL8laPLlWkL8n7MR-8nRv0gihFp2hmCIa0LSysMShVM1h7L7rfM7LDUN-PM8nfLmC4nzC8LlM2ozARM4fFolLPMzl4nRMFMRN4n7UsgtXaQ4Oeo4xZ6s6ZgDTJQty0LzG4M1yPoz7bLYbw62P8c&oid=2023193082&tid=1036&nid=19193&e=.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://news.hbut.edu.cn/info/1036/19193.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://news.hbut.edu.cn/info/1036/19193.htm",
+      "attribution": "Hubei University of Technology — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "e94fa1843e32cd0c3866dc99620ad8ed74d0778bf5de1102ae57eccc1493d460",
+      "bytes": 4799959,
+      "contentType": "image/jpeg",
+      "objectPath": "hubei-university-of-technology.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false
     },
     "icn-business-school": {
       "sourceUrl": "https://www.icn-artem.com/wp-content/uploads/2026/03/Campus-Nancy.jpg",
@@ -2044,19 +2099,19 @@
       "migrated": true
     },
     "nanjing-university-of-information-science-and-technology": {
-      "sourceUrl": "https://gjy.nuist.edu.cn/_upload/article/images/d5/86/5dabda4f441782045d526317450e/386f768c-c7e6-4410-a42d-bd2a0c541c1e.jpg",
+      "sourceUrl": "https://www.nuist.edu.cn/__local/0/22/BC/425814FBEC40363DA1F15C10BB8_8C9BAFCA_62E94.jpg",
       "finalUrl": null,
-      "pageUrl": "https://gjy.nuist.edu.cn/main.htm",
+      "pageUrl": "https://www.nuist.edu.cn/index/ysxd.htm",
       "license": "Official-source embedding; no reuse license stated",
-      "licenseUrl": "https://gjy.nuist.edu.cn/main.htm",
+      "licenseUrl": "https://www.nuist.edu.cn/index/ysxd.htm",
       "attribution": "Nanjing University of Information Science and Technology — официальный сайт; фотограф не указан",
       "rights": "official_media_owner_accepted",
-      "sha256": null,
-      "bytes": null,
-      "contentType": null,
-      "objectPath": null,
-      "status": "failed",
-      "reason": "network_error:TypeError",
+      "sha256": "3e473c3147735d9f59c04522984c7b90a92f05b569cdaf94efcf2a830f34cf43",
+      "bytes": 405140,
+      "contentType": "image/jpeg",
+      "objectPath": "nanjing-university-of-information-science-and-technology.jpg",
+      "status": "verified",
+      "reason": null,
       "migrated": false
     },
     "nanjing-university-of-science-and-technology": {
@@ -2090,6 +2145,22 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "neusoft-institute-guangdong": {
+      "sourceUrl": "https://www.nuit.edu.cn/upload/main/contentmanage/photo/2023/08/22/202308221628508178.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.nuit.edu.cn/zjdr/xyfg/content_342.html",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://www.nuit.edu.cn/zjdr/xyfg/content_342.html",
+      "attribution": "Neusoft Institute Guangdong — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "d70f47bec66fdd892bae627cdfd6636a6a9a12e596e1fac9feb8eacf9556f407",
+      "bytes": 726345,
+      "contentType": "image/jpeg",
+      "objectPath": "neusoft-institute-guangdong.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false
     },
     "north-china-electric-power-university": {
       "sourceUrl": "https://news.ncepu.edu.cn/images/2025-12/bc567b1a601d42f38a62c3b18962ed28.jpg",
@@ -2370,6 +2441,22 @@
       "reason": null,
       "migrated": true
     },
+    "shandong-university-of-science-and-technology": {
+      "sourceUrl": "https://cie.sdust.edu.cn/images/1.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://cie.sdust.edu.cn/index.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://cie.sdust.edu.cn/index.htm",
+      "attribution": "Shandong University of Science and Technology — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "05ed5f03f0cf3186e3501cb7bc0e1de7d0d1158d2a4bad1b6752692e38f0a20d",
+      "bytes": 1831263,
+      "contentType": "image/jpeg",
+      "objectPath": "shandong-university-of-science-and-technology.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false
+    },
     "shandong-university-of-technology": {
       "sourceUrl": "https://en.sdut.edu.cn/_upload/article/images/e3/2f/bc9ed3e84590814d7d309ad48239/9b864823-53bc-4a51-8b6d-862332e95983_d.jpg",
       "finalUrl": null,
@@ -2520,6 +2607,29 @@
       "reason": null,
       "migrated": true
     },
+    "shanghai-university-of-electric-power": {
+      "sourceUrl": "https://jjc.shiep.edu.cn/_upload/article/images/99/f8/97b544fa43afa1b7654388880bea/c2ad8e9d-3096-4984-8aa8-a37a0f39d489_d.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://jjc.shiep.edu.cn/23/b4/c337a205748/page.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://jjc.shiep.edu.cn/23/b4/c337a205748/page.htm",
+      "attribution": "Shanghai University of Electric Power — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "dadc0edac6e45dbcbf5a714c0c308727909a7adc6525ef68e28e3237470e8d7e",
+      "bytes": 1993739,
+      "contentType": "image/jpeg",
+      "objectPath": "shanghai-university-of-electric-power.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "derivedFrom": {
+        "sha256": "1a947bf07964035b6696c3367f63f8da832b1b665983d26785ea8f2c7571c9eb",
+        "bytes": 14049009,
+        "contentType": "image/jpeg",
+        "width": 5472,
+        "height": 3528
+      }
+    },
     "shanghai-university-of-engineering-science": {
       "sourceUrl": "https://www.sues.edu.cn/_upload/article/images/de/ef/d23503ed4c459cf14f53f076739c/67e4c290-91d6-49b3-aaf1-d030f01f1476.jpg",
       "finalUrl": null,
@@ -2599,6 +2709,38 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "shenyang-agricultural-university": {
+      "sourceUrl": "https://www.syau.edu.cn/images/5.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.syau.edu.cn/zjsn/xyfg.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://www.syau.edu.cn/zjsn/xyfg.htm",
+      "attribution": "Shenyang Agricultural University — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "8bf82e0c06e662df4af1d511bc213cbec3d929dddc5a1d7e446564599b32ba6b",
+      "bytes": 3797857,
+      "contentType": "image/jpeg",
+      "objectPath": "shenyang-agricultural-university.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false
+    },
+    "shenyang-jianzhu-university": {
+      "sourceUrl": "https://news.sjzu.edu.cn/__local/0/A2/E3/70A187D382B4D35940ED22BCCE6_2C5A7F71_90B0E.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://news.sjzu.edu.cn/info/1712/104371.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://news.sjzu.edu.cn/info/1712/104371.htm",
+      "attribution": "Shenyang Jianzhu University — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "7850b7ccda165ff7c21c9d73a93f201d95d36557769bdaf8a7f9250da6a5ae8b",
+      "bytes": 592654,
+      "contentType": "image/jpeg",
+      "objectPath": "shenyang-jianzhu-university.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false
     },
     "shenyang-university-of-chemical-technology": {
       "sourceUrl": "https://english.syuct.edu.cn/images/campus-life.png",
@@ -2686,6 +2828,22 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "southwest-petroleum-university": {
+      "sourceUrl": "https://www.swpu.edu.cn/oice/img/2a.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.swpu.edu.cn/oice/index.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://www.swpu.edu.cn/oice/index.htm",
+      "attribution": "Southwest Petroleum University — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "724e29d8f32698bec7c0309ea35cd28e9dc1016d752e45c6087d1424b1cd9b3e",
+      "bytes": 1819689,
+      "contentType": "image/jpeg",
+      "objectPath": "southwest-petroleum-university.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false
     },
     "southwest-university": {
       "sourceUrl": "https://admissions.swu.edu.cn/dfiles/22419/r/cms/admissions/admissions/images/news/6374f1e30881e4c879f01c444db918d9.jpg",
@@ -3079,20 +3237,27 @@
       "migrated": true
     },
     "university-of-cassino-and-southern-lazio": {
-      "sourceUrl": "https://lh3.googleusercontent.com/sitesv/AG8ngQUNjyzCT8RZEtrxaslrQgkGJVllu5FKZ1b9mWHQFnmU7NQp3NeCc-IMlNrugk1oocFh02R7MnQ4Y9ngmoebtnYuh6GsaCUgMKUsha381M_SySfIjWNxpUjWmWVpRD6_94qyUs0rZxbjFtR36MC-SnNbe5stlger4QzogYwWoQ0AMqX-h6v4nNg7-sxTQ_XeZLsz_sRA2hJ5c5bOzLJXyovzmBZ4fONj6mISNw=w1280",
+      "sourceUrl": "https://www.unicas.it/media/jm3i00n1/8h7a3249.jpg",
       "finalUrl": null,
-      "pageUrl": "https://www.eds.unicas.it/",
+      "pageUrl": "https://www.unicas.it/dipeg/",
       "license": "Official-source embedding; no reuse license stated",
       "licenseUrl": "https://www.unicas.it/note-legali/",
-      "attribution": "University of Cassino and Southern Lazio (photographer not named)",
+      "attribution": "University of Cassino and Southern Lazio — официальный сайт; фотограф не указан",
       "rights": "official_media_owner_accepted",
-      "sha256": null,
-      "bytes": null,
-      "contentType": null,
-      "objectPath": null,
-      "status": "failed",
-      "reason": "http_403",
-      "migrated": false
+      "sha256": "52cc18859fdcb8aeab5657bf685fa7e698f8e42dad2fecf50a273074314ce69d",
+      "bytes": 880514,
+      "contentType": "image/jpeg",
+      "objectPath": "university-of-cassino-and-southern-lazio.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false,
+      "derivedFrom": {
+        "sha256": "f06f914d865360de3f2dc626afd7806098edf10c055c06c78e8b5d6700c08375",
+        "bytes": 9901272,
+        "contentType": "image/jpeg",
+        "width": 5760,
+        "height": 3840
+      }
     },
     "university-of-catania": {
       "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Palazzo_dell%E2%80%99Universit%C3%A0_di_Catania.jpg/960px-Palazzo_dell%E2%80%99Universit%C3%A0_di_Catania.jpg",
@@ -4066,6 +4231,22 @@
       "status": "verified",
       "reason": null,
       "migrated": true
+    },
+    "zhejiang-normal-university": {
+      "sourceUrl": "https://www.zjnu.edu.cn/_upload/article/images/aa/0d/13fe233f42428877650048625767/c83d41fd-0672-4160-85a0-a035b178526e.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.zjnu.edu.cn/2026/0308/c6980a548185/page.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://www.zjnu.edu.cn/2026/0308/c6980a548185/page.htm",
+      "attribution": "Zhejiang Normal University — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "d32f690dbab62c7b4c02e7e712b441a1bd2d0ce4a2326a3422232c8ecc4b77b1",
+      "bytes": 3224919,
+      "contentType": "image/jpeg",
+      "objectPath": "zhejiang-normal-university.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": false
     },
     "zhejiang-sci-tech-university": {
       "sourceUrl": "https://admission.zstu.edu.cn/upload/20220220/7227cbdc-dc34-461a-b2ef-703fa7580a0f.jpg",

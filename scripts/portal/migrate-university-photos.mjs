@@ -62,7 +62,8 @@ export const REDISTRIBUTABLE_LICENSES = Object.freeze([
   "CC0", "FAL", "Public domain", "Public domain (PD-self)", "Public domain (author release)",
 ]);
 const EXTENSION_BY_TYPE = Object.freeze({ "image/avif": "avif", "image/gif": "gif", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" });
-const MIN_BYTES = 1024, MAX_BYTES = UNIVERSITY_PHOTO_BUCKET.file_size_limit, DOWNLOAD_TIMEOUT_MS = 60_000;
+// A hard cap per download. Some university servers are very slow from here (Hebei: about 5 KB/s), so one minute is too short.
+const MIN_BYTES = 1024, MAX_BYTES = UNIVERSITY_PHOTO_BUCKET.file_size_limit, DOWNLOAD_TIMEOUT_MS = 180_000;
 const LIBRARY_URL = new URL("../../src/lib/university-photo-library.json", import.meta.url);
 const MANIFEST_URL = new URL("./university-photos-manifest.json", import.meta.url);
 const LIBRARY_FIELDS = Object.freeze(["path", "author", "title", "caption", "sourceUrl", "license", "licenseUrl"]);
@@ -180,11 +181,19 @@ export function planUniversityPhotoMigration(library, sites = readStudentCatalog
     eligible, officialMedia, agencyMedia, ineligible: ineligible.map(key => ({ key, license: library[key].license })), invalid };
 }
 
-async function downloadPhoto(url, fetchImpl) {
+const PHOTO_USER_AGENT = "evo-crm-university-photo-migration/1.0 (PORT-9d; contact: EVO admissions engineering)";
+/**
+ * Some university sites hand an image only to a visitor who comes from the page that shows it. When the first answer is
+ * 401, 403 or 404 and the page address is known, the download is asked once more as a browser would ask: with that page as
+ * the referrer. Any other answer keeps the single plain request, so sources that already work are fetched exactly as before.
+ */
+async function downloadPhoto(url, fetchImpl, pageUrl = null) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), DOWNLOAD_TIMEOUT_MS);
+  const request = referer => fetchImpl(url, { redirect: "follow", cache: "no-store", signal: stop.signal,
+    headers: { accept: "image/*", "user-agent": PHOTO_USER_AGENT, ...(referer ? { referer } : {}) } });
   try {
-    const response = await fetchImpl(url, { redirect: "follow", cache: "no-store", signal: stop.signal,
-      headers: { accept: "image/*", "user-agent": "evo-crm-university-photo-migration/1.0 (PORT-9d; contact: EVO admissions engineering)" } });
+    let response = await request(null);
+    if ([401, 403, 404].includes(response.status) && pageUrl) { void response.body?.cancel().catch(() => {}); response = await request(pageUrl); }
     if (response.status !== 200) { void response.body?.cancel().catch(() => {}); return { failure: `http_${response.status}` }; }
     const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
     if (!Object.hasOwn(EXTENSION_BY_TYPE, contentType)) { void response.body?.cancel().catch(() => {}); return { failure: `unsupported_content_type:${contentType || "missing"}` }; }
@@ -278,7 +287,7 @@ export async function checkUniversityPhotoMigration({ library, sites, fetchImpl 
   const worker = async () => {
     for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
       const record = library[key];
-      const result = record.ownerFile ? await loadOwnerFile(record, readOwnerFile) : await downloadPhoto(record.path, fetchImpl);
+      const result = record.ownerFile ? await loadOwnerFile(record, readOwnerFile) : await downloadPhoto(record.path, fetchImpl, record.sourceUrl);
       if (record.ownerFile && result.failure) ownerFailures.push({ key, reason: result.failure });
       const entry = baseManifestEntry(record, official.has(key) ? PHOTO_RIGHTS_OFFICIAL_MEDIA
         : agency.has(key) ? PHOTO_RIGHTS_AGENCY_MEDIA : PHOTO_RIGHTS_OPEN_LICENSE);
@@ -366,7 +375,7 @@ async function uploadVerifiedEntry(origin, key, entry, headers, fetchImpl, readO
   // Файл владельца читается с диска и сверяется с sha256 из манифеста; нет файла или другой sha256 - ошибка, не пропуск.
   const source = entry.ownerFile
     ? await loadOwnerFile({ path: entry.sourceUrl, ownerFile: entry.ownerFile }, readOwnerFile)
-    : await downloadPhoto(entry.sourceUrl, fetchImpl);
+    : await downloadPhoto(entry.sourceUrl, fetchImpl, entry.pageUrl);
   if (source.failure) return entry.ownerFile ? source.failure : `redownload_failed:${source.failure}`;
   // The bytes to store are what --check recorded: the source itself, or its reduced copy (derivedFrom).
   const stored = await storedCopy(source);

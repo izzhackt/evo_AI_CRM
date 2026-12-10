@@ -339,6 +339,34 @@ test("official media of a catalogue university are copied with a visible categor
   assert.equal(result.manifest.entries.official.migrated, false);
 });
 
+test("a site that turns away a bare image request is asked once more with the page that shows the picture as referrer", async () => {
+  const official = CHECK_LIBRARY.official;
+  const onSite = new Map([["official", ["https://www.uni.example/"]]]);
+  const run = async (answer) => {
+    const referrers = [];
+    const fetchImpl = async (url, init = {}) => { referrers.push(init.headers?.referer ?? null); return answer(init.headers?.referer ?? null); };
+    const result = await checkUniversityPhotoMigration({ library: { official }, sites: onSite, fetchImpl });
+    return { entry: result.manifest.entries.official, referrers };
+  };
+  // A guarded site: the bare request is refused, the one with the page address is served.
+  const guarded = await run(referrer => (referrer === official.sourceUrl ? imageResponse(OK_BYTES) : new Response("hotlink", { status: 404 })));
+  assert.equal(guarded.entry.status, "verified");
+  assert.deepEqual(guarded.referrers, [null, official.sourceUrl], "the bare request goes first, the referrer only after a refusal");
+  assert.equal(guarded.entry.pageUrl, official.sourceUrl);
+  // A source that already answers keeps its single plain request.
+  const open = await run(() => imageResponse(OK_BYTES));
+  assert.equal(open.entry.status, "verified");
+  assert.deepEqual(open.referrers, [null]);
+  // A refusal that stays a refusal fails with its status; a server error is not asked again at all.
+  const refused = await run(() => new Response("no", { status: 403 }));
+  assert.equal(refused.entry.status, "failed");
+  assert.equal(refused.entry.reason, "http_403");
+  assert.deepEqual(refused.referrers, [null, official.sourceUrl]);
+  const broken = await run(() => new Response("oops", { status: 500 }));
+  assert.equal(broken.entry.reason, "http_500");
+  assert.deepEqual(broken.referrers, [null]);
+});
+
 test("agency media: only the listed cards, only from the agency domain named for each; the R3 rule stays as it was", async () => {
   const record = {
     path: "https://media.china-admissions.com/uploads/school_pictures/Huanghuai_University_(HU)_2.png",
@@ -528,7 +556,8 @@ test("check is read-only, records failures honestly and never drops entries", as
   const result = await checkUniversityPhotoMigration({ library: CHECK_LIBRARY, fetchImpl, concurrency: 1 });
   assert.equal(result.exitCode, 0);
   assert.ok(requests.every(request => request.method === "GET"));
-  assert.deepEqual(requests.map(request => request.url).sort(), [CHECK_LIBRARY.gone.path, CHECK_LIBRARY.ok.path]);
+  // A photo that answers is fetched once; a refusal (404) is asked once more with the page as referrer, then recorded as failed.
+  assert.deepEqual(requests.map(request => request.url).sort(), [CHECK_LIBRARY.gone.path, CHECK_LIBRARY.gone.path, CHECK_LIBRARY.ok.path]);
   assert.deepEqual(Object.keys(result.manifest.entries), ["gone", "official", "ok"]);
   const ok = result.manifest.entries.ok;
   assert.equal(ok.status, "verified");

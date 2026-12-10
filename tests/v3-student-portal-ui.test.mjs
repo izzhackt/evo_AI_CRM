@@ -16,6 +16,7 @@ import {
   homeDayMonth,
   homeDaysLabel,
   homeDaysUntil,
+  homeDueStatus,
   homeTimeLabel,
   laterHomeDate,
 } from "../src/lib/portal/home-dates.ts";
@@ -342,12 +343,22 @@ test("the home lifts «Мой список» next to the case and keeps the expl
   assert.equal(homeCase.match(/className="pt-btn"/gu)?.length, 1, "one red button: the first case");
   assert.match(homeCase, /const HOME_CASE_ROWS = 3;/u);
   assert.match(homeCase, /overview\.studentActions\.slice\(1, HOME_CASE_ROWS\)/u);
-  // Значок по виду дела и срок словом в пилюле статуса кабинета: просрочено — «опасно», сегодня и завтра — «внимание».
+  // Значок по виду дела; срок словом и цветом — общее правило `homeDueStatus` (веб и приложение, 10.12.2026):
+  // просрочено — «опасно», неделя и ближе — «внимание», дальше — нейтрально.
   assert.match(homeCase, /<HomeIcon name=\{primary\.kind === "payment" \? "payments" : "documents"\} \/>/u);
-  assert.match(homeCase, /tone=\{days < 0 \? "danger" : days <= 1 \? "warn" : "neutral"\}/u);
-  assert.match(homeCase, /homeDaysUntil\(bishkekDay\(dueAt\), today\)/u);
-  // Срок, прошедший сегодня по часам, — «просрочено», как у сервера и «Оплаты».
-  assert.match(homeCase, /if \(days >= 0 && passed\) return <PortalStatus label=\{strings\.dateOverdueNow\} tone="danger" \/>;/u);
+  {
+    const homeRu = PORTAL_DICTIONARIES.home.ru;
+    const now = new Date("2026-09-10T05:00:00Z"); // 11:00 в Бишкеке
+    const due = (dueAt) => homeDueStatus(dueAt, "2026-09-10", now, "ru", homeRu);
+    assert.deepEqual(due("2026-10-21T03:00:00+00:00"), { label: "через 41 день", tone: "neutral" });
+    assert.deepEqual(due("2026-09-18T03:00:00+00:00"), { label: "через 8 дней", tone: "neutral" });
+    assert.deepEqual(due("2026-09-17T03:00:00+00:00"), { label: "через 7 дней", tone: "warn" });
+    assert.deepEqual(due("2026-09-13T03:00:00+00:00"), { label: "через 3 дня", tone: "warn" });
+    assert.deepEqual(due("2026-09-10T08:00:00+00:00"), { label: "сегодня", tone: "warn" });
+    assert.deepEqual(due("2026-09-07T03:00:00+00:00"), { label: "просрочено на 3 дня", tone: "danger" });
+    // Срок, прошедший сегодня по часам, — «просрочено», как у сервера и «Оплаты».
+    assert.deepEqual(due("2026-09-10T03:00:00+00:00"), { label: homeRu.dateOverdueNow, tone: "danger" });
+  }
   assert.equal(PORTAL_DICTIONARIES.home.ru.dateOverdueNow, PORTAL_DICTIONARIES.admission.ru["payStatus.overdue"]);
   assert.equal(PORTAL_DICTIONARIES.home.ky.dateOverdueNow, PORTAL_DICTIONARIES.admission.ky["payStatus.overdue"]);
   assert.match(homeCase, /count=\{failed \? null : overview\?\.studentActions\.length \?\? null\}/u);
@@ -550,11 +561,9 @@ test("the overview never claims a mandatory stage, and a pending cabinet stays h
   // ключи через admission.stage.* (RU байт-в-байт зеркалит staff-словарь
   // studentOperationalStage), нестандартное значение — stageCustom, без
   // overview этапа нет вовсе. Никакого нового RPC и выдуманных названий.
-  // 03.11.2026: «Моё поступление» больше не рисует этап; подпись этапа живёт
-  // в «Профиле» той же функцией stageLabel.
+  // 03.11.2026: «Моё поступление» больше не рисует этап. 10.12.2026 (владелец):
+  // и «Профиль» тоже — это внутренний этап сотрудников, путь студента на «Главной».
   assert.match(overview, /strings\.stageCustom/u);
-  assert.match(source("src/app/(portal)/portal/profile/page.tsx"),
-    /const stage = overview \? stageLabel\(overview\.operationalStage, admissionStrings\) : null/u);
   for (const key of [
     "contract_confirmed",
     "admissions_handoff",

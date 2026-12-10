@@ -72,7 +72,7 @@ function actionIcon(action: StudentPortalAction): LucideIcon {
   return action.kind === "payment" ? Wallet : FileText;
 }
 
-/** Что за дело одним словом над названием: «Оплата», «Загрузите документ», «Замените документ» (слова `actionTitle`). */
+/** Что за дело одним словом над названием: «Оплата», «Загрузите документ», «Нужно исправить» (слова `actionTitle`). */
 function actionVerb(action: StudentPortalAction, admission: PortalStrings<"admission">): string {
   return action.kind === "payment" ? admission.actionPayment : action.kind === "upload_document" ? admission.actionUpload : admission.actionReplace;
 }

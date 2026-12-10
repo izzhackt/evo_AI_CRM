@@ -76,6 +76,8 @@ export function PillButton({
           backgroundColor: onGrey ? tokens.surface : tokens.bg,
           flexDirection: "row",
           flexWrap: "wrap",
+          // Без alignContent строки переноса прижимаются к верху пилюли с minHeight: текст выглядел приподнятым.
+          alignContent: "center",
           alignItems: "center",
           columnGap: 6,
           transform: [{ scale: pressed ? tokens.pressScale : 1 }],

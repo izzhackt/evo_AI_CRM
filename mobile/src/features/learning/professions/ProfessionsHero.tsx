@@ -37,7 +37,7 @@ function HeroTitle({ children }: { children: string }) {
   );
 }
 
-/** «Подбор с Эви», «Не знаешь, кем стать?», неподвижный робот и одна кнопка в Эви. */
+/** «Подбор с Эви», «Не знаете, кем стать?», неподвижный робот и одна кнопка в Эви. */
 export function EviHero({ strings, onOpen }: Readonly<{ strings: Strings; onOpen: () => void }>) {
   return (
     <HubCard testID="evi-hero" style={{ padding: 16, gap: 14 }}>

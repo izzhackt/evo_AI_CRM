@@ -15,7 +15,7 @@ const WCAG_TAGS = [
 ] as const;
 
 const PORTAL_ROUTES = [
-  { path: "/portal", expectedText: "Замените документ: Паспорт" },
+  { path: "/portal", expectedText: "Нужно исправить: Паспорт" },
   { path: "/portal/documents", expectedText: "Паспорт" },
   { path: "/portal/payments", expectedText: "Сервисный сбор EVO" },
   {

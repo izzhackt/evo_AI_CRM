@@ -1,7 +1,7 @@
 import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 
 import type { Locale } from "@/lib/i18n-data";
-import { bishkekDay, homeDaysLabel, homeDaysUntil } from "@/lib/portal/home-dates";
+import { homeDueStatus } from "@/lib/portal/home-dates";
 import { formatPortalString, getPortalStrings, type PortalStrings } from "@/lib/portal/i18n";
 import type { StudentPortalAction, StudentPortalOverview } from "@/lib/v3/portal-source";
 
@@ -29,22 +29,10 @@ export function actionHref(action: StudentPortalAction): string {
 /** Сколько дел видно на карточке: первое — кнопкой, следующие строками; остальные — «Ещё действий: N». */
 const HOME_CASE_ROWS = 3;
 
-/**
- * Срок дела словом в пилюле статуса кабинета: просрочено — «опасно» (это проблема), сегодня и завтра — «внимание»,
- * дальше — нейтрально. Дни — по календарю Бишкека, как «Ближайшие даты». Срок, прошедший сегодня по часам, —
- * уже «просрочено», как у сервера и страницы «Оплата» (due_at раньше текущего момента).
- */
+/** Срок дела словом в пилюле статуса портала; цвет и слова — общее правило `homeDueStatus` (веб и приложение). */
 function DueStatus({ dueAt, today, now, locale }: Readonly<{ dueAt: string; today: string; now: Date; locale: Locale }>) {
-  const strings = getPortalStrings("home", locale);
-  const days = homeDaysUntil(bishkekDay(dueAt), today);
-  const passed = Date.parse(dueAt) < now.getTime();
-  if (days >= 0 && passed) return <PortalStatus label={strings.dateOverdueNow} tone="danger" />;
-  return (
-    <PortalStatus
-      label={homeDaysLabel(days, locale, strings)}
-      tone={days < 0 ? "danger" : days <= 1 ? "warn" : "neutral"}
-    />
-  );
+  const status = homeDueStatus(dueAt, today, now, locale, getPortalStrings("home", locale));
+  return <PortalStatus label={status.label} tone={status.tone} />;
 }
 
 /**

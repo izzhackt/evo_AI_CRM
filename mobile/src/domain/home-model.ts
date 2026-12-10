@@ -5,10 +5,11 @@ import { todayForTimeline } from "@web/lib/portal/country-timeline";
 import {
   bishkekDay,
   homeDayMonth,
-  homeDaysLabel,
   homeDaysUntil,
+  homeDueStatus as sharedDueStatus,
   upcomingHomeDates,
   type HomeDateItem,
+  type HomeDueTone,
 } from "@web/lib/portal/home-dates";
 import { formatPortalString, type PortalStrings } from "@web/lib/portal/i18n";
 
@@ -153,18 +154,12 @@ export function heroSub(input: Readonly<{ studyCountry: string | null; intake: s
   return studyCountry;
 }
 
-/** Тон пилюли срока дела: просрочено - «опасно», сегодня и завтра - «внимание», дальше - нейтрально. */
-export type DueTone = "danger" | "warn" | "neutral";
+/** Тон пилюли срока дела - общее правило веба (`homeDueStatus` в `@web/lib/portal/home-dates`). */
+export type DueTone = HomeDueTone;
 
-/**
- * Срок дела словом в пилюле (DueStatus, HomeCase.tsx, веб #1489). Дни считаются по календарю Бишкека, как «Ближайшие
- * даты». Срок, прошедший сегодня по часам, уже «просрочено» (как у сервера и на «Оплате»: due_at раньше текущего момента).
- */
+/** Срок дела словом в пилюле (DueStatus, HomeCase.tsx на вебе): то же правило, «сегодня» - по календарю Бишкека. */
 export function homeDueStatus(dueAt: string, now: Date, lang: Lang, home: PortalStrings<"home">): Readonly<{ label: string; tone: DueTone }> {
-  const days = homeDaysUntil(bishkekDay(dueAt), todayForTimeline(now));
-  const passed = Date.parse(dueAt) < now.getTime();
-  if (days >= 0 && passed) return { label: home.dateOverdueNow, tone: "danger" };
-  return { label: homeDaysLabel(days, lang, home), tone: days < 0 ? "danger" : days <= 1 ? "warn" : "neutral" };
+  return sharedDueStatus(dueAt, todayForTimeline(now), now, lang, home);
 }
 
 /** Сколько дел видно на карточке: первое - кнопкой, следующие строками; остальные - «Ещё действий: N» (HOME_CASE_ROWS, веб). */

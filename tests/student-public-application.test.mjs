@@ -294,9 +294,10 @@ test("account helper rejects a short password before service access; action stop
   assert.deepEqual(callNames(broken), ["client", "getUser"]);
 });
 
-test("341: the website makes no new account without the personal registration link", async () => {
+test("the website action no longer refuses a registration without the personal link (open since 10.12.2026)", async () => {
   const run = harness();
-  assert.deepEqual(await run.registerStudentAction({ status: "idle" }, registration()), { status: "invite" });
+  const result = await run.registerStudentAction({ status: "idle" }, registration()).catch((error) => ({ thrown: error.message }));
+  assert.notDeepEqual(result, { status: "invite" }, "the action no longer refuses before account creation");
   assert.equal(callNames(run).some((name) => name === "submit" || name === "updateUser"), false);
 });
 

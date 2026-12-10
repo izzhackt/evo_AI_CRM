@@ -38,10 +38,10 @@ beforeEach(() => mockSecure.clear());
 const pending = { maskedEmail: "t***@example.test", expiresAt: new Date(Date.now() + 3_600_000).toISOString(), retryAfterSeconds: 30, dispatch: "accepted" as const, resendCapability: "cap.synthetic_1" };
 
 describe("ссылка на регистрацию на экране входа", () => {
-  it("без ожидающей регистрации: «Регистрация по ссылке»", async () => {
+  it("без ожидающей регистрации: «Зарегистрироваться»", async () => {
     await renderScreen();
-    expect(screen.getByTestId("apply-link-label")).toHaveTextContent("Регистрация по ссылке");
-    await waitFor(() => expect(screen.getByTestId("apply-link-label")).toHaveTextContent("Регистрация по ссылке"));
+    expect(screen.getByTestId("apply-link-label")).toHaveTextContent("Зарегистрироваться");
+    await waitFor(() => expect(screen.getByTestId("apply-link-label")).toHaveTextContent("Зарегистрироваться"));
   });
 
   it("регистрация ждёт подтверждения почты: «Подтвердите почту» (RU и KY)", async () => {
@@ -53,10 +53,10 @@ describe("ссылка на регистрацию на экране входа"
     await waitFor(() => expect(screen.getByTestId("apply-link-label")).toHaveTextContent("Электрондук почтаңызды ырастаңыз"));
   });
 
-  it("запись стёрта (вход, выход, срок): снова «Регистрация по ссылке»", async () => {
+  it("запись стёрта (вход, выход, срок): снова «Зарегистрироваться»", async () => {
     await savePendingSignup(pending);
     await clearPendingSignup();
     await renderScreen();
-    expect(screen.getByTestId("apply-link-label")).toHaveTextContent("Регистрация по ссылке");
+    expect(screen.getByTestId("apply-link-label")).toHaveTextContent("Зарегистрироваться");
   });
 });

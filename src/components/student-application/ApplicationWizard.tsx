@@ -117,6 +117,8 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
   const storageKey = draftOwnerId ? `${STORAGE_KEY}:${draftOwnerId}:${expectedRevision}` : STORAGE_KEY;
   const [values, setValues] = useState(() => initialState(requestId, draft, namePrefill));
   const [step, setStep] = useState(0);
+  // Личная ссылка (341) — по желанию с 10.12.2026: если сервер её не принял, повторная отправка идёт без неё.
+  const [invite, setInvite] = useState(inviteToken);
   // Шаг анкеты (ApplicationWizard.module.css): направление последнего перехода
   // и номер уходящего шага, пока тот дорисовывает выход. Восстановленный из
   // sessionStorage шаг — не переход: направления и «призрака» нет.
@@ -132,6 +134,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
   // 345: the required AI-assistants box is not part of the анкета; the server writes it as the student's AI consent.
   const [aiConsent, setAiConsent] = useState(false);
   const [result, action, pending] = useActionState(registerStudentAction, { status: "idle" } as const);
+  useEffect(() => { if (result.status === "invite") setInvite(""); }, [result]);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   const form = useRef<HTMLFormElement>(null);
@@ -299,7 +302,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
       <form ref={form} action={action} onSubmit={submit} onReset={preserveAnswers} className="rounded-card border border-border bg-surface px-5 pb-5 pt-7 sm:px-10 sm:pb-8 sm:pt-10">
         <input name="questionnaire" type="hidden" value={JSON.stringify(questionnaire(values))} />
         <input name="expected_revision" type="hidden" value={expectedRevision} />
-        <input name="invite" type="hidden" value={inviteToken} />
+        <input name="invite" type="hidden" value={invite} />
         <input name="ai_consent" type="hidden" value={aiConsent ? "granted" : ""} />
         {step !== LAST_STEP && <><input name="email" type="hidden" value={signedInEmail ?? ""} /><input name="password" type="hidden" value="" /></>}
         <div className={styles.stage}>

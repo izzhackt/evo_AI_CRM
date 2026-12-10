@@ -1,6 +1,6 @@
-// Регистрация по личной ссылке (аноним): ссылка -> проверка ссылки -> анкета -> «Проверьте почту».
-// Ссылка приходит из universal link / App Link / evoadmissions://apply?invite=…
-// (параметр маршрута) или вставляется вручную. Без неё аккаунт не создаётся (SEC-1, 341).
+// Регистрация (аноним): анкета -> «Проверьте почту» -> решение команды EVO. С 10.12.2026 (владелец) регистрация открыта
+// всем, кто скачал приложение: без ссылки анкета открывается сразу, как на вебе (/apply). Личная ссылка менеджера (341) — по
+// желанию: она приходит из universal link / App Link / evoadmissions://apply?invite=… (параметр маршрута) и подставляет имя.
 // До анкеты ссылка проверяется на сервере (веб делает это при открытии /apply): использованная, просроченная и неизвестная
 // ссылки открывают экран «Регистрация по приглашению», а не семь шагов ради отказа на последнем; у действующей имя
 // приглашённого подставляется в анкету. Если маршрут проверки недоступен или сбоит (старый сервер, нет связи), приложение идёт
@@ -19,25 +19,19 @@ import { ApplicationWizard, type WizardSubmit } from "@/features/registration/Ap
 import { ConfirmationPending } from "@/features/registration/ConfirmationPending";
 import { clearDraft, clearInviteToken, loadInviteToken, saveInviteToken } from "@/features/registration/draft-store";
 import { InviteRequired, type InviteProblem } from "@/features/registration/InviteRequired";
-import { parseInviteToken } from "@/features/registration/invite-link";
 import { clearPendingSignup, loadPendingSignup, savePendingSignup } from "@/features/registration/pending-store";
 import { createRegistrationApi, type PendingConfirmation, type RegisterFailure, type RegistrationApi } from "@/features/registration/registration-api";
 import { buildQuestionnaire, type NamePrefill } from "@/features/registration/wizard-model";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Button } from "@/ui/Button";
-import { LinkButton } from "@/ui/CardParts";
 import { EvoMark } from "@/ui/EvoMark";
 import { LangSwitch } from "@/ui/LangSwitch";
-import { Card, Screen } from "@/ui/Screen";
-import { Text } from "@/ui/Text";
-import { TextField } from "@/ui/TextField";
+import { Screen } from "@/ui/Screen";
 import { getSignupConfirmationStrings } from "@web/lib/portal/signup-confirmation-i18n";
 
 type Phase =
   | { kind: "loading" }
   | { kind: "checking"; invite: string }
-  | { kind: "entry" }
   | { kind: "invite"; status: InviteProblem; invite: string }
   | { kind: "wizard"; invite: string; prefill: NamePrefill | null }
   | { kind: "pending"; pending: PendingConfirmation; restored: boolean };
@@ -77,16 +71,11 @@ export function useRegisterFailureMessage(): (reason: RegisterFailure) => string
 
 export function ApplyScreen({ inviteParam, api: apiProp }: { inviteParam?: string | null; api?: RegistrationApi }) {
   const { tokens } = useTheme();
-  const { m } = useLang();
   const api = useMemo(() => apiProp ?? createRegistrationApi({ baseUrl: getConfig().portalBaseUrl }), [apiProp]);
   const failureMessage = useRegisterFailureMessage();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
-  const [pasted, setPasted] = useState("");
-  const [pasteError, setPasteError] = useState(false);
-  // Сообщение на экране ввода ссылки: например, «ссылка недействительна» после отказа сервера.
-  const [notice, setNotice] = useState<string | null>(null);
 
-  // Каждое новое начало (ссылка, вставка, повтор) получает номер: ответ проверки, пришедший после ухода с экрана или после
+  // Каждое новое начало (ссылка, повтор) получает номер: ответ проверки, пришедший после ухода с экрана или после
   // следующего начала, отбрасывается.
   const run = useRef(0);
   useEffect(
@@ -138,7 +127,7 @@ export function ApplyScreen({ inviteParam, api: apiProp }: { inviteParam?: strin
     [api],
   );
 
-  // Токен из ссылки приложения важнее сохранённого; без обоих — ввод вручную. Ожидающая регистрация («Проверьте почту»)
+  // Токен из ссылки приложения важнее сохранённого; без обоих — анкета без ссылки. Ожидающая регистрация («Проверьте почту»)
   // возвращается, пока нет действующей новой ссылки (её проверяет `begin`).
   useEffect(() => {
     let cancelled = false;
@@ -155,31 +144,18 @@ export function ApplyScreen({ inviteParam, api: apiProp }: { inviteParam?: strin
       const stored = await loadInviteToken();
       if (cancelled) return;
       if (stored) await begin(stored);
-      else setPhase({ kind: "entry" });
+      else setPhase({ kind: "wizard", invite: "", prefill: null });
     })();
     return () => {
       cancelled = true;
     };
   }, [inviteParam, begin]);
 
-  const submitPasted = async () => {
-    const token = parseInviteToken(pasted);
-    if (!token) {
-      setPasteError(true);
-      return;
-    }
-    setPasteError(false);
-    setNotice(null);
-    await begin(token);
-  };
-
-  const changeLink = async () => {
+  /** Негодная ссылка: забыть её и открыть анкету без ссылки. */
+  const registerWithoutLink = async () => {
     run.current += 1;
     await clearInviteToken();
-    await clearDraft("anonymous");
-    setPasted("");
-    setNotice(null);
-    setPhase({ kind: "entry" });
+    setPhase({ kind: "wizard", invite: "", prefill: null });
   };
 
   const onSubmit: WizardSubmit = useCallback(
@@ -200,12 +176,10 @@ export function ApplyScreen({ inviteParam, api: apiProp }: { inviteParam?: strin
         return null;
       }
       if (result.reason === "invite") {
-        // Чужая или просроченная ссылка: стереть её и вернуться к вводу ссылки («Другая ссылка»).
+        // Ссылку успели использовать или она истекла: забыть её; ответы остаются, повторная отправка идёт без ссылки.
         await clearInviteToken();
-        await clearDraft("anonymous");
-        setNotice(failureMessage("invite"));
-        setPhase({ kind: "entry" });
-        return null;
+        setPhase({ kind: "wizard", invite: "", prefill: phase.prefill });
+        return failureMessage("invite");
       }
       // Аккаунт с этой почтой уже есть: под сообщением появляется «Перейти ко входу» (веб: server.conflict + goToLogin).
       if (result.reason === "conflict") return { message: failureMessage(result.reason), signIn: true };
@@ -229,9 +203,8 @@ export function ApplyScreen({ inviteParam, api: apiProp }: { inviteParam?: strin
         scope="anonymous"
         namePrefill={phase.prefill}
         onSubmit={onSubmit}
-        onExit={() => void changeLink()}
-        exitLabel={m("apply.changeLink")}
-        // Черновик остаётся: «Уже есть аккаунт? Войти» не стирает ответы (в отличие от «Другая ссылка»).
+        // «Назад» на первом шаге и «Уже есть доступ? Войти» ведут ко входу; ответы остаются на телефоне.
+        onExit={() => router.replace("/sign-in")}
         onSignIn={() => router.replace("/sign-in")}
       />
     );
@@ -244,11 +217,6 @@ export function ApplyScreen({ inviteParam, api: apiProp }: { inviteParam?: strin
       </View>
       <View style={{ marginTop: 24, marginBottom: 20, gap: 12 }}>
         <EvoMark size={44} color={tokens.brandRed} />
-        {phase.kind === "pending" || phase.kind === "invite" ? null : (
-          <Text variant="display" accessibilityRole="header">
-            {m("apply.entryTitle")}
-          </Text>
-        )}
       </View>
       {phase.kind === "pending" ? (
         <ConfirmationPending
@@ -259,50 +227,13 @@ export function ApplyScreen({ inviteParam, api: apiProp }: { inviteParam?: strin
           onTerminal={() => void clearPendingSignup()}
           onSignIn={() => router.replace("/sign-in")}
         />
-      ) : phase.kind === "invite" ? (
+      ) : (
         <InviteRequired
           status={phase.status}
           onSignIn={() => router.replace("/sign-in")}
-          onChangeLink={() => void changeLink()}
+          onRegister={() => void registerWithoutLink()}
           onRetry={phase.status === "unavailable" ? () => void begin(phase.invite) : undefined}
         />
-      ) : (
-        <Card>
-          <Text variant="body" tone="text2">
-            {m("apply.entryIntro")}
-          </Text>
-          <TextField
-            label={m("apply.pasteLabel")}
-            value={pasted}
-            onChangeText={(value) => {
-              setPasted(value);
-              setPasteError(false);
-            }}
-            placeholder={m("apply.pastePlaceholder")}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            maxLength={600}
-            returnKeyType="go"
-            onSubmitEditing={() => void submitPasted()}
-            testID="invite-input"
-          />
-          {notice ? (
-            <Text variant="secondary" tone="error" accessibilityRole="alert" testID="invite-notice">
-              {notice}
-            </Text>
-          ) : null}
-          {pasteError ? (
-            <Text variant="secondary" tone="error" accessibilityRole="alert" testID="invite-error">
-              {m("apply.pasteInvalid")}
-            </Text>
-          ) : null}
-          <Button label={m("apply.pasteContinue")} onPress={() => void submitPasted()} testID="invite-continue" />
-          <Text variant="secondary" tone="text2">
-            {m("apply.noLink")}
-          </Text>
-          <LinkButton label={m("apply.toSignIn")} onPress={() => router.replace("/sign-in")} testID="apply-to-sign-in" />
-        </Card>
       )}
     </Screen>
   );

@@ -112,12 +112,16 @@ test("a login that cannot be claimed never undoes the account: the student signs
   assert.deepEqual(names(run.calls).slice(-2), ["rpc:claim_student_login_v1", "log"]);
 });
 
-test("no client registers without a link: an empty or unknown invite creates nothing", async () => {
-  for (const invite of ["", "short"]) {
-    const run = harness({ check: { status: "unknown" } });
-    assert.deepEqual(await run.create(invite), { status: "invite" });
-    assert.ok(!names(run.calls).includes("createUser"), "no account is created");
-  }
+test("without a link the account is created and no link is checked or used (open since 10.12.2026)", async () => {
+  const run = harness({ check: { status: "unknown" } });
+  assert.equal((await run.create("")).status, "created");
+  assert.deepEqual(names(run.calls), ["rpc:reserve_student_signup_attempt_v1", "createUser", "rpc:claim_student_login_v1"]);
+});
+
+test("an unknown link still creates nothing", async () => {
+  const run = harness({ check: { status: "unknown" } });
+  assert.deepEqual(await run.create("short"), { status: "invite" });
+  assert.ok(!names(run.calls).includes("createUser"), "no account is created");
 });
 
 test("the link itself: 32 random base64url characters; only its sha256 leaves the server; the address is /apply?invite=", () => {

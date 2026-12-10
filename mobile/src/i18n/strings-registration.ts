@@ -1,19 +1,10 @@
-// Строки среза M7 «Регистрация по личной ссылке и анкета», которых нет в словаре `apply` веба
+// Строки среза M7 «Регистрация и анкета» (с 10.12.2026 без обязательной личной ссылки), которых нет в словаре `apply` веба
 // (src/lib/portal/i18n.ts) и в `signup-confirmation-i18n.ts`. Тексты вопросов, подписи опций,
 // сообщения проверки шагов, тексты согласий и экраны подтверждения почты берутся оттуда.
 // KY: needs native proofreading, как и в вебе.
 
 export const REGISTRATION_RU = {
-  "apply.entryTitle": "Регистрация по ссылке",
-  "apply.entryIntro": "Личную ссылку для регистрации присылает менеджер EVO в письме или WhatsApp. Откройте её на этом телефоне или вставьте сюда.",
-  "apply.pasteLabel": "Вставьте ссылку из письма/WhatsApp",
-  "apply.pastePlaceholder": "https://app.evoadmissions.com/apply?invite=…",
-  "apply.pasteContinue": "Продолжить",
-  "apply.pasteInvalid": "Это не похоже на личную ссылку EVO. Скопируйте её из письма или сообщения целиком.",
-  "apply.noLink": "Нет ссылки? Напишите менеджеру EVO: доступ к порталу создаётся только по личной ссылке.",
-  "apply.toSignIn": "Уже есть доступ к порталу? Войти",
-  "apply.signInLink": "Регистрация по ссылке",
-  "apply.changeLink": "Другая ссылка",
+  "apply.signInLink": "Зарегистрироваться",
   "wizard.stepOf": "Шаг {step} из {total}",
   "wizard.step.educationLevels": "Образование и ступень",
   "wizard.question.educationLevels": "Расскажите об образовании",
@@ -66,16 +57,7 @@ export const REGISTRATION_RU = {
 export type RegistrationStringKey = keyof typeof REGISTRATION_RU;
 
 export const REGISTRATION_KY: Readonly<Record<RegistrationStringKey, string>> = {
-  "apply.entryTitle": "Шилтеме аркылуу каттоо",
-  "apply.entryIntro": "Каттоо үчүн жеке шилтемени EVO менеджери кат же WhatsApp аркылуу жиберет. Аны ушул телефондо ачыңыз же бул жерге чаптаңыз.",
-  "apply.pasteLabel": "Каттагы/WhatsApp'тагы шилтемени чаптаңыз",
-  "apply.pastePlaceholder": "https://app.evoadmissions.com/apply?invite=…",
-  "apply.pasteContinue": "Улантуу",
-  "apply.pasteInvalid": "Бул EVO'нун жеке шилтемесине окшобойт. Аны каттан же билдирүүдөн толугу менен көчүрүңүз.",
-  "apply.noLink": "Шилтеме жокпу? EVO менеджерине жазыңыз: порталга кирүү мүмкүнчүлүгү жеке шилтеме менен гана түзүлөт.",
-  "apply.toSignIn": "Порталга кирүү мүмкүнчүлүгүңүз барбы? Кирүү",
-  "apply.signInLink": "Шилтеме аркылуу каттоо",
-  "apply.changeLink": "Башка шилтеме",
+  "apply.signInLink": "Катталуу",
   "wizard.stepOf": "{step}-кадам / {total}",
   "wizard.step.educationLevels": "Билим жана баскыч",
   "wizard.question.educationLevels": "Билиминиз жөнүндө айтып бериңиз",

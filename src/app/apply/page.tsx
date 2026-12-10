@@ -73,15 +73,17 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
     const pending = await readPendingStudentSignup();
     if (pending) return <SignupConfirmationFrame><SignupConfirmationPending initial={pending} locale={locale} restored /></SignupConfirmationFrame>;
   }
-  // 341 (07.11.2026): новый аккаунт — только по личной ссылке менеджера (`?invite=`). Вошедший с подтверждённой
-  // почтой продолжает свою анкету без ссылки.
+  // 10.12.2026 (владелец): регистрация снова открыта всем; личная ссылка менеджера (`?invite=`, 341) — по желанию: с ней
+  // анкета знает имя, а негодная ссылка показывает свой экран. Вошедший с подтверждённой почтой продолжает свою анкету.
   let inviteToken = "";
   if (!email) {
     const token = typeof query.invite === "string" ? query.invite : "";
-    const link = await checkRegistrationLink(token);
-    if (link.status !== "valid") return <RegistrationInviteRequired status={link.status} locale={locale} />;
-    inviteToken = token;
-    namePrefill = invitedNamePrefill(link.displayName);
+    if (token) {
+      const link = await checkRegistrationLink(token);
+      if (link.status !== "valid") return <RegistrationInviteRequired status={link.status} locale={locale} />;
+      inviteToken = token;
+      namePrefill = invitedNamePrefill(link.displayName);
+    }
   }
   const wizard = <ApplicationWizard requestId={randomUUID()} draft={draft} signedInEmail={email} draftOwnerId={email ? data.user?.id : null} expectedRevision={revision} namePrefill={namePrefill} year={new Date().getUTCFullYear()} locale={locale} theme={theme} accountDeletionHref={email ? "#account-deletion" : null} inviteToken={inviteToken} />;
   if (!email) return wizard;

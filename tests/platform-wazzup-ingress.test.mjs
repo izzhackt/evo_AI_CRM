@@ -71,7 +71,7 @@ function storedAnswer(portion, { firstEvent = 1000 } = {}) {
  * `(args, callNumber) => { data, error } | Promise`. Missing handlers fail the test loudly.
  */
 function harness({ env = environment(), rpc = {}, limiter, now, log, databaseDeadlineMs, requestBudgetMs, projectionBudgetMs, ai } = {}) {
-  const state = { calls: [], clients: 0, logs: [], schemas: [], ai: 0 };
+  const state = { calls: [], clients: 0, logs: [], schemas: [], ai: 0, media: 0 };
   const handler = createPlatformWazzupInboundHandler({
     environment: env,
     limiter: limiter ?? new WazzupFailureLimiter(),
@@ -81,6 +81,7 @@ function harness({ env = environment(), rpc = {}, limiter, now, log, databaseDea
     ...(requestBudgetMs === undefined ? {} : { requestBudgetMs }),
     ...(projectionBudgetMs === undefined ? {} : { projectionBudgetMs }),
     scheduleAiAgents: ai ?? (() => { state.ai += 1; }),
+    scheduleMediaFetch: () => { state.media += 1; },
     createServiceClient: () => {
       state.clients += 1;
       return {
@@ -839,4 +840,24 @@ test("an unexpected failure is still a JSON 503, with a counter in the log and n
   const net = await exploding(brokenRequest);
   assert.equal(net.status, 503);
   assert.deepEqual(await json(net), { error: "wazzup_webhook_unavailable" });
+});
+
+// ---------------------------------------------------------------- the media download (migration 423)
+
+test("a projected message with a file link starts the background media download once, and nothing else does", async () => {
+  const run = async ({ messages, outcome = "projected" }) => {
+    const { handler, state } = harness({
+      rpc: {
+        wazzup_webhook_persist_v1: (args) => ({ data: storedAnswer(args.p_elements), error: null }),
+        wazzup_project_event_v1: () => ({ data: { outcome, newInbound: true, aiTriggerEnabled: false }, error: null }),
+      },
+    });
+    const response = await handler(post({ messages }));
+    assert.equal(response.status, 200, "the answer to Wazzup never waits for the download");
+    return state.media;
+  };
+  const photo = (n) => message(n, { type: "image", contentUri: "https://store.wazzup24.com/synthetic/file" });
+  assert.equal(await run({ messages: [photo(1), photo(2)] }), 1);
+  assert.equal(await run({ messages: [message(1), message(2)] }), 0, "text only: no download step");
+  assert.equal(await run({ messages: [photo(1)], outcome: "deferred" }), 0, "not projected yet: the timer picks it up");
 });

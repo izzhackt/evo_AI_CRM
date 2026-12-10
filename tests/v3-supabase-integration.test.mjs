@@ -55,6 +55,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "funnel-source.ts",
     "inbox-access.ts", // WhatsApp for every employee (06.10.2026): pure page decisions, no Supabase
     "inbox-href.ts",
+    "inbox-media-view.ts", // вид вложения во «WhatsApp» (Wazzup, 10.12.2026): чистое правило без Supabase
     "inbox-media.ts",
     "inbox-profile-link.ts",
     "inbox-source.ts",

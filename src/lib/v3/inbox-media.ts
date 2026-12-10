@@ -181,11 +181,9 @@ export function toV3InboxMessageMedia(
     mimeType,
     fileSizeLabel: formatFileSize(fileSizeBytes),
     state: processing ? "processing" as const : "unavailable" as const,
-    stateLabel: processing
-      ? "Вложение обрабатывается."
-      : media.archivalStatus === "terminal_error"
-        ? "Вложение недоступно: обработка завершилась с ошибкой."
-        : "Вложение временно недоступно.",
+    stateLabel: processing || media.archivalStatus === "retryable_error"
+      ? "Вложение ещё загружается."
+      : "Не удалось загрузить вложение.",
     previewHref: null,
     downloadHref: null,
     attachable: false,

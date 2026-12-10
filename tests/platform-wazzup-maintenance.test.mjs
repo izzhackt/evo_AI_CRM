@@ -120,7 +120,7 @@ function wazzupFake({ channels, error } = {}) {
   };
 }
 
-function run(db, { env = environment(), wazzup = wazzupFake(), now = at("2026-10-27T14:00:00"), amo = null, dispatch, overrides = {} } = {}) {
+function run(db, { env = environment(), wazzup = wazzupFake(), now = at("2026-10-27T14:00:00"), amo = null, dispatch, media, overrides = {} } = {}) {
   const dispatched = [];
   return runWazzupMaintenance({
     environment: env,
@@ -128,6 +128,7 @@ function run(db, { env = environment(), wazzup = wazzupFake(), now = at("2026-10
     createWazzupClient: wazzup.createWazzupClient,
     readAmocrmInboundCount: async (day) => (typeof amo === "function" ? amo(day) : amo),
     dispatchAiAgents: dispatch ?? (async () => { dispatched.push(1); }),
+    fetchWazzupMedia: media ?? (async () => ({ status: "idle", claimed: 0, archived: 0, retryable: 0, terminal: 0 })),
     now: () => now,
     rpcDeadlineMs: 2_000,
     ...overrides,
@@ -781,4 +782,28 @@ test("the report holds words and counters only: no key, number, channel id, toke
   for (const value of Object.values(report.log)) assert.ok(["string", "number", "boolean"].includes(typeof value));
   // The Wazzup client was never given anything but GET /v3/channels: the fake throws on the other two.
   assert.equal(db.of("wazzup_api_key_resolve_v1").length, 1);
+});
+
+// ---------------------------------------------------------------- the media step (migration 423)
+
+test("the media step is silent when idle, reports counters after work and marks a broken step degraded", async () => {
+  const idle = await run(quiet());
+  assert.equal(idle.report.log.media_status, undefined);
+  assert.equal(idle.report.log.status, "ok");
+
+  const worked = await run(quiet(), { media: async () => ({ status: "ok", claimed: 3, archived: 2, retryable: 1, terminal: 0 }) });
+  assert.deepEqual([worked.report.log.media_status, worked.report.log.media_archived, worked.report.log.media_retry], ["ok", 2, 1]);
+  assert.equal(worked.report.log.status, "ok", "a retry waiting for its next pass is the normal course");
+
+  const broken = await run(quiet(), { media: async () => ({ status: "failed", claimed: 0, archived: 0, retryable: 0, terminal: 0 }) });
+  assert.equal(broken.report.log.media_status, "failed");
+  assert.equal(broken.report.log.status, "degraded");
+  assert.equal(broken.report.exitCode, 0, "downloads never fail the health pass");
+});
+
+test("the media step does not run when the path is not Wazzup", async () => {
+  let called = 0;
+  const db = database({ whatsapp_transport_read_v1: () => ok(transportNone), wazzup_projection_sweep_v1: () => ok(sweepIdle) });
+  await run(db, { media: async () => { called += 1; return { status: "ok", claimed: 1, archived: 1, retryable: 0, terminal: 0 }; } });
+  assert.equal(called, 0);
 });

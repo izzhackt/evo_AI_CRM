@@ -101,6 +101,8 @@ export type PlatformWazzupInboundDependencies = Readonly<{
   projectionBudgetMs: number;
   /** Запуск включённых ИИ-агентов после нового входящего; не бросает и не ждёт. */
   scheduleAiAgents(conversationIds: readonly string[]): void;
+  /** Скачивание вложений в закрытую корзину после ответа Wazzup (миграция 423); не бросает и не ждёт. */
+  scheduleMediaFetch(): void;
 }>;
 
 function defaultLog(entry: Readonly<Record<string, LogValue>>): void {
@@ -125,6 +127,15 @@ function defaultScheduleAiAgents(conversationIds: readonly string[]): void {
     },
     () => undefined,
   ).catch(() => undefined);
+}
+
+function defaultScheduleMediaFetch(): void {
+  // Динамический импорт: маршрут без вложений не тянет модуль скачивания (ClamAV, Storage).
+  void import("./platform-wazzup-media.ts").then((media) => media.runWazzupMediaFetch(), () => undefined).catch(() => undefined);
+}
+
+function hasMediaLink(elements: readonly WazzupElement[]): boolean {
+  return elements.some((item) => item.kind === "message" && isObject(item.element) && typeof item.element.contentUri === "string");
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -269,6 +280,7 @@ export function createPlatformWazzupInboundHandler(
     requestBudgetMs: DEFAULT_REQUEST_BUDGET_MS,
     projectionBudgetMs: DEFAULT_PROJECTION_BUDGET_MS,
     scheduleAiAgents: defaultScheduleAiAgents,
+    scheduleMediaFetch: defaultScheduleMediaFetch,
     ...overrides,
   };
 
@@ -496,6 +508,16 @@ export function createPlatformWazzupInboundHandler(
         context.ai_scheduled = true;
       } catch {
         // Запуск агентов не меняет ответ Wazzup.
+      }
+    }
+
+    // 12. Сообщение с вложением спроецировано - файл скачивается в фоне (не ждём; не успел - догонит таймер).
+    if (projection.projected > 0 && hasMediaLink(classified.elements)) {
+      try {
+        dependencies.scheduleMediaFetch();
+        context.media_scheduled = true;
+      } catch {
+        // Скачивание не меняет ответ Wazzup.
       }
     }
 

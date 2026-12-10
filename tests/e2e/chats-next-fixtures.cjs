@@ -110,10 +110,16 @@ const WA_MESSAGES = [
   waMessage(8, false, "2026-10-06T05:00:00.000Z", "Проверьте, пожалуйста, список документов.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "ERROR" }),
   waMessage(9, true, "2026-10-06T07:40:00.000Z", "Спасибо! Жду."),
 ];
+// События CRM в ленте (миграция 431): уже разобранный вид (`parseLeadTimelineEvents`), выдуманные имена.
+const WA_EVENTS = [
+  { key: "e:stage_changed:1", at: "2026-10-05T04:20:00.000Z", text: "Этап: Квалифицирован · Бермет С.", actorName: "Бермет Синтетическая" },
+  { key: "e:task_created:2", at: "2026-10-06T04:30:00.000Z", text: "Задача: Позвонить завтра", actorName: "Бермет Синтетическая" },
+  { key: "e:owner_changed:3", at: "2026-10-06T06:10:00.000Z", text: "Ответственный: Айгерим С.", actorName: "Бермет Синтетическая" },
+];
 function waChat(overrides = {}) {
   return {
     messages: WA_MESSAGES, hasOlder: false, attempts: [], latestInboundMessageId: waId(109), replyAccess: "allowed",
-    stage: { label: "Квалифицирован", phase: "sales" }, readAt: WA_READ_AT, pulse: "0000000000000001", ...overrides,
+    stage: { label: "Квалифицирован", phase: "sales" }, events: WA_EVENTS, readAt: WA_READ_AT, pulse: "0000000000000001", ...overrides,
   };
 }
 function waView({ selected = true, chat = {}, row: index = 0, channelState = "ready", sort = "newest", rows = WA_ROWS, extra = {}, context = {} } = {}) {

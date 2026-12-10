@@ -27,6 +27,8 @@ import type {
   PlatformDocumentSlotStatus,
 } from "../platform-private-documents.ts";
 import { PROFILE_FIELDS } from "../student-profile-fields.ts";
+import { salesStage } from "../sales-pipeline-steps.ts";
+import { shortPersonName } from "../../components/staff/queue/person-name.ts";
 import { formatFullPhone } from "../phone-display.ts";
 // Смена направления в «Журнале» и «Истории» (блок рядом с `journalActor`): названия направлений - тот же словарь, что у очереди, доски и дела.
 import { DIRECTION_LABELS } from "../../components/staff/profile/admissions-view.ts";
@@ -2411,4 +2413,40 @@ export function agentSuggestionOutcome(value: string): string | null {
     unavailable: "Не удалось подтвердить сохранение. Повторите: повтор не запишет шаг дважды.",
   };
   return labels[value] ?? null;
+}
+
+/**
+ * Строка события CRM в ленте чата: «Этап: Консультация · Бермет С.», «Ответственный: Айгерим С.»,
+ * «Задача: Позвонить завтра». Время дописывает лента. Код события постоянный (миграция 431); неизвестный код,
+ * неизвестный этап или пустое имя — `null`, строки нет (сырой ключ на экран не попадает).
+ */
+export function leadTimelineLine(
+  code: string,
+  payload: Readonly<Record<string, string | null>>,
+  actorName: string | null,
+): string | null {
+  const actor = actorName && actorName.trim() !== "" ? shortPersonName(actorName) : null;
+  const withActor = (head: string) => (actor ? `${head} · ${actor}` : head);
+  switch (code) {
+    case "stage_changed": {
+      const stage = salesStage(payload.stageKey);
+      return stage ? withActor(`Этап: ${stage}`) : null;
+    }
+    case "owner_changed": {
+      const owner = payload.ownerName?.trim();
+      return owner ? `Ответственный: ${shortPersonName(owner)}` : null;
+    }
+    case "task_created": {
+      const title = payload.title?.trim();
+      return title ? `Задача: ${title}` : null;
+    }
+    case "task_done": {
+      const title = payload.title?.trim();
+      return title ? `Задача выполнена: ${title}` : null;
+    }
+    case "sale_conditions_saved":
+      return withActor("Условия продажи сохранены");
+    default:
+      return null;
+  }
 }

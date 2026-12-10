@@ -2,7 +2,7 @@
 // строка ссылки с «Скопировать», «Отменить запись») и «Записи уроков» (список ссылок от администратора; пусто - раздела нет). Правила и тексты общие с вебом
 // (`@web/lib/portal/chinese-lesson`, словарь «chinese»); экран только рисует. Без урока - «Следующий урок скоро».
 import * as Clipboard from "expo-clipboard";
-import { Copy } from "lucide-react-native";
+import { CirclePlay, Copy } from "lucide-react-native";
 import { ChineseIcon } from "@/features/hub/language-icons";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
@@ -20,7 +20,7 @@ import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
 import { useChineseLesson, useChineseLessonWrite } from "@/features/chinese/queries";
 import { PrimaryButton, SecondaryButton, StatusChip } from "@/features/hub/controls";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
-import { HubCard, HubTitle, font } from "@/features/hub/parts";
+import { HubCard, HubTitle, ListRow, RowLine, font } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
 import { CardSkeleton, EmptyBlock, InlineAlert, MIN_TARGET } from "@/ui/CardParts";
 import { Card, Screen } from "@/ui/Screen";
@@ -103,7 +103,8 @@ function LessonCard({ card }: { card: ChineseLessonCard }) {
   );
 }
 
-/** «Записи уроков»: тема и дата, нажатие открывает ссылку так же, как «Перейти к уроку». Пусто - ничего не рисуется. */
+/** «Записи уроков»: строка как у остальных списков (значок, тема, дата, стрелка); нажатие открывает ссылку так же, как
+ * «Перейти к уроку». Пусто - ничего не рисуется. */
 function Recordings({ items }: { items: readonly ChineseLessonRecording[] }) {
   const { lang, t } = useLang();
   if (items.length === 0) return null;
@@ -112,20 +113,20 @@ function Recordings({ items }: { items: readonly ChineseLessonRecording[] }) {
       <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>
         {t("chinese").recordsHeading}
       </Text>
-      <Card>
-        {items.map((item) => (
-          <Pressable
-            key={item.id}
-            accessibilityRole="link"
-            onPress={() => void Linking.openURL(item.url).catch(() => undefined)}
-            testID="chinese-recording"
-            style={{ minHeight: MIN_TARGET, justifyContent: "center", gap: 2 }}
-          >
-            <Text variant="body" style={font.rowTitle}>{item.title}</Text>
-            <Text variant="secondary" tone="text2" style={font.sub}>{chineseRecordingDate(item.addedAt, lang)}</Text>
-          </Pressable>
+      <HubCard style={{ overflow: "hidden" }}>
+        {items.map((item, index) => (
+          <View key={item.id}>
+            {index > 0 ? <RowLine /> : null}
+            <ListRow
+              icon={CirclePlay}
+              title={item.title}
+              value={chineseRecordingDate(item.addedAt, lang)}
+              onPress={() => void Linking.openURL(item.url).catch(() => undefined)}
+              testID="chinese-recording"
+            />
+          </View>
         ))}
-      </Card>
+      </HubCard>
     </View>
   );
 }

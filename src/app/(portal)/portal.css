@@ -13615,10 +13615,8 @@ a.pt-btn.pt-doc-guide-download:hover {
 
 .pt-chinese-record {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
+  align-items: center;
+  gap: 16px;
   min-height: 44px;
   padding: 10px 14px;
   border: 1px solid var(--pt-line);
@@ -13628,11 +13626,27 @@ a.pt-btn.pt-doc-guide-download:hover {
   text-decoration: none;
 }
 
+/* Тема и дата в строку, на узком экране дата уходит под тему; стрелка всегда справа. */
+.pt-chinese-record-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
 @media (max-width: 520px) {
-  .pt-chinese-record {
+  .pt-chinese-record-text {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+.pt-chinese-record-arrow {
+  flex: none;
+  color: var(--pt-text-2);
 }
 
 .pt-chinese-record:hover .pt-chinese-record-title,

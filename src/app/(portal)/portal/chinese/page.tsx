@@ -40,8 +40,11 @@ export default async function ChinesePage() {
             {result.card.recordings.map((item) => (
               <li key={item.id}>
                 <a className="pt-chinese-record" href={item.url} target="_blank" rel="noopener noreferrer">
-                  <span className="pt-chinese-record-title">{item.title}</span>
-                  <span className="pt-data pt-chinese-record-date">{chineseRecordingDate(item.addedAt, locale)}</span>
+                  <span className="pt-chinese-record-text">
+                    <span className="pt-chinese-record-title">{item.title}</span>
+                    <span className="pt-data pt-chinese-record-date">{chineseRecordingDate(item.addedAt, locale)}</span>
+                  </span>
+                  <span className="pt-chinese-record-arrow" aria-hidden="true">→</span>
                 </a>
               </li>
             ))}

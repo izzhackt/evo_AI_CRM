@@ -13,7 +13,7 @@ import {
   WAZZUP_MEDIA_MAX_BYTES,
   wazzupMediaFileName,
 } from "../src/lib/server/platform-wazzup-media.ts";
-import { v3InboxCaptionWithoutPlaceholder, v3InboxMediaPreviewKind } from "../src/lib/v3/inbox-media-view.ts";
+import { v3InboxCaptionWithoutPlaceholder, v3InboxMediaPreviewKind, v3InboxMediaTitle } from "../src/lib/v3/inbox-media-view.ts";
 
 const ORG = "77700000-0000-4000-8000-000000000001";
 const WORK = "77700000-0000-4000-8000-0000000000a1";
@@ -230,4 +230,15 @@ test("the placeholder line disappears only when the attachment itself is shown, 
   assert.equal(v3InboxCaptionWithoutPlaceholder(`${placeholder}\nпаспорт, вторая страница`, true), "паспорт, вторая страница");
   assert.equal(v3InboxCaptionWithoutPlaceholder(placeholder, false), placeholder);
   assert.equal(v3InboxCaptionWithoutPlaceholder("Обычный текст", true), "Обычный текст");
+});
+
+test("a photo, a voice note and a video are named by their kind; only documents and unfinished items show the file name", () => {
+  const media = (mimeType, fileName, kindLabel, state = "available") => ({ state, mimeType, fileName, kindLabel });
+  assert.deepEqual(v3InboxMediaTitle(media("image/jpeg", "6bbfa566-b338.jpg", "Изображение")), { text: "Изображение", showFileName: false });
+  assert.deepEqual(v3InboxMediaTitle(media("audio/mp4", "golos-9baaef.m4a", "Аудио")), { text: "Аудио", showFileName: false });
+  assert.deepEqual(v3InboxMediaTitle(media("video/mp4", "video-1.mp4", "Видео")), { text: "Видео", showFileName: false });
+  assert.deepEqual(v3InboxMediaTitle(media("application/pdf", "Договор.pdf", "PDF")), { text: "Договор.pdf", showFileName: true });
+  assert.deepEqual(v3InboxMediaTitle(media("application/octet-stream", null, "Файл")), { text: "Файл", showFileName: true });
+  // Not yet downloaded: no preview, so the row keeps its name line (the kind until the file arrives).
+  assert.deepEqual(v3InboxMediaTitle(media(null, null, "Файл", "processing")), { text: "Файл", showFileName: true });
 });

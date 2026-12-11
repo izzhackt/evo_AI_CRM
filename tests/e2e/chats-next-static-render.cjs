@@ -110,7 +110,7 @@ async function buildPage(kind, name, actor) {
   return { element, scenario, search: new URLSearchParams(scenario.search).toString(), pathname: page.pathname };
 }
 
-const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-case-only"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
+const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
 const MODES = [
   // Имена режимов прежние (их читают тесты); переключателя «Нового вида» больше нет — вид один для всех.
   ["admin-cookie", fx.ACTORS.admin], ["admin-no-cookie", fx.ACTORS.admin],

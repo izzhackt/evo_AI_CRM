@@ -398,6 +398,8 @@ export function InboxChat({
   const [checkFailed, setCheckFailed] = useState<readonly string[]>([]);
 
   const canSend = chat.replyAccess === "allowed" || chat.replyAccess === "attention";
+  /** Строка поля ответа, куда окно ИИ ставит свою кнопку. */
+  const [aiSlot, setAiSlot] = useState<HTMLElement | null>(null);
   const canAct = chat.replyAccess !== "no_permission" && chat.replyAccess !== "preview";
   const messageIds = useMemo(() => new Set(feed.known.map((message) => message.id)), [feed.known]);
   const inFlight = useMemo(() => new Set(store.inFlight), [store.inFlight]);
@@ -707,7 +709,6 @@ export function InboxChat({
           aria-label={`Переписка: ${person}`}
           tabIndex={0}
           onScroll={onScroll}
-          data-ai-space={assistant && canSend ? "" : undefined}
           className="v3-inbox-feed min-h-0 flex-1 overflow-y-auto overscroll-contain bg-bg px-3 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring @2xl:px-5"
         >
           {feed.hasOlder ? (
@@ -771,7 +772,7 @@ export function InboxChat({
             conversationId={conversationId}
             latestInboundMessageId={chat.latestInboundMessageId}
             config={assistant}
-            lifted={showJump}
+            triggerSlot={aiSlot}
             fieldHasText={store.draft.trim() !== ""}
             onInsert={insertFromAssistant}
           />
@@ -795,6 +796,7 @@ export function InboxChat({
           blocked={blocked}
           textareaRef={textarea}
           aiAdded={aiAdded > 0}
+          aiSlotRef={assistant ? setAiSlot : undefined}
           disabled={chat.replyAccess === "attention"}
         >
           {chat.replyAccess === "attention" ? (

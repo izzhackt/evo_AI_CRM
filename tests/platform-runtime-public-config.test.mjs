@@ -46,6 +46,9 @@ function chatLibs() {
     "@/lib/team-chat-channel-time-label": loadSource("src/lib/team-chat-channel-time-label.ts", {
       "./platform-organization-time.ts": orgTime, "./team-chat-channel-preview-time.ts": previewTime,
     }),
+    // Day dividers of the feed use the WhatsApp chat's labels (11.12.2026): a pure formatter with no environment or
+    // network access; this test is about the public config boundary, so the label itself is stubbed.
+    "@/lib/v3/whatsapp-chat": { chatDayLabel: () => "" },
   };
 }
 
@@ -128,6 +131,7 @@ test("chat connects with supplied public config in an env-free browser and keeps
     "@/lib/supabase/config": loadSource("src/lib/supabase/config.ts", {}, { process: { env: {} } }),
     "./TeamChatComposer": { TeamChatComposer: "Composer" },
     "./TeamChatMessageRow": { TeamChatMessageRow: "MessageRow" },
+    "./TeamChatHeading": { TeamChatHeading: "Heading" },
     "./useTeamChatSeen": seenHook,
     "./team-chat.module.css": { default: {} },
   }, { process: { env: {} }, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
@@ -177,7 +181,8 @@ test("revocation remains terminal when an earlier context request rejects afterw
     "@/lib/platform-organization-time": loadSource("src/lib/platform-organization-time.ts"),
     "@/components/icons": loadSource("src/components/icons.tsx", { "react/jsx-runtime": jsxRuntime }),
     "./TeamChatComposer": { TeamChatComposer: "Composer" },
-    "./TeamChatMessageRow": { TeamChatMessageRow: "MessageRow" }, "./useTeamChatSeen": seenHook,
+    "./TeamChatMessageRow": { TeamChatMessageRow: "MessageRow" }, "./TeamChatHeading": { TeamChatHeading: "Heading" },
+    "./useTeamChatSeen": seenHook,
     "./team-chat.module.css": { default: {} },
   }, { setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
     document: { addEventListener() {}, removeEventListener() {} },

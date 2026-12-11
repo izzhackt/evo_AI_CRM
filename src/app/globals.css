@@ -154,6 +154,7 @@
   --color-danger-weak: var(--danger-weak);
   --color-info: var(--info);
   --color-info-weak: var(--info-weak);
+  --color-ack-read: var(--ack-read, var(--info));
 
   --color-background: var(--bg);
   --color-foreground: var(--text);

@@ -8,6 +8,7 @@
  * разметка сервера и гидратация совпадают и около полуночи.
  */
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
+import { shortPersonName } from "../../components/staff/queue/person-name.ts";
 import type { V3InboxMessageMedia } from "./inbox-media.ts";
 import { WAZZUP_READ_ONLY_LINE } from "./wazzup-words.ts";
 
@@ -207,17 +208,39 @@ export function ackWord(ack: WhatsAppAckName | null): string | null {
   }
 }
 
-/**
- * Откуда наше сообщение: «из CRM, Айгерим», «из CRM, вы», «с телефона»,
- * «Автоответчик» (ночью, P4). История — без пометки.
- */
-export function originWord(message: Pick<InboxChatMessage, "inbound" | "origin" | "senderName" | "senderIsViewer">): string | null {
+export type AckMark = "pending" | "sent" | "delivered" | "read" | "error";
+
+/** Какой значок рисует отметка: часы, одна галочка, две серые, две синие, «!»; нет отметки — нет значка. */
+export function ackMark(ack: WhatsAppAckName | null): AckMark | null {
+  switch (ack) {
+    case "PENDING": return "pending";
+    case "SERVER": return "sent";
+    case "DEVICE": return "delivered";
+    case "READ":
+    case "PLAYED": return "read";
+    case "ERROR": return "error";
+    default: return null;
+  }
+}
+
+/** Полное происхождение (подсказка и читалка): «из CRM, Айгерим Синтетическая», «из CRM, вы». */
+export function originWordFull(message: Pick<InboxChatMessage, "inbound" | "origin" | "senderName" | "senderIsViewer">): string | null {
   if (message.inbound) return null;
   if (message.origin === "autoreply") return AUTOREPLY_LABEL;
   if (message.origin === "crm") return message.senderIsViewer ? "из CRM, вы" : `из CRM, ${message.senderName ?? "сотрудник"}`;
   if (message.origin === "phone") return "с телефона";
   if (message.origin === "wazzup") return WAZZUP_ECHO_LABEL;
   return null;
+}
+
+/**
+ * Откуда наше сообщение, коротко: «Айгерим С.», «вы», «с телефона», «Автоответчик» (ночью, P4). История — без пометки.
+ * Полная фраза — `originWordFull` (в подсказке и для читалки).
+ */
+export function originWord(message: Pick<InboxChatMessage, "inbound" | "origin" | "senderName" | "senderIsViewer">): string | null {
+  if (message.inbound) return null;
+  if (message.origin === "crm") return message.senderIsViewer ? "вы" : shortPersonName(message.senderName ?? "сотрудник");
+  return originWordFull(message);
 }
 
 /** Подпись ответа продавца из amoCRM или Wazzup (план Wazzup §8). */

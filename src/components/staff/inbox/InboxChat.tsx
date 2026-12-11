@@ -20,6 +20,7 @@ import {
   sendPlatformWhatsAppMessageAction,
 } from "@/lib/platform-provider-actions";
 import type { V3InboxSort } from "@/lib/v3/inbox-href";
+import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
 import {
@@ -31,8 +32,6 @@ import {
   WHATSAPP_CHAT_QUEUED_RETRY_LIMIT,
   WHATSAPP_CHAT_TEXT_LIMIT,
   autoreplyOnBehalf,
-  chatDayKey,
-  chatDayLabel,
   chatTextLength,
   chatTime,
   isRefusal,
@@ -58,6 +57,8 @@ import { InboxAiAssistant, type InboxAssistantConfig } from "./InboxAiAssistant"
 import { InboxComposer } from "./InboxComposer";
 import { InboxMessageMedia } from "./InboxMessageMedia";
 import { MessageAck } from "./MessageAck";
+import { InboxEventRow } from "./InboxEventRow";
+import { feedEntries, newestFeedKey } from "./feed-entries";
 import { useInboxPulse } from "./useInboxPulse";
 
 /** Часы ленты: «не ушло» и «итог неизвестен» зависят от времени, а не только от сервера. */
@@ -71,14 +72,11 @@ export type InboxChatData = Readonly<{
   attempts: readonly InboxChatAttempt[];
   latestInboundMessageId: string | null;
   replyAccess: InboxReplyAccess;
+  /** События CRM по лиду (миграция 432); нет — пусто. */
+  events?: readonly LeadTimelineEvent[];
   readAt: string;
   pulse: string;
 }>;
-
-type FeedEntry =
-  | Readonly<{ kind: "day"; key: string; label: string }>
-  | Readonly<{ kind: "message"; key: string; message: InboxChatMessage }>
-  | Readonly<{ kind: "outgoing"; key: string; bubble: OutgoingBubble }>;
 
 function compareMessages(left: InboxChatMessage, right: InboxChatMessage): number {
   if (left.createdAt !== right.createdAt) return left.createdAt < right.createdAt ? -1 : 1;
@@ -109,33 +107,6 @@ function mergeAttachmentContexts(
     ...base,
     requestIdsByMediaId: Object.freeze({ ...older.requestIdsByMediaId, ...base.requestIdsByMediaId }),
   });
-}
-
-function feedEntries(
-  messages: readonly InboxChatMessage[],
-  bubbles: readonly OutgoingBubble[],
-  readAt: string,
-  hasOlder: boolean,
-): readonly FeedEntry[] {
-  // Отправки старше загруженной части ленты стоят на своём месте, когда та
-  // будет загружена («Показать ранее»), а не в начале ленты.
-  const oldest = messages[0]?.createdAt ?? null;
-  const visibleBubbles = hasOlder && oldest ? bubbles.filter((bubble) => bubble.at >= oldest) : bubbles;
-  const timeline: Array<Readonly<{ at: string; entry: FeedEntry }>> = [
-    ...messages.map((message) => ({ at: message.createdAt, entry: { kind: "message", key: `m:${message.id}`, message } as FeedEntry })),
-    ...visibleBubbles.map((bubble) => ({ at: bubble.at, entry: { kind: "outgoing", key: `o:${bubble.key}`, bubble } as FeedEntry })),
-  ].sort((left, right) => (left.at < right.at ? -1 : left.at > right.at ? 1 : 0));
-  const entries: FeedEntry[] = [];
-  let day = "";
-  for (const item of timeline) {
-    const key = chatDayKey(item.at);
-    if (key && key !== day) {
-      day = key;
-      entries.push({ kind: "day", key: `d:${key}`, label: chatDayLabel(item.at, readAt) });
-    }
-    entries.push(item.entry);
-  }
-  return entries;
 }
 
 /**
@@ -393,9 +364,14 @@ export function InboxChat({
 
   // Сообщения, однажды показанные, остаются в ленте: новые сдвигают окно
   // последних 50, а «Показать ранее» добавляет более ранние.
-  const [feed, setFeed] = useState(() => ({ source: chat.messages, known: chat.messages, hasOlder: chat.hasOlder }));
+  const [feed, setFeed] = useState(() => ({ source: chat.messages, known: chat.messages, hasOlder: chat.hasOlder, events: chat.events ?? [] }));
   if (feed.source !== chat.messages) {
-    setFeed((previous) => ({ source: chat.messages, known: mergeMessages(previous.known, chat.messages), hasOlder: previous.hasOlder }));
+    setFeed((previous) => ({
+      source: chat.messages,
+      known: mergeMessages(previous.known, chat.messages),
+      hasOlder: previous.hasOlder,
+      events: mergeLeadTimelineEvents(previous.events, chat.events ?? []),
+    }));
   }
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderFailed, setOlderFailed] = useState(false);
@@ -432,10 +408,11 @@ export function InboxChat({
     [chat.attempts, store.local, messageIds, inFlight, now],
   );
   const entries = useMemo(
-    () => feedEntries(feed.known, bubbles, chat.readAt, feed.hasOlder),
-    [feed.known, bubbles, chat.readAt, feed.hasOlder],
+    () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder),
+    [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder],
   );
-  const newestKey = entries.at(-1)?.key ?? "";
+  // События CRM не сообщения: «Новые сообщения» они не вызывают.
+  const newestKey = newestFeedKey(entries);
   const [view, setView] = useState({ atBottom: true, seenNewest: newestKey });
   const showJump = !view.atBottom && newestKey !== view.seenNewest;
 
@@ -683,10 +660,11 @@ export function InboxChat({
         messages: InboxChatMessage[];
         hasOlder: boolean;
         attachmentContext?: V3InboxMediaAttachmentContext | null;
+        events?: LeadTimelineEvent[];
       };
       if (!Array.isArray(body.messages) || typeof body.hasOlder !== "boolean") throw new Error("older_unavailable");
       if (node) anchor.current = { height: node.scrollHeight, top: node.scrollTop };
-      setFeed((previous) => ({ ...previous, known: mergeMessages(previous.known, body.messages), hasOlder: body.hasOlder }));
+      setFeed((previous) => ({ ...previous, known: mergeMessages(previous.known, body.messages), hasOlder: body.hasOlder, events: mergeLeadTimelineEvents(previous.events, Array.isArray(body.events) ? body.events : []) }));
       const older = body.attachmentContext ?? null;
       if (older && older.conversationId === conversationId) {
         setOlderAttachments((previous) => mergeAttachmentContexts(previous, older));
@@ -756,6 +734,7 @@ export function InboxChat({
                   </li>
                 );
               }
+              if (entry.kind === "event") return <InboxEventRow key={entry.key} event={entry.event} />;
               if (entry.kind === "message") {
                 return <MessageBubble key={entry.key} message={entry.message} attachmentContext={attachmentContext} />;
               }

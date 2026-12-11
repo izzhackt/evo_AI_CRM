@@ -64,6 +64,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "knowledge-surface.ts",
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
+    "lead-contact-source.ts", // телефон и направление лида после создания (438, 11.12.2026): RPC сотрудника от его имени
     "lead-sale-conditions-source.ts",
     "manual-lead-source.ts",
     "marketing-next-props.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
@@ -183,6 +184,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "knowledge-source.ts",
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
+    "lead-contact-source.ts", // телефон и направление лида после создания (438, 11.12.2026): RPC сотрудника от его имени
     "lead-sale-conditions-source.ts",
     "manual-lead-source.ts",
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)

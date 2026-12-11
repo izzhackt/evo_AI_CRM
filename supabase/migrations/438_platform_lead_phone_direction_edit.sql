@@ -1,4 +1,4 @@
--- 437: edit a lead's phone and interest direction after creation (owner 11.12.2026:
+-- 438: edit a lead's phone and interest direction after creation (owner 11.12.2026:
 -- «Да, сразу с правкой» - the new side panel of the WhatsApp chat; the panel is a later PR).
 --
 -- Today both are written only at creation (create_manual_sales_lead 143, the sales-report handoff 174).
@@ -195,9 +195,9 @@ RETURNS JSONB LANGUAGE SQL VOLATILE SECURITY INVOKER SET search_path = '' AS $$
 $$;
 
 COMMENT ON FUNCTION platform.set_lead_phone_v1(UUID, UUID, TEXT, TEXT) IS
-  '437: correct the phone of the lead''s client (canonical +country form). Refuses a number of another active client (23505 lead_contact_phone_taken), a stale expected phone (PT409), no access (42501); idempotent by request id. Conversation links are not touched.';
+  '438: correct the phone of the lead''s client (canonical +country form). Refuses a number of another active client (23505 lead_contact_phone_taken), a stale expected phone (PT409), no access (42501); idempotent by request id. Conversation links are not touched.';
 COMMENT ON FUNCTION platform.set_lead_direction_v1(UUID, UUID, TEXT, TEXT) IS
-  '437: set or clear (NULL) the lead''s interest direction (CN, MY, EU, AE, TR by the column CHECK). Stale expected value PT409, no access 42501; idempotent by request id.';
+  '438: set or clear (NULL) the lead''s interest direction (CN, MY, EU, AE, TR by the column CHECK). Stale expected value PT409, no access 42501; idempotent by request id.';
 
 REVOKE ALL ON FUNCTION private.lead_contact_actor(UUID),
   private.set_lead_phone_v1(UUID, UUID, TEXT, TEXT), private.set_lead_direction_v1(UUID, UUID, TEXT, TEXT),
@@ -208,7 +208,7 @@ GRANT EXECUTE ON FUNCTION
   platform.set_lead_phone_v1(UUID, UUID, TEXT, TEXT), platform.set_lead_direction_v1(UUID, UUID, TEXT, TEXT)
   TO authenticated;
 
-DO $a437_verify$
+DO $a438_verify$
 DECLARE routine RECORD;
 BEGIN
   FOR routine IN SELECT p.oid::REGPROCEDURE AS signature, p.prosecdef, p.proconfig FROM pg_catalog.pg_proc p
@@ -222,14 +222,14 @@ BEGIN
       OR has_function_privilege('authenticated', routine.signature, 'EXECUTE') IS DISTINCT FROM (routine.signature::TEXT NOT LIKE 'private.lead_contact_actor%')
       OR (routine.signature::TEXT LIKE 'platform.%' AND routine.prosecdef)
       OR (routine.signature::TEXT LIKE 'private.%' AND NOT routine.prosecdef)
-    THEN RAISE EXCEPTION 'a437_lead_contact_edit_verification_failed: %', routine.signature; END IF;
+    THEN RAISE EXCEPTION 'a438_lead_contact_edit_verification_failed: %', routine.signature; END IF;
   END LOOP;
   IF to_regprocedure('platform_private.admissions_direct_phone(text)') IS NULL
     OR to_regprocedure('platform_private.person_phone_match_keys(text)') IS NULL
     OR to_regprocedure('platform_private.staff_can_access(uuid,uuid,text,text,uuid)') IS NULL
-  THEN RAISE EXCEPTION 'a437_lead_contact_edit_verification_failed: anchor drift'; END IF;
+  THEN RAISE EXCEPTION 'a438_lead_contact_edit_verification_failed: anchor drift'; END IF;
 END
-$a437_verify$;
+$a438_verify$;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

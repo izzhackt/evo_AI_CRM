@@ -7,7 +7,7 @@ import { exactActionStringFields } from "./server/action-form-fields";
 import { setLeadDirection, setLeadPhone } from "./v3/lead-contact-source";
 
 /**
- * Правка телефона и направления лида (миграция 437). Форма — ровно перечисленные поля, лишние и повторные
+ * Правка телефона и направления лида (миграция 438). Форма — ровно перечисленные поля, лишние и повторные
  * отклоняются. Права проверяет база; просмотр роли ничего не пишет (отказ в источнике, до базы).
  */
 function invalid(previous: LeadContactEditState, fields: ReadonlyMap<string, string> | null): LeadContactEditState {

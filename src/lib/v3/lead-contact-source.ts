@@ -8,7 +8,7 @@ import {
 import { createSupabaseServerClient } from "../supabase/server.ts";
 
 /**
- * Телефон и направление лида после создания (миграция 437, `set_lead_phone_v1` / `set_lead_direction_v1`).
+ * Телефон и направление лида после создания (миграция 438, `set_lead_phone_v1` / `set_lead_direction_v1`).
  * Право проверяет база (`lead.sales.workflow.manage` на этом лиде); просмотр роли для базы неотличим
  * от admin, поэтому отказ — здесь, до любого вызова. Беседы и их привязки эта правка не трогает.
  */

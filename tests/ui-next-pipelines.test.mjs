@@ -121,7 +121,7 @@ test("свойства ленивых входов — данные: стран�
   // Те же чтения, что у прежней страницы: доска получает данные и права, а не готовый вид; панель записи и форма плана — серверные части.
   for (const key of ["stages", "leads", "ownerOptions", "actor", "requestIds", "filteredStage", "today", "toolbar"]) assert.ok(boardProps["next-sales"].includes(key), `доска продаж: ${key}`);
   for (const key of ["rows", "tab", "query", "boardUnavailable", "truncated", "tabs", "toolbar"]) assert.ok(boardProps["next-admissions"].includes(key), `доска поступления: ${key}`);
-  for (const key of ["headline", "money", "table", "cash", "plan", "toolbar", "period", "dynamics", "tabs", "managers"]) assert.ok(reportProps.report.includes(key), `отчёт: ${key}`);
+  for (const key of ["band", "bandActions", "table", "cash", "plan", "toolbar", "period", "dynamics", "tabs", "managers"]) assert.ok(reportProps.report.includes(key), `отчёт: ${key}`);
 });
 
 /* ---------------------------------------------------------------- «Воронка продаж»: те же лиды, срезы, фильтры и действия */
@@ -251,54 +251,56 @@ test("«Отчёт продаж»: те же записи, деньги, ост�
   const rowsOf = (html, selector) => [...html.matchAll(selector)].map((match) => match[0]);
   const nextTable = next.slice(next.indexOf('data-slot="data-table"'));
   const nextRows = rowsOf(nextTable.slice(nextTable.indexOf("<tbody"), nextTable.indexOf("</tbody>")), /<tr[ >][\s\S]*?<\/tr>/gu);
-  assert.equal(nextRows.length, 8, "те же 8 записей");
+  assert.equal(nextRows.length, 7, "7 записей сентября по дате продажи (запись без даты — в своём срезе)");
   const money = (html) => [...new Set(html.match(/(?<![\d.])(?:\d{1,3}(?:[\s  ]\d{3})+|\d+)[\s  ](?:USD|KGS)/gu) ?? [])].map((item) => item.replace(/\s+/gu, " ").trim()).sort();
   const names = (html) => text(html).match(/(Алина|Айжан|Тимур|Бекзат|Данияр|Руслан|Эльвира|Нурлан)\S*/gu);
-  for (let index = 0; index < 8; index += 1) {
+  for (let index = 0; index < 7; index += 1) {
     assert.ok(money(text(nextRows[index])).length > 0 || index >= 0, `запись ${index + 1}: суммы`);
     assert.equal(names(nextRows[index]).length > 0, true, `запись ${index + 1}: имя`);
   }
   // Слово отказа, «Уточнить», причина «остатка нет» — те же слова.
-  for (const word of ["Отказ, оплачено частично", "нет даты продажи", "оплата в другой валюте без суммы в валюте договора", "стоимость не разобрана", "Статус не указан"]) assert.match(text(next), new RegExp(word, "u"), word);
-  // Продажи, план, суммы по валютам, сноска о том, что не вошло, строка отказа — одни числа и слова.
-  assert.match(text(next), /План 35 осталось 29/u);
-  for (const sentence of [/Не вошли: без стоимости — 1 запись, оплата не указана — 1 запись\./u,
-    /Отказ — 1 запись; по ним оплачено 600 USD\. В продажи и суммы ниже они не входят\./u, /Не входят: без даты продажи — 1 запись/u]) {
-    assert.match(text(next), sentence, "новый вид");
-  }
-  // Основа сумм и правила «Сумм» — за «?» (15.11.2026, решение упростить отчёт): на карточке их нет, кнопка «?» есть; текст пояснения проверяет браузерный прогон.
-  const moneyCard = next.slice(next.indexOf('data-testid="sales-money-summary"'), next.indexOf('data-testid="sales-report-toolbar"'));
-  assert.doesNotMatch(text(moneyCard), /Суммы по 7|Остаток не считается|Валюты не пересчитываются/u, "пояснения не на карточке");
-  assert.match(next, /aria-label="Пояснение: Суммы"/u, "«?» у заголовка «Суммы»");
-  for (const line of ["KGS", "USD"]) assert.match(next, new RegExp(`data-money-line="${line}"`, "u"));
+  for (const word of ["Отказ, оплачено частично", "стоимость не разобрана", "Статус не указан"]) assert.match(text(next), new RegExp(word, "u"), word);
+  // 427 (11.12.2026): записи месяца — по дате продажи, запись без даты в список месяца не входит, о ней сказано в сводке.
+  assert.doesNotMatch(text(next), /Бекзат Тестов/u, "запись без даты продажи — не в списке месяца");
+  // Оплата в сомах по договору в долларах: под суммой — сколько это в валюте договора по курсу EVO.
+  assert.match(text(next).replace(/\u00a0/gu, " "), /514,29 USD по курсу EVO/u);
+  // Сводка, сноски и курс — одни числа и слова с таблицей и «Продажами по менеджерам».
+  const band = text(next.slice(next.indexOf('data-testid="v3-sales-summary"'), next.indexOf('data-testid="sales-manager-summary"'))).replace(/\u00a0/gu, " ");
+  assert.match(band, /Стоимость 120 000 KGS 6 300 USD Оплачено 50 000 KGS 1 714,29 USD Долг 70 000 KGS 3 085,71 USD/u);
+  for (const sentence of [/Без даты продажи — 1 запись: в отчёт месяца не входят\. Показать/u, /Отказ — 1 запись, по ним оплачено 600 USD: в продажи и суммы не входят\./u,
+    /Долг не посчитан по 2 продажам: нет стоимости — 1, оплата не указана — 1\./u, /Курс EVO: 1 USD = 87,5 KGS · EUR — не задан/u]) assert.match(band, sentence);
+  assert.match(next, /href="[^"]*sale=undated[^"]*"[^>]*>Показать</u, "«Показать» ведёт в срез записей без даты");
+  const totalAt = next.indexOf('data-summary-row="total"');
+  const total = text(next.slice(next.lastIndexOf("<tr", totalAt), next.indexOf("</tr>", totalAt) + 5)).replace(/\u00a0/gu, " ");
+  assert.match(total, /^Итого 6 120 000 KGS 6 300 USD 70 000 KGS 3 085,71 USD$/u, "итог по менеджерам равен сводке");
 });
 
 test("«Отчёт продаж»: «Продажи» и «План» — одна сводка, «Изменить план» в ней; отдельной карточки «План месяца» нет (15.11.2026: вкладка перегружена)", () => {
   const next = report.get("admin-cookie");
-  const summary = next.slice(next.indexOf('data-testid="v3-sales-summary"'), next.indexOf('data-testid="v3-sales-headline-notes"'));
-  assert.match(text(summary), /Продажи 6 по дате продажи, без архива План 35 осталось 29 Изменить план/u, "число плана и его действие — в сводке");
+  const summary = next.slice(next.indexOf('data-testid="v3-sales-summary"'), next.indexOf('data-testid="sales-manager-summary"'));
+  assert.match(text(summary), /Продажи 6 план 35 · осталось 29 Стоимость .* Изменить план Курс EVO/u, "число плана и его действие — в сводке");
   assert.doesNotMatch(next, />План месяца<\/h2>/u, "отдельной карточки внизу нет");
   assert.doesNotMatch(text(next), /План на месяц: 35/u, "то же число второй раз предложением не повторяется");
   // Сводки нет (чтение не удалось) — план остаётся отдельной карточкой, как раньше.
-  assert.match(read("src/components/staff/sales-next/SalesReportNextPage.tsx"), /plan && headline\?\.kind !== "ok" \? <SalesPlanCard \{\.\.\.plan\} \/> : null/u);
+  assert.match(read("src/components/staff/sales-next/SalesReportNextPage.tsx"), /plan && !band \? <SalesPlanCard \{\.\.\.plan\} \/> : null/u);
 });
 
 test("«Отчёт продаж»: о плане, которого не прочли, не сказано ничего — «не задан» только при удавшемся чтении (нет чтения — нет числа)", () => {
   // Чтение плана не удалось: сказано про сбой, а «не задан» не утверждается — ни в новом, ни в прежнем виде.
   for (const name of ["admin-cookie-management-unavailable", "admin-no-cookie-management-unavailable"]) {
     assert.match(text(report.get(name)), /Не удалось проверить доступ к плану и переносу данных\./u, `${name}: сбой на виду`);
-    assert.doesNotMatch(text(report.get(name)), /План на месяц не задан|Текущий план: не задан/u, `${name}: «не задан» не утверждается без чтения`);
+    assert.doesNotMatch(text(report.get(name)), /план не задан|План на месяц не задан|Текущий план: не задан/iu, `${name}: «не задан» не утверждается без чтения`);
     assert.doesNotMatch(text(report.get(name)), /План на месяц: \d/u, name);
   }
   // Чтение удалось, плана нет: так и сказано в сводке, числа плана нет.
   const none = report.get("admin-cookie-no-plan");
-  assert.match(text(none), /План не задан Изменить план/u);
-  assert.doesNotMatch(text(none), /План 35/u);
+  assert.match(text(none), /Продажи 6 план не задан/u);
+  assert.doesNotMatch(text(none), /план 35/iu);
 });
 
-test("«Отчёт продаж»: таблицы сумм и поступлений лежат в прокручиваемой области, а не растягивают карточку; панель записи без действий — без пустого подвала", () => {
+test("«Отчёт продаж»: таблица поступлений лежит в прокручиваемой области, а не растягивают карточку; панель записи без действий — без пустого подвала", () => {
   const next = report.get("admin-cookie");
-  for (const [testId, region] of [["sales-money-table", "Суммы по валютам"], ["sales-cash-totals", "Поступления и возвраты по валютам"]]) {
+  for (const [testId, region] of [["sales-cash-totals", "Поступления и возвраты по валютам"]]) {
     const at = next.indexOf(`data-testid="${testId}"`);
     assert.ok(at > 0, testId);
     const tag = next.lastIndexOf("<table", at);
@@ -329,7 +331,7 @@ test("«Отчёт продаж»: в клиентские свойства та
   for (const field of ["phone", "notes", "sourceSha256", "sourceKey", "contractNumber", "statusRaw"]) assert.doesNotMatch(rowType, new RegExp(`\\b${field}\\b`, "u"), field);
   const rows = read("src/components/staff/sales-next/sales-next-rows.ts");
   assert.match(rows, /salesRowReview\(row\)/u);
-  assert.match(rows, /salesRowRemainder\(row\)/u);
+  assert.match(rows, /salesRowRemainder\(row, ctx\.rates\)/u);
   assert.match(rows, /salesWithdrawalWord\(row\.withdrawal\.kind\)/u);
   const view = read("src/components/staff/sales-next/SalesRegisterNextView.tsx");
   assert.match(view, /readSalesRegisterPage\(actor, query\)/u, "те же чтения, что у прежнего вида");
@@ -397,8 +399,8 @@ test("новые файлы короче 150 строк, собраны из н�
   assert.match(read("src/components/staff/pipeline-next/LeadSheetNext.tsx"), /<DetailSheet/u);
   assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /PageShell[\s\S]*SectionTabs/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /<DataTable[\s\S]*<DetailSheet/u);
-  assert.match(read("src/components/staff/sales-next/SalesHeadlineTiles.tsx"), /<Card size="sm"/u);
-  assert.match(read("src/components/staff/sales-next/SalesMoneyCard.tsx"), /WidgetCard/u);
+  assert.match(read("src/components/staff/sales-next/SalesSummaryBand.tsx"), /<Card size="sm"/u);
+  assert.match(read("src/components/staff/sales-next/SalesRateSheet.tsx"), /<DetailSheet/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /^"use client";/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /searchable=\{false\}[\s\S]*paginate=\{false\}/u, "поиск, фильтры и страницы ведёт сервер");
 });
@@ -424,7 +426,7 @@ test("правила нового вида: доски — карточки на
   assert.match(read("src/components/staff/sales-next/SalesCashCard.tsx"), /help="Подтверждённые финансовые события/u);
   // Предупреждения остаются на виду: сбой чтения, граница роли, неполный итог.
   assert.match(read("src/components/staff/sales-next/SalesReportNextPage.tsx"), /role=\{alert\.role\}/u);
-  assert.match(read("src/components/staff/sales-next/SalesMoneyCard.tsx"), /\{data\.warning\}/u);
+  assert.match(read("src/components/staff/sales-next/SalesSummaryBand.tsx"), /data\.notes\.map/u);
   assert.match(read("src/components/staff/sales-next/SalesFramesNext.tsx"), /Записи продаж вашей роли недоступны/u);
 });
 
@@ -448,9 +450,9 @@ test("подвал панели лида: «Открыть карточку ли
   assert.match(read("DESIGN.md"), /в подвале одной строкой и на телефоне/u);
 });
 
-test("«Суммы» и «Поступления и возвраты»: от 34rem карточки — таблица, уже — стопка по валютам с теми же числами и словами; ни одно число не прячется за прокруткой", () => {
+test("«Поступления и возвраты»: от 34rem карточки — таблица, уже — стопка по валютам с теми же числами и словами; ни одно число не прячется за прокруткой", () => {
   const next = report.get("admin-cookie");
-  for (const [tableId, stackId, region] of [["sales-money-table", "sales-money-stack", "Суммы по валютам"], ["sales-cash-totals", "sales-cash-stack", "Поступления и возвраты по валютам"]]) {
+  for (const [tableId, stackId, region] of [["sales-cash-totals", "sales-cash-stack", "Поступления и возвраты по валютам"]]) {
     const tableAt = next.indexOf(`data-testid="${tableId}"`);
     const stackAt = next.indexOf(`data-testid="${stackId}"`);
     assert.ok(tableAt > 0 && stackAt > 0, `${tableId}: есть и таблица, и стопка`);
@@ -472,10 +474,6 @@ test("«Суммы» и «Поступления и возвраты»: от 34r
   const cash = next.slice(next.indexOf('data-testid="sales-cash-stack"'), next.indexOf("</ul>", next.indexOf('data-testid="sales-cash-stack"')));
   assert.match(text(cash), /USD Получено .* Возвращено .* Итого .* KGS Получено/u);
   assert.match(cash, /<dd class="m-0 text-right tabular-nums font-semibold">/u);
-  const money = next.slice(next.indexOf('data-testid="sales-money-stack"'), next.indexOf("</ul>", next.indexOf('data-testid="sales-money-stack"')));
-  assert.match(text(money), /Остаток/u);
-  assert.match(money, /data-stack-key="USD&gt;KGS"/u, "пара валют — отдельный блок, остатка у неё нет");
-  assert.match(text(money.slice(money.indexOf('data-stack-key="USD&gt;KGS"'))), /остаток не считается/u);
   assert.match(read("DESIGN.md"), /SalesCurrencyStack/u, "каталог назвал стопку");
 });
 

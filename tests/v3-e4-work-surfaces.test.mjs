@@ -207,7 +207,7 @@ test("«Отчёт продаж»: «Уточнить» names the server's reaso
     row(), row({ archived: true }), row({ serviceCostMinor: null, serviceCostCurrency: null, paidMinor: null, paidCurrency: null, paidRaw: "" }),
     row({ paidMinor: null, paidCurrency: null, paidRaw: "половина" }), row({ paidMinor: null, paidCurrency: null, paidRaw: " " }), row({ paidCurrency: "KGS" }),
   ].map((one) => { const why = salesRowNoRemainder(one); return why && SALES_NO_REMAINDER_TEXT[why]; }),
-  [null, "в архиве", "нет стоимости", "оплата не разобрана", "оплата не указана", "оплата в другой валюте без суммы в валюте договора"]);
+  [null, "в архиве", "нет стоимости", "оплата не разобрана", "оплата не указана", "оплата в другой валюте, нет курса EVO"]);
 
   const summary = salesMoneySummary([
     row(), row({ paidMinor: null, paidCurrency: null, paidRaw: "" }),
@@ -502,7 +502,7 @@ test("rendered «Отчёт продаж»: stepper, plan headline, sums by curr
   // Строки в одну линию: причины «Уточнить» словами из ключей сервера (253) или «Сверено»; менеджер — имя ключа.
   assert.match(text(report), /Студент Страна · программа Менеджер Дата Стоимость Оплачено Остаток Уточнить/u);
   assert.match(text(report), /Бекзат Тестов Малайзия · Бакалавриат Санжар Эскизов — 1 500 USD 600 USD остаток 900 USD нет даты продажи/u);
-  assert.match(text(report), /Руслан Прототипов Малайзия · Бакалавриат Айдана Макетова 03\.09 1 800 USD 45 000 KGS остаток — \(оплата в другой валюте без суммы в валюте договора\) нет суммы в валюте договора/u);
+  assert.match(text(report), /Руслан Прототипов Малайзия · Бакалавриат Айдана Макетова 03\.09 1 800 USD 45 000 KGS остаток — \(оплата в другой валюте, нет курса EVO\) нет суммы в валюте договора/u);
   assert.match(text(report), /Айжан Примерова Малайзия · Бакалавриат Санжар Эскизов 20\.09 1 500 USD 600 USD остаток 900 USD Статус не указан/u);
   assert.doesNotMatch(text(report), /при переносе: статус оплаты не указан/u, "an unspecified status alone is not a reason to clarify");
   // Тихое слово 12 px, нейтральное, в том же столбце, что «Сверено»; «Уточнить» у такой записи нет.
@@ -592,7 +592,7 @@ test("rendered «Отчёт продаж»: the record opens in the right panel 
 
   // Оплата в другой валюте без суммы в валюте договора: пометка словами, остатка нет — и почему.
   const cross = text(pages.get("report-panel-cross").slice(pages.get("report-panel-cross").indexOf("<dialog")));
-  assert.match(cross, /Нужно уточнить: нет суммы в валюте договора Исправить запись Убрать Убрать из продаж Оплатил частично Не оплатил Заметка Убрать Отмена Стоимость 1 800 USD Оплачено 45 000 KGS Оплачено в валюте договора не указано Остаток — Остатка нет: оплата в другой валюте без суммы в валюте договора\./u);
+  assert.match(cross, /Нужно уточнить: нет суммы в валюте договора Исправить запись Убрать Убрать из продаж Оплатил частично Не оплатил Заметка Убрать Отмена Стоимость 1 800 USD Оплачено 45 000 KGS Оплачено в валюте договора не указано Остаток — Остатка нет: оплата в другой валюте, нет курса EVO\./u);
   // Форма: «Оплачено в валюте договора» — под «Оплачено», в валюте стоимости.
   const crossEdit = pages.get("report-panel-cross-edit");
   const field = crossEdit.indexOf('data-testid="sales-contract-amount"');

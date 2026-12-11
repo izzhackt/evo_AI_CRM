@@ -13,6 +13,7 @@ import type { LeadSaleConditions } from "./lead-sale-conditions-contract";
 import { refreshConfirmedSelfHandoffSession } from "./server/self-handoff-session";
 import { parseSalesRecordLeadLinkReceipt, type SalesRecordLeadLinkActionState, type SalesRecordLeadOption } from "./sales-record-lead-contract";
 import { parseSalesWithdrawalNote, parseSalesWithdrawalReceipt, type SalesWithdrawalActionState } from "./sales-withdrawal-contract";
+import { parseSalesEvoRates, parseSalesRateInput, SALES_RATE_CURRENCIES, type SalesRateCurrency } from "./sales-evo-rate";
 
 export type SalesRegisterActionState = Readonly<{
   status: "idle" | "saved" | "invalid" | "forbidden" | "stale" | "request_conflict" | "unavailable" | "already_transferred" | "conditions_missing";
@@ -402,4 +403,25 @@ export async function saveSalesManagerLabelAction(_previous: SalesManagerLabelAc
     revalidatePath("/finance");
     return result("saved");
   } catch { return result("unavailable"); }
+}
+
+/** «Курс EVO» отчёта (427): один курс на валюту; задаёт тот, кто задаёт план. Сервер проверяет право и значение сам. */
+export type SalesEvoRateActionState = Readonly<{ status: "idle" | "saved" | "invalid" | "forbidden" | "unavailable"; currency: string | null }>;
+export async function saveSalesEvoRateAction(_previous: SalesEvoRateActionState, form: FormData): Promise<SalesEvoRateActionState> {
+  const actor = await requirePlatformStaffActor();
+  const fields = exactActionStringFields(form, ["currency", "rate"]);
+  const currency = fields?.get("currency") ?? null;
+  if (!staffHasPermission(actor, "sales.register.target.manage") || isStaffPreview(actor)) return { status: "forbidden", currency };
+  const rate = parseSalesRateInput(fields?.get("rate"));
+  if (!fields || !currency || !(SALES_RATE_CURRENCIES as readonly string[]).includes(currency) || rate === null) return { status: "invalid", currency };
+  try {
+    const client = await createSupabaseServerClient();
+    const { data, error } = await client.schema("platform").rpc("staff_set_sales_fx_rate_v1", {
+      p_organization_id: actor.organizationId, p_currency: currency, p_kgs_per_unit: rate,
+    });
+    if (error) return { status: error.code === "42501" ? "forbidden" : error.code === "22023" ? "invalid" : "unavailable", currency };
+    if (parseSalesEvoRates(data)?.[currency as SalesRateCurrency] !== rate) return { status: "unavailable", currency };
+    revalidatePath("/finance");
+    return { status: "saved", currency };
+  } catch { return { status: "unavailable", currency }; }
 }

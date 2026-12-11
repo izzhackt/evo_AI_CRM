@@ -91,6 +91,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "requests-view.ts",
     "sales-board-funnel.ts", // #1067 (26.09.2026)
     "sales-dynamics-source.ts", // #1067 (26.09.2026)
+    "sales-evo-rate-source.ts", // «Курс EVO» отчёта продаж (427, 11.12.2026): platform.staff_sales_fx_rates_v1, session
     "sales-handoff-source.ts",
     "sales-numbers-source.ts",
     "sales-register-page.ts", // «Отчёт продаж»: общие чтения прежнего и «Нового вида» (27.10.2026)
@@ -203,6 +204,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     // it never matched the filtered `adapterFiles` and always failed this
     // assertion regardless of any inventory drift.
     "sales-dynamics-source.ts", // #1067 (26.09.2026)
+    "sales-evo-rate-source.ts", // «Курс EVO» отчёта продаж (427, 11.12.2026): platform.staff_sales_fx_rates_v1, session
     "sales-handoff-source.ts",
     "sales-numbers-source.ts",
     "sales-register-source.ts",

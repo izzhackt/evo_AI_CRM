@@ -72,7 +72,10 @@ function readReport(selection) {
   const end = mm ? `${selection.year}-${mm}-31` : `${selection.year}-12-31`;
   const inPeriod = (date) => date !== null && date >= first && date <= end;
   let rows = REPORT.rows.filter((one) => one.archived === Boolean(selection.archived));
-  rows = selection.saleSlice === "filed_elsewhere" ? rows.filter((one) => inPeriod(one.signingDate) && !inPeriod(one.reportMonth)) : rows.filter((one) => inPeriod(one.reportMonth));
+  // 427: рабочие записи — по дате продажи; архив — по ней же, без даты — по месяцу отчёта; срезы «без даты» и «дата в другом месяце» — по месяцу отчёта.
+  rows = selection.saleSlice === "filed_elsewhere" ? rows.filter((one) => inPeriod(one.signingDate) && !inPeriod(one.reportMonth))
+    : selection.saleSlice || selection.archived ? rows.filter((one) => (selection.saleSlice || one.signingDate === null ? inPeriod(one.reportMonth) : inPeriod(one.signingDate)))
+      : rows.filter((one) => inPeriod(one.signingDate));
   if (selection.saleSlice === "undated") rows = rows.filter((one) => one.signingDate === null);
   else if (selection.saleSlice === "other_sale_date") rows = rows.filter((one) => one.signingDate !== null && !inPeriod(one.signingDate));
   if (selection.needsReview != null) rows = rows.filter((one) => one.needsReview === selection.needsReview);
@@ -142,6 +145,8 @@ const STUBS = {
   "@/lib/v3/finance-entry-source": { readMonthlyPaymentSummary: async () => ({ status: "ready", totals: [
     { currency: "USD", paymentsMinor: "1250000", refundsMinor: "150000", netMinor: "1100000", eventCount: "9" },
     { currency: "KGS", paymentsMinor: "9000000", refundsMinor: "0", netMinor: "9000000", eventCount: "2" }] }) },
+  // Курс EVO (427): задан только доллар — у оплаты в сомах по договору в долларах долг считается, евро «не задан».
+  "@/lib/v3/sales-evo-rate-source": { readSalesEvoRates: async () => ({ USD: 87.5 }) },
   "@/lib/v3/sales-numbers-source": { readSalesCount: async (_actor, period) => countFor(period), readLeadHandoffStrip: async () => ({ status: "unavailable" }) },
   "@/lib/platform-sales": { getPlatformSalesLead: async () => null },
   "@/lib/v3/sales-dynamics-source": { readSalesDynamics: async (_actor, period) => ({
@@ -161,6 +166,7 @@ const STUBS = {
     searchSalesRecordLeadOptionsAction: async () => [],
     saveSalesRegisterAction: async (previous) => previous,
     saveSalesTargetAction: async (previous) => previous,
+    saveSalesEvoRateAction: async (previous) => previous,
     importSalesRegisterAction: async (previous) => previous,
     searchSalesRegisterStudentsAction: async () => [],
     readSalesReportConditionsPreviewAction: async () => null,

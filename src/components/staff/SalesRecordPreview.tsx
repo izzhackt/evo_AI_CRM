@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 import { btnGhostCls } from "@/components/ui";
 import type { SalesRegisterRow } from "@/lib/platform-sales-register-contract";
 import {
-  SALES_NO_REMAINDER_TEXT, SALES_STATUS_MISSING_TEXT, salesDay, salesReportMonth, salesRowContractPaid, salesRowNoRemainder, salesRowRemainder, salesRowReview,
+  SALES_NO_REMAINDER_TEXT, SALES_STATUS_MISSING_TEXT, salesDay, salesReportMonth, salesRowContractPaidAt, salesRowNoRemainder, salesRowRemainder, salesRowReview,
   salesWithdrawalTone,
 } from "@/lib/sales-register-view";
+import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import { ORG_TIMEZONE } from "@/lib/v3/period";
 import { salesWithdrawalWord } from "@/lib/v3/wording";
 import { StatusChip } from "./blocks/StatusChip";
@@ -69,7 +70,7 @@ function Amount({ minor, currency, raw }: { minor: number | null; currency: stri
  * клиента» — шапка общей боковой панели (`SidePanel`, `salesRecordPanelHeader`);
  * раздел называет её заголовок `panelHeadingId`.
  */
-export function SalesRecordPreview({ record, backHref, editHref, panelHeadingId, managerName, year, leadRow, withdrawalAction }: {
+export function SalesRecordPreview({ record, backHref, editHref, panelHeadingId, managerName, year, leadRow, withdrawalAction, rates }: {
   record: SalesRegisterRow | null; backHref: string; editHref: string | null; panelHeadingId: string;
   /** Имя менеджера по ключу написания (таблица владельца или написание). */
   managerName: string | null;
@@ -84,6 +85,8 @@ export function SalesRecordPreview({ record, backHref, editHref, panelHeadingId,
   leadRow?: ReactNode | null;
   /** «Убрать» / «Вернуть» (307) — рядом с «Исправить запись»; null — права или записи нет (архив). */
   withdrawalAction?: ReactNode | null;
+  /** Курс EVO (427): оплата в другой валюте пересчитывается в валюту договора, если менеджер не указал сумму сам. */
+  rates?: SalesEvoRates;
 }) {
   if (!record) return <section className="space-y-4" aria-labelledby={panelHeadingId}>
     <p role="alert" className="t-body-compact text-fg-2">Не удалось открыть запись. Возможно, доступ изменился или соединение прервалось.</p>
@@ -94,9 +97,9 @@ export function SalesRecordPreview({ record, backHref, editHref, panelHeadingId,
   const refusalWord = record.withdrawal ? salesWithdrawalWord(record.withdrawal.kind) : null;
   const refusalTone = record.withdrawal ? salesWithdrawalTone(record.withdrawal.kind) : null;
   const crossCurrency = record.serviceCostCurrency !== null && record.paidCurrency !== null && record.paidCurrency !== record.serviceCostCurrency;
-  const contractMinor = salesRowContractPaid(record);
-  const remainderMinor = salesRowRemainder(record);
-  const noRemainder = salesRowNoRemainder(record);
+  const contract = salesRowContractPaidAt(record, rates);
+  const remainderMinor = salesRowRemainder(record, rates);
+  const noRemainder = salesRowNoRemainder(record, rates);
   const raw = tidy(record.managerLabel);
   const manager = managerName ?? raw;
   const month = salesReportMonth(record.reportMonth);
@@ -151,7 +154,8 @@ export function SalesRecordPreview({ record, backHref, editHref, panelHeadingId,
         <dd className="text-right font-medium text-fg"><Amount minor={record.paidMinor} currency={record.paidCurrency} raw={record.paidRaw} /></dd></div>
       {crossCurrency ? <div className={moneyRow} data-record-contract=""><dt className="text-fg-2">Оплачено в валюте договора</dt>
         <dd className="text-right font-medium text-fg">
-          {contractMinor !== null ? <span className="tabular-nums">{money(contractMinor, record.serviceCostCurrency!)}</span> : <span className="text-fg-2">не указано</span>}
+          {contract !== null ? <span className="tabular-nums">{money(contract.minor, record.serviceCostCurrency!)}</span> : <span className="text-fg-2">не указано</span>}
+          {contract?.byRate ? <span className="block t-meta font-normal text-fg-2">по курсу EVO</span> : null}
         </dd></div> : null}
       <div className={moneyRow} data-record-remainder=""><dt className="text-fg-2">Остаток</dt>
         <dd className="text-right font-semibold text-fg">

@@ -4,12 +4,11 @@ import { EmptyState, PageShell, WidgetCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 
 import { SalesCashCard } from "./SalesCashCard";
-import { SalesHeadlineTiles } from "./SalesHeadlineTiles";
 import { SalesManagerSummaryCard } from "./SalesManagerSummaryCard";
-import { SalesMoneyCard } from "./SalesMoneyCard";
 import { SalesPlanCard } from "./SalesPlanCard";
 import { SalesRecordsTable, type SalesSheetContent } from "./SalesRecordsTable";
-import type { SalesCashData, SalesHeadlineData, SalesManagerSummaryData, SalesMoneyData, SalesRowData, SalesSavedData } from "./sales-next-types";
+import { SalesSummaryBand, type SalesBandActions } from "./SalesSummaryBand";
+import type { SalesBandData, SalesCashData, SalesManagersData, SalesRowData, SalesSavedData } from "./sales-next-types";
 
 type Link_ = Readonly<{ href: string; label: string }>;
 
@@ -17,10 +16,12 @@ export type SalesReportNextProps = Readonly<{
   period: React.ReactNode;
   addHref: string | null;
   alerts: readonly Readonly<{ role: "alert" | "status"; text: string }>[];
-  headline: SalesHeadlineData | null;
+  /** Сводка периода; null — архив или чтение не удалось. */
+  band: SalesBandData | null;
+  /** План, курс EVO и перенос данных в сводке (у тех, кому можно). */
+  bandActions: SalesBandActions | null;
   saved: SalesSavedData | null;
   failure: Readonly<{ text: string; link: Link_ }> | null;
-  money: SalesMoneyData | null;
   archive: string | null;
   toolbar: React.ReactNode;
   variantNote: boolean;
@@ -35,16 +36,16 @@ export type SalesReportNextProps = Readonly<{
   dynamics: React.ReactNode;
   /** Ряд вкладок «Финансов»: отчёт живёт вкладкой страницы, и её заголовок — «Финансы». */
   tabs?: React.ReactNode;
-  /** «Продажи по менеджерам» за выбранный месяц; null — сводки нет (год целиком, архив, слишком много записей). */
-  managers?: Readonly<{ data: SalesManagerSummaryData | null; caption: string; note: string | null }> | null;
+  /** «Продажи по менеджерам»; null — сводки нет (архив, слишком много записей). */
+  managers?: Readonly<{ data: SalesManagersData | null; caption: string; note: string | null }> | null;
 }>;
 
 /**
- * «Отчёт продаж» нового вида целиком: рамка страницы (период и «Добавить продажу» — одна группа действий), сводка «Продажи» и «План»
- * с действиями плана, суммы по валютам, таблица записей с панелью, поступления за месяц, «Динамика по дням» и «Звонки» (прежние серверные части).
- * Показывается через `SalesReportNextLazy`; чтения, права, адреса и команды — те же, что у прежнего вида.
+ * «Отчёт продаж» целиком (11.12.2026, «самый простой»): рамка страницы (период и «Добавить продажу»), одна сводка (продажи против плана,
+ * стоимость, оплачено, долг; план и курс EVO; предупреждения о данных), «Продажи по менеджерам», таблица записей с панелью, поступления за
+ * месяц, «Динамика по дням» и «Звонки». Все числа — по дате продажи и из одних записей. Показывается через `SalesReportNextLazy`.
  */
-export function SalesReportNextPage({ period, addHref, alerts, headline, saved, failure, money, archive, toolbar, variantNote, slice, table, pagination, cash, plan, dynamics, tabs, managers }: SalesReportNextProps) {
+export function SalesReportNextPage({ period, addHref, alerts, band, bandActions, saved, failure, archive, toolbar, variantNote, slice, table, pagination, cash, plan, dynamics, tabs, managers }: SalesReportNextProps) {
   return (
     <PageShell
       title={tabs ? "Отчёты" : "Отчёт продаж"}
@@ -53,7 +54,7 @@ export function SalesReportNextPage({ period, addHref, alerts, headline, saved, 
       actions={<>{period}{addHref ? <Button asChild><Link href={addHref}>Добавить продажу</Link></Button> : null}</>}
     >
       {alerts.map((alert) => <p key={alert.text} role={alert.role} className="t-body-compact text-fg-2">{alert.text}</p>)}
-      {headline ? <SalesHeadlineTiles data={headline} plan={headline.kind === "ok" ? plan : null} /> : null}
+      {band ? <SalesSummaryBand data={band} actions={bandActions} /> : null}
       {saved ? (
         <WidgetCard title="Продажа добавлена" id="saved-sale" actions={saved.openHref ? <Button variant="outline" asChild><Link href={saved.openHref}>Открыть дело</Link></Button> : undefined}>
           {saved.caseCreated ? <p className="t-body-compact text-fg-2">Дело студента создано и передано куратору.</p> : null}
@@ -67,7 +68,7 @@ export function SalesReportNextPage({ period, addHref, alerts, headline, saved, 
       ) : null}
       {managers ? <SalesManagerSummaryCard data={managers.data} caption={managers.caption} /> : null}
       {managers?.note ? <p className="t-meta text-fg-2" data-testid="sales-manager-summary-note">{managers.note}</p> : null}
-      <SalesMoneyCard data={money} archive={archive} />
+      {archive ? <p className="t-body-compact text-fg-2" data-testid="sales-archive-note">{archive}</p> : null}
       {variantNote ? <p className="t-meta text-fg-2" data-testid="sales-variant-note">Фильтр направления точный: показаны записи с выбранным написанием. Другие написания — в том же меню; сведение к списку направлений — отдельный шаг.</p> : null}
       {slice ? (
         <p role="status" className="flex flex-wrap items-center gap-x-3 t-body-compact text-fg-2" data-sale-slice={slice.text}>
@@ -89,8 +90,8 @@ export function SalesReportNextPage({ period, addHref, alerts, headline, saved, 
       ) : null}
       {cash ? <SalesCashCard data={cash} /> : null}
       {dynamics ? <div className="min-w-0">{dynamics}</div> : null}
-      {/* План стоит в сводке над таблицей; отдельной карточкой — только когда сводки нет (её чтение не удалось). */}
-      {plan && headline?.kind !== "ok" ? <SalesPlanCard {...plan} /> : null}
+      {/* План стоит в сводке над таблицей; отдельной карточкой — только когда сводки нет (архив или чтение не удалось). */}
+      {plan && !band ? <SalesPlanCard {...plan} /> : null}
     </PageShell>
   );
 }

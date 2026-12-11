@@ -7568,6 +7568,32 @@ SQL
       exit 1
     fi
   fi
+  # «Отчёт продаж»: одно правило месяца и курс EVO (migration 427, 11.12.2026). Matched by name. A second apply refuses
+  # (a427_already_applied), then the suite, insisting on its marker: the month by sale date (list = «Продажи» + refusals),
+  # the undated slice, the archive, the order; the rates read by register readers, set only by target managers, strictly.
+  if [[ "$(basename "$migration")" == *_platform_sales_report_sale_month_and_rate.sql ]]; then
+    t427_again_log="$(mktemp -t evo-t427-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t427_again_log" 2>&1; then
+      echo "migration 427 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a427_already_applied" "$t427_again_log"; then
+      echo "a second apply of migration 427 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t427_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t427_again_log"
+    sales_month_rate_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_sales_report_sale_month_and_rate.sql </dev/null)"
+    printf '%s\n' "$sales_month_rate_log"
+    if ! grep -q 'SMR_SALES_MONTH_RATE_SUITE_PASSED' <<<"$sales_month_rate_log"; then
+      echo "platform_sales_report_sale_month_and_rate.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Вложения WhatsApp продаж из Wazzup» (migration 423, владелец 10.12.2026). Matched by name, not number. Right after it a
   # second apply refuses (a423_already_applied), then the suite, insisting on its marker. The suite proves: the posture of the
   # claim / finish functions and the closed enqueue helper; the queue (only projected Wazzup media with a file link and inside two

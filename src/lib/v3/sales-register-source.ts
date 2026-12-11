@@ -98,8 +98,12 @@ export async function readSalesRegisterWorkspace(actor: PlatformActor, selection
   if (result.query !== (query || null) || (manager === null) !== (result.managerKey === null)
     || result.year !== year || result.month !== month || result.offset !== offset || (result.selected?.id ?? null) !== recordId
     || result.rows.some(row => row.archived !== (selection.archived ?? false)
-      // Срез «из другого месяца отчёта» — продажи периода, записанные вне его месяцев.
-      || (slice === "filed_elsewhere" ? filedInPeriod(row.reportMonth) || !inPeriod(row.signingDate) : !filedInPeriod(row.reportMonth))
+      // 427: рабочие записи периода — по дате продажи; архив — по ней же, без даты — по месяцу отчёта; срезы «без даты» и «дата в другом
+      // месяце» — по месяцу отчёта, «из другого месяца отчёта» — продажи периода, записанные вне его месяцев.
+      || (slice === "filed_elsewhere" ? filedInPeriod(row.reportMonth) || !inPeriod(row.signingDate)
+        : slice !== null ? !filedInPeriod(row.reportMonth)
+          : selection.archived ? !(row.signingDate === null ? filedInPeriod(row.reportMonth) : inPeriod(row.signingDate))
+            : !inPeriod(row.signingDate))
       // Срезы объясняют число «Продажи», а в нём нет отказных записей (307).
       || (slice !== null && row.withdrawal !== null)
       || (slice === "undated" && row.signingDate !== null)

@@ -1,25 +1,23 @@
 import { WidgetCard } from "@/components/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-import type { SalesManagerSummaryData } from "./sales-next-types";
+import type { SalesManagersData, SalesManagersLine } from "./sales-next-types";
+
+const sums = (lines: readonly string[]) => (lines.length > 0 ? lines.map((line) => <span key={line} className="block whitespace-nowrap">{line}</span>) : "—");
 
 /**
- * «Продажи по менеджерам»: число продаж и сумма по каждому менеджеру выбранного месяца и итоговая строка. Суммы — в валюте записи,
- * по одной строке на валюту; валюты не пересчитываются. Записи без стоимости названы словами, а не нулём. Продаж нет — карточки нет
- * (15.11.2026: вкладка перегружена): ноль уже стоит в сводке «Продажи» над ней. Таблица не тянется на всю ширину карточки —
- * та же ширина (34rem) и те же поля, что у «Сумм» ниже: три столбца не разбегаются по краям. Карточка уже 37rem (телефон, узкое окно с
- * меню) — таблица от края до края карточки, как раньше: суммам нужна вся ширина. Порог — по ширине карточки, а не окна.
+ * «Продажи по менеджерам»: число продаж, стоимость и долг каждого менеджера и итог — по тем же записям и правилам, что сводка над ней
+ * (итог равен «Продажам» сводки). Суммы — по валюте договора, валюта на своей строке. Продаж нет — карточки нет. Порог раскладки — по
+ * ширине карточки: уже 37rem таблица от края до края и прокручивается вбок.
  */
-export function SalesManagerSummaryCard({ data, caption }: Readonly<{ data: SalesManagerSummaryData | null; caption: string; }>) {
+export function SalesManagerSummaryCard({ data, caption }: Readonly<{ data: SalesManagersData | null; caption: string }>) {
   if (!data || data.managers.length === 0) return null;
-  const row = (line: SalesManagerSummaryData["total"], strong: boolean) => (
-    <TableRow key={line.name + (strong ? ":total" : "")} className={strong ? "border-t-2 border-border font-medium" : undefined} data-summary-row={strong ? "total" : "manager"}>
-      <TableCell className="max-w-56 truncate">{line.name}</TableCell>
+  const row = (line: SalesManagersLine, total: boolean) => (
+    <TableRow key={line.name + (total ? ":total" : "")} className={total ? "border-t-2 border-border font-medium" : undefined} data-summary-row={total ? "total" : "manager"}>
+      <TableCell className="min-w-28 max-w-56 whitespace-normal break-words">{line.name}</TableCell>
       <TableCell className="text-right tabular-nums">{line.count.toLocaleString("ru-RU")}</TableCell>
-      <TableCell className="text-right tabular-nums">
-        {line.sums.length > 0 ? line.sums.map((sum) => <span key={sum} className="block whitespace-nowrap">{sum}</span>) : "—"}
-        {line.noCost > 0 ? <span className="block t-meta text-fg-3">без стоимости: {line.noCost.toLocaleString("ru-RU")}</span> : null}
-      </TableCell>
+      <TableCell className="text-right tabular-nums">{sums(line.cost)}</TableCell>
+      <TableCell className="text-right tabular-nums">{sums(line.debt)}</TableCell>
     </TableRow>
   );
   return (
@@ -30,7 +28,8 @@ export function SalesManagerSummaryCard({ data, caption }: Readonly<{ data: Sale
             <TableRow>
               <TableHead>Менеджер</TableHead>
               <TableHead className="text-right">Продаж</TableHead>
-              <TableHead className="text-right">Сумма</TableHead>
+              <TableHead className="text-right">Стоимость</TableHead>
+              <TableHead className="text-right">Долг</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

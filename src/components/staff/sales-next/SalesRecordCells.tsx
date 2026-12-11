@@ -95,6 +95,7 @@ export function salesRecordColumns({ showRest, showAction }: Readonly<{ showRest
         return (
           <span className="grid justify-items-end gap-0.5">
             <span className="whitespace-nowrap tabular-nums" title={one.paidTitle ?? undefined}>{one.paid ?? "—"}</span>
+            {one.paidContract ? <span className="max-w-32 text-end t-meta tabular-nums text-fg-3" data-paid-contract="">{one.paidContract}</span> : null}
             {one.status ? <span className="hidden max-w-40 break-words text-end t-meta text-fg-3 md:block @[60rem]:min-w-30" data-sale-status=""><span className="sr-only">Статус: </span>{one.status}</span> : null}
           </span>
         );

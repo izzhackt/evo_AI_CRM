@@ -83,17 +83,19 @@ const MESSAGES_SCENARIOS = {
 const WA_READ_AT = "2026-10-06T08:00:00.000Z";
 const waId = (n) => `ffffffff-6666-4666-8666-${String(n).padStart(12, "0")}`;
 const WA_CONVERSATION = waId(1);
-const waRow = (n, person, phone, updatedAt, waitingSince = null, awaitingReplyFor = null) => ({
-  id: waId(n), person, phone, queue: "sales", status: "open", updatedAt, waitingSince, awaitingReplyFor, href: `/inbox?conversation=${waId(n)}`,
+const waRow = (n, person, phone, updatedAt, listTime, lastMessage, waitingSince = null, awaitingReplyFor = null) => ({
+  id: waId(n), person, phone, queue: "sales", status: "open", updatedAt, listTime, lastMessage, waitingSince, awaitingReplyFor, href: `/inbox?conversation=${waId(n)}`,
 });
+const last = (mine, text, media = null) => ({ mine, text, media });
 const WA_ROWS = [
-  waRow(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "06.10 13:40", "20 мин"),
-  waRow(2, "WhatsApp", "+996 ••• 55 48 21", "06.10 12:05"),
-  waRow(3, "Тимур Макетов", "+7 ••• 90 12 34", "06.10 09:12"),
-  waRow(4, "Мадина Условная", "+996 ••• 20 46 64", "05.10 18:30"),
-  waRow(5, "WhatsApp", "+996 ••• 90 48 21", "05.10 11:02"),
-  waRow(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45"),
-  waRow(7, "Жанна Вымыслова", null, "03.10 10:20"),
+  waRow(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "13:40", last(false, "Спасибо! Жду."), "06.10 13:40", "20 мин"),
+  // Без имени: в строке вместо «WhatsApp» стоит номер; клиент прислал голосовое без текста.
+  waRow(2, "WhatsApp", "+996 ••• 55 48 21", "06.10 12:05", "12:05", last(false, null, "audio")),
+  waRow(3, "Тимур Макетов", "+7 ••• 90 12 34", "06.10 09:12", "09:12", last(true, "Отправил подборку из трёх вузов с ценами.")),
+  waRow(4, "Мадина Условная", "+996 ••• 20 46 64", "05.10 18:30", "Вчера", last(false, "Хорошо, посмотрю документы вечером и вернусь с вопросами.")),
+  waRow(5, "WhatsApp", "+996 ••• 90 48 21", "05.10 11:02", "Вчера", last(true, null, "image")),
+  waRow(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45", "04.10", last(false, "Здравствуйте, подскажите пожалуйста, какие документы нужны для поступления в университет Малайзии и сколько стоит оформление визы для студента")),
+  waRow(7, "Жанна Вымыслова", null, "03.10 10:20", "03.10", null),
 ];
 const waMessage = (n, inbound, createdAt, body, extra = {}) => ({
   id: waId(100 + n), inbound, body, createdAt, origin: inbound ? "client" : "phone", senderName: null, senderIsViewer: false,
@@ -104,14 +106,23 @@ const WA_MESSAGES = [
   waMessage(2, false, "2026-10-04T05:24:00.000Z", "Здравствуйте! Подскажите, какую специальность рассматриваете?", { origin: "history", ack: null }),
   waMessage(3, true, "2026-10-05T04:02:00.000Z", "Компьютерные науки. Сколько стоит обучение в год?"),
   waMessage(4, false, "2026-10-05T04:15:00.000Z", "Отправил подборку из трёх вузов с ценами.", { ack: "READ" }),
+  waMessage(5, false, "2026-10-05T04:30:00.000Z", "Если удобно, пришлю подробности по стоимости.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "DEVICE" }),
   waMessage(6, true, "2026-10-06T04:12:00.000Z", "Добрый день! А можно поступить без IELTS?"),
   waMessage(7, false, "2026-10-06T04:20:00.000Z", "Да, в двух вузах из подборки есть подготовительный курс английского.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "READ" }),
+  waMessage(8, false, "2026-10-06T05:00:00.000Z", "Проверьте, пожалуйста, список документов.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "ERROR" }),
   waMessage(9, true, "2026-10-06T07:40:00.000Z", "Спасибо! Жду."),
+];
+// События CRM в ленте (миграция 432): уже разобранный вид (`parseLeadTimelineEvents`), выдуманные имена.
+const WA_EVENTS = [
+  { key: "e:stage_changed:1", at: "2026-10-05T04:20:00.000Z", text: "Этап: Квалифицирован · Бермет С.", actorName: "Бермет Синтетическая" },
+  { key: "e:task_created:2", at: "2026-10-06T04:30:00.000Z", text: "Задача: Позвонить завтра", actorName: "Бермет Синтетическая" },
+  { key: "e:handoff_completed:4", at: "2026-10-06T06:50:00.000Z", text: "Передан в поступление · Бермет С.", actorName: "Бермет Синтетическая" },
+  { key: "e:owner_changed:3", at: "2026-10-06T06:10:00.000Z", text: "Ответственный: Айгерим С.", actorName: "Бермет Синтетическая" },
 ];
 function waChat(overrides = {}) {
   return {
     messages: WA_MESSAGES, hasOlder: false, attempts: [], latestInboundMessageId: waId(109), replyAccess: "allowed",
-    stage: { label: "Квалифицирован", phase: "sales" }, readAt: WA_READ_AT, pulse: "0000000000000001", ...overrides,
+    stage: { label: "Квалифицирован", phase: "sales" }, events: WA_EVENTS, readAt: WA_READ_AT, pulse: "0000000000000001", ...overrides,
   };
 }
 function waView({ selected = true, chat = {}, row: index = 0, channelState = "ready", sort = "newest", rows = WA_ROWS, extra = {}, context = {} } = {}) {
@@ -141,14 +152,14 @@ const WA_LEAD_PANE = {
   leadId: WA_LEAD_ID, workflowVersion: "7", name: "Аружан Примерова", phone: "+996555310715", owner: "Айгерим С.", direction: "MY",
   channel: { channel: "instagram_ads", basis: "utm", corrected: false, at: null }, conditions: WA_CONDITIONS, canEdit: true, canRemind: true,
 };
-const waMedia = (id, kindLabel, fileName, mimeType, size) => ({
+const waFile = (id, kindLabel, fileName, mimeType, size) => ({
   mediaId: id, kindLabel, fileName, mimeType, fileSizeLabel: size, state: "available", stateLabel: "", attachable: false,
   previewHref: `/api/v3/communication-media/${id}`, downloadHref: `/api/v3/communication-media/${id}?download=1`,
 });
 const WA_FILE_MESSAGES = [
   ...WA_MESSAGES,
-  waMessage(11, true, "2026-10-06T07:50:00.000Z", "Вот мой паспорт и аттестат.", { media: [waMedia("m1", "Аудио", "6bbfa566-0000.ogg", "audio/ogg", "310 КБ"), waMedia("m2", "PDF", "Аттестат.pdf", "application/pdf", "1,2 МБ")] }),
-  waMessage(12, false, "2026-10-06T07:55:00.000Z", "Договор для подписи.", { origin: "crm", senderName: "Айгерим Синтетическая", media: [waMedia("m3", "PDF", "Договор.pdf", "application/pdf", "240 КБ")] }),
+  waMessage(11, true, "2026-10-06T07:50:00.000Z", "Вот мой паспорт и аттестат.", { media: [waFile("m1", "Аудио", "6bbfa566-0000.ogg", "audio/ogg", "310 КБ"), waFile("m2", "PDF", "Аттестат.pdf", "application/pdf", "1,2 МБ")] }),
+  waMessage(12, false, "2026-10-06T07:55:00.000Z", "Договор для подписи.", { origin: "crm", senderName: "Айгерим Синтетическая", media: [waFile("m3", "PDF", "Договор.pdf", "application/pdf", "240 КБ")] }),
 ];
 const WAZZUP_CHAT = {
   messages: [
@@ -158,9 +169,34 @@ const WAZZUP_CHAT = {
   ],
   hasOlder: false, attempts: [], replyAccess: "receive_only",
 };
+const waMedia = (n, kindLabel, mimeType, fileName, extra = {}) => ({
+  mediaId: waId(300 + n), kindLabel, fileName, mimeType, fileSizeLabel: "212 КБ", state: "available", stateLabel: "Готово",
+  previewHref: `/api/v3/communication-media/${waId(300 + n)}`, downloadHref: `/api/v3/communication-media/${waId(300 + n)}?download=1`, attachable: false, ...extra,
+});
+const MEDIA_CHAT = {
+  messages: [
+    waMessage(1, true, "2026-10-06T04:12:00.000Z", "", { media: [waMedia(1, "Голосовое сообщение", "audio/ogg", null)] }),
+    waMessage(2, true, "2026-10-06T04:14:00.000Z", "Вот договор.", { media: [waMedia(2, "PDF", "application/pdf", "contract-example.pdf")] }),
+    waMessage(3, true, "2026-10-06T04:15:00.000Z", "", { media: [waMedia(3, "Word", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "letter-example.docx")] }),
+  ],
+  hasOlder: false, attempts: [], replyAccess: "allowed",
+};
+// Поиск «Тимур»: по имени нашёлся один чат, по тексту сообщений — ещё два («Найдено в сообщениях», миграция 431).
+const waHit = (n, person, phone, updatedAt, snippet) => ({
+  id: waId(n), person, phone, updatedAt, snippet, href: `/inbox?q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80&conversation=${waId(n)}`,
+});
+const WA_MESSAGE_HITS = [
+  waHit(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "…передайте, что мой брат Тимур тоже хочет поступить, у него есть IELTS 6.5"),
+  waHit(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45", "Тимур, добрый день! Отправляю вам список документов для подачи в университет, проверьте, пожалуйста, всё ли на месте…"),
+];
 const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, awaitingReplyFor: null }));
+const PEER_AIKUL = { membershipId: "peer-0001", shortName: "Айкуль С.", fullName: "Айкуль Сыдыкова-Примерова", state: "viewing" };
+const PEER_NURLAN = { membershipId: "peer-0002", shortName: "Нурлан Т.", fullName: "Нурлан Тестов", state: "viewing" };
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
+  // Присутствие других сотрудников в диалоге (готовый список вместо Realtime; сеть этот стенд не проверяет).
+  "chat-presence": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }), presencePreview: [PEER_AIKUL] },
+  "chat-presence-typing": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }), presencePreview: [{ ...PEER_AIKUL, state: "typing" }, PEER_NURLAN] },
   "chat-long-name": { search: { conversation: waId(6) }, inbox: waView({ row: 5 }) },
   // Диалог привязан к делу студента, но не к лиду: ссылка шапки — «Открыть дело» (адрес `/profile?case=`).
   "chat-case-only": { search: { conversation: WA_CONVERSATION }, inbox: waView({ context: { leadId: null, studentCaseId: caseId(1) } }) },
@@ -168,6 +204,7 @@ const INBOX_SCENARIOS = {
   "list-answered": { search: {}, inbox: waView({ selected: false, rows: WA_ANSWERED_ROWS, extra: { queueOlderHref: null } }) },
   "list-unanswered": { search: { sort: "unanswered" }, inbox: waView({ selected: false, sort: "unanswered" }) },
   empty: { search: {}, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null } }) },
+  "list-message-hits": { search: { q: "Тимур" }, inbox: waView({ selected: false, rows: [WA_ROWS[2]], extra: { searchQuery: "Тимур", queueOlderHref: null, messageHits: WA_MESSAGE_HITS } }) },
   "empty-filtered": { search: { q: "Нет такого" }, inbox: waView({ selected: false, rows: [], extra: { searchQuery: "Нет такого", queueOlderHref: null } }) },
   "empty-paged": { search: { before_at: "2026-10-01T00:00:00.000Z", before_id: waId(1) }, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null, queueNewestHref: "/inbox" } }) },
   "not-connected": { search: {}, inbox: waView({ selected: false, rows: [], channelState: "not_connected", extra: { queueOlderHref: null } }) },
@@ -175,6 +212,7 @@ const INBOX_SCENARIOS = {
   "chat-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: { replyAccess: "attention" } }) },
   "no-client-message": { search: { conversation: waId(2) }, inbox: waView({ row: 1, chat: { messages: [waMessage(1, false, "2026-10-06T05:00:00.000Z", "Здравствуйте! Это EVO Admissions, вы оставляли заявку на сайте.")], latestInboundMessageId: null, replyAccess: "no_client_message", stage: null } }) },
   "no-permission": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "no_permission" } }) },
+  "chat-media": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: MEDIA_CHAT }) },
   "chat-files": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { messages: WA_FILE_MESSAGES } }) },
   // Нет права править и напоминать, ни канала, ни телефона: в панели только то, что есть.
   "chat-lead-readonly": {

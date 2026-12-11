@@ -9,11 +9,15 @@ import type {
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import {
   getPlatformConversationCommandContext,
+  getPlatformConversationLastMessages,
   getPlatformWahaSessionHealth,
   getPlatformWhatsAppChatState,
   getPlatformWhatsAppThread,
   listPlatformConversations,
+  searchPlatformConversationMessages,
+  type PlatformConversationMessageHit,
   type PlatformConversationCursor,
+  type PlatformConversationLastMessage,
   type PlatformConversationQueueCursor,
   type PlatformConversationSummary,
   type PlatformWhatsAppContact,
@@ -32,6 +36,7 @@ import { aiAutosendServerState } from "@/lib/server/ai-agent-send-config";
 import { aiAutosendAnswersHere } from "@/lib/v3/ai-agent-autosend";
 import { readAiAutosendChat } from "@/lib/v3/ai-agent-autosend-source";
 import { buildV3InboxHref, type V3InboxHrefFilters } from "@/lib/v3/inbox-href";
+import { textOnlyHits, type InboxMessageHit } from "@/lib/v3/inbox-search";
 import { inboxPresentationQueue, inboxReplyActor } from "@/lib/v3/inbox-access";
 import {
   readV3InboxMediaAttachmentContext,
@@ -39,11 +44,14 @@ import {
   type V3InboxMediaAttachmentContext,
 } from "@/lib/v3/inbox-media";
 import { readLeadHandoffStrip } from "@/lib/v3/sales-numbers-source";
+import { readLeadTimelineEvents } from "@/lib/v3/lead-timeline-source";
+import type { LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import { whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
 import { readWhatsAppContacts } from "@/lib/v3/whatsapp-contact-source";
 import { stagePhase } from "@/lib/v3/stages";
 import { salesStage } from "@/lib/sales-pipeline-steps";
 import {
+  inboxListTime,
   inboxPulseSignature,
   type InboxChatAttempt,
   type InboxChatMessage,
@@ -150,11 +158,28 @@ function formatWaitingRu(sinceIso: string): string | null {
   return `${Math.floor(hours / 24)} дн`;
 }
 
+/**
+ * Начало последнего сообщения для строк списка (438). Чтение информационное: сбой, отказ или ещё не применённая
+ * миграция - пустой ответ, и список рисуется без превью, как раньше.
+ */
+async function readLastMessages(
+  actor: ActivePlatformActor,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, PlatformConversationLastMessage>> {
+  try {
+    return await getPlatformConversationLastMessages(actor, ids);
+  } catch {
+    return new Map();
+  }
+}
+
 function toInboxConversation(
   summary: PlatformConversationSummary,
   queueCursor: PlatformConversationQueueCursor | null,
   filters: V3InboxHrefFilters,
   contact: PlatformWhatsAppContact | undefined,
+  last: PlatformConversationLastMessage | undefined,
+  readAt: string,
 ): InboxConversation {
   const title = whatsAppChatTitle(summary.subject, contact);
   return Object.freeze({
@@ -164,6 +189,10 @@ function toInboxConversation(
     queue: summary.queue,
     status: summary.status,
     updatedAt: formatInboxTime(summary.sortAt),
+    listTime: inboxListTime(summary.sortAt, readAt),
+    lastMessage: last && (last.excerpt !== null || last.media !== null)
+      ? Object.freeze({ mine: last.direction === "outbound", text: last.excerpt, media: last.media })
+      : null,
     waitingSince: summary.waitingSince
       ? formatInboxTime(summary.waitingSince)
       : null,
@@ -303,6 +332,43 @@ async function readAutoreplyAtNight(
 }
 
 /**
+ * «Найдено в сообщениях»: поиск по тексту сообщений идёт рядом со списком и только на его первой странице (курсор списка
+ * листает чаты по имени и номеру, смешивать с ним тексты значило бы терять или повторять строки). Чтение
+ * информационное: сбой или ещё не применённая миграция - пустой ответ, список работает как прежде.
+ */
+async function readMessageHits(
+  actor: ActivePlatformActor,
+  options: InboxReadOptions,
+  queue: ReturnType<typeof inboxPresentationQueue>,
+): Promise<readonly PlatformConversationMessageHit[]> {
+  if (!options.query || options.queueCursor) return [];
+  try {
+    return await searchPlatformConversationMessages(actor, {
+      query: options.query,
+      ...(queue ? { queue } : {}),
+    });
+  } catch {
+    return [];
+  }
+}
+
+function toInboxMessageHit(
+  hit: PlatformConversationMessageHit,
+  filters: V3InboxHrefFilters,
+  contact: PlatformWhatsAppContact | undefined,
+): InboxMessageHit {
+  const title = whatsAppChatTitle(hit.subject, contact);
+  return Object.freeze({
+    id: hit.conversationId,
+    person: title.name,
+    phone: title.phone,
+    updatedAt: formatInboxTime(hit.messageAt),
+    snippet: hit.snippet,
+    href: buildV3InboxHref({ conversationId: hit.conversationId, filters }),
+  });
+}
+
+/**
  * One bounded canonical Inbox view. The queue and the selected chat keep
  * their independent reads; transcripts are never preloaded for queue rows.
  * The selected chat is resolved again through the authenticated conversation
@@ -326,7 +392,7 @@ export async function readInbox(
   const transportRead = readPlatformWhatsAppTransport(actor);
   const earlyChannelStatus = options.conversationId ? null : readInboxChannelStatus(actor, transportRead);
   earlyChannelStatus?.catch(() => {});
-  const [queue, resolvedThread] = await Promise.all([
+  const [queue, resolvedThread, foundHits] = await Promise.all([
     listPlatformConversations(actor, {
       cursor: options.queueCursor,
       pageSize: INBOX_PAGE_SIZE,
@@ -339,7 +405,9 @@ export async function readInbox(
           pageSize: MESSAGE_PAGE_SIZE,
         })
       : Promise.resolve(null),
+    readMessageHits(actor, options, presentationQueue),
   ]);
+  const messageHits = textOnlyHits(foundHits, queue.rows.map((row) => row.id));
   const thread =
     resolvedThread &&
     (presentationQueue === undefined ||
@@ -353,8 +421,10 @@ export async function readInbox(
   // Name and number of every shown chat (278): one read beside the others.
   const contactsPromise = readWhatsAppContacts(actor, [
     ...queue.rows.map((row) => row.id),
+    ...messageHits.map((hit) => hit.conversationId),
     ...(thread ? [thread.conversation.id] : []),
   ]);
+  const lastMessagesPromise = readLastMessages(actor, queue.rows.map((row) => row.id));
   if (thread) {
     const [context, channelStatus, state, contacts] = await Promise.all([
       getPlatformConversationCommandContext(actor, thread.conversation.id),
@@ -370,9 +440,12 @@ export async function readInbox(
       throw new Error("V3 inbox is unavailable.");
     }
     const receiveOnly = conversationIsReceiveOnly(channelStatus.receiveOnly === true, thread.conversation.wahaSessionName);
-    const [stage, autoreplyAtNight] = await Promise.all([
+    // События CRM (миграция 432) — с тем же окном, что у сообщений: от самого раннего загруженного, если выше есть ещё.
+    const timelineFrom = thread.nextMessageCursor !== null ? thread.messages[0]?.createdAt ?? null : null;
+    const [stage, autoreplyAtNight, events] = await Promise.all([
       readStage(actor, context.canonicalLeadId),
       readAutoreplyAtNight(actor, thread.conversation.id, receiveOnly),
+      readLeadTimelineEvents(actor, context.canonicalLeadId, timelineFrom),
     ]);
     const viaWazzup = thread.conversation.wahaSessionName === null;
     const chat: InboxChatModel = Object.freeze({
@@ -383,12 +456,13 @@ export async function readInbox(
       replyAccess: replyAccessOf(actor, thread.conversation, state, channelStatus.channelState, channelStatus.receiveOnly === true, channelStatus.wazzupSend === true),
       stage,
       autoreplyAtNight,
+      events,
       readAt,
       pulse: inboxChatSignature(state),
     });
 
     selected = Object.freeze({
-      ...toInboxConversation(thread.conversation, options.queueCursor, filters, contacts.get(thread.conversation.id)),
+      ...toInboxConversation(thread.conversation, options.queueCursor, filters, contacts.get(thread.conversation.id), undefined, readAt),
       channelState: channelStatus.channelState,
       canonicalContext: Object.freeze({
         leadId: context.canonicalLeadId,
@@ -399,16 +473,17 @@ export async function readInbox(
     });
   }
 
-  const [channelStatus, contacts] = await Promise.all([channelStatusPromise, contactsPromise]);
+  const [channelStatus, contacts, lastMessages] = await Promise.all([channelStatusPromise, contactsPromise, lastMessagesPromise]);
   return Object.freeze({
     view: Object.freeze({
       channelState: channelStatus.channelState,
       conversations: Object.freeze(
         queue.rows.map((summary) =>
-          toInboxConversation(summary, options.queueCursor, filters, contacts.get(summary.id)),
+          toInboxConversation(summary, options.queueCursor, filters, contacts.get(summary.id), lastMessages.get(summary.id), readAt),
         ),
       ),
       selected,
+      messageHits: Object.freeze(messageHits.map((hit) => toInboxMessageHit(hit, filters, contacts.get(hit.conversationId)))),
       searchQuery: options.query,
       sort: options.sort,
       // Другой порядок — снова с первой страницы; открытый чат остаётся открытым.
@@ -447,6 +522,8 @@ export type InboxOlderMessagesPage = Readonly<{
    * for exactly these media. null — nothing on this page can be attached.
    */
   attachmentContext: V3InboxMediaAttachmentContext | null;
+  /** События CRM с начала этой страницы (повторы с уже показанными ленте безразличны: ключи совпадают). */
+  events: readonly LeadTimelineEvent[];
 }>;
 
 /**
@@ -468,10 +545,13 @@ export async function readInboxOlderMessages(
     studentCaseId: thread.conversation.studentCaseId,
     media: messages.flatMap((message) => message.media),
   });
+  const context = await getPlatformConversationCommandContext(actor, thread.conversation.id);
+  const events = await readLeadTimelineEvents(actor, context?.canonicalLeadId ?? null, messages[0]?.createdAt ?? null);
   return Object.freeze({
     messages,
     hasOlder: thread.nextMessageCursor !== null,
     attachmentContext,
+    events,
   });
 }
 

@@ -807,11 +807,14 @@ const staffCookieApiPaths = (id) => [
   `/api/v2/case-contract-files/${id}`,
   `/api/v2/case-contract-files/${STAFF_API_CASE_ID}/${id}/download`,
   `/api/v2/case-contract-files/${id}/${STAFF_API_CASE_ID}/download`,
+  `/api/v3/team-chat-attachments/${id}`,
 ];
 const STAFF_API_NEAR_MISS_PATHS = [
   "/api/v3/inbox",
   "/api/v3/inbox/",
   "/api/v3/inbox/pulse/",
+  "/api/v3/inbox/presence/",
+  "/api/v3/inbox/presence/extra",
   "/api/v3/inbox/pulse/extra",
   "/api/v3/inbox/pulses",
   "/api/v3/inbox/pulse.json",
@@ -822,6 +825,9 @@ const STAFF_API_NEAR_MISS_PATHS = [
   `/api/v3/inbox/conversations/${STAFF_API_ID}/send`,
   `/api/v3/inbox/conversations/${STAFF_API_ID}/attempts`,
   `/api/v3/inbox/conversations/${STAFF_API_ID}/${STAFF_API_ID}/messages`,
+  "/api/v3/team-chat-attachments/",
+  `/api/v3/team-chat-attachments/${STAFF_API_ID}/`,
+  `/api/v3/team-chat-attachments/${STAFF_API_ID}/download`,
   "/api/v3/communication-media",
   "/api/v3/communication-media/",
   `/api/v3/communication-media/${STAFF_API_ID}/`,
@@ -845,7 +851,7 @@ const STAFF_API_NEAR_MISS_PATHS = [
 ];
 
 test("chat, chat-media and contract-file APIs are exact staff-cookie routes", () => {
-  const connected = ["/api/v3/inbox/pulse", ...staffCookieApiPaths(STAFF_API_ID)];
+  const connected = ["/api/v3/inbox/pulse", "/api/v3/inbox/presence", "/api/v3/team-chat-attachments", ...staffCookieApiPaths(STAFF_API_ID)];
   for (const version of [1, 2, 3, 4, 5]) {
     connected.push(...staffCookieApiPaths(`ABCDEF00-0000-${version}000-A000-000000000002`));
   }
@@ -880,10 +886,10 @@ test("real proxy sends chat, chat-media and contract-file APIs through the staff
   const [olderPage, media, contractUpload, contractDownload] = staffCookieApiPaths(STAFF_API_ID);
   try {
     for (const [method, path] of [
-      ["GET", "/api/v3/inbox/pulse?list=1"], ["HEAD", "/api/v3/inbox/pulse"],
+      ["GET", "/api/v3/inbox/pulse?list=1"], ["HEAD", "/api/v3/inbox/pulse"], ["POST", "/api/v3/inbox/presence"],
       ["GET", `${olderPage}?before_at=x`], ["HEAD", olderPage],
       ["GET", media], ["GET", `${media}?download=1`], ["HEAD", media],
-      ["POST", contractUpload],
+      ["POST", contractUpload], ["POST", "/api/v3/team-chat-attachments"],
       ["GET", contractDownload], ["HEAD", contractDownload],
     ]) {
       const response = await proxy(request(path, method));

@@ -53,7 +53,7 @@ test("«Переписка»: новый вид у каждой роли, cookie
 
 /* ---------------------------------------------------------------- те же данные, ссылки и движок */
 
-test("«WhatsApp»: те же диалоги, адреса, номера и слова ожидания, что у прежнего вида", () => {
+test("«WhatsApp»: те же диалоги и адреса в каждом виде; строка — как в мессенджере: имя и время, начало последнего сообщения, «Ждёт» справа, номера в строке нет", () => {
   for (const scenario of ["chat", "list"]) {
     const legacy = page("inbox", scenario, "admin-no-cookie");
     const next = page("inbox", scenario, "admin-cookie");
@@ -62,17 +62,39 @@ test("«WhatsApp»: те же диалоги, адреса, номера и сл
     assert.equal(rows(next).length, 7);
     const hrefs = (html) => all(html, /data-testid="v3-inbox-row"[^>]*><a [^>]*href="([^"]+)"/gu);
     assert.deepEqual(hrefs(next), hrefs(legacy), `${scenario}: те же адреса`);
-    const masks = (html) => all(html, /<span aria-hidden="true">(\+[^<]+)<\/span>/gu);
-    assert.deepEqual(masks(next), masks(legacy), `${scenario}: те же маски номеров`);
-    assert.match(text(next), /Ждёт ответа · 20 мин/u);
-    assert.match(text(legacy), /Ждёт ответа · 20 мин/u);
   }
+  const html = page("inbox", "list", "admin-cookie");
+  const rowText = (n) => {
+    const id = `ffffffff-6666-4666-8666-${String(n).padStart(12, "0")}`;
+    const from = html.indexOf(">", html.indexOf(`data-conversation-id="${id}"`)) + 1;
+    return { html: html.slice(from, html.indexOf("</li>", from)), text: text(html.slice(from, html.indexOf("</li>", from))) };
+  };
+  // Именованный чат: имя, время обычным шрифтом, начало сообщения клиента, «Ждёт 20 мин» справа без плашки; номера нет.
+  const first = rowText(1);
+  assert.match(first.text, /Аружан Примерова 13:40 Спасибо! Жду\. Ждёт 20 мин$/u);
+  assert.doesNotMatch(first.html, /font-mono|data-testid="v3-inbox-contact-phone"|Ждёт ответа · /u);
+  assert.match(first.html, /title="Ждёт ответа с 06\.10 13:40"/u, "полная подпись — подсказкой");
+  // Без имени вместо «WhatsApp» стоит номер; голосовое без текста называется словом.
+  const unnamed = rowText(2);
+  assert.match(unnamed.text, /^\+996 ••• 55 48 21 \+996, скрыто, 55 48 21 12:05 Голосовое$/u);
+  assert.doesNotMatch(unnamed.text, /^WhatsApp/u);
+  // Наше сообщение — с «Вы: »; вложение без подписи — слово; «Вчера» вместо даты.
+  assert.match(rowText(3).text, /Тимур Макетов 09:12 Вы: Отправил подборку/u);
+  assert.match(rowText(4).text, /Мадина Условная Вчера Хорошо, посмотрю/u);
+  assert.match(rowText(5).text, /Вчера Вы: Фото/u);
+  assert.match(rowText(6).text, /04\.10 Здравствуйте, подскажите/u);
+  // Нет начала сообщения и нет ожидания — второй строки нет совсем, пустого места под заглушку тоже.
+  const bare = rowText(7);
+  assert.equal(bare.text, "Жанна Вымыслова 03.10");
+  assert.doesNotMatch(bare.html, /v3-inbox-row-preview/u);
+  // Номер — только у чатов без имени (вместо него); у именованных его в строке нет.
+  assert.equal(all(html, /<span aria-hidden="true">(\+[^<]+)<\/span>/gu).length, 2);
   // Поиск — та же форма GET, «Сортировка» — те же два пункта-ссылки.
   const next = page("inbox", "list", "admin-cookie");
-  assert.match(next, /<form role="search" action="\/inbox" method="get">/u);
+  assert.match(next, /<form role="search"[^>]*action="\/inbox" method="get"/u);
   assert.match(next, /aria-label="Найти"/u);
-  assert.match(next, /placeholder="Имя, телефон или тема"/u);
-  assert.match(next, /Сортировка: <span class="text-fg">сначала новые<\/span>/u);
+  assert.match(next, /placeholder="Имя, телефон или текст"/u);
+  assert.match(next, /aria-label="Сортировка: сначала новые"/u, "кнопка-значок называет выбранный порядок");
 });
 
 test("«WhatsApp»: движок чата не менялся — лента и поле ответа (или строка «только чтение») в новом виде совпадают с прежними побайтно", () => {
@@ -163,13 +185,24 @@ test("«Переписка»: пустой список после поиска 
   assert.equal((next.match(/role="status"/gu) ?? []).length >= 1, true);
 });
 
-test("«WhatsApp»: имя клиента в шапке диалога не обрезано двумя строками (на телефоне подсказки по наведению нет)", () => {
-  const h2 = (html) => html.match(/<h2 class="([^"]*)"[^>]*>Нурсултан Бекмурзаевич Джумабаев-Осмоналиев<\/h2>/u)?.[1] ?? null;
-  const next = h2(page("inbox", "chat-long-name", "admin-cookie"));
-  assert.ok(next, "имя в шапке найдено");
-  assert.match(next, /\bbreak-words\b/u, "длинное имя переносится");
-  assert.doesNotMatch(next, /line-clamp/u, "без обрезки по строкам");
-  assert.doesNotMatch(read("src/components/staff/inbox-next/InboxNextThread.tsx"), /line-clamp/u);
+test("«WhatsApp»: в шапке диалога имя в одну строку (полное имя в подсказке), этап словом, второй строкой номер и ожидание", () => {
+  const html = page("inbox", "chat-long-name", "admin-cookie");
+  const h2 = html.match(/<h2 class="([^"]*)" title="Нурсултан Бекмурзаевич Джумабаев-Осмоналиев">/u);
+  assert.ok(h2, "полное имя в подсказке заголовка");
+  assert.match(h2[1], /\btruncate\b/u, "длинное имя укорачивается, а не растёт в несколько строк");
+  const header = html.match(/<header[^>]*>[\s\S]*?<\/header>/u)?.[0] ?? "";
+  assert.ok(header, "шапка найдена");
+  assert.doesNotMatch(header, /<h2[^>]*>[^<]*<\/h2>\s*<[^>]*(Badge|badge)/u, "рядом с именем нет плашек-бейджей ожидания");
+});
+
+test("«WhatsApp»: «Позвонить» и «Карточка лида» в шапке — без рамки (ghost), подпись только в широкой области; сортировка — значок со своим именем", () => {
+  const html = page("inbox", "chat", "admin-cookie");
+  const profile = html.match(/<a [^>]*data-testid="v3-inbox-profile-link"[^>]*>/u)?.[0] ?? html.match(/<a [^>]*title="Карточка лида"[^>]*>/u)?.[0];
+  assert.ok(profile, "ссылка на карточку есть");
+  assert.match(html, /data-variant="ghost"[^>]*>|<a [^>]*data-variant="ghost"/u, "кнопки шапки — ghost");
+  const sort = html.match(/<button [^>]*aria-label="Сортировка: [^"]+"[^>]*>/u)?.[0];
+  assert.ok(sort, "кнопка сортировки — значок с именем «Сортировка: …»");
+  assert.doesNotMatch(sort, />\s*Сортировка/u);
 });
 
 test("«Открыть дело» — одно действие, один значок: папка в «WhatsApp» (диалог привязан к делу) и в «Переписке»; «Карточка лида» — человек", () => {
@@ -223,6 +256,23 @@ test("Wazzup: рамка нового вида не добавляет отпр�
   // Ответ только через прежний движок: в рамке стоят `InboxChat` и `CaseChatWorkspace`, больше полей нет.
   assert.match(read("src/components/staff/inbox-next/InboxNextThread.tsx"), /import \{ InboxChat \} from "@\/components\/staff\/inbox\/InboxChat";/u);
   assert.match(read("src/components/staff/case-chat-next/CaseChatNextPage.tsx"), /import \{ CaseChatWorkspace \} from "@\/components\/staff\/case-chat\/CaseChatThread";/u);
+});
+
+/* ---------------------------------------------------------------- поиск по тексту сообщений (миграция 431) */
+
+test("«WhatsApp»: чаты, найденные только по тексту, стоят под списком в «Найдено в сообщениях»; совпадение выделено, ссылка ведёт в чат с тем же поиском", () => {
+  const html = page("inbox", "list-message-hits", "admin-cookie");
+  assert.equal(all(html, /data-testid="v3-inbox-row" data-conversation-id="([^"]+)"/gu).length, 1, "по имени — один чат, как раньше");
+  const hits = all(html, /data-testid="v3-inbox-message-hit" data-conversation-id="([^"]+)"/gu);
+  assert.equal(hits.length, 2);
+  assert.ok(html.indexOf('data-testid="v3-inbox-message-hits"') > html.indexOf('data-testid="v3-inbox-row"'), "блок идёт после строк по имени и номеру");
+  assert.match(text(html), /Найдено в сообщениях/u);
+  assert.equal(all(html, /<mark[^>]*>([^<]*)<\/mark>/gu).join("|"), "Тимур|Тимур", "выделено само совпадение в каждой вырезке");
+  assert.doesNotMatch(html, /<mark[^>]*class="[^"]*\bbg-(?!transparent)/u, "у выделения нет цветной подложки");
+  for (const id of hits) assert.match(html, new RegExp(`href="/inbox\\?q=[^"]*conversation=${id}"`, "u"), "ссылка хранит поиск и открывает чат");
+  assert.doesNotMatch(html, /data-testid="v3-inbox-empty"/u, "есть что показать — пустого состояния нет");
+  // Без поиска блока нет.
+  assert.doesNotMatch(page("inbox", "list", "admin-cookie"), /v3-inbox-message-hits|Найдено в сообщениях/u);
 });
 
 /* ---------------------------------------------------------------- текст: на экране заголовки, данные и кнопки; пояснения за «?» */
@@ -303,7 +353,6 @@ test("новые файлы короче 150 строк, собраны из н�
     assert.doesNotMatch(source, /text-fg\/\d|bg-[a-z-]+\/\d|opacity-|shadow-\[/u, `${file}: без прозрачности и своих теней`);
     assert.doesNotMatch(source, /dark:/u, `${file}: CRM только светлая`);
   }
-  assert.match(read("src/components/staff/inbox-next/InboxNextRow.tsx"), /StatusBadge/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextSearch.tsx"), /import \{ Input \} from "@\/components\/ui\/input";/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextList.tsx"), /EmptyState/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextPage.tsx"), /EmptyState/u);
@@ -361,4 +410,16 @@ test("переписка на самом узком телефоне (окно �
   const header = read("src/components/staff/case-chat-next/CaseChatNextHeader.tsx");
   assert.match(header, /className="grid w-full grid-cols-3 gap-0\.5 rounded-ctl border border-border bg-surface-2 p-0\.5 max-\[22rem\]:grid-cols-\[repeat\(3,minmax\(max-content,1fr\)\)\] @2xl:flex @2xl:w-fit"/u);
   assert.match(header, /cn\("h-11 min-w-0 whitespace-nowrap px-1\.5 text-center aria-pressed:font-semibold max-\[22rem\]:px-1 max-\[22rem\]:text-xs @2xl:px-3", PRESSED/u);
+});
+
+test("«WhatsApp»: голосовое получает плеер со скоростью, PDF — кнопку «Открыть» для окна, Word — только «Скачать»", () => {
+  const html = page("inbox", "chat-media", "admin-cookie");
+  assert.match(html, /data-testid="v3-inbox-voice-player"/u);
+  assert.match(html, /aria-label="Скорость 1×"/u);
+  const openPdf = html.match(/<button[^>]*aria-label="Открыть вложение contract-example\.pdf"[^>]*>/u);
+  assert.ok(openPdf, "PDF открывается кнопкой, а не ссылкой в новой вкладке");
+  assert.match(openPdf[0], /aria-haspopup="dialog"/u);
+  assert.doesNotMatch(html, /<a[^>]*aria-label="Открыть вложение/u);
+  assert.doesNotMatch(html, /Открыть вложение letter-example/u);
+  assert.match(html, /Скачать вложение letter-example\.docx/u);
 });

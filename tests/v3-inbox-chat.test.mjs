@@ -21,13 +21,17 @@ import {
   WHATSAPP_CHAT_LEASE_OVER_MS,
   WHATSAPP_CHAT_QUEUED_RETRY_LIMIT,
   WHATSAPP_CHAT_STALL_MS,
+  ackMark,
   ackWord,
   chatDayLabel,
   chatTime,
+  inboxListTime,
+  inboxPreviewLine,
   inboxPulseSignature,
   isRefusal,
   normalizeChatText,
   originWord,
+  originWordFull,
   outgoingBubbles,
   queuedRetryDelay,
   settledLocalSends,
@@ -52,10 +56,39 @@ test("times and day separators are Bishkek time; «Сегодня», «Вчер�
   assert.equal(chatTime("not a time"), "");
 });
 
+test("list row time: «13:40» today, «Вчера», «05.10» this year, with the year earlier — Bishkek time, from the server's reading moment", () => {
+  const readAt = "2026-10-06T08:00:00.000Z"; // 14:00 in Bishkek
+  assert.equal(inboxListTime("2026-10-06T07:40:00.000Z", readAt), "13:40");
+  // 23:30 UTC on 05.10 is 05:30 on 06.10 in Bishkek: today.
+  assert.equal(inboxListTime("2026-10-05T23:30:00.000Z", readAt), "05:30");
+  assert.equal(inboxListTime("2026-10-05T10:00:00.000Z", readAt), "Вчера");
+  assert.equal(inboxListTime("2026-10-04T10:00:00.000Z", readAt), "04.10");
+  assert.equal(inboxListTime("2026-01-09T10:00:00.000Z", readAt), "09.01");
+  assert.equal(inboxListTime("2025-12-31T10:00:00.000Z", readAt), "31.12.2025");
+  // 20:00 in Bishkek on 31.12 read at 11:00 on 01.01: «Вчера», not a date.
+  assert.equal(inboxListTime("2026-12-31T15:00:00.000Z", "2027-01-01T06:00:00.000Z"), "Вчера");
+  assert.equal(inboxListTime("not a time", readAt), "");
+});
+
+test("list row preview: our message gets «Вы: », a caption wins over the attachment's word, an empty last message shows nothing", () => {
+  assert.equal(inboxPreviewLine({ mine: false, text: "Добрый день", media: null }), "Добрый день");
+  assert.equal(inboxPreviewLine({ mine: true, text: "Отправил подборку", media: null }), "Вы: Отправил подборку");
+  assert.equal(inboxPreviewLine({ mine: false, text: "Вот паспорт", media: "image" }), "Вот паспорт");
+  for (const [media, word] of [["image", "Фото"], ["audio", "Голосовое"], ["video", "Видео"], ["file", "Файл"]]) {
+    assert.equal(inboxPreviewLine({ mine: false, text: null, media }), word);
+    assert.equal(inboxPreviewLine({ mine: true, text: null, media }), `Вы: ${word}`);
+  }
+  assert.equal(inboxPreviewLine({ mine: false, text: null, media: null }), null);
+  assert.equal(inboxPreviewLine(null), null);
+});
+
 test("our messages say where they came from; history carries no mark; ticks have words", () => {
-  const crm = { inbound: false, origin: "crm", senderName: "Айгерим", senderIsViewer: false };
-  assert.equal(originWord(crm), "из CRM, Айгерим");
-  assert.equal(originWord({ ...crm, senderIsViewer: true }), "из CRM, вы");
+  const crm = { inbound: false, origin: "crm", senderName: "Айгерим Синтетическая", senderIsViewer: false };
+  assert.equal(originWord(crm), "Айгерим С.");
+  assert.equal(originWordFull(crm), "из CRM, Айгерим Синтетическая");
+  assert.equal(originWord({ ...crm, senderName: "Айгерим" }), "Айгерим");
+  assert.equal(originWord({ ...crm, senderIsViewer: true }), "вы");
+  assert.equal(originWordFull({ ...crm, senderIsViewer: true }), "из CRM, вы");
   assert.equal(originWord({ inbound: false, origin: "phone", senderName: null, senderIsViewer: false }), "с телефона");
   assert.equal(originWord({ inbound: false, origin: "history", senderName: null, senderIsViewer: false }), null);
   assert.equal(originWord({ inbound: true, origin: "client", senderName: null, senderIsViewer: false }), null);
@@ -64,6 +97,8 @@ test("our messages say where they came from; history carries no mark; ticks have
   assert.equal(speakerPrefix({ inbound: false, origin: "phone", senderName: null, senderIsViewer: false }), "С телефона продаж:");
   assert.deepEqual(["SERVER", "DEVICE", "READ", "PLAYED", "ERROR", null].map(ackWord),
     ["отправлено", "доставлено", "прочитано", "прочитано", "не доставлено", null]);
+  assert.deepEqual(["PENDING", "SERVER", "DEVICE", "READ", "PLAYED", "ERROR", null].map(ackMark),
+    ["pending", "sent", "delivered", "read", "read", "error", null]);
 });
 
 test("the text that leaves: line feeds kept, CR and tabs normalized, other control characters dropped, edges trimmed", () => {

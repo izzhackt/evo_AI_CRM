@@ -1,5 +1,5 @@
 import {
-  isTeamChatChannel, teamChatCursor, teamChatUuid,
+  isTeamChatChannel, teamChatAttachmentsValid, teamChatCursor, teamChatUuid,
   type TeamChatMessage, type TeamChatFailure,
 } from "./platform-team-chat.ts";
 
@@ -31,7 +31,7 @@ function message(value: unknown): value is TeamChatV2Message {
   return record(value) && teamChatUuid(value.id) && isTeamChatChannel(value.channelKey)
     && Object.keys(value).every((key) => ["id", "channelKey", "sequence", "authorMembershipId", "authorName",
       "body", "parentMessageId", "quoteMessageId", "mentionedMembershipIds", "version", "createdAt",
-      "editedAt", "deletedAt", "replyCount", "linkedTaskIds"].includes(key))
+      "editedAt", "deletedAt", "replyCount", "linkedTaskIds", "attachments"].includes(key))
     && positiveCursor(value.sequence) && teamChatUuid(value.authorMembershipId)
     && typeof value.authorName === "string" && typeof value.body === "string"
     && Array.from(value.body).length <= 8000 && nullableUuid(value.parentMessageId)
@@ -42,7 +42,9 @@ function message(value: unknown): value is TeamChatV2Message {
     && Number.isSafeInteger(value.replyCount) && Number(value.replyCount) >= 0
     && Array.isArray(value.mentionedMembershipIds) && value.mentionedMembershipIds.length <= 20
     && Array.from(value.mentionedMembershipIds).every(teamChatUuid)
-    && (value.deletedAt === null ? value.body.length > 0 : value.body === "" && value.mentionedMembershipIds.length === 0)
+    && teamChatAttachmentsValid(value.attachments)
+    && (value.deletedAt === null ? value.body.length > 0 || (Array.isArray(value.attachments) && value.attachments.length > 0)
+      : value.body === "" && value.mentionedMembershipIds.length === 0 && !(Array.isArray(value.attachments) && value.attachments.length > 0))
     && (value.linkedTaskIds === undefined || (Array.isArray(value.linkedTaskIds) && Array.from(value.linkedTaskIds).every(teamChatUuid)));
 }
 function quote(value: unknown): value is TeamChatQuote {
@@ -50,7 +52,8 @@ function quote(value: unknown): value is TeamChatQuote {
     && teamChatUuid(value.authorMembershipId) && typeof value.authorName === "string"
     && positiveCursor(value.version) && nullableTimestamp(value.deletedAt)
     && typeof value.bodyPreview === "string" && Array.from(value.bodyPreview).length <= 240
-    && (value.deletedAt === null ? value.bodyPreview.length > 0 : value.bodyPreview === "");
+    // Сообщение только с файлом не имеет текста: его цитата пустая, пока оно не удалено.
+    && (value.deletedAt === null || value.bodyPreview === "");
 }
 
 /** Fail closed on a partial/malformed page instead of silently losing old replies. */

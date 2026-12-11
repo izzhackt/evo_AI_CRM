@@ -39,7 +39,7 @@ const card = (patch) => render(LeadCardNext, { lead: lead(patch), terminal: fals
 const row = (patch) => render(PipelineStageList, { leads: [lead(patch)], selectedId: null, showOwner: true, today: "2026-12-09", hrefFor: () => "/pipeline?lead=l1", openLead: () => () => {} });
 const tabs = [{ key: "all", label: "Все этапы", count: 9, href: "/pipeline" }, { key: "potential", label: "Потенциальный клиент", count: 4, href: "/pipeline?stage=potential" },
   { key: "handed_off", label: "Переданы", count: 5, href: "/pipeline?stage=handed_off" }];
-const conversation = { id: "c1", person: "WhatsApp", phone: "+996 ••• 12 46 64", queue: "sales", status: "open", updatedAt: "08.12 12:40",
+const conversation = { id: "c1", person: "WhatsApp", phone: "+996 ••• 12 46 64", queue: "sales", status: "open", updatedAt: "08.12 12:40", listTime: "08.12", lastMessage: null,
   waitingSince: "08.10 12:40", awaitingReplyFor: "63 дн", href: "/inbox?conversation=c1" };
 const composer = { fieldId: "f", value: "Здравствуйте", onChange: () => {}, onSend: () => {}, blocked: false, textareaRef: { current: null } };
 
@@ -129,11 +129,12 @@ test("воронка: ряд вкладок этапов переносится 
   assert.match(scrolled, /sticky/u);
 });
 
-test("«WhatsApp»: «Ждёт ответа · 63 дн» в списке только при исправном канале", async () => {
+test("«WhatsApp»: «Ждёт 63 дн» в списке только при исправном канале, полная подпись — подсказкой", async () => {
   const { chatHealthy, chatDefault, chatUnhealthy } = await load();
-  assert.match(text(chatHealthy), /Ждёт ответа · 63 дн/u);
-  assert.match(text(chatDefault), /Ждёт ответа · 63 дн/u, "healthy by default");
-  assert.doesNotMatch(text(chatUnhealthy), /Ждёт ответа/u);
+  assert.match(text(chatHealthy), /Ждёт 63 дн/u);
+  assert.match(chatHealthy, /title="Ждёт ответа с 08\.10 12:40"/u);
+  assert.match(text(chatDefault), /Ждёт 63 дн/u, "healthy by default");
+  assert.doesNotMatch(text(chatUnhealthy), /Ждёт/u);
 });
 
 test("«WhatsApp»: когда канал требует проверки, поле ответа и «Отправить» выключены, черновик остаётся", async () => {

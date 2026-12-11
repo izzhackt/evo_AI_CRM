@@ -10,6 +10,7 @@ import {
   type PlatformConversationQueueCursor,
 } from "@/lib/platform-communications";
 import { requireV3PageActor } from "@/lib/platform-guards";
+import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { buildV3InboxHref, type V3InboxSort } from "@/lib/v3/inbox-href";
 import { v3InboxProfileHref } from "@/lib/v3/inbox-profile-link";
 import { readV3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
@@ -137,6 +138,11 @@ export default async function InboxPart({
       mediaAttachmentContext={mediaAttachmentContext}
       assistant={assistant}
       dial={dial}
+      presence={view.selected &&!isStaffPreview(actor) ? {
+        organizationId: actor.organizationId,
+        membershipId: actor.membershipId,
+        realtime: getSupabasePublicConfig(),
+      } : null}
       leadPane={leadPane}
       count={notConnected || paged ? null : view.conversations.length}
     />

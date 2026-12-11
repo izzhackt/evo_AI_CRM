@@ -59,6 +59,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "inbox-media.ts",
     "inbox-profile-link.ts",
     "inbox-source.ts",
+    "inbox-wait.ts", // срок ожидания и вкладки очереди «WhatsApp» (439, 11.12.2026): чистые правила без Supabase
     "knowledge-library-source.ts", // #906 (20.09.2026)
     "knowledge-source.ts",
     "knowledge-surface.ts",

@@ -221,8 +221,8 @@ const PORTAL_SHARED_FILES = [
   "src/components/staff/settings/StaffDisclosure.tsx",
 ];
 
-/** «Командный чат» на весь экран (решение владельца 11.12.2026): заголовок страницы стоит сверху колонки каналов размером раздела, шапки страницы нет. */
-const LIST_COLUMN_H1_FILES = ["src/components/staff/team-chat/TeamChatHeading.tsx"];
+/** «WhatsApp» и «Командный чат» на весь экран (решения владельца 11.12.2026): заголовок страницы стоит сверху колонки списка размером раздела, шапки страницы нет. */
+const LIST_COLUMN_H1_FILES = ["src/components/staff/inbox-next/InboxHeading.tsx", "src/components/staff/team-chat/TeamChatHeading.tsx"];
 
 function staffCrmSources() {
   const files = ["src/components/ui.tsx"];

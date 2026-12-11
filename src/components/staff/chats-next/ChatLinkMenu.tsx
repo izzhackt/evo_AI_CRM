@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,14 +16,24 @@ export function ChatLinkMenu({
   label,
   valueLabel,
   options,
-}: Readonly<{ label: string; valueLabel: string | null; options: readonly ChatLinkOption[] }>) {
+  triggerIcon: TriggerIcon,
+}: Readonly<{
+  label: string; valueLabel: string | null; options: readonly ChatLinkOption[];
+  /** Кнопка только со значком (имя «Сортировка: сначала новые» остаётся у читалки и в подсказке). */
+  triggerIcon?: LucideIcon;
+}>) {
+  const name = valueLabel ? `${label}: ${valueLabel}` : label;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="max-w-full">
+        {TriggerIcon ? (
+          <Button variant="outline" size="icon" aria-label={name} title={name}>
+            <TriggerIcon aria-hidden="true" />
+          </Button>
+        ) : <Button variant="outline" className="max-w-full">
           <span className="min-w-0 truncate">{label}{valueLabel ? <>: <span className="text-fg">{valueLabel}</span></> : null}</span>
           <ChevronDownIcon aria-hidden="true" className="text-fg-3" />
-        </Button>
+        </Button>}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" aria-label={label}>
         {options.map((option) => (

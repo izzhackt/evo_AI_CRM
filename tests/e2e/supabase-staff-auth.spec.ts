@@ -2785,11 +2785,11 @@ test("D2 media stays opaque and exact-case attach fails safely without source by
   const mediaList = page.getByTestId("v3-inbox-message-media");
   await expect(mediaList).toBeVisible();
   await expect(
-    mediaList.getByRole("link", {
+    mediaList.getByRole("button", {
       name: `Открыть вложение ${fixture.fileName}`,
       exact: true,
     }),
-  ).toHaveAttribute("href", previewHref);
+  ).toBeVisible();
   await expect(
     mediaList.getByRole("link", {
       name: `Скачать вложение ${fixture.fileName}`,

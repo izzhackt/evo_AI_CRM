@@ -7,6 +7,8 @@ import { DIAL_ABOUT, DIAL_COPY, DIAL_LIST_HINT_ID, dialAccessibleName, dialRoute
 
 /** Как у соседних вторичных действий заголовка карточки лида и чата: 44 px, рамка контрола, без красного. */
 const ACTION_CLASS = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-ctl border border-control-edge bg-surface px-3 t-label text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 aria-disabled:text-fg-3 aria-disabled:hover:bg-surface aria-disabled:hover:text-fg-3";
+/** Тихий вид шапки чата: без рамки и подложки, подпись только в широкой области (контейнер), иначе значок. */
+const GHOST_CLASS = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-ctl border border-transparent bg-transparent px-3 t-label text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 aria-disabled:text-fg-3 aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-3 @max-2xl:px-0";
 /** Строка «Сегодня»: значок 44 px над ссылкой, покрывающей строку (`z-10`), без рамки. */
 const ROW_CLASS = "relative z-10 grid min-h-11 min-w-11 place-items-center rounded-nav text-fg-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 aria-disabled:text-fg-3 aria-disabled:hover:text-fg-3";
 /** Сколько кнопка стоит после принятого звонка: столько же, сколько ВАТС держит паузу между наборами у сотрудника. */
@@ -53,6 +55,7 @@ export function DialButton({
   subject = null,
   iconOnly = false,
   sharedHint = false,
+  ghost = false,
 }: Readonly<{
   leadId: string;
   /** Сотрудник сопоставлен с пользователем ВАТС (иначе набор всё равно откажет). */
@@ -64,6 +67,8 @@ export function DialButton({
   iconOnly?: boolean;
   /** Кнопка в длинном списке: описание — общее (`DialListHint` у списка), своей скрытой фразы у кнопки нет. */
   sharedHint?: boolean;
+  /** Без рамки (шапка открытого чата): подпись видна от ширины области `@2xl`, уже — только значок с тем же именем. */
+  ghost?: boolean;
 }>) {
   const ownHintId = useId();
   const hintId = sharedHint ? DIAL_LIST_HINT_ID : ownHintId;
@@ -152,7 +157,7 @@ export function DialButton({
         ref={button}
         type="button"
         style={{ anchorName } as CSSProperties}
-        className={variant === "row" ? ROW_CLASS : ACTION_CLASS}
+        className={variant === "row" ? ROW_CLASS : ghost ? GHOST_CLASS : ACTION_CLASS}
         disabled={busy}
         aria-disabled={!mapped ? true : undefined}
         aria-describedby={hintId}
@@ -162,7 +167,7 @@ export function DialButton({
         onClick={() => void press()}
       >
         <Icon name="phone" size={variant === "row" ? 20 : 18} className="shrink-0" />
-        {variant === "action" ? <span className={iconOnly ? "sr-only" : "sr-only sm:not-sr-only"}>{label}</span> : null}
+        {variant === "action" ? <span className={iconOnly ? "sr-only" : ghost ? "sr-only @2xl:not-sr-only" : "sr-only sm:not-sr-only"}>{label}</span> : null}
       </button>
       {sharedHint ? null : <span id={hintId} className="sr-only">{DIAL_ABOUT}</span>}
       <span role="status" aria-live="polite" className="sr-only">{note}</span>

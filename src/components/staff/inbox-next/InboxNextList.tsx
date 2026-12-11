@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { InboxHeading } from "./InboxHeading";
 import { InboxNextRow } from "./InboxNextRow";
+import { InboxNextSearchHits } from "./InboxNextSearchHit";
 import { InboxNextSearch } from "./InboxNextSearch";
 
 const LINK_ROW = "flex min-h-12 items-center px-3 py-1";
@@ -20,6 +21,7 @@ export function InboxNextList({ view, count }: Readonly<{ view: InboxView; count
   const open = view.selected;
   const warning = channelWarning(view.channelState);
   const filtered = Boolean(view.searchQuery);
+  const hits = view.messageHits ?? [];
   const title = view.queueNewestHref
     ? "На этой странице диалогов нет"
     : filtered ? "По выбранным условиям диалогов нет" : "Пока нет доступных диалогов";
@@ -41,12 +43,13 @@ export function InboxNextList({ view, count }: Readonly<{ view: InboxView; count
       ) : null}
       <ol className="min-h-0 flex-1 overflow-y-auto">
         {view.conversations.map((conversation) => <InboxNextRow key={conversation.id} conversation={conversation} active={conversation.id === open?.id} channelHealthy={view.channelState === "ready"} />)}
+        <InboxNextSearchHits hits={hits} query={view.searchQuery} activeId={open?.id ?? null} />
         {view.queueOlderHref ? (
           <li className={cn(LINK_ROW, "justify-end")}>
             <Button variant="ghost" asChild><Link href={view.queueOlderHref} rel="next" data-testid="v3-inbox-queue-older">Ранее →</Link></Button>
           </li>
         ) : null}
-        {view.conversations.length === 0 ? (
+        {view.conversations.length === 0 && hits.length === 0 ? (
           <li data-testid="v3-inbox-empty">
             <EmptyState
               title={title}

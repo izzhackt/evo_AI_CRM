@@ -71,7 +71,7 @@ test("«WhatsApp»: те же диалоги, адреса, номера и сл
   const next = page("inbox", "list", "admin-cookie");
   assert.match(next, /<form role="search"[^>]*action="\/inbox" method="get"/u);
   assert.match(next, /aria-label="Найти"/u);
-  assert.match(next, /placeholder="Имя, телефон или тема"/u);
+  assert.match(next, /placeholder="Имя, телефон или текст"/u);
   assert.match(next, /aria-label="Сортировка: сначала новые"/u, "кнопка-значок называет выбранный порядок");
 });
 
@@ -234,6 +234,23 @@ test("Wazzup: рамка нового вида не добавляет отпр�
   // Ответ только через прежний движок: в рамке стоят `InboxChat` и `CaseChatWorkspace`, больше полей нет.
   assert.match(read("src/components/staff/inbox-next/InboxNextThread.tsx"), /import \{ InboxChat \} from "@\/components\/staff\/inbox\/InboxChat";/u);
   assert.match(read("src/components/staff/case-chat-next/CaseChatNextPage.tsx"), /import \{ CaseChatWorkspace \} from "@\/components\/staff\/case-chat\/CaseChatThread";/u);
+});
+
+/* ---------------------------------------------------------------- поиск по тексту сообщений (миграция 431) */
+
+test("«WhatsApp»: чаты, найденные только по тексту, стоят под списком в «Найдено в сообщениях»; совпадение выделено, ссылка ведёт в чат с тем же поиском", () => {
+  const html = page("inbox", "list-message-hits", "admin-cookie");
+  assert.equal(all(html, /data-testid="v3-inbox-row" data-conversation-id="([^"]+)"/gu).length, 1, "по имени — один чат, как раньше");
+  const hits = all(html, /data-testid="v3-inbox-message-hit" data-conversation-id="([^"]+)"/gu);
+  assert.equal(hits.length, 2);
+  assert.ok(html.indexOf('data-testid="v3-inbox-message-hits"') > html.indexOf('data-testid="v3-inbox-row"'), "блок идёт после строк по имени и номеру");
+  assert.match(text(html), /Найдено в сообщениях/u);
+  assert.equal(all(html, /<mark[^>]*>([^<]*)<\/mark>/gu).join("|"), "Тимур|Тимур", "выделено само совпадение в каждой вырезке");
+  assert.doesNotMatch(html, /<mark[^>]*class="[^"]*\bbg-(?!transparent)/u, "у выделения нет цветной подложки");
+  for (const id of hits) assert.match(html, new RegExp(`href="/inbox\\?q=[^"]*conversation=${id}"`, "u"), "ссылка хранит поиск и открывает чат");
+  assert.doesNotMatch(html, /data-testid="v3-inbox-empty"/u, "есть что показать — пустого состояния нет");
+  // Без поиска блока нет.
+  assert.doesNotMatch(page("inbox", "list", "admin-cookie"), /v3-inbox-message-hits|Найдено в сообщениях/u);
 });
 
 /* ---------------------------------------------------------------- текст: на экране заголовки, данные и кнопки; пояснения за «?» */

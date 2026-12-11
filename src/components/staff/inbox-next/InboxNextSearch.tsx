@@ -29,7 +29,7 @@ export function InboxNextSearch({ view }: Readonly<{ view: InboxView }>) {
             enterKeyHint="search"
             maxLength={200}
             defaultValue={view.searchQuery ?? ""}
-            placeholder="Имя, телефон или тема"
+            placeholder="Имя, телефон или текст"
             className="ps-11"
           />
         </div>

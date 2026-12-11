@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "../supabase/server";
 import { parseLeadTimelineEvents, type LeadTimelineEvent } from "./lead-timeline.ts";
 
 /**
- * События CRM по лиду в окне [from, сейчас] (миграция 431). Право решает база (то же, что чтение лида);
+ * События CRM по лиду в окне [from, сейчас] (миграция 432). Право решает база (то же, что чтение лида);
  * здесь только быстрый отказ без права «Продажи». Сбой чтения — пустой список: чат без событий работает как прежде.
  */
 export async function readLeadTimelineEvents(

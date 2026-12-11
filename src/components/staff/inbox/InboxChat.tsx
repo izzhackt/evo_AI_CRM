@@ -72,7 +72,7 @@ export type InboxChatData = Readonly<{
   attempts: readonly InboxChatAttempt[];
   latestInboundMessageId: string | null;
   replyAccess: InboxReplyAccess;
-  /** События CRM по лиду (миграция 431); нет — пусто. */
+  /** События CRM по лиду (миграция 432); нет — пусто. */
   events?: readonly LeadTimelineEvent[];
   readAt: string;
   pulse: string;

@@ -1,5 +1,5 @@
 -- ============================================================
--- 431_platform_lead_timeline_events.sql
+-- 432_platform_lead_timeline_events.sql
 --
 -- «События CRM в ленте чата» (владелец 11.12.2026: «Inline System Events … Stage changed to Consultation by Bermet • 14:20»).
 -- Только чтение, ничего нового не записывается: функция собирает уже существующие журнальные записи одного лида.
@@ -18,15 +18,15 @@
 --  b) platform.staff_lead_timeline_events_v1 - SECURITY INVOKER обёртка для PostgREST.
 --
 -- Ответ: JSONB-массив {code, occurredAt, actorMembershipId, actorName, payload}; code - постоянный машинный код.
--- Forward-only: повтор - a431_already_applied.
+-- Forward-only: повтор - a432_already_applied.
 -- ============================================================
 
 BEGIN;
 
-DO $a431_guard$
+DO $a432_guard$
 BEGIN
   IF to_regprocedure('private.lead_timeline_events(uuid,uuid,timestamptz,timestamptz)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a431_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a432_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform.audit_events') IS NULL
     OR to_regclass('platform.staff_task_events') IS NULL
@@ -34,10 +34,10 @@ BEGIN
     OR to_regprocedure('private.platform_can_read_canonical_lead(uuid,uuid)') IS NULL
     OR to_regprocedure('private.platform_staff_can_access(uuid,text,text,uuid)') IS NULL
   THEN
-    RAISE EXCEPTION 'a431_anchor_drift: the objects this migration reads are missing or changed' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a432_anchor_drift: the objects this migration reads are missing or changed' USING ERRCODE = '55000';
   END IF;
 END
-$a431_guard$;
+$a432_guard$;
 
 CREATE FUNCTION private.lead_timeline_events(
   p_organization_id UUID, p_lead_id UUID, p_from TIMESTAMPTZ, p_to TIMESTAMPTZ

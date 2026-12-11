@@ -7627,28 +7627,28 @@ SQL
       exit 1
     fi
   fi
-  # «События CRM в ленте чата» (migration 431, 11.12.2026). Matched by name. A second apply refuses (a431_already_applied), then
+  # «События CRM в ленте чата» (migration 432, 11.12.2026). Matched by name. A second apply refuses (a432_already_applied), then
   # the suite, insisting on its marker: the five event kinds of one lead from the existing journals, the time window and the 200
   # cap, no leak across organizations, memberships or unknown leads, and the posture of the definer and its invoker wrapper.
   if [[ "$(basename "$migration")" == *_platform_lead_timeline_events.sql ]]; then
-    t431_again_log="$(mktemp -t evo-t431-again.XXXXXX)"
+    t432_again_log="$(mktemp -t evo-t432-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t431_again_log" 2>&1; then
-      echo "migration 431 applied twice" >&2
+      -f "/workspace/$migration" >"$t432_again_log" 2>&1; then
+      echo "migration 432 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a431_already_applied" "$t431_again_log"; then
-      echo "a second apply of migration 431 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t431_again_log" >&2
+    if ! grep -Fq "a432_already_applied" "$t432_again_log"; then
+      echo "a second apply of migration 432 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t432_again_log" >&2
       exit 1
     fi
-    rm -f "$t431_again_log"
+    rm -f "$t432_again_log"
     lead_timeline_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_lead_timeline_events.sql </dev/null)"
     printf '%s\n' "$lead_timeline_log"
-    if ! grep -q 'A431_LEAD_TIMELINE_EVENTS_SUITE_PASSED' <<<"$lead_timeline_log"; then
+    if ! grep -q 'A432_LEAD_TIMELINE_EVENTS_SUITE_PASSED' <<<"$lead_timeline_log"; then
       echo "platform_lead_timeline_events.sql did not reach its PASSED marker" >&2
       exit 1
     fi

@@ -372,7 +372,7 @@ export async function readInbox(
       throw new Error("V3 inbox is unavailable.");
     }
     const receiveOnly = conversationIsReceiveOnly(channelStatus.receiveOnly === true, thread.conversation.wahaSessionName);
-    // События CRM (миграция 431) — с тем же окном, что у сообщений: от самого раннего загруженного, если выше есть ещё.
+    // События CRM (миграция 432) — с тем же окном, что у сообщений: от самого раннего загруженного, если выше есть ещё.
     const timelineFrom = thread.nextMessageCursor !== null ? thread.messages[0]?.createdAt ?? null : null;
     const [stage, autoreplyAtNight, events] = await Promise.all([
       readStage(actor, context.canonicalLeadId),

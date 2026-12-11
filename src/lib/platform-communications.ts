@@ -1561,3 +1561,71 @@ export async function getPlatformWhatsAppContacts(
     return failClosed(error);
   }
 }
+
+export type PlatformLastMessageMedia = "image" | "audio" | "video" | "file";
+
+/**
+ * Начало последнего сообщения чата для строки списка «WhatsApp» (миграция 436): направление, текст не длиннее 120
+ * знаков (обрезан в базе, метка вложения Wazzup снята) и вид первого вложения. Тот же «последний», что у времени строки.
+ */
+export type PlatformConversationLastMessage = Readonly<{
+  conversationId: string;
+  direction: PlatformMessageDirection;
+  excerpt: string | null;
+  media: PlatformLastMessageMedia | null;
+}>;
+
+const LAST_MESSAGE_LIMIT = 101;
+const LAST_MESSAGE_MEDIA: readonly string[] = ["image", "audio", "video", "file"];
+
+/** Строка 436; лишние ключи ответа игнорируются (читаем терпимо), негодное значение известного ключа — null. */
+function parseLastMessage(value: unknown): PlatformConversationLastMessage | null {
+  if (!isRecord(value)) return null;
+  const conversationId = parsePlatformRouteUuid(value.conversation_id);
+  const direction = value.direction === "inbound" || value.direction === "outbound" ? value.direction : null;
+  const excerpt = value.excerpt === null || value.excerpt === undefined
+    ? null
+    : typeof value.excerpt === "string" && value.excerpt.length <= 400 ? value.excerpt : undefined;
+  const media = value.media_kind === null || value.media_kind === undefined
+    ? null
+    : typeof value.media_kind === "string" && LAST_MESSAGE_MEDIA.includes(value.media_kind)
+      ? (value.media_kind as PlatformLastMessageMedia)
+      : undefined;
+  if (conversationId === null || direction === null || excerpt === undefined || media === undefined) return null;
+  return Object.freeze({ conversationId, direction, excerpt, media });
+}
+
+/**
+ * Начало последнего сообщения для чатов страницы списка (до 101). Чужой или неизвестный чат строки не получает.
+ * Чтение информационное: вызывающий ловит сбой и рисует список без превью.
+ */
+export async function getPlatformConversationLastMessages(
+  actor: PlatformActor,
+  ids: readonly string[],
+  dependencies: PlatformCommunicationsDependencies = {},
+): Promise<ReadonlyMap<string, PlatformConversationLastMessage>> {
+  try {
+    const organizationId = requireMessagingOrganization(actor);
+    const requested = [...new Set(ids.map((id) => parsePlatformRouteUuid(id)))];
+    if (requested.some((id) => id === null) || requested.length > LAST_MESSAGE_LIMIT) return invalidShape();
+    if (requested.length === 0) return new Map();
+    const client = await getPlatformClient(dependencies.client);
+    const response = await client.schema("platform").rpc(
+      "staff_communication_last_messages",
+      { p_organization_id: organizationId, p_conversation_ids: requested },
+      { get: true },
+    );
+    if (response.error || !Array.isArray(response.data)) return invalidShape();
+    const rows = new Map<string, PlatformConversationLastMessage>();
+    for (const raw of response.data) {
+      const rowId = isRecord(raw) ? parsePlatformRouteUuid(raw.conversation_id) : null;
+      // Строка не запрошенного чата — нарушение договора: отказ целиком; негодное значение гасит только свою строку.
+      if (rowId === null || !requested.includes(rowId)) return invalidShape();
+      const row = parseLastMessage(raw);
+      if (row && !rows.has(rowId)) rows.set(rowId, row);
+    }
+    return rows;
+  } catch (error) {
+    return failClosed(error);
+  }
+}

@@ -9,11 +9,13 @@ import type {
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import {
   getPlatformConversationCommandContext,
+  getPlatformConversationLastMessages,
   getPlatformWahaSessionHealth,
   getPlatformWhatsAppChatState,
   getPlatformWhatsAppThread,
   listPlatformConversations,
   type PlatformConversationCursor,
+  type PlatformConversationLastMessage,
   type PlatformConversationQueueCursor,
   type PlatformConversationSummary,
   type PlatformWhatsAppContact,
@@ -44,6 +46,7 @@ import { readWhatsAppContacts } from "@/lib/v3/whatsapp-contact-source";
 import { stagePhase } from "@/lib/v3/stages";
 import { salesStage } from "@/lib/sales-pipeline-steps";
 import {
+  inboxListTime,
   inboxPulseSignature,
   type InboxChatAttempt,
   type InboxChatMessage,
@@ -150,11 +153,28 @@ function formatWaitingRu(sinceIso: string): string | null {
   return `${Math.floor(hours / 24)} дн`;
 }
 
+/**
+ * Начало последнего сообщения для строк списка (436). Чтение информационное: сбой, отказ или ещё не применённая
+ * миграция - пустой ответ, и список рисуется без превью, как раньше.
+ */
+async function readLastMessages(
+  actor: ActivePlatformActor,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, PlatformConversationLastMessage>> {
+  try {
+    return await getPlatformConversationLastMessages(actor, ids);
+  } catch {
+    return new Map();
+  }
+}
+
 function toInboxConversation(
   summary: PlatformConversationSummary,
   queueCursor: PlatformConversationQueueCursor | null,
   filters: V3InboxHrefFilters,
   contact: PlatformWhatsAppContact | undefined,
+  last: PlatformConversationLastMessage | undefined,
+  readAt: string,
 ): InboxConversation {
   const title = whatsAppChatTitle(summary.subject, contact);
   return Object.freeze({
@@ -164,6 +184,10 @@ function toInboxConversation(
     queue: summary.queue,
     status: summary.status,
     updatedAt: formatInboxTime(summary.sortAt),
+    listTime: inboxListTime(summary.sortAt, readAt),
+    lastMessage: last && (last.excerpt !== null || last.media !== null)
+      ? Object.freeze({ mine: last.direction === "outbound", text: last.excerpt, media: last.media })
+      : null,
     waitingSince: summary.waitingSince
       ? formatInboxTime(summary.waitingSince)
       : null,
@@ -355,6 +379,7 @@ export async function readInbox(
     ...queue.rows.map((row) => row.id),
     ...(thread ? [thread.conversation.id] : []),
   ]);
+  const lastMessagesPromise = readLastMessages(actor, queue.rows.map((row) => row.id));
   if (thread) {
     const [context, channelStatus, state, contacts] = await Promise.all([
       getPlatformConversationCommandContext(actor, thread.conversation.id),
@@ -388,7 +413,7 @@ export async function readInbox(
     });
 
     selected = Object.freeze({
-      ...toInboxConversation(thread.conversation, options.queueCursor, filters, contacts.get(thread.conversation.id)),
+      ...toInboxConversation(thread.conversation, options.queueCursor, filters, contacts.get(thread.conversation.id), undefined, readAt),
       channelState: channelStatus.channelState,
       canonicalContext: Object.freeze({
         leadId: context.canonicalLeadId,
@@ -399,13 +424,13 @@ export async function readInbox(
     });
   }
 
-  const [channelStatus, contacts] = await Promise.all([channelStatusPromise, contactsPromise]);
+  const [channelStatus, contacts, lastMessages] = await Promise.all([channelStatusPromise, contactsPromise, lastMessagesPromise]);
   return Object.freeze({
     view: Object.freeze({
       channelState: channelStatus.channelState,
       conversations: Object.freeze(
         queue.rows.map((summary) =>
-          toInboxConversation(summary, options.queueCursor, filters, contacts.get(summary.id)),
+          toInboxConversation(summary, options.queueCursor, filters, contacts.get(summary.id), lastMessages.get(summary.id), readAt),
         ),
       ),
       selected,

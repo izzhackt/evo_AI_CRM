@@ -349,6 +349,13 @@ VALUES ('platform-whatsapp-media', 'platform-whatsapp-media', FALSE, 52428800,
 ON CONFLICT (id) DO NOTHING;
 SQL
   fi
+  # Migration 429 reopens the Wazzup replies 325 hid as automatic. The chain first seeds a synthetic chat with such replies
+  # (committed), exactly as production held them; the 429 suite then proves they were projected.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_show_all_echoes.sql ]]; then
+    docker exec -i "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_show_all_echoes_pre429.sql </dev/null
+  fi
   # Preserve one migration-060-compatible direct-chat identity just before
   # 085. Its short numeric identifier is intentionally outside U3's supported
   # E.164-sized range, so the forward migration must leave it untouched rather
@@ -7725,6 +7732,32 @@ SQL
     printf '%s\n' "$photo_keys_china_3_log"
     if ! grep -q 'A428_UNIVERSITY_PHOTO_KEYS_CHINA_3_SUITE_PASSED' <<<"$photo_keys_china_3_log"; then
       echo "platform_university_photo_keys_china_3.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Все исходящие WhatsApp видны в чате» (migration 429, владелец 11.12.2026). Matched by name. A second apply refuses
+  # (a429_already_applied), then the suite on the seed above: the hidden replies are outgoing messages in order, the chat is
+  # answered, the reply without a conversation waits, the amoCRM file is queued, a new reply projects, the helper stays closed.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_show_all_echoes.sql ]]; then
+    t429_again_log="$(mktemp -t evo-t429-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t429_again_log" 2>&1; then
+      echo "migration 429 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a429_already_applied" "$t429_again_log"; then
+      echo "a second apply of migration 429 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t429_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t429_again_log"
+    wazzup_show_all_echoes_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_show_all_echoes.sql </dev/null)"
+    printf '%s\n' "$wazzup_show_all_echoes_log"
+    if ! grep -q 'A429_WAZZUP_SHOW_ALL_ECHOES_SUITE_PASSED' <<<"$wazzup_show_all_echoes_log"; then
+      echo "platform_wazzup_show_all_echoes.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

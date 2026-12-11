@@ -7936,16 +7936,16 @@ SQL
     t437_again_log="$(mktemp -t evo-t437-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t436_again_log" 2>&1; then
-      echo "migration 436 applied twice" >&2
+      -f "/workspace/$migration" >"$t437_again_log" 2>&1; then
+      echo "migration 437 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a436_already_applied" "$t436_again_log"; then
-      echo "a second apply of migration 436 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t436_again_log" >&2
+    if ! grep -Fq "a437_already_applied" "$t437_again_log"; then
+      echo "a second apply of migration 437 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t437_again_log" >&2
       exit 1
     fi
-    rm -f "$t436_again_log"
+    rm -f "$t437_again_log"
     team_chat_attachments_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_team_chat_attachments.sql </dev/null)"

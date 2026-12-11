@@ -384,6 +384,18 @@ export async function readTeamChatAction(query) {
   const next = String(Math.max(cursor, head));
   return { status: "ready", snapshot: { page: { messages: changed, cursor: next, watermark: next, hasMore: false, latestMessageId: data.latestMessageId, rootId: null }, channels: data.channels, participants: data.participants } };
 }
+// Поиск по всем каналам: совпадения живых сообщений этого канала и одно — в «Продажах» (выдуманное, для ссылки в другой канал).
+export async function searchTeamChatMessagesAction(input) {
+  window.__harness.actions.push("search:" + input.query);
+  const data = fixture();
+  const needle = String(input.query).toLocaleLowerCase("ru-RU");
+  const short = (name) => { const [first, second] = name.split(" "); return second && /^\\p{L}/u.test(second) ? first + " " + second[0] + "." : name; };
+  const hits = data.messages.filter((row) => !row.deletedAt && row.body.toLocaleLowerCase("ru-RU").includes(needle)).slice(0, 3)
+    .map((row) => ({ messageId: row.id, channel: "general", createdAt: row.createdAt, authorShortName: short(row.authorName), authorName: row.authorName, snippet: row.body.slice(0, 118) }));
+  if ("документ".includes(needle) || needle.includes("документ")) hits.push({ messageId: "cccccccc-9999-4999-8999-0000000000ff", channel: "sales", createdAt: "2026-09-28T07:40:00.000Z",
+    authorShortName: "Тимур О.", authorName: "Тимур Образцов", snippet: "Документы по лиду из Instagram переданы" });
+  return { status: "ready", hits };
+}
 export async function teamChatCommandAction(_previous, form) {
   window.__harness.actions.push("command");
   const input = JSON.parse(form.get("input"));
@@ -463,7 +475,7 @@ function pageMetrics() {
   const h1 = [...document.querySelectorAll("h1")].find(visible);
   const nav = document.querySelector('nav[aria-label="Каналы команды"]');
   const history = document.querySelector('[aria-label="История сообщений"], [aria-label="Результаты поиска"]');
-  const channelLinks = nav ? [...nav.querySelectorAll("a")].filter(visible) : [];
+  const channelLinks = nav ? [...nav.querySelectorAll("a[class*=channel]")].filter(visible) : [];
   const composer = main ? [...main.querySelectorAll("textarea")].find(visible) : null;
   const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const pageTopRaw = main ? getComputedStyle(main).getPropertyValue("--shell-page-top").trim() : "";
@@ -720,6 +732,34 @@ async function screenshots() {
       common(searchFile, found, viewportKey);
       check(context.highlight.length === 1 && context.readActions.includes("К результатам поиска"), `${contextFile}: context ${JSON.stringify({ highlight: context.highlight, readActions: context.readActions })}`);
       common(contextFile, context, viewportKey);
+    }
+
+    // Поиск по всем каналам (миграция 435): результаты вместо списка каналов; совпадение в этом канале открывается на месте,
+    // в другом — ссылкой с `message=`.
+    for (const viewportKey of ["1440", "390"]) {
+      const session = await open(htmlFor.conversation, viewportKey);
+      const { page } = session;
+      if (viewportKey === "390") await page.locator('button[aria-label="К каналам"]').click();
+      await page.locator("#team-chat-all-search").fill("документ");
+      await page.waitForSelector('[aria-label="Найдено в сообщениях"] mark');
+      await page.waitForTimeout(100);
+      const found = await page.evaluate(pageMetrics);
+      const hits = await page.evaluate(() => [...document.querySelectorAll('[aria-label="Найдено в сообщениях"] a')].map((link) => ({ href: link.getAttribute("href"), text: link.textContent.trim() })));
+      const file = `${prefix}-allsearch-${viewportKey}.png`;
+      await page.screenshot({ path: join(outDir, file) });
+      check(hits.some((hit) => /channel=sales&message=/u.test(hit.href ?? "")) && hits.some((hit) => /channel=general&message=/u.test(hit.href ?? "")), `${file}: hits ${JSON.stringify(hits)}`);
+      check(found.marks.length >= 1, `${file}: marks ${found.marks.length}`);
+      common(file, found, viewportKey);
+      await page.locator('[aria-label="Найдено в сообщениях"] a[href*="channel=general"]').first().click();
+      await page.waitForSelector("[class*=highlighted]");
+      await page.waitForTimeout(150);
+      const opened = await page.evaluate(pageMetrics);
+      const openedFile = `${prefix}-allsearch-open-${viewportKey}.png`;
+      await page.screenshot({ path: join(outDir, openedFile) });
+      const harness = await finish(session, openedFile);
+      report({ journey: "all-search", file, hits: hits.length, marks: found.marks, highlight: opened.highlight, actions: harness.actions.filter((action) => !action.startsWith("seen:")) });
+      check(harness.actions.some((action) => action.startsWith("timeline:context:")) && opened.highlight.length === 1, `${openedFile}: opened in place ${JSON.stringify({ actions: harness.actions, highlight: opened.highlight })}`);
+      common(openedFile, opened, viewportKey);
     }
 
     // Удаление своего сообщения: подтверждение — тёмная кнопка, красного нет.

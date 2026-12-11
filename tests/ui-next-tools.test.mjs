@@ -111,6 +111,15 @@ test("«Командный чат»: тихие сообщения (11.12.2026) 
   assert.match(next, /aria-label="Ответить"/u, "«Ответить» — значок с именем для читалки, не подпись на каждом сообщении");
 });
 
+test("«Командный чат»: поле поиска по сообщениям стоит в колонке каналов, у каждой роли, один раз", () => {
+  for (const mode of MODES) {
+    const next = html(`team-chat:${mode}`);
+    assert.equal(count(next, /<input[^>]*id="team-chat-all-search"[^>]*type="search"|<input[^>]*type="search"[^>]*id="team-chat-all-search"/gu), 1, `${mode}: одно поле поиска по всем каналам`);
+    assert.ok(next.indexOf('id="team-chat-all-search"') > next.indexOf("<nav") && next.indexOf('id="team-chat-all-search"') < next.indexOf('aria-label="Канал '), `${mode}: поле стоит в колонке каналов`);
+    assert.doesNotMatch(next, /aria-label="Найдено в сообщениях"/u, `${mode}: пока запроса нет, результатов нет`);
+  }
+});
+
 test("«Командный чат»: ошибка чтения остаётся на виду в обоих видах, со ссылкой «Обновить канал»", () => {
   for (const mode of MODES) {
     const failure = html(`team-chat-failure:${mode}`);

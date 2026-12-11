@@ -956,6 +956,7 @@ function teamChat(runtime, shared, browser, realtime, actions) {
     "./TeamChatMessageRow": { TeamChatMessageRow: () => null, TeamChatDeleteConfirmation: () => null },
     "./TeamChatHeading": { TeamChatHeading: () => null },
     "@/lib/v3/whatsapp-chat": { chatDayLabel: () => "" },
+    "./TeamChatSearch": { SearchText: () => null, TeamChatSearch: ({ children }) => children },
     "./useTeamChatSeen": seenHook,
     "./team-chat.module.css": cssModule,
   })[id], browser.timers).TeamChat;

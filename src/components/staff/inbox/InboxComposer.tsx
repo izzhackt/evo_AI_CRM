@@ -33,6 +33,7 @@ export function InboxComposer({
   textareaRef,
   aiAdded = false,
   disabled = false,
+  aiSlotRef,
   children,
 }: Readonly<{
   fieldId: string;
@@ -46,6 +47,8 @@ export function InboxComposer({
   aiAdded?: boolean;
   /** Отправлять нельзя (WhatsApp требует проверки): поле и «Отправить» выключены, текст черновика остаётся. */
   disabled?: boolean;
+  /** Место слева от поля для кнопки «Помочь с ответом» (её рисует окно ИИ через портал); без него места нет. */
+  aiSlotRef?: (element: HTMLSpanElement | null) => void;
   /** Строки под полем: отказ, предупреждение канала. */
   children?: React.ReactNode;
 }>) {
@@ -86,6 +89,7 @@ export function InboxComposer({
       <div
         data-ai-added={aiAdded || undefined}
         className="flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
+        {aiSlotRef ? <span ref={aiSlotRef} className="flex shrink-0" /> : null}
         <label className="sr-only" htmlFor={fieldId}>Сообщение клиенту</label>
         <textarea
           id={fieldId}

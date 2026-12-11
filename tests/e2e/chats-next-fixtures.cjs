@@ -104,14 +104,23 @@ const WA_MESSAGES = [
   waMessage(2, false, "2026-10-04T05:24:00.000Z", "Здравствуйте! Подскажите, какую специальность рассматриваете?", { origin: "history", ack: null }),
   waMessage(3, true, "2026-10-05T04:02:00.000Z", "Компьютерные науки. Сколько стоит обучение в год?"),
   waMessage(4, false, "2026-10-05T04:15:00.000Z", "Отправил подборку из трёх вузов с ценами.", { ack: "READ" }),
+  waMessage(5, false, "2026-10-05T04:30:00.000Z", "Если удобно, пришлю подробности по стоимости.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "DEVICE" }),
   waMessage(6, true, "2026-10-06T04:12:00.000Z", "Добрый день! А можно поступить без IELTS?"),
   waMessage(7, false, "2026-10-06T04:20:00.000Z", "Да, в двух вузах из подборки есть подготовительный курс английского.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "READ" }),
+  waMessage(8, false, "2026-10-06T05:00:00.000Z", "Проверьте, пожалуйста, список документов.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "ERROR" }),
   waMessage(9, true, "2026-10-06T07:40:00.000Z", "Спасибо! Жду."),
+];
+// События CRM в ленте (миграция 432): уже разобранный вид (`parseLeadTimelineEvents`), выдуманные имена.
+const WA_EVENTS = [
+  { key: "e:stage_changed:1", at: "2026-10-05T04:20:00.000Z", text: "Этап: Квалифицирован · Бермет С.", actorName: "Бермет Синтетическая" },
+  { key: "e:task_created:2", at: "2026-10-06T04:30:00.000Z", text: "Задача: Позвонить завтра", actorName: "Бермет Синтетическая" },
+  { key: "e:handoff_completed:4", at: "2026-10-06T06:50:00.000Z", text: "Передан в поступление · Бермет С.", actorName: "Бермет Синтетическая" },
+  { key: "e:owner_changed:3", at: "2026-10-06T06:10:00.000Z", text: "Ответственный: Айгерим С.", actorName: "Бермет Синтетическая" },
 ];
 function waChat(overrides = {}) {
   return {
     messages: WA_MESSAGES, hasOlder: false, attempts: [], latestInboundMessageId: waId(109), replyAccess: "allowed",
-    stage: { label: "Квалифицирован", phase: "sales" }, readAt: WA_READ_AT, pulse: "0000000000000001", ...overrides,
+    stage: { label: "Квалифицирован", phase: "sales" }, events: WA_EVENTS, readAt: WA_READ_AT, pulse: "0000000000000001", ...overrides,
   };
 }
 function waView({ selected = true, chat = {}, row: index = 0, channelState = "ready", sort = "newest", rows = WA_ROWS, extra = {}, context = {} } = {}) {
@@ -135,6 +144,26 @@ const WAZZUP_CHAT = {
   ],
   hasOlder: false, attempts: [], replyAccess: "receive_only",
 };
+const waMedia = (n, kindLabel, mimeType, fileName, extra = {}) => ({
+  mediaId: waId(300 + n), kindLabel, fileName, mimeType, fileSizeLabel: "212 КБ", state: "available", stateLabel: "Готово",
+  previewHref: `/api/v3/communication-media/${waId(300 + n)}`, downloadHref: `/api/v3/communication-media/${waId(300 + n)}?download=1`, attachable: false, ...extra,
+});
+const MEDIA_CHAT = {
+  messages: [
+    waMessage(1, true, "2026-10-06T04:12:00.000Z", "", { media: [waMedia(1, "Голосовое сообщение", "audio/ogg", null)] }),
+    waMessage(2, true, "2026-10-06T04:14:00.000Z", "Вот договор.", { media: [waMedia(2, "PDF", "application/pdf", "contract-example.pdf")] }),
+    waMessage(3, true, "2026-10-06T04:15:00.000Z", "", { media: [waMedia(3, "Word", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "letter-example.docx")] }),
+  ],
+  hasOlder: false, attempts: [], replyAccess: "allowed",
+};
+// Поиск «Тимур»: по имени нашёлся один чат, по тексту сообщений — ещё два («Найдено в сообщениях», миграция 431).
+const waHit = (n, person, phone, updatedAt, snippet) => ({
+  id: waId(n), person, phone, updatedAt, snippet, href: `/inbox?q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80&conversation=${waId(n)}`,
+});
+const WA_MESSAGE_HITS = [
+  waHit(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "…передайте, что мой брат Тимур тоже хочет поступить, у него есть IELTS 6.5"),
+  waHit(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45", "Тимур, добрый день! Отправляю вам список документов для подачи в университет, проверьте, пожалуйста, всё ли на месте…"),
+];
 const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, awaitingReplyFor: null }));
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
@@ -145,6 +174,7 @@ const INBOX_SCENARIOS = {
   "list-answered": { search: {}, inbox: waView({ selected: false, rows: WA_ANSWERED_ROWS, extra: { queueOlderHref: null } }) },
   "list-unanswered": { search: { sort: "unanswered" }, inbox: waView({ selected: false, sort: "unanswered" }) },
   empty: { search: {}, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null } }) },
+  "list-message-hits": { search: { q: "Тимур" }, inbox: waView({ selected: false, rows: [WA_ROWS[2]], extra: { searchQuery: "Тимур", queueOlderHref: null, messageHits: WA_MESSAGE_HITS } }) },
   "empty-filtered": { search: { q: "Нет такого" }, inbox: waView({ selected: false, rows: [], extra: { searchQuery: "Нет такого", queueOlderHref: null } }) },
   "empty-paged": { search: { before_at: "2026-10-01T00:00:00.000Z", before_id: waId(1) }, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null, queueNewestHref: "/inbox" } }) },
   "not-connected": { search: {}, inbox: waView({ selected: false, rows: [], channelState: "not_connected", extra: { queueOlderHref: null } }) },
@@ -152,6 +182,7 @@ const INBOX_SCENARIOS = {
   "chat-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: { replyAccess: "attention" } }) },
   "no-client-message": { search: { conversation: waId(2) }, inbox: waView({ row: 1, chat: { messages: [waMessage(1, false, "2026-10-06T05:00:00.000Z", "Здравствуйте! Это EVO Admissions, вы оставляли заявку на сайте.")], latestInboundMessageId: null, replyAccess: "no_client_message", stage: null } }) },
   "no-permission": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "no_permission" } }) },
+  "chat-media": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: MEDIA_CHAT }) },
   "wazzup-read-only": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: WAZZUP_CHAT }) },
   "wazzup-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: WAZZUP_CHAT }) },
 };

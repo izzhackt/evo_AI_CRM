@@ -7601,6 +7601,32 @@ SQL
       exit 1
     fi
   fi
+  # «Долги студентов» по курсу EVO (migration 430, владелец 11.12.2026). Matched by name, not number. A second apply refuses
+  # (a430_already_applied), then the suite: the contract of student_debts_v1 stays, a payment in another currency counts on its own fee
+  # converted by the EVO rate, without a rate it is not subtracted and flagged; insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_student_debts_evo_rate.sql ]]; then
+    t430_again_log="$(mktemp -t evo-t430-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t430_again_log" 2>&1; then
+      echo "migration 430 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a430_already_applied" "$t430_again_log"; then
+      echo "a second apply of migration 430 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t430_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t430_again_log"
+    student_debts_rate_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_student_debts_evo_rate.sql </dev/null)"
+    printf '%s\n' "$student_debts_rate_log"
+    if ! grep -q 'A430_STUDENT_DEBTS_RATE_SUITE_PASSED' <<<"$student_debts_rate_log"; then
+      echo "platform_student_debts_evo_rate.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Вложения WhatsApp продаж из Wazzup» (migration 423, владелец 10.12.2026). Matched by name, not number. Right after it a
   # second apply refuses (a423_already_applied), then the suite, insisting on its marker. The suite proves: the posture of the
   # claim / finish functions and the closed enqueue helper; the queue (only projected Wazzup media with a file link and inside two

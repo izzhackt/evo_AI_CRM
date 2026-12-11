@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { DataTable, EmptyState, WidgetCard, type DataTableColumn } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import { salesRateText } from "@/lib/sales-evo-rate";
 import type { StudentDebtRow, StudentDebtsRead } from "@/lib/student-debts-contract";
 import { caseCountry, caseProgram } from "@/lib/v3/wording";
 
@@ -25,7 +26,7 @@ function buildColumns(): DataTableColumn<StudentDebtRow>[] {
       cell: ({ row }) => (
         <span className="grid min-w-0 max-w-56 gap-0.5">
           <Link href={caseHref(row.original.caseId)} className="block truncate underline-offset-4 hover:underline" title={row.original.studentName}>{row.original.studentName}</Link>
-          {row.original.hasOtherCurrencyPayments ? <span className="block truncate t-meta text-fg-2" data-debt-other-currency="" title="Эти оплаты в долг этой строки не вычитаются">есть оплаты в другой валюте</span> : null}
+          {row.original.hasOtherCurrencyPayments ? <span className="block truncate t-meta text-fg-2" data-debt-other-currency="" title="Оплата в другой валюте, а курса EVO для неё нет: в долг она не вычтена">есть оплата без курса EVO</span> : null}
         </span>
       ),
     },
@@ -46,11 +47,11 @@ function buildColumns(): DataTableColumn<StudentDebtRow>[] {
 const COLUMNS = buildColumns();
 
 /** Как считается долг, простыми словами: то же правило, что у блока «Оплата … остаток» в карточке студента. */
-export const DEBT_RULE = "Долг = стоимость договора минус оплачено. Считаются только договорные взносы EVO (сторонние расходы и убранные из договора взносы не входят); оплачено — платежи минус возвраты. Как в блоке «Оплата … остаток» в карточке студента. Валюты не пересчитываются: итоги отдельно по каждой валюте. Оплаты в другой валюте в долг не вычитаются, строка про них говорит.";
+export const DEBT_RULE = "Долг = стоимость договора минус оплачено. Считаются только договорные взносы EVO (сторонние расходы и убранные из договора взносы не входят); оплачено — платежи минус возвраты. Оплата в другой валюте (например, в сомах по договору в долларах) пересчитывается в валюту взноса по курсу EVO, который задают в «Отчёте продаж»; без курса она в долг не вычитается, и строка про это говорит. Итоги — отдельно по каждой валюте.";
 
 /**
- * «Долги студентов»: дела, где стоимость договора больше оплаченного (платежи минус возвраты), по убыванию долга. Итоги — по каждой
- * валюте отдельно, валюты не пересчитываются и не складываются. Строка ведёт в дело. Цифры читает функция базы `student_debts_v1`
+ * «Долги студентов»: дела, где стоимость договора больше оплаченного (платежи минус возвраты), по убыванию долга. Оплата в другой
+ * валюте пересчитана базой по «Курсу EVO» (430); итоги — по каждой валюте отдельно, валюты не складываются. Строка ведёт в дело. Цифры читает функция базы `student_debts_v1`
  * (право «Финансы» на всю организацию), страница ничего не считает сама. Нет долгов — честное пустое состояние, а не нули.
  */
 export function StudentDebtsNext({ read }: Readonly<{ read: StudentDebtsRead }>) {
@@ -65,6 +66,7 @@ export function StudentDebtsNext({ read }: Readonly<{ read: StudentDebtsRead }>)
     );
   }
   const { rows, totals, truncated, caseRowCount } = read.debts;
+  const rateText = read.rates ? salesRateText(read.rates, true) : null;
   return (
     <div className="grid min-w-0 gap-4" data-testid="v3-student-debts">
       {rows.length === 0 ? (
@@ -83,6 +85,7 @@ export function StudentDebtsNext({ read }: Readonly<{ read: StudentDebtsRead }>)
             </ul>
           </WidgetCard>
           <p className="t-meta text-fg-2" data-testid="student-debts-rule">{DEBT_RULE}</p>
+          {rateText ? <p className="t-meta text-fg-3" data-testid="student-debts-rate">{rateText}</p> : null}
           <DataTable label={`Долги студентов: ${caseRowCount}`} data={rows} columns={COLUMNS} getRowId={(row) => `${row.caseId}:${row.currency}`}
             searchPlaceholder="Поиск по студенту" paginate={false} columnMenu={false} empty={<EmptyState title="Ничего не найдено." />} />
           {truncated ? <p className="t-meta text-fg-2" role="status">Показаны {rows.length.toLocaleString("ru-RU")} дел с самым большим долгом из {caseRowCount.toLocaleString("ru-RU")}; итоги выше — по всем.</p> : null}

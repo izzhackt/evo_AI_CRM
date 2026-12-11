@@ -32,6 +32,11 @@ export type TeamChatChannel = Readonly<{
   /** Absent on legacy readers; null only when the channel has no latest row. */
   latestPreviewCreatedAt?: string | null;
 }>;
+/** Вложение сообщения (миграция 435). Имени объекта в хранилище здесь нет: файл открывается по `/api/v3/team-chat-attachments/<id>`. */
+export type TeamChatAttachment = Readonly<{
+  id: string; kind: "file" | "image" | "pdf" | "voice"; fileName: string; mimeType: string;
+  byteSize: number; durationMs: number | null;
+}>;
 export type TeamChatMessage = Readonly<{
   id: string; channelKey: TeamChatChannelKey; sequence: string; authorMembershipId: string;
   authorName: string; body: string; parentMessageId: string | null;
@@ -39,6 +44,8 @@ export type TeamChatMessage = Readonly<{
   editedAt: string | null; deletedAt: string | null; replyCount: number;
   /** Enriched only after independent source AND task authorization. */
   linkedTaskIds?: readonly string[];
+  /** Absent on readers older than migration 435. */
+  attachments?: readonly TeamChatAttachment[];
 }>;
 export type TeamChatPage = Readonly<{
   messages: readonly TeamChatMessage[]; cursor: string; watermark: string;
@@ -76,6 +83,18 @@ export function staffCanAccessChatChannel(actor: ActivePlatformActor, channel: T
 }
 export function teamChatUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+export function teamChatAttachmentValid(value: unknown): value is TeamChatAttachment {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    && teamChatUuid((value as Record<string, unknown>).id)
+    && ["file", "image", "pdf", "voice"].includes(String((value as Record<string, unknown>).kind))
+    && typeof (value as Record<string, unknown>).fileName === "string" && typeof (value as Record<string, unknown>).mimeType === "string"
+    && Number.isSafeInteger((value as Record<string, unknown>).byteSize) && Number((value as Record<string, unknown>).byteSize) >= 0
+    && ((value as Record<string, unknown>).durationMs === null || Number.isSafeInteger((value as Record<string, unknown>).durationMs));
+}
+/** Список вложений: отсутствует (старый читатель) или до 5 верных вложений. Неизвестные поля вложения читатель не отвергает. */
+export function teamChatAttachmentsValid(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.length <= 5 && value.every(teamChatAttachmentValid));
 }
 export function teamChatCursor(value: unknown): value is string {
   return typeof value === "string" && /^(0|[1-9]\d{0,18})$/.test(value) && BigInt(value) <= BigInt("9223372036854775807");

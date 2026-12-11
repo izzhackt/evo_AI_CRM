@@ -5,6 +5,8 @@ import {
 
 export type TeamChatPostV2Input = Readonly<{
   body: string; quoteMessageId: string | null; mentionedMembershipIds: readonly string[];
+  /** Готовые вложения (миграция 435): до 5; с ними текст может быть пустым. Без вложений ключа нет. */
+  attachmentIds?: readonly string[];
 }>;
 export type TeamChatPostV2Request = Readonly<{
   channel: TeamChatChannelKey; requestId: string; input: TeamChatPostV2Input;
@@ -27,8 +29,13 @@ const nullableUuid = (value: unknown): value is string | null => value === null 
 const sameUuid = (left: string | null, right: string | null) => left?.toLowerCase() === right?.toLowerCase();
 
 export function teamChatValidPostV2Input(value: unknown): value is TeamChatPostV2Input {
-  return record(value) && exactKeys(value, ["body", "quoteMessageId", "mentionedMembershipIds"])
-    && typeof value.body === "string" && Array.from(value.body.trim()).length >= 1
+  if (!record(value)) return false;
+  const withFiles = Object.hasOwn(value, "attachmentIds");
+  if (!exactKeys(value, withFiles ? ["body", "quoteMessageId", "mentionedMembershipIds", "attachmentIds"] : ["body", "quoteMessageId", "mentionedMembershipIds"])) return false;
+  const files = withFiles ? value.attachmentIds : [];
+  if (!Array.isArray(files) || files.length > 5 || (withFiles && files.length === 0) || !files.every(teamChatUuid)
+    || new Set(files.map((id) => String(id).toLowerCase())).size !== files.length) return false;
+  return typeof value.body === "string" && Array.from(value.body.trim()).length >= (files.length ? 0 : 1)
     && Array.from(value.body).length <= TEAM_CHAT_BODY_LIMIT
     && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value.body)
     && nullableUuid(value.quoteMessageId) && Array.isArray(value.mentionedMembershipIds)

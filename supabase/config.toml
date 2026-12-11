@@ -87,6 +87,14 @@ public = false
 file_size_limit = "50MiB"
 allowed_mime_types = ["application/octet-stream", "application/pdf", "image/gif", "image/jpeg", "image/png", "image/webp", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "video/mp4"]
 
+# Migration 435: files and voice notes of the staff team chat. Private; the browser neither writes nor reads here:
+# the CRM server scans with ClamAV, stores, and signs 60 s links after the database confirms channel access.
+# Limit and types follow src/lib/team-chat-attachment-limits.ts.
+[storage.buckets.platform-team-chat-files]
+public = false
+file_size_limit = "25MiB"
+allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif", "text/plain", "text/csv", "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"]
+
 # Migration 390: public instructional videos of the student timeline (no
 # personal data, owner decision 03.12.2026). Only the CRM server writes here
 # (RESTRICTIVE policy portal_videos_server_only); limit and type follow

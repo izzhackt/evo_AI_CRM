@@ -404,6 +404,10 @@ const INBOX_OLDER_MESSAGES_PATH = /^\/api\/v3\/inbox\/conversations\/[0-9a-f]{8}
 // Chat media (GET): handler requires staff messaging.read; the authenticated
 // grant RPC checks communication.read.full and the media's conversation.
 const COMMUNICATION_MEDIA_PATH = /^\/api\/v3\/communication-media\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// «Командный чат» attachments (migration 435): POST upload (size/MIME/signature/ClamAV, the database reserves and
+// confirms) and GET download (the database checks channel access; a 60 s signed link). Both repeat the staff session.
+const TEAM_CHAT_ATTACHMENT_UPLOAD_PATH = "/api/v3/team-chat-attachments";
+const TEAM_CHAT_ATTACHMENT_DOWNLOAD_PATH = /^\/api\/v3\/team-chat-attachments\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // «Договор и оплата» contract files: POST upload (case write authority from
 // staff_case_agreement_v1, size/MIME/signature/ClamAV) and GET download (case
 // read authority).
@@ -432,6 +436,8 @@ export function isConnectedPlatformApi(path: string): boolean {
     TELEPHONY_RECORDING_PATH.test(path) ||
     path === TELEPHONY_DIAL_PATH ||
     COMMUNICATION_MEDIA_PATH.test(path) ||
+    path === TEAM_CHAT_ATTACHMENT_UPLOAD_PATH ||
+    TEAM_CHAT_ATTACHMENT_DOWNLOAD_PATH.test(path) ||
     CASE_CONTRACT_FILE_UPLOAD_PATH.test(path) ||
     CASE_CONTRACT_FILE_DOWNLOAD_PATH.test(path) ||
     AI_AGENT_ANSWER_PATH.test(path) ||

@@ -21,7 +21,8 @@ function preview(value: unknown): value is TeamChatChannelPreview {
     && teamChatUuid(value.authorMembershipId) && typeof value.authorName === "string"
     && typeof value.bodyPreview === "string" && Array.from(value.bodyPreview).length <= TEAM_CHAT_CHANNEL_PREVIEW_LIMIT
     && nullableTimestamp(value.deletedAt)
-    && (value.deletedAt === null ? value.bodyPreview.length > 0 : value.bodyPreview === "");
+    // Сообщение только с файлом (миграция 435) не имеет текста: его пустой образец допустим, пока оно не удалено.
+    && (value.deletedAt === null || value.bodyPreview === "");
 }
 
 /** Missing metadata is a failed read, never evidence of an empty channel. */
@@ -118,5 +119,5 @@ export function teamChatChannelPreviewText(preview: TeamChatChannelPreview | nul
   if (preview === null) return "Пока нет сообщений";
   if (preview.deletedAt !== null) return "Сообщение удалено";
   const author = preview.authorMembershipId.toLowerCase() === membershipId.toLowerCase() ? "Вы" : preview.authorName;
-  return `${author}: ${preview.bodyPreview}`;
+  return `${author}: ${preview.bodyPreview || "Вложение"}`;
 }

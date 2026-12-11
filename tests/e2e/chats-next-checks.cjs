@@ -124,6 +124,45 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     return { present: true, width: Math.round(box.width), focusable: document.activeElement === help, display: getComputedStyle(help).display };
   });
 
+  // 0. «/» в поле ответа: быстрые ответы из «Базы знаний» вставляются в поле и сами не уходят.
+  for (const key of ["d1440", "m390"]) {
+    const { context, page } = await open("inbox-chat", key);
+    const field = page.getByRole("textbox", { name: "Сообщение клиенту" });
+    await field.click();
+    await field.pressSequentially("Добрый день! /");
+    const list = page.getByRole("listbox", { name: "Быстрые ответы" });
+    await list.waitFor({ timeout: 5_000 });
+    report(`quick replies ${key}: «/» opens the list with every saved text`, await list.getByRole("option").count() === 3, await list.innerText());
+    const box = await list.boundingBox();
+    const fieldBox = await field.boundingBox();
+    report(`quick replies ${key}: the list sits above the field and inside the window`, box.y + box.height <= fieldBox.y + 1 && box.x >= 0 && box.x + box.width <= page.viewportSize().width, { box, fieldBox });
+    report(`quick replies ${key}: the field points at the active option`, (await field.getAttribute("aria-activedescendant")) === (await list.getByRole("option").first().getAttribute("id")), null);
+    await shot(page, `quick-replies-${key}-open`);
+    await field.pressSequentially("вуз");
+    report(`quick replies ${key}: typing filters the list`, await list.getByRole("option").count() === 1 && /Список вузов/u.test(await list.innerText()), await list.innerText());
+    await field.press("Enter");
+    const after = await field.inputValue();
+    report(`quick replies ${key}: Enter inserts the text in place of «/запрос» and does not send`, after.startsWith("Добрый день! Пекин, Шанхай") && !after.includes("/вуз") && (await harness(page)).actions.every((action) => !String(action).startsWith("send:")), after);
+    report(`quick replies ${key}: the list closes after inserting`, await page.getByRole("listbox", { name: "Быстрые ответы" }).count() === 0, null);
+    await field.fill("");
+    await field.pressSequentially("/");
+    await list.waitFor();
+    await field.press("ArrowDown");
+    await field.press("Escape");
+    report(`quick replies ${key}: Esc closes the list and keeps the typed «/»`, await list.count() === 0 && await field.inputValue() === "/", await field.inputValue());
+    await field.fill("");
+    await field.pressSequentially("/нетничего");
+    report(`quick replies ${key}: no match says so`, /Ничего не найдено/u.test(await page.locator("[data-testid=v3-inbox-quick-replies]").innerText()), null);
+    await field.fill("");
+    await field.pressSequentially("/");
+    await list.waitFor();
+    await list.getByRole("option").nth(2).click();
+    report(`quick replies ${key}: a mouse click inserts the chosen text`, (await field.inputValue()).startsWith("От 3000 долларов"), await field.inputValue());
+    const scan = await new AxeBuilder({ page }).include("[data-testid=v3-inbox-composer]").analyze();
+    report(`quick replies ${key}: axe finds nothing in the composer`, scan.violations.length === 0, scan.violations.map((v) => v.id));
+    await context.close();
+  }
+
   // 1. Все сцены на трёх ширинах: боковая прокрутка, h1, цели, текст, красный, шапка, мир, axe, консоль.
   const SCENES = Object.keys(pages);
   for (const key of Object.keys(VIEWPORTS)) {

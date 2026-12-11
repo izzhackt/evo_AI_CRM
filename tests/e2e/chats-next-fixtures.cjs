@@ -138,8 +138,13 @@ const WAZZUP_CHAT = {
   hasOlder: false, attempts: [], replyAccess: "receive_only",
 };
 const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, awaitingReplyFor: null }));
+const PEER_AIKUL = { membershipId: "peer-0001", shortName: "Айкуль С.", fullName: "Айкуль Сыдыкова-Примерова", state: "viewing" };
+const PEER_NURLAN = { membershipId: "peer-0002", shortName: "Нурлан Т.", fullName: "Нурлан Тестов", state: "viewing" };
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
+  // Присутствие других сотрудников в диалоге (готовый список вместо Realtime; сеть этот стенд не проверяет).
+  "chat-presence": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }), presencePreview: [PEER_AIKUL] },
+  "chat-presence-typing": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }), presencePreview: [{ ...PEER_AIKUL, state: "typing" }, PEER_NURLAN] },
   "chat-long-name": { search: { conversation: waId(6) }, inbox: waView({ row: 5 }) },
   // Диалог привязан к делу студента, но не к лиду: ссылка шапки — «Открыть дело» (адрес `/profile?case=`).
   "chat-case-only": { search: { conversation: WA_CONVERSATION }, inbox: waView({ context: { leadId: null, studentCaseId: caseId(1) } }) },

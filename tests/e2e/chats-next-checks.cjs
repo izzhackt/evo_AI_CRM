@@ -241,6 +241,24 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     report(`not connected ${key}: no count in the title`, !/\d/u.test(await page.locator("h1").innerText()), await page.locator("h1").innerText());
     await context.close();
   }
+  // Присутствие других сотрудников: слово в шапке («смотрит» / «печатает…»), без нового ряда, полное имя в подсказке; без никого область пуста.
+  for (const key of ["d1440", "m390", "m360"]) {
+    const baseline = await open("inbox-chat", key, { ...VIEWPORTS, ...NARROW });
+    const plainHeader = await baseline.page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
+    const plain = await baseline.page.locator("[data-testid=v3-inbox-presence]").evaluate((el) => ({ text: el.textContent, hidden: getComputedStyle(el).display === "none", live: el.getAttribute("aria-live") }));
+    report(`presence ${key}: nobody else, the live region is empty and takes no room`, plain.text === "" && plain.hidden && plain.live === "polite", plain);
+    await baseline.context.close();
+    for (const [name, word, state] of [["inbox-chat-presence", "смотрит", "viewing"], ["inbox-chat-presence-typing", "печатает", "typing"]]) {
+      const { context, page } = await open(name, key, { ...VIEWPORTS, ...NARROW });
+      const line = page.locator("[data-testid=v3-inbox-presence]");
+      const info = await line.evaluate((el) => ({ text: el.textContent, state: el.dataset.presence, title: el.title, right: el.getBoundingClientRect().right, color: getComputedStyle(el).color }));
+      const header = await page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
+      report(`presence ${key} ${name}: the line says «${word}» in words, with the person's short name and the full names in the title`, info.text.includes(word) && info.text.includes("Айкуль С.") && info.state === state && /Сыдыкова-Примерова/u.test(info.title), info);
+      report(`presence ${key} ${name}: the header stays within the window and does not grow by a row`, info.right <= (VIEWPORTS[key] ?? NARROW[key]).viewport.width && header.height <= plainHeader.height + 1, [info.right, header.height, plainHeader.height]);
+      await shot(page, `${name}-${key}`);
+      await context.close();
+    }
+  }
   {
     const { context, page } = await open("inbox-list-attention", "d1280");
     const band = page.locator("[data-testid=v3-inbox-channel-status]");

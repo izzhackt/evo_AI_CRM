@@ -53,7 +53,7 @@ test("«Переписка»: новый вид у каждой роли, cookie
 
 /* ---------------------------------------------------------------- те же данные, ссылки и движок */
 
-test("«WhatsApp»: те же диалоги, адреса, номера и слова ожидания, что у прежнего вида", () => {
+test("«WhatsApp»: те же диалоги и адреса в каждом виде; строка — как в мессенджере: имя и время, начало последнего сообщения, «Ждёт» справа, номера в строке нет", () => {
   for (const scenario of ["chat", "list"]) {
     const legacy = page("inbox", scenario, "admin-no-cookie");
     const next = page("inbox", scenario, "admin-cookie");
@@ -62,11 +62,33 @@ test("«WhatsApp»: те же диалоги, адреса, номера и сл
     assert.equal(rows(next).length, 7);
     const hrefs = (html) => all(html, /data-testid="v3-inbox-row"[^>]*><a [^>]*href="([^"]+)"/gu);
     assert.deepEqual(hrefs(next), hrefs(legacy), `${scenario}: те же адреса`);
-    const masks = (html) => all(html, /<span aria-hidden="true">(\+[^<]+)<\/span>/gu);
-    assert.deepEqual(masks(next), masks(legacy), `${scenario}: те же маски номеров`);
-    assert.match(text(next), /Ждёт ответа · 20 мин/u);
-    assert.match(text(legacy), /Ждёт ответа · 20 мин/u);
   }
+  const html = page("inbox", "list", "admin-cookie");
+  const rowText = (n) => {
+    const id = `ffffffff-6666-4666-8666-${String(n).padStart(12, "0")}`;
+    const from = html.indexOf(">", html.indexOf(`data-conversation-id="${id}"`)) + 1;
+    return { html: html.slice(from, html.indexOf("</li>", from)), text: text(html.slice(from, html.indexOf("</li>", from))) };
+  };
+  // Именованный чат: имя, время обычным шрифтом, начало сообщения клиента, «Ждёт 20 мин» справа без плашки; номера нет.
+  const first = rowText(1);
+  assert.match(first.text, /Аружан Примерова 13:40 Спасибо! Жду\. Ждёт 20 мин$/u);
+  assert.doesNotMatch(first.html, /font-mono|data-testid="v3-inbox-contact-phone"|Ждёт ответа · /u);
+  assert.match(first.html, /title="Ждёт ответа с 06\.10 13:40"/u, "полная подпись — подсказкой");
+  // Без имени вместо «WhatsApp» стоит номер; голосовое без текста называется словом.
+  const unnamed = rowText(2);
+  assert.match(unnamed.text, /^\+996 ••• 55 48 21 \+996, скрыто, 55 48 21 12:05 Голосовое$/u);
+  assert.doesNotMatch(unnamed.text, /^WhatsApp/u);
+  // Наше сообщение — с «Вы: »; вложение без подписи — слово; «Вчера» вместо даты.
+  assert.match(rowText(3).text, /Тимур Макетов 09:12 Вы: Отправил подборку/u);
+  assert.match(rowText(4).text, /Мадина Условная Вчера Хорошо, посмотрю/u);
+  assert.match(rowText(5).text, /Вчера Вы: Фото/u);
+  assert.match(rowText(6).text, /04\.10 Здравствуйте, подскажите/u);
+  // Нет начала сообщения и нет ожидания — второй строки нет совсем, пустого места под заглушку тоже.
+  const bare = rowText(7);
+  assert.equal(bare.text, "Жанна Вымыслова 03.10");
+  assert.doesNotMatch(bare.html, /v3-inbox-row-preview/u);
+  // Номер — только у чатов без имени (вместо него); у именованных его в строке нет.
+  assert.equal(all(html, /<span aria-hidden="true">(\+[^<]+)<\/span>/gu).length, 2);
   // Поиск — та же форма GET, «Сортировка» — те же два пункта-ссылки.
   const next = page("inbox", "list", "admin-cookie");
   assert.match(next, /<form role="search"[^>]*action="\/inbox" method="get"/u);
@@ -331,7 +353,6 @@ test("новые файлы короче 150 строк, собраны из н�
     assert.doesNotMatch(source, /text-fg\/\d|bg-[a-z-]+\/\d|opacity-|shadow-\[/u, `${file}: без прозрачности и своих теней`);
     assert.doesNotMatch(source, /dark:/u, `${file}: CRM только светлая`);
   }
-  assert.match(read("src/components/staff/inbox-next/InboxNextRow.tsx"), /StatusBadge/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextSearch.tsx"), /import \{ Input \} from "@\/components\/ui\/input";/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextList.tsx"), /EmptyState/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextPage.tsx"), /EmptyState/u);

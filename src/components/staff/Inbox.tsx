@@ -11,6 +11,7 @@ import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import { DialButton } from "@/components/staff/telephony/DialButton";
 import type { V3InboxSort } from "@/lib/v3/inbox-href";
 import type { InboxMessageHit } from "@/lib/v3/inbox-search";
+import type { InboxLastMessage } from "@/lib/v3/whatsapp-chat";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
 import type { StagePhase } from "@/lib/v3/stages";
@@ -35,6 +36,10 @@ export type InboxConversation = Readonly<{
   /** Kept in the model; intentionally omitted while it adds no operator decision. */
   status: "open" | "closed";
   updatedAt: string;
+  /** Время для строки списка: «13:40», «Вчера», «05.10». */
+  listTime: string;
+  /** Начало последнего сообщения; null — не прочиталось или чат пуст. */
+  lastMessage: InboxLastMessage | null;
   waitingSince: string | null;
   awaitingReplyFor: string | null;
   href: string;

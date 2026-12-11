@@ -83,17 +83,19 @@ const MESSAGES_SCENARIOS = {
 const WA_READ_AT = "2026-10-06T08:00:00.000Z";
 const waId = (n) => `ffffffff-6666-4666-8666-${String(n).padStart(12, "0")}`;
 const WA_CONVERSATION = waId(1);
-const waRow = (n, person, phone, updatedAt, waitingSince = null, awaitingReplyFor = null) => ({
-  id: waId(n), person, phone, queue: "sales", status: "open", updatedAt, waitingSince, awaitingReplyFor, href: `/inbox?conversation=${waId(n)}`,
+const waRow = (n, person, phone, updatedAt, listTime, lastMessage, waitingSince = null, awaitingReplyFor = null) => ({
+  id: waId(n), person, phone, queue: "sales", status: "open", updatedAt, listTime, lastMessage, waitingSince, awaitingReplyFor, href: `/inbox?conversation=${waId(n)}`,
 });
+const last = (mine, text, media = null) => ({ mine, text, media });
 const WA_ROWS = [
-  waRow(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "06.10 13:40", "20 мин"),
-  waRow(2, "WhatsApp", "+996 ••• 55 48 21", "06.10 12:05"),
-  waRow(3, "Тимур Макетов", "+7 ••• 90 12 34", "06.10 09:12"),
-  waRow(4, "Мадина Условная", "+996 ••• 20 46 64", "05.10 18:30"),
-  waRow(5, "WhatsApp", "+996 ••• 90 48 21", "05.10 11:02"),
-  waRow(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45"),
-  waRow(7, "Жанна Вымыслова", null, "03.10 10:20"),
+  waRow(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "13:40", last(false, "Спасибо! Жду."), "06.10 13:40", "20 мин"),
+  // Без имени: в строке вместо «WhatsApp» стоит номер; клиент прислал голосовое без текста.
+  waRow(2, "WhatsApp", "+996 ••• 55 48 21", "06.10 12:05", "12:05", last(false, null, "audio")),
+  waRow(3, "Тимур Макетов", "+7 ••• 90 12 34", "06.10 09:12", "09:12", last(true, "Отправил подборку из трёх вузов с ценами.")),
+  waRow(4, "Мадина Условная", "+996 ••• 20 46 64", "05.10 18:30", "Вчера", last(false, "Хорошо, посмотрю документы вечером и вернусь с вопросами.")),
+  waRow(5, "WhatsApp", "+996 ••• 90 48 21", "05.10 11:02", "Вчера", last(true, null, "image")),
+  waRow(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45", "04.10", last(false, "Здравствуйте, подскажите пожалуйста, какие документы нужны для поступления в университет Малайзии и сколько стоит оформление визы для студента")),
+  waRow(7, "Жанна Вымыслова", null, "03.10 10:20", "03.10", null),
 ];
 const waMessage = (n, inbound, createdAt, body, extra = {}) => ({
   id: waId(100 + n), inbound, body, createdAt, origin: inbound ? "client" : "phone", senderName: null, senderIsViewer: false,

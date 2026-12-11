@@ -221,7 +221,9 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     const rows = await page.locator("[data-testid=v3-inbox-row]").count();
     report(`inbox list ${key}: rows = conversations`, rows === fx.WA_ROWS.length, rows);
     const facts = await page.locator("[data-testid=v3-inbox-row]").first().innerText();
-    report(`inbox list ${key}: first row = name, time, number, waiting (4 facts)`, /Аружан Примерова[\s\S]*06\.10 13:40[\s\S]*\+996[\s\S]*Ждёт ответа · 20 мин/u.test(facts), facts);
+    report(`inbox list ${key}: first row = name, time, start of the last message, waiting (no number)`, /^Аружан Примерова\n13:40\nСпасибо! Жду\.\nЖдёт 20 мин$/u.test(facts), facts);
+    const unnamed = await page.locator("[data-testid=v3-inbox-row]").nth(1).innerText();
+    report(`inbox list ${key}: a chat without a name shows its number instead of «WhatsApp»`, /^\+996 ••• 55 48 21/u.test(unnamed) && /Голосовое$/u.test(unnamed) && !/^WhatsApp/u.test(unnamed), unnamed);
     const form = await page.evaluate(() => { const f = document.querySelector("form[role=search]"); return { action: f.getAttribute("action"), method: f.getAttribute("method"), input: f.querySelector("input[name=q]")?.getAttribute("placeholder"), button: f.querySelector("button[type=submit]")?.getAttribute("aria-label") }; });
     report(`inbox list ${key}: search is the same GET form`, form.action === "/inbox" && form.method === "get" && form.input === "Имя, телефон или текст" && form.button === "Найти", form);
     // Строка — ссылка на диалог: мышь и клавиатура.

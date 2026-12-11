@@ -9,6 +9,8 @@ import {
 import { teamChatErrorStatus, TeamChatReadError } from "./server/platform-team-chat-repository";
 import { createSupabaseServerClient } from "./supabase/server";
 import { readV3TeamChat } from "./v3/team-chat-source";
+import { teamChatSearchQuery, type TeamChatSearchResult } from "./platform-team-chat-search";
+import { searchTeamChatMessages } from "./server/platform-team-chat-search-repository";
 
 export async function readTeamChatAction(query: TeamChatQuery): Promise<
   { status: "ready"; snapshot: TeamChatSnapshot } | { status: TeamChatFailure }
@@ -18,6 +20,19 @@ export async function readTeamChatAction(query: TeamChatQuery): Promise<
     const authorization = await resolvePlatformActor();
     if (authorization.status !== "authenticated") return { status: "forbidden" };
     return { status: "ready", snapshot: await readV3TeamChat(authorization.actor, query) };
+  } catch (error) {
+    return { status: error instanceof TeamChatReadError ? error.status : "unavailable" };
+  }
+}
+
+/** Поиск по тексту сообщений во всех каналах, которые сотрудник читает (миграция 434). Просмотр роли не ищет. */
+export async function searchTeamChatMessagesAction(input: { query: string }): Promise<TeamChatSearchResult> {
+  const query = teamChatSearchQuery(input?.query);
+  if (query === null) return { status: "invalid" };
+  try {
+    const authorization = await resolvePlatformActor();
+    if (authorization.status !== "authenticated" || isStaffPreview(authorization.actor)) return { status: "forbidden" };
+    return { status: "ready", hits: await searchTeamChatMessages(authorization.actor, { query }) };
   } catch (error) {
     return { status: error instanceof TeamChatReadError ? error.status : "unavailable" };
   }

@@ -954,6 +954,7 @@ function teamChat(runtime, shared, browser, realtime, actions) {
     "@/components/icons": { Icon: () => null },
     "./TeamChatComposer": { TeamChatComposer: () => null },
     "./TeamChatMessageRow": { TeamChatMessageRow: () => null, TeamChatDeleteConfirmation: () => null },
+    "./TeamChatSearch": { SearchText: () => null, TeamChatSearch: ({ children }) => children },
     "./useTeamChatSeen": seenHook,
     "./team-chat.module.css": cssModule,
   })[id], browser.timers).TeamChat;

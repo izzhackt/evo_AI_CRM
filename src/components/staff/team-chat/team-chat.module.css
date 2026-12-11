@@ -13,6 +13,19 @@
 /* «Новый вид»: заголовок страницы стоит над рамкой чата, поэтому список каналов начинается без отступа под него. */
 .workspace[data-frame="card"] .channels { padding-top: 12px; }
 .channelFeedback { display: none; }
+/* Поиск по всем каналам: поле над списком, результаты вместо него. Найденное — `<mark>`: нейтральная подложка и жирный, не красный. */
+.searchBox { padding: 0 8px 8px; }
+.searchResults { padding: 0 4px; }
+.searchBox input { width: 100%; }
+.searchHint { margin: 0; padding: 0 12px 8px; font-size: var(--type-meta); line-height: var(--type-meta-leading); color: var(--text-3); }
+.searchTitle { margin: 0 4px 8px; font-weight: 600; color: var(--text-2); }
+.hits { margin: 0; padding: 0; list-style: none; }
+.hit { display: block; min-height: 0; padding: 10px 12px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.hit:hover { background: var(--bg); }
+.hitMeta { display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--text-3); }
+.hitMeta > :first-child { font-weight: 600; color: var(--text-2); }
+.hitSnippet { display: block; margin-top: 2px; overflow-wrap: anywhere; }
+.hit mark { background: var(--accent-weak); color: var(--text); font-weight: 600; border-radius: 4px; }
 /* Выбранный канал — общий вид «выбрано» (`v3-choice` + aria-current). */
 .channel { display: flex; align-items: center; gap: 12px; min-height: 78px; border-radius: 10px; padding: 12px; margin: 4px 0; color: var(--text); text-decoration: none; }
 .channel:hover { background: var(--bg); }

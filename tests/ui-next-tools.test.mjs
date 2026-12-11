@@ -96,6 +96,15 @@ test("«Командный чат»: новая рамка у каждой ро�
   assert.ok(all(html("team-chat:admin-cookie"), /data-chat-row="([^"]+)"/gu).length > 0, "сообщения в ленте");
 });
 
+test("«Командный чат»: поле поиска по сообщениям стоит в колонке каналов, у каждой роли, один раз", () => {
+  for (const mode of MODES) {
+    const next = html(`team-chat:${mode}`);
+    assert.equal(count(next, /<input[^>]*id="team-chat-all-search"[^>]*type="search"|<input[^>]*type="search"[^>]*id="team-chat-all-search"/gu), 1, `${mode}: одно поле поиска по всем каналам`);
+    assert.ok(next.indexOf('id="team-chat-all-search"') > next.indexOf("<nav") && next.indexOf('id="team-chat-all-search"') < next.indexOf('aria-label="Канал '), `${mode}: поле стоит в колонке каналов`);
+    assert.doesNotMatch(next, /aria-label="Найдено в сообщениях"/u, `${mode}: пока запроса нет, результатов нет`);
+  }
+});
+
 test("«Командный чат»: ошибка чтения остаётся на виду в обоих видах, со ссылкой «Обновить канал»", () => {
   for (const mode of MODES) {
     const failure = html(`team-chat-failure:${mode}`);

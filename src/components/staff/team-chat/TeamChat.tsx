@@ -21,6 +21,7 @@ import { useStaleDeployment } from "@/lib/use-stale-deployment";
 import { Icon } from "@/components/icons";
 import { TeamChatComposer, type TeamChatComposerHandle } from "./TeamChatComposer";
 import { TeamChatDeleteConfirmation, TeamChatMessageRow, type TeamChatDeletionAttempt } from "./TeamChatMessageRow";
+import { SearchText, TeamChatSearch } from "./TeamChatSearch";
 import { useTeamChatSeen } from "./useTeamChatSeen";
 import styles from "./team-chat.module.css";
 
@@ -444,6 +445,7 @@ export function TeamChat({ initial, channel, organizationId, membershipId, canMo
         {channelReadFailureCopy.retryLabel ? <button className={styles.textButton} type="button" disabled={locked || channelReadFailure.pending}
           onClick={() => retryRead("background", channelReadFailure.id)}>{channelReadFailure.pending ? "Повторяем…" : channelReadFailureCopy.retryLabel}</button> : null}
       </div> : null}
+      <TeamChatSearch channel={channel} disabled={forbidden} onOpenHere={(messageId) => { setPanel("messages"); void navigate({ channel, mode: "context", messageId }); }}>
       {channels.map((item) => {
         const time = formatTeamChatChannelTime(item.latestPreviewCreatedAt);
         return <Link key={item.key} href={`/team-chat?channel=${item.key}`} className={`v3-choice ${styles.channel}`} aria-current={item.key === channel ? "page" : undefined}
@@ -464,6 +466,7 @@ export function TeamChat({ initial, channel, organizationId, membershipId, canMo
           </span>
         </Link>;
       })}
+      </TeamChatSearch>
     </nav>
     <section className={styles.conversation} aria-label={`Канал ${TEAM_CHAT_LABELS[channel]}`}>
       <div className={styles.conversationHeader}>
@@ -540,16 +543,4 @@ export function TeamChat({ initial, channel, organizationId, membershipId, canMo
       </>}
     </section>
   </div>;
-}
-
-function SearchText({ text, term }: { text: string; term: string }) {
-  const parts: React.ReactNode[] = [];
-  const lower = text.toLocaleLowerCase("ru-RU"), needle = term.toLocaleLowerCase("ru-RU");
-  let offset = 0, found = lower.indexOf(needle);
-  while (found >= 0) {
-    parts.push(text.slice(offset, found), <mark key={found}>{text.slice(found, found + term.length)}</mark>);
-    offset = found + term.length; found = lower.indexOf(needle, offset);
-  }
-  parts.push(text.slice(offset));
-  return parts;
 }

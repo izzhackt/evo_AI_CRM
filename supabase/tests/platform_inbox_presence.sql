@@ -1,8 +1,8 @@
 \set ON_ERROR_STOP on
 
--- Acceptance for migration 433: Realtime Presence on `inbox:<organization>:<conversation>` is authorized by the database.
--- Only staff who can read that conversation in full may write (and so receive) presence; a colleague without access to it,
--- another organization, a malformed topic and every non-presence extension are refused. Synthetic rows, rolled back.
+-- Acceptance for migration 433: presence goes through the database (platform.inbox_presence_ping_v1 -> private broadcast on
+-- inbox:<organization>:<conversation>). Only staff who can read that conversation in full may ping and receive; the browser role
+-- has no write path to Realtime. Synthetic rows, rolled back.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION pg_temp.p433_assert(p_condition BOOLEAN, p_message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
@@ -10,18 +10,18 @@ BEGIN
   IF p_condition IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Migration 433 assertion failed: %', p_message; END IF;
 END
 $$;
--- One presence write as the signed-in role, the way Realtime checks it: 'ok' or the SQLSTATE that refused it.
-CREATE OR REPLACE FUNCTION pg_temp.p433_write(p_topic TEXT, p_extension TEXT) RETURNS TEXT LANGUAGE plpgsql AS $$
+-- One ping as the signed-in role: 'true' / 'false' (throttled) or the SQLSTATE that refused it.
+CREATE OR REPLACE FUNCTION pg_temp.p433_ping(p_conversation UUID, p_state TEXT) RETURNS TEXT LANGUAGE plpgsql AS $$
+DECLARE sent BOOLEAN;
 BEGIN
-  PERFORM set_config('realtime.topic', p_topic, TRUE);
   BEGIN
-    INSERT INTO realtime.messages (topic, extension, payload, event, private) VALUES (p_topic, p_extension, '{}', 'presence', TRUE);
-    RETURN 'ok';
+    SELECT platform.inbox_presence_ping_v1(p_conversation, p_state) INTO sent;
+    RETURN sent::TEXT;
   EXCEPTION WHEN OTHERS THEN RETURN SQLSTATE;
   END;
 END
 $$;
-GRANT EXECUTE ON FUNCTION pg_temp.p433_assert(BOOLEAN, TEXT), pg_temp.p433_write(TEXT, TEXT) TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION pg_temp.p433_assert(BOOLEAN, TEXT), pg_temp.p433_ping(UUID, TEXT) TO authenticated, anon, service_role;
 
 SELECT bundle.id AS p433_admin_bundle, bundle.version AS p433_admin_version FROM platform.role_bundle_versions AS bundle
 WHERE bundle.role = 'admin' AND bundle.status = 'published' ORDER BY bundle.version DESC LIMIT 1
@@ -104,49 +104,99 @@ SELECT jsonb_build_object('sub', u.id, 'role', 'authenticated', 'platform_role',
 FROM p433_actor a JOIN auth.users u ON u.id = ('59943300-0000-4000-8000-0000000001' || lpad(a.n::TEXT, 2, '0'))::UUID WHERE a.n = 4
 \gset admin_b_
 
--- Admin of the organization: allowed on presence; broadcast and a malformed or missing topic are refused.
+-- The reader: first ping is sent, the same state right after is throttled, a change always goes out, left removes the row.
 SET request.jwt.claims TO :'admin_a_claims';
 SET ROLE authenticated;
-SELECT pg_temp.p433_write(:'p433_topic', 'presence') AS admin_ok, pg_temp.p433_write(:'p433_topic', 'broadcast') AS admin_broadcast,
-  pg_temp.p433_write(:'p433_topic_missing', 'presence') AS admin_missing, pg_temp.p433_write(:'p433_topic_malformed', 'presence') AS admin_malformed,
-  pg_temp.p433_write(:'p433_topic_foreign_org', 'presence') AS admin_foreign_topic
+SELECT pg_temp.p433_ping(:'p433_conv', 'viewing') AS first_ping, pg_temp.p433_ping(:'p433_conv', 'viewing') AS repeat_ping,
+  pg_temp.p433_ping(:'p433_conv', 'typing') AS typing_ping, pg_temp.p433_ping(:'p433_conv', 'typing') AS typing_repeat,
+  pg_temp.p433_ping(:'p433_conv', 'dancing') AS bad_state, pg_temp.p433_ping(:'p433_conv_missing', 'viewing') AS missing_conversation,
+  pg_temp.p433_ping(NULL, 'viewing') AS null_conversation
+\gset
+-- Receiving: the reader sees the broadcasts of this conversation's topic.
+SELECT set_config('realtime.topic', :'p433_topic', TRUE);
+SELECT count(*)::TEXT AS reader_sees FROM realtime.messages WHERE topic = :'p433_topic' AND event = 'presence'
 \gset
 RESET ROLE;
-SELECT pg_temp.p433_assert(:'admin_ok' = 'ok', 'staff with full access to the conversation could not join its presence channel');
-SELECT pg_temp.p433_assert(:'admin_broadcast' = '42501', 'a client broadcast insert must stay closed');
-SELECT pg_temp.p433_assert(:'admin_missing' = '42501', 'a conversation that does not exist must not be joinable');
-SELECT pg_temp.p433_assert(:'admin_malformed' = '42501', 'a malformed topic must not be joinable');
-SELECT pg_temp.p433_assert(:'admin_foreign_topic' = '42501', 'a topic of another organization must not be joinable');
+SELECT pg_temp.p433_assert(:'first_ping' = 'true', 'a reader could not announce presence');
+SELECT pg_temp.p433_assert(:'repeat_ping' = 'false', 'the same state inside 3 seconds was not throttled');
+SELECT pg_temp.p433_assert(:'typing_ping' = 'true', 'a state change was throttled');
+SELECT pg_temp.p433_assert(:'typing_repeat' = 'false', 'a repeated typing ping was not throttled');
+SELECT pg_temp.p433_assert(:'bad_state' = '22023', 'an unknown state was accepted');
+SELECT pg_temp.p433_assert(:'missing_conversation' = '42501', 'a missing conversation was accepted');
+SELECT pg_temp.p433_assert(:'null_conversation' = '22023', 'a null conversation was accepted');
+SELECT pg_temp.p433_assert(:'reader_sees' = '2', 'the reader did not receive exactly the two sent broadcasts');
 
--- A sales colleague with no grant on the conversation is refused (per-conversation grants themselves are proven by
--- platform_whatsapp_team_inbox.sql; this channel asks the same helper).
+-- The broadcast is private, carries the name from the database (never an argument) and no text.
+SELECT count(*)::TEXT AS sent_total, bool_and(private)::TEXT AS all_private,
+  bool_and(payload ->> 'membershipId' = '59943300-0000-4000-8000-000000000301')::TEXT AS own_membership,
+  bool_and(payload ->> 'fullName' = 'P433 Actor 1' AND payload ->> 'shortName' = 'P433 A.')::TEXT AS name_from_db,
+  bool_and((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(payload) AS k) = ARRAY['at', 'fullName', 'membershipId', 'shortName', 'state'])::TEXT AS only_known_keys
+FROM realtime.messages WHERE topic = :'p433_topic' AND event = 'presence' AND extension = 'broadcast'
+\gset
+SELECT pg_temp.p433_assert(:'sent_total' = '2' AND :'all_private' = 'true', 'presence broadcasts are missing or not private');
+SELECT pg_temp.p433_assert(:'own_membership' = 'true' AND :'name_from_db' = 'true', 'the sender identity did not come from the database');
+SELECT pg_temp.p433_assert(:'only_known_keys' = 'true', 'the presence payload carries unexpected fields');
+
+-- After the interval the same state goes out again; left always goes out and clears the throttle row.
+UPDATE platform_private.inbox_presence_throttle SET last_sent_at = last_sent_at - interval '5 seconds';
+SET request.jwt.claims TO :'admin_a_claims';
+SET ROLE authenticated;
+SELECT pg_temp.p433_ping(:'p433_conv', 'typing') AS typing_later, pg_temp.p433_ping(:'p433_conv', 'left') AS left_ping
+\gset
+RESET ROLE;
+SELECT pg_temp.p433_assert(:'typing_later' = 'true' AND :'left_ping' = 'true', 'the throttle did not release after 3 seconds, or left was refused');
+SELECT pg_temp.p433_assert(NOT EXISTS (SELECT 1 FROM platform_private.inbox_presence_throttle), 'left left a throttle row behind');
+
+-- A sales colleague with no grant on the conversation, another organization's admin, anon and service_role are refused;
+-- they also receive nothing from the topic.
 SET request.jwt.claims TO :'other_claims';
 SET ROLE authenticated;
-SELECT pg_temp.p433_write(:'p433_topic', 'presence') AS other_denied
+SELECT set_config('realtime.topic', :'p433_topic', TRUE);
+SELECT count(*)::TEXT AS other_sees FROM realtime.messages WHERE topic = :'p433_topic'
 \gset
 RESET ROLE;
-SELECT pg_temp.p433_assert(:'other_denied' = '42501', 'a member without access to the conversation joined its presence channel');
-
--- Another organization's admin cannot join this organization's conversation.
 SET request.jwt.claims TO :'admin_b_claims';
 SET ROLE authenticated;
-SELECT pg_temp.p433_write(:'p433_topic', 'presence') AS foreign_org_denied
+SELECT pg_temp.p433_ping(:'p433_conv', 'viewing') AS foreign_ping
+\gset
+SELECT set_config('realtime.topic', :'p433_topic', TRUE);
+SELECT count(*)::TEXT AS foreign_sees FROM realtime.messages WHERE topic = :'p433_topic'
 \gset
 RESET ROLE;
-SELECT pg_temp.p433_assert(:'foreign_org_denied' = '42501', 'another organization joined the presence channel');
-
--- No sign-in, no presence.
 SET ROLE anon;
-SELECT pg_temp.p433_write(:'p433_topic', 'presence') AS anon_state
+SELECT pg_temp.p433_ping(:'p433_conv', 'viewing') AS anon_ping
 \gset
 RESET ROLE;
-SELECT pg_temp.p433_assert(:'anon_state' <> 'ok', 'anon wrote presence');
+SET ROLE service_role;
+SELECT pg_temp.p433_ping(:'p433_conv', 'viewing') AS service_ping
+\gset
+RESET ROLE;
+SET request.jwt.claims TO :'other_claims';
+SET ROLE authenticated;
+SELECT pg_temp.p433_ping(:'p433_conv', 'viewing') AS other_ping
+\gset
+RESET ROLE;
+SELECT pg_temp.p433_assert(:'other_ping' = '42501', 'a member without access to the conversation could announce presence');
+SELECT pg_temp.p433_assert(:'foreign_ping' = '42501', 'another organization could announce presence');
+SELECT pg_temp.p433_assert(:'anon_ping' = '42501' AND :'service_ping' = '42501', 'anon or service_role could announce presence');
+SELECT pg_temp.p433_assert(:'other_sees' = '0' AND :'foreign_sees' = '0', 'someone without access received the topic');
+SELECT pg_temp.p433_assert((SELECT count(*) FROM realtime.messages WHERE topic = :'p433_topic') = 4,
+  'refused pings must not broadcast (only the four accepted ones exist)');
 
+-- 063's receive-only posture stays: the browser role cannot write realtime.messages, nor read the throttle table.
 SELECT pg_temp.p433_assert(
-  has_function_privilege('authenticated', 'platform_private.inbox_presence_can_join(text)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'platform_private.inbox_presence_can_join(text)', 'EXECUTE')
-  AND NOT has_function_privilege('service_role', 'platform_private.inbox_presence_can_join(text)', 'EXECUTE'),
-  'presence helper grants drifted');
+  NOT has_table_privilege('authenticated', 'realtime.messages', 'INSERT')
+  AND NOT has_table_privilege('authenticated', 'platform_private.inbox_presence_throttle', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'platform_private.inbox_presence_throttle', 'INSERT')
+  AND (SELECT relforcerowsecurity FROM pg_class WHERE oid = 'platform_private.inbox_presence_throttle'::regclass)
+  AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'realtime' AND tablename = 'messages' AND cmd IN ('INSERT', 'ALL')
+    AND 'authenticated' = ANY (roles)),
+  'the browser role gained a write path to Realtime or the throttle table');
+SELECT pg_temp.p433_assert(
+  has_function_privilege('authenticated', 'platform.inbox_presence_ping_v1(uuid,text)', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'platform.inbox_presence_ping_v1(uuid,text)', 'EXECUTE')
+  AND NOT has_function_privilege('service_role', 'platform.inbox_presence_ping_v1(uuid,text)', 'EXECUTE'),
+  'presence ping grants drifted');
 
 SELECT 'P433_INBOX_PRESENCE_SUITE_PASSED' AS p433_suite_marker;
 ROLLBACK;

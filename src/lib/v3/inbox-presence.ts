@@ -1,64 +1,72 @@
 /**
  * Присутствие в диалоге «WhatsApp»: кто ещё сейчас смотрит или печатает ответ в том же чате. Чистые функции без сети:
- * сборка списка из состояния Realtime Presence и слова для шапки. Текст сообщения сюда не попадает никогда.
+ * сборка списка из сообщений канала (их рассылает база по вызову клиента) и слова для шапки. Текст сообщения сюда не попадает никогда.
  */
 export type InboxPresenceState = "viewing" | "typing";
 
-export type InboxPresenceMeta = Readonly<{
+/** Сообщение сервера на закрытом канале диалога. Время приёма ставит получатель: часы разных компьютеров не сверяются. */
+export type InboxPresenceEvent = Readonly<{
   membershipId: string;
   shortName: string;
   fullName: string;
-  state: InboxPresenceState;
-  /** Время последнего изменения у отправителя, мс. */
-  at: number;
+  state: InboxPresenceState | "left";
 }>;
+
+export type InboxPresenceEntry = Readonly<{
+  shortName: string;
+  fullName: string;
+  state: InboxPresenceState;
+  /** Когда пришёл последний сигнал от этого человека (подтверждение присутствия). */
+  seenAt: number;
+  /** Когда пришёл последний сигнал «печатает»; 0 — ни разу. */
+  typingAt: number;
+}>;
+export type InboxPresenceEntries = Readonly<Record<string, InboxPresenceEntry>>;
 
 export type InboxPeer = Readonly<{ membershipId: string; shortName: string; fullName: string; state: InboxPresenceState }>;
 
-/** «Печатает» без новых нажатий дольше этого срока считается «смотрит»: кто-то мог уйти, не очистив поле. */
-export const TYPING_FRESH_MS = 10_000;
-/** Запись без обновления дольше этого срока — потерянное соединение; клиент подтверждает присутствие раз в минуту. */
-export const VIEWING_FRESH_MS = 150_000;
+/** Клиент подтверждает присутствие примерно раз в 10 с; без сигнала дольше этого срока человека в диалоге считаем ушедшим. */
+export const PRESENCE_EXPIRY_MS = 25_000;
+/** «Печатает» без нового сигнала дольше этого срока считается «смотрит»: человек мог бросить ответ, не закрыв диалог. */
+export const TYPING_STALE_MS = 6_000;
 
-function readMeta(raw: unknown): InboxPresenceMeta | null {
+/** Тело сообщения канала → событие; чужие и кривые сообщения (не те поля, неизвестное состояние) отбрасываются. */
+export function readPresenceEvent(raw: unknown): InboxPresenceEvent | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { membershipId, shortName, fullName, state, at } = raw as Record<string, unknown>;
+  const { membershipId, shortName, fullName, state } = raw as Record<string, unknown>;
   if (typeof membershipId !== "string" || membershipId === "" || typeof shortName !== "string" || shortName.trim() === "") return null;
-  if (state !== "viewing" && state !== "typing") return null;
+  if (state !== "viewing" && state !== "typing" && state !== "left") return null;
+  return { membershipId, shortName: shortName.slice(0, 80), fullName: typeof fullName === "string" ? fullName.slice(0, 200) : shortName, state };
+}
+
+/** Новое событие → новое состояние канала: «ушёл» убирает человека, остальное обновляет запись и время сигнала. */
+export function applyPresenceEvent(entries: InboxPresenceEntries, event: InboxPresenceEvent, now: number): InboxPresenceEntries {
+  if (event.state === "left") {
+    if (!(event.membershipId in entries)) return entries;
+    return Object.fromEntries(Object.entries(entries).filter(([id]) => id !== event.membershipId));
+  }
+  const known = entries[event.membershipId];
   return {
-    membershipId,
-    shortName: shortName.slice(0, 80),
-    fullName: typeof fullName === "string" ? fullName.slice(0, 200) : shortName,
-    state,
-    at: typeof at === "number" && Number.isFinite(at) ? at : 0,
+    ...entries,
+    [event.membershipId]: {
+      shortName: event.shortName,
+      fullName: event.fullName,
+      state: event.state,
+      seenAt: now,
+      typingAt: event.state === "typing" ? now : known?.typingAt ?? 0,
+    },
   };
 }
 
-/**
- * Состояние канала (`{ ключ: [запись, …] }`) → другие сотрудники в диалоге. Себя (любая вкладка) убираем; одного человека
- * в нескольких вкладках считаем один раз, «печатает» сильнее «смотрит»; устаревшие записи понижаются или отбрасываются.
- */
-export function peersFromPresence(
-  state: Readonly<Record<string, readonly unknown[]>>,
-  selfMembershipId: string,
-  now: number,
-): readonly InboxPeer[] {
-  const byPerson = new Map<string, InboxPeer>();
-  for (const entries of Object.values(state)) {
-    for (const raw of entries) {
-      const meta = readMeta(raw);
-      if (!meta || meta.membershipId === selfMembershipId) continue;
-      const age = now - meta.at;
-      if (meta.at > 0 && age > VIEWING_FRESH_MS) continue;
-      const fresh = meta.at === 0 || age <= TYPING_FRESH_MS;
-      const effective: InboxPresenceState = meta.state === "typing" && fresh ? "typing" : "viewing";
-      const known = byPerson.get(meta.membershipId);
-      if (known && (known.state === "typing" || effective === "viewing")) continue;
-      byPerson.set(meta.membershipId, { membershipId: meta.membershipId, shortName: meta.shortName, fullName: meta.fullName, state: effective });
-    }
+/** Кто сейчас в диалоге, кроме меня: просроченные убраны, давнее «печатает» понижено до «смотрит»; печатающие первыми. */
+export function peersFromEntries(entries: InboxPresenceEntries, selfMembershipId: string, now: number): readonly InboxPeer[] {
+  const peers: InboxPeer[] = [];
+  for (const [membershipId, entry] of Object.entries(entries)) {
+    if (membershipId === selfMembershipId || now - entry.seenAt > PRESENCE_EXPIRY_MS) continue;
+    const typing = entry.state === "typing" && now - entry.typingAt <= TYPING_STALE_MS;
+    peers.push({ membershipId, shortName: entry.shortName, fullName: entry.fullName, state: typing ? "typing" : "viewing" });
   }
-  return [...byPerson.values()].sort((a, b) =>
-    a.state === b.state ? a.shortName.localeCompare(b.shortName, "ru") : a.state === "typing" ? -1 : 1);
+  return peers.sort((a, b) => (a.state === b.state ? a.shortName.localeCompare(b.shortName, "ru") : a.state === "typing" ? -1 : 1));
 }
 
 export type InboxPresenceLine = Readonly<{ text: string; typing: boolean; title: string }>;

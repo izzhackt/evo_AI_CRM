@@ -9,7 +9,6 @@ import {
   type PlatformConversationCursor,
   type PlatformConversationQueueCursor,
 } from "@/lib/platform-communications";
-import { shortPersonName } from "@/components/staff/queue/person-name";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { buildV3InboxHref, type V3InboxSort } from "@/lib/v3/inbox-href";
@@ -137,8 +136,6 @@ export default async function InboxPart({
       presence={view.selected &&!isStaffPreview(actor) ? {
         organizationId: actor.organizationId,
         membershipId: actor.membershipId,
-        shortName: shortPersonName(actor.displayName),
-        fullName: actor.displayName,
         realtime: getSupabasePublicConfig(),
       } : null}
       count={notConnected || paged ? null : view.conversations.length}

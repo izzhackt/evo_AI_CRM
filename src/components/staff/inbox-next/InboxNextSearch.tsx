@@ -12,6 +12,7 @@ export function InboxNextSearch({ view }: Readonly<{ view: InboxView }>) {
   return (
     <div className="flex items-center gap-2 border-b border-border p-3">
       <form action="/inbox" method="get" role="search" className="min-w-0 flex-1">
+        {view.tab !== "all" ? <input type="hidden" name="tab" value={view.tab} /> : null}
         {view.sort === "unanswered" ? <input type="hidden" name="sort" value="unanswered" /> : null}
         <label htmlFor="v3-inbox-search" className="sr-only">Найти диалог</label>
         <div className="relative">

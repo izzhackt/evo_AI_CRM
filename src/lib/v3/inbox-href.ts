@@ -12,9 +12,24 @@ export type V3InboxHrefCursor = Readonly<{
  */
 export type V3InboxSort = "newest" | "unanswered";
 
+/**
+ * Вкладки очереди (решение владельца 11.12.2026): «Все» - без параметра, «Мои» - `tab=mine` (ответственный - сам
+ * сотрудник), «Ждут ответа» - `tab=waiting` (последнее сообщение клиента без ответа).
+ */
+export type V3InboxTab = "all" | "mine" | "waiting";
+
+/** Вкладка очереди -> параметры чтения списка: «Мои» - ответственный сам сотрудник (440), «Ждут ответа» - `p_waiting_only`. */
+export function inboxTabListOptions(tab: V3InboxTab): Readonly<{ mineOnly?: true; waitingOnly?: true }> {
+  if (tab === "mine") return { mineOnly: true };
+  if (tab === "waiting") return { waitingOnly: true };
+  return {};
+}
+
 export type V3InboxHrefFilters = Readonly<{
   query: string | null;
   sort: V3InboxSort;
+  /** Нет значения - «Все». */
+  tab?: V3InboxTab;
 }>;
 
 export function buildV3InboxHref({
@@ -30,6 +45,7 @@ export function buildV3InboxHref({
 }>): string {
   const query = new URLSearchParams();
   if (filters.query) query.set("q", filters.query);
+  if (filters.tab === "mine" || filters.tab === "waiting") query.set("tab", filters.tab);
   if (filters.sort === "unanswered") query.set("sort", "unanswered");
   if (queueCursor) {
     query.set("before_at", queueCursor.sortAt);

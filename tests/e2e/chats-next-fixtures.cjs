@@ -83,8 +83,18 @@ const MESSAGES_SCENARIOS = {
 const WA_READ_AT = "2026-10-06T08:00:00.000Z";
 const waId = (n) => `ffffffff-6666-4666-8666-${String(n).padStart(12, "0")}`;
 const WA_CONVERSATION = waId(1);
+// Срок ожидания считается в браузере из ISO-времени: в фикстурах оно «сейчас минус N», чтобы подпись («20 мин», «4 ч»)
+// не зависела от дня прогона.
+const FIXTURE_NOW = Date.now();
+const agoIso = (text) => {
+  const m = /^(\d+) (мин|ч|дн)$/u.exec(text ?? "");
+  if (!m) return null;
+  const unit = { "мин": 60_000, "ч": 3_600_000, "дн": 86_400_000 }[m[2]];
+  return new Date(FIXTURE_NOW - Number(m[1]) * unit - 30_000).toISOString();
+};
 const waRow = (n, person, phone, updatedAt, listTime, lastMessage, waitingSince = null, awaitingReplyFor = null) => ({
-  id: waId(n), person, phone, queue: "sales", status: "open", updatedAt, listTime, lastMessage, waitingSince, awaitingReplyFor, href: `/inbox?conversation=${waId(n)}`,
+  id: waId(n), person, phone, queue: "sales", status: "open", updatedAt, listTime, lastMessage, waitingSince,
+  waitingSinceIso: waitingSince ? agoIso(awaitingReplyFor) : null, awaitingReplyFor, href: `/inbox?conversation=${waId(n)}`,
 });
 const last = (mine, text, media = null) => ({ mine, text, media });
 const WA_ROWS = [
@@ -134,7 +144,7 @@ function waView({ selected = true, chat = {}, row: index = 0, channelState = "re
       chat: waChat(chat),
     } : null,
     queueCurrentHref: "/inbox", queueNewestHref: null, queueOlderHref: "/inbox?before_at=x&before_id=y",
-    searchQuery: null, sort, sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState, listPulse: "0000000000000002",
+    searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?tab=waiting" }, sort, sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState, listPulse: "0000000000000002",
     ...extra,
   };
 }
@@ -189,9 +199,19 @@ const WA_MESSAGE_HITS = [
   waHit(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "…передайте, что мой брат Тимур тоже хочет поступить, у него есть IELTS 6.5"),
   waHit(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45", "Тимур, добрый день! Отправляю вам список документов для подачи в университет, проверьте, пожалуйста, всё ли на месте…"),
 ];
-const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, awaitingReplyFor: null }));
 const PEER_AIKUL = { membershipId: "peer-0001", shortName: "Айкуль С.", fullName: "Айкуль Сыдыкова-Примерова", state: "viewing" };
 const PEER_NURLAN = { membershipId: "peer-0002", shortName: "Нурлан Т.", fullName: "Нурлан Тестов", state: "viewing" };
+// Все три цвета бейджа ожидания рядом: до 15 минут, с 15-й, с 30-й, часы, дни.
+const WA_WAIT_ROWS = [
+  waRow(21, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:52", "13:52", null, "06.10 13:52", "8 мин"),
+  waRow(22, "Тимур Макетов", "+7 ••• 90 12 34", "06.10 13:40", "13:40", null, "06.10 13:40", "20 мин"),
+  waRow(23, "Мадина Условная", "+996 ••• 20 46 64", "06.10 13:10", "13:10", null, "06.10 13:10", "45 мин"),
+  waRow(24, "Жанна Вымыслова", null, "06.10 09:58", "09:58", null, "06.10 09:58", "4 ч"),
+  waRow(25, "Эльдар Эскизов", "+996 ••• 12 46 64", "03.10 10:20", "03.10", null, "03.10 10:20", "3 дн"),
+  waRow(26, "Нурия Образцова", "+996 ••• 77 03 58", "03.10 09:00", "03.10", null),
+];
+const WA_TAB_HREFS = { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?tab=waiting" };
+const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, waitingSinceIso: null, awaitingReplyFor: null }));
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
   // Присутствие других сотрудников в диалоге (готовый список вместо Realtime; сеть этот стенд не проверяет).
@@ -203,6 +223,10 @@ const INBOX_SCENARIOS = {
   list: { search: {}, inbox: waView({ selected: false }) },
   "list-answered": { search: {}, inbox: waView({ selected: false, rows: WA_ANSWERED_ROWS, extra: { queueOlderHref: null } }) },
   "list-unanswered": { search: { sort: "unanswered" }, inbox: waView({ selected: false, sort: "unanswered" }) },
+  "list-waits": { search: {}, inbox: waView({ selected: false, rows: WA_WAIT_ROWS, extra: { queueOlderHref: null } }) },
+  "list-mine": { search: { tab: "mine" }, inbox: waView({ selected: false, rows: WA_ROWS.slice(0, 3), extra: { tab: "mine", tabHrefs: WA_TAB_HREFS, queueOlderHref: null } }) },
+  "list-waiting": { search: { tab: "waiting" }, inbox: waView({ selected: false, rows: WA_WAIT_ROWS.slice(0, 5), extra: { tab: "waiting", tabHrefs: WA_TAB_HREFS, queueOlderHref: null } }) },
+  "list-waiting-empty": { search: { tab: "waiting" }, inbox: waView({ selected: false, rows: [], extra: { tab: "waiting", tabHrefs: WA_TAB_HREFS, queueOlderHref: null } }) },
   empty: { search: {}, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null } }) },
   "list-message-hits": { search: { q: "Тимур" }, inbox: waView({ selected: false, rows: [WA_ROWS[2]], extra: { searchQuery: "Тимур", queueOlderHref: null, messageHits: WA_MESSAGE_HITS } }) },
   "empty-filtered": { search: { q: "Нет такого" }, inbox: waView({ selected: false, rows: [], extra: { searchQuery: "Нет такого", queueOlderHref: null } }) },
@@ -225,5 +249,5 @@ const INBOX_SCENARIOS = {
 
 module.exports = {
   ORG, ME, ACTORS, READ_AT, ALL_ROWS, ANSWERED_ROWS, caseId, threadPage, QUEUE_ROW, MESSAGES_SCENARIOS,
-  WA_READ_AT, WA_CONVERSATION, WA_LEAD_PANE, waId, WA_ROWS, waView, INBOX_SCENARIOS, WAZZUP_CHAT,
+  FIXTURE_NOW, WA_READ_AT, WA_CONVERSATION, WA_LEAD_PANE, waId, WA_ROWS, waView, INBOX_SCENARIOS, WAZZUP_CHAT,
 };

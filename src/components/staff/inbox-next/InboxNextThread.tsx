@@ -9,6 +9,7 @@ import type { InboxAssistantConfig } from "@/components/staff/inbox/InboxAiAssis
 import { InboxChat } from "@/components/staff/inbox/InboxChat";
 import { InboxPresence } from "@/components/staff/inbox/InboxPresence";
 import type { InboxPresenceIdentity } from "@/components/staff/inbox/useConversationPresence";
+import { InboxWaitBadge } from "@/components/staff/inbox-next/InboxWaitBadge";
 import { DialButton } from "@/components/staff/telephony/DialButton";
 import type { InboxPeer } from "@/lib/v3/inbox-presence";
 import { LeadPaneOpenLink, LeadPaneToggle } from "./lead-pane/LeadPaneFrame";
@@ -77,11 +78,11 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
               <span className="@max-2xl:sr-only" data-testid="v3-inbox-autoreply-chip">Ночью отвечает автоответчик</span>
             ) : null}
             {open.waitingSince ? (
-              <span className="shrink-0 text-warn">
-                <span className="@max-2xl:hidden">Ждёт ответа</span>
-                <span className="@2xl:hidden">Ждёт</span>
-                {open.awaitingReplyFor ? ` ${open.awaitingReplyFor}` : ""}
-              </span>
+              <InboxWaitBadge
+                since={open.waitingSinceIso ?? ""}
+                title={`Ждёт ответа с ${open.waitingSince}`}
+                lead={<><span className="@max-2xl:hidden">Ждёт ответа</span><span className="@2xl:hidden">Ждёт</span></>}
+              />
             ) : null}
             <InboxPresence conversationId={open.id} identity={presence} previewPeers={presencePreview} />
           </div>
@@ -102,6 +103,7 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
         listPulse={view.listPulse}
         searchQuery={view.searchQuery}
         sort={view.sort}
+        tab={view.tab}
         storageScope={storageScope}
         mediaAttachmentContext={mediaAttachmentContext}
         assistant={assistant}

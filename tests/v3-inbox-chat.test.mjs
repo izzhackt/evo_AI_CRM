@@ -302,10 +302,18 @@ test("pulse: signatures only, no-store, exact parameters, honest refusals", asyn
   await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1`));
   await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&waiting=1`));
   assert.deepEqual(calls, [
-    { conversationId: null, query: "Анна", sort: "unanswered", list: true },
-    { conversationId: null, query: null, sort: "newest", list: true },
-    { conversationId: null, query: null, sort: "unanswered", list: true },
+    { conversationId: null, query: "Анна", sort: "unanswered", tab: "all", list: true },
+    { conversationId: null, query: null, sort: "newest", tab: "all", list: true },
+    { conversationId: null, query: null, sort: "unanswered", tab: "all", list: true },
   ]);
+  // Вкладки очереди (11.12.2026): «Мои» и «Ждут ответа» опрашиваются своей первой страницей, чужое значение - 400.
+  calls.length = 0;
+  await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&tab=mine`));
+  await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&tab=waiting&sort=unanswered`));
+  assert.deepEqual(calls.map((call) => [call.tab, call.sort]), [["mine", "newest"], ["waiting", "unanswered"]]);
+  for (const query of ["list=1&tab=all", "list=1&tab=", "list=1&tab=mine&tab=mine", "list=1&tab=unassigned"]) {
+    assert.equal((await handler(new Request(`https://crm.test/api/v3/inbox/pulse?${query}`))).status, 400, query);
+  }
 
   for (const query of ["", "conversation=bad", "list=2", "list=1&list=1", "list=1&extra=1", `conversation=${ID(1)}&waiting=0`,
     "list=1&sort=newest", "list=1&sort=unanswered&sort=unanswered", "list=1&sort="]) {

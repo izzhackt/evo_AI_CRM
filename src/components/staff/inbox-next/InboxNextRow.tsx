@@ -4,9 +4,11 @@ import { ContactPhone, type InboxConversation } from "@/components/staff/Inbox";
 import { inboxPreviewLine } from "@/lib/v3/whatsapp-chat";
 import { cn } from "@/lib/utils";
 
+import { InboxWaitBadge } from "./InboxWaitBadge";
+
 /**
  * Строка диалога как в мессенджере (решение владельца 11.12.2026): имя и время, ниже начало последнего сообщения
- * («Вы: » у нашего) и справа «Ждёт 20 мин» простым текстом. Без имени вместо «WhatsApp» стоит номер; в строке номера
+ * («Вы: » у нашего) и справа срок ожидания значком «14 мин» (цвет по сроку, решение владельца 11.12.2026). Без имени вместо «WhatsApp» стоит номер; в строке номера
  * больше нет, он в шапке чата. Вся строка — ссылка на диалог (`aria-current` у открытого).
  */
 export function InboxNextRow({ conversation, active, channelHealthy = true }: Readonly<{
@@ -17,9 +19,7 @@ export function InboxNextRow({ conversation, active, channelHealthy = true }: Re
 }>) {
   const unnamedPhone = conversation.person === "WhatsApp" ? conversation.phone : null;
   const preview = inboxPreviewLine(conversation.lastMessage);
-  const waiting = conversation.waitingSince && channelHealthy
-    ? `Ждёт${conversation.awaitingReplyFor ? ` ${conversation.awaitingReplyFor}` : ` с ${conversation.waitingSince}`}`
-    : null;
+  const waiting = conversation.waitingSince && channelHealthy ? (conversation.waitingSinceIso ?? "") : null;
   return (
     <li className="border-b border-border" data-testid="v3-inbox-row" data-conversation-id={conversation.id}>
       <Link
@@ -36,12 +36,10 @@ export function InboxNextRow({ conversation, active, channelHealthy = true }: Re
           </span>
           <span className="t-meta shrink-0 tabular-nums text-fg-3">{conversation.listTime}</span>
         </span>
-        {preview || waiting ? (
-          <span className="flex w-full items-baseline gap-2">
+        {preview || waiting !== null ? (
+          <span className="flex w-full items-center gap-2">
             <span className="min-w-0 flex-1 truncate t-meta text-fg-2" data-testid="v3-inbox-row-preview">{preview}</span>
-            {waiting ? (
-              <span className="t-meta shrink-0 font-semibold text-warn" title={`Ждёт ответа с ${conversation.waitingSince}`}>{waiting}</span>
-            ) : null}
+            {waiting !== null ? <InboxWaitBadge since={waiting} title={`Ждёт ответа с ${conversation.waitingSince}`} className="shrink-0" /> : null}
           </span>
         ) : null}
       </Link>

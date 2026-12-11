@@ -11,7 +11,7 @@ import {
 } from "@/lib/platform-communications";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
-import { buildV3InboxHref, type V3InboxSort } from "@/lib/v3/inbox-href";
+import { buildV3InboxHref, type V3InboxSort, type V3InboxTab } from "@/lib/v3/inbox-href";
 import { v3InboxProfileHref } from "@/lib/v3/inbox-profile-link";
 import { readV3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { InboxLeadPaneData } from "@/lib/v3/inbox-lead-pane";
@@ -29,6 +29,8 @@ type SearchParams = Readonly<{
   /** Прежняя ссылка «Только ждут ответа»: ведёт в «Неотвеченные». */
   waiting?: string | string[];
   sort?: string | string[];
+  /** Вкладка очереди: нет - «Все», `mine` - «Мои», `waiting` - «Ждут ответа». */
+  tab?: string | string[];
   conversation?: string | string[];
   before_at?: string | string[];
   before_id?: string | string[];
@@ -63,6 +65,7 @@ export default async function InboxPart({
     }));
   }
   const sort = parseSort(query.sort);
+  const tab = parseTab(query.tab);
   const queueCursor = parseQueueCursor(sort, query.before_at, query.before_id, query.before_waiting);
   const messageCursor = parseCursor(
     query.messages_before_at,
@@ -75,7 +78,7 @@ export default async function InboxPart({
     redirect(buildV3InboxHref({
       conversationId,
       queueCursor,
-      filters: { query: inboxQuery, sort },
+      filters: { query: inboxQuery, sort, tab },
     }));
   }
 
@@ -84,6 +87,7 @@ export default async function InboxPart({
     queueCursor,
     query: inboxQuery,
     sort,
+    tab,
   });
   if (conversationId !== null && view.selected === null) notFound();
 
@@ -154,6 +158,7 @@ function assertExpectedQueryKeys(params: SearchParams): void {
     "q",
     "waiting",
     "sort",
+    "tab",
     "conversation",
     "before_at",
     "before_id",
@@ -185,6 +190,14 @@ function parseSort(raw: string | string[] | undefined): V3InboxSort {
   if (value === undefined) return "newest";
   if (value !== "unanswered") notFound();
   return "unanswered";
+}
+
+/** Без параметра - «Все»; чужое значение - 404, как у порядка. */
+function parseTab(raw: string | string[] | undefined): V3InboxTab {
+  const value = singleValue(raw);
+  if (value === undefined) return "all";
+  if (value !== "mine" && value !== "waiting") notFound();
+  return value;
 }
 
 /**

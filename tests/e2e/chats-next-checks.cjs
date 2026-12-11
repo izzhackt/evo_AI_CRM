@@ -42,6 +42,8 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   async function open(name, key, viewports = VIEWPORTS) {
     const context = await browser.newContext({ ...viewports[key], reducedMotion: "reduce" });
     const page = await context.newPage();
+    // Срок ожидания считается в браузере от «сейчас»: время страницы закреплено на моменте сборки фикстур, иначе «20 мин» уплывает.
+    await page.clock.install({ time: fx.FIXTURE_NOW });
     const errors = [];
     page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
     page.on("console", (message) => { if (message.type() === "error" && !/notifications\/state|127\.0\.0\.1:9|ERR_CONNECTION_REFUSED|Failed to load resource/u.test(message.text())) errors.push(message.text()); });
@@ -221,7 +223,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     const rows = await page.locator("[data-testid=v3-inbox-row]").count();
     report(`inbox list ${key}: rows = conversations`, rows === fx.WA_ROWS.length, rows);
     const facts = await page.locator("[data-testid=v3-inbox-row]").first().innerText();
-    report(`inbox list ${key}: first row = name, time, start of the last message, waiting (no number)`, /^Аружан Примерова\n13:40\nСпасибо! Жду\.\nЖдёт 20 мин$/u.test(facts), facts);
+    report(`inbox list ${key}: first row = name, time, start of the last message, waiting badge (no number)`, /^Аружан Примерова\n13:40\nСпасибо! Жду\.\s*20 мин\s*ждёт ответа 20 минут$/u.test(facts), facts);
     const unnamed = await page.locator("[data-testid=v3-inbox-row]").nth(1).innerText();
     report(`inbox list ${key}: a chat without a name shows its number instead of «WhatsApp»`, /^\+996 ••• 55 48 21/u.test(unnamed) && /Голосовое$/u.test(unnamed) && !/^WhatsApp/u.test(unnamed), unnamed);
     const form = await page.evaluate(() => { const f = document.querySelector("form[role=search]"); return { action: f.getAttribute("action"), method: f.getAttribute("method"), input: f.querySelector("input[name=q]")?.getAttribute("placeholder"), button: f.querySelector("button[type=submit]")?.getAttribute("aria-label") }; });
@@ -339,6 +341,34 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   }
 
 
+  // 2б. «WhatsApp»: вкладки очереди и бейдж ожидания (решение владельца 11.12.2026).
+  for (const key of ["d1280", "m390"]) {
+    const { context, page } = await open("inbox-list-waits", key);
+    const tabs = await page.evaluate(() => [...document.querySelectorAll("[data-testid=v3-inbox-tabs] a")].map((a) => `${a.textContent.trim()}=${a.getAttribute("href")}${a.getAttribute("aria-current") ? "*" : ""}`));
+    report(`waits ${key}: tabs Мои · Ждут ответа · Все are links, «Все» current`, tabs.join("|") === "Мои=/inbox?tab=mine|Ждут ответа=/inbox?tab=waiting|Все=/inbox*", tabs);
+    const badges = await page.evaluate(() => [...document.querySelectorAll("[data-testid=v3-inbox-row] [data-testid=v3-inbox-wait]")].map((el) => ({ tone: el.dataset.tone, text: el.textContent.trim(), color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor })));
+    report(`waits ${key}: 8 мин neutral, 20 мин warn, 45 мин danger, hours and days follow`, badges.map((b) => b.tone).join(",") === "neutral,warn,danger,danger,danger" && /^8 мин/u.test(badges[0].text) && /ждёт ответа 45 минут/u.test(badges[2].text) && /ждёт ответа 3 дня/u.test(badges[4].text) && /^4 ч/u.test(badges[3].text), badges);
+    report(`waits ${key}: the three tones differ in colour`, new Set(badges.slice(0, 3).map((b) => b.color + b.background)).size === 3, badges.slice(0, 3));
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    report(`waits ${key}: no sideways scroll`, overflow <= 0, overflow);
+    await shot(page, `inbox-list-waits-${key}`);
+    await context.close();
+  }
+  {
+    const { context, page } = await open("inbox-list-waiting", "d1280");
+    const current = await page.locator("[data-testid=v3-inbox-tabs] a[aria-current=page]").innerText();
+    report("waiting tab: «Ждут ответа» is the current tab", current.trim() === "Ждут ответа", current);
+    await shot(page, "inbox-list-waiting-d1280");
+    await context.close();
+    const mine = await open("inbox-list-mine", "m390");
+    report("mine tab: hidden tab field keeps the tab through search", await mine.page.locator("form[role=search] input[name=tab][value=mine]").count() === 1, null);
+    await shot(mine.page, "inbox-list-mine-m390");
+    await mine.context.close();
+    const empty = await open("inbox-list-waiting-empty", "d1280");
+    report("waiting tab: empty state says everyone is answered", /Все клиенты получили ответ/u.test(await empty.page.locator("[data-testid=v3-inbox-empty]").innerText()), null);
+    await empty.context.close();
+  }
+
   // 3. «WhatsApp»: «Неотвеченные», пустые состояния, «не подключён», беда канала на виду.
   {
     const { context, page } = await open("inbox-list-unanswered", "d1280");
@@ -416,7 +446,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   for (const key of ["d1280", "m390"]) {
     const { context, page } = await open("inbox-chat", key);
     const header = await page.locator("[data-testid=v3-inbox-thread] header").innerText();
-    report(`chat ${key}: header = name, stage, ${key === "m390" ? "short waiting" : "number, waiting"}`, (key === "m390" ? /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*Ждёт 20 мин/u : /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*\+996[\s\S]*Ждёт ответа 20 мин/u).test(header), header);
+    report(`chat ${key}: header = name, stage, ${key === "m390" ? "short waiting" : "number, waiting"}`, (key === "m390" ? /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*Ждёт\s*20 мин/u : /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*\+996[\s\S]*Ждёт ответа\s*20 мин/u).test(header), header);
     const lines = await page.locator("[data-testid=v3-inbox-thread] header").evaluate((element) => ({ height: Math.round(element.getBoundingClientRect().height) }));
     report(`chat ${key}: the header is two quiet lines at most`, lines.height <= 76, lines);
     const ticks = await page.locator("[data-testid=v3-inbox-message] [data-ack-mark]").evaluateAll((nodes) => nodes.map((node) => ({ mark: node.dataset.ackMark, word: node.querySelector(".sr-only")?.textContent, icon: node.querySelector("svg")?.getAttribute("class") ?? "" })));

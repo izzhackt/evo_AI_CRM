@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { InboxHeading } from "./InboxHeading";
 import { InboxNextRow } from "./InboxNextRow";
 import { InboxNextSearchHits } from "./InboxNextSearchHit";
+import { InboxNextTabs } from "./InboxNextTabs";
 import { InboxNextSearch } from "./InboxNextSearch";
 
 const LINK_ROW = "flex min-h-12 items-center px-3 py-1";
@@ -20,10 +21,12 @@ const LINK_ROW = "flex min-h-12 items-center px-3 py-1";
 export function InboxNextList({ view, count }: Readonly<{ view: InboxView; count: number | null }>) {
   const open = view.selected;
   const warning = channelWarning(view.channelState);
-  const filtered = Boolean(view.searchQuery);
+  const filtered = Boolean(view.searchQuery) || view.tab !== "all";
   const hits = view.messageHits ?? [];
   const title = view.queueNewestHref
     ? "На этой странице диалогов нет"
+    : view.tab === "mine" && !view.searchQuery ? "За вами пока нет диалогов"
+    : view.tab === "waiting" && !view.searchQuery ? "Все клиенты получили ответ"
     : filtered ? "По выбранным условиям диалогов нет" : "Пока нет доступных диалогов";
   return (
     <section aria-label="Диалоги" className={cn("flex min-h-0 min-w-0 flex-col border-border @4xl:border-e", open && "@max-4xl:absolute @max-4xl:size-px @max-4xl:overflow-hidden")}>
@@ -34,7 +37,8 @@ export function InboxNextList({ view, count }: Readonly<{ view: InboxView; count
           <p className="t-body-compact text-warn">{warning}</p>
         </div>
       ) : null}
-      {!open ? <InboxListPulse listPulse={view.listPulse} searchQuery={view.searchQuery} sort={view.sort} /> : null}
+      {!open ? <InboxListPulse listPulse={view.listPulse} searchQuery={view.searchQuery} sort={view.sort} tab={view.tab} /> : null}
+      <InboxNextTabs view={view} />
       <InboxNextSearch view={view} />
       {view.queueNewestHref ? (
         <nav aria-label="К новым диалогам" className={cn(LINK_ROW, "border-b border-border")}>

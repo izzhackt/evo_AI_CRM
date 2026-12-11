@@ -67,6 +67,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "inbox-search.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "inbox-source.ts",
     "inbox-voice-player.ts", // плеер голосовых «WhatsApp» (11.12.2026): чистые правила без Supabase
+    "inbox-wait.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "knowledge-library-source.ts", // #906 (20.09.2026)
     "knowledge-source.ts",
     "knowledge-surface.ts",

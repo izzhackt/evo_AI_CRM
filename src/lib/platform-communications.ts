@@ -147,6 +147,8 @@ export type PlatformConversationPageOptions = Readonly<{
   waitingOnly?: boolean;
   /** «Неотвеченные» (279): chats awaiting our answer first, then the rest. */
   unansweredFirst?: boolean;
+  /** «Мои» (440): only conversations whose responsible sales member is the caller; `status` does not apply. */
+  mineOnly?: boolean;
 }>;
 
 export type PlatformMessagePageOptions = Readonly<{
@@ -855,23 +857,32 @@ export async function listPlatformConversations(
     ) {
       return invalidShape();
     }
+    const mineOnly = options?.mineOnly ?? false;
+    if (typeof mineOnly !== "boolean") return invalidShape();
     const client = await getPlatformClient(dependencies.client);
+    const shared = {
+      p_organization_id: organizationId,
+      p_limit: pageSize + 1,
+      p_before_sort_at: cursor?.sortAt ?? null,
+      p_before_conversation_id: cursor?.id ?? null,
+      p_query: query,
+      p_waiting_only: waitingOnly,
+      // Sent only in «Неотвеченные»: the default call is exactly 122's.
+      p_unanswered_first: unansweredFirst ? true : null,
+      p_before_waiting: unansweredFirst ? cursor?.waiting ?? null : null,
+    };
     const response = await client.schema("platform").rpc(
-      "staff_communication_page",
-      compactGetRpcArgs({
-        p_organization_id: organizationId,
-        p_limit: pageSize + 1,
-        p_before_sort_at: cursor?.sortAt ?? null,
-        p_before_conversation_id: cursor?.id ?? null,
-        p_queue: toPlatformConversationQueueWire(options?.queue),
-        p_status: options?.status ?? null,
-        p_conversation_id: null,
-        p_query: query,
-        p_waiting_only: waitingOnly,
-        // Sent only in «Неотвеченные»: the default call is exactly 122's.
-        p_unanswered_first: unansweredFirst ? true : null,
-        p_before_waiting: unansweredFirst ? cursor?.waiting ?? null : null,
-      }),
+      mineOnly ? "staff_communication_mine_page" : "staff_communication_page",
+      compactGetRpcArgs(
+        mineOnly
+          ? { ...shared, p_queue: toPlatformConversationQueueWire(options?.queue) }
+          : {
+              ...shared,
+              p_queue: toPlatformConversationQueueWire(options?.queue),
+              p_status: options?.status ?? null,
+              p_conversation_id: null,
+            },
+      ),
       { get: true },
     );
 
@@ -883,7 +894,18 @@ export async function listPlatformConversations(
     // ordering.
     if (!Array.isArray(response.data)) return invalidShape();
     const seenIds = new Set<string>();
-    const normalized = response.data.map((raw) => {
+    // «Мои» (440): at its scan cap the database adds one row without a conversation that carries where to resume.
+    let resumeCursor: PlatformConversationQueueCursor | null = null;
+    const dataRows = response.data.filter((raw) => {
+      if (!mineOnly || !isRecord(raw) || raw.conversation_id !== null) return true;
+      const sortAt = raw.resume_sort_at;
+      const id = raw.resume_conversation_id;
+      const parsed = typeof sortAt === "string" && typeof id === "string" ? parsePlatformConversationCursor(sortAt, id) : null;
+      if (parsed === null || (unansweredFirst && typeof raw.resume_waiting !== "boolean")) return invalidShape();
+      resumeCursor = unansweredFirst ? Object.freeze({ ...parsed, waiting: raw.resume_waiting === true }) : parsed;
+      return false;
+    });
+    const normalized = dataRows.map((raw) => {
       if (!isRecord(raw)) return invalidShape();
       const row = normalizePlatformConversationSummary(raw);
       const rowCursor = parsePlatformConversationCursor(row.sortAt, row.id);
@@ -898,8 +920,8 @@ export async function listPlatformConversations(
     const page = normalized.slice(0, pageSize);
     return {
       rows: page.map((entry) => entry.row),
-      nextCursor: hasNext ? page.at(-1)?.cursor ?? null : null,
-      hasNext,
+      nextCursor: hasNext ? page.at(-1)?.cursor ?? null : resumeCursor,
+      hasNext: hasNext || resumeCursor !== null,
     };
   } catch (error) {
     return failClosed(error);

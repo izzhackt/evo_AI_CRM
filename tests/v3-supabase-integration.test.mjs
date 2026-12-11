@@ -58,6 +58,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "inbox-media-view.ts", // вид вложения во «WhatsApp» (Wazzup, 10.12.2026): чистое правило без Supabase
     "inbox-media.ts",
     "inbox-profile-link.ts",
+    "inbox-quick-replies-actions.ts", // быстрые ответы «WhatsApp» (433, 11.12.2026)
+    "inbox-quick-replies-source.ts", // быстрые ответы «WhatsApp» (433, 11.12.2026)
     "inbox-source.ts",
     "knowledge-library-source.ts", // #906 (20.09.2026)
     "knowledge-source.ts",
@@ -85,6 +87,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-activity-source.ts",
     "profile-route-load.ts",
     "profile-source.ts",
+    "quick-replies.ts", // быстрые ответы «WhatsApp» (433, 11.12.2026)
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "requests-queue-source.ts",
     "requests-source.ts",
@@ -178,6 +181,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "finance-entry-source.ts",
     "funnel-source.ts",
+    "inbox-quick-replies-source.ts", // быстрые ответы «WhatsApp» (433, 11.12.2026)
     "inbox-source.ts",
     "knowledge-library-source.ts", // #906 (20.09.2026)
     "knowledge-source.ts",

@@ -25,7 +25,7 @@ export function InboxNextList({ view, count }: Readonly<{ view: InboxView; count
     : filtered ? "По выбранным условиям диалогов нет" : "Пока нет доступных диалогов";
   return (
     <section aria-label="Диалоги" className={cn("flex min-h-0 min-w-0 flex-col border-border @4xl:border-e", open && "@max-4xl:absolute @max-4xl:size-px @max-4xl:overflow-hidden")}>
-      <InboxHeading count={count} hidden={open !== null} />
+      <InboxHeading title="WhatsApp" count={count} hidden={open !== null} />
       <div className={cn("flex min-h-0 flex-1 flex-col", open && "@max-4xl:hidden")}>
       {!open && warning ? (
         <div className="border-b border-border bg-warn-weak px-4 py-3" role="status" data-testid="v3-inbox-channel-status">

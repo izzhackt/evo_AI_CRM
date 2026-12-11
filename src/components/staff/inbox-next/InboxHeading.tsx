@@ -8,14 +8,14 @@ const HELP = "Чаты WhatsApp продаж: слева диалоги, спр�
  * шапки страницы нет. `hidden` — на узком экране открытый диалог забирает окно: заголовок остаётся для читалки
  * (`sr-only`), «?» уходит из порядка табуляции вместе с ним (`display: none`, иначе фокус без видимого кольца).
  */
-export function InboxHeading({ count, hidden = false }: Readonly<{ count: number | null; hidden?: boolean }>) {
+export function InboxHeading({ title, count, hidden = false }: Readonly<{ title: string; count: number | null; hidden?: boolean }>) {
   return (
     <div className={cn("flex shrink-0 items-center gap-2 px-4 pb-1 pt-4", hidden && "@max-4xl:sr-only")}>
       <h1 className="t-section text-fg">
-        WhatsApp
+        {title}
         {typeof count === "number" ? <span className="ml-2 font-normal tabular-nums text-fg-3">{count}</span> : null}
       </h1>
-      <HelpTip label="Пояснение: WhatsApp" className={hidden ? "@max-4xl:hidden" : undefined}>{HELP}</HelpTip>
+      <HelpTip label={`Пояснение: ${title}`} className={hidden ? "@max-4xl:hidden" : undefined}>{HELP}</HelpTip>
     </div>
   );
 }

@@ -20,7 +20,7 @@ export function InboxNextPage({ count, settingsHref, ...props }: Readonly<{ coun
     <main data-testid="v3-whatsapp-next" className="v3-inbox-frame flex w-full flex-col md:min-h-0 md:flex-1">
       {notConnected ? (
         <section className="flex min-h-0 flex-1 flex-col bg-surface" data-testid="v3-inbox-not-connected" data-source="supabase-platform">
-          <InboxHeading count={count} />
+          <InboxHeading title="WhatsApp" count={count} />
           <EmptyState
             // Тому, кто подключает (есть «Открыть настройки»), — к нему, а не о нём в третьем лице (чек-лист 23.11).
             title={settingsHref ? "WhatsApp не подключён — подключите в настройках" : "WhatsApp не подключён к CRM — подключает Администратор"}

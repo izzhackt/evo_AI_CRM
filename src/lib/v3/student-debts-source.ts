@@ -14,7 +14,7 @@ import { readSalesEvoRates } from "./sales-evo-rate-source.ts";
 export async function readStudentDebts(actor: ActivePlatformActor): Promise<StudentDebtsRead> {
   if (!staffCanFinanceTabHint(actor)) return { status: "denied" };
   try {
-    // Курс EVO читается рядом (428): по нему база уже пересчитала оплаты; без права на отчёт продаж — null, строки курса нет.
+    // Курс EVO читается рядом (429): по нему база уже пересчитала оплаты; без права на отчёт продаж — null, строки курса нет.
     const [{ data, error }, rates] = await Promise.all([
       (await createSupabaseServerClient()).schema("platform").rpc("student_debts_v1", { p_organization_id: actor.organizationId }),
       readSalesEvoRates(actor),

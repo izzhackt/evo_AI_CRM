@@ -1,4 +1,4 @@
--- 428 «Долги студентов» по курсу EVO (владелец 11.12.2026: «да, и в «Долгах студентов» тоже»).
+-- 429 «Долги студентов» по курсу EVO (владелец 11.12.2026: «да, и в «Долгах студентов» тоже»).
 -- Что меняется: тело platform.student_debts_v1 (миграция 332). Подпись, права, форма ответа (schema_version 1, те же ключи) прежние.
 -- Было: оплачено = платежи минус возвраты В ВАЛЮТЕ ВЗНОСА; оплата в другой валюте (обычно сомы по договору в долларах) в долг не
 -- вычиталась, строка говорила «есть оплаты в другой валюте».
@@ -12,16 +12,16 @@
 -- Forward-only: заменяет тело одной функции чтения, ничего не пишет, не удаляет и не переименовывает.
 BEGIN;
 
-DO $a428_guard$
+DO $a429_guard$
 BEGIN
   IF to_regprocedure('platform.student_debts_v1(uuid)') IS NULL OR to_regclass('platform_private.sales_fx_rates') IS NULL THEN
-    RAISE EXCEPTION 'a428_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a429_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
   IF position('sales_fx_rates' IN pg_get_functiondef('platform.student_debts_v1(uuid)'::regprocedure)) > 0 THEN
-    RAISE EXCEPTION 'a428_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a429_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a428_guard$;
+$a429_guard$;
 
 CREATE OR REPLACE FUNCTION platform.student_debts_v1(p_organization_id UUID)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -106,6 +106,6 @@ $$;
 REVOKE ALL ON FUNCTION platform.student_debts_v1(UUID) FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION platform.student_debts_v1(UUID) TO authenticated;
 COMMENT ON FUNCTION platform.student_debts_v1(UUID) IS
-  'Migrations 332 + 428: students with a debt (contract cost from evo_service_fee payment_obligations minus payments minus refunds on those fees, each payment in its fee''s currency, a payment in another currency converted by the organization''s EVO rate (platform_private.sales_fx_rates, KGS per unit), without a rate not subtracted and flagged; debt > 0, largest first, at most 500 rows, totals per currency, currencies never added). Read only. Admin or finance.read.full over the WHOLE organization; others 42501.';
+  'Migrations 332 + 429: students with a debt (contract cost from evo_service_fee payment_obligations minus payments minus refunds on those fees, each payment in its fee''s currency, a payment in another currency converted by the organization''s EVO rate (platform_private.sales_fx_rates, KGS per unit), without a rate not subtracted and flagged; debt > 0, largest first, at most 500 rows, totals per currency, currencies never added). Read only. Admin or finance.read.full over the WHOLE organization; others 42501.';
 
 COMMIT;

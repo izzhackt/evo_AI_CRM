@@ -7627,6 +7627,32 @@ SQL
       exit 1
     fi
   fi
+  # «Долги студентов» из двух источников (migration 436, 11.12.2026). Matched by name. A second apply refuses
+  # (a436_already_applied), then the suite, insisting on its marker: one student = one row in the contract currency, a sale and its
+  # case counted once (lead, phone, name), sales without a case, the EVO rate, access and posture.
+  if [[ "$(basename "$migration")" == *_platform_student_debts_both_sources.sql ]]; then
+    t436_again_log="$(mktemp -t evo-t433-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t436_again_log" 2>&1; then
+      echo "migration 436 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a436_already_applied" "$t436_again_log"; then
+      echo "a second apply of migration 436 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t436_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t436_again_log"
+    student_debts_both_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_student_debts_both_sources.sql </dev/null)"
+    printf '%s\n' "$student_debts_both_log"
+    if ! grep -q 'A436_STUDENT_DEBTS_BOTH_SOURCES_SUITE_PASSED' <<<"$student_debts_both_log"; then
+      echo "platform_student_debts_both_sources.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «События CRM в ленте чата» (migration 432, 11.12.2026). Matched by name. A second apply refuses (a432_already_applied), then
   # the suite, insisting on its marker: the five event kinds of one lead from the existing journals, the time window and the 200
   # cap, no leak across organizations, memberships or unknown leads, and the posture of the definer and its invoker wrapper.

@@ -11,6 +11,9 @@ import { InboxPresence } from "@/components/staff/inbox/InboxPresence";
 import type { InboxPresenceIdentity } from "@/components/staff/inbox/useConversationPresence";
 import { DialButton } from "@/components/staff/telephony/DialButton";
 import type { InboxPeer } from "@/lib/v3/inbox-presence";
+import { LeadPaneOpenLink, LeadPaneToggle } from "./lead-pane/LeadPaneFrame";
+import { leadPaneModel } from "./lead-pane/lead-pane-model";
+import type { InboxLeadPaneData } from "@/lib/v3/inbox-lead-pane";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
 
@@ -26,6 +29,8 @@ export type InboxNextThreadProps = Readonly<{
   presence?: InboxPresenceIdentity | null;
   /** Готовый список вместо сети: только для статичной проверки вёрстки. */
   presencePreview?: readonly InboxPeer[];
+  /** Данные панели лида (решение владельца 11.12.2026); null — у чата нет лида или чтения не вышло. */
+  leadPane?: InboxLeadPaneData | null;
 }>;
 
 /**
@@ -34,7 +39,7 @@ export type InboxNextThreadProps = Readonly<{
  * черновики, ворота отправки и строка «Только чтение» (Wazzup, `receive_only`) — его. Своего поля ответа и вызова
  * отправки у шапки нет.
  */
-export function InboxNextThread({ view, profileHref, profileLabel, storageScope, mediaAttachmentContext, assistant, dial, presence = null, presencePreview }: InboxNextThreadProps) {
+export function InboxNextThread({ view, profileHref, profileLabel, storageScope, mediaAttachmentContext, assistant, dial, presence = null, presencePreview, leadPane }: InboxNextThreadProps) {
   const open = view.selected;
   if (!open) return null;
   // Над полем ответа та же беда уже сказана своей строкой («требует проверки», «не подключён»): в шапке второй раз её нет.
@@ -43,6 +48,7 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
   const spokenTitle = `${open.person}${open.phone ? `, ${spokenPhone(open.phone)}` : ""}`;
   // Значок по месту назначения (подпись «Открыть дело» / «Карточка лида» страница выбирает по тому же адресу): дело — папка, как в «Переписке».
   const profileIcon = profileHref?.startsWith("/profile?case=") ? FolderOpenIcon : UserRoundIcon;
+  const pane = leadPaneModel(view, profileHref, leadPane);
   return (
     <section
       aria-label={`Переписка: ${spokenTitle}`}
@@ -79,11 +85,13 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
             ) : null}
             <InboxPresence conversationId={open.id} identity={presence} previewPeers={presencePreview} />
           </div>
+          {pane ? <LeadPaneOpenLink /> : null}
           {warning ? <p className="mt-0.5 t-meta text-warn" role="status" data-testid="v3-inbox-thread-channel">{warning}</p> : null}
         </div>
         {dial?.status === "ready" && open.canonicalContext.leadId ? (
           <DialButton leadId={open.canonicalContext.leadId} mapped={dial.mapped} subject={open.person} ghost />
         ) : null}
+        {pane ? <LeadPaneToggle model={pane} /> : null}
         {profileHref ? <ChatHeaderLink href={profileHref} label={profileLabel} icon={profileIcon} testId="v3-inbox-profile-link" ghost /> : null}
       </header>
       <InboxChat

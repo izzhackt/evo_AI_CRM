@@ -14,6 +14,7 @@ import {
   type LeadSaleConditions as LeadSaleConditionsSnapshot,
   type SaleConditionCurrency,
 } from "@/lib/lead-sale-conditions-contract";
+import { allFieldValues, decimal, toMinor } from "@/lib/lead-sale-conditions-form-values";
 
 /**
  * Shared plumbing for the three progressive-fill card blocks unified
@@ -78,38 +79,6 @@ const MESSAGES: Record<Exclude<SaveLeadSaleConditionsActionState["status"], "idl
   request_conflict: "Этот запрос уже использован. «Обновить карточку» загрузит актуальные данные и удалит все несохранённые изменения на этой странице.",
   unavailable: "Сохранение не подтверждено. Проверьте подключение и повторите.",
 };
-
-/** Every domain key's CURRENT raw string form — the save action's exact field vocabulary. */
-function allFieldValues(conditions: LeadSaleConditionsSnapshot): Record<string, string> {
-  return {
-    service_label: conditions.serviceLabel,
-    signing_date: conditions.signingDate ?? "",
-    service_cost_raw: conditions.serviceCostRaw,
-    service_cost_minor: conditions.serviceCostMinor === null ? "" : String(conditions.serviceCostMinor),
-    service_cost_currency: conditions.serviceCostCurrency ?? "",
-    paid_raw: conditions.paidRaw,
-    paid_minor: conditions.paidMinor === null ? "" : String(conditions.paidMinor),
-    paid_currency: conditions.paidCurrency ?? "",
-    payment_note: conditions.paymentNote,
-    wishes_countries: conditions.wishesCountries,
-    wishes_study_fields: conditions.wishesStudyFields,
-    wishes_education_level: conditions.wishesEducationLevel,
-    wishes_intake_year: conditions.wishesIntakeYear,
-    wishes_intake_season: conditions.wishesIntakeSeason,
-    wishes_universities: conditions.wishesUniversities,
-    education_current: conditions.educationCurrent,
-    education_grade: conditions.educationGrade,
-    education_marks: conditions.educationMarks,
-    education_english: conditions.educationEnglish,
-    education_certificates: conditions.educationCertificates,
-    conditions_budget_raw: conditions.conditionsBudgetRaw,
-    conditions_budget_minor: conditions.conditionsBudgetMinor === null ? "" : String(conditions.conditionsBudgetMinor),
-    conditions_budget_currency: conditions.conditionsBudgetCurrency ?? "",
-    conditions_budget_period: conditions.conditionsBudgetPeriod ?? "",
-    conditions_scholarship: conditions.conditionsScholarship,
-    conditions_note: conditions.conditionsNote,
-  };
-}
 
 function useCardFieldsAction(requestId: string) {
   const { revision, bump } = useSaleConditionsRevision();
@@ -291,18 +260,6 @@ export function LeadEducationCard(props: Readonly<{
   );
 }
 
-function decimal(minor: string): string {
-  if (minor === "") return "";
-  const value = Number(minor);
-  return Number.isSafeInteger(value) ? `${Math.floor(value / 100)}.${String(value % 100).padStart(2, "0")}` : "";
-}
-function toMinor(value: string): string {
-  if (value.trim() === "") return "";
-  const normalized = value.trim().replace(",", ".");
-  if (!/^\d{1,11}(\.\d{1,2})?$/.test(normalized)) return "invalid";
-  const [whole, cents = ""] = normalized.split(".");
-  return String(BigInt(whole) * BigInt(100) + BigInt(cents.padEnd(2, "0")));
-}
 const BUDGET_PERIOD_LABEL: Record<ConditionsBudgetPeriod, string> = { year: "в год", program: "за программу" };
 
 /** «Условия» (plan §5): бюджет с валютой и периодом, стипендия, пожелания/ограничения. */

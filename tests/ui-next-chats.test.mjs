@@ -245,7 +245,7 @@ test("Wazzup: в новом виде чат «только чтение» — о
 
 test("Wazzup: рамка нового вида не добавляет отправку и не знает путей WAHA, Wazzup и подключения; ни одного серверного действия в ней нет", () => {
   const dirs = ["inbox-next", "case-chat-next", "chats-next"].map((dir) => `src/components/staff/${dir}`);
-  const files = dirs.flatMap((dir) => readdirSync(new URL(`../${dir}`, import.meta.url)).map((name) => `${dir}/${name}`));
+  const files = dirs.flatMap((dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true }).filter((name) => /\.tsx?$/u.test(name)).map((name) => `${dir}/${name}`));
   assert.ok(files.length >= 18);
   for (const file of files) {
     const source = read(file);
@@ -341,7 +341,7 @@ test("ленивые входы: «use client» и подгрузка насто
   assert.match(next, /<CaseChatWorkspace key=\{`\$\{membershipId\}:\$\{selectedCaseId \?\? "list"\}`\} \{\.\.\.workspace\} frame=\{CASE_CHAT_NEXT_FRAME\} \/>/u, "ключ — как у прежней страницы: переписка перемонтируется при смене дела");
 });
 
-const NEW_FILES = ["inbox-next", "case-chat-next", "chats-next"].flatMap((dir) => readdirSync(new URL(`../src/components/staff/${dir}`, import.meta.url)).map((name) => `src/components/staff/${dir}/${name}`));
+const NEW_FILES = ["inbox-next", "case-chat-next", "chats-next"].flatMap((dir) => readdirSync(new URL(`../src/components/staff/${dir}`, import.meta.url), { recursive: true }).filter((name) => /\.tsx?$/u.test(name)).map((name) => `src/components/staff/${dir}/${name}`));
 
 test("новые файлы короче 150 строк, собраны из набора и не вводят своих цветов, теней и тёмной темы", () => {
   assert.ok(NEW_FILES.length >= 18, `${NEW_FILES.length} файлов`);
@@ -377,6 +377,16 @@ test("красных кнопок нет: в рамке чатов сплошн�
   assert.match(area, /\bv3-inbox\b/u);
   assert.match(area, /data-inbox-open=""/u);
   assert.doesNotMatch(area, /rounded-|border/u, "карточки вокруг области нет");
+});
+
+test("панель лида: у чата с лидом рядом с лентой контакт, сделка и «Напомнить»; у чата без лида её и кнопки «Лид» нет", () => {
+  const withLead = page("inbox", "chat", "admin-cookie");
+  assert.match(withLead, /data-testid="v3-lead-pane-aside"/u);
+  const pane = text(withLead.slice(withLead.indexOf('data-testid="v3-lead-pane-aside"')));
+  assert.match(pane, /Телефон[\s\S]*Направление[\s\S]*Откуда узнал[\s\S]*Сделка[\s\S]*Напомнить через 2 дня/u);
+  assert.match(withLead, /data-testid="v3-lead-pane-open"/u, "узкая ширина открывает панель листом");
+  const caseOnly = page("inbox", "chat-case-only", "admin-cookie");
+  assert.doesNotMatch(caseOnly, /v3-lead-pane/u);
 });
 
 test("стенд и данные на месте: страницы, Chromium-проверки, синтетические данные", () => {

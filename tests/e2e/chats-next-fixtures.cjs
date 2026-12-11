@@ -138,6 +138,29 @@ function waView({ selected = true, chat = {}, row: index = 0, channelState = "re
     ...extra,
   };
 }
+// Панель лида справа от чата (решение владельца 11.12.2026): данные, которые страница читает по лиду открытого чата.
+const WA_LEAD_ID = "ffffffff-6666-4666-8666-000000000700";
+const WA_CONDITIONS = {
+  leadId: WA_LEAD_ID, organizationId: ORG, revision: 3, serviceLabel: "Полное сопровождение", signingDate: null,
+  serviceCostRaw: "1500", serviceCostMinor: 150000, serviceCostCurrency: "USD", paidRaw: "500", paidMinor: 50000, paidCurrency: "USD", paymentNote: "",
+  wishesCountries: "Малайзия", wishesStudyFields: "Компьютерные науки", wishesEducationLevel: "", wishesIntakeYear: "", wishesIntakeSeason: "", wishesUniversities: "",
+  educationCurrent: "", educationGrade: "", educationMarks: "", educationEnglish: "", educationCertificates: "",
+  conditionsBudgetRaw: "4000", conditionsBudgetMinor: 400000, conditionsBudgetCurrency: "USD", conditionsBudgetPeriod: "year",
+  conditionsScholarship: "", conditionsNote: "", updatedByMembershipId: null, updatedAt: null, linkedSalesRegister: null,
+};
+const WA_LEAD_PANE = {
+  leadId: WA_LEAD_ID, workflowVersion: "7", name: "Аружан Примерова", phone: "+996555310715", owner: "Айгерим С.", direction: "MY",
+  channel: { channel: "instagram_ads", basis: "utm", corrected: false, at: null }, conditions: WA_CONDITIONS, canEdit: true, canRemind: true,
+};
+const waFile = (id, kindLabel, fileName, mimeType, size) => ({
+  mediaId: id, kindLabel, fileName, mimeType, fileSizeLabel: size, state: "available", stateLabel: "", attachable: false,
+  previewHref: `/api/v3/communication-media/${id}`, downloadHref: `/api/v3/communication-media/${id}?download=1`,
+});
+const WA_FILE_MESSAGES = [
+  ...WA_MESSAGES,
+  waMessage(11, true, "2026-10-06T07:50:00.000Z", "Вот мой паспорт и аттестат.", { media: [waFile("m1", "Аудио", "6bbfa566-0000.ogg", "audio/ogg", "310 КБ"), waFile("m2", "PDF", "Аттестат.pdf", "application/pdf", "1,2 МБ")] }),
+  waMessage(12, false, "2026-10-06T07:55:00.000Z", "Договор для подписи.", { origin: "crm", senderName: "Айгерим Синтетическая", media: [waFile("m3", "PDF", "Договор.pdf", "application/pdf", "240 КБ")] }),
+];
 const WAZZUP_CHAT = {
   messages: [
     waMessage(1, true, "2026-10-06T04:12:00.000Z", "Добрый день! А можно поступить без IELTS?"),
@@ -190,11 +213,17 @@ const INBOX_SCENARIOS = {
   "no-client-message": { search: { conversation: waId(2) }, inbox: waView({ row: 1, chat: { messages: [waMessage(1, false, "2026-10-06T05:00:00.000Z", "Здравствуйте! Это EVO Admissions, вы оставляли заявку на сайте.")], latestInboundMessageId: null, replyAccess: "no_client_message", stage: null } }) },
   "no-permission": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "no_permission" } }) },
   "chat-media": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: MEDIA_CHAT }) },
+  "chat-files": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { messages: WA_FILE_MESSAGES } }) },
+  // Нет права править и напоминать, ни канала, ни телефона: в панели только то, что есть.
+  "chat-lead-readonly": {
+    search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }),
+    leadPane: { ...WA_LEAD_PANE, canEdit: false, canRemind: false, phone: null, channel: null, conditions: { ...WA_CONDITIONS, wishesCountries: "", wishesStudyFields: "" } },
+  },
   "wazzup-read-only": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: WAZZUP_CHAT }) },
   "wazzup-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: WAZZUP_CHAT }) },
 };
 
 module.exports = {
   ORG, ME, ACTORS, READ_AT, ALL_ROWS, ANSWERED_ROWS, caseId, threadPage, QUEUE_ROW, MESSAGES_SCENARIOS,
-  WA_READ_AT, WA_CONVERSATION, waId, WA_ROWS, waView, INBOX_SCENARIOS, WAZZUP_CHAT,
+  WA_READ_AT, WA_CONVERSATION, WA_LEAD_PANE, waId, WA_ROWS, waView, INBOX_SCENARIOS, WAZZUP_CHAT,
 };

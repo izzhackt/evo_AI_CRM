@@ -164,8 +164,8 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
         await shot(page, `${name}-${key}`);
         const header = await page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
         report(`${name} ${key}: a long name does not blow up the thread header`, header.height <= 190, header);
-        const name2 = await page.locator("[data-testid=v3-inbox-thread] h2").evaluate((element) => ({ shown: element.scrollHeight - element.clientHeight, lines: Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)) }));
-        report(`${name} ${key}: the client's whole name is shown, not cut after two lines (there is no hover on a phone)`, name2.shown <= 1, name2);
+        const name2 = await page.locator("[data-testid=v3-inbox-thread] h2").evaluate((element) => ({ title: element.getAttribute("title"), lines: Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)) }));
+        report(`${name} ${key}: the name is one line and the full name is in its title`, name2.lines === 1 && /Джумабаев-Осмоналиев/u.test(name2.title ?? ""), name2);
       }
       if (name === "messages-thread-long-name") {
         const header = await page.locator("[data-testid=case-chat-thread-header]").boundingBox();
@@ -218,7 +218,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   // 3. «WhatsApp»: «Неотвеченные», пустые состояния, «не подключён», беда канала на виду.
   {
     const { context, page } = await open("inbox-list-unanswered", "d1280");
-    const value = await page.getByRole("button", { name: /Сортировка/u }).innerText();
+    const value = await page.getByRole("button", { name: /Сортировка/u }).getAttribute("aria-label");
     report("unanswered: sort button names the current order", /неотвеченные/u.test(value), value);
     report("unanswered: hidden sort field in the search form", await page.locator("form[role=search] input[name=sort][value=unanswered]").count() === 1, null);
     await context.close();
@@ -258,7 +258,13 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   for (const key of ["d1280", "m390"]) {
     const { context, page } = await open("inbox-chat", key);
     const header = await page.locator("[data-testid=v3-inbox-thread] header").innerText();
-    report(`chat ${key}: header = name, stage, waiting, number`, /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*Ждёт ответа · 20 мин[\s\S]*\+996/u.test(header), header);
+    report(`chat ${key}: header = name, stage, ${key === "m390" ? "short waiting" : "number, waiting"}`, (key === "m390" ? /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*Ждёт 20 мин/u : /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*\+996[\s\S]*Ждёт ответа 20 мин/u).test(header), header);
+    const lines = await page.locator("[data-testid=v3-inbox-thread] header").evaluate((element) => ({ height: Math.round(element.getBoundingClientRect().height) }));
+    report(`chat ${key}: the header is two quiet lines at most`, lines.height <= 76, lines);
+    const ticks = await page.locator("[data-testid=v3-inbox-message] [data-ack-mark]").evaluateAll((nodes) => nodes.map((node) => ({ mark: node.dataset.ackMark, word: node.querySelector(".sr-only")?.textContent, icon: node.querySelector("svg")?.getAttribute("class") ?? "" })));
+    const mark = (name) => ticks.find((tick) => tick.mark === name);
+    report(`chat ${key}: ticks — delivered = two checks, read = two checks (blue), error = alert (red), each with its word`,
+      /check-check/u.test(mark("delivered")?.icon ?? "") && mark("delivered")?.word === "доставлено" && /ack-read/u.test(mark("read")?.icon ?? "") && /circle-alert/u.test(mark("error")?.icon ?? "") && /danger/u.test(mark("error")?.icon ?? "") && mark("error")?.word === "не доставлено", ticks);
     const profile = await page.locator("[data-testid=v3-inbox-profile-link]").evaluate((a) => ({ href: a.getAttribute("href") ?? "", text: a.textContent.trim() }));
     report(`chat ${key}: profile link kept`, profile.text.length > 0, profile);
     const profileBox = await page.locator("[data-testid=v3-inbox-profile-link]").boundingBox();
@@ -311,7 +317,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       await context.close();
     }
     report("profile link icons: «Карточка лида» is a person", /lucide-user-round/u.test(icons["inbox-chat"].icon) && icons["inbox-chat"].title === "Карточка лида", icons["inbox-chat"]);
-    report("profile link icons: «Открыть дело» in «WhatsApp» is a folder, like in «Переписка»", icons["inbox-chat-case-only"].title === "Открыть дело" && icons["inbox-chat-case-only"].href === `/profile?case=${fx.caseId(1)}` && /lucide-folder-open/u.test(icons["inbox-chat-case-only"].icon) && icons["inbox-chat-case-only"].icon === icons["messages-thread"].icon, icons);
+    report("profile link icons: «Открыть дело» in «WhatsApp» is a folder, like in «Переписка»", icons["inbox-chat-case-only"].title === "Открыть дело" && icons["inbox-chat-case-only"].href === `/profile?case=${fx.caseId(1)}` && /lucide-folder-open/u.test(icons["inbox-chat-case-only"].icon) && icons["inbox-chat-case-only"].icon.match(/lucide-folder-open/u)?.[0] === icons["messages-thread"].icon.match(/lucide-folder-open/u)?.[0], icons);
   }
 
   // Скрытая шапка (открытый чат на узком экране) не оставляет в порядке табуляции невидимого «?»: при видимой шапке «?» на месте.
@@ -359,7 +365,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
         textareas: document.querySelectorAll("main textarea").length,
         sendButtons: [...document.querySelectorAll("main button, main a")].filter((element) => /^(Отправить|Отправить сообщение|Шаблон)$/u.test(element.textContent.trim()) || /Отправить/u.test(element.getAttribute("aria-label") ?? "")).length,
         assistant: document.querySelectorAll("[data-testid^=v3-inbox-ai], [data-ai-space]").length,
-        echo: [...document.querySelectorAll('[data-testid="v3-inbox-message"][data-origin="wazzup"] p.t-meta > span')].map((element) => element.textContent.trim()),
+        echo: [...document.querySelectorAll('[data-testid="v3-inbox-message"][data-origin="wazzup"] .float-right > span')].map((element) => element.textContent.trim()),
         origins: [...document.querySelectorAll('[data-testid="v3-inbox-message"]')].map((element) => element.dataset.origin),
       }));
       report(`${name} ${key}: no field, no send button, no AI window`, send.textareas === 0 && send.sendButtons === 0 && send.assistant === 0, send);

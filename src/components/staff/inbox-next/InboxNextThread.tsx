@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowLeftIcon, FolderOpenIcon, UserRoundIcon } from "lucide-react";
 
-import { StatusBadge } from "@/components/kit/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { StageChip } from "@/components/staff/blocks/StatusChip";
 import { ChatHeaderLink } from "@/components/staff/chats-next/ChatHeaderLink";
@@ -44,28 +43,39 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
       data-testid="v3-inbox-thread"
       data-conversation-id={open.id}
     >
-      <header className="flex shrink-0 items-start gap-2 border-b border-border px-3 py-2.5 @2xl:px-4">
+      <header className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-2 @2xl:px-4">
         <Button variant="ghost" size="icon" asChild className="-ms-1 text-fg-2 @4xl:hidden">
           <Link href={view.queueCurrentHref} aria-label="Назад к списку диалогов"><ArrowLeftIcon aria-hidden="true" /></Link>
         </Button>
-        <div className="min-w-0 flex-1 pt-2.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="t-section min-w-0 basis-full break-words text-fg @2xl:basis-auto" title={open.person}>{open.person}</h2>
-            {open.chat.stage ? <StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /> : null}
+        <div className="min-w-0 flex-1 self-center">
+          <div className="flex min-w-0 items-center gap-x-2">
+            <h2 className="t-item min-w-0 truncate font-semibold text-fg" title={open.person}>{open.person}</h2>
+            {open.chat.stage ? (
+              <span className="shrink-0 @max-2xl:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
+            ) : null}
+          </div>
+          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 t-meta text-fg-2">
+            {open.chat.stage ? (
+              <span className="@2xl:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
+            ) : null}
+            {open.phone ? <ContactPhone phone={open.phone} className="block tabular-nums text-fg-2 @max-2xl:hidden" /> : null}
             {open.chat.autoreplyAtNight ? (
-              <span className="contents" data-testid="v3-inbox-autoreply-chip">
-                <StatusBadge label="Ночью отвечает автоответчик" />
+              <span className="@max-2xl:sr-only" data-testid="v3-inbox-autoreply-chip">Ночью отвечает автоответчик</span>
+            ) : null}
+            {open.waitingSince ? (
+              <span className="text-warn">
+                <span className="@max-2xl:hidden">Ждёт ответа</span>
+                <span className="@2xl:hidden">Ждёт</span>
+                {open.awaitingReplyFor ? ` ${open.awaitingReplyFor}` : ""}
               </span>
             ) : null}
-            {open.waitingSince ? <StatusBadge tone="warn" label={`Ждёт ответа${open.awaitingReplyFor ? ` · ${open.awaitingReplyFor}` : ""}`} /> : null}
           </div>
-          {open.phone ? <ContactPhone phone={open.phone} className="mt-0.5 block t-meta tabular-nums text-fg-2" /> : null}
           {warning ? <p className="mt-0.5 t-meta text-warn" role="status" data-testid="v3-inbox-thread-channel">{warning}</p> : null}
         </div>
         {dial?.status === "ready" && open.canonicalContext.leadId ? (
-          <DialButton leadId={open.canonicalContext.leadId} mapped={dial.mapped} subject={open.person} />
+          <DialButton leadId={open.canonicalContext.leadId} mapped={dial.mapped} subject={open.person} ghost />
         ) : null}
-        {profileHref ? <ChatHeaderLink href={profileHref} label={profileLabel} icon={profileIcon} testId="v3-inbox-profile-link" /> : null}
+        {profileHref ? <ChatHeaderLink href={profileHref} label={profileLabel} icon={profileIcon} testId="v3-inbox-profile-link" ghost /> : null}
       </header>
       <InboxChat
         key={open.id}

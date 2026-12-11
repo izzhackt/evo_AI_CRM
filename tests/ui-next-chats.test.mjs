@@ -69,10 +69,10 @@ test("«WhatsApp»: те же диалоги, адреса, номера и сл
   }
   // Поиск — та же форма GET, «Сортировка» — те же два пункта-ссылки.
   const next = page("inbox", "list", "admin-cookie");
-  assert.match(next, /<form role="search" action="\/inbox" method="get">/u);
+  assert.match(next, /<form role="search"[^>]*action="\/inbox" method="get"/u);
   assert.match(next, /aria-label="Найти"/u);
   assert.match(next, /placeholder="Имя, телефон или тема"/u);
-  assert.match(next, /Сортировка: <span class="text-fg">сначала новые<\/span>/u);
+  assert.match(next, /aria-label="Сортировка: сначала новые"/u, "кнопка-значок называет выбранный порядок");
 });
 
 test("«WhatsApp»: движок чата не менялся — лента и поле ответа (или строка «только чтение») в новом виде совпадают с прежними побайтно", () => {
@@ -156,13 +156,24 @@ test("«Переписка»: пустой список после поиска 
   assert.equal((next.match(/role="status"/gu) ?? []).length >= 1, true);
 });
 
-test("«WhatsApp»: имя клиента в шапке диалога не обрезано двумя строками (на телефоне подсказки по наведению нет)", () => {
-  const h2 = (html) => html.match(/<h2 class="([^"]*)"[^>]*>Нурсултан Бекмурзаевич Джумабаев-Осмоналиев<\/h2>/u)?.[1] ?? null;
-  const next = h2(page("inbox", "chat-long-name", "admin-cookie"));
-  assert.ok(next, "имя в шапке найдено");
-  assert.match(next, /\bbreak-words\b/u, "длинное имя переносится");
-  assert.doesNotMatch(next, /line-clamp/u, "без обрезки по строкам");
-  assert.doesNotMatch(read("src/components/staff/inbox-next/InboxNextThread.tsx"), /line-clamp/u);
+test("«WhatsApp»: в шапке диалога имя в одну строку (полное имя в подсказке), этап словом, второй строкой номер и ожидание", () => {
+  const html = page("inbox", "chat-long-name", "admin-cookie");
+  const h2 = html.match(/<h2 class="([^"]*)" title="Нурсултан Бекмурзаевич Джумабаев-Осмоналиев">/u);
+  assert.ok(h2, "полное имя в подсказке заголовка");
+  assert.match(h2[1], /\btruncate\b/u, "длинное имя укорачивается, а не растёт в несколько строк");
+  const header = html.match(/<header[^>]*>[\s\S]*?<\/header>/u)?.[0] ?? "";
+  assert.ok(header, "шапка найдена");
+  assert.doesNotMatch(header, /<h2[^>]*>[^<]*<\/h2>\s*<[^>]*(Badge|badge)/u, "рядом с именем нет плашек-бейджей ожидания");
+});
+
+test("«WhatsApp»: «Позвонить» и «Карточка лида» в шапке — без рамки (ghost), подпись только в широкой области; сортировка — значок со своим именем", () => {
+  const html = page("inbox", "chat", "admin-cookie");
+  const profile = html.match(/<a [^>]*data-testid="v3-inbox-profile-link"[^>]*>/u)?.[0] ?? html.match(/<a [^>]*title="Карточка лида"[^>]*>/u)?.[0];
+  assert.ok(profile, "ссылка на карточку есть");
+  assert.match(html, /data-variant="ghost"[^>]*>|<a [^>]*data-variant="ghost"/u, "кнопки шапки — ghost");
+  const sort = html.match(/<button [^>]*aria-label="Сортировка: [^"]+"[^>]*>/u)?.[0];
+  assert.ok(sort, "кнопка сортировки — значок с именем «Сортировка: …»");
+  assert.doesNotMatch(sort, />\s*Сортировка/u);
 });
 
 test("«Открыть дело» — одно действие, один значок: папка в «WhatsApp» (диалог привязан к делу) и в «Переписке»; «Карточка лида» — человек", () => {

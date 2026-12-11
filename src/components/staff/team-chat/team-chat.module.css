@@ -121,7 +121,7 @@
 .composerInput { display: flex; gap: 8px; align-items: center; min-height: 66px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; }
 .workspace .composer textarea { display: block; flex: 1; order: 2; width: 100%; min-width: 0; min-height: 44px; max-height: 160px; padding: 10px 4px; border: none; resize: none; overflow-y: auto; line-height: 1.5; background: transparent; }
 /* «Отправить» — единственная сплошная красная кнопка страницы. */
-.sendButton { order: 3; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.sendButton { order: 4; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .sendButton:hover:not(:disabled) { background: var(--accent-text); }
 .composer > [aria-live]:empty { display: none; }
 .label { display: block; margin-bottom: 8px; font-size: var(--type-label); line-height: var(--type-label-leading); font-weight: 500; color: var(--text-2); }
@@ -163,6 +163,29 @@
   .history { padding: 12px; }
   .transport, .readActions { padding: 0 12px; }
 }
+
+/* Вложения (миграция 437). Фото миниатюрой, файл строкой, голосовое своим плеером. Цвет только токенами, без прозрачности. */
+.attachments { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.body + .attachments, .quote + .attachments { margin-top: 8px; }
+.attachment { min-width: 0; }
+.photoButton { display: block; width: fit-content; max-width: 100%; padding: 0; border: none; background: transparent; border-radius: 8px; }
+.photo { display: block; max-width: 100%; max-height: 256px; width: auto; border: 1px solid var(--border); border-radius: 8px; object-fit: contain; background: var(--surface-2); }
+.fileRow { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px; border: 1px solid var(--control-edge); border-radius: 8px; background: var(--surface); }
+.fileIcon { flex: 0 0 auto; color: var(--text-2); }
+.fileCopy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.fileName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-body-compact); line-height: var(--type-body-compact-leading); }
+/* Что добавлено к новому сообщению, до отправки. */
+.staged { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.stagedItem { display: flex; align-items: center; gap: 4px; max-width: 100%; padding-inline-start: 10px; border: 1px solid var(--control-edge); border-radius: 8px; background: var(--surface); font-size: var(--type-body-compact); line-height: var(--type-body-compact-leading); }
+.stagedItem > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stagedItem[data-state="failed"] { border-color: var(--danger); }
+.stagedProblem { color: var(--danger); }
+.attachButton { order: 0; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--text-2); }
+.attachButton:hover:not(:disabled) { background: var(--bg); }
+.voiceSlot { order: 3; display: flex; flex-wrap: wrap; align-items: center; flex: 0 0 auto; min-width: 0; }
+.composerInput[data-recording="true"] > :not(.voiceSlot) { display: none; }
+.composerInput[data-recording="true"] > .voiceSlot { flex: 1 1 auto; }
+.composerInput[data-dragging="true"], .composer[data-dragging="true"] .composerInput { outline: 2px dashed var(--control-edge); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .workspace *, .workspace *::before, .workspace *::after { scroll-behavior: auto; transition: none; animation: none; }
 }

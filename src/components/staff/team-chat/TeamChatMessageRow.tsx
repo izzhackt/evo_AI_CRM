@@ -12,6 +12,7 @@ import { Icon } from "@/components/icons";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { chatTime } from "@/lib/v3/whatsapp-chat";
 import { QUEUE_CONFIRM } from "@/components/staff/queue/queue-buttons";
+import { TeamChatAttachments } from "./TeamChatAttachments";
 import styles from "./team-chat.module.css";
 
 export type TeamChatDeletionAttempt = { message: TeamChatMessage; requestId: string; isOwn: boolean };
@@ -38,6 +39,11 @@ export function TeamChatMessageRow({ message, quote, ownMembershipId, canModerat
     setLinkState(next);
     setTimeout(() => setLinkState("idle"), 2000);
   }
+  // Время (и «изменено») — в конце текста; у сообщения только с файлами — своей строкой под ними.
+  const meta = <span className={`t-meta ${styles.inlineMeta}`}>
+    {message.editedAt && !message.deletedAt ? <span className={styles.muted}>изменено</span> : null}
+    <time className="tabular-nums" dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString("ru-RU", { dateStyle: "long", timeStyle: "short", timeZone: PLATFORM_ORGANIZATION_TIMEZONE })}>{chatTime(message.createdAt)}</time>
+  </span>;
   return <article id={`team-message-channel-${message.id}`} data-chat-row={message.id} tabIndex={-1}
     className={`${styles.message} ${isOwn ? styles.ownMessage : ""} ${highlighted ? styles.highlighted : ""} ${continuation ? styles.continuation : ""} ${compactDeleted ? styles.compactDeleted : ""}`}>
     <div className={styles.messageContent}>
@@ -48,13 +54,12 @@ export function TeamChatMessageRow({ message, quote, ownMembershipId, canModerat
         {quote ? <button id={`team-quote-${message.id}`} type="button" className={styles.quote} onClick={() => onQuote(quote.id)} aria-label={`Перейти к сообщению ${quote.authorName}`}>
           <strong>{quote.authorName}</strong><span>{quote.deletedAt ? "Сообщение удалено" : quote.bodyPreview}</span>
         </button> : null}
-        <p className={`t-body-compact ${message.deletedAt ? styles.muted : styles.body}`} data-chat-body={message.deletedAt || isOwn ? undefined : message.id.toLowerCase()}>
+        {message.deletedAt || message.body ? <p className={`t-body-compact ${message.deletedAt ? styles.muted : styles.body}`} data-chat-body={message.deletedAt || isOwn ? undefined : message.id.toLowerCase()}>
           {message.deletedAt ? "Сообщение удалено" : plainTextLinks(message.body).map((part, index) => part.href ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2">{part.text}</a> : part.text)}
-          <span className={`t-meta ${styles.inlineMeta}`}>
-            {message.editedAt && !message.deletedAt ? <span className={styles.muted}>изменено</span> : null}
-            <time className="tabular-nums" dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString("ru-RU", { dateStyle: "long", timeStyle: "short", timeZone: PLATFORM_ORGANIZATION_TIMEZONE })}>{chatTime(message.createdAt)}</time>
-          </span>
-        </p>
+          {meta}
+        </p> : null}
+        {!message.deletedAt && message.attachments?.length ? <TeamChatAttachments attachments={message.attachments} /> : null}
+        {!message.deletedAt && !message.body ? <p className="t-body-compact">{meta}</p> : null}
         {!message.deletedAt && mentionedNames.length ? <p className={styles.mentionNames}>@{mentionedNames.join(", @")}</p> : null}
         <div className={styles.messageFooter}>
           <button type="button" className={styles.textButton} aria-label="Ответить" title="Ответить" onClick={() => onReply(message)}><Icon name="message-circle" size={18} /></button>

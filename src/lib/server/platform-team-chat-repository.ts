@@ -2,7 +2,7 @@ import "server-only";
 
 import type { ActivePlatformActor } from "../platform-auth.ts";
 import {
-  isTeamChatChannel, teamChatCursor, teamChatUuid,
+  isTeamChatChannel, teamChatAttachmentsValid, teamChatCursor, teamChatUuid,
   type TeamChatChannel, type TeamChatMessage, type TeamChatPage,
   type TeamChatParticipant, type TeamChatQuery, type TeamChatChannelKey,
 } from "../platform-team-chat.ts";
@@ -26,7 +26,7 @@ function message(value: unknown): value is TeamChatMessage {
     && timestamp(value.createdAt) && nullableTimestamp(value.editedAt) && nullableTimestamp(value.deletedAt)
     && Number.isSafeInteger(value.replyCount) && Number(value.replyCount) >= 0
     && Array.isArray(value.mentionedMembershipIds) && value.mentionedMembershipIds.length <= 20
-    && value.mentionedMembershipIds.every(teamChatUuid)
+    && value.mentionedMembershipIds.every(teamChatUuid) && teamChatAttachmentsValid(value.attachments)
     && (value.linkedTaskIds === undefined || (Array.isArray(value.linkedTaskIds) && value.linkedTaskIds.every(teamChatUuid)));
 }
 export async function readTeamChatPage(actor: ActivePlatformActor, query: TeamChatQuery): Promise<TeamChatPage> {

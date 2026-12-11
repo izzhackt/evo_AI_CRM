@@ -146,8 +146,12 @@ function message(sequence, author, createdAt, body, extra = {}) {
     version: deleted || extra.edited ? "2" : "1", createdAt,
     editedAt: extra.edited && !deleted ? extra.edited : null, deletedAt: deleted ? DELETED_AT : null,
     replyCount: extra.replies ?? 0,
+    ...(extra.attachments ? { attachments: extra.attachments } : {}),
   };
 }
+const attachment = (n, kind, fileName, mimeType, byteSize, durationMs = null) => ({
+  id: `dddddddd-9999-4999-8999-${String(n).padStart(12, "0")}`, kind, fileName, mimeType, byteSize, durationMs,
+});
 const quoteOf = (row) => ({
   id: row.id, sequence: row.sequence, authorMembershipId: row.authorMembershipId, authorName: row.authorName,
   version: row.version, deletedAt: row.deletedAt, bodyPreview: row.deletedAt ? "" : Array.from(row.body).slice(0, 240).join(""),
@@ -202,6 +206,16 @@ const ALL_DELETED = [
   message(5, ME, "2026-09-18T00:11:00.000Z", "", { deleted: true }),
   message(7, ME, "2026-09-19T23:30:00.000Z", "", { deleted: true }),
 ];
+// Вложения (миграция 437): фото, PDF, файл и голосовое; сообщение только с файлом — без текста.
+const WITH_FILES = [
+  ...CONVERSATION.slice(0, 6),
+  message(22, AIGERIM, "2026-09-28T05:10:00.000Z", "Фото паспорта и договор во вложении.", { attachments: [
+    attachment(1, "image", "паспорт-студентки.jpg", "image/jpeg", 482_113),
+    attachment(2, "pdf", "договор-шанхай.pdf", "application/pdf", 1_245_000),
+    attachment(3, "file", "список-документов.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 28_400),
+  ] }),
+  message(23, ME, "2026-09-28T05:12:00.000Z", "", { attachments: [attachment(4, "voice", "Голосовое 2026-09-28 11-12.webm", "audio/webm", 64_000, 42_000)] }),
+];
 const SALES_LATEST = message(30, TIMUR, "2026-09-28T05:40:00.000Z", "Лид из Instagram просит перезвонить после 18:00.", { channel: "sales" });
 const ADMISSIONS_LATEST = message(31, LEILA, "2026-09-28T05:45:00.000Z", "Пакет документов для Шанхая собран, проверьте, пожалуйста.", { channel: "admissions" });
 
@@ -210,6 +224,11 @@ const SCENARIOS = {
   conversation: {
     search: { channel: "general" }, messages: CONVERSATION,
     channels: [channel("general", CONVERSATION.at(-1)), channel("sales", SALES_LATEST, { unread: 3, firstUnread: SALES_LATEST.id }), channel("admissions", ADMISSIONS_LATEST, { unread: 12, firstUnread: ADMISSIONS_LATEST.id })],
+  },
+  // Вложения: фото, PDF, файл и голосовое (в том числе сообщение без текста).
+  attachments: {
+    search: { channel: "general" }, messages: WITH_FILES,
+    channels: [channel("general", WITH_FILES.at(-1)), channel("sales", SALES_LATEST, { unread: 3, firstUnread: SALES_LATEST.id }), channel("admissions", ADMISSIONS_LATEST, { unread: 12, firstUnread: ADMISSIONS_LATEST.id })],
   },
   // Вход без канала: на телефоне — список каналов с непрочитанными.
   channels: {
@@ -235,7 +254,7 @@ const SCENARIOS = {
   },
 };
 // Сценарии общего обхода (снимок на каждой ширине); «unread-race» — только в пути.
-const PAGES = ["conversation", "channels", "all-deleted", "all-deleted-link"];
+const PAGES = ["conversation", "channels", "all-deleted", "all-deleted-link", "attachments"];
 const PATHNAME = "/team-chat";
 const searchOf = (scenario) => new URLSearchParams(scenario.search).toString();
 
@@ -585,6 +604,9 @@ async function screenshots() {
   const open = async (htmlPath, viewportKey) => {
     const context = await browser.newContext(VIEWPORTS[viewportKey]);
     const page = await context.newPage();
+    // Адреса вложений ведут на сервер; здесь фото — рисованная заглушка, остальное просто не грузится.
+    await page.route("**/api/v3/team-chat-attachments/**", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#dfdbd3"/><circle cx="160" cy="84" r="34" fill="#777"/><rect x="90" y="130" width="140" height="40" rx="20" fill="#777"/></svg>' }));
     const errors = [];
     page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
     page.on("console", (message) => { if (message.type() === "error" && !/\/api\/v3\/notifications\/state/u.test(message.text())) errors.push(message.text()); });

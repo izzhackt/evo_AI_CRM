@@ -1,5 +1,5 @@
 -- ============================================================
--- 437_platform_inbox_last_message_preview.sql
+-- 438_platform_inbox_last_message_preview.sql
 --
 -- «WhatsApp» в CRM (/inbox): the list row shows the start of the chat's last
 -- message, like a messenger (owner decision 11.12.2026, product.md «11.12 —
@@ -31,15 +31,15 @@
 
 BEGIN;
 
-DO $n437_pre$
+DO $n438_pre$
 BEGIN
   IF pg_catalog.to_regprocedure('platform.staff_communication_last_messages(uuid,uuid[])') IS NOT NULL
     OR pg_catalog.to_regprocedure('private.staff_communication_last_messages(uuid,uuid[])') IS NOT NULL
   THEN
-    RAISE EXCEPTION 'a437_already_applied: migration 437 objects already exist' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a438_already_applied: migration 438 objects already exist' USING ERRCODE = '55000';
   END IF;
 END
-$n437_pre$;
+$n438_pre$;
 
 CREATE FUNCTION private.staff_communication_last_messages(
   p_organization_id UUID,
@@ -167,7 +167,7 @@ GRANT EXECUTE ON FUNCTION platform.staff_communication_last_messages(UUID, UUID[
   TO authenticated;
 
 COMMENT ON FUNCTION platform.staff_communication_last_messages(UUID, UUID[]) IS
-  'Migration 437: for up to 101 chats the member reads in full (communication.read.full, the queue reader''s own visibility), the direction and a 120-character excerpt (whitespace collapsed, the Wazzup media marker removed) of the chat''s last message (the queue reader''s latest_message) and the kind of its first attachment (image, audio, video, file) for the «WhatsApp» list rows.';
+  'Migration 438: for up to 101 chats the member reads in full (communication.read.full, the queue reader''s own visibility), the direction and a 120-character excerpt (whitespace collapsed, the Wazzup media marker removed) of the chat''s last message (the queue reader''s latest_message) and the kind of its first attachment (image, audio, video, file) for the «WhatsApp» list rows.';
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

@@ -1633,7 +1633,7 @@ export async function getPlatformWhatsAppContacts(
 export type PlatformLastMessageMedia = "image" | "audio" | "video" | "file";
 
 /**
- * Начало последнего сообщения чата для строки списка «WhatsApp» (миграция 437): направление, текст не длиннее 120
+ * Начало последнего сообщения чата для строки списка «WhatsApp» (миграция 438): направление, текст не длиннее 120
  * знаков (обрезан в базе, метка вложения Wazzup снята) и вид первого вложения. Тот же «последний», что у времени строки.
  */
 export type PlatformConversationLastMessage = Readonly<{
@@ -1646,7 +1646,7 @@ export type PlatformConversationLastMessage = Readonly<{
 const LAST_MESSAGE_LIMIT = 101;
 const LAST_MESSAGE_MEDIA: readonly string[] = ["image", "audio", "video", "file"];
 
-/** Строка 437; лишние ключи ответа игнорируются (читаем терпимо), негодное значение известного ключа — null. */
+/** Строка 438; лишние ключи ответа игнорируются (читаем терпимо), негодное значение известного ключа — null. */
 function parseLastMessage(value: unknown): PlatformConversationLastMessage | null {
   if (!isRecord(value)) return null;
   const conversationId = parsePlatformRouteUuid(value.conversation_id);

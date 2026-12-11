@@ -416,7 +416,7 @@ test("WhatsApp chat names: one GET read for the shown chats; a foreign or repeat
   assert.equal(read.calls.length, 1);
 });
 
-test("WhatsApp list previews (437): one GET read for the page's chats, unknown keys ignored, an unusable row dropped alone; a foreign row, no permission or more than 101 ids fail closed", async () => {
+test("WhatsApp list previews (438): one GET read for the page's chats, unknown keys ignored, an unusable row dropped alone; a foreign row, no permission or more than 101 ids fail closed", async () => {
   const read = contactClient([
     { conversation_id: CHAT_A, direction: "inbound", excerpt: "Здравствуйте, подскажите цену", media_kind: null, extra_key: 1 },
     { conversation_id: CHAT_B, direction: "outbound", excerpt: null, media_kind: "audio" },

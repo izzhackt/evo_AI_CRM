@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 -- Boundary suite for migration 431 «События CRM в ленте чата» (владелец 11.12.2026). The runner invokes it right after 431,
 -- matched by name so a renumbering keeps the hook. Isolated synthetic fixtures only, rolled back. Proven here:
---   (a) the Admin reads the five event kinds of one lead: stage change (only when the stage differs), responsible change (only when
+--   (a) the Admin reads the six event kinds (incl. the lead -> admissions handoff) of one lead: stage change (only when the stage differs), responsible change (only when
 --       the owner differs), a task created from the lead and its completion, saved sale conditions; oldest first, with the actor name;
 --       a workflow change that changes neither stage nor owner and a task of another lead add nothing;
 --   (b) the window [from, to] cuts by the time of the record; the answer is capped at 200 (the newest ones);
@@ -88,11 +88,12 @@ INSERT INTO platform.leads (id, organization_id, client_id, stage_key, source_ke
   VALUES (pg_temp.p431_id(60), pg_temp.p431_id(10), pg_temp.p431_id(50), 'qualified', 'manual'),
          (pg_temp.p431_id(61), pg_temp.p431_id(10), pg_temp.p431_id(51), 'new', 'manual');
 
-CREATE FUNCTION pg_temp.p431_audit(p_n INTEGER, p_action TEXT, p_lead INTEGER, p_at TEXT, p_before JSONB, p_after JSONB)
+CREATE FUNCTION pg_temp.p431_audit(p_n INTEGER, p_action TEXT, p_lead INTEGER, p_at TEXT, p_before JSONB, p_after JSONB,
+  p_type TEXT DEFAULT 'lead')
 RETURNS VOID LANGUAGE SQL AS $$
   INSERT INTO platform.audit_events (organization_id, actor_kind, actor_profile_id, actor_principal, action, resource_type,
       resource_id, before_state, after_state, reason, request_id, created_at, actor_membership_id)
-  VALUES (pg_temp.p431_id(10), 'user', pg_temp.p431_id(101), 'auth:' || pg_temp.p431_id(100)::TEXT, p_action, 'lead',
+  VALUES (pg_temp.p431_id(10), 'user', pg_temp.p431_id(101), 'auth:' || pg_temp.p431_id(100)::TEXT, p_action, p_type,
       pg_temp.p431_id(p_lead), p_before, p_after, 'P431 fixture', pg_temp.p431_id(1000 + p_n), p_at::TIMESTAMPTZ, pg_temp.p431_id(102))
 $$;
 -- 1: stage new -> qualified; 2: same stage, owner changes to Айгерим; 3: neither changes (next action only);
@@ -109,6 +110,12 @@ SELECT pg_temp.p431_audit(3, 'lead.sales.workflow.changed', 60, '2026-10-06 05:3
 SELECT pg_temp.p431_audit(4, 'lead.sale.conditions.save', 60, '2026-10-06 07:00:00+00', NULL, jsonb_build_object('revision', '2'));
 SELECT pg_temp.p431_audit(5, 'lead.sales.workflow.changed', 61, '2026-10-06 04:10:00+00',
   jsonb_build_object('stage_key', 'new'), jsonb_build_object('stage_key', 'contacting'));
+
+-- 6: the handoff of lead 60 (resource is the student case, the lead is in after_state); 7: the handoff of lead 61 (must not show on 60).
+SELECT pg_temp.p431_audit(6, 'lead.admissions.handoff.completed', 70, '2026-10-06 09:00:00+00', NULL,
+  jsonb_build_object('lead_id', pg_temp.p431_id(60), 'student_case_id', pg_temp.p431_id(70)), 'student_case');
+SELECT pg_temp.p431_audit(7, 'lead.admissions.handoff.completed', 71, '2026-10-06 09:30:00+00', NULL,
+  jsonb_build_object('lead_id', pg_temp.p431_id(61), 'student_case_id', pg_temp.p431_id(71)), 'student_case');
 
 -- A task created from lead 60 and completed; a task of lead 61.
 INSERT INTO platform.staff_tasks (id, organization_id, creator_membership_id, assignee_membership_id, title, status, version, created_at, updated_at)
@@ -144,7 +151,7 @@ BEGIN
   r := pg_temp.p431_read(100, 10, 60);
   PERFORM pg_temp.p431_assert(r ? 'ok', 'Admin read failed: ' || r::TEXT);
   SELECT string_agg(e->>'code', ',' ORDER BY ord) INTO codes FROM jsonb_array_elements(r->'ok') WITH ORDINALITY AS t(e, ord);
-  PERFORM pg_temp.p431_assert(codes = 'stage_changed,owner_changed,task_created,sale_conditions_saved,task_done', 'kinds/order: ' || codes);
+  PERFORM pg_temp.p431_assert(codes = 'stage_changed,owner_changed,task_created,sale_conditions_saved,task_done,handoff_completed', 'kinds/order: ' || codes);
   PERFORM pg_temp.p431_assert(r->'ok'->0->'payload'->>'stageKey' = 'qualified', 'stage payload');
   PERFORM pg_temp.p431_assert(r->'ok'->0->>'actorName' = 'Бермет Синтетическая', 'actor name');
   PERFORM pg_temp.p431_assert(r->'ok'->1->'payload'->>'ownerName' = 'Айгерим Синтетическая', 'new owner name');
@@ -153,7 +160,7 @@ BEGIN
   -- the other lead sees only its own stage change and its own task
   r := pg_temp.p431_read(100, 10, 61);
   SELECT string_agg(e->>'code', ',' ORDER BY ord) INTO codes FROM jsonb_array_elements(r->'ok') WITH ORDINALITY AS t(e, ord);
-  PERFORM pg_temp.p431_assert(codes = 'stage_changed,task_created', 'other lead: ' || codes);
+  PERFORM pg_temp.p431_assert(codes = 'stage_changed,task_created,handoff_completed', 'other lead: ' || codes);
 
   -- (b) window and cap
   r := pg_temp.p431_read(100, 10, 60, '2026-10-06 05:00:00+00', '2026-10-06 06:30:00+00');

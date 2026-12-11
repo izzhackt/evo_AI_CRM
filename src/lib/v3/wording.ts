@@ -2444,6 +2444,8 @@ export function leadTimelineLine(
       const title = payload.title?.trim();
       return title ? `Задача выполнена: ${title}` : null;
     }
+    case "handoff_completed":
+      return withActor("Передан в поступление");
     case "sale_conditions_saved":
       return withActor("Условия продажи сохранены");
     default:

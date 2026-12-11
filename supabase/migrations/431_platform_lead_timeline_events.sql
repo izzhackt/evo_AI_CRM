@@ -11,6 +11,8 @@
 --       owner_changed          тот же журнал, current_owner_membership_id до и после различаются
 --       task_created / task_done  platform.staff_task_events через staff_lead_task_links; только если у читающего есть
 --                              staff.task.read на эту задачу (текст задачи не шире права на неё)
+--       handoff_completed      platform.audit_events 'lead.admissions.handoff.completed' (resource student_case, after_state.lead_id
+--                              is this lead; written by the 088 handoff and the 258 sales-report handoff)
 --       sale_conditions_saved  platform.audit_events 'lead.sale.conditions.save' (сумма в журнале не хранится - не отдаётся)
 --     Окно [from, to] по времени записи; не больше 200 самых свежих в окне, отдаются по возрастанию времени.
 --  b) platform.staff_lead_timeline_events_v1 - SECURITY INVOKER обёртка для PostgREST.
@@ -82,6 +84,15 @@ BEGIN
       ON am.organization_id = a.organization_id AND am.profile_id = a.actor_profile_id
     WHERE a.organization_id = p_organization_id AND a.resource_type = 'lead' AND a.resource_id = p_lead_id
       AND a.action = 'lead.sale.conditions.save'
+    UNION ALL
+    SELECT 'handoff_completed', a.created_at, a.id::TEXT,
+      COALESCE(a.actor_membership_id, am.id), '{}'::JSONB
+    FROM platform.audit_events a
+    LEFT JOIN platform.organization_memberships am
+      ON am.organization_id = a.organization_id AND am.profile_id = a.actor_profile_id
+    WHERE a.organization_id = p_organization_id AND a.resource_type = 'student_case'
+      AND a.action = 'lead.admissions.handoff.completed'
+      AND a.after_state->>'lead_id' = p_lead_id::TEXT
     UNION ALL
     -- Задачи, созданные из карточки этого лида (147), и их выполнение (140).
     SELECT CASE WHEN e.action = 'create' THEN 'task_created' ELSE 'task_done' END, e.created_at, e.id::TEXT,

@@ -114,6 +114,7 @@ const WA_MESSAGES = [
 const WA_EVENTS = [
   { key: "e:stage_changed:1", at: "2026-10-05T04:20:00.000Z", text: "Этап: Квалифицирован · Бермет С.", actorName: "Бермет Синтетическая" },
   { key: "e:task_created:2", at: "2026-10-06T04:30:00.000Z", text: "Задача: Позвонить завтра", actorName: "Бермет Синтетическая" },
+  { key: "e:handoff_completed:4", at: "2026-10-06T06:50:00.000Z", text: "Передан в поступление · Бермет С.", actorName: "Бермет Синтетическая" },
   { key: "e:owner_changed:3", at: "2026-10-06T06:10:00.000Z", text: "Ответственный: Айгерим С.", actorName: "Бермет Синтетическая" },
 ];
 function waChat(overrides = {}) {

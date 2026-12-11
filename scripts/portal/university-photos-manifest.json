@@ -1,15 +1,15 @@
 {
   "schema": "evo-university-photos-manifest/v1",
-  "generatedAt": "2026-12-10T22:29:21.041Z",
+  "generatedAt": "2026-12-11T00:49:36.239Z",
   "projectRef": "selfhosted",
   "bucket": "portal-university-photos",
   "source": "src/lib/university-photo-library.json",
   "totals": {
-    "entries": 262,
-    "verified": 253,
+    "entries": 263,
+    "verified": 254,
     "ineligible": 9,
     "failed": 0,
-    "migrated": 253
+    "migrated": 254
   },
   "entries": {
     "academy-of-arts-architecture-and-design-in-prague": {
@@ -2825,6 +2825,22 @@
       "bytes": 5456908,
       "contentType": "image/png",
       "objectPath": "south-central-minzu-university.png",
+      "status": "verified",
+      "reason": null,
+      "migrated": true
+    },
+    "south-china-business-college-guangdong-university-of": {
+      "sourceUrl": "https://www.gwng.edu.cn/_upload/article/images/71/dd/b98f8d6b4752b08a6199cbee44f4/baa07def-67eb-4d46-b5dc-272c8759ceef_d.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.gwng.edu.cn/zsb/2022/0619/c790a79333/page.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://www.gwng.edu.cn/zsb/2022/0619/c790a79333/page.htm",
+      "attribution": "South China Business College, Guangdong University of Foreign Studies — официальный сайт; фотограф не указан",
+      "rights": "official_media_owner_accepted",
+      "sha256": "0c14bb1e6e14119c002c2e66e4634b4074a1fd7a5417775ab9ffeba2d0f6995c",
+      "bytes": 4416903,
+      "contentType": "image/jpeg",
+      "objectPath": "south-china-business-college-guangdong-university-of.jpg",
       "status": "verified",
       "reason": null,
       "migrated": true

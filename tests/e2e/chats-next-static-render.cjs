@@ -106,11 +106,13 @@ async function buildPage(kind, name, actor) {
   const scenario = page.scenarios[name];
   page.stub(actor, scenario);
   const { default: Page } = require(join(ROOT, page.file));
-  const element = await Page({ searchParams: Promise.resolve(scenario.search) });
+  let element = await Page({ searchParams: Promise.resolve(scenario.search) });
+  // Готовое присутствие вместо Realtime (стенд без сети): страница его не знает, подставляет сценарий.
+  if (scenario.presencePreview) element = require("react").cloneElement(element, { presencePreview: scenario.presencePreview });
   return { element, scenario, search: new URLSearchParams(scenario.search).toString(), pathname: page.pathname };
 }
 
-const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
+const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
 const MODES = [
   // Имена режимов прежние (их читают тесты); переключателя «Нового вида» больше нет — вид один для всех.
   ["admin-cookie", fx.ACTORS.admin], ["admin-no-cookie", fx.ACTORS.admin],

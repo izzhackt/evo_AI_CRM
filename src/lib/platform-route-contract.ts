@@ -400,6 +400,8 @@ const TELEPHONY_DIAL_PATH = "/api/v3/telephony/dial";
 // «Показать ранее» older page. Both handlers repeat staff Auth, messaging.read
 // and /inbox access; the database readers decide conversation scope.
 const INBOX_PULSE_PATH = "/api/v3/inbox/pulse";
+// «Смотрит / печатает» в диалоге (POST): the route only forwards to the database ping, which decides access and fan-out (434).
+const INBOX_PRESENCE_PATH = "/api/v3/inbox/presence";
 const INBOX_OLDER_MESSAGES_PATH = /^\/api\/v3\/inbox\/conversations\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/messages$/i;
 // Chat media (GET): handler requires staff messaging.read; the authenticated
 // grant RPC checks communication.read.full and the media's conversation.
@@ -427,6 +429,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     DOCUMENT_EXPORT_PATH.test(path) ||
     UNIVERSITY_TEMPLATE_SOURCE_PATH.test(path) ||
     path === INBOX_PULSE_PATH ||
+    path === INBOX_PRESENCE_PATH ||
     INBOX_OLDER_MESSAGES_PATH.test(path) ||
     TELEPHONY_CALL_RESULT_PATH.test(path) ||
     TELEPHONY_RECORDING_PATH.test(path) ||

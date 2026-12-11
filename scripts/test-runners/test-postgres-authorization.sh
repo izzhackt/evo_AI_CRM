@@ -7865,6 +7865,18 @@ SQL
       exit 1
     fi
   fi
+  # «Присутствие в диалоге WhatsApp» (migration 434, 11.12.2026). Matched by name, not number. Realtime Presence on
+  # inbox:<org>:<conversation> is authorized by the database; the suite proves who may join and insists on its marker.
+  if [[ "$(basename "$migration")" == *_platform_inbox_presence_channel.sql ]]; then
+    inbox_presence_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_presence.sql </dev/null)"
+    printf '%s\n' "$inbox_presence_log"
+    if ! grep -q 'P434_INBOX_PRESENCE_SUITE_PASSED' <<<"$inbox_presence_log"; then
+      echo "platform_inbox_presence.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

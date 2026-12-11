@@ -55,6 +55,7 @@ import {
 import { appendChatDraft, chatStoreKey, readChatStore, useChatStore, writeChatStore } from "./chat-store";
 import { InboxAiAssistant, type InboxAssistantConfig } from "./InboxAiAssistant";
 import { InboxComposer } from "./InboxComposer";
+import { signalComposerInput } from "./inbox-typing-signal";
 import { InboxMessageMedia } from "./InboxMessageMedia";
 import { MessageAck } from "./MessageAck";
 import { InboxEventRow } from "./InboxEventRow";
@@ -790,6 +791,7 @@ export function InboxChat({
           value={store.draft}
           onChange={(value) => {
             if (notice) setNotice(null);
+            signalComposerInput(conversationId, value.trim() !== "");
             writeChatStore(storeKey, (previous) => ({ ...previous, draft: value }));
           }}
           onSend={send}

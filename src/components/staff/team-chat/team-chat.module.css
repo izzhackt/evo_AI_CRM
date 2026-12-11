@@ -58,16 +58,18 @@
 .messageHeader strong { font-weight: 600; }
 /* Время (и «изменено») — справа на строке последних слов текста, если помещается, иначе строкой ниже. */
 .inlineMeta { float: right; margin-inline-start: 12px; margin-top: 4px; display: inline-flex; gap: 6px; align-items: baseline; white-space: nowrap; color: var(--text-3); }
-/* «Ответить» и «⋯»: с мышью — плашка у верхнего правого угла сообщения при наведении и фокусе; на сенсорном экране — узкая строка
-   под текстом (цели 44 px, строка от них не растёт: отрицательный отступ). */
-.messageFooter { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 4px; clear: both; }
+/* «Ответить» и «⋯»: с мышью — плашка у верхнего правого угла сообщения при наведении и фокусе; на сенсорном экране — в строке
+   со временем (значки слева от времени, под текстом отдельной строки нет): время сдвинуто на их ширину, значки лежат поверх угла. */
+.messageFooter { position: absolute; z-index: 1; right: 8px; bottom: 6px; display: flex; align-items: center; gap: 0 2px; }
 .messageFooter > button, .messageFooter > .messageMenu { flex-shrink: 0; }
-.messageFooter > button { min-width: 44px; }
-.messageFooter > button, .messageFooter .messageMenu summary { margin-block: -14px; }
-.messageFooter > .messageMenu[open] summary { margin-block: 0; }
+.messageFooter > button, .messageFooter .messageMenu summary { min-width: 28px; min-height: 24px; margin-block: 0; padding: 0; }
+.messageFooter > .messageMenu[open] { position: absolute; top: 100%; right: 0; width: max-content; }
+.bubble:has(.messageFooter) .inlineMeta { margin-inline-end: 64px; }
+.bubble:has(.messageFooter) .mentionNames { padding-inline-end: 64px; }
 @media (hover: hover) and (pointer: fine) {
-  .messageFooter { position: absolute; z-index: 1; top: -18px; right: 8px; clear: none; padding: 0 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); opacity: 0; }
-  .messageFooter > button, .messageFooter .messageMenu summary { margin-block: -4px; }
+  .messageFooter { top: -18px; bottom: auto; padding: 0 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); opacity: 0; }
+  .messageFooter > button, .messageFooter .messageMenu summary { min-width: 44px; margin-block: -4px; }
+  .bubble:has(.messageFooter) .inlineMeta, .bubble:has(.messageFooter) .mentionNames { margin-inline-end: 0; padding-inline-end: 0; }
   .message:hover .messageFooter, .message:focus-within .messageFooter, .messageFooter:has(.messageMenu[open]) { opacity: 1; }
   .messageFooter > .messageMenu[open] { position: absolute; top: 100%; right: 0; width: max-content; }
 }

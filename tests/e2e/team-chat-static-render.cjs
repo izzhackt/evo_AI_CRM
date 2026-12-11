@@ -516,7 +516,9 @@ function pageMetrics() {
     marks: [...document.querySelectorAll("mark")].filter(visible).map((element) => paint(element).bg),
     readActions: [...document.querySelectorAll("[class*=readActions] button")].filter(visible).map((button) => button.textContent.trim()),
     textUnder12: texts.filter((element) => parseFloat(getComputedStyle(element).fontSize) < 12).map((element) => `${element.tagName}:${element.textContent.trim().slice(0, 20)}`),
-    smallTargets: targets.filter((element) => { const box = element.getBoundingClientRect(); return (box.height < 44 || (box.width < 44 && element.tagName !== "A")) && element.tagName !== "TEXTAREA"; })
+    smallTargets: targets.filter((element) => { const box = element.getBoundingClientRect(); // «Ответить» и «⋯» в строке времени (владелец 11.12): на сенсорном экране цель не меньше 24 px, на остальных 44.
+      const floor = element.closest("[class*=messageFooter]") ? 24 : 44;
+      return (box.height < floor || (box.width < floor && element.tagName !== "A")) && element.tagName !== "TEXTAREA"; })
       .map((element) => `${element.getAttribute("aria-label") ?? element.textContent.trim().slice(0, 30)}:${Math.round(element.getBoundingClientRect().width)}x${Math.round(element.getBoundingClientRect().height)}`),
     solidRed: [...document.querySelectorAll("main a, main button, main summary")].filter((element) => visible(element) && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)")
       .map((element) => element.getAttribute("aria-label") ?? element.textContent.trim()),

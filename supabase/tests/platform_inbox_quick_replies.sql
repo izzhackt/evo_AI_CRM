@@ -79,7 +79,7 @@ $$;
 SELECT 'A433_INBOX_QUICK_REPLIES_SUITE_START' AS a433_suite_marker;
 
 -- ---------------------------------------------------------------------------
--- Fixture. Organization 1: system admin 101, rep 102 (sales bundle), member 103 (finance bundle: no communication rights).
+-- Fixture. Organization 1: system admin 101, rep 102 (a role with communication.read.full), member 103 (no role).
 -- Organization 2: admin 104. Organization 3: no admin at all (only a sales member 105).
 -- ---------------------------------------------------------------------------
 INSERT INTO platform.organizations(id, name) VALUES
@@ -104,21 +104,32 @@ INSERT INTO platform.membership_scope_assignments(organization_id, membership_id
   SELECT pg_temp.a433_id(a.org), pg_temp.a433_id(300 + a.n), pg_temp.a433_id(10 + a.org), 1, 1, TRUE, 'system',
     'A433 synthetic organization scope', pg_temp.a433_id(600 + a.n)
   FROM (VALUES (1, 1), (2, 1), (3, 1), (4, 2), (5, 3)) AS a(n, org);
--- Staff roles: the published sales and finance bundles, bound to organization-wide roles for members 102 and 103 (member 105 has no role).
-INSERT INTO platform.staff_role_definitions(id, organization_id, label, current_bundle_id)
-  SELECT pg_temp.a433_id(700 + a.n), pg_temp.a433_id(a.org), 'A433 role ' || a.n,
-    (SELECT id FROM platform.role_bundle_versions WHERE role = a.role::platform.business_role AND status = 'published'
-       ORDER BY version DESC LIMIT 1)
-  FROM (VALUES (2, 1, 'sales'), (3, 1, 'finance')) AS a(n, org, role);
-INSERT INTO platform.staff_role_bundle_bindings(organization_id, role_id, bundle_id, bundle_version)
-  SELECT d.organization_id, d.id, d.current_bundle_id, b.version
-  FROM platform.staff_role_definitions d JOIN platform.role_bundle_versions b ON b.id = d.current_bundle_id
-  WHERE d.organization_id = pg_temp.a433_id(1);
-INSERT INTO platform.staff_role_assignments(organization_id, membership_id, role_id, bundle_id, scope_kind, scope_key)
-  SELECT d.organization_id, pg_temp.a433_id(300 + n.n), d.id, d.current_bundle_id, 'organization', d.organization_id::TEXT
-  FROM platform.staff_role_definitions d
-  JOIN (VALUES (pg_temp.a433_id(702), 2), (pg_temp.a433_id(703), 3)) AS n(role_id, n) ON n.role_id = d.id
-  WHERE d.organization_id = pg_temp.a433_id(1);
+-- Staff roles through the real role commands (as the migration 431 suite does), so the suite does not depend on what the
+-- seeded sales bundle holds: the admin 101 creates and publishes a role with communication.read.full and gives it to rep 102
+-- organization-wide. Member 103 gets no role at all; member 105 neither.
+GRANT EXECUTE ON FUNCTION pg_temp.a433_id(INTEGER) TO authenticated;
+SELECT set_config('request.jwt.claims', (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.a433_id(101),
+  'claims', jsonb_build_object('sub', pg_temp.a433_id(101), 'role', 'authenticated'))) -> 'claims')::TEXT, TRUE);
+SET LOCAL ROLE authenticated;
+DO $a433_role$
+DECLARE published JSONB; bundle UUID;
+BEGIN
+  PERFORM platform.staff_role_command(pg_temp.a433_id(1), pg_temp.a433_id(702), 0, 'create',
+    jsonb_build_object('label', 'A433 WhatsApp rep', 'description', 'Migration 433 synthetic role',
+      'permissionKeys', '["communication.read.full"]'::JSONB), 'A433 create role', pg_temp.a433_id(781));
+  published := platform.staff_role_publish(pg_temp.a433_id(1), pg_temp.a433_id(702), 1,
+    platform.staff_role_impact(pg_temp.a433_id(1), pg_temp.a433_id(702), 1) ->> 'impactFingerprint',
+    'A433 publish role', pg_temp.a433_id(782));
+  bundle := (published ->> 'bundleId')::UUID;
+  PERFORM platform.staff_role_assignments_save(pg_temp.a433_id(1), pg_temp.a433_id(302), 1,
+    jsonb_build_array(jsonb_build_object('roleId', pg_temp.a433_id(702), 'scope',
+      jsonb_build_object('kind', 'organization', 'key', pg_temp.a433_id(1), 'resourceKind', NULL))),
+    jsonb_build_array(jsonb_build_object('roleId', pg_temp.a433_id(702), 'roleVersion', 2, 'bundleId', bundle, 'bundleVersion', 1)),
+    'A433 grant the rep', pg_temp.a433_id(783));
+END
+$a433_role$;
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '', TRUE);
 
 -- ---------------------------------------------------------------------------
 -- (a) the seed

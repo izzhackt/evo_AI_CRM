@@ -87,7 +87,7 @@ public = false
 file_size_limit = "50MiB"
 allowed_mime_types = ["application/octet-stream", "application/pdf", "image/gif", "image/jpeg", "image/png", "image/webp", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "video/mp4"]
 
-# Migration 435: files and voice notes of the staff team chat. Private; the browser neither writes nor reads here:
+# Migration 436: files and voice notes of the staff team chat. Private; the browser neither writes nor reads here:
 # the CRM server scans with ClamAV, stores, and signs 60 s links after the database confirms channel access.
 # Limit and types follow src/lib/team-chat-attachment-limits.ts.
 [storage.buckets.platform-team-chat-files]

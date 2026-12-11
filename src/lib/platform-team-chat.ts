@@ -32,7 +32,7 @@ export type TeamChatChannel = Readonly<{
   /** Absent on legacy readers; null only when the channel has no latest row. */
   latestPreviewCreatedAt?: string | null;
 }>;
-/** Вложение сообщения (миграция 435). Имени объекта в хранилище здесь нет: файл открывается по `/api/v3/team-chat-attachments/<id>`. */
+/** Вложение сообщения (миграция 436). Имени объекта в хранилище здесь нет: файл открывается по `/api/v3/team-chat-attachments/<id>`. */
 export type TeamChatAttachment = Readonly<{
   id: string; kind: "file" | "image" | "pdf" | "voice"; fileName: string; mimeType: string;
   byteSize: number; durationMs: number | null;
@@ -44,7 +44,7 @@ export type TeamChatMessage = Readonly<{
   editedAt: string | null; deletedAt: string | null; replyCount: number;
   /** Enriched only after independent source AND task authorization. */
   linkedTaskIds?: readonly string[];
-  /** Absent on readers older than migration 435. */
+  /** Absent on readers older than migration 436. */
   attachments?: readonly TeamChatAttachment[];
 }>;
 export type TeamChatPage = Readonly<{

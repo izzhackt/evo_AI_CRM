@@ -148,7 +148,7 @@
   .transport, .readActions { padding: 0 12px; }
 }
 
-/* Вложения (миграция 435). Фото миниатюрой, файл строкой, голосовое своим плеером. Цвет только токенами, без прозрачности. */
+/* Вложения (миграция 436). Фото миниатюрой, файл строкой, голосовое своим плеером. Цвет только токенами, без прозрачности. */
 .attachments { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .body + .attachments, .quote + .attachments { margin-top: 8px; }
 .attachment { min-width: 0; }

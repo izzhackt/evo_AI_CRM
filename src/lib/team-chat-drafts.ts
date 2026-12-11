@@ -8,7 +8,7 @@ export type TeamChatDraftTarget =
 export type TeamChatDraft = {
   schemaVersion: 2; body: string; mentions: string[]; requestId: string;
   target: TeamChatDraftTarget; retryInput?: string;
-  /** Загруженные и проверенные вложения нового сообщения (миграция 435); у правки и прежнего черновика их нет. */
+  /** Загруженные и проверенные вложения нового сообщения (миграция 436); у правки и прежнего черновика их нет. */
   attachments?: readonly TeamChatAttachment[];
 };
 export type TeamChatDraftEntry = { key: string; draft: TeamChatDraft | null };

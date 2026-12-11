@@ -44,7 +44,7 @@ test("preview rejects missing/extra fields and invalid identity, timestamp or BI
     { body: "not part of this DTO" }, { linkedTaskIds: [id(9)] }]) {
     assert.equal(decodeTeamChatChannels([channel("general", { latestPreview: preview(patch) })]), null);
   }
-  // A message that only carries files (migration 435) has no text: the empty preview is read, shown as «Вложение».
+  // A message that only carries files (migration 436) has no text: the empty preview is read, shown as «Вложение».
   const fileOnly = decodeTeamChatChannels([channel("general", { latestPreview: preview({ bodyPreview: "" }) })]);
   assert.notEqual(fileOnly, null);
   assert.equal(teamChatChannelPreviewText(fileOnly[0].latestPreview, id(9)), "Участник: Вложение");

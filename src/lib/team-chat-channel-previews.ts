@@ -21,7 +21,7 @@ function preview(value: unknown): value is TeamChatChannelPreview {
     && teamChatUuid(value.authorMembershipId) && typeof value.authorName === "string"
     && typeof value.bodyPreview === "string" && Array.from(value.bodyPreview).length <= TEAM_CHAT_CHANNEL_PREVIEW_LIMIT
     && nullableTimestamp(value.deletedAt)
-    // Сообщение только с файлом (миграция 435) не имеет текста: его пустой образец допустим, пока оно не удалено.
+    // Сообщение только с файлом (миграция 436) не имеет текста: его пустой образец допустим, пока оно не удалено.
     && (value.deletedAt === null || value.bodyPreview === "");
 }
 

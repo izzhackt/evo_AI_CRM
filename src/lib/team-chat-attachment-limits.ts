@@ -1,9 +1,9 @@
 import { UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_MAX_BYTES } from "./portal/upload-limits.ts";
 
 /**
- * Единственный источник правил вложений «Командного чата» (миграция 435): предел размера, допустимые типы, вид
+ * Единственный источник правил вложений «Командного чата» (миграция 436): предел размера, допустимые типы, вид
  * вложения, голосовые. Чистый модуль без `server-only` и DOM: его берут форма отправки, маршруты загрузки и тесты.
- * Те же числа и список живут в SQL (миграция 435), в `supabase/config.toml` (корзина `platform-team-chat-files`);
+ * Те же числа и список живут в SQL (миграция 436), в `supabase/config.toml` (корзина `platform-team-chat-files`);
  * их сверяет `tests/team-chat-attachment-limits.test.mjs`. Менять — здесь, в новой миграции и в config.toml разом.
  */
 

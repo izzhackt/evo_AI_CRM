@@ -10,7 +10,7 @@ import {
   formatTeamChatFileSize, teamChatAttachmentKind, teamChatBaseMime, teamChatBytesMatchMime,
 } from "../src/lib/team-chat-attachment-limits.ts";
 
-// The limits are one module; SQL (migration 435) and supabase/config.toml repeat them by hand. This file checks the module's
+// The limits are one module; SQL (migration 436) and supabase/config.toml repeat them by hand. This file checks the module's
 // behaviour and then names the layer that drifted.
 
 const root = new URL("..", import.meta.url).pathname;
@@ -112,7 +112,7 @@ test("supabase/config.toml: bucket limit and types follow the module", () => {
   assert.deepEqual(mimes, [...TEAM_CHAT_ATTACHMENT_MIME_TYPES], "config.toml layer: allowed_mime_types drifted from TEAM_CHAT_ATTACHMENT_MIME_TYPES");
 });
 
-test("migration 435: bucket, table check and reserve function follow the module", () => {
+test("migration 436: bucket, table check and reserve function follow the module", () => {
   const name = readdirSync(join(root, "supabase/migrations")).find((file) => /^\d+_platform_team_chat_attachments\.sql$/u.test(file));
   assert.ok(name, "SQL layer: the team chat attachments migration is missing");
   const sql = read(`supabase/migrations/${name}`);

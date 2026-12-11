@@ -14,6 +14,7 @@ import {
 import { useRouter } from "next/navigation";
 
 import { Icon } from "@/components/icons";
+import { shortPersonName } from "@/components/staff/queue/person-name";
 import {
   reconcilePlatformWhatsAppSendAction,
   sendPlatformWhatsAppMessageAction,
@@ -29,7 +30,6 @@ import {
   WHATSAPP_CHAT_PENDING_LIMIT,
   WHATSAPP_CHAT_QUEUED_RETRY_LIMIT,
   WHATSAPP_CHAT_TEXT_LIMIT,
-  ackWord,
   autoreplyOnBehalf,
   chatDayKey,
   chatDayLabel,
@@ -38,6 +38,7 @@ import {
   isRefusal,
   normalizeChatText,
   originWord,
+  originWordFull,
   outgoingBubbles,
   queuedRetryDelay,
   settledLocalSends,
@@ -56,6 +57,7 @@ import { appendChatDraft, chatStoreKey, readChatStore, useChatStore, writeChatSt
 import { InboxAiAssistant, type InboxAssistantConfig } from "./InboxAiAssistant";
 import { InboxComposer } from "./InboxComposer";
 import { InboxMessageMedia } from "./InboxMessageMedia";
+import { MessageAck } from "./MessageAck";
 import { useInboxPulse } from "./useInboxPulse";
 
 /** Часы ленты: «не ушло» и «итог неизвестен» зависят от времени, а не только от сервера. */
@@ -136,24 +138,20 @@ function feedEntries(
   return entries;
 }
 
-/** Строка времени и происхождения под текстом пузыря. */
+/**
+ * Время, происхождение и отметка доставки в конце пузыря, как в WhatsApp: справа и на строке последних слов текста,
+ * если помещается, иначе строкой ниже. Автор короткий («Айгерим С.»), полная фраза — в подсказке и у читалки.
+ */
 function MessageMeta({ message }: Readonly<{ message: InboxChatMessage }>) {
   const origin = originWord(message);
-  const ack = message.inbound ? null : ackWord(message.ack);
+  const full = originWordFull(message);
+  const title = message.origin === "autoreply" ? autoreplyOnBehalf(message.senderName) ?? undefined : full && full !== origin ? full : undefined;
   return (
-    <p className="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 t-meta text-fg-3">
+    <span className="float-right ms-3 mt-1 inline-flex items-center gap-1.5 align-bottom t-meta text-fg-3">
+      {origin ? <span title={title}>{origin}</span> : null}
       <time dateTime={message.createdAt} className="tabular-nums">{chatTime(message.createdAt)}</time>
-      {origin ? (
-        <span title={message.origin === "autoreply" ? autoreplyOnBehalf(message.senderName) ?? undefined : undefined}>· {origin}</span>
-      ) : null}
-      {ack ? (
-        <span className="inline-flex items-center gap-0.5" data-ack={message.ack ?? undefined}>
-          <span aria-hidden="true">·</span>
-          <Icon name={message.ack === "ERROR" ? "alert" : "check"} size={12} className="shrink-0" />
-          {ack}
-        </span>
-      ) : null}
-    </p>
+      {message.inbound ? null : <MessageAck ack={message.ack} />}
+    </span>
   );
 }
 
@@ -171,14 +169,16 @@ function MessageBubble({
       data-origin={message.origin}
     >
       <div
-        className={`min-w-0 max-w-[min(36rem,85%)] rounded-ctl px-3 py-2 ${
+        className={`flow-root min-w-0 max-w-[min(36rem,85%)] rounded-ctl px-3 py-2 ${
           message.inbound ? "border border-border bg-surface" : "bg-accent-weak"
         }`}
       >
         <span className="sr-only">{speakerPrefix(message)} </span>
-        {caption !== "" ? <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{caption}</p> : null}
+        {caption !== "" ? (
+          <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{caption}<MessageMeta message={message} /></p>
+        ) : null}
         <InboxMessageMedia items={message.media} inbound={message.inbound} attachmentContext={attachmentContext} />
-        <MessageMeta message={message} />
+        {caption === "" ? <MessageMeta message={message} /> : null}
       </div>
     </li>
   );
@@ -344,7 +344,7 @@ function OutgoingBubbleRow(props: Readonly<{
           <time dateTime={bubble.at} className="tabular-nums">{chatTime(bubble.at)}</time>
           {bubble.autoreply
             ? <span title={onBehalf ?? undefined}>· {AUTOREPLY_LABEL}</span>
-            : <span>· из CRM, {author}</span>}
+            : <span title={`из CRM, ${author}`}>· {bubble.authorIsViewer ? "вы" : shortPersonName(author)}</span>}
         </p>
         <OutgoingStatus {...props} />
       </div>
@@ -422,6 +422,8 @@ export function InboxChat({
   const [checkFailed, setCheckFailed] = useState<readonly string[]>([]);
 
   const canSend = chat.replyAccess === "allowed" || chat.replyAccess === "attention";
+  /** Строка поля ответа, куда окно ИИ ставит свою кнопку. */
+  const [aiSlot, setAiSlot] = useState<HTMLElement | null>(null);
   const canAct = chat.replyAccess !== "no_permission" && chat.replyAccess !== "preview";
   const messageIds = useMemo(() => new Set(feed.known.map((message) => message.id)), [feed.known]);
   const inFlight = useMemo(() => new Set(store.inFlight), [store.inFlight]);
@@ -729,7 +731,6 @@ export function InboxChat({
           aria-label={`Переписка: ${person}`}
           tabIndex={0}
           onScroll={onScroll}
-          data-ai-space={assistant && canSend ? "" : undefined}
           className="v3-inbox-feed min-h-0 flex-1 overflow-y-auto overscroll-contain bg-bg px-3 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring @2xl:px-5"
         >
           {feed.hasOlder ? (
@@ -792,7 +793,7 @@ export function InboxChat({
             conversationId={conversationId}
             latestInboundMessageId={chat.latestInboundMessageId}
             config={assistant}
-            lifted={showJump}
+            triggerSlot={aiSlot}
             fieldHasText={store.draft.trim() !== ""}
             onInsert={insertFromAssistant}
           />
@@ -816,6 +817,7 @@ export function InboxChat({
           blocked={blocked}
           textareaRef={textarea}
           aiAdded={aiAdded > 0}
+          aiSlotRef={assistant ? setAiSlot : undefined}
           disabled={chat.replyAccess === "attention"}
         >
           {chat.replyAccess === "attention" ? (

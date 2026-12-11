@@ -12,6 +12,13 @@ export function v3InboxMediaPreviewKind(media: Readonly<{ state: "available" | "
   return "file";
 }
 
+/** Что браузер может показать в окне просмотра: PDF и фото. Word и Excel он не открывает — им остаётся «Скачать», без показной «подсмотреть». */
+export function v3InboxMediaViewerKind(media: Readonly<{ state: "available" | "processing" | "unavailable"; mimeType: string | null }>): "pdf" | "image" | null {
+  if (media.state !== "available" || media.mimeType === null) return null;
+  if (media.mimeType === "application/pdf") return "pdf";
+  return media.mimeType.startsWith("image/") ? "image" : null;
+}
+
 /**
  * Как назвать вложение на экране и для скринридера. Фото, голосовое и видео показаны прямо в чате: имя файла у них служебное
  * (Wazzup и WhatsApp называют их вида «6bbfa566-….jpg»), поэтому их называет вид. Имя файла остаётся у документов.

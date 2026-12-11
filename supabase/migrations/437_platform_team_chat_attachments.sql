@@ -1,4 +1,4 @@
--- 436: «Командный чат» - вложения и голосовые (решение владельца 11.12.2026: отправка файлов и голосовых между
+-- 437: «Командный чат» - вложения и голосовые (решение владельца 11.12.2026: отправка файлов и голосовых между
 -- сотрудниками, PDF и фото в окне).
 --
 -- Что делает (всё аддитивно, 141/223/225/227 не меняются кроме двух мест, названных ниже):
@@ -24,10 +24,10 @@
 --
 -- Безопасно для production: только новые объекты; у `team_chat_messages` один новый столбец с постоянным значением по
 -- умолчанию и замена одной проверки (таблица мала). Применение в production - отдельный gate владельца. Повторный запуск
--- отказывает: a436_already_applied (55000).
+-- отказывает: a437_already_applied (55000).
 BEGIN;
 
-DO $a436_anchor$
+DO $a437_anchor$
 BEGIN
   IF to_regclass('platform.team_chat_messages') IS NULL
     OR to_regclass('platform_private.team_chat_receipts') IS NULL
@@ -38,14 +38,14 @@ BEGIN
     OR to_regprocedure('platform_private.team_chat_can_access(uuid,text)') IS NULL
     OR to_regprocedure('platform_private.team_chat_message_json(platform.team_chat_messages)') IS NULL
     OR to_regprocedure('platform.team_chat_post_v2(uuid,text,uuid,jsonb)') IS NULL THEN
-    RAISE EXCEPTION 'a436_anchor_drift: the objects this migration builds on are missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a437_anchor_drift: the objects this migration builds on are missing' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform.team_chat_attachments') IS NOT NULL
     OR to_regprocedure('platform.team_chat_post_v3(uuid,text,uuid,jsonb)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a436_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a437_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a436_anchor$;
+$a437_anchor$;
 
 -- ---------------------------------------------------------------------------
 -- 1. Корзина и политика. Список и порядок - TEAM_CHAT_ATTACHMENT_MIME_TYPES.
@@ -59,13 +59,13 @@ VALUES ('platform-team-chat-files', 'platform-team-chat-files', FALSE, 26214400,
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav'])
 ON CONFLICT (id) DO NOTHING;
-DO $a436_bucket$
+DO $a437_bucket$
 BEGIN
   -- Корзина могла существовать до миграции с другими настройками: тогда не чиним молча, а падаем.
   IF NOT EXISTS (SELECT 1 FROM storage.buckets b WHERE b.id = 'platform-team-chat-files' AND b.name = 'platform-team-chat-files'
     AND NOT b.public AND b.file_size_limit = 26214400 AND cardinality(b.allowed_mime_types) = 18
     AND b.allowed_mime_types @> ARRAY['application/pdf', 'image/png', 'audio/webm', 'audio/mp4']) THEN
-    RAISE EXCEPTION 'a436_team_chat_bucket_drift' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a437_team_chat_bucket_drift' USING ERRCODE = '55000';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policies p WHERE p.schemaname = 'storage' AND p.tablename = 'objects'
     AND p.policyname = 'team_chat_files_server_only') THEN
@@ -76,16 +76,16 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policies p WHERE p.schemaname = 'storage' AND p.tablename = 'objects'
     AND p.policyname = 'team_chat_files_server_only' AND p.permissive = 'RESTRICTIVE' AND p.cmd = 'ALL'
     AND p.roles @> ARRAY['anon', 'authenticated']::NAME[]) THEN
-    RAISE EXCEPTION 'a436_team_chat_bucket_policy_drift' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a437_team_chat_bucket_policy_drift' USING ERRCODE = '55000';
   END IF;
 END
-$a436_bucket$;
+$a437_bucket$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Сообщение без текста допустимо только с вложением.
 -- ---------------------------------------------------------------------------
 ALTER TABLE platform.team_chat_messages ADD COLUMN has_attachments BOOLEAN NOT NULL DEFAULT FALSE;
-DO $a436_check$
+DO $a437_check$
 DECLARE c RECORD;
 BEGIN
   FOR c IN SELECT conname FROM pg_catalog.pg_constraint
@@ -94,7 +94,7 @@ BEGIN
     EXECUTE format('ALTER TABLE platform.team_chat_messages DROP CONSTRAINT %I', c.conname);
   END LOOP;
 END
-$a436_check$;
+$a437_check$;
 ALTER TABLE platform.team_chat_messages ADD CONSTRAINT team_chat_messages_body_or_attachment_check CHECK (
   (deleted_at IS NULL AND (btrim(body) <> '' OR has_attachments))
   OR (deleted_at IS NOT NULL AND body = '' AND cardinality(mentioned_membership_ids) = 0));

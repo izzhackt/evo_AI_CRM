@@ -7928,12 +7928,12 @@ SQL
       exit 1
     fi
   fi
-  # «Вложения и голосовые Командного чата» (migration 436, владелец 11.12.2026). Matched by name, not number. Right after it a
-  # second apply refuses (a436_already_applied), then the suite, insisting on its marker. The suite proves: members of a channel
+  # «Вложения и голосовые Командного чата» (migration 437, владелец 11.12.2026). Matched by name, not number. Right after it a
+  # second apply refuses (a437_already_applied), then the suite, insisting on its marker. The suite proves: members of a channel
   # reserve, attach and read; people outside it get 42501; the size, type, kind and duration limits; the three-step upload
   # (service_role-only confirm); own-and-unattached attachments only; deleted messages hide their files; the posture.
   if [[ "$(basename "$migration")" == *_platform_team_chat_attachments.sql ]]; then
-    t436_again_log="$(mktemp -t evo-t436-again.XXXXXX)"
+    t437_again_log="$(mktemp -t evo-t437-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f "/workspace/$migration" >"$t436_again_log" 2>&1; then
@@ -7950,7 +7950,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_team_chat_attachments.sql </dev/null)"
     printf '%s\n' "$team_chat_attachments_log"
-    if ! grep -q 'A436_TEAM_CHAT_ATTACHMENTS_SUITE_PASSED' <<<"$team_chat_attachments_log"; then
+    if ! grep -q 'A437_TEAM_CHAT_ATTACHMENTS_SUITE_PASSED' <<<"$team_chat_attachments_log"; then
       echo "platform_team_chat_attachments.sql did not reach its PASSED marker" >&2
       exit 1
     fi

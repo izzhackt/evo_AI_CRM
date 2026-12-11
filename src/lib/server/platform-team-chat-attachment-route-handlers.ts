@@ -19,7 +19,7 @@ import { getPlatformSupabaseBackendConfig } from "./platform-supabase-backend-co
 import { createPlatformSupabaseServiceClient } from "./platform-supabase-service-client.ts";
 
 /**
- * «Командный чат»: загрузка и выдача вложений (миграция 436). Одна точка входа в Storage и ClamAV для чата.
+ * «Командный чат»: загрузка и выдача вложений (миграция 437). Одна точка входа в Storage и ClamAV для чата.
  * Загрузка: резерв в базе (проверка канала и пределов) -> ClamAV -> байты в приватную корзину -> «готово» в базе.
  * Выдача: база проверяет, что человек читает канал и сообщение не удалено; сервер подписывает ссылку на 60 секунд.
  */

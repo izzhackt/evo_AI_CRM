@@ -5,7 +5,7 @@ import {
 
 export type TeamChatPostV2Input = Readonly<{
   body: string; quoteMessageId: string | null; mentionedMembershipIds: readonly string[];
-  /** Готовые вложения (миграция 436): до 5; с ними текст может быть пустым. Без вложений ключа нет. */
+  /** Готовые вложения (миграция 437): до 5; с ними текст может быть пустым. Без вложений ключа нет. */
   attachmentIds?: readonly string[];
 }>;
 export type TeamChatPostV2Request = Readonly<{

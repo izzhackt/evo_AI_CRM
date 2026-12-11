@@ -528,7 +528,9 @@ function pageMetrics() {
     marks: [...document.querySelectorAll("mark")].filter(visible).map((element) => paint(element).bg),
     readActions: [...document.querySelectorAll("[class*=readActions] button")].filter(visible).map((button) => button.textContent.trim()),
     textUnder12: texts.filter((element) => parseFloat(getComputedStyle(element).fontSize) < 12).map((element) => `${element.tagName}:${element.textContent.trim().slice(0, 20)}`),
-    smallTargets: targets.filter((element) => { const box = element.getBoundingClientRect(); return (box.height < 44 || (box.width < 44 && element.tagName !== "A")) && element.tagName !== "TEXTAREA"; })
+    smallTargets: targets.filter((element) => { const box = element.getBoundingClientRect(); // «Ответить» и «⋯» в строке времени (владелец 11.12): на сенсорном экране цель не меньше 24 px, на остальных 44.
+      const floor = element.closest("[class*=messageFooter]") ? 24 : 44;
+      return (box.height < floor || (box.width < floor && element.tagName !== "A")) && element.tagName !== "TEXTAREA"; })
       .map((element) => `${element.getAttribute("aria-label") ?? element.textContent.trim().slice(0, 30)}:${Math.round(element.getBoundingClientRect().width)}x${Math.round(element.getBoundingClientRect().height)}`),
     solidRed: [...document.querySelectorAll("main a, main button, main summary")].filter((element) => visible(element) && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)")
       .map((element) => element.getAttribute("aria-label") ?? element.textContent.trim()),
@@ -612,7 +614,8 @@ async function screenshots() {
     check(metrics.solidRed.every((name) => name === "Отправить"), `${label}: solid red is not «Отправить»: ${metrics.solidRed.join(", ")}`);
     if (metrics.h1.length) {
       check(metrics.h1.length === 1 && metrics.h1[0] === "Командный чат", `${label}: h1 ${JSON.stringify(metrics.h1)}`);
-      check(Math.abs(metrics.h1FromMainTop - metrics.pageTop) < 0.5, `${label}: h1 ${metrics.h1FromMainTop}px below the page top, --shell-page-top ${metrics.pageTop}px`);
+      // Чат на весь экран (11.12.2026): страница без отступов, h1 стоит сверху колонки каналов, а не на высоте `--shell-page-top`.
+      check(metrics.h1FromMainTop !== null && metrics.h1FromMainTop <= 24, `${label}: h1 ${metrics.h1FromMainTop}px below the top of the page, expected the top of the channel column`);
     }
     for (const item of metrics.channels) {
       check(item.avatarIcon && item.avatarText === "", `${label}: channel «${item.text}» avatar ${JSON.stringify(item)}`);
@@ -789,7 +792,7 @@ async function screenshots() {
       const box = active.getBoundingClientRect();
       const row = active.closest("[data-chat-row]");
       return { tag: active.tagName, text: active.tagName === "ARTICLE" ? null : active.textContent.trim(), holds: row?.dataset.chatRow === target,
-        tombstone: row?.querySelector("[class*=bubble] > p")?.textContent ?? null, inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1 };
+        tombstone: row?.querySelector("[class*=bubble] > p")?.firstChild?.textContent ?? null, inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1 };
     }, id);
     const tombstoned = (page, id) => page.waitForFunction((target) => document.getElementById(`team-message-channel-${target}`)?.querySelector("[class*=bubble] > p")?.textContent === "Сообщение удалено", id, { timeout: 5_000 });
     const deletions = [
@@ -814,7 +817,7 @@ async function screenshots() {
           await page.keyboard.press("Enter");
         } else {
           // Фокус на «Ответить» в строке, сообщение удаляет другой сотрудник.
-          await row.locator("button", { hasText: "Ответить" }).focus();
+          await row.locator('button[aria-label="Ответить"]').focus();
           await page.evaluate((id) => { window.__harness.deleted.push(id); window.__harnessInvalidate(); }, deletion.id);
         }
         await tombstoned(page, deletion.id).catch(() => {});

@@ -1687,3 +1687,79 @@ the proper places and, just like the other links, put them. Credit: Кирилл
 - Курса для валюты нет — оплата не вычитается, долг не придумывается, строка говорит «есть оплата без
   курса EVO».
 - Итоги по-прежнему отдельно по каждой валюте; под правилом подсчёта названо, по какому курсу считали.
+
+## 11.12 — «WhatsApp» в CRM: чат на весь экран и панель лида
+
+Владелец открыл работу над UX раздела «WhatsApp» (`/inbox`). На вопрос, что мешает: «Слишком плотно» и «Выглядит не
+так». Из трёх вариантов на макетах (1 «Тише», 2 «Как мессенджер», 3 «Чат на весь экран») выбран **3**. Он включает всё
+из 1 и 2:
+
+- шапка чата тише: имя и этап, ниже номер и «Ждёт ответа 20 мин»; кнопки без рамок;
+- строка списка в две строки, время «13:40» / «Вчера» / «05.10» обычным шрифтом, «Ждёт …» справа без плашки;
+- поиск и «Сортировка» в одной строке;
+- время в сообщении в строке с текстом, автор коротко («Айгерим С.»);
+- в строке списка — начало последнего сообщения; без имени вместо «WhatsApp» — номер. Номер уходит из строки списка в
+  шапку чата: это заменяет решение 07.10 «номер в строке списка и в шапке»;
+- нет заголовка страницы и карточки вокруг: список и чат от края до края, «WhatsApp» и «?» — над списком;
+- «Помочь с ответом» — кнопка в поле ответа, а не капсула поверх сообщений: это заменяет расположение капсулы «как в
+  SoodaCloser» из решения 08.10 (само окно ИИ и его правила не меняются).
+
+Затем владелец добавил (в чате, 11.12, дословно): «Right Pane — Lead Context Card (280–340px, collapsible): Inline-editable
+CRM fields (Phone, Budget, Target Country/Product, Source). Current Deal stage & value. Quick Tasks / Follow-up reminder
+button (e.g., "Remind me in 2 days"). Collapsible history of past deals or files sent.» — «это надо добавить».
+
+Ещё одним сообщением (в чате, 11.12, дословно): «Show quoted replies clearly, plus inline audio players with 1.5x / 2x
+speed toggles (crucial for sales reps). Single grey check (sent), double grey (delivered), double blue (read), red ! (failed +
+click to retry). Heavy use of PDFs, contracts, voice notes. Make PDFs/docs previewable in a modal, not forced downloads.»
+
+- Синие галочки «прочитано» — прямое решение владельца: это знак WhatsApp, а не украшение; цвет всегда со знаком и
+  словом для читалки.
+
+Ещё (в чате, 11.12, дословно): «Collision Detection: Show a tiny avatar or "Aykul is viewing / typing..." indicator in the
+chat header when another rep opens the same conversation. Prevents two reps from replying to the same lead at once.» —
+«Scroll Discipline: Never hijack the rep's scroll position. If they are scrolled up reading older messages and a new
+message arrives, don't force-scroll to the bottom—show a floating "↓ New message" pill instead.» — «Optimistic UI + Retry:
+When a rep hits Enter, show the message immediately at ~70% opacity so it feels instant. If the send fails, turn it red
+with the ! icon and a one-click Retry button.» — «Voice Note Recorder: You have playback (1.5x/2x), but reps also need a
+mic button in the composer to record and send voice notes directly.»
+
+- «Кто смотрит / печатает» — без кругов с инициалами (решение 07.12): короткое имя словом («Айкуль С. смотрит»).
+- Прокрутка: так уже работает (кнопка «Новые сообщения»), в новом виде сохраняется.
+- «~70% opacity» у отправляемого сообщения — прямое решение владельца, исключение из запрета прозрачности для этого
+  состояния; текст при этом должен оставаться читаемым (контраст проверяется расчётом).
+
+Панель лида, ответы владельца 11.12: телефон и направление лида — «Да, сразу с правкой» (сейчас они задаются только при
+создании; нужна новая правка в базе с проверкой прав и дублей). «История» — «Сделка + файлы чата»: у лида одна сделка
+(услуга, сумма, оплачено, ссылка на отчёт продаж) и список файлов этой переписки; нескольких сделок у лида в модели нет.
+
+Ещё (в чате, 11.12, дословно): «Quick Replies (/ Shortcut): Typing / in the composer opens a searchable list of saved
+scripts (prices, university lists, payment details) so reps stop copy-pasting. Inline System Events: Show tiny muted text
+inside the chat stream when CRM actions happen (e.g., "Stage changed to Consultation by Bermet • 14:20"). This turns the
+chat into a full timeline. Queue Filters: Quick tabs at the top of the left pane: Mine, Unassigned, Unread, and All.
+Waiting-Time Badge (SLA): Show how long a lead has been waiting for a reply (e.g., 14m). Turn it amber/red after your
+threshold (e.g., 15–30 min) so neglected leads jump out visually. Search Bar: Fast search in the left pane by lead name,
+phone number, or message text.» Позже: «and maybe do for instagram as well. отдельно раздел Instagram.»
+
+Ответы владельца 11.12:
+- «/» в поле ответа возвращается (это меняет решение 08.12 об удалении «Шаблонов ответов»): тексты берутся «из базы
+  знания, специальная папка». Отдельного раздела и пункта меню нет; выбранный текст вставляется в поле, сам не уходит.
+- Вкладки списка: «Мои · Ждут ответа · Все». «Неназначенных» нет (у каждого чата WhatsApp есть ответственный),
+  отдельного «непрочитано» по сотруднику не храним.
+- Ожидание ответа: жёлтое после 15 минут, красное после 30, «Круглые сутки» (без рабочих часов).
+- Instagram — отдельным разделом рядом с WhatsApp, на тех же частях интерфейса, когда Instagram Direct подключён.
+
+Ещё 11.12 (в чате, дословно): «we want some of the basic/needed charasterics, to be also in комадные чаты + переписка с
+студентом.» Выбор владельца:
+- «Переписка» со студентом: вид и вложения (чат на весь экран, время в конце сообщения, короткий автор, «Вчера»;
+  PDF и фото в окне, голосовые 1×/1,5×/2×), «/» из той же папки «Базы знаний» и поиск по тексту сообщений.
+  Ожидание с цветом, «кто смотрит» и панель дела справа — не выбраны.
+- «Командный чат»: вид сообщений, вложения и голосовые (отправка файлов и голосовых между сотрудниками, PDF и фото в
+  окне), поиск по сообщениям. «Печатает…» — не выбрано.
+Части берутся общие с WhatsApp-чатом, а не копируются.
+
+Ещё 11.12, «кто смотрит / печатает» в WhatsApp-чате: на выбор «через сервер» или «из браузера» владелец ответил
+«Through the server». Сигнал отправляет база от имени сотрудника; имя берётся из базы. Браузер сам в живой канал
+не пишет, правило «браузер только получает» (063) остаётся.
+
+Ещё 11.12, события CRM в ленте WhatsApp-чата: на вопрос, показывать ли «Передан в поступление», владелец ответил
+«Yes, add it».

@@ -20,7 +20,7 @@ export async function postTeamChatV2(actor: ActivePlatformActor, request: TeamCh
   if (!teamChatValidPostV2Request(request)) throw new TeamChatV2Error("invalid");
   if (isStaffPreview(actor) || !staffCanAccessChatChannel(actor, request.channel)) throw new TeamChatV2Error("forbidden");
   const client = await createSupabaseServerClient();
-  const { data, error } = await client.schema("platform").rpc("team_chat_post_v2", {
+  const { data, error } = await client.schema("platform").rpc("team_chat_post_v3", {
     p_organization_id: actor.organizationId, p_channel_key: request.channel,
     p_request_id: request.requestId, p_input: request.input,
   });

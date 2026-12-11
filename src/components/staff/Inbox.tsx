@@ -10,6 +10,7 @@ import { FilterMenu } from "@/components/staff/queue/FilterMenu";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import { DialButton } from "@/components/staff/telephony/DialButton";
 import type { V3InboxSort } from "@/lib/v3/inbox-href";
+import type { InboxMessageHit } from "@/lib/v3/inbox-search";
 import type { InboxLastMessage } from "@/lib/v3/whatsapp-chat";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
@@ -79,6 +80,8 @@ export type InboxView = Readonly<{
   channelState: InboxSelectedConversation["channelState"];
   /** Подпись первой страницы списка для опроса; null — открыта более ранняя страница. */
   listPulse: string | null;
+  /** «Найдено в сообщениях» (431): чаты, найденные только по тексту; нет поиска или совпадений — пусто. */
+  messageHits?: readonly InboxMessageHit[];
 }>;
 
 /**

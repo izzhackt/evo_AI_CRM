@@ -13,9 +13,9 @@
 /*
  * Окно ИИ в чате продаж (план ИИ-агента §12.1; решение владельца 08.10.2026 —
  * окно «как в SoodaCloser»; InboxAiAssistant.tsx). Тёмное стекло цвета
- * чернил (#202020) — тот же верхний слой, что `.v3-toast`. Свёрнуто — капсула
- * «Помочь с ответом» с точкой состояния в правом нижнем углу ленты. Раскрыто —
- * карточка растёт вверх из капсулы и привязана к ней (не перетаскивается):
+ * чернил (#202020) — тот же верхний слой, что `.v3-toast`. Свёрнуто — кнопка
+ * «Помочь с ответом» с точкой состояния слева от поля ответа (с 11.12.2026; раньше — капсула над лентой). Раскрыто —
+ * карточка растёт вверх из кнопки, привязана к левому нижнему углу ленты (не перетаскивается):
  * шириной min(25rem, лента − 24 px), от 120 px до 8 px под шапкой чата, не
  * закрывает поле ответа. Красный остаётся только у «Отправить»; главное
  * действие карточки — светлая кнопка с чернильным текстом.
@@ -43,82 +43,59 @@
   --ai-shadow: 0 18px 40px -16px rgb(20 20 19 / 0.5), 0 4px 12px -6px rgb(20 20 19 / 0.28);
 }
 
-/* Капсула: подпись не меняется, состояние — точка (и описание для читалки). */
-.v3-world .v3-ai-capsule {
-  position: absolute;
-  right: 24px;
-  bottom: 12px;
+/*
+ * Кнопка «Помочь с ответом» стоит в строке поля ответа слева от поля (решение владельца 11.12.2026), а не плавает над
+ * лентой: на светлой подложке, нейтральная, 44 px. Подпись не меняется, состояние — точка и слово для читалки. Окно
+ * открывается над строкой ответа и поле не закрывает.
+ */
+.v3-world .v3-ai-trigger {
+  position: relative;
   display: inline-flex;
-  height: 46px;
+  min-width: 44px;
+  height: 44px;
   align-items: center;
-  gap: 10px;
-  border: 1px solid var(--ai-rim);
-  border-radius: 999px;
-  background: rgb(32 32 32 / 0.94);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  padding: 0 16px 0 14px;
-  color: var(--ai-fg);
-  box-shadow: var(--ai-shadow);
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius-ctl, 8px);
+  padding: 0 10px;
+  color: var(--text);
 }
-.v3-world .v3-ai-capsule:hover {
-  background: #202020;
+.v3-world .v3-ai-trigger:hover {
+  background: var(--surface-2);
 }
-.v3-world .v3-ai-spark {
-  color: var(--ai-fg);
+.v3-world .v3-ai-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 /* Блик по краю — только при разрешённом движении (блок в конце файла). */
 .v3-world .v3-ai-sweep {
   display: none;
 }
-@container ai (max-width: 31.99rem) {
-  .v3-world .v3-ai-capsule {
-    right: 12px;
-    height: 44px;
-  }
-}
-/*
- * «Новые сообщения ↓» (44 px, 12 px снизу) стоит по центру низа ленты. Уже
- * 40rem капсула (≈ 205 px, 24 px справа) заходит на неё — тогда капсула
- * поднимается над ней на 12 px.
- */
-@container ai (max-width: 39.99rem) {
-  .v3-world .v3-ai-capsule[data-lifted] {
-    bottom: 68px;
-  }
-}
 /* Точка 12 px: кольцо — ждёт, разомкнутое кольцо — готовит, зелёная — готово. */
-.v3-world .v3-ai-area .v3-ai-dot {
+.v3-world .v3-ai-trigger .v3-ai-dot {
   box-sizing: border-box;
   width: 12px;
   height: 12px;
-  border: 1.5px solid var(--ai-fg-3);
+  border: 1.5px solid var(--text-3);
+  border-radius: 999px;
   background: transparent;
 }
-.v3-world .v3-ai-area .v3-ai-dot[data-tone="working"] {
-  border-color: var(--ai-fg);
+.v3-world .v3-ai-trigger .v3-ai-dot[data-tone="working"] {
+  border-color: var(--text);
   border-top-color: transparent;
-  background: transparent;
 }
-.v3-world .v3-ai-area .v3-ai-dot[data-tone="ready"] {
-  border-color: var(--ai-ok);
-  background: var(--ai-ok);
-  box-shadow: 0 0 0 3px rgb(127 216 164 / 0.22);
+.v3-world .v3-ai-trigger .v3-ai-dot[data-tone="ready"] {
+  border-color: var(--ok);
+  background: var(--ok);
 }
-.v3-world .v3-ai-area .v3-ai-dot[data-tone="attention"] {
-  border-color: var(--ai-warn);
-  background: var(--ai-warn);
+.v3-world .v3-ai-trigger .v3-ai-dot[data-tone="attention"] {
+  border-color: var(--warn);
+  background: var(--warn);
 }
-.v3-world .v3-ai-area .v3-ai-dot[data-tone="error"] {
-  border-color: var(--ai-danger);
-  background: var(--ai-danger);
+.v3-world .v3-ai-trigger .v3-ai-dot[data-tone="error"] {
+  border-color: var(--danger);
+  background: var(--danger);
 }
-
-/* Последнее сообщение ленты не прячется под капсулой. */
-.v3-world .v3-inbox-feed[data-ai-space] {
-  padding-bottom: 80px;
-}
-
 /* Карточка. */
 .v3-world .v3-ai-card {
   --text: var(--ai-fg);
@@ -136,7 +113,7 @@
   --focus-ring: var(--ai-fg);
   --focus-halo: rgb(245 244 241 / 0.18);
   position: absolute;
-  right: 24px;
+  left: 24px;
   bottom: 12px;
   display: flex;
   width: min(25rem, calc(100% - 24px));
@@ -453,7 +430,7 @@
 }
 @container ai (max-width: 31.99rem) {
   .v3-world .v3-ai-card {
-    right: 12px;
+    left: 12px;
   }
   .v3-world .v3-ai-head {
     padding-inline-start: 20px;
@@ -1130,30 +1107,26 @@
  * Движение «ИИ-агента» — одним блоком и только когда система его разрешает.
  * Окно ИИ: карточка раскрывается из силуэта капсулы (clip-path, 300 мс; текст
  * не масштабируется), сворачивается в неё за 200 мс, непрозрачность — 160 мс,
- * содержимое проявляется за 180 мс через 50 мс, разделы — 200 мс; капсула
- * приподнимается на 1 px и сжимается до 0.975, главная кнопка — до 0.97;
- * один блик по краю капсулы (2,6 с), когда ответ готов при свёрнутом окне;
+ * содержимое проявляется за 180 мс через 50 мс, разделы — 200 мс; кнопка
+ * сжимается до 0.975, главная кнопка — до 0.97;
+ * один блик по краю кнопки (2,6 с), когда ответ готов при свёрнутом окне;
  * вращение точки «готовит»; подкраска рамки поля после вставки (380 мс).
  * Раздел: подсветка по наведению, сдвиг переключателя, поворот стрелок, пульс
  * «готовлю» и курсор потока. При `reduce` всего этого нет, состояния те же.
  */
 @media (prefers-reduced-motion: no-preference) {
-  .v3-world .v3-ai-capsule {
-    transition: background-color 150ms ease-out, translate 150ms ease-out, scale 80ms ease-out, bottom 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  .v3-world .v3-ai-trigger {
+    transition: background-color 150ms ease-out, scale 80ms ease-out;
   }
-  .v3-world .v3-ai-capsule:hover {
-    translate: 0 -1px;
-  }
-  .v3-world .v3-ai-capsule:active {
+  .v3-world .v3-ai-trigger:active {
     scale: 0.975;
-    transition-duration: 150ms, 150ms, 80ms, 200ms;
   }
   .v3-world .v3-ai-sweep {
     position: absolute;
     inset: -1px;
     display: block;
     border-radius: inherit;
-    background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.95) 50%, transparent 65%) no-repeat;
+    background: linear-gradient(100deg, transparent 35%, var(--text) 50%, transparent 65%) no-repeat;
     background-size: 300% 100%;
     padding: 1px;
     pointer-events: none;
@@ -1162,7 +1135,7 @@
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     animation: v3-ai-sweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) 1 both;
   }
-  .v3-world .v3-ai-area .v3-ai-dot[data-tone="working"] {
+  .v3-world .v3-ai-trigger .v3-ai-dot[data-tone="working"] {
     animation: v3-ai-spin 0.9s linear infinite;
   }
   .v3-world .v3-ai-card {
@@ -1230,7 +1203,7 @@
 }
 @keyframes v3-ai-card-open {
   from {
-    clip-path: inset(calc(100% - 46px) 0 0 calc(100% - var(--ai-from-w, 13rem)) round 23px);
+    clip-path: inset(calc(100% - 44px) calc(100% - var(--ai-from-w, 3rem)) 0 0 round 8px);
   }
   to {
     clip-path: inset(0 round 10px);
@@ -1238,7 +1211,7 @@
 }
 @keyframes v3-ai-card-close {
   to {
-    clip-path: inset(calc(100% - 46px) 0 0 calc(100% - var(--ai-from-w, 13rem)) round 23px);
+    clip-path: inset(calc(100% - 44px) calc(100% - var(--ai-from-w, 3rem)) 0 0 round 8px);
     opacity: 0;
   }
 }

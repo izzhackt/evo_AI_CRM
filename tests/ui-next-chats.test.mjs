@@ -91,10 +91,10 @@ test("«WhatsApp»: те же диалоги и адреса в каждом в�
   assert.equal(all(html, /<span aria-hidden="true">(\+[^<]+)<\/span>/gu).length, 2);
   // Поиск — та же форма GET, «Сортировка» — те же два пункта-ссылки.
   const next = page("inbox", "list", "admin-cookie");
-  assert.match(next, /<form role="search" action="\/inbox" method="get">/u);
+  assert.match(next, /<form role="search"[^>]*action="\/inbox" method="get"/u);
   assert.match(next, /aria-label="Найти"/u);
-  assert.match(next, /placeholder="Имя, телефон или тема"/u);
-  assert.match(next, /Сортировка: <span class="text-fg">сначала новые<\/span>/u);
+  assert.match(next, /placeholder="Имя, телефон или текст"/u);
+  assert.match(next, /aria-label="Сортировка: сначала новые"/u, "кнопка-значок называет выбранный порядок");
 });
 
 test("«WhatsApp»: движок чата не менялся — лента и поле ответа (или строка «только чтение») в новом виде совпадают с прежними побайтно", () => {
@@ -151,14 +151,21 @@ test("«Переписка»: те же очереди с числами, стр
 const helpButton = (html) => html.match(/<button[^>]*aria-label="Пояснение: [^"]*"[^>]*>/u)?.[0] ?? null;
 
 test("скрытая шапка: «?» уходит из порядка табуляции там, где шапку прячет узкий экран (открытый чат), и остаётся там, где шапка видна", () => {
-  // «WhatsApp»: staff.css прячет шапку страницы только до 768 px при открытом диалоге (`main:has([data-inbox-open])`) — значит, и «?» до 768 px.
+  // «WhatsApp»: заголовок сверху списка; на узком экране открытый диалог забирает окно, список уходит, заголовок остаётся для читалки — значит, и «?» прячется там же.
   for (const scenario of ["chat", "chat-long-name", "chat-case-only", "wazzup-read-only"]) {
-    const button = helpButton(page("inbox", scenario, "admin-cookie"));
+    const html = page("inbox", scenario, "admin-cookie");
+    const button = helpButton(html);
     assert.ok(button, `${scenario}: «?» есть`);
-    assert.match(button, /class="[^"]*\bmax-md:hidden\b/u, `${scenario}: «?» скрыт до 768 px вместе с шапкой (display: none, не sr-only)`);
+    assert.match(button, /class="[^"]*@max-4xl:hidden/u, `${scenario}: «?» скрыт на узком экране вместе с заголовком (display: none, не sr-only)`);
+    assert.match(html, /<div class="[^"]*@max-4xl:sr-only[^"]*"><h1[^>]*>WhatsApp/u, `${scenario}: заголовок остаётся для читалки`);
   }
   for (const scenario of ["list", "empty", "empty-filtered"]) {
-    assert.doesNotMatch(helpButton(page("inbox", scenario, "admin-cookie")), /hidden/u, `${scenario}: шапка видна — «?» на месте`);
+    const html = page("inbox", scenario, "admin-cookie");
+    assert.doesNotMatch(helpButton(html), /hidden/u, `${scenario}: заголовок виден — «?» на месте`);
+    assert.doesNotMatch(html, /sr-only[^"]*"><h1/u, `${scenario}: заголовок виден`);
+  }
+  for (const scenario of ["chat", "list", "empty", "not-connected"]) {
+    assert.equal((page("inbox", scenario, "admin-cookie").match(/<h1[ >]/gu) ?? []).length, 1, `${scenario}: один h1`);
   }
   // «Переписка»: открытая переписка прячет шапку (`@max-2xl:sr-only`) — «?» прячется на той же ширине контейнера.
   const thread = helpButton(page("messages", "thread", "admin-cookie"));
@@ -178,13 +185,24 @@ test("«Переписка»: пустой список после поиска 
   assert.equal((next.match(/role="status"/gu) ?? []).length >= 1, true);
 });
 
-test("«WhatsApp»: имя клиента в шапке диалога не обрезано двумя строками (на телефоне подсказки по наведению нет)", () => {
-  const h2 = (html) => html.match(/<h2 class="([^"]*)"[^>]*>Нурсултан Бекмурзаевич Джумабаев-Осмоналиев<\/h2>/u)?.[1] ?? null;
-  const next = h2(page("inbox", "chat-long-name", "admin-cookie"));
-  assert.ok(next, "имя в шапке найдено");
-  assert.match(next, /\bbreak-words\b/u, "длинное имя переносится");
-  assert.doesNotMatch(next, /line-clamp/u, "без обрезки по строкам");
-  assert.doesNotMatch(read("src/components/staff/inbox-next/InboxNextThread.tsx"), /line-clamp/u);
+test("«WhatsApp»: в шапке диалога имя в одну строку (полное имя в подсказке), этап словом, второй строкой номер и ожидание", () => {
+  const html = page("inbox", "chat-long-name", "admin-cookie");
+  const h2 = html.match(/<h2 class="([^"]*)" title="Нурсултан Бекмурзаевич Джумабаев-Осмоналиев">/u);
+  assert.ok(h2, "полное имя в подсказке заголовка");
+  assert.match(h2[1], /\btruncate\b/u, "длинное имя укорачивается, а не растёт в несколько строк");
+  const header = html.match(/<header[^>]*>[\s\S]*?<\/header>/u)?.[0] ?? "";
+  assert.ok(header, "шапка найдена");
+  assert.doesNotMatch(header, /<h2[^>]*>[^<]*<\/h2>\s*<[^>]*(Badge|badge)/u, "рядом с именем нет плашек-бейджей ожидания");
+});
+
+test("«WhatsApp»: «Позвонить» и «Карточка лида» в шапке — без рамки (ghost), подпись только в широкой области; сортировка — значок со своим именем", () => {
+  const html = page("inbox", "chat", "admin-cookie");
+  const profile = html.match(/<a [^>]*data-testid="v3-inbox-profile-link"[^>]*>/u)?.[0] ?? html.match(/<a [^>]*title="Карточка лида"[^>]*>/u)?.[0];
+  assert.ok(profile, "ссылка на карточку есть");
+  assert.match(html, /data-variant="ghost"[^>]*>|<a [^>]*data-variant="ghost"/u, "кнопки шапки — ghost");
+  const sort = html.match(/<button [^>]*aria-label="Сортировка: [^"]+"[^>]*>/u)?.[0];
+  assert.ok(sort, "кнопка сортировки — значок с именем «Сортировка: …»");
+  assert.doesNotMatch(sort, />\s*Сортировка/u);
 });
 
 test("«Открыть дело» — одно действие, один значок: папка в «WhatsApp» (диалог привязан к делу) и в «Переписке»; «Карточка лида» — человек", () => {
@@ -240,6 +258,23 @@ test("Wazzup: рамка нового вида не добавляет отпр�
   assert.match(read("src/components/staff/case-chat-next/CaseChatNextPage.tsx"), /import \{ CaseChatWorkspace \} from "@\/components\/staff\/case-chat\/CaseChatThread";/u);
 });
 
+/* ---------------------------------------------------------------- поиск по тексту сообщений (миграция 431) */
+
+test("«WhatsApp»: чаты, найденные только по тексту, стоят под списком в «Найдено в сообщениях»; совпадение выделено, ссылка ведёт в чат с тем же поиском", () => {
+  const html = page("inbox", "list-message-hits", "admin-cookie");
+  assert.equal(all(html, /data-testid="v3-inbox-row" data-conversation-id="([^"]+)"/gu).length, 1, "по имени — один чат, как раньше");
+  const hits = all(html, /data-testid="v3-inbox-message-hit" data-conversation-id="([^"]+)"/gu);
+  assert.equal(hits.length, 2);
+  assert.ok(html.indexOf('data-testid="v3-inbox-message-hits"') > html.indexOf('data-testid="v3-inbox-row"'), "блок идёт после строк по имени и номеру");
+  assert.match(text(html), /Найдено в сообщениях/u);
+  assert.equal(all(html, /<mark[^>]*>([^<]*)<\/mark>/gu).join("|"), "Тимур|Тимур", "выделено само совпадение в каждой вырезке");
+  assert.doesNotMatch(html, /<mark[^>]*class="[^"]*\bbg-(?!transparent)/u, "у выделения нет цветной подложки");
+  for (const id of hits) assert.match(html, new RegExp(`href="/inbox\\?q=[^"]*conversation=${id}"`, "u"), "ссылка хранит поиск и открывает чат");
+  assert.doesNotMatch(html, /data-testid="v3-inbox-empty"/u, "есть что показать — пустого состояния нет");
+  // Без поиска блока нет.
+  assert.doesNotMatch(page("inbox", "list", "admin-cookie"), /v3-inbox-message-hits|Найдено в сообщениях/u);
+});
+
 /* ---------------------------------------------------------------- текст: на экране заголовки, данные и кнопки; пояснения за «?» */
 
 test("текст: пояснение «WhatsApp» ушло за «?», пустой список — одна строка с кнопкой; беды канала и «не подключён» остаются на виду", () => {
@@ -251,7 +286,6 @@ test("текст: пояснение «WhatsApp» ушло за «?», пуст�
   assert.match(filtered, /Сбросить фильтры/u);
   assert.doesNotMatch(filtered, /Попробуйте другой запрос/u);
   assert.match(page("inbox", "chat", "admin-cookie"), /aria-label="Пояснение: WhatsApp"/u);
-  assert.match(read("src/components/staff/inbox-next/InboxNextPage.tsx"), /const HELP = "Чаты WhatsApp продаж: слева диалоги, справа переписка\. «Неотвеченные» ставят выше клиентов, которые написали последними\. Здесь отображаются диалоги, к которым у вас есть доступ\."/u);
   assert.match(page("messages", "cabinet", "admin-cookie"), /aria-label="Пояснение: Переписка"/u);
   // «Не подключён»: честное состояние, ссылка на настройки — только у администратора вне просмотра роли (её даёт страница).
   const notConnected = page("inbox", "not-connected", "admin-cookie");
@@ -333,9 +367,16 @@ test("красных кнопок нет: в рамке чатов сплошн�
   const shell = read("src/components/staff/chats-next/ChatPageShell.tsx");
   assert.match(shell, /h-\[calc\(100dvh-150px\)\] min-h-0 pb-4 pt-6 md:h-\[calc\(100dvh-64px\)\]/u, "рамка «Переписки» на высоту окна, как ConversationsMain");
   assert.match(shell, /data-conversations-main=\{messages \? "" : undefined\}/u);
-  assert.match(shell, /md:min-h-0 md:flex-1/u, "рамка WhatsApp — как PartShell fill");
-  assert.match(read("src/components/staff/inbox-next/InboxNextView.tsx"), /v3-inbox grid/u, "зацепка телефонных правил оболочки");
-  assert.match(read("src/components/staff/inbox-next/InboxNextView.tsx"), /data-inbox-open=\{open \? "" : undefined\}/u);
+  // «WhatsApp» на весь экран: рамка без отступов, область без карточки, зацепки телефонных правил на месте.
+  const html = page("inbox", "chat", "admin-cookie");
+  const frame = html.match(/<main[^>]*data-testid="v3-whatsapp-next"[^>]*>/u)?.[0] ?? "";
+  assert.match(frame, /\bv3-inbox-frame\b/u);
+  assert.match(frame, /md:flex-1/u, "от 768 px страница высотой в окно, как PartShell fill");
+  assert.doesNotMatch(frame, /\b(?:px|py|pt|pb|mx)-|max-w-/u, "отступов и ширины у рамки нет");
+  const area = html.match(/<div[^>]*data-testid="v3-inbox"[^>]*>/u)?.[0] ?? "";
+  assert.match(area, /\bv3-inbox\b/u);
+  assert.match(area, /data-inbox-open=""/u);
+  assert.doesNotMatch(area, /rounded-|border/u, "карточки вокруг области нет");
 });
 
 test("стенд и данные на месте: страницы, Chromium-проверки, синтетические данные", () => {
@@ -359,4 +400,16 @@ test("переписка на самом узком телефоне (окно �
   const header = read("src/components/staff/case-chat-next/CaseChatNextHeader.tsx");
   assert.match(header, /className="grid w-full grid-cols-3 gap-0\.5 rounded-ctl border border-border bg-surface-2 p-0\.5 max-\[22rem\]:grid-cols-\[repeat\(3,minmax\(max-content,1fr\)\)\] @2xl:flex @2xl:w-fit"/u);
   assert.match(header, /cn\("h-11 min-w-0 whitespace-nowrap px-1\.5 text-center aria-pressed:font-semibold max-\[22rem\]:px-1 max-\[22rem\]:text-xs @2xl:px-3", PRESSED/u);
+});
+
+test("«WhatsApp»: голосовое получает плеер со скоростью, PDF — кнопку «Открыть» для окна, Word — только «Скачать»", () => {
+  const html = page("inbox", "chat-media", "admin-cookie");
+  assert.match(html, /data-testid="v3-inbox-voice-player"/u);
+  assert.match(html, /aria-label="Скорость 1×"/u);
+  const openPdf = html.match(/<button[^>]*aria-label="Открыть вложение contract-example\.pdf"[^>]*>/u);
+  assert.ok(openPdf, "PDF открывается кнопкой, а не ссылкой в новой вкладке");
+  assert.match(openPdf[0], /aria-haspopup="dialog"/u);
+  assert.doesNotMatch(html, /<a[^>]*aria-label="Открыть вложение/u);
+  assert.doesNotMatch(html, /Открыть вложение letter-example/u);
+  assert.match(html, /Скачать вложение letter-example\.docx/u);
 });

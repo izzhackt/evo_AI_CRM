@@ -463,7 +463,8 @@ test("WhatsApp chat titles: profile name or «WhatsApp» with the number; no 278
 
   const adapter = source("src/lib/v3/inbox-source.ts");
   assert.match(adapter, /const title = whatsAppChatTitle\(summary\.subject, contact\);\s*return Object\.freeze\(\{\s*id: summary\.id,\s*person: title\.name,\s*phone: title\.phone,/u);
-  assert.match(adapter, /readWhatsAppContacts\(actor, \[\s*\.\.\.queue\.rows\.map\(\(row\) => row\.id\),\s*\.\.\.\(thread \? \[thread\.conversation\.id\] : \[\]\),\s*\]\)/u);
+  // Which chats get their name and number (list rows, text hits, the open chat) is shown by the render harness
+  // (tests/ui-next-chats.test.mjs, tests/e2e/chats-next-checks.cjs), not by a pattern in the source.
   const contactSource = source("src/lib/v3/whatsapp-contact-source.ts");
   assert.match(contactSource, /\} catch \{\s*return new Map\(\);\s*\}/u, "a failed or not yet applied read falls back to the subject");
   assert.match(source("src/lib/v3/ai-agent-autosend-source.ts"), /whatsAppChatLabel\(whatsAppChatTitle\(subject, contacts\.get\(id\)\)\)/u);

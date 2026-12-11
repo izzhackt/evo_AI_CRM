@@ -85,10 +85,10 @@ test("«Долги студентов»: дело без страны не ро�
   const ORG = "11111111-1111-4111-8111-111111111111";
   const CASE = "33500000-0000-4000-8000-000000000002";
   const debts = parseStudentDebts({
-    schema_version: 1, organization_id: ORG, case_row_count: 1, truncated: false,
-    rows: [{ case_id: CASE, student_name: "Тестовый Студент", country: null, direction: null, curator: null, currency: "USD",
-      cost_minor: 100000, paid_minor: 40000, debt_minor: 60000, has_other_currency_payments: false }],
-    totals: [{ currency: "USD", cost_minor: 100000, paid_minor: 40000, debt_minor: 60000, case_count: 1 }],
+    schema_version: 2, organization_id: ORG, row_count: 1, truncated: false,
+    rows: [{ kind: "case", case_id: CASE, sale_id: null, student_name: "Тестовый Студент", country: null, direction: null, curator: null, currency: "USD",
+      cost_minor: 100000, paid_minor: 40000, debt_minor: 60000, has_unconverted_payments: false }],
+    totals: [{ currency: "USD", cost_minor: 100000, paid_minor: 40000, debt_minor: 60000, row_count: 1 }],
   }, ORG);
   assert.equal(debts.rows[0].country, null);
   const cell = source("src/components/staff/finance-next/StudentDebtsNext.tsx");

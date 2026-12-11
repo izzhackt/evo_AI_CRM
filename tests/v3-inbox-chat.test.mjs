@@ -21,6 +21,7 @@ import {
   WHATSAPP_CHAT_LEASE_OVER_MS,
   WHATSAPP_CHAT_QUEUED_RETRY_LIMIT,
   WHATSAPP_CHAT_STALL_MS,
+  ackMark,
   ackWord,
   chatDayLabel,
   chatTime,
@@ -30,6 +31,7 @@ import {
   isRefusal,
   normalizeChatText,
   originWord,
+  originWordFull,
   outgoingBubbles,
   queuedRetryDelay,
   settledLocalSends,
@@ -81,9 +83,12 @@ test("list row preview: our message gets «Вы: », a caption wins over the att
 });
 
 test("our messages say where they came from; history carries no mark; ticks have words", () => {
-  const crm = { inbound: false, origin: "crm", senderName: "Айгерим", senderIsViewer: false };
-  assert.equal(originWord(crm), "из CRM, Айгерим");
-  assert.equal(originWord({ ...crm, senderIsViewer: true }), "из CRM, вы");
+  const crm = { inbound: false, origin: "crm", senderName: "Айгерим Синтетическая", senderIsViewer: false };
+  assert.equal(originWord(crm), "Айгерим С.");
+  assert.equal(originWordFull(crm), "из CRM, Айгерим Синтетическая");
+  assert.equal(originWord({ ...crm, senderName: "Айгерим" }), "Айгерим");
+  assert.equal(originWord({ ...crm, senderIsViewer: true }), "вы");
+  assert.equal(originWordFull({ ...crm, senderIsViewer: true }), "из CRM, вы");
   assert.equal(originWord({ inbound: false, origin: "phone", senderName: null, senderIsViewer: false }), "с телефона");
   assert.equal(originWord({ inbound: false, origin: "history", senderName: null, senderIsViewer: false }), null);
   assert.equal(originWord({ inbound: true, origin: "client", senderName: null, senderIsViewer: false }), null);
@@ -92,6 +97,8 @@ test("our messages say where they came from; history carries no mark; ticks have
   assert.equal(speakerPrefix({ inbound: false, origin: "phone", senderName: null, senderIsViewer: false }), "С телефона продаж:");
   assert.deepEqual(["SERVER", "DEVICE", "READ", "PLAYED", "ERROR", null].map(ackWord),
     ["отправлено", "доставлено", "прочитано", "прочитано", "не доставлено", null]);
+  assert.deepEqual(["PENDING", "SERVER", "DEVICE", "READ", "PLAYED", "ERROR", null].map(ackMark),
+    ["pending", "sent", "delivered", "read", "read", "error", null]);
 });
 
 test("the text that leaves: line feeds kept, CR and tabs normalized, other control characters dropped, edges trimmed", () => {

@@ -350,3 +350,15 @@ test("переписка на самом узком телефоне (окно �
   assert.match(header, /className="grid w-full grid-cols-3 gap-0\.5 rounded-ctl border border-border bg-surface-2 p-0\.5 max-\[22rem\]:grid-cols-\[repeat\(3,minmax\(max-content,1fr\)\)\] @2xl:flex @2xl:w-fit"/u);
   assert.match(header, /cn\("h-11 min-w-0 whitespace-nowrap px-1\.5 text-center aria-pressed:font-semibold max-\[22rem\]:px-1 max-\[22rem\]:text-xs @2xl:px-3", PRESSED/u);
 });
+
+test("«WhatsApp»: голосовое получает плеер со скоростью, PDF — кнопку «Открыть» для окна, Word — только «Скачать»", () => {
+  const html = page("inbox", "chat-media", "admin-cookie");
+  assert.match(html, /data-testid="v3-inbox-voice-player"/u);
+  assert.match(html, /aria-label="Скорость 1×"/u);
+  const openPdf = html.match(/<button[^>]*aria-label="Открыть вложение contract-example\.pdf"[^>]*>/u);
+  assert.ok(openPdf, "PDF открывается кнопкой, а не ссылкой в новой вкладке");
+  assert.match(openPdf[0], /aria-haspopup="dialog"/u);
+  assert.doesNotMatch(html, /<a[^>]*aria-label="Открыть вложение/u);
+  assert.doesNotMatch(html, /Открыть вложение letter-example/u);
+  assert.match(html, /Скачать вложение letter-example\.docx/u);
+});

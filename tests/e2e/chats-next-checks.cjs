@@ -280,6 +280,27 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     report(`chat ${key}: the reply field is inside the window`, composerIn, null);
     await context.close();
   }
+  // Вложения: голосовое со скоростью и PDF в окне просмотра (Esc возвращает фокус на «Открыть»); Word — только «Скачать».
+  for (const key of ["d1280", "m390"]) {
+    const { context, page, errors } = await open("inbox-chat-media", key);
+    const speed = page.getByRole("button", { name: "Скорость 1×" });
+    report(`media ${key}: the voice note has a speed button`, await speed.count() === 1, null);
+    await speed.click();
+    report(`media ${key}: the speed button cycles 1× → 1,5×`, await page.getByRole("button", { name: "Скорость 1,5×" }).count() === 1, null);
+    await shot(page, `inbox-media-voice-${key}`);
+    const open_ = page.getByRole("button", { name: "Открыть вложение contract-example.pdf" });
+    await open_.click();
+    const dialog = page.getByRole("dialog");
+    report(`media ${key}: «Открыть» opens a dialog with the PDF frame and «Скачать»`, await dialog.isVisible() && await dialog.locator("iframe").count() === 1 && await dialog.getByRole("link", { name: "Скачать" }).count() === 1, null);
+    const box = await dialog.boundingBox();
+    report(`media ${key}: the dialog is near full height${key === "m390" ? " and full width" : ""}`, box.height >= (key === "m390" ? 800 : 700) && (key !== "m390" || box.width >= 389), box);
+    await shot(page, `inbox-media-pdf-dialog-${key}`);
+    await page.keyboard.press("Escape");
+    report(`media ${key}: Esc closes the dialog and focus returns to «Открыть»`, await page.getByRole("dialog").count() === 0 && await open_.evaluate((el) => el === document.activeElement), null);
+    report(`media ${key}: Word has no preview button`, await page.getByRole("button", { name: /Открыть вложение letter-example\.docx/u }).count() === 0 && await page.getByRole("link", { name: "Скачать вложение letter-example.docx" }).count() === 1, null);
+    report(`media ${key}: no page errors`, errors.length === 0, errors);
+    await context.close();
+  }
   // Длинное имя: и в списке, и в шапке не раздвигает страницу (боковая прокрутка меряется выше); шапка называет номер.
   {
     const { context, page } = await open("inbox-chat-long-name", "m390");

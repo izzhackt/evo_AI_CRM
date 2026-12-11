@@ -137,6 +137,18 @@ const WAZZUP_CHAT = {
   ],
   hasOlder: false, attempts: [], replyAccess: "receive_only",
 };
+const waMedia = (n, kindLabel, mimeType, fileName, extra = {}) => ({
+  mediaId: waId(300 + n), kindLabel, fileName, mimeType, fileSizeLabel: "212 КБ", state: "available", stateLabel: "Готово",
+  previewHref: `/api/v3/communication-media/${waId(300 + n)}`, downloadHref: `/api/v3/communication-media/${waId(300 + n)}?download=1`, attachable: false, ...extra,
+});
+const MEDIA_CHAT = {
+  messages: [
+    waMessage(1, true, "2026-10-06T04:12:00.000Z", "", { media: [waMedia(1, "Голосовое сообщение", "audio/ogg", null)] }),
+    waMessage(2, true, "2026-10-06T04:14:00.000Z", "Вот договор.", { media: [waMedia(2, "PDF", "application/pdf", "contract-example.pdf")] }),
+    waMessage(3, true, "2026-10-06T04:15:00.000Z", "", { media: [waMedia(3, "Word", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "letter-example.docx")] }),
+  ],
+  hasOlder: false, attempts: [], replyAccess: "allowed",
+};
 const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, awaitingReplyFor: null }));
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
@@ -154,6 +166,7 @@ const INBOX_SCENARIOS = {
   "chat-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: { replyAccess: "attention" } }) },
   "no-client-message": { search: { conversation: waId(2) }, inbox: waView({ row: 1, chat: { messages: [waMessage(1, false, "2026-10-06T05:00:00.000Z", "Здравствуйте! Это EVO Admissions, вы оставляли заявку на сайте.")], latestInboundMessageId: null, replyAccess: "no_client_message", stage: null } }) },
   "no-permission": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "no_permission" } }) },
+  "chat-media": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: MEDIA_CHAT }) },
   "wazzup-read-only": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: WAZZUP_CHAT }) },
   "wazzup-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: WAZZUP_CHAT }) },
 };

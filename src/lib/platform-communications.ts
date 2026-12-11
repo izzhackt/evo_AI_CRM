@@ -906,7 +906,7 @@ export async function listPlatformConversations(
   }
 }
 
-/** A chat found by the text of one of its messages (430). */
+/** A chat found by the text of one of its messages (431). */
 export type PlatformConversationMessageHit = Readonly<{
   conversationId: string;
   messageId: string;
@@ -923,9 +923,9 @@ export const PLATFORM_MESSAGE_SEARCH_MAX = 100;
 const PLATFORM_MESSAGE_SEARCH_LIMIT = 50;
 
 /**
- * Chats whose message text contains `query` (migration 430): the newest matching message of each chat, newest chat
+ * Chats whose message text contains `query` (migration 431): the newest matching message of each chat, newest chat
  * first, only chats the caller reads in full. An add-on to the list, so it is tolerant: a query outside 3..100
- * characters, an RPC error (for example before 430 is applied) or a row of a wrong shape gives fewer hits, never an
+ * characters, an RPC error (for example before 431 is applied) or a row of a wrong shape gives fewer hits, never an
  * error for the page; extra keys in a row are ignored. Programming errors in the actor still fail closed.
  */
 export async function searchPlatformConversationMessages(

@@ -135,7 +135,7 @@ const WAZZUP_CHAT = {
   ],
   hasOlder: false, attempts: [], replyAccess: "receive_only",
 };
-// Поиск «Тимур»: по имени нашёлся один чат, по тексту сообщений — ещё два («Найдено в сообщениях», миграция 430).
+// Поиск «Тимур»: по имени нашёлся один чат, по тексту сообщений — ещё два («Найдено в сообщениях», миграция 431).
 const waHit = (n, person, phone, updatedAt, snippet) => ({
   id: waId(n), person, phone, updatedAt, snippet, href: `/inbox?q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80&conversation=${waId(n)}`,
 });

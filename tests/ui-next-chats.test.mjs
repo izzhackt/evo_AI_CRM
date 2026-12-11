@@ -218,7 +218,7 @@ test("Wazzup: рамка нового вида не добавляет отпр�
   assert.match(read("src/components/staff/case-chat-next/CaseChatNextPage.tsx"), /import \{ CaseChatWorkspace \} from "@\/components\/staff\/case-chat\/CaseChatThread";/u);
 });
 
-/* ---------------------------------------------------------------- поиск по тексту сообщений (миграция 430) */
+/* ---------------------------------------------------------------- поиск по тексту сообщений (миграция 431) */
 
 test("«WhatsApp»: чаты, найденные только по тексту, стоят под списком в «Найдено в сообщениях»; совпадение выделено, ссылка ведёт в чат с тем же поиском", () => {
   const html = page("inbox", "list-message-hits", "admin-cookie");

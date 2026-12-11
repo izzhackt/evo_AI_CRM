@@ -1,4 +1,4 @@
-// «WhatsApp»: поиск чата по тексту сообщения (миграция 430). Читатель страницы терпим: лишние ключи строки игнорирует,
+// «WhatsApp»: поиск чата по тексту сообщения (миграция 431). Читатель страницы терпим: лишние ключи строки игнорирует,
 // негодные строки и сбой чтения дают меньше совпадений, а не ошибку списка; запрос короче 3 знаков в базу не уходит.
 // Чистые части: отбор «найдено только по тексту» и разбор вырезки на совпадение. Что видит каждая роль и как работает
 // сама база, доказывает supabase/tests/platform_inbox_message_search.sql (настоящая цепочка Postgres).
@@ -43,7 +43,7 @@ const row = (n, overrides = {}) => ({
   subject: "WhatsApp ••••4664", queue: "sales", snippet: "…нужно общежитие в сентябре", ...overrides,
 });
 
-test("the reader asks the 430 function with the trimmed query and the queue wire name, and maps rows", async () => {
+test("the reader asks the 431 function with the trimmed query and the queue wire name, and maps rows", async () => {
   const { client, calls } = recordingClient([row(1), row(2, { message_at: "2026-12-09T09:00:00+00:00" })]);
   const hits = await searchPlatformConversationMessages(actor, { query: "  общежитие ", queue: "admissions", limit: 10 }, { client });
   assert.equal(calls.length, 1);
@@ -87,7 +87,7 @@ test("tolerant reading: unknown keys are ignored, bad or repeated rows are dropp
   assert.equal(hits[1].subject, "");
 });
 
-test("a failing or unavailable function (for example before 430 is applied) gives no hits, not an error", async () => {
+test("a failing or unavailable function (for example before 431 is applied) gives no hits, not an error", async () => {
   assert.deepEqual(await searchPlatformConversationMessages(actor, { query: "общежитие" }, { client: recordingClient(null, { code: "PGRST202" }).client }), []);
   assert.deepEqual(await searchPlatformConversationMessages(actor, { query: "общежитие" }, { client: recordingClient({ not: "an array" }).client }), []);
 });

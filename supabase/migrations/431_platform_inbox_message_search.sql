@@ -1,5 +1,5 @@
 -- ============================================================
--- 430: «WhatsApp» в CRM — поиск чата по тексту сообщения (владелец 11.12.2026: «найти чат по имени, номеру или тексту»)
+-- 431: «WhatsApp» в CRM — поиск чата по тексту сообщения (владелец 11.12.2026: «найти чат по имени, номеру или тексту»)
 --
 -- Имя и номер список уже ищет (`platform.staff_communication_page`, миграции 122/279/310 — их не трогаем). Текст сообщений
 -- (`communication_messages.body_text`) не искался. Здесь — отдельное чтение, которое страница вызывает рядом со списком:
@@ -16,29 +16,31 @@
 -- Цена: `CREATE INDEX` без CONCURRENTLY (миграции идут в транзакции) берёт на таблицу блокировку, которая останавливает ЗАПИСЬ
 -- новых сообщений на время построения; чтение идёт. На таблице в десятки тысяч коротких сообщений это секунды. Индекс растёт
 -- пропорционально тексту (оценка: порядка размера самих `body_text`).
--- Повторный запуск — a430_already_applied.
+-- Повторный запуск — a431_already_applied.
 -- ============================================================
 
 BEGIN;
 
-DO $a430_guard$
+DO $a431_guard$
 BEGIN
   IF to_regprocedure('private.staff_communication_message_search(uuid,text,integer,platform.communication_queue)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a430_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a431_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform.communication_messages') IS NULL
     OR to_regprocedure('private.platform_can_read_communication_full(uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.require_domain_actor_read(uuid,text)') IS NULL THEN
-    RAISE EXCEPTION 'a430_anchor_drift: the communication tables or the access helpers are missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a431_anchor_drift: the communication tables or the access helpers are missing' USING ERRCODE = '55000';
   END IF;
 END
-$a430_guard$;
+$a431_guard$;
 
 -- pg_trgm: там, где Supabase держит расширения (`extensions`); если расширение уже стоит, берём его схему; без схемы
 -- `extensions` (обычный Postgres в проверках) — `public`, как `vector` (030).
-DO $a430_ext$
+DO $a431_ext$
 DECLARE
   ext_schema TEXT;
+  fn pg_catalog.regprocedure;
+  grantee TEXT;
 BEGIN
   SELECT n.nspname INTO ext_schema
   FROM pg_catalog.pg_extension e JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
@@ -48,11 +50,31 @@ BEGIN
       THEN 'extensions' ELSE 'public' END;
     EXECUTE pg_catalog.format('CREATE EXTENSION pg_trgm WITH SCHEMA %I', ext_schema);
   END IF;
+  -- В `public` (обычный Postgres в проверках) функции расширения достались бы всем ролям по умолчанию, а 038 держит
+  -- `public` закрытой: там исполняются только проверенные RPC. Индексу и читателю (SECURITY DEFINER) это право не нужно,
+  -- поэтому оно снимается у PUBLIC, anon и authenticated. В схеме `extensions` (Supabase) права расширения не трогаем.
+  IF ext_schema = 'public' THEN
+    FOR fn IN
+      SELECT p.oid::pg_catalog.regprocedure
+      FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_proc p ON p.oid = d.objid
+      WHERE d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+        AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+        AND d.refobjid = (SELECT e.oid FROM pg_catalog.pg_extension e WHERE e.extname = 'pg_trgm')
+        AND d.deptype = 'e'
+    LOOP
+      EXECUTE pg_catalog.format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', fn);
+      FOREACH grantee IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname = grantee) THEN
+          EXECUTE pg_catalog.format('REVOKE EXECUTE ON FUNCTION %s FROM %I', fn, grantee);
+        END IF;
+      END LOOP;
+    END LOOP;
+  END IF;
   EXECUTE pg_catalog.format(
     'CREATE INDEX communication_messages_body_trgm_idx ON platform.communication_messages USING gin (pg_catalog.lower(body_text) %I.gin_trgm_ops)',
     ext_schema);
 END
-$a430_ext$;
+$a431_ext$;
 
 CREATE FUNCTION private.staff_communication_message_search(
   p_organization_id UUID,
@@ -167,7 +189,7 @@ GRANT EXECUTE ON FUNCTION platform.staff_communication_message_search(UUID, TEXT
   TO authenticated;
 
 COMMENT ON FUNCTION platform.staff_communication_message_search(UUID, TEXT, INTEGER, platform.communication_queue) IS
-  'Chats whose message text contains the query (3..100 chars): newest matching message per chat, a short snippet, only chats the caller can read in full (430).';
+  'Chats whose message text contains the query (3..100 chars): newest matching message per chat, a short snippet, only chats the caller can read in full (431).';
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

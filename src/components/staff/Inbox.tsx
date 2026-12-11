@@ -75,7 +75,7 @@ export type InboxView = Readonly<{
   channelState: InboxSelectedConversation["channelState"];
   /** Подпись первой страницы списка для опроса; null — открыта более ранняя страница. */
   listPulse: string | null;
-  /** «Найдено в сообщениях» (430): чаты, найденные только по тексту; нет поиска или совпадений — пусто. */
+  /** «Найдено в сообщениях» (431): чаты, найденные только по тексту; нет поиска или совпадений — пусто. */
   messageHits?: readonly InboxMessageHit[];
 }>;
 

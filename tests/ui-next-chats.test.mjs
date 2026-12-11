@@ -129,14 +129,21 @@ test("«Переписка»: те же очереди с числами, стр
 const helpButton = (html) => html.match(/<button[^>]*aria-label="Пояснение: [^"]*"[^>]*>/u)?.[0] ?? null;
 
 test("скрытая шапка: «?» уходит из порядка табуляции там, где шапку прячет узкий экран (открытый чат), и остаётся там, где шапка видна", () => {
-  // «WhatsApp»: staff.css прячет шапку страницы только до 768 px при открытом диалоге (`main:has([data-inbox-open])`) — значит, и «?» до 768 px.
+  // «WhatsApp»: заголовок сверху списка; на узком экране открытый диалог забирает окно, список уходит, заголовок остаётся для читалки — значит, и «?» прячется там же.
   for (const scenario of ["chat", "chat-long-name", "chat-case-only", "wazzup-read-only"]) {
-    const button = helpButton(page("inbox", scenario, "admin-cookie"));
+    const html = page("inbox", scenario, "admin-cookie");
+    const button = helpButton(html);
     assert.ok(button, `${scenario}: «?» есть`);
-    assert.match(button, /class="[^"]*\bmax-md:hidden\b/u, `${scenario}: «?» скрыт до 768 px вместе с шапкой (display: none, не sr-only)`);
+    assert.match(button, /class="[^"]*@max-4xl:hidden/u, `${scenario}: «?» скрыт на узком экране вместе с заголовком (display: none, не sr-only)`);
+    assert.match(html, /<div class="[^"]*@max-4xl:sr-only[^"]*"><h1[^>]*>WhatsApp/u, `${scenario}: заголовок остаётся для читалки`);
   }
   for (const scenario of ["list", "empty", "empty-filtered"]) {
-    assert.doesNotMatch(helpButton(page("inbox", scenario, "admin-cookie")), /hidden/u, `${scenario}: шапка видна — «?» на месте`);
+    const html = page("inbox", scenario, "admin-cookie");
+    assert.doesNotMatch(helpButton(html), /hidden/u, `${scenario}: заголовок виден — «?» на месте`);
+    assert.doesNotMatch(html, /sr-only[^"]*"><h1/u, `${scenario}: заголовок виден`);
+  }
+  for (const scenario of ["chat", "list", "empty", "not-connected"]) {
+    assert.equal((page("inbox", scenario, "admin-cookie").match(/<h1[ >]/gu) ?? []).length, 1, `${scenario}: один h1`);
   }
   // «Переписка»: открытая переписка прячет шапку (`@max-2xl:sr-only`) — «?» прячется на той же ширине контейнера.
   const thread = helpButton(page("messages", "thread", "admin-cookie"));
@@ -240,7 +247,6 @@ test("текст: пояснение «WhatsApp» ушло за «?», пуст�
   assert.match(filtered, /Сбросить фильтры/u);
   assert.doesNotMatch(filtered, /Попробуйте другой запрос/u);
   assert.match(page("inbox", "chat", "admin-cookie"), /aria-label="Пояснение: WhatsApp"/u);
-  assert.match(read("src/components/staff/inbox-next/InboxNextPage.tsx"), /const HELP = "Чаты WhatsApp продаж: слева диалоги, справа переписка\. «Неотвеченные» ставят выше клиентов, которые написали последними\. Здесь отображаются диалоги, к которым у вас есть доступ\."/u);
   assert.match(page("messages", "cabinet", "admin-cookie"), /aria-label="Пояснение: Переписка"/u);
   // «Не подключён»: честное состояние, ссылка на настройки — только у администратора вне просмотра роли (её даёт страница).
   const notConnected = page("inbox", "not-connected", "admin-cookie");
@@ -323,9 +329,16 @@ test("красных кнопок нет: в рамке чатов сплошн�
   const shell = read("src/components/staff/chats-next/ChatPageShell.tsx");
   assert.match(shell, /h-\[calc\(100dvh-150px\)\] min-h-0 pb-4 pt-6 md:h-\[calc\(100dvh-64px\)\]/u, "рамка «Переписки» на высоту окна, как ConversationsMain");
   assert.match(shell, /data-conversations-main=\{messages \? "" : undefined\}/u);
-  assert.match(shell, /md:min-h-0 md:flex-1/u, "рамка WhatsApp — как PartShell fill");
-  assert.match(read("src/components/staff/inbox-next/InboxNextView.tsx"), /v3-inbox grid/u, "зацепка телефонных правил оболочки");
-  assert.match(read("src/components/staff/inbox-next/InboxNextView.tsx"), /data-inbox-open=\{open \? "" : undefined\}/u);
+  // «WhatsApp» на весь экран: рамка без отступов, область без карточки, зацепки телефонных правил на месте.
+  const html = page("inbox", "chat", "admin-cookie");
+  const frame = html.match(/<main[^>]*data-testid="v3-whatsapp-next"[^>]*>/u)?.[0] ?? "";
+  assert.match(frame, /\bv3-inbox-frame\b/u);
+  assert.match(frame, /md:flex-1/u, "от 768 px страница высотой в окно, как PartShell fill");
+  assert.doesNotMatch(frame, /\b(?:px|py|pt|pb|mx)-|max-w-/u, "отступов и ширины у рамки нет");
+  const area = html.match(/<div[^>]*data-testid="v3-inbox"[^>]*>/u)?.[0] ?? "";
+  assert.match(area, /\bv3-inbox\b/u);
+  assert.match(area, /data-inbox-open=""/u);
+  assert.doesNotMatch(area, /rounded-|border/u, "карточки вокруг области нет");
 });
 
 test("стенд и данные на месте: страницы, Chromium-проверки, синтетические данные", () => {

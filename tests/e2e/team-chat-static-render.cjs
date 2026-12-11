@@ -257,17 +257,17 @@ async function buildPage(name) {
   stubReads(scenario);
   const { default: Page } = require(join(ROOT, "src/app/(staff)/team-chat/page.tsx"));
   const element = await Page({ searchParams: Promise.resolve(scenario.search) });
-  const { children: chat, ...main } = element.props;
-  return { scenario, element, main, chat: chat.props };
+  // Страница отдаёт ленивый вход нового вида: его свойства — свойства `TeamChatNextPage`.
+  return { scenario, element, main: {}, chat: element.props };
 }
 
 // --- оболочка -------------------------------------------------------------------
 function shellTree({ search, main, chat }) {
   const { AppShell } = require(join(ROOT, "src/components/staff/AppShell.tsx"));
-  const { TeamChat } = require(join(ROOT, "src/components/staff/team-chat/TeamChat.tsx"));
+  const { TeamChatNextPage } = require(join(ROOT, "src/components/staff/team-chat/next/TeamChatNextPage.tsx"));
   return withContexts(
     h("div", { className: "v3-world", "data-surface": "staff" },
-      h(AppShell, { actor: ADMIN, initialNotifications: null }, h("main", main, h(TeamChat, chat)))),
+      h(AppShell, { actor: ADMIN, initialNotifications: null }, h(TeamChatNextPage, chat))),
     PATHNAME, search);
 }
 
@@ -331,7 +331,7 @@ const { PathnameContext, SearchParamsContext } = require("next/dist/shared/lib/h
 const { ImageConfigContext } = require("next/dist/shared/lib/image-config-context.shared-runtime");
 const { imageConfigDefault } = require("next/dist/shared/lib/image-config");
 const { AppShell } = require("@/components/staff/AppShell");
-const { TeamChat } = require("@/components/staff/team-chat/TeamChat");
+const { TeamChatNextPage } = require("@/components/staff/team-chat/next/TeamChatNextPage");
 const h = React.createElement;
 const fixture = JSON.parse(document.getElementById(${JSON.stringify(FIXTURE_ID)}).textContent);
 window.__harness = { pushes: [], recoverable: [], errors: [], actions: [], deleted: [], commandSaves: false };
@@ -344,7 +344,7 @@ const tree = h(AppRouterContext.Provider, { value: router },
     h(SearchParamsContext.Provider, { value: new URLSearchParams(fixture.search) },
       h(ImageConfigContext.Provider, { value: { ...imageConfigDefault, unoptimized: true } },
         h("div", { className: "v3-world", "data-surface": "staff" },
-          h(AppShell, { actor: fixture.actor, initialNotifications: null }, h("main", fixture.main, h(TeamChat, fixture.chat))))))));
+          h(AppShell, { actor: fixture.actor, initialNotifications: null }, h(TeamChatNextPage, fixture.chat)))))));
 hydrateRoot(document.getElementById("root"), tree, {
   onRecoverableError: (error) => window.__harness.recoverable.push(String((error && error.message) || error)),
 });
@@ -600,7 +600,8 @@ async function screenshots() {
     check(metrics.solidRed.every((name) => name === "Отправить"), `${label}: solid red is not «Отправить»: ${metrics.solidRed.join(", ")}`);
     if (metrics.h1.length) {
       check(metrics.h1.length === 1 && metrics.h1[0] === "Командный чат", `${label}: h1 ${JSON.stringify(metrics.h1)}`);
-      check(Math.abs(metrics.h1FromMainTop - metrics.pageTop) < 0.5, `${label}: h1 ${metrics.h1FromMainTop}px below the page top, --shell-page-top ${metrics.pageTop}px`);
+      // Чат на весь экран (11.12.2026): страница без отступов, h1 стоит сверху колонки каналов, а не на высоте `--shell-page-top`.
+      check(metrics.h1FromMainTop !== null && metrics.h1FromMainTop <= 24, `${label}: h1 ${metrics.h1FromMainTop}px below the top of the page, expected the top of the channel column`);
     }
     for (const item of metrics.channels) {
       check(item.avatarIcon && item.avatarText === "", `${label}: channel «${item.text}» avatar ${JSON.stringify(item)}`);
@@ -749,7 +750,7 @@ async function screenshots() {
       const box = active.getBoundingClientRect();
       const row = active.closest("[data-chat-row]");
       return { tag: active.tagName, text: active.tagName === "ARTICLE" ? null : active.textContent.trim(), holds: row?.dataset.chatRow === target,
-        tombstone: row?.querySelector("[class*=bubble] > p")?.textContent ?? null, inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1 };
+        tombstone: row?.querySelector("[class*=bubble] > p")?.firstChild?.textContent ?? null, inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1 };
     }, id);
     const tombstoned = (page, id) => page.waitForFunction((target) => document.getElementById(`team-message-channel-${target}`)?.querySelector("[class*=bubble] > p")?.textContent === "Сообщение удалено", id, { timeout: 5_000 });
     const deletions = [
@@ -774,7 +775,7 @@ async function screenshots() {
           await page.keyboard.press("Enter");
         } else {
           // Фокус на «Ответить» в строке, сообщение удаляет другой сотрудник.
-          await row.locator("button", { hasText: "Ответить" }).focus();
+          await row.locator('button[aria-label="Ответить"]').focus();
           await page.evaluate((id) => { window.__harness.deleted.push(id); window.__harnessInvalidate(); }, deletion.id);
         }
         await tombstoned(page, deletion.id).catch(() => {});

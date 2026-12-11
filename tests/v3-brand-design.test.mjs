@@ -221,6 +221,9 @@ const PORTAL_SHARED_FILES = [
   "src/components/staff/settings/StaffDisclosure.tsx",
 ];
 
+/** «Командный чат» на весь экран (решение владельца 11.12.2026): заголовок страницы стоит сверху колонки каналов размером раздела, шапки страницы нет. */
+const LIST_COLUMN_H1_FILES = ["src/components/staff/team-chat/TeamChatHeading.tsx"];
+
 function staffCrmSources() {
   const files = ["src/components/ui.tsx"];
   for (const root of ["src/app/(staff)", "src/components/staff"]) {
@@ -277,7 +280,7 @@ test("staff CRM sources use the role system: no text below 12px, no caps labels,
     for (const heading of source.matchAll(/<(h[1-6])\b([^>]*)>/gu)) {
       const [, level, attributes] = heading;
       if (/className=(?:"[^"]*|\{`[^`]*)\btext-(?:xs|sm|base|lg|xl)\b/u.test(attributes)) fail(path, `${level} sizes itself instead of using a role`);
-      if (level === "h1" && !/className=(?:"[^"]*|\{`[^`]*)\bt-page-title\b/u.test(attributes)) fail(path, "h1 without t-page-title");
+      if (level === "h1" && !LIST_COLUMN_H1_FILES.includes(path) && !/className=(?:"[^"]*|\{`[^`]*)\bt-page-title\b/u.test(attributes)) fail(path, "h1 without t-page-title");
     }
   }
   assert.deepEqual(failures, []);

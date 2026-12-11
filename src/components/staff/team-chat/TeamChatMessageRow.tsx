@@ -9,6 +9,8 @@ import type { TeamChatQuote } from "@/lib/platform-team-chat-timeline";
 import { plainTextLinks } from "@/lib/plain-text-links";
 import { noteStaleDeployment } from "@/lib/stale-deployment";
 import { Icon } from "@/components/icons";
+import { shortPersonName } from "@/components/staff/queue/person-name";
+import { chatTime } from "@/lib/v3/whatsapp-chat";
 import { QUEUE_CONFIRM } from "@/components/staff/queue/queue-buttons";
 import styles from "./team-chat.module.css";
 
@@ -39,32 +41,31 @@ export function TeamChatMessageRow({ message, quote, ownMembershipId, canModerat
   return <article id={`team-message-channel-${message.id}`} data-chat-row={message.id} tabIndex={-1}
     className={`${styles.message} ${isOwn ? styles.ownMessage : ""} ${highlighted ? styles.highlighted : ""} ${continuation ? styles.continuation : ""} ${compactDeleted ? styles.compactDeleted : ""}`}>
     <div className={styles.messageContent}>
-      <div className={continuation || isOwn ? styles.srOnly : `t-meta ${styles.messageHeader}`}>
-        <strong>{message.authorName}</strong>
-      </div>
+      {/* Автор — коротким именем над первым сообщением ряда; полное имя — в подсказке и для читалки. Своё сообщение без автора. */}
+      {continuation || isOwn ? <span className={styles.srOnly}>{message.authorName}</span>
+        : <div className={`t-meta ${styles.messageHeader}`}><strong title={message.authorName}>{shortPersonName(message.authorName)}</strong></div>}
       <div className={styles.bubble}>
         {quote ? <button id={`team-quote-${message.id}`} type="button" className={styles.quote} onClick={() => onQuote(quote.id)} aria-label={`Перейти к сообщению ${quote.authorName}`}>
           <strong>{quote.authorName}</strong><span>{quote.deletedAt ? "Сообщение удалено" : quote.bodyPreview}</span>
         </button> : null}
-        {message.deletedAt ? <p className={styles.muted}>Сообщение удалено</p> : <p className={`t-body-compact ${styles.body}`} data-chat-body={isOwn ? undefined : message.id.toLowerCase()}>
-          {plainTextLinks(message.body).map((part, index) => part.href ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2">{part.text}</a> : part.text)}
-        </p>}
+        <p className={`t-body-compact ${message.deletedAt ? styles.muted : styles.body}`} data-chat-body={message.deletedAt || isOwn ? undefined : message.id.toLowerCase()}>
+          {message.deletedAt ? "Сообщение удалено" : plainTextLinks(message.body).map((part, index) => part.href ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2">{part.text}</a> : part.text)}
+          <span className={`t-meta ${styles.inlineMeta}`}>
+            {message.editedAt && !message.deletedAt ? <span className={styles.muted}>изменено</span> : null}
+            <time className="tabular-nums" dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString("ru-RU", { dateStyle: "long", timeStyle: "short", timeZone: PLATFORM_ORGANIZATION_TIMEZONE })}>{chatTime(message.createdAt)}</time>
+          </span>
+        </p>
         {!message.deletedAt && mentionedNames.length ? <p className={styles.mentionNames}>@{mentionedNames.join(", @")}</p> : null}
-        {/* Время и действия — в строке самого пузыря, а не отдельной строкой под ним: сообщение занимает меньше высоты. */}
-        <div className={`${styles.messageActions} ${styles.messageFooter}`}>
-        <span className={`t-meta ${styles.messageMetadata}`}>
-          <time className="font-mono" dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString("ru-RU", { dateStyle: "long", timeStyle: "short", timeZone: PLATFORM_ORGANIZATION_TIMEZONE })}>{new Date(message.createdAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: PLATFORM_ORGANIZATION_TIMEZONE })}</time>
-          {message.editedAt && !message.deletedAt ? <span className={styles.muted}>изменено</span> : null}
-        </span>
-        <button type="button" className={styles.textButton} onClick={() => onReply(message)}><Icon name="message-circle" size={16} />Ответить</button>
-        <details ref={menu} className={styles.messageMenu}>
-          <summary aria-label="Действия с сообщением"><Icon name="more-horizontal" size={20} /></summary>
-          <div className={styles.menuItems}>
-            {!message.deletedAt && isOwn ? <button type="button" className={styles.textButton} onClick={() => { onEdit(message); closeMenu(); }}>Изменить</button> : null}
-            {!message.deletedAt && (isOwn || canModerate) ? <button type="button" className={styles.textButton} onClick={() => { onDelete(message); closeMenu(); }}>{isOwn ? "Удалить" : "Модерация"}</button> : null}
-            <button type="button" className={styles.textButton} onClick={() => { void copyLink(); }}>{linkState === "copied" ? "Ссылка скопирована" : linkState === "failed" ? "Не удалось скопировать" : "Копировать ссылку"}</button>
-          </div>
-        </details>
+        <div className={styles.messageFooter}>
+          <button type="button" className={styles.textButton} aria-label="Ответить" title="Ответить" onClick={() => onReply(message)}><Icon name="message-circle" size={18} /></button>
+          <details ref={menu} className={styles.messageMenu}>
+            <summary aria-label="Действия с сообщением"><Icon name="more-horizontal" size={20} /></summary>
+            <div className={styles.menuItems}>
+              {!message.deletedAt && isOwn ? <button type="button" className={styles.textButton} onClick={() => { onEdit(message); closeMenu(); }}>Изменить</button> : null}
+              {!message.deletedAt && (isOwn || canModerate) ? <button type="button" className={styles.textButton} onClick={() => { onDelete(message); closeMenu(); }}>{isOwn ? "Удалить" : "Модерация"}</button> : null}
+              <button type="button" className={styles.textButton} onClick={() => { void copyLink(); }}>{linkState === "copied" ? "Ссылка скопирована" : linkState === "failed" ? "Не удалось скопировать" : "Копировать ссылку"}</button>
+            </div>
+          </details>
         </div>
       </div>
     </div>

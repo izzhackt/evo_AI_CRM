@@ -211,7 +211,7 @@ export function inboxListTime(iso: string, readAt: string): string {
   return day.slice(0, 4) === today.slice(0, 4) ? short : `${short}.${day.slice(0, 4)}`;
 }
 
-/** Начало последнего сообщения чата в строке списка (миграция 436). */
+/** Начало последнего сообщения чата в строке списка (миграция 437). */
 export type InboxLastMessage = Readonly<{
   /** Последнее сообщение — наше. */
   mine: boolean;

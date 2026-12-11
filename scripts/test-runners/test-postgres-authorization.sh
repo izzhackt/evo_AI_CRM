@@ -7826,6 +7826,32 @@ SQL
       exit 1
     fi
   fi
+  # «Ключ фото карточки Китая, четвёртый заход» (migration 441, 11.12.2026). Matched by name, not number. The migration widens the
+  # photoKey allow-list of `valid_university_content` by the key of the fourth China photo slice: right after it a second apply
+  # refuses (a441_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_university_photo_keys_china_4.sql ]]; then
+    t441_again_log="$(mktemp -t evo-t441-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t441_again_log" 2>&1; then
+      echo "migration 441 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a441_already_applied" "$t441_again_log"; then
+      echo "a second apply of migration 441 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t441_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t441_again_log"
+    photo_keys_china_4_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_university_photo_keys_china_4.sql </dev/null)"
+    printf '%s\n' "$photo_keys_china_4_log"
+    if ! grep -q 'A441_UNIVERSITY_PHOTO_KEYS_CHINA_4_SUITE_PASSED' <<<"$photo_keys_china_4_log"; then
+      echo "platform_university_photo_keys_china_4.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Все исходящие WhatsApp видны в чате» (migration 429, владелец 11.12.2026). Matched by name. A second apply refuses
   # (a429_already_applied), then the suite on the seed above: the hidden replies are outgoing messages in order, the chat is
   # answered, the reply without a conversation waits, the amoCRM file is queued, a new reply projects, the helper stays closed.

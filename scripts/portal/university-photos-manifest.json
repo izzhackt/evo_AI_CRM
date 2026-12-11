@@ -1,15 +1,15 @@
 {
   "schema": "evo-university-photos-manifest/v1",
-  "generatedAt": "2026-12-11T00:49:36.239Z",
+  "generatedAt": "2026-12-11T17:20:18.585Z",
   "projectRef": "selfhosted",
   "bucket": "portal-university-photos",
   "source": "src/lib/university-photo-library.json",
   "totals": {
-    "entries": 263,
-    "verified": 254,
+    "entries": 264,
+    "verified": 255,
     "ineligible": 9,
     "failed": 0,
-    "migrated": 254
+    "migrated": 255
   },
   "entries": {
     "academy-of-arts-architecture-and-design-in-prague": {
@@ -191,6 +191,22 @@
       "bytes": 285349,
       "contentType": "image/jpeg",
       "objectPath": "bahcesehir-university.jpg",
+      "status": "verified",
+      "reason": null,
+      "migrated": true
+    },
+    "beibu-gulf-university": {
+      "sourceUrl": "https://www.bbgu.edu.cn/images/yanghanshe5.jpg",
+      "finalUrl": null,
+      "pageUrl": "https://www.bbgu.edu.cn/xxgk/xyfg.htm",
+      "license": "Official-source embedding; no reuse license stated",
+      "licenseUrl": "https://www.bbgu.edu.cn/xxgk/xyfg.htm",
+      "attribution": "Beibu Gulf University — официальный сайт; фото: Ян Хань (杨翰)",
+      "rights": "official_media_owner_accepted",
+      "sha256": "64d27ee29ae5a071d5c44b3b7c125aba6a216d5345a83a829f75bce35bc06f8f",
+      "bytes": 12180085,
+      "contentType": "image/jpeg",
+      "objectPath": "beibu-gulf-university.jpg",
       "status": "verified",
       "reason": null,
       "migrated": true

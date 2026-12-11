@@ -118,8 +118,11 @@ test("forward migration photo vocabulary matches the fixed reviewed image regist
   // Migration 428 adds the official-site photo of the third China slice (university photo sent by the owner on 11.12.2026,
   // traced back to its own site).
   const china3 = keysOf("428_platform_university_photo_keys_china_3.sql");
-  assert.deepEqual([...china, ...agency, ...china2, ...china3].sort(), c8.map(photoKeyForCard).sort());
-  assert.deepEqual([...values, ...added, ...china, ...agency, ...china2, ...china3].sort(), Object.keys(UNIVERSITY_PHOTOS).sort());
+  // Migration 441 adds the official-site photo of the fourth China slice (university photo sent by the owner on 10.12.2026,
+  // traced back to its own site).
+  const china4 = keysOf("441_platform_university_photo_keys_china_4.sql");
+  assert.deepEqual([...china, ...agency, ...china2, ...china3, ...china4].sort(), c8.map(photoKeyForCard).sort());
+  assert.deepEqual([...values, ...added, ...china, ...agency, ...china2, ...china3, ...china4].sort(), Object.keys(UNIVERSITY_PHOTOS).sort());
   assert.match(sql, /platform_private\.valid_university_content\(jsonb\)/);
   assert.match(sql, /platform_private\.university_catalog_page\(uuid,text,text,text,uuid,integer\)/);
   assert.match(sql, /'doctorate','language'/);

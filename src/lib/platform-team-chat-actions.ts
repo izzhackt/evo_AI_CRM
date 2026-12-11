@@ -25,7 +25,7 @@ export async function readTeamChatAction(query: TeamChatQuery): Promise<
   }
 }
 
-/** Поиск по тексту сообщений во всех каналах, которые сотрудник читает (миграция 434). Просмотр роли не ищет. */
+/** Поиск по тексту сообщений во всех каналах, которые сотрудник читает (миграция 435). Просмотр роли не ищет. */
 export async function searchTeamChatMessagesAction(input: { query: string }): Promise<TeamChatSearchResult> {
   const query = teamChatSearchQuery(input?.query);
   if (query === null) return { status: "invalid" };

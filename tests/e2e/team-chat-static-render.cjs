@@ -731,7 +731,7 @@ async function screenshots() {
       common(contextFile, context, viewportKey);
     }
 
-    // Поиск по всем каналам (миграция 434): результаты вместо списка каналов; совпадение в этом канале открывается на месте,
+    // Поиск по всем каналам (миграция 435): результаты вместо списка каналов; совпадение в этом канале открывается на месте,
     // в другом — ссылкой с `message=`.
     for (const viewportKey of ["1440", "390"]) {
       const session = await open(htmlFor.conversation, viewportKey);

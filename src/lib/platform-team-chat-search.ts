@@ -1,6 +1,6 @@
 import { isTeamChatChannel, teamChatUuid, type TeamChatChannelKey, type TeamChatFailure } from "./platform-team-chat.ts";
 
-/** Поиск по сообщениям «Командного чата» (миграция 434): запрос 3–100 знаков, до 50 совпадений. */
+/** Поиск по сообщениям «Командного чата» (миграция 435): запрос 3–100 знаков, до 50 совпадений. */
 export const TEAM_CHAT_SEARCH_MIN = 3;
 export const TEAM_CHAT_SEARCH_MAX = 100;
 export const TEAM_CHAT_SEARCH_LIMIT = 50;

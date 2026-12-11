@@ -1,4 +1,4 @@
-// «Командный чат»: поиск по тексту сообщений (миграция 434). Читатель терпим: лишние ключи строки игнорирует, негодную строку
+// «Командный чат»: поиск по тексту сообщений (миграция 435). Читатель терпим: лишние ключи строки игнорирует, негодную строку
 // отбрасывает, а не роняет поиск; запрос вне 3..100 знаков в базу не уходит; канал, который актору читать нельзя, в ответе не
 // остаётся, даже если база его вернула. Что видит каждая роль и как работает сама база, доказывает
 // supabase/tests/platform_team_chat_message_search.sql (настоящая цепочка Postgres).
@@ -51,7 +51,7 @@ test("the decoder ignores extra keys, drops bad rows and keeps the order", () =>
   for (const wire of [null, undefined, {}, "x", 5]) assert.deepEqual(decodeTeamChatSearchHits(wire), []);
 });
 
-test("the reader asks the 434 function with the trimmed query and a clamped limit, and maps rows", async () => {
+test("the reader asks the 435 function with the trimmed query and a clamped limit, and maps rows", async () => {
   const { client, calls } = recordingClient([row(1), row(2, { channel_key: "sales" })]);
   const hits = await searchTeamChatMessages(actor(["team.chat.general", "team.chat.sales"]), { query: "  общежитие ", limit: 500 }, { client });
   assert.equal(calls.length, 1);

@@ -1,5 +1,5 @@
 -- ============================================================
--- 434: «Командный чат» — поиск по тексту сообщений во всех каналах, которые сотрудник может читать
+-- 435: «Командный чат» — поиск по тексту сообщений во всех каналах, которые сотрудник может читать
 -- (владелец 11.12.2026: «Командный чат … поиск по сообщениям»).
 --
 -- Внутриканальный поиск (`platform.team_chat_read_page`, режим search) остаётся как есть. Здесь — отдельное чтение для
@@ -7,7 +7,7 @@
 --   * расширение `pg_trgm` (стандартное contrib, бесплатное) и GIN-индекс по `lower(body)` с `gin_trgm_ops`: подстрока от трёх
 --     знаков ищется по индексу, а не обходом всей таблицы. Расширение ставится «если его ещё нет» в ту же схему, где его
 --     держит Supabase (`extensions`), а если оно уже стоит — берётся его схема: порядок с другой миграцией, которая тоже
---     его ставит (430), не важен;
+--     его ставит (431), не важен;
 --   * `platform.team_chat_message_search(org, запрос, лимит)` — обёртка SECURITY INVOKER над
 --     `private.team_chat_message_search(...)` (SECURITY DEFINER, `search_path = ''`). Возвращает самые новые совпавшие
 --     сообщения: id сообщения, канал, время, короткое имя автора («Айгерим С.»), полное имя (для подсказки) и вырезку (до 120
@@ -19,29 +19,31 @@
 --
 -- Цена: `CREATE INDEX` без CONCURRENTLY (миграции идут в транзакции) на время построения останавливает ЗАПИСЬ в
 -- `team_chat_messages`; чтение идёт. Таблица — сообщения команды (тысячи коротких строк), построение — доли секунды.
--- Повторный запуск — a434_already_applied.
+-- Повторный запуск — a435_already_applied.
 -- ============================================================
 
 BEGIN;
 
-DO $a434_guard$
+DO $a435_guard$
 BEGIN
   IF to_regprocedure('private.team_chat_message_search(uuid,text,integer)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a434_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a435_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform.team_chat_messages') IS NULL
     OR to_regprocedure('platform_private.team_chat_can_access(uuid,text)') IS NULL
     OR to_regprocedure('platform.current_actor_authority()') IS NULL THEN
-    RAISE EXCEPTION 'a434_anchor_drift: the team chat tables or the access helpers are missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a435_anchor_drift: the team chat tables or the access helpers are missing' USING ERRCODE = '55000';
   END IF;
 END
-$a434_guard$;
+$a435_guard$;
 
 -- pg_trgm: если уже стоит (другая миграция, прежний запуск) — берём его схему; иначе ставим туда, где Supabase держит
 -- расширения (`extensions`), а без неё (обычный Postgres в проверках) — в `public`, как `vector` (030).
-DO $a434_ext$
+DO $a435_ext$
 DECLARE
   ext_schema TEXT;
+  fn pg_catalog.regprocedure;
+  grantee TEXT;
 BEGIN
   SELECT n.nspname INTO ext_schema
   FROM pg_catalog.pg_extension e JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
@@ -51,11 +53,31 @@ BEGIN
       THEN 'extensions' ELSE 'public' END;
     EXECUTE pg_catalog.format('CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA %I', ext_schema);
   END IF;
+  -- В `public` (обычный Postgres в проверках) функции расширения достались бы всем ролям по умолчанию, а 038 держит
+  -- `public` закрытой: там исполняются только проверенные RPC. Индексу и читателю (SECURITY DEFINER) это право не нужно,
+  -- поэтому оно снимается у PUBLIC, anon и authenticated. В схеме `extensions` (Supabase) права расширения не трогаем.
+  IF ext_schema = 'public' THEN
+    FOR fn IN
+      SELECT p.oid::pg_catalog.regprocedure
+      FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_proc p ON p.oid = d.objid
+      WHERE d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+        AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+        AND d.refobjid = (SELECT e.oid FROM pg_catalog.pg_extension e WHERE e.extname = 'pg_trgm')
+        AND d.deptype = 'e'
+    LOOP
+      EXECUTE pg_catalog.format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', fn);
+      FOREACH grantee IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname = grantee) THEN
+          EXECUTE pg_catalog.format('REVOKE EXECUTE ON FUNCTION %s FROM %I', fn, grantee);
+        END IF;
+      END LOOP;
+    END LOOP;
+  END IF;
   EXECUTE pg_catalog.format(
     'CREATE INDEX team_chat_messages_body_trgm_idx ON platform.team_chat_messages USING gin (pg_catalog.lower(body) %I.gin_trgm_ops) WHERE deleted_at IS NULL',
     ext_schema);
 END
-$a434_ext$;
+$a435_ext$;
 
 CREATE FUNCTION private.team_chat_message_search(
   p_organization_id UUID,
@@ -167,7 +189,7 @@ GRANT EXECUTE ON FUNCTION private.team_chat_message_search(UUID, TEXT, INTEGER) 
 GRANT EXECUTE ON FUNCTION platform.team_chat_message_search(UUID, TEXT, INTEGER) TO authenticated;
 
 COMMENT ON FUNCTION platform.team_chat_message_search(UUID, TEXT, INTEGER) IS
-  'Newest team chat messages whose text contains the query (3..100 chars), only in channels the caller may read: a short author name and a snippet of up to 120 characters (434).';
+  'Newest team chat messages whose text contains the query (3..100 chars), only in channels the caller may read: a short author name and a snippet of up to 120 characters (435).';
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

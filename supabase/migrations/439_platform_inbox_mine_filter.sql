@@ -1,5 +1,5 @@
 -- ============================================================
--- 438: вкладка «Мои» в «WhatsApp» (владелец 11.12.2026: вкладки «Мои · Ждут ответа · Все»)
+-- 439: вкладка «Мои» в «WhatsApp» (владелец 11.12.2026: вкладки «Мои · Ждут ответа · Все»)
 --
 -- «Мои» - переписки, у которых `responsible_sales_membership_id` равен участнику, открывшему страницу. Фильтр обязан
 -- работать ДО LIMIT, иначе страница «Мои» окажется короче 50 строк из-за чужих чатов. `platform.staff_communication_page`
@@ -23,16 +23,16 @@
 
 BEGIN;
 
-DO $a438_anchor$
+DO $a439_anchor$
 BEGIN
   IF to_regprocedure('private.staff_communication_mine_page(uuid,integer,timestamp with time zone,uuid,platform.communication_queue,text,boolean,boolean,boolean)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a438_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a439_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('private.staff_communication_page(uuid,integer,timestamp with time zone,uuid,platform.communication_queue,platform.communication_status,uuid,text,boolean,boolean,boolean)') IS NULL THEN
-    RAISE EXCEPTION 'a438_anchor_drift: private.staff_communication_page (279) is missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a439_anchor_drift: private.staff_communication_page (279) is missing' USING ERRCODE = '55000';
   END IF;
 END
-$a438_anchor$;
+$a439_anchor$;
 
 CREATE FUNCTION private.staff_communication_mine_page(
   p_organization_id UUID,
@@ -236,7 +236,7 @@ GRANT EXECUTE ON FUNCTION platform.staff_communication_mine_page(
 COMMENT ON FUNCTION platform.staff_communication_mine_page(
   UUID, INTEGER, TIMESTAMPTZ, UUID, platform.communication_queue, TEXT, BOOLEAN, BOOLEAN, BOOLEAN
 ) IS
-  'Communication queue page limited to conversations whose responsible sales member is the caller (438); delegates to staff_communication_page for search, order, cursor and access, filters before LIMIT.';
+  'Communication queue page limited to conversations whose responsible sales member is the caller (439); delegates to staff_communication_page for search, order, cursor and access, filters before LIMIT.';
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

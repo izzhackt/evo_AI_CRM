@@ -147,7 +147,7 @@ export type PlatformConversationPageOptions = Readonly<{
   waitingOnly?: boolean;
   /** «Неотвеченные» (279): chats awaiting our answer first, then the rest. */
   unansweredFirst?: boolean;
-  /** «Мои» (438): only conversations whose responsible sales member is the caller; `status` does not apply. */
+  /** «Мои» (439): only conversations whose responsible sales member is the caller; `status` does not apply. */
   mineOnly?: boolean;
 }>;
 
@@ -894,7 +894,7 @@ export async function listPlatformConversations(
     // ordering.
     if (!Array.isArray(response.data)) return invalidShape();
     const seenIds = new Set<string>();
-    // «Мои» (438): at its scan cap the database adds one row without a conversation that carries where to resume.
+    // «Мои» (439): at its scan cap the database adds one row without a conversation that carries where to resume.
     let resumeCursor: PlatformConversationQueueCursor | null = null;
     const dataRows = response.data.filter((raw) => {
       if (!mineOnly || !isRecord(raw) || raw.conversation_id !== null) return true;

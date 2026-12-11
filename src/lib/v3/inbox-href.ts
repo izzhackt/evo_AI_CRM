@@ -18,7 +18,7 @@ export type V3InboxSort = "newest" | "unanswered";
  */
 export type V3InboxTab = "all" | "mine" | "waiting";
 
-/** Вкладка очереди -> параметры чтения списка: «Мои» - ответственный сам сотрудник (438), «Ждут ответа» - `p_waiting_only`. */
+/** Вкладка очереди -> параметры чтения списка: «Мои» - ответственный сам сотрудник (439), «Ждут ответа» - `p_waiting_only`. */
 export function inboxTabListOptions(tab: V3InboxTab): Readonly<{ mineOnly?: true; waitingOnly?: true }> {
   if (tab === "mine") return { mineOnly: true };
   if (tab === "waiting") return { waitingOnly: true };

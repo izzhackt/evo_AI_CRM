@@ -119,12 +119,33 @@ INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_ver
   (pg_temp.p435_id(202), pg_temp.p435_id(102), 'P435 Sales', 'active', 1),
   (pg_temp.p435_id(203), pg_temp.p435_id(103), 'P435 Curator', 'active', 1),
   (pg_temp.p435_id(204), pg_temp.p435_id(104), 'P435 Outsider', 'active', 1);
+-- The chain's published bundles carry no team chat permission for Sales or Curator, so the fixture publishes its own bundle
+-- versions: the current Sales/Curator bundle plus the channels each role reads (general+sales, general+admissions).
+INSERT INTO platform.role_bundle_versions(id, role, version, status, label, published_at)
+  SELECT pg_temp.p435_id(700 + r.n), r.role::platform.business_role, 4350 + r.n, 'draft', 'P435 ' || r.role, NULL
+  FROM (VALUES (2, 'sales'), (3, 'curator')) AS r(n, role);
+INSERT INTO platform.role_bundle_permissions(bundle_id, bundle_role, permission_key)
+  SELECT pg_temp.p435_id(700 + r.n), r.role::platform.business_role, k
+  FROM (VALUES (2, 'sales', 'team.chat.general'), (2, 'sales', 'team.chat.sales'),
+    (3, 'curator', 'team.chat.general'), (3, 'curator', 'team.chat.admissions')) AS r(n, role, k);
+UPDATE platform.role_bundle_versions SET status = 'published', published_at = statement_timestamp()
+  WHERE id IN (pg_temp.p435_id(702), pg_temp.p435_id(703));
 INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id, is_system_admin)
   SELECT pg_temp.p435_id(300 + a.n), pg_temp.p435_id(1), pg_temp.p435_id(200 + a.n), 'active', a.role::platform.business_role,
-    (SELECT id FROM platform.role_bundle_versions WHERE role = a.role::platform.business_role
-       AND status = 'published' ORDER BY version DESC LIMIT 1),
+    CASE WHEN a.n = 1 THEN (SELECT id FROM platform.role_bundle_versions WHERE role = 'admin' AND status = 'published' ORDER BY version DESC LIMIT 1)
+      ELSE pg_temp.p435_id(700 + a.n) END,
     a.role = 'admin'
   FROM (VALUES (1, 'admin'), (2, 'sales'), (3, 'curator')) AS a(n, role);
+-- Access runs through custom staff roles: one organization-wide assignment of the fixture bundle per member.
+INSERT INTO platform.staff_role_definitions(id, organization_id, label, status, current_bundle_id, draft_permission_keys)
+  SELECT pg_temp.p435_id(710 + n), pg_temp.p435_id(1), 'P435 role ' || n, 'active', pg_temp.p435_id(700 + n),
+    CASE n WHEN 2 THEN ARRAY['team.chat.general', 'team.chat.sales'] ELSE ARRAY['team.chat.general', 'team.chat.admissions'] END
+  FROM generate_series(2, 3) AS n;
+INSERT INTO platform.staff_role_bundle_bindings(organization_id, role_id, bundle_id, bundle_version)
+  SELECT pg_temp.p435_id(1), pg_temp.p435_id(710 + n), pg_temp.p435_id(700 + n), 4350 + n FROM generate_series(2, 3) AS n;
+INSERT INTO platform.staff_role_assignments(organization_id, membership_id, role_id, bundle_id, scope_kind, scope_key)
+  SELECT pg_temp.p435_id(1), pg_temp.p435_id(300 + n), pg_temp.p435_id(710 + n), pg_temp.p435_id(700 + n), 'organization', pg_temp.p435_id(1)::TEXT
+  FROM generate_series(2, 3) AS n;
 INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
   assignment_version, granted, actor_kind, reason, request_id)
   SELECT pg_temp.p435_id(1), pg_temp.p435_id(300 + n), pg_temp.p435_id(2), 1, 1, TRUE, 'system',

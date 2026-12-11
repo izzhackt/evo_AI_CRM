@@ -399,7 +399,7 @@ BEGIN
 
   text_body := btrim(p_input ->> 'body');
   IF jsonb_typeof(p_input -> 'body') IS DISTINCT FROM 'string'
-    OR char_length(text_body) NOT BETWEEN CASE WHEN cardinality(attachment_ids) > 0 THEN 0 ELSE 1 END AND 8000
+    OR char_length(text_body) NOT BETWEEN (CASE WHEN cardinality(attachment_ids) > 0 THEN 0 ELSE 1 END) AND 8000
     OR char_length(p_input ->> 'body') > 8000
     OR (p_input ->> 'body') ~ '[\x01-\x08\x0B\x0C\x0E-\x1F\x7F]' THEN
     RAISE EXCEPTION 'team_chat_invalid' USING ERRCODE = '22023';

@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
--- Boundary suite for migration 432 «Быстрые ответы» («/» в поле ответа WhatsApp, владелец 11.12.2026). The runner invokes it
--- right after 432, matched by name so a renumbering keeps the hook. Proven here:
+-- Boundary suite for migration 433 «Быстрые ответы» («/» в поле ответа WhatsApp, владелец 11.12.2026). The runner invokes it
+-- right after 433, matched by name so a renumbering keeps the hook. Proven here:
 --   (a) the empty folder with the code inbox.quick_replies is seeded once per organization that has an active admin; running
 --       the seed again creates nothing; an organization without an admin gets none;
 --   (b) the RPC returns only DIRECT child PAGES of that folder with a non-empty body of at most 3000 characters, sorted by title,
@@ -19,24 +19,24 @@ ALTER TABLE auth.users
   ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS banned_until TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS is_anonymous BOOLEAN NOT NULL DEFAULT FALSE;
-DO $a432_auth_role$
+DO $a433_auth_role$
 BEGIN
   IF to_regprocedure('auth.role()') IS NULL THEN
     EXECUTE $fn$CREATE FUNCTION auth.role() RETURNS TEXT LANGUAGE SQL STABLE SET search_path = '' AS
       'SELECT NULLIF(current_setting(''request.jwt.claims'', TRUE), '''')::JSONB ->> ''role'''$fn$;
   END IF;
 END
-$a432_auth_role$;
+$a433_auth_role$;
 
-CREATE FUNCTION pg_temp.a432_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
+CREATE FUNCTION pg_temp.a433_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
   SELECT ('43200000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
 $$;
-CREATE FUNCTION pg_temp.a432_assert(ok BOOLEAN, message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+CREATE FUNCTION pg_temp.a433_assert(ok BOOLEAN, message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
-  IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A432: %', message; END IF;
+  IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A433: %', message; END IF;
 END
 $$;
-CREATE FUNCTION pg_temp.a432_call(p_who TEXT, p_sql TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
+CREATE FUNCTION pg_temp.a433_call(p_who TEXT, p_sql TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
 DECLARE result JSONB; v_state TEXT; v_message TEXT;
 BEGIN
   BEGIN
@@ -59,156 +59,156 @@ BEGIN
 END
 $$;
 -- user 0 = anon, -1 = service_role, otherwise the auth user number; org = organization number.
-CREATE FUNCTION pg_temp.a432_read(p_user INTEGER, p_org INTEGER) RETURNS JSONB LANGUAGE SQL AS $$
-  SELECT pg_temp.a432_call(
-    CASE p_user WHEN 0 THEN 'anon' WHEN -1 THEN 'service_role' ELSE pg_temp.a432_id(p_user)::TEXT END,
-    format('platform.inbox_quick_replies_v1(%L::UUID)', pg_temp.a432_id(p_org)))
+CREATE FUNCTION pg_temp.a433_read(p_user INTEGER, p_org INTEGER) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.a433_call(
+    CASE p_user WHEN 0 THEN 'anon' WHEN -1 THEN 'service_role' ELSE pg_temp.a433_id(p_user)::TEXT END,
+    format('platform.inbox_quick_replies_v1(%L::UUID)', pg_temp.a433_id(p_org)))
 $$;
-CREATE FUNCTION pg_temp.a432_titles(p_result JSONB) RETURNS TEXT LANGUAGE SQL AS $$
+CREATE FUNCTION pg_temp.a433_titles(p_result JSONB) RETURNS TEXT LANGUAGE SQL AS $$
   SELECT coalesce(string_agg(t ->> 'title', '|' ORDER BY ord), '<none>')
   FROM jsonb_array_elements(p_result -> 'ok') WITH ORDINALITY AS e(t, ord)
 $$;
-CREATE FUNCTION pg_temp.a432_node(p_n INTEGER, p_org INTEGER, p_area TEXT, p_parent INTEGER, p_kind TEXT, p_title TEXT, p_body TEXT)
+CREATE FUNCTION pg_temp.a433_node(p_n INTEGER, p_org INTEGER, p_area TEXT, p_parent INTEGER, p_kind TEXT, p_title TEXT, p_body TEXT)
 RETURNS VOID LANGUAGE SQL AS $$
   INSERT INTO platform_private.kb_nodes(id, organization_id, area, parent_id, kind, title, body, updated_by)
-  VALUES (pg_temp.a432_id(p_n), pg_temp.a432_id(p_org), p_area,
-    CASE WHEN p_parent IS NULL THEN NULL ELSE pg_temp.a432_id(p_parent) END, p_kind, p_title, p_body,
-    CASE p_org WHEN 1 THEN pg_temp.a432_id(301) ELSE pg_temp.a432_id(304) END)
+  VALUES (pg_temp.a433_id(p_n), pg_temp.a433_id(p_org), p_area,
+    CASE WHEN p_parent IS NULL THEN NULL ELSE pg_temp.a433_id(p_parent) END, p_kind, p_title, p_body,
+    CASE p_org WHEN 1 THEN pg_temp.a433_id(301) ELSE pg_temp.a433_id(304) END)
 $$;
 
-SELECT 'A432_INBOX_QUICK_REPLIES_SUITE_START' AS a432_suite_marker;
+SELECT 'A433_INBOX_QUICK_REPLIES_SUITE_START' AS a433_suite_marker;
 
 -- ---------------------------------------------------------------------------
 -- Fixture. Organization 1: system admin 101, rep 102 (sales bundle), member 103 (finance bundle: no communication rights).
 -- Organization 2: admin 104. Organization 3: no admin at all (only a sales member 105).
 -- ---------------------------------------------------------------------------
 INSERT INTO platform.organizations(id, name) VALUES
-  (pg_temp.a432_id(1), 'A432 Fictional organization one'),
-  (pg_temp.a432_id(2), 'A432 Fictional organization two'),
-  (pg_temp.a432_id(3), 'A432 Fictional organization three');
+  (pg_temp.a433_id(1), 'A433 Fictional organization one'),
+  (pg_temp.a433_id(2), 'A433 Fictional organization two'),
+  (pg_temp.a433_id(3), 'A433 Fictional organization three');
 INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
-  SELECT pg_temp.a432_id(10 + n), pg_temp.a432_id(n), 'organization', pg_temp.a432_id(n), 1 FROM generate_series(1, 3) AS n;
+  SELECT pg_temp.a433_id(10 + n), pg_temp.a433_id(n), 'organization', pg_temp.a433_id(n), 1 FROM generate_series(1, 3) AS n;
 INSERT INTO auth.users(id, email, raw_user_meta_data, email_confirmed_at)
-  SELECT pg_temp.a432_id(100 + n), 'a432-' || n || '@example.invalid', '{}'::JSONB, statement_timestamp()
+  SELECT pg_temp.a433_id(100 + n), 'a433-' || n || '@example.invalid', '{}'::JSONB, statement_timestamp()
   FROM unnest(ARRAY[1, 2, 3, 4, 5]) AS n;
 INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version)
-  SELECT pg_temp.a432_id(200 + n), pg_temp.a432_id(100 + n), 'A432 Person ' || n, 'active', 1 FROM unnest(ARRAY[1, 2, 3, 4, 5]) AS n;
+  SELECT pg_temp.a433_id(200 + n), pg_temp.a433_id(100 + n), 'A433 Person ' || n, 'active', 1 FROM unnest(ARRAY[1, 2, 3, 4, 5]) AS n;
 INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id, is_system_admin)
-  SELECT pg_temp.a432_id(300 + a.n), pg_temp.a432_id(a.org), pg_temp.a432_id(200 + a.n), 'active', a.role::platform.business_role,
+  SELECT pg_temp.a433_id(300 + a.n), pg_temp.a433_id(a.org), pg_temp.a433_id(200 + a.n), 'active', a.role::platform.business_role,
     (SELECT id FROM platform.role_bundle_versions WHERE role = a.role::platform.business_role
        AND status = 'published' ORDER BY version DESC LIMIT 1),
     a.role = 'admin'
   FROM (VALUES (1, 1, 'admin'), (2, 1, 'sales'), (3, 1, 'finance'), (4, 2, 'admin'), (5, 3, 'sales')) AS a(n, org, role);
 INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
   assignment_version, granted, actor_kind, reason, request_id)
-  SELECT pg_temp.a432_id(a.org), pg_temp.a432_id(300 + a.n), pg_temp.a432_id(10 + a.org), 1, 1, TRUE, 'system',
-    'A432 synthetic organization scope', pg_temp.a432_id(600 + a.n)
+  SELECT pg_temp.a433_id(a.org), pg_temp.a433_id(300 + a.n), pg_temp.a433_id(10 + a.org), 1, 1, TRUE, 'system',
+    'A433 synthetic organization scope', pg_temp.a433_id(600 + a.n)
   FROM (VALUES (1, 1), (2, 1), (3, 1), (4, 2), (5, 3)) AS a(n, org);
 -- Staff roles: the published sales and finance bundles, bound to organization-wide roles for members 102 and 103 (member 105 has no role).
 INSERT INTO platform.staff_role_definitions(id, organization_id, label, current_bundle_id)
-  SELECT pg_temp.a432_id(700 + a.n), pg_temp.a432_id(a.org), 'A432 role ' || a.n,
+  SELECT pg_temp.a433_id(700 + a.n), pg_temp.a433_id(a.org), 'A433 role ' || a.n,
     (SELECT id FROM platform.role_bundle_versions WHERE role = a.role::platform.business_role AND status = 'published'
        ORDER BY version DESC LIMIT 1)
   FROM (VALUES (2, 1, 'sales'), (3, 1, 'finance')) AS a(n, org, role);
 INSERT INTO platform.staff_role_bundle_bindings(organization_id, role_id, bundle_id, bundle_version)
   SELECT d.organization_id, d.id, d.current_bundle_id, b.version
   FROM platform.staff_role_definitions d JOIN platform.role_bundle_versions b ON b.id = d.current_bundle_id
-  WHERE d.organization_id = pg_temp.a432_id(1);
+  WHERE d.organization_id = pg_temp.a433_id(1);
 INSERT INTO platform.staff_role_assignments(organization_id, membership_id, role_id, bundle_id, scope_kind, scope_key)
-  SELECT d.organization_id, pg_temp.a432_id(300 + n.n), d.id, d.current_bundle_id, 'organization', d.organization_id::TEXT
+  SELECT d.organization_id, pg_temp.a433_id(300 + n.n), d.id, d.current_bundle_id, 'organization', d.organization_id::TEXT
   FROM platform.staff_role_definitions d
-  JOIN (VALUES (pg_temp.a432_id(702), 2), (pg_temp.a432_id(703), 3)) AS n(role_id, n) ON n.role_id = d.id
-  WHERE d.organization_id = pg_temp.a432_id(1);
+  JOIN (VALUES (pg_temp.a433_id(702), 2), (pg_temp.a433_id(703), 3)) AS n(role_id, n) ON n.role_id = d.id
+  WHERE d.organization_id = pg_temp.a433_id(1);
 
 -- ---------------------------------------------------------------------------
 -- (a) the seed
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a432_assert(platform_private.inbox_quick_replies_seed_v1() >= 2, 'the seed creates the folders of organizations with an admin');
-SELECT pg_temp.a432_assert((SELECT count(*) FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies'
-    AND organization_id IN (pg_temp.a432_id(1), pg_temp.a432_id(2))) = 2, 'one folder for each of the two organizations with an admin');
-SELECT pg_temp.a432_assert(NOT EXISTS (SELECT 1 FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies'
-    AND organization_id = pg_temp.a432_id(3)), 'an organization without an admin gets no folder');
-SELECT pg_temp.a432_assert((SELECT bool_and(area = 'internal' AND kind = 'folder' AND parent_id IS NULL AND body = ''
+SELECT pg_temp.a433_assert(platform_private.inbox_quick_replies_seed_v1() >= 2, 'the seed creates the folders of organizations with an admin');
+SELECT pg_temp.a433_assert((SELECT count(*) FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies'
+    AND organization_id IN (pg_temp.a433_id(1), pg_temp.a433_id(2))) = 2, 'one folder for each of the two organizations with an admin');
+SELECT pg_temp.a433_assert(NOT EXISTS (SELECT 1 FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies'
+    AND organization_id = pg_temp.a433_id(3)), 'an organization without an admin gets no folder');
+SELECT pg_temp.a433_assert((SELECT bool_and(area = 'internal' AND kind = 'folder' AND parent_id IS NULL AND body = ''
       AND deleted_at IS NULL AND archived_at IS NULL AND blob_id IS NULL) FROM platform_private.kb_nodes
-    WHERE source_key = 'inbox.quick_replies' AND organization_id IN (pg_temp.a432_id(1), pg_temp.a432_id(2))),
+    WHERE source_key = 'inbox.quick_replies' AND organization_id IN (pg_temp.a433_id(1), pg_temp.a433_id(2))),
   'the folder is an empty live folder in the internal area');
-SELECT pg_temp.a432_assert((SELECT updated_by FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies'
-    AND organization_id = pg_temp.a432_id(1)) = pg_temp.a432_id(301), 'the folder belongs to the organization admin');
-SELECT pg_temp.a432_assert(platform_private.inbox_quick_replies_seed_v1() = 0, 'running the seed again creates nothing');
-SELECT pg_temp.a432_assert((SELECT count(*) FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies'
-    AND organization_id IN (pg_temp.a432_id(1), pg_temp.a432_id(2))) = 2, 'still one folder per organization');
+SELECT pg_temp.a433_assert((SELECT updated_by FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies'
+    AND organization_id = pg_temp.a433_id(1)) = pg_temp.a433_id(301), 'the folder belongs to the organization admin');
+SELECT pg_temp.a433_assert(platform_private.inbox_quick_replies_seed_v1() = 0, 'running the seed again creates nothing');
+SELECT pg_temp.a433_assert((SELECT count(*) FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies'
+    AND organization_id IN (pg_temp.a433_id(1), pg_temp.a433_id(2))) = 2, 'still one folder per organization');
 
 -- ---------------------------------------------------------------------------
 -- Content. The folder ids are looked up by code.
 -- ---------------------------------------------------------------------------
-SELECT id AS a432_folder1 FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies' AND organization_id = pg_temp.a432_id(1) \gset
-SELECT id AS a432_folder2 FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies' AND organization_id = pg_temp.a432_id(2) \gset
-SELECT pg_temp.a432_assert(pg_temp.a432_read(101, 1) = '{"ok": []}'::JSONB, 'an empty folder reads as []');
+SELECT id AS a433_folder1 FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies' AND organization_id = pg_temp.a433_id(1) \gset
+SELECT id AS a433_folder2 FROM platform_private.kb_nodes WHERE source_key = 'inbox.quick_replies' AND organization_id = pg_temp.a433_id(2) \gset
+SELECT pg_temp.a433_assert(pg_temp.a433_read(101, 1) = '{"ok": []}'::JSONB, 'an empty folder reads as []');
 
-SELECT pg_temp.a432_node(401, 1, 'internal', NULL, 'page', 'Цены на обучение', 'От 3000 долларов в год.');
-SELECT pg_temp.a432_node(402, 1, 'internal', NULL, 'page', 'Реквизиты для оплаты', 'Оплата на счёт 0000 0000.');
-SELECT pg_temp.a432_node(403, 1, 'internal', NULL, 'page', 'Ровно три тысячи', repeat('я', 3000));
-SELECT pg_temp.a432_node(404, 1, 'internal', NULL, 'page', 'Слишком длинный', repeat('я', 3001));
-SELECT pg_temp.a432_node(405, 1, 'internal', NULL, 'page', 'Пустой текст', '   ');
-SELECT pg_temp.a432_node(406, 1, 'internal', NULL, 'page', 'Удалённый', 'удалён');
-SELECT pg_temp.a432_node(407, 1, 'internal', NULL, 'page', 'В архиве', 'архив');
-SELECT pg_temp.a432_node(408, 1, 'internal', NULL, 'file', 'Файл без текста', '');
-SELECT pg_temp.a432_node(409, 1, 'internal', NULL, 'folder', 'Вложенная папка', '');
-SELECT pg_temp.a432_node(410, 1, 'internal', NULL, 'page', 'Страница во вложенной папке', 'вложено');
-SELECT pg_temp.a432_node(411, 1, 'internal', NULL, 'page', 'Страница вне папки', 'в корне базы');
-SELECT pg_temp.a432_node(412, 2, 'internal', NULL, 'page', 'Чужие реквизиты', 'другая организация');
-UPDATE platform_private.kb_nodes SET version = version + 1, parent_id = :'a432_folder1'
-  WHERE id IN (SELECT pg_temp.a432_id(n) FROM generate_series(401, 409) AS n);
-UPDATE platform_private.kb_nodes SET version = version + 1, parent_id = pg_temp.a432_id(409) WHERE id = pg_temp.a432_id(410);
-UPDATE platform_private.kb_nodes SET version = version + 1, parent_id = :'a432_folder2' WHERE id = pg_temp.a432_id(412);
-UPDATE platform_private.kb_nodes SET version = version + 1, deleted_at = now() WHERE id = pg_temp.a432_id(406);
-UPDATE platform_private.kb_nodes SET version = version + 1, archived_at = now() WHERE id = pg_temp.a432_id(407);
+SELECT pg_temp.a433_node(401, 1, 'internal', NULL, 'page', 'Цены на обучение', 'От 3000 долларов в год.');
+SELECT pg_temp.a433_node(402, 1, 'internal', NULL, 'page', 'Реквизиты для оплаты', 'Оплата на счёт 0000 0000.');
+SELECT pg_temp.a433_node(403, 1, 'internal', NULL, 'page', 'Ровно три тысячи', repeat('я', 3000));
+SELECT pg_temp.a433_node(404, 1, 'internal', NULL, 'page', 'Слишком длинный', repeat('я', 3001));
+SELECT pg_temp.a433_node(405, 1, 'internal', NULL, 'page', 'Пустой текст', '   ');
+SELECT pg_temp.a433_node(406, 1, 'internal', NULL, 'page', 'Удалённый', 'удалён');
+SELECT pg_temp.a433_node(407, 1, 'internal', NULL, 'page', 'В архиве', 'архив');
+SELECT pg_temp.a433_node(408, 1, 'internal', NULL, 'file', 'Файл без текста', '');
+SELECT pg_temp.a433_node(409, 1, 'internal', NULL, 'folder', 'Вложенная папка', '');
+SELECT pg_temp.a433_node(410, 1, 'internal', NULL, 'page', 'Страница во вложенной папке', 'вложено');
+SELECT pg_temp.a433_node(411, 1, 'internal', NULL, 'page', 'Страница вне папки', 'в корне базы');
+SELECT pg_temp.a433_node(412, 2, 'internal', NULL, 'page', 'Чужие реквизиты', 'другая организация');
+UPDATE platform_private.kb_nodes SET version = version + 1, parent_id = :'a433_folder1'
+  WHERE id IN (SELECT pg_temp.a433_id(n) FROM generate_series(401, 409) AS n);
+UPDATE platform_private.kb_nodes SET version = version + 1, parent_id = pg_temp.a433_id(409) WHERE id = pg_temp.a433_id(410);
+UPDATE platform_private.kb_nodes SET version = version + 1, parent_id = :'a433_folder2' WHERE id = pg_temp.a433_id(412);
+UPDATE platform_private.kb_nodes SET version = version + 1, deleted_at = now() WHERE id = pg_temp.a433_id(406);
+UPDATE platform_private.kb_nodes SET version = version + 1, archived_at = now() WHERE id = pg_temp.a433_id(407);
 
 -- (b)/(c) who reads what
-SELECT pg_temp.a432_read(102, 1) AS a432_rep \gset
-SELECT pg_temp.a432_assert(:'a432_rep'::JSONB ? 'ok',
-  'a rep with communication.read.full gets the list: ' || :'a432_rep');
-SELECT pg_temp.a432_assert(pg_temp.a432_titles(:'a432_rep'::JSONB) = 'Реквизиты для оплаты|Ровно три тысячи|Цены на обучение',
-  'only direct non-empty pages up to 3000 characters, sorted by title: ' || pg_temp.a432_titles(:'a432_rep'::JSONB));
-SELECT pg_temp.a432_assert((SELECT bool_and(ARRAY(SELECT jsonb_object_keys(e)) @> ARRAY['id', 'title', 'body']
-      AND (SELECT count(*) FROM jsonb_object_keys(e)) = 3) FROM jsonb_array_elements(:'a432_rep'::JSONB -> 'ok') AS e),
+SELECT pg_temp.a433_read(102, 1) AS a433_rep \gset
+SELECT pg_temp.a433_assert(:'a433_rep'::JSONB ? 'ok',
+  'a rep with communication.read.full gets the list: ' || :'a433_rep');
+SELECT pg_temp.a433_assert(pg_temp.a433_titles(:'a433_rep'::JSONB) = 'Реквизиты для оплаты|Ровно три тысячи|Цены на обучение',
+  'only direct non-empty pages up to 3000 characters, sorted by title: ' || pg_temp.a433_titles(:'a433_rep'::JSONB));
+SELECT pg_temp.a433_assert((SELECT bool_and(ARRAY(SELECT jsonb_object_keys(e)) @> ARRAY['id', 'title', 'body']
+      AND (SELECT count(*) FROM jsonb_object_keys(e)) = 3) FROM jsonb_array_elements(:'a433_rep'::JSONB -> 'ok') AS e),
   'each item is exactly {id, title, body}');
-SELECT pg_temp.a432_assert((:'a432_rep'::JSONB #>> '{ok,0,id}')::UUID = pg_temp.a432_id(402) AND (:'a432_rep'::JSONB #>> '{ok,0,body}') = 'Оплата на счёт 0000 0000.',
+SELECT pg_temp.a433_assert((:'a433_rep'::JSONB #>> '{ok,0,id}')::UUID = pg_temp.a433_id(402) AND (:'a433_rep'::JSONB #>> '{ok,0,body}') = 'Оплата на счёт 0000 0000.',
   'the item carries the page id and the full text');
-SELECT pg_temp.a432_assert(pg_temp.a432_read(101, 1) = :'a432_rep'::JSONB, 'the system admin reads the same list');
-SELECT pg_temp.a432_assert(pg_temp.a432_read(103, 1) ->> 'error' = '42501', 'a member without communication.read.full is refused: ' || pg_temp.a432_read(103, 1)::TEXT);
-SELECT pg_temp.a432_assert(pg_temp.a432_read(104, 1) ->> 'error' = '42501', 'another organization''s admin is refused');
-SELECT pg_temp.a432_assert(pg_temp.a432_read(102, 2) ->> 'error' = '42501', 'a rep asking for another organization is refused');
-SELECT pg_temp.a432_assert(pg_temp.a432_read(105, 1) ->> 'error' = '42501', 'a member of a third organization is refused');
-SELECT pg_temp.a432_assert(pg_temp.a432_read(0, 1) ->> 'error' = '42501', 'anon is refused');
-SELECT pg_temp.a432_assert(pg_temp.a432_read(-1, 1) ->> 'error' = '42501', 'service_role is refused');
-SELECT pg_temp.a432_assert(pg_temp.a432_call(pg_temp.a432_id(102)::TEXT, 'platform.inbox_quick_replies_v1(NULL::UUID)') ->> 'error' = '42501', 'a NULL organization is refused');
-SELECT pg_temp.a432_assert(pg_temp.a432_call(pg_temp.a432_id(102)::TEXT, 'platform_private.inbox_quick_replies_seed_v1()') ->> 'error' = '42501',
+SELECT pg_temp.a433_assert(pg_temp.a433_read(101, 1) = :'a433_rep'::JSONB, 'the system admin reads the same list');
+SELECT pg_temp.a433_assert(pg_temp.a433_read(103, 1) ->> 'error' = '42501', 'a member without communication.read.full is refused: ' || pg_temp.a433_read(103, 1)::TEXT);
+SELECT pg_temp.a433_assert(pg_temp.a433_read(104, 1) ->> 'error' = '42501', 'another organization''s admin is refused');
+SELECT pg_temp.a433_assert(pg_temp.a433_read(102, 2) ->> 'error' = '42501', 'a rep asking for another organization is refused');
+SELECT pg_temp.a433_assert(pg_temp.a433_read(105, 1) ->> 'error' = '42501', 'a member of a third organization is refused');
+SELECT pg_temp.a433_assert(pg_temp.a433_read(0, 1) ->> 'error' = '42501', 'anon is refused');
+SELECT pg_temp.a433_assert(pg_temp.a433_read(-1, 1) ->> 'error' = '42501', 'service_role is refused');
+SELECT pg_temp.a433_assert(pg_temp.a433_call(pg_temp.a433_id(102)::TEXT, 'platform.inbox_quick_replies_v1(NULL::UUID)') ->> 'error' = '42501', 'a NULL organization is refused');
+SELECT pg_temp.a433_assert(pg_temp.a433_call(pg_temp.a433_id(102)::TEXT, 'platform_private.inbox_quick_replies_seed_v1()') ->> 'error' = '42501',
   'the seed helper is closed to clients');
 
 -- (e) the other organization
-SELECT pg_temp.a432_assert(pg_temp.a432_titles(pg_temp.a432_read(104, 2)) = 'Чужие реквизиты', 'organization 2 sees only its own page');
+SELECT pg_temp.a433_assert(pg_temp.a433_titles(pg_temp.a433_read(104, 2)) = 'Чужие реквизиты', 'organization 2 sees only its own page');
 
 -- (d) the code is the key
-UPDATE platform_private.kb_nodes SET version = version + 1, title = 'Скрипты менеджеров' WHERE id = :'a432_folder1';
-SELECT pg_temp.a432_assert(pg_temp.a432_read(102, 1) = :'a432_rep'::JSONB, 'renaming the folder keeps the list working');
-UPDATE platform_private.kb_nodes SET version = version + 1, archived_at = now() WHERE id = :'a432_folder1';
-SELECT pg_temp.a432_assert(pg_temp.a432_read(102, 1) = '{"ok": []}'::JSONB, 'an archived folder gives []');
-UPDATE platform_private.kb_nodes SET version = version + 1, archived_at = NULL, deleted_at = now() WHERE id = :'a432_folder1';
-SELECT pg_temp.a432_assert(pg_temp.a432_read(102, 1) = '{"ok": []}'::JSONB, 'a deleted folder gives []');
-UPDATE platform_private.kb_nodes SET version = version + 1, deleted_at = NULL WHERE id = :'a432_folder1';
-SELECT pg_temp.a432_assert(pg_temp.a432_read(102, 1) = :'a432_rep'::JSONB, 'a restored folder works again');
+UPDATE platform_private.kb_nodes SET version = version + 1, title = 'Скрипты менеджеров' WHERE id = :'a433_folder1';
+SELECT pg_temp.a433_assert(pg_temp.a433_read(102, 1) = :'a433_rep'::JSONB, 'renaming the folder keeps the list working');
+UPDATE platform_private.kb_nodes SET version = version + 1, archived_at = now() WHERE id = :'a433_folder1';
+SELECT pg_temp.a433_assert(pg_temp.a433_read(102, 1) = '{"ok": []}'::JSONB, 'an archived folder gives []');
+UPDATE platform_private.kb_nodes SET version = version + 1, archived_at = NULL, deleted_at = now() WHERE id = :'a433_folder1';
+SELECT pg_temp.a433_assert(pg_temp.a433_read(102, 1) = '{"ok": []}'::JSONB, 'a deleted folder gives []');
+UPDATE platform_private.kb_nodes SET version = version + 1, deleted_at = NULL WHERE id = :'a433_folder1';
+SELECT pg_temp.a433_assert(pg_temp.a433_read(102, 1) = :'a433_rep'::JSONB, 'a restored folder works again');
 -- A page moved out of the folder disappears from the list.
-UPDATE platform_private.kb_nodes SET version = version + 1, parent_id = NULL WHERE id = pg_temp.a432_id(401);
-SELECT pg_temp.a432_assert(pg_temp.a432_titles(pg_temp.a432_read(102, 1)) = 'Реквизиты для оплаты|Ровно три тысячи', 'a page moved out of the folder leaves the list');
+UPDATE platform_private.kb_nodes SET version = version + 1, parent_id = NULL WHERE id = pg_temp.a433_id(401);
+SELECT pg_temp.a433_assert(pg_temp.a433_titles(pg_temp.a433_read(102, 1)) = 'Реквизиты для оплаты|Ровно три тысячи', 'a page moved out of the folder leaves the list');
 
 -- Posture: the new function is a definer with a fixed search_path and no PUBLIC/anon/service_role grant.
-SELECT pg_temp.a432_assert((SELECT p.prosecdef AND p.proconfig @> ARRAY['search_path=""'] FROM pg_proc p
+SELECT pg_temp.a433_assert((SELECT p.prosecdef AND p.proconfig @> ARRAY['search_path=""'] FROM pg_proc p
     WHERE p.oid = 'platform.inbox_quick_replies_v1(uuid)'::regprocedure), 'security definer with search_path = ''''');
-SELECT pg_temp.a432_assert(has_function_privilege('authenticated', 'platform.inbox_quick_replies_v1(uuid)', 'EXECUTE')
+SELECT pg_temp.a433_assert(has_function_privilege('authenticated', 'platform.inbox_quick_replies_v1(uuid)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'platform.inbox_quick_replies_v1(uuid)', 'EXECUTE')
   AND NOT has_function_privilege('service_role', 'platform.inbox_quick_replies_v1(uuid)', 'EXECUTE'),
   'only authenticated may execute the read');
 
-SELECT 'A432_INBOX_QUICK_REPLIES_SUITE_PASSED' AS a432_suite_marker;
+SELECT 'A433_INBOX_QUICK_REPLIES_SUITE_PASSED' AS a433_suite_marker;
 ROLLBACK;

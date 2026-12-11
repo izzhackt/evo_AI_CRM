@@ -1,19 +1,19 @@
--- 432_platform_inbox_quick_replies: «/» в поле ответа WhatsApp берёт короткие тексты из папки «Базы знаний».
+-- 433_platform_inbox_quick_replies: «/» в поле ответа WhatsApp берёт короткие тексты из папки «Базы знаний».
 -- Папка опознаётся постоянным кодом source_key = 'inbox.quick_replies', а не названием (его можно менять).
--- Forward-only: повтор - a432_already_applied. Хук набора в scripts/test-runners/test-postgres-authorization.sh привязан к имени файла.
+-- Forward-only: повтор - a433_already_applied. Хук набора в scripts/test-runners/test-postgres-authorization.sh привязан к имени файла.
 -- Аддитивно: новых таблиц нет; читает только сотрудник с правом communication.read.full (им открывается /inbox: capability messaging.read).
 BEGIN;
 
-DO $a432_guard$
+DO $a433_guard$
 BEGIN
   IF to_regprocedure('platform.inbox_quick_replies_v1(uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a432_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a433_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.kb_nodes') IS NULL OR to_regprocedure('platform_private.staff_has_permission(uuid,uuid,text)') IS NULL THEN
-    RAISE EXCEPTION 'a432_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a433_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
 END
-$a432_guard$;
+$a433_guard$;
 
 -- Пустая папка в «Внутренней базе EVO» каждой организации с активным администратором (у администратора нет другого
 -- способа задать source_key: интерфейс «Базы знаний» его не показывает). Тексты в неё кладёт администратор.

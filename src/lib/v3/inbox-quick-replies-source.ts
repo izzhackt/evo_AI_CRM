@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { parseQuickReplies, type QuickReply } from "./quick-replies.ts";
 
 /**
- * Короткие страницы папки «Базы знаний» с кодом `inbox.quick_replies` (миграция 432). Права проверяет база:
+ * Короткие страницы папки «Базы знаний» с кодом `inbox.quick_replies` (миграция 433). Права проверяет база:
  * RPC отдаёт список только сотруднику с правом `communication.read.full` (capability `messaging.read` страницы `/inbox`) и только страницы этой папки; чтения «Базы знаний»
  * (`kb_query_v1`) остаются для администратора. Сбой — пустой список: поле ответа без «/» остаётся рабочим.
  */

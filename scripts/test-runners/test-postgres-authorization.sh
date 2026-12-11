@@ -4267,6 +4267,19 @@ SQL
       -f /workspace/supabase/tests/platform_admissions_direct_update.sql
   fi
 
+  # Phone and interest direction of a lead edited after creation (owner 11.12.2026, WhatsApp side panel).
+  # Matched by name, not number, so a renumbering at merge keeps the hook. The suite proves the access gate
+  # (Admin allowed; a Student, a member without the lead sales permission, no membership, anon and service_role
+  # refused), the canonical +country phone, invalid input, the stale expected value (PT409), a number of
+  # another active client refused in any spelling while an inactive client's number is free, that conversation
+  # links are not touched, the five directions and clearing, idempotent replay and request-id conflicts, the
+  # audit event with the last four digits only, and the posture of the new objects.
+  if [[ "$(basename "$migration")" == *_platform_lead_phone_direction_edit.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_phone_direction_edit.sql
+  fi
+
   # «Телефония Beeline KG», срез T1a (схема и RLS; docs/EVO_TELEPHONY_PLAN_
   # 2026-10-16.md §5.2, §6, §7.1; ADR 0033). Matched by name, not number, so a
   # renumbering at merge keeps the hook. The suite proves, with no telephony

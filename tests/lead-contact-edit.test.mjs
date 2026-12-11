@@ -1,4 +1,4 @@
-// Правка телефона и направления лида после создания (миграция 438). Код действия, источника и разбора форм
+// Правка телефона и направления лида после создания (миграция 439). Код действия, источника и разбора форм
 // исполняется на подставленных границах (Supabase, права, кэш); сами функции базы, права и отказы проверяет
 // supabase/tests/platform_lead_phone_direction_edit.sql. Данные — выдуманные.
 import assert from "node:assert/strict";
@@ -175,7 +175,7 @@ test("the phone and direction actions pass strict input to the source and refres
 });
 
 // Один список направлений в трёх слоях: колонка leads.interest_direction (CHECK, 143), обе функции создания
-// лида (143, 174) и TypeScript. Миграция 438 список не повторяет (его держит CHECK колонки).
+// лида (143, 174) и TypeScript. Миграция 439 список не повторяет (его держит CHECK колонки).
 test("the directions of the TypeScript contract equal the SQL list of the column CHECK and the creation functions", () => {
   const codes = (text) => [...text.matchAll(/'([A-Z]{2})'/gu)].map((match) => match[1]).sort();
   const ts_ = Object.keys(LEAD_DIRECTIONS).sort();
@@ -184,6 +184,6 @@ test("the directions of the TypeScript contract equal the SQL list of the column
   assert.deepEqual(codes(m143.match(/p_interest_direction NOT IN \(([^)]*)\)/u)[1]), ts_, "create_manual_sales_lead");
   const m174 = read("supabase/migrations/174_platform_sales_report_handoff.sql");
   assert.deepEqual(codes(m174.match(/p_interest_direction NOT IN \(([^)]*)\)/u)[1]), ts_, "sales report handoff");
-  assert.doesNotMatch(read("supabase/migrations/438_platform_lead_phone_direction_edit.sql").replace(/--[^\n]*\n/gu, ""), /'(CN|MY|EU|AE|TR)'/u,
-    "438 keeps no second list: the column CHECK is the one");
+  assert.doesNotMatch(read("supabase/migrations/439_platform_lead_phone_direction_edit.sql").replace(/--[^\n]*\n/gu, ""), /'(CN|MY|EU|AE|TR)'/u,
+    "439 keeps no second list: the column CHECK is the one");
 });

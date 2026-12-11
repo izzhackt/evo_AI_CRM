@@ -598,7 +598,7 @@ test("transcript: «Автоответчик» rows carry the responsible member
   assert.equal(speakerPrefix(chat), "Автоответчик, от имени Айгерим Синтетическая:");
   assert.equal(autoreplyOnBehalf("Айгерим Синтетическая"), "от имени Айгерим Синтетическая");
   assert.equal(autoreplyOnBehalf(null), null);
-  assert.equal(originWord({ ...chat, origin: "crm", senderIsViewer: true }), "из CRM, вы");
+  assert.equal(originWord({ ...chat, origin: "crm", senderIsViewer: true }), "вы");
 });
 
 const attempt = (fields = {}) => ({

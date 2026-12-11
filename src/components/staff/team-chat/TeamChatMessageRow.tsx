@@ -10,6 +10,7 @@ import { plainTextLinks } from "@/lib/plain-text-links";
 import { noteStaleDeployment } from "@/lib/stale-deployment";
 import { Icon } from "@/components/icons";
 import { QUEUE_CONFIRM } from "@/components/staff/queue/queue-buttons";
+import { TeamChatAttachments } from "./TeamChatAttachments";
 import styles from "./team-chat.module.css";
 
 export type TeamChatDeletionAttempt = { message: TeamChatMessage; requestId: string; isOwn: boolean };
@@ -46,9 +47,10 @@ export function TeamChatMessageRow({ message, quote, ownMembershipId, canModerat
         {quote ? <button id={`team-quote-${message.id}`} type="button" className={styles.quote} onClick={() => onQuote(quote.id)} aria-label={`Перейти к сообщению ${quote.authorName}`}>
           <strong>{quote.authorName}</strong><span>{quote.deletedAt ? "Сообщение удалено" : quote.bodyPreview}</span>
         </button> : null}
-        {message.deletedAt ? <p className={styles.muted}>Сообщение удалено</p> : <p className={`t-body-compact ${styles.body}`} data-chat-body={isOwn ? undefined : message.id.toLowerCase()}>
+        {message.deletedAt ? <p className={styles.muted}>Сообщение удалено</p> : message.body ? <p className={`t-body-compact ${styles.body}`} data-chat-body={isOwn ? undefined : message.id.toLowerCase()}>
           {plainTextLinks(message.body).map((part, index) => part.href ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2">{part.text}</a> : part.text)}
-        </p>}
+        </p> : null}
+        {!message.deletedAt && message.attachments?.length ? <TeamChatAttachments attachments={message.attachments} /> : null}
         {!message.deletedAt && mentionedNames.length ? <p className={styles.mentionNames}>@{mentionedNames.join(", @")}</p> : null}
         {/* Время и действия — в строке самого пузыря, а не отдельной строкой под ним: сообщение занимает меньше высоты. */}
         <div className={`${styles.messageActions} ${styles.messageFooter}`}>

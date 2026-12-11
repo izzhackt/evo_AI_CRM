@@ -39,3 +39,12 @@ export function parseSalesRateInput(value: string | null | undefined): number | 
   const rate = Number(text);
   return rate > 0 && rate <= 100000 ? rate : null;
 }
+
+const rateNumber = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 4 });
+
+/** «1 USD = 87,5 KGS · EUR — не задан»; ни одного курса и ни одной оплаты в другой валюте — ничего. */
+export function salesRateText(rates: SalesEvoRates | null, needed: boolean): string | null {
+  if (rates === null) return needed ? "Курс EVO не прочитан: долг по оплате в другой валюте не посчитан." : null;
+  const parts = SALES_RATE_CURRENCIES.map((code) => (rates[code] ? `1 ${code} = ${rateNumber.format(rates[code]!)} KGS` : `${code} — не задан`));
+  return needed || SALES_RATE_CURRENCIES.some((code) => rates[code]) ? `Курс EVO: ${parts.join(" · ")}` : null;
+}

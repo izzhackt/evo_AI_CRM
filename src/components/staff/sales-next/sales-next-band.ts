@@ -1,6 +1,8 @@
 import type { SalesRegisterRow, SalesRegisterWorkspace } from "@/lib/platform-sales-register-contract";
 import type { SalesCountRead } from "@/lib/sales-numbers-contract";
-import { SALES_RATE_CURRENCIES, type SalesEvoRates } from "@/lib/sales-evo-rate";
+import { salesRateText, type SalesEvoRates } from "@/lib/sales-evo-rate";
+
+export { salesRateText };
 import { recordsWord } from "@/lib/sales-register-view";
 import { salesManagerTotals, type SalesAmount, type SalesReportTotals } from "@/lib/sales-report-totals";
 
@@ -10,15 +12,6 @@ import type { SalesBandData, SalesBandNote, SalesManagersData } from "./sales-ne
 const records = (count: number) => `${count.toLocaleString("ru-RU")} ${recordsWord(count)}`;
 const sales = (count: number) => `${count.toLocaleString("ru-RU")} ${count % 10 === 1 && count % 100 !== 11 ? "продаже" : "продажам"}`;
 const amounts = (list: readonly SalesAmount[]) => list.map((item) => salesMoney(item.minor, item.currency) ?? "");
-const rateNumber = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 4 });
-
-/** «1 USD = 87,5 KGS · EUR — не задан»; ни одного курса и ни одной оплаты в другой валюте — ничего. */
-export function salesRateText(rates: SalesEvoRates | null, needed: boolean): string | null {
-  if (rates === null) return needed ? "Курс EVO не прочитан: долг по оплате в другой валюте не посчитан." : null;
-  const parts = SALES_RATE_CURRENCIES.map((code) => (rates[code] ? `1 ${code} = ${rateNumber.format(rates[code]!)} KGS` : `${code} — не задан`));
-  return needed || SALES_RATE_CURRENCIES.some((code) => rates[code]) ? `Курс EVO: ${parts.join(" · ")}` : null;
-}
-
 /**
  * Сводка «Отчёта продаж» (11.12.2026): «Продажи» против плана, стоимость, оплачено и долг — из тех же строк, что таблица и «Продажи по
  * менеджерам» (`totals`, по дате продажи). Строки не прочитаны целиком — число из `staff_sales_count_v1` (то же правило), денег нет.

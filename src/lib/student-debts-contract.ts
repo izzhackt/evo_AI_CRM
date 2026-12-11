@@ -1,21 +1,23 @@
 import { parseSalesUuid } from "./platform-sales-register-contract.ts";
+import type { SalesEvoRates } from "./sales-evo-rate.ts";
 
 /**
  * «Долги студентов» (миграция 332, `platform.student_debts_v1`): строка — одно дело в одной валюте; стоимость договора, оплачено
- * (платежи минус возвраты) и долг в минимальных единицах валюты как хранятся, без пересчёта. Разбор строгий: ответ другой формы —
+ * (платежи минус возвраты; оплата в другой валюте — по «Курсу EVO», миграция 428) и долг в минимальных единицах валюты. Разбор строгий: ответ другой формы —
  * ошибка, а не пустая таблица.
  */
 export type StudentDebtRow = Readonly<{
   /** `student_cases.target_country` как хранится: код (`CN`), прежнее `China` или пусто (дела передачи из продаж и анкет). */
   caseId: string; studentName: string; country: string | null; direction: string | null; curator: string | null;
   currency: string; costMinor: number; paidMinor: number; debtMinor: number;
-  /** У дела есть оплаты в другой валюте, которых эта строка не видит (в долг они не вычитаются). */
+  /** У взноса есть оплата в другой валюте без «Курса EVO» для неё: в долг она не вычтена (с 428; до неё — любая оплата в другой валюте). */
   hasOtherCurrencyPayments: boolean;
 }>;
 export type StudentDebtTotal = Readonly<{ currency: string; costMinor: number; paidMinor: number; debtMinor: number; caseCount: number }>;
 export type StudentDebts = Readonly<{ rows: readonly StudentDebtRow[]; totals: readonly StudentDebtTotal[]; caseRowCount: number; truncated: boolean }>;
 export type StudentDebtsRead =
-  | Readonly<{ status: "available"; debts: StudentDebts }>
+  /** `rates` — «Курс EVO», по которому база пересчитала оплаты в другой валюте (428); null — курс не прочитан (нет права на отчёт продаж). */
+  | Readonly<{ status: "available"; debts: StudentDebts; rates?: SalesEvoRates | null }>
   | Readonly<{ status: "denied" }>
   | Readonly<{ status: "unavailable" }>;
 

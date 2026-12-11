@@ -8,6 +8,7 @@
  * разметка сервера и гидратация совпадают и около полуночи.
  */
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
+import { shortPersonName } from "../../components/staff/queue/person-name.ts";
 import type { V3InboxMessageMedia } from "./inbox-media.ts";
 import { WAZZUP_READ_ONLY_LINE } from "./wazzup-words.ts";
 
@@ -194,6 +195,43 @@ export function chatDayLabel(iso: string, readAt: string): string {
   return DAY_MONTH_YEAR.format(date).replace(/\s*г\.$/u, "");
 }
 
+/**
+ * Время в строке списка «WhatsApp» (решение владельца 11.12.2026): «13:40» сегодня, «Вчера», «05.10» в этом году,
+ * «05.10.2025» раньше; по Бишкеку, «сегодня» считается от момента чтения на сервере (`readAt`).
+ */
+export function inboxListTime(iso: string, readAt: string): string {
+  const date = validDate(iso);
+  const now = validDate(readAt);
+  if (!date) return "";
+  if (!now) return TIME.format(date);
+  const day = DAY_KEY.format(date);
+  const today = DAY_KEY.format(now);
+  if (day === today) return TIME.format(date);
+  if (day === DAY_KEY.format(new Date(now.getTime() - 86_400_000))) return "Вчера";
+  const short = `${day.slice(8, 10)}.${day.slice(5, 7)}`;
+  return day.slice(0, 4) === today.slice(0, 4) ? short : `${short}.${day.slice(0, 4)}`;
+}
+
+/** Начало последнего сообщения чата в строке списка (миграция 438). */
+export type InboxLastMessage = Readonly<{
+  /** Последнее сообщение — наше. */
+  mine: boolean;
+  /** Начало текста (до 120 знаков); null — только вложение. */
+  text: string | null;
+  media: "image" | "audio" | "video" | "file" | null;
+}>;
+
+const PREVIEW_MEDIA_WORD: Readonly<Record<NonNullable<InboxLastMessage["media"]>, string>> = Object.freeze({
+  image: "Фото", audio: "Голосовое", video: "Видео", file: "Файл",
+});
+
+/** Вторая строка списка: «Вы: » перед нашим, подпись или слово вложения; нечего показать — null (места под заглушку нет). */
+export function inboxPreviewLine(last: InboxLastMessage | null): string | null {
+  const body = last?.text ?? (last?.media ? PREVIEW_MEDIA_WORD[last.media] : null);
+  if (!last || !body) return null;
+  return last.mine ? `Вы: ${body}` : body;
+}
+
 /** Слово отметки WhatsApp у нашего сообщения; нет отметки — нет слова. */
 export function ackWord(ack: WhatsAppAckName | null): string | null {
   switch (ack) {
@@ -207,17 +245,39 @@ export function ackWord(ack: WhatsAppAckName | null): string | null {
   }
 }
 
-/**
- * Откуда наше сообщение: «из CRM, Айгерим», «из CRM, вы», «с телефона»,
- * «Автоответчик» (ночью, P4). История — без пометки.
- */
-export function originWord(message: Pick<InboxChatMessage, "inbound" | "origin" | "senderName" | "senderIsViewer">): string | null {
+export type AckMark = "pending" | "sent" | "delivered" | "read" | "error";
+
+/** Какой значок рисует отметка: часы, одна галочка, две серые, две синие, «!»; нет отметки — нет значка. */
+export function ackMark(ack: WhatsAppAckName | null): AckMark | null {
+  switch (ack) {
+    case "PENDING": return "pending";
+    case "SERVER": return "sent";
+    case "DEVICE": return "delivered";
+    case "READ":
+    case "PLAYED": return "read";
+    case "ERROR": return "error";
+    default: return null;
+  }
+}
+
+/** Полное происхождение (подсказка и читалка): «из CRM, Айгерим Синтетическая», «из CRM, вы». */
+export function originWordFull(message: Pick<InboxChatMessage, "inbound" | "origin" | "senderName" | "senderIsViewer">): string | null {
   if (message.inbound) return null;
   if (message.origin === "autoreply") return AUTOREPLY_LABEL;
   if (message.origin === "crm") return message.senderIsViewer ? "из CRM, вы" : `из CRM, ${message.senderName ?? "сотрудник"}`;
   if (message.origin === "phone") return "с телефона";
   if (message.origin === "wazzup") return WAZZUP_ECHO_LABEL;
   return null;
+}
+
+/**
+ * Откуда наше сообщение, коротко: «Айгерим С.», «вы», «с телефона», «Автоответчик» (ночью, P4). История — без пометки.
+ * Полная фраза — `originWordFull` (в подсказке и для читалки).
+ */
+export function originWord(message: Pick<InboxChatMessage, "inbound" | "origin" | "senderName" | "senderIsViewer">): string | null {
+  if (message.inbound) return null;
+  if (message.origin === "crm") return message.senderIsViewer ? "вы" : shortPersonName(message.senderName ?? "сотрудник");
+  return originWordFull(message);
 }
 
 /** Подпись ответа продавца из amoCRM или Wazzup (план Wazzup §8). */

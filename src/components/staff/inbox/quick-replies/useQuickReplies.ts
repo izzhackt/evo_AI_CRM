@@ -1,0 +1,111 @@
+"use client";
+
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+
+import { loadQuickRepliesAction } from "@/lib/v3/inbox-quick-replies-actions";
+import {
+  applyQuickReply,
+  filterQuickReplies,
+  findSlashTrigger,
+  type QuickReply,
+} from "@/lib/v3/quick-replies";
+import { quickReplyOptionId } from "./QuickReplyMenu";
+
+type Load = Readonly<{ state: "idle" | "failed" } | { state: "ready"; replies: readonly QuickReply[] }>;
+
+/** Список живёт в памяти вкладки минуту: правка папки видна без перезагрузки, а лишних чтений нет. */
+const TTL_MS = 60_000;
+const NONE: readonly QuickReply[] = [];
+let cached: { at: number; replies: readonly QuickReply[] } | null = null;
+
+/**
+ * Состояние «/» в поле ответа: где курсор, какие ответы подходят, какая строка выбрана и что вставить.
+ * Список читается сервером при первом «/» (`loadQuickRepliesAction`), а не с каждой страницей чата.
+ */
+export function useQuickReplies({ value, onChange, textareaRef, disabled }: Readonly<{
+  value: string;
+  onChange: (value: string) => void;
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  disabled: boolean;
+}>) {
+  const listId = `${useId()}-quick-replies`;
+  const [caret, setCaret] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const [load, setLoad] = useState<Load>(() => (cached && Date.now() - cached.at < TTL_MS ? { state: "ready", replies: cached.replies } : { state: "idle" }));
+  const [cursor, setCursor] = useState<{ query: string; index: number }>({ query: "", index: 0 });
+  const pendingCaret = useRef<number | null>(null);
+
+  const trigger = useMemo(() => (disabled ? null : findSlashTrigger(value, caret)), [disabled, value, caret]);
+  const open = trigger !== null && trigger.start !== dismissed;
+  const replies = load.state === "ready" ? load.replies : NONE;
+  const items = useMemo(() => (open && trigger ? filterQuickReplies(replies, trigger.query) : []), [open, trigger, replies]);
+  const activeIndex = trigger && cursor.query === trigger.query ? Math.min(cursor.index, Math.max(items.length - 1, 0)) : 0;
+
+  // «Esc» действует, пока «/» тот же: когда его стёрли, список снова открывается на новом «/».
+  const [hadTrigger, setHadTrigger] = useState(false);
+  if ((trigger !== null) !== hadTrigger) {
+    setHadTrigger(trigger !== null);
+    if (trigger === null) setDismissed(null);
+  }
+
+  useEffect(() => {
+    const stale = load.state === "ready" && cached !== null && Date.now() - cached.at >= TTL_MS;
+    if (!open || (load.state !== "idle" && !stale)) return;
+    let current = true;
+    loadQuickRepliesAction().then(
+      (list) => { cached = { at: Date.now(), replies: list }; if (current) setLoad({ state: "ready", replies: list }); },
+      () => { if (current) setLoad((previous) => (previous.state === "ready" ? previous : { state: "failed" })); },
+    );
+    return () => { current = false; };
+  }, [open, load.state]);
+
+  // После вставки курсор встаёт за текст: поле управляемое, поэтому ставим его, когда значение уже в поле.
+  useLayoutEffect(() => {
+    const field = textareaRef.current;
+    if (pendingCaret.current === null || !field) return;
+    field.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    pendingCaret.current = null;
+  }, [value, textareaRef]);
+
+  const pick = useCallback((reply: QuickReply) => {
+    if (!trigger) return;
+    const next = applyQuickReply(value, trigger, reply);
+    pendingCaret.current = next.caret;
+    setCaret(next.caret);
+    // «/» внутри вставленного текста не открывает список заново.
+    setDismissed(findSlashTrigger(next.value, next.caret)?.start ?? null);
+    onChange(next.value);
+    textareaRef.current?.focus();
+  }, [onChange, textareaRef, trigger, value]);
+
+  /** Клавиши списка; `true` — клавиша использована, поле её не обрабатывает (Enter не отправляет). */
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (!open || !trigger) return false;
+    if (event.key === "Escape") { setDismissed(trigger.start); return true; }
+    if (items.length === 0) return false;
+    const move = (index: number) => setCursor({ query: trigger.query, index: (index + items.length) % items.length });
+    if (event.key === "ArrowDown") move(activeIndex + 1);
+    else if (event.key === "ArrowUp") move(activeIndex - 1);
+    else if ((event.key === "Enter" && !event.shiftKey) || (event.key === "Tab" && !event.shiftKey)) pick(items[activeIndex]);
+    else return false;
+    return true;
+  };
+
+  const message = !open ? null
+    : load.state === "idle" ? "Загружаем быстрые ответы…"
+    : load.state === "failed" ? "Не удалось загрузить быстрые ответы. Наберите «/» ещё раз."
+    : replies.length === 0 ? "Нет быстрых ответов — добавьте их в папку «Быстрые ответы» в Базе знаний"
+    : items.length === 0 ? "Ничего не найдено" : null;
+
+  return {
+    open, listId, items, activeIndex, message, pick, onKeyDown,
+    hover: (index: number) => trigger && setCursor({ query: trigger.query, index }),
+    syncCaret: setCaret,
+    // `role="combobox"` на textarea запрещён (axe: aria-allowed-role), поэтому поле остаётся полем: список связан с ним
+    // через `aria-controls`, а выбранную строку объявляет живая область списка.
+    fieldProps: {
+      "aria-controls": open && items.length > 0 ? listId : undefined,
+      "aria-activedescendant": open && items.length > 0 ? quickReplyOptionId(listId, activeIndex) : undefined,
+    },
+  };
+}

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  getPlatformConversationLastMessages,
   getPlatformWhatsAppContacts,
   listPlatformConversations,
   normalizePlatformWhatsAppContact,
@@ -415,6 +416,42 @@ test("WhatsApp chat names: one GET read for the shown chats; a foreign or repeat
   assert.equal(read.calls.length, 1);
 });
 
+test("WhatsApp list previews (438): one GET read for the page's chats, unknown keys ignored, an unusable row dropped alone; a foreign row, no permission or more than 101 ids fail closed", async () => {
+  const read = contactClient([
+    { conversation_id: CHAT_A, direction: "inbound", excerpt: "Здравствуйте, подскажите цену", media_kind: null, extra_key: 1 },
+    { conversation_id: CHAT_B, direction: "outbound", excerpt: null, media_kind: "audio" },
+  ]);
+  const rows = await getPlatformConversationLastMessages(contactActor, [CHAT_A, CHAT_B, CHAT_A], { client: read.client });
+  assert.deepEqual(read.calls, [{
+    name: "staff_communication_last_messages",
+    args: { p_organization_id: CONTACT_ORG, p_conversation_ids: [CHAT_A, CHAT_B] },
+    options: { get: true },
+  }]);
+  assert.deepEqual(rows.get(CHAT_A), { conversationId: CHAT_A, direction: "inbound", excerpt: "Здравствуйте, подскажите цену", media: null });
+  assert.deepEqual(rows.get(CHAT_B), { conversationId: CHAT_B, direction: "outbound", excerpt: null, media: "audio" });
+
+  const none = contactClient([]);
+  assert.equal((await getPlatformConversationLastMessages(contactActor, [], { client: none.client })).size, 0);
+  assert.equal(none.calls.length, 0, "an empty page asks nothing");
+
+  const oneBad = contactClient([
+    { conversation_id: CHAT_A, direction: "sideways", excerpt: "x", media_kind: null },
+    { conversation_id: CHAT_B, direction: "inbound", excerpt: "ok", media_kind: "hologram" },
+  ]);
+  assert.equal((await getPlatformConversationLastMessages(contactActor, [CHAT_A, CHAT_B], { client: oneBad.client })).size, 0,
+    "an unknown direction or media kind drops only its own row");
+
+  const foreign = contactClient([{ conversation_id: CHAT_B, direction: "inbound", excerpt: "x", media_kind: null }]);
+  await assert.rejects(getPlatformConversationLastMessages(contactActor, [CHAT_A], { client: foreign.client }), PlatformCommunicationsRepositoryError);
+  await assert.rejects(getPlatformConversationLastMessages(contactActor, [CHAT_A], { client: contactClient(null, { code: "42501" }).client }),
+    PlatformCommunicationsRepositoryError);
+  await assert.rejects(getPlatformConversationLastMessages({ ...contactActor, permissionKeys: [] }, [CHAT_A], { client: read.client }),
+    PlatformCommunicationsRepositoryError);
+  const many = Array.from({ length: 102 }, (_, index) => `42700000-0000-4000-8000-${String(index).padStart(12, "0")}`);
+  await assert.rejects(getPlatformConversationLastMessages(contactActor, many, { client: read.client }), PlatformCommunicationsRepositoryError);
+  assert.equal(read.calls.length, 1);
+});
+
 test("WhatsApp chat titles: profile name or «WhatsApp» with the number; no 278 row keeps the subject; list, header, journal and lead card share it", () => {
   assert.deepEqual(whatsAppChatTitle("WhatsApp ••••4664", { conversationId: CHAT_A, name: "Айгуль", phone: "+996 ••• 12 46 64" }),
     { name: "Айгуль", phone: "+996 ••• 12 46 64" });
@@ -426,7 +463,8 @@ test("WhatsApp chat titles: profile name or «WhatsApp» with the number; no 278
 
   const adapter = source("src/lib/v3/inbox-source.ts");
   assert.match(adapter, /const title = whatsAppChatTitle\(summary\.subject, contact\);\s*return Object\.freeze\(\{\s*id: summary\.id,\s*person: title\.name,\s*phone: title\.phone,/u);
-  assert.match(adapter, /readWhatsAppContacts\(actor, \[\s*\.\.\.queue\.rows\.map\(\(row\) => row\.id\),\s*\.\.\.\(thread \? \[thread\.conversation\.id\] : \[\]\),\s*\]\)/u);
+  // Which chats get their name and number (list rows, text hits, the open chat) is shown by the render harness
+  // (tests/ui-next-chats.test.mjs, tests/e2e/chats-next-checks.cjs), not by a pattern in the source.
   const contactSource = source("src/lib/v3/whatsapp-contact-source.ts");
   assert.match(contactSource, /\} catch \{\s*return new Map\(\);\s*\}/u, "a failed or not yet applied read falls back to the subject");
   assert.match(source("src/lib/v3/ai-agent-autosend-source.ts"), /whatsAppChatLabel\(whatsAppChatTitle\(subject, contacts\.get\(id\)\)\)/u);

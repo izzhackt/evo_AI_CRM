@@ -106,11 +106,13 @@ async function buildPage(kind, name, actor) {
   const scenario = page.scenarios[name];
   page.stub(actor, scenario);
   const { default: Page } = require(join(ROOT, page.file));
-  const element = await Page({ searchParams: Promise.resolve(scenario.search) });
+  let element = await Page({ searchParams: Promise.resolve(scenario.search) });
+  // Готовое присутствие вместо Realtime (стенд без сети): страница его не знает, подставляет сценарий.
+  if (scenario.presencePreview) element = require("react").cloneElement(element, { presencePreview: scenario.presencePreview });
   return { element, scenario, search: new URLSearchParams(scenario.search).toString(), pathname: page.pathname };
 }
 
-const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-case-only"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
+const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
 const MODES = [
   // Имена режимов прежние (их читают тесты); переключателя «Нового вида» больше нет — вид один для всех.
   ["admin-cookie", fx.ACTORS.admin], ["admin-no-cookie", fx.ACTORS.admin],
@@ -248,6 +250,13 @@ export async function setCaseChatAwaitAction(_previous, form) {
   const whatsappStub = `
 export async function sendPlatformWhatsAppMessageAction(input) { window.__harness.actions.push("send:" + input.requestId); return { status: "unavailable", workItemId: null, attemptId: null, messageId: null }; }
 export async function reconcilePlatformWhatsAppSendAction(input) { window.__harness.actions.push("check:" + input.attemptId); return { status: "readback_failed" }; }`;
+  const quickRepliesStub = `
+const replies = [
+  { id: "q1", title: "Реквизиты для оплаты", body: "Оплата на счёт 0000 0000 0000. После оплаты пришлите чек." },
+  { id: "q2", title: "Список вузов Китая", body: "Пекин, Шанхай, Ухань, Ханчжоу.\\nСтоимость обучения зависит от вуза." },
+  { id: "q3", title: "Цены на обучение", body: "От 3000 долларов в год, общежитие отдельно." },
+];
+export async function loadQuickRepliesAction() { window.__harness.actions.push("quick-replies"); return replies; }`;
   const plugin = {
     name: "chats-next-harness",
     setup(build) {
@@ -264,6 +273,7 @@ export async function reconcilePlatformWhatsAppSendAction(input) { window.__harn
         if (!/^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use server["']/u.test(source)) return undefined;
         if (args.path.endsWith("platform-case-chat-actions.ts")) return { contents: caseChatStub, loader: "ts", resolveDir: ROOT };
         if (args.path.endsWith("platform-provider-actions.ts")) return { contents: whatsappStub, loader: "ts", resolveDir: ROOT };
+        if (args.path.endsWith("inbox-quick-replies-actions.ts")) return { contents: quickRepliesStub, loader: "ts", resolveDir: ROOT };
         const names = [...source.matchAll(/export\s+(?:async\s+)?(?:function|const|let)\s+([A-Za-z0-9_$]+)/gu)].map((match) => match[1]);
         return { contents: names.map((name) => `export async function ${name}() { window.__harness.errors.push("server action ${name}"); throw new Error("chats-next harness: server action ${name} is not available"); }`).join("\n"), loader: "ts" };
       });

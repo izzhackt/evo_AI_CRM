@@ -83,7 +83,8 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       small: targets,
       under12: texts.filter((element) => parseFloat(getComputedStyle(element).fontSize) < 12).map((element) => element.textContent.trim().slice(0, 20)),
       red: [...main.querySelectorAll("a, button")].filter((element) => visible(element) && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)").map((element) => element.textContent.trim().slice(0, 20)),
-      headerRule: main.matches(":has(> div:first-child > div:first-child > h1.t-page-title)"),
+      // «Переписка» — шапка страницы из набора; «WhatsApp» на весь экран — рамка без отступов, заголовок сверху списка.
+      headerRule: main.matches(":has(> div:first-child > div:first-child > h1.t-page-title)") || (main.classList.contains("v3-inbox-frame") && getComputedStyle(main).paddingTop === "0px" && getComputedStyle(main).maxWidth === "none"),
       world: Boolean(main.closest('.v3-world[data-ui="next"]')),
       textareas: [...document.querySelectorAll("main textarea")].filter(visible).length,
       mainHeight: Math.round(main.getBoundingClientRect().height),
@@ -122,6 +123,45 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     help.focus({ preventScroll: true });
     return { present: true, width: Math.round(box.width), focusable: document.activeElement === help, display: getComputedStyle(help).display };
   });
+
+  // 0. «/» в поле ответа: быстрые ответы из «Базы знаний» вставляются в поле и сами не уходят.
+  for (const key of ["d1440", "m390"]) {
+    const { context, page } = await open("inbox-chat", key);
+    const field = page.getByRole("textbox", { name: "Сообщение клиенту" });
+    await field.click();
+    await field.pressSequentially("Добрый день! /");
+    const list = page.getByRole("listbox", { name: "Быстрые ответы" });
+    await list.waitFor({ timeout: 5_000 });
+    report(`quick replies ${key}: «/» opens the list with every saved text`, await list.getByRole("option").count() === 3, await list.innerText());
+    const box = await list.boundingBox();
+    const fieldBox = await field.boundingBox();
+    report(`quick replies ${key}: the list sits above the field and inside the window`, box.y + box.height <= fieldBox.y + 1 && box.x >= 0 && box.x + box.width <= page.viewportSize().width, { box, fieldBox });
+    report(`quick replies ${key}: the field points at the active option`, (await field.getAttribute("aria-activedescendant")) === (await list.getByRole("option").first().getAttribute("id")), null);
+    await shot(page, `quick-replies-${key}-open`);
+    await field.pressSequentially("вуз");
+    report(`quick replies ${key}: typing filters the list`, await list.getByRole("option").count() === 1 && /Список вузов/u.test(await list.innerText()), await list.innerText());
+    await field.press("Enter");
+    const after = await field.inputValue();
+    report(`quick replies ${key}: Enter inserts the text in place of «/запрос» and does not send`, after.startsWith("Добрый день! Пекин, Шанхай") && !after.includes("/вуз") && (await harness(page)).actions.every((action) => !String(action).startsWith("send:")), after);
+    report(`quick replies ${key}: the list closes after inserting`, await page.getByRole("listbox", { name: "Быстрые ответы" }).count() === 0, null);
+    await field.fill("");
+    await field.pressSequentially("/");
+    await list.waitFor();
+    await field.press("ArrowDown");
+    await field.press("Escape");
+    report(`quick replies ${key}: Esc closes the list and keeps the typed «/»`, await list.count() === 0 && await field.inputValue() === "/", await field.inputValue());
+    await field.fill("");
+    await field.pressSequentially("/нетничего");
+    report(`quick replies ${key}: no match says so`, /Ничего не найдено/u.test(await page.locator("[data-testid=v3-inbox-quick-replies]").innerText()), null);
+    await field.fill("");
+    await field.pressSequentially("/");
+    await list.waitFor();
+    await list.getByRole("option").nth(2).click();
+    report(`quick replies ${key}: a mouse click inserts the chosen text`, (await field.inputValue()).startsWith("От 3000 долларов"), await field.inputValue());
+    const scan = await new AxeBuilder({ page }).include("[data-testid=v3-inbox-composer]").analyze();
+    report(`quick replies ${key}: axe finds nothing in the composer`, scan.violations.length === 0, scan.violations.map((v) => v.id));
+    await context.close();
+  }
 
   // 1. Все сцены на трёх ширинах: боковая прокрутка, h1, цели, текст, красный, шапка, мир, axe, консоль.
   const SCENES = Object.keys(pages);
@@ -164,8 +204,8 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
         await shot(page, `${name}-${key}`);
         const header = await page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
         report(`${name} ${key}: a long name does not blow up the thread header`, header.height <= 190, header);
-        const name2 = await page.locator("[data-testid=v3-inbox-thread] h2").evaluate((element) => ({ shown: element.scrollHeight - element.clientHeight, lines: Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)) }));
-        report(`${name} ${key}: the client's whole name is shown, not cut after two lines (there is no hover on a phone)`, name2.shown <= 1, name2);
+        const name2 = await page.locator("[data-testid=v3-inbox-thread] h2").evaluate((element) => ({ title: element.getAttribute("title"), lines: Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)) }));
+        report(`${name} ${key}: the name is one line and the full name is in its title`, name2.lines === 1 && /Джумабаев-Осмоналиев/u.test(name2.title ?? ""), name2);
       }
       if (name === "messages-thread-long-name") {
         const header = await page.locator("[data-testid=case-chat-thread-header]").boundingBox();
@@ -181,9 +221,11 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     const rows = await page.locator("[data-testid=v3-inbox-row]").count();
     report(`inbox list ${key}: rows = conversations`, rows === fx.WA_ROWS.length, rows);
     const facts = await page.locator("[data-testid=v3-inbox-row]").first().innerText();
-    report(`inbox list ${key}: first row = name, time, number, waiting (4 facts)`, /Аружан Примерова[\s\S]*06\.10 13:40[\s\S]*\+996[\s\S]*Ждёт ответа · 20 мин/u.test(facts), facts);
+    report(`inbox list ${key}: first row = name, time, start of the last message, waiting (no number)`, /^Аружан Примерова\n13:40\nСпасибо! Жду\.\nЖдёт 20 мин$/u.test(facts), facts);
+    const unnamed = await page.locator("[data-testid=v3-inbox-row]").nth(1).innerText();
+    report(`inbox list ${key}: a chat without a name shows its number instead of «WhatsApp»`, /^\+996 ••• 55 48 21/u.test(unnamed) && /Голосовое$/u.test(unnamed) && !/^WhatsApp/u.test(unnamed), unnamed);
     const form = await page.evaluate(() => { const f = document.querySelector("form[role=search]"); return { action: f.getAttribute("action"), method: f.getAttribute("method"), input: f.querySelector("input[name=q]")?.getAttribute("placeholder"), button: f.querySelector("button[type=submit]")?.getAttribute("aria-label") }; });
-    report(`inbox list ${key}: search is the same GET form`, form.action === "/inbox" && form.method === "get" && form.input === "Имя, телефон или тема" && form.button === "Найти", form);
+    report(`inbox list ${key}: search is the same GET form`, form.action === "/inbox" && form.method === "get" && form.input === "Имя, телефон или текст" && form.button === "Найти", form);
     // Строка — ссылка на диалог: мышь и клавиатура.
     await page.locator("[data-testid=v3-inbox-row] a").nth(2).click();
     report(`inbox list ${key}: a row opens its conversation`, (await harness(page)).pushes.at(-1) === `/inbox?conversation=${fx.waId(3)}`, (await harness(page)).pushes);
@@ -218,9 +260,25 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   // 3. «WhatsApp»: «Неотвеченные», пустые состояния, «не подключён», беда канала на виду.
   {
     const { context, page } = await open("inbox-list-unanswered", "d1280");
-    const value = await page.getByRole("button", { name: /Сортировка/u }).innerText();
+    const value = await page.getByRole("button", { name: /Сортировка/u }).getAttribute("aria-label");
     report("unanswered: sort button names the current order", /неотвеченные/u.test(value), value);
     report("unanswered: hidden sort field in the search form", await page.locator("form[role=search] input[name=sort][value=unanswered]").count() === 1, null);
+    await context.close();
+  }
+  // 3a. «Найдено в сообщениях»: чаты, найденные только по тексту, под списком; совпадение выделено, строка открывает чат.
+  for (const key of ["d1280", "m390"]) {
+    const { context, page } = await open("inbox-list-message-hits", key);
+    const block = page.locator("[data-testid=v3-inbox-message-hits]");
+    report(`message hits ${key}: the block stands under the name rows with its heading`, await block.isVisible() && /Найдено в сообщениях/u.test(await block.innerText()) && await page.locator("[data-testid=v3-inbox-row]").count() === 1, await block.innerText());
+    const hits = page.locator("[data-testid=v3-inbox-message-hit]");
+    report(`message hits ${key}: two chats, no empty state`, await hits.count() === 2 && await page.locator("[data-testid=v3-inbox-empty]").count() === 0, await hits.count());
+    const marks = await page.locator("[data-testid=v3-inbox-message-hit-snippet] mark").evaluateAll((items) => items.map((item) => ({ text: item.textContent, weight: getComputedStyle(item).fontWeight, background: getComputedStyle(item).backgroundColor })));
+    report(`message hits ${key}: the match is emphasised by weight, without a background colour`, marks.length === 2 && marks.every((mark) => mark.text === "Тимур" && Number(mark.weight) >= 600 && /rgba\(0, 0, 0, 0\)|transparent/u.test(mark.background)), marks);
+    const metricsHits = await metrics(page);
+    report(`message hits ${key}: no horizontal scroll, targets >= 44px`, metricsHits.overflowX <= 0 && metricsHits.small.length === 0, [metricsHits.overflowX, metricsHits.small]);
+    await shot(page, `inbox-message-hits-${key}`);
+    await hits.nth(1).locator("a").click();
+    report(`message hits ${key}: a hit opens its conversation and keeps the search`, (await harness(page)).pushes.at(-1) === `/inbox?q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80&conversation=${fx.waId(6)}`, (await harness(page)).pushes);
     await context.close();
   }
   for (const [name, expected, absent] of [["inbox-empty-filtered", "По выбранным условиям диалогов нет", false], ["inbox-empty-paged", "На этой странице диалогов нет", true]]) {
@@ -241,6 +299,24 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     report(`not connected ${key}: no count in the title`, !/\d/u.test(await page.locator("h1").innerText()), await page.locator("h1").innerText());
     await context.close();
   }
+  // Присутствие других сотрудников: слово в шапке («смотрит» / «печатает…»), без нового ряда, полное имя в подсказке; без никого область пуста.
+  for (const key of ["d1440", "m390", "m360"]) {
+    const baseline = await open("inbox-chat", key, { ...VIEWPORTS, ...NARROW });
+    const plainHeader = await baseline.page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
+    const plain = await baseline.page.locator("[data-testid=v3-inbox-presence]").evaluate((el) => ({ text: el.textContent, hidden: getComputedStyle(el).display === "none", live: el.getAttribute("aria-live") }));
+    report(`presence ${key}: nobody else, the live region is empty and takes no room`, plain.text === "" && plain.hidden && plain.live === "polite", plain);
+    await baseline.context.close();
+    for (const [name, word, state] of [["inbox-chat-presence", "смотрит", "viewing"], ["inbox-chat-presence-typing", "печатает", "typing"]]) {
+      const { context, page } = await open(name, key, { ...VIEWPORTS, ...NARROW });
+      const line = page.locator("[data-testid=v3-inbox-presence]");
+      const info = await line.evaluate((el) => ({ text: el.textContent, state: el.dataset.presence, title: el.title, right: el.getBoundingClientRect().right, color: getComputedStyle(el).color }));
+      const header = await page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
+      report(`presence ${key} ${name}: the line says «${word}» in words, with the person's short name and the full names in the title`, info.text.includes(word) && info.text.includes("Айкуль С.") && info.state === state && /Сыдыкова-Примерова/u.test(info.title), info);
+      report(`presence ${key} ${name}: the header stays within the window and does not grow by a row`, info.right <= (VIEWPORTS[key] ?? NARROW[key]).viewport.width && header.height <= plainHeader.height + 1, [info.right, header.height, plainHeader.height]);
+      await shot(page, `${name}-${key}`);
+      await context.close();
+    }
+  }
   {
     const { context, page } = await open("inbox-list-attention", "d1280");
     const band = page.locator("[data-testid=v3-inbox-channel-status]");
@@ -258,7 +334,13 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   for (const key of ["d1280", "m390"]) {
     const { context, page } = await open("inbox-chat", key);
     const header = await page.locator("[data-testid=v3-inbox-thread] header").innerText();
-    report(`chat ${key}: header = name, stage, waiting, number`, /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*Ждёт ответа · 20 мин[\s\S]*\+996/u.test(header), header);
+    report(`chat ${key}: header = name, stage, ${key === "m390" ? "short waiting" : "number, waiting"}`, (key === "m390" ? /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*Ждёт 20 мин/u : /Аружан Примерова[\s\S]*Квалифицирован[\s\S]*\+996[\s\S]*Ждёт ответа 20 мин/u).test(header), header);
+    const lines = await page.locator("[data-testid=v3-inbox-thread] header").evaluate((element) => ({ height: Math.round(element.getBoundingClientRect().height) }));
+    report(`chat ${key}: the header is two quiet lines at most`, lines.height <= 76, lines);
+    const ticks = await page.locator("[data-testid=v3-inbox-message] [data-ack-mark]").evaluateAll((nodes) => nodes.map((node) => ({ mark: node.dataset.ackMark, word: node.querySelector(".sr-only")?.textContent, icon: node.querySelector("svg")?.getAttribute("class") ?? "" })));
+    const mark = (name) => ticks.find((tick) => tick.mark === name);
+    report(`chat ${key}: ticks — delivered = two checks, read = two checks (blue), error = alert (red), each with its word`,
+      /check-check/u.test(mark("delivered")?.icon ?? "") && mark("delivered")?.word === "доставлено" && /ack-read/u.test(mark("read")?.icon ?? "") && /circle-alert/u.test(mark("error")?.icon ?? "") && /danger/u.test(mark("error")?.icon ?? "") && mark("error")?.word === "не доставлено", ticks);
     const profile = await page.locator("[data-testid=v3-inbox-profile-link]").evaluate((a) => ({ href: a.getAttribute("href") ?? "", text: a.textContent.trim() }));
     report(`chat ${key}: profile link kept`, profile.text.length > 0, profile);
     const profileBox = await page.locator("[data-testid=v3-inbox-profile-link]").boundingBox();
@@ -272,6 +354,46 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     }
     const composerIn = await page.evaluate(() => { const box = document.querySelector("[data-testid=v3-inbox-chat] textarea").getBoundingClientRect(); return box.bottom <= window.innerHeight; });
     report(`chat ${key}: the reply field is inside the window`, composerIn, null);
+    // «Помочь с ответом» — кнопка в строке ответа слева от поля (решение владельца 11.12.2026); окно открывается над строкой и поле не закрывает.
+    {
+      const trigger = page.locator("[data-testid=v3-ai-capsule]");
+      report(`chat ${key}: «Помочь с ответом» is one button with a name`, await trigger.count() === 1 && /Помочь с ответом/u.test(await trigger.getAttribute("aria-label") ?? ""), null);
+      const field = await page.locator("[data-testid=v3-inbox-chat] textarea").boundingBox();
+      const before = await trigger.boundingBox();
+      report(`chat ${key}: the AI button is left of the reply field, in its row, 44 px high`, before.x + before.width <= field.x + 1 && before.y >= field.y - 24 && before.height >= 43.5, [before, field]);
+      report(`chat ${key}: the AI label shows on a wide screen, icon only on a phone`, (await trigger.locator("span.t-label").isVisible()) === (key === "d1280"), null);
+      await trigger.click();
+      await page.locator("[data-testid=v3-ai-window]").waitFor();
+      const card = await page.locator("[data-testid=v3-ai-window]").boundingBox();
+      const fieldNow = await page.locator("[data-testid=v3-inbox-chat] textarea").boundingBox();
+      report(`chat ${key}: the AI window opens above the reply field and does not cover it`, card.y + card.height <= fieldNow.y + 0.5 && card.x >= 0 && card.x + card.width <= (key === "m390" ? 390 : 1280), [card, fieldNow]);
+      await shot(page, `inbox-chat-ai-open-${key}`);
+      report(`chat ${key}: the AI button says it is expanded`, await trigger.getAttribute("aria-expanded") === "true", null);
+      await trigger.click();
+      await page.locator("[data-testid=v3-ai-window]").waitFor({ state: "detached" });
+      report(`chat ${key}: the AI button closes the window again`, await trigger.getAttribute("aria-expanded") === "false", null);
+    }
+    await context.close();
+  }
+  // Вложения: голосовое со скоростью и PDF в окне просмотра (Esc возвращает фокус на «Открыть»); Word — только «Скачать».
+  for (const key of ["d1280", "m390"]) {
+    const { context, page, errors } = await open("inbox-chat-media", key);
+    const speed = page.getByRole("button", { name: "Скорость 1×" });
+    report(`media ${key}: the voice note has a speed button`, await speed.count() === 1, null);
+    await speed.click();
+    report(`media ${key}: the speed button cycles 1× → 1,5×`, await page.getByRole("button", { name: "Скорость 1,5×" }).count() === 1, null);
+    await shot(page, `inbox-media-voice-${key}`);
+    const open_ = page.getByRole("button", { name: "Открыть вложение contract-example.pdf" });
+    await open_.click();
+    const dialog = page.getByRole("dialog");
+    report(`media ${key}: «Открыть» opens a dialog with the PDF frame and «Скачать»`, await dialog.isVisible() && await dialog.locator("iframe").count() === 1 && await dialog.getByRole("link", { name: "Скачать" }).count() === 1, null);
+    const box = await dialog.boundingBox();
+    report(`media ${key}: the dialog is near full height${key === "m390" ? " and full width" : ""}`, box.height >= (key === "m390" ? 800 : 700) && (key !== "m390" || box.width >= 389), box);
+    await shot(page, `inbox-media-pdf-dialog-${key}`);
+    await page.keyboard.press("Escape");
+    report(`media ${key}: Esc closes the dialog and focus returns to «Открыть»`, await page.getByRole("dialog").count() === 0 && await open_.evaluate((el) => el === document.activeElement), null);
+    report(`media ${key}: Word has no preview button`, await page.getByRole("button", { name: /Открыть вложение letter-example\.docx/u }).count() === 0 && await page.getByRole("link", { name: "Скачать вложение letter-example.docx" }).count() === 1, null);
+    report(`media ${key}: no page errors`, errors.length === 0, errors);
     await context.close();
   }
   // Длинное имя: и в списке, и в шапке не раздвигает страницу (боковая прокрутка меряется выше); шапка называет номер.
@@ -290,7 +412,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       await context.close();
     }
     report("profile link icons: «Карточка лида» is a person", /lucide-user-round/u.test(icons["inbox-chat"].icon) && icons["inbox-chat"].title === "Карточка лида", icons["inbox-chat"]);
-    report("profile link icons: «Открыть дело» in «WhatsApp» is a folder, like in «Переписка»", icons["inbox-chat-case-only"].title === "Открыть дело" && icons["inbox-chat-case-only"].href === `/profile?case=${fx.caseId(1)}` && /lucide-folder-open/u.test(icons["inbox-chat-case-only"].icon) && icons["inbox-chat-case-only"].icon === icons["messages-thread"].icon, icons);
+    report("profile link icons: «Открыть дело» in «WhatsApp» is a folder, like in «Переписка»", icons["inbox-chat-case-only"].title === "Открыть дело" && icons["inbox-chat-case-only"].href === `/profile?case=${fx.caseId(1)}` && /lucide-folder-open/u.test(icons["inbox-chat-case-only"].icon) && icons["inbox-chat-case-only"].icon.match(/lucide-folder-open/u)?.[0] === icons["messages-thread"].icon.match(/lucide-folder-open/u)?.[0], icons);
   }
 
   // Скрытая шапка (открытый чат на узком экране) не оставляет в порядке табуляции невидимого «?»: при видимой шапке «?» на месте.
@@ -337,8 +459,8 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       const send = await page.evaluate(() => ({
         textareas: document.querySelectorAll("main textarea").length,
         sendButtons: [...document.querySelectorAll("main button, main a")].filter((element) => /^(Отправить|Отправить сообщение|Шаблон)$/u.test(element.textContent.trim()) || /Отправить/u.test(element.getAttribute("aria-label") ?? "")).length,
-        assistant: document.querySelectorAll("[data-testid^=v3-inbox-ai], [data-ai-space]").length,
-        echo: [...document.querySelectorAll('[data-testid="v3-inbox-message"][data-origin="wazzup"] p.t-meta > span')].map((element) => element.textContent.trim()),
+        assistant: document.querySelectorAll("[data-testid^=v3-ai]").length,
+        echo: [...document.querySelectorAll('[data-testid="v3-inbox-message"][data-origin="wazzup"] .float-right > span')].map((element) => element.textContent.trim()),
         origins: [...document.querySelectorAll('[data-testid="v3-inbox-message"]')].map((element) => element.dataset.origin),
       }));
       report(`${name} ${key}: no field, no send button, no AI window`, send.textareas === 0 && send.sendButtons === 0 && send.assistant === 0, send);

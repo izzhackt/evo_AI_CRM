@@ -11,7 +11,7 @@ const STATES = new Set(["viewing", "typing", "left"]);
 /**
  * «Смотрит / печатает» в диалоге «WhatsApp»: браузер сообщает состояние сюда, а не в Realtime (решение владельца 11.12.2026).
  * Тело — только `{ conversationId, state }`. Право, имя сотрудника, частоту и рассылку решает база
- * (`platform.inbox_presence_ping_v1`, миграция 433); маршрут ничего не решает сам и не принимает ни имени, ни текста.
+ * (`platform.inbox_presence_ping_v1`, миграция 434); маршрут ничего не решает сам и не принимает ни имени, ни текста.
  */
 export async function POST(request: Request): Promise<Response> {
   if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {

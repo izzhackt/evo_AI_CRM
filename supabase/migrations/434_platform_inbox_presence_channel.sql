@@ -1,5 +1,5 @@
 -- ============================================================
--- 433_platform_inbox_presence_channel.sql
+-- 434_platform_inbox_presence_channel.sql
 --
 -- «WhatsApp» в CRM: «Айкуль С. смотрит / печатает…» в шапке диалога, чтобы двое не отвечали одному клиенту сразу.
 -- Присутствие идёт ЧЕРЕЗ СЕРВЕР (решение владельца 11.12.2026): браузер ничего не пишет в Realtime. Он вызывает
@@ -15,14 +15,14 @@
 --  * частота: по одной строке на (участие, диалог) в закрытой таблице; то же состояние чаще раза в 3 с не рассылается,
 --    смена состояния рассылается сразу; `left` строку удаляет;
 --  * получать тему может тот же круг: политика чтения `realtime.messages` проверяет `inbox_presence_can_join`.
--- Миграция аддитивная, forward-only; повторное применение отказывает (a433_already_applied).
+-- Миграция аддитивная, forward-only; повторное применение отказывает (a434_already_applied).
 -- ============================================================
 BEGIN;
 
 DO $guard$
 BEGIN
   IF to_regprocedure('platform.inbox_presence_ping_v1(uuid,text)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a433_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a434_already_applied' USING ERRCODE = '55000';
   END IF;
 END
 $guard$;

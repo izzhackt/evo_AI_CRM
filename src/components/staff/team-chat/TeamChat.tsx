@@ -15,12 +15,13 @@ import { teamChatMessageContinuations } from "@/lib/team-chat-message-grouping";
 import { acceptTeamChatChannels, teamChatChannelPreviewText, type TeamChatChannelsState } from "@/lib/team-chat-channel-previews";
 import { formatTeamChatChannelTime } from "@/lib/team-chat-channel-time-label";
 import type { SupabasePublicConfig } from "@/lib/supabase/config";
-import { PLATFORM_ORGANIZATION_TIMEZONE } from "@/lib/platform-organization-time";
+import { chatDayLabel } from "@/lib/v3/whatsapp-chat";
 import { isStaleDeployment, noteStaleDeployment } from "@/lib/stale-deployment";
 import { useStaleDeployment } from "@/lib/use-stale-deployment";
 import { Icon } from "@/components/icons";
 import { TeamChatComposer, type TeamChatComposerHandle } from "./TeamChatComposer";
 import { TeamChatDeleteConfirmation, TeamChatMessageRow, type TeamChatDeletionAttempt } from "./TeamChatMessageRow";
+import { TeamChatHeading } from "./TeamChatHeading";
 import { useTeamChatSeen } from "./useTeamChatSeen";
 import styles from "./team-chat.module.css";
 
@@ -42,16 +43,6 @@ function restoreAnchor(root: HTMLElement, anchor: TeamChatScrollAnchor | null) {
   if (row) root.scrollTop += row.getBoundingClientRect().top - root.getBoundingClientRect().top - anchor.offset;
 }
 const nearBottom = (root: HTMLElement | null) => Boolean(root && root.scrollHeight - root.scrollTop - root.clientHeight < 48);
-const dayFormat = (withYear: boolean) => new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}), timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
-const DAY = dayFormat(false);
-const DAY_WITH_YEAR = dayFormat(true);
-const YEAR = new Intl.DateTimeFormat("en-CA", { year: "numeric", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
-/** Разделитель дня по Бишкеку; год — только не текущего года. */
-function teamChatDay(value: string, currentYear: string): string {
-  const date = new Date(value);
-  return YEAR.format(date) === currentYear ? DAY.format(date) : DAY_WITH_YEAR.format(date);
-}
-
 export function TeamChat({ initial, channel, organizationId, membershipId, canModerate, realtimeConfig, initialMessageId = null, showChannelsInitially = false, frame = "page" }: {
   initial: TeamChatFeedSnapshot; channel: TeamChatChannelKey; organizationId: string;
   realtimeConfig: SupabasePublicConfig; membershipId: string; canModerate: boolean;
@@ -425,8 +416,8 @@ export function TeamChat({ initial, channel, organizationId, membershipId, canMo
   const rows = teamChatFeedRows(feed.store, feed.range);
   const currentChannel = channels.find((item) => item.key === channel);
   const continuations = teamChatMessageContinuations(rows, { highlightedId: highlighted, firstUnreadId: currentChannel?.firstUnreadId });
-  const currentYear = YEAR.format(new Date());
-  const days = rows.map((message) => teamChatDay(message.createdAt, currentYear));
+  const now = new Date().toISOString();
+  const days = rows.map((message) => chatDayLabel(message.createdAt, now));
   // «Подключаем обновления…» — только если связь не встала за пару секунд: обычное подключение ничего не говорит.
   const transportLabel = forbidden ? "Доступ к каналу закрыт" : stale || transport === "live" ? null : transport === "connecting" ? (connectSlow ? "Подключаем обновления…" : null) : "Живые обновления недоступны";
   const afterSave = () => { void refresh(); };
@@ -434,6 +425,8 @@ export function TeamChat({ initial, channel, organizationId, membershipId, canMo
   const locked = busy || stale;
 
   return <div ref={workspace} className={styles.workspace} data-panel={panel} data-frame={frame === "card" ? "card" : undefined} aria-busy={busy}>
+    <div className={styles.channelsColumn}>
+    {frame === "card" ? <TeamChatHeading /> : null}
     <nav className={styles.channels} aria-label="Каналы команды">
       {frame === "card" ? null : <h1 className={`t-page-title ${styles.channelTitle}`}>Командный чат</h1>}
       {forbidden ? <div className={`${styles.channelFeedback} ${styles.error}`} role="alert">
@@ -465,6 +458,7 @@ export function TeamChat({ initial, channel, organizationId, membershipId, canMo
         </Link>;
       })}
     </nav>
+    </div>
     <section className={styles.conversation} aria-label={`Канал ${TEAM_CHAT_LABELS[channel]}`}>
       <div className={styles.conversationHeader}>
         <button type="button" className={`${styles.iconButton} ${styles.mobileBack}`} aria-label="К каналам" title="К каналам" onClick={() => setPanel("channels")}><Icon name="arrow-left" size={20} /></button>

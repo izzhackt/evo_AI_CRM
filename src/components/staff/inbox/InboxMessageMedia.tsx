@@ -8,8 +8,9 @@ import {
   attachPlatformMessageMediaToCaseAction,
   type PlatformMediaAttachActionStatus,
 } from "@/lib/platform-media-attach-actions";
-import { v3InboxMediaTitle } from "@/lib/v3/inbox-media-view";
+import { v3InboxMediaPreviewKind, v3InboxMediaTitle, v3InboxMediaViewerKind } from "@/lib/v3/inbox-media-view";
 import { InboxMediaPreview } from "./InboxMediaPreview";
+import { InboxMediaViewer } from "./InboxMediaViewer";
 import type {
   V3InboxMediaAttachmentContext,
   V3InboxMediaAttachmentSlot,
@@ -165,30 +166,30 @@ export function InboxMessageMedia({
         // красная заливка: приглушённый текст один для обеих сторон.
         const statusTone = inbound ? "text-fg-3" : "text-fg-2";
         const title = v3InboxMediaTitle(item);
+        const isVoice = v3InboxMediaPreviewKind(item) === "audio";
+        const viewerKind = v3InboxMediaViewerKind(item);
         return (
           <li
             key={item.mediaId ?? `unavailable-media-${index}`}
-            className="min-w-0 border-t border-current/20 pt-2"
+            className={`min-w-0 ${isVoice ? "" : "border-t border-current/20 pt-2"}`}
           >
             <InboxMediaPreview item={item} />
             {title.showFileName ? <p className="t-item truncate">{title.text}</p> : null}
-            {mediaTypeLabel(item.mimeType) || item.fileSizeLabel ? (
+            {!isVoice && (mediaTypeLabel(item.mimeType) || item.fileSizeLabel) ? (
               <p className={`t-meta mt-0.5 ${statusTone}`}>
                 {[mediaTypeLabel(item.mimeType), item.fileSizeLabel].filter(Boolean).join(" · ")}
               </p>
             ) : null}
 
-            {item.state === "available" && item.previewHref && item.downloadHref ? (
+            {isVoice && item.state === "available" ? null : item.state === "available" && item.previewHref && item.downloadHref ? (
               <div className="mt-1 flex flex-wrap items-center gap-x-4">
-                <a
-                  href={item.previewHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Открыть вложение ${title.text}`}
-                  className={mediaActionCls}
-                >
-                  Открыть
-                </a>
+                {viewerKind ? (
+                  <InboxMediaViewer kind={viewerKind} href={item.previewHref} downloadHref={item.downloadHref} title={title.text}>
+                    <button type="button" aria-label={`Открыть вложение ${title.text}`} className={mediaActionCls}>
+                      Открыть
+                    </button>
+                  </InboxMediaViewer>
+                ) : null}
                 <a
                   href={item.downloadHref}
                   aria-label={`Скачать вложение ${title.text}`}

@@ -4,21 +4,14 @@ import type { ActivePlatformActor } from "../platform-auth.ts";
 import {
   isTeamChatChannel, teamChatAttachmentsValid, teamChatCursor, teamChatUuid,
   type TeamChatChannel, type TeamChatMessage, type TeamChatPage,
-  type TeamChatParticipant, type TeamChatQuery, type TeamChatFailure, type TeamChatChannelKey,
+  type TeamChatParticipant, type TeamChatQuery, type TeamChatChannelKey,
 } from "../platform-team-chat.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
 import { decodeTeamChatChannels } from "../team-chat-channel-previews.ts";
+import { TeamChatReadError, teamChatErrorStatus } from "../platform-team-chat-failure.ts";
 
-export class TeamChatReadError extends Error {
-  constructor(readonly status: TeamChatFailure) { super(status); }
-}
-export function teamChatErrorStatus(error: { code?: string }): TeamChatFailure {
-  if (error.code === "42501" || error.code === "PGRST301") return "forbidden";
-  if (error.code === "40001") return "conflict";
-  if (error.code === "P0002") return "not_found";
-  if (error.code?.startsWith("22")) return "invalid";
-  return "unavailable";
-}
+// Ошибка и разбор кода живут в чистом модуле (его берут и тесты, и поиск); отсюда они по-прежнему доступны.
+export { TeamChatReadError, teamChatErrorStatus };
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { ArrowLeftIcon, FolderOpenIcon, UserRoundIcon } from "lucide-react";
 
-import { StatusBadge } from "@/components/kit/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { StageChip } from "@/components/staff/blocks/StatusChip";
 import { ChatHeaderLink } from "@/components/staff/chats-next/ChatHeaderLink";
 import { ContactPhone, channelWarning, spokenPhone, type InboxView } from "@/components/staff/Inbox";
 import type { InboxAssistantConfig } from "@/components/staff/inbox/InboxAiAssistant";
 import { InboxChat } from "@/components/staff/inbox/InboxChat";
+import { InboxPresence } from "@/components/staff/inbox/InboxPresence";
+import type { InboxPresenceIdentity } from "@/components/staff/inbox/useConversationPresence";
 import { DialButton } from "@/components/staff/telephony/DialButton";
+import type { InboxPeer } from "@/lib/v3/inbox-presence";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
 
@@ -20,6 +22,10 @@ export type InboxNextThreadProps = Readonly<{
   mediaAttachmentContext: V3InboxMediaAttachmentContext | null;
   assistant: InboxAssistantConfig | null;
   dial: DialOptions | null;
+  /** Кто смотрит этот диалог сейчас (Realtime); `null` — присутствие выключено. */
+  presence?: InboxPresenceIdentity | null;
+  /** Готовый список вместо сети: только для статичной проверки вёрстки. */
+  presencePreview?: readonly InboxPeer[];
 }>;
 
 /**
@@ -28,7 +34,7 @@ export type InboxNextThreadProps = Readonly<{
  * черновики, ворота отправки и строка «Только чтение» (Wazzup, `receive_only`) — его. Своего поля ответа и вызова
  * отправки у шапки нет.
  */
-export function InboxNextThread({ view, profileHref, profileLabel, storageScope, mediaAttachmentContext, assistant, dial }: InboxNextThreadProps) {
+export function InboxNextThread({ view, profileHref, profileLabel, storageScope, mediaAttachmentContext, assistant, dial, presence = null, presencePreview }: InboxNextThreadProps) {
   const open = view.selected;
   if (!open) return null;
   // Над полем ответа та же беда уже сказана своей строкой («требует проверки», «не подключён»): в шапке второй раз её нет.
@@ -44,28 +50,41 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
       data-testid="v3-inbox-thread"
       data-conversation-id={open.id}
     >
-      <header className="flex shrink-0 items-start gap-2 border-b border-border px-3 py-2.5 @2xl:px-4">
+      <header className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-2 @2xl:px-4">
         <Button variant="ghost" size="icon" asChild className="-ms-1 text-fg-2 @4xl:hidden">
           <Link href={view.queueCurrentHref} aria-label="Назад к списку диалогов"><ArrowLeftIcon aria-hidden="true" /></Link>
         </Button>
-        <div className="min-w-0 flex-1 pt-2.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="t-section min-w-0 basis-full break-words text-fg @2xl:basis-auto" title={open.person}>{open.person}</h2>
-            {open.chat.stage ? <StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /> : null}
+        <div className="min-w-0 flex-1 self-center">
+          <div className="flex min-w-0 items-center gap-x-2">
+            <h2 className="t-item min-w-0 truncate font-semibold text-fg" title={open.person}>{open.person}</h2>
+            {open.chat.stage ? (
+              <span className="shrink-0 @max-2xl:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
+            ) : null}
+          </div>
+          {/* Узкий экран: вторая строка одна. Пока в диалоге есть кто-то ещё, строку делят «Ждёт» и «Айкуль С. смотрит»: этап в шапке на это время скрыт (он есть в списке и в карточке). */}
+          <div className="group/line mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 t-meta text-fg-2 @max-2xl:has-[[data-presence=viewing],[data-presence=typing]]:flex-nowrap">
+            {open.chat.stage ? (
+              <span className="@2xl:hidden @max-2xl:group-has-[[data-presence=viewing],[data-presence=typing]]/line:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
+            ) : null}
+            {open.phone ? <ContactPhone phone={open.phone} className="block tabular-nums text-fg-2 @max-2xl:hidden" /> : null}
             {open.chat.autoreplyAtNight ? (
-              <span className="contents" data-testid="v3-inbox-autoreply-chip">
-                <StatusBadge label="Ночью отвечает автоответчик" />
+              <span className="@max-2xl:sr-only" data-testid="v3-inbox-autoreply-chip">Ночью отвечает автоответчик</span>
+            ) : null}
+            {open.waitingSince ? (
+              <span className="shrink-0 text-warn">
+                <span className="@max-2xl:hidden">Ждёт ответа</span>
+                <span className="@2xl:hidden">Ждёт</span>
+                {open.awaitingReplyFor ? ` ${open.awaitingReplyFor}` : ""}
               </span>
             ) : null}
-            {open.waitingSince ? <StatusBadge tone="warn" label={`Ждёт ответа${open.awaitingReplyFor ? ` · ${open.awaitingReplyFor}` : ""}`} /> : null}
+            <InboxPresence conversationId={open.id} identity={presence} previewPeers={presencePreview} />
           </div>
-          {open.phone ? <ContactPhone phone={open.phone} className="mt-0.5 block t-meta tabular-nums text-fg-2" /> : null}
           {warning ? <p className="mt-0.5 t-meta text-warn" role="status" data-testid="v3-inbox-thread-channel">{warning}</p> : null}
         </div>
         {dial?.status === "ready" && open.canonicalContext.leadId ? (
-          <DialButton leadId={open.canonicalContext.leadId} mapped={dial.mapped} subject={open.person} />
+          <DialButton leadId={open.canonicalContext.leadId} mapped={dial.mapped} subject={open.person} ghost />
         ) : null}
-        {profileHref ? <ChatHeaderLink href={profileHref} label={profileLabel} icon={profileIcon} testId="v3-inbox-profile-link" /> : null}
+        {profileHref ? <ChatHeaderLink href={profileHref} label={profileLabel} icon={profileIcon} testId="v3-inbox-profile-link" ghost /> : null}
       </header>
       <InboxChat
         key={open.id}

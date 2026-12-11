@@ -65,6 +65,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
     "lead-sale-conditions-source.ts",
+    "lead-timeline-source.ts", // события CRM в ленте чата «WhatsApp» (432, 11.12.2026)
+    "lead-timeline.ts", // события CRM в ленте чата «WhatsApp» (432, 11.12.2026)
     "manual-lead-source.ts",
     "marketing-next-props.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
@@ -184,6 +186,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
     "lead-sale-conditions-source.ts",
+    "lead-timeline-source.ts", // события CRM в ленте чата «WhatsApp» (432, 11.12.2026)
     "manual-lead-source.ts",
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
     "parent-phone-lookalikes-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned

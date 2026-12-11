@@ -57,6 +57,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "inbox-href.ts",
     "inbox-media-view.ts", // вид вложения во «WhatsApp» (Wazzup, 10.12.2026): чистое правило без Supabase
     "inbox-media.ts",
+    "inbox-presence.ts", // кто смотрит и пишет в чате «WhatsApp» (434, 11.12.2026)
     "inbox-profile-link.ts",
     "inbox-source.ts",
     "knowledge-library-source.ts", // #906 (20.09.2026)

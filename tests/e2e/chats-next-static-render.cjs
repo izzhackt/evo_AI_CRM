@@ -78,6 +78,8 @@ function stubInbox(actor, scenario) {
   require(join(ROOT, "src/lib/v3/inbox-source.ts")).readInbox = async () => ({ view: scenario.inbox });
   require(join(ROOT, "src/lib/v3/inbox-media.ts")).readV3InboxMediaAttachmentContext = async () => null;
   require(join(ROOT, "src/lib/v3/telephony-dial-source.ts")).readDialOptions = async () => ({ status: "ready", mapped: true });
+  // Панель лида: страница читает её у чата с лидом; сцена может задать свои данные (`leadPane`).
+  require(join(ROOT, "src/lib/v3/inbox-lead-pane-source.ts")).readInboxLeadPane = async () => (scenario.leadPane === undefined ? fx.WA_LEAD_PANE : scenario.leadPane);
 }
 function stubMessages(actor, scenario) {
   stubShared(actor);

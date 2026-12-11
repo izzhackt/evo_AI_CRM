@@ -13,6 +13,8 @@ import { requireV3PageActor } from "@/lib/platform-guards";
 import { buildV3InboxHref, type V3InboxSort } from "@/lib/v3/inbox-href";
 import { v3InboxProfileHref } from "@/lib/v3/inbox-profile-link";
 import { readV3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
+import type { InboxLeadPaneData } from "@/lib/v3/inbox-lead-pane";
+import { readInboxLeadPane } from "@/lib/v3/inbox-lead-pane-source";
 import { readInbox } from "@/lib/v3/inbox-source";
 import { DIAL_OFF, type DialOptions } from "@/lib/v3/telephony-dial";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
@@ -92,15 +94,18 @@ export default async function InboxPart({
   // «Позвонить» («Телефония Beeline KG», T7): только у диалога с привязанным лидом — набор получает
   // идентификатор лида, а номер берётся на сервере. Нет лида, права или сбой — кнопки нет.
   let dial: DialOptions = DIAL_OFF;
+  // Панель лида справа от чата (решение владельца 11.12.2026): читается только у чата с лидом и идёт вместе с остальным.
+  let leadPane: InboxLeadPaneData | null = null;
   if (view.selected) {
     const selected = view.selected;
-    [mediaAttachmentContext, dial] = await Promise.all([
+    [mediaAttachmentContext, dial, leadPane] = await Promise.all([
       readV3InboxMediaAttachmentContext(actor, {
         conversationId: selected.id,
         studentCaseId: selected.canonicalContext.studentCaseId,
         media: selected.chat.messages.flatMap((message) => message.media),
       }),
       selected.canonicalContext.leadId ? readDialOptions(actor) : Promise.resolve(DIAL_OFF),
+      selected.canonicalContext.leadId ? readInboxLeadPane(actor, selected.canonicalContext.leadId) : Promise.resolve(null),
     ]);
     profileHref = v3InboxProfileHref(actor, selected.canonicalContext);
     profileLabel = profileHref?.startsWith("/profile?case=") ? "Открыть дело" : "Карточка лида";
@@ -132,6 +137,7 @@ export default async function InboxPart({
       mediaAttachmentContext={mediaAttachmentContext}
       assistant={assistant}
       dial={dial}
+      leadPane={leadPane}
       count={notConnected || paged ? null : view.conversations.length}
     />
   );

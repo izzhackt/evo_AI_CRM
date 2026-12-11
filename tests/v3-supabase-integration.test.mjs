@@ -55,6 +55,9 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "funnel-source.ts",
     "inbox-access.ts", // WhatsApp for every employee (06.10.2026): pure page decisions, no Supabase
     "inbox-href.ts",
+    "inbox-lead-pane-edit.ts", // панель лида у чата «WhatsApp» (11.12.2026): правка полей через действия продажи
+    "inbox-lead-pane-source.ts", // панель лида у чата «WhatsApp» (11.12.2026): чтение сотрудником от его имени
+    "inbox-lead-pane.ts", // панель лида у чата «WhatsApp» (11.12.2026): чистая модель без Supabase
     "inbox-media-view.ts", // вид вложения во «WhatsApp» (Wazzup, 10.12.2026): чистое правило без Supabase
     "inbox-media.ts",
     "inbox-profile-link.ts",
@@ -179,6 +182,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "finance-entry-source.ts",
     "funnel-source.ts",
+    "inbox-lead-pane-source.ts", // панель лида у чата «WhatsApp» (11.12.2026)
     "inbox-source.ts",
     "knowledge-library-source.ts", // #906 (20.09.2026)
     "knowledge-source.ts",

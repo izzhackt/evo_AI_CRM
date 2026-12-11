@@ -12,7 +12,7 @@
  * grouped writer: only their own keys round-trip, and the server preserves
  * other groups from the locked current row. The complete read DTO stays here.
  */
-import { SALES_CURRENCIES, parseSalesDate, parseSalesInteger, parseSalesUuid, type SalesCurrency } from "./platform-sales-register-contract";
+import { SALES_CURRENCIES, parseSalesDate, parseSalesInteger, parseSalesUuid, type SalesCurrency } from "./platform-sales-register-contract.ts";
 
 export const SALE_CONDITION_CURRENCIES = SALES_CURRENCIES;
 export type SaleConditionCurrency = SalesCurrency;

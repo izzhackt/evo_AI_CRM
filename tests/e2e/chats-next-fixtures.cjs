@@ -104,8 +104,10 @@ const WA_MESSAGES = [
   waMessage(2, false, "2026-10-04T05:24:00.000Z", "Здравствуйте! Подскажите, какую специальность рассматриваете?", { origin: "history", ack: null }),
   waMessage(3, true, "2026-10-05T04:02:00.000Z", "Компьютерные науки. Сколько стоит обучение в год?"),
   waMessage(4, false, "2026-10-05T04:15:00.000Z", "Отправил подборку из трёх вузов с ценами.", { ack: "READ" }),
+  waMessage(5, false, "2026-10-05T04:30:00.000Z", "Если удобно, пришлю подробности по стоимости.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "DEVICE" }),
   waMessage(6, true, "2026-10-06T04:12:00.000Z", "Добрый день! А можно поступить без IELTS?"),
   waMessage(7, false, "2026-10-06T04:20:00.000Z", "Да, в двух вузах из подборки есть подготовительный курс английского.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "READ" }),
+  waMessage(8, false, "2026-10-06T05:00:00.000Z", "Проверьте, пожалуйста, список документов.", { origin: "crm", senderName: "Айгерим Синтетическая", ack: "ERROR" }),
   waMessage(9, true, "2026-10-06T07:40:00.000Z", "Спасибо! Жду."),
 ];
 function waChat(overrides = {}) {
@@ -135,6 +137,18 @@ const WAZZUP_CHAT = {
   ],
   hasOlder: false, attempts: [], replyAccess: "receive_only",
 };
+const waMedia = (n, kindLabel, mimeType, fileName, extra = {}) => ({
+  mediaId: waId(300 + n), kindLabel, fileName, mimeType, fileSizeLabel: "212 КБ", state: "available", stateLabel: "Готово",
+  previewHref: `/api/v3/communication-media/${waId(300 + n)}`, downloadHref: `/api/v3/communication-media/${waId(300 + n)}?download=1`, attachable: false, ...extra,
+});
+const MEDIA_CHAT = {
+  messages: [
+    waMessage(1, true, "2026-10-06T04:12:00.000Z", "", { media: [waMedia(1, "Голосовое сообщение", "audio/ogg", null)] }),
+    waMessage(2, true, "2026-10-06T04:14:00.000Z", "Вот договор.", { media: [waMedia(2, "PDF", "application/pdf", "contract-example.pdf")] }),
+    waMessage(3, true, "2026-10-06T04:15:00.000Z", "", { media: [waMedia(3, "Word", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "letter-example.docx")] }),
+  ],
+  hasOlder: false, attempts: [], replyAccess: "allowed",
+};
 // Поиск «Тимур»: по имени нашёлся один чат, по тексту сообщений — ещё два («Найдено в сообщениях», миграция 431).
 const waHit = (n, person, phone, updatedAt, snippet) => ({
   id: waId(n), person, phone, updatedAt, snippet, href: `/inbox?q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80&conversation=${waId(n)}`,
@@ -161,6 +175,7 @@ const INBOX_SCENARIOS = {
   "chat-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: { replyAccess: "attention" } }) },
   "no-client-message": { search: { conversation: waId(2) }, inbox: waView({ row: 1, chat: { messages: [waMessage(1, false, "2026-10-06T05:00:00.000Z", "Здравствуйте! Это EVO Admissions, вы оставляли заявку на сайте.")], latestInboundMessageId: null, replyAccess: "no_client_message", stage: null } }) },
   "no-permission": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "no_permission" } }) },
+  "chat-media": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: MEDIA_CHAT }) },
   "wazzup-read-only": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: WAZZUP_CHAT }) },
   "wazzup-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: WAZZUP_CHAT }) },
 };

@@ -1,17 +1,17 @@
-import { SearchIcon } from "lucide-react";
+import { ArrowDownUpIcon, SearchIcon } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { SORT_OPTIONS, type InboxView } from "@/components/staff/Inbox";
 import { ChatLinkMenu } from "@/components/staff/chats-next/ChatLinkMenu";
 
 /**
- * Поиск и «Сортировка» над списком диалогов. Поиск — обычная форма GET на тот же адрес (без JavaScript работает так же;
+ * Поиск и «Сортировка» (кнопка-значок) в одной строке над списком диалогов. Поиск — обычная форма GET на тот же адрес (без JavaScript работает так же;
  * порядок «Неотвеченные» едет скрытым полем); лупа в поле и есть «Найти». Порядок — не фильтр: меняет порядок, а не состав.
  */
 export function InboxNextSearch({ view }: Readonly<{ view: InboxView }>) {
   return (
-    <div className="flex flex-col gap-2 border-b border-border p-3">
-      <form action="/inbox" method="get" role="search">
+    <div className="flex items-center gap-2 border-b border-border p-3">
+      <form action="/inbox" method="get" role="search" className="min-w-0 flex-1">
         {view.sort === "unanswered" ? <input type="hidden" name="sort" value="unanswered" /> : null}
         <label htmlFor="v3-inbox-search" className="sr-only">Найти диалог</label>
         <div className="relative">
@@ -34,9 +34,10 @@ export function InboxNextSearch({ view }: Readonly<{ view: InboxView }>) {
           />
         </div>
       </form>
-      <div className="flex" data-testid="v3-inbox-sort">
+      <div className="flex shrink-0" data-testid="v3-inbox-sort">
         <ChatLinkMenu
           label="Сортировка"
+          triggerIcon={ArrowDownUpIcon}
           valueLabel={SORT_OPTIONS.find((option) => option.sort === view.sort)?.valueLabel ?? null}
           options={SORT_OPTIONS.map((option) => ({ key: option.sort, label: option.label, href: view.sortHrefs[option.sort], selected: option.sort === view.sort }))}
         />

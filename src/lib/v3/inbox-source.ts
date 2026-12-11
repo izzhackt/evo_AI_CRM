@@ -31,7 +31,7 @@ import { withLivePlatformWahaHealth } from "@/lib/server/platform-waha-live-heal
 import { aiAutosendServerState } from "@/lib/server/ai-agent-send-config";
 import { aiAutosendAnswersHere } from "@/lib/v3/ai-agent-autosend";
 import { readAiAutosendChat } from "@/lib/v3/ai-agent-autosend-source";
-import { buildV3InboxHref, type V3InboxHrefFilters } from "@/lib/v3/inbox-href";
+import { buildV3InboxHref, inboxTabListOptions, type V3InboxHrefFilters, type V3InboxTab } from "@/lib/v3/inbox-href";
 import { inboxPresentationQueue, inboxReplyActor } from "@/lib/v3/inbox-access";
 import {
   readV3InboxMediaAttachmentContext,
@@ -70,7 +70,7 @@ export type InboxReadOptions = Readonly<{
   /** «Неотвеченные» — с группой строки курсора (`waiting`), иначе без неё. */
   queueCursor: PlatformConversationQueueCursor | null;
   query: string | null;
-} & Pick<V3InboxHrefFilters, "sort">>;
+} & Pick<V3InboxHrefFilters, "sort"> & { tab?: V3InboxTab }>;
 
 export type InboxReadModel = Readonly<{
   view: InboxView;
@@ -167,6 +167,7 @@ function toInboxConversation(
     waitingSince: summary.waitingSince
       ? formatInboxTime(summary.waitingSince)
       : null,
+    waitingSinceIso: summary.waitingSince,
     awaitingReplyFor: summary.waitingSince
       ? formatWaitingRu(summary.waitingSince)
       : null,
@@ -315,9 +316,11 @@ export async function readInbox(
   options: InboxReadOptions,
 ): Promise<InboxReadModel> {
   const presentationQueue = inboxPresentationQueue(actor);
+  const tab: V3InboxTab = options.tab ?? "all";
   const filters: V3InboxHrefFilters = Object.freeze({
     query: options.query,
     sort: options.sort,
+    tab,
   });
   const readAt = new Date().toISOString();
   // Без открытого чата состояние канала не зависит от очереди — читается
@@ -332,6 +335,7 @@ export async function readInbox(
       pageSize: INBOX_PAGE_SIZE,
       query: options.query ?? undefined,
       unansweredFirst: options.sort === "unanswered",
+      ...inboxTabListOptions(tab),
       ...(presentationQueue ? { queue: presentationQueue } : {}),
     }),
     options.conversationId
@@ -411,16 +415,23 @@ export async function readInbox(
       selected,
       searchQuery: options.query,
       sort: options.sort,
+      tab,
       // Другой порядок — снова с первой страницы; открытый чат остаётся открытым.
       sortHrefs: Object.freeze({
         newest: buildV3InboxHref({
           conversationId: selected?.id,
-          filters: Object.freeze({ query: options.query, sort: "newest" }),
+          filters: Object.freeze({ query: options.query, sort: "newest", tab }),
         }),
         unanswered: buildV3InboxHref({
           conversationId: selected?.id,
-          filters: Object.freeze({ query: options.query, sort: "unanswered" }),
+          filters: Object.freeze({ query: options.query, sort: "unanswered", tab }),
         }),
+      }),
+      // Другая вкладка — снова с первой страницы; поиск, порядок и открытый чат остаются.
+      tabHrefs: Object.freeze({
+        all: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "all" }) }),
+        mine: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "mine" }) }),
+        waiting: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "waiting" }) }),
       }),
       queueCurrentHref: buildV3InboxHref({
         queueCursor: options.queueCursor,
@@ -482,7 +493,7 @@ export async function readInboxOlderMessages(
  */
 export async function readInboxPulse(
   actor: ActivePlatformActor,
-  options: Readonly<{ conversationId: string | null; query: string | null; list: boolean } & Pick<V3InboxHrefFilters, "sort">>,
+  options: Readonly<{ conversationId: string | null; query: string | null; list: boolean } & Pick<V3InboxHrefFilters, "sort"> & { tab?: V3InboxTab }>,
 ): Promise<Readonly<{ list: string | null; chat: string | null }> | null> {
   const presentationQueue = inboxPresentationQueue(actor);
   const [queue, thread] = await Promise.all([
@@ -491,6 +502,7 @@ export async function readInboxPulse(
           pageSize: INBOX_PAGE_SIZE,
           query: options.query ?? undefined,
           unansweredFirst: options.sort === "unanswered",
+          ...inboxTabListOptions(options.tab ?? "all"),
           ...(presentationQueue ? { queue: presentationQueue } : {}),
         })
       : Promise.resolve(null),

@@ -7,6 +7,7 @@ import { InboxListPulse } from "@/components/staff/inbox/InboxListPulse";
 import { cn } from "@/lib/utils";
 
 import { InboxNextRow } from "./InboxNextRow";
+import { InboxNextTabs } from "./InboxNextTabs";
 import { InboxNextSearch } from "./InboxNextSearch";
 
 const LINK_ROW = "flex min-h-12 items-center px-3 py-1";
@@ -18,9 +19,11 @@ const LINK_ROW = "flex min-h-12 items-center px-3 py-1";
 export function InboxNextList({ view }: Readonly<{ view: InboxView }>) {
   const open = view.selected;
   const warning = channelWarning(view.channelState);
-  const filtered = Boolean(view.searchQuery);
+  const filtered = Boolean(view.searchQuery) || view.tab !== "all";
   const title = view.queueNewestHref
     ? "На этой странице диалогов нет"
+    : view.tab === "mine" && !view.searchQuery ? "За вами пока нет диалогов"
+    : view.tab === "waiting" && !view.searchQuery ? "Все клиенты получили ответ"
     : filtered ? "По выбранным условиям диалогов нет" : "Пока нет доступных диалогов";
   return (
     <section aria-label="Диалоги" className={cn("flex min-h-0 min-w-0 flex-col border-border @4xl:border-e", open && "hidden @4xl:flex")}>
@@ -29,7 +32,8 @@ export function InboxNextList({ view }: Readonly<{ view: InboxView }>) {
           <p className="t-body-compact text-warn">{warning}</p>
         </div>
       ) : null}
-      {!open ? <InboxListPulse listPulse={view.listPulse} searchQuery={view.searchQuery} sort={view.sort} /> : null}
+      {!open ? <InboxListPulse listPulse={view.listPulse} searchQuery={view.searchQuery} sort={view.sort} tab={view.tab} /> : null}
+      <InboxNextTabs view={view} />
       <InboxNextSearch view={view} />
       {view.queueNewestHref ? (
         <nav aria-label="К новым диалогам" className={cn(LINK_ROW, "border-b border-border")}>

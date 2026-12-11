@@ -37,7 +37,8 @@ test("V3 Inbox reads one URL-selected canonical chat; older messages load inside
   assert.match(adapter, /latestInboundMessageId: state\.latestInboundMessageId/u);
   assert.match(adapter, /query: options\.query \?\? undefined/u);
   assert.match(adapter, /unansweredFirst: options\.sort === "unanswered"/u);
-  assert.doesNotMatch(adapter, /waitingOnly/u, "«Только ждут ответа» is replaced by «Сортировка» (08.10.2026)");
+  // «Только ждут ответа» is replaced by «Сортировка» (08.10.2026); the «Ждут ответа» tab (11.12.2026) is a separate filter, never tied to the sort.
+  assert.doesNotMatch(adapter, /waitingOnly: options\.sort/u);
   assert.match(adapter, /buildV3InboxHref/u);
 
   assert.match(page, /conversation\?: string \| string\[\]/u);
@@ -300,7 +301,7 @@ test("«Сортировка» in the page and the poll: «Сначала нов
   assert.match(pulse, /if \(sort === "unanswered"\) params\.set\("sort", "unanswered"\);/u);
   assert.match(adapter, /readInboxPulse[\s\S]*unansweredFirst: options\.sort === "unanswered"/u);
   // Both menu links start from the first page with the same search and open chat.
-  assert.match(adapter, /newest: buildV3InboxHref\(\{\s*conversationId: selected\?\.id,\s*filters: Object\.freeze\(\{ query: options\.query, sort: "newest" \}\),/u);
+  assert.match(adapter, /newest: buildV3InboxHref\(\{\s*conversationId: selected\?\.id,\s*filters: Object\.freeze\(\{ query: options\.query, sort: "newest", tab \}\),/u);
 });
 
 test("V3 Inbox warns about a WhatsApp problem only; a working channel is not announced (07.10.2026)", () => {

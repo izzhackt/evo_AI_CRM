@@ -1,8 +1,9 @@
 import Link from "next/link";
 
-import { StatusBadge } from "@/components/kit/StatusBadge";
 import { ContactPhone, type InboxConversation } from "@/components/staff/Inbox";
 import { cn } from "@/lib/utils";
+
+import { InboxWaitBadge } from "./InboxWaitBadge";
 
 /**
  * Строка диалога: имя, время, номер и «Ждёт ответа» — четыре данных, не больше. Вся строка — ссылка на диалог
@@ -14,9 +15,7 @@ export function InboxNextRow({ conversation, active, channelHealthy = true }: Re
   /** Канал исправен. Если нет, «Ждёт ответа · 63 дн» не рисуется: беда канала уже названа один раз над списком, а срок без связи сбивает с толку. */
   channelHealthy?: boolean;
 }>) {
-  const waiting = conversation.waitingSince && channelHealthy
-    ? `Ждёт ответа${conversation.awaitingReplyFor ? ` · ${conversation.awaitingReplyFor}` : ` с ${conversation.waitingSince}`}`
-    : null;
+  const waiting = conversation.waitingSince && channelHealthy ? (conversation.waitingSinceIso ?? "") : null;
   return (
     <li className="border-b border-border" data-testid="v3-inbox-row" data-conversation-id={conversation.id}>
       <Link
@@ -32,7 +31,7 @@ export function InboxNextRow({ conversation, active, channelHealthy = true }: Re
           <span className="t-meta shrink-0 font-mono tabular-nums text-fg-3">{conversation.updatedAt}</span>
         </span>
         {conversation.phone ? <ContactPhone phone={conversation.phone} className="t-meta tabular-nums text-fg-2" /> : null}
-        {waiting ? <span className="mt-0.5 flex"><StatusBadge tone="warn" label={waiting} title={`Ждёт ответа с ${conversation.waitingSince}`} /></span> : null}
+        {waiting !== null ? <span className="mt-0.5 flex"><InboxWaitBadge since={waiting} title={`Ждёт ответа с ${conversation.waitingSince}`} /></span> : null}
       </Link>
     </li>
   );

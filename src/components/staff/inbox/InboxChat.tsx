@@ -19,7 +19,7 @@ import {
   reconcilePlatformWhatsAppSendAction,
   sendPlatformWhatsAppMessageAction,
 } from "@/lib/platform-provider-actions";
-import type { V3InboxSort } from "@/lib/v3/inbox-href";
+import type { V3InboxSort, V3InboxTab } from "@/lib/v3/inbox-href";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
 import {
@@ -359,6 +359,7 @@ export function InboxChat({
   listPulse,
   searchQuery,
   sort,
+  tab,
   storageScope,
   mediaAttachmentContext,
   assistant = null,
@@ -371,6 +372,8 @@ export function InboxChat({
   searchQuery: string | null;
   /** «Сортировка» списка: опрос читает его первую страницу в том же порядке. */
   sort: V3InboxSort;
+  /** Вкладка очереди: опрос читает первую страницу той же вкладки. */
+  tab: V3InboxTab;
   /** «организация:сотрудник» — черновики разных сотрудников не смешиваются. */
   storageScope: string;
   mediaAttachmentContext: V3InboxMediaAttachmentContext | null;
@@ -443,6 +446,7 @@ export function InboxChat({
     chatPulse: chat.pulse,
     query: searchQuery,
     sort,
+    tab,
     busy: store.inFlight.length > 0,
   });
 

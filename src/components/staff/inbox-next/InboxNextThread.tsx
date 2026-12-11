@@ -7,6 +7,7 @@ import { ChatHeaderLink } from "@/components/staff/chats-next/ChatHeaderLink";
 import { ContactPhone, channelWarning, spokenPhone, type InboxView } from "@/components/staff/Inbox";
 import type { InboxAssistantConfig } from "@/components/staff/inbox/InboxAiAssistant";
 import { InboxChat } from "@/components/staff/inbox/InboxChat";
+import { InboxWaitBadge } from "@/components/staff/inbox-next/InboxWaitBadge";
 import { DialButton } from "@/components/staff/telephony/DialButton";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
@@ -63,11 +64,11 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
               <span className="@max-2xl:sr-only" data-testid="v3-inbox-autoreply-chip">Ночью отвечает автоответчик</span>
             ) : null}
             {open.waitingSince ? (
-              <span className="text-warn">
-                <span className="@max-2xl:hidden">Ждёт ответа</span>
-                <span className="@2xl:hidden">Ждёт</span>
-                {open.awaitingReplyFor ? ` ${open.awaitingReplyFor}` : ""}
-              </span>
+              <InboxWaitBadge
+                since={open.waitingSinceIso ?? ""}
+                title={`Ждёт ответа с ${open.waitingSince}`}
+                lead={<><span className="@max-2xl:hidden">Ждёт ответа</span><span className="@2xl:hidden">Ждёт</span></>}
+              />
             ) : null}
           </div>
           {warning ? <p className="mt-0.5 t-meta text-warn" role="status" data-testid="v3-inbox-thread-channel">{warning}</p> : null}
@@ -85,6 +86,7 @@ export function InboxNextThread({ view, profileHref, profileLabel, storageScope,
         listPulse={view.listPulse}
         searchQuery={view.searchQuery}
         sort={view.sort}
+        tab={view.tab}
         storageScope={storageScope}
         mediaAttachmentContext={mediaAttachmentContext}
         assistant={assistant}

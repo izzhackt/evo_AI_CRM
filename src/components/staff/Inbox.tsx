@@ -9,7 +9,7 @@ import { Pill } from "@/components/staff/Pill";
 import { FilterMenu } from "@/components/staff/queue/FilterMenu";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import { DialButton } from "@/components/staff/telephony/DialButton";
-import type { V3InboxSort } from "@/lib/v3/inbox-href";
+import type { V3InboxSort, V3InboxTab } from "@/lib/v3/inbox-href";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
 import type { StagePhase } from "@/lib/v3/stages";
@@ -35,6 +35,8 @@ export type InboxConversation = Readonly<{
   status: "open" | "closed";
   updatedAt: string;
   waitingSince: string | null;
+  /** Время первого неотвеченного сообщения (ISO): из него бейдж «Ждёт ответа» считает срок и цвет в браузере. */
+  waitingSinceIso: string | null;
   awaitingReplyFor: string | null;
   href: string;
 }>;
@@ -69,6 +71,10 @@ export type InboxView = Readonly<{
   searchQuery: string | null;
   /** «Сортировка»: «Сначала новые» (по умолчанию) или «Неотвеченные». */
   sort: V3InboxSort;
+  /** Вкладка очереди: «Все» (по умолчанию), «Мои», «Ждут ответа». */
+  tab: V3InboxTab;
+  /** Ссылки вкладок: с первой страницы, с тем же поиском, порядком и открытым чатом. */
+  tabHrefs: Readonly<Record<V3InboxTab, string>>;
   /** Ссылки обоих порядков: с первой страницы, с тем же поиском и открытым чатом. */
   sortHrefs: Readonly<Record<V3InboxSort, string>>;
   channelState: InboxSelectedConversation["channelState"];
@@ -229,7 +235,7 @@ export function Inbox({
           </div>
         ) : null}
         {!open ? (
-          <InboxListPulse listPulse={view.listPulse} searchQuery={view.searchQuery} sort={view.sort} />
+          <InboxListPulse listPulse={view.listPulse} searchQuery={view.searchQuery} sort={view.sort} tab={view.tab} />
         ) : null}
         <div className="border-b border-border p-3">
           <form action="/inbox" method="get" role="search">
@@ -433,6 +439,7 @@ export function Inbox({
             listPulse={view.listPulse}
             searchQuery={view.searchQuery}
             sort={view.sort}
+            tab={view.tab}
             storageScope={storageScope}
             mediaAttachmentContext={mediaAttachmentContext}
             assistant={assistant}

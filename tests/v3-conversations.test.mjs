@@ -194,7 +194,7 @@ test("each page highlights its own item and names its own tab; old addresses and
   // Э5 своих адресов не добавлял: перенаправлять нечего.
   assert.equal(existsSync(new URL("../src/app/(staff)/conversations", import.meta.url)), false);
   assert.equal(v3SectionTitle("/v3/conversations"), undefined);
-  assert.match(read("src/app/(staff)/inbox/page.tsx"), /const allowed = new Set\(\[\s*"q",\s*"waiting",\s*"sort",\s*"conversation",/u, "no ?channel= on WhatsApp");
+  assert.match(read("src/app/(staff)/inbox/page.tsx"), /const allowed = new Set\(\[\s*"q",\s*"waiting",\s*"sort",\s*"tab",\s*"conversation",/u, "no ?channel= on WhatsApp");
   // «Сегодня» («Ждут вас») и уведомления о сообщении по делу — на «Переписку».
   const [chat] = todayChatItems([{ studentCaseId: caseId(1), studentDisplayName: "Студент (синтетика)", lastMessageSnippet: "текст",
     lastMessageAt: "2026-09-27T05:00:00.000Z", lastMessageAuthorMembershipId: STUDENT, awaitState: "needs_reply", unread: true }]);

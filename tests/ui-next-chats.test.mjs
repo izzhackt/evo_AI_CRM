@@ -64,8 +64,9 @@ test("«WhatsApp»: те же диалоги, адреса, номера и сл
     assert.deepEqual(hrefs(next), hrefs(legacy), `${scenario}: те же адреса`);
     const masks = (html) => all(html, /<span aria-hidden="true">(\+[^<]+)<\/span>/gu);
     assert.deepEqual(masks(next), masks(legacy), `${scenario}: те же маски номеров`);
-    assert.match(text(next), /Ждёт ответа · 20 мин/u);
-    assert.match(text(legacy), /Ждёт ответа · 20 мин/u);
+    // Срок - бейдж «20 мин» со словами для читалки, а не текст «Ждёт ответа · 20 мин».
+    assert.match(text(next), /20 мин ждёт ответа 20 минут/u);
+    assert.match(text(legacy), /20 мин ждёт ответа 20 минут/u);
   }
   // Поиск — та же форма GET, «Сортировка» — те же два пункта-ссылки.
   const next = page("inbox", "list", "admin-cookie");
@@ -308,7 +309,7 @@ test("новые файлы короче 150 строк, собраны из н�
     assert.doesNotMatch(source, /text-fg\/\d|bg-[a-z-]+\/\d|opacity-|shadow-\[/u, `${file}: без прозрачности и своих теней`);
     assert.doesNotMatch(source, /dark:/u, `${file}: CRM только светлая`);
   }
-  assert.match(read("src/components/staff/inbox-next/InboxNextRow.tsx"), /StatusBadge/u);
+  assert.match(read("src/components/staff/inbox-next/InboxNextRow.tsx"), /InboxWaitBadge/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextSearch.tsx"), /import \{ Input \} from "@\/components\/ui\/input";/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextList.tsx"), /EmptyState/u);
   assert.match(read("src/components/staff/inbox-next/InboxNextPage.tsx"), /EmptyState/u);

@@ -1,5 +1,5 @@
 import {
-  isTeamChatChannel, teamChatCursor, teamChatUuid,
+  isTeamChatChannel, teamChatAttachmentsValid, teamChatCursor, teamChatUuid,
   type TeamChatChannelKey, type TeamChatMessage,
 } from "./platform-team-chat.ts";
 
@@ -49,7 +49,9 @@ function message(value: unknown): value is TeamChatMessage {
     && Number.isSafeInteger(value.replyCount) && Number(value.replyCount) >= 0
     && Array.isArray(value.mentionedMembershipIds) && value.mentionedMembershipIds.length <= 20
     && value.mentionedMembershipIds.every(teamChatUuid)
-    && (value.deletedAt === null ? value.body.length > 0 : value.body === "" && value.mentionedMembershipIds.length === 0)
+    && teamChatAttachmentsValid(value.attachments)
+    && (value.deletedAt === null ? value.body.length > 0 || (Array.isArray(value.attachments) && value.attachments.length > 0)
+      : value.body === "" && value.mentionedMembershipIds.length === 0)
     && (value.linkedTaskIds === undefined || (Array.isArray(value.linkedTaskIds) && value.linkedTaskIds.every(teamChatUuid)));
 }
 function quote(value: unknown): value is TeamChatQuote {
@@ -57,7 +59,7 @@ function quote(value: unknown): value is TeamChatQuote {
     && teamChatUuid(value.authorMembershipId) && typeof value.authorName === "string"
     && positiveCursor(value.version) && nullableTimestamp(value.deletedAt)
     && typeof value.bodyPreview === "string" && Array.from(value.bodyPreview).length <= 240
-    && (value.deletedAt === null ? value.bodyPreview.length > 0 : value.bodyPreview === "");
+    && (value.deletedAt === null || value.bodyPreview === "");
 }
 
 /** Fail closed on a partial/malformed page instead of silently losing old replies. */

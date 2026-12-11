@@ -128,7 +128,7 @@ test("CI Node suite runs the former security and unit surface once", () => {
     "tests/portal-csca-home-card.test.mjs", "tests/portal-csca-sessions.test.mjs", "tests/platform-telephony-settings-ui.test.mjs",
     "tests/ui-next-foundation.test.mjs", "tests/ai-agents-next-ui.test.mjs", "tests/ui-next-today.test.mjs", "tests/ui-next-card.test.mjs",
     "tests/ui-next-tasks.test.mjs", "tests/ui-next-lazy.test.mjs", "tests/ui-next-pipelines.test.mjs", "tests/ui-next-students.test.mjs",
-    "tests/ui-next-card-tabs.test.mjs", "tests/ui-next-tools.test.mjs", "tests/ui-next-admin.test.mjs", "tests/ui-next-chats.test.mjs",
+    "tests/ui-next-card-tabs.test.mjs", "tests/ui-next-tools.test.mjs", "tests/ui-next-admin.test.mjs", "tests/ui-next-chats.test.mjs", "tests/inbox-presence.test.mjs",
     "tests/sales-view-details.test.mjs", "tests/inbox-queue-tabs.test.mjs", "tests/v3-today-speed.test.mjs", "tests/v3-student-profile-fields.test.mjs",
     "tests/university-form-controls.test.mjs", "tests/document-export-client.test.mjs"]);
   assert.equal(plain.concurrency, 1);

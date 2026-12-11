@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 import { Icon } from "@/components/icons";
+import { QuickReplyMenu } from "./quick-replies/QuickReplyMenu";
+import { useQuickReplies } from "./quick-replies/useQuickReplies";
 import {
   WHATSAPP_CHAT_COUNTER_FROM,
   WHATSAPP_CHAT_TEXT_LIMIT,
@@ -31,6 +33,7 @@ export function InboxComposer({
   textareaRef,
   aiAdded = false,
   disabled = false,
+  aiSlotRef,
   children,
 }: Readonly<{
   fieldId: string;
@@ -44,10 +47,14 @@ export function InboxComposer({
   aiAdded?: boolean;
   /** Отправлять нельзя (WhatsApp требует проверки): поле и «Отправить» выключены, текст черновика остаётся. */
   disabled?: boolean;
+  /** Место слева от поля для кнопки «Помочь с ответом» (её рисует окно ИИ через портал); без него места нет. */
+  aiSlotRef?: (element: HTMLSpanElement | null) => void;
   /** Строки под полем: отказ, предупреждение канала. */
   children?: React.ReactNode;
 }>) {
   const composing = useRef(false);
+  // «/» открывает быстрые ответы из «Базы знаний» (решение владельца 11.12.2026); текст только вставляется в поле.
+  const quick = useQuickReplies({ value, onChange, textareaRef, disabled });
   const length = chatTextLength(value);
   const tooLong = length > WHATSAPP_CHAT_TEXT_LIMIT;
   const empty = value.trim().length === 0;
@@ -68,7 +75,7 @@ export function InboxComposer({
 
   return (
     <form
-      className="v3-inbox-composer shrink-0 border-t border-border bg-surface px-3 pb-3 pt-2.5 @2xl:px-4"
+      className="v3-inbox-composer relative shrink-0 border-t border-border bg-surface px-3 pb-3 pt-2.5 @2xl:px-4"
       aria-label="Ответ клиенту"
       data-testid="v3-inbox-composer"
       onSubmit={(event) => {
@@ -77,10 +84,12 @@ export function InboxComposer({
       }}
     >
       {children}
+      {quick.open ? <QuickReplyMenu listId={quick.listId} items={quick.items} activeIndex={quick.activeIndex} message={quick.message} onPick={quick.pick} onHover={quick.hover} /> : null}
       {/* Фокус поля рисует рамка (одна полоса фокуса мира вокруг всего поля), а не сам textarea внутри неё. */}
       <div
         data-ai-added={aiAdded || undefined}
         className="flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
+        {aiSlotRef ? <span ref={aiSlotRef} className="flex shrink-0" /> : null}
         <label className="sr-only" htmlFor={fieldId}>Сообщение клиенту</label>
         <textarea
           id={fieldId}
@@ -92,13 +101,16 @@ export function InboxComposer({
           aria-invalid={tooLong || undefined}
           aria-describedby={tooLong || length >= WHATSAPP_CHAT_COUNTER_FROM ? `${fieldId}-count` : undefined}
           data-composer-input=""
+          {...quick.fieldProps}
           className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3 disabled:cursor-not-allowed disabled:text-fg-3"
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => { onChange(event.target.value); quick.syncCaret(event.target.selectionStart); }}
+          onSelect={(event) => quick.syncCaret(event.currentTarget.selectionStart)}
           onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={() => { composing.current = false; }}
           onKeyDown={(event) => {
             const native = event.nativeEvent;
             if (native.isComposing || composing.current || event.keyCode === 229) return;
+            if (quick.onKeyDown(event)) { event.preventDefault(); return; }
             if (event.key !== "Enter" || event.shiftKey || event.altKey) return;
             const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
             if (coarse && !event.ctrlKey && !event.metaKey) return;

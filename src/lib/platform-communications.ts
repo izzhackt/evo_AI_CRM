@@ -928,6 +928,74 @@ export async function listPlatformConversations(
   }
 }
 
+/** A chat found by the text of one of its messages (431). */
+export type PlatformConversationMessageHit = Readonly<{
+  conversationId: string;
+  messageId: string;
+  /** When the newest matching message of the chat was written. */
+  messageAt: string;
+  /** Chat subject; the person's name comes from the contacts read, not from here. */
+  subject: string;
+  /** Up to 120 characters around the match, line breaks collapsed. */
+  snippet: string;
+}>;
+
+export const PLATFORM_MESSAGE_SEARCH_MIN = 3;
+export const PLATFORM_MESSAGE_SEARCH_MAX = 100;
+const PLATFORM_MESSAGE_SEARCH_LIMIT = 50;
+
+/**
+ * Chats whose message text contains `query` (migration 431): the newest matching message of each chat, newest chat
+ * first, only chats the caller reads in full. An add-on to the list, so it is tolerant: a query outside 3..100
+ * characters, an RPC error (for example before 431 is applied) or a row of a wrong shape gives fewer hits, never an
+ * error for the page; extra keys in a row are ignored. Programming errors in the actor still fail closed.
+ */
+export async function searchPlatformConversationMessages(
+  actor: PlatformActor,
+  options: Readonly<{ query: string; limit?: number; queue?: PlatformConversationQueue }>,
+  dependencies: PlatformCommunicationsDependencies = {},
+): Promise<readonly PlatformConversationMessageHit[]> {
+  try {
+    const organizationId = requireMessagingOrganization(actor);
+    const query = typeof options.query === "string" ? options.query.trim() : "";
+    if (query.length < PLATFORM_MESSAGE_SEARCH_MIN || query.length > PLATFORM_MESSAGE_SEARCH_MAX) return [];
+    const limit = Math.min(Math.max(Math.trunc(options.limit ?? 20) || 20, 1), PLATFORM_MESSAGE_SEARCH_LIMIT);
+    const client = await getPlatformClient(dependencies.client);
+    const response = await client.schema("platform").rpc(
+      "staff_communication_message_search",
+      compactGetRpcArgs({
+        p_organization_id: organizationId,
+        p_query: query,
+        p_limit: limit,
+        p_queue: toPlatformConversationQueueWire(options.queue),
+      }),
+      { get: true },
+    );
+    if (response.error || !Array.isArray(response.data)) return [];
+    const seen = new Set<string>();
+    const hits: PlatformConversationMessageHit[] = [];
+    for (const raw of response.data) {
+      if (!isRecord(raw)) continue;
+      const conversationId = parsePlatformRouteUuid(raw.conversation_id);
+      const messageId = parsePlatformRouteUuid(raw.message_id);
+      const messageAt = parseTimestamp(raw.message_at);
+      if (conversationId === null || messageId === null || messageAt === null || seen.has(conversationId)) continue;
+      if (typeof raw.snippet !== "string" || raw.snippet === "") continue;
+      seen.add(conversationId);
+      hits.push(Object.freeze({
+        conversationId,
+        messageId,
+        messageAt,
+        subject: typeof raw.subject === "string" ? raw.subject : "",
+        snippet: raw.snippet.slice(0, 200),
+      }));
+    }
+    return Object.freeze(hits.slice(0, limit));
+  } catch (error) {
+    return failClosed(error);
+  }
+}
+
 export async function getPlatformConversationThread(
   actor: PlatformActor,
   id: string,
@@ -1579,6 +1647,74 @@ export async function getPlatformWhatsAppContacts(
       if (contact) contacts.set(conversationId, contact);
     }
     return contacts;
+  } catch (error) {
+    return failClosed(error);
+  }
+}
+
+export type PlatformLastMessageMedia = "image" | "audio" | "video" | "file";
+
+/**
+ * Начало последнего сообщения чата для строки списка «WhatsApp» (миграция 438): направление, текст не длиннее 120
+ * знаков (обрезан в базе, метка вложения Wazzup снята) и вид первого вложения. Тот же «последний», что у времени строки.
+ */
+export type PlatformConversationLastMessage = Readonly<{
+  conversationId: string;
+  direction: PlatformMessageDirection;
+  excerpt: string | null;
+  media: PlatformLastMessageMedia | null;
+}>;
+
+const LAST_MESSAGE_LIMIT = 101;
+const LAST_MESSAGE_MEDIA: readonly string[] = ["image", "audio", "video", "file"];
+
+/** Строка 438; лишние ключи ответа игнорируются (читаем терпимо), негодное значение известного ключа — null. */
+function parseLastMessage(value: unknown): PlatformConversationLastMessage | null {
+  if (!isRecord(value)) return null;
+  const conversationId = parsePlatformRouteUuid(value.conversation_id);
+  const direction = value.direction === "inbound" || value.direction === "outbound" ? value.direction : null;
+  const excerpt = value.excerpt === null || value.excerpt === undefined
+    ? null
+    : typeof value.excerpt === "string" && value.excerpt.length <= 400 ? value.excerpt : undefined;
+  const media = value.media_kind === null || value.media_kind === undefined
+    ? null
+    : typeof value.media_kind === "string" && LAST_MESSAGE_MEDIA.includes(value.media_kind)
+      ? (value.media_kind as PlatformLastMessageMedia)
+      : undefined;
+  if (conversationId === null || direction === null || excerpt === undefined || media === undefined) return null;
+  return Object.freeze({ conversationId, direction, excerpt, media });
+}
+
+/**
+ * Начало последнего сообщения для чатов страницы списка (до 101). Чужой или неизвестный чат строки не получает.
+ * Чтение информационное: вызывающий ловит сбой и рисует список без превью.
+ */
+export async function getPlatformConversationLastMessages(
+  actor: PlatformActor,
+  ids: readonly string[],
+  dependencies: PlatformCommunicationsDependencies = {},
+): Promise<ReadonlyMap<string, PlatformConversationLastMessage>> {
+  try {
+    const organizationId = requireMessagingOrganization(actor);
+    const requested = [...new Set(ids.map((id) => parsePlatformRouteUuid(id)))];
+    if (requested.some((id) => id === null) || requested.length > LAST_MESSAGE_LIMIT) return invalidShape();
+    if (requested.length === 0) return new Map();
+    const client = await getPlatformClient(dependencies.client);
+    const response = await client.schema("platform").rpc(
+      "staff_communication_last_messages",
+      { p_organization_id: organizationId, p_conversation_ids: requested },
+      { get: true },
+    );
+    if (response.error || !Array.isArray(response.data)) return invalidShape();
+    const rows = new Map<string, PlatformConversationLastMessage>();
+    for (const raw of response.data) {
+      const rowId = isRecord(raw) ? parsePlatformRouteUuid(raw.conversation_id) : null;
+      // Строка не запрошенного чата — нарушение договора: отказ целиком; негодное значение гасит только свою строку.
+      if (rowId === null || !requested.includes(rowId)) return invalidShape();
+      const row = parseLastMessage(raw);
+      if (row && !rows.has(rowId)) rows.set(rowId, row);
+    }
+    return rows;
   } catch (error) {
     return failClosed(error);
   }

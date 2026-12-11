@@ -55,17 +55,28 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "funnel-source.ts",
     "inbox-access.ts", // WhatsApp for every employee (06.10.2026): pure page decisions, no Supabase
     "inbox-href.ts",
+    "inbox-lead-pane-edit.ts", // панель лида у чата «WhatsApp» (11.12.2026): правка полей через действия продажи
+    "inbox-lead-pane-source.ts", // панель лида у чата «WhatsApp» (11.12.2026): чтение сотрудником от его имени
+    "inbox-lead-pane.ts", // панель лида у чата «WhatsApp» (11.12.2026): чистая модель без Supabase
     "inbox-media-view.ts", // вид вложения во «WhatsApp» (Wazzup, 10.12.2026): чистое правило без Supabase
     "inbox-media.ts",
+    "inbox-presence.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "inbox-profile-link.ts",
+    "inbox-quick-replies-actions.ts", // чат «WhatsApp» и командный чат (11.12.2026)
+    "inbox-quick-replies-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
+    "inbox-search.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "inbox-source.ts",
-    "inbox-wait.ts", // срок ожидания и вкладки очереди «WhatsApp» (439, 11.12.2026): чистые правила без Supabase
+    "inbox-voice-player.ts", // плеер голосовых «WhatsApp» (11.12.2026): чистые правила без Supabase
+    "inbox-wait.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "knowledge-library-source.ts", // #906 (20.09.2026)
     "knowledge-source.ts",
     "knowledge-surface.ts",
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
+    "lead-contact-source.ts", // телефон и направление лида после создания (438, 11.12.2026): RPC сотрудника от его имени
     "lead-sale-conditions-source.ts",
+    "lead-timeline-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
+    "lead-timeline.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "manual-lead-source.ts",
     "marketing-next-props.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
@@ -86,6 +97,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-activity-source.ts",
     "profile-route-load.ts",
     "profile-source.ts",
+    "quick-replies.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "requests-queue-source.ts",
     "requests-source.ts",
@@ -179,12 +191,16 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "finance-entry-source.ts",
     "funnel-source.ts",
+    "inbox-lead-pane-source.ts", // панель лида у чата «WhatsApp» (11.12.2026)
+    "inbox-quick-replies-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "inbox-source.ts",
     "knowledge-library-source.ts", // #906 (20.09.2026)
     "knowledge-source.ts",
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
+    "lead-contact-source.ts", // телефон и направление лида после создания (438, 11.12.2026): RPC сотрудника от его имени
     "lead-sale-conditions-source.ts",
+    "lead-timeline-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "manual-lead-source.ts",
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
     "parent-phone-lookalikes-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned

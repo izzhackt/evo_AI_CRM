@@ -9,6 +9,7 @@ import {
 } from "../platform-communications.ts";
 import type { V3InboxSort, V3InboxTab } from "../v3/inbox-href.ts";
 import type { V3InboxMediaAttachmentContext } from "../v3/inbox-media.ts";
+import type { LeadTimelineEvent } from "../v3/lead-timeline.ts";
 import type { InboxChatMessage } from "../v3/whatsapp-chat.ts";
 
 /**
@@ -47,6 +48,7 @@ export type PlatformInboxRouteDependencies = Readonly<{
     messages: readonly InboxChatMessage[];
     hasOlder: boolean;
     attachmentContext: V3InboxMediaAttachmentContext | null;
+    events?: readonly LeadTimelineEvent[];
   }> | null>;
 }>;
 
@@ -148,7 +150,7 @@ export function createPlatformInboxOlderMessagesHandler(
       if (conversationId === null || cursor === null) return json(400, { error: "invalid_request" });
       const page = await dependencies.readOlder(authorization.actor, conversationId, cursor);
       if (page === null) return json(404, { error: "not_found" });
-      return json(200, { messages: page.messages, hasOlder: page.hasOlder, attachmentContext: page.attachmentContext });
+      return json(200, { messages: page.messages, hasOlder: page.hasOlder, attachmentContext: page.attachmentContext, events: page.events });
     } catch {
       return json(503, { error: "unavailable" });
     }

@@ -9,6 +9,7 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { Icon } from "@/components/icons";
 import { AI_CONSENT_MISSING_CODE } from "@/lib/ai-agents/consent";
@@ -232,15 +233,15 @@ export function InboxAiAssistant({
   conversationId,
   latestInboundMessageId,
   config,
-  lifted,
+  triggerSlot,
   fieldHasText,
   onInsert,
 }: Readonly<{
   conversationId: string;
   latestInboundMessageId: string | null;
   config: InboxAssistantConfig;
-  /** Над капсулой стоит «Новые сообщения ↓» на узком экране. */
-  lifted: boolean;
+  /** Место кнопки «Помочь с ответом» в строке поля ответа; пока его нет (первый кадр), кнопки тоже нет. */
+  triggerSlot: HTMLElement | null;
   /** В поле ответа есть текст: добавленный ответ остаётся «Уже в поле ответа», пока поле не опустеет. */
   fieldHasText: boolean;
   /** Добавляет текст в поле ответа и ставит туда фокус; ничего не отправляет. */
@@ -248,7 +249,7 @@ export function InboxAiAssistant({
 }>) {
   const titleId = useId();
   const cardRef = useRef<HTMLElement>(null);
-  const capsuleRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const streamAbort = useRef<AbortController | null>(null);
   const supersedes = useRef(0);
@@ -501,7 +502,7 @@ export function InboxAiAssistant({
   function expand() {
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
     expandedRef.current = true;
-    setCapsuleWidth(capsuleRef.current?.offsetWidth ?? null);
+    setCapsuleWidth(triggerRef.current?.offsetWidth ?? null);
     setClosing(false);
     setExpanded(true);
     setSweep(0);
@@ -527,7 +528,7 @@ export function InboxAiAssistant({
       closeTimer.current = null;
       setClosing(false);
       setExpanded(false);
-      if (focusCapsule) requestAnimationFrame(() => capsuleRef.current?.focus());
+      if (focusCapsule) requestAnimationFrame(() => triggerRef.current?.focus());
     };
     if (reducedMotion()) {
       done();
@@ -542,7 +543,9 @@ export function InboxAiAssistant({
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
       const card = cardRef.current;
-      if (!card || card.contains(event.target as Node)) return;
+      const target = event.target as Node;
+      // Кнопка в строке ответа сама сворачивает окно: иначе нажатие свернуло бы его и тут же открыло снова.
+      if (!card || card.contains(target) || triggerRef.current?.contains(target)) return;
       collapse(false);
     };
     document.addEventListener("pointerdown", onPointerDown, true);
@@ -666,27 +669,28 @@ export function InboxAiAssistant({
     <div className="v3-ai-area pointer-events-none absolute inset-0 z-10" data-testid="v3-ai-assistant" data-expanded={open || undefined} data-tone={tone}>
       {/* Итог вставки — вежливо и после сворачивания (карточки уже нет). */}
       <p className="sr-only" role="status" aria-live="polite" data-testid="v3-ai-announcement">{announcement}</p>
-      {!expanded ? (
+      {triggerSlot ? createPortal(
         <button
-          ref={capsuleRef}
+          ref={triggerRef}
           type="button"
-          onClick={expand}
+          onClick={() => (expandedRef.current ? collapse(false) : expand())}
           aria-label="Помочь с ответом — открыть помощника"
           aria-describedby={`${titleId}-state`}
-          aria-expanded={false}
+          aria-expanded={expanded}
           aria-haspopup="dialog"
-          className="v3-ai-capsule pointer-events-auto"
-          data-lifted={lifted || undefined}
+          className="v3-ai-trigger"
           data-sweep={sweep > 0 || undefined}
           data-testid="v3-ai-capsule"
         >
-          <Icon name="sparkles" size={18} className="v3-ai-spark shrink-0" />
-          <span className="t-label">Помочь с ответом</span>
+          <Icon name="sparkles" size={20} className="shrink-0" />
+          <span className="t-label hidden @2xl:inline">Помочь с ответом</span>
           <span className="v3-ai-dot" data-tone={tone} aria-hidden="true" />
           {sweep > 0 ? <span key={sweep} className="v3-ai-sweep" aria-hidden="true" /> : null}
           <span id={`${titleId}-state`} className="sr-only">Состояние: {TONE_WORD[tone]}</span>
-        </button>
-      ) : (
+        </button>,
+        triggerSlot,
+      ) : null}
+      {expanded ? (
         <section
           ref={cardRef}
           role="dialog"
@@ -888,7 +892,7 @@ export function InboxAiAssistant({
             ) : null}
           </div>
         </section>
-      )}
+      ) : null}
     </div>
   );
 }

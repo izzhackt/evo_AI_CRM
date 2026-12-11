@@ -85,7 +85,8 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       small: targets,
       under12: texts.filter((element) => parseFloat(getComputedStyle(element).fontSize) < 12).map((element) => element.textContent.trim().slice(0, 20)),
       red: [...main.querySelectorAll("a, button")].filter((element) => visible(element) && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)").map((element) => element.textContent.trim().slice(0, 20)),
-      headerRule: main.matches(":has(> div:first-child > div:first-child > h1.t-page-title)"),
+      // «Переписка» — шапка страницы из набора; «WhatsApp» на весь экран — рамка без отступов, заголовок сверху списка.
+      headerRule: main.matches(":has(> div:first-child > div:first-child > h1.t-page-title)") || (main.classList.contains("v3-inbox-frame") && getComputedStyle(main).paddingTop === "0px" && getComputedStyle(main).maxWidth === "none"),
       world: Boolean(main.closest('.v3-world[data-ui="next"]')),
       textareas: [...document.querySelectorAll("main textarea")].filter(visible).length,
       mainHeight: Math.round(main.getBoundingClientRect().height),
@@ -124,6 +125,45 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     help.focus({ preventScroll: true });
     return { present: true, width: Math.round(box.width), focusable: document.activeElement === help, display: getComputedStyle(help).display };
   });
+
+  // 0. «/» в поле ответа: быстрые ответы из «Базы знаний» вставляются в поле и сами не уходят.
+  for (const key of ["d1440", "m390"]) {
+    const { context, page } = await open("inbox-chat", key);
+    const field = page.getByRole("textbox", { name: "Сообщение клиенту" });
+    await field.click();
+    await field.pressSequentially("Добрый день! /");
+    const list = page.getByRole("listbox", { name: "Быстрые ответы" });
+    await list.waitFor({ timeout: 5_000 });
+    report(`quick replies ${key}: «/» opens the list with every saved text`, await list.getByRole("option").count() === 3, await list.innerText());
+    const box = await list.boundingBox();
+    const fieldBox = await field.boundingBox();
+    report(`quick replies ${key}: the list sits above the field and inside the window`, box.y + box.height <= fieldBox.y + 1 && box.x >= 0 && box.x + box.width <= page.viewportSize().width, { box, fieldBox });
+    report(`quick replies ${key}: the field points at the active option`, (await field.getAttribute("aria-activedescendant")) === (await list.getByRole("option").first().getAttribute("id")), null);
+    await shot(page, `quick-replies-${key}-open`);
+    await field.pressSequentially("вуз");
+    report(`quick replies ${key}: typing filters the list`, await list.getByRole("option").count() === 1 && /Список вузов/u.test(await list.innerText()), await list.innerText());
+    await field.press("Enter");
+    const after = await field.inputValue();
+    report(`quick replies ${key}: Enter inserts the text in place of «/запрос» and does not send`, after.startsWith("Добрый день! Пекин, Шанхай") && !after.includes("/вуз") && (await harness(page)).actions.every((action) => !String(action).startsWith("send:")), after);
+    report(`quick replies ${key}: the list closes after inserting`, await page.getByRole("listbox", { name: "Быстрые ответы" }).count() === 0, null);
+    await field.fill("");
+    await field.pressSequentially("/");
+    await list.waitFor();
+    await field.press("ArrowDown");
+    await field.press("Escape");
+    report(`quick replies ${key}: Esc closes the list and keeps the typed «/»`, await list.count() === 0 && await field.inputValue() === "/", await field.inputValue());
+    await field.fill("");
+    await field.pressSequentially("/нетничего");
+    report(`quick replies ${key}: no match says so`, /Ничего не найдено/u.test(await page.locator("[data-testid=v3-inbox-quick-replies]").innerText()), null);
+    await field.fill("");
+    await field.pressSequentially("/");
+    await list.waitFor();
+    await list.getByRole("option").nth(2).click();
+    report(`quick replies ${key}: a mouse click inserts the chosen text`, (await field.inputValue()).startsWith("От 3000 долларов"), await field.inputValue());
+    const scan = await new AxeBuilder({ page }).include("[data-testid=v3-inbox-composer]").analyze();
+    report(`quick replies ${key}: axe finds nothing in the composer`, scan.violations.length === 0, scan.violations.map((v) => v.id));
+    await context.close();
+  }
 
   // 1. Все сцены на трёх ширинах: боковая прокрутка, h1, цели, текст, красный, шапка, мир, axe, консоль.
   const SCENES = Object.keys(pages);
@@ -165,7 +205,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       if (name === "inbox-chat-long-name") {
         await shot(page, `${name}-${key}`);
         const header = await page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
-        report(`${name} ${key}: a long name does not blow up the thread header`, header.height <= 190, header);
+        report(`${name} ${key}: a long name does not blow up the thread header`, header.height <= (fixtures[name].props.leadPane ? 240 : 190), header);
         const name2 = await page.locator("[data-testid=v3-inbox-thread] h2").evaluate((element) => ({ title: element.getAttribute("title"), lines: Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)) }));
         report(`${name} ${key}: the name is one line and the full name is in its title`, name2.lines === 1 && /Джумабаев-Осмоналиев/u.test(name2.title ?? ""), name2);
       }
@@ -183,9 +223,11 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     const rows = await page.locator("[data-testid=v3-inbox-row]").count();
     report(`inbox list ${key}: rows = conversations`, rows === fx.WA_ROWS.length, rows);
     const facts = await page.locator("[data-testid=v3-inbox-row]").first().innerText();
-    report(`inbox list ${key}: first row = name, time, number, waiting (4 facts)`, /Аружан Примерова[\s\S]*06\.10 13:40[\s\S]*\+996[\s\S]*20 мин\s*ждёт ответа 20 минут/u.test(facts), facts);
+    report(`inbox list ${key}: first row = name, time, start of the last message, waiting badge (no number)`, /^Аружан Примерова\n13:40\nСпасибо! Жду\.\s*20 мин\s*ждёт ответа 20 минут$/u.test(facts), facts);
+    const unnamed = await page.locator("[data-testid=v3-inbox-row]").nth(1).innerText();
+    report(`inbox list ${key}: a chat without a name shows its number instead of «WhatsApp»`, /^\+996 ••• 55 48 21/u.test(unnamed) && /Голосовое$/u.test(unnamed) && !/^WhatsApp/u.test(unnamed), unnamed);
     const form = await page.evaluate(() => { const f = document.querySelector("form[role=search]"); return { action: f.getAttribute("action"), method: f.getAttribute("method"), input: f.querySelector("input[name=q]")?.getAttribute("placeholder"), button: f.querySelector("button[type=submit]")?.getAttribute("aria-label") }; });
-    report(`inbox list ${key}: search is the same GET form`, form.action === "/inbox" && form.method === "get" && form.input === "Имя, телефон или тема" && form.button === "Найти", form);
+    report(`inbox list ${key}: search is the same GET form`, form.action === "/inbox" && form.method === "get" && form.input === "Имя, телефон или текст" && form.button === "Найти", form);
     // Строка — ссылка на диалог: мышь и клавиатура.
     await page.locator("[data-testid=v3-inbox-row] a").nth(2).click();
     report(`inbox list ${key}: a row opens its conversation`, (await harness(page)).pushes.at(-1) === `/inbox?conversation=${fx.waId(3)}`, (await harness(page)).pushes);
@@ -216,6 +258,88 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     report(`inbox list ${key}: Esc closes «?» and returns focus`, await focusReturned(help), null);
     await context.close();
   }
+
+  // 7. Панель лида справа от чата (решение владельца 11.12.2026): колонка от 72 rem области, лист уже, сворачивание, правка на месте.
+  {
+    const { context, page } = await open("inbox-chat", "d1440");
+    const aside = page.locator("[data-testid=v3-lead-pane-aside]");
+    const box = await aside.boundingBox();
+    report("lead pane d1440: a third column 280-340 px wide", Boolean(box) && box.width >= 280 && box.width <= 340, box);
+    const text = await aside.innerText();
+    report("lead pane d1440: contact and deal rows with human words, no database keys", /Телефон[\s\S]*\+996 555 31 07 15[\s\S]*Направление[\s\S]*Малайзия[\s\S]*Откуда узнал[\s\S]*Instagram — реклама[\s\S]*Ответственный[\s\S]*Айгерим С\.[\s\S]*Квалифицирован[\s\S]*Полное сопровождение[\s\S]*4\D?000\sUSD · в год/u.test(text) && !/instagram_ads|utm|MY\b/u.test(text), text);
+    report("lead pane d1440: reminder button, no files section without files", await page.locator("[data-testid=v3-lead-pane-remind]").isVisible() && await page.locator("[data-testid=v3-lead-pane-files]").count() === 0, null);
+    report("lead pane d1440: the sheet button is hidden next to the column", !(await page.locator("[data-testid=v3-lead-pane-open]:visible").count() > 0), null);
+    const scroller = aside.locator("[role=region]");
+    report("lead pane d1440: the scroll area is a named, focusable region", await scroller.getAttribute("tabindex") === "0" && await scroller.getAttribute("aria-label") === "Данные лида", null);
+    await shot(page, "inbox-lead-pane-open-d1440");
+    // Правка на месте: щелчок по значению открывает поле с «Сохранить» и «Отмена»; отмена закрывает без записи.
+    await page.locator("[data-testid=v3-lead-pane-phone] button").first().click();
+    const editor = page.locator("[data-testid=v3-lead-pane-phone] form");
+    report("lead pane d1440: clicking the phone opens a field with «Сохранить» and «Отмена»", await editor.locator("input[name=phone]").inputValue() === "+996555310715" && await editor.getByRole("button", { name: "Сохранить" }).isVisible() && await editor.getByRole("button", { name: "Отмена" }).isVisible(), null);
+    await shot(page, "inbox-lead-pane-editing-d1440");
+    await editor.getByRole("button", { name: "Отмена" }).click();
+    report("lead pane d1440: «Отмена» closes the field, nothing was written", await editor.count() === 0 && (await harness(page)).errors.length === 0, (await harness(page)).errors);
+    await page.locator("[data-testid=v3-lead-pane-budget] button").first().click();
+    report("lead pane d1440: the budget field has amount, currency and period", await page.locator("[data-testid=v3-lead-pane-budget] form [name=amount]").inputValue() === "4000.00" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=currency]").inputValue() === "USD" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=period]").inputValue() === "year", null);
+    await page.locator("[data-testid=v3-lead-pane-budget]").getByRole("button", { name: "Отмена" }).click();
+    // Сворачивание: колонка уходит, чат занимает её место, выбор помнится после перезагрузки.
+    const chatBefore = await page.locator("[data-testid=v3-inbox-thread]").boundingBox();
+    await page.locator("[data-testid=v3-lead-pane-collapse]").click();
+    const chatAfter = await page.locator("[data-testid=v3-inbox-thread]").boundingBox();
+    report("lead pane d1440: collapsing removes the column and widens the chat", await aside.count() === 0 && chatAfter.width > chatBefore.width + 250, [chatBefore.width, chatAfter.width]);
+    const toggle = page.locator("[data-testid=v3-lead-pane-toggle]");
+    report("lead pane d1440: the header toggle brings it back (pressed = open)", await toggle.getAttribute("aria-pressed") === "false" && (await toggle.boundingBox()).width >= 43.5, null);
+    await shot(page, "inbox-lead-pane-collapsed-d1440");
+    await toggle.click();
+    report("lead pane d1440: the toggle opens the column again", await aside.count() === 1 && await toggle.getAttribute("aria-pressed") === "true", null);
+    await page.locator("[data-testid=v3-lead-pane-collapse]").click();
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("html[data-ready=true]", { state: "attached" });
+    await page.waitForTimeout(200);
+    report("lead pane d1440: the collapsed choice is remembered after a reload", await page.locator("[data-testid=v3-lead-pane-aside]").count() === 0, null);
+    await context.close();
+  }
+  for (const key of ["d1280", "m390"]) {
+    const { context, page } = await open("inbox-chat", key);
+    report(`lead pane ${key}: narrower than 72 rem of content there is no column, a «Лид» button instead`, await page.locator("[data-testid=v3-lead-pane-aside]").isVisible() === false && await page.locator("[data-testid=v3-lead-pane-open]:visible").count() > 0, null);
+    const trigger = page.locator("[data-testid=v3-lead-pane-open]:visible");
+    const triggerBox = await trigger.boundingBox();
+    report(`lead pane ${key}: the button is a named 44 px target`, triggerBox.height >= 43.5 && /[Лл]ид/u.test((await trigger.innerText()) + (await trigger.getAttribute("title"))), triggerBox);
+    await trigger.click();
+    const sheet = page.locator("[data-testid=v3-lead-pane-sheet]");
+    await sheet.waitFor();
+    const sheetBox = await sheet.boundingBox();
+    report(`lead pane ${key}: the sheet fits the window and shows the same rows`, sheetBox.x >= 0 && sheetBox.x + sheetBox.width <= (key === "m390" ? 390 : 1280) && /Телефон[\s\S]*Сделка[\s\S]*Напомнить через 2 дня/u.test(await sheet.innerText()), sheetBox);
+    await shot(page, `inbox-lead-pane-sheet-${key}`);
+    await sheet.locator("[data-testid=v3-lead-pane-remind]").click();
+    const asked = await page.evaluate(() => window.__harness.pushes.at(-1) ?? null);
+    report(`lead pane ${key}: «Напомнить через 2 дня» opens the task dialog (or the create-task address), nothing is created`, (await page.getByRole("dialog").count()) >= 1 || asked === "/tasks?create=staff", asked);
+    const violations = await axeCheck(page).catch(() => []);
+    report(`lead pane ${key}: axe on the page with the sheet open`, violations.length === 0, violations);
+    await context.close();
+  }
+  {
+    const { context, page } = await open("inbox-chat-files", "d1440");
+    await page.locator("[data-testid=v3-lead-pane-files] summary").click();
+    const items = await page.locator("[data-testid=v3-lead-pane-files] li").evaluateAll((nodes) => nodes.map((node) => ({ text: node.innerText.replace(/\s+/gu, " "), href: node.querySelector("a")?.getAttribute("href") })));
+    report("lead pane files: newest first, voice notes named by kind, documents by file name, each opens", items.length === 3 && /^Договор\.pdf/u.test(items[0].text) && /^Аттестат\.pdf/u.test(items[1].text) && /^Аудио/u.test(items[2].text) && !/6bbfa566/u.test(JSON.stringify(items)) && items.every((item) => item.href?.startsWith("/api/v3/communication-media/")), items);
+    report("lead pane files: the summary counts them", /Файлы чата\s*3/u.test(await page.locator("[data-testid=v3-lead-pane-files] summary").innerText()), null);
+    await shot(page, "inbox-lead-pane-files-d1440");
+    await context.close();
+  }
+  {
+    const { context, page } = await open("inbox-chat-lead-readonly", "d1440");
+    const aside = page.locator("[data-testid=v3-lead-pane-aside]");
+    const text = await aside.innerText();
+    report("lead pane read-only: no edit buttons, no reminder, rows without values are absent", await aside.locator("dl button").count() === 0 && await page.locator("[data-testid=v3-lead-pane-remind]").count() === 0 && !/Телефон|Откуда узнал|Страны/u.test(text) && /Направление[\s\S]*Ответственный/u.test(text), text);
+    await context.close();
+  }
+  {
+    const { context, page } = await open("inbox-chat-case-only", "d1440");
+    report("lead pane: a chat without a lead has no column, no toggle and no «Лид» button", await page.locator("[data-testid^=v3-lead-pane]").count() === 0, null);
+    await context.close();
+  }
+
 
   // 2б. «WhatsApp»: вкладки очереди и бейдж ожидания (решение владельца 11.12.2026).
   for (const key of ["d1280", "m390"]) {
@@ -253,6 +377,22 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     report("unanswered: hidden sort field in the search form", await page.locator("form[role=search] input[name=sort][value=unanswered]").count() === 1, null);
     await context.close();
   }
+  // 3a. «Найдено в сообщениях»: чаты, найденные только по тексту, под списком; совпадение выделено, строка открывает чат.
+  for (const key of ["d1280", "m390"]) {
+    const { context, page } = await open("inbox-list-message-hits", key);
+    const block = page.locator("[data-testid=v3-inbox-message-hits]");
+    report(`message hits ${key}: the block stands under the name rows with its heading`, await block.isVisible() && /Найдено в сообщениях/u.test(await block.innerText()) && await page.locator("[data-testid=v3-inbox-row]").count() === 1, await block.innerText());
+    const hits = page.locator("[data-testid=v3-inbox-message-hit]");
+    report(`message hits ${key}: two chats, no empty state`, await hits.count() === 2 && await page.locator("[data-testid=v3-inbox-empty]").count() === 0, await hits.count());
+    const marks = await page.locator("[data-testid=v3-inbox-message-hit-snippet] mark").evaluateAll((items) => items.map((item) => ({ text: item.textContent, weight: getComputedStyle(item).fontWeight, background: getComputedStyle(item).backgroundColor })));
+    report(`message hits ${key}: the match is emphasised by weight, without a background colour`, marks.length === 2 && marks.every((mark) => mark.text === "Тимур" && Number(mark.weight) >= 600 && /rgba\(0, 0, 0, 0\)|transparent/u.test(mark.background)), marks);
+    const metricsHits = await metrics(page);
+    report(`message hits ${key}: no horizontal scroll, targets >= 44px`, metricsHits.overflowX <= 0 && metricsHits.small.length === 0, [metricsHits.overflowX, metricsHits.small]);
+    await shot(page, `inbox-message-hits-${key}`);
+    await hits.nth(1).locator("a").click();
+    report(`message hits ${key}: a hit opens its conversation and keeps the search`, (await harness(page)).pushes.at(-1) === `/inbox?q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80&conversation=${fx.waId(6)}`, (await harness(page)).pushes);
+    await context.close();
+  }
   for (const [name, expected, absent] of [["inbox-empty-filtered", "По выбранным условиям диалогов нет", false], ["inbox-empty-paged", "На этой странице диалогов нет", true]]) {
     for (const key of ["d1280", "m390"]) {
       const { context, page } = await open(name, key);
@@ -270,6 +410,24 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     report(`not connected ${key}: honest state and the settings link for the administrator`, /WhatsApp не подключён — подключите в настройках/u.test(text) && await page.locator("[data-testid=v3-inbox-settings]").getAttribute("href") === "/settings?section=integrations", text);
     report(`not connected ${key}: no count in the title`, !/\d/u.test(await page.locator("h1").innerText()), await page.locator("h1").innerText());
     await context.close();
+  }
+  // Присутствие других сотрудников: слово в шапке («смотрит» / «печатает…»), без нового ряда, полное имя в подсказке; без никого область пуста.
+  for (const key of ["d1440", "m390", "m360"]) {
+    const baseline = await open("inbox-chat", key, { ...VIEWPORTS, ...NARROW });
+    const plainHeader = await baseline.page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
+    const plain = await baseline.page.locator("[data-testid=v3-inbox-presence]").evaluate((el) => ({ text: el.textContent, hidden: getComputedStyle(el).display === "none", live: el.getAttribute("aria-live") }));
+    report(`presence ${key}: nobody else, the live region is empty and takes no room`, plain.text === "" && plain.hidden && plain.live === "polite", plain);
+    await baseline.context.close();
+    for (const [name, word, state] of [["inbox-chat-presence", "смотрит", "viewing"], ["inbox-chat-presence-typing", "печатает", "typing"]]) {
+      const { context, page } = await open(name, key, { ...VIEWPORTS, ...NARROW });
+      const line = page.locator("[data-testid=v3-inbox-presence]");
+      const info = await line.evaluate((el) => ({ text: el.textContent, state: el.dataset.presence, title: el.title, right: el.getBoundingClientRect().right, color: getComputedStyle(el).color }));
+      const header = await page.locator("[data-testid=v3-inbox-thread] header").boundingBox();
+      report(`presence ${key} ${name}: the line says «${word}» in words, with the person's short name and the full names in the title`, info.text.includes(word) && info.text.includes("Айкуль С.") && info.state === state && /Сыдыкова-Примерова/u.test(info.title), info);
+      report(`presence ${key} ${name}: the header stays within the window and does not grow by a row`, info.right <= (VIEWPORTS[key] ?? NARROW[key]).viewport.width && header.height <= plainHeader.height + 1, [info.right, header.height, plainHeader.height]);
+      await shot(page, `${name}-${key}`);
+      await context.close();
+    }
   }
   {
     const { context, page } = await open("inbox-list-attention", "d1280");
@@ -308,6 +466,46 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     }
     const composerIn = await page.evaluate(() => { const box = document.querySelector("[data-testid=v3-inbox-chat] textarea").getBoundingClientRect(); return box.bottom <= window.innerHeight; });
     report(`chat ${key}: the reply field is inside the window`, composerIn, null);
+    // «Помочь с ответом» — кнопка в строке ответа слева от поля (решение владельца 11.12.2026); окно открывается над строкой и поле не закрывает.
+    {
+      const trigger = page.locator("[data-testid=v3-ai-capsule]");
+      report(`chat ${key}: «Помочь с ответом» is one button with a name`, await trigger.count() === 1 && /Помочь с ответом/u.test(await trigger.getAttribute("aria-label") ?? ""), null);
+      const field = await page.locator("[data-testid=v3-inbox-chat] textarea").boundingBox();
+      const before = await trigger.boundingBox();
+      report(`chat ${key}: the AI button is left of the reply field, in its row, 44 px high`, before.x + before.width <= field.x + 1 && before.y >= field.y - 24 && before.height >= 43.5, [before, field]);
+      report(`chat ${key}: the AI label shows on a wide screen, icon only on a phone`, (await trigger.locator("span.t-label").isVisible()) === (key === "d1280"), null);
+      await trigger.click();
+      await page.locator("[data-testid=v3-ai-window]").waitFor();
+      const card = await page.locator("[data-testid=v3-ai-window]").boundingBox();
+      const fieldNow = await page.locator("[data-testid=v3-inbox-chat] textarea").boundingBox();
+      report(`chat ${key}: the AI window opens above the reply field and does not cover it`, card.y + card.height <= fieldNow.y + 0.5 && card.x >= 0 && card.x + card.width <= (key === "m390" ? 390 : 1280), [card, fieldNow]);
+      await shot(page, `inbox-chat-ai-open-${key}`);
+      report(`chat ${key}: the AI button says it is expanded`, await trigger.getAttribute("aria-expanded") === "true", null);
+      await trigger.click();
+      await page.locator("[data-testid=v3-ai-window]").waitFor({ state: "detached" });
+      report(`chat ${key}: the AI button closes the window again`, await trigger.getAttribute("aria-expanded") === "false", null);
+    }
+    await context.close();
+  }
+  // Вложения: голосовое со скоростью и PDF в окне просмотра (Esc возвращает фокус на «Открыть»); Word — только «Скачать».
+  for (const key of ["d1280", "m390"]) {
+    const { context, page, errors } = await open("inbox-chat-media", key);
+    const speed = page.getByRole("button", { name: "Скорость 1×" });
+    report(`media ${key}: the voice note has a speed button`, await speed.count() === 1, null);
+    await speed.click();
+    report(`media ${key}: the speed button cycles 1× → 1,5×`, await page.getByRole("button", { name: "Скорость 1,5×" }).count() === 1, null);
+    await shot(page, `inbox-media-voice-${key}`);
+    const open_ = page.getByRole("button", { name: "Открыть вложение contract-example.pdf" });
+    await open_.click();
+    const dialog = page.getByRole("dialog");
+    report(`media ${key}: «Открыть» opens a dialog with the PDF frame and «Скачать»`, await dialog.isVisible() && await dialog.locator("iframe").count() === 1 && await dialog.getByRole("link", { name: "Скачать" }).count() === 1, null);
+    const box = await dialog.boundingBox();
+    report(`media ${key}: the dialog is near full height${key === "m390" ? " and full width" : ""}`, box.height >= (key === "m390" ? 800 : 700) && (key !== "m390" || box.width >= 389), box);
+    await shot(page, `inbox-media-pdf-dialog-${key}`);
+    await page.keyboard.press("Escape");
+    report(`media ${key}: Esc closes the dialog and focus returns to «Открыть»`, await page.getByRole("dialog").count() === 0 && await open_.evaluate((el) => el === document.activeElement), null);
+    report(`media ${key}: Word has no preview button`, await page.getByRole("button", { name: /Открыть вложение letter-example\.docx/u }).count() === 0 && await page.getByRole("link", { name: "Скачать вложение letter-example.docx" }).count() === 1, null);
+    report(`media ${key}: no page errors`, errors.length === 0, errors);
     await context.close();
   }
   // Длинное имя: и в списке, и в шапке не раздвигает страницу (боковая прокрутка меряется выше); шапка называет номер.
@@ -373,7 +571,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       const send = await page.evaluate(() => ({
         textareas: document.querySelectorAll("main textarea").length,
         sendButtons: [...document.querySelectorAll("main button, main a")].filter((element) => /^(Отправить|Отправить сообщение|Шаблон)$/u.test(element.textContent.trim()) || /Отправить/u.test(element.getAttribute("aria-label") ?? "")).length,
-        assistant: document.querySelectorAll("[data-testid^=v3-inbox-ai], [data-ai-space]").length,
+        assistant: document.querySelectorAll("[data-testid^=v3-ai]").length,
         echo: [...document.querySelectorAll('[data-testid="v3-inbox-message"][data-origin="wazzup"] .float-right > span')].map((element) => element.textContent.trim()),
         origins: [...document.querySelectorAll('[data-testid="v3-inbox-message"]')].map((element) => element.dataset.origin),
       }));
@@ -389,7 +587,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   report("the new frame imports nothing of WAHA, Wazzup, the connect route or the send actions", await (async () => {
     const { readFileSync, readdirSync } = require("node:fs");
     const dirs = ["inbox-next", "case-chat-next", "chats-next"].map((dir) => join(ROOT, "src/components/staff", dir));
-    const imports = dirs.flatMap((dir) => readdirSync(dir).map((file) => readFileSync(join(dir, file), "utf8"))).flatMap((source) => source.match(/^import [^;]*from "[^"]+";$/gmu) ?? []);
+    const imports = dirs.flatMap((dir) => readdirSync(dir, { recursive: true }).filter((file) => /\.tsx?$/u.test(file)).map((file) => readFileSync(join(dir, file), "utf8"))).flatMap((source) => source.match(/^import [^;]*from "[^"]+";$/gmu) ?? []);
     return imports.length > 20 && imports.every((line) => !/waha|wazzup|whatsapp-connect|provider-actions|platform-whatsapp/iu.test(line));
   })(), null);
 

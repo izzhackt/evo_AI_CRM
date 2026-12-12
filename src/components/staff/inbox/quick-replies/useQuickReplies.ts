@@ -11,33 +11,46 @@ import {
 } from "@/lib/v3/quick-replies";
 import { quickReplyOptionId } from "./QuickReplyMenu";
 
+/** Откуда читать список: серверное действие своей страницы. */
+export type QuickRepliesLoader = () => Promise<QuickReply[]>;
+
 type Load = Readonly<{ state: "idle" | "failed" } | { state: "ready"; replies: readonly QuickReply[] }>;
 
 /** Список живёт в памяти вкладки минуту: правка папки видна без перезагрузки, а лишних чтений нет. */
 const TTL_MS = 60_000;
 const NONE: readonly QuickReply[] = [];
-let cached: { at: number; replies: readonly QuickReply[] } | null = null;
+type Cached = { at: number; replies: readonly QuickReply[] };
+/** Кэш на каждый источник отдельно: «WhatsApp» и «Переписка» читают список с разными правами. */
+const cacheBySource = new WeakMap<QuickRepliesLoader, Cached>();
 
 /**
  * Состояние «/» в поле ответа: где курсор, какие ответы подходят, какая строка выбрана и что вставить.
  * Список читается сервером при первом «/» (`loadQuickRepliesAction`), а не с каждой страницей чата.
  */
-export function useQuickReplies({ value, onChange, textareaRef, disabled }: Readonly<{
+export function useQuickReplies({ value, onChange, textareaRef, disabled, loader = loadQuickRepliesAction, quiet = false }: Readonly<{
   value: string;
   onChange: (value: string) => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   disabled: boolean;
+  /** По умолчанию — список для «WhatsApp»; «Переписка» передаёт своё действие. */
+  loader?: QuickRepliesLoader;
+  /** Отказ в чтении и пустая папка — без списка и без подсказок: поле остаётся обычным (для тех, кто папку не правит). */
+  quiet?: boolean;
 }>) {
   const listId = `${useId()}-quick-replies`;
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
-  const [load, setLoad] = useState<Load>(() => (cached && Date.now() - cached.at < TTL_MS ? { state: "ready", replies: cached.replies } : { state: "idle" }));
+  const [load, setLoad] = useState<Load>(() => {
+    const cached = cacheBySource.get(loader);
+    return cached && Date.now() - cached.at < TTL_MS ? { state: "ready", replies: cached.replies } : { state: "idle" };
+  });
   const [cursor, setCursor] = useState<{ query: string; index: number }>({ query: "", index: 0 });
   const pendingCaret = useRef<number | null>(null);
 
   const trigger = useMemo(() => (disabled ? null : findSlashTrigger(value, caret)), [disabled, value, caret]);
-  const open = trigger !== null && trigger.start !== dismissed;
+  const wanted = trigger !== null && trigger.start !== dismissed;
   const replies = load.state === "ready" ? load.replies : NONE;
+  const open = wanted && !(quiet && (load.state === "failed" || (load.state === "ready" && replies.length === 0)));
   const items = useMemo(() => (open && trigger ? filterQuickReplies(replies, trigger.query) : []), [open, trigger, replies]);
   const activeIndex = trigger && cursor.query === trigger.query ? Math.min(cursor.index, Math.max(items.length - 1, 0)) : 0;
 
@@ -49,15 +62,16 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled }: Read
   }
 
   useEffect(() => {
-    const stale = load.state === "ready" && cached !== null && Date.now() - cached.at >= TTL_MS;
-    if (!open || (load.state !== "idle" && !stale)) return;
+    const cached = cacheBySource.get(loader);
+    const stale = load.state === "ready" && cached !== undefined && Date.now() - cached.at >= TTL_MS;
+    if (!wanted || (load.state !== "idle" && !stale)) return;
     let current = true;
-    loadQuickRepliesAction().then(
-      (list) => { cached = { at: Date.now(), replies: list }; if (current) setLoad({ state: "ready", replies: list }); },
+    loader().then(
+      (list) => { cacheBySource.set(loader, { at: Date.now(), replies: list }); if (current) setLoad({ state: "ready", replies: list }); },
       () => { if (current) setLoad((previous) => (previous.state === "ready" ? previous : { state: "failed" })); },
     );
     return () => { current = false; };
-  }, [open, load.state]);
+  }, [wanted, load.state, loader]);
 
   // После вставки курсор встаёт за текст: поле управляемое, поэтому ставим его, когда значение уже в поле.
   useLayoutEffect(() => {

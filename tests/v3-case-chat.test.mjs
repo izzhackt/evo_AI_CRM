@@ -195,7 +195,7 @@ test("case chat actions echo the caller's request id verbatim (frozen-retry is t
 });
 
 test("the composer freezes the exact submitted field values (not just the request id) on 'unavailable' and never narrates", () => {
-  const component = source("src/components/staff/case-chat/CaseChatThread.tsx");
+  const component = source("src/components/staff/case-chat/CaseChatThread.tsx") + source("src/components/staff/case-chat/CaseChatComposer.tsx");
   assert.match(component, /retryBody\?: string; retryQuotedMessageId\?: string; retryAttachmentKind\?: string; retryAttachmentId\?: string;/u);
   assert.match(component, /value=\{draft\.retryBody \?\? draft\.body\}/u);
   assert.match(component, /else if \(result\.status !== "unavailable"\) \{\s*persist\(\{ \.\.\.draft, requestId: crypto\.randomUUID\(\), retryBody: undefined, retryQuotedMessageId: undefined, retryAttachmentKind: undefined, retryAttachmentId: undefined \}\);/u);

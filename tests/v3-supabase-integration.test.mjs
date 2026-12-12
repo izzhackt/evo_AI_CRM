@@ -36,6 +36,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "calendar-source.ts",
     "case-access-contract.ts",
     "case-agreement-source.ts",
+    "case-chat-message-search-source.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026): RPC сотрудника от его имени
+    "case-chat-search.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026): чистая модель без Supabase
     "case-chat-source.ts",
     "case-operations-source.ts",
     "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
@@ -178,6 +180,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "calendar-source.ts",
     "case-agreement-source.ts",
+    "case-chat-message-search-source.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026)
     "case-chat-source.ts",
     "case-operations-source.ts",
     "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени

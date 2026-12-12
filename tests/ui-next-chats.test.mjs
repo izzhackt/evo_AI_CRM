@@ -278,6 +278,21 @@ test("«WhatsApp»: чаты, найденные только по тексту,
   assert.doesNotMatch(page("inbox", "list", "admin-cookie"), /v3-inbox-message-hits|Найдено в сообщениях/u);
 });
 
+test("«Переписка»: дела, найденные только по тексту, стоят под списком в «Найдено в сообщениях»; блок тот же, что у «WhatsApp»; ссылка открывает дело с тем же поиском", () => {
+  const html = page("messages", "list-message-hits", "admin-cookie");
+  assert.equal(all(html, /data-case-chat-row="([^"]+)"/gu).length, 0, "по имени никто не найден");
+  const hits = all(html, /data-testid="case-chat-message-hit" data-case-chat-hit="([^"]+)"/gu);
+  assert.equal(hits.length, 2);
+  assert.match(text(html), /Найдено в сообщениях/u);
+  assert.match(text(html), /Данияр Макетов/u);
+  assert.equal(all(html, /<mark[^>]*>([^<]*)<\/mark>/gu).join("|"), "аттестат|аттестат", "выделено само совпадение в каждой вырезке");
+  assert.doesNotMatch(html, /<mark[^>]*class="[^"]*\bbg-(?!transparent)/u, "у выделения нет цветной подложки");
+  for (const id of hits) assert.match(html, new RegExp(`href="/messages\\?case=${id}&amp;q=[^"]*&amp;queue=all"`, "u"), "ссылка хранит дело, поиск и очередь");
+  assert.doesNotMatch(text(html), /переписок не найдено/u, "есть что показать — пустого состояния нет");
+  // Без поиска блока нет.
+  assert.doesNotMatch(page("messages", "cabinet", "admin-cookie"), /case-chat-message-hits|Найдено в сообщениях/u);
+});
+
 /* ---------------------------------------------------------------- текст: на экране заголовки, данные и кнопки; пояснения за «?» */
 
 test("текст: пояснение «WhatsApp» ушло за «?», пустой список — одна строка с кнопкой; беды канала и «не подключён» остаются на виду", () => {

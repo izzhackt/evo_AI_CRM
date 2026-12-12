@@ -435,6 +435,8 @@ function CaseChatList({
   membershipId: string; hidden: boolean; loading: boolean;
   /** Строки прочитаны для нынешних поиска и очереди; иначе сбой скрывает чужие строки. */
   current: boolean; failure: CaseChatFailure | null; onRetry: () => void;
+  /** «Найдено в сообщениях» (443): рисует «Новый вид»; прежний список поиск по тексту не показывает. */
+  messageHits?: CaseChatQueueRead["messageHits"];
 }>) {
   const showRows = !loading && current;
   return (
@@ -702,7 +704,7 @@ export function CaseChatWorkspace({
       <frame.List threads={threads} counts={counts} readAt={queueRead.readAt} selectedCaseId={selectedCaseId} query={draft} onQuery={onQuery}
         queue={queue} onQueue={onQueue}
         membershipId={membershipId} hidden={selectedCaseId !== null} loading={loading} failure={failure} onRetry={retryList}
-        current={shown.query === query && shown.queue === queue} />
+        current={shown.query === query && shown.queue === queue} messageHits={queueRead.messageHits} />
       {selectedCaseId ? (
         <CaseChatThreadView Header={frame.Header} caseId={selectedCaseId} initialPage={initialPage} initialFailure={initialPageFailure}
           storageScope={`${organizationId}:${membershipId}`} membershipId={membershipId} pendingAttachment={attachment}

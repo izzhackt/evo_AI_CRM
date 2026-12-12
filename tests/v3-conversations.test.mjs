@@ -91,7 +91,8 @@ test("the queue read asks for «Все» once and for each queue only when «В�
   assert.equal(partial.next.studentCaseId, caseId(3));
   // Сервер — то же чтение 234 с тем же поиском, без нового SQL.
   const source = read("src/lib/v3/case-chat-source.ts");
-  assert.match(source, /return readCaseChatQueueWith\(\(filter\) => readStaffCaseChatThreads\(actor, query, filter\), queue\);/u);
+  // Рядом с очередями сервер читает «Найдено в сообщениях» (443); его поведение — tests/case-chat-message-search.test.mjs.
+  assert.match(source, /readCaseChatQueueWith\(\(filter\) => readStaffCaseChatThreads\(actor, query, filter\), queue\)/u);
   assert.match(source, /rpc\("staff_case_chat_threads_v2"/u);
   assert.match(read("src/lib/platform-case-chat-actions.ts"), /const read = await readStaffCaseChatQueue\(authorization\.actor, query, queue\);\s*return \{ status: "ready", read \};/u);
 });

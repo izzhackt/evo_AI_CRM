@@ -7,6 +7,7 @@ import { queueLabel, type CaseChatListProps } from "@/components/staff/case-chat
 import { CASE_CHAT_QUEUE_ORDER } from "@/lib/platform-case-chat-contract";
 import { cn } from "@/lib/utils";
 
+import { CaseChatNextHits } from "./CaseChatNextHits";
 import { CaseChatNextRow } from "./CaseChatNextRow";
 
 /** Что сказать, когда строк нет: поиск, очередь «Нужен ответ» или пустой список. */
@@ -21,9 +22,10 @@ function emptyTitle(query: string, queue: CaseChatListProps["queue"]): string {
  * `CaseChatWorkspace`; здесь только вид.
  */
 export function CaseChatNextList({
-  threads, counts, readAt, selectedCaseId, query, onQuery, queue, onQueue, membershipId, hidden, loading, current, failure, onRetry,
+  threads, counts, readAt, selectedCaseId, query, onQuery, queue, onQueue, membershipId, hidden, loading, current, failure, onRetry, messageHits,
 }: CaseChatListProps) {
   const showRows = !loading && current;
+  const hits = showRows ? messageHits ?? [] : [];
   return (
     <nav aria-label="Переписки портала студента" className={cn(hidden ? "hidden @2xl:flex" : "flex", "w-full flex-col border-border @2xl:w-[320px] @2xl:shrink-0 @2xl:border-e")}>
       <div className="flex flex-col gap-2 border-b border-border p-3">
@@ -43,7 +45,7 @@ export function CaseChatNextList({
           <label className="sr-only" htmlFor="case-chat-search">Поиск по студенту</label>
           <div className="relative">
             <SearchIcon aria-hidden="true" className="pointer-events-none absolute start-3.5 top-1/2 size-[18px] -translate-y-1/2 text-fg-3" />
-            <Input id="case-chat-search" type="search" value={query} placeholder="Поиск по студенту" className="ps-10" onChange={(event) => onQuery(event.target.value)} />
+            <Input id="case-chat-search" type="search" value={query} placeholder="Студент или текст сообщения" className="ps-10" onChange={(event) => onQuery(event.target.value)} />
           </div>
         </form>
       </div>
@@ -58,13 +60,14 @@ export function CaseChatNextList({
         {/* Поиск и смена очереди идут без перехода между страницами, пустой итог читается вслух (как `role="status"` прежнего списка).
             Область стоит в списке всегда, а пустое состояние попадает в готовую: так читалки озвучивают надёжнее. */}
         <div role="status">
-          {showRows && threads.rows.length === 0
+          {showRows && threads.rows.length === 0 && hits.length === 0
             ? <EmptyState title={emptyTitle(query, queue)} action={query.trim() ? <Button variant="outline" onClick={() => onQuery("")}>Сбросить поиск</Button> : undefined} />
             : null}
         </div>
         {showRows ? threads.rows.map((row) => (
           <CaseChatNextRow key={row.studentCaseId} row={row} active={row.studentCaseId === selectedCaseId} query={query} queue={queue} readAt={readAt} membershipId={membershipId} />
         )) : null}
+        <CaseChatNextHits hits={hits} query={query} queue={queue} selectedCaseId={selectedCaseId} readAt={readAt} />
         {showRows && threads.truncated ? <p className="t-meta p-3 text-fg-3">Показаны первые {threads.rows.length}. Уточните поиск.</p> : null}
       </div>
     </nav>

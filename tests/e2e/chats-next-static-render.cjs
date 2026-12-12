@@ -85,13 +85,16 @@ function stubMessages(actor, scenario) {
   stubShared(actor);
   const { readCaseChatQueueWith } = require(join(ROOT, "src/components/staff/case-chat/case-chat-queue.ts"));
   const chat = require(join(ROOT, "src/lib/v3/case-chat-source.ts"));
+  const { withMessageHits } = require(join(ROOT, "src/lib/v3/case-chat-search.ts"));
   chat.readStaffCaseChatQueue = async (_actor, query, queue) => {
     if (scenario.failure) throw new chat.CaseChatReadError(scenario.failure);
-    return readCaseChatQueueWith(async (filter) => {
+    const read = await readCaseChatQueueWith(async (filter) => {
       const needle = (query ?? "").trim().toLocaleLowerCase("ru");
       const found = scenario.rows.filter((item) => (!needle || item.studentDisplayName.toLocaleLowerCase("ru").includes(needle)) && (filter === "all" || item.awaitState === filter));
       return { rows: found, truncated: false };
     }, queue, () => new Date(fx.READ_AT));
+    // «Найдено в сообщениях» (443): сцена может задать совпавшие по тексту дела; то же отсечение, что у настоящего чтения.
+    return scenario.hits ? withMessageHits(read, scenario.hits) : read;
   };
   chat.readCaseChatPage = async () => fx.threadPage();
   require(join(ROOT, "src/lib/v3/case-work-source.ts")).readCaseQueueRow = async (_actor, target) => target.studentCaseId === fx.QUEUE_ROW.studentCaseId ? fx.QUEUE_ROW : null;
@@ -114,7 +117,7 @@ async function buildPage(kind, name, actor) {
   return { element, scenario, search: new URLSearchParams(scenario.search).toString(), pathname: page.pathname };
 }
 
-const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
+const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "list-message-hits"], ["messages", "failure"]];
 const MODES = [
   // Имена режимов прежние (их читают тесты); переключателя «Нового вида» больше нет — вид один для всех.
   ["admin-cookie", fx.ACTORS.admin], ["admin-no-cookie", fx.ACTORS.admin],
@@ -223,6 +226,7 @@ async function buildBundle(outFile) {
   // Серверные действия чатов отвечают синтетикой этой вкладки: ничего не отправляется и не пишется.
   const caseChatStub = `
 import { composeCaseChatQueue } from "@/components/staff/case-chat/case-chat-queue";
+import { withMessageHits } from "@/lib/v3/case-chat-search";
 const fixture = () => JSON.parse(document.getElementById(${JSON.stringify(FIXTURE_ID)}).textContent);
 let store = null;
 const rows = () => (store ??= fixture().rows.map((item) => ({ ...item })));
@@ -236,7 +240,9 @@ export async function loadStaffCaseChatThreadsAction(query, queue) {
   window.__harness.actions.push("load:" + queue + ":" + (query || ""));
   const needle = (query || "").trim().toLocaleLowerCase("ru");
   const found = rows().filter((item) => !needle || item.studentDisplayName.toLocaleLowerCase("ru").includes(needle));
-  return { status: "ready", read: composeCaseChatQueue({ all: { rows: found, truncated: false } }, queue, fixture().readAt) };
+  const read = composeCaseChatQueue({ all: { rows: found, truncated: false } }, queue, fixture().readAt);
+  const hits = fixture().scenario.hits;
+  return { status: "ready", read: hits && needle.length >= 3 ? withMessageHits(read, hits) : read };
 }
 export async function markCaseChatReadAction() { return { status: "saved", requestId: null }; }
 export async function postCaseChatMessageAction() { window.__harness.actions.push("post"); return { status: "unavailable", requestId: null }; }

@@ -1,11 +1,9 @@
-import Link from "next/link";
-
-import { splitSnippetByQuery, type InboxMessageHit } from "@/lib/v3/inbox-search";
-import { cn } from "@/lib/utils";
+import { MessageSearchHits } from "@/components/staff/chat-shared/MessageSearchHits";
+import type { InboxMessageHit } from "@/lib/v3/inbox-search";
 
 /**
- * «Найдено в сообщениях»: чаты, где искомое слово нашлось только в тексте переписки (не в имени и не в номере). Строка —
- * ссылка на чат: имя, время совпавшего сообщения и вырезка, где совпадение выделено весом (`<mark>` без цвета и фона).
+ * «Найдено в сообщениях» у «WhatsApp»: чаты, где искомое слово нашлось только в тексте переписки (не в имени и не в номере).
+ * Сам блок общий с «Перепиской» (`MessageSearchHits`); здесь только имя с номером в подсказке и метки для проверок.
  * Блок стоит под списком и не участвует в его курсоре: «Ранее →» листает только чаты по имени и номеру.
  */
 export function InboxNextSearchHits({ hits, query, activeId }: Readonly<{
@@ -16,31 +14,20 @@ export function InboxNextSearchHits({ hits, query, activeId }: Readonly<{
   if (hits.length === 0) return null;
   return (
     <li data-testid="v3-inbox-message-hits" className="border-b border-border">
-      <h2 className="t-label px-4 pb-1 pt-3 text-fg-2">Найдено в сообщениях</h2>
-      <ul>
-        {hits.map((hit) => (
-          <li key={hit.id} data-testid="v3-inbox-message-hit" data-conversation-id={hit.id}>
-            <Link
-              href={hit.href}
-              aria-current={hit.id === activeId ? "page" : undefined}
-              className={cn(
-                "flex min-h-16 w-full flex-col justify-center gap-0.5 px-4 py-2.5 text-start focus-visible:-outline-offset-2",
-                hit.id === activeId ? "bg-accent-weak" : "hover:bg-surface-2",
-              )}
-            >
-              <span className="flex w-full items-baseline gap-2">
-                <span className="min-w-0 flex-1 truncate t-item text-fg" title={hit.phone ? `${hit.person} · ${hit.phone}` : hit.person}>{hit.person}</span>
-                <span className="t-meta shrink-0 font-mono tabular-nums text-fg-3">{hit.updatedAt}</span>
-              </span>
-              <span className="t-meta line-clamp-2 break-words text-fg-2" data-testid="v3-inbox-message-hit-snippet">
-                {splitSnippetByQuery(hit.snippet, query ?? "").map((part, index) => part.match
-                  ? <mark key={index} className="bg-transparent font-semibold text-fg">{part.text}</mark>
-                  : <span key={index}>{part.text}</span>)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <MessageSearchHits
+        hits={hits.map((hit) => ({
+          id: hit.id,
+          title: hit.person,
+          titleHint: hit.phone ? `${hit.person} · ${hit.phone}` : hit.person,
+          time: hit.updatedAt,
+          snippet: hit.snippet,
+          href: hit.href,
+        }))}
+        query={query}
+        activeId={activeId}
+        itemAttrs={(hit) => ({ "data-testid": "v3-inbox-message-hit", "data-conversation-id": hit.id })}
+        snippetTestId="v3-inbox-message-hit-snippet"
+      />
     </li>
   );
 }

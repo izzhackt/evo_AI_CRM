@@ -68,6 +68,10 @@ const QUEUE_ROW = {
   currentCuratorMembershipId: ME, currentCuratorDisplayName: "Администратор (синтетический)", isMine: true, attentionFlags: [], needsReply: true,
   overdueTaskCount: 0, documents: null, updatedAt: "2026-09-26T05:00:00.000000Z", cursor: "x",
 };
+const MESSAGE_HITS = [
+  { studentCaseId: caseId(3), studentDisplayName: "Данияр Макетов", messageId: "cccccccc-9999-4999-8999-000000000101", messageAt: "2026-09-27T05:20:00.000Z", snippet: "Прислал фото аттестата, так подойдёт?" },
+  { studentCaseId: caseId(1), studentDisplayName: "Нурай Образцова", messageId: "cccccccc-9999-4999-8999-000000000102", messageAt: "2026-09-24T09:15:00.000Z", snippet: "…Паспорт загрузила, аттестат отправлю завтра, а перевод позже." },
+];
 const MESSAGES_SCENARIOS = {
   cabinet: { search: {}, rows: ALL_ROWS },
   thread: { search: { case: caseId(1) }, rows: ALL_ROWS },
@@ -75,6 +79,8 @@ const MESSAGES_SCENARIOS = {
   all: { search: { queue: "all" }, rows: ALL_ROWS },
   answered: { search: {}, rows: ANSWERED_ROWS },
   "answered-awaiting": { search: { queue: "awaiting_student" }, rows: ANSWERED_ROWS },
+  // Поиск по тексту (443): по имени никто не найден, два дела найдены по сообщению («Найдено в сообщениях»).
+  "list-message-hits": { search: { q: "аттестат", queue: "all" }, rows: ALL_ROWS, hits: MESSAGE_HITS },
   failure: { search: {}, rows: ALL_ROWS, failure: "unavailable" },
   forbidden: { search: {}, rows: ALL_ROWS, failure: "forbidden" },
 };

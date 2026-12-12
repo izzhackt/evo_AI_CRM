@@ -93,10 +93,10 @@ function stubMessages(actor, scenario) {
       return { rows: found, truncated: false };
     }, queue, () => new Date(fx.READ_AT));
   };
-  chat.readCaseChatPage = async () => fx.threadPage();
+  chat.readCaseChatPage = async () => (scenario.threadPage ?? fx.threadPage)();
   require(join(ROOT, "src/lib/v3/case-work-source.ts")).readCaseQueueRow = async (_actor, target) => target.studentCaseId === fx.QUEUE_ROW.studentCaseId ? fx.QUEUE_ROW : null;
   require(join(ROOT, "src/lib/platform-admissions.ts")).getPlatformStudentCaseView = async (_actor, id) => ({
-    access: "full", studentCase: { studentDisplayName: scenario.rows.find((item) => item.studentCaseId === id)?.studentDisplayName ?? "Студент", state: "active" },
+    access: "full", studentCase: { studentDisplayName: scenario.rows.find((item) => item.studentCaseId === id)?.studentDisplayName ?? "Студент", state: scenario.caseState ?? "active" },
   });
 }
 const PAGES = {
@@ -114,7 +114,7 @@ async function buildPage(kind, name, actor) {
   return { element, scenario, search: new URLSearchParams(scenario.search).toString(), pathname: page.pathname };
 }
 
-const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
+const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "thread-quiet"], ["messages", "thread-await-curator"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
 const MODES = [
   // Имена режимов прежние (их читают тесты); переключателя «Нового вида» больше нет — вид один для всех.
   ["admin-cookie", fx.ACTORS.admin], ["admin-no-cookie", fx.ACTORS.admin],

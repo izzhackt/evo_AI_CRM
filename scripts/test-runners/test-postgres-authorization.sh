@@ -8045,6 +8045,32 @@ SQL
       exit 1
     fi
   fi
+  # «Быстрые ответы» для «/» в поле ответа «Переписки» (migration 442, владелец 11.12.2026). Matched by name, not number. A second
+  # apply refuses (a442_already_applied), then the suite: the same folder as 433, readable with case.read.full or
+  # communication.read.full, refusals (no right, student, other organization, anon, service_role).
+  if [[ "$(basename "$migration")" == *_platform_case_chat_quick_replies.sql ]]; then
+    t442_again_log="$(mktemp -t evo-t442-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t442_again_log" 2>&1; then
+      echo "migration 442 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a442_already_applied" "$t442_again_log"; then
+      echo "a second apply of migration 442 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t442_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t442_again_log"
+    case_chat_quick_replies_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_chat_quick_replies.sql </dev/null)"
+    printf '%s\n' "$case_chat_quick_replies_log"
+    if ! grep -q 'A442_CASE_CHAT_QUICK_REPLIES_SUITE_PASSED' <<<"$case_chat_quick_replies_log"; then
+      echo "platform_case_chat_quick_replies.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Поиск по тексту сообщения в «Переписке»» (migration 443, владелец 11.12.2026). Matched by name, not number. A second apply
   # refuses (a443_already_applied), then the suite: the trigram index, the reader's contract, scope (own cases, closed and
   # other organizations excluded), limits, refusals; it insists on its marker.

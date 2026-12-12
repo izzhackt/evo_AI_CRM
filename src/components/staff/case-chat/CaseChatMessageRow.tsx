@@ -36,7 +36,12 @@ export function CaseChatMessageRow({
           </p>
         ) : null}
         {message.body ? <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{message.body}{meta}</p> : null}
-        <CaseChatAttachment message={message} caseId={caseId} documentsAwaitCurator={documentsAwaitCurator} />
+        {/* На сенсорном экране знак цитаты виден всегда и стоит в углу: карточка вложения уступает ему место, как время. */}
+        {message.attachmentKind ? (
+          <div className={`me-9 ${FINE_POINTER}:me-0`}>
+            <CaseChatAttachment message={message} caseId={caseId} documentsAwaitCurator={documentsAwaitCurator} />
+          </div>
+        ) : null}
         {message.body ? null : <p className="t-body-compact">{meta}</p>}
         <button type="button" aria-label="Ответить с цитатой" title="Ответить с цитатой" onClick={() => onReply(message)}
           className={`absolute bottom-0 right-0 inline-flex size-11 items-center justify-center rounded-nav text-fg-3 hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${FINE_POINTER}:bottom-auto ${FINE_POINTER}:-top-4 ${FINE_POINTER}:right-1 ${FINE_POINTER}:opacity-0 ${FINE_POINTER}:group-hover:opacity-100 ${FINE_POINTER}:group-focus-within:opacity-100`}>

@@ -247,7 +247,7 @@ test("the header state control is visible and calls the existing set_await comma
   assert.match(component, /return state === "needs_reply" \? "warn" : "neutral";/u);
   // Запись состояния не выглядит как фильтр очереди: подпись «Состояние» и
   // нажатая часть в тоне самого состояния, а не общим «выбрано» (.v3-choice).
-  const header = component.slice(component.indexOf("function ThreadHeader("), component.indexOf("function AttachmentCard("));
+  const header = component.slice(component.indexOf("function ThreadHeader("), component.indexOf("function CaseChatThreadView("));
   // Подпись — только широко (узко группа названа для читалки), и она не часть доступного имени.
   assert.match(header, /<span className="hidden t-label text-fg-3 @2xl:inline" aria-hidden="true">Состояние<\/span>/u);
   assert.doesNotMatch(header, /v3-choice/u);

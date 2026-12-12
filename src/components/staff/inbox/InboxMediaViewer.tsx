@@ -19,10 +19,16 @@ export function InboxMediaViewer({
   href,
   downloadHref,
   title,
+  open,
+  onOpenChange,
   children,
-}: Readonly<{ kind: "pdf" | "image"; href: string; downloadHref: string | null; title: string; children: ReactNode }>) {
+}: Readonly<{
+  kind: "pdf" | "image"; href: string; downloadHref: string | null; title: string; children: ReactNode;
+  /** Только когда адрес появляется после нажатия (файл дела приходит с проверкой права): окно тогда управляется снаружи. */
+  open?: boolean; onOpenChange?: (open: boolean) => void;
+}>) {
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent
         data-testid="v3-inbox-media-viewer"

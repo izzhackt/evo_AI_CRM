@@ -21,12 +21,15 @@ import {
 } from "@/lib/platform-case-chat-contract";
 import { stagePhase } from "@/lib/v3/stages";
 import { stageLabel } from "@/lib/admissions-pipeline-steps";
-import { caseChatAwaitChoice, caseChatAwaitState, caseDocumentsWords } from "@/lib/v3/wording";
+import { caseChatAwaitChoice, caseChatAwaitState } from "@/lib/v3/wording";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "@/lib/platform-organization-time";
 import type { SupabasePublicConfig } from "@/lib/supabase/config";
 import { isStaleDeployment, noteStaleDeployment } from "@/lib/stale-deployment";
 import { useStaleDeployment } from "@/lib/use-stale-deployment";
 
+import { chatDayLabel } from "@/lib/v3/whatsapp-chat";
+
+import { CaseChatMessageRow } from "./CaseChatMessageRow";
 import { caseChatNextLine, type CaseChatQueueRead } from "./case-chat-queue";
 
 const TIME = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
@@ -34,28 +37,10 @@ const TIME = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digi
 const ROW_DAY = new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
 const DAY_KEY = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
 
-const DAY_MONTH = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
-const DAY_MONTH_YEAR = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
-
 /** День ленты по времени организации; пустая строка — дату не прочитать. */
 function dayKey(at: string): string {
   const moment = new Date(at);
   return Number.isFinite(moment.getTime()) ? DAY_KEY.format(moment) : "";
-}
-
-/** Разделитель дня, как у чата WhatsApp: «Сегодня», «Вчера», «5 октября»; год — если не текущий. */
-function dayLabel(at: string, readAt: string): string {
-  const moment = new Date(at);
-  const now = new Date(readAt);
-  if (!Number.isFinite(moment.getTime())) return "";
-  if (Number.isFinite(now.getTime())) {
-    const today = DAY_KEY.format(now);
-    const day = DAY_KEY.format(moment);
-    if (day === today) return "Сегодня";
-    if (day === DAY_KEY.format(new Date(now.getTime() - 86_400_000))) return "Вчера";
-    if (day.slice(0, 4) === today.slice(0, 4)) return DAY_MONTH.format(moment);
-  }
-  return DAY_MONTH_YEAR.format(moment).replace(/\s*г\.$/u, "");
 }
 
 export function rowTime(at: string, readAt: string): string {
@@ -402,65 +387,6 @@ function ThreadHeader({
   );
 }
 
-function AttachmentCard({ message, caseId, documentsAwaitCurator }: Readonly<{ message: CaseChatMessage; caseId: string; documentsAwaitCurator: boolean }>) {
-  if (!message.attachmentKind || !message.attachmentId) return null;
-  // У дела без куратора вкладки «Документы» нет (`caseDocumentsAwaitCurator`, считает страница): метка и причина вместо ссылки.
-  if (message.attachmentKind === "document" && documentsAwaitCurator) {
-    return (
-      <div className="mt-1.5 flex min-h-11 items-center gap-2 rounded-ctl border border-border bg-surface px-3 py-2 t-body-compact text-fg" data-testid="case-chat-attachment-await">
-        <Icon name="folder" size={16} className="shrink-0" />
-        <span className="min-w-0">
-          <span className="block truncate">{message.attachmentLabel ?? "Документ дела"}</span>
-          <span className="block t-meta text-fg-3">Документы {caseDocumentsWords.awaitCurator}.</span>
-        </span>
-      </div>
-    );
-  }
-  const href = message.attachmentKind === "document"
-    ? `/profile?case=${caseId}&tab=documents`
-    : `/tasks?task=${message.attachmentId}&kind=case&case=${caseId}`;
-  return (
-    <Link href={href} className="mt-1.5 flex min-h-11 items-center gap-2 rounded-ctl border border-border bg-surface px-3 py-2 t-body-compact text-fg underline decoration-transparent hover:decoration-inherit">
-      <Icon name={message.attachmentKind === "document" ? "folder" : "check-square"} size={16} />
-      <span className="truncate">{message.attachmentLabel ?? (message.attachmentKind === "document" ? "Документ дела" : "Задача дела")}</span>
-    </Link>
-  );
-}
-
-/**
- * Сообщение ленты — та же грамматика, что у чата WhatsApp: чужое — белый лист с
- * волосяной рамкой слева, наше — нейтральное «выбрано» справа (не красное), время
- * в строке под текстом. Автор подписан только у чужих сообщений: наше слева не
- * нуждается в «Вы». «Ответить с цитатой» — один знак в строке времени, цель
- * 44 px, а строка от неё не растёт; мышью он проявляется при наведении и фокусе,
- * на сенсорном экране виден всегда.
- */
-function MessageRow({
-  message, own, caseId, documentsAwaitCurator, onReply,
-}: Readonly<{ message: CaseChatMessage; own: boolean; caseId: string; documentsAwaitCurator: boolean; onReply: (message: CaseChatMessage) => void }>) {
-  return (
-    <div className={`group flex py-1 ${own ? "justify-end" : "justify-start"}`} id={`case-message-${message.id}`}>
-      <div className={`min-w-0 max-w-[min(36rem,85%)] rounded-ctl px-3 py-2 ${own ? "bg-accent-weak" : "border border-border bg-surface"}`}>
-        {own ? <span className="sr-only">Вы. </span> : <p className="t-meta font-medium text-fg-2">{message.authorName}</p>}
-        {message.quotedPreview ? (
-          <p className="mt-1 truncate border-s-2 border-border ps-2 t-meta text-fg-3">
-            {message.quotedPreview.authorName}: {message.quotedPreview.bodyPreview}
-          </p>
-        ) : null}
-        {message.body ? <p className="mt-0.5 whitespace-pre-wrap break-words t-body-compact text-fg">{message.body}</p> : null}
-        <AttachmentCard message={message} caseId={caseId} documentsAwaitCurator={documentsAwaitCurator} />
-        <div className="mt-1 flex items-center justify-end gap-1 t-meta text-fg-3">
-          <time dateTime={message.createdAt} className="tabular-nums">{TIME.format(new Date(message.createdAt))}</time>
-          <button type="button" aria-label="Ответить с цитатой" title="Ответить с цитатой" onClick={() => onReply(message)}
-            className="-my-3.5 -me-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-nav text-fg-3 hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100">
-            <Icon name="quote" size={16} className="shrink-0" />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function CaseChatThreadView({
   caseId, initialPage, initialFailure, storageScope, membershipId, pendingAttachment, onAttachmentConsumed,
   organizationId, realtimeConfig, studentDisplayName, listHref, onListChanged, facts, documentsAwaitCurator, readAt, Header,
@@ -688,8 +614,8 @@ function CaseChatThreadView({
             if (key) currentDay = key;
             return (
               <div key={message.id}>
-                {divider ? <div className="my-2 flex justify-center"><span className="rounded-card bg-surface-2 px-3 py-1 t-meta text-fg-3">{dayLabel(message.createdAt, readAt)}</span></div> : null}
-                <MessageRow message={message} own={message.authorMembershipId === membershipId} caseId={caseId}
+                {divider ? <div className="my-2 flex justify-center"><span className="rounded-card bg-surface-2 px-3 py-1 t-meta text-fg-3">{chatDayLabel(message.createdAt, readAt)}</span></div> : null}
+                <CaseChatMessageRow message={message} own={message.authorMembershipId === membershipId} caseId={caseId}
                   documentsAwaitCurator={documentsAwaitCurator} onReply={(target) => setReplyTo(target)} />
               </div>
             );
@@ -1002,7 +928,7 @@ export function CaseChatWorkspace({
   const counts = countsQuery === query.trim() ? queueRead.counts : null;
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 rounded-card border border-border bg-surface">
+    <div className="flex min-h-0 min-w-0 flex-1 border-t border-border bg-surface">
       <frame.List threads={threads} counts={counts} readAt={queueRead.readAt} selectedCaseId={selectedCaseId} query={draft} onQuery={onQuery}
         queue={queue} onQueue={onQueue}
         membershipId={membershipId} hidden={selectedCaseId !== null} loading={loading} failure={failure} onRetry={retryList}

@@ -688,19 +688,8 @@ test("the preparation panel, the dossier chat attachment and the Messages thread
   assert.match(page, /documentsAwaitCurator=\{caseDocumentsAwaitCurator\(caseState\)\}/u);
   const thread = read("src/components/staff/case-chat/CaseChatThread.tsx");
   assert.match(thread, /caseFacts = null, documentsAwaitCurator = false,/u, "the other screens that render the workspace keep the link");
-  const cardStart = thread.indexOf("function AttachmentCard(");
-  const cardEnd = thread.indexOf("function MessageRow(");
-  assert.ok(cardStart !== -1 && cardEnd > cardStart, "AttachmentCard is found");
-  const card = thread.slice(cardStart, cardEnd);
-  const branchAt = card.indexOf('if (message.attachmentKind === "document" && documentsAwaitCurator) {');
-  const hrefAt = card.indexOf("const href =");
-  assert.ok(branchAt !== -1 && hrefAt > branchAt, "the «ждёт куратора» branch comes before the link is built");
-  const branch = card.slice(branchAt, hrefAt);
-  assert.match(branch, /data-testid="case-chat-attachment-await"/u);
-  assert.match(branch, /Документы \{caseDocumentsWords\.awaitCurator\}\./u);
-  assert.doesNotMatch(branch, /<Link|href=/u, "no link in the branch for a case without a curator");
-  // Для `active` и `closed` прежняя ссылка на вкладку «Документы» и на задачу остаётся.
-  assert.match(card.slice(hrefAt), /`\/profile\?case=\$\{caseId\}&tab=documents`\s*: `\/tasks\?task=\$\{message\.attachmentId\}&kind=case&case=\$\{caseId\}`/u);
+  // Сама карточка вложения проверяется поведением в tests/case-chat-quiet-view.test.mjs: у дела «Ждёт куратора» документ —
+  // метка без ссылки и без окна, у остальных — окно просмотра (PDF и фото) или прежняя ссылка, задача дела — ссылка.
   assert.doesNotMatch(thread, /state === "pending"|"pending"/u);
 });
 

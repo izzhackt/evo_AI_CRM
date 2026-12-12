@@ -78,23 +78,28 @@ function stubInbox(actor, scenario) {
   require(join(ROOT, "src/lib/v3/inbox-source.ts")).readInbox = async () => ({ view: scenario.inbox });
   require(join(ROOT, "src/lib/v3/inbox-media.ts")).readV3InboxMediaAttachmentContext = async () => null;
   require(join(ROOT, "src/lib/v3/telephony-dial-source.ts")).readDialOptions = async () => ({ status: "ready", mapped: true });
+  // Панель лида: страница читает её у чата с лидом; сцена может задать свои данные (`leadPane`).
+  require(join(ROOT, "src/lib/v3/inbox-lead-pane-source.ts")).readInboxLeadPane = async () => (scenario.leadPane === undefined ? fx.WA_LEAD_PANE : scenario.leadPane);
 }
 function stubMessages(actor, scenario) {
   stubShared(actor);
   const { readCaseChatQueueWith } = require(join(ROOT, "src/components/staff/case-chat/case-chat-queue.ts"));
   const chat = require(join(ROOT, "src/lib/v3/case-chat-source.ts"));
+  const { withMessageHits } = require(join(ROOT, "src/lib/v3/case-chat-search.ts"));
   chat.readStaffCaseChatQueue = async (_actor, query, queue) => {
     if (scenario.failure) throw new chat.CaseChatReadError(scenario.failure);
-    return readCaseChatQueueWith(async (filter) => {
+    const read = await readCaseChatQueueWith(async (filter) => {
       const needle = (query ?? "").trim().toLocaleLowerCase("ru");
       const found = scenario.rows.filter((item) => (!needle || item.studentDisplayName.toLocaleLowerCase("ru").includes(needle)) && (filter === "all" || item.awaitState === filter));
       return { rows: found, truncated: false };
     }, queue, () => new Date(fx.READ_AT));
+    // «Найдено в сообщениях» (443): сцена может задать совпавшие по тексту дела; то же отсечение, что у настоящего чтения.
+    return scenario.hits ? withMessageHits(read, scenario.hits) : read;
   };
-  chat.readCaseChatPage = async () => fx.threadPage();
+  chat.readCaseChatPage = async () => (scenario.threadPage ?? fx.threadPage)();
   require(join(ROOT, "src/lib/v3/case-work-source.ts")).readCaseQueueRow = async (_actor, target) => target.studentCaseId === fx.QUEUE_ROW.studentCaseId ? fx.QUEUE_ROW : null;
   require(join(ROOT, "src/lib/platform-admissions.ts")).getPlatformStudentCaseView = async (_actor, id) => ({
-    access: "full", studentCase: { studentDisplayName: scenario.rows.find((item) => item.studentCaseId === id)?.studentDisplayName ?? "Студент", state: "active" },
+    access: "full", studentCase: { studentDisplayName: scenario.rows.find((item) => item.studentCaseId === id)?.studentDisplayName ?? "Студент", state: scenario.caseState ?? "active" },
   });
 }
 const PAGES = {
@@ -106,11 +111,13 @@ async function buildPage(kind, name, actor) {
   const scenario = page.scenarios[name];
   page.stub(actor, scenario);
   const { default: Page } = require(join(ROOT, page.file));
-  const element = await Page({ searchParams: Promise.resolve(scenario.search) });
+  let element = await Page({ searchParams: Promise.resolve(scenario.search) });
+  // Готовое присутствие вместо Realtime (стенд без сети): страница его не знает, подставляет сценарий.
+  if (scenario.presencePreview) element = require("react").cloneElement(element, { presencePreview: scenario.presencePreview });
   return { element, scenario, search: new URLSearchParams(scenario.search).toString(), pathname: page.pathname };
 }
 
-const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "failure"]];
+const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "list-message-hits"], ["messages", "failure"], ["messages", "thread-quiet"], ["messages", "thread-await-curator"]];
 const MODES = [
   // Имена режимов прежние (их читают тесты); переключателя «Нового вида» больше нет — вид один для всех.
   ["admin-cookie", fx.ACTORS.admin], ["admin-no-cookie", fx.ACTORS.admin],
@@ -219,6 +226,7 @@ async function buildBundle(outFile) {
   // Серверные действия чатов отвечают синтетикой этой вкладки: ничего не отправляется и не пишется.
   const caseChatStub = `
 import { composeCaseChatQueue } from "@/components/staff/case-chat/case-chat-queue";
+import { withMessageHits } from "@/lib/v3/case-chat-search";
 const fixture = () => JSON.parse(document.getElementById(${JSON.stringify(FIXTURE_ID)}).textContent);
 let store = null;
 const rows = () => (store ??= fixture().rows.map((item) => ({ ...item })));
@@ -232,7 +240,9 @@ export async function loadStaffCaseChatThreadsAction(query, queue) {
   window.__harness.actions.push("load:" + queue + ":" + (query || ""));
   const needle = (query || "").trim().toLocaleLowerCase("ru");
   const found = rows().filter((item) => !needle || item.studentDisplayName.toLocaleLowerCase("ru").includes(needle));
-  return { status: "ready", read: composeCaseChatQueue({ all: { rows: found, truncated: false } }, queue, fixture().readAt) };
+  const read = composeCaseChatQueue({ all: { rows: found, truncated: false } }, queue, fixture().readAt);
+  const hits = fixture().scenario.hits;
+  return { status: "ready", read: hits && needle.length >= 3 ? withMessageHits(read, hits) : read };
 }
 export async function markCaseChatReadAction() { return { status: "saved", requestId: null }; }
 export async function postCaseChatMessageAction() { window.__harness.actions.push("post"); return { status: "unavailable", requestId: null }; }
@@ -248,6 +258,13 @@ export async function setCaseChatAwaitAction(_previous, form) {
   const whatsappStub = `
 export async function sendPlatformWhatsAppMessageAction(input) { window.__harness.actions.push("send:" + input.requestId); return { status: "unavailable", workItemId: null, attemptId: null, messageId: null }; }
 export async function reconcilePlatformWhatsAppSendAction(input) { window.__harness.actions.push("check:" + input.attemptId); return { status: "readback_failed" }; }`;
+  const quickRepliesStub = `
+const replies = [
+  { id: "q1", title: "Реквизиты для оплаты", body: "Оплата на счёт 0000 0000 0000. После оплаты пришлите чек." },
+  { id: "q2", title: "Список вузов Китая", body: "Пекин, Шанхай, Ухань, Ханчжоу.\\nСтоимость обучения зависит от вуза." },
+  { id: "q3", title: "Цены на обучение", body: "От 3000 долларов в год, общежитие отдельно." },
+];
+export async function loadQuickRepliesAction() { window.__harness.actions.push("quick-replies"); return replies; }`;
   const plugin = {
     name: "chats-next-harness",
     setup(build) {
@@ -264,6 +281,7 @@ export async function reconcilePlatformWhatsAppSendAction(input) { window.__harn
         if (!/^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use server["']/u.test(source)) return undefined;
         if (args.path.endsWith("platform-case-chat-actions.ts")) return { contents: caseChatStub, loader: "ts", resolveDir: ROOT };
         if (args.path.endsWith("platform-provider-actions.ts")) return { contents: whatsappStub, loader: "ts", resolveDir: ROOT };
+        if (args.path.endsWith("inbox-quick-replies-actions.ts")) return { contents: quickRepliesStub, loader: "ts", resolveDir: ROOT };
         const names = [...source.matchAll(/export\s+(?:async\s+)?(?:function|const|let)\s+([A-Za-z0-9_$]+)/gu)].map((match) => match[1]);
         return { contents: names.map((name) => `export async function ${name}() { window.__harness.errors.push("server action ${name}"); throw new Error("chats-next harness: server action ${name} is not available"); }`).join("\n"), loader: "ts" };
       });

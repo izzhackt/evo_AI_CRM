@@ -3,7 +3,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { V3InboxSort } from "@/lib/v3/inbox-href";
+import type { V3InboxSort, V3InboxTab } from "@/lib/v3/inbox-href";
 
 /**
  * Новые сообщения без ручного обновления (решение владельца 06.10.2026).
@@ -26,6 +26,7 @@ export function useInboxPulse({
   chatPulse,
   query,
   sort,
+  tab,
   busy,
 }: Readonly<{
   conversationId: string | null;
@@ -35,6 +36,8 @@ export function useInboxPulse({
   query: string | null;
   /** «Неотвеченные» — первая страница в этом порядке, иначе подпись не совпадёт. */
   sort: V3InboxSort;
+  /** Вкладка очереди: у «Мои» и «Ждут ответа» другая первая страница, подпись иначе не совпадёт. */
+  tab: V3InboxTab;
   busy: boolean;
 }>): Readonly<{ stalled: boolean; resume: () => void }> {
   const router = useRouter();
@@ -71,6 +74,7 @@ export function useInboxPulse({
     if (watchList) params.set("list", "1");
     if (query) params.set("q", query);
     if (sort === "unanswered") params.set("sort", "unanswered");
+    if (tab !== "all") params.set("tab", tab);
 
     const schedule = () => {
       if (timer) clearTimeout(timer);
@@ -140,7 +144,7 @@ export function useInboxPulse({
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onOnline);
     };
-  }, [conversationId, watchList, query, sort, refresh]);
+  }, [conversationId, watchList, query, sort, tab, refresh]);
 
   const resume = useCallback(() => {
     wake.current();

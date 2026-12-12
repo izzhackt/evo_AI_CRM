@@ -13,6 +13,7 @@ import {
   type LeadSaleConditions as LeadSaleConditionsSnapshot,
   type SaleConditionCurrency,
 } from "@/lib/lead-sale-conditions-contract";
+import { salesReportHref } from "@/lib/v3/inbox-lead-pane";
 import { useSaleConditionsRevision } from "./LeadCardFieldsForm";
 
 const MESSAGES: Record<Exclude<SaveLeadSaleConditionsActionState["status"], "idle">, string> = {
@@ -39,10 +40,6 @@ function toMinor(value: string): string {
 function reportMonthLabel(reportMonth: string): string {
   const parsed = new Date(`${reportMonth}T00:00:00Z`);
   return Number.isFinite(parsed.valueOf()) ? MONTH_LABEL.format(parsed) : reportMonth;
-}
-function reportHref(reportMonth: string, recordId: string): string {
-  const [year, month] = reportMonth.split("-");
-  return `/finance?tab=sales&year=${year}&month=${Number(month)}&record=${recordId}`;
 }
 
 type Draft = Readonly<{
@@ -136,7 +133,7 @@ export function LeadSaleConditions({
             Продажа в отчёте за {reportMonthLabel(conditions.linkedSalesRegister.reportMonth)}
             {": "}
             <Link
-              href={reportHref(conditions.linkedSalesRegister.reportMonth, conditions.linkedSalesRegister.id)}
+              href={salesReportHref(conditions.linkedSalesRegister.reportMonth, conditions.linkedSalesRegister.id)}
               className="text-fg underline underline-offset-4 hover:text-fg-2"
             >
               открыть запись

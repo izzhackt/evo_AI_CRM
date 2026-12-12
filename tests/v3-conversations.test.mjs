@@ -91,7 +91,8 @@ test("the queue read asks for «Все» once and for each queue only when «В�
   assert.equal(partial.next.studentCaseId, caseId(3));
   // Сервер — то же чтение 234 с тем же поиском, без нового SQL.
   const source = read("src/lib/v3/case-chat-source.ts");
-  assert.match(source, /return readCaseChatQueueWith\(\(filter\) => readStaffCaseChatThreads\(actor, query, filter\), queue\);/u);
+  // Рядом с очередями сервер читает «Найдено в сообщениях» (443); его поведение — tests/case-chat-message-search.test.mjs.
+  assert.match(source, /readCaseChatQueueWith\(\(filter\) => readStaffCaseChatThreads\(actor, query, filter\), queue\)/u);
   assert.match(source, /rpc\("staff_case_chat_threads_v2"/u);
   assert.match(read("src/lib/platform-case-chat-actions.ts"), /const read = await readStaffCaseChatQueue\(authorization\.actor, query, queue\);\s*return \{ status: "ready", read \};/u);
 });
@@ -194,7 +195,7 @@ test("each page highlights its own item and names its own tab; old addresses and
   // Э5 своих адресов не добавлял: перенаправлять нечего.
   assert.equal(existsSync(new URL("../src/app/(staff)/conversations", import.meta.url)), false);
   assert.equal(v3SectionTitle("/v3/conversations"), undefined);
-  assert.match(read("src/app/(staff)/inbox/page.tsx"), /const allowed = new Set\(\[\s*"q",\s*"waiting",\s*"sort",\s*"conversation",/u, "no ?channel= on WhatsApp");
+  assert.match(read("src/app/(staff)/inbox/page.tsx"), /const allowed = new Set\(\[\s*"q",\s*"waiting",\s*"sort",\s*"tab",\s*"conversation",/u, "no ?channel= on WhatsApp");
   // «Сегодня» («Ждут вас») и уведомления о сообщении по делу — на «Переписку».
   const [chat] = todayChatItems([{ studentCaseId: caseId(1), studentDisplayName: "Студент (синтетика)", lastMessageSnippet: "текст",
     lastMessageAt: "2026-09-27T05:00:00.000Z", lastMessageAuthorMembershipId: STUDENT, awaitState: "needs_reply", unread: true }]);
@@ -246,7 +247,7 @@ test("the header state control is visible and calls the existing set_await comma
   assert.match(component, /return state === "needs_reply" \? "warn" : "neutral";/u);
   // Запись состояния не выглядит как фильтр очереди: подпись «Состояние» и
   // нажатая часть в тоне самого состояния, а не общим «выбрано» (.v3-choice).
-  const header = component.slice(component.indexOf("function ThreadHeader("), component.indexOf("function AttachmentCard("));
+  const header = component.slice(component.indexOf("function ThreadHeader("), component.indexOf("function CaseChatThreadView("));
   // Подпись — только широко (узко группа названа для читалки), и она не часть доступного имени.
   assert.match(header, /<span className="hidden t-label text-fg-3 @2xl:inline" aria-hidden="true">Состояние<\/span>/u);
   assert.doesNotMatch(header, /v3-choice/u);
@@ -257,7 +258,7 @@ test("the header state control is visible and calls the existing set_await comma
 });
 
 test("case chat and WhatsApp composers share the same keys; no keyboard hints", () => {
-  const component = read("src/components/staff/case-chat/CaseChatThread.tsx");
+  const component = read("src/components/staff/case-chat/CaseChatComposer.tsx");
   // 24.10.2026: клавиши поля «Переписки» — те же, что у чата WhatsApp (InboxComposer): Enter и Ctrl/⌘+Enter
   // отправляют, Shift+Enter — строка, на сенсорном экране Enter — строка, IME (isComposing, 229) не отправляет.
   const keys = (source) => source.slice(source.indexOf("onKeyDown={(event) => {"), source.indexOf("/>", source.indexOf("onKeyDown={(event) => {")));

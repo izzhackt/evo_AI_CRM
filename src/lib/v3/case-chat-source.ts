@@ -8,6 +8,8 @@ import {
 } from "../platform-case-chat-contract.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
 import { readCaseChatQueueWith, type CaseChatQueueRead } from "../../components/staff/case-chat/case-chat-queue.ts";
+import { withMessageHits } from "./case-chat-search.ts";
+import { readCaseChatMessageHits } from "./case-chat-message-search-source.ts";
 
 export class CaseChatReadError extends Error {
   constructor(readonly status: CaseChatFailure) { super(status); }
@@ -106,8 +108,13 @@ export async function readStaffCaseChatThreads(actor: ActivePlatformActor, query
  * следующая переписка из того же чтения `staff_case_chat_threads_v2` — «Все»
  * одним чтением, очереди отдельно только если «Все» обрезано
  * (`readCaseChatQueueWith`). Права и видимость — те же, что у каждого чтения.
+ * Рядом (443) — `messageHits`: дела, найденные только по тексту сообщения.
  */
 export async function readStaffCaseChatQueue(actor: ActivePlatformActor, query: string | null, queue: CaseChatQueue): Promise<CaseChatQueueRead> {
   if (!isCaseChatListQuery(query) || parseCaseChatQueue(queue) === null) throw new CaseChatReadError("invalid");
-  return readCaseChatQueueWith((filter) => readStaffCaseChatThreads(actor, query, filter), queue);
+  const [read, found] = await Promise.all([
+    readCaseChatQueueWith((filter) => readStaffCaseChatThreads(actor, query, filter), queue),
+    readCaseChatMessageHits(actor, query, queue),
+  ]);
+  return withMessageHits(read, found);
 }

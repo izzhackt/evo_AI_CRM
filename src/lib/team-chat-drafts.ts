@@ -1,4 +1,4 @@
-import { teamChatCursor, teamChatUuid, type TeamChatChannelKey, type TeamChatMessage } from "./platform-team-chat.ts";
+import { teamChatAttachmentsValid, teamChatCursor, teamChatUuid, type TeamChatAttachment, type TeamChatChannelKey, type TeamChatMessage } from "./platform-team-chat.ts";
 import { teamChatValidPostV2Input } from "./platform-team-chat-post-v2.ts";
 
 export type TeamChatDraftTarget =
@@ -8,6 +8,8 @@ export type TeamChatDraftTarget =
 export type TeamChatDraft = {
   schemaVersion: 2; body: string; mentions: string[]; requestId: string;
   target: TeamChatDraftTarget; retryInput?: string;
+  /** Загруженные и проверенные вложения нового сообщения (миграция 437); у правки и прежнего черновика их нет. */
+  attachments?: readonly TeamChatAttachment[];
 };
 export type TeamChatDraftEntry = { key: string; draft: TeamChatDraft | null };
 
@@ -37,7 +39,8 @@ export function decodeTeamChatDraft(raw: string, key: string, scope: string, cha
     const value: unknown = JSON.parse(raw);
     if (!record(value) || typeof value.body !== "string" || !Array.isArray(value.mentions)
       || !value.mentions.every(teamChatUuid) || !teamChatUuid(value.requestId)
-      || (value.retryInput !== undefined && typeof value.retryInput !== "string")) return null;
+      || (value.retryInput !== undefined && typeof value.retryInput !== "string")
+      || !teamChatAttachmentsValid(value.attachments)) return null;
     let target: TeamChatDraftTarget;
     const legacyPrefix = teamChatDraftPrefix(scope, channel, 1);
     const currentPrefix = teamChatDraftPrefix(scope, channel, 2);
@@ -68,7 +71,8 @@ export function decodeTeamChatDraft(raw: string, key: string, scope: string, cha
       } else return null;
     } else return null;
     const draft: TeamChatDraft = { schemaVersion: 2, body: value.body, mentions: value.mentions,
-      requestId: value.requestId, target, ...(value.retryInput === undefined ? {} : { retryInput: value.retryInput }) };
+      requestId: value.requestId, target, ...(value.retryInput === undefined ? {} : { retryInput: value.retryInput }),
+      ...(Array.isArray(value.attachments) && value.attachments.length && target.kind === "post-v2" ? { attachments: value.attachments as TeamChatAttachment[] } : {}) };
     if (draft.retryInput !== undefined && !teamChatDraftInput(draft)) return null;
     return draft;
   } catch { return null; }
@@ -78,8 +82,10 @@ export function decodeTeamChatDraft(raw: string, key: string, scope: string, cha
 export function teamChatDraftInput(draft: TeamChatDraft): string | null {
   const { target } = draft;
   if (target.kind === "edit" && target.expectedVersion === null) return null;
+  const files = target.kind === "post-v2" ? draft.attachments ?? [] : [];
   const expected = target.kind === "post-v2"
-    ? { body: draft.body, quoteMessageId: target.quoteMessageId, mentionedMembershipIds: draft.mentions }
+    ? { body: draft.body, quoteMessageId: target.quoteMessageId, mentionedMembershipIds: draft.mentions,
+      ...(files.length ? { attachmentIds: files.map((file) => file.id) } : {}) }
     : target.kind === "post-v1"
       ? { operation: "post", body: draft.body, parentMessageId: target.parentMessageId, mentionedMembershipIds: draft.mentions }
       : { operation: "edit", messageId: target.messageId, expectedVersion: target.expectedVersion, body: draft.body, mentionedMembershipIds: draft.mentions };
@@ -88,7 +94,10 @@ export function teamChatDraftInput(draft: TeamChatDraft): string | null {
     const input: unknown = JSON.parse(raw);
     if (!record(input) || !exact(input, Object.keys(expected)) || input.body !== draft.body
       || JSON.stringify(input.mentionedMembershipIds) !== JSON.stringify(draft.mentions)) return null;
-    if (target.kind === "post-v2") return teamChatValidPostV2Input(input) && sameId(input.quoteMessageId, target.quoteMessageId) ? raw : null;
+    if (target.kind === "post-v2") {
+      return teamChatValidPostV2Input(input) && sameId(input.quoteMessageId, target.quoteMessageId)
+        && JSON.stringify(input.attachmentIds ?? []) === JSON.stringify(files.map((file) => file.id)) ? raw : null;
+    }
     if (!teamChatValidPostV2Input({ body: input.body, quoteMessageId: null, mentionedMembershipIds: input.mentionedMembershipIds })) return null;
     if (target.kind === "post-v1") return input.operation === "post" && sameId(input.parentMessageId, target.parentMessageId) ? raw : null;
     return input.operation === "edit" && sameId(input.messageId, target.messageId) && input.expectedVersion === target.expectedVersion ? raw : null;
@@ -96,7 +105,7 @@ export function teamChatDraftInput(draft: TeamChatDraft): string | null {
 }
 
 export function teamChatDraftHasContent(draft: TeamChatDraft) {
-  return Boolean(draft.body || draft.mentions.length || draft.retryInput || draft.target.kind !== "post-v2" || draft.target.quoteMessageId);
+  return Boolean(draft.body || draft.mentions.length || draft.attachments?.length || draft.retryInput || draft.target.kind !== "post-v2" || draft.target.quoteMessageId);
 }
 
 export function teamChatDraftLabel(draft: TeamChatDraft) {

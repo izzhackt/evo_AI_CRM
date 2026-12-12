@@ -9,6 +9,7 @@ import { TEAM_CHAT_INITIAL_ACTION, type TeamChatActionState, type TeamChatChanne
 import { TEAM_CHAT_COMMAND_FAILURE_COPY } from "@/lib/team-chat-command-feedback";
 import type { TeamChatQuote } from "@/lib/platform-team-chat-timeline";
 import { decodeTeamChatDraft, newTeamChatDraft, teamChatDraftHasContent, teamChatDraftInput, teamChatDraftLabel, teamChatDraftPrefix, type TeamChatDraft } from "@/lib/team-chat-drafts";
+import { TeamChatAttachButton, TeamChatStagedFiles, TeamChatVoiceSlot, useTeamChatUploads } from "./TeamChatComposerFiles";
 import styles from "./team-chat.module.css";
 
 export type TeamChatComposerHandle = { reply: (message: TeamChatMessage) => void; edit: (message: TeamChatMessage) => void; focus: () => void };
@@ -175,6 +176,10 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
   disabled: boolean; onResume: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
+  const draftRef = useRef(initial);
+  const [recording, setRecording] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const sendAfterVoice = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const composing = useRef(false);
   const mounted = useRef(true);
@@ -185,7 +190,21 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
   const edit = draft.target.kind === "edit";
   const quoteId = draft.target.kind === "post-v2" ? draft.target.quoteMessageId : draft.target.kind === "post-v1" ? draft.target.parentMessageId : null;
   const quote = quoteId ? quotes[quoteId.toLowerCase()] : null;
-  function update(next: TeamChatDraft) { setDraft(next); onChange(next); }
+  function update(next: TeamChatDraft) { draftRef.current = next; setDraft(next); onChange(next); }
+  const files = draft.attachments ?? [];
+  // Вложения — только у нового сообщения: у правки и прежнего черновика их нет.
+  const canAttach = draft.target.kind === "post-v2";
+  const uploads = useTeamChatUploads({
+    channel, count: files.length,
+    onUploaded: (attachment) => update({ ...draftRef.current, attachments: [...(draftRef.current.attachments ?? []), attachment] }),
+    onVoiceUploaded: () => { sendAfterVoice.current = true; },
+  });
+  // «Отправить» у записи голосового: когда файл загружен и лежит в черновике, сообщение уходит само.
+  useEffect(() => {
+    if (!sendAfterVoice.current || uploads.uploading || !files.length) return;
+    sendAfterVoice.current = false;
+    form.current?.requestSubmit();
+  });
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field || field.getBoundingClientRect().width === 0) return;
@@ -244,13 +263,23 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
   const uncertain = Boolean(draft.retryInput);
   const bodyTooLong = Array.from(draft.body).length > 8000;
   const fieldId = `team-composer-${initial.requestId}`;
-  return <form ref={form} action={action} aria-label={teamChatDraftLabel(draft)}>
+  const locked = pending || uncertain;
+  const dropFiles = canAttach && !locked;
+  return <form ref={form} action={action} aria-label={teamChatDraftLabel(draft)}
+    onDragOver={(event) => { if (dropFiles && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
+    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+    onDrop={(event) => { setDragging(false); if (dropFiles && event.dataTransfer.files.length) { event.preventDefault(); uploads.add(Array.from(event.dataTransfer.files)); } }}>
     {edit ? <p className={styles.muted}>Изменение сообщения</p> : quoteId ? <div className={styles.composerQuote}>
       <div><strong>{quote?.authorName ?? "Ответ на сообщение"}</strong><p>{quote?.deletedAt ? "Сообщение удалено" : quote?.bodyPreview ?? "Исходное сообщение вне загруженного участка"}</p></div>
       {draft.target.kind === "post-v2" ? <button type="button" className={styles.iconButton} disabled={pending || uncertain} aria-label="Убрать цитату" onClick={() => update({ ...draft, target: { kind: "post-v2", quoteMessageId: null } })}><Icon name="x" size={18} /></button> : null}
     </div> : null}
+    {canAttach ? <TeamChatStagedFiles attachments={files} uploads={uploads.uploads} locked={locked}
+      onRemove={(id) => update({ ...draftRef.current, attachments: (draftRef.current.attachments ?? []).filter((file) => file.id !== id) })}
+      onRetry={uploads.retry} onDismiss={uploads.dismiss} /> : null}
+    {uploads.notice ? <p role="status" className={styles.muted}>{uploads.notice}</p> : null}
     <label className={styles.srOnly} htmlFor={fieldId}>{edit ? "Правка сообщения" : "Сообщение в канал"}</label>
-    <div className={styles.composerInput}>
+    <div className={styles.composerInput} data-recording={recording || undefined} data-dragging={dragging || undefined}>
+      {canAttach ? <TeamChatAttachButton disabled={locked} onFiles={(picked) => uploads.add(picked)} /> : null}
       <textarea ref={fieldRef} id={fieldId} value={draft.body} rows={1} readOnly={pending || uncertain} maxLength={16000}
         placeholder="Напишите коллегам…" aria-invalid={bodyTooLong || undefined} aria-describedby={bodyTooLong ? `${fieldId}-limit` : undefined}
         onChange={(event) => update({ ...draft, body: event.target.value })}
@@ -271,7 +300,9 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
           {!participants.length ? <p>Нет доступных участников.</p> : null}
         </div>
       </details>
-      <button className={styles.sendButton} type="submit" disabled={pending || !teamChatDraftInput(draft)} aria-label={pending ? "Отправляется…" : uncertain ? "Повторить тот же запрос" : edit ? "Сохранить" : "Отправить"}>
+      {canAttach ? <TeamChatVoiceSlot disabled={locked} onActiveChange={setRecording}
+        onRecorded={(recorded) => uploads.add([recorded.file], recorded)} /> : null}
+      <button className={styles.sendButton} type="submit" disabled={pending || uploads.uploading || !teamChatDraftInput(draft)} aria-label={pending ? "Отправляется…" : uncertain ? "Повторить тот же запрос" : edit ? "Сохранить" : "Отправить"}>
         <Icon name={pending ? "clock" : edit ? "check" : "send"} size={22} />
       </button>
     </div>

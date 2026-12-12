@@ -303,7 +303,7 @@ test("exposes platform without exposing private or queue schemas", async () => {
 
 // The one public bucket is portal-videos (migration 390): instructional timeline videos without personal data, public by the
 // owner's decision of 03.12.2026. Every other declared bucket stays private.
-test("declares the exact private Platform document and WhatsApp media buckets and the public timeline videos bucket", async () => {
+test("declares the exact private Platform document, WhatsApp media and team chat file buckets and the public timeline videos bucket", async () => {
   const config = await readFile(supabaseConfigPath, "utf8");
   const bucketNames = Array.from(
     config.matchAll(/^\[storage\.buckets\.([^\]]+)\]$/gm),
@@ -316,7 +316,7 @@ test("declares the exact private Platform document and WhatsApp media buckets an
     /^\[storage\.buckets\.platform-whatsapp-media\]\n([\s\S]*?)(?=^\[)/m,
   );
 
-  assert.deepEqual(bucketNames, ["platform-documents", "platform-document-exports", "platform-company-files", "platform-whatsapp-media", "portal-videos"]);
+  assert.deepEqual(bucketNames, ["platform-documents", "platform-document-exports", "platform-company-files", "platform-whatsapp-media", "platform-team-chat-files", "portal-videos"]);
   for (const name of bucketNames) {
     const section = config.match(new RegExp(`^\\[storage\\.buckets\\.${name}\\]\\n([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, "mu"));
     if (name === "portal-videos") {

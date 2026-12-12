@@ -2,23 +2,16 @@ import "server-only";
 
 import type { ActivePlatformActor } from "../platform-auth.ts";
 import {
-  isTeamChatChannel, teamChatCursor, teamChatUuid,
+  isTeamChatChannel, teamChatAttachmentsValid, teamChatCursor, teamChatUuid,
   type TeamChatChannel, type TeamChatMessage, type TeamChatPage,
-  type TeamChatParticipant, type TeamChatQuery, type TeamChatFailure, type TeamChatChannelKey,
+  type TeamChatParticipant, type TeamChatQuery, type TeamChatChannelKey,
 } from "../platform-team-chat.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
 import { decodeTeamChatChannels } from "../team-chat-channel-previews.ts";
+import { TeamChatReadError, teamChatErrorStatus } from "../platform-team-chat-failure.ts";
 
-export class TeamChatReadError extends Error {
-  constructor(readonly status: TeamChatFailure) { super(status); }
-}
-export function teamChatErrorStatus(error: { code?: string }): TeamChatFailure {
-  if (error.code === "42501" || error.code === "PGRST301") return "forbidden";
-  if (error.code === "40001") return "conflict";
-  if (error.code === "P0002") return "not_found";
-  if (error.code?.startsWith("22")) return "invalid";
-  return "unavailable";
-}
+// Ошибка и разбор кода живут в чистом модуле (его берут и тесты, и поиск); отсюда они по-прежнему доступны.
+export { TeamChatReadError, teamChatErrorStatus };
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -33,7 +26,7 @@ function message(value: unknown): value is TeamChatMessage {
     && timestamp(value.createdAt) && nullableTimestamp(value.editedAt) && nullableTimestamp(value.deletedAt)
     && Number.isSafeInteger(value.replyCount) && Number(value.replyCount) >= 0
     && Array.isArray(value.mentionedMembershipIds) && value.mentionedMembershipIds.length <= 20
-    && value.mentionedMembershipIds.every(teamChatUuid)
+    && value.mentionedMembershipIds.every(teamChatUuid) && teamChatAttachmentsValid(value.attachments)
     && (value.linkedTaskIds === undefined || (Array.isArray(value.linkedTaskIds) && value.linkedTaskIds.every(teamChatUuid)));
 }
 export async function readTeamChatPage(actor: ActivePlatformActor, query: TeamChatQuery): Promise<TeamChatPage> {

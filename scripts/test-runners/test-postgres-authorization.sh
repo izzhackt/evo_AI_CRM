@@ -4267,6 +4267,19 @@ SQL
       -f /workspace/supabase/tests/platform_admissions_direct_update.sql
   fi
 
+  # Phone and interest direction of a lead edited after creation (owner 11.12.2026, WhatsApp side panel).
+  # Matched by name, not number, so a renumbering at merge keeps the hook. The suite proves the access gate
+  # (Admin allowed; a Student, a member without the lead sales permission, no membership, anon and service_role
+  # refused), the canonical +country phone, invalid input, the stale expected value (PT409), a number of
+  # another active client refused in any spelling while an inactive client's number is free, that conversation
+  # links are not touched, the five directions and clearing, idempotent replay and request-id conflicts, the
+  # audit event with the last four digits only, and the posture of the new objects.
+  if [[ "$(basename "$migration")" == *_platform_lead_phone_direction_edit.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_phone_direction_edit.sql
+  fi
+
   # «Телефония Beeline KG», срез T1a (схема и RLS; docs/EVO_TELEPHONY_PLAN_
   # 2026-10-16.md §5.2, §6, §7.1; ADR 0033). Matched by name, not number, so a
   # renumbering at merge keeps the hook. The suite proves, with no telephony
@@ -7627,6 +7640,58 @@ SQL
       exit 1
     fi
   fi
+  # «Долги студентов» из двух источников (migration 436, 11.12.2026). Matched by name. A second apply refuses
+  # (a436_already_applied), then the suite, insisting on its marker: one student = one row in the contract currency, a sale and its
+  # case counted once (lead, phone, name), sales without a case, the EVO rate, access and posture.
+  if [[ "$(basename "$migration")" == *_platform_student_debts_both_sources.sql ]]; then
+    t436_again_log="$(mktemp -t evo-t433-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t436_again_log" 2>&1; then
+      echo "migration 436 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a436_already_applied" "$t436_again_log"; then
+      echo "a second apply of migration 436 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t436_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t436_again_log"
+    student_debts_both_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_student_debts_both_sources.sql </dev/null)"
+    printf '%s\n' "$student_debts_both_log"
+    if ! grep -q 'A436_STUDENT_DEBTS_BOTH_SOURCES_SUITE_PASSED' <<<"$student_debts_both_log"; then
+      echo "platform_student_debts_both_sources.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «События CRM в ленте чата» (migration 432, 11.12.2026). Matched by name. A second apply refuses (a432_already_applied), then
+  # the suite, insisting on its marker: the five event kinds of one lead from the existing journals, the time window and the 200
+  # cap, no leak across organizations, memberships or unknown leads, and the posture of the definer and its invoker wrapper.
+  if [[ "$(basename "$migration")" == *_platform_lead_timeline_events.sql ]]; then
+    t432_again_log="$(mktemp -t evo-t432-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t432_again_log" 2>&1; then
+      echo "migration 432 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a432_already_applied" "$t432_again_log"; then
+      echo "a second apply of migration 432 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t432_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t432_again_log"
+    lead_timeline_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_timeline_events.sql </dev/null)"
+    printf '%s\n' "$lead_timeline_log"
+    if ! grep -q 'A432_LEAD_TIMELINE_EVENTS_SUITE_PASSED' <<<"$lead_timeline_log"; then
+      echo "platform_lead_timeline_events.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Вложения WhatsApp продаж из Wazzup» (migration 423, владелец 10.12.2026). Matched by name, not number. Right after it a
   # second apply refuses (a423_already_applied), then the suite, insisting on its marker. The suite proves: the posture of the
   # claim / finish functions and the closed enqueue helper; the queue (only projected Wazzup media with a file link and inside two
@@ -7761,6 +7826,32 @@ SQL
       exit 1
     fi
   fi
+  # «Ключ фото карточки Китая, четвёртый заход» (migration 441, 11.12.2026). Matched by name, not number. The migration widens the
+  # photoKey allow-list of `valid_university_content` by the key of the fourth China photo slice: right after it a second apply
+  # refuses (a441_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_university_photo_keys_china_4.sql ]]; then
+    t441_again_log="$(mktemp -t evo-t441-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t441_again_log" 2>&1; then
+      echo "migration 441 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a441_already_applied" "$t441_again_log"; then
+      echo "a second apply of migration 441 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t441_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t441_again_log"
+    photo_keys_china_4_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_university_photo_keys_china_4.sql </dev/null)"
+    printf '%s\n' "$photo_keys_china_4_log"
+    if ! grep -q 'A441_UNIVERSITY_PHOTO_KEYS_CHINA_4_SUITE_PASSED' <<<"$photo_keys_china_4_log"; then
+      echo "platform_university_photo_keys_china_4.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Все исходящие WhatsApp видны в чате» (migration 429, владелец 11.12.2026). Matched by name. A second apply refuses
   # (a429_already_applied), then the suite on the seed above: the hidden replies are outgoing messages in order, the chat is
   # answered, the reply without a conversation waits, the amoCRM file is queued, a new reply projects, the helper stays closed.
@@ -7784,6 +7875,225 @@ SQL
     printf '%s\n' "$wazzup_show_all_echoes_log"
     if ! grep -q 'A429_WAZZUP_SHOW_ALL_ECHOES_SUITE_PASSED' <<<"$wazzup_show_all_echoes_log"; then
       echo "platform_wazzup_show_all_echoes.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Поиск чата по тексту сообщения» (migration 431, владелец 11.12.2026). Matched by name, not number. A second apply refuses
+  # (a431_already_applied), then the suite: the trigram index, the reader's contract, behaviour, record scope, limits, refusals.
+  if [[ "$(basename "$migration")" == *_platform_inbox_message_search.sql ]]; then
+    t431_again_log="$(mktemp -t evo-t431-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t431_again_log" 2>&1; then
+      echo "migration 431 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a431_already_applied" "$t431_again_log"; then
+      echo "a second apply of migration 431 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t431_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t431_again_log"
+    inbox_message_search_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_message_search.sql </dev/null)"
+    printf '%s\n' "$inbox_message_search_log"
+    if ! grep -q 'N431_INBOX_MESSAGE_SEARCH_SUITE_PASSED' <<<"$inbox_message_search_log"; then
+      echo "platform_inbox_message_search.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Быстрые ответы» для «/» в поле ответа WhatsApp (migration 433, владелец 11.12.2026). Matched by name, not number. Right after it
+  # a second apply refuses (a433_already_applied), then the suite, insisting on its marker: the folder seeded once per organization
+  # with an admin, direct short pages only, the right behind /inbox, refusals (member without it, other organization, anon,
+  # service_role), the folder found by its code after a rename.
+  if [[ "$(basename "$migration")" == *_platform_inbox_quick_replies.sql ]]; then
+    t433_again_log="$(mktemp -t evo-t433-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t433_again_log" 2>&1; then
+      echo "migration 433 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a433_already_applied" "$t433_again_log"; then
+      echo "a second apply of migration 433 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t433_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t433_again_log"
+    inbox_quick_replies_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_quick_replies.sql </dev/null)"
+    printf '%s\n' "$inbox_quick_replies_log"
+    if ! grep -q 'A433_INBOX_QUICK_REPLIES_SUITE_PASSED' <<<"$inbox_quick_replies_log"; then
+      echo "platform_inbox_quick_replies.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Присутствие в диалоге WhatsApp» (migration 434, 11.12.2026). Matched by name, not number. Realtime Presence on
+  # inbox:<org>:<conversation> is authorized by the database; the suite proves who may join and insists on its marker.
+  if [[ "$(basename "$migration")" == *_platform_inbox_presence_channel.sql ]]; then
+    inbox_presence_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_presence.sql </dev/null)"
+    printf '%s\n' "$inbox_presence_log"
+    if ! grep -q 'P434_INBOX_PRESENCE_SUITE_PASSED' <<<"$inbox_presence_log"; then
+      echo "platform_inbox_presence.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Поиск по сообщениям Командного чата» (migration 435, владелец 11.12.2026). Matched by name, not number. A second apply
+  # refuses (a435_already_applied), then the suite: the trigram index, the readers' contract, behaviour, channel scope, limits.
+  if [[ "$(basename "$migration")" == *_platform_team_chat_message_search.sql ]]; then
+    t435_again_log="$(mktemp -t evo-t435-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t435_again_log" 2>&1; then
+      echo "migration 435 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a435_already_applied" "$t435_again_log"; then
+      echo "a second apply of migration 435 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t435_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t435_again_log"
+    team_chat_message_search_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_team_chat_message_search.sql </dev/null)"
+    printf '%s\n' "$team_chat_message_search_log"
+    if ! grep -q 'N435_TEAM_CHAT_MESSAGE_SEARCH_SUITE_PASSED' <<<"$team_chat_message_search_log"; then
+      echo "platform_team_chat_message_search.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Вложения и голосовые Командного чата» (migration 437, владелец 11.12.2026). Matched by name, not number. Right after it a
+  # second apply refuses (a437_already_applied), then the suite, insisting on its marker. The suite proves: members of a channel
+  # reserve, attach and read; people outside it get 42501; the size, type, kind and duration limits; the three-step upload
+  # (service_role-only confirm); own-and-unattached attachments only; deleted messages hide their files; the posture.
+  if [[ "$(basename "$migration")" == *_platform_team_chat_attachments.sql ]]; then
+    t437_again_log="$(mktemp -t evo-t437-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t437_again_log" 2>&1; then
+      echo "migration 437 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a437_already_applied" "$t437_again_log"; then
+      echo "a second apply of migration 437 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t437_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t437_again_log"
+    team_chat_attachments_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_team_chat_attachments.sql </dev/null)"
+    printf '%s\n' "$team_chat_attachments_log"
+    if ! grep -q 'A437_TEAM_CHAT_ATTACHMENTS_SUITE_PASSED' <<<"$team_chat_attachments_log"; then
+      echo "platform_team_chat_attachments.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Начало последнего сообщения в списке WhatsApp» (migration 438, 11.12.2026). Matched by name, not number. Additive: the
+  # queue reader is untouched. Right after it a second apply refuses (a438_already_applied), then the suite, insisting on
+  # its marker: the same «last message» as the queue reader, the excerpt and media kind, access and refusals.
+  if [[ "$(basename "$migration")" == *_platform_inbox_last_message_preview.sql ]]; then
+    t438_again_log="$(mktemp -t evo-t438-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t438_again_log" 2>&1; then
+      echo "migration 438 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a438_already_applied" "$t438_again_log"; then
+      echo "a second apply of migration 438 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t438_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t438_again_log"
+    inbox_last_message_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_last_message_preview.sql </dev/null)"
+    printf '%s\n' "$inbox_last_message_log"
+    if ! grep -q 'A438_INBOX_LAST_MESSAGE_PREVIEW_SUITE_PASSED' <<<"$inbox_last_message_log"; then
+      echo "platform_inbox_last_message_preview.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Мои» в списке WhatsApp (migration 440, владелец 11.12.2026). Matched by name, not number. A second apply refuses
+  # (a440_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_inbox_mine_filter.sql ]]; then
+    t440_again_log="$(mktemp -t evo-t440-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t440_again_log" 2>&1; then
+      echo "migration 440 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a440_already_applied" "$t440_again_log"; then
+      echo "a second apply of migration 440 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t440_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t440_again_log"
+    inbox_mine_filter_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_mine_filter.sql </dev/null)"
+    printf '%s\n' "$inbox_mine_filter_log"
+    if ! grep -q 'A440_INBOX_MINE_FILTER_SUITE_PASSED' <<<"$inbox_mine_filter_log"; then
+      echo "platform_inbox_mine_filter.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Быстрые ответы» для «/» в поле ответа «Переписки» (migration 442, владелец 11.12.2026). Matched by name, not number. A second
+  # apply refuses (a442_already_applied), then the suite: the same folder as 433, readable with case.read.full or
+  # communication.read.full, refusals (no right, student, other organization, anon, service_role).
+  if [[ "$(basename "$migration")" == *_platform_case_chat_quick_replies.sql ]]; then
+    t442_again_log="$(mktemp -t evo-t442-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t442_again_log" 2>&1; then
+      echo "migration 442 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a442_already_applied" "$t442_again_log"; then
+      echo "a second apply of migration 442 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t442_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t442_again_log"
+    case_chat_quick_replies_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_chat_quick_replies.sql </dev/null)"
+    printf '%s\n' "$case_chat_quick_replies_log"
+    if ! grep -q 'A442_CASE_CHAT_QUICK_REPLIES_SUITE_PASSED' <<<"$case_chat_quick_replies_log"; then
+      echo "platform_case_chat_quick_replies.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Поиск по тексту сообщения в «Переписке»» (migration 443, владелец 11.12.2026). Matched by name, not number. A second apply
+  # refuses (a443_already_applied), then the suite: the trigram index, the reader's contract, scope (own cases, closed and
+  # other organizations excluded), limits, refusals; it insists on its marker.
+  if [[ "$(basename "$migration")" == *_platform_case_chat_message_search.sql ]]; then
+    t443_again_log="$(mktemp -t evo-t443-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t443_again_log" 2>&1; then
+      echo "migration 443 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a443_already_applied" "$t443_again_log"; then
+      echo "a second apply of migration 443 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t443_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t443_again_log"
+    case_chat_message_search_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_chat_message_search.sql </dev/null)"
+    printf '%s\n' "$case_chat_message_search_log"
+    if ! grep -q 'A443_CASE_CHAT_MESSAGE_SEARCH_SUITE_PASSED' <<<"$case_chat_message_search_log"; then
+      echo "platform_case_chat_message_search.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

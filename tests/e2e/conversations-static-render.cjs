@@ -250,7 +250,7 @@ const QUEUE_ROW = {
 // --- настоящие страницы с подменёнными чтениями -------------------------------------
 const NOT_CONNECTED_VIEW = Object.freeze({
   conversations: [], selected: null, queueCurrentHref: "/inbox", queueNewestHref: null, queueOlderHref: null,
-  searchQuery: null, sort: "newest", sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState: "not_connected",
+  searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?tab=waiting" }, sort: "newest", sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState: "not_connected",
   listPulse: null,
 });
 
@@ -876,8 +876,18 @@ const WA_CONVERSATION = waId(1);
 // Имя — из профиля WhatsApp, без имени — «WhatsApp»; номер — код страны и
 // последние шесть цифр (07.10.2026, миграция 278). Ряды 2 и 5, 4 и 6 кончаются
 // одинаковыми четырьмя цифрами — их различают две следующие цифры.
+// Срок ожидания считается в браузере из ISO-времени: в фикстурах оно «сейчас минус N», чтобы подпись («20 мин», «4 ч»)
+// не зависела от дня прогона.
+const FIXTURE_NOW = Date.now();
+const agoIso = (text) => {
+  const m = /^(\d+) (мин|ч|дн)$/u.exec(text ?? "");
+  if (!m) return null;
+  const unit = { "мин": 60_000, "ч": 3_600_000, "дн": 86_400_000 }[m[2]];
+  return new Date(FIXTURE_NOW - Number(m[1]) * unit - 30_000).toISOString();
+};
 const waRow = (n, person, phone, updatedAt, waitingSince = null, awaitingReplyFor = null) => ({
-  id: waId(n), person, phone, queue: "sales", status: "open", updatedAt, waitingSince, awaitingReplyFor,
+  id: waId(n), person, phone, queue: "sales", status: "open", updatedAt, waitingSince,
+  waitingSinceIso: waitingSince ? agoIso(awaitingReplyFor) : null, awaitingReplyFor,
   href: `/inbox?conversation=${waId(n)}`,
 });
 const WA_ROWS = [
@@ -952,7 +962,7 @@ function waView({ selected = true, chat = {}, row = 0, channelState = "ready", s
       chat: waChat(chat),
     } : null,
     queueCurrentHref: "/inbox", queueNewestHref: null, queueOlderHref: "/inbox?before_at=x&before_id=y",
-    searchQuery: null, sort, sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState,
+    searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?tab=waiting" }, sort, sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState,
     listPulse: "0000000000000002",
   };
 }

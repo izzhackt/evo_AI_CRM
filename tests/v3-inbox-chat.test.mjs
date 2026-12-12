@@ -25,6 +25,8 @@ import {
   ackWord,
   chatDayLabel,
   chatTime,
+  inboxListTime,
+  inboxPreviewLine,
   inboxPulseSignature,
   isRefusal,
   normalizeChatText,
@@ -52,6 +54,32 @@ test("times and day separators are Bishkek time; «Сегодня», «Вчер�
   assert.equal(chatDayLabel("2026-10-01T10:00:00.000Z", readAt), "1 октября");
   assert.equal(chatDayLabel("2025-12-31T10:00:00.000Z", readAt), "31 декабря 2025");
   assert.equal(chatTime("not a time"), "");
+});
+
+test("list row time: «13:40» today, «Вчера», «05.10» this year, with the year earlier — Bishkek time, from the server's reading moment", () => {
+  const readAt = "2026-10-06T08:00:00.000Z"; // 14:00 in Bishkek
+  assert.equal(inboxListTime("2026-10-06T07:40:00.000Z", readAt), "13:40");
+  // 23:30 UTC on 05.10 is 05:30 on 06.10 in Bishkek: today.
+  assert.equal(inboxListTime("2026-10-05T23:30:00.000Z", readAt), "05:30");
+  assert.equal(inboxListTime("2026-10-05T10:00:00.000Z", readAt), "Вчера");
+  assert.equal(inboxListTime("2026-10-04T10:00:00.000Z", readAt), "04.10");
+  assert.equal(inboxListTime("2026-01-09T10:00:00.000Z", readAt), "09.01");
+  assert.equal(inboxListTime("2025-12-31T10:00:00.000Z", readAt), "31.12.2025");
+  // 20:00 in Bishkek on 31.12 read at 11:00 on 01.01: «Вчера», not a date.
+  assert.equal(inboxListTime("2026-12-31T15:00:00.000Z", "2027-01-01T06:00:00.000Z"), "Вчера");
+  assert.equal(inboxListTime("not a time", readAt), "");
+});
+
+test("list row preview: our message gets «Вы: », a caption wins over the attachment's word, an empty last message shows nothing", () => {
+  assert.equal(inboxPreviewLine({ mine: false, text: "Добрый день", media: null }), "Добрый день");
+  assert.equal(inboxPreviewLine({ mine: true, text: "Отправил подборку", media: null }), "Вы: Отправил подборку");
+  assert.equal(inboxPreviewLine({ mine: false, text: "Вот паспорт", media: "image" }), "Вот паспорт");
+  for (const [media, word] of [["image", "Фото"], ["audio", "Голосовое"], ["video", "Видео"], ["file", "Файл"]]) {
+    assert.equal(inboxPreviewLine({ mine: false, text: null, media }), word);
+    assert.equal(inboxPreviewLine({ mine: true, text: null, media }), `Вы: ${word}`);
+  }
+  assert.equal(inboxPreviewLine({ mine: false, text: null, media: null }), null);
+  assert.equal(inboxPreviewLine(null), null);
 });
 
 test("our messages say where they came from; history carries no mark; ticks have words", () => {
@@ -274,10 +302,18 @@ test("pulse: signatures only, no-store, exact parameters, honest refusals", asyn
   await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1`));
   await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&waiting=1`));
   assert.deepEqual(calls, [
-    { conversationId: null, query: "Анна", sort: "unanswered", list: true },
-    { conversationId: null, query: null, sort: "newest", list: true },
-    { conversationId: null, query: null, sort: "unanswered", list: true },
+    { conversationId: null, query: "Анна", sort: "unanswered", tab: "all", list: true },
+    { conversationId: null, query: null, sort: "newest", tab: "all", list: true },
+    { conversationId: null, query: null, sort: "unanswered", tab: "all", list: true },
   ]);
+  // Вкладки очереди (11.12.2026): «Мои» и «Ждут ответа» опрашиваются своей первой страницей, чужое значение - 400.
+  calls.length = 0;
+  await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&tab=mine`));
+  await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&tab=waiting&sort=unanswered`));
+  assert.deepEqual(calls.map((call) => [call.tab, call.sort]), [["mine", "newest"], ["waiting", "unanswered"]]);
+  for (const query of ["list=1&tab=all", "list=1&tab=", "list=1&tab=mine&tab=mine", "list=1&tab=unassigned"]) {
+    assert.equal((await handler(new Request(`https://crm.test/api/v3/inbox/pulse?${query}`))).status, 400, query);
+  }
 
   for (const query of ["", "conversation=bad", "list=2", "list=1&list=1", "list=1&extra=1", `conversation=${ID(1)}&waiting=0`,
     "list=1&sort=newest", "list=1&sort=unanswered&sort=unanswered", "list=1&sort="]) {

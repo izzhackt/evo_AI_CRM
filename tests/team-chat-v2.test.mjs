@@ -150,3 +150,13 @@ test("empty boundaries are explicit and sparse or partially missing payloads fai
     page([row(1, { parentMessageId: uuid(2) })]), page([row(1, { quoteMessageId: uuid(2) })]),
     page([row(1, { mentionedMembershipIds: Array(1) })]), page([row(1, { actorId: uuid(4) })])]) rejects(wire);
 });
+
+test("V2 input accepts up to five distinct attachment ids and lets the text be empty only with them", () => {
+  const files = [uuid(31), uuid(32)];
+  assert.equal(teamChatValidPostV2Input({ ...input, attachmentIds: files }), true);
+  assert.equal(teamChatValidPostV2Input({ ...input, body: "", attachmentIds: files }), true);
+  assert.equal(teamChatValidPostV2Input({ ...input, body: "" }), false);
+  for (const bad of [[], [uuid(31), uuid(31)], [1, 2, 3, 4, 5, 6].map((n) => uuid(40 + n)), ["x"], "id"]) {
+    assert.equal(teamChatValidPostV2Input({ ...input, attachmentIds: bad }), false, JSON.stringify(bad));
+  }
+});

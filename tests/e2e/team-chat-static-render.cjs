@@ -146,8 +146,12 @@ function message(sequence, author, createdAt, body, extra = {}) {
     version: deleted || extra.edited ? "2" : "1", createdAt,
     editedAt: extra.edited && !deleted ? extra.edited : null, deletedAt: deleted ? DELETED_AT : null,
     replyCount: extra.replies ?? 0,
+    ...(extra.attachments ? { attachments: extra.attachments } : {}),
   };
 }
+const attachment = (n, kind, fileName, mimeType, byteSize, durationMs = null) => ({
+  id: `dddddddd-9999-4999-8999-${String(n).padStart(12, "0")}`, kind, fileName, mimeType, byteSize, durationMs,
+});
 const quoteOf = (row) => ({
   id: row.id, sequence: row.sequence, authorMembershipId: row.authorMembershipId, authorName: row.authorName,
   version: row.version, deletedAt: row.deletedAt, bodyPreview: row.deletedAt ? "" : Array.from(row.body).slice(0, 240).join(""),
@@ -202,6 +206,16 @@ const ALL_DELETED = [
   message(5, ME, "2026-09-18T00:11:00.000Z", "", { deleted: true }),
   message(7, ME, "2026-09-19T23:30:00.000Z", "", { deleted: true }),
 ];
+// Вложения (миграция 437): фото, PDF, файл и голосовое; сообщение только с файлом — без текста.
+const WITH_FILES = [
+  ...CONVERSATION.slice(0, 6),
+  message(22, AIGERIM, "2026-09-28T05:10:00.000Z", "Фото паспорта и договор во вложении.", { attachments: [
+    attachment(1, "image", "паспорт-студентки.jpg", "image/jpeg", 482_113),
+    attachment(2, "pdf", "договор-шанхай.pdf", "application/pdf", 1_245_000),
+    attachment(3, "file", "список-документов.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 28_400),
+  ] }),
+  message(23, ME, "2026-09-28T05:12:00.000Z", "", { attachments: [attachment(4, "voice", "Голосовое 2026-09-28 11-12.webm", "audio/webm", 64_000, 42_000)] }),
+];
 const SALES_LATEST = message(30, TIMUR, "2026-09-28T05:40:00.000Z", "Лид из Instagram просит перезвонить после 18:00.", { channel: "sales" });
 const ADMISSIONS_LATEST = message(31, LEILA, "2026-09-28T05:45:00.000Z", "Пакет документов для Шанхая собран, проверьте, пожалуйста.", { channel: "admissions" });
 
@@ -210,6 +224,11 @@ const SCENARIOS = {
   conversation: {
     search: { channel: "general" }, messages: CONVERSATION,
     channels: [channel("general", CONVERSATION.at(-1)), channel("sales", SALES_LATEST, { unread: 3, firstUnread: SALES_LATEST.id }), channel("admissions", ADMISSIONS_LATEST, { unread: 12, firstUnread: ADMISSIONS_LATEST.id })],
+  },
+  // Вложения: фото, PDF, файл и голосовое (в том числе сообщение без текста).
+  attachments: {
+    search: { channel: "general" }, messages: WITH_FILES,
+    channels: [channel("general", WITH_FILES.at(-1)), channel("sales", SALES_LATEST, { unread: 3, firstUnread: SALES_LATEST.id }), channel("admissions", ADMISSIONS_LATEST, { unread: 12, firstUnread: ADMISSIONS_LATEST.id })],
   },
   // Вход без канала: на телефоне — список каналов с непрочитанными.
   channels: {
@@ -235,7 +254,7 @@ const SCENARIOS = {
   },
 };
 // Сценарии общего обхода (снимок на каждой ширине); «unread-race» — только в пути.
-const PAGES = ["conversation", "channels", "all-deleted", "all-deleted-link"];
+const PAGES = ["conversation", "channels", "all-deleted", "all-deleted-link", "attachments"];
 const PATHNAME = "/team-chat";
 const searchOf = (scenario) => new URLSearchParams(scenario.search).toString();
 
@@ -257,17 +276,17 @@ async function buildPage(name) {
   stubReads(scenario);
   const { default: Page } = require(join(ROOT, "src/app/(staff)/team-chat/page.tsx"));
   const element = await Page({ searchParams: Promise.resolve(scenario.search) });
-  const { children: chat, ...main } = element.props;
-  return { scenario, element, main, chat: chat.props };
+  // Страница отдаёт ленивый вход нового вида: его свойства — свойства `TeamChatNextPage`.
+  return { scenario, element, main: {}, chat: element.props };
 }
 
 // --- оболочка -------------------------------------------------------------------
 function shellTree({ search, main, chat }) {
   const { AppShell } = require(join(ROOT, "src/components/staff/AppShell.tsx"));
-  const { TeamChat } = require(join(ROOT, "src/components/staff/team-chat/TeamChat.tsx"));
+  const { TeamChatNextPage } = require(join(ROOT, "src/components/staff/team-chat/next/TeamChatNextPage.tsx"));
   return withContexts(
     h("div", { className: "v3-world", "data-surface": "staff" },
-      h(AppShell, { actor: ADMIN, initialNotifications: null }, h("main", main, h(TeamChat, chat)))),
+      h(AppShell, { actor: ADMIN, initialNotifications: null }, h(TeamChatNextPage, chat))),
     PATHNAME, search);
 }
 
@@ -331,7 +350,7 @@ const { PathnameContext, SearchParamsContext } = require("next/dist/shared/lib/h
 const { ImageConfigContext } = require("next/dist/shared/lib/image-config-context.shared-runtime");
 const { imageConfigDefault } = require("next/dist/shared/lib/image-config");
 const { AppShell } = require("@/components/staff/AppShell");
-const { TeamChat } = require("@/components/staff/team-chat/TeamChat");
+const { TeamChatNextPage } = require("@/components/staff/team-chat/next/TeamChatNextPage");
 const h = React.createElement;
 const fixture = JSON.parse(document.getElementById(${JSON.stringify(FIXTURE_ID)}).textContent);
 window.__harness = { pushes: [], recoverable: [], errors: [], actions: [], deleted: [], commandSaves: false };
@@ -344,7 +363,7 @@ const tree = h(AppRouterContext.Provider, { value: router },
     h(SearchParamsContext.Provider, { value: new URLSearchParams(fixture.search) },
       h(ImageConfigContext.Provider, { value: { ...imageConfigDefault, unoptimized: true } },
         h("div", { className: "v3-world", "data-surface": "staff" },
-          h(AppShell, { actor: fixture.actor, initialNotifications: null }, h("main", fixture.main, h(TeamChat, fixture.chat))))))));
+          h(AppShell, { actor: fixture.actor, initialNotifications: null }, h(TeamChatNextPage, fixture.chat)))))));
 hydrateRoot(document.getElementById("root"), tree, {
   onRecoverableError: (error) => window.__harness.recoverable.push(String((error && error.message) || error)),
 });
@@ -383,6 +402,18 @@ export async function readTeamChatAction(query) {
   const changed = cursor < head ? data.messages.filter((row) => window.__harness.deleted.includes(row.id)).map(({ quoteMessageId, ...row }) => row) : [];
   const next = String(Math.max(cursor, head));
   return { status: "ready", snapshot: { page: { messages: changed, cursor: next, watermark: next, hasMore: false, latestMessageId: data.latestMessageId, rootId: null }, channels: data.channels, participants: data.participants } };
+}
+// Поиск по всем каналам: совпадения живых сообщений этого канала и одно — в «Продажах» (выдуманное, для ссылки в другой канал).
+export async function searchTeamChatMessagesAction(input) {
+  window.__harness.actions.push("search:" + input.query);
+  const data = fixture();
+  const needle = String(input.query).toLocaleLowerCase("ru-RU");
+  const short = (name) => { const [first, second] = name.split(" "); return second && /^\\p{L}/u.test(second) ? first + " " + second[0] + "." : name; };
+  const hits = data.messages.filter((row) => !row.deletedAt && row.body.toLocaleLowerCase("ru-RU").includes(needle)).slice(0, 3)
+    .map((row) => ({ messageId: row.id, channel: "general", createdAt: row.createdAt, authorShortName: short(row.authorName), authorName: row.authorName, snippet: row.body.slice(0, 118) }));
+  if ("документ".includes(needle) || needle.includes("документ")) hits.push({ messageId: "cccccccc-9999-4999-8999-0000000000ff", channel: "sales", createdAt: "2026-09-28T07:40:00.000Z",
+    authorShortName: "Тимур О.", authorName: "Тимур Образцов", snippet: "Документы по лиду из Instagram переданы" });
+  return { status: "ready", hits };
 }
 export async function teamChatCommandAction(_previous, form) {
   window.__harness.actions.push("command");
@@ -463,7 +494,7 @@ function pageMetrics() {
   const h1 = [...document.querySelectorAll("h1")].find(visible);
   const nav = document.querySelector('nav[aria-label="Каналы команды"]');
   const history = document.querySelector('[aria-label="История сообщений"], [aria-label="Результаты поиска"]');
-  const channelLinks = nav ? [...nav.querySelectorAll("a")].filter(visible) : [];
+  const channelLinks = nav ? [...nav.querySelectorAll("a[class*=channel]")].filter(visible) : [];
   const composer = main ? [...main.querySelectorAll("textarea")].find(visible) : null;
   const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const pageTopRaw = main ? getComputedStyle(main).getPropertyValue("--shell-page-top").trim() : "";
@@ -516,7 +547,9 @@ function pageMetrics() {
     marks: [...document.querySelectorAll("mark")].filter(visible).map((element) => paint(element).bg),
     readActions: [...document.querySelectorAll("[class*=readActions] button")].filter(visible).map((button) => button.textContent.trim()),
     textUnder12: texts.filter((element) => parseFloat(getComputedStyle(element).fontSize) < 12).map((element) => `${element.tagName}:${element.textContent.trim().slice(0, 20)}`),
-    smallTargets: targets.filter((element) => { const box = element.getBoundingClientRect(); return (box.height < 44 || (box.width < 44 && element.tagName !== "A")) && element.tagName !== "TEXTAREA"; })
+    smallTargets: targets.filter((element) => { const box = element.getBoundingClientRect(); // «Ответить» и «⋯» в строке времени (владелец 11.12): на сенсорном экране цель не меньше 24 px, на остальных 44.
+      const floor = element.closest("[class*=messageFooter]") ? 24 : 44;
+      return (box.height < floor || (box.width < floor && element.tagName !== "A")) && element.tagName !== "TEXTAREA"; })
       .map((element) => `${element.getAttribute("aria-label") ?? element.textContent.trim().slice(0, 30)}:${Math.round(element.getBoundingClientRect().width)}x${Math.round(element.getBoundingClientRect().height)}`),
     solidRed: [...document.querySelectorAll("main a, main button, main summary")].filter((element) => visible(element) && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)")
       .map((element) => element.getAttribute("aria-label") ?? element.textContent.trim()),
@@ -571,6 +604,9 @@ async function screenshots() {
   const open = async (htmlPath, viewportKey) => {
     const context = await browser.newContext(VIEWPORTS[viewportKey]);
     const page = await context.newPage();
+    // Адреса вложений ведут на сервер; здесь фото — рисованная заглушка, остальное просто не грузится.
+    await page.route("**/api/v3/team-chat-attachments/**", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#dfdbd3"/><circle cx="160" cy="84" r="34" fill="#777"/><rect x="90" y="130" width="140" height="40" rx="20" fill="#777"/></svg>' }));
     const errors = [];
     page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
     page.on("console", (message) => { if (message.type() === "error" && !/\/api\/v3\/notifications\/state/u.test(message.text())) errors.push(message.text()); });
@@ -600,7 +636,8 @@ async function screenshots() {
     check(metrics.solidRed.every((name) => name === "Отправить"), `${label}: solid red is not «Отправить»: ${metrics.solidRed.join(", ")}`);
     if (metrics.h1.length) {
       check(metrics.h1.length === 1 && metrics.h1[0] === "Командный чат", `${label}: h1 ${JSON.stringify(metrics.h1)}`);
-      check(Math.abs(metrics.h1FromMainTop - metrics.pageTop) < 0.5, `${label}: h1 ${metrics.h1FromMainTop}px below the page top, --shell-page-top ${metrics.pageTop}px`);
+      // Чат на весь экран (11.12.2026): страница без отступов, h1 стоит сверху колонки каналов, а не на высоте `--shell-page-top`.
+      check(metrics.h1FromMainTop !== null && metrics.h1FromMainTop <= 24, `${label}: h1 ${metrics.h1FromMainTop}px below the top of the page, expected the top of the channel column`);
     }
     for (const item of metrics.channels) {
       check(item.avatarIcon && item.avatarText === "", `${label}: channel «${item.text}» avatar ${JSON.stringify(item)}`);
@@ -719,6 +756,34 @@ async function screenshots() {
       common(contextFile, context, viewportKey);
     }
 
+    // Поиск по всем каналам (миграция 435): результаты вместо списка каналов; совпадение в этом канале открывается на месте,
+    // в другом — ссылкой с `message=`.
+    for (const viewportKey of ["1440", "390"]) {
+      const session = await open(htmlFor.conversation, viewportKey);
+      const { page } = session;
+      if (viewportKey === "390") await page.locator('button[aria-label="К каналам"]').click();
+      await page.locator("#team-chat-all-search").fill("документ");
+      await page.waitForSelector('[aria-label="Найдено в сообщениях"] mark');
+      await page.waitForTimeout(100);
+      const found = await page.evaluate(pageMetrics);
+      const hits = await page.evaluate(() => [...document.querySelectorAll('[aria-label="Найдено в сообщениях"] a')].map((link) => ({ href: link.getAttribute("href"), text: link.textContent.trim() })));
+      const file = `${prefix}-allsearch-${viewportKey}.png`;
+      await page.screenshot({ path: join(outDir, file) });
+      check(hits.some((hit) => /channel=sales&message=/u.test(hit.href ?? "")) && hits.some((hit) => /channel=general&message=/u.test(hit.href ?? "")), `${file}: hits ${JSON.stringify(hits)}`);
+      check(found.marks.length >= 1, `${file}: marks ${found.marks.length}`);
+      common(file, found, viewportKey);
+      await page.locator('[aria-label="Найдено в сообщениях"] a[href*="channel=general"]').first().click();
+      await page.waitForSelector("[class*=highlighted]");
+      await page.waitForTimeout(150);
+      const opened = await page.evaluate(pageMetrics);
+      const openedFile = `${prefix}-allsearch-open-${viewportKey}.png`;
+      await page.screenshot({ path: join(outDir, openedFile) });
+      const harness = await finish(session, openedFile);
+      report({ journey: "all-search", file, hits: hits.length, marks: found.marks, highlight: opened.highlight, actions: harness.actions.filter((action) => !action.startsWith("seen:")) });
+      check(harness.actions.some((action) => action.startsWith("timeline:context:")) && opened.highlight.length === 1, `${openedFile}: opened in place ${JSON.stringify({ actions: harness.actions, highlight: opened.highlight })}`);
+      common(openedFile, opened, viewportKey);
+    }
+
     // Удаление своего сообщения: подтверждение — тёмная кнопка, красного нет.
     for (const viewportKey of ["1440", "390"]) {
       const session = await open(htmlFor.conversation, viewportKey);
@@ -749,7 +814,7 @@ async function screenshots() {
       const box = active.getBoundingClientRect();
       const row = active.closest("[data-chat-row]");
       return { tag: active.tagName, text: active.tagName === "ARTICLE" ? null : active.textContent.trim(), holds: row?.dataset.chatRow === target,
-        tombstone: row?.querySelector("[class*=bubble] > p")?.textContent ?? null, inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1 };
+        tombstone: row?.querySelector("[class*=bubble] > p")?.firstChild?.textContent ?? null, inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1 };
     }, id);
     const tombstoned = (page, id) => page.waitForFunction((target) => document.getElementById(`team-message-channel-${target}`)?.querySelector("[class*=bubble] > p")?.textContent === "Сообщение удалено", id, { timeout: 5_000 });
     const deletions = [
@@ -774,7 +839,7 @@ async function screenshots() {
           await page.keyboard.press("Enter");
         } else {
           // Фокус на «Ответить» в строке, сообщение удаляет другой сотрудник.
-          await row.locator("button", { hasText: "Ответить" }).focus();
+          await row.locator('button[aria-label="Ответить"]').focus();
           await page.evaluate((id) => { window.__harness.deleted.push(id); window.__harnessInvalidate(); }, deletion.id);
         }
         await tombstoned(page, deletion.id).catch(() => {});

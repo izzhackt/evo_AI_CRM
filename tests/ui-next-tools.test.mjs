@@ -96,6 +96,30 @@ test("«Командный чат»: новая рамка у каждой ро�
   assert.ok(all(html("team-chat:admin-cookie"), /data-chat-row="([^"]+)"/gu).length > 0, "сообщения в ленте");
 });
 
+test("«Командный чат»: тихие сообщения (11.12.2026) — время в конце текста, автор коротким именем с полным в подсказке, без кругов с инициалами", () => {
+  const next = html("team-chat:admin-cookie");
+  const bodies = [...next.matchAll(/<p class="[^"]*" data-chat-body="[^"]*">([\s\S]*?)<\/p>/gu)].map((match) => match[1]);
+  assert.ok(bodies.length > 0, "у чужих сообщений есть тело");
+  for (const body of bodies) assert.match(body, /<time[^>]*>\d{2}:\d{2}<\/time><\/span>$/u, "время стоит последним внутри текста сообщения, а не отдельной строкой");
+  const authors = [...next.matchAll(/<strong title="([^"]+)">([^<]+)<\/strong>/gu)];
+  assert.ok(authors.length > 0, "у ряда чужих сообщений есть автор");
+  for (const [, full, short] of authors) {
+    assert.ok(full.includes(" ") && short.endsWith("."), `короткое имя «${short}» вместо полного «${full}»`);
+    assert.ok(full.startsWith(short.slice(0, -2)), "короткое имя — начало полного");
+  }
+  assert.doesNotMatch(next, /authorAvatar/u, "кругов с инициалами нет");
+  assert.match(next, /aria-label="Ответить"/u, "«Ответить» — значок с именем для читалки, не подпись на каждом сообщении");
+});
+
+test("«Командный чат»: поле поиска по сообщениям стоит в колонке каналов, у каждой роли, один раз", () => {
+  for (const mode of MODES) {
+    const next = html(`team-chat:${mode}`);
+    assert.equal(count(next, /<input[^>]*id="team-chat-all-search"[^>]*type="search"|<input[^>]*type="search"[^>]*id="team-chat-all-search"/gu), 1, `${mode}: одно поле поиска по всем каналам`);
+    assert.ok(next.indexOf('id="team-chat-all-search"') > next.indexOf("<nav") && next.indexOf('id="team-chat-all-search"') < next.indexOf('aria-label="Канал '), `${mode}: поле стоит в колонке каналов`);
+    assert.doesNotMatch(next, /aria-label="Найдено в сообщениях"/u, `${mode}: пока запроса нет, результатов нет`);
+  }
+});
+
 test("«Командный чат»: ошибка чтения остаётся на виду в обоих видах, со ссылкой «Обновить канал»", () => {
   for (const mode of MODES) {
     const failure = html(`team-chat-failure:${mode}`);
@@ -187,7 +211,6 @@ test("новые файлы короче 150 строк, собраны из н�
   assert.match(read("src/components/staff/knowledge/next/LibraryTable.tsx"), /DataTable/u);
   assert.match(read("src/components/staff/knowledge/next/FilesNext.tsx"), /DataTable[\s\S]*DetailSheet/u);
   assert.match(read("src/components/staff/knowledge/next/KnowledgeNextPage.tsx"), /PageShell[\s\S]*SectionTabs/u);
-  assert.match(read("src/components/staff/team-chat/next/TeamChatNextPage.tsx"), /PageHeader/u);
 });
 
 test("красная кнопка одна: у «Нового файла», «Создать» библиотеки; подтверждения в панелях — тёмные", () => {
@@ -263,7 +286,6 @@ test("прежние части получили только то, что ну�
   assert.match(read("src/components/staff/knowledge/KnowledgeTree.tsx"), /sections = true/u, "по умолчанию группа «Файлы» есть");
   assert.match(read("src/components/staff/team-chat/TeamChat.tsx"), /frame = "page"/u);
   assert.match(read("src/components/staff/team-chat/TeamChat.tsx"), /data-frame=\{frame === "card" \? "card" : undefined\}/u, "у прежнего вида атрибута нет");
-  assert.match(read("src/components/staff/team-chat/team-chat.module.css"), /\.workspace\[data-frame="card"\] \.channels \{ padding-top: 12px; \}/u);
   assert.ok(existsSync(root("src/components/ui/native-select.tsx")));
 });
 
@@ -347,12 +369,15 @@ test("подписи «Документов»: число записей пап�
   assert.doesNotMatch(read("src/components/staff/knowledge/next/FileSheetBody.tsx"), /Размер:/u, "размер под названием панели уже есть (описание)");
 });
 
-test("«Командный чат» на телефоне: открытая переписка без шапки страницы теряет и отступы, и поле над рамкой, и саму рамку (≤ 800 px)", () => {
-  const page = read("src/components/staff/team-chat/next/TeamChatNextPage.tsx");
-  assert.match(page, /has-\[\[data-panel=messages\]\]:max-\[800px\]:p-0!/u, "отступы страницы (в том числе padding-top из staff.css) снимаются с `!`");
-  for (const rule of ["mt-0", "rounded-none!", "border-0"]) assert.ok(page.includes(`group-has-[[data-panel=messages]]/chat:max-[800px]:${rule}`), rule);
-  assert.match(page, /group-has-\[\[data-panel=messages\]\]\/chat:max-\[800px\]:hidden/u, "шапка убирается по тому же условию");
-  assert.match(page, /className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface /u, "на столе и в списке каналов рамка прежняя");
+test("«Командный чат» на весь экран (11.12.2026): без шапки страницы и карточки, один h1 сверху колонки каналов, над списком каналов", () => {
+  for (const mode of MODES) {
+    const next = html(`team-chat:${mode}`);
+    const main = next.slice(next.indexOf('data-testid="v3-team-chat-next"'));
+    assert.doesNotMatch(main.slice(0, main.indexOf("</main>")), /rounded-card|max-w-\[1240px\]/u, `${mode}: рамки и отступов страницы нет`);
+    const heading = main.search(/<h1[ >]/u);
+    assert.ok(heading > 0 && heading < main.indexOf("<nav"), `${mode}: заголовок стоит над списком каналов`);
+    assert.match(text(main.slice(heading, heading + 200)), /^Командный чат/u, mode);
+  }
 });
 
 /* ---------------------------------------------------------------- Esc в полях панелей (независимая проверка сборки 2A, 28.10.2026) */

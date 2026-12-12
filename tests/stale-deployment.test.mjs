@@ -912,7 +912,9 @@ const caseChatLibs = {
   "@/lib/v3/wording": await import("../src/lib/v3/wording.ts"),
   "@/lib/admissions-pipeline-steps": await import("../src/lib/admissions-pipeline-steps.ts"),
   "@/lib/platform-organization-time": await import("../src/lib/platform-organization-time.ts"),
+  "@/lib/v3/whatsapp-chat": await import("../src/lib/v3/whatsapp-chat.ts"),
   "./case-chat-queue": await import("../src/components/staff/case-chat/case-chat-queue.ts"),
+  "./CaseChatComposer": { CaseChatComposer: () => null }, // the composer has its own file; these tests are about the thread
 };
 const cssModule = { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
 
@@ -954,6 +956,9 @@ function teamChat(runtime, shared, browser, realtime, actions) {
     "@/components/icons": { Icon: () => null },
     "./TeamChatComposer": { TeamChatComposer: () => null },
     "./TeamChatMessageRow": { TeamChatMessageRow: () => null, TeamChatDeleteConfirmation: () => null },
+    "./TeamChatHeading": { TeamChatHeading: () => null },
+    "@/lib/v3/whatsapp-chat": { chatDayLabel: () => "" },
+    "./TeamChatSearch": { SearchText: () => null, TeamChatSearch: ({ children }) => children },
     "./useTeamChatSeen": seenHook,
     "./team-chat.module.css": cssModule,
   })[id], browser.timers).TeamChat;
@@ -1049,6 +1054,7 @@ async function caseChatThread(error) {
     "@/components/staff/blocks/StatusChip": { StageChip: () => null, StatusChip: () => null },
     "@/components/staff/queue/queue-buttons": { QUEUE_SECONDARY: "" },
     "@/components/staff/queue/useAnchoredPopover": { useAnchoredPopover: () => ({ popoverId: "p", popoverStyle: {}, anchorProps: {} }) },
+    "./CaseChatMessageRow": { CaseChatMessageRow: () => null },
     "@/lib/platform-case-chat-actions": {
       loadStaffCaseChatThreadsAction: async () => { calls.list += 1; throw failure(); },
       markCaseChatReadAction: async () => { calls.mark += 1; throw failure(); },

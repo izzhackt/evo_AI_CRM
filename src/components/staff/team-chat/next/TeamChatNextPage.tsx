@@ -1,23 +1,18 @@
-import { PageHeader, PageShell } from "@/components/kit";
+import { PageShell } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 
 import { TeamChat } from "../TeamChat";
 
 /**
- * «Командный чат» в новом виде: рамка страницы — шапка набора (`PageHeader`, «?») и белый лист во всю оставшуюся высоту окна с
- * тем же `TeamChat` внутри. Движок чата (опрос, живые обновления, черновики, отметки просмотра, удаление) не менялся; у чата
- * только `frame="card"`: заголовок страницы он больше не рисует. Высота — окно за вычетом верхней панели и вкладок телефона (staff.css
- * подставляет их для `main` с `100dvh` в классе); на телефоне (≤800 px), пока открыта переписка, шапка страницы убрана, как был убран прежний заголовок,
- * и вместе с ней отступы страницы, поле над рамкой и сама рамка: переписка занимает всё место между верхней панелью и вкладками, как раньше
- * (правило `padding-top` из staff.css держится на `h1`, который остаётся в разметке, а `.rounded-card` из staff.css не в слое: оба снимаются с `!`).
+ * «Командный чат» на весь экран (решение владельца 11.12.2026, как «WhatsApp»): без шапки страницы и карточки, каналы и переписка
+ * лежат прямо на области содержимого, заголовок и «?» — сверху колонки каналов (`TeamChatHeading`). Движок чата (опрос, живые
+ * обновления, черновики, отметки просмотра, удаление) не менялся; у чата только `frame="card"`. Высоту даёт `h-dvh`: staff.css
+ * вычитает верхнюю строку и вкладки телефона. На телефоне, пока открыта переписка, колонка каналов остаётся только для читалки.
  */
 export function TeamChatNextPage(props: Readonly<React.ComponentProps<typeof TeamChat>>) {
   return (
-    <main aria-label="Командный чат" data-testid="v3-team-chat-next" className="group/chat mx-auto flex h-[calc(100dvh-150px)] min-h-0 w-full max-w-[1240px] flex-col px-4 pb-4 has-[[data-panel=messages]]:max-[800px]:p-0! sm:px-6 md:h-[calc(100dvh-64px)]">
-      <PageHeader title="Командный чат" help="Каналы команды и переписка: новые сообщения приходят сами. Своё сообщение можно изменить или удалить в «⋯» под ним." className="group-has-[[data-panel=messages]]/chat:max-[800px]:hidden" />
-      <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface group-has-[[data-panel=messages]]/chat:max-[800px]:mt-0 group-has-[[data-panel=messages]]/chat:max-[800px]:rounded-none! group-has-[[data-panel=messages]]/chat:max-[800px]:border-0">
-        <TeamChat {...props} frame="card" />
-      </div>
+    <main aria-label="Командный чат" data-testid="v3-team-chat-next" className="v3-team-chat-frame flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-surface">
+      <TeamChat {...props} frame="card" />
     </main>
   );
 }

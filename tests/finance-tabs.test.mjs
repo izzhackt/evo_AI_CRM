@@ -54,6 +54,8 @@ const { salesRowData } = sharedLoad("src/components/staff/sales-next/sales-next-
 const ORG = "10000000-0000-4000-8000-000000000332";
 const CASE_A = "32000000-0000-4000-8000-00000000000a";
 const CASE_B = "32000000-0000-4000-8000-00000000000b";
+const SALE_A = "32000000-0000-4000-8000-0000000000c1";
+const SALE_B = "32000000-0000-4000-8000-0000000000c2";
 const base = { organizationId: ORG, presentationRole: null, platformAccessVersion: 1, assignments: [] };
 const admin = { ...base, systemRole: "admin", permissionKeys: [] };
 // Бухгалтер только с finance.read.full: финансовые вкладки есть, «Отчёта продаж» нет (права на записи нет). Бухгалтер с чтением записей — оба.
@@ -103,7 +105,7 @@ test("the Admin and an accountant who reads the register see all three tabs, the
     assert.match(finance.html, /Отчёт ещё не подключён\./u);
     assert.match(finance.html, /aria-current="page"[^>]*>Финансовый отчёт</u);
     assert.deepEqual(finance.debtReads, [], "the debts are read only on their own tab");
-    const debts = await financePage(actor, "debts", { debts: { status: "available", debts: { rows: [], totals: [], caseRowCount: 0, truncated: false } } });
+    const debts = await financePage(actor, "debts", { debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } });
     assert.match(debts.html, /Долгов нет\./u);
     assert.deepEqual(debts.debtReads, [1]);
   }
@@ -118,7 +120,7 @@ test("an accountant with only finance.read.full sees only the finance tabs and l
     assert.match(page.html, /Отчёт ещё не подключён\./u, `tab=${tab}`);
     assert.doesNotMatch(page.tabs, /tab=sales|Отчёт продаж/u);
   }
-  const debts = await financePage(accountant, "debts", { debts: { status: "available", debts: { rows: [], totals: [], caseRowCount: 0, truncated: false } } });
+  const debts = await financePage(accountant, "debts", { debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } });
   assert.match(debts.html, /Долгов нет\./u);
 });
 
@@ -157,17 +159,19 @@ test("role preview and roles without sales or finance rights get «Нет дос
   assert.match(read("src/app/(staff)/main/page.tsx"), /if \(query\.view === "sales" && staffCanSalesTab\(actor\)\) redirect\(salesReportRedirectHref\(query\)\);/u);
 });
 
-test("the debts answer is parsed strictly: exact keys, debt = cost - paid > 0, totals per currency, no unknown shapes", () => {
-  const row = (extra = {}) => ({ case_id: CASE_A, student_name: "Тестовый Студент А", country: "Китай", direction: "Инженерия", curator: "Куратор Т.", currency: "USD", cost_minor: 500000, paid_minor: 200000, debt_minor: 300000, has_other_currency_payments: false, ...extra });
-  const answer = (extra = {}) => ({ schema_version: 1, organization_id: ORG, rows: [row(), row({ case_id: CASE_B, currency: "KGS", cost_minor: 100, paid_minor: 40, debt_minor: 60, curator: null, direction: null })],
-    totals: [{ currency: "KGS", cost_minor: 100, paid_minor: 40, debt_minor: 60, case_count: 1 }, { currency: "USD", cost_minor: 500000, paid_minor: 200000, debt_minor: 300000, case_count: 1 }], case_row_count: 2, truncated: false, ...extra });
+test("the debts answer (v2) is parsed: required fields strict, unknown keys ignored, a case row names its case, a sale row only its sale, debt = cost - paid > 0, totals per currency", () => {
+  const row = (extra = {}) => ({ kind: "case", case_id: CASE_A, sale_id: null, student_name: "Тестовый Студент А", country: "Китай", direction: "Инженерия", curator: "Куратор Т.", currency: "USD", cost_minor: 500000, paid_minor: 200000, debt_minor: 300000, has_unconverted_payments: false, ...extra });
+  const sale = (extra = {}) => row({ kind: "sale", case_id: null, sale_id: SALE_A, student_name: null, curator: null, currency: "KGS", cost_minor: 100, paid_minor: 40, debt_minor: 60, ...extra });
+  const answer = (extra = {}) => ({ schema_version: 2, organization_id: ORG, rows: [row(), sale()],
+    totals: [{ currency: "KGS", cost_minor: 100, paid_minor: 40, debt_minor: 60, row_count: 1 }, { currency: "USD", cost_minor: 500000, paid_minor: 200000, debt_minor: 300000, row_count: 1 }], row_count: 2, truncated: false, ...extra });
   const parsed = parseStudentDebts(answer(), ORG);
-  assert.equal(parsed.rows.length, 2);
-  assert.equal(parsed.rows[1].curator, null);
-  assert.deepEqual(parsed.totals.map((total) => total.currency), ["KGS", "USD"], "per currency, never summed together");
-  for (const bad of [answer({ organization_id: "10000000-0000-4000-8000-0000000000ff" }), answer({ schema_version: 2 }), answer({ extra: 1 }), answer({ rows: [row({ debt_minor: 0, paid_minor: 500000 })] }),
-    answer({ rows: [row({ debt_minor: 1 })] }), answer({ rows: [row({ currency: "usd" })] }), answer({ rows: [row({ has_other_currency_payments: "no" })] }), answer({ rows: [{ ...row(), has_other_currency_payments: undefined }] }), answer({ rows: [row({ case_id: "nope" })] }), answer({ truncated: true }),
-    answer({ totals: [{ currency: "USD", cost_minor: 1, paid_minor: 0, debt_minor: 1, case_count: 1 }, { currency: "USD", cost_minor: 1, paid_minor: 0, debt_minor: 1, case_count: 1 }] }), null, [], "x"]) {
+  assert.deepEqual(parsed.rows.map((r) => [r.kind, r.caseId, r.saleId, r.studentName]), [["case", CASE_A, null, "Тестовый Студент А"], ["sale", null, SALE_A, null]]);
+  assert.deepEqual(parsed.totals.map((total) => [total.currency, total.rowCount]), [["KGS", 1], ["USD", 1]], "per currency, never summed together");
+  assert.equal(parseStudentDebts(answer({ later: 1, rows: [row({ later: true })], row_count: 1 }), ORG).rows.length, 1, "a new key from the database does not break the page");
+  for (const bad of [answer({ organization_id: "10000000-0000-4000-8000-0000000000ff" }), answer({ schema_version: 1 }), answer({ rows: [row({ debt_minor: 0, paid_minor: 500000 })] }),
+    answer({ rows: [row({ debt_minor: 1 })] }), answer({ rows: [row({ currency: "usd" })] }), answer({ rows: [row({ has_unconverted_payments: "no" })] }), answer({ rows: [row({ kind: "lead" })] }),
+    answer({ rows: [row({ case_id: null })] }), answer({ rows: [sale({ case_id: CASE_A })] }), answer({ rows: [sale({ sale_id: null })] }), answer({ rows: [row({ case_id: "nope" })] }), answer({ truncated: true }),
+    answer({ totals: [{ currency: "USD", cost_minor: 1, paid_minor: 0, debt_minor: 1, row_count: 1 }, { currency: "USD", cost_minor: 1, paid_minor: 0, debt_minor: 1, row_count: 1 }] }), null, [], "x"]) {
     assert.throws(() => parseStudentDebts(bad, ORG));
   }
 });
@@ -182,10 +186,10 @@ function debtsSource(handler, actor) {
 }
 
 test("the debts read asks only the database function, never reaches it for a role without finance.read.full, and maps a refusal to «denied»", async () => {
-  const ok = { schema_version: 1, organization_id: ORG, rows: [], totals: [], case_row_count: 0, truncated: false };
+  const ok = { schema_version: 2, organization_id: ORG, rows: [], totals: [], row_count: 0, truncated: false };
   const allowed = debtsSource(() => ({ data: ok, error: null }), accountant);
-  assert.deepEqual(await allowed.read(), { status: "available", debts: { rows: [], totals: [], caseRowCount: 0, truncated: false }, rates: RATES });
-  assert.deepEqual(allowed.rpcs, [["platform", "student_debts_v1", { p_organization_id: ORG }]]);
+  assert.deepEqual(await allowed.read(), { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false }, rates: RATES });
+  assert.deepEqual(allowed.rpcs, [["platform", "student_debts_v2", { p_organization_id: ORG }]]);
   for (const actor of [salesperson, nobody, { ...admin, presentationRole: "sales" }]) {
     const refused = debtsSource(() => assert.fail("no RPC"), actor);
     assert.deepEqual(await refused.read(), { status: "denied" });
@@ -198,26 +202,30 @@ test("the debts read asks only the database function, never reaches it for a rol
   assert.doesNotMatch(source, /service_role|SERVICE_ROLE|\.from\(/u, "no table reads and no service key from the page");
 });
 
-test("«Долги студентов»: rows with the link to the case, totals per currency, the EVO rate line, a payment without a rate said, an honest empty state and a read failure", () => {
+test("«Долги студентов»: a case row links its case, a sale without a case links its sales report record, totals per currency, the rule and EVO rate line, a payment without a rate said, an honest empty state and a read failure", () => {
   const load = loader({});
   const { StudentDebtsNext } = load("src/components/staff/finance-next/StudentDebtsNext.tsx");
   const debts = { rows: [
-    { caseId: CASE_A, studentName: "Тестовый Студент А", country: "Китай", direction: "Инженерия", curator: "Куратор Т.", currency: "USD", costMinor: 500000, paidMinor: 200000, debtMinor: 300000, hasOtherCurrencyPayments: true },
-    { caseId: CASE_B, studentName: "Тестовый Студент Б", country: "Малайзия", direction: null, curator: null, currency: "KGS", costMinor: 100000, paidMinor: 40000, debtMinor: 60000, hasOtherCurrencyPayments: false }],
-  totals: [{ currency: "KGS", costMinor: 100000, paidMinor: 40000, debtMinor: 60000, caseCount: 1 }, { currency: "USD", costMinor: 500000, paidMinor: 200000, debtMinor: 300000, caseCount: 1 }], caseRowCount: 2, truncated: false };
+    { kind: "case", caseId: CASE_A, saleId: SALE_A, studentName: "Тестовый Студент А", country: "Китай", direction: "Инженерия", curator: "Куратор Т.", currency: "USD", costMinor: 500000, paidMinor: 200000, debtMinor: 300000, hasUnconvertedPayments: true },
+    { kind: "sale", caseId: null, saleId: SALE_B, studentName: null, country: "Малайзия", direction: null, curator: null, currency: "KGS", costMinor: 100000, paidMinor: 40000, debtMinor: 60000, hasUnconvertedPayments: false }],
+  totals: [{ currency: "KGS", costMinor: 100000, paidMinor: 40000, debtMinor: 60000, rowCount: 1 }, { currency: "USD", costMinor: 500000, paidMinor: 200000, debtMinor: 300000, rowCount: 1 }], rowCount: 2, truncated: false };
   const html = renderToStaticMarkup(createElement(StudentDebtsNext, { read: { status: "available", debts, rates: { USD: 87.5, EUR: null } } }));
   assert.match(html, new RegExp(`href="/profile\\?case=${CASE_A}"`, "u"));
+  assert.match(html, new RegExp(`href="/finance\\?tab=sales&amp;record=${SALE_B}"`, "u"), "a sale without a case opens its record in «Отчёт продаж»");
+  assert.equal([...html.matchAll(/data-debt-sale-only=""/gu)].length, 2, "only the sale row says it has no case (table and phone card)");
+  assert.match(html, /Имя не указано/u, "a sale without a name is named so, not left blank");
   assert.match(html, /data-testid="student-debts-totals"/u);
   assert.equal([...html.matchAll(/data-debt-other-currency=""/gu)].length, 2, "only the flagged row carries the hint (once in the table, once in its phone card)");
   assert.match(html, /есть оплата без курса EVO/u);
-  assert.match(html, /data-testid="student-debts-rule"[^>]*>Долг = стоимость договора минус оплачено\.[^<]*по курсу EVO/u, "the rule in plain Russian says payments in another currency go by the EVO rate");
+  assert.match(html, /data-testid="student-debts-rule"[^>]*>Долг = стоимость договора минус оплачено\.[^<]*«Отчёт продаж»[^<]*большая из двух записей[^<]*по курсу EVO/u,
+    "the rule in plain Russian: both sources, the larger record, the EVO rate");
   assert.match(html, /data-testid="student-debts-rate"[^>]*>Курс EVO: 1 USD = 87,5 KGS · EUR — не задан</u, "the rate the database used is named");
   assert.doesNotMatch(renderToStaticMarkup(createElement(StudentDebtsNext, { read: { status: "available", debts, rates: null } })), /student-debts-rate/u,
     "without the right to read the rate there is no rate line");
   assert.match(html, /3\s?000 USD/u);
   assert.match(html, /600 KGS/u);
   assert.doesNotMatch(html, /<th[^>]*>\s*Итого\b/u);
-  const empty = renderToStaticMarkup(createElement(StudentDebtsNext, { read: { status: "available", debts: { rows: [], totals: [], caseRowCount: 0, truncated: false } } }));
+  const empty = renderToStaticMarkup(createElement(StudentDebtsNext, { read: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } }));
   assert.match(empty, /Долгов нет\./u);
   assert.doesNotMatch(empty, /<table/u);
   assert.match(renderToStaticMarkup(createElement(StudentDebtsNext, { read: { status: "unavailable" } })), /Не удалось загрузить долги студентов/u);

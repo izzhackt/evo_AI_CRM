@@ -9,6 +9,7 @@
  * не «200» и не оценка.
  */
 import type { CaseChatQueue, CaseChatThreadRow, CaseChatThreadsList } from "../../../lib/platform-case-chat-contract.ts";
+import type { CaseChatMessageHit } from "../../../lib/v3/case-chat-search.ts";
 import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
 import { dayDelta } from "../calendar/types.ts";
 
@@ -29,6 +30,8 @@ export type CaseChatQueueRead = Readonly<{
   next: CaseChatThreadRow | null;
   /** Момент чтения на сервере: «ждёт N» одинаково при рендере и гидрации. */
   readAt: string;
+  /** «Найдено в сообщениях» (443): дела, найденные только по тексту сообщения; нет поиска или совпадений — поля нет. */
+  messageHits?: readonly CaseChatMessageHit[];
 }>;
 
 /**

@@ -4,29 +4,33 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
-import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { Icon } from "@/components/icons";
 import { StageChip, StatusChip } from "@/components/staff/blocks/StatusChip";
 import type { PillTone } from "@/components/staff/Pill";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import {
-  loadStaffCaseChatThreadsAction, markCaseChatReadAction, postCaseChatMessageAction,
+  loadStaffCaseChatThreadsAction, markCaseChatReadAction,
   readCaseChatPageAction, setCaseChatAwaitAction,
 } from "@/lib/platform-case-chat-actions";
 import type { AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 import {
-  CASE_CHAT_BODY_LIMIT, CASE_CHAT_DEFAULT_QUEUE, CASE_CHAT_FAILURE_COPY, CASE_CHAT_INITIAL_ACTION, CASE_CHAT_QUEUE_ORDER, appendOlderCaseChatPage, caseChatHref, parseCaseChatAttachParam, parseCaseChatQueue,
-  type CaseChatActionState, type CaseChatAwaitState, type CaseChatFailure, type CaseChatMessage,
+  CASE_CHAT_DEFAULT_QUEUE, CASE_CHAT_FAILURE_COPY, CASE_CHAT_INITIAL_ACTION, CASE_CHAT_QUEUE_ORDER, appendOlderCaseChatPage, caseChatHref, parseCaseChatAttachParam, parseCaseChatQueue,
+  type CaseChatAwaitState, type CaseChatFailure, type CaseChatMessage,
   type CaseChatPage, type CaseChatPendingAttachment, type CaseChatQueue, type CaseChatThreadRow, type CaseChatThreadsList,
 } from "@/lib/platform-case-chat-contract";
 import { stagePhase } from "@/lib/v3/stages";
 import { stageLabel } from "@/lib/admissions-pipeline-steps";
-import { caseChatAwaitChoice, caseChatAwaitState, caseDocumentsWords } from "@/lib/v3/wording";
+import { caseChatAwaitChoice, caseChatAwaitState } from "@/lib/v3/wording";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "@/lib/platform-organization-time";
 import type { SupabasePublicConfig } from "@/lib/supabase/config";
 import { isStaleDeployment, noteStaleDeployment } from "@/lib/stale-deployment";
 import { useStaleDeployment } from "@/lib/use-stale-deployment";
 
+import { chatDayLabel } from "@/lib/v3/whatsapp-chat";
+
+import { CaseChatComposer } from "./CaseChatComposer";
+import { CaseChatMessageRow } from "./CaseChatMessageRow";
 import { caseChatNextLine, type CaseChatQueueRead } from "./case-chat-queue";
 
 const TIME = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
@@ -34,28 +38,10 @@ const TIME = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digi
 const ROW_DAY = new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
 const DAY_KEY = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
 
-const DAY_MONTH = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
-const DAY_MONTH_YEAR = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: PLATFORM_ORGANIZATION_TIMEZONE });
-
 /** День ленты по времени организации; пустая строка — дату не прочитать. */
 function dayKey(at: string): string {
   const moment = new Date(at);
   return Number.isFinite(moment.getTime()) ? DAY_KEY.format(moment) : "";
-}
-
-/** Разделитель дня, как у чата WhatsApp: «Сегодня», «Вчера», «5 октября»; год — если не текущий. */
-function dayLabel(at: string, readAt: string): string {
-  const moment = new Date(at);
-  const now = new Date(readAt);
-  if (!Number.isFinite(moment.getTime())) return "";
-  if (Number.isFinite(now.getTime())) {
-    const today = DAY_KEY.format(now);
-    const day = DAY_KEY.format(moment);
-    if (day === today) return "Сегодня";
-    if (day === DAY_KEY.format(new Date(now.getTime() - 86_400_000))) return "Вчера";
-    if (day.slice(0, 4) === today.slice(0, 4)) return DAY_MONTH.format(moment);
-  }
-  return DAY_MONTH_YEAR.format(moment).replace(/\s*г\.$/u, "");
 }
 
 export function rowTime(at: string, readAt: string): string {
@@ -89,239 +75,10 @@ export type CaseChatCaseFacts = Readonly<{
   pipelineDirection?: string | null;
 }>;
 
-/**
- * Persisted part of the draft: text + pending attachment only. Which message
- * is being quoted is ephemeral, parent-owned state (`replyTo`) — not
- * restored across a reload, only the text and scroll position are (owner
- * plan: "Сохраняются черновик и положение переписки").
- */
-type Draft = Readonly<{
-  body: string; attachment: CaseChatPendingAttachment | null; requestId: string;
-  retryBody?: string; retryQuotedMessageId?: string; retryAttachmentKind?: string; retryAttachmentId?: string;
-}>;
-
-function draftStorageKey(scope: string, caseId: string): string {
-  return `evo-case-chat-draft-v1:${scope}:${caseId}`;
-}
 function scrollStorageKey(scope: string, caseId: string): string {
   return `evo-case-chat-scroll-v1:${scope}:${caseId}`;
 }
 
-function readStoredDraft(key: string): Draft | null {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<Draft>;
-    if (typeof parsed.body !== "string" || typeof parsed.requestId !== "string") return null;
-    return {
-      body: parsed.body, requestId: parsed.requestId,
-      attachment: parsed.attachment && typeof parsed.attachment === "object"
-        && "kind" in parsed.attachment && "id" in parsed.attachment
-        ? (parsed.attachment as CaseChatPendingAttachment) : null,
-      retryBody: typeof parsed.retryBody === "string" ? parsed.retryBody : undefined,
-      retryQuotedMessageId: typeof parsed.retryQuotedMessageId === "string" ? parsed.retryQuotedMessageId : undefined,
-      retryAttachmentKind: typeof parsed.retryAttachmentKind === "string" ? parsed.retryAttachmentKind : undefined,
-      retryAttachmentId: typeof parsed.retryAttachmentId === "string" ? parsed.retryAttachmentId : undefined,
-    };
-  } catch { return null; }
-}
-
-const subscribeNever = () => () => {};
-const clientTrue = () => true;
-const serverFalse = () => false;
-
-/**
- * Composer: plain textarea + «Отправить». Frozen-retry semantics copy
- * src/lib/platform-finance-entry-actions.ts + FinanceEntryForms /
- * TeamChatComposer.tsx: on "unavailable" the exact submitted field VALUES
- * (not just the request id) are frozen into retryBody/retryQuotedMessageId/
- * retryAttachmentKind/retryAttachmentId and reused verbatim on the next
- * submit, so a retry can never post a second, slightly-different message —
- * the server's fingerprint-checked receipt table only matches an identical
- * replay. The localStorage read happens in a lazy useState initializer
- * (never in an effect), same split as TeamChatComposer.tsx's own
- * mounted/lazy-init pattern, which also avoids a server/client markup
- * mismatch (localStorage does not exist during SSR).
- */
-function CaseChatComposer(props: Readonly<{
-  caseId: string; storageScope: string; pendingAttachment: CaseChatPendingAttachment | null;
-  onAttachmentConsumed: () => void;
-  replyTo: CaseChatMessage | null; onClearReply: () => void; onSaved: () => void;
-}>) {
-  const mounted = useSyncExternalStore(subscribeNever, clientTrue, serverFalse);
-  // До монтирования — рамка поля без подписи: черновик читается из localStorage только в браузере.
-  return mounted
-    ? <MountedCaseChatComposer {...props} />
-    : <div className="shrink-0 border-t border-border bg-surface px-3 pb-3 pt-2.5" aria-busy="true"><div className="h-[54px] rounded-card border border-border" /></div>;
-}
-
-/** Восемь строк поля: дальше оно прокручивается само. */
-const COMPOSER_MAX_LINES = 8;
-
-/** Кнопка «×» в строке цитаты и вложения: цель 44 px, подложка при наведении. */
-const CHIP_CLOSE = "inline-flex size-11 shrink-0 items-center justify-center rounded-nav text-fg-3 hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-
-function MountedCaseChatComposer({
-  caseId, storageScope, pendingAttachment, onAttachmentConsumed, replyTo, onClearReply, onSaved,
-}: Readonly<{
-  caseId: string; storageScope: string; pendingAttachment: CaseChatPendingAttachment | null;
-  onAttachmentConsumed: () => void;
-  replyTo: CaseChatMessage | null; onClearReply: () => void; onSaved: () => void;
-}>) {
-  const key = draftStorageKey(storageScope, caseId);
-  const [initial] = useState<Draft>(() => {
-    const stored = readStoredDraft(key);
-    if (!stored) return { body: "", attachment: pendingAttachment, requestId: crypto.randomUUID() };
-    // A fresh «Обсудить» link-card overrides whatever the stored draft held —
-    // silently dropping it looked like the click did nothing.
-    return pendingAttachment ? { ...stored, attachment: pendingAttachment } : stored;
-  });
-  const [draft, setDraft] = useState<Draft>(initial);
-  const [storageError, setStorageError] = useState(false);
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  const composing = useRef(false);
-  const consumedAttachment = useRef(false);
-
-  // Notifies the parent that the one-shot ?attach= link-card has been folded
-  // into the local draft above — an external-system notification, not local
-  // state, so it belongs in an effect (never a raw setDraft call here).
-  useEffect(() => {
-    if (!pendingAttachment || consumedAttachment.current) return;
-    consumedAttachment.current = true;
-    try {
-      // Persist the link-card before removing its only reloadable URL reference.
-      localStorage.setItem(key, JSON.stringify(initial));
-      onAttachmentConsumed();
-    } catch { /* Keep ?attach until a later draft save or confirmed send succeeds. */ }
-  }, [pendingAttachment, onAttachmentConsumed, key, initial]);
-
-  function persist(next: Draft) {
-    setDraft(next);
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-      if (pendingAttachment) { consumedAttachment.current = true; onAttachmentConsumed(); }
-    } catch { setStorageError(true); }
-  }
-
-  const [state, setState] = useState<CaseChatActionState>(CASE_CHAT_INITIAL_ACTION);
-  const [pending, setPending] = useState(false);
-  // Прошлая сборка (A1): отправка не уйдёт до перезагрузки; попытка с тем же
-  // request_id уже в localStorage и после неё повторяется без дубля.
-  const stale = useStaleDeployment();
-  const uncertain = state.status === "unavailable";
-  const bodyLength = Array.from(draft.body).length;
-  const tooLong = bodyLength > CASE_CHAT_BODY_LIMIT;
-  const canSend = !pending && !stale && (draft.body.trim().length > 0 || draft.attachment !== null) && !tooLong;
-
-  // Поле растёт с текстом до восьми строк.
-  useLayoutEffect(() => {
-    const field = textarea.current;
-    if (!field) return;
-    const style = getComputedStyle(field);
-    const line = parseFloat(style.lineHeight) || 24;
-    const chrome = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-    field.style.height = "auto";
-    const next = Math.min(field.scrollHeight, line * COMPOSER_MAX_LINES + chrome);
-    field.style.height = `${next}px`;
-    field.style.overflowY = field.scrollHeight > next ? "auto" : "hidden";
-  }, [draft.body]);
-
-  async function submit(form: FormData) {
-    setPending(true);
-    const attempted: Draft = {
-      ...draft,
-      retryBody: draft.body, retryQuotedMessageId: replyTo?.id ?? "",
-      retryAttachmentKind: draft.attachment?.kind ?? "", retryAttachmentId: draft.attachment?.id ?? "",
-    };
-    persist(attempted);
-    try {
-      const result = await postCaseChatMessageAction(CASE_CHAT_INITIAL_ACTION, form);
-      if (result.status === "saved") {
-        const empty: Draft = { body: "", attachment: null, requestId: crypto.randomUUID() };
-        persist(empty);
-        try { localStorage.removeItem(key); } catch { setStorageError(true); }
-        onAttachmentConsumed();
-        onClearReply();
-        onSaved();
-        textarea.current?.focus();
-      } else if (result.status !== "unavailable") {
-        persist({ ...draft, requestId: crypto.randomUUID(), retryBody: undefined, retryQuotedMessageId: undefined, retryAttachmentKind: undefined, retryAttachmentId: undefined });
-      }
-      setState(result);
-    } catch (cause) {
-      noteStaleDeployment(cause);
-      setState({ status: "unavailable", requestId: draft.requestId });
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <form action={submit} className="shrink-0 border-t border-border bg-surface px-3 pb-3 pt-2.5" aria-label="Новое сообщение">
-      <input type="hidden" name="case_id" value={caseId} />
-      <input type="hidden" name="request_id" value={draft.requestId} />
-      <input type="hidden" name="body" value={draft.retryBody ?? draft.body} />
-      <input type="hidden" name="quoted_message_id" value={draft.retryQuotedMessageId ?? replyTo?.id ?? ""} />
-      <input type="hidden" name="attachment_kind" value={draft.retryAttachmentKind ?? draft.attachment?.kind ?? ""} />
-      <input type="hidden" name="attachment_id" value={draft.retryAttachmentId ?? draft.attachment?.id ?? ""} />
-
-      {replyTo ? (
-        <div className="mb-2 flex min-h-11 items-center justify-between gap-2 rounded-ctl border border-border bg-bg ps-3">
-          <p className="min-w-0 truncate t-body-compact text-fg-2">{replyTo.authorName}: {replyTo.body}</p>
-          <button type="button" className={CHIP_CLOSE} aria-label="Убрать цитату" onClick={onClearReply}>
-            <Icon name="x" size={16} className="shrink-0" />
-          </button>
-        </div>
-      ) : null}
-      {draft.attachment ? (
-        <div className="mb-2 flex min-h-11 items-center justify-between gap-2 rounded-ctl border border-border bg-bg ps-3">
-          <span className="min-w-0 truncate t-body-compact text-fg-2">{draft.attachment.kind === "document" ? "Прикреплён документ дела" : "Прикреплена задача дела"}</span>
-          <button type="button" className={CHIP_CLOSE} aria-label="Убрать вложение" onClick={() => persist({ ...draft, attachment: null })}>
-            <Icon name="x" size={16} className="shrink-0" />
-          </button>
-        </div>
-      ) : null}
-
-      {/* Одна рамка, как у чата WhatsApp: поле растёт, справа круглая «Отправить» —
-          красная, только когда есть что отправить. Фокус рисует рамка, а не поле внутри неё. */}
-      <div className="flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
-        <label className="sr-only" htmlFor={`${key}-body`}>Сообщение в переписке</label>
-        <textarea
-          id={`${key}-body`} ref={textarea} value={draft.body} rows={1} maxLength={CASE_CHAT_BODY_LIMIT + 200}
-          readOnly={pending || uncertain}
-          placeholder="Сообщение…" aria-invalid={tooLong || undefined} data-composer-input=""
-          className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3"
-          onChange={(event) => persist({ ...draft, body: event.target.value })}
-          onCompositionStart={() => { composing.current = true; }}
-          onCompositionEnd={() => { composing.current = false; }}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return;
-            // Клавиши те же, что у чата WhatsApp (решение владельца 24.10.2026): Enter или Ctrl/⌘+Enter
-            // отправляют, Shift+Enter — новая строка; на сенсорном экране Enter — новая строка.
-            if (event.key !== "Enter" || event.shiftKey || event.altKey) return;
-            const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-            if (coarse && !event.ctrlKey && !event.metaKey) return;
-            event.preventDefault();
-            if (canSend && !uncertain) event.currentTarget.form?.requestSubmit();
-          }}
-        />
-        {uncertain ? (
-          <button type="submit" disabled={!canSend} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-ctl bg-accent px-4 t-label text-on-accent hover:bg-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3">
-            Повторить
-          </button>
-        ) : (
-          <button type="submit" disabled={!canSend} aria-label={pending ? "Отправляем…" : "Отправить"}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3">
-            <Icon name={pending ? "clock" : "send"} size={20} className="shrink-0" />
-          </button>
-        )}
-      </div>
-      {tooLong ? <p role="alert" className="mt-1 t-body-compact text-danger">Сократите сообщение до {CASE_CHAT_BODY_LIMIT} символов.</p> : null}
-      {state.status !== "idle" && state.status !== "saved" ? <p role="alert" className="mt-1 t-body-compact text-danger">{CASE_CHAT_FAILURE_COPY[state.status]}</p> : null}
-      {storageError ? <p className="mt-1 t-body-compact text-fg-3">Браузер не сохраняет черновик в этой вкладке.</p> : null}
-    </form>
-  );
-}
 
 /**
  * Нажатая часть переключателя состояния — в тоне самого состояния, а не общим
@@ -398,65 +155,6 @@ function ThreadHeader({
           </div>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function AttachmentCard({ message, caseId, documentsAwaitCurator }: Readonly<{ message: CaseChatMessage; caseId: string; documentsAwaitCurator: boolean }>) {
-  if (!message.attachmentKind || !message.attachmentId) return null;
-  // У дела без куратора вкладки «Документы» нет (`caseDocumentsAwaitCurator`, считает страница): метка и причина вместо ссылки.
-  if (message.attachmentKind === "document" && documentsAwaitCurator) {
-    return (
-      <div className="mt-1.5 flex min-h-11 items-center gap-2 rounded-ctl border border-border bg-surface px-3 py-2 t-body-compact text-fg" data-testid="case-chat-attachment-await">
-        <Icon name="folder" size={16} className="shrink-0" />
-        <span className="min-w-0">
-          <span className="block truncate">{message.attachmentLabel ?? "Документ дела"}</span>
-          <span className="block t-meta text-fg-3">Документы {caseDocumentsWords.awaitCurator}.</span>
-        </span>
-      </div>
-    );
-  }
-  const href = message.attachmentKind === "document"
-    ? `/profile?case=${caseId}&tab=documents`
-    : `/tasks?task=${message.attachmentId}&kind=case&case=${caseId}`;
-  return (
-    <Link href={href} className="mt-1.5 flex min-h-11 items-center gap-2 rounded-ctl border border-border bg-surface px-3 py-2 t-body-compact text-fg underline decoration-transparent hover:decoration-inherit">
-      <Icon name={message.attachmentKind === "document" ? "folder" : "check-square"} size={16} />
-      <span className="truncate">{message.attachmentLabel ?? (message.attachmentKind === "document" ? "Документ дела" : "Задача дела")}</span>
-    </Link>
-  );
-}
-
-/**
- * Сообщение ленты — та же грамматика, что у чата WhatsApp: чужое — белый лист с
- * волосяной рамкой слева, наше — нейтральное «выбрано» справа (не красное), время
- * в строке под текстом. Автор подписан только у чужих сообщений: наше слева не
- * нуждается в «Вы». «Ответить с цитатой» — один знак в строке времени, цель
- * 44 px, а строка от неё не растёт; мышью он проявляется при наведении и фокусе,
- * на сенсорном экране виден всегда.
- */
-function MessageRow({
-  message, own, caseId, documentsAwaitCurator, onReply,
-}: Readonly<{ message: CaseChatMessage; own: boolean; caseId: string; documentsAwaitCurator: boolean; onReply: (message: CaseChatMessage) => void }>) {
-  return (
-    <div className={`group flex py-1 ${own ? "justify-end" : "justify-start"}`} id={`case-message-${message.id}`}>
-      <div className={`min-w-0 max-w-[min(36rem,85%)] rounded-ctl px-3 py-2 ${own ? "bg-accent-weak" : "border border-border bg-surface"}`}>
-        {own ? <span className="sr-only">Вы. </span> : <p className="t-meta font-medium text-fg-2">{message.authorName}</p>}
-        {message.quotedPreview ? (
-          <p className="mt-1 truncate border-s-2 border-border ps-2 t-meta text-fg-3">
-            {message.quotedPreview.authorName}: {message.quotedPreview.bodyPreview}
-          </p>
-        ) : null}
-        {message.body ? <p className="mt-0.5 whitespace-pre-wrap break-words t-body-compact text-fg">{message.body}</p> : null}
-        <AttachmentCard message={message} caseId={caseId} documentsAwaitCurator={documentsAwaitCurator} />
-        <div className="mt-1 flex items-center justify-end gap-1 t-meta text-fg-3">
-          <time dateTime={message.createdAt} className="tabular-nums">{TIME.format(new Date(message.createdAt))}</time>
-          <button type="button" aria-label="Ответить с цитатой" title="Ответить с цитатой" onClick={() => onReply(message)}
-            className="-my-3.5 -me-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-nav text-fg-3 hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100">
-            <Icon name="quote" size={16} className="shrink-0" />
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -688,8 +386,8 @@ function CaseChatThreadView({
             if (key) currentDay = key;
             return (
               <div key={message.id}>
-                {divider ? <div className="my-2 flex justify-center"><span className="rounded-card bg-surface-2 px-3 py-1 t-meta text-fg-3">{dayLabel(message.createdAt, readAt)}</span></div> : null}
-                <MessageRow message={message} own={message.authorMembershipId === membershipId} caseId={caseId}
+                {divider ? <div className="my-2 flex justify-center"><span className="rounded-card bg-surface-2 px-3 py-1 t-meta text-fg-3">{chatDayLabel(message.createdAt, readAt)}</span></div> : null}
+                <CaseChatMessageRow message={message} own={message.authorMembershipId === membershipId} caseId={caseId}
                   documentsAwaitCurator={documentsAwaitCurator} onReply={(target) => setReplyTo(target)} />
               </div>
             );
@@ -737,6 +435,8 @@ function CaseChatList({
   membershipId: string; hidden: boolean; loading: boolean;
   /** Строки прочитаны для нынешних поиска и очереди; иначе сбой скрывает чужие строки. */
   current: boolean; failure: CaseChatFailure | null; onRetry: () => void;
+  /** «Найдено в сообщениях» (443): рисует «Новый вид»; прежний список поиск по тексту не показывает. */
+  messageHits?: CaseChatQueueRead["messageHits"];
 }>) {
   const showRows = !loading && current;
   return (
@@ -1000,11 +700,11 @@ export function CaseChatWorkspace({
   const counts = countsQuery === query.trim() ? queueRead.counts : null;
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 rounded-card border border-border bg-surface">
+    <div className="flex min-h-0 min-w-0 flex-1 border-t border-border bg-surface">
       <frame.List threads={threads} counts={counts} readAt={queueRead.readAt} selectedCaseId={selectedCaseId} query={draft} onQuery={onQuery}
         queue={queue} onQueue={onQueue}
         membershipId={membershipId} hidden={selectedCaseId !== null} loading={loading} failure={failure} onRetry={retryList}
-        current={shown.query === query && shown.queue === queue} />
+        current={shown.query === query && shown.queue === queue} messageHits={queueRead.messageHits} />
       {selectedCaseId ? (
         <CaseChatThreadView Header={frame.Header} caseId={selectedCaseId} initialPage={initialPage} initialFailure={initialPageFailure}
           storageScope={`${organizationId}:${membershipId}`} membershipId={membershipId} pendingAttachment={attachment}

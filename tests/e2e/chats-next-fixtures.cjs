@@ -62,19 +62,45 @@ function threadPage() {
   })).reverse();
   return { messages, cursor: "1", hasMore: false, thread: { awaitState: "needs_reply", lastMessageAt: messages[0].createdAt, lastMessageSequenceId: "5" }, readSequenceId: "5" };
 }
+/** Лента со вложениями и днями «вчера» и «сегодня» (READ_AT — воскресенье 27.09, 12:00): проверяет тихий вид сообщений. */
+const SLOT_ID = "99999999-3333-4333-8333-000000000001";
+const TASK_ID = "99999999-3333-4333-8333-000000000002";
+function quietThreadPage() {
+  const lines = [
+    [false, "2026-09-25T08:00:00.000Z", "Добрый день! Какие документы нужны для визы?", null],
+    [true, "2026-09-26T05:00:00.000Z", "Посмотрите, пожалуйста, ваш паспорт на портале.", { attachmentKind: "document", attachmentId: SLOT_ID, attachmentLabel: "Паспорт" }],
+    [true, "2026-09-26T05:05:00.000Z", "", { attachmentKind: "case_task", attachmentId: TASK_ID, attachmentLabel: "Подготовить перевод аттестата" }],
+    [false, "2026-09-27T04:30:00.000Z", "Хорошо, всё увидела.", null],
+  ];
+  const messages = lines.map(([mine, at, body, attachment], index) => ({
+    id: `cccccccc-9999-4999-8999-${String(index + 31).padStart(12, "0")}`, sequenceId: String(index + 1),
+    authorMembershipId: mine ? ME : STUDENT, authorName: mine ? "Администратор (синтетический)" : "Нурай Образцова",
+    body, createdAt: at, quotedMessageId: null, quotedPreview: null, attachmentKind: null, attachmentId: null, attachmentLabel: null, ...(attachment ?? {}),
+  })).reverse();
+  return { messages, cursor: "1", hasMore: false, thread: { awaitState: "needs_reply", lastMessageAt: messages[0].createdAt, lastMessageSequenceId: "4" }, readSequenceId: "4" };
+}
 const QUEUE_ROW = {
   studentCaseId: caseId(1), studentDisplayName: "Нурай Образцова", state: "active", admissionsDirection: "CN", targetCountry: null, targetDegree: "Бакалавриат",
   pipelineStage: "documents", pipelineHidden: false, nextAction: null, nextActionDueOn: null, dueBand: "no_step", admissionsVersion: "3",
   currentCuratorMembershipId: ME, currentCuratorDisplayName: "Администратор (синтетический)", isMine: true, attentionFlags: [], needsReply: true,
   overdueTaskCount: 0, documents: null, updatedAt: "2026-09-26T05:00:00.000000Z", cursor: "x",
 };
+const MESSAGE_HITS = [
+  { studentCaseId: caseId(3), studentDisplayName: "Данияр Макетов", messageId: "cccccccc-9999-4999-8999-000000000101", messageAt: "2026-09-27T05:20:00.000Z", snippet: "Прислал фото аттестата, так подойдёт?" },
+  { studentCaseId: caseId(1), studentDisplayName: "Нурай Образцова", messageId: "cccccccc-9999-4999-8999-000000000102", messageAt: "2026-09-24T09:15:00.000Z", snippet: "…Паспорт загрузила, аттестат отправлю завтра, а перевод позже." },
+];
 const MESSAGES_SCENARIOS = {
   cabinet: { search: {}, rows: ALL_ROWS },
   thread: { search: { case: caseId(1) }, rows: ALL_ROWS },
   "thread-long-name": { search: { case: caseId(9) }, rows: ALL_ROWS },
+  "thread-quiet": { search: { case: caseId(1) }, rows: ALL_ROWS, threadPage: quietThreadPage },
+  // Дело без куратора («pending»): документы ждут куратора, вложение-документ не открывается.
+  "thread-await-curator": { search: { case: caseId(20) }, rows: ALL_ROWS, threadPage: quietThreadPage, caseState: "pending" },
   all: { search: { queue: "all" }, rows: ALL_ROWS },
   answered: { search: {}, rows: ANSWERED_ROWS },
   "answered-awaiting": { search: { queue: "awaiting_student" }, rows: ANSWERED_ROWS },
+  // Поиск по тексту (443): по имени никто не найден, два дела найдены по сообщению («Найдено в сообщениях»).
+  "list-message-hits": { search: { q: "аттестат", queue: "all" }, rows: ALL_ROWS, hits: MESSAGE_HITS },
   failure: { search: {}, rows: ALL_ROWS, failure: "unavailable" },
   forbidden: { search: {}, rows: ALL_ROWS, failure: "forbidden" },
 };
@@ -248,6 +274,6 @@ const INBOX_SCENARIOS = {
 };
 
 module.exports = {
-  ORG, ME, ACTORS, READ_AT, ALL_ROWS, ANSWERED_ROWS, caseId, threadPage, QUEUE_ROW, MESSAGES_SCENARIOS,
+  ORG, ME, ACTORS, READ_AT, ALL_ROWS, ANSWERED_ROWS, caseId, threadPage, quietThreadPage, SLOT_ID, TASK_ID, QUEUE_ROW, MESSAGES_SCENARIOS,
   FIXTURE_NOW, WA_READ_AT, WA_CONVERSATION, WA_LEAD_PANE, waId, WA_ROWS, waView, INBOX_SCENARIOS, WAZZUP_CHAT,
 };

@@ -278,6 +278,21 @@ test("«WhatsApp»: чаты, найденные только по тексту,
   assert.doesNotMatch(page("inbox", "list", "admin-cookie"), /v3-inbox-message-hits|Найдено в сообщениях/u);
 });
 
+test("«Переписка»: дела, найденные только по тексту, стоят под списком в «Найдено в сообщениях»; блок тот же, что у «WhatsApp»; ссылка открывает дело с тем же поиском", () => {
+  const html = page("messages", "list-message-hits", "admin-cookie");
+  assert.equal(all(html, /data-case-chat-row="([^"]+)"/gu).length, 0, "по имени никто не найден");
+  const hits = all(html, /data-testid="case-chat-message-hit" data-case-chat-hit="([^"]+)"/gu);
+  assert.equal(hits.length, 2);
+  assert.match(text(html), /Найдено в сообщениях/u);
+  assert.match(text(html), /Данияр Макетов/u);
+  assert.equal(all(html, /<mark[^>]*>([^<]*)<\/mark>/gu).join("|"), "аттестат|аттестат", "выделено само совпадение в каждой вырезке");
+  assert.doesNotMatch(html, /<mark[^>]*class="[^"]*\bbg-(?!transparent)/u, "у выделения нет цветной подложки");
+  for (const id of hits) assert.match(html, new RegExp(`href="/messages\\?case=${id}&amp;q=[^"]*&amp;queue=all"`, "u"), "ссылка хранит дело, поиск и очередь");
+  assert.doesNotMatch(text(html), /переписок не найдено/u, "есть что показать — пустого состояния нет");
+  // Без поиска блока нет.
+  assert.doesNotMatch(page("messages", "cabinet", "admin-cookie"), /case-chat-message-hits|Найдено в сообщениях/u);
+});
+
 /* ---------------------------------------------------------------- текст: на экране заголовки, данные и кнопки; пояснения за «?» */
 
 test("текст: пояснение «WhatsApp» ушло за «?», пустой список — одна строка с кнопкой; беды канала и «не подключён» остаются на виду", () => {
@@ -368,9 +383,15 @@ test("новые файлы короче 150 строк, собраны из н�
 
 test("красных кнопок нет: в рамке чатов сплошной красный — только у движка («Отправить»); цели 44 px у всех кнопок набора", () => {
   for (const file of NEW_FILES) assert.doesNotMatch(read(file), /variant="default"|bg-primary|bg-accent(?!-)/u, file);
-  const shell = read("src/components/staff/chats-next/ChatPageShell.tsx");
-  assert.match(shell, /h-\[calc\(100dvh-150px\)\] min-h-0 pb-4 pt-6 md:h-\[calc\(100dvh-64px\)\]/u, "рамка «Переписки» на высоту окна, как ConversationsMain");
-  assert.match(shell, /data-conversations-main=\{messages \? "" : undefined\}/u);
+  // «Переписка» — чат на весь экран (11.12.2026): рамка на высоту окна без ширины и боковых отступов, область без карточки.
+  const thread = page("messages", "thread", "admin-cookie");
+  const messagesFrame = thread.match(/<main[^>]*data-testid="v3-messages-next"[^>]*>/u)?.[0] ?? "";
+  assert.match(messagesFrame, /data-conversations-main=""/u);
+  assert.match(messagesFrame, /100dvh/u, "рамка на высоту окна, как ConversationsMain");
+  assert.doesNotMatch(messagesFrame, /max-w-|\bpx-|\bmx-/u, "ни ширины, ни боковых отступов");
+  const workArea = thread.match(/<div class="[^"]*">(?=<nav aria-label="Переписки портала студента")/u)?.[0] ?? "";
+  assert.ok(workArea, "рабочая область найдена");
+  assert.doesNotMatch(workArea, /rounded-|[ "]border[ "]/u, "карточки вокруг области нет (рамка только сверху)");
   // «WhatsApp» на весь экран: рамка без отступов, область без карточки, зацепки телефонных правил на месте.
   const html = page("inbox", "chat", "admin-cookie");
   const frame = html.match(/<main[^>]*data-testid="v3-whatsapp-next"[^>]*>/u)?.[0] ?? "";

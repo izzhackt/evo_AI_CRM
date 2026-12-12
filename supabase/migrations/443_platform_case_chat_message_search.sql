@@ -110,6 +110,8 @@ BEGIN
     WHERE message.organization_id = actor.organization_id
       AND (p_await_state IS NULL OR thread.await_state = p_await_state)
       AND pg_catalog.lower(message.body) LIKE pattern
+      -- Права — до любого предела: иначе 200 свежих совпадений в чужих делах скрыли бы совпадения в своих.
+      AND COALESCE(private.platform_can_read_student_case(message.organization_id, message.student_case_id), FALSE)
     ORDER BY message.student_case_id, message.created_at DESC, message.id DESC
   ),
   newest AS (

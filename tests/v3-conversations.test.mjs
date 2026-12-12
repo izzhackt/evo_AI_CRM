@@ -257,7 +257,7 @@ test("the header state control is visible and calls the existing set_await comma
 });
 
 test("case chat and WhatsApp composers share the same keys; no keyboard hints", () => {
-  const component = read("src/components/staff/case-chat/CaseChatThread.tsx");
+  const component = read("src/components/staff/case-chat/CaseChatComposer.tsx");
   // 24.10.2026: клавиши поля «Переписки» — те же, что у чата WhatsApp (InboxComposer): Enter и Ctrl/⌘+Enter
   // отправляют, Shift+Enter — строка, на сенсорном экране Enter — строка, IME (isComposing, 229) не отправляет.
   const keys = (source) => source.slice(source.indexOf("onKeyDown={(event) => {"), source.indexOf("/>", source.indexOf("onKeyDown={(event) => {")));

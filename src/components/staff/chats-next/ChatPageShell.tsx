@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/kit/PageHeader";
 import { cn } from "@/lib/utils";
 
 /**
- * Рамка страниц-чатов «Нового вида» («WhatsApp» и «Переписка»): шапка из набора (`PageHeader`: заголовок, число, «?»)
+ * Рамка страниц-чатов «Нового вида» («Переписка»; «WhatsApp» собран без неё, на весь экран): шапка из набора (`PageHeader`: заголовок, число, «?»)
  * и рабочая область чата на высоту окна. Размеры и перехваты оболочки те же, что у прежних рамок, поэтому правила
  * staff.css (`isFillRoute`, `main:has([data-inbox-open])`, `[class*="100dvh"]`) работают без изменений:
  *  - `inbox` — как `PartShell fill`: от 768 px страницу высотой в окно даёт колонка оболочки;
@@ -40,12 +40,15 @@ export function ChatPageShell({
       aria-label={messages ? title : undefined}
       data-conversations-main={messages ? "" : undefined}
       className={cn(
-        "mx-auto flex w-full max-w-[1240px] flex-col px-4 sm:px-6",
-        messages ? "h-[calc(100dvh-150px)] min-h-0 pb-4 pt-6 md:h-[calc(100dvh-64px)]" : "py-6 md:min-h-0 md:flex-1",
+        "flex w-full flex-col",
+        // «Переписка» — чат на весь экран, как «WhatsApp» и «Командный чат» (решение владельца 11.12.2026): рабочая область
+        // от края до края, без карточки; отступы только у строки заголовка.
+        messages ? "h-[calc(100dvh-150px)] min-h-0 pt-6 md:h-[calc(100dvh-64px)]" : "mx-auto max-w-[1240px] px-4 py-6 sm:px-6 md:min-h-0 md:flex-1",
       )}
     >
-      <PageHeader title={title} count={count} help={help} helpClassName={helpHidden} className={messages && threadOpen ? "@max-2xl:sr-only" : undefined} />
-      <div className={cn("mt-5 flex min-h-0 flex-1 flex-col", messages && threadOpen && "@max-2xl:mt-0")}>{children}</div>
+      <PageHeader title={title} count={count} help={help} helpClassName={helpHidden}
+        className={cn(messages && "px-4 sm:px-6", messages && threadOpen && "@max-2xl:sr-only")} />
+      <div className={cn("flex min-h-0 flex-1 flex-col", messages ? "mt-3" : "mt-5", messages && threadOpen && "@max-2xl:mt-0")}>{children}</div>
     </main>
   );
 }

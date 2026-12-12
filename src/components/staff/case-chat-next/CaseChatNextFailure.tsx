@@ -11,7 +11,7 @@ import { ChatPageShell } from "@/components/staff/chats-next/ChatPageShell";
 export function CaseChatNextFailure({ forbidden, retryHref }: Readonly<{ forbidden: boolean; retryHref: string }>) {
   return (
     <ChatPageShell variant="messages" title="Переписка" testId="v3-messages-next">
-      <div role="alert" className="rounded-card border border-border bg-surface" data-testid="case-chat-error">
+      <div role="alert" className="mx-4 rounded-card border border-border bg-surface sm:mx-6" data-testid="case-chat-error">
         <EmptyState
           tone="danger"
           title={forbidden ? "Доступ к перепискам изменился. Обновите страницу." : "Не удалось загрузить переписки. Обновите страницу."}

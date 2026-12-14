@@ -10,19 +10,20 @@ import { CasesCard, MoneyCard, PortalCard, SalesCard } from "./OverviewCards";
  */
 export function ReportsOverviewView({ overview }: Readonly<{ overview: ReportsOverview }>) {
   const { signals } = overview;
+  const wide = overview.money ? "@6xl:grid-cols-4" : "@6xl:grid-cols-3";
   return (
     <div className="grid min-w-0 gap-4 @3xl:gap-5" data-testid="reports-overview">
-      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @3xl:gap-5 @6xl:grid-cols-4">
+      <div className={`grid grid-cols-1 gap-4 @3xl:grid-cols-2 @3xl:gap-5 ${wide}`}>
         <SalesCard data={overview.sales} />
         {overview.money ? <MoneyCard data={overview.money} /> : null}
         <CasesCard data={overview.cases} />
         <PortalCard data={overview.portal} />
       </div>
       <section className="v3-soft-card min-w-0 p-5 @3xl:p-6" aria-labelledby="overview-attention" data-testid="overview-attention">
-        <h2 id="overview-attention" className="flex items-center gap-2 t-section">
-          Требует внимания
-          {signals.length > 0 ? <span className="v3-soft-count tabular-nums">{signals.length}</span> : null}
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 id="overview-attention" className="t-section">Требует внимания</h2>
+          {signals.length > 0 ? <span className="v3-soft-count tabular-nums" aria-hidden="true">{signals.length}</span> : null}
+        </div>
         {signals.length === 0 ? (
           <p className="mt-3 t-body-compact text-fg-2">Срочного нет.</p>
         ) : (

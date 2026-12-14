@@ -35,16 +35,16 @@ export function SalesCard({ data }: Readonly<{ data: SalesOverview | Unavailable
   if (data.status !== "ready") return <Failed title="Продажи за месяц" />;
   const left = data.target !== null && data.sales < data.target ? data.target - data.sales : null;
   return (
-    <div className={`${CARD} flex items-center justify-between gap-4`} data-testid="overview-sales">
-      <div className="min-w-0">
-        <Label text={`Продажи за ${data.month}`} help="Записи «Отчёта продаж» с датой продажи в этом месяце против плана месяца. Темп: продажи на сегодня, делённые на прошедшие дни и умноженные на дни месяца." />
+    <div className={CARD} data-testid="overview-sales">
+      <Label text={`Продажи за ${data.month}`} help="Записи «Отчёта продаж» с датой продажи в этом месяце против плана месяца. Темп: продажи на сегодня, делённые на прошедшие дни и умноженные на дни месяца." />
+      <div className="flex items-center justify-between gap-4">
         <Big value={n(data.sales)} unit={data.target !== null ? `из ${n(data.target)}` : undefined} />
-        <p className="mt-3 t-body-compact text-fg-2">
-          {data.target === null ? "План месяца не задан"
-            : [data.pace !== null ? `по темпу ${n(data.pace)}` : null, left !== null ? `до плана ${n(left)}` : "план выполнен", `${n(data.daysLeft)} дн. до конца месяца`].filter(Boolean).join(" · ")}
-        </p>
+        {data.percent !== null ? <PlanRing percent={data.percent} size={72} caption="плана" /> : null}
       </div>
-      {data.percent !== null ? <PlanRing percent={data.percent} caption="плана" /> : null}
+      <p className="mt-3 t-body-compact text-fg-2">
+        {data.target === null ? "План месяца не задан"
+          : [data.pace !== null ? `по темпу ${n(data.pace)}` : null, left !== null ? `до плана ${n(left)}` : "план выполнен", `${n(data.daysLeft)} дн. до конца месяца`].filter(Boolean).join(" · ")}
+      </p>
     </div>
   );
 }
@@ -75,13 +75,15 @@ export function CasesCard({ data }: Readonly<{ data: CasesOverview | Unavailable
 export function PortalCard({ data }: Readonly<{ data: PortalOverview | Unavailable }>) {
   if (data.status !== "ready") return <Failed title="Заходили в кабинет" />;
   return (
-    <div className={`${CARD} flex items-center justify-between gap-4`} data-testid="overview-portal">
-      <div className="min-w-0">
-        <Label text="Заходили в кабинет" help="Студенты с открытым кабинетом, которые хотя бы раз в него вошли." />
-        <Big value={n(data.visited)} unit={`из ${n(data.open)}`} />
+    <div className={CARD} data-testid="overview-portal">
+      <Label text="Заходили в кабинет" help="Студенты с открытым кабинетом, которые хотя бы раз в него вошли." />
+      {data.open === 0 ? <p className="mt-3 t-body-compact text-fg-2">Открытых дел пока нет</p> : <>
+        <div className="flex items-center justify-between gap-4">
+          <Big value={n(data.visited)} unit={`из ${n(data.open)}`} />
+          {data.percent !== null ? <PlanRing percent={data.percent} size={72} /> : null}
+        </div>
         <p className="mt-3 t-body-compact text-fg-2">{data.never > 0 ? `ни разу не входили ${n(data.never)}` : "входили все"}</p>
-      </div>
-      {data.percent !== null ? <PlanRing percent={data.percent} size={72} /> : null}
+      </>}
     </div>
   );
 }

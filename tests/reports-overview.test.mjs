@@ -122,6 +122,10 @@ test("the screen: four cards, the urgent row has a word for screen readers, an e
   assert.doesNotMatch(html, /\b(documents|visa|pending|unavailable|overdue)\b/u);
   const calm = renderToStaticMarkup(createElement(ReportsOverviewView, { overview: { ...reportsOverview(input()), signals: [] } }));
   assert.match(calm, /Срочного нет\./u);
+  const empty = reportsOverview(input());
+  const none = renderToStaticMarkup(createElement(ReportsOverviewView, { overview: { ...empty, portal: { status: "ready", open: 0, visited: 0, percent: null, never: 0 } } }));
+  assert.match(none, /Открытых дел пока нет/u);
+  assert.doesNotMatch(none, /входили все|из 0/u);
 });
 
 test("only the real admin gets «Главное», first and by default; others and role preview do not", async () => {

@@ -342,26 +342,21 @@ test("ссылка финансового отчёта: меню (layout) и с�
 
 /* ------------------------------------------------------------------ «Финансы»: независимое читается вместе */
 
-test("`/finance`: ссылка отчёта и очередь чеков стартуют вместе, а не друг за другом", async () => {
-  const link = deferred();
-  const receipts = deferred();
+test("`/finance`: у админа читается только ссылка отчёта; очередь чеков страница не читает (вкладки «Чеки на проверке» нет с 15.12)", async () => {
   const started = [];
   const SalesTabView = () => null;
   const load = loader({
     "@/lib/platform-guards": { requireV3PageActor: async () => admin },
-    "@/lib/v3/report-links-source": { readReportLink: () => { started.push("link"); return link.promise; } },
-    "@/lib/v3/student-receipts-source": { readStudentReceiptQueue: () => { started.push("receipts"); return receipts.promise; } },
+    "@/lib/v3/report-links-source": { readReportLink: async () => { started.push("link"); return { status: "denied" }; } },
+    "@/lib/v3/student-receipts-source": { readStudentReceiptQueue: async () => { started.push("receipts"); return null; } },
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => ({ status: "denied" }) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView },
     "@/components/staff/finance-next/FinanceNextLazy": { FinanceNextLazy: () => null },
     "@/components/staff/finance-next/FinanceTabs": { FinanceTabs: () => null },
+    "@/components/staff/reports-overview/OverviewTabView": { OverviewTabView: () => null },
   });
-  const pending = load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve({}) });
-  await flush();
-  assert.deepEqual(started, ["link", "receipts"], "оба чтения начаты, хотя первое ещё не ответило");
-  link.resolve({ status: "denied" });
-  receipts.resolve({ status: "forbidden" });
-  await pending;
+  await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve({ tab: "sales" }) });
+  assert.deepEqual(started, ["link"]);
 });
 
 test("`/finance`: роль без финансовых вкладок не читает ни ссылку, ни чеки", async () => {

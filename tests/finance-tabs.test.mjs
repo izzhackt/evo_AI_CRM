@@ -98,8 +98,8 @@ test("the Admin and an accountant who reads the register see all three tabs, the
   for (const actor of [accountantWithRegister, admin]) {
     const first = await financePage(actor, actor === admin ? "sales" : null);
     assert.equal(first.sales, true);
-    // «Главное» (tests/reports-overview.test.mjs) и «Порталы и приложение» (tests/reports-portals.test.mjs) видит только настоящий Admin.
-    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", "Финансовый отчёт", "Долги студентов", ...(actor === admin ? ["Порталы и приложение", "Отделы"] : [])]);
+    // «Главное» (tests/reports-overview.test.mjs) и «Отделы» видит только настоящий Admin; «Чеки на проверке» и «Порталы и приложение» убраны 15.12.
+    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", "Финансовый отчёт", "Долги студентов", ...(actor === admin ? ["Отделы"] : [])]);
     assert.match(first.tabs, /<a aria-current="page"[^>]*href="\/finance\?tab=sales"/u);
     const finance = await financePage(actor, "finance");
     assert.match(finance.html, /Отчёт ещё не подключён\./u);

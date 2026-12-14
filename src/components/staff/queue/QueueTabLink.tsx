@@ -1,10 +1,16 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import Link, { useLinkStatus } from "next/link";
+import * as NextLink from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { isRepeatTabClick } from "@/lib/tab-click";
+
+const Link = NextLink.default;
+const NOT_PENDING = Object.freeze({ pending: false });
+// Статус перехода ссылки. Заглушки `next/link` в тестах отрисовки его не дают: тогда вкладка просто не показывает загрузку.
+const useLinkStatus: () => Readonly<{ pending: boolean }> =
+  typeof NextLink.useLinkStatus === "function" ? NextLink.useLinkStatus : () => NOT_PENDING;
 
 /**
  * Ссылка вкладки-вида (`QueueViewTabs`): пока сервер отвечает, на ней крутится значок загрузки, а повторное нажатие (на

@@ -94,12 +94,12 @@ test("a salesperson sees only «Отчёт продаж»: no finance tab, no fi
   }
 });
 
-test("the Admin and an accountant who reads the register see all three tabs, the default is the first («Отчёт продаж»), the others open on their address", async () => {
+test("the Admin and an accountant who reads the register see all three tabs, the default is the first (the Admin's «Главное», otherwise «Отчёт продаж»), the others open on their address", async () => {
   for (const actor of [accountantWithRegister, admin]) {
-    const first = await financePage(actor, null);
+    const first = await financePage(actor, actor === admin ? "sales" : null);
     assert.equal(first.sales, true);
-    // Вкладку «Порталы и приложение» (миграция 410) видит только настоящий Admin; её проверяет tests/reports-portals.test.mjs.
-    assert.deepEqual(labels(first.tabs), ["Отчёт продаж", "Финансовый отчёт", "Долги студентов", ...(actor === admin ? ["Порталы и приложение", "Отделы"] : [])]);
+    // «Главное» (tests/reports-overview.test.mjs) и «Порталы и приложение» (tests/reports-portals.test.mjs) видит только настоящий Admin.
+    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", "Финансовый отчёт", "Долги студентов", ...(actor === admin ? ["Порталы и приложение", "Отделы"] : [])]);
     assert.match(first.tabs, /<a aria-current="page"[^>]*href="\/finance\?tab=sales"/u);
     const finance = await financePage(actor, "finance");
     assert.match(finance.html, /Отчёт ещё не подключён\./u);

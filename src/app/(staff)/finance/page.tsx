@@ -1,6 +1,7 @@
 import { FinanceNextLazy } from "@/components/staff/finance-next/FinanceNextLazy";
 import { FinanceTabs, type FinanceTabKey } from "@/components/staff/finance-next/FinanceTabs";
 import { DepartmentsTabView } from "@/components/staff/finance-next/DepartmentsTabView";
+import { OverviewTabView } from "@/components/staff/reports-overview/OverviewTabView";
 import { SalesTabView } from "@/components/staff/sales-next/SalesTabView";
 import { staffCanDepartmentsTab, staffCanFinanceTabHint, staffCanSalesTab } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
@@ -36,6 +37,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     hint ? readStudentReceiptQueue(actor) : Promise.resolve(null),
   ]);
   const keys: FinanceTabKey[] = [
+    // «Главное» (выбор владельца 14.12.2026, направление «Мягкие карточки»): сводка из чтений, открытых только настоящему админу.
+    ...(staffCanDepartmentsTab(actor) ? ["overview" as const] : []),
     ...(staffCanSalesTab(actor) ? ["sales" as const] : []),
     ...(finance.status !== "denied" ? ["finance" as const, "debts" as const] : []),
     ...(receipts?.status === "ok" ? ["receipts" as const] : []),
@@ -47,6 +50,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const tabs = current ? <FinanceTabs tabs={keys} current={current} receiptsCount={receipts?.status === "ok" ? receipts.queue.total : null} /> : null;
   if (current === "sales") return <SalesTabView actor={actor} query={query} tabs={tabs} />;
   if (current === "departments") return <DepartmentsTabView actor={actor} tabs={tabs} />;
+  if (current === "overview") return <OverviewTabView actor={actor} tabs={tabs} receiptsPending={receipts?.status === "ok" ? receipts.queue.total : null} />;
   const isAdmin = actor.systemRole === "admin";
   const source = "Цифры — из Google Таблицы финансиста, а не из CRM. Они могут не совпадать с «Отчётом продаж» и вкладкой «Деньги».";
   const adminNote = "Отчёт открывает Google, а не CRM. Снятие роли в CRM не закрывает отчёт: когда человек уходит, уберите его в «Поделиться» отчёта и таблицы.";

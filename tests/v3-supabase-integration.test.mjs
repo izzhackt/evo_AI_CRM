@@ -94,7 +94,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "pipeline-return.ts", // #1064 (26.09.2026)
     "pipeline-source.ts",
     "portal-source.ts",
-    "portal-usage-source.ts", // «Порталы и приложение» во вкладке «Отчётов» (410, 08.12.2026): platform.portal_usage_report_v1, session
+    "portal-usage-source.ts", // заходы на портал для «Главного» «Отчётов» (410): platform.portal_usage_report_v1, session
     "possible-duplicates.ts", // предупреждение о дубле студента (07.11.2026)
     "profile-activity-parse.ts", // 03.12.2026: pure parser of the case journal RPC, split out of profile-activity-source.ts (no server-only, no I/O)
     "profile-activity-source.ts",

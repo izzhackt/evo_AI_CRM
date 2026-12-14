@@ -65,7 +65,6 @@ const input = (over = {}) => ({
   ] } },
   departments: departments(),
   debts: { status: "available", debts: { rows: [], totals: [], rowCount: 3, truncated: false }, rates: null },
-  receiptsPending: 2,
   portal: portal(),
   ...over,
 });
@@ -83,11 +82,12 @@ test("the cards come from the reads: plan share, pace from day 7, money per curr
 
 test("«Требует внимания» lists only what is non-zero, urgent first, each with a place to go", () => {
   const o = reportsOverview(input());
-  assert.deepEqual(o.signals.map((s) => s.id), ["pace", "overdue", "documents", "debts", "receipts", "never", "registrations"]);
+  assert.deepEqual(o.signals.map((s) => s.id), ["pace", "overdue", "documents", "debts", "registrations"]);
   assert.deepEqual(o.signals.filter((s) => s.urgent).map((s) => s.id), ["pace", "overdue"]);
   assert.equal(o.signals[0].value, "13 из 20");
-  for (const s of o.signals) assert.match(s.href, /^\/finance\?tab=(sales|departments|debts|receipts|portals)$/u);
-  const calm = reportsOverview(input({ departments: departments(0, 0), debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false }, rates: null }, receiptsPending: 0, portal: portal(0, 0), target: 5 }));
+  for (const s of o.signals) assert.match(s.href, /^\/finance\?tab=(sales|departments|debts)$|^\/requests\?source=platform_application$/u);
+  assert.equal(o.signals.find((s) => s.id === "registrations").href, "/requests?source=platform_application", "registrations are decided in «Заявки»");
+  const calm = reportsOverview(input({ departments: departments(0, 0), debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false }, rates: null }, portal: portal(0, 0), target: 5 }));
   assert.deepEqual(calm.signals, [], "the plan is already met, nothing is overdue or waiting");
 });
 
@@ -102,11 +102,11 @@ test("no guess: no pace before day 7 or without a plan, no plan share without a 
 });
 
 test("a failed read is said, not drawn as zero; a role without the money summary gets no money card", () => {
-  const o = reportsOverview(input({ sales: { status: "unavailable" }, departments: { status: "unavailable" }, receiptsPending: null, payments: { status: "unavailable" } }));
+  const o = reportsOverview(input({ sales: { status: "unavailable" }, departments: { status: "unavailable" }, payments: { status: "unavailable" } }));
   assert.equal(o.sales.status, "unavailable");
   assert.equal(o.cases.status, "unavailable");
   assert.equal(o.money.status, "unavailable");
-  assert.equal(o.missing, 4);
+  assert.equal(o.missing, 3);
   assert.equal(reportsOverview(input({ target: "unavailable" })).sales.status, "unavailable");
   assert.equal(reportsOverview(input({ payments: { status: "denied" } })).money, null);
 });
@@ -139,7 +139,6 @@ test("only the real admin gets «Главное», first and by default; others 
       "@/lib/platform-guards": { requireV3PageActor: async () => actor },
       "@/lib/v3/report-links-source": { readReportLink: async () => ({ status: "denied" }) },
       "@/lib/v3/student-debts-source": { readStudentDebts: async () => ({ status: "denied" }) },
-      "@/lib/v3/student-receipts-source": { readStudentReceiptQueue: async () => null },
       "@/components/staff/sales-next/SalesTabView": { SalesTabView },
       "@/components/staff/reports-overview/OverviewTabView": { OverviewTabView },
     });

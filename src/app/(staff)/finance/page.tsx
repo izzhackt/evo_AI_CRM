@@ -7,10 +7,7 @@ import { staffCanDepartmentsTab, staffCanFinanceTabHint, staffCanSalesTab } from
 import { requireV3PageActor } from "@/lib/platform-guards";
 import type { ReportLinkRead } from "@/lib/report-link-contract";
 import { readReportLink } from "@/lib/v3/report-links-source";
-import { readPortalUsage, staffCanPortalUsageTab } from "@/lib/v3/portal-usage-source";
 import { readStudentDebts } from "@/lib/v3/student-debts-source";
-import { readStudentReceiptQueue } from "@/lib/v3/student-receipts-source";
-import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Отчёты" };
@@ -29,36 +26,28 @@ export const metadata = { title: "Отчёты" };
 export default async function FinancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const actor = await requireV3PageActor("/finance");
   const query = await searchParams;
-  // «Чеки на проверке» (миграция 358): общая очередь для администратора и держателя полного чтения финансов; что видно и что можно
-  // решить, считает база (чтение блока «Договор и оплата»). Бейдж - число чеков, ждущих решения. Оба чтения независимы: идут вместе.
-  const hint = staffCanFinanceTabHint(actor);
-  const [finance, receipts] = await Promise.all([
-    hint ? readReportLink(actor, "finance") : Promise.resolve<ReportLinkRead>({ status: "denied" }),
-    hint ? readStudentReceiptQueue(actor) : Promise.resolve(null),
-  ]);
+  // Вкладки «Чеки на проверке» и «Порталы и приложение» убраны по слову владельца 15.12.2026: чек студента решают в карточке студента
+  // («Договор и оплата»), регистрации — в «Заявках», доля заходов на портал — карточка «Главного».
+  const finance: ReportLinkRead = staffCanFinanceTabHint(actor) ? await readReportLink(actor, "finance") : { status: "denied" };
   const keys: FinanceTabKey[] = [
     // «Главное» (выбор владельца 14.12.2026, направление «Мягкие карточки»): сводка из чтений, открытых только настоящему админу.
     ...(staffCanDepartmentsTab(actor) ? ["overview" as const] : []),
     ...(staffCanSalesTab(actor) ? ["sales" as const] : []),
     ...(finance.status !== "denied" ? ["finance" as const, "debts" as const] : []),
-    ...(receipts?.status === "ok" ? ["receipts" as const] : []),
-    ...(staffCanPortalUsageTab(actor) ? ["portals" as const] : []),
     ...(staffCanDepartmentsTab(actor) ? ["departments" as const] : []),
   ];
   const requested = typeof query.tab === "string" ? query.tab : null;
   const current = keys.find((key) => key === requested) ?? keys[0] ?? null;
-  const tabs = current ? <FinanceTabs tabs={keys} current={current} receiptsCount={receipts?.status === "ok" ? receipts.queue.total : null} /> : null;
+  const tabs = current ? <FinanceTabs tabs={keys} current={current} /> : null;
   if (current === "sales") return <SalesTabView actor={actor} query={query} tabs={tabs} />;
   if (current === "departments") return <DepartmentsTabView actor={actor} tabs={tabs} />;
-  if (current === "overview") return <OverviewTabView actor={actor} tabs={tabs} receiptsPending={receipts?.status === "ok" ? receipts.queue.total : null} />;
+  if (current === "overview") return <OverviewTabView actor={actor} tabs={tabs} />;
   const isAdmin = actor.systemRole === "admin";
   const source = "Цифры — из Google Таблицы финансиста, а не из CRM. Они могут не совпадать с «Отчётом продаж» и вкладкой «Деньги».";
   const adminNote = "Отчёт открывает Google, а не CRM. Снятие роли в CRM не закрывает отчёт: когда человек уходит, уберите его в «Поделиться» отчёта и таблицы.";
   // «Новый вид» (единственный вид, #1327): отчёт в карточке набора; право на чтение решает база, «Нет доступа» рисует сам экран.
   return (
-    <FinanceNextLazy tabs={tabs} current={current === "finance" || current === "debts" || current === "receipts" || current === "portals" ? current : null}
-      receipts={current === "receipts" && receipts?.status === "ok" ? receipts.queue : null} today={dayInOrganizationTimezone(new Date())} finance={current === "finance" ? finance : null}
-      portals={current === "portals" ? await readPortalUsage(actor) : null}
+    <FinanceNextLazy tabs={tabs} current={current === "finance" || current === "debts" ? current : null} finance={current === "finance" ? finance : null}
       debts={current === "debts" ? await readStudentDebts(actor) : null} isAdmin={isAdmin} source={source} adminNote={isAdmin ? adminNote : null} />
   );
 }

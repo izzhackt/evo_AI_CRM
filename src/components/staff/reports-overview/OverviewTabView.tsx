@@ -14,11 +14,10 @@ import { ReportsOverviewView } from "./ReportsOverviewView";
 
 /**
  * Вкладка «Главное» (только настоящий админ): шесть готовых чтений базы идут вместе, страница ничего не придумывает. Месяц — текущий
- * по поясу организации; дела, долги и кабинеты — на сегодня. Очередь чеков страница уже прочитала для счётчика вкладки — её число
- * приходит сюда, второго чтения нет.
+ * по поясу организации; дела, долги и порталы — на сегодня.
  */
-export async function OverviewTabView({ actor, tabs, receiptsPending }: Readonly<{
-  actor: ActivePlatformActor; tabs: React.ReactNode; receiptsPending: number | null;
+export async function OverviewTabView({ actor, tabs }: Readonly<{
+  actor: ActivePlatformActor; tabs: React.ReactNode;
 }>) {
   const today = dayInOrganizationTimezone(new Date());
   const [year, month] = today.split("-").map(Number);
@@ -32,7 +31,7 @@ export async function OverviewTabView({ actor, tabs, receiptsPending }: Readonly
     readPortalUsage(actor),
   ]);
   const overview = reportsOverview({
-    today, sales, payments, departments, debts, receiptsPending, portal,
+    today, sales, payments, departments, debts, portal,
     target: management.status === "ready" ? management.data.target?.targetCount ?? null : "unavailable",
   });
   return (

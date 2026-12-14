@@ -21,8 +21,6 @@ export type OverviewInputs = Readonly<{
   payments: MonthReceivedRead;
   departments: DepartmentReportsRead;
   debts: StudentDebtsRead;
-  /** Чеков ждут решения; `null` — очередь не прочитана. */
-  receiptsPending: number | null;
   portal: PortalUsageRead;
 }>;
 
@@ -110,17 +108,13 @@ export function reportsOverview(input: OverviewInputs): ReportsOverview {
     if (students > 0) signals.push({ id: "debts", urgent: false, text: "Студенты с долгом по договору", value: n(students), href: tab("debts"), action: "Долги" });
   } else missing += 1;
 
-  if (input.receiptsPending === null) missing += 1;
-  else if (input.receiptsPending > 0) signals.push({ id: "receipts", urgent: false, text: "Чеки студентов ждут проверки", value: n(input.receiptsPending), href: tab("receipts"), action: "Чеки" });
-
   let portal: PortalOverview | Unavailable = { status: "unavailable" };
   if (input.portal.status === "available") {
     const { open, neverSignedIn } = input.portal.usage.cases;
     const visited = Math.max(0, open - neverSignedIn);
     portal = { status: "ready", open, visited, percent: open > 0 ? Math.round((visited / open) * 100) : null, never: neverSignedIn };
-    if (neverSignedIn > 0) signals.push({ id: "never", urgent: false, text: "Студенты ни разу не заходили на портал", value: n(neverSignedIn), href: tab("portals"), action: "Порталы" });
     const pending = input.portal.usage.registrations.pending;
-    if (pending > 0) signals.push({ id: "registrations", urgent: false, text: "Регистрации студентов ждут решения", value: n(pending), href: tab("portals"), action: "Порталы" });
+    if (pending > 0) signals.push({ id: "registrations", urgent: false, text: "Регистрации студентов ждут решения", value: n(pending), href: "/requests?source=platform_application", action: "Заявки" });
   } else missing += 1;
 
   signals.sort((a, b) => Number(b.urgent) - Number(a.urgent));

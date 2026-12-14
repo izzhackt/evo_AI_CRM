@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { QueueTabLink } from "./QueueTabLink";
 import { QueueTabStrip } from "./QueueTabStrip";
 
 export type QueueTab = Readonly<{
@@ -38,15 +37,14 @@ export function QueueViewTabs({ label, tabs, id, focusable = false, pinnedKey }:
       <ul className="flex min-w-max items-center gap-1" data-tab-ring="inset">
         {tabs.map((tab) => (
           <li key={tab.key} {...(tab.key === pinnedKey ? { "data-tab-pin": "", className: "@2xl:sticky @2xl:end-0 @2xl:bg-bg @2xl:ps-2" } : {})}>
-            <Link
+            <QueueTabLink
               href={tab.href}
-              scroll={false}
-              aria-current={tab.current ? "page" : undefined}
+              current={tab.current}
               className="v3-choice inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-nav px-3 t-label text-fg-2 hover:bg-surface-2 hover:text-fg"
             >
               {tab.label}
               {tab.count !== null ? <span className="tabular-nums text-fg-3">{tab.count}</span> : null}
-            </Link>
+            </QueueTabLink>
           </li>
         ))}
       </ul>

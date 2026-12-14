@@ -18,8 +18,8 @@ export const CASE_TAG_NAME_MAX = 60;
 export const ADMISSIONS_BOARD_FACTS_MAX = 400;
 
 export type CaseTag = Readonly<{ id: string; name: string }>;
-/** Тег в списке организации: сколько активных дел с ним видит читатель. */
-export type CaseTagOption = CaseTag & Readonly<{ cases: number }>;
+/** Тег в списке организации (меню «Тег» доски, выбор в деле). Число дел с тегом не читается (444): его нигде не показывают. */
+export type CaseTagOption = CaseTag;
 /** Кабинет дела для фильтра доски: нет кабинета, не входил, входил; null — состояние этому сотруднику не показывается. */
 export type AdmissionsBoardCabinet = "none" | "never" | "signed_in";
 export type AdmissionsBoardFacts = Readonly<{
@@ -48,14 +48,12 @@ function parseTag(raw: unknown): CaseTag | null {
   return name === null ? null : { id: raw.id.toLowerCase(), name };
 }
 
-/** Ответ `case_tags_v1`: теги организации по имени; испорченный элемент пропускается. */
+/** Ответ `case_tags_v1`: теги организации по имени; испорченный элемент пропускается, лишние ключи (`cases` до 444) — тоже. */
 export function parseCaseTagOptions(data: unknown): readonly CaseTagOption[] {
   if (!isRecord(data) || !Array.isArray(data.tags)) return [];
   return data.tags.flatMap((raw) => {
     const tag = parseTag(raw);
-    if (!tag || !isRecord(raw)) return [];
-    const cases = typeof raw.cases === "number" && Number.isSafeInteger(raw.cases) && raw.cases >= 0 ? raw.cases : 0;
-    return [{ ...tag, cases }];
+    return tag ? [tag] : [];
   });
 }
 

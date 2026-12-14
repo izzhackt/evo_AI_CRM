@@ -783,7 +783,7 @@ test("the layout computes `financeSection` next to the existing reads and hands 
   let menuCookie;
   const make = (actor, finance) => loader({
     "next/headers": { cookies: async () => ({ get: (name) => (menuCookie === undefined ? undefined : { name, value: menuCookie }) }) },
-    "./staff.css": {}, "./ai-agent.css": {},
+    "./staff.css": {}, "./ai-agent.css": {}, "./reports-overview.css": {},
     "@/components/ServerReleaseMark": { ServerReleaseMark: () => null },
     "@/components/staff/AppShell": { AppShell: (props) => { shellProps.push(props); return null; } },
     "@/lib/platform-guards": { requirePlatformStaffActor: async () => actor },

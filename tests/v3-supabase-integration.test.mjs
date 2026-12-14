@@ -82,6 +82,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "manual-lead-source.ts",
     "marketing-next-props.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
+    "month-received-source.ts", // «Отчёты → Главное»: «Получено за месяц» (445, 14.12.2026): RPC сотрудника от его имени
     "navigation.ts",
     "parent-phone-lookalikes-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "pending-receipts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
@@ -101,6 +102,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-source.ts",
     "quick-replies.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
+    "reports-overview.ts", // «Отчёты → Главное» (14.12.2026): чистая модель без Supabase
     "requests-queue-source.ts",
     "requests-source.ts",
     "requests-view.ts",
@@ -206,6 +208,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "lead-timeline-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "manual-lead-source.ts",
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
+    "month-received-source.ts", // «Отчёты → Главное»: «Получено за месяц» (445, 14.12.2026): RPC сотрудника от его имени
     "parent-phone-lookalikes-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "pending-receipts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     // operations-source.ts retired by #1067 (26.09.2026): see the file

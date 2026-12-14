@@ -1,10 +1,9 @@
 import { PageShell } from "@/components/kit";
 import { salesHeadlinePeriod } from "@/components/staff/SalesPeriodHeadline";
-import type { MonthlyPaymentSummaryRead } from "@/lib/platform-finance-entry-contract";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { readDepartmentReports } from "@/lib/v3/department-reports-source";
-import { readMonthlyPaymentSummary } from "@/lib/v3/finance-entry-source";
+import { readMonthReceived } from "@/lib/v3/month-received-source";
 import { readPortalUsage } from "@/lib/v3/portal-usage-source";
 import { reportsOverview } from "@/lib/v3/reports-overview";
 import { readSalesCount } from "@/lib/v3/sales-numbers-source";
@@ -27,7 +26,7 @@ export async function OverviewTabView({ actor, tabs, receiptsPending }: Readonly
   const [sales, management, payments, departments, debts, portal] = await Promise.all([
     readSalesCount(actor, period),
     readSalesRegisterManagement(actor, period.from),
-    readMonthlyPaymentSummary(actor, year, month).catch((): "unavailable" => "unavailable") as Promise<MonthlyPaymentSummaryRead | "unavailable">,
+    readMonthReceived(actor, year, month),
     readDepartmentReports(actor, period, today),
     readStudentDebts(actor),
     readPortalUsage(actor),

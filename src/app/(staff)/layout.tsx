@@ -14,6 +14,7 @@ import { readStaffNotificationsForActor } from "@/lib/v3/staff-notification-sour
 
 import "./staff.css";
 import "./ai-agent.css";
+import "./reports-overview.css";
 
 /**
  * Один вид вкладки браузера для всего staff CRM: «<Раздел> — EVO CRM».

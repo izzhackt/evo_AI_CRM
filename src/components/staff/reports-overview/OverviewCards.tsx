@@ -53,7 +53,7 @@ export function MoneyCard({ data }: Readonly<{ data: MoneyOverview | Unavailable
   const [first, ...rest] = data.lines;
   return (
     <div className={CARD} data-testid="overview-money">
-      <Label text={`Получено за ${data.month}`} help="Подтверждённые платежи студентов по дате оплаты. Каждая валюта отдельно: валюты не складываются." />
+      <Label text={`Получено за ${data.month}`} help="Деньги студентов за месяц: платежи в делах по дате оплаты и оплата при продаже из «Отчёта продаж» за этот месяц. Если одни деньги записаны и там и там, берётся большая запись. Каждая валюта отдельно: валюты не складываются." />
       {first ? <Big value={first.amount} /> : <p className="mt-3 t-body-compact text-fg-2">Платежей в этом месяце пока нет</p>}
       {rest.length > 0 ? <ul className="mt-2 grid gap-0.5 t-body-compact tabular-nums text-fg-2">{rest.map((line) => <li key={line.currency}>{line.amount}</li>)}</ul> : null}
     </div>

@@ -1,5 +1,5 @@
 import type { DepartmentReportsRead } from "../department-reports-contract.ts";
-import type { MonthlyPaymentSummaryRead } from "../platform-finance-entry-contract.ts";
+import type { MonthReceivedRead } from "../month-received-contract.ts";
 import type { PortalUsageRead } from "../portal-usage-contract.ts";
 import type { SalesCountRead } from "../sales-numbers-contract.ts";
 import type { StudentDebtsRead } from "../student-debts-contract.ts";
@@ -17,7 +17,8 @@ export type OverviewInputs = Readonly<{
   sales: SalesCountRead;
   /** План продаж месяца (число): `null` — не задан, `"unavailable"` — не прочитан. */
   target: number | null | "unavailable";
-  payments: MonthlyPaymentSummaryRead | "unavailable";
+  /** «Получено за месяц» из дел и «Отчёта продаж» (445); `denied` — карточки нет. */
+  payments: MonthReceivedRead;
   departments: DepartmentReportsRead;
   debts: StudentDebtsRead;
   /** Чеков ждут решения; `null` — очередь не прочитана. */
@@ -86,10 +87,9 @@ export function reportsOverview(input: OverviewInputs): ReportsOverview {
   } else missing += 1;
 
   let money: MoneyOverview | Unavailable | null = null;
-  if (input.payments === "unavailable") { money = { status: "unavailable" }; missing += 1; }
-  else if (input.payments.status === "ready") {
-    const lines = input.payments.totals.filter((t) => BigInt(t.paymentsMinor) > BigInt(0))
-      .map((t) => ({ currency: t.currency, amount: moneyText(t.paymentsMinor, t.currency) }));
+  if (input.payments.status === "unavailable") { money = { status: "unavailable" }; missing += 1; }
+  else if (input.payments.status === "available") {
+    const lines = input.payments.received.totals.map((t) => ({ currency: t.currency, amount: moneyText(t.receivedMinor, t.currency) }));
     money = { status: "ready", month: monthWord, lines };
   }
 

@@ -11,7 +11,9 @@ export const STAFF_PAGES = [
   { path: "/admissions-requests", finalPath: "/requests", anchor: { testIds: ["v3-requests", "requests-queue"], text: ["Ждут разбора"] } },
   { path: "/calendar", anchor: { testIds: ["v3-calendar-next", "v3-calendar-week-strip"] } },
   { path: "/tasks", anchor: { testIds: ["v3-tasks-next", "task-queue-next"] } },
-  { path: "/finance", anchor: { testIds: ["v3-sales-summary"], text: ["Отчёт продаж"] } },
+  // У Admin «Отчёты» открываются на «Главном» (14.12.2026); «Отчёт продаж» — своей вкладкой.
+  { path: "/finance", anchor: { testIds: ["reports-overview"], text: ["Требует внимания"] } },
+  { path: "/finance?tab=sales", anchor: { testIds: ["v3-sales-summary"], text: ["Отчёт продаж"] } },
   { path: "/finance?tab=debts", anchor: { testIds: ["v3-student-debts"], text: ["договоры 1 000 USD, оплачено 400 USD"] } },
   // Каркас страницы (`UniversityFrame`) есть и у пустого списка: проверяем засеянные вузы.
   { path: "/universities", anchor: { testIds: ["v3-universities-next"], text: ["Test University Alpha", "Test University Beta", "Test University Gamma"] } },

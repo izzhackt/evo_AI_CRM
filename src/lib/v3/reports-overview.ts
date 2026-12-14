@@ -118,7 +118,7 @@ export function reportsOverview(input: OverviewInputs): ReportsOverview {
     const { open, neverSignedIn } = input.portal.usage.cases;
     const visited = Math.max(0, open - neverSignedIn);
     portal = { status: "ready", open, visited, percent: open > 0 ? Math.round((visited / open) * 100) : null, never: neverSignedIn };
-    if (neverSignedIn > 0) signals.push({ id: "never", urgent: false, text: "Студенты ни разу не заходили в кабинет", value: n(neverSignedIn), href: tab("portals"), action: "Порталы" });
+    if (neverSignedIn > 0) signals.push({ id: "never", urgent: false, text: "Студенты ни разу не заходили на портал", value: n(neverSignedIn), href: tab("portals"), action: "Порталы" });
     const pending = input.portal.usage.registrations.pending;
     if (pending > 0) signals.push({ id: "registrations", urgent: false, text: "Регистрации студентов ждут решения", value: n(pending), href: tab("portals"), action: "Порталы" });
   } else missing += 1;

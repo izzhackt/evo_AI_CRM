@@ -33,7 +33,6 @@ function Failed({ title }: Readonly<{ title: string }>) {
 
 export function SalesCard({ data }: Readonly<{ data: SalesOverview | Unavailable }>) {
   if (data.status !== "ready") return <Failed title="Продажи за месяц" />;
-  const left = data.target !== null && data.sales < data.target ? data.target - data.sales : null;
   return (
     <div className={CARD} data-testid="overview-sales">
       <Label text={`Продажи за ${data.month}`} help="Записи «Отчёта продаж» с датой продажи в этом месяце против плана месяца. Темп: продажи на сегодня, делённые на прошедшие дни и умноженные на дни месяца." />
@@ -43,7 +42,7 @@ export function SalesCard({ data }: Readonly<{ data: SalesOverview | Unavailable
       </div>
       <p className="mt-3 t-body-compact text-fg-2">
         {data.target === null ? "План месяца не задан"
-          : [data.pace !== null ? `по темпу ${n(data.pace)}` : null, left !== null ? `до плана ${n(left)}` : "план выполнен", `${n(data.daysLeft)} дн. до конца месяца`].filter(Boolean).join(" · ")}
+          : [data.sales >= data.target ? "план выполнен" : data.pace !== null ? `по темпу выйдет ${n(data.pace)}` : null, `осталось ${n(data.daysLeft)} дн.`].filter(Boolean).join(" · ")}
       </p>
     </div>
   );
@@ -67,17 +66,17 @@ export function CasesCard({ data }: Readonly<{ data: CasesOverview | Unavailable
     <div className={CARD} data-testid="overview-cases">
       <Label text="В работе" help="Открытые дела студентов у кураторов на сегодня." />
       <Big value={n(data.open)} unit="дел" />
-      {data.phases.length > 0 ? <p className="mt-3 t-body-compact text-fg-2">{data.phases.map((p) => `${p.title.toLowerCase()} ${n(p.count)}`).join(" · ")}</p> : null}
+      {data.phases.length > 1 ? <p className="mt-3 t-body-compact text-fg-2">{data.phases.map((p) => `${p.title.toLowerCase()} ${n(p.count)}`).join(" · ")}</p> : null}
     </div>
   );
 }
 
 export function PortalCard({ data }: Readonly<{ data: PortalOverview | Unavailable }>) {
-  if (data.status !== "ready") return <Failed title="Заходили в кабинет" />;
+  if (data.status !== "ready") return <Failed title="Заходили на портал" />;
   return (
     <div className={CARD} data-testid="overview-portal">
-      <Label text="Заходили в кабинет" help="Студенты с открытым кабинетом, которые хотя бы раз в него вошли." />
-      {data.open === 0 ? <p className="mt-3 t-body-compact text-fg-2">Открытых дел пока нет</p> : <>
+      <Label text="Заходили на портал" help="Дела с открытым порталом, где студент хотя бы раз вошёл. Портал открыт, когда к делу привязан студент." />
+      {data.open === 0 ? <p className="mt-3 t-body-compact text-fg-2">Порталы студентам ещё не открыты</p> : <>
         <div className="flex items-center justify-between gap-4">
           <Big value={n(data.visited)} unit={`из ${n(data.open)}`} />
           {data.percent !== null ? <PlanRing percent={data.percent} size={72} /> : null}

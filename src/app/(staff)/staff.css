@@ -1237,7 +1237,7 @@
   white-space: nowrap;
 }
 .v3-world[data-surface="staff"] .v3-soft-figure small {
-  font-size: 16px;
+  font-size: var(--type-body);
   font-weight: 500;
   letter-spacing: 0;
   color: var(--text-2);
@@ -1248,7 +1248,7 @@
   border-radius: 999px;
   padding: 1px 9px;
   background: var(--bg);
-  font-size: 13px;
+  font-size: var(--type-caption);
   font-weight: 500;
   color: var(--text);
 }
@@ -1282,12 +1282,12 @@
   line-height: 1.1;
 }
 .v3-world[data-surface="staff"] .v3-ring-label b {
-  font-size: 18px;
+  font-size: var(--type-section);
   font-weight: 600;
   color: var(--text);
 }
 .v3-world[data-surface="staff"] .v3-ring-label span {
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--text-2);
 }
 .v3-world[data-surface="staff"] .v3-attention-row {
@@ -1311,8 +1311,8 @@
   background: var(--accent);
 }
 .v3-world[data-surface="staff"] .v3-attention-value {
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--type-record-title);
+  line-height: var(--type-record-title-leading);
   font-weight: 600;
   color: var(--text);
   text-align: right;
@@ -1322,7 +1322,7 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--type-label);
   font-weight: 600;
   color: var(--text);
   text-decoration-line: underline;
@@ -1337,10 +1337,14 @@
   .v3-world[data-surface="staff"] .v3-attention-row > :nth-child(2) {
     grid-column: 2 / 4;
   }
+  /* Точка — напротив первой строки текста, а не посередине переноса. */
+  .v3-world[data-surface="staff"] .v3-attention-dot {
+    align-self: start;
+    margin-top: calc((var(--type-body-leading) - 8px) / 2);
+  }
   .v3-world[data-surface="staff"] .v3-attention-value {
     grid-column: 2;
     text-align: left;
-    font-size: 18px;
   }
   .v3-world[data-surface="staff"] .v3-soft-figure {
     font-size: 30px;

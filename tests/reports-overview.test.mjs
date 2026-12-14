@@ -124,7 +124,7 @@ test("the screen: four cards, the urgent row has a word for screen readers, an e
   assert.match(calm, /Срочного нет\./u);
   const empty = reportsOverview(input());
   const none = renderToStaticMarkup(createElement(ReportsOverviewView, { overview: { ...empty, portal: { status: "ready", open: 0, visited: 0, percent: null, never: 0 } } }));
-  assert.match(none, /Открытых дел пока нет/u);
+  assert.match(none, /Порталы студентам ещё не открыты/u);
   assert.doesNotMatch(none, /входили все|из 0/u);
 });
 

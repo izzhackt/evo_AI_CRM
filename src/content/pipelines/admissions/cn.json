@@ -32,6 +32,11 @@
       "key": "predeparture",
       "label": "Билеты & выезд",
       "tab": "visa"
+    },
+    {
+      "key": "arrived",
+      "label": "Прибыл",
+      "tab": "visa"
     }
   ]
 }

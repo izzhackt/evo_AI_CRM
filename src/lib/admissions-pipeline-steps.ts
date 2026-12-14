@@ -184,7 +184,7 @@ export function isStageOnBoard(stage: string | null | undefined, direction?: str
 /**
  * Колонка, в которой показывается дело: его шаг, если он есть на доске, иначе ближайший шаг доски в порядке девяти
  * шагов; при равном расстоянии — более ранний (карточка не забегает вперёд). Китай: `new` и `shortlist` —
- * «Сбор документов», `arrived` — «Билеты & выезд».
+ * «Сбор документов», `scholarship` — «Приглашение».
  */
 export function columnFor(stage: AdmissionsPipelineStage, direction?: string | null): AdmissionsPipelineStage {
   return columnForSteps(pipelineStepsFor(direction), stage);

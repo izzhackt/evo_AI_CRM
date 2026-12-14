@@ -56,10 +56,10 @@ test("one stage set: the owner's sales and admissions words, three phases", () =
   ]);
   // Слово этапа — то же, что у доски и «Студентов»: один словарь.
   for (const stage of ADMISSIONS_TRACK_STAGES) assert.equal(admissionsStageTitle(stage), stageLabel(stage));
-  // Китай (`cn.json`): шесть шагов; дело в шаге, которого у Китая нет, названо словом ближайшей колонки.
+  // Китай (`cn.json`): семь шагов; дело в шаге, которого у Китая нет, названо словом ближайшей колонки.
   assert.equal(admissionsStageTitle("documents", "CN"), "Сбор документов");
   assert.equal(admissionsStageTitle("new", "CN"), "Сбор документов");
-  assert.equal(admissionsStageTitle("arrived", "CN"), "Билеты & выезд");
+  assert.equal(admissionsStageTitle("arrived", "CN"), "Прибыл");
   assert.equal(stagePhase("admissions", "arrived", "CN"), "visa");
   assert.deepEqual(STAGE_PHASE_TITLE, { sales: "Продажи", admission: "Поступление", visa: "Виза и выезд" });
   assert.equal(STAGE_PHASE_TITLE.admission, admissionsPipelineTab("admission"), "phases are the board's tabs");
@@ -83,11 +83,11 @@ test("the stage track marks one current stage and knows nothing it cannot name",
   assert.equal(stageTrack("sales", "handed_off").steps.length, 7);
   assert.equal(stageTrack("admissions", "admissions_validation"), null, "a process-stage key is not a board stage");
   assert.equal(stageTrack("sales", undefined), null);
-  // Дорожка Китая — шесть шагов его доски; дело в `new` стоит на первом, в `arrived` — на последнем.
+  // Дорожка Китая — семь шагов его доски; дело в `new` стоит на первом, в `arrived` — на последнем.
   const china = stageTrack("admissions", "new", "CN");
-  assert.deepEqual(china.steps.map((step) => step.title), ["Сбор документов", "Подача", "Ожидание", "Приглашение", "Виза", "Билеты & выезд"]);
+  assert.deepEqual(china.steps.map((step) => step.title), ["Сбор документов", "Подача", "Ожидание", "Приглашение", "Виза", "Билеты & выезд", "Прибыл"]);
   assert.equal(china.position, 1);
-  assert.equal(stageTrack("admissions", "arrived", "CN").position, 6);
+  assert.equal(stageTrack("admissions", "arrived", "CN").position, 7);
   assert.equal(stageTrack("admissions", "documents", "MY").steps.length, 9, "other directions keep the nine steps");
 });
 

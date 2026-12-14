@@ -48,7 +48,8 @@ test("список тегов и сведения доски читаются т
     { id: "not-a-uuid", name: "BAD" },
     { id: B, name: "  Agent B ", cases: -1 },
     { id: B, name: "" },
-  ] }), [{ id: A, name: "Agent A", cases: 35 }, { id: B, name: "Agent B", cases: 0 }]);
+  ] }), [{ id: A, name: "Agent A" }, { id: B, name: "Agent B" }], "число дел `cases` (до 444) не читается");
+  assert.deepEqual(parseCaseTagOptions({ schemaVersion: 1, tags: [{ id: A, name: "Agent A" }] }), [{ id: A, name: "Agent A" }], "ответ 444 без числа");
   for (const bad of [null, [], {}, { tags: "x" }]) assert.deepEqual(parseCaseTagOptions(bad), []);
 
   const facts = parseAdmissionsBoardFacts({ rows: [
@@ -95,7 +96,7 @@ function loadComponent(stubs) {
 test("«Теги» в «Сведениях» дела: чипы с именами; «Изменить» — только у того, кто может менять; без тегов — «Нет»", () => {
   const actions = { __esModule: true, addCaseTagAction: async (state) => state, removeCaseTagAction: async (state) => state };
   const { CaseTags } = loadComponent({ "src/lib/case-tags-actions.ts": actions });
-  const options = [{ id: A, name: "Agent A", cases: 35 }, { id: B, name: "Agent B", cases: 28 }];
+  const options = [{ id: A, name: "Agent A" }, { id: B, name: "Agent B" }];
   const render = (input) => renderToStaticMarkup(createElement(CaseTags, { input: { studentCaseId: CASE, options, ...input }, requestIds: { add: A, remove: B } }));
   const readOnly = render({ tags: [{ id: A, name: "Agent A" }], canEdit: false });
   assert.match(readOnly, /data-testid="v3-case-tags"[\s\S]*Agent A/u);
@@ -142,7 +143,7 @@ test("фильтры доски: тег — любой из выбранных; 
   assert.deepEqual(filterAdmissionsBoard(rows, facts, { tags: [], intake: null, tasks: null, cabinet: null })[0].tags, [{ id: A, name: "Agent A" }], "теги — на карточке");
 
   const choices = admissionsBoardFilterChoices({ filters: { tags: [A], intake: null, tasks: null, cabinet: null }, rows, facts,
-    tagOptions: [{ id: A, name: "Agent A", cases: 1 }, { id: B, name: "Agent B", cases: 1 }] });
+    tagOptions: [{ id: A, name: "Agent A" }, { id: B, name: "Agent B" }] });
   assert.deepEqual(choices.tags.map((choice) => [choice.key, choice.selected, choice.filters.tags]),
     [["all", false, []], [A, true, []], [B, false, [A, B]]], "тег — переключатель в наборе");
   assert.deepEqual(choices.intake.map((choice) => choice.label), ["Все наборы", "Осень 2027"], "наборы — только встречающиеся");

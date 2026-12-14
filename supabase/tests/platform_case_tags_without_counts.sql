@@ -5,8 +5,8 @@
 -- Proves:
 --  1. posture is unchanged: SECURITY DEFINER, empty search_path, EXECUTE to authenticated only; the body is the 444 one and no
 --     longer checks access case by case;
---  2. staff with `case.read.full` get every tag of the organization, ordered by name, each as exactly {id, name}: a tag whose
---     only case is closed is still listed (as in 397, where it came with 0);
+--  2. staff with `case.read.full` get every tag of the organization, ordered by name, each as exactly {id, name}: a tag left
+--     on no case is still listed (as in 397, where it came with 0);
 --  3. a student and another organization's administrator are refused (42501), as in 397.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
@@ -145,7 +145,7 @@ SELECT pg_temp.ok('case_tags_v1 is the 444 body: no access check per case',
     FROM pg_proc p WHERE p.oid = 'platform.case_tags_v1(uuid)'::REGPROCEDURE));
 
 -- ---------------------------------------------------------------------------
--- 2. Tags: «Agent C» on case 4002 (later closed), «agent a» on both cases, «Agent B» on case 4001.
+-- 2. Tags: «Agent C» on case 4002 (later taken off), «agent a» on both cases, «Agent B» on case 4001.
 -- ---------------------------------------------------------------------------
 CREATE TEMP TABLE added AS
 SELECT 'c' AS k, pg_temp.as_actor(2, pg_temp.add_sql(4002, NULL, 'Agent C', 9001)) AS r
@@ -155,9 +155,9 @@ SELECT pg_temp.ok('three tags added', (SELECT count(*) = 3 AND bool_and((r ->> '
   (SELECT string_agg(r::TEXT, ' ') FROM added));
 SELECT pg_temp.ok('the second case gets «agent a» too',
   (SELECT (r ->> 'changed')::BOOLEAN FROM (SELECT pg_temp.as_actor(2, pg_temp.add_sql(4002, NULL, 'agent a', 9004)) AS r) x));
-SET LOCAL session_replication_role = replica;
-UPDATE platform.student_cases SET state = 'closed' WHERE id = pg_temp.id(4002);
-SET LOCAL session_replication_role = origin;
+-- A tag left without any case (its only link removed): 397 listed it with 0, 444 still lists it.
+SELECT pg_temp.ok('«Agent C» is taken off its only case',
+  (SELECT (r ->> 'changed')::BOOLEAN FROM (SELECT pg_temp.as_actor(2, pg_temp.remove_sql(4002, (SELECT (r ->> 'tag_id')::UUID FROM added WHERE k = 'c'), 9005)) AS r) x));
 
 CREATE TEMP TABLE listed AS SELECT pg_temp.as_actor(3, format('SELECT platform.case_tags_v1(%L::uuid)', pg_temp.id(1))) AS r;
 SELECT pg_temp.ok('the reader gets every tag by name, each exactly {id, name}',

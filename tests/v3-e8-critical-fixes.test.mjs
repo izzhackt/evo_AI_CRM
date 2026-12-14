@@ -49,7 +49,8 @@ test("phone admissions board opens on the ?stage= stage, else the first stage wi
   assert.equal(admissionsNarrowStage(null, "admission", rows("documents"), "<script>"), "documents");
   // Доска Китая (`cn.json`): первый шаг раздела — «Сбор документов»; дело в `new` стоит в этой колонке.
   assert.equal(admissionsNarrowStage("CN", "admission", [], null), "documents");
-  assert.equal(admissionsNarrowStage("CN", "visa", rows("arrived"), null), "predeparture");
+  assert.equal(admissionsNarrowStage("CN", "visa", rows("arrived"), null), "arrived");
+  assert.equal(admissionsNarrowStage("CN", "visa", rows("insurance"), null), "visa", "a step off the board opens its nearest column");
   assert.equal(admissionsNarrowStage("CN", "admission", rows("new"), "new"), "documents", "a step off the board is not opened");
 });
 

@@ -60,6 +60,7 @@ const CHINA = [
   ["confirmed", "Приглашение", "visa"],
   ["visa", "Виза", "visa"],
   ["predeparture", "Билеты & выезд", "visa"],
+  ["arrived", "Прибыл", "visa"],
 ].map(([key, label, tab]) => ({ key, label, tab }));
 
 test("files: one per board plus default, nothing else in the folder", () => {
@@ -95,11 +96,11 @@ test("Europe: Italy, Czechia and Poland have their own boards (owner, 05.12.2026
   assert.equal(isStageOnBoard("insurance", "PL"), true);
 });
 
-test("China has six steps; other directions keep today's nine steps; «Все страны» has every known step", () => {
+test("China has seven steps (owner, 14.12.2026: «Прибыл» is back); other directions keep today's nine steps; «Все страны» has every known step", () => {
   assert.deepEqual(pipelineStepsFor("CN").map((step) => ({ ...step })), CHINA);
   assert.equal(entryStage("CN"), "documents");
   assert.deepEqual(pipelineTabSteps("CN", "admission").map((step) => step.key), ["documents", "ready_to_submit", "awaiting_decision"]);
-  assert.deepEqual(pipelineTabSteps("CN", "visa").map((step) => step.key), ["confirmed", "visa", "predeparture"]);
+  assert.deepEqual(pipelineTabSteps("CN", "visa").map((step) => step.key), ["confirmed", "visa", "predeparture", "arrived"]);
   for (const direction of ["MY", "AE", "TR"]) {
     assert.deepEqual(pipelineStepsFor(direction).map((step) => ({ ...step })), NINE, String(direction));
     assert.equal(entryStage(direction), "new", String(direction));
@@ -152,12 +153,13 @@ test("the strict parser refuses every bad file shape (a bad file breaks the buil
 });
 
 test("nearest column: a case in a step its board lacks is shown, never dropped", () => {
-  // Китай: `new` и `shortlist` — «Сбор документов», `arrived` — «Билеты & выезд».
+  // Китай: `new` и `shortlist` — «Сбор документов», `scholarship` — «Приглашение»; `arrived` — своя колонка «Прибыл».
   assert.equal(columnFor("new", "CN"), "documents");
   assert.equal(columnFor("shortlist", "CN"), "documents");
-  assert.equal(columnFor("arrived", "CN"), "predeparture");
+  assert.equal(columnFor("scholarship", "CN"), "confirmed");
+  assert.equal(columnFor("arrived", "CN"), "arrived");
   assert.equal(stageLabel("new", "CN"), "Сбор документов");
-  assert.equal(stageLabel("arrived", "CN"), "Билеты & выезд");
+  assert.equal(stageLabel("arrived", "CN"), "Прибыл");
   assert.equal(stageTabFor("new", "CN"), "admission");
   assert.equal(stageTabFor("arrived", "CN"), "visa");
   for (const stage of ADMISSIONS_PIPELINE_STAGES) {
@@ -182,7 +184,8 @@ test("nearest column: a case in a step its board lacks is shown, never dropped",
 test("move rule: a step off the case's board is refused", () => {
   assert.equal(isStageOnBoard("new", "CN"), false);
   assert.equal(isStageOnBoard("shortlist", "CN"), false);
-  assert.equal(isStageOnBoard("arrived", "CN"), false);
+  assert.equal(isStageOnBoard("insurance", "CN"), false);
+  assert.equal(isStageOnBoard("arrived", "CN"), true, "«Прибыл» — шаг доски Китая с 14.12.2026: дело можно перенести в него");
   assert.equal(isStageOnBoard("documents", "CN"), true);
   assert.equal(isStageOnBoard("new", "MY"), true);
   assert.equal(isStageOnBoard("new", null), true);
@@ -271,7 +274,8 @@ test("«Добавить студента»: the case starts on the entry step o
   assert.equal(admissionsDirectStageForCountry("", "new", "CN"), "documents");
   assert.equal(admissionsDirectStageForCountry("CN", "documents", "MY"), "new");
   assert.equal(admissionsDirectStageForCountry("MY", "visa", "CN"), "visa", "a step chosen by hand stays when the board has it");
-  assert.equal(admissionsDirectStageForCountry("MY", "arrived", "CN"), "documents", "a step the new board lacks falls back");
+  assert.equal(admissionsDirectStageForCountry("MY", "arrived", "CN"), "arrived", "«Прибыл» есть и у Китая: выбранный шаг остаётся");
+  assert.equal(admissionsDirectStageForCountry("MY", "shortlist", "CN"), "documents", "a step the new board lacks falls back");
   const draft = (country, stage) => ({ ...EMPTY_ADMISSIONS_DIRECT_DRAFT, firstName: "Тест", lastName: "Тестов", phone: "+996555000000", country, stage });
   const china = buildAdmissionsDirectPayload(draft("CN", "new"), "2026-12-03");
   assert.equal(china.ok, false);

@@ -482,7 +482,7 @@ test("toolbar: search «/», filters with counts inside menus, sort visible, «�
   assert.match(filtered, /Этап: <span class="text-fg">Сбор документов<\/span>/u);
   const stages = filtered.match(/role="group" aria-label="Этап"[\s\S]*?<\/ul>/u)?.[0] ?? "";
   assert.deepEqual([...stages.matchAll(/<span class="min-w-0 flex-1">([^<]+)<\/span>/gu)].map((match) => match[1]),
-    ["Все этапы", "Сбор документов", "Подача", "Ожидание", "Приглашение", "Виза", "Билеты &amp; выезд"]);
+    ["Все этапы", "Сбор документов", "Подача", "Ожидание", "Приглашение", "Виза", "Билеты &amp; выезд", "Прибыл"]);
   assert.match(filtered, /aria-label="Убрать фильтр: Направление: Китай"/u);
   assert.match(filtered, /href="\/profile\?view=active"[^>]*>\s*Сбросить/u);
   // One row: search shrinks to 12rem before filters wrap; «?» sits at the end of the first line, never alone.

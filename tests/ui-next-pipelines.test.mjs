@@ -187,16 +187,19 @@ test("«Воронка поступления»: те же дела на тех 
   assert.doesNotMatch(next, /aria-label="Очереди на проверку"/u);
 });
 
-test("«Воронка поступления», «Страна: Китай»: шесть колонок Китая, дела вне доски Китая — в ближайшей колонке; остальные доски как были", () => {
+test("«Воронка поступления», «Страна: Китай»: семь колонок Китая, дела вне доски Китая — в ближайшей колонке; остальные доски как были", () => {
   const titles = (html) => all(html, /data-testid="v3-admissions-pipeline-column" data-stage="([a-z_]+)"/gu);
   const china = mainOf(nextBoards.get("next-admissions-cn"));
+  const chinaVisa = mainOf(nextBoards.get("next-admissions-cn-visa"));
   assert.deepEqual(titles(china), ["documents", "ready_to_submit", "awaiting_decision"]);
-  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions-cn-visa"))), ["confirmed", "visa", "predeparture"]);
+  assert.deepEqual(titles(chinaVisa), ["confirmed", "visa", "predeparture", "arrived"]);
   for (const word of ["Сбор документов", "Подача", "Ожидание"]) assert.match(text(china), new RegExp(word, "u"), word);
   // Форма «Добавить студента» на той же странице: пока страна не выбрана, её этапы — общие; проверяется сама доска.
   const board = china.slice(china.indexOf('data-testid="v3-admissions-pipeline-board"'));
-  assert.doesNotMatch(text(board), /Новые|Подбор вузов|Прибыл/u);
-  for (const word of ["Приглашение", "Виза", "Билеты &(?:amp;)? выезд"]) assert.match(text(mainOf(nextBoards.get("next-admissions-cn-visa"))), new RegExp(word, "u"), word);
+  assert.doesNotMatch(text(board), /Новые|Подбор вузов/u);
+  for (const word of ["Приглашение", "Виза", "Билеты &(?:amp;)? выезд"]) assert.match(text(chinaVisa), new RegExp(word, "u"), word);
+  // «Прибыл» — своя колонка вкладки «Виза и выезд» (владелец, 14.12.2026): подпись стоит в самой колонке, а не в форме.
+  assert.match(text(chinaVisa.match(/data-stage="arrived"[\s\S]*?<\/section>/u)?.[0] ?? ""), /Прибыл/u);
   // «Айжан Примерова» (`new`) и «Нурсултан-Бекмурза…» (`shortlist`) не пропали: они в «Сбор документов».
   const documents = china.match(/data-stage="documents"[\s\S]*?<\/section>/u)?.[0] ?? "";
   assert.match(documents, /Айжан Примерова/u);

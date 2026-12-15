@@ -1,5 +1,6 @@
 import { checkPickedFile, progressPercent, resolveMimeType, safeFileName, MAX_UPLOAD_BYTES, type PickedFile } from "@/domain/documents-model";
 import { failureOf, parseUploadReceipt, UploadController, type UploadAttempt, type UploadResponse, type UploadState } from "@/features/documents/upload-controller";
+import { STUDENT_DOCUMENT_MIME_TYPES } from "@web/lib/portal/upload-limits";
 
 const SLOT = "44444444-4444-4444-8444-444444444444";
 const VERSION = "55555555-5555-4555-8555-555555555555";
@@ -39,11 +40,20 @@ describe("проверка файла до отправки", () => {
   it.each([
     ["HEIC", { name: "IMG.HEIC", mimeType: "image/heic" }],
     ["GIF", { name: "a.gif", mimeType: "image/gif" }],
-    ["Word", { name: "a.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }],
+    ["Word в чеке (по умолчанию PDF/JPEG/PNG)", { name: "a.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }],
     ["без типа и расширения", { name: "file", mimeType: null }],
     ["чужой тип с верным расширением", { name: "a.pdf", mimeType: "text/html" }],
   ])("отклоняет тип: %s", (_name, file) => {
     expect(checkPickedFile({ ...pdf, ...file })).toEqual({ ok: false, reason: "type" });
+  });
+  it("документ студента: Word .docx принимается (в том числе по расширению), старый .doc нет", () => {
+    const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    expect(checkPickedFile({ ...pdf, name: "letter.docx", mimeType: docx }, STUDENT_DOCUMENT_MIME_TYPES)).toEqual({ ok: true, mimeType: docx });
+    expect(checkPickedFile({ ...pdf, name: "letter.docx", mimeType: null }, STUDENT_DOCUMENT_MIME_TYPES)).toEqual({ ok: true, mimeType: docx });
+    expect(checkPickedFile({ ...pdf, name: "letter.doc", mimeType: "application/msword" }, STUDENT_DOCUMENT_MIME_TYPES)).toEqual({ ok: false, reason: "type" });
+    expect(checkPickedFile({ ...pdf, name: "letter.doc", mimeType: null }, STUDENT_DOCUMENT_MIME_TYPES)).toEqual({ ok: false, reason: "type" });
+    expect(safeFileName("letter", docx)).toBe("letter.docx");
+    expect(safeFileName("letter.docx", docx)).toBe("letter.docx");
   });
   it("предел 25 МБ включительно, 0 байт и пустой размер нет", () => {
     expect(checkPickedFile({ ...pdf, size: MAX_UPLOAD_BYTES }).ok).toBe(true);

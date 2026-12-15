@@ -53,12 +53,14 @@ test("Student upload posts through XMLHttpRequest so upload progress is a real p
 
 test("Student upload is file-only, bounded and exposes accessible outcome state", () => {
   assert.match(controls, /name="file"/u);
-  assert.match(controls, /accept=\{UPLOAD_DOCUMENT_ACCEPT\}/u);
+  assert.match(controls, /accept=\{STUDENT_DOCUMENT_ACCEPT\}/u);
   // PORT-6a: подсказка о лимите — ключ admission.uploadHint (RU байт-в-байт
   // прежний, KY несёт тот же лимит 25 МБ).
   assert.match(controls, /strings\.uploadHint/u);
-  assert.equal(PORTAL_DICTIONARIES.admission.ru.uploadHint, "PDF, JPG или PNG, до 25 МБ.");
-  assert.match(PORTAL_DICTIONARIES.admission.ky.uploadHint, /25 МБ/u);
+  for (const locale of ["ru", "ky"]) {
+    assert.match(PORTAL_DICTIONARIES.admission[locale].uploadHint, /25 МБ/u);
+    assert.match(PORTAL_DICTIONARIES.admission[locale].uploadHint, /Word/u, "Word .docx is accepted since 447");
+  }
   assert.match(controls, /Array\.from\(formData\.keys\(\)\)/u);
   assert.match(controls, /key !== "file"/u);
   assert.match(controls, /disabled=\{pending\}/u);

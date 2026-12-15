@@ -1,4 +1,4 @@
-import { UPLOAD_MAX_BYTES, isUploadDocumentMimeType } from "./upload-limits.ts";
+import { UPLOAD_MAX_BYTES, DOCX_MIME_TYPE, isStudentDocumentMimeType, type StudentDocumentMimeType } from "./upload-limits.ts";
 import { canonicalUuid as uuid } from "../platform-university-catalog.ts";
 import { decimalVersion, scalarText, timestamp, deadline, requirementKey, parseApplicationRequirementsV2,
   type ApplicationRequirementsV2, type ApplicationRequirementDeadline } from "./application-requirements-v2.ts";
@@ -11,7 +11,7 @@ export type ApplicationDocumentItemTarget = ApplicationDocumentTarget & Readonly
 export type ApplicationDocumentScope = ApplicationDocumentOwner & ApplicationDocumentTarget;
 export type ApplicationDocumentFileMetadata = Readonly<{
   originalFilename: string;
-  declaredMimeType: "application/pdf" | "image/jpeg" | "image/png";
+  declaredMimeType: StudentDocumentMimeType;
   byteSize: string; sha256Hex: string;
 }>;
 export type ApplicationDocumentUploadHeader = ApplicationDocumentItemTarget & Readonly<{
@@ -84,7 +84,8 @@ export function parseApplicationDocumentItemTarget(value: unknown): ApplicationD
 export function parseApplicationDocumentFileMetadata(value: unknown): ApplicationDocumentFileMetadata | null {
   const row = applicationDocumentRecord(value);
   if (!row || !applicationDocumentExact(row, FILE_KEYS) || !applicationDocumentFilename(row.originalFilename)
-    || !isUploadDocumentMimeType(row.declaredMimeType)
+    || !isStudentDocumentMimeType(row.declaredMimeType)
+    || (row.declaredMimeType === DOCX_MIME_TYPE && !/\.docx$/iu.test(row.originalFilename))
     || typeof row.declaredMimeType !== "string" || !decimalVersion(row.byteSize)
     || BigInt(row.byteSize) > BigInt(APPLICATION_DOCUMENT_MAX_FILE_BYTES) || !applicationDocumentHash(row.sha256Hex)) return null;
   return { originalFilename: row.originalFilename, declaredMimeType: row.declaredMimeType as ApplicationDocumentFileMetadata["declaredMimeType"], byteSize: row.byteSize, sha256Hex: row.sha256Hex };

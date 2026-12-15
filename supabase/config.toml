@@ -65,7 +65,7 @@ enabled = true
 [storage.buckets.platform-documents]
 public = false
 file_size_limit = "25MiB"
-allowed_mime_types = ["application/pdf", "image/jpeg", "image/png"]
+allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
 
 [storage.buckets.platform-document-exports]
 public = false

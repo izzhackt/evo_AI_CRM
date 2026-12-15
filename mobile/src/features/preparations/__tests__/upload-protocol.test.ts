@@ -96,7 +96,10 @@ describe("замороженный запрос", () => {
 
   it("тип определяется по расширению, если выбор файла его не назвал; чужие типы не годятся", async () => {
     expect((await frozen({ mimeType: null, name: "scan.JPEG" })).file.declaredMimeType).toBe("image/jpeg");
-    for (const bad of [{ mimeType: "image/heic", name: "a.heic" }, { mimeType: "image/gif", name: "a.gif" }, { mimeType: null, name: "a.docx" }]) {
+    const word = await frozen({ mimeType: null, name: "letter.docx" });
+    expect(word.file.declaredMimeType).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    expect(word.file.originalFilename).toBe("letter.docx");
+    for (const bad of [{ mimeType: "image/heic", name: "a.heic" }, { mimeType: "image/gif", name: "a.gif" }, { mimeType: null, name: "a.doc" }, { mimeType: "application/msword", name: "a.doc" }]) {
       expect(await statusOf({ file: picked(bad) })).toBe("invalid");
     }
   });

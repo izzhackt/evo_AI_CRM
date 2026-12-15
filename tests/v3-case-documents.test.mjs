@@ -93,11 +93,11 @@ test("upload: a hidden field under a visible «Загрузить файл», th
   assert.equal(visible.length, 3, "the three missing documents");
   for (const form of visible) {
     assert.match(form, /class="sr-only"/u);
-    assert.match(form, /accept="application\/pdf,image\/jpeg,image\/png"/u);
-    assert.doesNotMatch(form, /PDF, JPEG, PNG · до 25 МБ/u, "the formats are said once for the list, not beside every button");
+    assert.ok(form.includes('accept="application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx"'), "the picker offers PDF, JPEG, PNG and Word .docx");
+    assert.doesNotMatch(form, /PDF, JPEG, PNG, Word · до 25 МБ/u, "the formats are said once for the list, not beside every button");
   }
-  assert.equal((html.match(/PDF, JPEG, PNG · до 25 МБ/gu) ?? []).length, 1);
-  assert.match(html, /<p class="t-meta text-fg-2" data-testid="v3-document-upload-hint">Загрузка: PDF, JPEG, PNG · до 25 МБ<\/p>/u);
+  assert.equal((html.match(/PDF, JPEG, PNG, Word · до 25 МБ/gu) ?? []).length, 1);
+  assert.match(html, /<p class="t-meta text-fg-2" data-testid="v3-document-upload-hint">Загрузка: PDF, JPEG, PNG, Word · до 25 МБ<\/p>/u);
 });
 
 test("rare actions sit in the row's «⋯»; «+ Документ» is quiet and reveals the forms", () => {

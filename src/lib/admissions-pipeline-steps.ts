@@ -50,7 +50,7 @@ export const ADMISSIONS_PIPELINE_DIRECTIONS: readonly string[] = Object.freeze([
 ]);
 export type AdmissionsPipelineDirection = string;
 
-/** Вкладки доски по порядку: сперва «Поступление», потом «Виза и выезд». */
+/** Фазы шагов по порядку: сперва «Поступление», потом «Виза и выезд» (поле `tab` файла; вкладок доски с 15.12.2026 нет). */
 export const ADMISSIONS_PIPELINE_TABS = ["admission", "visa"] as const satisfies readonly AdmissionsPipelineTab[];
 
 export type AdmissionsPipelineStep = Readonly<{
@@ -166,11 +166,6 @@ export function pipelineStepsFor(direction?: string | null): readonly Admissions
   return admissionsPipelineConfig(direction).steps;
 }
 
-/** Шаги одной вкладки доски направления. */
-export function pipelineTabSteps(direction: string | null | undefined, tab: AdmissionsPipelineTab): readonly AdmissionsPipelineStep[] {
-  return pipelineStepsFor(direction).filter((step) => step.tab === tab);
-}
-
 /** Входной шаг направления: с него начинается дело, заведённое из CRM. */
 export function entryStage(direction?: string | null): AdmissionsPipelineStage {
   return admissionsPipelineConfig(direction).entryStage;
@@ -219,9 +214,25 @@ export function stageLabel(stage: string | null | undefined, direction?: string 
   return isStage(stage) ? stepOf(stage, direction).label : null;
 }
 
-/** Вкладка, на которой стоит дело на доске его направления. */
+/**
+ * Фаза шага дела на доске его направления: «Поступление» или «Виза и выезд» (поле `tab` файла). С 15.12.2026 доска одна,
+ * без вкладок (решение владельца); фаза осталась только цветом чипа и дорожки этапа.
+ */
 export function stageTabFor(stage: AdmissionsPipelineStage, direction?: string | null): AdmissionsPipelineTab {
   return stepOf(stage, direction).tab;
+}
+
+/**
+ * Куда меню «⋯ → Переместить в…» карточки предлагает перенести дело: все шаги доски (страна фильтра) по порядку, кроме
+ * шага самого дела и шагов, которых нет на доске страны дела (их перемещение отказывает). Дело в шаге, которого на доске
+ * нет (Китай: `new`), стоит в ближайшей колонке — её шаг предлагается: так дело переводят в шаг своей доски.
+ */
+export function admissionsMoveTargets(
+  boardDirection: string | null | undefined,
+  row: Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>,
+): readonly AdmissionsPipelineStep[] {
+  const caseDirection = admissionsPipelineDirectionOfCountry(row.targetCountry);
+  return pipelineStepsFor(boardDirection).filter((step) => step.key !== row.pipelineStage && isStageOnBoard(step.key, caseDirection));
 }
 
 /**
@@ -236,17 +247,16 @@ export function admissionsPipelineDirectionOfCountry(country: string | null | un
 }
 
 /**
- * Этап, который телефон (одна колонка доски) показывает при открытии (Э8.11): этап из адреса (`?stage=`), если он
- * из этого раздела доски направления, — обновление страницы его сохраняет; иначе первый этап с делами (дело стоит в
- * своей колонке, `columnFor`); все этапы пусты — первый.
+ * Этап, который телефон (одна колонка доски) показывает при открытии (Э8.11): этап из адреса (`?stage=`), если он есть на
+ * доске направления, — обновление страницы его сохраняет; иначе первый этап с делами (дело стоит в своей колонке,
+ * `columnFor`); все этапы пусты — первый. С 15.12.2026 все шаги доски в одном ряду, без вкладок.
  */
 export function admissionsNarrowStage(
   direction: string | null | undefined,
-  tab: AdmissionsPipelineTab,
   rows: readonly Readonly<{ pipelineStage: AdmissionsPipelineStage }>[],
   requested: string | null | undefined,
 ): AdmissionsPipelineStage {
-  const stages = pipelineTabSteps(direction, tab).map((step) => step.key);
+  const stages = pipelineStepsFor(direction).map((step) => step.key);
   return stages.find((stage) => stage === requested)
     ?? stages.find((stage) => rows.some((row) => columnFor(row.pipelineStage, direction) === stage))
     ?? stages[0]!;

@@ -203,7 +203,6 @@ const SCENARIOS = {
   // «Закрытые лиды» (246): список закрытых с причиной, датой и «Вернуть в работу».
   "sales-closed": { page: "sales", search: "view=closed" },
   "admissions": { page: "admissions", search: "" },
-  "admissions-visa": { page: "admissions", search: "tab=visa" },
   // Фильтр «Куратор»: инициалы куратора на карточках не нужны.
   "admissions-curator": { page: "admissions", search: "curator=aaaaaaaa-1111-4111-8111-000000000011" },
   "admissions-loading": { page: "admissions", search: "", loading: true },
@@ -212,18 +211,17 @@ const SCENARIOS = {
   "admissions-first-empty": { page: "admissions", search: "country=AE" },
   "admissions-stage": { page: "admissions", search: "stage=ready_to_submit" },
   "admissions-volume": { page: "admissions", search: "", rows: "admissions-volume" },
-  // Шаги по направлениям (03.12.2026): «Страна: Китай» — шесть колонок Китая (`cn.json`); дела в `new` и `shortlist`
-  // стоят в «Сбор документов».
+  // Шаги по странам (03.12.2026): «Страна: Китай» — семь колонок Китая (`cn.json`) в одном ряду (одна доска без вкладок,
+  // 15.12.2026); дела в `new` и `shortlist` стоят в «Сбор документов».
   "admissions-cn": { page: "admissions", search: "country=CN" },
-  "admissions-cn-visa": { page: "admissions", search: "country=CN&tab=visa" },
 };
 
 /**
  * «Новый вид» (27.10.2026): вкладки, колонки-карточки и панель. Он один для всех ролей; имена сценариев «cookie» / «no-cookie»
  * прежние (их читают тесты) и рисуют один и тот же вид.
  */
-const NEXT_BASES = ["sales", "sales-panel", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions", "admissions-visa",
-  "admissions-curator", "admissions-first-empty", "admissions-stage", "admissions-cn", "admissions-cn-visa"];
+const NEXT_BASES = ["sales", "sales-panel", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions",
+  "admissions-curator", "admissions-first-empty", "admissions-stage", "admissions-cn"];
 const NEXT_SCENARIOS = {
   ...Object.fromEntries(NEXT_BASES.map((name) => [`next-${name}`, { ...SCENARIOS[name] }])),
   // Чтение лидов оборвано на пределе страниц (4000+ лидов): числа у «Воронки продаж» нет ни в заголовке, ни у вкладки «Все этапы».
@@ -302,7 +300,7 @@ async function nextProps() {
     return predicate(node) ? node : findElement(node.props?.children, predicate);
   };
   const out = {};
-  for (const [name, lazy] of [["next-sales", PipelineNextLazy], ["next-sales-panel", PipelineNextLazy], ["next-sales-closed", PipelineClosedNextLazy], ["next-admissions", AdmissionsPipelineNextLazy], ["next-admissions-visa", AdmissionsPipelineNextLazy]]) {
+  for (const [name, lazy] of [["next-sales", PipelineNextLazy], ["next-sales-panel", PipelineNextLazy], ["next-sales-closed", PipelineClosedNextLazy], ["next-admissions", AdmissionsPipelineNextLazy]]) {
     const scenario = SCENARIOS[name] ?? { ...SCENARIOS[name.replace("next-", "")] };
     const { pathname, module } = PAGES[scenario.page];
     setActor("admin");
@@ -465,14 +463,12 @@ async function screenshots() {
     ["sales-loading", ["1440"]],
     ["sales-closed", ["1440", "390"]],
     ["admissions", ["1280", "1366", "1440", "1920", "390", "360"]],
-    ["admissions-visa", ["1920"]],
     ["admissions-menu", ["1440", "1280"]],
     ["admissions-loading", ["1440"]],
     ["admissions-first-empty", ["390"]],
     ["admissions-stage", ["390"]],
     ["admissions-volume", ["1440"]],
     ["admissions-cn", ["1440", "390"]],
-    ["admissions-cn-visa", ["1440"]],
     ["rail-flyout", ["1280"]],
   ];
   const { chromium } = require("playwright");
@@ -1396,7 +1392,7 @@ async function hydrateClose() {
  * нарушения — список `failures` и код выхода 1. Путь клавиатуры (`kbd-*`):
  * Tab до «⋯», Enter, Tab до этапа, Enter → кольцо на «Отменить» → Enter →
  * кольцо на вернувшейся карточке → отказ → кольцо на карточке там, где её
- * назвал сервер, или на ссылке «Открыть в «…»» в строке отказа.
+ * назвал сервер (доска одна с 15.12.2026: и в шагах визы и выезда).
  */
 async function hydrateUndo() {
   const outDir = outDirArg("--hydrate-undo");
@@ -1622,7 +1618,7 @@ async function hydrateUndo() {
       check(pageErrors(console_).length === 0, `console clean at 1440: ${pageErrors(console_).join(" | ")}`);
       await context.close();
     }
-    // 2. Телефон 390: только меню; отмена после смены этапа в выборе, затем отказ после чужого перемещения в другой раздел.
+    // 2. Телефон 390: только меню; отмена после смены этапа в выборе, затем отказ после чужого перемещения в шаг визы.
     {
       const { context, page, console_ } = await open({ width: 390, height: 844 }, true);
       await menuMove(page, 1, "Документы");
@@ -1657,11 +1653,11 @@ async function hydrateUndo() {
       const conflict = await state(page, 1);
       common("conflict 390", conflict);
       check(conflict.alert === `${REFUSED} Сейчас дело «Айжан Примерова» — в «Оформление визы».`, `conflict line at 390: ${conflict.alert}`);
-      check(conflict.column === null, "the case is on the other tab now");
-      check(conflict.alertLinks.length === 1 && conflict.alertLinks[0] === "Открыть в «Виза и выезд»", `the link sits in the conflict line (${conflict.alertLinks})`);
-      check(conflict.hintLinks === 1, `one link, no second notice box (${conflict.hintLinks})`);
+      check(conflict.column === "Оформление визы", `one board: the card sits in the visa step the server named (${conflict.column})`);
+      check(conflict.picker === "visa", `the picker follows the card to «Оформление визы» (${conflict.picker})`);
+      check(conflict.alertLinks.length === 0 && conflict.hintLinks === 0, `no link to another section: the board is one (${conflict.alertLinks})`);
       check(conflict.shownStatus.length === 0, `no second notice at 390 (${conflict.shownStatus})`);
-      check(conflict.focus === "alert-link:Открыть в «Виза и выезд»", `focus on the inline link at 390 (${conflict.focus})`);
+      check(conflict.focus === "card:moved", `focus on the card where the server put it at 390 (${conflict.focus})`);
       await shot(page, "conflict", 390);
       report({ journey: "undo-390", offer, undone, conflict, recoverable: await page.evaluate(() => window.__harness.recoverable), console: console_ });
       check(pageErrors(console_).length === 0, `console clean at 390: ${pageErrors(console_).join(" | ")}`);
@@ -1672,7 +1668,7 @@ async function hydrateUndo() {
       { width: 1440, height: 900, mobile: false, n: 5, name: "Бекзат Тестов", from: "Документы", to: "Готовы к подаче",
         elsewhere: "awaiting_decision", expect: { focus: "card:moved", column: "Ожидаем решения", where: "Сейчас дело «Бекзат Тестов» — в «Ожидаем решения»." } },
       { width: 390, height: 844, mobile: true, n: 2, name: "Тимур Образцов", from: "Новые", to: "Документы",
-        elsewhere: "visa", expect: { focus: "alert-link:Открыть в «Виза и выезд»", column: null, where: "Сейчас дело «Тимур Образцов» — в «Оформление визы»." } },
+        elsewhere: "visa", expect: { focus: "card:moved", column: "Оформление визы", where: "Сейчас дело «Тимур Образцов» — в «Оформление визы»." } },
     ]) {
       const { context, page, console_ } = await open({ width, height }, mobile);
       await keyboardMove(page, n, to, `kbd ${width}`);

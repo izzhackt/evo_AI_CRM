@@ -6,11 +6,7 @@ import { BoardInstantSearch, LiveFilterPanel } from "@/components/staff/board/Bo
 import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
-import {
-  readAdmissionsPipelineBoard,
-  type AdmissionsPipelineTab,
-} from "@/lib/platform-admissions-pipeline";
-import { ADMISSIONS_PIPELINE_TABS, admissionsPipelineDirectionOfCountry, stageTabFor } from "@/lib/admissions-pipeline-steps";
+import { readAdmissionsPipelineBoard } from "@/lib/platform-admissions-pipeline";
 import { PLATFORM_APPLICATION_COUNTRIES } from "@/lib/platform-application-contract";
 import { listStudentPortalActiveCurators } from "@/lib/server/student-portal-curator-options";
 import { readAdmissionsDirectCuratorOptions } from "@/lib/v3/admissions-direct-student-source";
@@ -35,18 +31,22 @@ import {
   type BoardFilterChoice,
 } from "@/lib/v3/admissions-board-filters";
 import { readAdmissionsBoardFacts, readCaseTagOptions } from "@/lib/v3/case-tags-source";
-import { admissionsPipelineTab, country as countryLabel } from "@/lib/v3/wording";
+import { country as countryLabel } from "@/lib/v3/wording";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Воронка поступления" };
 
 /**
  * Query-string state, same contract style as /pipeline
- * (src/app/(staff)/pipeline/page.tsx's parseBoardQuery/boardHref): the board,
- * its filters and its active tab live entirely in the URL, so returning from
+ * (src/app/(staff)/pipeline/page.tsx's parseBoardQuery/boardHref): the board
+ * and its filters live entirely in the URL, so returning from
  * a case preserves them without any client-side storage.
+ *
+ * 15.12.2026, решение владельца: доска одна, без вкладок «Поступление» и «Виза и выезд». Прежний адрес `?tab=admission`
+ * или `?tab=visa` (закладки, «Назад» из дела) открывает ту же доску без этого параметра.
  */
 type SearchParams = Readonly<{
+  /** Прежняя вкладка доски: принимается только для перенаправления на доску без неё. */
   tab?: string | string[];
   q?: string | string[];
   country?: string | string[];
@@ -63,7 +63,6 @@ type SearchParams = Readonly<{
 
 /** Состояние адреса; `country` — значение параметра `country=` (код, `all` или нет), а не страна, по которой читается доска. */
 type BoardQuery = Readonly<{
-  tab: AdmissionsPipelineTab;
   q: string | null;
   country: string | null;
   curator: string | null;
@@ -87,6 +86,9 @@ export default async function AdmissionsPipelinePart({
   if (view !== undefined && view !== "documents" && view !== "packages") notFound();
   // Прежние подстраницы доски (`?view=documents|packages`) убраны: доска — одна страница.
   if (view !== undefined) redirect("/admissions-pipeline");
+  const tab = singleValue(params.tab);
+  if (tab !== undefined && tab !== "" && tab !== "admission" && tab !== "visa") notFound();
+  if (tab !== undefined) redirect(withoutTab(params));
   const parsed = parseBoardQuery(params);
   // 04.12.2026, решение владельца: без `country=` доска открывается со страной куратора (направление в его карточке),
   // явный выбор в адресе главнее. Направления читаются, только когда страны в адресе нет.
@@ -139,11 +141,6 @@ export default async function AdmissionsPipelinePart({
 
   // Страна сотрудника по умолчанию — не фильтр: «Сбросить» нужен, только когда страну выбрали в адресе.
   const filtersActive = query.q !== null || parsed.countryParam.kind !== "absent" || query.curator !== null || boardFiltersActive(query.filters);
-  // Числа разделов — из того же чтения доски; при усечении или без чтения
-  // числа нет. Раздел дела — вкладка его колонки на доске направления, выбранного фильтром «Страна».
-  const direction = admissionsPipelineDirectionOfCountry(country);
-  const tabCount = (tabKey: AdmissionsPipelineTab) =>
-    board && !board.truncated ? rows.filter((row) => stageTabFor(row.pipelineStage, direction) === tabKey).length : null;
 
   // Чтение списка не удалось: прежний список кураторов организации; базу это
   // не обходит, а отказ говорит, кого выбрать.
@@ -205,7 +202,6 @@ export default async function AdmissionsPipelinePart({
       placeholder="Студент, куратор, страна, вуз"
       hidden={
         <>
-          <input type="hidden" name="tab" value={query.tab} />
           {query.country !== null ? <input type="hidden" name="country" value={query.country} /> : null}
           {query.curator !== null ? <input type="hidden" name="curator" value={query.curator} /> : null}
           {boardFilterParams(query.filters).map(([name, value]) => <input key={`${name}:${value}`} type="hidden" name={name} value={value} />)}
@@ -213,20 +209,13 @@ export default async function AdmissionsPipelinePart({
       }
     />
   );
-  const resetHref = boardHref({ tab: query.tab, q: null, country: null, curator: null, filters: NO_BOARD_FILTERS });
+  const resetHref = boardHref({ q: null, country: null, curator: null, filters: NO_BOARD_FILTERS });
   const filters = <LiveFilterPanel menus={filterMenus} resetHref={filtersActive ? resetHref : null} />;
 
-  // «Новый вид» (переключатель администратора): те же чтения и права, другая расстановка — вкладки разделов, колонки-карточки с
-  // перетаскиванием (`@dnd-kit/core`) и те же части строки инструментов.
+  // Колонки-карточки всех шагов страны в одном ряду с перетаскиванием (`@dnd-kit/core`) и строка инструментов.
   return (
     <AdmissionsPipelineNextLazy
       actions={addStudent}
-      tabs={ADMISSIONS_PIPELINE_TABS.map((tabKey) => ({
-        key: tabKey,
-        label: admissionsPipelineTab(tabKey),
-        count: tabCount(tabKey),
-        href: boardHref({ ...query, tab: tabKey }),
-      }))}
       toolbar={(
         <div className="flex flex-wrap items-center gap-2 @2xl:gap-3">
           {search}{filters}
@@ -240,7 +229,6 @@ export default async function AdmissionsPipelinePart({
       rows={rows}
       truncated={board?.truncated ?? false}
       boardUnavailable={boardResult.status === "rejected"}
-      tab={query.tab}
       query={{ q: query.q, country, curator: query.curator, countryParam: query.country, filterParams: boardFilterParams(query.filters) }}
       requestedStage={singleValue(params.stage) ?? null}
     />
@@ -249,7 +237,6 @@ export default async function AdmissionsPipelinePart({
 
 function boardHref(query: BoardQuery): string {
   const params = new URLSearchParams();
-  if (query.tab !== "admission") params.set("tab", query.tab);
   if (query.q !== null) params.set("q", query.q);
   if (query.country !== null) params.set("country", query.country);
   if (query.curator !== null) params.set("curator", query.curator);
@@ -261,7 +248,6 @@ function boardHref(query: BoardQuery): string {
 function parseBoardQuery(params: SearchParams): Readonly<{ query: Omit<BoardQuery, "country">; countryParam: AdmissionsPipelineCountryParam }> {
   return Object.freeze({
     query: Object.freeze({
-      tab: parseTab(params.tab),
       q: parseSearchText(params.q),
       curator: parseCurator(params.curator),
       filters: parseAdmissionsBoardFilterState(params) ?? notFound(),
@@ -270,11 +256,15 @@ function parseBoardQuery(params: SearchParams): Readonly<{ query: Omit<BoardQuer
   });
 }
 
-function parseTab(raw: string | string[] | undefined): AdmissionsPipelineTab {
-  const value = singleValue(raw);
-  if (value === undefined || value === "" || value === "admission") return "admission";
-  if (value !== "visa") notFound();
-  return "visa";
+/** Тот же адрес доски без прежнего `?tab=`: остальные параметры (и повторяемые теги) переносятся как есть, их проверит доска. */
+function withoutTab(params: SearchParams): string {
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) {
+    if (name === "tab" || value === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) search.append(name, item);
+  }
+  const query = search.toString();
+  return query ? `/admissions-pipeline?${query}` : "/admissions-pipeline";
 }
 
 function parseSearchText(raw: string | string[] | undefined): string | null {

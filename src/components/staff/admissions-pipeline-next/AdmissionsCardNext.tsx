@@ -10,7 +10,7 @@ import { shortPersonName } from "@/components/staff/queue/person-name";
 import { cn } from "@/lib/utils";
 import { columnFor } from "@/lib/admissions-pipeline-steps";
 import type { CaseTag } from "@/lib/case-tags-contract";
-import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
+import type { AdmissionsPipelineRow, AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 import { admissionsBoardCaseHref } from "@/lib/v3/admissions-board-return";
 import { caseChatAwaitState, caseCountry } from "@/lib/v3/wording";
 
@@ -104,9 +104,8 @@ export function AdmissionsCardBody({ row, showCurator, returnTo, direction = nul
  * внутри колонки: порядок задаёт сервер) и всегда — меню «⋯ → Переместить в…» (клавиатура и телефон, как у прежней доски). На мыши «⋯» видно
  * при наведении на карточку и при фокусе внутри неё (`.v3-card-menu`, staff.css), на экране касания — всегда.
  */
-export function AdmissionsCardNext({ row, tab, direction, showCurator, returnTo, onMove }: Readonly<{
+export function AdmissionsCardNext({ row, direction, showCurator, returnTo, onMove }: Readonly<{
   row: AdmissionsPipelineRow;
-  tab: AdmissionsPipelineTab;
   /** Направление доски (фильтр «Страна»): её шаги в меню «Переместить в…». */
   direction: string | null;
   showCurator: boolean;
@@ -119,7 +118,7 @@ export function AdmissionsCardNext({ row, tab, direction, showCurator, returnTo,
       className={cn(BOARD_CARD_CLASS, "cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-40")}>
       <AdmissionsCardBody row={row} showCurator={showCurator} returnTo={returnTo} direction={direction} />
       <div className="v3-card-menu absolute end-0.5 top-0.5" onMouseDown={keepPressInMenu} onTouchStart={keepPressInMenu}>
-        <AdmissionsCardMenu row={row} tab={tab} direction={direction} onMove={onMove} />
+        <AdmissionsCardMenu row={row} direction={direction} onMove={onMove} />
       </div>
     </article>
   );

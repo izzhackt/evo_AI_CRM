@@ -6,7 +6,7 @@ import type { MoveTarget } from "@/components/staff/admissions-board/board-model
 import { BoardColumnCard } from "@/components/staff/board-next/BoardColumnCard";
 import { BOARD_EMPTY } from "@/components/staff/board/Board";
 import { cn } from "@/lib/utils";
-import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
+import type { AdmissionsPipelineRow, AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 
 const COLUMN_STEP = 20;
 
@@ -14,13 +14,12 @@ const COLUMN_STEP = 20;
  * Колонка этапа: карточка набора (`BoardColumnCard`), в которую можно бросить дело (`useDroppable`). На телефоне виден один этап, названный выбором
  * «Этап» над списком, — заголовок колонки там повторял бы его и скрыт.
  */
-export function AdmissionsColumnNext({ stage, title, direction, rows, tab, showCurator, visibleNarrow, returnTo, onMove }: Readonly<{
+export function AdmissionsColumnNext({ stage, title, direction, rows, showCurator, visibleNarrow, returnTo, onMove }: Readonly<{
   stage: AdmissionsPipelineStage;
   /** Слово колонки из файла направления доски (`stageLabel`). */
   title: string;
   direction: string | null;
   rows: readonly AdmissionsPipelineRow[];
-  tab: AdmissionsPipelineTab;
   showCurator: boolean;
   visibleNarrow: boolean;
   returnTo: string;
@@ -45,7 +44,7 @@ export function AdmissionsColumnNext({ stage, title, direction, rows, tab, showC
         <ul ref={listRef} className="flex flex-col gap-1.5">
           {rows.slice(0, limit).map((row) => (
             <li key={row.studentCaseId}>
-              <AdmissionsCardNext row={row} tab={tab} direction={direction} showCurator={showCurator} returnTo={returnTo} onMove={(target) => onMove(row.studentCaseId, target)} />
+              <AdmissionsCardNext row={row} direction={direction} showCurator={showCurator} returnTo={returnTo} onMove={(target) => onMove(row.studentCaseId, target)} />
             </li>
           ))}
           {rows.length === 0 ? <li className="t-meta px-1.5 py-1 text-fg-3">{BOARD_EMPTY.cases}</li> : null}

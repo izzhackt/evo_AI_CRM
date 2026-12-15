@@ -7,8 +7,7 @@ import {
   ADMISSIONS_DIRECT_MAX_PAYMENTS,
   bishkekToday,
 } from "@/lib/admissions-direct-student-contract";
-import { ADMISSIONS_PIPELINE_TABS, admissionsPipelineDirectionOfCountry, pipelineTabSteps } from "@/lib/admissions-pipeline-steps";
-import { admissionsPipelineTab } from "@/lib/v3/wording";
+import { admissionsPipelineDirectionOfCountry, pipelineStepsFor } from "@/lib/admissions-pipeline-steps";
 
 import { FIELD_CLS, Field, TEXT_ACTION, WIDE, type AddStudentForm } from "./AddStudentFields";
 
@@ -33,12 +32,8 @@ export function MoneyFields({ form, costPrefilled, onCost, paymentErrors, onPaym
     <Field label="Этап на доске" htmlFor={ids.stage} className={WIDE}>
       <select {...field("stage")} name="stage" className={FIELD_CLS}
         value={draft.stage} onChange={(e) => set("stage", e.target.value)}>
-        {ADMISSIONS_PIPELINE_TABS.map((tab) => (
-          <optgroup key={tab} label={admissionsPipelineTab(tab)}>
-            {pipelineTabSteps(direction, tab).map((step) => (
-              <option key={step.key} value={step.key}>{step.label}</option>
-            ))}
-          </optgroup>
+        {pipelineStepsFor(direction).map((step) => (
+          <option key={step.key} value={step.key}>{step.label}</option>
         ))}
       </select>
       {errorText("stage")}

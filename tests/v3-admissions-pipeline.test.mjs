@@ -71,20 +71,16 @@ test("the board never calls the fact-gated admissions playbook RPC or imports it
   assert.doesNotMatch(actions, /platform-admissions-playbook/u);
 });
 
-test("the card menu offers «Переместить в…» and «Убрать из воронки», grouped by tab", () => {
+test("the card menu offers «Переместить в…» and «Убрать из воронки»; every step of the board in one list (one board, 15.12.2026)", () => {
   assert.match(board, /Переместить в…/u);
   assert.match(board, /Убрать из воронки/u);
   // Boards 25.09: the menu is a top-layer popover (TopLayerMenu) carrying the same test id.
   assert.match(board, /testId="v3-admissions-pipeline-move"/u);
   assert.match(board, /data-testid="v3-admissions-pipeline-board"/u);
   assert.match(board, /data-testid="v3-admissions-pipeline-card"/u);
-  // Шаги вкладки — с доски направления (фильтр «Страна»), без шага самого дела и без шагов, которых нет на доске дела.
-  assert.match(board, /pipelineTabSteps\(direction, tabKey\)\.filter\(\(step\) => step\.key !== row\.pipelineStage && isStageOnBoard\(step\.key, caseDirection\)\)/u);
-  assert.match(board, /tabTargets\(tab\)\.map/u, "this tab's stages first");
-  assert.match(board, /\{admissionsPipelineTab\(otherTab\)\}\s*<Icon name="chevron-down"/u, "the other tab folds behind its own name");
-  assert.doesNotMatch(board, /Другой раздел/u, "no vague «other section» label");
-  assert.match(board, /const otherTargets = tabTargets\(otherTab\);/u);
-  assert.match(board, /otherTargets\.map/u, "the other tab's stages behind its name");
+  // Какие шаги предлагает меню, проверяет поведением tests/admissions-pipeline-steps.test.mjs (`admissionsMoveTargets`).
+  assert.match(board, /const targets = admissionsMoveTargets\(direction, row\);/u);
+  assert.doesNotMatch(board, /otherTargets|Другой раздел/u, "no second, folded group of steps");
   // «Открыть дело» is the card's name link: the menu does not repeat it.
   assert.doesNotMatch(board.match(/function (?:CardMenu|AdmissionsCardMenu)[\s\S]*?\n\}\n/u)?.[0] ?? "", /Открыть дело/u);
 });
@@ -101,9 +97,8 @@ test("quiet UI: no explanatory helper paragraph, empty column is one quiet share
   assert.match(boardPrimitive, /BOARD_EMPTY = \{ leads: "Нет лидов", cases: "Нет дел" \}/u);
 });
 
-test("moving to the other tab offers a same-card inline link to switch tabs", () => {
-  assert.match(board, /crossTabHint/u);
-  assert.match(board, /Открыть в «\{admissionsPipelineTab\(hint\.tab\)\}»/u);
+test("one board (15.12.2026): no tabs and no «Открыть в «…»» link to another section", () => {
+  assert.doesNotMatch(board, /crossTabHint|tabHref|Открыть в «/u);
 });
 
 test("the route is registered as admissions.read-gated in fixed-role-policy", () => {

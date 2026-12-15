@@ -316,6 +316,24 @@ test("«Воронка поступления»: прежние адреса `?v
   assert.doesNotMatch(read("src/app/(staff)/admissions-pipeline/page.tsx"), /readStaffApplication|Очереди на проверку|document\.read\.full|section=docs/u);
 });
 
+test("«Воронка поступления» — одна доска (владелец, 15.12.2026): вкладок нет, прежний `?tab=` ведёт на ту же доску без него, чужой — 404", async () => {
+  for (const [params, target] of [
+    [{ tab: "visa" }, "/admissions-pipeline"],
+    [{ tab: "admission" }, "/admissions-pipeline"],
+    [{ tab: "visa", country: "CN", q: "Ким", tag: ["aaaaaaaa-1111-4111-8111-0000000000a1", "aaaaaaaa-1111-4111-8111-0000000000b2"], stage: "visa" },
+      "/admissions-pipeline?country=CN&q=%D0%9A%D0%B8%D0%BC&tag=aaaaaaaa-1111-4111-8111-0000000000a1&tag=aaaaaaaa-1111-4111-8111-0000000000b2&stage=visa"],
+  ]) {
+    const run = boardPage(params);
+    await assert.rejects(run.element(), (error) => error.message === `NEXT_REDIRECT ${target}`, JSON.stringify(params));
+    assert.deepEqual([run.seen.board, run.seen.directions], [0, 0], `${JSON.stringify(params)}: переадресация раньше чтений`);
+  }
+  await assert.rejects(boardPage({ tab: "other" }).element(), /NEXT_NOT_FOUND/u, "чужая вкладка — 404, как раньше");
+  await assert.rejects(boardPage({ tab: ["visa", "visa"] }).element(), /NEXT_NOT_FOUND/u, "повторённый ключ — 404");
+  const board = await boardPage({ country: "CN" }).element();
+  assert.equal(board.props.tabs, undefined, "доске не передаются вкладки");
+  assert.equal(board.props.tab, undefined);
+});
+
 /** Меню «Страна» панели фильтров доски: пункты с адресами и отметкой выбранного. */
 function boardToolbarPart(board, match) {
   const find = (node) => {
@@ -365,18 +383,17 @@ test("«Воронка поступления» открывается стра�
   const explicit = boardPage({ country: "CN" }, STAFF, ["MY"]);
   assert.equal((await explicit.element()).props.query.country, "CN");
   assert.deepEqual([explicit.seen.country, explicit.seen.directions], ["CN", 0]);
-  const all = boardPage({ country: "all", tab: "visa" }, STAFF, ["MY"]);
+  const all = boardPage({ country: "all" }, STAFF, ["MY"]);
   const allBoard = await all.element();
   assert.deepEqual([all.seen.country, all.seen.directions], [null, 0]);
   assert.deepEqual(allBoard.props.query, { q: null, country: null, curator: null, countryParam: "all", filterParams: [] });
-  assert.equal(allBoard.props.tabs.find((tab) => tab.key === "admission").href, "/admissions-pipeline?country=all", "вкладки не теряют «все страны»");
   assert.equal(hiddenCountry(allBoard), "all", "и поиск тоже");
   assert.equal(hiddenCountry(await boardPage({}, ADMIN, []).element()), null, "у сотрудника без страны поиск без параметра, как раньше");
   await assert.rejects(boardPage({ country: "XX" }, STAFF, ["MY"]).element(), /NEXT_NOT_FOUND/u, "чужая страна — 404, как раньше");
   // «Сбросить»: страна куратора по умолчанию — не фильтр; выбранная в адресе страна — фильтр, сброс ведёт к доске без параметров.
   assert.equal(boardFilterPanel(myBoard).props.resetHref, null, "страна по умолчанию «Сбросить» не включает");
   assert.equal(boardFilterPanel(await boardPage({ country: "CN" }, STAFF, ["MY"]).element()).props.resetHref, "/admissions-pipeline");
-  assert.equal(boardFilterPanel(allBoard).props.resetHref, "/admissions-pipeline?tab=visa", "сброс оставляет раздел");
+  assert.equal(boardFilterPanel(allBoard).props.resetHref, "/admissions-pipeline", "«все страны», выбранные в адресе, — фильтр");
   // Поиск (04.12.2026) отбирает карточки на клиенте: доска читается без запроса, а «Сбросить» в панели снимает и его.
   const searched = boardPage({ q: "Ким" }, STAFF, ["MY"]);
   assert.equal(boardFilterPanel(await searched.element()).props.resetHref, "/admissions-pipeline");
@@ -684,7 +701,6 @@ test("«Воронка поступления»: фильтры тегов, на
   assert.deepEqual(tagged.props.rows.map((card) => card.studentCaseId), [id(1), id(2)], "любой из выбранных тегов");
   assert.equal(menu(tagged, "tag").options.find((option) => option.key === TAG_A).href, `/admissions-pipeline?country=CN&tag=${TAG_B}`, "повторное нажатие снимает тег");
   assert.deepEqual(tagged.props.query.filterParams, [["tag", TAG_A], ["tag", TAG_B]], "фильтры уходят в ссылки доски и в «Назад» с дела");
-  assert.equal(tagged.props.tabs.find((tab) => tab.key === "visa").href, `/admissions-pipeline?tab=visa&country=CN&tag=${TAG_A}&tag=${TAG_B}`);
 
   const noTasks = await boardPage({ country: "CN", tasks: "none", cabinet: "none" }, ADMIN, [], data).element();
   assert.deepEqual(noTasks.props.rows.map((card) => card.studentCaseId), [id(3)]);

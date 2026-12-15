@@ -3,25 +3,22 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
-import { cn } from "@/components/ui";
 import { TopLayerMenu } from "@/components/staff/board/TopLayerMenu";
 import type { MoveTarget } from "@/components/staff/admissions-board/board-model";
-import { admissionsPipelineDirectionOfCountry, isStageOnBoard, pipelineTabSteps } from "@/lib/admissions-pipeline-steps";
-import type { AdmissionsPipelineRow, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
-import { admissionsPipelineTab } from "@/lib/v3/wording";
+import { admissionsMoveTargets } from "@/lib/admissions-pipeline-steps";
+import type { AdmissionsPipelineRow } from "@/lib/platform-admissions-pipeline-contract";
 
 const MENU_ITEM_CLASS = "flex min-h-11 w-full items-center rounded-nav px-2 text-left text-sm text-fg hover:bg-surface-2";
 
 /**
  * «Действия с делом» — меню в top layer (`TopLayerMenu`): колонка с
- * `overflow-y-auto` больше не обрезает его до первой строки. Сначала этапы
- * текущего раздела, этапы другого раздела — за его названием, отдельно
- * «Убрать из воронки» с подтверждением. «Открыть дело» в меню нет: дело
+ * `overflow-y-auto` больше не обрезает его до первой строки. Все этапы доски
+ * по порядку (с 15.12.2026 доска одна, без вкладок), отдельно «Убрать из
+ * воронки» с подтверждением. «Открыть дело» в меню нет: дело
  * открывает имя на карточке.
  */
-export function AdmissionsCardMenu({ row, tab, direction, onMove }: Readonly<{
+export function AdmissionsCardMenu({ row, direction, onMove }: Readonly<{
   row: AdmissionsPipelineRow;
-  tab: AdmissionsPipelineTab;
   /** Направление доски (фильтр «Страна»); шаги, которых нет на доске самого дела, меню не предлагает. */
   direction: string | null;
   onMove: (target: MoveTarget) => void;
@@ -30,11 +27,9 @@ export function AdmissionsCardMenu({ row, tab, direction, onMove }: Readonly<{
   const cancelRef = useRef<HTMLButtonElement>(null);
   const returnFocusToTrigger = useRef(false);
   const confirmTextId = useId();
-  const otherId = useId();
   // «Убрать из воронки» hides the case from every curator's board, so it never
   // runs from a single click: the item opens an inline confirmation first.
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const [otherOpen, setOtherOpen] = useState(false);
   useEffect(() => {
     if (confirmingRemove) {
       cancelRef.current?.focus();
@@ -47,13 +42,7 @@ export function AdmissionsCardMenu({ row, tab, direction, onMove }: Readonly<{
     returnFocusToTrigger.current = true;
     setConfirmingRemove(false);
   };
-  const otherTab: AdmissionsPipelineTab = tab === "admission" ? "visa" : "admission";
-  // Шаги доски, кроме шага самого дела. Дело в шаге, которого на доске нет (Китай: `new`), стоит в ближайшей колонке —
-  // её шаг меню предлагает: так дело переводят в шаг своей доски.
-  const caseDirection = admissionsPipelineDirectionOfCountry(row.targetCountry);
-  const tabTargets = (tabKey: AdmissionsPipelineTab) =>
-    pipelineTabSteps(direction, tabKey).filter((step) => step.key !== row.pipelineStage && isStageOnBoard(step.key, caseDirection));
-  const otherTargets = tabTargets(otherTab);
+  const targets = admissionsMoveTargets(direction, row);
   return (
     <TopLayerMenu
       label={`Действия с делом: ${row.studentDisplayName}`}
@@ -63,9 +52,7 @@ export function AdmissionsCardMenu({ row, tab, direction, onMove }: Readonly<{
       menuClassName="w-64 rounded-ctl border border-border bg-surface p-1 shadow-evo-lg"
       testId="v3-admissions-pipeline-move"
       onOpenChange={(open) => {
-        if (open) return;
-        setConfirmingRemove(false);
-        setOtherOpen(false);
+        if (!open) setConfirmingRemove(false);
       }}
       onKeyDown={(event) => {
         // Escape сначала отменяет подтверждение удаления, а меню закрывает
@@ -79,7 +66,7 @@ export function AdmissionsCardMenu({ row, tab, direction, onMove }: Readonly<{
       {(close) => (
         <>
           <p className="t-caption px-2 pb-0.5 pt-1 text-fg-3">Переместить в…</p>
-          {tabTargets(tab).map((step) => (
+          {targets.map((step) => (
             <button
               key={step.key}
               type="button"
@@ -89,30 +76,6 @@ export function AdmissionsCardMenu({ row, tab, direction, onMove }: Readonly<{
               {step.label}
             </button>
           ))}
-          {otherTargets.length > 0 ? <>
-          <button
-            type="button"
-            aria-expanded={otherOpen}
-            aria-controls={otherId}
-            className={cn(MENU_ITEM_CLASS, "justify-between gap-2")}
-            onClick={() => setOtherOpen((previous) => !previous)}
-          >
-            {admissionsPipelineTab(otherTab)}
-            <Icon name="chevron-down" size={16} className={cn("shrink-0 text-fg-3", otherOpen && "rotate-180")} />
-          </button>
-          <div id={otherId} hidden={!otherOpen} role="group" aria-label={admissionsPipelineTab(otherTab)}>
-            {otherTargets.map((step) => (
-              <button
-                key={step.key}
-                type="button"
-                className={cn(MENU_ITEM_CLASS, "ps-4")}
-                onClick={() => { close(); onMove({ stage: step.key }); }}
-              >
-                {step.label}
-              </button>
-            ))}
-          </div>
-          </> : null}
           <hr className="my-1 border-border" />
           {confirmingRemove ? (
             <div role="group" aria-labelledby={confirmTextId} className="rounded-nav bg-danger-weak p-2">

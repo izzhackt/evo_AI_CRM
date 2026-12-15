@@ -1,6 +1,6 @@
 import type { BoardServerPosition } from "@/components/staff/board/board-undo";
 import type { MoveCasePipelineActionStatus } from "@/lib/platform-admissions-pipeline-actions";
-import type { AdmissionsPipelineRow, AdmissionsPipelineStage, AdmissionsPipelineTab } from "@/lib/platform-admissions-pipeline-contract";
+import type { AdmissionsPipelineRow, AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 import { stageLabel } from "@/lib/admissions-pipeline-steps";
 
 /**
@@ -45,14 +45,11 @@ export type RemovalNotice = Readonly<{
 /** How the move was made: the menu is the keyboard and phone path — «Отменить» takes focus. */
 export type MoveVia = "menu" | "drag";
 
-/** A saved move into the other tab leaves this board: say where it went. */
-export type CrossTabHint = Readonly<{ studentCaseId: string; tab: AdmissionsPipelineTab; name: string; stage: AdmissionsPipelineStage }>;
-
 /**
- * Строка ошибки доски — одна на событие: причина, где дело сейчас (отказ
- * `moved`, 251) и ссылка в другой раздел, если дело теперь там.
+ * Строка ошибки доски — одна на событие: причина и где дело сейчас (отказ
+ * `moved`, 251). Доска одна (15.12.2026), поэтому ссылки «в другой раздел» нет.
  */
-export type BoardError = Readonly<{ message: string; where?: string | null; hint?: CrossTabHint | null }>;
+export type BoardError = Readonly<{ message: string; where?: string | null }>;
 
 /** Где дело сейчас по ответу сервера — словами (колонка доски `direction`), в той же строке, что отказ. */
 export function whereNow(name: string, position: BoardServerPosition | null, direction?: string | null): string | null {
@@ -79,13 +76,4 @@ export function removalMessage({ row, phase }: RemovalNotice): string {
     case "restored":
       return `Дело «${name}» снова в воронке.`;
   }
-}
-
-export function boardHref(basePath: string, params: Readonly<Record<string, string | null>>): string {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== null && value !== "") search.set(key, value);
-  }
-  const query = search.toString();
-  return query ? `${basePath}?${query}` : basePath;
 }

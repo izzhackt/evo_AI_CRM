@@ -4,12 +4,17 @@ import { join } from "node:path";
 import test from "node:test";
 
 import {
+  DOCX_MIME_TYPE,
+  STUDENT_DOCUMENT_ACCEPT,
+  STUDENT_DOCUMENT_MIME_TYPES,
   UPLOAD_DOCUMENT_ACCEPT,
   UPLOAD_DOCUMENT_MIME_TYPES,
   UPLOAD_MAX_BYTES,
   UPLOAD_MULTIPART_MAX_BYTES,
   UPLOAD_MULTIPART_OVERHEAD_BYTES,
+  isStudentDocumentMimeType,
   isUploadDocumentMimeType,
+  studentDocumentMimeTypeOf,
 } from "../src/lib/portal/upload-limits.ts";
 import { PLATFORM_COMPANY_FILE_MIME_TYPES } from "../src/lib/platform-company-files.ts";
 import { AI_UPLOAD_FORMATS, AI_UPLOAD_MAX_BYTES } from "../src/lib/v3/ai-agent-knowledge.ts";
@@ -60,6 +65,20 @@ test("upload-limits module: 25 MiB, 1 MiB multipart overhead, PDF/JPEG/PNG", () 
   assert.equal(isUploadDocumentMimeType("image/png"), true);
   assert.equal(isUploadDocumentMimeType("image/gif"), false);
   assert.equal(isUploadDocumentMimeType(null), false);
+  assert.equal(isUploadDocumentMimeType(DOCX_MIME_TYPE), false, "receipts, contracts and recognition stay on PDF/JPEG/PNG");
+});
+
+test("student documents (447): PDF/JPEG/PNG plus Word .docx, never the old .doc", () => {
+  assert.deepEqual([...STUDENT_DOCUMENT_MIME_TYPES], [...UPLOAD_DOCUMENT_MIME_TYPES, DOCX_MIME_TYPE]);
+  assert.equal(DOCX_MIME_TYPE, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  assert.equal(STUDENT_DOCUMENT_ACCEPT, `${[...STUDENT_DOCUMENT_MIME_TYPES].join(",")},.docx`);
+  assert.equal(isStudentDocumentMimeType(DOCX_MIME_TYPE), true);
+  assert.equal(isStudentDocumentMimeType("application/msword"), false);
+  assert.equal(studentDocumentMimeTypeOf({ name: "Эссе.docx", type: "" }), DOCX_MIME_TYPE, "an unnamed type falls back to the .docx extension");
+  assert.equal(studentDocumentMimeTypeOf({ name: "Эссе.docx", type: "application/octet-stream" }), DOCX_MIME_TYPE);
+  assert.equal(studentDocumentMimeTypeOf({ name: "Эссе.doc", type: "" }), null);
+  assert.equal(studentDocumentMimeTypeOf({ name: "photo.heic", type: "image/heic" }), null);
+  assert.equal(studentDocumentMimeTypeOf({ name: "scan.pdf", type: "application/pdf" }), "application/pdf");
 });
 
 test("TypeScript copies that must follow the module", () => {
@@ -123,6 +142,47 @@ for (const spec of SQL_FUNCTIONS) {
   });
 }
 
+// Student documents (447): the latest write-side definitions name Word .docx and never the old .doc; recognition stays without Word.
+const STUDENT_DOCUMENT_SQL = [
+  "platform.preflight_document_upload",
+  "platform.record_document_version_metadata",
+  "platform.reserve_document_upload_after_ingress_scan",
+  "platform_private.application_document_metadata",
+  "platform_private.application_document_reserve_step",
+];
+for (const name of STUDENT_DOCUMENT_SQL) {
+  test(`SQL ${name}: student document types follow STUDENT_DOCUMENT_MIME_TYPES`, () => {
+    const { file, body } = latestFunction(name);
+    for (const mime of STUDENT_DOCUMENT_MIME_TYPES) {
+      assert.ok(body.includes(`'${mime}'`), `SQL layer, latest definition of ${name} in supabase/migrations/${file}: ${mime} is missing`);
+    }
+    assert.ok(!body.includes("'application/msword'"), `SQL layer, ${name} in ${file}: the old .doc must not be accepted`);
+  });
+}
+test("SQL document_recognition_source: recognition stays on PDF/JPEG/PNG", () => {
+  const { body } = latestFunction("platform_private.document_recognition_source");
+  assert.ok(!body.includes(DOCX_MIME_TYPE), "recognition must not read Word files");
+});
+test("SQL platform-documents bucket and CHECKs (latest migration) follow STUDENT_DOCUMENT_MIME_TYPES", () => {
+  const insert = /VALUES \('platform-documents', 'platform-documents', FALSE, (\d+),\s*ARRAY\[([^\]]*)\]\)/u;
+  const latest = migrations.filter((item) => insert.test(item.text)).at(-1);
+  assert.ok(latest, "SQL: no migration sets the platform-documents MIME list");
+  const list = insert.exec(latest.text);
+  assert.equal(Number(list[1]), UPLOAD_MAX_BYTES, `SQL layer (${latest.name}) bucket platform-documents file_size_limit drifted from UPLOAD_MAX_BYTES`);
+  list[1] = list[2];
+  assert.ok(list, `${latest.name}: platform-documents MIME list not found`);
+  assert.deepEqual([...list[1].matchAll(/'([^']+)'/gu)].map((match) => match[1]), [...STUDENT_DOCUMENT_MIME_TYPES],
+    `SQL layer (${latest.name}) bucket platform-documents MIME list drifted from STUDENT_DOCUMENT_MIME_TYPES`);
+  for (const check of ["document_versions_declared_mime_type_check", "document_upload_reservations_declared_mime_type_check"]) {
+    const defined = migrations.filter((item) => item.text.includes(`ADD CONSTRAINT ${check}`)).at(-1);
+    assert.ok(defined, `SQL: no migration redefines ${check}`);
+    const clause = new RegExp(`ADD CONSTRAINT ${check} CHECK \\(\\s*declared_mime_type IN \\(([^)]*)\\)`, "u").exec(defined.text);
+    assert.ok(clause, `${defined.name}: ${check} not found`);
+    assert.deepEqual([...clause[1].matchAll(/'([^']+)'/gu)].map((match) => match[1]), [...STUDENT_DOCUMENT_MIME_TYPES],
+      `SQL layer (${defined.name}) ${check} drifted from STUDENT_DOCUMENT_MIME_TYPES`);
+  }
+});
+
 test("SQL platform-ai-agent-knowledge bucket (migration 271): limit and MIME types follow the AI upload formats", () => {
   const migration = migrations.filter((item) => item.text.includes("'platform-ai-agent-knowledge', 'platform-ai-agent-knowledge'")).at(-1);
   assert.ok(migration, "SQL: bucket platform-ai-agent-knowledge is not created in any migration");
@@ -147,7 +207,7 @@ function bucket(name) {
 test("supabase/config.toml buckets follow the module", () => {
   const documents = bucket("platform-documents");
   assert.equal(documents.size, UPLOAD_MAX_BYTES, "config.toml layer: platform-documents file_size_limit drifted from UPLOAD_MAX_BYTES");
-  assert.deepEqual(documents.mimes, [...UPLOAD_DOCUMENT_MIME_TYPES], "config.toml layer: platform-documents allowed_mime_types drifted from UPLOAD_DOCUMENT_MIME_TYPES");
+  assert.deepEqual(documents.mimes, [...STUDENT_DOCUMENT_MIME_TYPES], "config.toml layer: platform-documents allowed_mime_types drifted from STUDENT_DOCUMENT_MIME_TYPES");
   const company = bucket("platform-company-files");
   assert.equal(company.size, UPLOAD_MAX_BYTES, "config.toml layer: platform-company-files file_size_limit drifted from UPLOAD_MAX_BYTES");
   assert.deepEqual(company.mimes, [...PLATFORM_COMPANY_FILE_MIME_TYPES], "config.toml layer: platform-company-files allowed_mime_types drifted from PLATFORM_COMPANY_FILE_MIME_TYPES");

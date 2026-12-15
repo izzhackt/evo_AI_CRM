@@ -24,9 +24,28 @@ type DocumentPreviewProps = Readonly<{
   versionNumber: number;
 }>;
 
+/** Word-файл (.docx) по имени: его не показывают в окне, а скачивают. */
+export function isWordFilename(filename: string): boolean {
+  return /\.docx$/iu.test(filename.trim());
+}
+
 /** Only mount for a version whose canonical projection allows download. */
 export function DocumentPreviewButton(props: DocumentPreviewProps) {
   const [open, setOpen] = useState(false);
+
+  // Word браузер не показывает: вместо окна просмотра — скачивание оригинала (сервер принимает Word только с расширением .docx).
+  if (isWordFilename(props.filename)) {
+    return (
+      <a
+        href={`/api/v2/document-versions/${encodeURIComponent(props.versionId)}/download`}
+        className={PREVIEW_LINK}
+        aria-label={`Скачать ${props.filename}, версия ${props.versionNumber}`}
+        data-testid="v3-document-download"
+      >
+        Скачать
+      </a>
+    );
+  }
 
   return (
     <>

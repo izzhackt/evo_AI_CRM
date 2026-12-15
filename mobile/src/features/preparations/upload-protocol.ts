@@ -20,6 +20,7 @@ import {
   type ApplicationDocumentUploadResult,
 } from "@web/lib/portal/application-documents";
 
+import { STUDENT_DOCUMENT_MIME_TYPES } from "@web/lib/portal/upload-limits";
 import { checkPickedFile, safeFileName, type PickedFile } from "@/domain/documents-model";
 
 /** Заголовок с описанием файла и цели (base64url от JSON), как у веба. */
@@ -72,7 +73,7 @@ export async function freezeUploadIntent(input: Readonly<{
   fingerprint: Fingerprinter;
 }>): Promise<FrozenUpload> {
   const target = parseApplicationDocumentItemTarget(input.target);
-  const check = checkPickedFile(input.file);
+  const check = checkPickedFile(input.file, STUDENT_DOCUMENT_MIME_TYPES);
   if (!target || !check.ok) return { status: "invalid" };
   let print: Fingerprint;
   try {

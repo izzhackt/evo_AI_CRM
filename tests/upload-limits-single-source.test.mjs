@@ -164,9 +164,12 @@ test("SQL document_recognition_source: recognition stays on PDF/JPEG/PNG", () =>
   assert.ok(!body.includes(DOCX_MIME_TYPE), "recognition must not read Word files");
 });
 test("SQL platform-documents bucket and CHECKs (latest migration) follow STUDENT_DOCUMENT_MIME_TYPES", () => {
-  const latest = migrations.filter((item) => /UPDATE storage\.buckets\s+SET allowed_mime_types[\s\S]*?WHERE id = 'platform-documents'/u.test(item.text)).at(-1);
+  const insert = /VALUES \('platform-documents', 'platform-documents', FALSE, (\d+),\s*ARRAY\[([^\]]*)\]\)/u;
+  const latest = migrations.filter((item) => insert.test(item.text)).at(-1);
   assert.ok(latest, "SQL: no migration sets the platform-documents MIME list");
-  const list = /SET allowed_mime_types = ARRAY\[([^\]]*)\]\s*WHERE id = 'platform-documents'/u.exec(latest.text);
+  const list = insert.exec(latest.text);
+  assert.equal(Number(list[1]), UPLOAD_MAX_BYTES, `SQL layer (${latest.name}) bucket platform-documents file_size_limit drifted from UPLOAD_MAX_BYTES`);
+  list[1] = list[2];
   assert.ok(list, `${latest.name}: platform-documents MIME list not found`);
   assert.deepEqual([...list[1].matchAll(/'([^']+)'/gu)].map((match) => match[1]), [...STUDENT_DOCUMENT_MIME_TYPES],
     `SQL layer (${latest.name}) bucket platform-documents MIME list drifted from STUDENT_DOCUMENT_MIME_TYPES`);

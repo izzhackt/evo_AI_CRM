@@ -20,8 +20,7 @@ BEGIN
     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'platform.document_versions'::regclass
       AND conname = 'document_versions_declared_mime_type_check')
     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'platform_private.document_upload_reservations'::regclass
-      AND conname = 'document_upload_reservations_declared_mime_type_check')
-    OR NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'platform-documents') THEN
+      AND conname = 'document_upload_reservations_declared_mime_type_check') THEN
     RAISE EXCEPTION 'a447_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'platform.document_versions'::regclass
@@ -32,9 +31,12 @@ BEGIN
 END
 $a447_guard$;
 
-UPDATE storage.buckets
-SET allowed_mime_types = ARRAY['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
-WHERE id = 'platform-documents';
+-- Bucket: прежние размер и закрытость, к типам добавлен Word. На проде bucket уже есть (его объявляет config.toml);
+-- в чистой цепочке миграций его нет, поэтому вставка с обновлением списка типов при конфликте.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('platform-documents', 'platform-documents', FALSE, 26214400,
+  ARRAY['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+ON CONFLICT (id) DO UPDATE SET allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 ALTER TABLE platform.document_versions
   DROP CONSTRAINT document_versions_declared_mime_type_check,

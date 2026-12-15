@@ -471,6 +471,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://cie.upc.edu.cn/admission_cn/info/1095/1357.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "От 1 до 4 семестров",
+          "language": "Китайский",
+          "summary": "Интенсивный курс китайского языка для иностранных студентов, обучение без получения степени. Три уровня: начальный (HSK 1-2), средний (HSK 3-4) и продвинутый (HSK 5-6). На всех уровнях идут интенсивное чтение и разговорный китайский; аудирование ведётся на начальном и среднем уровнях, чтение на среднем и продвинутом. Срок обучения от 1 до 4 семестров. Сведения со страниц Колледжа международного образования вуза о программе и о стоимости.",
+          "sourceUrl": "https://cie.upc.edu.cn/admission_en/Program_Course/Chinese_Language_Program.htm",
+          "intakes": []
         }
       ]
     }

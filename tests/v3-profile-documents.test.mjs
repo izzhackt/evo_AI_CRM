@@ -66,7 +66,7 @@ test("V3 profile documents use the canonical private Storage routes", () => {
   assert.match(row, /name="request_id" value=\{uploadRequestId\}/u);
   assert.match(row, /name="file"/u);
   // Exactly the two fields the server accepts: the file and this slot's command id.
-  assert.match(client, /body\.set\("file", file\);\s*body\.set\("request_id", item\.uploadRequestId\);/u);
+  assert.match(client, /body\.set\("file", documentUploadBody\(file\)\);\s*body\.set\("request_id", item\.uploadRequestId\);/u);
   assert.match(client, /response\.status !== 201/u);
   assert.match(client, /documentUploadConfirmed\(payload, item\.id\)/u);
   assert.match(client, /router\.refresh\(\)/u);
@@ -169,7 +169,17 @@ test("V3 profile document upload fails closed and explains every failure class",
   const file = (name, type = "application/pdf", size = 10) => ({ name, type, size });
   assert.equal(upload.documentUploadFileProblem(file("scan.pdf")), null);
   assert.match(upload.documentUploadFileProblem(file("IMG_1.HEIC", "image/heic")).message, /HEIC/u);
-  assert.match(upload.documentUploadFileProblem(file("scan.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")).message, /PDF, JPEG или PNG/u);
+  // Word .docx is a student document since 447 (owner 15.12.2026); an unnamed type falls back to the extension; the old .doc is refused.
+  const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  assert.equal(upload.documentUploadFileProblem(file("letter.docx", DOCX)), null);
+  assert.equal(upload.documentUploadFileProblem(file("letter.docx", "")), null);
+  assert.match(upload.documentUploadFileProblem(file("letter.doc", "application/msword")).message, /\.docx/u);
+  assert.match(upload.documentUploadFileProblem(file("clip.gif", "image/gif")).message, /Word/u);
+  const sent = upload.documentUploadBody(new File([new Uint8Array([0x50, 0x4b])], "letter.docx", { type: "" }));
+  assert.equal(sent.type, DOCX, "a Word file without a named type is sent with the Word type");
+  assert.equal(sent.name, "letter.docx");
+  const pdf = new File([new Uint8Array([0x25])], "scan.pdf", { type: "application/pdf" });
+  assert.equal(upload.documentUploadBody(pdf), pdf, "a file with the right type is sent as it is");
   assert.match(upload.documentUploadFileProblem(file("big.pdf", "application/pdf", 25 * 1024 * 1024 + 1)).message, /25 МБ/u);
   assert.equal(upload.documentUploadFileProblem(file("edge.pdf", "application/pdf", 25 * 1024 * 1024)), null);
   assert.match(upload.documentUploadFileProblem(file("empty.pdf", "application/pdf", 0)).message, /пустой/u);
@@ -178,7 +188,8 @@ test("V3 profile document upload fails closed and explains every failure class",
   assert.equal(upload.documentUploadFileProblem(file(`${"😀".repeat(251)}.pdf`)), null);
   assert.match(upload.documentUploadFileProblem(file(`${"а".repeat(252)}.pdf`)).message, /255 знаков/u);
   assert.match(upload.documentUploadFileProblem(file(" scan.pdf")).message, /пробелы/u);
-  assert.equal(upload.DOCUMENT_UPLOAD_HINT, "PDF, JPEG, PNG · до 25 МБ");
+  assert.match(upload.DOCUMENT_UPLOAD_HINT, /Word/u);
+  assert.match(upload.DOCUMENT_UPLOAD_HINT, /25 МБ/u);
 
   assert.equal(upload.documentUploadConfirmed({ document: { documentSlotId: CASE_ID, documentVersionId: VERSION_ID, versionNumber: 1 } }, CASE_ID), true);
   assert.equal(upload.documentUploadConfirmed({ document: { documentSlotId: VERSION_ID, documentVersionId: VERSION_ID, versionNumber: 1 } }, CASE_ID), false);

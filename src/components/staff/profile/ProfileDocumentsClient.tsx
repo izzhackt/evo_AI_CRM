@@ -24,6 +24,7 @@ import {
   documentUploadConfirmed,
   documentUploadErrorCode,
   documentUploadFailure,
+  documentUploadBody,
   documentUploadFileProblem,
   type DocumentUploadResult,
   type DocumentUploadState,
@@ -274,7 +275,7 @@ export function ProfileDocumentsClient({
     record(item.id, "sending", file);
     // Ровно два поля, как требует сервер: файл и ключ запроса этого пункта.
     const body = new FormData();
-    body.set("file", file);
+    body.set("file", documentUploadBody(file));
     body.set("request_id", item.uploadRequestId);
     try {
       const response = await fetch(`/api/v2/document-slots/${item.id}/versions`, {

@@ -1,6 +1,6 @@
 "use client";
 
-import { UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
+import { STUDENT_DOCUMENT_ACCEPT, studentDocumentFile } from "@/lib/portal/upload-limits";
 import { parseUploadReceipt } from "@/lib/portal/upload-receipt";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState, useTransition } from "react";
@@ -105,6 +105,8 @@ export function PortalDocumentControls({
       setState({ status: "error", message: strings.errorFormUnavailable });
       return;
     }
+    const picked = formData.get("file");
+    if (picked instanceof File) formData.set("file", studentDocumentFile(picked));
 
     setState({ status: "uploading", progress: 0 });
     try {
@@ -178,7 +180,7 @@ export function PortalDocumentControls({
               name="file"
               type="file"
               required
-              accept={UPLOAD_DOCUMENT_ACCEPT}
+              accept={STUDENT_DOCUMENT_ACCEPT}
               disabled={pending}
               aria-describedby={`${fieldId}-hint ${fieldId}-feedback`}
               onChange={(event) => {

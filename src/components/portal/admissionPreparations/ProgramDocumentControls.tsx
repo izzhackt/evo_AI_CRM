@@ -1,6 +1,6 @@
 "use client";
 
-import { UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
+import { STUDENT_DOCUMENT_ACCEPT, studentDocumentFile } from "@/lib/portal/upload-limits";
 import { useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type {
   ApplicationDocumentItemTarget, ApplicationDocuments,
@@ -108,7 +108,8 @@ export function ProgramDocumentUpload({ scope, target, audience, strings, onSave
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending.current || elsewhere || pending.blocked || (disabled && !retained)) return;
-    const file = input.current?.files?.[0];
+    const picked = input.current?.files?.[0];
+    const file = picked ? studentDocumentFile(picked) : undefined;
     if (!file) { setMessage(retained ? strings.reselectFile : strings.fileInvalid); return; }
     sending.current = true; setStage("upload"); setMessage(null); setSucceeded(false);
     try { onNotice?.(null); } catch { /* Display only. */ }
@@ -151,7 +152,7 @@ export function ProgramDocumentUpload({ scope, target, audience, strings, onSave
   return <form className={styles.form} onSubmit={save} aria-busy={busy || elsewhere}>
     <div>
       <label className={styles.label} htmlFor={inputId}>{shownRetained ? strings.reselectFile : strings.chooseFile}</label>
-      <input ref={input} id={inputId} className={styles.input} type="file" accept={UPLOAD_DOCUMENT_ACCEPT}
+      <input ref={input} id={inputId} className={styles.input} type="file" accept={STUDENT_DOCUMENT_ACCEPT}
         required disabled={inert} aria-describedby={`${inputId}-help`} />
       <p id={`${inputId}-help`} className={styles.meta}>{strings.formats}</p>
     </div>

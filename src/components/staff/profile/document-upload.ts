@@ -5,13 +5,21 @@
  * бакет `platform-documents`), имя — до 255 символов (`char_length` в 046/116).
  * Сам сервер остаётся решающим: любой его отказ получает своё слово ниже.
  */
-import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "../../../lib/portal/upload-limits.ts";
+import {
+  UPLOAD_MAX_BYTES,
+  STUDENT_DOCUMENT_ACCEPT,
+  STUDENT_DOCUMENT_MIME_TYPES,
+  studentDocumentFile,
+  studentDocumentMimeTypeOf,
+} from "../../../lib/portal/upload-limits.ts";
 
-export const DOCUMENT_UPLOAD_TYPES = UPLOAD_DOCUMENT_MIME_TYPES;
+export const DOCUMENT_UPLOAD_TYPES = STUDENT_DOCUMENT_MIME_TYPES;
+/** `accept` поля выбора файла: типы и расширение .docx. */
+export const DOCUMENT_UPLOAD_ACCEPT = STUDENT_DOCUMENT_ACCEPT;
 export const DOCUMENT_UPLOAD_MAX_BYTES = UPLOAD_MAX_BYTES;
 export const DOCUMENT_UPLOAD_MAX_NAME = 255;
 /** Подпись рядом с «Загрузить файл»: что примет сервер. */
-export const DOCUMENT_UPLOAD_HINT = "PDF, JPEG, PNG · до 25 МБ";
+export const DOCUMENT_UPLOAD_HINT = "PDF, JPEG, PNG, Word · до 25 МБ";
 
 export type DocumentUploadOutcome = "sending" | "saved" | "invalid" | "forbidden" | "conflict" | "unavailable";
 
@@ -49,10 +57,12 @@ const TOO_LARGE = "Файл больше 25 МБ. Уменьшите его и �
 
 /** Файл, который сервер точно не примет, — до отправки. null — можно отправлять. */
 export function documentUploadFileProblem(file: Readonly<{ name: string; size: number; type: string }>): DocumentUploadResult | null {
-  if (!DOCUMENT_UPLOAD_TYPES.some((type) => type === file.type)) {
+  if (!studentDocumentMimeTypeOf(file)) {
     return /\.(?:heic|heif)$/iu.test(file.name)
       ? result("invalid", "Фото в формате HEIC не принимается. Сохраните его как JPEG и загрузите снова.")
-      : result("invalid", "Можно загрузить только PDF, JPEG или PNG.");
+      : /\.doc$/iu.test(file.name)
+        ? result("invalid", "Старый формат Word (.doc) не принимается. Сохраните файл как .docx или PDF и загрузите снова.")
+        : result("invalid", "Можно загрузить только PDF, JPEG, PNG или Word (.docx).");
   }
   if (file.size <= 0) return result("invalid", "Файл пустой. Выберите другой файл.");
   if (file.size > DOCUMENT_UPLOAD_MAX_BYTES) return result("invalid", TOO_LARGE);
@@ -65,6 +75,9 @@ export function documentUploadFileProblem(file: Readonly<{ name: string; size: n
   }
   return null;
 }
+
+/** Файл с точным типом для отправки (Word без названного типа получает его по расширению .docx). */
+export const documentUploadBody = studentDocumentFile;
 
 /**
  * Слово для ответа сервера. `status` null — ответа нет (сеть). Коды — из

@@ -51,6 +51,7 @@ export function SalesReportNextPage({ period, addHref, alerts, band, bandActions
       title={tabs ? "Отчёты" : "Отчёт продаж"}
       testId="v3-sales-report"
       tabs={tabs}
+      look={tabs ? "soft" : undefined}
       actions={<>{period}{addHref ? <Button asChild><Link href={addHref}>Добавить продажу</Link></Button> : null}</>}
     >
       {alerts.map((alert) => <p key={alert.text} role={alert.role} className="t-body-compact text-fg-2">{alert.text}</p>)}
@@ -104,6 +105,7 @@ export function SalesFrameNextPage({ title, back, help, tabs, children }: Readon
       testId="v3-sales-frame"
       help={help}
       tabs={tabs}
+      look={tabs ? "soft" : undefined}
       actions={back ? <Button variant="outline" asChild><Link href={back.href}>{back.label}</Link></Button> : undefined}
     >
       {children}

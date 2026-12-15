@@ -35,7 +35,7 @@ export async function OverviewTabView({ actor, tabs }: Readonly<{
     target: management.status === "ready" ? management.data.target?.targetCount ?? null : "unavailable",
   });
   return (
-    <PageShell title="Отчёты" testId="v3-finance" tabs={tabs}>
+    <PageShell title="Отчёты" testId="v3-finance" tabs={tabs} look="soft">
       <ReportsOverviewView overview={overview} />
     </PageShell>
   );

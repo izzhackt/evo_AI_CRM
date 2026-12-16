@@ -18,6 +18,7 @@ export function PageShell({
   width = "wide",
   back,
   tabs,
+  look,
   children,
 }: Readonly<{
   title: string;
@@ -36,10 +37,12 @@ export function PageShell({
   back?: React.ReactNode;
   /** Ряд вкладок страницы под шапкой («Финансы»): ссылки с `aria-current`. */
   tabs?: React.ReactNode;
+  /** `soft` — облик «Мягкие карточки» (только «Отчёты», выбор владельца 14.12.2026): карточки без рамки с мягкой тенью, см. `reports-overview.css`. */
+  look?: "soft";
   children: React.ReactNode;
 }>) {
   return (
-    <main data-testid={testId} className={cn("mx-auto w-full px-4 py-8 sm:px-6", width === "narrow" ? "max-w-[860px]" : width === "full" ? "max-w-none" : "max-w-[1240px]")}>
+    <main data-testid={testId} className={cn("mx-auto w-full px-4 py-8 sm:px-6", look === "soft" && "v3-soft-page", width === "narrow" ? "max-w-[860px]" : width === "full" ? "max-w-none" : "max-w-[1240px]")}>
       {back}
       <PageHeader title={title} leading={leading} count={count} meta={meta} help={help} helpLabel={helpLabel} actions={actions} />
       {tabs ? <div className="mt-4">{tabs}</div> : null}

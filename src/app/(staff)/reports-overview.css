@@ -9,6 +9,34 @@
   background: var(--surface);
   box-shadow: 0 1px 2px rgb(32 32 32 / 0.04), 0 8px 24px rgb(32 32 32 / 0.05);
 }
+/*
+ * Остальные вкладки «Отчётов» в том же облике (просьба 15.12.2026): рамка страницы ставит класс `v3-soft-page` (`PageShell look="soft"`),
+ * и карточки набора, панели таблиц и раскрывающиеся разделы («Динамика по дням», «Звонки») теряют волосяную рамку и ложатся мягкой
+ * карточкой. Вложенная панель (график внутри раздела, пустое состояние внутри карточки) остаётся с волосяной рамкой: тень в тени не нужна.
+ */
+.v3-world[data-surface="staff"] .v3-soft-page :is([data-slot="card"], .rounded-card.border, [data-report-section]):not(:is([data-slot="card"], .rounded-card.border, [data-report-section]) *) {
+  border-color: transparent;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(32 32 32 / 0.04), 0 8px 24px rgb(32 32 32 / 0.05);
+}
+/* Таблица внутри мягкой карточки лежит прямо в ней («рамка в рамке» не нужна): у области таблицы своей рамки нет. */
+.v3-world[data-surface="staff"] .v3-soft-page [data-slot="card"] [role="region"].rounded-card.border {
+  border-color: transparent;
+}
+.v3-world[data-surface="staff"] .v3-soft-page [data-slot="card"][data-size="default"] {
+  padding-block: 20px;
+}
+.v3-world[data-surface="staff"] .v3-soft-page [data-report-section] {
+  margin-top: 0;
+  padding: 6px 20px;
+}
+.v3-world[data-surface="staff"] .v3-soft-page [data-report-section][open] {
+  padding-bottom: 24px;
+}
+.v3-world[data-surface="staff"] .v3-soft-page [data-report-section] + [data-report-section] {
+  margin-top: 16px;
+}
 .v3-world[data-surface="staff"] .v3-soft-figure {
   font-size: 34px;
   line-height: 40px;
@@ -16,6 +44,11 @@
   letter-spacing: -0.02em;
   color: var(--text);
   white-space: nowrap;
+}
+/* Сумма с валютой длиннее числа: в карточке ряда из четырёх она на ступень мельче, чтобы «1 714,29 USD» не упиралась в край. */
+.v3-world[data-surface="staff"] .v3-soft-figure.is-money {
+  font-size: 28px;
+  line-height: 34px;
 }
 .v3-world[data-surface="staff"] .v3-soft-figure small {
   font-size: var(--type-body);

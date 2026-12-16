@@ -583,7 +583,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   },
   {
     name: "notify_staff", title: "Уведомить сотрудников", kind: "write", audit: "write", rpc: toolRpc("notify_staff"),
-    description: "Alert staff: creates a high-priority task for one person, a role or a direction (max 10 people; dedupe_key limits repeats to once a day). Срочно уведомить сотрудников задачей.",
+    description: "Alert staff: sends a notification (the bell in the CRM, not a task) to one person, a role or a direction (max 10 people; dedupe_key limits repeats to once a day). It does not create work for anyone; use create_task for a real work item and post_digest for a summary. Уведомить сотрудников сообщением в колокольчик.",
     inputSchema: objectArg({
       staff_id: uuidArg("Staff id (membership)."), role: textArg("Role label fragment.", 60), direction: enumArg(AI_AGENT_DIRECTIONS, "Direction."),
       title: textArg("Short title.", 200), body: textArg("Details.", 3000), dedupe_key: textArg("Repeat limiter key (24 h).", 120),

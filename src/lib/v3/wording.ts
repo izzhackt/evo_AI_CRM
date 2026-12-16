@@ -1195,6 +1195,7 @@ const JOURNAL_OBJECT_WORD: Readonly<Record<string, string>> = {
   sales_register_import: "Перенос отчёта продаж",
   sales_register_target: "План отчёта продаж",
   staff_role: "Роль",
+  staff_notification: "Уведомление сотрудника",
   staff_task: "Рабочая задача",
   team_chat_message: "Сообщение в командном чате",
   work_review_case: "Разбор фоновой задачи",
@@ -2363,7 +2364,7 @@ export const COMPANY_FACT_FORM_MESSAGE: Readonly<Record<string, string>> = {
  */
 export const CASE_DEADLINE_WATCH_TITLES = {
   slot_due: "Срок документа — {detail}: {date}",
-  next_step_overdue: "Следующий шаг просрочен: срок был {date}",
+  deadline_due: "Срок заявки или визы — {detail}: {date}",
   tranche_overdue: "Платёж просрочен — {detail}: срок был {date}",
 } as const;
 

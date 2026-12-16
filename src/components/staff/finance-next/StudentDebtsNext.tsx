@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { DataTable, EmptyState, WidgetCard, type DataTableColumn } from "@/components/kit";
+import { DataTable, EmptyState, HelpTip, type DataTableColumn } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { salesRateText } from "@/lib/sales-evo-rate";
 import { SALES_REPORT_HREF } from "@/lib/sales-register-navigation";
@@ -80,17 +80,19 @@ export function StudentDebtsNext({ read }: Readonly<{ read: StudentDebtsRead }>)
         <div className="rounded-card border border-border bg-card"><EmptyState title="Долгов нет." description="По всем делам и продажам оплачено не меньше стоимости договора." /></div>
       ) : (
         <>
-          <WidgetCard title="Итого долг" help={DEBT_RULE}>
-            <ul className="flex flex-wrap gap-x-8 gap-y-2" data-testid="student-debts-totals">
-              {totals.map((total) => (
-                <li key={total.currency} className="grid">
-                  <span className="t-meta text-fg-3">{total.currency} · студентов: {total.rowCount.toLocaleString("ru-RU")}</span>
-                  <span className="t-section tabular-nums text-danger">{amount(total.debtMinor, total.currency)}</span>
-                  <span className="t-meta tabular-nums text-fg-3">договоры {amount(total.costMinor, total.currency)}, оплачено {amount(total.paidMinor, total.currency)}</span>
-                </li>
-              ))}
-            </ul>
-          </WidgetCard>
+          {/* Итоги — мягкими карточками, как «Главное» (15.12.2026): по одной на валюту, валюты не складываются. */}
+          <ul className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @3xl:gap-5 @6xl:grid-cols-3" data-testid="student-debts-totals" aria-label="Итого долг по валютам">
+            {totals.map((total, index) => (
+              <li key={total.currency} className="v3-soft-card min-w-0 p-5 @3xl:p-6">
+                <p className="flex min-h-6 items-center gap-1.5 t-label text-fg-2">
+                  Итого долг · {total.currency}
+                  {index === 0 ? <HelpTip label="Пояснение: как считается долг">{DEBT_RULE}</HelpTip> : null}
+                </p>
+                <p className="v3-soft-figure is-money mt-2 tabular-nums">{amount(total.debtMinor, total.currency)}</p>
+                <p className="mt-3 t-body-compact tabular-nums text-fg-2">студентов {total.rowCount.toLocaleString("ru-RU")} · договоры {amount(total.costMinor, total.currency)} · оплачено {amount(total.paidMinor, total.currency)}</p>
+              </li>
+            ))}
+          </ul>
           <p className="t-meta text-fg-2" data-testid="student-debts-rule">{DEBT_RULE}</p>
           {rateText ? <p className="t-meta text-fg-3" data-testid="student-debts-rate">{rateText}</p> : null}
           <DataTable label={`Долги студентов: ${rowCount}`} data={rows} columns={COLUMNS} getRowId={(row) => `${row.kind}:${row.caseId ?? row.saleId}:${row.currency}`}

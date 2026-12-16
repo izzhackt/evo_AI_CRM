@@ -58,6 +58,7 @@ export function salesBandData(args: Readonly<{
     plan: filtered ? null : target !== null
       ? `план ${target.toLocaleString("ru-RU")}${salesNumber === null ? "" : salesNumber >= target ? " · план выполнен" : ` · осталось ${(target - salesNumber).toLocaleString("ru-RU")}`}`
       : args.planRead ? "план не задан" : null,
+    percent: !filtered && target !== null && target > 0 && salesNumber !== null ? Math.round((salesNumber / target) * 100) : null,
     money: totals ? { cost: amounts(totals.cost), paid: amounts(totals.paid), debt: amounts(totals.debt) } : null,
     notes,
     rateText: salesRateText(rates, (totals?.byRate ?? 0) > 0 || (totals?.noDebt.noRate ?? 0) > 0),

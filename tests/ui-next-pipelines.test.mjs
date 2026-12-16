@@ -280,7 +280,7 @@ test("«Отчёт продаж»: те же записи, деньги, ост�
 test("«Отчёт продаж»: «Продажи» и «План» — одна сводка, «Изменить план» в ней; отдельной карточки «План месяца» нет (15.11.2026: вкладка перегружена)", () => {
   const next = report.get("admin-cookie");
   const summary = next.slice(next.indexOf('data-testid="v3-sales-summary"'), next.indexOf('data-testid="sales-manager-summary"'));
-  assert.match(text(summary), /Продажи 6 план 35 · осталось 29 Стоимость .* Изменить план Курс EVO/u, "число плана и его действие — в сводке");
+  assert.match(text(summary), /Продажи 6 17% плана план 35 · осталось 29 Стоимость .* Изменить план Курс EVO/u, "число плана и его действие — в сводке");
   assert.doesNotMatch(next, />План месяца<\/h2>/u, "отдельной карточки внизу нет");
   assert.doesNotMatch(text(next), /План на месяц: 35/u, "то же число второй раз предложением не повторяется");
   // Сводки нет (чтение не удалось) — план остаётся отдельной карточкой, как раньше.
@@ -402,7 +402,8 @@ test("новые файлы короче 150 строк, собраны из н�
   // Одна доска без вкладок (владелец, 15.12.2026): рамка страницы, строка инструментов и доска.
   assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /<PageShell[\s\S]*<AdmissionsBoardNext/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /<DataTable[\s\S]*<DetailSheet/u);
-  assert.match(read("src/components/staff/sales-next/SalesSummaryBand.tsx"), /<Card size="sm"/u);
+  // «Мягкие карточки» (15.12.2026): сводка — карточки «Главного» с крупным числом и кольцом плана.
+  assert.match(read("src/components/staff/sales-next/SalesSummaryBand.tsx"), /v3-soft-card[\s\S]*v3-soft-figure[\s\S]*<PlanRing/u);
   assert.match(read("src/components/staff/sales-next/SalesRateSheet.tsx"), /<DetailSheet/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /^"use client";/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /searchable=\{false\}[\s\S]*paginate=\{false\}/u, "поиск, фильтры и страницы ведёт сервер");

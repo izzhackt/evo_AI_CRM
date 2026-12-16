@@ -54,6 +54,8 @@ export type SalesBandData = Readonly<{
   basis: string;
   /** «план 35 · осталось 29», «план не задан» (только по прочитанному плану); null — о плане сказать нечего или выбраны фильтры. */
   plan: string | null;
+  /** Доля плана в процентах для кольца (как на «Главном»); null — плана нет, числа нет или выбраны фильтры. */
+  percent: number | null;
   /** null — суммы не посчитаны (строк больше, чем читается целиком). */
   money: Readonly<{ cost: readonly string[]; paid: readonly string[]; debt: readonly string[] }> | null;
   notes: readonly SalesBandNote[];

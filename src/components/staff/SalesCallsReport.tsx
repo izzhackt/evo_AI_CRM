@@ -196,7 +196,7 @@ export function SalesCallsReport({
   if (state.status === "off") return null;
   const report = state.status === "ready" ? state.report : null;
   return (
-    <details id={id} open={open} className="group mt-8 scroll-mt-4 border-t border-border pt-2" data-testid="v3-sales-calls">
+    <details id={id} open={open} className="group mt-8 scroll-mt-4 border-t border-border pt-2" data-report-section="" data-testid="v3-sales-calls">
       <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 rounded-nav text-fg [&::-webkit-details-marker]:hidden">
         <Icon name="chevron-right" size={18} className="shrink-0 text-fg-3 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" />
         <h2 className="t-section">Звонки</h2>

@@ -21,7 +21,7 @@ export async function DepartmentsTabView({ actor, tabs }: Readonly<{ actor: Acti
     readDepartmentSales(actor, period),
   ]);
   return (
-    <PageShell title="Отчёты" testId="v3-finance" tabs={tabs}>
+    <PageShell title="Отчёты" testId="v3-finance" tabs={tabs} look="soft">
       <DepartmentsNextLazy read={read} sales={read.status === "available" ? salesDepartmentView(read.reports.sales, register, telephony) : null} periodText={periodLabel(period)} />
     </PageShell>
   );

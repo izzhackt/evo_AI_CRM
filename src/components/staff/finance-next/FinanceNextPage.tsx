@@ -24,7 +24,7 @@ export function FinanceNextPage({ tabs, current, finance, debts, isAdmin, source
   adminNote: string | null;
 }>) {
   return (
-    <PageShell title="Отчёты" testId="v3-finance" meta={current === "finance" ? source : undefined} tabs={tabs}>
+    <PageShell title="Отчёты" testId="v3-finance" meta={current === "finance" ? source : undefined} tabs={tabs} look="soft">
       {current === "finance" && finance && finance.status !== "denied" ? (
         <LookerReportNext reportKey="finance" read={finance} canManage={isAdmin} retryHref="/finance?tab=finance" adminNote={adminNote ?? undefined} />
       ) : current === "debts" && debts ? (

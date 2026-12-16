@@ -146,7 +146,8 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
       // Шапки карточек: короткое действие стоит рядом с заголовком, пока им вместе хватает места.
       const wrapped = await page.evaluate(headerWrapViolations);
       report(`${name}: card headers keep a short action beside the title`, wrapped.length === 0, wrapped);
-      // Сводка: 4 ячейки в ряд от 44rem карточки, на телефоне 2×2; «Изменить план» в той же карточке; ни одна подпись и сумма не шире ячейки.
+      // Сводка («Мягкие карточки», 15.12.2026): 4 карточки в ряд на широкой области, 2×2 на средней, на телефоне столбиком; «Изменить план»
+      // в той же сводке; ни одна подпись и сумма не шире карточки.
       const summary = await page.evaluate(() => {
         const card = document.querySelector('[data-testid="v3-sales-summary"]');
         const box = card.getBoundingClientRect();
@@ -157,8 +158,8 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
         return { cells: cells.length, rows: tops.size, inside: [...card.querySelectorAll("p, button, span")].every((node) => node.getBoundingClientRect().right <= box.right + 1),
           clipped: cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.dataset.salesCell), button: Boolean(button), cardWidth: Math.round(box.width) };
       });
-      report(`${name}: summary — four cells (${phone ? "2×2" : "one row"}), «Изменить план» in the same card, nothing past its edge`,
-        summary.cells === 4 && summary.rows === (summary.cardWidth >= 704 ? 1 : 2) && summary.inside && summary.clipped.length === 0 && summary.button, summary);
+      report(`${name}: summary — four cards (${phone ? "one column" : "one row or 2×2"}), «Изменить план» in the same summary, nothing past its edge`,
+        summary.cells === 4 && (phone ? summary.rows === 4 : summary.rows <= 2) && summary.inside && summary.clipped.length === 0 && summary.button, summary);
       const axe = await axeOf(page, "[data-testid=v3-sales-report]");
       report(`${name}: axe (scrollable regions are focusable)`, axe.length === 0, axe);
       report(`${name}: console clean`, errors.length === 0, errors);

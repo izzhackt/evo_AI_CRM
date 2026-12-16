@@ -128,7 +128,7 @@ test("«Сегодня»: плитка на каждую группу, числ�
   const admin = nextToday.get("next-admin");
   // Admin: продажи и поступление — два раздела, у каждого свои плитки. «Ждут вас» с числом: с 245 переписка не завышает его.
   assert.deepEqual(tilesOf(sectionOf(admin, "sales")), ["Просрочено 1", "Сегодня 1", "Ждут вас 2", "Без следующего шага 1", "Ближайшие 14 дней 1"]);
-  assert.deepEqual(tilesOf(sectionOf(admin, "admissions")), ["Просрочено 3", "Сегодня 2", "Ждут вас 4", "Без следующего шага 1", "Ближайшие 14 дней 2"]);
+  assert.deepEqual(tilesOf(sectionOf(admin, "admissions")), ["Просрочено 1", "Сегодня 1", "Ждут вас 4", "Без следующего шага 1", "Ближайшие 14 дней 1"]);
   const tiles = tilesOf(admin);
   assert.equal(count(admin, /text-danger[^"]*t-figure|t-figure[^"]*text-danger/gu), 3, "красное число просроченного — по одному на раздел с просрочкой");
   // Оговорки «Числа нет: часть переписок могла получить ответ» больше нет (сервер исправлен в 245).
@@ -149,7 +149,7 @@ test("«Сегодня»: строки в виджетах: задача — н�
   const admin = nextToday.get("next-admin");
   assert.ok(count(admin, /data-kind="staff"/gu) >= 1, "рабочая задача рисуется строкой «Задач» с кругом завершения");
   assert.match(admin, /aria-label="Завершить: /u);
-  assert.match(admin, /шаг просрочен/u, "причина строки та же");
+  assert.doesNotMatch(admin, /шаг просрочен/u, "шаг дела теперь задача: строки «шаг просрочен» у дел больше нет");
   assert.equal(count(admin, /data-slot="card" data-size="default"/gu) >= 10, true, "виджеты — карточки набора, по группам каждого раздела");
 });
 

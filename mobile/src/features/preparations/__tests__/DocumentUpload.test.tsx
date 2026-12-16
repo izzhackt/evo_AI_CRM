@@ -91,7 +91,7 @@ describe("одно нажатие: загрузить и отправить на
     // подпись и подсказка «одним нажатием» появляются, когда прочитана запись отправки: ждём её, а не кнопку
     await waitFor(() => expect(screen.getByTestId(`prep-upload-button-${ITEM}`)).toHaveTextContent("Загрузить и отправить на проверку", { exact: false }));
     expect(screen.getByText("Файл сразу уйдёт на проверку EVO.")).toBeTruthy();
-    expect(screen.getByText("PDF, JPG или PNG, до 25 МБ.")).toBeTruthy();
+    expect(screen.getByText("PDF, JPG, PNG или Word, до 25 МБ.")).toBeTruthy();
     expect(screen.getByTestId(`prep-document-${ITEM}`)).toHaveTextContent("Файл ещё не загружен", { exact: false });
     // кнопки отправки нет, пока нечего отправлять
     expect(screen.queryByTestId(`prep-submit-button-${ITEM}`)).toBeNull();
@@ -195,9 +195,9 @@ describe("одно нажатие: загрузить и отправить на
     const io = makeIo({ upload: () => ({ ok: false, reason: "file_too_large", resolution: "not_written" }) });
     await open({ ready: answer(emptyItem(), documentState(0)), io });
     await chooseFile();
-    expect(await screen.findByTestId(`prep-upload-message-${ITEM}`)).toHaveTextContent("Выберите PDF, JPG или PNG размером до 25 МБ.", { exact: false });
+    expect(await screen.findByTestId(`prep-upload-message-${ITEM}`)).toHaveTextContent("Выберите PDF, JPG, PNG или Word (.docx) размером до 25 МБ.", { exact: false });
     expect(await storedKeys()).toEqual([]);
-    expect(announceNative).toHaveBeenCalledWith("Выберите PDF, JPG или PNG размером до 25 МБ.");
+    expect(announceNative).toHaveBeenCalledWith("Выберите PDF, JPG, PNG или Word (.docx) размером до 25 МБ.");
   });
 
   it("исход загрузки неизвестен: запрос остаётся, кнопка «Проверить результат», тот же файл повторяет тот же запрос и доходит до отправки", async () => {
@@ -293,7 +293,7 @@ describe("одно нажатие: загрузить и отправить на
     const io = makeIo({ picks: [{ uri: "file:///c/a.heic", name: "a.heic", size: 10, mimeType: "image/heic", source: "photo" }] });
     const t = await open({ ready: answer(emptyItem(), documentState(0)), io });
     await chooseFile();
-    expect(await screen.findByTestId(`prep-upload-message-${ITEM}`)).toHaveTextContent("Выберите PDF, JPG или PNG размером до 25 МБ.", { exact: false });
+    expect(await screen.findByTestId(`prep-upload-message-${ITEM}`)).toHaveTextContent("Выберите PDF, JPG, PNG или Word (.docx) размером до 25 МБ.", { exact: false });
     expect(t.fake.uploads).toHaveLength(0);
     expect(await storedKeys()).toEqual([]);
   });
@@ -906,7 +906,7 @@ describe("отмена загрузки студентом", () => {
     await open({ ready: answer(emptyItem(), documentState(0, { canSubmit: false })), io });
     await chooseFile();
     await fireEvent.press(await screen.findByTestId(cancelId));
-    expect(await screen.findByTestId(`prep-upload-message-${ITEM}`)).toHaveTextContent("Выберите PDF, JPG или PNG размером до 25 МБ.", { exact: false });
+    expect(await screen.findByTestId(`prep-upload-message-${ITEM}`)).toHaveTextContent("Выберите PDF, JPG, PNG или Word (.docx) размером до 25 МБ.", { exact: false });
     expect(screen.getByTestId(`prep-upload-message-${ITEM}`)).not.toHaveTextContent("Загрузка отменена.");
     expect(await storedKeys()).toEqual([]);
   });

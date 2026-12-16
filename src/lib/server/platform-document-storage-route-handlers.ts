@@ -1,4 +1,4 @@
-import { UPLOAD_MAX_BYTES, UPLOAD_MULTIPART_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES } from "../portal/upload-limits.ts";
+import { UPLOAD_MAX_BYTES, UPLOAD_MULTIPART_MAX_BYTES, STUDENT_DOCUMENT_MIME_TYPES, DOCX_MIME_TYPE } from "../portal/upload-limits.ts";
 import { isStaffPreview, staffCan } from "../platform-access.ts";
 import "server-only";
 
@@ -22,6 +22,7 @@ import {
 } from "./platform-supabase-backend-config.ts";
 import { createPlatformSupabaseServiceClient } from "./platform-supabase-service-client.ts";
 import { applyDownloadName, resolveDownloadName } from "./download-file-name.ts";
+import { matchesOoxmlPackage } from "./platform-company-file-storage-route-handlers.ts";
 import {
   STANDARD_UPLOAD_MAX_BYTES,
   uploadSupabaseStorageObjectWithTus,
@@ -45,7 +46,7 @@ const SCANNER_ENGINE_VERSION_PATTERN = /^[0-9][0-9A-Za-z.+~-]{0,63}$/;
 const SCANNER_SIGNATURE_VERSION_PATTERN = /^[1-9][0-9]{0,18}$/;
 const CONTROL_CHARACTER_PATTERN =
   /[\u0000-\u001F\u007F]/;
-const ACCEPTED_MIME_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
+const ACCEPTED_MIME_TYPES = new Set<string>(STUDENT_DOCUMENT_MIME_TYPES);
 
 type DocumentCapability = Extract<
   FixedRoleCapability,
@@ -231,10 +232,12 @@ function derivedRequestId(requestId: string, operation: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function matchesDeclaredFileSignature(
+export function matchesDeclaredFileSignature(
   mimeType: string,
   bytes: Uint8Array,
 ): boolean {
+  // Word: настоящий пакет OOXML с word/document.xml — та же проверка, что у файлов компании.
+  if (mimeType === DOCX_MIME_TYPE) return matchesOoxmlPackage(DOCX_MIME_TYPE, bytes);
   if (mimeType === "application/pdf") {
     return bytes.length >= 5
       && bytes[0] === 0x25
@@ -1053,6 +1056,7 @@ function exactUploadForm(
     || file.size < 1
     || file.size > MAX_FILE_BYTES
     || !ACCEPTED_MIME_TYPES.has(file.type)
+    || (file.type === DOCX_MIME_TYPE && !/\.docx$/iu.test(file.name))
   ) {
     return null;
   }

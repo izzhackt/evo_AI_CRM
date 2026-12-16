@@ -29,6 +29,9 @@ const ORIGINAL_KEYS = ["xjtlu", "unnc", "scut", "zjut", "gdut", "upc-east-china"
   "chang-an-university", "xi-an-international-studies-university", "xidian-university", "nanchang-university", "zhejiang-sci-tech-university",
   "southwestern-university-of-finance-and-economics", "northwestern-polytechnical-university", "shenyang-aerospace-university"];
 const ORIGINAL_PROGRAMMES = 94;
+// Programmes added to an earlier card after the import, one by one at the owner's request and from the university's own site
+// (not from the worksheet). Each is named here so the count above still means «nothing earlier was removed or rewritten».
+const LATER_ADDITIONS = ["upc-east-china/chinese-language"];
 const PROVENANCE = "рабочей таблицы EVO";
 const isWorksheetProgramme = (program) => program.summary.includes(PROVENANCE);
 
@@ -37,8 +40,31 @@ test("China 2026-11: the 47 earlier cards stay first and in order; no name or ke
   assert.deepEqual(cards.slice(0, 47).map((card) => card.key), ORIGINAL_KEYS);
   assert.equal(new Set(cards.map((card) => card.key)).size, cards.length);
   assert.equal(new Set(cards.map((card) => card.content.name.toLowerCase().replace(/\s+/gu, " "))).size, cards.length, "names are unique identities");
-  const oldProgrammes = cards.flatMap((card) => card.content.programs).filter((program) => !isWorksheetProgramme(program));
+  const oldProgrammes = cards
+    .flatMap((card) => card.content.programs.map((program) => ({ ref: `${card.key}/${program.id}`, program })))
+    .filter(({ ref, program }) => !isWorksheetProgramme(program) && !LATER_ADDITIONS.includes(ref));
   assert.equal(oldProgrammes.length, ORIGINAL_PROGRAMMES, "no earlier programme was removed or rewritten into a table programme");
+});
+
+test("China: a programme added later to an earlier card is a language course taken from the university's own site, with no promises", () => {
+  for (const ref of LATER_ADDITIONS) {
+    const [key, id] = ref.split("/");
+    const card = cards.find((item) => item.key === key);
+    assert.ok(card && ORIGINAL_KEYS.includes(key), `${ref}: an earlier card`);
+    const program = card.content.programs.find((item) => item.id === id);
+    assert.ok(program, `${ref}: present in the card`);
+    assert.equal(program.level, "language", ref);
+    assert.equal(program.language, "Китайский", ref);
+    assert.ok(!isWorksheetProgramme(program), `${ref}: not a worksheet programme`);
+    const source = new URL(program.sourceUrl);
+    const site = new URL(card.content.websiteUrl);
+    assert.equal(source.protocol, "https:", ref);
+    assert.ok(source.hostname === site.hostname || source.hostname.endsWith(`.${site.hostname.replace(/^www\./u, "")}`), `${ref}: the source is on the university's own domain`);
+    assert.doesNotMatch(program.summary, /гарант|бесплатн|полная стипенд|full scholarship|лучш|ведущ|престижн/iu, ref);
+    assert.doesNotMatch(program.summary, /[–—]/u, `${ref}: no long or medium dash`);
+    assert.doesNotMatch(JSON.stringify(program), /[一-鿿]/u, `${ref}: no Chinese characters`);
+    assert.deepEqual(program.intakes, [], ref);
+  }
 });
 
 test("China 2026-11: card keys stay unique across all six reviewed files (the Admin batch screen throws on a repeat)", () => {

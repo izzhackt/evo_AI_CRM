@@ -39,7 +39,7 @@ import { caseMomentLabel } from "./case-work-view";
 import { ChecklistFeedback, useRefreshAfterSave } from "./DocumentChecklistFeedback";
 import { DocumentKindFields, type DocumentKindFieldsInitial } from "./DocumentKindFields";
 import { DocumentPreviewButton, PREVIEW_LINK } from "./DocumentPreviewButton";
-import { DOCUMENT_UPLOAD_TYPES, type DocumentUploadState } from "./document-upload";
+import { DOCUMENT_UPLOAD_ACCEPT, type DocumentUploadState } from "./document-upload";
 import { documentStatusChip } from "./documents-view";
 import type {
   DocumentCaseLinkTarget,
@@ -552,7 +552,7 @@ export function DocumentRow({
                   ref={fileRef}
                   name="file"
                   type="file"
-                  accept={DOCUMENT_UPLOAD_TYPES.join(",")}
+                  accept={DOCUMENT_UPLOAD_ACCEPT}
                   className="sr-only"
                   disabled={!hydrated || sending}
                   onChange={choose}
@@ -577,7 +577,7 @@ export function DocumentRow({
             name="file"
             type="file"
             tabIndex={-1}
-            accept={DOCUMENT_UPLOAD_TYPES.join(",")}
+            accept={DOCUMENT_UPLOAD_ACCEPT}
             disabled={!hydrated || sending}
             onChange={choose}
           />

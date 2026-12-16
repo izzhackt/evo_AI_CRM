@@ -61,7 +61,7 @@ test("доски: новый вид рисуется каждой роли (ад
         : salesPreview ? /data-testid="v3-pipeline-preview">При просмотре роли воронка не показывается\.</u : /data-slot="card"/u, `${who} ${name}: новый вид`);
     }
   }
-  for (const name of ["sales", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions", "admissions-visa", "admissions-curator", "admissions-first-empty", "admissions-stage"]) {
+  for (const name of ["sales", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions", "admissions-curator", "admissions-first-empty", "admissions-stage"]) {
     const html = nextBoards.get(`next-${name}`);
     assert.match(html, /data-ui="next"/u, name);
     assert.doesNotMatch(html, /data-testid="v3-pipeline-lead-panel"|data-stage-rail=/u, `${name}: панели и рейки прежнего вида нет`);
@@ -116,11 +116,11 @@ test("«Отчёт продаж»: новый вид у каждой роли, c
 });
 
 test("свойства ленивых входов — данные: страницы отдают их через границу сервер → клиент без функций и экземпляров классов", () => {
-  assert.deepEqual(Object.keys(boardProps).sort(), ["next-admissions", "next-admissions-visa", "next-sales", "next-sales-closed", "next-sales-panel"]);
+  assert.deepEqual(Object.keys(boardProps).sort(), ["next-admissions", "next-sales", "next-sales-closed", "next-sales-panel"]);
   assert.deepEqual(Object.keys(reportProps).sort(), ["import", "managers", "report", "report-edit", "report-record"]);
   // Те же чтения, что у прежней страницы: доска получает данные и права, а не готовый вид; панель записи и форма плана — серверные части.
   for (const key of ["stages", "leads", "ownerOptions", "actor", "requestIds", "filteredStage", "today", "toolbar"]) assert.ok(boardProps["next-sales"].includes(key), `доска продаж: ${key}`);
-  for (const key of ["rows", "tab", "query", "boardUnavailable", "truncated", "tabs", "toolbar"]) assert.ok(boardProps["next-admissions"].includes(key), `доска поступления: ${key}`);
+  for (const key of ["rows", "query", "boardUnavailable", "truncated", "toolbar"]) assert.ok(boardProps["next-admissions"].includes(key), `доска поступления: ${key}`);
   for (const key of ["band", "bandActions", "table", "cash", "plan", "toolbar", "period", "dynamics", "tabs", "managers"]) assert.ok(reportProps.report.includes(key), `отчёт: ${key}`);
 });
 
@@ -174,41 +174,40 @@ test("«Воронка продаж»: при усечённом чтении (4
 
 /* ---------------------------------------------------------------- «Воронка поступления» */
 
-test("«Воронка поступления»: те же дела на тех же этапах, вкладки разделов с теми же числами, те же поиск и фильтры; «Добавить студента» — единственный красный", () => {
-  for (const [, nextName] of [["admissions", "next-admissions"], ["admissions-visa", "next-admissions-visa"], ["admissions-curator", "next-admissions-curator"], ["admissions-first-empty", "next-admissions-first-empty"], ["admissions-stage", "next-admissions-stage"]]) {
+test("«Воронка поступления»: одна доска без вкладок (владелец, 15.12.2026), те же поиск и фильтры; «Добавить студента» — единственный красный", () => {
+  for (const [, nextName] of [["admissions", "next-admissions"], ["admissions-curator", "next-admissions-curator"], ["admissions-first-empty", "next-admissions-first-empty"], ["admissions-stage", "next-admissions-stage"]]) {
     const next = nextBoards.get(nextName);
     assert.ok(all(next, /data-student-case-id="([^"]+)"/gu).length > 0 || nextName.endsWith("first-empty"), `${nextName}: дела на доске`);
   }
   const next = mainOf(nextBoards.get("next-admissions"));
-  assert.equal(navText(next, "Разделы воронки поступления"), "Поступление 7 Виза и выезд 5");
+  assert.doesNotMatch(next, /aria-label="Разделы воронки поступления"/u, "вкладок «Поступление» и «Виза и выезд» нет");
+  assert.equal(all(next, /data-student-case-id="([^"]+)"/gu).length, 12, "все двенадцать дел — на одной доске, и в шагах визы и выезда тоже");
   assert.equal(count(next, RED), 1);
   assert.match(text(next), /Добавить студента/u);
   assert.doesNotMatch(text(next), /на проверку/u, "очередей проверки в шапке больше нет (EVO Docs убран, 17.11.2026)");
   assert.doesNotMatch(next, /aria-label="Очереди на проверку"/u);
 });
 
-test("«Воронка поступления», «Страна: Китай»: семь колонок Китая, дела вне доски Китая — в ближайшей колонке; остальные доски как были", () => {
+test("«Воронка поступления», «Страна: Китай»: семь колонок Китая в одном ряду, дела вне доски Китая — в ближайшей колонке; остальные доски как были", () => {
   const titles = (html) => all(html, /data-testid="v3-admissions-pipeline-column" data-stage="([a-z_]+)"/gu);
   const china = mainOf(nextBoards.get("next-admissions-cn"));
-  const chinaVisa = mainOf(nextBoards.get("next-admissions-cn-visa"));
-  assert.deepEqual(titles(china), ["documents", "ready_to_submit", "awaiting_decision"]);
-  assert.deepEqual(titles(chinaVisa), ["confirmed", "visa", "predeparture", "arrived"]);
+  // Одна доска (владелец, 15.12.2026): поступление, виза, выезд и «Прибыл» — колонки одного ряда.
+  assert.deepEqual(titles(china), ["documents", "ready_to_submit", "awaiting_decision", "confirmed", "visa", "predeparture", "arrived"]);
   for (const word of ["Сбор документов", "Подача", "Ожидание"]) assert.match(text(china), new RegExp(word, "u"), word);
   // Форма «Добавить студента» на той же странице: пока страна не выбрана, её этапы — общие; проверяется сама доска.
   const board = china.slice(china.indexOf('data-testid="v3-admissions-pipeline-board"'));
   assert.doesNotMatch(text(board), /Новые|Подбор вузов/u);
-  for (const word of ["Приглашение", "Виза", "Билеты &(?:amp;)? выезд"]) assert.match(text(chinaVisa), new RegExp(word, "u"), word);
-  // «Прибыл» — своя колонка вкладки «Виза и выезд» (владелец, 14.12.2026): подпись стоит в самой колонке, а не в форме.
-  assert.match(text(chinaVisa.match(/data-stage="arrived"[\s\S]*?<\/section>/u)?.[0] ?? ""), /Прибыл/u);
+  for (const word of ["Приглашение", "Виза", "Билеты &(?:amp;)? выезд"]) assert.match(text(board), new RegExp(word, "u"), word);
+  // «Прибыл» — своя колонка (владелец, 14.12.2026): подпись стоит в самой колонке, а не в форме.
+  assert.match(text(china.match(/data-stage="arrived"[\s\S]*?<\/section>/u)?.[0] ?? ""), /Прибыл/u);
   // «Айжан Примерова» (`new`) и «Нурсултан-Бекмурза…» (`shortlist`) не пропали: они в «Сбор документов».
   const documents = china.match(/data-stage="documents"[\s\S]*?<\/section>/u)?.[0] ?? "";
   assert.match(documents, /Айжан Примерова/u);
   assert.match(documents, /Нурсултан-Бекмурза/u);
-  assert.equal(navText(china, "Разделы воронки поступления"), "Поступление 3 Виза и выезд 2");
-  // Все страны — все известные колонки (шаги досок Европы, миграция 401, — на вкладке «Виза и выезд»).
-  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions"))), ["new", "shortlist", "documents", "ready_to_submit", "awaiting_decision"]);
-  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions-visa"))),
-    ["confirmed", "scholarship", "ddv", "visa", "insurance", "predeparture", "arrived"]);
+  assert.doesNotMatch(china, /aria-label="Разделы воронки поступления"/u);
+  // Все страны — все двенадцать известных колонок в одном ряду (шаги досок Европы, миграция 401, тоже).
+  assert.deepEqual(titles(mainOf(nextBoards.get("next-admissions"))),
+    ["new", "shortlist", "documents", "ready_to_submit", "awaiting_decision", "confirmed", "scholarship", "ddv", "visa", "insurance", "predeparture", "arrived"]);
 });
 
 test("«Воронка поступления»: перетаскивание — `@dnd-kit/core` с теми же серверными действиями; клавиатура и телефон — прежнее меню «⋯ → Переместить в…»; движок общий с прежней доской", () => {
@@ -220,7 +219,7 @@ test("«Воронка поступления»: перетаскивание �
   assert.equal(lock.packages["node_modules/@dnd-kit/core"].license, "MIT");
   const card = read("src/components/staff/admissions-pipeline-next/AdmissionsCardNext.tsx");
   assert.match(card, /useDraggable\(\{ id: row\.studentCaseId/u);
-  assert.match(card, /<AdmissionsCardMenu row=\{row\} tab=\{tab\} direction=\{direction\} onMove=\{onMove\} \/>/u, "то же меню");
+  assert.match(card, /<AdmissionsCardMenu row=\{row\} direction=\{direction\} onMove=\{onMove\} \/>/u, "то же меню");
   const board = read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx");
   // Мышь и палец — разные датчики: `PointerSensor` перехватывает и касание (`pointerdown` приходит раньше `touchstart`), `TouchSensor` с удержанием
   // тогда не срабатывает никогда, а жест забирает прокрутка и отменяет перетаскивание (CDP-проверка в pipelines-next-static-render.cjs).
@@ -400,7 +399,8 @@ test("новые файлы короче 150 строк, собраны из н�
   assert.match(read("src/components/staff/pipeline-next/PipelineBoardNext.tsx"), /SectionTabs/u);
   assert.match(read("src/components/staff/board-next/BoardColumnCard.tsx"), /Card size="sm"/u);
   assert.match(read("src/components/staff/pipeline-next/LeadSheetNext.tsx"), /<DetailSheet/u);
-  assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /PageShell[\s\S]*SectionTabs/u);
+  // Одна доска без вкладок (владелец, 15.12.2026): рамка страницы, строка инструментов и доска.
+  assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /<PageShell[\s\S]*<AdmissionsBoardNext/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /<DataTable[\s\S]*<DetailSheet/u);
   // «Мягкие карточки» (15.12.2026): сводка — карточки «Главного» с крупным числом и кольцом плана.
   assert.match(read("src/components/staff/sales-next/SalesSummaryBand.tsx"), /v3-soft-card[\s\S]*v3-soft-figure[\s\S]*<PlanRing/u);
@@ -556,10 +556,11 @@ test("«Воронка поступления» (25.11.2026): «Страна» �
   assert.deepEqual(chips("next-admissions-curator"), ["Куратор: Куратор Один"]);
   assert.deepEqual(chips("next-admissions"), [], "ничего не выбрано — чипов нет");
   const uae = nextBoards.get("next-admissions-first-empty");
-  assert.equal(all(uae, /data-student-case-id="([^"]+)"/gu).length, 1, "страна доходит до чтения доски: из дел раздела по ОАЭ — одно");
+  assert.equal(all(uae, /data-student-case-id="([^"]+)"/gu).length, 2, "страна доходит до чтения доски: дел ОАЭ два, и шаг выезда на той же доске");
   assert.match(text(uae), /Элина Демо/u);
+  assert.match(text(uae), /Мээрим Выпускница/u);
   assert.doesNotMatch(text(uae), /Айжан Примерова|Бекзат Тестов/u, "дел других стран на доске нет");
-  assert.ok(all(nextBoards.get("next-admissions"), /data-student-case-id="([^"]+)"/gu).length > 1, "без выбора — все дела раздела");
+  assert.ok(all(nextBoards.get("next-admissions"), /data-student-case-id="([^"]+)"/gu).length > 1, "без выбора — все дела");
   // То, что панель прячет: выбор доходит до чтения и до адреса, куратора предлагают, «Сбросить» снимает оба, поиск без фильтров сбрасывается строкой.
   // Страна до чтения доски, адреса пунктов «Страна» и «Сбросить» — поведением в tests/ui-next-students.test.mjs
   // («открывается страной куратора…», 04.12.2026): страница вызывается, а не ищется текстом.
@@ -667,7 +668,7 @@ test("«Воронка продаж»: поиск на вкладке этапа
 });
 
 test("«Воронка поступления» (04.12.2026): у каждой колонки цвет своего этапа, у карточки — точка цвета её колонки", () => {
-  for (const name of ["next-admissions", "next-admissions-visa", "next-admissions-cn", "next-admissions-cn-visa"]) {
+  for (const name of ["next-admissions", "next-admissions-cn"]) {
     const html = nextBoards.get(name);
     const columns = [...html.matchAll(/<section[^>]*data-testid="v3-admissions-pipeline-column"[^>]*>/gu)].map(([tag]) => tag);
     assert.ok(columns.length > 0, `${name}: колонки есть`);

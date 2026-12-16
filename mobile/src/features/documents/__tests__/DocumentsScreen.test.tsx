@@ -106,7 +106,7 @@ describe("Документы: чек-лист", () => {
     expect(screen.getAllByText("Фото не видно")).toHaveLength(1);
     expect(screen.queryByTestId(`reason-${SLOT_3}`)).toBeNull();
     expect(screen.queryByTestId(`reason-${SLOT_2}`)).toBeNull();
-    expect(screen.queryByText("PDF, JPG или PNG, до 25 МБ.")).toBeNull();
+    expect(screen.queryByText("PDF, JPG, PNG или Word, до 25 МБ.")).toBeNull();
     expect(screen.queryByText("Принятый документ доступен только для скачивания.")).toBeNull();
     // справа: «Заменить» у загруженного, «Загрузить» у пустого, у принятого вместо загрузки «Скачать»
     expect(screen.getByTestId(`upload-${SLOT_ID}`).props.accessibilityLabel).toBe("Заменить Загранпаспорт");
@@ -127,7 +127,7 @@ describe("Документы: чек-лист", () => {
     expect(within(sheet).getByTestId("source-sheet-deadline")).toHaveTextContent("Просрочено, срок был 20.09.2026");
     expect(within(sheet).getByTestId("source-sheet-sample").props.accessibilityLabel).toBe("Пример: Загранпаспорт");
     expect(within(sheet).getByTestId("source-sheet-hint")).toHaveTextContent("Разворот с фото");
-    expect(within(sheet).getByText("PDF, JPG или PNG, до 25 МБ.")).toBeTruthy();
+    expect(within(sheet).getByText("PDF, JPG, PNG или Word, до 25 МБ.")).toBeTruthy();
     expect(within(sheet).getByTestId("pick-camera")).toHaveTextContent("Снять камерой");
     expect(within(sheet).getByTestId("pick-photo")).toHaveTextContent("Фото из галереи");
     expect(within(sheet).getByTestId("pick-file")).toHaveTextContent("Выбрать файл");
@@ -246,7 +246,7 @@ describe("Документы: загрузка из строки", () => {
       await act(async () => {
         jest.advanceTimersByTime(800);
       });
-      expect(await screen.findByText("Подходят только PDF, JPG и PNG.")).toBeTruthy();
+      expect(await screen.findByText("Подходят только PDF, JPG, PNG и Word (.docx).")).toBeTruthy();
       expect(attempts).toHaveLength(0);
     } finally {
       jest.useRealTimers();

@@ -64,3 +64,9 @@ test("migration 352: the Student read lists no amounts, hashes or storage names,
   assert.match(record, /'document\.manage', 'student_case'/);
   assert.equal(/case\.update\.append/.test(record.replace(/--[^\n]*/g, "")), false);
 });
+
+test("a Word .docx case file or document is read, not rejected (447: tolerant read of the new type)", () => {
+  const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  assert.equal(normalizeStudentPortalCaseFile({ ...row, original_filename: "contract.docx", declared_mime_type: docx }).declaredMimeType, docx);
+  assert.throws(() => normalizeStudentPortalCaseFile({ ...row, declared_mime_type: "application/msword" }));
+});

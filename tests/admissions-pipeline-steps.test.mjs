@@ -8,6 +8,7 @@ import test from "node:test";
 import {
   ADMISSIONS_PIPELINE_DIRECTIONS,
   ADMISSIONS_PIPELINE_FILE_KEYS,
+  admissionsMoveTargets,
   admissionsPipelineDirectionOfCountry,
   columnFor,
   columnForSteps,
@@ -15,7 +16,6 @@ import {
   isStageOnBoard,
   parseAdmissionsPipelineFile,
   pipelineStepsFor,
-  pipelineTabSteps,
   stageLabel,
   stageTabFor,
 } from "../src/lib/admissions-pipeline-steps.ts";
@@ -77,8 +77,10 @@ test("Europe: Italy, Czechia and Poland have their own boards (owner, 05.12.2026
   assert.deepEqual(words("PL"), czechPoland);
   assert.equal(entryStage("IT"), "documents");
   assert.equal(entryStage("CZ"), "ready_to_submit");
-  assert.deepEqual(pipelineTabSteps("IT", "admission").map((step) => step.label), ["Сбор документов", "Подача", "Ожидание"]);
-  assert.deepEqual(pipelineTabSteps("PL", "admission").map((step) => step.label), ["Подача"]);
+  // Фаза шага («Поступление» или «Виза и выезд») — только цвет чипа и дорожки: доска одна с 15.12.2026.
+  const admission = (board) => pipelineStepsFor(board).filter((step) => stageTabFor(step.key, board) === "admission").map((step) => step.label);
+  assert.deepEqual(admission("IT"), ["Сбор документов", "Подача", "Ожидание"]);
+  assert.deepEqual(admission("PL"), ["Подача"]);
   // Страна дела выбирает доску; направление сотрудников «Европа» — не доска (фильтр «Направление» берёт общий файл).
   for (const [country, board] of [["Италия", "IT"], ["Czechia", "CZ"], ["PL", "PL"], ["Польша", "PL"], ["CN", "CN"], ["ОАЭ", "AE"]]) {
     assert.equal(admissionsPipelineDirectionOfCountry(country), board, country);
@@ -99,8 +101,9 @@ test("Europe: Italy, Czechia and Poland have their own boards (owner, 05.12.2026
 test("China has seven steps (owner, 14.12.2026: «Прибыл» is back); other directions keep today's nine steps; «Все страны» has every known step", () => {
   assert.deepEqual(pipelineStepsFor("CN").map((step) => ({ ...step })), CHINA);
   assert.equal(entryStage("CN"), "documents");
-  assert.deepEqual(pipelineTabSteps("CN", "admission").map((step) => step.key), ["documents", "ready_to_submit", "awaiting_decision"]);
-  assert.deepEqual(pipelineTabSteps("CN", "visa").map((step) => step.key), ["confirmed", "visa", "predeparture", "arrived"]);
+  const phase = (tab) => pipelineStepsFor("CN").filter((step) => step.tab === tab).map((step) => step.key);
+  assert.deepEqual(phase("admission"), ["documents", "ready_to_submit", "awaiting_decision"]);
+  assert.deepEqual(phase("visa"), ["confirmed", "visa", "predeparture", "arrived"]);
   for (const direction of ["MY", "AE", "TR"]) {
     assert.deepEqual(pipelineStepsFor(direction).map((step) => ({ ...step })), NINE, String(direction));
     assert.equal(entryStage(direction), "new", String(direction));
@@ -202,20 +205,26 @@ test("move rule: a step off the case's board is refused", () => {
   const engine = read("src/components/staff/admissions-board/useAdmissionsBoard.ts");
   assert.match(engine, /if \(!target\.remove && !isStageOnBoard\(target\.stage, admissionsPipelineDirectionOfCountry\(previousRow\.targetCountry\)\)\) \{/u);
   assert.match(engine, /if \(!target\.remove && \(target\.stage === previousStage \|\| \(via === "drag" && target\.stage === columnFor\(previousStage, direction\)\)\)\) return;/u);
-  const menu = read("src/components/staff/admissions-board/AdmissionsCardMenu.tsx");
-  assert.match(menu, /pipelineTabSteps\(direction, tabKey\)\.filter\(\(step\) => step\.key !== row\.pipelineStage && isStageOnBoard\(step\.key, caseDirection\)\)/u);
+  // Меню «Переместить в…» (`admissionsMoveTargets`): все шаги доски одним списком — и поступление, и виза с выездом
+  // (одна доска, 15.12.2026), — кроме шага самого дела и шагов, которых нет на доске его страны.
+  const keys = (board, row) => admissionsMoveTargets(board, row).map((step) => step.key);
+  assert.deepEqual(keys("CN", { pipelineStage: "documents", targetCountry: "CN" }),
+    ["ready_to_submit", "awaiting_decision", "confirmed", "visa", "predeparture", "arrived"]);
+  assert.deepEqual(keys("CN", { pipelineStage: "new", targetCountry: "Китай" }),
+    ["documents", "ready_to_submit", "awaiting_decision", "confirmed", "visa", "predeparture", "arrived"], "дело вне доски Китая переводят в её шаг");
+  assert.deepEqual(keys(null, { pipelineStage: "awaiting_decision", targetCountry: "CN" }),
+    ["documents", "ready_to_submit", "confirmed", "visa", "predeparture", "arrived"], "«Все страны»: китайскому делу — только шаги Китая");
+  assert.deepEqual(keys("PL", { pipelineStage: "visa", targetCountry: "PL" }), ["ready_to_submit", "confirmed", "insurance", "predeparture"]);
+  assert.deepEqual(keys(null, { pipelineStage: "new", targetCountry: null }), ADMISSIONS_PIPELINE_STAGES.filter((stage) => stage !== "new"));
 });
 
 test("the board places every card by columnFor and takes its steps from the «Страна» filter", () => {
   const engine = read("src/components/staff/admissions-board/useAdmissionsBoard.ts");
   const board = read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx");
-  const page = read("src/app/(staff)/admissions-pipeline/page.tsx");
   assert.match(engine, /const direction = admissionsPipelineDirectionOfCountry\(query\.country\);/u);
-  assert.match(engine, /const tabStages = pipelineTabSteps\(direction, tab\)\.map\(\(step\) => step\.key\);/u);
   // Колонка получает дела, отобранные поиском (`cards`), и раскладывает их тем же columnOf.
   assert.match(board, /rows=\{cards\.filter\(\(row\) => board\.columnOf\(row\) === stage\)\}/u);
   assert.doesNotMatch(board, /row\.pipelineStage === stage/u, "no card is filtered by its raw step");
-  assert.match(page, /stageTabFor\(row\.pipelineStage, direction\) === tabKey/u);
   // Что фильтр «Страна» доходит до чтения доски, проверяет поведением тест страницы в tests/ui-next-students.test.mjs
   // («открывается страной куратора…»): страница вызывается и смотрится, с какой страной читается доска.
 });
@@ -320,7 +329,7 @@ test("страна доски по умолчанию: одно направле
   assert.equal(admissionsPipelineAllCountriesParam(cn, null), "all");
 
   // «Назад» с дела хранит явное «все страны».
-  assert.equal(admissionsBoardReturnHref({ country: "all", tab: "visa" }), "/admissions-pipeline?country=all&tab=visa");
+  assert.equal(admissionsBoardReturnHref({ country: "all" }), "/admissions-pipeline?country=all");
   assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=all"), "/admissions-pipeline?country=all");
   assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=EUROPE"), null);
 });

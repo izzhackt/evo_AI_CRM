@@ -4,7 +4,7 @@ import {
   type DocumentGroupCode,
   type DocumentKindCode,
 } from "./portal/document-catalog.ts";
-import { UPLOAD_DOCUMENT_MIME_TYPES } from "./portal/upload-limits.ts";
+import { STUDENT_DOCUMENT_MIME_TYPES, type StudentDocumentMimeType } from "./portal/upload-limits.ts";
 import { staffCan, staffHasPermission } from "./platform-access.ts";
 import type { PlatformActor } from "./platform-auth";
 
@@ -53,7 +53,7 @@ export type PlatformDocumentVersion = Readonly<{
   documentVersionId: string;
   versionNumber: number;
   originalFilename: string;
-  declaredMimeType: "application/pdf" | "image/jpeg" | "image/png";
+  declaredMimeType: StudentDocumentMimeType;
   byteSize: number;
   sha256Hex: string;
   integrityStatus: "pending" | "verified" | "failed";
@@ -139,7 +139,7 @@ export type PlatformDocumentQueueRow = Readonly<{
   currentVersionId: string | null;
   currentVersionNumber: number | null;
   currentOriginalFilename: string | null;
-  currentDeclaredMimeType: "application/pdf" | "image/jpeg" | "image/png" | null;
+  currentDeclaredMimeType: StudentDocumentMimeType | null;
   currentByteSize: number | null;
   currentSha256Hex: string | null;
   currentIntegrityStatus: "pending" | "verified" | "failed" | null;
@@ -398,7 +398,7 @@ export function normalizePlatformDocumentVersion(
     originalFilename: requiredText(value.original_filename, 512),
     declaredMimeType: oneOf(
       value.declared_mime_type,
-      UPLOAD_DOCUMENT_MIME_TYPES,
+      STUDENT_DOCUMENT_MIME_TYPES,
     ),
     byteSize: integer(value.byte_size, 1),
     sha256Hex,
@@ -692,7 +692,7 @@ export function normalizePlatformDocumentQueueRow(
       ? null
       : oneOf(
           value.current_declared_mime_type,
-          UPLOAD_DOCUMENT_MIME_TYPES,
+          STUDENT_DOCUMENT_MIME_TYPES,
         ),
     currentByteSize: optionalInteger(value.current_byte_size, 1),
     currentSha256Hex: currentSha,

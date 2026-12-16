@@ -6,6 +6,7 @@
 //  3. Размер и тип проверяются до отправки; ответ сервера в сообщение не попадает,
 //     из него берётся только код статуса и проверенная квитанция.
 import { parseUploadReceipt as parseWebUploadReceipt } from "@web/lib/portal/upload-receipt";
+import { STUDENT_DOCUMENT_MIME_TYPES } from "@web/lib/portal/upload-limits";
 import { checkPickedFile, type PickedFile } from "@/domain/documents-model";
 import type { DocumentMimeType } from "@/domain/portal-source";
 
@@ -101,7 +102,7 @@ export class UploadController {
   /** Выбран файл: проверка, новый ключ, отправка. Во время загрузки игнорируется. */
   select(file: PickedFile): void {
     if (this.busy()) return;
-    const check = checkPickedFile(file);
+    const check = checkPickedFile(file, STUDENT_DOCUMENT_MIME_TYPES);
     this.file = null;
     this.mimeType = null;
     this.key = null;

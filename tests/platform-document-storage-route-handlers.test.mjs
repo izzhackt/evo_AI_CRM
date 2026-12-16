@@ -9,6 +9,7 @@ import {
   createStudentDocumentAuthorizationFactory,
   createStudentPortalDocumentDownloadHandler,
   createStudentPortalDocumentUploadHandler,
+  matchesDeclaredFileSignature,
   selectPrivateDocumentUploadTransport,
   selectStudentPortalDocumentRouteDependencies,
   studentPortalDocumentRouteTransport,
@@ -2018,4 +2019,49 @@ test("bearer token of a user without Student membership is rejected like a non-s
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "authentication_required" });
   assert.equal(download.calls.length, 0);
+});
+
+// Word .docx (447, решение владельца 15.12.2026): документ студента принимается, только если это настоящий пакет Word.
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+function storedZip(entries) {
+  const crc = (bytes) => {
+    let value = 0xffffffff;
+    for (const byte of bytes) { value ^= byte; for (let bit = 0; bit < 8; bit += 1) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0); }
+    return (value ^ 0xffffffff) >>> 0;
+  };
+  const locals = []; const centrals = []; let offset = 0;
+  for (const [entryName, text] of entries) {
+    const name = Buffer.from(entryName, "utf8"); const data = Buffer.from(text, "utf8"); const sum = crc(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6);
+    local.writeUInt32LE(sum, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0x0800, 8);
+    central.writeUInt32LE(sum, 16); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(data.length, 24); central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, name, data); centrals.push(central, name); offset += 30 + name.length + data.length;
+  }
+  const size = centrals.reduce((sum, part) => sum + part.length, 0);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(size, 12); end.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...locals, ...centrals, end]));
+}
+function wordPackage(mainPath = "word/document.xml", mainType = `${DOCX}.main+xml`) {
+  return storedZip([
+    ["[Content_Types].xml", `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/${mainPath}" ContentType="${mainType}"/></Types>`],
+    ["_rels/.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="${mainPath}"/></Relationships>`],
+    [mainPath, `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"></w:document>`],
+  ]);
+}
+
+test("a student document declared as Word must really be a Word package", () => {
+  assert.equal(matchesDeclaredFileSignature(DOCX, wordPackage()), true, "a real .docx passes");
+  assert.equal(matchesDeclaredFileSignature(DOCX, wordPackage("xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml")), false,
+    "an Excel package is not Word");
+  assert.equal(matchesDeclaredFileSignature(DOCX, new TextEncoder().encode("%PDF-1.7 fake")), false, "a PDF declared as Word is refused");
+  assert.equal(matchesDeclaredFileSignature("application/pdf", wordPackage()), false, "a Word package declared as PDF is refused");
+  assert.equal(matchesDeclaredFileSignature("application/msword", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])), false,
+    "the old .doc is not a student document type");
+  assert.equal(matchesDeclaredFileSignature("application/pdf", new TextEncoder().encode("%PDF-1.7")), true, "PDF unchanged (control)");
 });

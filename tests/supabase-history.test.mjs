@@ -331,7 +331,8 @@ test("declares the exact private Platform document, WhatsApp media and team chat
   assert.match(documentBucketSection[1], /^file_size_limit\s*=\s*"25MiB"$/m);
   assert.match(
     documentBucketSection[1],
-    /^allowed_mime_types\s*=\s*\["application\/pdf",\s*"image\/jpeg",\s*"image\/png"\]$/m,
+    // 447: student documents also take Word .docx (the list itself is compared with the module in upload-limits-single-source).
+    /^allowed_mime_types\s*=\s*\["application\/pdf",\s*"image\/jpeg",\s*"image\/png",\s*"application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document"\]$/m,
   );
   assert.ok(mediaBucketSection, "platform-whatsapp-media bucket must be declared");
   assert.match(mediaBucketSection[1], /^public\s*=\s*false$/m);

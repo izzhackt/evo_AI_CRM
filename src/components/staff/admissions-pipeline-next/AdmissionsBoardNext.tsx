@@ -35,7 +35,7 @@ const ANNOUNCEMENTS: Announcements = {
  * новая раскладка — колонки-карточки набора, перетаскивание `@dnd-kit/core`, выбор этапа на телефоне.
  */
 export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ truncated: boolean; boardUnavailable: boolean }>) {
-  const { tab, query, truncated, boardUnavailable } = props;
+  const { query, truncated, boardUnavailable } = props;
   const board = useAdmissionsBoard(props);
   // Поиск отбирает карточки на месте при наборе (запрос из адреса, `BoardInstantSearch`); перемещения идут по всем делам.
   const q = useLiveSearchParam();
@@ -55,11 +55,11 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
     setDragging(null);
     if (over) board.moveCard(String(active.id), { stage: over.id as AdmissionsPipelineStage }, "drag");
   };
-  // «Назад» из дела возвращает сюда же: раздел, поиск, страна, куратор; этап телефона - только если его выбрали сами
+  // «Назад» из дела возвращает сюда же: поиск, страна, куратор, фильтры; этап телефона - только если его выбрали сами
   // (в адресе уже был `?stage=` или он не тот, что открывается по умолчанию).
-  const stagePicked = props.requestedStage != null || board.narrowStage !== admissionsNarrowStage(board.direction, tab, props.rows, null);
+  const stagePicked = props.requestedStage != null || board.narrowStage !== admissionsNarrowStage(board.direction, props.rows, null);
   const returnTo = admissionsBoardReturnHref({
-    tab: tab === "admission" ? null : tab, q: searching ? q.trim() : null, country: query.countryParam ?? query.country, curator: query.curator,
+    q: searching ? q.trim() : null, country: query.countryParam ?? query.country, curator: query.curator,
     stage: stagePicked ? board.narrowStage : null,
   }, query.filterParams ?? []);
   const active = board.cards.find((row) => row.studentCaseId === dragging) ?? null;
@@ -68,7 +68,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
   return (
     <div data-testid="v3-admissions-pipeline-board" className="flex min-w-0 flex-col">
       <AdmissionsNotices error={board.error} errorRef={board.errorRef} noticeRef={board.noticeRef} removal={board.removal} moveShown={board.moveShown}
-        moveText={board.moveText} crossTabHint={board.crossTabHint} undoNote={board.undoNote} tabHref={board.tabHref} onRestore={board.restoreRemoved} />
+        moveText={board.moveText} onRestore={board.restoreRemoved} />
       {truncated ? <p className="t-meta mb-3 text-fg-3">Показаны первые 400 дел — чтобы искать по всем, нажмите Enter в поиске.</p> : null}
       {boardUnavailable ? (
         <div role="alert" className="grid justify-items-start gap-3 rounded-card border border-danger bg-danger-weak p-4">
@@ -88,7 +88,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
             Этап
             <select value={board.narrowStage} onChange={(event) => board.chooseNarrowStage(event.target.value as AdmissionsPipelineStage)}
               className="h-11 min-w-0 flex-1 rounded-ctl border border-input bg-surface px-2.5 text-base font-normal text-fg">
-              {board.tabStages.map((stage) => (
+              {board.stages.map((stage) => (
                 <option key={stage} value={stage}>{board.stageWord(stage)} ({cards.filter((row) => board.columnOf(row) === stage).length})</option>
               ))}
             </select>
@@ -96,9 +96,9 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
           <DndContext sensors={sensors} collisionDetection={pointerWithin} accessibility={{ announcements: ANNOUNCEMENTS }}
             onDragStart={({ active: item }) => setDragging(String(item.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
             <div role="group" aria-label="Воронка поступления" className="grid min-w-0 gap-3 @[43.75rem]:overflow-x-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(168px,1fr))]"
-              style={{ "--board-cols": board.tabStages.length } as React.CSSProperties}>
-              {board.tabStages.map((stage) => (
-                <AdmissionsColumnNext key={stage} stage={stage} title={board.stageWord(stage) ?? stage} direction={board.direction} tab={tab} showCurator={board.showCurator} visibleNarrow={stage === board.narrowStage} returnTo={returnTo}
+              style={{ "--board-cols": board.stages.length } as React.CSSProperties}>
+              {board.stages.map((stage) => (
+                <AdmissionsColumnNext key={stage} stage={stage} title={board.stageWord(stage) ?? stage} direction={board.direction} showCurator={board.showCurator} visibleNarrow={stage === board.narrowStage} returnTo={returnTo}
                   rows={cards.filter((row) => board.columnOf(row) === stage)} onMove={(studentCaseId, target) => board.moveCard(studentCaseId, target, "menu")} />
               ))}
             </div>

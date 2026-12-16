@@ -1,10 +1,15 @@
 // Чистая модель экрана «Документы»: проверка выбранного файла, подписи статусов,
 // полоса чек-листа. Порт чистых частей src/components/portal/admission/presentation.ts
 // и PortalDocumentControls.tsx (веб); без React и без нативных модулей.
-import { UPLOAD_MAX_BYTES } from "@web/lib/portal/upload-limits";
+import {
+  DOCX_MIME_TYPE,
+  UPLOAD_DOCUMENT_MIME_TYPES,
+  UPLOAD_MAX_BYTES,
+  type StudentDocumentMimeType,
+} from "@web/lib/portal/upload-limits";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 
-import { DOCUMENT_MIME_TYPES, type DocumentMimeType, type StudentPortalDocument } from "@/domain/portal-source";
+import type { StudentPortalDocument } from "@/domain/portal-source";
 
 type AdmissionStrings = PortalStrings<"admission">;
 
@@ -22,33 +27,40 @@ export type PickedFile = Readonly<{
   source: PickSource;
 }>;
 
-const EXTENSION_TYPES: Readonly<Record<string, DocumentMimeType>> = {
+const EXTENSION_TYPES: Readonly<Record<string, StudentDocumentMimeType>> = {
   pdf: "application/pdf",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   png: "image/png",
+  docx: DOCX_MIME_TYPE,
 };
 
-/** Тип файла для загрузки или `null`, если он не PDF/JPEG/PNG (HEIC, GIF, WebP и прочее). */
-export function resolveMimeType(file: Pick<PickedFile, "name" | "mimeType">): DocumentMimeType | null {
+/**
+ * Тип файла для загрузки или `null`, если его нет в `allowed` (HEIC, GIF, WebP и прочее). По умолчанию — PDF/JPEG/PNG
+ * (чеки); документы студента передают `STUDENT_DOCUMENT_MIME_TYPES` (ещё Word .docx).
+ */
+export function resolveMimeType(
+  file: Pick<PickedFile, "name" | "mimeType">,
+  allowed: readonly StudentDocumentMimeType[] = UPLOAD_DOCUMENT_MIME_TYPES,
+): StudentDocumentMimeType | null {
   const declared = file.mimeType?.toLowerCase().split(";")[0]?.trim() ?? "";
   const normalized = declared === "image/jpg" || declared === "image/pjpeg" ? "image/jpeg" : declared;
-  if ((DOCUMENT_MIME_TYPES as readonly string[]).includes(normalized)) return normalized as DocumentMimeType;
+  if ((allowed as readonly string[]).includes(normalized)) return normalized as StudentDocumentMimeType;
   // Тип не назван или общий: смотрим на расширение. Названный чужой тип (image/heic) не перекрывается.
   if (normalized === "" || normalized === "application/octet-stream") {
-    const extension = file.name.toLowerCase().split(".").pop() ?? "";
-    return EXTENSION_TYPES[extension] ?? null;
+    const byExtension = EXTENSION_TYPES[file.name.toLowerCase().split(".").pop() ?? ""];
+    return byExtension && allowed.includes(byExtension) ? byExtension : null;
   }
   return null;
 }
 
-export type FileCheck = Readonly<{ ok: true; mimeType: DocumentMimeType }> | Readonly<{ ok: false; reason: "type" | "size" | "empty" }>;
+export type FileCheck = Readonly<{ ok: true; mimeType: StudentDocumentMimeType }> | Readonly<{ ok: false; reason: "type" | "size" | "empty" }>;
 
-/** Проверка до отправки: тот же набор, что принимает сервер (PDF/JPEG/PNG, 1 байт..25 МБ). */
-export function checkPickedFile(file: PickedFile): FileCheck {
+/** Проверка до отправки: тот же набор, что принимает сервер (`allowed`, 1 байт..25 МБ). */
+export function checkPickedFile(file: PickedFile, allowed: readonly StudentDocumentMimeType[] = UPLOAD_DOCUMENT_MIME_TYPES): FileCheck {
   if (!Number.isFinite(file.size) || file.size <= 0) return { ok: false, reason: "empty" };
   if (file.size > MAX_UPLOAD_BYTES) return { ok: false, reason: "size" };
-  const mimeType = resolveMimeType(file);
+  const mimeType = resolveMimeType(file, allowed);
   return mimeType ? { ok: true, mimeType } : { ok: false, reason: "type" };
 }
 
@@ -89,7 +101,8 @@ export function safeFileName(name: string | null | undefined, mimeType: string |
   }
   const cleaned = kept.join("");
   const base = cleaned.length > 0 ? cleaned : "document";
-  const wanted = mimeType === "application/pdf" ? "pdf" : mimeType === "image/png" ? "png" : mimeType === "image/jpeg" ? "jpg" : null;
+  const wanted = mimeType === "application/pdf" ? "pdf" : mimeType === "image/png" ? "png" : mimeType === "image/jpeg" ? "jpg"
+    : mimeType === DOCX_MIME_TYPE ? "docx" : null;
   if (!wanted) return base;
   const extension = base.toLowerCase().split(".").pop() ?? "";
   const alreadyRight = base.includes(".") && (EXTENSION_TYPES[extension] ?? null) === mimeType;

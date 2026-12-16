@@ -51,7 +51,6 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "country-curators-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "department-reports-source.ts", // «Отделы» во вкладке «Отчётов» (411, 08.12.2026): platform.department_reports_v1, session
     "department-reports-view.ts", // 08.12.2026: чистые правила вкладки «Отделы» без Supabase
-    "department-sales-source.ts", // 08.12.2026: продажи месяца по менеджерам из чтений «Отчёта продаж»
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "finance-entry-source.ts",
     "funnel-source.ts",
@@ -192,7 +191,6 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026): RPC сотрудника от его имени
     "country-curators-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "department-reports-source.ts", // 411 (08.12.2026)
-    "department-sales-source.ts", // 08.12.2026: reuses the sales register reads
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "finance-entry-source.ts",
     "funnel-source.ts",

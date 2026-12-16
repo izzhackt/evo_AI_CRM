@@ -12,7 +12,7 @@ import ts from "typescript";
 
 import { parseDepartmentReports } from "../src/lib/department-reports-contract.ts";
 import { staffCanDepartmentsTab } from "../src/lib/platform-access.ts";
-import { admissionsPhaseCounts, salesDepartmentView } from "../src/lib/v3/department-reports-view.ts";
+import { admissionsPhaseCounts } from "../src/lib/v3/department-reports-view.ts";
 
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -67,7 +67,7 @@ test("only the real system admin gets the tab: not staff with finance or sales r
   assert.equal(staffCanDepartmentsTab(accountant), false);
 });
 
-test("the finance page lists «Отделы» last for the admin and not at all for others; `?tab=departments` of others opens their first tab", async () => {
+test("the finance page shows «Отчёт поступления» after «Отчёт продаж» to the admin only; the old `?tab=departments` opens it, others land on their first tab", async () => {
   const SalesTabView = () => null;
   const DepartmentsTabView = () => null;
   async function page(actor, tab) {
@@ -83,14 +83,16 @@ test("the finance page lists «Отделы» last for the admin and not at all 
     const tabs = element.props.tabs ? renderToStaticMarkup(element.props.tabs) : "";
     return { type: element.type, labels: [...tabs.matchAll(/<a [^>]*>([^<]+)<\/a>/gu)].map((m) => m[1].trim()) };
   }
-  const forAdmin = await page(admin, "departments");
-  assert.equal(forAdmin.type, DepartmentsTabView);
-  assert.equal(forAdmin.labels.at(-1), "Отделы");
-  const preview = await page({ ...admin, presentationRole: "sales" }, "departments");
-  assert.ok(!preview.labels.includes("Отделы"));
-  const forSales = await page(salesperson, "departments");
-  assert.equal(forSales.type, SalesTabView);
-  assert.deepEqual(forSales.labels, ["Отчёт продаж"]);
+  for (const tab of ["admissions", "departments"]) {
+    const forAdmin = await page(admin, tab);
+    assert.equal(forAdmin.type, DepartmentsTabView, `tab=${tab}`);
+    assert.deepEqual(forAdmin.labels, ["Главное", "Отчёт продаж", "Отчёт поступления"], `tab=${tab}`);
+    const preview = await page({ ...admin, presentationRole: "sales" }, tab);
+    assert.ok(!preview.labels.includes("Отчёт поступления"));
+    const forSales = await page(salesperson, tab);
+    assert.equal(forSales.type, SalesTabView);
+    assert.deepEqual(forSales.labels, ["Отчёт продаж"]);
+  }
 });
 
 test("a good answer parses, extra keys are ignored, a malformed one is refused", () => {
@@ -132,56 +134,22 @@ test("case steps become phases by words, with the board taken from the case coun
   assert.equal(phaseOf("MY", "visa"), "visa");
 });
 
-test("sales rows come from the register by manager; leads and calls only for mapped labels; staff without a sale still get a row", () => {
-  const { sales } = parseDepartmentReports(good(), ORG, PERIOD);
-  const metrics = (calls, answered) => ({ calls: { in: calls, out: 0 }, answered: { in: answered, out: 0 } });
-  const NURLAN = "41100000-0000-4000-8000-000000000009";
-  const register = [
-    { key: "айбек т.", name: "Айбек Тестов", count: 4, membershipId: M1 },
-    { key: "гульзат", name: "Гульзат Образцова", count: 9, membershipId: null },
-  ];
-  const ready = { status: "ready", report: { managers: [{ membershipId: M1, name: "Айбек Тестов", ...metrics(10, 6) }, { membershipId: NURLAN, name: "Нурлан Образцов", ...metrics(3, 1) }] } };
-  const view = salesDepartmentView(sales, register, ready);
-  assert.equal(view.calls, "ready");
-  assert.equal(view.salesShown, true);
-  const mapped = view.rows.find((r) => r.name === "Айбек Тестов");
-  assert.deepEqual([mapped.sales, mapped.leadsOpen, mapped.calls], [4, 12, { total: 10, answered: 6 }]);
-  const unmapped = view.rows.find((r) => r.name === "Гульзат Образцова");
-  assert.deepEqual([unmapped.sales, unmapped.leadsOpen, unmapped.calls], [9, null, null]);
-  assert.equal(view.rows[0].name, "Гульзат Образцова", "most sales first");
-  const callsOnly = view.rows.find((r) => r.name === "Нурлан Образцов");
-  assert.deepEqual([callsOnly.sales, callsOnly.leadsOpen, callsOnly.calls], [null, 0, { total: 3, answered: 1 }]);
-  assert.ok(view.rows.some((r) => r.id === M2 && r.leadsOpen === 0 && r.sales === null), "an owner of leads without a sale keeps a row");
-  assert.equal(salesDepartmentView(sales, register, { status: "off" }).rows.every((r) => r.calls === null), true);
-  assert.equal(salesDepartmentView(sales, register, { status: "unavailable" }).calls, "unavailable");
-  const noRegister = salesDepartmentView(sales, null, { status: "off" });
-  assert.equal(noRegister.salesShown, false);
-  assert.ok(noRegister.rows.every((r) => r.sales === null));
-});
-
-test("the screen shows each department with its rows, short names, empty and failed states", () => {
+test("«Отчёт поступления» (бывшие «Отделы»): totals in soft cards, curators with short names, no sales part, empty and failed states", () => {
   const load = loader({});
   const { DepartmentsNext } = load("src/components/staff/finance-next/DepartmentsNext.tsx");
   const reports = parseDepartmentReports(good(), ORG, PERIOD);
-  const register = [{ key: "гульзат", name: "Гульзат Образцова", count: 9, membershipId: null }];
   const show = (props) => renderToStaticMarkup(createElement(DepartmentsNext, props));
-  const html = show({ read: { status: "available", reports }, sales: salesDepartmentView(reports.sales, register, { status: "off" }), periodText: "декабрь" });
-  assert.match(html, /Продажи/u);
-  assert.match(html, /Поступление/u);
-  assert.match(html, /Айбек Т\./u);
+  const html = show({ read: { status: "available", reports } });
+  assert.match(html, /data-testid="admissions-totals"/u);
+  assert.match(html, /Дела в работе<button[\s\S]*?v3-soft-figure[^"]*">9</u);
+  assert.match(html, /Просрочено задач[\s\S]*?text-danger">2</u, "overdue tasks are a problem, so the figure is red");
+  assert.match(html, /Документов на проверке[\s\S]*?>7</u);
   assert.match(html, /Бурулай П\./u);
-  assert.match(html, /Без имени/u);
-  assert.match(html, /Гульзат О\./u);
-  assert.match(html, /Продаж за месяц/u);
-  assert.doesNotMatch(html, /Звонков за месяц/u, "telephony off: no calls column");
-  assert.match(html, /За сотрудниками закреплено 157 из 673 открытых лидов\./u);
-  const empty = { status: "available", reports: { ...reports, sales: [], admissions: [], leadsOpenTotal: 10, leadsOpenOwned: 9 } };
-  const emptyHtml = show({ read: empty, sales: salesDepartmentView([], [], { status: "off" }), periodText: "декабрь" });
+  assert.doesNotMatch(html, /Айбек|Продаж за месяц|Лидов в работе|Звонков/u, "sales by staff live in «Отчёт продаж», not here");
+  const emptyHtml = show({ read: { status: "available", reports: { ...reports, admissions: [] } } });
   assert.match(emptyHtml, /Ни за одним куратором нет дел в работе\./u);
-  assert.match(emptyHtml, /Нет продаж в этом месяце, нет лидов и звонков у сотрудников\./u);
-  assert.doesNotMatch(emptyHtml, /За сотрудниками закреплено/u, "no warning when most leads have an owner");
-  assert.match(show({ read: { status: "unavailable" }, sales: null, periodText: "" }), /Не удалось загрузить/u);
-  assert.match(show({ read: { status: "denied" }, sales: null, periodText: "" }), /Нет доступа/u);
+  assert.match(show({ read: { status: "unavailable" } }), /Не удалось загрузить отчёт поступления/u);
+  assert.match(show({ read: { status: "denied" } }), /Нет доступа/u);
 });
 
 test("the source refuses non-admins before asking the database, maps a database refusal, and parses a good answer", async () => {

@@ -1,5 +1,5 @@
 import { FinanceNextLazy } from "@/components/staff/finance-next/FinanceNextLazy";
-import { FinanceTabs, type FinanceTabKey } from "@/components/staff/finance-next/FinanceTabs";
+import { FINANCE_TAB_ALIAS, FinanceTabs, type FinanceTabKey } from "@/components/staff/finance-next/FinanceTabs";
 import { DepartmentsTabView } from "@/components/staff/finance-next/DepartmentsTabView";
 import { OverviewTabView } from "@/components/staff/reports-overview/OverviewTabView";
 import { SalesTabView } from "@/components/staff/sales-next/SalesTabView";
@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Отчёты" };
 
 /**
- * «Финансы» (решения владельца 26.10.2026 и 06.11.2026): одна страница с вкладками «Отчёт продаж», «Финансовый отчёт» (Looker Studio из
- * Google Таблицы финансиста, миграция 323) и «Долги студентов» (миграция 332). Вкладки считает сервер по правам:
+ * «Отчёты» (решения владельца 26.10.2026, 06.11.2026 и заказчика 16.12.2026): одна страница с вкладками «Отчёт продаж», «Отчёт
+ * поступления» и «Финансовый отчёт» (Looker Studio из Google Таблицы финансиста, миграция 323, и под ним «Долги студентов», миграция 332). Вкладки считает сервер по правам:
  *  - «Финансовый отчёт» и «Долги студентов» — только администратору и держателю «Полного просмотра финансов» на ВСЮ организацию; это
  *    проверяет база (`readReportLink`, `student_debts_v2`). Держатель права только на «свои» дела, направление, отдел или запись
  *    финансовых вкладок не получает;
@@ -32,22 +32,24 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const keys: FinanceTabKey[] = [
     // «Главное» (выбор владельца 14.12.2026, направление «Мягкие карточки»): сводка из чтений, открытых только настоящему админу.
     ...(staffCanDepartmentsTab(actor) ? ["overview" as const] : []),
+    // Три отчёта (слово заказчика 16.12.2026): продаж, поступления (кураторы прежних «Отделов»), финансовый (с долгами студентов).
     ...(staffCanSalesTab(actor) ? ["sales" as const] : []),
-    ...(finance.status !== "denied" ? ["finance" as const, "debts" as const] : []),
-    ...(staffCanDepartmentsTab(actor) ? ["departments" as const] : []),
+    ...(staffCanDepartmentsTab(actor) ? ["admissions" as const] : []),
+    ...(finance.status !== "denied" ? ["finance" as const] : []),
   ];
-  const requested = typeof query.tab === "string" ? query.tab : null;
+  const raw = typeof query.tab === "string" ? query.tab : null;
+  const requested = raw ? FINANCE_TAB_ALIAS[raw] ?? raw : null;
   const current = keys.find((key) => key === requested) ?? keys[0] ?? null;
   const tabs = current ? <FinanceTabs tabs={keys} current={current} /> : null;
   if (current === "sales") return <SalesTabView actor={actor} query={query} tabs={tabs} />;
-  if (current === "departments") return <DepartmentsTabView actor={actor} tabs={tabs} />;
+  if (current === "admissions") return <DepartmentsTabView actor={actor} tabs={tabs} />;
   if (current === "overview") return <OverviewTabView actor={actor} tabs={tabs} />;
   const isAdmin = actor.systemRole === "admin";
   const source = "Цифры — из Google Таблицы финансиста, а не из CRM. Они могут не совпадать с «Отчётом продаж» и вкладкой «Деньги».";
   const adminNote = "Отчёт открывает Google, а не CRM. Снятие роли в CRM не закрывает отчёт: когда человек уходит, уберите его в «Поделиться» отчёта и таблицы.";
   // «Новый вид» (единственный вид, #1327): отчёт в карточке набора; право на чтение решает база, «Нет доступа» рисует сам экран.
   return (
-    <FinanceNextLazy tabs={tabs} current={current === "finance" || current === "debts" ? current : null} finance={current === "finance" ? finance : null}
-      debts={current === "debts" ? await readStudentDebts(actor) : null} isAdmin={isAdmin} source={source} adminNote={isAdmin ? adminNote : null} />
+    <FinanceNextLazy tabs={tabs} current={current === "finance" ? current : null} finance={current === "finance" ? finance : null}
+      debts={current === "finance" ? await readStudentDebts(actor) : null} isAdmin={isAdmin} source={source} adminNote={isAdmin ? adminNote : null} />
   );
 }

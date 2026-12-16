@@ -85,7 +85,7 @@ test("«Требует внимания» lists only what is non-zero, urgent fi
   assert.deepEqual(o.signals.map((s) => s.id), ["pace", "overdue", "documents", "debts", "registrations"]);
   assert.deepEqual(o.signals.filter((s) => s.urgent).map((s) => s.id), ["pace", "overdue"]);
   assert.equal(o.signals[0].value, "13 из 20");
-  for (const s of o.signals) assert.match(s.href, /^\/finance\?tab=(sales|departments|debts)$|^\/requests\?source=platform_application$/u);
+  for (const s of o.signals) assert.match(s.href, /^\/finance\?tab=(sales|admissions)$|^\/finance\?tab=finance#debts$|^\/requests\?source=platform_application$/u);
   assert.equal(o.signals.find((s) => s.id === "registrations").href, "/requests?source=platform_application", "registrations are decided in «Заявки»");
   const calm = reportsOverview(input({ departments: departments(0, 0), debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false }, rates: null }, portal: portal(0, 0), target: 5 }));
   assert.deepEqual(calm.signals, [], "the plan is already met, nothing is overdue or waiting");
@@ -118,7 +118,7 @@ test("the screen: four cards, the urgent row has a word for screen readers, an e
   for (const id of ["overview-sales", "overview-money", "overview-cases", "overview-portal", "overview-attention"]) assert.match(html, new RegExp(`data-testid="${id}"`, "u"));
   assert.match(html, /Продажи за декабрь/u);
   assert.match(html, /<span class="sr-only">Срочно\. <\/span>/u);
-  assert.match(html, /href="\/finance\?tab=departments"/u);
+  assert.match(html, /href="\/finance\?tab=admissions"/u);
   assert.doesNotMatch(html, /\b(documents|visa|pending|unavailable|overdue)\b/u);
   const calm = renderToStaticMarkup(createElement(ReportsOverviewView, { overview: { ...reportsOverview(input()), signals: [] } }));
   assert.match(calm, /Срочного нет\./u);

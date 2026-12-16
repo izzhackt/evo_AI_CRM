@@ -94,33 +94,35 @@ test("a salesperson sees only «Отчёт продаж»: no finance tab, no fi
   }
 });
 
-test("the Admin and an accountant who reads the register see all three tabs, the default is the first (the Admin's «Главное», otherwise «Отчёт продаж»), the others open on their address", async () => {
+test("the Admin and an accountant who reads the register see the three reports (the Admin also «Главное» and «Отчёт поступления»), the debts live inside «Финансовый отчёт», old addresses still open", async () => {
   for (const actor of [accountantWithRegister, admin]) {
     const first = await financePage(actor, actor === admin ? "sales" : null);
     assert.equal(first.sales, true);
-    // «Главное» (tests/reports-overview.test.mjs) и «Отделы» видит только настоящий Admin; «Чеки на проверке» и «Порталы и приложение» убраны 15.12.
-    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", "Финансовый отчёт", "Долги студентов", ...(actor === admin ? ["Отделы"] : [])]);
+    // «Главное» и «Отчёт поступления» видит только настоящий Admin (16.12.2026: три отчёта — продаж, поступления, финансовый).
+    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", ...(actor === admin ? ["Отчёт поступления"] : []), "Финансовый отчёт"]);
     assert.match(first.tabs, /<a aria-current="page"[^>]*href="\/finance\?tab=sales"/u);
-    const finance = await financePage(actor, "finance");
-    assert.match(finance.html, /Отчёт ещё не подключён\./u);
-    assert.match(finance.html, /aria-current="page"[^>]*>Финансовый отчёт</u);
-    assert.deepEqual(finance.debtReads, [], "the debts are read only on their own tab");
-    const debts = await financePage(actor, "debts", { debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } });
-    assert.match(debts.html, /Долгов нет\./u);
-    assert.deepEqual(debts.debtReads, [1]);
+    assert.doesNotMatch(first.tabs, /Долги студентов|Отделы|tab=debts|tab=departments/u);
+    for (const tab of ["finance", "debts"]) {
+      const finance = await financePage(actor, tab, { debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } });
+      assert.match(finance.html, /Отчёт ещё не подключён\./u, `tab=${tab}`);
+      assert.match(finance.html, /aria-current="page"[^>]*>Финансовый отчёт</u, `tab=${tab}: the old debts address opens the finance report`);
+      assert.match(finance.html, /<h2[^>]*>Долги студентов<\/h2>/u, `tab=${tab}`);
+      assert.match(finance.html, /Долгов нет\./u, `tab=${tab}`);
+      assert.deepEqual(finance.debtReads, [1], `tab=${tab}`);
+    }
   }
 });
 
-test("an accountant with only finance.read.full sees only the finance tabs and lands on «Финансовый отчёт», never on a dead end", async () => {
-  for (const tab of [null, "sales", "unknown"]) {
+test("an accountant with only finance.read.full sees only «Финансовый отчёт» with the debts inside, never on a dead end", async () => {
+  for (const tab of [null, "sales", "debts", "unknown"]) {
     const page = await financePage(accountant, tab);
     assert.equal(page.sales, false, `tab=${tab}: no sales tab, no «Нет доступа к отчёту продаж»`);
-    assert.deepEqual(labels(page.tabs), ["Финансовый отчёт", "Долги студентов"], `tab=${tab}`);
+    assert.deepEqual(labels(page.tabs), ["Финансовый отчёт"], `tab=${tab}`);
     assert.match(page.html, /aria-current="page"[^>]*>Финансовый отчёт</u, `tab=${tab}: the default is the first usable tab`);
     assert.match(page.html, /Отчёт ещё не подключён\./u, `tab=${tab}`);
-    assert.doesNotMatch(page.tabs, /tab=sales|Отчёт продаж/u);
+    assert.doesNotMatch(page.tabs, /tab=sales|Отчёт продаж|Отчёт поступления/u);
   }
-  const debts = await financePage(accountant, "debts", { debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } });
+  const debts = await financePage(accountant, "finance", { debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } });
   assert.match(debts.html, /Долгов нет\./u);
 });
 
@@ -202,7 +204,7 @@ test("the debts read asks only the database function, never reaches it for a rol
   assert.doesNotMatch(source, /service_role|SERVICE_ROLE|\.from\(/u, "no table reads and no service key from the page");
 });
 
-test("«Долги студентов»: a case row links its case, a sale without a case links its sales report record, totals per currency, the rule and EVO rate line, a payment without a rate said, an honest empty state and a read failure", () => {
+test("«Долги студентов»: a case row links its case, a sale without a case links its sales report record, totals per currency, the rule behind «?» and the EVO rate line, a payment without a rate said, an honest empty state and a read failure", () => {
   const load = loader({});
   const { StudentDebtsNext } = load("src/components/staff/finance-next/StudentDebtsNext.tsx");
   const debts = { rows: [
@@ -217,7 +219,9 @@ test("«Долги студентов»: a case row links its case, a sale witho
   assert.match(html, /data-testid="student-debts-totals"/u);
   assert.equal([...html.matchAll(/data-debt-other-currency=""/gu)].length, 2, "only the flagged row carries the hint (once in the table, once in its phone card)");
   assert.match(html, /есть оплата без курса EVO/u);
-  assert.match(html, /data-testid="student-debts-rule"[^>]*>Долг = стоимость договора минус оплачено\.[^<]*«Отчёт продаж»[^<]*большая из двух записей[^<]*по курсу EVO/u,
+  assert.doesNotMatch(html, /data-testid="student-debts-rule"/u, "the rule is not a paragraph on the screen (16.12.2026): it lives in the «?» of the first total");
+  assert.match(html, /aria-label="Пояснение: как считается долг"/u, "the rule is behind the «?» of the first total");
+  assert.match(load("src/components/staff/finance-next/StudentDebtsNext.tsx").DEBT_RULE, /^Долг = стоимость договора минус оплачено\..*«Отчёт продаж».*большая из двух записей.*по курсу EVO/u,
     "the rule in plain Russian: both sources, the larger record, the EVO rate");
   assert.match(html, /data-testid="student-debts-rate"[^>]*>Курс EVO: 1 USD = 87,5 KGS · EUR — не задан</u, "the rate the database used is named");
   assert.doesNotMatch(renderToStaticMarkup(createElement(StudentDebtsNext, { read: { status: "available", debts, rates: null } })), /student-debts-rate/u,

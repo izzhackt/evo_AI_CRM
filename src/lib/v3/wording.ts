@@ -1195,6 +1195,7 @@ const JOURNAL_OBJECT_WORD: Readonly<Record<string, string>> = {
   sales_register_import: "Перенос отчёта продаж",
   sales_register_target: "План отчёта продаж",
   staff_role: "Роль",
+  staff_notification: "Уведомление сотрудника",
   staff_task: "Рабочая задача",
   team_chat_message: "Сообщение в командном чате",
   work_review_case: "Разбор фоновой задачи",

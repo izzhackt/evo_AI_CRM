@@ -6,7 +6,8 @@ export type StaffNotificationKind =
   | "case_task_assigned"
   | "task_due"
   | "case_message"
-  | "student_receipt";
+  | "student_receipt"
+  | "ai_notice";
 export type StaffNotification = Readonly<{
   id: string;
   kind: StaffNotificationKind;
@@ -25,6 +26,12 @@ export type StaffNotification = Readonly<{
    * recorded and accepted, so there is nothing to review; false for a receipt that waits for a decision (358) and for every other kind.
    */
   receiptProof: boolean;
+  /**
+   * kind === "ai_notice" only (449_platform_ai_notify_staff_notification.sql): the title and the text an AI agent sent through
+   * `notify_staff`; null for every other kind. Plain text, never markup.
+   */
+  aiTitle: string | null;
+  aiBody: string | null;
 }>;
 export type StaffNotificationCursor = Readonly<{ at: string; id: string }>;
 export type StaffNotificationPage = Readonly<{
@@ -107,11 +114,18 @@ export function decodeStaffNotifications(value: unknown): StaffNotificationPage 
       href = row.receipt_proof === true
         ? `/profile?case=${row.student_case_id}&tab=money`
         : `/profile?case=${row.student_case_id}&tab=money#case-receipts`;
+    } else if (row.kind === "ai_notice") {
+      // Сообщение ИИ-агента (миграция 449): не задача и ни к чему не привязано, ведёт на главную роли.
+      if (optionalText(row.ai_title, 200) === null || optionalText(row.ai_body, 3000) === null) return fail();
+      href = "/";
     } else return fail();
+    const aiNotice = row.kind === "ai_notice";
     return {
       id: row.id, kind: row.kind, createdAt: row.created_at, readAt: row.read_at, href,
       actorDisplayName, subjectTitle, studentDisplayName, subjectDueOn, subjectDueAt,
       receiptProof: row.kind === "student_receipt" && row.receipt_proof === true,
+      aiTitle: aiNotice ? optionalText(row.ai_title, 200) : null,
+      aiBody: aiNotice ? optionalText(row.ai_body, 3000) : null,
     };
   });
   const visible = items.slice(0, 50);

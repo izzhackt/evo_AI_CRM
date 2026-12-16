@@ -95,6 +95,8 @@ export const PLATFORM_AUDIT_MAX_EXPORT_WINDOW_MS = 31 * 24 * 60 * 60 * 1_000;
 // and `retire_timeline_video_v1`: one row per publish, replace or retire of a timeline video) and the resource type
 // `timeline_video` by the same rename-and-union wrappers (`..._pre_timeline_videos`). The rows keep the key, the state and the
 // source kind, never a title. It takes the `["record_status"]` default of `expectedChangedFieldCodes`.
+// Migration 449 adds the resource type `staff_notification` (one row per notice an AI agent sends through `notify_staff`) by the same
+// rename-and-union wrapper (`..._pre_ai_notify`); the rows keep ids only, never the text.
 // Migration 397 («Теги дела») adds the action `case.tag.change` (written by `platform.case_tag_add_v1` and
 // `case_tag_remove_v1`: one row per add or remove of a tag on a case; resource type `student_case`, already allowlisted) by the
 // same rename-and-union wrapper (`..._pre_case_tags`). The rows keep the tag id and name (a counter-agent label, not a person's
@@ -481,6 +483,7 @@ export const PLATFORM_AUDIT_RESOURCE_TYPES = [
   "staff_department",
   "staff_organizational_details",
   "staff_role",
+  "staff_notification",
   "staff_task",
   "stop_factor",
   "student_ai_consent",

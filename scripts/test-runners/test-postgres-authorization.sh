@@ -8201,6 +8201,32 @@ SQL
       exit 1
     fi
   fi
+  # notify_staff пишет уведомление, а не задачу (migration 449, 16.12.2026). Matched by name. A second apply refuses (a449_already_applied),
+  # then the suite, insisting on its marker: one ai_notice per recipient and no staff task, the bell shows it, the cleanup cancels only
+  # the open tasks that notify_staff made (found by the audit trail) and stays quiet.
+  if [[ "$(basename "$migration")" == *_platform_ai_notify_staff_notification.sql ]]; then
+    t449_again_log="$(mktemp -t evo-t449-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t449_again_log" 2>&1; then
+      echo "migration 449 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a449_already_applied" "$t449_again_log"; then
+      echo "a second apply of migration 449 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t449_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t449_again_log"
+    ai_notify_staff_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_notify_staff_notification.sql </dev/null)"
+    printf '%s\n' "$ai_notify_staff_log"
+    if ! grep -q 'A449_AI_NOTIFY_STAFF_SUITE_PASSED' <<<"$ai_notify_staff_log"; then
+      echo "platform_ai_notify_staff_notification.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

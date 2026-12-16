@@ -15,7 +15,7 @@ import { readOrganizationId } from "./env.ts";
  */
 
 export const CASE_DEADLINE_WATCH_USAGE = "Usage: node case-deadline-watch.mjs [--once] [--dry-run | --apply] [--max-tasks N]\n";
-export const CASE_DEADLINE_WATCH_REASONS = ["slot_due", "next_step_overdue", "tranche_overdue"] as const;
+export const CASE_DEADLINE_WATCH_REASONS = ["slot_due", "deadline_due", "tranche_overdue"] as const;
 const COUNTERS = ["found", "created", "would_create", "skipped", "no_assignee", "capped"] as const;
 
 export type CaseDeadlineWatchCommand = Readonly<{ apply: boolean; maxTasks?: number }>;

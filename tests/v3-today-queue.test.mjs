@@ -122,28 +122,20 @@ test("tasks: my open tasks by the Bishkek day rule, within 14 days, nothing else
   assert.throws(() => todayTaskItems({ staff: [staffTask(1, {}), staffTask(1, {})], cases: [], actorMembershipId: ME, now: NOW }), /duplicate/u);
 });
 
-test("students: one row per case in its most urgent band; the step date only for a step reason", () => {
+test("students: only «шаг не задан»; a dated step, an overdue step and a deadline flag no longer make a row (they are tasks)", () => {
   const items = todayStudentItems([
     caseRow(1, { step: "Апостиль", due: "2026-09-23", band: "overdue" }),
     caseRow(2, { step: "Позвонить", due: TODAY, band: "today" }),
     caseRow(3, { band: "no_step" }),
     caseRow(4, { step: "Пакет", due: "2026-10-02", band: "later" }),
     caseRow(5, { step: "Без даты", band: "undated" }),
-    caseRow(6, { step: "Далеко", due: "2026-10-20", band: "later" }),
     caseRow(7, { step: "Решение", due: "2026-09-30", band: "later", flags: ["overdue"] }),
-    caseRow(8, { step: "Чужое", due: "2026-09-20", band: "overdue", curator: OTHER }),
-    caseRow(9, { step: "Задачи", due: "2026-09-30", band: "later", flags: ["overdue"], overdueTasks: 2 }),
+    caseRow(8, { band: "no_step", curator: OTHER }),
   ], TODAY);
-  assert.deepEqual(items.map((item) => [item.title, item.band, item.reason, item.due?.dueOn ?? null]), [
-    ["Апостиль", "overdue", "шаг просрочен", "2026-09-23"],
-    ["Позвонить", "today", "шаг на сегодня", TODAY],
+  assert.deepEqual(items.map((item) => [item.title, item.band, item.reason, item.due]), [
     ["Задать следующий шаг", "no_step", "шаг не задан", null],
-    ["Пакет", "upcoming", "следующий шаг", "2026-10-02"],
-    // Просроченный дедлайн (флаг без просроченных задач): дата шага не выдаётся за срок дедлайна.
-    ["Решение", "overdue", "дедлайн просрочен", null],
-    ["Задачи", "upcoming", "следующий шаг", "2026-09-30"],
   ]);
-  assert.equal(items[0].openHref, `/profile?view=mine&open=${uuid("dddddddd", 1)}`);
+  assert.equal(items[0].openHref, `/profile?view=mine&open=${uuid("dddddddd", 3)}`);
 });
 
 test("handoffs: only my acceptance, and «нужен куратор» only for those who assign curators", () => {
@@ -229,7 +221,7 @@ test("chats: the «Нужен ответ» state of the read, waiting since the 
 });
 
 test("bands follow urgency; one case from two reads is one row in its most urgent band", () => {
-  const mine = todayStudentItems([caseRow(1, { step: "Апостиль", due: "2026-09-23", band: "overdue" })], TODAY);
+  const mine = todayStudentItems([caseRow(1, { band: "no_step" })], TODAY);
   const handoffs = todayHandoffItems([caseRow(1, { band: "no_step", flags: ["awaiting_ack"] })], { coverage: false });
   const queue = buildTodayQueue([
     read("students", mine),
@@ -237,15 +229,13 @@ test("bands follow urgency; one case from two reads is one row in its most urgen
     read("chats", todayChatItems([thread(5, { at: "2026-09-25T00:00:00.000Z" }), thread(6, { at: "2026-09-20T00:00:00.000Z" })])),
     read("leads", todayLeadItems([lead(1, {}), lead(2, { action: "Встреча", due: "later", dueDate: "2026-09-29" })], TODAY)),
   ], NOW);
-  assert.deepEqual(queue.bands.map((band) => band.band), ["overdue", "waiting", "no_step", "upcoming"]);
+  assert.deepEqual(queue.bands.map((band) => band.band), ["waiting", "no_step", "upcoming"]);
   assert.deepEqual(TODAY_BANDS, ["overdue", "today", "waiting", "no_step", "upcoming"]);
-  const overdue = bandOf(queue, "overdue");
-  assert.equal(overdue.items.length, 1);
-  assert.equal(overdue.items[0].reason, "шаг просрочен · ждёт принятия");
-  assert.equal(bandOf(queue, "overdue").label, "Просрочено");
-  assert.equal(bandOf(queue, "overdue").danger, true);
+  // Дело без шага, ждущее принятия, — одна строка в самой срочной группе («Ждут вас»), а не две.
+  assert.equal(bandOf(queue, "no_step").items.filter((item) => item.key === `student:${uuid("dddddddd", 1)}`).length, 0);
+  assert.equal(bandOf(queue, "waiting").items.filter((item) => item.key === `student:${uuid("dddddddd", 1)}`).length, 1);
   // Ждущие дольше всех — первыми.
-  assert.deepEqual(bandOf(queue, "waiting").items.map((item) => item.key), [`chat:${uuid("dddddddd", 6)}`, `chat:${uuid("dddddddd", 5)}`]);
+  assert.deepEqual(bandOf(queue, "waiting").items.map((item) => item.key), [`chat:${uuid("dddddddd", 6)}`, `chat:${uuid("dddddddd", 5)}`, `student:${uuid("dddddddd", 1)}`]);
   // Заявка встаёт по дню прихода среди переписок: 3 дня назад — после сообщения 20.09, раньше вчерашней заявки и сообщения 25.09.
   const mixed = buildTodayQueue([
     read("chats", todayChatItems([thread(5, { at: "2026-09-25T00:00:00.000Z" }), thread(6, { at: "2026-09-20T00:00:00.000Z" })])),
@@ -279,8 +269,8 @@ test("no invented numbers: a band counts only when every read writing into it is
   }]);
 
   // Ошибка источника — на месте и с «Повторить»; строки остальных источников остаются.
-  const failed = buildTodayQueue([{ source: "tasks", state: "error" }, read("students", todayStudentItems([caseRow(1, { step: "Шаг", due: TODAY, band: "today" })], TODAY)), read("requests", requests)], NOW);
-  assert.deepEqual(failed.bands.map((band) => [band.band, band.count, band.items.length]), [["today", null, 1], ["waiting", 1, 1]]);
+  const failed = buildTodayQueue([{ source: "tasks", state: "error" }, read("students", todayStudentItems([caseRow(1, { band: "no_step" })], TODAY)), read("requests", requests)], NOW);
+  assert.deepEqual(failed.bands.map((band) => [band.band, band.count, band.items.length]), [["waiting", 1, 1], ["no_step", 1, 1]]);
   assert.deepEqual(failed.notices[0], { source: "tasks", kind: "error", text: "Задачи не загрузились.", link: { label: "Повторить", href: "/main" } });
   assert.equal(failed.applicable, true);
 
@@ -327,18 +317,9 @@ test("merged rows: a partial read hides the numbers of every band its missing ro
   const studentsFailed = buildTodayQueue([{ source: "students", state: "error" }, read("handoffs", handoffs)], NOW);
   assert.equal(bandOf(studentsFailed, "waiting").count, null, "a failed read hides the same numbers as a partial one");
 
-  // Вниз слияние строку не отдаёт: неполное «Требуют действия» не трогает «Просрочено» и «Сегодня».
-  const urgent = todayStudentItems([
-    caseRow(3, { step: "Апостиль", due: "2026-09-23", band: "overdue" }),
-    caseRow(4, { step: "Звонок", due: TODAY, band: "today" }),
-    caseRow(5, { band: "no_step" }),
-  ], TODAY);
-  const adminPartial = buildTodayQueue([read("students", urgent), read("handoffs", handoffs, "partial")], NOW);
-  assert.deepEqual(adminPartial.bands.map((band) => [band.band, band.count]), [["overdue", 1], ["today", 1], ["waiting", null], ["no_step", null]]);
-
   // Которые группы от какого чтения зависят — одна таблица; лиды и заявки сливаются так же, как дела.
-  assert.deepEqual(todayBandsDependingOn("handoffs"), ["waiting", "no_step", "upcoming"]);
-  assert.deepEqual(todayBandsDependingOn("students"), ["overdue", "today", "waiting", "no_step", "upcoming"]);
+  assert.deepEqual(todayBandsDependingOn("handoffs"), ["waiting", "no_step"]);
+  assert.deepEqual(todayBandsDependingOn("students"), ["waiting", "no_step"]);
   assert.deepEqual(todayBandsDependingOn("requests"), ["waiting", "no_step", "upcoming"]);
   assert.deepEqual(todayBandsDependingOn("leads"), ["overdue", "today", "waiting", "no_step", "upcoming"]);
   assert.deepEqual(todayBandsDependingOn("tasks"), ["overdue", "today", "upcoming"]);

@@ -26,7 +26,7 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 const PERSON_MARKER = "Иванова";
 const ANSWER = {
   dry_run: true, today: "2026-12-01", found: 8, created: 0, would_create: 5, skipped: 1, no_assignee: 0, capped: 2,
-  by_reason: { slot_due: { found: 3, created: 0, would_create: 2, skipped: 1, no_assignee: 0 }, next_step_overdue: { found: 2, created: 0, would_create: 2, skipped: 0, no_assignee: 0 }, tranche_overdue: { found: 1, created: 0, would_create: 1, skipped: 0, no_assignee: 0 } },
+  by_reason: { slot_due: { found: 3, created: 0, would_create: 2, skipped: 1, no_assignee: 0 }, deadline_due: { found: 2, created: 0, would_create: 2, skipped: 0, no_assignee: 0 }, tranche_overdue: { found: 1, created: 0, would_create: 1, skipped: 0, no_assignee: 0 } },
   // Список дел и названия не должны попасть в журнал.
   items: [{ case_id: "33333333-3333-4333-8333-333333333333", reason_code: "slot_due", due_date: "2026-11-30", outcome: PERSON_MARKER }],
 };
@@ -129,8 +129,8 @@ test("без организации, без доступа к базе и при
 
 /* ------------------------------------------------------------------ слова и упаковка */
 
-test("слова задач в SQL (миграция 380) и в wording.ts одинаковы, других причин нет", () => {
-  const sql = read("supabase/migrations/380_platform_case_deadline_watch.sql");
+test("слова задач в SQL (миграция 450) и в wording.ts одинаковы, других причин нет", () => {
+  const sql = read("supabase/migrations/450_platform_case_step_is_task.sql");
   const body = /FUNCTION platform_private\.case_deadline_watch_title[\s\S]*?\$\$;/u.exec(sql)?.[0] ?? "";
   const pairs = [...body.matchAll(/WHEN '([a-z_]+)' THEN '([^']+)'/gu)].map((match) => [match[1], match[2]]);
   assert.deepEqual(Object.fromEntries(pairs), CASE_DEADLINE_WATCH_TITLES);

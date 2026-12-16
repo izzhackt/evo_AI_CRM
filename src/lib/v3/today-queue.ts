@@ -63,8 +63,8 @@ export function todayVisibleCount(total: number, expanded: boolean): number {
 /** В какие группы пишет каждый источник: по ним решается, есть ли у группы число. */
 export const TODAY_SOURCE_BANDS: Readonly<Record<TodaySource, readonly TodayBand[]>> = {
   tasks: ["overdue", "today", "upcoming"],
-  // «Ждут вас» у студентов — документы на проверке куратора (`todayDocumentItem`).
-  students: ["overdue", "today", "waiting", "no_step", "upcoming"],
+  // «Ждут вас» у студентов — документы на проверке куратора (`todayDocumentItem`); срочное несут задачи (миграция 450).
+  students: ["waiting", "no_step"],
   handoffs: ["waiting"],
   leads: ["overdue", "today", "no_step", "upcoming"],
   requests: ["waiting"],
@@ -341,42 +341,25 @@ export function todayTaskItems(input: Readonly<{
 }
 
 /**
- * Мои дела (вид «Мои» чтения 241): «Следующий шаг» по группе, которую
- * посчитал SQL (`dueBand` от дня Бишкека `today` чтения), и просроченный
- * дедлайн по флагу внимания — то же правило, что у сигнала «Просрочен
- * дедлайн» в «Студентах». Одна строка на дело, в самой срочной группе.
- * Шаг без срока — в «Студентах», не здесь.
+ * Мои дела (вид «Мои» чтения 241). С 16.12.2026 «просрочено» живёт только на задаче: следующий шаг дела — это задача
+ * (миграция 450) и приходит строкой задачи, дедлайны заявок и виз превращает в задачи сторож сроков. Здесь остаётся
+ * то, чего задачей быть не может: «шаг не задан» и документы на проверке. Одна строка на дело.
  */
-export function todayStudentItems(rows: readonly StudentCaseQueueRow[], today: string): readonly TodayItem[] {
-  const horizon = horizonDay(today);
+export function todayStudentItems(rows: readonly StudentCaseQueueRow[], _today: string): readonly TodayItem[] {
   const items: TodayItem[] = [];
   for (const row of rows) {
     if (row.state !== "active" || !row.isMine) continue;
     const documents = todayDocumentItem(row);
     if (documents) items.push(documents);
-    // `step` — причина со сроком шага: только у неё колонка «Когда» показывает дату шага.
-    const found: { band: TodayBand; reason: string; step: boolean }[] = [];
-    if (row.dueBand === "overdue") found.push({ band: "overdue", reason: "шаг просрочен", step: true });
-    else if (row.dueBand === "today") found.push({ band: "today", reason: "шаг на сегодня", step: true });
-    else if (row.dueBand === "no_step") found.push({ band: "no_step", reason: "шаг не задан", step: false });
-    else if ((row.dueBand === "this_week" || row.dueBand === "later") && row.nextActionDueOn !== null && row.nextActionDueOn <= horizon) {
-      found.push({ band: "upcoming", reason: "следующий шаг", step: true });
-    }
-    // Дату дедлайна чтение не отдаёт: строка без срока, причина — словом.
-    if (row.attentionFlags.includes("overdue") && row.overdueTaskCount === 0 && row.dueBand !== "overdue") {
-      found.push({ band: "overdue", reason: "дедлайн просрочен", step: false });
-    }
-    if (found.length === 0) continue;
-    found.sort((left, right) => BAND_RANK[left.band] - BAND_RANK[right.band]);
+    if (row.dueBand !== "no_step") continue;
     items.push(Object.freeze({
       key: `student:${row.studentCaseId}`,
       source: "students",
-      band: found[0].band,
-      title: row.nextAction ?? "Задать следующий шаг",
+      band: "no_step" as const,
+      title: "Задать следующий шаг",
       who: { name: row.studentDisplayName, href: studentHref(row.studentCaseId) },
-      // «следующий шаг» — не причина рядом с другой: остаётся, только когда он один.
-      reason: found.filter((entry, index) => index === 0 || entry.band !== "upcoming").map((entry) => entry.reason).join(" · "),
-      due: found[0].step && row.nextActionDueOn ? { dueOn: row.nextActionDueOn, dueAt: null } : null,
+      reason: "шаг не задан",
+      due: null,
       since: null,
       waitingDays: null,
       openHref: queueHref("/profile", { view: "mine", open: row.studentCaseId }),

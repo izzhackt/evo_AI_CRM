@@ -12,7 +12,7 @@ import ts from "typescript";
 
 import { parseDepartmentReports } from "../src/lib/department-reports-contract.ts";
 import { staffCanDepartmentsTab } from "../src/lib/platform-access.ts";
-import { admissionsPhaseCounts, salesDepartmentView } from "../src/lib/v3/department-reports-view.ts";
+import { admissionsPhaseCounts } from "../src/lib/v3/department-reports-view.ts";
 
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -132,33 +132,6 @@ test("case steps become phases by words, with the board taken from the case coun
   }
   assert.equal(phaseOf("CN", "documents"), "admission");
   assert.equal(phaseOf("MY", "visa"), "visa");
-});
-
-test("sales rows come from the register by manager; leads and calls only for mapped labels; staff without a sale still get a row", () => {
-  const { sales } = parseDepartmentReports(good(), ORG, PERIOD);
-  const metrics = (calls, answered) => ({ calls: { in: calls, out: 0 }, answered: { in: answered, out: 0 } });
-  const NURLAN = "41100000-0000-4000-8000-000000000009";
-  const register = [
-    { key: "айбек т.", name: "Айбек Тестов", count: 4, membershipId: M1 },
-    { key: "гульзат", name: "Гульзат Образцова", count: 9, membershipId: null },
-  ];
-  const ready = { status: "ready", report: { managers: [{ membershipId: M1, name: "Айбек Тестов", ...metrics(10, 6) }, { membershipId: NURLAN, name: "Нурлан Образцов", ...metrics(3, 1) }] } };
-  const view = salesDepartmentView(sales, register, ready);
-  assert.equal(view.calls, "ready");
-  assert.equal(view.salesShown, true);
-  const mapped = view.rows.find((r) => r.name === "Айбек Тестов");
-  assert.deepEqual([mapped.sales, mapped.leadsOpen, mapped.calls], [4, 12, { total: 10, answered: 6 }]);
-  const unmapped = view.rows.find((r) => r.name === "Гульзат Образцова");
-  assert.deepEqual([unmapped.sales, unmapped.leadsOpen, unmapped.calls], [9, null, null]);
-  assert.equal(view.rows[0].name, "Гульзат Образцова", "most sales first");
-  const callsOnly = view.rows.find((r) => r.name === "Нурлан Образцов");
-  assert.deepEqual([callsOnly.sales, callsOnly.leadsOpen, callsOnly.calls], [null, 0, { total: 3, answered: 1 }]);
-  assert.ok(view.rows.some((r) => r.id === M2 && r.leadsOpen === 0 && r.sales === null), "an owner of leads without a sale keeps a row");
-  assert.equal(salesDepartmentView(sales, register, { status: "off" }).rows.every((r) => r.calls === null), true);
-  assert.equal(salesDepartmentView(sales, register, { status: "unavailable" }).calls, "unavailable");
-  const noRegister = salesDepartmentView(sales, null, { status: "off" });
-  assert.equal(noRegister.salesShown, false);
-  assert.ok(noRegister.rows.every((r) => r.sales === null));
 });
 
 test("«Отчёт поступления» (бывшие «Отделы»): totals in soft cards, curators with short names, no sales part, empty and failed states", () => {

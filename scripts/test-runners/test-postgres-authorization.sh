@@ -8201,6 +8201,33 @@ SQL
       exit 1
     fi
   fi
+  # «Перезвонить»: маршрутизация к менеджеру продаж, закрытие при контакте, срок семь дней и разовая чистка
+  # (migration 448, 16.12.2026). Matched by name. A second apply refuses (a448_already_applied), then the suite, insisting on its
+  # marker: a real sales manager (not the system admin) gets ownerless callbacks, a staff message or a lead leaving the open state
+  # closes the task, an old task is cancelled as stale, the cleanup moves admin tasks to the manager.
+  if [[ "$(basename "$migration")" == *_platform_callback_tasks_cleanup.sql ]]; then
+    t448_again_log="$(mktemp -t evo-t448-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t448_again_log" 2>&1; then
+      echo "migration 448 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a448_already_applied" "$t448_again_log"; then
+      echo "a second apply of migration 448 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t448_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t448_again_log"
+    callback_cleanup_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_callback_tasks_cleanup.sql </dev/null)"
+    printf '%s\n' "$callback_cleanup_log"
+    if ! grep -q 'A448_CALLBACK_TASKS_CLEANUP_SUITE_PASSED' <<<"$callback_cleanup_log"; then
+      echo "platform_callback_tasks_cleanup.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

@@ -68,7 +68,7 @@ export function SalesDynamics({
   const trend = dashboard?.trend;
   const counts = dashboard?.figures.counts;
   return (
-    <details id={id} open={open} className="group mt-8 scroll-mt-4 border-t border-border pt-2">
+    <details id={id} open={open} className="group mt-8 scroll-mt-4 border-t border-border pt-2" data-report-section="">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-nav text-fg [&::-webkit-details-marker]:hidden">
         <Icon name="chevron-right" size={18} className="shrink-0 text-fg-3 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" />
         <h2 className="t-section">Динамика по дням</h2>

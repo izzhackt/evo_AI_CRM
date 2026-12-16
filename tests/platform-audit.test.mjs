@@ -117,6 +117,8 @@ const P7A_WRAPPER_MIGRATIONS = [
   ["390_platform_timeline_videos.sql", "timeline_videos"],
   // «Теги дела»: одно действие case.tag.change, объект student_case (нового типа нет).
   ["397_platform_case_tags.sql", "case_tags"],
+  // notify_staff ИИ-агентов пишет уведомление: новый тип объекта staff_notification, действий нет.
+  ["449_platform_ai_notify_staff_notification.sql", "ai_notify"],
 ].map(([file, slug]) => ({
   slug,
   source: readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"),
@@ -397,6 +399,7 @@ test("browser-safe allowlists match the SQL authority plus bounded extensions", 
     "sales_register",
     "sales_register_import",
     "sales_register_target",
+    "staff_notification",
     "staff_role",
     "staff_task",
     "student_ai_consent",

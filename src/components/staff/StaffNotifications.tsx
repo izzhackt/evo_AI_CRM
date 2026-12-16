@@ -83,6 +83,8 @@ function rowCopy(item: StaffNotification): string {
     case "student_receipt":
       if (item.receiptProof) return item.studentDisplayName ? `Студент приложил чек к оплате · ${item.studentDisplayName}` : "Студент приложил чек к оплате";
       return item.studentDisplayName ? `Студент приложил чек · ${item.studentDisplayName}` : "Студент приложил чек";
+    case "ai_notice":
+      return item.aiTitle ? `ИИ: ${item.aiTitle}` : "Сообщение от ИИ";
     default:
       return "Событие";
   }
@@ -295,6 +297,7 @@ export function StaffNotifications({ initialPage, onCountChange, triggerProps }:
           <button type="button" disabled={locked} onClick={() => void openItem(item)}
             className="min-h-11 w-full rounded-nav py-3 text-start focus-visible:outline-2 focus-visible:outline-focus-ring">
             <span className={`block ${item.readAt ? "t-body-compact text-fg-2" : "t-item text-fg"}`}>{rowCopy(item)}</span>
+            {item.kind === "ai_notice" && item.aiBody ? <span className="mt-1 block whitespace-pre-line t-body-compact text-fg-2">{item.aiBody}</span> : null}
             <span className="mt-1 block t-meta text-fg-3"><time dateTime={item.createdAt} className="font-mono tabular-nums">{stamp(item.createdAt)}</time>{item.readAt ? "" : " · Не прочитано"}</span>
           </button>
         </li>)}</ul>

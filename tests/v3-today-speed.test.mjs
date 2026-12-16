@@ -352,7 +352,7 @@ test("`/finance`: у админа читается только ссылка о�
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => ({ status: "denied" }) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView },
     "@/components/staff/finance-next/FinanceNextLazy": { FinanceNextLazy: () => null },
-    "@/components/staff/finance-next/FinanceTabs": { FinanceTabs: () => null },
+    "@/components/staff/finance-next/FinanceTabs": { FinanceTabs: () => null, FINANCE_TAB_ALIAS: {} },
     "@/components/staff/reports-overview/OverviewTabView": { OverviewTabView: () => null },
   });
   await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve({ tab: "sales" }) });
@@ -370,7 +370,7 @@ test("`/finance`: роль без финансовых вкладок не чи�
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => ({ status: "denied" }) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView },
     "@/components/staff/finance-next/FinanceNextLazy": { FinanceNextLazy: () => null },
-    "@/components/staff/finance-next/FinanceTabs": { FinanceTabs: () => null },
+    "@/components/staff/finance-next/FinanceTabs": { FinanceTabs: () => null, FINANCE_TAB_ALIAS: {} },
   });
   await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve({}) });
   assert.deepEqual(started, []);

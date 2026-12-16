@@ -83,10 +83,10 @@ test("«Отчёт продаж»: новый вид у каждой роли, c
   // Отчёт — вкладка «Финансов» (06.11.2026): страница «Финансы», ряд вкладок, продажник видит только «Отчёт продаж».
   assert.match(admin, /<h1[^>]*>Отчёты<\/h1>/u);
   assert.match(admin, /aria-label="Разделы «Отчётов»"/u);
-  for (const label of ["Отчёт продаж", "Финансовый отчёт", "Долги студентов"]) assert.match(admin, new RegExp(`>${label}<`, "u"), `администратор: вкладка «${label}»`);
+  for (const label of ["Отчёт продаж", "Отчёт поступления", "Финансовый отчёт"]) assert.match(admin, new RegExp(`>${label}<`, "u"), `администратор: вкладка «${label}»`);
   const staff = report.get("staff-cookie");
   assert.match(staff, />Отчёт продаж</u);
-  assert.doesNotMatch(staff, /Финансовый отчёт|Долги студентов|tab=finance|tab=debts/u, "продажник не видит ни финансовых вкладок, ни их адресов");
+  assert.doesNotMatch(staff, /Финансовый отчёт|Отчёт поступления|tab=finance|tab=admissions/u, "продажник не видит ни финансовых вкладок, ни их адресов");
   // Просмотр роли — «Нет доступа» (решение владельца 06.11.2026).
   const preview = report.get("preview-cookie");
   assert.match(preview, /data-testid="v3-finance-denied"/u);

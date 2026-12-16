@@ -120,7 +120,7 @@ test("page anchors are real content: never the bare page frame or a fallback tes
   assert.deepEqual(byPath.get("/universities").text, ["Test University Alpha", "Test University Beta", "Test University Gamma"]);
   assert.ok(byPath.get("/pipeline").text.includes("Тест Приглашённый"));
   assert.ok(byPath.get("/profile?view=active").text.includes("Тест Сопровождаемый"));
-  assert.ok(byPath.get("/finance?tab=debts").text.some((text) => text.includes("оплачено 400 USD")));
+  assert.ok(byPath.get("/finance?tab=finance").text.some((text) => text.includes("оплачено 400 USD")));
 });
 
 test("the signal handler stays fast: it kills children and exits, without running Docker", () => {

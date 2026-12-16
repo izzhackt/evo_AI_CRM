@@ -99,13 +99,13 @@ export function reportsOverview(input: OverviewInputs): ReportsOverview {
     cases = { status: "ready", open, phases };
     const overdue = rows.reduce((sum, row) => sum + row.tasksOverdue, 0);
     const documents = rows.reduce((sum, row) => sum + row.documentsWaiting, 0);
-    if (overdue > 0) signals.push({ id: "overdue", urgent: true, text: "Просроченные задачи у кураторов", value: n(overdue), href: tab("departments"), action: "Отделы" });
-    if (documents > 0) signals.push({ id: "documents", urgent: false, text: "Документы студентов ждут проверки", value: n(documents), href: tab("departments"), action: "Отделы" });
+    if (overdue > 0) signals.push({ id: "overdue", urgent: true, text: "Просроченные задачи у кураторов", value: n(overdue), href: tab("admissions"), action: "Поступление" });
+    if (documents > 0) signals.push({ id: "documents", urgent: false, text: "Документы студентов ждут проверки", value: n(documents), href: tab("admissions"), action: "Поступление" });
   } else missing += 1;
 
   if (input.debts.status === "available") {
     const students = input.debts.debts.rowCount;
-    if (students > 0) signals.push({ id: "debts", urgent: false, text: "Студенты с долгом по договору", value: n(students), href: tab("debts"), action: "Долги" });
+    if (students > 0) signals.push({ id: "debts", urgent: false, text: "Студенты с долгом по договору", value: n(students), href: `${tab("finance")}#debts`, action: "Долги" });
   } else missing += 1;
 
   let portal: PortalOverview | Unavailable = { status: "unavailable" };

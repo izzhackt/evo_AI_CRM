@@ -68,7 +68,7 @@ export function StudentDebtsNext({ read }: Readonly<{ read: StudentDebtsRead }>)
   if (read.status === "unavailable") {
     return (
       <div role="alert" className="rounded-card border border-border bg-card" data-testid="v3-student-debts-unavailable">
-        <EmptyState tone="danger" title="Не удалось загрузить долги студентов. Проверьте подключение и повторите." action={<Button variant="outline" asChild><Link href="/finance?tab=debts">Обновить</Link></Button>} />
+        <EmptyState tone="danger" title="Не удалось загрузить долги студентов. Проверьте подключение и повторите." action={<Button variant="outline" asChild><Link href="/finance?tab=finance">Обновить</Link></Button>} />
       </div>
     );
   }
@@ -93,7 +93,6 @@ export function StudentDebtsNext({ read }: Readonly<{ read: StudentDebtsRead }>)
               </li>
             ))}
           </ul>
-          <p className="t-meta text-fg-2" data-testid="student-debts-rule">{DEBT_RULE}</p>
           {rateText ? <p className="t-meta text-fg-3" data-testid="student-debts-rate">{rateText}</p> : null}
           <DataTable label={`Долги студентов: ${rowCount}`} data={rows} columns={COLUMNS} getRowId={(row) => `${row.kind}:${row.caseId ?? row.saleId}:${row.currency}`}
             searchPlaceholder="Поиск по студенту" paginate={false} columnMenu={false} empty={<EmptyState title="Ничего не найдено." />} />

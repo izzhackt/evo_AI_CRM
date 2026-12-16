@@ -429,7 +429,7 @@ test("rendered: switched off or no right — the report is byte-for-byte the one
 
 test("rendered: the supervisor's block — the team, every manager, the unassigned row and the missed list, in words", () => {
   const html = block(pages.get("report-all"));
-  assert.match(html, /^<details id="sales-calls" open="" class="group mt-8 scroll-mt-4 border-t border-border pt-2" data-testid="v3-sales-calls">/u);
+  assert.match(html, /^<details id="sales-calls" open="" class="group mt-8 scroll-mt-4 border-t border-border pt-2" data-report-section="" data-testid="v3-sales-calls">/u);
   const words = text(html);
   // Collapsed, the block already says the main thing, with its own period (it is not the month of the report above).
   assert.match(words, /^Звонки 1 сен — 26 сен · 15 звонков · отвечено 40 % · без перезвона: 2 Звонки за период 1 сен — 26 сен · первый звонок и перезвон — в течение 15 мин рабочего времени Сегодня Вчера Неделя 30 дней Период/u);

@@ -1,31 +1,51 @@
 {
   "schemaVersion": 1,
   "direction": "DE",
-  "entryStage": "ready_to_submit",
+  "entryStage": "new",
   "steps": [
     {
+      "key": "new",
+      "label": "Новые",
+      "tab": "admission"
+    },
+    {
+      "key": "shortlist",
+      "label": "Подбор вузов",
+      "tab": "admission"
+    },
+    {
+      "key": "documents",
+      "label": "Документы",
+      "tab": "admission"
+    },
+    {
       "key": "ready_to_submit",
-      "label": "Подача",
+      "label": "Готовы к подаче",
+      "tab": "admission"
+    },
+    {
+      "key": "awaiting_decision",
+      "label": "Ожидаем решения",
       "tab": "admission"
     },
     {
       "key": "confirmed",
-      "label": "Жильё",
+      "label": "Поступление подтверждено",
       "tab": "visa"
     },
     {
       "key": "visa",
-      "label": "Виза",
-      "tab": "visa"
-    },
-    {
-      "key": "insurance",
-      "label": "Мед. страховка",
+      "label": "Оформление визы",
       "tab": "visa"
     },
     {
       "key": "predeparture",
-      "label": "Подготовка к вылету",
+      "label": "Подготовка к выезду",
+      "tab": "visa"
+    },
+    {
+      "key": "arrived",
+      "label": "Прибыл",
       "tab": "visa"
     }
   ]

@@ -75,9 +75,13 @@ test("Europe: Italy, Czechia and Poland have their own boards (owner, 05.12.2026
   const czechPoland = ["Подача", "Жильё", "Виза", "Мед. страховка", "Подготовка к вылету"];
   assert.deepEqual(words("CZ"), czechPoland);
   assert.deepEqual(words("PL"), czechPoland);
-  // Австрия и Германия (17.12.2026): свои доски, шаги пока как у Чехии и Польши.
-  assert.deepEqual(words("AT"), czechPoland);
-  assert.deepEqual(words("DE"), czechPoland);
+  // Австрия и Германия (владелец, 17.12.2026): свои доски с шагами прежней общей доски «Европа».
+  const europe = ["Новые", "Подбор вузов", "Документы", "Готовы к подаче", "Ожидаем решения", "Поступление подтверждено",
+    "Оформление визы", "Подготовка к выезду", "Прибыл"];
+  assert.deepEqual(words("AT"), europe);
+  assert.deepEqual(words("DE"), europe);
+  assert.equal(entryStage("AT"), "new");
+  assert.equal(entryStage("DE"), "new");
   assert.equal(entryStage("IT"), "documents");
   assert.equal(entryStage("CZ"), "ready_to_submit");
   // Фаза шага («Поступление» или «Виза и выезд») — только цвет чипа и дорожки: доска одна с 15.12.2026.

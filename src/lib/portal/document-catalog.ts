@@ -129,6 +129,8 @@ export const DOCUMENT_KIND_CATALOG = Object.freeze([
   { code: "certified_translation", label: "Нотариальный перевод документов", group: "admission", aliases: [] },
   { code: "university_contract", label: "Договор с университетом", group: "contracts_payments", aliases: [] },
   { code: "university_payment_receipt", label: "Чек об оплате вузу", group: "contracts_payments", aliases: [] },
+  // Вступительный тест Италии (451, просьба руководителя 17.12.2026), как CSCA у Китая.
+  { code: "cent_result", label: "Результаты CEnT", group: "admission", aliases: ["CEnT", "CEnT-S"] },
 ] as const satisfies readonly KindEntry[]);
 export type DocumentKindCode = (typeof DOCUMENT_KIND_CATALOG)[number]["code"];
 export type DocumentKind = Readonly<{
@@ -146,7 +148,7 @@ export const DOCUMENT_CHECKLIST_KEYS = Object.freeze(["CN", "MY", "IT", "CZ", "P
 export type DocumentChecklistKey = (typeof DOCUMENT_CHECKLIST_KEYS)[number];
 
 /**
- * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408, группы по этапам — 409):
+ * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408, группы по этапам — 409, CEnT Италии — 451):
  * порядок, названия пунктов (с условием после запятой) и группы. Группу пункта задаёт список страны по источнику; сейчас она
  * везде совпадает с группой вида (справка о несудимости, медицинская справка и справка из банка Китая — «Для поступления»). Название пункта входит в id пункта (338), поэтому меняется только миграцией.
  * Европа — только поступление, без визовых пакетов (как и Китай). Источники Европы (данные владельца): Италия —
@@ -186,6 +188,7 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
     { kind: "cv", group: "admission", label: "CV в формате Europass" },
     { kind: "birth_certificate", group: "core", label: "Свидетельство о рождении" },
     { kind: "photo", group: "core", label: "Фото" },
+    { kind: "cent_result", group: "admission", label: "Результаты вступительного теста CEnT" },
   ]),
   CZ: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "core", label: "Загранпаспорт" },

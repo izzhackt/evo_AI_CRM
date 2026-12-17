@@ -604,8 +604,7 @@ export const degree = (v: string | null | undefined) => lookup(DEGREE, v);
 
 /** Прежние значения формы сайта (до 282), которых нет в едином списке стран; приёмник их по-прежнему принимает. */
 const LEGACY_WEBSITE_COUNTRY: Record<string, string> = {
-  Europe: "Европа", Germany: "Германия", "United Kingdom": "Великобритания", Netherlands: "Нидерланды",
-  France: "Франция", Austria: "Австрия", Cyprus: "Кипр",
+  Europe: "Европа", "United Kingdom": "Великобритания", Netherlands: "Нидерланды", France: "Франция", Cyprus: "Кипр",
 };
 
 /**
@@ -1787,7 +1786,7 @@ export const caseDirectionWords = {
   refresh: "Обновить",
   choose: "Выберите направление",
 } as const;
-/** Пояснение направления в выборе («Италия, Чехия, Польша и другие страны Европы») — из `study-countries.json`. */
+/** Пояснение направления в выборе («Италия, Чехия, Польша, Австрия и Германия») — из `study-countries.json`. */
 export const caseDirectionOptionNote = (direction: string): string | null => staffDirectionNote(direction);
 export function caseDirectionOutcome(value: string): string | null {
   const labels: Record<string, string> = {

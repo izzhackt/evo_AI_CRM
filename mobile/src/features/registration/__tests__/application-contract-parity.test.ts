@@ -53,7 +53,7 @@ const mutations: [string, (d: Record<string, unknown>) => void][] = [
   ["телефон с буквами", (d) => void (d.phone = "+996abc5551112")],
   ["телефон 16 цифр", (d) => void (d.phone = "+9965550001112223")],
   ["страна вне списка", (d) => void (d.destinationCountries = ["ZZ"])],
-  ["старая страна", (d) => void (d.destinationCountries = ["DE"])],
+  ["старая страна", (d) => void (d.destinationCountries = ["FR"])],
   ["undecided с другой", (d) => void (d.destinationCountries = ["undecided", "CN"])],
   ["undecided один", (d) => void (d.destinationCountries = ["undecided"])],
   ["повтор страны", (d) => void (d.destinationCountries = ["CN", "CN"])],

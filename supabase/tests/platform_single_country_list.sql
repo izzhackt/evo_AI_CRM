@@ -283,10 +283,11 @@ SELECT pg_temp.n282_assert(pg_temp.n282_submit(112, 902, '["undecided"]'::JSONB)
 -- six-country literals already in the schema equal it.
 -- ---------------------------------------------------------------------------
 \set n282_json `cat /workspace/src/lib/study-countries.json`
--- Migration 399 (04.12.2026) added PL to the file. This suite proves the list valid at 282 (six countries), so it compares
--- against the file without the countries added after it; the post-399 suite platform_poland_country.sql compares the whole file.
+-- Migration 399 (04.12.2026) added PL to the file, migration 452 (17.12.2026) AT and DE. This suite proves the list valid at 282
+-- (six countries), so it compares against the file without the countries added after it; the post-452 suite
+-- platform_austria_germany_countries.sql compares the whole file.
 SELECT jsonb_set(:'n282_json'::JSONB, '{countries}', (SELECT jsonb_agg(c ORDER BY i)
-  FROM jsonb_array_elements(:'n282_json'::JSONB -> 'countries') WITH ORDINALITY AS x(c, i) WHERE c ->> 'code' <> 'PL')) AS n282_json \gset
+  FROM jsonb_array_elements(:'n282_json'::JSONB -> 'countries') WITH ORDINALITY AS x(c, i) WHERE c ->> 'code' NOT IN ('PL', 'AT', 'DE'))) AS n282_json \gset
 SELECT pg_temp.n282_assert(
   platform_private.study_country_codes() = ARRAY(SELECT c ->> 'code' FROM jsonb_array_elements(:'n282_json'::JSONB -> 'countries') WITH ORDINALITY AS x(c, i) ORDER BY i)
     AND platform_private.study_country_codes() = ARRAY['CN', 'MY', 'AE', 'TR', 'IT', 'CZ']::TEXT[],

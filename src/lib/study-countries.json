@@ -6,13 +6,15 @@
     { "code": "TR", "ru": "Турция", "ky": "Түркия", "website": "Turkey", "direction": "TR" },
     { "code": "IT", "ru": "Италия", "ky": "Италия", "website": "Italy", "direction": "EUROPE" },
     { "code": "CZ", "ru": "Чехия", "ky": "Чехия", "website": "Czechia", "direction": "EUROPE" },
-    { "code": "PL", "ru": "Польша", "ky": "Польша", "website": "Poland", "direction": "EUROPE" }
+    { "code": "PL", "ru": "Польша", "ky": "Польша", "website": "Poland", "direction": "EUROPE" },
+    { "code": "AT", "ru": "Австрия", "ky": "Австрия", "website": "Austria", "direction": "EUROPE" },
+    { "code": "DE", "ru": "Германия", "ky": "Германия", "website": "Germany", "direction": "EUROPE" }
   ],
   "undecided": { "code": "undecided", "ru": "Пока не решил", "ky": "Азырынча чече элекмин", "website": "Undecided" },
   "directions": [
     { "code": "CN", "ru": "Китай" },
     { "code": "MY", "ru": "Малайзия" },
-    { "code": "EUROPE", "ru": "Европа", "note": "Италия, Чехия, Польша и другие страны Европы" },
+    { "code": "EUROPE", "ru": "Европа", "note": "Италия, Чехия, Польша, Австрия и Германия" },
     { "code": "AE", "ru": "ОАЭ" },
     { "code": "TR", "ru": "Турция" }
   ],

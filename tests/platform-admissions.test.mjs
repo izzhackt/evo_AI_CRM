@@ -703,6 +703,8 @@ test("application countries are restricted to the exact product-country allowlis
     "IT",
     "CZ",
     "PL",
+    "AT",
+    "DE",
   ]);
   // «diploma» - самостоятельная степень (решение #946, 21.09.2026: «Keep diploma as its own level»;
   // каталог 151/283 тоже различает её). Список степеней - все семь, в порядке PLATFORM_APPLICATION_DEGREES.
@@ -752,6 +754,8 @@ test("application countries are restricted to the exact product-country allowlis
     "IT",
     "CZ",
     "PL",
+    "AT",
+    "DE",
   ]);
   for (const country of ["ZZ", "AA", "US"]) {
     assert.throws(

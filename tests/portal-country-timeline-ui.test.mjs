@@ -340,7 +340,7 @@ test("home and path show no «Сменить страну» and open no picker; 
   // Страны ещё нет: выбор открыт сразу и без «Отмены» — отменять нечего (первый выбор остаётся на «Главной»).
   for (const name of ["home-approved", "admission-path-choose"]) {
     const html = standBody(name);
-    assert.equal([...html.matchAll(/<button type="button" class="pt-journey-option"/gu)].length, 8, `${name}: seven countries and «Пока не решил»`);
+    assert.equal([...html.matchAll(/<button type="button" class="pt-journey-option"/gu)].length, 10, `${name}: nine countries and «Пока не решил»`);
     assert.ok(!buttonsOf(html).includes(ru.cancelChange), `${name}: no cancel`);
   }
   assert.doesNotMatch(css, /pt-journey-fold-row/u);
@@ -353,7 +353,7 @@ test("the profile shows the country and a quiet «Сменить страну» 
   assert.equal(cards.length, 4, "chosen from the application, undecided, no choice, choice not read");
   const buttonsOf = (html) => [...html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gu)].map((match) => textOf(match[1]));
   const optionNames = new Map([...cards[2].matchAll(/data-option="(\w+)"[^>]*>[\s\S]*?class="pt-journey-option-name">([^<]+)</gu)].map((match) => [match[1], match[2]]));
-  assert.equal(optionNames.size, 8);
+  assert.equal(optionNames.size, 10);
   // Страна выбрана: её название, тихая кнопка, выбор закрыт; читалка слышит страну у кнопки.
   for (const [card, code] of [[cards[0], "MY"], [cards[1], "UNDECIDED"]]) {
     const row = card.match(/<p id="([^"]+)" class="pt-profile-country-now">([^<]+)<\/p>/u);
@@ -364,7 +364,7 @@ test("the profile shows the country and a quiet «Сменить страну» 
   }
   // Выбора нет или он не прочитался: выбор открыт сразу, кнопки «Сменить страну» и «Отмены» нет.
   for (const card of cards.slice(2)) {
-    assert.equal([...card.matchAll(/<button type="button" class="pt-journey-option"/gu)].length, 8);
+    assert.equal([...card.matchAll(/<button type="button" class="pt-journey-option"/gu)].length, 10);
     assert.deepEqual(buttonsOf(card).filter((label) => label === ru.changeCountry || label === ru.cancelChange), []);
   }
   assert.match(cards[3], new RegExp(`<p role="alert" class="pt-journey-alert">${ru.readError}</p>`, "u"));

@@ -69,7 +69,7 @@ test("lists: China and Malaysia by direction, Europe by target country (Italy, C
   for (const [direction, country] of [["EUROPE", "DE"], ["EUROPE", null], ["IT", "IT"], ["AE", "AE"], ["TR", null], [null, "IT"], ["", ""]]) {
     assert.equal(documentChecklistKey(direction, country), null, `${direction}/${country}`);
   }
-  assert.deepEqual([["CN", 14], [" my ", 4], ["IT", 9], ["cz", 3], ["PL", 5]].map(([key]) => countryDocumentChecklist(key).length), [14, 4, 9, 3, 5]);
+  assert.deepEqual([["CN", 14], [" my ", 4], ["IT", 10], ["cz", 3], ["PL", 5]].map(([key]) => countryDocumentChecklist(key).length), [14, 4, 10, 3, 5]);
   for (const key of ["EUROPE", "DE", "AE", "TR", "", null, undefined]) assert.deepEqual(countryDocumentChecklist(key), []);
   for (const list of Object.values(COUNTRY_DOCUMENT_CHECKLISTS)) {
     assert.equal(new Set(list.map((item) => item.kind)).size, list.length, "one item per kind in a list");
@@ -80,7 +80,7 @@ test("lists: China and Malaysia by direction, Europe by target country (Italy, C
 test("the Europe lists are the owner's packages: admission only, no visa and no apostille item", () => {
   const kinds = (key) => countryDocumentChecklist(key).map((item) => item.kind);
   assert.deepEqual(kinds("IT"), ["passport", "attestat", "certified_translation", "language_certificate", "motivation_letter",
-    "recommendation_letter", "cv", "birth_certificate", "photo"]);
+    "recommendation_letter", "cv", "birth_certificate", "photo", "cent_result"]);
   assert.deepEqual(kinds("CZ"), ["passport", "attestat", "transcript"]);
   assert.deepEqual(kinds("PL"), ["passport", "attestat", "language_certificate", "university_contract", "university_payment_receipt"]);
   for (const key of ["IT", "CZ", "PL"]) {

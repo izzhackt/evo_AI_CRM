@@ -61,8 +61,8 @@ describe("файл сверки пути поступления", () => {
     }
   });
 
-  it("56 случаев: выбор, язык, дата, карта модулей и карта роликов дают те же отпечатки", () => {
-    expect(fixture.cases).toHaveLength(56);
+  it("68 случаев: выбор, язык, дата, карта модулей и карта роликов дают те же отпечатки", () => {
+    expect(fixture.cases).toHaveLength(68);
     // Карта роликов: веб (внутренние адреса) и приложение (адрес сайта) на обоих языках.
     expect(fixture.cases.filter((entry) => entry.videos).map((entry) => Object.values(entry.videos ?? {})[0]?.startsWith("https://") ?? false))
       .toEqual([false, false, true, true]);

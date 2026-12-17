@@ -11,14 +11,16 @@ import { isStudentUniversityCountryFilter, universityCountryFilterOptions, unive
 import { countryCodeFromSlug, resolveUniversitiesRoute } from "../src/lib/portal/university-index.ts";
 import { country as crmCountry } from "../src/lib/v3/wording.ts";
 
-// Один список стран продукта (решение владельца 16.10.2026, миграция 282; Польша возвращена 04.12.2026, миграция 399).
-const PRODUCT = ["CN", "MY", "AE", "TR", "IT", "CZ", "PL"];
+// Один список стран продукта (решение владельца 16.10.2026, миграция 282; Польша возвращена 04.12.2026, миграция 399;
+// Австрия и Германия — 17.12.2026, миграция 452).
+const PRODUCT = ["CN", "MY", "AE", "TR", "IT", "CZ", "PL", "AT", "DE"];
 const PRODUCT_AT_282 = PRODUCT.slice(0, 6);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const json = JSON.parse(read("src/lib/study-countries.json"));
 const migration = read("supabase/migrations/282_platform_single_country_list.sql");
 const poland = read("supabase/migrations/399_platform_poland_country.sql");
-const sqlArray = (name, text = poland) => {
+const latest = read("supabase/migrations/452_platform_austria_germany_countries.sql");
+const sqlArray = (name, text = latest) => {
   const body = text.match(new RegExp(`FUNCTION platform_private\\.${name}\\(\\)[\\s\\S]*?SELECT ARRAY\\[([^\\]]+)\\]`))[1];
   return body.split(",").map((value) => value.trim().replace(/^'|'$/g, ""));
 };
@@ -27,8 +29,8 @@ test("the source file is the product list in product order, with RU and KY names
   assert.deepEqual(json.countries.map((row) => row.code), PRODUCT);
   assert.deepEqual(source.STUDY_COUNTRY_CODES, PRODUCT);
   assert.equal(source.STUDY_COUNTRY_UNDECIDED, "undecided");
-  assert.deepEqual(source.studyCountryOptions("ru").map((o) => o.label), ["Китай", "Малайзия", "ОАЭ", "Турция", "Италия", "Чехия", "Польша"]);
-  assert.deepEqual(source.studyCountryOptions("ky").map((o) => o.label), ["Кытай", "Малайзия", "БАЭ", "Түркия", "Италия", "Чехия", "Польша"]);
+  assert.deepEqual(source.studyCountryOptions("ru").map((o) => o.label), ["Китай", "Малайзия", "ОАЭ", "Турция", "Италия", "Чехия", "Польша", "Австрия", "Германия"]);
+  assert.deepEqual(source.studyCountryOptions("ky").map((o) => o.label), ["Кытай", "Малайзия", "БАЭ", "Түркия", "Италия", "Чехия", "Польша", "Австрия", "Германия"]);
   assert.deepEqual(source.studyCountryOptions("ru", { undecided: true }).at(-1), { code: "undecided", label: "Пока не решил" });
   assert.equal(source.studyCountryName("undecided", "ky"), "Азырынча чече элекмин");
   assert.equal(source.studyCountryName("PL", "ru"), "Польша");
@@ -38,20 +40,27 @@ test("the source file is the product list in product order, with RU and KY names
   assert.equal(source.isStudyCountryCode("PL"), true);
   assert.equal(source.isStudyCountryCode("GB"), false);
   assert.equal(source.studyCountryDirection("PL"), "EUROPE");
+  assert.equal(source.studyCountryDirection("AT"), "EUROPE");
+  assert.equal(source.studyCountryDirection("DE"), "EUROPE");
+  assert.equal(source.studyCountryFromText("Deutschland"), "DE");
+  assert.equal(source.studyCountryFromText(" австрия "), "AT");
   // No em or en dash in user-facing names.
   for (const row of [...json.countries, json.undecided]) assert.doesNotMatch(row.ru + row.ky, /[–—]/u);
 });
 
-test("the database list (282, then 399) is the same file: codes and website values", () => {
+test("the database list (282, then 399, then 452) is the same file: codes and website values", () => {
   assert.deepEqual(sqlArray("study_country_codes", migration), PRODUCT_AT_282);
+  assert.deepEqual(sqlArray("study_country_codes", poland), PRODUCT.slice(0, 7));
   assert.deepEqual(sqlArray("study_country_codes"), PRODUCT);
   assert.deepEqual(sqlArray("website_enquiry_country_values"), [...json.countries.map((row) => row.website), json.undecided.website]);
   assert.deepEqual(sqlArray("website_enquiry_legacy_country_values"), [...WEBSITE_ENQUIRY_LEGACY_COUNTRIES]);
-  assert.deepEqual(source.WEBSITE_STUDY_COUNTRY_VALUES, ["China", "Malaysia", "United Arab Emirates", "Turkey", "Italy", "Czechia", "Poland", "Undecided"]);
+  assert.deepEqual(source.WEBSITE_STUDY_COUNTRY_VALUES, ["China", "Malaysia", "United Arab Emirates", "Turkey", "Italy", "Czechia", "Poland", "Austria", "Germany", "Undecided"]);
   assert.equal(source.studyCountryFromWebsiteValue("Czechia"), "CZ");
   assert.equal(source.studyCountryFromWebsiteValue("Undecided"), "undecided");
   assert.equal(source.studyCountryFromWebsiteValue("Poland"), "PL");
-  assert.equal(source.studyCountryFromWebsiteValue("Germany"), null);
+  assert.equal(source.studyCountryFromWebsiteValue("Germany"), "DE");
+  assert.equal(source.studyCountryFromWebsiteValue("Austria"), "AT");
+  assert.equal(source.studyCountryFromWebsiteValue("France"), null);
 });
 
 test("the website receiver keeps accepting the new and the legacy site values (plan §6.4)", () => {
@@ -69,7 +78,7 @@ test("staff forms and the program preparation read the same list", () => {
   assert.equal(isPlatformApplicationCountryCode("IT"), true);
   assert.equal(isPlatformApplicationCountryCode("PL"), true);
   assert.equal(isPlatformApplicationCountryCode("GB"), false);
-  assert.deepEqual(PRODUCT.map((code) => crmCountry(code)), ["Китай", "Малайзия", "ОАЭ", "Турция", "Италия", "Чехия", "Польша"]);
+  assert.deepEqual(PRODUCT.map((code) => crmCountry(code)), ["Китай", "Малайзия", "ОАЭ", "Турция", "Италия", "Чехия", "Польша", "Австрия", "Германия"]);
   assert.equal(crmCountry("GB"), null);
   // The six-country literals of 118/190/214 are the list as it was at 282; 399 widens them (its own database suite proves the result).
   for (const file of ["118_platform_university_application_geography.sql", "190_platform_application_author_and_optional_program.sql",
@@ -83,7 +92,7 @@ test("staff forms and the program preparation read the same list", () => {
 
 test("the student catalogue filter is the product countries, not the 249-region menu", () => {
   assert.deepEqual(universityCountryFilterOptions("ru"), PRODUCT.map((code) => ({ code, label: source.studyCountryName(code, "ru") })));
-  assert.deepEqual(universityCountryFilterOptions("ky").map((o) => o.label), ["Кытай", "Малайзия", "БАЭ", "Түркия", "Италия", "Чехия", "Польша"]);
+  assert.deepEqual(universityCountryFilterOptions("ky").map((o) => o.label), ["Кытай", "Малайзия", "БАЭ", "Түркия", "Италия", "Чехия", "Польша", "Австрия", "Германия"]);
   assert.equal(isStudentUniversityCountryFilter(""), true);
   assert.equal(isStudentUniversityCountryFilter("CZ"), true);
   assert.equal(isStudentUniversityCountryFilter("PL"), true);
@@ -112,7 +121,7 @@ function draft(destinationCountries) {
 
 test("the анкета offers the product countries and «Пока не решил»; the server keeps accepting the legacy codes", () => {
   assert.deepEqual(anketa.STUDENT_APPLICATION_COUNTRIES, [...PRODUCT, "undecided"]);
-  assert.deepEqual(anketa.STUDENT_APPLICATION_LEGACY_COUNTRIES, ["DE", "FR", "ES", "NL", "HU", "AT", "GB", "CY"]);
+  assert.deepEqual(anketa.STUDENT_APPLICATION_LEGACY_COUNTRIES, ["FR", "ES", "NL", "HU", "GB", "CY"]);
   // What the wizard offers (web and iPhone 1.1): the product list only.
   assert.equal(anketa.isStudentApplicationCountry("undecided"), true);
   assert.equal(anketa.isStudentApplicationCountry("IT"), true);

@@ -126,6 +126,10 @@ SELECT pg_temp.a399_id(101)::TEXT AS a399_admin, pg_temp.a399_id(104)::TEXT AS a
 -- (a) One source: the DB list equals src/lib/study-countries.json
 -- ---------------------------------------------------------------------------
 \set a399_json `cat /workspace/src/lib/study-countries.json`
+-- Migration 452 (17.12.2026) added AT and DE to the file. This suite proves the list valid at 399 (seven countries), so it
+-- compares against the file without them; the post-452 suite platform_austria_germany_countries.sql compares the whole file.
+SELECT jsonb_set(:'a399_json'::JSONB, '{countries}', (SELECT jsonb_agg(c ORDER BY i)
+  FROM jsonb_array_elements(:'a399_json'::JSONB -> 'countries') WITH ORDINALITY AS x(c, i) WHERE c ->> 'code' NOT IN ('AT', 'DE'))) AS a399_json \gset
 SELECT pg_temp.a399_assert(
   platform_private.study_country_codes() = ARRAY(SELECT c ->> 'code' FROM jsonb_array_elements(:'a399_json'::JSONB -> 'countries') WITH ORDINALITY AS x(c, i) ORDER BY i)
     AND platform_private.study_country_codes() = ARRAY['CN', 'MY', 'AE', 'TR', 'IT', 'CZ', 'PL']::TEXT[],

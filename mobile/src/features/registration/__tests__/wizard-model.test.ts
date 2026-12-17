@@ -44,7 +44,7 @@ describe("проверка шагов (правила веба)", () => {
   it("страны: «Пока не решил» только одна, прочее вне списка отклоняется", () => {
     expect(validateStep(0, { ...empty(), destinationCountries: ["undecided"] })).toBeNull();
     expect(validateStep(0, { ...empty(), destinationCountries: ["undecided", "CN"] })).toBeNull(); // выбор вручную исправляет toggleSelection, а сервер отвергнет в validDraft
-    expect(validateStep(0, { ...empty(), destinationCountries: ["DE"] })).toBe("validation.countries");
+    expect(validateStep(0, { ...empty(), destinationCountries: ["FR"] })).toBe("validation.countries");
   });
 
   it("образование и ступень: сначала балл, потом ступень; балл в пределах шкалы, запятая допустима", () => {
@@ -129,7 +129,7 @@ describe("выбор из списков", () => {
   });
 
   it("старые коды стран выпадают из восстановленного списка", () => {
-    expect(currentDestinations(["DE", "CN", "undecided"])).toEqual(["CN"]);
+    expect(currentDestinations(["FR", "CN", "undecided"])).toEqual(["CN"]);
     expect(currentDestinations(["undecided"])).toEqual(["undecided"]);
   });
 });
@@ -184,7 +184,7 @@ describe("предзаполнение и восстановление", () => {
   it("restoreValues: чужие типы отбрасываются, согласие и requestId не восстанавливаются", () => {
     const base = empty();
     const restored = restoreValues(
-      { requestId: "evil", consent: true, firstName: "Тест", phone: 5, destinationCountries: ["CN", "DE"], studyFields: ["a", 7], englishMode: "hack", intakeYear: "2027" },
+      { requestId: "evil", consent: true, firstName: "Тест", phone: 5, destinationCountries: ["CN", "FR"], studyFields: ["a", 7], englishMode: "hack", intakeYear: "2027" },
       base,
     );
     expect(restored.requestId).toBe(REQUEST_ID);

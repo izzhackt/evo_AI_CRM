@@ -1,13 +1,13 @@
 {
   "schema": "evo-university-photos-manifest/v1",
-  "generatedAt": "2026-12-11T17:20:18.585Z",
+  "generatedAt": "2026-12-17T17:44:32.199Z",
   "projectRef": "selfhosted",
   "bucket": "portal-university-photos",
   "source": "src/lib/university-photo-library.json",
   "totals": {
     "entries": 264,
-    "verified": 255,
-    "ineligible": 9,
+    "verified": 256,
+    "ineligible": 8,
     "failed": 0,
     "migrated": 255
   },
@@ -3775,13 +3775,13 @@
       "license": "Official-source embedding; no reuse license stated",
       "licenseUrl": "https://vicas.univie.ac.at/",
       "attribution": "Ian Ehm / University of Vienna",
-      "rights": null,
-      "sha256": null,
-      "bytes": null,
-      "contentType": null,
-      "objectPath": null,
-      "status": "ineligible",
-      "reason": "license_not_redistributable",
+      "rights": "official_media_owner_accepted",
+      "sha256": "7623febc020da55a2de68d7bc098fe6265cfa0c2c531993552ecfc0834ec4737",
+      "bytes": 183132,
+      "contentType": "image/webp",
+      "objectPath": "university-of-vienna-universitat-wien.webp",
+      "status": "verified",
+      "reason": null,
       "migrated": false
     },
     "university-of-warsaw": {

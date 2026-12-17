@@ -1,16 +1,16 @@
 import { WEBSITE_STUDY_COUNTRY_VALUES } from "./study-countries.ts";
 
 /**
- * Значения прежней формы сайта, которых нет в едином списке стран (282; Польша вернулась в список в 399).
+ * Значения прежней формы сайта, которых нет в едином списке стран (282; Польша вернулась в список в 399, Австрия и Германия вошли в 452).
  * Приёмник сознательно продолжает их принимать (план §6.4): кэшированная
  * старая страница или откат сайта не должны терять заявку. Здесь и в SQL
  * (platform_private.website_enquiry_legacy_country_values) одни значения.
  */
 export const WEBSITE_ENQUIRY_LEGACY_COUNTRIES: readonly string[] = Object.freeze([
-  "Europe", "Germany", "United Kingdom", "Netherlands", "France", "Austria", "Cyprus",
+  "Europe", "United Kingdom", "Netherlands", "France", "Cyprus",
 ]);
 
-/** Всё, что принимает приёмник: семь стран и «Undecided» из единого списка и прежние значения. */
+/** Всё, что принимает приёмник: девять стран и «Undecided» из единого списка и прежние значения. */
 export const WEBSITE_ENQUIRY_COUNTRIES: ReadonlySet<string> = new Set([
   ...WEBSITE_STUDY_COUNTRY_VALUES,
   ...WEBSITE_ENQUIRY_LEGACY_COUNTRIES,

@@ -66,7 +66,7 @@ const CHINA = [
 test("files: one per board plus default, nothing else in the folder", () => {
   const files = readdirSync(new URL("../src/content/pipelines/admissions/", import.meta.url)).sort();
   assert.deepEqual(files, [...ADMISSIONS_PIPELINE_FILE_KEYS.map((key) => `${key}.json`), "SCHEMA.md"].sort());
-  assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], ["CN", "MY", "AE", "TR", "IT", "CZ", "PL"]);
+  assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], ["CN", "MY", "AE", "TR", "IT", "CZ", "PL", "AT", "DE"]);
 });
 
 test("Europe: Italy, Czechia and Poland have their own boards (owner, 05.12.2026)", () => {
@@ -75,6 +75,9 @@ test("Europe: Italy, Czechia and Poland have their own boards (owner, 05.12.2026
   const czechPoland = ["Подача", "Жильё", "Виза", "Мед. страховка", "Подготовка к вылету"];
   assert.deepEqual(words("CZ"), czechPoland);
   assert.deepEqual(words("PL"), czechPoland);
+  // Австрия и Германия (17.12.2026): свои доски, шаги пока как у Чехии и Польши.
+  assert.deepEqual(words("AT"), czechPoland);
+  assert.deepEqual(words("DE"), czechPoland);
   assert.equal(entryStage("IT"), "documents");
   assert.equal(entryStage("CZ"), "ready_to_submit");
   // Фаза шага («Поступление» или «Виза и выезд») — только цвет чипа и дорожки: доска одна с 15.12.2026.
@@ -85,7 +88,9 @@ test("Europe: Italy, Czechia and Poland have their own boards (owner, 05.12.2026
   for (const [country, board] of [["Италия", "IT"], ["Czechia", "CZ"], ["PL", "PL"], ["Польша", "PL"], ["CN", "CN"], ["ОАЭ", "AE"]]) {
     assert.equal(admissionsPipelineDirectionOfCountry(country), board, country);
   }
-  assert.equal(admissionsPipelineDirectionOfCountry("Германия"), null);
+  assert.equal(admissionsPipelineDirectionOfCountry("Германия"), "DE");
+  assert.equal(admissionsPipelineDirectionOfCountry("Austria"), "AT");
+  assert.equal(admissionsPipelineDirectionOfCountry("Франция"), null);
   assert.deepEqual(pipelineStepsFor("EUROPE").map((step) => step.key), [...ADMISSIONS_PIPELINE_STAGES]);
   // Дело Италии в шаге, которого нет на её доске, стоит в ближайшей колонке; Чехия и Польша — так же.
   assert.equal(stageLabel("new", "IT"), "Сбор документов");
@@ -236,7 +241,8 @@ test("direction of a case: the «Страна» rule of the board (study_country
   assert.equal(admissionsPipelineDirectionOfCountry("United Arab Emirates"), "AE");
   assert.equal(admissionsPipelineDirectionOfCountry("IT"), "IT");
   assert.equal(admissionsPipelineDirectionOfCountry("Czech Republic"), "CZ");
-  assert.equal(admissionsPipelineDirectionOfCountry("Germany"), null);
+  assert.equal(admissionsPipelineDirectionOfCountry("Germany"), "DE");
+  assert.equal(admissionsPipelineDirectionOfCountry("France"), null);
   assert.equal(admissionsPipelineDirectionOfCountry(null), null);
   // Одно правило везде (доска, действие, «Студенты», шапка дела, переписка): только страна дела.
   for (const path of ["src/components/staff/students/StudentsQueueTable.tsx", "src/components/staff/profile/CaseHeader.tsx",
@@ -248,13 +254,15 @@ test("direction of a case: the «Страна» rule of the board (study_country
   const body = sql.match(/CREATE FUNCTION platform_private\.study_country_from_text[\s\S]*?\$\$;/u)?.[0] ?? "";
   // Польша (399) дописывает свои написания в эту функцию проверенным фрагментом.
   const poland = read("supabase/migrations/399_platform_poland_country.sql").match(/\$new\$WHEN 'чешская республика' THEN 'CZ'\s*(WHEN[\s\S]*?)\$new\$/u)?.[1] ?? "";
-  const pairs = [...(body + poland).matchAll(/WHEN '([^']+)' THEN '([A-Z]{2})'/gu)].map(([, text, code]) => [text, code]);
+  // Австрия и Германия (452) — так же, после написаний Польши.
+  const austriaGermany = read("supabase/migrations/452_platform_austria_germany_countries.sql").match(/\$new\$WHEN 'republic of poland' THEN 'PL'\s*(WHEN[\s\S]*?)\$new\$/u)?.[1] ?? "";
+  const pairs = [...(body + poland + austriaGermany).matchAll(/WHEN '([^']+)' THEN '([A-Z]{2})'/gu)].map(([, text, code]) => [text, code]);
   assert.ok(pairs.length >= 20, `spellings: ${pairs.length}`);
   for (const [text, code] of pairs) {
     assert.equal(studyCountryFromText(text), code, text);
     assert.equal(studyCountryFromText(text.toUpperCase()), code, `${text} in capitals`);
   }
-  const codes = read("supabase/migrations/399_platform_poland_country.sql").match(/SELECT ARRAY\[([^\]]+)\]::TEXT\[\]/u)?.[1] ?? "";
+  const codes = read("supabase/migrations/452_platform_austria_germany_countries.sql").match(/SELECT ARRAY\[([^\]]+)\]::TEXT\[\]/u)?.[1] ?? "";
   for (const code of codes.match(/[A-Z]{2}/gu) ?? []) assert.equal(studyCountryFromText(code.toLowerCase()), code);
   // Больше написаний, чем знает SQL, в TypeScript нет: иначе доска и фильтр «Страна» разошлись бы.
   const tsSpellings = read("src/lib/study-countries.ts").match(/const COUNTRY_SPELLINGS[\s\S]*?\}\);/u)?.[0] ?? "";

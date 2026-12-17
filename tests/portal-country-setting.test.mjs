@@ -232,7 +232,7 @@ browserTest("«Профиль»: нажатие раскрывает выбор:
   assert.equal(await isOpen(page), true);
   const controls = await change(page).getAttribute("aria-controls");
   assert.ok(controls && (await page.locator(`[id="${controls}"]`).count()) === 1, "кнопка указывает на открытый выбор");
-  assert.equal(await page.locator(".pt-journey-option").count(), 8, "семь стран и «Пока не решил»");
+  assert.equal(await page.locator(".pt-journey-option").count(), 10, "девять стран и «Пока не решил»");
   assert.deepEqual(await page.locator('.pt-journey-option[aria-pressed="true"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-option"))), ["MY"]);
   await focusOn(page, '.pt-journey-option[data-option="MY"]');
   // Страна пришла из анкеты: выбор говорит об этом и о том, что сохранится выбранное.
@@ -255,7 +255,7 @@ browserTest("«Профиль»: выбор новой страны: один з
   assert.match(first.requestId, UUID);
   // Пока идёт запись: читалка слышит «Сохраняем», варианты заблокированы, у выбранного отметка; второй запрос не уходит.
   assert.equal((await page.getByRole("status").textContent()).trim(), ru.saving);
-  assert.equal(await page.locator('.pt-journey-option[aria-disabled="true"]').count(), 8);
+  assert.equal(await page.locator('.pt-journey-option[aria-disabled="true"]').count(), 10);
   assert.match(await option(page, "AE").locator(".pt-journey-option-mark").textContent(), new RegExp(ru.saving, "u"));
   assert.equal(await page.locator(".pt-profile-country").getAttribute("aria-busy"), "true");
   // Кнопка помечена `aria-disabled`, а не `disabled`: нажатие доходит до страницы (Playwright без `force` его не делает), но ничего не пишет.

@@ -28,15 +28,16 @@ test("the file: five directions in product order, a direction for each country, 
   assert.deepEqual([...STAFF_DIRECTIONS], DIRECTIONS);
   assert.deepEqual(FILE.directions.map((row) => row.code), DIRECTIONS);
   assert.deepEqual(Object.fromEntries(FILE.countries.map((row) => [row.code, row.direction])),
-    { CN: "CN", MY: "MY", AE: "AE", TR: "TR", IT: "EUROPE", CZ: "EUROPE", PL: "EUROPE" });
+    { CN: "CN", MY: "MY", AE: "AE", TR: "TR", IT: "EUROPE", CZ: "EUROPE", PL: "EUROPE", AT: "EUROPE", DE: "EUROPE" });
   assert.equal(staffDirectionLabel("EUROPE"), "Европа");
-  assert.equal(staffDirectionNote("EUROPE"), "Италия, Чехия, Польша и другие страны Европы");
+  assert.equal(staffDirectionNote("EUROPE"), "Италия, Чехия, Польша, Австрия и Германия");
   assert.equal(staffDirectionNote("CN"), null);
   assert.equal(staffDirectionLabel("unknown"), null);
   assert.equal(isStaffDirection("IT"), false, "a study country is not a direction");
   assert.equal(studyCountryDirection("CZ"), "EUROPE");
   assert.equal(studyCountryDirection("PL"), "EUROPE");
-  assert.equal(studyCountryDirection("DE"), null, "outside the product list");
+  assert.equal(studyCountryDirection("DE"), "EUROPE");
+  assert.equal(studyCountryDirection("FR"), null, "outside the product list");
   // Прежние европейские значения анкеты — EUROPE, как раньше.
   assert.equal(studentApplicationCountryDirection("DE"), "EUROPE");
   assert.equal(studentApplicationCountryDirection("IT"), "EUROPE");
@@ -49,7 +50,7 @@ test("every TypeScript list of directions is the file's list", () => {
     assert.equal(list, STAFF_DIRECTIONS, "the same frozen list, not a copy");
   }
   // Доски воронки — не направления (05.12.2026): у «Европы» своя доска у каждой страны, остальные — как направления.
-  assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], [...STAFF_DIRECTIONS.filter((code) => code !== "EUROPE"), "IT", "CZ", "PL"]);
+  assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], [...STAFF_DIRECTIONS.filter((code) => code !== "EUROPE"), "IT", "CZ", "PL", "AT", "DE"]);
   // Схемы инструментов агентов отдают тот же массив, что был списком в контракте (текст схем не меняется).
   const enums = JSON.stringify(AI_AGENT_TOOLS).match(/"enum":\["CN","MY","EUROPE","AE","TR"\]/gu) ?? [];
   assert.equal(enums.length, 5);

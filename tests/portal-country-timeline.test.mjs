@@ -431,7 +431,7 @@ test("only well-formed, unique published rows give a video link key", () => {
 });
 
 test("the country choice answer parses strictly; the SQL list is the same product list", () => {
-  assert.deepEqual(COUNTRY_CHOICE_VALUES, ["CN", "MY", "AE", "TR", "IT", "CZ", "PL", "UNDECIDED"]);
+  assert.deepEqual(COUNTRY_CHOICE_VALUES, ["CN", "MY", "AE", "TR", "IT", "CZ", "PL", "AT", "DE", "UNDECIDED"]);
   const saved = { country: "UNDECIDED", source: "saved", savedAt: "2026-10-16T10:00:00.123456+00:00" };
   assert.deepEqual(parseStudentCountryChoice(saved), saved);
   assert.deepEqual(parseStudentCountryChoice({ country: "CN", source: "application", savedAt: null }), { country: "CN", source: "application", savedAt: null });
@@ -449,8 +449,9 @@ test("the country choice answer parses strictly; the SQL list is the same produc
   // Free text of a case: every name of study-countries.json (RU, KY, site value) is recognised.
   const countries = JSON.parse(read("src/lib/study-countries.json")).countries;
   const mapping = sql.match(/FUNCTION platform_private\.study_country_from_text[\s\S]*?\$\$;/)[0];
-  // 399 (Польша) adds its spellings to that function by a checked fragment.
-  const mapping399 = read("supabase/migrations/399_platform_poland_country.sql");
+  // 399 (Польша) and 452 (Австрия, Германия) add their spellings to that function by a checked fragment.
+  const mapping399 = read("supabase/migrations/399_platform_poland_country.sql")
+    + read("supabase/migrations/452_platform_austria_germany_countries.sql");
   for (const row of countries) {
     for (const name of [row.ru, row.ky, row.website]) {
       assert.match(mapping + mapping399, new RegExp(`WHEN '${name.toLowerCase().replace("ё", "е")}' THEN '${row.code}'`), `${row.code} ${name}`);

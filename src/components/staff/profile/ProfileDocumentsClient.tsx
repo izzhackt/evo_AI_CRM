@@ -30,6 +30,8 @@ import {
   type DocumentUploadState,
 } from "./document-upload";
 import { DocumentsNextLayout } from "./next/tabs/DocumentsNextLayout";
+import { DocumentsZipPicker } from "./DocumentsZipPicker";
+import { documentStatusChip } from "./documents-view";
 
 import type {
   ActiveDocumentGroup,
@@ -353,6 +355,25 @@ export function ProfileDocumentsClient({
       />
     </div>
   ) : null;
+  // «Скачать ZIP» (владелец 18.12): все пункты по группам; выбрать можно только файлы, которые сервер готов отдать.
+  const zipGroups = groups.map((group) => ({
+    title: group.title,
+    items: group.items.map((item) => ({
+      id: item.id,
+      versionId: item.currentVersionId && item.downloadReady ? item.currentVersionId : null,
+      name: item.name,
+      filename: item.currentVersionId ? item.currentFilename : null,
+      status: documentStatusChip(item.status)?.label ?? null,
+      accepted: item.status === "approved",
+    })),
+  }));
+  const zipReady = zipGroups.some((group) => group.items.some((item) => item.versionId));
+  const headerActions = zipReady || addToggle ? (
+    <div className="flex flex-wrap items-center gap-2">
+      <DocumentsZipPicker groups={zipGroups} disabled={!hydrated} />
+      {addToggle}
+    </div>
+  ) : null;
   const emptyNote = (
     <p className="py-4 t-body-compact text-fg-2" data-testid="v3-document-empty">
       {checklistEmpty && canChangeChecklist ? emptyChecklistText(baselineOptions.length > 0, baselineTemplatesAbsent) : "В чек-листе пока нет документов."}
@@ -378,7 +399,7 @@ export function ProfileDocumentsClient({
     return (
       <DocumentsNextLayout
         progress={progress}
-        addToggle={addToggle}
+        addToggle={headerActions}
         uploadHint={hasUploadHint ? `Загрузка: ${DOCUMENT_UPLOAD_HINT}` : null}
         accessNote={accessNote}
         addRegion={addRegion}
@@ -393,12 +414,10 @@ export function ProfileDocumentsClient({
     <section aria-labelledby="case-documents-title" className="min-w-0 space-y-3" data-testid="v3-case-documents">
       <h2 id="case-documents-title" className="sr-only">Документы дела</h2>
 
-      {progress || addToggle ? (
+      {progress || headerActions ? (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">{progress}</div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {addToggle}
-          </div>
+          {headerActions}
         </div>
       ) : null}
 

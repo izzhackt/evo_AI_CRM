@@ -3,6 +3,8 @@ import { isStaffPreview, staffCan } from "../platform-access.ts";
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
+import { ZipFile } from "yazl";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -1680,6 +1682,80 @@ export function createStudentPortalDocumentUploadHandler(
   };
 }
 
+type IssuedDownload =
+  | Readonly<{
+      status: "ok";
+      consumption: DownloadConsumption;
+      downloadName: string | true;
+      serviceClient: ReturnType<PlatformDocumentStorageRouteDependencies["createServiceClient"]>;
+    }>
+  | Readonly<{ status: "error"; response: Response }>;
+
+/**
+ * Одно скачивание версии: право под сессией сотрудника или студента (grant), имя файла и одноразовое погашение права
+ * сервисным клиентом. Общий шаг для «Скачать» и для архива «Скачать ZIP»: у каждого файла своя запись в журнале доступа.
+ */
+async function issueDocumentDownload(
+  dependencies: PlatformDocumentStorageRouteDependencies,
+  policy: DownloadPolicy,
+  organizationId: string,
+  versionId: string,
+): Promise<IssuedDownload> {
+  const userClient = await dependencies.createUserClient();
+  const grantRequestId = dependencies.requestId();
+  const grantResponse = policy.accessPurpose === "student_document_download"
+    ? await userClient.schema("platform").rpc(
+        "grant_student_portal_document_download",
+        {
+          p_organization_id: organizationId,
+          p_document_version_id: versionId,
+          p_request_id: grantRequestId,
+        },
+      )
+    : await userClient.schema("platform").rpc(
+        "grant_document_download",
+        {
+          p_organization_id: organizationId,
+          p_document_version_id: versionId,
+          p_access_purpose: policy.accessPurpose,
+          p_expires_in_seconds: 60,
+          p_request_id: grantRequestId,
+        },
+      );
+  if (grantResponse.error) {
+    return { status: "error", response: errorResponse(403, "download_not_authorized") };
+  }
+  const grant = normalizeDownloadGrant(grantResponse.data);
+  if (!grant) return { status: "error", response: errorResponse(503, "storage_unavailable") };
+  // «<Тип документа> — <Фамилия>.<расширение>»; при любой ошибке чтения имени остаётся прежний `download: true`.
+  const downloadName = await resolveDownloadName(userClient, "document_download_name_v1", { p_download_grant_id: grant.id });
+
+  const serviceClient = dependencies.createServiceClient();
+  const consumptionRpc = policy.accessPurpose === "student_document_download"
+    ? "consume_student_portal_document_download_grant"
+    : "consume_document_download_grant";
+  const consumptionResponse = await serviceClient.schema("platform").rpc(
+    consumptionRpc,
+    {
+      p_document_download_grant_id: grant.id,
+      p_request_id: dependencies.requestId(),
+    },
+  );
+  if (consumptionResponse.error) {
+    return { status: "error", response: errorResponse(403, "download_grant_invalid") };
+  }
+  const consumption = normalizeDownloadConsumption(
+    consumptionResponse.data,
+    {
+      grantId: grant.id,
+      organizationId,
+      documentVersionId: versionId,
+    },
+  );
+  if (!consumption) return { status: "error", response: errorResponse(503, "storage_unavailable") };
+  return { status: "ok", consumption, downloadName, serviceClient };
+}
+
 function createDocumentDownloadHandler(
   dependencies: PlatformDocumentStorageRouteDependencies,
   policy: DownloadPolicy,
@@ -1696,58 +1772,14 @@ function createDocumentDownloadHandler(
     if (!versionId) return errorResponse(400, "invalid_document_version");
 
     try {
-      const userClient = await dependencies.createUserClient();
-      const grantRequestId = dependencies.requestId();
-      const grantResponse = policy.accessPurpose === "student_document_download"
-        ? await userClient.schema("platform").rpc(
-            "grant_student_portal_document_download",
-            {
-              p_organization_id: authorization.actor.organizationId,
-              p_document_version_id: versionId,
-              p_request_id: grantRequestId,
-            },
-          )
-        : await userClient.schema("platform").rpc(
-            "grant_document_download",
-            {
-              p_organization_id: authorization.actor.organizationId,
-              p_document_version_id: versionId,
-              p_access_purpose: policy.accessPurpose,
-              p_expires_in_seconds: 60,
-              p_request_id: grantRequestId,
-            },
-          );
-      if (grantResponse.error) {
-        return errorResponse(403, "download_not_authorized");
-      }
-      const grant = normalizeDownloadGrant(grantResponse.data);
-      if (!grant) return errorResponse(503, "storage_unavailable");
-      // «<Тип документа> — <Фамилия>.<расширение>»; при любой ошибке чтения имени остаётся прежний `download: true`.
-      const downloadName = await resolveDownloadName(userClient, "document_download_name_v1", { p_download_grant_id: grant.id });
-
-      const serviceClient = dependencies.createServiceClient();
-      const consumptionRpc = policy.accessPurpose === "student_document_download"
-        ? "consume_student_portal_document_download_grant"
-        : "consume_document_download_grant";
-      const consumptionResponse = await serviceClient.schema("platform").rpc(
-        consumptionRpc,
-        {
-          p_document_download_grant_id: grant.id,
-          p_request_id: dependencies.requestId(),
-        },
+      const issued = await issueDocumentDownload(
+        dependencies,
+        policy,
+        authorization.actor.organizationId,
+        versionId,
       );
-      if (consumptionResponse.error) {
-        return errorResponse(403, "download_grant_invalid");
-      }
-      const consumption = normalizeDownloadConsumption(
-        consumptionResponse.data,
-        {
-          grantId: grant.id,
-          organizationId: authorization.actor.organizationId,
-          documentVersionId: versionId,
-        },
-      );
-      if (!consumption) return errorResponse(503, "storage_unavailable");
+      if (issued.status !== "ok") return issued.response;
+      const { consumption, downloadName, serviceClient } = issued;
 
       const signedResponse = await serviceClient.storage
         .from(consumption.bucketId)
@@ -1776,6 +1808,87 @@ function createDocumentDownloadHandler(
         });
       }
       return Response.redirect(namedUrl, policy.redirectStatus);
+    } catch {
+      return errorResponse(503, "storage_unavailable");
+    }
+  };
+}
+
+/** «Скачать ZIP» в документах дела: не больше стольких файлов за раз. */
+export const DOCUMENT_ZIP_MAX_FILES = 40;
+
+/** Имя файла внутри архива: без разделителей пути и запрещённых в Windows знаков; одинаковые имена получают « (2)». */
+function zipEntryName(name: string | true, index: number, taken: Set<string>): string {
+  const base = (name === true ? `Документ ${index + 1}` : name).replace(/[\\/:*?"<>|\u0000-\u001f]/gu, "_").trim() || `Документ ${index + 1}`;
+  const dot = base.lastIndexOf(".");
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  const extension = dot > 0 ? base.slice(dot) : "";
+  let candidate = base;
+  for (let copy = 2; taken.has(candidate.toLocaleLowerCase("ru")); copy += 1) {
+    candidate = `${stem} (${copy})${extension}`;
+  }
+  taken.add(candidate.toLocaleLowerCase("ru"));
+  return candidate;
+}
+
+/**
+ * «Скачать ZIP» (владелец 18.12): выбранные версии документов одним архивом. `?versions=<uuid>,<uuid>`. Каждая версия
+ * проходит то же право и тот же журнал, что одиночное «Скачать»; нет права хотя бы на одну — весь ответ 403.
+ */
+export function createPlatformDocumentZipHandler(
+  dependencies: PlatformDocumentStorageRouteDependencies = defaultStaffDependencies,
+) {
+  return async function GET(request: Request): Promise<Response> {
+    const authorization = await dependencies.authorize("read");
+    if (authorization.status !== "authorized") {
+      return authorizationResponse(authorization.status);
+    }
+    const raw = (new URL(request.url).searchParams.get("versions") ?? "").split(",");
+    const versionIds = [...new Set(raw.map((value) => uuid(value.trim())))];
+    if (
+      versionIds.length < 1
+      || versionIds.length > DOCUMENT_ZIP_MAX_FILES
+      || versionIds.some((value) => !value)
+    ) {
+      return errorResponse(400, "invalid_document_versions");
+    }
+
+    try {
+      const files: { name: string; bytes: Buffer }[] = [];
+      const taken = new Set<string>();
+      for (const [index, versionId] of (versionIds as string[]).entries()) {
+        const issued = await issueDocumentDownload(
+          dependencies,
+          STAFF_DOWNLOAD_POLICY,
+          authorization.actor.organizationId,
+          versionId,
+        );
+        if (issued.status !== "ok") return issued.response;
+        const downloaded = await issued.serviceClient.storage
+          .from(issued.consumption.bucketId)
+          .download(issued.consumption.objectName);
+        if (downloaded.error || !downloaded.data) {
+          return errorResponse(503, "storage_unavailable");
+        }
+        files.push({
+          name: zipEntryName(issued.downloadName, index, taken),
+          bytes: Buffer.from(await downloaded.data.arrayBuffer()),
+        });
+      }
+      const zip = new ZipFile();
+      for (const file of files) zip.addBuffer(file.bytes, file.name);
+      zip.end();
+      return new Response(
+        Readable.toWeb(zip.outputStream as Readable) as ReadableStream<Uint8Array>,
+        {
+          status: 200,
+          headers: {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/zip",
+            "Content-Disposition": `attachment; filename="documents.zip"; filename*=UTF-8''${encodeURIComponent("Документы.zip")}`,
+          },
+        },
+      );
     } catch {
       return errorResponse(503, "storage_unavailable");
     }

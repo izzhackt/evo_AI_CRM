@@ -30,7 +30,9 @@ import { studyCountryFromText } from "../src/lib/study-countries.ts";
 import {
   admissionsPipelineAllCountriesParam,
   admissionsPipelineCountry,
+  admissionsPipelineCountryGroups,
   admissionsPipelineDefaultCountry,
+  admissionsPipelineReadFilter,
   admissionsPipelineUrlCountry,
   parseAdmissionsPipelineCountry,
   parseStaffOwnDirections,
@@ -316,7 +318,7 @@ test("страна доски по умолчанию: одно направле
   assert.equal(admissionsPipelineDefaultCountry(["AE", "XX", null]), "AE", "незнакомые значения не считаются");
   assert.equal(admissionsPipelineDefaultCountry([]), null);
   assert.equal(admissionsPipelineDefaultCountry(["CN", "MY"]), null, "два направления — какую страну открыть, не ясно");
-  assert.equal(admissionsPipelineDefaultCountry(["EUROPE"]), null, "в «Европе» две страны (Италия, Чехия)");
+  assert.equal(admissionsPipelineDefaultCountry(["EUROPE"]), "EUROPE", "куратор Европы открывает весь раздел «Европа» (17.12.2026)");
   // Ответ базы читается терпимо: лишние ключи и незнакомые коды пропускаются, кривой ответ — нет направлений (все страны).
   assert.deepEqual(parseStaffOwnDirections({ schemaVersion: 1, directions: ["MY"] }), ["MY"]);
   assert.deepEqual(parseStaffOwnDirections({ schemaVersion: 2, directions: ["CN", "XX", "CN"], extra: true }), ["CN"]);
@@ -326,7 +328,8 @@ test("страна доски по умолчанию: одно направле
   assert.deepEqual(parseAdmissionsPipelineCountry(""), { kind: "absent" });
   assert.deepEqual(parseAdmissionsPipelineCountry("all"), { kind: "all" });
   assert.deepEqual(parseAdmissionsPipelineCountry("MY"), { kind: "country", code: "MY" });
-  assert.equal(parseAdmissionsPipelineCountry("EUROPE"), null);
+  assert.deepEqual(parseAdmissionsPipelineCountry("EUROPE"), { kind: "group", code: "EUROPE" });
+  for (const bad of ["CN_X", "europe", "Europe", "unknown"]) assert.equal(parseAdmissionsPipelineCountry(bad), null, bad);
 
   const absent = { kind: "absent" }, all = { kind: "all" }, cn = { kind: "country", code: "CN" };
   assert.equal(admissionsPipelineCountry(absent, "MY"), "MY");
@@ -343,7 +346,23 @@ test("страна доски по умолчанию: одно направле
   // «Назад» с дела хранит явное «все страны».
   assert.equal(admissionsBoardReturnHref({ country: "all" }), "/admissions-pipeline?country=all");
   assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=all"), "/admissions-pipeline?country=all");
-  assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=EUROPE"), null);
+  assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=EUROPE"), "/admissions-pipeline?country=EUROPE");
+  assert.equal(parseAdmissionsBoardReturnTo("/admissions-pipeline?country=ASIA"), null);
+});
+
+test("«Европа» — раздел фильтра «Страна»: весь раздел по направлению, внутри — пять стран по стране дела (17.12.2026)", () => {
+  assert.deepEqual(admissionsPipelineCountryGroups(), ["EUROPE"], "раздел только у направления, где стран больше одной");
+  const group = parseAdmissionsPipelineCountry("EUROPE");
+  assert.equal(admissionsPipelineCountry(group, null), "EUROPE");
+  assert.equal(admissionsPipelineCountry(group, "CN"), "EUROPE", "явный раздел главнее страны куратора");
+  assert.equal(admissionsPipelineUrlCountry(group, null), "EUROPE", "ссылки и «Назад» с дела хранят раздел");
+  // Чтение: раздел — направлением, страна — страной, «все страны» — без отбора.
+  assert.deepEqual(admissionsPipelineReadFilter("EUROPE"), { country: null, direction: "EUROPE" });
+  assert.deepEqual(admissionsPipelineReadFilter("IT"), { country: "IT", direction: null });
+  assert.deepEqual(admissionsPipelineReadFilter(null), { country: null, direction: null });
+  // Колонки раздела — общий файл со всеми двенадцатью шагами: у стран Европы разные доски, каждая карточка стоит в своём шаге.
+  assert.equal(admissionsPipelineDirectionOfCountry("EUROPE"), null);
+  assert.deepEqual(pipelineStepsFor(admissionsPipelineDirectionOfCountry("EUROPE")).map((step) => step.key), [...ADMISSIONS_PIPELINE_STAGES]);
 });
 
 test("цвета этапов доски (04.12.2026): у каждого кода этапа свой цвет, ≥ 3:1 к белому листу, без красного бренда", () => {

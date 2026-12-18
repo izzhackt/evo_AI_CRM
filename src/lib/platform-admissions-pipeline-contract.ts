@@ -57,5 +57,7 @@ export type AdmissionsPipelineBoard = Readonly<{
 export type AdmissionsPipelineBoardFilters = Readonly<{
   curatorMembershipId?: string | null;
   country?: string | null;
+  /** Направление дела (раздел «Европа» фильтра «Страна», 17.12.2026); `null` — любое. */
+  direction?: string | null;
   query?: string | null;
 }>;

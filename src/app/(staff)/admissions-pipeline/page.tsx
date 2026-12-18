@@ -13,6 +13,8 @@ import { readAdmissionsDirectCuratorOptions } from "@/lib/v3/admissions-direct-s
 import {
   admissionsPipelineAllCountriesParam,
   admissionsPipelineCountry,
+  admissionsPipelineCountryGroup,
+  admissionsPipelineReadFilter,
   admissionsPipelineDefaultCountry,
   admissionsPipelineUrlCountry,
   parseAdmissionsPipelineCountry,
@@ -32,6 +34,7 @@ import {
 } from "@/lib/v3/admissions-board-filters";
 import { readAdmissionsBoardFacts, readCaseTagOptions } from "@/lib/v3/case-tags-source";
 import { country as countryLabel } from "@/lib/v3/wording";
+import { staffDirectionLabel, studyCountryDirection } from "@/lib/study-countries";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Воронка поступления" };
@@ -105,10 +108,12 @@ export default async function AdmissionsPipelinePart({
 
   // Поиск (04.12.2026) отбирает карточки на клиенте при наборе (`src/lib/search-match.ts`), поэтому доска читается без
   // запроса. Только если дел больше предела чтения (400), запрос из адреса отбирает и сервер, чтобы нужное дело не потерялось.
+  // Раздел «Европа» (17.12.2026) читается по направлению дела, страна — по стране дела.
+  const readFilter = admissionsPipelineReadFilter(country);
   const readBoard = async () => {
-    const all = await readAdmissionsPipelineBoard(actor, { country, curatorMembershipId: query.curator, query: null });
+    const all = await readAdmissionsPipelineBoard(actor, { ...readFilter, curatorMembershipId: query.curator, query: null });
     return all.truncated && query.q !== null
-      ? readAdmissionsPipelineBoard(actor, { country, curatorMembershipId: query.curator, query: query.q })
+      ? readAdmissionsPipelineBoard(actor, { ...readFilter, curatorMembershipId: query.curator, query: query.q })
       : all;
   };
   const [boardResult, curatorsResult, addCuratorsResult, tagOptionsResult] = await Promise.allSettled([
@@ -163,12 +168,21 @@ export default async function AdmissionsPipelinePart({
       key: "all", label: "Все страны", selected: country === null,
       href: boardHref({ ...query, country: admissionsPipelineAllCountriesParam(parsed.countryParam, defaultCountry) }),
     },
-    ...PLATFORM_APPLICATION_COUNTRIES.map((code) => ({
-      key: code,
-      label: countryLabel(code) ?? code,
-      href: boardHref({ ...query, country: code }),
-      selected: country === code,
-    })),
+    // 17.12.2026, решение владельца: «Европа» — раздел. Пункт «Европа» отбирает все её страны, под ним — каждая страна.
+    ...PLATFORM_APPLICATION_COUNTRIES.flatMap((code) => {
+      const group = admissionsPipelineCountryGroup(studyCountryDirection(code));
+      const option = {
+        key: code,
+        label: countryLabel(code) ?? code,
+        href: boardHref({ ...query, country: code }),
+        selected: country === code,
+        nested: group !== null,
+      };
+      const groupFirst = group !== null && PLATFORM_APPLICATION_COUNTRIES.find((other) => studyCountryDirection(other) === group) === code;
+      return groupFirst
+        ? [{ key: group, label: staffDirectionLabel(group) ?? group, href: boardHref({ ...query, country: group }), selected: country === group }, option]
+        : [option];
+    }),
   ];
   const curatorChoices = [
     { key: "all", label: "Все кураторы", href: boardHref({ ...query, curator: null }), selected: query.curator === null },

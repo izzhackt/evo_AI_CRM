@@ -48,18 +48,26 @@ function isSelectableGroup(value: string): value is DocumentGroupCode {
 }
 
 /**
- * Варианты «Новый документ»: сначала документы списка страны, которых в деле нет, потом остальные виды. Вид, который уже
- * есть в деле, в первой части не предлагается; во второй он остаётся (второй экземпляр бывает нужен, например второе
- * рекомендательное письмо). Направление без списка — все виды во второй части.
+ * Варианты «Новый документ»: сначала документы списка страны, которых в деле нет, потом остальные виды. Вид, все пункты
+ * которого из списка уже есть в деле, в первой части не предлагается; во второй он остаётся (ещё один экземпляр бывает нужен).
+ * Если вид стоит в списке дважды (два рекомендательных письма), в первой части — следующий недостающий пункт, например
+ * «Рекомендательное письмо 2», когда первое уже есть. Направление без списка — все виды во второй части.
  */
 export function documentKindOptions(
   listKey: string | null | undefined,
   presentKinds: Iterable<DocumentKindCode | null | undefined>,
 ): DocumentKindOptions {
-  const present = new Set<DocumentKindCode>();
-  for (const kind of presentKinds) if (kind) present.add(kind);
+  // Сколько пунктов каждого вида уже в деле. В списке страны вид может стоять несколько раз (два рекомендательных письма,
+  // 454): предлагается первый пункт этого вида, которого в деле ещё нет, и вид остаётся одним вариантом выбора.
+  const present = new Map<DocumentKindCode, number>();
+  for (const kind of presentKinds) if (kind) present.set(kind, (present.get(kind) ?? 0) + 1);
+  const seen = new Map<DocumentKindCode, number>();
   const country = countryDocumentChecklist(listKey)
-    .filter((item) => !present.has(item.kind))
+    .filter((item) => {
+      const index = seen.get(item.kind) ?? 0;
+      seen.set(item.kind, index + 1);
+      return index === (present.get(item.kind) ?? 0);
+    })
     .map((item) => Object.freeze({ kind: item.kind, label: item.label, group: item.group }));
   const offered = new Set(country.map((item) => item.kind));
   const other = DOCUMENT_KIND_CATALOG

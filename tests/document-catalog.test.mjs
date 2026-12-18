@@ -69,10 +69,14 @@ test("lists: China and Malaysia by direction, Europe by target country (Italy, C
   for (const [direction, country] of [["EUROPE", "DE"], ["EUROPE", null], ["IT", "IT"], ["AE", "AE"], ["TR", null], [null, "IT"], ["", ""]]) {
     assert.equal(documentChecklistKey(direction, country), null, `${direction}/${country}`);
   }
-  assert.deepEqual([["CN", 14], [" my ", 4], ["IT", 10], ["cz", 3], ["PL", 5]].map(([key]) => countryDocumentChecklist(key).length), [14, 4, 10, 3, 5]);
+  assert.deepEqual([["CN", 15], [" my ", 6], ["IT", 11], ["cz", 5], ["PL", 7]].map(([key]) => countryDocumentChecklist(key).length), [15, 6, 11, 5, 7]);
   for (const key of ["EUROPE", "DE", "AE", "TR", "", null, undefined]) assert.deepEqual(countryDocumentChecklist(key), []);
   for (const list of Object.values(COUNTRY_DOCUMENT_CHECKLISTS)) {
-    assert.equal(new Set(list.map((item) => item.kind)).size, list.length, "one item per kind in a list");
+    assert.equal(new Set(list.map((item) => item.label)).size, list.length, "each item label once in a list");
+    // Один вид дважды — только два рекомендательных письма (454), во всех списках.
+    const repeated = list.filter((item, index) => list.findIndex((other) => other.kind === item.kind) !== index).map((item) => item.label);
+    assert.deepEqual(repeated, ["Рекомендательное письмо 2"]);
+    assert.ok(list.some((item) => item.label === "Рекомендательное письмо 1" && item.kind === "recommendation_letter"));
     for (const item of list) assert.equal(documentKindForLabel(item.label), item.kind, `${item.label} names its own kind`);
   }
 });
@@ -80,9 +84,10 @@ test("lists: China and Malaysia by direction, Europe by target country (Italy, C
 test("the Europe lists are the owner's packages: admission only, no visa and no apostille item", () => {
   const kinds = (key) => countryDocumentChecklist(key).map((item) => item.kind);
   assert.deepEqual(kinds("IT"), ["passport", "attestat", "certified_translation", "language_certificate", "motivation_letter",
-    "recommendation_letter", "cv", "birth_certificate", "photo", "cent_result"]);
-  assert.deepEqual(kinds("CZ"), ["passport", "attestat", "transcript"]);
-  assert.deepEqual(kinds("PL"), ["passport", "attestat", "language_certificate", "university_contract", "university_payment_receipt"]);
+    "recommendation_letter", "recommendation_letter", "cv", "birth_certificate", "photo", "cent_result"]);
+  assert.deepEqual(kinds("CZ"), ["passport", "attestat", "transcript", "recommendation_letter", "recommendation_letter"]);
+  assert.deepEqual(kinds("PL"), ["passport", "attestat", "language_certificate", "recommendation_letter", "recommendation_letter",
+    "university_contract", "university_payment_receipt"]);
   for (const key of ["IT", "CZ", "PL"]) {
     for (const item of countryDocumentChecklist(key)) {
       assert.ok(["core", "admission", "contracts_payments"].includes(item.group), `${key}: ${item.label}`);
@@ -100,7 +105,9 @@ test("an old item gets a kind only by its exact label or an explicit synonym", (
   assert.equal(documentKindForLabel("Банковская выписка"), "bank_statement");
   assert.equal(documentKindForLabel("Справка с места учёбы, если сейчас учитесь"), "study_certificate");
   assert.equal(documentKindForLabel("Сертификат по языку (IELTS, TOEFL), если есть"), "language_certificate");
-  for (const label of ["паспорт", "Паспорт отца", "Рекомендательное письмо 2", "Scan 0001.pdf", "", "Другое…"]) {
+  // «Рекомендательное письмо 2» с 454 — название пункта списков, поэтому это точное название вида.
+  assert.equal(documentKindForLabel("Рекомендательное письмо 2"), "recommendation_letter");
+  for (const label of ["паспорт", "Паспорт отца", "Рекомендательное письмо 3", "Scan 0001.pdf", "", "Другое…"]) {
     assert.equal(documentKindForLabel(label), null, label);
   }
   assert.equal(documentGroupForLabel(" Основные документы "), "core");
@@ -176,4 +183,16 @@ test("the Documents tab shows stage groups in catalog order; a group without a c
   ]);
   assert.deepEqual(ordered.map((item) => item.title),
     ["Основные документы", "Для поступления", "Другое", "Импорт: не разобрано", "Мои документы", "Документы для поступления"]);
+});
+
+test("«Новый документ» offers the next missing recommendation letter as one choice (454)", async () => {
+  const { documentKindOptions } = await import("../src/lib/document-slot-choice.ts");
+  const letters = (present) => documentKindOptions("CN", present).country
+    .filter((option) => option.kind === "recommendation_letter").map((option) => option.label);
+  assert.deepEqual(letters([]), ["Рекомендательное письмо 1"]);
+  assert.deepEqual(letters(["recommendation_letter"]), ["Рекомендательное письмо 2"]);
+  assert.deepEqual(letters(["recommendation_letter", "recommendation_letter"]), []);
+  const options = documentKindOptions("PL", []);
+  assert.equal(new Set(options.country.map((option) => option.kind)).size, options.country.length, "each kind is one choice");
+  assert.ok(!options.other.some((option) => option.kind === "recommendation_letter"), "offered among the country documents only");
 });

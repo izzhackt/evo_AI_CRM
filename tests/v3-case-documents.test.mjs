@@ -147,11 +147,12 @@ test("«Новый документ» is a choice: the country documents the cas
   const html = form("all");
   assert.doesNotMatch(html, /name="group_label"|Например, справка из банка/u, "no free name, no free group");
   const country = html.slice(html.indexOf('<optgroup label="Документы страны">'), html.indexOf("</optgroup>"));
-  // The China list without the kinds the case already has by code (passport, attestat, police, medical, motivation); items
+  // The China list without the kinds the case already has by code (passport, police, medical, motivation); the case has one
+  // attestat, so the list offers its second item of that kind («Диплом», 455) as the attestat choice; items
   // without a code («Фото 3×4», «Выписка из банка») do not hide a kind.
   assert.deepEqual([...country.matchAll(/<option value="([^"]+)"/gu)].map(([, value]) => value),
-    ["photo", "language_certificate", "csca_result", "bank_statement", "recommendation_letter", "parents_documents", "study_certificate",
-      "parental_consent", "birth_certificate"]);
+    ["photo", "attestat", "transcript", "language_certificate", "csca_result", "bank_statement", "recommendation_letter",
+      "parents_documents", "study_certificate", "parental_consent", "birth_certificate"]);
   const kinds = options(html, "kind");
   assert.deepEqual(kinds[0], ["", "Выберите документ"]);
   assert.deepEqual(kinds.at(-1), ["other", "Другое…"]);
@@ -163,5 +164,6 @@ test("«Новый документ» is a choice: the country documents the cas
   assert.ok(!groups.some(([value]) => value === "import_unsorted"), "the import review group is not a choice");
   // An empty case of a direction with a list offers its whole list first.
   const empty = form("empty");
-  assert.equal((empty.slice(empty.indexOf('<optgroup label="Документы страны">'), empty.indexOf("</optgroup>")).match(/<option /gu) ?? []).length, 14);
+  assert.equal((empty.slice(empty.indexOf('<optgroup label="Документы страны">'), empty.indexOf("</optgroup>")).match(/<option /gu) ?? []).length, 15,
+    "17 items, one choice per kind: the diploma and the second letter wait behind the attestat and the first letter");
 });

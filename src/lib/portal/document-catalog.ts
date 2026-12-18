@@ -149,7 +149,7 @@ export type DocumentChecklistKey = (typeof DOCUMENT_CHECKLIST_KEYS)[number];
 
 /**
  * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408, группы по этапам — 409, CEnT Италии — 451,
- * два рекомендательных письма во всех списках — 454, аттестат, диплом и транскрипт Италии отдельно — 455):
+ * два рекомендательных письма во всех списках — 454, аттестат, диплом и транскрипт отдельно во всех списках — 455):
  * порядок, названия пунктов (с условием после запятой) и группы. Группу пункта задаёт список страны по источнику; сейчас она
  * везде совпадает с группой вида (справка о несудимости, медицинская справка и справка из банка Китая — «Для поступления»). Название пункта входит в id пункта (338), поэтому меняется только миграцией.
  * Европа — только поступление, без визовых пакетов (как и Китай). Источники Европы (данные владельца): Италия —
@@ -160,7 +160,9 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
   CN: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "core", label: "Загранпаспорт" },
     { kind: "photo", group: "core", label: "Фото" },
-    { kind: "attestat", group: "core", label: "Аттестат или транскрипт" },
+    { kind: "attestat", group: "core", label: "Аттестат" },
+    { kind: "attestat", group: "core", label: "Диплом" },
+    { kind: "transcript", group: "core", label: "Транскрипт" },
     { kind: "language_certificate", group: "admission", label: "Сертификат по языку (HSK, IELTS или TOEFL)" },
     { kind: "csca_result", group: "admission", label: "Результаты CSCA, для бакалавриата" },
     { kind: "police_certificate", group: "admission", label: "Справка о несудимости" },
@@ -177,7 +179,9 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
   MY: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "core", label: "Загранпаспорт" },
     { kind: "photo", group: "core", label: "Фото" },
-    { kind: "attestat", group: "core", label: "Аттестат или транскрипт" },
+    { kind: "attestat", group: "core", label: "Аттестат" },
+    { kind: "attestat", group: "core", label: "Диплом" },
+    { kind: "transcript", group: "core", label: "Транскрипт и справка с места учёбы" },
     { kind: "language_certificate", group: "admission", label: "Сертификат по языку (IELTS, TOEFL)" },
     { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 1" },
     { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 2" },
@@ -199,14 +203,16 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
   ]),
   CZ: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "core", label: "Загранпаспорт" },
-    { kind: "attestat", group: "core", label: "Аттестат или диплом" },
+    { kind: "attestat", group: "core", label: "Аттестат" },
+    { kind: "attestat", group: "core", label: "Диплом" },
     { kind: "transcript", group: "core", label: "Приложение с оценками (транскрипт)" },
     { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 1" },
     { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 2" },
   ]),
   PL: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "core", label: "Загранпаспорт" },
-    { kind: "attestat", group: "core", label: "Аттестат или диплом с переводом на английский и заверением" },
+    { kind: "attestat", group: "core", label: "Аттестат с переводом на английский и заверением" },
+    { kind: "attestat", group: "core", label: "Диплом с переводом на английский и заверением" },
     { kind: "language_certificate", group: "admission", label: "Сертификат TOEFL или IELTS" },
     { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 1" },
     { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 2" },
@@ -222,8 +228,10 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
 const RETIRED_CHECKLIST_LABELS: readonly Readonly<{ label: string; kind: DocumentKindCode }>[] = Object.freeze([
   { label: "Справка с места учёбы", kind: "study_certificate" },
   { label: "Сертификат по языку (IELTS, TOEFL), если есть", kind: "language_certificate" },
-  // Италия до 455: один пункт на аттестат, диплом и транскрипт.
+  // До 455 аттестат, диплом и транскрипт были одним пунктом (Китай и Малайзия, Италия, Польша; чешское название — вид).
+  { label: "Аттестат или транскрипт", kind: "attestat" },
   { label: "Аттестат или диплом с приложением или транскриптом", kind: "attestat" },
+  { label: "Аттестат или диплом с переводом на английский и заверением", kind: "attestat" },
 ]);
 
 const KINDS: readonly DocumentKind[] = DOCUMENT_KIND_CATALOG;

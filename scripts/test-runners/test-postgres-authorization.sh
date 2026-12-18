@@ -7327,10 +7327,10 @@ SQL
     fi
     rm -f "$t454_again_log"
   fi
-  # «Аттестат, диплом и транскрипт Италии отдельно» (migration 455, 18.12.2026). Matched by name, not number. Right after it a
+  # «Аттестат, диплом и транскрипт отдельно во всех странах» (migration 455, 18.12.2026). Matched by name, not number. Right after it a
   # second apply refuses (a455_already_applied). The migration checks its own result; equality with the catalog is checked
   # at the end of the chain.
-  if [[ "$(basename "$migration")" == *_platform_italy_split_attestat.sql ]]; then
+  if [[ "$(basename "$migration")" == *_platform_split_attestat_diploma_transcript.sql ]]; then
     t455_again_log="$(mktemp -t evo-t455-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \

@@ -135,6 +135,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
   // 345: the required AI-assistants box is not part of the анкета; the server writes it as the student's AI consent.
   const [aiConsent, setAiConsent] = useState(false);
   const [result, action, pending] = useActionState(registerStudentAction, { status: "idle" } as const);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- ответ сервера «invite» сбрасывает поле приглашения
   useEffect(() => { if (result.status === "invite") setInvite(""); }, [result]);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -167,6 +168,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
           } else {
             createdAt.current = stored.createdAt;
             const saved = restoredState(raw, initialState(requestId, draft, namePrefill));
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- черновик из localStorage доступен только после монтирования
             if (saved) { setValues(saved.values); setStep(saved.step); }
             setSubmittedEmail(String(stored.submittedEmail ?? "").slice(0, 254));
             setAccountEmail(String(stored.accountEmail ?? stored.submittedEmail ?? "").slice(0, 254));
@@ -181,6 +183,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
     try {
       createdAt.current ??= Date.now();
       localStorage.setItem(storageKey, serializeApplicationDraft(values, step, submittedEmail, accountEmail, createdAt.current));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- признак «сохранено на устройстве» следует за записью в localStorage
       setSavedHere(true);
     } catch { setSavedHere(false); /* No false save claim is made when storage is unavailable. */ }
   }, [loaded, values, step, submittedEmail, accountEmail, storageKey]);
@@ -245,6 +248,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
     if (result.status === "pending_confirmation") {
       // Регистрация принята сервером (ответы лежат в её подтверждении): черновик на устройстве больше не нужен.
       finished.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- черновик снят после принятой регистрации: синхронизация с браузерным хранилищем
       setSavedHere(false);
       try { localStorage.removeItem(storageKey); } catch { /* nothing to clear */ }
     }

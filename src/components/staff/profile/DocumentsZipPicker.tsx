@@ -34,6 +34,12 @@ function filesWord(count: number): string {
   return count % 10 >= 2 && count % 10 <= 4 ? "файла" : "файлов";
 }
 
+/** «Паспорт, Аттестат, Фото 3×4 и ещё 2»: до трёх названий загруженных документов. */
+function namesLine(names: readonly string[]): string {
+  const shown = names.slice(0, 3).join(", ");
+  return names.length > 3 ? `${shown} и ещё ${names.length - 3}` : shown;
+}
+
 /**
  * «Скачать ZIP» в документах дела (владелец 18.12: смесь вариантов A и B). Панель справа: документы по группам,
  * кружочек, вид файла, название и статус; без файла - бледная строка. Внизу одна кнопка «Скачать N файлов».
@@ -43,6 +49,7 @@ export function DocumentsZipPicker({ groups, disabled = false }: Readonly<{ grou
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const ready = groups.flatMap((group) => group.items.flatMap((item) => item.versionId ? [item.versionId] : []));
+  const readyNames = groups.flatMap((group) => group.items.flatMap((item) => item.versionId ? [item.name] : []));
   if (ready.length === 0) return null;
   const chosen = ready.filter((id) => picked.has(id));
   const all = chosen.length === ready.length;
@@ -54,9 +61,13 @@ export function DocumentsZipPicker({ groups, disabled = false }: Readonly<{ grou
 
   return (
     <>
+      <span className="hidden min-w-0 max-w-md truncate t-meta text-fg-3 @3xl:block" data-testid="v3-documents-zip-summary" title={readyNames.join(", ")}>
+        {ready.length} {filesWord(ready.length)}: {namesLine(readyNames)}
+      </span>
       <button type="button" className={QUEUE_SECONDARY} disabled={disabled} onClick={() => { setPicked(new Set(ready)); setOpen(true); }} data-testid="v3-documents-zip">
         <Icon name="download" size={16} className="shrink-0" />
         <span>Скачать ZIP</span>
+        <span className="rounded-full bg-surface-2 px-1.5 t-caption tabular-nums text-fg-2">{ready.length}</span>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" data-testid="v3-documents-zip-sheet">

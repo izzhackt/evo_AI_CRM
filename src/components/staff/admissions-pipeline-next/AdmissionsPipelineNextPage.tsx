@@ -14,12 +14,21 @@ export function AdmissionsPipelineNextPage({ actions, toolbar, countryTitle = nu
   /** Название выбранной страны или раздела («Китай», «Европа»); `null` - все страны. */
   countryTitle?: string | null;
 } & React.ComponentProps<typeof AdmissionsBoardNext>>) {
-  const students = board.boardUnavailable ? null
-    : board.truncated ? "Больше 400 студентов"
-      : `${board.rows.length} ${studentsWord(board.rows.length)}`;
-  const meta = countryTitle ? [students, "Воронка поступления"].filter(Boolean).join(" · ") : students;
+  const total = board.boardUnavailable ? null : board.truncated ? null : board.rows.length;
+  // Число студентов - заметная нейтральная плашка под заголовком (просьба владельца «заметнее», 18.12.2026).
+  const students = board.boardUnavailable ? null : (
+    <span className="inline-flex items-baseline gap-1.5 rounded-full bg-accent-weak px-3 py-1 t-label text-fg" data-testid="v3-admissions-student-count">
+      {total === null ? "Больше 400 студентов" : <><span className="text-lg font-bold leading-none tabular-nums">{total}</span>{studentsWord(total)}</>}
+    </span>
+  );
+  const meta = students || countryTitle ? (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {students}
+      {countryTitle ? <span>Воронка поступления</span> : null}
+    </span>
+  ) : undefined;
   return (
-    <PageShell title={countryTitle ?? "Воронка поступления"} testId="v3-admissions-pipeline" actions={actions} meta={meta ?? undefined}>
+    <PageShell title={countryTitle ?? "Воронка поступления"} testId="v3-admissions-pipeline" actions={actions} meta={meta}>
       {toolbar}
       <AdmissionsBoardNext {...board} />
     </PageShell>

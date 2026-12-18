@@ -403,7 +403,7 @@ test("новые файлы короче 150 строк, собраны из н�
   assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /<PageShell[\s\S]*<AdmissionsBoardNext/u);
   // Страна и число студентов в шапке (18.12.2026): заголовок - страна, под ним число дел доски; больше 400 - словами.
   assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /title=\{countryTitle \?\? "Воронка поступления"\}/u);
-  assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /board\.truncated \? "Больше 400 студентов"/u);
+  assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /total === null \? "Больше 400 студентов"/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /<DataTable[\s\S]*<DetailSheet/u);
   // «Мягкие карточки» (15.12.2026): сводка — карточки «Главного» с крупным числом и кольцом плана.
   assert.match(read("src/components/staff/sales-next/SalesSummaryBand.tsx"), /v3-soft-card[\s\S]*v3-soft-figure[\s\S]*<PlanRing/u);

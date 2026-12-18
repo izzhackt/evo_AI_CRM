@@ -222,12 +222,18 @@ SELECT pg_temp.a453_assert(:'a453_cabinet_401'::JSONB #>> '{ok,login}' = 'nurai.
 -- ---------------------------------------------------------------------------
 -- 1. The card.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a453_assert(pg_temp.a453_cabinet(102, 402) #>> '{ok,state}' = 'open'
-    AND pg_temp.a453_cabinet(102, 402) #>> '{ok,login}' = 'temir.bekov'
-    AND pg_temp.a453_cabinet(102, 406) #>> '{ok,state}' = 'none'
-    AND pg_temp.a453_cabinet(102, 401) #>> '{ok,login}' = 'nurai.asanova'
-    AND pg_temp.a453_cabinet(101, 406) #>> '{ok,state}' = 'none',
-  'a curator who reads a case he does not curate sees its cabinet; his own case and the Admin as before');
+SELECT pg_temp.a453_cabinet(102, 402) AS a453_card_402 \gset
+SELECT pg_temp.a453_cabinet(102, 406) AS a453_card_406 \gset
+SELECT pg_temp.a453_cabinet(102, 401) AS a453_card_401 \gset
+SELECT pg_temp.a453_cabinet(101, 406) AS a453_card_admin \gset
+SELECT pg_temp.a453_assert(:'a453_card_402'::JSONB #>> '{ok,state}' = 'open'
+    AND :'a453_card_402'::JSONB #>> '{ok,login}' = 'temir.bekov',
+  'a curator who reads case 402 he does not curate sees its cabinet: ' || :'a453_card_402');
+SELECT pg_temp.a453_assert(:'a453_card_406'::JSONB #>> '{ok,state}' = 'none',
+  'and case 406 without a cabinet: ' || :'a453_card_406');
+SELECT pg_temp.a453_assert(:'a453_card_401'::JSONB #>> '{ok,login}' = 'nurai.asanova'
+    AND :'a453_card_admin'::JSONB #>> '{ok,state}' = 'none',
+  'his own case and the Admin as before: ' || :'a453_card_401' || ' ' || :'a453_card_admin');
 SELECT pg_temp.a453_assert(pg_temp.a453_cabinet(103, 401) ->> 'error' = '42501'
     AND pg_temp.a453_cabinet(103, 404) ->> 'error' = '42501'
     AND pg_temp.a453_cabinet(104, 401) ->> 'error' = '42501'

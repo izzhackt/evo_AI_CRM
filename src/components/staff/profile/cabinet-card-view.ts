@@ -17,7 +17,7 @@ export const CASE_CABINET_ID = "case-cabinet";
 export type CabinetCardInput = Readonly<{
   caseState: "pending" | "active" | "closed";
   /**
-   * Состояние кабинета из базы (343/388); null — не прочитано: нет права (читают Admin и куратор этого дела), просмотр
+   * Состояние кабинета из базы (343/388); null — не прочитано: нет права (читают Admin и куратор, который видит дело целиком, 453), просмотр
    * роли или сбой. Поле `lastSignInAt` читать вместе с `state`: пустое — «ни разу», нет поля — «не прочитано».
    */
   cabinet: StudentCaseCabinet | null;

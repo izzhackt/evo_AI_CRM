@@ -15,6 +15,8 @@
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
+-- The disposable chain's stand-in for auth.users has no last_sign_in_at (as in the 388 suite); Supabase has it.
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS last_sign_in_at TIMESTAMPTZ;
 
 DO $a453_auth_role$
 BEGIN

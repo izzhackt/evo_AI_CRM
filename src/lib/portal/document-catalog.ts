@@ -149,7 +149,7 @@ export type DocumentChecklistKey = (typeof DOCUMENT_CHECKLIST_KEYS)[number];
 
 /**
  * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408, группы по этапам — 409, CEnT Италии — 451,
- * два рекомендательных письма во всех списках — 454):
+ * два рекомендательных письма во всех списках — 454, аттестат, диплом и транскрипт Италии отдельно — 455):
  * порядок, названия пунктов (с условием после запятой) и группы. Группу пункта задаёт список страны по источнику; сейчас она
  * везде совпадает с группой вида (справка о несудимости, медицинская справка и справка из банка Китая — «Для поступления»). Название пункта входит в id пункта (338), поэтому меняется только миграцией.
  * Европа — только поступление, без визовых пакетов (как и Китай). Источники Европы (данные владельца): Италия —
@@ -184,7 +184,9 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
   ]),
   IT: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "core", label: "Загранпаспорт" },
-    { kind: "attestat", group: "core", label: "Аттестат или диплом с приложением или транскриптом" },
+    { kind: "attestat", group: "core", label: "Аттестат" },
+    { kind: "attestat", group: "core", label: "Диплом" },
+    { kind: "transcript", group: "core", label: "Транскрипт и справка с места учёбы" },
     { kind: "certified_translation", group: "admission", label: "Нотариальный перевод на итальянский" },
     { kind: "language_certificate", group: "admission", label: "Сертификат IELTS или TOEFL" },
     { kind: "motivation_letter", group: "admission", label: "Мотивационное письмо" },
@@ -220,6 +222,8 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
 const RETIRED_CHECKLIST_LABELS: readonly Readonly<{ label: string; kind: DocumentKindCode }>[] = Object.freeze([
   { label: "Справка с места учёбы", kind: "study_certificate" },
   { label: "Сертификат по языку (IELTS, TOEFL), если есть", kind: "language_certificate" },
+  // Италия до 455: один пункт на аттестат, диплом и транскрипт.
+  { label: "Аттестат или диплом с приложением или транскриптом", kind: "attestat" },
 ]);
 
 const KINDS: readonly DocumentKind[] = DOCUMENT_KIND_CATALOG;

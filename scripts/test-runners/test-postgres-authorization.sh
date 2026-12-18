@@ -7327,6 +7327,24 @@ SQL
     fi
     rm -f "$t454_again_log"
   fi
+  # «Аттестат, диплом и транскрипт Италии отдельно» (migration 455, 18.12.2026). Matched by name, not number. Right after it a
+  # second apply refuses (a455_already_applied). The migration checks its own result; equality with the catalog is checked
+  # at the end of the chain.
+  if [[ "$(basename "$migration")" == *_platform_italy_split_attestat.sql ]]; then
+    t455_again_log="$(mktemp -t evo-t455-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t455_again_log" 2>&1; then
+      echo "migration 455 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a455_already_applied" "$t455_again_log"; then
+      echo "a second apply of migration 455 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t455_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t455_again_log"
+  fi
   # «Австрия и Германия в списке стран» (migration 452, 17.12.2026). Matched by name, not number. Right after it a second apply
   # refuses (a452_already_applied), then the suite, insisting on its marker: the DB list equals src/lib/study-countries.json,
   # the legacy site values drop Austria and Germany, free text knows both, the literals and the CHECK carry AT and DE.

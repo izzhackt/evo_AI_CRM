@@ -230,6 +230,8 @@ export default async function AdmissionsPipelinePart({
   return (
     <AdmissionsPipelineNextLazy
       actions={addStudent}
+      countryTitle={country === null ? null
+        : admissionsPipelineCountryGroup(country) !== null ? staffDirectionLabel(country) : countryLabel(country)}
       toolbar={(
         <div className="flex flex-wrap items-center gap-2 @2xl:gap-3">
           {search}{filters}

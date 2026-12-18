@@ -14,6 +14,7 @@
  */
 import { admissionsPipelineIntakeLabel } from "./admissions-pipeline-intake.ts";
 import { staffCan, staffHasPermission } from "./platform-access.ts";
+import { isStaffDirection } from "./study-countries.ts";
 import {
   ADMISSIONS_PIPELINE_STAGES,
   type AdmissionsPipelineBoard,
@@ -167,6 +168,9 @@ export async function readAdmissionsPipelineBoard(
       ? requiredUuid(filters.curatorMembershipId)
       : null;
     const country = filters.country ? requiredText(filters.country, 16) : null;
+    // Раздел «Европа» (17.12.2026): только направление продукта; база проверяет то же самое.
+    const direction = filters.direction ?? null;
+    if (direction !== null && !isStaffDirection(direction)) return invalidShape();
     const query = filters.query?.trim() || null;
     if (query !== null && (query.length > 200 || CONTROL_CHARACTER_PATTERN.test(query))) {
       return invalidShape();
@@ -178,6 +182,7 @@ export async function readAdmissionsPipelineBoard(
         // GET serializes null as the string "null". Omit unset filters so
         // the RPC uses its SQL NULL defaults, including the UUID argument.
         p_curator_membership_id: curatorMembershipId ?? undefined,
+        p_direction: direction ?? undefined,
         p_country: country ?? undefined,
         p_query: query ?? undefined,
       },

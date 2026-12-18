@@ -52,7 +52,7 @@ function FilterSection({ menu }: Readonly<{ menu: LinkFilterMenu }>) {
       <ul aria-label={menu.label} className="grid pb-3">
         {menu.options.map((option) => (
           <li key={option.key}>
-            <Link href={option.href} scroll={false} aria-current={option.selected ? "true" : undefined} className={OPTION}>
+            <Link href={option.href} scroll={false} aria-current={option.selected ? "true" : undefined} className={option.nested ? `${OPTION} ps-[2.375rem]` : OPTION}>
               <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-full border-2 ${option.selected ? "border-fg" : "border-control-edge"}`}>
                 {option.selected ? <span className="size-2 rounded-full bg-fg" /> : null}
               </span>

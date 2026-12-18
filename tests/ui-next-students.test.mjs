@@ -272,13 +272,13 @@ test("прежний адрес EVO Docs (`?section=docs`, с видом и по
 
 /** Страница доски с подменёнными границами сервера и клиентскими частями: нужны только её решения (переадресация, 404, части шапки). */
 const boardPage = (params, who = ADMIN, directions = [], data = {}) => {
-  const seen = { board: 0, curators: 0, directions: 0, country: undefined, query: undefined, facts: 0 };
+  const seen = { board: 0, curators: 0, directions: 0, country: undefined, direction: undefined, query: undefined, facts: 0 };
   const part = (name) => ({ [name]: (props) => createElement("div", { "data-part": name, ...Object.fromEntries(Object.keys(props).filter((key) => typeof props[key] === "string").map((key) => [`data-${key}`, props[key]])) }) });
   const stubs = {
     ...browserStubs,
     "src/lib/platform-guards.ts": { requireV3PageActor: async () => who },
     "src/lib/platform-admissions-pipeline.ts": { readAdmissionsPipelineBoard: async (_actor, input) => {
-      seen.board += 1; seen.country = input.country; seen.query = input.query; return { rows: data.rows ?? [], truncated: false };
+      seen.board += 1; seen.country = input.country; seen.direction = input.direction; seen.query = input.query; return { rows: data.rows ?? [], truncated: false };
     } },
     "src/lib/v3/case-tags-source.ts": {
       readCaseTagOptions: async () => data.tagOptions ?? [],
@@ -369,8 +369,28 @@ test("«Воронка поступления» открывается стра�
   const cn = boardPage({}, STAFF, ["CN"]);
   assert.equal((await cn.element()).props.query.country, "CN");
   assert.equal(cn.seen.country, "CN");
-  // Без страны (нет направлений, их несколько, «Европа» — две страны): все страны, адреса прежние.
-  for (const directions of [[], ["CN", "MY"], ["EUROPE"]]) {
+  // Куратор Европы (17.12.2026) — весь раздел «Европа»: доска читается по направлению, ссылки несут EUROPE.
+  const eu = boardPage({}, STAFF, ["EUROPE"]);
+  const euBoard = await eu.element();
+  assert.deepEqual([eu.seen.country, eu.seen.direction], [null, "EUROPE"]);
+  assert.deepEqual(euBoard.props.query, { q: null, country: "EUROPE", curator: null, countryParam: "EUROPE", filterParams: [] });
+  const euMenu = boardCountryMenu(euBoard);
+  assert.equal(euMenu.options.find((option) => option.selected).key, "EUROPE");
+  // Меню: «Европа» — после стран вне её, под ней пять стран со сдвигом; страна внутри читается по стране дела.
+  assert.deepEqual(euMenu.options.map((option) => [option.key, option.label, option.nested === true]), [
+    ["all", "Все страны", false], ["CN", "Китай", false], ["MY", "Малайзия", false], ["AE", "ОАЭ", false], ["TR", "Турция", false],
+    ["EUROPE", "Европа", false], ["IT", "Италия", true], ["CZ", "Чехия", true], ["PL", "Польша", true], ["AT", "Австрия", true],
+    ["DE", "Германия", true],
+  ]);
+  assert.equal(euMenu.options.find((option) => option.key === "IT").href, "/admissions-pipeline?country=IT");
+  const italy = boardPage({ country: "IT" }, STAFF, ["EUROPE"]);
+  await italy.element();
+  assert.deepEqual([italy.seen.country, italy.seen.direction, italy.seen.directions], ["IT", null, 0]);
+  const europe = boardPage({ country: "EUROPE" }, ADMIN, []);
+  assert.equal((await europe.element()).props.query.countryParam, "EUROPE");
+  assert.deepEqual([europe.seen.country, europe.seen.direction], [null, "EUROPE"]);
+  // Без страны (нет направлений или их несколько): все страны, адреса прежние.
+  for (const directions of [[], ["CN", "MY"]]) {
     const run = boardPage({}, ADMIN, directions);
     const board = await run.element();
     assert.equal(run.seen.country, null, JSON.stringify(directions));

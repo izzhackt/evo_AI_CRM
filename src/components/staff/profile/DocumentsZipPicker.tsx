@@ -3,56 +3,59 @@
 import { useState } from "react";
 
 import { Icon } from "@/components/icons";
-import { StatusChip, type StatusChipTone } from "@/components/staff/blocks/StatusChip";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export type ZipPickerItem = Readonly<{
   id: string;
-  /** Версия, которую можно скачать; `null` - файла нет или сервер его пока не отдаёт: строка видна, но не выбирается. */
+  /** Версия, которую можно скачать; `null` - файла нет или сервер его пока не отдаёт: в окне строки нет. */
   versionId: string | null;
   name: string;
   filename: string | null;
-  chip: Readonly<{ label: string; tone: StatusChipTone }> | null;
+  /** Слово статуса из `documentStatusChip`; null - не рисуется. */
+  status: string | null;
+  /** Документ принят: для быстрого выбора «Только принятые». */
+  accepted: boolean;
 }>;
 export type ZipPickerGroup = Readonly<{ title: string; items: readonly ZipPickerItem[] }>;
+type ReadyItem = ZipPickerItem & Readonly<{ versionId: string; group: string }>;
 
 /** Тот же адрес, что разбирает сервер (`createPlatformDocumentZipHandler`): выбранные версии через запятую. */
 export function documentsZipHref(versionIds: readonly string[]): string {
   return `/api/v2/document-versions/zip?versions=${versionIds.map(encodeURIComponent).join(",")}`;
 }
 
-function fileKind(filename: string | null): string {
+function fileKind(filename: string | null): string | null {
   const extension = filename?.split(".").pop()?.toUpperCase() ?? "";
-  return extension === "JPEG" ? "JPG" : /^[A-Z0-9]{2,4}$/u.test(extension) ? extension : "ФАЙЛ";
+  if (extension === "JPEG") return "JPG";
+  return /^[A-Z0-9]{2,4}$/u.test(extension) ? extension : null;
 }
 
-function filesWord(count: number): string {
-  const tail = count % 100;
-  if (tail >= 11 && tail <= 14) return "файлов";
-  if (count % 10 === 1) return "файл";
-  return count % 10 >= 2 && count % 10 <= 4 ? "файла" : "файлов";
-}
-
-/** «Паспорт, Аттестат, Фото 3×4 и ещё 2»: до трёх названий загруженных документов. */
-function namesLine(names: readonly string[]): string {
-  const shown = names.slice(0, 3).join(", ");
-  return names.length > 3 ? `${shown} и ещё ${names.length - 3}` : shown;
-}
+const sameSet = (a: ReadonlySet<string>, b: readonly string[]) => a.size === b.length && b.every((id) => a.has(id));
 
 /**
- * «Скачать ZIP» в документах дела (владелец 18.12: смесь вариантов A и B). Панель справа: документы по группам,
- * кружочек, вид файла, название и статус; без файла - бледная строка. Внизу одна кнопка «Скачать N файлов».
+ * «Скачать ZIP» в документах дела (владелец 18.12, вариант «окно по центру»). Сверху быстрый выбор: все,
+ * только принятые, по группе; ниже список загруженных файлов с кружочками; внизу «Выбрано N» и «Скачать ZIP».
  * Каждый файл проходит то же право и тот же журнал, что «Скачать» в строке.
  */
 export function DocumentsZipPicker({ groups, disabled = false }: Readonly<{ groups: readonly ZipPickerGroup[]; disabled?: boolean }>) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const ready = groups.flatMap((group) => group.items.flatMap((item) => item.versionId ? [item.versionId] : []));
-  const readyNames = groups.flatMap((group) => group.items.flatMap((item) => item.versionId ? [item.name] : []));
+  const ready: ReadyItem[] = groups.flatMap((group) => group.items.flatMap((item) => (
+    item.versionId ? [{ ...item, versionId: item.versionId, group: group.title }] : []
+  )));
   if (ready.length === 0) return null;
-  const chosen = ready.filter((id) => picked.has(id));
-  const all = chosen.length === ready.length;
+  const all = ready.map((item) => item.versionId);
+  const accepted = ready.filter((item) => item.accepted).map((item) => item.versionId);
+  const presets = [
+    { label: "Все", ids: all },
+    ...(accepted.length > 0 && accepted.length < all.length ? [{ label: "Только принятые", ids: accepted }] : []),
+    ...(groups.length > 1 ? groups.flatMap((group) => {
+      const ids = ready.filter((item) => item.group === group.title).map((item) => item.versionId);
+      return ids.length > 0 ? [{ label: group.title, ids }] : [];
+    }) : []),
+  ];
+  const chosen = all.filter((id) => picked.has(id));
   const toggle = (id: string) => setPicked((previous) => {
     const next = new Set(previous);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -61,74 +64,66 @@ export function DocumentsZipPicker({ groups, disabled = false }: Readonly<{ grou
 
   return (
     <>
-      <span className="hidden min-w-0 max-w-md truncate t-meta text-fg-3 @3xl:block" data-testid="v3-documents-zip-summary" title={readyNames.join(", ")}>
-        {ready.length} {filesWord(ready.length)}: {namesLine(readyNames)}
-      </span>
-      <button type="button" className={QUEUE_SECONDARY} disabled={disabled} onClick={() => { setPicked(new Set(ready)); setOpen(true); }} data-testid="v3-documents-zip">
+      <button type="button" className={QUEUE_SECONDARY} disabled={disabled} onClick={() => { setPicked(new Set(all)); setOpen(true); }} data-testid="v3-documents-zip">
         <Icon name="download" size={16} className="shrink-0" />
         <span>Скачать ZIP</span>
-        <span className="rounded-full bg-surface-2 px-1.5 t-caption tabular-nums text-fg-2">{ready.length}</span>
+        <span className="rounded-full bg-surface-2 px-1.5 t-caption tabular-nums text-fg-2">{all.length}</span>
       </button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" data-testid="v3-documents-zip-sheet">
-          <SheetHeader>
-            <SheetTitle>Скачать архив</SheetTitle>
-            <SheetDescription>
-              {ready.length} {filesWord(ready.length)} загружено ·{" "}
-              <button type="button" className="text-fg underline underline-offset-4" onClick={() => setPicked(all ? new Set() : new Set(ready))}>
-                {all ? "снять все" : "выбрать все"}
-              </button>
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3" tabIndex={-1}>
-            {groups.map((group) => (
-              <section key={group.title} aria-label={group.title}>
-                <div className="flex items-center justify-between px-2 pb-1.5 pt-4 t-caption uppercase tracking-[0.06em] text-fg-3">
-                  <span>{group.title}</span>
-                  <span className="tabular-nums">{group.items.length}</span>
-                </div>
-                <ul className="grid gap-1">
-                  {group.items.map((item) => {
-                    const on = item.versionId !== null && picked.has(item.versionId);
-                    return (
-                      <li key={item.id}>
-                        <label className={`flex min-h-14 items-center gap-3 rounded-ctl px-2 py-2 ${item.versionId ? "cursor-pointer hover:bg-surface-2" : "text-fg-3"} ${on ? "bg-surface-2" : ""}`}>
-                          <span className="relative grid size-6 shrink-0 place-items-center">
-                            <input type="checkbox" checked={on} disabled={!item.versionId} onChange={() => item.versionId && toggle(item.versionId)}
-                              className="peer size-6 cursor-pointer appearance-none rounded-full border-2 border-control-edge bg-surface checked:border-fg checked:bg-fg disabled:cursor-default disabled:border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" />
-                            <Icon name="check" size={14} className="pointer-events-none absolute hidden text-surface peer-checked:block" />
-                          </span>
-                          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-ctl border border-border bg-surface text-[10px] font-bold text-fg-2">
-                            {item.versionId ? fileKind(item.filename) : "—"}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className={`block t-label ${item.versionId ? "text-fg" : "text-fg-3"}`}>{item.name}</span>
-                            <span className="block truncate t-meta text-fg-3">{item.versionId ? item.filename : "Файл не загружен"}</span>
-                          </span>
-                          {item.chip ? <StatusChip label={item.chip.label} tone={item.chip.tone} /> : null}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="flex max-w-xl flex-col gap-0 overflow-hidden p-0" data-testid="v3-documents-zip-dialog">
+          <div className="px-6 pt-6">
+            <DialogTitle className="t-record-title">Скачать архив</DialogTitle>
+            <DialogDescription className="sr-only">Отметьте файлы: они скачаются одним архивом.</DialogDescription>
           </div>
-          <SheetFooter className="block px-5 py-4">
+          {presets.length > 1 ? (
+            <div className="flex flex-wrap gap-2 border-b border-border px-6 py-4" role="group" aria-label="Быстрый выбор">
+              {presets.map((preset) => {
+                const on = sameSet(picked, preset.ids);
+                return (
+                  <button key={preset.label} type="button" aria-pressed={on} onClick={() => setPicked(new Set(preset.ids))}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 t-label ${on ? "border-fg bg-fg text-surface" : "border-border bg-surface text-fg hover:border-control-edge"}`}>
+                    {preset.label}
+                    <span className={`tabular-nums ${on ? "text-surface" : "text-fg-3"}`}>{preset.ids.length}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : <div className="border-b border-border pt-4" />}
+          <ul className="min-h-0 flex-1 overflow-y-auto px-3 py-2" aria-label="Файлы" tabIndex={0}>
+            {ready.map((item) => {
+              const on = picked.has(item.versionId);
+              const kind = fileKind(item.filename);
+              return (
+                <li key={item.id}>
+                  <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-ctl px-3 py-2 hover:bg-surface-2">
+                    <span className="relative grid size-6 shrink-0 place-items-center">
+                      <input type="checkbox" checked={on} onChange={() => toggle(item.versionId)}
+                        className="peer size-6 cursor-pointer appearance-none rounded-full border-2 border-control-edge bg-surface checked:border-fg checked:bg-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" />
+                      <Icon name="check" size={14} className="pointer-events-none absolute hidden text-surface peer-checked:block" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate t-label text-fg" title={item.filename ?? undefined}>{item.name}</span>
+                    {kind ? <span className="hidden w-11 shrink-0 text-[11px] font-bold text-fg-3 sm:block">{kind}</span> : null}
+                    {item.status ? <span className="shrink-0 t-meta text-fg-3">{item.status}</span> : null}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex items-center gap-3 border-t border-border px-6 py-4">
+            <span className="flex-1 t-label text-fg" aria-live="polite">Выбрано {chosen.length}</span>
+            <button type="button" className="hidden min-h-11 rounded-ctl px-3 t-label text-fg-2 hover:text-fg sm:block" onClick={() => setOpen(false)}>Отмена</button>
             {chosen.length > 0 ? (
               <a href={documentsZipHref(chosen)} download onClick={() => setOpen(false)} data-testid="v3-documents-zip-download"
-                className="v3-raised flex min-h-12 w-full items-center justify-center gap-2 rounded-ctl bg-accent px-4 t-label text-on-accent hover:bg-accent-2">
+                className="v3-raised inline-flex min-h-11 items-center gap-2 rounded-ctl bg-accent px-5 t-label text-on-accent hover:bg-accent-2">
                 <Icon name="download" size={16} className="shrink-0" />
-                Скачать {chosen.length} {filesWord(chosen.length)}
+                Скачать ZIP
               </a>
             ) : (
-              <button type="button" disabled className="flex min-h-12 w-full items-center justify-center gap-2 rounded-ctl bg-surface-2 px-4 t-label text-fg-3">
-                Отметьте файлы
-              </button>
+              <button type="button" disabled className="min-h-11 rounded-ctl bg-surface-2 px-5 t-label text-fg-3">Скачать ZIP</button>
             )}
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

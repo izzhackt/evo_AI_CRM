@@ -363,7 +363,8 @@ export function ProfileDocumentsClient({
       versionId: item.currentVersionId && item.downloadReady ? item.currentVersionId : null,
       name: item.name,
       filename: item.currentVersionId ? item.currentFilename : null,
-      chip: documentStatusChip(item.status),
+      status: documentStatusChip(item.status)?.label ?? null,
+      accepted: item.status === "approved",
     })),
   }));
   const zipReady = zipGroups.some((group) => group.items.some((item) => item.versionId));

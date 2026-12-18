@@ -150,3 +150,19 @@
     transform: none;
   }
 }
+
+/* Фон анкеты — светлый тёплый, как на сайте EVO (выбор владельца 18.12, вариант B); в тёмной теме — фон портала. */
+.page {
+  background: #f8f8f7;
+}
+
+:global([data-theme="dark"]) .page {
+  background: var(--bg);
+}
+
+/* Кнопка темы в шапке анкеты — круглая «таблетка», как переключатель языка (глобальный .theme-toggle квадратный). */
+.headerTools :global(.theme-toggle) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+}

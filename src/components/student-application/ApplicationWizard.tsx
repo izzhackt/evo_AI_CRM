@@ -13,7 +13,8 @@ import {
 } from "@/lib/student-application-contract";
 import { ENGLISH_EXAMS, localizedCountryLabel, NATIONALITY_COUNTRIES, STUDY_FIELD_OPTIONS } from "@/lib/student-application-presentation";
 import { registerStudentAction } from "@/lib/student-signup-actions";
-import { STUDY_COUNTRY_UNDECIDED, studyCountryOptions } from "@/lib/study-countries";
+import { STUDY_COUNTRY_UNDECIDED } from "@/lib/study-countries";
+import { CountryTiles } from "./CountryTiles";
 import { SignupConfirmationPending } from "./SignupConfirmationPending";
 import { getSignupConfirmationStrings } from "@/lib/portal/signup-confirmation-i18n";
 import { ApplyLangSwitcher } from "./ApplyLangSwitcher";
@@ -134,6 +135,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
   // 345: the required AI-assistants box is not part of the анкета; the server writes it as the student's AI consent.
   const [aiConsent, setAiConsent] = useState(false);
   const [result, action, pending] = useActionState(registerStudentAction, { status: "idle" } as const);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- ответ сервера «invite» сбрасывает поле приглашения
   useEffect(() => { if (result.status === "invite") setInvite(""); }, [result]);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -166,6 +168,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
           } else {
             createdAt.current = stored.createdAt;
             const saved = restoredState(raw, initialState(requestId, draft, namePrefill));
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- черновик из localStorage доступен только после монтирования
             if (saved) { setValues(saved.values); setStep(saved.step); }
             setSubmittedEmail(String(stored.submittedEmail ?? "").slice(0, 254));
             setAccountEmail(String(stored.accountEmail ?? stored.submittedEmail ?? "").slice(0, 254));
@@ -180,6 +183,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
     try {
       createdAt.current ??= Date.now();
       localStorage.setItem(storageKey, serializeApplicationDraft(values, step, submittedEmail, accountEmail, createdAt.current));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- признак «сохранено на устройстве» следует за записью в localStorage
       setSavedHere(true);
     } catch { setSavedHere(false); /* No false save claim is made when storage is unavailable. */ }
   }, [loaded, values, step, submittedEmail, accountEmail, storageKey]);
@@ -244,6 +248,7 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
     if (result.status === "pending_confirmation") {
       // Регистрация принята сервером (ответы лежат в её подтверждении): черновик на устройстве больше не нужен.
       finished.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- черновик снят после принятой регистрации: синхронизация с браузерным хранилищем
       setSavedHere(false);
       try { localStorage.removeItem(storageKey); } catch { /* nothing to clear */ }
     }
@@ -257,8 +262,9 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
   const exam = ENGLISH_EXAMS[values.englishExam as keyof typeof ENGLISH_EXAMS] ?? ENGLISH_EXAMS.ielts;
   const years = Array.from({ length: 7 }, (_, i) => year + i);
   const searchLocale = locale === "ky" ? "ky" : "ru";
-  const options = (keys: readonly string[]) => keys.map((key) => <option key={key} value={key}>{opt(key)}</option>);
-  const select = (key: keyof WizardState, label: string, keys: readonly string[]) => <label className="grid gap-2 text-sm font-medium text-fg-2">{label}<select className={INPUT} value={String(values[key])} onChange={(event) => update(key, event.target.value)} required><option value="">{strings.choosePlaceholder}</option>{options(keys)}</select></label>;
+  // Короткие списки — «таблетки», как на сайте EVO, а не выпадающие списки (владелец 18.12).
+  const pills = (label: string, items: readonly { value: string; label: string }[], current: string, onPick: (value: string) => void) => <fieldset><legend className="mb-3 text-sm font-semibold text-fg-2">{label}</legend><div className="flex flex-wrap gap-2">{items.map((item) => <button key={item.value} type="button" aria-pressed={current === item.value} onClick={() => onPick(item.value)} className={`min-h-11 rounded-full border px-5 text-[15px] font-semibold ${styles.press} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${current === item.value ? "border-fg bg-fg text-bg" : "border-border bg-surface text-fg hover:border-control-edge"}`}>{item.label}</button>)}</div></fieldset>;
+  const select = (key: keyof WizardState, label: string, keys: readonly string[]) => pills(label, keys.map((value) => ({ value, label: opt(value) })), String(values[key]), (value) => update(key, value));
   const [policyBefore, policyAfter = ""] = strings.consentLabel.split("{policy}");
   const policyLabel = <>{policyBefore}<a href={AI_CONSENT_PRIVACY_URL} target="_blank" rel="noopener noreferrer"
     className="font-medium text-accent-text underline underline-offset-4">{strings.consentPolicyLink}</a>{policyAfter}</>;
@@ -273,11 +279,11 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
   // Содержимое шага рисует одна функция: живой шаг и «призрак» уходящего
   // (анимация шага, см. ApplicationWizard.module.css) — один и тот же JSX.
   const renderStep = (s: number, live: boolean) => <>
-    <h1 tabIndex={-1} ref={live ? heading : undefined} className="max-w-xl text-2xl font-semibold leading-tight tracking-tight outline-none sm:text-3xl">{s === LAST_STEP && signedInEmail ? strings.contactsHeading : strings[`question.${STEP_KEYS[s]}`]}</h1>
-    {stepCopyFor(s) && <p className="mt-3 text-sm leading-6 text-fg-2">{stepCopyFor(s)}</p>}
-    <div className="mt-7 space-y-5">
-      {s === 0 && <div className="grid gap-3 sm:grid-cols-3">{studyCountryOptions(locale, { undecided: true }).map(({ code, label }) => <Choice key={code} selected={values.destinationCountries.includes(code)} onClick={() => toggle("destinationCountries", code)}>{label}</Choice>)}</div>}
-      {s === 1 && <div className="grid max-w-xl gap-5 sm:grid-cols-2">{select("intakeSeason", strings.intakeLabel, STUDENT_APPLICATION_INTAKE_SEASONS)}<label className="grid gap-2 text-sm font-medium text-fg-2">{strings.yearLabel}<select className={INPUT} required value={values.intakeYear} onChange={(e) => update("intakeYear", e.target.value)}><option value="">{strings.chooseYear}</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label></div>}
+    <h1 tabIndex={-1} ref={live ? heading : undefined} className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight outline-none sm:text-[40px] sm:leading-[1.1]">{s === LAST_STEP && signedInEmail ? strings.contactsHeading : strings[`question.${STEP_KEYS[s]}`]}</h1>
+    {stepCopyFor(s) && <p className="mt-2 text-sm leading-6 text-fg-2 sm:text-base">{stepCopyFor(s)}</p>}
+    <div className="mt-6 space-y-5">
+      {s === 0 && <CountryTiles locale={locale} selected={values.destinationCountries} onToggle={(code) => toggle("destinationCountries", code)} />}
+      {s === 1 && <div className="max-w-2xl space-y-7">{select("intakeSeason", strings.intakeLabel, STUDENT_APPLICATION_INTAKE_SEASONS)}{pills(strings.yearLabel, years.map((y) => ({ value: String(y), label: String(y) })), values.intakeYear, (value) => update("intakeYear", value))}</div>}
       {s === 2 && <div className="max-w-xl space-y-5">{select("educationLevel", strings.educationLabel, STUDENT_APPLICATION_EDUCATION_LEVELS)}<div className="grid gap-5 sm:grid-cols-2"><label className="grid gap-2 text-sm font-medium text-fg-2">{strings.gradeLabel}<input className={INPUT} type="number" min="0" max={Number(values.gradeScale)} step="0.01" required value={values.averageGrade} onChange={(e) => update("averageGrade", e.target.value)} inputMode="decimal" /></label><label className="grid gap-2 text-sm font-medium text-fg-2">{strings.gradeScaleLabel}<select className={INPUT} value={values.gradeScale} onChange={(e) => update("gradeScale", e.target.value)}>{STUDENT_APPLICATION_GRADE_SCALES.map((scale) => <option key={scale} value={scale}>{formatPortalString(strings.gradeScaleOf, { scale })}</option>)}</select></label></div><div className="space-y-3"><p className="text-sm font-medium text-fg-2">{strings["question.levels"]}</p><p className="text-sm leading-6 text-fg-2">{strings.copyMulti}</p><div className="grid gap-3 sm:grid-cols-2">{STUDENT_APPLICATION_STUDY_LEVELS.map((level) => <Choice key={level} selected={values.studyLevels.includes(level)} onClick={() => toggle("studyLevels", level)}>{opt(level)}</Choice>)}</div></div></div>}
       {s === 3 && <><label className="grid gap-2 text-sm font-medium text-fg-2">{strings.fieldSearchLabel}<input className={INPUT} value={fieldSearch} onChange={(e) => setFieldSearch(e.target.value)} placeholder={strings.fieldSearchPlaceholder} type="search" /></label><div className="grid gap-3 sm:grid-cols-2">{STUDY_FIELD_OPTIONS.filter((item) => item.toLocaleLowerCase("ru").includes(fieldSearch.toLocaleLowerCase(searchLocale)) || fieldLabel(item).toLocaleLowerCase(searchLocale).includes(fieldSearch.toLocaleLowerCase(searchLocale))).map((field) => <Choice key={field} selected={values.studyFields.includes(field)} onClick={() => toggle("studyFields", field)}>{fieldLabel(field)}</Choice>)}</div><div className="flex flex-wrap gap-2">{values.studyFields.filter((s) => !(STUDY_FIELD_OPTIONS as readonly string[]).includes(s)).map((s) => <button type="button" key={s} onClick={() => toggle("studyFields", s)} className="min-h-11 rounded-ctl border border-accent bg-accent-weak px-3 text-sm text-accent-text" aria-label={formatPortalString(strings.removeField, { field: s })}>{s} ×</button>)}</div><div className="flex items-end gap-3"><label className="grid min-w-0 flex-1 gap-2 text-sm font-medium text-fg-2">{strings.customFieldLabel}<input className={INPUT} maxLength={100} value={customField} onChange={(e) => setCustomField(e.target.value)} /></label><button type="button" disabled={!customField.trim()} onClick={() => { const field = customField.trim(); if (field && !values.studyFields.includes(field)) toggle("studyFields", field); setCustomField(""); }} className="min-h-12 rounded-ctl border border-control-edge px-4 text-sm font-medium disabled:opacity-50">{strings.addField}</button></div></>}
       {s === 4 && <div className="max-w-xl space-y-6"><label className="grid max-w-xl gap-2 text-sm font-medium text-fg-2">{strings.nationalityLabel}<select required className={INPUT} value={values.nationality} onChange={(e) => update("nationality", e.target.value)}><option value="">{strings.chooseCountry}</option>{NATIONALITY_COUNTRIES.map((code) => ({ code, name: localizedCountryLabel(code, locale) })).sort((a, b) => a.name.localeCompare(b.name, searchLocale)).map(({ code, name }) => <option key={code} value={code}>{name}</option>)}</select></label><fieldset><legend className="mb-3 text-sm font-medium text-fg-2">{strings.englishLegend}</legend><div className="grid gap-3 sm:grid-cols-2"><Choice selected={values.englishMode === "exam"} onClick={() => update("englishMode", "exam")}>{strings.englishYes}</Choice><Choice selected={values.englishMode === "self"} onClick={() => update("englishMode", "self")}>{strings.englishNo}</Choice></div></fieldset>{values.englishMode === "exam" && <div className="grid gap-5 sm:grid-cols-2">{select("englishExam", strings.examLabel, Object.keys(ENGLISH_EXAMS))}<label className="grid gap-2 text-sm font-medium text-fg-2">{strings.examScoreLabel}<input required className={INPUT} type="number" min={exam.min} max={exam.max} step={exam.step} value={values.englishScore} onChange={(e) => update("englishScore", e.target.value)} inputMode="decimal" /></label></div>}{values.englishMode === "self" && select("englishLevel", strings.selfLevelLabel, ["beginner", "intermediate", "advanced", "fluent"])}</div>}
@@ -285,28 +291,28 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
       {s === LAST_STEP && <div className="space-y-5"><div className="grid gap-5 sm:grid-cols-2"><label className="grid gap-2 text-sm font-medium text-fg-2">{strings.firstNameLabel}<input required className={INPUT} autoComplete="given-name" maxLength={60} value={values.firstName} onChange={(e) => update("firstName", e.target.value)} /></label><label className="grid gap-2 text-sm font-medium text-fg-2">{strings.lastNameLabel}<input required className={INPUT} autoComplete="family-name" maxLength={60} value={values.lastName} onChange={(e) => update("lastName", e.target.value)} /></label><label className="grid gap-2 text-sm font-medium text-fg-2">{strings.phoneLabel}<input required className={INPUT} type="tel" autoComplete="tel" maxLength={40} placeholder={strings.phonePlaceholder} value={values.phone} onChange={(e) => update("phone", e.target.value)} /></label>{signedInEmail ? isTechnicalStudentEmail(signedInEmail) ? <input name="email" type="hidden" value={signedInEmail} /> : <div className="grid content-start gap-2 text-sm font-medium text-fg-2"><span>{strings.accountEmailLabel}</span><p className="break-all py-3 text-base font-normal text-fg">{signedInEmail}</p><input name="email" type="hidden" value={signedInEmail} /></div> : <label className="grid gap-2 text-sm font-medium text-fg-2">{strings.emailLabel}<input required className={INPUT} name="email" type="email" autoComplete="email" maxLength={254} value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} /></label>}</div>{signedInEmail ? <input name="password" type="hidden" value="" /> : <label className="grid max-w-xl gap-2 text-sm font-medium text-fg-2">{strings.passwordLabel}<div className="flex gap-2"><input required className={INPUT} name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} aria-describedby="password-hint" /><button type="button" aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} className="min-h-12 rounded-ctl px-2 text-sm text-accent-text">{showPassword ? strings.hidePassword : strings.showPassword}</button></div><span id="password-hint" className="text-sm font-normal text-fg-2">{strings.passwordHint}</span></label>}<label className="flex cursor-pointer items-start gap-3 border-t border-border pt-5 text-sm leading-6 text-fg-2"><input type="checkbox" required checked={values.consent} onChange={(e) => update("consent", e.target.checked)} className="mt-1 size-5 shrink-0 accent-accent" /><span>{policyLabel}</span></label><label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-fg-2"><input type="checkbox" required checked={aiConsent} onChange={(e) => { setAiConsent(e.target.checked); setError(""); }} className="mt-1 size-5 shrink-0 accent-accent" /><span>{strings.aiConsentLabel}</span></label></div>}
     </div>
   </>;
-  return <main className={`min-h-dvh bg-bg text-fg ${styles.motion}`} data-testid="public-student-application">
-    <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-6 sm:px-8">
-      <Link href="/apply" aria-label={strings.logoAria} className="rounded-ctl bg-white p-2"><EvoLogo width={146} /></Link>
-      <div className="flex flex-wrap items-center justify-end gap-3">
+  return <main className={`min-h-dvh text-fg ${styles.page} ${styles.motion}`} data-testid="public-student-application">
+    <header className="mx-auto max-w-3xl px-3 pt-3 sm:px-4 sm:pt-5"><div className="flex items-center justify-between gap-3 rounded-full bg-surface py-2 pl-4 pr-2 shadow-[0_6px_18px_rgb(29_29_27/0.09)] sm:pl-6">
+      <Link href="/apply" aria-label={strings.logoAria} className="shrink-0"><EvoLogo width={104} className="[[data-theme=dark]_&]:hidden" /><EvoLogo width={104} onDark className="hidden [[data-theme=dark]_&]:block" /></Link>
+      <div className={`flex items-center justify-end gap-2 ${styles.headerTools}`}>
         <ApplyLangSwitcher current={locale} label={strings.languageAria} />
         <ThemeToggle locale={locale} initialTheme={theme} />
-        <Link href={signedInEmail ? "/apply/status" : "/login"} className="inline-flex min-h-11 items-center text-sm font-medium text-fg-2 underline-offset-4 hover:underline">{signedInEmail ? strings.myApplication : strings.loginLink}</Link>
+        <Link href={signedInEmail ? "/apply/status" : "/login"} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold text-fg hover:bg-surface-2">{signedInEmail ? strings.myApplication : strings.loginShort}</Link>
         {accountDeletionHref ? <a href={accountDeletionHref} className="inline-flex min-h-11 items-center text-sm font-medium text-fg-2 underline-offset-4 hover:underline">{getPortalStrings("accountDeletion", locale).action}</a> : null}
-      </div>
+      </div></div>
     </header>
-    <div className="mx-auto max-w-4xl px-4 pb-10 pt-3 sm:px-8 sm:pt-8">
+    <div className="mx-auto max-w-3xl px-4 pb-32 pt-8 sm:pt-12">
       {result.status === "pending_confirmation" ? <SignupConfirmationPending initial={result} locale={locale} /> : result.status === "create_unknown" ? <section role="alert" className="rounded-card border border-border bg-surface p-5"><h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold text-fg">{getSignupConfirmationStrings(locale).recoveryTitle}</h1><p className="mt-4">{getSignupConfirmationStrings(locale).create_unknown}</p><div className="mt-4 flex flex-wrap gap-6"><Link href="/login" className="inline-flex min-h-11 items-center text-accent-text underline">{getSignupConfirmationStrings(locale).login}</Link><a href="mailto:evoadmissions@gmail.com" className="inline-flex min-h-11 items-center text-accent-text underline">{getSignupConfirmationStrings(locale).support}</a></div></section> : <>
-      <div className="mb-6 flex items-center justify-between gap-4 text-sm"><span className="font-medium text-fg-2">{strings[`step.${STEP_KEYS[step]}`]}</span><span aria-live="polite" className="text-fg-2">{formatPortalString(strings.stepOf, { step: String(step + 1), total: String(STEP_KEYS.length) })}</span></div>
-      <div role="progressbar" aria-label={strings.progressAria} aria-valuemin={0} aria-valuemax={STEP_KEYS.length} aria-valuenow={step + 1} className="mb-8 flex gap-1.5">{STEP_KEYS.map((key, i) => <span key={key} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-border"><span className={`${styles.fill} ${i <= step ? styles.filled : ""}`} /></span>)}</div>
-      <form ref={form} action={action} onSubmit={submit} onReset={preserveAnswers} className="rounded-card border border-border bg-surface px-5 pb-5 pt-7 sm:px-10 sm:pb-8 sm:pt-10">
+      <div className="mb-3 flex items-center justify-between gap-4"><span aria-live="polite" className="text-xs font-bold uppercase tracking-[0.08em] text-accent-text">{formatPortalString(strings.stepOf, { step: String(step + 1), total: String(STEP_KEYS.length) })} · {strings[`step.${STEP_KEYS[step]}`]}</span>
+      <div role="progressbar" aria-label={strings.progressAria} aria-valuemin={0} aria-valuemax={STEP_KEYS.length} aria-valuenow={step + 1} className="flex w-32 shrink-0 gap-1 sm:w-48">{STEP_KEYS.map((key, i) => <span key={key} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-border"><span className={`${styles.fill} ${i <= step ? styles.filled : ""}`} /></span>)}</div></div>
+      <form ref={form} action={action} onSubmit={submit} onReset={preserveAnswers} >
         <input name="questionnaire" type="hidden" value={JSON.stringify(questionnaire(values))} />
         <input name="expected_revision" type="hidden" value={expectedRevision} />
         <input name="invite" type="hidden" value={invite} />
         <input name="ai_consent" type="hidden" value={aiConsent ? "granted" : ""} />
         {step !== LAST_STEP && <><input name="email" type="hidden" value={signedInEmail ?? ""} /><input name="password" type="hidden" value="" /></>}
         <div className={styles.stage}>
-          <div key={step} className={`min-h-[340px] ${travel === "forward" ? styles.enterForward : travel === "back" ? styles.enterBack : styles.enterInitial}`}>
+          <div key={step} className={`${travel === "forward" ? styles.enterForward : travel === "back" ? styles.enterBack : styles.enterInitial}`}>
             {renderStep(step, true)}
           </div>
           {leavingStep !== null && <div key={`out-${leavingStep}`} aria-hidden="true" inert className={`${styles.ghost} ${travel === "back" ? styles.ghostBack : styles.ghostForward}`}>
@@ -314,11 +320,10 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
           </div>}
         </div>
         {(error || serverError) && <p role="alert" className="mt-6 rounded-ctl bg-danger-weak p-3 text-sm leading-6 text-danger">{error || serverError}{!error && result.status === "conflict" && <> <Link href="/login" className="font-medium underline underline-offset-4">{strings.goToLogin}</Link></>}</p>}
-        {savedHere && <p role="status" data-testid="application-draft-hint" className="mt-6 text-sm leading-6 text-fg-2">{strings.draftHint}</p>}
-        <footer className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-5">
-          <button type="button" disabled={step === 0 || pending} onClick={() => changeStep(step - 1)} className={`min-h-12 rounded-ctl px-4 font-medium text-fg-2 hover:bg-surface-2 disabled:invisible ${styles.press}`}>{strings.back}</button>
-          <button type="submit" disabled={pending || !loaded} className={`min-h-12 rounded-ctl bg-accent px-6 font-semibold text-on-accent hover:bg-accent-2 disabled:opacity-60 ${styles.press}`}>{pending ? strings.saving : step === LAST_STEP ? signedInEmail ? strings.submitApplication : strings.createAccount : strings.continueButton}</button>
-        </footer>
+        <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[max(16px,env(safe-area-inset-bottom))] pt-3"><div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4">
+          <div className="flex min-w-0 items-center gap-3">{step > 0 && <button type="button" disabled={pending} onClick={() => changeStep(step - 1)} className={`min-h-12 rounded-full px-4 font-semibold text-fg-2 hover:bg-surface-2 ${styles.press}`}>{strings.back}</button>}{(step === 0 || step === 3) && <span className="text-sm font-semibold text-fg-2">{formatPortalString(strings.selectedCount, { count: String(step === 0 ? values.destinationCountries.length : values.studyFields.length) })}</span>}{savedHere && <p role="status" data-testid="application-draft-hint" className="hidden whitespace-nowrap text-xs text-fg-2 lg:block">{strings.draftHint}</p>}</div>
+          <button type="submit" disabled={pending || !loaded} className={`min-h-12 rounded-full bg-accent px-7 font-semibold text-on-accent shadow-[0_8px_22px_rgb(215_2_23/0.28)] hover:bg-accent-2 disabled:opacity-60 ${styles.press}`}>{pending ? strings.saving : step === LAST_STEP ? signedInEmail ? strings.submitApplication : strings.createAccount : <>{strings.continueButton} →</>}</button>
+        </div></footer>
       </form>
       </>}
     </div>

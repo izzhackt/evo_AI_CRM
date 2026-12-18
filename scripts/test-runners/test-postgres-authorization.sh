@@ -7309,6 +7309,24 @@ SQL
     fi
     rm -f "$t451_again_log"
   fi
+  # «Два рекомендательных письма» (migration 454, 18.12.2026). Matched by name, not number. Right after it a second apply refuses
+  # (a454_already_applied). The migration checks its own result (two letters in every list, the old plural item gone from the
+  # lists, both names known, function closed); equality with src/lib/portal/document-catalog.ts is the end-of-chain check below.
+  if [[ "$(basename "$migration")" == *_platform_two_recommendation_letters.sql ]]; then
+    t454_again_log="$(mktemp -t evo-t454-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t454_again_log" 2>&1; then
+      echo "migration 454 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a454_already_applied" "$t454_again_log"; then
+      echo "a second apply of migration 454 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t454_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t454_again_log"
+  fi
   # «Австрия и Германия в списке стран» (migration 452, 17.12.2026). Matched by name, not number. Right after it a second apply
   # refuses (a452_already_applied), then the suite, insisting on its marker: the DB list equals src/lib/study-countries.json,
   # the legacy site values drop Austria and Germany, free text knows both, the literals and the CHECK carry AT and DE.

@@ -148,7 +148,8 @@ export const DOCUMENT_CHECKLIST_KEYS = Object.freeze(["CN", "MY", "IT", "CZ", "P
 export type DocumentChecklistKey = (typeof DOCUMENT_CHECKLIST_KEYS)[number];
 
 /**
- * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408, группы по этапам — 409, CEnT Италии — 451):
+ * Списки по умолчанию — ровно как в базе (338, Китай по руководству куратора — 371, Европа — 408, группы по этапам — 409, CEnT Италии — 451,
+ * два рекомендательных письма во всех списках — 454):
  * порядок, названия пунктов (с условием после запятой) и группы. Группу пункта задаёт список страны по источнику; сейчас она
  * везде совпадает с группой вида (справка о несудимости, медицинская справка и справка из банка Китая — «Для поступления»). Название пункта входит в id пункта (338), поэтому меняется только миграцией.
  * Европа — только поступление, без визовых пакетов (как и Китай). Источники Европы (данные владельца): Италия —
@@ -166,7 +167,8 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
     { kind: "medical", group: "admission", label: "Медицинская справка" },
     { kind: "bank_statement", group: "admission", label: "Справка из банка" },
     { kind: "motivation_letter", group: "admission", label: "Мотивационное письмо" },
-    { kind: "recommendation_letter", group: "admission", label: "Рекомендательные письма" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 1" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 2" },
     { kind: "parents_documents", group: "core", label: "Паспорта и данные родителей" },
     { kind: "study_certificate", group: "admission", label: "Справка с места учёбы, если сейчас учитесь" },
     { kind: "parental_consent", group: "admission", label: "Нотариальное согласие родителей на выезд, если вам нет 18 лет" },
@@ -177,6 +179,8 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
     { kind: "photo", group: "core", label: "Фото" },
     { kind: "attestat", group: "core", label: "Аттестат или транскрипт" },
     { kind: "language_certificate", group: "admission", label: "Сертификат по языку (IELTS, TOEFL)" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 1" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 2" },
   ]),
   IT: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "core", label: "Загранпаспорт" },
@@ -184,7 +188,8 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
     { kind: "certified_translation", group: "admission", label: "Нотариальный перевод на итальянский" },
     { kind: "language_certificate", group: "admission", label: "Сертификат IELTS или TOEFL" },
     { kind: "motivation_letter", group: "admission", label: "Мотивационное письмо" },
-    { kind: "recommendation_letter", group: "admission", label: "Рекомендательные письма" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 1" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 2" },
     { kind: "cv", group: "admission", label: "CV в формате Europass" },
     { kind: "birth_certificate", group: "core", label: "Свидетельство о рождении" },
     { kind: "photo", group: "core", label: "Фото" },
@@ -194,11 +199,15 @@ export const COUNTRY_DOCUMENT_CHECKLISTS: Readonly<Record<DocumentChecklistKey, 
     { kind: "passport", group: "core", label: "Загранпаспорт" },
     { kind: "attestat", group: "core", label: "Аттестат или диплом" },
     { kind: "transcript", group: "core", label: "Приложение с оценками (транскрипт)" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 1" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 2" },
   ]),
   PL: Object.freeze<CountryChecklistItem[]>([
     { kind: "passport", group: "core", label: "Загранпаспорт" },
     { kind: "attestat", group: "core", label: "Аттестат или диплом с переводом на английский и заверением" },
     { kind: "language_certificate", group: "admission", label: "Сертификат TOEFL или IELTS" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 1" },
+    { kind: "recommendation_letter", group: "admission", label: "Рекомендательное письмо 2" },
     { kind: "university_contract", group: "contracts_payments", label: "Договор с университетом" },
     { kind: "university_payment_receipt", group: "contracts_payments", label: "Чек об оплате контракта и application fee" },
   ]),

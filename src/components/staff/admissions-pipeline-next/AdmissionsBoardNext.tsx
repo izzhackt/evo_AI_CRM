@@ -95,7 +95,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
           </label>
           <DndContext sensors={sensors} collisionDetection={pointerWithin} accessibility={{ announcements: ANNOUNCEMENTS }}
             onDragStart={({ active: item }) => setDragging(String(item.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
-            <div role="group" aria-label="Воронка поступления" className="grid min-w-0 gap-3 @[43.75rem]:overflow-x-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(168px,1fr))]"
+            <div role="group" aria-label="Воронка поступления" className="grid min-w-0 gap-3 @[43.75rem]:overflow-x-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(208px,1fr))]"
               style={{ "--board-cols": board.stages.length } as React.CSSProperties}>
               {board.stages.map((stage) => (
                 <AdmissionsColumnNext key={stage} stage={stage} title={board.stageWord(stage) ?? stage} direction={board.direction} showCurator={board.showCurator} visibleNarrow={stage === board.narrowStage} returnTo={returnTo}

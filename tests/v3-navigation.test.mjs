@@ -497,6 +497,15 @@ test("each sidebar destination opens under a heading with the same words", () =>
       assert.match(source("src/components/staff/calendar/next/CalendarNextPage.tsx"), new RegExp(`helpLabel="Пояснение: ${label}"`, "u"), `${id}: help label of the heading`);
       continue;
     }
+    // 18.12.2026 (просьба сотрудницы, вариант выбран исполнителем по слову владельца): с выбранной страной заголовок доски
+    // поступления — сама страна («Китай»); слово меню остаётся заголовком без страны, в названии вкладки и под заголовком.
+    if (id === "admissions-pipeline") {
+      assert.match(page, new RegExp(`export const metadata = \\{ title: "${label}" \\};`, "u"), `${id}: ${file}`);
+      const shell = source("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx");
+      assert.match(shell, new RegExp(`title=\\{countryTitle \\?\\? "${label}"\\}`, "u"), `${id}: the heading without a country`);
+      assert.match(shell, new RegExp(`<span>${label}</span>`, "u"), `${id}: the sidebar word under a country heading`);
+      continue;
+    }
     const literal = new RegExp(`<(?:PartShell|PageShell|UniversityShell)\\b[^>]*?\\btitle=(?:"${label}"|\\{[^}]*"${label}"[^}]*\\})|<h1\\b[^>]*>${label}</h1>|const TITLE = "${label}";|const title = [^;]*"${label}"`, "u");
     // С #1327 страницы отдают заголовок «Новому виду»: слово ищем в его файлах (`PageShell`/`PageHeader` с этим `title`).
     if (!literal.test(page)) assert.match(nextSources(), new RegExp(`\\btitle[=:] ?\\{?"${label}"|\\btitle="${label}"|<h1\\b[^>]*>${label}</h1>`, "u"), `${id}: ${file}`);

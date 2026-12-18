@@ -8324,6 +8324,33 @@ SQL
       exit 1
     fi
   fi
+  # «Портал студенту открывает любой куратор, который видит дело» (migration 453, 18.12.2026). Matched by name. A second apply
+  # refuses (a453_already_applied), then the suite, insisting on its marker: a curator who reads a case he does not curate
+  # sees its cabinet, opens its portal and resets the password; a curator who cannot read it, a seller, anon and the service
+  # are refused; both rules stay closed to the API roles.
+  if [[ "$(basename "$migration")" == *_platform_any_curator_student_portal.sql ]]; then
+    t453_again_log="$(mktemp -t evo-t453-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t453_again_log" 2>&1; then
+      echo "migration 453 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a453_already_applied" "$t453_again_log"; then
+      echo "a second apply of migration 453 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t453_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t453_again_log"
+    any_curator_portal_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_any_curator_student_portal.sql </dev/null)"
+    printf '%s\n' "$any_curator_portal_log"
+    if ! grep -q 'A453_ANY_CURATOR_STUDENT_PORTAL_SUITE_PASSED' <<<"$any_curator_portal_log"; then
+      echo "platform_any_curator_student_portal.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

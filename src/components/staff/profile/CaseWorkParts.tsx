@@ -62,7 +62,7 @@ export type CaseWorkPartsInput = Readonly<{
   }> | null;
   curators: readonly Readonly<{ membershipId: string; displayName: string }>[];
   curatorsAvailable: boolean;
-  /** «Кабинет студента» (343, 388): кабинет у дела и данные формы; читают Admin и куратор этого дела вне просмотра роли, null — не прочитано. */
+  /** «Кабинет студента» (343, 388): кабинет у дела и данные формы; читают Admin и куратор, который видит дело целиком (453), вне просмотра роли, null — не прочитано. */
   cabinet?: (StudentCaseCabinet & Readonly<{
     requestId: string; resetRequestId: string; firstName: string; lastName: string; portalOrigin: string;
   }>) | null;

@@ -58,7 +58,7 @@ export function DocumentsZipPicker({ items, disabled = false }: Readonly<{ items
               </li>
             ))}
           </ul>
-          <DialogFooter className="items-center sm:justify-between">
+          <DialogFooter className="flex-row items-center justify-between">
             <span className="t-label text-fg-2" aria-live="polite">Выбрано: {chosen.length}</span>
             {chosen.length > 0 ? (
               <a href={documentsZipHref(chosen)} download className={QUEUE_CONFIRM} onClick={() => setOpen(false)} data-testid="v3-documents-zip-download">

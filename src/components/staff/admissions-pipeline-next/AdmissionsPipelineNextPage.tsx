@@ -18,7 +18,7 @@ export function AdmissionsPipelineNextPage({ actions, toolbar, countryTitle = nu
   // Число студентов - заметная нейтральная плашка под заголовком (просьба владельца «заметнее», 18.12.2026).
   const students = board.boardUnavailable ? null : (
     <span className="inline-flex items-baseline gap-1.5 rounded-full bg-accent-weak px-3 py-1 t-label text-fg" data-testid="v3-admissions-student-count">
-      {total === null ? "Больше 400 студентов" : <><span className="text-lg font-bold leading-none tabular-nums">{total}</span>{studentsWord(total)}</>}
+      {total === null ? "Больше 400 студентов" : <><span className="text-lg font-semibold leading-none tabular-nums">{total}</span>{studentsWord(total)}</>}
     </span>
   );
   const meta = students || countryTitle ? (

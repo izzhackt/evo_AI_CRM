@@ -142,6 +142,8 @@ const PRIVATE_DOCUMENT_VERSION_UPLOAD_PATH =
   /^\/api\/v2\/document-slots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/versions$/i;
 const PRIVATE_DOCUMENT_DOWNLOAD_PATH =
   /^\/api\/v2\/document-versions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/download$/i;
+// «Скачать ZIP» в документах дела: выбранные версии одним архивом (`?versions=`), только этот точный путь.
+const PRIVATE_DOCUMENT_ZIP_PATH = "/api/v2/document-versions/zip";
 const PRIVATE_COMPANY_FILE_VERSION_UPLOAD_PATH =
   /^\/api\/v3\/company-files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/versions$/i;
 const PRIVATE_COMPANY_FILE_DOWNLOAD_PATH =
@@ -425,6 +427,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     PAYMENT_RECEIPT_DOWNLOAD_PATH.test(path) ||
     PRIVATE_DOCUMENT_VERSION_UPLOAD_PATH.test(path) ||
     PRIVATE_DOCUMENT_DOWNLOAD_PATH.test(path) ||
+    path === PRIVATE_DOCUMENT_ZIP_PATH ||
     path === "/api/v3/application-document-uploads" ||
     path === "/api/v3/application-document-downloads" ||
     PRIVATE_COMPANY_FILE_VERSION_UPLOAD_PATH.test(path) ||

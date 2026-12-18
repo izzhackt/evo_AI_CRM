@@ -505,6 +505,7 @@ function documentsClient(router) {
     if (id === "./documents-view") return documentsViewModule;
     // «Новый вид» (27.10.2026): раскладка карточками - отдельный файл; прежний вид её не рисует, проверка берёт пустую заглушку.
     if (id === "./next/tabs/DocumentsNextLayout") return { DocumentsNextLayout: () => null };
+    if (id === "./DocumentsZipPicker") return { DocumentsZipPicker: () => null };
     return undefined;
   });
 }

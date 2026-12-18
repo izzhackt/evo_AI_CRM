@@ -102,7 +102,7 @@ export function DocumentsZipPicker({ groups, disabled = false }: Readonly<{ grou
                       <Icon name="check" size={14} className="pointer-events-none absolute hidden text-surface peer-checked:block" />
                     </span>
                     <span className="min-w-0 flex-1 truncate t-label text-fg" title={item.filename ?? undefined}>{item.name}</span>
-                    {kind ? <span className="hidden w-11 shrink-0 text-[11px] font-bold text-fg-3 sm:block">{kind}</span> : null}
+                    {kind ? <span className="hidden w-12 shrink-0 t-caption text-fg-3 sm:block">{kind}</span> : null}
                     {item.status ? <span className="shrink-0 t-meta text-fg-3">{item.status}</span> : null}
                   </label>
                 </li>

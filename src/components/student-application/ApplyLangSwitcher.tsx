@@ -14,7 +14,7 @@ export function ApplyLangSwitcher({ current, label }: { current: Locale; label: 
     <form
       action={setLocaleAction}
       aria-label={label}
-      className="inline-flex rounded-ctl bg-surface-2 p-0.5"
+      className="inline-flex rounded-full bg-surface-2 p-1"
     >
       {APPLY_LOCALES.map((l) => (
         <button
@@ -25,10 +25,10 @@ export function ApplyLangSwitcher({ current, label }: { current: Locale; label: 
           title={LOCALE_NAMES[l]}
           aria-label={LOCALE_NAMES[l]}
           aria-pressed={l === current}
-          className={`min-h-9 rounded-[8px] px-2.5 py-1.5 text-xs font-semibold uppercase transition-[background-color,color] duration-150 ease-out ${
+          className={`min-h-9 rounded-full px-3 text-xs font-bold uppercase transition-[background-color,color] duration-150 ease-out ${
             l === current
-              ? "border border-control-edge bg-surface text-fg"
-              : "border border-transparent text-fg-3 hover:text-fg-2"
+              ? "bg-fg text-bg"
+              : "text-fg-2 hover:text-fg"
           }`}
         >
           {l.toUpperCase()}

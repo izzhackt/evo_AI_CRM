@@ -288,16 +288,16 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
     </div>
   </>;
   return <main className={`min-h-dvh text-fg ${styles.page} ${styles.motion}`} data-testid="public-student-application">
-    <header className="mx-auto max-w-6xl px-3 pt-3 sm:px-6 sm:pt-5"><div className="flex items-center justify-between gap-3 rounded-full bg-surface py-2 pl-4 pr-2 shadow-[0_6px_18px_rgb(29_29_27/0.09)] sm:pl-6">
+    <header className="mx-auto max-w-3xl px-3 pt-3 sm:px-4 sm:pt-5"><div className="flex items-center justify-between gap-3 rounded-full bg-surface py-2 pl-4 pr-2 shadow-[0_6px_18px_rgb(29_29_27/0.09)] sm:pl-6">
       <Link href="/apply" aria-label={strings.logoAria} className="shrink-0"><EvoLogo width={104} className="[[data-theme=dark]_&]:hidden" /><EvoLogo width={104} onDark className="hidden [[data-theme=dark]_&]:block" /></Link>
-      <div className="flex items-center justify-end gap-2">
+      <div className={`flex items-center justify-end gap-2 ${styles.headerTools}`}>
         <ApplyLangSwitcher current={locale} label={strings.languageAria} />
         <ThemeToggle locale={locale} initialTheme={theme} />
-        <Link href={signedInEmail ? "/apply/status" : "/login"} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold text-fg hover:bg-surface-2">{signedInEmail ? strings.myApplication : <><span className="sm:hidden">{strings.loginShort}</span><span className="hidden sm:inline">{strings.loginLink}</span></>}</Link>
+        <Link href={signedInEmail ? "/apply/status" : "/login"} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold text-fg hover:bg-surface-2">{signedInEmail ? strings.myApplication : strings.loginShort}</Link>
         {accountDeletionHref ? <a href={accountDeletionHref} className="inline-flex min-h-11 items-center text-sm font-medium text-fg-2 underline-offset-4 hover:underline">{getPortalStrings("accountDeletion", locale).action}</a> : null}
       </div></div>
     </header>
-    <div className="mx-auto max-w-5xl px-4 pb-32 pt-6 sm:px-6 sm:pt-10">
+    <div className="mx-auto max-w-3xl px-4 pb-32 pt-8 sm:pt-12">
       {result.status === "pending_confirmation" ? <SignupConfirmationPending initial={result} locale={locale} /> : result.status === "create_unknown" ? <section role="alert" className="rounded-card border border-border bg-surface p-5"><h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold text-fg">{getSignupConfirmationStrings(locale).recoveryTitle}</h1><p className="mt-4">{getSignupConfirmationStrings(locale).create_unknown}</p><div className="mt-4 flex flex-wrap gap-6"><Link href="/login" className="inline-flex min-h-11 items-center text-accent-text underline">{getSignupConfirmationStrings(locale).login}</Link><a href="mailto:evoadmissions@gmail.com" className="inline-flex min-h-11 items-center text-accent-text underline">{getSignupConfirmationStrings(locale).support}</a></div></section> : <>
       <div className="mb-3 flex items-center justify-between gap-4"><span aria-live="polite" className="text-xs font-bold uppercase tracking-[0.08em] text-accent-text">{formatPortalString(strings.stepOf, { step: String(step + 1), total: String(STEP_KEYS.length) })} · {strings[`step.${STEP_KEYS[step]}`]}</span>
       <div role="progressbar" aria-label={strings.progressAria} aria-valuemin={0} aria-valuemax={STEP_KEYS.length} aria-valuenow={step + 1} className="flex w-32 shrink-0 gap-1 sm:w-48">{STEP_KEYS.map((key, i) => <span key={key} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-border"><span className={`${styles.fill} ${i <= step ? styles.filled : ""}`} /></span>)}</div></div>
@@ -316,9 +316,8 @@ export function ApplicationWizard({ requestId, draft = null, signedInEmail = nul
           </div>}
         </div>
         {(error || serverError) && <p role="alert" className="mt-6 rounded-ctl bg-danger-weak p-3 text-sm leading-6 text-danger">{error || serverError}{!error && result.status === "conflict" && <> <Link href="/login" className="font-medium underline underline-offset-4">{strings.goToLogin}</Link></>}</p>}
-        {savedHere && <p role="status" data-testid="application-draft-hint" className="mt-10 text-sm leading-6 text-fg-2">{strings.draftHint}</p>}
-        <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[max(16px,env(safe-area-inset-bottom))] pt-3"><div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-3">{step > 0 && <button type="button" disabled={pending} onClick={() => changeStep(step - 1)} className={`min-h-12 rounded-full px-4 font-semibold text-fg-2 hover:bg-surface-2 ${styles.press}`}>{strings.back}</button>}{(step === 0 || step === 3) && <span className="text-sm font-semibold text-fg-2">{formatPortalString(strings.selectedCount, { count: String(step === 0 ? values.destinationCountries.length : values.studyFields.length) })}</span>}</div>
+        <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[max(16px,env(safe-area-inset-bottom))] pt-3"><div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4">
+          <div className="flex min-w-0 items-center gap-3">{step > 0 && <button type="button" disabled={pending} onClick={() => changeStep(step - 1)} className={`min-h-12 rounded-full px-4 font-semibold text-fg-2 hover:bg-surface-2 ${styles.press}`}>{strings.back}</button>}{(step === 0 || step === 3) && <span className="text-sm font-semibold text-fg-2">{formatPortalString(strings.selectedCount, { count: String(step === 0 ? values.destinationCountries.length : values.studyFields.length) })}</span>}{savedHere && <p role="status" data-testid="application-draft-hint" className="hidden whitespace-nowrap text-xs text-fg-2 lg:block">{strings.draftHint}</p>}</div>
           <button type="submit" disabled={pending || !loaded} className={`min-h-12 rounded-full bg-accent px-7 font-semibold text-on-accent shadow-[0_8px_22px_rgb(215_2_23/0.28)] hover:bg-accent-2 disabled:opacity-60 ${styles.press}`}>{pending ? strings.saving : step === LAST_STEP ? signedInEmail ? strings.submitApplication : strings.createAccount : <>{strings.continueButton} →</>}</button>
         </div></footer>
       </form>

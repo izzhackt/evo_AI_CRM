@@ -159,3 +159,10 @@
 :global([data-theme="dark"]) .page {
   background: var(--bg);
 }
+
+/* Кнопка темы в шапке анкеты — круглая «таблетка», как переключатель языка (глобальный .theme-toggle квадратный). */
+.headerTools :global(.theme-toggle) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+}

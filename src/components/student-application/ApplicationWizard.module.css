@@ -150,3 +150,12 @@
     transform: none;
   }
 }
+
+/* Фон анкеты — светлый тёплый, как на сайте EVO (выбор владельца 18.12, вариант B); в тёмной теме — фон портала. */
+.page {
+  background: #f8f8f7;
+}
+
+:global([data-theme="dark"]) .page {
+  background: var(--bg);
+}

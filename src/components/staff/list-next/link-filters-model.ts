@@ -2,7 +2,11 @@
  * Данные меню фильтров-ссылок для списков «Нового вида» («Студенты», «Университеты»). Фильтр, как и раньше, живёт в
  * адресе: пункт меню — ссылка, отбирает сервер. Модель — чистые данные: клиентская панель не получает функций с сервера.
  */
-export type LinkFilterOption = Readonly<{ key: string; label: string; href: string; selected: boolean; count?: number | null }>;
+export type LinkFilterOption = Readonly<{
+  key: string; label: string; href: string; selected: boolean; count?: number | null;
+  /** Пункт внутри раздела (страны «Европы» под пунктом «Европа», 17.12.2026): со сдвигом под название раздела. */
+  nested?: boolean;
+}>;
 
 export type LinkFilterMenu = Readonly<{
   key: string;

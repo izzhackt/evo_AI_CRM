@@ -31,6 +31,7 @@ import {
 } from "./document-upload";
 import { DocumentsNextLayout } from "./next/tabs/DocumentsNextLayout";
 import { DocumentsZipPicker } from "./DocumentsZipPicker";
+import { documentStatusChip } from "./documents-view";
 
 import type {
   ActiveDocumentGroup,
@@ -354,12 +355,21 @@ export function ProfileDocumentsClient({
       />
     </div>
   ) : null;
-  // «Скачать ZIP» (владелец 18.12): в архив можно отметить только загруженные файлы, которые сервер готов отдать.
-  const zipItems = groups.flatMap((group) => group.items.flatMap((item) => item.currentVersionId && item.downloadReady
-    ? [{ versionId: item.currentVersionId, name: item.name, filename: item.currentFilename }] : []));
-  const headerActions = zipItems.length > 0 || addToggle ? (
+  // «Скачать ZIP» (владелец 18.12): все пункты по группам; выбрать можно только файлы, которые сервер готов отдать.
+  const zipGroups = groups.map((group) => ({
+    title: group.title,
+    items: group.items.map((item) => ({
+      id: item.id,
+      versionId: item.currentVersionId && item.downloadReady ? item.currentVersionId : null,
+      name: item.name,
+      filename: item.currentVersionId ? item.currentFilename : null,
+      chip: documentStatusChip(item.status),
+    })),
+  }));
+  const zipReady = zipGroups.some((group) => group.items.some((item) => item.versionId));
+  const headerActions = zipReady || addToggle ? (
     <div className="flex flex-wrap items-center gap-2">
-      <DocumentsZipPicker items={zipItems} disabled={!hydrated} />
+      <DocumentsZipPicker groups={zipGroups} disabled={!hydrated} />
       {addToggle}
     </div>
   ) : null;

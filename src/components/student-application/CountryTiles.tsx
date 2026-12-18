@@ -7,14 +7,16 @@ import it from "./country-photos/it.webp";
 import cz from "./country-photos/cz.webp";
 import pl from "./country-photos/pl.webp";
 import at from "./country-photos/at.webp";
+import de from "./country-photos/de.webp";
 import { STUDY_COUNTRY_UNDECIDED, studyCountryOptions } from "@/lib/study-countries";
 
 /**
  * Шаг «Страны» анкеты /apply: плитки с фото городов, как на сайте EVO (выбор владельца 18.12,
- * вариант B). Фото — те же, что в блоке стран сайта, и импортируются в код: прокси не отдаёт файлы из public/ без входа; у Германии фото пока нет — тёмная плитка
- * с названием. Фото только для вида: название страны всегда написано словом.
+ * вариант B). Фото — те же, что в блоке стран сайта, и импортируются в код: прокси не отдаёт файлы из public/ без входа. Германия —
+ * Берлин, Florian Wehde, Unsplash License (18.12). Страна без фото — тёмная плитка с названием. Фото только для вида: название
+ * страны всегда написано словом.
  */
-const PHOTO: Readonly<Record<string, StaticImageData>> = { CN: cn, MY: my, AE: ae, TR: tr, IT: it, CZ: cz, PL: pl, AT: at };
+const PHOTO: Readonly<Record<string, StaticImageData>> = { CN: cn, MY: my, AE: ae, TR: tr, IT: it, CZ: cz, PL: pl, AT: at, DE: de };
 
 export function CountryTiles({ locale, selected, onToggle }: {
   locale: string; selected: readonly string[]; onToggle: (code: string) => void;

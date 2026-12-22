@@ -214,6 +214,9 @@ const SCENARIOS = {
   // Шаги по странам (03.12.2026): «Страна: Китай» — семь колонок Китая (`cn.json`) в одном ряду (одна доска без вкладок,
   // 15.12.2026); дела в `new` и `shortlist` стоят в «Сбор документов».
   "admissions-cn": { page: "admissions", search: "country=CN" },
+  "admissions-search": { page: "admissions", search: `q=${encodeURIComponent("Айжан")}` },
+  "admissions-overdue": { page: "admissions", search: "tasks=overdue" },
+  "admissions-cn-search": { page: "admissions", search: `country=CN&q=${encodeURIComponent("Айжан")}` },
 };
 
 /**
@@ -221,7 +224,8 @@ const SCENARIOS = {
  * прежние (их читают тесты) и рисуют один и тот же вид.
  */
 const NEXT_BASES = ["sales", "sales-panel", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions",
-  "admissions-curator", "admissions-first-empty", "admissions-stage", "admissions-cn"];
+  "admissions-curator", "admissions-first-empty", "admissions-stage", "admissions-cn",
+  "admissions-volume", "admissions-search", "admissions-overdue", "admissions-cn-search"];
 const NEXT_SCENARIOS = {
   ...Object.fromEntries(NEXT_BASES.map((name) => [`next-${name}`, { ...SCENARIOS[name] }])),
   // Чтение лидов оборвано на пределе страниц (4000+ лидов): числа у «Воронки продаж» нет ни в заголовке, ни у вкладки «Все этапы».
@@ -1106,6 +1110,11 @@ async function hydrateSearch() {
       const requests = [];
       page.on("request", (request) => requests.push(request.url()));
       const before = await page.locator('[data-testid="v3-admissions-pipeline-card"]').count();
+      const columnTotal = () => page.evaluate(() => [...document.querySelectorAll('[data-testid="v3-admissions-pipeline-column"] [data-slot="card-action"]')]
+        .reduce((sum, node) => sum + Number((node.textContent ?? "").trim()), 0));
+      const readCount = async () => (await page.locator('[data-testid="v3-admissions-student-count"]').innerText()).replace(/\s+/gu, " ").trim();
+      const countBefore = await readCount();
+      const totalBefore = await columnTotal();
       await page.evaluate(() => {
         const probe = { keys: [], toPaint: [], events: [], longTasks: [], filteredAt: null };
         window.__searchProbe = probe;
@@ -1132,21 +1141,29 @@ async function hydrateSearch() {
       await page.waitForFunction(() => window.__searchProbe.filteredAt !== null, null, { timeout: 5_000 }).catch(() => {});
       const probe = await page.evaluate(() => window.__searchProbe);
       const names = await page.locator('[data-testid="v3-admissions-pipeline-card"] a[href^="/profile"]').allTextContents();
+      const countAfter = await readCount();
+      const totalAfter = await columnTotal();
       const search = await page.evaluate(() => location.search);
       await page.keyboard.press("Escape");
       await page.waitForFunction((expected) => document.querySelectorAll('[data-testid="v3-admissions-pipeline-card"]').length === expected, before, { timeout: 5_000 })
         .catch(() => {});
       const restored = await page.locator('[data-testid="v3-admissions-pipeline-card"]').count();
+      const countRestored = await readCount();
+      const totalRestored = await columnTotal();
       const cleared = await page.evaluate(() => location.search);
       const filteredMs = probe.filteredAt === null ? null : Math.round(probe.filteredAt - probe.keys.at(-1));
       const entry = {
-        journey: `admissions-search-${count}`, typed, cardsBefore: before, cardsAfter: names.length, search, filteredAfterLastKeyMs: filteredMs,
+        journey: `admissions-search-${count}`, typed, cardsBefore: before, cardsAfter: names.length, countBefore, countAfter, countRestored, totalBefore, totalAfter, totalRestored, search, filteredAfterLastKeyMs: filteredMs,
         keyToPaintMs: probe.toPaint.slice(0, typed.length), keyEventsOver16Ms: probe.events.map((event) => `${event.name} ${Math.round(event.duration)}`),
         longTasksMs: probe.longTasks,
         serverRequests: requests.filter((url) => !url.endsWith("/__hydrate.js")), restored, cleared, console: console_,
       };
       report(entry);
+      const studentWord = (n) => { const tail = n % 100; if (tail >= 11 && tail <= 14) return "студентов"; if (n % 10 === 1) return "студент"; return n % 10 >= 2 && n % 10 <= 4 ? "студента" : "студентов"; };
       const failed = filteredMs === null || names.length === 0 || !names.every((name) => name.includes("Айсулуу")) || !search.includes(`q=${typed}`)
+        || totalBefore !== count || countBefore !== `${count} ${studentWord(count)}`
+        || countAfter !== `${totalAfter} ${studentWord(totalAfter)}` || totalAfter === 0 || totalAfter >= count
+        || countRestored !== `${count} ${studentWord(count)}` || totalRestored !== count
         || entry.serverRequests.length > 0 || restored !== before || cleared.includes("q=") || console_.length > 0;
       if (failed) process.exitCode = 1;
       await context.close();

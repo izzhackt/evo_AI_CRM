@@ -188,6 +188,51 @@ test("«Воронка поступления»: одна доска без вк
   assert.doesNotMatch(next, /aria-label="Очереди на проверку"/u);
 });
 
+test("«Воронка поступления»: общее число студентов сверху совпадает со всеми делами под фильтром, включая скрытые за «Показать ещё»", () => {
+  const cards = (html) => all(html, /data-student-case-id="([^"]+)"/gu).length;
+  const visibleCards = (html) => count(html, /data-testid="v3-admissions-pipeline-card"/gu);
+  const total = (html) => {
+    const at = html.indexOf('data-testid="v3-admissions-student-count"');
+    if (at < 0) return "";
+    const open = html.lastIndexOf("<span", at);
+    let depth = 0;
+    for (let index = open; index < html.length; index += 1) {
+      if (html.startsWith("<span", index)) depth += 1;
+      if (html.startsWith("</span>", index)) {
+        depth -= 1;
+        if (depth === 0) return text(html.slice(open, index + 7));
+      }
+    }
+    return "";
+  };
+  const heading = (html) => text(html.match(/<h1[^>]*>[\s\S]*?<\/h1>/u)?.[0] ?? "");
+  const allBoard = nextBoards.get("next-admissions");
+  assert.equal(heading(mainOf(allBoard)), "Воронка поступления");
+  assert.equal(total(allBoard), "12 студентов");
+  assert.equal(cards(allBoard), 12);
+  const china = nextBoards.get("next-admissions-cn");
+  assert.equal(heading(mainOf(china)), "Китай");
+  assert.equal(total(china), "5 студентов");
+  assert.equal(cards(china), 5);
+  const search = nextBoards.get("next-admissions-search");
+  assert.equal(total(search), "1 студент");
+  assert.equal(cards(search), 1);
+  assert.match(text(search), /Айжан Примерова/u);
+  const chinaSearch = nextBoards.get("next-admissions-cn-search");
+  assert.equal(total(chinaSearch), "1 студент");
+  assert.equal(cards(chinaSearch), 1);
+  const overdue = nextBoards.get("next-admissions-overdue");
+  assert.equal(total(overdue), "3 студента");
+  assert.equal(cards(overdue), 3);
+  const volume = nextBoards.get("next-admissions-volume");
+  assert.ok(visibleCards(volume) < 51, "длинная колонка сначала показывает не все карточки");
+  assert.match(text(volume), /Показать ещё/u);
+  assert.equal(total(volume), "51 студент", "число сверху — все дела доски, включая скрытые за «Показать ещё»");
+  const uae = nextBoards.get("next-admissions-first-empty");
+  assert.equal(total(uae), "2 студента");
+  assert.equal(cards(uae), 2);
+});
+
 test("«Воронка поступления», «Страна: Китай»: семь колонок Китая в одном ряду, дела вне доски Китая — в ближайшей колонке; остальные доски как были", () => {
   const titles = (html) => all(html, /data-testid="v3-admissions-pipeline-column" data-stage="([a-z_]+)"/gu);
   const china = mainOf(nextBoards.get("next-admissions-cn"));
@@ -401,9 +446,8 @@ test("новые файлы короче 150 строк, собраны из н�
   assert.match(read("src/components/staff/pipeline-next/LeadSheetNext.tsx"), /<DetailSheet/u);
   // Одна доска без вкладок (владелец, 15.12.2026): рамка страницы, строка инструментов и доска.
   assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /<PageShell[\s\S]*<AdmissionsBoardNext/u);
-  // Страна и число студентов в шапке (18.12.2026): заголовок - страна, под ним число дел доски; больше 400 - словами.
+  // Страна в шапке (18.12.2026): заголовок называет выбранную страну.
   assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /title=\{countryTitle \?\? "Воронка поступления"\}/u);
-  assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /total === null \? "Больше 400 студентов"/u);
   assert.match(read("src/components/staff/sales-next/SalesRecordsTable.tsx"), /<DataTable[\s\S]*<DetailSheet/u);
   // «Мягкие карточки» (15.12.2026): сводка — карточки «Главного» с крупным числом и кольцом плана.
   assert.match(read("src/components/staff/sales-next/SalesSummaryBand.tsx"), /v3-soft-card[\s\S]*v3-soft-figure[\s\S]*<PlanRing/u);

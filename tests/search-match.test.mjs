@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { replaceSearchParam } from "../src/lib/live-search-url.ts";
 import { filterBySearch, matchesQuery, rankBySearch, searchFilter, searchKey, searchLevel, SEARCH_LEVEL } from "../src/lib/search-match.ts";
-import { admissionsCaseFilter, admissionsCaseSearchFields, filterAdmissionsCases } from "../src/lib/v3/admissions-board-search.ts";
+import { admissionsBoardStudentTotal, admissionsCaseFilter, admissionsCaseSearchFields, admissionsStudentsWord, filterAdmissionsCases } from "../src/lib/v3/admissions-board-search.ts";
 import { matchesSearch, searchUniversities } from "../src/lib/portal/university-search.ts";
 
 // Выдуманные записи: имя, куратор, страна, вуз.
@@ -79,6 +79,27 @@ test("the admissions board searches student, curator, country word and universit
   assert.deepEqual(found("zhejiang"), ["Aivar Tokonov"]);
   assert.deepEqual(found(""), ["Aivar Tokonov", "Асель Бакирова"]);
   assert.ok(admissionsCaseSearchFields(rows[0]).includes("Zhejiang University"));
+});
+
+test("the admissions board total counts every matching case under search, with Russian plural forms", () => {
+  const row = (studentDisplayName, currentCuratorDisplayName, targetCountry, primaryInstitutionName) =>
+    ({ studentDisplayName, currentCuratorDisplayName, targetCountry, primaryInstitutionName });
+  const rows = [
+    row("Aivar Tokonov", "Умут Асанов", "CN", "Zhejiang University"),
+    row("Асель Бакирова", "Абдылда", "MY", null),
+    row("Айжан Примерова", "Умут Асанов", "CN", "Пекинский университет"),
+  ];
+  assert.equal(admissionsBoardStudentTotal(rows, "", false), 3);
+  assert.equal(admissionsBoardStudentTotal(rows, "китай", false), 2);
+  assert.equal(admissionsBoardStudentTotal(rows, "Айжан", false), 1);
+  assert.equal(admissionsBoardStudentTotal(rows, "нет такого", false), 0);
+  assert.equal(admissionsBoardStudentTotal(rows, "", true), null, "усечённое чтение не выдаёт частичное число за общее");
+  assert.equal(admissionsStudentsWord(1), "студент");
+  assert.equal(admissionsStudentsWord(2), "студента");
+  assert.equal(admissionsStudentsWord(5), "студентов");
+  assert.equal(admissionsStudentsWord(21), "студент");
+  assert.equal(admissionsStudentsWord(11), "студентов");
+  assert.equal(admissionsStudentsWord(0), "студентов");
 });
 
 test("student university search keeps its rules: empty finds nothing, diacritics and apostrophes fold", () => {

@@ -23,3 +23,24 @@ export function filterAdmissionsCases<T extends Parameters<typeof admissionsCase
 export function admissionsCaseFilter<T extends Parameters<typeof admissionsCaseSearchFields>[0]>(rows: readonly T[]): (query: string) => readonly T[] {
   return searchFilter(rows, admissionsCaseSearchFields);
 }
+
+/** «1 студент», «2 студента», «5 студентов» — как в шапке «Воронки поступления». */
+export function admissionsStudentsWord(count: number): string {
+  const tail = count % 100;
+  if (tail >= 11 && tail <= 14) return "студентов";
+  if (count % 10 === 1) return "студент";
+  return count % 10 >= 2 && count % 10 <= 4 ? "студента" : "студентов";
+}
+
+/**
+ * Сколько дел сейчас на доске под поиском. Страна, куратор и остальные фильтры уже отобраны в `rows`.
+ * Усечённое чтение (больше предела доски) точного числа не даёт — `null`.
+ */
+export function admissionsBoardStudentTotal<T extends Parameters<typeof admissionsCaseSearchFields>[0]>(
+  rows: readonly T[],
+  query: string,
+  truncated: boolean,
+): number | null {
+  if (truncated) return null;
+  return filterAdmissionsCases(rows, query).length;
+}

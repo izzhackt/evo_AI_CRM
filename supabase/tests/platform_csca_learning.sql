@@ -879,25 +879,30 @@ SELECT pg_temp.p285_assert(
       pg_temp.p285_id(974))) = '42501',
   'a report is idempotent by request id; blank, 501-character and unknown-item reports are refused');
 
-SELECT pg_temp.p285_assert(
-  platform.set_learning_target_session_v1('csca-math', '2026-12') ->> 'targetSessionKey' = '2026-12'
-    AND platform.learning_track_home_v1('csca-math') ->> 'targetSessionKey' = '2026-12'
-    AND pg_temp.p285_error('SELECT platform.set_learning_target_session_v1(''csca-math'', ''2030-01'')') = '22023'
-    AND platform.set_learning_target_session_v1('csca-math', NULL) -> 'targetSessionKey' = 'null'::JSONB,
-  'the target session is stored per Student and track; unknown sessions are refused');
 RESET ROLE;
--- A session that has already ended (by the Bishkek date) is neither listed on
--- the home nor accepted as the target.
+-- The target-session checks need a coming and an ended session on any day. The
+-- published calendar runs out, so the suite adds its own two, dated from today
+-- (Bishkek) and rolled back with it. A session key names the exam month.
+SELECT to_char(:'p285_today'::DATE + 40, 'YYYY-MM') AS p285_coming,
+  to_char(:'p285_today'::DATE - 400, 'YYYY-MM') AS p285_ended \gset
 INSERT INTO platform_private.csca_exam_sessions (session_key, exam_from, exam_to, source_url, verified_on)
-VALUES ('2026-06', '2026-06-13', '2026-06-14', 'https://csca.cn/about/examintro', '2026-10-16');
-SET request.jwt.claims TO :'p285_student_a';
+SELECT to_char(exam_day, 'YYYY-MM'), exam_day, exam_day, 'https://csca.cn/about/examintro', :'p285_today'::DATE
+FROM (VALUES (:'p285_today'::DATE + 40), (:'p285_today'::DATE - 400)) AS session(exam_day);
 SET ROLE authenticated;
 SELECT pg_temp.p285_assert(
-  pg_temp.p285_failure('SELECT platform.set_learning_target_session_v1(''csca-math'', ''2026-06'')')
+  platform.set_learning_target_session_v1('csca-math', :'p285_coming') ->> 'targetSessionKey' = :'p285_coming'
+    AND platform.learning_track_home_v1('csca-math') ->> 'targetSessionKey' = :'p285_coming'
+    AND pg_temp.p285_error('SELECT platform.set_learning_target_session_v1(''csca-math'', ''2999-01'')') = '22023'
+    AND platform.set_learning_target_session_v1('csca-math', NULL) -> 'targetSessionKey' = 'null'::JSONB,
+  'the target session is stored per Student and track; unknown sessions are refused');
+-- A session that has already ended (by the Bishkek date) is neither listed on
+-- the home nor accepted as the target.
+SELECT pg_temp.p285_assert(
+  pg_temp.p285_failure(format('SELECT platform.set_learning_target_session_v1(''csca-math'', %L)', :'p285_ended'))
       = '22023:Invalid learning session'
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(platform.learning_track_home_v1('csca-math') -> 'sessions') session
-      WHERE session ->> 'sessionKey' = '2026-06')
-    AND platform.set_learning_target_session_v1('csca-math', '2027-01') ->> 'targetSessionKey' = '2027-01'
+      WHERE session ->> 'sessionKey' = :'p285_ended')
+    AND platform.set_learning_target_session_v1('csca-math', :'p285_coming') ->> 'targetSessionKey' = :'p285_coming'
     AND platform.set_learning_target_session_v1('csca-math', NULL) -> 'targetSessionKey' = 'null'::JSONB,
   'a session that has ended is refused as the target, a coming one is accepted');
 RESET ROLE;
@@ -933,7 +938,7 @@ INSERT INTO p285_calls (sql) VALUES
     pg_temp.p285_id(984))),
   ('SELECT platform.learning_track_progress_v1(''csca-math'')'),
   (format('SELECT platform.report_learning_item_v1(''csca-math'', ''csca-math-exp-log-001'', ''x'', %L)', pg_temp.p285_id(985))),
-  ('SELECT platform.set_learning_target_session_v1(''csca-math'', ''2026-12'')'),
+  (format('SELECT platform.set_learning_target_session_v1(''csca-math'', %L)', :'p285_coming')),
   -- Invalid arguments still answer 42501 to everyone who is not the Student.
   ('SELECT platform.learning_track_home_v1(''nope'')'),
   ('SELECT platform.learning_modules_v2(''nope'')'),
@@ -945,8 +950,8 @@ INSERT INTO p285_calls (sql) VALUES
     pg_temp.p285_id(992))),
   (format('SELECT platform.report_learning_item_v1(''nope'', ''csca-math-exp-log-001'', ''x'', %L)', pg_temp.p285_id(993))),
   (format('SELECT platform.report_learning_item_v1(''csca-math'', ''csca-math-exp-log-001'', ''  '', %L)', pg_temp.p285_id(994))),
-  ('SELECT platform.set_learning_target_session_v1(''nope'', ''2026-12'')'),
-  ('SELECT platform.set_learning_target_session_v1(''csca-math'', ''2030-01'')');
+  (format('SELECT platform.set_learning_target_session_v1(''nope'', %L)', :'p285_coming')),
+  ('SELECT platform.set_learning_target_session_v1(''csca-math'', ''2999-01'')');
 
 CREATE TEMP TABLE p285_peer_calls (sql TEXT NOT NULL);
 GRANT SELECT ON p285_peer_calls TO authenticated;
@@ -1074,7 +1079,7 @@ SELECT platform.save_learning_test_v1(:'p285_b_attempt', 1,
   jsonb_build_object('csca-math-exp-log-007', CASE WHEN :'p285_keys'::JSONB ->> 'csca-math-exp-log-007' = 'a' THEN 'b' ELSE 'a' END),
   '[]', '{"csca-math-exp-log-007": 30}', pg_temp.p285_id(1002)) IS NOT NULL AS ok \gset
 SELECT platform.complete_learning_test_v1(:'p285_b_attempt', 2, pg_temp.p285_id(1003)) IS NOT NULL AS ok \gset
-SELECT platform.set_learning_target_session_v1('csca-math', '2027-01') IS NOT NULL AS ok \gset
+SELECT platform.set_learning_target_session_v1('csca-math', :'p285_coming') IS NOT NULL AS ok \gset
 SELECT platform.report_learning_item_v1('csca-math', 'csca-math-exp-log-007', 'Проверьте вариант b.',
   pg_temp.p285_id(1004)) IS NOT NULL AS ok \gset
 RESET ROLE;

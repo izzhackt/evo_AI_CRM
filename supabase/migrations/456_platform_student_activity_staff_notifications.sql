@@ -10,7 +10,9 @@
 --     получатель ещё раз проверяется staff_can_access(case.read.full) к самому делу.
 --  2. Новый вид staff_notifications.kind = 'student_document' и колонка document_slot_id (пункт чек-листа). Триггер на
 --     platform.document_versions: версия, которую прислал сам студент дела, создаёт уведомление каждому получателю
---     (ключ события 'student-document:<версия>'). Версии, загруженные сотрудником, уведомлений не создают.
+--     (ключ события 'student-document:<версия>'). Строка версии появляется ещё при начале загрузки (резерв, 447), поэтому
+--     триггер стоит не на вставке, а на приёме файла: pending → verified и clean (115). Сорванная или заражённая загрузка
+--     уведомления не даёт. Версии, загруженные сотрудником, уведомлений не создают.
 --  3. Сообщение студента в чате дела (191 / 330): кроме куратора, как раньше, уведомление получают и сотрудники направления.
 --     Сообщения сотрудников по-прежнему уведомляют только куратора. Ветка студента (330) не меняется.
 --  4. Видимость (обе формы) и страница уведомлений: 'student_document' видна тому, кто читает дело целиком; в строке
@@ -107,7 +109,7 @@ ALTER TABLE platform.staff_notifications
   ),
   ADD CONSTRAINT staff_notifications_document_slot_check CHECK (kind = 'student_document' OR document_slot_id IS NULL);
 
--- Версия документа от самого студента дела: уведомление получателям «по делу».
+-- Принятый файл от самого студента дела: уведомление получателям «по делу».
 CREATE FUNCTION platform_private.notify_student_document_version()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
@@ -129,8 +131,10 @@ $$;
 REVOKE ALL ON FUNCTION platform_private.notify_student_document_version()
 FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 CREATE TRIGGER document_versions_notify_student_upload
-  AFTER INSERT ON platform.document_versions
-  FOR EACH ROW EXECUTE FUNCTION platform_private.notify_student_document_version();
+  AFTER UPDATE OF integrity_status, malware_status ON platform.document_versions
+  FOR EACH ROW
+  WHEN (OLD.integrity_status = 'pending' AND NEW.integrity_status = 'verified' AND NEW.malware_status = 'clean')
+  EXECUTE FUNCTION platform_private.notify_student_document_version();
 
 -- ---------------------------------------------------------------------------
 -- 3) Сообщение студента в чате дела: и куратору, и сотрудникам направления. Точечная замена (тело 330) с проверкой якоря.

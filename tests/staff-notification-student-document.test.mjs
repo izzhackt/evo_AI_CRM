@@ -30,7 +30,9 @@ test("456 notifies the curator and the direction staff, never the author, and on
   assert.match(migration, /a\.scope_kind = 'direction' AND c\.admissions_direction IS NOT NULL AND a\.scope_key = c\.admissions_direction/u);
   assert.match(migration, /candidate\.membership_id IS DISTINCT FROM p_author/u);
   assert.match(migration, /c\.student_membership_id = NEW\.submitted_by_membership_id/u);
-  assert.match(migration, /AFTER INSERT ON platform\.document_versions/u);
+  // Строка версии создаётся при начале загрузки: уведомлять можно только о принятом файле.
+  assert.match(migration, /AFTER UPDATE OF integrity_status, malware_status ON platform\.document_versions[\s\S]*?NEW\.integrity_status = 'verified' AND NEW\.malware_status = 'clean'/u);
+  assert.doesNotMatch(migration, /AFTER INSERT ON platform\.document_versions/u);
   // Сообщение студента — всем «по делу»; сообщение сотрудника — только куратору, как прежде.
   assert.match(migration, /IF student_id IS NOT NULL AND NEW\.author_membership_id = student_id THEN[\s\S]*case_attention_recipients/u);
   assert.match(migration, /a456_already_applied/u);

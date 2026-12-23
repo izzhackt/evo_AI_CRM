@@ -4,8 +4,9 @@
 -- no push, no production action.
 --
 -- Proves:
---  1. a document version the Student uploads notifies the curator and the staff with the case's direction, once each;
---     the System Admin, staff of another direction and the Student himself get nothing;
+--  1. a file the Student uploads notifies the curator and the staff with the case's direction, once each, and only when the
+--     file is accepted (verified and clean): a started or a failed upload is silent; the System Admin, staff of another
+--     direction and the Student himself get nothing;
 --  2. a version uploaded by staff notifies nobody;
 --  3. a chat message of the Student notifies the curator and the direction staff; a message of the direction staff
 --     notifies only the curator, as before 456;
@@ -41,6 +42,22 @@ BEGIN
     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT;
     RETURN jsonb_build_object('error', v_state, 'message', v_message);
   END;
+END
+$$;
+-- The scanner accepts a version: the proof row is written without its finalization (replica), the update runs the triggers.
+CREATE FUNCTION pg_temp.a456_accept(p_version INTEGER, p_sha TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO platform_private.document_malware_scan_attestations(id, request_id, organization_id, student_case_id, document_slot_id,
+    document_version_id, upload_finalization_id, scanned_sha256_hex, scanner_engine, scanner_engine_version,
+    scanner_signature_version, scanner_protocol, scanned_at)
+  VALUES (pg_temp.a456_id(p_version + 5000), pg_temp.a456_id(p_version + 6000), pg_temp.a456_id(1), pg_temp.a456_id(401),
+    pg_temp.a456_id(821), pg_temp.a456_id(p_version), pg_temp.a456_id(p_version + 7000), p_sha, 'ClamAV', '1.4.2', '27500',
+    'clamd-zinstream-v1', statement_timestamp());
+  SET LOCAL session_replication_role = origin;
+  UPDATE platform.document_versions SET integrity_status = 'verified', malware_status = 'clean',
+    malware_scan_attestation_id = pg_temp.a456_id(p_version + 5000), validation_updated_at = statement_timestamp()
+  WHERE organization_id = pg_temp.a456_id(1) AND id = pg_temp.a456_id(p_version);
 END
 $$;
 -- Recipients of a kind in case 401, as sorted membership numbers.
@@ -146,7 +163,16 @@ SELECT pg_temp.a456_assert(
 INSERT INTO platform.document_versions(id, organization_id, student_case_id, document_slot_id, version_no, original_filename,
   declared_mime_type, byte_size, sha256_hex, ingest_evidence_ref, submitted_by_membership_id) VALUES
   (pg_temp.a456_id(921), pg_temp.a456_id(1), pg_temp.a456_id(401), pg_temp.a456_id(821), 1, 'passport.pdf', 'application/pdf',
-    128, repeat('a', 64), 'a456-synthetic', pg_temp.a456_id(305));
+    128, repeat('a', 64), 'a456-synthetic', pg_temp.a456_id(305)),
+  (pg_temp.a456_id(923), pg_temp.a456_id(1), pg_temp.a456_id(401), pg_temp.a456_id(821), 3, 'broken.pdf', 'application/pdf',
+    128, repeat('c', 64), 'a456-synthetic', pg_temp.a456_id(305));
+SELECT pg_temp.a456_assert(NOT EXISTS (SELECT 1 FROM platform.staff_notifications WHERE kind = 'student_document'),
+  'a started upload notifies nobody yet');
+UPDATE platform.document_versions SET integrity_status = 'failed', validation_updated_at = statement_timestamp()
+  WHERE id = pg_temp.a456_id(923);
+SELECT pg_temp.a456_assert(NOT EXISTS (SELECT 1 FROM platform.staff_notifications WHERE kind = 'student_document'),
+  'a failed upload notifies nobody');
+SELECT pg_temp.a456_accept(921, repeat('a', 64));
 SELECT pg_temp.a456_assert(pg_temp.a456_recipients('student_document', 'student-document:' || pg_temp.a456_id(921)) = '302,303',
   'the Student''s upload notifies the curator and the China staff: '
     || pg_temp.a456_recipients('student_document', 'student-document:' || pg_temp.a456_id(921)));
@@ -161,6 +187,7 @@ INSERT INTO platform.document_versions(id, organization_id, student_case_id, doc
   declared_mime_type, byte_size, sha256_hex, ingest_evidence_ref, submitted_by_membership_id) VALUES
   (pg_temp.a456_id(922), pg_temp.a456_id(1), pg_temp.a456_id(401), pg_temp.a456_id(821), 2, 'passport-2.pdf', 'application/pdf',
     128, repeat('b', 64), 'a456-synthetic', pg_temp.a456_id(302));
+SELECT pg_temp.a456_accept(922, repeat('b', 64));
 SELECT pg_temp.a456_assert(pg_temp.a456_recipients('student_document', 'student-document:' || pg_temp.a456_id(922)) = '',
   'a version uploaded by staff notifies nobody');
 

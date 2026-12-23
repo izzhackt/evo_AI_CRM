@@ -8413,6 +8413,32 @@ SQL
       exit 1
     fi
   fi
+  # «Исправить имя, телефон, почту в карточке» (migration 457, 23.12.2026). Matched by name. Right after it a second apply
+  # refuses (a457_already_applied), then the suite, insisting on its marker: who may edit, the copies of the same name that
+  # follow, another client's number or e-mail, stale values, all or nothing, replay, the audit event without personal data.
+  if [[ "$(basename "$migration")" == *_platform_person_contact_edit.sql ]]; then
+    t457_again_log="$(mktemp -t evo-t457-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t457_again_log" 2>&1; then
+      echo "migration 457 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a457_already_applied" "$t457_again_log"; then
+      echo "a second apply of migration 457 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t457_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t457_again_log"
+    person_contact_edit_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_person_contact_edit.sql </dev/null)"
+    printf '%s\n' "$person_contact_edit_log"
+    if ! grep -q 'A457_PERSON_CONTACT_EDIT_SUITE_PASSED' <<<"$person_contact_edit_log"; then
+      echo "platform_person_contact_edit.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

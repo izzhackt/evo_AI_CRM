@@ -22,6 +22,7 @@ import { CaseHeader, type CaseHeaderInput } from "./CaseHeader";
 import { CaseMoreMenu } from "./CaseMoreMenu";
 import { CaseOverview, type CaseOverviewInput } from "./CaseOverview";
 import { LeadNoteComposer } from "./LeadNoteComposer";
+import { PersonDetailsEdit } from "./PersonDetailsEdit";
 import {
   caseApplicationLines,
   caseChecklistCounts,
@@ -196,6 +197,8 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
           </>}
         />
       ) : null}
+      {!preview && !assignOnly && staffHasPermission(actor, "profile.manage")
+        ? <PersonDetailsEdit subject="case" id={caseId} className={ICON_ACTION} /> : null}
       <CaseMoreMenu
         studentCaseId={caseId}
         name={profile.person}

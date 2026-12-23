@@ -7,7 +7,8 @@ export type StaffNotificationKind =
   | "task_due"
   | "case_message"
   | "student_receipt"
-  | "ai_notice";
+  | "ai_notice"
+  | "student_document";
 export type StaffNotification = Readonly<{
   id: string;
   kind: StaffNotificationKind;
@@ -114,6 +115,10 @@ export function decodeStaffNotifications(value: unknown): StaffNotificationPage 
       href = row.receipt_proof === true
         ? `/profile?case=${row.student_case_id}&tab=money`
         : `/profile?case=${row.student_case_id}&tab=money#case-receipts`;
+    } else if (row.kind === "student_document") {
+      // Студент сам загрузил файл в пункт чек-листа (миграция 456): ведёт на документы дела.
+      if (!isStaffNotificationId(row.student_case_id)) return fail();
+      href = `/profile?case=${row.student_case_id}&tab=documents`;
     } else if (row.kind === "ai_notice") {
       // Сообщение ИИ-агента (миграция 449): не задача и ни к чему не привязано, ведёт на главную роли.
       if (optionalText(row.ai_title, 200) === null || optionalText(row.ai_body, 3000) === null) return fail();

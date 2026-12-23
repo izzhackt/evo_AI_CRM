@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import { CARD_FRAME } from "@/components/kit/card-classes";
 import { KeyFacts } from "@/components/kit/KeyFacts";
 import { formatStudentApplicationAnswers, submittedDate } from "@/lib/student-application-presentation";
+import { PROFILE_GROUPS, PROFILE_GROUP_LABELS } from "@/lib/student-profile-fields";
+import { profileGroupFields } from "@/lib/v3/student-info-fields";
 
+import { StudentInfoEdit } from "../../StudentInfoEdit";
 import { StudentProfileFields } from "../../StudentProfileFields";
 import type { PersonProfile, ProfileDraft } from "../../types";
 import { MoreSheet } from "../MoreSheet";
@@ -33,6 +36,13 @@ export function AnketaNext({ profile, draft, fieldsRequestId, fieldsReadOnly, do
   const otherFacts = interestNeeded(profile)
     ? <Suspense fallback={<p role="status" className="t-body-compact text-fg-3">Загружаем…</p>}><AnketaOtherFactsLoader profile={profile} draft={draft} /></Suspense>
     : <AnketaOtherFacts profile={profile} draft={draft} interest={null} />;
+  // «Изменить» у каждого раздела анкеты: все его поля сразу (458). Проверка по одному полю с документом - ниже, как была.
+  const fields = draft.profileFields;
+  const groupActions = fields?.profile && fields.canReview && !fieldsReadOnly
+    ? Object.fromEntries(PROFILE_GROUPS.map((group) => [group, (
+        <StudentInfoEdit key={group} caseId={fields.studentCaseId} revision={fields.profile?.revision ?? 0} title={PROFILE_GROUP_LABELS[group]} fields={profileGroupFields(fields, group)} />
+      )]))
+    : undefined;
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4" data-testid="v3-anketa">
       {application ? (
@@ -57,6 +67,7 @@ export function AnketaNext({ profile, draft, fieldsRequestId, fieldsReadOnly, do
           sourceVersions={draft.profileFieldSources}
           documentsHref={documentsHref}
           routeHref={routeHref}
+          groupActions={groupActions}
         />
       ) : null}
       {other && draft.profileFields ? (

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -69,40 +69,38 @@ export function PersonDetailsEdit({ subject, id, className }: Readonly<{ subject
   }
 
   return (
-    <>
-      <button type="button" className={className} title="Изменить" aria-haspopup="dialog" onClick={show} data-testid="v3-person-edit">
+    <Dialog open={open} onOpenChange={(next) => { if (next) void show(); else if (!pending) setOpen(false); }}>
+      <DialogTrigger className={className} title="Изменить" data-testid="v3-person-edit">
         <PencilIcon aria-hidden="true" className="size-[18px] shrink-0" />
         <span className="sr-only sm:not-sr-only">Изменить</span>
-      </button>
-      <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
-        <DialogContent className="max-w-md" data-testid="v3-person-edit-dialog">
-          <DialogTitle className="t-record-title">{subject === "lead" ? "Данные лида" : "Данные студента"}</DialogTitle>
-          <DialogDescription className="sr-only">Исправьте данные и сохраните.</DialogDescription>
-          {contact ? (
-            <form onSubmit={save} noValidate aria-busy={pending} className="grid gap-4">
-              <Field label="Имя"><Input name="name" defaultValue={contact.name} autoComplete="off" maxLength={160} /></Field>
-              {contact.hasContact ? <>
-                <Field label="Телефон"><Input name="phone" type="tel" inputMode="tel" defaultValue={contact.phone ?? ""} autoComplete="off" placeholder="+996 555 123 456" /></Field>
-                <Field label="Почта"><Input name="email" type="email" inputMode="email" defaultValue={contact.email ?? ""} autoComplete="off" placeholder="name@example.com" /></Field>
-              </> : null}
-              {subject === "lead" ? (
-                <Field label="Направление">
-                  <NativeSelect name="direction" defaultValue={contact.direction ?? ""}>
-                    <option value="">Не выбрано</option>
-                    {Object.entries(LEAD_DIRECTIONS).map(([code, word]) => <option key={code} value={code}>{word}</option>)}
-                  </NativeSelect>
-                </Field>
-              ) : null}
-              {refusal ? <p role="alert" className="t-meta text-danger">{refusal}</p> : null}
-              <div className="flex justify-end gap-2 pt-1">
-                <Button type="button" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>Отмена</Button>
-                <Button type="submit" disabled={pending}>{pending ? "Сохраняем…" : "Сохранить"}</Button>
-              </div>
-            </form>
-          ) : refusal ? <p role="alert" className="t-body-compact text-danger">{refusal}</p>
-            : <p role="status" className="t-body-compact text-fg-2">Загружаем…</p>}
-        </DialogContent>
-      </Dialog>
-    </>
+      </DialogTrigger>
+      <DialogContent className="max-w-md" data-testid="v3-person-edit-dialog">
+        <DialogTitle className="t-record-title">{subject === "lead" ? "Данные лида" : "Данные студента"}</DialogTitle>
+        <DialogDescription className="sr-only">Исправьте данные и сохраните.</DialogDescription>
+        {contact ? (
+          <form onSubmit={save} noValidate aria-busy={pending} className="grid gap-4">
+            <Field label="Имя"><Input name="name" defaultValue={contact.name} autoComplete="off" maxLength={160} /></Field>
+            {contact.hasContact ? <>
+              <Field label="Телефон"><Input name="phone" type="tel" inputMode="tel" defaultValue={contact.phone ?? ""} autoComplete="off" placeholder="+996 555 123 456" /></Field>
+              <Field label="Почта"><Input name="email" type="email" inputMode="email" defaultValue={contact.email ?? ""} autoComplete="off" placeholder="name@example.com" /></Field>
+            </> : null}
+            {subject === "lead" ? (
+              <Field label="Направление">
+                <NativeSelect name="direction" defaultValue={contact.direction ?? ""}>
+                  <option value="">Не выбрано</option>
+                  {Object.entries(LEAD_DIRECTIONS).map(([code, word]) => <option key={code} value={code}>{word}</option>)}
+                </NativeSelect>
+              </Field>
+            ) : null}
+            {refusal ? <p role="alert" className="t-meta text-danger">{refusal}</p> : null}
+            <div className="flex justify-end gap-2 pt-1">
+              <Button type="button" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>Отмена</Button>
+              <Button type="submit" disabled={pending}>{pending ? "Сохраняем…" : "Сохранить"}</Button>
+            </div>
+          </form>
+        ) : refusal ? <p role="alert" className="t-body-compact text-danger">{refusal}</p>
+          : <p role="status" className="t-body-compact text-fg-2">Загружаем…</p>}
+      </DialogContent>
+    </Dialog>
   );
 }

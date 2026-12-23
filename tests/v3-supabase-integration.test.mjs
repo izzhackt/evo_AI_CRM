@@ -89,6 +89,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     // today-source.ts / today-queue.ts / sales-dynamics-source.ts /
     // sales-board-funnel.ts below.
     "period.ts",
+    "person-contact-source.ts", // «Изменить»: имя и контакты лида и студента (457, 23.12.2026): RPC от имени сотрудника
     "personal-calendar-contract.ts", // #963 (21.09.2026)
     "pipeline-return.ts", // #1064 (26.09.2026)
     "pipeline-source.ts",
@@ -133,6 +134,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "student-application-source.ts",
     "student-assessment-source.ts",
     "student-debts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "student-info-fields.ts", // «Изменить»: поля разделов сведений студента (458, 23.12.2026): чистая модель без Supabase
     "student-receipts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "student-search-readers.ts", // чтения Ctrl+K и предупреждения о дубле (07.11.2026)
     "students-coverage-source.ts", // #1050 (24.09.2026)
@@ -211,6 +213,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "pending-receipts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     // operations-source.ts retired by #1067 (26.09.2026): see the file
     // inventory above.
+    "person-contact-source.ts", // «Изменить»: имя и контакты лида и студента (457, 23.12.2026)
     "pipeline-source.ts",
     "portal-source.ts",
     "portal-usage-source.ts", // 410 (08.12.2026)

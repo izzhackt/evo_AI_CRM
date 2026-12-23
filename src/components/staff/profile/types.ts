@@ -1,6 +1,7 @@
 import type { FixedRole } from "@/lib/fixed-role-policy";
 import type { DocumentChecklistKey } from "@/lib/portal/document-catalog";
 import type { StudentApplication } from "@/lib/student-application-contract";
+import type { StudentInfoSections } from "@/lib/student-info-contract";
 import type {
   PlatformApplicationQueueRow,
   PlatformStudentCaseView,
@@ -329,6 +330,8 @@ export type ProfileDraft = Readonly<{
   provider: string | null;
   person: readonly Fact[];
   study: readonly Fact[];
+  /** «Изменить» в «Других сведениях дела» (458); null - нет права, просмотр роли или это лид. */
+  infoEdit: StudentInfoSections | null;
   /** null means this section was not authorized/loaded, not an absent profile. */
   profileFields: PlatformStudentProfileFieldsSnapshot | null;
   studentApplication: StudentApplication | null;

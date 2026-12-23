@@ -1,7 +1,13 @@
 import { KeyFacts, type KeyFact } from "@/components/kit/KeyFacts";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { readLeadInterestState, type LeadInterestState } from "../../LeadInterestFact";
+import { PersonDetailsEdit } from "../../PersonDetailsEdit";
+import { StudentInfoEdit } from "../../StudentInfoEdit";
 import type { PersonProfile, ProfileDraft } from "../../types";
+
+const HEAD = "mb-2 flex items-center justify-between gap-3";
 
 /** Нужно ли читать «Интересует»: у студента, пришедшего из лида (`profile.leadId`), как у прежней строки «Учёба и планы». */
 export const interestNeeded = (profile: PersonProfile): boolean => profile.student && profile.leadId !== null;
@@ -21,7 +27,7 @@ export async function AnketaOtherFactsLoader({ profile, draft }: Readonly<{ prof
 export function otherFactsShown(profile: PersonProfile, draft: ProfileDraft): boolean {
   const person = [profile.phone, profile.email].some(Boolean) || draft.person.some((fact) => fact.value !== null);
   const study = draft.study.some((fact) => fact.value !== null) || (profile.student && profile.leadId !== null);
-  return person || study || Boolean(profile.qualification);
+  return person || study || Boolean(profile.qualification) || Boolean(draft.infoEdit);
 }
 
 /**
@@ -30,17 +36,39 @@ export function otherFactsShown(profile: PersonProfile, draft: ProfileDraft): bo
  * видела их внутри карточки или панели.
  */
 export function AnketaOtherFacts({ profile, draft, interest }: Readonly<{ profile: PersonProfile; draft: ProfileDraft; interest: LeadInterestState | null }>) {
-  const person: KeyFact[] = [{ label: "Телефон", value: profile.phone }, { label: "Почта", value: profile.email }, ...draft.person];
+  const edit = draft.infoEdit;
+  const contacts: KeyFact[] = [{ label: "Телефон", value: profile.phone }, { label: "Почта", value: profile.email }];
+  // С правом правки контакты стоят своим разделом: их пишет другая команда (имя, телефон, почта - 457).
+  const person: KeyFact[] = edit ? [...draft.person] : [...contacts, ...draft.person];
   const study: KeyFact[] = [
     ...(interest ? [{ label: "Интересует", value: interestValue(interest) }] : []),
     ...draft.study,
   ];
-  const hasPerson = person.some((fact) => fact.value);
-  const hasStudy = study.some((fact) => fact.value);
+  const hasPerson = Boolean(edit) || person.some((fact) => fact.value);
+  const hasStudy = Boolean(edit) || study.some((fact) => fact.value);
   return (
     <div className="grid grid-cols-1 gap-5" data-testid="v3-anketa-other">
-      {hasPerson ? <section aria-labelledby="anketa-person"><h3 id="anketa-person" className="mb-2 t-item text-fg">Человек</h3><KeyFacts facts={person} columns={2} /></section> : null}
-      {hasStudy ? <section aria-labelledby="anketa-study"><h3 id="anketa-study" className="mb-2 t-item text-fg">Учёба и планы</h3><KeyFacts facts={study} columns={2} /></section> : null}
+      {edit ? (
+        <section aria-labelledby="anketa-contacts">
+          <div className={HEAD}><h3 id="anketa-contacts" className="t-item text-fg">Имя и контакты</h3>
+            <PersonDetailsEdit subject="case" id={edit.caseId} className={cn(buttonVariants({ variant: "ghost" }), "px-3")} /></div>
+          <KeyFacts facts={contacts} columns={2} />
+        </section>
+      ) : null}
+      {hasPerson ? (
+        <section aria-labelledby="anketa-person">
+          <div className={HEAD}><h3 id="anketa-person" className="t-item text-fg">Человек</h3>
+            {edit ? <StudentInfoEdit caseId={edit.caseId} revision={edit.revision} title="Человек" fields={edit.person} /> : null}</div>
+          <KeyFacts facts={person} columns={2} />
+        </section>
+      ) : null}
+      {hasStudy ? (
+        <section aria-labelledby="anketa-study">
+          <div className={HEAD}><h3 id="anketa-study" className="t-item text-fg">Учёба и планы</h3>
+            {edit ? <StudentInfoEdit caseId={edit.caseId} revision={edit.revision} title="Учёба и планы" fields={edit.study} /> : null}</div>
+          <KeyFacts facts={study} columns={2} />
+        </section>
+      ) : null}
       {profile.qualification ? (
         <section aria-labelledby="anketa-qualification">
           <h3 id="anketa-qualification" className="mb-2 t-item text-fg">Что выяснили при квалификации</h3>

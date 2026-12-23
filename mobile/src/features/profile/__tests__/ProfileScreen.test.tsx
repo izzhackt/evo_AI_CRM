@@ -420,7 +420,7 @@ describe("«Страна поступления» в «Настройках»: �
 describe("карточка студента наверху «Профиля» (G16)", () => {
   it("у студента на сопровождении имя и страна, служебного этапа нет (10.12.2026); круга с буквой имени нет", async () => {
     const { transport } = fakeTransport(
-      handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] }),
+      handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW], student_portal_tasks: [] }),
     );
     await renderPortal(<ProfileScreen />, testApi(transport));
     expect(await screen.findByText("Малайзия")).toBeTruthy();
@@ -448,7 +448,7 @@ describe("карточка студента наверху «Профиля» (G
 
   it("KY: название страны на кыргызском, этапа нет", async () => {
     const { transport } = fakeTransport(
-      handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] }),
+      handlers({ student_country_choice_v1: saved("MY"), student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW], student_portal_tasks: [] }),
     );
     await renderPortal(<ProfileScreen />, testApi(transport), "ky");
     expect(await screen.findByTestId("profile-chips")).toHaveTextContent(/^Малайзия$/);

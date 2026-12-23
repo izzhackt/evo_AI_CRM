@@ -224,7 +224,7 @@ function TaskComposerModal({
   // Without "task.assign" the actor may only assign a case task to
   // themselves -- the same guard the case task command enforces.
   const canAssignCaseTask = staffHasPermission(actor, "task.assign");
-  // «Видимость студенту» — только с отдельным правом; иначе задача скрыта от студента.
+  // «Показать студенту» — только с отдельным правом; иначе задача скрыта от студента.
   const canChangeVisibility = staffHasPermission(actor, "task.visibility.manage");
   const caseAssigneeOptions = candidatesReady
     ? (canAssignCaseTask ? caseCandidates.assignees : caseCandidates.assignees.filter((person) => person.membershipId === actorMembershipId))
@@ -341,7 +341,7 @@ function TaskComposerModal({
     request_conflict: "Это уже отправлялось. Проверьте список задач, прежде чем создавать снова.",
     unavailable: "Не удалось подтвердить сохранение. Проверьте список задач и повторите.",
   };
-  const extrasLabel = caseMode ? (canChangeVisibility ? "Приоритет и видимость" : "Приоритет") : "Описание и приоритет";
+  const extrasLabel = caseMode ? "Приоритет" : "Описание и приоритет";
 
   return <dialog ref={dialogRef} aria-labelledby={titleId} className="m-auto w-[min(40rem,calc(100vw-2rem))] max-w-none rounded-card border border-border bg-surface p-0 text-fg backdrop:bg-black/45"
     onCancel={(event) => { event.preventDefault(); close(); }} data-testid="v3-task-composer-dialog">
@@ -412,6 +412,13 @@ function TaskComposerModal({
 
           <ComposerDeadlineField key={attempt} day={day} defaultDay={defaultDueDay} disabled={locked} />
 
+          {/* 23.12.2026: задача студенту видна в его кабинете и приложении («Что сделать сейчас»), поэтому галочка на виду. */}
+          {caseMode && canChangeVisibility ? <label className="flex min-h-11 cursor-pointer items-center gap-3 t-body text-fg">
+            <input type="checkbox" name="student_visible" checked={studentVisible} disabled={locked} data-testid="v3-task-student-visible"
+              onChange={(event) => setStudentVisible(event.target.checked)} className="size-5 shrink-0 accent-accent" />
+            Показать студенту: он увидит название и срок
+          </label> : null}
+
           <details className="group">
             <summary className={DISCLOSURE}>
               {extrasLabel}
@@ -427,13 +434,6 @@ function TaskComposerModal({
                   {PLATFORM_CASE_TASK_PRIORITIES.map((value) => <option key={value} value={value}>{PRIORITY_LABEL[value]}</option>)}
                 </select>
               </label>
-              {caseMode && canChangeVisibility ? <label className={LABEL}>Видимость студенту
-                <select name="student_visible" value={studentVisible ? "true" : "false"} disabled={locked}
-                  onChange={(event) => setStudentVisible(event.target.value === "true")} className={CONTROL}>
-                  <option value="false">Скрыта</option>
-                  <option value="true">Видна</option>
-                </select>
-              </label> : null}
             </div>
           </details>
         </div>

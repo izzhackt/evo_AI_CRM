@@ -12,6 +12,7 @@ import {
   type HomeDueTone,
 } from "@web/lib/portal/home-dates";
 import { formatPortalString, type PortalStrings } from "@web/lib/portal/i18n";
+import { homeCaseRows } from "@web/lib/portal/portal-decoders";
 
 import { actionHref, actionTitle, linkTarget } from "@/domain/presentation";
 import type { StudentPortalOverview } from "@/domain/portal-source";
@@ -162,14 +163,11 @@ export function homeDueStatus(dueAt: string, now: Date, lang: Lang, home: Portal
   return sharedDueStatus(dueAt, todayForTimeline(now), now, lang, home);
 }
 
-/** Сколько дел видно на карточке: первое - кнопкой, следующие строками; остальные - «Ещё действий: N» (HOME_CASE_ROWS, веб). */
-export const HOME_CASE_ROWS = 3;
-
+/** Первое дело - кнопкой, следующие строками, остальные - «Ещё действий: N»; правило общее с вебом (`homeCaseRows`). */
 export function caseRows(overview: StudentPortalOverview | null) {
   return {
     primary: overview?.studentAction ?? null,
-    next: overview ? overview.studentActions.slice(1, HOME_CASE_ROWS) : [],
-    remaining: overview ? Math.max(0, overview.studentActions.length - HOME_CASE_ROWS) : 0,
+    ...homeCaseRows(overview?.studentActions ?? []),
   };
 }
 

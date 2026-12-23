@@ -8,26 +8,27 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 describe("обзор дела", () => {
   it("читает обзор и начисления в режиме GET и собирает очередь", async () => {
-    const { transport, calls } = fakeTransport({ student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW] });
+    const { transport, calls } = fakeTransport({ student_portal_overview_v2: [OVERVIEW_ROW], student_portal_finance_v2: [PAYMENT_ROW], student_portal_tasks: [] });
     const overview = await readOverview(transport);
     expect(overview?.studentActions).toHaveLength(2);
     expect(calls.map((c) => [c.name, c.get, c.args])).toEqual(
       expect.arrayContaining([
         ["student_portal_overview_v2", true, {}],
         ["student_portal_finance_v2", true, {}],
+        ["student_portal_tasks", true, {}],
       ]),
     );
   });
   it("нет строки обзора: null (дело без плана)", async () => {
-    const { transport } = fakeTransport({ student_portal_overview_v2: [], student_portal_finance_v2: [] });
+    const { transport } = fakeTransport({ student_portal_overview_v2: [], student_portal_finance_v2: [], student_portal_tasks: [] });
     await expect(readOverview(transport)).resolves.toBeNull();
   });
   it("лишнее поле в строке: ошибка формы без данных", async () => {
-    const { transport } = fakeTransport({ student_portal_overview_v2: [{ ...OVERVIEW_ROW, leaked: "x" }], student_portal_finance_v2: [] });
+    const { transport } = fakeTransport({ student_portal_overview_v2: [{ ...OVERVIEW_ROW, leaked: "x" }], student_portal_finance_v2: [], student_portal_tasks: [] });
     await expect(readOverview(transport)).rejects.toBeInstanceOf(PortalDecodeError);
   });
   it("отказ сервера: RpcError без текста сервера", async () => {
-    const { transport } = fakeTransport({ student_portal_overview_v2: failure("42501", 403), student_portal_finance_v2: [] });
+    const { transport } = fakeTransport({ student_portal_overview_v2: failure("42501", 403), student_portal_finance_v2: [], student_portal_tasks: [] });
     const error = await readOverview(transport).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RpcError);
     expect((error as RpcError).kind).toBe("forbidden");

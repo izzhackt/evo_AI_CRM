@@ -3,31 +3,45 @@ import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 import type { Locale } from "@/lib/i18n-data";
 import { homeDueStatus } from "@/lib/portal/home-dates";
 import { formatPortalString, getPortalStrings, type PortalStrings } from "@/lib/portal/i18n";
+import { homeCaseRows } from "@/lib/portal/portal-decoders";
 import type { StudentPortalAction, StudentPortalOverview } from "@/lib/v3/portal-source";
 
 import { PortalStatus } from "../admission/PortalStatus";
 import { formatPortalMoney, studentActionDueLabel } from "../admission/presentation";
-import { HomeCardHead, HomeEmpty, HomeHint, HomeIcon } from "./HomeParts";
+import { HomeCardHead, HomeEmpty, HomeHint, HomeIcon, type HomeIconName } from "./HomeParts";
 
 type AdmissionStrings = PortalStrings<"admission">;
 
 export function actionTitle(action: StudentPortalAction, strings: AdmissionStrings): string {
   const verb = action.kind === "payment"
     ? strings.actionPayment
-    : action.kind === "upload_document"
-      ? strings.actionUpload
-      : strings.actionReplace;
+    : action.kind === "task"
+      ? strings.actionTask
+      : action.kind === "upload_document"
+        ? strings.actionUpload
+        : strings.actionReplace;
   return `${verb}: ${action.label}`;
 }
 
 export function actionHref(action: StudentPortalAction): string {
-  return action.kind === "payment"
-    ? "/portal/payments"
-    : `/portal/documents#document-${action.documentSlotId}`;
+  if (action.kind === "payment") return "/portal/payments";
+  // У задачи нет своей страницы: ответить или спросить о ней можно в чате с командой.
+  if (action.kind === "task") return "/portal/messages?view=chat";
+  return `/portal/documents#document-${action.documentSlotId}`;
 }
 
-/** Сколько дел видно на карточке: первое — кнопкой, следующие строками; остальные — «Ещё действий: N». */
-const HOME_CASE_ROWS = 3;
+function actionIcon(action: StudentPortalAction): HomeIconName {
+  return action.kind === "payment" ? "payments" : action.kind === "task" ? "todo" : "documents";
+}
+
+function actionOpenLabel(action: StudentPortalAction, strings: AdmissionStrings): string {
+  return action.kind === "payment" ? strings.openPayment : action.kind === "task" ? strings.openTask : strings.openDocument;
+}
+
+/** У двух траншей могут совпасть подпись и срок: ключ оплаты — её место в списке. */
+function actionKey(action: StudentPortalAction, index: number): string {
+  return action.kind === "payment" ? `payment-${index}` : action.kind === "task" ? `task-${action.taskId}` : action.documentSlotId;
+}
 
 /** Срок дела словом в пилюле статуса портала; цвет и слова — общее правило `homeDueStatus` (веб и приложение). */
 function DueStatus({ dueAt, today, now, locale }: Readonly<{ dueAt: string; today: string; now: Date; locale: Locale }>) {
@@ -56,8 +70,7 @@ export function HomeCase({ overview, failed, today, now, locale }: Readonly<{
   const strings = getPortalStrings("home", locale);
   const admission = getPortalStrings("admission", locale);
   const primary = overview?.studentAction ?? null;
-  const next = overview ? overview.studentActions.slice(1, HOME_CASE_ROWS) : [];
-  const remaining = overview ? Math.max(0, overview.studentActions.length - HOME_CASE_ROWS) : 0;
+  const { next, remaining } = homeCaseRows(overview?.studentActions ?? []);
   const primaryDue = primary ? studentActionDueLabel(primary) : null;
 
   return (
@@ -73,7 +86,7 @@ export function HomeCase({ overview, failed, today, now, locale }: Readonly<{
       ) : primary ? (
         <div className="pt-home-case-body">
           <span className="pt-home-case-icon" aria-hidden="true">
-            <HomeIcon name={primary.kind === "payment" ? "payments" : "documents"} />
+            <HomeIcon name={actionIcon(primary)} />
           </span>
           <div className="pt-home-case-main">
             <h3 className="pt-home-case-title">{actionTitle(primary, admission)}</h3>
@@ -99,7 +112,7 @@ export function HomeCase({ overview, failed, today, now, locale }: Readonly<{
             ) : null}
             <div className="pt-home-case-actions">
               <IntentPrefetchLink href={actionHref(primary)} className="pt-btn">
-                {primary.kind === "payment" ? admission.openPayment : admission.openDocument}
+                {actionOpenLabel(primary, admission)}
               </IntentPrefetchLink>
             </div>
           </div>
@@ -114,11 +127,10 @@ export function HomeCase({ overview, failed, today, now, locale }: Readonly<{
               {next.map((action, index) => {
                 const due = action.dueAt ? studentActionDueLabel(action) : null;
                 return (
-                  // У двух траншей могут совпасть подпись и срок: ключ оплаты — её место в списке.
-                  <li key={action.kind === "payment" ? `payment-${index}` : action.documentSlotId}>
+                  <li key={actionKey(action, index)}>
                     <IntentPrefetchLink href={actionHref(action)} className="pt-home-case-row">
                       <span className="pt-home-case-row-icon" aria-hidden="true">
-                        <HomeIcon name={action.kind === "payment" ? "payments" : "documents"} />
+                        <HomeIcon name={actionIcon(action)} />
                       </span>
                       <span className="pt-home-case-row-title">{actionTitle(action, admission)}</span>
                       {due && action.dueAt ? (

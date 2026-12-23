@@ -341,11 +341,10 @@ test("the home lifts «Мой список» next to the case and keeps the expl
   // Дело: кнопка одна, следующие два дела строками. Образец документа пробовали и сняли (18.11.2026).
   assert.doesNotMatch(homeCase, /documentGuideView|DocumentSampleFigure|pt-home-case-sample/u);
   assert.equal(homeCase.match(/className="pt-btn"/gu)?.length, 1, "one red button: the first case");
-  assert.match(homeCase, /const HOME_CASE_ROWS = 3;/u);
-  assert.match(homeCase, /overview\.studentActions\.slice\(1, HOME_CASE_ROWS\)/u);
+  assert.match(homeCase, /homeCaseRows\(overview\?\.studentActions \?\? \[\]\)/u, "the row rule is shared with the app");
   // Значок по виду дела; срок словом и цветом — общее правило `homeDueStatus` (веб и приложение, 10.12.2026):
   // просрочено — «опасно», неделя и ближе — «внимание», дальше — нейтрально.
-  assert.match(homeCase, /<HomeIcon name=\{primary\.kind === "payment" \? "payments" : "documents"\} \/>/u);
+  assert.match(homeCase, /<HomeIcon name=\{actionIcon\(primary\)\} \/>/u);
   {
     const homeRu = PORTAL_DICTIONARIES.home.ru;
     const now = new Date("2026-09-10T05:00:00Z"); // 11:00 в Бишкеке

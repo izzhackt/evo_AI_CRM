@@ -101,35 +101,35 @@ describe("уведомления", () => {
 describe("очередь действий дела", () => {
   const second = { ...PAYMENT_ROW, outstanding_minor: 7000 };
   it("нет строки: дело без плана", () => {
-    expect(buildPortalOverview([], [])).toBeNull();
-    rejects(() => buildPortalOverview([OVERVIEW_ROW, OVERVIEW_ROW], []));
-    rejects(() => buildPortalOverview({}, []));
+    expect(buildPortalOverview([], [], [])).toBeNull();
+    rejects(() => buildPortalOverview([OVERVIEW_ROW, OVERVIEW_ROW], [], []));
+    rejects(() => buildPortalOverview({}, [], []));
   });
   it("начисление с остатком встаёт в очередь по сроку: самый ранний первым", () => {
-    const overview = buildPortalOverview([OVERVIEW_ROW], [second]);
+    const overview = buildPortalOverview([OVERVIEW_ROW], [second], []);
     expect(overview?.studentActions.map((a) => a.kind)).toEqual(["replace_document", "payment"]);
     expect(overview?.studentAction?.kind).toBe("replace_document");
     const early = { ...second, due_at: "2026-08-01T08:00:00+00:00" };
-    const reordered = buildPortalOverview([OVERVIEW_ROW], [early]);
+    const reordered = buildPortalOverview([OVERVIEW_ROW], [early], []);
     expect(reordered?.studentAction).toEqual({ kind: "payment", label: "Услуги EVO", dueAt: "2026-08-01T08:00:00+00:00", amountMinor: 7000, currency: "USD" });
     expect(reordered?.studentActions).toHaveLength(2);
   });
   it("без срока в конце; оплаченные пропускаются; просроченные идут первыми", () => {
     const undated = { ...second, due_at: null };
-    expect(buildPortalOverview([OVERVIEW_ROW], [undated])?.studentActions.map((a) => a.kind)).toEqual(["replace_document", "payment"]);
-    expect(buildPortalOverview([OVERVIEW_ROW_EMPTY], [undated])?.studentAction?.dueAt).toBeNull();
+    expect(buildPortalOverview([OVERVIEW_ROW], [undated], [])?.studentActions.map((a) => a.kind)).toEqual(["replace_document", "payment"]);
+    expect(buildPortalOverview([OVERVIEW_ROW_EMPTY], [undated], [])?.studentAction?.dueAt).toBeNull();
     const paid = { ...second, paid_minor: "10000", refunded_minor: 0, outstanding_minor: 0, derived_status: "paid" };
-    expect(buildPortalOverview([OVERVIEW_ROW_EMPTY], [paid])?.studentAction).toBeNull();
+    expect(buildPortalOverview([OVERVIEW_ROW_EMPTY], [paid], [])?.studentAction).toBeNull();
     const overdue = { ...second, due_at: "2026-01-01T08:00:00+00:00", derived_status: "overdue", overdue: true };
-    expect(buildPortalOverview([OVERVIEW_ROW], [overdue])?.studentAction?.kind).toBe("payment");
+    expect(buildPortalOverview([OVERVIEW_ROW], [overdue], [])?.studentAction?.kind).toBe("payment");
   });
   it("при равных сроках порядок сохраняется: документ первым", () => {
     const same = { ...second, due_at: "2026-09-12T03:00:00+00:00" };
-    const overview = buildPortalOverview([OVERVIEW_ROW], [same]);
+    const overview = buildPortalOverview([OVERVIEW_ROW], [same], []);
     expect(overview?.studentActions.map((a) => a.kind)).toEqual(["replace_document", "payment"]);
   });
   it("сбой начислений ломает обзор целиком, как в вебе", () => {
-    rejects(() => buildPortalOverview([OVERVIEW_ROW], [{ ...PAYMENT_ROW, outstanding_minor: 1 }]));
+    rejects(() => buildPortalOverview([OVERVIEW_ROW], [{ ...PAYMENT_ROW, outstanding_minor: 1 }], []));
   });
 });
 

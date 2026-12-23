@@ -14,6 +14,7 @@ import {
   requiredTimestamp,
   requiredUuid,
   rows,
+  studentPortalTaskActions,
   type DocumentMimeType as StudentPortalDocumentMimeType,
   type StudentPortalAction,
   type StudentPortalCaseFile,
@@ -165,13 +166,15 @@ export async function readStudentPortalOverview(
 ): Promise<StudentPortalOverview | null> {
   try {
     const client = await clientFor(dependencies);
-    const [response, payments, boardStage] = await Promise.all([client.schema("platform").rpc(
+    const [response, payments, boardStage, tasks] = await Promise.all([client.schema("platform").rpc(
       "student_portal_overview_v2",
       {},
       { get: true },
-    ), readStudentPortalPayments({ ...dependencies, client }), readStudentPortalBoardStage(client)]);
+    ), readStudentPortalPayments({ ...dependencies, client }), readStudentPortalBoardStage(client),
+    client.schema("platform").rpc("student_portal_tasks", {}, { get: true })]);
     if (
       response.error ||
+      tasks.error ||
       !Array.isArray(response.data) ||
       response.data.length > 1
     ) {
@@ -179,7 +182,7 @@ export async function readStudentPortalOverview(
     }
     if (response.data.length === 0) return null;
     const overview = normalizeStudentPortalOverview(response.data[0]);
-    const choices: StudentPortalAction[] = [...overview.studentActions];
+    const choices: StudentPortalAction[] = [...overview.studentActions, ...studentPortalTaskActions(tasks.data)];
     for (const payment of payments) {
       if (payment.outstandingMinor > 0 && !["cancelled", "waived"].includes(payment.status)) {
         choices.push(Object.freeze({ kind: "payment", label: payment.label, dueAt: payment.dueAt,

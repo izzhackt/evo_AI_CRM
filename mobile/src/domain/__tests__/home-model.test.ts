@@ -1,7 +1,6 @@
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import {
-  HOME_CASE_ROWS,
   applicationSteps,
   caseRows,
   collectHomeDates,
@@ -50,7 +49,7 @@ describe("ближайшие даты", () => {
   const base = { overview: null, csca: [], admission, now: new Date("2026-09-01T00:00:00Z") } as const;
 
   it("сроки действий ведут на свои строки; сроки программ и наборов каталога в датах не участвуют", () => {
-    const overview = buildPortalOverview([OVERVIEW_ROW], [PAYMENT_ROW]);
+    const overview = buildPortalOverview([OVERVIEW_ROW], [PAYMENT_ROW], []);
     const dates = collectHomeDates({ ...base, overview });
     expect(dates.map((d) => d.title)).toEqual(["Нужно исправить: Паспорт", "Оплата: Услуги EVO"]);
     expect(dates.map((d) => d.day)).toEqual(["2026-09-12", "2026-10-01"]);
@@ -74,7 +73,7 @@ describe("ближайшие даты", () => {
 describe("отсчёт в шапке", () => {
   const home = getPortalStrings("home", "ru");
   const admission = getPortalStrings("admission", "ru");
-  const overview = buildPortalOverview([OVERVIEW_ROW], [PAYMENT_ROW]);
+  const overview = buildPortalOverview([OVERVIEW_ROW], [PAYMENT_ROW], []);
   const dated = [{ day: "2026-09-12", title: "Нужно исправить: Паспорт", href: "/documents" }, { day: "2026-10-01", title: "Оплата: Услуги EVO", href: "/payments" }];
 
   it("ближайшая дата окна и сколько до неё дней", () => {
@@ -140,7 +139,6 @@ describe("дела на карточке", () => {
   const action = (n: number) => ({ kind: "upload_document" as const, label: `Документ ${n}`, dueAt: null, documentSlotId: `slot-${n}` });
   const overviewWith = (n: number) => ({ operationalStage: "documents", studentAction: n ? action(1) : null, studentActions: Array.from({ length: n }, (_, i) => action(i + 1)), evoAction: null, curatorDisplayName: null }) as never;
   it("первое - кнопкой, ещё два строками, остальные - «Ещё действий: N» (N = всего - 3)", () => {
-    expect(HOME_CASE_ROWS).toBe(3);
     expect(caseRows(overviewWith(1))).toMatchObject({ next: [], remaining: 0 });
     const two = caseRows(overviewWith(2));
     expect(two.next.map((a) => a.label)).toEqual(["Документ 2"]);
@@ -149,6 +147,13 @@ describe("дела на карточке", () => {
     expect(five.next.map((a) => a.label)).toEqual(["Документ 2", "Документ 3"]);
     expect(five.remaining).toBe(2);
     expect(caseRows(null)).toEqual({ primary: null, next: [], remaining: 0 });
+  });
+  it("задачи студенту видны все: под «Ещё действий» их не найти", () => {
+    const task = (n: number) => ({ kind: "task" as const, taskId: `task-${n}`, label: `Задача ${n}`, dueAt: null });
+    const actions = [action(1), action(2), action(3), action(4), task(1), task(2)];
+    const rows = caseRows({ operationalStage: "documents", studentAction: action(1), studentActions: actions, evoAction: null, curatorDisplayName: null } as never);
+    expect(rows.next.map((a) => a.label)).toEqual(["Документ 2", "Документ 3", "Задача 1", "Задача 2"]);
+    expect(rows.remaining).toBe(1);
   });
 });
 

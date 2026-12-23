@@ -47,6 +47,7 @@ const at = (iso: string) => `${iso}+00:00`;
 const slot = (n: number) => `44444444-4444-4444-8444-${String(n).padStart(12, "0")}`;
 const doc = (n: number, label: string, dueAt: string | null, kind: "upload_document" | "replace_document" = "upload_document"): StudentPortalAction => ({ kind, label, dueAt: dueAt && at(dueAt), documentSlotId: slot(n) });
 const pay = (label: string, dueAt: string | null, amountMinor = 10000, currency = "USD"): StudentPortalAction => ({ kind: "payment", label, dueAt: dueAt && at(dueAt), amountMinor, currency });
+const task = (n: number, label: string, dueAt: string | null): StudentPortalAction => ({ kind: "task", taskId: slot(n), label, dueAt: dueAt && at(dueAt) });
 const overview = (actions: StudentPortalAction[], evo = false): StudentPortalOverview => ({
   operationalStage: "documents",
   studentAction: actions[0] ?? null,
@@ -72,6 +73,7 @@ type World = Readonly<{
 const WORLDS: Readonly<Record<string, World>> = {
   "дела нет: план не опубликован": { tier: "assisted", overview: null },
   "дел нет": { tier: "assisted", overview: overview([]) },
+  "задача студенту первой, ещё одна четвёртой": { tier: "assisted", overview: overview([task(21, "Принести перевод аттестата", "2026-09-10T03:00:00"), doc(1, "Паспорт", null), doc(2, "Фото", null), doc(3, "Аттестат", null), task(22, "Записаться на медосмотр", null)]) },
   "одно дело с документом через 4 дня": { tier: "assisted", overview: overview([doc(1, "Паспорт", "2026-09-12T03:00:00", "replace_document")]) },
   "оплата с суммой и сроком, просрочена на 2 дня": { tier: "assisted", overview: overview([pay("Взнос 1", "2026-09-06T08:00:00", 12550, "KGS"), doc(2, "Аттестат", "2026-09-09T03:00:00")]) },
   // Два просроченных дела: в шапке то, что просрочено дольше всех (веб и приложение сортируют по сроку по возрастанию). Новое

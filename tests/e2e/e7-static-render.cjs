@@ -962,7 +962,7 @@ async function draftProbe(browser, outDir, expect, width) {
       await dialog.locator("summary").filter({ hasText: /^Приоритет/u }).click();
       await dialog.locator('select[name="priority"]').selectOption("high");
       if (entry !== "shell") {
-        const visibility = await dialog.locator('select[name="student_visible"]').count();
+        const visibility = await dialog.locator('[name="student_visible"]').count();
         expect(label(`${journey}: no visibility selector without task.visibility.manage`), visibility === 0, { visibility });
       }
       await expectTyped(page, journey, typed, "case");

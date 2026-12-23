@@ -69,12 +69,12 @@ function HintButton({ label, open, onPress }: { label: string; open: boolean; on
 }
 
 function actionIcon(action: StudentPortalAction): LucideIcon {
-  return action.kind === "payment" ? Wallet : FileText;
+  return action.kind === "payment" ? Wallet : action.kind === "task" ? ClipboardCheck : FileText;
 }
 
-/** Что за дело одним словом над названием: «Оплата», «Загрузите документ», «Нужно исправить» (слова `actionTitle`). */
+/** Что за дело одним словом над названием: «Оплата», «Задача», «Загрузите документ», «Нужно исправить» (слова `actionTitle`). */
 function actionVerb(action: StudentPortalAction, admission: PortalStrings<"admission">): string {
-  return action.kind === "payment" ? admission.actionPayment : action.kind === "upload_document" ? admission.actionUpload : admission.actionReplace;
+  return action.kind === "payment" ? admission.actionPayment : action.kind === "task" ? admission.actionTask : action.kind === "upload_document" ? admission.actionUpload : admission.actionReplace;
 }
 
 /** Срок дела словом в пилюле: «через 5 дней», «завтра», красным «просрочено на 3 дня» (HomeCase DueStatus, веб). */
@@ -157,7 +157,7 @@ export function CaseCard({ overview, load, now }: { overview: StudentPortalOverv
             <PrimaryTerms action={primary} now={now} />
             {/* Красная кнопка только у первого дела: следующие - строками ниже. */}
             <Button
-              label={primary.kind === "payment" ? admission.openPayment : admission.openDocument}
+              label={primary.kind === "payment" ? admission.openPayment : primary.kind === "task" ? admission.openTask : admission.openDocument}
               onPress={() => go(actionHref(primary))}
               testID="case-open"
               style={SHEET_PRIMARY_BUTTON}
@@ -175,7 +175,7 @@ export function CaseCard({ overview, load, now }: { overview: StudentPortalOverv
               const status = action.dueAt ? homeDueStatus(action.dueAt, now, lang, home) : null;
               return (
                 <Pressable
-                  key={action.kind === "payment" ? `payment-${index}` : action.documentSlotId}
+                  key={action.kind === "payment" ? `payment-${index}` : action.kind === "task" ? `task-${action.taskId}` : action.documentSlotId}
                   accessibilityRole="button"
                   accessibilityLabel={`${title}${due ? `. ${admission.dueTerm} ${due}${status ? `, ${status.label}` : ""}` : ""}`}
                   onPress={() => go(actionHref(action))}

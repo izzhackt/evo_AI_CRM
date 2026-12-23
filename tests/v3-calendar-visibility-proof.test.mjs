@@ -19,7 +19,7 @@ import * as composerDraft from "../src/components/staff/tasks/composer-draft.ts"
  * «Новая задача» (`TaskComposerDialog`), что и остальные входы. Доказательство
  * видимости задачи студенту переезжает с прежней формы календаря на этот
  * диалог: без `task.visibility.manage` выбора видимости нет и команда получает
- * `student_visible=false`; с правом и у System Admin — выбор «Скрыта / Видна».
+ * `student_visible=false`; с правом и у System Admin — галочка «Показать студенту».
  */
 const require = createRequire(import.meta.url);
 const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime.js");
@@ -110,9 +110,11 @@ test("the actual dialog retains visibility selection for its explicit permission
   ]) {
     const html = render(actor);
     assert.equal([...html.matchAll(/name="student_visible"/g)].length, 1);
-    assert.match(html, /<select name="student_visible"/);
-    assert.match(html, /<option value="false" selected="">Скрыта<\/option>/);
-    assert.match(html, /<option value="true">Видна<\/option>/);
+    // 23.12.2026: галочка на виду вместо выбора «Скрыта / Видна» под «Приоритетом»; по умолчанию задача скрыта.
+    const [checkbox] = html.match(/<input[^>]*name="student_visible"[^>]*>/) ?? [];
+    assert.ok(checkbox?.includes('type="checkbox"'));
+    assert.doesNotMatch(checkbox, /\schecked/);
+    assert.match(html, /Показать студенту: он увидит название и срок/);
     assert.doesNotMatch(html, /<input type="hidden" name="student_visible"/);
   }
 });
@@ -135,8 +137,8 @@ test("the real Auth scenario binds current Admissions rights and expects no visi
   // Э7: «Создать задачу» оболочки (с днём календаря), а у кого её нет — своя кнопка календаря.
   assert.match(scenario, /page\.locator\('a\[href="\/tasks\?create=staff"\], \[data-testid="v3-calendar-new-task"\]'\)\.filter\(\{ visible: true \}\)\.first\(\)\.click\(\)/);
   assert.doesNotMatch(render(scopedAdmissions), /name="student_visible"/);
-  assert.ok(/expect\(createTask\.locator\('select\[name="student_visible"\]'\)\)\.toHaveCount\(0\)/.test(creation));
-  assert.equal(/locator\('select\[name="student_visible"\]'\)[\s\S]*?\.selectOption/.test(creation), false);
+  assert.ok(/expect\(createTask\.locator\('\[name="student_visible"\]'\)\)\.toHaveCount\(0\)/.test(creation));
+  assert.equal(/locator\('\[name="student_visible"\]'\)[\s\S]*?\.check\(/.test(creation), false);
   assert.ok(/locator\('button\[type="submit"\]'\)\.click\(\)/.test(creation));
   assert.ok(/expect\(admissionsAuthorityRow\.permissions\)\.toContain\("task\.create"\)/.test(scenario));
   assert.ok(/expect\(admissionsAuthorityRow\.permissions\)\.not\.toContain\("task\.visibility\.manage"\)/.test(scenario));

@@ -18,6 +18,7 @@ import {
   normalizeStudentPortalOverview,
   normalizeStudentPortalPayment,
   rows,
+  studentPortalTaskActions,
   type DocumentMimeType,
   type DocumentReviewDecision,
   type DocumentSlotStatus,
@@ -114,17 +115,17 @@ export function decodeNotifications(data: unknown): readonly StudentPortalNotifi
 }
 
 /**
- * Обзор дела: ответ `student_portal_overview_v2` (0 или 1 строка) и начисления.
+ * Обзор дела: ответ `student_portal_overview_v2` (0 или 1 строка), начисления и задачи студенту (`student_portal_tasks`).
  * Нет строки: `null` (дело без плана). Очередь действий как в вебе: остаток к оплате
  * (кроме отменённых и списанных) встаёт к действию с документом, самый ранний срок
  * первым, без срока в конце, при равенстве порядок сохраняется.
  */
-export function buildPortalOverview(overviewData: unknown, paymentsData: unknown): StudentPortalOverview | null {
+export function buildPortalOverview(overviewData: unknown, paymentsData: unknown, tasksData: unknown): StudentPortalOverview | null {
   if (!Array.isArray(overviewData) || overviewData.length > 1) return invalidShape();
   const payments = decodePayments(paymentsData);
   if (overviewData.length === 0) return null;
   const overview = normalizeStudentPortalOverview(overviewData[0]);
-  const choices: StudentPortalAction[] = [...overview.studentActions];
+  const choices: StudentPortalAction[] = [...overview.studentActions, ...studentPortalTaskActions(tasksData)];
   for (const payment of payments) {
     if (payment.outstandingMinor > 0 && !["cancelled", "waived"].includes(payment.status)) {
       choices.push(

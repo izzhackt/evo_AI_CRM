@@ -31,16 +31,17 @@ import {
 import { createWrite, RpcError, rpcRead, rpcWrite, type FrozenWrite, type RpcTransport } from "@/lib/rpc";
 
 /**
- * Обзор дела и начисления в одной волне; только клиент с делом на сопровождении. Колонка доски (357) — отдельным
+ * Обзор дела, начисления и задачи студенту в одной волне; только клиент с делом на сопровождении. Колонка доски (357) — отдельным
  * чтением в той же волне: её сбой не роняет обзор, путь тогда берёт первый шаг этапа.
  */
 export async function readOverview(transport: RpcTransport): Promise<StudentPortalOverview | null> {
-  const [overview, payments, board] = await Promise.all([
+  const [overview, payments, tasks, board] = await Promise.all([
     rpcRead(transport, "student_portal_overview_v2", {}, { get: true }),
     rpcRead(transport, "student_portal_finance_v2", {}, { get: true }),
+    rpcRead(transport, "student_portal_tasks", {}, { get: true }),
     rpcRead(transport, "student_portal_board_stage_v1", {}, { get: true }).catch((): null => null),
   ]);
-  const built = buildPortalOverview(overview, payments);
+  const built = buildPortalOverview(overview, payments, tasks);
   return built ? Object.freeze({ ...built, boardStage: decodeBoardStage(board) }) : null;
 }
 

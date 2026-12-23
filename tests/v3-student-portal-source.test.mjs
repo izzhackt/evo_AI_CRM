@@ -18,6 +18,8 @@ import {
   DOCUMENT_SLOT_STATUSES,
   PortalDecodeError,
   normalizeStudentPortalPayment as sharedNormalizePayment,
+  homeCaseRows,
+  studentPortalTaskActions,
 } from "../src/lib/portal/portal-decoders.ts";
 import {
   PLATFORM_DOCUMENT_REVIEW_DECISIONS,
@@ -200,6 +202,7 @@ test("overview decoder preserves nullable facts and rejects invented or internal
   const mock = mockRpc((name) => {
     if (name === "student_portal_finance_v2") return ok([]);
     if (name === "student_portal_board_stage_v1") return ok([]);
+    if (name === "student_portal_tasks") return ok([]);
     assert.equal(name, "student_portal_overview_v2");
     return ok([OVERVIEW_ROW]);
   });
@@ -211,6 +214,7 @@ test("overview decoder preserves nullable facts and rejects invented or internal
     client: mockRpc((name) => {
       if (name === "student_portal_finance_v2") return ok([]);
       if (name === "student_portal_board_stage_v1") return rows;
+      if (name === "student_portal_tasks") return ok([]);
       return ok([OVERVIEW_ROW]);
     }).client,
   })).boardStage;
@@ -393,13 +397,13 @@ test("mark-read seam validates action handles and calls only the existing RPC", 
 
 test("every RPC or decode failure remains one bounded portal error", async () => {
   const rpcFailure = mockRpc((name) => {
-    assert.ok(["student_portal_overview_v2", "student_portal_finance_v2", "student_portal_board_stage_v1"].includes(name));
+    assert.ok(["student_portal_overview_v2", "student_portal_finance_v2", "student_portal_board_stage_v1", "student_portal_tasks"].includes(name));
     return { data: null, error: { message: "sensitive" } };
   });
   await expectUnavailableAsync(() => readStudentPortalOverview({
     client: rpcFailure.client,
   }));
-  assert.equal(rpcFailure.calls.length, 3, "overview, canonical finance and board stage are read in parallel, without fallback");
+  assert.equal(rpcFailure.calls.length, 4, "overview, canonical finance, tasks and board stage are read in parallel, without fallback");
 
   // Сбой только колонки доски не роняет обзор: путь без уточнения (boardStage: null), ошибка не просачивается.
   for (const failure of [
@@ -409,12 +413,13 @@ test("every RPC or decode failure remains one bounded portal error", async () =>
     const boardOnly = mockRpc((name) => {
       if (name === "student_portal_finance_v2") return ok([]);
       if (name === "student_portal_board_stage_v1") return failure();
+      if (name === "student_portal_tasks") return ok([]);
       return ok([OVERVIEW_ROW]);
     });
     const overview = await readStudentPortalOverview({ client: boardOnly.client });
     assert.equal(overview.boardStage, null);
     assert.equal(overview.operationalStage, "Подготовка документов");
-    assert.equal(boardOnly.calls.length, 3);
+    assert.equal(boardOnly.calls.length, 4);
   }
 
   const thrownFailure = mockRpc(() => {
@@ -437,4 +442,24 @@ test("shared decoders throw PortalDecodeError while the web wrappers keep Studen
     (error) => error instanceof PortalDecodeError && error.message === "portal:decode",
   );
   expectUnavailable(() => normalizeStudentPortalPayment({}));
+});
+
+test("tasks for the student join the queue by due date, closed ones stay out, and the rest open under «Ещё N»", async () => {
+  const id = (n) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const task = (n, over = {}) => ({ case_task_id: id(n), case_id: CASE_ID, task_type: "follow_up", title: `Задача ${n}`, priority: "normal",
+    due_at: null, due_on: null, task_status: "open", updated_at: "2026-12-23T08:00:00+00:00", ...over });
+  const tasks = [task(1, { due_on: "2020-01-10", title: "  Принести перевод аттестата " }), task(2, { task_status: "done" }),
+    task(3, { task_status: "cancelled" }), task(4), task(5), task(6)];
+  const read = (data) => readStudentPortalOverview({ client: mockRpc((name) => (
+    name === "student_portal_overview_v2" ? ok([OVERVIEW_ROW]) : name === "student_portal_tasks" ? data : ok([]))).client });
+  const overview = await read(ok(tasks));
+  // Срок «на весь день» — конец дня по Бишкеку: в сам день задача ещё не просрочена.
+  assert.deepEqual(overview.studentAction, { kind: "task", taskId: id(1), label: "Принести перевод аттестата", dueAt: "2020-01-10T23:59:59+06:00" });
+  assert.deepEqual(overview.studentActions.filter((action) => action.kind === "task").map((action) => action.taskId), [id(1), id(4), id(5), id(6)]);
+  const { next, rest } = homeCaseRows(overview.studentActions);
+  assert.equal(next.length, 1, "two cases are visible at once: the first one and one row");
+  assert.deepEqual([overview.studentAction, ...next, ...rest], [...overview.studentActions], "nothing is lost and the order stays");
+  assert.equal(studentPortalTaskActions([task(7, { title: "я".repeat(900) })])[0].label.length, 300, "a long title is cut, the home stays");
+  await expectUnavailableAsync(() => read({ data: null, error: { message: "sensitive" } }));
+  await expectUnavailableAsync(() => read(ok([task(8, { assignee_membership_id: CASE_ID })])));
 });

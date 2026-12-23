@@ -1932,7 +1932,7 @@ test("real contract, payment and handoff open one Supabase Student 360 with role
   // The preserved scoped Admissions baseline creates hidden tasks without the
   // separate visibility-management grant: no visibility selector is rendered,
   // and the dialog sends student_visible=false (TaskComposerDialog).
-  await expect(createTask.locator('select[name="student_visible"]')).toHaveCount(0);
+  await expect(createTask.locator('[name="student_visible"]')).toHaveCount(0);
   await createTask.locator('button[type="submit"]').click();
   await expect(createTask.getByRole("status")).toContainText("Задача создана.");
   await createTask.getByRole("button", { name: "Готово", exact: true }).click();

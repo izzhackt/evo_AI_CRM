@@ -3,11 +3,12 @@
 // одного источника не трогает остальные. Новый вид (вариант B «Живой EVO», 30.11.2026): заголовок раздела с числом над
 // карточкой листа (sheet.tsx), у главного дела - плитка 52, сумма крупно, срок «до …» и одна красная кнопка. Тексты те же,
 // что у веба, кроме главного дела (слово дела над названием): сверку держит src/domain/__tests__/home-web-parity.test.tsx.
-import { CalendarDays, Check, ChevronRight, ClipboardCheck, FileText, GraduationCap, Wallet, type LucideIcon } from "lucide-react-native";
+import { CalendarDays, Check, ChevronRight, ClipboardCheck, FileText, GraduationCap, MessageCircle, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { todayForTimeline } from "@web/lib/portal/country-timeline";
 import type { CscaHomeCardView } from "@web/lib/portal/csca-home-card";
-import { homeDaysLabel, homeDaysUntil, homeMonthShort, homeWeek, laterHomeDate, upcomingHomeDates, type HomeDateItem } from "@web/lib/portal/home-dates";
+import { homeDaysLabel, homeDaysUntil, homeDueDate, homeMonthShort, homeWeek, laterHomeDate, upcomingHomeDates, type HomeDateItem } from "@web/lib/portal/home-dates";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 import { universityDateLabel } from "@web/lib/portal/universities";
 
@@ -30,7 +31,6 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
 import { CardSkeleton, EmptyBlock, InlineAlert, LinkButton, MIN_TARGET } from "@/ui/CardParts";
 import { Money } from "@/ui/Money";
-import { StatusPill } from "@/ui/StatusPill";
 import { Text } from "@/ui/Text";
 
 type Load = { state: "loading" } | { state: "error"; message: string; onRetry: () => void };
@@ -69,27 +69,33 @@ function HintButton({ label, open, onPress }: { label: string; open: boolean; on
 }
 
 function actionIcon(action: StudentPortalAction): LucideIcon {
-  return action.kind === "payment" ? Wallet : FileText;
+  return action.kind === "payment" ? Wallet : action.kind === "task" ? ClipboardCheck : FileText;
 }
 
-/** Что за дело одним словом над названием: «Оплата», «Загрузите документ», «Нужно исправить» (слова `actionTitle`). */
+/** Что за дело одним словом над названием: «Оплата», «Задача», «Загрузите документ», «Нужно исправить» (слова `actionTitle`). */
 function actionVerb(action: StudentPortalAction, admission: PortalStrings<"admission">): string {
-  return action.kind === "payment" ? admission.actionPayment : action.kind === "upload_document" ? admission.actionUpload : admission.actionReplace;
+  return action.kind === "payment" ? admission.actionPayment : action.kind === "task" ? admission.actionTask : action.kind === "upload_document" ? admission.actionUpload : admission.actionReplace;
 }
 
-/** Срок дела словом в пилюле: «через 5 дней», «завтра», красным «просрочено на 3 дня» (HomeCase DueStatus, веб). */
+/** Срок дела словом без рамки: «через 5 дней», «завтра», красным «просрочено на 3 дня» (HomeCase DueStatus, веб; 23.12.2026). */
 function DueStatus({ dueAt, now, testID }: { dueAt: string; now: Date; testID?: string }) {
   const { lang, t } = useLang();
+  const { tokens } = useTheme();
   const status = homeDueStatus(dueAt, now, lang, t("home"));
-  return <StatusPill label={status.label} tone={status.tone} testID={testID} />;
+  const color = status.tone === "danger" ? tokens.error : status.tone === "warn" ? tokens.warn : tokens.text2;
+  return (
+    <Text variant="caption" testID={testID} style={{ fontFamily: sansFont("semibold"), color }}>
+      {status.label}
+    </Text>
+  );
 }
 
 /** Сумма и срок главного дела одной строкой (макет): «600 $», значок календаря и «до 20.01.2027», пилюля «через 51 день». */
 function PrimaryTerms({ action, now }: { action: StudentPortalAction; now: Date }) {
-  const { t, format } = useLang();
+  const { lang, t, format } = useLang();
   const { tokens } = useTheme();
   const admission = t("admission");
-  const due = action.dueAt ? studentActionDueLabel(action) : null;
+  const due = action.dueAt ? homeDueDate(action.dueAt, todayForTimeline(now), lang) : null;
   if (!due && action.kind !== "payment") return null;
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8 }}>
@@ -121,7 +127,9 @@ export function CaseCard({ overview, load, now }: { overview: StudentPortalOverv
   const { tokens } = useTheme();
   const home = t("home");
   const admission = t("admission");
-  const { primary, next, remaining } = caseRows(overview);
+  const { primary, next, rest } = caseRows(overview);
+  // «Ещё N» раскрывает остальные дела в карточке, «Свернуть» прячет обратно (веб HomeCaseRows).
+  const [more, setMore] = useState(false);
   const [hint, setHint] = useState(false);
   const failed = load !== null;
   return (
@@ -157,7 +165,10 @@ export function CaseCard({ overview, load, now }: { overview: StudentPortalOverv
             <PrimaryTerms action={primary} now={now} />
             {/* Красная кнопка только у первого дела: следующие - строками ниже. */}
             <Button
-              label={primary.kind === "payment" ? admission.openPayment : admission.openDocument}
+              label={primary.kind === "payment" ? admission.openPayment : primary.kind === "task" ? admission.openTask : admission.openDocument}
+              // Сообщение команде задачу не выполняет: кнопка контурная, красная остаётся документу и оплате.
+              variant={primary.kind === "task" ? "ghost" : "primary"}
+              icon={primary.kind === "task" ? MessageCircle : undefined}
               onPress={() => go(actionHref(primary))}
               testID="case-open"
               style={SHEET_PRIMARY_BUTTON}
@@ -166,16 +177,16 @@ export function CaseCard({ overview, load, now }: { overview: StudentPortalOverv
         ) : (
           <EmptyBlock icon={ClipboardCheck} title={overview ? admission.calmDone : admission.calmNoPlan} />
         )}
-        {!failed && (next.length > 0 || remaining > 0) ? (
+        {!failed && next.length > 0 ? (
           <View testID="case-rest" style={{ marginHorizontal: -16, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tokens.line }}>
-            {next.map((action, index) => {
+            {(more ? [...next, ...rest] : next).map((action, index) => {
               const due = action.dueAt ? studentActionDueLabel(action) : null;
               const title = actionTitle(action, admission);
               // Читалка слышит и дату, и слова пилюли («Срок 12.09.2026, через 4 дня»): веб читает оба (`pt-sr-only` и пилюля).
               const status = action.dueAt ? homeDueStatus(action.dueAt, now, lang, home) : null;
               return (
                 <Pressable
-                  key={action.kind === "payment" ? `payment-${index}` : action.documentSlotId}
+                  key={action.kind === "payment" ? `payment-${index}` : action.kind === "task" ? `task-${action.taskId}` : action.documentSlotId}
                   accessibilityRole="button"
                   accessibilityLabel={`${title}${due ? `. ${admission.dueTerm} ${due}${status ? `, ${status.label}` : ""}` : ""}`}
                   onPress={() => go(actionHref(action))}
@@ -183,11 +194,14 @@ export function CaseCard({ overview, load, now }: { overview: StudentPortalOverv
                   style={({ pressed }) => ({ minHeight: MIN_TARGET, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth, borderTopColor: tokens.line, opacity: pressed ? 0.7 : 1 })}
                 >
                   <IconTile icon={actionIcon(action)} size={40} />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text variant="body" style={{ fontFamily: sansFont("semibold"), fontSize: 16, lineHeight: 21 }}>
-                      {title}
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="caption" tone="text2">
+                      {actionVerb(action, admission)}
                     </Text>
-                    {/* Срок у следующих дел остаётся пилюлей: просрочка - предупреждение, его не прячут. */}
+                    <Text variant="body" style={{ fontFamily: sansFont("semibold"), fontSize: 16, lineHeight: 21 }}>
+                      {action.label}
+                    </Text>
+                    {/* Срок виден и у следующих дел: просрочка - предупреждение, его не прячут. */}
                     {due && action.dueAt ? (
                       <View style={{ flexDirection: "row" }}>
                         <DueStatus dueAt={action.dueAt} now={now} />
@@ -198,7 +212,7 @@ export function CaseCard({ overview, load, now }: { overview: StudentPortalOverv
                 </Pressable>
               );
             })}
-            {remaining > 0 ? <LinkButton label={format(home.caseMore, { count: String(remaining) })} onPress={() => go("/documents")} testID="case-more" /> : null}
+            {rest.length > 0 ? <LinkButton label={more ? home.caseLess : format(home.caseMore, { count: String(rest.length) })} expanded={more} onPress={() => setMore((value) => !value)} testID="case-more" /> : null}
           </View>
         ) : null}
       </SheetCard>

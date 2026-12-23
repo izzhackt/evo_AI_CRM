@@ -16,7 +16,7 @@ import {
   homeDayMonth,
   homeDaysLabel,
   homeDaysUntil,
-  homeDueStatus,
+  homeDueDate, homeDueStatus,
   homeTimeLabel,
   laterHomeDate,
 } from "../src/lib/portal/home-dates.ts";
@@ -289,9 +289,11 @@ test("the home screen continues real work, keeps the smoke root and omits invent
   // Assisted: та же модель действий, что у OverviewView «Моего поступления».
   assert.match(view, /overview\?\.studentAction/u);
   assert.match(view, /\/portal\/documents#document-\$\{action\.documentSlotId\}/u);
-  // Ссылки на разделы, которые есть в меню, с карточки дела сняты; «Ещё
-  // действий» ведёт в «Документы» (#1355: «Моего поступления» больше нет).
-  assert.match(view, /href="\/portal\/documents" className="pt-link pt-home-case-more"/u);
+  // Ссылки на разделы, которые есть в меню, с карточки дела сняты; остальные дела кнопка «Ещё N» раскрывает на месте.
+  const caseRows = source("src/components/portal/home/HomeCaseRows.tsx");
+  assert.match(caseRows, /<button type="button" className="pt-link pt-home-case-more" aria-expanded=\{open\}/u);
+  assert.match(caseRows, /\{first\}\s*\{open \? rest : null\}/u);
+  assert.doesNotMatch(view, /href="\/portal\/documents" className="pt-link pt-home-case-more"/u);
   assert.doesNotMatch(view, /pt-home-case-links/u);
 
   // «Новое в каталоге» (новизна по первой публикации, 207) с «Главной» снято.
@@ -338,14 +340,21 @@ test("the home lifts «Мой список» next to the case and keeps the expl
   // Под фото вуза — место; строки ближайшего набора нет (наборы ушли из каталога, 04.12.2026).
   assert.doesNotMatch(favorites, /pt-home-fav-intake/u);
 
-  // Дело: кнопка одна, следующие два дела строками. Образец документа пробовали и сняли (18.11.2026).
+  // Дело: кнопка одна, следующее дело строкой, остальные под «Ещё N». Образец документа пробовали и сняли (18.11.2026).
   assert.doesNotMatch(homeCase, /documentGuideView|DocumentSampleFigure|pt-home-case-sample/u);
   assert.equal(homeCase.match(/className="pt-btn"/gu)?.length, 1, "one red button: the first case");
-  assert.match(homeCase, /const HOME_CASE_ROWS = 3;/u);
-  assert.match(homeCase, /overview\.studentActions\.slice\(1, HOME_CASE_ROWS\)/u);
+  assert.match(homeCase, /homeCaseRows\(overview\?\.studentActions \?\? \[\]\)/u, "the row rule is shared with the app");
   // Значок по виду дела; срок словом и цветом — общее правило `homeDueStatus` (веб и приложение, 10.12.2026):
   // просрочено — «опасно», неделя и ближе — «внимание», дальше — нейтрально.
-  assert.match(homeCase, /<HomeIcon name=\{primary\.kind === "payment" \? "payments" : "documents"\} \/>/u);
+  assert.match(homeCase, /<HomeIcon name=\{actionIcon\(primary\)\} \/>/u);
+  // 23.12.2026, вариант A владельца: слово дела — подписью над названием, срок — текстом без рамки; у задачи кнопка
+  // контурная (сообщение команде её не выполняет), красная остаётся документу и оплате.
+  assert.match(homeCase, /className="pt-home-case-verb">\{actionVerb\(action, strings\)\}<span className="pt-sr-only">: <\/span>/u);
+  assert.match(homeCase, /primary\.kind === "task" \? \([\s\S]*?className="pt-btn-ghost"/u);
+  assert.doesNotMatch(homeCase, /PortalStatus/u);
+  assert.equal(homeDueDate("2026-12-26T23:59:59+06:00", "2026-12-23", "ru"), "26 декабря");
+  assert.equal(homeDueDate("2027-01-10T12:00:00+06:00", "2026-12-23", "ru"), "10 января 2027");
+  assert.equal(homeDueDate("2026-12-26T23:59:59+06:00", "2026-12-23", "ky"), "26.12.2026");
   {
     const homeRu = PORTAL_DICTIONARIES.home.ru;
     const now = new Date("2026-09-10T05:00:00Z"); // 11:00 в Бишкеке

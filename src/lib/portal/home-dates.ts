@@ -43,6 +43,18 @@ export function homeDayMonth(day: string, locale: Locale): string {
     .format(new Date(`${day}T12:00:00Z`));
 }
 
+/**
+ * Срок главного дела словами: «26 декабря», другой год — «10 января 2027». Кыргызская фраза склоняет месяц
+ * («26-декабрга чейин»), чего Intl не умеет, поэтому там дата цифрами: «26.12.2026».
+ */
+export function homeDueDate(dueAt: string, today: string, locale: Locale): string {
+  const day = bishkekDay(dueAt);
+  const [year, month, date] = day.split("-");
+  if (locale === "ky") return `${date}.${month}.${year}`;
+  const label = new Intl.DateTimeFormat("ru", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+  return year === today.slice(0, 4) ? label : `${label} ${year}`;
+}
+
 /** Сколько дней от `today` до `day` (оба YYYY-MM-DD): 0 — сегодня, 1 — завтра. */
 export function homeDaysUntil(day: string, today: string): number {
   return Math.round((dayNumber(day) - dayNumber(today)) / DAY_MS);

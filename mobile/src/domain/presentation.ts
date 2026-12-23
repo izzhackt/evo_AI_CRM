@@ -58,15 +58,18 @@ export function studentActionDueLabel(action: Pick<StudentPortalAction, "dueAt">
 
 /** «Загрузите документ: Паспорт», «Оплата: Первый взнос» (HomeCase.actionTitle). */
 export function actionTitle(action: StudentPortalAction, strings: AdmissionStrings): string {
-  const verb = action.kind === "payment" ? strings.actionPayment : action.kind === "upload_document" ? strings.actionUpload : strings.actionReplace;
+  const verb = action.kind === "payment" ? strings.actionPayment : action.kind === "task" ? strings.actionTask : action.kind === "upload_document" ? strings.actionUpload : strings.actionReplace;
   return `${verb}: ${action.label}`;
 }
 
 /** Куда ведёт действие: вкладка приложения; у документа ещё и строка чек-листа (`slotId`, веб: якорь `#document-<slotId>`). */
-export type ActionTarget = Readonly<{ route: "/documents" | "/payments"; slotId: string | null }>;
+export type ActionTarget = Readonly<{ route: "/documents" | "/payments" | "/messages/chat"; slotId: string | null }>;
 
 export function actionTarget(action: StudentPortalAction): ActionTarget {
-  return action.kind === "payment" ? { route: "/payments", slotId: null } : { route: "/documents", slotId: action.documentSlotId };
+  if (action.kind === "payment") return { route: "/payments", slotId: null };
+  // У задачи нет своего экрана: ответить или спросить о ней можно в чате с командой (веб: `/portal/messages?view=chat`).
+  if (action.kind === "task") return { route: "/messages/chat", slotId: null };
+  return { route: "/documents", slotId: action.documentSlotId };
 }
 
 /**

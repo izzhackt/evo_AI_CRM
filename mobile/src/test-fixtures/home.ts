@@ -13,6 +13,7 @@ export function homeHandlers(country = "MY", extra: Record<string, unknown> = {}
   return {
     student_portal_overview_v2: [OVERVIEW_ROW],
     student_portal_finance_v2: [PAYMENT_ROW],
+    student_portal_tasks: [],
     student_portal_notifications_v2: [NOTIFICATION_ROW],
     student_country_choice_v1: saved(country),
     student_university_favorites_v1: favorites(2),

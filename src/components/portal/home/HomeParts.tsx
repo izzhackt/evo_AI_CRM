@@ -3,10 +3,13 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   CaseSensitive,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   FileText,
   Landmark,
   ListChecks,
+  MessageCircle,
   MessagesSquare,
   NotebookPen,
   Search,
@@ -36,6 +39,10 @@ const ICONS = {
   tests: ListChecks,
   search: Search,
   bell: Bell,
+  // Написать команде из задачи; стрелка строки «откроется страница»; стрелка кнопки «Ещё N».
+  message: MessageCircle,
+  next: ChevronRight,
+  more: ChevronDown,
 } as const satisfies Record<string, LucideIcon>;
 
 export type HomeIconName = keyof typeof ICONS;

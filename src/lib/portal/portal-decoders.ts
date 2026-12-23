@@ -59,7 +59,12 @@ export type StudentPortalPaymentAction = Readonly<{
   // read behind `&& action.dueAt`, so this needed no further UI change.
   kind: "payment"; label: string; dueAt: string | null; amountMinor: number; currency: string;
 }>;
-export type StudentPortalAction = StudentPortalDocumentAction | StudentPortalPaymentAction;
+/**
+ * Задача, которую команда поставила студенту (`student_portal_tasks`, 110): в CRM у неё стоит «Показать студенту». Студент видит
+ * название и срок; срок «на весь день» приходит концом этого дня по Бишкеку, поэтому в сам день задача ещё не просрочена.
+ */
+export type StudentPortalTaskAction = Readonly<{ kind: "task"; taskId: string; label: string; dueAt: string | null }>;
+export type StudentPortalAction = StudentPortalDocumentAction | StudentPortalPaymentAction | StudentPortalTaskAction;
 
 export type StudentPortalEvoAction = Readonly<{
   taskId: string;
@@ -418,6 +423,42 @@ export function normalizeStudentPortalOverview(
     studentActions: Object.freeze(studentAction ? [studentAction] : []),
     evoAction,
     curatorDisplayName: optionalText(row.curator_display_name, 200),
+  });
+}
+
+const STUDENT_TASK_STATUSES = ["open", "in_progress", "blocked", "done", "cancelled"] as const;
+/** Верхней границы у названия задачи в базе нет: длинное обрезается, а не роняет «Главную». */
+const STUDENT_TASK_TITLE_MAX = 300;
+
+/** Открытые задачи студенту в порядке базы (ближайший срок первым). Закрытые и отменённые не показываются. */
+export function studentPortalTaskActions(value: unknown): readonly StudentPortalTaskAction[] {
+  const decoded = rows(value, (raw) => {
+    const row = exactRecord(raw, ["case_task_id", "case_id", "task_type", "title", "priority", "due_at", "due_on", "task_status", "updated_at"]);
+    const status = enumValue(row.task_status, STUDENT_TASK_STATUSES);
+    const dueAt = optionalTimestamp(row.due_at);
+    const dueOn = optionalDate(row.due_on);
+    if (typeof row.title !== "string" || row.title.trim() === "" || (dueAt !== null && dueOn !== null)) return invalidShape();
+    return Object.freeze({
+      open: status !== "done" && status !== "cancelled",
+      action: Object.freeze({
+        kind: "task" as const,
+        taskId: requiredUuid(row.case_task_id),
+        label: row.title.trim().slice(0, STUDENT_TASK_TITLE_MAX),
+        dueAt: dueOn === null ? dueAt : `${dueOn}T23:59:59+06:00`,
+      }),
+    });
+  }, (row) => row.action.taskId);
+  return Object.freeze(decoded.filter((row) => row.open).map((row) => row.action));
+}
+
+/** Сколько дел карточка «Что сделать сейчас» показывает сразу (владелец, 23.12.2026): первое кнопкой, второе строкой. */
+export const HOME_CASE_ROWS = 2;
+
+/** Строки карточки «Что сделать сейчас» (сайт и приложение): `next` видны сразу, `rest` раскрывает кнопка «Ещё N» в самой карточке. */
+export function homeCaseRows(actions: readonly StudentPortalAction[]) {
+  return Object.freeze({
+    next: Object.freeze(actions.slice(1, HOME_CASE_ROWS)),
+    rest: Object.freeze(actions.slice(HOME_CASE_ROWS)),
   });
 }
 

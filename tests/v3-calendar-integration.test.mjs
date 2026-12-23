@@ -175,7 +175,7 @@ test("V3 calendar create, change, complete and cancel use versioned server actio
   assert.match(controls, /data-testid=\{`v3-calendar-task-\$\{status\}-form`\}/);
   assert.match(controls, /<select name="priority"/);
   assert.match(controls, /<select\s+name="student_visible"/);
-  assert.match(composer, /<select name="student_visible"/);
+  assert.match(composer, /<input type="checkbox" name="student_visible"/);
   assert.match(controls, /<select[\s\S]*name="deadline_kind"/);
   assert.match(controls, /<option value="none">Без срока<\/option>/);
   assert.match(controls, /<option value="all_day">Дата<\/option>/);

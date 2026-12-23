@@ -114,7 +114,7 @@ describe("«Что сделать сейчас»: дела строками", ()
     ],
   };
 
-  it("первое дело кнопкой, ещё два строками со сроком, остальные - «Ещё действий: N»", async () => {
+  it("первое дело кнопкой, второе строкой со сроком, остальные раскрывает и сворачивает «Ещё N»", async () => {
     const { transport } = fakeTransport(homeHandlers("MY", five));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("case-open");
@@ -125,23 +125,30 @@ describe("«Что сделать сейчас»: дела строками", ()
     expect(within(primary).getByText("Оплата")).toBeTruthy();
     expect(within(primary).getByText("Взнос 1")).toBeTruthy();
     expect(screen.getByTestId("case-primary-title").props.accessibilityLabel).toBe("Оплата: Взнос 1");
-    // остаток к оплате крупно шрифтом Golos с цифрами одной ширины (не моноширинным), срок - «до 06.09.2026» рядом с пилюлей
+    // остаток к оплате крупно шрифтом Golos с цифрами одной ширины (не моноширинным), срок - «до 6 сентября» и словом рядом
     const amount = screen.getByTestId("case-primary-amount");
     expect(amount).toHaveTextContent(formatPortalMoney(PAYMENT_ROW.outstanding_minor, "USD"));
     // сумма - моноширинным, как все суммы приложения (`ui/Money.tsx`, решение владельца)
     expect(flat(amount)).toMatchObject({ fontSize: 26, fontFamily: "JetBrainsMono-Bold" });
-    expect(within(primary).getByText("до 06.09.2026")).toBeTruthy();
+    expect(within(primary).getByText("до 6 сентября")).toBeTruthy();
     expect(screen.queryByText("Сумма:")).toBeNull();
     expect(screen.queryByText("Срок:")).toBeNull();
     // одна красная кнопка 52 pt со скруглением 16
     expect(screen.getAllByTestId(/^case-open$/)).toHaveLength(1);
     expect(flat(screen.getByTestId("case-open"))).toMatchObject({ minHeight: 52, borderRadius: 16 });
     expect(screen.getByTestId("case-next-0")).toBeTruthy();
-    expect(screen.getByTestId("case-next-1")).toBeTruthy();
-    expect(screen.queryByTestId("case-next-2")).toBeNull();
-    expect(screen.getByTestId("case-more")).toHaveTextContent("Ещё действий: 2");
+    expect(screen.queryByTestId("case-next-1")).toBeNull();
+    // «Ещё N» раскрывает остальные дела на месте, никуда не уводит
+    expect(screen.getByTestId("case-more")).toHaveTextContent("Ещё 3");
+    expect(screen.getByTestId("case-more").props).toMatchObject({ accessibilityRole: "button", accessibilityState: { expanded: false } });
+    navigate.mockClear();
     await fireEvent.press(screen.getByTestId("case-more"));
-    expect(navigate).toHaveBeenCalledWith("/documents");
+    expect(screen.getAllByTestId(/^case-next-\d+$/)).toHaveLength(4);
+    expect(screen.getByTestId("case-more")).toHaveTextContent("Свернуть");
+    expect(screen.getByTestId("case-more").props.accessibilityState).toMatchObject({ expanded: true });
+    await fireEvent.press(screen.getByTestId("case-more"));
+    expect(screen.getAllByTestId(/^case-next-\d+$/)).toHaveLength(1);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it("просрочено - красным словами «просрочено на 2 дня»; у следующих дел срок тоже словом", async () => {
@@ -161,12 +168,13 @@ describe("«Что сделать сейчас»: дела строками", ()
         payment("Взнос 2", "2026-09-06T08:00:00+00:00"), // просрочено на 2 дня
         payment("Взнос 3", "2026-09-08T10:00:00+00:00"), // сегодня, 16:00
         payment("Взнос 4", "2026-09-20T08:00:00+00:00"), // через 12 дней
-        payment("Взнос 5", "2026-10-01T08:00:00+00:00"), // «Ещё действий»
+        payment("Взнос 5", "2026-10-01T08:00:00+00:00"),
       ],
     };
     const { transport } = fakeTransport(homeHandlers("MY", world));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("case-open");
+    await fireEvent.press(screen.getByTestId("case-more"));
     expect(screen.getByTestId("case-next-0").props.accessibilityLabel).toBe("Оплата: Взнос 2. Срок: 06.09.2026, просрочено на 2 дня");
     expect(screen.getByTestId("case-next-1").props.accessibilityLabel).toBe("Оплата: Взнос 3. Срок: 08.09.2026, сегодня");
     // те же слова рисует сама пилюля строки
@@ -182,6 +190,7 @@ describe("«Что сделать сейчас»: дела строками", ()
     const { transport } = fakeTransport(homeHandlers("MY", world));
     await renderPortal(<HomeScreen />, testApi(transport));
     await screen.findByTestId("case-open");
+    await fireEvent.press(screen.getByTestId("case-more"));
     const labels = [0, 1].map((index) => screen.getByTestId(`case-next-${index}`).props.accessibilityLabel);
     expect(labels).toEqual(expect.arrayContaining(["Оплата: Взнос 2. Срок: 01.10.2026, через 23 дня"]));
     expect(labels.some((label) => label === "Оплата: Взнос 3")).toBe(true); // без срока - одно название, без «Срок» и слов

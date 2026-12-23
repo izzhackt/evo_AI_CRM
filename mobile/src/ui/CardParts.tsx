@@ -5,7 +5,7 @@ import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { useTheme } from "@/theme/ThemeProvider";
 import { Text } from "@/ui/Text";
-import type { LucideIcon } from "lucide-react-native";
+import { ChevronDown, ChevronUp, type LucideIcon } from "lucide-react-native";
 
 /** Минимальная цель нажатия: 44 pt (HIG, WCAG 2.5.8). */
 export const MIN_TARGET = 44;
@@ -33,21 +33,30 @@ export function CardHead({ title, count = null, action = null, headingId }: { ti
 }
 
 /** Текстовая ссылка (`.pt-link`) с целью нажатия не меньше 44 pt. `disabled`: пока идёт запрос, переход не нужен (как у `Button`). */
-export function LinkButton({ label, onPress, testID, accessibilityHint, disabled = false }: { label: string; onPress: () => void; testID?: string; accessibilityHint?: string; disabled?: boolean }) {
+/** `expanded` - кнопка раскрывает и сворачивает строки на месте, а не ведёт на другой экран: читалка слышит «кнопка» и состояние. */
+export function LinkButton({ label, onPress, testID, accessibilityHint, disabled = false, expanded }: { label: string; onPress: () => void; testID?: string; accessibilityHint?: string; disabled?: boolean; expanded?: boolean }) {
+  const { tokens } = useTheme();
+  const Arrow = expanded ? ChevronUp : ChevronDown;
   return (
     <Pressable
-      accessibilityRole="link"
+      accessibilityRole={expanded === undefined ? "link" : "button"}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       disabled={disabled}
       onPress={onPress}
       testID={testID}
       hitSlop={4}
-      style={disabled ? { minHeight: MIN_TARGET, justifyContent: "center", opacity: 0.6 } : { minHeight: MIN_TARGET, justifyContent: "center" }}
+      style={{
+        minHeight: MIN_TARGET,
+        ...(expanded === undefined ? { justifyContent: "center" } : { flexDirection: "row", alignItems: "center", gap: 6 }),
+        ...(disabled ? { opacity: 0.6 } : null),
+      }}
     >
       <Text variant="secondary" tone="accent" bold>
         {label}
       </Text>
+      {expanded === undefined ? null : <Arrow size={16} strokeWidth={2} color={tokens.accent} />}
     </Pressable>
   );
 }

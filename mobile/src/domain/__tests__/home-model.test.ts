@@ -138,22 +138,22 @@ describe("срок дела словом", () => {
 describe("дела на карточке", () => {
   const action = (n: number) => ({ kind: "upload_document" as const, label: `Документ ${n}`, dueAt: null, documentSlotId: `slot-${n}` });
   const overviewWith = (n: number) => ({ operationalStage: "documents", studentAction: n ? action(1) : null, studentActions: Array.from({ length: n }, (_, i) => action(i + 1)), evoAction: null, curatorDisplayName: null }) as never;
-  it("первое - кнопкой, ещё два строками, остальные - «Ещё действий: N» (N = всего - 3)", () => {
-    expect(caseRows(overviewWith(1))).toMatchObject({ next: [], remaining: 0 });
+  it("первое - кнопкой, второе строкой, остальные - под «Ещё N» (N = всего - 2)", () => {
+    expect(caseRows(overviewWith(1))).toMatchObject({ next: [], rest: [] });
     const two = caseRows(overviewWith(2));
     expect(two.next.map((a) => a.label)).toEqual(["Документ 2"]);
-    expect(two.remaining).toBe(0);
+    expect(two.rest).toEqual([]);
     const five = caseRows(overviewWith(5));
-    expect(five.next.map((a) => a.label)).toEqual(["Документ 2", "Документ 3"]);
-    expect(five.remaining).toBe(2);
-    expect(caseRows(null)).toEqual({ primary: null, next: [], remaining: 0 });
+    expect(five.next.map((a) => a.label)).toEqual(["Документ 2"]);
+    expect(five.rest.map((a) => a.label)).toEqual(["Документ 3", "Документ 4", "Документ 5"]);
+    expect(caseRows(null)).toEqual({ primary: null, next: [], rest: [] });
   });
-  it("задачи студенту видны все: под «Ещё действий» их не найти", () => {
+  it("задачи студенту не теряются: они стоят по порядку и видны под «Ещё N»", () => {
     const task = (n: number) => ({ kind: "task" as const, taskId: `task-${n}`, label: `Задача ${n}`, dueAt: null });
     const actions = [action(1), action(2), action(3), action(4), task(1), task(2)];
     const rows = caseRows({ operationalStage: "documents", studentAction: action(1), studentActions: actions, evoAction: null, curatorDisplayName: null } as never);
-    expect(rows.next.map((a) => a.label)).toEqual(["Документ 2", "Документ 3", "Задача 1", "Задача 2"]);
-    expect(rows.remaining).toBe(1);
+    expect(rows.next.map((a) => a.label)).toEqual(["Документ 2"]);
+    expect(rows.rest.map((a) => a.label)).toEqual(["Документ 3", "Документ 4", "Задача 1", "Задача 2"]);
   });
 });
 

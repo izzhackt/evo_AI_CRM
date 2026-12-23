@@ -451,17 +451,15 @@ export function studentPortalTaskActions(value: unknown): readonly StudentPortal
   return Object.freeze(decoded.filter((row) => row.open).map((row) => row.action));
 }
 
-/** Сколько дел показывает карточка «Что сделать сейчас»: первое кнопкой, следующие строками. */
-export const HOME_CASE_ROWS = 3;
+/** Сколько дел карточка «Что сделать сейчас» показывает сразу (владелец, 23.12.2026): первое кнопкой, второе строкой. */
+export const HOME_CASE_ROWS = 2;
 
-/**
- * Строки карточки «Что сделать сейчас» (сайт и приложение). Остаток уходит под «Ещё действий: N» со ссылкой на «Документы»,
- * где задач нет, поэтому задачи показываются все: иначе студент не нашёл бы четвёртую нигде.
- */
+/** Строки карточки «Что сделать сейчас» (сайт и приложение): `next` видны сразу, `rest` раскрывает кнопка «Ещё N» в самой карточке. */
 export function homeCaseRows(actions: readonly StudentPortalAction[]) {
-  const rest = actions.slice(1);
-  const next = rest.filter((action, index) => index < HOME_CASE_ROWS - 1 || action.kind === "task");
-  return Object.freeze({ next: Object.freeze(next), remaining: rest.length - next.length });
+  return Object.freeze({
+    next: Object.freeze(actions.slice(1, HOME_CASE_ROWS)),
+    rest: Object.freeze(actions.slice(HOME_CASE_ROWS)),
+  });
 }
 
 export function normalizeStudentPortalDocument(

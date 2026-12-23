@@ -5,7 +5,7 @@
 // в дерево элементов и из него читается текст, который увидел бы студент; чистые модули (`admission/presentation.ts`) вызываются как функции.
 //
 // Что подставлено: `@/components/IntentPrefetchLink` (ссылка Next -> `<a href>`), значки `lucide-react` (-> `<svg data-icon>`),
-// `CountryTimeline` (клиентский компонент с хуками: его сверка - тесты пути), `allDayDate` из `lib/v3/wording.ts` (файл тянет
+// `CountryTimeline` (клиентский компонент с хуками: его сверка - тесты пути), `HomeCaseRows` (клиентский: раскрытый вид), `allDayDate` из `lib/v3/wording.ts` (файл тянет
 // серверную цепочку; функция вырезается из текста файла). Общие модули `src/lib/**` загружаются тем же Jest, что и приложение.
 // Неизвестный импорт веб-файла - явная ошибка: веб изменился, нужно подготовить подстановку или перенести изменение в приложение.
 import { existsSync, readFileSync } from "node:fs";
@@ -128,6 +128,12 @@ function anchor(props: Record<string, unknown>): ReactNode {
   return (jest.requireActual("react") as typeof import("react")).createElement("a", rest, children as ReactNode);
 }
 
+/** `HomeCaseRows` (клиентский, с хуком) в раскрытом виде: все строки и «Свернуть». Приложение сверяется после нажатия «Ещё N». */
+function caseRowsOpen({ first, rest, less }: { first: ReactNode[]; rest: ReactNode[]; less: string }): ReactNode {
+  const { createElement } = jest.requireActual("react") as typeof import("react");
+  return createElement(Fragment, null, createElement("ul", null, first, rest), rest.length > 0 ? createElement("button", null, less) : null);
+}
+
 const lucide = new Proxy(
   {},
   {
@@ -174,6 +180,7 @@ const STUBS: Record<string, () => unknown> = {
   "@/components/IntentPrefetchLink": () => ({ IntentPrefetchLink: anchor }),
   "lucide-react": () => lucide,
   "./CountryTimeline": () => ({ CountryTimeline: () => null }),
+  "./HomeCaseRows": () => ({ HomeCaseRows: caseRowsOpen }),
   "@/lib/v3/wording": () => ({ allDayDate: webAllDayDate() }),
 };
 

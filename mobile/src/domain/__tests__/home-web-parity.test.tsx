@@ -84,7 +84,7 @@ const WORLDS: Readonly<Record<string, World>> = {
   },
   "срок прошёл сегодня по часам": { tier: "assisted", overview: overview([doc(1, "Паспорт", "2026-09-08T03:00:00")]) },
   "срок сегодня, позже по часам": { tier: "assisted", overview: overview([pay("Взнос", "2026-09-08T10:00:00", 5000)]) },
-  "пять дел: три строки и «Ещё действий»": {
+  "пять дел: два сразу, три под «Ещё»": {
     tier: "assisted",
     overview: overview([pay("Взнос 1", "2026-09-06T08:00:00"), doc(2, "Паспорт", "2026-09-09T03:00:00"), doc(3, "Аттестат", "2026-09-20T03:00:00"), pay("Взнос 2", "2026-10-01T08:00:00", 7000, "EUR"), doc(4, "Справка", null)]),
   },
@@ -209,7 +209,12 @@ describe("«Главная» приложения читается так же, 
     it.each(CASES.filter(([, world]) => world.tier === "assisted"))("%s", async (_name, world, lang) => {
       const web = fragmentsOf(section(webView(world, lang), "pt-home-case"));
       const { now } = appInputs(world, lang);
-      const app = await appFragments(<CaseCard overview={world.overview ?? null} load={null} now={now} />, lang);
+      let app = await appFragments(<CaseCard overview={world.overview ?? null} load={null} now={now} />, lang);
+      // Веб сверяется в раскрытом виде (`web-oracle`), поэтому и в приложении сначала нажимается «Ещё N».
+      if (screen.queryByTestId("case-more")) {
+        await fireEvent.press(screen.getByTestId("case-more"));
+        app = nativeFragments(screen.toJSON());
+      }
       // Новый вид приложения (30.11.2026): в карточке нет подписей «Срок:» и «Сумма:», глагол («Оплата») стоит строкой над
       // названием, срок - «до {дата}». Поэтому сверяются сведения, а не порядок слов: каждое значение веба (без подписей,
       // кончающихся двоеточием; «Глагол: название» - по частям) есть в карточке приложения.
@@ -248,8 +253,8 @@ const navigate = router.navigate as jest.Mock;
 
 /** Страница без параметров и якоря: `/portal/documents#document-x` и `/documents?focus=x` - одна страница. Параметр `focus` и экран программы держат тесты `HomeCards`. */
 const pagePath = (route: string) => route.split(/[?#]/)[0];
-/** Страница приложения по ссылке веба: у вкладок и вуза это тот же путь без `/portal` (`/portal/universities/<id>` -> `/universities/<id>`). */
-const appPageOfWebHref = (href: string) => pagePath(href).replace(/^\/portal/, "") || "/home";
+/** Чат с командой у веба - вкладка «Сообщений» (`?view=chat`), у приложения - свой экран. Страница приложения по ссылке веба: у вкладок и вуза это тот же путь без `/portal` (`/portal/universities/<id>` -> `/universities/<id>`). */
+const appPageOfWebHref = (href: string) => (href === "/portal/messages?view=chat" ? "/messages/chat" : pagePath(href).replace(/^\/portal/, "") || "/home");
 const hrefsIn = (node: WebNode | null) => findAll(node as WebNode, (item) => item.tag === "a").map((item) => String(item.props.href));
 
 describe("строки ведут на те же страницы, что на вебе", () => {
@@ -259,8 +264,9 @@ describe("строки ведут на те же страницы, что на �
     const web = hrefsIn(section(webView(world, "ru"), "pt-home-case")).map(appPageOfWebHref);
     const { now } = appInputs(world, "ru");
     await renderPortal(<CaseCard overview={world.overview ?? null} load={null} now={now} />, testApi(fakeTransport({}).transport));
+    if (screen.queryByTestId("case-more")) await fireEvent.press(screen.getByTestId("case-more"));
     const pressed: (string | null)[] = [];
-    for (const id of ["case-open", "case-next-0", "case-next-1", "case-more"]) {
+    for (const id of ["case-open", ...web.map((_href, index) => `case-next-${index}`)]) {
       const node = screen.queryByTestId(id);
       if (!node) continue;
       navigate.mockClear();

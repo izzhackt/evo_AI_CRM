@@ -163,7 +163,7 @@ export function homeDueStatus(dueAt: string, now: Date, lang: Lang, home: Portal
   return sharedDueStatus(dueAt, todayForTimeline(now), now, lang, home);
 }
 
-/** Первое дело - кнопкой, следующие строками, остальные - «Ещё действий: N»; правило общее с вебом (`homeCaseRows`). */
+/** Первое дело - кнопкой, второе строкой, остальные раскрывает «Ещё N»; правило общее с вебом (`homeCaseRows`). */
 export function caseRows(overview: StudentPortalOverview | null) {
   return {
     primary: overview?.studentAction ?? null,

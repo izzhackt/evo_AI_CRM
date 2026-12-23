@@ -9207,7 +9207,6 @@ a.pt-pay-file {
 
 .pt-home-case-main {
   min-width: 0;
-  padding-top: 8px;
 }
 
 .pt-home-case-title {
@@ -9217,11 +9216,44 @@ a.pt-pay-file {
   letter-spacing: -0.01em;
 }
 
+/* Слово дела («Задача», «Оплата») мелко над названием: название читается первым (23.12.2026, вариант A). */
+.pt-home-case-verb,
+.pt-home-case-name {
+  display: block;
+}
+.pt-home-case-verb {
+  color: var(--pt-text-2);
+  font-size: var(--pt-size-caption);
+  font-weight: 400;
+  letter-spacing: 0;
+}
 .pt-home-case-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin: 12px 0 0;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+}
+.pt-home-case-fact svg {
+  width: 16px;
+  height: 16px;
+  color: var(--pt-text-2);
+}
+.pt-home-case-amount {
+  font-size: var(--pt-size-body);
+  font-weight: 600;
+}
+.pt-home-case-due {
+  color: var(--pt-text-2);
+  font-size: var(--pt-size-caption);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pt-home-case-due[data-tone="warn"] {
+  color: var(--pt-warn);
+}
+.pt-home-case-due[data-tone="danger"] {
+  color: var(--pt-error);
 }
 
 .pt-home-case-fact {
@@ -9231,15 +9263,12 @@ a.pt-pay-file {
   font-size: var(--pt-size-secondary);
 }
 
-.pt-home-case-fact dt {
-  color: var(--pt-text-2);
-}
 
 .pt-home-case-fact dd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
   margin: 0;
 }
 
@@ -9284,7 +9313,7 @@ a.pt-pay-file {
 
 .pt-home-case-row {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: 36px minmax(0, 1fr) auto 18px;
   align-items: center;
   gap: 12px;
   min-height: 44px;
@@ -9297,8 +9326,8 @@ a.pt-pay-file {
 .pt-home-case-row-icon {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--pt-radius-item);
   background: var(--pt-bg);
   color: var(--pt-text-2);
@@ -9309,7 +9338,16 @@ a.pt-pay-file {
   height: 18px;
 }
 
-.pt-home-case-row:hover .pt-home-case-row-title {
+.pt-home-case-row-next {
+  grid-column: 4;
+  color: var(--pt-control-edge);
+}
+.pt-home-case-row-next svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.pt-home-case-row:hover .pt-home-case-name {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -9349,10 +9387,6 @@ a.pt-pay-file {
     display: contents;
   }
 
-  .pt-home-case-title {
-    align-self: center;
-  }
-
   .pt-home-case-facts,
   .pt-home-case-actions {
     grid-column: 1 / -1;
@@ -9367,12 +9401,17 @@ a.pt-pay-file {
   }
 
   .pt-home-case-row {
-    grid-template-columns: 32px minmax(0, 1fr);
-    row-gap: 4px;
+    grid-template-columns: 36px minmax(0, 1fr) 18px;
+    row-gap: 2px;
   }
 
   .pt-home-case-row-icon {
-    grid-row: span 2;
+    grid-row: 1 / span 2;
+  }
+
+  .pt-home-case-row-next {
+    grid-column: 3;
+    grid-row: 1 / span 2;
   }
 
   .pt-home-case-row-due {
@@ -9380,10 +9419,22 @@ a.pt-pay-file {
   }
 }
 
+/* «Ещё N» раскрывает остальные дела в карточке, «Свернуть» прячет обратно. */
 .pt-home-case-rest > .pt-home-case-more {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.pt-home-case-more svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pt-home-case-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 .pt-home-card {

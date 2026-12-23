@@ -444,7 +444,7 @@ test("shared decoders throw PortalDecodeError while the web wrappers keep Studen
   expectUnavailable(() => normalizeStudentPortalPayment({}));
 });
 
-test("tasks for the student join the queue by due date, closed ones stay out, and none is hidden behind «Ещё действий»", async () => {
+test("tasks for the student join the queue by due date, closed ones stay out, and the rest open under «Ещё N»", async () => {
   const id = (n) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const task = (n, over = {}) => ({ case_task_id: id(n), case_id: CASE_ID, task_type: "follow_up", title: `Задача ${n}`, priority: "normal",
     due_at: null, due_on: null, task_status: "open", updated_at: "2026-12-23T08:00:00+00:00", ...over });
@@ -456,9 +456,9 @@ test("tasks for the student join the queue by due date, closed ones stay out, an
   // Срок «на весь день» — конец дня по Бишкеку: в сам день задача ещё не просрочена.
   assert.deepEqual(overview.studentAction, { kind: "task", taskId: id(1), label: "Принести перевод аттестата", dueAt: "2020-01-10T23:59:59+06:00" });
   assert.deepEqual(overview.studentActions.filter((action) => action.kind === "task").map((action) => action.taskId), [id(1), id(4), id(5), id(6)]);
-  const { next, remaining } = homeCaseRows(overview.studentActions);
-  assert.deepEqual(next.filter((action) => action.kind === "task").map((action) => action.taskId), [id(4), id(5), id(6)], "every task has a row");
-  assert.equal(next.length + remaining + 1, overview.studentActions.length);
+  const { next, rest } = homeCaseRows(overview.studentActions);
+  assert.equal(next.length, 1, "two cases are visible at once: the first one and one row");
+  assert.deepEqual([overview.studentAction, ...next, ...rest], [...overview.studentActions], "nothing is lost and the order stays");
   assert.equal(studentPortalTaskActions([task(7, { title: "я".repeat(900) })])[0].label.length, 300, "a long title is cut, the home stays");
   await expectUnavailableAsync(() => read({ data: null, error: { message: "sensitive" } }));
   await expectUnavailableAsync(() => read(ok([task(8, { assignee_membership_id: CASE_ID })])));

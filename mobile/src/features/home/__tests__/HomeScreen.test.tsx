@@ -49,8 +49,9 @@ describe("Главная: assisted", () => {
     // число дел стоит у заголовка; срок первого дела - словом в пилюле
     expect(within(screen.getByTestId("slot-case")).getByText("2")).toBeTruthy();
     expect(screen.getByTestId("case-primary-due")).toHaveTextContent("через 4 дня");
-    // второе дело - строкой со сроком; «Ещё действий» нет, пока дел не больше трёх
-    expect(within(screen.getByTestId("case-next-0")).getByText("Оплата: Услуги EVO")).toBeTruthy();
+    // второе дело - строкой со сроком; «Ещё» нет, пока дел не больше двух
+    expect(within(screen.getByTestId("case-next-0")).getByText("Оплата")).toBeTruthy();
+    expect(within(screen.getByTestId("case-next-0")).getByText("Услуги EVO")).toBeTruthy();
     expect(within(screen.getByTestId("case-next-0")).getByText("через 23 дня")).toBeTruthy();
     expect(screen.queryByTestId("case-more")).toBeNull();
     // документ открывает «Документы» на своей строке (`focus` - слот документа, веб `#document-<slot>`), оплата - «Оплату»

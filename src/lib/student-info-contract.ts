@@ -1,9 +1,8 @@
-import { PROFILE_FIELD_BY_KEY } from "./student-profile-fields.ts";
 import { parseSalesUuid } from "./platform-sales-register-contract.ts";
 
 /**
- * «Изменить» у раздела сведений студента (миграция 458, просьба 23.12.2026): раздел правится целиком, одной записью.
- * Проверяет значения база (для анкеты - правила 160); здесь форма запроса, разбор ответа и слова отказа.
+ * «Изменить» у раздела сведений студента (миграция 458, просьба 23.12.2026): раздел «Других сведений дела» правится
+ * целиком, одной записью. Анкету по полям правит прежняя проверка (160). Проверяет значения база; здесь форма запроса, разбор ответа и слова отказа.
  */
 export type StudentInfoOption = Readonly<{ value: string; label: string }>;
 export type StudentInfoField = Readonly<{
@@ -11,7 +10,7 @@ export type StudentInfoField = Readonly<{
   label: string;
   /** Что записано сейчас, словами экрана; отправляется только то, что человек изменил. */
   value: string;
-  kind?: "text" | "long" | "date" | "tel" | "email" | "select";
+  kind?: "text" | "long" | "date" | "select";
   options?: readonly StudentInfoOption[];
   maxLength?: number;
   /** Пустым не бывает: варианта «Не выбрано» нет. */
@@ -26,8 +25,9 @@ export type StudentInfoSections = Readonly<{
 export type StudentInfoChanges = Readonly<Record<string, string | null>>;
 export type StudentInfoSave = Readonly<{ caseId: string; requestId: string; revision: number; changes: StudentInfoChanges }>;
 
-/** Сведения дела вне 61 поля анкеты; список держит база (`private.student_info_fact_registry`, 458). */
+/** Сведения дела; список держит база (`private.student_info_fact_registry`, 458). Первые три хранятся в анкете (160). */
 export const STUDENT_INFO_FACTS = {
+  date_of_birth: "Дата рождения", nationality: "Гражданство", country_of_residence: "Страна проживания",
   communication_language: "Язык общения", decision_participants: "Участники решения", current_education_summary: "Текущее образование",
   academic_summary: "Академический профиль", language_summary: "Языковой профиль", budget_band: "Бюджет",
   target_country: "Целевая страна", target_degree: "Ступень", program_direction: "Направление", intake: "Интейк",
@@ -36,8 +36,7 @@ export type StudentInfoFact = keyof typeof STUDENT_INFO_FACTS;
 
 /** Подпись поля по его ключу: ключ из базы на экран не выходит. */
 export function studentInfoLabel(key: unknown): string | null {
-  if (typeof key !== "string") return null;
-  return PROFILE_FIELD_BY_KEY.get(key)?.label ?? (Object.hasOwn(STUDENT_INFO_FACTS, key) ? STUDENT_INFO_FACTS[key as StudentInfoFact] : null);
+  return typeof key === "string" && Object.hasOwn(STUDENT_INFO_FACTS, key) ? STUDENT_INFO_FACTS[key as StudentInfoFact] : null;
 }
 
 export const STUDENT_INFO_REFUSALS = {

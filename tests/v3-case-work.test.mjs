@@ -269,7 +269,7 @@ test("Admin: no «Данные продажи» group and no sale forms on the c
   // «Доступ к порталу» (03.12.2026) больше не группа и не строка «Сведений»: кабинет студента — карточка (tests/cabinet-card.test.mjs).
   assert.doesNotMatch(html, /id="portal-access"|data-testid="v3-case-portal"/u);
   assert.doesNotMatch(text, /Доступ к порталу|Портал анкета/u);
-  assert.match(text, /Сведения Направление Китай Сменить направление Куратор Айгүл Осмонова Сменить куратора Передал Эрмек Токтосунов · 30\.08 12:00 Передано в поступление Контакты \+996 000 000 001 student@example\.invalid Приём дела Дело принято куратором Согласованный контакт: 24\.09\.2026/u);
+  assert.match(text, /Сведения Направление Китай Сменить направление Куратор Айгүл Осмонова Сменить куратора Передал Эрмек Токтосунов · 30\.08 12:00 Передано в поступление Контакты \+996 000 000 001 student@example\.invalid Изменить Приём дела Дело принято куратором Согласованный контакт: 24\.09\.2026/u);
   assert.match(html, /href="tel:\+996000000001"/u);
   // «Сменить куратора» открывает замещение панелью в этой же карточке (`panel=curator`), а не уводит в «Нагрузку кураторов»; возврат в список сохраняется.
   assert.match(html, /aria-haspopup="dialog" href="\/profile\?case=cccccccc-2222-4222-8222-000000000001&amp;tab=overview&amp;returnTo=%2Fprofile%3Fview%3Dmine&amp;panel=curator">Сменить куратора</u);
@@ -335,7 +335,7 @@ test("direct case: «Контакты» come from the анкета fields with o
   const html = surfaces.get("direct-case");
   const text = texts(html);
   // Снимок дела (Малайзия) - единственный источник; в строке очереди (Китай) другое значение, оно не берётся.
-  assert.match(text, /Сведения Направление Малайзия Сменить направление Куратор .* Контакты \+996 000 000 002 student-2@example\.invalid не подтверждено Документы/u);
+  assert.match(text, /Сведения Направление Малайзия Сменить направление Куратор .* Контакты \+996 000 000 002 student-2@example\.invalid не подтверждено Изменить Документы/u);
   assert.doesNotMatch(text, /Направление Китай/u);
   // Одна подпись на оба значения, а не по подписи у каждого.
   assert.equal((text.match(/не подтверждено/gu) ?? []).length, 1);
@@ -371,7 +371,7 @@ test("direct case without a direction in the snapshot and without stored conditi
   assert.match(text, /Направление Не выбрано /u);
   assert.doesNotMatch(text, /Направление Китай/u);
   // Телефон подтверждён - без подписи; у почты своя.
-  assert.match(text, /Контакты \+996 000 000 002 student-2@example\.invalid источники расходятся Документы/u);
+  assert.match(text, /Контакты \+996 000 000 002 student-2@example\.invalid источники расходятся Изменить Документы/u);
   assert.equal((text.match(/источники расходятся/gu) ?? []).length, 1);
   assert.doesNotMatch(text, /не подтверждено/u);
   assert.doesNotMatch(html, /\bconflict\b|\bconfirmed\b/u);
@@ -382,7 +382,7 @@ test("direct case without a direction in the snapshot and without stored conditi
 test("direct case with free-text анкета fields: a value that is not one number or one address is plain text, not a link", () => {
   const html = surfaces.get("direct-case-free-text");
   const text = texts(html);
-  assert.match(text, /Контакты \+996 000 000 005, \+996 000 000 006 см\. анкету не подтверждено Документы/u);
+  assert.match(text, /Контакты \+996 000 000 005, \+996 000 000 006 см\. анкету не подтверждено Изменить Документы/u);
   assert.doesNotMatch(html, /href="(?:tel|mailto):/u);
   assert.equal((text.match(/не подтверждено/gu) ?? []).length, 1);
   // Длинное значение без пробелов переносится, а не обрезается по краю экрана (телефон 393 px).
@@ -395,7 +395,7 @@ test("direct case with free-text анкета fields: a value that is not one nu
 
 test("a lead's client contact wins over the анкета field and has no note; the sales case keeps its contacts line", () => {
   const admin = texts(surfaces.get("admin"));
-  assert.match(admin, /Контакты \+996 000 000 001 student@example\.invalid Приём дела/u);
+  assert.match(admin, /Контакты \+996 000 000 001 student@example\.invalid Изменить Приём дела/u);
   assert.doesNotMatch(admin, /не подтверждено|источники расходятся/u);
 });
 

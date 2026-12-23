@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -14,7 +14,7 @@ import type {
 } from "@/lib/platform-student-profile-fields";
 import {
   PROFILE_FIELDS, PROFILE_GROUPS, PROFILE_GROUP_LABELS,
-  getProfileExportValues, getProfileReadiness, type ProfileFieldKey, type ProfileGroup, type ProfileIssue,
+  getProfileExportValues, getProfileReadiness, type ProfileFieldKey, type ProfileIssue,
 } from "@/lib/student-profile-fields";
 import {
   studentProfileExportIssue, studentProfileFiles,
@@ -51,8 +51,6 @@ type WorkspaceProps = Readonly<{
    * состояние те же. Без свойства разметка прежняя. Классы приходят свойством, а не импортом: файл общий с прежним видом и не тянет `ui/*`.
    */
   cardClass?: string;
-  /** «Изменить» раздела целиком (458) - справа в его строке; кнопку с панелью собирает `AnketaNext`. */
-  groupActions?: Partial<Record<ProfileGroup, ReactNode>>;
 }>;
 
 
@@ -173,7 +171,7 @@ function SourceDetails({ versionId, page, sourceVersions, documentsHref }: Reado
   </div>;
 }
 
-function ReviewWorkspace({ snapshot, requestId, readOnly, sourceVersions, documentsHref, routeHref = null, applications, cardClass, groupActions }: WorkspaceProps) {
+function ReviewWorkspace({ snapshot, requestId, readOnly, sourceVersions, documentsHref, routeHref = null, applications, cardClass }: WorkspaceProps) {
   const router = useRouter();
   const workspaceRef = useRef<HTMLElement>(null);
   const commandInFlight = useRef(false);
@@ -233,8 +231,6 @@ function ReviewWorkspace({ snapshot, requestId, readOnly, sourceVersions, docume
 
   return <section ref={workspaceRef} aria-labelledby="student-profile-fields-title" className={cardClass ? "grid min-w-0 grid-cols-1 gap-4" : "min-w-0 space-y-4"}
     onSubmitCapture={event => {
-      // Панель «Изменить» раздела - портал: её форма приходит сюда по дереву React, но проверке полей не принадлежит.
-      if (!workspaceRef.current?.contains(event.target as Node)) return;
       if (commandInFlight.current || blocked) { event.preventDefault(); return; }
       commandInFlight.current = true;
     }}>
@@ -262,10 +258,8 @@ function ReviewWorkspace({ snapshot, requestId, readOnly, sourceVersions, docume
       {PROFILE_GROUPS.map(group => {
         const definitions = PROFILE_FIELDS.filter(field => field.group === group);
         const confirmed = definitions.filter(definition => byKey.get(definition.key)?.state === "confirmed").length;
-        const groupAction = groupActions?.[group];
-        return <div key={group} className="relative min-w-0">
-          <StaffDisclosure label={`${PROFILE_GROUP_LABELS[group]} · ${confirmed}/${definitions.length} подтверждено`}
-          className={cardClass ? "min-w-0 px-5 py-1" : "min-w-0 px-4 py-1"} buttonClassName={`font-semibold [overflow-wrap:anywhere]${groupAction ? " pr-10 sm:pr-32" : ""}`}>
+        return <StaffDisclosure key={group} label={`${PROFILE_GROUP_LABELS[group]} · ${confirmed}/${definitions.length} подтверждено`}
+          className={cardClass ? "min-w-0 px-5 py-1" : "min-w-0 px-4 py-1"} buttonClassName="font-semibold [overflow-wrap:anywhere]">
           <div className="divide-y divide-border pb-3">
             {definitions.map(definition => {
               const field = byKey.get(definition.key)!;
@@ -368,9 +362,7 @@ function ReviewWorkspace({ snapshot, requestId, readOnly, sourceVersions, docume
               </div>;
             })}
           </div>
-          </StaffDisclosure>
-          {groupAction ? <div className="absolute top-1.5 right-2">{groupAction}</div> : null}
-        </div>;
+        </StaffDisclosure>;
       })}
     </div>
   </section>;

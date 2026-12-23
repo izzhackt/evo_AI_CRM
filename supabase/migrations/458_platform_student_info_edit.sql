@@ -1,13 +1,13 @@
--- Migration 458: исправить любые сведения студента там, где они хранятся (раздел анкеты целиком, сведения дела).
+-- Migration 458: исправить «Другие сведения дела» в карточке студента.
 --
--- Просьба владельца 23.12.2026 (пересказ): в профиле студента должно меняться всё, а не только имя и контакты (457).
--- До этого анкета (160) сохранялась по одному полю за раз, а «Другие сведения дела» (образование, успеваемость, языки, бюджет,
--- язык общения, участники решения; страна, ступень, программа, набор) в CRM исправить было нельзя вовсе.
+-- Просьба владельца 23.12.2026 (пересказ): в карточке студента должны меняться и остальные сведения, не только имя и контакты
+-- (457). Анкету по полям уже правят командой 160, и она остаётся как есть. А образование, успеваемость, языки, бюджет, язык
+-- общения, участников решения, страну, ступень, программу и набор в CRM исправить было нельзя вовсе.
 --
--- platform.save_student_info_v1(дело, запрос, версия анкеты, {ключ: значение | null}): одна запись целиком или отказ.
---  * 61 поле анкеты пишет прежняя команда review_student_profile_field (160): те же проверки значений и та же история проверок.
---    null — поле очищено и отмечено проверенным, как «Оставить поле пустым».
---  * Сведения дела пишутся в свои прежние столбцы student_profiles (053) и student_cases (042), второй копии нет.
+-- platform.save_student_info_v1(дело, запрос, версия анкеты, {ключ: значение | null}): раздел целиком или отказ.
+--  * Сведения пишутся в свои прежние столбцы student_profiles (053) и student_cases (042), второй копии нет.
+--  * Дата рождения, гражданство и страна проживания показаны в том же разделе, но хранятся в анкете: их пишет прежняя
+--    review_student_profile_field (160) со своей проверкой значения и историей. Остальные поля анкеты команда не принимает.
 --  * Анкеты ещё нет (версия 0) — она создаётся той же start_student_profile (159).
 --
 -- Права — внутри, на самом деле: анкета и сведения о человеке — profile.manage; страна, ступень, программа и набор —
@@ -66,7 +66,7 @@ BEGIN
     OR jsonb_typeof(p_changes) IS DISTINCT FROM 'object' OR p_changes = '{}'::JSONB
     OR EXISTS (SELECT 1 FROM jsonb_each(p_changes) AS c
       WHERE jsonb_typeof(c.value) NOT IN ('string', 'null') OR char_length(c.value #>> '{}') > 4096
-        OR NOT (platform_private.student_profile_field_is_known(c.key)
+        OR NOT (c.key IN ('date_of_birth', 'nationality', 'country_of_residence')
           OR EXISTS (SELECT 1 FROM private.student_info_fact_registry() f WHERE f.fact_key = c.key)))
   THEN RAISE EXCEPTION 'student_info_invalid' USING ERRCODE = '22023'; END IF;
 
@@ -92,7 +92,7 @@ BEGIN
   END IF;
   current_revision := GREATEST(p_expected_revision, 1);
 
-  -- 1) Поля анкеты: каждое — прежней командой, с её проверкой значения и записью в историю проверок.
+  -- 1) Три поля анкеты: каждое — прежней командой, с её проверкой значения и записью в историю проверок.
   FOR item IN SELECT r.field_key FROM platform_private.student_profile_field_registry() r
     WHERE p_changes ? r.field_key ORDER BY r.ordinal LOOP
     typed := NULLIF(btrim(p_changes ->> item.field_key), '');
@@ -186,7 +186,7 @@ RETURNS JSONB LANGUAGE SQL VOLATILE SECURITY INVOKER SET search_path = '' AS $$
   SELECT private.save_student_info_v1(p_student_case_id, p_request_id, p_expected_revision, p_changes)
 $$;
 COMMENT ON FUNCTION platform.save_student_info_v1(UUID, UUID, BIGINT, JSONB) IS
-  '458: correct several facts of one student at once, all or nothing: the 61 profile fields (through review_student_profile_field) and the case facts. Route facts also need case.route.manage. A refused value names its key in DETAIL; stale revision PT409, no access 42501; idempotent by request id.';
+  '458: correct several facts of one student at once, all or nothing: the case facts, plus birth date, citizenship and residence through review_student_profile_field. Route facts also need case.route.manage. A refused value names its key in DETAIL; stale revision PT409, no access 42501; idempotent by request id.';
 
 REVOKE ALL ON FUNCTION private.student_info_fact_registry(), private.save_student_info_v1(UUID, UUID, BIGINT, JSONB),
   platform.save_student_info_v1(UUID, UUID, BIGINT, JSONB)

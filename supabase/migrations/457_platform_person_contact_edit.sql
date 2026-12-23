@@ -19,6 +19,10 @@
 -- Телефон и почта — у клиента. Правила те же, что у 439 и 287: номер в виде «+код…»; номер или почта другого АКТИВНОГО клиента
 -- не записываются (23505); те же advisory-замки контактов, что у создания лида. Номер можно заменить, но не стереть; почту
 -- можно стереть, когда есть номер. Привязки переписок не меняются (почему — в 439).
+-- У дела те же номер и почта записаны ещё и в анкете (mobile_phone, student_email), и карточка без открытого лида показывает
+-- именно их. Поэтому правка из карточки студента меняет и анкету: где записано ТО ЖЕ значение, где пусто, а клиент — сам
+-- студент, или когда клиента нет вовсе. Пишет прежняя команда проверки поля (160). Другое значение в анкете не трогаем: там
+-- номер студента, а клиентом записан родитель; форме об этом говорят other_phone и other_email.
 --
 -- Проверяются и сверяются только изменённые поля: старое значение другого вида не мешает исправить имя, а «уже изменили»
 -- (PT409) — только про то поле, которое пишем. Повтор того же request_id возвращает прежний ответ. В аудит идут названия
@@ -33,6 +37,7 @@ BEGIN
     OR to_regprocedure('platform_private.person_phone_match_keys(text)') IS NULL
     OR to_regprocedure('platform_private.normalize_person_name(text)') IS NULL
     OR to_regprocedure('platform_private.normalize_person_email(text)') IS NULL
+    OR to_regprocedure('platform.review_student_profile_field(uuid,uuid,text,text,text,uuid,uuid,integer,bigint,text,uuid)') IS NULL
     OR to_regprocedure('platform.set_lead_phone_v1(uuid,uuid,text,text)') IS NULL THEN
     RAISE EXCEPTION 'a457_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
@@ -83,25 +88,41 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- 2) Значения для формы.
 -- ---------------------------------------------------------------------------
+CREATE FUNCTION private.person_contact_profile_value(p_organization_id UUID, p_student_case_id UUID, p_field_key TEXT)
+RETURNS TEXT LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT f.value FROM platform.student_profile_fields f
+  WHERE f.organization_id = p_organization_id AND f.student_case_id = p_student_case_id AND f.field_key = p_field_key
+$$;
+
 CREATE FUNCTION private.read_person_contact_v1(p_subject TEXT, p_subject_id UUID)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
-DECLARE target RECORD; client_row platform.clients%ROWTYPE; person_name TEXT; lead_direction TEXT;
+DECLARE
+  target RECORD; client_row platform.clients%ROWTYPE; person_name TEXT; lead_direction TEXT;
+  has_client BOOLEAN; has_profile BOOLEAN := FALSE; profile_phone TEXT; profile_email TEXT;
 BEGIN
   SELECT * INTO target FROM private.person_contact_target(p_subject, p_subject_id);
   SELECT * INTO client_row FROM platform.clients c
     WHERE c.organization_id = target.organization_id AND c.id = target.client_id AND c.lifecycle_state = 'active';
+  has_client := FOUND;
   IF p_subject = 'lead' THEN
-    IF client_row.id IS NULL THEN RAISE EXCEPTION 'person_contact_no_client' USING ERRCODE = '55000'; END IF;
+    IF NOT has_client THEN RAISE EXCEPTION 'person_contact_no_client' USING ERRCODE = '55000'; END IF;
     person_name := client_row.display_name;
     SELECT l.interest_direction INTO lead_direction FROM platform.leads l
       WHERE l.organization_id = target.organization_id AND l.id = p_subject_id;
   ELSE
     SELECT c.student_display_name INTO person_name FROM platform.student_cases c
       WHERE c.organization_id = target.organization_id AND c.id = p_subject_id;
+    has_profile := EXISTS (SELECT 1 FROM platform.student_profiles p
+      WHERE p.organization_id = target.organization_id AND p.student_case_id = p_subject_id);
+    profile_phone := private.person_contact_profile_value(target.organization_id, p_subject_id, 'mobile_phone');
+    profile_email := private.person_contact_profile_value(target.organization_id, p_subject_id, 'student_email');
   END IF;
   RETURN jsonb_build_object('subject', p_subject, 'subject_id', p_subject_id, 'name', person_name,
-    'phone', client_row.phone, 'email', client_row.email, 'direction', lead_direction,
-    'contact', client_row.id IS NOT NULL);
+    'phone', CASE WHEN has_client THEN client_row.phone ELSE profile_phone END,
+    'email', CASE WHEN has_client THEN client_row.email ELSE profile_email END,
+    'direction', lead_direction, 'contact', has_client OR has_profile,
+    'other_phone', COALESCE(has_client AND platform_private.normalize_person_phone(profile_phone) <> client_row.normalized_phone, FALSE),
+    'other_email', COALESCE(has_client AND platform_private.normalize_person_email(profile_email) <> client_row.normalized_email, FALSE));
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -120,10 +141,10 @@ $$;
 CREATE FUNCTION private.update_person_contact_v1(p_subject TEXT, p_subject_id UUID, p_request_id UUID, p_expected JSONB, p_values JSONB)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
-  target RECORD; client_row platform.clients%ROWTYPE; receipt platform_private.person_contact_edit_receipts%ROWTYPE;
+  target RECORD; field RECORD; client_row platform.clients%ROWTYPE; profile_id UUID; receipt platform_private.person_contact_edit_receipts%ROWTYPE;
   payload JSONB; answer JSONB; changed TEXT[] := ARRAY[]::TEXT[]; keys TEXT[]; lock_key TEXT;
-  old_name TEXT; old_norm TEXT; new_name TEXT; old_phone TEXT; new_phone TEXT; new_email TEXT; old_direction TEXT;
-  case_ids UUID[] := ARRAY[]::UUID[]; has_client BOOLEAN; renames_client BOOLEAN;
+  old_name TEXT; old_norm TEXT; new_name TEXT; old_phone TEXT; new_phone TEXT; old_email TEXT; new_email TEXT; old_direction TEXT;
+  case_ids UUID[] := ARRAY[]::UUID[]; has_client BOOLEAN; own_client BOOLEAN; renames_client BOOLEAN;
   name_changed BOOLEAN; phone_changed BOOLEAN; email_changed BOOLEAN; direction_changed BOOLEAN;
 BEGIN
   SELECT * INTO target FROM private.person_contact_target(p_subject, p_subject_id);
@@ -179,17 +200,20 @@ BEGIN
   SELECT * INTO client_row FROM platform.clients c
     WHERE c.organization_id = target.organization_id AND c.id = target.client_id AND c.lifecycle_state = 'active' FOR UPDATE;
   has_client := FOUND;
-  IF NOT has_client AND (p_subject = 'lead' OR phone_changed OR email_changed)
+  IF p_subject = 'case' THEN SELECT p.id INTO profile_id FROM platform.student_profiles p
+    WHERE p.organization_id = target.organization_id AND p.student_case_id = p_subject_id; END IF;
+  IF NOT has_client AND (p_subject = 'lead' OR ((phone_changed OR email_changed) AND profile_id IS NULL))
   THEN RAISE EXCEPTION 'person_contact_no_client' USING ERRCODE = '55000'; END IF;
 
   -- Имя.
   IF p_subject = 'lead' THEN old_name := client_row.display_name;
   ELSE SELECT c.student_display_name INTO old_name FROM platform.student_cases c
     WHERE c.organization_id = target.organization_id AND c.id = p_subject_id; END IF;
+  old_norm := platform_private.normalize_person_name(old_name);
+  own_client := has_client AND client_row.normalized_name = old_norm;
   IF name_changed THEN
     IF btrim(old_name) IS DISTINCT FROM btrim(p_expected ->> 'name') THEN RAISE EXCEPTION 'person_contact_stale' USING ERRCODE = 'PT409'; END IF;
-    old_norm := platform_private.normalize_person_name(old_name);
-    renames_client := has_client AND client_row.normalized_name = old_norm;
+    renames_client := own_client;
     SELECT COALESCE(array_agg(c.id), ARRAY[]::UUID[]) INTO case_ids FROM platform.student_cases c
       WHERE c.organization_id = target.organization_id
         AND ((p_subject = 'case' AND c.id = p_subject_id)
@@ -217,10 +241,11 @@ BEGIN
 
   -- Телефон.
   IF phone_changed THEN
-    old_phone := client_row.normalized_phone;
+    old_phone := CASE WHEN has_client THEN client_row.normalized_phone ELSE platform_private.normalize_person_phone(
+      private.person_contact_profile_value(target.organization_id, p_subject_id, 'mobile_phone')) END;
     IF old_phone IS DISTINCT FROM platform_private.normalize_person_phone(NULLIF(btrim(p_expected ->> 'phone'), ''))
     THEN RAISE EXCEPTION 'person_contact_stale' USING ERRCODE = 'PT409'; END IF;
-    IF EXISTS (SELECT 1 FROM platform.clients o
+    IF has_client AND EXISTS (SELECT 1 FROM platform.clients o
       WHERE o.organization_id = target.organization_id AND o.lifecycle_state = 'active' AND o.id <> client_row.id
         AND o.normalized_phone = ANY (keys))
     THEN RAISE EXCEPTION 'person_contact_phone_taken' USING ERRCODE = '23505'; END IF;
@@ -231,11 +256,13 @@ BEGIN
 
   -- Почта.
   IF email_changed THEN
-    IF client_row.normalized_email IS DISTINCT FROM platform_private.normalize_person_email(NULLIF(btrim(p_expected ->> 'email'), ''))
+    old_email := CASE WHEN has_client THEN client_row.normalized_email ELSE platform_private.normalize_person_email(
+      private.person_contact_profile_value(target.organization_id, p_subject_id, 'student_email')) END;
+    IF old_email IS DISTINCT FROM platform_private.normalize_person_email(NULLIF(btrim(p_expected ->> 'email'), ''))
     THEN RAISE EXCEPTION 'person_contact_stale' USING ERRCODE = 'PT409'; END IF;
-    IF new_email IS NULL AND COALESCE(new_phone, client_row.normalized_phone) IS NULL
+    IF has_client AND new_email IS NULL AND COALESCE(new_phone, client_row.normalized_phone) IS NULL
     THEN RAISE EXCEPTION 'person_contact_email_invalid' USING ERRCODE = '22023'; END IF;
-    IF new_email IS NOT NULL AND EXISTS (SELECT 1 FROM platform.clients o
+    IF has_client AND new_email IS NOT NULL AND EXISTS (SELECT 1 FROM platform.clients o
       WHERE o.organization_id = target.organization_id AND o.lifecycle_state = 'active' AND o.id <> client_row.id
         AND o.normalized_email = platform_private.normalize_person_email(new_email))
     THEN RAISE EXCEPTION 'person_contact_email_taken' USING ERRCODE = '23505'; END IF;
@@ -243,6 +270,25 @@ BEGIN
       WHERE c.organization_id = target.organization_id AND c.id = client_row.id;
     changed := changed || 'email'::TEXT;
   END IF;
+
+  -- Та же пара значений в анкете этого дела (правило — в шапке файла).
+  FOR field IN SELECT f.* FROM (VALUES
+      ('mobile_phone', phone_changed, old_phone, new_phone, 'person_contact_phone_invalid',
+        platform_private.normalize_person_phone(private.person_contact_profile_value(target.organization_id, p_subject_id, 'mobile_phone'))),
+      ('student_email', email_changed, old_email, new_email, 'person_contact_email_invalid',
+        platform_private.normalize_person_email(private.person_contact_profile_value(target.organization_id, p_subject_id, 'student_email')))
+    ) AS f(key, is_changed, old_value, new_value, refusal, stored)
+    WHERE profile_id IS NOT NULL AND f.is_changed AND (NOT has_client OR f.stored = f.old_value OR (f.stored IS NULL AND own_client))
+  LOOP
+    BEGIN
+      PERFORM platform.review_student_profile_field(target.organization_id, p_subject_id, field.key,
+        CASE WHEN field.new_value IS NULL THEN 'clear' ELSE 'confirm' END, field.new_value, NULL, NULL, NULL,
+        (SELECT p.revision FROM platform.student_profiles p WHERE p.organization_id = target.organization_id AND p.id = profile_id),
+        'Контакт исправлен в карточке студента', md5('person-contact:' || field.key || ':' || p_request_id::TEXT)::UUID);
+    EXCEPTION WHEN invalid_parameter_value THEN
+      RAISE EXCEPTION USING MESSAGE = field.refusal, ERRCODE = '22023';
+    END;
+  END LOOP;
 
   -- Направление лида: список кодов один — CHECK колонки (143).
   IF direction_changed THEN
@@ -295,9 +341,9 @@ $$;
 COMMENT ON FUNCTION platform.read_person_contact_v1(TEXT, UUID) IS
   '457: the name, phone, e-mail (and the lead''s direction) of a lead or a student case for the edit form. No access or no such record: 42501.';
 COMMENT ON FUNCTION platform.update_person_contact_v1(TEXT, UUID, UUID, JSONB, JSONB) IS
-  '457: correct the name, phone, e-mail (and the lead''s direction) from the card, all or nothing. Copies of the same name on the client, the case, the profile and the cabinet follow. Another active client''s number or e-mail 23505, stale value PT409, no access 42501; idempotent by request id.';
+  '457: correct the name, phone, e-mail (and the lead''s direction) from the card, all or nothing. Copies of the same name on the client, the case, the profile and the cabinet follow; from a case, so do the same number and e-mail in the profile. Another active client''s number or e-mail 23505, stale value PT409, no access 42501; idempotent by request id.';
 
-REVOKE ALL ON FUNCTION private.person_contact_target(TEXT, UUID), private.person_contact_shape(JSONB),
+REVOKE ALL ON FUNCTION private.person_contact_target(TEXT, UUID), private.person_contact_profile_value(UUID, UUID, TEXT), private.person_contact_shape(JSONB),
   private.read_person_contact_v1(TEXT, UUID), private.update_person_contact_v1(TEXT, UUID, UUID, JSONB, JSONB),
   platform.read_person_contact_v1(TEXT, UUID), platform.update_person_contact_v1(TEXT, UUID, UUID, JSONB, JSONB)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;

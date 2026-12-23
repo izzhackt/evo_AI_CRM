@@ -14,7 +14,7 @@ const REQUEST = "31000000-0000-4000-8000-000000000002";
 const actor = { systemRole: null };
 const target = { subject: "lead", id: ID };
 const values = { name: "Айбек Асанов", phone: "+996555457101", email: null, direction: "CN" };
-const row = { subject: "lead", subject_id: ID, ...values, contact: true };
+const row = { subject: "lead", subject_id: ID, ...values, contact: true, other_phone: false, other_email: true };
 
 function compile(path, dependencies = {}) {
   const output = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -75,7 +75,7 @@ test("preview and a missing right refuse before the database; the lead and the c
 });
 
 test("read and save send the exact arguments and accept only the answer about this record", async () => {
-  const contact = { ...values, hasContact: true };
+  const contact = { ...values, hasContact: true, otherPhone: false, otherEmail: true };
   const reading = source({ response: { data: row, error: null } });
   assert.deepEqual(await reading.readPersonContact(actor, target), { status: "ready", contact });
   assert.deepEqual(reading.calls, [["platform", "read_person_contact_v1", { p_subject: "lead", p_subject_id: ID }]]);
@@ -87,7 +87,7 @@ test("read and save send the exact arguments and accept only the answer about th
     p_subject: "lead", p_subject_id: ID, p_request_id: REQUEST, p_expected: edit.expected, p_values: values }]]);
 
   for (const data of [null, [], { status: "saved", request_id: ID, contact: row }, { status: "saved", request_id: REQUEST },
-    { status: "saved", request_id: REQUEST, contact: { ...row, subject_id: REQUEST } }, { status: "saved", request_id: REQUEST, contact: { ...row, direction: "XX" } }]) {
+    { status: "saved", request_id: REQUEST, contact: { ...row, subject_id: REQUEST } }, { status: "saved", request_id: REQUEST, contact: { ...row, direction: "XX" } }, { status: "saved", request_id: REQUEST, contact: { ...row, other_phone: null } }]) {
     assert.deepEqual(await source({ response: { data, error: null } }).updatePersonContact(actor, edit), { status: "unavailable" }, JSON.stringify(data));
   }
   const taken = source({ response: { data: null, error: { code: "23505", message: "person_contact_phone_taken" } } });

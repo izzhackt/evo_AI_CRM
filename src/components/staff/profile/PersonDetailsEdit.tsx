@@ -21,10 +21,11 @@ function Field({ label, children }: Readonly<{ label: string; children: ReactNod
 }
 
 /**
- * «Изменить» в шапке карточки лида и студента (просьба 23.12.2026): исправить имя, телефон, почту, у лида — направление.
+ * «Изменить» в шапке карточки лида и студента и у контактов студента (просьба 23.12.2026): имя, телефон, почта, у лида — направление.
+ * `link` — вид ссылки без значка, для строки «Контакты» в «Сведениях».
  * Значения читаются при открытии. Номер запроса держится, пока поля те же: повтор после обрыва не пишет дважды.
  */
-export function PersonDetailsEdit({ subject, id, className }: Readonly<{ subject: PersonContactSubject; id: string; className: string }>) {
+export function PersonDetailsEdit({ subject, id, className, link = false }: Readonly<{ subject: PersonContactSubject; id: string; className: string; link?: boolean }>) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [contact, setContact] = useState<PersonContact | null>(null);
@@ -70,9 +71,11 @@ export function PersonDetailsEdit({ subject, id, className }: Readonly<{ subject
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (next) void show(); else if (!pending) setOpen(false); }}>
-      <DialogTrigger className={className} title="Изменить" data-testid="v3-person-edit">
-        <PencilIcon aria-hidden="true" className="size-[18px] shrink-0" />
-        <span className="sr-only sm:not-sr-only">Изменить</span>
+      <DialogTrigger className={className} title={link ? "Изменить имя и контакты" : "Изменить"} data-testid={link ? "v3-person-edit-contacts" : "v3-person-edit"}>
+        {link ? "Изменить" : <>
+          <PencilIcon aria-hidden="true" className="size-[18px] shrink-0" />
+          <span className="sr-only sm:not-sr-only">Изменить</span>
+        </>}
       </DialogTrigger>
       <DialogContent className="max-w-md" data-testid="v3-person-edit-dialog">
         <DialogTitle className="t-record-title">{subject === "lead" ? "Данные лида" : "Данные студента"}</DialogTitle>
@@ -81,8 +84,8 @@ export function PersonDetailsEdit({ subject, id, className }: Readonly<{ subject
           <form onSubmit={save} noValidate aria-busy={pending} className="grid gap-4">
             <Field label="Имя"><Input name="name" defaultValue={contact.name} autoComplete="off" maxLength={160} /></Field>
             {contact.hasContact ? <>
-              <Field label="Телефон"><Input name="phone" type="tel" inputMode="tel" defaultValue={contact.phone ?? ""} autoComplete="off" placeholder="+996 555 123 456" /></Field>
-              <Field label="Почта"><Input name="email" type="email" inputMode="email" defaultValue={contact.email ?? ""} autoComplete="off" placeholder="name@example.com" /></Field>
+              <Field label={contact.otherPhone ? "Телефон клиента" : "Телефон"}><Input name="phone" type="tel" inputMode="tel" defaultValue={contact.phone ?? ""} autoComplete="off" placeholder="+996 555 123 456" /></Field>
+              <Field label={contact.otherEmail ? "Почта клиента" : "Почта"}><Input name="email" type="email" inputMode="email" defaultValue={contact.email ?? ""} autoComplete="off" placeholder="name@example.com" /></Field>
             </> : null}
             {subject === "lead" ? (
               <Field label="Направление">

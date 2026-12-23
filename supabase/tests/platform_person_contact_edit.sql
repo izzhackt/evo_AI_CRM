@@ -220,6 +220,29 @@ SELECT pg_temp.a457_assert(pg_temp.a457_update(101, 'lead', :'a457_lead_a', 3025
 SELECT pg_temp.a457_assert(pg_temp.a457_update(102, 'case', pg_temp.a457_id(401), 3026, pg_temp.a457_values('Айбек Асанов', '+996555457101', 'a457-new@example.invalid'),
     pg_temp.a457_values('Айбек Асанов', '+996555457101', '')) ? 'ok', 'clearing the e-mail is accepted');
 SELECT pg_temp.a457_assert((SELECT email IS NULL AND normalized_email IS NULL FROM platform.clients WHERE id = :'a457_client_a'), 'the e-mail can be cleared while there is a phone');
+-- The анкета of the case follows: an empty field is filled when the client is the student, the same value is replaced, another one stays.
+SELECT pg_temp.a457_assert((SELECT string_agg(f.field_key || '=' || COALESCE(f.value, '-') || '/' || f.review_state, ' ' ORDER BY f.field_key)
+  FROM platform.student_profile_fields f WHERE f.student_case_id = pg_temp.a457_id(401)) = 'mobile_phone=+996555457101/confirmed student_email=-/confirmed',
+  'the анкета holds the corrected number and the cleared e-mail');
+SELECT pg_temp.a457_assert(pg_temp.a457_update(102, 'case', pg_temp.a457_id(401), 3050, pg_temp.a457_values('Айбек Асанов', '+996555457101', NULL),
+    pg_temp.a457_values('Айбек Асанов', '+996555457109', NULL)) -> 'ok' -> 'contact' ->> 'other_phone' = 'false', 'the same number is replaced in both places');
+SELECT pg_temp.a457_assert(pg_temp.a457_update(101, 'lead', :'a457_lead_a', 3051, pg_temp.a457_values('Айбек Асанов', '+996555457109', NULL, 'CN'),
+    pg_temp.a457_values('Айбек Асанов', '+996555457101', NULL, 'CN')) ? 'ok', 'the lead card changes the client');
+SELECT pg_temp.a457_assert((SELECT value FROM platform.student_profile_fields WHERE student_case_id = pg_temp.a457_id(401) AND field_key = 'mobile_phone') = '+996555457109'
+  AND pg_temp.a457_read(102, 'case', pg_temp.a457_id(401)) -> 'ok' ->> 'other_phone' = 'true', 'a different number in the анкета is reported');
+SELECT pg_temp.a457_assert(pg_temp.a457_update(102, 'case', pg_temp.a457_id(401), 3052, pg_temp.a457_values('Айбек Асанов', '+996555457101', NULL),
+    pg_temp.a457_values('Айбек Асанов', '+996555457108', NULL)) ? 'ok', 'the client number is corrected next to a different one');
+SELECT pg_temp.a457_assert((SELECT value FROM platform.student_profile_fields WHERE student_case_id = pg_temp.a457_id(401) AND field_key = 'mobile_phone') = '+996555457109'
+  AND (SELECT normalized_phone FROM platform.clients WHERE id = :'a457_client_a') = '+996555457108', 'a different number in the анкета stays');
+SELECT pg_temp.a457_assert(pg_temp.a457_update(102, 'case', pg_temp.a457_id(401), 3053, pg_temp.a457_values('Айбек Асанов', '+996555457108', NULL),
+    pg_temp.a457_values('Айбек Асанов', '+996555457101', NULL)) ? 'ok', 'the number is put back for the next checks');
+-- No client at all: the анкета itself is the contact of the card.
+UPDATE platform.student_cases SET canonical_client_id = NULL, canonical_lead_id = NULL WHERE id = pg_temp.a457_id(401);
+SELECT pg_temp.a457_assert(pg_temp.a457_read(102, 'case', pg_temp.a457_id(401)) -> 'ok' ->> 'phone' = '+996555457109', 'without a client the анкета number is read');
+SELECT pg_temp.a457_assert(pg_temp.a457_update(102, 'case', pg_temp.a457_id(401), 3054, pg_temp.a457_values('Айбек Асанов', '+996555457109', NULL),
+    pg_temp.a457_values('Айбек Асанов', '+996555457107', 'a457-own@example.invalid')) -> 'ok' -> 'contact' ->> 'phone' = '+996555457107', 'without a client the анкета is corrected');
+SELECT pg_temp.a457_assert((SELECT normalized_phone FROM platform.clients WHERE id = :'a457_client_a') = '+996555457101', 'the former client is not touched');
+UPDATE platform.student_cases SET canonical_client_id = :'a457_client_a', canonical_lead_id = :'a457_lead_a' WHERE id = pg_temp.a457_id(401);
 -- A legacy spelling of an unchanged number does not block a name fix.
 UPDATE platform.clients SET phone = '555 45 70', normalized_phone = '5554570' WHERE id = :'a457_client_b';
 SELECT pg_temp.a457_assert(pg_temp.a457_update(101, 'lead', :'a457_lead_b', 3027, pg_temp.a457_values('Бермет Асанбекова', '555 45 70', NULL),
@@ -256,7 +279,7 @@ SELECT pg_temp.a457_assert(pg_temp.a457_update(102, 'case', pg_temp.a457_id(401)
     pg_temp.a457_values('Айбек', '+996555457101', NULL)) ->> 'message' = 'person_contact_request_conflict', 'another payload under the id is a conflict');
 SELECT pg_temp.a457_assert((SELECT count(*) FROM platform.audit_events WHERE organization_id = pg_temp.a457_id(1)
     AND action IN ('lead.contact.update', 'student.contact.update')) = :a457_audit_before, 'a replay writes no second audit event');
-SELECT pg_temp.a457_assert(:a457_audit_before = 7 AND NOT EXISTS (SELECT 1 FROM platform.audit_events
+SELECT pg_temp.a457_assert(:a457_audit_before = 12 AND NOT EXISTS (SELECT 1 FROM platform.audit_events
     WHERE organization_id = pg_temp.a457_id(1) AND action IN ('lead.contact.update', 'student.contact.update')
       AND (before_state::TEXT || after_state::TEXT) ~ '[0-9]{5,}|@|[А-Яа-я]'),
   'one event per saved edit, without the name, the e-mail or the full number: ' || :'a457_audit_before');
@@ -271,9 +294,10 @@ SELECT pg_temp.a457_assert(
   AND NOT has_function_privilege('anon', 'platform.update_person_contact_v1(text,uuid,uuid,jsonb,jsonb)', 'EXECUTE')
   AND NOT has_function_privilege('service_role', 'platform.update_person_contact_v1(text,uuid,uuid,jsonb,jsonb)', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'private.person_contact_target(text,uuid)', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'private.person_contact_profile_value(uuid,uuid,text)', 'EXECUTE')
   AND NOT has_table_privilege('authenticated', 'platform_private.person_contact_edit_receipts', 'SELECT')
   AND (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = 'platform_private.person_contact_edit_receipts'::REGCLASS)
-  AND (SELECT bool_and(proconfig = ARRAY['search_path=""']) FROM pg_proc WHERE proname IN ('person_contact_target', 'person_contact_shape',
+  AND (SELECT bool_and(proconfig = ARRAY['search_path=""']) FROM pg_proc WHERE proname IN ('person_contact_target', 'person_contact_shape', 'person_contact_profile_value',
     'read_person_contact_v1', 'update_person_contact_v1')),
   'closed to anon and service_role, receipts under forced RLS');
 

@@ -3,6 +3,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { readLeadInterestState, type LeadInterestState } from "../../LeadInterestFact";
+import { caseContacts } from "../../case-work-view";
 import { PersonDetailsEdit } from "../../PersonDetailsEdit";
 import { StudentInfoEdit } from "../../StudentInfoEdit";
 import type { PersonProfile, ProfileDraft } from "../../types";
@@ -37,7 +38,9 @@ export function otherFactsShown(profile: PersonProfile, draft: ProfileDraft): bo
  */
 export function AnketaOtherFacts({ profile, draft, interest }: Readonly<{ profile: PersonProfile; draft: ProfileDraft; interest: LeadInterestState | null }>) {
   const edit = draft.infoEdit;
-  const contacts: KeyFact[] = [{ label: "Телефон", value: profile.phone }, { label: "Почта", value: profile.email }];
+  // Те же значения, что у «Контактов» в «Сведениях»: без открытого лида телефон и почта записаны в анкете.
+  const shown = edit ? caseContacts(profile, draft.profileFields) : null;
+  const contacts: KeyFact[] = [{ label: "Телефон", value: shown?.phone?.value ?? profile.phone }, { label: "Почта", value: shown?.email?.value ?? profile.email }];
   // С правом правки контакты стоят своим разделом: их пишет другая команда (имя, телефон, почта - 457).
   const person: KeyFact[] = edit ? [...draft.person] : [...contacts, ...draft.person];
   const study: KeyFact[] = [

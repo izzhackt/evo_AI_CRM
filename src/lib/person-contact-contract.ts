@@ -12,8 +12,11 @@ export type PersonContactTarget = Readonly<{ subject: PersonContactSubject; id: 
 export type PersonContactValues = Readonly<{
   name: string; phone: string | null; email: string | null; direction: keyof typeof LEAD_DIRECTIONS | null;
 }>;
-/** `hasContact` — у записи есть действующий клиент: без него телефон и почту записать некуда. */
-export type PersonContact = PersonContactValues & Readonly<{ hasContact: boolean }>;
+/**
+ * `hasContact` — телефон и почту есть куда записать (действующий клиент или анкета дела). `otherPhone`, `otherEmail` — в анкете
+ * записано другое значение: здесь правится контакт клиента (например, родителя), поле так и подписано.
+ */
+export type PersonContact = PersonContactValues & Readonly<{ hasContact: boolean; otherPhone: boolean; otherEmail: boolean }>;
 export type PersonContactEdit = Readonly<{
   target: PersonContactTarget; requestId: string; expected: PersonContactValues; values: PersonContactValues;
 }>;
@@ -75,9 +78,10 @@ export function parsePersonContactEdit(fields: ReadonlyMap<string, string>): Per
 /** Ответ базы — строго: другая запись или неизвестная форма не выдаются за сохранённые значения. */
 export function decodePersonContact(raw: unknown, target: PersonContactTarget): PersonContact | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { subject, subject_id, name, phone, email, direction, contact } = raw as Record<string, unknown>;
+  const { subject, subject_id, name, phone, email, direction, contact, other_phone, other_email } = raw as Record<string, unknown>;
   const optional = (value: unknown): value is string | null => value === null || typeof value === "string";
   if (subject !== target.subject || subject_id !== target.id || typeof name !== "string" || !optional(phone) || !optional(email)
-    || typeof contact !== "boolean" || (direction !== null && !isLeadDirection(direction))) return null;
-  return { name, phone, email, direction, hasContact: contact };
+    || typeof contact !== "boolean" || typeof other_phone !== "boolean" || typeof other_email !== "boolean"
+    || (direction !== null && !isLeadDirection(direction))) return null;
+  return { name, phone, email, direction, hasContact: contact, otherPhone: other_phone, otherEmail: other_email };
 }

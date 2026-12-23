@@ -4,7 +4,7 @@
 --
 -- Proves:
 --  1. access: staff without profile.manage, the Student and an unknown case are refused (42501) and change nothing;
---  2. a whole section of the анкета is saved by one command: values are normalized by the 160 rules, an empty value clears the
+--  2. the three анкета fields shown in this section are saved by one command: values are normalized by the 160 rules, an empty value clears the
 --     field, every field gets its review row; the canonical columns (birth date, citizenship) follow;
 --  3. all or nothing: one bad value refuses the whole section and names the field in DETAIL;
 --  4. a case without an анкета gets one with the first save;
@@ -45,10 +45,6 @@ BEGIN
     RETURN jsonb_build_object('error', v_state, 'message', v_message, 'detail', v_detail);
   END;
 END
-$$;
-CREATE FUNCTION pg_temp.a458_field(p_case INTEGER, p_key TEXT) RETURNS TEXT LANGUAGE SQL AS $$
-  SELECT f.value || '/' || f.review_state FROM platform.student_profile_fields f
-  WHERE f.student_case_id = pg_temp.a458_id(p_case) AND f.field_key = p_key
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -142,83 +138,79 @@ SET LOCAL request.jwt.claims TO '';
 -- 1. Access.
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.a458_assert(bool_and(answer ->> 'error' = '42501'), 'refused: ' || string_agg(answer::TEXT, ' ')) FROM (VALUES
-  (pg_temp.a458_save(103, 401, 3001, 1, '{"student_first_name":"Айбек"}')),
-  (pg_temp.a458_save(105, 401, 3002, 1, '{"student_first_name":"Айбек"}')),
-  (pg_temp.a458_save(101, 9999, 3003, 1, '{"student_first_name":"Айбек"}'))
+  (pg_temp.a458_save(103, 401, 3001, 1, '{"nationality":"KG"}')),
+  (pg_temp.a458_save(105, 401, 3002, 1, '{"nationality":"KG"}')),
+  (pg_temp.a458_save(101, 9999, 3003, 1, '{"nationality":"KG"}'))
 ) AS refused(answer);
 SELECT pg_temp.a458_assert(NOT EXISTS (SELECT 1 FROM platform.student_profile_fields WHERE student_case_id = pg_temp.a458_id(401))
   AND (SELECT revision FROM platform.student_profiles WHERE id = pg_temp.a458_id(701)) = 1, 'a refused call changes nothing');
 SELECT pg_temp.a458_assert(bool_and(answer ->> 'message' = 'student_info_invalid'), 'a broken command: ' || string_agg(answer::TEXT, ' ')) FROM (VALUES
   (pg_temp.a458_save(102, 401, 3004, 1, '{}')), (pg_temp.a458_save(102, 401, 3005, 1, '[]')),
-  (pg_temp.a458_save(102, 401, 3006, 1, '{"revision":"9"}')), (pg_temp.a458_save(102, 401, 3007, 1, '{"student_first_name":5}'))
+  (pg_temp.a458_save(102, 401, 3006, 1, '{"passport_number":"9"}')), (pg_temp.a458_save(102, 401, 3007, 1, '{"nationality":5}'))
 ) AS broken(answer);
 
 -- ---------------------------------------------------------------------------
 -- 2. One section at once.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a458_save(102, 401, 3010, 1, '{"student_first_name":"  Айбек  ","student_last_name":"Асанов","date_of_birth":"05.03.2008",
-  "nationality":"Кыргызстан","student_email":"A458-Student@Example.invalid","passport_number":"AC1234567"}') AS a458_section \gset
-SELECT pg_temp.a458_assert((:'a458_section'::JSONB) -> 'ok' ->> 'profile_revision' = '7'
-  AND jsonb_array_length((:'a458_section'::JSONB) -> 'ok' -> 'updated_field_names') = 6, 'the section is saved: ' || :'a458_section');
-SELECT pg_temp.a458_assert(pg_temp.a458_field(401, 'student_first_name') = 'Айбек/confirmed'
-  AND pg_temp.a458_field(401, 'student_email') = 'a458-student@example.invalid/confirmed'
-  AND (SELECT date_of_birth = '2008-03-05' AND citizenship_country = 'Кыргызстан' AND residency_country = 'KG' AND revision = 7
+SELECT pg_temp.a458_save(102, 401, 3010, 1, '{"date_of_birth":"05.03.2008","nationality":"  Кыргызстан ","country_of_residence":"Казахстан"}') AS a458_section \gset
+SELECT pg_temp.a458_assert((:'a458_section'::JSONB) -> 'ok' ->> 'profile_revision' = '4'
+  AND jsonb_array_length((:'a458_section'::JSONB) -> 'ok' -> 'updated_field_names') = 3, 'the section is saved: ' || :'a458_section');
+SELECT pg_temp.a458_assert((SELECT citizenship_country FROM platform.student_profiles WHERE id = pg_temp.a458_id(701)) = 'Кыргызстан'
+  AND (SELECT date_of_birth = '2008-03-05' AND citizenship_country = 'Кыргызстан' AND residency_country = 'Казахстан' AND revision = 4
     FROM platform.student_profiles WHERE id = pg_temp.a458_id(701))
-  AND (SELECT count(*) FROM platform.student_profile_field_reviews WHERE student_case_id = pg_temp.a458_id(401) AND decision = 'confirm') = 6,
+  AND (SELECT count(*) FROM platform.student_profile_field_reviews WHERE student_case_id = pg_temp.a458_id(401) AND decision = 'confirm') = 3,
   'values are normalized, the columns follow, every field has its review');
-SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3011, 7, '{"passport_number":"  "}') ? 'ok', 'an empty value is accepted');
-SELECT pg_temp.a458_assert((SELECT value IS NULL AND review_state = 'confirmed' FROM platform.student_profile_fields
-  WHERE student_case_id = pg_temp.a458_id(401) AND field_key = 'passport_number'), 'an empty value clears the field');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3011, 4, '{"country_of_residence":"  "}') ? 'ok', 'an empty value is accepted');
+SELECT pg_temp.a458_assert((SELECT residency_country IS NULL AND revision = 5 FROM platform.student_profiles WHERE id = pg_temp.a458_id(701)), 'an empty value clears the field');
 
 -- ---------------------------------------------------------------------------
 -- 3. All or nothing.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a458_save(102, 401, 3020, 8, '{"student_first_name":"Другое","mobile_phone":"не номер"}') AS a458_bad \gset
+SELECT pg_temp.a458_save(102, 401, 3020, 5, '{"nationality":"Другое","date_of_birth":"не дата"}') AS a458_bad \gset
 SELECT pg_temp.a458_assert((:'a458_bad'::JSONB) ->> 'message' = 'student_info_value_invalid'
-  AND (:'a458_bad'::JSONB) ->> 'detail' = 'mobile_phone', 'the wrong field is named: ' || :'a458_bad');
-SELECT pg_temp.a458_assert(pg_temp.a458_field(401, 'student_first_name') = 'Айбек/confirmed'
-  AND (SELECT revision FROM platform.student_profiles WHERE id = pg_temp.a458_id(701)) = 8, 'a good field of a refused section is not saved');
+  AND (:'a458_bad'::JSONB) ->> 'detail' = 'date_of_birth', 'the wrong field is named: ' || :'a458_bad');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3021, 5, jsonb_build_object('nationality', 'Другое', 'budget_band', repeat('9', 121))) ->> 'detail' = 'budget_band', 'a long fact is named');
+SELECT pg_temp.a458_assert((SELECT citizenship_country FROM platform.student_profiles WHERE id = pg_temp.a458_id(701)) = 'Кыргызстан'
+  AND (SELECT revision FROM platform.student_profiles WHERE id = pg_temp.a458_id(701)) = 5, 'a good field of a refused section is not saved');
 
 -- ---------------------------------------------------------------------------
 -- 4. No анкета yet.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 402, 3030, 0, '{"mother_first_name":"Бермет","academic_summary":"4.5 из 5"}')
+SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 402, 3030, 0, '{"nationality":"Кыргызстан","academic_summary":"4.5 из 5"}')
   -> 'ok' ->> 'profile_revision' = '3', 'the first save creates the анкета');
-SELECT pg_temp.a458_assert(pg_temp.a458_field(402, 'mother_first_name') = 'Бермет/confirmed'
-  AND (SELECT academic_summary = '4.5 из 5' AND revision = 3 FROM platform.student_profiles WHERE student_case_id = pg_temp.a458_id(402)),
-  'the created анкета holds the values');
+SELECT pg_temp.a458_assert((SELECT academic_summary = '4.5 из 5' AND citizenship_country = 'Кыргызстан' AND revision = 3
+  FROM platform.student_profiles WHERE student_case_id = pg_temp.a458_id(402)), 'the created анкета holds the values');
 
 -- ---------------------------------------------------------------------------
 -- 5. The facts of the case.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a458_assert(pg_temp.a458_save(104, 401, 3040, 8, '{"communication_language":"en","decision_participants":"Мама, папа , Мама",
-  "current_education_summary":"11 класс","budget_band":null}') -> 'ok' ->> 'profile_revision' = '9', 'the facts of the person are one revision');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(104, 401, 3040, 5, '{"communication_language":"en","decision_participants":"Мама, папа , Мама",
+  "current_education_summary":"11 класс","budget_band":null}') -> 'ok' ->> 'profile_revision' = '6', 'the facts of the person are one revision');
 SELECT pg_temp.a458_assert((SELECT communication_language = 'en' AND decision_participant_labels = ARRAY['Мама', 'папа']
   AND current_education_summary = '11 класс' AND budget_band IS NULL AND language_summary = 'English'
   FROM platform.student_profiles WHERE id = pg_temp.a458_id(701)), 'the facts of the person are saved, the others stay');
-SELECT pg_temp.a458_assert(pg_temp.a458_save(104, 401, 3041, 9, '{"intake":"Осень 2027"}') ->> 'error' = '42501', 'the route needs its own permission');
-SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3042, 9, '{"target_country":"IT","target_degree":"master","program_direction":"Дизайн",
-  "intake":"Осень 2027","language_summary":"IELTS 6.5"}') -> 'ok' ->> 'profile_revision' = '10', 'the curator saves the study facts');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(104, 401, 3041, 6, '{"intake":"Осень 2027"}') ->> 'error' = '42501', 'the route needs its own permission');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3042, 6, '{"target_country":"IT","target_degree":"master","program_direction":"Дизайн",
+  "intake":"Осень 2027","language_summary":"IELTS 6.5"}') -> 'ok' ->> 'profile_revision' = '7', 'the curator saves the study facts');
 SELECT pg_temp.a458_assert((SELECT target_country = 'IT' AND target_degree = 'master' AND program_direction = 'Дизайн' AND intake = 'Осень 2027'
   AND admissions_direction = 'CN' FROM platform.student_cases WHERE id = pg_temp.a458_id(401)), 'the route follows, the direction keeps its own command');
 SELECT pg_temp.a458_assert(bool_and(answer ->> 'message' = 'student_info_value_invalid' AND answer ->> 'detail' = key), 'refused facts: ' || string_agg(answer::TEXT, ' '))
-  FROM (VALUES ('target_country', pg_temp.a458_save(102, 401, 3043, 10, '{"target_country":"US"}')),
-    ('target_country', pg_temp.a458_save(102, 401, 3044, 10, '{"target_country":null}')),
-    ('target_degree', pg_temp.a458_save(102, 401, 3045, 10, '{"target_degree":""}')),
-    ('communication_language', pg_temp.a458_save(102, 401, 3046, 10, '{"communication_language":"de"}')),
-    ('budget_band', pg_temp.a458_save(102, 401, 3047, 10, jsonb_build_object('budget_band', repeat('9', 121))))) AS refused(key, answer);
+  FROM (VALUES ('target_country', pg_temp.a458_save(102, 401, 3043, 7, '{"target_country":"US"}')),
+    ('target_country', pg_temp.a458_save(102, 401, 3044, 7, '{"target_country":null}')),
+    ('target_degree', pg_temp.a458_save(102, 401, 3045, 7, '{"target_degree":""}')),
+    ('communication_language', pg_temp.a458_save(102, 401, 3046, 7, '{"communication_language":"de"}')),
+    ('budget_band', pg_temp.a458_save(102, 401, 3047, 7, jsonb_build_object('budget_band', repeat('9', 121))))) AS refused(key, answer);
 
 -- ---------------------------------------------------------------------------
 -- 6. Stale and replay.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3050, 9, '{"student_first_name":"Поздно"}') ->> 'error' = 'PT409', 'a stale revision is PT409');
-SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 402, 3051, 0, '{"student_first_name":"Поздно"}') ->> 'error' = 'PT409', 'a second first save is PT409');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3050, 6, '{"nationality":"Поздно"}') ->> 'error' = 'PT409', 'a stale revision is PT409');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 402, 3051, 0, '{"nationality":"Поздно"}') ->> 'error' = 'PT409', 'a second first save is PT409');
 SELECT count(*) AS a458_audit_before FROM platform.audit_events WHERE organization_id = pg_temp.a458_id(1) \gset
-SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3010, 1, '{"student_first_name":"  Айбек  ","student_last_name":"Асанов","date_of_birth":"05.03.2008",
-  "nationality":"Кыргызстан","student_email":"A458-Student@Example.invalid","passport_number":"AC1234567"}') = :'a458_section'::JSONB, 'a replay returns the stored answer');
-SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3010, 1, '{"student_first_name":"Иначе"}') ->> 'error' = '22023', 'another payload under the id is refused');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3010, 1, '{"date_of_birth":"05.03.2008","nationality":"  Кыргызстан ","country_of_residence":"Казахстан"}') = :'a458_section'::JSONB, 'a replay returns the stored answer');
+SELECT pg_temp.a458_assert(pg_temp.a458_save(102, 401, 3010, 1, '{"nationality":"Иначе"}') ->> 'error' = '22023', 'another payload under the id is refused');
 SELECT pg_temp.a458_assert((SELECT count(*) FROM platform.audit_events WHERE organization_id = pg_temp.a458_id(1)) = :a458_audit_before
-  AND pg_temp.a458_field(401, 'student_first_name') = 'Айбек/confirmed', 'a replay writes nothing');
+  AND (SELECT citizenship_country FROM platform.student_profiles WHERE id = pg_temp.a458_id(701)) = 'Кыргызстан', 'a replay writes nothing');
 
 -- ---------------------------------------------------------------------------
 -- 7. The audit and the posture.
@@ -226,7 +218,7 @@ SELECT pg_temp.a458_assert((SELECT count(*) FROM platform.audit_events WHERE org
 SELECT pg_temp.a458_assert((SELECT count(*) FROM platform.audit_events WHERE organization_id = pg_temp.a458_id(1) AND action = 'case.route.change') = 1
   AND NOT EXISTS (SELECT 1 FROM platform.audit_events WHERE organization_id = pg_temp.a458_id(1)
     AND action IN ('student.profile.upsert', 'student.profile.field.review', 'student.profile.start')
-    AND (COALESCE(before_state::TEXT, '') || after_state::TEXT) ~ '@|AC1234567|[А-Яа-я]'), 'the audit names the fields, not the values');
+    AND (COALESCE(before_state::TEXT, '') || after_state::TEXT) ~ '2008|[А-Яа-я]'), 'the audit names the fields, not the values');
 SELECT pg_temp.a458_assert(
   has_function_privilege('authenticated', 'platform.save_student_info_v1(uuid,uuid,bigint,jsonb)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'platform.save_student_info_v1(uuid,uuid,bigint,jsonb)', 'EXECUTE')

@@ -155,6 +155,7 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
   // «Создать задачу» меню и Ctrl+K на странице дела — с этим делом (Э7).
   const caseAssignees = work.tasks.kind === "ready" ? work.tasks.assignees : [];
   const taskAllowed = !preview && !assignOnly && staffHasPermission(actor, "task.create");
+  const personEditAllowed = !preview && !assignOnly && staffHasPermission(actor, "profile.manage");
   const closable = input.closure?.state === "active" && input.closure.canChange;
   // Направление дела словом - из снимка дела (290: он отдаёт `admissions_direction`); не выбрано - null.
   const direction = admissions.direction ? DIRECTION_LABELS[admissions.direction] : null;
@@ -197,8 +198,7 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
           </>}
         />
       ) : null}
-      {!preview && !assignOnly && staffHasPermission(actor, "profile.manage")
-        ? <PersonDetailsEdit subject="case" id={caseId} className={ICON_ACTION} /> : null}
+      {personEditAllowed ? <PersonDetailsEdit subject="case" id={caseId} className={ICON_ACTION} /> : null}
       <CaseMoreMenu
         studentCaseId={caseId}
         name={profile.person}
@@ -280,6 +280,7 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     payment: draft.access.finance ? { percent: draft.paidPercent, remaining: draft.remaining, financeStop: profile.financeStop } : null,
     // Клиент лида, если лид прочитан; дело прямого студента лида для чтения не имеет — тогда поля анкеты.
     contacts: caseContacts({ phone: profile.phone, email: profile.email }, draft.profileFields),
+    contactsEdit: personEditAllowed,
     direction,
     directionAction,
     curator: {

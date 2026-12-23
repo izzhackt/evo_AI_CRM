@@ -83,6 +83,10 @@ function rowCopy(item: StaffNotification): string {
     case "student_receipt":
       if (item.receiptProof) return item.studentDisplayName ? `Студент приложил чек к оплате · ${item.studentDisplayName}` : "Студент приложил чек к оплате";
       return item.studentDisplayName ? `Студент приложил чек · ${item.studentDisplayName}` : "Студент приложил чек";
+    case "student_document": {
+      const what = item.subjectTitle ? `Студент загрузил «${item.subjectTitle}»` : "Студент загрузил документ";
+      return item.studentDisplayName ? `${what} · ${item.studentDisplayName}` : what;
+    }
     case "ai_notice":
       return item.aiTitle ? `ИИ: ${item.aiTitle}` : "Сообщение от ИИ";
     default:

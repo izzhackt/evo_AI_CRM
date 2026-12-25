@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForLocalSupabaseAuthAdmin } from "./supabase-auth-readiness.mjs";
 import { seedMobileDevStack } from "./mobile-dev-stack-seed.mjs";
+import { APP_DIRS, filesImportedOutsideApp } from "./stand-app-files.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 // Короткий фиксированный id: CLI обрезает длинные id в метках контейнеров, и `stop` тогда ничего не находит.
@@ -156,11 +157,15 @@ function applyMigrations() {
   }
 }
 
-/** Чистая копия кода для Next: без файлов .env чекаута (никаких чужих ключей), только нужные каталоги. */
+/** Чистая копия кода для Next: без файлов .env чекаута (никаких чужих ключей), только нужное приложению. */
 function syncApp() {
   mkdirSync(APP_DIR, { recursive: true });
-  for (const dir of ["src", "public"]) run("rsync", ["-a", "--delete", `${join(repo, dir)}/`, `${join(APP_DIR, dir)}/`]);
-  for (const file of ["package.json", "package-lock.json", "tsconfig.json", "next.config.ts", "postcss.config.mjs"]) copyFileSync(join(repo, file), join(APP_DIR, file));
+  for (const dir of APP_DIRS) run("rsync", ["-a", "--delete", `${join(repo, dir)}/`, `${join(APP_DIR, dir)}/`]);
+  const rootFiles = ["package.json", "package-lock.json", "tsconfig.json", "next.config.ts", "postcss.config.mjs"];
+  for (const file of [...rootFiles, ...filesImportedOutsideApp(repo)]) {
+    mkdirSync(dirname(join(APP_DIR, file)), { recursive: true });
+    copyFileSync(join(repo, file), join(APP_DIR, file));
+  }
   const stamp = join(APP_DIR, ".lock-stamp");
   const lock = readFileSync(join(repo, "package-lock.json"), "utf8");
   if (!existsSync(join(APP_DIR, "node_modules")) || !existsSync(stamp) || readFileSync(stamp, "utf8") !== lock) {

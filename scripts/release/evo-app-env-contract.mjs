@@ -114,7 +114,7 @@ const WAZZUP_WEBHOOK_TOKEN = /^[0-9a-f]{64}$/u;
 // ADR 0035), все имена OPTIONAL: пусто или нет — функция выключена, выпуск не
 // падает. Заданное значение должно быть well-formed.
 //  - EVO_ANTHROPIC_API_KEY: ключ Claude API (секрет), 20-300 печатных символов
-//    без пробелов; не совпадает ни с одним другим значением этого env.
+//    без пробелов; не совпадает ни с одним другим значением этого env, кроме ключа Эви.
 //  - EVO_ANTHROPIC_API_BASE_URL: https-адрес без пути (только свой шлюз/прокси).
 //  - EVO_AI_AGENTS_MCP_URL: публичный https-адрес MCP CRM, путь /api/mcp/v1.
 //  - EVO_AI_AGENTS_MCP_IP_ALLOWLIST: через запятую CIDR/адреса IPv4 и IPv6
@@ -124,9 +124,9 @@ const WAZZUP_WEBHOOK_TOKEN = /^[0-9a-f]{64}$/u;
 //  - EVO_AI_AGENT_WHATSAPP_DAILY_BUDGET_USD: дневной лимит расхода агента на запуски по входящему
 //    WhatsApp, USD, число больше 0 и не больше 1000 (миграция 322, PLAN_CHANGES 26.10.2026). Пусто — $10.
 //    Ноль, минус и мусор не принимаются: «без лимита» этим именем не включается.
-//  - EVO_EVI_ANTHROPIC_API_KEY: отдельный ключ Claude API для Эви — ИИ-профориентатора кабинета студента (решение
-//    владельца 16.11.2026: свой ключ и свой лимит трат). Тот же формат; не совпадает ни с одним другим значением, в том
-//    числе с ключом ИИ-агентов. Пусто — Эви в кабинете честно «недоступен».
+//  - EVO_EVI_ANTHROPIC_API_KEY: ключ Claude API для Эви — ИИ-профориентатора кабинета студента. Тот же формат; может
+//    совпадать с ключом ИИ-агентов (решение владельца 25.12.2026: один ключ на обоих), с другими значениями — нет.
+//    Пусто — Эви в кабинете честно «недоступен».
 const AI_AGENTS_KEY_NAME = "EVO_ANTHROPIC_API_KEY";
 const EVI_KEY_NAME = "EVO_EVI_ANTHROPIC_API_KEY";
 const AI_AGENTS_BASE_URL_NAME = "EVO_ANTHROPIC_API_BASE_URL";
@@ -552,13 +552,14 @@ function isIpOrCidr(value) {
 function validateAiAgentsConfiguration(entries) {
   const value = (name) => entries.get(name) ?? "";
 
-  // Ключи Claude API (агенты CRM и Эви): каждый — свой секрет, не совпадает ни с одним другим значением этого env.
-  for (const keyName of [AI_AGENTS_KEY_NAME, EVI_KEY_NAME]) {
+  // Ключи Claude API (агенты CRM и Эви): между собой могут совпадать, с другими значениями этого env — нет.
+  const claudeKeyNames = [AI_AGENTS_KEY_NAME, EVI_KEY_NAME];
+  for (const keyName of claudeKeyNames) {
     const key = value(keyName);
     if (key === "") continue;
     if (!AI_AGENTS_API_KEY.test(key)) fail("optional_feature_configuration_invalid");
     for (const [name, other] of entries) {
-      if (name !== keyName && other === key) {
+      if (!claudeKeyNames.includes(name) && other === key) {
         fail("optional_feature_configuration_invalid");
       }
     }

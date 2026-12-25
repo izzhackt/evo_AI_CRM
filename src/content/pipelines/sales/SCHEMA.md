@@ -14,8 +14,8 @@
 - **Порядок, набор, новые шаги** — не здесь. Рабочие этапы — правило базы (`CHECK leads_u4_stage_key_check` и порядок
   воронки, миграция 459: шаги воронки «Новая база» amoCRM); передача в поступление разрешена только из `qualified` (правило
   базы). Разбор требует ровно эти ключи в этом порядке.
-- `contacting` («Связались») — шаг прежней воронки. Колонка видна, только пока в ней есть лиды; для новых лидов его не
-  предлагают (`isSalesStageShown` в `src/lib/v3/sales-stage.ts`).
+- `contacting` («Связались») убран из воронки (владелец, 25.12.2026, миграция 459): колонки у него нет, его слово остаётся
+  только в истории переходов (`salesStage`).
 
 ## Файл
 
@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | `schemaVersion` | `1` | Версия этой схемы. |
 | `pipeline` | `"sales"` | Какая это воронка. |
-| `steps` | `Step[]` | Ровно одиннадцать колонок по порядку: `new`, `no_answer`, `contacting`, `qualified`, `region`, `meeting_scheduled`, `meeting_completed`, `meeting_no_show`, `potential`, `partnership`, `handed_off`. |
+| `steps` | `Step[]` | Ровно десять колонок по порядку: `new`, `no_answer`, `qualified`, `region`, `meeting_scheduled`, `meeting_completed`, `meeting_no_show`, `potential`, `partnership`, `handed_off`. |
 
 ## Step
 

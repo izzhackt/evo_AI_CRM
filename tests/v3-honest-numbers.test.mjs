@@ -84,7 +84,7 @@ test("one list of sales stage names: the working stages and «Переданы»
   // Слова — из файла `src/content/pipelines/sales/default.json` (уровень 1, 03.12.2026); шаги — как в amoCRM (25.12.2026).
   assert.deepEqual(Object.keys(SALES_STAGE_TITLE), [...SALES_BOARD_STAGES]);
   assert.deepEqual(SALES_BOARD_STAGES.map((key) => salesStage(key)), [
-    "Лид распределён", "Недозвон", "Связались", "Лид квалифицирован", "Регион", "Назначена встреча", "Встреча проведена",
+    "Лид распределён", "Недозвон", "Лид квалифицирован", "Регион", "Назначена встреча", "Встреча проведена",
     "Не пришёл на встречу", "Потенциальные лиды", "Сотрудничество", "Переданы",
   ]);
   assert.equal(salesStage("handed_off"), wording.FUNNEL_STEP.handed);
@@ -615,5 +615,5 @@ test("rendered pages: Lead 360 strip, the report headline and the board funnel t
   assert.match(cohort, /Пришло лидов 4 Из них квалифицированы 2 Из них переданы 1/u);
   assert.match(cohort, /Продажи за период: 5 · по дате продажи, без архива; без даты продажи не посчитаны: 1 запись/u);
   const current = text(dynamics.slice(board));
-  assert.match(current, /Лид распределён 1 .*Связались 1 .*Лид квалифицирован 1 .*Переданы 1/u);
+  assert.match(current, /Лид распределён 1 .*Недозвон 1 .*Лид квалифицирован 1 .*Переданы 1/u);
 });

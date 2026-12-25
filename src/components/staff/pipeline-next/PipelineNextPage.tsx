@@ -19,7 +19,7 @@ export function PipelineNextPage({ count, actions, form, toolbar, applied, notes
   notes?: React.ReactNode;
 } & React.ComponentProps<typeof PipelineBoardNext>>) {
   return (
-    <PageShell title="Воронка продаж" count={count} testId="v3-pipeline" toolbar={toolbar} actions={actions}>
+    <PageShell title="Воронка продаж" count={count} testId="v3-pipeline" width="full" toolbar={toolbar} actions={actions}>
       {form}
       {applied}
       {notes}

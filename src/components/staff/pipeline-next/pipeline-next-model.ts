@@ -2,7 +2,6 @@ import { dueWordOf, type DueWordView } from "@/components/staff/queue/due-bucket
 import { dayDelta } from "@/components/staff/calendar/types";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "@/lib/platform-organization-time";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
-import { isSalesStageShown } from "@/lib/v3/sales-stage";
 import { leadDisplayName } from "@/lib/v3/wording";
 import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import type { PipelineLead, PipelineStage, PipelineStageKey } from "@/components/staff/pipeline-next/types";
@@ -48,11 +47,6 @@ export function leadCreatedWord(createdAt: string, today: string): string {
   return day.split("-").reverse().join(".");
 }
 
-/** Этапы доски: прежний этап («Связались») есть, только пока в нём стоят лиды или выбран он сам. */
-export function shownStages(stages: readonly PipelineStage[], leads: readonly PipelineLead[], focus: PipelineStageKey | "all"): readonly PipelineStage[] {
-  return stages.filter((stage) => isSalesStageShown(stage.key, stage.key === focus || leads.some((lead) => lead.stageKey === stage.key)));
-}
-
 /**
  * «Этап» в панели «Фильтры», как «Активные статусы» в фильтре amoCRM (25.12.2026): вкладок этапов над столбцами нет. Рабочие этапы по
  * порядку, последними «Переданы» (вход к переданным лидам); у каждого число лидов и адрес `?stage=`.
@@ -70,7 +64,7 @@ export function stageFilterMenu(
     key: "stage", label: "Этап", valueLabel: null,
     options: [
       { key: "all", label: "Все этапы", href: hrefOf("all"), selected: focus === "all", count: countOf((lead) => lead.stageKey !== "handed_off") },
-      ...shownStages(stages, leads, focus).map((stage) => ({
+      ...stages.map((stage) => ({
         key: stage.key, label: stage.title, href: hrefOf(stage.key), selected: stage.key === focus,
         count: countOf((lead) => lead.stageKey === stage.key),
       })),
@@ -78,9 +72,9 @@ export function stageFilterMenu(
   };
 }
 
-/** Этапы, которые предлагает форма решения: рабочие, а прежний — только лиду, который на нём стоит. */
-export function decisionStages(stages: readonly PipelineStage[], current: PipelineStageKey | null) {
-  return stages.flatMap((stage) => stage.key === "handed_off" || !isSalesStageShown(stage.key, stage.key === current) ? [] : [{ key: stage.key, title: stage.title }]);
+/** Этапы, которые предлагает форма решения: рабочие. */
+export function decisionStages(stages: readonly PipelineStage[]) {
+  return stages.flatMap((stage) => stage.key === "handed_off" ? [] : [{ key: stage.key, title: stage.title }]);
 }
 
 export type StageColumn = Readonly<{ stage: PipelineStage; inStage: readonly PipelineLead[]; visible: readonly PipelineLead[] }>;

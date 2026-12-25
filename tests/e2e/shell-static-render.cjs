@@ -238,12 +238,12 @@ function homeReaders(actor) {
     updatedAt: "2026-09-24T05:00:00.000000Z", cursor: `due|0|${due}|${id("dddddddd-2222-4222-8222", n)}`,
   });
   const lead = (n, name, action, due, owner) => ({
-    id: id("ffffffff-3333-4333-8333", n), name, stageKey: due ? "contacting" : "new", source: "website", nextAction: action,
+    id: id("ffffffff-3333-4333-8333", n), name, stageKey: due ? "no_answer" : "new", source: "website", nextAction: action,
     nextActionAt: due ? `${due.slice(8)}.${due.slice(5, 7)}` : null, due: due === null ? "none" : due < today ? "overdue" : due === today ? "today" : "later",
     stageAgeDays: 1, latestNote: null, href: `/profile?id=${id("ffffffff-3333-4333-8333", n)}`,
     workflow: {
       leadId: id("ffffffff-3333-4333-8333", n), currentOwnerMembershipId: owner, currentOwnerDisplayName: owner ? actor.displayName : null,
-      stageKey: due ? "contacting" : "new", nextActionText: action, nextActionDueDate: due, workflowVersion: "1",
+      stageKey: due ? "no_answer" : "new", nextActionText: action, nextActionDueDate: due, workflowVersion: "1",
     },
   });
   return {

@@ -132,13 +132,12 @@ test("«Воронка продаж»: те же лиды в тех же кол�
     const next = nextBoards.get(nextName);
     const working = (html) => all(html, /data-testid="v3-pipeline-card"[^>]*data-lead-id="([^"]+)"/gu);
     assert.ok(working(next).length > 0, nextName);
-    // Девять шагов amoCRM и прежний «Связались», только если в нём кто-то есть.
+    // Девять шагов amoCRM по порядку («Связались» убран, 25.12.2026).
     const columns = all(next, /data-testid="v3-pipeline-column" data-stage="([a-z_]+)"/gu);
-    assert.deepEqual(columns.filter((key) => key !== "contacting"), ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"], nextName);
-    if (columns.includes("contacting")) assert.doesNotMatch(next, /data-stage="contacting"[^>]*>(?:(?!<\/section>)[\s\S])*?>0 лидов</u, `${nextName}: пустой «Связались» не показан`);
+    assert.deepEqual(columns, ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"], nextName);
   }
   // Числа в шапках столбцов: сумма — число лидов в работе из заголовка, «Переданы» в неё не входят.
-  assert.deepEqual(all(nextBoards.get("next-sales"), /data-testid="v3-pipeline-column-count">([^<]*)</gu).map((words) => Number.parseInt(words, 10)), [3, 0, 2, 2, 0, 1, 2, 0, 2, 0]);
+  assert.deepEqual(all(nextBoards.get("next-sales"), /data-testid="v3-pipeline-column-count">([^<]*)</gu).map((words) => Number.parseInt(words, 10)), [3, 2, 2, 0, 1, 2, 0, 2, 0]);
   const focus = nextBoards.get("next-sales-focus");
   assert.equal(count(focus, /data-testid="v3-pipeline-column"/gu), 1, "фокус на этапе: одна колонка");
   assert.match(focus, /data-focus="qualified"/u);
@@ -195,7 +194,7 @@ test("«Воронка продаж»: числа в заголовке и в «
   assert.equal(heading(full), "Воронка продаж 12");
   assert.match(text(mainOf(cut)), /Прочитаны первые 4000 лидов — уточните поиск или фильтры\./u, "обрыв чтения назван");
   assert.equal(heading(cut), "Воронка продаж", "в заголовке числа нет");
-  const stages = { all: 12, new: 3, no_answer: 0, contacting: 2, qualified: 2, region: 0, meeting_scheduled: 1, meeting_completed: 2, meeting_no_show: 0, potential: 2, partnership: 0, handed_off: 2 };
+  const stages = { all: 12, new: 3, no_answer: 2, qualified: 2, region: 0, meeting_scheduled: 1, meeting_completed: 2, meeting_no_show: 0, potential: 2, partnership: 0, handed_off: 2 };
   assert.deepEqual(filterCounts("next-sales", "stage"), stages, "у этапов — те же числа, что в шапках столбцов");
   assert.deepEqual(filterCounts("next-sales-focus", "stage"), stages, "выбран один этап — у остальных прежние числа, а не ноль");
   const due = (name) => Object.values(filterCounts(name, "due"));

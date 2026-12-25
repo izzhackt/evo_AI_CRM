@@ -3,8 +3,8 @@
 -- Runs on the real chain right after 459 inside one transaction that is rolled back. Synthetic people only.
 --
 -- Proves:
---  1. the staff command moves a lead through every step of the new funnel, one receipt per step; the kept old step «Связались» still
---     works; an unknown step is refused by the command and by the table;
+--  1. the staff command moves a lead through every step of the new funnel, one receipt per step; the removed step «Связались» and
+--     an unknown step are refused by the command and by the table;
 --  2. the board read returns the lead on a new step and filters by it; an unknown filter is refused;
 --  3. the funnel numbers list the steps in the new order and count the lead once;
 --  4. «Маркетинг» filters by a new step;
@@ -44,8 +44,8 @@ INSERT INTO platform.leads(id, organization_id, client_id, current_owner_members
 
 -- The funnel of the board, in order (PLATFORM_SALES_STAGES): `tests/sales-pipeline-steps.test.mjs` compares it with the TypeScript list.
 CREATE TEMP TABLE a459_steps(position INTEGER, key TEXT);
-INSERT INTO a459_steps VALUES (1, 'new'), (2, 'no_answer'), (3, 'contacting'), (4, 'qualified'), (5, 'region'),
-  (6, 'meeting_scheduled'), (7, 'meeting_completed'), (8, 'meeting_no_show'), (9, 'potential'), (10, 'partnership');
+INSERT INTO a459_steps VALUES (1, 'new'), (2, 'no_answer'), (3, 'qualified'), (4, 'region'), (5, 'meeting_scheduled'),
+  (6, 'meeting_completed'), (7, 'meeting_no_show'), (8, 'potential'), (9, 'partnership');
 GRANT SELECT ON a459_steps TO authenticated;
 
 SELECT (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.a459_id(101),
@@ -81,6 +81,11 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   BEGIN
+    PERFORM platform.mutate_sales_lead_workflow(pg_temp.a459_id(801), version, pg_temp.a459_id(9101), 'contacting', pg_temp.a459_id(301), NULL, NULL, TRUE, NULL);
+    RAISE EXCEPTION 'A459: the removed step «Связались» was accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
     PERFORM * FROM platform.staff_sales_lead_page(25, NULL, NULL, 'all', 'a459_unknown');
     RAISE EXCEPTION 'A459: an unknown board filter was accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
@@ -106,13 +111,21 @@ EXCEPTION WHEN check_violation THEN NULL;
 END
 $a459_table$;
 
+DO $a459_removed$
+BEGIN
+  UPDATE platform.leads SET stage_key = 'contacting' WHERE id = pg_temp.a459_id(801);
+  RAISE EXCEPTION 'A459: the table accepted the removed step «Связались»';
+EXCEPTION WHEN check_violation THEN NULL;
+END
+$a459_removed$;
+
 -- ---------------------------------------------------------------------------
 -- 5. A word for every step.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a459_assert(count(DISTINCT platform_private.ai_agent_dossier_word('sales_stage', s.key)) = 10
+SELECT pg_temp.a459_assert(count(DISTINCT platform_private.ai_agent_dossier_word('sales_stage', s.key)) = 9
   AND bool_and(platform_private.ai_agent_dossier_word('sales_stage', s.key) <> s.key), 'every step has its own word') FROM a459_steps s;
 SELECT pg_temp.a459_assert(platform_private.ai_agent_dossier_word('sales_stage', 'no_answer') = 'Недозвон'
-  AND platform_private.ai_agent_dossier_word('sales_stage', 'contacting') = 'Связались', '«Недозвон» and «Связались» stay different');
+  AND platform_private.ai_agent_dossier_word('sales_stage', 'contacting') = 'Связались', '«Недозвон», and history still has its word');
 
 \echo A459_SALES_FUNNEL_STEPS_SUITE_PASSED
 ROLLBACK;

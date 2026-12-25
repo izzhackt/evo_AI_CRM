@@ -21,7 +21,7 @@ import {
   ADMISSIONS_PIPELINE_STAGES,
   type AdmissionsPipelineStage,
 } from "../platform-admissions-pipeline-contract.ts";
-import { isSalesStageShown, SALES_BOARD_STAGES, type SalesBoardStage } from "./sales-stage.ts";
+import { SALES_BOARD_STAGES, type SalesBoardStage } from "./sales-stage.ts";
 import { salesStage } from "../sales-pipeline-steps.ts";
 import { admissionsPipelineTab } from "./wording.ts";
 
@@ -91,7 +91,7 @@ export type StageTrackView = Readonly<{
  * нет, стоит на ближайшем шаге (`columnFor`), как его карточка на доске.
  */
 export function stageTrack(kind: StageTrackKind, current: string | null | undefined, direction?: string | null): StageTrackView | null {
-  const keys: readonly string[] = kind === "sales" ? SALES_TRACK_STAGES.filter((key) => isSalesStageShown(key, key === current)) : pipelineStepsFor(direction).map((step) => step.key);
+  const keys: readonly string[] = kind === "sales" ? SALES_TRACK_STAGES : pipelineStepsFor(direction).map((step) => step.key);
   const placed = kind === "admissions" && current != null && isAdmissionsStage(current) ? columnFor(current, direction) : current;
   const index = placed == null ? -1 : keys.indexOf(placed);
   if (index < 0) return null;

@@ -4,7 +4,7 @@ import { PageShell } from "@/components/kit";
 /** Каркас доски: одна строка с названием, поиском и фильтрами и колонки этапов той же ширины, что у доски; лишние обрезаны краем. */
 export default function PipelineLoading() {
   return (
-    <PageShell title="Воронка продаж" toolbar={(
+    <PageShell title="Воронка продаж" width="full" toolbar={(
       <div className="flex gap-2 @2xl:gap-3">
         <SkeletonBlock className="h-11 min-w-0 flex-1 @2xl:max-w-[24rem]" />
         <SkeletonBlock className="h-11 w-12 @2xl:w-28" />

@@ -22,7 +22,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TodayRow } from "@/components/staff/today/TodayRow";
 import { LeadCardNext } from "@/components/staff/pipeline-next/LeadCardNext";
-import { decisionStages, leadCreatedWord, shownStages, stageFilterMenu } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { decisionStages, leadCreatedWord, stageFilterMenu } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { salesPipelineSteps } from "@/lib/sales-pipeline-steps";
 import { PipelineStageList } from "@/components/staff/pipeline-next/PipelineStageList";
 import { SectionTabs } from "@/components/kit/SectionTabs";
@@ -51,9 +51,7 @@ process.stdout.write(JSON.stringify({
   todayOther: render(TodayRow, { item: other, nowIso: NOW }),
   cardBare: card({}), cardAction: card({ nextAction: "Позвонить" }), cardNobody: card({ workflow: { currentOwnerDisplayName: null, nextActionDueDate: null } }),
   created: ["2026-12-09T03:07:00.000Z", "2026-12-08T09:41:00.000Z", "2026-12-07T18:30:00.000Z", "2026-12-07T17:30:00.000Z"].map((at) => leadCreatedWord(at, "2026-12-09")),
-  boardEmpty: shownStages(steps, [], "all").map((stage) => stage.key), boardFocus: shownStages(steps, [], "contacting").map((stage) => stage.key),
-  boardOld: shownStages(steps, [lead({ stageKey: "contacting" })], "all").map((stage) => stage.key),
-  decisionNew: decisionStages(steps, "new").map((stage) => stage.key), decisionOld: decisionStages(steps, "contacting").map((stage) => stage.key),
+  decision: decisionStages(steps).map((stage) => stage.key),
   rowBare: row({}), rowAction: row({ nextAction: "Позвонить" }),
   tabsPinned: render(SectionTabs, { label: "Разделы", tabs, value: "all", pinnedKey: "last" }),
   stageMenu: stageMenu("no_answer", false), stageMenuCut: stageMenu("all", true),
@@ -132,15 +130,10 @@ test("воронка: день создания — по Бишкеку: сег�
   assert.deepEqual(created, ["Сегодня 09:07", "Вчера 15:41", "Вчера 00:30", "07.12.2026"]);
 });
 
-test("воронка: прежний этап «Связались» виден, только пока в нём есть лиды или выбран он сам; новым лидам его не предлагают", async () => {
-  const { boardEmpty, boardFocus, boardOld, decisionNew, decisionOld } = await load();
-  const funnel = ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"];
-  const withOld = ["new", "no_answer", "contacting", ...funnel.slice(2)];
-  assert.deepEqual(boardEmpty, [...funnel, "handed_off"], "шаги amoCRM по порядку");
-  assert.deepEqual(boardFocus, [...withOld, "handed_off"]);
-  assert.deepEqual(boardOld, [...withOld, "handed_off"]);
-  assert.deepEqual(decisionNew, funnel, "«Переданы» — не выбор: этап ставит передача");
-  assert.deepEqual(decisionOld, withOld, "лида со старого этапа можно сохранить, не переводя");
+test("воронка: форма решения предлагает шаги amoCRM по порядку, «Связались» убран (владелец, 25.12.2026)", async () => {
+  const { decision } = await load();
+  assert.deepEqual(decision, ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"],
+    "«Переданы» — не выбор: этап ставит передача");
 });
 
 test("воронка: этап выбирают в «Фильтрах», как «Активные статусы» в amoCRM (25.12.2026): у каждого этапа число и адрес, «Переданы» последними", async () => {

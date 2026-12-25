@@ -32,7 +32,7 @@ import {
 import { APPLICATION_LABELS } from "../src/lib/student-application-presentation.ts";
 import { studyCountryName } from "../src/lib/study-countries.ts";
 import { stageLabel } from "../src/lib/admissions-pipeline-steps.ts";
-import { SALES_STAGE_TITLE } from "../src/lib/sales-pipeline-steps.ts";
+import { SALES_STAGE_TITLE, salesStage } from "../src/lib/sales-pipeline-steps.ts";
 import {
   caseMoneyWords,
   closureWords,
@@ -74,7 +74,8 @@ const asMap = (kind) => Object.fromEntries(rowsOf(kind).map((row) => [row.key, r
 
 test("слова досье: этап продаж, процесс, колонка доски совпадают со словарём экранов построчно", () => {
   const { closed, ...working } = asMap("sales_stage");
-  assert.deepEqual(working, { ...SALES_STAGE_TITLE }, "названия этапов продаж, те же, что у доски");
+  // «Связались» колонки не имеет (убран 25.12.2026), но прошлые переходы досье называет прежним словом.
+  assert.deepEqual(working, { ...SALES_STAGE_TITLE, contacting: salesStage("contacting") }, "названия этапов продаж, те же, что у доски");
   assert.equal(closed, closureWords.lead.closed, "закрытый лид — слово «Закрыт» из окна закрытия");
   const processKeys = [...TIMELINE_STAGE_KEYS, "contract_confirmed", "admissions_handoff", "completed", "closed"].sort();
   assert.deepEqual(Object.keys(asMap("process_stage")).sort(), processKeys, "одиннадцать ключей процесса");

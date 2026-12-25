@@ -179,7 +179,7 @@ const EMPTY_CONDITIONS = { ...CONDITIONS, serviceLabel: "", serviceCostRaw: "", 
 const note = (body, at, author = "Санжар Эскизов") => ({ body, authorDisplayName: author, createdAt: at });
 const E4_LEADS = {
   // Ранний этап: связались, следующий шаг с датой, условия почти пустые.
-  early: { strip: { ...STRIPS.working, stage: "contacting" }, gate: GATE_BLOCKED, stageKey: "contacting",
+  early: { strip: { ...STRIPS.working, stage: "no_answer" }, gate: GATE_BLOCKED, stageKey: "no_answer",
     next: "Позвонить после консультации с родителями", due: "2026-09-29", conditions: EMPTY_CONDITIONS,
     notes: [note("Созвонились: интересует Малайзия, бюджет до 8 000 USD в год. Родители хотят консультацию.", "2026-09-25T09:40:00.000Z"),
       note("Пришла заявка с сайта, перезвонить вечером.", "2026-09-24T12:05:00.000Z")] },
@@ -460,7 +460,7 @@ function boardRow(n, stageKey, name) {
   };
 }
 const BOARD_ROWS = [boardRow(1, "new", "Алина Переданная"), boardRow(2, "qualified", "Айжан Примерова"),
-  boardRow(3, "new", "Тимур Образцов"), boardRow(4, "contacting", "Бекзат Тестов")];
+  boardRow(3, "new", "Тимур Образцов"), boardRow(4, "no_answer", "Бекзат Тестов")];
 const HANDED = new Set([uuid("dddddddd", 1)]);
 
 // «Менеджеры в отчёте» (Э8.6): синтетические написания — ключ с именем владельца и сотрудником,
@@ -605,7 +605,7 @@ function leadBuild(name, extra = {}) {
   const notes = { subject: { leadId: LEAD_ID, studentCaseId: null }, rows: scenario.notes ?? [] };
   const parts = leadWorkParts({
     actor, profile, draft, sales, notes, notesOlderHref: null, notesLatestHref: null, requestIds,
-    stages: ["new", "contacting", "qualified", "meeting_scheduled", "meeting_completed", "potential"].map((key) => ({ key, title: salesStage(key) })),
+    stages: ["new", "no_answer", "qualified", "meeting_scheduled", "meeting_completed", "potential"].map((key) => ({ key, title: salesStage(key) })),
     ownerOptions: [{ membershipId: ME, displayLabel: "Санжар Эскизов" }], ownerOptionsHaveMore: false,
     agreement: scenario.agreement ?? null, submissions: null, calls: extra.calls ?? null, dial: extra.dial ?? null,
     openTasks: extra.openTasks ?? null, hrefFor,

@@ -74,7 +74,12 @@ export const SALES_STAGE_TITLE: Readonly<Record<SalesPipelineStepKey, string>> =
   Object.fromEntries(STEPS.map((step) => [step.key, step.label])) as Record<SalesPipelineStepKey, string>,
 );
 
-/** Название этапа продаж, как у колонки доски; `null` — не этап продаж (сырой ключ на экран не попадает). */
+/** Убранный из воронки шаг: колонки у него нет, слово нужно только строке истории («Этап: Связались»). */
+const PAST_STAGE_TITLE: Readonly<Record<string, string>> = Object.freeze({ contacting: "Связались" });
+
+/** Название этапа продаж, как у колонки доски или в истории; `null` — не этап продаж (сырой ключ на экран не попадает). */
 export function salesStage(key: string | null | undefined): string | null {
-  return key != null && Object.hasOwn(SALES_STAGE_TITLE, key) ? SALES_STAGE_TITLE[key as SalesPipelineStepKey] : null;
+  if (key == null) return null;
+  if (Object.hasOwn(SALES_STAGE_TITLE, key)) return SALES_STAGE_TITLE[key as SalesPipelineStepKey];
+  return Object.hasOwn(PAST_STAGE_TITLE, key) ? PAST_STAGE_TITLE[key]! : null;
 }

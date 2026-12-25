@@ -9,7 +9,7 @@ import { PipelineBoardGrid } from "@/components/staff/pipeline-next/PipelineBoar
 import { PipelineClosedNotice, type ClosedNotice } from "@/components/staff/pipeline-next/PipelineClosedNotice";
 import { PipelineColumn } from "@/components/staff/pipeline-next/PipelineColumn";
 import { PipelineNoResults } from "@/components/staff/pipeline-next/PipelineNoResults";
-import { boardColumns, boardHrefOf, COLUMN_STEP, decisionStages, leadLabel, shownStages } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { boardColumns, boardHrefOf, COLUMN_STEP, decisionStages, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import type { PipelineLead, PipelineStage, PipelineStageKey } from "@/components/staff/pipeline-next/types";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import type { LeadClosureReceipt } from "@/lib/platform-closure-contract";
@@ -32,7 +32,7 @@ function pushState(event: MouseEvent<HTMLAnchorElement>, href: string): boolean 
  * адреса (`stage`, `lead`, `handed`, фильтры) и request_id — те же, что у прежней доски (`Pipeline.tsx`); перетаскивания в продажах
  * нет (этап меняет форма решения в панели), поэтому и здесь его нет.
  */
-export function PipelineBoardNext({ stages: allStages, leads, ownerOptions, ownerOptionsHaveMore, actor, actorMembershipId, requestIds, handedExpanded, filteredStage, showOwner, today }: Readonly<{
+export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHaveMore, actor, actorMembershipId, requestIds, handedExpanded, filteredStage, showOwner, today }: Readonly<{
   stages: readonly PipelineStage[];
   leads: readonly PipelineLead[];
   ownerOptions: readonly PlatformSalesOwnerOption[];
@@ -45,7 +45,6 @@ export function PipelineBoardNext({ stages: allStages, leads, ownerOptions, owne
   showOwner: boolean;
   today: string;
 }>) {
-  const stages = shownStages(allStages, leads, filteredStage);
   const search = useSearchParams();
   const pathname = usePathname() ?? "/pipeline";
   const router = useRouter();
@@ -66,7 +65,7 @@ export function PipelineBoardNext({ stages: allStages, leads, ownerOptions, owne
     setShown((current) => ({ ...current, [key]: before + COLUMN_STEP }));
     requestAnimationFrame(() => rootRef.current?.querySelectorAll<HTMLElement>(`[data-stage="${key}"] a[data-lead-link]`)[before]?.focus());
   };
-  const stageOf = (lead: PipelineLead | null) => allStages.find((stage) => stage.key === lead?.stageKey);
+  const stageOf = (lead: PipelineLead | null) => stages.find((stage) => stage.key === lead?.stageKey);
   const closedHere = closed !== null && !closed.reopened && closed.receipt.leadId === last?.workflow.leadId;
   // Поиск ничего не нашёл на видимой доске: одно пустое состояние вместо «Нет лидов» в каждой колонке. Сервер применяет поиск
   // вместе со сроком, назначением и ответственным — если выбраны и они, так и сказано, а сброс снимает всё сразу.
@@ -127,7 +126,7 @@ export function PipelineBoardNext({ stages: allStages, leads, ownerOptions, owne
         ))}
       </PipelineBoardGrid>}
       {last ? (
-        <LeadSheetNext lead={last} open={selected !== null} today={today} stage={stageOf(last)} workflowStages={decisionStages(allStages, last.workflow.stageKey)} ownerOptions={ownerOptions}
+        <LeadSheetNext lead={last} open={selected !== null} today={today} stage={stageOf(last)} workflowStages={decisionStages(stages)} ownerOptions={ownerOptions}
           ownerOptionsHaveMore={ownerOptionsHaveMore} actor={actor} actorMembershipId={actorMembershipId} requestId={requestIds[last.id] ?? ""}
           returnTo={pipelineReturnHref(search)} saved={saved?.leadId === last.id && saved.version !== last.workflow.workflowVersion}
           onClose={closePanel} onSaved={() => setSaved({ leadId: last.id, version: last.workflow.workflowVersion })}

@@ -151,7 +151,7 @@ const STUBS = {
   "@/lib/platform-sales": { getPlatformSalesLead: async () => null },
   "@/lib/v3/sales-dynamics-source": { readSalesDynamics: async (_actor, period) => ({
     dashboard: { figures: { counts: { leads: 28, qualified: 12, handed: 5 }, metrics: [], stages: [] }, trend: null },
-    funnel: { status: "available", working: 18, stages: [{ key: "new", name: "Новый", value: 8 }, { key: "contacting", name: "Связались", value: 5 }, { key: "qualified", name: "Квалифицирован", value: 3 },
+    funnel: { status: "available", working: 18, stages: [{ key: "new", name: "Новый", value: 8 }, { key: "no_answer", name: "Недозвон", value: 5 }, { key: "qualified", name: "Квалифицирован", value: 3 },
       { key: "meeting_scheduled", name: "Встреча назначена", value: 1 }, { key: "meeting_completed", name: "Встреча проведена", value: 1 }, { key: "potential", name: "Потенциальный клиент", value: 0 }, { key: "handed_off", name: "Переданы", value: 5 }] },
     sales: countFor({ from: period.from, to: period.to }) }) },
   "@/lib/v3/telephony-report-source": { canReadTelephonyReport: () => false, readTelephonyReport: async () => ({ status: "off" }) },

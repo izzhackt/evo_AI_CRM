@@ -114,8 +114,8 @@ async function main() {
         const tops = new Set(list.map((c) => Math.round(c.getBoundingClientRect().top)));
         return { count: list.length, rows: tops.size, widths: list.map((c) => Math.round(c.getBoundingClientRect().width)) };
       });
-      // 25.12.2026 (шаги amoCRM): девять этапов и «Связались», пока в нём есть лиды; на ноутбуке колонки не уже 240 px, лишние листают внутри доски.
-      report(`${name}: ten stage columns, ${key === "m390" ? "stacked" : "one row, 240 px or wider"}`, columns.count === 10 && (key === "m390" ? columns.rows === 10 : columns.rows === 1 && columns.widths.every((width) => width >= 240)), columns);
+      // 25.12.2026 (шаги amoCRM): девять этапов; на ноутбуке колонки не уже 240 px, лишние листают внутри доски.
+      report(`${name}: nine stage columns, ${key === "m390" ? "stacked" : "one row, 240 px or wider"}`, columns.count === 9 && (key === "m390" ? columns.rows === 9 : columns.rows === 1 && columns.widths.every((width) => width >= 240)), columns);
       if (key !== "m390") {
         const board = await page.evaluate(() => {
           const field = document.querySelector('[data-testid="v3-pipeline-board"]'); const last = [...field.querySelectorAll('[data-testid="v3-pipeline-column"]')].at(-1);

@@ -47,7 +47,7 @@ const textOf = (html) => html.replace(/<[^>]+>/gu, "").trim();
 
 test("one stage set: the owner's sales and admissions words, three phases", () => {
   assert.deepEqual(SALES_TRACK_STAGES.map(salesStageTitle), [
-    "Лид распределён", "Недозвон", "Связались", "Лид квалифицирован", "Регион", "Назначена встреча", "Встреча проведена",
+    "Лид распределён", "Недозвон", "Лид квалифицирован", "Регион", "Назначена встреча", "Встреча проведена",
     "Не пришёл на встречу", "Потенциальные лиды", "Сотрудничество", "Переданы",
   ]);
   assert.deepEqual(ADMISSIONS_TRACK_STAGES, ADMISSIONS_PIPELINE_STAGES, "the board's known columns, in board order");
@@ -81,10 +81,9 @@ test("the stage track marks one current stage and knows nothing it cannot name",
   assert.deepEqual(track.steps.map((step) => step.state), ["done", "done", "current", ...Array(9).fill("next")]);
   assert.equal(track.current.title, "Документы");
   assert.equal(stageTrack("sales", "handed_off").current.title, "Переданы");
-  // «Связались» — шаг прежней воронки: на дорожке он есть, только когда лид на нём стоит.
+  // Девять шагов и «Переданы»; убранный «Связались» (25.12.2026) дорожка не знает.
   assert.equal(stageTrack("sales", "handed_off").steps.length, 10);
-  assert.ok(!stageTrack("sales", "new").steps.some((step) => step.key === "contacting"));
-  assert.equal(stageTrack("sales", "contacting").current.title, "Связались");
+  assert.equal(stageTrack("sales", "contacting"), null);
   assert.equal(stageTrack("admissions", "admissions_validation"), null, "a process-stage key is not a board stage");
   assert.equal(stageTrack("sales", undefined), null);
   // Дорожка Китая — семь шагов его доски; дело в `new` стоит на первом, в `arrived` — на последнем.

@@ -25,17 +25,6 @@ export type ResolvedSalesStage = SalesBoardStage | "closed";
 /** Колонки доски по порядку: рабочие этапы и «Переданы». */
 export const SALES_BOARD_STAGES: readonly SalesBoardStage[] = Object.freeze([...PLATFORM_SALES_STAGES, "handed_off"]);
 
-/**
- * Этап прежней воронки: в воронке amoCRM, которую скопировал владелец (25.12.2026), «Связались» нет. База его разрешает, потому что в
- * нём могут стоять лиды: такой лид виден на доске и правится, но поставить туда нового нельзя.
- */
-const RETIRED_SALES_STAGES: ReadonlySet<string> = new Set<PlatformSalesStage>(["contacting"]);
-
-/** Показывать ли этап: из нынешней воронки — всегда, прежний — только пока в нём кто-то есть. */
-export function isSalesStageShown(key: string, occupied: boolean): boolean {
-  return occupied || !RETIRED_SALES_STAGES.has(key);
-}
-
 export function resolveSalesStage(input: Readonly<{
   lifecycleState: string;
   stageKey: PlatformSalesStage;

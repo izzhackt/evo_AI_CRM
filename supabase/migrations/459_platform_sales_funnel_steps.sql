@@ -6,11 +6,11 @@
 --  * четыре новых этапа лида: no_answer «Недозвон», region «Регион», meeting_no_show «Не пришёл на встречу»,
 --    partnership «Сотрудничество». Остальные ключи прежние, у них меняется только подпись (файл
 --    src/content/pipelines/sales/default.json);
---  * порядок воронки: new, no_answer, contacting, qualified, region, meeting_scheduled, meeting_completed, meeting_no_show,
---    potential, partnership;
---  * contacting («Связались») остаётся разрешённым: в amoCRM такого шага нет, но в нём могут стоять лиды, а «Связались» и
---    «Недозвон» — противоположное. Ни один лид здесь не переносится: куда их поставить, решает владелец. Экран прячет эту
---    колонку, когда она пуста, и не предлагает её для новых лидов.
+--  * порядок воронки: new, no_answer, qualified, region, meeting_scheduled, meeting_completed, meeting_no_show, potential,
+--    partnership;
+--  * шаг contacting («Связались») убран (владелец, 25.12.2026): его нет в amoCRM. Лид на нём стоять больше не может; если такой
+--    есть, миграция отказывается (a459_contacting_not_empty) и ничего не меняет. Квитанции прошлых переходов и слово для
+--    истории остаются.
 --
 -- Не меняется: права, передача в поступление (по-прежнему из qualified, 088/174), контракт процесса OP v1 (051) и история.
 -- Список этапов стоит в двух CHECK и в телах функций; тела правятся заменой одного места, а если текст уже другой —
@@ -32,17 +32,19 @@ BEGIN
     AND position('no_answer' IN pg_get_constraintdef(oid)) > 0) THEN
     RAISE EXCEPTION 'a459_already_applied' USING ERRCODE = '55000';
   END IF;
+  IF EXISTS (SELECT 1 FROM platform.leads WHERE stage_key = 'contacting') THEN
+    RAISE EXCEPTION 'a459_contacting_not_empty' USING ERRCODE = '55000';
+  END IF;
 END
 $a459_guard$;
 
--- 1. Разрешённые этапы лида и квитанции смены этапа.
+-- 1. Разрешённые этапы лида и квитанции смены этапа. Квитанции — история: прежний «Связались» в них остаётся.
 ALTER TABLE platform.leads
   DROP CONSTRAINT leads_u4_stage_key_check,
   ADD CONSTRAINT leads_u4_stage_key_check CHECK (
     stage_key IN (
       'new',
       'no_answer',
-      'contacting',
       'qualified',
       'region',
       'meeting_scheduled',
@@ -78,18 +80,18 @@ BEGIN
   FOR v_edit IN
     SELECT * FROM (VALUES
       ('platform.mutate_sales_lead_workflow(uuid,bigint,uuid,text,uuid,text,date,boolean,text)',
-        $re$'meeting_completed',\s*'potential'$re$,
-        $new$'meeting_completed', 'potential', 'no_answer', 'region', 'meeting_no_show', 'partnership'$new$),
+        $re$'new',\s*'contacting',\s*'qualified',\s*'meeting_scheduled',\s*'meeting_completed',\s*'potential'$re$,
+        $new$'new', 'no_answer', 'qualified', 'region', 'meeting_scheduled', 'meeting_completed', 'meeting_no_show', 'potential', 'partnership'$new$),
       ('private.staff_sales_lead_page(integer,timestamptz,uuid,text,text,text,uuid,text,text)',
-        $re$'meeting_completed',\s*'potential'$re$,
-        $new$'meeting_completed', 'potential', 'no_answer', 'region', 'meeting_no_show', 'partnership'$new$),
+        $re$'new',\s*'contacting',\s*'qualified',\s*'meeting_scheduled',\s*'meeting_completed',\s*'potential'$re$,
+        $new$'new', 'no_answer', 'qualified', 'region', 'meeting_scheduled', 'meeting_completed', 'meeting_no_show', 'potential', 'partnership'$new$),
       ('platform.marketing_leads_v1(date,date,text,text,text,boolean,boolean,boolean,timestamptz,uuid,integer)',
-        $re$'meeting_completed',\s*'potential'$re$,
-        $new$'meeting_completed', 'potential', 'no_answer', 'region', 'meeting_no_show', 'partnership'$new$),
+        $re$'new',\s*'contacting',\s*'qualified',\s*'meeting_scheduled',\s*'meeting_completed',\s*'potential'$re$,
+        $new$'new', 'no_answer', 'qualified', 'region', 'meeting_scheduled', 'meeting_completed', 'meeting_no_show', 'potential', 'partnership'$new$),
       ('platform.current_sales_funnel(uuid)',
         $re$\(1, 'new'\), \(2, 'contacting'\), \(3, 'qualified'\),\s*\(4, 'meeting_scheduled'\), \(5, 'meeting_completed'\), \(6, 'potential'\)$re$,
-        $new$(1, 'new'), (2, 'no_answer'), (3, 'contacting'), (4, 'qualified'), (5, 'region'),
-    (6, 'meeting_scheduled'), (7, 'meeting_completed'), (8, 'meeting_no_show'), (9, 'potential'), (10, 'partnership')$new$),
+        $new$(1, 'new'), (2, 'no_answer'), (3, 'qualified'), (4, 'region'), (5, 'meeting_scheduled'),
+    (6, 'meeting_completed'), (7, 'meeting_no_show'), (8, 'potential'), (9, 'partnership')$new$),
       ('platform_private.ai_agent_dossier_word(text,text)',
         $re$\('sales_stage', 'new', 'Новый'\),\s*\('sales_stage', 'contacting', 'Связались'\),\s*\('sales_stage', 'qualified', 'Квалифицирован'\),\s*\('sales_stage', 'meeting_scheduled', 'Встреча назначена'\),\s*\('sales_stage', 'meeting_completed', 'Встреча проведена'\),\s*\('sales_stage', 'potential', 'Потенциальный клиент'\)$re$,
         $new$('sales_stage', 'new', 'Лид распределён'),

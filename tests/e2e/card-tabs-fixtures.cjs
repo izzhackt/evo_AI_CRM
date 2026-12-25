@@ -214,7 +214,7 @@ const TIMELINE = [
 ];
 
 // --- закрытый лид ----------------------------------------------------------------
-const CLOSED_LEAD = { leadId: LEAD_ID, name: "Алина Закрытая", ownerName: "Санжар Эскизов", stageKey: "contacting", workflowVersion: "6",
+const CLOSED_LEAD = { leadId: LEAD_ID, name: "Алина Закрытая", ownerName: "Санжар Эскизов", stageKey: "no_answer", workflowVersion: "6",
   closedAt: "2026-09-20T05:00:00.000Z", reason: "no_response", note: null, closedByName: "Санжар Эскизов", canManage: true };
 
 module.exports = { ...cases, ME, TODAY, docChecklist, AGREEMENTS, financeControl, contractWorkspace, HANDOFF_CTX, STOP, ROUTE, STUDENT_APPLICATION,

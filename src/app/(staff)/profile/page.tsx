@@ -519,7 +519,7 @@ export default async function ProfilePart({
       testFlag: randomUUID(),
     },
     isTest: leadIsTest,
-    stages: decisionStages(readPipelineStages(), leadSales.lead.stageKey),
+    stages: decisionStages(readPipelineStages()),
     ownerOptions: leadOwners?.rows ?? [],
     ownerOptionsHaveMore: leadOwners?.hasNext ?? false,
     agreement: leadAgreement,

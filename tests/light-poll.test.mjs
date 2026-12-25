@@ -27,6 +27,9 @@ test("a return to the tab polls only if the last poll is at least 30 s old", () 
 test("the answer is parsed strictly: integers, 32-hex or null version, 40-hex or null release", () => {
   assert.deepEqual(poll.parseLightPollBody({ release: REV, unread: 3, version: V1 }), { release: REV, unread: 3, version: V1 });
   assert.deepEqual(poll.parseLightPollBody({ release: null, unread: 0, version: null }), { release: null, unread: 0, version: null });
+  // Число у «Переписки» — только у сотрудников; неверное молча пропускается, колокольчик работает.
+  assert.deepEqual(poll.parseLightPollBody({ release: REV, unread: 3, version: V1, chatUnread: 2 }), { release: REV, unread: 3, version: V1, chatUnread: 2 });
+  assert.deepEqual(poll.parseLightPollBody({ release: REV, unread: 3, version: V1, chatUnread: -2 }), { release: REV, unread: 3, version: V1 });
   for (const bad of [
     null, [], "x", {}, { release: REV, unread: -1, version: V1 }, { release: REV, unread: 1.5, version: V1 },
     { release: REV, unread: "3", version: V1 }, { release: REV, unread: 1, version: "short" }, { release: REV, unread: 1, version: undefined },

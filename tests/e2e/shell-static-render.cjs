@@ -350,6 +350,9 @@ function whatsappBody() {
 }
 
 // --- оболочка -----------------------------------------------------------------
+// Число у «Переписки» приходит опросом в браузере; снимок задаёт его так же, как первый ответ опроса.
+const CHAT_UNREAD = Number(process.env.SHELL_CHAT_UNREAD ?? 0);
+
 function shellTree({ actor, notifications, pathname, search, body, messages = null, menuCollapsed = false }) {
   const { AppShell } = require(join(ROOT, "src/components/staff/AppShell.tsx"));
   const content = messages
@@ -358,7 +361,7 @@ function shellTree({ actor, notifications, pathname, search, body, messages = nu
     : h("div", { "data-harness-body": "", style: { display: "contents" }, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: body } });
   return withContexts(
     h("div", { className: "v3-world", "data-surface": "staff" },
-      h(AppShell, { actor, initialNotifications: notifications, menuCollapsed }, content)),
+      h(AppShell, { actor, initialNotifications: notifications, menuCollapsed, initialChatUnread: CHAT_UNREAD }, content)),
     pathname, search);
 }
 
@@ -457,7 +460,7 @@ const tree = h(AppRouterContext.Provider, { value: router },
     h(SearchParamsContext.Provider, { value: new URLSearchParams(fixture.search) },
       h(ImageConfigContext.Provider, { value: { ...imageConfigDefault, unoptimized: true } },
         h("div", { className: "v3-world", "data-surface": "staff" },
-          h(AppShell, { actor: fixture.actor, initialNotifications: fixture.notifications, menuCollapsed: fixture.menuCollapsed === true },
+          h(AppShell, { actor: fixture.actor, initialNotifications: fixture.notifications, menuCollapsed: fixture.menuCollapsed === true, initialChatUnread: fixture.chatUnread },
             fixture.messages
               ? h(ChatPageShell, { variant: "messages", ...fixture.messages.main }, h(CaseChatWorkspace, fixture.messages.props))
               : h("div", { "data-harness-body": "", style: { display: "contents" }, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: fixture.body } })))))));
@@ -696,7 +699,7 @@ async function screenshots() {
     const actor = ACTORS[role];
     const notifications = notificationsFor(actor);
     const markup = renderToString(shellTree({ actor, notifications, ...fixture }));
-    const data = JSON.stringify({ actor, notifications, ...fixture }).replaceAll("<", "\\u003c");
+    const data = JSON.stringify({ actor, notifications, chatUnread: CHAT_UNREAD, ...fixture }).replaceAll("<", "\\u003c");
     const htmlPath = join(outDir, `shell-${name}.html`);
     writeFileSync(htmlPath, [
       "<!DOCTYPE html>",

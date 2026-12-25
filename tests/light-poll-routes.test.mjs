@@ -106,6 +106,19 @@ test("the staff route takes no parameters and answers the same closed shape", as
   assert.equal((await denied(new Request("https://crm.evoadmissions.com/api/v3/notifications/state"))).status, 403);
 });
 
+test("the chat count of «Переписка» reaches the browser only from the staff function; a broken one never breaks the bell", async () => {
+  const decode = handlers.decodeLightPollRpc;
+  const answer = (extra) => decode({ data: { access: true, unread: 3, version: VERSION, ...extra }, error: null });
+  assert.deepEqual(answer({ chat_unread: 4 }), { status: "ok", unread: 3, version: VERSION, chatUnread: 4 });
+  assert.deepEqual(answer({ chat_unread: "0" }), { status: "ok", unread: 3, version: VERSION, chatUnread: 0 });
+  for (const chat_unread of [undefined, null, -1, 1.5, "x", {}]) {
+    assert.deepEqual(answer({ chat_unread }), { status: "ok", unread: 3, version: VERSION }, String(chat_unread));
+  }
+  const GET = handlers.createStaffNotificationsStateHandler({ poll: async () => answer({ chat_unread: 4 }), release: () => REVISION });
+  const reply = await GET(new Request("https://crm.evoadmissions.com/api/v3/notifications/state"));
+  assert.deepEqual(await reply.json(), { release: REVISION, unread: 3, version: VERSION, chatUnread: 4 });
+});
+
 function recordingClient() {
   const requests = [];
   const client = createClient("https://supabase.example.test", "synthetic-public-key", {

@@ -118,16 +118,26 @@ test("the limiter: 40 answers per student in 10 minutes, then a pause", () => {
   resetEviSlots();
 });
 
-test("the limiter: no more than 150 answers per student in a day", () => {
+test("the limiter: no more than 50 answers per student in a day", () => {
   resetEviSlots();
   const now = 1_000_000;
-  // По 30 ответов каждые 10 минут — окно в 10 минут не мешает, держит суточный потолок.
-  for (let index = 0; index < 150; index += 1) {
-    assert.equal(takeEviSlot("student-a", now + Math.floor(index / 30) * 10 * 60_000 + index), true);
+  // По 25 ответов каждые 10 минут — окно в 10 минут не мешает, держит суточный потолок.
+  for (let index = 0; index < 50; index += 1) {
+    assert.equal(takeEviSlot("student-a", now + Math.floor(index / 25) * 10 * 60_000 + index), true);
   }
-  assert.equal(takeEviSlot("student-a", now + 5 * 10 * 60_000 + 1), false, "the day cap");
-  assert.equal(takeEviSlot("student-b", now + 5 * 10 * 60_000 + 2), true, "another student is not blocked");
+  assert.equal(takeEviSlot("student-a", now + 2 * 10 * 60_000 + 1), false, "the day cap");
+  assert.equal(takeEviSlot("student-b", now + 2 * 10 * 60_000 + 2), true, "another student is not blocked");
   assert.equal(takeEviSlot("student-a", now + 24 * 60 * 60_000 + 1), true, "a day later it opens again");
+  resetEviSlots();
+});
+
+test("the limiter: the whole cabinet gets no more than 200 answers in a day", () => {
+  resetEviSlots();
+  const now = 1_000_000;
+  for (let index = 0; index < 200; index += 1) assert.equal(takeEviSlot(`student-${index % 10}`, now + index), true);
+  assert.equal(takeEviSlot("student-new", now + 201), false, "a student with no answers yet waits too");
+  assert.equal(takeEviSlot("student-new", now + 60 * 60_000), false, "an hour later it is still closed");
+  assert.equal(takeEviSlot("student-new", now + 24 * 60 * 60_000 + 200), true, "a day later it opens again");
   resetEviSlots();
 });
 

@@ -1270,23 +1270,24 @@ test("ai agents env: garbage values are rejected by name", () => {
   }
 });
 
-test("Эви env: its Claude API key is its own value, distinct from the agents key and every other secret", () => {
+test("Эви env: it may share the agents' Claude key, but no other secret in the file", () => {
   const { text, check } = telephonyHarness();
   const secret = "s".repeat(40);
+  assert.deepEqual(check(text({ EVO_ANTHROPIC_API_KEY: secret, EVO_EVI_ANTHROPIC_API_KEY: secret })), { ok: true, code: "valid" });
   for (const other of [
-    { EVO_ANTHROPIC_API_KEY: secret },
     { ANTHROPIC_API_KEY: secret },
     { EVO_PLATFORM_P7B_OBSERVABILITY_SECRET: secret },
+    { EVO_ANTHROPIC_API_KEY: secret, EVO_PLATFORM_P7B_OBSERVABILITY_SECRET: secret },
   ]) {
     assert.throws(
       () => check(text({ EVO_EVI_ANTHROPIC_API_KEY: secret, ...other })),
       /optional_feature_configuration_invalid/u,
-      Object.keys(other)[0],
+      Object.keys(other).join("+"),
     );
   }
 });
 
-test("ai agents env: the Claude API key is its own value, distinct from every other secret in the file", () => {
+test("ai agents env: the Claude API key is distinct from every other secret in the file", () => {
   const { text, check } = telephonyHarness();
   const secret = "s".repeat(40);
   for (const other of [

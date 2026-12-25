@@ -8413,28 +8413,28 @@ SQL
       exit 1
     fi
   fi
-  # «Число сообщений студентов у значка «Переписка»» (migration 459, 26.12.2026). Matched by name. Right after it a second apply
-  # refuses (a459_already_applied), then the suite, insisting on its marker: who counts whose messages, reading clears only
+  # «Число сообщений студентов у значка «Переписка»» (migration 460, 26.12.2026). Matched by name. Right after it a second apply
+  # refuses (a460_already_applied), then the suite, insisting on its marker: who counts whose messages, reading clears only
   # the reader, the minute poll carries chat_unread.
   if [[ "$(basename "$migration")" == *_platform_case_chat_unread_count.sql ]]; then
-    t459_again_log="$(mktemp -t evo-t459-again.XXXXXX)"
+    t460_again_log="$(mktemp -t evo-t460-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t459_again_log" 2>&1; then
-      echo "migration 459 applied twice" >&2
+      -f "/workspace/$migration" >"$t460_again_log" 2>&1; then
+      echo "migration 460 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a459_already_applied" "$t459_again_log"; then
-      echo "a second apply of migration 459 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t459_again_log" >&2
+    if ! grep -Fq "a460_already_applied" "$t460_again_log"; then
+      echo "a second apply of migration 460 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t460_again_log" >&2
       exit 1
     fi
-    rm -f "$t459_again_log"
+    rm -f "$t460_again_log"
     case_chat_unread_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_case_chat_unread_count.sql </dev/null)"
     printf '%s\n' "$case_chat_unread_log"
-    if ! grep -q 'A459_CASE_CHAT_UNREAD_COUNT_SUITE_PASSED' <<<"$case_chat_unread_log"; then
+    if ! grep -q 'A460_CASE_CHAT_UNREAD_COUNT_SUITE_PASSED' <<<"$case_chat_unread_log"; then
       echo "platform_case_chat_unread_count.sql did not reach its PASSED marker" >&2
       exit 1
     fi

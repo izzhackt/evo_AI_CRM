@@ -1,4 +1,4 @@
--- Migration 459: число непрочитанных сообщений студентов для значка «Переписка».
+-- Migration 460: число непрочитанных сообщений студентов для значка «Переписка».
 --
 -- Просьба владельца 26.12.2026: когда студент пишет в чат куратору или команде поступления, у значка переписки
 -- должно стоять число пришедших сообщений. Раньше такое число было только у колокольчика, вместе с остальным.
@@ -12,10 +12,10 @@
 --  2. platform.staff_notifications_state_v1() (309) отдаёт ещё ключ chat_unread тем же одним опросом раз в минуту.
 --     Новых вызовов и новых прав нет. Старая сборка лишний ключ не читает.
 --
--- Forward-only. Повторный запуск: a459_already_applied (55000).
+-- Forward-only. Повторный запуск: a460_already_applied (55000).
 BEGIN;
 
-DO $a459_guard$
+DO $a460_guard$
 BEGIN
   IF to_regclass('platform_private.case_chat_read_positions') IS NULL
     OR to_regclass('platform.case_chat_messages') IS NULL
@@ -23,13 +23,13 @@ BEGIN
     OR to_regprocedure('platform.staff_notifications_state_v1()') IS NULL
     OR to_regprocedure('platform.staff_notifications_page_v2(uuid,timestamp with time zone,uuid)') IS NULL
     OR to_regprocedure('platform_private.case_attention_recipients(uuid,uuid,uuid)') IS NULL THEN
-    RAISE EXCEPTION 'a459_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a460_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform_private.case_chat_unread_count(uuid,uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a459_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a460_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a459_guard$;
+$a460_guard$;
 
 CREATE FUNCTION platform_private.case_chat_unread_count(p_organization_id UUID, p_membership_id UUID)
 RETURNS BIGINT LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -55,7 +55,7 @@ $$;
 REVOKE ALL ON FUNCTION platform_private.case_chat_unread_count(UUID, UUID)
 FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 COMMENT ON FUNCTION platform_private.case_chat_unread_count(UUID, UUID)
-  IS '459: unread Student messages still waiting for a staff answer, in open cases this staff member hears about (456).';
+  IS '460: unread Student messages still waiting for a staff answer, in open cases this staff member hears about (456).';
 
 CREATE OR REPLACE FUNCTION platform.staff_notifications_state_v1()
 RETURNS JSONB

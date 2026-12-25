@@ -59,7 +59,7 @@ export function decodeLightPollRpc(response: RpcResponse): LightPollOutcome {
   const count = readCount(unread);
   if (count === null) return { status: "unavailable" };
   if (version !== null && (typeof version !== "string" || !VERSION_PATTERN.test(version))) return { status: "unavailable" };
-  // Число у значка «Переписка» (459) есть только у сотрудников; без него колокольчик работает как раньше.
+  // Число у значка «Переписка» (460) есть только у сотрудников; без него колокольчик работает как раньше.
   const chat = readCount(chatUnread);
   return { status: "ok", unread: count, version, ...(chat === null ? {} : { chatUnread: chat }) };
 }

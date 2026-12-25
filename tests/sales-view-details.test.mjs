@@ -153,7 +153,7 @@ test("воронка: этап выбирают в «Фильтрах», как 
   assert.ok(stageMenuCut.options.every((option) => option.count === null), "чтение обрезано: частичное число не выдаётся за общее");
 });
 
-test("ряд вкладок-ссылок листается вбок, а вкладка `pinnedKey` видна на любой ширине", async () => {
+test("ряд вкладок-ссылок листается вбок, а вкладка `pinnedKey` прилипает к правому краю ряда (от 42rem ширины области)", async () => {
   const { tabsPinned } = await load();
   assert.match(tabsPinned, /sticky/u);
 });

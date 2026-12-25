@@ -22,6 +22,7 @@ import { parseClosedLeadsCursor, readClosedLeads, type ClosedLeadsPage } from "@
 import { closureWords } from "@/lib/v3/wording";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import {
+  PLATFORM_SALES_PAST_STAGES,
   PLATFORM_SALES_STAGES,
   type PlatformSalesStage,
 } from "@/lib/platform-sales-contract";
@@ -352,6 +353,8 @@ function parseStage(
   const value = singleValue(raw);
   if (value === undefined || value === "" || value === "all") return "all";
   if (value === "handed_off") return "handed_off";
+  // Старая закладка на убранный шаг («Связались») открывает всю доску, а не «не найдено».
+  if ((PLATFORM_SALES_PAST_STAGES as readonly string[]).includes(value)) return "all";
   const stage = PLATFORM_SALES_STAGES.find((key) => key === value);
   if (stage === undefined) notFound();
   return stage;

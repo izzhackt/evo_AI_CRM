@@ -307,7 +307,7 @@ async function main() {
       await page.locator('[data-testid="list-filters"]').click();
       await page.locator('[data-testid="list-filter-stage"] summary').click();
       const options = await page.evaluate(() => [...document.querySelectorAll('[data-testid="list-filter-stage"] li a')].map((link) => [...link.querySelectorAll("span")].map((span) => span.textContent.trim()).filter(Boolean).join(" ")));
-      report(`${name}: every stage with its count, «Переданы» last`, options.length === 12 && options[0] === "Все этапы 12" && options.at(-1) === "Переданы 2", options);
+      report(`${name}: every stage with its count, «Переданы» last`, options.length === 11 && options[0] === "Все этапы 12" && options.at(-1) === "Переданы 2", options);
       report(`${name}: panel axe`, (await axeOf(page, '[role="dialog"]')).length === 0, await axeOf(page, '[role="dialog"]'));
       await shot(page, `pipeline-stage-filter-${key}`);
       await page.keyboard.press("Escape");
@@ -322,7 +322,7 @@ async function main() {
       await page.locator('[data-testid="list-filter-applied"]').click();
       await page.waitForFunction(() => document.querySelector('[data-testid="v3-pipeline-board"]')?.getAttribute("data-focus") === "all");
       const back = await applied();
-      report(`${name}: the chip cross returns the ten columns`, back.url === "" && back.columns === 10 && back.chips.length === 0, back);
+      report(`${name}: the chip cross returns the nine columns`, back.url === "" && back.columns === 9 && back.chips.length === 0, back);
       report(`${name}: console clean`, errors.length === 0, errors);
       await context.close();
     }

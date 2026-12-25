@@ -13,7 +13,7 @@ import { withWhatsAppTitles } from "./whatsapp-contact-source";
 import { orderDocumentGroupsByStage } from "@/lib/document-slot-choice";
 import { documentChecklistKey } from "@/lib/portal/document-catalog";
 import type { StudentApplication } from "@/lib/student-application-contract";
-import { countryLabel } from "@/lib/student-application-presentation";
+import { COMMUNICATION_LANGUAGES, countryWord, studentInfoSections } from "@/lib/v3/student-info-fields";
 import { allDayDate, applicationStatus, caseCountry, caseDegree, caseIntake, caseProgram, visaStatus } from "@/lib/v3/wording";
 import { ADMISSIONS_DIRECTIONS, ADMISSIONS_ATTENTION, type AdmissionsDirection, type AdmissionsAttention } from "@/lib/platform-admissions-playbook-contract";
 import { readProfileActivity, type ProfileActivityCursor } from "@/lib/v3/profile-activity-source";
@@ -463,10 +463,9 @@ function profileFacts(
   return {
     person: [
       { label: "Дата рождения", value: studentProfile.dateOfBirth },
-      { label: "Гражданство", value: studentProfile.citizenshipCountry && /^[A-Z]{2}$/.test(studentProfile.citizenshipCountry)
-        ? countryLabel(studentProfile.citizenshipCountry) : studentProfile.citizenshipCountry },
-      { label: "Страна проживания", value: studentProfile.residencyCountry },
-      { label: "Язык общения", value: studentProfile.communicationLanguage },
+      { label: "Гражданство", value: studentProfile.citizenshipCountry && countryWord(studentProfile.citizenshipCountry) },
+      { label: "Страна проживания", value: studentProfile.residencyCountry && countryWord(studentProfile.residencyCountry) },
+      { label: "Язык общения", value: studentProfile.communicationLanguage && COMMUNICATION_LANGUAGES[studentProfile.communicationLanguage] },
       {
         label: "Участники решения",
         value: studentProfile.decisionParticipantLabels.join(", ") || null,
@@ -697,6 +696,9 @@ function fullCaseDetails(
     responsible: data.studentCase.currentCuratorDisplayName,
     provider: null,
     ...facts,
+    infoEdit: data.profileFields && !isStaffPreview(actor) && (data.profileFields.canReview || data.profileFields.canInitialize)
+      ? studentInfoSections(data.profileFields, data.studentCase, data.studentProfile, staffHasPermission(actor, "case.route.manage"))
+      : null,
     documents: data.documents ? profileDocuments(
       data.documents,
       canUpload,
@@ -956,6 +958,7 @@ async function readLeadProfile(
         provider: null,
         person: [],
         study: [],
+        infoEdit: null,
         profileFields: null,
         studentApplication: leadStudentApplication,
         profileFieldSources: [],

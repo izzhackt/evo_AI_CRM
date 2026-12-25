@@ -20,6 +20,7 @@ import { CaseCabinetCard } from "./CaseCabinetCard";
 import { CaseHandoffBlock } from "./CaseHandoffBlock";
 import { CaseTaskList } from "./CaseTaskList";
 import { CaseDirection } from "./CaseDirection";
+import { PersonDetailsEdit } from "./PersonDetailsEdit";
 import { HandoffResponseSummary } from "./ProfileSalesTransition";
 import type { CabinetCardView } from "./cabinet-card-view";
 import {
@@ -53,6 +54,8 @@ export type CaseOverviewInput = Readonly<{
   payment: Readonly<{ percent: number | null; remaining: string | null; financeStop: string | null }> | null;
   /** Телефон и почта студента с пометкой состояния (`caseContacts`); оба null - строки «Контакты» нет. */
   contacts: CaseContacts;
+  /** «Изменить» у «Контактов» (457): есть право менять анкету и это не просмотр роли. */
+  contactsEdit?: boolean;
   /** Направление словом (`caseDirectionLabel`); null - «Не выбрано». */
   direction: string | null;
   /**
@@ -299,7 +302,12 @@ export function caseFactValues(input: CaseOverviewInput, options: Readonly<{ lin
         {input.sales.nextAction ? <span className="block text-fg-2">{input.sales.nextAction}</span> : null}
       </>
     ) : null,
-    contacts: contactsValue(input.contacts),
+    contacts: input.contactsEdit ? (
+      <>
+        {contactsValue(input.contacts) ?? <span className="text-fg-3">Нет</span>}
+        <PersonDetailsEdit subject="case" id={input.studentCaseId} className={FACT_LINK} link />
+      </>
+    ) : contactsValue(input.contacts),
     reception: onRecord && handoff ? (
       <>
         {/* Как прежняя карточка «Приём дела»: решение, текст куратора (уточнение или причина отказа)

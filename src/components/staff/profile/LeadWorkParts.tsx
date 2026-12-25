@@ -28,6 +28,7 @@ import { LeadConditionsCard, LeadEducationCard, LeadWishesCard, SaleConditionsRe
 import { EditGroup } from "./EditGroup";
 import { LeadEditGroups, LeadMoreMenu } from "./LeadEditGroups";
 import { LeadTestToggle } from "./LeadTestToggle";
+import { PersonDetailsEdit } from "./PersonDetailsEdit";
 import { LeadCallRecording } from "./LeadCallRecording";
 import { LeadCallsRetry } from "./LeadCallsRetry";
 import { LeadCallResult } from "./LeadCallResult";
@@ -319,6 +320,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
           </>}
         />
       </> : null}
+      {canManage ? <PersonDetailsEdit subject="lead" id={leadId} className={ICON_ACTION} /> : null}
       {/* «⋯» — только «Закрыть лид» (246); «Кабинет студента» — своя группа в «Данных лида» (Э8.4). */}
       {closable && !sales.handoff.handedOffAt ? (
         <LeadMoreMenu

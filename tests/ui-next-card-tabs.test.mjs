@@ -382,7 +382,7 @@ const NEW_ONLY = {
 
 test("страница `/profile`: новый вид вкладок — у каждой роли (администратор, сотрудник, просмотр роли), cookie больше нет (#1327)", () => {
   const names = [...new Set([...realPages.keys()].map((key) => key.split(":")[0]))];
-  assert.equal(names.length, 16, "пятнадцать вкладок дела и закрытый лид");
+  assert.equal(names.length, 18, "пятнадцать вкладок дела, закрытый лид и два лида на разных этапах");
   for (const name of Object.keys(MARKERS)) {
     for (const mode of ["admin-cookie", "admin-no-cookie", "staff-cookie", "staff-no-cookie", "preview-cookie", "preview-no-cookie"]) {
       const page = real(name, mode);
@@ -394,6 +394,13 @@ test("страница `/profile`: новый вид вкладок — у ка�
   }
   assert.match(text(real("lead-closed", "staff-cookie")), /Профиль не найден или недоступен вам\./u);
   assert.match(text(real("lead-closed", "admin-no-cookie")), /Лид закрыт|Вернуть в работу|закрыт/u);
+});
+
+test("страница лида: форма «Что дальше» предлагает этапы воронки по порядку; прежний «Связались» — только лиду, который на нём стоит (25.12.2026)", () => {
+  const offered = (name) => [...real(name, "admin-cookie").match(/<select name="stage_key"[\s\S]*?<\/select>/u)[0].matchAll(/<option value="([^"]+)"/gu)].map((option) => option[1]);
+  const funnel = ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"];
+  assert.deepEqual(offered("lead-step-potential"), funnel);
+  assert.deepEqual(offered("lead-step-early"), ["new", "no_answer", "contacting", ...funnel.slice(2)], "лида со старого этапа можно сохранить, не переводя");
 });
 
 /* ---------------------------------------------------------------- исходники */

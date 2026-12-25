@@ -514,6 +514,8 @@ test("the report funnel uses the board definition: a handed-off lead is «Пер
     status: "available", working: 1,
     stages: [{ key: "new", name: "Новый", value: 0 }, { key: "contacting", name: "Контакт", value: 1 }, { key: "handed_off", name: "Переданы", value: 1 }],
   });
+  assert.deepEqual(salesBoardFunnel({ leads: [{ stageKey: "new" }], truncated: false }, stages).stages.map((stage) => [stage.key, stage.value]), [["new", 1], ["handed_off", 0]],
+    "прежний этап «Связались» без лидов не показан, как на доске");
   assert.deepEqual(salesBoardFunnel({ leads: [{ stageKey: "new" }], truncated: true }, stages), { status: "truncated" });
   assert.throws(() => salesBoardFunnel({ leads: [{ stageKey: "lost" }], truncated: false }, stages), /outside its stages/u);
 });

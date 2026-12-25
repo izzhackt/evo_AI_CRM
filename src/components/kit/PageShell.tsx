@@ -13,6 +13,7 @@ export function PageShell({
   meta,
   help,
   helpLabel,
+  toolbar,
   actions,
   testId,
   width = "wide",
@@ -28,6 +29,8 @@ export function PageShell({
   meta?: React.ReactNode;
   help?: React.ReactNode;
   helpLabel?: string;
+  /** Поиск и фильтры в одной линии с заголовком — см. `PageHeader`. */
+  toolbar?: React.ReactNode;
   actions?: React.ReactNode;
   /** `data-testid` корня страницы — для проверки выпуска. */
   testId?: string;
@@ -44,7 +47,7 @@ export function PageShell({
   return (
     <main data-testid={testId} className={cn("mx-auto w-full px-4 py-8 sm:px-6", look === "soft" && "v3-soft-page", width === "narrow" ? "max-w-[860px]" : width === "full" ? "max-w-none" : "max-w-[1240px]")}>
       {back}
-      <PageHeader title={title} leading={leading} count={count} meta={meta} help={help} helpLabel={helpLabel} actions={actions} />
+      <PageHeader title={title} leading={leading} count={count} meta={meta} help={help} helpLabel={helpLabel} toolbar={toolbar} actions={actions} />
       {tabs ? <div className="mt-4">{tabs}</div> : null}
       <div className="mt-6 grid min-w-0 gap-4">{children}</div>
     </main>

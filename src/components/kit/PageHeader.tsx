@@ -21,6 +21,7 @@ export function PageHeader({
   help,
   helpLabel,
   helpClassName,
+  toolbar,
   actions,
   className,
 }: Readonly<{
@@ -39,14 +40,19 @@ export function PageHeader({
    * (display: none): невидимая кнопка в порядке табуляции — фокус без видимого кольца.
    */
   helpClassName?: string;
+  /**
+   * Поиск и фильтры в одной линии с заголовком и действием, как в amoCRM («Воронка продаж», 25.12.2026). Когда область уже 58rem
+   * (планшет, телефон), они стоят строкой ниже. Поля выше заголовка на 12 px: линия поднята на 6 px, и заголовок остаётся на высоте логотипа.
+   */
+  toolbar?: React.ReactNode;
   /** Одна группа действий справа; на узком экране переносится под заголовок. */
   actions?: React.ReactNode;
   className?: string;
 }>) {
   const inline = Boolean(leading) && !meta;
   return (
-    <div data-slot="page-header" className={cn("flex flex-wrap items-start justify-between gap-4", className)}>
-      <div className={cn("flex min-w-0 items-center gap-x-2 gap-y-1", inline ? "flex-nowrap" : "flex-wrap")}>
+    <div data-slot="page-header" className={cn("flex flex-wrap items-start justify-between gap-4", toolbar && "-mt-1.5", className)}>
+      <div className={cn("flex min-w-0 items-center gap-x-2 gap-y-1", inline ? "flex-nowrap" : "flex-wrap", toolbar && "min-h-11")}>
         {leading}
         <h1 className={cn("t-page-title text-fg", inline && "min-w-0")}>
           {title}
@@ -55,6 +61,7 @@ export function PageHeader({
         {help ? <HelpTip label={helpLabel ?? `Пояснение: ${title}`} className={helpClassName}>{help}</HelpTip> : null}
         {meta ? <p className="t-meta basis-full text-fg-3">{meta}</p> : null}
       </div>
+      {toolbar ? <div className="order-last min-w-0 basis-full @[58rem]:order-none @[58rem]:flex-1 @[58rem]:basis-0">{toolbar}</div> : null}
       {actions ? <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );

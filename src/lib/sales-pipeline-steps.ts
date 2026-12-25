@@ -5,8 +5,8 @@
  *
  * Модуль — единственный шов для слов этапов продаж: доска, «Сегодня», Lead 360, «Маркетинг», «Переписки» и память
  * ИИ-агента берут их отсюда. Набор и порядок шагов — правило базы (`CHECK leads_u4_stage_key_check` миграции 086,
- * порядок воронки 210/247, передача только из `qualified`): файл их не меняет, разбор требует ровно эти семь ключей
- * по порядку. «Переданы» (`handed_off`) — не `stage_key`, а колонка завершённой передачи (`sales-stage.ts`).
+ * набор и порядок воронки amoCRM — миграция 459, передача только из `qualified`): файл их не меняет, разбор требует ровно эти
+ * ключи по порядку. «Переданы» (`handed_off`) — не `stage_key`, а колонка завершённой передачи (`sales-stage.ts`).
  *
  * Файл проверяется при импорте тем же строгим разбором, что и «Путь поступления» (`strict-content.ts`): неверный файл
  * ломает сборку и тесты. Модуль клиент-безопасный.
@@ -15,7 +15,7 @@ import source from "../content/pipelines/sales/default.json" with { type: "json"
 import { PLATFORM_SALES_STAGES } from "./platform-sales-contract.ts";
 import { strictRecord, type StrictContentCtx } from "./strict-content.ts";
 
-/** Колонки доски продаж по порядку: шесть рабочих этапов (`stage_key`) и «Переданы». */
+/** Колонки доски продаж по порядку: рабочие этапы (`stage_key`) и «Переданы». */
 export const SALES_PIPELINE_STEP_KEYS = Object.freeze([...PLATFORM_SALES_STAGES, "handed_off"] as const);
 export type SalesPipelineStepKey = (typeof SALES_PIPELINE_STEP_KEYS)[number];
 

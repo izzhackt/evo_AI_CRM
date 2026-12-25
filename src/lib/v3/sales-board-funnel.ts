@@ -8,6 +8,7 @@
  * Чистая функция: по ней рисует раздел и проверяет unit-тест.
  */
 import type { PipelineLead, PipelineStage } from "../../components/staff/Pipeline.tsx";
+import { isSalesStageShown } from "./sales-stage.ts";
 
 export type SalesBoardFunnel =
   | Readonly<{
@@ -31,7 +32,7 @@ export function salesBoardFunnel(
   }
   return Object.freeze({
     status: "available",
-    stages: Object.freeze(stages.map((stage) => Object.freeze({ key: stage.key, name: stage.title, value: counts.get(stage.key) ?? 0 }))),
+    stages: Object.freeze(stages.filter((stage) => isSalesStageShown(stage.key, counts.has(stage.key))).map((stage) => Object.freeze({ key: stage.key, name: stage.title, value: counts.get(stage.key) ?? 0 }))),
     working: read.leads.filter((lead) => lead.stageKey !== "handed_off").length,
   });
 }

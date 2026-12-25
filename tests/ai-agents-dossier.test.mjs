@@ -47,10 +47,18 @@ import {
   taskStatus,
 } from "../src/lib/v3/wording.ts";
 
-// Слова и таблица колонок — как в живой базе: 401 добавила шаги досок Европы заменой фрагментов.
-const SQL = widenedBy401(readFileSync(new URL("../supabase/migrations/382_platform_ai_agent_dossiers.sql", import.meta.url), "utf8"));
+// Слова и таблица колонок — как в живой базе: 401 добавила шаги досок Европы, 459 — шаги воронки продаж заменой фрагментов.
+const SQL = widenedBy459(widenedBy401(readFileSync(new URL("../supabase/migrations/382_platform_ai_agent_dossiers.sql", import.meta.url), "utf8")));
 const SUITE = readFileSync(new URL("../supabase/tests/platform_ai_agent_dossiers.sql", import.meta.url), "utf8");
 const RUNNER = readFileSync(new URL("../scripts/test-runners/test-postgres-authorization.sh", import.meta.url), "utf8");
+
+/** Замена слов этапов продаж из миграции 459 — тем же шаблоном, каким её сделала база. */
+function widenedBy459(text) {
+  const sql = readFileSync(new URL("../supabase/migrations/459_platform_sales_funnel_steps.sql", import.meta.url), "utf8");
+  const [, pattern, words] = sql.match(/'platform_private\.ai_agent_dossier_word\(text,text\)',\s*\$re\$([\s\S]*?)\$re\$,\s*\$new\$([\s\S]*?)\$new\$/u);
+  assert.equal(text.match(new RegExp(pattern, "gu"))?.length, 1);
+  return text.replace(new RegExp(pattern, "u"), () => words);
+}
 
 /** Строки `('вид', 'ключ', 'слово')` из тела функции слов. */
 function wordRows() {
@@ -66,7 +74,7 @@ const asMap = (kind) => Object.fromEntries(rowsOf(kind).map((row) => [row.key, r
 
 test("слова досье: этап продаж, процесс, колонка доски совпадают со словарём экранов построчно", () => {
   const { closed, ...working } = asMap("sales_stage");
-  assert.deepEqual(working, { ...SALES_STAGE_TITLE }, "семь названий этапов продаж, те же, что у доски");
+  assert.deepEqual(working, { ...SALES_STAGE_TITLE }, "названия этапов продаж, те же, что у доски");
   assert.equal(closed, closureWords.lead.closed, "закрытый лид — слово «Закрыт» из окна закрытия");
   const processKeys = [...TIMELINE_STAGE_KEYS, "contract_confirmed", "admissions_handoff", "completed", "closed"].sort();
   assert.deepEqual(Object.keys(asMap("process_stage")).sort(), processKeys, "одиннадцать ключей процесса");

@@ -9,10 +9,13 @@
 
 ## Как поменять шаг
 
-- **Подпись** — одна строка `label`. Релиз обычный, миграции нет.
-- **Порядок, набор, новые шаги** — не здесь. Шесть рабочих этапов — правило базы (`CHECK leads_u4_stage_key_check`
-  миграции 086, порядок воронки 210 и 247); передача в поступление разрешена только из `qualified` (правило базы).
-  Разбор требует ровно эти ключи в этом порядке.
+- **Подпись** — строка `label` и маленькая миграция с тем же словом в `platform_private.ai_agent_dossier_word` (досье ИИ-агентов): слова на
+  доске и в базе обязаны совпадать (`tests/ai-agents-dossier.test.mjs`, `tests/sales-pipeline-steps.test.mjs`).
+- **Порядок, набор, новые шаги** — не здесь. Рабочие этапы — правило базы (`CHECK leads_u4_stage_key_check` и порядок
+  воронки, миграция 459: шаги воронки «Новая база» amoCRM); передача в поступление разрешена только из `qualified` (правило
+  базы). Разбор требует ровно эти ключи в этом порядке.
+- `contacting` («Связались») — шаг прежней воронки. Колонка видна, только пока в ней есть лиды; для новых лидов его не
+  предлагают (`isSalesStageShown` в `src/lib/v3/sales-stage.ts`).
 
 ## Файл
 
@@ -20,11 +23,11 @@
 | --- | --- | --- |
 | `schemaVersion` | `1` | Версия этой схемы. |
 | `pipeline` | `"sales"` | Какая это воронка. |
-| `steps` | `Step[]` | Ровно семь колонок по порядку: `new`, `contacting`, `qualified`, `meeting_scheduled`, `meeting_completed`, `potential`, `handed_off`. |
+| `steps` | `Step[]` | Ровно одиннадцать колонок по порядку: `new`, `no_answer`, `contacting`, `qualified`, `region`, `meeting_scheduled`, `meeting_completed`, `meeting_no_show`, `potential`, `partnership`, `handed_off`. |
 
 ## Step
 
 | Поле | Смысл |
 | --- | --- |
-| `key` | Ключ колонки. Шесть первых — `leads.stage_key`; `handed_off` («Переданы») — колонка завершённой передачи, а не `stage_key` (`src/lib/v3/sales-stage.ts`). |
+| `key` | Ключ колонки. Все, кроме последнего, — `leads.stage_key`; `handed_off` («Переданы») — колонка завершённой передачи, а не `stage_key` (`src/lib/v3/sales-stage.ts`). |
 | `label` | Подпись колонки и этапа лида. Непустая, без пробелов по краям и двойных пробелов, до 40 знаков, без повторов. |

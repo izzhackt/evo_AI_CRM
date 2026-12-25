@@ -16,10 +16,14 @@ import { shortPersonName } from "../src/components/staff/queue/person-name.ts";
 
 const here = (path) => fileURLToPath(new URL(`./e2e/${path}`, import.meta.url));
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const spawnJson = (script, flag) => new Map(JSON.parse(execFileSync(process.execPath, [here(script), flag], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 })).map((surface) => [surface.name, surface.html]));
+const spawnSurfaces = (script, flag) => JSON.parse(execFileSync(process.execPath, [here(script), flag], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 }));
+const htmlByName = (surfaces) => new Map(surfaces.map((surface) => [surface.name, surface.html]));
 
-const nextBoards = spawnJson("boards-static-render.cjs", "--next-json");
-const report = spawnJson("sales-report-next-static-render.cjs", "--json");
+const boardSurfaces = spawnSurfaces("boards-static-render.cjs", "--next-json");
+const nextBoards = htmlByName(boardSurfaces);
+/** Числа раздела «Фильтров» настоящей страницы: `null` — числа на экране нет. */
+const filterCounts = (name, key) => Object.fromEntries(boardSurfaces.find((surface) => surface.name === name).menus.find((menu) => menu.key === key).options.map((option) => [option.key, option.count ?? null]));
+const report = htmlByName(spawnSurfaces("sales-report-next-static-render.cjs", "--json"));
 // `--next-props` настоящих страниц бросает, если свойства ленивого входа не сериализуются (RSC); серверные компоненты внутри свойств раскрываются
 // (границу пересекает их результат): `flight-props-expand.cjs`.
 const spawnProps = (script) => JSON.parse(execFileSync(process.execPath, [here(script), "--next-props"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
@@ -31,13 +35,6 @@ const count = (html, pattern) => [...html.matchAll(pattern)].length;
 const all = (html, pattern) => [...html.matchAll(pattern)].map((match) => match[1]);
 const text = (html) => html.replace(/<!--[\s\S]*?-->/gu, "").replace(/<script[\s\S]*?<\/script>/gu, " ").replace(/<style[\s\S]*?<\/style>/gu, " ").replace(/<[^>]+>/gu, " ").replace(/&#x27;/gu, "'").replace(/&quot;/gu, '"').replace(/\s+/gu, " ").trim();
 const mainOf = (html) => html.slice(html.indexOf("<main", html.indexOf("data-shell-content")), html.lastIndexOf("</main>") + 7);
-/** Текст ряда вкладок (`nav` с этой подписью). */
-function navText(html, label) {
-  const at = html.indexOf(`aria-label="${label}"`);
-  assert.ok(at >= 0, label);
-  const start = html.lastIndexOf("<nav", at);
-  return text(html.slice(start, html.indexOf("</nav>", start)));
-}
 
 const NEXT_FILES = [
   ...readdirSync(new URL("../src/components/staff/pipeline-next", import.meta.url)).map((name) => `src/components/staff/pipeline-next/${name}`),
@@ -58,14 +55,15 @@ test("доски: новый вид рисуется каждой роли (ад
       // Просмотр роли: доски продаж нет (проекция передач ему отказывает), вместо экрана ошибки — тихая строка.
       const salesPreview = name === "sales" && who.startsWith("preview-");
       assert.match(html, name === "sales-closed" ? /data-testid="v3-pipeline-closed"/u
-        : salesPreview ? /data-testid="v3-pipeline-preview">При просмотре роли воронка не показывается\.</u : /data-slot="card"/u, `${who} ${name}: новый вид`);
+        : salesPreview ? /data-testid="v3-pipeline-preview">При просмотре роли воронка не показывается\.</u : name === "sales" ? /data-testid="v3-pipeline-card"/u : /data-slot="card"/u, `${who} ${name}: новый вид`);
     }
   }
   for (const name of ["sales", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions", "admissions-curator", "admissions-first-empty", "admissions-stage"]) {
     const html = nextBoards.get(`next-${name}`);
     assert.match(html, /data-ui="next"/u, name);
     assert.doesNotMatch(html, /data-testid="v3-pipeline-lead-panel"|data-stage-rail=/u, `${name}: панели и рейки прежнего вида нет`);
-    if (name !== "sales-closed") assert.match(mainOf(html), /data-slot="card"/u, `${name}: колонки — карточки набора`);
+    // «Все этапы» продаж — колонки без панелей, как в amoCRM (25.12.2026); один этап и доска поступления — карточки набора.
+    if (/^(?:sales-(?:focus|handed)|admissions)/u.test(name)) assert.match(mainOf(html), /data-slot="card"/u, `${name}: колонки — карточки набора`);
   }
 });
 
@@ -126,21 +124,50 @@ test("свойства ленивых входов — данные: стран�
 
 /* ---------------------------------------------------------------- «Воронка продаж»: те же лиды, срезы, фильтры и действия */
 
-test("«Воронка продаж»: те же лиды в тех же колонках, что у прежней доски; вкладки этапов — ссылки `?stage=` с теми же числами; рабочих колонок шесть, «Переданы» — вкладка", () => {
+/** Чипы выбранного под строкой: слова и адрес, по которому крестик снимает только этот выбор. */
+const appliedChips = (name) => [...mainOf(nextBoards.get(name)).matchAll(/data-testid="list-filter-applied" href="([^"]*)">([\s\S]*?)<\/a>/gu)].map((match) => [text(match[2]), decodeURIComponent(match[1].replace(/&amp;/gu, "&"))]);
+
+test("«Воронка продаж»: те же лиды в тех же колонках, что у прежней доски; колонки — шаги amoCRM; этап и «Переданы» открываются адресом `?stage=`", () => {
   for (const [, nextName] of [["sales", "next-sales"], ["sales-mine", "next-sales-mine"], ["sales-search", "next-sales-search"], ["sales-volume", "next-sales-volume"]]) {
     const next = nextBoards.get(nextName);
-    // Прежняя доска рисует колонку «Переданы» и рейкой, и списком для телефона: считаем лиды по рабочим этапам и «Переданы» через вкладку.
     const working = (html) => all(html, /data-testid="v3-pipeline-card"[^>]*data-lead-id="([^"]+)"/gu);
     assert.ok(working(next).length > 0, nextName);
-    assert.equal(count(next, /data-testid="v3-pipeline-column"/gu), 6, `${nextName}: шесть рабочих колонок`);
-    const tabs = all(mainOf(next), /<a [^>]*href="([^"]*)"[^>]*>(?:Все этапы|[^<]+)<span[^>]*>\d+<\/span><\/a>/gu);
-    assert.ok(tabs.length >= 8, `${nextName}: вкладки: все этапы, шесть этапов и «Переданы»`);
+    // Девять шагов amoCRM и прежний «Связались», только если в нём кто-то есть.
+    const columns = all(next, /data-testid="v3-pipeline-column" data-stage="([a-z_]+)"/gu);
+    assert.deepEqual(columns.filter((key) => key !== "contacting"), ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"], nextName);
+    if (columns.includes("contacting")) assert.doesNotMatch(next, /data-stage="contacting"[^>]*>(?:(?!<\/section>)[\s\S])*?>0 лидов</u, `${nextName}: пустой «Связались» не показан`);
   }
-  assert.equal(navText(nextBoards.get("next-sales"), "Этапы воронки"), "Все этапы 12 Новый 3 Связались 2 Квалифицирован 2 Встреча назначена 1 Встреча проведена 2 Потенциальный клиент 2 Переданы 2");
+  // Числа в шапках столбцов: сумма — число лидов в работе из заголовка, «Переданы» в неё не входят.
+  assert.deepEqual(all(nextBoards.get("next-sales"), /data-testid="v3-pipeline-column-count">([^<]*)</gu).map((words) => Number.parseInt(words, 10)), [3, 0, 2, 2, 0, 1, 2, 0, 2, 0]);
   const focus = nextBoards.get("next-sales-focus");
   assert.equal(count(focus, /data-testid="v3-pipeline-column"/gu), 1, "фокус на этапе: одна колонка");
   assert.match(focus, /data-focus="qualified"/u);
   assert.equal(count(nextBoards.get("next-sales-handed"), /data-testid="v3-pipeline-card"/gu), 2, "«Переданы»: две карточки");
+});
+
+test("«Воронка продаж» (25.12.2026, как в amoCRM): над столбцами одна строка — название с числом, поиск, «Фильтры», «Закрытые», «Добавить лида»; вкладок этапов нет, выбранное — чипами под строкой", () => {
+  for (const name of ["next-sales", "next-sales-focus", "next-sales-mine", "next-sales-volume"]) {
+    const main = mainOf(nextBoards.get(name));
+    const line = main.slice(main.indexOf('data-slot="page-header"'), main.indexOf('<div class="mt-6'));
+    const parts = [/<h1/u, /role="search"/u, /data-testid="list-filters"/u, /data-testid="v3-pipeline-closed-link"/u, /aria-controls="manual-lead-panel"/u].map((part) => line.search(part));
+    assert.ok(parts.every((at, index) => at >= 0 && at > (parts[index - 1] ?? -1)), `${name}: всё в одной строке по порядку: ${parts}`);
+    assert.equal(count(main, /role="search"/gu), 1, `${name}: второй строки инструментов нет`);
+    assert.doesNotMatch(main, /<nav\b/u, `${name}: ряда вкладок этапов нет`);
+  }
+  // Число у названия — сколько лидов на экране: этап отбирает так же, как ответственный и срок.
+  const heading = (name) => text(nextBoards.get(name).match(/<h1[^>]*>[\s\S]*?<\/h1>/u)[0]);
+  assert.deepEqual(["next-sales", "next-sales-focus", "next-sales-handed"].map(heading), ["Воронка продаж 12", "Воронка продаж 2", "Воронка продаж 2"]);
+  assert.deepEqual(appliedChips("next-sales"), [], "ничего не выбрано — под строкой сразу столбцы");
+  assert.doesNotMatch(nextBoards.get("next-sales"), /data-testid="v3-pipeline-applied"/u);
+  assert.deepEqual(appliedChips("next-sales-focus"), [["Этап: Лид квалифицирован", "/pipeline"]]);
+  assert.deepEqual(appliedChips("next-sales-handed"), [["Этап: Переданы", "/pipeline"]]);
+  assert.deepEqual(appliedChips("next-sales-mine"), [["Ответственный: Мои", "/pipeline"]]);
+  assert.deepEqual(appliedChips("next-sales-search"), [["Поиск: Тимур", "/pipeline"]]);
+  assert.deepEqual(appliedChips("next-sales-stage-search-filtered"), [["Этап: Назначена встреча", "/pipeline?q=Айжан&due=overdue"], ["Срок: Просрочено", "/pipeline?q=Айжан&stage=meeting_scheduled"], ["Поиск: Айжан", "/pipeline?stage=meeting_scheduled&due=overdue"]],
+    "крестик снимает только свой выбор, остальное остаётся");
+  // «Сбросить» — когда выбрано больше одного: у одного выбора уже есть свой крестик.
+  const reset = (name) => /<a [^>]*href="\/pipeline"[^>]*>Сбросить<\/a>/u.test(mainOf(nextBoards.get(name)));
+  assert.deepEqual(["next-sales", "next-sales-focus", "next-sales-mine", "next-sales-stage-search-filtered"].map(reset), [false, false, false, true]);
 });
 
 test("«Воронка продаж»: строка поиска и фильтров — те же части, что у прежней страницы (адреса, скрытые поля, «Закрытые»); красная кнопка одна; перетаскивания нет", () => {
@@ -161,15 +188,19 @@ test("«Воронка продаж»: закрытые лиды — тот же
   assert.match(next, /href="\/pipeline"/u, "возврат к доске");
 });
 
-test("«Воронка продаж»: при усечённом чтении (4000+ лидов) числа нет ни в заголовке, ни у вкладки «Все этапы» — нет чтения, нет числа", () => {
+test("«Воронка продаж»: числа в заголовке и в «Фильтрах» — из одного чтения; чтение обрезано (4000+ лидов) — нет ни одного", () => {
   const heading = (html) => text(html.match(/<h1[^>]*>[\s\S]*?<\/h1>/u)[0]);
   const full = nextBoards.get("next-sales");
   const cut = nextBoards.get("next-sales-truncated");
   assert.equal(heading(full), "Воронка продаж 12");
-  assert.match(navText(full, "Этапы воронки"), /^Все этапы 12 Новый 3/u, "чтение полное: число у вкладки то же, что в заголовке");
   assert.match(text(mainOf(cut)), /Прочитаны первые 4000 лидов — уточните поиск или фильтры\./u, "обрыв чтения назван");
   assert.equal(heading(cut), "Воронка продаж", "в заголовке числа нет");
-  assert.match(navText(cut, "Этапы воронки"), /^Все этапы Новый 3/u, "у вкладки «Все этапы» числа тоже нет: частичное число не выдаётся за общее");
+  const stages = { all: 12, new: 3, no_answer: 0, contacting: 2, qualified: 2, region: 0, meeting_scheduled: 1, meeting_completed: 2, meeting_no_show: 0, potential: 2, partnership: 0, handed_off: 2 };
+  assert.deepEqual(filterCounts("next-sales", "stage"), stages, "у этапов — те же числа, что в шапках столбцов");
+  assert.deepEqual(filterCounts("next-sales-focus", "stage"), stages, "выбран один этап — у остальных прежние числа, а не ноль");
+  const due = (name) => Object.values(filterCounts(name, "due"));
+  assert.ok(due("next-sales-focus").some((number) => number > 0) && due("next-sales-focus").every((number, index) => number === null || number <= Math.min(2, due("next-sales")[index])), "«Срок» считает лидов выбранного этапа: их два");
+  for (const key of ["stage", "due"]) assert.ok(Object.values(filterCounts("next-sales-truncated", key)).every((number) => number === null), `${key}: частичное число не выдаётся за общее`);
 });
 
 /* ---------------------------------------------------------------- «Воронка поступления» */
@@ -441,7 +472,6 @@ test("новые файлы короче 150 строк, собраны из н�
     assert.doesNotMatch(source, /text-fg\/\d|bg-[a-z-]+\/\d|opacity-(?!40)/u, `${file}: без прозрачности`);
     assert.doesNotMatch(source, /dark:/u, `${file}: CRM только светлая`);
   }
-  assert.match(read("src/components/staff/pipeline-next/PipelineBoardNext.tsx"), /SectionTabs/u);
   assert.match(read("src/components/staff/board-next/BoardColumnCard.tsx"), /Card size="sm"/u);
   assert.match(read("src/components/staff/pipeline-next/LeadSheetNext.tsx"), /<DetailSheet/u);
   // Одна доска без вкладок (владелец, 15.12.2026): рамка страницы, строка инструментов и доска.
@@ -540,12 +570,12 @@ test("role preview of «Воронка продаж» answers with a quiet state
     /data-testid="v3-pipeline-preview">При просмотре роли воронка не показывается\.</u);
 });
 
-test("«Воронка продаж» (26.11.2026): рабочая колонка «Всех этапов» — первые 20 и «Показать ещё»; вкладка этапа — список строк по 50", async () => {
+test("«Воронка продаж» (26.11.2026): рабочая колонка «Всех этапов» — первые 20 и «Показать ещё»; один этап — список строк по 50", async () => {
   const model = read("src/components/staff/pipeline-next/pipeline-next-model.ts");
   assert.match(model, /export const COLUMN_STEP = 20;/u);
   assert.match(model, /return inStage\.length - limit <= COLUMN_SLACK \? inStage\.length : limit;/u, "хвост в пару карточек показывается сразу");
   assert.match(model, /Math\.max\(base, selected \+ 1\)/u, "открытый лид виден");
-  assert.match(model, /: focus === "all" \? inStage\.slice\(0, columnLimit\(inStage, shown\[stage\.key\], selectedId\)\) : inStage;/u, "вкладка этапа делит строки сама (список)");
+  assert.match(model, /: focus === "all" \? inStage\.slice\(0, columnLimit\(inStage, shown\[stage\.key\], selectedId\)\) : inStage;/u, "один этап делит строки сам (список)");
   const list = read("src/components/staff/pipeline-next/PipelineStageList.tsx");
   assert.match(list, /STAGE_LIST_STEP = 50/u);
   assert.match(list, /Math\.max\(shown, selectedAt \+ 1\)/u, "открытый лид виден среди первых строк");
@@ -565,11 +595,11 @@ test("«Воронка продаж» (26.11.2026): рабочая колонк�
   assert.doesNotMatch(list, /@max-\[43\.75rem\]:hidden|@\[43\.75rem\]:hidden/u, "ответственный и действие видны и на телефоне");
 });
 
-test("«Воронка продаж»: вкладка этапа — строки с лидом, действием со сроком и ответственным; источника и дней нет, на телефоне ничего не скрыто (27.11.2026)", () => {
+test("«Воронка продаж»: один этап — строки с лидом, действием со сроком и ответственным; источника и дней нет, на телефоне ничего не скрыто (27.11.2026)", () => {
   const stageList = nextBoards.get("next-sales-focus").match(/data-testid="v3-pipeline-stage-list">([\s\S]*?<\/ul>)/u)?.[1];
-  assert.ok(stageList, "вкладка этапа — список строк");
+  assert.ok(stageList, "один этап — список строк");
   const rows = [...stageList.matchAll(/<li data-testid="v3-pipeline-row"[\s\S]*?<\/li>/gu)].map((match) => match[0]);
-  // Лиды 6 и 7 стенда («Квалифицирован»; ещё два лида этапа — переданные): читалка и глаз видят в строке ровно эти слова.
+  // Лиды 6 и 7 стенда («Лид квалифицирован»; ещё два лида этапа — переданные): читалка и глаз видят в строке ровно эти слова.
   assert.deepEqual(rows.map(text), [
     "Бекзат Тестов Следующее действие: Подготовить договор завтра Ответственный: Менеджер Первый",
     "Айгерим Условная Следующее действие: Дождаться первой оплаты сегодня Ответственный: Менеджер Первый",
@@ -581,11 +611,11 @@ test("«Воронка продаж»: вкладка этапа — строк�
     assert.doesNotMatch(row, /class="(?:[^"]*[\s:])?hidden[\s"]/u);
     assert.match(row.match(/<a [^>]*>/u)?.[0] ?? "", /after:absolute after:inset-0/u, "нажимается вся строка");
   }
-  // «Всех этапов» (#1604): у «Нового» 34 лида — открыты первые 20, под ними «Показать ещё 14» и «Весь этап · 34»; у остальных колонок кнопки нет.
+  // «Всех этапов» (#1604): у первого этапа 34 лида — открыты первые 20, под ними «Показать ещё 14» и «Весь этап · 34»; у остальных колонок кнопки нет.
   const volume = nextBoards.get("next-sales-volume");
-  const newColumn = volume.slice(volume.indexOf('data-stage="new"'), volume.indexOf('data-stage="contacting"'));
+  const newColumn = volume.slice(volume.indexOf('data-stage="new"'), volume.indexOf('data-stage="no_answer"'));
   assert.equal(count(newColumn, /data-testid="v3-pipeline-card"/gu), 20);
-  assert.match(text(newColumn), /Показать ещё 14 — Новый Весь этап · 34/u);
+  assert.match(text(newColumn), /Показать ещё 14 — Лид распределён Весь этап · 34/u);
   assert.equal(count(volume, /data-testid="v3-pipeline-column-more"/gu), 1);
 });
 
@@ -643,13 +673,17 @@ test("«Воронка поступления» (26.11.2026): длинная к�
   assert.match(card, /<p className="t-meta min-w-0 truncate pe-8 text-fg-2" title=\{secondLine\}>\{secondLine\}<\/p>/u, "«страна · вуз» — одна строка");
 });
 
-test("«Воронка продаж» (07.12.2026, владелец убрал инициалы): ответственный на карточке — коротким именем с полным в подсказке, кругов нет; в «Моих» его нет", () => {
+test("«Воронка продаж» (07.12.2026, владелец убрал инициалы): ответственный на карточке — коротким именем с полным в подсказке, кругов нет; с 25.12.2026 назван и в «Моих», как в amoCRM", () => {
   const board = mainOf(nextBoards.get("next-sales"));
   const owners = [...board.matchAll(/<span class="[^"]*" title="([^"]+)" data-testid="v3-pipeline-card-owner">([^<]*)<\/span>/gu)];
   assert.ok(owners.length > 0, "на доске есть лиды с ответственным");
   for (const [, full, shown] of owners) assert.equal(shown, shortPersonName(full), `«${full}» — «Имя Ф.»`);
   assert.doesNotMatch(board, /v3-initials/u, "кругов с инициалами нет");
-  assert.doesNotMatch(mainOf(nextBoards.get("next-sales-mine")), /data-testid="v3-pipeline-card-owner"/u, "в «Моих» ответственный не назван");
+  const mineMain = mainOf(nextBoards.get("next-sales-mine"));
+  const mine = mineMain.slice(mineMain.indexOf('data-testid="v3-pipeline-board"'));
+  assert.ok(count(mine, /data-testid="v3-pipeline-card"/gu) > 0);
+  assert.ok(count(mine, /data-testid="v3-pipeline-card-owner"/gu) > 0, "в «Моих» ответственный назван");
+  assert.equal(count(text(mine), /Ответственный: /gu), count(mine, /data-testid="v3-pipeline-card"/gu), "строка ответственного — на каждой карточке («Не назначен», если его нет)");
 });
 
 test("«Воронка продаж»: пустой поиск по видимой доске с учётом фильтров, лид не на доске — сказано почему, замка у этапа нет", async () => {
@@ -660,15 +694,14 @@ test("«Воронка продаж»: пустой поиск по видимо
   const board = read("src/components/staff/pipeline-next/PipelineBoardNext.tsx");
   assert.match(board, /const noResults = query !== "" && columns\.every\(\(column\) => column\.inStage\.length === 0\);/u);
   assert.match(board, /const handedFound = noResults && filteredStage !== "handed_off" && leads\.some/u);
-  assert.match(board, /const resetHref = href\(\{ q: null, due: null, assignment: null, owner: null, lead: null \}\);/u);
   assert.match(board, /\{readFiltered \? pipelineWords\.leadFiltered : pipelineWords\.leadMissing\}/u);
-  // Нынешняя передача — запись в «Отчёте продаж» (миграции 174 и 181), этап она не проверяет: значка «условий» у «Квалифицирован» нет.
+  // Нынешняя передача — запись в «Отчёте продаж» (миграции 174 и 181), этап она не проверяет: значка «условий» у «Лид квалифицирован» нет.
   const column = read("src/components/staff/pipeline-next/PipelineColumn.tsx");
   assert.doesNotMatch(column, /marker=\{stage\.gate/u);
   assert.doesNotMatch(column, /title="Есть условия"/u);
 });
 
-test("«Воронка продаж»: поиск на вкладке этапа не говорит «лидов нет», когда лид на другом этапе; «передан» не названо причиной пропавшего лида (настоящая страница)", async () => {
+test("«Воронка продаж»: поиск с выбранным этапом не говорит «лидов нет», когда лид на другом этапе; «передан» не названо причиной пропавшего лида (настоящая страница)", async () => {
   const wording = await import("../src/lib/v3/wording.ts");
   assert.equal(wording.pipelineWords.noResultsInStage("QA", false), "На этом этапе по запросу «QA» лидов нет");
   assert.equal(wording.pipelineWords.noResultsInStage("QA", true), "На этом этапе по запросу «QA» с выбранными фильтрами лидов нет");
@@ -691,16 +724,16 @@ test("«Воронка продаж»: поиск на вкладке этапа
   // Срок, назначение и ответственный сохраняются в ссылке и названы в сообщении.
   const filtered = block("next-sales-stage-search-filtered");
   assert.ok(filtered.text.startsWith("На этом этапе по запросу «Айжан» с выбранными фильтрами лидов нет "), filtered.text);
-  assert.deepEqual(filtered.links, [["Показать все этапы", `/pipeline?${q("Айжан")}&due=overdue`], ["Сбросить поиск и фильтры", "/pipeline?stage=meeting_scheduled"]]);
+  assert.deepEqual(filtered.links, [["Показать все этапы", `/pipeline?${q("Айжан")}&due=overdue`], ["Сбросить поиск и фильтры", "/pipeline"]], "сброс всего снимает и этап: он теперь среди фильтров");
   // Нигде никого нет: прежние слова и никакого «Показать все этапы».
   const nobody = block("next-sales-stage-search-nobody");
   assert.equal(nobody.text, "По запросу «Яблоко» лидов нет Сбросить поиск");
   assert.deepEqual(nobody.links, [["Сбросить поиск", "/pipeline?stage=meeting_scheduled"]]);
-  // Совпал только переданный лид: «Все этапы» его не показывает, поэтому предлагается вкладка «Переданы», а не «Показать все этапы».
+  // Совпал только переданный лид: «Все этапы» его не показывает, поэтому предлагаются «Переданы», а не «Показать все этапы».
   const handedTab = block("next-sales-stage-search-handed");
   assert.ok(handedTab.text.startsWith("На этом этапе по запросу «Алина» лидов нет "), handedTab.text);
   assert.deepEqual(handedTab.links, [["Найдены среди переданных", `/pipeline?stage=handed_off&${q("Алина")}`], ["Сбросить поиск", "/pipeline?stage=meeting_scheduled"]]);
-  // «Все этапы»: прежние слова (вкладки этапа нет) и вход в «Переданы».
+  // «Все этапы»: прежние слова (этап не выбран) и вход в «Переданы».
   const handedAll = block("next-sales-search-handed");
   assert.ok(handedAll.text.startsWith("По запросу «Алина» лидов нет "), handedAll.text);
   assert.deepEqual(handedAll.links.map(([label]) => label), ["Найдены среди переданных", "Сбросить поиск"]);

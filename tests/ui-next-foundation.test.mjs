@@ -153,6 +153,15 @@ test("PageHeader: h1 — прямой потомок первого потомк
   assert.equal((html.match(/<h1/g) ?? []).length, 1);
 });
 
+test("PageHeader: `toolbar` — поиск и фильтры между заголовком и действием, h1 на прежнем месте; без него разметка прежняя", () => {
+  const { PageHeader } = kit();
+  const render = (props) => renderToStaticMarkup(createElement(PageHeader, { title: "Воронка", count: 12, actions: createElement("button", null, "Добавить"), ...props }));
+  const html = render({ toolbar: createElement("form", { role: "search" }) });
+  assert.match(html, /^<div data-slot="page-header"[^>]*><div class="[^"]*"><h1 class="t-page-title text-fg">Воронка/);
+  assert.ok(html.indexOf("</h1>") < html.indexOf('role="search"') && html.indexOf('role="search"') < html.indexOf("<button>Добавить"), "заголовок, поиск, действие");
+  assert.equal(render({}), '<div data-slot="page-header" class="flex flex-wrap items-start justify-between gap-4"><div class="flex min-w-0 items-center gap-x-2 gap-y-1 flex-wrap"><h1 class="t-page-title text-fg">Воронка<span class="ml-2.5 font-normal tabular-nums text-fg-3">12</span></h1></div><div class="flex max-w-full shrink-0 flex-wrap items-center gap-2"><button>Добавить</button></div></div>', "страницы без `toolbar` не меняются");
+});
+
 test("PageShell: слот `back` стоит над шапкой в той же рамке 1240 px; без него рамка прежняя", () => {
   const { PageShell } = kit();
   const html = renderToStaticMarkup(createElement(PageShell, { title: "Агент", testId: "page", back: createElement("a", { href: "/v3/list" }, "Назад") }, createElement("p", null, "Тело")));

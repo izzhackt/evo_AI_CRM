@@ -1,10 +1,15 @@
+/** Этапы лида по порядку воронки — правило базы (`leads_u4_stage_key_check`, миграция 459). */
 export const PLATFORM_SALES_STAGES = [
   "new",
+  "no_answer",
   "contacting",
   "qualified",
+  "region",
   "meeting_scheduled",
   "meeting_completed",
+  "meeting_no_show",
   "potential",
+  "partnership",
 ] as const;
 
 export type PlatformSalesStage = (typeof PLATFORM_SALES_STAGES)[number];

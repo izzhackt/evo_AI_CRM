@@ -2185,7 +2185,7 @@ async function aiP3Screenshots() {
       const opened = await shot(session, `window-open-${viewportKey}.png`);
       check(opened.memory.open === true && opened.memory.summaryClamped === true && opened.memory.summaryOverflows === true, `memory-ready-${viewportKey}: clamp ${JSON.stringify(opened.memory)}`);
       check(collapsed.memory.hintVisible === true && opened.memory.hintVisible === false, `memory-ready-${viewportKey}: the open block repeats the interest under the title`);
-      check(opened.memory.lead === "Аружан · Малайзия · Квалифицирован", `memory-ready-${viewportKey}: lead ${opened.memory.lead}`);
+      check(opened.memory.lead === "Аружан · Малайзия · Лид квалифицирован", `memory-ready-${viewportKey}: lead ${opened.memory.lead}`);
       check(opened.memory.meta === "Сводка по 25 сообщениям · обновлена 14:20", `memory-ready-${viewportKey}: meta ${opened.memory.meta}`);
       await session.page.getByRole("button", { name: "Показать всё" }).click();
       await session.page.waitForTimeout(80);
@@ -2228,11 +2228,11 @@ async function aiP3Screenshots() {
     // (окно, 08.10, «давай без этого»; синтетика — сотрудник с правом управлять), короткая переписка
     // без карточки, 21–25 сообщений — сводка рано, сводку пора собрать.
     const states = [
-      ["memory-off", (m) => m.hint === "Память выключена" && m.off === "Память о клиенте выключена." && !m.enableLink && m.lead === "Аружан · Малайзия · Квалифицирован"],
+      ["memory-off", (m) => m.hint === "Память выключена" && m.off === "Память о клиенте выключена." && !m.enableLink && m.lead === "Аружан · Малайзия · Лид квалифицирован"],
       ["memory-off-no-consent", (m) => m.off === "Память о клиенте выключена." && !m.enableLink],
       ["memory-paused", (m) => m.state === "paused" && m.hint === "Память на паузе"
         && m.paused === "Память на паузе: сводка и интерес не собираются." && m.interest === null && m.summaryState === null
-        && m.lead === "Аружан · Малайзия · Квалифицирован"],
+        && m.lead === "Аружан · Малайзия · Лид квалифицирован"],
       ["memory-short", (m) => m.summaryState === "ИИ видит всю переписку — сводка не нужна." && m.interest === "Интерес появится после следующего сообщения клиента." && m.lead === "Карточки лида нет."],
       ["memory-waiting", (m) => m.state === "waiting" && m.summaryState === "Сводка появится, когда переписка станет длиннее." && m.hint === "Сводка пока не нужна"],
       ["memory-due", (m) => m.state === "due" && m.summaryState === "Сводки пока нет — ИИ соберёт её сам." && m.hint === "Сводки пока нет"

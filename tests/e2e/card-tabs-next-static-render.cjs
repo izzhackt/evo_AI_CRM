@@ -259,7 +259,9 @@ if (process.argv.includes("--json-legacy")) {
 } else if (process.argv.includes("--page-json")) {
   const extra = process.argv.indexOf("--page-params");
   const extraParams = extra === -1 ? {} : JSON.parse(process.argv[extra + 1]);
-  require("./card-tabs-page.cjs").pageHtml({ fx, leads, scenarios: all(), prepare: (scenario) => { current = scenario.def; }, extraParams })
+  // Лиды на прежнем этапе «Связались» и на нынешнем: этапы формы «Что дальше» собирает сама страница.
+  const leadPages = ["early", "potential"].map((name) => ({ name: `lead-step-${name}`, def: { tab: "overview", agreement: null }, lead: leads.leadBuild(name, {}) }));
+  require("./card-tabs-page.cjs").pageHtml({ fx, leads, scenarios: [...all(), ...leadPages], prepare: (scenario) => { current = scenario.def; }, extraParams })
     .then((pages) => process.stdout.write(JSON.stringify(pages)))
     .catch((error) => { console.error(error); process.exit(1); });
 } else if (process.argv.includes("--json")) {

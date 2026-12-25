@@ -80,11 +80,12 @@ test("one stage resolver: the truth table of platform_private.sales_lead_stage",
   assert.ok(PLATFORM_SALES_STAGES.every(isWorkingSalesStage));
 });
 
-test("one list of sales stage names: six working stages and «Переданы», as the board columns", () => {
-  // Слова — из файла `src/content/pipelines/sales/default.json` (уровень 1, 03.12.2026), шаги без изменений.
+test("one list of sales stage names: the working stages and «Переданы», as the board columns", () => {
+  // Слова — из файла `src/content/pipelines/sales/default.json` (уровень 1, 03.12.2026); шаги — как в amoCRM (25.12.2026).
   assert.deepEqual(Object.keys(SALES_STAGE_TITLE), [...SALES_BOARD_STAGES]);
   assert.deepEqual(SALES_BOARD_STAGES.map((key) => salesStage(key)), [
-    "Новый", "Связались", "Квалифицирован", "Встреча назначена", "Встреча проведена", "Потенциальный клиент", "Переданы",
+    "Лид распределён", "Недозвон", "Связались", "Лид квалифицирован", "Регион", "Назначена встреча", "Встреча проведена",
+    "Не пришёл на встречу", "Потенциальные лиды", "Сотрудничество", "Переданы",
   ]);
   assert.equal(salesStage("handed_off"), wording.FUNNEL_STEP.handed);
   for (const key of PLATFORM_SALES_STAGES) {
@@ -362,7 +363,7 @@ test("Lead 360 «Передача»: a declined handoff is a warning with its da
 
 test("Lead 360 «Передача»: before a handoff it is neutral; a role without the report has no report item", () => {
   const working = handoffStripView(parse(WORKING_JSON), { now: NOW, links: ALL_LINKS });
-  assert.equal(working.stageTitle, "Квалифицирован");
+  assert.equal(working.stageTitle, "Лид квалифицирован");
   assert.equal(working.summary, null);
   assert.deepEqual(working.warnings, []);
   assert.ok(working.items.every((item) => item.state === "missing"));
@@ -546,7 +547,7 @@ test("rendered pages: Lead 360 strip, the report headline and the board funnel t
   assert.match(text(handed), /Договор есть подтверждён вручную 17\.09 Оплата есть первый платёж 600 USD 17\.09 Запись в отчёте в архиве/u);
   assert.match(text(handed), /Договор: Договор № 0000 \(синтетический\) · Оплата: Платёж 0000 \(синтетический\)/u);
   assert.match(text(handed), /Первый платёж подтверждён вручную 17\.09 12:00 Договор подтверждён вручную 17\.09 11:00/u);
-  assert.doesNotMatch(handed, /ожидает условий|ожидается|получен 17|Новый</u);
+  assert.doesNotMatch(handed, /ожидает условий|ожидается|получен 17|Лид распределён</u);
   // Продажа в уже открытое дело (208): дата по квитанции; договор и оплата — по той
   // же записи «Отчёта продаж» (22.09, 600 USD); ответа куратора не бывает — сказано словами.
   const sold = pages.get("lead-sold");
@@ -560,7 +561,7 @@ test("rendered pages: Lead 360 strip, the report headline and the board funnel t
   // До передачи: нейтрально. Э8.4: формы подтверждения — не в «Данных лида», а наверху вкладки
   // «Договор и оплата»; полоса ведёт туда «Изменить» (якорь форм). Исключение Admin там свёрнуто.
   const working = pages.get("lead-working");
-  assert.match(working, /<span class="sr-only">Квалифицирован, текущий этап, Продажи<\/span>/u);
+  assert.match(working, /<span class="sr-only">Лид квалифицирован, текущий этап, Продажи<\/span>/u);
   assert.doesNotMatch(working, /v3-handoff-summary|v3-handoff-warnings/u);
   assert.doesNotMatch(working, /v3-lead-group-contract|v3-gate-contract-form|Подтверждение договора и платежа/u);
   assert.match(working, /<a class="inline-flex min-h-11 [^"]*ms-auto" data-testid="v3-handoff-edit" aria-label="Подтвердить договор и оплату" href="\/profile\?id=[^"]+&amp;tab=money#handoff-confirm">Подтвердить договор и оплату<\/a>/u);
@@ -614,5 +615,5 @@ test("rendered pages: Lead 360 strip, the report headline and the board funnel t
   assert.match(cohort, /Пришло лидов 4 Из них квалифицированы 2 Из них переданы 1/u);
   assert.match(cohort, /Продажи за период: 5 · по дате продажи, без архива; без даты продажи не посчитаны: 1 запись/u);
   const current = text(dynamics.slice(board));
-  assert.match(current, /Новый 1 .*Связались 1 .*Квалифицирован 1 .*Переданы 1/u);
+  assert.match(current, /Лид распределён 1 .*Связались 1 .*Лид квалифицирован 1 .*Переданы 1/u);
 });

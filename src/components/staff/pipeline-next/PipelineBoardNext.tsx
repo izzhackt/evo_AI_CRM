@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import { SectionTabs, type SectionTab } from "@/components/kit";
 import { LeadSheetNext } from "@/components/staff/pipeline-next/LeadSheetNext";
+import { PipelineBoardGrid } from "@/components/staff/pipeline-next/PipelineBoardGrid";
 import { PipelineClosedNotice, type ClosedNotice } from "@/components/staff/pipeline-next/PipelineClosedNotice";
 import { PipelineColumn } from "@/components/staff/pipeline-next/PipelineColumn";
 import { PipelineNoResults } from "@/components/staff/pipeline-next/PipelineNoResults";
-import { boardColumns, boardHrefOf, COLUMN_STEP, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { boardColumns, boardHrefOf, COLUMN_STEP, decisionStages, leadLabel, shownStages } from "@/components/staff/pipeline-next/pipeline-next-model";
 import type { PipelineLead, PipelineStage, PipelineStageKey } from "@/components/staff/pipeline-next/types";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import type { LeadClosureReceipt } from "@/lib/platform-closure-contract";
@@ -28,15 +28,13 @@ function pushState(event: MouseEvent<HTMLAnchorElement>, href: string): boolean 
 }
 
 /**
- * Доска «Воронки продаж» нового вида: вкладки этапов (ссылки `?stage=`), колонки этапов и панель лида. Чтения, права, команды,
+ * Доска «Воронки продаж» нового вида: колонки этапов и панель лида. Один этап выбирают в «Фильтрах» (`?stage=`). Чтения, права, команды,
  * адреса (`stage`, `lead`, `handed`, фильтры) и request_id — те же, что у прежней доски (`Pipeline.tsx`); перетаскивания в продажах
  * нет (этап меняет форма решения в панели), поэтому и здесь его нет.
  */
-export function PipelineBoardNext({ stages, leads, allCount, ownerOptions, ownerOptionsHaveMore, actor, actorMembershipId, requestIds, handedExpanded, filteredStage, showOwner, today }: Readonly<{
+export function PipelineBoardNext({ stages: allStages, leads, ownerOptions, ownerOptionsHaveMore, actor, actorMembershipId, requestIds, handedExpanded, filteredStage, showOwner, today }: Readonly<{
   stages: readonly PipelineStage[];
   leads: readonly PipelineLead[];
-  /** Число лидов в работе у вкладки «Все этапы» — то, что страница показывает в заголовке: при усечённом чтении числа нет (`null`), «нет чтения — нет числа». */
-  allCount: number | null;
   ownerOptions: readonly PlatformSalesOwnerOption[];
   ownerOptionsHaveMore: boolean;
   actor: ActivePlatformActor;
@@ -47,6 +45,7 @@ export function PipelineBoardNext({ stages, leads, allCount, ownerOptions, owner
   showOwner: boolean;
   today: string;
 }>) {
+  const stages = shownStages(allStages, leads, filteredStage);
   const search = useSearchParams();
   const pathname = usePathname() ?? "/pipeline";
   const router = useRouter();
@@ -67,21 +66,16 @@ export function PipelineBoardNext({ stages, leads, allCount, ownerOptions, owner
     setShown((current) => ({ ...current, [key]: before + COLUMN_STEP }));
     requestAnimationFrame(() => rootRef.current?.querySelectorAll<HTMLElement>(`[data-stage="${key}"] a[data-lead-link]`)[before]?.focus());
   };
-  const workflowStages = stages.flatMap((stage) => (stage.key === "handed_off" ? [] : [{ key: stage.key, title: stage.title }]));
-  const stageOf = (lead: PipelineLead | null) => stages.find((stage) => stage.key === lead?.stageKey);
-  const tabs: SectionTab[] = [
-    { key: "all", label: "Все этапы", count: allCount, href: href({ stage: null, lead: null }) },
-    ...stages.map((stage) => ({ key: stage.key, label: stage.title, count: leads.filter((lead) => lead.stageKey === stage.key).length, href: href({ stage: stage.key, lead: null }) })),
-  ];
+  const stageOf = (lead: PipelineLead | null) => allStages.find((stage) => stage.key === lead?.stageKey);
   const closedHere = closed !== null && !closed.reopened && closed.receipt.leadId === last?.workflow.leadId;
   // Поиск ничего не нашёл на видимой доске: одно пустое состояние вместо «Нет лидов» в каждой колонке. Сервер применяет поиск
   // вместе со сроком, назначением и ответственным — если выбраны и они, так и сказано, а сброс снимает всё сразу.
   const query = search?.get("q")?.trim() ?? "";
   const filtered = ["due", "assignment", "owner"].some((key) => { const value = search?.get(key)?.trim(); return Boolean(value) && value !== "all"; });
   const noResults = query !== "" && columns.every((column) => column.inStage.length === 0);
-  // Переданных нет в «Всех этапах» — у них своя вкладка и своя ссылка (слова и остальные ссылки — в `PipelineNoResults`).
+  // Переданных нет в «Всех этапах» — у них свой пункт в «Фильтрах» и своя ссылка (слова и остальные ссылки — в `PipelineNoResults`).
   const handedFound = noResults && filteredStage !== "handed_off" && leads.some((lead) => lead.stageKey === "handed_off");
-  const resetHref = href({ q: null, due: null, assignment: null, owner: null, lead: null });
+  const resetHref = href({ q: null, stage: null, due: null, assignment: null, owner: null, lead: null });
   // `?lead=` указывает на лида, которого на доске нет. С поиском или фильтрами он мог просто не подойти под них.
   const leadMissing = selectedId !== null && selected === null && !closedHere;
   const readFiltered = query !== "" || filtered;
@@ -97,8 +91,8 @@ export function PipelineBoardNext({ stages, leads, allCount, ownerOptions, owner
   const returnFocus = (event: Event) => {
     event.preventDefault();
     if (closedHere || !last) return;
-    const root = rootRef.current;
-    (root?.querySelector<HTMLElement>(`[data-lead-link="${CSS.escape(last.id)}"]`) ?? root?.querySelector<HTMLElement>('[aria-label="Этапы воронки"] a[aria-current="page"]'))?.focus();
+    // Лида на доске уже нет (другой этап или фильтр) — фокус на «Фильтры»: там выбирают, что показать.
+    (rootRef.current?.querySelector<HTMLElement>(`[data-lead-link="${CSS.escape(last.id)}"]`) ?? document.querySelector<HTMLElement>('[data-testid="list-filters"]'))?.focus();
   };
   const leadClosed = (lead: PipelineLead, receipt: LeadClosureReceipt) => {
     setClosed({ name: leadLabel(lead), receipt, reopened: false });
@@ -112,15 +106,11 @@ export function PipelineBoardNext({ stages, leads, allCount, ownerOptions, owner
   const openLead = (lead: PipelineLead) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (pushState(event, href({ lead: lead.id })) && saved?.leadId !== lead.id) setSaved(null);
   };
-  const style = { "--board-cols": columns.length } as CSSProperties;
 
   return (
     <div ref={rootRef} className="grid min-w-0 gap-4">
       {closed ? <PipelineClosedNotice ref={noticeRef} notice={closed} onDismiss={dismissNotice}
         onReopened={() => { setClosed((notice) => (notice ? { ...notice, reopened: true } : notice)); router.refresh(); }} /> : null}
-      {/* «Переданы» — единственный вход к переданным лидам (в «Всех этапах» их колонки нет),
-          на широком экране (от `sm`) ряд переносится на вторую строку, а не режется краем (09.12.2026); на телефоне ряд листают пальцем. */}
-      <SectionTabs label="Этапы воронки" tabs={tabs} value={filteredStage} wrap />
       {leadMissing ? (
         <p role="status" className="flex flex-wrap items-center gap-x-3 t-body-compact text-fg-2" data-testid="v3-pipeline-lead-missing">
           {readFiltered ? pipelineWords.leadFiltered : pipelineWords.leadMissing}
@@ -128,17 +118,16 @@ export function PipelineBoardNext({ stages, leads, allCount, ownerOptions, owner
         </p>
       ) : null}
       {noResults ? <PipelineNoResults query={query} filtered={filtered} stage={filteredStage} leads={leads} handedFound={handedFound} href={href} resetHref={resetHref} />
-      : <div role="group" aria-label="Воронка продаж" data-testid="v3-pipeline-board" data-focus={filteredStage} style={style}
-        className={filteredStage === "all" ? "grid min-w-0 gap-3 @[43.75rem]:grid-rows-[auto_1fr] @[43.75rem]:overflow-x-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(150px,1fr))]" : "grid min-w-0 gap-3"}>
+      : <PipelineBoardGrid focus={filteredStage} columns={columns.length} chips={readFiltered}>
         {columns.map((column) => (
           <PipelineColumn key={column.stage.key} column={column} spread={filteredStage !== "all"} selectedId={selectedId} showOwner={showOwner} today={today}
             hrefFor={(lead) => href({ lead: lead.id })} openLead={openLead} handedExpanded={handedExpanded}
             handedHref={(expanded) => href({ handed: expanded ? "all" : null })}
             onMore={() => showMore(column.stage.key, column.visible.length)} stageHref={href({ stage: column.stage.key, lead: null })} />
         ))}
-      </div>}
+      </PipelineBoardGrid>}
       {last ? (
-        <LeadSheetNext lead={last} open={selected !== null} today={today} stage={stageOf(last)} workflowStages={workflowStages} ownerOptions={ownerOptions}
+        <LeadSheetNext lead={last} open={selected !== null} today={today} stage={stageOf(last)} workflowStages={decisionStages(allStages, last.workflow.stageKey)} ownerOptions={ownerOptions}
           ownerOptionsHaveMore={ownerOptionsHaveMore} actor={actor} actorMembershipId={actorMembershipId} requestId={requestIds[last.id] ?? ""}
           returnTo={pipelineReturnHref(search)} saved={saved?.leadId === last.id && saved.version !== last.workflow.workflowVersion}
           onClose={closePanel} onSaved={() => setSaved({ leadId: last.id, version: last.workflow.workflowVersion })}

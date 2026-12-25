@@ -729,7 +729,6 @@ test("the page wires Lead 360 through the board's reads and «Оформить �
   assert.match(page, /const leadSales = view && !caseTarget && view\.details\.routeTarget\.leadId \? view\.sales : null;/u);
   assert.match(page, /readsOwners \? readPipelineOwnerOptions\(actor\)\.catch\(\(\) => null\) : null,/u);
   assert.match(page, /staffHasPermission\(actor, "lead\.sales\.workflow\.manage"\) && staffHasPermission\(actor, "lead\.sales\.owner\.assign"\)/u);
-  assert.match(page, /stages: readPipelineStages\(\)\.flatMap\(\(stage\) => stage\.key === "handed_off" \? \[\] : \[\{ key: stage\.key, title: stage\.title \}\]\),/u);
   // Э8.4: «Передача» читает договор и платежи того же дела, что вкладка «Договор и оплата» (188), только на «Обзоре».
   assert.match(page, /const leadAgreementCaseId = leadSales && tab === "overview" && tabAccess\.finance\s+\? view\?\.details\.admissions\?\.studentCaseId \?\? leadSales\.handoff\.caseId : null;/u);
   assert.match(page, /leadAgreementCaseId \? readCaseAgreement\(actor, leadAgreementCaseId\)\.catch\(\(\) => \(\{ status: "unavailable" as const \}\)\) : null,/u);

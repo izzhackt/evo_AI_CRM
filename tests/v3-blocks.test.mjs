@@ -47,7 +47,8 @@ const textOf = (html) => html.replace(/<[^>]+>/gu, "").trim();
 
 test("one stage set: the owner's sales and admissions words, three phases", () => {
   assert.deepEqual(SALES_TRACK_STAGES.map(salesStageTitle), [
-    "Новый", "Связались", "Квалифицирован", "Встреча назначена", "Встреча проведена", "Потенциальный клиент", "Переданы",
+    "Лид распределён", "Недозвон", "Связались", "Лид квалифицирован", "Регион", "Назначена встреча", "Встреча проведена",
+    "Не пришёл на встречу", "Потенциальные лиды", "Сотрудничество", "Переданы",
   ]);
   assert.deepEqual(ADMISSIONS_TRACK_STAGES, ADMISSIONS_PIPELINE_STAGES, "the board's known columns, in board order");
   assert.deepEqual(ADMISSIONS_TRACK_STAGES.map(admissionsStageTitle), [
@@ -80,7 +81,10 @@ test("the stage track marks one current stage and knows nothing it cannot name",
   assert.deepEqual(track.steps.map((step) => step.state), ["done", "done", "current", ...Array(9).fill("next")]);
   assert.equal(track.current.title, "Документы");
   assert.equal(stageTrack("sales", "handed_off").current.title, "Переданы");
-  assert.equal(stageTrack("sales", "handed_off").steps.length, 7);
+  // «Связались» — шаг прежней воронки: на дорожке он есть, только когда лид на нём стоит.
+  assert.equal(stageTrack("sales", "handed_off").steps.length, 10);
+  assert.ok(!stageTrack("sales", "new").steps.some((step) => step.key === "contacting"));
+  assert.equal(stageTrack("sales", "contacting").current.title, "Связались");
   assert.equal(stageTrack("admissions", "admissions_validation"), null, "a process-stage key is not a board stage");
   assert.equal(stageTrack("sales", undefined), null);
   // Дорожка Китая — семь шагов его доски; дело в `new` стоит на первом, в `arrived` — на последнем.
@@ -185,8 +189,8 @@ test("progress only from real counts: «N из M», nothing estimated", () => {
 
 // --- дорожка этапа ------------------------------------------------------------
 
-test("stage track: 12 or 7 segments in phase colour, one current, every segment named", () => {
-  for (const [name, count, current] of [["track-admissions", 12, "Документы"], ["track-admissions-visa", 12, "Оформление визы"], ["track-sales", 7, "Квалифицирован"], ["track-sales-handed", 7, "Переданы"]]) {
+test("stage track: every stage of the board in phase colour, one current, every segment named", () => {
+  for (const [name, count, current] of [["track-admissions", 12, "Документы"], ["track-admissions-visa", 12, "Оформление визы"], ["track-sales", 10, "Лид квалифицирован"], ["track-sales-handed", 10, "Переданы"]]) {
     const html = blocks.get(name);
     const steps = [...html.matchAll(/<li class="v3-track-step"([^>]*)><span class="sr-only">([^<]+)<\/span><\/li>/gu)];
     assert.equal(steps.length, count, name);

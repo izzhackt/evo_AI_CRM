@@ -223,11 +223,15 @@ test("Pipeline page uses the tested coordinator and manual creation keeps the ac
 test("Sales read constants and public parsers accept only the reviewed contract", () => {
   assert.deepEqual(PLATFORM_SALES_STAGES, [
     "new",
+    "no_answer",
     "contacting",
     "qualified",
+    "region",
     "meeting_scheduled",
     "meeting_completed",
+    "meeting_no_show",
     "potential",
+    "partnership",
   ]);
   assert.deepEqual(PLATFORM_SALES_DUE_FILTERS, [
     "all",

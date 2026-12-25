@@ -95,6 +95,8 @@ const VOLUME_ROWS = [
       nextActionDueDate: action ? bishkekDate(dueOffset) : null,
       stageEnteredAt: ago(n % 17),
       owner: n % 3 === 0 ? OWNER_B : n % 3 === 1 ? OWNER_A : null,
+      // Сегодняшний звонок без имени: самый широкий день («Сегодня 12:00») рядом с широким номером.
+      ...(n === 101 ? { clientDisplayName: null, clientPhone: "+998 90 888 80 88", createdAt: ago(0) } : {}),
     });
   })),
   ...SALES_ROWS.slice(12),

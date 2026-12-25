@@ -1,4 +1,4 @@
-// Мелкие правки видов продаж (09.12.2026): «Сегодня» → «Ждут вас», воронка (карточка и строка этапа, ряд вкладок), «WhatsApp»
+// Мелкие правки видов продаж (09.12.2026): «Сегодня» → «Ждут вас», воронка (карточка и строка этапа, «Этап» в «Фильтрах»), «WhatsApp»
 // (строка списка, шапка, поле ответа). Настоящие компоненты рисуются на синтетических данных; проверяется то, что видит человек.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/sales-view-details.test.mjs
@@ -22,6 +22,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TodayRow } from "@/components/staff/today/TodayRow";
 import { LeadCardNext } from "@/components/staff/pipeline-next/LeadCardNext";
+import { decisionStages, leadCreatedWord, shownStages, stageFilterMenu } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { salesPipelineSteps } from "@/lib/sales-pipeline-steps";
 import { PipelineStageList } from "@/components/staff/pipeline-next/PipelineStageList";
 import { SectionTabs } from "@/components/kit/SectionTabs";
 import { InboxNextRow } from "@/components/staff/inbox-next/InboxNextRow";
@@ -33,12 +35,13 @@ const NUMBER = "Номер +996 ••• 25 62 82";
 const request = { key: "lead:1", source: "requests", band: "waiting", title: "Новая заявка", who: { name: NUMBER, href: "/profile?id=1" },
   reason: "нет ответственного · звонок", due: null, since: null, waitingDays: 2, openHref: "/requests?open=lead:1", task: null };
 const other = { ...request, key: "lead:2", source: "leads", band: "overdue", title: "Позвонить клиенту", reason: "действие просрочено" };
-const lead = (patch = {}) => ({ id: "l1", name: "Звонок +996 ••• 25 62 82", source: "phone_call", stageKey: "new", nextAction: null, nextActionAt: null, isTest: false,
+const lead = (patch = {}) => ({ id: "l1", name: "Звонок +996 ••• 25 62 82", source: "phone_call", stageKey: "new", nextAction: null, nextActionAt: null, isTest: false, createdAt: "2026-12-09T03:07:00.000Z",
   workflow: { currentOwnerDisplayName: "Айжан Примерова", nextActionDueDate: null }, ...patch });
-const card = (patch) => render(LeadCardNext, { lead: lead(patch), terminal: false, selected: false, showOwner: true, href: "/pipeline?lead=l1", onOpen: () => {}, dueWord: null });
+const card = (patch) => render(LeadCardNext, { lead: lead(patch), terminal: false, selected: false, today: "2026-12-09", href: "/pipeline?lead=l1", onOpen: () => {}, dueWord: null });
 const row = (patch) => render(PipelineStageList, { leads: [lead(patch)], selectedId: null, showOwner: true, today: "2026-12-09", hrefFor: () => "/pipeline?lead=l1", openLead: () => () => {} });
-const tabs = [{ key: "all", label: "Все этапы", count: 9, href: "/pipeline" }, { key: "potential", label: "Потенциальный клиент", count: 4, href: "/pipeline?stage=potential" },
-  { key: "handed_off", label: "Переданы", count: 5, href: "/pipeline?stage=handed_off" }];
+const steps = salesPipelineSteps().map((step) => ({ key: step.key, title: step.label }));
+const tabs = [{ key: "all", label: "Все", count: 9, href: "/list" }, { key: "last", label: "Последняя", count: 5, href: "/list?tab=last" }];
+const stageMenu = (focus, truncated) => stageFilterMenu(steps, ["new", "new", "no_answer", "handed_off"].map((stageKey) => lead({ stageKey })), focus, truncated, (stage) => (stage === "all" ? "/pipeline" : "/pipeline?stage=" + stage));
 const conversation = { id: "c1", person: "WhatsApp", phone: "+996 ••• 12 46 64", queue: "sales", status: "open", updatedAt: "08.12 12:40", listTime: "08.12", lastMessage: null,
   waitingSince: "08.10 12:40", waitingSinceIso: new Date(Date.now() - 63 * 86_400_000 - 5_000).toISOString(), awaitingReplyFor: "63 дн", href: "/inbox?conversation=c1" };
 const composer = { fieldId: "f", value: "Здравствуйте", onChange: () => {}, onSend: () => {}, blocked: false, textareaRef: { current: null } };
@@ -46,10 +49,14 @@ const composer = { fieldId: "f", value: "Здравствуйте", onChange: ()
 process.stdout.write(JSON.stringify({
   todayRequest: render(TodayRow, { item: request, nowIso: NOW }),
   todayOther: render(TodayRow, { item: other, nowIso: NOW }),
-  cardBare: card({}), cardAction: card({ nextAction: "Позвонить" }),
+  cardBare: card({}), cardAction: card({ nextAction: "Позвонить" }), cardNobody: card({ workflow: { currentOwnerDisplayName: null, nextActionDueDate: null } }),
+  created: ["2026-12-09T03:07:00.000Z", "2026-12-08T09:41:00.000Z", "2026-12-07T18:30:00.000Z", "2026-12-07T17:30:00.000Z"].map((at) => leadCreatedWord(at, "2026-12-09")),
+  boardEmpty: shownStages(steps, [], "all").map((stage) => stage.key), boardFocus: shownStages(steps, [], "contacting").map((stage) => stage.key),
+  boardOld: shownStages(steps, [lead({ stageKey: "contacting" })], "all").map((stage) => stage.key),
+  decisionNew: decisionStages(steps, "new").map((stage) => stage.key), decisionOld: decisionStages(steps, "contacting").map((stage) => stage.key),
   rowBare: row({}), rowAction: row({ nextAction: "Позвонить" }),
-  tabsWrapped: render(SectionTabs, { label: "Этапы воронки", tabs, value: "all", wrap: true }),
-  tabsScrolled: render(SectionTabs, { label: "Этапы", tabs, value: "all", pinnedKey: "handed_off" }),
+  tabsPinned: render(SectionTabs, { label: "Разделы", tabs, value: "all", pinnedKey: "last" }),
+  stageMenu: stageMenu("no_answer", false), stageMenuCut: stageMenu("all", true),
   chatHealthy: render(InboxNextRow, { conversation, active: false, channelHealthy: true }),
   chatDefault: render(InboxNextRow, { conversation, active: false }),
   chatUnhealthy: render(InboxNextRow, { conversation, active: false, channelHealthy: false }),
@@ -109,24 +116,46 @@ test("«Сегодня» → «Ждут вас»: название строки 
   assert.match(text(todayOther), /Позвонить клиенту/u, "other «Сегодня» rows keep their title");
 });
 
-test("воронка: карточка и строка этапа — «Без действия» не пишется, номер не рвётся; с действием строка на месте", async () => {
-  const { cardBare, cardAction, rowBare, rowAction } = await load();
-  assert.doesNotMatch(text(cardBare), /Без действия/u);
+test("воронка: карточка, как в amoCRM (25.12.2026), — имя и когда создан, ответственный, действие или «Без действия»; в строке списка этапа «Без действия» не пишется; номер не рвётся", async () => {
+  const { cardBare, cardAction, cardNobody, rowBare, rowAction } = await load();
+  assert.equal(text(cardBare), "Номер +996 ••• 25 62 82 Сегодня 09:07 Ответственный: Айжан П. Без действия");
+  assert.equal(text(cardAction), "Номер +996 ••• 25 62 82 Сегодня 09:07 Ответственный: Айжан П. Позвонить");
+  assert.equal(text(cardNobody), "Номер +996 ••• 25 62 82 Сегодня 09:07 Ответственный: Не назначен Без действия");
   assert.match(cardBare, /<span class="whitespace-nowrap">\+996 ••• 25 62 82<\/span>/u, "the number is one unbreakable piece");
-  assert.match(text(cardBare), /Айжан П\./u, "the owner is still named");
-  assert.match(text(cardAction), /Позвонить/u);
   assert.doesNotMatch(text(rowBare), /Без действия|Следующее действие:/u);
   assert.match(rowBare, /<span class="whitespace-nowrap">\+996 ••• 25 62 82<\/span>/u);
   assert.match(text(rowAction), /Следующее действие: Позвонить/u);
 });
 
-test("воронка: ряд вкладок этапов переносится (без обрезки и прилипшей вкладки), прежние ряды остаются прокручиваемыми", async () => {
-  const { tabsWrapped: wrapped, tabsScrolled: scrolled } = await load();
-  assert.match(wrapped, /data-tabs-wrap=""/u, "the row asks to wrap (staff.css turns scrolling into wrapping from 640 px)");
-  assert.doesNotMatch(wrapped, /sticky/u, "no pinned tab when the row wraps");
-  assert.match(wrapped, /Потенциальный клиент/u);
-  assert.doesNotMatch(scrolled, /data-tabs-wrap/u, "other rows keep scrolling");
-  assert.match(scrolled, /sticky/u);
+test("воронка: день создания — по Бишкеку: сегодня и вчера со временем, раньше — дата", async () => {
+  const { created } = await load();
+  assert.deepEqual(created, ["Сегодня 09:07", "Вчера 15:41", "Вчера 00:30", "07.12.2026"]);
+});
+
+test("воронка: прежний этап «Связались» виден, только пока в нём есть лиды или выбран он сам; новым лидам его не предлагают", async () => {
+  const { boardEmpty, boardFocus, boardOld, decisionNew, decisionOld } = await load();
+  const funnel = ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"];
+  const withOld = ["new", "no_answer", "contacting", ...funnel.slice(2)];
+  assert.deepEqual(boardEmpty, [...funnel, "handed_off"], "шаги amoCRM по порядку");
+  assert.deepEqual(boardFocus, [...withOld, "handed_off"]);
+  assert.deepEqual(boardOld, [...withOld, "handed_off"]);
+  assert.deepEqual(decisionNew, funnel, "«Переданы» — не выбор: этап ставит передача");
+  assert.deepEqual(decisionOld, withOld, "лида со старого этапа можно сохранить, не переводя");
+});
+
+test("воронка: этап выбирают в «Фильтрах», как «Активные статусы» в amoCRM (25.12.2026): у каждого этапа число и адрес, «Переданы» последними", async () => {
+  const { stageMenu, stageMenuCut } = await load();
+  assert.equal(stageMenu.options[0].key, "all", "первый пункт — значение по умолчанию: без него нет чипа");
+  assert.deepEqual(stageMenu.options.map((option) => option.key), ["all", "new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership", "handed_off"], "шаги amoCRM по порядку; пустого «Связались» нет");
+  assert.deepEqual(stageMenu.options.filter((option) => option.count > 0).map((option) => [option.key, option.count]), [["all", 3], ["new", 2], ["no_answer", 1], ["handed_off", 1]]);
+  assert.deepEqual(stageMenu.options.filter((option) => option.selected).map((option) => [option.key, option.href]), [["no_answer", "/pipeline?stage=no_answer"]]);
+  assert.equal(stageMenu.options.at(0).href, "/pipeline");
+  assert.ok(stageMenuCut.options.every((option) => option.count === null), "чтение обрезано: частичное число не выдаётся за общее");
+});
+
+test("ряд вкладок-ссылок листается вбок, а вкладка `pinnedKey` видна на любой ширине", async () => {
+  const { tabsPinned } = await load();
+  assert.match(tabsPinned, /sticky/u);
 });
 
 test("«WhatsApp»: срок ожидания «63 д» в списке только при исправном канале", async () => {

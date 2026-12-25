@@ -220,7 +220,7 @@ const SCENARIOS = {
 };
 
 /**
- * «Новый вид» (27.10.2026): вкладки, колонки-карточки и панель. Он один для всех ролей; имена сценариев «cookie» / «no-cookie»
+ * «Новый вид» (27.10.2026): колонки-карточки и панель. Он один для всех ролей; имена сценариев «cookie» / «no-cookie»
  * прежние (их читают тесты) и рисуют один и тот же вид.
  */
 const NEXT_BASES = ["sales", "sales-panel", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions",
@@ -228,9 +228,9 @@ const NEXT_BASES = ["sales", "sales-panel", "sales-focus", "sales-handed", "sale
   "admissions-volume", "admissions-search", "admissions-overdue", "admissions-cn-search"];
 const NEXT_SCENARIOS = {
   ...Object.fromEntries(NEXT_BASES.map((name) => [`next-${name}`, { ...SCENARIOS[name] }])),
-  // Чтение лидов оборвано на пределе страниц (4000+ лидов): числа у «Воронки продаж» нет ни в заголовке, ни у вкладки «Все этапы».
+  // Чтение лидов оборвано на пределе страниц (4000+ лидов): числа у «Воронки продаж» нет ни в заголовке, ни у этапов в «Фильтрах».
   "next-sales-truncated": { ...SCENARIOS.sales, rows: "truncated" },
-  // Поиск на вкладке этапа (27.11.2026): «Данияр Макетов» один на «Встреча назначена», «Айжан Примерова» — на «Новых». Этап — вид, доска читает
+  // Поиск с выбранным этапом (27.11.2026): «Данияр Макетов» один на «Встреча назначена», «Айжан Примерова» — на «Новых». Этап — вид, доска читает
   // все этапы, поэтому лид из запроса приходит и с другого этапа. Переданные — «Алина Переданная» и «Мээрим Выпускница» (лиды 13 и 14).
   "next-sales-stage-search-other": { page: "sales", search: `stage=meeting_scheduled&q=${encodeURIComponent("Айжан")}` },
   "next-sales-stage-search-filtered": { page: "sales", search: `stage=meeting_scheduled&q=${encodeURIComponent("Айжан")}&due=overdue` },
@@ -283,10 +283,21 @@ async function renderPageTree(pageKey, search, { loading = false, rows = "defaul
 }
 
 async function renderScenario(name) {
+  return (await renderSurface(name)).html;
+}
+
+/** Разметка сценария и меню его панели «Фильтры»: в статической разметке панель закрыта, вариантов и их чисел там нет. */
+async function renderSurface(name) {
   const { page, search, ...options } = SCENARIOS[name];
   const node = await renderPageTree(page, search, options);
   // Новый вид страница подгружает лениво: рисуем, пока разметка не устоится.
-  return renderSettled(node);
+  return { name, html: await renderSettled(node), menus: filterMenus(node) };
+}
+
+function filterMenus(node) {
+  if (Array.isArray(node)) { for (const item of node) { const found = filterMenus(item); if (found) return found; } return null; }
+  if (!node || typeof node !== "object" || !node.$$typeof) return null;
+  return Array.isArray(node.props?.menus) ? node.props.menus : filterMenus(Object.values(node.props ?? {}));
 }
 
 /**
@@ -331,7 +342,7 @@ async function main() {
     // `--json` — прежние сценарии (их разметку сравнивают с базовым коммитом), `--next-json` — сценарии «Нового вида».
     const wanted = process.argv.includes("--next-json") ? Object.keys(NEXT_SCENARIOS) : Object.keys(SCENARIOS).filter((name) => !(name in NEXT_SCENARIOS));
     const out = [];
-    for (const name of wanted) out.push({ name, html: await renderScenario(name) });
+    for (const name of wanted) out.push(await renderSurface(name));
     process.stdout.write(JSON.stringify(out));
   } else if (process.argv.includes("--screenshots")) {
     await screenshots();

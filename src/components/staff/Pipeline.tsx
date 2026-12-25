@@ -62,6 +62,8 @@ export type PipelineLead = Readonly<{
   nextActionAt: string | null;
   due: "overdue" | "today" | "later" | "none";
   stageAgeDays: number | null;
+  /** Когда лид создан: день на карточке доски. */
+  createdAt: string;
   latestNote: PlatformSalesLeadLatestNote | null;
   href: string;
   workflow: PlatformSalesWorkflowLead;

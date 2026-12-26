@@ -20,6 +20,7 @@ import {
   CONDITIONS_BUDGET_PERIODS,
   LEAD_SALE_CONDITION_GROUP_KEYS,
   SALE_CONDITION_CURRENCIES,
+  STUDENT_HSK_CODES,
   type ConditionsBudgetPeriod,
   type SaleConditionCurrency,
 } from "./lead-sale-conditions-contract";
@@ -269,6 +270,13 @@ const SALE_CONDITIONS_TEXT_FIELD_LIMITS: Readonly<Record<string, number>> = {
   education_certificates: 2000,
   conditions_scholarship: 500,
   conditions_note: 2000,
+  student_name: 200,
+  student_age: 50,
+  student_school: 300,
+  student_hsk: 50,
+  student_parents: 500,
+  student_phones: 300,
+  student_comment: 2000,
 };
 const SALE_CONDITIONS_MONEY_PAIR_PREFIXES = ["service_cost", "paid", "conditions_budget"] as const;
 
@@ -431,6 +439,8 @@ export async function saveLeadSaleConditionsGroupAction(
   if (budgetPeriod && !CONDITIONS_BUDGET_PERIODS.includes(budgetPeriod as ConditionsBudgetPeriod)) {
     return saleConditionsOutcome(form, "invalid");
   }
+  const hsk = fields.get("student_hsk");
+  if (hsk && !(STUDENT_HSK_CODES as readonly string[]).includes(hsk)) return saleConditionsOutcome(form, "invalid");
   for (const prefix of SALE_CONDITIONS_MONEY_PAIR_PREFIXES) {
     if (!fields.has(`${prefix}_minor`)) continue;
     const minorValue = fields.get(`${prefix}_minor`)!;

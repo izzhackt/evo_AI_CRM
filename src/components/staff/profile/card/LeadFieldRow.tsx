@@ -3,6 +3,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 
 import type { LeadFieldSpec, LeadFieldValues } from "./lead-fields";
+import { LeadFieldMultiSelect } from "./LeadFieldMultiSelect";
 
 /** Строка карточки: подпись и поле (14 px: CRM только для компьютера). Без права правки — только значение, пустое не показывается. */
 export function LeadFieldRow({ spec, values, formId, readOnly, disabled, onChange, extra }: Readonly<{
@@ -33,12 +34,16 @@ export function LeadFieldRow({ spec, values, formId, readOnly, disabled, onChang
     <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2">
       <label htmlFor={id} className="t-caption text-fg-2">{spec.label}</label>
       <div className="flex min-w-0 items-start gap-1.5">
-        {spec.kind === "textarea" ? (
+        {spec.kind === "multi" ? (
+          <LeadFieldMultiSelect id={id} label={spec.label} value={value} options={spec.options ?? []} disabled={disabled}
+            onChange={(next) => onChange(spec.key, next)} />
+        ) : spec.kind === "textarea" ? (
           <Textarea id={id} form={formId} rows={2} className="min-h-16 text-sm" maxLength={spec.maxLength} value={value} disabled={disabled} onChange={set} />
         ) : spec.kind === "select" ? (
           <div className="min-w-0 flex-1">
             <NativeSelect id={id} form={formId} className="text-sm" value={value} disabled={disabled} onChange={set}>
               <option value="">—</option>
+              {value !== "" && !spec.options?.some(([code]) => code === value) ? <option value={value}>{value}</option> : null}
               {spec.options?.map(([code, word]) => <option key={code} value={code}>{word}</option>)}
             </NativeSelect>
           </div>

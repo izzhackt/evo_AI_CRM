@@ -8806,6 +8806,19 @@ SQL
       exit 1
     fi
   fi
+  # «Поля анкеты amoCRM на карточке лида» (migration 473, владелец 26.12.2026). Matched by name. The suite: the new group
+  # stores and reads back, other writers keep it, unknown and over-long values are refused, the agent read has no parents'
+  # or spare phones.
+  if [[ "$(basename "$migration")" == *_platform_lead_card_anketa_fields.sql ]]; then
+    anketa_fields_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_card_anketa_fields.sql </dev/null)"
+    printf '%s\n' "$anketa_fields_log"
+    if ! grep -q 'A473_LEAD_CARD_ANKETA_FIELDS_SUITE_PASSED' <<<"$anketa_fields_log"; then
+      echo "platform_lead_card_anketa_fields.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

@@ -533,6 +533,11 @@ export async function sendPlatformWhatsAppMessageAction(input) {
   await wait(window.__harness.sendDelay ?? 1500);
   return { status: "unavailable", workItemId: null, attemptId: null, messageId: null };
 }
+export async function sendPlatformWhatsAppFileAction(input) {
+  window.__harness.actions.push("send-file:" + input.requestId);
+  await wait(window.__harness.sendDelay ?? 1500);
+  return { status: "unavailable", workItemId: null, attemptId: null, messageId: null };
+}
 export async function reconcilePlatformWhatsAppSendAction(input) {
   window.__harness.actions.push("check:" + input.attemptId);
   await wait(window.__harness.checkDelay ?? 1200);

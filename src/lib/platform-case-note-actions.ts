@@ -108,6 +108,8 @@ export async function createCaseNoteAction(
   try {
     const receipt = await createCaseNote(actor, input);
     revalidatePath("/profile");
+    // Заметку пишут и из ленты чата.
+    revalidatePath("/inbox");
     if (receipt.leadId) {
       revalidatePath("/pipeline");
       revalidatePath(`/profile?id=${receipt.leadId}`);

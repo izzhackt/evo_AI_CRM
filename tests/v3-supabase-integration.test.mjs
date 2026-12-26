@@ -64,6 +64,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "inbox-lead-pane.ts", // панель лида у чата «WhatsApp» (11.12.2026): чистая модель без Supabase
     "inbox-media-view.ts", // вид вложения во «WhatsApp» (Wazzup, 10.12.2026): чистое правило без Supabase
     "inbox-media.ts",
+    "inbox-notes-source.ts", // заметки по лиду в ленте чата (26.12.2026): readCaseNotes сотрудника
+    "inbox-notes.ts", // тип заметки ленты, без Supabase
     "inbox-presence.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "inbox-profile-link.ts",
     "inbox-quick-replies-actions.ts", // чат «WhatsApp» и командный чат (11.12.2026)
@@ -205,6 +207,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "funnel-source.ts",
     "inbox-calls-source.ts", // звонки в чате «WhatsApp» (26.12.2026): ворота перед telephony-lead-calls-source.ts
     "inbox-lead-pane-source.ts", // панель лида у чата «WhatsApp» (11.12.2026)
+    "inbox-notes-source.ts", // заметки по лиду в ленте чата (26.12.2026)
     "inbox-quick-replies-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "inbox-source.ts",
     "knowledge-library-source.ts", // #906 (20.09.2026)

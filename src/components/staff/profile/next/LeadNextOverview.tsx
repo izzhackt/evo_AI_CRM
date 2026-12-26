@@ -81,7 +81,7 @@ export function LeadNextOverview({ source }: Readonly<{ source: LeadNextSource }
         <HandoffCard source={source} />
       </div>
       <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-1 xl:row-start-1">
-        <LeadFeedCard source={source} />
+        {source.chat ? source.chat(<LeadFeedCard source={source} />) : <LeadFeedCard source={source} />}
         <NamedCard title="Данные лида" id="lead-edit" testId="v3-lead-edit" className="@container">{source.groups}</NamedCard>
       </div>
     </div>

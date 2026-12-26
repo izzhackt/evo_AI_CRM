@@ -92,6 +92,7 @@ export type LeadWorkPartsInput = Readonly<{
   agreement?: CaseAgreementReadResult | null;
   /** «Откуда узнал» — своё чтение (`LeadChannelFact`); null — строка не рисуется. */
   channel?: ReactNode;
+  chat?: LeadNextSource["chat"];
   /** «Интересует» — своё чтение (`LeadInterestFact`: рисует строку `<div><dt>…` сам, пусто — ничего); null — не рисуется. */
   interest?: ReactNode;
   /** «Заявки с сайта» — своё чтение (`WebsiteLeadSubmissions`); null — не показываются. */
@@ -166,6 +167,8 @@ export type LeadNextSource = Readonly<{
     latestHref: string | null;
   }>;
   groups: ReactNode;
+  /** Лента с перепиской вместо обычной, когда у лида есть чат; обычная — запасной вид. */
+  chat: ((fallback: ReactNode) => ReactNode) | null;
 }>;
 
 /** Текст с датами: слова — Golos, даты — JetBrains Mono. */
@@ -709,6 +712,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
       hasInterest: Boolean(input.interest),
     },
     handoff: { empty: handoffEmpty, gate: sales.gate, view: strip, summary: !handedOff, edit: handoffEdit },
+    chat: input.chat ?? null,
     feed: {
       callsUnavailable,
       composer,

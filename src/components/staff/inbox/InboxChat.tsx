@@ -22,6 +22,7 @@ import {
 } from "@/lib/platform-provider-actions";
 import { freshCallIds, mergeInboxCalls, type InboxCalls } from "@/lib/v3/inbox-calls";
 import type { V3InboxSort, V3InboxTab } from "@/lib/v3/inbox-href";
+import type { InboxNote } from "@/lib/v3/inbox-notes";
 import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
@@ -65,6 +66,8 @@ import { InboxMessageMedia } from "./InboxMessageMedia";
 import { MessageAck } from "./MessageAck";
 import { InboxCallCard } from "./InboxCallCard";
 import { InboxEventRow } from "./InboxEventRow";
+import { InboxNoteCard } from "./InboxNoteCard";
+import { InboxNoteDock } from "./InboxNoteDock";
 import { feedEntries, newestFeedKey } from "./feed-entries";
 import { useInboxPulse } from "./useInboxPulse";
 
@@ -83,6 +86,10 @@ export type InboxChatData = Readonly<{
   events?: readonly LeadTimelineEvent[];
   /** Звонки лида; нет — не читались или телефония выключена. */
   calls?: InboxCalls | null;
+  /** Заметки по лиду; нет лида или права — пусто. */
+  notes?: readonly InboxNote[];
+  /** Поле «Добавить заметку»; null — писать заметку здесь нельзя. */
+  noteComposer?: Readonly<{ leadId: string; requestId: string }> | null;
   readAt: string;
   pulse: string;
 }>;
@@ -426,8 +433,8 @@ export function InboxChat({
     [chat.attempts, store.local, store.files, messageIds, inFlight, now],
   );
   const entries = useMemo(
-    () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls),
-    [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls],
+    () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls, chat.notes),
+    [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls, chat.notes],
   );
   const freshCalls = useMemo(() => freshCallIds(feed.calls?.calls ?? []), [feed.calls]);
   // События CRM и звонки не сообщения: «Новые сообщения» они не вызывают.
@@ -816,6 +823,7 @@ export function InboxChat({
                 );
               }
               if (entry.kind === "event") return <InboxEventRow key={entry.key} event={entry.event} />;
+              if (entry.kind === "note") return <InboxNoteCard key={entry.key} note={entry.note} />;
               if (entry.kind === "call") {
                 return <InboxCallCard key={entry.key} call={entry.call} readAt={chat.readAt} defaultOpen={freshCalls.has(entry.call.callId)} />;
               }
@@ -873,6 +881,7 @@ export function InboxChat({
           Звонки не загрузились
         </p>
       ) : null}
+      {chat.noteComposer ? <InboxNoteDock {...chat.noteComposer} /> : null}
       {canSend ? (
         <InboxComposer
           fieldId={fieldId}

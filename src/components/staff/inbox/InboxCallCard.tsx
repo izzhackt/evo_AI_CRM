@@ -32,7 +32,7 @@ export function InboxCallCard({ call, readAt, defaultOpen }: Readonly<{ call: In
   const items = recordingItems(call);
   return (
     <li className={`flex ${outgoing ? "justify-end" : "justify-start"}`} data-testid="v3-inbox-call" data-direction={call.direction}>
-      <div className="w-[min(24rem,90%)] min-w-0 rounded-card border border-control-edge bg-surface px-3 py-2">
+      <div className="w-[min(24rem,max(90%,20rem))] min-w-0 max-w-full rounded-card border border-control-edge bg-surface px-3 py-2">
         <p className="flex items-center gap-2">
           <span className="inline-flex shrink-0 items-start text-fg-2" aria-hidden="true">
             <Icon name="phone" size={16} />

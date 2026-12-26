@@ -48,11 +48,13 @@ export function LeadMoreMenu({
   name,
   expectedVersion,
   blockedReason,
+  extra = null,
 }: Readonly<{
   leadId: string;
   name: string;
   expectedVersion: string;
   blockedReason: string | null;
+  extra?: ReactNode;
 }>) {
   return (
     <CloseRecordMenu
@@ -61,6 +63,7 @@ export function LeadMoreMenu({
       subjectName={name}
       expectedVersion={expectedVersion}
       blockedReason={blockedReason}
+      extra={extra}
       triggerClassName="flex size-11 shrink-0 items-center justify-center rounded-ctl border border-control-edge bg-surface text-fg-2 hover:bg-surface-2 hover:text-fg"
     />
   );

@@ -35,25 +35,29 @@ test("сценарии собираются: двадцать одно дело 
   assert.equal([...pages.keys()].filter((name) => name.startsWith("widget-interest-")).length, 3);
 });
 
-test("каждая карточка — рамка нового вида, сводка, ряд вкладок-ссылок и виджеты без вложенных карточек", () => {
+test("каждая карточка — рамка нового вида, вкладки-ссылки и виджеты без вложенных карточек; сводка есть у дела, у лида её нет", () => {
   for (const name of [...CASES, ...LEADS]) {
     const html = page(name);
     assert.match(html, /<main class="mx-auto w-full max-w-\[1240px\] px-4 pb-8 pt-4 sm:px-6" data-testid="v3-profile-next">/u, name);
     assert.equal([...html.matchAll(/<h1 /gu)].length, 1, `${name}: один h1`);
-    assert.match(html, /data-testid="v3-(case|lead)-summary"/u, `${name}: сводка`);
     // Вкладки — настоящие ссылки `?tab=` с `aria-current`, а не вкладки на месте; прежнего ряда `v3-profile-tabs` нет.
-    assert.match(html, /<nav aria-label="Разделы профиля"[^>]*>[\s\S]*?<a [^>]*aria-current="page"[^>]*>Обзор<\/a>/u, `${name}: вкладки-ссылки`);
     assert.doesNotMatch(html, /data-testid="v3-profile-tabs"/u, `${name}: прежнего ряда вкладок нет`);
-    // Ряд принимает фокус сам (на него возвращается фокус после ответа на передачу), рамка вкладки внутри (`data-tab-strip`).
-    assert.match(html, /<nav aria-label="Разделы профиля" tabindex="0" data-tab-strip=""/u, `${name}: ряд вкладок принимает фокус`);
-    // У лида: сводка, задачи, сведения, лента, ...; у дела ленты на «Обзоре» нет (03.12.2026) — сводка, задачи, сведения.
-    assert.ok([...html.matchAll(/data-slot="card"/gu)].length >= (name.startsWith("case-") ? 3 : 4), `${name}: страница — набор карточек`);
-    assert.doesNotMatch(html, /<aside/u, `${name}: «Сведения» — карточка, а не боковая колонка прежнего вида`);
+    const nav = html.match(/<nav aria-label="Разделы профиля"[^>]*>[\s\S]*?<\/nav>/u)?.[0] ?? "";
+    // У лида без дела раздел один («Обзор»): ряда вкладок нет, «Договор и оплата» — панелью у «Договор».
+    if (name.startsWith("case-") || name === "lead-handed") {
+      assert.match(nav, /<a [^>]*aria-current="page"[^>]*>Обзор<\/a>/u, `${name}: вкладки-ссылки`);
+      // Ряд принимает фокус сам (на него возвращается фокус после ответа на передачу), рамка вкладки внутри (`data-tab-strip`).
+      assert.match(nav, /<nav aria-label="Разделы профиля" tabindex="0" data-tab-strip=""/u, `${name}: ряд вкладок принимает фокус`);
+    } else assert.equal(nav, "", `${name}: у лида без дела одна вкладка — ряда нет`);
+    if (name.startsWith("case-")) assert.match(html, /data-testid="v3-case-summary"/u, `${name}: сводка`);
+    else assert.doesNotMatch(html, /data-testid="v3-lead-summary"/u, `${name}: у лида сводки нет, этап и «⋯» стоят у имени`);
+    // У дела: сводка, задачи, сведения; у лида: контакт с шагом, лента, поля.
+    assert.ok([...html.matchAll(/data-slot="card"/gu)].length >= 3, `${name}: страница — набор карточек`);
+    assert.doesNotMatch(html, /<aside/u, `${name}: боковой колонки прежнего вида нет`);
   }
 });
 
-test("сводка: у лида не больше четырёх данных, у дела одна строка «Документы · Оплата»; чего нет в данных — того нет на экране", () => {
-  for (const name of LEADS) assert.ok(summaryFacts(page(name)) <= 4, `${name}: ≤ 4 данных в строке`);
+test("сводка дела — одна строка «Документы · Оплата»; чего нет в данных — того нет на экране", () => {
   // Дело (06.11.2026): этап, «Что дальше» и ОДНА строка под ними; ряда ключевых данных в сводке нет, куратор и направление — в «Сведениях».
   const summaryOf = (name) => {
     const html = page(name);
@@ -78,6 +82,39 @@ test("сводка: у лида не больше четырёх данных, �
   // Лид без телефона и почты: ни одной выдуманной строки (фикстура лида даёт телефон и почту — они есть).
   assert.match(page("lead-potential"), /href="tel:\+996000000002"/u);
   assert.match(page("lead-potential"), /href="mailto:lead@example\.invalid"/u);
+});
+
+test("карточка лида (26.12.2026): поля правятся на месте слева, заметка и задача — в одном поле ввода справа", () => {
+  const early = page("lead-early");
+  const fields = early.slice(early.indexOf('data-testid="v3-lead-fields"'));
+  // Поля, которые заполняет менеджер, стоят на карточке сразу, без перехода в режим правки.
+  for (const label of ["Услуга", "Сумма", "Страна", "Образование", "Английский", "Бюджет"]) assert.match(fields, new RegExp(`>${label}<`, "u"), label);
+  assert.match(early, /<select[^>]*aria-label="Этап"/u, "этап меняется прямо у имени");
+  assert.match(early, /<select[^>]*aria-label="Ведёт"/u);
+  const composer = early.slice(early.indexOf('data-testid="v3-lead-composer"'));
+  assert.match(composer, /aria-label="Что написать"/u);
+  assert.match(text(composer.slice(0, 1200)), /Заметка[\s\S]*Задача по лиду/u);
+  assert.equal(early.split('data-testid="v3-lead-composer"').length - 1, 1, "поле ввода одно");
+  // Кнопки «Изменить этап», «Записать следующий шаг» и «Написать» в шапке ушли: всё правится на месте.
+  assert.doesNotMatch(early, /data-testid="v3-lead-step-drawer"/u);
+});
+
+test("«⋯» у имени: «Портал», закрытие лида; переданному лиду закрывать нечего", () => {
+  const menuOf = (name) => {
+    const html = page(name);
+    const start = html.indexOf('data-testid="v3-lead-actions-menu"');
+    assert.ok(start > 0, `${name}: меню «⋯»`);
+    return text(html.slice(start, start + 2000));
+  };
+  assert.match(menuOf("lead-early"), /Портал студента[\s\S]*Закрыть лид/u);
+  assert.doesNotMatch(menuOf("lead-handed"), /Закрыть лид/u);
+});
+
+test("подтверждение договора и оплаты у лида без дела — кнопка у «Договор»; у лида с делом есть вкладка «Деньги»", () => {
+  assert.match(page("lead-early"), /data-testid="v3-lead-payment"[^>]*>Подтвердить договор и оплату</u);
+  assert.match(page("lead-early"), /data-testid="v3-lead-contract"/u);
+  assert.doesNotMatch(page("lead-handed"), /data-testid="v3-lead-payment"/u);
+  assert.match(page("lead-handed"), /<a [^>]*href="[^"]*tab=money[^"]*"[^>]*>Деньги<\/a>/u);
 });
 
 test("лента лида: пять последних строк на странице, остальное — панелью «Ещё N»; короткая лента без панели; у дела ленты на «Обзоре» нет", () => {
@@ -138,13 +175,13 @@ test("якоря и цели фокуса прежнего вида на мес�
   const lead = page("lead-early-calls-unavailable");
   assert.match(lead, /<h2[^>]*id="lead-feed-title"[^>]*tabindex="-1"/u);
   assert.match(lead, /id="sale-conditions"/u);
-  assert.match(lead, /data-testid="v3-lead-header"/u);
+  assert.match(lead, /data-testid="v3-lead-overview"/u);
 });
 
 test("пояснения ушли за «?»: на экране нет подсказки набора номера и ссылок-дублей вкладок", () => {
   const dial = page("lead-early-dial");
   assert.doesNotMatch(dial, /v3-dial-hint/u);
-  assert.match(dial, /<button[^>]*aria-label="Пояснение: Позвонить"/u);
+  assert.match(dial, /<button[^>]*aria-label="Пояснение: набор номера"/u);
   for (const name of CASES) {
     const visible = text(page(name));
     for (const word of ["Открыть документы", "Открыть вузы и программы", "Открыть переписку", "Открыть договор и оплату"]) {
@@ -157,7 +194,7 @@ test("«Интересует»: значение, сбой словами, и н
   assert.match(page("widget-interest-value"), /data-testid="v3-lead-interest">Малайзия</u);
   assert.match(page("widget-interest-error"), /role="alert"[^>]*>не прочитано</u);
   assert.doesNotMatch(text(page("widget-interest-none")), /Интересует/u);
-  for (const name of ["widget-interest-value", "widget-interest-error", "widget-interest-none"]) assert.match(text(page(name)), /Сведения/u);
+  for (const name of ["widget-interest-value", "widget-interest-error", "widget-interest-none"]) assert.match(page(name), /data-testid="v3-lead-facts"/u);
 });
 
 test("«Новый вид» страницы единственный (#1327), данные и права не меняются", () => {
@@ -217,9 +254,9 @@ test("прежний вид не тронут признаком: вкладки
 });
 
 test("замечания ревью: «Передача» считает колонки по своей карточке, шапка без второй линии", () => {
-  // «Передача» в боковой колонке (22 rem): своя `@container`, иначе полоса из пяти колонок считается по ширине страницы.
+  // «Передача» в левой колонке (21 rem): своя `@container`, иначе полоса из пяти колонок считается по ширине страницы.
   for (const name of ["lead-handed", "lead-potential"]) {
-    assert.match(page(name), /class="[^"]*@container"[^>]*id="lead-handoff"/u, `${name}: «Передача» - своя @container`);
+    assert.match(page(name), /class="[^"]*@container[^"]*"[^>]*data-testid="v3-lead-handoff"/u, `${name}: «Передача» - своя @container`);
   }
   // «Назначить куратора» внутри сводки: своей нижней линии у обёртки нет (линия карточки одна); вне сводки - прежняя.
   const needs = page("case-needs-curator");
@@ -227,7 +264,7 @@ test("замечания ревью: «Передача» считает кол�
   assert.doesNotMatch(header, /border-b border-border pb-3/u);
   assert.match(read("src/components/staff/profile/CaseHeader.tsx"), /className=\{input\.bare \? undefined : "border-b border-border pb-3"\}/u);
   // 44 px цели телефона и «Сменить» выходят за строку (`-my-3`), только в новом виде; прежняя строка «Направление» не тронута.
-  assert.match(page("lead-potential"), /<a href="tel:\+996000000002" class="-my-3 flex min-h-11/u);
+  assert.match(page("lead-potential"), /<a href="tel:\+996000000002" class="flex min-h-11 w-full/u);
   assert.match(read("src/components/staff/profile/next/CaseNext.tsx"), /caseFactValues\(source\.overview, \{ links: false, flush: true \}\)/u);
   assert.match(read("src/components/staff/profile/CaseDirection.tsx"), /className=\{flush \? `\$\{FACT_ACTION\} -my-3` : FACT_ACTION\}/u);
   assert.match(read("src/components/staff/profile/CaseOverview.tsx"), /requestId=\{input\.directionAction\.requestId\} flush=\{options\.flush\}/u);

@@ -36,6 +36,8 @@ import { LeadNoteComposer } from "./LeadNoteComposer";
 import { LeadSaleConditions } from "./LeadSaleConditions";
 import { LeadStepDrawer } from "./LeadStepDrawer";
 import { HandoffResponseSummary, HandoffStripBlock, StripLine } from "./ProfileSalesTransition";
+import { leadCardSource } from "./card/lead-card-source";
+import type { LeadNextSource } from "./card/lead-card-types";
 import { LeadCabinet } from "./LeadCabinet";
 import { LEAD_CABINET_ID, leadCabinetView } from "./lead-cabinet-view";
 import {
@@ -92,6 +94,7 @@ export type LeadWorkPartsInput = Readonly<{
   agreement?: CaseAgreementReadResult | null;
   /** «Откуда узнал» — своё чтение (`LeadChannelFact`); null — строка не рисуется. */
   channel?: ReactNode;
+  /** Чат вместо обычной ленты: вторым приходит кнопка «Задача» для переключателя под перепиской. */
   chat?: LeadNextSource["chat"];
   /** «Интересует» — своё чтение (`LeadInterestFact`: рисует строку `<div><dt>…` сам, пусто — ничего); null — не рисуется. */
   interest?: ReactNode;
@@ -119,57 +122,7 @@ export type LeadWorkPartsInput = Readonly<{
   now: Date;
 }>;
 
-/**
- * То, из чего «Новый вид» собирает карточку лида: готовые узлы и данные, которые прежний вид кладёт в свою
- * разметку (этап, «Что дальше», строки «Сведений», полоса «Передача», строки ленты, группы правки). Чтений и прав
- * здесь нет - данные одни, меняется только разметка (`LeadNext`).
- */
-export type LeadNextSource = Readonly<{
-  name: string;
-  leadId: string;
-  /** Действия у заголовка без строки-подсказки о наборе номера: подсказка уходит за «?». */
-  actions: ReactNode;
-  dialHint: string | null;
-  stage: ReactNode;
-  nextStep: ReactNode;
-  stepDrawer: ReactNode;
-  financeStop: string | null;
-  facts: Readonly<{
-    owner: string | null;
-    /** Лид помечен «Тестовый лид» (385): в шапке рисуется метка «Тест». */
-    isTest: boolean;
-    source: string;
-    arrived: Readonly<{ iso: string; label: string }> | null;
-    phone: string | null;
-    email: string | null;
-    lastContact: Readonly<{ at: string; label: string; what: string }> | null;
-    /** Несколько связанных переписок - своя строка; одна уже есть у «Написать». */
-    conversations: readonly Readonly<{ id: string; subject: string; href: string }>[];
-    answer: Readonly<{ current: SalesHandoffAcknowledgement["current"] | null; href: string | null }> | null;
-    /** «Откуда узнал» и «Интересует» читаются отдельно (`LeadChannelFact`, `LeadInterestFact`); null - строки нет. */
-    channel: ReactNode;
-    hasInterest: boolean;
-  }>;
-  handoff: Readonly<{
-    empty: boolean;
-    gate: ProfileSalesSnapshot["gate"];
-    view: ReturnType<typeof handoffStripView> | null;
-    summary: boolean;
-    edit: Readonly<{ href: string; label: string; ariaLabel: string }> | null;
-  }>;
-  feed: Readonly<{
-    callsUnavailable: ReactNode;
-    composer: ReactNode;
-    submissions: ReactNode;
-    rows: readonly ReactNode[];
-    callsShown: number | null;
-    olderHref: string | null;
-    latestHref: string | null;
-  }>;
-  groups: ReactNode;
-  /** Лента с перепиской вместо обычной, когда у лида есть чат; обычная — запасной вид. */
-  chat: ((fallback: ReactNode) => ReactNode) | null;
-}>;
+export type { LeadNextSource } from "./card/lead-card-types";
 
 /** Текст с датами: слова — Golos, даты — JetBrains Mono. */
 function DatedText({ text }: Readonly<{ text: StripText }>) {
@@ -279,27 +232,28 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
   // На сенсорном экране у кнопки нет подсказки при наведении: что набор сначала звонит сотруднику, сказано строкой.
   // Несопоставленному сотруднику она не нужна: нажатие скажет, что его логин ВАТС не связан.
   const dialHint = input.dial?.status === "ready" && input.dial.mapped && !preview ? DIAL_TOUCH_HINT : null;
+  const primaryLink = primary?.kind === "sale" ? (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Link href={primary.href} className={btnCls} data-testid="v3-lead-primary">Оформить продажу</Link>
+      {/* «Связать с лидом» (Э8.7): рядом с «Оформить продажу» — запись отчёта не
+          заменяет продажу, только называет, что уже есть связанная запись. */}
+      {strip?.linkedRecord ? (
+        <a href={strip.linkedRecord.href} className="inline-flex min-h-11 items-center t-meta text-fg-2 underline underline-offset-4 hover:text-fg" data-testid="v3-lead-linked-record">
+          <StripLine text={strip.linkedRecord.text} />
+          {" · "}{strip.linkedRecord.action}
+        </a>
+      ) : null}
+    </span>
+  ) : primary?.kind === "case" ? (
+    <Link href={primary.href} className={ACTION_LINK} data-testid="v3-lead-primary">Открыть дело</Link>
+  ) : null;
   const actionGroup = (withHint: boolean) => (
     <div className="flex flex-wrap items-center gap-2" data-testid="v3-lead-actions">
       {primary?.kind === "step" ? (
         <button type="button" popoverTarget={LEAD_STEP_DRAWER_ID} aria-haspopup="dialog" className={`${btnCls} max-sm:w-full`} data-testid="v3-lead-primary">
           Записать следующий шаг
         </button>
-      ) : primary?.kind === "sale" ? (
-        <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:w-full">
-          <Link href={primary.href} className={`${btnCls} max-sm:w-full`} data-testid="v3-lead-primary">Оформить продажу</Link>
-          {/* «Связать с лидом» (Э8.7): рядом с «Оформить продажу» — запись отчёта не
-              заменяет продажу, только называет, что уже есть связанная запись. */}
-          {strip?.linkedRecord ? (
-            <a href={strip.linkedRecord.href} className="inline-flex min-h-11 items-center t-meta text-fg-2 underline underline-offset-4 hover:text-fg" data-testid="v3-lead-linked-record">
-              <StripLine text={strip.linkedRecord.text} />
-              {" · "}{strip.linkedRecord.action}
-            </a>
-          ) : null}
-        </span>
-      ) : primary?.kind === "case" ? (
-        <Link href={primary.href} className={`${ACTION_LINK} max-sm:w-full max-sm:justify-center`} data-testid="v3-lead-primary">Открыть дело</Link>
-      ) : null}
+      ) : primaryLink}
       {writeHref ? (
         <Link href={writeHref} className={ICON_ACTION} title="Написать">
           <Icon name="message-circle" size={18} className="shrink-0" />
@@ -683,46 +637,12 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
     </div>
   );
 
-  const next: LeadNextSource = {
-    name: profile.person,
-    leadId,
-    actions: actionGroup(false),
-    dialHint,
-    stage,
-    nextStep,
-    stepDrawer,
-    financeStop: profile.financeStop,
-    facts: {
-      owner,
-      isTest: input.isTest === true,
-      source: sourceUnderLabel(profile.source) ?? "неизвестно",
-      arrived: sales.leadCreatedAt && arrivedDay ? { iso: sales.leadCreatedAt, label: arrivedDay } : null,
-      phone: profile.phone || null,
-      email: profile.email || null,
-      lastContact: lastContact ? { at: lastContact.at, label: leadMoment(lastContact.at, input.now), what: lastContact.what } : null,
-      conversations: conversations.length > 1
-        ? conversations.map((conversation) => ({
-          id: conversation.conversationId,
-          subject: conversation.subject,
-          href: buildV3InboxHref({ conversationId: conversation.conversationId, filters: { query: null, sort: "newest" } }),
-        }))
-        : [],
-      answer: answerFact ? { current: answer, href: answerHref } : null,
-      channel: input.channel ?? null,
-      hasInterest: Boolean(input.interest),
-    },
-    handoff: { empty: handoffEmpty, gate: sales.gate, view: strip, summary: !handedOff, edit: handoffEdit },
-    chat: input.chat ?? null,
-    feed: {
-      callsUnavailable,
-      composer,
-      submissions: input.submissions,
-      rows: feedRows,
-      callsShown: input.calls?.status === "ready" && input.calls.hasMore ? input.calls.calls.length : null,
-      olderHref: input.notesOlderHref,
-      latestHref: input.notesLatestHref,
-    },
-    groups: groupsBody,
-  };
+  const next = leadCardSource(input, {
+    today, preview, leadId, handedOff, canManage, stepEditable, closable, primaryLink, dialHint, writeHref,
+    taskContext, taskCaseId, leadTaskAllowed, taskLabel, strip, stripClosed: stripRead?.stage === "closed", stage, nextStep, dueDate, dueWord,
+    openTask, openTaskCount: openTasks.length, handoffEmpty, gate: sales.gate, gateForms, handoffEdit, cabinet,
+    conditions, conditionsReadOnly, toSell, lastContact, conversations, answer: answerFact ? { current: answer, href: answerHref } : null,
+    arrivedDay: arrivedDay ?? null, composer, feedRows, callsUnavailable,
+  });
   return { header, overview, actions, next };
 }

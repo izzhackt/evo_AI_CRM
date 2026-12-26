@@ -1,47 +1,14 @@
-import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { HandoffStripBlock } from "../ProfileSalesTransition";
-import type { LeadNextSource } from "../LeadWorkParts";
+import { LeadFields } from "../card/LeadFields";
+import type { LeadNextSource } from "../card/lead-card-types";
 import { FeedCard, FeedPager } from "./FeedCard";
 import { LeadSideFacts, LeadSideFactsLoader } from "./LeadSideFacts";
-import { NamedCard } from "./NamedCard";
 
-/**
- * «Передача»: договор, первый платёж, запись в отчёте, куратор, принято - полоса та же, что в прежнем виде.
- * «Изменить» - справа у заголовка; пока ничего не подтверждено, действие - кнопка под строкой состояния.
- * Своя `@container`: полоса считает колонки по ширине карточки (22 rem справа - подписи над значениями), а не страницы.
- */
-function HandoffCard({ source }: Readonly<{ source: LeadNextSource }>) {
-  const { handoff } = source;
-  const edit = handoff.edit;
-  const link = edit ? (
-    <Link href={edit.href} aria-label={edit.ariaLabel} data-testid="v3-handoff-edit">{edit.label}</Link>
-  ) : null;
-  return (
-    <NamedCard
-      title="Передача"
-      id="lead-handoff"
-      testId="v3-lead-handoff"
-      className="@container"
-      actions={link && !handoff.empty ? <Button asChild variant="ghost">{link}</Button> : null}
-    >
-      {handoff.empty ? (
-        <div className="grid gap-3">
-          <p className="t-body-compact text-fg-2" data-testid="v3-handoff-empty">договор и первый платёж не подтверждены</p>
-          {link ? <Button asChild variant="outline" className="w-fit">{link}</Button> : null}
-        </div>
-      ) : (
-        <HandoffStripBlock gate={handoff.gate} view={handoff.view} className="space-y-3" summary={handoff.summary} />
-      )}
-    </NamedCard>
-  );
-}
-
-/** «Лента»: заметка, заявки с сайта, последние записи и звонки; остальное - панелью «Ещё N». */
+/** «Лента» лида без переписки: одно поле ввода, заявки с сайта, записи и звонки; остальное - панелью «Ещё N». */
 function LeadFeedCard({ source }: Readonly<{ source: LeadNextSource }>) {
   const { feed } = source;
   return (
@@ -64,26 +31,64 @@ function LeadFeedCard({ source }: Readonly<{ source: LeadNextSource }>) {
   );
 }
 
+function Row({ term, children }: Readonly<{ term: string; children: ReactNode }>) {
+  return (
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-2">
+      <span className="t-caption text-fg-2">{term}</span>
+      <div className="min-w-0 break-words t-body-compact text-fg">{children}</div>
+    </div>
+  );
+}
+
+/** «Источник» с датой и «Откуда узнал» (своё чтение, с «Указать/Исправить»). */
+function SourceRows({ source }: Readonly<{ source: LeadNextSource["source"] }>) {
+  return (
+    <div className="grid gap-2" data-testid="v3-lead-source">
+      <Row term="Источник">
+        {source.label}
+        {source.arrived ? <span className="text-fg-2"> · <time dateTime={source.arrived.iso} className="font-mono tabular-nums">{source.arrived.label}</time></span> : null}
+      </Row>
+      {source.channel ? <Row term="Откуда узнал">{source.channel}</Row> : null}
+    </div>
+  );
+}
+
 /**
- * «Обзор» лида в «Новом виде»: справа «Сведения» и «Передача», слева «Лента» и «Данные лида» (группы правки -
- * прежние формы, свёрнутые). До 1280 px колонки друг под другом в порядке прежнего вида: сведения, передача,
- * лента, группы.
+ * «Обзор» лида: слева телефон, следующий шаг и поля, справа лента с перепиской или без неё. На телефоне порядок такой:
+ * телефон и шаг, лента, поля.
  */
 export function LeadNextOverview({ source }: Readonly<{ source: LeadNextSource }>) {
+  const feed = <LeadFeedCard source={source} />;
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]" data-testid="v3-lead-overview">
-      <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-2 xl:row-start-1" data-testid="v3-lead-side">
-        {source.facts.hasInterest ? (
-          <Suspense fallback={<Skeleton className="h-40 w-full rounded-card" />}>
-            <LeadSideFactsLoader source={source} />
-          </Suspense>
-        ) : <LeadSideFacts source={source} interest={null} />}
-        <HandoffCard source={source} />
+    <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr]" data-testid="v3-lead-overview">
+      <Card role="region" aria-label="Контакт и следующий шаг" className="@4xl:col-start-1 @4xl:row-start-1" data-testid="v3-lead-side">
+        <CardContent className="grid gap-3">
+          {source.contact}
+          <div className="border-t border-border pt-3">{source.step}</div>
+          <div className="border-t border-border pt-3">{source.handoff}</div>
+        </CardContent>
+      </Card>
+      <div className="min-w-0 @4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1">
+        {source.chat ? source.chat(feed, source.task) : feed}
       </div>
-      <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-1 xl:row-start-1">
-        {source.chat ? source.chat(<LeadFeedCard source={source} />) : <LeadFeedCard source={source} />}
-        <NamedCard title="Данные лида" id="lead-edit" testId="v3-lead-edit" className="@container">{source.groups}</NamedCard>
-      </div>
+      <Card role="region" aria-label="Поля лида" className="@4xl:col-start-1 @4xl:row-start-2">
+        <CardContent>
+          <LeadFields
+            conditions={source.conditions}
+            readOnly={source.conditionsReadOnly}
+            today={source.today}
+            contractHref={source.contractHref}
+            before={source.owner}
+            middle={<SourceRows source={source.source} />}
+            moreExtra={source.hasInterest ? (
+              <Suspense fallback={<Skeleton className="h-16 w-full rounded-card" />}>
+                <LeadSideFactsLoader source={source} />
+              </Suspense>
+            ) : <LeadSideFacts source={source} interest={null} />}
+            actions={source.payment}
+          />
+        </CardContent>
+      </Card>
     </div>
   );
 }

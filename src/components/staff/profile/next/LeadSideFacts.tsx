@@ -1,12 +1,10 @@
 import Link from "next/link";
 
 import { KeyFacts, type KeyFact } from "@/components/kit/KeyFacts";
-import { Icon } from "@/components/icons";
 
+import type { LeadNextSource } from "../card/lead-card-types";
 import { HandoffResponseSummary } from "../ProfileSalesTransition";
 import { readLeadInterestState, type LeadInterestState } from "../LeadInterestFact";
-import type { LeadNextSource } from "../LeadWorkParts";
-import { NamedCard } from "./NamedCard";
 
 const LINK = "inline-flex min-h-11 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg";
 
@@ -19,28 +17,18 @@ export async function LeadSideFactsLoader({ source }: Readonly<{ source: LeadNex
 }
 
 /**
- * «Сведения» лида в «Новом виде»: то, что осталось после сводки, - почта, источник, «Откуда узнал», «Интересует»,
- * несколько переписок, «Приём дела». Нет значения - строки нет; сбой чтения «Интересует» называется словами.
+ * То, что читается, а не заполняется, под «Ещё поля»: последний контакт, «Интересует», переписки, «Приём дела». Нет
+ * значения — строки нет; сбой чтения «Интересует» называется словами.
  */
 export function LeadSideFacts({ source, interest }: Readonly<{ source: LeadNextSource; interest: LeadInterestState | null }>) {
   const { facts } = source;
   const items: KeyFact[] = [
     {
-      label: "Почта",
-      value: facts.email ? (
-        <a href={`mailto:${facts.email}`} className="flex min-h-11 w-fit max-w-full items-center break-all text-fg underline-offset-4 hover:underline">{facts.email}</a>
+      label: "Последний контакт",
+      value: facts.lastContact ? (
+        <><time dateTime={facts.lastContact.at} className="font-mono tabular-nums">{facts.lastContact.label}</time><span className="text-fg-2"> · {facts.lastContact.what}</span></>
       ) : null,
     },
-    {
-      label: "Источник",
-      value: (
-        <>
-          {facts.source}
-          {facts.arrived ? <span className="text-fg-2"> · <time dateTime={facts.arrived.iso} className="font-mono tabular-nums">{facts.arrived.label}</time></span> : null}
-        </>
-      ),
-    },
-    { label: "Откуда узнал", value: facts.channel },
     {
       label: "Интересует",
       value: interest?.status === "value" ? <span data-testid="v3-lead-interest">{interest.direction}</span>
@@ -65,17 +53,8 @@ export function LeadSideFacts({ source, interest }: Readonly<{ source: LeadNextS
     },
   ];
   return (
-    <NamedCard title="Сведения" id="lead-facts" testId="v3-lead-facts">
+    <div data-testid="v3-lead-facts">
       <KeyFacts facts={items} columns={1} />
-    </NamedCard>
-  );
-}
-
-/** Телефон лида: ссылка набора с номером из карточки. Цель 44 px выходит за строку (`-my-3`): текст стоит на одной линии с соседними данными. */
-export function PhoneValue({ phone }: Readonly<{ phone: string }>) {
-  return (
-    <a href={`tel:${phone.replace(/[^\d+]/gu, "")}`} className="-my-3 flex min-h-11 w-fit items-center gap-1.5 tabular-nums text-fg underline-offset-4 hover:underline">
-      <Icon name="phone" size={16} className="shrink-0 text-fg-3" />{phone}
-    </a>
+    </div>
   );
 }

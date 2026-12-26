@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useId, useRef, useState, type FormEvent } from "react";
 
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
+import { AI_ADMIN_CONSENT_REQUIRED_LINE } from "@/lib/ai-agents/consent";
 import { resolveAiReviewItemAction, type AiActionState } from "@/lib/platform-ai-agent-actions";
 import { aiDateTime } from "@/lib/v3/ai-agent";
 import {
@@ -17,7 +18,7 @@ const MESSAGES: Readonly<Record<Exclude<AiActionState["status"], "idle">, string
   conflict: "Пункт уже решили — обновите страницу.",
   forbidden: "Нет права решать пункты сверки.",
   invalid: "Исправление — одна строка до 200 знаков.",
-  consent_required: "Сначала администратор записывает согласие на Gemini.",
+  consent_required: AI_ADMIN_CONSENT_REQUIRED_LINE,
   unavailable: "Результат пока неизвестен — безопасно повторите.",
 };
 

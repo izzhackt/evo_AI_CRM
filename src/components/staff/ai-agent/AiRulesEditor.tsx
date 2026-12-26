@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useId, useState } from "react";
 
 import { btnCls, fieldLabelCls } from "@/components/ui";
+import { AI_ADMIN_CONSENT_REQUIRED_LINE } from "@/lib/ai-agents/consent";
 import { saveAiRulesAction, type AiActionState } from "@/lib/platform-ai-agent-actions";
 import { AI_RULES_BYTE_LIMIT, utf8Bytes } from "@/lib/v3/ai-agent";
 
@@ -11,7 +12,7 @@ const MESSAGES: Readonly<Record<Exclude<AiActionState["status"], "idle">, string
   conflict: "Пока вы правили, кто-то сохранил другую версию. Скопируйте свой текст и обновите страницу.",
   forbidden: "Нет права менять «Правила общения».",
   invalid: "Текст пустой или длиннее 32 КБ.",
-  consent_required: "Сначала администратор записывает согласие на Gemini.",
+  consent_required: AI_ADMIN_CONSENT_REQUIRED_LINE,
   unavailable: "Результат пока неизвестен. Текст остался в поле — безопасно сохраните ещё раз.",
 };
 

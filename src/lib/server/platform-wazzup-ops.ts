@@ -473,7 +473,8 @@ export async function runWazzupOps(
         if (transport !== "none" && transport !== "waha" && transport !== "wazzup") throw usage("transport_invalid");
         const aiTrigger = onOff(parsed, "ai-trigger");
         const gemini = onOff(parsed, "gemini");
-        // Gemini получает тексты чатов Wazzup только после отдельного «да» владельца (вопрос 13): включение требует признания.
+        // ИИ (Claude, для поиска Gemini) получает тексты чатов Wazzup только после отдельного «да» владельца (вопрос 13): включение
+        // требует признания. Имя флага `gemini` историческое: это «ИИ разрешён».
         if (gemini === true && !parsed.flags.has("owner-approved")) throw usage("owner_approval_required");
         if (gemini !== true && parsed.flags.has("owner-approved")) throw usage("unknown_flag");
         const outcome = await service().client.schema("platform").rpc("whatsapp_transport_configure_v1", {

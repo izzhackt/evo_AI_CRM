@@ -18,6 +18,7 @@ import {
   AI_WINDOW_UNAVAILABLE,
   aiAgentHref,
   aiErrorBlocked,
+  aiErrorCopy,
   aiErrorRetryable,
   aiWindowErrorReason,
   aiWindowUnavailable,
@@ -42,6 +43,7 @@ import {
   signAiAgentRequest,
 } from "../src/lib/server/ai-agent-internal-auth.ts";
 import {
+  agentRefusal,
   createAiAnswerInsertHandler,
   createAiAnswerReadHandler,
   createAiAnswerStreamHandler,
@@ -344,6 +346,17 @@ test("agent status for «Расходы»: off without a secret, signed GET, una
   assert.deepEqual(await readAiAgentStatus(ID(90), { config: { secret: SECRET, baseUrl: agent.baseUrl }, timeoutMs: 300 }), { state: "unavailable" });
 });
 
+test("Claude failures from the agent reach the window with their own code and HTTP status (26.12)", async () => {
+  for (const [code, status] of [["claude_billing", 402], ["claude_auth", 503]]) {
+    const refused = await agentRefusal(new Response(JSON.stringify({ error: { code, message_ru: "Claude" } }), { status }));
+    assert.equal(refused.status, status, code);
+    assert.equal((await refused.json()).error.code, code);
+    assert.equal(aiErrorRetryable(code), false, `${code}: retrying does not help`);
+    assert.ok(aiWindowUnavailable(code), code);
+    assert.notEqual(aiErrorCopy(code), aiErrorCopy("unavailable"), code);
+  }
+});
+
 // ------------------------------------------------------------ signing and config
 
 test("signature: the agent's canonical string, fixed vector", () => {
@@ -467,8 +480,8 @@ test("honest copy for every state of the window (plan §6.8)", () => {
 
 test("the chat window's unavailable states: one reason line, no consent, limit or spend pointers (owner, 08.10)", () => {
   // «давай без этого»: окно не отправляет к согласию, лимиту и расходам — только причина.
-  assert.deepEqual(Object.keys(AI_WINDOW_UNAVAILABLE).sort(), ["ai_agent_off", "ai_consent_missing", "budget_exhausted", "consent_required", "forbidden",
-    "gemini_billing", "gemini_quota_day", "model_unpriced", "preview"]);
+  assert.deepEqual(Object.keys(AI_WINDOW_UNAVAILABLE).sort(), ["ai_agent_off", "ai_consent_missing", "budget_exhausted", "claude_auth", "claude_billing",
+    "consent_required", "forbidden", "gemini_billing", "gemini_quota_day", "model_unpriced", "preview"]);
   for (const code of AI_BLOCKED_CODES) assert.ok(aiWindowUnavailable(code), code);
   for (const [code, text] of Object.entries(AI_WINDOW_UNAVAILABLE)) {
     // 25.10: the STUDENT's refusal is a fact the window states, not a pointer to a consent section (migration 320).

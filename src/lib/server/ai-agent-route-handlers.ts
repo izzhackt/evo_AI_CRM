@@ -221,11 +221,11 @@ type AnswerContext = Readonly<{ params: Promise<Readonly<{ answerId: string }>> 
  * больше не применима (422), проверка устарела или её нет (409).
  */
 const AGENT_CODES = new Set(["consent_required", "rate_limited", "budget_exhausted", "model_unpriced", "gemini_billing",
-  "gemini_quota_day", "agent_unavailable", "superseded", "taken_over",
+  "claude_billing", "claude_auth", "gemini_quota_day", "agent_unavailable", "superseded", "taken_over",
   "lab_changed", "lab_edit_invalid", "lab_expired", "lab_session_missing"]);
 const STATUS_FOR_CODE: Readonly<Record<string, number>> = {
   consent_required: 412, rate_limited: 429, budget_exhausted: 402, model_unpriced: 402, gemini_billing: 402,
-  gemini_quota_day: 429, superseded: 409, taken_over: 409,
+  claude_billing: 402, claude_auth: 503, gemini_quota_day: 429, superseded: 409, taken_over: 409,
   lab_changed: 409, lab_edit_invalid: 422, lab_expired: 409, lab_session_missing: 409,
 };
 
@@ -538,7 +538,7 @@ export type AiAgentStatus =
 
 /**
  * Состояние агента для «Расходов» (§12.2): подписанный `GET /v1/status` —
- * ключ Gemini принят (бесплатный `models.get`, кэш агента 5 мин), блокировка
+ * ключ поставщика модели ответа принят (бесплатный `models.get`, кэш агента 5 мин), блокировка
  * баланса или дневной квоты. Генерации нет. Нет секрета — «не подключён».
  */
 export async function readAiAgentStatus(

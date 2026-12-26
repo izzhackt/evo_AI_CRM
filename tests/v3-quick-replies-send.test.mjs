@@ -203,7 +203,7 @@ const STUBS = {
   "pulse": `export function useInboxPulse() { return { stalled: false, resume() {} }; }`,
   "media": `export function InboxMessageMedia() { return null; }`,
   // Окно ИИ: тесту важно только, появилось ли оно.
-  "ai": `export function InboxAiAssistant() { window.__aiShown = true; return null; }`,
+  "ai": `export function InboxAiAssistant({ autoreply }) { window.__aiShown = true; window.__aiAutoreply = autoreply; return null; }`,
 };
 
 const browserRequired = process.env.EVO_REQUIRE_BROWSER === "1";
@@ -595,16 +595,17 @@ test("отклонённый файл с сервера: браузер помн
   assert.equal(await back.count(), 0);
 });
 
-test("окно ИИ — только рядом с полем ответа в чате WhatsApp", async (t) => {
-  for (const [options, shown] of [
-    [{ assistant: true }, true],
-    [{ assistant: true, chat: { channel: "instagram" } }, false],
-    [{ assistant: true, chat: { replyAccess: "no_permission" } }, false],
+test("окно ИИ — только рядом с полем ответа; в Instagram тот же помощник без автоответчика", async (t) => {
+  for (const [options, shown, autoreply] of [
+    [{ assistant: true }, true, true],
+    [{ assistant: true, chat: { channel: "instagram" } }, true, false],
+    [{ assistant: true, chat: { replyAccess: "no_permission" } }, false, undefined],
   ]) {
     const view = await openChat(t, "sent", [], options);
     if (!view) return;
     await view.page.waitForTimeout(100);
     assert.equal(await view.page.evaluate(() => window.__aiShown === true), shown, JSON.stringify(options));
+    assert.equal(await view.page.evaluate(() => window.__aiAutoreply), autoreply, JSON.stringify(options));
   }
 });
 

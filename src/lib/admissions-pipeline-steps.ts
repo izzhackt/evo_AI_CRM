@@ -67,6 +67,8 @@ export type AdmissionsPipelineConfig = Readonly<{
   /** Шаг, с которого начинается дело, заведённое из CRM. Всегда есть на доске. */
   entryStage: AdmissionsPipelineStage;
   steps: readonly AdmissionsPipelineStep[];
+  /** Подпись колонки с делами, завершёнными «Поступил» (26.12.2026); null — на этой доске такой колонки нет. */
+  completedColumn: string | null;
 }>;
 
 /** Ключи файлов: доски строчными и общий файл. */
@@ -77,6 +79,15 @@ export const ADMISSIONS_PIPELINE_FILE_KEYS = Object.freeze([
 
 const LABEL_MAX = 40;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+
+/** Подпись колонки: непустая, без пробелов по краям и двойных пробелов, до 40 знаков, без управляющих. */
+function columnLabel(ctx: StrictContentCtx, value: unknown, path: string): string {
+  if (typeof value !== "string" || value.length === 0 || value !== value.trim() || /\s{2,}/u.test(value)
+    || value.length > LABEL_MAX || CONTROL.test(value)) {
+    ctx.fail(path, `empty, untrimmed or longer than ${LABEL_MAX}`);
+  }
+  return value as string;
+}
 
 class AdmissionsPipelineContentError extends Error {
   constructor(file: string, path: string, reason: string) {
@@ -95,7 +106,7 @@ export function parseAdmissionsPipelineFile(value: unknown, key: string): Admiss
   };
   if (!ADMISSIONS_PIPELINE_FILE_KEYS.includes(key)) ctx.fail("$", "unknown file key");
   const general = key === "default";
-  const root = strictRecord(ctx, value, "$", ["schemaVersion", "direction", "entryStage", "steps"]);
+  const root = strictRecord(ctx, value, "$", ["schemaVersion", "direction", "entryStage", "steps"], ["completedColumn"]);
   if (root.schemaVersion !== 1) ctx.fail("$.schemaVersion", "not 1");
   const direction = general ? "default" : key.toUpperCase();
   if (root.direction !== direction) ctx.fail("$.direction", `not ${direction}`);
@@ -114,17 +125,13 @@ export function parseAdmissionsPipelineFile(value: unknown, key: string): Admiss
     const order = ADMISSIONS_PIPELINE_STAGES.indexOf(stage);
     if (order < lastOrder) ctx.fail(`${path}.key`, "out of the order of the known steps");
     lastOrder = order;
-    const label = step.label;
-    if (typeof label !== "string" || label.length === 0 || label !== label.trim() || /\s{2,}/u.test(label)
-      || label.length > LABEL_MAX || CONTROL.test(label)) {
-      ctx.fail(`${path}.label`, `empty, untrimmed or longer than ${LABEL_MAX}`);
-    }
-    if (seenLabels.has(label as string)) ctx.fail(`${path}.label`, "duplicate label");
-    seenLabels.add(label as string);
+    const label = columnLabel(ctx, step.label, `${path}.label`);
+    if (seenLabels.has(label)) ctx.fail(`${path}.label`, "duplicate label");
+    seenLabels.add(label);
     const tab = strictOneOf(ctx, step.tab, `${path}.tab`, ADMISSIONS_PIPELINE_TABS);
     if (tab === "admission" && lastTab === "visa") ctx.fail(`${path}.tab`, "admission step after a visa step");
     lastTab = tab;
-    return Object.freeze({ key: stage, label: label as string, tab });
+    return Object.freeze({ key: stage, label, tab });
   });
   for (const tab of ADMISSIONS_PIPELINE_TABS) {
     if (!steps.some((step) => step.tab === tab)) ctx.fail("$.steps", `no step on tab ${tab}`);
@@ -133,10 +140,14 @@ export function parseAdmissionsPipelineFile(value: unknown, key: string): Admiss
   if (general && steps.length !== ADMISSIONS_PIPELINE_STAGES.length) ctx.fail("$.steps", "default needs all known steps");
   const entry = strictOneOf(ctx, root.entryStage, "$.entryStage", ADMISSIONS_PIPELINE_STAGES);
   if (!seenKeys.has(entry)) ctx.fail("$.entryStage", "not a step of this board");
+  const completedColumn = root.completedColumn === undefined ? null : columnLabel(ctx, root.completedColumn, "$.completedColumn");
+  // Колонка завершённых — не на доске «Все страны»; её подпись не повторяет подпись шага.
+  if (completedColumn !== null && (general || seenLabels.has(completedColumn))) ctx.fail("$.completedColumn", "not allowed here");
   return Object.freeze({
     direction: general ? null : (direction as AdmissionsPipelineDirection),
     entryStage: entry,
     steps: Object.freeze(steps),
+    completedColumn,
   });
 }
 
@@ -171,6 +182,11 @@ export function pipelineStepsFor(direction?: string | null): readonly Admissions
 /** Входной шаг направления: с него начинается дело, заведённое из CRM. */
 export function entryStage(direction?: string | null): AdmissionsPipelineStage {
   return admissionsPipelineConfig(direction).entryStage;
+}
+
+/** Подпись колонки «завершённые «Поступил»» доски направления; null — колонки нет (26.12.2026). */
+export function completedColumnLabel(direction?: string | null): string | null {
+  return admissionsPipelineConfig(direction).completedColumn;
 }
 
 /** Есть ли шаг на доске направления. Действие перемещения отказывает в шаге, которого нет. */

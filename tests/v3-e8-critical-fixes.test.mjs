@@ -59,8 +59,7 @@ test("phone admissions board: the page passes ?stage= and the picker (or a follo
   assert.match(page, /requestedStage=\{singleValue\(params\.stage\) \?\? null\}/u);
   // Этап телефона ведёт движок доски (`useAdmissionsBoard`), общий у доски «Нового вида»; выбор «Этап» рисует сама доска.
   const board = [read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx"), read("src/components/staff/admissions-board/useAdmissionsBoard.ts")].join("\n");
-  assert.match(board, /useState<AdmissionsPipelineStage>\(\(\) => admissionsNarrowStage\(direction, rows, requestedStage\)\)/u);
-  assert.match(board, /onChange=\{\(event\) => board\.chooseNarrowStage\(event\.target\.value as AdmissionsPipelineStage\)\}/u);
+  // Что открытый этап и выбор «Этап» берутся из адреса, проверяет разметка в tests/ui-next-pipelines.test.mjs.
   // Список, последовавший за карточкой после ответа сервера, тоже пишет адрес.
   assert.match(board, /function showStage\(stage: AdmissionsPipelineStage\) \{\s*chooseNarrowStage\(columnFor\(stage, direction\)\);\s*\}/u);
   // Поздний ответ сервера после ухода с доски не пишет `?stage=` в чужой адрес.

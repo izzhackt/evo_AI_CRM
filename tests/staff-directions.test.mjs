@@ -143,6 +143,7 @@ test("drift guard: the current database definitions hold exactly the file's dire
     "function platform.admissions_direction_summary_v1 (183)",
     "function platform.import_sales_report_row_v1 (304)",
     "function platform.set_student_case_direction_v1 (292)",
+    "function platform.staff_admissions_completed_cases_v1 (463)",
     "function platform.staff_admissions_pipeline_board_v1 (191)",
     "function platform.staff_organizational_details_save (154)",
     "function platform.staff_student_applications_v1 (177)",

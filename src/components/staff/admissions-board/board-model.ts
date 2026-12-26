@@ -1,6 +1,6 @@
 import type { BoardServerPosition } from "@/components/staff/board/board-undo";
 import type { MoveCasePipelineActionStatus } from "@/lib/platform-admissions-pipeline-actions";
-import type { AdmissionsPipelineRow, AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
+import type { ADMISSIONS_COMPLETED_COLUMN, AdmissionsPipelineRow, AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 import { stageLabel } from "@/lib/admissions-pipeline-steps";
 
 /**
@@ -23,6 +23,21 @@ export const MESSAGES: Record<Exclude<MoveCasePipelineActionStatus, "saved"> | "
 
 /** A lost response is not a confirmed move: the card reverts like any refusal. */
 export const NO_RESPONSE = { status: "no_response" } as const;
+
+/**
+ * Колонки доски: этапы и «Успешно завершённые» (26.12.2026) — не этап дела, а дела, закрытые «Поступил»; перетаскивание
+ * в неё и пункт меню открывают «Завершить дело».
+ */
+export type AdmissionsBoardColumn = AdmissionsPipelineStage | typeof ADMISSIONS_COMPLETED_COLUMN;
+export type CompletedColumnData = Readonly<{
+  label: string;
+  rows: readonly AdmissionsPipelineRow[];
+  /** Список не прочитался: колонка есть и говорит об этом. */
+  unavailable: boolean;
+  truncated: boolean;
+  /** Показывать ли пункт меню карточки; перетаскивание без права получает отказ с объяснением. */
+  canComplete: boolean;
+}>;
 
 export type MoveTarget =
   | Readonly<{ remove: true }>

@@ -1,4 +1,4 @@
-import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "../platform-admissions-pipeline-contract.ts";
+import { ADMISSIONS_COMPLETED_COLUMN, ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "../platform-admissions-pipeline-contract.ts";
 import { isPlatformApplicationCountryCode } from "../platform-application-contract.ts";
 import { ADMISSIONS_PIPELINE_ALL_COUNTRIES, admissionsPipelineCountryGroup } from "./admissions-pipeline-country.ts";
 
@@ -22,7 +22,8 @@ const VALID: Readonly<Record<string, (value: string) => boolean>> = Object.freez
   country: (value) => value === ADMISSIONS_PIPELINE_ALL_COUNTRIES || admissionsPipelineCountryGroup(value) !== null
     || isPlatformApplicationCountryCode(value),
   curator: (value) => UUID.test(value),
-  stage: (value) => (ADMISSIONS_PIPELINE_STAGES as readonly string[]).includes(value),
+  // Этап телефона или колонка «Успешно завершённые».
+  stage: (value) => value === ADMISSIONS_COMPLETED_COLUMN || (ADMISSIONS_PIPELINE_STAGES as readonly string[]).includes(value),
   // Фильтры 04.12.2026 (`admissions-board-filters.ts`); `tag` — единственный повторяемый параметр.
   tag: (value) => UUID.test(value),
   intake: (value) => [...value].length <= 80 && !CONTROL.test(value),

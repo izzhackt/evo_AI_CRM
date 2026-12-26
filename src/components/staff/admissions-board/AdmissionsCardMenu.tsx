@@ -17,11 +17,14 @@ const MENU_ITEM_CLASS = "flex min-h-11 w-full items-center rounded-nav px-2 text
  * воронки» с подтверждением. «Открыть дело» в меню нет: дело
  * открывает имя на карточке.
  */
-export function AdmissionsCardMenu({ row, direction, onMove }: Readonly<{
+export function AdmissionsCardMenu({ row, direction, onMove, completeLabel = null, onComplete }: Readonly<{
   row: AdmissionsPipelineRow;
   /** Направление доски (фильтр «Страна»); шаги, которых нет на доске самого дела, меню не предлагает. */
   direction: string | null;
   onMove: (target: MoveTarget) => void;
+  /** Колонка завершённых этой доски (26.12.2026): пункт после шагов открывает «Завершить дело». */
+  completeLabel?: string | null;
+  onComplete?: () => void;
 }>) {
   const removeTriggerRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -76,6 +79,11 @@ export function AdmissionsCardMenu({ row, direction, onMove }: Readonly<{
               {step.label}
             </button>
           ))}
+          {completeLabel && onComplete ? (
+            <button type="button" className={MENU_ITEM_CLASS} onClick={() => { close(); onComplete(); }}>
+              {completeLabel}…
+            </button>
+          ) : null}
           <hr className="my-1 border-border" />
           {confirmingRemove ? (
             <div role="group" aria-labelledby={confirmTextId} className="rounded-nav bg-danger-weak p-2">

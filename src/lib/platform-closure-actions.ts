@@ -16,6 +16,7 @@ import { requirePlatformStaffActor } from "./platform-guards";
 import {
   PlatformClosureError,
   closureNoteInput,
+  readCaseClosure,
   parseCaseCloseOutcome,
   parseClosureUuid,
   parseClosureVersion,
@@ -40,8 +41,14 @@ export type ClosureActionState<Receipt> = Readonly<{
 export type LeadClosureActionState = ClosureActionState<LeadClosureReceipt>;
 export type CaseClosureActionState = ClosureActionState<CaseClosureReceipt>;
 
+/** Можно ли завершить дело прямо сейчас и какой у него версии — для «Завершить дело» с доски. */
+export type CaseCompletionCheck =
+  | Readonly<{ status: "ready"; version: string }>
+  | Readonly<{ status: "refused"; message: string }>;
+
 const LEAD_FIELDS = ["lead_id", "expected_version", "closed", "reason", "note", "request_id"] as const;
 const CASE_FIELDS = ["student_case_id", "expected_version", "closed", "outcome", "note", "request_id"] as const;
+const CASE_COMPLETION_UNAVAILABLE = "Не удалось проверить дело. Обновите страницу.";
 
 function refusal<Receipt>(
   kind: "lead" | "case",
@@ -118,5 +125,24 @@ export async function caseClosureAction(
     return { status: "saved", requestId: randomUUID(), message: closureOutcome("saved", "case", flag), receipt };
   } catch (error) {
     return refusal("case", flag, error instanceof PlatformClosureError ? error.status : "unavailable", requestId);
+  }
+}
+
+/**
+ * Доска «Воронка поступления» (26.12.2026): дело перетащили в «Успешно завершённые». Версию и право читаем перед окном,
+ * а не берём из доски (она могла устареть). Решает всё равно SQL при самой записи.
+ */
+export async function caseCompletionCheckAction(studentCaseId: string): Promise<CaseCompletionCheck> {
+  const actor = await requirePlatformStaffActor();
+  const refused = (message: string | null): CaseCompletionCheck => ({ status: "refused", message: message ?? CASE_COMPLETION_UNAVAILABLE });
+  if (isStaffPreview(actor)) return refused(closureOutcome("preview", "case", true));
+  if (!staffHasPermission(actor, "case.lifecycle.change")) return refused(closureOutcome("forbidden", "case", true));
+  try {
+    const closure = await readCaseClosure(actor, studentCaseId);
+    if (closure.state !== "active") return refused("Дело уже не в работе — обновите страницу.");
+    if (!closure.canChange) return refused(closureOutcome("forbidden", "case", true));
+    return { status: "ready", version: closure.admissionsVersion };
+  } catch {
+    return refused(CASE_COMPLETION_UNAVAILABLE);
   }
 }

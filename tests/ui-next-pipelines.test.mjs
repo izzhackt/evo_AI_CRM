@@ -218,6 +218,48 @@ test("«Воронка поступления»: одна доска без вк
   assert.doesNotMatch(next, /aria-label="Очереди на проверку"/u);
 });
 
+/** Разметка колонки доски: от открывающего `<section` с этим атрибутом до следующей колонки. */
+const sectionOf = (html, attribute) => {
+  const at = html.indexOf(attribute);
+  assert.ok(at >= 0, `есть колонка ${attribute}`);
+  const start = html.lastIndexOf("<section", at);
+  const next = html.indexOf("<section", at);
+  return html.slice(start, next < 0 ? html.length : next);
+};
+
+test("«Воронка поступления» Малайзии (26.12.2026): «Успешно завершённые» после «Прибыл», пункт меню — тому, кто может завершить дело", () => {
+  const board = mainOf(nextBoards.get("next-admissions-my"));
+  const columns = all(board, /<section[^>]*data-testid="v3-admissions-(?:pipeline|completed)-column"[^>]*data-stage-tone="([a-z_]+)"/gu);
+  assert.equal(columns.length, all(board, /data-testid="v3-admissions-pipeline-column"/gu).length + 1);
+  assert.match(board, /data-testid="v3-admissions-pipeline-column" data-stage="arrived"[\s\S]*data-testid="v3-admissions-completed-column"/u, "после «Прибыл»");
+  const completed = sectionOf(board, 'data-testid="v3-admissions-completed-column"');
+  assert.equal(count(completed, /data-testid="v3-admissions-completed-card"/gu), 2);
+  assert.doesNotMatch(completed, /v3-admissions-pipeline-move/u, "завершённые не двигаются: меню нет");
+  // Каждая ссылка на дело — и завершённое — помнит доску, с которой открыли.
+  const links = all(board, /href="(\/profile\?case=[^"]+)"/gu).map((href) => new URL(href.replace(/&amp;/gu, "&"), "https://x.invalid").searchParams.get("returnTo"));
+  assert.ok(links.length > 2);
+  for (const returnTo of links) assert.equal(returnTo, "/admissions-pipeline?country=MY");
+  // Пункт меню «…» есть на каждой карточке этапа у того, кто может завершить дело, и ни у кого без права.
+  const menuItems = (html) => count(html, /<button type="button" class="[^"]*">Успешно завершённые…<\/button>/gu);
+  assert.equal(menuItems(board), count(board, /data-testid="v3-admissions-pipeline-card"/gu));
+  assert.ok(menuItems(board) > 0);
+  assert.equal(menuItems(nextBoards.get("next-admissions-my-staff")), 0);
+  assert.match(nextBoards.get("next-admissions-my-staff"), /data-testid="v3-admissions-completed-column"/u, "колонку он видит");
+  // «Все страны» и Китай — без колонки.
+  for (const name of ["next-admissions", "next-admissions-cn"]) assert.doesNotMatch(nextBoards.get(name), /v3-admissions-completed-column/u, name);
+});
+
+test("«Воронка поступления» на телефоне: этап из адреса `?stage=` открыт и выбран в «Этапе» — и «Успешно завершённые» тоже", () => {
+  // Выбор «Этап» — внутри доски (в форме «Добавить студента» свой список этапов).
+  const selected = (html) => html.slice(html.indexOf('data-testid="v3-admissions-pipeline-board"')).match(/<option value="([a-z_]+)" selected="">/u)?.[1];
+  const visible = (html) => all(html, /<section[^>]*data-stage-tone="([a-z_]+)" class="min-w-0 rounded-card block/gu);
+  assert.equal(selected(nextBoards.get("next-admissions-stage")), "ready_to_submit");
+  assert.deepEqual(visible(nextBoards.get("next-admissions-stage")), ["ready_to_submit"]);
+  const completed = nextBoards.get("next-admissions-my-completed");
+  assert.equal(selected(completed), "completed");
+  assert.match(sectionOf(completed, 'data-testid="v3-admissions-completed-column"'), /class="min-w-0 rounded-card block/u);
+});
+
 test("«Воронка поступления»: общее число студентов сверху совпадает со всеми делами под фильтром, включая скрытые за «Показать ещё»", () => {
   const cards = (html) => all(html, /data-student-case-id="([^"]+)"/gu).length;
   const visibleCards = (html) => count(html, /data-testid="v3-admissions-pipeline-card"/gu);
@@ -294,7 +336,10 @@ test("«Воронка поступления»: перетаскивание �
   assert.equal(lock.packages["node_modules/@dnd-kit/core"].license, "MIT");
   const card = read("src/components/staff/admissions-pipeline-next/AdmissionsCardNext.tsx");
   assert.match(card, /useDraggable\(\{ id: row\.studentCaseId/u);
-  assert.match(card, /<AdmissionsCardMenu row=\{row\} direction=\{direction\} onMove=\{onMove\} \/>/u, "то же меню");
+  for (const name of ["next-admissions", "next-admissions-my"]) {
+    const html = nextBoards.get(name);
+    assert.equal(count(html, /data-testid="v3-admissions-pipeline-move"/gu), count(html, /data-testid="v3-admissions-pipeline-card"/gu), `${name}: меню у каждой карточки`);
+  }
   const board = read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx");
   // Мышь и палец — разные датчики: `PointerSensor` перехватывает и касание (`pointerdown` приходит раньше `touchstart`), `TouchSensor` с удержанием
   // тогда не срабатывает никогда, а жест забирает прокрутка и отменяет перетаскивание (CDP-проверка в pipelines-next-static-render.cjs).
@@ -652,11 +697,10 @@ test("«Воронка поступления» (25.11.2026): «Страна» �
 });
 
 test("«Воронка поступления» (26.11.2026): длинная колонка — первые 20 дел и «Показать ещё»; куратор на карточке — видимым коротким именем, без круга с инициалами", () => {
-  const column = read("src/components/staff/admissions-pipeline-next/AdmissionsColumnNext.tsx");
-  assert.match(column, /const COLUMN_STEP = 20;/u);
-  assert.match(column, /\{rows\.slice\(0, limit\)\.map\(/u);
-  assert.match(column, /data-testid="v3-admissions-column-more"/u);
-  assert.match(column, /useDroppable\(\{ id: stage/u, "бросить можно и на свёрнутую колонку");
+  const documents = sectionOf(nextBoards.get("next-admissions-volume"), 'data-stage="documents"');
+  assert.equal(count(documents, /data-testid="v3-admissions-pipeline-card"/gu), 20, "первые 20 дел");
+  assert.match(documents, /data-testid="v3-admissions-column-more"/u, "остальные — по кнопке");
+  assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsColumnNext.tsx"), /useDroppable\(\{ id: stage/u, "бросить можно и на свёрнутую колонку");
   // Решение владельца 06.11.2026 (подтверждено 27.11): «Умут М.» — видимый текст карточки; «страна · вуз» — своя строка.
   // 07.12.2026 владелец убрал круги с инициалами («БЖ», «АМ», «УМ») везде: у куратора на карточке только имя.
   const card = read("src/components/staff/admissions-pipeline-next/AdmissionsCardNext.tsx");

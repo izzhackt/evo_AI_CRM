@@ -60,10 +60,9 @@ test("#7: куратор на карточке доски — коротким �
   assert.equal(shortPersonName("Умут Синтетический"), "Умут С.");
   assert.equal(shortPersonName("Администратор"), "Администратор");
   assert.equal(shortPersonName("Администратор (синтетический)"), "Администратор (синтетический)");
-  // Доска передаёт возврат всем карточкам и «поднятой» карточке перетаскивания.
+  // Что все карточки доски несут возврат, проверяет разметка в tests/ui-next-pipelines.test.mjs.
   const boardSource = read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx");
   assert.match(boardSource, /admissionsBoardReturnHref\(\{/u);
-  assert.equal([...boardSource.matchAll(/returnTo=\{returnTo\}/gu)].length, 2);
   assert.doesNotMatch(read("src/components/staff/admissions-board/board-model.ts"), /tab=route/u, "вкладка «Вузы» больше не зашита в ссылку доски");
 });
 

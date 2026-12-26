@@ -239,6 +239,10 @@ const NEXT_SCENARIOS = {
   "next-sales-search-handed": { page: "sales", search: `q=${encodeURIComponent("Алина")}` },
   // `?lead=` указывает на лида, которого в чтении нет (закрыт, удалён, старая ссылка): строка о том, почему, и ссылка на «Закрытые».
   "next-sales-lead-missing": { page: "sales", search: `lead=${leadId(900)}` },
+  // «Успешно завершённые» на доске Малайзии (26.12.2026): обычная, этап телефона из адреса и сотрудник без права завершать дело.
+  "next-admissions-my": { page: "admissions", search: "country=MY" },
+  "next-admissions-my-completed": { page: "admissions", search: "country=MY&stage=completed" },
+  "next-admissions-my-staff": { page: "admissions", search: "country=MY", actor: "staff" },
   // Другие миры: сотрудник, просмотр роли и администратор (имена прежние).
   ...Object.fromEntries(["sales", "sales-closed", "admissions"].flatMap((name) => [
     [`staff-cookie-${name}`, { ...SCENARIOS[name], actor: "staff" }],

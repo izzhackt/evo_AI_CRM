@@ -112,6 +112,11 @@ function row(n, fields) {
   };
 }
 const CURATOR_TWO = { currentCuratorMembershipId: CURATOR_B, currentCuratorDisplayName: "Куратор Два" };
+// «Успешно завершённые» (26.12.2026): дела Малайзии, закрытые «Поступил».
+const COMPLETED_ROWS = [
+  row(21, { studentDisplayName: "Жибек Финальная", targetCountry: "MY", primaryInstitutionName: "Taylor's University", pipelineStage: "arrived", intakeLabel: "Осень 2026" }),
+  row(22, { studentDisplayName: "Азамат Приехавший", targetCountry: "MY", primaryInstitutionName: "UCSI University", pipelineStage: "visa", ...CURATOR_TWO }),
+];
 const ADMISSIONS_ROWS = [
   row(1, { studentDisplayName: "Айжан Примерова", targetCountry: "CN", primaryInstitutionName: "Пекинский университет языка и культуры", pipelineStage: "new", awaitingAck: true, intakeLabel: "Осень 2027" }),
   row(2, { studentDisplayName: "Тимур Образцов", targetCountry: "MY", pipelineStage: "new", ...CURATOR_TWO }),
@@ -307,6 +312,7 @@ const STUBS = {
         receipt: { leadId: id, lifecycle: closed ? "closed" : "open", reason, note, workflowVersion: String(form.get("expected_version")), changedAt } };
     },
     caseClosureAction: async (previous) => ({ ...previous, status: "unavailable", message: "Не удалось подтвердить. Повторите: повтор не выполнит действие дважды." }),
+    caseCompletionCheckAction: async () => ({ status: "ready", version: "1" }),
   },
   "@/lib/platform-closure": {
     parseClosedLeadsCursor: (value) => (typeof value === "string" && value !== "" ? value : null),
@@ -322,6 +328,7 @@ const STUBS = {
         .map((one) => ({ ...one, pipelineStage: pipeline.get(one.studentCaseId).stage })),
       truncated: false,
     }),
+    readAdmissionsCompletedCases: async () => ({ rows: COMPLETED_ROWS, truncated: false }),
   },
   // Теги и сведения доски (397): у доски замера поиска — теги на карточках; у остальных сценариев, как прежде без базы, сведений нет.
   "@/lib/v3/case-tags-source": {

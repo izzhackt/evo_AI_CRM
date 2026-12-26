@@ -263,7 +263,7 @@ const WA_TAB_HREFS = { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?
 const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, waitingSinceIso: null, awaitingReplyFor: null }));
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
-  // Instagram (475): тот же помощник, что в WhatsApp, без ночного автоответчика.
+  // Instagram (476): тот же помощник, что в WhatsApp, без ночного автоответчика.
   "chat-instagram": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed", channel: "instagram" } }) },
   // Присутствие других сотрудников в диалоге (готовый список вместо Realtime; сеть этот стенд не проверяет).
   "chat-presence": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }), presencePreview: [PEER_AIKUL] },

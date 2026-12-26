@@ -489,7 +489,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     }
     await context.close();
   }
-  // Instagram (475): помощник как в WhatsApp, но строки ночного автоответчика нет — в WhatsApp она есть.
+  // Instagram (476): помощник как в WhatsApp, но строки ночного автоответчика нет — в WhatsApp она есть.
   for (const [name, autoreplyLines] of [["inbox-chat", 1], ["inbox-chat-instagram", 0]]) {
     const { context, page } = await open(name, "d1280");
     const trigger = page.locator("[data-testid=v3-ai-capsule]");

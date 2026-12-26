@@ -247,7 +247,7 @@ export function InboxAiAssistant({
   fieldHasText: boolean;
   /** Добавляет текст в поле ответа и ставит туда фокус; ничего не отправляет. */
   onInsert: (text: string) => void;
-  /** Ночной автоответчик этого чата; в Instagram его нет (475). */
+  /** Ночной автоответчик этого чата; в Instagram его нет (476). */
   autoreply?: boolean;
 }>) {
   const titleId = useId();

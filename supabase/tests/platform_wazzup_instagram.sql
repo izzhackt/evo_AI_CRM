@@ -314,14 +314,14 @@ SELECT pg_temp.a472_assert((SELECT l.source_key = 'instagram' AND l.current_owne
   WHERE c.id = pg_temp.a472_conv('ig:commenter_2')), 'the card waits as an Instagram lead');
 \endif
 
--- 12. Migration 475: the chat assistant works in an Instagram chat as in WhatsApp; the night autoresponder, the agents and
+-- 12. Migration 476: the chat assistant works in an Instagram chat as in WhatsApp; the night autoresponder, the agents and
 -- the dossier still do not (they use the shared gates, asserted above). A student who declined AI keeps it refused.
-SELECT to_regprocedure('platform_private.ai_assistant_consent_allowed(uuid,uuid)') IS NOT NULL AS a475 \gset
-\if :a475
+SELECT to_regprocedure('platform_private.ai_assistant_consent_allowed(uuid,uuid)') IS NOT NULL AS a476 \gset
+\if :a476
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform_private.ai_settings (organization_id) VALUES (pg_temp.a472_id(1)) ON CONFLICT (organization_id) DO NOTHING;
 UPDATE platform_private.ai_settings SET gemini_consent_at = now(), gemini_consent_by = pg_temp.a472_id(301),
-  gemini_consent_text_version = 'a475' WHERE organization_id = pg_temp.a472_id(1);
+  gemini_consent_text_version = 'a476' WHERE organization_id = pg_temp.a472_id(1);
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.a472_assert(
   NOT platform_private.ai_agent_conversation_ai_allowed(pg_temp.a472_id(1), :'a472_c'::UUID)
@@ -329,37 +329,37 @@ SELECT pg_temp.a472_assert(
   AND platform_private.ai_assistant_consent_allowed(pg_temp.a472_id(1), :'a472_c'::UUID)
   AND platform_private.ai_assistant_transport_allowed(pg_temp.a472_id(1), :'a472_c'::UUID), 'only the assistant');
 SELECT pg_temp.a472_as(:'a472_claims', format('SELECT platform.ai_agent_ticket_v1(%L, ''answer'', %L)',
-  pg_temp.a472_id(1), :'a472_c')) AS a475_ticket \gset
-SELECT pg_temp.a472_assert(:'a475_ticket'::JSONB ->> 'conversationId' = :'a472_c', 'ticket: ' || :'a475_ticket');
-SELECT platform_ai_agent.redeem_ticket_v1(:'a475_ticket'::JSONB ->> 'ticket', 'answer') AS a475_redeem \gset
-SELECT platform_ai_agent.conversation_context_v1((:'a475_redeem'::JSONB ->> 'redemptionId')::UUID) AS a475_context \gset
-SELECT pg_temp.a472_assert(:'a475_context'::JSONB ->> 'conversationId' = :'a472_c'
-  AND jsonb_array_length(:'a475_context'::JSONB -> 'messages') > 0, 'the assistant reads the chat: ' || :'a475_context');
+  pg_temp.a472_id(1), :'a472_c')) AS a476_ticket \gset
+SELECT pg_temp.a472_assert(:'a476_ticket'::JSONB ->> 'conversationId' = :'a472_c', 'ticket: ' || :'a476_ticket');
+SELECT platform_ai_agent.redeem_ticket_v1(:'a476_ticket'::JSONB ->> 'ticket', 'answer') AS a476_redeem \gset
+SELECT platform_ai_agent.conversation_context_v1((:'a476_redeem'::JSONB ->> 'redemptionId')::UUID) AS a476_context \gset
+SELECT pg_temp.a472_assert(:'a476_context'::JSONB ->> 'conversationId' = :'a472_c'
+  AND jsonb_array_length(:'a476_context'::JSONB -> 'messages') > 0, 'the assistant reads the chat: ' || :'a476_context');
 SELECT pg_temp.a472_as(:'a472_claims', format('SELECT platform.ai_agent_memory_v1(%L, %L)', pg_temp.a472_id(1), :'a472_c'))
-  AS a475_memory \gset
-SELECT pg_temp.a472_assert(:'a475_memory'::JSONB ->> 'studentAiAllowed' = 'true', 'memory: ' || :'a475_memory');
+  AS a476_memory \gset
+SELECT pg_temp.a472_assert(:'a476_memory'::JSONB ->> 'studentAiAllowed' = 'true', 'memory: ' || :'a476_memory');
 SELECT pg_temp.a472_as(:'a472_claims', format('SELECT platform.ai_agent_answer_current_v1(%L, %L, ''reply'')',
-  pg_temp.a472_id(1), :'a472_c')) AS a475_answer \gset
-SELECT pg_temp.a472_assert(NOT (COALESCE(:'a475_answer'::JSONB, '{}'::JSONB) ? 'error'), 'saved answer: ' || :'a475_answer');
+  pg_temp.a472_id(1), :'a472_c')) AS a476_answer \gset
+SELECT pg_temp.a472_assert(NOT (COALESCE(:'a476_answer'::JSONB, '{}'::JSONB) ? 'error'), 'saved answer: ' || :'a476_answer');
 -- WhatsApp is as before, and the owner's switch for passing texts to AI refuses the Instagram chat too.
 SELECT pg_temp.a472_as(:'a472_claims', format('SELECT platform.ai_agent_ticket_v1(%L, ''answer'', %L)',
-  pg_temp.a472_id(1), :'a472_w')) AS a475_wa_ticket \gset
-SELECT pg_temp.a472_assert(:'a475_wa_ticket'::JSONB ->> 'conversationId' = :'a472_w', 'WhatsApp ticket: ' || :'a475_wa_ticket');
+  pg_temp.a472_id(1), :'a472_w')) AS a476_wa_ticket \gset
+SELECT pg_temp.a472_assert(:'a476_wa_ticket'::JSONB ->> 'conversationId' = :'a472_w', 'WhatsApp ticket: ' || :'a476_wa_ticket');
 SET LOCAL session_replication_role = replica;
 UPDATE platform_private.whatsapp_transport_state SET gemini_enabled = FALSE WHERE organization_id = pg_temp.a472_id(1);
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.a472_as(:'a472_claims', format('SELECT platform.ai_agent_ticket_v1(%L, ''answer'', %L)',
-  pg_temp.a472_id(1), :'a472_c')) AS a475_off \gset
-SELECT pg_temp.a472_assert(:'a475_off'::JSONB ->> 'message' = 'wazzup_ai_off', 'switch off: ' || :'a475_off');
+  pg_temp.a472_id(1), :'a472_c')) AS a476_off \gset
+SELECT pg_temp.a472_assert(:'a476_off'::JSONB ->> 'message' = 'wazzup_ai_off', 'switch off: ' || :'a476_off');
 SET LOCAL session_replication_role = replica;
 UPDATE platform_private.whatsapp_transport_state SET gemini_enabled = TRUE WHERE organization_id = pg_temp.a472_id(1);
 SET LOCAL session_replication_role = origin;
 -- The night autoresponder switched on: an Instagram message is refused before its log, a WhatsApp one gets a decision.
-SELECT id AS a475_ig_msg FROM platform.communication_messages WHERE conversation_id = :'a472_c' AND direction = 'inbound'
+SELECT id AS a476_ig_msg FROM platform.communication_messages WHERE conversation_id = :'a472_c' AND direction = 'inbound'
 ORDER BY created_at DESC LIMIT 1 \gset
-SELECT id AS a475_wa_msg FROM platform.communication_messages WHERE conversation_id = :'a472_w' AND direction = 'inbound'
+SELECT id AS a476_wa_msg FROM platform.communication_messages WHERE conversation_id = :'a472_w' AND direction = 'inbound'
 ORDER BY created_at DESC LIMIT 1 \gset
-SELECT platform_private.ai_autosend_settings_row(pg_temp.a472_id(1)) IS NOT NULL AS a475_row \gset
+SELECT platform_private.ai_autosend_settings_row(pg_temp.a472_id(1)) IS NOT NULL AS a476_row \gset
 SET LOCAL session_replication_role = replica;
 UPDATE platform_private.ai_autosend_settings SET enabled = TRUE, shadow_mode = TRUE, enabled_at = clock_timestamp(),
   responsible_membership_id = pg_temp.a472_id(301),
@@ -369,35 +369,35 @@ UPDATE platform_private.ai_autosend_settings SET enabled = TRUE, shadow_mode = T
 WHERE organization_id = pg_temp.a472_id(1);
 SET LOCAL session_replication_role = origin;
 SELECT platform_ai_agent.autosend_due_v1(jsonb_build_array(
-  jsonb_build_object('conversationId', :'a472_c', 'messageId', :'a475_ig_msg'),
-  jsonb_build_object('conversationId', :'a472_w', 'messageId', :'a475_wa_msg'))) AS a475_due \gset
+  jsonb_build_object('conversationId', :'a472_c', 'messageId', :'a476_ig_msg'),
+  jsonb_build_object('conversationId', :'a472_w', 'messageId', :'a476_wa_msg'))) AS a476_due \gset
 SELECT pg_temp.a472_assert(
-  jsonb_path_exists(:'a475_due'::JSONB, '$.items[*] ? (@.conversationId == $c && @.reasonCode == "instagram")',
+  jsonb_path_exists(:'a476_due'::JSONB, '$.items[*] ? (@.conversationId == $c && @.reasonCode == "instagram")',
     jsonb_build_object('c', :'a472_c'))
   AND NOT EXISTS (SELECT 1 FROM platform_private.ai_autosend_log WHERE conversation_id = :'a472_c')
   AND EXISTS (SELECT 1 FROM platform_private.ai_autosend_log WHERE conversation_id = :'a472_w'),
-  'autoresponder: ' || :'a475_due');
+  'autoresponder: ' || :'a476_due');
 -- The new-message poll (chat memory) sees the Instagram chat. The cursor sits just before its message, so leftovers of
 -- other suites cannot push it off the page.
-SELECT created_at - INTERVAL '1 millisecond' AS a475_before FROM platform.communication_messages
-WHERE id = :'a475_ig_msg' \gset
-SELECT platform_ai_agent.inbound_since_v1(:'a475_before'::TIMESTAMPTZ, '00000000-0000-0000-0000-000000000000', 500)
-  AS a475_since \gset
-SELECT pg_temp.a472_assert(jsonb_path_exists(:'a475_since'::JSONB, '$.items[*] ? (@.messageId == $m)',
-  jsonb_build_object('m', :'a475_ig_msg')), 'memory poll: ' || :'a475_since');
+SELECT created_at - INTERVAL '1 millisecond' AS a476_before FROM platform.communication_messages
+WHERE id = :'a476_ig_msg' \gset
+SELECT platform_ai_agent.inbound_since_v1(:'a476_before'::TIMESTAMPTZ, '00000000-0000-0000-0000-000000000000', 500)
+  AS a476_since \gset
+SELECT pg_temp.a472_assert(jsonb_path_exists(:'a476_since'::JSONB, '$.items[*] ? (@.messageId == $m)',
+  jsonb_build_object('m', :'a476_ig_msg')), 'memory poll: ' || :'a476_since');
 -- The lead of this chat has a student who declined AI: the assistant is refused, like in WhatsApp.
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.student_cases (organization_id, source_key, student_display_name, current_scope_id, current_scope_version,
   canonical_lead_id, responsible_sales_membership_id)
-VALUES (pg_temp.a472_id(1), 'a475-fictional', 'A475 Fictional student', pg_temp.a472_id(401), 1, :'a472_wl'::UUID,
+VALUES (pg_temp.a472_id(1), 'a476-fictional', 'A476 Fictional student', pg_temp.a472_id(401), 1, :'a472_wl'::UUID,
   pg_temp.a472_id(301));
 SET LOCAL session_replication_role = origin;
 CREATE OR REPLACE FUNCTION platform_private.ai_agent_student_ai_allowed(p_organization_id UUID, p_student_case_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS 'SELECT FALSE';
 SELECT pg_temp.a472_as(:'a472_claims', format('SELECT platform.ai_agent_ticket_v1(%L, ''answer'', %L)',
-  pg_temp.a472_id(1), :'a472_c')) AS a475_refused \gset
-SELECT pg_temp.a472_assert(:'a475_refused'::JSONB ->> 'message' = 'ai_consent_missing', 'declined: ' || :'a475_refused');
-\echo A475_INSTAGRAM_ASSISTANT_SECTION_PASSED
+  pg_temp.a472_id(1), :'a472_c')) AS a476_refused \gset
+SELECT pg_temp.a472_assert(:'a476_refused'::JSONB ->> 'message' = 'ai_consent_missing', 'declined: ' || :'a476_refused');
+\echo A476_INSTAGRAM_ASSISTANT_SECTION_PASSED
 \endif
 
 SELECT 'A472_WAZZUP_INSTAGRAM_SUITE_PASSED' AS a472_suite_marker;

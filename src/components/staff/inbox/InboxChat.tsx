@@ -92,7 +92,7 @@ export type InboxChatData = Readonly<{
   notes?: readonly InboxNote[];
   /** Поле «Добавить заметку»; null — писать заметку здесь нельзя. */
   noteComposer?: Readonly<{ leadId: string; requestId: string }> | null;
-  /** Чат Instagram (472): ответ не длиннее 1000 знаков и без PDF. Помощник тот же, что в WhatsApp (475); автоответчика нет. */
+  /** Чат Instagram (472): ответ не длиннее 1000 знаков и без PDF. Помощник тот же, что в WhatsApp (476); автоответчика нет. */
   channel?: "instagram";
   readAt: string;
   pulse: string;

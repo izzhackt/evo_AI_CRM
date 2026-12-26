@@ -259,6 +259,8 @@ export const AI_ERROR_COPY: Readonly<Record<string, string>> = Object.freeze({
   // Текст агента (errors.py): лимит поднимать бесполезно — сменить модель или цены.
   model_unpriced: "Модель без цены — выберите модель в настройках или обновите цены.",
   gemini_billing: "Закончился оплаченный баланс Gemini. Пополните его в Google Cloud.",
+  claude_billing: "Закончился оплаченный баланс Claude. Пополните его в Claude Console.",
+  claude_auth: "Claude не принял ключ EVO — проверьте ключ на сервере.",
   gemini_quota_day: "Дневной лимит запросов к модели исчерпан.",
   stale_answer: "Переписка изменилась. Обновите ответ перед использованием.",
   forbidden: "Помощник недоступен в этом чате.",
@@ -286,7 +288,8 @@ export function aiErrorBlocked(code: string): code is AiBlockedCode {
 
 /** Ошибки, после которых «Повторить» имеет смысл сразу. */
 export function aiErrorRetryable(code: string): boolean {
-  return !aiErrorBlocked(code) && !["gemini_billing", "gemini_quota_day", "budget_exhausted"].includes(code);
+  return !aiErrorBlocked(code)
+    && !["gemini_billing", "claude_billing", "claude_auth", "gemini_quota_day", "budget_exhausted"].includes(code);
 }
 
 /**
@@ -306,6 +309,8 @@ export const AI_WINDOW_UNAVAILABLE: Readonly<Record<string, string>> = Object.fr
   model_unpriced: "У выбранной модели нет цены.",
   budget_exhausted: "Месячный лимит расходов на ИИ исчерпан.",
   gemini_billing: "Закончился оплаченный баланс Gemini.",
+  claude_billing: "Закончился оплаченный баланс Claude.",
+  claude_auth: "Claude не принял ключ EVO.",
   gemini_quota_day: "Дневной лимит запросов к модели исчерпан.",
 });
 
@@ -511,8 +516,8 @@ function parseAutosendRoute(values: ReadonlyMap<string, string>): AiAgentRoute |
   });
 }
 
-/** Версия текста согласия на передачу текстов в Gemini (Q4), её видит журнал. */
-export const AI_CONSENT_TEXT_VERSION = "gemini-v1-2026-10-06";
+/** Версия текста согласия на передачу текстов поставщикам ИИ (Q4; с 26.12.2026 — Claude и Gemini), её видит журнал. */
+export const AI_CONSENT_TEXT_VERSION = "claude-v1-2026-12-26";
 
 export type AiDocumentStatus = "queued" | "processing" | "review" | "ready" | "failed" | "superseded";
 export type AiDocument = Readonly<{
@@ -601,6 +606,8 @@ export const AI_DOCUMENT_ERROR_COPY: Readonly<Record<string, string>> = Object.f
   budget_exhausted: "исчерпан месячный лимит расходов на ИИ",
   model_unpriced: "у модели нет цены на сегодня",
   gemini_billing: "закончился оплаченный баланс Gemini",
+  claude_billing: "закончился оплаченный баланс Claude",
+  claude_auth: "Claude не принял ключ EVO",
   gemini_quota_day: "исчерпан дневной лимит запросов к модели",
   storage_unavailable: "файл недоступен в хранилище",
   original_missing: "файл не найден в хранилище",

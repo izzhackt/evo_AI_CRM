@@ -5,6 +5,10 @@
 внутри раздела по-прежнему называется «Включить ИИ-агента» — это текст согласия
 `gemini-v1-2026-10-06`, его слова не менялись.
 
+**С 26.12.2026 (миграция 467):** ответ клиенту готовит Claude (`claude-haiku-5-5`), Gemini читает файлы и строит поиск.
+В `.env.ai-agent` нужен и `EVO_AI_AGENT_ANTHROPIC_API_KEY`; согласие сброшено — admin записывает его заново
+(текст `claude-v1-2026-12-26`), пока этого нет, ИИ-вызовы отклоняются.
+
 **Статус на 2026-10-09:** шаг владельца 4 выполнен 08.10 по его решению в чате
 («Запиши согласие за меня + лимит $9»): согласие `gemini-v1-2026-10-06`
 записано от учётной записи admin владельца, лимит EVO $9 (Google — $10).
@@ -109,6 +113,7 @@ SOPS-архиве «Секреты и доступы ЭВО», никогда в
 | Имя | Фаза | `.env.ai-agent` | `.env.production` | Пусто или нет строки |
 |---|---|---|---|---|
 | `EVO_AI_AGENT_GEMINI_API_KEY` | P1 | обязательно | нет | выпуск с агентом останавливается (`ai_agent_env_incomplete`) |
+| `EVO_AI_AGENT_ANTHROPIC_API_KEY` | P1 | для моделей `claude-*` | нет | выпуск проходит, помощник не отвечает (`claude_auth`) |
 | `EVO_AI_AGENT_DATABASE_URL` | P1 | обязательно | нет | то же |
 | `EVO_AI_AGENT_INTERNAL_SECRET` | P1 | обязательно | то же значение | агент: то же; CRM: окно ИИ пишет «ИИ-агент не подключён к CRM» |
 | `EVO_AI_AGENT_STORAGE_SECRET` | P2 | то же значение | то же значение | брокер `/api/internal/ai-agent/storage/*` отвечает 503, загруженные файлы ждут в очереди |
@@ -161,7 +166,7 @@ SOPS-архиве «Секреты и доступы ЭВО», никогда в
    Пароль только из hex-символов (`openssl rand -hex 32`): он стоит внутри
    `EVO_AI_AGENT_DATABASE_URL`, и `@`, `:`, `/`, `%`, `$` или кавычки ломают адрес.
 3. **Файл секретов.** `install -m 600 -o root -g root /dev/null /opt/evo-crm/.env.ai-agent`,
-   затем заполнить по `deploy/env.ai-agent.example`: ключ Gemini проекта EVO,
+   затем заполнить по `deploy/env.ai-agent.example`: ключ Gemini проекта EVO, ключ Claude,
    `EVO_AI_AGENT_DATABASE_URL` (Supavisor, transaction mode, пользователь
    `evo_ai_agent.<project_ref>`), `EVO_AI_AGENT_INTERNAL_SECRET`
    (`openssl rand -hex 32`) и `EVO_AI_AGENT_AUTOSEND=0`. Тот же
@@ -172,7 +177,7 @@ SOPS-архиве «Секреты и доступы ЭВО», никогда в
    значения и без пробелов по его краям. Compose читает файл буквально (`raw`), так
    что кавычки стали бы частью секрета; controller такой файл отклоняет
    (`ai_agent_env_format_invalid`), не показывая значений.
-4. **Согласие на передачу текстов в Gemini** записывает admin в разделе
+4. **Согласие на передачу текстов ИИ (Claude и Gemini)** записывает admin в разделе
    «Помощник в чате WhatsApp» (карточка «Включить ИИ-агента»; RPC
    `platform.ai_agent_consent_record_v1`). Без него агент запускается, но
    ответов не даёт.

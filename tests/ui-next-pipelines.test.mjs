@@ -602,16 +602,32 @@ test("«Поступления и возвраты»: от 34rem карточк�
   assert.match(read("DESIGN.md"), /SalesCurrencyStack/u, "каталог назвал стопку");
 });
 
-test("role preview of «Воронка продаж» answers with a quiet state instead of the error screen", () => {
-  // Проекция передач отказывает просмотру роли (sales-handoff-source.ts); доска не читает её в просмотре.
-  const page = read("src/app/(staff)/pipeline/page.tsx");
-  const guard = page.indexOf("if (isStaffPreview(actor)) return previewPart();");
-  assert.ok(guard > 0, "preview returns before the board reads");
-  assert.ok(guard < page.indexOf("await readPipelineWorkspace(actor, filters)"), "no handoff read in preview");
-  assert.ok(page.indexOf('return closedLeadsPart(actor, params)') < guard, "closed leads stay available in preview");
-  assert.match(page, /return <PipelinePreviewNextLazy closedHref=\{CLOSED_VIEW_PATH\}/u);
-  assert.match(read("src/components/staff/pipeline-next/PipelineNextPage.tsx"),
-    /data-testid="v3-pipeline-preview">При просмотре роли воронка не показывается\.</u);
+test("«Воронка продаж» в просмотре роли: вместо доски тихая строка и «Закрытые»; передачи и «Неразобранное» не читаются", () => {
+  // Заглушки этих двух чтений (boards-fixtures.cjs) отказывают просмотру роли, как настоящие: прочитай их страница — рендер упадёт.
+  for (const who of ["preview-cookie", "preview-no-cookie"]) {
+    const html = nextBoards.get(`${who}-sales`);
+    assert.match(html, /data-testid="v3-pipeline-preview"/u, who);
+    assert.match(html, /href="\/pipeline\?view=closed"/u, who);
+    assert.match(nextBoards.get(`${who}-sales-closed`), /data-testid="v3-pipeline-closed"/u, `${who}: «Закрытые» читаются и в просмотре`);
+  }
+});
+
+test("«Воронка продаж»: «Неразобранное» первой колонкой; её лиды не стоят второй раз; поиск и «Мои» действуют и на неё", () => {
+  const taken = "dddddddd-3333-4333-8333-000000000003";
+  const hidden = "dddddddd-3333-4333-8333-000000000901";
+  const unsortedCards = (html) => all(html, /data-testid="v3-pipeline-unsorted-card" data-lead-id="([^"]+)"/gu);
+  const html = nextBoards.get("next-sales-unsorted");
+  assert.deepEqual(all(mainOf(html), /data-testid="v3-pipeline-column" data-stage="([^"]+)"/gu).slice(0, 2), ["unsorted", "new"]);
+  assert.deepEqual(unsortedCards(html), [taken, hidden]);
+  assert.ok(nextBoards.get("next-sales").includes(`data-lead-link="${taken}"`), "без колонки лид стоит в «Лид распределён»");
+  assert.ok(!html.includes(`data-lead-link="${taken}"`), "с колонкой — только в ней");
+  assert.ok(html.includes('href="/inbox?conversation=99999999-5555-4555-8555-000000000001"'), "карточка открывает чат");
+  assert.equal(count(mainOf(html), />Взять себе<\/button>/gu), 2);
+  // Поиск находит только неразобранный чат: доска с колонкой, а не «лидов нет».
+  const found = nextBoards.get("next-sales-unsorted-search");
+  assert.doesNotMatch(found, /data-testid="v3-pipeline-no-results"/u);
+  assert.deepEqual(unsortedCards(found), [taken]);
+  assert.doesNotMatch(nextBoards.get("next-sales-unsorted-mine"), /data-stage="unsorted"/u);
 });
 
 test("«Воронка продаж» (26.11.2026): рабочая колонка «Всех этапов» — первые 20 и «Показать ещё»; один этап — список строк по 50", async () => {
@@ -732,19 +748,14 @@ test("«Воронка продаж» (07.12.2026, владелец убрал �
   assert.equal(count(text(mine), /Ответственный: /gu), count(mine, /data-testid="v3-pipeline-card"/gu), "строка ответственного — на каждой карточке («Не назначен», если его нет)");
 });
 
-test("«Воронка продаж»: пустой поиск по видимой доске с учётом фильтров, лид не на доске — сказано почему, замка у этапа нет", async () => {
+test("«Воронка продаж»: пустой поиск с фильтрами говорит об этом; лид из адреса под фильтрами — тоже; замка у этапа нет", async () => {
   const wording = await import("../src/lib/v3/wording.ts");
   assert.equal(wording.pipelineWords.noResults("QA", false), "По запросу «QA» лидов нет");
   assert.equal(wording.pipelineWords.noResults("QA", true), "По запросу «QA» с выбранными фильтрами лидов нет");
   assert.equal(wording.pipelineWords.resetSearch(true), "Сбросить поиск и фильтры");
-  const board = read("src/components/staff/pipeline-next/PipelineBoardNext.tsx");
-  assert.match(board, /const noResults = query !== "" && columns\.every\(\(column\) => column\.inStage\.length === 0\);/u);
-  assert.match(board, /const handedFound = noResults && filteredStage !== "handed_off" && leads\.some/u);
-  assert.match(board, /\{readFiltered \? pipelineWords\.leadFiltered : pipelineWords\.leadMissing\}/u);
+  assert.ok(text(nextBoards.get("next-sales-lead-filtered")).includes(wording.pipelineWords.leadFiltered));
   // Нынешняя передача — запись в «Отчёте продаж» (миграции 174 и 181), этап она не проверяет: значка «условий» у «Лид квалифицирован» нет.
-  const column = read("src/components/staff/pipeline-next/PipelineColumn.tsx");
-  assert.doesNotMatch(column, /marker=\{stage\.gate/u);
-  assert.doesNotMatch(column, /title="Есть условия"/u);
+  assert.doesNotMatch(nextBoards.get("next-sales"), /Есть условия/u);
 });
 
 test("«Воронка продаж»: поиск с выбранным этапом не говорит «лидов нет», когда лид на другом этапе; «передан» не названо причиной пропавшего лида (настоящая страница)", async () => {

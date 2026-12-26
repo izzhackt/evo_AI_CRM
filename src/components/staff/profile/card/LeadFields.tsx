@@ -54,12 +54,13 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
   const [open, setOpen] = useState(false);
   const { save, pending, error } = useSaveLeadFields(conditions.leadId, conditions.revision);
   const block = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDetailsElement>(null);
   const dirty = dirtyGroups(saved, values).length > 0;
   const change = (key: string, value: string) => setValues((previous) => ({ ...previous, [key]: value }));
   // Отчёт продаж ведёт сюда (`#sale-conditions`): дата и оплата лежат под «Ещё поля», поэтому оно раскрывается.
   useEffect(() => {
     if (window.location.hash !== "#sale-conditions") return;
-    setOpen(true);
+    if (more.current) more.current.open = true; // `onToggle` запомнит
     block.current?.scrollIntoView({ block: "start" });
   }, []);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -81,7 +82,7 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
       {before}
       <Rows className="grid gap-2">{PRIMARY_FIELDS.map(row)}</Rows>
       {middle}
-      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <details ref={more} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary className="inline-flex min-h-11 cursor-pointer items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg">
           Ещё поля{filled > 0 ? ` · ${filled}` : ""}
         </summary>

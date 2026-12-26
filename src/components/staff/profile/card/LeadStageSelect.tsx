@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { NativeSelect } from "@/components/ui/native-select";
 import type { PlatformSalesStage, PlatformSalesWorkflowLead } from "@/lib/platform-sales-contract";
@@ -20,9 +20,11 @@ export function LeadStageSelect({ lead, stages, stageTitle }: Readonly<{
     setSeen(lead.stageKey);
     setChoice(lead.stageKey);
   }
-  useEffect(() => {
+  const [handled, setHandled] = useState(state);
+  if (handled !== state) {
+    setHandled(state);
     if (state.status !== "idle" && state.status !== "saved") setChoice(lead.stageKey);
-  }, [lead.stageKey, state]);
+  }
   const listed = stages.some((stage) => stage.key === lead.stageKey);
   const error = state.status === "idle" || state.status === "saved" ? null : WORKFLOW_ERRORS[state.status];
 

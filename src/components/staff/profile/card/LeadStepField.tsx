@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,9 +27,11 @@ export function LeadStepField({ lead, editable, dueLabel, dueWord, openTask }: R
   const [text, setText] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [reason, setReason] = useState("");
-  useEffect(() => {
+  const [handled, setHandled] = useState(state);
+  if (handled !== state) {
+    setHandled(state);
     if (state.status === "saved") setEditing(false);
-  }, [state.status, state.changedAt]);
+  }
   const clearing = text.trim() === "" && lead.nextActionText !== null;
   const open = () => {
     setText(lead.nextActionText ?? "");

@@ -915,6 +915,7 @@ export function InboxChat({
             {chat.noteComposer ? <InboxNoteToggle open={noteOpen} onToggle={() => setNoteOpen((value) => !value)} /> : null}
             {composerTask}
           </> : null}
+          stackNarrow={Boolean(composerTask)}
           disabled={chat.replyAccess === "attention"}
         >
           {chat.replyAccess === "attention" ? (

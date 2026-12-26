@@ -21,14 +21,6 @@ const CASES = [...pages.keys()].filter((name) => name.startsWith("case-"));
 const LEADS = [...pages.keys()].filter((name) => name.startsWith("lead-"));
 const text = (html) => html.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ");
 
-/** Первый блок `KeyFacts` страницы — сводка карточки: сколько в нём данных. */
-function summaryFacts(html) {
-  const start = html.indexOf('data-slot="key-facts"');
-  assert.ok(start > 0, "в сводке есть блок ключевых данных");
-  const block = html.slice(start, html.indexOf("</dl>", start));
-  return [...block.matchAll(/<dt /gu)].length;
-}
-
 test("сценарии собираются: двадцать одно дело (одиннадцать прежних и десять состояний кабинета), семь лидов и три исхода «Интересует»", () => {
   assert.equal(CASES.length, 21);
   assert.equal(LEADS.length, 7);
@@ -84,7 +76,7 @@ test("сводка дела — одна строка «Документы · О
   assert.match(page("lead-potential"), /href="mailto:lead@example\.invalid"/u);
 });
 
-test("карточка лида (26.12.2026): поля правятся на месте слева, заметка и задача — в одном поле ввода справа", () => {
+test("карточка лида (26.12.2026): поля правятся на месте слева, заметка и задача — в ленте справа", () => {
   const early = page("lead-early");
   const fields = early.slice(early.indexOf('data-testid="v3-lead-fields"'));
   // Поля, которые заполняет менеджер, стоят на карточке сразу, без перехода в режим правки.
@@ -92,8 +84,10 @@ test("карточка лида (26.12.2026): поля правятся на м�
   assert.match(early, /<select[^>]*aria-label="Этап"/u, "этап меняется прямо у имени");
   assert.match(early, /<select[^>]*aria-label="Ведёт"/u);
   const composer = early.slice(early.indexOf('data-testid="v3-lead-composer"'));
-  assert.match(composer, /aria-label="Что написать"/u);
-  assert.match(text(composer.slice(0, 1200)), /Заметка[\s\S]*Задача по лиду/u);
+  // Заметка пишется сразу, задача открывается кнопкой рядом; обе — в одной ленте.
+  assert.match(composer, /data-testid="v3-lead-note-composer"/u);
+  assert.match(composer, /data-testid="v3-lead-task"/u);
+  assert.match(text(composer.slice(0, 1800)), /Задача по лиду/u);
   assert.equal(early.split('data-testid="v3-lead-composer"').length - 1, 1, "поле ввода одно");
   // Кнопки «Изменить этап», «Записать следующий шаг» и «Написать» в шапке ушли: всё правится на месте.
   assert.doesNotMatch(early, /data-testid="v3-lead-step-drawer"/u);
@@ -182,6 +176,8 @@ test("пояснения ушли за «?»: на экране нет подс�
   const dial = page("lead-early-dial");
   assert.doesNotMatch(dial, /v3-dial-hint/u);
   assert.match(dial, /<button[^>]*aria-label="Пояснение: набор номера"/u);
+  // Номер и есть кнопка звонка: имя для читалки — «Позвонить <номер>».
+  assert.match(dial, /<button[^>]*aria-label="Позвонить \+996 000 000 002"[^>]*data-testid="v3-dial-button"/u);
   for (const name of CASES) {
     const visible = text(page(name));
     for (const word of ["Открыть документы", "Открыть вузы и программы", "Открыть переписку", "Открыть договор и оплату"]) {

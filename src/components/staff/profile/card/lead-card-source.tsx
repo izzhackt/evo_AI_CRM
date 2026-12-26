@@ -116,8 +116,8 @@ export function leadCardSource(input: LeadWorkPartsInput, c: LeadCardComputed): 
     portal,
     // У лида без дела вкладки «Договор и оплата» нет: подтверждение вручную живёт в панели рядом с «Договор».
     payment: !profile.student && c.gateForms ? (
-      <LeadSheet trigger={paymentLabel} title="Подтверждение вручную" testId="v3-lead-payment">
-        <p className="mb-3 t-body-compact text-fg-2">Для передачи в поступление нужны договор и первый платёж. Подтвердите их здесь, если их нет ни в деле, ни в отчёте продаж.</p>
+      <LeadSheet trigger={paymentLabel} title="Подтверждение вручную" testId="v3-lead-payment"
+        help="Для передачи в поступление нужны договор и первый платёж. Подтвердите их здесь, если их нет ни в деле, ни в отчёте продаж.">
         <HandoffGateForms actor={actor} gate={c.gate} requestIds={input.requestIds} bare />
       </LeadSheet>
     ) : c.handoffEdit ? (

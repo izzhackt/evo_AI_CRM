@@ -14,7 +14,6 @@ import { stageTrack } from "@/lib/v3/stages";
 import type { CaseAgreementReadResult } from "@/lib/v3/case-agreement-source";
 import { cabinetWords } from "@/lib/v3/cabinet-wording";
 import { leadTestWords, source as sourceWord, sourceUnderLabel } from "@/lib/v3/wording";
-import type { SalesHandoffAcknowledgement } from "@/lib/platform-handoff-acknowledgement";
 
 import { DueWord } from "../blocks/DueWord";
 import { StageTrack } from "../blocks/StageTrack";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,9 +24,13 @@ export function LeadOwnerField({ lead, options }: Readonly<{
     setChoice(current);
   }
   const [reason, setReason] = useState("");
-  useEffect(() => {
+  const [handled, setHandled] = useState(state);
+  if (handled !== state) {
+    setHandled(state);
     if (state.status === "saved") setReason("");
-  }, [state.status, state.changedAt]);
+    // Назначение без причины не прошло — в списке снова то, что сохранено; с причиной выбор остаётся для повтора.
+    else if (state.status !== "idle" && lead.currentOwnerMembershipId === null) setChoice(current);
+  }
   const asking = choice !== current && lead.currentOwnerMembershipId !== null;
   const error = state.status === "idle" || state.status === "saved" ? null : WORKFLOW_ERRORS[state.status];
   const submit = (event: FormEvent<HTMLFormElement>) => {

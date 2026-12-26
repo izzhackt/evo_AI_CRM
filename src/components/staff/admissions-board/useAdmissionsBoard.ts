@@ -156,7 +156,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
   // Инициалы куратора различают дела, только когда кураторов на доске
   // несколько и фильтр «Куратор» не выбран.
   const showCurator = query.curator === null
-    && new Set(cards.map((row) => row.currentCuratorMembershipId).filter(Boolean)).size > 1;
+    && new Set([...cards, ...(completed?.rows ?? [])].map((row) => row.currentCuratorMembershipId).filter(Boolean)).size > 1;
   const stages = pipelineStepsFor(direction).map((step) => step.key);
   const boardEmpty = cards.length === 0;
 

@@ -650,8 +650,11 @@ test("«Воронка продаж»: один этап — строки с л�
   ]);
   assert.equal(text(stageList.slice(0, stageList.indexOf("<ul"))), "Лид Следующее действие Ответственный", "заголовки столбцов — без «Источник» и «На этапе»");
   for (const row of rows) {
-    // Ни одна часть строки не спрятана: ни от читалки (`aria-hidden`), ни классом `hidden` — ни на телефоне, ни на компьютере.
-    assert.doesNotMatch(row, /aria-hidden/u);
+    // Ни одна часть строки не спрятана: ни от читалки (`aria-hidden`), ни классом `hidden` — ни на телефоне, ни на компьютере. Исключение —
+    // рисунок значка источника и точка ответственного (26.12.2026): слово источника читалка слышит из `sr-only`, имя — рядом с точкой.
+    const content = row.replace(/<svg aria-hidden="true"[\s\S]*?<\/svg>/gu, "").replace(/<span aria-hidden="true" data-testid="v3-pipeline-owner-dot"[^>]*><\/span>/gu, "");
+    assert.match(row, /<span class="sr-only">Источник: [^<]+<\/span>/u, "источник слышен читалке словом");
+    assert.doesNotMatch(content, /aria-hidden/u);
     assert.doesNotMatch(row, /class="(?:[^"]*[\s:])?hidden[\s"]/u);
     assert.match(row.match(/<a [^>]*>/u)?.[0] ?? "", /after:absolute after:inset-0/u, "нажимается вся строка");
   }

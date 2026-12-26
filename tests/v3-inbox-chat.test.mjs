@@ -370,10 +370,27 @@ test("the chat imports no Gemini or amoCRM code; the AI window fills the slot on
   for (const file of files) {
     assert.doesNotMatch(read(file), /from "[^"]*(gemini|amocrm)[^"]*"/iu, file);
   }
-  // «ИИ-агент» P1 (план §12.1): окно — у того, у кого есть ai.agent.use, не в просмотре роли.
-  assert.match(read("src/app/(staff)/inbox/page.tsx"), /const assistant = !isStaffPreview\(actor\) && staffHasPermission\(actor, "ai\.agent\.use"\)/u);
   assert.match(read("src/app/(staff)/inbox/page.tsx"), /assistant=\{assistant\}/u);
   // «Окно только рядом с полем ответа» — поведением в tests/v3-quick-replies-send.test.mjs.
+});
+
+// «ИИ-агент» P1 (план §12.1): одно правило для «WhatsApp» и переписки в карточке лида.
+test("the AI window goes to a staff member with ai.agent.use outside a role preview; the agent secret switches it on", async () => {
+  const { inboxAssistantConfig } = await import("../src/lib/server/inbox-assistant.ts");
+  const actor = (systemRole, permissionKeys, presentationRole = null) => ({ systemRole, permissionKeys, presentationRole });
+  const previous = process.env.EVO_AI_AGENT_INTERNAL_SECRET;
+  try {
+    process.env.EVO_AI_AGENT_INTERNAL_SECRET = "s".repeat(32);
+    assert.deepEqual(inboxAssistantConfig(actor("staff", ["ai.agent.use"])), { featureOn: true });
+    assert.deepEqual(inboxAssistantConfig(actor("admin", [])), { featureOn: true });
+    assert.equal(inboxAssistantConfig(actor("staff", ["lead.read", "messaging.read"])), null);
+    assert.equal(inboxAssistantConfig(actor("admin", [], "sales")), null, "в просмотре роли окна нет");
+    delete process.env.EVO_AI_AGENT_INTERNAL_SECRET;
+    assert.deepEqual(inboxAssistantConfig(actor("staff", ["ai.agent.use"])), { featureOn: false }, "без секрета окно говорит «не подключён»");
+  } finally {
+    if (previous === undefined) delete process.env.EVO_AI_AGENT_INTERNAL_SECRET;
+    else process.env.EVO_AI_AGENT_INTERNAL_SECRET = previous;
+  }
 });
 
 test("the request id is frozen until a definite answer: retries and reloads reuse it", () => {

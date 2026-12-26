@@ -19,12 +19,12 @@ import { LeadFields } from "./src/components/staff/profile/card/LeadFields.tsx";
 import { LeadOwnerField } from "./src/components/staff/profile/card/LeadOwnerField.tsx";
 import { LeadStageSelect } from "./src/components/staff/profile/card/LeadStageSelect.tsx";
 import { LeadStepField } from "./src/components/staff/profile/card/LeadStepField.tsx";
-const { conditions, lead, stages, owners } = window.__SETUP;
+const { conditions, lead, stages, owners, readOnly } = window.__SETUP;
 createRoot(document.getElementById("root")).render(<>
   <LeadStageSelect lead={lead} stages={stages} stageTitle="Лид распределён" />
   <LeadStepField lead={lead} editable dueLabel="28.12" dueWord={null} openTask={null} />
   <LeadOwnerField lead={lead} options={owners} />
-  <LeadFields conditions={conditions} readOnly={false} today="2026-12-26" contractHref="/contract"
+  <LeadFields conditions={conditions} readOnly={readOnly === true} today="2026-12-26" contractHref="/contract"
     before={null} middle={null} moreExtra={null} actions={null} />
 </>);
 document.documentElement.dataset.ready = "true";`;
@@ -112,7 +112,7 @@ function browserKit() {
   return kitPromise;
 }
 
-async function open(t, conditions = {}) {
+async function open(t, conditions = {}, setup = {}) {
   const kit = await browserKit();
   if (kit.skip) { t.skip(kit.skip); return null; }
   // Без стилей меню не прокручивается, поэтому окно высокое: все пункты должны помещаться.
@@ -121,7 +121,7 @@ async function open(t, conditions = {}) {
   await page.route("http://localhost:4173/", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="root"></div>' }));
   await page.goto("http://localhost:4173/");
   await page.evaluate((setup) => { window.__SETUP = setup; window.__sent = []; window.__refreshed = 0; },
-    { ...SETUP, conditions: { ...CONDITIONS, ...conditions } });
+    { ...SETUP, ...setup, conditions: { ...CONDITIONS, ...conditions } });
   await page.addScriptTag({ content: kit.script });
   await page.waitForSelector("html[data-ready=true] select");
   /** Действие, после которого ждём новую отправку; возвращает отправленную форму. */
@@ -182,6 +182,69 @@ test("поля анкеты уходят своей группой; значен
   assert.equal((await view.sends(() => save.click())).wishes_countries, "Грузия, Китай");
   await view.pick("Страна", ["Грузия"]);
   assert.equal((await view.sends(() => save.click())).wishes_countries, "Китай", "чужое значение снимается только галочкой");
+});
+
+test("пустое поле читается «—»: в строке ввода, в выборе и в меню с галочками", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const empty = await view.fields.evaluate((root) => ({
+    // Дата — нативная: в пустом виде она показывает свой формат.
+    hints: [...root.querySelectorAll('input:not([type="date"]), textarea')].map((field) => field.placeholder),
+    selected: [...root.querySelectorAll("select")].map((select) => select.selectedOptions[0]?.textContent),
+    menus: [...root.querySelectorAll('[aria-haspopup="menu"]')].map((trigger) => trigger.textContent),
+  }));
+  for (const [what, words] of Object.entries(empty)) {
+    assert.ok(words.length > 0, `${what}: поля найдены`);
+    assert.deepEqual([...new Set(words)], ["—"], what);
+  }
+});
+
+test("деньги и дата правятся на месте: сумма уходит с валютой по Enter, «Сегодня» ставит дату продажи", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.fields.getByLabel("Валюта: Сумма").selectOption("USD");
+  const amount = view.fields.getByLabel("Сумма", { exact: true });
+  await amount.fill("1500,5");
+  const money = await view.sends(() => amount.press("Enter"));
+  assert.deepEqual([money.field_group, money.service_cost_raw, money.service_cost_minor, money.service_cost_currency], ["sale", "1500,5", "150050", "USD"]);
+  await view.fields.getByTestId("v3-lead-contract").waitFor();
+  await view.fields.getByText("Ещё поля").click();
+  await view.fields.getByRole("button", { name: "Сегодня" }).click();
+  assert.equal(await view.fields.getByLabel("Дата продажи").inputValue(), "2026-12-26");
+  const comment = view.fields.getByLabel("Комментарий");
+  await comment.fill("Вымышленная заметка");
+  const sentBefore = await view.page.evaluate(() => window.__sent.length);
+  await comment.press("Enter");
+  assert.equal(await view.page.evaluate(() => window.__sent.length), sentBefore, "в большом поле Enter — новая строка, а не сохранение");
+  await view.fields.getByRole("button", { name: "Сохранить" }).click();
+  await view.page.waitForFunction((count) => window.__sent.length >= count + 2, sentBefore);
+  const [sale, student] = await view.page.evaluate((count) => window.__sent.slice(count), sentBefore);
+  assert.deepEqual([sale.field_group, sale.signing_date, sale.service_cost_minor], ["sale", "2026-12-26", "150050"]);
+  assert.deepEqual([student.field_group, student.student_comment], ["student", "Вымышленная заметка\n"]);
+});
+
+test("отказ при сохранении поля: ошибка на виду, набранное не пропадает", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.fields.getByLabel("Услуга").fill("Тестовый пакет");
+  await view.page.evaluate(() => { window.__NEXT = "stale"; });
+  await view.sends(() => view.fields.getByRole("button", { name: "Сохранить" }).click());
+  await view.page.getByRole("alert").filter({ hasText: "Данные изменил другой сотрудник" }).waitFor();
+  assert.equal(await view.fields.getByRole("button", { name: "Обновить карточку" }).count(), 1);
+  assert.equal(await view.fields.getByLabel("Услуга").inputValue(), "Тестовый пакет");
+  assert.equal(await view.fields.getByRole("button", { name: "Сохранить" }).count(), 1, "несохранённое можно отправить снова");
+});
+
+test("без права правки — только заполненное текстом; без права назначать «Ведёт» — только имя", async (t) => {
+  const view = await open(t,
+    { serviceLabel: "Тестовый пакет", serviceCostMinor: 150000, serviceCostCurrency: "USD", studentHsk: "hsk4_5" },
+    { readOnly: true, owners: null });
+  if (!view) return;
+  assert.equal(await view.fields.locator("input, select, textarea").count(), 0);
+  assert.deepEqual(await view.fields.locator("dt").allTextContents(), ["Услуга", "Сумма", "HSK"], "пустые строки скрыты");
+  assert.deepEqual(await view.fields.locator("dd").allTextContents(), ["Тестовый пакет", "1500.00 USD", "HSK4/HSK5"]);
+  assert.equal(await view.owner.count(), 0);
+  assert.equal(await view.page.getByText("Санжар Эскизов", { exact: true }).isVisible(), true);
 });
 
 test("этап у имени сохраняется выбором; при отказе выбор возвращается и ошибка на виду", async (t) => {

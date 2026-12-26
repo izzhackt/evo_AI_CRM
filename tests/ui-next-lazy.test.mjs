@@ -23,7 +23,7 @@ const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path) => readFileSync(root(path), "utf8");
 
 /** Модули, чей код «не приходит»: то, что грузят ленивые куски и входы экранов. */
-const FAILING = /[\\/](HelpTipImpl|FeedOverflowImpl|SectionTabsInPlaceImpl|TodayNextPage|RequestsNextPage|TasksNext|TasksNextFailure|NextAgentsView|NextAgentPage|NextAgentUnavailable|SettingsNextPage|MarketingNextPage|FinanceNextPage|AiAgentNextPage)\.tsx$/;
+const FAILING = /[\\/](HelpTipImpl|MoreSheetImpl|SectionTabsInPlaceImpl|TodayNextPage|RequestsNextPage|TasksNext|TasksNextFailure|NextAgentsView|NextAgentPage|NextAgentUnavailable|SettingsNextPage|MarketingNextPage|FinanceNextPage|AiAgentNextPage)\.tsx$/;
 
 const ENTRY = `
 import { createElement as h, Suspense } from "react";
@@ -35,7 +35,7 @@ import { OUTLINE_BUTTON } from "@/components/kit/outline-button";
 import { SectionTabsInPlace } from "@/components/kit/SectionTabsInPlace";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { FeedOverflow } from "@/components/staff/profile/next/FeedOverflow";
+import { MoreSheet } from "@/components/staff/profile/next/MoreSheet";
 import { RequestsNextInvalidLazy, RequestsNextLazy } from "@/components/staff/requests-next/RequestsNextLazy";
 import { TasksNextFailureLazy, TasksNextLazy } from "@/components/staff/tasks/next/TasksNextLazy";
 import { TodayNextLazy } from "@/components/staff/today-next/TodayNextLazy";
@@ -78,7 +78,7 @@ const serve = (node) => new Promise((resolve) => {
 });
 const nodes = {
   help: () => h(HelpTip, { label: "Пояснение: Тест" }, "Текст пояснения"),
-  feed: () => h(FeedOverflow, { count: 3, title: "Лента" }, h("li", null, "строка")),
+  more: () => h(MoreSheet, { label: "Ещё 3", title: "История", ariaLabel: "Ещё 3 в карточке", testId: "v3-more-open" }, h("p", null, "строка")),
   tabs: () => h("div", { id: "around" }, "до", h(SectionTabsInPlace, { label: "Вкладки", tabs: [{ key: "a", label: "А", content: "один" }] }), "после"),
 };
 /** То, что стоит над входом экрана на настоящем маршруте: файл loading.tsx — это граница Suspense. */
@@ -174,9 +174,9 @@ test("в браузере не пришёл код окна «?»: на мест
 });
 
 test("в браузере не пришёл код панели «Ещё N»: остаётся кнопка с тем же именем, а не ошибка на весь экран; ошибка в `console.error`", async () => {
-  const { feed } = await views();
-  const { result: { markup }, errors } = await inBrowser(feed);
-  assert.match(markup, /<button[^>]*aria-label="Ещё 3 в ленте"[^>]*data-testid="v3-feed-overflow"[^>]*>Ещё 3<\/button>/u);
+  const { more } = await views();
+  const { result: { markup }, errors } = await inBrowser(more);
+  assert.match(markup, /<button[^>]*aria-label="Ещё 3 в карточке"[^>]*data-testid="v3-more-open"[^>]*>Ещё 3<\/button>/u);
   assert.equal(errors.length, 1);
 });
 
@@ -201,7 +201,7 @@ test("в браузере не пришёл код экрана: каждый в
 
 test("на сервере не пришедший код куска не глотается: «?», «Ещё N» и вкладки сообщают ошибку серверу (`onError`), граница уходит браузеру на дорисовку", async () => {
   const { served } = await views();
-  for (const name of ["help", "feed", "tabs"]) {
+  for (const name of ["help", "more", "tabs"]) {
     const { errors, markup, shellFailed } = await served[name]();
     assert.equal(shellFailed, false, `${name}: Suspense держит страницу`);
     assert.equal(errors.length, 1, `${name}: исходная ошибка дошла до журнала сервера`);
@@ -320,7 +320,7 @@ test("помощник отказа: на сервере бросает любу
   assert.doesNotMatch(source, /^\s*import\s/mu, "файл без импортов: `HelpTip` остаётся лёгким");
   assert.ok(source.split("\n").length <= 150, "файл набора до 150 строк");
   // Все одиннадцать мест отказа: три заглушки виджетов зовут помощник сами, восемь входов экранов — через `onScreenLoadFailed`.
-  for (const path of ["src/components/kit/HelpTip.tsx", "src/components/kit/SectionTabsInPlace.tsx", "src/components/staff/profile/next/FeedOverflow.tsx"]) {
+  for (const path of ["src/components/kit/HelpTip.tsx", "src/components/kit/SectionTabsInPlace.tsx", "src/components/staff/profile/next/MoreSheet.tsx"]) {
     assert.match(read(path), /\.catch\(onLazyFailed\(/u, path);
     assert.match(read(path), /from "@\/components\/kit\/lazy-failure"/u, path);
     assert.doesNotMatch(read(path), /\.catch\(\(\) =>/u, `${path}: отказ не глотается молча`);
@@ -344,12 +344,12 @@ test("кнопка «Обновить страницу» перезагружа�
 });
 
 test("заглушка «Ещё N» выглядит как настоящая кнопка: те же классы, что у `Button variant=outline w-fit`", async () => {
-  const { outline, feed } = await views();
+  const { outline, more } = await views();
   assert.equal(outline.constant, outline.real, "строка классов заглушки равна классам настоящей кнопки (цвет, тень, промежуток, min-w, shrink-0)");
   assert.equal(classOf(outline.markup), outline.constant, "и разметка настоящей `Button` несёт эти классы");
   // Пока код панели грузится, рисуется заглушка с этими же классами; она не помечена `data-slot` (по этому её узнают стенды).
-  const { result: { first } } = await inBrowser(feed);
+  const { result: { first } } = await inBrowser(more);
   assert.equal(classOf(first), outline.constant, "первая отдача — заглушка с классами настоящей кнопки");
   assert.doesNotMatch(first, /data-slot/u);
-  assert.doesNotMatch(read("src/components/staff/profile/next/FeedOverflow.tsx"), /class-variance|tailwind-merge|ui\/button|@\/lib\/utils/u, "заглушка не тянет склейку классов");
+  assert.doesNotMatch(read("src/components/staff/profile/next/MoreSheet.tsx"), /class-variance|tailwind-merge|ui\/button|@\/lib\/utils/u, "заглушка не тянет склейку классов");
 });

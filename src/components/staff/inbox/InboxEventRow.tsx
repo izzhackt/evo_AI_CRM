@@ -2,6 +2,7 @@ import { CircleCheckIcon, CircleIcon } from "lucide-react";
 
 import { chatTime } from "@/lib/v3/whatsapp-chat";
 import type { LeadTimelineEvent } from "@/lib/v3/lead-timeline";
+import { FeedNoteBody } from "@/components/staff/profile/FeedNoteBody";
 
 /**
  * Событие CRM в ленте чата (решение владельца 11.12.2026): тихая строка по центру между пузырями,
@@ -14,13 +15,21 @@ export function InboxEventRow({ event }: Readonly<{ event: LeadTimelineEvent }>)
     return (
       <li className="flex gap-2 rounded-ctl border border-border bg-surface px-3 py-2" data-testid="v3-inbox-crm-event" title={event.actorName ?? undefined}>
         <Mark className={`mt-0.5 size-4 shrink-0 ${event.code === "task_done" ? "text-ok" : "text-fg-3"}`} aria-hidden="true" />
-        <p className="min-w-0 t-body-compact text-fg [overflow-wrap:anywhere]">
-          {event.text}
-          <span className="t-meta text-fg-3">
-            {" · "}
-            <time dateTime={event.at} className="tabular-nums">{chatTime(event.at)}</time>
-          </span>
-        </p>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <p className="t-body-compact text-fg">
+            {event.text}
+            <span className="t-meta text-fg-3">
+              {" · "}
+              <time dateTime={event.at} className="tabular-nums">{chatTime(event.at)}</time>
+            </span>
+          </p>
+          {event.result ? (
+            <div className="mt-1">
+              <p className="t-meta text-fg-3">Результат</p>
+              <FeedNoteBody body={event.result} compact />
+            </div>
+          ) : null}
+        </div>
       </li>
     );
   }

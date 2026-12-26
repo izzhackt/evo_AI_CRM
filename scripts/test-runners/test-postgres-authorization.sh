@@ -7772,6 +7772,18 @@ SQL
       exit 1
     fi
   fi
+  # «Результат выполненной задачи в ленте лида» (migration 470, 26.12.2026). Matched by name: the suite completes a task with
+  # the real command and reads the result back from the lead timeline; no result without one, nothing for another organization.
+  if [[ "$(basename "$migration")" == *_platform_lead_timeline_task_result.sql ]]; then
+    lead_task_result_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_timeline_task_result.sql </dev/null)"
+    printf '%s\n' "$lead_task_result_log"
+    if ! grep -q 'A470_LEAD_TIMELINE_TASK_RESULT_SUITE_PASSED' <<<"$lead_task_result_log"; then
+      echo "platform_lead_timeline_task_result.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Вложения WhatsApp продаж из Wazzup» (migration 423, владелец 10.12.2026). Matched by name, not number. Right after it a
   # second apply refuses (a423_already_applied), then the suite, insisting on its marker. The suite proves: the posture of the
   # claim / finish functions and the closed enqueue helper; the queue (only projected Wazzup media with a file link and inside two

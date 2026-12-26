@@ -208,3 +208,12 @@ test("заметки стоят в ленте по времени, не счит
   assert.ok(!windowed.some((entry) => entry.key === "n:old"));
   assert.ok(windowed.some((entry) => entry.key === "n:a"));
 });
+
+test("«Результат» задачи приходит только у выполнения; без него и у других строк его нет", () => {
+  const events = parseLeadTimelineEvents([
+    row("task_created", "2026-10-06T10:00:00.000Z", { title: "Позвонить", result: "чужое поле" }),
+    row("task_done", "2026-10-06T11:00:00.000Z", { title: "Позвонить", result: "Пока не берёт" }),
+    row("task_done", "2026-10-06T12:00:00.000Z", { title: "Отправить подборку", result: null }),
+  ]);
+  assert.deepEqual(events.map((event) => event.result), [null, "Пока не берёт", null]);
+});

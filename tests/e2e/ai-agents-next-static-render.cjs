@@ -401,7 +401,7 @@ async function main() {
         await page.keyboard.press("Shift+Tab");
         seen.add(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName));
       }
-      report(`${key}/hub: with the caret in the field, Shift+Tab still reaches the pill, the tiles and the three quiet links`, ["v3-aia-pending", "v3-aia-pick-sales", "v3-aia-gemini", "v3-aia-week-link", "v3-aia-all"].every((id) => seen.has(id)), [...seen]);
+      report(`${key}/hub: with the caret in the field, Shift+Tab still reaches the pill, the tiles and the three quiet links`, ["v3-aia-pending", "v3-aia-pick-sales", "v3-aia-assistant", "v3-aia-week-link", "v3-aia-all"].every((id) => seen.has(id)), [...seen]);
     }
     report(`${key}/hub: the start has no agent rows, island, stat tiles, dark strip or mascots`, (await page.locator("[data-testid^=v3-aia-row-], [data-testid=v3-aia-island], [data-slot=stat-tile], [data-testid=v3-aia-now], main img").count()) === 0, null);
     const headings = (await page.locator("h1").allInnerTexts()).map((text) => text.trim());
@@ -410,8 +410,8 @@ async function main() {
     // 7 дней», помощник); на телефоне («без перегруза», холст P3) — только «Все агенты →» под примерами.
     const weekLink = page.locator("[data-testid=v3-aia-week-link]");
     const startText = (await page.locator("[data-testid=v3-ai-agents]").innerText()).replace(/\s+/gu, " ");
-    const quiet = await Promise.all(["v3-aia-all", "v3-aia-week-link", "v3-aia-gemini", "v3-aia-all-phone"].map((testid) => page.locator(`[data-testid=${testid}]`).isVisible()));
-    report(`${key}/hub: no 7-day numbers on the start; ${phone ? "only «Все агенты →» below the starters" : "«Все агенты», «Работа за 7 дней», помощник in the top bar"}`, !/За 7 дней:|без ошибок|\d+ запуск/u.test(startText) && JSON.stringify(quiet) === JSON.stringify(phone ? [false, false, false, true] : [true, true, true, false]) && (phone || ((await weekLink.innerText()).trim() === "Работа за 7 дней" && (await weekLink.getAttribute("href")) === "/ai-agents?view=week")), { quiet, text: startText.slice(0, 120) });
+    const quiet = await Promise.all(["v3-aia-all", "v3-aia-week-link", "v3-aia-assistant", "v3-aia-all-phone"].map((testid) => page.locator(`[data-testid=${testid}]`).isVisible()));
+    report(`${key}/hub: no 7-day numbers on the start; ${phone ? "only «Все агенты →» below the starters" : "«Все агенты», «Работа за 7 дней» in the top bar, the assistant tile in the row"}`, !/За 7 дней:|без ошибок|\d+ запуск/u.test(startText) && JSON.stringify(quiet) === JSON.stringify(phone ? [false, false, false, true] : [true, true, true, false]) && (phone || ((await weekLink.innerText()).trim() === "Работа за 7 дней" && (await weekLink.getAttribute("href")) === "/ai-agents?view=week")), { quiet, text: startText.slice(0, 120) });
     // Фон старта — тот же узор Эви, что у чата агента; «[N] ждут решения →» — чип над заголовком (вариант V2).
     const look = await page.evaluate(() => {
       const main = document.querySelector("[data-testid=v3-ai-agents]");

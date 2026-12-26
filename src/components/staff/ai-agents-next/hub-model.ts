@@ -14,7 +14,7 @@ import { byAttention, hubWaiting, type HubWaiting } from "./hub-wait";
  */
 export type HubRunning = Readonly<Partial<Record<AiAgentKey, Readonly<{ triggerKind: AiAgentTriggerKind; startedAt: string }>>>>;
 /** Значок плитки: пузырь чата — продажи, стрелка роста — аналитика, две буквы страны — куратор. */
-export type HubGlyph = Readonly<{ kind: "chat" } | { kind: "trend" } | { kind: "code"; code: string }>;
+export type HubGlyph = Readonly<{ kind: "chat" } | { kind: "assistant" } | { kind: "trend" } | { kind: "code"; code: string }>;
 export type HubStatus = Readonly<{ word: string; tone: "working" | "danger" | "warn" | "neutral"; icon: "bars" | "alert" | "check" | "off" | null }>;
 /** Знак в углу плитки старта: «!» — беда (красное и жёлтое слово состояния), точка — работает; остальным знака нет. */
 export type HubSign = "problem" | "working";

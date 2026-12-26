@@ -252,7 +252,7 @@ test("normalizers: page paths stay on the server, boxes are fractions, review re
   assert.equal(JSON.stringify(review).includes("crops/"), false);
   assert.throws(() => normalizeAiReviewList({ items: [{ id: "x" }], canManage: true }), /ai_agent_shape_invalid/u);
   const lab = normalizeAiLabState({ canManage: true,
-    session: { revision: 3, payload: { question: "Сколько стоит?", critique: { feedback: "Цена устарела" }, answer: { reply: "От 1 250 $.", sources: [], citations: [], reply_citations: [] } } },
+    session: { revision: 3, payload: { question: "Сколько стоит?", critique: { feedback: "Цена устарела" }, answer: { reply: "От 1 250 $.", sources: [{ n: 1, document_id: ID(1) }, { n: 2, document_id: ID(2), live: false }], citations: [], reply_citations: [] } } },
     // Форма 273: цель плоско, `sources` — id документов.
     proposal: { id: ID(40), kind: "document", status: "proposed", createdAt: "2026-10-06T08:00:00Z", before: "1 250,00 $", after: "1 300,00 $",
       answer: "Обучение стоит от 1 300 $ в год.", question: "Сколько стоит?", finding: "Цена устарела", why: "В прайсе новая цена.",
@@ -261,6 +261,8 @@ test("normalizers: page paths stay on the server, boxes are fractions, review re
   assert.equal(lab.session.revision, 3);
   assert.equal(lab.session.finding, "Цена устарела");
   assert.equal(lab.session.answer.reply, "От 1 250 $.");
+  // The agent stores sources without `live`: they were just searched, so only an explicit false means replaced.
+  assert.deepEqual(lab.session.answer.sources.map((source) => source.live), [true, false]);
   assert.equal(lab.proposal.target.title, "Прайс 2026");
   assert.throws(() => normalizeAiLabState({ canManage: true, proposal: { id: ID(40), kind: "delete_everything", status: "proposed", after: "", createdAt: "x" } }), /ai_agent_shape_invalid/u);
   const examples = normalizeAiExamples({ canManage: true, items: [

@@ -40,6 +40,7 @@ export function InboxComposer({
   aiAdded = false,
   disabled = false,
   aiSlotRef,
+  noteToggle,
   children,
 }: Readonly<{
   fieldId: string;
@@ -58,6 +59,8 @@ export function InboxComposer({
   disabled?: boolean;
   /** Место слева от поля для кнопки «Помочь с ответом» (её рисует окно ИИ через портал); без него места нет. */
   aiSlotRef?: (element: HTMLSpanElement | null) => void;
+  /** «Заметка» слева от поля (есть только у лида). */
+  noteToggle?: React.ReactNode;
   /** Строки под полем: отказ, предупреждение канала. */
   children?: React.ReactNode;
 }>) {
@@ -103,6 +106,7 @@ export function InboxComposer({
         data-ai-added={aiAdded || undefined}
         className="flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
         {aiSlotRef ? <span ref={aiSlotRef} className="flex shrink-0" /> : null}
+        {noteToggle}
         <label className="sr-only" htmlFor={fieldId}>Сообщение клиенту</label>
         <textarea
           id={fieldId}

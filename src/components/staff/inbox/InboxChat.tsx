@@ -67,7 +67,7 @@ import { MessageAck } from "./MessageAck";
 import { InboxCallCard } from "./InboxCallCard";
 import { InboxEventRow } from "./InboxEventRow";
 import { InboxNoteCard } from "./InboxNoteCard";
-import { InboxNoteDock } from "./InboxNoteDock";
+import { InboxNotePanel, InboxNoteToggle } from "./InboxNoteDock";
 import { feedEntries, newestFeedKey } from "./feed-entries";
 import { useInboxPulse } from "./useInboxPulse";
 
@@ -425,6 +425,7 @@ export function InboxChat({
   const canSend = chat.replyAccess === "allowed" || chat.replyAccess === "attention";
   /** Строка поля ответа, куда окно ИИ ставит свою кнопку. */
   const [aiSlot, setAiSlot] = useState<HTMLElement | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   const canAct = chat.replyAccess !== "no_permission" && chat.replyAccess !== "preview";
   const messageIds = useMemo(() => new Set(feed.known.map((message) => message.id)), [feed.known]);
   const inFlight = useMemo(() => new Set(store.inFlight), [store.inFlight]);
@@ -881,7 +882,12 @@ export function InboxChat({
           Звонки не загрузились
         </p>
       ) : null}
-      {chat.noteComposer ? <InboxNoteDock {...chat.noteComposer} /> : null}
+      {chat.noteComposer && noteOpen ? <InboxNotePanel {...chat.noteComposer} /> : null}
+      {chat.noteComposer && !canSend ? (
+        <div className="flex shrink-0 border-t border-border bg-surface px-2" data-testid="v3-inbox-note-row">
+          <InboxNoteToggle open={noteOpen} onToggle={() => setNoteOpen((value) => !value)} />
+        </div>
+      ) : null}
       {canSend ? (
         <InboxComposer
           fieldId={fieldId}
@@ -901,6 +907,7 @@ export function InboxChat({
           textareaRef={textarea}
           aiAdded={aiAdded > 0}
           aiSlotRef={assistant ? setAiSlot : undefined}
+          noteToggle={chat.noteComposer ? <InboxNoteToggle open={noteOpen} onToggle={() => setNoteOpen((value) => !value)} /> : null}
           disabled={chat.replyAccess === "attention"}
         >
           {chat.replyAccess === "attention" ? (

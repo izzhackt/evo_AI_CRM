@@ -65,6 +65,7 @@ export function LeadCallResult({
   pressWords,
   defaultOpen,
   bounds,
+  labelHidden = false,
 }: Readonly<{
   callId: string;
   /** Какой это звонок («Входящий звонок, 25.09 16:00»): в ленте кнопка «изменить» повторяется, читалке нужно знать, чья она. */
@@ -80,6 +81,8 @@ export function LeadCallResult({
   /** Чипы видны сразу (звонок без итога из последних); иначе — «Отметить итог» или «Итог: … · изменить». */
   defaultOpen: boolean;
   bounds: Readonly<{ min: string; max: string; fallback: string }>;
+  /** Карточка звонка в чате: кнопки говорят сами, «Итог звонка» остаётся только для читалки. */
+  labelHidden?: boolean;
 }>) {
   const router = useRouter();
   const dayId = useId();
@@ -145,7 +148,7 @@ export function LeadCallResult({
   const canCollapse = code !== null || !defaultOpen;
   const marked = code !== null && resultLabel !== null && resultLabel !== "";
   return (
-    <div className="mt-1" data-testid="v3-call-result">
+    <div className={labelHidden ? "mt-2" : "mt-1"} data-testid="v3-call-result">
       {!expanded ? (
         <p className="flex min-h-8 flex-wrap items-center gap-x-1.5 t-meta text-fg-2 pointer-coarse:min-h-11" data-testid={marked ? "v3-call-result-line" : undefined}>
           {marked ? (
@@ -162,8 +165,8 @@ export function LeadCallResult({
         </p>
       ) : (
         <>
-          <div className="flex min-h-6 items-center justify-between gap-x-3">
-            <p className="t-meta text-fg-2">Итог звонка</p>
+          <div className={labelHidden && !canCollapse ? "sr-only" : "flex min-h-6 items-center justify-between gap-x-3"}>
+            <p className={labelHidden ? "sr-only" : "t-meta text-fg-2"}>Итог звонка</p>
             {canCollapse ? (
               // Кнопка повторяется в каждой строке ленты: имя начинается с видимого слова и говорит, чей это звонок.
               <button type="button" className={QUIET} aria-expanded aria-label={`Свернуть итог: ${callName}`}

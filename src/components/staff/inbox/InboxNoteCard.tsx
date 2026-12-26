@@ -1,5 +1,6 @@
 import { StickyNoteIcon } from "lucide-react";
 
+import { FeedNoteBody } from "@/components/staff/profile/FeedNoteBody";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import type { InboxNote } from "@/lib/v3/inbox-notes";
 import { chatTime } from "@/lib/v3/whatsapp-chat";
@@ -15,7 +16,7 @@ export function InboxNoteCard({ note }: Readonly<{ note: InboxNote }>) {
           {" · "}
           <time dateTime={note.at} className="tabular-nums">{chatTime(note.at)}</time>
         </p>
-        <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{note.body}</p>
+        <FeedNoteBody body={note.body} />
       </div>
     </li>
   );

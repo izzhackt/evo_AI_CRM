@@ -260,7 +260,7 @@ export function BoardSearch({
   hidden: ReactNode;
 }>) {
   return (
-    <form method="get" action={action} role="search" className="flex min-w-48 grow basis-full items-center gap-2 @2xl:max-w-[30rem] @2xl:basis-0">
+    <form method="get" action={action} role="search" className="flex min-w-0 flex-1 items-center gap-2 @2xl:max-w-[24rem]">
       {hidden}
       <label className="relative flex min-w-0 flex-1 items-center">
         <span className="sr-only">Поиск</span>
@@ -272,7 +272,7 @@ export function BoardSearch({
           defaultValue={defaultValue}
           maxLength={maxLength}
           placeholder={placeholder}
-          className="t-body-compact min-h-11 w-full min-w-0 rounded-ctl border border-control-edge bg-surface pe-2.5 ps-9 text-fg placeholder:text-fg-3"
+          className="t-body-compact min-h-11 w-full min-w-0 rounded-ctl border border-control-edge bg-surface pe-2.5 ps-9 text-fg placeholder:text-fg-3 placeholder-shown:text-ellipsis"
         />
       </label>
     </form>

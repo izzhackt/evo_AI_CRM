@@ -62,8 +62,8 @@ const SALES_ROWS = [
   lead(1, { clientDisplayName: "Айжан Примерова", stageKey: "new", nextActionText: "Позвонить и уточнить страну", nextActionDueDate: bishkekDate(-2), stageEnteredAt: ago(4) }),
   lead(2, { clientDisplayName: "Тимур Образцов", stageKey: "new", nextActionText: "Отправить подборку программ", nextActionDueDate: bishkekDate(0), stageEnteredAt: ago(1), owner: OWNER_B }),
   lead(3, { clientDisplayName: "Абитуриент с очень длинным двойным именем Нурсултан-Бекмурза Тестов", stageKey: "new", stageEnteredAt: ago(0), owner: null }),
-  lead(4, { clientEmail: "parent@example.invalid", stageKey: "contacting", nextActionText: "Написать в WhatsApp после 18:00", nextActionDueDate: bishkekDate(3), stageEnteredAt: ago(6) }),
-  lead(5, { clientDisplayName: "Элина Демо", stageKey: "contacting", nextActionText: "Повторный звонок родителям", nextActionDueDate: bishkekDate(-5), stageEnteredAt: ago(12), owner: OWNER_B,
+  lead(4, { clientEmail: "parent@example.invalid", stageKey: "no_answer", nextActionText: "Написать в WhatsApp после 18:00", nextActionDueDate: bishkekDate(3), stageEnteredAt: ago(6) }),
+  lead(5, { clientDisplayName: "Элина Демо", stageKey: "no_answer", nextActionText: "Повторный звонок родителям", nextActionDueDate: bishkekDate(-5), stageEnteredAt: ago(12), owner: OWNER_B,
     latestNote: { id: "ffffffff-5555-4555-8555-000000000001", body: "Родители просят сравнить Малайзию и Китай по стоимости. Перезвонить после консультации.", authorDisplayName: "Менеджер Второй", createdAt: ago(1) } }),
   lead(6, { clientDisplayName: "Бекзат Тестов", stageKey: "qualified", nextActionText: "Подготовить договор", nextActionDueDate: bishkekDate(1), stageEnteredAt: ago(3) }),
   lead(7, { clientDisplayName: "Айгерим Условная", stageKey: "qualified", nextActionText: "Дождаться первой оплаты", nextActionDueDate: bishkekDate(0), stageEnteredAt: ago(9) }),
@@ -82,7 +82,7 @@ const HANDED = new Set([leadId(13), leadId(14)]);
 const FIRST = ["Айжан", "Тимур", "Элина", "Бекзат", "Айгерим", "Данияр", "Камила", "Руслан", "Санжар", "Мээрим", "Нурлан", "Асель"];
 const LAST = ["Примерова", "Образцов", "Демо", "Тестов", "Условная", "Макетов", "Черновик", "Прототипов", "Эскизов", "Синтетический"];
 const ACTIONS = ["Позвонить и уточнить страну", "Отправить подборку программ", "Написать в WhatsApp", "Повторный звонок родителям", "Подготовить договор", null];
-const VOLUME_STAGES = [["new", 34], ["contacting", 10], ["qualified", 6], ["meeting_scheduled", 4], ["meeting_completed", 3], ["potential", 3]];
+const VOLUME_STAGES = [["new", 34], ["no_answer", 10], ["qualified", 6], ["meeting_scheduled", 4], ["meeting_completed", 3], ["potential", 3]];
 const VOLUME_ROWS = [
   ...VOLUME_STAGES.flatMap(([stageKey, total], stageIndex) => Array.from({ length: total }, (_, index) => {
     const n = 100 + stageIndex * 40 + index;
@@ -95,6 +95,8 @@ const VOLUME_ROWS = [
       nextActionDueDate: action ? bishkekDate(dueOffset) : null,
       stageEnteredAt: ago(n % 17),
       owner: n % 3 === 0 ? OWNER_B : n % 3 === 1 ? OWNER_A : null,
+      // Сегодняшний звонок без имени: самый широкий день («Сегодня 12:00») рядом с широким номером.
+      ...(n === 101 ? { clientDisplayName: null, clientPhone: "+998 90 888 80 88", createdAt: ago(0) } : {}),
     });
   })),
   ...SALES_ROWS.slice(12),
@@ -196,7 +198,7 @@ const state = { salesRows: SALES_ROWS, saveSucceeds: false, versions: new Map(),
 // «Закрытые лиды» (246): три закрытых раньше и те, что закрыты в сценарии.
 // Закрытый лид, как в RPC доски (lifecycle_state = 'open'), с доски уходит.
 const CLOSED_BEFORE = [
-  { leadId: leadId(20), name: "Нурлан Закрытов", ownerName: "Менеджер Первый", stageKey: "contacting", workflowVersion: "4",
+  { leadId: leadId(20), name: "Нурлан Закрытов", ownerName: "Менеджер Первый", stageKey: "no_answer", workflowVersion: "4",
     closedAt: ago(2), reason: "no_response", note: null, closedByName: "Менеджер Первый", canManage: true },
   { leadId: leadId(21), name: "Асель Отказова", ownerName: "Менеджер Второй", stageKey: "qualified", workflowVersion: "6",
     closedAt: ago(5), reason: "other", note: "Решила поступать через родственников в Казани", closedByName: "Менеджер Второй", canManage: true },

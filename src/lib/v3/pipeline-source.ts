@@ -264,6 +264,7 @@ export async function readPipelineLeads(
       stageAgeDays: stageKey === "handed_off"
         ? null
         : stageAgeDays(row.stageEnteredAt, today),
+      createdAt: row.createdAt,
       latestNote: row.latestNote,
       href: `/profile?id=${row.leadId}`,
       ...(testIds?.has(row.leadId) ? { isTest: true } : {}),

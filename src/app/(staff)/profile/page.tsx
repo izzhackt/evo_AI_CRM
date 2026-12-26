@@ -73,6 +73,7 @@ import {
 } from "@/lib/v3/profile-route-load";
 import { readCaseAgreement } from "@/lib/v3/case-agreement-source";
 import { readCaseWork } from "@/lib/v3/case-work-source";
+import { decisionStages } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { readPipelineOwnerOptions, readPipelineStages } from "@/lib/v3/pipeline-source";
 import { readCaseClosure, readClosedLeads, type CaseClosure, type ClosedLeadRow } from "@/lib/platform-closure";
 import { readTestLeadIds } from "@/lib/platform-lead-test";
@@ -518,7 +519,7 @@ export default async function ProfilePart({
       testFlag: randomUUID(),
     },
     isTest: leadIsTest,
-    stages: readPipelineStages().flatMap((stage) => stage.key === "handed_off" ? [] : [{ key: stage.key, title: stage.title }]),
+    stages: decisionStages(readPipelineStages()),
     ownerOptions: leadOwners?.rows ?? [],
     ownerOptionsHaveMore: leadOwners?.hasNext ?? false,
     agreement: leadAgreement,

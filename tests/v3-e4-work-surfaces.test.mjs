@@ -29,7 +29,7 @@ const solidRed = (html) => html.match(/(?<![\w:-])bg-accent(?![\w-])/gu)?.length
 const LEAD = "dddddddd-3333-4333-8333-000000000001";
 
 test("Lead 360: one main action by state — step, sale for «Потенциальный клиент», a neutral case after the handoff", () => {
-  const base = { leadId: LEAD, stage: "contacting", handedOff: false, caseHref: null, canManageWorkflow: true, canRegisterSale: true };
+  const base = { leadId: LEAD, stage: "no_answer", handedOff: false, caseHref: null, canManageWorkflow: true, canRegisterSale: true };
   assert.deepEqual(leadPrimaryAction(base), { kind: "step" });
   assert.deepEqual(leadPrimaryAction({ ...base, stage: "potential" }), { kind: "sale", href: leadSaleHref(LEAD) });
   assert.equal(leadSaleHref(LEAD), `/finance?tab=sales&new=true&lead=${LEAD}`);
@@ -339,7 +339,7 @@ test("rendered Lead 360: name as h1, stage and «Что дальше» in the he
   assert.match(potential, /<p role="status" aria-live="polite" class="sr-only" data-testid="v3-lead-step-status"><\/p><div id="lead-next-step" popover="auto"/u);
   // Блоки Э1.3: дорожка этапа, срок словом; ответственный — именем, без круга с инициалами (решение владельца 07.12.2026).
   assert.match(pages.get("lead-early"), /data-track="sales"/u);
-  assert.match(pages.get("lead-early"), /<span class="sr-only">Связались, текущий этап, Продажи<\/span>/u);
+  assert.match(pages.get("lead-early"), /<span class="sr-only">Недозвон, текущий этап, Продажи<\/span>/u);
   assert.match(pages.get("lead-early"), /class="v3-due t-caption" data-due="upcoming">через 2 дн</u);
   assert.match(text(pages.get("lead-early")), /Ответственный Санжар Эскизов/u);
   assert.doesNotMatch(pages.get("lead-early"), /v3-initials|>СЭ</u);
@@ -729,7 +729,6 @@ test("the page wires Lead 360 through the board's reads and «Оформить �
   assert.match(page, /const leadSales = view && !caseTarget && view\.details\.routeTarget\.leadId \? view\.sales : null;/u);
   assert.match(page, /readsOwners \? readPipelineOwnerOptions\(actor\)\.catch\(\(\) => null\) : null,/u);
   assert.match(page, /staffHasPermission\(actor, "lead\.sales\.workflow\.manage"\) && staffHasPermission\(actor, "lead\.sales\.owner\.assign"\)/u);
-  assert.match(page, /stages: readPipelineStages\(\)\.flatMap\(\(stage\) => stage\.key === "handed_off" \? \[\] : \[\{ key: stage\.key, title: stage\.title \}\]\),/u);
   // Э8.4: «Передача» читает договор и платежи того же дела, что вкладка «Договор и оплата» (188), только на «Обзоре».
   assert.match(page, /const leadAgreementCaseId = leadSales && tab === "overview" && tabAccess\.finance\s+\? view\?\.details\.admissions\?\.studentCaseId \?\? leadSales\.handoff\.caseId : null;/u);
   assert.match(page, /leadAgreementCaseId \? readCaseAgreement\(actor, leadAgreementCaseId\)\.catch\(\(\) => \(\{ status: "unavailable" as const \}\)\) : null,/u);

@@ -290,7 +290,8 @@ SELECT pg_temp.pw_id(3000 + i), pg_temp.pw_id(1), pg_temp.pw_id(2000 + i),
   CASE i % 10 WHEN 0 THEN pg_temp.pw_id(301) WHEN 1 THEN pg_temp.pw_id(302) WHEN 2 THEN pg_temp.pw_id(303)
     WHEN 3 THEN pg_temp.pw_id(304) WHEN 4 THEN pg_temp.pw_id(305) WHEN 5 THEN pg_temp.pw_id(306)
     WHEN 6 THEN pg_temp.pw_id(315) WHEN 7 THEN NULL WHEN 8 THEN pg_temp.pw_id(316) ELSE pg_temp.pw_id(311) END,
-  (ARRAY['new', 'contacting', 'qualified', 'meeting_scheduled', 'meeting_completed', 'potential'])[i % 6 + 1],
+  -- Only the steps known both right after 310 and at the end of the chain: 459 removed «contacting».
+  (ARRAY['new', 'qualified', 'meeting_scheduled', 'meeting_completed', 'potential'])[i % 5 + 1],
   'pw',
   CASE WHEN i % 9 = 0 THEN 'converted'::platform.lead_lifecycle_state
     WHEN i % 7 = 0 THEN 'archived'::platform.lead_lifecycle_state ELSE 'open'::platform.lead_lifecycle_state END,
@@ -766,7 +767,7 @@ BEGIN
     answer := pg_temp.pw_user(1, format($q$SELECT platform.mutate_sales_lead_workflow(%L::UUID, %s, %L::UUID, %L, %L::UUID,
       'PW next step', DATE '2026-10-20', FALSE, 'PW fixture')::TEXT$q$, l.id, l.workflow_version,
       pg_temp.pw_id(11000 + substr(l.id::TEXT, 33)::INTEGER - 3000),
-      CASE l.stage_key WHEN 'new' THEN 'contacting' WHEN 'contacting' THEN 'qualified' WHEN 'qualified' THEN 'meeting_scheduled'
+      CASE l.stage_key WHEN 'new' THEN 'qualified' WHEN 'qualified' THEN 'meeting_scheduled'
         WHEN 'meeting_scheduled' THEN 'meeting_completed' WHEN 'meeting_completed' THEN 'potential' ELSE 'new' END,
       owner_id));
     IF answer LIKE 'ERR %' THEN RAISE EXCEPTION 'PW310 fixture: workflow step failed for %: %', l.id, answer; END IF;

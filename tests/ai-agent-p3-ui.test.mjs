@@ -149,8 +149,8 @@ test("states follow 274: off, paused (no consent), short, waiting (21–25), due
 });
 
 test("lead line: «Имя · Направление · Этап», only what the card has; no card is said so", () => {
-  assert.equal(aiLeadLine(view().lead), "Айгуль · Малайзия · Квалифицирован");
-  assert.equal(aiLeadLine({ name: null, interestDirection: "CN", stage: "meeting_scheduled" }), "Китай · Встреча назначена");
+  assert.equal(aiLeadLine(view().lead), "Айгуль · Малайзия · Лид квалифицирован");
+  assert.equal(aiLeadLine({ name: null, interestDirection: "CN", stage: "meeting_scheduled" }), "Китай · Назначена встреча");
   assert.equal(aiLeadLine({ name: "Бакыт", interestDirection: "XX", stage: "unknown_stage" }), "Бакыт");
   assert.equal(aiLeadLine({ name: null, interestDirection: null, stage: null }), "В карточке лида пусто.");
   assert.equal(aiLeadLine(null), "Карточки лида нет.");

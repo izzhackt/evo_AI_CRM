@@ -8,7 +8,7 @@ import { DetailSheet } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 
-import type { LinkFilterBarData, LinkFilterMenu, LinkFilterOption } from "./link-filters-model";
+import { chosenMenus, chosenOf, type LinkFilterBarData, type LinkFilterMenu } from "./link-filters-model";
 
 /**
  * Вариант фильтра — строка списка без рамки: кружок-переключатель, название, число справа; выбранный — закрашенный кружок и
@@ -22,16 +22,6 @@ const DONE = "border-fg bg-fg text-surface hover:border-fg-2 hover:bg-fg-2 hover
 
 /** Чип, который снимает фильтр: он исчезает вместе с фильтром, и фокус ушёл бы в начало страницы (`FilterPanel` вернёт его на кнопку). */
 let removedChip: HTMLElement | null = null;
-
-/** Выбранный вариант фильтра, если он не первый (первый — «Все …», «Любой срок», «Открытые», «По сроку шага»: значение по умолчанию). */
-function chosenOf(menu: LinkFilterMenu): Readonly<{ option: LinkFilterOption; clearHref: string }> | null {
-  const [first] = menu.options;
-  // Меню с несколькими выбранными (теги доски поступления, 04.12.2026) — один чип со всеми именами через запятую.
-  const chosen = menu.options.filter((entry) => entry.selected && entry.key !== first?.key);
-  if (!first || chosen.length === 0) return null;
-  const option = chosen.length === 1 ? chosen[0] : { ...chosen[0], label: chosen.map((entry) => entry.label).join(", ") };
-  return { option, clearHref: first.href };
-}
 
 /**
  * Раздел панели: название и текущее значение (выбранное не по умолчанию — темнее и жирнее). Раскрыт может быть один
@@ -84,6 +74,19 @@ export function AppliedFilter({ href, label, short = false, children }: Readonly
   );
 }
 
+/** Чипы выбранных фильтров. Сортировка — порядок, а не отбор: чипа у неё нет. */
+export function AppliedFilters({ menus }: Readonly<{ menus: readonly LinkFilterMenu[] }>) {
+  return (
+    <>
+      {chosenMenus(menus).filter(({ menu }) => menu.key !== "sort").map(({ menu, option, clearHref }) => (
+        <AppliedFilter key={menu.key} href={clearHref} label={`Убрать фильтр: ${menu.label}: ${option.label}`}>
+          {menu.label}: {option.label}
+        </AppliedFilter>
+      ))}
+    </>
+  );
+}
+
 /**
  * Все фильтры списка — на отдельной панели за кнопкой «Фильтры» рядом с поиском (14.11.2026, решение владельца: все фильтры
  * в одном месте, каждый раскрывается подробным списком; панель нужно было доработать, а чипы в рамках внутри неё перегружали).
@@ -91,14 +94,11 @@ export function AppliedFilter({ href, label, short = false, children }: Readonly
  * ссылка, отбирает сервер; панель остаётся открытой, можно выбрать следующий фильтр. Выбранные фильтры видны и на
  * странице — чипами с крестиком рядом с кнопкой (сортировка — нет: это порядок, а не отбор). Точка на кнопке и «Сбросить» —
  * ровно когда в панели что-то выбрано не по умолчанию (сортировка тоже); поиск — не выбор панели, у него своё поле.
+ * `applied={false}` — чипы ставит сама страница (`AppliedFilters`): у «Воронки продаж» над столбцами одна линия, чипы — под ней.
  */
-export function FilterPanel({ menus, resetHref }: Readonly<{ menus: readonly LinkFilterMenu[]; resetHref: string | null }>) {
+export function FilterPanel({ menus, resetHref, applied = true }: Readonly<{ menus: readonly LinkFilterMenu[]; resetHref: string | null; applied?: boolean }>) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const chosen = menus.flatMap((menu) => {
-    const entry = chosenOf(menu);
-    return entry ? [{ menu, ...entry }] : [];
-  });
-  const marked = chosen.length > 0;
+  const marked = chosenMenus(menus).length > 0;
   // Новое чтение пришло, снятый чип исчез: фокус с него упал на страницу — ставим на «Фильтры». Чип ещё на месте — переход идёт.
   useEffect(() => {
     if (!removedChip || removedChip.isConnected) return;
@@ -128,11 +128,7 @@ export function FilterPanel({ menus, resetHref }: Readonly<{ menus: readonly Lin
           {menus.map((menu) => <FilterSection key={menu.key} menu={menu} />)}
         </div>
       </DetailSheet>
-      {chosen.filter(({ menu }) => menu.key !== "sort").map(({ menu, option, clearHref }) => (
-        <AppliedFilter key={menu.key} href={clearHref} label={`Убрать фильтр: ${menu.label}: ${option.label}`}>
-          {menu.label}: {option.label}
-        </AppliedFilter>
-      ))}
+      {applied ? <AppliedFilters menus={menus} /> : null}
     </>
   );
 }

@@ -29,6 +29,7 @@ const VIEWPORTS = {
   // Широкий экран с касанием (планшет, ноутбук с сенсорным экраном): перетаскивание пальцем должно работать и здесь.
   d1440t: { viewport: { width: 1440, height: 900 }, hasTouch: true },
   d1280: { viewport: { width: 1280, height: 800 } },
+  t1024: { viewport: { width: 1024, height: 768 } },
   m390: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
 };
 const caseOf = (n) => `cccccccc-2222-4222-8222-${String(n).padStart(12, "0")}`;
@@ -97,7 +98,7 @@ async function main() {
       const { context, page, errors } = await open("/pipeline", key);
       const name = `sales ${key}`;
       await shot(page, `pipeline-${key}`, { fullPage: true });
-      report(`${name}: new view (data-ui=next, kit cards)`, await page.evaluate(() => Boolean(document.querySelector('.v3-world[data-ui="next"] [data-testid="v3-pipeline"] [data-slot="card"]'))), null);
+      report(`${name}: new view (data-ui=next)`, await page.evaluate(() => Boolean(document.querySelector('.v3-world[data-ui="next"] [data-testid="v3-pipeline"] [data-testid="v3-pipeline-card"]'))), null);
       report(`${name}: hydrated without recoverable errors`, (await page.evaluate(() => window.__harness.recoverable)).length === 0, await page.evaluate(() => window.__harness.recoverable));
       report(`${name}: no horizontal scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]));
       report(`${name}: one h1`, await page.evaluate(() => [...document.querySelectorAll("h1")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()).join("|").startsWith("Воронка продаж")), null);
@@ -113,52 +114,65 @@ async function main() {
         const tops = new Set(list.map((c) => Math.round(c.getBoundingClientRect().top)));
         return { count: list.length, rows: tops.size, widths: list.map((c) => Math.round(c.getBoundingClientRect().width)) };
       });
-      report(`${name}: six stage columns, ${key === "m390" ? "stacked" : "one row"}`, columns.count === 6 && (key === "m390" ? columns.rows === 6 : columns.rows === 1), columns);
-      // 15.11.2026 (обход CRM, пункт 1): в строке — поиск, «Фильтры» и «Закрытые», одной высоты 44 px и на ноутбуке одной
-      // строкой; «Ответственный» и «Срок» — в панели. «Переданы» на ноутбуке прилипает к правому краю ряда вкладок. Число
-      // в шапке колонки — на первой строке названия: числа всех колонок ряда на одной линии.
+      // 25.12.2026 (шаги amoCRM): девять этапов; на ноутбуке колонки не уже 240 px, лишние листают внутри доски.
+      report(`${name}: nine stage columns, ${key === "m390" ? "stacked" : "one row, 240 px or wider"}`, columns.count === 9 && (key === "m390" ? columns.rows === 9 : columns.rows === 1 && columns.widths.every((width) => width >= 240)), columns);
+      if (key !== "m390") {
+        const board = await page.evaluate(() => {
+          const field = document.querySelector('[data-testid="v3-pipeline-board"]'); const last = [...field.querySelectorAll('[data-testid="v3-pipeline-column"]')].at(-1);
+          const before = field.getBoundingClientRect(); field.focus(); field.scrollTo({ left: field.scrollWidth });
+          const right = last.getBoundingClientRect().right;
+          const result = { focused: document.activeElement === field, name: field.getAttribute("aria-label"), scrolls: field.scrollLeft > 0, lastVisible: right <= before.right + 1, bottom: Math.round(before.bottom), window: window.innerHeight };
+          field.scrollTo({ left: 0 }); return result;
+        });
+        report(`${name}: the board scrolls sideways to the last stage, from the keyboard too; its bottom edge is on screen`,
+          board.focused && Boolean(board.name) && board.scrolls && board.lastVisible && board.bottom <= board.window, board);
+      }
+      // 25.12.2026 (как в amoCRM): над столбцами одна строка — название, поиск, «Фильтры», «Закрытые», «Добавить лида»; вкладок этапов нет.
+      // На телефоне название и «+» — первой строкой, поиск, «Фильтры» и «Закрытые» — второй. «Этап», «Ответственный» и «Срок» — в панели.
+      // Числа в шапках всех колонок ряда — на одной линии.
       const look = await page.evaluate(() => {
         const box = (element) => element.getBoundingClientRect();
         const shown = (element) => Boolean(element) && element.getClientRects().length > 0;
         const row = [document.querySelector('form[role="search"] input'), document.querySelector('[data-testid="list-filters"]'),
           document.querySelector('[data-testid="v3-pipeline-closed-link"]')].filter(shown);
-        const nav = document.querySelector('nav[aria-label="Этапы воронки"]');
-        const strip = nav.querySelector(".v3-tab-strip") ?? nav;
-        const handed = [...nav.querySelectorAll("a")].find((link) => /^Переданы/u.test(link.textContent.trim()) && shown(link));
-        const counts = [...document.querySelectorAll('[data-testid="v3-pipeline-column"] [data-slot="card-action"]')].filter(shown);
+        const page = document.querySelector('[data-testid="v3-pipeline"]');
+        const ends = [page.querySelector("h1"), page.querySelector('[aria-controls="manual-lead-panel"]')];
+        const middles = (elements) => [...new Set(elements.map((element) => Math.round(box(element).top + box(element).height / 2)))];
+        const board = page.querySelector('[data-testid="v3-pipeline-board"]');
+        const counts = [...document.querySelectorAll('[data-testid="v3-pipeline-column-count"]')].filter(shown);
         return {
           row: row.length, inRow: Boolean(document.querySelector('[data-testid="v3-pipeline"] select, nav[aria-label="Срок"]')),
           heights: [...new Set(row.map((element) => Math.round(box(element).height)))], tops: [...new Set(row.map((element) => Math.round(box(element).top)))],
-          // От `sm` ряд переносится (09.12.2026): вкладки видны целиком, прокрутки нет; на телефоне —
-          // на своём месте в листаемом ряду. Копия одна.
-          handed: Boolean(handed) && [...nav.querySelectorAll("a")].filter((link) => /^Переданы/u.test(link.textContent.trim())).length === 1 && (window.innerWidth < 500
-            ? getComputedStyle(handed.closest("li")).position === "static"
-            : box(handed).right <= box(strip).right + 0.5 && box(handed).right <= window.innerWidth && strip.scrollWidth <= strip.clientWidth + 1),
+          line: middles([...ends, ...row]), ends: middles(ends), search: Math.round(box(row[0]).width), navs: page.querySelectorAll("nav").length,
+          title: Math.round(box(ends[0]).top), over: document.querySelector("[data-shell-content]").scrollWidth - document.querySelector("[data-shell-content]").clientWidth,
+          // Сразу под последней строкой — столбцы: между ними только обычный отступ.
+          gap: Math.round(box(board).top - Math.max(...[...ends, ...row].map((element) => box(element).bottom))),
           countTops: [...new Set(counts.map((element) => Math.round(box(element).top)))],
           // Списки всех колонок начинаются на одной линии (общая строка шапок, subgrid) — то, что убрало «волну».
-          listTops: [...new Set([...document.querySelectorAll('[data-testid="v3-pipeline-column"] [data-slot="card-content"]')].filter(shown).map((element) => Math.round(box(element).top)))],
+          listTops: [...new Set([...document.querySelectorAll('[data-testid="v3-pipeline-column"] > ul')].filter(shown).map((element) => Math.round(box(element).top)))],
         };
       });
-      report(`${name}: filter row — search, «Фильтры», «Закрытые»; 44 px${key === "m390" ? "" : ", one line"}; no list or «Срок» chips in the row`,
-        look.row === 3 && !look.inRow && look.heights.length === 1 && look.heights[0] === 44 && (key === "m390" || look.tops.length === 1), look);
-      report(`${name}: «Переданы» ${key === "m390" ? "in its place in the scrolling row" : "the stage row wraps: every tab fully visible, nothing clipped or scrolled"}`, look.handed, look);
+      report(`${name}: filter row — search, «Фильтры», «Закрытые»; 44 px, one line; no list or «Срок» chips in the row`,
+        look.row === 3 && !look.inRow && look.heights.length === 1 && look.heights[0] === 44 && look.tops.length === 1, look);
+      report(`${name}: above the columns — ${key === "m390" ? "title and «+», then search" : "one line with the title and «Добавить лида»"}; no stage tabs, the columns start right below`,
+        (key === "m390" ? look.ends.length === 1 && look.search >= 200 : look.line.length === 1 && look.search >= 240) && look.navs === 0 && look.gap === 24 && look.over <= 1, look);
       if (key !== "m390") report(`${name}: column counts and lists each on one line`, look.countTops.length === 1 && look.listTops.length === 1, look);
-      // Карточка лида (15.11.2026): срок в правом верхнем углу, ответственный коротким именем (без круга с инициалами, 07.12.2026) в правом нижнем — на любой ширине; в широкой карточке (телефон) срок
-      // в одной строке с именем, в узкой колонке (шесть этапов на ноутбуке) — уголком над именем. Строки «на этапе» нет.
+      // Карточка лида, как в amoCRM (25.12.2026): имя и справа день создания, под именем ответственный (коротко, без круга с инициалами), внизу справа срок.
+      // На любой ширине одинаково. Строки «на этапе» нет.
       const card = await page.evaluate(() => {
         const box = (element) => element.getBoundingClientRect();
         const one = [...document.querySelectorAll('[data-testid="v3-pipeline-card"]')].find((item) => item.getClientRects().length && item.querySelector(".v3-due") && item.querySelector('[data-testid="v3-pipeline-card-owner"]'));
-        const [whole, name, due, ownerBox] = [one, one.querySelector("[data-lead-link]"), one.querySelector(".v3-due"), one.querySelector('[data-testid="v3-pipeline-card-owner"]')].map(box);
+        const [whole, name, due, ownerBox, created] = [one, one.querySelector("[data-lead-link]"), one.querySelector(".v3-due"), one.querySelector('[data-testid="v3-pipeline-card-owner"]'), one.querySelector("time")].map(box);
         return {
-          dueOnNameRow: Math.abs(due.top - name.top) < name.height / 2, dueAboveName: due.bottom <= name.top + 1, dueRight: Math.round(whole.right - due.right), dueTop: Math.round(due.top - whole.top), ownerRight: Math.round(whole.right - ownerBox.right),
-          ownerBottom: Math.round(whole.bottom - ownerBox.bottom), ownerBelowDue: ownerBox.top >= due.bottom - 1, dueWithOwner: ownerBox.top < due.bottom && due.top < ownerBox.bottom,
+          createdOnNameRow: created.top < name.bottom && name.top < created.bottom && created.left >= name.right, createdRight: Math.round(whole.right - created.right),
+          ownerUnderName: ownerBox.top >= name.bottom - 1 && Math.abs(ownerBox.left - name.left) <= 1, dueUnderOwner: due.top >= ownerBox.bottom - 2, dueRight: Math.round(whole.right - due.right), dueBottom: Math.round(whole.bottom - due.bottom),
           age: [...document.querySelectorAll('[data-testid="v3-pipeline-card"]')].some((item) => /на этапе/u.test(item.textContent)),
           owner: one.querySelector('[data-testid="v3-pipeline-card-owner"]').textContent.trim(),
           circles: document.querySelectorAll(".v3-initials").length,
         };
       });
-      report(`${name}: lead card — due word top-right${key === "m390" ? " on the name row" : " above the name"}, owner short name bottom-right, no initials circle; no «на этапе»`,
-        !card.age && card.circles === 0 && /^\S+ \S\.$|^\S+$/u.test(card.owner) && card.dueRight <= 14 && card.dueTop <= 12 && card.ownerRight <= 14 && card.ownerBottom <= 12 && card.ownerBelowDue && (key === "m390" ? card.dueOnNameRow : card.dueAboveName), card);
+      report(`${name}: lead card — name and creation day, owner short name under it, due word bottom-right, no initials circle; no «на этапе»`,
+        !card.age && card.circles === 0 && /^\S+ \S\.$|^\S+$/u.test(card.owner) && card.createdOnNameRow && card.createdRight <= 14 && card.ownerUnderName && card.dueUnderOwner && card.dueRight <= 14 && card.dueBottom <= 14, card);
       if (key === "d1440") {
         await page.locator('[data-testid="list-filters"]').click();
         await page.locator('[data-testid="list-filters-panel"]').waitFor();
@@ -167,7 +181,7 @@ async function main() {
           sections: [...document.querySelectorAll('[data-testid="list-filters-panel"] details > summary > span:first-child')].map((span) => span.textContent.trim()),
           due: [...document.querySelectorAll('[data-testid="list-filter-due"] li a')].map((link) => [...link.querySelectorAll("span")].map((span) => span.textContent.trim()).filter(Boolean).join(" ")),
         }));
-        report(`${name}: «Фильтры» panel — «Ответственный» and «Срок» with the same counts`, panel.sections.join("|") === "Ответственный|Срок" && panel.due.join("|") === "Все|Просрочено 3|Сегодня 3|Без действия 2", panel);
+        report(`${name}: «Фильтры» panel — «Этап», «Ответственный» and «Срок» with the same counts`, panel.sections.join("|") === "Этап|Ответственный|Срок" && panel.due.join("|") === "Все|Просрочено 3|Сегодня 3|Без действия 2", panel);
         await shot(page, "pipeline-filters-d1440");
         await page.locator('[data-testid="list-filter-due"] a', { hasText: /^Просрочено/u }).click();
         await page.waitForURL(/due=overdue/u);
@@ -278,22 +292,91 @@ async function main() {
       await context.close();
     }
 
-    // 4. Вкладки этапов: фокус на этапе → одна колонка сеткой; «Переданы»; «Все этапы».
-    {
-      const { context, page, errors } = await open("/pipeline", "d1440");
-      const tab = (label) => page.locator('nav[aria-label="Этапы воронки"]').getByRole("link", { name: label });
-      await tab(/^Квалифицирован/u).click();
-      await page.waitForFunction(() => document.querySelector('[data-testid="v3-pipeline-board"]')?.getAttribute("data-focus") === "qualified");
-      const focus = await page.evaluate(() => ({ url: location.search, columns: document.querySelectorAll('[data-testid="v3-pipeline-column"]').length, current: document.querySelector('nav[aria-label="Этапы воронки"] a[aria-current="page"]')?.textContent.trim() }));
-      report("sales tabs: a stage tab shows that stage only and marks itself current", focus.url === "?stage=qualified" && focus.columns === 1 && /^Квалифицирован/u.test(focus.current), focus);
-      await shot(page, "pipeline-focus-d1440");
-      await tab(/^Переданы/u).click();
-      await page.waitForFunction(() => document.querySelector('[data-testid="v3-pipeline-board"]')?.getAttribute("data-focus") === "handed_off");
-      report("sales tabs: «Переданы» shows the handed-off column", await page.locator('[data-testid="v3-pipeline-card"]').count() === 2, null);
-      await tab(/^Все этапы/u).click();
+    // 4. «Этап» в «Фильтрах», как «Активные статусы» в amoCRM (25.12.2026): этап → один список и чип; «Переданы»; крестик чипа возвращает все этапы.
+    for (const key of ["d1440", "m390"]) {
+      const { context, page, errors } = await open("/pipeline", key);
+      const name = `sales stage filter ${key}`;
+      const pick = async (label, focus) => {
+        await page.locator('[data-testid="list-filters"]').click();
+        await page.locator('[data-testid="list-filter-stage"] summary').click();
+        await page.locator('[data-testid="list-filter-stage"] a', { hasText: label }).click();
+        await page.waitForFunction((stage) => document.querySelector('[data-testid="v3-pipeline-board"]')?.getAttribute("data-focus") === stage, focus);
+        await page.waitForSelector("html[data-hydrated=true]");
+        if (await page.getByRole("dialog").count()) await page.getByRole("button", { name: "Готово" }).click();
+      };
+      await page.locator('[data-testid="list-filters"]').click();
+      await page.locator('[data-testid="list-filter-stage"] summary').click();
+      const options = await page.evaluate(() => [...document.querySelectorAll('[data-testid="list-filter-stage"] li a')].map((link) => [...link.querySelectorAll("span")].map((span) => span.textContent.trim()).filter(Boolean).join(" ")));
+      report(`${name}: every stage with its count, «Переданы» last`, options.length === 11 && options[0] === "Все этапы 12" && options.at(-1) === "Переданы 2", options);
+      report(`${name}: panel axe`, (await axeOf(page, '[role="dialog"]')).length === 0, await axeOf(page, '[role="dialog"]'));
+      await shot(page, `pipeline-stage-filter-${key}`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      await pick(/^Лид квалифицирован/u, "qualified");
+      const applied = () => page.evaluate(() => ({ url: location.search, columns: document.querySelectorAll('[data-testid="v3-pipeline-column"]').length, chips: [...document.querySelectorAll('[data-testid="list-filter-applied"]')].map((chip) => chip.textContent.trim()) }));
+      const focus = await applied();
+      report(`${name}: a chosen stage shows that stage only and its chip`, focus.url === "?stage=qualified" && focus.columns === 1 && focus.chips.join("|") === "Этап: Лид квалифицирован", focus);
+      await shot(page, `pipeline-focus-${key}`);
+      await pick(/^Переданы/u, "handed_off");
+      report(`${name}: «Переданы» shows the handed-off column`, await page.locator('[data-testid="v3-pipeline-card"]').count() === 2, null);
+      await page.locator('[data-testid="list-filter-applied"]').click();
       await page.waitForFunction(() => document.querySelector('[data-testid="v3-pipeline-board"]')?.getAttribute("data-focus") === "all");
-      report("sales tabs: «Все этапы» returns the six columns", await page.locator('[data-testid="v3-pipeline-column"]').count() === 6, null);
-      report("sales tabs: console clean", errors.length === 0, errors);
+      const back = await applied();
+      report(`${name}: the chip cross returns the nine columns`, back.url === "" && back.columns === 9 && back.chips.length === 0, back);
+      report(`${name}: console clean`, errors.length === 0, errors);
+      await context.close();
+    }
+    // Лида, открытого по адресу, на доске может не быть (передан — в столбцах его нет): после закрытия панели фокус на «Фильтры», а не в начале страницы.
+    {
+      const { context, page } = await open(`/pipeline?lead=${leadId(13)}`, "d1440");
+      await page.getByRole("dialog").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      const after = { url: url(page), focus: await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName) };
+      report("sales sheet: closing a lead that is not on the board puts the focus on «Фильтры»", after.url === "/pipeline" && after.focus === "list-filters", after);
+      await context.close();
+    }
+    // Планшет: в одну линию всё не помещается — название и «Добавить лида» первой строкой, поиск с фильтрами второй; вбок ничего не выезжает.
+    {
+      const { context, page } = await open("/pipeline", "t1024");
+      const look = await page.evaluate(() => {
+        const middle = (selector) => { const box = document.querySelector(`[data-testid="v3-pipeline"] ${selector}`).getBoundingClientRect(); return Math.round(box.top + box.height / 2); };
+        const content = document.querySelector("[data-shell-content]");
+        const board = document.querySelector('[data-testid="v3-pipeline-board"]').getBoundingClientRect();
+        return { title: middle("h1"), add: middle('[aria-controls="manual-lead-panel"]'), search: middle('form[role="search"] input'), filters: middle('[data-testid="list-filters"]'),
+          closed: middle('[data-testid="v3-pipeline-closed-link"]'), over: content.scrollWidth - content.clientWidth, bottom: Math.round(board.bottom), window: innerHeight };
+      });
+      report("sales t1024: title and «Добавить лида», then one line with search and filters; nothing sticks out sideways, the board ends on screen",
+        look.title === look.add && look.search === look.filters && look.search === look.closed && look.search > look.title && look.over <= 1 && look.bottom <= look.window, look);
+      await shot(page, "pipeline-t1024");
+      await context.close();
+    }
+    // Полная доска, без чипов и с чипом (он добавляет строку над доской): нижний край и полоса прокрутки вбок на экране, сама страница не листается и
+    // пустоты под ней нет; шапки столбцов стоят, пока карточки листают; имя и номер телефона рядом с днём создания не срезаны.
+    for (const [key, search, chips] of [["d1440", "", 0], ["d1440", "?assignment=mine", 1], ["d1280", "?assignment=mine", 1], ["t1024", "?assignment=mine", 1]]) {
+      const { context, page } = await open(`/pipeline${search}`, key, { rows: "volume" });
+      const name = `sales full board ${key}, chips ${chips}`;
+      const fit = await page.evaluate(() => {
+        const field = document.querySelector('[data-testid="v3-pipeline-board"]'); const box = field.getBoundingClientRect(); const content = document.querySelector("[data-shell-content]");
+        field.scrollTo({ top: 60 });
+        const head = field.querySelector('[data-testid="v3-pipeline-column"] header').getBoundingClientRect();
+        const result = { chips: document.querySelectorAll('[data-testid="list-filter-applied"]').length, bottom: Math.round(box.bottom), window: innerHeight, scrolled: field.scrollTop,
+          headTop: Math.round(head.top - box.top), below: document.documentElement.scrollHeight - innerHeight, content: content.scrollHeight - content.clientHeight,
+          cut: [...field.querySelectorAll("a[data-lead-link]")].filter((link) => link.scrollWidth > link.clientWidth).map((link) => link.textContent) };
+        field.scrollTo({ top: 0 }); return result;
+      });
+      report(`${name}: ends on screen, the page itself does not scroll`, fit.chips === chips && fit.bottom <= fit.window && fit.below <= 0 && fit.content <= 0, fit);
+      report(`${name}: column heads stay while the cards scroll down`, fit.scrolled === 60 && fit.headTop === 0, fit);
+      report(`${name}: no name or phone number is cut`, fit.cut.length === 0, fit.cut);
+      // С клавиатуры вниз и обратно: имя с фокусом не прячется под шапкой столбца.
+      await page.locator('[data-stage="new"] a[data-lead-link]').first().focus();
+      for (let index = 0; index < 10; index += 1) await page.keyboard.press("Tab");
+      const gaps = [];
+      for (let index = 0; index < 10; index += 1) {
+        await page.keyboard.press("Shift+Tab");
+        gaps.push(await page.evaluate(() => Math.round(document.activeElement.getBoundingClientRect().top - document.activeElement.closest('[data-testid="v3-pipeline-column"]').querySelector("header").getBoundingClientRect().bottom)));
+      }
+      report(`${name}: going up with the keyboard never hides the focused lead behind the column head`, gaps.every((gap) => gap >= 0), gaps);
       await context.close();
     }
 
@@ -327,7 +410,7 @@ async function main() {
     for (const [label, options] of [["staff", { actor: "staff" }], ["preview", { actor: "preview" }]]) {
       for (const path of ["/pipeline", "/admissions-pipeline"]) {
         const { context, page } = await open(path, "d1440", options);
-        const world = await page.evaluate(() => ({ nextRoot: Boolean(document.querySelector('.v3-world[data-ui="next"]')), nextCards: document.querySelectorAll("[data-slot=card]").length }));
+        const world = await page.evaluate(() => ({ nextRoot: Boolean(document.querySelector('.v3-world[data-ui="next"]')), nextCards: document.querySelectorAll("[data-slot=card], [data-testid=v3-pipeline-card]").length }));
         report(`${label} ${path}: new view root and kit cards`, world.nextRoot && world.nextCards > 0, world);
         await context.close();
       }

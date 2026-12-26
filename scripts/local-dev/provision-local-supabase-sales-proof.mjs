@@ -890,7 +890,7 @@ async function main() {
         leadId: LEAD_ID,
         requestId: SALES_PROOF_WORKFLOW_REQUEST_ID,
         expectedVersion: 6,
-        stageKey: "contacting",
+        stageKey: "no_answer",
         nextActionText: "Verify authenticated Supabase Sales read path",
         nextActionDueDate: "2099-09-02",
       });

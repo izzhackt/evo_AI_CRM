@@ -47,7 +47,7 @@ function queueRow(overrides = {}) {
     client_phone: null,
     current_owner_membership_id: MEMBERSHIP_ID,
     current_owner_display_name: "Sales User",
-    stage_key: "contacting",
+    stage_key: "no_answer",
     source_key: "whatsapp",
     lifecycle_state: "open",
     next_action_text: null,

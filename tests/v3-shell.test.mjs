@@ -462,13 +462,13 @@ test("boards stay side by side from a 700 px container on every laptop width wit
   for (const file of [
     "src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx",
     "src/components/staff/admissions-pipeline-next/AdmissionsColumnNext.tsx",
-    "src/components/staff/pipeline-next/PipelineBoardNext.tsx",
+    "src/components/staff/pipeline-next/PipelineBoardGrid.tsx",
     "src/components/staff/pipeline-next/PipelineColumn.tsx",
     "src/app/(staff)/admissions-pipeline/loading.tsx",
     "src/app/(staff)/pipeline/loading.tsx",
   ]) assert.doesNotMatch(read(file), /@(?:max-)?[56]xl/u, `${file}: порог доски не @5xl/@6xl (контейнер 1020 px при окне 1280)`);
   assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx"), /@\[43\.75rem\]:overflow-x-auto @\[43\.75rem\]:\[grid-template-columns:repeat\(var\(--board-cols\),minmax\(208px,1fr\)\)\]/u);
-  assert.match(read("src/components/staff/pipeline-next/PipelineBoardNext.tsx"), /@\[43\.75rem\]:overflow-x-auto @\[43\.75rem\]:\[grid-template-columns:repeat\(var\(--board-cols\),minmax\(150px,1fr\)\)\]/u);
+  assert.match(read("src/components/staff/pipeline-next/PipelineBoardGrid.tsx"), /@\[43\.75rem\]:overflow-auto @\[43\.75rem\]:\[grid-template-columns:repeat\(var\(--board-cols\),minmax\(15rem,1fr\)\)\]/u);
   assert.match(read("src/components/kit/DataTableParts.tsx"), /hidden @\[60rem\]:table-cell/u);
 });
 

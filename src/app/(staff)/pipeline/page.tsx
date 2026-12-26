@@ -9,9 +9,10 @@ import {
   type BoardSegment,
 } from "@/components/staff/board/Board";
 import type { NavigateOption } from "@/components/staff/board/BoardToolbar";
-import { FilterPanel } from "@/components/staff/list-next/LinkFilters";
-import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
+import { AppliedFilter, AppliedFilters, FilterPanel } from "@/components/staff/list-next/LinkFilters";
+import { chosenMenus, type LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import { PipelineClosedNextLazy, PipelineNextLazy, PipelinePreviewNextLazy } from "@/components/staff/pipeline-next/PipelineNextLazy";
+import { stageFilterMenu } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { ClosedLeadsList } from "@/components/staff/closure/ClosedLeadsList";
 import { ManualLeadDisclosure, ManualLeadForm, ManualLeadTrigger } from "@/components/staff/ManualLeadForm";
 import { requireV3PageActor } from "@/lib/platform-guards";
@@ -21,6 +22,7 @@ import { parseClosedLeadsCursor, readClosedLeads, type ClosedLeadsPage } from "@
 import { closureWords } from "@/lib/v3/wording";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import {
+  PLATFORM_SALES_PAST_STAGES,
   PLATFORM_SALES_STAGES,
   type PlatformSalesStage,
 } from "@/lib/platform-sales-contract";
@@ -82,7 +84,7 @@ export default async function PipelinePart({
 
   const stages = readPipelineStages();
   // Фокус этапа (`?stage=`) — представление, а не фильтр чтения: доска читает
-  // все этапы, чтобы свёрнутые колонки показывали настоящие числа.
+  // все этапы, чтобы у каждого в «Фильтрах» было настоящее число.
   const filters: PipelineBoardFilters = Object.freeze({
     query: query.q,
     stage: "all",
@@ -99,14 +101,15 @@ export default async function PipelinePart({
 
   // Числа «Срока» — только из этого чтения: при «Все» и без усечения все
   // группы видны; с выбранным сроком известно только его собственное число.
-  // Нет чтения — нет числа. Считаются только рабочие этапы, как в заголовке:
-  // переданный лид лежит в свёрнутой колонке «Переданы», и его «Без действия»
-  // вело на доску, где все рабочие колонки пусты (аудит 26.09).
+  // Нет чтения — нет числа. Считаются лиды, которые на экране, как в заголовке:
+  // без этапа — только рабочие (переданного в столбцах нет, и его «Без действия»
+  // вело на доску, где все рабочие колонки пусты, аудит 26.09), с этапом — его лиды.
   const working = leads.filter((lead) => lead.stageKey !== "handed_off");
+  const onScreen = query.stage === "all" ? working : leads.filter((lead) => lead.stageKey === query.stage);
   const dueCount = (key: Exclude<BoardQuery["due"], "all">, due: "overdue" | "today" | "none") =>
     board.truncated ? null
-      : query.due === "all" ? working.filter((lead) => lead.due === due).length
-      : query.due === key ? working.length
+      : query.due === "all" ? onScreen.filter((lead) => lead.due === due).length
+      : query.due === key ? onScreen.length
       : null;
   const dueChoices: readonly FilterChoice[] = [
     allChoice(query.due === "all", boardHref({ ...query, due: "all" })),
@@ -153,19 +156,12 @@ export default async function PipelinePart({
   }));
   const responsibleValue = query.owner ?? query.assignment;
 
-  // Фокус этапа — представление, и у него свой выход («Все этапы» в заголовке колонки): отдельный
-  // «Сбросить» с тем же адресом не нужен, пока выбран один этап и нет других фильтров.
-  const filtersActive =
-    query.q !== null ||
-    query.due !== "all" ||
-    query.assignment !== "all" ||
-    query.owner !== null;
-  const workingCount = board.truncated ? null : working.length;
   const resetHref = boardHref({ q: null, stage: "all", due: "all", assignment: "all", owner: null, handed: query.handed });
   // 15.11.2026 (строка фильтров разного вида выглядела неаккуратно): «Ответственный» и «Срок» — в панели «Фильтры», как на «Студентах» и в «Задачах»; в строке остаются
-  // поиск, кнопка и «Закрытые». Варианты — те же адреса (`assignment`, `owner`, `due`), числа «Срока» — в панели; выбранное видно чипом
-  // рядом с кнопкой, а срок каждого лида — словом на его карточке.
+  // поиск, кнопка и «Закрытые». Варианты — те же адреса (`assignment`, `owner`, `due`), числа «Срока» — в панели; выбранное видно чипом,
+  // а срок каждого лида — словом на его карточке. С 25.12.2026 там же «Этап», как в фильтре amoCRM: вкладок этапов над столбцами нет.
   const filterMenus: readonly LinkFilterMenu[] = [
+    stageFilterMenu(stages, leads, query.stage, board.truncated, (stage) => boardHref({ ...query, stage })),
     {
       key: "owner", label: "Ответственный", valueLabel: null,
       options: [...responsibleOptions, ...staffOptions].map((option) => ({ key: option.value, label: option.label, href: option.href, selected: option.value === responsibleValue })),
@@ -176,13 +172,13 @@ export default async function PipelinePart({
     },
   ];
 
-  // Строка инструментов и пометки об усечённых чтениях — одни и те же в прежнем и новом виде.
-  // Одна строка инструментов 44 px. Поиск — форма методом GET, как период на главной: запрос живёт в адресе,
-  // экран можно переслать целиком. Остальные фильтры поиск несёт скрытыми полями, а выбор в «Фильтрах»
-  // применяется сразу, без «Найти».
+  // Сколько выбрано: у каждого выбора свой чип с крестиком, поэтому «Сбросить» нужен, только когда их больше одного.
+  const appliedCount = chosenMenus(filterMenus).length + (query.q === null ? 0 : 1);
+
+  // Одна строка 44 px вместе с названием и «Добавить лида», как в amoCRM. Поиск — форма методом GET, как период на главной: запрос живёт в
+  // адресе, экран можно переслать целиком. Остальные фильтры поиск несёт скрытыми полями, а выбор в «Фильтрах» применяется сразу, без «Найти».
   const toolbar = (
-    // `min-w-0`: длинное имя ответственного в чипе фильтра обрезается многоточием, а не раздвигает страницу вбок.
-    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 @2xl:gap-3">
+    <div className="flex min-w-0 items-center gap-2 @2xl:gap-3">
       <BoardSearch
         key={query.q ?? ""}
         action="/pipeline"
@@ -210,17 +206,25 @@ export default async function PipelinePart({
         }
       />
 
-      <FilterPanel menus={filterMenus} resetHref={filtersActive ? resetHref : null} />
+      <FilterPanel menus={filterMenus} resetHref={appliedCount > 0 ? resetHref : null} applied={false} />
 
       {/* Закрытые лиды — не этап доски, а отдельный тихий список (246). */}
       <Link href={CLOSED_VIEW_PATH} prefetch={false} data-testid="v3-pipeline-closed-link"
-        className="inline-flex min-h-11 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg @2xl:order-last @2xl:ms-auto">
+        className="inline-flex min-h-11 shrink-0 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg @2xl:ms-auto">
         {closureWords.lead.closedList}
       </Link>
-
-      {filtersActive ? <BoardReset href={resetHref} /> : null}
     </div>
   );
+  // Выбранное — чипами под строкой. `min-w-0`: длинное имя ответственного обрезается многоточием, а не раздвигает страницу вбок.
+  const applied = appliedCount > 0 ? (
+    <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="v3-pipeline-applied">
+      <AppliedFilters menus={filterMenus} />
+      {query.q !== null ? (
+        <AppliedFilter href={boardHref({ ...query, q: null })} label={`Убрать поиск: ${query.q}`} short>Поиск: {query.q}</AppliedFilter>
+      ) : null}
+      {appliedCount > 1 ? <BoardReset href={resetHref} /> : null}
+    </div>
+  ) : null;
   // Пометки — отдельными узлами, а не одним фрагментом: прежняя разметка (в том числе `useId`) остаётся той же.
   const ownersNote = ownerRows.length > 0 && ownerOptions?.hasNext ? (
     <p className="t-meta mt-1 text-fg-3">
@@ -233,15 +237,16 @@ export default async function PipelinePart({
     </p>
   ) : null;
 
-  // «Новый вид» (переключатель администратора): те же чтения и права, другая расстановка — вкладки этапов, колонки-карточки и панель лида.
+  // Вид страницы: одна строка над столбцами, столбцы этапов и панель лида.
   return (
     <ManualLeadDisclosure>
       <PipelineNextLazy
-        count={workingCount}
+        count={board.truncated ? null : onScreen.length}
         actions={canCreateLead ? <ManualLeadTrigger compact /> : undefined}
         form={canCreateLead ? <ManualLeadForm requestId={randomUUID()} ownerId={actor.membershipId}
           owners={ownerRows.map(owner => ({ id: owner.membershipId, displayName: owner.displayLabel }))} /> : undefined}
         toolbar={toolbar}
+        applied={applied}
         notes={<>{ownersNote}{truncatedNote}</>}
         stages={stages}
         leads={leads}
@@ -348,6 +353,8 @@ function parseStage(
   const value = singleValue(raw);
   if (value === undefined || value === "" || value === "all") return "all";
   if (value === "handed_off") return "handed_off";
+  // Старая закладка на убранный шаг («Связались») открывает всю доску, а не «не найдено».
+  if ((PLATFORM_SALES_PAST_STAGES as readonly string[]).includes(value)) return "all";
   const stage = PLATFORM_SALES_STAGES.find((key) => key === value);
   if (stage === undefined) notFound();
   return stage;

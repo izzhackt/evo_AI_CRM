@@ -186,7 +186,7 @@ const OVERVIEW = {
 const lead = (n, fields) => ({
   leadId: id("44444444", n), name: `Лид Вымышленный ${n}`, phone: `+996 555 00${n}0 0${n}`, createdAt: `2026-10-2${n % 8}T0${n % 9}:15:00.000Z`, sourceKey: n % 2 ? "whatsapp_manual" : "website",
   channel: n % 3 === 0 ? "unknown" : "instagram_ads", basis: n % 3 === 0 ? "unknown" : "utm", corrected: false, aiAssistant: false,
-  campaign: n % 3 === 0 ? null : "Малайзия, бакалавриат", landingPath: n % 3 === 0 ? null : "/malaysia", stage: "contacting", lifecycleState: "open",
+  campaign: n % 3 === 0 ? null : "Малайзия, бакалавриат", landingPath: n % 3 === 0 ? null : "/malaysia", stage: "no_answer", lifecycleState: "open",
   contractSignedOn: null, contractLinkedManually: false, paid: null, owner: { membershipId: ME, name: "Менеджер А" }, ...fields,
 });
 const LEADS = [

@@ -6,44 +6,37 @@ import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { DueWordView } from "@/components/staff/queue/due-bucket";
 import { shortPersonName } from "@/components/staff/queue/person-name";
-import { leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { leadCreatedWord, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
 
 /**
- * Карточка лида на доске нового вида. Четыре данных: имя, срок словом в правом верхнем углу, следующее действие и ответственный
- * (коротким именем «Имя Ф.», без круга с инициалами — решение владельца 07.12.2026) в правом нижнем. 15.11.2026 (карточки были перегружены, списки колонок начинались на разной высоте;
- * срок — в правый верхний угол, ответственный — в правый нижний, и в узкой колонке тоже): имя — до двух строк, а не одна (в одну строку в узкой колонке резались
- * фамилии и последние цифры, по которым различаются лиды звонков — ревью 15.11), возраст этапа —
- * только в панели лида («На этапе»). Нажимается вся карточка: ссылка растянута на неё. Те же `data-testid` и `data-lead-*`, что у
- * прежней карточки: на них опираются возврат фокуса, переходы из «Сегодня» и стенды.
+ * Карточка лида, как в воронке amoCRM (просьба владельца 25.12.2026): три строки на своих местах у каждого лида. Имя и день, когда лид
+ * создан; под именем — ответственный (коротким именем, без круга с инициалами — решение 07.12.2026; виден и под фильтром «Мои»);
+ * внизу — следующее действие и его срок справа, без действия — «Без действия», то же слово, что в фильтре «Срок». Возраст этапа — только в
+ * панели лида. Нажимается вся карточка: ссылка растянута на неё. На `data-testid` и `data-lead-*` опираются возврат фокуса, переходы из
+ * «Сегодня» и стенды.
  */
-export function LeadCardNext({ lead, terminal, selected, showOwner, href, onOpen, dueWord }: Readonly<{
+export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, dueWord }: Readonly<{
   lead: PipelineLead;
   terminal: boolean;
   selected: boolean;
-  showOwner: boolean;
+  /** День Бишкека, который прочитала страница: «Сегодня» и «Вчера» у даты создания. */
+  today: string;
   href: string;
   onOpen: (event: MouseEvent<HTMLAnchorElement>) => void;
   dueWord: DueWordView | null;
 }>) {
   const owner = lead.workflow.currentOwnerDisplayName;
-  const word = terminal ? null : dueWord;
-  // Без следующего действия строки нет: одинаковое «Без действия» на каждой карточке ничего не сообщает.
-  const showAction = Boolean(lead.nextAction);
-  const ownerName = showOwner && owner
-    ? <span className="shrink-0 whitespace-nowrap t-meta text-fg-3" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span>
-    : null;
   return (
     <article
       data-testid="v3-pipeline-card"
       data-lead-id={lead.id}
       aria-current={selected ? "true" : undefined}
-      className={`${BOARD_CARD_CLASS} @container min-h-11 aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2`}
+      className={`${BOARD_CARD_CLASS} grid min-h-11 gap-0.5 aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2`}
     >
-      {/* Широкая карточка (от 12rem: телефон, фокус на этапе, широкий экран): срок в одной строке с именем, справа. Узкая (шесть
-          колонок на ноутбуке): срок уголком над именем, а имя — во всю ширину под ним, иначе от него осталось бы «Айжа…». */}
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 @[12rem]:flex-nowrap">
+      {/* Имя переносится рядом с днём создания; номер телефона не режется: если ему там тесно, день встаёт под ним. */}
+      <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
         <Link
           href={href}
           prefetch={false}
@@ -51,28 +44,29 @@ export function LeadCardNext({ lead, terminal, selected, showOwner, href, onOpen
           onClick={onOpen}
           title={leadLabel(lead)}
           data-lead-link={lead.id}
-          className={`t-item line-clamp-2 min-w-0 flex-1 break-words text-fg after:absolute after:inset-0 after:rounded-ctl ${word ? "basis-full @[12rem]:basis-auto" : ""}`}
+          className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl"
         >
           <UnbrokenPhone text={leadLabel(lead)} />
           {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
         </Link>
-        {word ? (
-          <span className="order-first flex shrink-0 basis-full justify-end @[12rem]:order-none @[12rem]:basis-auto">
-            <DueWord view={word} />
-          </span>
-        ) : null}
-        {showAction ? null : ownerName}
+        <time dateTime={lead.createdAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.createdAt, today)}</time>
       </p>
-      {/* Имя ответственного шире круга, что был до 07.12.2026: в узкой карточке (шесть колонок на ноутбуке) оно уходит своей
-          строкой вправо, а не съедает действие до «Позво…»; в широкой — в одной строке с действием. */}
-      {showAction ? (
-        <p className="t-meta flex min-w-0 flex-wrap items-baseline justify-end gap-x-2">
-          <span className="min-w-0 flex-[1_1_6rem] truncate text-fg-2" title={lead.nextAction ?? undefined}>
-            {lead.nextAction}
-          </span>
-          {ownerName}
+      <p className="min-w-0 truncate t-label text-fg-2">
+        <span className="sr-only">Ответственный: </span>
+        {owner ? <span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span> : "Не назначен"}
+      </p>
+      {terminal ? null : (
+        <p className="flex min-w-0 items-baseline justify-end gap-2 t-meta">
+          {lead.nextAction ? <span className="min-w-0 flex-1 truncate text-fg-2" title={lead.nextAction}>{lead.nextAction}</span> : null}
+          {dueWord ? <DueWord view={dueWord} className="shrink-0" /> : null}
+          {lead.nextAction ? null : (
+            <span className="flex shrink-0 items-center gap-1.5 text-fg-3">
+              Без действия
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />
+            </span>
+          )}
         </p>
-      ) : null}
+      )}
     </article>
   );
 }

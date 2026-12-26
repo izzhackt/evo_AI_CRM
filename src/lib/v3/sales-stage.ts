@@ -22,7 +22,7 @@ import { PLATFORM_SALES_STAGES, type PlatformSalesStage } from "../platform-sale
 export type SalesBoardStage = PlatformSalesStage | "handed_off";
 export type ResolvedSalesStage = SalesBoardStage | "closed";
 
-/** Колонки доски по порядку: шесть рабочих этапов и «Переданы». */
+/** Колонки доски по порядку: рабочие этапы и «Переданы». */
 export const SALES_BOARD_STAGES: readonly SalesBoardStage[] = Object.freeze([...PLATFORM_SALES_STAGES, "handed_off"]);
 
 export function resolveSalesStage(input: Readonly<{

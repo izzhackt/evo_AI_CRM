@@ -41,14 +41,15 @@ async function pageHtml({ fx, leads, scenarios, prepare, extraParams = {} }) {
   stub("@/lib/platform-guards", { requireV3PageActor: async () => state.who, requirePlatformStaffActor: async () => state.who });
   stub("@/lib/v3/profile-source", {
     readProfileTarget: async () => state.closed ? null : ({ profile: state.item.profile, details: state.item.draft, sales: state.item.sales,
-      notes: { subject: { leadId: null, studentCaseId: cases.CASE_ID }, page: state.item.historyRead?.notes ?? { rows: [], nextCursor: null } },
+      notes: { subject: state.item.draft.routeTarget, page: state.item.historyRead?.notes ?? { rows: [], nextCursor: null } },
       ...(state.item.historyRead?.activity ? { activity: state.item.historyRead.activity } : {}) }),
     readV3ProfileCaseDirectory: async () => null,
   }, true);
   stub("@/lib/v3/case-work-source", { readCaseWork: async () => state.item.work });
   stub("@/lib/platform-closure", { readCaseClosure: async () => null, readClosedLeads: async () => ({ rows: state.closed ? [state.closed] : [], nextCursor: null }) }, true);
   stub("@/lib/server/student-portal-curator-options", { listStudentPortalActiveCurators: async () => [] }, true);
-  stub("@/lib/v3/pipeline-source", { readPipelineOwnerOptions: async () => null, readPipelineStages: () => [] }, true);
+  stub("@/lib/v3/pipeline-source", { readPipelineOwnerOptions: async () => null }, true);
+  stub("@/lib/platform-lead-test", { readTestLeadIds: async () => null }, true);
   stub("@/lib/v3/telephony-lead-calls-source", { readLeadCalls: async () => null }, true);
   stub("@/lib/v3/telephony-dial-source", { readDialOptions: async () => ({ status: "off" }) }, true);
   stub("@/lib/server/platform-staff-task-repository", { readLeadTaskLinks: async () => ({ rows: [], truncated: false }) }, true);
@@ -61,13 +62,13 @@ async function pageHtml({ fx, leads, scenarios, prepare, extraParams = {} }) {
   const out = [];
   for (const scenario of scenarios) {
     const registered = cases.SCENARIOS[`tab-${scenario.name}`];
-    if (!registered && !scenario.closed) continue; // карточки лидов страница собирает из чтений воронки - здесь только дела и закрытый лид
-    for (const [mode, who] of MODES) {
+    if (!registered && !scenario.closed && !scenario.lead) continue; // карточки лидов страница собирает из чтений воронки - здесь дела, закрытый лид и `lead`
+    for (const [mode, who] of scenario.lead ? MODES.slice(0, 1) : MODES) {
       prepare(scenario);
       state.who = actors[who];
       state.closed = scenario.closed ?? null;
-      state.item = registered ? { ...registered, actor: actors[who] } : null;
-      const params = scenario.closed ? { id: cases.LEAD_ID, ...extraParams } : { case: cases.CASE_ID, tab: scenario.def.tab, ...extraParams };
+      state.item = registered ? { ...registered, actor: actors[who] } : scenario.lead ?? null;
+      const params = scenario.closed || scenario.lead ? { id: cases.LEAD_ID, ...extraParams } : { case: cases.CASE_ID, tab: scenario.def.tab, ...extraParams };
       const element = await page({ searchParams: Promise.resolve(params) });
       // Страница выдаёт случайные ключи запросов форм (`randomUUID`): в разметке они заменены, остальное сравнивается как есть.
       const html = renderToStaticMarkup(leads.withContexts(element, "/profile", new URLSearchParams(params).toString()));

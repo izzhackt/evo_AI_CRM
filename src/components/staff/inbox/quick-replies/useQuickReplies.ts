@@ -108,7 +108,7 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
   const message = !open ? null
     : load.state === "idle" ? "Загружаем быстрые ответы…"
     : load.state === "failed" ? "Не удалось загрузить быстрые ответы. Наберите «/» ещё раз."
-    : replies.length === 0 ? "Нет быстрых ответов — добавьте их в папку «Быстрые ответы» в Базе знаний"
+    : replies.length === 0 ? "Пока пусто — добавьте в разделе «Быстрые ответы»"
     : items.length === 0 ? "Ничего не найдено" : null;
 
   return {

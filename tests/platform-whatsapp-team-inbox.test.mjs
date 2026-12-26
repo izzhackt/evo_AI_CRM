@@ -64,7 +64,7 @@ test("rule D still hides the sales board from admissions roles; only WhatsApp jo
   }
   for (const role of ["sales", "sales-manager"]) {
     assert.deepEqual(menu(staff(staffRoleKeys(role))).model.groups[0].links.map((link) => link.id),
-      ["requests", "pipeline", "inbox"], role);
+      ["requests", "pipeline", "inbox", "quick-replies"], role);
   }
 });
 

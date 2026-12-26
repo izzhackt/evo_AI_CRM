@@ -58,8 +58,8 @@ function links(model) {
 // their own (id `marketing`/`finance`, `model.sections`) right after
 // «Поступление» and before «Общее»; real Admin only, never a role preview.
 const expectedRoleLinks = {
-  admin: ["home", "requests", "pipeline", "inbox", "admissions-pipeline", "messages", "admissions-worklist", "universities", "marketing", "finance", "tasks", "team-chat", "calendar", "knowledge", "ai-agents", "settings"],
-  sales: ["home", "requests", "pipeline", "inbox", "sales-dynamics", "admissions-worklist", "universities", "tasks", "team-chat", "ai-agents"],
+  admin: ["home", "requests", "pipeline", "inbox", "quick-replies", "admissions-pipeline", "messages", "admissions-worklist", "universities", "marketing", "finance", "tasks", "team-chat", "calendar", "knowledge", "ai-agents", "settings"],
+  sales: ["home", "requests", "pipeline", "inbox", "quick-replies", "sales-dynamics", "admissions-worklist", "universities", "tasks", "team-chat", "ai-agents"],
   admissions: ["home", "inbox", "admissions-pipeline", "messages", "admissions-worklist", "universities", "tasks", "team-chat", "calendar", "documents", "ai-agents"],
 };
 
@@ -105,7 +105,7 @@ test("the two disclosure groups use the approved destinations and worklist remai
   // in the label (UX quick win 2, 2026-09-24): an Admin sees both groups, and
   // two identical «Воронка» items were ambiguous.
   assert.deepEqual(model.groups.map((group) => [group.label, group.links.map((link) => [link.label, link.href])]), [
-    ["Продажи", [["Заявки", "/requests"], ["Воронка продаж", "/pipeline"], ["WhatsApp", "/inbox"]]],
+    ["Продажи", [["Заявки", "/requests"], ["Воронка продаж", "/pipeline"], ["WhatsApp", "/inbox"], ["Быстрые ответы", "/quick-replies"]]],
     ["Поступление", [["Воронка поступления", "/admissions-pipeline"], ["Переписка", "/messages"], ["Студенты", "/profile"], ["Университеты", "/universities"]]],
   ]);
   assert.deepEqual(navigation("sales").groups[1].links.map((link) => link.id), ["admissions-worklist", "universities"]);
@@ -141,7 +141,7 @@ test("Э6: every destination has one fixed place for all roles, and no role sees
   assert.equal(places.get("inbox"), "sales");
   assert.equal(places.get("messages"), "admissions");
   // «Продажи» and «Общее» keep one order for everyone: roles only drop items.
-  const salesOrder = ["requests", "pipeline", "inbox", "sales-dynamics"];
+  const salesOrder = ["requests", "pipeline", "inbox", "quick-replies", "sales-dynamics"];
   const order = ["tasks", "team-chat", "calendar", "documents", "knowledge", "ai-agents"];
   for (const role of ["admin", "sales", "admissions"]) {
     const model = navigation(role);
@@ -464,6 +464,7 @@ test("each sidebar destination opens under a heading with the same words", () =>
     ["home", `${V3}/main/page.tsx`, true], ["home", `${V3}/main/loading.tsx`, true],
     ["requests", `${V3}/requests/page.tsx`, true], ["requests", `${V3}/requests/loading.tsx`, true],
     ["inbox", `${V3}/inbox/page.tsx`, true], ["inbox", `${V3}/inbox/loading.tsx`, true],
+    ["quick-replies", `${V3}/quick-replies/page.tsx`, true],
     ["pipeline", `${V3}/pipeline/page.tsx`, true], ["pipeline", `${V3}/pipeline/loading.tsx`, true],
     ["sales-dynamics", "src/components/staff/sales-next/SalesFramesNext.tsx", false],
     ["admissions-pipeline", `${V3}/admissions-pipeline/page.tsx`, true],

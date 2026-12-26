@@ -63,6 +63,8 @@ export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRole
   if (route === "/finance") return staffCanFinanceTabHint(actor) || staffCanSalesTab(actor);
   if (route === "/knowledge" || route === "/marketing" || route === "/ui-kit") return actor.systemRole === "admin" && !isStaffPreview(actor);
   if (isStaffPreview(actor) && actor.presentationRole !== null) return fixedRoleCanAccessRoute(actor.presentationRole, route);
+  // «Быстрые ответы» (26.12.2026): то же право, что проверяет база (миграция 461); администратор проходит.
+  if (route === "/quick-replies") return staffHasPermission(actor, "lead.sales.workflow.manage");
   if (route === "/documents") return staffHasPermission(actor, "document.read.full") || staffHasPermission(actor, "company.file.read");
   // «ИИ-агент» (план ИИ-агента §12.2, §13): право ai.agent.use — у всех
   // сотрудников через роли «… — общие разделы» (268); решает каждый RPC раздела.
@@ -82,6 +84,7 @@ export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRole
     "/pipeline": ["sales.read"],
     "/admissions-pipeline": ["admissions.read"],
     "/inbox": ["messaging.read"],
+    "/quick-replies": ["sales.write"],
     "/profile": ["dashboard.read"],
     "/calendar": ["admissions.read"],
     "/tasks": ["tasks.read"],

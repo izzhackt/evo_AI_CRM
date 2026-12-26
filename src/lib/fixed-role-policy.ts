@@ -27,6 +27,8 @@ export const FIXED_ROLE_ROUTES = [
   "/pipeline",
   "/admissions-pipeline",
   "/inbox",
+  // «Быстрые ответы» (26.12.2026): тексты и PDF для ответов в WhatsApp — отдел продаж и админ.
+  "/quick-replies",
   "/profile",
   "/calendar",
   "/tasks",
@@ -80,6 +82,7 @@ const ROUTE_CAPABILITY_ANY_OF = {
   "/pipeline": ["sales.read"],
   "/admissions-pipeline": ["admissions.read"],
   "/inbox": ["messaging.read"],
+  "/quick-replies": ["sales.write"],
   "/profile": ["dashboard.read"],
   "/calendar": ["admissions.read"],
   "/tasks": ["team.read"],

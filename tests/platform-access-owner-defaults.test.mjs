@@ -288,7 +288,7 @@ for (const label of ["Sales Manager", "Sales"]) {
   test(`D: ${label} keeps «Заявки», the sales board, WhatsApp and report in «Продажи»`, () => {
     const keys = [...bundles[label], ...bundles["Sales common"]];
     const model = navigationFor(keys);
-    assert.deepEqual(ids(model).groups[0], ["sales", ["requests", "pipeline", "inbox"]]);
+    assert.deepEqual(ids(model).groups[0], ["sales", ["requests", "pipeline", "inbox", "quick-replies"]]);
     assert.equal(ids(model).common.includes("requests"), false, "«Заявки» left «Общее»");
     assert.equal(ids(model).common[0], "tasks");
     // No case.read.full / profile.read.full: the student chat stays closed and
@@ -307,7 +307,7 @@ for (const label of ["Sales Manager", "Sales"]) {
 test("D: the Admin keeps both groups with both conversation pages; «Заявки» lead «Продажи» as for every role; common roles without lead work see neither", () => {
   const admin = navigationFor([], "/main", "admin");
   assert.deepEqual(ids(admin).groups, [
-    ["sales", ["requests", "pipeline", "inbox"]],
+    ["sales", ["requests", "pipeline", "inbox", "quick-replies"]],
     ["admissions", ["admissions-pipeline", "messages", "admissions-worklist", "universities"]],
   ]);
   assert.equal(ids(admin).common[0], "tasks");

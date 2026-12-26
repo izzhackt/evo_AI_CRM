@@ -332,7 +332,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
       </fieldset>
       {readUnavailable ? <p role="alert" className="t-body-compact text-fg-2">Актуальные данные недоступны. Ввод сохранён; отправка остановлена.</p> : null}
       {status !== "idle" ? <p role={status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{status === "saved" && !recordId ? "Продажа добавлена" : MESSAGES[status]}</p> : null}
-      {status === "conditions_missing" && leadId ? <Link href={`/profile?id=${encodeURIComponent(leadId)}&tab=overview`} className={`${btnGhostCls} min-h-11`}>Заполнить условия в карточке</Link> : null}
+      {status === "conditions_missing" && leadId ? <Link href={`/profile?id=${encodeURIComponent(leadId)}&tab=overview#sale-conditions`} className={`${btnGhostCls} min-h-11`}>Заполнить условия в карточке</Link> : null}
       {changed ? <div className="space-y-3 border-s-2 border-border ps-4">
         <p className="t-label">Изменения другого сотрудника</p>
         <ul className="space-y-2 t-body-compact text-fg-2">{Object.keys(fresh).filter(key => fresh[key] !== base.values[key]).map(key => <li key={key} className="break-words">{FIELD_LABELS[key]}: {displayValue(key, fresh[key])}. {draft[key] !== base.values[key] ? `Ваш ввод: ${displayValue(key, draft[key])}.` : "Будет обновлено в форме."}</li>)}</ul>

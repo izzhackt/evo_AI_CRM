@@ -24,6 +24,22 @@ export type LinkFilterBarData = Readonly<{
   resetHref: string | null;
 }>;
 
+/** Выбранный вариант фильтра, если он не первый (первый — «Все …», «Любой срок», «Открытые», «По сроку шага»: значение по умолчанию). */
+export function chosenOf(menu: LinkFilterMenu): Readonly<{ option: LinkFilterOption; clearHref: string }> | null {
+  const [first] = menu.options;
+  // Меню с несколькими выбранными (теги доски поступления, 04.12.2026) — один чип со всеми именами через запятую.
+  const chosen = menu.options.filter((entry) => entry.selected && entry.key !== first?.key);
+  if (!first || chosen.length === 0) return null;
+  const option = chosen.length === 1 ? chosen[0] : { ...chosen[0], label: chosen.map((entry) => entry.label).join(", ") };
+  return { option, clearHref: first.href };
+}
+
+/** Фильтры, где выбрано не значение по умолчанию: по ним чипы на странице, точка на кнопке «Фильтры» и «Сбросить». */
+export const chosenMenus = (menus: readonly LinkFilterMenu[]) => menus.flatMap((menu) => {
+  const entry = chosenOf(menu);
+  return entry ? [{ menu, ...entry }] : [];
+});
+
 /** Адрес поиска: скрытые поля списка (вид, фильтры) и текст; пустое значение параметра не пишется. */
 export function searchHref(action: string, name: string, text: string, hidden: Readonly<Record<string, string | null>>): string {
   const params = new URLSearchParams();

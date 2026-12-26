@@ -349,6 +349,12 @@ test("older messages: an exact keyset cursor of the chat, 404 when the chat is n
   // The page's «В дело студента» context travels with it (request ids for exactly its attachments).
   assert.deepEqual(await ok.json(), { messages: [], hasOlder: true, attachmentContext: ATTACH });
   assert.deepEqual(calls[0], [ID(1), { sortAt: "2026-10-06T07:00:01+00:00", id: ID(7) }]);
+  // Звонки этой страницы (26.12.2026) едут вместе с ней.
+  const calls26 = { status: "ready", calls: [] };
+  const withCalls = createPlatformInboxOlderMessagesHandler(deps({
+    readOlder: async () => ({ messages: [], hasOlder: false, attachmentContext: null, calls: calls26 }),
+  }));
+  assert.deepEqual((await (await withCalls(url(ID(1), cursor), context(ID(1)))).json()).calls, calls26);
   assert.equal((await handler(url(ID(2), cursor), context(ID(2)))).status, 404);
   assert.equal((await handler(url(ID(1), "before_at=x&before_id=y"), context(ID(1)))).status, 400);
   assert.equal((await handler(url("not-a-uuid", cursor), context("not-a-uuid"))).status, 400);

@@ -27,7 +27,7 @@ import type {
   PlatformDocumentSlotStatus,
 } from "../platform-private-documents.ts";
 import { PROFILE_FIELDS } from "../student-profile-fields.ts";
-import { salesStage } from "../sales-pipeline-steps.ts";
+import { salesPipelineSteps, salesStage } from "../sales-pipeline-steps.ts";
 import { shortPersonName } from "../../components/staff/queue/person-name.ts";
 import { formatFullPhone } from "../phone-display.ts";
 // Смена направления в «Журнале» и «Истории» (блок рядом с `journalActor`): названия направлений - тот же словарь, что у очереди, доски и дела.
@@ -197,14 +197,9 @@ export function coverageConflictLabel(value: string): string | null {
 }
 
 /** Каноническая стадия `platform` sales workflow. */
-const LEAD_STAGE: Record<string, string> = {
-  new: "новый",
-  contacting: "связались",
-  qualified: "квалифицирован",
-  meeting_scheduled: "встреча назначена",
-  meeting_completed: "встреча проведена",
-  potential: "потенциальный клиент",
-};
+const LEAD_STAGE: Record<string, string> = Object.fromEntries(
+  salesPipelineSteps().filter((step) => step.key !== "handed_off").map((step) => [step.key, step.label.charAt(0).toLowerCase() + step.label.slice(1)]),
+);
 
 /**
  * Канонический статус `platform.university_applications`. `preparation` — «вариант», как первый шаг пути заявки
@@ -566,12 +561,12 @@ export const caseChatAwaitChoiceShort = (v: string | null | undefined) => lookup
 /** «Воронка продаж» (чек-лист 23.11): пустой поиск и ссылка на лида, которого на доске нет. */
 export const pipelineWords = {
   noResults: (query: string, filtered: boolean) => filtered ? `По запросу «${query}» с выбранными фильтрами лидов нет` : `По запросу «${query}» лидов нет`,
-  // Выбрана вкладка этапа, на ней пусто, а лиды по запросу есть — на других этапах (27.11.2026: «лидов нет» без слов об этапе было ложью).
+  // Выбран этап, на нём пусто, а лиды по запросу есть — на других этапах (27.11.2026: «лидов нет» без слов об этапе было ложью).
   noResultsInStage: (query: string, filtered: boolean) => filtered ? `На этом этапе по запросу «${query}» с выбранными фильтрами лидов нет` : `На этом этапе по запросу «${query}» лидов нет`,
   showAllStages: "Показать все этапы",
   resetSearch: (filtered: boolean) => filtered ? "Сбросить поиск и фильтры" : "Сбросить поиск",
   foundHanded: "Найдены среди переданных",
-  // Переданный лид на доске есть (вкладка «Переданы»), поэтому «передан» среди причин не называем.
+  // Переданный лид на доске есть (этап «Переданы»), поэтому «передан» среди причин не называем.
   leadMissing: "Лид не найден на доске — возможно, закрыт или ссылка устарела.",
   leadFiltered: "Лид не подходит под поиск или фильтры.",
   closedLink: "Закрытые",

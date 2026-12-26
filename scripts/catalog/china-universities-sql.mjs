@@ -3,7 +3,10 @@
  * Китай 2026-11: карточки вузов из рабочей таблицы EVO, привязка к существующим городам и строки стоимости
  * одной транзакцией SQL (план docs/catalog/china-2026-11-plan.md).
  *
- *   node scripts/catalog/china-universities-sql.mjs [--commit] [--actor-membership UUID] [--skip-costs] [--only key,key] > china.sql
+ *   node scripts/catalog/china-universities-sql.mjs [--commit] [--actor-membership UUID] [--skip-costs] [--only key,key] [--costs-file F] > china.sql
+ *
+ * --costs-file F берёт строки стоимости из другого файла того же формата вместо programme-costs.json
+ * (так вносятся цены с официальных сайтов, scripts/catalog/data/china-language-2026-12/costs.json).
  *
  * Скрипт ничего не выполняет: он печатает SQL. Без --commit транзакция заканчивается ROLLBACK (сухой прогон,
  * в конце печатается отчёт). С --commit заканчивается COMMIT. Запуск на production (self-hosted Supabase):
@@ -46,10 +49,10 @@ const dollar = (value, tag) => {
 /** Поля карточки, которые обновление не вправе менять; растут только programs и (ровно на MERGE_NOTE) notes. */
 export const IMMUTABLE_CARD_FIELDS = Object.freeze(["name", "country", "city", "overview", "websiteUrl", "sourceUrl", "verifiedOn", "photoKey"]);
 
-export function loadChinaInputs() {
+export function loadChinaInputs(costsPath = null) {
   const cards = JSON.parse(readFileSync(resolve(ROOT, "src/lib/server/university-catalog-reviewed-china.json"), "utf8"));
   const links = JSON.parse(readFileSync(resolve(DATA, "city-links.json"), "utf8"));
-  const costFile = readFileSync(resolve(DATA, "programme-costs.json"));
+  const costFile = readFileSync(costsPath === null ? resolve(DATA, "programme-costs.json") : resolve(costsPath));
   return { cards, links, costFile };
 }
 
@@ -66,8 +69,8 @@ export function isAdditiveUpdate(oldContent, nextContent) {
   });
 }
 
-export function buildSql({ commit = false, actorMembership = null, skipCosts = false, only = null } = {}) {
-  const { cards: allCards, links, costFile } = loadChinaInputs();
+export function buildSql({ commit = false, actorMembership = null, skipCosts = false, only = null, costsPath = null } = {}) {
+  const { cards: allCards, links, costFile } = loadChinaInputs(costsPath);
   if (actorMembership !== null && !UUID.test(actorMembership)) throw new Error("--actor-membership must be a UUID");
   const keys = new Set();
   for (const card of allCards) {
@@ -208,15 +211,16 @@ SELECT 'CN_INSTITUTIONS_AFTER', count(*) FROM platform.catalog_institutions WHER
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  let commit = false, actorMembership = null, skipCosts = false, only = null;
+  let commit = false, actorMembership = null, skipCosts = false, only = null, costsPath = null;
   for (let index = 0; index < args.length; index += 1) {
     if (args[index] === "--commit") commit = true;
     else if (args[index] === "--skip-costs") skipCosts = true;
     else if (args[index] === "--only") only = (args[++index] ?? "").split(",").filter(Boolean);
     else if (args[index] === "--actor-membership") actorMembership = args[++index] ?? null;
-    else { process.stderr.write("Usage: node scripts/catalog/china-universities-sql.mjs [--commit] [--actor-membership UUID] [--skip-costs] [--only key,key]\n"); process.exit(1); }
+    else if (args[index] === "--costs-file") costsPath = args[++index] ?? null;
+    else { process.stderr.write("Usage: node scripts/catalog/china-universities-sql.mjs [--commit] [--actor-membership UUID] [--skip-costs] [--only key,key] [--costs-file costs.json]\n"); process.exit(1); }
   }
-  const result = buildSql({ commit, actorMembership, skipCosts, only });
+  const result = buildSql({ commit, actorMembership, skipCosts, only, costsPath });
   process.stderr.write(`${JSON.stringify({ mode: commit ? "COMMIT" : "ROLLBACK (dry run)", cards: result.cards, costRows: result.costRows })}\n`);
   process.stdout.write(result.sql);
 }

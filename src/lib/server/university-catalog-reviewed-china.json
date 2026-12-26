@@ -21,6 +21,16 @@
           "summary": "Инженерная программа объединяет компьютерные науки с основами электротехники и электроники.",
           "sourceUrl": "https://www.xjtlu.edu.cn/en/study/undergraduate/computer-science-and-technology",
           "intakes": []
+        },
+        {
+          "id": "chinese-language",
+          "title": "Practical Chinese Language Course",
+          "level": "language",
+          "duration": "1 семестр (16 учебных недель)",
+          "language": "Китайский",
+          "summary": "Практический курс китайского языка для начинающих и продолжающих, уровни от HSK 1 до HSK 6. Весенний семестр длится 16 недель, 12 часов занятий в неделю в течение четырех дней. Обучение только очное, в программу входят культурные занятия. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.xjtlu.edu.cn/en/study/othercourses/chinese-language-course",
+          "intakes": []
         }
       ]
     }
@@ -123,6 +133,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.scut.edu.cn/en/2025/1202/c607a58742/page.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "General Chinese Program and Intensive Chinese Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Для иностранцев есть две программы: общий китайский и интенсивный. Интенсивная рассчитана на тех, кому нужно за короткий срок улучшить аудирование, разговор, чтение и письмо. Набор в марте и сентябре. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.scut.edu.cn/en/607/list.htm",
+          "intakes": []
         }
       ]
     }
@@ -279,6 +299,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.gjxy.zjut.edu.cn/ueditor/upload/file/20251125/1764050265176062.pdf"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр (16 недель), после аттестации можно продлить до 2 лет",
+          "language": "Китайский",
+          "summary": "Курс китайского языка для иностранцев 16-55 лет, 20 учебных часов в неделю. Первый срок обучения - один семестр, после успешной аттестации учебу можно продлить до 2 лет. Есть весенний набор с началом в марте. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.gjxy.zjut.edu.cn/index.php/en/prospectivestudents/language",
+          "intakes": []
         }
       ]
     }
@@ -405,6 +435,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://iec.gdut.edu.cn/info/1093/5324.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Training Program",
+          "level": "language",
+          "duration": "1 или 2 месяца, семестр или год (не более 2 лет); интенсив 2 месяца",
+          "language": "Китайский",
+          "summary": "Курс китайского для иностранцев от 18 лет, набор идет круглый год. Можно учиться 1 или 2 месяца, семестр или год, всего не дольше 2 лет. Есть краткие программы: интенсивный курс на 2 месяца и языково-культурная программа на 2 или 4 недели. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iec.gdut.edu.cn/info/1093/5442.htm",
+          "intakes": []
         }
       ]
     }
@@ -1003,6 +1043,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://isc.bit.edu.cn/aboutbit/faq/70fe36ccf5f64defb9ecda409efd2b71.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 год",
+          "language": "Китайский",
+          "summary": "Курс проходит в кампусе вуза в Чжухае: комплексный китайский, говорение, аудирование, подготовка к HSK. Принимают иностранцев 18-35 лет с полным средним образованием. Можно учиться семестр (набор на весну) или год (набор на осень), группу открывают от 15 человек. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://isc.bit.edu.cn/aboutbit/faq/b163462.htm",
+          "intakes": []
         }
       ]
     }
@@ -1038,6 +1088,16 @@
           "language": "Китайский",
           "summary": "Международное преподавание китайского языка; требования к языку и оцениванию приведены в правилах набора. После подачи проходят проверку документов и собеседование.",
           "sourceUrl": "https://international.bnu.edu.cn/user/sysNews/detail/22",
+          "intakes": []
+        },
+        {
+          "id": "chinese-language-course",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев от 18 до 45 лет со средним образованием или выше, можно начинать с нуля. Есть семь уровней, уровень определяют тестом, в группе 15-20 человек. Учиться можно семестр или учебный год, старт весной и осенью. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://admission-is.bnu.edu.cn/english/admissionprogram/nondegreeprogram/chineselearningprogram/index.html",
           "intakes": []
         }
       ]
@@ -1131,6 +1191,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://abc.hznu.edu.cn/c/2025-03-03/2781413.shtml"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Long-term Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Долгий курс китайского для иностранцев 18-35 лет со средним образованием. Можно учиться семестр или учебный год. Есть набор на осенний семестр. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://gjjyxy.hznu.edu.cn/c/2026-03-04/3176506.shtml",
+          "intakes": []
         }
       ]
     }
@@ -1233,6 +1303,16 @@
           "summary": "Медицинская программа MBBS. Требования признания диплома и лицензирования проверяют отдельно.",
           "sourceUrl": "https://iso.hust.edu.cn/info/1194/4638.htm",
           "intakes": []
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год; краткие курсы от 1 до 4 недель",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев 16-35 лет с законченным средним образованием, шесть уровней от начального до продвинутого. Длительное обучение на 1 семестр или учебный год, набор весной (с марта) и осенью (с сентября). Есть краткие курсы языка и культуры на 1-4 недели. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iso.hust.edu.cn/info/1194/4644.htm",
+          "intakes": []
         }
       ]
     }
@@ -1278,6 +1358,16 @@
           "language": "Китайский",
           "summary": "Архитектура; при подаче требуется подтверждение профильной подготовки или архитектурные работы.",
           "sourceUrl": "https://hwxy.nju.edu.cn/English/StudyatNJU/Admissions/BachelorsPrograms/index.html",
+          "intakes": []
+        },
+        {
+          "id": "chinese-language-course",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "От полугода до 2 лет, 20 часов в неделю",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев от 18 лет: уровни с нуля, начальный и средний, для продвинутых есть модули о Китае на китайском. Учеба от полугода до двух лет, занятия начинаются в феврале и сентябре в кампусе Гулоу. Краткие курсы открывают только по договорам с вузами-партнерами, без личной подачи. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://hwxy.nju.edu.cn/lxnd/zsxx/hyxx/zqhyjx/index.html",
           "intakes": []
         }
       ]
@@ -1330,6 +1420,16 @@
           "language": "Китайский",
           "summary": "Китайский язык и академическая подготовка; траектория математики зависит от исходного уровня и выбранного направления бакалавриата. Переход на степень требует выполнения критериев университета и отдельной заявки.",
           "sourceUrl": "https://isd.pku.edu.cn/en/detail.php?id=772",
+          "intakes": []
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Studies Program",
+          "level": "language",
+          "duration": "1 семестр (всего до 4); есть весенний курс на 4 недели",
+          "language": "Китайский",
+          "summary": "Семестровый курс школы китайского как второго языка: начальный, средний и продвинутый уровни, 20 часов в неделю, прием на осень и весну. Нужны возраст 18-45 лет и минимум год учебы в своем вузе, знание китайского не требуется. Есть и отдельный весенний курс на 4 недели без группы для начинающих. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://isdplus.pku.edu.cn/HOME/ADMISSION/Non_degree_Programs/Chinese_Language_Programs1/Semester_long_Chinese_Language_Programs.htm",
           "intakes": []
         }
       ]
@@ -1412,6 +1512,16 @@
           "language": null,
           "summary": "Промышленный и предметный дизайн; специальные творческие требования Academy of Arts & Design.",
           "sourceUrl": "https://international.join-tsinghua.edu.cn/Admission1/Undergraduate_Programs_of_Academy_of_Arts___Desi.htm",
+          "intakes": []
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "По семестрам (около 18 недель), возможно продление",
+          "language": "Китайский",
+          "summary": "Курс для иностранных студентов: китайский язык и знакомство с Китаем. Обучение идет семестрами примерно по 18 недель, программу можно продлить после одобрения. При выполнении требований по посещаемости и экзаменам выдают сертификат и выписку с оценками. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.tsinghua.edu.cn/en/Admissions/Non_Degree_Programs1/Chinese_Language_Program.htm",
           "intakes": []
         }
       ]
@@ -1569,6 +1679,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://en.uestc.edu.cn/UESTC_Admission_Brochure-CN.pdf"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "От полугода до двух лет",
+          "language": "Китайский",
+          "summary": "Программа китайского языка для иностранцев от 18 лет. Занятия по языку с разбивкой по уровням, по культуре Китая и языковая практика. Приём весной и осенью. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://en.uestc.edu.cn/UESTC_Admission_Brochure-CN.pdf",
+          "intakes": []
         }
       ]
     }
@@ -1661,6 +1781,16 @@
           "summary": "Магистерский маршрут международного права с тематикой международной торговли и WTO.",
           "sourceUrl": "https://en.whu.edu.cn/Admissions.htm",
           "intakes": []
+        },
+        {
+          "id": "chinese-language-course",
+          "title": "Non-degree Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 год; краткое обучение по неделям",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев с начальной, средней и продвинутой группами, 20-22 часа в неделю. Учиться можно семестр или год, есть зачисление в феврале. Есть и краткое обучение с оплатой по неделям. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://admission.whu.edu.cn/info/1161/1031.htm",
+          "intakes": []
         }
       ]
     }
@@ -1686,6 +1816,16 @@
           "language": "Английский",
           "summary": "Программа Zhejiang University International Business School; обучение на международном кампусе Haining. CSCA: математика на английском по правилам 2026.",
           "sourceUrl": "https://zibs.zju.edu.cn/enzibs/UndergraduateApplication/list.psp",
+          "intakes": []
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language & Culture Program",
+          "level": "language",
+          "duration": "Семестр 17-18 недель: весенне-летний или осенне-зимний",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев 18-65 лет со средним образованием: начальный, средний и продвинутый уровни, группу определяют по тесту. Есть весенне-летний (с конца февраля) и осенне-зимний (с начала сентября) семестры, 18 академических часов языка в неделю. Дополнительно проводят факультативы и культурные выезды. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iczu.zju.edu.cn/admissionsen/whinesewwanguagewwwwulturewwrograms/list.htm",
           "intakes": []
         }
       ]
@@ -2717,6 +2857,16 @@
           "summary": "Визуальные коммуникации, School of Design Arts.",
           "sourceUrl": "https://eng.cuz.edu.cn/Admissions1/Programs.htm",
           "intakes": []
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения диплома для иностранцев от 18 до 50 лет. Есть начальный, средний и продвинутый уровни: чтение, аудирование, говорение, подготовка к HSK и китайская культура. Можно учиться семестр или учебный год с началом осенью. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sie.cuz.edu.cn/info/1098/5742.htm",
+          "intakes": []
         }
       ]
     }
@@ -2910,6 +3060,16 @@
           "language": null,
           "summary": "Академический маршрут преподавания китайского языка, не краткосрочный языковой курс.",
           "sourceUrl": "https://www.yibinu.edu.cn/en/International_Student_Education.htm",
+          "intakes": []
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Вуз набирает иностранных слушателей на программу изучения китайского языка. Есть набор на осенний семестр. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://international.yibinu.edu.cn/info/1084/2061.htm",
           "intakes": []
         }
       ]
@@ -3507,6 +3667,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.xidian.edu.cn/info/1003/2040.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "Короткие программы 1-4 недели; срок основного курса не указан",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев от 18 лет со средним образованием, прием идет на осенний семестр. Есть обязательные языковые предметы, включая подготовку к HSK, и занятия по китайской культуре по выбору. Отдельно предлагаются языковые поездки на 1-4 недели, в группе не меньше 5 человек. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sie.xidian.edu.cn/rxsq/fxlxm/hyyjxxm.htm",
+          "intakes": []
         }
       ]
     }
@@ -3623,6 +3793,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://iec.ncu.edu.cn/info/1691/21306.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Training Class",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс для иностранных граждан: без подготовки зачисляют в начальную группу, с подготовкой в среднюю или продвинутую. Обучение на 1 семестр или 1 учебный год, занятия начинаются в марте и сентябре. Отдельно есть краткие курсы делового китайского и онлайн-подготовка к HSK. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iec.ncu.edu.cn/en/ADMISSION/Non_degree_programs.htm",
+          "intakes": []
         }
       ]
     }
@@ -3805,6 +3985,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://international.swufe.edu.cn/__local/8/53/1D/527EFAA78A778469B7FAA2ED1E6_65EE7881_598E3.pdf"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Training Program (In-person Teaching)",
+          "level": "language",
+          "duration": "1 семестр (17 недель) или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Программа китайского языка для иностранцев от 17 до 59 лет. Восемь уровней: от начального до продвинутого. Набор весной и осенью, в семестре 17 учебных недель. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://international.swufe.edu.cn/zsxx1/hyjxxm2.htm",
+          "intakes": []
         }
       ]
     }
@@ -3971,6 +4161,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://studyat.nwpu.edu.cn/info/1089/2124.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "NPU Self-funded Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр (весной или осенью) или 1 год",
+          "language": "Китайский",
+          "summary": "Платная программа для иностранных граждан 16-35 лет: начальный класс и класс подготовки к HSK 4 (для него нужен HSK 3). Начальный класс открывают с осени на семестр или год, класс HSK 4 также весной. Занятия по 20 часов в неделю. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://studyat.nwpu.edu.cn/info/1393/9071.htm",
+          "intakes": []
         }
       ]
     }
@@ -4047,6 +4247,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.sau.edu.cn/Admission/Programs/Undergraduate_Programs.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 год",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без присуждения степени для иностранных студентов. Обучение длится один год. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://en.sau.edu.cn/Admission/Programs/Non_degree_Programs.htm",
+          "intakes": []
         }
       ]
     }
@@ -4199,6 +4409,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://cie.ahnu.edu.cn/lhlx/zsjz.htm"
+        },
+        {
+          "id": "chinese-language-course",
+          "title": "Chinese-Language Visiting Student Program",
+          "level": "language",
+          "duration": "Срок гибкий: по семестрам; есть краткосрочные группы по неделям",
+          "language": "Китайский",
+          "summary": "Курс для иностранных граждан от 18 лет: язык и культура, аудирование, говорение, чтение и письмо. Набор на весну (март) и осень (сентябрь), срок обучения гибкий, есть краткосрочные группы. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://cie.ahnu.edu.cn/info/1272/20172.htm",
+          "intakes": []
         }
       ]
     }
@@ -4985,6 +5205,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://www.ahu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 год",
+          "language": "Китайский",
+          "summary": "Программа китайского языка для иностранцев с группами разного уровня, в группе меньше 25 человек. Набор на весенний и осенний семестры, учиться можно семестр или год. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://en.ahu.edu.cn/_upload/article/files/68/14/341578d446dab23766c307410d49/a0506a46-aea1-4ace-a3b6-82283f8d9088.pdf",
+          "intakes": []
         }
       ]
     }
@@ -5021,6 +5251,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://gjc.ahut.edu.cn/lxwm/zsjz.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Programs",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Программа китайского языка для иностранных студентов без получения степени. Вуз публикует для неё отдельное объявление о приёме. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://gjc.ahut.edu.cn/info/1778/1894.htm",
+          "intakes": []
         }
       ]
     }
@@ -5077,6 +5317,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.bbgu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "6 месяцев или 1 год",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения степени на полгода или год, 16-20 учебных часов в неделю. Полугодовой курс рассчитан на начальный уровень, годовой - на средний, в обоих есть подготовка к HSK. Набор весной и осенью, заявку подают за 3 месяца до начала семестра. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://gjjlc.bbgu.edu.cn/__local/5/EC/BF/CC96ED781CB62AD8B6D76E4B69D_1A494DCF_799F30.pdf",
+          "intakes": []
         }
       ]
     }
@@ -5379,6 +5629,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://osao.bfsu.edu.cn/"
+        },
+        {
+          "id": "chinese-language-course",
+          "title": "General Visiting Student (Chinese Language)",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год; краткие курсы от 1 до 8 недель",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения диплома для иностранцев с аттестатом о среднем образовании, нужно сдать вступительный экзамен. Набор идет весной и осенью, занятия проходят в небольших группах. Есть краткие курсы от 1 до 8 недель, в основном на летних и зимних каникулах. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iei.bfsu.edu.cn/info/1095/4813.htm",
+          "intakes": []
         }
       ]
     }
@@ -5625,6 +5885,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://gjy.bift.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Non-Degree Chinese Language Training Program for International Students",
+          "level": "language",
+          "duration": "1 семестр или 1 год",
+          "language": "Китайский",
+          "summary": "Курс для иностранных граждан 18-50 лет, есть начальный, средний и продвинутый уровни. Обучение на 1 семестр или 1 год, по 12-20 часов в неделю, заявки принимают в любое время. Под учебные поездки и обменные проекты составляют отдельные курсы по запросу. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://ghc.bift.edu.cn/xmxx/25dbd7af90274d04a1551b0f5f0d8686.htm",
+          "intakes": []
         }
       ]
     }
@@ -5711,6 +5981,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://sie.bigc.edu.cn"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр (16 недель) или 2 семестра (32 недели)",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев 18-45 лет с образованием не ниже среднего; преподавание на английском, поэтому нужен английский не ниже 75 баллов из 100. Есть начальный уровень (с нуля до HSK 2) и продвинутый (HSK 3 и выше). Можно учиться один или два семестра, набор весной и осенью. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sie.bigc.edu.cn/docs/2026-11/d370cc5f9511475b8f87fa51f76a45f5.pdf",
+          "intakes": []
         }
       ]
     }
@@ -6315,6 +6595,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://gjxy.csuft.edu.cn/lhlx/lhlx.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 год",
+          "language": "Китайский",
+          "summary": "Курс для граждан других стран с законченным средним образованием в возрасте 18-24 лет. Обучение длится 1 год, преподавание на китайском и английском, начало осенью в сентябре. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://gjxy.csuft.edu.cn/info/1111/11901.htm",
+          "intakes": []
         }
       ]
     }
@@ -6391,6 +6681,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://eng.cczu.edu.cn/17495/list.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Language Training Program",
+          "level": "language",
+          "duration": "Обычно 1 год",
+          "language": "Китайский",
+          "summary": "Языковой курс для иностранных студентов: аудирование, говорение, чтение и письмо на китайском. Обычная длительность - один год. Краткосрочная культурная программа открыта только для студентов вузов-партнеров. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://eng.cczu.edu.cn/11348/list.htm",
+          "intakes": []
         }
       ]
     }
@@ -6517,6 +6817,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.cdu.edu.cn/Admission/Undergraduate.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language and Culture",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Программа по китайскому языку и культуре для иностранцев от 16 лет с хорошим здоровьем. Изучают аудирование, разговорную речь, чтение, письмо, грамматику и страноведение, есть занятия по каллиграфии, живописи и тайцзи. Набор весной и осенью, учиться можно семестр или учебный год. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://en.cdu.edu.cn/info/1171/2422.htm",
+          "intakes": []
         }
       ]
     }
@@ -6643,6 +6953,16 @@
           "duration": null,
           "language": "Английский или китайский",
           "sourceUrl": "https://eng.ctgu.edu.cn/admission/application.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "CTGU Chinese Language Program for International Students",
+          "level": "language",
+          "duration": "1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев с образованием не ниже среднего, как правило в возрасте 18-40 лет. Обучение длится один учебный год и начинается осенью. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://eng.ctgu.edu.cn/info/1017/1465.htm",
+          "intakes": []
         }
       ]
     }
@@ -6689,6 +7009,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://sac.cumt.edu.cn/en/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "One-semester Chinese Training Program",
+          "level": "language",
+          "duration": "1 семестр (с марта по июль)",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев младше 30 лет с аттестатом о среднем образовании или выше. Есть начальная группа (до HSK 3) и средняя (с HSK 3 до HSK 4, нужен сертификат HSK 3). Длится один весенний семестр, кроме китайского в программе есть математика и физика. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sac.cumt.edu.cn/en/ADMISSION/Non_degree.htm",
+          "intakes": []
         }
       ]
     }
@@ -7015,6 +7345,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://www.cup.edu.cn/overseas/admission/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год; есть краткие курсы",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения диплома для иностранных студентов, занятия ведет Центр китайского языка вуза. Можно учиться семестр или учебный год с началом осенью или весной. Есть краткие курсы, их срок зависит от программы. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.cup.edu.cn/overseas/Admission/NDP/ChineseLanguage/index.htm",
+          "intakes": []
         }
       ]
     }
@@ -7911,6 +8251,16 @@
           "duration": null,
           "language": "Английский или китайский",
           "sourceUrl": "https://english.cqupt.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Training Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс для изучающих китайский, в том числе с нуля. Годовая программа имеет начальный, средний и продвинутый уровни, а семестровая делится на два начальных и два средних. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://international.cqupt.edu.cn/__local/6/B2/9A/3B03395A3F8678A11ED83DB04E5_31A87569_23599.pdf",
+          "intakes": []
         }
       ]
     }
@@ -8995,6 +9345,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://sie.dlut.edu.cn/English/Admissions/Degree_Programs/Bachelor_Programs1.htm"
+        },
+        {
+          "id": "chinese-language-course",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 месяц, 1 семестр или 1 год",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев 16-60 лет со средним образованием: от начального до продвинутого уровня, всего семь ступеней. Занятия начинаются в марте и сентябре, семестр длится 16 недель, есть вариант на месяц. Студенты с HSK 3 и выше могут присоединиться в любое время. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sie.dlut.edu.cn/info/1182/28592.htm",
+          "intakes": []
         }
       ]
     }
@@ -9117,6 +9477,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.fzfu.com/gjzx/lxfw/zsjz.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс китайского языка для иностранцев от 18 до 25 лет со средним образованием. Есть начальный (в том числе с нуля), средний и продвинутый уровни, занятия в малых группах, по желанию подготовка к HSK. Набор идет на весну и на осень. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.fzfu.com/gjzx/info/1094/2956.htm",
+          "intakes": []
         }
       ]
     }
@@ -9473,6 +9843,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://www.gnnu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language (Non-Degree) Programs",
+          "level": "language",
+          "duration": "0,5 года или 1 год",
+          "language": "Китайский",
+          "summary": "Программа китайского языка и культуры без присуждения степени для иностранцев до 30 лет с законченным средним образованием. Уровень начальный, преподавание на китайском и английском. Обучение длится 0,5 года или 1 год. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://ies.gnnu.edu.cn/info/1311/6381.htm",
+          "intakes": []
         }
       ]
     }
@@ -9509,6 +9889,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.gpnu.edu.cn/International_Admission/Admission_Prospectus.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев из трех модулей: начальный (с нуля), средний и продвинутый. Учиться можно семестр или учебный год, по окончании выдают сертификат. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://gjxyen.gpnu.edu.cn/info/1114/1685.htm",
+          "intakes": []
         }
       ]
     }
@@ -9571,6 +9961,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://gjjy.gxmzu.edu.cn/lxmd1/gjxsyzszs.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Non-degree Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев с разным уровнем китайского: начальный (в том числе с нуля), средний и продвинутый. Можно учиться семестр или учебный год, набор весной и осенью. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://gjjy.gxmzu.edu.cn/info/1036/16210.htm",
+          "intakes": []
         }
       ]
     }
@@ -10059,6 +10459,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.hainanu.edu.cn/Admission/InternationalStudents/ProgramInformation/Degree_Programs.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language and Culture Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс китайского языка и культуры для иностранцев от 18 до 60 лет, шесть уровней от начального до продвинутого. Можно учиться семестр или учебный год, начало занятий в сентябре или в марте. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sie.hainanu.edu.cn/info/1539/6254.htm",
+          "intakes": []
         }
       ]
     }
@@ -10165,6 +10575,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://intedu.hdu.edu.cn/intedu_en/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Study Program",
+          "level": "language",
+          "duration": "1 учебный год",
+          "language": "Китайский",
+          "summary": "Программа китайского языка для иностранцев от 17 до 25 лет, нужен аттестат о среднем образовании. Тем, кому меньше 18 лет, нужен документ об опекунстве. Обучение рассчитано на учебный год. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://intedu.hdu.edu.cn/intedu_en/2026/0317/c13937a290327/page.htm",
+          "intakes": []
         }
       ]
     }
@@ -10337,6 +10757,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://lxs.hgu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program (Beginning Class)",
+          "level": "language",
+          "duration": "1 год (около 704 академических часов)",
+          "language": "Китайский",
+          "summary": "Курс для начинающих: принимают иностранцев от 18 до 26 лет с аттестатом о среднем образовании. Программа длится год, ее цель: уровень HSK 3 и базовое общение на китайском. Есть культурные занятия: живопись, каллиграфия, ушу, вырезание из бумаги и чайное искусство. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://lxs.hgu.edu.cn/zsxx1/fxlxm.htm",
+          "intakes": []
         }
       ]
     }
@@ -10363,6 +10793,16 @@
           "duration": null,
           "language": "Английский или китайский",
           "sourceUrl": "https://ciee.hbu.edu.cn/en"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Programs",
+          "level": "language",
+          "duration": "1 месяц, 3 месяца или 1 год",
+          "language": "Китайский",
+          "summary": "Программы китайского языка для иностранных граждан от 18 лет, заявки на обучение языку принимают круглый год. Учиться можно 1 месяц, 3 месяца или год. На летних и зимних каникулах на краткие курсы берут только группы. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://ciee.hbu.edu.cn/fileserver/get?id=a2cba63f-37c6-49c2-9fb0-28eda73317c8",
+          "intakes": []
         }
       ]
     }
@@ -10511,6 +10951,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.hpu.edu.cn/Admissions/International_Students.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "Полгода или 1 год",
+          "language": "Китайский",
+          "summary": "Программа китайского языка для иностранцев от 18 до 25 лет. Учиться можно полгода или год. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://gjc.hpu.edu.cn/info/1067/3793.htm",
+          "intakes": []
         }
       ]
     }
@@ -10557,6 +11007,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://english.haust.edu.cn/Overseas_Student_Registration.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 год",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев 18-60 лет со средним образованием. Есть начальный, средний и продвинутый уровни, срок обучения - 1 год. Заявки принимают с середины мая до конца июля. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://english.haust.edu.cn/Overseas_Student_Registration.htm",
+          "intakes": []
         }
       ]
     }
@@ -11145,6 +11605,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.hsu.edu.cn/52/list.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 или 2 семестра (краткосрочная программа)",
+          "language": "Китайский",
+          "summary": "Обучение китайскому языку для иностранцев до 25 лет с законченным средним образованием. Есть программа на 1 или 2 семестра по китайскому языку и культуре, знание китайского для нее не требуется. Занятия начинаются осенью. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iec.hsu.edu.cn/bd/e8/c2837a179688/page.htm",
+          "intakes": []
         }
       ]
     }
@@ -11661,6 +12131,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://lxszs.jsut.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Language Program",
+          "level": "language",
+          "duration": "1 год",
+          "language": "Китайский",
+          "summary": "Годовой курс китайского языка без получения диплома, принимают, как правило, с 18 лет при наличии среднего образования. Программа развивает аудирование, говорение, чтение и письмо, а также навыки межкультурного общения. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://lxszs.jsut.edu.cn/2026/0509/c6101a212137/page.htm",
+          "intakes": []
         }
       ]
     }
@@ -11817,6 +12297,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://sie.jxust.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 или 2 семестра",
+          "language": "Китайский",
+          "summary": "Программа для иностранных студентов, которые хотят изучать китайский язык и культуру, размер группы зависит от уровня. Обучение длится 1 или 2 семестра, занятия начинаются весной (конец февраля или начало марта) и осенью (начало сентября). После экзамена выдают выписку оценок и свидетельство об окончании. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sie.jxust.edu.cn/eng/ADMISSION/Non_Degree_Program.htm",
+          "intakes": []
         }
       ]
     }
@@ -11923,6 +12413,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://global.zjxu.edu.cn/Admissions.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Non-degree Program",
+          "level": "language",
+          "duration": "1 семестр или 2 семестра",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев, которые интересуются китайским языком и культурой: аудирование, речь, чтение и грамматика, занятия идут на китайском. Обучение длится один или два семестра, прием заявок объявлен на осенний семестр. Есть и краткие культурные программы на 1-3 недели, но только для групп от 20 человек. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://global.zjxu.edu.cn/International_Programs/Chinese_Language_Programs_Non_degree_.htm",
+          "intakes": []
         }
       ]
     }
@@ -11959,6 +12459,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://cie.jlu.edu.cn/Home/Admission.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "Семестры по 15 недель: весенний (с марта) и осенний (с сентября)",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев 18-60 лет со средним образованием: начальный, средний и продвинутый уровни по результатам теста. Набор на весну (март) и осень (сентябрь), в семестре обычно 15 недель по 20 часов китайского. Есть факультативы, включая подготовку к HSK. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://cie.jlu.edu.cn/info/1026/3794.htm",
+          "intakes": []
         }
       ]
     }
@@ -12761,6 +13271,16 @@
           "duration": null,
           "language": null,
           "sourceUrl": "https://gjjyxy.lnpu.edu.cn/Home/Admissions.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Training Program",
+          "level": "language",
+          "duration": "Полгода или 1 год",
+          "language": "Китайский",
+          "summary": "Курс китайского для иностранцев с начальным, средним и продвинутым уровнями. Набор весной и осенью, учиться можно полгода или год. Преподавание на китайском и английском языках. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://gjjyxy.lnpu.edu.cn/index/lhlx/fxlxm.htm",
+          "intakes": []
         }
       ]
     }
@@ -12817,6 +13337,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://studyinlyu-en.lyu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Курс китайского языка для иностранцев без получения степени. Оплата вносится по семестрам, в неё входит один экзамен HSK. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://studyinlyu-en.lyu.edu.cn/2025/0701/c13414a246192/page.htm",
+          "intakes": []
         }
       ]
     }
@@ -13553,6 +14083,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.nuit.edu.cn/gjhz/lhlx/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "От полугода до двух лет; короткие курсы с гибким сроком",
+          "language": "Китайский",
+          "summary": "Курсы китайского разных уровней без получения степени для иностранцев, желающих повысить уровень языка. Обучение длится от полугода до двух лет. Есть короткие культурные курсы с гибким сроком, также проводят занятия по ушу, каллиграфии и народным традициям. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.nuit.edu.cn/gjhz/lhlx/",
+          "intakes": []
         }
       ]
     }
@@ -13599,6 +14139,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://studyatncepu.ncepu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 год",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев разных уровней: с нуля, начальный, средний и продвинутый. Занятия идут в небольших группах, есть подготовка к HSK и занятия по китайской культуре. Учиться можно семестр или год, документы принимают до 30 мая. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://xxgk.ncepu.edu.cn/dwjlyhzxx/48lhlxsgl/8a900bebdcee49398bbfb227bd3a1620.htm",
+          "intakes": []
         }
       ]
     }
@@ -13675,6 +14225,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.nepu.edu.cn/en/International/Admission_Website.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "От 1 месяца до 2 лет",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения диплома для иностранцев со средним образованием, перед началом проводят тест на уровень. Можно учиться от месяца до двух лет, начать разрешено в любое время. Занятия идут в группах по 10-15 человек, 20-24 часа в неделю. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.nepu.edu.cn/gjjl/lhlx.htm",
+          "intakes": []
         }
       ]
     }
@@ -13757,6 +14317,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.sdjzu.edu.cn/gjjy/EN2/Home.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "16 недель",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения степени для иностранцев 18-45 лет с образованием не ниже среднего. Обучение рассчитано на 16 недель, начало в сентябре. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.sdjzu.edu.cn/gjjy/info/1027/1173.htm",
+          "intakes": []
         }
       ]
     }
@@ -13963,6 +14533,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://www.istudy.sdu.edu.cn/English/Home.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или учебный год (2 семестра)",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев с аттестатом о среднем образовании или выше, есть начальный, средний и продвинутый уровни. Можно учиться один семестр или учебный год, набор осенью и весной. Занятия идут в группах до 20 человек. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.cie.sdu.edu.cn/info/1018/5639.htm",
+          "intakes": []
         }
       ]
     }
@@ -14029,6 +14609,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://cie.sdust.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "От 1 семестра до 1 года; краткие курсы от пары недель до пары месяцев",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения диплома для иностранцев с начальным, средним и продвинутым уровнями. Учиться нужно не меньше семестра, весенний семестр идет с марта по июль, осенний с сентября по январь. Есть краткие курсы от пары недель до пары месяцев. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://cie.sdust.edu.cn/Education/General_trainee.htm",
+          "intakes": []
         }
       ]
     }
@@ -14085,6 +14675,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://sie-en.sdut.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Language Learning Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Языковая программа без присуждения степени для иностранных граждан 18-25 лет, преподавание на китайском языке. Обучение длится 1 семестр или 1 учебный год, набор на весенний и осенний семестры. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sie-en.sdut.edu.cn/9479/list.htm",
+          "intakes": []
         }
       ]
     }
@@ -14227,6 +14827,16 @@
           "duration": null,
           "language": "Английский или китайский",
           "sourceUrl": "https://www.lixin.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Языковая программа для иностранных студентов без получения степени. Обучение оплачивают по семестрам, учебники покупают отдельно. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://en.lixin.edu.cn/TuitionwFees/list.htm",
+          "intakes": []
         }
       ]
     }
@@ -14253,6 +14863,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://ieo.shou.edu.cn/18223/list.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "Семестр или учебный год; краткие курсы от 2 до 8 недель",
+          "language": "Китайский",
+          "summary": "Долгий курс для иностранцев от 18 до 60 лет с начальным, средним и продвинутым уровнями. Набор весной (с февраля) и осенью (с сентября). Есть краткие курсы от 2 до 8 недель. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.shou.edu.cn/eng/6708/list.htm",
+          "intakes": []
         }
       ]
     }
@@ -14309,6 +14929,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://lxs.sspu.edu.cn/zsxx/list.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Университет принимает иностранных студентов на языковую программу по китайскому языку. Набор ведет центр международного образования вуза. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://sie.sspu.edu.cn/2025/1208/c5880a166584/page.htm",
+          "intakes": []
         }
       ]
     }
@@ -14391,6 +15021,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://cie.sues.edu.cn/global/main.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "По семестрам; есть краткие курсы на 2 и 6 недель",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев 18-55 лет: уровни от вводного до продвинутого, обычные группы открывают от 6 человек. Занятия идут весенним и осенним семестрами в кампусах Чаннин и Сунцзян. Есть краткие варианты: летний интенсив на 6 недель и двухнедельные программы для групп. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://xb.sues.edu.cn/4b/03/c25048a281347/page.htm",
+          "intakes": []
         }
       ]
     }
@@ -14587,6 +15227,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://www.stu.edu.cn/rcpy/lxsjy.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Курсы китайского языка для иностранцев при центре преподавания китайского языка. Вуз проводит и краткосрочные учебные программы. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.stu.edu.cn/rcpy/lxsjy.htm",
+          "intakes": []
         }
       ]
     }
@@ -14663,6 +15313,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://siee.sxu.edu.cn/en/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "2 семестра",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев со средним образованием или выше. Есть начальный, средний и продвинутый уровни: чтение, аудирование, разговор, письмо и занятия по китайской культуре. Программа рассчитана на 2 семестра, заявки принимают с марта по конец июня. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://siee.sxu.edu.cn/lxsxm/yysxm/f2f428bab56647da9c563ed6c854d656.htm",
+          "intakes": []
         }
       ]
     }
@@ -14749,6 +15409,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://iec.usx.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "От 1 семестра до 2 лет",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев, изучающих китайский без получения степени, возраст как правило от 18 до 60 лет. Обучение длится от 1 семестра до 2 лет. Набор ведется дважды в год, весной и осенью. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iec.usx.edu.cn/virtual_attach_file.vsb?afc=-ozUW4oRC8Lz-YUHmGbL8CbUmA7nm7gYMRVknN7iLlLaLmL0gihFp2hmCIa0n1h7MSyYMSy8Ml7PUmUinlCDoz7iUNU8oRW7UmvZMzlPUzWFU4MVMNnRo7WFLmn2LR9igjfNQmOeo4xi5DTTCYhXptQ0g47PLzN0LmGDLkbw62L8c&oid=1487127327&tid=1119&nid=2060&e=.pdf",
+          "intakes": []
         }
       ]
     }
@@ -15335,6 +16005,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.syau.edu.cn/Admission/Application_Procedure.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program for International Students",
+          "level": "language",
+          "duration": "Полгода или год; краткие курсы 1-3 месяца",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения диплома для иностранцев с начальным, средним и продвинутым уровнями. Длительное обучение рассчитано на полгода или год: чтение, разговорная речь, аудирование и культура Китая. Есть краткие курсы на 1-3 месяца: разговорный китайский, китайская культура и расширенное чтение. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://en.syau.edu.cn/info/1026/1143.htm",
+          "intakes": []
         }
       ]
     }
@@ -15401,6 +16081,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://interen.sjzu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 год; краткие групповые курсы от 2 до 8 недель",
+          "language": "Китайский",
+          "summary": "Курс китайского без присуждения степени для иностранцев с законченным средним образованием, обычно не старше 45 лет. Длительное обучение 1 год на китайском языке. Есть краткие программы на 2-8 недель для групп, их принимают в течение всего года. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://interen.sjzu.edu.cn/info/1641/2571.htm",
+          "intakes": []
         }
       ]
     }
@@ -15467,6 +16157,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.syuct.edu.cn/gjjy/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр, 1 учебный год или 2 учебных года",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения степени для иностранцев от 18 до 45 лет. Занятия идут на китайском языке в Институте международного образования. Можно выбрать 1 семестр, 1 или 2 учебных года, есть также лагеря на 1-2 недели. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.syuct.edu.cn/gjjy/zszy/fxlkc.htm",
+          "intakes": []
         }
       ]
     }
@@ -15513,6 +16213,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.syucu.edu.cn/Admission.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Course",
+          "level": "language",
+          "duration": "Долгосрочный курс (по годам) и краткосрочный (по месяцам)",
+          "language": "Китайский",
+          "summary": "Для иностранцев есть долгосрочный и краткосрочный курсы китайского языка. После зачисления студент сдает тест, по нему определяют уровень и группу, при успешной сдаче экзаменов выдают сертификат. По общим правилам приема нужны возраст 18-30 лет и полное среднее образование. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://en.syucu.edu.cn/info/1031/1295.htm",
+          "intakes": []
         }
       ]
     }
@@ -15549,6 +16259,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://en.szu.edu.cn/Admission.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Offline Long-term Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Длительная очная программа китайского языка для иностранцев от 18 до 60 лет с хорошим здоровьем. Есть группы разных уровней, изучают общий китайский, разговорную речь, чтение и письмо. Набор весной и осенью, учиться можно семестр или учебный год. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://lxs.szu.edu.cn/en/info/1114/3313.htm",
+          "intakes": []
         }
       ]
     }
@@ -15575,6 +16295,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://ic.sicau.edu.cn/Study_at_SAU.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Learning Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Курс для иностранцев младше 30 лет с дипломом о среднем образовании. Дает базовые знания китайского, развивает навыки общения и готовит к экзамену HSK. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://ic.sicau.edu.cn/info/1082/1318.htm",
+          "intakes": []
         }
       ]
     }
@@ -15753,6 +16483,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.swpu.edu.cn/oice/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Training Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Вуз предлагает иностранцам программу обучения китайскому языку. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.swpu.edu.cn/en/index/Admissions1/Entry_Procedures.htm",
+          "intakes": []
         }
       ]
     }
@@ -16377,6 +17117,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://ciee.tyut.edu.cn/English/Home.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 или 2 месяца, 1 семестр или 1 год",
+          "language": "Китайский",
+          "summary": "Языковое обучение для иностранцев без получения степени: на месяц, два месяца, семестр или год. Это часть общей системы подготовки иностранцев, где есть также подготовительное отделение, бакалавриат, магистратура и докторантура. Заявки подают через приемный портал вуза, участники должны быть не младше 18 лет. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://ciee.tyut.edu.cn/__local/9/89/30/60DC7F3929CE9F4C2FADE523955_C8CEC407_43D54F.pdf",
+          "intakes": []
         }
       ]
     }
@@ -16423,6 +17173,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://is.tzc.edu.cn/rxsq/bkzsjz.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения степени для иностранных студентов. Документы подают в те же сроки, что и на программы со степенью: с марта до середины июля. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://is.tzc.edu.cn/zxxx/bx1.htm",
+          "intakes": []
         }
       ]
     }
@@ -16459,6 +17219,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://sie-en.tcu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "По семестрам, семестр около 18 недель",
+          "language": "Китайский",
+          "summary": "Курс китайского языка для иностранцев от 18 лет с аттестатом о среднем образовании. Программа развивает аудирование, говорение, чтение и письмо, занятия идут 20 часов в неделю. Набор на осенний и весенний семестры. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://en.tcu.edu.cn/International/Chinese_Language_Program.htm",
+          "intakes": []
         }
       ]
     }
@@ -16825,6 +17595,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://isa.tjfsu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 год (семестр 16-18 недель)",
+          "language": "Китайский",
+          "summary": "Курс для иностранных граждан 18-60 лет, три уровня от начального до продвинутого, группу определяют по вступительному тесту. Обучение на 1 семестр или 1 год, весенний семестр начинается в начале марта. Есть факультативные занятия по каллиграфии, тайцзи и другим темам. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://isa.tjfsu.edu.cn/info/1039/1624.htm",
+          "intakes": []
         }
       ]
     }
@@ -16861,6 +17641,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://iscen.ustb.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев младше 45 лет с начальным, средним и продвинутым классами, 20 учебных часов в неделю. Можно учиться один семестр (осенью или весной) или целый год. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iscen.ustb.edu.cn/Admissions/16dcf17ec58f4d9ab1c8ef16d6006e27.htm",
+          "intakes": []
         }
       ]
     }
@@ -16957,6 +17747,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www.ustl.edu.cn/siee/Admission.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "Полгода или год",
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения степени на полгода или год, обучение идет на китайском. Принимают иностранцев с действующим паспортом и в хорошем состоянии здоровья, окончивших среднюю школу. Для бакалавриата на китайском вуз требует HSK 4 или год изучения китайского в этом университете. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.ustl.edu.cn/siee/Admission.htm",
+          "intakes": []
         }
       ]
     }
@@ -17139,6 +17939,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://cic.wzu.edu.cn/prospective/How_To_Apply.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Программа китайского языка для иностранцев. Заявки на неё принимают в течение всего года. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://cic.wzu.edu.cn/prospective/FAQ.htm",
+          "intakes": []
         }
       ]
     }
@@ -17873,6 +18683,16 @@
           "duration": null,
           "language": "Китайский",
           "sourceUrl": "https://cie.xsyu.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "Полгода или 1 год",
+          "language": "Китайский",
+          "summary": "Курс китайского языка для иностранных студентов при Школе международного образования. Учиться можно полгода или год. Есть также краткосрочные программы китайского языка. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://cie.xsyu.edu.cn/zsxx/fyxx.htm",
+          "intakes": []
         }
       ]
     }
@@ -17965,6 +18785,16 @@
           "duration": null,
           "language": "Английский или китайский",
           "sourceUrl": "https://www.xauat.edu.cn/gwyw/International/Study_at_XAUAT.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 год",
+          "language": "Китайский",
+          "summary": "Годовая программа китайского языка с преподаванием на китайском. Принимают иностранцев со средним образованием младше 30 лет. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www.xauat.edu.cn/gwyw/International/Study_at_XAUAT.htm",
+          "intakes": []
         }
       ]
     }
@@ -18077,6 +18907,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://guojjl.yznu.edu.cn/3187/list.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": null,
+          "language": "Китайский",
+          "summary": "Курс китайского языка без получения диплома для иностранцев от 18 до 35 лет с аттестатом о среднем образовании. Есть занятия от начального до продвинутого уровня, набор в марте и в сентябре. При успешной сдаче выдают свидетельство об окончании курса. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://guojjl.yznu.edu.cn/_upload/article/files/20/f2/b0f3e81145feb7c3255b0f43ef4d/dd8cb2b5-37c8-43a0-9426-5aa329c8753c.pdf",
+          "intakes": []
         }
       ]
     }
@@ -18235,6 +19075,16 @@
           "duration": null,
           "language": "Английский или китайский",
           "sourceUrl": "https://ies.ysu.edu.cn/en/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 год; краткие курсы на 2, 3 и 4 недели",
+          "language": "Китайский",
+          "summary": "Курс для иностранцев не старше 40 лет с законченным средним образованием, знание китайского не требуется. Можно учиться семестр или учебный год, набор весной (март) и осенью (сентябрь). Есть краткие курсы на 2, 3 и 4 недели. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://ies.ysu.edu.cn/admissions/Non_degree.htm",
+          "intakes": []
         }
       ]
     }
@@ -18327,6 +19177,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://english.uzz.edu.cn/Communication/International_Admission.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "Полгода или год",
+          "language": "Китайский",
+          "summary": "Курс китайского языка для иностранцев 18-35 лет в хорошем состоянии здоровья. Обучение длится полгода или год, преподают на китайском и английском языках. Занятия начинаются осенью, в начале сентября. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://english.uzz.edu.cn/Communication/International_Admission.htm",
+          "intakes": []
         }
       ]
     }
@@ -18403,6 +19263,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://iso.zjnu.edu.cn/EN/main.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language and Culture",
+          "level": "language",
+          "duration": "1 семестр или 1 год",
+          "language": "Китайский",
+          "summary": "Программа китайского языка и культуры без присуждения степени для выпускников средней школы, обычно 18-45 лет, знание китайского не требуется. Обучение на 1 семестр или 1 год, набор в марте и сентябре. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://iso.zjnu.edu.cn/2020/0103/c19185a517266/page.htm",
+          "intakes": []
         }
       ]
     }
@@ -18499,6 +19369,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://ies.zust.edu.cn/"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "От 1 до 4 семестров или курс на 2 месяца",
+          "language": "Китайский",
+          "summary": "Программа китайского языка для иностранцев младше 35 лет со средним образованием и хорошим здоровьем, 20 учебных часов в неделю. Учиться можно от 1 до 4 семестров, есть набор весной и короткий курс на 2 месяца. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://ies.zust.edu.cn/info/1271/4322.htm",
+          "intakes": []
         }
       ]
     }
@@ -18595,6 +19475,16 @@
           "duration": null,
           "language": "Английский",
           "sourceUrl": "https://www5.zzu.edu.cn/sie/lxzd.htm"
+        },
+        {
+          "id": "chinese-language",
+          "title": "Chinese Language Program",
+          "level": "language",
+          "duration": "1 семестр или 1 учебный год",
+          "language": "Китайский",
+          "summary": "Курс китайского из 6 уровней, от начального до продвинутого, с 20 учебными часами в неделю. Семестры идут с марта по июнь и с сентября по декабрь. Присоединиться к группе можно и в ходе семестра, заявки принимают от одного человека или от группы. Сведения с официального сайта вуза.",
+          "sourceUrl": "https://www5.zzu.edu.cn/sie/info/1036/1200.htm",
+          "intakes": []
         }
       ]
     }

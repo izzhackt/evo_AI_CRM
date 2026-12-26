@@ -153,6 +153,19 @@ test("PageHeader: h1 — прямой потомок первого потомк
   assert.equal((html.match(/<h1/g) ?? []).length, 1);
 });
 
+test("PageHeader: `toolbar` — поиск и фильтры между заголовком и действием, h1 на прежнем месте; без него разметка прежняя", () => {
+  const { PageHeader } = kit();
+  const render = (props) => renderToStaticMarkup(createElement(PageHeader, { title: "Воронка", count: 12, actions: createElement("button", null, "Добавить"), ...props }));
+  const html = render({ toolbar: createElement("form", { role: "search" }) });
+  assert.match(html, /^<div data-slot="page-header"[^>]*><div class="[^"]*"><h1 class="t-page-title text-fg">Воронка/);
+  assert.ok(html.indexOf("</h1>") < html.indexOf('role="search"') && html.indexOf('role="search"') < html.indexOf("<button>Добавить"), "заголовок, поиск, действие");
+  // Строка выше и поднята к логотипу только вместе с `toolbar`: ни один из двух блоков шапки не отдаёт это остальным страницам.
+  const plain = render({});
+  const blocks = (markup) => markup.slice(0, markup.indexOf("<h1")).match(/<div[^>]*>/gu);
+  assert.equal((plain.match(/<div/gu) ?? []).length, 3, "без `toolbar` лишнего блока нет");
+  blocks(plain).forEach((tag, index) => assert.notEqual(tag, blocks(html)[index], "страницы без `toolbar` не меняются"));
+});
+
 test("PageShell: слот `back` стоит над шапкой в той же рамке 1240 px; без него рамка прежняя", () => {
   const { PageShell } = kit();
   const html = renderToStaticMarkup(createElement(PageShell, { title: "Агент", testId: "page", back: createElement("a", { href: "/v3/list" }, "Назад") }, createElement("p", null, "Тело")));

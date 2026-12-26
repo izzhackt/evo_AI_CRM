@@ -179,7 +179,7 @@ const EMPTY_CONDITIONS = { ...CONDITIONS, serviceLabel: "", serviceCostRaw: "", 
 const note = (body, at, author = "Санжар Эскизов") => ({ body, authorDisplayName: author, createdAt: at });
 const E4_LEADS = {
   // Ранний этап: связались, следующий шаг с датой, условия почти пустые.
-  early: { strip: { ...STRIPS.working, stage: "contacting" }, gate: GATE_BLOCKED, stageKey: "contacting",
+  early: { strip: { ...STRIPS.working, stage: "no_answer" }, gate: GATE_BLOCKED, stageKey: "no_answer",
     next: "Позвонить после консультации с родителями", due: "2026-09-29", conditions: EMPTY_CONDITIONS,
     notes: [note("Созвонились: интересует Малайзия, бюджет до 8 000 USD в год. Родители хотят консультацию.", "2026-09-25T09:40:00.000Z"),
       note("Пришла заявка с сайта, перезвонить вечером.", "2026-09-24T12:05:00.000Z")] },
@@ -460,7 +460,7 @@ function boardRow(n, stageKey, name) {
   };
 }
 const BOARD_ROWS = [boardRow(1, "new", "Алина Переданная"), boardRow(2, "qualified", "Айжан Примерова"),
-  boardRow(3, "new", "Тимур Образцов"), boardRow(4, "contacting", "Бекзат Тестов")];
+  boardRow(3, "new", "Тимур Образцов"), boardRow(4, "no_answer", "Бекзат Тестов")];
 const HANDED = new Set([uuid("dddddddd", 1)]);
 
 // «Менеджеры в отчёте» (Э8.6): синтетические написания — ключ с именем владельца и сотрудником,
@@ -590,7 +590,7 @@ function leadBuild(name, extra = {}) {
     routeTarget: { leadId: LEAD_ID, studentCaseId: null }, responsible: "Санжар Эскизов", provider: null, person: [], study: [],
     profileFields: null, studentApplication: extra.application ?? null, profileFieldSources: [], documents: [], otherFiles: [], budget: null, currency: null,
     payments: [], paid: null, remaining: null, paidPercent: null, admissions: null, contract: null, handoffAcknowledgement: null,
-    salesHandoffAcknowledgement: null, saleConditions: scenario.conditions ?? null, leadCabinetCase: extra.leadCase ?? null, contractSignedAt: null,
+    salesHandoffAcknowledgement: null, saleConditions: extra.conditions ?? scenario.conditions ?? null, leadCabinetCase: extra.leadCase ?? null, contractSignedAt: null,
   };
   const sales = {
     lead: { leadId: LEAD_ID, currentOwnerMembershipId: ME, currentOwnerDisplayName: "Санжар Эскизов", stageKey: scenario.stageKey,
@@ -605,7 +605,7 @@ function leadBuild(name, extra = {}) {
   const notes = { subject: { leadId: LEAD_ID, studentCaseId: null }, rows: scenario.notes ?? [] };
   const parts = leadWorkParts({
     actor, profile, draft, sales, notes, notesOlderHref: null, notesLatestHref: null, requestIds,
-    stages: ["new", "contacting", "qualified", "meeting_scheduled", "meeting_completed", "potential"].map((key) => ({ key, title: salesStage(key) })),
+    stages: ["new", "no_answer", "qualified", "meeting_scheduled", "meeting_completed", "potential"].map((key) => ({ key, title: salesStage(key) })),
     ownerOptions: [{ membershipId: ME, displayLabel: "Санжар Эскизов" }], ownerOptionsHaveMore: false,
     agreement: scenario.agreement ?? null, submissions: null, calls: extra.calls ?? null, dial: extra.dial ?? null,
     openTasks: extra.openTasks ?? null, hrefFor,
@@ -835,6 +835,9 @@ async function e4Pages() {
     { name: "lead-potential", html: leadPage("potential") },
     // Э8.7 (254): запись отчёта просто связана с этим лидом — «Оформить продажу» рядом с «Запись в отчёте — связана».
     { name: "lead-linked", html: leadPage("linked") },
+    // 26.12: стоимость и дата продажи записаны — на «Потенциальных лидах» и на раннем шаге.
+    { name: "lead-sale-ready", html: leadPage("potential", "overview", { conditions: { ...CONDITIONS, signingDate: "2026-09-26" } }) },
+    { name: "lead-sale-early", html: leadPage("early", "overview", { conditions: { ...CONDITIONS, signingDate: "2026-09-26" } }) },
     // Лид без шага воронки: «Что дальше» называет открытую задачу по лиду (перезвон), а не «Шаг не задан»; без задач — «Шаг не задан».
     { name: "lead-open-task", html: leadPage("early", "overview", { next: null, openTasks: [
       { id: uuid("14141414", 1), title: "Перезвонить клиенту", status: "open" },

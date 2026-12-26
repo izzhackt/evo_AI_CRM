@@ -246,7 +246,7 @@ test("wide sheet: summary rows top-aligned, the term and the action on the value
 test("service panel: «Продажа: этап · источник» is the stored sale stage at handoff, never the board column «Переданы»", async () => {
   const service = sheet(pages.get("admin-same-currency"));
   const panel = service.slice(service.indexOf('<section id="money-service"'));
-  assert.match(text(panel), /Продажа: этап · источник Квалифицирован · сайт/u);
+  assert.match(text(panel), /Продажа: этап · источник Лид квалифицирован · сайт/u);
   assert.doesNotMatch(text(panel), /Переданы/u);
   // «handed_off» — производная колонка доски, не хранимый этап: чтение передачи его не пропускает (fail closed),
   // обычная передача — только из «qualified».

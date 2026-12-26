@@ -155,6 +155,23 @@ const WA_EVENTS = [
   { key: "e:handoff_completed:4", at: "2026-10-06T06:50:00.000Z", text: "Передан в поступление · Бермет С.", actorName: "Бермет Синтетическая" },
   { key: "e:owner_changed:3", at: "2026-10-06T06:10:00.000Z", text: "Ответственный: Айгерим С.", actorName: "Бермет Синтетическая" },
 ];
+// Звонки лида в ленте чата (26.12.2026): то, что отдала бы база, проведённое настоящим `toInboxCalls`. Номер выдуман.
+const callRow = (n, fields = {}) => ({
+  callId: `ffffffff-7777-4777-8777-${String(n).padStart(12, "0")}`, direction: "out", state: "ended", outcome: "answered", outcomeSource: "webhook",
+  startedAt: "2026-10-06T07:00:00+00:00", answeredAt: null, endedAt: null, talkSeconds: null, phone: "+996 555 00 00 01",
+  managerName: "Бермет Синтетическая", participants: [{ name: "Бермет Синтетическая", state: "completed" }], recording: "none",
+  resultCode: null, resultAt: null, resultByName: null, callbackOn: null, resultEditable: false, ...fields,
+});
+const WA_CALL_STATE = {
+  status: "ready", canSetResult: true, hasMore: false,
+  calls: [
+    callRow(1, { startedAt: "2026-10-06T07:30:00+00:00", talkSeconds: 125, recording: "available", resultEditable: true }),
+    callRow(2, { startedAt: "2026-10-05T13:11:00+00:00", outcome: "missed", resultCode: "no_answer", resultAt: "2026-10-05T13:12:00+00:00" }),
+    callRow(3, { startedAt: "2026-10-05T04:30:00+00:00", direction: "in", outcome: "missed", managerName: null }),
+  ],
+  recordings: { "ffffffff-7777-4777-8777-000000000001": { canListen: true, legs: [{ legId: "ffffffff-7777-4777-8777-000000000101", state: "available" }] } },
+};
+const waCalls = (state = WA_CALL_STATE, preview = false) => require("../../src/lib/v3/inbox-calls.ts").toInboxCalls(state, preview);
 function waChat(overrides = {}) {
   return {
     messages: WA_MESSAGES, hasOlder: false, attempts: [], latestInboundMessageId: waId(109), replyAccess: "allowed",
@@ -263,6 +280,9 @@ const INBOX_SCENARIOS = {
   "no-client-message": { search: { conversation: waId(2) }, inbox: waView({ row: 1, chat: { messages: [waMessage(1, false, "2026-10-06T05:00:00.000Z", "Здравствуйте! Это EVO Admissions, вы оставляли заявку на сайте.")], latestInboundMessageId: null, replyAccess: "no_client_message", stage: null } }) },
   "no-permission": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "no_permission" } }) },
   "chat-media": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: MEDIA_CHAT }) },
+  get "chat-calls"() { return { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed", calls: waCalls() } }) }; },
+  get "chat-calls-preview"() { return { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "preview", calls: waCalls(WA_CALL_STATE, true) } }) }; },
+  get "chat-calls-failed"() { return { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed", calls: waCalls({ status: "unavailable" }) } }) }; },
   "chat-files": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { messages: WA_FILE_MESSAGES } }) },
   // Нет права править и напоминать, ни канала, ни телефона: в панели только то, что есть.
   "chat-lead-readonly": {

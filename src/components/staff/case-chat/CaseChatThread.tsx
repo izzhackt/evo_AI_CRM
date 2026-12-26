@@ -15,7 +15,7 @@ import {
 } from "@/lib/platform-case-chat-actions";
 import type { AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 import {
-  CASE_CHAT_DEFAULT_QUEUE, CASE_CHAT_FAILURE_COPY, CASE_CHAT_INITIAL_ACTION, CASE_CHAT_QUEUE_ORDER, appendOlderCaseChatPage, caseChatHref, parseCaseChatAttachParam, parseCaseChatQueue,
+  CASE_CHAT_DEFAULT_QUEUE, CASE_CHAT_FAILURE_COPY, CASE_CHAT_INITIAL_ACTION, CASE_CHAT_QUEUE_ORDER, CASE_CHAT_READ_EVENT, appendOlderCaseChatPage, caseChatHref, parseCaseChatAttachParam, parseCaseChatQueue,
   type CaseChatAwaitState, type CaseChatFailure, type CaseChatMessage,
   type CaseChatPage, type CaseChatPendingAttachment, type CaseChatQueue, type CaseChatThreadRow, type CaseChatThreadsList,
 } from "@/lib/platform-case-chat-contract";
@@ -303,6 +303,7 @@ function CaseChatThreadView({
     const form = new FormData();
     form.set("request_id", crypto.randomUUID()); form.set("case_id", caseId); form.set("sequence_id", latest);
     void markCaseChatReadAction(CASE_CHAT_INITIAL_ACTION, form).then((result) => {
+      if (result.status === "saved") window.dispatchEvent(new Event(CASE_CHAT_READ_EVENT));
       if (alive.current && result.status === "saved") onListChanged();
     }).catch((cause: unknown) => { noteStaleDeployment(cause); /* A failed read acknowledgement must not clear work state. */ });
   }, [page, caseId, onListChanged]);

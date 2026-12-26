@@ -4952,6 +4952,32 @@ SQL
       exit 1
     fi
   fi
+  # «Описание задачи по делу» (migration 476, 27.12.2026). Matched by name, not number. Right after the migration: a
+  # second apply refuses (a476_already_applied), then the suite: the agent tool stores the description, the task panel
+  # and the personal calendar return it, and a task without one looks exactly as before.
+  if [[ "$(basename "$migration")" == *_platform_case_task_description.sql ]]; then
+    t476_again_log="$(mktemp -t evo-t476-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t476_again_log" 2>&1; then
+      echo "migration 476 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a476_already_applied" "$t476_again_log"; then
+      echo "a second apply of migration 476 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t476_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t476_again_log"
+    case_task_description_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_task_description.sql </dev/null)"
+    printf '%s\n' "$case_task_description_log"
+    if ! grep -q 'A476_CASE_TASK_DESCRIPTION_SUITE_PASSED' <<<"$case_task_description_log"; then
+      echo "platform_case_task_description.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «ИИ-агенты»: два пункта аудита стека 24.10.2026 (migration 319, PLAN_CHANGES 24.10.2026). Matched by name,
   # not number. Right after the migration: a second apply refuses (a319_already_applied), then the suite,
   # insisting on its marker. The suite proves: the posture of what 319 adds and replaces (three closed helpers,

@@ -153,8 +153,8 @@ SELECT pg_temp.a466_node(406, :'a466_folder', 'folder', 'Архив версий
 SELECT pg_temp.a466_node(407, pg_temp.a466_id(406), 'file', 'Во вложенной.docx', 901, 9);
 SELECT pg_temp.a466_node(408, :'a466_folder', 'file', 'В архиве.docx', 901, 9);
 SELECT pg_temp.a466_node(409, :'a466_folder', 'file', 'Удалённый.docx', 901, 9);
-UPDATE platform_private.kb_nodes SET archived_at = now() WHERE id = pg_temp.a466_id(408);
-UPDATE platform_private.kb_nodes SET deleted_at = now() WHERE id = pg_temp.a466_id(409);
+UPDATE platform_private.kb_nodes SET archived_at = now(), version = version + 1 WHERE id = pg_temp.a466_id(408);
+UPDATE platform_private.kb_nodes SET deleted_at = now(), version = version + 1 WHERE id = pg_temp.a466_id(409);
 
 -- (a) + (b) the freshest .docx directly in the folder, with its parts
 SELECT pg_temp.a466_get(101) AS a466_admin \gset

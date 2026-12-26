@@ -96,6 +96,11 @@ FROM unnest(ARRAY[
   'platform_ai_agent.memory_context_v1(uuid,text,integer)',
   'platform_ai_agent.inbound_since_v1(timestamp with time zone,uuid,integer)']) AS signature;
 
+-- Вложение без подписи из Instagram (472 пишет «… — откройте в Instagram») модель получает вложением, а не словами
+-- клиента.
+SELECT pg_temp.a476_replace('platform_private.ai_message_view(platform.communication_messages)',
+  $old$откройте в WhatsApp продаж(?:\n|$)$old$, $new$откройте в (?:WhatsApp продаж|Instagram)(?:\n|$)$new$);
+
 -- ---------------------------------------------------------------------------
 -- 3. Ночной автоответчик сообщения Instagram не берёт вовсе. Раньше они до него не доходили (inbound_since_v1 их не
 --    отдавал); теперь опрос отдаёт их ради памяти чата, а автоответчик отказывает до записи в свой журнал.

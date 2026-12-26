@@ -359,6 +359,11 @@ SELECT id AS a476_ig_msg FROM platform.communication_messages WHERE conversation
 ORDER BY created_at DESC LIMIT 1 \gset
 SELECT id AS a476_wa_msg FROM platform.communication_messages WHERE conversation_id = :'a472_w' AND direction = 'inbound'
 ORDER BY created_at DESC LIMIT 1 \gset
+SELECT platform_private.ai_message_view(jsonb_populate_record(m,
+  '{"body_text": "📎 Голосовое сообщение — откройте в Instagram"}'::JSONB)) AS a476_voice
+FROM platform.communication_messages m WHERE m.id = :'a476_ig_msg' \gset
+SELECT pg_temp.a472_assert(:'a476_voice'::JSONB ->> 'text' IS NULL AND :'a476_voice'::JSONB #>> '{media,0,kind}' = 'voice',
+  'an Instagram voice note is a media, not the client''s words: ' || :'a476_voice');
 SELECT platform_private.ai_autosend_settings_row(pg_temp.a472_id(1)) IS NOT NULL AS a476_row \gset
 SET LOCAL session_replication_role = replica;
 UPDATE platform_private.ai_autosend_settings SET enabled = TRUE, shadow_mode = TRUE, enabled_at = clock_timestamp(),

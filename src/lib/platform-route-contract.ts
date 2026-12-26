@@ -16,6 +16,8 @@ const PLATFORM_STAFF_PAGE_ALLOWLIST = new Set([
   // «Быстрые ответы» (26.12.2026): тексты и PDF для ответов в WhatsApp.
   "/quick-replies",
   "/profile",
+  // «Договор» клиента из карточки лида (26.12.2026): только из своей ссылки `?id=`.
+  "/profile/contract",
   "/requests",
   // Retired route (unified workflow S1, replaced by /requests, gated by
   // sales.read not admissions.read): kept connected so old bookmarks/links
@@ -417,6 +419,8 @@ const TEAM_CHAT_ATTACHMENT_DOWNLOAD_PATH = /^\/api\/v3\/team-chat-attachments\/[
 // «Быстрые ответы» (миграция 461): PDF папки — загрузка и просмотр. Право проверяют маршрут и база.
 const QUICK_REPLY_FILE_UPLOAD_PATH = "/api/v3/quick-replies/files";
 const QUICK_REPLY_FILE_VIEW_PATH = /^\/api\/v3\/quick-replies\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// «Договор» из данных лида (миграция 464): POST заполняет Word-шаблон. Право проверяют маршрут и база.
+const CONTRACT_PATH = "/api/v3/contract";
 // «Договор и оплата» contract files: POST upload (case write authority from
 // staff_case_agreement_v1, size/MIME/signature/ClamAV) and GET download (case
 // read authority).
@@ -451,6 +455,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     TEAM_CHAT_ATTACHMENT_DOWNLOAD_PATH.test(path) ||
     path === QUICK_REPLY_FILE_UPLOAD_PATH ||
     QUICK_REPLY_FILE_VIEW_PATH.test(path) ||
+    path === CONTRACT_PATH ||
     CASE_CONTRACT_FILE_UPLOAD_PATH.test(path) ||
     CASE_CONTRACT_FILE_DOWNLOAD_PATH.test(path) ||
     AI_AGENT_ANSWER_PATH.test(path) ||

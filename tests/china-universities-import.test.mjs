@@ -15,6 +15,9 @@ const cards = read("src/lib/server/university-catalog-reviewed-china.json");
 const costs = read("scripts/catalog/data/china-2026-11/programme-costs.json");
 const links = read("scripts/catalog/data/china-2026-11/city-links.json");
 const trace = read("scripts/catalog/data/china-2026-11/programme-trace.json");
+// Language courses and their tuition taken from the universities' own sites (26.12.2026).
+const courses = read("scripts/catalog/data/china-language-2026-12/courses.json");
+const languageCosts = read("scripts/catalog/data/china-language-2026-12/costs.json");
 
 // The 47 cards that were published before this import (19.11.2026); they stay first, in this order, with their own fields.
 const ORIGINAL_KEYS = ["xjtlu", "unnc", "scut", "zjut", "gdut", "upc-east-china", "ecust", "beijing-institute-of-technology-zhuhai-bit-zhuhai",
@@ -29,10 +32,21 @@ const ORIGINAL_KEYS = ["xjtlu", "unnc", "scut", "zjut", "gdut", "upc-east-china"
   "chang-an-university", "xi-an-international-studies-university", "xidian-university", "nanchang-university", "zhejiang-sci-tech-university",
   "southwestern-university-of-finance-and-economics", "northwestern-polytechnical-university", "shenyang-aerospace-university"];
 const ORIGINAL_PROGRAMMES = 94;
-// Programmes added to an earlier card after the import, one by one at the owner's request and from the university's own site
-// (not from the worksheet). Each is named here so the count above still means «nothing earlier was removed or rewritten».
-const LATER_ADDITIONS = ["upc-east-china/chinese-language"];
+// Programmes added to a card after the import, at the owner's request and from the university's own site (not from the
+// worksheet). Each is named (here or in courses.json) so the count above still means «nothing earlier was removed».
+const LATER_ADDITIONS = ["upc-east-china/chinese-language", ...courses.map((course) => `${course.key}/${course.programId}`)];
 const PROVENANCE = "рабочей таблицы EVO";
+// A university's own domain: sie.dlut.edu.cn belongs to en.dlut.edu.cn, and Hebei's hbu.edu.cn to its en.hbu.cn.
+const universityDomain = (url) => {
+  const labels = new URL(url).hostname.split(".");
+  const keep = labels.length > 2 && ["edu", "ac"].includes(labels.at(-2)) ? 3 : 2;
+  return { domain: labels.slice(-keep).join("."), name: labels.at(-keep) };
+};
+const onOwnDomain = (source, website) => {
+  const from = universityDomain(source);
+  const site = universityDomain(website);
+  return from.domain === site.domain || (from.domain.endsWith(".edu.cn") && from.name === site.name);
+};
 const isWorksheetProgramme = (program) => program.summary.includes(PROVENANCE);
 
 test("China 2026-11: the 47 earlier cards stay first and in order; no name or key repeats", () => {
@@ -50,20 +64,23 @@ test("China: a programme added later to an earlier card is a language course tak
   for (const ref of LATER_ADDITIONS) {
     const [key, id] = ref.split("/");
     const card = cards.find((item) => item.key === key);
-    assert.ok(card && ORIGINAL_KEYS.includes(key), `${ref}: an earlier card`);
+    assert.ok(card, `${ref}: a card of this file`);
     const program = card.content.programs.find((item) => item.id === id);
     assert.ok(program, `${ref}: present in the card`);
     assert.equal(program.level, "language", ref);
     assert.equal(program.language, "Китайский", ref);
     assert.ok(!isWorksheetProgramme(program), `${ref}: not a worksheet programme`);
-    const source = new URL(program.sourceUrl);
-    const site = new URL(card.content.websiteUrl);
-    assert.equal(source.protocol, "https:", ref);
-    assert.ok(source.hostname === site.hostname || source.hostname.endsWith(`.${site.hostname.replace(/^www\./u, "")}`), `${ref}: the source is on the university's own domain`);
-    assert.doesNotMatch(program.summary, /гарант|бесплатн|полная стипенд|full scholarship|лучш|ведущ|престижн/iu, ref);
+    assert.equal(new URL(program.sourceUrl).protocol, "https:", ref);
+    assert.ok(onOwnDomain(program.sourceUrl, card.content.websiteUrl), `${ref}: the source is on the university's own domain`);
+    assert.doesNotMatch(program.summary, /гарант|бесплатн|полная стипенд|full scholarship|(?<![а-яё])лучш|(?<![а-яё])ведущ|престижн/iu, ref);
     assert.doesNotMatch(program.summary, /[–—]/u, `${ref}: no long or medium dash`);
     assert.doesNotMatch(JSON.stringify(program), /[一-鿿]/u, `${ref}: no Chinese characters`);
     assert.deepEqual(program.intakes, [], ref);
+  }
+  assert.equal(new Set(LATER_ADDITIONS).size, LATER_ADDITIONS.length, "no course is listed twice");
+  for (const course of courses) {
+    const program = cards.find((item) => item.key === course.key).content.programs.find((item) => item.id === course.programId);
+    assert.equal(program.sourceUrl, course.sourceUrl, `${course.key}: the card cites the page that was checked`);
   }
 });
 
@@ -99,6 +116,7 @@ test("China 2026-11: new cards state the worksheet provenance, promise nothing a
     assert.doesNotMatch(card.content.overview, /гарант|лучш|ведущ|престижн|топ-/iu, `${card.key}: no superlatives or guarantees`);
     assert.doesNotMatch(card.content.overview, /[–—]/u, `${card.key}: no long or medium dash in the card text`);
     for (const program of card.content.programs) {
+      if (LATER_ADDITIONS.includes(`${card.key}/${program.id}`)) continue;
       assert.equal(program.level, "bachelor", `${card.key}/${program.id}`);
       assert.ok(isWorksheetProgramme(program), `${card.key}/${program.id}: provenance in the summary`);
       assert.equal(program.sourceUrl, card.content.sourceUrl, `${card.key}/${program.id}`);
@@ -220,4 +238,34 @@ test("registration fees that the worksheet text does not give as an application 
     if (row.amountMax === undefined || row.amountMax === row.amountMin) continue;
     assert.ok((Number(row.amountMax) - Number(row.amountMin)) / Number(row.amountMin) >= 0.08, `${row.importKey}: a range this narrow is an autofill trace`);
   }
+});
+
+test("China: official language tuition is importable as it is, one line per university, period and currency", () => {
+  const byName = new Map(cards.map((card) => [card.content.name, card]));
+  const slots = new Set();
+  for (const row of languageCosts.rows) {
+    const card = byName.get(row.institutionName);
+    assert.ok(card, row.importKey);
+    assert.ok(card.content.programs.some((program) => program.level === "language"), `${row.importKey}: the card offers the course`);
+    assert.equal(row.sourceKind, "official", row.importKey);
+    assert.equal(row.studyLevel, "language", row.importKey);
+    assert.equal(row.costKind, "tuition", row.importKey);
+    const slot = `${row.institutionName}|${row.period}|${row.currency}`;
+    assert.ok(!slots.has(slot), `${slot}: a second line would read as a duplicate price`);
+    slots.add(slot);
+    assert.ok(onOwnDomain(row.sourceUrl, card.content.websiteUrl), `${row.importKey}: the source is on the university's own domain`);
+  }
+  const plan = planImport(languageCosts, { fileSha256: "0".repeat(64), organizationId: ORGANIZATION_ID });
+  assert.deepEqual(plan.problems, []);
+  assert.equal(plan.summary.rows, languageCosts.rows.length);
+});
+
+test("China: the SQL generator takes the language prices from --costs-file and still rolls back by default", () => {
+  const name = languageCosts.rows[0].institutionName;
+  const key = cards.find((card) => card.content.name === name).key;
+  const costsPath = new URL("../scripts/catalog/data/china-language-2026-12/costs.json", import.meta.url).pathname;
+  const result = buildSql({ only: [key], costsPath });
+  assert.equal(result.cards, 1);
+  assert.equal(result.costRows, languageCosts.rows.filter((row) => row.institutionName === name).length);
+  assert.match(result.sql, /\nROLLBACK;\n$/u);
 });

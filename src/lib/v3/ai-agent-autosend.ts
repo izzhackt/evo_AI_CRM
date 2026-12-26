@@ -5,12 +5,12 @@
  * без сервера. Его читают страница, клиентские формы, маршрут чата и тесты.
  *
  * Что можно и что нельзя, решает база (275–277): включает любой сотрудник
- * (Q9), но только с согласием на Gemini (PT412) и правом отвечать в WhatsApp;
+ * (Q9), но только с согласием администратора (PT412) и правом отвечать в WhatsApp;
  * первое включение — всегда «Проверка без отправки»; «Отвечает» — после трёх
  * ночей проверки и подтверждённой строки о помощнике; паузу снимает только
  * человек. Здесь — форма данных, слова и проверки ввода до записи.
  */
-import { AI_CONSENT_MISSING_AUTOSEND_LINE } from "../ai-agents/consent.ts";
+import { AI_ADMIN_CONSENT_REQUIRED_LINE, AI_CONSENT_MISSING_AUTOSEND_LINE } from "../ai-agents/consent.ts";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -92,7 +92,7 @@ export type AiAutosendSettings = Readonly<{
 export const AI_AUTOSEND_LIMIT_KEYS = Object.freeze(["limitChatHour", "limitChatNight", "limitNumberHour"] as const);
 export type AiAutosendLimitKey = (typeof AI_AUTOSEND_LIMIT_KEYS)[number];
 
-/** Кто поставил паузу (275): сотрудник, агент (Gemini), CRM (отправка) или база. */
+/** Кто поставил паузу (275): сотрудник, агент (модель ИИ), CRM (отправка) или база. */
 export type AiAutosendPauseKind = "user" | "agent" | "service" | "system";
 export type AiAutosendPause = Readonly<{ code: string; byKind: AiAutosendPauseKind; at: string | null; reasonRu: string | null }>;
 
@@ -272,8 +272,8 @@ export const AI_AUTOSEND_PAUSE_REASON: Readonly<Record<string, string>> = Object
   provider_down: "WhatsApp не на связи",
   provider_restricted: "WhatsApp ограничил номер (ошибка 463 или 475)",
   send_errors: "три ошибки отправки подряд",
-  gemini_error: "три ошибки Gemini подряд",
-  gemini_billing: "Gemini не принимает запросы — баланс или доступ",
+  gemini_error: "три ошибки ИИ подряд",
+  gemini_billing: "ИИ-модель не принимает запросы — баланс или доступ",
   server_switch_off: "отправка выключена на сервере",
 });
 export function aiAutosendPauseReason(pause: AiAutosendPause): string {
@@ -283,7 +283,7 @@ export function aiAutosendPauseReason(pause: AiAutosendPause): string {
 /** Причины решений и пропусков (275, `ai_autosend_reason_ru`) — для сводки, где база отдаёт коды. */
 export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.freeze({
   disabled: "Автоответчик выключен",
-  no_consent: "Нет согласия на передачу текстов в Gemini",
+  no_consent: "Нет согласия на передачу текстов провайдерам ИИ",
   ai_consent_missing: "Студент не дал согласия на ИИ-помощников",
   paused: "Автоответчик на паузе",
   shadow_mode: "Режим «Проверка без отправки»",
@@ -318,9 +318,9 @@ export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.fr
   provider_down: "Сессия WhatsApp не в работе",
   send_expired: "Время отправки прошло",
   expired: "Решение не завершено вовремя",
-  gemini_error: "Ошибка Gemini",
-  gemini_billing: "Gemini: оплата или доступ",
-  blocked: "Gemini отклонил запрос",
+  gemini_error: "Ошибка ИИ-модели",
+  gemini_billing: "ИИ-модель: оплата или доступ",
+  blocked: "ИИ-модель отклонила запрос",
   budget: "Исчерпан месячный лимит ИИ",
   server_switch_off: "Отправка выключена на сервере",
 });
@@ -342,7 +342,7 @@ export const AI_AUTOSEND_COPY = Object.freeze({
   liveConfirm: "Автоответчик начнёт отвечать клиентам в WhatsApp от имени ответственного — ночью, по расписанию.",
   liveConfirmAction: "Отвечать клиентам",
   firstEnable: "Первое включение — «Проверка без отправки»: решения пишутся в журнал, клиентам ничего не уходит.",
-  noConsent: "Сначала администратор записывает согласие на Gemini.",
+  noConsent: AI_ADMIN_CONSENT_REQUIRED_LINE,
   noSendRight: "Включает сотрудник с правом отвечать в WhatsApp — он становится ответственным.",
   conflict: "Настройки изменились — обновите страницу",
   chatToggle: "Автоответчик в этом чате",

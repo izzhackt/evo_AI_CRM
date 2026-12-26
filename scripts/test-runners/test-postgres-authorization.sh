@@ -8694,27 +8694,52 @@ SQL
       exit 1
     fi
   fi
-  # «Договор» из карточки лида (migration 468, владелец 26.12.2026). Matched by name. A second apply refuses
-  # (a468_already_applied), then the suite: the template is the freshest .docx of one folder, only for who reads the lead.
-  if [[ "$(basename "$migration")" == *_platform_contract_template.sql ]]; then
-    t468_again_log="$(mktemp -t evo-t468-again.XXXXXX)"
+  # «Помощник в чате на Claude Haiku 5.5» (migration 468, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a468_already_applied), then the suite: price and defaults, settings rules, the agent's writes with a claude model.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_claude.sql ]]; then
+    t_claude_again_log="$(mktemp -t evo-claude-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t468_again_log" 2>&1; then
-      echo "migration 468 applied twice" >&2
+      -f "/workspace/$migration" >"$t_claude_again_log" 2>&1; then
+      echo "the Claude migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a468_already_applied" "$t468_again_log"; then
-      echo "a second apply of migration 468 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t468_again_log" >&2
+    if ! grep -Fq "a468_already_applied" "$t_claude_again_log"; then
+      echo "a second apply of the Claude migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$t_claude_again_log" >&2
       exit 1
     fi
-    rm -f "$t468_again_log"
+    rm -f "$t_claude_again_log"
+    claude_suite_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_claude.sql </dev/null)"
+    printf '%s\n' "$claude_suite_log"
+    if ! grep -q 'A468C_AI_AGENT_CLAUDE_SUITE_PASSED' <<<"$claude_suite_log"; then
+      echo "platform_ai_agent_claude.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Договор» из карточки лида (migration 469, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a469_already_applied), then the suite: the template is the freshest .docx of one folder, only for who reads the lead.
+  if [[ "$(basename "$migration")" == *_platform_contract_template.sql ]]; then
+    t469_again_log="$(mktemp -t evo-t469-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t469_again_log" 2>&1; then
+      echo "migration 469 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a469_already_applied" "$t469_again_log"; then
+      echo "a second apply of migration 469 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t469_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t469_again_log"
     contract_template_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_contract_template.sql </dev/null)"
     printf '%s\n' "$contract_template_log"
-    if ! grep -q 'A468_CONTRACT_TEMPLATE_SUITE_PASSED' <<<"$contract_template_log"; then
+    if ! grep -q 'A469_CONTRACT_TEMPLATE_SUITE_PASSED' <<<"$contract_template_log"; then
       echo "platform_contract_template.sql did not reach its PASSED marker" >&2
       exit 1
     fi

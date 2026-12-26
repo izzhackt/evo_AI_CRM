@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 
+import { AI_ADMIN_CONSENT_REQUIRED_LINE } from "@/lib/ai-agents/consent";
 import type { AiActionState } from "@/lib/platform-ai-agent-actions";
 
 type Status = AiActionState["status"];
@@ -11,7 +12,7 @@ const DEFAULT_MESSAGES: Readonly<Record<Exclude<Status, "idle">, string>> = {
   conflict: "Данные уже изменились — обновите страницу.",
   forbidden: "Нет права на это действие.",
   invalid: "Проверьте данные и повторите.",
-  consent_required: "Сначала администратор записывает согласие на Gemini.",
+  consent_required: AI_ADMIN_CONSENT_REQUIRED_LINE,
   unavailable: "Результат пока неизвестен — безопасно повторите.",
 };
 

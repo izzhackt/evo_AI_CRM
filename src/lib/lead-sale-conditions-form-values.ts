@@ -29,6 +29,13 @@ export function allFieldValues(conditions: LeadSaleConditionsSnapshot): Record<s
     conditions_budget_period: conditions.conditionsBudgetPeriod ?? "",
     conditions_scholarship: conditions.conditionsScholarship,
     conditions_note: conditions.conditionsNote,
+    student_name: conditions.studentName,
+    student_age: conditions.studentAge,
+    student_school: conditions.studentSchool,
+    student_hsk: conditions.studentHsk,
+    student_parents: conditions.studentParents,
+    student_phones: conditions.studentPhones,
+    student_comment: conditions.studentComment,
   };
 }
 

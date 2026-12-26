@@ -4,9 +4,10 @@
  * формы («Условия продажи», «Пожелания», «Образование», «Бюджет и ограничения»).
  */
 import {
-  CONDITIONS_BUDGET_PERIODS, LEAD_SALE_CONDITION_GROUP_KEYS, SALE_CONDITION_CURRENCIES,
+  CONDITIONS_BUDGET_PERIODS, LEAD_SALE_CONDITION_GROUP_KEYS, SALE_CONDITION_CURRENCIES, STUDENT_HSK_CODES,
   type LeadSaleConditions, type LeadSaleConditionsGroup,
 } from "../../../../lib/lead-sale-conditions-contract.ts";
+import { studyCountryOptions } from "../../../../lib/study-countries.ts";
 import { allFieldValues, decimal, toMinor } from "../../../../lib/lead-sale-conditions-form-values.ts";
 
 export type LeadFieldValues = Readonly<Record<string, string>>;
@@ -14,7 +15,7 @@ export type LeadFieldValues = Readonly<Record<string, string>>;
 export type LeadFieldSpec = Readonly<{
   key: string;
   label: string;
-  kind?: "textarea" | "date" | "money" | "select";
+  kind?: "textarea" | "date" | "money" | "select" | "multi";
   /** Для `money`: ключ валюты той же пары. */
   currencyKey?: string;
   maxLength?: number;
@@ -26,18 +27,43 @@ const CURRENCIES = SALE_CONDITION_CURRENCIES.map((code) => [code, code] as const
 const SEASONS = ["весна", "лето", "осень", "зима"].map((season) => [season, season] as const);
 const PERIODS = CONDITIONS_BUDGET_PERIODS.map((period) => [period, period === "year" ? "в год" : "за программу"] as const);
 
+/* Списки из анкеты amoCRM. Значение хранится тем же текстом, что и раньше, поэтому чужое значение не теряется. */
+const same = (values: readonly string[]) => values.map((value) => [value, value] as const);
+const COUNTRIES = same([
+  ...studyCountryOptions("ru").map((option) => option.label),
+  "США", "Канада", "Корея", "Сингапур", "Катар", "Кипр", "Курсы английского", "Языковая школа Малайзия", "Сезонные лагери", "FLEX",
+]);
+const EDUCATION = same(["до 9 класса", "9 классов", "10 класс", "11 классов", "Колледж", "Первый курс Бакалавр", "Бакалавр окончен", "Магистр"]);
+const ENGLISH = same(["Нулевой уровень", "A1-A2", "B1-B2", "C1-C2"]);
+const HSK_WORDS: Readonly<Record<(typeof STUDENT_HSK_CODES)[number], string>> = { hsk2_3: "HSK2/HSK3", hsk4_5: "HSK4/HSK5", none: "нет" };
+const HSK = STUDENT_HSK_CODES.map((code) => [code, HSK_WORDS[code]] as const);
+
+/** Несколько значений одной строкой «a, b» (так же, как в перенесённых анкетах). */
+export const chosenValues = (value: string): string[] => value.split(",").map((part) => part.trim()).filter(Boolean);
+export function toggleChosen(value: string, option: string, on: boolean): string {
+  const rest = chosenValues(value).filter((part) => part !== option);
+  return (on ? [...rest, option] : rest).join(", ");
+}
+
 /** Видны всегда. */
 export const PRIMARY_FIELDS: readonly LeadFieldSpec[] = [
   { key: "service_label", label: "Услуга", maxLength: 300 },
   { key: "service_cost_raw", label: "Сумма", kind: "money", currencyKey: "service_cost_currency", options: CURRENCIES },
-  { key: "wishes_countries", label: "Страна", maxLength: 500 },
-  { key: "education_current", label: "Образование", maxLength: 300 },
-  { key: "education_english", label: "Английский", maxLength: 300 },
+  { key: "student_name", label: "Имя ученика", maxLength: 200 },
+  { key: "student_age", label: "Возраст", maxLength: 50, numeric: true },
+  { key: "wishes_countries", label: "Страна", kind: "multi", options: COUNTRIES },
+  { key: "education_current", label: "Образование", kind: "multi", options: EDUCATION },
+  { key: "education_english", label: "Английский", kind: "select", options: ENGLISH },
   { key: "conditions_budget_raw", label: "Бюджет", kind: "money", currencyKey: "conditions_budget_currency", options: CURRENCIES },
 ];
 
 /** Под «Ещё поля». */
 export const MORE_FIELDS: readonly LeadFieldSpec[] = [
+  { key: "student_school", label: "Учебное заведение", maxLength: 300 },
+  { key: "student_hsk", label: "HSK", kind: "select", options: HSK },
+  { key: "student_parents", label: "Родители", maxLength: 500 },
+  { key: "student_phones", label: "Доп. телефоны", maxLength: 300 },
+  { key: "student_comment", label: "Комментарий", kind: "textarea", maxLength: 2000 },
   { key: "signing_date", label: "Дата продажи", kind: "date" },
   { key: "paid_raw", label: "Оплачено", kind: "money", currencyKey: "paid_currency", options: CURRENCIES },
   { key: "payment_note", label: "Об оплате", kind: "textarea", maxLength: 2000 },

@@ -55,6 +55,7 @@ const CONDITIONS = {
   educationCurrent: "", educationGrade: "", educationMarks: "", educationEnglish: "", educationCertificates: "",
   conditionsBudgetRaw: "", conditionsBudgetMinor: null, conditionsBudgetCurrency: null, conditionsBudgetPeriod: null,
   conditionsScholarship: "", conditionsNote: "", updatedByMembershipId: null, updatedAt: null, linkedSalesRegister: null,
+  studentName: "", studentAge: "", studentSchool: "", studentHsk: "", studentParents: "", studentPhones: "", studentComment: "",
 };
 const LEAD = {
   leadId: "synthetic-lead", stageKey: "new", workflowVersion: "3", currentOwnerMembershipId: "member-1",
@@ -111,14 +112,16 @@ function browserKit() {
   return kitPromise;
 }
 
-async function open(t) {
+async function open(t, conditions = {}) {
   const kit = await browserKit();
   if (kit.skip) { t.skip(kit.skip); return null; }
-  const page = await kit.browser.newPage();
+  // Без стилей меню не прокручивается, поэтому окно высокое: все пункты должны помещаться.
+  const page = await kit.browser.newPage({ viewport: { width: 1280, height: 2000 } });
   cleanups.push(() => page.close());
   await page.route("http://localhost:4173/", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="root"></div>' }));
   await page.goto("http://localhost:4173/");
-  await page.evaluate((setup) => { window.__SETUP = setup; window.__sent = []; window.__refreshed = 0; }, SETUP);
+  await page.evaluate((setup) => { window.__SETUP = setup; window.__sent = []; window.__refreshed = 0; },
+    { ...SETUP, conditions: { ...CONDITIONS, ...conditions } });
   await page.addScriptTag({ content: kit.script });
   await page.waitForSelector("html[data-ready=true] select");
   /** Действие, после которого ждём новую отправку; возвращает отправленную форму. */
@@ -128,7 +131,13 @@ async function open(t) {
     await page.waitForFunction((count) => window.__sent.length > count, before);
     return page.evaluate(() => window.__sent.at(-1));
   };
-  return { page, sends, fields: page.getByTestId("v3-lead-fields"), stage: page.getByLabel("Этап"), owner: page.getByLabel("Ведёт") };
+  /** Меню с галочками: отметить или снять пункты и закрыть. */
+  const pick = async (label, items) => {
+    await page.getByTestId("v3-lead-fields").getByLabel(label).click();
+    for (const item of items) await page.getByRole("menuitemcheckbox", { name: item, exact: true }).click();
+    await page.keyboard.press("Escape");
+  };
+  return { page, sends, pick, fields: page.getByTestId("v3-lead-fields"), stage: page.getByLabel("Этап"), owner: page.getByLabel("Ведёт") };
 }
 
 test("поле правится на месте: «Сохранить» появляется после правки, «Договор» берёт только сохранённое", async (t) => {
@@ -147,11 +156,32 @@ test("поле правится на месте: «Сохранить» появ
   await contract.waitFor();
   assert.equal(await save.count(), 0);
   // Вторая правка подряд: новая ревизия из квитанции и новый номер запроса.
-  await view.fields.getByLabel("Страна").fill("Малайзия");
+  await view.pick("Страна", ["Малайзия", "Китай"]);
   const second = await view.sends(() => save.click());
-  assert.equal(second.wishes_countries, "Малайзия");
+  assert.equal(second.wishes_countries, "Малайзия, Китай");
   assert.equal(second.expected_revision, "1");
   assert.notEqual(second.request_id, first.request_id);
+});
+
+test("поля анкеты уходят своей группой; значения не из списка не теряются", async (t) => {
+  const view = await open(t, { wishesCountries: "Грузия", educationEnglish: "IELTS 6.5" });
+  if (!view) return;
+  const save = view.fields.getByRole("button", { name: "Сохранить" });
+  assert.equal(await view.fields.getByLabel("Английский").inputValue(), "IELTS 6.5");
+  await view.fields.getByLabel("Имя ученика").fill("Айбек Тестовый");
+  await view.fields.getByLabel("Возраст").fill("17");
+  await view.fields.getByText("Ещё поля").click();
+  await view.fields.getByLabel("HSK").selectOption({ label: "HSK4/HSK5" });
+  const anketa = await view.sends(() => save.click());
+  assert.equal(anketa.field_group, "student");
+  assert.equal(anketa.student_name, "Айбек Тестовый");
+  assert.equal(anketa.student_age, "17");
+  assert.equal(anketa.student_hsk, "hsk4_5");
+  assert.equal("education_english" in anketa, false, "уходит только изменённая группа");
+  await view.pick("Страна", ["Китай"]);
+  assert.equal((await view.sends(() => save.click())).wishes_countries, "Грузия, Китай");
+  await view.pick("Страна", ["Грузия"]);
+  assert.equal((await view.sends(() => save.click())).wishes_countries, "Китай", "чужое значение снимается только галочкой");
 });
 
 test("этап у имени сохраняется выбором; при отказе выбор возвращается и ошибка на виду", async (t) => {

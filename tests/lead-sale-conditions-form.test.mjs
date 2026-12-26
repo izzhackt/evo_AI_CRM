@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
+import { parseLeadSaleConditions } from "../src/lib/lead-sale-conditions-contract.ts";
 
 // Compile the real server-only decoder and its dependencies; no RPC/Auth mocks.
 const bundled = await build({
@@ -16,6 +17,7 @@ const groups = {
   wishes: ["wishes_countries", "wishes_study_fields", "wishes_education_level", "wishes_intake_year", "wishes_intake_season", "wishes_universities"],
   education: ["education_current", "education_grade", "education_marks", "education_english", "education_certificates"],
   conditions: ["conditions_budget_raw", "conditions_budget_minor", "conditions_budget_currency", "conditions_budget_period", "conditions_scholarship", "conditions_note"],
+  student: ["student_name", "student_age", "student_school", "student_hsk", "student_parents", "student_phones", "student_comment"],
 };
 function direct(group) {
   const form = new FormData();
@@ -35,7 +37,7 @@ function envelope(form) {
   return wrapped;
 }
 
-test("all four direct card forms decode only their own exact keys", () => {
+test("every card group form decodes only its own exact keys", () => {
   for (const group of Object.keys(groups)) {
     const form = direct(group);
     const decoded = decode(form);
@@ -81,4 +83,24 @@ test("mixed and incomplete React envelopes fail closed", () => {
   const noState = envelope(direct("sale")); noState.delete("0");
   assert.equal(decode(mixed), null);
   assert.equal(decode(noState), null);
+});
+
+test("the card reader tolerates unknown keys and reads questionnaire fields only when they are stored", () => {
+  const organizationId = "00000000-0000-4000-8000-000000000001";
+  const stored = {
+    organization_id: organizationId, lead_id: "00000000-0000-4000-8000-000000000002", revision: "1",
+    ...Object.fromEntries(Object.entries(groups).filter(([group]) => group !== "student").flatMap(([, keys]) => keys.map((key) => [key, ""]))),
+    signing_date: null, service_cost_minor: null, service_cost_currency: null, paid_minor: null, paid_currency: null,
+    wishes_intake_year: null, conditions_budget_minor: null, conditions_budget_currency: null, conditions_budget_period: null,
+    updated_by_membership_id: null, updated_at: null, linked_sales_register: null,
+  };
+  const plain = parseLeadSaleConditions(stored, organizationId);
+  assert.equal(plain.studentName, "");
+  assert.equal(plain.studentHsk, "");
+  const filled = parseLeadSaleConditions({ ...stored, student_name: "Айбек Тестовый", student_hsk: "hsk2_3", added_later: "x" }, organizationId);
+  assert.equal(filled.studentName, "Айбек Тестовый");
+  assert.equal(filled.studentHsk, "hsk2_3");
+  const broken = { ...stored };
+  delete broken.service_label;
+  assert.throws(() => parseLeadSaleConditions(broken, organizationId));
 });

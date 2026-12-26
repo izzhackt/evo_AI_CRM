@@ -12,12 +12,18 @@ import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { teamChatUuid as uuid } from "@/lib/platform-team-chat";
 import { contractDefaults } from "@/lib/v3/contract-fields";
 import { readLeadSaleConditions } from "@/lib/v3/lead-sale-conditions-source";
+import { v3SectionTitle } from "@/lib/v3/navigation";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Договор" };
+type SearchParams = Promise<{ id?: string | string[] }>;
+
+/** Вкладка называет запись, «Лид», как у карточки лида. */
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
+  return { title: v3SectionTitle("/profile", await searchParams) };
+}
 
 /** «Договор» клиента: данные берутся из лида и «Условий продажи», паспорт вводит сотрудник. */
-export default async function ContractPage({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
+export default async function ContractPage({ searchParams }: { searchParams: SearchParams }) {
   const actor = await requireV3PageActor("/profile");
   if (isStaffPreview(actor) || !staffPresentationCan(actor, "sales.read")) redirect("/access-denied?from=%2Fprofile");
   const { id } = await searchParams;

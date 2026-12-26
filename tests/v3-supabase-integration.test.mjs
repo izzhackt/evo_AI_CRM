@@ -48,6 +48,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "command-palette-actions.ts", // #1085 (27.09.2026)
     "command-palette.ts", // #1085 (27.09.2026)
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026)
+    "contract-fields.ts", // «Договор» из карточки лида (466, 26.12.2026): чистые поля и метки без Supabase
     "country-curators-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "department-reports-source.ts", // «Отделы» во вкладке «Отчётов» (411, 08.12.2026): platform.department_reports_v1, session
     "department-reports-view.ts", // 08.12.2026: чистые правила вкладки «Отделы» без Supabase
@@ -111,6 +112,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "requests-queue-source.ts",
     "requests-source.ts",
     "requests-view.ts",
+    "russian-amount.ts", // сумма прописью для «Договора» (26.12.2026): чистый модуль
     "sales-board-funnel.ts", // #1067 (26.09.2026)
     "sales-dynamics-source.ts", // #1067 (26.09.2026)
     "sales-evo-rate-source.ts", // «Курс EVO» отчёта продаж (427, 11.12.2026): platform.staff_sales_fx_rates_v1, session

@@ -8844,6 +8844,32 @@ SQL
       exit 1
     fi
   fi
+  # «Заявки» быстрее (migration 475, владелец 27.12.2026). Matched by name, not number. A second apply refuses
+  # (a475_already_applied), then the suite, insisting on its marker: each lead gets its own calls and its client's calls
+  # without a lead, the batch equals the single read, no access means no calls.
+  if [[ "$(basename "$migration")" == *_platform_call_lines_speed.sql ]]; then
+    t475_again_log="$(mktemp -t evo-t475-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t475_again_log" 2>&1; then
+      echo "migration 475 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a475_already_applied" "$t475_again_log"; then
+      echo "a second apply of migration 475 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t475_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t475_again_log"
+    call_lines_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_call_lines_speed.sql </dev/null)"
+    printf '%s\n' "$call_lines_log"
+    if ! grep -q 'A475_CALL_LINES_SPEED_SUITE_PASSED' <<<"$call_lines_log"; then
+      echo "platform_call_lines_speed.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Помощник» в чатах Instagram (migration 476, владелец 27.12.2026). Matched by name. A second apply refuses
   # (a476_already_applied), then the 472 suite again: on this schema it also runs the assistant section.
   if [[ "$(basename "$migration")" == *_platform_wazzup_instagram_assistant.sql ]]; then

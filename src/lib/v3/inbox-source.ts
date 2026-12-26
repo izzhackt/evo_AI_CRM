@@ -32,7 +32,7 @@ import { isFreshWorkingWahaSession } from "@/lib/provider-display-status";
 import { isPlatformWahaIngressEnabled } from "@/lib/server/platform-waha-ingress-config";
 import { isPlatformWazzupIngressEnabled } from "@/lib/server/platform-wazzup-ingress-config";
 import { readPlatformWhatsAppTransport, type PlatformWhatsAppTransport } from "@/lib/platform-whatsapp-transport";
-import { wazzupInboxChannelState } from "@/lib/v3/wazzup-words";
+import { wazzupChatChannelState, wazzupInboxChannelState } from "@/lib/v3/wazzup-words";
 import { withLivePlatformWahaHealth } from "@/lib/server/platform-waha-live-health";
 import { aiAutosendServerState } from "@/lib/server/ai-agent-send-config";
 import { aiAutosendAnswersHere } from "@/lib/v3/ai-agent-autosend";
@@ -52,7 +52,7 @@ import { readLeadHandoffStrip } from "@/lib/v3/sales-numbers-source";
 import { readLeadTimelineEvents } from "@/lib/v3/lead-timeline-source";
 import type { LeadCallsState } from "@/lib/v3/telephony-lead-calls";
 import type { LeadTimelineEvent } from "@/lib/v3/lead-timeline";
-import { whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
+import { chatChannel, whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
 import { readWhatsAppContacts } from "@/lib/v3/whatsapp-contact-source";
 import { stagePhase } from "@/lib/v3/stages";
 import { salesStage } from "@/lib/sales-pipeline-steps";
@@ -192,6 +192,7 @@ function toInboxConversation(
     id: summary.id,
     person: title.name,
     phone: title.phone,
+    ...(title.channel ? { channel: title.channel } : {}),
     queue: summary.queue,
     status: summary.status,
     updatedAt: formatInboxTime(summary.sortAt),
@@ -415,12 +416,15 @@ async function readThreadChat(
     readInboxLeadNotes(actor, context.canonicalLeadId),
   ]);
   const viaWazzup = thread.conversation.wahaSessionName === null;
+  const channel = chatChannel(thread.conversation.subject);
+  const channelState: InboxChannelStatus["channelState"] =
+    wazzupChatChannelState(channel, channelStatus.channelState, isPlatformWazzupIngressEnabled());
   const chat: InboxChatModel = Object.freeze({
     messages: Object.freeze(thread.messages.map((message) => toInboxChatMessage(message, actor.membershipId, viaWazzup))),
     hasOlder: thread.nextMessageCursor !== null,
     attempts: Object.freeze(state.attempts.map((attempt) => toInboxChatAttempt(attempt, actor.membershipId))),
     latestInboundMessageId: state.latestInboundMessageId,
-    replyAccess: replyAccessOf(actor, thread.conversation, state, channelStatus.channelState, channelStatus.receiveOnly === true, channelStatus.wazzupSend === true),
+    replyAccess: replyAccessOf(actor, thread.conversation, state, channelState, channelStatus.receiveOnly === true, channelStatus.wazzupSend === true),
     stage,
     autoreplyAtNight,
     events,
@@ -429,10 +433,11 @@ async function readThreadChat(
     noteComposer: context.canonicalLeadId !== null && !isStaffPreview(actor) && staffPresentationCan(actor, "sales.read")
       ? Object.freeze({ leadId: context.canonicalLeadId, requestId: randomUUID() })
       : null,
+    ...(channel ? { channel } : {}),
     readAt,
     pulse: inboxChatSignature(state, calls),
   });
-  return { context, channelStatus, chat };
+  return { context, channelStatus: { ...channelStatus, channelState }, chat };
 }
 
 /** Лента чата на карточке лида (владелец 26.12.2026): та же, что в «WhatsApp», без списка чатов. null — чат не открыть. */

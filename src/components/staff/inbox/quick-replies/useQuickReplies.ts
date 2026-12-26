@@ -27,7 +27,7 @@ const cacheBySource = new WeakMap<QuickRepliesLoader, Cached>();
  * Состояние «/» в поле ответа: где курсор, какие ответы подходят, какая строка выбрана и что вставить.
  * Список читается сервером при первом «/» (`loadQuickRepliesAction`), а не с каждой страницей чата.
  */
-export function useQuickReplies({ value, onChange, textareaRef, disabled, loader = loadQuickRepliesAction, quiet = false, onPickFile }: Readonly<{
+export function useQuickReplies({ value, onChange, textareaRef, disabled, loader = loadQuickRepliesAction, quiet = false, textOnly = false, onPickFile }: Readonly<{
   value: string;
   onChange: (value: string) => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -38,6 +38,8 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
   quiet?: boolean;
   /** Выбран PDF: «/запрос» стирается, а файл прикладывается (только поле WhatsApp — список с PDF есть лишь у него). */
   onPickFile?: (reply: QuickReply) => void;
+  /** Без PDF в списке: в чат Instagram файлы не уходят. */
+  textOnly?: boolean;
 }>) {
   const listId = `${useId()}-quick-replies`;
   const [caret, setCaret] = useState(0);
@@ -51,7 +53,8 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
 
   const trigger = useMemo(() => (disabled ? null : findSlashTrigger(value, caret)), [disabled, value, caret]);
   const wanted = trigger !== null && trigger.start !== dismissed;
-  const replies = load.state === "ready" ? load.replies : NONE;
+  const loaded = load.state === "ready" ? load.replies : NONE;
+  const replies = useMemo(() => (textOnly ? loaded.filter((reply) => !reply.pdf) : loaded), [loaded, textOnly]);
   const open = wanted && !(quiet && (load.state === "failed" || (load.state === "ready" && replies.length === 0)));
   const items = useMemo(() => (open && trigger ? filterQuickReplies(replies, trigger.query) : []), [open, trigger, replies]);
   const activeIndex = trigger && cursor.query === trigger.query ? Math.min(cursor.index, Math.max(items.length - 1, 0)) : 0;

@@ -428,6 +428,20 @@ test("sweep: the AI agents are started once per pass, only when there are new in
   assert.equal(report.exitCode, 0);
 });
 
+test("sweep: a round of Instagram messages neither cancels nor starts the agent run of the other rounds", async () => {
+  // Чаты Instagram ИИ не запускают: такой круг приходит с выключенным флагом, круг без новых входящих - с включённым.
+  const full = { ...sweepIdle, processed: 50, outcomes: { projected: 50 } };
+  const dispatchedAfter = async (...rounds) => {
+    const db = quiet({ wazzup_projection_sweep_v1: () => ok(rounds.shift() ?? sweepIdle) });
+    return (await run(db)).dispatched.length;
+  };
+  const whatsapp = { ...full, newInbound: 1, aiTriggerEnabled: true };
+  const instagram = { ...full, newInbound: 1, aiTriggerEnabled: false };
+  const nothingNew = { ...sweepIdle, processed: 3, outcomes: { projected: 3 }, aiTriggerEnabled: true };
+  assert.equal(await dispatchedAfter(whatsapp, { ...instagram, processed: 3, outcomes: { projected: 3 } }), 1);
+  assert.equal(await dispatchedAfter(instagram, nothingNew), 0);
+});
+
 const withNewInbound = (extra = {}) => quiet({
   wazzup_projection_sweep_v1: () => ok({ ...sweepIdle, processed: 3, outcomes: { projected: 3 }, newInbound: 2, aiTriggerEnabled: true }),
   ...extra,

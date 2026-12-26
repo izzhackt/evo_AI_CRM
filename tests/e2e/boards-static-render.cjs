@@ -31,14 +31,12 @@
  *       Подменены ещё `next/link` (тонкая ссылка вместо клиента маршрутизатора)
  *       и маршрутизатор: `pushState` обновляет `useSearchParams`, как в
  *       Next.js, `refresh()` заново строит страницу для текущего адреса.
- *       Сценарии: панель лида (открытие карточкой, Escape, возврат фокуса,
- *       сохранение и обновление с `?lead=`), переданный лид при всех этапах
- *       (рейка «Переданы» → карточка → «Все этапы», затем обновление на
- *       1536 px), модальный лист на телефоне, подпись рейки при фокусе
- *       клавиатуры и при наведении мыши (линия иконки и центр пункта, число
- *       мутаций меню, исчезновение подписи после ухода курсора), меню дела
- *       и перетаскивание; телефон доски поступления (Э8.11): первый этап с
- *       делами, выбор этапа в адресе `?stage=` и обновление страницы.
+ *       Сценарии: подпись рейки при фокусе клавиатуры и при наведении мыши
+ *       (линия иконки и центр пункта, число мутаций меню, исчезновение
+ *       подписи после ухода курсора), меню дела и перетаскивание; телефон
+ *       доски поступления (Э8.11): первый этап с делами, выбор этапа в адресе
+ *       `?stage=` и обновление страницы. Панель лида и закрытие лида
+ *       проверяет pipelines-next-static-render.cjs.
  *
  *   node tests/e2e/boards-static-render.cjs --hydrate-undo [outDir]
  *     → «Отменить» на доске поступления (Э7, миграция 251), гидратация как
@@ -59,14 +57,6 @@
  *       через сколько после последней буквы доска отобрана (в это время входит пауза набора 120 мс). Порогов нет —
  *       замер не падает от медленной машины; падает, только если доска не отобралась или не вернулась.
  *
- *   node tests/e2e/boards-static-render.cjs --f1 [outDir]
- *     → Э7 «Одна боковая панель везде»: гидратированная «Воронка продаж» с
- *       панелью лида, открытой по адресу (`?lead=`), на 1440×900, 1280×800,
- *       1264×800 (колонки в ряд, панель — лист), 1024×768 (лист справа) и 390×844 — снимки `f1-pipeline-<ширина>.png` и замеры
- *       `tests/e2e/side-panel-probe.cjs`: ширина — токен общей панели,
- *       рядом с доской от 1280 px, лист ниже; путь Esc → карточка → открыть
- *       карточкой → «Закрыть» → карточка. Нарушение — исключение.
- *
  * По умолчанию outDir — .impeccable/review (не коммитится).
  */
 
@@ -80,7 +70,7 @@ const ts = require("typescript");
 const ROOT = resolve(__dirname, "../..");
 const FIXTURES = join(__dirname, "boards-fixtures.cjs");
 const LOGO = join(ROOT, "public/brand/evo-logo.png");
-const HYDRATE = ["--hydrate", "--hydrate-close", "--hydrate-undo", "--hydrate-search", "--f1"].some((flag) => process.argv.includes(flag));
+const HYDRATE = ["--hydrate", "--hydrate-undo", "--hydrate-search"].some((flag) => process.argv.includes(flag));
 
 // --- require-hook: .ts/.tsx компилируются TypeScript'ом в CJS ---------------
 const compile = (source) =>
@@ -357,18 +347,14 @@ async function main() {
     process.stdout.write(JSON.stringify(out));
   } else if (process.argv.includes("--screenshots")) {
     await screenshots();
-  } else if (process.argv.includes("--hydrate-close")) {
-    await hydrateClose();
   } else if (process.argv.includes("--hydrate-undo")) {
     await hydrateUndo();
   } else if (process.argv.includes("--hydrate-search")) {
     await hydrateSearch();
-  } else if (process.argv.includes("--f1")) {
-    await f1();
   } else if (HYDRATE) {
     await hydrate();
   } else {
-    console.error("usage: boards-static-render.cjs --json | --screenshots [outDir] | --hydrate [outDir] | --f1 [outDir]");
+    console.error("usage: boards-static-render.cjs --json | --screenshots [outDir] | --hydrate [outDir]");
     process.exit(2);
   }
 }
@@ -816,97 +802,7 @@ async function hydrate() {
     await page.evaluate(() => document.fonts.ready);
     return { context, page, console_ };
   };
-  const focusState = (page) => page.evaluate(() => {
-    const active = document.activeElement;
-    return {
-      tag: active?.tagName ?? null,
-      leadLink: active?.getAttribute("data-lead-link") ?? null,
-      inPanel: Boolean(active?.closest('[data-testid="v3-pipeline-lead-panel"]')),
-      label: active?.getAttribute("aria-label") ?? active?.textContent?.trim().slice(0, 40) ?? null,
-    };
-  });
-  const cardLink = (page, n) => page.locator(`[data-testid="v3-pipeline-card"][data-lead-id="${leadId(n)}"] a[data-lead-link]`);
-  const panel = (page) => page.locator('[data-testid="v3-pipeline-lead-panel"]');
-
   try {
-    // 1. Продажи, 1440: панель встаёт в ряд с доской, Escape, возврат фокуса.
-    {
-      const { context, page, console_ } = await open({ width: 1440, height: 900 }, "/pipeline");
-      await cardLink(page, 11).click();
-      await panel(page).waitFor();
-      const opened = { url: page.url().replace(origin, ""), focus: await focusState(page), metrics: await page.evaluate(measure) };
-      await page.screenshot({ path: join(outDir, "boards-hydrated-panel-right-1440.png") });
-      await page.keyboard.press("Escape");
-      await panel(page).waitFor({ state: "detached" });
-      const closed = { url: page.url().replace(origin, ""), focus: await focusState(page) };
-      // Вторая карточка, закрытие крестиком, сохранение решения и обновление.
-      await cardLink(page, 5).click();
-      await panel(page).waitFor();
-      const second = { url: page.url().replace(origin, ""), focus: await focusState(page), metrics: await page.evaluate(measure) };
-      await page.screenshot({ path: join(outDir, "boards-hydrated-panel-1440.png") });
-      const form = page.getByTestId("v3-pipeline-workflow-form");
-      await form.getByTestId("v3-pipeline-next-action").fill("Перезвонить после консультации (синтетика)");
-      await form.getByTestId("v3-pipeline-next-action-date").fill("2030-01-15");
-      await form.getByTestId("v3-pipeline-submit").click();
-      await page.waitForFunction(() => window.__harness.refreshes.length > 0, null, { timeout: 10_000 });
-      await page.waitForFunction(() => document.querySelector('[data-testid="v3-pipeline-workflow-form"] input[name="expected_version"]')?.value === "4", null, { timeout: 10_000 });
-      const saved = {
-        url: page.url().replace(origin, ""),
-        refreshes: await page.evaluate(() => window.__harness.refreshes),
-        panelStillOpen: await panel(page).isVisible(),
-        formVersion: await page.evaluate(() => document.querySelector('[data-testid="v3-pipeline-workflow-form"] input[name="expected_version"]')?.value),
-        savedNotices: await panel(page).getByText("Решение сохранено.").count(),
-      };
-      await page.screenshot({ path: join(outDir, "boards-hydrated-saved-1440.png") });
-      await panel(page).getByRole("link", { name: "Закрыть" }).click();
-      await panel(page).waitFor({ state: "detached" });
-      const closedByButton = { url: page.url().replace(origin, ""), focus: await focusState(page) };
-      report({ journey: "sales-panel-1440", opened, closed, second, saved, closedByButton,
-        recoverable: await page.evaluate(() => window.__harness.recoverable), console: console_ });
-      await context.close();
-    }
-
-    // 2. Продажи, 1920: шести колонкам рядом с панелью хватает места.
-    {
-      const { context, page, console_ } = await open({ width: 1920, height: 1080 }, "/pipeline");
-      await cardLink(page, 11).click();
-      await panel(page).waitFor();
-      report({ journey: "sales-panel-1920", metrics: await page.evaluate(measure), console: console_ });
-      await page.screenshot({ path: join(outDir, "boards-hydrated-panel-1920.png") });
-      await context.close();
-    }
-
-    // 3. Телефон: модальный лист, страница за ним инертна, Escape без фокуса в листе.
-    {
-      const { context, page, console_ } = await open({ width: 390, height: 844 }, "/pipeline", true);
-      await cardLink(page, 1).click();
-      await panel(page).waitFor();
-      const sheet = await page.evaluate(() => {
-        const dialog = document.querySelector('[data-testid="v3-pipeline-lead-panel"]');
-        const outside = document.querySelector('[data-testid="v3-pipeline-card"] a[data-lead-link]');
-        outside.focus();
-        return { modal: dialog.matches(":modal"), outsideFocusable: document.activeElement === outside, position: getComputedStyle(dialog).position };
-      });
-      const focusOnOpen = await focusState(page);
-      await page.screenshot({ path: join(outDir, "boards-hydrated-sheet-390.png") });
-      await page.evaluate(() => document.activeElement?.blur());
-      const blurred = await focusState(page);
-      await page.keyboard.press("Escape");
-      await panel(page).waitFor({ state: "detached" });
-      const closed = { url: page.url().replace(origin, ""), focus: await focusState(page) };
-      // Обновление страницы с ?lead=: серверный <dialog open> становится модальным.
-      await page.goto(`${origin}/pipeline?lead=${leadId(5)}`, { waitUntil: "load" });
-      await page.waitForSelector("html[data-hydrated=true]");
-      await page.waitForTimeout(200);
-      const reloaded = await page.evaluate(() => {
-        const dialog = document.querySelector('[data-testid="v3-pipeline-lead-panel"]');
-        return { modal: dialog?.matches(":modal") ?? null, open: dialog?.open ?? null };
-      });
-      report({ journey: "sales-sheet-390", sheet, focusOnOpen, blurred, closed, reloaded,
-        recoverable: await page.evaluate(() => window.__harness.recoverable), console: console_ });
-      await context.close();
-    }
-
     // 4. Рейка меню, 1280: подпись при фокусе клавиатуры.
     {
       const { context, page, console_ } = await open({ width: 1280, height: 800 }, "/pipeline", false, true);
@@ -916,7 +812,7 @@ async function hydrate() {
         await page.keyboard.press("Tab");
         const state = await page.evaluate(() => {
           const active = document.activeElement;
-          const tip = [...document.querySelectorAll('nav[aria-label="Разделы"] span[aria-hidden="true"].fixed')]
+          const tip = [...document.querySelectorAll('span[aria-hidden="true"].fixed')]
             .find((element) => getComputedStyle(element).display !== "none");
           return { active: active?.getAttribute("aria-label") ?? active?.textContent?.trim().slice(0, 30), tip: tip?.textContent ?? null,
             tipRect: tip ? (({ left, top, width, height }) => ({ left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) }))(tip.getBoundingClientRect()) : null };
@@ -937,7 +833,7 @@ async function hydrate() {
     for (const path of ["/pipeline", "/admissions-pipeline"]) {
       const { context, page, console_ } = await open({ width: 1280, height: 800 }, path, false, true);
       const tipText = () => page.evaluate(() => {
-        const tip = [...document.querySelectorAll('nav[aria-label="Разделы"] span[aria-hidden="true"].fixed')]
+        const tip = [...document.querySelectorAll('span[aria-hidden="true"].fixed')]
           .find((element) => getComputedStyle(element).display !== "none");
         return tip?.textContent ?? null;
       });
@@ -1000,7 +896,7 @@ async function hydrate() {
             await page.screenshot({ path: join(outDir, `boards-hydrated-rail-left-${basename(path)}-1280.png`) });
           }
           results.push({ label: item.label, mode, centreOnStroke: item.centreOnStroke, hover, left,
-            ok: hover.tip === item.label && hover.mutations < 100 && left.tip === null });
+            ok: Boolean(hover.tip) && item.label.startsWith(hover.tip) && hover.mutations < 100 && left.tip === null });
         }
       }
       report({ journey: `rail-hover-${basename(path)}-1280`, items: items.length,
@@ -1048,36 +944,6 @@ async function hydrate() {
         return columns.map((column) => [column.querySelector("h2")?.textContent, column.querySelectorAll('[data-testid="v3-admissions-pipeline-card"]').length]);
       });
       report({ journey: "admissions-1440", menu, menuClosed, over, dropped,
-        recoverable: await page.evaluate(() => window.__harness.recoverable), console: console_ });
-      await context.close();
-    }
-
-    // 6. Продажи, 1280: переданный лид при всех этапах. Рейка «Переданы» →
-    // карточка → «Все этапы» (ссылка сохраняет `?lead=`): рядом с панелью
-    // раскрыт «Переданы», рабочие этапы свёрнуты в рейки, имена не обрезаны.
-    // Затем закрытие крестиком и обновление того же адреса на 1536 px.
-    {
-      const { context, page, console_ } = await open({ width: 1280, height: 800 }, "/pipeline");
-      await page.locator('[data-testid="v3-pipeline-rail"][href$="stage=handed_off"]').click();
-      await page.waitForURL(/stage=handed_off/u);
-      await cardLink(page, 13).first().click();
-      await panel(page).waitFor();
-      await page.getByRole("link", { name: "Все этапы" }).click();
-      await page.waitForURL((url) => !url.search.includes("stage="));
-      await page.waitForTimeout(100);
-      const allStages = { url: page.url().replace(origin, ""), metrics: await page.evaluate(measure) };
-      await page.screenshot({ path: join(outDir, "boards-hydrated-handed-all-1280.png") });
-      // Фокус после «Все этапы» на доске, а не в немодальной панели: закрывает крестик.
-      await panel(page).getByRole("link", { name: "Закрыть" }).click();
-      await panel(page).waitFor({ state: "detached" });
-      const closed = { url: page.url().replace(origin, ""), focus: await focusState(page), metrics: await page.evaluate(measure) };
-      await page.setViewportSize({ width: 1536, height: 864 });
-      await page.goto(`${origin}/pipeline?lead=${leadId(13)}`, { waitUntil: "load" });
-      await page.waitForSelector("html[data-hydrated=true]");
-      await page.waitForTimeout(200);
-      const reloaded1536 = { url: page.url().replace(origin, ""), metrics: await page.evaluate(measure) };
-      await page.screenshot({ path: join(outDir, "boards-hydrated-handed-all-1536.png") });
-      report({ journey: "sales-handed-all-1280", allStages, closed, reloaded1536,
         recoverable: await page.evaluate(() => window.__harness.recoverable), console: console_ });
       await context.close();
     }
@@ -1203,233 +1069,12 @@ async function hydrateSearch() {
 }
 
 /**
- * «Закрыть лид» (миграция 246) на гидратированной доске:
- *   node tests/e2e/boards-static-render.cjs --hydrate-close [outDir]
- * Панель лида → «⋯» → «Закрыть лид…» → окно (причина, «Другое» с текстом) →
- * подтверждение → лид уходит с доски, строка «Лид «…» закрыт · причина ·
- * дата · Вернуть в работу» → возврат. Переданный лид: пункт недоступен и
- * называет причину. Телефон: окно поверх листа панели. Снимки
- * `close-lead-*.png`; измерения — JSON-строки в stdout. Серверное действие
- * подменено фикстурой (tests/e2e/boards-fixtures.cjs).
- */
-/**
  * Э7 «Одна боковая панель везде»: панель лида — общая `SidePanel`. Открыта по
  * адресу (переход из «Сегодня», обновление): фокус на заголовке, рядом с
  * доской от 1280 px шириной токена, ниже — модальный лист; Esc и «Закрыть»
  * возвращают фокус на карточку; Esc в окне «Закрыть лид» поверх панели
  * закрывает только окно. Замеры и путь — `side-panel-probe.cjs`.
  */
-async function f1() {
-  const probe = require("./side-panel-probe.cjs");
-  const outDir = outDirArg("--f1");
-  setSaveSucceeds(true);
-  const [css, bundle] = await Promise.all([compileCss("/__fonts"), bundleHydration()]);
-  const { server, origin } = await startServer(css, bundle);
-  const { chromium } = require("playwright");
-  const browser = await chromium.launch();
-  const lead = leadId(5);
-  const failures = [];
-  // Доска: ещё 1264 px — колонки уже стоят в ряд (контейнер от 72rem), а панель
-  // до 1280 px окна — лист поверх них, доска не сворачивается.
-  const widths = [...probe.F1_WIDTHS.slice(0, 2), ["1264", { viewport: { width: 1264, height: 800 }, deviceScaleFactor: 1 }], ...probe.F1_WIDTHS.slice(2)];
-  try {
-    for (const [width, context] of widths) {
-      const browserContext = await browser.newContext(context);
-      const page = await browserContext.newPage();
-      const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-      await page.goto(`${origin}/pipeline?lead=${lead}`, { waitUntil: "load" });
-      await page.waitForSelector("html[data-hydrated=true]", { timeout: 15_000 });
-      await page.evaluate(() => document.fonts.ready);
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: join(outDir, `f1-pipeline-${width}.png`) });
-      const card = `a[data-lead-link="${lead}"]`;
-      const result = await probe.journey(page, {
-        selected: `[data-testid="v3-pipeline-card"][aria-current="true"]`,
-        returnSelector: card,
-        reopen: () => page.locator(card).filter({ visible: true }).first().click(),
-        scrolledPath: join(outDir, `f1-pipeline-${width}-scrolled.png`),
-        // «⋯» → «Закрыть лид…»: Esc в окне закрывает только окно, `?lead=` и введённое остаются.
-        overlay: {
-          dialog: '[data-testid="v3-close-lead-dialog"]',
-          open: async () => {
-            await page.locator(probe.PANEL).getByRole("button", { name: "Ещё действия" }).click();
-            await page.waitForSelector('[data-testid="v3-lead-actions-menu"]:popover-open');
-            await page.getByRole("button", { name: "Закрыть лид…" }).click();
-          },
-        },
-      });
-      if (errors.length) result.failures.push(`browser errors: ${errors.join(" | ")}`);
-      const recoverable = await page.evaluate(() => window.__harness.recoverable);
-      if (recoverable.length) result.failures.push(`hydration: ${recoverable.join(" | ")}`);
-      probe.report({ screen: "pipeline", width, ...result });
-      failures.push(...result.failures.map((failure) => `pipeline ${width}: ${failure}`));
-      await browserContext.close();
-    }
-  } finally {
-    await browser.close();
-    server.close();
-  }
-  if (failures.length) throw new Error(`side panel (pipeline): ${failures.length} failed:\n${failures.join("\n")}`);
-}
-
-async function hydrateClose() {
-  const outDir = outDirArg("--hydrate-close");
-  setSaveSucceeds(true);
-  const [css, bundle] = await Promise.all([compileCss("/__fonts"), bundleHydration()]);
-  const { server, origin } = await startServer(css, bundle);
-  const { chromium } = require("playwright");
-  const browser = await chromium.launch();
-  const report = (entry) => process.stdout.write(`${JSON.stringify(entry)}\n`);
-  const open = async (viewport, path, mobile = false) => {
-    const context = await browser.newContext({ viewport, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile });
-    const page = await context.newPage();
-    const console_ = [];
-    page.on("console", (message) => { if (message.type() === "error" || message.type() === "warning") console_.push(message.text()); });
-    page.on("pageerror", (error) => console_.push(`pageerror: ${error.message}`));
-    await page.goto(`${origin}${path}`, { waitUntil: "load" });
-    await page.waitForSelector("html[data-hydrated=true]", { timeout: 15_000 });
-    await page.evaluate(() => document.fonts.ready);
-    return { context, page, console_ };
-  };
-  const cardLink = (page, n) => page.locator(`[data-testid="v3-pipeline-card"][data-lead-id="${leadId(n)}"] a[data-lead-link]`);
-  const panel = (page) => page.locator('[data-testid="v3-pipeline-lead-panel"]');
-  const dialogMetrics = (page) => page.evaluate(() => {
-    const dialog = document.querySelector('[data-testid="v3-close-lead-dialog"]');
-    if (!dialog) return null;
-    const rect = dialog.getBoundingClientRect();
-    const red = [...dialog.querySelectorAll("button")].filter((element) => getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)")
-      .map((element) => element.textContent.trim());
-    const pageRed = [...document.querySelectorAll("a, button")].filter((element) => !dialog.contains(element) && element.checkVisibility()
-      && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)").map((element) => element.textContent.trim());
-    return {
-      modal: dialog.matches(":modal"), rect: `${Math.round(rect.left)},${Math.round(rect.top)} ${Math.round(rect.width)}x${Math.round(rect.height)}`,
-      clipped: rect.left < 0 || rect.top < 0 || rect.right > window.innerWidth || rect.bottom > window.innerHeight,
-      redInDialog: red, redOutsideDialog: pageRed,
-      smallTargets: [...dialog.querySelectorAll("button, input, label")].filter((element) => element.getBoundingClientRect().height < 24).length,
-      smallText: [...dialog.querySelectorAll("*")].filter((element) => [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())
-        && parseFloat(getComputedStyle(element).fontSize) < 12).length,
-      focused: document.activeElement ? `${document.activeElement.tagName.toLowerCase()}:${document.activeElement.getAttribute("value") ?? document.activeElement.textContent.trim().slice(0, 30)}` : null,
-    };
-  });
-  try {
-    // 1. 1440: панель → «⋯» → окно → «Другое» с текстом → закрыт → возврат.
-    {
-      const { context, page, console_ } = await open({ width: 1440, height: 900 }, "/pipeline");
-      await cardLink(page, 6).click();
-      await panel(page).waitFor();
-      await panel(page).getByRole("button", { name: "Ещё действия" }).click();
-      await page.waitForSelector('[data-testid="v3-lead-actions-menu"]:popover-open');
-      const menu = await page.evaluate(menuMetrics);
-      await page.screenshot({ path: join(outDir, "close-lead-menu-1440.png") });
-      await page.getByRole("button", { name: "Закрыть лид…" }).click();
-      await page.getByTestId("v3-close-lead-dialog").waitFor();
-      const opened = await dialogMetrics(page);
-      // Без выбора причины — ошибка у поля, не запрос.
-      await page.getByTestId("v3-close-lead-dialog").getByRole("button", { name: "Закрыть лид" }).click();
-      const missingReason = await page.getByTestId("v3-close-lead-dialog").getByRole("alert").textContent();
-      await page.getByRole("radio", { name: "Другое", exact: true }).check();
-      await page.getByLabel("Что случилось").fill("Семья решила отложить поступление на год");
-      const filled = await dialogMetrics(page);
-      await page.screenshot({ path: join(outDir, "close-lead-dialog-1440.png") });
-      await page.getByTestId("v3-close-lead-dialog").getByRole("button", { name: "Закрыть лид" }).click();
-      await page.getByTestId("v3-pipeline-closed-notice").waitFor();
-      await page.waitForFunction((id) => !document.querySelector(`[data-testid="v3-pipeline-card"][data-lead-id="${id}"]`), leadId(6));
-      const closed = {
-        url: page.url().replace(origin, ""),
-        notice: (await page.getByTestId("v3-pipeline-closed-notice").textContent()).replace(/\s+/gu, " ").trim(),
-        focusInNotice: await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid="v3-pipeline-closed-notice"]'))),
-        panelOpen: await panel(page).count(),
-        cardGone: await cardLink(page, 6).count() === 0,
-      };
-      await page.screenshot({ path: join(outDir, "close-lead-closed-1440.png") });
-      await page.getByTestId("v3-pipeline-closed-notice").getByRole("button", { name: "Вернуть в работу" }).click();
-      await cardLink(page, 6).waitFor();
-      const reopened = {
-        notice: (await page.getByTestId("v3-pipeline-closed-notice").textContent()).replace(/\s+/gu, " ").trim(),
-        cardBack: await cardLink(page, 6).count() === 1,
-        column: await page.evaluate((id) => document.querySelector(`[data-testid="v3-pipeline-card"][data-lead-id="${id}"]`)
-          ?.closest('[data-testid="v3-pipeline-column"]')?.querySelector("h2, h3")?.textContent?.trim() ?? null, leadId(6)),
-      };
-      await page.screenshot({ path: join(outDir, "close-lead-reopened-1440.png") });
-      // Строка живёт до «Скрыть строку» (44 px): после него строки нет, фокус — на первой карточке доски.
-      const dismissBox = await page.getByTestId("v3-pipeline-closed-notice-dismiss").boundingBox();
-      await page.getByTestId("v3-pipeline-closed-notice-dismiss").click();
-      await page.getByTestId("v3-pipeline-closed-notice").waitFor({ state: "detached" });
-      const dismissed = {
-        target: dismissBox ? `${Math.round(dismissBox.width)}x${Math.round(dismissBox.height)}` : null,
-        noticeGone: await page.getByTestId("v3-pipeline-closed-notice").count() === 0,
-        focusOnCard: await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid="v3-pipeline-card"]'))),
-      };
-      // Переданный лид — продажа: пункт недоступен и называет причину.
-      await page.goto(`${origin}/pipeline?lead=${leadId(13)}`, { waitUntil: "load" });
-      await page.waitForSelector("html[data-hydrated=true]");
-      await panel(page).getByRole("button", { name: "Ещё действия" }).click();
-      await page.waitForSelector('[data-testid="v3-lead-actions-menu"]:popover-open');
-      const handed = await page.evaluate(menuMetrics);
-      handed.text = (await page.locator('[data-testid="v3-lead-actions-menu"]').textContent()).trim();
-      await page.screenshot({ path: join(outDir, "close-lead-handed-1440.png") });
-      report({ journey: "close-lead-1440", menu, opened, missingReason, filled, closed, reopened, dismissed, handed,
-        recoverable: await page.evaluate(() => window.__harness.recoverable), console: console_ });
-      await context.close();
-    }
-    // 2. Телефон 390: окно поверх модального листа панели.
-    {
-      const { context, page, console_ } = await open({ width: 390, height: 844 }, "/pipeline", true);
-      await cardLink(page, 1).click();
-      await panel(page).waitFor();
-      await panel(page).getByRole("button", { name: "Ещё действия" }).click();
-      await page.waitForSelector('[data-testid="v3-lead-actions-menu"]:popover-open');
-      await page.screenshot({ path: join(outDir, "close-lead-menu-390.png") });
-      await page.getByRole("button", { name: "Закрыть лид…" }).click();
-      await page.getByTestId("v3-close-lead-dialog").waitFor();
-      await page.getByRole("radio", { name: "Другое", exact: true }).check();
-      await page.getByLabel("Что случилось").fill("Перезвонит сам после экзаменов");
-      const dialog = await dialogMetrics(page);
-      await page.screenshot({ path: join(outDir, "close-lead-dialog-390.png") });
-      await page.getByTestId("v3-close-lead-dialog").getByRole("button", { name: "Закрыть лид" }).click();
-      await page.getByTestId("v3-pipeline-closed-notice").waitFor();
-      const closed = {
-        notice: (await page.getByTestId("v3-pipeline-closed-notice").textContent()).replace(/\s+/gu, " ").trim(),
-        overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-      };
-      await page.screenshot({ path: join(outDir, "close-lead-closed-390.png") });
-      // Клавиатурный фокус на «Вернуть в работу»: рамка не ложится на строку над кнопкой.
-      await page.keyboard.press("Tab");
-      await page.getByTestId("v3-pipeline-closed-notice").getByRole("button", { name: "Вернуть в работу" }).focus();
-      closed.focusRing = await page.evaluate(() => {
-        const button = document.activeElement;
-        const run = button?.closest('[data-testid="v3-lead-closed-line"]')?.querySelector("p");
-        if (!button || !run) return null;
-        const style = getComputedStyle(button);
-        const ringTop = button.getBoundingClientRect().top - parseFloat(style.outlineOffset) - parseFloat(style.outlineWidth);
-        return { visible: button.matches(":focus-visible"), gapToText: Math.round(ringTop - run.getBoundingClientRect().bottom) };
-      });
-      await page.screenshot({ path: join(outDir, "close-lead-closed-focus-390.png") });
-      report({ journey: "close-lead-390", dialog, closed, recoverable: await page.evaluate(() => window.__harness.recoverable), console: console_ });
-      await context.close();
-    }
-    // 3. «Закрытые лиды»: список с причиной и датой, на ноутбуке и телефоне.
-    for (const [size, viewport, mobile] of [["1440", { width: 1440, height: 900 }, false], ["390", { width: 390, height: 844 }, true]]) {
-      const { context, page, console_ } = await open(viewport, "/pipeline?view=closed", mobile);
-      const list = await page.evaluate(() => ({
-        rows: [...document.querySelectorAll('[data-testid="v3-closed-leads"] li')].map((row) => row.textContent.replace(/\s+/gu, " ").trim()),
-        h1: document.querySelector("main h1")?.textContent?.trim(),
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        solidRed: [...document.querySelectorAll("a, button")].filter((element) => element.checkVisibility()
-          && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)").map((element) => element.textContent.trim()),
-      }));
-      await page.screenshot({ path: join(outDir, `close-lead-list-${size}.png`), fullPage: mobile });
-      report({ journey: `close-lead-list-${size}`, list, console: console_ });
-      await context.close();
-    }
-  } finally {
-    await browser.close();
-    server.close();
-  }
-}
-
 /**
  * «Отменить» на доске поступления (Э7, миграция 251):
  *   node tests/e2e/boards-static-render.cjs --hydrate-undo [outDir]

@@ -208,6 +208,16 @@ test("«WhatsApp»: «Позвонить» и «Карточка лида» в �
   assert.doesNotMatch(sort, />\s*Сортировка/u);
 });
 
+test("«WhatsApp»: имя в шапке ведёт в карточку лида; у чата без лида его открывают кнопки, и только тот, кто ведёт лидов (464)", () => {
+  const linked = page("inbox", "chat", "admin-cookie");
+  assert.match(linked, /<a [^>]*href="\/profile\?id=[0-9a-f-]+"[^>]*data-testid="v3-inbox-lead-name"|<a [^>]*data-testid="v3-inbox-lead-name"[^>]*href="\/profile\?id=/u);
+  assert.doesNotMatch(linked, /v3-inbox-open-lead/u, "лид есть — второй кнопки нет");
+  const bare = page("inbox", "chat-no-lead", "admin-cookie");
+  assert.match(bare, /<button [^>]*data-testid="v3-inbox-lead-name"/u);
+  assert.match(bare, /<button [^>]*data-testid="v3-inbox-open-lead"/u);
+  assert.doesNotMatch(page("inbox", "chat-no-lead", "preview-cookie"), /v3-inbox-open-lead|data-testid="v3-inbox-lead-name"/u, "в просмотре роли завести нельзя");
+});
+
 test("«Открыть дело» — одно действие, один значок: папка в «WhatsApp» (диалог привязан к делу) и в «Переписке»; «Карточка лида» — человек", () => {
   /** Ссылка шапки по подписи: её адрес и значок (первый `svg` внутри). */
   const link = (html, title) => {

@@ -8594,6 +8594,56 @@ SQL
       exit 1
     fi
   fi
+  # «Карточка лида из чата WhatsApp» (migration 464, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a464_already_applied), then the suite: an existing lead is bound, a missing one is created once, strangers are refused.
+  if [[ "$(basename "$migration")" == *_platform_conversation_open_lead.sql ]]; then
+    t464_again_log="$(mktemp -t evo-t464-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t464_again_log" 2>&1; then
+      echo "migration 464 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a464_already_applied" "$t464_again_log"; then
+      echo "a second apply of migration 464 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t464_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t464_again_log"
+    open_lead_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_conversation_open_lead.sql </dev/null)"
+    printf '%s\n' "$open_lead_log"
+    if ! grep -q 'A464_CONVERSATION_OPEN_LEAD_SUITE_PASSED' <<<"$open_lead_log"; then
+      echo "platform_conversation_open_lead.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Карточка лида: выборка одного лида» (migration 465, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a465_already_applied), then the suite: the card answers what the full list answers for that lead, strangers nothing.
+  if [[ "$(basename "$migration")" == *_platform_lead_card_one_lead.sql ]]; then
+    t465_again_log="$(mktemp -t evo-t465-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t465_again_log" 2>&1; then
+      echo "migration 465 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a465_already_applied" "$t465_again_log"; then
+      echo "a second apply of migration 465 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t465_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t465_again_log"
+    one_lead_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_card_one_lead.sql </dev/null)"
+    printf '%s\n' "$one_lead_log"
+    if ! grep -q 'A465_LEAD_CARD_ONE_LEAD_SUITE_PASSED' <<<"$one_lead_log"; then
+      echo "platform_lead_card_one_lead.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

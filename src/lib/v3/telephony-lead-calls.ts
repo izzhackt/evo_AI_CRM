@@ -252,6 +252,14 @@ export function leadCallsWindow(
   return Object.freeze({ since: notes.hasNext ? oldest : null, until: cursor?.createdAt ?? null });
 }
 
+/**
+ * Ошибка чтения звонков → состояние. `refusalIsOff` (чат «WhatsApp»): отказ в праве на этот лид (42501) — не сбой,
+ * показывать нечего. Без него, как в ленте лида, любая ошибка — `unavailable`.
+ */
+export function leadCallsFailure(error: Readonly<{ code?: string }>, refusalIsOff = false): LeadCallsState {
+  return Object.freeze({ status: refusalIsOff && error.code === "42501" ? "off" : "unavailable" });
+}
+
 // --- Записи звонков (срез T6) -------------------------------------------------
 
 /**

@@ -315,6 +315,7 @@ function staffNotifications(runtime, shared, action, mark = async () => ({ ok: t
   const notice = compile("src/components/staff/StaleDeploymentNotice.tsx", shared);
   const component = compile("src/components/staff/StaffNotifications.tsx", (id) => shared(id) ?? lightPollBoundary()[id] ?? ({
     "next/navigation": { useRouter: () => ({ push() {} }) },
+    "@/lib/platform-case-chat-contract": compile("src/lib/platform-case-chat-contract.ts", () => undefined),
     "@/components/icons": { Icon: () => null },
     "@/components/staff/board/menu-position": { placeMenu: () => ({ top: 0, left: 0, maxHeight: 400 }) },
     "@/lib/v3/staff-notification-actions": {
@@ -357,7 +358,7 @@ test("StaffNotifications stops polling at the first unrecognized action and offe
     assert.equal(calls, 0, "the heavy page read waits for a change");
     assert.deepEqual([...browser.timeouts.values()].map(({ ms }) => ms), [60000], "one 60 s timer");
     assert.equal(browser.intervals.size, 0);
-    assert.equal(browser.listenerCount(), 3, "focus + visibilitychange + online");
+    assert.equal(browser.listenerCount(), 4, "focus + visibilitychange + online + a read chat thread");
     assert.equal(findAll(shell(), (node) => node.props?.["data-testid"] === "v3-stale-deployment").length, 0, "no prompt before a release");
 
     browser.runTimeouts(); // the version changed: the page is read by the action, which the new build does not know
@@ -432,6 +433,29 @@ test("StaffNotifications keeps polling, with a longer delay, keeps the page it a
     await runtime.flush();
     assert.doesNotMatch(textOf(panelOf()), /Нет связи/u);
     assert.match(textOf(panelOf()), /Не прочитано/u);
+  } finally {
+    runtime.unmount();
+    poll.restore();
+    restore();
+  }
+});
+
+test("the bell hands the chat count of «Переписка» to the shell and re-reads it as soon as a thread is read", async () => {
+  const browser = fakeBrowser();
+  const restore = browser.install();
+  const poll = stubPollFetch([{ ...pollAnswer(V1), chatUnread: 3 }, { ...pollAnswer(V1), chatUnread: 1 }]);
+  const runtime = createRuntime();
+  try {
+    const { shared } = await staleModules(runtime);
+    const { StaffNotifications } = staffNotifications(runtime, shared, async () => ({ ok: true, page: PAGE }));
+    const counts = [];
+    runtime.render(StaffNotifications, { initialPage: PAGE, onCountChange() {}, onChatUnreadChange: (count) => counts.push(count), triggerProps: {} });
+    await runtime.flush();
+    assert.deepEqual(counts, [3]);
+    browser.window.dispatchEvent(new Event("evo:case-chat-read"));
+    await runtime.flush();
+    assert.deepEqual(counts, [3, 1], "no wait for the next minute");
+    assert.equal(poll.requests.length, 2);
   } finally {
     runtime.unmount();
     poll.restore();

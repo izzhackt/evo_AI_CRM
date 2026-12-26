@@ -5,6 +5,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { feedEntries, newestFeedKey } from "../src/components/staff/inbox/feed-entries.ts";
+import {
+  chatCallStatus, freshCallIds, inboxCallSignatureParts, mergeInboxCalls, toInboxCalls,
+} from "../src/lib/v3/inbox-calls.ts";
+import { readInboxLeadCalls } from "../src/lib/v3/inbox-calls-source.ts";
+import { leadCallsFailure } from "../src/lib/v3/telephony-lead-calls.ts";
+import { inboxPulseSignature } from "../src/lib/v3/whatsapp-chat.ts";
 import { leadTimelineInView, mergeLeadTimelineEvents, parseLeadTimelineEvents } from "../src/lib/v3/lead-timeline.ts";
 import { leadTimelineLine } from "../src/lib/v3/wording.ts";
 
@@ -98,4 +104,94 @@ test("повторная загрузка не дублирует события
   const merged = mergeLeadTimelineEvents(a, b);
   assert.equal(merged.length, 2);
   assert.ok(merged[0].at < merged[1].at);
+});
+
+// --- Звонки лида в ленте чата (владелец 26.12.2026). Что отдаёт база — supabase/tests/platform_telephony_lead_feed.sql.
+
+const callRow = (n, fields = {}) => ({
+  callId: `22222222-2222-4222-8222-00000000000${n}`, direction: "out", state: "ended", outcome: "answered", outcomeSource: "webhook",
+  startedAt: "2026-10-06T04:30:00+00:00", answeredAt: null, endedAt: null, talkSeconds: 65, phone: "+996 555 00 00 01",
+  managerName: "Бермет Синтетическая", participants: [], recording: "available", resultCode: null, resultAt: null,
+  resultByName: null, callbackOn: null, resultEditable: true, ...fields,
+});
+const ready = (calls) => ({
+  status: "ready", canSetResult: true, hasMore: false, calls,
+  recordings: Object.fromEntries(calls.map((call) => [call.callId, { canListen: true, legs: [] }])),
+});
+const callsIn = (entries) => entries.filter((entry) => entry.kind === "call").map((entry) => entry.call.callId.at(-1));
+
+test("звонки встают в ленту по разобранному времени, а не по строке, и не считаются новым сообщением", () => {
+  // «10:20+06:00» строкой больше «04:30Z», а по времени раньше.
+  const { calls } = toInboxCalls(ready([callRow(1, { startedAt: "2026-10-06T10:20:00+06:00" }), callRow(2, { startedAt: "2026-10-06T06:00:00.5+00:00" })]), false);
+  const messages = [message(1, "2026-10-06T04:12:00.000Z"), message(2, "2026-10-06T04:30:00.000Z"), message(3, "2026-10-06T05:00:00.000Z")];
+  const entries = feedEntries(messages, [], [], "2026-10-06T10:00:00.000Z", false, calls);
+  assert.deepEqual(entries.map((entry) => entry.kind), ["day", "message", "call", "message", "message", "call"]);
+  assert.equal(newestFeedKey(entries), `m:${messages[2].id}`);
+});
+
+test("пока выше есть ещё сообщения, ранний звонок ждёт «Показать ранее»; страницы склеиваются без повторов", () => {
+  const newest = toInboxCalls(ready([callRow(1), callRow(2, { startedAt: "2026-10-04T04:00:00+00:00" })]), false);
+  const loaded = [message(1, "2026-10-06T04:12:00.000Z")];
+  assert.deepEqual(callsIn(feedEntries(loaded, [], [], "2026-10-06T10:00:00.000Z", true, newest.calls)), ["1"]);
+  const older = toInboxCalls(ready([callRow(2, { startedAt: "2026-10-04T04:00:00+00:00" }), callRow(3, { startedAt: "2026-10-03T04:00:00+00:00" })]), false);
+  const merged = mergeInboxCalls(newest, older);
+  assert.deepEqual(callsIn(feedEntries(loaded, [], [], "2026-10-06T10:00:00.000Z", false, merged.calls)), ["3", "2", "1"]);
+  // Свежая строка заменяет прежнюю; неудачное чтение не стирает показанное и говорит о себе; «не читались» ничего не меняет.
+  const failed = mergeInboxCalls(merged, toInboxCalls({ status: "unavailable" }, false));
+  assert.equal(failed.status, "unavailable");
+  assert.equal(failed.calls.length, 3);
+  assert.equal(mergeInboxCalls(merged, null), merged);
+  assert.equal(toInboxCalls({ status: "off" }, false), null);
+});
+
+test("просмотр роли: ни записей для плеера, ни кнопок итога; кнопки сразу видны у двух последних без итога", () => {
+  const state = ready([callRow(1), callRow(2, { startedAt: "2026-10-05T04:00:00+00:00" }), callRow(3, { startedAt: "2026-10-04T04:00:00+00:00" })]);
+  const preview = toInboxCalls(state, true);
+  assert.ok(preview.calls.every((call) => call.recordings === null && !call.resultEditable));
+  assert.equal(freshCallIds(preview.calls).size, 0);
+  assert.deepEqual([...freshCallIds(toInboxCalls(state, false).calls)].map((id) => id.at(-1)), ["1", "2"]);
+});
+
+test("слова итога: «Не дозвонился», пропущенный входящий — проблема, разговор с длительностью", () => {
+  assert.deepEqual(chatCallStatus(callRow(1, { outcome: "busy", talkSeconds: null })), { text: "Не дозвонился", danger: false });
+  assert.deepEqual(chatCallStatus(callRow(1, { direction: "in", outcome: "cancelled", talkSeconds: null })), { text: "Пропущен", danger: true });
+  assert.equal(chatCallStatus(callRow(1)).text, "Разговор · 1\u00A0мин 05\u00A0с");
+  assert.equal(chatCallStatus(callRow(1, { state: "ringing", outcome: null })).text, "Идёт вызов");
+});
+
+test("подпись опроса меняется, когда звонок появился или закончился; без звонков она прежняя", () => {
+  const signature = (state) => inboxPulseSignature(["m", ...inboxCallSignatureParts(state)]);
+  const ringing = ready([callRow(1, { state: "ringing", outcome: null, talkSeconds: null, recording: "none" })]);
+  assert.equal(signature(null), signature(ready([])));
+  assert.equal(signature(null), signature({ status: "off" }));
+  assert.notEqual(signature(ready([])), signature(ringing));
+  assert.notEqual(signature(ringing), signature(ready([callRow(1)])));
+  // Права кнопок и ноги записей подпись не трогают: опрос читает без них и должен совпасть со страницей.
+  assert.equal(signature(ready([callRow(1)])), signature({ ...ready([callRow(1, { resultEditable: false })]), recordings: undefined }));
+});
+
+test("звонки читаются только у чата с лидом и тому, кто видит продажи; сбой чтения не роняет чат", async () => {
+  const actor = (permissionKeys) => ({ systemRole: "staff", presentationRole: null, permissionKeys });
+  const asked = [];
+  const read = async (_actor, leadId) => { asked.push(leadId); return ready([]); };
+  const window = { since: null, until: null };
+  const options = { recordings: true };
+  assert.equal(await readInboxLeadCalls(actor(["lead.read"]), null, window, options, read), null);
+  assert.equal(await readInboxLeadCalls(actor(["communication.read.full"]), "lead", window, options, read), null);
+  assert.deepEqual(asked, []);
+  assert.equal((await readInboxLeadCalls(actor(["lead.read"]), "lead", window, options, read)).status, "ready");
+  const broken = async () => { throw new Error("synthetic"); };
+  assert.deepEqual(await readInboxLeadCalls(actor(["lead.read"]), "lead", window, options, broken), { status: "unavailable" });
+});
+
+test("чат: отказ базы по лиду (42501) — ни звонков, ни «не загрузились», ни в подписи; прочие ошибки и лента лида — как были", async () => {
+  const actor = { systemRole: "staff", presentationRole: null, permissionKeys: ["lead.read"] };
+  const readWith = (code) => readInboxLeadCalls(actor, "lead", { since: null, until: null }, { recordings: false },
+    async (_actor, _lead, _window, options) => leadCallsFailure({ code }, options.refusalIsOff));
+  const refused = await readWith("42501");
+  assert.equal(toInboxCalls(refused, false), null);
+  assert.deepEqual(inboxCallSignatureParts(refused), []);
+  for (const code of ["22023", "57014", undefined]) assert.equal(toInboxCalls(await readWith(code), false).status, "unavailable", String(code));
+  // Лента лида флаг не передаёт.
+  assert.equal(leadCallsFailure({ code: "42501" }).status, "unavailable");
 });

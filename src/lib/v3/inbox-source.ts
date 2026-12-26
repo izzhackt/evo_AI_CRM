@@ -25,7 +25,7 @@ import {
   type PlatformWhatsAppChatMessage,
   type PlatformWhatsAppChatState,
 } from "@/lib/platform-communications";
-import { staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
+import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
 import { isFreshWorkingWahaSession } from "@/lib/provider-display-status";
 import { isPlatformWahaIngressEnabled } from "@/lib/server/platform-waha-ingress-config";
 import { isPlatformWazzupIngressEnabled } from "@/lib/server/platform-wazzup-ingress-config";
@@ -38,6 +38,8 @@ import { readAiAutosendChat } from "@/lib/v3/ai-agent-autosend-source";
 import { buildV3InboxHref, inboxTabListOptions, type V3InboxHrefFilters, type V3InboxTab } from "@/lib/v3/inbox-href";
 import { textOnlyHits, type InboxMessageHit } from "@/lib/v3/inbox-search";
 import { inboxPresentationQueue, inboxReplyActor } from "@/lib/v3/inbox-access";
+import { inboxCallSignatureParts, toInboxCalls, type InboxCalls } from "@/lib/v3/inbox-calls";
+import { readInboxLeadCalls } from "@/lib/v3/inbox-calls-source";
 import {
   readV3InboxMediaAttachmentContext,
   toV3InboxMessageMedia,
@@ -45,6 +47,7 @@ import {
 } from "@/lib/v3/inbox-media";
 import { readLeadHandoffStrip } from "@/lib/v3/sales-numbers-source";
 import { readLeadTimelineEvents } from "@/lib/v3/lead-timeline-source";
+import type { LeadCallsState } from "@/lib/v3/telephony-lead-calls";
 import type { LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import { whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
 import { readWhatsAppContacts } from "@/lib/v3/whatsapp-contact-source";
@@ -259,8 +262,8 @@ export function inboxListSignature(rows: readonly PlatformConversationSummary[])
   return inboxPulseSignature(rows.flatMap((row) => [row.id, row.sortAt, row.waitingSince, row.lastMessageAt]));
 }
 
-/** Подпись открытого чата для опроса: последнее сообщение и состояния отправок. */
-export function inboxChatSignature(state: PlatformWhatsAppChatState): string {
+/** Подпись открытого чата для опроса: последнее сообщение, состояния отправок и звонки лида. */
+export function inboxChatSignature(state: PlatformWhatsAppChatState, calls: LeadCallsState | null): string {
   return inboxPulseSignature([
     state.newestMessageId,
     state.newestMessageAt,
@@ -272,6 +275,7 @@ export function inboxChatSignature(state: PlatformWhatsAppChatState): string {
       attempt.lastReconciledAt,
       attempt.readbackSettled ? "settled" : null,
     ]),
+    ...inboxCallSignatureParts(calls),
   ]);
 }
 
@@ -446,10 +450,12 @@ export async function readInbox(
     const receiveOnly = conversationIsReceiveOnly(channelStatus.receiveOnly === true, thread.conversation.wahaSessionName);
     // События CRM (миграция 432) — с тем же окном, что у сообщений: от самого раннего загруженного, если выше есть ещё.
     const timelineFrom = thread.nextMessageCursor !== null ? thread.messages[0]?.createdAt ?? null : null;
-    const [stage, autoreplyAtNight, events] = await Promise.all([
+    // Звонки — без окна: тот же запрос, что у опроса, иначе подписи разошлись бы. Ранние лента прячет сама.
+    const [stage, autoreplyAtNight, events, calls] = await Promise.all([
       readStage(actor, context.canonicalLeadId),
       readAutoreplyAtNight(actor, thread.conversation.id, receiveOnly),
       readLeadTimelineEvents(actor, context.canonicalLeadId, timelineFrom),
+      readInboxLeadCalls(actor, context.canonicalLeadId),
     ]);
     const viaWazzup = thread.conversation.wahaSessionName === null;
     const chat: InboxChatModel = Object.freeze({
@@ -461,8 +467,9 @@ export async function readInbox(
       stage,
       autoreplyAtNight,
       events,
+      calls: toInboxCalls(calls, isStaffPreview(actor)),
       readAt,
-      pulse: inboxChatSignature(state),
+      pulse: inboxChatSignature(state, calls),
     });
 
     selected = Object.freeze({
@@ -535,6 +542,8 @@ export type InboxOlderMessagesPage = Readonly<{
   attachmentContext: V3InboxMediaAttachmentContext | null;
   /** События CRM с начала этой страницы (повторы с уже показанными ленте безразличны: ключи совпадают). */
   events: readonly LeadTimelineEvent[];
+  /** Звонки от начала этой страницы до начала предыдущей; null — не читались. */
+  calls: InboxCalls | null;
 }>;
 
 /**
@@ -557,13 +566,32 @@ export async function readInboxOlderMessages(
     media: messages.flatMap((message) => message.media),
   });
   const context = await getPlatformConversationCommandContext(actor, thread.conversation.id);
-  const events = await readLeadTimelineEvents(actor, context?.canonicalLeadId ?? null, messages[0]?.createdAt ?? null);
+  const leadId = context?.canonicalLeadId ?? null;
+  const [events, calls] = await Promise.all([
+    readLeadTimelineEvents(actor, leadId, messages[0]?.createdAt ?? null),
+    readInboxLeadCalls(actor, leadId, {
+      since: thread.nextMessageCursor !== null ? messages[0]?.createdAt ?? null : null,
+      until: cursor.sortAt,
+    }),
+  ]);
   return Object.freeze({
     messages,
     hasOlder: thread.nextMessageCursor !== null,
     attachmentContext,
     events,
+    calls: toInboxCalls(calls, isStaffPreview(actor)),
   });
+}
+
+/** Звонки для опроса: лид чата и строки без записей. Сбой не останавливает опрос сообщений. */
+async function readPulseCalls(actor: ActivePlatformActor, conversationId: string): Promise<LeadCallsState | null> {
+  if (!staffPresentationCan(actor, "sales.read")) return null;
+  try {
+    const context = await getPlatformConversationCommandContext(actor, conversationId);
+    return await readInboxLeadCalls(actor, context?.canonicalLeadId ?? null, undefined, { recordings: false });
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 /**
@@ -576,7 +604,7 @@ export async function readInboxPulse(
   options: Readonly<{ conversationId: string | null; query: string | null; list: boolean } & Pick<V3InboxHrefFilters, "sort"> & { tab?: V3InboxTab }>,
 ): Promise<Readonly<{ list: string | null; chat: string | null }> | null> {
   const presentationQueue = inboxPresentationQueue(actor);
-  const [queue, thread] = await Promise.all([
+  const [queue, thread, calls] = await Promise.all([
     options.list
       ? listPlatformConversations(actor, {
           pageSize: INBOX_PAGE_SIZE,
@@ -589,9 +617,10 @@ export async function readInboxPulse(
     options.conversationId
       ? getPlatformWhatsAppChatState(actor, options.conversationId)
       : Promise.resolve(null),
+    options.conversationId ? readPulseCalls(actor, options.conversationId) : Promise.resolve(null),
   ]);
   return Object.freeze({
     list: queue ? inboxListSignature(queue.rows) : null,
-    chat: thread ? inboxChatSignature(thread) : null,
+    chat: thread ? inboxChatSignature(thread, calls) : null,
   });
 }

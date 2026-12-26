@@ -278,7 +278,7 @@ export function AiLaboratory({
 
   const stream = useCallback(async (
     path: "ask" | "critique",
-    body: Readonly<Record<string, string>>,
+    body: Readonly<Record<string, string | number>>,
     onFrame: (event: NonNullable<ReturnType<typeof parseAiLabStreamEvent>>) => boolean,
   ): Promise<void> => {
     abortRef.current?.abort();
@@ -369,11 +369,13 @@ export function AiLaboratory({
 
   const critique = async (event?: FormEvent) => {
     event?.preventDefault();
+    const revision = lab?.session?.revision;
+    if (!revision) return;
     if (!isAiLabText(finding)) { findingRef.current?.focus(); return; }
     setPhase({ kind: "critiquing", preview: "" });
     let outcome: "proposal" | "no_change" | null = null;
     let why = "";
-    await stream("critique", { finding: finding.trim() }, (frame) => {
+    await stream("critique", { finding: finding.trim(), revision }, (frame) => {
       if (frame.type === "delta") setPhase((previous) => previous.kind === "critiquing" ? { kind: "critiquing", preview: (previous.preview + frame.text).slice(0, 8000) } : previous);
       else if (frame.type === "proposal" || frame.type === "final") { outcome = "proposal"; return true; }
       else if (frame.type === "no_change") { outcome = "no_change"; why = frame.why; return true; }
@@ -622,7 +624,7 @@ export function AiLaboratory({
         {phase.kind === "rejected" ? <p role="status" className="t-body-compact text-fg-2">Ничего не изменено.</p> : null}
         {phase.kind === "no_change" ? (
           <p role="status" className="t-body-compact text-fg-2" data-testid="v3-ai-lab-no-change">
-            Менять нечего{phase.why ? `: ${phase.why}` : "."}
+            {phase.why || "Менять нечего."}
           </p>
         ) : null}
         {finished || (phase.kind === "error" && phase.step === "apply" && (phase.code === "lab_changed" || phase.code === "lab_edit_invalid")) ? (

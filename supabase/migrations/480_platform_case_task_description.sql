@@ -1,4 +1,4 @@
--- 478: описание задачи по делу, созданной ИИ-агентом, больше не теряется.
+-- 480: описание задачи по делу, созданной ИИ-агентом, больше не теряется.
 --
 -- Было: `create_task` принимал описание, но у `platform.case_tasks` не было для него колонки — описание задачи по делу
 -- пропадало (у рабочих задач сотрудников оно сохранялось).
@@ -6,17 +6,17 @@
 -- описание не отдаётся: портал читает свои колонки поимённо. `staff_case_task_target` добавляет ключ `description`
 -- только когда описание есть, поэтому прежнее приложение читает остальные задачи как раньше. Права не меняются.
 
-DO $a478$
+DO $a480$
 DECLARE target REGPROCEDURE; definition TEXT; change RECORD;
 BEGIN
   IF to_regprocedure('platform.ai_agent_tool_create_task_v1(uuid,text,jsonb)') IS NULL
     OR to_regprocedure('platform.staff_case_task_target(uuid,uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.personal_calendar_rows_v1(text,uuid,text,date,date)') IS NULL THEN
-    RAISE EXCEPTION 'a478_prerequisite_missing';
+    RAISE EXCEPTION 'a480_prerequisite_missing';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid = 'platform.case_tasks'::REGCLASS
       AND a.attname = 'description' AND NOT a.attisdropped) THEN
-    RAISE EXCEPTION 'a478_already_applied';
+    RAISE EXCEPTION 'a480_already_applied';
   END IF;
 
   ALTER TABLE platform.case_tasks ADD COLUMN description TEXT
@@ -52,13 +52,13 @@ BEGIN
     target := change.signature::REGPROCEDURE;
     definition := pg_get_functiondef(target);
     IF (length(definition) - length(replace(definition, change.old_text, ''))) / length(change.old_text) <> 1 THEN
-      RAISE EXCEPTION 'a478_replace_drift %', change.signature;
+      RAISE EXCEPTION 'a480_replace_drift %', change.signature;
     END IF;
     EXECUTE replace(definition, change.old_text, change.new_text);
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid = target
         AND p.prosecdef AND p.proconfig @> ARRAY['search_path=""']) THEN
-      RAISE EXCEPTION 'a478_security_drift %', change.signature;
+      RAISE EXCEPTION 'a480_security_drift %', change.signature;
     END IF;
   END LOOP;
 END
-$a478$;
+$a480$;

@@ -1,4 +1,4 @@
--- 477: ИИ-агенты видят настоящее состояние WhatsApp.
+-- 479: ИИ-агенты видят настоящее состояние WhatsApp.
 --
 -- Было: с переходом продаж на Wazzup (325) прежняя сессия WAHA не работает, а `get_my_settings` брал состояние из неё и
 -- отвечал агентам `disconnected`. Инструкция «Продаж» тогда велела не готовить ответ вовсе.
@@ -6,19 +6,19 @@
 -- `get_conversation`; ответ агента сохраняется черновиком для сотрудника. Путь WAHA и без транспорта — по-прежнему по
 -- здоровью сессии. Отправка этим не открывается.
 
-DO $a477$
+DO $a479$
 BEGIN
   IF to_regclass('platform_private.whatsapp_transport_state') IS NULL
     OR to_regprocedure('platform_private.ai_agent_whatsapp_state(uuid,text)') IS NULL THEN
-    RAISE EXCEPTION 'a477_prerequisite_missing';
+    RAISE EXCEPTION 'a479_prerequisite_missing';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
       WHERE p.oid = 'platform_private.ai_agent_whatsapp_state(uuid,text)'::REGPROCEDURE
         AND strpos(p.prosrc, 'receive_only') > 0) THEN
-    RAISE EXCEPTION 'a477_already_applied';
+    RAISE EXCEPTION 'a479_already_applied';
   END IF;
 END
-$a477$;
+$a479$;
 
 -- Права и владелец функции при замене сохраняются.
 CREATE OR REPLACE FUNCTION platform_private.ai_agent_whatsapp_state(p_organization_id UUID, p_session TEXT DEFAULT 'crm_primary')

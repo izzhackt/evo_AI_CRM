@@ -2,7 +2,7 @@
 -- Boundary suite for migration 472 «Instagram Direct через Wazzup» (владелец 26.12.2026). Runs right after 472, matched by
 -- name, in one transaction that is rolled back; synthetic organization, members, usernames and numbers, nothing is sent.
 -- Proves: the Instagram channel binds only next to WhatsApp and only for the service; a chat is keyed by the username, has
--- no phone and gives an «Instagram Direct» lead; foreign chat types and post comments create nothing; attachments queue;
+-- no phone and gives an «Instagram Direct» lead; foreign chat types and post comments create nothing (474: except a comment with «Китай»); attachments queue;
 -- the contact shows «@name»; «Неразобранное» names the channel; no AI; replies go out; WhatsApp keeps working.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
@@ -287,6 +287,32 @@ SET LOCAL session_replication_role = origin;
 SELECT platform_private.ai_agent_lead_dossier_build(pg_temp.a472_id(1), :'a472_wl'::UUID, 0) -> 'conversation' AS a472_dossier \gset
 SELECT pg_temp.a472_assert(:'a472_dossier'::JSONB ->> 'conversation_id' = :'a472_w'
   AND :'a472_dossier'::JSONB ->> 'available' = 'true', 'the dossier reads WhatsApp: ' || :'a472_dossier');
+
+-- 11. Migration 474: a comment with the word «Китай» is a card too; other comments and our answers under a post are not.
+SELECT to_regprocedure('platform_private.wazzup_instagram_comment_keyword(text)') IS NOT NULL AS a474 \gset
+\if :a474
+SELECT pg_temp.a472_leads() AS a474_before \gset
+SELECT pg_temp.a472_ingest(pg_temp.a472_msg('ig-c1', 'commenter_2', 101,
+  '{"instPost": {"id": "a474-post"}, "text": "Китайский язык нужен?"}'::JSONB)) AS a474_c1 \gset
+SELECT pg_temp.a472_ingest(pg_temp.a472_msg('ig-c2', 'commenter_2', 102,
+  '{"instPost": {"id": "a474-post"}, "text": "Китай", "isEcho": true, "status": "sent"}'::JSONB)) AS a474_c2 \gset
+SELECT pg_temp.a472_assert(:'a474_c1'::JSONB ->> 'code' = 'instagram_comment' AND :'a474_c2'::JSONB ->> 'code' = 'instagram_comment'
+  AND pg_temp.a472_conv('ig:commenter_2') IS NULL AND pg_temp.a472_leads() = :a474_before,
+  'other comments stay out: ' || :'a474_c1' || :'a474_c2');
+SELECT pg_temp.a472_ingest(pg_temp.a472_msg('ig-c3', 'Commenter_2', 103,
+  '{"instPost": {"id": "a474-post"}, "text": "КИТАЙ!"}'::JSONB)) AS a474_c3 \gset
+SELECT pg_temp.a472_ingest(pg_temp.a472_msg('ig-c4', 'commenter_2', 104,
+  '{"instPost": {"id": "a474-post"}, "text": "хочу в китай"}'::JSONB)) AS a474_c4 \gset
+SELECT pg_temp.a472_assert(:'a474_c3'::JSONB ->> 'outcome' = 'projected' AND :'a474_c4'::JSONB ->> 'outcome' = 'projected'
+  AND pg_temp.a472_leads() = :a474_before + 1
+  AND (SELECT array_agg(m.body_text ORDER BY m.created_at) = ARRAY['Комментарий под постом: КИТАЙ!',
+         'Комментарий под постом: хочу в китай']
+       FROM platform.communication_messages m WHERE m.conversation_id = pg_temp.a472_conv('ig:commenter_2')),
+  'keyword comment gives one card: ' || :'a474_c3' || :'a474_c4');
+SELECT pg_temp.a472_assert((SELECT l.source_key = 'instagram' AND l.current_owner_membership_id IS NULL
+  FROM platform.communication_conversations c JOIN platform.leads l ON l.id = c.canonical_lead_id
+  WHERE c.id = pg_temp.a472_conv('ig:commenter_2')), 'the card waits as an Instagram lead');
+\endif
 
 SELECT 'A472_WAZZUP_INSTAGRAM_SUITE_PASSED' AS a472_suite_marker;
 ROLLBACK;

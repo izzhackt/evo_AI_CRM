@@ -1585,6 +1585,7 @@ export async function getPlatformWhatsAppChatState(
 export type PlatformWhatsAppContact = Readonly<{
   conversationId: string;
   name: string | null;
+  /** Номер; у чата Instagram — «@ник» (472). */
   phone: string;
 }>;
 
@@ -1596,13 +1597,16 @@ function whatsAppContactRowId(value: unknown): string | null {
   return parsePlatformRouteUuid(value.conversation_id);
 }
 
+/** «@ник» вместо номера у чата Instagram (миграция 472). */
+const INSTAGRAM_HANDLE_PATTERN = /^@[a-z0-9._-]{1,100}$/u;
+
 /** Строка 278 или null, если её имя или номер не годятся для экрана. */
 function parseWhatsAppContact(value: unknown): PlatformWhatsAppContact | null {
   const conversationId = whatsAppContactRowId(value);
   if (conversationId === null || !isRecord(value)) return null;
   const name = value.contact_name === null ? null : parseRequiredText(value.contact_name);
   const phone = typeof value.contact_phone === "string"
-    && isDisplayPhone(value.contact_phone)
+    && (isDisplayPhone(value.contact_phone) || INSTAGRAM_HANDLE_PATTERN.test(value.contact_phone))
     ? value.contact_phone
     : null;
   if ((value.contact_name !== null && (name === null || name.length > 500)) || phone === null) return null;

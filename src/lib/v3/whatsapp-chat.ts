@@ -16,6 +16,9 @@ import { WAZZUP_READ_ONLY_LINE } from "./wazzup-words.ts";
 export const WHATSAPP_CHAT_TEXT_LIMIT = 3000;
 /** Счётчик знаков появляется только у предела. */
 export const WHATSAPP_CHAT_COUNTER_FROM = 2700;
+/** Предел одного сообщения Instagram у Wazzup и его счётчик (чаты Instagram, 472). */
+export const INSTAGRAM_CHAT_TEXT_LIMIT = 1000;
+export const INSTAGRAM_CHAT_COUNTER_FROM = 800;
 /** Сколько сообщений одного сотрудника может ждать отправки в одном чате. */
 export const WHATSAPP_CHAT_PENDING_LIMIT = 3;
 /**
@@ -374,6 +377,11 @@ export const SEND_REFUSAL_COPY: Readonly<Partial<Record<WhatsAppChatSendStatus, 
   forbidden: "Отправка недоступна: права на этот чат изменились. Обновите страницу.",
   invalid: "Сообщение не прошло проверку. Уберите лишние знаки и отправьте ещё раз.",
 });
+
+/** Те же слова в чате Instagram (472): называем Instagram, а не WhatsApp. */
+export function channelCopy(text: string, instagram: boolean): string {
+  return instagram ? text.replaceAll("WhatsApp", "Instagram") : text;
+}
 
 export const CONNECTION_LOST_COPY = "Связь прервалась — неизвестно, ушло ли сообщение. «Повторить» не отправит его дважды.";
 

@@ -31,6 +31,8 @@ import {
   readPipelineStages,
   type PipelineBoardFilters,
 } from "@/lib/v3/pipeline-source";
+import { unsortedForBoard } from "@/lib/v3/sales-unsorted";
+import { readSalesUnsorted } from "@/lib/v3/sales-unsorted-source";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Воронка продаж" };
@@ -92,7 +94,13 @@ export default async function PipelinePart({
     assignment: query.assignment,
     ownerMembershipId: query.owner,
   });
-  const { board, ownerOptions, canCreateLead } = await readPipelineWorkspace(actor, filters);
+  const [{ board, ownerOptions, canCreateLead }, unsortedRead] = await Promise.all([
+    readPipelineWorkspace(actor, filters),
+    readSalesUnsorted(),
+  ]);
+  const unsorted = unsortedForBoard(unsortedRead, {
+    stage: query.stage, due: query.due, assignment: query.assignment, owner: query.owner, query: query.q,
+  });
   const ownerRows = ownerOptions?.rows ?? [];
   const leads = board.leads;
   const requestIds = Object.fromEntries(
@@ -259,6 +267,7 @@ export default async function PipelinePart({
         handedExpanded={query.handed === "all"}
         showOwner={query.assignment !== "mine"}
         today={dayInOrganizationTimezone(new Date())}
+        unsorted={unsorted && { ...unsorted, requestIds: Object.fromEntries(unsorted.rows.map((row) => [row.leadId, randomUUID()])) }}
       />
     </ManualLeadDisclosure>
   );

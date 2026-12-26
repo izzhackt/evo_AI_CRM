@@ -6,8 +6,8 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import type { CallRecordingItem } from "@/lib/v3/telephony-lead-calls";
 
-/** Те же «чипы», что у результата звонка (`LeadCallResult`): 44 px, нажатый — нейтральная плашка. */
-const CHIP = "v3-choice inline-flex min-h-11 items-center gap-x-1.5 rounded-ctl border border-control-edge bg-surface px-3 t-label text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3";
+/** Те же маленькие «чипы», что у результата звонка (`LeadCallResult`): 32 px под мышью, 44 px под пальцем. */
+const CHIP = "v3-choice inline-flex min-h-8 items-center gap-x-1.5 rounded-ctl border border-control-edge bg-surface px-2 t-meta text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 pointer-coarse:min-h-11";
 
 /** Слова ответа маршрута записи (`/api/v3/telephony/recordings/[legId]`) по коду ошибки. */
 const FAILURE_COPY: Readonly<Record<string, string>> = Object.freeze({

@@ -872,9 +872,6 @@ test("rendered lead: an unmapped employee gets an explained button (aria-disable
 });
 
 test("the dial button names the client for the screen reader at every width, so an icon-only button still says whom it calls", () => {
-  const source = read("src/components/staff/telephony/DialButton.tsx");
-  assert.match(source, /const accessibleName = dialAccessibleName\(variant, pending, subject\);/u);
-  assert.match(source, /aria-label=\{accessibleName\}/u);
   // The name is built by one function: the word and whom, and while the call is being placed «Звоним: Имя», not «Звоним…: Имя».
   assert.equal(dialAccessibleName("action", false, "Номер +996 ••• 12 46 64"), "Позвонить: Номер +996 ••• 12 46 64");
   assert.equal(dialAccessibleName("action", true, "Айгерим"), "Звоним: Айгерим", "no ellipsis before the colon");

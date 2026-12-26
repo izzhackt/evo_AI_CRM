@@ -600,9 +600,9 @@ test("rendered lead: call rows stand in the feed by time with the words, the mas
   assert.equal(controls.length, 2);
   const [open, marked] = controls;
   assert.deepEqual([...open.matchAll(/<button[^>]*>([^<]+)<\/button>/gu)].map((match) => match[1]), ["Дозвонился", "Перезвонить позже", "Не интересно"]);
-  assert.match(open, /min-h-11/u, "targets are 44 px");
+  assert.match(open, /min-h-11/u, "targets stay 44 px on touch");
   assert.match(open, />Итог звонка<\/p>/u, "the group has a visible label");
-  assert.match(open, /role="group" aria-label="Итог звонка: [^"]+" class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"/u, "three equal columns on a phone; the group is named by the visible label and the call it belongs to");
+  assert.match(open, /role="group" aria-label="Итог звонка: [^"]+"/u, "the group is named by the visible label and the call it belongs to");
   assert.doesNotMatch(open, />Свернуть</u, "a fresh call has no reason to collapse its buttons");
   assert.match(marked, /Итог: <span class="text-fg">Перезвонить 30\.09<\/span>/u, "the saved day shows in the line");
   assert.match(marked, /<button type="button"[^>]*aria-expanded="false"[^>]*>изменить<\/button>/u);

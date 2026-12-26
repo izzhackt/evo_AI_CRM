@@ -20,7 +20,7 @@
  * квитанции). Стоит ли указатель сейчас, `ai_agent_memory_v1` не отдаёт —
  * поэтому слова «ИИ соберёт сам», без срока и без «готовится».
  */
-import { AI_CONSENT_MISSING_CHAT_LINE } from "../ai-agents/consent.ts";
+import { AI_ADMIN_CONSENT_REQUIRED_LINE, AI_CONSENT_MISSING_CHAT_LINE } from "../ai-agents/consent.ts";
 import { LEAD_DIRECTIONS } from "../platform-manual-lead-contract.ts";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
 import { AiAgentShapeError } from "./ai-agent.ts";
@@ -258,7 +258,7 @@ export const AI_MEMORY_SETTINGS_COPY = Object.freeze({
   on: "включена",
   off: "выключена",
   // Неразрывный пробел перед тире: «— нет.» не уходит в начало строки.
-  about: "Сводка длинных переписок и интерес клиента. Тексты уходят в Gemini, фото и файлы\u00A0— нет.",
+  about: "Сводка длинных переписок и интерес клиента. Тексты уходят в Claude, фото и файлы\u00A0— нет.",
   enable: "Включить память",
   disable: "Выключить память",
   disableConfirm: "Сводки всех клиентов удалятся.",
@@ -268,7 +268,7 @@ export const AI_MEMORY_SETTINGS_COPY = Object.freeze({
   revokeConfirm: "ИИ перестанет готовить ответы. Память о клиенте выключится, сводки всех клиентов удалятся. После нового согласия память нужно включить снова.",
   revokeSubmit: "Отозвать и удалить сводки",
   revoked: "Согласие отозвано, память выключена, сводки удалены. После нового согласия память нужно включить снова.",
-  noConsent: "Сначала администратор записывает согласие на Gemini.",
+  noConsent: AI_ADMIN_CONSENT_REQUIRED_LINE,
   enabled: "Память включена.",
   disabled: "Память выключена, сводки удалены.",
 });

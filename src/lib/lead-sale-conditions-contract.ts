@@ -11,6 +11,9 @@
  * legacy v1 save still replaces the whole row. Card forms use migration213's
  * grouped writer: only their own keys round-trip, and the server preserves
  * other groups from the locked current row. The complete read DTO stays here.
+ *
+ * Migration 473 adds the amoCRM questionnaire fields as one more group, `student`. The database stores and returns them
+ * only when filled, so the reader treats them as optional. Reads are tolerant: unknown extra keys are ignored.
  */
 import { SALES_CURRENCIES, parseSalesDate, parseSalesInteger, parseSalesUuid, type SalesCurrency } from "./platform-sales-register-contract.ts";
 
@@ -25,8 +28,12 @@ export const LEAD_SALE_CONDITION_GROUP_KEYS = {
   wishes: ["wishes_countries", "wishes_study_fields", "wishes_education_level", "wishes_intake_year", "wishes_intake_season", "wishes_universities"],
   education: ["education_current", "education_grade", "education_marks", "education_english", "education_certificates"],
   conditions: ["conditions_budget_raw", "conditions_budget_minor", "conditions_budget_currency", "conditions_budget_period", "conditions_scholarship", "conditions_note"],
+  student: ["student_name", "student_age", "student_school", "student_hsk", "student_parents", "student_phones", "student_comment"],
 } as const;
 export type LeadSaleConditionsGroup = keyof typeof LEAD_SALE_CONDITION_GROUP_KEYS;
+
+/** Уровень HSK: постоянные коды, подписи — на карточке. */
+export const STUDENT_HSK_CODES = ["hsk2_3", "hsk4_5", "none"] as const;
 
 export type LinkedSalesRegisterRow = Readonly<{ id: string; reportMonth: string; archived: boolean }>;
 
@@ -54,6 +61,14 @@ export type LeadSaleConditions = Readonly<{
   conditionsBudgetPeriod: ConditionsBudgetPeriod | null;
   conditionsScholarship: string;
   conditionsNote: string;
+  /** Анкета (migration 473); пустая строка — не заполнено. */
+  studentName: string;
+  studentAge: string;
+  studentSchool: string;
+  studentHsk: string;
+  studentParents: string;
+  studentPhones: string;
+  studentComment: string;
   updatedByMembershipId: string | null; updatedAt: string | null;
   linkedSalesRegister: LinkedSalesRegisterRow | null;
 }>;
@@ -63,9 +78,10 @@ function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return fail();
   return value as Record<string, unknown>;
 }
-function exact(value: unknown, keys: readonly string[]): Record<string, unknown> {
+/** Обязательные ключи на месте; незнакомые лишние не мешают чтению. */
+function withKeys(value: unknown, keys: readonly string[]): Record<string, unknown> {
   const result = record(value);
-  if (Object.keys(result).length !== keys.length || Object.keys(result).some(key => !keys.includes(key))) fail();
+  if (keys.some(key => !(key in result))) fail();
   return result;
 }
 function str(value: unknown, max = 2000): string {
@@ -90,7 +106,7 @@ function intakeYear(value: unknown): string {
 }
 
 export function parseLeadSaleConditions(raw: unknown, organizationId: string): LeadSaleConditions {
-  const r = exact(raw, ["organization_id", "lead_id", "revision", "service_label", "signing_date",
+  const r = withKeys(raw, ["organization_id", "lead_id", "revision", "service_label", "signing_date",
     "service_cost_raw", "service_cost_minor", "service_cost_currency", "paid_raw", "paid_minor", "paid_currency",
     "payment_note",
     "wishes_countries", "wishes_study_fields", "wishes_education_level", "wishes_intake_year",
@@ -110,10 +126,11 @@ export function parseLeadSaleConditions(raw: unknown, organizationId: string): L
   const conditionsBudgetCurrency = r.conditions_budget_currency === null ? null : currency(r.conditions_budget_currency);
   if ((conditionsBudgetMinor === null) !== (conditionsBudgetCurrency === null)) fail();
   const linked = r.linked_sales_register === null ? null : (() => {
-    const l = exact(r.linked_sales_register, ["id", "report_month", "archived"]);
+    const l = withKeys(r.linked_sales_register, ["id", "report_month", "archived"]);
     if (typeof l.archived !== "boolean") fail();
     return { id: uuid(l.id), reportMonth: date(l.report_month), archived: l.archived as boolean };
   })();
+  const anketa = (value: unknown, max: number) => value === undefined ? "" : str(value, max);
   return {
     leadId: uuid(r.lead_id), organizationId, revision,
     serviceLabel: str(r.service_label, 300), signingDate: r.signing_date === null ? null : date(r.signing_date),
@@ -135,6 +152,13 @@ export function parseLeadSaleConditions(raw: unknown, organizationId: string): L
     conditionsBudgetPeriod: budgetPeriod(r.conditions_budget_period),
     conditionsScholarship: str(r.conditions_scholarship, 500),
     conditionsNote: str(r.conditions_note, 2000),
+    studentName: anketa(r.student_name, 200),
+    studentAge: anketa(r.student_age, 50),
+    studentSchool: anketa(r.student_school, 300),
+    studentHsk: anketa(r.student_hsk, 50),
+    studentParents: anketa(r.student_parents, 500),
+    studentPhones: anketa(r.student_phones, 300),
+    studentComment: anketa(r.student_comment, 2000),
     updatedByMembershipId: r.updated_by_membership_id === null ? null : uuid(r.updated_by_membership_id),
     updatedAt: r.updated_at === null ? null : str(r.updated_at, 64),
     linkedSalesRegister: linked,

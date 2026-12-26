@@ -32,12 +32,16 @@ export const WAZZUP_MESSAGE_PATH = "/v3/message";
 export const WAZZUP_CLIENT_PATHS: readonly string[] = Object.freeze([WAZZUP_CHANNELS_PATH, WAZZUP_WEBHOOKS_PATH, WAZZUP_MESSAGE_PATH]);
 /** Документация Wazzup: до 10 000 знаков в тексте сообщения WhatsApp. */
 export const WAZZUP_MAX_TEXT_LENGTH = 10_000;
+/** И до 1000 знаков в сообщении Instagram. */
+export const WAZZUP_INSTAGRAM_MAX_TEXT_LENGTH = 1_000;
 export const WAZZUP_DEFAULT_TIMEOUT_MS = 10_000;
 /** Отправка файла ждёт дольше: Wazzup сначала скачивает его по ссылке. */
 export const WAZZUP_FILE_TIMEOUT_MS = 30_000;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MESSAGE_ID = /^[ -~]{1,128}$/u;
 const CHAT_DIGITS = /^[1-9][0-9]{6,14}$/u;
+/** Чат Instagram в заявке на отправку — «ig:<имя пользователя>» (миграция 472); Wazzup ждёт имя без «ig:» и «@». */
+const INSTAGRAM_CHAT_KEY = /^ig:[a-z0-9._-]{1,100}$/u;
 const CHANNEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const STATE_WORD = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
 const TRANSPORT_WORD = /^[a-z][a-z0-9_]{0,31}$/u;
@@ -286,6 +290,11 @@ export function createWazzupClient(options: WazzupClientOptions): WazzupClient {
     }
   }
 
+  function textTarget(chatId: string): { chatType: "whatsapp" | "instagram"; chatId: string } | null {
+    if (CHAT_DIGITS.test(chatId)) return { chatType: "whatsapp", chatId };
+    return INSTAGRAM_CHAT_KEY.test(chatId) ? { chatType: "instagram", chatId: chatId.slice(3) } : null;
+  }
+
   function sentMessage(reply: unknown): WazzupSentMessage {
     // 201 без messageId - не «не ушло»: сообщение могло уйти, поэтому вызывающий считает исход неизвестным.
     if (!isObject(reply) || typeof reply.messageId !== "string" || !MESSAGE_ID.test(reply.messageId)) {
@@ -314,14 +323,17 @@ export function createWazzupClient(options: WazzupClientOptions): WazzupClient {
       }, { ignoreBody: true });
     },
     async sendMessage(input) {
-      if (!CHANNEL_ID.test(input.channelId) || !CHAT_DIGITS.test(input.chatId) || input.text.trim() === ""
-        || input.text.length > WAZZUP_MAX_TEXT_LENGTH || !MESSAGE_ID.test(input.crmMessageId)) {
+      const target = textTarget(input.chatId);
+      const tooLong = target?.chatType === "instagram"
+        ? Array.from(input.text).length > WAZZUP_INSTAGRAM_MAX_TEXT_LENGTH
+        : input.text.length > WAZZUP_MAX_TEXT_LENGTH;
+      if (!CHANNEL_ID.test(input.channelId) || !target || input.text.trim() === "" || tooLong || !MESSAGE_ID.test(input.crmMessageId)) {
         throw new RangeError("wazzup message input is invalid");
       }
       const reply = await call("POST", WAZZUP_MESSAGE_PATH, {
         channelId: input.channelId,
-        chatType: "whatsapp",
-        chatId: input.chatId,
+        chatType: target.chatType,
+        chatId: target.chatId,
         text: input.text,
         crmMessageId: input.crmMessageId,
       });

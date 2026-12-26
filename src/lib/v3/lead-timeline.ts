@@ -8,10 +8,14 @@ export type LeadTimelineEvent = Readonly<{
   /** Стабильный ключ строки в ленте. */
   key: string;
   at: string;
+  /** Постоянный код события (миграция 432). */
+  code: string;
   /** Готовая строка без времени: «Этап: Консультация · Бермет С.». */
   text: string;
   /** Полное имя исполнителя для подсказки; нет — null. */
   actorName: string | null;
+  /** «Результат» выполненной задачи (471); нет — null. */
+  result: string | null;
 }>;
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -35,7 +39,7 @@ export function parseLeadTimelineEvents(raw: unknown): readonly LeadTimelineEven
     const actorName = textOrNull(row.actorName);
     const text = leadTimelineLine(code, payload, actorName);
     if (text === null) continue;
-    events.push(Object.freeze({ key: `e:${code}:${at}:${textOrNull(row.actorMembershipId) ?? ""}:${text}`, at, text, actorName }));
+    events.push(Object.freeze({ key: `e:${code}:${at}:${textOrNull(row.actorMembershipId) ?? ""}:${text}`, at, code, text, actorName, result: code === "task_done" ? payload.result ?? null : null }));
   }
   return Object.freeze(events);
 }

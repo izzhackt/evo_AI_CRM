@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useId, useState } from "react";
 
 import { btnGhostCls, fieldLabelCls, inputCls } from "@/components/ui";
+import { AI_ADMIN_CONSENT_REQUIRED_LINE } from "@/lib/ai-agents/consent";
 import { saveAiMonthlyCapAction, type AiActionState } from "@/lib/platform-ai-agent-actions";
 
 const MESSAGES: Readonly<Record<Exclude<AiActionState["status"], "idle">, string>> = {
@@ -10,7 +11,7 @@ const MESSAGES: Readonly<Record<Exclude<AiActionState["status"], "idle">, string
   conflict: "Настройки уже изменились — обновите страницу.",
   forbidden: "Нет права менять лимит.",
   invalid: "Лимит — число от 0 до 100 000 долларов.",
-  consent_required: "Сначала администратор записывает согласие на Gemini.",
+  consent_required: AI_ADMIN_CONSENT_REQUIRED_LINE,
   unavailable: "Результат пока неизвестен — безопасно сохраните ещё раз.",
 };
 

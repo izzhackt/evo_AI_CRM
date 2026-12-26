@@ -279,6 +279,14 @@ test("the retired /admissions-requests route stays connected for old links but l
   assert.equal(FIXED_ROLE_ROUTES.includes("/requests"), true);
 });
 
+test("the client contract page is connected next to the client card, and only there", () => {
+  assert.equal(isConnectedPlatformPage("/profile/contract"), true);
+  for (const path of ["/profile/contract/", "/profile/contracts", "/profile/contract/extra", "/portal/profile/contract"]) {
+    assert.equal(isConnectedPlatformPage(path), false, path);
+  }
+  assert.equal(isConnectedStudentPortalPage("/profile/contract"), false);
+});
+
 test("university routes admit only catalogue, management and bounded detail paths", () => {
   const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   for (const path of ["/universities", "/universities/manage", "/universities/cities", "/universities/rates", `/universities/${id}`, "/portal/universities", `/portal/universities/${id}`]) {
@@ -828,6 +836,9 @@ const STAFF_API_NEAR_MISS_PATHS = [
   `/api/v3/inbox/conversations/${STAFF_API_ID}/${STAFF_API_ID}/messages`,
   "/api/v3/team-chat-attachments/",
   "/api/v3/quick-replies",
+  "/api/v3/contract/",
+  "/api/v3/contracts",
+  `/api/v3/contract/${STAFF_API_ID}`,
   "/api/v3/quick-replies/files/",
   `/api/v3/quick-replies/files/${STAFF_API_ID}/download`,
   `/api/v3/team-chat-attachments/${STAFF_API_ID}/`,
@@ -855,7 +866,7 @@ const STAFF_API_NEAR_MISS_PATHS = [
 ];
 
 test("chat, chat-media and contract-file APIs are exact staff-cookie routes", () => {
-  const connected = ["/api/v3/inbox/pulse", "/api/v3/inbox/presence", "/api/v3/team-chat-attachments", "/api/v3/quick-replies/files", ...staffCookieApiPaths(STAFF_API_ID)];
+  const connected = ["/api/v3/inbox/pulse", "/api/v3/inbox/presence", "/api/v3/team-chat-attachments", "/api/v3/quick-replies/files", "/api/v3/contract", ...staffCookieApiPaths(STAFF_API_ID)];
   for (const version of [1, 2, 3, 4, 5]) {
     connected.push(...staffCookieApiPaths(`ABCDEF00-0000-${version}000-A000-000000000002`));
   }

@@ -516,7 +516,12 @@ export function createAiLabStateHandler(dependencies: AiKnowledgeRouteDependenci
   };
 }
 
-/** «Спросите как клиент» и «Что не так?» — билет `laboratory` и поток агента. */
+/**
+ * «Спросите как клиент» и «Что не так?» — билет `laboratory` и поток агента.
+ * Агент сверяет номер проверки (`ai_lab_sessions.revision`): новый вопрос
+ * заменяет ту, что сейчас в базе (0 — её нет), а замечание относится только к
+ * той, что сотрудник видит на экране, — её номер присылает браузер.
+ */
 function createLabStreamHandler(kind: "ask" | "critique", dependencies: AiKnowledgeRouteDependencies) {
   const field = kind === "ask" ? "question" : "finding";
   return async function POST(request: Request): Promise<Response> {
@@ -524,15 +529,26 @@ function createLabStreamHandler(kind: "ask" | "critique", dependencies: AiKnowle
       if (!sameOrigin(request)) return failure(403, "forbidden");
       const authorization = await dependencies.authorize("agent");
       if (authorization.status !== "authorized") return refusal(authorization.status);
-      const body = await readJsonObject(request, [field], LAB_BODY_LIMIT);
+      const body = await readJsonObject(request, kind === "ask" ? [field] : [field, "revision"], LAB_BODY_LIMIT);
       const value = body?.[field];
       if (typeof value !== "string" || !isAiLabText(value)) return failure(400, "invalid_request");
+      let revision = body?.revision;
+      if (kind === "critique" && !(typeof revision === "number" && Number.isSafeInteger(revision) && revision > 0)) {
+        return failure(400, "invalid_request");
+      }
       const config = dependencies.config();
       if (!config) return failure(503, "ai_agent_off");
+      if (kind === "ask") {
+        const { data, error } = await dependencies.rpc("ai_agent_lab_v1", { p_organization_id: authorization.actor.organizationId });
+        if (error) return failure(error.code === "42501" ? 403 : 503, error.code === "42501" ? "forbidden" : "unavailable");
+        revision = normalizeAiLabState(data).session?.revision ?? 0;
+      }
       const ticket = await issueTicket(dependencies, authorization.actor, "laboratory", null);
       if (ticket instanceof Response) return ticket;
       return await streamFromAgent(request, config, `/v1/lab/${kind}`,
-        JSON.stringify({ ticket: ticket.ticket, [field]: value.trim() }), dependencies);
+        JSON.stringify(kind === "ask"
+          ? { ticket: ticket.ticket, question: value.trim(), revision }
+          : { ticket: ticket.ticket, revision, feedback: value.trim() }), dependencies);
     } catch {
       return failure(503, "unavailable");
     }

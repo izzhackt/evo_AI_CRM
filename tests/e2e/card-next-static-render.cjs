@@ -31,7 +31,7 @@ const { lazySettled } = require("./lazy-settled.cjs");
 // Модули-сценарии ставят require-hook для .ts/.tsx и подмену `@/`; они же отдают синтетику дела и лида.
 const cases = require("./case-static-render.cjs");
 const leads = require("./numbers-static-render.cjs");
-const { createElement } = require("react");
+const { createElement, Fragment } = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 
 const fx = require("./card-tabs-fixtures.cjs");
@@ -151,14 +151,19 @@ function caseScenario(name) {
       sales: item.sales, actor: item.actor, notes: item.notes ?? cases.NOTES, hrefFor }) };
 }
 
+// «Портал студента» открывается боковой панелью из «⋯», статический рендер её не открывает: содержимое панели показывается отдельным
+// блоком (`portal` в JSON; на снимках `leadcab-*` — под страницей).
+const PORTAL_PANEL = "lead-portal-panel";
+
 function leadScenario([name, extra], key = leadKey([name, extra])) {
   const built = leads.leadBuild(name, extra);
   const { leadNextParts } = src("components/staff/profile/next/LeadNext.tsx");
   const next = leadNextParts(built.parts.next);
   return { name: key, actor: built.actor, pathname: "/profile", search: `id=${leads.LEAD_ID}&tab=overview`, title: built.profile.person,
-    // Группы Lead 360 свёрнуты, а свёрнутое не замерить: журнал раскрывает группу «Кабинет студента» перед снимком и замерами.
-    openGroup: key.startsWith("leadcab-") ? src("components/staff/profile/lead-cabinet-view.ts").LEAD_CABINET_ID : null,
-    oneTab: extra.oneTab === true,
+    portal: createElement("section", { id: PORTAL_PANEL, "aria-label": "Портал студента, панель", className: "max-w-sm px-5 py-4" }, built.parts.next.portal.content),
+    panel: key.startsWith("leadcab-"),
+    // Лид без дела: «Деньги» переехали в панель «Подтвердить оплату», остаётся «Обзор» (и «Анкета» при регистрации).
+    oneTab: extra.oneTab === true || (!built.profile.student && !extra.application),
     body: pageBody({ title: built.profile.person, backHref: "/pipeline", backLabel: "Воронка продаж", next, profile: built.profile, draft: built.draft,
       sales: built.sales, actor: built.actor, notes: built.notes, hrefFor: built.hrefFor, requestIds: built.requestIds }),
     before: () => legacyBody({ title: built.profile.person, backHref: "/pipeline", backLabel: "Воронка продаж", parts: built.parts, profile: built.profile, draft: built.draft,
@@ -205,7 +210,8 @@ function worldPage(scenario, before = false) {
   if (before) return createElement("div", { className: "v3-world", "data-surface": "staff" },
     createElement(AppShell, { actor: scenario.actor, initialNotifications: null }, scenario.before()));
   return createElement("div", { className: "v3-world", "data-surface": "staff", "data-ui": "next" },
-    createElement(AppShell, { actor: scenario.actor, initialNotifications: null }, scenario.body));
+    createElement(AppShell, { actor: scenario.actor, initialNotifications: null },
+      scenario.panel ? createElement(Fragment, null, scenario.body, scenario.portal) : scenario.body));
 }
 
 // --- клиентская сборка «Ещё N» ленты -------------------------------------------------------------------
@@ -290,7 +296,6 @@ async function screenshots() {
         await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
         await cases.settle(page);
         await page.addStyleTag({ content: cases.STATIC_NAV });
-        if (scenario.openGroup) await page.evaluate((id) => { document.getElementById(id).open = true; }, scenario.openGroup);
         await page.screenshot({ path: join(outDir, `card-next-${scenario.name}-${key}.png`), fullPage: true });
         const label = `${scenario.name} @${key}`;
         report(`${label}: no browser errors`, errors.length === 0, errors);
@@ -366,7 +371,8 @@ async function screenshots() {
         report(`${label}: no horizontal scroll`, metrics.overflow <= 0, metrics.overflow);
         report(`${label}: one h1 with the name`, metrics.h1.length === 1 && metrics.h1[0] === scenario.title, metrics.h1);
         report(`${label}: buttons >= 44px`, metrics.small.length === 0, metrics.small);
-        report(`${label}: summary card, widgets, no nested cards`, metrics.summary && metrics.cards >= (scenario.name.startsWith("case-") ? 3 : 4) && metrics.nestedCards === 0, { cards: metrics.cards, nested: metrics.nestedCards });
+        // У дела — сводка и виджеты; у лида сводки нет: контакт с шагом, лента и поля.
+        report(`${label}: widgets, no nested cards`, (scenario.name.startsWith("lead") || metrics.summary) && metrics.cards >= 3 && metrics.nestedCards === 0, { cards: metrics.cards, nested: metrics.nestedCards });
         report(`${label}: tab row is links`, scenario.oneTab ? metrics.tabs.length === 0 : metrics.tabs.length >= 2 && metrics.tabs[0] === "Обзор", metrics.tabs);
         if (metrics.tabNav) report(`${label}: profile tabs row is focusable (tabindex 0, data-tab-strip, takes focus)`, metrics.tabNav.tabIndex === "0" && metrics.tabNav.strip && metrics.tabNav.takesFocus, metrics.tabNav);
         if (key === "d1440" && metrics.tabs.length >= 2) {
@@ -378,17 +384,17 @@ async function screenshots() {
         if (metrics.handoff) report(`${label}: handoff strip is one column, cells do not overlap or spill`, metrics.handoff.columns === 1 && !metrics.handoff.overlap && metrics.handoff.spill === 0, metrics.handoff);
         report(`${label}: summary values share one text line (spread <= 3px)`, metrics.factSpread <= 3, Math.round(metrics.factSpread * 10) / 10);
         if (metrics.headerRules !== null) report(`${label}: summary header has no rule of its own`, metrics.headerRules === 0, metrics.headerRules);
-        if (scenario.openGroup) {
-          // «Кабинет студента» у лида: группа раскрыта, ничего не выходит за её правый край, ссылки, кнопки и подписи выбора — от 44 px.
-          const group = await page.evaluate((id) => {
+        if (scenario.panel) {
+          // Содержимое панели «Портал студента»: ничего не выходит за её правый край, ссылки, кнопки и подписи выбора — от 44 px.
+          const panel = await page.evaluate((id) => {
             const element = document.getElementById(id);
             const edge = element.getBoundingClientRect().right;
             const targets = [...element.querySelectorAll("a, button, summary, label")].filter((node) => node.checkVisibility())
               .map((node) => ({ text: node.textContent.trim().slice(0, 30), h: Math.round(node.getBoundingClientRect().height) }));
             const spill = [...element.querySelectorAll("*")].filter((node) => node.checkVisibility() && node.getBoundingClientRect().right > edge + 1).length;
-            return { open: element.open, targets: targets.length, spill, small: targets.filter((target) => target.h < 44) };
-          }, scenario.openGroup);
-          report(`${label}: cabinet group is open, nothing spills past its edge, its links and buttons are >= 44px`, group.open && group.spill === 0 && group.small.length === 0, group);
+            return { targets: targets.length, spill, small: targets.filter((target) => target.h < 44) };
+          }, PORTAL_PANEL);
+          report(`${label}: portal panel: nothing spills past its edge, its links and buttons are >= 44px`, panel.spill === 0 && panel.small.length === 0, panel);
         }
         if (key !== "d1280") {
           const axe = await new AxeBuilder({ page }).include("main").analyze();
@@ -508,7 +514,7 @@ async function screenshots() {
 function interestWidgets() {
   const built = leads.leadBuild("potential", {});
   const { LeadSideFacts } = src("components/staff/profile/next/LeadSideFacts.tsx");
-  const source = { ...built.parts.next, facts: { ...built.parts.next.facts, hasInterest: true } };
+  const source = { ...built.parts.next, hasInterest: true };
   return [["value", { status: "value", direction: "Малайзия" }], ["error", { status: "error" }], ["none", { status: "none" }]].map(([key, interest]) => ({
     name: `widget-interest-${key}`,
     html: renderToStaticMarkup(inContexts(createElement(LeadSideFacts, { source, interest }), "/profile", `id=${leads.LEAD_ID}`)),
@@ -517,7 +523,8 @@ function interestWidgets() {
 
 if (process.argv.includes("--json")) {
   process.stdout.write(JSON.stringify([
-    ...scenarios().map((scenario) => ({ name: scenario.name, html: renderToStaticMarkup(inContexts(scenario.body, scenario.pathname, scenario.search)) })),
+    ...scenarios().map((scenario) => ({ name: scenario.name, html: renderToStaticMarkup(inContexts(scenario.body, scenario.pathname, scenario.search)),
+      ...(scenario.portal ? { portal: renderToStaticMarkup(inContexts(scenario.portal, scenario.pathname, scenario.search)) } : {}) })),
     ...interestWidgets(),
     ...looseSurfaces().map(({ name, html }) => ({ name, html })),
   ]));

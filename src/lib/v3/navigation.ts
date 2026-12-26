@@ -259,6 +259,9 @@ export function buildV3Navigation(
   if (pathname === "/main") {
     // `?view=sales` подсвечивает «Динамику продаж» только у роли, которой этот пункт виден; остальных страница переводит во «Финансы».
     candidate = isSingleValue(query, "view", "sales") && links.some((link) => link.id === "sales-dynamics") ? "sales-dynamics" : "home";
+  } else if (pathname === "/profile/contract") {
+    // «Договор» открывается из карточки лида: подсвечено то же, что и на ней.
+    candidate = links.some(link => link.id === "pipeline") ? "pipeline" : "admissions-worklist";
   } else if (pathname === "/profile") {
     // The former summary address (`?section=summary`) is the same «Студенты»
     // page since 2026-09-24, and so is the retired `?section=docs`: `section`

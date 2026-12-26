@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { inboxNotConnected } from "@/components/staff/Inbox";
 import { InboxNextLazy } from "@/components/staff/inbox-next/InboxNextLazy";
-import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
+import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
 import {
   parsePlatformConversationCursor,
   parsePlatformRouteUuid,
@@ -93,6 +93,7 @@ export default async function InboxPart({
 
   let profileHref: string | null = null;
   let profileLabel = "Открыть профиль";
+  let canOpenLead = false;
   let mediaAttachmentContext: Awaited<
     ReturnType<typeof readV3InboxMediaAttachmentContext>
   > = null;
@@ -114,6 +115,9 @@ export default async function InboxPart({
     ]);
     profileHref = v3InboxProfileHref(actor, selected.canonicalContext);
     profileLabel = profileHref?.startsWith("/profile?case=") ? "Открыть дело" : "Карточка лида";
+    // Приём WhatsApp лида не заводит: тогда карточка открывается командой, которая найдёт его по номеру или заведёт (464).
+    canOpenLead = profileHref === null && selected.canonicalContext.leadId === null && selected.canonicalContext.studentCaseId === null
+      && !isStaffPreview(actor) && staffPresentationCan(actor, "sales.read") && staffHasPermission(actor, "lead.sales.workflow.manage");
   }
 
   // Окно ИИ: право — подсказка меню; доступ к диалогу, согласие и лимиты решает
@@ -137,6 +141,7 @@ export default async function InboxPart({
       view={view}
       profileHref={profileHref}
       profileLabel={profileLabel}
+      canOpenLead={canOpenLead}
       settingsHref={settingsHref}
       storageScope={`${actor.organizationId}:${actor.membershipId}`}
       mediaAttachmentContext={mediaAttachmentContext}

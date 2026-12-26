@@ -413,6 +413,31 @@ test("bind-channel: a wrong confirmation, an unknown channel, another messenger 
   assert.deepEqual(taken.state.prints, [{ ok: false, error: "bind_failed", reason: "wazzup_channel_already_bound" }]);
 });
 
+// ---------------------------------------------------------------- bind-instagram
+
+test("bind-instagram: only the owner's account name binds an Instagram channel; other channels and names bind nothing", async () => {
+  const channels = [{ channelId: CHANNEL_ID, transport: "instagram", plainId: "Synthetic.Account", state: "active" }];
+  const bound = () => ({ data: { channelId: CHANNEL_ID, transport: "instagram", replayed: false }, error: null });
+  const ask = harness({ channels });
+  assert.equal(await ask.run(["bind-instagram", CHANNEL_ID]), 2);
+  assert.equal(ask.state.prints[0].error, "confirmation_required");
+  const ok = harness({ channels, rpc: { wazzup_instagram_bind_v1: bound } });
+  assert.equal(await ok.run(["bind-instagram", CHANNEL_ID, "--confirm-account", "@synthetic.account"]), 0);
+  const call = ok.state.rpcCalls.find((item) => item.fn === "wazzup_instagram_bind_v1");
+  assert.deepEqual({ ...call.args, p_request_id: "x" }, { p_organization_id: ORGANIZATION_ID, p_channel_id: CHANNEL_ID, p_request_id: "x" });
+  for (const [argv, error, options] of [
+    [["bind-instagram", CHANNEL_ID, "--confirm-account", "other_account"], "account_mismatch", { channels }],
+    [["bind-instagram", CHANNEL_ID, "--confirm-account", "synthetic.account"], "channel_transport_unsupported", {}],
+    [["bind-instagram", CHANNEL_ID, "--confirm-account", "synthetic.account"], "channel_account_unreadable", { channels: [{ ...channels[0], plainId: null }] }],
+  ]) {
+    const { run, state } = harness(options);
+    assert.equal(await run(argv), 1, error);
+    assert.equal(state.prints[0].error, error);
+    assert.equal(state.rpcCalls.filter((item) => item.fn === "wazzup_instagram_bind_v1").length, 0, error);
+    assertNoSecrets(state);
+  }
+});
+
 // ---------------------------------------------------------------- transport
 
 test("transport: passes the path and the switches through; an omitted switch is left as it is", async () => {

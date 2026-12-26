@@ -15,6 +15,7 @@ import test from "node:test";
 import { build } from "esbuild";
 import { NextRequest } from "next/server.js";
 
+import { AI_ADMIN_CONSENT_REQUIRED_LINE } from "../src/lib/ai-agents/consent.ts";
 import { normalizeAiSettings } from "../src/lib/v3/ai-agent.ts";
 import {
   AI_MEMORY_COPY,
@@ -451,11 +452,12 @@ test("UI section: «Память о клиенте» in «Агент и лими
   assert.ok(branchesEnd > toggle.indexOf("</details>"), "the status line follows the branches");
   assert.match(toggle.slice(branchesEnd), /<p role="status"[^>]*data-testid="v3-ai-memory-status">\{saved\}<\/p>/u);
   assert.match(toggle, /if \(result\.status === "saved" \|\| result\.status === "conflict" \|\| result\.status === "invalid"\) setRequestId/u);
-  assert.equal(AI_MEMORY_SETTINGS_COPY.about, "Сводка длинных переписок и интерес клиента. Тексты уходят в Gemini, фото и файлы\u00A0— нет.");
+  assert.equal(AI_MEMORY_SETTINGS_COPY.about, "Сводка длинных переписок и интерес клиента. Тексты уходят в Claude, фото и файлы\u00A0— нет.");
   assert.equal(AI_MEMORY_SETTINGS_COPY.enable, "Включить память");
   assert.equal(AI_MEMORY_SETTINGS_COPY.disable, "Выключить память");
   assert.equal(AI_MEMORY_SETTINGS_COPY.disableConfirm, "Сводки всех клиентов удалятся.");
-  assert.equal(AI_MEMORY_SETTINGS_COPY.noConsent, "Сначала администратор записывает согласие на Gemini.");
+  // Один текст на все формы помощника: пока администратор не записал согласие, они отвечают этой строкой.
+  assert.equal(AI_MEMORY_SETTINGS_COPY.noConsent, AI_ADMIN_CONSENT_REQUIRED_LINE);
   assert.match(read("src/app/(staff)/ai-agent/page.tsx"), /memoryRequestId: randomUUID\(\)/u);
   // Отзыв согласия (274) выключает память и удаляет сводки всех клиентов; новое согласие её не включает.
   assert.equal(AI_MEMORY_SETTINGS_COPY.revokeConfirm,
@@ -474,5 +476,4 @@ test("UI section: «Память о клиенте» in «Агент и лими
   assert.match(source, /rpc\("ai_agent_memory_toggle_v1", \{\s*p_organization_id: actor\.organizationId, p_enabled: input\.enabled,\s*p_expected_version: input\.expectedVersion, p_request_id: input\.requestId,/u);
   assert.match(source, /code === "PT412" \? "consent_required"/u);
   assert.match(source, /export async function saveAiMemory[\s\S]*?if \(isStaffPreview\(actor\)\) return "forbidden";/u);
-  assert.match(read("src/components/staff/ai-agent/AiActionForm.tsx"), /consent_required: "Сначала администратор записывает согласие на Gemini\."/u);
 });

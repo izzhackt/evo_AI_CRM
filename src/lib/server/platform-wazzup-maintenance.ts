@@ -222,7 +222,9 @@ export async function runWazzupMaintenance(
   }
 
   // Действующий путь и привязанный канал: один чтящий вызов на проход (миграция 326), общий для всех шагов.
-  type TransportView = Readonly<{ transport: WazzupDatabaseTransport; active: boolean; channelId: string | null }>;
+  type TransportView = Readonly<{
+    transport: WazzupDatabaseTransport; active: boolean; channelId: string | null; instagramChannelId: string | null;
+  }>;
   let transport: Promise<TransportView> | null = null;
   const transportOf = (): Promise<TransportView> => {
     transport ??= (async () => {
@@ -233,6 +235,7 @@ export async function runWazzupMaintenance(
         // Путь Wazzup без привязанного канала не бывает (команда `transport` его не примет), но «активен» требует и канал.
         active: read.transport === "wazzup" && read.channelId !== null,
         channelId: read.channelId,
+        instagramChannelId: read.instagramChannelId ?? null,
       });
     })();
     return transport;
@@ -323,7 +326,9 @@ export async function runWazzupMaintenance(
         exhausted = count(data.failedExhausted);
         oldest = typeof data.oldestPendingSeconds === "number" && Number.isSafeInteger(data.oldestPendingSeconds)
           && data.oldestPendingSeconds >= 0 ? data.oldestPendingSeconds : null;
-        aiTrigger = data.aiTriggerEnabled === true;
+        // Круг с одними сообщениями Instagram приходит с выключенным флагом (472): он не гасит флаг круга с новым WhatsApp,
+        // а круг без новых входящих агентов не запускает.
+        aiTrigger ||= count(data.newInbound) > 0 && data.aiTriggerEnabled === true;
         // Дальше только пока впереди есть работа и она не одна и та же упавшая: иначе попытки (их не больше 8) сгорели
         // бы за один проход, а не растянулись на несколько.
         const full = roundProcessed + roundBusy >= dependencies.sweepLimit;
@@ -369,6 +374,17 @@ export async function runWazzupMaintenance(
         } else {
           try {
             const channels = await dependencies.createWazzupClient(key.apiKey).listChannels();
+            // Instagram (472): ответ в его чатах база разрешает, только пока состояние канала свежее.
+            const instagram = channels.find((channel) => channel.channelId === path.instagramChannelId);
+            if (instagram) {
+              await rpc("wazzup_channel_observe_v1", {
+                p_organization_id: organizationId,
+                p_channel_id: instagram.channelId,
+                p_state: instagram.state,
+              }).catch(() => {
+                log.instagram_observe = "failed";
+              });
+            }
             const own = channels.find((channel) => channel.channelId === path.channelId);
             if (own === undefined) {
               observation = { kind: "status", status: WAZZUP_CHANNEL_MISSING_WORD };

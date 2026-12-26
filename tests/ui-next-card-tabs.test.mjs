@@ -271,11 +271,11 @@ test("«История» лида-студента без хронологии �
   assert.match(html, /<nav aria-label="Страницы истории"[^>]*>[\s\S]*Более ранние события/u);
 });
 
-test("вкладки лида: «Подтверждение вручную» — карточка с пояснением за «?»; закрытый лид — одна карточка со словом «Лид закрыт» и командой «Вернуть в работу»", () => {
+test("вкладки лида: у лида без дела «Договор и оплата» — кнопка на карточке; закрытый лид — одна карточка со словом «Лид закрыт» и командой «Вернуть в работу»", () => {
+  // Вкладки нет (26.12.2026): старый адрес `?tab=money` открывает карточку, подтверждение — панелью у «Договор».
   const gate = next("lead-money-gate");
-  assert.match(gate, /<h2[^>]*>Подтверждение вручную<\/h2>/u);
-  assert.match(gate, /aria-label="Пояснение: Подтверждение вручную"/u);
-  assert.ok(!text(gate).includes("Для передачи в поступление нужны договор и первый платёж"), "пояснение — за «?»");
+  assert.doesNotMatch(gate, /data-testid="v3-lead-gate"/u);
+  assert.match(gate, /data-testid="v3-lead-payment"[^>]*>Подтвердить договор и оплату</u);
   const closed = next("lead-closed");
   assert.match(closed, /data-testid="v3-lead-closed-card"/u);
   assert.match(text(closed), /Лид закрыт \? · Не отвечает · 20\.09\.2026 Вернуть в работу/u);
@@ -359,11 +359,6 @@ test("«Файлы анкеты»: заголовок карточки того 
   assert.match(css, /--type-section-leading: 24px;/u);
 });
 
-test("лид: «Подтверждение вручную» — форма в обёртке `max-w-3xl`, как в прежнем листе", () => {
-  const gate = next("lead-money-gate");
-  assert.match(gate.slice(gate.indexOf('data-testid="v3-lead-gate"')), /<div class="max-w-3xl">/u);
-});
-
 /* ---------------------------------------------------------------- страница целиком: переключатель */
 
 const DOCS_NEW = /data-testid="v3-documents-checklist"/u;
@@ -396,8 +391,8 @@ test("страница `/profile`: новый вид вкладок — у ка�
   assert.match(text(real("lead-closed", "admin-no-cookie")), /Лид закрыт|Вернуть в работу|закрыт/u);
 });
 
-test("страница лида: форма «Что дальше» предлагает этапы воронки по порядку (25.12.2026: «Связались» убран)", () => {
-  const offered = (name) => [...real(name, "admin-cookie").match(/<select name="stage_key"[\s\S]*?<\/select>/u)[0].matchAll(/<option value="([^"]+)"/gu)].map((option) => option[1]);
+test("страница лида: этап у имени предлагает этапы воронки по порядку (25.12.2026: «Связались» убран)", () => {
+  const offered = (name) => [...real(name, "admin-cookie").match(/<select[^>]*aria-label="Этап"[\s\S]*?<\/select>/u)[0].matchAll(/<option value="([^"]+)"/gu)].map((option) => option[1]);
   const funnel = ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"];
   assert.deepEqual(offered("lead-step-potential"), funnel);
   assert.deepEqual(offered("lead-step-early"), funnel);

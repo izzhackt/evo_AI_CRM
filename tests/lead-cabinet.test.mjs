@@ -1,4 +1,4 @@
-// «Портал студента» в карточке лида и «Настройки → Портал студента» (срез 3 ряда, решения владельца 03.12.2026 и 04.12.2026,
+// «Портал студента» в карточке лида (с 26.12.2026 — боковая панель под «⋯») и «Настройки → Портал студента» (срез 3 ряда, решения владельца 03.12.2026 и 04.12.2026,
 // docs/PLAN_CHANGES.md): у лида один блок и то же слово «портал» (до 04.12.2026 «кабинет»), что у карточки дела, вместо «Доступа к порталу» и «Доступа к
 // платформе»; письма-приглашения и «Подготовить кабинет» ушли. Состояние считает чистая `leadCabinetView` из прочитанного
 // (регистрация студента по личной ссылке, дело лида, просмотр роли); страницы — настоящая сборка Lead 360 («Новый вид»), прежнего
@@ -90,7 +90,7 @@ test("the six states: the word, the tone, the one thing offered, the case it lea
   for (const [name, input, expected] of states) assert.deepEqual({ ...view(input) }, expected, name);
   assert.deepEqual(new Set(states.map(([, , expected]) => expected.state)), new Set(["none", "pending", "rejected", "approved", "inCase", "closed"]),
     "all six states are covered");
-  assert.equal(LEAD_CABINET_ID, "lead-cabinet", "the anchor of the group in the lead data and of the card of the older overview");
+  assert.equal(LEAD_CABINET_ID, "lead-cabinet", "the anchor of the card of the older overview");
 });
 
 test("what wins when facts disagree: a waiting registration beats the case, a decided one beats it too, the case alone is the fallback", () => {
@@ -219,12 +219,15 @@ test("the words of the lead block keep the vocabulary rule: no banned word in th
 
 // --- страницы: настоящая сборка Lead 360, прежнего обзора лида и «Настроек» -------------------------------------------------
 
-const pages = new Map(JSON.parse(execFileSync(
+const surfaces = JSON.parse(execFileSync(
   process.execPath,
   [fileURLToPath(new URL("./e2e/card-next-static-render.cjs", import.meta.url)), "--json"],
   { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-)).map((surface) => [surface.name, surface.html]));
+));
+const pages = new Map(surfaces.map((surface) => [surface.name, surface.html]));
 const page = (name) => pages.get(name) ?? assert.fail(`no scenario ${name}`);
+// Панель «Портал студента», которую открывает пункт «⋯»: её содержимое harness отдаёт отдельно (`portal`).
+const panels = new Map(surfaces.filter((surface) => surface.portal).map((surface) => [surface.name, surface.portal]));
 
 // Разбор разметки: только то, что видит и нажимает человек. Подписи в тегах и их порядок атрибутов — не предмет проверки.
 const ENTITIES = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#x27;": "'", "&#39;": "'", "&amp;": "&" };
@@ -285,18 +288,20 @@ function elementById(html, id) {
   }
   return assert.fail(`#${id}: the element ${name} is not closed`);
 }
-/** Группа «Кабинет студента» в данных лида: раскрытие с якорем. Якорь стоит на самом раскрытии — адрес `#lead-cabinet` открывает именно её. */
-function cabinetGroup(html) {
-  const group = elementById(html, LEAD_CABINET_ID);
-  assert.equal(group.name, "details", "the anchor stands on the disclosure itself");
-  assert.equal((group.outer.match(/<details\b/gu) ?? []).length, 1, "the slice is the whole group, with nothing nested in it");
-  assert.equal((group.outer.match(/<summary\b/gu) ?? []).length, 1, "the group has one closed row");
-  return group.outer;
+/** Содержимое панели «Портал студента» у лида в «Новом виде»: то, что открывается из «⋯». */
+function portalBlock(name) {
+  const html = panels.get(name) ?? assert.fail(`no portal panel for ${name}`);
+  return elementById(html, "lead-portal-panel").outer;
 }
-/** Строка группы, пока она свёрнута: название и слово состояния. */
-const summaryOf = (group) => text(group.slice(group.indexOf("<summary"), group.indexOf("</summary>")));
-/** То, что видно в раскрытой группе. */
-const bodyOf = (group) => group.slice(group.indexOf("</summary>") + "</summary>".length);
+const byTestId = (name, testId) => elements(page(name), "button").filter(({ attrs }) => attrs["data-testid"] === testId);
+/** Пункт «⋯»: название блока и слово состояния. */
+function portalItem(name) {
+  const found = byTestId(name, "v3-lead-portal-open");
+  assert.equal(found.length, 1, `${name}: one portal item under ⋯`);
+  return text(found[0].inner);
+}
+/** Кнопка рядом с «⋯», пока регистрация ждёт решения. */
+const pendingButton = (name) => byTestId(name, "v3-lead-portal-pending");
 
 /** Ссылка для регистрации: одна форма для этого лида с одной кнопкой отправки; подпись кнопки лежит в компоненте и по тексту не проверяется. */
 function assertLinkForm(html, where) {
@@ -321,28 +326,23 @@ function assertDecisionForm(html, where) {
   assert.ok(buttons(html)[0].label, `${where}: the button has a label a person can read`);
 }
 
-test("page: the cabinet group stands in the lead data groups of every lead, last, with its own anchor, and says its state in the closed row", () => {
+test("page: every lead keeps the portal under ⋯ with its state word; a waiting registration also has a button in sight", () => {
   assert.ok(NEW_VIEW_LEAD_PAGES.length >= 7 + 12, "the earlier lead scenarios and the cabinet ones are all checked");
   for (const name of NEW_VIEW_LEAD_PAGES) {
-    const html = page(name);
-    const group = cabinetGroup(html);
-    // Один якорь на странице: прежней карточки обзора рядом с группой нет — у «Нового вида» блок один.
-    assert.equal(count(html, ` id="${LEAD_CABINET_ID}"`), 1, `${name}: one anchor`);
-    assert.ok(summaryOf(group).startsWith(`${cabinetWords.title} `), `${name}: the closed row names the group and says the state`);
-    // Группы данных лида — раскрытия с общим именем (открыта одна): группа кабинета среди них последняя.
-    const accordion = attributes(elementById(html, LEAD_CABINET_ID).openTag).name;
-    assert.ok(accordion, `${name}: the groups share one accordion name`);
-    const groups = [...html.matchAll(/<details\b[^>]*>/gu)].map(([tag]) => attributes(tag)).filter((attrs) => attrs.name === accordion);
-    assert.ok(groups.length >= 2, `${name}: the cabinet is one of several groups`);
-    assert.equal(groups.at(-1).id, LEAD_CABINET_ID, `${name}: it is the last group of the lead data`);
+    const state = chip(portalBlock(name));
+    assert.ok(state, `${name}: the panel says the state`);
+    assert.equal(portalItem(name), said(cabinetWords.title, state.word), `${name}: the item names the portal and its state`);
+    const pending = pendingButton(name);
+    assert.equal(pending.length, state.tone === "warn" ? 1 : 0, `${name}: only a registration that waits stays in sight`);
+    if (pending.length) assert.ok(text(pending[0].inner).endsWith(state.word), name);
+    assert.doesNotMatch(page(name), new RegExp(`id="${LEAD_CABINET_ID}"`, "u"), `${name}: nothing of the block stands on the card itself`);
   }
 });
 
 test("page: state none offers the registration link for this lead, and nothing else", () => {
   for (const name of ["leadcab-none", "lead-early"]) {
-    const group = cabinetGroup(page(name));
-    const body = bodyOf(group);
-    assert.equal(summaryOf(group), said(cabinetWords.title, WORD.none), name);
+    const body = portalBlock(name);
+    assert.equal(portalItem(name), said(cabinetWords.title, WORD.none), name);
     assert.deepEqual(chip(body), { tone: "neutral", word: WORD.none }, name);
     assert.equal(text(withoutForms(body)), said(WORD.none, NONE_LINE), name);
     assertLinkForm(body, name);
@@ -351,24 +351,23 @@ test("page: state none offers the registration link for this lead, and nothing e
 });
 
 test("page: a waiting registration is decided right in the block, with the right to approve or reject", () => {
-  const group = cabinetGroup(page("leadcab-pending"));
-  const body = bodyOf(group);
-  assert.equal(summaryOf(group), said(cabinetWords.title, WORD.pending));
+  const body = portalBlock("leadcab-pending");
+  assert.equal(portalItem("leadcab-pending"), said(cabinetWords.title, WORD.pending));
+  assert.equal(pendingButton("leadcab-pending").length, 1, "the waiting registration is one press away");
   assert.deepEqual(chip(body), { tone: "warn", word: WORD.pending });
   assert.equal(text(withoutForms(body)), said(WORD.pending, PENDING_LINE));
   assertDecisionForm(body, "leadcab-pending");
   assert.deepEqual(links(body), [], "nothing to open before the registration is decided");
   // Ждущая регистрация главнее дела: у студента с делом блок тот же, «Открыть дело» не показывается.
-  const withCase = cabinetGroup(page("leadcab-pending-case"));
-  assert.equal(text(withCase), text(group));
+  const withCase = portalBlock("leadcab-pending-case");
+  assert.equal(text(withCase), text(body));
   assert.deepEqual(links(withCase), []);
-  assertDecisionForm(bodyOf(withCase), "leadcab-pending-case");
+  assertDecisionForm(withCase, "leadcab-pending-case");
 });
 
 test("page: a rejected registration shows its reason and offers nothing", () => {
-  const group = cabinetGroup(page("leadcab-rejected"));
-  const body = bodyOf(group);
-  assert.equal(summaryOf(group), said(cabinetWords.title, WORD.rejected));
+  const body = portalBlock("leadcab-rejected");
+  assert.equal(portalItem("leadcab-rejected"), said(cabinetWords.title, WORD.rejected));
   assert.deepEqual(chip(body), { tone: "neutral", word: WORD.rejected });
   assert.equal(text(body), said(WORD.rejected, leadWords.lines.reason(HARNESS_REASON)));
   assert.deepEqual(controls(body), [], "nothing to press: no form, no button, no link");
@@ -382,9 +381,8 @@ test("page: an approved registration and a case lead to the cabinet card in the 
     ["leadcab-case-closed", WORD.closed, "neutral", CLOSED_LINE],
   ];
   for (const [name, word, tone, line] of expected) {
-    const group = cabinetGroup(page(name));
-    const body = bodyOf(group);
-    assert.equal(summaryOf(group), said(cabinetWords.title, word), name);
+    const body = portalBlock(name);
+    assert.equal(portalItem(name), said(cabinetWords.title, word), name);
     assert.deepEqual(chip(body), { tone, word }, name);
     assert.equal(text(body), said(word, line, OPEN_CASE), name);
     assert.deepEqual(links(body), [{ href: caseHref(CASE_A), label: OPEN_CASE }], name);
@@ -393,7 +391,7 @@ test("page: an approved registration and a case lead to the cabinet card in the 
 });
 
 test("page: the link to the case ends at the cabinet card of that case's overview, which exists", () => {
-  const link = links(bodyOf(cabinetGroup(page("leadcab-approved"))))[0];
+  const link = links(portalBlock("leadcab-approved"))[0];
   assert.ok(link, "the approved registration has the link");
   const target = new URL(link.href, "https://crm.example.invalid");
   assert.equal(target.pathname, "/profile");
@@ -405,32 +403,32 @@ test("page: the link to the case ends at the cabinet card of that case's overvie
 });
 
 test("page: a role preview reads the block and presses nothing; the link to the case stays only for a role that opens cases", () => {
-  const none = cabinetGroup(page("leadcab-preview-none"));
-  assert.equal(text(bodyOf(none)), said(WORD.none, NONE_READ_ONLY));
+  const none = portalBlock("leadcab-preview-none");
+  assert.equal(text(none), said(WORD.none, NONE_READ_ONLY));
   assert.deepEqual(controls(none), [], "no link can be made from a preview");
 
-  const waiting = cabinetGroup(page("leadcab-preview-pending"));
-  assert.equal(summaryOf(waiting), said(cabinetWords.title, WORD.pending));
-  assert.deepEqual(chip(bodyOf(waiting)), { tone: "warn", word: WORD.pending });
-  assert.equal(text(bodyOf(waiting)), said(WORD.pending, PENDING_READ_ONLY));
+  const waiting = portalBlock("leadcab-preview-pending");
+  assert.equal(portalItem("leadcab-preview-pending"), said(cabinetWords.title, WORD.pending));
+  assert.deepEqual(chip(waiting), { tone: "warn", word: WORD.pending });
+  assert.equal(text(waiting), said(WORD.pending, PENDING_READ_ONLY));
   assert.deepEqual(controls(waiting), [], "no decision can be made from a preview");
 
   // Поступление открывает дела: ссылка остаётся, нажимать нечего. Продажи дел не открывают: ссылки нет.
-  const admissions = cabinetGroup(page("leadcab-preview-case"));
-  assert.equal(text(bodyOf(admissions)), said(WORD.inCase, IN_CASE_LINE, OPEN_CASE));
+  const admissions = portalBlock("leadcab-preview-case");
+  assert.equal(text(admissions), said(WORD.inCase, IN_CASE_LINE, OPEN_CASE));
   assert.deepEqual(links(admissions), [{ href: caseHref(CASE_A), label: OPEN_CASE }]);
   assert.deepEqual(controls(admissions), ["a"]);
-  const sales = cabinetGroup(page("leadcab-preview-sales-case"));
-  assert.equal(summaryOf(sales), said(cabinetWords.title, WORD.inCase));
-  assert.equal(text(bodyOf(sales)), said(WORD.inCase, IN_CASE_LINE));
+  const sales = portalBlock("leadcab-preview-sales-case");
+  assert.equal(portalItem("leadcab-preview-sales-case"), said(cabinetWords.title, WORD.inCase));
+  assert.equal(text(sales), said(WORD.inCase, IN_CASE_LINE));
   assert.deepEqual(controls(sales), []);
 });
 
 test("page: a salesperson who does not open cases sees the decided registration without the link", () => {
-  const group = cabinetGroup(page("leadcab-sales-approved"));
-  assert.equal(summaryOf(group), said(cabinetWords.title, WORD.approved));
-  assert.equal(text(bodyOf(group)), said(WORD.approved, APPROVED_LINE));
-  assert.deepEqual(controls(group), []);
+  const body = portalBlock("leadcab-sales-approved");
+  assert.equal(portalItem("leadcab-sales-approved"), said(cabinetWords.title, WORD.approved));
+  assert.equal(text(body), said(WORD.approved, APPROVED_LINE));
+  assert.deepEqual(controls(body), []);
 });
 
 test("page: the removed access block and its e-mail invitation are gone from every lead page, the older overview included", () => {
@@ -439,14 +437,17 @@ test("page: the removed access block and its e-mail invitation are gone from eve
   const OLD_MARKUP = /portal-access|v3-lead-group-portal|student-portal-access-controls|student-portal-invite-email|legacy_curator_membership_id|invite_generation|name="operation"/u;
   assert.ok(LEAD_PAGES.length >= 7 + 12 + 6, "the earlier lead scenarios, the cabinet ones and the older overview are all checked");
   for (const name of LEAD_PAGES) {
-    assert.doesNotMatch(text(page(name)), OLD_WORDS, name);
-    assert.doesNotMatch(page(name), OLD_MARKUP, name);
+    for (const html of [page(name), panels.get(name) ?? ""]) {
+      assert.doesNotMatch(text(html), OLD_WORDS, name);
+      assert.doesNotMatch(html, OLD_MARKUP, name);
+    }
   }
 });
 
 test("page: the blocks keep the vocabulary as rendered, the labels that live in components instead of the dictionary included", () => {
   const cards = LEAD_PAGES.filter((name) => name.startsWith("leadcab-old-") && name !== "leadcab-old-hidden");
-  const blocks = [...NEW_VIEW_LEAD_PAGES.map((name) => [name, cabinetGroup(page(name))]), ...cards.map((name) => [name, elementById(page(name), LEAD_CABINET_ID).outer])];
+  const blocks = [...NEW_VIEW_LEAD_PAGES.map((name) => [name, portalBlock(name)]), ...NEW_VIEW_LEAD_PAGES.map((name) => [name, byTestId(name, "v3-lead-portal-open")[0].inner]),
+    ...cards.map((name) => [name, elementById(page(name), LEAD_CABINET_ID).outer])];
   assert.ok(blocks.length >= 7 + 12 + 5, "every page with the block is checked");
   for (const [name, block] of blocks) {
     assert.doesNotMatch(text(block), FORBIDDEN, name);
@@ -470,15 +471,15 @@ const headingOf = (html) => {
 /** То, что видно под заголовком карточки. */
 const oldBody = (card) => card.slice(headingOf(card)?.end ?? assert.fail("the card has a heading"));
 
-test("page: the older lead overview shows the same block as a card titled like the group, with the same anchor", () => {
+test("page: the older lead overview shows the same block as a card titled like the panel, with its anchor", () => {
   for (const [old, current] of [["leadcab-old-none", "leadcab-none"], ["leadcab-old-pending", "leadcab-pending"], ["leadcab-old-approved", "leadcab-approved"]]) {
     const card = oldCard(page(old));
     assert.equal(headingOf(card)?.text, cabinetWords.title, old);
-    const group = bodyOf(cabinetGroup(page(current)));
-    assert.equal(text(oldBody(card)), text(group), `${old}: the same word, lines and buttons as in Lead 360`);
-    assert.deepEqual(buttons(oldBody(card)), buttons(group), old);
-    assert.deepEqual(links(oldBody(card)), links(group), old);
-    assert.deepEqual(chip(oldBody(card)), chip(group), old);
+    const block = portalBlock(current);
+    assert.equal(text(oldBody(card)), text(block), `${old}: the same word, lines and buttons as in Lead 360`);
+    assert.deepEqual(buttons(oldBody(card)), buttons(block), old);
+    assert.deepEqual(links(oldBody(card)), links(block), old);
+    assert.deepEqual(chip(oldBody(card)), chip(block), old);
   }
   assert.deepEqual(links(oldBody(oldCard(page("leadcab-old-approved")))), [{ href: caseHref(CASE_A), label: OPEN_CASE }]);
   // Тот, кто дел не открывает, ссылки не видит и здесь: у прежнего обзора своя проводка права.

@@ -7772,6 +7772,18 @@ SQL
       exit 1
     fi
   fi
+  # «Результат выполненной задачи в ленте лида» (migration 471, 26.12.2026). Matched by name: the suite completes a task with
+  # the real command and reads the result back from the lead timeline; no result without one, nothing for another organization.
+  if [[ "$(basename "$migration")" == *_platform_lead_timeline_task_result.sql ]]; then
+    lead_task_result_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_timeline_task_result.sql </dev/null)"
+    printf '%s\n' "$lead_task_result_log"
+    if ! grep -q 'A471_LEAD_TIMELINE_TASK_RESULT_SUITE_PASSED' <<<"$lead_task_result_log"; then
+      echo "platform_lead_timeline_task_result.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Вложения WhatsApp продаж из Wazzup» (migration 423, владелец 10.12.2026). Matched by name, not number. Right after it a
   # second apply refuses (a423_already_applied), then the suite, insisting on its marker. The suite proves: the posture of the
   # claim / finish functions and the closed enqueue helper; the queue (only projected Wazzup media with a file link and inside two
@@ -8591,6 +8603,244 @@ SQL
     printf '%s\n' "$completed_cases_log"
     if ! grep -q 'A463_COMPLETED_CASES_SUITE_PASSED' <<<"$completed_cases_log"; then
       echo "platform_admissions_completed_cases.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Карточка лида из чата WhatsApp» (migration 464, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a464_already_applied), then the suite: an existing lead is bound, a missing one is created once, strangers are refused.
+  if [[ "$(basename "$migration")" == *_platform_conversation_open_lead.sql ]]; then
+    t464_again_log="$(mktemp -t evo-t464-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t464_again_log" 2>&1; then
+      echo "migration 464 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a464_already_applied" "$t464_again_log"; then
+      echo "a second apply of migration 464 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t464_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t464_again_log"
+    open_lead_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_conversation_open_lead.sql </dev/null)"
+    printf '%s\n' "$open_lead_log"
+    if ! grep -q 'A464_CONVERSATION_OPEN_LEAD_SUITE_PASSED' <<<"$open_lead_log"; then
+      echo "platform_conversation_open_lead.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Карточка лида: выборка одного лида» (migration 465, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a465_already_applied), then the suite: the card answers what the full list answers for that lead, strangers nothing.
+  if [[ "$(basename "$migration")" == *_platform_lead_card_one_lead.sql ]]; then
+    t465_again_log="$(mktemp -t evo-t465-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t465_again_log" 2>&1; then
+      echo "migration 465 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a465_already_applied" "$t465_again_log"; then
+      echo "a second apply of migration 465 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t465_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t465_again_log"
+    one_lead_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_card_one_lead.sql </dev/null)"
+    printf '%s\n' "$one_lead_log"
+    if ! grep -q 'A465_LEAD_CARD_ONE_LEAD_SUITE_PASSED' <<<"$one_lead_log"; then
+      echo "platform_lead_card_one_lead.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Воронка продаж одним чтением» (migration 466, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a466_already_applied), then the suite: the one read equals the old page-by-page walk, refusals and limits included.
+  if [[ "$(basename "$migration")" == *_platform_sales_funnel_one_read.sql ]]; then
+    t466_again_log="$(mktemp -t evo-t466-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t466_again_log" 2>&1; then
+      echo "migration 466 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a466_already_applied" "$t466_again_log"; then
+      echo "a second apply of migration 466 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t466_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t466_again_log"
+    one_read_funnel_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_sales_funnel_one_read.sql </dev/null)"
+    printf '%s\n' "$one_read_funnel_log"
+    if ! grep -q 'A466_SALES_FUNNEL_ONE_READ_SUITE_PASSED' <<<"$one_read_funnel_log"; then
+      echo "platform_sales_funnel_one_read.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Новые чаты WhatsApp — в лиды по очереди» (migration 467, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a467_already_applied), then the suite: leads are handed out in turn, students get none, a failure keeps the message.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_auto_leads.sql ]]; then
+    t467_again_log="$(mktemp -t evo-t467-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t467_again_log" 2>&1; then
+      echo "migration 467 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a467_already_applied" "$t467_again_log"; then
+      echo "a second apply of migration 467 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t467_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t467_again_log"
+    auto_leads_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_auto_leads.sql </dev/null)"
+    printf '%s\n' "$auto_leads_log"
+    if ! grep -q 'A467_WAZZUP_AUTO_LEADS_SUITE_PASSED' <<<"$auto_leads_log"; then
+      echo "platform_wazzup_auto_leads.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Неразобранное» (migration 470, владелец 26.12.2026). Matched by name. A second apply refuses (a470_already_applied),
+  # then the suite: a new chat without a rotation waits for a manager, managers see and take it, nobody else does.
+  if [[ "$(basename "$migration")" == *_platform_sales_unsorted.sql ]]; then
+    t470_again_log="$(mktemp -t evo-t470-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t470_again_log" 2>&1; then
+      echo "migration 470 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a470_already_applied" "$t470_again_log"; then
+      echo "a second apply of migration 470 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t470_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t470_again_log"
+    unsorted_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_sales_unsorted.sql </dev/null)"
+    printf '%s\n' "$unsorted_log"
+    if ! grep -q 'A470_SALES_UNSORTED_SUITE_PASSED' <<<"$unsorted_log"; then
+      echo "platform_sales_unsorted.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Instagram Direct через тот же Wazzup (migration 472, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a472_already_applied), then the suite: the second channel, chats by username, lead source, contact, no AI, replies.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_instagram.sql ]]; then
+    t472_again_log="$(mktemp -t evo-t472-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t472_again_log" 2>&1; then
+      echo "migration 472 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a472_already_applied" "$t472_again_log"; then
+      echo "a second apply of migration 472 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t472_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t472_again_log"
+    instagram_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_instagram.sql </dev/null)"
+    printf '%s\n' "$instagram_log"
+    if ! grep -q 'A472_WAZZUP_INSTAGRAM_SUITE_PASSED' <<<"$instagram_log"; then
+      echo "platform_wazzup_instagram.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Помощник в чате на Claude Haiku 5.5» (migration 468, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a468_already_applied), then the suite: price and defaults, settings rules, the agent's writes with a claude model.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_claude.sql ]]; then
+    t_claude_again_log="$(mktemp -t evo-claude-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t_claude_again_log" 2>&1; then
+      echo "the Claude migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a468_already_applied" "$t_claude_again_log"; then
+      echo "a second apply of the Claude migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$t_claude_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t_claude_again_log"
+    claude_suite_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_claude.sql </dev/null)"
+    printf '%s\n' "$claude_suite_log"
+    if ! grep -q 'A468C_AI_AGENT_CLAUDE_SUITE_PASSED' <<<"$claude_suite_log"; then
+      echo "platform_ai_agent_claude.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Договор» из карточки лида (migration 469, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a469_already_applied), then the suite: the template is the freshest .docx of one folder, only for who reads the lead.
+  if [[ "$(basename "$migration")" == *_platform_contract_template.sql ]]; then
+    t469_again_log="$(mktemp -t evo-t469-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t469_again_log" 2>&1; then
+      echo "migration 469 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a469_already_applied" "$t469_again_log"; then
+      echo "a second apply of migration 469 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t469_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t469_again_log"
+    contract_template_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_contract_template.sql </dev/null)"
+    printf '%s\n' "$contract_template_log"
+    if ! grep -q 'A469_CONTRACT_TEMPLATE_SUITE_PASSED' <<<"$contract_template_log"; then
+      echo "platform_contract_template.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Поля анкеты amoCRM на карточке лида» (migration 473, владелец 26.12.2026). Matched by name. The suite: the new group
+  # stores and reads back, other writers keep it, unknown and over-long values are refused, the agent read has no parents'
+  # or spare phones.
+  if [[ "$(basename "$migration")" == *_platform_lead_card_anketa_fields.sql ]]; then
+    anketa_fields_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_card_anketa_fields.sql </dev/null)"
+    printf '%s\n' "$anketa_fields_log"
+    if ! grep -q 'A473_LEAD_CARD_ANKETA_FIELDS_SUITE_PASSED' <<<"$anketa_fields_log"; then
+      echo "platform_lead_card_anketa_fields.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Комментарий «Китай» в Instagram (migration 474, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a474_already_applied), then the 472 suite again: on this schema it also runs its comment section.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_instagram_comment_keyword.sql ]]; then
+    t474_again_log="$(mktemp -t evo-t474-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t474_again_log" 2>&1; then
+      echo "migration 474 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a474_already_applied" "$t474_again_log"; then
+      echo "a second apply of migration 474 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t474_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t474_again_log"
+    comment_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_instagram.sql </dev/null)"
+    printf '%s\n' "$comment_log"
+    if ! grep -q 'A472_WAZZUP_INSTAGRAM_SUITE_PASSED' <<<"$comment_log"; then
+      echo "platform_wazzup_instagram.sql did not reach its PASSED marker after migration 474" >&2
       exit 1
     fi
   fi

@@ -32,7 +32,7 @@ export function InboxCallCard({ call, readAt, defaultOpen }: Readonly<{ call: In
   const items = recordingItems(call);
   return (
     <li className={`flex ${outgoing ? "justify-end" : "justify-start"}`} data-testid="v3-inbox-call" data-direction={call.direction}>
-      <div className="w-[min(24rem,90%)] min-w-0 rounded-card border border-control-edge bg-surface px-3 py-2">
+      <div className="w-[min(24rem,max(90%,20rem))] min-w-0 max-w-full rounded-card border border-border bg-surface px-3 py-2">
         <p className="flex items-center gap-2">
           <span className="inline-flex shrink-0 items-start text-fg-2" aria-hidden="true">
             <Icon name="phone" size={16} />
@@ -52,7 +52,7 @@ export function InboxCallCard({ call, readAt, defaultOpen }: Readonly<{ call: In
         {call.resultEditable ? (
           <LeadCallResult callId={call.callId} callName={`${row.title}, ${time}`} code={call.resultCode} callbackOn={call.callbackOn}
             resultLabel={row.resultLabel} callbackLabel={row.callbackLabel} pressWords={row.pressWords}
-            defaultOpen={defaultOpen} bounds={callbackDayBounds(chatDayKey(readAt))} />
+            defaultOpen={defaultOpen} bounds={callbackDayBounds(chatDayKey(readAt))} labelHidden />
         ) : row.result && call.resultCode !== "no_answer" ? <p className="mt-1 break-words t-meta text-fg-2">{row.result}</p> : null}
       </div>
     </li>

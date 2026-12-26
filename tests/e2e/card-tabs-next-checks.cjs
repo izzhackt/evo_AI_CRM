@@ -52,8 +52,6 @@ function measure() {
       const box = element.getBoundingClientRect();
       return { width: Math.round(box.width), lines: Math.round(box.height / parseFloat(getComputedStyle(element).lineHeight)) };
     })(),
-    gateFields: [...main.querySelectorAll("[data-testid=v3-lead-gate] input:not([type=hidden]), [data-testid=v3-lead-gate] textarea, [data-testid=v3-lead-gate] select")]
-      .filter(visible).map((element) => Math.round(element.getBoundingClientRect().width)),
     exportTitle: (() => {
       const own = main.querySelector('[aria-label="Файлы анкеты"] > h3');
       const other = main.querySelector("[data-testid=v3-anketa-answers] [data-slot=card-title]");
@@ -118,8 +116,7 @@ function expectations(name, m, key) {
   }
   if (name === "money-cross") add("stop reason is not squeezed (at most three lines)", m.stopReason !== null && m.stopReason.lines <= 3, m.stopReason);
   if (name === "anketa-full") add("export card title has the card-title size of its neighbours", m.exportTitle !== null && m.exportTitle.own === m.exportTitle.other, m.exportTitle);
-  if (name === "lead-money-gate") add("manual-confirmation card on the money tab", /Подтверждение вручную/u.test(m.text), null);
-  if (name === "lead-money-gate") add("gate form fields stay at the legacy width cap (768 px)", m.gateFields.length >= 3 && Math.max(...m.gateFields) <= 768, m.gateFields);
+  if (name === "lead-money-gate") add("a lead without a case has no money tab: the payment button is on the card", /Подтвердить договор и оплату/u.test(m.text), null);
   if (name === "lead-closed") add("closed lead: one card with the state, the reason and the reopen command", /Лид закрыт/u.test(m.text) && /Вернуть в работу/u.test(m.text), null);
   void wide;
   return out;

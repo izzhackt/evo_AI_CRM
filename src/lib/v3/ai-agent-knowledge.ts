@@ -534,7 +534,8 @@ export function normalizeAiLabState(value: unknown): AiLabState {
       revision: smallInt(raw.revision, Number.MAX_SAFE_INTEGER) ?? 0,
       question: text(payload.question, 4000),
       answer: payload.answer === null || payload.answer === undefined ? null : normalizeResult(payload.answer),
-      finding: text(payload.finding, 4000),
+      // Замечание агент кладёт в `payload.critique.feedback` (`lab_session_put_v1`).
+      finding: text(isObject(payload.critique) ? payload.critique.feedback : null, 4000),
       updatedAt: iso(raw.updatedAt),
       expiresAt: iso(raw.expiresAt),
     });
@@ -611,7 +612,10 @@ export function parseAiLabStreamEvent(event: string, data: string): AiLabStreamE
   try { payload = JSON.parse(data); } catch { return null; }
   if (!isObject(payload)) return null;
   if (event === "status" && (payload.stage === "reviewing" || payload.stage === "proposing")) return { type: "reviewing" };
-  if (event === "no_change") return { type: "no_change", why: text(payload.why ?? payload.message_ru, 2000) };
+  // Агент шлёт `{reason, message_ru, question}`: без уточняющего вопроса ответить на него нечем.
+  if (event === "no_change") {
+    return { type: "no_change", why: [text(payload.message_ru, 2000), text(payload.question, 2000)].filter(Boolean).join(" ") };
+  }
   if (event === "final" && "proposal" in payload) {
     const proposal = isObject(payload.proposal) ? payload.proposal : null;
     return { type: "proposal", proposalId: uuidOrNull(proposal?.id ?? proposal?.proposal_id) };

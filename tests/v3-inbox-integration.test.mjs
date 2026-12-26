@@ -461,6 +461,13 @@ test("WhatsApp chat titles: profile name or «WhatsApp» with the number; no 278
   assert.deepEqual(whatsAppChatTitle("Аружан Примерова", undefined), { name: "Аружан Примерова", phone: null });
   assert.equal(whatsAppChatLabel({ name: "WhatsApp", phone: "+996 ••• 90 46 64" }), "WhatsApp · +996 ••• 90 46 64");
   assert.equal(whatsAppChatLabel({ name: "Аружан Примерова", phone: null }), "Аружан Примерова");
+  // Instagram через тот же Wazzup (472): вместо номера «@ник», и тема «Instagram #xxxx», пока контакт не прочитан.
+  assert.deepEqual(whatsAppChatTitle("Instagram #1a2b", normalizePlatformWhatsAppContact(
+    { conversation_id: CHAT_A, contact_name: "Айдана", contact_phone: "@aidana.test_01" })),
+  { name: "Айдана", phone: "Instagram @aidana.test_01", channel: "instagram" });
+  assert.deepEqual(whatsAppChatTitle("Instagram #1a2b", { conversationId: CHAT_A, name: "@aidana.test_01", phone: "@aidana.test_01" }),
+    { name: "@aidana.test_01", phone: "Instagram", channel: "instagram" });
+  assert.deepEqual(whatsAppChatTitle("Instagram #1a2b", undefined), { name: "Instagram #1a2b", phone: null, channel: "instagram" });
 
   const adapter = source("src/lib/v3/inbox-source.ts");
   assert.match(adapter, /const title = whatsAppChatTitle\(summary\.subject, contact\);\s*return Object\.freeze\(\{\s*id: summary\.id,\s*person: title\.name,\s*phone: title\.phone,/u);

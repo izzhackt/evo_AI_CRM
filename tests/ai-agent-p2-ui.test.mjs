@@ -252,13 +252,14 @@ test("normalizers: page paths stay on the server, boxes are fractions, review re
   assert.equal(JSON.stringify(review).includes("crops/"), false);
   assert.throws(() => normalizeAiReviewList({ items: [{ id: "x" }], canManage: true }), /ai_agent_shape_invalid/u);
   const lab = normalizeAiLabState({ canManage: true,
-    session: { revision: 3, payload: { question: "Сколько стоит?", finding: "Цена устарела", answer: { reply: "От 1 250 $.", sources: [], citations: [], reply_citations: [] } } },
+    session: { revision: 3, payload: { question: "Сколько стоит?", critique: { feedback: "Цена устарела" }, answer: { reply: "От 1 250 $.", sources: [], citations: [], reply_citations: [] } } },
     // Форма 273: цель плоско, `sources` — id документов.
     proposal: { id: ID(40), kind: "document", status: "proposed", createdAt: "2026-10-06T08:00:00Z", before: "1 250,00 $", after: "1 300,00 $",
       answer: "Обучение стоит от 1 300 $ в год.", question: "Сколько стоит?", finding: "Цена устарела", why: "В прайсе новая цена.",
       documentId: ID(1), documentTitle: "Прайс 2026", docVersion: 2, rulesVersionId: null, title: null, audience: "client",
       sources: [ID(1)], proposalSha256: "a".repeat(64), expiresAt: "2026-10-06T10:00:00Z" } });
   assert.equal(lab.session.revision, 3);
+  assert.equal(lab.session.finding, "Цена устарела");
   assert.equal(lab.session.answer.reply, "От 1 250 $.");
   assert.equal(lab.proposal.target.title, "Прайс 2026");
   assert.throws(() => normalizeAiLabState({ canManage: true, proposal: { id: ID(40), kind: "delete_everything", status: "proposed", after: "", createdAt: "x" } }), /ai_agent_shape_invalid/u);
@@ -276,7 +277,8 @@ test("lab stream: answer frames reuse the chat contract; critique ends in a prop
   assert.deepEqual(parseAiLabStreamEvent("status", JSON.stringify({ stage: "searching" })), { type: "status", stage: "searching" });
   assert.deepEqual(parseAiLabStreamEvent("status", JSON.stringify({ stage: "reviewing" })), { type: "reviewing" });
   assert.deepEqual(parseAiLabStreamEvent("final", JSON.stringify({ proposal: { id: ID(40) } })), { type: "proposal", proposalId: ID(40) });
-  assert.deepEqual(parseAiLabStreamEvent("no_change", JSON.stringify({ why: "В материалах всё верно." })), { type: "no_change", why: "В материалах всё верно." });
+  assert.deepEqual(parseAiLabStreamEvent("no_change", JSON.stringify({ reason: "clarify", message_ru: "Для правки не хватает сведений.", question: "С какого года новая цена?" })),
+    { type: "no_change", why: "Для правки не хватает сведений. С какого года новая цена?" });
   assert.deepEqual(parseAiLabStreamEvent("final", JSON.stringify({ answer: {} })), { type: "final", answerId: null });
   assert.equal(parseAiLabStreamEvent("delta", "{bad"), null);
 });
@@ -613,7 +615,8 @@ const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n
 const post = (path, body, headers = {}) => new Request(`https://crm.test${path}`, {
   method: "POST", headers: { "content-type": "application/json", ...origin, ...headers }, body: JSON.stringify(body),
 });
-const ticketRpc = (calls) => async (name, args) => {
+const ticketRpc = (calls, session = null) => async (name, args) => {
+  if (name === "ai_agent_lab_v1") return { data: { canManage: true, session, proposal: null }, error: null };
   calls.push([name, args]);
   if (name === "ai_agent_ticket_v1") return { data: { ticket: TICKET }, error: null };
   return { data: null, error: { code: "XX000" } };
@@ -632,19 +635,19 @@ test("lab ask/critique: a laboratory ticket without a conversation, a signed req
   });
   try {
     const rpcCalls = [];
-    const { deps, calls } = knowledgeDeps({ rpc: ticketRpc(rpcCalls), config: () => ({ secret: SECRET, baseUrl: agent.baseUrl }) });
+    const { deps, calls } = knowledgeDeps({ rpc: ticketRpc(rpcCalls, { revision: 4, payload: {} }), config: () => ({ secret: SECRET, baseUrl: agent.baseUrl }) });
     const asked = await createAiLabAskHandler(deps)(post("/api/v3/ai-agent/lab/ask", { question: "  Сколько стоит бакалавриат?  " }));
     assert.equal(asked.status, 200);
     assert.equal(asked.headers.get("content-type"), "text/event-stream; charset=utf-8");
     assert.match(await asked.text(), /event: status[\s\S]*event: final/u);
-    const critiqued = await createAiLabCritiqueHandler(deps)(post("/api/v3/ai-agent/lab/critique", { finding: "Цена устарела" }));
+    const critiqued = await createAiLabCritiqueHandler(deps)(post("/api/v3/ai-agent/lab/critique", { finding: "Цена устарела", revision: 5 }));
     assert.match(await critiqued.text(), /"proposal"/u);
     assert.deepEqual(calls.authorized, ["agent", "agent"]);
     assert.deepEqual(rpcCalls.map(([name, args]) => [name, args.p_purpose, args.p_conversation_id, args.p_ref_id]),
       [["ai_agent_ticket_v1", "laboratory", null, null], ["ai_agent_ticket_v1", "laboratory", null, null]]);
     assert.deepEqual(agent.seen.map((entry) => [entry.url, entry.verified, JSON.parse(entry.body)]), [
-      ["/v1/lab/ask", true, { ticket: TICKET, question: "Сколько стоит бакалавриат?" }],
-      ["/v1/lab/critique", true, { ticket: TICKET, finding: "Цена устарела" }],
+      ["/v1/lab/ask", true, { ticket: TICKET, question: "Сколько стоит бакалавриат?", revision: 4 }],
+      ["/v1/lab/critique", true, { ticket: TICKET, revision: 5, feedback: "Цена устарела" }],
     ]);
   } finally {
     await agent.close();
@@ -695,11 +698,15 @@ test("lab: refusals before the agent — off, preview, bad body, foreign origin,
   const preview = knowledgeDeps({ authorize: async () => ({ status: "preview", actor: null }) });
   assert.equal((await createAiLabAskHandler(preview.deps)(post("/api/v3/ai-agent/lab/ask", { question: "Цена?" }))).status, 403);
   const { deps } = knowledgeDeps({ config: () => ({ secret: SECRET, baseUrl: "http://127.0.0.1:9" }) });
-  for (const body of [{}, { question: "" }, { question: "x".repeat(2001) }, { question: "Цена?", extra: 1 }, { finding: "x" }]) {
+  for (const body of [{}, { question: "" }, { question: "x".repeat(2001) }, { question: "Цена?", extra: 1 }, { question: "Цена?", revision: 1 }, { finding: "x" }]) {
     assert.equal((await createAiLabAskHandler(deps)(post("/api/v3/ai-agent/lab/ask", body))).status, 400, JSON.stringify(body));
   }
   assert.equal((await createAiLabAskHandler(deps)(post("/api/v3/ai-agent/lab/ask", { question: "Цена?" }, { origin: "https://evil.test" }))).status, 403);
   assert.equal((await createAiLabApplyHandler(deps)(post("/api/v3/ai-agent/lab/apply", { proposalId: "x" }))).status, 400);
+  // A remark belongs to the check on screen: without its number nothing goes to the agent.
+  for (const body of [{ finding: "Цена устарела" }, { finding: "Цена устарела", revision: 0 }, { finding: "Цена устарела", revision: "2" }]) {
+    assert.equal((await createAiLabCritiqueHandler(deps)(post("/api/v3/ai-agent/lab/critique", body))).status, 400, JSON.stringify(body));
+  }
   for (const [error, status, code] of [[{ code: "PT412" }, 412, "consent_required"], [{ code: "PT429" }, 429, "rate_limited"],
     [{ code: "42501" }, 403, "forbidden"], [{ code: "PT409" }, 409, "lab_changed"]]) {
     const refused = knowledgeDeps({ config: () => ({ secret: SECRET, baseUrl: "http://127.0.0.1:9" }), rpc: async () => ({ data: null, error }) });

@@ -8,6 +8,7 @@ import type { AiAgentKey } from "@/lib/ai-agents/contract";
 import { cn } from "@/lib/utils";
 
 import type { HubPick, HubStart } from "./hub-start";
+import { ASSISTANT_HREF, ASSISTANT_TITLE } from "./NextHubHeader";
 import { NextHubCheck, NextHubSign, NextHubTile } from "./NextHubParts";
 import { useScrollable } from "./use-scrollable";
 
@@ -41,6 +42,23 @@ function Face({ pick }: Readonly<{ pick: HubPick }>) {
         <span aria-hidden="true" className="hidden @4xl:inline">{pick.title}</span>
       </span>
     </>
+  );
+}
+
+/**
+ * «Помощник в чате WhatsApp» (решение владельца 26.12.2026): не агент каталога и поручений не берёт, поэтому плитка — ссылка на
+ * его страницу `/ai-agent`, а не кнопка выбора. Только на компьютере: CRM — для ноутбука.
+ */
+function AssistantTile() {
+  return (
+    <Link href={ASSISTANT_HREF} title={ASSISTANT_TITLE} data-testid="v3-aia-assistant" className={cn(CELL, "group/assistant hidden text-fg @2xl:flex")}>
+      <NextHubTile glyph={{ kind: "assistant" }} size="pick" />
+      <span className="mt-4 block max-w-full truncate text-sm leading-5 font-medium text-fg-2 group-hover/assistant:text-fg">
+        <span className="sr-only">{ASSISTANT_TITLE}</span>
+        <span aria-hidden="true" className="@4xl:hidden">Помощник</span>
+        <span aria-hidden="true" className="hidden @4xl:inline">Помощник в чате</span>
+      </span>
+      </Link>
   );
 }
 
@@ -103,6 +121,7 @@ export function NextHubTiles({ picks, rules, selected, onSelect }: Readonly<{
             <Face pick={pick} />
           </div>
         )))}
+        {onSelect ? <AssistantTile /> : <div role="listitem" className="contents"><AssistantTile /></div>}
       </div>
       {rules ? <RulesTile rules={rules} /> : null}
     </div>

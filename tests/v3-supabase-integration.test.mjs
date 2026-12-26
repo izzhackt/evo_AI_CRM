@@ -48,6 +48,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "command-palette-actions.ts", // #1085 (27.09.2026)
     "command-palette.ts", // #1085 (27.09.2026)
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026)
+    "contract-fields.ts", // «Договор» из карточки лида (466, 26.12.2026): чистые поля и метки без Supabase
     "country-curators-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "department-reports-source.ts", // «Отделы» во вкладке «Отчётов» (411, 08.12.2026): platform.department_reports_v1, session
     "department-reports-view.ts", // 08.12.2026: чистые правила вкладки «Отделы» без Supabase
@@ -63,6 +64,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "inbox-lead-pane.ts", // панель лида у чата «WhatsApp» (11.12.2026): чистая модель без Supabase
     "inbox-media-view.ts", // вид вложения во «WhatsApp» (Wazzup, 10.12.2026): чистое правило без Supabase
     "inbox-media.ts",
+    "inbox-notes-source.ts", // заметки по лиду в ленте чата (26.12.2026): readCaseNotes сотрудника
+    "inbox-notes.ts", // тип заметки ленты, без Supabase
     "inbox-presence.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "inbox-profile-link.ts",
     "inbox-quick-replies-actions.ts", // чат «WhatsApp» и командный чат (11.12.2026)
@@ -111,6 +114,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "requests-queue-source.ts",
     "requests-source.ts",
     "requests-view.ts",
+    "russian-amount.ts", // сумма прописью для «Договора» (26.12.2026): чистый модуль
     "sales-board-funnel.ts", // #1067 (26.09.2026)
     "sales-dynamics-source.ts", // #1067 (26.09.2026)
     "sales-evo-rate-source.ts", // «Курс EVO» отчёта продаж (427, 11.12.2026): platform.staff_sales_fx_rates_v1, session
@@ -119,6 +123,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "sales-register-page.ts", // «Отчёт продаж»: общие чтения прежнего и «Нового вида» (27.10.2026)
     "sales-register-source.ts",
     "sales-stage.ts",
+    "sales-unsorted-source.ts", // «Неразобранное» в воронке продаж (26.12.2026)
+    "sales-unsorted.ts", // «Неразобранное» в воронке продаж (26.12.2026)
     "settings-health.ts", // #1064 (26.09.2026)
     "settings-journal-contract.ts",
     "settings-next-journal.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
@@ -203,6 +209,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "funnel-source.ts",
     "inbox-calls-source.ts", // звонки в чате «WhatsApp» (26.12.2026): ворота перед telephony-lead-calls-source.ts
     "inbox-lead-pane-source.ts", // панель лида у чата «WhatsApp» (11.12.2026)
+    "inbox-notes-source.ts", // заметки по лиду в ленте чата (26.12.2026)
     "inbox-quick-replies-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "inbox-source.ts",
     "knowledge-library-source.ts", // #906 (20.09.2026)
@@ -239,6 +246,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "sales-handoff-source.ts",
     "sales-numbers-source.ts",
     "sales-register-source.ts",
+    "sales-unsorted-source.ts", // «Неразобранное» в воронке продаж (26.12.2026)
     "settings-source.ts",
     "staff-notification-source.ts",
     "staff-own-directions-source.ts", // свои направления сотрудника (393, 04.12.2026): RPC сотрудника от его имени

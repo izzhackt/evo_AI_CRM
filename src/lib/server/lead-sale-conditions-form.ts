@@ -9,7 +9,7 @@ export function decodeLeadSaleConditionsGroupForm(form: FormData): Readonly<{
   fields: Map<string, string>;
   commandForm: FormData;
 }> | null {
-  for (const group of ["sale", "wishes", "education", "conditions"] as const) {
+  for (const group of Object.keys(LEAD_SALE_CONDITION_GROUP_KEYS) as LeadSaleConditionsGroup[]) {
     const fields = exactActionStringFields(form, [
       "lead_id", "expected_revision", "request_id", "field_group", ...LEAD_SALE_CONDITION_GROUP_KEYS[group],
     ]);

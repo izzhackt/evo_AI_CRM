@@ -1,4 +1,4 @@
-import { MessageCircleMoreIcon, TrendingUpIcon } from "lucide-react";
+import { BotMessageSquareIcon, MessageCircleMoreIcon, TrendingUpIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -29,6 +29,7 @@ export function NextChatTile({ glyph, size = "sm", quiet = false, className }: R
       className={cn("flex shrink-0 items-center justify-center text-fg", look.box, quiet ? "bg-bg" : "border border-border bg-surface", className)}
     >
       {glyph.kind === "chat" ? <MessageCircleMoreIcon className={look.icon} strokeWidth={1.75} />
+        : glyph.kind === "assistant" ? <BotMessageSquareIcon className={look.icon} strokeWidth={1.75} />
         : glyph.kind === "trend" ? <TrendingUpIcon className={look.icon} strokeWidth={1.75} />
           : <span className={look.code}>{glyph.code}</span>}
     </span>

@@ -74,7 +74,7 @@ class OpsExit extends Error {
 const usage = (error: string): OpsExit => new OpsExit(2, error);
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-const COMMANDS: readonly string[] = ["set-key", "channels", "webhooks-get", "webhooks-patch", "bind-channel", "transport", "send", "replay"];
+const COMMANDS: readonly string[] = ["set-key", "channels", "webhooks-get", "webhooks-patch", "bind-channel", "bind-instagram", "transport", "send", "replay"];
 /** Столько событий за одну команду `replay` (предел чтения базы `whatsapp_intake_events_read_v1`). */
 const REPLAY_MAX_EVENTS = 100;
 /** Элементов в одном POST повтора: тело пакета остаётся далеко под пределом маршрута (1 МиБ). */
@@ -105,6 +105,11 @@ function summarizeChannel(channel: WazzupChannel, withId: boolean): Json {
     last4: wazzupChannelLast4(channel.plainId),
     state: channel.state,
   };
+}
+
+/** Имя аккаунта Instagram из `plainId` или из подтверждения: без «@», без учёта регистра. */
+function instagramAccount(value: string | null): string {
+  return (value ?? "").trim().replace(/^@/u, "").toLowerCase();
 }
 
 /** Что показать про адрес вебхука: наш адрес - путь и какой токен, чужой - только хост. Токен не возвращается. */
@@ -466,6 +471,36 @@ export async function runWazzupOps(
         return 0;
       }
 
+      case "bind-instagram": {
+        const parsed = parseArguments(args, ["confirm-account"], []);
+        if (parsed.positional.length !== 1) throw usage("channel_id_required");
+        const channelId = (parsed.positional[0] as string).toLowerCase();
+        if (!UUID_PATTERN.test(channelId)) throw usage("channel_id_invalid");
+        const wazzup = await vaultClient();
+        const channel = (await wazzup.listChannels()).find((item) => item.channelId === channelId);
+        if (channel === undefined) throw new OpsExit(1, "channel_not_found");
+        if (channel.transport !== "instagram") throw new OpsExit(1, "channel_transport_unsupported", { transport: channel.transport });
+        const account = instagramAccount(channel.plainId);
+        if (account === "") throw new OpsExit(1, "channel_account_unreadable");
+        // Привязка - только после того, как владелец назвал имя своего аккаунта Instagram.
+        const confirmed = parsed.flags.get("confirm-account");
+        if (confirmed === undefined) {
+          deps.print({ ok: false, error: "confirmation_required", channel: summarizeChannel(channel, true), hint: "repeat with --confirm-account <the Instagram account name the owner named>" });
+          return 2;
+        }
+        if (typeof confirmed !== "string") throw usage("flag_value_invalid");
+        if (instagramAccount(confirmed) !== account) throw new OpsExit(1, "account_mismatch");
+        const outcome = await service().client.schema("platform").rpc("wazzup_instagram_bind_v1", {
+          p_organization_id: service().config.organizationId,
+          p_channel_id: channelId,
+          p_request_id: randomUUID(),
+        });
+        const data = outcome.error ? null : outcome.data;
+        if (!isObject(data)) throw new OpsExit(1, "bind_failed", { reason: databaseCode(outcome.error) });
+        deps.print({ ok: true, command, channel: summarizeChannel(channel, true), replayed: data.replayed === true });
+        return 0;
+      }
+
       case "transport": {
         const parsed = parseArguments(args, ["ai-trigger", "gemini"], ["owner-approved"]);
         if (parsed.positional.length !== 1) throw usage("transport_required");
@@ -473,7 +508,8 @@ export async function runWazzupOps(
         if (transport !== "none" && transport !== "waha" && transport !== "wazzup") throw usage("transport_invalid");
         const aiTrigger = onOff(parsed, "ai-trigger");
         const gemini = onOff(parsed, "gemini");
-        // Gemini получает тексты чатов Wazzup только после отдельного «да» владельца (вопрос 13): включение требует признания.
+        // ИИ (Claude, для поиска Gemini) получает тексты чатов Wazzup только после отдельного «да» владельца (вопрос 13): включение
+        // требует признания. Имя флага `gemini` историческое: это «ИИ разрешён».
         if (gemini === true && !parsed.flags.has("owner-approved")) throw usage("owner_approval_required");
         if (gemini !== true && parsed.flags.has("owner-approved")) throw usage("unknown_flag");
         const outcome = await service().client.schema("platform").rpc("whatsapp_transport_configure_v1", {

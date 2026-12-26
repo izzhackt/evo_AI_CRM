@@ -334,9 +334,14 @@ test("хаб C: старт «Что поручить агентам?» — ти�
   // «Все агенты →», «Работа за 7 дней →», «Помощник в чате WhatsApp →»; на телефоне их строки нет, под примерами — одна «Все агенты →».
   assert.match(hub, /<main data-testid="v3-ai-agents" data-aia-view="start" class="v3-evi-bg /u, "фон старта — тот же узор, что у чата агента");
   assert.doesNotMatch(hub, /v3-aia-week-line|За 7 дней:|запусков ·|без ошибок/u, "строки чисел за 7 дней над стартом нет");
-  assert.match(hub, /<div class="hidden min-w-0 flex-wrap items-center gap-x-6 @2xl:ms-auto @2xl:flex"><a\b[^>]*data-testid="v3-aia-all"[^>]*>Все агенты<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><\/a><a\b[^>]*data-testid="v3-aia-week-link"[^>]*>Работа за 7 дней<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><\/a><a\b[^>]*data-testid="v3-aia-gemini"/u, "в верхней строке компьютера — три тихие ссылки со стрелкой");
+  assert.match(hub, /<div class="hidden min-w-0 flex-wrap items-center gap-x-6 @2xl:ms-auto @2xl:flex"><a\b[^>]*data-testid="v3-aia-all"[^>]*>Все агенты<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><\/a><a\b[^>]*data-testid="v3-aia-week-link"[^>]*>Работа за 7 дней<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><\/a><\/div>/u, "в верхней строке компьютера — две тихие ссылки со стрелкой");
   assert.equal(hrefOf(anchorOf(hub, "v3-aia-week-link")), "/ai-agents?view=week");
-  assert.match(anchorOf(hub, "v3-aia-gemini"), /href="\/ai-agent"/u, "помощник в чате WhatsApp — в верхней строке");
+  // Помощник в чате WhatsApp (решение владельца 26.12.2026) — плитка-ссылка в ряду агентов, только на компьютере; ссылки сверху нет.
+  assert.equal(anchorOf(hub, "v3-aia-gemini"), "", "тихой ссылки на помощника на старте нет");
+  const assistant = anchorOf(hub, "v3-aia-assistant");
+  assert.equal(hrefOf(assistant), "/ai-agent", "плитка помощника ведёт на его страницу");
+  assert.match(assistant, /\bhidden\b[^"]*@2xl:flex/u, "плитка помощника — только на компьютере");
+  assert.ok(hub.indexOf('data-testid="v3-aia-assistant"') > hub.indexOf('data-testid="v3-aia-picks"'), "плитка помощника — в ряду агентов");
   for (const gone of ["v3-aia-week-link-phone", "v3-aia-gemini-phone"]) assert.equal(anchorOf(hub, gone), "", `${gone}: на телефоне старта ссылки нет («без перегруза»)`);
   assert.equal(hrefOf(anchorOf(hub, "v3-aia-all-phone")), "/ai-agents?view=all", "на телефоне — одна «Все агенты →» под примерами");
   assert.match(hub, /<div class="mt-2 self-stretch px-1 @2xl:hidden"><a\b[^>]*data-testid="v3-aia-all-phone"/u);
@@ -501,7 +506,7 @@ test("хаб C, «Все агенты»: строка агента говори�
   // Ссылки строки — цели не меньше 44 px (пилюля 34 px внутри); на старте — тихие ссылки и «Посмотреть» в поле.
   for (const testid of ["v3-aia-ask-sales", "v3-aia-error-curator-cn", "v3-aia-write-rules"]) assert.match(anchorOf(idle, testid), /\bmin-h-1[12]\b/u, `${testid}: цель не ниже 44 px`);
   const start = strip(nextHub(F.available(F.LIST), true, false, NOW_VIEW));
-  for (const testid of ["v3-aia-gemini", "v3-aia-week-link", "v3-aia-all", "v3-aia-all-phone", "v3-aia-pending"]) assert.match(anchorOf(start, testid), /\bmin-h-11\b/u, `${testid}: цель не ниже 44 px`);
+  for (const testid of ["v3-aia-week-link", "v3-aia-all", "v3-aia-all-phone", "v3-aia-pending"]) assert.match(anchorOf(start, testid), /\bmin-h-11\b/u, `${testid}: цель не ниже 44 px`);
   assert.match(anchorOf(idle, "v3-aia-week-link"), /\bmin-h-11\b/u, "«Работа за 7 дней» в шапке «Всех агентов»: цель не ниже 44 px");
   // Последний запуск выбранного агента не удался: в поле — «Посмотреть» (тоже 44 px) в «Историю работы», читалке — чья ошибка.
   const failed = strip(nextHub(F.available(F.listVariant({ sales: { stats: { lastRunStatus: "failed" } } })), true, false));
@@ -1652,7 +1657,7 @@ test("фокус (ревью 30.11): курсор в поле старта и п
   assert.doesNotMatch(composer, /autoFocus/u, "атрибут autofocus не нужен: он сработал бы и на телефоне");
   // Порядок Tab: тихие ссылки сверху, пилюля, плитки — раньше поля в разметке (курсор в поле ничего не отнимает).
   const hub = strip(nextHub(F.available(F.LIST), true, false, NOW_VIEW));
-  assert.ok(["v3-aia-all", "v3-aia-week-link", "v3-aia-gemini", "v3-aia-pending", "v3-aia-picks", "v3-aia-hub-input"].map((id) => hub.indexOf(`data-testid="${id}"`)).every((at, index, all) => at > (all[index - 1] ?? -1)), "ссылки → пилюля → плитки → поле");
+  assert.ok(["v3-aia-all", "v3-aia-week-link", "v3-aia-pending", "v3-aia-picks", "v3-aia-assistant", "v3-aia-hub-input"].map((id) => hub.indexOf(`data-testid="${id}"`)).every((at, index, all) => at > (all[index - 1] ?? -1)), "ссылки → пилюля → плитки → поле");
   const workspace = read("src/components/staff/ai-agents/CommandWorkspace.tsx");
   assert.match(workspace, /focus: canRun && resume\.runId === null && hasFinePointer\(\),/u, "пустой чат, куда можно писать: курсор в поле; открытый разговор — нет");
   const field = read("src/components/staff/ai-agents/AgentComposer.tsx");

@@ -116,9 +116,9 @@ test("«Сегодня» → «Ждут вас»: название строки 
 
 test("воронка: карточка, как в amoCRM (25.12.2026), — имя и когда создан, ответственный, действие или «Без действия»; в строке списка этапа «Без действия» не пишется; номер не рвётся", async () => {
   const { cardBare, cardAction, cardNobody, rowBare, rowAction } = await load();
-  assert.equal(text(cardBare), "Номер +996 ••• 25 62 82 Сегодня 09:07 Ответственный: Айжан П. Без действия");
-  assert.equal(text(cardAction), "Номер +996 ••• 25 62 82 Сегодня 09:07 Ответственный: Айжан П. Позвонить");
-  assert.equal(text(cardNobody), "Номер +996 ••• 25 62 82 Сегодня 09:07 Ответственный: Не назначен Без действия");
+  assert.equal(text(cardBare), "Номер +996 ••• 25 62 82 Источник: звонок Сегодня 09:07 Ответственный: Айжан П. Без действия");
+  assert.equal(text(cardAction), "Номер +996 ••• 25 62 82 Источник: звонок Сегодня 09:07 Ответственный: Айжан П. Позвонить");
+  assert.equal(text(cardNobody), "Номер +996 ••• 25 62 82 Источник: звонок Сегодня 09:07 Ответственный: Не назначен Без действия");
   assert.match(cardBare, /<span class="whitespace-nowrap">\+996 ••• 25 62 82<\/span>/u, "the number is one unbreakable piece");
   assert.doesNotMatch(text(rowBare), /Без действия|Следующее действие:/u);
   assert.match(rowBare, /<span class="whitespace-nowrap">\+996 ••• 25 62 82<\/span>/u);

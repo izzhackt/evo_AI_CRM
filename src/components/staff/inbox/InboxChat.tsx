@@ -22,6 +22,7 @@ import {
 } from "@/lib/platform-provider-actions";
 import { freshCallIds, mergeInboxCalls, type InboxCalls } from "@/lib/v3/inbox-calls";
 import type { V3InboxSort, V3InboxTab } from "@/lib/v3/inbox-href";
+import type { InboxNote } from "@/lib/v3/inbox-notes";
 import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
@@ -34,6 +35,8 @@ import {
   WHATSAPP_CHAT_PENDING_LIMIT,
   WHATSAPP_CHAT_QUEUED_RETRY_LIMIT,
   WHATSAPP_CHAT_TEXT_LIMIT,
+  INSTAGRAM_CHAT_TEXT_LIMIT,
+  channelCopy,
   autoreplyOnBehalf,
   chatTextLength,
   chatTime,
@@ -65,6 +68,8 @@ import { InboxMessageMedia } from "./InboxMessageMedia";
 import { MessageAck } from "./MessageAck";
 import { InboxCallCard } from "./InboxCallCard";
 import { InboxEventRow } from "./InboxEventRow";
+import { InboxNoteCard } from "./InboxNoteCard";
+import { InboxNotePanel, InboxNoteToggle } from "./InboxNoteDock";
 import { feedEntries, newestFeedKey } from "./feed-entries";
 import { useInboxPulse } from "./useInboxPulse";
 
@@ -83,6 +88,12 @@ export type InboxChatData = Readonly<{
   events?: readonly LeadTimelineEvent[];
   /** Звонки лида; нет — не читались или телефония выключена. */
   calls?: InboxCalls | null;
+  /** Заметки по лиду; нет лида или права — пусто. */
+  notes?: readonly InboxNote[];
+  /** Поле «Добавить заметку»; null — писать заметку здесь нельзя. */
+  noteComposer?: Readonly<{ leadId: string; requestId: string }> | null;
+  /** Чат Instagram (472): ответ не длиннее 1000 знаков, без PDF и без ИИ. */
+  channel?: "instagram";
   readAt: string;
   pulse: string;
 }>;
@@ -191,6 +202,7 @@ function OutgoingStatus({
   onCheck,
   onRetry,
   onReturn,
+  instagram,
 }: Readonly<{
   bubble: OutgoingBubble;
   canAct: boolean;
@@ -199,6 +211,7 @@ function OutgoingStatus({
   onCheck: () => void;
   onRetry: () => void;
   onReturn: () => void;
+  instagram: boolean;
 }>) {
   const time = chatTime(bubble.at);
   // Текст автоответа (P4) — не текст сотрудника: в поле его не возвращаем. Подпись PDF тоже: из поля она ушла бы словами
@@ -261,7 +274,7 @@ function OutgoingStatus({
   if (bubble.state === "refused") {
     return (
       <StatusRow tone="danger" alert action={returnAction}>
-        {(bubble.refusal && SEND_REFUSAL_COPY[bubble.refusal]) ?? "Сообщение не отправлено."}
+        {channelCopy((bubble.refusal && SEND_REFUSAL_COPY[bubble.refusal]) ?? "Сообщение не отправлено.", instagram)}
       </StatusRow>
     );
   }
@@ -269,7 +282,7 @@ function OutgoingStatus({
     // Ссылку на файл готовим мы: такой отказ — не слово WhatsApp. До перечитывания ленты причина файла ещё неизвестна.
     const words = bubble.failureCode === "file_unavailable" ? "Не отправлено: не удалось подготовить файл. Выберите его заново через «/»"
       : isFile && !bubble.failureCode ? "Не отправлено" : "Не отправлено: WhatsApp отклонил сообщение";
-    return <StatusRow tone="danger" action={returnAction}>{words}</StatusRow>;
+    return <StatusRow tone="danger" action={returnAction}>{channelCopy(words, instagram)}</StatusRow>;
   }
   // unknown: проверка этой попытки без новой отправки. «Проверить» остаётся и
   // после «не найдено»: ранняя проверка может не увидеть сообщение, которое
@@ -299,8 +312,8 @@ function OutgoingStatus({
     >
       {checking ? "Проверяем…"
         : failed ? "Не удалось проверить — попробуйте позже."
-          : notFound && bubble.readbackSettled ? "В WhatsApp не найдено. Повторно не отправлялось"
-            : notFound ? "В WhatsApp пока не найдено — проверьте ещё раз через несколько минут"
+          : notFound && bubble.readbackSettled ? channelCopy("В WhatsApp не найдено. Повторно не отправлялось", instagram)
+            : notFound ? channelCopy("В WhatsApp пока не найдено — проверьте ещё раз через несколько минут", instagram)
               : "Результат неизвестен"}
     </StatusRow>
   );
@@ -314,6 +327,7 @@ function OutgoingBubbleRow(props: Readonly<{
   onCheck: () => void;
   onRetry: () => void;
   onReturn: () => void;
+  instagram: boolean;
 }>) {
   const { bubble } = props;
   const author = bubble.authorIsViewer ? "вы" : bubble.authorName ?? "сотрудник";
@@ -347,7 +361,8 @@ export function InboxChat({
   tab,
   storageScope,
   mediaAttachmentContext,
-  assistant = null,
+  assistant: offeredAssistant = null,
+  composerTask = null,
 }: Readonly<{
   conversationId: string;
   /** Подпись журнала для читалки: имя и номер, как их произносят («…, +996, скрыто, 12 46 64»). */
@@ -369,6 +384,8 @@ export function InboxChat({
    * нет права ai.agent.use.
    */
   assistant?: InboxAssistantConfig | null;
+  /** Кнопка «Задача» рядом с «Заметка» (карточка лида); на странице чатов её нет. */
+  composerTask?: ReactNode;
 }>) {
   const router = useRouter();
   const fieldId = useId();
@@ -416,8 +433,13 @@ export function InboxChat({
   const [checkFailed, setCheckFailed] = useState<readonly string[]>([]);
 
   const canSend = chat.replyAccess === "allowed" || chat.replyAccess === "attention";
+  // Чат Instagram (472): свой предел длины, без PDF и без ИИ.
+  const instagram = chat.channel === "instagram";
+  const textLimit = instagram ? INSTAGRAM_CHAT_TEXT_LIMIT : WHATSAPP_CHAT_TEXT_LIMIT;
+  const assistant = instagram ? null : offeredAssistant;
   /** Строка поля ответа, куда окно ИИ ставит свою кнопку. */
   const [aiSlot, setAiSlot] = useState<HTMLElement | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   const canAct = chat.replyAccess !== "no_permission" && chat.replyAccess !== "preview";
   const messageIds = useMemo(() => new Set(feed.known.map((message) => message.id)), [feed.known]);
   const inFlight = useMemo(() => new Set(store.inFlight), [store.inFlight]);
@@ -426,8 +448,8 @@ export function InboxChat({
     [chat.attempts, store.local, store.files, messageIds, inFlight, now],
   );
   const entries = useMemo(
-    () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls),
-    [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls],
+    () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls, chat.notes),
+    [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls, chat.notes],
   );
   const freshCalls = useMemo(() => freshCallIds(feed.calls?.calls ?? []), [feed.calls]);
   // События CRM и звонки не сообщения: «Новые сообщения» они не вызывают.
@@ -598,7 +620,7 @@ export function InboxChat({
     const text = normalizeChatText(store.draft);
     const file = store.file ?? null;
     const sourceMessageId = chat.latestInboundMessageId;
-    if ((!text && !file) || chatTextLength(text) > WHATSAPP_CHAT_TEXT_LIMIT || sourceMessageId === null) return;
+    if ((!text && !file) || chatTextLength(text) > textLimit || sourceMessageId === null) return;
     if (unresolvedLocalCount(store.local) >= WHATSAPP_CHAT_PENDING_LIMIT) return;
     const item = (body: string, attachment: LocalChatSend["file"]): LocalChatSend => ({
       requestId: crypto.randomUUID(),
@@ -816,6 +838,7 @@ export function InboxChat({
                 );
               }
               if (entry.kind === "event") return <InboxEventRow key={entry.key} event={entry.event} />;
+              if (entry.kind === "note") return <InboxNoteCard key={entry.key} note={entry.note} />;
               if (entry.kind === "call") {
                 return <InboxCallCard key={entry.key} call={entry.call} readAt={chat.readAt} defaultOpen={freshCalls.has(entry.call.callId)} />;
               }
@@ -833,6 +856,7 @@ export function InboxChat({
                   onCheck={() => { if (bubble.attemptId) void check(bubble.attemptId); }}
                   onRetry={() => retryBubble(bubble)}
                   onReturn={() => returnText(bubble)}
+                  instagram={instagram}
                 />
               );
             })}
@@ -873,6 +897,13 @@ export function InboxChat({
           Звонки не загрузились
         </p>
       ) : null}
+      {chat.noteComposer && noteOpen ? <InboxNotePanel {...chat.noteComposer} /> : null}
+      {(chat.noteComposer || composerTask) && !canSend ? (
+        <div className="flex shrink-0 gap-1 border-t border-border bg-surface px-2" data-testid="v3-inbox-note-row">
+          {chat.noteComposer ? <InboxNoteToggle open={noteOpen} onToggle={() => setNoteOpen((value) => !value)} /> : null}
+          {composerTask}
+        </div>
+      ) : null}
       {canSend ? (
         <InboxComposer
           fieldId={fieldId}
@@ -892,6 +923,12 @@ export function InboxChat({
           textareaRef={textarea}
           aiAdded={aiAdded > 0}
           aiSlotRef={assistant ? setAiSlot : undefined}
+          noteToggle={chat.noteComposer || composerTask ? <>
+            {chat.noteComposer ? <InboxNoteToggle open={noteOpen} onToggle={() => setNoteOpen((value) => !value)} /> : null}
+            {composerTask}
+          </> : null}
+          stackNarrow={Boolean(composerTask)}
+          instagram={instagram}
           disabled={chat.replyAccess === "attention"}
         >
           {chat.replyAccess === "attention" ? (
@@ -901,7 +938,7 @@ export function InboxChat({
             </p>
           ) : null}
           {notice && SEND_REFUSAL_COPY[notice] ? (
-            <p className="mb-2 t-body-compact text-danger" role="alert">{SEND_REFUSAL_COPY[notice]}</p>
+            <p className="mb-2 t-body-compact text-danger" role="alert">{channelCopy(SEND_REFUSAL_COPY[notice], instagram)}</p>
           ) : null}
           {blocked ? (
             <p className="mb-2 t-body-compact text-fg-2" role="status">

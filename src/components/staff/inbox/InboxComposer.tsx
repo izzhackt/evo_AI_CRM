@@ -7,6 +7,8 @@ import { AttachmentChip } from "./quick-replies/AttachmentChip";
 import { QuickReplyMenu } from "./quick-replies/QuickReplyMenu";
 import { useQuickReplies } from "./quick-replies/useQuickReplies";
 import {
+  INSTAGRAM_CHAT_COUNTER_FROM,
+  INSTAGRAM_CHAT_TEXT_LIMIT,
   WHATSAPP_CHAT_COUNTER_FROM,
   WHATSAPP_CHAT_TEXT_LIMIT,
   chatTextLength,
@@ -40,6 +42,9 @@ export function InboxComposer({
   aiAdded = false,
   disabled = false,
   aiSlotRef,
+  noteToggle,
+  stackNarrow = false,
+  instagram = false,
   children,
 }: Readonly<{
   fieldId: string;
@@ -58,17 +63,25 @@ export function InboxComposer({
   disabled?: boolean;
   /** Место слева от поля для кнопки «Помочь с ответом» (её рисует окно ИИ через портал); без него места нет. */
   aiSlotRef?: (element: HTMLSpanElement | null) => void;
+  /** «Заметка» слева от поля (есть только у лида); на карточке лида с ней и «Задача». */
+  noteToggle?: React.ReactNode;
+  /** Узкий чат (телефон): поле занимает строку, кнопки — строкой под ним. */
+  stackNarrow?: boolean;
+  /** Чат Instagram: не длиннее 1000 знаков и без PDF. */
+  instagram?: boolean;
   /** Строки под полем: отказ, предупреждение канала. */
   children?: React.ReactNode;
 }>) {
   const composing = useRef(false);
   // «/» открывает быстрые ответы из «Базы знаний» (решение владельца 11.12.2026); текст только вставляется в поле.
   const quick = useQuickReplies({
-    value, onChange, textareaRef, disabled,
+    value, onChange, textareaRef, disabled, textOnly: instagram,
     onPickFile: (reply) => onFileChange?.({ nodeId: reply.id, title: reply.title }),
   });
   const length = chatTextLength(value);
-  const tooLong = length > WHATSAPP_CHAT_TEXT_LIMIT;
+  const limit = instagram ? INSTAGRAM_CHAT_TEXT_LIMIT : WHATSAPP_CHAT_TEXT_LIMIT;
+  const counterFrom = instagram ? INSTAGRAM_CHAT_COUNTER_FROM : WHATSAPP_CHAT_COUNTER_FROM;
+  const tooLong = length > limit;
   const empty = value.trim().length === 0;
   const canSend = !disabled && (!empty || file !== null) && !tooLong && !blocked;
 
@@ -99,10 +112,13 @@ export function InboxComposer({
       {quick.open ? <QuickReplyMenu listId={quick.listId} items={quick.items} activeIndex={quick.activeIndex} message={quick.message} onPick={quick.pick} onHover={quick.hover} /> : null}
       {file ? <AttachmentChip title={file.title} onRemove={() => { onFileChange?.(null); textareaRef.current?.focus(); }} /> : null}
       {/* Фокус поля рисует рамка (одна полоса фокуса мира вокруг всего поля), а не сам textarea внутри неё. */}
+      {/* Контейнер только с `stackNarrow`: иначе `@`-запросы кнопок внутри (окно ИИ) сменили бы опору. */}
+      <div className={stackNarrow ? "@container/composer" : undefined}>
       <div
         data-ai-added={aiAdded || undefined}
-        className="flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
+        className={`flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring${stackNarrow ? " @max-md/composer:flex-wrap" : ""}`}>
         {aiSlotRef ? <span ref={aiSlotRef} className="flex shrink-0" /> : null}
+        {noteToggle}
         <label className="sr-only" htmlFor={fieldId}>Сообщение клиенту</label>
         <textarea
           id={fieldId}
@@ -112,10 +128,10 @@ export function InboxComposer({
           disabled={disabled}
           placeholder="Сообщение…"
           aria-invalid={tooLong || undefined}
-          aria-describedby={tooLong || length >= WHATSAPP_CHAT_COUNTER_FROM ? `${fieldId}-count` : undefined}
+          aria-describedby={tooLong || length >= counterFrom ? `${fieldId}-count` : undefined}
           data-composer-input=""
           {...quick.fieldProps}
-          className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3 disabled:cursor-not-allowed disabled:text-fg-3"
+          className={`min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3 disabled:cursor-not-allowed disabled:text-fg-3${stackNarrow ? " @max-md/composer:order-first @max-md/composer:basis-full" : ""}`}
           onChange={(event) => { onChange(event.target.value); quick.syncCaret(event.target.selectionStart); }}
           onSelect={(event) => quick.syncCaret(event.currentTarget.selectionStart)}
           onCompositionStart={() => { composing.current = true; }}
@@ -137,15 +153,16 @@ export function InboxComposer({
           type="submit"
           disabled={!canSend}
           aria-label="Отправить"
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3"
+          className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3${stackNarrow ? " @max-md/composer:ms-auto" : ""}`}
           data-testid="v3-inbox-send"
         >
           <Icon name="send" size={20} className="shrink-0" />
         </button>
       </div>
-      {tooLong || length >= WHATSAPP_CHAT_COUNTER_FROM ? (
+      </div>
+      {tooLong || length >= counterFrom ? (
         <p id={`${fieldId}-count`} className={`mt-1 text-end t-meta tabular-nums ${tooLong ? "text-danger" : "text-fg-3"}`} role={tooLong ? "alert" : undefined}>
-          {tooLong ? `Сократите до ${WHATSAPP_CHAT_TEXT_LIMIT} знаков: сейчас ${length}` : `${length} из ${WHATSAPP_CHAT_TEXT_LIMIT}`}
+          {tooLong ? `Сократите до ${limit} знаков: сейчас ${length}` : `${length} из ${limit}`}
         </p>
       ) : null}
     </form>

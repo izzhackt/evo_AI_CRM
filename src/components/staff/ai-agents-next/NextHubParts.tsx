@@ -1,4 +1,4 @@
-import { CheckIcon, MessageCircleMoreIcon, PowerOffIcon, TrendingUpIcon, TriangleAlertIcon } from "lucide-react";
+import { BotMessageSquareIcon, CheckIcon, MessageCircleMoreIcon, PowerOffIcon, TrendingUpIcon, TriangleAlertIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,9 +13,9 @@ const TILE = {
   pick: "v3-aia-tile size-14 rounded-[18px] border border-border bg-surface transition-[border-color,transform] duration-150 group-hover/tile:-translate-y-px group-hover/tile:border-border-strong group-aria-pressed/tile:outline-2 group-aria-pressed/tile:outline-offset-[3px] group-aria-pressed/tile:outline-fg motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0",
 } as const;
 const ICON = {
-  row: { chat: "size-[22px]", trend: "size-6", code: "t-caption" },
+  row: { chat: "size-[22px]", assistant: "size-[22px]", trend: "size-6", code: "t-caption" },
   // Без разрядки: положительный `letter-spacing` в разделе запрещён (tests/v3-brand-design.test.mjs); кегль — со шкалы раздела.
-  pick: { chat: "size-6", trend: "size-[26px]", code: "text-sm leading-4 font-semibold" },
+  pick: { chat: "size-6", assistant: "size-6", trend: "size-[26px]", code: "text-sm leading-4 font-semibold" },
 } as const;
 
 /**
@@ -34,6 +34,7 @@ export function NextHubTile({ glyph, size = "row", muted = false, className }: R
       className={cn("flex shrink-0 items-center justify-center", muted ? "text-fg-3" : "text-fg", TILE[size], muted && "border-dashed border-border-strong bg-transparent", className)}
     >
       {glyph.kind === "chat" ? <MessageCircleMoreIcon className={icon.chat} strokeWidth={1.75} />
+        : glyph.kind === "assistant" ? <BotMessageSquareIcon className={icon.assistant} strokeWidth={1.75} />
         : glyph.kind === "trend" ? <TrendingUpIcon className={icon.trend} strokeWidth={1.6} />
           : <span className={icon.code}>{glyph.code}</span>}
     </span>

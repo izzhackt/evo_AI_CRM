@@ -33,8 +33,9 @@ export function v3InboxMediaTitle(media: Readonly<{
   return { text: (showFileName ? media.fileName : null) ?? media.kindLabel, showFileName };
 }
 
-// Метка вложения в тексте сообщения Wazzup (миграция 325, wazzup_message_content): «📎 Фото — откройте в WhatsApp продаж».
-const WAZZUP_MEDIA_PLACEHOLDER = /^📎 [^\n]* — откройте в WhatsApp продаж\n?/u;
+// Метка вложения в тексте сообщения Wazzup (миграция 325, wazzup_message_content): «📎 Фото — откройте в WhatsApp продаж»,
+// в чате Instagram — «откройте в Instagram» (472).
+const WAZZUP_MEDIA_PLACEHOLDER = /^📎 [^\n]* — откройте в (?:WhatsApp продаж|Instagram)\n?/u;
 
 /** Текст сообщения без метки-заглушки, когда рядом показано само вложение; подпись клиента остаётся. */
 export function v3InboxCaptionWithoutPlaceholder(body: string, hasMedia: boolean): string {

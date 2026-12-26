@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import type {
   InboxChatModel,
   InboxConversation,
@@ -30,7 +32,7 @@ import { isFreshWorkingWahaSession } from "@/lib/provider-display-status";
 import { isPlatformWahaIngressEnabled } from "@/lib/server/platform-waha-ingress-config";
 import { isPlatformWazzupIngressEnabled } from "@/lib/server/platform-wazzup-ingress-config";
 import { readPlatformWhatsAppTransport, type PlatformWhatsAppTransport } from "@/lib/platform-whatsapp-transport";
-import { wazzupInboxChannelState } from "@/lib/v3/wazzup-words";
+import { wazzupChatChannelState, wazzupInboxChannelState } from "@/lib/v3/wazzup-words";
 import { withLivePlatformWahaHealth } from "@/lib/server/platform-waha-live-health";
 import { aiAutosendServerState } from "@/lib/server/ai-agent-send-config";
 import { aiAutosendAnswersHere } from "@/lib/v3/ai-agent-autosend";
@@ -40,6 +42,7 @@ import { textOnlyHits, type InboxMessageHit } from "@/lib/v3/inbox-search";
 import { inboxPresentationQueue, inboxReplyActor } from "@/lib/v3/inbox-access";
 import { inboxCallSignatureParts, toInboxCalls, type InboxCalls } from "@/lib/v3/inbox-calls";
 import { readInboxLeadCalls } from "@/lib/v3/inbox-calls-source";
+import { readInboxLeadNotes } from "@/lib/v3/inbox-notes-source";
 import {
   readV3InboxMediaAttachmentContext,
   toV3InboxMessageMedia,
@@ -49,7 +52,7 @@ import { readLeadHandoffStrip } from "@/lib/v3/sales-numbers-source";
 import { readLeadTimelineEvents } from "@/lib/v3/lead-timeline-source";
 import type { LeadCallsState } from "@/lib/v3/telephony-lead-calls";
 import type { LeadTimelineEvent } from "@/lib/v3/lead-timeline";
-import { whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
+import { chatChannel, whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
 import { readWhatsAppContacts } from "@/lib/v3/whatsapp-contact-source";
 import { stagePhase } from "@/lib/v3/stages";
 import { salesStage } from "@/lib/sales-pipeline-steps";
@@ -189,6 +192,7 @@ function toInboxConversation(
     id: summary.id,
     person: title.name,
     phone: title.phone,
+    ...(title.channel ? { channel: title.channel } : {}),
     queue: summary.queue,
     status: summary.status,
     updatedAt: formatInboxTime(summary.sortAt),
@@ -381,6 +385,81 @@ function toInboxMessageHit(
  * is always the latest customer message from the chat state (266), whatever
  * page of the transcript is shown.
  */
+/** Лента открытого диалога: один сборщик для «WhatsApp» и для карточки лида. */
+async function readThreadChat(
+  actor: ActivePlatformActor,
+  thread: NonNullable<Awaited<ReturnType<typeof getPlatformWhatsAppThread>>>,
+  channelStatusRead: Promise<InboxChannelStatus>,
+  readAt: string,
+) {
+  const [context, channelStatus, state] = await Promise.all([
+    getPlatformConversationCommandContext(actor, thread.conversation.id),
+    channelStatusRead,
+    getPlatformWhatsAppChatState(actor, thread.conversation.id),
+  ]);
+  if (
+    context === null
+    || context.conversationId !== thread.conversation.id
+    || context.studentCaseId !== thread.conversation.studentCaseId
+  ) {
+    throw new Error("V3 inbox is unavailable.");
+  }
+  const receiveOnly = conversationIsReceiveOnly(channelStatus.receiveOnly === true, thread.conversation.wahaSessionName);
+  // События CRM (миграция 432) — с тем же окном, что у сообщений: от самого раннего загруженного, если выше есть ещё.
+  const timelineFrom = thread.nextMessageCursor !== null ? thread.messages[0]?.createdAt ?? null : null;
+  // Звонки — без окна: тот же запрос, что у опроса, иначе подписи разошлись бы. Ранние лента прячет сама; так же и заметки.
+  const [stage, autoreplyAtNight, events, calls, notes] = await Promise.all([
+    readStage(actor, context.canonicalLeadId),
+    readAutoreplyAtNight(actor, thread.conversation.id, receiveOnly),
+    readLeadTimelineEvents(actor, context.canonicalLeadId, timelineFrom),
+    readInboxLeadCalls(actor, context.canonicalLeadId),
+    readInboxLeadNotes(actor, context.canonicalLeadId),
+  ]);
+  const viaWazzup = thread.conversation.wahaSessionName === null;
+  const channel = chatChannel(thread.conversation.subject);
+  const channelState: InboxChannelStatus["channelState"] =
+    wazzupChatChannelState(channel, channelStatus.channelState, isPlatformWazzupIngressEnabled());
+  const chat: InboxChatModel = Object.freeze({
+    messages: Object.freeze(thread.messages.map((message) => toInboxChatMessage(message, actor.membershipId, viaWazzup))),
+    hasOlder: thread.nextMessageCursor !== null,
+    attempts: Object.freeze(state.attempts.map((attempt) => toInboxChatAttempt(attempt, actor.membershipId))),
+    latestInboundMessageId: state.latestInboundMessageId,
+    replyAccess: replyAccessOf(actor, thread.conversation, state, channelState, channelStatus.receiveOnly === true, channelStatus.wazzupSend === true),
+    stage,
+    autoreplyAtNight,
+    events,
+    calls: toInboxCalls(calls, isStaffPreview(actor)),
+    notes,
+    noteComposer: context.canonicalLeadId !== null && !isStaffPreview(actor) && staffPresentationCan(actor, "sales.read")
+      ? Object.freeze({ leadId: context.canonicalLeadId, requestId: randomUUID() })
+      : null,
+    ...(channel ? { channel } : {}),
+    readAt,
+    pulse: inboxChatSignature(state, calls),
+  });
+  return { context, channelStatus: { ...channelStatus, channelState }, chat };
+}
+
+/** Лента чата на карточке лида (владелец 26.12.2026): та же, что в «WhatsApp», без списка чатов. null — чат не открыть. */
+export async function readLeadChat(actor: ActivePlatformActor, conversationId: string) {
+  const transportRead = readPlatformWhatsAppTransport(actor);
+  const presentationQueue = inboxPresentationQueue(actor);
+  const thread = await getPlatformWhatsAppThread(actor, conversationId, { pageSize: MESSAGE_PAGE_SIZE });
+  if (!thread || (presentationQueue !== undefined && thread.conversation.queue !== presentationQueue)) return null;
+  const { chat } = await readThreadChat(
+    actor,
+    thread,
+    readInboxChannelStatus(actor, transportRead, thread.conversation.wahaSessionName === "crm_primary"),
+    new Date().toISOString(),
+  );
+  const attachmentContext = await readV3InboxMediaAttachmentContext(actor, {
+    conversationId,
+    studentCaseId: thread.conversation.studentCaseId,
+    media: chat.messages.flatMap((message) => message.media),
+  });
+  return Object.freeze({ chat, attachmentContext });
+}
+
 export async function readInbox(
   actor: ActivePlatformActor,
   options: InboxReadOptions,
@@ -434,43 +513,10 @@ export async function readInbox(
   ]);
   const lastMessagesPromise = readLastMessages(actor, queue.rows.map((row) => row.id));
   if (thread) {
-    const [context, channelStatus, state, contacts] = await Promise.all([
-      getPlatformConversationCommandContext(actor, thread.conversation.id),
-      channelStatusPromise,
-      getPlatformWhatsAppChatState(actor, thread.conversation.id),
+    const [{ context, channelStatus, chat }, contacts] = await Promise.all([
+      readThreadChat(actor, thread, channelStatusPromise, readAt),
       contactsPromise,
     ]);
-    if (
-      context === null
-      || context.conversationId !== thread.conversation.id
-      || context.studentCaseId !== thread.conversation.studentCaseId
-    ) {
-      throw new Error("V3 inbox is unavailable.");
-    }
-    const receiveOnly = conversationIsReceiveOnly(channelStatus.receiveOnly === true, thread.conversation.wahaSessionName);
-    // События CRM (миграция 432) — с тем же окном, что у сообщений: от самого раннего загруженного, если выше есть ещё.
-    const timelineFrom = thread.nextMessageCursor !== null ? thread.messages[0]?.createdAt ?? null : null;
-    // Звонки — без окна: тот же запрос, что у опроса, иначе подписи разошлись бы. Ранние лента прячет сама.
-    const [stage, autoreplyAtNight, events, calls] = await Promise.all([
-      readStage(actor, context.canonicalLeadId),
-      readAutoreplyAtNight(actor, thread.conversation.id, receiveOnly),
-      readLeadTimelineEvents(actor, context.canonicalLeadId, timelineFrom),
-      readInboxLeadCalls(actor, context.canonicalLeadId),
-    ]);
-    const viaWazzup = thread.conversation.wahaSessionName === null;
-    const chat: InboxChatModel = Object.freeze({
-      messages: Object.freeze(thread.messages.map((message) => toInboxChatMessage(message, actor.membershipId, viaWazzup))),
-      hasOlder: thread.nextMessageCursor !== null,
-      attempts: Object.freeze(state.attempts.map((attempt) => toInboxChatAttempt(attempt, actor.membershipId))),
-      latestInboundMessageId: state.latestInboundMessageId,
-      replyAccess: replyAccessOf(actor, thread.conversation, state, channelStatus.channelState, channelStatus.receiveOnly === true, channelStatus.wazzupSend === true),
-      stage,
-      autoreplyAtNight,
-      events,
-      calls: toInboxCalls(calls, isStaffPreview(actor)),
-      readAt,
-      pulse: inboxChatSignature(state, calls),
-    });
 
     selected = Object.freeze({
       ...toInboxConversation(thread.conversation, options.queueCursor, filters, contacts.get(thread.conversation.id), undefined, readAt),

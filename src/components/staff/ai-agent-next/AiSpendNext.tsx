@@ -13,7 +13,7 @@ import type { AiAgentNextBody } from "./ai-agent-next-types";
 
 const KIND_WORD: Readonly<Record<string, string>> = { input: "вход", output: "выход", cached: "кэш", audio_input: "аудио", embedding: "эмбеддинги" };
 
-/** Смена цен Gemini по дням и моделям («С 1 ноября меняются цены…»): видит администратор — модели и цены устройство сервера. */
+/** Смена цен моделей по дням («С 1 ноября меняются цены…»): видит администратор — модели и цены устройство сервера. */
 function priceNotes(spend: AiSpend): readonly string[] {
   const byDay = new Map<string, Map<string, string[]>>();
   for (const change of spend.priceChanges) {
@@ -24,7 +24,7 @@ function priceNotes(spend: AiSpend): readonly string[] {
     models.set(change.model, parts);
     byDay.set(change.effectiveFrom, models);
   }
-  return [...byDay.entries()].map(([day, models]) => `С ${aiLongDate(day)} меняются цены Gemini за 1 млн токенов: ${[...models.entries()].map(([model, parts]) => `${model} — ${parts.join(", ")}`).join("; ")}.`);
+  return [...byDay.entries()].map(([day, models]) => `С ${aiLongDate(day)} меняются цены за 1 млн токенов: ${[...models.entries()].map(([model, parts]) => `${model} — ${parts.join(", ")}`).join("; ")}.`);
 }
 
 /**
@@ -55,7 +55,7 @@ export function AiSpendNext({ spend, settings, agentStatus, preview, capRequestI
                 ? <>Средняя цена ответа — <span className="tabular-nums text-fg">{formatUsd(data.averageAnswerUsd, data.monthEstimated)}</span> · {plural(data.answers, "ответ", "ответа", "ответов")} за месяц (с поиском).</>
                 : "Ответов в этом месяце ещё не было — средней цены нет."}
             </p>
-            <WidgetCard title="По назначению" help={anyEstimated ? "≈ — оценка: эмбеддинги и прерванные вызовы Gemini не сообщают точные токены." : undefined}>
+            <WidgetCard title="По назначению" help={anyEstimated ? "≈ — оценка: эмбеддинги и прерванные вызовы не сообщают точные токены." : undefined}>
               {groups.length === 0 ? <p className="t-body-compact text-fg-3">В этом месяце вызовов ещё не было.</p> : (
                 <div data-testid="v3-ai-spend-groups">
                   <ReportTable label="Расходы по назначению" minWidth="min-w-[20rem]" columns={["Назначение", "Вызовы", "Сумма"]}

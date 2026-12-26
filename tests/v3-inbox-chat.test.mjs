@@ -373,7 +373,7 @@ test("the chat imports no Gemini or amoCRM code; the AI window fills the slot on
   // «ИИ-агент» P1 (план §12.1): окно — у того, у кого есть ai.agent.use, не в просмотре роли.
   assert.match(read("src/app/(staff)/inbox/page.tsx"), /const assistant = !isStaffPreview\(actor\) && staffHasPermission\(actor, "ai\.agent\.use"\)/u);
   assert.match(read("src/app/(staff)/inbox/page.tsx"), /assistant=\{assistant\}/u);
-  assert.match(read("src/components/staff/inbox/InboxChat.tsx"), /\{assistant && canSend \? \(/u, "no window without the composer");
+  // «Окно только рядом с полем ответа» — поведением в tests/v3-quick-replies-send.test.mjs.
 });
 
 test("the request id is frozen until a definite answer: retries and reloads reuse it", () => {

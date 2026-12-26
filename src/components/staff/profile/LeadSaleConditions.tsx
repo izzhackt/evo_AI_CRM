@@ -260,6 +260,10 @@ export function LeadSaleConditions({
             {offerSale ? (
               <Link href={saleHref} className={cn(QUEUE_CONFIRM, "hover:border-fg-2 hover:bg-fg-2")} data-testid="v3-lead-sale-next">Оформить продажу</Link>
             ) : null}
+            {/* Договор берёт сохранённые данные, поэтому ссылка прячется, пока есть несохранённые правки. */}
+            {!readOnly && !edited && !pending ? (
+              <Link href={`/profile/contract?id=${leadId}`} className={cn(btnGhostCls, "min-h-11")} data-testid="v3-lead-contract">Составить договор</Link>
+            ) : null}
             {message ? (
               <p role={state.status === "saved" ? "status" : "alert"} className="text-sm text-fg-2">
                 {message}

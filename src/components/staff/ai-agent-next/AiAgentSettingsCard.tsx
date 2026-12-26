@@ -17,12 +17,13 @@ function statusLine(status: AiAgentStatus, showModel: boolean): Readonly<{ tone:
   if (status.state === "off") return { tone: "muted", text: "Помощник в чате не подключён к CRM на сервере." };
   if (status.state === "unavailable") return { tone: "warn", text: aiErrorCopy("agent_unavailable") };
   if (status.block) return { tone: "warn", text: aiErrorCopy(status.block) };
+  const [provider, providerConsole] = status.model?.startsWith("gemini-") ? ["Gemini", "Google Cloud"] : ["Claude", "Claude Console"];
   return status.keyAccepted
-    ? { tone: "ok", text: `Gemini принимает ключ EVO${showModel && status.model ? ` · модель ${status.model}` : ""}.` }
-    : { tone: "warn", text: "Gemini не принял ключ EVO — проверьте ключ в Google Cloud." };
+    ? { tone: "ok", text: `${provider} принимает ключ EVO${showModel && status.model ? ` · модель ${status.model}` : ""}.` }
+    : { tone: "warn", text: `${provider} не принял ключ EVO — проверьте ключ в ${providerConsole}.` };
 }
 
-/** «Память о клиенте» (P3): включает и выключает любой сотрудник с ai.agent.manage; без согласия на Gemini не включается, а выключение удаляет сводки всех клиентов. */
+/** «Память о клиенте» (P3): включает и выключает любой сотрудник с ai.agent.manage; без согласия администратора не включается, а выключение удаляет сводки всех клиентов. */
 function MemoryBlock({ settings, preview, requestId }: Readonly<{ settings: AiSettings; preview: boolean; requestId: string }>) {
   const copy = AI_MEMORY_SETTINGS_COPY;
   const consent = settings.consent.recorded;
@@ -34,7 +35,7 @@ function MemoryBlock({ settings, preview, requestId }: Readonly<{ settings: AiSe
       </div>
       <p className="max-w-[70ch] text-pretty t-body-compact text-fg-2">{copy.about}</p>
       {settings.memoryEnabled && !consent ? (
-        <p className="flex items-start gap-2 t-body-compact text-warn" data-testid="v3-ai-memory-no-consent"><AlertTriangleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />Без согласия на Gemini память не работает: сводки не собираются.</p>
+        <p className="flex items-start gap-2 t-body-compact text-warn" data-testid="v3-ai-memory-no-consent"><AlertTriangleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />Без согласия на передачу текстов ИИ память не работает: сводки не собираются.</p>
       ) : null}
       {settings.canManage && !preview ? <AiMemoryToggle enabled={settings.memoryEnabled} consentRecorded={consent} version={settings.version} requestId={requestId} action={saveAiMemoryAction} buttonClassName={AI_OUTLINE_BUTTON} /> : null}
     </section>
@@ -42,8 +43,8 @@ function MemoryBlock({ settings, preview, requestId }: Readonly<{ settings: AiSe
 }
 
 /**
- * «Агент и лимит»: подключён ли агент и принял ли Gemini ключ (на виду — это состояние работы), модели и лимит запросов (видит администратор), месячный
- * лимит расходов, согласие на передачу текстов в Gemini и его отзыв (отзыв ещё и выключает память и удаляет сводки — сказано рядом) и память о клиенте.
+ * «Агент и лимит»: подключён ли агент и принял ли поставщик модели ключ (на виду — это состояние работы), модели и лимит запросов (видит администратор), месячный
+ * лимит расходов, согласие на передачу текстов ИИ и его отзыв (отзыв ещё и выключает память и удаляет сводки — сказано рядом) и память о клиенте.
  */
 export function AiAgentSettingsCard({ settings, agentStatus, preview, capRequestId, revokeRequestId, memoryRequestId, retryHref }: Readonly<{
   settings: AiSettings | null; agentStatus: AiAgentStatus; preview: boolean; capRequestId: string; revokeRequestId: string; memoryRequestId: string; retryHref: string;
@@ -76,8 +77,8 @@ export function AiAgentSettingsCard({ settings, agentStatus, preview, capRequest
               : <p className="t-body-compact text-fg-2">Месячный лимит — {formatUsd(settings.monthlyCapUsd)}.</p>}
             <div className="grid gap-1 t-body-compact text-fg-2" data-testid="v3-ai-consent-line">
               <p>{settings.consent.recorded
-                ? `Согласие на передачу текстов в Gemini записано ${aiDateTime(settings.consent.at)}${settings.consent.byName ? ` · ${settings.consent.byName}` : ""}.`
-                : "Согласие на передачу текстов в Gemini не записано."}</p>
+                ? `Согласие на передачу текстов ИИ записано ${aiDateTime(settings.consent.at)}${settings.consent.byName ? ` · ${settings.consent.byName}` : ""}.`
+                : "Согласие на передачу текстов ИИ не записано."}</p>
               {settings.consent.recorded && settings.isAdmin && !preview ? (
                 <details data-testid="v3-ai-consent-revoke">
                   <summary className="inline-flex min-h-11 cursor-pointer list-none items-center t-label text-fg underline decoration-fg-3 underline-offset-4 hover:decoration-fg [&::-webkit-details-marker]:hidden">Отозвать согласие</summary>

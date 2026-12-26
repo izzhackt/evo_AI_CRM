@@ -63,6 +63,8 @@ export type WazzupTransportRead = Readonly<{
   geminiEnabled: boolean;
   /** Привязанный канал приёма (`wazzup_channels.channel_id`) или null, когда канал не привязан. */
   channelId: string | null;
+  /** Канал Instagram (472); ключа нет, пока он не привязан. */
+  instagramChannelId?: string;
 }>;
 
 const CHANNEL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -87,7 +89,12 @@ export function parseWazzupTransportRead(value: unknown): WazzupTransportRead | 
     if (typeof id !== "string" || !CHANNEL_UUID.test(id)) return null;
     channelId = id;
   }
-  return Object.freeze({ transport, aiTriggerEnabled: record.aiTriggerEnabled, geminiEnabled: record.geminiEnabled, channelId });
+  // Канал Instagram того же Wazzup (472): есть только после его привязки; негодное значение не ломает WhatsApp.
+  const instagram = record.instagramChannelId;
+  return Object.freeze({
+    transport, aiTriggerEnabled: record.aiTriggerEnabled, geminiEnabled: record.geminiEnabled, channelId,
+    ...(typeof instagram === "string" && CHANNEL_UUID.test(instagram) ? { instagramChannelId: instagram } : {}),
+  });
 }
 
 /**

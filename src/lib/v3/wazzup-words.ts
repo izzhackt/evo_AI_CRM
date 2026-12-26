@@ -104,6 +104,19 @@ export function wazzupInboxChannelState(
   return intakeEnabled ? "ready" : "intake_off";
 }
 
+/**
+ * Состояние для открытого чата. Чат Instagram идёт своим каналом: что с номером WhatsApp, ему не указ, а канал
+ * Instagram при отправке проверяет база. Общее для обоих (приём выключен, состояние не прочиталось) остаётся.
+ */
+export function wazzupChatChannelState<State extends string>(
+  channel: "instagram" | undefined,
+  state: State,
+  intakeEnabled: boolean,
+): State | "ready" | "intake_off" {
+  if (channel !== "instagram" || (state !== "attention" && state !== "unknown")) return state;
+  return intakeEnabled ? "ready" : "intake_off";
+}
+
 export type WazzupCardRow = Readonly<{ label: string; value: string }>;
 
 /**

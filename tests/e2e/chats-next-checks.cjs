@@ -437,7 +437,9 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     for (const name of ["inbox-chat-attention", "inbox-wazzup-attention"]) {
       const session = await open(name, "d1280");
       const line = session.page.locator("[data-testid=v3-inbox-thread-channel]");
-      report(`${name}: the warning is visible in the thread header`, await line.isVisible() && /WhatsApp требует проверки/u.test(await line.innerText()), await line.innerText());
+      // Строки в шапке может не быть: это провал проверки, а не обрыв всего прогона.
+      const words = await line.isVisible() ? await line.innerText() : "no header line";
+      report(`${name}: the warning is visible in the thread header`, /WhatsApp требует проверки/u.test(words), words);
       await session.context.close();
     }
   }

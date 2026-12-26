@@ -6,13 +6,15 @@ import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { DueWordView } from "@/components/staff/queue/due-bucket";
 import { shortPersonName } from "@/components/staff/queue/person-name";
+import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
+import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
 import { leadCreatedWord, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
 
 /**
  * Карточка лида, как в воронке amoCRM (просьба владельца 25.12.2026): три строки на своих местах у каждого лида. Имя и день, когда лид
- * создан; под именем — ответственный (коротким именем, без круга с инициалами — решение 07.12.2026; виден и под фильтром «Мои»);
+ * создан, перед днём — значок источника (26.12.2026); у ответственного — точка его цвета; под именем — ответственный (коротким именем, без круга с инициалами — решение 07.12.2026; виден и под фильтром «Мои»);
  * внизу — следующее действие и его срок справа, без действия — «Без действия», то же слово, что в фильтре «Срок». Возраст этапа — только в
  * панели лида. Нажимается вся карточка: ссылка растянута на неё. На `data-testid` и `data-lead-*` опираются возврат фокуса, переходы из
  * «Сегодня» и стенды.
@@ -49,11 +51,14 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
           <UnbrokenPhone text={leadLabel(lead)} />
           {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
         </Link>
-        <time dateTime={lead.createdAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.createdAt, today)}</time>
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
+          <LeadSourceIcon source={lead.source} />
+          <time dateTime={lead.createdAt} className="whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.createdAt, today)}</time>
+        </span>
       </p>
       <p className="min-w-0 truncate t-label text-fg-2">
         <span className="sr-only">Ответственный: </span>
-        {owner ? <span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span> : "Не назначен"}
+        {owner ? <><OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /><span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span></> : "Не назначен"}
       </p>
       {terminal ? null : (
         <p className="flex min-w-0 items-baseline justify-end gap-2 t-meta">

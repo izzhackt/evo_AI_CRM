@@ -56,6 +56,7 @@ export function DialButton({
   iconOnly = false,
   sharedHint = false,
   ghost = false,
+  display = null,
 }: Readonly<{
   leadId: string;
   /** Сотрудник сопоставлен с пользователем ВАТС (иначе набор всё равно откажет). */
@@ -69,6 +70,8 @@ export function DialButton({
   sharedHint?: boolean;
   /** Без рамки (шапка открытого чата): подпись видна от ширины области `@2xl`, уже — только значок с тем же именем. */
   ghost?: boolean;
+  /** Номер вместо слова «Позвонить» на кнопке во всю ширину (карточка лида): нажатие по номеру звонит. */
+  display?: string | null;
 }>) {
   const ownHintId = useId();
   const hintId = sharedHint ? DIAL_LIST_HINT_ID : ownHintId;
@@ -150,14 +153,14 @@ export function DialButton({
   const busy = pending || cooling;
   const label = pending ? DIAL_COPY.busy : DIAL_COPY.button;
   // Имя для читалки: слово «Позвонить» и кому. Узкая кнопка (только значок) без имени клиента не говорит, куда звонит.
-  const accessibleName = dialAccessibleName(variant, pending, subject);
+  const accessibleName = display && !pending ? `${DIAL_COPY.button} ${display}` : dialAccessibleName(variant, pending, subject);
   return (
     <>
       <button
         ref={button}
         type="button"
         style={{ anchorName } as CSSProperties}
-        className={variant === "row" ? ROW_CLASS : ghost ? GHOST_CLASS : ACTION_CLASS}
+        className={variant === "row" ? ROW_CLASS : ghost ? GHOST_CLASS : display ? `${ACTION_CLASS} w-full tabular-nums` : ACTION_CLASS}
         disabled={busy}
         aria-disabled={!mapped ? true : undefined}
         aria-describedby={hintId}
@@ -167,7 +170,7 @@ export function DialButton({
         onClick={() => void press()}
       >
         <Icon name="phone" size={variant === "row" ? 20 : 18} className="shrink-0" />
-        {variant === "action" ? <span className={iconOnly ? "sr-only" : ghost ? "sr-only @2xl:not-sr-only" : "sr-only sm:not-sr-only"}>{label}</span> : null}
+        {variant === "action" ? <span className={display ? undefined : iconOnly ? "sr-only" : ghost ? "sr-only @2xl:not-sr-only" : "sr-only sm:not-sr-only"}>{display && !pending ? display : label}</span> : null}
       </button>
       {sharedHint ? null : <span id={hintId} className="sr-only">{DIAL_ABOUT}</span>}
       <span role="status" aria-live="polite" className="sr-only">{note}</span>

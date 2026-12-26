@@ -29,8 +29,10 @@ export type InboxConversation = Readonly<{
    * «WhatsApp»; без номера (не WhatsApp-чат, номер неизвестен) — тема чата.
    */
   person: string;
-  /** Полный «+996 555 12 46 64» (416); ответ базы до 416 — маска «+996 ••• 12 46 64» (278). */
+  /** Полный «+996 555 12 46 64» (416); ответ базы до 416 — маска «+996 ••• 12 46 64» (278). Instagram — «Instagram @ник». */
   phone: string | null;
+  /** Чат Instagram через тот же Wazzup (472): значок в списке, ответ без PDF и без ИИ. */
+  channel?: "instagram";
   /** Kept for server command scope; intentionally not rendered as a raw role. */
   queue: "sales" | "admissions";
   /** Kept in the model; intentionally omitted while it adds no operator decision. */

@@ -528,16 +528,16 @@ export default async function ProfilePart({
     calls: leadCalls,
     dial: leadDial,
     openTasks: leadTasks,
-    // Есть чат и право на переписку — «Лента» показывает его вместе со звонками, заметками и задачами.
+    // Есть чат и право на переписку — колонка справа показывает его вместе со звонками, заметками и задачами.
     chat: staffPresentationCan(actor, "messaging.read") && leadSales.linkedConversations[0] ? (fallback, task) => (
-      <Suspense fallback={<Skeleton className="h-96 w-full rounded-card" />}>
+      <Suspense fallback={<Skeleton className="h-96 w-full rounded-card @4xl:min-h-0 @4xl:flex-1" />}>
         <LeadChatFeed
           actor={actor}
           conversationId={leadSales.linkedConversations[0].conversationId}
           person={view.profile.person}
           extras={!isStaffPreview(actor) ? (
             <Suspense fallback={null}>
-              <WebsiteLeadSubmissions actor={actor} leadId={profileLeadId!} />
+              <WebsiteLeadSubmissions actor={actor} leadId={profileLeadId!} scrollList />
             </Suspense>
           ) : null}
           task={task}
@@ -558,7 +558,7 @@ export default async function ProfilePart({
     ) : null,
     submissions: !isStaffPreview(actor) ? (
       <Suspense fallback={<p role="status" className="t-body-compact text-fg-2">Загружаем заявки с сайта…</p>}>
-        <WebsiteLeadSubmissions actor={actor} leadId={view.details.routeTarget.leadId} />
+        <WebsiteLeadSubmissions actor={actor} leadId={view.details.routeTarget.leadId} scrollList />
       </Suspense>
     ) : null,
     hrefFor,
@@ -635,7 +635,7 @@ export default async function ProfilePart({
               packetApplicationId={singleSearchParam(params.packet_application) ?? null} nextUi={nextParts !== null} /> : undefined}
             caseHeader={nextParts?.header ?? caseParts?.header ?? leadParts?.header ?? undefined}
             caseOverview={nextParts?.overview ?? caseParts?.overview ?? leadParts?.overview ?? undefined}
-            caseOverviewWith={caseNext?.overviewWith}
+            caseOverviewWith={nextParts?.overviewWith}
             caseHistory={caseNext?.history ?? undefined}
             nextUi={nextParts !== null}
             draft={view.details}

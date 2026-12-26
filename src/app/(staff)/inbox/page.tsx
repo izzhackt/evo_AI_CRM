@@ -19,7 +19,7 @@ import { readInboxLeadPane } from "@/lib/v3/inbox-lead-pane-source";
 import { readInbox } from "@/lib/v3/inbox-source";
 import { DIAL_OFF, type DialOptions } from "@/lib/v3/telephony-dial";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
-import { aiAgentFeatureOn } from "@/lib/server/ai-agent-internal-auth";
+import { inboxAssistantConfig } from "@/lib/server/inbox-assistant";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "WhatsApp" };
@@ -122,9 +122,7 @@ export default async function InboxPart({
 
   // Окно ИИ: право — подсказка меню; доступ к диалогу, согласие и лимиты решает
   // база по каждому запросу. Без секрета агента окно говорит «не подключён».
-  const assistant = !isStaffPreview(actor) && staffHasPermission(actor, "ai.agent.use")
-    ? { featureOn: aiAgentFeatureOn() }
-    : null;
+  const assistant = inboxAssistantConfig(actor);
 
   // Не подключён и пусто: считать нечего, числа в заголовке нет. Подключает
   // Администратор — только ему ссылка на Настройки (не в просмотре роли).

@@ -4,9 +4,10 @@ import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import type { PlatformSalesOwnerOption, PlatformSalesWorkflowLead } from "@/lib/platform-sales-contract";
 
+import { FIELD_BUTTON, FIELD_LINK } from "./lead-field-styles";
+import { LeadSelect } from "./LeadSelect";
 import { useLeadWorkflow, WORKFLOW_ERRORS } from "./useLeadWorkflow";
 
 /** «Ведёт»: выбор в строке. Передать чужого лида другому можно только с причиной (то же правило, что у панели доски). */
@@ -38,13 +39,13 @@ export function LeadOwnerField({ lead, options }: Readonly<{
     save({ owner: choice, reason });
   };
 
-  if (!options) return <span className="t-body-compact text-fg">{lead.currentOwnerDisplayName ?? "не назначен"}</span>;
+  if (!options) return <span className="flex min-h-8 items-center t-body-compact text-fg">{lead.currentOwnerDisplayName ?? "не назначен"}</span>;
   const listed = options.some((option) => option.membershipId === current);
   return (
-    <div className="grid min-w-0 gap-2" data-testid="v3-lead-owner">
-      <NativeSelect
+    // На 7 px левее колонки, как значения полей ниже (`FIELD_VALUE`).
+    <div className="-ml-[7px] grid min-w-0 gap-1.5" data-testid="v3-lead-owner">
+      <LeadSelect
         aria-label="Ведёт"
-        className="text-sm"
         value={choice}
         disabled={pending}
         onChange={(event) => {
@@ -56,20 +57,21 @@ export function LeadOwnerField({ lead, options }: Readonly<{
         <option value="">Не назначен</option>
         {current && !listed ? <option value={current}>{lead.currentOwnerDisplayName ?? "Текущий ответственный"}</option> : null}
         {options.map((option) => <option key={option.membershipId} value={option.membershipId}>{option.displayLabel}</option>)}
-      </NativeSelect>
+      </LeadSelect>
       {asking ? (
-        <form onSubmit={submit} className="grid gap-2" aria-busy={pending}>
-          <Input aria-label="Причина передачи" placeholder="Причина передачи" required maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+        <form onSubmit={submit} className="grid gap-1.5" aria-busy={pending}>
+          <Input aria-label="Причина передачи" placeholder="Причина передачи" required maxLength={500} className="h-8 px-1.5 text-sm pointer-coarse:min-h-11"
+            value={reason} onChange={(event) => setReason(event.target.value)} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Сохраняем…" : "Передать"}</Button>
-            <Button type="button" variant="ghost" disabled={pending} onClick={() => setChoice(current)}>Отмена</Button>
+            <Button type="submit" variant="secondary" className={FIELD_BUTTON} disabled={pending}>{pending ? "Сохраняем…" : "Передать"}</Button>
+            <Button type="button" variant="ghost" className={FIELD_BUTTON} disabled={pending} onClick={() => setChoice(current)}>Отмена</Button>
           </div>
         </form>
       ) : null}
       {error ? (
-        <p role="alert" className="t-meta text-danger">
+        <p role="alert" className="pl-[7px] t-meta text-danger">
           {error}{" "}
-          {state.status === "stale" ? <button type="button" className="inline-flex min-h-11 items-center underline underline-offset-4" onClick={refresh}>Обновить</button> : null}
+          {state.status === "stale" ? <button type="button" className={FIELD_LINK} onClick={refresh}>Обновить</button> : null}
         </p>
       ) : null}
     </div>

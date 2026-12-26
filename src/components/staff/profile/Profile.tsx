@@ -164,7 +164,8 @@ export function Profile({
 
   return (
     <div
-      className="flex flex-col gap-4"
+      // Обзор лида занимает высоту до низа окна (`data-profile-fill`, см. `ProfileNextShell`).
+      className="flex flex-col gap-4 @4xl:has-data-profile-fill:min-h-0 @4xl:has-data-profile-fill:flex-1"
       data-lead-id={profile.leadId}
       data-testid="v3-profile"
     >

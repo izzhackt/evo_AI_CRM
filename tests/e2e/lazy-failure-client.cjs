@@ -21,7 +21,7 @@ const { join, resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 const ROOT = resolve(__dirname, "../..");
-const FAILING = /[\\/](HelpTipImpl|FeedOverflowImpl|SectionTabsInPlaceImpl|TodayNextPage|RequestsNextPage|CalendarNextPage|FilesNext|KnowledgeNextPage|TeamChatNextPage|SettingsNextPage|MarketingNextPage|FinanceNextPage|AiAgentNextPage)\.tsx$/;
+const FAILING = /[\\/](HelpTipImpl|MoreSheetImpl|SectionTabsInPlaceImpl|TodayNextPage|RequestsNextPage|CalendarNextPage|FilesNext|KnowledgeNextPage|TeamChatNextPage|SettingsNextPage|MarketingNextPage|FinanceNextPage|AiAgentNextPage)\.tsx$/;
 
 /** Запись помощника отказа в `console.error`: приставка и сама ошибка (в тексте записи Chromium — её сообщение). */
 const isLazyLog = (text) => /Новый вид/u.test(text) && /ChunkLoadError/u.test(text);
@@ -33,7 +33,7 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { HelpTip } = require("@/components/kit/HelpTip");
 const { SectionTabsInPlace } = require("@/components/kit/SectionTabsInPlace");
-const { FeedOverflow } = require("@/components/staff/profile/next/FeedOverflow");
+const { MoreSheet } = require("@/components/staff/profile/next/MoreSheet");
 const { RequestsNextLazy } = require("@/components/staff/requests-next/RequestsNextLazy");
 const { TodayNextLazy } = require("@/components/staff/today-next/TodayNextLazy");
 const { CalendarNextLazy } = require("@/components/staff/calendar/next/CalendarNextLazy");
@@ -59,7 +59,7 @@ const screens = {
 };
 const widgets = h("main", { id: "page" }, h("p", { id: "alive" }, "Страница нарисована"),
   h(HelpTip, { label: "Пояснение: Тест" }, "Текст пояснения"),
-  h(FeedOverflow, { count: 3, title: "Лента" }, h("li", null, "строка")),
+  h(MoreSheet, { label: "Ещё 3", title: "История", ariaLabel: "Ещё 3 в карточке" }, h("p", null, "строка")),
   h(SectionTabsInPlace, { label: "Вкладки", tabs: [{ key: "a", label: "А", content: "один" }] }));
 createRoot(document.getElementById("root")).render(
   h(Boundary, null, h(React.Suspense, { fallback: h("p", { id: "suspense" }, "Загрузка") }, mode === "widgets" ? widgets : screens[mode])));
@@ -115,7 +115,7 @@ async function main() {
     const { page, errors, logged } = await open("widgets");
     report("widgets: the rendered page is not replaced by an error screen", (await page.locator("#boundary").count()) === 0 && (await page.locator("#alive").count()) === 1, await page.locator("#boundary").allTextContents());
     report("widgets: «?» stays as a named button", (await page.getByRole("button", { name: "Пояснение: Тест" }).count()) === 1, null);
-    report("widgets: «Ещё N» stays as a named button", (await page.getByRole("button", { name: "Ещё 3 в ленте" }).count()) === 1, null);
+    report("widgets: «Ещё N» stays as a named button", (await page.getByRole("button", { name: "Ещё 3 в карточке" }).count()) === 1, null);
     report("widgets: no uncaught page errors", errors.length === 0, errors);
     report("widgets: each of the three failures is written to console.error once", logged.filter(isLazyLog).length === 3, logged);
     await page.context().close();

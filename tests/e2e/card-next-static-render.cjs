@@ -12,21 +12,29 @@
  *   node tests/e2e/card-next-static-render.cjs --json
  *     → stdout: JSON [{ name, html }] — разметка рамки страницы и профиля без оболочки
  *       (для tests/ui-next-card.test.mjs, tests/cabinet-card.test.mjs, tests/lead-cabinet.test.mjs). Кроме дел и лидов (`case-*`,
- *       `lead-*`): `leadcab-*` — Lead 360 с «Кабинетом студента» в каждом состоянии (регистрация, дело, просмотр роли),
+ *       `lead-*`, в том числе `lead-chat` — с перепиской): `leadcab-*` — Lead 360 с «Кабинетом студента» в каждом состоянии (регистрация, дело, просмотр роли),
  *       `leadcab-old-*` — прежний обзор лида (`Profile` без частей лида), `settings-student-accounts` — «Настройки → Кабинеты студентов».
  *   node tests/e2e/card-next-static-render.cjs --screenshots [outDir]
  *     → снимки Playwright Chromium 1440×900, 1280×800 и 390×844 (во весь рост) и проверки (JSON-строки, при
- *       нарушении код 1): нет горизонтальной прокрутки, один `h1` с именем, нажимаемые кнопки ≥ 44 px, axe без
- *       нарушений на странице; в клиентской сборке — «Ещё N» ленты открывает панель внутри корня staff CRM с
- *       непрозрачной подложкой, Esc закрывает, фокус возвращается на кнопку. У лидов `leadcab-*` журнал раскрывает группу
+ *       нарушении код 1): нет горизонтальной прокрутки, один `h1` с именем, нажимаемые кнопки ≥ 44 px (поля лида мышью —
+ *       строки 32 px, не меньше 24), axe без нарушений на странице; у лида в две колонки страница не прокручивается и
+ *       поле ответа стоит у низа окна; в клиентской сборке переписки лида есть «Помочь с ответом». У лидов `leadcab-*` журнал раскрывает группу
  *       «Кабинет студента» до снимка и проверяет, что в ней ничего не выходит за край, а ссылки и кнопки — от 44 px.
  *       `--only=имя,имя` — только эти сценарии. По умолчанию outDir — .impeccable/review (не коммитится).
+ *   node tests/e2e/card-next-static-render.cjs --browser-checks
+ *     → только две последние проверки (для tests/ui-next-card.test.mjs): stdout `{ results: [{ check, ok, detail }] }`,
+ *       без Chromium — `{ skip }` (в CI, `EVO_REQUIRE_BROWSER=1`, — ошибка).
  */
 
-const { mkdirSync, writeFileSync } = require("node:fs");
+const { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
+// Переписка лида грузится `next/dynamic` — версией App Router; подключать раньше модулей страницы.
+require("./next-dynamic-alias.cjs");
 const { lazySettled } = require("./lazy-settled.cjs");
+const { renderSettled } = require("./render-settled.cjs");
+const { buildBundle, WRAP } = require("./card-tabs-client.cjs");
 
 // Модули-сценарии ставят require-hook для .ts/.tsx и подмену `@/`; они же отдают синтетику дела и лида.
 const cases = require("./case-static-render.cjs");
@@ -51,11 +59,13 @@ const CASE_SCENARIOS = ["admin", "curator-accept", "needs-curator", "closed-outc
   // «Кабинет студента» (03.12.2026): пять состояний карточки, запасное («дата входа не прочитана») и отказ базы.
   "curator-cabinet", "curator-cabinet-open", "cabinet-never", "cabinet-signed-in", "cabinet-closed", "cabinet-closed-none", "cabinet-refused", "cabinet-pending",
   "cabinet-blocked", "cabinet-preview"];
-// Лид с длинной лентой: больше пяти строк — «Ещё N» панелью.
+// Лид с длинной лентой: записей больше высоты колонки, прокручивается сама колонка.
 const NOTE_TEXTS = ["Созвонились: семья выбирает между двумя странами.", "Отправили список программ на почту.", "Родители просят перезвонить после работы.",
   "Уточнили бюджет: до 8 000 USD в год.", "Назначили консультацию на среду.", "Пришла заявка с сайта, перезвонить вечером."];
+// Запись 1 — самая новая (24.09), запись 18 — самая ранняя (07.09).
 leads.E4_LEADS["many"] = { ...leads.E4_LEADS.potential,
-  notes: NOTE_TEXTS.map((body, index) => ({ body, authorDisplayName: "Санжар Эскизов", createdAt: `2026-09-${String(24 - index).padStart(2, "0")}T09:40:00.000Z` })) };
+  notes: Array.from({ length: 18 }, (_, index) => ({ body: `${NOTE_TEXTS[index % NOTE_TEXTS.length]} (запись ${index + 1})`, authorDisplayName: "Санжар Эскизов",
+    createdAt: `2026-09-${String(24 - index).padStart(2, "0")}T09:40:00.000Z` })) };
 const LEAD_SCENARIOS = [["early", {}], ["potential", {}], ["handed", {}], ["many", {}], ["early", { calls: { status: "unavailable" } }], ["early", { next: null, due: null }],
   ["early", { dial: { status: "ready", mapped: true } }]];
 const leadKey = ([name, extra]) => `lead-${name}${extra.calls ? "-calls-unavailable" : extra.next === null ? "-no-step" : extra.dial ? "-dial" : ""}`;
@@ -99,6 +109,32 @@ const LEAD_CABINET_OLD = [
   ["leadcab-old-sales-approved", { actor: SALES_STAFF, application: registration("approved", { studentCaseId: cases.CASE_ID }) }],
   ["leadcab-old-readonly", { application: registration("pending"), sales: false }], ["leadcab-old-hidden", { sales: false }],
 ];
+
+// Переписка лида колонкой справа (`lead-chat`): настоящий `LeadChatColumn` с выдуманными сообщениями
+// (`chats-next-fixtures`) и настоящие «Заявки с сайта» с подменённым чтением. Чат ленивый, заявки асинхронны: сценарий
+// строится и рисуется после остальных.
+const CHAT_KEY = "lead-chat";
+const CHAT_CONVERSATION = uuid("67676767", 1);
+function chatData() {
+  const { waView } = require("./chats-next-fixtures.cjs");
+  const { chat } = waView({ chat: { replyAccess: "allowed", noteComposer: { leadId: leads.LEAD_ID, requestId: uuid("15151515", 2) } } }).selected;
+  return { data: { chat, attachmentContext: null }, storageScope: "synthetic:lead-card", conversationId: CHAT_CONVERSATION, person: "Алина Переданная" };
+}
+async function websiteSubmissions() {
+  src("lib/v3/website-lead-source.ts").readWebsiteLeadSubmissions = async () => [{ requestId: uuid("15151515", 1), createdAt: "2026-09-04T09:00:00.000Z",
+    name: "Алина Переданная", phone: "+996 000 000 002", age: 18, city: "Куала-Лумпур", country: "Malaysia", university: null }];
+  const { WebsiteLeadSubmissions } = src("components/staff/profile/WebsiteLeadSubmissions.tsx");
+  return WebsiteLeadSubmissions({ actor: leads.ADMIN, leadId: leads.LEAD_ID, scrollList: true });
+}
+async function chatScenarios() {
+  if (only !== null && !only.includes(CHAT_KEY)) return [];
+  const { LeadChatColumn } = src("components/staff/profile/LeadChatColumn.tsx");
+  const extras = await websiteSubmissions();
+  const chat = (_fallback, task) => createElement(LeadChatColumn, { ...chatData(), extras, task, assistant: { featureOn: true } });
+  return [{ ...leadScenario(["potential", { chat }], CHAT_KEY), lazy: true }];
+}
+/** Разметка сценария: с ленивым чатом — пока не устоится. */
+const markupOf = async (scenario, node) => scenario.lazy ? renderSettled(node) : renderToStaticMarkup(node);
 
 const EMPTY_IDS = Object.fromEntries(["contract", "firstPayment", "override", "handoff", "platformAccess", "saleConditions", "wishesCard", "educationCard", "conditionsCard"].map((key) => [key, ""]));
 
@@ -214,54 +250,109 @@ function worldPage(scenario, before = false) {
       scenario.panel ? createElement(Fragment, null, scenario.body, scenario.portal) : scenario.body));
 }
 
-// --- клиентская сборка «Ещё N» ленты -------------------------------------------------------------------
-const OVERFLOW_ENTRY = `
-const React = require("react");
-const { createRoot } = require("react-dom/client");
-const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime");
-const { FeedCard } = require("@/components/staff/profile/next/FeedCard");
-const { FeedNote, FeedEvent } = require("@/components/staff/profile/FeedRow");
-const h = React.createElement;
-const rows = Array.from({ length: 8 }, (_, index) => index % 2 === 0
-  ? h(FeedNote, { key: index, body: "Синтетическая заметка " + (index + 1), author: "Менеджер Синтетический", at: "2026-09-2" + index + "T09:00:00.000Z", label: "2" + index + ".09" })
-  : h(FeedEvent, { key: index, text: "Синтетическое событие " + (index + 1), at: "2026-09-2" + index + "T09:00:00.000Z", label: "2" + index + ".09", href: "#case-facts" }));
-const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {}, hmrRefresh() {} };
-createRoot(document.getElementById("root")).render(
-  h(AppRouterContext.Provider, { value: router },
-    h("div", { className: "v3-world", "data-surface": "staff", "data-ui": "next" },
-      h("main", { className: "mx-auto max-w-[760px] p-6" }, h("section", { id: "case-facts" }, "Сведения (цель ссылок в ленте)"), h("div", { style: { height: "1400px" } }),
-        h(FeedCard, { testId: "feed", listTestId: "feed-items", rows, empty: "Пусто" }), h("div", { style: { height: "600px" } })))));
-requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.dataset.ready = "true"; }));
-`;
+// --- проверки в Chromium: высота до низа окна и переписка лида после загрузки ---------------------------
+/** Две колонки: ширина области содержимого от 56rem (`@4xl`). */
+const FILL_VIEWPORTS = { d1440: { width: 1440, height: 900 }, d1280: { width: 1280, height: 800 } };
 
-const LINK_SHIM = `
-const React = require("react");
-function Link(props) {
-  const rest = {};
-  for (const [key, value] of Object.entries(props)) if (!["prefetch", "scroll", "replace", "shallow", "passHref", "legacyBehavior", "onNavigate"].includes(key)) rest[key] = value;
-  return React.createElement("a", rest);
-}
-module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;
-`;
-
-async function buildOverflowBundle(outFile) {
-  const esbuild = require("esbuild");
-  const plugin = {
-    name: "card-next-harness",
-    setup(build) {
-      build.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
-      build.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
-      build.onResolve({ filter: /^next\/link$/ }, () => ({ path: "next-link", namespace: "link" }));
-      build.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_SHIM, resolveDir: ROOT, loader: "js" }));
-      build.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
-    },
-  };
-  await esbuild.build({
-    stdin: { contents: OVERFLOW_ENTRY, resolveDir: ROOT, sourcefile: "card-next-entry.js", loader: "js" },
-    bundle: true, outfile: outFile, format: "iife", platform: "browser", target: "chrome120", jsx: "automatic",
-    tsconfig: join(ROOT, "tsconfig.json"), define: { "process.env.NODE_ENV": JSON.stringify("development") },
-    banner: { js: "var process = globalThis.process || { env: { NODE_ENV: \"development\" } }; var __dirname = \"/\";" }, plugins: [plugin], logLevel: "error",
+/**
+ * Лид в две колонки: страница не прокручивается, поле ответа (без переписки — поле заметки) у низа окна, левая колонка
+ * прокручивается сама до последнего поля и не обрезает рамку фокуса, у записей без переписки виден новый конец.
+ */
+async function fillReport(page, label, report) {
+  const size = await page.evaluate(() => {
+    const rect = (element) => element.getBoundingClientRect();
+    const column = document.querySelector("[data-testid=v3-lead-feed]");
+    const composer = column.querySelector("[data-testid=v3-inbox-composer], [data-testid=v3-lead-composer]");
+    const side = document.querySelector("[aria-label='Контакт и поля лида']");
+    const stream = column.querySelector("[role=region], [role=log]");
+    const newest = column.querySelector("[data-testid=v3-lead-feed-items] > li:last-child");
+    const area = rect(side);
+    const controls = [...side.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, summary")].filter((element) => element.checkVisibility());
+    const clippedRings = controls.filter((element) => rect(element).left < area.left + 4 || rect(element).right > area.right - 4)
+      .map((element) => element.textContent.trim().slice(0, 20) || element.tagName);
+    // Последнее поле достижимо прокруткой самой колонки.
+    side.scrollTop = side.scrollHeight;
+    const last = rect(controls.at(-1));
+    const lastReachable = last.top >= area.top - 1 && last.bottom <= area.bottom + 1;
+    side.scrollTop = 0;
+    return {
+      pageScroll: document.documentElement.scrollHeight - window.innerHeight,
+      composerGap: composer ? Math.round(window.innerHeight - rect(composer).bottom) : null,
+      sideGap: Math.round(window.innerHeight - area.bottom),
+      sideScrolls: side.scrollHeight > side.clientHeight + 1,
+      lastReachable,
+      clippedRings,
+      streamScrolls: stream ? stream.scrollHeight > stream.clientHeight + 1 : null,
+      newestVisible: newest === null ? null : rect(newest).bottom <= rect(stream).bottom + 1 && rect(newest).top >= rect(stream).top - 1,
+    };
   });
+  // Поле заметки стоит в белой полосе с отступом 12 px снизу.
+  report(`${label}: page does not scroll, the composer is at the window bottom`,
+    size.pageScroll <= 0 && size.composerGap !== null && size.composerGap >= -1 && size.composerGap <= 16, size);
+  report(`${label}: the left column stays inside the window, scrolls to its last field, focus rings are not clipped`,
+    size.sideGap >= -1 && size.lastReachable && size.clippedRings.length === 0, size);
+  if (size.newestVisible !== null) report(`${label}: the newest entry is in view without scrolling`, size.newestVisible, size);
+}
+
+/** Переписка лида после загрузки в браузере: «Помочь с ответом» (кнопка появляется только там), «Заметка» и «Задача». */
+async function assistantReport(browser, dir, css, report) {
+  const entry = `${WRAP}
+const { LeadChatColumn } = require("@/components/staff/profile/LeadChatColumn");
+mount(h(LeadChatColumn, { ...window.__CHAT, extras: null, task: h("button", { type: "button" }, "Задача"), assistant: { featureOn: true } }));
+`;
+  await buildBundle(entry, join(dir, "card-next-chat.js"), ROOT, join);
+  const path = join(dir, "card-next-chat.html");
+  const styles = [css, readFileSync(join(ROOT, "src/app/(staff)/ai-agent.css"), "utf8")].join("\n");
+  writeFileSync(path, `<!DOCTYPE html><html lang="ru" data-theme="light" class="h-full antialiased"><head><meta charset="utf-8" /><title>Переписка лида (синтетические данные)</title><style>${styles}</style></head><body class="min-h-full"><div id="root"></div><script>window.__CHAT = ${JSON.stringify(chatData()).replaceAll("<", "\\u003c")};</script><script src="card-next-chat.js"></script></body></html>`);
+  const context = await browser.newContext({ viewport: FILL_VIEWPORTS.d1440, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(pathToFileURL(path).href, { waitUntil: "load" });
+  await page.waitForSelector("html[data-ready=true]", { state: "attached", timeout: 15_000 });
+  const composer = page.getByTestId("v3-inbox-composer");
+  const trigger = composer.getByRole("button", { name: "Помочь с ответом — открыть помощника" });
+  const appeared = await trigger.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+  const found = { trigger: appeared, note: await composer.getByRole("button", { name: "Заметка" }).count(), task: await composer.getByRole("button", { name: "Задача" }).count() };
+  report("lead-chat: the loaded chat offers «Помочь с ответом», «Заметка» and «Задача» in the reply row", found.trigger && found.note === 1 && found.task === 1, found);
+  report("lead-chat: no browser errors", errors.length === 0, errors);
+  await context.close();
+}
+
+/** Только проверки выше, без снимков: `{ results }` или `{ skip }`, если Chromium не запустился (в CI — ошибка). */
+async function browserChecks() {
+  const { chromium } = require("playwright");
+  let browser;
+  try { browser = await chromium.launch(); } catch (error) {
+    if (process.env.EVO_REQUIRE_BROWSER === "1") throw error;
+    process.stdout.write(JSON.stringify({ skip: String(error.message).split("\n")[0] }));
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "card-next-"));
+  const results = [];
+  const report = (check, ok, detail) => results.push({ check, ok, detail });
+  try {
+    const css = await cases.compileCss();
+    // `lead-handed` — самая высокая карточка контакта («Передача» из нескольких строк), `lead-many` — длинные записи.
+    const picked = [...scenarios().filter((scenario) => ["lead-early", "lead-many", "lead-handed", "lead-early-calls-unavailable"].includes(scenario.name)), ...(await chatScenarios())];
+    for (const scenario of picked) {
+      const htmlPath = join(dir, `${scenario.name}.html`);
+      cases.writeHtml(htmlPath, scenario.name, css, await markupOf(scenario, inContexts(worldPage(scenario), scenario.pathname, scenario.search)));
+      for (const [key, viewport] of Object.entries(FILL_VIEWPORTS)) {
+        const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+        const page = await context.newPage();
+        await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
+        await cases.settle(page);
+        await fillReport(page, `${scenario.name} @${key}`, report);
+        await context.close();
+      }
+    }
+    await assistantReport(browser, dir, css, report);
+  } finally {
+    await browser.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  process.stdout.write(JSON.stringify({ results }));
 }
 
 const VIEWPORTS = {
@@ -285,9 +376,9 @@ async function screenshots() {
   };
 
   try {
-    for (const scenario of scenarios()) {
+    for (const scenario of [...scenarios(), ...(await chatScenarios())]) {
       const htmlPath = join(outDir, `card-next-${scenario.name}.html`);
-      cases.writeHtml(htmlPath, scenario.name, css, renderToStaticMarkup(inContexts(worldPage(scenario), scenario.pathname, scenario.search)));
+      cases.writeHtml(htmlPath, scenario.name, css, await markupOf(scenario, inContexts(worldPage(scenario), scenario.pathname, scenario.search)));
       for (const [key, options] of Object.entries(VIEWPORTS)) {
         const context = await browser.newContext({ ...options, reducedMotion: "reduce" });
         const page = await context.newPage();
@@ -295,25 +386,30 @@ async function screenshots() {
         page.on("pageerror", (error) => errors.push(error.message));
         await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
         await cases.settle(page);
+        const label = `${scenario.name} @${key}`;
+        // До `STATIC_NAV`: он меняет высоту бокового меню. У `leadcab-*` под страницей стоит ещё панель портала.
+        if (scenario.name.startsWith("lead") && !scenario.panel && key in FILL_VIEWPORTS) await fillReport(page, label, report);
         await page.addStyleTag({ content: cases.STATIC_NAV });
         await page.screenshot({ path: join(outDir, `card-next-${scenario.name}-${key}.png`), fullPage: true });
-        const label = `${scenario.name} @${key}`;
         report(`${label}: no browser errors`, errors.length === 0, errors);
         // В режиме телефона Chrome расширяет окно под содержимое: ширина считается от номинальной, а не от `clientWidth`.
         await page.evaluate((width) => { window.__nominalWidth = width; }, options.viewport.width);
         const metrics = await page.evaluate(() => {
           const visible = (element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden" && element.checkVisibility(); };
           const main = document.querySelector("main");
+          const coarse = window.matchMedia("(pointer: coarse)").matches;
           return {
             overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.__nominalWidth,
             h1: [...document.querySelectorAll("h1")].map((element) => element.textContent.trim()),
             // Кнопки и раскрытия виджетов — 44 px; значок «?» и ссылки в строках ленты (24 px, WCAG 2.5.8) — исключения.
+            // Поля лида мышью — строки 32 px (не меньше 24), на сенсорном экране тоже 44.
             small: [...main.querySelectorAll("button, summary, input:not([type=hidden]):not([type=checkbox]), select")]
               // Радио внутри подписи в 44 px: целью служит вся подпись (форма решения «Одобрить»/«Отклонить»).
               .filter((element) => visible(element) && !element.matches("[aria-label^=Пояснение]")
                 && !(element.matches("input[type=radio]") && (element.closest("label")?.getBoundingClientRect().height ?? 0) >= 44))
-              .map((element) => ({ text: (element.textContent || element.getAttribute("aria-label") || element.tagName).trim().slice(0, 30), h: Math.round(element.getBoundingClientRect().height) }))
-              .filter((box) => box.h < 44),
+              .map((element) => ({ text: (element.textContent || element.getAttribute("aria-label") || element.tagName).trim().slice(0, 30), h: Math.round(element.getBoundingClientRect().height),
+                min: !coarse && element.closest("[data-testid=v3-lead-fields]") ? 24 : 44 }))
+              .filter((box) => box.h < box.min),
             cards: document.querySelectorAll("[data-slot=card]").length,
             nestedCards: [...document.querySelectorAll("[data-slot=card] [data-slot=card]")].length,
             tabs: [...document.querySelectorAll('nav[aria-label="Разделы профиля"] a')].map((element) => element.textContent.trim()),
@@ -371,8 +467,9 @@ async function screenshots() {
         report(`${label}: no horizontal scroll`, metrics.overflow <= 0, metrics.overflow);
         report(`${label}: one h1 with the name`, metrics.h1.length === 1 && metrics.h1[0] === scenario.title, metrics.h1);
         report(`${label}: buttons >= 44px`, metrics.small.length === 0, metrics.small);
-        // У дела — сводка и виджеты; у лида сводки нет: контакт с шагом, лента и поля.
-        report(`${label}: widgets, no nested cards`, (scenario.name.startsWith("lead") || metrics.summary) && metrics.cards >= 3 && metrics.nestedCards === 0, { cards: metrics.cards, nested: metrics.nestedCards });
+        // У дела — сводка и виджеты; у лида сводки нет: карточки «контакт и шаг» и «поля», колонка справа без карточки.
+        const cardsNeeded = scenario.name.startsWith("lead") ? 2 : 3;
+        report(`${label}: widgets, no nested cards`, (scenario.name.startsWith("lead") || metrics.summary) && metrics.cards >= cardsNeeded && metrics.nestedCards === 0, { cards: metrics.cards, nested: metrics.nestedCards });
         report(`${label}: tab row is links`, scenario.oneTab ? metrics.tabs.length === 0 : metrics.tabs.length >= 2 && metrics.tabs[0] === "Обзор", metrics.tabs);
         if (metrics.tabNav) report(`${label}: profile tabs row is focusable (tabindex 0, data-tab-strip, takes focus)`, metrics.tabNav.tabIndex === "0" && metrics.tabNav.strip && metrics.tabNav.takesFocus, metrics.tabNav);
         if (key === "d1440" && metrics.tabs.length >= 2) {
@@ -460,50 +557,7 @@ async function screenshots() {
       }
     }
 
-    // Клиентская сборка «Ещё N»: панель, фокус, Esc.
-    await buildOverflowBundle(join(outDir, "card-next-bundle.js"));
-    const bundlePath = join(outDir, "card-next-overflow.html");
-    writeFileSync(bundlePath, `<!DOCTYPE html><html lang="ru" data-theme="light" class="h-full antialiased"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Лента (синтетические данные)</title><style>${css}</style></head><body class="min-h-full"><div id="root"></div><script src="card-next-bundle.js"></script></body></html>`);
-    for (const key of ["d1280", "m390"]) {
-      const context = await browser.newContext({ ...VIEWPORTS[key], reducedMotion: "reduce" });
-      const page = await context.newPage();
-      const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-      await page.goto(pathToFileURL(bundlePath).href, { waitUntil: "load" });
-      await page.waitForSelector("html[data-ready=true]", { state: "attached", timeout: 15_000 });
-      await lazySettled(page);
-      const shown = await page.locator("[data-testid=feed-items] > li").count();
-      const trigger = page.getByTestId("v3-feed-overflow");
-      report(`overflow @${key}: five rows on the page, button says how many are left`, shown === 5 && (await trigger.textContent()) === "Ещё 3", { shown });
-      await trigger.click();
-      await page.getByRole("dialog").waitFor();
-      const sheet = await page.evaluate(() => {
-        const element = document.querySelector("[data-slot=sheet-content]");
-        const background = getComputedStyle(element).backgroundColor;
-        return { insideWorld: Boolean(element.closest('.v3-world[data-ui="next"]')), opaque: !/rgba\(0, 0, 0, 0\)|transparent/u.test(background),
-          rows: element.querySelectorAll("[data-testid=v3-feed-overflow-items] > li").length, focusInside: Boolean(document.activeElement?.closest("[role=dialog]")) };
-      });
-      report(`overflow @${key}: panel inside the staff root, opaque, three rows, focus inside`, sheet.insideWorld && sheet.opaque && sheet.rows === 3 && sheet.focusInside, sheet);
-      await page.screenshot({ path: join(outDir, `card-next-overflow-${key}.png`) });
-      await page.keyboard.press("Escape");
-      await page.getByRole("dialog").waitFor({ state: "detached" });
-      await page.waitForTimeout(80); // Radix возвращает фокус отложенным вызовом уже после снятия панели
-      report(`overflow @${key}: Esc closes, focus returns to the button`, await trigger.evaluate((element) => element === document.activeElement), null);
-      // Ссылка строки на место этой же страницы закрывает панель, и страница остаётся у цели (фокус не тянет её назад к кнопке).
-      await trigger.click();
-      await page.getByRole("dialog").waitFor();
-      await page.getByRole("dialog").locator('a[href="#case-facts"]').first().click();
-      await page.getByRole("dialog").waitFor({ state: "detached" });
-      await page.waitForTimeout(150);
-      const jump = await page.evaluate(() => ({
-        hash: location.hash, dialogs: document.querySelectorAll("[role=dialog]").length, top: Math.round(document.getElementById("case-facts").getBoundingClientRect().top),
-        hidden: Boolean(document.querySelector("main")?.closest("[aria-hidden=true],[inert]")),
-      }));
-      report(`overflow @${key}: a same-page link closes the panel and the page stays at its target`, jump.hash === "#case-facts" && jump.dialogs === 0 && !jump.hidden && jump.top >= -2 && jump.top < 200, jump);
-      report(`overflow @${key}: no browser errors`, errors.length === 0, errors);
-      await context.close();
-    }
+    await assistantReport(browser, outDir, css, report);
   } finally {
     await browser.close();
   }
@@ -521,19 +575,27 @@ function interestWidgets() {
   }));
 }
 
-if (process.argv.includes("--json")) {
-  process.stdout.write(JSON.stringify([
-    ...scenarios().map((scenario) => ({ name: scenario.name, html: renderToStaticMarkup(inContexts(scenario.body, scenario.pathname, scenario.search)),
-      ...(scenario.portal ? { portal: renderToStaticMarkup(inContexts(scenario.portal, scenario.pathname, scenario.search)) } : {}) })),
-    ...interestWidgets(),
-    ...looseSurfaces().map(({ name, html }) => ({ name, html })),
-  ]));
-} else if (process.argv.includes("--screenshots")) {
-  screenshots().catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
-} else {
-  console.error("usage: card-next-static-render.cjs --json | --screenshots [outDir]");
+/** Разметка сценария для JSON: страница без оболочки и, у кабинета, панель портала. */
+const jsonPage = async (scenario) => ({ name: scenario.name, html: await markupOf(scenario, inContexts(scenario.body, scenario.pathname, scenario.search)),
+  ...(scenario.portal ? { portal: renderToStaticMarkup(inContexts(scenario.portal, scenario.pathname, scenario.search)) } : {}) });
+async function json() {
+  // Сначала всё без ленивого: после первого ожидания ленивые куски (`HelpTip`) загрузятся и рисовались бы иначе.
+  const pages = scenarios().map((scenario) => ({ name: scenario.name, html: renderToStaticMarkup(inContexts(scenario.body, scenario.pathname, scenario.search)),
+    ...(scenario.portal ? { portal: renderToStaticMarkup(inContexts(scenario.portal, scenario.pathname, scenario.search)) } : {}) }));
+  const widgets = interestWidgets();
+  const loose = looseSurfaces().map(({ name, html }) => ({ name, html }));
+  const chats = [];
+  for (const scenario of await chatScenarios()) chats.push(await jsonPage(scenario));
+  process.stdout.write(JSON.stringify([...pages, ...chats, ...widgets, ...loose]));
+}
+
+const mode = process.argv.includes("--json") ? json : process.argv.includes("--browser-checks") ? browserChecks
+  : process.argv.includes("--screenshots") ? screenshots : null;
+if (!mode) {
+  console.error("usage: card-next-static-render.cjs --json | --browser-checks | --screenshots [outDir]");
   process.exit(2);
 }
+mode().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

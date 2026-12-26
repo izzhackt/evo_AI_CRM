@@ -14,7 +14,8 @@ import {
   type SaleConditionCurrency,
 } from "@/lib/lead-sale-conditions-contract";
 import { salesReportHref } from "@/lib/v3/inbox-lead-pane";
-import { useSaleConditionsRevision } from "./LeadCardFieldsForm";
+import { QUEUE_CONFIRM } from "../queue/queue-buttons";
+import { submitKeepingValues, useSaleConditionsRevision } from "./LeadCardFieldsForm";
 
 const MESSAGES: Record<Exclude<SaveLeadSaleConditionsActionState["status"], "idle">, string> = {
   saved: "Сохранено.",
@@ -75,6 +76,8 @@ export function LeadSaleConditions({
   readOnly = false,
   quiet = false,
   bare = false,
+  today = null,
+  saleHref = null,
 }: {
   leadId: string;
   conditions: LeadSaleConditionsSnapshot;
@@ -87,26 +90,41 @@ export function LeadSaleConditions({
    * `#sale-conditions` у раскрытия, которое её держит.
    */
   bare?: boolean;
+  /**
+   * День организации для кнопки «Сегодня» у даты продажи; null — кнопки нет. Само поле ничем не заполняется:
+   * дата продажи решает, в какой месяц отчёта она попадёт, поэтому её ставит только человек.
+   */
+  today?: string | null;
+  /** «Оформить продажу» рядом с сохранением — когда стоимость и дата уже записаны; null — действия здесь нет. */
+  saleHref?: string | null;
 }) {
   const { revision, bump } = useSaleConditionsRevision();
   const [draft, setDraft] = useState(() => draftFrom(conditions));
+  // Правки после последней отправки и было ли в ней всё, что нужно продаже (стоимость и дата).
+  const [edited, setEdited] = useState(false);
+  const [sentComplete, setSentComplete] = useState(false);
   const [state, action, pending] = useActionState(
     saveLeadSaleConditionsGroupAction,
     { status: "idle", requestId, leadId, revision: null } as SaveLeadSaleConditionsActionState,
   );
-  const locked = readOnly || pending || state.status === "saved";
-  const update = (key: keyof Draft, value: string) => setDraft((previous) => ({ ...previous, [key]: value }));
+  const locked = readOnly || pending;
+  const update = (key: keyof Draft, value: string) => {
+    setEdited(true);
+    setDraft((previous) => ({ ...previous, [key]: value }));
+  };
+  const complete = state.status === "saved" ? sentComplete
+    : state.status === "idle" && conditions.serviceCostMinor !== null && conditions.signingDate !== null;
+  const offerSale = saleHref !== null && !edited && !pending && complete;
+  // «Сохранено.» — пока на экране то, что сохранено; после новой правки строка уходит.
+  const message = state.status === "idle" || (state.status === "saved" && (edited || pending)) ? null : MESSAGES[state.status];
 
   // No router.refresh()/remount on save: that used to remount all four
-  // sibling blocks (key={`…:${revision}`} in tabs.tsx), wiping whatever
-  // «Пожелания»/«Образование»/«Условия» had typed but not yet saved. We
+  // sibling blocks, wiping whatever they had typed but not yet saved. We
   // instead bump the shared revision context, so every block's next submit
-  // carries the fresh expected_revision; this block's own fields stay
-  // locked after its save (`locked` above) until the page is next
-  // refreshed. NOTE: the linked sales-register preview below
-  // (`conditions.linkedSalesRegister`) still reflects only the last SSR
-  // fetch and can go stale across saves until an explicit refresh —
-  // acceptable per review.
+  // (this one's too — the fields stay editable) carries the fresh
+  // expected_revision; a saved result also brings a new request_id. NOTE: the
+  // linked sales-register preview below (`conditions.linkedSalesRegister`)
+  // still reflects only the last SSR fetch.
   // On "stale"/"request_conflict" we deliberately do NOT auto-refresh
   // either: that would wipe the user's own unsaved draft here. The explicit
   // «Обновить» button below does it instead.
@@ -141,7 +159,16 @@ export function LeadSaleConditions({
             {conditions.linkedSalesRegister.archived ? " · в архиве" : ""}
           </p>
         ) : null}
-        <form action={action} className="space-y-4" aria-busy={pending}>
+        <form
+          action={action}
+          onSubmit={(event) => {
+            setEdited(false);
+            setSentComplete(draft.costAmount.trim() !== "" && draft.signingDate !== "");
+            submitKeepingValues(event, action);
+          }}
+          className="space-y-4"
+          aria-busy={pending}
+        >
           <input type="hidden" name="lead_id" value={leadId} />
           <input type="hidden" name="expected_revision" value={revision} />
           <input type="hidden" name="request_id" value={state.requestId} />
@@ -157,19 +184,26 @@ export function LeadSaleConditions({
               className={cn(inputCls, "min-h-11 w-full")}
             />
           </label>
-          <label className="block max-w-60">
-            <span className={fieldLabelCls}>Дата продажи</span>
-            <input
-              type="date"
-              name="signing_date"
-              value={draft.signingDate}
-              onChange={(event) => update("signingDate", event.target.value)}
-              min="1900-01-01"
-              max="2100-12-31"
-              disabled={locked}
-              className={cn(inputCls, "min-h-11 w-full font-mono text-sm")}
-            />
-          </label>
+          <div className="flex items-end gap-2">
+            <label className="block min-w-0 max-w-60 flex-1">
+              <span className={fieldLabelCls}>Дата продажи</span>
+              <input
+                type="date"
+                name="signing_date"
+                value={draft.signingDate}
+                onChange={(event) => update("signingDate", event.target.value)}
+                min="1900-01-01"
+                max="2100-12-31"
+                disabled={locked}
+                className={cn(inputCls, "min-h-11 w-full font-mono text-sm")}
+              />
+            </label>
+            {today && !readOnly ? (
+              <button type="button" disabled={locked} className={cn(btnGhostCls, "min-h-11")} onClick={() => update("signingDate", today)}>
+                Сегодня
+              </button>
+            ) : null}
+          </div>
           <div className="grid gap-3 @2xl:grid-cols-2">
             <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-3">
               <label>
@@ -223,9 +257,12 @@ export function LeadSaleConditions({
             <button type="submit" disabled={locked} className={cn(quiet ? btnGhostCls : btnCls, "min-h-11")}>
               {pending ? "Сохраняем…" : "Сохранить условия"}
             </button>
-            {state.status !== "idle" ? (
+            {offerSale ? (
+              <Link href={saleHref} className={cn(QUEUE_CONFIRM, "hover:border-fg-2 hover:bg-fg-2")} data-testid="v3-lead-sale-next">Оформить продажу</Link>
+            ) : null}
+            {message ? (
               <p role={state.status === "saved" ? "status" : "alert"} className="text-sm text-fg-2">
-                {MESSAGES[state.status]}
+                {message}
               </p>
             ) : null}
           </div>

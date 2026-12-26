@@ -448,3 +448,37 @@ test("«WhatsApp»: голосовое получает плеер со скор
   assert.doesNotMatch(html, /Открыть вложение letter-example/u);
   assert.match(html, /Скачать вложение letter-example\.docx/u);
 });
+
+/* ---------------------------------------------------------------- звонки в ленте чата (26.12.2026) */
+
+test("«WhatsApp»: звонок в ленте — карточка: исходящий справа, входящий слева, итог словами, кто и кому, плеер и кнопки итога", () => {
+  const html = page("inbox", "chat-calls", "admin-cookie");
+  const cards = all(html, /(<li[^>]*data-testid="v3-inbox-call"[\s\S]*?<\/li>)/gu);
+  assert.equal(cards.length, 3);
+  const [incoming, unanswered, talked] = cards;
+  assert.match(incoming, /data-direction="in"/u);
+  assert.match(incoming, /justify-start/u);
+  assert.match(text(incoming), /Входящий звонок 10:30 Пропущен От: \+996 555 00 00 01/u);
+  assert.match(incoming, /text-danger">Пропущен</u, "пропущенный входящий — словом и тоном проблемы");
+  assert.doesNotMatch(incoming, /bg-danger/u, "без подкраски карточки");
+  assert.match(unanswered, /justify-end/u);
+  assert.match(text(unanswered), /Исходящий звонок 19:11 Не дозвонился От: Бермет С\. Кому: \+996 555 00 00 01/u);
+  assert.match(text(talked), /Разговор · 2 мин 05 с/u);
+  assert.match(text(talked), /Слушать/u);
+  assert.match(talked, /data-testid="v3-call-result"/u);
+  assert.match(text(talked), /Дозвонился Перезвонить позже Не интересно/u);
+  assert.doesNotMatch(html, /скачать|Скачать запись/iu, "копий записи нет");
+  assert.doesNotMatch(html, /Звонки не загрузились/u);
+});
+
+test("«WhatsApp»: в просмотре роли у звонка нет ни плеера, ни кнопок итога; сбой чтения — одна строка, чат работает", () => {
+  const preview = page("inbox", "chat-calls-preview", "preview-cookie");
+  assert.equal(all(preview, /data-testid="(v3-inbox-call)"/gu).length, 3);
+  assert.doesNotMatch(preview, /v3-call-result"|Слушать/u);
+  assert.match(text(preview), /Есть запись/u);
+  const failed = page("inbox", "chat-calls-failed", "admin-cookie");
+  assert.match(text(failed), /Звонки не загрузились/u);
+  assert.equal(all(failed, /data-testid="(v3-inbox-call)"/gu).length, 0);
+  assert.ok(all(failed, /data-testid="(v3-inbox-message)"/gu).length > 0, "переписка на месте");
+  assert.match(failed, /data-testid="v3-inbox-chat"/u);
+});

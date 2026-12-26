@@ -19,6 +19,7 @@ import {
   reconcilePlatformWhatsAppSendAction,
   sendPlatformWhatsAppMessageAction,
 } from "@/lib/platform-provider-actions";
+import { freshCallIds, mergeInboxCalls, type InboxCalls } from "@/lib/v3/inbox-calls";
 import type { V3InboxSort, V3InboxTab } from "@/lib/v3/inbox-href";
 import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
@@ -58,6 +59,7 @@ import { InboxComposer } from "./InboxComposer";
 import { signalComposerInput } from "./inbox-typing-signal";
 import { InboxMessageMedia } from "./InboxMessageMedia";
 import { MessageAck } from "./MessageAck";
+import { InboxCallCard } from "./InboxCallCard";
 import { InboxEventRow } from "./InboxEventRow";
 import { feedEntries, newestFeedKey } from "./feed-entries";
 import { useInboxPulse } from "./useInboxPulse";
@@ -75,6 +77,8 @@ export type InboxChatData = Readonly<{
   replyAccess: InboxReplyAccess;
   /** События CRM по лиду (миграция 432); нет — пусто. */
   events?: readonly LeadTimelineEvent[];
+  /** Звонки лида; нет — не читались или телефония выключена. */
+  calls?: InboxCalls | null;
   readAt: string;
   pulse: string;
 }>;
@@ -368,13 +372,14 @@ export function InboxChat({
 
   // Сообщения, однажды показанные, остаются в ленте: новые сдвигают окно
   // последних 50, а «Показать ранее» добавляет более ранние.
-  const [feed, setFeed] = useState(() => ({ source: chat.messages, known: chat.messages, hasOlder: chat.hasOlder, events: chat.events ?? [] }));
+  const [feed, setFeed] = useState(() => ({ source: chat.messages, known: chat.messages, hasOlder: chat.hasOlder, events: chat.events ?? [], calls: chat.calls ?? null }));
   if (feed.source !== chat.messages) {
     setFeed((previous) => ({
       source: chat.messages,
       known: mergeMessages(previous.known, chat.messages),
       hasOlder: previous.hasOlder,
       events: mergeLeadTimelineEvents(previous.events, chat.events ?? []),
+      calls: mergeInboxCalls(previous.calls, chat.calls ?? null),
     }));
   }
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -412,10 +417,11 @@ export function InboxChat({
     [chat.attempts, store.local, messageIds, inFlight, now],
   );
   const entries = useMemo(
-    () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder),
-    [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder],
+    () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls),
+    [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls],
   );
-  // События CRM не сообщения: «Новые сообщения» они не вызывают.
+  const freshCalls = useMemo(() => freshCallIds(feed.calls?.calls ?? []), [feed.calls]);
+  // События CRM и звонки не сообщения: «Новые сообщения» они не вызывают.
   const newestKey = newestFeedKey(entries);
   const [view, setView] = useState({ atBottom: true, seenNewest: newestKey });
   const showJump = !view.atBottom && newestKey !== view.seenNewest;
@@ -666,10 +672,11 @@ export function InboxChat({
         hasOlder: boolean;
         attachmentContext?: V3InboxMediaAttachmentContext | null;
         events?: LeadTimelineEvent[];
+        calls?: InboxCalls | null;
       };
       if (!Array.isArray(body.messages) || typeof body.hasOlder !== "boolean") throw new Error("older_unavailable");
       if (node) anchor.current = { height: node.scrollHeight, top: node.scrollTop };
-      setFeed((previous) => ({ ...previous, known: mergeMessages(previous.known, body.messages), hasOlder: body.hasOlder, events: mergeLeadTimelineEvents(previous.events, Array.isArray(body.events) ? body.events : []) }));
+      setFeed((previous) => ({ ...previous, known: mergeMessages(previous.known, body.messages), hasOlder: body.hasOlder, events: mergeLeadTimelineEvents(previous.events, Array.isArray(body.events) ? body.events : []), calls: mergeInboxCalls(previous.calls, body.calls ?? null) }));
       const older = body.attachmentContext ?? null;
       if (older && older.conversationId === conversationId) {
         setOlderAttachments((previous) => mergeAttachmentContexts(previous, older));
@@ -740,6 +747,9 @@ export function InboxChat({
                 );
               }
               if (entry.kind === "event") return <InboxEventRow key={entry.key} event={entry.event} />;
+              if (entry.kind === "call") {
+                return <InboxCallCard key={entry.key} call={entry.call} readAt={chat.readAt} defaultOpen={freshCalls.has(entry.call.callId)} />;
+              }
               if (entry.kind === "message") {
                 return <MessageBubble key={entry.key} message={entry.message} attachmentContext={attachmentContext} />;
               }
@@ -787,6 +797,11 @@ export function InboxChat({
         <p className="flex shrink-0 flex-wrap items-center gap-x-2 border-t border-border bg-surface px-4 py-1.5 t-body-compact text-fg-2" role="status">
           Новые сообщения не загружаются ·
           <button type="button" className={textActionCls} onClick={resume}>Обновить</button>
+        </p>
+      ) : null}
+      {feed.calls?.status === "unavailable" ? (
+        <p className="shrink-0 border-t border-border bg-surface px-4 py-1.5 t-body-compact text-fg-2" role="status" data-testid="v3-inbox-calls-unavailable">
+          Звонки не загрузились
         </p>
       ) : null}
       {canSend ? (

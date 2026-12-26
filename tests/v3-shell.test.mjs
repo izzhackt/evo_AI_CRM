@@ -429,7 +429,7 @@ test("one shell for every staff member: the layout has no look switch, the old s
   assert.doesNotMatch(layout, /look/iu, "no look is read or passed");
   assert.equal(existsSync(new URL("../src/components/staff/AppShellNext.tsx", import.meta.url)), false, "one shell file");
   const appShell = read("src/components/staff/AppShell.tsx");
-  assert.match(appShell, /export function AppShell\(\{\s*children,\s*actor,\s*initialNotifications,\s*deletionRequests = null,\s*financeSection,\s*menuCollapsed = false,\s*\}/u);
+  assert.match(appShell, /export function AppShell\(\{\s*children,\s*actor,\s*initialNotifications,\s*deletionRequests = null,\s*financeSection,\s*menuCollapsed = false,\s*initialChatUnread = 0,\s*\}/u);
   assert.doesNotMatch(appShell, /CurrentAppShell|AppShellNext|look|md:min-h-16|Открыть навигацию/u, "no second shell and no top bar");
   // Колокольчик — один вид: кнопка меню с панелью в верхнем слое.
   const notifications = read("src/components/staff/StaffNotifications.tsx");
@@ -476,4 +476,27 @@ test("верхняя строка телефона — область header (ba
   const shell = readFileSync(new URL("../src/components/staff/AppShell.tsx", import.meta.url), "utf8");
   assert.match(shell, /<header\n\s+inert=\{sheetOpen\}\n\s+data-testid="v3-shell-topbar"/u);
   assert.doesNotMatch(shell, /<div\n\s+inert=\{sheetOpen\}\n\s+data-testid="v3-shell-topbar"/u);
+});
+
+// Решение владельца 26.12.2026: число пришедших сообщений студентов — у значка переписки.
+test("unread student messages show on «Переписка»: phone tab, its menu link and the closed department or rail icon", () => {
+  const render = (unread) => JSON.parse(execFileSync(
+    process.execPath,
+    [fileURLToPath(new URL("./e2e/shell-static-render.cjs", import.meta.url)), "--json"],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, SHELL_CHAT_UNREAD: String(unread) } },
+  ));
+  const chat = render(4);
+  for (const name of ["home-admin", "home-admissions", "home-admissions-staff"]) {
+    const html = chat.find((entry) => entry.name === name).html;
+    const bar = tabbar(html);
+    assert.match(bar, /<a [^>]*aria-label="Переписка: непрочитанных сообщений: 4"[^>]*data-shell-tab="messages"[^>]*>(?:(?!<\/a>).)*data-testid="v3-shell-badge"[^>]*>4<\/span>/u, `${name}: phone tab`);
+    // Ссылка «Переписка» в меню и закрытый отдел «Поступление» на главной (отдел не открыт).
+    assert.match(html, /<a [^>]*aria-label="Переписка: непрочитанных сообщений: 4"[^>]*href="\/messages"/u, `${name}: menu link`);
+    assert.match(html, /<button type="button" aria-expanded="false" aria-controls="[^"]+" aria-label="Поступление: непрочитанных сообщений: 4"/u, `${name}: closed department`);
+  }
+  const rail = chat.find((entry) => entry.name === "rail-admin").html;
+  assert.match(rail, /aria-label="Поступление: непрочитанных сообщений: 4"/u, "rail department icon");
+  // Без сообщений число нигде не появляется.
+  for (const { name, html } of render(0)) assert.doesNotMatch(html, /непрочитанных сообщений/u, name);
+  assert.match(render(120).find((entry) => entry.name === "home-admin").html, />99\+<\/span>/u);
 });

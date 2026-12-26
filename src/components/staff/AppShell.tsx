@@ -20,7 +20,7 @@ import { isStaffPreview, staffHasPermission, staffHomeRoute } from "@/lib/platfo
 import type { StaffNotificationPage } from "@/lib/platform-staff-notifications-contract";
 import { logoutStaffAction, selectStaffRolePreviewAction } from "@/lib/staff-auth-actions";
 import { EvoLogo } from "@/components/platform/brand/EvoLogo";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName } from "@/components/icons";
 import { cn } from "@/components/ui";
 import { ChatFocusProvider, useChatFocusController } from "@/components/staff/ChatFocus";
 import { StaffNotifications } from "@/components/staff/StaffNotifications";
@@ -107,6 +107,27 @@ type ScrollEdges = Readonly<{ above: boolean; below: boolean }>;
 
 /** Число у пункта меню (то же начертание, что у непрочитанных уведомлений); `name` — для чтения с экрана. */
 type MenuBadge = Readonly<{ count: number; name: string }>;
+type MenuBadges = Partial<Record<V3NavigationLinkId, MenuBadge>>;
+
+/** Кружок с числом поверх значка; смысл числа называет доступное имя пункта. */
+function CountBadge({ count, className }: { count: number; className: string }) {
+  return (
+    <span aria-hidden="true" data-testid="v3-shell-badge" className={cn("t-caption absolute min-w-5 rounded-full bg-fg px-1 text-center tabular-nums text-surface", className)}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+/** Значок пункта с числом, если оно есть. */
+function BadgedIcon({ name, badge }: { name: IconName; badge: MenuBadge | null }) {
+  if (!badge) return <Icon name={name} size={20} className="shrink-0" />;
+  return (
+    <span className="relative inline-flex shrink-0">
+      <Icon name={name} size={20} className="shrink-0" />
+      <CountBadge count={badge.count} className="-end-2 -top-2" />
+    </span>
+  );
+}
 
 /**
  * Тело пункта меню: пока переход идёт, пункт мягко пульсирует. Страницы читают данные на сервере, и без этого
@@ -162,20 +183,7 @@ function MenuLink({
       {...hint}
     >
       <LinkBody rail={rail} pending={pending}>
-        {badge ? (
-          <span className="relative inline-flex shrink-0">
-            <Icon name={LINK_ICONS[link.id]} size={20} className="shrink-0" />
-            <span
-              aria-hidden="true"
-              data-testid="v3-shell-badge"
-              className="t-caption absolute -end-2 -top-2 min-w-5 rounded-full bg-fg px-1 text-center tabular-nums text-surface"
-            >
-              {badge.count > 99 ? "99+" : badge.count}
-            </span>
-          </span>
-        ) : (
-          <Icon name={LINK_ICONS[link.id]} size={20} className="shrink-0" />
-        )}
+        <BadgedIcon name={LINK_ICONS[link.id]} badge={badge} />
         <span className={cn("min-w-0", rail && "md:sr-only")}>{link.label}</span>
       </LinkBody>
     </IntentPrefetchLink>
@@ -190,6 +198,7 @@ function MenuGroup({
   activeId,
   rail,
   hint,
+  badges,
   onNavigate,
 }: {
   group: V3NavigationGroup;
@@ -200,10 +209,14 @@ function MenuGroup({
   activeId: V3NavigationLinkId | null;
   rail: boolean;
   hint: Hint;
+  badges: MenuBadges;
   onNavigate: () => void;
 }) {
   const contentId = useId();
   const icon = GROUP_ICONS[group.id];
+  // Пункты свёрнутого отдела и рейки не видны — число пункта поднимается на значок отдела.
+  const groupBadge = group.links.map((link) => badges[link.id]).find(Boolean) ?? null;
+  const groupName = groupBadge ? `${group.label}: ${groupBadge.name}` : group.label;
 
   if (flat) {
     return (
@@ -212,7 +225,7 @@ function MenuGroup({
         <ul aria-labelledby={contentId}>
           {group.links.map((link) => (
             <li key={link.id}>
-              <MenuLink link={link} activeId={activeId} onNavigate={onNavigate} />
+              <MenuLink link={link} activeId={activeId} badge={badges[link.id]} onNavigate={onNavigate} />
             </li>
           ))}
         </ul>
@@ -227,6 +240,7 @@ function MenuGroup({
         type="button"
         aria-expanded={open}
         aria-controls={contentId}
+        aria-label={!open && groupBadge ? groupName : undefined}
         onClick={onToggle}
         className={cn(
           `flex min-h-11 w-full items-center gap-3 rounded-nav px-3 py-2 text-start t-label transition-colors hover:bg-surface-2 hover:text-fg ${FOCUS}`,
@@ -234,16 +248,17 @@ function MenuGroup({
           rail && "md:hidden",
         )}
       >
-        <Icon name={icon} size={20} className="shrink-0" />
+        <BadgedIcon name={icon} badge={open ? null : groupBadge} />
         <span className="min-w-0 flex-1">{group.label}</span>
         <Icon name="chevron-right" size={16} className={cn("shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
       </button>
       {/* В рейке пункты группы открываются списком в верхнем слое справа от иконки. */}
       {rail ? (
         <TopLayerMenu
-          label={group.label}
+          label={groupName}
+          menuLabel={group.label}
           placement="right-start"
-          trigger={<Icon name={icon} size={20} className="shrink-0" />}
+          trigger={<BadgedIcon name={icon} badge={groupBadge} />}
           triggerClassName={cn(
             `hidden min-h-11 w-full items-center justify-center rounded-nav transition-colors md:flex ${FOCUS}`,
             group.active ? "bg-accent-weak text-accent-text" : "text-fg-2 hover:bg-surface-2 hover:text-fg",
@@ -260,6 +275,7 @@ function MenuGroup({
                     <MenuLink
                       link={link}
                       activeId={activeId}
+                      badge={badges[link.id]}
                       onNavigate={() => {
                         close();
                         onNavigate();
@@ -275,7 +291,7 @@ function MenuGroup({
       <ul id={contentId} hidden={!open} className={cn("ms-3 border-s border-border ps-1", rail && "md:hidden")}>
         {group.links.map((link) => (
           <li key={link.id}>
-            <MenuLink link={link} activeId={activeId} onNavigate={onNavigate} />
+            <MenuLink link={link} activeId={activeId} badge={badges[link.id]} onNavigate={onNavigate} />
           </li>
         ))}
       </ul>
@@ -295,6 +311,7 @@ function MenuLists({
   rail,
   flat,
   hint,
+  badges,
   onNavigate,
 }: {
   navigation: V3Navigation;
@@ -302,6 +319,7 @@ function MenuLists({
   /** Лист «Ещё»: отделы не раскрываются по одному — в листе хватает места, а путь «Ещё → отдел → пункт» лишний. */
   flat: boolean;
   hint: Hint;
+  badges: MenuBadges;
   onNavigate: () => void;
 }) {
   const activeGroups = navigation.groups.filter((group) => group.active).map((group) => group.id);
@@ -325,6 +343,7 @@ function MenuLists({
             activeId={navigation.activeId}
             rail={rail}
             hint={hint}
+            badges={badges}
             onNavigate={onNavigate}
           />
         ))}
@@ -392,6 +411,7 @@ function TabBar({
   tabs,
   activeId,
   inert,
+  badges,
   onNavigate,
   children,
 }: {
@@ -399,6 +419,7 @@ function TabBar({
   tabs: ShellTabs;
   activeId: V3NavigationLinkId | null;
   inert?: boolean;
+  badges: MenuBadges;
   onNavigate: () => void;
   children: ReactNode;
 }) {
@@ -418,18 +439,20 @@ function TabBar({
       >
         {tabs.links.map((link) => {
           const label = shellTabLabel(link);
+          const badge = badges[link.id];
           return (
             <li key={link.id}>
               <IntentPrefetchLink
                 href={link.href}
                 aria-current={activeId === link.id ? "page" : undefined}
-                aria-label={label.name}
+                aria-label={badge ? `${link.label}: ${badge.name}` : label.name}
                 onNavigate={onNavigate}
                 data-shell-tab={link.id}
                 className={`${TAB} text-fg-2 aria-[current=page]:text-fg`}
               >
-                <span className={`${TAB_PILL} group-aria-[current=page]:bg-accent-weak`}>
+                <span className={`${TAB_PILL} relative group-aria-[current=page]:bg-accent-weak`}>
                   <Icon name={LINK_ICONS[link.id]} size={20} />
+                  {badge ? <CountBadge count={badge.count} className="-top-1 end-0" /> : null}
                 </span>
                 <span className={TAB_LABEL}>{label.text}</span>
               </IntentPrefetchLink>
@@ -449,6 +472,7 @@ export function AppShell({
   deletionRequests = null,
   financeSection,
   menuCollapsed = false,
+  initialChatUnread = 0,
 }: {
   children: ReactNode;
   actor: ActivePlatformActor;
@@ -462,6 +486,8 @@ export function AppShell({
   financeSection?: boolean;
   /** Меню свёрнуто в рейку выбором сотрудника (cookie `evo-menu=rail`, читает layout). */
   menuCollapsed?: boolean;
+  /** Непрочитанные сообщения студентов у «Переписки» до первого опроса колокольчика. */
+  initialChatUnread?: number;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -495,6 +521,10 @@ export function AppShell({
   const listRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef(false);
   const [unread, setUnread] = useState<string | undefined>(initialNotifications?.unreadCount);
+  const [chatUnread, setChatUnread] = useState(initialChatUnread);
+  const badges: MenuBadges = chatUnread > 0
+    ? { messages: { count: chatUnread, name: `непрочитанных сообщений: ${chatUnread}` } }
+    : {};
   const [railHint, setRailHint] = useState<RailHint | null>(null);
   const edges = useScrollEdges(scrollRef, listRef);
 
@@ -730,7 +760,7 @@ export function AppShell({
                 </IntentPrefetchLink>
               ) : null}
               {!previewing ? (
-                <StaffNotifications initialPage={initialNotifications} onCountChange={setUnread} triggerProps={hint("Уведомления")} />
+                <StaffNotifications initialPage={initialNotifications} onCountChange={setUnread} onChatUnreadChange={setChatUnread} triggerProps={hint("Уведомления")} />
               ) : null}
             </div>
           ) : null}
@@ -757,7 +787,7 @@ export function AppShell({
             className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border pt-3", rail && "md:pt-2")}
           >
             <div ref={listRef}>
-              <MenuLists key={navigation.destinationKey} navigation={navigation} rail={rail} flat={sheetOpen} hint={hint} onNavigate={closeAfterNavigation} />
+              <MenuLists key={navigation.destinationKey} navigation={navigation} rail={rail} flat={sheetOpen} hint={hint} badges={badges} onNavigate={closeAfterNavigation} />
             </div>
           </div>
 
@@ -800,7 +830,7 @@ export function AppShell({
 
         {/* Лист: панель вкладок остаётся на месте; «Ещё» стало «Закрыть». */}
         {sheetOpen ? (
-          <TabBar variant="sheet" tabs={tabs} activeId={navigation.activeId} onNavigate={closeAfterNavigation}>
+          <TabBar variant="sheet" tabs={tabs} activeId={navigation.activeId} badges={badges} onNavigate={closeAfterNavigation}>
             <button
               ref={closeRef}
               type="button"
@@ -848,7 +878,7 @@ export function AppShell({
       </div>
 
       {/* Телефон: нижняя панель вкладок — до четырёх разделов роли и «Ещё». */}
-      <TabBar variant="page" tabs={tabs} activeId={navigation.activeId} inert={sheetOpen} onNavigate={closeAfterNavigation}>
+      <TabBar variant="page" tabs={tabs} activeId={navigation.activeId} inert={sheetOpen} badges={badges} onNavigate={closeAfterNavigation}>
         <button
           ref={moreRef}
           type="button"

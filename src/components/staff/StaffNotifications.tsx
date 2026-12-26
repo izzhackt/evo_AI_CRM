@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { placeMenu } from "@/components/staff/board/menu-position";
 import { loadStaffNotificationsAction, markAllStaffNotificationsReadAction, markStaffNotificationReadAction } from "@/lib/v3/staff-notification-actions";
 import type { StaffNotification, StaffNotificationCursor, StaffNotificationPage } from "@/lib/platform-staff-notifications-contract";
+import { CASE_CHAT_READ_EVENT } from "@/lib/platform-case-chat-contract";
 import { dayInOrganizationTimezone, projectPlatformTaskDeadline } from "@/lib/platform-task-deadline";
 import { caseMessageNotificationCopy } from "@/components/staff/staff-notification-copy";
 import { STALE_DEPLOYMENT_LABEL } from "@/components/staff/StaleDeploymentNotice";
@@ -94,10 +95,12 @@ function rowCopy(item: StaffNotification): string {
   }
 }
 
-export function StaffNotifications({ initialPage, onCountChange, triggerProps }: {
+export function StaffNotifications({ initialPage, onCountChange, onChatUnreadChange, triggerProps }: {
   initialPage: StaffNotificationPage | null;
   /** Число непрочитанных для «Ещё» нижней панели телефона. */
   onCountChange: (count: string | undefined) => void;
+  /** Непрочитанные сообщения студентов для значка «Переписка»: приходят тем же опросом. */
+  onChatUnreadChange: (count: number) => void;
   /** Подпись рейки при наведении и фокусе. */
   triggerProps: Pick<ButtonHTMLAttributes<HTMLButtonElement>, "onPointerEnter" | "onPointerLeave" | "onFocus" | "onBlur">;
 }) {
@@ -166,6 +169,7 @@ export function StaffNotifications({ initialPage, onCountChange, triggerProps }:
       fetchState: (signal) => fetchLightPoll(STAFF_NOTIFICATIONS_STATE_URL, signal),
       onRelease: (release) => { noteServerRelease(release); },
       onState: (state) => {
+        if (state.chatUnread !== undefined) onChatUnreadChange(state.chatUnread);
         // Первый ответ: страница могла измениться между отрисовкой и опросом;
         // страницы нет вовсе (сбой чтения) — пробуем прочитать снова.
         const current = pageRef.current;
@@ -183,17 +187,21 @@ export function StaffNotifications({ initialPage, onCountChange, triggerProps }:
     });
     const resume = () => poller.resume();
     const online = () => poller.online();
+    // Переписку дочитали — число у значка не ждёт следующего опроса.
+    const chatRead = () => poller.retry();
     window.addEventListener("focus", resume);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", online);
+    window.addEventListener(CASE_CHAT_READ_EVENT, chatRead);
     poller.start({ immediate: true });
     return () => {
       poller.stop();
       window.removeEventListener("focus", resume);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", online);
+      window.removeEventListener(CASE_CHAT_READ_EVENT, chatRead);
     };
-  }, [load, stale]);
+  }, [load, stale, onChatUnreadChange]);
   useEffect(() => () => invalidate(), [invalidate]);
   useEffect(() => {
     if (!open) return;

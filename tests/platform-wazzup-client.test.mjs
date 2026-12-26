@@ -317,4 +317,3 @@ test("an Instagram chat (ig:<username>) goes as chatType instagram without the p
   await client.sendMessage({ channelId: CHANNEL, chatId: "ig:synthetic.user_1", text: "а".repeat(1000), crmMessageId: "w" });
   assert.equal(calls.length, 2);
 });
-

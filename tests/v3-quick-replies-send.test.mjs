@@ -623,4 +623,3 @@ test("чат Instagram: в «/» нет PDF, ответ не длиннее 1000
   await view.page.getByRole("button", { name: "Отправить" }).click();
   await view.page.waitForFunction(() => window.__sent.length === 1);
 });
-

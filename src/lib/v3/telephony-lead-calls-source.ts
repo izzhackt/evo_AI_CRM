@@ -31,6 +31,8 @@ export async function readLeadCalls(
   actor: PlatformActor,
   leadId: string,
   window: Readonly<{ since: string | null; until: string | null }>,
+  /** `recordings: false` — только строки звонков (опрос чата): ноги записей ему не нужны. */
+  options: Readonly<{ recordings: boolean }> = { recordings: true },
 ): Promise<LeadCallsState> {
   if (!parseSalesUuid(leadId)) return { status: "unavailable" };
   try {
@@ -46,7 +48,7 @@ export async function readLeadCalls(
       });
     if (error) return { status: "unavailable" };
     const state = leadCallsState(data);
-    if (state.status !== "ready") return state;
+    if (state.status !== "ready" || !options.recordings) return state;
     const withRecording = state.calls.filter((call) => call.recording !== "none").map((call) => call.callId);
     if (withRecording.length === 0) return Object.freeze({ ...state, recordings: Object.freeze({}) });
     let recordings: LeadRecordings | null = null;

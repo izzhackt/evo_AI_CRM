@@ -197,6 +197,7 @@ const STUBS = {
       { id: "t1", title: "Цены", body: "От 3000 долларов в год." },
       { id: "${NODE}", title: "Малайзия Пример университет", body: "", pdf: true } ]; }
     export async function loadCaseChatQuickRepliesAction() { return []; }`,
+  "notes": `export async function createCaseNoteAction(previous) { return previous; }`,
   "navigation": `export const useRouter = () => ({ refresh() {}, push() {}, replace() {} });
     export const usePathname = () => "/inbox"; export const useSearchParams = () => new URLSearchParams();`,
   "pulse": `export function useInboxPulse() { return { stalled: false, resume() {} }; }`,
@@ -229,6 +230,7 @@ function browserKit() {
             const stub = (filter, name) => b.onResolve({ filter }, () => ({ path: name, namespace: "stub" }));
             stub(/platform-provider-actions$/, "actions");
             stub(/inbox-quick-replies-actions$/, "replies");
+            stub(/platform-case-note-actions$/, "notes");
             stub(/^next\/navigation$/, "navigation");
             stub(/useInboxPulse$/, "pulse");
             stub(/InboxMessageMedia$/, "media");

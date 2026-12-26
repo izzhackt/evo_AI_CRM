@@ -9,6 +9,7 @@ import {
   chatCallStatus, freshCallIds, inboxCallSignatureParts, mergeInboxCalls, toInboxCalls,
 } from "../src/lib/v3/inbox-calls.ts";
 import { readInboxLeadCalls } from "../src/lib/v3/inbox-calls-source.ts";
+import { leadCallsFailure } from "../src/lib/v3/telephony-lead-calls.ts";
 import { inboxPulseSignature } from "../src/lib/v3/whatsapp-chat.ts";
 import { leadTimelineInView, mergeLeadTimelineEvents, parseLeadTimelineEvents } from "../src/lib/v3/lead-timeline.ts";
 import { leadTimelineLine } from "../src/lib/v3/wording.ts";
@@ -181,4 +182,16 @@ test("звонки читаются только у чата с лидом и т
   assert.equal((await readInboxLeadCalls(actor(["lead.read"]), "lead", window, options, read)).status, "ready");
   const broken = async () => { throw new Error("synthetic"); };
   assert.deepEqual(await readInboxLeadCalls(actor(["lead.read"]), "lead", window, options, broken), { status: "unavailable" });
+});
+
+test("чат: отказ базы по лиду (42501) — ни звонков, ни «не загрузились», ни в подписи; прочие ошибки и лента лида — как были", async () => {
+  const actor = { systemRole: "staff", presentationRole: null, permissionKeys: ["lead.read"] };
+  const readWith = (code) => readInboxLeadCalls(actor, "lead", { since: null, until: null }, { recordings: false },
+    async (_actor, _lead, _window, options) => leadCallsFailure({ code }, options.refusalIsOff));
+  const refused = await readWith("42501");
+  assert.equal(toInboxCalls(refused, false), null);
+  assert.deepEqual(inboxCallSignatureParts(refused), []);
+  for (const code of ["22023", "57014", undefined]) assert.equal(toInboxCalls(await readWith(code), false).status, "unavailable", String(code));
+  // Лента лида флаг не передаёт.
+  assert.equal(leadCallsFailure({ code: "42501" }).status, "unavailable");
 });

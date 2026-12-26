@@ -160,7 +160,7 @@ const WA_NOTES = [
   { id: "ffffffff-8888-4888-8888-000000000001", at: "2026-10-05T04:40:00.000Z", author: "Бермет Синтетическая", body: "Хочет начать в сентябре. Бюджет обсуждают с родителями." },
   { id: "ffffffff-8888-4888-8888-000000000002", at: "2026-10-06T07:45:00.000Z", author: "Айгерим Синтетическая", body: "Пока не берёт, перезвонить вечером." },
 ];
-const WA_TASK_DONE = { key: "e:task_done:5", at: "2026-10-06T07:40:00.000Z", code: "task_done", text: "Задача выполнена: Позвонить завтра", actorName: "Бермет Синтетическая" };
+const WA_TASK_DONE = { key: "e:task_done:5", at: "2026-10-06T07:40:00.000Z", code: "task_done", text: "Задача выполнена: Позвонить завтра", actorName: "Бермет Синтетическая", result: "Пока не берёт, перезвонить вечером." };
 // Звонки лида в ленте чата (26.12.2026): то, что отдала бы база, проведённое настоящим `toInboxCalls`. Номер выдуман.
 const callRow = (n, fields = {}) => ({
   callId: `ffffffff-7777-4777-8777-${String(n).padStart(12, "0")}`, direction: "out", state: "ended", outcome: "answered", outcomeSource: "webhook",

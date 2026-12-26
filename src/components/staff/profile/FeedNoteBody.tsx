@@ -10,10 +10,10 @@ const LONG_LINES = 5;
  * Текст заметки ленты: короткая — целиком, длинная — пять строк и «Показать
  * полностью». Разметка короткой заметки та же, что была у `FeedNote`.
  */
-export function FeedNoteBody({ body }: Readonly<{ body: string }>) {
+export function FeedNoteBody({ body, compact = false }: Readonly<{ body: string; compact?: boolean }>) {
   const [open, setOpen] = useState(false);
   const long = body.length > LONG_CHARACTERS || body.split("\n").length > LONG_LINES;
-  const className = ["whitespace-pre-wrap break-words t-body text-fg", long && !open ? "line-clamp-5" : null].filter(Boolean).join(" ");
+  const className = ["whitespace-pre-wrap break-words text-fg", compact ? "t-body-compact" : "t-body", long && !open ? "line-clamp-5" : null].filter(Boolean).join(" ");
   return (
     <>
       <p className={className}>{body}</p>

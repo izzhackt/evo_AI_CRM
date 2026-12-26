@@ -16,7 +16,7 @@ export function InboxNoteCard({ note }: Readonly<{ note: InboxNote }>) {
           {" · "}
           <time dateTime={note.at} className="tabular-nums">{chatTime(note.at)}</time>
         </p>
-        <FeedNoteBody body={note.body} />
+        <FeedNoteBody body={note.body} compact />
       </div>
     </li>
   );

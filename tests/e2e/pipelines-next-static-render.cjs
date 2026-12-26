@@ -167,7 +167,7 @@ async function main() {
         const [whole, name, due, ownerBox, created] = [one, one.querySelector("[data-lead-link]"), one.querySelector(".v3-due"), one.querySelector('[data-testid="v3-pipeline-card-owner"]'), one.querySelector("time")].map(box);
         return {
           createdOnNameRow: created.top < name.bottom && name.top < created.bottom && created.left >= name.right, createdRight: Math.round(whole.right - created.right),
-          ownerUnderName: ownerBox.top >= name.bottom - 1 && Math.abs(ownerBox.left - name.left) <= 1, dueUnderOwner: due.top >= ownerBox.bottom - 2, dueRight: Math.round(whole.right - due.right), dueBottom: Math.round(whole.bottom - due.bottom),
+          ownerUnderName: ownerBox.top >= name.bottom - 1 && Math.abs(box(one.querySelector('[data-testid="v3-pipeline-card-owner"]').parentElement).left - name.left) <= 1, dueUnderOwner: due.top >= ownerBox.bottom - 2, dueRight: Math.round(whole.right - due.right), dueBottom: Math.round(whole.bottom - due.bottom),
           age: [...document.querySelectorAll('[data-testid="v3-pipeline-card"]')].some((item) => /на этапе/u.test(item.textContent)),
           owner: one.querySelector('[data-testid="v3-pipeline-card-owner"]').textContent.trim(),
           circles: document.querySelectorAll(".v3-initials").length,

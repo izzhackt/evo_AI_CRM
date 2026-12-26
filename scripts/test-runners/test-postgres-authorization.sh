@@ -4921,27 +4921,27 @@ SQL
       exit 1
     fi
   fi
-  # «ИИ-агенты видят настоящее состояние WhatsApp» (migration 476, 27.12.2026). Matched by name, not number. A second
-  # apply refuses (a476_already_applied), then the suite: receive_only under Wazzup, the WAHA session health otherwise.
+  # «ИИ-агенты видят настоящее состояние WhatsApp» (migration 477, 27.12.2026). Matched by name, not number. A second
+  # apply refuses (a477_already_applied), then the suite: receive_only under Wazzup, the WAHA session health otherwise.
   if [[ "$(basename "$migration")" == *_platform_ai_agent_whatsapp_state_wazzup.sql ]]; then
-    t476_again_log="$(mktemp -t evo-t476-again.XXXXXX)"
+    t477_again_log="$(mktemp -t evo-t477-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t476_again_log" 2>&1; then
-      echo "migration 476 applied twice" >&2
+      -f "/workspace/$migration" >"$t477_again_log" 2>&1; then
+      echo "migration 477 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a476_already_applied" "$t476_again_log"; then
-      echo "a second apply of migration 476 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t476_again_log" >&2
+    if ! grep -Fq "a477_already_applied" "$t477_again_log"; then
+      echo "a second apply of migration 477 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t477_again_log" >&2
       exit 1
     fi
-    rm -f "$t476_again_log"
+    rm -f "$t477_again_log"
     agent_whatsapp_state_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_ai_agent_whatsapp_state.sql </dev/null)"
     printf '%s\n' "$agent_whatsapp_state_log"
-    if ! grep -q 'A476_AI_AGENT_WHATSAPP_STATE_SUITE_PASSED' <<<"$agent_whatsapp_state_log"; then
+    if ! grep -q 'A477_AI_AGENT_WHATSAPP_STATE_SUITE_PASSED' <<<"$agent_whatsapp_state_log"; then
       echo "platform_ai_agent_whatsapp_state.sql did not reach its PASSED marker" >&2
       exit 1
     fi

@@ -642,7 +642,7 @@ function Harness({ initial }) {
     h(PathnameContext.Provider, { value: view.pathname },
       h(SearchParamsContext.Provider, { value: searchParams },
         h(ImageConfigContext.Provider, { value: IMAGE },
-          h("div", { className: "v3-world", "data-surface": "staff" },
+          h("div", { className: "v3-world", "data-surface": "staff", "data-ui": "next" },
             h(AppShell, { actor: fixtures.ACTOR, initialNotifications: null, menuCollapsed: /(?:^|;\s*)evo-menu=rail(?:;|$)/u.test(document.cookie) }, view.content))))));
 }
 (async () => {
@@ -736,6 +736,12 @@ async function startServer(css, bundle) {
   const server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url, "http://127.0.0.1");
+      // Колокольчик оболочки опрашивает состояние уведомлений: отвечаем «непрочитанных нет», иначе браузер пишет 404 в консоль.
+      if (url.pathname === "/api/v3/notifications/state") {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ release: null, unread: 0, version: null }));
+        return;
+      }
       if (url.pathname === "/__hydrate.js") {
         response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
         response.end(bundle);

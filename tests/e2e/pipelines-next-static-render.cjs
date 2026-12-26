@@ -33,6 +33,8 @@ const VIEWPORTS = {
   m390: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
 };
 const caseOf = (n) => `cccccccc-2222-4222-8222-${String(n).padStart(12, "0")}`;
+// Шаги доски «Все страны» — из того же файла, по которому её рисует продукт: добавят шаг — проверки пересчитают колонки сами.
+const DEFAULT_STEPS = require("../../src/content/pipelines/admissions/default.json").steps;
 
 async function main() {
   const index = process.argv.indexOf("--screenshots");
@@ -406,12 +408,15 @@ async function main() {
       await context.close();
     }
 
-    // 6. Другие миры: сотрудник и просмотр роли видят тот же новый вид (корень с data-ui, карточки набора).
+    // 6. Другие миры: сотрудник и просмотр роли видят тот же новый вид (корень с data-ui, карточки набора). Доску продаж при
+    // просмотре роли не читают (#1350): вместо карточек — тихая строка.
     for (const [label, options] of [["staff", { actor: "staff" }], ["preview", { actor: "preview" }]]) {
       for (const path of ["/pipeline", "/admissions-pipeline"]) {
         const { context, page } = await open(path, "d1440", options);
-        const world = await page.evaluate(() => ({ nextRoot: Boolean(document.querySelector('.v3-world[data-ui="next"]')), nextCards: document.querySelectorAll("[data-slot=card], [data-testid=v3-pipeline-card]").length }));
-        report(`${label} ${path}: new view root and kit cards`, world.nextRoot && world.nextCards > 0, world);
+        const world = await page.evaluate(() => ({ nextRoot: Boolean(document.querySelector('.v3-world[data-ui="next"]')), nextCards: document.querySelectorAll("[data-slot=card], [data-testid=v3-pipeline-card]").length, quiet: Boolean(document.querySelector('[data-testid="v3-pipeline-preview"]')) }));
+        const withheld = label === "preview" && path === "/pipeline";
+        report(`${label} ${path}: new view root and ${withheld ? "a quiet line instead of the sales board" : "kit cards"}`,
+          world.nextRoot && (withheld ? world.quiet && world.nextCards === 0 : world.nextCards > 0), world);
         await context.close();
       }
     }
@@ -439,8 +444,42 @@ async function main() {
         return { visible: list.length, rows: new Set(list.map((c) => Math.round(c.getBoundingClientRect().top))).size, widths: list.map((c) => Math.round(c.getBoundingClientRect().width)),
           select: Boolean([...document.querySelectorAll("select")].find((e) => e.getClientRects().length && e.closest("label")?.textContent.startsWith("Этап"))) };
       });
-      report(`${name}: ${key === "m390" ? "one stage and the «Этап» select" : "five stage columns in one row, no select"}`, key === "m390" ? columns.visible === 1 && columns.select : columns.visible === 5 && columns.rows === 1 && !columns.select, columns);
+      report(`${name}: ${key === "m390" ? "one stage and the «Этап» select" : `${DEFAULT_STEPS.length} stage columns in one row, 208 px or wider, no select`}`,
+        key === "m390" ? columns.visible === 1 && columns.select
+          : columns.visible === DEFAULT_STEPS.length && columns.rows === 1 && columns.widths.every((width) => width >= 208) && !columns.select, columns);
+      if (key !== "m390") {
+        // Колонок больше, чем влезает: доска листается вбок, и стрелки из карточки доводят до последней.
+        await page.locator('[data-testid="v3-admissions-pipeline-card"] a').filter({ visible: true }).first().focus();
+        for (let step = 0; step < 80; step += 1) await page.keyboard.press("ArrowRight");
+        const reached = await page.waitForFunction(() => {
+          const field = document.querySelector('[data-testid="v3-admissions-pipeline-board"] [role="group"]');
+          const last = [...field.querySelectorAll('[data-testid="v3-admissions-pipeline-column"]')].at(-1);
+          return field.scrollLeft > 0 && last.getBoundingClientRect().right <= field.getBoundingClientRect().right + 1;
+        }, null, { timeout: 3_000 }).then(() => true).catch(() => false);
+        report(`${name}: the board scrolls sideways to the last stage from the keyboard`, reached, null);
+      }
       report(`${name}: console clean`, errors.length === 0, errors);
+      await context.close();
+    }
+
+    // 8a. Китайское дело на доске «Все страны»: шага «Подбор вузов» у Китая нет — карточка остаётся, сервер не зовётся, причина строкой.
+    {
+      const { context, page, errors } = await open("/admissions-pipeline", "d1440");
+      const from = await page.locator(`[data-testid="v3-admissions-pipeline-card"][data-student-case-id="${caseOf(1)}"]`).boundingBox();
+      const to = await page.locator('[data-testid="v3-admissions-pipeline-column"][data-stage="shortlist"]').boundingBox();
+      await page.mouse.move(from.x + 40, from.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 60, from.y + 40, { steps: 4 });
+      await page.mouse.move(to.x + to.width / 2, to.y + 140, { steps: 14 });
+      await page.mouse.up();
+      const reason = page.locator('[data-testid="v3-admissions-pipeline-board"] [role="alert"]');
+      await reason.waitFor({ timeout: 4_000 }).catch(() => null);
+      const after = await page.evaluate((id) => ({ calls: globalThis.__boardsFixture.pipelineCalls.length,
+        stage: document.querySelector(`[data-student-case-id="${id}"]`)?.closest('[data-testid="v3-admissions-pipeline-column"]')?.getAttribute("data-stage") ?? null }), caseOf(1));
+      const said = (await reason.count()) ? await reason.textContent() : "";
+      report("admissions drag: a case cannot be dropped on a step its country does not have — it stays, no server action, the step is named",
+        after.stage === "new" && after.calls === 0 && said.includes(DEFAULT_STEPS.find((step) => step.key === "shortlist").label), { after, said });
+      report("admissions drag refused: console clean", errors.length === 0, errors);
       await context.close();
     }
 
@@ -451,7 +490,7 @@ async function main() {
       const stageOf = (n) => page.evaluate((id) => document.querySelector(`[data-student-case-id="${id}"]`)?.closest('[data-testid="v3-admissions-pipeline-column"]')?.getAttribute("data-stage") ?? null, caseOf(n));
       const calls = () => page.evaluate(() => globalThis.__boardsFixture.pipelineCalls.length);
       const column = page.locator('[data-testid="v3-admissions-pipeline-column"][data-stage="shortlist"]');
-      const from = await cardOf(1).boundingBox();
+      const from = await cardOf(2).boundingBox();
       const to = await column.boundingBox();
       await page.mouse.move(from.x + 40, from.y + 20);
       await page.mouse.down();
@@ -460,14 +499,14 @@ async function main() {
       const during = await page.evaluate(() => ({ overlay: Boolean(document.querySelector('[data-testid="v3-admissions-pipeline-card"][style*="opacity"], [data-testid="v3-admissions-pipeline-card"].opacity-40')), dashed: getComputedStyle(document.querySelector('[data-testid="v3-admissions-pipeline-column"][data-stage="shortlist"]')).outlineStyle }));
       await shot(page, "admissions-drag-d1440");
       await page.mouse.up();
-      await page.waitForFunction((id) => document.querySelector(`[data-student-case-id="${id}"]`)?.closest('[data-testid="v3-admissions-pipeline-column"]')?.getAttribute("data-stage") === "shortlist", caseOf(1), { timeout: 10_000 });
-      report("admissions drag: dropping on a column highlights it while over and moves the case with the same server action", during.dashed === "dashed" && await calls() === 1, { during, stage: await stageOf(1), calls: await page.evaluate(() => globalThis.__boardsFixture.pipelineCalls) });
+      await page.waitForFunction((id) => document.querySelector(`[data-student-case-id="${id}"]`)?.closest('[data-testid="v3-admissions-pipeline-column"]')?.getAttribute("data-stage") === "shortlist", caseOf(2), { timeout: 10_000 });
+      report("admissions drag: dropping on a column highlights it while over and moves the case with the same server action", during.dashed === "dashed" && await calls() === 1, { during, stage: await stageOf(2), calls: await page.evaluate(() => globalThis.__boardsFixture.pipelineCalls) });
       const toast = page.locator('[data-testid="v3-undo-toasts"]');
       await toast.waitFor();
-      report("admissions drag: «Отменить» row names the move", /Дело «Айжан Примерова» перемещено/u.test(await toast.textContent()), await toast.textContent());
+      report("admissions drag: «Отменить» row names the move", /Дело «Тимур Образцов» перемещено/u.test(await toast.textContent()), await toast.textContent());
       await shot(page, "admissions-undo-d1440");
       await toast.getByRole("button", { name: /Отменить/u }).click();
-      await page.waitForFunction((id) => document.querySelector(`[data-student-case-id="${id}"]`)?.closest('[data-testid="v3-admissions-pipeline-column"]')?.getAttribute("data-stage") === "new", caseOf(1), { timeout: 10_000 });
+      await page.waitForFunction((id) => document.querySelector(`[data-student-case-id="${id}"]`)?.closest('[data-testid="v3-admissions-pipeline-column"]')?.getAttribute("data-stage") === "new", caseOf(2), { timeout: 10_000 });
       report("admissions drag: «Отменить» returns the case and says so", /Перемещение отменено/u.test(await page.locator('[data-testid="v3-admissions-pipeline-board"]').textContent()), null);
       // Нажатие по имени не начинает перетаскивание: ссылка ведёт в дело.
       const href = await cardOf(2).locator("a").first().getAttribute("href");
@@ -529,7 +568,7 @@ async function main() {
       const { context, page, errors } = await open("/admissions-pipeline", "d1440t");
       const cdp = await context.newCDPSession(page);
       const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-      const from = await page.locator(`[data-testid="v3-admissions-pipeline-card"][data-student-case-id="${caseOf(1)}"]`).boundingBox();
+      const from = await page.locator(`[data-testid="v3-admissions-pipeline-card"][data-student-case-id="${caseOf(2)}"]`).boundingBox();
       const to = await page.locator('[data-testid="v3-admissions-pipeline-column"][data-stage="shortlist"]').boundingBox();
       const sx = from.x + 40, sy = from.y + 20, ex = to.x + to.width / 2, ey = to.y + 140;
       await touch("touchStart", sx, sy);
@@ -537,7 +576,7 @@ async function main() {
       for (let step = 1; step <= 20; step += 1) { await touch("touchMove", sx + (ex - sx) * step / 20, sy + (ey - sy) * step / 20); await page.waitForTimeout(16); }
       const lifted = await page.evaluate(() => document.querySelectorAll('[data-testid="v3-admissions-pipeline-card"].opacity-40').length);
       await touch("touchEnd");
-      await page.waitForFunction((id) => document.querySelector(`[data-student-case-id="${id}"]`)?.closest('[data-testid="v3-admissions-pipeline-column"]')?.getAttribute("data-stage") === "shortlist", caseOf(1), { timeout: 4_000 }).catch(() => null);
+      await page.waitForFunction((id) => document.querySelector(`[data-student-case-id="${id}"]`)?.closest('[data-testid="v3-admissions-pipeline-column"]')?.getAttribute("data-stage") === "shortlist", caseOf(2), { timeout: 4_000 }).catch(() => null);
       const calls = await page.evaluate(() => globalThis.__boardsFixture.pipelineCalls.map((call) => call.stage ?? null));
       report("admissions touch (1440, touch screen): hold 250 ms, drag onto a column, release — the case moves with the same server action", lifted === 1 && calls.length === 1 && calls[0] === "shortlist", { lifted, calls });
       report("admissions touch (1440): console clean", errors.length === 0, errors);
@@ -619,7 +658,7 @@ async function main() {
       await select.selectOption({ label: options[2] });
       await page.waitForFunction(() => location.search.includes("stage="));
       const stage = await page.evaluate(() => ({ url: location.search, visible: [...document.querySelectorAll('[data-testid="v3-admissions-pipeline-column"]')].filter((c) => c.getClientRects().length).map((c) => c.getAttribute("data-stage")), cards: [...document.querySelectorAll('[data-testid="v3-admissions-pipeline-card"]')].filter((c) => c.getClientRects().length).length }));
-      report("admissions phone: «Этап» select shows one stage and writes ?stage= to the URL", options.length === 5 && stage.visible.length === 1 && stage.url.includes("stage=documents") && stage.cards === 2, { options, stage });
+      report("admissions phone: «Этап» select shows one stage and writes ?stage= to the URL", options.length === DEFAULT_STEPS.length && stage.visible.length === 1 && stage.url.includes("stage=documents") && stage.cards === 2, { options, stage });
       await shot(page, "admissions-stage-m390", { fullPage: true });
       const menu = page.locator('[data-testid="v3-admissions-pipeline-card"]').filter({ visible: true }).first().locator("button[popovertarget]");
       await menu.click();

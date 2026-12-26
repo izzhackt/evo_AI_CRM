@@ -1,0 +1,536 @@
+[
+  {
+    "key": "anhui-normal-university",
+    "programId": "chinese-language-course",
+    "sourceUrl": "https://cie.ahnu.edu.cn/info/1272/20172.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "anhui-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://en.ahu.edu.cn/_upload/article/files/68/14/341578d446dab23766c307410d49/a0506a46-aea1-4ace-a3b6-82283f8d9088.pdf",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "anhui-university-of-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://gjc.ahut.edu.cn/info/1778/1894.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "beibu-gulf-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://gjjlc.bbgu.edu.cn/__local/5/EC/BF/CC96ED781CB62AD8B6D76E4B69D_1A494DCF_799F30.pdf",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "beijing-foreign-studies-university",
+    "programId": "chinese-language-course",
+    "sourceUrl": "https://iei.bfsu.edu.cn/info/1095/4813.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "beijing-institute-of-fashion-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://ghc.bift.edu.cn/xmxx/25dbd7af90274d04a1551b0f5f0d8686.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "beijing-institute-of-graphic-communication",
+    "programId": "chinese-language",
+    "sourceUrl": "https://sie.bigc.edu.cn/docs/2026-11/d370cc5f9511475b8f87fa51f76a45f5.pdf",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "beijing-institute-of-technology-zhuhai-bit-zhuhai",
+    "programId": "chinese-language",
+    "sourceUrl": "https://isc.bit.edu.cn/aboutbit/faq/b163462.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "beijing-normal-university",
+    "programId": "chinese-language-course",
+    "sourceUrl": "https://admission-is.bnu.edu.cn/english/admissionprogram/nondegreeprogram/chineselearningprogram/index.html",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "central-south-university-of-forestry-and-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://gjxy.csuft.edu.cn/info/1111/11901.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "changzhou-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://eng.cczu.edu.cn/11348/list.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "chengdu-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://en.cdu.edu.cn/info/1171/2422.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "china-three-gorges-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://eng.ctgu.edu.cn/info/1017/1465.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "china-university-of-mining-and-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://sac.cumt.edu.cn/en/ADMISSION/Non_degree.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "china-university-of-petroleum-beijing",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.cup.edu.cn/overseas/Admission/NDP/ChineseLanguage/index.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "chongqing-university-of-posts-and-telecommunications",
+    "programId": "chinese-language",
+    "sourceUrl": "https://international.cqupt.edu.cn/__local/6/B2/9A/3B03395A3F8678A11ED83DB04E5_31A87569_23599.pdf",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "communication-university-of-zhejiang",
+    "programId": "chinese-language",
+    "sourceUrl": "https://sie.cuz.edu.cn/info/1098/5742.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "dalian-university-of-technology",
+    "programId": "chinese-language-course",
+    "sourceUrl": "https://sie.dlut.edu.cn/info/1182/28592.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "fuzhou-university-of-international-studies-and-trade",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.fzfu.com/gjzx/info/1094/2956.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "gannan-normal-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://ies.gnnu.edu.cn/info/1311/6381.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "gdut",
+    "programId": "chinese-language",
+    "sourceUrl": "https://iec.gdut.edu.cn/info/1093/5442.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "guangdong-polytechnic-normal-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://gjxyen.gpnu.edu.cn/info/1114/1685.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "guangxi-minzu-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://gjjy.gxmzu.edu.cn/info/1036/16210.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "hainan-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://sie.hainanu.edu.cn/info/1539/6254.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "hangzhou-dianzi-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://intedu.hdu.edu.cn/intedu_en/2026/0317/c13937a290327/page.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "hangzhou-normal-university-hznu",
+    "programId": "chinese-language",
+    "sourceUrl": "https://gjjyxy.hznu.edu.cn/c/2026-03-04/3176506.shtml",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "hebei-geo-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://lxs.hgu.edu.cn/zsxx1/fxlxm.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "hebei-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://ciee.hbu.edu.cn/fileserver/get?id=a2cba63f-37c6-49c2-9fb0-28eda73317c8",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "henan-polytechnic-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://gjc.hpu.edu.cn/info/1067/3793.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "henan-university-of-science-and-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://english.haust.edu.cn/Overseas_Student_Registration.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "huangshan-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://iec.hsu.edu.cn/bd/e8/c2837a179688/page.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "huazhong-university-of-science-and-technology-hust",
+    "programId": "chinese-language",
+    "sourceUrl": "https://iso.hust.edu.cn/info/1194/4644.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "jiangsu-university-of-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://lxszs.jsut.edu.cn/2026/0509/c6101a212137/page.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "jiangxi-university-of-science-and-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://sie.jxust.edu.cn/eng/ADMISSION/Non_Degree_Program.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "jiaxing-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://global.zjxu.edu.cn/International_Programs/Chinese_Language_Programs_Non_degree_.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "jilin-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://cie.jlu.edu.cn/info/1026/3794.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "liaoning-petrochemical-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://gjjyxy.lnpu.edu.cn/index/lhlx/fxlxm.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "linyi-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://studyinlyu-en.lyu.edu.cn/2025/0701/c13414a246192/page.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "nanchang-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://iec.ncu.edu.cn/en/ADMISSION/Non_degree_programs.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "nanjing-university",
+    "programId": "chinese-language-course",
+    "sourceUrl": "https://hwxy.nju.edu.cn/lxnd/zsxx/hyxx/zqhyjx/index.html",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "neusoft-institute-guangdong",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.nuit.edu.cn/gjhz/lhlx/",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "north-china-electric-power-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://xxgk.ncepu.edu.cn/dwjlyhzxx/48lhlxsgl/8a900bebdcee49398bbfb227bd3a1620.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "northeast-petroleum-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.nepu.edu.cn/gjjl/lhlx.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "northwestern-polytechnical-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://studyat.nwpu.edu.cn/info/1393/9071.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "peking-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://isdplus.pku.edu.cn/HOME/ADMISSION/Non_degree_Programs/Chinese_Language_Programs1/Semester_long_Chinese_Language_Programs.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "scut",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.scut.edu.cn/en/607/list.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shandong-jianzhu-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.sdjzu.edu.cn/gjjy/info/1027/1173.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shandong-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.cie.sdu.edu.cn/info/1018/5639.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shandong-university-of-science-and-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://cie.sdust.edu.cn/Education/General_trainee.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shandong-university-of-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://sie-en.sdut.edu.cn/9479/list.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shanghai-lixin-university-of-accounting-and-finance",
+    "programId": "chinese-language",
+    "sourceUrl": "https://en.lixin.edu.cn/TuitionwFees/list.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shanghai-ocean-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.shou.edu.cn/eng/6708/list.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shanghai-polytechnic-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://sie.sspu.edu.cn/2025/1208/c5880a166584/page.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shanghai-university-of-engineering-science",
+    "programId": "chinese-language",
+    "sourceUrl": "https://xb.sues.edu.cn/4b/03/c25048a281347/page.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shantou-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.stu.edu.cn/rcpy/lxsjy.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shanxi-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://siee.sxu.edu.cn/lxsxm/yysxm/f2f428bab56647da9c563ed6c854d656.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shaoxing-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://iec.usx.edu.cn/virtual_attach_file.vsb?afc=-ozUW4oRC8Lz-YUHmGbL8CbUmA7nm7gYMRVknN7iLlLaLmL0gihFp2hmCIa0n1h7MSyYMSy8Ml7PUmUinlCDoz7iUNU8oRW7UmvZMzlPUzWFU4MVMNnRo7WFLmn2LR9igjfNQmOeo4xi5DTTCYhXptQ0g47PLzN0LmGDLkbw62L8c&oid=1487127327&tid=1119&nid=2060&e=.pdf",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shenyang-aerospace-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://en.sau.edu.cn/Admission/Programs/Non_degree_Programs.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shenyang-agricultural-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://en.syau.edu.cn/info/1026/1143.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shenyang-jianzhu-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://interen.sjzu.edu.cn/info/1641/2571.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shenyang-university-of-chemical-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.syuct.edu.cn/gjjy/zszy/fxlkc.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shenyang-urban-construction-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://en.syucu.edu.cn/info/1031/1295.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "shenzhen-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://lxs.szu.edu.cn/en/info/1114/3313.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "sichuan-agricultural-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://ic.sicau.edu.cn/info/1082/1318.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "southwest-petroleum-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.swpu.edu.cn/en/index/Admissions1/Entry_Procedures.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "southwestern-university-of-finance-and-economics",
+    "programId": "chinese-language",
+    "sourceUrl": "https://international.swufe.edu.cn/zsxx1/hyjxxm2.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "taiyuan-university-of-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://ciee.tyut.edu.cn/__local/9/89/30/60DC7F3929CE9F4C2FADE523955_C8CEC407_43D54F.pdf",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "taizhou-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://is.tzc.edu.cn/zxxx/bx1.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "tianjin-chengjian-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://en.tcu.edu.cn/International/Chinese_Language_Program.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "tianjin-foreign-studies-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://isa.tjfsu.edu.cn/info/1039/1624.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "tsinghua-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.tsinghua.edu.cn/en/Admissions/Non_Degree_Programs1/Chinese_Language_Program.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "university-of-electronic-science-and-technology-of-china-uestc",
+    "programId": "chinese-language",
+    "sourceUrl": "https://en.uestc.edu.cn/UESTC_Admission_Brochure-CN.pdf",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "university-of-science-and-technology-beijing",
+    "programId": "chinese-language",
+    "sourceUrl": "https://iscen.ustb.edu.cn/Admissions/16dcf17ec58f4d9ab1c8ef16d6006e27.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "university-of-science-and-technology-liaoning",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.ustl.edu.cn/siee/Admission.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "wenzhou-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://cic.wzu.edu.cn/prospective/FAQ.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "wuhan-university",
+    "programId": "chinese-language-course",
+    "sourceUrl": "https://admission.whu.edu.cn/info/1161/1031.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "xi-an-shiyou-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://cie.xsyu.edu.cn/zsxx/fyxx.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "xi-an-university-of-architecture-and-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.xauat.edu.cn/gwyw/International/Study_at_XAUAT.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "xidian-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://sie.xidian.edu.cn/rxsq/fxlxm/hyyjxxm.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "xjtlu",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.xjtlu.edu.cn/en/study/othercourses/chinese-language-course",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "yangtze-normal-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://guojjl.yznu.edu.cn/_upload/article/files/20/f2/b0f3e81145feb7c3255b0f43ef4d/dd8cb2b5-37c8-43a0-9426-5aa329c8753c.pdf",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "yanshan-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://ies.ysu.edu.cn/admissions/Non_degree.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "yibin-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://international.yibinu.edu.cn/info/1084/2061.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "zaozhuang-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://english.uzz.edu.cn/Communication/International_Admission.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "zhejiang-normal-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://iso.zjnu.edu.cn/2020/0103/c19185a517266/page.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "zhejiang-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://iczu.zju.edu.cn/admissionsen/whinesewwanguagewwwwulturewwrograms/list.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "zhejiang-university-of-science-and-technology",
+    "programId": "chinese-language",
+    "sourceUrl": "https://ies.zust.edu.cn/info/1271/4322.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "zhengzhou-university",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www5.zzu.edu.cn/sie/info/1036/1200.htm",
+    "checkedOn": "2026-12-26"
+  },
+  {
+    "key": "zjut",
+    "programId": "chinese-language",
+    "sourceUrl": "https://www.gjxy.zjut.edu.cn/index.php/en/prospectivestudents/language",
+    "checkedOn": "2026-12-26"
+  }
+]

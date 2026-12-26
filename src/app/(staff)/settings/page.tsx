@@ -66,6 +66,9 @@ export default async function SettingsPart({
   if (actor.systemRole !== "admin") {
     return <TelephonyManagerNextLazy read={await readTelephonyAdmin(actor)} nowIso={new Date().toISOString()} />;
   }
+  // Счётчики переходов дела (точные подсчёты под правами, около секунды) показывает только «Документы»:
+  // в остальных разделах их не читаем.
+  const gatesRead = section === "documents" ? readGateFacts(actor) : Promise.resolve(undefined);
   // «Телефония» и строка «Телефония» таблицы «Интеграции» читают одно и то же.
   const telephonyRead = section === "telephony" || section === "integrations" ? readTelephonyAdmin(actor) : Promise.resolve(null);
 
@@ -92,7 +95,7 @@ export default async function SettingsPart({
     isAdmin
       ? readJournalFacets(actor)
       : Promise.resolve({ objectTypes: [] }),
-    readGateFacts(actor),
+    gatesRead,
     readPlatformFact(),
     isAdmin && section === "staff" ? readStaffWorkspace(actor) : Promise.resolve(undefined),
     isAdmin && section === "staff" ? readStaffRoles(actor) : Promise.resolve(undefined),

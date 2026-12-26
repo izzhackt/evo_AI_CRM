@@ -403,3 +403,38 @@ test("27.11.2026 the status line «Пользователи ВАТС» offers «
   const { extensions, staff } = overview();
   assert.match(render(React.createElement(TelephonyExtensions, { extensions, staff, readOnly: false })), /<h3 id="tel-extensions-title"/u);
 });
+
+/** `settings/page.tsx` вне сборки Next: настоящий файл, переведённый TypeScript; все модули подменены, чтения считаются. */
+function settingsPage(calls) {
+  const path = "src/app/(staff)/settings/page.tsx";
+  const code = ts.transpileModule(source(path), { fileName: path, compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
+  } }).outputText;
+  const known = {
+    requireV3PageActor: async () => ({ systemRole: "admin", presentationRole: null }),
+    isSectionKey: (value) => SECTIONS.some((section) => section.key === value),
+    staffViewOf: () => "people",
+    isStaffPreview: () => false,
+    normalizeJournalFilters: () => ({}),
+    readJournal: async () => ({ entries: [], cursorHonored: true, status: "ready" }),
+    readJournalFacets: async () => ({ objectTypes: [] }),
+    readGateFacts: async () => { calls.push("gates"); return {}; },
+    settingsNextProps: () => ({}),
+  };
+  const stub = new Proxy({}, { get: (_target, name) => name === "__esModule" ? true : known[name] ?? (async () => undefined) });
+  const loaded = { exports: {} };
+  new Function("require", "module", "exports", code)(
+    (id) => id === "react" || id === "react/jsx-runtime" ? require(id) : stub, loaded, loaded.exports);
+  return loaded.exports.default;
+}
+
+test("«Настройки» read the case-transition counts only for «Документы», the one section that shows them", async () => {
+  const calls = [];
+  const page = settingsPage(calls);
+  for (const section of [undefined, "staff", "integrations", "journal", "platform"]) {
+    await page({ searchParams: Promise.resolve(section ? { section } : {}) });
+  }
+  assert.deepEqual(calls, [], "no other section pays for them");
+  await page({ searchParams: Promise.resolve({ section: "documents" }) });
+  assert.deepEqual(calls, ["gates"]);
+});

@@ -326,7 +326,9 @@ export async function runWazzupMaintenance(
         exhausted = count(data.failedExhausted);
         oldest = typeof data.oldestPendingSeconds === "number" && Number.isSafeInteger(data.oldestPendingSeconds)
           && data.oldestPendingSeconds >= 0 ? data.oldestPendingSeconds : null;
-        aiTrigger = data.aiTriggerEnabled === true;
+        // Круг с одними сообщениями Instagram приходит с выключенным флагом (472): он не гасит флаг круга с новым WhatsApp,
+        // а круг без новых входящих агентов не запускает.
+        aiTrigger ||= count(data.newInbound) > 0 && data.aiTriggerEnabled === true;
         // Дальше только пока впереди есть работа и она не одна и та же упавшая: иначе попытки (их не больше 8) сгорели
         // бы за один проход, а не растянулись на несколько.
         const full = roundProcessed + roundBusy >= dependencies.sweepLimit;

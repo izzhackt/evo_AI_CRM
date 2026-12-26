@@ -32,7 +32,7 @@ import { isFreshWorkingWahaSession } from "@/lib/provider-display-status";
 import { isPlatformWahaIngressEnabled } from "@/lib/server/platform-waha-ingress-config";
 import { isPlatformWazzupIngressEnabled } from "@/lib/server/platform-wazzup-ingress-config";
 import { readPlatformWhatsAppTransport, type PlatformWhatsAppTransport } from "@/lib/platform-whatsapp-transport";
-import { wazzupInboxChannelState } from "@/lib/v3/wazzup-words";
+import { wazzupChatChannelState, wazzupInboxChannelState } from "@/lib/v3/wazzup-words";
 import { withLivePlatformWahaHealth } from "@/lib/server/platform-waha-live-health";
 import { aiAutosendServerState } from "@/lib/server/ai-agent-send-config";
 import { aiAutosendAnswersHere } from "@/lib/v3/ai-agent-autosend";
@@ -417,12 +417,14 @@ async function readThreadChat(
   ]);
   const viaWazzup = thread.conversation.wahaSessionName === null;
   const channel = chatChannel(thread.conversation.subject);
+  const channelState: InboxChannelStatus["channelState"] =
+    wazzupChatChannelState(channel, channelStatus.channelState, isPlatformWazzupIngressEnabled());
   const chat: InboxChatModel = Object.freeze({
     messages: Object.freeze(thread.messages.map((message) => toInboxChatMessage(message, actor.membershipId, viaWazzup))),
     hasOlder: thread.nextMessageCursor !== null,
     attempts: Object.freeze(state.attempts.map((attempt) => toInboxChatAttempt(attempt, actor.membershipId))),
     latestInboundMessageId: state.latestInboundMessageId,
-    replyAccess: replyAccessOf(actor, thread.conversation, state, channelStatus.channelState, channelStatus.receiveOnly === true, channelStatus.wazzupSend === true),
+    replyAccess: replyAccessOf(actor, thread.conversation, state, channelState, channelStatus.receiveOnly === true, channelStatus.wazzupSend === true),
     stage,
     autoreplyAtNight,
     events,
@@ -435,7 +437,7 @@ async function readThreadChat(
     readAt,
     pulse: inboxChatSignature(state, calls),
   });
-  return { context, channelStatus, chat };
+  return { context, channelStatus: { ...channelStatus, channelState }, chat };
 }
 
 /** Лента чата на карточке лида (владелец 26.12.2026): та же, что в «WhatsApp», без списка чатов. null — чат не открыть. */

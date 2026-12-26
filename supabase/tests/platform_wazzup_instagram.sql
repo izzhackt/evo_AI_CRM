@@ -177,6 +177,12 @@ SELECT pg_temp.a472_assert(:'a472_f1'::JSONB #>> '{results,0,code}' = 'filtered_
 -- 5. An attachment is labelled for Instagram and queued for the same download as WhatsApp files.
 SELECT pg_temp.a472_ingest(pg_temp.a472_msg('ig-7', 'aidana.test_01', 7,
   '{"type": "image", "text": null, "contentUri": "https://store.wazzup24.com/a472/photo.jpg"}'::JSONB)) AS a472_m7 \gset
+-- The list names the kind from the label while the file is not queued yet (after that it says «file», as on WhatsApp).
+SELECT pg_temp.a472_as(:'a472_claims', format(
+  'SELECT to_jsonb(x) FROM platform.staff_communication_last_messages(%L, ARRAY[%L]::UUID[]) x', pg_temp.a472_id(1),
+  :'a472_c')) AS a472_preview \gset
+SELECT pg_temp.a472_assert(:'a472_preview'::JSONB ->> 'media_kind' = 'image' AND :'a472_preview'::JSONB ->> 'excerpt' IS NULL,
+  'the list shows the photo without the label: ' || :'a472_preview');
 SELECT pg_temp.a472_svc(format('SELECT platform.claim_wazzup_media_fetch_v1(%L, ''a472'', 60)', pg_temp.a472_id(1))) AS a472_media \gset
 SELECT pg_temp.a472_assert(
   EXISTS (SELECT 1 FROM platform.communication_messages m WHERE m.conversation_id = :'a472_c'::UUID
@@ -184,12 +190,6 @@ SELECT pg_temp.a472_assert(
   AND EXISTS (SELECT 1 FROM platform_private.waha_media_object_bindings b
     WHERE b.organization_id = pg_temp.a472_id(1) AND b.waha_session_name = 'wazzup' AND b.raw_chat_id = 'ig:aidana.test_01'),
   'Instagram photo queued: ' || :'a472_media');
-
-SELECT pg_temp.a472_as(:'a472_claims', format(
-  'SELECT to_jsonb(x) FROM platform.staff_communication_last_messages(%L, ARRAY[%L]::UUID[]) x', pg_temp.a472_id(1),
-  :'a472_c')) AS a472_preview \gset
-SELECT pg_temp.a472_assert(:'a472_preview'::JSONB ->> 'media_kind' = 'image' AND :'a472_preview'::JSONB ->> 'excerpt' IS NULL,
-  'the list shows the photo without the label: ' || :'a472_preview');
 
 -- 6. The team sees the name and «@username»; «Неразобранное» says it came from Instagram.
 SELECT pg_temp.a472_as(:'a472_claims', format(
@@ -199,6 +199,17 @@ SELECT pg_temp.a472_assert(:'a472_contact'::JSONB ->> 'contact_name' = 'Айда
 SELECT pg_temp.a472_as(:'a472_claims', 'SELECT platform.staff_sales_unsorted_v1()') AS a472_unsorted \gset
 SELECT pg_temp.a472_assert(:'a472_unsorted'::JSONB #>> '{rows,0,channel}' = 'instagram'
   AND :'a472_unsorted'::JSONB #>> '{rows,0,conversation_id}' = :'a472_c', 'unsorted: ' || :'a472_unsorted');
+
+-- Only the attachment label is renamed: people's own words stay, in a caption and in a plain text.
+SELECT pg_temp.a472_ingest(pg_temp.a472_msg('ig-cap', 'aidana.test_01', 7,
+  '{"type": "image", "text": "Это ваш WhatsApp продаж?", "contentUri": "https://store.wazzup24.com/a472/photo2.jpg"}'::JSONB)) AS a472_cap \gset
+SELECT pg_temp.a472_ingest(pg_temp.a472_msg('ig-txt', 'aidana.test_01', 7,
+  '{"text": "Напишу в ваш WhatsApp продаж"}'::JSONB)) AS a472_txt \gset
+SELECT pg_temp.a472_assert(
+  EXISTS (SELECT 1 FROM platform.communication_messages m WHERE m.conversation_id = :'a472_c'::UUID
+    AND m.body_text = '📎 Фото — откройте в Instagram' || chr(10) || 'Это ваш WhatsApp продаж?')
+  AND EXISTS (SELECT 1 FROM platform.communication_messages m WHERE m.conversation_id = :'a472_c'::UUID
+    AND m.body_text = 'Напишу в ваш WhatsApp продаж'), 'the words of people stay: ' || :'a472_cap' || :'a472_txt');
 
 -- 7. No AI on Instagram chats; WhatsApp AI is as before.
 SELECT pg_temp.a472_ingest(pg_temp.a472_msg('wa-1', '996000004711', 8,
@@ -265,6 +276,17 @@ SET LOCAL session_replication_role = origin;
 SELECT pg_temp.a472_as(:'a472_claims', format('SELECT platform.open_conversation_lead_v1(%L, %L, %L)',
   pg_temp.a472_id(1), :'a472_c', pg_temp.a472_rq())) AS a472_open \gset
 SELECT pg_temp.a472_assert(:'a472_open'::JSONB ->> 'status' = 'linked' AND pg_temp.a472_leads() = 2, 'open lead: ' || :'a472_open');
+
+-- 10. The AI dossier of a lead with both chats reads the WhatsApp one, even when the Instagram chat is fresher.
+SELECT c.canonical_lead_id AS a472_wl, c.canonical_client_id AS a472_wc FROM platform.communication_conversations c
+WHERE c.id = :'a472_w'::UUID \gset
+SET LOCAL session_replication_role = replica;
+UPDATE platform.communication_conversations SET canonical_lead_id = :'a472_wl'::UUID, canonical_client_id = :'a472_wc'::UUID
+WHERE id = :'a472_c'::UUID;
+SET LOCAL session_replication_role = origin;
+SELECT platform_private.ai_agent_lead_dossier_build(pg_temp.a472_id(1), :'a472_wl'::UUID, 0) -> 'conversation' AS a472_dossier \gset
+SELECT pg_temp.a472_assert(:'a472_dossier'::JSONB ->> 'conversation_id' = :'a472_w'
+  AND :'a472_dossier'::JSONB ->> 'available' = 'true', 'the dossier reads WhatsApp: ' || :'a472_dossier');
 
 SELECT 'A472_WAZZUP_INSTAGRAM_SUITE_PASSED' AS a472_suite_marker;
 ROLLBACK;

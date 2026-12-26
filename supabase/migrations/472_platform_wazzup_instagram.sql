@@ -11,7 +11,8 @@ BEGIN
   END IF;
   IF to_regprocedure('platform_private.wazzup_project_core(uuid,uuid,uuid,uuid,boolean)') IS NULL
     OR to_regprocedure('platform_private.wazzup_auto_lead(uuid,uuid,uuid)') IS NULL
-    OR to_regprocedure('platform.staff_sales_unsorted_v1()') IS NULL THEN
+    OR to_regprocedure('platform.staff_sales_unsorted_v1()') IS NULL
+    OR to_regprocedure('platform_private.ai_agent_lead_dossier_build(uuid,uuid,integer)') IS NULL THEN
     RAISE EXCEPTION 'a472_prerequisite_missing';
   END IF;
 END
@@ -68,6 +69,15 @@ ALTER TABLE platform_private.wazzup_operator_events ADD CONSTRAINT wazzup_operat
 CREATE FUNCTION platform_private.wazzup_instagram_key(p_chat_id TEXT)
 RETURNS TEXT LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
   SELECT CASE WHEN btrim(p_chat_id) ~ '^[A-Za-z0-9._-]{1,100}$' THEN 'ig:' || lower(btrim(p_chat_id)) END
+$$;
+
+-- Метка вложения в чате Instagram называет Instagram, а не «WhatsApp продаж». Меняется только сама метка в начале
+-- текста: подпись клиента и слова менеджера не переписываются.
+CREATE FUNCTION platform_private.wazzup_instagram_body(p_content JSONB)
+RETURNS TEXT LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT CASE WHEN COALESCE((p_content ->> 'has_media')::BOOLEAN, FALSE)
+    THEN regexp_replace(p_content ->> 'body', '^(📎 [^' || chr(10) || ']* — откройте в )WhatsApp продаж', '\1Instagram')
+    ELSE p_content ->> 'body' END
 $$;
 
 CREATE FUNCTION platform_private.wazzup_is_instagram_conversation(p_organization_id UUID, p_conversation_id UUID)
@@ -226,7 +236,7 @@ SELECT pg_temp.a472_replace('platform_private.wazzup_project_core(uuid,uuid,uuid
   $old$v_body := v_content ->> 'body';$old$,
   $new$v_body := v_content ->> 'body';
   IF v_instagram THEN
-    v_body := replace(v_body, 'WhatsApp продаж', 'Instagram');
+    v_body := platform_private.wazzup_instagram_body(v_content);
   END IF;$new$);
 
 -- Без номера не с кем сверять по телефону: один клиент на одно имя пользователя.
@@ -255,7 +265,7 @@ SELECT pg_temp.a472_replace('platform_private.wazzup_backfill_deferred_echoes(uu
 SELECT pg_temp.a472_replace('platform_private.wazzup_backfill_deferred_echoes(uuid,uuid,text,uuid,uuid)',
   $old$p_sales_participant_id, TRUE, v_content ->> 'body');$old$,
   $new$p_sales_participant_id, TRUE, CASE WHEN p_digits LIKE 'ig:%'
-          THEN replace(v_content ->> 'body', 'WhatsApp продаж', 'Instagram') ELSE v_content ->> 'body' END);$new$);
+          THEN platform_private.wazzup_instagram_body(v_content) ELSE v_content ->> 'body' END);$new$);
 
 SELECT pg_temp.a472_replace('platform_private.require_private_wazzup_message_binding()',
   $old$AND source_event.raw_payload ->> 'chatId' = chat.chat_digits$old$,
@@ -363,11 +373,17 @@ SELECT pg_temp.a472_replace('platform.staff_sales_unsorted_v1()',
   $old$'conversation_id', p.conversation_id,$old$,
   $new$'conversation_id', p.conversation_id, 'channel', CASE WHEN p.instagram THEN 'instagram' ELSE 'whatsapp' END,$new$);
 
+-- Досье ИИ берёт один чат лида. Чат Instagram ИИ не читает, поэтому сначала беседа WhatsApp, если она у лида есть.
+SELECT pg_temp.a472_replace('platform_private.ai_agent_lead_dossier_build(uuid,uuid,integer)',
+  $old$ORDER BY COALESCE((SELECT max(m.created_at) FROM platform.communication_messages m$old$,
+  $new$ORDER BY platform_private.wazzup_is_instagram_conversation(cv.organization_id, cv.id),
+    COALESCE((SELECT max(m.created_at) FROM platform.communication_messages m$new$);
+
 -- ---------------------------------------------------------------------------
 -- 10. Права: помощники никому, привязка — только service_role; заменённые функции сохраняют прежние права.
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION platform_private.wazzup_instagram_key(TEXT),
-  platform_private.wazzup_is_instagram_conversation(UUID, UUID)
+  platform_private.wazzup_instagram_body(JSONB), platform_private.wazzup_is_instagram_conversation(UUID, UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 REVOKE ALL ON FUNCTION platform.wazzup_instagram_bind_v1(UUID, UUID, UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
@@ -377,6 +393,7 @@ DO $a472_verify$
 DECLARE f REGPROCEDURE;
 BEGIN
   FOREACH f IN ARRAY ARRAY['platform_private.wazzup_instagram_key(text)'::REGPROCEDURE,
+    'platform_private.wazzup_instagram_body(jsonb)'::REGPROCEDURE,
     'platform_private.wazzup_is_instagram_conversation(uuid,uuid)'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE')
       OR has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f, 'EXECUTE') THEN

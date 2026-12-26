@@ -6,6 +6,9 @@
  * otherwise — the Build gate enforces it, same discipline as
  * platform-admissions-pipeline-contract.ts and platform-team-chat.ts).
  */
+/** Окно браузера: сотрудник дочитал переписку — число у значка «Переписка» можно перечитать сразу. */
+export const CASE_CHAT_READ_EVENT = "evo:case-chat-read";
+
 export const CASE_CHAT_AWAIT_STATES = ["none", "needs_reply", "awaiting_student"] as const;
 export type CaseChatAwaitState = (typeof CASE_CHAT_AWAIT_STATES)[number];
 

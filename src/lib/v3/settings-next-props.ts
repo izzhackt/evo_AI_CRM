@@ -52,7 +52,8 @@ export function settingsNextProps(input: Readonly<{
   deletionDetail: AccountDeletionDetailRead | null;
   deletionHrefFor: (requestId: string | null) => string;
   deletionOpen: AccountDeletionOpenCount | null;
-  gates: GateFacts;
+  /** Подсчёты «Документов» дорогие и читаются только в своём разделе. */
+  gates?: GateFacts;
   platform: string;
   salesImportHref?: string;
   salesManagersHref?: string;

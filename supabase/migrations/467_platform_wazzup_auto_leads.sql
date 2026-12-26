@@ -94,7 +94,7 @@ BEGIN
     WHERE e.organization_id = p_organization_id AND e.id = p_event_id;
     v_lead := platform_private.create_or_link_lead(p_organization_id, conv.canonical_client_id, v_owner, 'new', 'whatsapp',
       'wazzup', 'direct_chat_lead', 'wazzup:' || bind.channel_id::TEXT || ':' || bind.chat_digits, 'webhook_verified',
-      v_observed, NULL, 'wazzup-event:' || p_event_id::TEXT);
+      COALESCE(v_observed, statement_timestamp()), NULL, 'wazzup-event:' || p_event_id::TEXT);
     UPDATE platform_private.sales_lead_rotation r SET last_assigned_at = clock_timestamp()
     WHERE r.organization_id = p_organization_id AND r.membership_id = v_owner;
   END IF;
@@ -123,7 +123,7 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT;
   END;
-  IF v_result IS NOT NULL THEN
+  IF v_state IS NULL THEN
     -- Сбой раздачи не должен стоить сообщения: без лида останется только этот чат.
     IF (v_result ->> 'conversationCreated')::BOOLEAN THEN
       BEGIN

@@ -40,12 +40,17 @@ INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, s
 INSERT INTO auth.users(id, email, raw_user_meta_data) VALUES (pg_temp.a476_id(101), 'a476@example.invalid', '{}'::JSONB);
 INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version)
   VALUES (pg_temp.a476_id(201), pg_temp.a476_id(101), 'A476 Admin', 'active', 1);
-INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id, is_system_admin)
-  VALUES (pg_temp.a476_id(301), pg_temp.a476_id(1), pg_temp.a476_id(201), 'active', NULL, NULL, TRUE);
+INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id)
+  VALUES (pg_temp.a476_id(301), pg_temp.a476_id(1), pg_temp.a476_id(201), 'active', 'admin',
+    (SELECT id FROM platform.role_bundle_versions WHERE role = 'admin' AND status = 'published' ORDER BY version DESC LIMIT 1));
+UPDATE platform.organization_memberships SET is_system_admin = TRUE WHERE id = pg_temp.a476_id(301);
 INSERT INTO platform.membership_scope_assignments(id, organization_id, membership_id, scope_id, scope_version,
     assignment_version, granted, actor_kind, actor_profile_id, reason, request_id)
   VALUES (pg_temp.a476_id(601), pg_temp.a476_id(1), pg_temp.a476_id(301), pg_temp.a476_id(401), 1, 1, TRUE, 'system', NULL,
     'A476 admin scope', pg_temp.a476_id(602));
+-- Agents are created switched off, and the task tool needs «Директор» on.
+SELECT platform_private.ai_agents_ensure_rows(pg_temp.a476_id(1));
+UPDATE platform_private.ai_agents SET enabled = TRUE WHERE organization_id = pg_temp.a476_id(1) AND key = 'director';
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.student_cases(id, organization_id, student_membership_id, responsible_sales_membership_id,
     current_curator_membership_id, source_key, student_display_name, target_country, target_degree, program_direction,

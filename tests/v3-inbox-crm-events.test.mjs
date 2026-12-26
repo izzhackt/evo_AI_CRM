@@ -195,3 +195,16 @@ test("чат: отказ базы по лиду (42501) — ни звонков,
   // Лента лида флаг не передаёт.
   assert.equal(leadCallsFailure({ code: "42501" }).status, "unavailable");
 });
+
+test("заметки стоят в ленте по времени, не считаются новым сообщением и ждут «Показать ранее», как события", () => {
+  const note = (id, at) => ({ id, at, author: "Бермет Синтетическая", body: `n${id}` });
+  const messages = [message(1, "2026-10-06T08:00:00.000Z"), message(2, "2026-10-06T10:00:00.000Z")];
+  const notes = [note("b", "2026-10-06T11:00:00.000Z"), note("a", "2026-10-06T09:00:00.000Z"), note("old", "2026-10-05T09:00:00.000Z")];
+  const all = feedEntries(messages, [], [], "2026-10-06T12:00:00.000Z", false, [], notes);
+  assert.deepEqual(all.filter((entry) => entry.kind !== "day").map((entry) => entry.key),
+    ["n:old", `m:${messages[0].id}`, "n:a", `m:${messages[1].id}`, "n:b"]);
+  assert.equal(newestFeedKey(all), `m:${messages[1].id}`);
+  const windowed = feedEntries(messages, [], [], "2026-10-06T12:00:00.000Z", true, [], notes);
+  assert.ok(!windowed.some((entry) => entry.key === "n:old"));
+  assert.ok(windowed.some((entry) => entry.key === "n:a"));
+});

@@ -12,15 +12,15 @@ export function ChatHeaderLink({ href, label, shortLabel, icon: Icon, testId, gh
   /** Короткая видимая подпись на узкой переписке («Дело»): одна иконка папки не говорила, что делает кнопка. Без неё — на узкой только значок 44 px. */
   shortLabel?: string;
   icon: LucideIcon; testId?: string;
-  /** Тихий вид без рамки (открытый чат «WhatsApp»): значок и подпись в широкой области, в узкой — только значок. */
+  /** Тихий вид без рамки (открытый чат «WhatsApp», владелец 26.12.2026: «simple»): только значок, имя — в подсказке и для читалки. */
   ghost?: boolean;
 }>) {
   if (ghost) {
     return (
-      <Button variant="ghost" asChild className="@max-2xl:w-11 @max-2xl:px-0">
+      <Button variant="ghost" size="icon" asChild>
         <Link href={href} title={label} data-testid={testId}>
           <Icon aria-hidden="true" />
-          <span className="@max-2xl:sr-only">{label}</span>
+          <span className="sr-only">{label}</span>
         </Link>
       </Button>
     );

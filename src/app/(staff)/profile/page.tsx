@@ -11,7 +11,9 @@ import { Icon } from "@/components/icons";
 import { PartShell } from "@/components/staff/PartShell";
 import { Profile } from "@/components/staff/profile/Profile";
 import { caseWorkParts } from "@/components/staff/profile/CaseWorkParts";
+import { Skeleton } from "@/components/ui/skeleton";
 import { leadWorkParts } from "@/components/staff/profile/LeadWorkParts";
+import { LeadChatFeed } from "@/components/staff/profile/LeadChatFeed";
 import { caseNextParts } from "@/components/staff/profile/next/CaseNext";
 import { leadNextParts } from "@/components/staff/profile/next/LeadNext";
 import { ProfileNextShell } from "@/components/staff/profile/next/ProfileNextShell";
@@ -526,6 +528,22 @@ export default async function ProfilePart({
     calls: leadCalls,
     dial: leadDial,
     openTasks: leadTasks,
+    // Есть чат и право на переписку — «Лента» показывает его вместе со звонками, заметками и задачами.
+    chat: staffPresentationCan(actor, "messaging.read") && leadSales.linkedConversations[0] ? (fallback) => (
+      <Suspense fallback={<Skeleton className="h-96 w-full rounded-card" />}>
+        <LeadChatFeed
+          actor={actor}
+          conversationId={leadSales.linkedConversations[0].conversationId}
+          person={view.profile.person}
+          extras={!isStaffPreview(actor) ? (
+            <Suspense fallback={null}>
+              <WebsiteLeadSubmissions actor={actor} leadId={profileLeadId!} />
+            </Suspense>
+          ) : null}
+          fallback={fallback}
+        />
+      </Suspense>
+    ) : null,
     channel: (
       <Suspense fallback={<span role="status" className="text-fg-2">Загружаем…</span>}>
         <LeadChannelFact actor={actor} leadId={view.details.routeTarget.leadId} requestId={randomUUID()} />

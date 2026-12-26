@@ -32,9 +32,9 @@ export function OpenLeadButton({ conversationId, name }: Readonly<{ conversation
   }
   return (
     <span className="flex min-w-0 flex-col items-end">
-      <Button type="button" variant="ghost" onClick={open} disabled={pending} title="Карточка лида" data-testid="v3-inbox-open-lead" className="@max-2xl:w-11 @max-2xl:px-0">
+      <Button type="button" variant="ghost" size="icon" onClick={open} disabled={pending} title="Карточка лида" data-testid="v3-inbox-open-lead">
         <UserRoundIcon aria-hidden="true" />
-        <span className="@max-2xl:sr-only">{pending ? "Открываем…" : "Карточка лида"}</span>
+        <span className="sr-only">{pending ? "Открываем…" : "Карточка лида"}</span>
       </Button>
       {error ? <span role="alert" className="t-meta text-danger">{error}</span> : null}
     </span>

@@ -39,7 +39,7 @@ export type InboxNextThreadProps = Readonly<{
 
 /**
  * Открытый диалог: тонкая шапка (имя, этап доски, «Ждёт ответа», «Ночью отвечает автоответчик», номер, беда канала на
- * виду, «Позвонить», «Карточка лида» / «Открыть дело») и прежний движок чата `InboxChat` без изменений: лента, опрос,
+ * виду, «Позвонить», «Карточка лида» / «Открыть дело» — значками: всё место отдано имени) и прежний движок чата `InboxChat` без изменений: лента, опрос,
  * черновики, ворота отправки и строка «Только чтение» (Wazzup, `receive_only`) — его. Своего поля ответа и вызова
  * отправки у шапки нет.
  */
@@ -71,14 +71,11 @@ export function InboxNextThread({ view, profileHref, profileLabel, canOpenLead =
                 : canOpenLead ? <OpenLeadButton key={open.id} conversationId={open.id} name={open.person} />
                 : open.person}
             </h2>
-            {open.chat.stage ? (
-              <span className="shrink-0 @max-2xl:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
-            ) : null}
           </div>
           {/* Узкий экран: вторая строка одна. Пока в диалоге есть кто-то ещё, строку делят «Ждёт» и «Айкуль С. смотрит»: этап в шапке на это время скрыт (он есть в списке и в карточке). */}
           <div className="group/line mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 t-meta text-fg-2 @max-2xl:has-[[data-presence=viewing],[data-presence=typing]]:flex-nowrap">
             {open.chat.stage ? (
-              <span className="@2xl:hidden @max-2xl:group-has-[[data-presence=viewing],[data-presence=typing]]/line:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
+              <span className="@max-2xl:group-has-[[data-presence=viewing],[data-presence=typing]]/line:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
             ) : null}
             {open.phone ? <ContactPhone phone={open.phone} className="block tabular-nums text-fg-2 @max-2xl:hidden" /> : null}
             {open.chat.autoreplyAtNight ? (
@@ -97,7 +94,7 @@ export function InboxNextThread({ view, profileHref, profileLabel, canOpenLead =
           {warning ? <p className="mt-0.5 t-meta text-warn" role="status" data-testid="v3-inbox-thread-channel">{warning}</p> : null}
         </div>
         {dial?.status === "ready" && open.canonicalContext.leadId ? (
-          <DialButton leadId={open.canonicalContext.leadId} mapped={dial.mapped} subject={open.person} ghost />
+          <DialButton leadId={open.canonicalContext.leadId} mapped={dial.mapped} subject={open.person} ghost iconOnly />
         ) : null}
         {pane ? <LeadPaneToggle model={pane} /> : null}
         {profileHref ? <ChatHeaderLink href={profileHref} label={profileLabel} icon={profileIcon} testId="v3-inbox-profile-link" ghost /> : canOpenLead ? <OpenLeadButton key={open.id} conversationId={open.id} /> : null}

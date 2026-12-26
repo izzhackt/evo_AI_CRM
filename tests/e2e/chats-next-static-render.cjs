@@ -117,7 +117,7 @@ async function buildPage(kind, name, actor) {
   return { element, scenario, search: new URLSearchParams(scenario.search).toString(), pathname: page.pathname };
 }
 
-const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-no-lead"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-calls"], ["inbox", "chat-calls-preview"], ["inbox", "chat-calls-failed"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "list-message-hits"], ["messages", "failure"], ["messages", "thread-quiet"], ["messages", "thread-await-curator"]];
+const JSON_PAGES = [["inbox", "chat"], ["inbox", "chat-no-lead"], ["inbox", "chat-long-name"], ["inbox", "chat-media"], ["inbox", "chat-feed"], ["inbox", "chat-calls"], ["inbox", "chat-calls-preview"], ["inbox", "chat-calls-failed"], ["inbox", "chat-case-only"], ["inbox", "chat-presence"], ["inbox", "not-connected"], ["inbox", "wazzup-read-only"], ["inbox", "list"], ["inbox", "empty"], ["inbox", "empty-filtered"], ["inbox", "list-message-hits"], ["messages", "thread"], ["messages", "cabinet"], ["messages", "answered"], ["messages", "list-message-hits"], ["messages", "failure"], ["messages", "thread-quiet"], ["messages", "thread-await-curator"]];
 const MODES = [
   // Имена режимов прежние (их читают тесты); переключателя «Нового вида» больше нет — вид один для всех.
   ["admin-cookie", fx.ACTORS.admin], ["admin-no-cookie", fx.ACTORS.admin],

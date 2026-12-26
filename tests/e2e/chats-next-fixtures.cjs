@@ -150,11 +150,17 @@ const WA_MESSAGES = [
 ];
 // События CRM в ленте (миграция 432): уже разобранный вид (`parseLeadTimelineEvents`), выдуманные имена.
 const WA_EVENTS = [
-  { key: "e:stage_changed:1", at: "2026-10-05T04:20:00.000Z", text: "Этап: Квалифицирован · Бермет С.", actorName: "Бермет Синтетическая" },
-  { key: "e:task_created:2", at: "2026-10-06T04:30:00.000Z", text: "Задача: Позвонить завтра", actorName: "Бермет Синтетическая" },
-  { key: "e:handoff_completed:4", at: "2026-10-06T06:50:00.000Z", text: "Передан в поступление · Бермет С.", actorName: "Бермет Синтетическая" },
-  { key: "e:owner_changed:3", at: "2026-10-06T06:10:00.000Z", text: "Ответственный: Айгерим С.", actorName: "Бермет Синтетическая" },
+  { key: "e:stage_changed:1", at: "2026-10-05T04:20:00.000Z", code: "stage_changed", text: "Этап: Квалифицирован · Бермет С.", actorName: "Бермет Синтетическая" },
+  { key: "e:task_created:2", at: "2026-10-06T04:30:00.000Z", code: "task_created", text: "Задача: Позвонить завтра", actorName: "Бермет Синтетическая" },
+  { key: "e:handoff_completed:4", at: "2026-10-06T06:50:00.000Z", code: "handoff_completed", text: "Передан в поступление · Бермет С.", actorName: "Бермет Синтетическая" },
+  { key: "e:owner_changed:3", at: "2026-10-06T06:10:00.000Z", code: "owner_changed", text: "Ответственный: Айгерим С.", actorName: "Бермет Синтетическая" },
 ];
+// Заметки и задачи в той же ленте (26.12.2026, «как в amoCRM»). Всё выдумано.
+const WA_NOTES = [
+  { id: "ffffffff-8888-4888-8888-000000000001", at: "2026-10-05T04:40:00.000Z", author: "Бермет Синтетическая", body: "Хочет начать в сентябре. Бюджет обсуждают с родителями." },
+  { id: "ffffffff-8888-4888-8888-000000000002", at: "2026-10-06T07:45:00.000Z", author: "Айгерим Синтетическая", body: "Пока не берёт, перезвонить вечером." },
+];
+const WA_TASK_DONE = { key: "e:task_done:5", at: "2026-10-06T07:40:00.000Z", code: "task_done", text: "Задача выполнена: Позвонить завтра", actorName: "Бермет Синтетическая" };
 // Звонки лида в ленте чата (26.12.2026): то, что отдала бы база, проведённое настоящим `toInboxCalls`. Номер выдуман.
 const callRow = (n, fields = {}) => ({
   callId: `ffffffff-7777-4777-8777-${String(n).padStart(12, "0")}`, direction: "out", state: "ended", outcome: "answered", outcomeSource: "webhook",
@@ -281,6 +287,7 @@ const INBOX_SCENARIOS = {
   "no-client-message": { search: { conversation: waId(2) }, inbox: waView({ row: 1, chat: { messages: [waMessage(1, false, "2026-10-06T05:00:00.000Z", "Здравствуйте! Это EVO Admissions, вы оставляли заявку на сайте.")], latestInboundMessageId: null, replyAccess: "no_client_message", stage: null } }) },
   "no-permission": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "no_permission" } }) },
   "chat-media": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: MEDIA_CHAT }) },
+  get "chat-feed"() { return { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed", calls: waCalls(), events: [...WA_EVENTS, WA_TASK_DONE], notes: WA_NOTES, noteComposer: { leadId: WA_LEAD_ID, requestId: "ffffffff-8888-4888-8888-000000000009" } } }) }; },
   get "chat-calls"() { return { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed", calls: waCalls() } }) }; },
   get "chat-calls-preview"() { return { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "preview", calls: waCalls(WA_CALL_STATE, true) } }) }; },
   get "chat-calls-failed"() { return { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed", calls: waCalls({ status: "unavailable" }) } }) }; },

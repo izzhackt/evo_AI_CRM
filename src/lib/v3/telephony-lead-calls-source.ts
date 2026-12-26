@@ -5,6 +5,7 @@ import { parseSalesUuid } from "../platform-sales-register-contract.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
 import {
   LEAD_CALLS_LIMIT,
+  leadCallsFailure,
   leadCallsState,
   leadRecordingsState,
   type LeadCallsState,
@@ -31,6 +32,8 @@ export async function readLeadCalls(
   actor: PlatformActor,
   leadId: string,
   window: Readonly<{ since: string | null; until: string | null }>,
+  /** `recordings: false` — только строки (опрос чата); `refusalIsOff` — отказ 42501 не сбой (`leadCallsFailure`). */
+  options: Readonly<{ recordings: boolean; refusalIsOff?: boolean }> = { recordings: true },
 ): Promise<LeadCallsState> {
   if (!parseSalesUuid(leadId)) return { status: "unavailable" };
   try {
@@ -44,9 +47,9 @@ export async function readLeadCalls(
         p_since: window.since,
         p_until: window.until,
       });
-    if (error) return { status: "unavailable" };
+    if (error) return leadCallsFailure(error, options.refusalIsOff);
     const state = leadCallsState(data);
-    if (state.status !== "ready") return state;
+    if (state.status !== "ready" || !options.recordings) return state;
     const withRecording = state.calls.filter((call) => call.recording !== "none").map((call) => call.callId);
     if (withRecording.length === 0) return Object.freeze({ ...state, recordings: Object.freeze({}) });
     let recordings: LeadRecordings | null = null;

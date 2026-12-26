@@ -209,6 +209,16 @@ test("selected task reader uses one exact RPC for task-only staff, retaining sco
   assert.deepEqual(permitted.assignees, []);
 });
 
+test("selected task carries the description only when the task has one", () => {
+  const parse = (task) => normalizePlatformAdmissionsTaskTarget(validTaskTarget({ task }), ORGANIZATION_ID, STUDENT_CASE_ID, CASE_TASK_ID);
+  assert.equal(parse(validTaskQueueRow()).description, null);
+  const described = parse(validTaskQueueRow({ description: "Проверить паспорт.\nНаписать студенту." }));
+  assert.equal(described.description, "Проверить паспорт.\nНаписать студенту.");
+  assert.equal(described.task.caseTaskId, CASE_TASK_ID);
+  assert.equal("description" in described.task, false, "описание не часть строки очереди");
+  assert.equal(parse(validTaskQueueRow({ description: "  " })).description, null);
+});
+
 test("selected task parser rejects unknown schemas, wrong targets and inconsistent candidates", () => {
   const valid = validTaskTarget();
   for (const value of [null, [], { ...valid, schemaVersion: 2 }, { ...valid, extra: true },

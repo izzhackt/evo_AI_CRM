@@ -14,7 +14,7 @@ export type LeadTimelineEvent = Readonly<{
   text: string;
   /** Полное имя исполнителя для подсказки; нет — null. */
   actorName: string | null;
-  /** «Результат» выполненной задачи (470); нет — null. */
+  /** «Результат» выполненной задачи (471); нет — null. */
   result: string | null;
 }>;
 

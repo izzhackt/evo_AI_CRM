@@ -6,17 +6,17 @@
 -- (`staff.task.read`, то же правило, что у `platform.staff_task_context`). CREATE OR REPLACE права на функцию не меняет.
 BEGIN;
 
-DO $a470_guard$
+DO $a471_guard$
 DECLARE target REGPROCEDURE := to_regprocedure('private.lead_timeline_events(uuid,uuid,timestamptz,timestamptz)');
 BEGIN
   IF target IS NULL OR to_regclass('platform_private.staff_task_outcomes') IS NULL THEN
-    RAISE EXCEPTION 'a470_anchor_drift: the objects this migration reads are missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a471_anchor_drift: the objects this migration reads are missing' USING ERRCODE = '55000';
   END IF;
   IF position('staff_task_outcomes' IN pg_get_functiondef(target)) > 0 THEN
-    RAISE EXCEPTION 'a470_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a471_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a470_guard$;
+$a471_guard$;
 
 CREATE OR REPLACE FUNCTION private.lead_timeline_events(
   p_organization_id UUID, p_lead_id UUID, p_from TIMESTAMPTZ, p_to TIMESTAMPTZ

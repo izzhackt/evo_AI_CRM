@@ -430,6 +430,8 @@ export type PlatformAdmissionsTaskTarget = Readonly<{
   organizationId: string;
   studentCaseId: string;
   task: PlatformAdmissionsTaskQueueRow;
+  /** Подробности задачи (480); их нет у задач без описания. */
+  description: string | null;
   assignees: readonly PlatformAdmissionsTaskAssignee[];
   capabilities: Readonly<{ canAssign: boolean; canChangeVisibility: boolean; canReadCase: boolean }>;
 }>;
@@ -446,7 +448,9 @@ export function normalizePlatformAdmissionsTaskTarget(
   if (row.schemaVersion !== 1 || organizationId !== requiredUuid(expectedOrganizationId)
     || studentCaseId !== requiredUuid(expectedStudentCaseId)
     || !Array.isArray(row.assignees) || row.assignees.length > MAX_ASSIGNEES) return invalidShape();
-  const task = normalizePlatformAdmissionsTaskQueueRow(row.task, organizationId);
+  // Описание приходит только когда оно есть и не входит в строку очереди.
+  const { description, ...queueRow } = isRecord(row.task) ? row.task : ({} as Record<string, unknown>);
+  const task = normalizePlatformAdmissionsTaskQueueRow(queueRow, organizationId);
   if (task.studentCaseId !== studentCaseId || task.caseTaskId !== requiredUuid(expectedCaseTaskId)) return invalidShape();
   const flags = exactRecord(row.capabilities, ["canAssign", "canChangeVisibility", "canReadCase"]);
   if (typeof flags.canAssign !== "boolean" || typeof flags.canChangeVisibility !== "boolean"
@@ -461,6 +465,7 @@ export function normalizePlatformAdmissionsTaskTarget(
   if (!flags.canAssign && (assignees.length !== 1
     || assignees[0].membershipId !== task.assigneeMembershipId)) return invalidShape();
   return Object.freeze({ organizationId, studentCaseId, task,
+    description: typeof description === "string" && description.trim() ? description : null,
     assignees: Object.freeze(assignees), capabilities: Object.freeze({
       canAssign: flags.canAssign, canChangeVisibility: flags.canChangeVisibility, canReadCase: flags.canReadCase,
     }) });

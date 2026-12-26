@@ -128,7 +128,7 @@ export async function readCalendarTaskTarget(actor: ActivePlatformActor, student
   const deadline = projectPlatformTaskDeadline(row.dueOn, row.dueAt, new Date());
   const task: CalendarCaseTask = {
     kind: "case", key: `case:${row.caseTaskId}`, id: row.caseTaskId, studentCaseId: row.studentCaseId,
-    taskType: row.taskType, title: row.title, details: null, dueOn: row.dueOn, dueAt: row.dueAt,
+    taskType: row.taskType, title: row.title, details: target.description, dueOn: row.dueOn, dueAt: row.dueAt,
     day: deadline.day, minutes: deadline.minutes, overdue: deadline.overdue,
     state: row.status, cancelReason: null, person: row.studentDisplayName, priority: row.priority,
     studentVisible: row.studentVisible, assigneeMembershipId: row.assigneeMembershipId,

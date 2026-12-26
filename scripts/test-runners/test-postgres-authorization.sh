@@ -8669,8 +8669,33 @@ SQL
       exit 1
     fi
   fi
-  # «Помощник в чате на Claude Haiku 5.5» (migration 467, владелец 26.12.2026). Matched by name. A second apply refuses
-  # (a467_already_applied), then the suite: price and defaults, settings rules, the agent's writes with a claude model.
+  # «Новые чаты WhatsApp — в лиды по очереди» (migration 467, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a467_already_applied), then the suite: leads are handed out in turn, students get none, a failure keeps the message.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_auto_leads.sql ]]; then
+    t467_again_log="$(mktemp -t evo-t467-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t467_again_log" 2>&1; then
+      echo "migration 467 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a467_already_applied" "$t467_again_log"; then
+      echo "a second apply of migration 467 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t467_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t467_again_log"
+    auto_leads_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_auto_leads.sql </dev/null)"
+    printf '%s\n' "$auto_leads_log"
+    if ! grep -q 'A467_WAZZUP_AUTO_LEADS_SUITE_PASSED' <<<"$auto_leads_log"; then
+      echo "platform_wazzup_auto_leads.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Помощник в чате на Claude Haiku 5.5» (migration 468, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a468_already_applied), then the suite: price and defaults, settings rules, the agent's writes with a claude model.
   if [[ "$(basename "$migration")" == *_platform_ai_agent_claude.sql ]]; then
     t_claude_again_log="$(mktemp -t evo-claude-again.XXXXXX)"
     if docker exec "$container_name" \
@@ -8679,7 +8704,7 @@ SQL
       echo "the Claude migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a467_already_applied" "$t_claude_again_log"; then
+    if ! grep -Fq "a468_already_applied" "$t_claude_again_log"; then
       echo "a second apply of the Claude migration failed for the wrong reason" >&2
       sed -n '1,60p' "$t_claude_again_log" >&2
       exit 1
@@ -8689,7 +8714,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_ai_agent_claude.sql </dev/null)"
     printf '%s\n' "$claude_suite_log"
-    if ! grep -q 'A467C_AI_AGENT_CLAUDE_SUITE_PASSED' <<<"$claude_suite_log"; then
+    if ! grep -q 'A468C_AI_AGENT_CLAUDE_SUITE_PASSED' <<<"$claude_suite_log"; then
       echo "platform_ai_agent_claude.sql did not reach its PASSED marker" >&2
       exit 1
     fi

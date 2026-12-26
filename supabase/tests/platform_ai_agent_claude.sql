@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
--- Boundary suite for migration 467 (помощник в чате WhatsApp на Claude Haiku 5.5, владелец 26.12.2026). The runner
--- invokes it right after 467, matched by name so a renumbering keeps the hook. Proven here:
+-- Boundary suite for migration 468 (помощник в чате WhatsApp на Claude Haiku 5.5, владелец 26.12.2026). The runner
+-- invokes it right after 468, matched by name so a renumbering keeps the hook. Proven here:
 --   (a) claude-haiku-5-5 is priced and is the default answer and fast model of a new organization; consent is not
 --       recorded until an admin records it;
 --   (b) settings accept a claude answer or fast model, and refuse claude for vision and embeddings, a `latest` alias
@@ -14,21 +14,21 @@ ALTER TABLE auth.users
   ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS banned_until TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS is_anonymous BOOLEAN NOT NULL DEFAULT FALSE;
-DO $a467c_auth_role$
+DO $a468c_auth_role$
 BEGIN
   IF to_regprocedure('auth.role()') IS NULL THEN
     EXECUTE $fn$CREATE FUNCTION auth.role() RETURNS TEXT LANGUAGE SQL STABLE SET search_path = '' AS
       'SELECT NULLIF(current_setting(''request.jwt.claims'', TRUE), '''')::JSONB ->> ''role'''$fn$;
   END IF;
 END
-$a467c_auth_role$;
+$a468c_auth_role$;
 
 CREATE FUNCTION pg_temp.c_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
-  SELECT ('467c0000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
+  SELECT ('468c0000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
 $$;
 CREATE FUNCTION pg_temp.c_assert(ok BOOLEAN, message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
-  IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A467C: %', message; END IF;
+  IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A468C: %', message; END IF;
 END
 $$;
 -- A call as the organization admin (101). Returns {ok} or {error: SQLSTATE, message}.
@@ -68,18 +68,18 @@ $$;
 GRANT EXECUTE ON FUNCTION pg_temp.c_id(INTEGER) TO authenticated, evo_ai_agent;
 GRANT evo_ai_agent TO postgres WITH INHERIT FALSE, SET TRUE;
 
-SELECT 'A467C_AI_AGENT_CLAUDE_SUITE_START' AS a467c_suite_marker;
+SELECT 'A468C_AI_AGENT_CLAUDE_SUITE_START' AS a468c_suite_marker;
 
 -- ---------------------------------------------------------------------------
 -- Fixture: one organization and its system admin.
 -- ---------------------------------------------------------------------------
-INSERT INTO platform.organizations(id, name) VALUES (pg_temp.c_id(1), 'A467C Fictional organization');
+INSERT INTO platform.organizations(id, name) VALUES (pg_temp.c_id(1), 'A468C Fictional organization');
 INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
   VALUES (pg_temp.c_id(11), pg_temp.c_id(1), 'organization', pg_temp.c_id(1), 1);
 INSERT INTO auth.users(id, email, raw_user_meta_data, email_confirmed_at)
-  VALUES (pg_temp.c_id(101), 'a467c-admin@example.invalid', '{}'::JSONB, statement_timestamp());
+  VALUES (pg_temp.c_id(101), 'a468c-admin@example.invalid', '{}'::JSONB, statement_timestamp());
 INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version)
-  VALUES (pg_temp.c_id(201), pg_temp.c_id(101), 'A467C Admin', 'active', 1);
+  VALUES (pg_temp.c_id(201), pg_temp.c_id(101), 'A468C Admin', 'active', 1);
 INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id, is_system_admin)
   VALUES (pg_temp.c_id(301), pg_temp.c_id(1), pg_temp.c_id(201), 'active', 'admin',
     (SELECT id FROM platform.role_bundle_versions WHERE role = 'admin' AND status = 'published' ORDER BY version DESC LIMIT 1),
@@ -87,7 +87,7 @@ INSERT INTO platform.organization_memberships(id, organization_id, profile_id, s
 INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
   assignment_version, granted, actor_kind, reason, request_id)
   VALUES (pg_temp.c_id(1), pg_temp.c_id(301), pg_temp.c_id(11), 1, 1, TRUE, 'system',
-    'A467C synthetic organization scope', pg_temp.c_id(601));
+    'A468C synthetic organization scope', pg_temp.c_id(601));
 
 -- (a) price, defaults, consent
 SELECT pg_temp.c_assert(platform_private.ai_price('claude-haiku-5-5', 'input', DATE '2026-12-26') = 0.10
@@ -138,26 +138,26 @@ SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.budget_
   pg_temp.c_id(1))) #>> '{ok,reservationId}' IS NOT NULL, 'a reservation is not blocked by an unpriced claude model');
 
 -- Memory and autosend: a claude ID passes validation (the call then fails on its own row), a foreign one is invalid.
-SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.memory_put_v1(%L::UUID, ''a467c'', 1, NULL, '
+SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.memory_put_v1(%L::UUID, ''a468c'', 1, NULL, '
   || '''Итог'', %L::UUID, 1, NULL, %L)', pg_temp.c_id(941), pg_temp.c_id(942), m.model)) ->> 'error' = m.expected,
   'memory model ' || m.model)
   FROM (VALUES ('claude-haiku-5-5', '42501'), ('gpt-4', '22023')) AS m(model, expected);
-SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.autosend_commit_v1(%L::UUID, ''a467c'', '
+SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.autosend_commit_v1(%L::UUID, ''a468c'', '
   || '''skip'', NULL, NULL, NULL, ''blocked'', NULL, %L)', pg_temp.c_id(951), m.model)) ->> 'error' = m.expected,
   'autosend model ' || m.model)
   FROM (VALUES ('claude-haiku-5-5', 'P0002'), ('gpt-4', '22023')) AS m(model, expected);
 
 INSERT INTO platform_private.ai_answers(id, organization_id, conversation_id, intent, knowledge_fingerprint, flight_owner)
-  SELECT pg_temp.c_id(960 + n), pg_temp.c_id(1), pg_temp.c_id(970 + n), 'reply', repeat('a', 64), 'a467c'
+  SELECT pg_temp.c_id(960 + n), pg_temp.c_id(1), pg_temp.c_id(970 + n), 'reply', repeat('a', 64), 'a468c'
   FROM generate_series(1, 2) AS n;
-SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.answer_finish_v1(%L::UUID, ''a467c'', '
+SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.answer_finish_v1(%L::UUID, ''a468c'', '
   || '''failed'', NULL, ''claude-haiku-5-5'', NULL, NULL, ''claude_billing'')', pg_temp.c_id(961))) ? 'ok', 'a claude answer finishes');
-SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.answer_finish_v1(%L::UUID, ''a467c'', '
+SELECT pg_temp.c_assert(pg_temp.c_agent(format('SELECT platform_ai_agent.answer_finish_v1(%L::UUID, ''a468c'', '
   || '''failed'', NULL, ''gpt-4'', NULL, NULL, ''claude_billing'')', pg_temp.c_id(962))) ->> 'error' = '22023', 'a foreign answer model');
 
 INSERT INTO platform_private.ai_golden_examples(organization_id, question_key, question, answer, knowledge_version,
   confirmed_by, answer_model)
-  VALUES (pg_temp.c_id(1), 'a467c', 'Вопрос?', 'Ответ.', 1, pg_temp.c_id(301), 'claude-haiku-5-5');
+  VALUES (pg_temp.c_id(1), 'a468c', 'Вопрос?', 'Ответ.', 1, pg_temp.c_id(301), 'claude-haiku-5-5');
 
-SELECT 'A467C_AI_AGENT_CLAUDE_SUITE_PASSED' AS a467c_suite_marker;
+SELECT 'A468C_AI_AGENT_CLAUDE_SUITE_PASSED' AS a468c_suite_marker;
 ROLLBACK;

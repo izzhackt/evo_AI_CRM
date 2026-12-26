@@ -1,4 +1,4 @@
--- 467_platform_ai_agent_claude: помощник в чате WhatsApp отвечает на Claude Haiku 5.5.
+-- 468_platform_ai_agent_claude: помощник в чате WhatsApp отвечает на Claude Haiku 5.5.
 -- Владелец 26.12.2026: «там поставим haiku 5.5 claude api».
 --
 -- Ответ клиенту и быстрые шаги (поисковый запрос, проверки, память, обогащение документов) могут идти в модели
@@ -6,17 +6,17 @@
 -- записана. Согласие администратора сбрасывается: у текстов появляется новый получатель (Anthropic), и без нового
 -- «да» ИИ-вызовы помощника отклоняются (PT412). Память и документы не удаляются.
 -- Цена: запросы до 100K токенов, https://platform.claude.com/docs/en/about-claude/pricing (проверено 26.12.2026).
--- Forward-only: повтор - a467_already_applied. Набор supabase/tests/platform_ai_agent_claude.sql.
+-- Forward-only: повтор - a468_already_applied. Набор supabase/tests/platform_ai_agent_claude.sql.
 
 BEGIN;
 
-DO $a467_guard$
+DO $a468_guard$
 BEGIN
   IF EXISTS (SELECT 1 FROM platform_private.ai_prices p WHERE p.model = 'claude-haiku-5-5') THEN
-    RAISE EXCEPTION 'a467_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a468_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a467_guard$;
+$a468_guard$;
 
 -- ---------------------------------------------------------------------------
 -- 1. Названия моделей в таблицах. Зрение, арбитр и эмбеддинги - только Gemini.
@@ -49,7 +49,7 @@ ALTER TABLE platform_private.ai_autosend_log ADD CONSTRAINT ai_autosend_log_mode
 -- ---------------------------------------------------------------------------
 -- 2. Функции: определение из базы, замена ровно одного вхождения (приём 456 / 459).
 -- ---------------------------------------------------------------------------
-DO $a467_functions$
+DO $a468_functions$
 DECLARE v_edit RECORD; v_definition TEXT;
 BEGIN
   FOR v_edit IN SELECT * FROM (VALUES
@@ -85,12 +85,12 @@ BEGIN
   LOOP
     v_definition := pg_catalog.pg_get_functiondef(v_edit.signature::regprocedure);
     IF (length(v_definition) - length(replace(v_definition, v_edit.old_text, ''))) / length(v_edit.old_text) <> 1 THEN
-      RAISE EXCEPTION 'a467_definition_changed: %', v_edit.signature USING ERRCODE = '55000';
+      RAISE EXCEPTION 'a468_definition_changed: %', v_edit.signature USING ERRCODE = '55000';
     END IF;
     EXECUTE replace(v_definition, v_edit.old_text, v_edit.new_text);
   END LOOP;
 END
-$a467_functions$;
+$a468_functions$;
 
 -- ---------------------------------------------------------------------------
 -- 3. Цена и настройки.

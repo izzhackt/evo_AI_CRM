@@ -111,7 +111,7 @@ Module._extensions[".png"] = (module) => {
 // Страницы с ленивым «Новым видом» (`PipelineNextLazy`, `AdmissionsPipelineNextLazy`): `next/dynamic` как в сборке App Router.
 require("./next-dynamic-alias.cjs");
 const { renderSettled } = require("./render-settled.cjs");
-const { ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setSaveSucceeds, syntheticUuids } = require(FIXTURES);
+const { ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setSaveSucceeds, setUnsorted, syntheticUuids } = require(FIXTURES);
 
 const originalResolve = Module._resolveFilename;
 Module._resolveFilename = function patchedResolve(request, ...rest) {
@@ -239,6 +239,11 @@ const NEXT_SCENARIOS = {
   "next-sales-search-handed": { page: "sales", search: `q=${encodeURIComponent("Алина")}` },
   // `?lead=` указывает на лида, которого в чтении нет (закрыт, удалён, старая ссылка): строка о том, почему, и ссылка на «Закрытые».
   "next-sales-lead-missing": { page: "sales", search: `lead=${leadId(900)}` },
+  "next-sales-lead-filtered": { page: "sales", search: `lead=${leadId(900)}&due=overdue` },
+  // «Неразобранное» (26.12.2026): колонка первой; поиск, который находит только чат в ней; «Мои» колонку убирают.
+  "next-sales-unsorted": { page: "sales", search: "", unsorted: true },
+  "next-sales-unsorted-search": { page: "sales", search: `q=${encodeURIComponent("стоит Малайзия")}`, unsorted: true },
+  "next-sales-unsorted-mine": { page: "sales", search: "assignment=mine", unsorted: true },
   // «Успешно завершённые» на доске Малайзии (26.12.2026): обычная, этап телефона из адреса и сотрудник без права завершать дело.
   "next-admissions-my": { page: "admissions", search: "country=MY" },
   "next-admissions-my-completed": { page: "admissions", search: "country=MY&stage=completed" },
@@ -261,11 +266,12 @@ SCENARIOS["admissions-rail"] = { ...SCENARIOS.admissions, menuCollapsed: true };
  * Одна страница в оболочке. `randomUUID()` страницы на время рендера
  * предсказуем (та же последовательность, что в браузере при гидратации).
  */
-async function renderPageTree(pageKey, search, { loading = false, rows = "default", actor = "admin", menuCollapsed = false } = {}) {
+async function renderPageTree(pageKey, search, { loading = false, rows = "default", actor = "admin", menuCollapsed = false, unsorted = false } = {}) {
   const { pathname, module, loading: loadingModule } = PAGES[pageKey];
   const { AppShell } = require(join(ROOT, "src/components/staff/AppShell.tsx"));
   selectSalesRows(rows);
   setActor(actor);
+  setUnsorted(unsorted);
   const originalUuid = nodeCrypto.randomUUID;
   nodeCrypto.randomUUID = syntheticUuids();
   try {
@@ -283,6 +289,7 @@ async function renderPageTree(pageKey, search, { loading = false, rows = "defaul
     nodeCrypto.randomUUID = originalUuid;
     selectSalesRows("default");
     setActor("admin");
+    setUnsorted(false);
   }
 }
 

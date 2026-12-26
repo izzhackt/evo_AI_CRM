@@ -382,9 +382,10 @@ test("rendered Lead 360 (Э8.4): feed and groups in the work column, only facts 
   const openGroups = (html) => [...html.matchAll(/<details name="lead-edit"[^>]* data-testid="(v3-lead-group-[a-z]+)" open=""/gu)].map((match) => match[1]);
   assert.deepEqual(openGroups(page), ["v3-lead-group-sale"]);
   assert.deepEqual(openGroups(pages.get("lead-handed")), []);
-  // Пустой форме предложен сегодняшний день организации; записанной стоимости без даты форма дату не подставляет.
+  // Дату продажи ставит только человек: форма показывает записанную, а непроданному лиду даёт кнопку «Сегодня».
   const saleDate = (html) => /name="signing_date"[^>]* value="([^"]*)"/u.exec(html)?.[1];
-  assert.equal(saleDate(pages.get("lead-early")), "2026-09-27");
+  assert.equal(saleDate(pages.get("lead-early")), "");
+  assert.match(pages.get("lead-early"), />Сегодня<\/button>/u);
   assert.equal(saleDate(page), "");
   assert.equal(saleDate(pages.get("lead-handed")), "2026-09-17");
   assert.doesNotMatch(page, /data-testid="v3-lead-sale-next"/u, "без даты продажи оформлять ещё нечего");

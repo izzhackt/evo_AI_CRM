@@ -606,7 +606,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
   const summaries = conditions ? leadGroupSummaries(conditions) : null;
   const conditionsReadOnly = preview || !staffHasPermission(actor, "lead.sales.workflow.manage");
   // Лид ещё не продан (не передан, не закрыт, записи в отчёте нет), и его ведёт этот сотрудник: «Условия продажи»
-  // раскрыты сразу, пустой форме предложены сегодняшняя дата и обычная валюта. «Оформить продажу» рядом с сохранением —
+  // раскрыты сразу, у даты продажи есть кнопка «Сегодня». «Оформить продажу» рядом с сохранением —
   // то же действие, что у заголовка, и там же, где оно (только «Потенциальные лиды», решение владельца 25.12).
   const toSell = !conditionsReadOnly && !handedOff && stripRead?.stage !== "closed" && !conditions?.linkedSalesRegister;
   // «Кабинет студента» лида (срез 3, 04.12.2026): регистрация по личной ссылке и дело, в котором кабинет живёт.

@@ -1,7 +1,7 @@
 // «Условия продажи» в карточке лида (26.12): настоящие формы карточки в Chromium с подменённым серверным действием.
 // Проверяется поведение: после сохранения блок правится и сохраняется снова (новый request_id и новая ревизия, выбранное
-// в списках не откатывается), пустой форме непроданного лида предложены сегодняшняя дата и USD, ничего не записывается без
-// кнопки, «Оформить продажу» появляется только когда стоимость и дата записаны. Данные выдуманные.
+// в списках не откатывается), дата и валюты сами не подставляются, «Сегодня» ставит дату по нажатию,
+// «Оформить продажу» появляется только когда стоимость и дата записаны. Данные выдуманные.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/lead-sale-conditions-ui.test.mjs
 import assert from "node:assert/strict";
@@ -120,30 +120,38 @@ async function open(t, { conditions = EMPTY, props = { today: TODAY, saleHref: S
     date: sale.getByLabel("Дата продажи"), cost: sale.getByLabel("Сумма"), currency: sale.getByLabel("Валюта стоимости"),
     paid: sale.getByLabel("Оплачено"), paidCurrency: sale.getByLabel("Валюта оплаты"),
     next: sale.getByRole("link", { name: "Оформить продажу" }),
+    todayButton: sale.getByRole("button", { name: "Сегодня" }),
     saveSale: () => submit(sale, "Сохранить условия"),
     saveWishes: () => submit(wishes, "Сохранить"),
     sent: () => page.evaluate(() => window.__sent.length),
   };
 }
 
-test("пустой форме непроданного лида предложены сегодня и USD; без суммы валюта не записывается", async (t) => {
+test("первое сохранение одного названия пакета не записывает ни даты, ни валют", async (t) => {
   const view = await open(t);
   if (!view) return;
-  assert.equal(await view.date.inputValue(), TODAY);
-  assert.equal(await view.currency.inputValue(), "USD");
-  assert.equal(await view.paidCurrency.inputValue(), "USD");
-  assert.equal(await view.sent(), 0, "само открытие ничего не записывает");
-  assert.equal(await view.next.count(), 0, "стоимости ещё нет");
+  assert.deepEqual([await view.date.inputValue(), await view.currency.inputValue(), await view.paidCurrency.inputValue()], ["", "", ""]);
   await view.sale.getByLabel("Услуга/пакет").fill("Тестовый пакет");
   const first = await view.saveSale();
-  assert.equal(first.signing_date, TODAY, "записана та дата, что на экране");
-  assert.deepEqual([first.service_cost_minor, first.service_cost_currency, first.paid_minor, first.paid_currency], ["", "", "", ""]);
-  assert.equal(await view.next.count(), 0, "без стоимости продажу не оформить");
+  assert.deepEqual([first.signing_date, first.service_cost_currency, first.paid_currency], ["", "", ""]);
+  assert.equal(await view.next.count(), 0, "без стоимости и даты продажу не оформить");
+});
+
+test("«Сегодня» ставит день организации по нажатию, и он записывается", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.todayButton.click();
+  assert.equal(await view.date.inputValue(), TODAY);
+  assert.equal(await view.sent(), 0, "кнопка только заполняет поле");
+  const sent = await view.saveSale();
+  assert.equal(sent.signing_date, TODAY);
+  assert.deepEqual([sent.service_cost_currency, sent.paid_currency], ["", ""], "валюты кнопка не трогает");
 });
 
 test("после сохранения блок правится и сохраняется снова: новый request_id, следующая ревизия, выбор на месте", async (t) => {
   const view = await open(t);
   if (!view) return;
+  await view.todayButton.click();
   await view.cost.fill("1500");
   await view.currency.selectOption("EUR");
   const first = await view.saveSale();
@@ -177,27 +185,27 @@ test("соседний блок сохраняется дважды, и выбр
 test("отказ не теряет ввод и не предлагает оформить продажу", async (t) => {
   const view = await open(t);
   if (!view) return;
+  await view.todayButton.click();
   await view.cost.fill("900");
+  await view.currency.selectOption("KGS");
   await view.page.evaluate(() => { window.__NEXT = "unavailable"; });
   const first = await view.saveSale();
   assert.equal(await view.cost.inputValue(), "900");
-  assert.equal(await view.currency.inputValue(), "USD");
+  assert.equal(await view.currency.inputValue(), "KGS");
   assert.equal(await view.next.count(), 0);
   const retry = await view.saveSale();
   assert.equal(retry.request_id, first.request_id, "повтор того же — та же команда");
 });
 
-test("записанное не подменяется предложениями; готовым условиям «Оформить продажу» есть сразу", async (t) => {
+test("записанное показано как есть; готовым условиям «Оформить продажу» есть сразу; проданному «Сегодня» не предлагается", async (t) => {
   const saved = { ...EMPTY, revision: 3, signingDate: "2026-11-02", serviceCostRaw: "1000.00", serviceCostMinor: 100000, serviceCostCurrency: "KGS" };
   const view = await open(t, { conditions: saved });
   if (!view) return;
   assert.deepEqual([await view.date.inputValue(), await view.currency.inputValue(), await view.paidCurrency.inputValue()], ["2026-11-02", "KGS", ""]);
   assert.equal(await view.next.count(), 1);
 
-  const partial = await open(t, { conditions: { ...EMPTY, revision: 1, serviceLabel: "Тестовый пакет" } });
-  assert.deepEqual([await partial.date.inputValue(), await partial.currency.inputValue()], ["", ""]);
-
   const sold = await open(t, { props: {} });
   assert.deepEqual([await sold.date.inputValue(), await sold.currency.inputValue()], ["", ""]);
   assert.equal(await sold.next.count(), 0);
+  assert.equal(await sold.todayButton.count(), 0);
 });

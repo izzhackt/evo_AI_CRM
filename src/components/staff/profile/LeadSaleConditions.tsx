@@ -26,9 +26,6 @@ const MESSAGES: Record<Exclude<SaveLeadSaleConditionsActionState["status"], "idl
   unavailable: "Сохранение не подтверждено. Проверьте подключение и повторите.",
 };
 
-/** Чем чаще всего записывают суммы продаж: по истории оплат это USD, сомы — единицы. */
-const USUAL_SALE_CURRENCY: SaleConditionCurrency = "USD";
-
 const MONTH_LABEL = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric", timeZone: "Asia/Bishkek" });
 
 function decimal(minor: number | null): string {
@@ -51,21 +48,11 @@ type Draft = Readonly<{
   paidAmount: string; paidCurrency: string; paymentNote: string;
 }>;
 
-/** В группе «Условия продажи» ещё ничего не записано — только тогда форма вправе что-то предложить. */
-function nothingSaved(conditions: LeadSaleConditionsSnapshot): boolean {
-  return !conditions.serviceLabel && !conditions.signingDate && !conditions.paymentNote
-    && !conditions.serviceCostRaw && conditions.serviceCostMinor === null
-    && !conditions.paidRaw && conditions.paidMinor === null;
-}
-
-/** `today` — предложить сегодняшнюю дату и обычную валюту пустой группе; null — показать ровно то, что записано. */
-function draftFrom(conditions: LeadSaleConditionsSnapshot, today: string | null): Draft {
-  const suggest = today !== null && nothingSaved(conditions);
-  const currency = suggest ? USUAL_SALE_CURRENCY : "";
+function draftFrom(conditions: LeadSaleConditionsSnapshot): Draft {
   return {
-    serviceLabel: conditions.serviceLabel, signingDate: conditions.signingDate ?? (suggest ? today : ""),
-    costAmount: decimal(conditions.serviceCostMinor), costCurrency: conditions.serviceCostCurrency ?? currency,
-    paidAmount: decimal(conditions.paidMinor), paidCurrency: conditions.paidCurrency ?? currency,
+    serviceLabel: conditions.serviceLabel, signingDate: conditions.signingDate ?? "",
+    costAmount: decimal(conditions.serviceCostMinor), costCurrency: conditions.serviceCostCurrency ?? "",
+    paidAmount: decimal(conditions.paidMinor), paidCurrency: conditions.paidCurrency ?? "",
     paymentNote: conditions.paymentNote,
   };
 }
@@ -104,21 +91,15 @@ export function LeadSaleConditions({
    */
   bare?: boolean;
   /**
-   * День организации: пустой форме непроданного лида предлагаются сегодняшняя дата продажи и обычная валюта.
-   * Это только значения на экране, записываются они кнопкой «Сохранить условия». null — ничего не предлагать.
+   * День организации для кнопки «Сегодня» у даты продажи; null — кнопки нет. Само поле ничем не заполняется:
+   * дата продажи решает, в какой месяц отчёта она попадёт, поэтому её ставит только человек.
    */
   today?: string | null;
   /** «Оформить продажу» рядом с сохранением — когда стоимость и дата уже записаны; null — действия здесь нет. */
   saleHref?: string | null;
 }) {
   const { revision, bump } = useSaleConditionsRevision();
-  const suggestFor = readOnly ? null : today;
-  const [draft, setDraft] = useState(() => draftFrom(conditions, suggestFor));
-  // Предложенную валюту без суммы не отправляем: пара «сумма и валюта» неполная, и сервер откажет.
-  const [suggestedCurrency, setSuggestedCurrency] = useState(() => {
-    const suggested = suggestFor !== null && nothingSaved(conditions);
-    return { cost: suggested, paid: suggested };
-  });
+  const [draft, setDraft] = useState(() => draftFrom(conditions));
   // Правки после последней отправки и было ли в ней всё, что нужно продаже (стоимость и дата).
   const [edited, setEdited] = useState(false);
   const [sentComplete, setSentComplete] = useState(false);
@@ -131,8 +112,6 @@ export function LeadSaleConditions({
     setEdited(true);
     setDraft((previous) => ({ ...previous, [key]: value }));
   };
-  const costCurrency = suggestedCurrency.cost && !draft.costAmount.trim() ? "" : draft.costCurrency;
-  const paidCurrency = suggestedCurrency.paid && !draft.paidAmount.trim() ? "" : draft.paidCurrency;
   const complete = state.status === "saved" ? sentComplete
     : state.status === "idle" && conditions.serviceCostMinor !== null && conditions.signingDate !== null;
   const offerSale = saleHref !== null && !edited && !pending && complete;
@@ -205,19 +184,26 @@ export function LeadSaleConditions({
               className={cn(inputCls, "min-h-11 w-full")}
             />
           </label>
-          <label className="block max-w-60">
-            <span className={fieldLabelCls}>Дата продажи</span>
-            <input
-              type="date"
-              name="signing_date"
-              value={draft.signingDate}
-              onChange={(event) => update("signingDate", event.target.value)}
-              min="1900-01-01"
-              max="2100-12-31"
-              disabled={locked}
-              className={cn(inputCls, "min-h-11 w-full font-mono text-sm")}
-            />
-          </label>
+          <div className="flex items-end gap-2">
+            <label className="block min-w-0 max-w-60 flex-1">
+              <span className={fieldLabelCls}>Дата продажи</span>
+              <input
+                type="date"
+                name="signing_date"
+                value={draft.signingDate}
+                onChange={(event) => update("signingDate", event.target.value)}
+                min="1900-01-01"
+                max="2100-12-31"
+                disabled={locked}
+                className={cn(inputCls, "min-h-11 w-full font-mono text-sm")}
+              />
+            </label>
+            {today && !readOnly ? (
+              <button type="button" disabled={locked} className={cn(btnGhostCls, "min-h-11")} onClick={() => update("signingDate", today)}>
+                Сегодня
+              </button>
+            ) : null}
+          </div>
           <div className="grid gap-3 @2xl:grid-cols-2">
             <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-3">
               <label>
@@ -232,10 +218,7 @@ export function LeadSaleConditions({
                   className={cn(inputCls, "min-h-11 w-full")}
                 />
               </label>
-              {currencySelect("Валюта стоимости", draft.costCurrency, (value) => {
-                setSuggestedCurrency((previous) => ({ ...previous, cost: false }));
-                update("costCurrency", value);
-              })}
+              {currencySelect("Валюта стоимости", draft.costCurrency, (value) => update("costCurrency", value))}
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-3">
               <label>
@@ -249,10 +232,7 @@ export function LeadSaleConditions({
                   className={cn(inputCls, "min-h-11 w-full")}
                 />
               </label>
-              {currencySelect("Валюта оплаты", draft.paidCurrency, (value) => {
-                setSuggestedCurrency((previous) => ({ ...previous, paid: false }));
-                update("paidCurrency", value);
-              })}
+              {currencySelect("Валюта оплаты", draft.paidCurrency, (value) => update("paidCurrency", value))}
             </div>
           </div>
           <label className="block">
@@ -269,10 +249,10 @@ export function LeadSaleConditions({
           </label>
           <input type="hidden" name="service_cost_raw" value={draft.costAmount} />
           <input type="hidden" name="service_cost_minor" value={toMinor(draft.costAmount)} />
-          <input type="hidden" name="service_cost_currency" value={costCurrency} />
+          <input type="hidden" name="service_cost_currency" value={draft.costCurrency} />
           <input type="hidden" name="paid_raw" value={draft.paidAmount} />
           <input type="hidden" name="paid_minor" value={toMinor(draft.paidAmount)} />
-          <input type="hidden" name="paid_currency" value={paidCurrency} />
+          <input type="hidden" name="paid_currency" value={draft.paidCurrency} />
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={locked} className={cn(quiet ? btnGhostCls : btnCls, "min-h-11")}>
               {pending ? "Сохраняем…" : "Сохранить условия"}

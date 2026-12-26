@@ -137,9 +137,11 @@ export function Profile({
   // Тот же признак, что у адреса на странице (`page.tsx`: `?tab=anketa` у дела читает «Обзор»): здесь он ещё требует права на раздел
   // (`allTabs` уже учитывает `access.studentProfile`) и новый вид; страница права не смотрит - их проверил `resolveTab`.
   const anketaInOverview = nextUi && profile.student && caseOverview !== undefined && allTabs.some((entry) => entry.key === "anketa");
-  const tabs = anketaInOverview ? allTabs.filter((entry) => entry.key !== "anketa") : allTabs;
   // Лид без дела: договора и платежей дела нет — пустой блок «Все обязательства по делу» не рисуется.
   const leadWithoutCase = draft.routeTarget.leadId !== null && !profile.student;
+  // Карточка лида без дела подтверждает договор и оплату панелью у «Договор» (26.12.2026): вкладки «Договор и оплата» нет.
+  const moneyOnCard = nextUi && caseOverview !== undefined && leadWithoutCase;
+  const tabs = allTabs.filter((entry) => !(anketaInOverview && entry.key === "anketa") && !(moneyOnCard && entry.key === "money"));
   const current = tabs.some((entry) => entry.key === tab) ? tab : "overview";
   const anketaOpen = anketaInOverview && tab === "anketa";
   if (current === "money" && draft.access.contract && draft.contract === null) {

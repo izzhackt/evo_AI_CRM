@@ -10,12 +10,14 @@ import { NamedCard } from "./next/NamedCard";
  * «Лента» лида с перепиской (владелец 26.12.2026: «как в amoCRM»): сообщения WhatsApp, звонки, заметки, задачи и
  * события одним потоком, с полем ответа и заметкой. Тот же чат, что в разделе «WhatsApp». Не открылся — прежняя лента.
  */
-export async function LeadChatFeed({ actor, conversationId, person, extras, fallback }: Readonly<{
+export async function LeadChatFeed({ actor, conversationId, person, extras, task, fallback }: Readonly<{
   actor: ActivePlatformActor;
   conversationId: string;
   person: string;
   /** Заявки с сайта над перепиской. */
   extras: ReactNode;
+  /** Кнопка «Задача» рядом с «Заметка» под перепиской; null — создавать нельзя. */
+  task: ReactNode;
   fallback: ReactNode;
 }>) {
   const data = await readLeadChat(actor, conversationId).catch(() => null);
@@ -36,6 +38,7 @@ export async function LeadChatFeed({ actor, conversationId, person, extras, fall
             tab="all"
             storageScope={`${actor.organizationId}:${actor.membershipId}`}
             mediaAttachmentContext={data.attachmentContext}
+            composerTask={task}
           />
         </div>
       </div>

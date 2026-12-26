@@ -257,14 +257,16 @@ export async function setCaseChatAwaitAction(_previous, form) {
 }`;
   const whatsappStub = `
 export async function sendPlatformWhatsAppMessageAction(input) { window.__harness.actions.push("send:" + input.requestId); return { status: "unavailable", workItemId: null, attemptId: null, messageId: null }; }
-export async function reconcilePlatformWhatsAppSendAction(input) { window.__harness.actions.push("check:" + input.attemptId); return { status: "readback_failed" }; }`;
+export async function reconcilePlatformWhatsAppSendAction(input) { window.__harness.actions.push("check:" + input.attemptId); return { status: "readback_failed" }; }
+export async function sendPlatformWhatsAppFileAction(input) { window.__harness.actions.push("file:" + input.requestId); return { status: "unavailable", workItemId: null, attemptId: null, messageId: null }; }`;
   const quickRepliesStub = `
 const replies = [
   { id: "q1", title: "Реквизиты для оплаты", body: "Оплата на счёт 0000 0000 0000. После оплаты пришлите чек." },
   { id: "q2", title: "Список вузов Китая", body: "Пекин, Шанхай, Ухань, Ханчжоу.\\nСтоимость обучения зависит от вуза." },
   { id: "q3", title: "Цены на обучение", body: "От 3000 долларов в год, общежитие отдельно." },
 ];
-export async function loadQuickRepliesAction() { window.__harness.actions.push("quick-replies"); return replies; }`;
+export async function loadQuickRepliesAction() { window.__harness.actions.push("quick-replies"); return replies; }
+export async function loadCaseChatQuickRepliesAction() { window.__harness.actions.push("case-quick-replies"); return replies; }`;
   const plugin = {
     name: "chats-next-harness",
     setup(build) {

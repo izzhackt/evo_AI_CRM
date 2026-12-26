@@ -1,0 +1,198 @@
+// Карточка лида (26.12): этап, ответственный, следующий шаг и поля правятся прямо на карточке. Настоящие компоненты в
+// Chromium с подменённым серверным действием: проверяется, что уходит на сервер и что видно после ответа. Данные выдуманные.
+//
+//   node --conditions=react-server --experimental-strip-types --test tests/lead-card-inline-ui.test.mjs
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after } from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+
+const ENTRY = `
+import { createRoot } from "react-dom/client";
+import { LeadFields } from "./src/components/staff/profile/card/LeadFields.tsx";
+import { LeadOwnerField } from "./src/components/staff/profile/card/LeadOwnerField.tsx";
+import { LeadStageSelect } from "./src/components/staff/profile/card/LeadStageSelect.tsx";
+import { LeadStepField } from "./src/components/staff/profile/card/LeadStepField.tsx";
+const { conditions, lead, stages, owners } = window.__SETUP;
+createRoot(document.getElementById("root")).render(<>
+  <LeadStageSelect lead={lead} stages={stages} stageTitle="Лид распределён" />
+  <LeadStepField lead={lead} editable dueLabel="28.12" dueWord={null} openTask={null} />
+  <LeadOwnerField lead={lead} options={owners} />
+  <LeadFields conditions={conditions} readOnly={false} today="2026-12-26" contractHref="/contract"
+    before={null} middle={null} moreExtra={null} actions={null} />
+</>);
+document.documentElement.dataset.ready = "true";`;
+
+// Серверные действия подменяются: записывают отправленную форму и отвечают как настоящие; `__NEXT` задаёт один отказ.
+const ACTIONS_STUB = `function answer(form, saved) {
+  const fields = Object.fromEntries([...form.entries()].filter(([key]) => !key.startsWith("$")));
+  window.__sent.push(fields);
+  const status = window.__NEXT ?? "saved";
+  window.__NEXT = null;
+  return status === "saved" ? { status, ...saved(fields) } : { status, requestId: fields.request_id, version: null, changedAt: null, revision: null };
+}
+export async function saveLeadSaleConditionsGroupAction(previous, form) {
+  return answer(form, (fields) => ({ requestId: "request-" + window.__sent.length, leadId: fields.lead_id, revision: String(Number(fields.expected_revision) + 1) }));
+}
+export async function updatePlatformSalesWorkflowAction(previous, form) {
+  return answer(form, (fields) => ({ requestId: "request-" + window.__sent.length, version: String(Number(fields.expected_version) + 1), changedAt: String(window.__sent.length) }));
+}`;
+const LINK_STUB = `import { createElement } from "react";
+export default function Link({ prefetch, ...props }) { return createElement("a", props); }`;
+const NAVIGATION_STUB = `const router = { refresh() { window.__refreshed += 1; }, push() {}, replace() {} };
+export function useRouter() { return router; }`;
+
+const CONDITIONS = {
+  leadId: "synthetic-lead", organizationId: "synthetic-org", revision: 0, serviceLabel: "", signingDate: null,
+  serviceCostRaw: "", serviceCostMinor: null, serviceCostCurrency: null, paidRaw: "", paidMinor: null, paidCurrency: null, paymentNote: "",
+  wishesCountries: "", wishesStudyFields: "", wishesEducationLevel: "", wishesIntakeYear: "", wishesIntakeSeason: "", wishesUniversities: "",
+  educationCurrent: "", educationGrade: "", educationMarks: "", educationEnglish: "", educationCertificates: "",
+  conditionsBudgetRaw: "", conditionsBudgetMinor: null, conditionsBudgetCurrency: null, conditionsBudgetPeriod: null,
+  conditionsScholarship: "", conditionsNote: "", updatedByMembershipId: null, updatedAt: null, linkedSalesRegister: null,
+};
+const LEAD = {
+  leadId: "synthetic-lead", stageKey: "new", workflowVersion: "3", currentOwnerMembershipId: "member-1",
+  currentOwnerDisplayName: "Санжар Эскизов", nextActionText: "Позвонить после консультации", nextActionDueDate: "2026-12-28",
+};
+const SETUP = {
+  conditions: CONDITIONS, lead: LEAD,
+  stages: [{ key: "new", title: "Лид распределён" }, { key: "no_answer", title: "Недозвон" }, { key: "potential", title: "Потенциальные лиды" }],
+  owners: [{ membershipId: "member-1", displayLabel: "Санжар Эскизов" }, { membershipId: "member-2", displayLabel: "Айгерим Условная" }],
+};
+
+const browserRequired = process.env.EVO_REQUIRE_BROWSER === "1";
+let kitPromise;
+const cleanups = [];
+after(async () => { for (const cleanup of cleanups.reverse()) await cleanup(); });
+
+function browserKit() {
+  kitPromise ??= (async () => {
+    let chromium;
+    try { ({ chromium } = createRequire(root("package.json"))("playwright")); } catch (error) { if (browserRequired) throw error; return { skip: "playwright не установлен" }; }
+    const dir = mkdtempSync(join(tmpdir(), "lead-card-inline-"));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    let browser;
+    try {
+      const out = join(dir, "client.js");
+      await build({
+        stdin: { contents: ENTRY, resolveDir: root(""), sourcefile: "entry.jsx", loader: "jsx" },
+        outfile: out, bundle: true, format: "iife", platform: "browser", jsx: "automatic", tsconfig: root("tsconfig.json"),
+        absWorkingDir: root(""), nodePaths: [root("node_modules")], logLevel: "silent",
+        define: { "process.env.NODE_ENV": '"production"' },
+        banner: { js: 'var process = globalThis.process || { env: { NODE_ENV: "production" } };' },
+        plugins: [{
+          name: "lead-card-inline-test",
+          setup(b) {
+            b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
+            b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
+            b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "next-link", namespace: "link" }));
+            b.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_STUB, resolveDir: root(""), loader: "js" }));
+            b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "next-navigation", namespace: "navigation" }));
+            b.onLoad({ filter: /.*/, namespace: "navigation" }, () => ({ contents: NAVIGATION_STUB, loader: "js" }));
+            b.onLoad({ filter: /platform-sales-actions\.ts$/ }, () => ({ contents: ACTIONS_STUB, loader: "js" }));
+          },
+        }],
+      });
+      browser = await chromium.launch({ headless: true });
+      cleanups.push(() => browser.close());
+      return { browser, script: readFileSync(out, "utf8") };
+    } catch (error) {
+      await browser?.close();
+      if (browserRequired) throw error;
+      return { skip: `Chromium не запустился: ${error.message}` };
+    }
+  })();
+  return kitPromise;
+}
+
+async function open(t) {
+  const kit = await browserKit();
+  if (kit.skip) { t.skip(kit.skip); return null; }
+  const page = await kit.browser.newPage();
+  cleanups.push(() => page.close());
+  await page.route("http://localhost:4173/", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="root"></div>' }));
+  await page.goto("http://localhost:4173/");
+  await page.evaluate((setup) => { window.__SETUP = setup; window.__sent = []; window.__refreshed = 0; }, SETUP);
+  await page.addScriptTag({ content: kit.script });
+  await page.waitForSelector("html[data-ready=true] select");
+  /** Действие, после которого ждём новую отправку; возвращает отправленную форму. */
+  const sends = async (action) => {
+    const before = await page.evaluate(() => window.__sent.length);
+    await action();
+    await page.waitForFunction((count) => window.__sent.length > count, before);
+    return page.evaluate(() => window.__sent.at(-1));
+  };
+  return { page, sends, fields: page.getByTestId("v3-lead-fields"), stage: page.getByLabel("Этап"), owner: page.getByLabel("Ведёт") };
+}
+
+test("поле правится на месте: «Сохранить» появляется после правки, «Договор» берёт только сохранённое", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const save = view.fields.getByRole("button", { name: "Сохранить" });
+  const contract = view.fields.getByTestId("v3-lead-contract");
+  assert.equal(await save.count(), 0);
+  assert.equal(await contract.count(), 1);
+  await view.fields.getByLabel("Услуга").fill("Тестовый пакет");
+  assert.equal(await contract.count(), 0, "пока не сохранено, договор не открывается");
+  const first = await view.sends(() => save.click());
+  assert.equal(first.service_label, "Тестовый пакет");
+  assert.equal(first.expected_revision, "0");
+  assert.equal("education_current" in first, false, "уходит только изменённая группа");
+  await contract.waitFor();
+  assert.equal(await save.count(), 0);
+  // Вторая правка подряд: новая ревизия из квитанции и новый номер запроса.
+  await view.fields.getByLabel("Страна").fill("Малайзия");
+  const second = await view.sends(() => save.click());
+  assert.equal(second.wishes_countries, "Малайзия");
+  assert.equal(second.expected_revision, "1");
+  assert.notEqual(second.request_id, first.request_id);
+});
+
+test("этап у имени сохраняется выбором; при отказе выбор возвращается и ошибка на виду", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const sent = await view.sends(() => view.stage.selectOption("no_answer"));
+  assert.deepEqual(
+    [sent.stage_key, sent.expected_version, sent.current_owner_membership_id, sent.next_action_text, sent.next_action_due_date, sent.clear_next_action],
+    ["no_answer", "3", "member-1", "Позвонить после консультации", "2026-12-28", "false"],
+    "остальное уходит как было",
+  );
+  await view.page.evaluate(() => { window.__NEXT = "stale"; });
+  await view.sends(() => view.stage.selectOption("potential"));
+  await view.page.getByRole("alert").filter({ hasText: "Лида только что изменили" }).waitFor();
+  assert.equal(await view.stage.inputValue(), "new", "несохранённый выбор не остаётся");
+});
+
+test("передать лида другому можно только с причиной", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.owner.selectOption("member-2");
+  assert.equal(await view.page.evaluate(() => window.__sent.length), 0, "выбор без причины ничего не отправляет");
+  await view.page.getByRole("button", { name: "Передать" }).click();
+  assert.equal(await view.page.evaluate(() => window.__sent.length), 0, "пустая причина не уходит");
+  await view.page.getByLabel("Причина передачи").fill("Отпуск");
+  const sent = await view.sends(() => view.page.getByRole("button", { name: "Передать" }).click());
+  assert.deepEqual([sent.current_owner_membership_id, sent.reason, sent.stage_key], ["member-2", "Отпуск", "new"]);
+});
+
+test("следующий шаг правится на месте; снять его можно только с причиной", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const step = view.page.getByTestId("v3-lead-next-step");
+  await step.getByRole("button", { name: "Изменить" }).click();
+  await step.getByLabel("Что сделать").fill("Отправить договор");
+  const changed = await view.sends(() => step.getByRole("button", { name: "Сохранить" }).click());
+  assert.deepEqual([changed.next_action_text, changed.next_action_due_date, changed.clear_next_action], ["Отправить договор", "2026-12-28", "false"]);
+  await step.getByRole("button", { name: "Изменить" }).click();
+  await step.getByLabel("Что сделать").fill("");
+  await step.getByLabel("Почему снимаете шаг").fill("Клиент сам перезвонит");
+  const cleared = await view.sends(() => step.getByRole("button", { name: "Сохранить" }).click());
+  assert.deepEqual([cleared.next_action_text, cleared.next_action_due_date, cleared.clear_next_action, cleared.reason],
+    ["", "", "true", "Клиент сам перезвонит"]);
+});

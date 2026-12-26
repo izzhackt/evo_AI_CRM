@@ -529,7 +529,7 @@ export default async function ProfilePart({
     dial: leadDial,
     openTasks: leadTasks,
     // Есть чат и право на переписку — «Лента» показывает его вместе со звонками, заметками и задачами.
-    chat: staffPresentationCan(actor, "messaging.read") && leadSales.linkedConversations[0] ? (fallback) => (
+    chat: staffPresentationCan(actor, "messaging.read") && leadSales.linkedConversations[0] ? (fallback, task) => (
       <Suspense fallback={<Skeleton className="h-96 w-full rounded-card" />}>
         <LeadChatFeed
           actor={actor}
@@ -540,6 +540,7 @@ export default async function ProfilePart({
               <WebsiteLeadSubmissions actor={actor} leadId={profileLeadId!} />
             </Suspense>
           ) : null}
+          task={task}
           fallback={fallback}
         />
       </Suspense>

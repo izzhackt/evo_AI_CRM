@@ -41,6 +41,7 @@ export function InboxComposer({
   disabled = false,
   aiSlotRef,
   noteToggle,
+  stackNarrow = false,
   children,
 }: Readonly<{
   fieldId: string;
@@ -59,8 +60,10 @@ export function InboxComposer({
   disabled?: boolean;
   /** Место слева от поля для кнопки «Помочь с ответом» (её рисует окно ИИ через портал); без него места нет. */
   aiSlotRef?: (element: HTMLSpanElement | null) => void;
-  /** «Заметка» слева от поля (есть только у лида). */
+  /** «Заметка» слева от поля (есть только у лида); на карточке лида с ней и «Задача». */
   noteToggle?: React.ReactNode;
+  /** Узкий чат (телефон): поле занимает строку, кнопки — строкой под ним. */
+  stackNarrow?: boolean;
   /** Строки под полем: отказ, предупреждение канала. */
   children?: React.ReactNode;
 }>) {
@@ -102,9 +105,11 @@ export function InboxComposer({
       {quick.open ? <QuickReplyMenu listId={quick.listId} items={quick.items} activeIndex={quick.activeIndex} message={quick.message} onPick={quick.pick} onHover={quick.hover} /> : null}
       {file ? <AttachmentChip title={file.title} onRemove={() => { onFileChange?.(null); textareaRef.current?.focus(); }} /> : null}
       {/* Фокус поля рисует рамка (одна полоса фокуса мира вокруг всего поля), а не сам textarea внутри неё. */}
+      {/* Контейнер только с `stackNarrow`: иначе `@`-запросы кнопок внутри (окно ИИ) сменили бы опору. */}
+      <div className={stackNarrow ? "@container/composer" : undefined}>
       <div
         data-ai-added={aiAdded || undefined}
-        className="flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
+        className={`flex items-end gap-1 rounded-card border border-border bg-surface p-1 focus-within:border-control-edge has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring${stackNarrow ? " @max-md/composer:flex-wrap" : ""}`}>
         {aiSlotRef ? <span ref={aiSlotRef} className="flex shrink-0" /> : null}
         {noteToggle}
         <label className="sr-only" htmlFor={fieldId}>Сообщение клиенту</label>
@@ -119,7 +124,7 @@ export function InboxComposer({
           aria-describedby={tooLong || length >= WHATSAPP_CHAT_COUNTER_FROM ? `${fieldId}-count` : undefined}
           data-composer-input=""
           {...quick.fieldProps}
-          className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3 disabled:cursor-not-allowed disabled:text-fg-3"
+          className={`min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3 disabled:cursor-not-allowed disabled:text-fg-3${stackNarrow ? " @max-md/composer:order-first @max-md/composer:basis-full" : ""}`}
           onChange={(event) => { onChange(event.target.value); quick.syncCaret(event.target.selectionStart); }}
           onSelect={(event) => quick.syncCaret(event.currentTarget.selectionStart)}
           onCompositionStart={() => { composing.current = true; }}
@@ -141,11 +146,12 @@ export function InboxComposer({
           type="submit"
           disabled={!canSend}
           aria-label="Отправить"
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3"
+          className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-3${stackNarrow ? " @max-md/composer:ms-auto" : ""}`}
           data-testid="v3-inbox-send"
         >
           <Icon name="send" size={20} className="shrink-0" />
         </button>
+      </div>
       </div>
       {tooLong || length >= WHATSAPP_CHAT_COUNTER_FROM ? (
         <p id={`${fieldId}-count`} className={`mt-1 text-end t-meta tabular-nums ${tooLong ? "text-danger" : "text-fg-3"}`} role={tooLong ? "alert" : undefined}>

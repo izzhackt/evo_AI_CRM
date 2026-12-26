@@ -245,6 +245,7 @@ export function CloseRecordMenu<K extends ClosureKind>({
   openTasks = null,
   onClosed,
   triggerClassName,
+  extra = null,
 }: Readonly<{
   kind: K;
   subjectId: string;
@@ -257,6 +258,8 @@ export function CloseRecordMenu<K extends ClosureKind>({
   /** После квитанции; по умолчанию страница перечитывается. */
   onClosed?: (receipt: Receipt<K>) => void;
   triggerClassName?: string;
+  /** Ещё пункты над «Закрыть…» (карточка лида: «Тестовый лид»). */
+  extra?: ReactNode;
 }>) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -278,6 +281,7 @@ export function CloseRecordMenu<K extends ClosureKind>({
         testId={kind === "lead" ? "v3-lead-actions-menu" : "v3-case-actions-menu"}
       >
         {(close) => <>
+          {extra}
           {blockedReason ? (
             <div className="px-2 py-1">
               <button type="button" aria-disabled="true" aria-describedby={hintId}

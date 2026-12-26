@@ -17,6 +17,8 @@ BEGIN
   IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A476: %', message; END IF;
 END
 $$;
+-- The tool and the staff reads run as service_role and authenticated, which need the temp helper.
+GRANT EXECUTE ON FUNCTION pg_temp.a476_id(INTEGER) TO service_role, authenticated;
 -- The agent tool is called the way the app calls it: as service_role. Returns the new task id.
 CREATE FUNCTION pg_temp.a476_create(p_args JSONB) RETURNS UUID LANGUAGE plpgsql AS $$
 DECLARE r JSONB;
@@ -33,8 +35,8 @@ $$;
 -- Fixture: an organization with one system admin and one handed-off case the admin curates.
 INSERT INTO platform.organizations(id, name, status) VALUES (pg_temp.a476_id(1), 'A476 Fictional organization', 'active');
 INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version) VALUES
-  (pg_temp.a476_id(401), pg_temp.a476_id(1), 'organization', pg_temp.a476_id(1)::TEXT, 1),
-  (pg_temp.a476_id(402), pg_temp.a476_id(1), 'student_case', pg_temp.a476_id(501)::TEXT, 1);
+  (pg_temp.a476_id(401), pg_temp.a476_id(1), 'organization', pg_temp.a476_id(1), 1),
+  (pg_temp.a476_id(402), pg_temp.a476_id(1), 'student_case', pg_temp.a476_id(501), 1);
 INSERT INTO auth.users(id, email, raw_user_meta_data) VALUES (pg_temp.a476_id(101), 'a476@example.invalid', '{}'::JSONB);
 INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version)
   VALUES (pg_temp.a476_id(201), pg_temp.a476_id(101), 'A476 Admin', 'active', 1);

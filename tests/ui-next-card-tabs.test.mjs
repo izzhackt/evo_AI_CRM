@@ -279,7 +279,7 @@ test("вкладки лида: «Подтверждение вручную» —
   const closed = next("lead-closed");
   assert.match(closed, /data-testid="v3-lead-closed-card"/u);
   assert.match(text(closed), /Лид закрыт \? · Не отвечает · 20\.09\.2026 Вернуть в работу/u);
-  assert.match(text(closed), /Этап Связались Ответственный Санжар Эскизов Закрыл Санжар Эскизов/u);
+  assert.match(text(closed), /Этап Недозвон Ответственный Санжар Эскизов Закрыл Санжар Эскизов/u);
   assert.match(closed, /aria-label="Пояснение: Лид закрыт"/u);
   assert.ok(!text(closed).includes("Контакты и история вернутся"), "пояснение — за «?»");
 });
@@ -382,7 +382,7 @@ const NEW_ONLY = {
 
 test("страница `/profile`: новый вид вкладок — у каждой роли (администратор, сотрудник, просмотр роли), cookie больше нет (#1327)", () => {
   const names = [...new Set([...realPages.keys()].map((key) => key.split(":")[0]))];
-  assert.equal(names.length, 16, "пятнадцать вкладок дела и закрытый лид");
+  assert.equal(names.length, 18, "пятнадцать вкладок дела, закрытый лид и два лида на разных этапах");
   for (const name of Object.keys(MARKERS)) {
     for (const mode of ["admin-cookie", "admin-no-cookie", "staff-cookie", "staff-no-cookie", "preview-cookie", "preview-no-cookie"]) {
       const page = real(name, mode);
@@ -394,6 +394,13 @@ test("страница `/profile`: новый вид вкладок — у ка�
   }
   assert.match(text(real("lead-closed", "staff-cookie")), /Профиль не найден или недоступен вам\./u);
   assert.match(text(real("lead-closed", "admin-no-cookie")), /Лид закрыт|Вернуть в работу|закрыт/u);
+});
+
+test("страница лида: форма «Что дальше» предлагает этапы воронки по порядку (25.12.2026: «Связались» убран)", () => {
+  const offered = (name) => [...real(name, "admin-cookie").match(/<select name="stage_key"[\s\S]*?<\/select>/u)[0].matchAll(/<option value="([^"]+)"/gu)].map((option) => option[1]);
+  const funnel = ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"];
+  assert.deepEqual(offered("lead-step-potential"), funnel);
+  assert.deepEqual(offered("lead-step-early"), funnel);
 });
 
 /* ---------------------------------------------------------------- исходники */

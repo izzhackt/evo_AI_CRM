@@ -4,27 +4,39 @@
   "steps": [
     {
       "key": "new",
-      "label": "Новый"
+      "label": "Лид распределён"
     },
     {
-      "key": "contacting",
-      "label": "Связались"
+      "key": "no_answer",
+      "label": "Недозвон"
     },
     {
       "key": "qualified",
-      "label": "Квалифицирован"
+      "label": "Лид квалифицирован"
+    },
+    {
+      "key": "region",
+      "label": "Регион"
     },
     {
       "key": "meeting_scheduled",
-      "label": "Встреча назначена"
+      "label": "Назначена встреча"
     },
     {
       "key": "meeting_completed",
       "label": "Встреча проведена"
     },
     {
+      "key": "meeting_no_show",
+      "label": "Не пришёл на встречу"
+    },
+    {
       "key": "potential",
-      "label": "Потенциальный клиент"
+      "label": "Потенциальные лиды"
+    },
+    {
+      "key": "partnership",
+      "label": "Сотрудничество"
     },
     {
       "key": "handed_off",

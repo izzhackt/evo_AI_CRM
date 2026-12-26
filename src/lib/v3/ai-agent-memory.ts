@@ -211,7 +211,7 @@ export function aiMemoryHint(view: AiMemoryView): string {
     : state === "short" ? "Вся переписка на виду у ИИ" : "Интереса пока нет";
 }
 
-/** «Айгуль · Малайзия · Квалифицирован»: только то, что есть в карточке. */
+/** «Айгуль · Малайзия · Лид квалифицирован»: только то, что есть в карточке. */
 export function aiLeadLine(lead: AiMemoryLead | null): string {
   if (!lead) return AI_MEMORY_COPY.noLead;
   const direction = lead.interestDirection ? (LEAD_DIRECTIONS as Readonly<Record<string, string>>)[lead.interestDirection] ?? null : null;

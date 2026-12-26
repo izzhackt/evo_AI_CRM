@@ -1186,7 +1186,7 @@ test("Sales reads remain exact and Admissions queues exclude an unassigned lead"
   expect(salesStageEntries.status).toBe(200);
   expect(Array.isArray(salesStageEntries.payload)).toBe(true);
   expect(salesStageEntries.payload).toEqual(expect.arrayContaining([
-    expect.objectContaining({ lead_id: leadId, stage_key: "contacting" }),
+    expect.objectContaining({ lead_id: leadId, stage_key: "no_answer" }),
   ]));
   expect(
     Array.isArray(salesPage.payload) &&
@@ -1240,7 +1240,7 @@ test("Sales and Admin mutate one canonical workflow while anonymous and Admissio
       p_lead_id: leadId,
       p_expected_workflow_version: 21,
       p_request_id: "54600000-0000-4000-8000-000000000101",
-      p_stage_key: "contacting",
+      p_stage_key: "no_answer",
       p_owner_membership_id: ownerMembershipId,
       p_next_action_text: "Direct API Sales follow-up",
       p_next_action_due_date: "2099-09-05",
@@ -1252,7 +1252,7 @@ test("Sales and Admin mutate one canonical workflow while anonymous and Admissio
   expect(salesMutation.status).toBe(200);
   expect(expectObject(salesMutation.payload)).toMatchObject({
     lead_id: leadId,
-    stage_key: "contacting",
+    stage_key: "no_answer",
     current_owner_membership_id: ownerMembershipId,
     next_action_text: "Direct API Sales follow-up",
     next_action_due_date: "2099-09-05",

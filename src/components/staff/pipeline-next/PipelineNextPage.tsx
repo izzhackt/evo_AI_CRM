@@ -5,23 +5,25 @@ import { PageShell } from "@/components/kit";
 import { PipelineBoardNext } from "@/components/staff/pipeline-next/PipelineBoardNext";
 
 /**
- * «Воронка продаж» нового вида целиком: рамка страницы (число в работе рядом с названием, «Добавить лида» справа), форма
- * ручного лида и строка инструментов приходят готовыми со страницы (те же клиентские части, что у прежней доски), ниже вкладки
- * этапов, колонки и панель лида. Показывается через `PipelineNextLazy`.
+ * «Воронка продаж» нового вида целиком. Над столбцами одна строка, как в amoCRM (25.12.2026): название с числом лидов на экране, поиск,
+ * «Фильтры», «Закрытые» и «Добавить лида». Форма ручного лида, инструменты и чипы выбранных фильтров приходят готовыми со страницы,
+ * ниже — столбцы и панель лида. Показывается через `PipelineNextLazy`.
  */
-export function PipelineNextPage({ count, actions, form, toolbar, notes, ...board }: Readonly<{
+export function PipelineNextPage({ count, actions, form, toolbar, applied, notes, ...board }: Readonly<{
   count: number | null;
   actions?: React.ReactNode;
   form?: React.ReactNode;
   toolbar: React.ReactNode;
+  /** Чипы выбранных фильтров — строкой под инструментами, только когда что-то выбрано. */
+  applied?: React.ReactNode;
   notes?: React.ReactNode;
-} & Omit<React.ComponentProps<typeof PipelineBoardNext>, "allCount">>) {
+} & React.ComponentProps<typeof PipelineBoardNext>>) {
   return (
-    <PageShell title="Воронка продаж" count={count} testId="v3-pipeline" actions={actions}>
+    <PageShell title="Воронка продаж" count={count} testId="v3-pipeline" width="full" toolbar={toolbar} actions={actions}>
       {form}
-      {toolbar}
+      {applied}
       {notes}
-      <PipelineBoardNext {...board} allCount={count} />
+      <PipelineBoardNext {...board} />
     </PageShell>
   );
 }

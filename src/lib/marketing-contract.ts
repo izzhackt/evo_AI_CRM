@@ -15,6 +15,7 @@ import {
   type LeadChannel, type LeadChannelBasis,
 } from "./lead-channel-contract.ts";
 import type { MoneyCurrency } from "./money-currencies.ts";
+import { PLATFORM_SALES_STAGES } from "./platform-sales-contract.ts";
 import { isUuid as uuid } from "./uuid.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -254,7 +255,7 @@ export type MarketingOverviewRead =
 
 /* ------------------------------------------------------------------ Заявки */
 
-export const MARKETING_STAGES = ["new", "contacting", "qualified", "meeting_scheduled", "meeting_completed", "potential", "handed_off", "closed"] as const;
+export const MARKETING_STAGES = [...PLATFORM_SALES_STAGES, "handed_off", "closed"] as const;
 export type MarketingStage = (typeof MARKETING_STAGES)[number];
 const LIFECYCLES = ["open", "converted", "disqualified", "archived"] as const;
 export type MarketingLifecycle = (typeof LIFECYCLES)[number];

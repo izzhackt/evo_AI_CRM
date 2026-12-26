@@ -4,10 +4,10 @@
  * `wording.ts`, здесь их не переводят заново: доска, «Студенты», дело студента,
  * чип и дорожка этапа говорят одно и то же.
  *
- * - Продажи — шесть рабочих этапов и «Переданы» (исход: завершённая передача
+ * - Продажи — рабочие этапы и «Переданы» (исход: завершённая передача
  *   в поступление, колонка доски продаж). Слова — из файла
  *   `src/content/pipelines/sales/default.json` (`sales-pipeline-steps.ts`),
- *   порядок — правило базы (`sales-stage.ts`, миграция 247).
+ *   порядок — правило базы (`sales-stage.ts`, миграция 459).
  * - Поступление — шаги доски направления дела (`pipeline_stage`, файлы
  *   `src/content/pipelines/admissions/*.json` через `admissions-pipeline-steps.ts`):
  *   слово, порядок и фаза («Поступление» или «Виза и выезд», вкладки доски)
@@ -38,13 +38,13 @@ export type SalesTrackStage = SalesBoardStage;
 export type StageTrackKind = "sales" | "admissions";
 export type TrackStage<Kind extends StageTrackKind> = Kind extends "sales" ? SalesTrackStage : AdmissionsPipelineStage;
 
-/** Семь этапов доски продаж по порядку колонок: шесть рабочих и «Переданы». */
+/** Этапы доски продаж по порядку колонок: рабочие и «Переданы». */
 export const SALES_TRACK_STAGES: readonly SalesTrackStage[] = SALES_BOARD_STAGES;
 
 /** Девять известных ключей этапа поступления (правило базы); шаги доски направления — `pipelineStepsFor`. */
 export const ADMISSIONS_TRACK_STAGES: readonly AdmissionsPipelineStage[] = ADMISSIONS_PIPELINE_STAGES;
 
-/** «Новый» … «Потенциальный клиент», «Переданы» — заголовки колонок доски продаж. */
+/** «Лид распределён» … «Сотрудничество», «Переданы» — заголовки колонок доски продаж. */
 export function salesStageTitle(key: string | null | undefined): string | null {
   return salesStage(key);
 }

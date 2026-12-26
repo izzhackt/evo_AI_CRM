@@ -1,8 +1,9 @@
 import { staffCan } from "./platform-access.ts";
 import type { PlatformActor } from "./platform-auth.ts";
 import {
+  PLATFORM_SALES_PAST_STAGES,
   PLATFORM_SALES_STAGES,
-  type PlatformSalesStage,
+  type PlatformSalesHistoryStage,
 } from "./platform-sales-contract.ts";
 
 const UUID_PATTERN =
@@ -44,7 +45,7 @@ export type PlatformSalesStageEntryClient = Readonly<{
 export type PlatformSalesStageEntry = Readonly<{
   organizationId: string;
   leadId: string;
-  stageKey: PlatformSalesStage;
+  stageKey: PlatformSalesHistoryStage;
   enteredAt: string;
   enteredOn: string;
   requestId: string;
@@ -139,10 +140,11 @@ function compareCursors(
     : left.requestId.localeCompare(right.requestId);
 }
 
-function stage(value: unknown): PlatformSalesStage {
+/** История переходов помнит и убранные шаги (`PLATFORM_SALES_PAST_STAGES`). */
+function stage(value: unknown): PlatformSalesHistoryStage {
   return typeof value === "string"
-    && (PLATFORM_SALES_STAGES as readonly string[]).includes(value)
-    ? value as PlatformSalesStage
+    && ([...PLATFORM_SALES_STAGES, ...PLATFORM_SALES_PAST_STAGES] as readonly string[]).includes(value)
+    ? value as PlatformSalesHistoryStage
     : invalid();
 }
 

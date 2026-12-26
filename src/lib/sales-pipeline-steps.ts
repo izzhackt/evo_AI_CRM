@@ -5,8 +5,8 @@
  *
  * Модуль — единственный шов для слов этапов продаж: доска, «Сегодня», Lead 360, «Маркетинг», «Переписки» и память
  * ИИ-агента берут их отсюда. Набор и порядок шагов — правило базы (`CHECK leads_u4_stage_key_check` миграции 086,
- * порядок воронки 210/247, передача только из `qualified`): файл их не меняет, разбор требует ровно эти семь ключей
- * по порядку. «Переданы» (`handed_off`) — не `stage_key`, а колонка завершённой передачи (`sales-stage.ts`).
+ * набор и порядок воронки amoCRM — миграция 459, передача только из `qualified`): файл их не меняет, разбор требует ровно эти
+ * ключи по порядку. «Переданы» (`handed_off`) — не `stage_key`, а колонка завершённой передачи (`sales-stage.ts`).
  *
  * Файл проверяется при импорте тем же строгим разбором, что и «Путь поступления» (`strict-content.ts`): неверный файл
  * ломает сборку и тесты. Модуль клиент-безопасный.
@@ -15,7 +15,7 @@ import source from "../content/pipelines/sales/default.json" with { type: "json"
 import { PLATFORM_SALES_STAGES } from "./platform-sales-contract.ts";
 import { strictRecord, type StrictContentCtx } from "./strict-content.ts";
 
-/** Колонки доски продаж по порядку: шесть рабочих этапов (`stage_key`) и «Переданы». */
+/** Колонки доски продаж по порядку: рабочие этапы (`stage_key`) и «Переданы». */
 export const SALES_PIPELINE_STEP_KEYS = Object.freeze([...PLATFORM_SALES_STAGES, "handed_off"] as const);
 export type SalesPipelineStepKey = (typeof SALES_PIPELINE_STEP_KEYS)[number];
 
@@ -74,7 +74,12 @@ export const SALES_STAGE_TITLE: Readonly<Record<SalesPipelineStepKey, string>> =
   Object.fromEntries(STEPS.map((step) => [step.key, step.label])) as Record<SalesPipelineStepKey, string>,
 );
 
-/** Название этапа продаж, как у колонки доски; `null` — не этап продаж (сырой ключ на экран не попадает). */
+/** Убранный из воронки шаг: колонки у него нет, слово нужно только строке истории («Этап: Связались»). */
+const PAST_STAGE_TITLE: Readonly<Record<string, string>> = Object.freeze({ contacting: "Связались" });
+
+/** Название этапа продаж, как у колонки доски или в истории; `null` — не этап продаж (сырой ключ на экран не попадает). */
 export function salesStage(key: string | null | undefined): string | null {
-  return key != null && Object.hasOwn(SALES_STAGE_TITLE, key) ? SALES_STAGE_TITLE[key as SalesPipelineStepKey] : null;
+  if (key == null) return null;
+  if (Object.hasOwn(SALES_STAGE_TITLE, key)) return SALES_STAGE_TITLE[key as SalesPipelineStepKey];
+  return Object.hasOwn(PAST_STAGE_TITLE, key) ? PAST_STAGE_TITLE[key]! : null;
 }

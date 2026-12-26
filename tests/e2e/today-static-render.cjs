@@ -161,12 +161,12 @@ function lead(n, fields) {
   const due = dueDate === null ? "none" : dueDate < TODAY ? "overdue" : dueDate === TODAY ? "today" : "later";
   const owner = fields.owner === undefined ? ME : fields.owner;
   return {
-    id: leadId(n), name: fields.name, stageKey: fields.stage ?? "contacting", source: fields.source ?? "website",
+    id: leadId(n), name: fields.name, stageKey: fields.stage ?? "no_answer", source: fields.source ?? "website",
     nextAction: fields.action ?? null, nextActionAt: dueDate ? `${dueDate.slice(8)}.${dueDate.slice(5, 7)}` : null, due,
     stageAgeDays: fields.stage === "handed_off" ? null : fields.age ?? 2, latestNote: null, href: `/profile?id=${leadId(n)}`,
     workflow: {
       leadId: leadId(n), currentOwnerMembershipId: owner, currentOwnerDisplayName: owner ? NAMES[owner] : null,
-      stageKey: fields.stage === "handed_off" ? "qualified" : fields.stage ?? "contacting",
+      stageKey: fields.stage === "handed_off" ? "qualified" : fields.stage ?? "no_answer",
       nextActionText: fields.action ?? null, nextActionDueDate: dueDate, workflowVersion: "7",
     },
   };
@@ -419,7 +419,7 @@ async function buildReport(report) {
   const { salesDynamicsCarry, salesDynamicsHref } = require(join(ROOT, "src/lib/sales-register-navigation.ts"));
   const { FUNNEL_STEP, leadStage } = require(join(ROOT, "src/lib/v3/wording.ts"));
   const title = (key) => { const word = leadStage(key); return word.charAt(0).toUpperCase() + word.slice(1); };
-  const stages = ["new", "contacting", "qualified", "meeting_scheduled", "meeting_completed", "potential"]
+  const stages = ["new", "no_answer", "qualified", "meeting_scheduled", "meeting_completed", "potential"]
     .map((key) => ({ key, title: title(key), gate: key === "qualified", terminal: false }))
     .concat([{ key: "handed_off", title: FUNNEL_STEP.handed, gate: false, terminal: true }]);
   const board = [...MY_LEADS, ...UNASSIGNED];

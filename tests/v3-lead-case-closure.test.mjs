@@ -202,7 +202,7 @@ test("contract: receipts must be the committed row for this request", () => {
 });
 
 test("contract: the closed list and the case closure read decode exactly", () => {
-  const row = { lead_id: LEAD, client_display_name: "Лид Синтетический", owner_display_name: null, stage_key: "contacting",
+  const row = { lead_id: LEAD, client_display_name: "Лид Синтетический", owner_display_name: null, stage_key: "no_answer",
     workflow_version: "2", closed_at: AT, reason: "no_response", note: null, closed_by_display_name: "Менеджер", can_manage: true };
   const page = normalizeClosedLeadsPage({ organization_id: ORG, rows: [row], next_cursor: null }, ORG, 50);
   assert.equal(page.rows[0].reason, "no_response");

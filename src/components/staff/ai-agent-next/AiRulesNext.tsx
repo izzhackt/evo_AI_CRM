@@ -15,7 +15,8 @@ import type { AiAgentNextBody } from "./ai-agent-next-types";
 
 /**
  * «Правила общения»: текущая версия (откуда, кто, когда; «нужна проверка» или «проверено» и кнопка «Проверено»), поле правил для того, кто управляет
- * агентом, или текст для чтения, и «История версий» в панели. Пока правил нет, агент отвечает только по постоянным правилам ответа — это на виду.
+ * агентом, или текст для чтения, и «История версий» в панели. Этот текст — весь системный промпт помощника (решение владельца 26.12.2026):
+ * код к нему ничего не добавляет, и пока текста нет, помощник не отвечает — это на виду.
  */
 export function AiRulesNext({ read, preview, editorRequestId, confirmRequestId, retryHref }: Extract<AiAgentNextBody, { kind: "rules" }>) {
   if (read.status !== "available") return <AiUnavailableNext what="«Правила общения»" retryHref={retryHref} />;
@@ -25,7 +26,7 @@ export function AiRulesNext({ read, preview, editorRequestId, confirmRequestId, 
     <div data-testid="v3-ai-rules">
       <WidgetCard
         title={current ? `Версия ${current.version}` : "Правил пока нет"}
-        help="Правила общения задают тон и порядок ответов агента. Агент отвечает по ним вместе с материалами; без правил — только по постоянным правилам ответа."
+        help="Это вся инструкция помощника: тон, порядок разговора, формат и запреты. По ней и по «Материалам» он готовит ответы; другой инструкции нет."
         actions={(
           <DetailSheet title="История версий" trigger={<Button variant="outline"><HistoryIcon aria-hidden="true" />История версий</Button>}>
             <div data-testid="v3-ai-rules-history">
@@ -58,7 +59,7 @@ export function AiRulesNext({ read, preview, editorRequestId, confirmRequestId, 
                 buttonClassName={AI_OUTLINE_BUTTON} testId="v3-ai-rules-confirm" messages={{ saved: "Версия отмечена проверенной.", conflict: "Эту версию уже проверили — обновите страницу." }} />
             ) : null}
           </div>
-        ) : <p className="t-body-compact text-fg-2">Агент отвечает только по постоянным правилам ответа, пока здесь нет текста.</p>}
+        ) : <p className="t-body-compact text-fg-2">Пока здесь нет текста, помощник не отвечает.</p>}
         {canManage ? <AiRulesEditor initialBody={current?.body ?? ""} expectedVersion={current?.version ?? null} requestId={editorRequestId} />
           : current ? <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-card border border-border bg-surface px-4 py-3 font-sans t-body text-fg">{current.body}</pre> : null}
       </WidgetCard>

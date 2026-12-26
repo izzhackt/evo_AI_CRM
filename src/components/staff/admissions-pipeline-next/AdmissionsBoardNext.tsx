@@ -8,13 +8,16 @@ import { EmptyState } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { AdmissionsCardBody } from "@/components/staff/admissions-pipeline-next/AdmissionsCardNext";
 import { AdmissionsColumnNext } from "@/components/staff/admissions-pipeline-next/AdmissionsColumnNext";
+import { AdmissionsCompletedColumn } from "@/components/staff/admissions-pipeline-next/AdmissionsCompletedColumn";
 import { AdmissionsNotices } from "@/components/staff/admissions-pipeline-next/AdmissionsNotices";
+import type { AdmissionsBoardColumn } from "@/components/staff/admissions-board/board-model";
+import { CompleteCaseFlow } from "@/components/staff/admissions-board/CompleteCaseFlow";
 import { useAdmissionsBoard, type AdmissionsBoardProps } from "@/components/staff/admissions-board/useAdmissionsBoard";
 import { clearLiveSearchParam, useLiveSearchParam } from "@/components/staff/board/BoardInstantSearch";
 import { UndoToast } from "@/components/staff/blocks/UndoToast";
 import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
 import { admissionsNarrowStage } from "@/lib/admissions-pipeline-steps";
-import type { AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
+import { ADMISSIONS_COMPLETED_COLUMN, type AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 import { admissionsBoardReturnHref } from "@/lib/v3/admissions-board-return";
 import { admissionsCaseFilter } from "@/lib/v3/admissions-board-search";
 
@@ -42,7 +45,12 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
   // Поля дел приводятся к скелету поиска один раз на список дел, а не на каждое нажатие.
   const filterCards = useMemo(() => admissionsCaseFilter(board.cards), [board.cards]);
   const cards = useMemo(() => filterCards(q), [filterCards, q]);
+  // «Успешно завершённые» (26.12.2026): та же выборка поиска; карточки не двигаются.
+  const completedData = props.completed ?? null;
+  const filterCompleted = useMemo(() => admissionsCaseFilter(completedData?.rows ?? []), [completedData?.rows]);
+  const completedCards = useMemo(() => filterCompleted(q), [filterCompleted, q]);
   const searching = q.trim() !== "";
+  const [completing, setCompleting] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const sensors = useSensors(
     // Нажатие на имя и «⋯» остаётся нажатием: мышью перетаскивание начинается после 6 px. Палец — после удержания 250 мс; сдвиг раньше —
@@ -53,7 +61,9 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
   );
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setDragging(null);
-    if (over) board.moveCard(String(active.id), { stage: over.id as AdmissionsPipelineStage }, "drag");
+    if (!over) return;
+    if (over.id === ADMISSIONS_COMPLETED_COLUMN) setCompleting(String(active.id));
+    else board.moveCard(String(active.id), { stage: over.id as AdmissionsPipelineStage }, "drag");
   };
   // «Назад» из дела возвращает сюда же: поиск, страна, куратор, фильтры; этап телефона - только если его выбрали сами
   // (в адресе уже был `?stage=` или он не тот, что открывается по умолчанию).
@@ -78,29 +88,36 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
             <Link href="/profile" className="t-item inline-flex min-h-11 items-center text-accent-text underline underline-offset-4">Открыть студентов</Link>
           </div>
         </div>
-      ) : board.boardEmpty || cards.length === 0 ? (
+      ) : cards.length === 0 && completedCards.length === 0 && !completedData?.unavailable ? (
         <div className="rounded-card border border-border bg-card">
-          <EmptyState title={empty} action={searching && !board.boardEmpty ? <Button variant="outline" onClick={() => clearLiveSearchParam()}>Очистить поиск</Button> : undefined} />
+          <EmptyState title={empty} action={searching && (!board.boardEmpty || (completedData?.rows.length ?? 0) > 0)
+            ? <Button variant="outline" onClick={() => clearLiveSearchParam()}>Очистить поиск</Button> : undefined} />
         </div>
       ) : (
         <>
           <label className="t-label mb-3 flex items-center gap-2 text-fg-2 @[43.75rem]:hidden">
             Этап
-            <select value={board.narrowStage} onChange={(event) => board.chooseNarrowStage(event.target.value as AdmissionsPipelineStage)}
+            <select value={board.narrowStage} onChange={(event) => board.chooseNarrowStage(event.target.value as AdmissionsBoardColumn)}
               className="h-11 min-w-0 flex-1 rounded-ctl border border-input bg-surface px-2.5 text-base font-normal text-fg">
               {board.stages.map((stage) => (
                 <option key={stage} value={stage}>{board.stageWord(stage)} ({cards.filter((row) => board.columnOf(row) === stage).length})</option>
               ))}
+              {completedData ? <option value={ADMISSIONS_COMPLETED_COLUMN}>{completedData.label} ({completedCards.length})</option> : null}
             </select>
           </label>
           <DndContext sensors={sensors} collisionDetection={pointerWithin} accessibility={{ announcements: ANNOUNCEMENTS }}
             onDragStart={({ active: item }) => setDragging(String(item.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
             <div role="group" aria-label="Воронка поступления" className="grid min-w-0 gap-3 @[43.75rem]:overflow-x-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(208px,1fr))]"
-              style={{ "--board-cols": board.stages.length } as React.CSSProperties}>
+              style={{ "--board-cols": board.stages.length + (completedData ? 1 : 0) } as React.CSSProperties}>
               {board.stages.map((stage) => (
                 <AdmissionsColumnNext key={stage} stage={stage} title={board.stageWord(stage) ?? stage} direction={board.direction} showCurator={board.showCurator} visibleNarrow={stage === board.narrowStage} returnTo={returnTo}
-                  rows={cards.filter((row) => board.columnOf(row) === stage)} onMove={(studentCaseId, target) => board.moveCard(studentCaseId, target, "menu")} />
+                  rows={cards.filter((row) => board.columnOf(row) === stage)} onMove={(studentCaseId, target) => board.moveCard(studentCaseId, target, "menu")}
+                  completeLabel={completedData?.canComplete ? completedData.label : null} onComplete={setCompleting} />
               ))}
+              {completedData ? (
+                <AdmissionsCompletedColumn data={{ ...completedData, rows: completedCards }} direction={board.direction} showCurator={board.showCurator}
+                  visibleNarrow={board.narrowStage === ADMISSIONS_COMPLETED_COLUMN} returnTo={returnTo} />
+              ) : null}
             </div>
             <DragOverlay dropAnimation={null}>
               {active ? <article className={`${BOARD_CARD_CLASS} cursor-grabbing shadow-evo-lg`}><AdmissionsCardBody row={active} showCurator={board.showCurator} returnTo={returnTo} direction={board.direction} /></article> : null}
@@ -108,8 +125,9 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
           </DndContext>
         </>
       )}
-      {searching ? <p className="sr-only" role="status">{`Найдено дел: ${cards.length}`}</p> : null}
+      {searching ? <p className="sr-only" role="status">{`Найдено дел: ${cards.length + completedCards.length}`}</p> : null}
       <UndoToast items={board.toasts} onHold={board.hold} />
+      <CompleteCaseFlow studentCaseId={completing} setStudentCaseId={setCompleting} board={board} />
     </div>
   );
 }

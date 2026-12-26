@@ -6,7 +6,8 @@ import { BoardInstantSearch, LiveFilterPanel } from "@/components/staff/board/Bo
 import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
-import { readAdmissionsPipelineBoard } from "@/lib/platform-admissions-pipeline";
+import { admissionsPipelineDirectionOfCountry, completedColumnLabel } from "@/lib/admissions-pipeline-steps";
+import { readAdmissionsCompletedCases, readAdmissionsPipelineBoard } from "@/lib/platform-admissions-pipeline";
 import { PLATFORM_APPLICATION_COUNTRIES } from "@/lib/platform-application-contract";
 import { listStudentPortalActiveCurators } from "@/lib/server/student-portal-curator-options";
 import { readAdmissionsDirectCuratorOptions } from "@/lib/v3/admissions-direct-student-source";
@@ -116,7 +117,16 @@ export default async function AdmissionsPipelinePart({
       ? readAdmissionsPipelineBoard(actor, { ...readFilter, curatorMembershipId: query.curator, query: query.q })
       : all;
   };
-  const [boardResult, curatorsResult, addCuratorsResult, tagOptionsResult] = await Promise.allSettled([
+  // «Успешно завершённые» (26.12.2026): колонка есть на доске, чей файл её называет; читается теми же фильтрами.
+  const completedLabel = completedColumnLabel(admissionsPipelineDirectionOfCountry(country));
+  const readCompleted = async () => {
+    if (completedLabel === null) return null;
+    const all = await readAdmissionsCompletedCases(actor, { ...readFilter, curatorMembershipId: query.curator, query: null });
+    return all.truncated && query.q !== null
+      ? readAdmissionsCompletedCases(actor, { ...readFilter, curatorMembershipId: query.curator, query: query.q })
+      : all;
+  };
+  const [boardResult, curatorsResult, addCuratorsResult, tagOptionsResult, completedResult] = await Promise.allSettled([
     readBoard(),
     // Same gate as /profile: who assigns curators (the Admin and
     // `case.curator.assign`, migration 248) reads their names; a curator
@@ -129,10 +139,16 @@ export default async function AdmissionsPipelinePart({
     canAddStudent && assignsCurators ? readAdmissionsDirectCuratorOptions(actor) : Promise.resolve(null),
     // Теги организации для меню «Тег» (397); сбой — меню нет.
     readCaseTagOptions(actor),
+    readCompleted(),
   ]);
   const board = boardResult.status === "fulfilled" ? boardResult.value : null;
-  // Теги, открытые задачи и кабинет дел доски (397) одним чтением: теги — на карточках, остальное — для фильтров.
-  const facts = board ? await readAdmissionsBoardFacts(actor, board.rows.map((row) => row.studentCaseId)) : new Map();
+  const completed = completedResult.status === "fulfilled" ? completedResult.value : null;
+  // Теги, открытые задачи и кабинет дел доски и колонки завершённых (397): теги — на карточках, остальное — для фильтров.
+  const [boardFacts, completedFacts] = await Promise.all([
+    board ? readAdmissionsBoardFacts(actor, board.rows.map((row) => row.studentCaseId)) : new Map(),
+    completed ? readAdmissionsBoardFacts(actor, completed.rows.map((row) => row.studentCaseId)) : new Map(),
+  ]);
+  const facts = boardFacts === null || completedFacts === null ? null : new Map([...boardFacts, ...completedFacts]);
   // Сведения не прочитались, а фильтр по ним выбран: фильтр не применяется, и это сказано, а не выдано за «ничего не найдено».
   const factsMissing = facts === null && boardFactsFiltersActive(query.filters);
   const rows = board ? filterAdmissionsBoard(board.rows, facts, query.filters) : [];
@@ -209,7 +225,7 @@ export default async function AdmissionsPipelinePart({
     <BoardInstantSearch
       key={boardHref(query)}
       action="/admissions-pipeline"
-      serverSubmit={board?.truncated ?? false}
+      serverSubmit={(board?.truncated ?? false) || (completed?.truncated ?? false)}
       defaultValue={query.q ?? ""}
       maxLength={MAX_QUERY_LENGTH}
       label="Поиск по воронке"
@@ -243,6 +259,14 @@ export default async function AdmissionsPipelinePart({
         </div>
       )}
       rows={rows}
+      completed={completedLabel === null ? null : {
+        label: completedLabel,
+        rows: completed ? filterAdmissionsBoard(completed.rows, facts, query.filters) : [],
+        unavailable: completedResult.status === "rejected",
+        truncated: completed?.truncated ?? false,
+        // Подсказка меню карточки; завершать или нет — решает сервер.
+        canComplete: staffHasPermission(actor, "case.lifecycle.change") && !isStaffPreview(actor),
+      }}
       truncated={board?.truncated ?? false}
       boardUnavailable={boardResult.status === "rejected"}
       query={{ q: query.q, country, curator: query.curator, countryParam: query.country, filterParams: boardFilterParams(query.filters) }}

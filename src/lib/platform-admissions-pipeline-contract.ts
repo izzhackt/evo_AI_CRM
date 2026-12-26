@@ -61,3 +61,6 @@ export type AdmissionsPipelineBoardFilters = Readonly<{
   direction?: string | null;
   query?: string | null;
 }>;
+
+/** Колонка «Успешно завершённые» (26.12.2026): не этап дела; так же называется в `?stage=` телефона. */
+export const ADMISSIONS_COMPLETED_COLUMN = "completed";

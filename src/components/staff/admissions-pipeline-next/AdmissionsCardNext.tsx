@@ -104,13 +104,15 @@ export function AdmissionsCardBody({ row, showCurator, returnTo, direction = nul
  * внутри колонки: порядок задаёт сервер) и всегда — меню «⋯ → Переместить в…» (клавиатура и телефон, как у прежней доски). На мыши «⋯» видно
  * при наведении на карточку и при фокусе внутри неё (`.v3-card-menu`, staff.css), на экране касания — всегда.
  */
-export function AdmissionsCardNext({ row, direction, showCurator, returnTo, onMove }: Readonly<{
+export function AdmissionsCardNext({ row, direction, showCurator, returnTo, onMove, completeLabel = null, onComplete }: Readonly<{
   row: AdmissionsPipelineRow;
   /** Направление доски (фильтр «Страна»): её шаги в меню «Переместить в…». */
   direction: string | null;
   showCurator: boolean;
   returnTo: string;
   onMove: (target: MoveTarget) => void;
+  completeLabel?: string | null;
+  onComplete?: () => void;
 }>) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: row.studentCaseId, data: { name: row.studentDisplayName } });
   return (
@@ -118,7 +120,7 @@ export function AdmissionsCardNext({ row, direction, showCurator, returnTo, onMo
       className={cn(BOARD_CARD_CLASS, "cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-40")}>
       <AdmissionsCardBody row={row} showCurator={showCurator} returnTo={returnTo} direction={direction} />
       <div className="v3-card-menu absolute end-0.5 top-0.5" onMouseDown={keepPressInMenu} onTouchStart={keepPressInMenu}>
-        <AdmissionsCardMenu row={row} direction={direction} onMove={onMove} />
+        <AdmissionsCardMenu row={row} direction={direction} onMove={onMove} completeLabel={completeLabel} onComplete={onComplete} />
       </div>
     </article>
   );

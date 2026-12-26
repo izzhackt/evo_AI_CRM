@@ -158,9 +158,11 @@ export function normalizeAdmissionsPipelineBoard(value: unknown): AdmissionsPipe
   return Object.freeze({ rows, truncated: requiredBoolean(value.truncated) });
 }
 
-export async function readAdmissionsPipelineBoard(
+/** Общее чтение доски и колонки завершённых: те же фильтры, тот же декодер строк. */
+async function readBoardRows(
+  rpc: "staff_admissions_pipeline_board_v1" | "staff_admissions_completed_cases_v1",
   actor: PlatformActor,
-  filters: AdmissionsPipelineBoardFilters = {},
+  filters: AdmissionsPipelineBoardFilters,
 ): Promise<AdmissionsPipelineBoard> {
   try {
     requireAdmissionsOrganization(actor);
@@ -177,7 +179,7 @@ export async function readAdmissionsPipelineBoard(
     }
     const client = await getPlatformClient();
     const response = await client.schema("platform").rpc(
-      "staff_admissions_pipeline_board_v1",
+      rpc,
       {
         // GET serializes null as the string "null". Omit unset filters so
         // the RPC uses its SQL NULL defaults, including the UUID argument.
@@ -193,6 +195,21 @@ export async function readAdmissionsPipelineBoard(
   } catch (error) {
     return failClosed(error);
   }
+}
+
+export async function readAdmissionsPipelineBoard(
+  actor: PlatformActor,
+  filters: AdmissionsPipelineBoardFilters = {},
+): Promise<AdmissionsPipelineBoard> {
+  return readBoardRows("staff_admissions_pipeline_board_v1", actor, filters);
+}
+
+/** Дела, завершённые «Поступил», для колонки «Успешно завершённые» (463, 26.12.2026). */
+export async function readAdmissionsCompletedCases(
+  actor: PlatformActor,
+  filters: AdmissionsPipelineBoardFilters = {},
+): Promise<AdmissionsPipelineBoard> {
+  return readBoardRows("staff_admissions_completed_cases_v1", actor, filters);
 }
 
 // ---------------------------------------------------------------------------

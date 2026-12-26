@@ -6,7 +6,9 @@ import {
   NO_RESPONSE,
   notOnBoardMessage,
   whereNow,
+  type AdmissionsBoardColumn,
   type BoardError,
+  type CompletedColumnData,
   type MoveTarget,
   type MoveVia,
   type RemovalNotice,
@@ -27,7 +29,7 @@ import {
   stageLabel,
 } from "@/lib/admissions-pipeline-steps";
 import { moveCasePipelineAction } from "@/lib/platform-admissions-pipeline-actions";
-import type { AdmissionsPipelineRow, AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
+import { ADMISSIONS_COMPLETED_COLUMN, type AdmissionsPipelineRow, type AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
 
 export type AdmissionsBoardProps = Readonly<{
   rows: readonly AdmissionsPipelineRow[];
@@ -43,6 +45,8 @@ export type AdmissionsBoardProps = Readonly<{
   basePath?: string;
   /** `?stage=` адреса: этап, который телефон открывает первым (Э8.11). */
   requestedStage?: string | null;
+  /** Колонка «Успешно завершённые» (26.12.2026); null или нет — на этой доске её нет. */
+  completed?: CompletedColumnData | null;
 }>;
 
 /**
@@ -51,7 +55,7 @@ export type AdmissionsBoardProps = Readonly<{
  * логики: прежний и новый вид рисуют одно и то же состояние и зовут одни и те же серверные действия.
  * С 15.12.2026 доска одна, без вкладок «Поступление» и «Виза и выезд» (решение владельца): все шаги страны в одном ряду.
  */
-export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeline", requestedStage = null }: AdmissionsBoardProps) {
+export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeline", requestedStage = null, completed = null }: AdmissionsBoardProps) {
   // Шаги доски — файл страны, выбранной фильтром «Страна» (решения владельца 03.12 и 05.12.2026): у каждой страны свои
   // колонки, «Все страны» — общий файл со всеми двенадцатью шагами. Дело в шаге, которого на доске нет,
   // стоит в ближайшей колонке (`columnFor`).
@@ -66,7 +70,11 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
   const errorRef = useRef<HTMLDivElement>(null);
   // Телефон открывает этап из адреса или первый этап с делами, а не пустой
   // первый (Э8.11).
-  const [narrowStage, setNarrowStage] = useState<AdmissionsPipelineStage>(() => admissionsNarrowStage(direction, rows, requestedStage));
+  const [chosenColumn, setNarrowStage] = useState<AdmissionsBoardColumn>(() => requestedStage === ADMISSIONS_COMPLETED_COLUMN && completed
+    ? ADMISSIONS_COMPLETED_COLUMN
+    : admissionsNarrowStage(direction, rows, requestedStage));
+  // Доску другой страны без колонки завершённых телефон открывает этапом, а не пустотой.
+  const narrowStage = chosenColumn === ADMISSIONS_COMPLETED_COLUMN && !completed ? admissionsNarrowStage(direction, rows, null) : chosenColumn;
   // «Отменить» (Э7, 251): одно предложение — последнее подтверждённое
   // перемещение, строкой в верхнем слое (UndoToast); итог отмены — строкой
   // уведомлений доски.
@@ -184,7 +192,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
    * прийти, когда сотрудник уже ушёл с доски: чужой адрес (в «Студентах»
    * `?stage=` — фильтр «Этап») не трогаем.
    */
-  function chooseNarrowStage(next: AdmissionsPipelineStage) {
+  function chooseNarrowStage(next: AdmissionsBoardColumn) {
     setNarrowStage(next);
     if (window.location.pathname !== basePath) return;
     const search = new URLSearchParams(window.location.search);
@@ -195,6 +203,18 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
   /** Отказ одной строкой: причина и где дело сейчас (`position` — только то, что назвал сервер). */
   function refusal(message: string, name: string, position: BoardServerPosition | null): BoardError {
     return { message, where: whereNow(name, position, direction) };
+  }
+
+  /** «Завершить дело» с доски отклонено: строка ошибки доски. */
+  const refuseCompletion = useCallback((message: string) => setError({ message }), []);
+
+  /** Дело завершено «Поступил»: уходит из колонки этапа (колонку завершённых перечитает сервер), итог — строкой доски. */
+  function settleCompletion(row: AdmissionsPipelineRow) {
+    setError(null);
+    setUndo(null);
+    setCards((current) => current.filter((card) => card.studentCaseId !== row.studentCaseId));
+    setUndoNote(`Дело «${row.studentDisplayName}» завершено: «Поступил».`);
+    setRefocus({ studentCaseId: row.studentCaseId });
   }
 
   function moveCard(studentCaseId: string, target: MoveTarget, via: MoveVia) {
@@ -362,7 +382,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
   return {
     cards, error, errorRef, noticeRef, removal, restoreRemoved, moveShown, moveText, retrying, boardEmpty,
     retry: () => startRetry(() => router.refresh()),
-    narrowStage, chooseNarrowStage, stages, idPrefix, moveCard, showCurator, toasts, hold,
+    narrowStage, chooseNarrowStage, stages, idPrefix, moveCard, showCurator, toasts, hold, refuseCompletion, settleCompletion,
     direction,
     /** Колонка карточки на этой доске. */
     columnOf: (row: AdmissionsPipelineRow) => columnFor(row.pipelineStage, direction),

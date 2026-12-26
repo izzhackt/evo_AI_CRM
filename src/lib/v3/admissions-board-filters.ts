@@ -64,7 +64,7 @@ export function boardFilterParams(filters: AdmissionsBoardFilterState): readonly
   ];
 }
 
-export type AdmissionsBoardCard = AdmissionsPipelineRow & Readonly<{ tags?: readonly CaseTag[] }>;
+export type AdmissionsBoardCard = AdmissionsPipelineRow & Readonly<{ tags?: readonly CaseTag[]; openTasks?: number }>;
 
 /** Фильтры, которым нужны сведения доски (теги, «без задач», кабинет). */
 export const boardFactsFiltersActive = (filters: AdmissionsBoardFilterState): boolean =>
@@ -85,7 +85,7 @@ export function filterAdmissionsBoard(rows: readonly AdmissionsPipelineRow[], fa
     if (filters.tasks === "overdue" && !row.overdue) return [];
     if (filters.tasks === "none" && (fact === undefined || fact.openTasks > 0)) return [];
     if (filters.cabinet !== null && fact?.cabinet !== filters.cabinet) return [];
-    return [fact ? { ...row, tags: fact.tags } : row];
+    return [fact ? { ...row, tags: fact.tags, openTasks: fact.openTasks } : row];
   });
 }
 

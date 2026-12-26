@@ -66,7 +66,8 @@ async function submitClosure<K extends ClosureKind>(
  * только по квитанции сервера; неизвестный исход повторяется тем же request
  * id (сервер не закроет дважды), конфликт версии предлагает «Обновить».
  * Дело: окно заранее говорит, что открытые задачи дела остаются в «Задачах»
- * (закрытие их не отменяет) — числом, если оно прочитано.
+ * (закрытие их не отменяет) — числом, если оно прочитано. `fixedKey` — исход
+ * уже выбран (колонка «Успешно завершённые» доски): выбора в окне нет.
  */
 export function ClosureDialog<K extends ClosureKind>({
   kind,
@@ -74,6 +75,7 @@ export function ClosureDialog<K extends ClosureKind>({
   subjectName,
   expectedVersion,
   openTasks = null,
+  fixedKey = null,
   onClose,
   onDone,
 }: Readonly<{
@@ -83,6 +85,8 @@ export function ClosureDialog<K extends ClosureKind>({
   expectedVersion: string;
   /** Дело: сколько открытых задач прочитано; null — не прочитано (без числа). */
   openTasks?: number | null;
+  /** Исход, выбранный заранее; null — выбирают в окне. */
+  fixedKey?: string | null;
   onClose: () => void;
   onDone: (receipt: Receipt<K>) => void;
 }>) {
@@ -95,7 +99,8 @@ export function ClosureDialog<K extends ClosureKind>({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const firstRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
-  const [choice, setChoice] = useState<string | null>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const [choice, setChoice] = useState<string | null>(fixedKey);
   const [note, setNote] = useState("");
   const [requestId, setRequestId] = useState(newRequestId);
   const [pending, setPending] = useState(false);
@@ -108,7 +113,7 @@ export function ClosureDialog<K extends ClosureKind>({
     if (!dialog) return;
     if (!dialog.open) dialog.showModal();
     // Поле внутри <dialog> становится фокусируемым только после showModal().
-    firstRef.current?.focus();
+    (firstRef.current ?? submitRef.current)?.focus();
     return () => dialog.close();
   }, []);
 
@@ -161,7 +166,11 @@ export function ClosureDialog<K extends ClosureKind>({
           <p className="t-body-compact break-words text-fg-2">{subjectName}</p>
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
-          <fieldset className="min-w-0" disabled={pending}
+          {fixedKey !== null ? (
+            <p className="t-body text-fg" data-testid="v3-close-fixed-outcome">
+              {words.legend}: {kind === "lead" ? leadCloseReason(fixedKey) : caseCloseOutcome(fixedKey)}
+            </p>
+          ) : <fieldset className="min-w-0" disabled={pending}
             aria-invalid={error?.field === "choice" ? true : undefined}
             aria-describedby={error?.field === "choice" ? errorId : undefined}>
             <legend className="t-label text-fg">{words.legend}</legend>
@@ -181,7 +190,7 @@ export function ClosureDialog<K extends ClosureKind>({
                 </label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           {choice === "other" ? (
             <div>
               <label htmlFor={noteId} className="block t-label text-fg">{closureWords.noteLabel}</label>
@@ -214,7 +223,7 @@ export function ClosureDialog<K extends ClosureKind>({
           <button type="button" className={cn(btnGhostCls, "whitespace-nowrap")} disabled={pending} onClick={onClose}>
             {closureWords.cancel}
           </button>
-          <button type="submit" className={cn(btnCls, "whitespace-nowrap")} disabled={pending || Boolean(error?.stale)}>
+          <button ref={submitRef} type="submit" className={cn(btnCls, "whitespace-nowrap")} disabled={pending || Boolean(error?.stale)}>
             {pending ? words.pending : words.action}
           </button>
         </footer>

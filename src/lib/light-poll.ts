@@ -40,6 +40,8 @@ export type LightPollState = Readonly<{
   unread: number;
   /** Хэш данных раздела; null — версия неизвестна, страницу не перечитывать. */
   version: string | null;
+  /** Только у сотрудников: непрочитанные сообщения студентов в «Переписке» (460). */
+  chatUnread?: number;
 }>;
 
 export type LightPollResult =
@@ -54,11 +56,12 @@ const RELEASE_PATTERN = /^[0-9a-f]{40}$/u;
 /** Строгий разбор тела ответа; всё лишнее или неполное — null. */
 export function parseLightPollBody(body: unknown): LightPollState | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
-  const { release, unread, version } = body as Record<string, unknown>;
+  const { release, unread, version, chatUnread } = body as Record<string, unknown>;
   if (typeof unread !== "number" || !Number.isSafeInteger(unread) || unread < 0) return null;
   if (version !== null && (typeof version !== "string" || !VERSION_PATTERN.test(version))) return null;
   if (release !== null && (typeof release !== "string" || !RELEASE_PATTERN.test(release))) return null;
-  return { release, unread, version };
+  const chat = typeof chatUnread === "number" && Number.isSafeInteger(chatUnread) && chatUnread >= 0 ? { chatUnread } : {};
+  return { release, unread, version, ...chat };
 }
 
 /** Запрос состояния из браузера. Сеть и разбор — здесь, расписание — в движке. */

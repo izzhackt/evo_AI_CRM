@@ -10,7 +10,7 @@ import { readReleaseMetadata } from "../release-metadata.ts";
  * Каждый делает ровно один RPC. Proxy пропускает их в режиме «только
  * обновить сессию» (без RPC доступа), а роль и права проверяет сам RPC:
  * студенческая функция отвечает `access: false` не-студенту, функция
- * сотрудников — студенту. Ответ несёт только число, хэш версии данных и
+ * сотрудников — студенту. Ответ несёт только числа, хэш версии данных и
  * ревизию сервера (для распознавания устаревшей сборки); ни имён, ни
  * текстов, ни сумм.
  */
@@ -23,7 +23,7 @@ const HEADERS = Object.freeze({
 const VERSION_PATTERN = /^[0-9a-f]{32}$/u;
 
 export type LightPollOutcome =
-  | Readonly<{ status: "ok"; unread: number; version: string | null }>
+  | Readonly<{ status: "ok"; unread: number; version: string | null; chatUnread?: number }>
   | Readonly<{ status: "anonymous" | "denied" | "unavailable" }>;
 
 type RpcResponse = Readonly<{
@@ -34,6 +34,12 @@ type RpcResponse = Readonly<{
 
 function json(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: HEADERS });
+}
+
+/** Число из RPC: функция сотрудников считает в тексте, студенческая — числом. null — это не число. */
+function readCount(value: unknown): number | null {
+  const count = typeof value === "string" && /^\d{1,15}$/u.test(value) ? Number(value) : value;
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
 
 /** Разбор ответа RPC: доступ, число и версия или честный отказ. */
@@ -47,18 +53,21 @@ export function decodeLightPollRpc(response: RpcResponse): LightPollOutcome {
   }
   const data = response.data;
   if (typeof data !== "object" || data === null || Array.isArray(data)) return { status: "unavailable" };
-  const { access, unread, version } = data as Record<string, unknown>;
+  const { access, unread, version, chat_unread: chatUnread } = data as Record<string, unknown>;
   if (access === false) return { status: "denied" };
   if (access !== true) return { status: "unavailable" };
-  const count = typeof unread === "string" && /^\d{1,15}$/u.test(unread) ? Number(unread) : unread;
-  if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) return { status: "unavailable" };
+  const count = readCount(unread);
+  if (count === null) return { status: "unavailable" };
   if (version !== null && (typeof version !== "string" || !VERSION_PATTERN.test(version))) return { status: "unavailable" };
-  return { status: "ok", unread: count, version };
+  // Число у значка «Переписка» (460) есть только у сотрудников; без него колокольчик работает как раньше.
+  const chat = readCount(chatUnread);
+  return { status: "ok", unread: count, version, ...(chat === null ? {} : { chatUnread: chat }) };
 }
 
 function reply(outcome: LightPollOutcome, release: string | null): Response {
   if (outcome.status === "ok") {
-    return json(200, { release, unread: outcome.unread, version: outcome.version });
+    const chat = outcome.chatUnread === undefined ? {} : { chatUnread: outcome.chatUnread };
+    return json(200, { release, unread: outcome.unread, version: outcome.version, ...chat });
   }
   if (outcome.status === "anonymous") return json(401, { error: "authentication_required" });
   if (outcome.status === "denied") return json(403, { error: "forbidden" });

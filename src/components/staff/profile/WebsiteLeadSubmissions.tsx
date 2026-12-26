@@ -3,7 +3,12 @@ import type { PlatformActor } from "@/lib/platform-auth";
 import { readWebsiteLeadSubmissions } from "@/lib/v3/website-lead-source";
 import { websiteCountry } from "@/lib/v3/wording";
 
-export async function WebsiteLeadSubmissions({ actor, leadId }: { actor: PlatformActor; leadId: string }) {
+export async function WebsiteLeadSubmissions({ actor, leadId, scrollList = false }: {
+  actor: PlatformActor;
+  leadId: string;
+  /** В колонке до низа окна (карточка лида) раскрытый список прокручивается сам, чтобы не выдавливать поле вниз. */
+  scrollList?: boolean;
+}) {
   let submissions;
   try { submissions = await readWebsiteLeadSubmissions(actor, leadId); }
   catch { return <p role="alert" className="t-body-compact text-fg-2">Не удалось загрузить заявки с сайта. Обновите страницу.</p>; }
@@ -14,7 +19,8 @@ export async function WebsiteLeadSubmissions({ actor, leadId }: { actor: Platfor
       <Icon name="chevron-down" size={18} className="shrink-0 text-fg-3 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
     </summary>
     <p className="mb-2 t-meta text-fg-2">Последние 10 обращений. Контактные данные указал посетитель, менеджер их ещё не проверил.</p>
-    <ul className="pb-3">{submissions.map(submission => <li key={submission.requestId} className="border-t border-border py-3 first:border-t-0 first:pt-0">
+    <ul className={scrollList ? "pb-3 @4xl:max-h-[min(30dvh,16rem)] @4xl:overflow-y-auto" : "pb-3"}
+      {...(scrollList ? { tabIndex: 0, "aria-label": "Список заявок с сайта" } : {})}>{submissions.map(submission => <li key={submission.requestId} className="border-t border-border py-3 first:border-t-0 first:pt-0">
       <time className="t-meta text-fg-2" dateTime={submission.createdAt}>{new Intl.DateTimeFormat("ru-RU", {
         dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bishkek",
       }).format(new Date(submission.createdAt))} (Бишкек)</time>

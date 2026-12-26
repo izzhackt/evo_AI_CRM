@@ -9,7 +9,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * `renderToStaticMarkup` для дерева с ленивыми кусками (`next/dynamic` и `React.lazy`): модуль грузится асинхронно,
  * поэтому первый рендер либо бросает «suspended while responding to synchronous input» (ленивый корень без Suspense),
- * либо рисует заглушку (`HelpTip`, `FeedOverflow`). Рендерим, пока две отдачи подряд не совпадут: так разметка не
+ * либо рисует заглушку (`HelpTip`, `MoreSheet`). Рендерим, пока две отдачи подряд не совпадут: так разметка не
  * зависит от того, успела ли загрузиться ленивая часть.
  */
 async function renderSettled(node, { attempts = 40, waitMs = 15 } = {}) {

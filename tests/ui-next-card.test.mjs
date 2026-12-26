@@ -3,7 +3,8 @@
 // сценариев, что у прежнего вида (tests/e2e/card-next-static-render.cjs --json, отдельный node-процесс); границы
 // включения «нового вида» и размеры файлов — по исходникам. Это не живая проверка данных: чтения, права и серверные
 // действия страницы те же, их проверяют прежние тесты. Снимки, фокус, 44 px и доступность — тот же harness с
-// --screenshots; прежний вид байт в байт — прогон `--json` прежних harness до и после (в отчёте потока).
+// --screenshots; высота до низа окна и «Помочь с ответом» после загрузки — с --browser-checks (последний тест, Chromium);
+// прежний вид байт в байт — прогон `--json` прежних harness до и после (в отчёте потока).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -11,26 +12,24 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const pages = new Map(JSON.parse(execFileSync(
-  process.execPath,
-  [fileURLToPath(new URL("./e2e/card-next-static-render.cjs", import.meta.url)), "--json"],
-  { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-)).map((surface) => [surface.name, surface.html]));
+const harness = fileURLToPath(new URL("./e2e/card-next-static-render.cjs", import.meta.url));
+const run = (mode) => JSON.parse(execFileSync(process.execPath, [harness, mode], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+const pages = new Map(run("--json").map((surface) => [surface.name, surface.html]));
 const page = (name) => pages.get(name) ?? assert.fail(`нет сценария ${name}`);
 const CASES = [...pages.keys()].filter((name) => name.startsWith("case-"));
 const LEADS = [...pages.keys()].filter((name) => name.startsWith("lead-"));
 const text = (html) => html.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ");
 
-test("сценарии собираются: двадцать одно дело (одиннадцать прежних и десять состояний кабинета), семь лидов и три исхода «Интересует»", () => {
+test("сценарии собираются: двадцать одно дело (одиннадцать прежних и десять состояний кабинета), восемь лидов (один с перепиской) и три исхода «Интересует»", () => {
   assert.equal(CASES.length, 21);
-  assert.equal(LEADS.length, 7);
+  assert.equal(LEADS.length, 8);
   assert.equal([...pages.keys()].filter((name) => name.startsWith("widget-interest-")).length, 3);
 });
 
 test("каждая карточка — рамка нового вида, вкладки-ссылки и виджеты без вложенных карточек; сводка есть у дела, у лида её нет", () => {
   for (const name of [...CASES, ...LEADS]) {
     const html = page(name);
-    assert.match(html, /<main class="mx-auto w-full max-w-\[1240px\] px-4 pb-8 pt-4 sm:px-6" data-testid="v3-profile-next">/u, name);
+    assert.match(html, /<main class="mx-auto w-full max-w-\[1240px\] px-4 pb-8 pt-4 sm:px-6[^"]*" data-testid="v3-profile-next">/u, name);
     assert.equal([...html.matchAll(/<h1 /gu)].length, 1, `${name}: один h1`);
     // Вкладки — настоящие ссылки `?tab=` с `aria-current`, а не вкладки на месте; прежнего ряда `v3-profile-tabs` нет.
     assert.doesNotMatch(html, /data-testid="v3-profile-tabs"/u, `${name}: прежнего ряда вкладок нет`);
@@ -43,8 +42,8 @@ test("каждая карточка — рамка нового вида, вкл
     } else assert.equal(nav, "", `${name}: у лида без дела одна вкладка — ряда нет`);
     if (name.startsWith("case-")) assert.match(html, /data-testid="v3-case-summary"/u, `${name}: сводка`);
     else assert.doesNotMatch(html, /data-testid="v3-lead-summary"/u, `${name}: у лида сводки нет, этап и «⋯» стоят у имени`);
-    // У дела: сводка, задачи, сведения; у лида: контакт с шагом, лента, поля.
-    assert.ok([...html.matchAll(/data-slot="card"/gu)].length >= 3, `${name}: страница — набор карточек`);
+    // У дела: сводка, задачи, сведения; у лида: контакт с шагом и поля (переписка и записи — колонка без карточки).
+    assert.ok([...html.matchAll(/data-slot="card"/gu)].length >= (name.startsWith("case-") ? 3 : 2), `${name}: страница — набор карточек`);
     assert.doesNotMatch(html, /<aside/u, `${name}: боковой колонки прежнего вида нет`);
   }
 });
@@ -76,7 +75,7 @@ test("сводка дела — одна строка «Документы · О
   assert.match(page("lead-potential"), /href="mailto:lead@example\.invalid"/u);
 });
 
-test("карточка лида (26.12.2026): поля правятся на месте слева, заметка и задача — в ленте справа", () => {
+test("карточка лида (26.12.2026): поля правятся на месте слева, заметка и задача — в колонке справа", () => {
   const early = page("lead-early");
   const fields = early.slice(early.indexOf('data-testid="v3-lead-fields"'));
   // Поля, которые заполняет менеджер, стоят на карточке сразу, без перехода в режим правки.
@@ -111,18 +110,24 @@ test("подтверждение договора и оплаты у лида б
   assert.match(page("lead-handed"), /<a [^>]*href="[^"]*tab=money[^"]*"[^>]*>Деньги<\/a>/u);
 });
 
-test("лента лида: пять последних строк на странице, остальное — панелью «Ещё N»; короткая лента без панели; у дела ленты на «Обзоре» нет", () => {
-  const admin = page("case-admin");
-  for (const name of CASES) {
-    assert.doesNotMatch(page(name), /v3-feed-overflow|data-testid="v3-case-feed|id="case-feed/u, `${name}: в деле нет ленты`);
-    assert.doesNotMatch(text(page(name)), /Лента/u, `${name}: нет заголовка «Лента»`);
-  }
+test("колонка лида без переписки: все записи на месте от старых к новым, поле заметки под ними; у дела колонки и «Ленты» нет", () => {
+  for (const name of CASES) assert.doesNotMatch(page(name), /data-testid="v3-case-feed|id="case-feed|data-testid="v3-lead-feed/u, `${name}: в деле нет ленты`);
+  for (const name of [...CASES, ...LEADS]) assert.doesNotMatch(text(page(name)), /Лента/u, `${name}: нет заголовка «Лента»`);
   const many = page("lead-many");
-  assert.match(many, /data-testid="v3-feed-overflow"[^>]*>Ещё 2<\/button>/u);
-  assert.equal([...many.slice(many.indexOf('data-testid="v3-lead-feed-items"'), many.indexOf("</ol>", many.indexOf('data-testid="v3-lead-feed-items"'))).matchAll(/<li /gu)].length, 5);
-  assert.doesNotMatch(page("lead-early"), /v3-feed-overflow/u);
-  assert.doesNotMatch(page("lead-many"), /v3-feed-overflow-items/u, "сама панель закрыта, её строк в разметке нет");
-  assert.doesNotMatch(admin, /v3-feed-overflow-items/u);
+  const list = many.match(/<ol[^>]*data-testid="v3-lead-feed-items">[\s\S]*?<\/ol>/u)?.[0] ?? assert.fail("нет списка записей");
+  // Все восемнадцать записей на странице (запись 18 — самая ранняя), новая — последней, как в переписке.
+  assert.deepEqual([...list.matchAll(/\(запись (\d+)\)/gu)].map((match) => Number(match[1])), Array.from({ length: 18 }, (_, index) => 18 - index));
+  assert.ok(many.indexOf('data-testid="v3-lead-composer"') > many.indexOf(list), "поле заметки и «Задача» — под записями");
+});
+
+test("лид с перепиской: колонка — переписка без карточки; заявки с сайта над ней, в строке ответа «Заметка» и «Задача»", () => {
+  const chat = page("lead-chat");
+  assert.match(chat, /<h2 id="lead-feed-title" tabindex="-1" class="sr-only">Чат<\/h2>/u, "заголовок колонки — только для читалки");
+  const composer = chat.match(/<form[^>]*data-testid="v3-inbox-composer"[\s\S]*?<\/form>/u)?.[0] ?? assert.fail("нет поля ответа");
+  assert.match(text(composer), /Заметка[\s\S]*Задача/u);
+  assert.ok(chat.indexOf("Заявки с сайта · 1") < chat.indexOf(composer), "заявки с сайта — над перепиской");
+  assert.match(chat, /<ul[^>]*tabindex="0"[^>]*aria-label="Список заявок с сайта"/u, "длинный список прокручивается и с клавиатуры");
+  assert.doesNotMatch(chat, /data-testid="v3-lead-composer"/u, "второго поля ввода нет");
 });
 
 test("предупреждения об ошибках и рисках остаются на виду", () => {
@@ -266,21 +271,19 @@ test("замечания ревью: «Передача» считает кол�
   assert.match(read("src/components/staff/profile/CaseOverview.tsx"), /requestId=\{input\.directionAction\.requestId\} flush=\{options\.flush\}/u);
 });
 
-test("«Ещё N»: ссылка строки на место страницы закрывает панель и не возвращает фокус на кнопку; вкладки профиля берут `focusable`", () => {
-  // «Ещё N» подгружается лениво: `FeedOverflow` — заглушка с той же кнопкой, настоящая панель — в `FeedOverflowImpl`.
-  const facade = read("src/components/staff/profile/next/FeedOverflow.tsx");
-  assert.match(facade, /lazy\(\(\) => import\("\.\/FeedOverflowImpl"\)/u);
-  assert.match(facade, /aria-label=\{`Ещё \$\{count\} в ленте`\} data-testid="v3-feed-overflow"/u, "заглушка называется и находится так же, как настоящая кнопка");
-  assert.doesNotMatch(facade, /DetailSheet|ui\/button/u, "панель и Radix Dialog не импортируются статически");
-  const overflow = read("src/components/staff/profile/next/FeedOverflowImpl.tsx");
-  assert.match(overflow, /open=\{open\}/u);
-  assert.match(overflow, /closest\('a\[href\^="#"\]'\)/u);
-  assert.match(overflow, /onCloseAutoFocus=\{\(event\) => \{\s*if \(!toAnchor\.current\) return;/u);
+test("панель отдаёт чужому обработчику решать, куда вернуть фокус; вкладки профиля берут `focusable`", () => {
   // Возврат фокуса остался прежним для Esc и крестика: `DetailSheet` зовёт чужой обработчик первым и уважает `preventDefault`.
   assert.match(read("src/components/kit/DetailSheet.tsx"), /onCloseAutoFocus\?\.\(event\);[\s\S]*?if \(event\.defaultPrevented\) return;/u);
   assert.match(read("src/components/staff/profile/Profile.tsx"), /<SectionTabs\s+label="Разделы профиля"\s+focusable\s+value=\{current\}/u);
   assert.match(read("src/components/kit/SectionTabs.tsx"), /<QueueViewTabs\s+label=\{label\}\s+focusable=\{focusable\}/u);
   assert.match(read("src/components/staff/queue/QueueViewTabs.tsx"), /<QueueTabStrip id=\{id\} label=\{label\} focusable=\{focusable\}>/u);
+});
+
+test("в Chromium: лид в две колонки — страница не прокручивается, поле ответа у низа окна; в переписке есть «Помочь с ответом»", (t) => {
+  const { results, skip } = run("--browser-checks");
+  if (skip) return t.skip(skip);
+  assert.ok(results.length > 0, "проверки выполнены");
+  assert.deepEqual(results.filter((result) => !result.ok), []);
 });
 
 test("шапка дела на телефоне: строка «Документы · Оплата» скрыта только на «Обзоре», где те же числа есть в «Сведениях»", () => {

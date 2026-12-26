@@ -31,7 +31,7 @@ export type InboxConversation = Readonly<{
   person: string;
   /** Полный «+996 555 12 46 64» (416); ответ базы до 416 — маска «+996 ••• 12 46 64» (278). Instagram — «Instagram @ник». */
   phone: string | null;
-  /** Чат Instagram через тот же Wazzup (472): значок в списке, ответ без PDF и без ИИ. */
+  /** Чат Instagram через тот же Wazzup (472): значок в списке, ответ без PDF; помощник тот же (476), автоответчика нет. */
   channel?: "instagram";
   /** Kept for server command scope; intentionally not rendered as a raw role. */
   queue: "sales" | "admissions";

@@ -607,8 +607,9 @@ function leadBuild(name, extra = {}) {
     actor, profile, draft, sales, notes, notesOlderHref: null, notesLatestHref: null, requestIds,
     stages: ["new", "no_answer", "qualified", "meeting_scheduled", "meeting_completed", "potential"].map((key) => ({ key, title: salesStage(key) })),
     ownerOptions: [{ membershipId: ME, displayLabel: "Санжар Эскизов" }], ownerOptionsHaveMore: false,
-    agreement: scenario.agreement ?? null, submissions: null, calls: extra.calls ?? null, dial: extra.dial ?? null,
-    openTasks: extra.openTasks ?? null, hrefFor,
+    // `submissions` и `chat` — заявки с сайта и переписка колонкой справа (`card-next-static-render.cjs`).
+    agreement: scenario.agreement ?? null, submissions: extra.submissions ?? null, calls: extra.calls ?? null, dial: extra.dial ?? null,
+    openTasks: extra.openTasks ?? null, chat: extra.chat ?? null, hrefFor,
     now: new Date("2026-09-27T06:00:00.000Z"),
   });
   return { profile, draft, sales, notes, requestIds, hrefFor, parts, actor };

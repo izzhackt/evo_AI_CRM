@@ -13,6 +13,7 @@ import { LeadTestToggle } from "../LeadTestToggle";
 import { HandoffGateForms, HandoffStripBlock } from "../ProfileSalesTransition";
 import { leadDay, leadMoment } from "../lead-work-view";
 import type { LeadWorkPartsInput } from "../LeadWorkParts";
+import { FIELD_LABEL, FIELD_ROW } from "./lead-field-styles";
 import { LeadContact } from "./LeadContact";
 import { LeadMenu } from "./LeadMenu";
 import { LeadOwnerField } from "./LeadOwnerField";
@@ -93,8 +94,8 @@ export function leadCardSource(input: LeadWorkPartsInput, c: LeadCardComputed): 
     today: c.toSell ? c.today : null,
     contractHref: c.conditions && !c.conditionsReadOnly ? `/profile/contract?id=${c.leadId}` : null,
     owner: (
-      <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2" data-testid="v3-lead-owner-row">
-        <span className="t-caption text-fg-2">Ведёт</span>
+      <div className={FIELD_ROW} data-testid="v3-lead-owner-row">
+        <span className={FIELD_LABEL}>Ведёт</span>
         <LeadOwnerField lead={sales.lead} options={c.stepEditable && staffHasPermission(actor, "lead.sales.owner.assign") ? input.ownerOptions : null} />
       </div>
     ),

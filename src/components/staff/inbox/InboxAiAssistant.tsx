@@ -236,6 +236,7 @@ export function InboxAiAssistant({
   triggerSlot,
   fieldHasText,
   onInsert,
+  autoreply = true,
 }: Readonly<{
   conversationId: string;
   latestInboundMessageId: string | null;
@@ -246,6 +247,8 @@ export function InboxAiAssistant({
   fieldHasText: boolean;
   /** Добавляет текст в поле ответа и ставит туда фокус; ничего не отправляет. */
   onInsert: (text: string) => void;
+  /** Ночной автоответчик этого чата; в Instagram его нет (475). */
+  autoreply?: boolean;
 }>) {
   const titleId = useId();
   const cardRef = useRef<HTMLElement>(null);
@@ -878,7 +881,7 @@ export function InboxAiAssistant({
             {showExtras ? (
               <div className="v3-ai-extras">
                 <InboxAiMemory conversationId={conversationId} />
-                <InboxAiAutosend conversationId={conversationId} studentAiAllowed={studentAiAllowed} />
+                {autoreply ? <InboxAiAutosend conversationId={conversationId} studentAiAllowed={studentAiAllowed} /> : null}
               </div>
             ) : null}
 

@@ -92,7 +92,7 @@ export type InboxChatData = Readonly<{
   notes?: readonly InboxNote[];
   /** Поле «Добавить заметку»; null — писать заметку здесь нельзя. */
   noteComposer?: Readonly<{ leadId: string; requestId: string }> | null;
-  /** Чат Instagram (472): ответ не длиннее 1000 знаков, без PDF и без ИИ. */
+  /** Чат Instagram (472): ответ не длиннее 1000 знаков и без PDF. Помощник тот же, что в WhatsApp (475); автоответчика нет. */
   channel?: "instagram";
   readAt: string;
   pulse: string;
@@ -361,7 +361,7 @@ export function InboxChat({
   tab,
   storageScope,
   mediaAttachmentContext,
-  assistant: offeredAssistant = null,
+  assistant = null,
   composerTask = null,
 }: Readonly<{
   conversationId: string;
@@ -433,10 +433,9 @@ export function InboxChat({
   const [checkFailed, setCheckFailed] = useState<readonly string[]>([]);
 
   const canSend = chat.replyAccess === "allowed" || chat.replyAccess === "attention";
-  // Чат Instagram (472): свой предел длины, без PDF и без ИИ.
+  // Чат Instagram (472): свой предел длины, без PDF и без ночного автоответчика.
   const instagram = chat.channel === "instagram";
   const textLimit = instagram ? INSTAGRAM_CHAT_TEXT_LIMIT : WHATSAPP_CHAT_TEXT_LIMIT;
-  const assistant = instagram ? null : offeredAssistant;
   /** Строка поля ответа, куда окно ИИ ставит свою кнопку. */
   const [aiSlot, setAiSlot] = useState<HTMLElement | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -880,6 +879,7 @@ export function InboxChat({
             conversationId={conversationId}
             latestInboundMessageId={chat.latestInboundMessageId}
             config={assistant}
+            autoreply={!instagram}
             triggerSlot={aiSlot}
             fieldHasText={store.draft.trim() !== ""}
             onInsert={insertFromAssistant}

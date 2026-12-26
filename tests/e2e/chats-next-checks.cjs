@@ -489,6 +489,19 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     }
     await context.close();
   }
+  // Instagram (475): помощник как в WhatsApp, но строки ночного автоответчика нет — в WhatsApp она есть.
+  for (const [name, autoreplyLines] of [["inbox-chat", 1], ["inbox-chat-instagram", 0]]) {
+    const { context, page } = await open(name, "d1280");
+    const trigger = page.locator("[data-testid=v3-ai-capsule]");
+    report(`${name}: «Помочь с ответом» is offered`, await trigger.count() === 1, null);
+    await trigger.click();
+    await page.locator("[data-testid=v3-ai-window] .v3-ai-extras").waitFor({ state: "attached" });
+    // Строка автоответчика появляется после своего чтения; в стенде сервера нет, и она сообщает об ошибке загрузки.
+    await page.waitForTimeout(500);
+    report(`${name}: autoresponder lines = ${autoreplyLines}`, await page.locator("[data-testid=v3-ai-autosend-chat]").count() === autoreplyLines, null);
+    await shot(page, `${name}-ai-extras`);
+    await context.close();
+  }
   // Вложения: голосовое со скоростью и PDF в окне просмотра (Esc возвращает фокус на «Открыть»); Word — только «Скачать».
   for (const key of ["d1280", "m390"]) {
     const { context, page, errors } = await open("inbox-chat-media", key);

@@ -1,38 +1,113 @@
 // Серверные действия чата «Продажи → WhatsApp» (решение владельца 06.10.2026,
 // миграция 266). Поведение отправки и проверки доказывает настоящая цепочка
 // Postgres (supabase/tests/platform_whatsapp_chat_replies.sql); здесь —
-// контракт исходника: точный разбор намерения, ключ v2 на клик, никакого
-// получателя из браузера, ни Gemini, ни подтверждения «одной отправки».
+// поведение самих действий (подменённые вход, база и провайдер) и контракт
+// исходника для ключа v2, захвата и проверки результата.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import test from "node:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
 
 const source = readFileSync(
   new URL("../src/lib/platform-provider-actions.ts", import.meta.url),
   "utf8",
 );
 
-test("chat actions parse the exact staff intent and act for the actor's organization", () => {
-  assert.match(source, /^"use server";/m);
-  assert.match(source, /parsePlatformWhatsAppChatSendInput\(input\)/u);
-  assert.match(source, /parsePlatformWhatsAppChatReconcileInput\(input\)/u);
-  assert.equal(
-    source.match(/requirePlatformMutationCapability\("messaging\.send", "\/inbox"\)/gu)?.length,
-    2,
-    "both actions: send capability, never in a role preview",
-  );
-  assert.match(source, /organizationId:\s*actor\.organizationId/u);
-  assert.doesNotMatch(source, /form\.get\(|FormData/u);
+// Настоящий модуль действий, собранный с подменёнными входом, базой и провайдером: никуда ничего не уходит.
+const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+const FAKE = "const fake = () => globalThis.__chatActions;";
+const STUBS = {
+  "platform-guards": `${FAKE} export const requirePlatformMutationCapability = async (...args) => fake().capability(...args);`,
+  "platform-communications": `${FAKE} export const getPlatformWhatsAppChatState = async () => fake().state();`,
+  "platform-provider-workflows": `${FAKE} export class PlatformManualSendRefusedError extends Error {}
+    export const claimManualWhatsAppSendItem = async () => {};
+    export const requestManualWhatsAppSendWithAuthorization = async (client, input) => fake().authorize(input);`,
+  "platform-provider-orchestrator": `${FAKE} export const executePlatformManualWhatsAppReconciliation = async (...args) => fake().reconcile(...args);
+    export const executePlatformManualWhatsAppSend = async (client, input) => fake().execute(input);`,
+  "platform-supabase-backend-config": `export const getPlatformSupabaseBackendConfig = () => ({});`,
+  "platform-supabase-service-client": `export const createPlatformSupabaseServiceClient = () => ({});`,
+  "server": `${FAKE} export const createSupabaseServerClient = async () => fake().client;`,
+  "server-only": "",
+};
+const dir = mkdtempSync(join(tmpdir(), "chat-actions-"));
+after(() => rmSync(dir, { recursive: true, force: true }));
+await build({
+  entryPoints: [root("src/lib/platform-provider-actions.ts")], outfile: join(dir, "actions.mjs"), bundle: true, format: "esm",
+  platform: "node", logLevel: "silent",
+  plugins: [{
+    name: "stubs",
+    setup(b) {
+      b.onResolve({ filter: /(platform-guards|platform-communications|platform-provider-workflows|platform-provider-orchestrator|platform-supabase-backend-config|platform-supabase-service-client|supabase\/server|^server-only)(\.ts)?$/ },
+        (args) => ({ path: args.path.split("/").at(-1).replace(/\.ts$/, ""), namespace: "stub" }));
+      b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], loader: "js" }));
+    },
+  }],
+});
+const actions = await import(pathToFileURL(join(dir, "actions.mjs")).href);
+
+const id = (n) => `${n}0000000-0000-4000-8000-000000000001`;
+const CLICK = { conversationId: id(2), sourceMessageId: id(3), requestId: id(4) };
+const CAPTION = "📎 Выдуманный файл.pdf";
+
+function world({ prepared = { data: { finalText: CAPTION }, error: null }, attempts = [] } = {}) {
+  const log = { capability: [], prepare: [], authorize: [], execute: [] };
+  globalThis.__chatActions = {
+    capability: (...args) => { log.capability.push(args); return { organizationId: id(1) }; },
+    client: { schema: () => ({ rpc: async (fn, args) => { log.prepare.push({ fn, args }); return prepared; } }) },
+    state: () => ({ attempts, latestInboundMessageId: CLICK.sourceMessageId }),
+    authorize: (input) => { log.authorize.push(input); return { workItemId: id(8) }; },
+    execute: (input) => {
+      log.execute.push(input);
+      return { status: "finished", result: { outcome: "succeeded", workItemId: id(8), attemptId: id(9), communicationMessageId: id(9) } };
+    },
+    reconcile: () => { throw new Error("not in this test"); },
+  };
+  return log;
+}
+
+test("three actions; the browser cannot add a recipient or a link, and nothing is touched on a bad intent", async () => {
+  assert.deepEqual(Object.keys(actions).sort(),
+    ["reconcilePlatformWhatsAppSendAction", "sendPlatformWhatsAppFileAction", "sendPlatformWhatsAppMessageAction"]);
+  for (const [name, input] of [
+    ["sendPlatformWhatsAppMessageAction", { ...CLICK, text: "Здравствуйте", recipient: "996555000001" }],
+    ["sendPlatformWhatsAppFileAction", { ...CLICK, nodeId: id(5), contentUri: "https://storage.example.invalid/a.pdf" }],
+    ["reconcilePlatformWhatsAppSendAction", {}],
+  ]) {
+    const log = world();
+    assert.equal((await actions[name](input)).status, "invalid", name);
+    assert.deepEqual(log.capability, [["messaging.send", "/inbox"]], `${name}: send capability, never in a role preview`);
+    assert.deepEqual([...log.prepare, ...log.authorize, ...log.execute], []);
+  }
 });
 
-test("the Gemini draft, its review and the one-send confirmation are gone", () => {
-  assert.doesNotMatch(source, /Gemini|EVO_PLATFORM_GEMINI_API_KEY|confirm_send|confirmSend/iu);
-  assert.doesNotMatch(source, /export async function (request|review)PlatformGemini/u);
-  assert.deepEqual(
-    [...source.matchAll(/export async function (\w+)/gu)].map((match) => match[1]),
-    ["sendPlatformWhatsAppMessageAction", "reconcilePlatformWhatsAppSendAction"],
-  );
+test("a file click: the database names the caption, then the same authorized send as a text, under the same click id", async () => {
+  const queued = [{ workItemId: id(8), status: "queued", attemptId: null, claimedAt: null }];
+  const text = world({ attempts: queued });
+  assert.equal((await actions.sendPlatformWhatsAppMessageAction({ ...CLICK, text: CAPTION })).status, "sent");
+  const file = world({ attempts: queued });
+  assert.equal((await actions.sendPlatformWhatsAppFileAction({ ...CLICK, nodeId: id(5) })).status, "sent");
+  assert.deepEqual(file.prepare, [{ fn: "quick_reply_file_send_prepare_v1", args: {
+    p_organization_id: id(1), p_conversation_id: CLICK.conversationId, p_node_id: id(5), p_request_id: CLICK.requestId,
+  } }]);
+  assert.deepEqual(file.authorize, text.authorize, "no separate path: the same authorization, sender and idempotency key");
+  assert.equal(file.authorize[0].organizationId, id(1));
+  assert.equal(file.authorize[0].aiDraftId, null);
+  assert.equal(file.execute.length, 1);
+});
+
+test("a refused preparation authorizes and sends nothing; a replay of a finished click sends nothing", async () => {
+  const gone = world({ prepared: { data: null, error: { code: "P0002" } } });
+  assert.equal((await actions.sendPlatformWhatsAppFileAction({ ...CLICK, nodeId: id(5) })).status, "file_gone");
+  assert.deepEqual([...gone.authorize, ...gone.execute], []);
+  for (const [attempts, status] of [[[], "sent"], [[{ workItemId: id(8), status: "unknown", attemptId: id(9), claimedAt: null }], "unknown"]]) {
+    const replay = world({ attempts });
+    assert.equal((await actions.sendPlatformWhatsAppFileAction({ ...CLICK, nodeId: id(5) })).status, status);
+    assert.deepEqual(replay.execute, []);
+  }
 });
 
 test("every click is its own work item: the migration-266 v2 key binds the request id", () => {

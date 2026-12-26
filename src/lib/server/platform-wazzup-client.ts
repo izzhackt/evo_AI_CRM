@@ -13,6 +13,9 @@ import "server-only";
  *  - `sendMessage` - `POST /v3/message` (текст сотрудника в чат; с 10.12.2026, миграция 424: ворота и флаг отправки
  *    проверяет база, этот модуль сам клиентам не пишет и вызывается только цепочкой ручной отправки). Ответ 201 с
  *    `messageId`; повтор того же `crmMessageId` в течение 60 секунд Wazzup отклоняет.
+ *  - `sendFile` - тот же `POST /v3/message` с `contentUri` вместо `text` (26.12.2026, миграция 462): PDF из быстрых ответов.
+ *    По документации (wazzup24.ru/help/api-ru/otpravka-soobshhenij/, прочитано 26.12.2026) файл качается по ссылке без
+ *    перенаправлений сразу после запроса, не больше 10 МБ; `text` и `contentUri` вместе передавать нельзя.
  * Тест проверяет, что других путей нет.
  *
  * Ключ даёт право писать от имени номера продаж, поэтому он секрет того же класса, что ключ WAHA: он живёт только в
@@ -30,6 +33,8 @@ export const WAZZUP_CLIENT_PATHS: readonly string[] = Object.freeze([WAZZUP_CHAN
 /** Документация Wazzup: до 10 000 знаков в тексте сообщения WhatsApp. */
 export const WAZZUP_MAX_TEXT_LENGTH = 10_000;
 export const WAZZUP_DEFAULT_TIMEOUT_MS = 10_000;
+/** Отправка файла ждёт дольше: Wazzup сначала скачивает его по ссылке. */
+export const WAZZUP_FILE_TIMEOUT_MS = 30_000;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MESSAGE_ID = /^[ -~]{1,128}$/u;
 const CHAT_DIGITS = /^[1-9][0-9]{6,14}$/u;
@@ -102,6 +107,8 @@ export type WazzupClient = Readonly<{
   listChannels(): Promise<readonly WazzupChannel[]>;
   /** `POST /v3/message`: текст в личный чат WhatsApp. `crmMessageId` - защита Wazzup от повтора в течение 60 секунд. */
   sendMessage(input: Readonly<{ channelId: string; chatId: string; text: string; crmMessageId: string }>): Promise<WazzupSentMessage>;
+  /** `POST /v3/message`: файл по ссылке `https`, без текста. */
+  sendFile(input: Readonly<{ channelId: string; chatId: string; contentUri: string; crmMessageId: string }>): Promise<WazzupSentMessage>;
   getWebhooks(): Promise<WazzupWebhooksState>;
   patchWebhooks(input: Readonly<{ webhooksUri: string; subscriptions: WazzupSubscriptions }>): Promise<void>;
 }>;
@@ -231,14 +238,14 @@ export function createWazzupClient(options: WazzupClientOptions): WazzupClient {
     method: "GET" | "PATCH" | "POST",
     path: string,
     body?: unknown,
-    options: Readonly<{ ignoreBody?: boolean }> = {},
+    options: Readonly<{ ignoreBody?: boolean; timeoutMs?: number }> = {},
   ): Promise<unknown> {
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, timeoutMs);
+    }, options.timeoutMs ?? timeoutMs);
     try {
       let response: Response;
       try {
@@ -279,6 +286,14 @@ export function createWazzupClient(options: WazzupClientOptions): WazzupClient {
     }
   }
 
+  function sentMessage(reply: unknown): WazzupSentMessage {
+    // 201 без messageId - не «не ушло»: сообщение могло уйти, поэтому вызывающий считает исход неизвестным.
+    if (!isObject(reply) || typeof reply.messageId !== "string" || !MESSAGE_ID.test(reply.messageId)) {
+      throw new WazzupApiError("invalid_response");
+    }
+    return Object.freeze({ messageId: reply.messageId });
+  }
+
   return Object.freeze({
     async listChannels() {
       return normalizeChannels(await call("GET", WAZZUP_CHANNELS_PATH));
@@ -310,11 +325,20 @@ export function createWazzupClient(options: WazzupClientOptions): WazzupClient {
         text: input.text,
         crmMessageId: input.crmMessageId,
       });
-      // 201 без messageId - не «не ушло»: сообщение могло уйти, поэтому вызывающий считает исход неизвестным.
-      if (!isObject(reply) || typeof reply.messageId !== "string" || !MESSAGE_ID.test(reply.messageId)) {
-        throw new WazzupApiError("invalid_response");
+      return sentMessage(reply);
+    },
+    async sendFile(input) {
+      if (!CHANNEL_ID.test(input.channelId) || !CHAT_DIGITS.test(input.chatId) || !MESSAGE_ID.test(input.crmMessageId)
+        || URL.parse(input.contentUri)?.protocol !== "https:") {
+        throw new RangeError("wazzup file input is invalid");
       }
-      return Object.freeze({ messageId: reply.messageId });
+      return sentMessage(await call("POST", WAZZUP_MESSAGE_PATH, {
+        channelId: input.channelId,
+        chatType: "whatsapp",
+        chatId: input.chatId,
+        contentUri: input.contentUri,
+        crmMessageId: input.crmMessageId,
+      }, { timeoutMs: options.timeoutMs ?? WAZZUP_FILE_TIMEOUT_MS }));
     },
   });
 }

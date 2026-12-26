@@ -27,7 +27,7 @@ const cacheBySource = new WeakMap<QuickRepliesLoader, Cached>();
  * Состояние «/» в поле ответа: где курсор, какие ответы подходят, какая строка выбрана и что вставить.
  * Список читается сервером при первом «/» (`loadQuickRepliesAction`), а не с каждой страницей чата.
  */
-export function useQuickReplies({ value, onChange, textareaRef, disabled, loader = loadQuickRepliesAction, quiet = false }: Readonly<{
+export function useQuickReplies({ value, onChange, textareaRef, disabled, loader = loadQuickRepliesAction, quiet = false, onPickFile }: Readonly<{
   value: string;
   onChange: (value: string) => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -36,6 +36,8 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
   loader?: QuickRepliesLoader;
   /** Отказ в чтении и пустая папка — без списка и без подсказок: поле остаётся обычным (для тех, кто папку не правит). */
   quiet?: boolean;
+  /** Выбран PDF: «/запрос» стирается, а файл прикладывается (только поле WhatsApp — список с PDF есть лишь у него). */
+  onPickFile?: (reply: QuickReply) => void;
 }>) {
   const listId = `${useId()}-quick-replies`;
   const [caret, setCaret] = useState(0);
@@ -89,8 +91,9 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
     // «/» внутри вставленного текста не открывает список заново.
     setDismissed(findSlashTrigger(next.value, next.caret)?.start ?? null);
     onChange(next.value);
+    if (reply.pdf) onPickFile?.(reply);
     textareaRef.current?.focus();
-  }, [onChange, textareaRef, trigger, value]);
+  }, [onChange, onPickFile, textareaRef, trigger, value]);
 
   /** Клавиши списка; `true` — клавиша использована, поле её не обрабатывает (Enter не отправляет). */
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {

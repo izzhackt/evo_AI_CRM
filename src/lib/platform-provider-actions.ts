@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import {
+  parsePlatformWhatsAppChatFileInput,
   parsePlatformWhatsAppChatReconcileInput,
   parsePlatformWhatsAppChatSendInput,
 } from "./platform-provider-action-contract";
@@ -21,6 +22,7 @@ import {
   executePlatformManualWhatsAppReconciliation,
   executePlatformManualWhatsAppSend,
 } from "./server/platform-provider-orchestrator";
+import { prepareQuickReplyFileSend } from "./server/quick-replies-send";
 import { getPlatformSupabaseBackendConfig } from "./server/platform-supabase-backend-config";
 import { createPlatformSupabaseServiceClient } from "./server/platform-supabase-service-client";
 import { createSupabaseServerClient } from "./supabase/server";
@@ -220,7 +222,46 @@ export async function sendPlatformWhatsAppMessageAction(
   const actor = await requirePlatformMutationCapability("messaging.send", "/inbox");
   const parsed = parsePlatformWhatsAppChatSendInput(input);
   if (parsed === null) return result("invalid");
+  return authorizeAndSend(actor, parsed);
+}
 
+/**
+ * A PDF of the quick replies (migration 462): the database first remembers the
+ * file behind this request id, then the very same authorized send carries its
+ * caption; the server swaps the caption for the file link at the provider call.
+ */
+export async function sendPlatformWhatsAppFileAction(
+  input: unknown,
+): Promise<WhatsAppChatSendResult> {
+  const actor = await requirePlatformMutationCapability("messaging.send", "/inbox");
+  const parsed = parsePlatformWhatsAppChatFileInput(input);
+  if (parsed === null) return result("invalid");
+
+  let text: string;
+  try {
+    const prepared = await prepareQuickReplyFileSend(await createSupabaseServerClient(), {
+      organizationId: actor.organizationId,
+      conversationId: parsed.conversationId,
+      nodeId: parsed.nodeId,
+      requestId: parsed.requestId,
+    });
+    if ("refusal" in prepared) return result(prepared.refusal);
+    text = prepared.finalText;
+  } catch {
+    return result("unavailable");
+  }
+  return authorizeAndSend(actor, {
+    conversationId: parsed.conversationId,
+    sourceMessageId: parsed.sourceMessageId,
+    requestId: parsed.requestId,
+    text,
+  });
+}
+
+async function authorizeAndSend(
+  actor: Actor,
+  parsed: Readonly<{ conversationId: string; sourceMessageId: string; requestId: string; text: string }>,
+): Promise<WhatsAppChatSendResult> {
   let authorization: PlatformManualWhatsAppSendAuthorization;
   try {
     const staffClient = await createSupabaseServerClient();

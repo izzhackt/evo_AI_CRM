@@ -8,7 +8,7 @@ import {
 } from "./platform-wazzup-client.ts";
 
 /**
- * Отправка текста сотрудника в чат Wazzup за тем же интерфейсом провайдера, что и WAHA (`PlatformWahaProvider.sendText`):
+ * Отправка текста сотрудника (или PDF из быстрых ответов) в чат Wazzup за тем же интерфейсом провайдера, что и WAHA (`PlatformWahaProvider.sendText`):
  * цепочка ручной отправки (авторизация, захват, запись результата) одна, меняется только вызов провайдера. Единственный
  * адаптер Wazzup - `platform-wazzup-client.ts`; здесь только перевод исходов в «не ушло» и «неизвестно».
  *
@@ -18,6 +18,7 @@ import {
  */
 export type PlatformWazzupProviderErrorCode =
   | "configuration_invalid"
+  | "file_unavailable"
   | "invalid_request"
   | "message_rejected"
   | "provider_authentication_failed"
@@ -55,6 +56,12 @@ export type PlatformWazzupProvider = Readonly<{
     /** Идемпотентность на стороне Wazzup (60 секунд): идентификатор работы в очереди. */
     crmMessageId: string;
   }>): Promise<PlatformWazzupProviderMessage>;
+  sendFile(input: Readonly<{
+    channelId: string;
+    chatId: string;
+    contentUri: string;
+    crmMessageId: string;
+  }>): Promise<PlatformWazzupProviderMessage>;
 }>;
 
 function translate(error: unknown): PlatformWazzupProviderError {
@@ -82,15 +89,17 @@ export function createPlatformWazzupProvider(
   client: WazzupClient,
   now: () => Date = () => new Date(),
 ): PlatformWazzupProvider {
+  async function sent(call: () => Promise<{ messageId: string }>): Promise<PlatformWazzupProviderMessage> {
+    try {
+      const { messageId } = await call();
+      return Object.freeze({ providerMessageId: messageId, providerObservedAt: now().toISOString() });
+    } catch (error) {
+      throw translate(error);
+    }
+  }
   return Object.freeze({
-    async sendText(input) {
-      try {
-        const sent = await client.sendMessage(input);
-        return Object.freeze({ providerMessageId: sent.messageId, providerObservedAt: now().toISOString() });
-      } catch (error) {
-        throw translate(error);
-      }
-    },
+    sendText: (input) => sent(() => client.sendMessage(input)),
+    sendFile: (input) => sent(() => client.sendFile(input)),
   });
 }
 

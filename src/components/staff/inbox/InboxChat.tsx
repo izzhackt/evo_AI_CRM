@@ -17,6 +17,7 @@ import { Icon } from "@/components/icons";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import {
   reconcilePlatformWhatsAppSendAction,
+  sendPlatformWhatsAppFileAction,
   sendPlatformWhatsAppMessageAction,
 } from "@/lib/platform-provider-actions";
 import { freshCallIds, mergeInboxCalls, type InboxCalls } from "@/lib/v3/inbox-calls";
@@ -24,6 +25,7 @@ import type { V3InboxSort, V3InboxTab } from "@/lib/v3/inbox-href";
 import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
+import { QUICK_REPLY_FILE_PREFIX } from "@/lib/v3/quick-replies";
 import {
   AUTOREPLY_LABEL,
   CONNECTION_LOST_COPY,
@@ -35,10 +37,12 @@ import {
   autoreplyOnBehalf,
   chatTextLength,
   chatTime,
+  holdFileSend,
   isRefusal,
   normalizeChatText,
   originWord,
   originWordFull,
+  needsPress,
   outgoingBubbles,
   queuedRetryDelay,
   settledLocalSends,
@@ -197,9 +201,11 @@ function OutgoingStatus({
   onReturn: () => void;
 }>) {
   const time = chatTime(bubble.at);
-  // Текст автоответа (P4) — не текст сотрудника: в поле его не возвращаем.
-  const returnAction = canAct && !bubble.autoreply
-    ? <button type="button" className={textActionCls} onClick={onReturn}>Вернуть текст в поле</button>
+  // Текст автоответа (P4) — не текст сотрудника: в поле его не возвращаем. Подпись PDF тоже: из поля она ушла бы словами
+  // вместо файла — файл выбирают заново через «/»; отказанный до записи файл можно только убрать из ленты.
+  const { isFile } = bubble;
+  const returnAction = canAct && !bubble.autoreply && (!isFile || bubble.state === "refused")
+    ? <button type="button" className={textActionCls} onClick={onReturn}>{isFile ? "Убрать" : "Вернуть текст в поле"}</button>
     : null;
   const retryAction = (label: string) => (
     <button type="button" className={textActionCls} aria-label={`${label}: сообщение от ${time}`} onClick={onRetry}>
@@ -260,7 +266,10 @@ function OutgoingStatus({
     );
   }
   if (bubble.state === "rejected") {
-    return <StatusRow tone="danger" action={returnAction}>Не отправлено: WhatsApp отклонил сообщение</StatusRow>;
+    // Ссылку на файл готовим мы: такой отказ — не слово WhatsApp. До перечитывания ленты причина файла ещё неизвестна.
+    const words = bubble.failureCode === "file_unavailable" ? "Не отправлено: не удалось подготовить файл. Выберите его заново через «/»"
+      : isFile && !bubble.failureCode ? "Не отправлено" : "Не отправлено: WhatsApp отклонил сообщение";
+    return <StatusRow tone="danger" action={returnAction}>{words}</StatusRow>;
   }
   // unknown: проверка этой попытки без новой отправки. «Проверить» остаётся и
   // после «не найдено»: ранняя проверка может не увидеть сообщение, которое
@@ -413,8 +422,8 @@ export function InboxChat({
   const messageIds = useMemo(() => new Set(feed.known.map((message) => message.id)), [feed.known]);
   const inFlight = useMemo(() => new Set(store.inFlight), [store.inFlight]);
   const bubbles = useMemo(
-    () => outgoingBubbles(chat.attempts, store.local, messageIds, inFlight, now),
-    [chat.attempts, store.local, messageIds, inFlight, now],
+    () => outgoingBubbles(chat.attempts, store.local, messageIds, inFlight, now, new Set(store.files)),
+    [chat.attempts, store.local, store.files, messageIds, inFlight, now],
   );
   const entries = useMemo(
     () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls),
@@ -461,19 +470,39 @@ export function InboxChat({
     writeChatStore(storeKey, (previous) => ({ ...previous, local: previous.local.filter((item) => !drop.has(item.requestId)) }));
   }, [store.local, chat.attempts, messageIds, storeKey]);
 
+  // PDF уходит только по нажатию в этом открытии чата: здесь requestId файлов, которые человек отправил сейчас.
+  const pressed = useRef(new Set<string>());
+
   const apply = useCallback((requestId: string, outcome: WhatsAppChatSendResult) => {
-    writeChatStore(storeKey, (previous) => {
+    let held = false;
+    writeChatStore(storeKey, (stored) => {
+      let previous = stored;
+      // PDF идёт только за подтверждённо ушедшим текстом; любой другой ответ возвращает файл к полю.
+      const follower = previous.local.find((entry) => entry.after === requestId);
+      if (follower && outcome.status === "sent") {
+        previous = { ...previous, local: previous.local.map((entry) => entry === follower ? { ...entry, after: null } : entry) };
+      } else if (follower) {
+        held = true;
+        previous = holdFileSend(previous, follower.requestId);
+      }
       const item = previous.local.find((entry) => entry.requestId === requestId);
       const inFlightNext = previous.inFlight.filter((id) => id !== requestId);
       if (!item) return { ...previous, inFlight: inFlightNext };
       if (isRefusal(outcome.status)) {
-        // На сервере записи нет: пустое поле получает текст обратно.
-        if (previous.draft.trim() === "") {
+        const local = previous.local.filter((entry) => entry.requestId !== requestId);
+        // Отказ повтору: запись с сервера остаётся в ленте со своими кнопками, в поле ничего не подставляется.
+        if (item.resent) return { ...previous, inFlight: inFlightNext, local };
+        // На сервере записи нет: PDF снова прикладывается к полю (кроме убранного из быстрых ответов).
+        if (item.file && !previous.file && outcome.status !== "file_gone") {
+          return { ...previous, inFlight: inFlightNext, file: item.file, local };
+        }
+        // Пустое поле получает текст обратно; подпись файла в поле не попадает никогда.
+        if (!item.file && previous.draft.trim() === "") {
           return {
             ...previous,
             inFlight: inFlightNext,
             draft: item.text,
-            local: previous.local.filter((entry) => entry.requestId !== requestId),
+            local,
           };
         }
         return {
@@ -501,25 +530,47 @@ export function InboxChat({
     if (isRefusal(outcome.status)) {
       setNotice(outcome.status);
       if (readChatStore(storeKey).draft !== "") requestAnimationFrame(() => textarea.current?.focus());
-    }
+    } else if (held) setNotice("file_held");
     if (outcome.status !== "invalid" && outcome.status !== "forbidden") refresh();
   }, [refresh, storeKey]);
+
+  // PDF, оставшийся с прошлого открытия чата, сам не уходит: не уходивший на сервер возвращается к полю, а про уходивший
+  // сервер мог уже записать — его повторяет только кнопка, тем же requestId.
+  useEffect(() => {
+    // Так же — PDF, чей текст перед ним уже не отправляется: ждать ему некого.
+    const left = store.local.filter((item) => (item.state === "sending" || item.state === "queued")
+      && !store.inFlight.includes(item.requestId)
+      && ((needsPress(item) && !pressed.current.has(item.requestId))
+        || (Boolean(item.after) && !store.local.some((lead) => lead.requestId === item.after && lead.state === "sending"))));
+    if (left.length === 0) return;
+    writeChatStore(storeKey, (previous) => left.reduce((state, orphan) => (orphan.dispatched
+      ? {
+          ...state,
+          local: state.local.map((item) => item.requestId === orphan.requestId
+            ? { ...item, state: item.queuedAnswers > 0 ? "stuck" as const : "lost" as const } : item),
+        }
+      : holdFileSend(state, orphan.requestId)), previous));
+  }, [store.local, store.inFlight, storeKey]);
 
   // Очередь браузера: по одному сообщению за раз, в порядке написания.
   useEffect(() => {
     if (!canSend || store.inFlight.length > 0) return;
-    const next = store.local.find((item) => item.state === "sending");
+    // Та, что ждёт нажатия или своего текста, не берётся и очередь за собой не держит.
+    const next = store.local.find((item) => item.state === "sending" && !item.after
+      && (!needsPress(item) || pressed.current.has(item.requestId)));
     if (!next) return;
-    writeChatStore(storeKey, (previous) => ({ ...previous, inFlight: [...previous.inFlight, next.requestId] }));
+    writeChatStore(storeKey, (previous) => ({
+      ...previous,
+      inFlight: [...previous.inFlight, next.requestId],
+      local: previous.local.map((item) => (item.requestId === next.requestId ? { ...item, dispatched: true } : item)),
+    }));
     void (async () => {
       let outcome: WhatsAppChatSendResult;
       try {
-        outcome = await sendPlatformWhatsAppMessageAction({
-          conversationId,
-          sourceMessageId: next.sourceMessageId,
-          requestId: next.requestId,
-          text: next.text,
-        });
+        const click = { conversationId, sourceMessageId: next.sourceMessageId, requestId: next.requestId };
+        outcome = next.file
+          ? await sendPlatformWhatsAppFileAction({ ...click, nodeId: next.file.nodeId })
+          : await sendPlatformWhatsAppMessageAction({ ...click, text: next.text });
       } catch {
         outcome = { status: "unavailable", workItemId: null, attemptId: null, messageId: null };
       }
@@ -545,27 +596,41 @@ export function InboxChat({
 
   function send() {
     const text = normalizeChatText(store.draft);
-    if (!text || chatTextLength(text) > WHATSAPP_CHAT_TEXT_LIMIT || chat.latestInboundMessageId === null) return;
+    const file = store.file ?? null;
+    const sourceMessageId = chat.latestInboundMessageId;
+    if ((!text && !file) || chatTextLength(text) > WHATSAPP_CHAT_TEXT_LIMIT || sourceMessageId === null) return;
     if (unresolvedLocalCount(store.local) >= WHATSAPP_CHAT_PENDING_LIMIT) return;
-    const item: LocalChatSend = {
+    const item = (body: string, attachment: LocalChatSend["file"]): LocalChatSend => ({
       requestId: crypto.randomUUID(),
-      text,
-      sourceMessageId: chat.latestInboundMessageId,
+      text: body,
+      file: attachment,
+      sourceMessageId,
       createdAt: new Date().toISOString(),
       state: "sending",
       messageId: null,
       attemptId: null,
       refusal: null,
       queuedAnswers: 0,
-    };
+    });
+    // Текст и PDF — два сообщения WhatsApp: сначала написанное, файл — только когда оно подтверждённо ушло.
+    const written = text ? item(text, null) : null;
+    const attached = file ? { ...item(`${QUICK_REPLY_FILE_PREFIX}${file.title}`, file), after: written?.requestId ?? null } : null;
+    if (attached) pressed.current.add(attached.requestId);
+    const items = [...(written ? [written] : []), ...(attached ? [attached] : [])];
     setNotice(null);
     nearBottom.current = true;
-    writeChatStore(storeKey, (previous) => ({ ...previous, draft: "", local: [...previous.local, item] }));
+    writeChatStore(storeKey, (previous) => ({
+      ...previous,
+      draft: "",
+      file: null,
+      local: [...previous.local, ...items],
+      files: attached ? [...(previous.files ?? []), attached.requestId].slice(-20) : previous.files,
+    }));
     textarea.current?.focus();
   }
 
-  function returnText(text: string, requestId: string | null) {
-    appendChatDraft(storeKey, text);
+  function returnText({ text, isFile, localRequestId: requestId }: OutgoingBubble) {
+    if (!isFile) appendChatDraft(storeKey, text);
     if (requestId) {
       writeChatStore(storeKey, (previous) => ({
         ...previous,
@@ -600,6 +665,7 @@ export function InboxChat({
   }, [storeKey]);
 
   function retry(requestId: string) {
+    pressed.current.add(requestId);
     writeChatStore(storeKey, (previous) => ({
       ...previous,
       local: previous.local.map((item) => (item.requestId === requestId
@@ -619,6 +685,7 @@ export function InboxChat({
     }
     const resend = bubble.resend;
     if (!resend) return;
+    pressed.current.add(resend.requestId);
     writeChatStore(storeKey, (previous) => (previous.local.some((item) => item.requestId === resend.requestId) ? previous : {
       ...previous,
       local: [...previous.local, {
@@ -631,6 +698,8 @@ export function InboxChat({
         attemptId: bubble.attemptId,
         refusal: null,
         queuedAnswers: 0,
+        dispatched: true,
+        resent: true,
       }],
     }));
   }
@@ -763,7 +832,7 @@ export function InboxChat({
                   checkFailed={bubble.attemptId !== null && checkFailed.includes(bubble.attemptId)}
                   onCheck={() => { if (bubble.attemptId) void check(bubble.attemptId); }}
                   onRetry={() => retryBubble(bubble)}
-                  onReturn={() => returnText(bubble.text, bubble.localRequestId)}
+                  onReturn={() => returnText(bubble)}
                 />
               );
             })}
@@ -812,6 +881,11 @@ export function InboxChat({
             if (notice) setNotice(null);
             signalComposerInput(conversationId, value.trim() !== "");
             writeChatStore(storeKey, (previous) => ({ ...previous, draft: value }));
+          }}
+          file={store.file ?? null}
+          onFileChange={(file) => {
+            if (notice) setNotice(null);
+            writeChatStore(storeKey, (previous) => ({ ...previous, file }));
           }}
           onSend={send}
           blocked={blocked}

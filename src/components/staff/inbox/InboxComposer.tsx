@@ -3,12 +3,14 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 import { Icon } from "@/components/icons";
+import { AttachmentChip } from "./quick-replies/AttachmentChip";
 import { QuickReplyMenu } from "./quick-replies/QuickReplyMenu";
 import { useQuickReplies } from "./quick-replies/useQuickReplies";
 import {
   WHATSAPP_CHAT_COUNTER_FROM,
   WHATSAPP_CHAT_TEXT_LIMIT,
   chatTextLength,
+  type ChatAttachment,
 } from "@/lib/v3/whatsapp-chat";
 
 /** Восемь строк поля: дальше оно прокручивается само. */
@@ -23,11 +25,15 @@ const MAX_LINES = 8;
  * — новая строка; на сенсорном экране Enter — новая строка (отправка —
  * кнопкой). Набор через IME (`isComposing`, 229) не отправляет. Подсказок о клавишах
  * нет (тихий интерфейс, 18.09.2026).
+ *
+ * PDF из «/» (26.12.2026) только прикладывается над полем: уходит отдельным нажатием «Отправить» или вторым Enter.
  */
 export function InboxComposer({
   fieldId,
   value,
   onChange,
+  file = null,
+  onFileChange,
   onSend,
   blocked,
   textareaRef,
@@ -39,6 +45,9 @@ export function InboxComposer({
   fieldId: string;
   value: string;
   onChange: (value: string) => void;
+  /** Приложенный PDF из быстрых ответов. */
+  file?: ChatAttachment | null;
+  onFileChange?: (file: ChatAttachment | null) => void;
   onSend: () => void;
   /** Три сообщения уже в пути: новое ждёт, текст остаётся в поле. */
   blocked: boolean;
@@ -54,11 +63,14 @@ export function InboxComposer({
 }>) {
   const composing = useRef(false);
   // «/» открывает быстрые ответы из «Базы знаний» (решение владельца 11.12.2026); текст только вставляется в поле.
-  const quick = useQuickReplies({ value, onChange, textareaRef, disabled });
+  const quick = useQuickReplies({
+    value, onChange, textareaRef, disabled,
+    onPickFile: (reply) => onFileChange?.({ nodeId: reply.id, title: reply.title }),
+  });
   const length = chatTextLength(value);
   const tooLong = length > WHATSAPP_CHAT_TEXT_LIMIT;
   const empty = value.trim().length === 0;
-  const canSend = !disabled && !empty && !tooLong && !blocked;
+  const canSend = !disabled && (!empty || file !== null) && !tooLong && !blocked;
 
   // Поле растёт с текстом до восьми строк.
   useLayoutEffect(() => {
@@ -85,6 +97,7 @@ export function InboxComposer({
     >
       {children}
       {quick.open ? <QuickReplyMenu listId={quick.listId} items={quick.items} activeIndex={quick.activeIndex} message={quick.message} onPick={quick.pick} onHover={quick.hover} /> : null}
+      {file ? <AttachmentChip title={file.title} onRemove={() => { onFileChange?.(null); textareaRef.current?.focus(); }} /> : null}
       {/* Фокус поля рисует рамка (одна полоса фокуса мира вокруг всего поля), а не сам textarea внутри неё. */}
       <div
         data-ai-added={aiAdded || undefined}
@@ -114,8 +127,10 @@ export function InboxComposer({
             if (event.key !== "Enter" || event.shiftKey || event.altKey) return;
             const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
             if (coarse && !event.ctrlKey && !event.metaKey) return;
+            // Удержанный Enter не отправляет; при приложенном PDF и открытом «/» без строк («Ничего не найдено», загрузка) — тоже.
+            const blocked = event.repeat || (file !== null && quick.open && quick.items.length === 0);
             event.preventDefault();
-            if (canSend) onSend();
+            if (canSend && !blocked) onSend();
           }}
         />
         <button

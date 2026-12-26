@@ -3,6 +3,7 @@
 import { Slash } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { previewLine, type QuickReply } from "@/lib/v3/quick-replies";
 
 export const quickReplyOptionId = (listId: string, index: number) => `${listId}-option-${index}`;
@@ -51,8 +52,11 @@ export function QuickReplyMenu({ listId, items, activeIndex, message, onPick, on
               onClick={() => onPick(reply)}
               onMouseMove={() => { if (index !== activeIndex) onHover(index); }}
             >
-              <span className={`block truncate t-body text-fg ${index === activeIndex ? "font-semibold" : ""}`}>{reply.title}</span>
-              <span className="block truncate t-meta text-fg-2">{previewLine(reply.body)}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className={`min-w-0 flex-1 truncate t-body text-fg ${index === activeIndex ? "font-semibold" : ""}`}>{reply.title}</span>
+                {reply.pdf ? <Badge variant="outline">PDF</Badge> : null}
+              </span>
+              {reply.pdf ? null : <span className="block truncate t-meta text-fg-2">{previewLine(reply.body)}</span>}
             </li>
           ))}
         </ul>

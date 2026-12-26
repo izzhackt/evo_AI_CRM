@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 import { HUB_ALL_HREF, HUB_WEEK_HREF } from "./hub-start";
 
 /** Помощник Gemini в чате WhatsApp — не агент каталога, своя страница `/ai-agent`. */
-const GEMINI_HREF = "/ai-agent";
-const GEMINI = "Помощник в чате WhatsApp";
+export const ASSISTANT_HREF = "/ai-agent";
+export const ASSISTANT_TITLE = "Помощник в чате WhatsApp";
 /**
  * Тихая ссылка (решение Айвара 29.11.2026: без постоянного подчёркивания): отдельно стоящая ссылка узнаётся по стрелке «→»
  * после текста (не только по цвету), подчёркивание — под курсором и при фокусе. Ссылки внутри предложения остаются подчёркнутыми.
@@ -20,9 +20,9 @@ export function QuietArrow() {
   return <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />;
 }
 
-/** Ссылка на помощника в чате WhatsApp: в верхней строке старта на компьютере и в шапке «Всех агентов». */
+/** Ссылка на помощника в чате WhatsApp — в шапке «Всех агентов»; на старте вместо неё плитка в ряду агентов. */
 export function NextHubGemini({ className, testId }: Readonly<{ className?: string; testId: string }>) {
-  return <Link href={GEMINI_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>{GEMINI}<QuietArrow /></Link>;
+  return <Link href={ASSISTANT_HREF} data-testid={testId} className={cn(QUIET_LINK, className)}>{ASSISTANT_TITLE}<QuietArrow /></Link>;
 }
 
 /**
@@ -59,7 +59,7 @@ export function NextHubAllLink({ className, testId }: Readonly<{ className?: str
 
 /**
  * Верхняя строка старта хаба C (холст P3 «Премиум» 29.11.2026): слева — чип просмотра роли (только в просмотре), справа — тихие
- * ссылки «Все агенты», «Работа за 7 дней» и «Помощник в чате WhatsApp». Своего заголовка у строки нет: единственный h1 —
+ * ссылки «Все агенты» и «Работа за 7 дней» (помощник в чате — плиткой в ряду агентов). Своего заголовка у строки нет: единственный h1 —
  * «Что поручить агентам?» по центру. На телефоне здесь только чип: «Все агенты» — под примерами, «Работа за 7 дней» и помощник —
  * в шапке «Всех агентов» («без перегруза»).
  */
@@ -70,7 +70,6 @@ export function NextHubHeader({ preview, previewRole }: Readonly<{ preview: bool
       <div className="hidden min-w-0 flex-wrap items-center gap-x-6 @2xl:ms-auto @2xl:flex">
         <NextHubAllLink testId="v3-aia-all" className="text-sm leading-5 font-medium text-fg" />
         <NextHubWeekLink testId="v3-aia-week-link" className="text-sm leading-5 font-medium text-fg" />
-        <NextHubGemini testId="v3-aia-gemini" className="text-sm leading-5 font-medium text-fg" />
       </div>
     </div>
   );

@@ -12,12 +12,12 @@ import {
 import { QUEUE_CONFIRM, QUEUE_FIELD } from "../queue/queue-buttons";
 
 /**
- * Те же «чипы» с нажатым состоянием, что у срока задачи (`ComposerDeadlineField`). На телефоне три чипа
- * делят строку поровну (`grid-cols-3`) и подпись может занять две строки, от `sm` — в ряд по своей ширине.
+ * Маленькие «чипы» с нажатым состоянием (владелец 26.12.2026: «simple and small»): 32 px под мышью,
+ * 44 px под пальцем (`pointer-coarse`), в ряд по своей ширине.
  */
-const CHIP = "v3-choice inline-flex min-h-11 items-center justify-center rounded-ctl border border-control-edge bg-surface px-2 text-center t-label text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 sm:px-3";
-/** Тихое действие строки итога: 44 px по высоте, подчёркнуто — без красного оно остаётся действием. */
-const QUIET = "inline-flex min-h-11 items-center t-meta text-fg-2 underline underline-offset-4 hover:text-fg";
+const CHIP = "v3-choice inline-flex min-h-8 items-center justify-center rounded-ctl border border-control-edge bg-surface px-2 text-center t-meta text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 pointer-coarse:min-h-11";
+/** Тихое действие строки итога: подчёркнуто — без красного оно остаётся действием. */
+const QUIET = "inline-flex min-h-8 items-center t-meta text-fg-2 underline underline-offset-4 hover:text-fg pointer-coarse:min-h-11";
 
 /** Слова ответа маршрута (`/api/v3/telephony/calls/[id]/result`) по коду ошибки. */
 const FAILURE_COPY: Readonly<Record<string, string>> = Object.freeze({
@@ -147,7 +147,7 @@ export function LeadCallResult({
   return (
     <div className="mt-1" data-testid="v3-call-result">
       {!expanded ? (
-        <p className="flex min-h-11 flex-wrap items-center gap-x-1.5 t-meta text-fg-2" data-testid={marked ? "v3-call-result-line" : undefined}>
+        <p className="flex min-h-8 flex-wrap items-center gap-x-1.5 t-meta text-fg-2 pointer-coarse:min-h-11" data-testid={marked ? "v3-call-result-line" : undefined}>
           {marked ? (
             <>
               <span>Итог: <span className="text-fg">{resultLabel}</span></span>
@@ -171,7 +171,7 @@ export function LeadCallResult({
             ) : null}
           </div>
           {/* Видимая подпись «Итог звонка» повторяется у каждого звонка ленты: имя группы начинается с неё и говорит, чей звонок. */}
-          <div ref={group} role="group" aria-label={`Итог звонка: ${callName}`} className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+          <div ref={group} role="group" aria-label={`Итог звонка: ${callName}`} className="flex flex-wrap gap-1.5">
             <button type="button" className={CHIP} disabled={pending} aria-pressed={code === "reached"}
               onClick={(event) => void press("reached", null, event.currentTarget)}>{pressWords.reached}</button>
             <button type="button" className={CHIP} disabled={pending} aria-pressed={code === "callback"} aria-expanded={picking}

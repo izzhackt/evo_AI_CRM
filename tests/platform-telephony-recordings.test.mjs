@@ -951,7 +951,7 @@ test("rendered lead: recordings read by the database show «Слушать» and
     .filter((match) => /Слушать/u.test(match[3]));
   assert.equal(buttons.length, 3);
   for (const [, classes, expanded, content] of buttons) {
-    assert.match(classes, /min-h-11/u, "targets are 44 px");
+    assert.match(classes, /min-h-11/u, "targets stay 44 px on touch");
     assert.equal(expanded, "false", "nothing plays until pressed");
     assert.match(content, /^<svg [^>]*aria-hidden="true"[^>]*><polygon points="6 3 20 12 6 21 6 3"\/><\/svg>Слушать( · Санжар Эскизов, 2\sмин 05\sс| запись [12] из 2)?$/u);
   }

@@ -35,6 +35,8 @@ import {
   WHATSAPP_CHAT_PENDING_LIMIT,
   WHATSAPP_CHAT_QUEUED_RETRY_LIMIT,
   WHATSAPP_CHAT_TEXT_LIMIT,
+  INSTAGRAM_CHAT_TEXT_LIMIT,
+  channelCopy,
   autoreplyOnBehalf,
   chatTextLength,
   chatTime,
@@ -90,6 +92,8 @@ export type InboxChatData = Readonly<{
   notes?: readonly InboxNote[];
   /** Поле «Добавить заметку»; null — писать заметку здесь нельзя. */
   noteComposer?: Readonly<{ leadId: string; requestId: string }> | null;
+  /** Чат Instagram (472): ответ не длиннее 1000 знаков, без PDF и без ИИ. */
+  channel?: "instagram";
   readAt: string;
   pulse: string;
 }>;
@@ -198,6 +202,7 @@ function OutgoingStatus({
   onCheck,
   onRetry,
   onReturn,
+  instagram,
 }: Readonly<{
   bubble: OutgoingBubble;
   canAct: boolean;
@@ -206,6 +211,7 @@ function OutgoingStatus({
   onCheck: () => void;
   onRetry: () => void;
   onReturn: () => void;
+  instagram: boolean;
 }>) {
   const time = chatTime(bubble.at);
   // Текст автоответа (P4) — не текст сотрудника: в поле его не возвращаем. Подпись PDF тоже: из поля она ушла бы словами
@@ -268,7 +274,7 @@ function OutgoingStatus({
   if (bubble.state === "refused") {
     return (
       <StatusRow tone="danger" alert action={returnAction}>
-        {(bubble.refusal && SEND_REFUSAL_COPY[bubble.refusal]) ?? "Сообщение не отправлено."}
+        {channelCopy((bubble.refusal && SEND_REFUSAL_COPY[bubble.refusal]) ?? "Сообщение не отправлено.", instagram)}
       </StatusRow>
     );
   }
@@ -276,7 +282,7 @@ function OutgoingStatus({
     // Ссылку на файл готовим мы: такой отказ — не слово WhatsApp. До перечитывания ленты причина файла ещё неизвестна.
     const words = bubble.failureCode === "file_unavailable" ? "Не отправлено: не удалось подготовить файл. Выберите его заново через «/»"
       : isFile && !bubble.failureCode ? "Не отправлено" : "Не отправлено: WhatsApp отклонил сообщение";
-    return <StatusRow tone="danger" action={returnAction}>{words}</StatusRow>;
+    return <StatusRow tone="danger" action={returnAction}>{channelCopy(words, instagram)}</StatusRow>;
   }
   // unknown: проверка этой попытки без новой отправки. «Проверить» остаётся и
   // после «не найдено»: ранняя проверка может не увидеть сообщение, которое
@@ -306,8 +312,8 @@ function OutgoingStatus({
     >
       {checking ? "Проверяем…"
         : failed ? "Не удалось проверить — попробуйте позже."
-          : notFound && bubble.readbackSettled ? "В WhatsApp не найдено. Повторно не отправлялось"
-            : notFound ? "В WhatsApp пока не найдено — проверьте ещё раз через несколько минут"
+          : notFound && bubble.readbackSettled ? channelCopy("В WhatsApp не найдено. Повторно не отправлялось", instagram)
+            : notFound ? channelCopy("В WhatsApp пока не найдено — проверьте ещё раз через несколько минут", instagram)
               : "Результат неизвестен"}
     </StatusRow>
   );
@@ -321,6 +327,7 @@ function OutgoingBubbleRow(props: Readonly<{
   onCheck: () => void;
   onRetry: () => void;
   onReturn: () => void;
+  instagram: boolean;
 }>) {
   const { bubble } = props;
   const author = bubble.authorIsViewer ? "вы" : bubble.authorName ?? "сотрудник";
@@ -426,6 +433,10 @@ export function InboxChat({
   const [checkFailed, setCheckFailed] = useState<readonly string[]>([]);
 
   const canSend = chat.replyAccess === "allowed" || chat.replyAccess === "attention";
+  // Чат Instagram (472): свой предел длины, без PDF и без ИИ.
+  const instagram = chat.channel === "instagram";
+  const textLimit = instagram ? INSTAGRAM_CHAT_TEXT_LIMIT : WHATSAPP_CHAT_TEXT_LIMIT;
+  const aiConfig = instagram ? null : assistant;
   /** Строка поля ответа, куда окно ИИ ставит свою кнопку. */
   const [aiSlot, setAiSlot] = useState<HTMLElement | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -609,7 +620,7 @@ export function InboxChat({
     const text = normalizeChatText(store.draft);
     const file = store.file ?? null;
     const sourceMessageId = chat.latestInboundMessageId;
-    if ((!text && !file) || chatTextLength(text) > WHATSAPP_CHAT_TEXT_LIMIT || sourceMessageId === null) return;
+    if ((!text && !file) || chatTextLength(text) > textLimit || sourceMessageId === null) return;
     if (unresolvedLocalCount(store.local) >= WHATSAPP_CHAT_PENDING_LIMIT) return;
     const item = (body: string, attachment: LocalChatSend["file"]): LocalChatSend => ({
       requestId: crypto.randomUUID(),
@@ -845,6 +856,7 @@ export function InboxChat({
                   onCheck={() => { if (bubble.attemptId) void check(bubble.attemptId); }}
                   onRetry={() => retryBubble(bubble)}
                   onReturn={() => returnText(bubble)}
+                  instagram={instagram}
                 />
               );
             })}
@@ -863,11 +875,11 @@ export function InboxChat({
             <Icon name="chevron-down" size={16} className="shrink-0" />
           </button>
         ) : null}
-        {assistant && canSend ? (
+        {aiConfig && canSend ? (
           <InboxAiAssistant
             conversationId={conversationId}
             latestInboundMessageId={chat.latestInboundMessageId}
-            config={assistant}
+            config={aiConfig}
             triggerSlot={aiSlot}
             fieldHasText={store.draft.trim() !== ""}
             onInsert={insertFromAssistant}
@@ -910,12 +922,13 @@ export function InboxChat({
           blocked={blocked}
           textareaRef={textarea}
           aiAdded={aiAdded > 0}
-          aiSlotRef={assistant ? setAiSlot : undefined}
+          aiSlotRef={aiConfig ? setAiSlot : undefined}
           noteToggle={chat.noteComposer || composerTask ? <>
             {chat.noteComposer ? <InboxNoteToggle open={noteOpen} onToggle={() => setNoteOpen((value) => !value)} /> : null}
             {composerTask}
           </> : null}
           stackNarrow={Boolean(composerTask)}
+          instagram={instagram}
           disabled={chat.replyAccess === "attention"}
         >
           {chat.replyAccess === "attention" ? (
@@ -925,7 +938,7 @@ export function InboxChat({
             </p>
           ) : null}
           {notice && SEND_REFUSAL_COPY[notice] ? (
-            <p className="mb-2 t-body-compact text-danger" role="alert">{SEND_REFUSAL_COPY[notice]}</p>
+            <p className="mb-2 t-body-compact text-danger" role="alert">{channelCopy(SEND_REFUSAL_COPY[notice], instagram)}</p>
           ) : null}
           {blocked ? (
             <p className="mb-2 t-body-compact text-fg-2" role="status">

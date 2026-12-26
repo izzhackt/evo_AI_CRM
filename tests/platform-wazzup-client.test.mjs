@@ -302,3 +302,19 @@ test("resolveWazzupApiKey: the Vault answer becomes a ready key and a fingerprin
     assert.deepEqual(await resolveWazzupApiKey(rpcClient({ data: bad, error: null }), "org-1"), { ready: false, reason: "secret_invalid" });
   }
 });
+
+test("an Instagram chat (ig:<username>) goes as chatType instagram without the prefix, at most 1000 characters", async () => {
+  const { calls, fetchImpl } = recorder(() => jsonResponse({ messageId: "wz-ig-1" }, 201));
+  const client = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl });
+  await client.sendMessage({ channelId: CHANNEL, chatId: "ig:synthetic.user_1", text: "Здравствуйте", crmMessageId: "work-1" });
+  assert.deepEqual(JSON.parse(calls[0].init.body), { channelId: CHANNEL, chatType: "instagram", chatId: "synthetic.user_1", text: "Здравствуйте", crmMessageId: "work-1" });
+  for (const input of [
+    { channelId: CHANNEL, chatId: "ig:Synthetic User", text: "t", crmMessageId: "w" },
+    { channelId: CHANNEL, chatId: "ig:synthetic.user_1", text: "а".repeat(1001), crmMessageId: "w" },
+  ]) await assert.rejects(() => client.sendMessage(input), RangeError);
+  await assert.rejects(() => client.sendFile({ channelId: CHANNEL, chatId: "ig:synthetic.user_1", contentUri: "https://storage.example.invalid/a.pdf", crmMessageId: "w" }), RangeError);
+  assert.equal(calls.length, 1, "nothing invalid reached the network");
+  await client.sendMessage({ channelId: CHANNEL, chatId: "ig:synthetic.user_1", text: "а".repeat(1000), crmMessageId: "w" });
+  assert.equal(calls.length, 2);
+});
+

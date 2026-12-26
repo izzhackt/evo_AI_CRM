@@ -52,7 +52,7 @@ import { readLeadHandoffStrip } from "@/lib/v3/sales-numbers-source";
 import { readLeadTimelineEvents } from "@/lib/v3/lead-timeline-source";
 import type { LeadCallsState } from "@/lib/v3/telephony-lead-calls";
 import type { LeadTimelineEvent } from "@/lib/v3/lead-timeline";
-import { whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
+import { chatChannel, whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
 import { readWhatsAppContacts } from "@/lib/v3/whatsapp-contact-source";
 import { stagePhase } from "@/lib/v3/stages";
 import { salesStage } from "@/lib/sales-pipeline-steps";
@@ -192,6 +192,7 @@ function toInboxConversation(
     id: summary.id,
     person: title.name,
     phone: title.phone,
+    ...(title.channel ? { channel: title.channel } : {}),
     queue: summary.queue,
     status: summary.status,
     updatedAt: formatInboxTime(summary.sortAt),
@@ -415,6 +416,7 @@ async function readThreadChat(
     readInboxLeadNotes(actor, context.canonicalLeadId),
   ]);
   const viaWazzup = thread.conversation.wahaSessionName === null;
+  const channel = chatChannel(thread.conversation.subject);
   const chat: InboxChatModel = Object.freeze({
     messages: Object.freeze(thread.messages.map((message) => toInboxChatMessage(message, actor.membershipId, viaWazzup))),
     hasOlder: thread.nextMessageCursor !== null,
@@ -429,6 +431,7 @@ async function readThreadChat(
     noteComposer: context.canonicalLeadId !== null && !isStaffPreview(actor) && staffPresentationCan(actor, "sales.read")
       ? Object.freeze({ leadId: context.canonicalLeadId, requestId: randomUUID() })
       : null,
+    ...(channel ? { channel } : {}),
     readAt,
     pulse: inboxChatSignature(state, calls),
   });

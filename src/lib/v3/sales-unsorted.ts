@@ -6,6 +6,8 @@ export type UnsortedLead = Readonly<{
   leadId: string;
   name: string;
   conversationId: string;
+  /** Откуда чат (472); ответ базы до 472 без ключа — WhatsApp. */
+  channel: "whatsapp" | "instagram";
   /** Последнее сообщение клиента; у вложения без подписи текста нет. */
   lastText: string | null;
   lastAt: string;
@@ -17,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function parseRow(value: unknown): UnsortedLead | null {
   if (typeof value !== "object" || value === null) return null;
-  const { lead_id: leadId, name, conversation_id: conversationId, last_text: lastText, last_at: lastAt } =
+  const { lead_id: leadId, name, conversation_id: conversationId, channel, last_text: lastText, last_at: lastAt } =
     value as Record<string, unknown>;
   if (
     typeof leadId !== "string" || !UUID.test(leadId) ||
@@ -27,6 +29,7 @@ function parseRow(value: unknown): UnsortedLead | null {
   return {
     leadId,
     conversationId,
+    channel: channel === "instagram" ? "instagram" : "whatsapp",
     lastAt,
     name: typeof name === "string" && name.trim() ? name.trim() : "Лид без имени",
     lastText: typeof lastText === "string" && lastText.trim() ? lastText.trim() : null,

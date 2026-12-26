@@ -175,9 +175,9 @@ window.__mount = () => {
   view = createRoot(document.getElementById("root"));
   view.render(
     <InboxChat conversationId="${CONV}" person="Выдуманный клиент" listPulse={null} searchQuery={null} sort="recent" tab="all"
-      storageScope="test" mediaAttachmentContext={null}
+      storageScope="test" mediaAttachmentContext={null} assistant={window.__AI ? {} : null}
       chat={{ messages: [], hasOlder: false, attempts: window.__ATTEMPTS, latestInboundMessageId: "${SRC}", replyAccess: "allowed",
-        readAt: "${NOW}", pulse: "1" }} />,
+        readAt: "${NOW}", pulse: "1", ...window.__CHAT }} />,
   );
 };
 window.__mount();
@@ -202,6 +202,8 @@ const STUBS = {
     export const usePathname = () => "/inbox"; export const useSearchParams = () => new URLSearchParams();`,
   "pulse": `export function useInboxPulse() { return { stalled: false, resume() {} }; }`,
   "media": `export function InboxMessageMedia() { return null; }`,
+  // Окно ИИ: тесту важно только, появилось ли оно.
+  "ai": `export function InboxAiAssistant() { window.__aiShown = true; return null; }`,
 };
 
 const browserRequired = process.env.EVO_REQUIRE_BROWSER === "1";
@@ -234,6 +236,7 @@ function browserKit() {
             stub(/^next\/navigation$/, "navigation");
             stub(/useInboxPulse$/, "pulse");
             stub(/InboxMessageMedia$/, "media");
+            stub(/InboxAiAssistant$/, "ai");
             b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "stub" }));
             b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path] ?? "", loader: "js" }));
           },
@@ -251,7 +254,7 @@ function browserKit() {
   return kitPromise;
 }
 
-async function openChat(t, status = "sent", attempts = []) {
+async function openChat(t, status = "sent", attempts = [], { chat = {}, assistant = false } = {}) {
   const kit = await browserKit();
   if (kit.skip) { t.skip(kit.skip); return null; }
   const context = await kit.browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -260,9 +263,11 @@ async function openChat(t, status = "sent", attempts = []) {
   await page.route("http://localhost:4174/", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="root"></div>' }));
   const open = async () => {
     await page.goto("http://localhost:4174/");
-    await page.evaluate(([value, list]) => { window.__STATUS = value; window.__sent = []; window.__ATTEMPTS = list; }, [status, attempts]);
+    await page.evaluate(([value, list, overrides, ai]) => {
+      window.__STATUS = value; window.__sent = []; window.__ATTEMPTS = list; window.__CHAT = overrides; window.__AI = ai;
+    }, [status, attempts, chat, assistant]);
     await page.addScriptTag({ content: kit.script });
-    await page.waitForSelector("html[data-ready=true] textarea");
+    await page.waitForSelector(chat.replyAccess ? '[data-testid="v3-inbox-reply-unavailable"]' : "html[data-ready=true] textarea");
   };
   await open();
   const view = {
@@ -589,3 +594,33 @@ test("отклонённый файл с сервера: браузер помн
   await view.page.getByText("Не отправлено").waitFor();
   assert.equal(await back.count(), 0);
 });
+
+test("окно ИИ — только рядом с полем ответа в чате WhatsApp", async (t) => {
+  for (const [options, shown] of [
+    [{ assistant: true }, true],
+    [{ assistant: true, chat: { channel: "instagram" } }, false],
+    [{ assistant: true, chat: { replyAccess: "no_permission" } }, false],
+  ]) {
+    const view = await openChat(t, "sent", [], options);
+    if (!view) return;
+    await view.page.waitForTimeout(100);
+    assert.equal(await view.page.evaluate(() => window.__aiShown === true), shown, JSON.stringify(options));
+  }
+});
+
+test("чат Instagram: в «/» нет PDF, ответ не длиннее 1000 знаков", async (t) => {
+  const view = await openChat(t, "sent", [], { chat: { channel: "instagram" } });
+  if (!view) return;
+  await view.field.click();
+  await view.field.pressSequentially("/");
+  await view.page.getByRole("option").first().waitFor();
+  assert.equal(await view.page.getByRole("option").count(), 1, "из двух быстрых ответов остаётся только текстовый");
+  assert.equal(await view.page.getByRole("option", { name: /Цены/ }).count(), 1);
+  await view.field.fill("а".repeat(1001));
+  await view.page.getByText("Сократите до 1000 знаков: сейчас 1001").waitFor();
+  assert.equal(await view.page.getByRole("button", { name: "Отправить" }).isEnabled(), false);
+  await view.field.fill("а".repeat(1000));
+  await view.page.getByRole("button", { name: "Отправить" }).click();
+  await view.page.waitForFunction(() => window.__sent.length === 1);
+});
+

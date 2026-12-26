@@ -222,7 +222,9 @@ export async function runWazzupMaintenance(
   }
 
   // Действующий путь и привязанный канал: один чтящий вызов на проход (миграция 326), общий для всех шагов.
-  type TransportView = Readonly<{ transport: WazzupDatabaseTransport; active: boolean; channelId: string | null }>;
+  type TransportView = Readonly<{
+    transport: WazzupDatabaseTransport; active: boolean; channelId: string | null; instagramChannelId: string | null;
+  }>;
   let transport: Promise<TransportView> | null = null;
   const transportOf = (): Promise<TransportView> => {
     transport ??= (async () => {
@@ -233,6 +235,7 @@ export async function runWazzupMaintenance(
         // Путь Wazzup без привязанного канала не бывает (команда `transport` его не примет), но «активен» требует и канал.
         active: read.transport === "wazzup" && read.channelId !== null,
         channelId: read.channelId,
+        instagramChannelId: read.instagramChannelId ?? null,
       });
     })();
     return transport;
@@ -369,6 +372,17 @@ export async function runWazzupMaintenance(
         } else {
           try {
             const channels = await dependencies.createWazzupClient(key.apiKey).listChannels();
+            // Instagram (472): ответ в его чатах база разрешает, только пока состояние канала свежее.
+            const instagram = channels.find((channel) => channel.channelId === path.instagramChannelId);
+            if (instagram) {
+              await rpc("wazzup_channel_observe_v1", {
+                p_organization_id: organizationId,
+                p_channel_id: instagram.channelId,
+                p_state: instagram.state,
+              }).catch(() => {
+                log.instagram_observe = "failed";
+              });
+            }
             const own = channels.find((channel) => channel.channelId === path.channelId);
             if (own === undefined) {
               observation = { kind: "status", status: WAZZUP_CHANNEL_MISSING_WORD };

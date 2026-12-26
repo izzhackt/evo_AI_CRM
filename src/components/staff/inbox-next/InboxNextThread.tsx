@@ -10,6 +10,7 @@ import { InboxChat } from "@/components/staff/inbox/InboxChat";
 import { InboxPresence } from "@/components/staff/inbox/InboxPresence";
 import type { InboxPresenceIdentity } from "@/components/staff/inbox/useConversationPresence";
 import { InboxWaitBadge } from "@/components/staff/inbox-next/InboxWaitBadge";
+import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { DialButton } from "@/components/staff/telephony/DialButton";
 import type { InboxPeer } from "@/lib/v3/inbox-presence";
 import { OpenLeadButton } from "./OpenLeadButton";
@@ -66,6 +67,7 @@ export function InboxNextThread({ view, profileHref, profileLabel, canOpenLead =
         </Button>
         <div className="min-w-0 flex-1 self-center">
           <div className="flex min-w-0 items-center gap-x-2">
+            {open.channel === "instagram" ? <LeadSourceIcon source="instagram" /> : null}
             <h2 className="t-item min-w-0 truncate font-semibold text-fg" title={open.person}>
               {profileHref ? <Link href={profileHref} className="underline underline-offset-4" data-testid="v3-inbox-lead-name">{open.person}</Link>
                 : canOpenLead ? <OpenLeadButton key={open.id} conversationId={open.id} name={open.person} />
@@ -93,7 +95,8 @@ export function InboxNextThread({ view, profileHref, profileLabel, canOpenLead =
           {pane ? <LeadPaneOpenLink /> : null}
           {warning ? <p className="mt-0.5 t-meta text-warn" role="status" data-testid="v3-inbox-thread-channel">{warning}</p> : null}
         </div>
-        {dial?.status === "ready" && open.canonicalContext.leadId ? (
+        {/* В Instagram номера нет: кнопка набирала бы пустоту. С добавленным номером звонят из карточки лида. */}
+        {dial?.status === "ready" && open.canonicalContext.leadId && open.channel !== "instagram" ? (
           <DialButton leadId={open.canonicalContext.leadId} mapped={dial.mapped} subject={open.person} ghost iconOnly />
         ) : null}
         {pane ? <LeadPaneToggle model={pane} /> : null}

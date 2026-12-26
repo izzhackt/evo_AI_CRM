@@ -7,6 +7,8 @@ import { AttachmentChip } from "./quick-replies/AttachmentChip";
 import { QuickReplyMenu } from "./quick-replies/QuickReplyMenu";
 import { useQuickReplies } from "./quick-replies/useQuickReplies";
 import {
+  INSTAGRAM_CHAT_COUNTER_FROM,
+  INSTAGRAM_CHAT_TEXT_LIMIT,
   WHATSAPP_CHAT_COUNTER_FROM,
   WHATSAPP_CHAT_TEXT_LIMIT,
   chatTextLength,
@@ -42,6 +44,7 @@ export function InboxComposer({
   aiSlotRef,
   noteToggle,
   stackNarrow = false,
+  instagram = false,
   children,
 }: Readonly<{
   fieldId: string;
@@ -64,17 +67,21 @@ export function InboxComposer({
   noteToggle?: React.ReactNode;
   /** Узкий чат (телефон): поле занимает строку, кнопки — строкой под ним. */
   stackNarrow?: boolean;
+  /** Чат Instagram: не длиннее 1000 знаков и без PDF. */
+  instagram?: boolean;
   /** Строки под полем: отказ, предупреждение канала. */
   children?: React.ReactNode;
 }>) {
   const composing = useRef(false);
   // «/» открывает быстрые ответы из «Базы знаний» (решение владельца 11.12.2026); текст только вставляется в поле.
   const quick = useQuickReplies({
-    value, onChange, textareaRef, disabled,
+    value, onChange, textareaRef, disabled, textOnly: instagram,
     onPickFile: (reply) => onFileChange?.({ nodeId: reply.id, title: reply.title }),
   });
   const length = chatTextLength(value);
-  const tooLong = length > WHATSAPP_CHAT_TEXT_LIMIT;
+  const limit = instagram ? INSTAGRAM_CHAT_TEXT_LIMIT : WHATSAPP_CHAT_TEXT_LIMIT;
+  const counterFrom = instagram ? INSTAGRAM_CHAT_COUNTER_FROM : WHATSAPP_CHAT_COUNTER_FROM;
+  const tooLong = length > limit;
   const empty = value.trim().length === 0;
   const canSend = !disabled && (!empty || file !== null) && !tooLong && !blocked;
 
@@ -121,7 +128,7 @@ export function InboxComposer({
           disabled={disabled}
           placeholder="Сообщение…"
           aria-invalid={tooLong || undefined}
-          aria-describedby={tooLong || length >= WHATSAPP_CHAT_COUNTER_FROM ? `${fieldId}-count` : undefined}
+          aria-describedby={tooLong || length >= counterFrom ? `${fieldId}-count` : undefined}
           data-composer-input=""
           {...quick.fieldProps}
           className={`min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 t-body text-fg outline-none placeholder:text-fg-3 disabled:cursor-not-allowed disabled:text-fg-3${stackNarrow ? " @max-md/composer:order-first @max-md/composer:basis-full" : ""}`}
@@ -153,9 +160,9 @@ export function InboxComposer({
         </button>
       </div>
       </div>
-      {tooLong || length >= WHATSAPP_CHAT_COUNTER_FROM ? (
+      {tooLong || length >= counterFrom ? (
         <p id={`${fieldId}-count`} className={`mt-1 text-end t-meta tabular-nums ${tooLong ? "text-danger" : "text-fg-3"}`} role={tooLong ? "alert" : undefined}>
-          {tooLong ? `Сократите до ${WHATSAPP_CHAT_TEXT_LIMIT} знаков: сейчас ${length}` : `${length} из ${WHATSAPP_CHAT_TEXT_LIMIT}`}
+          {tooLong ? `Сократите до ${limit} знаков: сейчас ${length}` : `${length} из ${limit}`}
         </p>
       ) : null}
     </form>

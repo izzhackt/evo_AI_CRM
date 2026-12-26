@@ -15,6 +15,8 @@ test("a row keeps its chat and message; a file without a caption has no text; ne
   const parsed = parseSalesUnsorted(answer([row(1, { channel: "whatsapp" }), row(2, { last_text: null, name: " " })], { later: 1 }));
   assert.equal(parsed.total, 2);
   assert.equal(parsed.rows[0].conversationId, ID(101));
+  assert.deepEqual([parsed.rows[0].channel, parsed.rows[1].channel], ["whatsapp", "whatsapp"], "без ключа — WhatsApp");
+  assert.equal(parseSalesUnsorted(answer([row(3, { channel: "instagram" })])).rows[0].channel, "instagram");
   assert.equal(parsed.rows[0].lastText, "Интересует Малайзия");
   assert.deepEqual([parsed.rows[1].lastText, parsed.rows[1].name], [null, "Лид без имени"]);
 });

@@ -38,6 +38,7 @@ import {
   isReceiveOnlyDraft,
   wazzupCardRows,
   wazzupChannelWords,
+  wazzupChatChannelState,
   wazzupInboxChannelState,
 } from "../src/lib/v3/wazzup-words.ts";
 
@@ -419,6 +420,20 @@ test("Settings: the WAHA connect block gives way to the Wazzup card; the WAHA se
   const card = read("src/components/staff/settings-next/TransportCardNext.tsx");
   assert.ok(card.split("\n").length <= 150);
   assert.doesNotMatch(card, /"use client"|onClick|<button|<form|fetch\(|WHATSAPP_CONNECT_PATH/u, "a read-only block: no action in it");
+});
+
+test("an Instagram chat keeps its reply box when the WhatsApp number is in trouble", () => {
+  const access = (channel, state) => replyAccessFor({
+    role: "allowed", sessionName: null, receiveOnly: true, wazzupSend: true, open: true, hasClientMessage: true,
+    channelState: wazzupChatChannelState(channel, state, true),
+  });
+  assert.equal(access(undefined, "attention"), "attention");
+  assert.equal(access("instagram", "attention"), "allowed");
+  assert.equal(wazzupChatChannelState("instagram", "unknown", true), "ready");
+  // Выключенный приём и непрочитанное состояние общие для обоих каналов.
+  assert.equal(wazzupChatChannelState("instagram", "attention", false), "intake_off");
+  assert.equal(wazzupChatChannelState("instagram", "unavailable", true), "unavailable");
+  assert.equal(wazzupChatChannelState("instagram", "intake_off", true), "intake_off");
 });
 
 test("the sales chat reads the way once, probes WAHA only on the WAHA path and gates every chat on Wazzup", () => {

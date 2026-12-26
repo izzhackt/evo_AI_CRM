@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { ContactPhone, type InboxConversation } from "@/components/staff/Inbox";
+import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { inboxPreviewLine } from "@/lib/v3/whatsapp-chat";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ export function InboxNextRow({ conversation, active, channelHealthy = true }: Re
         )}
       >
         <span className="flex w-full items-baseline gap-2">
+          {conversation.channel === "instagram" ? <span className="flex shrink-0 self-center"><LeadSourceIcon source="instagram" /></span> : null}
           <span className="min-w-0 flex-1 truncate t-item text-fg">
             {unnamedPhone ? <ContactPhone phone={unnamedPhone} className="tabular-nums" /> : conversation.person}
           </span>

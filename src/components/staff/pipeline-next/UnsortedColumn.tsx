@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { BOARD_CARD_CLASS, BOARD_EMPTY } from "@/components/staff/board/Board";
+import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
 import { COLUMN_STEP, leadCreatedWord } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { QUEUE_QUIET_LINK } from "@/components/staff/queue/QueueStates";
@@ -53,6 +54,7 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
               <li key={lead.leadId}>
                 <article className={`${BOARD_CARD_CLASS} grid gap-1`} data-testid="v3-pipeline-unsorted-card" data-lead-id={lead.leadId}>
                   <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+                    {lead.channel === "instagram" ? <span className="self-center"><LeadSourceIcon source="instagram" /></span> : null}
                     <Link href={`/inbox?conversation=${lead.conversationId}`} prefetch={false} title={lead.name}
                       className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
                       {lead.name}

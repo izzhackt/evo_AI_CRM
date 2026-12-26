@@ -8669,9 +8669,9 @@ SQL
       exit 1
     fi
   fi
-  # «Договор» из карточки лида (migration 467, владелец 26.12.2026). Matched by name. A second apply refuses
-  # (a467_already_applied), then the suite: the template is the freshest .docx of one folder, only for who reads the lead.
-  if [[ "$(basename "$migration")" == *_platform_contract_template.sql ]]; then
+  # «Новые чаты WhatsApp — в лиды по очереди» (migration 467, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a467_already_applied), then the suite: leads are handed out in turn, students get none, a failure keeps the message.
+  if [[ "$(basename "$migration")" == *_platform_wazzup_auto_leads.sql ]]; then
     t467_again_log="$(mktemp -t evo-t467-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
@@ -8685,11 +8685,36 @@ SQL
       exit 1
     fi
     rm -f "$t467_again_log"
+    auto_leads_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_wazzup_auto_leads.sql </dev/null)"
+    printf '%s\n' "$auto_leads_log"
+    if ! grep -q 'A467_WAZZUP_AUTO_LEADS_SUITE_PASSED' <<<"$auto_leads_log"; then
+      echo "platform_wazzup_auto_leads.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Договор» из карточки лида (migration 468, владелец 26.12.2026). Matched by name. A second apply refuses
+  # (a468_already_applied), then the suite: the template is the freshest .docx of one folder, only for who reads the lead.
+  if [[ "$(basename "$migration")" == *_platform_contract_template.sql ]]; then
+    t468_again_log="$(mktemp -t evo-t468-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t468_again_log" 2>&1; then
+      echo "migration 468 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a468_already_applied" "$t468_again_log"; then
+      echo "a second apply of migration 468 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t468_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t468_again_log"
     contract_template_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_contract_template.sql </dev/null)"
     printf '%s\n' "$contract_template_log"
-    if ! grep -q 'A467_CONTRACT_TEMPLATE_SUITE_PASSED' <<<"$contract_template_log"; then
+    if ! grep -q 'A468_CONTRACT_TEMPLATE_SUITE_PASSED' <<<"$contract_template_log"; then
       echo "platform_contract_template.sql did not reach its PASSED marker" >&2
       exit 1
     fi

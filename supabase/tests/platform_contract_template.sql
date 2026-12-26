@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Boundary suite for migration 467 «Договор из карточки лида» (владелец 26.12.2026). The runner invokes it right after 467,
+-- Boundary suite for migration 468 «Договор из карточки лида» (владелец 26.12.2026). The runner invokes it right after 468,
 -- matched by name so a renumbering keeps the hook. Proven here:
 --   (a) the seeded folder sales.contract_template starts empty (NULL), then gives the freshest ready and clean .docx that
 --       lies DIRECTLY in it, with its parts;
@@ -16,25 +16,25 @@ ALTER TABLE auth.users
   ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS banned_until TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS is_anonymous BOOLEAN NOT NULL DEFAULT FALSE;
-DO $a467_auth_role$
+DO $a468_auth_role$
 BEGIN
   IF to_regprocedure('auth.role()') IS NULL THEN
     EXECUTE $fn$CREATE FUNCTION auth.role() RETURNS TEXT LANGUAGE SQL STABLE SET search_path = '' AS
       'SELECT NULLIF(current_setting(''request.jwt.claims'', TRUE), '''')::JSONB ->> ''role'''$fn$;
   END IF;
 END
-$a467_auth_role$;
+$a468_auth_role$;
 
-CREATE FUNCTION pg_temp.a467_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
-  SELECT ('46700000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
+CREATE FUNCTION pg_temp.a468_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
+  SELECT ('46800000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
 $$;
-CREATE FUNCTION pg_temp.a467_assert(ok BOOLEAN, message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+CREATE FUNCTION pg_temp.a468_assert(ok BOOLEAN, message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
-  IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A467: %', message; END IF;
+  IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A468: %', message; END IF;
 END
 $$;
 -- user 0 = anon, -1 = service_role, otherwise the auth user number. Returns {ok} or {error, message}.
-CREATE FUNCTION pg_temp.a467_call(p_user INTEGER, p_sql TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
+CREATE FUNCTION pg_temp.a468_call(p_user INTEGER, p_sql TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
 DECLARE result JSONB; v_state TEXT; v_message TEXT;
 BEGIN
   BEGIN
@@ -43,7 +43,7 @@ BEGIN
       EXECUTE format('SET LOCAL ROLE %I', CASE p_user WHEN 0 THEN 'anon' ELSE 'service_role' END);
     ELSE
       PERFORM set_config('request.jwt.claims', (platform_private.custom_access_token_hook(jsonb_build_object(
-        'user_id', pg_temp.a467_id(p_user), 'claims', jsonb_build_object('sub', pg_temp.a467_id(p_user), 'role', 'authenticated'))) -> 'claims')::TEXT, TRUE);
+        'user_id', pg_temp.a468_id(p_user), 'claims', jsonb_build_object('sub', pg_temp.a468_id(p_user), 'role', 'authenticated'))) -> 'claims')::TEXT, TRUE);
       SET LOCAL ROLE authenticated;
     END IF;
     EXECUTE p_sql INTO result;
@@ -56,124 +56,124 @@ BEGIN
   END;
 END
 $$;
-CREATE FUNCTION pg_temp.a467_get(p_user INTEGER, p_org INTEGER DEFAULT 1, p_lead INTEGER DEFAULT 801) RETURNS JSONB LANGUAGE SQL AS $$
-  SELECT pg_temp.a467_call(p_user, format('SELECT platform.contract_template_v1(%L::UUID, %L::UUID)', pg_temp.a467_id(p_org), pg_temp.a467_id(p_lead)))
+CREATE FUNCTION pg_temp.a468_get(p_user INTEGER, p_org INTEGER DEFAULT 1, p_lead INTEGER DEFAULT 801) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.a468_call(p_user, format('SELECT platform.contract_template_v1(%L::UUID, %L::UUID)', pg_temp.a468_id(p_org), pg_temp.a468_id(p_lead)))
 $$;
 
-SELECT 'A467_CONTRACT_TEMPLATE_SUITE_START' AS a467_suite_marker;
+SELECT 'A468_CONTRACT_TEMPLATE_SUITE_START' AS a468_suite_marker;
 
 -- ---------------------------------------------------------------------------
 -- Fixture. Organization 1: system admin 101, sales 102 (role with lead.read), member 103 (communication.read.full only),
 -- student 106. Organization 2: admin 104. Lead 801 of organization 1.
 -- ---------------------------------------------------------------------------
 INSERT INTO platform.organizations(id, name) VALUES
-  (pg_temp.a467_id(1), 'A467 Fictional organization one'),
-  (pg_temp.a467_id(2), 'A467 Fictional organization two');
+  (pg_temp.a468_id(1), 'A468 Fictional organization one'),
+  (pg_temp.a468_id(2), 'A468 Fictional organization two');
 INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
-  SELECT pg_temp.a467_id(10 + n), pg_temp.a467_id(n), 'organization', pg_temp.a467_id(n), 1 FROM generate_series(1, 2) AS n;
+  SELECT pg_temp.a468_id(10 + n), pg_temp.a468_id(n), 'organization', pg_temp.a468_id(n), 1 FROM generate_series(1, 2) AS n;
 INSERT INTO auth.users(id, email, raw_user_meta_data, email_confirmed_at)
-  SELECT pg_temp.a467_id(100 + n), 'a467-' || n || '@example.invalid', '{}'::JSONB, statement_timestamp()
+  SELECT pg_temp.a468_id(100 + n), 'a468-' || n || '@example.invalid', '{}'::JSONB, statement_timestamp()
   FROM unnest(ARRAY[1, 2, 3, 4, 6]) AS n;
 INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version)
-  SELECT pg_temp.a467_id(200 + n), pg_temp.a467_id(100 + n), 'A467 Person ' || n, 'active', 1 FROM unnest(ARRAY[1, 2, 3, 4, 6]) AS n;
+  SELECT pg_temp.a468_id(200 + n), pg_temp.a468_id(100 + n), 'A468 Person ' || n, 'active', 1 FROM unnest(ARRAY[1, 2, 3, 4, 6]) AS n;
 INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id, is_system_admin)
-  SELECT pg_temp.a467_id(300 + a.n), pg_temp.a467_id(a.org), pg_temp.a467_id(200 + a.n), 'active', a.role::platform.business_role,
+  SELECT pg_temp.a468_id(300 + a.n), pg_temp.a468_id(a.org), pg_temp.a468_id(200 + a.n), 'active', a.role::platform.business_role,
     (SELECT id FROM platform.role_bundle_versions WHERE role = a.role::platform.business_role
        AND status = 'published' ORDER BY version DESC LIMIT 1),
     a.role = 'admin'
   FROM (VALUES (1, 1, 'admin'), (2, 1, 'sales'), (3, 1, 'sales'), (4, 2, 'admin'), (6, 1, 'student')) AS a(n, org, role);
 INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
   assignment_version, granted, actor_kind, reason, request_id)
-  SELECT pg_temp.a467_id(a.org), pg_temp.a467_id(300 + a.n), pg_temp.a467_id(10 + a.org), 1, 1, TRUE, 'system',
-    'A467 synthetic organization scope', pg_temp.a467_id(600 + a.n)
+  SELECT pg_temp.a468_id(a.org), pg_temp.a468_id(300 + a.n), pg_temp.a468_id(10 + a.org), 1, 1, TRUE, 'system',
+    'A468 synthetic organization scope', pg_temp.a468_id(600 + a.n)
   FROM (VALUES (1, 1), (2, 1), (3, 1), (4, 2)) AS a(n, org);
 INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone)
-  VALUES (pg_temp.a467_id(701), pg_temp.a467_id(1), 'A467 Applicant', 'a467 applicant', '+996000467001', '+996000467001');
+  VALUES (pg_temp.a468_id(701), pg_temp.a468_id(1), 'A468 Applicant', 'a468 applicant', '+996000468001', '+996000468001');
 INSERT INTO platform.leads(id, organization_id, client_id, current_owner_membership_id, stage_key, source_key, lifecycle_state)
-  VALUES (pg_temp.a467_id(801), pg_temp.a467_id(1), pg_temp.a467_id(701), pg_temp.a467_id(301), 'new', 'manual', 'open');
-GRANT EXECUTE ON FUNCTION pg_temp.a467_id(INTEGER) TO authenticated, service_role, anon;
-SELECT set_config('request.jwt.claims', (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.a467_id(101),
-  'claims', jsonb_build_object('sub', pg_temp.a467_id(101), 'role', 'authenticated'))) -> 'claims')::TEXT, TRUE);
+  VALUES (pg_temp.a468_id(801), pg_temp.a468_id(1), pg_temp.a468_id(701), pg_temp.a468_id(301), 'new', 'manual', 'open');
+GRANT EXECUTE ON FUNCTION pg_temp.a468_id(INTEGER) TO authenticated, service_role, anon;
+SELECT set_config('request.jwt.claims', (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.a468_id(101),
+  'claims', jsonb_build_object('sub', pg_temp.a468_id(101), 'role', 'authenticated'))) -> 'claims')::TEXT, TRUE);
 SET LOCAL ROLE authenticated;
-DO $a467_roles$
+DO $a468_roles$
 DECLARE r RECORD; published JSONB;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
-    (702, 302, 781, 'A467 sales', '["lead.read"]'::JSONB),
-    (703, 303, 791, 'A467 chat only', '["communication.read.full"]'::JSONB)) AS v(role_id, member, rq, label, keys)
+    (702, 302, 781, 'A468 sales', '["lead.read"]'::JSONB),
+    (703, 303, 791, 'A468 chat only', '["communication.read.full"]'::JSONB)) AS v(role_id, member, rq, label, keys)
   LOOP
-    PERFORM platform.staff_role_command(pg_temp.a467_id(1), pg_temp.a467_id(r.role_id), 0, 'create',
-      jsonb_build_object('label', r.label, 'description', 'Migration 467 synthetic role', 'permissionKeys', r.keys),
-      'A467 create role', pg_temp.a467_id(r.rq));
-    published := platform.staff_role_publish(pg_temp.a467_id(1), pg_temp.a467_id(r.role_id), 1,
-      platform.staff_role_impact(pg_temp.a467_id(1), pg_temp.a467_id(r.role_id), 1) ->> 'impactFingerprint',
-      'A467 publish role', pg_temp.a467_id(r.rq + 1));
-    PERFORM platform.staff_role_assignments_save(pg_temp.a467_id(1), pg_temp.a467_id(r.member), 1,
-      jsonb_build_array(jsonb_build_object('roleId', pg_temp.a467_id(r.role_id), 'scope',
-        jsonb_build_object('kind', 'organization', 'key', pg_temp.a467_id(1), 'resourceKind', NULL))),
-      jsonb_build_array(jsonb_build_object('roleId', pg_temp.a467_id(r.role_id), 'roleVersion', 2,
+    PERFORM platform.staff_role_command(pg_temp.a468_id(1), pg_temp.a468_id(r.role_id), 0, 'create',
+      jsonb_build_object('label', r.label, 'description', 'Migration 468 synthetic role', 'permissionKeys', r.keys),
+      'A468 create role', pg_temp.a468_id(r.rq));
+    published := platform.staff_role_publish(pg_temp.a468_id(1), pg_temp.a468_id(r.role_id), 1,
+      platform.staff_role_impact(pg_temp.a468_id(1), pg_temp.a468_id(r.role_id), 1) ->> 'impactFingerprint',
+      'A468 publish role', pg_temp.a468_id(r.rq + 1));
+    PERFORM platform.staff_role_assignments_save(pg_temp.a468_id(1), pg_temp.a468_id(r.member), 1,
+      jsonb_build_array(jsonb_build_object('roleId', pg_temp.a468_id(r.role_id), 'scope',
+        jsonb_build_object('kind', 'organization', 'key', pg_temp.a468_id(1), 'resourceKind', NULL))),
+      jsonb_build_array(jsonb_build_object('roleId', pg_temp.a468_id(r.role_id), 'roleVersion', 2,
         'bundleId', (published ->> 'bundleId')::UUID, 'bundleVersion', 1)),
-      'A467 grant', pg_temp.a467_id(r.rq + 2));
+      'A468 grant', pg_temp.a468_id(r.rq + 2));
   END LOOP;
 END
-$a467_roles$;
+$a468_roles$;
 RESET ROLE;
 SELECT set_config('request.jwt.claims', '', TRUE);
 
-SELECT platform_private.contract_template_seed_v1() AS a467_seeded \gset
-SELECT id AS a467_folder FROM platform_private.kb_nodes WHERE source_key = 'sales.contract_template' AND organization_id = pg_temp.a467_id(1) \gset
+SELECT platform_private.contract_template_seed_v1() AS a468_seeded \gset
+SELECT id AS a468_folder FROM platform_private.kb_nodes WHERE source_key = 'sales.contract_template' AND organization_id = pg_temp.a468_id(1) \gset
 
 -- (a) nothing yet
-SELECT pg_temp.a467_assert(pg_temp.a467_get(101) = '{"ok": null}'::JSONB, 'an empty folder gives NULL: ' || pg_temp.a467_get(101)::TEXT);
+SELECT pg_temp.a468_assert(pg_temp.a468_get(101) = '{"ok": null}'::JSONB, 'an empty folder gives NULL: ' || pg_temp.a468_get(101)::TEXT);
 
 -- Blobs: 901 the template (ready, clean), 902 another clean file, 903 not scanned, 904 over 5 MB, 905 in the subfolder.
 INSERT INTO platform_private.kb_blobs(id, organization_id, area, sha256, byte_size, owner_membership_id, state, scan_status)
 VALUES
-  (pg_temp.a467_id(901), pg_temp.a467_id(1), 'internal', repeat('a', 64), 1000, pg_temp.a467_id(301), 'ready', 'clean'),
-  (pg_temp.a467_id(902), pg_temp.a467_id(1), 'internal', repeat('b', 64), 2000, pg_temp.a467_id(301), 'ready', 'clean'),
-  (pg_temp.a467_id(903), pg_temp.a467_id(1), 'internal', repeat('c', 64), 1000, pg_temp.a467_id(301), 'uploading', 'pending'),
-  (pg_temp.a467_id(904), pg_temp.a467_id(1), 'internal', repeat('d', 64), 5242881, pg_temp.a467_id(301), 'ready', 'clean');
+  (pg_temp.a468_id(901), pg_temp.a468_id(1), 'internal', repeat('a', 64), 1000, pg_temp.a468_id(301), 'ready', 'clean'),
+  (pg_temp.a468_id(902), pg_temp.a468_id(1), 'internal', repeat('b', 64), 2000, pg_temp.a468_id(301), 'ready', 'clean'),
+  (pg_temp.a468_id(903), pg_temp.a468_id(1), 'internal', repeat('c', 64), 1000, pg_temp.a468_id(301), 'uploading', 'pending'),
+  (pg_temp.a468_id(904), pg_temp.a468_id(1), 'internal', repeat('d', 64), 5242881, pg_temp.a468_id(301), 'ready', 'clean');
 INSERT INTO platform_private.kb_blob_parts(blob_id, part_index, byte_size, sha256)
-  VALUES (pg_temp.a467_id(901), 0, 1000, repeat('a', 64)), (pg_temp.a467_id(902), 0, 2000, repeat('b', 64));
+  VALUES (pg_temp.a468_id(901), 0, 1000, repeat('a', 64)), (pg_temp.a468_id(902), 0, 2000, repeat('b', 64));
 
-CREATE FUNCTION pg_temp.a467_node(p_n INTEGER, p_parent UUID, p_kind TEXT, p_title TEXT, p_blob INTEGER, p_minutes INTEGER)
+CREATE FUNCTION pg_temp.a468_node(p_n INTEGER, p_parent UUID, p_kind TEXT, p_title TEXT, p_blob INTEGER, p_minutes INTEGER)
 RETURNS VOID LANGUAGE SQL AS $$
   INSERT INTO platform_private.kb_nodes(id, organization_id, area, parent_id, kind, title, blob_id, updated_by, updated_at)
-  VALUES (pg_temp.a467_id(p_n), pg_temp.a467_id(1), 'internal', p_parent, p_kind, p_title,
-    CASE WHEN p_blob IS NULL THEN NULL ELSE pg_temp.a467_id(p_blob) END, pg_temp.a467_id(301),
+  VALUES (pg_temp.a468_id(p_n), pg_temp.a468_id(1), 'internal', p_parent, p_kind, p_title,
+    CASE WHEN p_blob IS NULL THEN NULL ELSE pg_temp.a468_id(p_blob) END, pg_temp.a468_id(301),
     statement_timestamp() + make_interval(mins => p_minutes))
 $$;
-SELECT pg_temp.a467_node(401, :'a467_folder', 'file', 'Старый шаблон.docx', 901, 1);
-SELECT pg_temp.a467_assert((pg_temp.a467_get(101) #>> '{ok,title}') = 'Старый шаблон.docx', 'the only docx is the template');
-SELECT pg_temp.a467_node(402, :'a467_folder', 'file', 'Новый шаблон.DOCX', 902, 2);
-SELECT pg_temp.a467_node(403, :'a467_folder', 'file', 'Скан.pdf', 901, 9);
-SELECT pg_temp.a467_node(404, :'a467_folder', 'file', 'Не проверен.docx', 903, 9);
-SELECT pg_temp.a467_node(405, :'a467_folder', 'file', 'Слишком большой.docx', 904, 9);
-SELECT pg_temp.a467_node(406, :'a467_folder', 'folder', 'Архив версий', NULL, 9);
-SELECT pg_temp.a467_node(407, pg_temp.a467_id(406), 'file', 'Во вложенной.docx', 901, 9);
-SELECT pg_temp.a467_node(408, :'a467_folder', 'file', 'В архиве.docx', 901, 9);
-SELECT pg_temp.a467_node(409, :'a467_folder', 'file', 'Удалённый.docx', 901, 9);
-UPDATE platform_private.kb_nodes SET archived_at = now(), version = version + 1 WHERE id = pg_temp.a467_id(408);
-UPDATE platform_private.kb_nodes SET deleted_at = now(), version = version + 1 WHERE id = pg_temp.a467_id(409);
+SELECT pg_temp.a468_node(401, :'a468_folder', 'file', 'Старый шаблон.docx', 901, 1);
+SELECT pg_temp.a468_assert((pg_temp.a468_get(101) #>> '{ok,title}') = 'Старый шаблон.docx', 'the only docx is the template');
+SELECT pg_temp.a468_node(402, :'a468_folder', 'file', 'Новый шаблон.DOCX', 902, 2);
+SELECT pg_temp.a468_node(403, :'a468_folder', 'file', 'Скан.pdf', 901, 9);
+SELECT pg_temp.a468_node(404, :'a468_folder', 'file', 'Не проверен.docx', 903, 9);
+SELECT pg_temp.a468_node(405, :'a468_folder', 'file', 'Слишком большой.docx', 904, 9);
+SELECT pg_temp.a468_node(406, :'a468_folder', 'folder', 'Архив версий', NULL, 9);
+SELECT pg_temp.a468_node(407, pg_temp.a468_id(406), 'file', 'Во вложенной.docx', 901, 9);
+SELECT pg_temp.a468_node(408, :'a468_folder', 'file', 'В архиве.docx', 901, 9);
+SELECT pg_temp.a468_node(409, :'a468_folder', 'file', 'Удалённый.docx', 901, 9);
+UPDATE platform_private.kb_nodes SET archived_at = now(), version = version + 1 WHERE id = pg_temp.a468_id(408);
+UPDATE platform_private.kb_nodes SET deleted_at = now(), version = version + 1 WHERE id = pg_temp.a468_id(409);
 
 -- (a) + (b) the freshest .docx directly in the folder, with its parts
-SELECT pg_temp.a467_get(101) AS a467_admin \gset
-SELECT pg_temp.a467_assert((:'a467_admin'::JSONB #>> '{ok,title}') = 'Новый шаблон.DOCX', 'the freshest direct docx wins: ' || :'a467_admin');
-SELECT pg_temp.a467_assert((:'a467_admin'::JSONB #>> '{ok,blob,id}') = pg_temp.a467_id(902)::TEXT
-  AND (:'a467_admin'::JSONB #>> '{ok,blob,state}') = 'ready'
-  AND jsonb_array_length(:'a467_admin'::JSONB #> '{ok,blob,parts}') = 1, 'with the blob and its part: ' || :'a467_admin');
+SELECT pg_temp.a468_get(101) AS a468_admin \gset
+SELECT pg_temp.a468_assert((:'a468_admin'::JSONB #>> '{ok,title}') = 'Новый шаблон.DOCX', 'the freshest direct docx wins: ' || :'a468_admin');
+SELECT pg_temp.a468_assert((:'a468_admin'::JSONB #>> '{ok,blob,id}') = pg_temp.a468_id(902)::TEXT
+  AND (:'a468_admin'::JSONB #>> '{ok,blob,state}') = 'ready'
+  AND jsonb_array_length(:'a468_admin'::JSONB #> '{ok,blob,parts}') = 1, 'with the blob and its part: ' || :'a468_admin');
 
 -- (c) who can
-SELECT pg_temp.a467_assert(pg_temp.a467_get(102) = :'a467_admin'::JSONB, 'a member who reads the lead gets the same template');
-SELECT pg_temp.a467_assert(pg_temp.a467_get(u) ->> 'error' = '42501', 'refused user ' || u || ': ' || pg_temp.a467_get(u)::TEXT)
+SELECT pg_temp.a468_assert(pg_temp.a468_get(102) = :'a468_admin'::JSONB, 'a member who reads the lead gets the same template');
+SELECT pg_temp.a468_assert(pg_temp.a468_get(u) ->> 'error' = '42501', 'refused user ' || u || ': ' || pg_temp.a468_get(u)::TEXT)
   FROM unnest(ARRAY[103, 104, 106, 0, -1]) AS u;
-SELECT pg_temp.a467_assert(pg_temp.a467_get(101, 2) ->> 'error' = '42501', 'no template for the lead of another organization');
-SELECT pg_temp.a467_assert(pg_temp.a467_get(104, 2) ->> 'error' = '42501', 'another organization cannot borrow this lead');
-SELECT pg_temp.a467_assert(pg_temp.a467_get(101, 1, 999) ->> 'error' = '42501', 'an unknown lead is refused');
+SELECT pg_temp.a468_assert(pg_temp.a468_get(101, 2) ->> 'error' = '42501', 'no template for the lead of another organization');
+SELECT pg_temp.a468_assert(pg_temp.a468_get(104, 2) ->> 'error' = '42501', 'another organization cannot borrow this lead');
+SELECT pg_temp.a468_assert(pg_temp.a468_get(101, 1, 999) ->> 'error' = '42501', 'an unknown lead is refused');
 
 -- (d) the seed is not a command for staff
-SELECT pg_temp.a467_assert(pg_temp.a467_call(101, 'SELECT to_jsonb(platform_private.contract_template_seed_v1())') ->> 'error' = '42501',
+SELECT pg_temp.a468_assert(pg_temp.a468_call(101, 'SELECT to_jsonb(platform_private.contract_template_seed_v1())') ->> 'error' = '42501',
   'a signed-in member cannot run the seed');
 
-SELECT 'A467_CONTRACT_TEMPLATE_SUITE_PASSED' AS a467_suite_marker;
+SELECT 'A468_CONTRACT_TEMPLATE_SUITE_PASSED' AS a468_suite_marker;
 ROLLBACK;

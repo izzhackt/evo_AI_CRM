@@ -1,21 +1,21 @@
--- 467_platform_contract_template: «Договор» из карточки лида (решение владельца 26.12.2026: «пока это используй», с правкой
+-- 468_platform_contract_template: «Договор» из карточки лида (решение владельца 26.12.2026: «пока это используй», с правкой
 -- готового PDF). Шаблон — файл .docx в ОДНОЙ папке «Базы знаний» с кодом source_key = 'sales.contract_template'. В репозиторий
 -- он не попадает (в нём реквизиты компании): его кладёт и меняет администратор в «Базе знаний». Читает только сотрудник, которому
 -- виден конкретный лид (lead.read). Метки вида {client_name} подставляет сервер приложения.
--- Forward-only: повтор - a467_already_applied. Хук набора в scripts/test-runners/test-postgres-authorization.sh привязан к имени файла.
+-- Forward-only: повтор - a468_already_applied. Хук набора в scripts/test-runners/test-postgres-authorization.sh привязан к имени файла.
 BEGIN;
 
-DO $a467_guard$
+DO $a468_guard$
 BEGIN
   IF to_regprocedure('platform.contract_template_v1(uuid,uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a467_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a468_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.kb_nodes') IS NULL
      OR to_regprocedure('private.platform_can_read_canonical_lead(uuid,uuid)') IS NULL THEN
-    RAISE EXCEPTION 'a467_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a468_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
 END
-$a467_guard$;
+$a468_guard$;
 
 -- Пустая папка в «Внутренней базе EVO» каждой организации с активным администратором (как у «Быстрых ответов», 433):
 -- задать source_key в интерфейсе нельзя. Повторный вызов ничего не меняет и возвращает число созданных папок.

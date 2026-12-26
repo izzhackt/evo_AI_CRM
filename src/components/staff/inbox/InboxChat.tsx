@@ -361,7 +361,7 @@ export function InboxChat({
   tab,
   storageScope,
   mediaAttachmentContext,
-  assistant = null,
+  assistant: offeredAssistant = null,
   composerTask = null,
 }: Readonly<{
   conversationId: string;
@@ -436,7 +436,7 @@ export function InboxChat({
   // Чат Instagram (472): свой предел длины, без PDF и без ИИ.
   const instagram = chat.channel === "instagram";
   const textLimit = instagram ? INSTAGRAM_CHAT_TEXT_LIMIT : WHATSAPP_CHAT_TEXT_LIMIT;
-  const aiConfig = instagram ? null : assistant;
+  const assistant = instagram ? null : offeredAssistant;
   /** Строка поля ответа, куда окно ИИ ставит свою кнопку. */
   const [aiSlot, setAiSlot] = useState<HTMLElement | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -875,11 +875,11 @@ export function InboxChat({
             <Icon name="chevron-down" size={16} className="shrink-0" />
           </button>
         ) : null}
-        {aiConfig && canSend ? (
+        {assistant && canSend ? (
           <InboxAiAssistant
             conversationId={conversationId}
             latestInboundMessageId={chat.latestInboundMessageId}
-            config={aiConfig}
+            config={assistant}
             triggerSlot={aiSlot}
             fieldHasText={store.draft.trim() !== ""}
             onInsert={insertFromAssistant}
@@ -922,7 +922,7 @@ export function InboxChat({
           blocked={blocked}
           textareaRef={textarea}
           aiAdded={aiAdded > 0}
-          aiSlotRef={aiConfig ? setAiSlot : undefined}
+          aiSlotRef={assistant ? setAiSlot : undefined}
           noteToggle={chat.noteComposer || composerTask ? <>
             {chat.noteComposer ? <InboxNoteToggle open={noteOpen} onToggle={() => setNoteOpen((value) => !value)} /> : null}
             {composerTask}

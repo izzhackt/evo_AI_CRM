@@ -8,6 +8,8 @@ import { LeadSheetNext } from "@/components/staff/pipeline-next/LeadSheetNext";
 import { PipelineBoardGrid } from "@/components/staff/pipeline-next/PipelineBoardGrid";
 import { PipelineClosedNotice, type ClosedNotice } from "@/components/staff/pipeline-next/PipelineClosedNotice";
 import { PipelineColumn } from "@/components/staff/pipeline-next/PipelineColumn";
+import { OwnerToneProvider } from "@/components/staff/pipeline-next/OwnerDot";
+import { ownerToneOrder } from "@/components/staff/pipeline-next/owner-tone";
 import { PipelineNoResults } from "@/components/staff/pipeline-next/PipelineNoResults";
 import { boardColumns, boardHrefOf, COLUMN_STEP, decisionStages, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import type { PipelineLead, PipelineStage, PipelineStageKey } from "@/components/staff/pipeline-next/types";
@@ -60,6 +62,9 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHav
   const href = (patch: Readonly<Record<string, string | null>>) => boardHrefOf(pathname, search?.toString() ?? "", patch);
   // Сколько карточек открыто в каждой рабочей колонке «Всех этапов» (сверх первых 20); «Показать ещё» ставит фокус на первую новую.
   const [shown, setShown] = useState<Readonly<Partial<Record<string, number>>>>({});
+  // Цвет ответственного — по месту в списке ответственных продаж и тех, кто уже ведёт лиды на доске: у двух людей цвета не совпадают.
+  const toneOrder = ownerToneOrder([...ownerOptions.map((option) => option.membershipId),
+    ...leads.flatMap((lead) => (lead.workflow.currentOwnerMembershipId ? [lead.workflow.currentOwnerMembershipId] : []))]);
   const columns = boardColumns(stages, leads, filteredStage, handedExpanded, shown, selectedId);
   const showMore = (key: string, before: number) => {
     setShown((current) => ({ ...current, [key]: before + COLUMN_STEP }));
@@ -117,14 +122,14 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHav
         </p>
       ) : null}
       {noResults ? <PipelineNoResults query={query} filtered={filtered} stage={filteredStage} leads={leads} handedFound={handedFound} href={href} resetHref={resetHref} />
-      : <PipelineBoardGrid focus={filteredStage} columns={columns.length} chips={readFiltered}>
+      : <OwnerToneProvider order={toneOrder}><PipelineBoardGrid focus={filteredStage} columns={columns.length} chips={readFiltered}>
         {columns.map((column) => (
           <PipelineColumn key={column.stage.key} column={column} spread={filteredStage !== "all"} selectedId={selectedId} showOwner={showOwner} today={today}
             hrefFor={(lead) => href({ lead: lead.id })} openLead={openLead} handedExpanded={handedExpanded}
             handedHref={(expanded) => href({ handed: expanded ? "all" : null })}
             onMore={() => showMore(column.stage.key, column.visible.length)} stageHref={href({ stage: column.stage.key, lead: null })} />
         ))}
-      </PipelineBoardGrid>}
+      </PipelineBoardGrid></OwnerToneProvider>}
       {last ? (
         <LeadSheetNext lead={last} open={selected !== null} today={today} stage={stageOf(last)} workflowStages={decisionStages(stages)} ownerOptions={ownerOptions}
           ownerOptionsHaveMore={ownerOptionsHaveMore} actor={actor} actorMembershipId={actorMembershipId} requestId={requestIds[last.id] ?? ""}

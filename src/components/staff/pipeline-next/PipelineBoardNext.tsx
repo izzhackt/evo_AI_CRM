@@ -11,12 +11,14 @@ import { PipelineColumn } from "@/components/staff/pipeline-next/PipelineColumn"
 import { OwnerToneProvider } from "@/components/staff/pipeline-next/OwnerDot";
 import { ownerToneOrder } from "@/components/staff/pipeline-next/owner-tone";
 import { PipelineNoResults } from "@/components/staff/pipeline-next/PipelineNoResults";
+import { UnsortedColumn } from "@/components/staff/pipeline-next/UnsortedColumn";
 import { boardColumns, boardHrefOf, COLUMN_STEP, decisionStages, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import type { PipelineLead, PipelineStage, PipelineStageKey } from "@/components/staff/pipeline-next/types";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import type { LeadClosureReceipt } from "@/lib/platform-closure-contract";
 import type { PlatformSalesOwnerOption } from "@/lib/platform-sales-contract";
 import { pipelineReturnHref } from "@/lib/v3/pipeline-return";
+import type { SalesUnsorted } from "@/lib/v3/sales-unsorted";
 import { pipelineWords } from "@/lib/v3/wording";
 
 const CLOSED_HREF = "/pipeline?view=closed";
@@ -34,7 +36,7 @@ function pushState(event: MouseEvent<HTMLAnchorElement>, href: string): boolean 
  * адреса (`stage`, `lead`, `handed`, фильтры) и request_id — те же, что у прежней доски (`Pipeline.tsx`); перетаскивания в продажах
  * нет (этап меняет форма решения в панели), поэтому и здесь его нет.
  */
-export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHaveMore, actor, actorMembershipId, requestIds, handedExpanded, filteredStage, showOwner, today }: Readonly<{
+export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHaveMore, actor, actorMembershipId, requestIds, handedExpanded, filteredStage, showOwner, today, unsorted = null }: Readonly<{
   stages: readonly PipelineStage[];
   leads: readonly PipelineLead[];
   ownerOptions: readonly PlatformSalesOwnerOption[];
@@ -46,6 +48,8 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHav
   filteredStage: PipelineStageKey | "all";
   showOwner: boolean;
   today: string;
+  /** «Неразобранное»: колонка перед этапами; `null` — роли не положена или фильтры её убрали. */
+  unsorted?: (SalesUnsorted & Readonly<{ requestIds: Readonly<Record<string, string>> }>) | null;
 }>) {
   const search = useSearchParams();
   const pathname = usePathname() ?? "/pipeline";
@@ -62,10 +66,12 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHav
   const href = (patch: Readonly<Record<string, string | null>>) => boardHrefOf(pathname, search?.toString() ?? "", patch);
   // Сколько карточек открыто в каждой рабочей колонке «Всех этапов» (сверх первых 20); «Показать ещё» ставит фокус на первую новую.
   const [shown, setShown] = useState<Readonly<Partial<Record<string, number>>>>({});
+  // Неразобранные стоят в своей колонке, а не второй раз в «Лид распределён» (админ видит их и среди лидов).
+  const waiting = new Set(unsorted?.rows.map((row) => row.leadId));
   // Цвет ответственного — по месту в списке ответственных продаж и тех, кто уже ведёт лиды на доске: у двух людей цвета не совпадают.
   const toneOrder = ownerToneOrder([...ownerOptions.map((option) => option.membershipId),
     ...leads.flatMap((lead) => (lead.workflow.currentOwnerMembershipId ? [lead.workflow.currentOwnerMembershipId] : []))]);
-  const columns = boardColumns(stages, leads, filteredStage, handedExpanded, shown, selectedId);
+  const columns = boardColumns(stages, leads.filter((lead) => !waiting.has(lead.id)), filteredStage, handedExpanded, shown, selectedId);
   const showMore = (key: string, before: number) => {
     setShown((current) => ({ ...current, [key]: before + COLUMN_STEP }));
     requestAnimationFrame(() => rootRef.current?.querySelectorAll<HTMLElement>(`[data-stage="${key}"] a[data-lead-link]`)[before]?.focus());
@@ -76,7 +82,7 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHav
   // вместе со сроком, назначением и ответственным — если выбраны и они, так и сказано, а сброс снимает всё сразу.
   const query = search?.get("q")?.trim() ?? "";
   const filtered = ["due", "assignment", "owner"].some((key) => { const value = search?.get(key)?.trim(); return Boolean(value) && value !== "all"; });
-  const noResults = query !== "" && columns.every((column) => column.inStage.length === 0);
+  const noResults = query !== "" && !unsorted?.total && columns.every((column) => column.inStage.length === 0);
   // Переданных нет в «Всех этапах» — у них свой пункт в «Фильтрах» и своя ссылка (слова и остальные ссылки — в `PipelineNoResults`).
   const handedFound = noResults && filteredStage !== "handed_off" && leads.some((lead) => lead.stageKey === "handed_off");
   const resetHref = href({ q: null, stage: null, due: null, assignment: null, owner: null, lead: null });
@@ -122,7 +128,8 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, ownerOptionsHav
         </p>
       ) : null}
       {noResults ? <PipelineNoResults query={query} filtered={filtered} stage={filteredStage} leads={leads} handedFound={handedFound} href={href} resetHref={resetHref} />
-      : <OwnerToneProvider order={toneOrder}><PipelineBoardGrid focus={filteredStage} columns={columns.length} chips={readFiltered}>
+      : <OwnerToneProvider order={toneOrder}><PipelineBoardGrid focus={filteredStage} columns={columns.length + (unsorted ? 1 : 0)} chips={readFiltered}>
+        {unsorted ? <UnsortedColumn unsorted={unsorted} requestIds={unsorted.requestIds} today={today} /> : null}
         {columns.map((column) => (
           <PipelineColumn key={column.stage.key} column={column} spread={filteredStage !== "all"} selectedId={selectedId} showOwner={showOwner} today={today}
             hrefFor={(lead) => href({ lead: lead.id })} openLead={openLead} handedExpanded={handedExpanded}

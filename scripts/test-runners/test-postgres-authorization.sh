@@ -8694,6 +8694,31 @@ SQL
       exit 1
     fi
   fi
+  # «Неразобранное» (migration 470, владелец 26.12.2026). Matched by name. A second apply refuses (a470_already_applied),
+  # then the suite: a new chat without a rotation waits for a manager, managers see and take it, nobody else does.
+  if [[ "$(basename "$migration")" == *_platform_sales_unsorted.sql ]]; then
+    t470_again_log="$(mktemp -t evo-t470-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t470_again_log" 2>&1; then
+      echo "migration 470 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a470_already_applied" "$t470_again_log"; then
+      echo "a second apply of migration 470 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t470_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t470_again_log"
+    unsorted_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_sales_unsorted.sql </dev/null)"
+    printf '%s\n' "$unsorted_log"
+    if ! grep -q 'A470_SALES_UNSORTED_SUITE_PASSED' <<<"$unsorted_log"; then
+      echo "platform_sales_unsorted.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Помощник в чате на Claude Haiku 5.5» (migration 468, владелец 26.12.2026). Matched by name. A second apply refuses
   # (a468_already_applied), then the suite: price and defaults, settings rules, the agent's writes with a claude model.
   if [[ "$(basename "$migration")" == *_platform_ai_agent_claude.sql ]]; then

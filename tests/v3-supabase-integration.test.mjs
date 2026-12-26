@@ -121,6 +121,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "sales-register-page.ts", // «Отчёт продаж»: общие чтения прежнего и «Нового вида» (27.10.2026)
     "sales-register-source.ts",
     "sales-stage.ts",
+    "sales-unsorted-source.ts", // «Неразобранное» в воронке продаж (26.12.2026)
+    "sales-unsorted.ts", // «Неразобранное» в воронке продаж (26.12.2026)
     "settings-health.ts", // #1064 (26.09.2026)
     "settings-journal-contract.ts",
     "settings-next-journal.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
@@ -241,6 +243,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "sales-handoff-source.ts",
     "sales-numbers-source.ts",
     "sales-register-source.ts",
+    "sales-unsorted-source.ts", // «Неразобранное» в воронке продаж (26.12.2026)
     "settings-source.ts",
     "staff-notification-source.ts",
     "staff-own-directions-source.ts", // свои направления сотрудника (393, 04.12.2026): RPC сотрудника от его имени

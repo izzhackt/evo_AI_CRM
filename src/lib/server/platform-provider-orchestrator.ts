@@ -24,6 +24,8 @@ import {
   resolvePlatformWazzupProvider,
   type PlatformWazzupProvider,
 } from "./platform-wazzup-provider.ts";
+import { resolveQuickReplyFileUrl, type QuickReplyFileUrlResolver } from "./quick-replies-outbound.ts";
+import { QUICK_REPLY_FILE_PREFIX } from "../v3/quick-replies.ts";
 
 export type PlatformManualWhatsAppSendExecutionResult =
   | Readonly<{
@@ -58,6 +60,12 @@ export type PlatformWazzupProviderResolver = (
   serviceClient: PlatformProviderRpcClient,
   organizationId: string,
 ) => Promise<PlatformWazzupProvider>;
+
+export type PlatformManualSendDependencies = Readonly<{
+  createWahaProvider?: PlatformWahaProviderFactory;
+  resolveWazzupProvider?: PlatformWazzupProviderResolver;
+  resolveQuickReplyFile?: QuickReplyFileUrlResolver;
+}>;
 
 function claimMatchesAuthorization(
   claim: Extract<
@@ -111,10 +119,7 @@ export async function executePlatformManualWhatsAppSend(
     claimRequestId: string;
     completionRequestId: string;
   }>,
-  dependencies: Readonly<{
-    createWahaProvider?: PlatformWahaProviderFactory;
-    resolveWazzupProvider?: PlatformWazzupProviderResolver;
-  }> = {},
+  dependencies: PlatformManualSendDependencies = {},
   options: Readonly<{ quoteSource?: boolean }> = {},
 ): Promise<PlatformManualWhatsAppSendExecutionResult> {
   const authorization = input.authorization;
@@ -156,10 +161,7 @@ export async function sendClaimedManualWhatsApp(
   >,
   authorization: PlatformManualWhatsAppSendAuthorization,
   completionRequestId: string,
-  dependencies: Readonly<{
-    createWahaProvider?: PlatformWahaProviderFactory;
-    resolveWazzupProvider?: PlatformWazzupProviderResolver;
-  }> = {},
+  dependencies: PlatformManualSendDependencies = {},
   options: Readonly<{ quoteSource?: boolean }> = {},
 ): Promise<Extract<PlatformManualWhatsAppSendExecutionResult, { status: "finished" }>> {
   let finishInput: Parameters<typeof finishManualWhatsAppSend>[1];
@@ -178,19 +180,25 @@ export async function sendClaimedManualWhatsApp(
     };
   } else {
     try {
+      // PDF из быстрых ответов (миграция 462): подпись «📎 имя.pdf» стоит за подготовленной отправкой — тогда провайдеру идёт
+      // ссылка на файл. Не нашли или не получилась ссылка — ничего не отправлено; вместо файла подпись текстом не уходит.
+      const fileUrl = claim.finalText.startsWith(QUICK_REPLY_FILE_PREFIX)
+        ? await (dependencies.resolveQuickReplyFile ?? resolveQuickReplyFileUrl)(
+            serviceClient, claim.organizationId, claim.manualSendAuthorizationId,
+          ).catch(() => { throw new PlatformWazzupProviderError("file_unavailable", "failed"); })
+        : null;
+      if (fileUrl !== null && claim.transport !== "wazzup") throw new PlatformWazzupProviderError("file_unavailable", "failed");
       // Один вызов провайдера на захват: Wazzup (миграция 424) или WAHA; запись результата и права те же.
       const providerResult = claim.transport === "wazzup"
         ? await (dependencies.resolveWazzupProvider ?? resolvePlatformWazzupProvider)(
             serviceClient,
             claim.organizationId,
-          ).then((wazzup) =>
-            wazzup.sendText({
-              channelId: claim.wazzupChannelId,
-              chatId: claim.rawChatId,
-              text: claim.finalText,
-              crmMessageId: claim.workItemId,
-            }),
-          )
+          ).then((wazzup) => {
+            const to = { channelId: claim.wazzupChannelId, chatId: claim.rawChatId, crmMessageId: claim.workItemId };
+            return fileUrl === null
+              ? wazzup.sendText({ ...to, text: claim.finalText })
+              : wazzup.sendFile({ ...to, contentUri: fileUrl });
+          })
         : await (async () => {
             const runtime = await resolveManualSendWahaRuntime(
               serviceClient,

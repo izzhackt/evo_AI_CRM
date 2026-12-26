@@ -9,8 +9,11 @@ export const QUICK_REPLIES_FOLDER_CODE = "inbox.quick_replies";
 /** Предел текста одного сообщения WhatsApp (как `WHATSAPP_CHAT_TEXT_LIMIT`). */
 export const QUICK_REPLY_BODY_LIMIT = 3000;
 export const QUICK_REPLY_MENU_LIMIT = 50;
+/** Начало подписи отправленного PDF: «📎 имя.pdf» (миграция 462). Так сервер узнаёт, что за отправкой стоит файл. */
+export const QUICK_REPLY_FILE_PREFIX = "📎 ";
 
-export type QuickReply = Readonly<{ id: string; title: string; body: string }>;
+/** `pdf` — презентация из той же папки: текста у неё нет, она прикладывается к сообщению. */
+export type QuickReply = Readonly<{ id: string; title: string; body: string; pdf?: true }>;
 export type SlashTrigger = Readonly<{ start: number; end: number; query: string }>;
 
 /** Терпимое чтение: чужие поля и битые строки пропускаются, не ломая список. */
@@ -22,6 +25,17 @@ export function parseQuickReplies(raw: unknown): QuickReply[] {
     if (typeof id !== "string" || typeof title !== "string" || typeof body !== "string") return [];
     if (!title.trim() || !body.trim() || body.length > QUICK_REPLY_BODY_LIMIT) return [];
     return [{ id, title: title.trim(), body }];
+  });
+}
+
+export function parseQuickReplyFiles(raw: unknown): QuickReply[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item): QuickReply[] => {
+    if (!item || typeof item !== "object") return [];
+    const { id, title } = item as Record<string, unknown>;
+    return typeof id === "string" && typeof title === "string" && title.trim()
+      ? [{ id, title: title.trim(), body: "", pdf: true }]
+      : [];
   });
 }
 

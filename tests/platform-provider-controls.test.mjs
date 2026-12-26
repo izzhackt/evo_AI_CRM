@@ -8,29 +8,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+// Одно сообщение на клик, ответ только на последнее сообщение клиента и без получателя из браузера проверяет поведением
+// настоящий чат в Chromium: tests/v3-quick-replies-send.test.mjs.
 const chat = read("src/components/staff/inbox/InboxChat.tsx");
 const composer = read("src/components/staff/inbox/InboxComposer.tsx");
 const page = read("src/app/(staff)/inbox/page.tsx");
 const inboxSource = read("src/lib/v3/inbox-source.ts");
 // W3 (Wazzup): порядок причин «нельзя ответить» - чистое правило `replyAccessFor`, его же проверяют тесты Wazzup по значениям.
 const replyRules = read("src/lib/v3/whatsapp-chat.ts");
-
-test("the chat sends through the one reviewed server action, one request id per message", () => {
-  assert.match(chat, /sendPlatformWhatsAppMessageAction\(\{\s*conversationId,\s*sourceMessageId: next\.sourceMessageId,\s*requestId: next\.requestId,\s*text: next\.text,\s*\}\)/u);
-  assert.match(chat, /requestId: crypto\.randomUUID\(\)/u);
-  assert.match(chat, /sourceMessageId: chat\.latestInboundMessageId/u, "reply-only: the source is the latest customer message");
-  assert.doesNotMatch(chat, /useActionState|confirm_send|confirmSend|Gemini|proposal/iu);
-  assert.doesNotMatch(`${chat}\n${composer}`, /recipient|rawChatId|wahaMessageId|session_name|phone_number/iu);
-});
-
-test("a lost answer is retried with the same request id; the queue sends one message at a time", () => {
-  assert.match(chat, /if \(!canSend \|\| store\.inFlight\.length > 0\) return;\s*const next = store\.local\.find\(\(item\) => item\.state === "sending"\);/u);
-  assert.match(chat, /function retry\(requestId: string\)/u);
-  assert.match(chat, /CONNECTION_LOST_COPY/u);
-  assert.match(chat, /WHATSAPP_CHAT_PENDING_LIMIT/u);
-  // The draft and the pending sends survive a reload (localStorage via the chat store).
-  assert.match(read("src/components/staff/inbox/chat-store.ts"), /window\.localStorage\.setItem\(key, JSON\.stringify\(\{ draft: next\.draft, local: next\.local \}\)\)/u);
-});
 
 test("an unknown result is checked for THAT attempt without a resend", () => {
   assert.match(chat, /reconcilePlatformWhatsAppSendAction\(\{\s*conversationId,\s*attemptId,\s*requestId: crypto\.randomUUID\(\),\s*\}\)/u);

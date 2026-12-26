@@ -203,7 +203,7 @@ test("the client can reach only the four allowed calls: channels, webhooks (GET 
     : url.endsWith("/v3/message") ? jsonResponse({ messageId: "wz-1", chatId: "996000000001" }, 201)
       : jsonResponse({ webhooksUri: null, subscriptions: {} })));
   const client = createWazzupClient({ apiKey: SYNTH_KEY, fetchImpl });
-  assert.deepEqual(Object.keys(client).sort(), ["getWebhooks", "listChannels", "patchWebhooks", "sendMessage"]);
+  assert.deepEqual(Object.keys(client).sort(), ["getWebhooks", "listChannels", "patchWebhooks", "sendFile", "sendMessage"]);
   await client.listChannels();
   await client.getWebhooks();
   await client.patchWebhooks({ webhooksUri: URI_WITH_TOKEN, subscriptions: { messagesAndStatuses: true, contactsAndDealsCreation: false, channelsUpdates: true, templateStatus: false } });

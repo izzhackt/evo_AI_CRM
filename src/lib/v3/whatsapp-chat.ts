@@ -339,6 +339,9 @@ export type WhatsAppChatSendStatus =
   | "duplicate"
   | "not_ready"
   | "receive_only"
+  | "file_gone"
+  /** Решает браузер: PDF не отправлен — текст перед ним не подтверждён или чат покинули. */
+  | "file_held"
   | "forbidden"
   | "invalid"
   | "unavailable";
@@ -366,6 +369,8 @@ export const SEND_REFUSAL_COPY: Readonly<Partial<Record<WhatsAppChatSendStatus, 
   duplicate: "Такое же сообщение выше ещё не дошло до итога — дождитесь его или нажмите «Проверить» у него.",
   not_ready: "WhatsApp сейчас не принимает отправку из CRM. Текст сохранён — попробуйте позже.",
   receive_only: "WhatsApp подключён только на чтение: ответьте клиенту из amoCRM или Wazzup. Текст остался в поле.",
+  file_gone: "Этот PDF убрали или заменили в быстрых ответах. Проверьте в переписке, не ушёл ли он раньше, и только потом выберите файл заново через «/».",
+  file_held: "PDF не отправлен. Проверьте переписку и нажмите «Отправить», если он ещё нужен.",
   forbidden: "Отправка недоступна: права на этот чат изменились. Обновите страницу.",
   invalid: "Сообщение не прошло проверку. Уберите лишние знаки и отправьте ещё раз.",
 });
@@ -397,7 +402,43 @@ export type LocalChatSend = Readonly<{
   refusal: WhatsAppChatSendStatus | null;
   /** Сколько раз сервер ответил «ждёт очереди» подряд. */
   queuedAnswers: number;
+  /** PDF из быстрых ответов (миграция 462): тогда `text` — только подпись пузыря, а на сервер идёт файл. */
+  file?: ChatAttachment | null;
+  /** requestId текста, написанного вместе с PDF: пока он не подтверждён, файл не идёт. */
+  after?: string | null;
+  /** Уже уходила на сервер: его итог может быть записан, повтор только тем же requestId. */
+  dispatched?: boolean;
+  /** Повтор записанной сервером отправки по кнопке (она может оказаться файлом). */
+  resent?: boolean;
 }>;
+
+/**
+ * Уходит только по нажатию в открытом сейчас чате: приложенный PDF и повтор по кнопке. Узнаётся по пометкам, а не по тексту:
+ * обычное сообщение может начинаться с любых знаков.
+ */
+export function needsPress(item: Readonly<{ file?: ChatAttachment | null; resent?: boolean }>): boolean {
+  return Boolean(item.file) || item.resent === true;
+}
+
+type ChatFiles = Readonly<{ file?: ChatAttachment | null; local: readonly LocalChatSend[] }>;
+
+/**
+ * Не отправленный PDF возвращается к полю — решает человек. Если к полю уже приложен другой файл, этот остаётся в ленте
+ * строкой «не отправлен».
+ */
+export function holdFileSend<State extends ChatFiles>(state: State, requestId: string): State {
+  const item = state.local.find((entry) => entry.requestId === requestId);
+  if (!item) return state;
+  if (item.file && !state.file) return { ...state, file: item.file, local: state.local.filter((entry) => entry !== item) };
+  return {
+    ...state,
+    local: state.local.map((entry) => entry === item
+      ? { ...entry, state: "refused" as const, refusal: "file_held" as const, after: null } : entry),
+  };
+}
+
+/** PDF, приложенный к полю ответа: id файла в папке быстрых ответов и его название. */
+export type ChatAttachment = Readonly<{ nodeId: string; title: string }>;
 
 export type OutgoingBubble = Readonly<{
   key: string;
@@ -417,6 +458,10 @@ export type OutgoingBubble = Readonly<{
   readback: InboxChatAttempt["readback"];
   readbackSettled: boolean;
   refusal: WhatsAppChatSendStatus | null;
+  /** Почему сервер записал отказ (только у записанной попытки). */
+  failureCode?: string | null;
+  /** Это PDF: его подпись не возвращается в поле. */
+  isFile: boolean;
   /** Отправка этого браузера (её можно повторить тем же запросом или убрать). */
   localRequestId: string | null;
   /** Автор может повторить записанную сервером отправку тем же запросом (с любого устройства). */
@@ -436,6 +481,8 @@ export function outgoingBubbles(
   messageIds: ReadonlySet<string>,
   inFlight: ReadonlySet<string> = new Set(),
   now: number = Number.NaN,
+  /** requestId отправок этого браузера, которые были файлом (сервер в ленте этого не говорит). */
+  files: ReadonlySet<string> = new Set(),
 ): readonly OutgoingBubble[] {
   const serverRequests = new Set(attempts.flatMap((attempt) => (attempt.requestId ? [attempt.requestId] : [])));
   const localByRequest = new Map(local.map((item) => [item.requestId, item]));
@@ -467,6 +514,9 @@ export function outgoingBubbles(
       readback: attempt.readback,
       readbackSettled: attempt.readbackSettled,
       refusal: null,
+      failureCode: attempt.failureCode,
+      isFile: attempt.failureCode === "file_unavailable" || Boolean(mine?.file)
+        || (attempt.requestId !== null && files.has(attempt.requestId)),
       localRequestId: mine ? mine.requestId : null,
       resend: attempt.authorIsViewer && attempt.requestId
         ? Object.freeze({ requestId: attempt.requestId, sourceMessageId: attempt.sourceMessageId })
@@ -488,6 +538,7 @@ export function outgoingBubbles(
       readback: null,
       readbackSettled: false,
       refusal: item.refusal,
+      isFile: Boolean(item.file) || files.has(item.requestId),
       localRequestId: item.requestId,
       resend: null,
     }));

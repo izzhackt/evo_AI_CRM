@@ -17,6 +17,7 @@ const UNSAFE_CONTROL_CHARACTER_PATTERN = /[\u0000-\u0009\u000b-\u001f\u007f]/;
 export const PLATFORM_WHATSAPP_TEXT_LIMIT = 3_000;
 
 const SEND_KEYS = Object.freeze(["conversationId", "sourceMessageId", "requestId", "text"]);
+const FILE_SEND_KEYS = Object.freeze(["conversationId", "sourceMessageId", "requestId", "nodeId"]);
 const RECONCILE_KEYS = Object.freeze(["conversationId", "attemptId", "requestId"]);
 
 export type PlatformWhatsAppChatSendInput = Readonly<{
@@ -73,6 +74,20 @@ export function parsePlatformWhatsAppChatSendInput(
     return null;
   }
   return Object.freeze({ conversationId, sourceMessageId, requestId, text });
+}
+
+/** PDF из быстрых ответов: браузер называет только чат, сообщение клиента, свой ключ и файл. Имя и ссылку даёт сервер. */
+export function parsePlatformWhatsAppChatFileInput(
+  value: unknown,
+): Readonly<{ conversationId: string; sourceMessageId: string; requestId: string; nodeId: string }> | null {
+  const record = exactRecord(value, FILE_SEND_KEYS);
+  if (record === null) return null;
+  const conversationId = normalizedUuid(record.conversationId);
+  const sourceMessageId = normalizedUuid(record.sourceMessageId);
+  const requestId = normalizedUuid(record.requestId);
+  const nodeId = normalizedUuid(record.nodeId);
+  if (conversationId === null || sourceMessageId === null || requestId === null || nodeId === null) return null;
+  return Object.freeze({ conversationId, sourceMessageId, requestId, nodeId });
 }
 
 export function parsePlatformWhatsAppChatReconcileInput(

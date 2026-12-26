@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import type { LocalChatSend } from "@/lib/v3/whatsapp-chat";
+import type { ChatAttachment, LocalChatSend } from "@/lib/v3/whatsapp-chat";
 
 /**
  * Черновик и очередь отправки одного чата в этом браузере (решение владельца
@@ -17,7 +17,11 @@ import type { LocalChatSend } from "@/lib/v3/whatsapp-chat";
  */
 export type ChatStoreState = Readonly<{
   draft: string;
+  /** Приложенный PDF из «/», ещё не отправленный. */
+  file?: ChatAttachment | null;
   local: readonly LocalChatSend[];
+  /** requestId последних отправок, бывших файлом: пузырь с сервера этого не говорит. */
+  files?: readonly string[];
   /** Идут на сервер прямо сейчас (не сохраняется). */
   inFlight: readonly string[];
   storageError: boolean;
@@ -28,6 +32,12 @@ const cache = new Map<string, ChatStoreState>();
 const listeners = new Map<string, Set<() => void>>();
 
 const STATES = new Set(["sending", "queued", "stuck", "lost", "sent", "unknown", "rejected", "refused"]);
+
+function parseAttachment(value: unknown): ChatAttachment | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { nodeId, title } = value as Record<string, unknown>;
+  return typeof nodeId === "string" && typeof title === "string" ? Object.freeze({ nodeId, title }) : null;
+}
 
 function parseLocal(value: unknown): LocalChatSend | null {
   if (typeof value !== "object" || value === null) return null;
@@ -48,6 +58,10 @@ function parseLocal(value: unknown): LocalChatSend | null {
     refusal: typeof item.refusal === "string" ? item.refusal as LocalChatSend["refusal"] : null,
     queuedAnswers: typeof item.queuedAnswers === "number" && Number.isSafeInteger(item.queuedAnswers) && item.queuedAnswers >= 0
       ? item.queuedAnswers : 0,
+    file: parseAttachment(item.file),
+    after: typeof item.after === "string" ? item.after : null,
+    dispatched: item.dispatched === true,
+    resent: item.resent === true,
   });
 }
 
@@ -55,13 +69,15 @@ function load(key: string): ChatStoreState {
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return EMPTY;
-    const parsed = JSON.parse(raw) as { draft?: unknown; local?: unknown };
+    const parsed = JSON.parse(raw) as { draft?: unknown; file?: unknown; local?: unknown; files?: unknown };
     const local = Array.isArray(parsed.local)
       ? parsed.local.map(parseLocal).filter((item): item is LocalChatSend => item !== null).slice(-20)
       : [];
     return Object.freeze({
       draft: typeof parsed.draft === "string" ? parsed.draft : "",
+      file: parseAttachment(parsed.file),
       local: Object.freeze(local),
+      files: Array.isArray(parsed.files) ? parsed.files.filter((id): id is string => typeof id === "string").slice(-20) : [],
       inFlight: Object.freeze([]),
       storageError: false,
     });
@@ -84,8 +100,11 @@ export function writeChatStore(key: string, update: (previous: ChatStoreState) =
   let next = update(previous);
   if (next === previous) return;
   try {
-    if (next.draft === "" && next.local.length === 0) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, JSON.stringify({ draft: next.draft, local: next.local }));
+    if (next.draft === "" && !next.file && next.local.length === 0 && !next.files?.length) window.localStorage.removeItem(key);
+    else {
+      const files = next.files?.length ? next.files : undefined;
+      window.localStorage.setItem(key, JSON.stringify({ draft: next.draft, file: next.file ?? undefined, local: next.local, files }));
+    }
     if (next.storageError) next = Object.freeze({ ...next, storageError: false });
   } catch {
     next = Object.freeze({ ...next, storageError: true });

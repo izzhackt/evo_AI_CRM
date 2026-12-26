@@ -15,6 +15,8 @@ BEGIN
   IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A476: %', message; END IF;
 END
 $$;
+-- The tool runs as service_role, which needs the temp helper it is called with.
+GRANT EXECUTE ON FUNCTION pg_temp.a476_id(INTEGER) TO service_role;
 CREATE FUNCTION pg_temp.a476_settings() RETURNS TEXT LANGUAGE plpgsql AS $$
 DECLARE r JSONB;
 BEGIN

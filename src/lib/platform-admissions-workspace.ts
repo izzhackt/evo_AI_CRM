@@ -430,7 +430,7 @@ export type PlatformAdmissionsTaskTarget = Readonly<{
   organizationId: string;
   studentCaseId: string;
   task: PlatformAdmissionsTaskQueueRow;
-  /** Подробности задачи (476); их нет у задач без описания. */
+  /** Подробности задачи (478); их нет у задач без описания. */
   description: string | null;
   assignees: readonly PlatformAdmissionsTaskAssignee[];
   capabilities: Readonly<{ canAssign: boolean; canChangeVisibility: boolean; canReadCase: boolean }>;

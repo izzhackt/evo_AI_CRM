@@ -522,6 +522,15 @@ export function normalizeAiLabProposal(value: unknown): AiLabProposal {
   });
 }
 
+/**
+ * Ответ Лаборатории хранится прямо от агента, без `live`, который ответу чата добавляет база. Источники
+ * только что найдены поиском, а он берёт лишь действующие документы, — без этого все они «заменены».
+ */
+function withLiveSources(answer: unknown): unknown {
+  if (!isObject(answer) || !Array.isArray(answer.sources)) return answer;
+  return { ...answer, sources: answer.sources.map((source) => (isObject(source) ? { live: true, ...source } : source)) };
+}
+
 /** `ai_agent_lab_v1` (273): своя проверка сотрудника и его предложение. */
 export function normalizeAiLabState(value: unknown): AiLabState {
   if (!isObject(value) || typeof value.canManage !== "boolean") return invalid();
@@ -533,7 +542,7 @@ export function normalizeAiLabState(value: unknown): AiLabState {
     session = Object.freeze({
       revision: smallInt(raw.revision, Number.MAX_SAFE_INTEGER) ?? 0,
       question: text(payload.question, 4000),
-      answer: payload.answer === null || payload.answer === undefined ? null : normalizeResult(payload.answer),
+      answer: payload.answer === null || payload.answer === undefined ? null : normalizeResult(withLiveSources(payload.answer)),
       // Замечание агент кладёт в `payload.critique.feedback` (`lab_session_put_v1`).
       finding: text(isObject(payload.critique) ? payload.critique.feedback : null, 4000),
       updatedAt: iso(raw.updatedAt),

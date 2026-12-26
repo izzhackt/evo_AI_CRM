@@ -24,8 +24,9 @@ INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_ver
   VALUES (pg_temp.a476_id(201), pg_temp.a476_id(101), 'A476 Student', 'active', 1);
 
 SET LOCAL session_replication_role = replica;
-INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role")
-  VALUES (pg_temp.a476_id(301), pg_temp.a476_id(1), pg_temp.a476_id(201), 'active', 'student');
+INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id)
+  VALUES (pg_temp.a476_id(301), pg_temp.a476_id(1), pg_temp.a476_id(201), 'active', 'student',
+    (SELECT id FROM platform.role_bundle_versions WHERE role = 'student' AND status = 'published' ORDER BY version DESC LIMIT 1));
 INSERT INTO platform.clients (id, organization_id, display_name, normalized_name, lifecycle_state, created_at, updated_at)
   SELECT pg_temp.a476_id(500 + n), pg_temp.a476_id(1), 'A476 Клиент ' || n,
     platform_private.normalize_person_name('A476 Клиент ' || n), 'active', clock_timestamp(), clock_timestamp()

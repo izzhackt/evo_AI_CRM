@@ -28,6 +28,7 @@ export const LINK_ICONS = {
   calendar: "calendar",
   tasks: "check-square",
   inbox: "message-circle",
+  "quick-replies": "zap",
   messages: "message-square",
   "team-chat": "messages-square",
   documents: "file-text",

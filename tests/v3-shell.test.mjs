@@ -280,13 +280,13 @@ test("one shell: no top bar; menu holds create, bell, preview exit and account; 
 const MENU_BY_ROLE = {
   // «ИИ-агент» (план ИИ-агента §12.2): после «Базы знаний» у всех, кому открыт маршрут (ai.agent.use).
   // «Маркетинг» и «Финансы» (решение владельца 26.10.2026) — разделы верхнего уровня после «Поступления», а не пункты «Общего».
-  admin: { sales: ["/requests", "/pipeline", "/inbox"], sections: ["/marketing", "/finance"], common: ["/tasks", "/team-chat", "/calendar", "/knowledge", "/ai-agents"] },
+  admin: { sales: ["/requests", "/pipeline", "/inbox", "/quick-replies"], sections: ["/marketing", "/finance"], common: ["/tasks", "/team-chat", "/calendar", "/knowledge", "/ai-agents"] },
   // Просмотр «Приёмной»: у фиксированной роли нет sales.read — ни доски, ни «Заявок», как и раньше;
   // WhatsApp у неё с 06.10.2026 («нет, все могут»): единственный пункт «Продаж».
   admissions: { sales: ["/inbox"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents", "/ai-agents"] },
   // Куратор с lead.read: правило D скрывает доску, «Заявки» остаются; «Финансы» ей не даются, её «Динамика продаж» осталась под «Сегодня» (06.11.2026), а WhatsApp с 06.10.2026 виден (communication.read.full).
   "admissions-staff": { sales: ["/requests", "/inbox", "/main?view=sales"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents"] },
-  sales: { sales: ["/requests", "/pipeline", "/inbox"], sections: ["/finance"], common: ["/tasks", "/team-chat", "/calendar"] },
+  sales: { sales: ["/requests", "/pipeline", "/inbox", "/quick-replies"], sections: ["/finance"], common: ["/tasks", "/team-chat", "/calendar"] },
 };
 function menuOf(html) {
   const list = html.slice(html.indexOf('<ul aria-label="Навигация по разделам"'), html.indexOf('<section aria-label="Общее"'));

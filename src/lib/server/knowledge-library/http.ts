@@ -6,7 +6,7 @@ import { knowledgeSecretsStatus, readKnowledgeSecret, saveKnowledgeSecret } from
 import { after } from "next/server";
 import { buildKnowledgeExport, cleanupKnowledgeExports, knowledgeExportAction, knowledgeExportStream } from "./export";
 import { resolvePlatformActor } from "@/lib/platform-auth";
-import { PRODUCTION_STAFF_ORIGIN } from "@/lib/platform-public-origin";
+import { isStaffOrigin } from "./same-origin";
 import { KNOWLEDGE_PART_SIZE, KNOWLEDGE_UUID, type KnowledgeCommand, type KnowledgeQuery } from "@/lib/knowledge-library-contract";
 import { KnowledgeError, knowledgeQuery, readKnowledgeBlob, readKnowledgeHistory, readKnowledgeItem, readKnowledgePage, requireKnowledgeAdmin, runKnowledgeCommand } from "@/lib/v3/knowledge-library-source";
 import { completeKnowledgeBlob, knowledgeBlobStream, uploadKnowledgePart } from "./storage";
@@ -30,8 +30,7 @@ async function boundedBody(request: Request, limit: number): Promise<Uint8Array>
   return Buffer.concat(chunks);
 }
 function sameOrigin(request: Request) {
-  const expected = process.env.NODE_ENV === "production" ? PRODUCTION_STAFF_ORIGIN : new URL(request.url).origin;
-  if (request.headers.get("origin") !== expected) throw new KnowledgeError("knowledge_origin_forbidden", 403);
+  if (!isStaffOrigin(request)) throw new KnowledgeError("knowledge_origin_forbidden", 403);
 }
 function json(value: unknown) { return Response.json(value, { headers: PRIVATE_HEADERS }); }
 function contentDisposition(filename: string, inline = false) {

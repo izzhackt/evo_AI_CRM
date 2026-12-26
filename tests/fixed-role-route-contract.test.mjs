@@ -808,6 +808,7 @@ const staffCookieApiPaths = (id) => [
   `/api/v2/case-contract-files/${STAFF_API_CASE_ID}/${id}/download`,
   `/api/v2/case-contract-files/${id}/${STAFF_API_CASE_ID}/download`,
   `/api/v3/team-chat-attachments/${id}`,
+  `/api/v3/quick-replies/files/${id}`,
 ];
 const STAFF_API_NEAR_MISS_PATHS = [
   "/api/v3/inbox",
@@ -826,6 +827,9 @@ const STAFF_API_NEAR_MISS_PATHS = [
   `/api/v3/inbox/conversations/${STAFF_API_ID}/attempts`,
   `/api/v3/inbox/conversations/${STAFF_API_ID}/${STAFF_API_ID}/messages`,
   "/api/v3/team-chat-attachments/",
+  "/api/v3/quick-replies",
+  "/api/v3/quick-replies/files/",
+  `/api/v3/quick-replies/files/${STAFF_API_ID}/download`,
   `/api/v3/team-chat-attachments/${STAFF_API_ID}/`,
   `/api/v3/team-chat-attachments/${STAFF_API_ID}/download`,
   "/api/v3/communication-media",
@@ -851,7 +855,7 @@ const STAFF_API_NEAR_MISS_PATHS = [
 ];
 
 test("chat, chat-media and contract-file APIs are exact staff-cookie routes", () => {
-  const connected = ["/api/v3/inbox/pulse", "/api/v3/inbox/presence", "/api/v3/team-chat-attachments", ...staffCookieApiPaths(STAFF_API_ID)];
+  const connected = ["/api/v3/inbox/pulse", "/api/v3/inbox/presence", "/api/v3/team-chat-attachments", "/api/v3/quick-replies/files", ...staffCookieApiPaths(STAFF_API_ID)];
   for (const version of [1, 2, 3, 4, 5]) {
     connected.push(...staffCookieApiPaths(`ABCDEF00-0000-${version}000-A000-000000000002`));
   }

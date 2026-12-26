@@ -36,12 +36,20 @@ async function persistPart(actor: ActivePlatformActor, blobId: string, index: nu
   const count = Math.ceil(blob.byte_size / KNOWLEDGE_PART_SIZE);
   const size = Math.min(KNOWLEDGE_PART_SIZE, blob.byte_size - index * KNOWLEDGE_PART_SIZE);
   if (!Number.isSafeInteger(index) || index < 0 || index >= count || bytes.length !== size) throw new KnowledgeError("knowledge_part_invalid", 400);
+  await storeKnowledgePart(actor.organizationId, blob, index, bytes);
+  return { part: index, verified: true };
+}
+/**
+ * One verified part: upload once, read back, record. The caller has already checked who may write this blob
+ * (the knowledge base admin here, the quick-replies editor in quick-replies-upload).
+ */
+export async function storeKnowledgePart(organizationId: string, blob: KnowledgeBlob, index: number, bytes: Uint8Array): Promise<void> {
   const digest = sha256(bytes);
   const existing = blob.parts?.find((p) => p.part_index === index);
   if (existing) {
     if (existing.sha256 !== digest || existing.byte_size !== bytes.length) throw new KnowledgeError("knowledge_part_conflict", 409);
     await readPart(blob, index);
-    return { part: index, verified: true };
+    return;
   }
   if (blob.state !== "uploading") throw new KnowledgeError("knowledge_blob_immutable", 409);
   const client = service();
@@ -54,11 +62,10 @@ async function persistPart(actor: ActivePlatformActor, blobId: string, index: nu
   const readback = new Uint8Array(await stored.arrayBuffer());
   if (readback.length !== bytes.length || sha256(readback) !== digest) throw new KnowledgeError("knowledge_integrity_failed", 409);
   const { error: commitError } = await client.schema("platform").rpc("kb_storage_verified_v1", {
-    p_organization_id: actor.organizationId, p_blob_id: blob.id, p_part_index: index,
+    p_organization_id: organizationId, p_blob_id: blob.id, p_part_index: index,
     p_sha256: digest, p_byte_size: bytes.length, p_complete: false,
   });
   if (commitError) knowledgeRpcError(commitError);
-  return { part: index, verified: true };
 }
 export async function completeKnowledgeBlob(actor: ActivePlatformActor, blobId: string): Promise<KnowledgeBlob> {
   requireKnowledgeAdmin(actor);

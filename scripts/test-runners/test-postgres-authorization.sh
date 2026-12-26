@@ -8517,6 +8517,32 @@ SQL
       exit 1
     fi
   fi
+  # «Отдел продаж правит быстрые ответы» (migration 461, владелец 26.12.2026). Matched by name so a renumbering keeps the
+  # hook. A second apply refuses (a461_already_applied), then the suite: only the direct texts and PDFs of the folder
+  # inbox.quick_replies are readable and writable with lead.sales.workflow.manage, the rest of the knowledge base stays closed.
+  if [[ "$(basename "$migration")" == *_platform_quick_replies_editing.sql ]]; then
+    t461_again_log="$(mktemp -t evo-t461-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t461_again_log" 2>&1; then
+      echo "migration 461 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a461_already_applied" "$t461_again_log"; then
+      echo "a second apply of migration 461 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t461_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t461_again_log"
+    quick_replies_editing_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_quick_replies_editing.sql </dev/null)"
+    printf '%s\n' "$quick_replies_editing_log"
+    if ! grep -q 'A461_QUICK_REPLIES_EDITING_SUITE_PASSED' <<<"$quick_replies_editing_log"; then
+      echo "platform_quick_replies_editing.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

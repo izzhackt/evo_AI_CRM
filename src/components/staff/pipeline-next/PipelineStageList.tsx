@@ -6,6 +6,8 @@ import { useRef, useState, type MouseEvent } from "react";
 import { DueWord } from "@/components/staff/blocks/DueWord";
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import { leadDueWord, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
+import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
 import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
 
@@ -61,6 +63,7 @@ export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor
                 className="t-item line-clamp-2 min-w-0 break-words text-fg after:absolute after:inset-0" title={leadLabel(lead)}>
                 <UnbrokenPhone text={leadLabel(lead)} />
                 {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
+                <span className="ml-1.5 inline-flex align-middle"><LeadSourceIcon source={lead.source} /></span>
               </Link>
               <span className="flex min-w-0 items-baseline gap-2 t-body-compact">
                 {/* Без действия — пустая ячейка: одинаковое «Без действия» в каждой строке ничего не сообщает. */}
@@ -71,7 +74,7 @@ export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor
                 ) : null}
                 {word ? <span className="shrink-0"><DueWord view={word} /></span> : null}
               </span>
-              {showOwner ? <span className="min-w-0 truncate t-meta text-fg-2"><span className="sr-only">Ответственный: </span>{owner ?? "Не назначен"}</span> : null}
+              {showOwner ? <span className="min-w-0 truncate t-meta text-fg-2"><span className="sr-only">Ответственный: </span>{owner ? <OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /> : null}{owner ?? "Не назначен"}</span> : null}
             </li>
           );
         })}

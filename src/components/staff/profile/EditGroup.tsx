@@ -8,11 +8,11 @@ import { Icon } from "@/components/icons";
  * Группа Lead 360 («Данные лида»). Именованная (`group/edit`): она может лежать внутри другой
  * раскрывающейся группы, и безымянный `group-open` поворачивал бы шеврон закрытой. Пустая строка заполненного — пустое место, а не «не заполнено».
  */
-export function EditGroup({ id, title, summary, testId, children }: Readonly<{
-  id?: string; title: string; summary: string | null; testId: string; children: ReactNode;
+export function EditGroup({ id, title, summary, testId, open = false, children }: Readonly<{
+  id?: string; title: string; summary: string | null; testId: string; open?: boolean; children: ReactNode;
 }>) {
   return (
-    <details name="lead-edit" id={id} data-lead-group="" data-testid={testId} className="group/edit scroll-mt-4 border-b border-border">
+    <details name="lead-edit" id={id} data-lead-group="" data-testid={testId} open={open} className="group/edit scroll-mt-4 border-b border-border">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-nav py-1.5 [&::-webkit-details-marker]:hidden">
         {/* Строка заполненного — рядом с названием, а если места меньше 7rem — под ним во всю ширину. */}
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">

@@ -14,7 +14,8 @@ import {
   type SaleConditionCurrency,
 } from "@/lib/lead-sale-conditions-contract";
 import { salesReportHref } from "@/lib/v3/inbox-lead-pane";
-import { useSaleConditionsRevision } from "./LeadCardFieldsForm";
+import { QUEUE_CONFIRM } from "../queue/queue-buttons";
+import { submitKeepingValues, useSaleConditionsRevision } from "./LeadCardFieldsForm";
 
 const MESSAGES: Record<Exclude<SaveLeadSaleConditionsActionState["status"], "idle">, string> = {
   saved: "Сохранено.",
@@ -24,6 +25,9 @@ const MESSAGES: Record<Exclude<SaveLeadSaleConditionsActionState["status"], "idl
   request_conflict: "Этот запрос уже использован. «Обновить карточку» загрузит актуальные данные и удалит все несохранённые изменения на этой странице.",
   unavailable: "Сохранение не подтверждено. Проверьте подключение и повторите.",
 };
+
+/** Чем чаще всего записывают суммы продаж: по истории оплат это USD, сомы — единицы. */
+const USUAL_SALE_CURRENCY: SaleConditionCurrency = "USD";
 
 const MONTH_LABEL = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric", timeZone: "Asia/Bishkek" });
 
@@ -47,11 +51,21 @@ type Draft = Readonly<{
   paidAmount: string; paidCurrency: string; paymentNote: string;
 }>;
 
-function draftFrom(conditions: LeadSaleConditionsSnapshot): Draft {
+/** В группе «Условия продажи» ещё ничего не записано — только тогда форма вправе что-то предложить. */
+function nothingSaved(conditions: LeadSaleConditionsSnapshot): boolean {
+  return !conditions.serviceLabel && !conditions.signingDate && !conditions.paymentNote
+    && !conditions.serviceCostRaw && conditions.serviceCostMinor === null
+    && !conditions.paidRaw && conditions.paidMinor === null;
+}
+
+/** `today` — предложить сегодняшнюю дату и обычную валюту пустой группе; null — показать ровно то, что записано. */
+function draftFrom(conditions: LeadSaleConditionsSnapshot, today: string | null): Draft {
+  const suggest = today !== null && nothingSaved(conditions);
+  const currency = suggest ? USUAL_SALE_CURRENCY : "";
   return {
-    serviceLabel: conditions.serviceLabel, signingDate: conditions.signingDate ?? "",
-    costAmount: decimal(conditions.serviceCostMinor), costCurrency: conditions.serviceCostCurrency ?? "",
-    paidAmount: decimal(conditions.paidMinor), paidCurrency: conditions.paidCurrency ?? "",
+    serviceLabel: conditions.serviceLabel, signingDate: conditions.signingDate ?? (suggest ? today : ""),
+    costAmount: decimal(conditions.serviceCostMinor), costCurrency: conditions.serviceCostCurrency ?? currency,
+    paidAmount: decimal(conditions.paidMinor), paidCurrency: conditions.paidCurrency ?? currency,
     paymentNote: conditions.paymentNote,
   };
 }
@@ -75,6 +89,8 @@ export function LeadSaleConditions({
   readOnly = false,
   quiet = false,
   bare = false,
+  today = null,
+  saleHref = null,
 }: {
   leadId: string;
   conditions: LeadSaleConditionsSnapshot;
@@ -87,26 +103,49 @@ export function LeadSaleConditions({
    * `#sale-conditions` у раскрытия, которое её держит.
    */
   bare?: boolean;
+  /**
+   * День организации: пустой форме непроданного лида предлагаются сегодняшняя дата продажи и обычная валюта.
+   * Это только значения на экране, записываются они кнопкой «Сохранить условия». null — ничего не предлагать.
+   */
+  today?: string | null;
+  /** «Оформить продажу» рядом с сохранением — когда стоимость и дата уже записаны; null — действия здесь нет. */
+  saleHref?: string | null;
 }) {
   const { revision, bump } = useSaleConditionsRevision();
-  const [draft, setDraft] = useState(() => draftFrom(conditions));
+  const suggestFor = readOnly ? null : today;
+  const [draft, setDraft] = useState(() => draftFrom(conditions, suggestFor));
+  // Предложенную валюту без суммы не отправляем: пара «сумма и валюта» неполная, и сервер откажет.
+  const [suggestedCurrency, setSuggestedCurrency] = useState(() => {
+    const suggested = suggestFor !== null && nothingSaved(conditions);
+    return { cost: suggested, paid: suggested };
+  });
+  // Правки после последней отправки и было ли в ней всё, что нужно продаже (стоимость и дата).
+  const [edited, setEdited] = useState(false);
+  const [sentComplete, setSentComplete] = useState(false);
   const [state, action, pending] = useActionState(
     saveLeadSaleConditionsGroupAction,
     { status: "idle", requestId, leadId, revision: null } as SaveLeadSaleConditionsActionState,
   );
-  const locked = readOnly || pending || state.status === "saved";
-  const update = (key: keyof Draft, value: string) => setDraft((previous) => ({ ...previous, [key]: value }));
+  const locked = readOnly || pending;
+  const update = (key: keyof Draft, value: string) => {
+    setEdited(true);
+    setDraft((previous) => ({ ...previous, [key]: value }));
+  };
+  const costCurrency = suggestedCurrency.cost && !draft.costAmount.trim() ? "" : draft.costCurrency;
+  const paidCurrency = suggestedCurrency.paid && !draft.paidAmount.trim() ? "" : draft.paidCurrency;
+  const complete = state.status === "saved" ? sentComplete
+    : state.status === "idle" && conditions.serviceCostMinor !== null && conditions.signingDate !== null;
+  const offerSale = saleHref !== null && !edited && !pending && complete;
+  // «Сохранено.» — пока на экране то, что сохранено; после новой правки строка уходит.
+  const message = state.status === "idle" || (state.status === "saved" && (edited || pending)) ? null : MESSAGES[state.status];
 
   // No router.refresh()/remount on save: that used to remount all four
-  // sibling blocks (key={`…:${revision}`} in tabs.tsx), wiping whatever
-  // «Пожелания»/«Образование»/«Условия» had typed but not yet saved. We
+  // sibling blocks, wiping whatever they had typed but not yet saved. We
   // instead bump the shared revision context, so every block's next submit
-  // carries the fresh expected_revision; this block's own fields stay
-  // locked after its save (`locked` above) until the page is next
-  // refreshed. NOTE: the linked sales-register preview below
-  // (`conditions.linkedSalesRegister`) still reflects only the last SSR
-  // fetch and can go stale across saves until an explicit refresh —
-  // acceptable per review.
+  // (this one's too — the fields stay editable) carries the fresh
+  // expected_revision; a saved result also brings a new request_id. NOTE: the
+  // linked sales-register preview below (`conditions.linkedSalesRegister`)
+  // still reflects only the last SSR fetch.
   // On "stale"/"request_conflict" we deliberately do NOT auto-refresh
   // either: that would wipe the user's own unsaved draft here. The explicit
   // «Обновить» button below does it instead.
@@ -141,7 +180,16 @@ export function LeadSaleConditions({
             {conditions.linkedSalesRegister.archived ? " · в архиве" : ""}
           </p>
         ) : null}
-        <form action={action} className="space-y-4" aria-busy={pending}>
+        <form
+          action={action}
+          onSubmit={(event) => {
+            setEdited(false);
+            setSentComplete(draft.costAmount.trim() !== "" && draft.signingDate !== "");
+            submitKeepingValues(event, action);
+          }}
+          className="space-y-4"
+          aria-busy={pending}
+        >
           <input type="hidden" name="lead_id" value={leadId} />
           <input type="hidden" name="expected_revision" value={revision} />
           <input type="hidden" name="request_id" value={state.requestId} />
@@ -184,7 +232,10 @@ export function LeadSaleConditions({
                   className={cn(inputCls, "min-h-11 w-full")}
                 />
               </label>
-              {currencySelect("Валюта стоимости", draft.costCurrency, (value) => update("costCurrency", value))}
+              {currencySelect("Валюта стоимости", draft.costCurrency, (value) => {
+                setSuggestedCurrency((previous) => ({ ...previous, cost: false }));
+                update("costCurrency", value);
+              })}
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-3">
               <label>
@@ -198,7 +249,10 @@ export function LeadSaleConditions({
                   className={cn(inputCls, "min-h-11 w-full")}
                 />
               </label>
-              {currencySelect("Валюта оплаты", draft.paidCurrency, (value) => update("paidCurrency", value))}
+              {currencySelect("Валюта оплаты", draft.paidCurrency, (value) => {
+                setSuggestedCurrency((previous) => ({ ...previous, paid: false }));
+                update("paidCurrency", value);
+              })}
             </div>
           </div>
           <label className="block">
@@ -215,17 +269,20 @@ export function LeadSaleConditions({
           </label>
           <input type="hidden" name="service_cost_raw" value={draft.costAmount} />
           <input type="hidden" name="service_cost_minor" value={toMinor(draft.costAmount)} />
-          <input type="hidden" name="service_cost_currency" value={draft.costCurrency} />
+          <input type="hidden" name="service_cost_currency" value={costCurrency} />
           <input type="hidden" name="paid_raw" value={draft.paidAmount} />
           <input type="hidden" name="paid_minor" value={toMinor(draft.paidAmount)} />
-          <input type="hidden" name="paid_currency" value={draft.paidCurrency} />
+          <input type="hidden" name="paid_currency" value={paidCurrency} />
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={locked} className={cn(quiet ? btnGhostCls : btnCls, "min-h-11")}>
               {pending ? "Сохраняем…" : "Сохранить условия"}
             </button>
-            {state.status !== "idle" ? (
+            {offerSale ? (
+              <Link href={saleHref} className={cn(QUEUE_CONFIRM, "hover:border-fg-2 hover:bg-fg-2")} data-testid="v3-lead-sale-next">Оформить продажу</Link>
+            ) : null}
+            {message ? (
               <p role={state.status === "saved" ? "status" : "alert"} className="text-sm text-fg-2">
-                {MESSAGES[state.status]}
+                {message}
               </p>
             ) : null}
           </div>

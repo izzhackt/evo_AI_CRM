@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useActionState, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, startTransition, useActionState, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { btnCls, btnGhostCls, Card, cn, inputCls, fieldLabelCls } from "@/components/ui";
 import {
@@ -60,6 +60,17 @@ export function SaleConditionsRevisionProvider({
   );
 }
 
+/**
+ * Отправка без сброса формы. После `<form action>` React вызывает `form.reset()`, и управляемый `select` показывает
+ * и отправляет не то, что выбрано; блоки остаются правимыми после сохранения, поэтому команду запускаем сами.
+ * `action` на форме остаётся только для отправки до загрузки скриптов.
+ */
+export function submitKeepingValues(event: FormEvent<HTMLFormElement>, action: (form: FormData) => void): void {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  startTransition(() => action(form));
+}
+
 /** Exported for `LeadSaleConditions.tsx`, the fourth sibling block. */
 export function useSaleConditionsRevision(): SaleConditionsRevisionState {
   const ctx = useContext(SaleConditionsRevisionContext);
@@ -89,16 +100,22 @@ function useCardFieldsAction(requestId: string) {
   // No router.refresh()/remount on save (see the doc comment above): bump
   // the shared context revision instead, so every block's NEXT submit
   // carries the fresh expected_revision without touching a sibling's
-  // in-progress draft. This block's own fields stay locked after its save
-  // (`locked` below) until the page is next refreshed — saving is still an
-  // honest, terminal action for the fields that were just submitted.
+  // in-progress draft. The fields stay editable after a save: the saved
+  // result brings a new request_id, so a second save is its own command.
   // A "stale"/"request_conflict" result deliberately does NOT auto-refresh
   // either (would wipe THIS block's own unsaved draft) — the explicit
   // «Обновить» button below does it instead.
   useEffect(() => {
     if (state.status === "saved" && state.revision !== null) bump(state.revision);
   }, [bump, state.status, state.revision]);
-  return { state, action, pending, revision };
+  // «Сохранено.» — пока на экране то, что сохранено; после новой правки строка уходит.
+  const [edited, setEdited] = useState(false);
+  const formProps = {
+    action,
+    onSubmit: (event: FormEvent<HTMLFormElement>) => { setEdited(false); submitKeepingValues(event, action); },
+    onChange: () => setEdited(true),
+  };
+  return { state, formProps, pending, revision, edited };
 }
 
 /**
@@ -107,15 +124,15 @@ function useCardFieldsAction(requestId: string) {
  * больше нет (03.12.2026), условия продажи правятся в карточке лида.
  */
 function StatusRow({
-  state, pending, quiet,
-}: Readonly<{ state: SaveLeadSaleConditionsActionState; pending: boolean; quiet: boolean }>) {
+  state, pending, quiet, locked, edited,
+}: Readonly<{ state: SaveLeadSaleConditionsActionState; pending: boolean; quiet: boolean; locked: boolean; edited: boolean }>) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending || state.status === "saved"} className={cn(quiet ? btnGhostCls : btnCls, "min-h-11")}>
+        <button type="submit" disabled={locked} className={cn(quiet ? btnGhostCls : btnCls, "min-h-11")}>
           {pending ? "Сохраняем…" : "Сохранить"}
         </button>
-        {state.status !== "idle" ? (
+        {state.status !== "idle" && !(state.status === "saved" && (edited || pending)) ? (
           <p role={state.status === "saved" ? "status" : "alert"} className="text-sm text-fg-2">
             {MESSAGES[state.status]}
           </p>
@@ -152,16 +169,16 @@ function SimpleFieldsCard({
   title: string; testId: string; fields: readonly SimpleField[];
   fieldGroup: "wishes" | "education"; quiet: boolean; bare: boolean;
 }>) {
-  const { state, action, pending, revision } = useCardFieldsAction(requestId);
+  const { state, formProps, pending, revision, edited } = useCardFieldsAction(requestId);
   const base = allFieldValues(conditions);
   const [draft, setDraft] = useState<Record<string, string>>(() =>
     Object.fromEntries(fields.map((field) => [field.key, base[field.key]])));
-  const locked = readOnly || pending || state.status === "saved";
+  const locked = readOnly || pending;
 
   return (
     <Frame bare={bare} title={title}>
       <div className={bare ? "space-y-4" : "space-y-4 p-4"} data-testid={testId}>
-        <form action={action} className="space-y-4" aria-busy={pending}>
+        <form {...formProps} className="space-y-4" aria-busy={pending}>
           <input type="hidden" name="lead_id" value={leadId} />
           <input type="hidden" name="expected_revision" value={revision} />
           <input type="hidden" name="request_id" value={state.requestId} />
@@ -204,7 +221,7 @@ function SimpleFieldsCard({
               )}
             </label>
           ))}
-          <StatusRow state={state} pending={pending} quiet={quiet} />
+          <StatusRow state={state} pending={pending} quiet={quiet} locked={locked} edited={edited} />
         </form>
       </div>
     </Frame>
@@ -266,19 +283,19 @@ const BUDGET_PERIOD_LABEL: Record<ConditionsBudgetPeriod, string> = { year: "в 
 export function LeadConditionsCard({
   leadId, conditions, requestId, readOnly = false, quiet = false, bare = false,
 }: Readonly<{ leadId: string; conditions: LeadSaleConditionsSnapshot; requestId: string; readOnly?: boolean; quiet?: boolean; bare?: boolean }>) {
-  const { state, action, pending, revision } = useCardFieldsAction(requestId);
+  const { state, formProps, pending, revision, edited } = useCardFieldsAction(requestId);
   const base = allFieldValues(conditions);
   const [budgetAmount, setBudgetAmount] = useState(() => decimal(base.conditions_budget_minor));
   const [budgetCurrency, setBudgetCurrency] = useState(() => base.conditions_budget_currency);
   const [budgetPeriod, setBudgetPeriod] = useState(() => base.conditions_budget_period);
   const [scholarship, setScholarship] = useState(() => base.conditions_scholarship);
   const [note, setNote] = useState(() => base.conditions_note);
-  const locked = readOnly || pending || state.status === "saved";
+  const locked = readOnly || pending;
 
   return (
     <Frame bare={bare} title="Условия">
       <div className={bare ? "space-y-4" : "space-y-4 p-4"} data-testid="v3-lead-conditions">
-        <form action={action} className="space-y-4" aria-busy={pending}>
+        <form {...formProps} className="space-y-4" aria-busy={pending}>
           <input type="hidden" name="lead_id" value={leadId} />
           <input type="hidden" name="expected_revision" value={revision} />
           <input type="hidden" name="request_id" value={state.requestId} />
@@ -349,7 +366,7 @@ export function LeadConditionsCard({
           <input type="hidden" name="conditions_budget_period" value={budgetPeriod} />
           <input type="hidden" name="conditions_scholarship" value={scholarship} />
           <input type="hidden" name="conditions_note" value={note} />
-          <StatusRow state={state} pending={pending} quiet={quiet} />
+          <StatusRow state={state} pending={pending} quiet={quiet} locked={locked} edited={edited} />
         </form>
       </div>
     </Frame>

@@ -378,7 +378,19 @@ test("rendered Lead 360 (Э8.4): feed and groups in the work column, only facts 
   assert.match(page, new RegExp(`<details name="lead-edit" id="${LEAD_CABINET_ID}" data-lead-group="" data-testid="v3-lead-group-cabinet"`, "u"));
   assert.doesNotMatch(page, /id="portal-access"|v3-lead-group-portal/u, "the old anchor opens nothing");
   assert.match(text(page), /Портал студента Портал не открыт Портал не открыт Студент регистрируется сам по личной ссылке/u, "the closed row says the state, the open one starts with it");
-  assert.doesNotMatch(page, /<details name="lead-edit"[^>]* open=""/u, "all groups start collapsed");
+  // 26.12: у непроданного лида «Условия продажи» раскрыты сразу (остальные группы свёрнуты); проданному раскрывать нечего.
+  const openGroups = (html) => [...html.matchAll(/<details name="lead-edit"[^>]* data-testid="(v3-lead-group-[a-z]+)" open=""/gu)].map((match) => match[1]);
+  assert.deepEqual(openGroups(page), ["v3-lead-group-sale"]);
+  assert.deepEqual(openGroups(pages.get("lead-handed")), []);
+  // Пустой форме предложен сегодняшний день организации; записанной стоимости без даты форма дату не подставляет.
+  const saleDate = (html) => /name="signing_date"[^>]* value="([^"]*)"/u.exec(html)?.[1];
+  assert.equal(saleDate(pages.get("lead-early")), "2026-09-27");
+  assert.equal(saleDate(page), "");
+  assert.equal(saleDate(pages.get("lead-handed")), "2026-09-17");
+  assert.doesNotMatch(page, /data-testid="v3-lead-sale-next"/u, "без даты продажи оформлять ещё нечего");
+  // Дата записана: «Оформить продажу» рядом с сохранением — только на «Потенциальных лидах» (решение 25.12).
+  assert.match(pages.get("lead-sale-ready"), /data-testid="v3-lead-sale-next" href="\/finance\?tab=sales&amp;new=true&amp;lead=[^"]+">Оформить продажу</u);
+  assert.doesNotMatch(pages.get("lead-sale-early"), /data-testid="v3-lead-sale-next"/u);
   assert.match(text(page), /Условия продажи Поступление в Малайзию «под ключ» · 1 500 USD/u);
   assert.match(text(page), /Пожелания Малайзия · IT, бизнес · 2027/u);
   assert.match(text(page), /Бюджет и ограничения бюджет 8 000 USD/u);

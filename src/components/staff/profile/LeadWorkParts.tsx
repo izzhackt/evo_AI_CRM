@@ -605,6 +605,10 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
   const conditions = draft.saleConditions;
   const summaries = conditions ? leadGroupSummaries(conditions) : null;
   const conditionsReadOnly = preview || !staffHasPermission(actor, "lead.sales.workflow.manage");
+  // Лид ещё не продан (не передан, не закрыт, записи в отчёте нет), и его ведёт этот сотрудник: «Условия продажи»
+  // раскрыты сразу, пустой форме предложены сегодняшняя дата и обычная валюта. «Оформить продажу» рядом с сохранением —
+  // то же действие, что у заголовка, и там же, где оно (только «Потенциальные лиды», решение владельца 25.12).
+  const toSell = !conditionsReadOnly && !handedOff && stripRead?.stage !== "closed" && !conditions?.linkedSalesRegister;
   // «Кабинет студента» лида (срез 3, 04.12.2026): регистрация по личной ссылке и дело, в котором кабинет живёт.
   const cabinet = leadCabinetView({
     application: draft.studentApplication,
@@ -616,9 +620,10 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
     <LeadEditGroups>
       {conditions && summaries ? (
         <SaleConditionsRevisionProvider initialRevision={conditions.revision}>
-          <EditGroup id="sale-conditions" title="Условия продажи" summary={summaries.sale} testId="v3-lead-group-sale">
+          <EditGroup id="sale-conditions" title="Условия продажи" summary={summaries.sale} testId="v3-lead-group-sale" open={toSell}>
             <LeadSaleConditions leadId={conditions.leadId} conditions={conditions} requestId={input.requestIds.saleConditions}
-              readOnly={conditionsReadOnly} quiet bare />
+              readOnly={conditionsReadOnly} quiet bare today={toSell ? today : null}
+              saleHref={toSell && primary?.kind === "sale" ? primary.href : null} />
           </EditGroup>
           <EditGroup title="Пожелания" summary={summaries.wishes} testId="v3-lead-group-wishes">
             <LeadWishesCard leadId={conditions.leadId} conditions={conditions} requestId={input.requestIds.wishesCard}

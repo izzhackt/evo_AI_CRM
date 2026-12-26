@@ -590,7 +590,7 @@ function leadBuild(name, extra = {}) {
     routeTarget: { leadId: LEAD_ID, studentCaseId: null }, responsible: "Санжар Эскизов", provider: null, person: [], study: [],
     profileFields: null, studentApplication: extra.application ?? null, profileFieldSources: [], documents: [], otherFiles: [], budget: null, currency: null,
     payments: [], paid: null, remaining: null, paidPercent: null, admissions: null, contract: null, handoffAcknowledgement: null,
-    salesHandoffAcknowledgement: null, saleConditions: scenario.conditions ?? null, leadCabinetCase: extra.leadCase ?? null, contractSignedAt: null,
+    salesHandoffAcknowledgement: null, saleConditions: extra.conditions ?? scenario.conditions ?? null, leadCabinetCase: extra.leadCase ?? null, contractSignedAt: null,
   };
   const sales = {
     lead: { leadId: LEAD_ID, currentOwnerMembershipId: ME, currentOwnerDisplayName: "Санжар Эскизов", stageKey: scenario.stageKey,
@@ -835,6 +835,9 @@ async function e4Pages() {
     { name: "lead-potential", html: leadPage("potential") },
     // Э8.7 (254): запись отчёта просто связана с этим лидом — «Оформить продажу» рядом с «Запись в отчёте — связана».
     { name: "lead-linked", html: leadPage("linked") },
+    // 26.12: стоимость и дата продажи записаны — на «Потенциальных лидах» и на раннем шаге.
+    { name: "lead-sale-ready", html: leadPage("potential", "overview", { conditions: { ...CONDITIONS, signingDate: "2026-09-26" } }) },
+    { name: "lead-sale-early", html: leadPage("early", "overview", { conditions: { ...CONDITIONS, signingDate: "2026-09-26" } }) },
     // Лид без шага воронки: «Что дальше» называет открытую задачу по лиду (перезвон), а не «Шаг не задан»; без задач — «Шаг не задан».
     { name: "lead-open-task", html: leadPage("early", "overview", { next: null, openTasks: [
       { id: uuid("14141414", 1), title: "Перезвонить клиенту", status: "open" },

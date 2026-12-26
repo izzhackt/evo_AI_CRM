@@ -198,7 +198,11 @@ globalThis.__boardsFixture = boardsFixture;
  * подтверждает ли подменённое серверное действие сохранение решения (только
  * в браузерной гидратации: там проверяется панель после обновления).
  */
-const state = { salesRows: SALES_ROWS, saveSucceeds: false, versions: new Map(), closed: new Map(), truncated: false, pagesRead: 0 };
+const state = { salesRows: SALES_ROWS, saveSucceeds: false, versions: new Map(), closed: new Map(), truncated: false, pagesRead: 0, unsorted: null };
+// Чтения, которые настоящие источники просмотру роли не отдают: прочитай их страница — рендер сценария упадёт.
+function refusePreview(what) {
+  if (currentActor === ACTORS.preview) throw new Error(`preview read: ${what}`);
+}
 
 // «Закрытые лиды» (246): три закрытых раньше и те, что закрыты в сценарии.
 // Закрытый лид, как в RPC доски (lifecycle_state = 'open'), с доски уходит.
@@ -281,7 +285,10 @@ const STUBS = {
       board: await readers.board(actor), ownerOptions: await readers.owners(actor), canCreateLead: true,
     }),
   },
-  "@/lib/v3/sales-handoff-source": { readCompletedSalesHandoffs: async () => HANDED },
+  "@/lib/v3/sales-handoff-source": { readCompletedSalesHandoffs: async () => { refusePreview("передачи"); return HANDED; } },
+  // «Неразобранное»: по умолчанию пусто, чтобы прежние замеры доски не менялись; строки задаёт `setUnsorted`.
+  "@/lib/v3/sales-unsorted-source": { readSalesUnsorted: async () => { refusePreview("«Неразобранное»"); return state.unsorted; } },
+  "@/lib/sales-unsorted-actions": { takeUnsortedLeadAction: async (previous) => previous },
   "@/lib/platform-sales-actions": {
     updatePlatformSalesWorkflowAction: async (previous, form) => {
       if (!state.saveSucceeds) return previous;
@@ -358,4 +365,14 @@ function syntheticUuids() {
   return () => `99999999-0000-4000-8000-${String((next += 1)).padStart(12, "0")}`;
 }
 
-module.exports = { ACTOR, ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setSaveSucceeds, syntheticUuids };
+// Первый неразобранный лид есть и среди лидов доски (так его видит админ), второй доска прочитать не может (так — менеджер).
+const UNSORTED = {
+  total: 2,
+  rows: [
+    { leadId: leadId(3), name: "Нургуль Чатова", conversationId: "99999999-5555-4555-8555-000000000001", lastText: "Здравствуйте, сколько стоит Малайзия?", lastAt: ago(0) },
+    { leadId: leadId(901), name: "Без карточки у менеджера", conversationId: "99999999-5555-4555-8555-000000000002", lastText: null, lastAt: ago(1) },
+  ],
+};
+const setUnsorted = (on) => { state.unsorted = on ? UNSORTED : null; };
+
+module.exports = { ACTOR, ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setSaveSucceeds, setUnsorted, syntheticUuids };

@@ -2,9 +2,9 @@ import { SectionTabs } from "@/components/kit/SectionTabs";
 import type { InboxView } from "@/components/staff/Inbox";
 
 /**
- * Вкладки очереди над поиском: «Мои · Ждут ответа · Все» (решение владельца 11.12.2026). Настоящие ссылки с адресом
- * `?tab=`: страница читается на сервере, как и порядок. Чисел у вкладок нет: список читается постранично, точного числа
- * без отдельного запроса не будет, а выдуманное хуже пустого.
+ * Вкладки очереди над поиском: «Мои · Все» (11.12.2026; «Ждут ответа» владелец убрал 27.12.2026 — это то же, что
+ * порядок «Неотвеченные»). Настоящие ссылки с адресом `?tab=`: страница читается на сервере, как и порядок. Чисел у
+ * вкладок нет: список читается постранично, точного числа без отдельного запроса не будет, а выдуманное хуже пустого.
  */
 export function InboxNextTabs({ view }: Readonly<{ view: InboxView }>) {
   return (
@@ -14,7 +14,6 @@ export function InboxNextTabs({ view }: Readonly<{ view: InboxView }>) {
         value={view.tab}
         tabs={[
           { key: "mine", label: "Мои", href: view.tabHrefs.mine },
-          { key: "waiting", label: "Ждут ответа", href: view.tabHrefs.waiting },
           { key: "all", label: "Все", href: view.tabHrefs.all },
         ]}
       />

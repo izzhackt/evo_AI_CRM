@@ -193,7 +193,7 @@ function waView({ selected = true, chat = {}, row: index = 0, channelState = "re
       chat: waChat(chat),
     } : null,
     queueCurrentHref: "/inbox", queueNewestHref: null, queueOlderHref: "/inbox?before_at=x&before_id=y",
-    searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?tab=waiting" }, sort, sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState, listPulse: "0000000000000002",
+    searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine" }, sort, sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState, listPulse: "0000000000000002",
     ...extra,
   };
 }
@@ -259,7 +259,7 @@ const WA_WAIT_ROWS = [
   waRow(25, "Эльдар Эскизов", "+996 ••• 12 46 64", "03.10 10:20", "03.10", null, "03.10 10:20", "3 дн"),
   waRow(26, "Нурия Образцова", "+996 ••• 77 03 58", "03.10 09:00", "03.10", null),
 ];
-const WA_TAB_HREFS = { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?tab=waiting" };
+const WA_TAB_HREFS = { all: "/inbox", mine: "/inbox?tab=mine" };
 const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, waitingSinceIso: null, awaitingReplyFor: null }));
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
@@ -277,8 +277,6 @@ const INBOX_SCENARIOS = {
   "list-unanswered": { search: { sort: "unanswered" }, inbox: waView({ selected: false, sort: "unanswered" }) },
   "list-waits": { search: {}, inbox: waView({ selected: false, rows: WA_WAIT_ROWS, extra: { queueOlderHref: null } }) },
   "list-mine": { search: { tab: "mine" }, inbox: waView({ selected: false, rows: WA_ROWS.slice(0, 3), extra: { tab: "mine", tabHrefs: WA_TAB_HREFS, queueOlderHref: null } }) },
-  "list-waiting": { search: { tab: "waiting" }, inbox: waView({ selected: false, rows: WA_WAIT_ROWS.slice(0, 5), extra: { tab: "waiting", tabHrefs: WA_TAB_HREFS, queueOlderHref: null } }) },
-  "list-waiting-empty": { search: { tab: "waiting" }, inbox: waView({ selected: false, rows: [], extra: { tab: "waiting", tabHrefs: WA_TAB_HREFS, queueOlderHref: null } }) },
   empty: { search: {}, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null } }) },
   "list-message-hits": { search: { q: "Тимур" }, inbox: waView({ selected: false, rows: [WA_ROWS[2]], extra: { searchQuery: "Тимур", queueOlderHref: null, messageHits: WA_MESSAGE_HITS } }) },
   "empty-filtered": { search: { q: "Нет такого" }, inbox: waView({ selected: false, rows: [], extra: { searchQuery: "Нет такого", queueOlderHref: null } }) },

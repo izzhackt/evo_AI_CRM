@@ -306,11 +306,12 @@ test("pulse: signatures only, no-store, exact parameters, honest refusals", asyn
     { conversationId: null, query: null, sort: "newest", tab: "all", list: true },
     { conversationId: null, query: null, sort: "unanswered", tab: "all", list: true },
   ]);
-  // Вкладки очереди (11.12.2026): «Мои» и «Ждут ответа» опрашиваются своей первой страницей, чужое значение - 400.
+  // Вкладки очереди (11.12.2026): «Мои» опрашивается своей первой страницей, чужое значение - 400. «Ждут ответа»
+  // убрали 27.12.2026: вкладка, открытая до выпуска, читается как «Неотвеченные», обновляется и переезжает.
   calls.length = 0;
   await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&tab=mine`));
-  await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&tab=waiting&sort=unanswered`));
-  assert.deepEqual(calls.map((call) => [call.tab, call.sort]), [["mine", "newest"], ["waiting", "unanswered"]]);
+  await handler(new Request(`https://crm.test/api/v3/inbox/pulse?list=1&tab=waiting`));
+  assert.deepEqual(calls.map((call) => [call.tab, call.sort]), [["mine", "newest"], ["all", "unanswered"]]);
   for (const query of ["list=1&tab=all", "list=1&tab=", "list=1&tab=mine&tab=mine", "list=1&tab=unassigned"]) {
     assert.equal((await handler(new Request(`https://crm.test/api/v3/inbox/pulse?${query}`))).status, 400, query);
   }

@@ -345,7 +345,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
   for (const key of ["d1280", "m390"]) {
     const { context, page } = await open("inbox-list-waits", key);
     const tabs = await page.evaluate(() => [...document.querySelectorAll("[data-testid=v3-inbox-tabs] a")].map((a) => `${a.textContent.trim()}=${a.getAttribute("href")}${a.getAttribute("aria-current") ? "*" : ""}`));
-    report(`waits ${key}: tabs Мои · Ждут ответа · Все are links, «Все» current`, tabs.join("|") === "Мои=/inbox?tab=mine|Ждут ответа=/inbox?tab=waiting|Все=/inbox*", tabs);
+    report(`waits ${key}: tabs Мои · Все are links, «Все» current`, tabs.join("|") === "Мои=/inbox?tab=mine|Все=/inbox*", tabs);
     const badges = await page.evaluate(() => [...document.querySelectorAll("[data-testid=v3-inbox-row] [data-testid=v3-inbox-wait]")].map((el) => ({ tone: el.dataset.tone, text: el.textContent.trim(), color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor })));
     report(`waits ${key}: 8 мин neutral, 20 мин warn, 45 мин danger, hours and days follow`, badges.map((b) => b.tone).join(",") === "neutral,warn,danger,danger,danger" && /^8 мин/u.test(badges[0].text) && /ждёт ответа 45 минут/u.test(badges[2].text) && /ждёт ответа 3 дня/u.test(badges[4].text) && /^4 ч/u.test(badges[3].text), badges);
     report(`waits ${key}: the three tones differ in colour`, new Set(badges.slice(0, 3).map((b) => b.color + b.background)).size === 3, badges.slice(0, 3));
@@ -355,18 +355,10 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     await context.close();
   }
   {
-    const { context, page } = await open("inbox-list-waiting", "d1280");
-    const current = await page.locator("[data-testid=v3-inbox-tabs] a[aria-current=page]").innerText();
-    report("waiting tab: «Ждут ответа» is the current tab", current.trim() === "Ждут ответа", current);
-    await shot(page, "inbox-list-waiting-d1280");
-    await context.close();
     const mine = await open("inbox-list-mine", "m390");
     report("mine tab: hidden tab field keeps the tab through search", await mine.page.locator("form[role=search] input[name=tab][value=mine]").count() === 1, null);
     await shot(mine.page, "inbox-list-mine-m390");
     await mine.context.close();
-    const empty = await open("inbox-list-waiting-empty", "d1280");
-    report("waiting tab: empty state says everyone is answered", /Все клиенты получили ответ/u.test(await empty.page.locator("[data-testid=v3-inbox-empty]").innerText()), null);
-    await empty.context.close();
   }
 
   // 3. «WhatsApp»: «Неотвеченные», пустые состояния, «не подключён», беда канала на виду.

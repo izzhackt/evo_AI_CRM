@@ -46,7 +46,7 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
   return (
     <section aria-label="Неразобранное" data-testid="v3-pipeline-column" data-stage="unsorted"
       className="grid min-w-0 content-start gap-2 @[43.75rem]:row-span-2 @[43.75rem]:grid-rows-subgrid">
-      <PipelineColumnHead title="Неразобранное" count={unsorted.total} />
+      <PipelineColumnHead title="Неразобранное" count={unsorted.total} leads={null} />
       <div className="flex min-w-0 flex-col gap-1.5">
         <p role="status" aria-live="polite" className={result.status === "idle" ? "sr-only" : "t-meta px-1.5 text-fg"}>
           {result.status === "idle" ? null : result.status === "taken" ? (

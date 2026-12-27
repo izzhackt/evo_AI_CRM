@@ -5,6 +5,7 @@ import { useRef, useState, type MouseEvent } from "react";
 
 import { DueWord } from "@/components/staff/blocks/DueWord";
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
+import { BroadcastCardMark, BroadcastPick } from "@/components/staff/pipeline-next/broadcast/BroadcastCardParts";
 import { leadDueWord, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
@@ -58,13 +59,15 @@ export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor
           const owner = lead.workflow.currentOwnerDisplayName;
           return (
             <li key={lead.id} data-testid="v3-pipeline-row" data-lead-id={lead.id} aria-current={lead.id === selectedId ? "true" : undefined}
-              className={`relative grid min-h-12 gap-0.5 px-3 py-2 hover:bg-surface-2 aria-[current=true]:bg-surface-2 ${grid}`}>
-              <Link href={hrefFor(lead)} prefetch={false} scroll={false} onClick={openLead(lead)} data-lead-link={lead.id}
-                className="t-item line-clamp-2 min-w-0 break-words text-fg after:absolute after:inset-0" title={leadLabel(lead)}>
-                <UnbrokenPhone text={leadLabel(lead)} />
-                {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
-                <span className="ml-1.5 inline-flex align-middle"><LeadSourceIcon source={lead.source} /></span>
-              </Link>
+              className={`relative grid min-h-12 gap-0.5 px-3 py-2 hover:bg-surface-2 aria-[current=true]:bg-surface-2 has-[[data-slot=checkbox][data-state=checked]]:bg-surface-2 ${grid}`}>
+              <BroadcastPick lead={lead} className="flex min-w-0 items-center gap-2">
+                <Link href={hrefFor(lead)} prefetch={false} scroll={false} onClick={openLead(lead)} data-lead-link={lead.id}
+                  className="t-item line-clamp-2 min-w-0 break-words text-fg after:absolute after:inset-0" title={leadLabel(lead)}>
+                  <UnbrokenPhone text={leadLabel(lead)} />
+                  {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
+                  <span className="ml-1.5 inline-flex align-middle"><LeadSourceIcon source={lead.source} /></span>
+                </Link>
+              </BroadcastPick>
               <span className="flex min-w-0 items-baseline gap-2 t-body-compact">
                 {/* Без действия — пустая ячейка: одинаковое «Без действия» в каждой строке ничего не сообщает. */}
                 {lead.nextAction ? (
@@ -73,6 +76,7 @@ export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor
                   </span>
                 ) : null}
                 {word ? <span className="shrink-0"><DueWord view={word} /></span> : null}
+                <BroadcastCardMark leadId={lead.id} inline />
               </span>
               {showOwner ? <span className="min-w-0 truncate t-meta text-fg-2"><span className="sr-only">Ответственный: </span>{owner ? <OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /> : null}{owner ?? "Не назначен"}</span> : null}
             </li>

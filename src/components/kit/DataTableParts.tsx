@@ -7,7 +7,7 @@ import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 /** Нажатие внутри строки на ссылку, кнопку или поле — не нажатие на саму строку. */
-export const INTERACTIVE = "a,button,input,select,textarea,label,[role=checkbox],[role=switch],[role=menuitem]";
+export const INTERACTIVE = "a,button,input,select,textarea,label,summary,[role=checkbox],[role=switch],[role=menuitem]";
 const SORT_ICON = { asc: ArrowUpIcon, desc: ArrowDownIcon } as const;
 
 /**
@@ -99,7 +99,7 @@ function RowOpenButton({ label, onOpen }: Readonly<{ label: string; onOpen: () =
 /**
  * Строка тела таблицы. С `onOpen` строка нажимается мышью (удобство), а с клавиатуры открывается кнопкой в ячейке-заголовке
  * (`RowOpenButton`; у колонки с `meta.opensRow` — её собственной ссылкой): сама `<tr>` не принимает фокус и не остаётся
- * безымянной остановкой. Нажатие на ссылку, кнопку или поле внутри строки её не открывает.
+ * безымянной остановкой. Нажатие на ссылку, кнопку, поле или раскрытие («Указать» в «Маркетинге») внутри строки её не открывает.
  */
 export function DataTableBodyRow<C extends BodyCell>({
   cells,
@@ -120,7 +120,11 @@ export function DataTableBodyRow<C extends BodyCell>({
     <TableRow
       className="cursor-pointer has-[:is([data-row-open],[data-queue-open]):focus-visible]:bg-surface-2"
       onClick={(event) => {
-        if ((event.target as HTMLElement).closest(INTERACTIVE)) return;
+        const target = event.target as HTMLElement;
+        if (target.closest(INTERACTIVE)) return;
+        // Пустое место раскрытой формы — тоже не строка. Раскрытие вокруг всей таблицы нажатию не мешает.
+        const disclosure = target.closest("details");
+        if (disclosure && event.currentTarget.contains(disclosure)) return;
         focusRecordOpener(event.currentTarget);
         onOpen();
       }}

@@ -19,8 +19,17 @@ const FAILED: Readonly<Record<Exclude<UnsortedTakeState["status"], "idle" | "tak
 };
 
 /**
+ * «Взять себе» на карточке (27.12.2026): на вид маленькая кнопка 28 px, чтобы карточка была такой же плотности, что в других колонках.
+ * Нажимается полоса 44 px: невидимая накладка `after`, как у переключателя и «?» из набора. Кнопка лежит над ссылкой-карточкой (`z-10`).
+ * Накладка выходит на 7 px вверх и на 9 px вниз, до края карточки. Над кнопкой 8 px (`mt-1.5` у формы и зазор карточки): накладка не
+ * достаёт до строки сообщения, иначе клик по сообщению забирал бы лида.
+ */
+const TAKE = "v3-raised relative z-10 inline-flex h-7 items-center rounded-ctl border border-control-edge bg-surface px-2.5 t-label text-fg-2 after:absolute after:inset-x-0 after:-top-2 after:-bottom-2.5 enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-2 disabled:text-fg-3";
+
+/**
  * Первая колонка доски, как «Неразобранное» в amoCRM (владелец 26.12.2026): новые чаты, за которые никто не отвечает.
  * Нажатие на карточку открывает чат, «Взять себе» переносит лид в «Лид распределён». Строки — от свежего сообщения.
+ * Карточка той же плотности, что в других колонках (владелец 27.12.2026): сообщение одной строкой.
  */
 export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
   unsorted: SalesUnsorted;
@@ -52,7 +61,7 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
             const busy = pending && sent?.leadId === lead.leadId;
             return (
               <li key={lead.leadId}>
-                <article className={`${BOARD_CARD_CLASS} grid gap-1`} data-testid="v3-pipeline-unsorted-card" data-lead-id={lead.leadId}>
+                <article className={`${BOARD_CARD_CLASS} grid min-h-11 gap-0.5`} data-testid="v3-pipeline-unsorted-card" data-lead-id={lead.leadId}>
                   <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
                     {lead.channel === "instagram" ? <span className="self-center"><LeadSourceIcon source="instagram" /></span> : null}
                     <Link href={`/inbox?conversation=${lead.conversationId}`} prefetch={false} title={lead.name}
@@ -61,12 +70,11 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
                     </Link>
                     <time dateTime={lead.lastAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.lastAt, today)}</time>
                   </p>
-                  <p className="line-clamp-2 [overflow-wrap:anywhere] t-body-compact text-fg-2">{lead.lastText ?? "Вложение"}</p>
-                  <form action={action} onSubmit={() => setSent({ leadId: lead.leadId, name: lead.name })}>
+                  <p className="min-w-0 truncate t-meta text-fg-2">{lead.lastText ?? "Вложение"}</p>
+                  <form action={action} onSubmit={() => setSent({ leadId: lead.leadId, name: lead.name })} className="mt-1.5 flex justify-end">
                     <input type="hidden" name="lead_id" value={lead.leadId} />
                     <input type="hidden" name="request_id" value={requestIds[lead.leadId] ?? ""} />
-                    <button type="submit" disabled={pending} aria-label={`${busy ? "Берём…" : "Взять себе"}: ${lead.name}`}
-                      className={`${QUEUE_SECONDARY} relative z-10 w-full`}>
+                    <button type="submit" disabled={pending} aria-label={`${busy ? "Берём…" : "Взять себе"}: ${lead.name}`} className={TAKE}>
                       {busy ? "Берём…" : "Взять себе"}
                     </button>
                   </form>

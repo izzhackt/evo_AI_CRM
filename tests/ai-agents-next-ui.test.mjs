@@ -1202,6 +1202,9 @@ test("предупреждения остаются на виду во всех 
   const noRules = F.detail("curator-ae", { hasInstructionsOverride: false, enabled: false });
   const rules = strip(nextPage(F.bodyProps("instructions", { detail: noRules })));
   assert.match(rules, /data-testid="v3-aia-no-instructions"[\s\S]*Правил нет\. Без них агента не включить\./u);
+  // 27.12.2026: к своему тексту код общих правил не добавляет, поэтому поле агента без правил начинается с них; читателю заготовку не показывают.
+  assert.match(rules, /<textarea[^>]*>\s*# Общие правила агентов EVO/u);
+  assert.doesNotMatch(strip(nextPage(F.bodyProps("instructions", { detail: noRules, canEdit: false }))), /Общие правила агентов EVO/u);
   assert.match(strip(nextPage(F.bodyProps("overview", { detail: noRules }))), /data-testid="v3-aia-setup"[\s\S]*Агент не настроен/u, "три шага запуска вместо пустых блоков");
 });
 

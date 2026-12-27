@@ -329,11 +329,13 @@ test("нажатие по строке: открывает запись, кро�
   let opened = 0;
   const row = DataTableBodyRow({ cells: [], label: "Заявка", onOpen: () => { opened += 1; }, renderCell: () => null });
   // Узел дерева: `closest` и `contains` как в браузере, селектор — только имена тегов.
-  const el = (tag, parent = null) => ({
-    tag, parent, querySelector: () => null,
-    closest(selector) { const tags = selector.split(","); for (let node = this; node; node = node.parent) if (tags.includes(node.tag)) return node; return null; },
-    contains(other) { for (let node = other; node; node = node.parent) if (node === this) return true; return false; },
-  });
+  const up = (node) => (node ? [node, ...up(node.parent)] : []);
+  const el = (tag, parent = null) => {
+    const node = { tag, parent, querySelector: () => null };
+    node.closest = (selector) => up(node).find((item) => selector.split(",").includes(item.tag)) ?? null;
+    node.contains = (other) => up(other).includes(node);
+    return node;
+  };
   const click = (target, tr) => { const before = opened; row.props.onClick({ target, currentTarget: tr }); return opened - before; };
   const tr = el("tr"), cell = el("td", tr), details = el("details", cell), form = el("form", details);
   assert.equal(click(el("summary", details), tr), 0, "«Указать» раскрывает выбор, а не карточку");

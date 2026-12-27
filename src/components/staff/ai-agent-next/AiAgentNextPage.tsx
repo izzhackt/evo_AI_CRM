@@ -19,7 +19,7 @@ import type { AiAgentNextProps } from "./ai-agent-next-types";
 export function AiAgentNextPage({ section, tabs, notice, pause, hubHref, body }: AiAgentNextProps) {
   return (
     <PageShell
-      title="Помощник в чате WhatsApp"
+      title="Помощник в чате ОП"
       testId="v3-ai-agent"
       back={<Button variant="ghost" asChild className="mb-2 -ml-3"><Link href={hubHref}><ArrowLeftIcon aria-hidden="true" />Все ИИ-агенты</Link></Button>}
     >

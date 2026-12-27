@@ -37,7 +37,8 @@ const text = (html) => html.replace(/<!--[\s\S]*?-->/gu, "").replace(/<script[\s
 const mainOf = (html) => html.slice(html.indexOf("<main", html.indexOf("data-shell-content")), html.lastIndexOf("</main>") + 7);
 
 const NEXT_FILES = [
-  ...readdirSync(new URL("../src/components/staff/pipeline-next", import.meta.url)).map((name) => `src/components/staff/pipeline-next/${name}`),
+  // У воронки есть папка частей рассылки (`broadcast/`): берём файлы из всех папок.
+  ...readdirSync(new URL("../src/components/staff/pipeline-next", import.meta.url), { recursive: true }).filter((name) => /\.tsx?$/u.test(name)).map((name) => `src/components/staff/pipeline-next/${name}`),
   ...readdirSync(new URL("../src/components/staff/admissions-pipeline-next", import.meta.url)).map((name) => `src/components/staff/admissions-pipeline-next/${name}`),
   ...readdirSync(new URL("../src/components/staff/board-next", import.meta.url)).map((name) => `src/components/staff/board-next/${name}`),
   ...readdirSync(new URL("../src/components/staff/sales-next", import.meta.url)).map((name) => `src/components/staff/sales-next/${name}`),

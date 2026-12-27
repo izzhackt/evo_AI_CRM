@@ -2,14 +2,19 @@ import Link from "next/link";
 
 import { Icon } from "@/components/icons";
 import { PageShell } from "@/components/kit";
+import { BroadcastBar } from "@/components/staff/pipeline-next/broadcast/BroadcastBar";
+import { BroadcastButton } from "@/components/staff/pipeline-next/broadcast/BroadcastButton";
+import { BroadcastPanel } from "@/components/staff/pipeline-next/broadcast/BroadcastPanel";
+import { BroadcastProvider } from "@/components/staff/pipeline-next/broadcast/BroadcastProvider";
+import { BroadcastStrip } from "@/components/staff/pipeline-next/broadcast/BroadcastStrip";
 import { PipelineBoardNext } from "@/components/staff/pipeline-next/PipelineBoardNext";
 
 /**
  * «Воронка продаж» нового вида целиком. Над столбцами одна строка, как в amoCRM (25.12.2026): название с числом лидов на экране, поиск,
- * «Фильтры», «Закрытые» и «Добавить лида». Форма ручного лида, инструменты и чипы выбранных фильтров приходят готовыми со страницы,
- * ниже — столбцы и панель лида. Показывается через `PipelineNextLazy`.
+ * «Фильтры», «Закрытые», «Рассылка» (только у администратора) и «Добавить лида». Форма ручного лида, инструменты и чипы выбранных
+ * фильтров приходят готовыми со страницы, ниже — ход рассылки, столбцы и панель лида. Показывается через `PipelineNextLazy`.
  */
-export function PipelineNextPage({ count, actions, form, toolbar, applied, notes, ...board }: Readonly<{
+export function PipelineNextPage({ count, actions, form, toolbar, applied, notes, canBroadcast = false, ...board }: Readonly<{
   count: number | null;
   actions?: React.ReactNode;
   form?: React.ReactNode;
@@ -17,14 +22,22 @@ export function PipelineNextPage({ count, actions, form, toolbar, applied, notes
   /** Чипы выбранных фильтров — строкой под инструментами, только когда что-то выбрано. */
   applied?: React.ReactNode;
   notes?: React.ReactNode;
+  /** «Рассылка» из воронки: только настоящий администратор и не в просмотре роли. */
+  canBroadcast?: boolean;
 } & React.ComponentProps<typeof PipelineBoardNext>>) {
   return (
-    <PageShell title="Воронка продаж" count={count} testId="v3-pipeline" width="full" toolbar={toolbar} actions={actions}>
-      {form}
-      {applied}
-      {notes}
-      <PipelineBoardNext {...board} />
-    </PageShell>
+    <BroadcastProvider enabled={canBroadcast} stages={board.stages}>
+      <PageShell title="Воронка продаж" count={count} testId="v3-pipeline" width="full" toolbar={toolbar}
+        actions={canBroadcast ? <><BroadcastButton />{actions}</> : actions}>
+        {form}
+        {applied}
+        {notes}
+        <BroadcastStrip />
+        <PipelineBoardNext {...board} />
+        <BroadcastBar />
+        <BroadcastPanel />
+      </PageShell>
+    </BroadcastProvider>
   );
 }
 

@@ -18,7 +18,7 @@ import {
 } from "./platform-wazzup-media.ts";
 
 /**
- * Фото профиля собеседника в чатах (миграция 481): ссылка Wazzup `contact.avatarUri` -> копия в закрытой корзине
+ * Фото профиля собеседника в чатах (миграция 482): ссылка Wazzup `contact.avatarUri` -> копия в закрытой корзине
  * `platform-whatsapp-media`. Браузер получает только свой адрес сервера (platform-chat-avatar-route-handlers.ts).
  *
  * Порядок на одну работу - как у вложений: взять аренду (`claim_wazzup_avatar_fetch_v1`, она сама запоминает новые ссылки)

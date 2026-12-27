@@ -863,7 +863,7 @@ test("a projected message with a file link starts the background media download 
   assert.equal(await run({ messages: [photo(1)], outcome: "deferred" }), 0, "not projected yet: the timer picks it up");
 });
 
-// ---------------------------------------------------------------- the profile photo download (migration 481)
+// ---------------------------------------------------------------- the profile photo download (migration 482)
 
 const withContactPhoto = (n) => message(n, { contact: { name: "Synthetic Person", avatarUri: "https://store.wazzup24.com/synthetic/avatar" } });
 const projects = (outcome = "projected") => ({

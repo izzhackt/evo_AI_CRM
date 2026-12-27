@@ -307,7 +307,7 @@ test("the canonical media API route exposes only the Node download handler", () 
   assert.doesNotMatch(route, /service[_-]?key|bucket_id|object_name|publicUrl/i);
 });
 
-// ---------------------------------------------------------------- chat profile photo (migration 481)
+// ---------------------------------------------------------------- chat profile photo (migration 482)
 
 const CHAT = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 const PHOTO_OBJECT = `cd/${"e".repeat(62)}`;

@@ -4946,6 +4946,31 @@ SQL
       exit 1
     fi
   fi
+  # «Одобрить и отправить» (27.12.2026): одобрение черновика агента — обычная ручная отправка утвердившего. Matched by
+  # name, not number. A second apply refuses (a481_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_draft_approve_send.sql ]]; then
+    draft_send_again_log="$(mktemp -t evo-draft-send-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$draft_send_again_log" 2>&1; then
+      echo "the approve-and-send migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a481_already_applied" "$draft_send_again_log"; then
+      echo "a second apply of the approve-and-send migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$draft_send_again_log" >&2
+      exit 1
+    fi
+    rm -f "$draft_send_again_log"
+    draft_send_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_draft_approve_send.sql </dev/null)"
+    printf '%s\n' "$draft_send_log"
+    if ! grep -q 'A481_DRAFT_APPROVE_SEND_SUITE_PASSED' <<<"$draft_send_log"; then
+      echo "platform_ai_agent_draft_approve_send.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «ИИ-агенты»: три мелкие правки по ревью #1290 (migration 318, PLAN_CHANGES 23.10.2026). Matched by name,
   # not number. Right after the migration: a second apply refuses (a318_already_applied), then the suite,
   # insisting on its marker. The suite proves: the posture of what 318 adds; a failed or pending re-sync does
@@ -9000,29 +9025,29 @@ SQL
       exit 1
     fi
   fi
-  # Фото профиля в списке чатов (migration 481, 27.12.2026). Matched by name, not number. Right after the migration: a
-  # second apply refuses (a481_already_applied), then the suite, insisting on its marker: the closed table and service
+  # Фото профиля в списке чатов (migration 482, 27.12.2026). Matched by name, not number. Right after the migration: a
+  # second apply refuses (a482_already_applied), then the suite, insisting on its marker: the closed table and service
   # functions, the newest link of each chat, leases and retries, a stored copy only with the exact Storage object, and the
   # staff reader that names only the member's visible chats with a stored copy.
   if [[ "$(basename "$migration")" == *_platform_wazzup_avatars.sql ]]; then
-    t481_again_log="$(mktemp -t evo-t481-again.XXXXXX)"
+    t482_again_log="$(mktemp -t evo-t482-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t481_again_log" 2>&1; then
-      echo "migration 481 applied twice" >&2
+      -f "/workspace/$migration" >"$t482_again_log" 2>&1; then
+      echo "migration 482 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a481_already_applied" "$t481_again_log"; then
-      echo "a second apply of migration 481 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t481_again_log" >&2
+    if ! grep -Fq "a482_already_applied" "$t482_again_log"; then
+      echo "a second apply of migration 482 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t482_again_log" >&2
       exit 1
     fi
-    rm -f "$t481_again_log"
+    rm -f "$t482_again_log"
     wazzup_avatars_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_wazzup_avatars.sql </dev/null)"
     printf '%s\n' "$wazzup_avatars_log"
-    if ! grep -q 'A481_WAZZUP_AVATARS_SUITE_PASSED' <<<"$wazzup_avatars_log"; then
+    if ! grep -q 'A482_WAZZUP_AVATARS_SUITE_PASSED' <<<"$wazzup_avatars_log"; then
       echo "platform_wazzup_avatars.sql did not reach its PASSED marker" >&2
       exit 1
     fi

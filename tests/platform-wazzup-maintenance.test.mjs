@@ -823,7 +823,7 @@ test("the media step does not run when the path is not Wazzup", async () => {
   assert.equal(called, 0);
 });
 
-// ---------------------------------------------------------------- the profile photo step (migration 481)
+// ---------------------------------------------------------------- the profile photo step (migration 482)
 
 const avatarReport = (values) => async () => ({ status: "ok", claimed: 0, stored: 0, retryable: 0, refused: 0, ...values });
 

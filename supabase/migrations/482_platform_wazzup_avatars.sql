@@ -1,5 +1,5 @@
 -- ============================================================
--- 481_platform_wazzup_avatars.sql
+-- 482_platform_wazzup_avatars.sql
 --
 -- Фото профиля собеседника в списке чатов CRM и в шапке открытого чата (владелец 27.12.2026).
 --
@@ -20,16 +20,16 @@
 --  e) platform.staff_conversation_avatars_v1: сотрудник узнаёт лишь, у каких из видимых ему чатов есть копия и какая у
 --     неё версия (для адреса картинки). Права и видимость - как у строки списка чатов (438).
 --
--- Forward-only: повтор - a481_already_applied. Набор supabase/tests/platform_wazzup_avatars.sql привязан к имени файла
+-- Forward-only: повтор - a482_already_applied. Набор supabase/tests/platform_wazzup_avatars.sql привязан к имени файла
 -- в scripts/test-runners/test-postgres-authorization.sh.
 -- ============================================================
 
 BEGIN;
 
-DO $a481_guard$
+DO $a482_guard$
 BEGIN
   IF to_regclass('platform_private.wazzup_contact_avatars') IS NOT NULL THEN
-    RAISE EXCEPTION 'a481_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a482_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.wazzup_event_projections') IS NULL
     OR to_regclass('platform_private.provider_webhook_events') IS NULL
@@ -38,11 +38,11 @@ BEGIN
     OR to_regprocedure('platform_private.require_domain_actor_read(uuid,text)') IS NULL
     OR to_regprocedure('platform_private.staff_visible_ids_for_actor_v1(uuid,text,text,uuid[])') IS NULL
   THEN
-    RAISE EXCEPTION 'a481_anchor_drift: the 048 / 310 / 325 objects this migration builds on are missing'
+    RAISE EXCEPTION 'a482_anchor_drift: the 048 / 310 / 325 objects this migration builds on are missing'
       USING ERRCODE = '55000';
   END IF;
 END
-$a481_guard$;
+$a482_guard$;
 
 -- ---------------------------------------------------------------------------
 -- a) Строка на чат
@@ -86,7 +86,7 @@ ALTER TABLE platform_private.wazzup_contact_avatars FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE platform_private.wazzup_contact_avatars
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 COMMENT ON TABLE platform_private.wazzup_contact_avatars IS
-  '481: one row per chat: the event with the newest profile photo link (contact.avatarUri) and the private copy made of it.';
+  '482: one row per chat: the event with the newest profile photo link (contact.avatarUri) and the private copy made of it.';
 
 -- Имя объекта по чату и хешу ссылки: той же формы, что у вложений (2 / 62 hex), повторная загрузка пишет тот же объект.
 CREATE FUNCTION platform_private.wazzup_avatar_object_name(p_conversation_id UUID, p_source_sha256 TEXT)
@@ -349,15 +349,15 @@ GRANT EXECUTE ON FUNCTION
 TO authenticated;
 
 COMMENT ON FUNCTION platform_private.wazzup_avatar_enqueue(UUID, TIMESTAMPTZ) IS
-  '481: remembers the newest profile photo link of each Wazzup chat whose projected events are not older than p_since.';
+  '482: remembers the newest profile photo link of each Wazzup chat whose projected events are not older than p_since.';
 COMMENT ON FUNCTION platform.claim_wazzup_avatar_fetch_v1(UUID, INTEGER) IS
-  '481: service-only lease of one profile photo download; returns the provider link to the server fetcher only.';
+  '482: service-only lease of one profile photo download; returns the provider link to the server fetcher only.';
 COMMENT ON FUNCTION platform.finish_wazzup_avatar_fetch_v1(UUID, UUID, UUID, TEXT, TEXT, TEXT, BIGINT) IS
-  '481: service-only finish; stored requires the exact Storage object with the same size and type.';
+  '482: service-only finish; stored requires the exact Storage object with the same size and type.';
 COMMENT ON FUNCTION platform.wazzup_avatar_object_v1(UUID, UUID) IS
-  '481: service-only, the private object of a chat''s stored profile photo and its version.';
+  '482: service-only, the private object of a chat''s stored profile photo and its version.';
 COMMENT ON FUNCTION platform.staff_conversation_avatars_v1(UUID, UUID[]) IS
-  '481: for up to 101 chats the member reads in full (communication.read.full, the queue reader''s visibility), the ones that have a stored profile photo and its version.';
+  '482: for up to 101 chats the member reads in full (communication.read.full, the queue reader''s visibility), the ones that have a stored profile photo and its version.';
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

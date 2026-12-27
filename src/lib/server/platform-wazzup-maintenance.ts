@@ -101,7 +101,7 @@ export type WazzupMaintenanceDependencies = Readonly<{
   dispatchAiAgents(): Promise<void>;
   /** Скачивание вложений Wazzup в закрытую корзину (миграция 423, platform-wazzup-media.ts); не бросает. */
   fetchWazzupMedia(): Promise<Readonly<{ status: string; claimed: number; archived: number; retryable: number; terminal: number }>>;
-  /** Фото профиля собеседников в закрытую корзину (миграция 481, platform-wazzup-avatar.ts); не бросает. */
+  /** Фото профиля собеседников в закрытую корзину (миграция 482, platform-wazzup-avatar.ts); не бросает. */
   fetchWazzupAvatars(): Promise<Readonly<{ status: string; claimed: number; stored: number; retryable: number; refused: number }>>;
   now(): number;
   rpcDeadlineMs: number;

@@ -245,7 +245,7 @@ test("a photo, a voice note and a video are named by their kind; only documents 
   assert.deepEqual(v3InboxMediaTitle(media(null, null, "Файл", "processing")), { text: "Файл", showFileName: true });
 });
 
-// ---------------------------------------------------------------- profile photos (platform-wazzup-avatar.ts, migration 481)
+// ---------------------------------------------------------------- profile photos (platform-wazzup-avatar.ts, migration 482)
 
 const AVATAR_URL = "https://store.wazzup24.com/synthetic/avatar";
 const CHAT = "77700000-0000-4000-8000-0000000000b1";

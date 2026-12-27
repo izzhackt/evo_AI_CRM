@@ -1251,11 +1251,16 @@ export function draftStatusWords(draft: Pick<AiAgentDraftRow, "status" | "failur
     case "discarded":
       return { label: "Отклонён", tone: "neutral", note: null };
     case "failed":
+      // Итог неизвестен — не «не отправлено»: сообщение могло уйти, повтор вручную задвоил бы его.
+      if (draft.failureCode === "unknown_result") return { label: "Неизвестно", tone: "warn", note: AI_AGENTS_DRAFT_UNKNOWN_WORDS };
       return { label: "Не отправлен", tone: "danger", note: failure ? `Не отправлено: ${failure}` : "Не отправлено" };
     case "expired":
       return { label: "Устарел", tone: "neutral", note: "Срок черновика вышел" };
   }
 }
+
+/** Одна фраза для неизвестного итога: строка очереди, карточка и ответ на «Одобрить и отправить». */
+export const AI_AGENTS_DRAFT_UNKNOWN_WORDS = "Результат отправки неизвестен — проверьте чат";
 
 /** Слова для `failure_code` (дубль `AI_AGENT_DRAFT_FAILURE_LABELS` с нижним регистром, чтобы фраза читалась в середине предложения). */
 export const AI_AGENTS_DRAFT_FAILURE_WORDS: Readonly<Record<string, string>> = {
@@ -1269,6 +1274,11 @@ export const AI_AGENTS_DRAFT_FAILURE_WORDS: Readonly<Record<string, string>> = {
   provider_error: "ошибка WhatsApp",
   sender_unavailable: "отправитель не может писать в этот чат",
   receive_only: "WhatsApp подключён только на чтение — ответ отправит сотрудник вручную",
+  duplicate_unresolved: "такой же ответ ещё отправляется из этого чата — проверьте чат",
+  already_sent: "такой ответ уже есть в чате",
+  text_too_long: "ответ длиннее 3000 знаков — сократите",
+  // Стоит после «Не отправлено: », поэтому без повтора этих слов.
+  not_sent: "проверьте чат",
 };
 
 export function draftTargetHref(draft: Pick<AiAgentDraftRow, "channel" | "conversationId" | "studentCaseId">): string | null {

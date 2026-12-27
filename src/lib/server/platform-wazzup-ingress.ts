@@ -104,7 +104,7 @@ export type PlatformWazzupInboundDependencies = Readonly<{
   scheduleAiAgents(conversationIds: readonly string[]): void;
   /** Скачивание вложений в закрытую корзину после ответа Wazzup (миграция 423); не бросает и не ждёт. */
   scheduleMediaFetch(): void;
-  /** Фото профиля собеседника в закрытую корзину после ответа Wazzup (миграция 481); не бросает и не ждёт. */
+  /** Фото профиля собеседника в закрытую корзину после ответа Wazzup (миграция 482); не бросает и не ждёт. */
   scheduleAvatarFetch(): void;
 }>;
 

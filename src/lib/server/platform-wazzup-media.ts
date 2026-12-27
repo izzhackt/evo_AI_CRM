@@ -30,7 +30,7 @@ import { isPlatformWazzupIngressEnabled } from "./platform-wazzup-ingress-config
  *    (OOXML/старый Office) и простой текст как «документ». Остальное и несовпадение с заявленным типом Wazzup - отказ.
  * Журнал и ошибки - только фиксированные слова: ни адреса, ни имени файла, ни текста ответа.
  *
- * `downloadBounded` ходит и по ссылке фото профиля (platform-wazzup-avatar.ts, миграция 481) - со своим правилом адреса
+ * `downloadBounded` ходит и по ссылке фото профиля (platform-wazzup-avatar.ts, миграция 482) - со своим правилом адреса
  * (`parseWazzupAvatarUrl`, только store.wazzup24.com) и своими пределами размера и времени.
  */
 

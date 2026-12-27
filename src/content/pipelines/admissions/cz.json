@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "direction": "CZ",
   "entryStage": "ready_to_submit",
+  "completedColumn": "Успешно завершённые",
   "steps": [
     {
       "key": "ready_to_submit",

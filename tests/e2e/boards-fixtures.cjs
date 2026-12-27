@@ -112,10 +112,12 @@ function row(n, fields) {
   };
 }
 const CURATOR_TWO = { currentCuratorMembershipId: CURATOR_B, currentCuratorDisplayName: "Куратор Два" };
-// «Успешно завершённые» (26.12.2026): дела Малайзии, закрытые «Поступил».
+// «Успешно завершённые» (26.12.2026 — Малайзия, 27.12.2026 — все доски): дела, закрытые «Поступил». У Чехии шага «Прибыл» нет.
 const COMPLETED_ROWS = [
   row(21, { studentDisplayName: "Жибек Финальная", targetCountry: "MY", primaryInstitutionName: "Taylor's University", pipelineStage: "arrived", intakeLabel: "Осень 2026" }),
   row(22, { studentDisplayName: "Азамат Приехавший", targetCountry: "MY", primaryInstitutionName: "UCSI University", pipelineStage: "visa", ...CURATOR_TWO }),
+  row(23, { studentDisplayName: "Адель Выпускная", targetCountry: "CN", primaryInstitutionName: "Уханьский университет", pipelineStage: "arrived" }),
+  row(24, { studentDisplayName: "Нурай Пражская", targetCountry: "CZ", pipelineStage: "predeparture" }),
 ];
 const ADMISSIONS_ROWS = [
   row(1, { studentDisplayName: "Айжан Примерова", targetCountry: "CN", primaryInstitutionName: "Пекинский университет языка и культуры", pipelineStage: "new", awaitingAck: true, intakeLabel: "Осень 2027" }),
@@ -335,7 +337,8 @@ const STUBS = {
         .map((one) => ({ ...one, pipelineStage: pipeline.get(one.studentCaseId).stage })),
       truncated: false,
     }),
-    readAdmissionsCompletedCases: async () => ({ rows: COMPLETED_ROWS, truncated: false }),
+    readAdmissionsCompletedCases: async (_actor, filters = {}) => ({ rows: COMPLETED_ROWS.filter((one) => (!filters.country || one.targetCountry === filters.country)
+      && (filters.direction !== "EUROPE" || ["IT", "CZ", "PL", "AT", "DE"].includes(one.targetCountry))), truncated: false }),
   },
   // Теги и сведения доски (397): у доски замера поиска — теги на карточках; у остальных сценариев, как прежде без базы, сведений нет.
   "@/lib/v3/case-tags-source": {

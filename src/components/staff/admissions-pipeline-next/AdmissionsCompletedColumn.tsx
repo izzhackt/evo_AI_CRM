@@ -12,9 +12,8 @@ import { cn } from "@/lib/utils";
  * «Успешно завершённые» (26.12.2026, слова владельца): дела, закрытые «Поступил», после всех шагов. Карточки не перетаскиваются
  * и без меню — вернуть дело в работу можно в самом деле. Дело, брошенное в колонку, открывает «Завершить дело».
  */
-export function AdmissionsCompletedColumn({ data, direction, showCurator, visibleNarrow, returnTo }: Readonly<{
+export function AdmissionsCompletedColumn({ data, showCurator, visibleNarrow, returnTo }: Readonly<{
   data: CompletedColumnData;
-  direction: string | null;
   showCurator: boolean;
   visibleNarrow: boolean;
   returnTo: string;
@@ -31,8 +30,8 @@ export function AdmissionsCompletedColumn({ data, direction, showCurator, visibl
           {rows.slice(0, limit).map((row) => (
             <li key={row.studentCaseId}>
               <article className={BOARD_CARD_CLASS} data-testid="v3-admissions-completed-card" data-student-case-id={row.studentCaseId}>
-                {/* Точка — цвет «Прибыл»: дело прошло путь, на каком бы шаге его ни закрыли. */}
-                <AdmissionsCardBody row={{ ...row, pipelineStage: "arrived" }} showCurator={showCurator} returnTo={returnTo} direction={direction} />
+                {/* Точка — цвет «Прибыл»: дело прошло путь, на каком бы шаге его ни закрыли, — и на доске без «Прибыл» (Чехия): направление не передаётся. */}
+                <AdmissionsCardBody row={{ ...row, pipelineStage: "arrived" }} showCurator={showCurator} returnTo={returnTo} />
               </article>
             </li>
           ))}

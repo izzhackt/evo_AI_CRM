@@ -1723,3 +1723,40 @@ export async function getPlatformConversationLastMessages(
     return failClosed(error);
   }
 }
+
+const AVATAR_VERSION = /^[0-9a-f]{16}$/u;
+
+/**
+ * У каких из этих чатов (до 101) есть сохранённое фото профиля и какая у него версия (482). Чужой чат и чат без копии
+ * строки не получают. Чтение украшает список: вызывающий ловит сбой и рисует чат без фото.
+ */
+export async function getPlatformConversationAvatars(
+  actor: PlatformActor,
+  ids: readonly string[],
+  dependencies: PlatformCommunicationsDependencies = {},
+): Promise<ReadonlyMap<string, string>> {
+  try {
+    const organizationId = requireMessagingOrganization(actor);
+    const requested = [...new Set(ids.map((id) => parsePlatformRouteUuid(id)))];
+    if (requested.some((id) => id === null) || requested.length > LAST_MESSAGE_LIMIT) return invalidShape();
+    if (requested.length === 0) return new Map();
+    const client = await getPlatformClient(dependencies.client);
+    const response = await client.schema("platform").rpc(
+      "staff_conversation_avatars_v1",
+      { p_organization_id: organizationId, p_conversation_ids: requested },
+      { get: true },
+    );
+    if (response.error || !Array.isArray(response.data)) return invalidShape();
+    const versions = new Map<string, string>();
+    for (const raw of response.data) {
+      // Как у превью: строка не запрошенного чата — отказ целиком; негодная версия гасит только свою строку.
+      if (!isRecord(raw)) return invalidShape();
+      const rowId = parsePlatformRouteUuid(raw.conversation_id);
+      if (rowId === null || !requested.includes(rowId)) return invalidShape();
+      if (typeof raw.version === "string" && AVATAR_VERSION.test(raw.version)) versions.set(rowId, raw.version);
+    }
+    return versions;
+  } catch (error) {
+    return failClosed(error);
+  }
+}

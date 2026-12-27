@@ -33,6 +33,8 @@ export type InboxConversation = Readonly<{
   phone: string | null;
   /** Чат Instagram через тот же Wazzup (472): значок в списке, ответ без PDF; помощник тот же (476), автоответчика нет. */
   channel?: "instagram";
+  /** Фото собеседника: адрес своего маршрута с версией (27.12.2026). Ключа нет — фото не сохранено, рисуется значок человека. */
+  avatarUrl?: string;
   /** Kept for server command scope; intentionally not rendered as a raw role. */
   queue: "sales" | "admissions";
   /** Kept in the model; intentionally omitted while it adds no operator decision. */

@@ -22,6 +22,7 @@ const NEW_FILES = [
   "src/lib/server/platform-wazzup-ingress-config.ts",
   "src/lib/server/platform-wazzup-client.ts",
   "src/lib/server/platform-wazzup-maintenance.ts",
+  "src/lib/server/platform-wazzup-avatar.ts",
   "src/lib/server/platform-wazzup-ops.ts",
   "src/app/api/v2/whatsapp/wazzup/inbound/route.ts",
   "scripts/maintenance/wazzup-ops.mjs",
@@ -145,6 +146,7 @@ test("the ops script and the timer script never log a value they handle: no cons
     "src/lib/server/platform-wazzup-client.ts",
     "src/lib/server/platform-wazzup-maintenance.ts",
     "src/lib/server/platform-wazzup-ingress.ts",
+    "src/lib/server/platform-wazzup-avatar.ts",
   ]) {
     const source = read(file);
     const code = source.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/\/\/.*$/gmu, "");

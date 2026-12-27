@@ -10,9 +10,9 @@ import { InboxChat } from "@/components/staff/inbox/InboxChat";
 import { InboxPresence } from "@/components/staff/inbox/InboxPresence";
 import type { InboxPresenceIdentity } from "@/components/staff/inbox/useConversationPresence";
 import { InboxWaitBadge } from "@/components/staff/inbox-next/InboxWaitBadge";
-import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { DialButton } from "@/components/staff/telephony/DialButton";
 import type { InboxPeer } from "@/lib/v3/inbox-presence";
+import { ContactAvatar } from "./ContactAvatar";
 import { OpenLeadButton } from "./OpenLeadButton";
 import { LeadPaneOpenLink, LeadPaneToggle } from "./lead-pane/LeadPaneFrame";
 import { leadPaneModel } from "./lead-pane/lead-pane-model";
@@ -65,17 +65,18 @@ export function InboxNextThread({ view, profileHref, profileLabel, canOpenLead =
         <Button variant="ghost" size="icon" asChild className="-ms-1 text-fg-2 @4xl:hidden">
           <Link href={view.queueCurrentHref} aria-label="Назад к списку диалогов"><ArrowLeftIcon aria-hidden="true" /></Link>
         </Button>
+        <ContactAvatar src={open.avatarUrl} channel={open.channel} className="me-2 @max-2xl:me-1 @max-2xl:size-8" />
         <div className="min-w-0 flex-1 self-center">
           <div className="flex min-w-0 items-center gap-x-2">
-            {open.channel === "instagram" ? <LeadSourceIcon source="instagram" /> : null}
             <h2 className="t-item min-w-0 truncate font-semibold text-fg" title={open.person}>
               {profileHref ? <Link href={profileHref} className="underline underline-offset-4" data-testid="v3-inbox-lead-name">{open.person}</Link>
                 : canOpenLead ? <OpenLeadButton key={open.id} conversationId={open.id} name={open.person} />
                 : open.person}
             </h2>
           </div>
-          {/* Узкий экран: вторая строка одна. Пока в диалоге есть кто-то ещё, строку делят «Ждёт» и «Айкуль С. смотрит»: этап в шапке на это время скрыт (он есть в списке и в карточке). */}
-          <div className="group/line mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 t-meta text-fg-2 @max-2xl:has-[[data-presence=viewing],[data-presence=typing]]:flex-nowrap">
+          {/* Узкий экран: вторая строка одна. Пока в диалоге есть кто-то ещё, строку делят «Ждёт» и «Айкуль С. смотрит»: этап в шапке на это время скрыт (он есть в списке и в карточке).
+              Присутствие берёт остаток строки, но не уже «Имя Ф. печатает…» (basis-40), иначе переносится: обрезается только хвост, имена целиком в подсказке. */}
+          <div className="group/line mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 t-meta text-fg-2 *:data-presence:grow *:data-presence:basis-40 @max-2xl:has-[[data-presence=viewing],[data-presence=typing]]:flex-nowrap">
             {open.chat.stage ? (
               <span className="@max-2xl:group-has-[[data-presence=viewing],[data-presence=typing]]/line:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
             ) : null}

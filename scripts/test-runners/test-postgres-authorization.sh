@@ -9208,6 +9208,32 @@ SQL
       exit 1
     fi
   fi
+  # «Заявки»: лиды из Instagram, очередь читает только администратор (28.12.2026). Matched by name, not number. A second apply
+  # refuses (requests_queue_v5_exists), then the suite, insisting on its marker: the new tab, paging, «Взять себе», everybody
+  # but the Admin refused, v4 unchanged for the previous release.
+  if [[ "$(basename "$migration")" == *_platform_requests_queue_instagram.sql ]]; then
+    requests_instagram_again_log="$(mktemp -t evo-requests-instagram-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$requests_instagram_again_log" 2>&1; then
+      echo "the Instagram requests migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "requests_queue_v5_exists" "$requests_instagram_again_log"; then
+      echo "a second apply of the Instagram requests migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$requests_instagram_again_log" >&2
+      exit 1
+    fi
+    rm -f "$requests_instagram_again_log"
+    requests_instagram_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_requests_queue_instagram.sql </dev/null)"
+    printf '%s\n' "$requests_instagram_log"
+    if ! grep -q 'REQUESTS_QUEUE_INSTAGRAM_SUITE_PASSED' <<<"$requests_instagram_log"; then
+      echo "platform_requests_queue_instagram.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

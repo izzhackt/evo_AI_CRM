@@ -26,6 +26,7 @@ import type { PlatformAdmissionsTaskQueueRow } from "../platform-admissions-task
 import type { CaseChatThreadRow } from "../platform-case-chat-contract.ts";
 import type { StaffTask } from "../platform-staff-task-contract.ts";
 import type { StudentCaseQueueRow } from "../platform-student-case-queue-contract.ts";
+import { isLeadSource } from "../requests-queue-contract.ts";
 import { dayInOrganizationTimezone, platformTaskDeadlineSortTime, projectPlatformTaskDeadline } from "../platform-task-deadline.ts";
 import { queueTaskFromCase, queueTaskFromStaff, taskIsOpen, type QueueTask } from "./task-queue.ts";
 import { admissionsStageTitle, salesStageTitle } from "./stages.ts";
@@ -522,9 +523,9 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
  * без ответственного, поэтому слова срока у него нет.
  *
  * Куда ведёт строка: в панель лида на «Воронке продаж», где выбирают ответственного. У администратора (`requestsPage`:
- * раздел «Заявки» с 28.12.2026 открыт только ему) заявка с сайта и из WhatsApp открывает «Заявки» (Э3, 27.09): вкладку своего
- * источника в «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе; лид не на первой странице — открыт
- * список без панели. Звонок с неизвестного номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка заведомо
+ * раздел «Заявки» с 28.12.2026 открыт только ему) заявка с сайта, из WhatsApp, Instagram и на урок китайского открывает «Заявки»
+ * (Э3, 27.09): вкладку своего источника в «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе; лид не на
+ * первой странице — открыт список без панели. Звонок с неизвестного номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка заведомо
  * читается (`callsTab`, T9: этому сотруднику открыт набор). Лид из других источников в «Заявки» не входит.
  */
 export function todayRequestItems(
@@ -551,7 +552,7 @@ export function todayRequestItems(
       due: null,
       since: null,
       waitingDays: lead.stageKey === "new" ? lead.stageAgeDays : null,
-      openHref: options.requestsPage === true && (lead.source === "website" || lead.source === "whatsapp" || (lead.source === "phone_call" && options.callsTab === true))
+      openHref: options.requestsPage === true && isLeadSource(lead.source) && (lead.source !== "phone_call" || options.callsTab === true)
         ? queueHref(TODAY_REQUESTS_PATH, { source: lead.source, open: `lead:${lead.id}` })
         : queueHref("/pipeline", { lead: lead.id }),
       ...(options.assign ? { assignHref: queueHref("/pipeline", { lead: lead.id }) } : {}),

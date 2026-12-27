@@ -98,6 +98,26 @@ test("прямой адрес: администратор открывает «�
   }
 });
 
+test("база: страница читает очередь, закрытую для всех, кроме администратора; её отказ — «нет доступа», а не пустой список", async () => {
+  const asked = [];
+  const source = (answer) => loader({
+    "../supabase/server": { createSupabaseServerClient: async () => ({ schema: () => ({ rpc: async (name, args) => { asked.push([name, args.p_source]); return answer; } }) }) },
+    "./requests-source": { parsePortalConsultationRow: () => assert.fail("консультаций в ответе нет") },
+    "./student-application-source": { decodeStudentApplication: () => assert.fail("анкет в ответе нет") },
+  })("src/lib/v3/requests-queue-source.ts");
+  const selection = { source: "instagram", status: "waiting", limit: 50, cursor: null };
+  const id = "30000000-0000-4000-8000-000000000001";
+  const answer = {
+    version: 5, offset: 0, organizationId: ADMIN.organizationId, source: "instagram", status: "waiting", limit: 50, phoneCalls: false,
+    states: { lead: "ready", application: "ready", consultation: "ready" }, latestAt: "2026-12-27T01:23:00.000000Z", nextCursor: null, previousCursor: null,
+    counts: { website: 0, whatsapp: 0, instagram: 1, phone_call: null, chinese_lesson: 0, application: 0, consultation: 0 },
+    rows: [{ kind: "lead", id, source: "instagram", occurredAt: "2026-12-27T01:23:00.000000Z", personName: "Лид 1", email: null, phone: null, leadId: id, owner: null, handedOff: false, take: null }],
+  };
+  assert.deepEqual((await source({ data: answer, error: null }).loadScopedRequestsQueue(ADMIN, selection)).rows.map((row) => row.leadId), [id]);
+  assert.deepEqual(asked, [["staff_requests_queue_v5", "instagram"]]);
+  await assert.rejects(source({ data: null, error: { code: "42501" } }).loadScopedRequestsQueue(SALES, selection), { code: "forbidden" });
+});
+
 test("в меню, во вкладках телефона и в поиске Ctrl+K «Заявки» есть только у администратора", () => {
   const places = (who) => {
     const navigation = buildV3Navigation(who, "/main", new URLSearchParams());
@@ -124,8 +144,8 @@ test("воронка и Inbox у продаж работают как прежд
   }
 });
 
-/** Лиды без ответственного в порядке «Сегодня»: звонок с неизвестного номера, сайт и WhatsApp. */
-const LEADS = ["phone_call", "website", "whatsapp"].map((source, index) => {
+/** Лиды без ответственного в порядке «Сегодня»: звонок с неизвестного номера, сайт, WhatsApp и Instagram. */
+const LEADS = ["phone_call", "website", "whatsapp", "instagram"].map((source, index) => {
   const id = `30000000-0000-4000-8000-00000000000${index + 1}`;
   return {
     id, name: `Лид ${index + 1}`, stageKey: "new", source, phone: null, nextAction: null, nextActionAt: null, due: "none", stageAgeDays: 1,

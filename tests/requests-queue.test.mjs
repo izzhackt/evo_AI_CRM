@@ -6,7 +6,7 @@ import {
   requestsHref, parseRequestsReturnTo, parseRequestsQueue, parseRequestOpen, requestTabCount,
 } from "../src/lib/requests-queue-contract.ts";
 
-// Contract of platform.staff_requests_queue_v3 (телефония T9; v2 — миграция 250, Э3 «Заявки»).
+// Contract of platform.staff_requests_queue_v5 (Instagram, 28.12.2026).
 const org = "22000000-0000-4000-8000-000000000001";
 const ME = "22000000-0000-4000-8000-000000000900";
 const selection = parseRequestSelection({ source: "website", status: "all" });
@@ -21,10 +21,10 @@ const cursor = (entry, direction = "next", filters = selection) => ({
   timestamp: entry.occurredAt, kind: entry.kind, id: entry.id,
 });
 const page = (rows = [], filters = selection) => ({
-  version: 4, offset: 0, organizationId: org, source: filters.source, status: filters.status, limit: filters.limit,
+  version: 5, offset: 0, organizationId: org, source: filters.source, status: filters.status, limit: filters.limit,
   states: { lead: "ready", application: "ready", consultation: "forbidden" },
   phoneCalls: false,
-  counts: { website: rows.length, whatsapp: 0, phone_call: null, chinese_lesson: 0, application: 0, consultation: null },
+  counts: { website: rows.length, whatsapp: 0, instagram: 0, phone_call: null, chinese_lesson: 0, application: 0, consultation: null },
   latestAt: "2026-09-21T00:00:00.000000Z",
   rows, nextCursor: null, previousCursor: null,
 });
@@ -76,18 +76,20 @@ test("an unreadable kind has no count, never a fabricated zero; «Все» sums 
   assert.throws(() => parse({ ...raw, counts: { ...raw.counts, consultation: 0 } }));
   assert.throws(() => parse({ ...raw, counts: { ...raw.counts, website: null } }));
   assert.throws(() => parse({ ...raw, states: { ...raw.states, lead: "not-requested" } }));
-  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: null, chinese_lesson: null, application: null, consultation: 4 }, "all"), 7);
-  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: 3, chinese_lesson: null, application: null, consultation: 4 }, "all"), 10);
-  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: 3, chinese_lesson: null, application: null, consultation: 4 }, "phone_call"), 3);
-  assert.equal(requestTabCount({ website: 2, whatsapp: 1, phone_call: null, chinese_lesson: null, application: null, consultation: 4 }, "platform_application"), null);
-  assert.equal(requestTabCount({ website: null, whatsapp: null, phone_call: null, chinese_lesson: null, application: null, consultation: null }, "all"), null);
+  assert.equal(requestTabCount({ website: 2, whatsapp: 1, instagram: 0, phone_call: null, chinese_lesson: null, application: null, consultation: 4 }, "all"), 7);
+  assert.equal(requestTabCount({ website: 2, whatsapp: 1, instagram: 0, phone_call: 3, chinese_lesson: null, application: null, consultation: 4 }, "all"), 10);
+  assert.equal(requestTabCount({ website: 2, whatsapp: 1, instagram: 0, phone_call: 3, chinese_lesson: null, application: null, consultation: 4 }, "phone_call"), 3);
+  assert.equal(requestTabCount({ website: 2, whatsapp: 1, instagram: 0, phone_call: null, chinese_lesson: null, application: null, consultation: 4 }, "platform_application"), null);
+  assert.equal(requestTabCount({ website: null, whatsapp: null, instagram: null, phone_call: null, chinese_lesson: null, application: null, consultation: null }, "all"), null);
 });
 
 test("response organization, filter echo, unexpected fields and row scope fail closed", () => {
   const raw = page([row(1)]);
   assert.equal(parse(raw).rows.length, 1);
-  for (const change of [{ organizationId: "another" }, { source: "all" }, { status: "waiting" }, { limit: 10 }, { version: 1 }, { version: 2 }, { internal: "unexpected" }, { latestAt: "2026-09-21" }, { phoneCalls: "no" }]) assert.throws(() => parse({ ...raw, ...change }));
-  for (const change of [{ leadId: row(9).id }, { source: "whatsapp" }, { personName: " " }, { phone: 1 }, { workflow: 2 }, { handedOff: "no" }, { owner: { membershipId: "x", name: null } }]) assert.throws(() => parse(page([{ ...row(1), ...change }])));
+  for (const change of [{ organizationId: "another" }, { source: "all" }, { status: "waiting" }, { limit: 10 }, { version: 1 }, { version: 4 }, { internal: "unexpected" }, { latestAt: "2026-09-21" }, { phoneCalls: "no" }]) assert.throws(() => parse({ ...raw, ...change }));
+  for (const change of [{ leadId: row(9).id }, { source: "whatsapp" }, { personName: null }, { phone: 1 }, { workflow: 2 }, { handedOff: "no" }, { owner: { membershipId: "x", name: null } }]) assert.throws(() => parse(page([{ ...row(1), ...change }])));
+  // Имя из одних пробелов (неразрывный, «　») — не сбой чтения: иначе один такой клиент прятал бы всю очередь.
+  assert.equal(parse(page([{ ...row(1), personName: "\u00a0\u3000" }])).rows.length, 1);
   assert.throws(() => parse({ ...raw, counts: { ...raw.counts, website: 0 } }));
   assert.throws(() => parse({ ...page(), counts: { ...raw.counts, website: 1 } }));
   // Строка новее последней заявки источника или заявки без последней — ложь чтения.
@@ -140,7 +142,7 @@ test("a page emptied by a changed queue can return across its original cursor", 
 // Телефония T9: вкладка «Звонки» — лиды `phone_call`, которые есть в чтении, только пока телефония включена.
 const callPage = (rows = [], filters = selection, counts = {}, phoneCalls = true) => ({
   ...page([], filters), phoneCalls,
-  counts: { website: 0, whatsapp: 0, phone_call: phoneCalls ? rows.length : null, chinese_lesson: 0, application: 0, consultation: null, ...counts },
+  counts: { website: 0, whatsapp: 0, instagram: 0, phone_call: phoneCalls ? rows.length : null, chinese_lesson: 0, application: 0, consultation: null, ...counts },
   rows,
 });
 const callsSelection = parseRequestSelection({ source: "phone_call", status: "all" });
@@ -161,6 +163,21 @@ test("«Звонки» is a lead source: the filter, the tab and the row source 
   assert.throws(() => parseRequestCursor({ ...bound, kind: "application" }, callsSelection));
   // Другой источник строки на вкладке «Звонки» — ложь чтения.
   assert.throws(() => parse(callPage([row(1)], callsSelection), callsSelection));
+});
+
+test("Instagram is a lead source like WhatsApp: its own filter, number and rows, the same «take»", () => {
+  const instagram = parseRequestSelection({ source: "instagram" });
+  assert.equal(requestsHref(instagram), "/requests?source=instagram");
+  const lead = row(1, undefined, { source: "instagram", take: TAKE });
+  const read = parse({ ...page([lead], instagram), counts: { ...page().counts, instagram: 1 } }, instagram);
+  assert.deepEqual([read.rows[0].source, read.rows[0].take, requestTabCount(read.counts, "instagram"), requestTabCount(read.counts, "all")], ["instagram", TAKE, 1, 1]);
+  const bound = cursor(lead, "next", instagram);
+  assert.deepEqual(decodeRequestCursor(encodeRequestCursor(bound), instagram), bound);
+  assert.throws(() => parseRequestCursor({ ...bound, kind: "application" }, instagram));
+  // Ответ без числа Instagram — не этой версии; строка другого источника на вкладке — ложь чтения.
+  const { instagram: _missing, ...without } = page().counts;
+  assert.throws(() => parse({ ...page([], instagram), counts: without }, instagram));
+  assert.throws(() => parse({ ...page([row(1)], instagram), counts: { ...page().counts, instagram: 1 } }, instagram));
 });
 
 test("«Все» counts the calls only when they are in the read", () => {
@@ -190,7 +207,7 @@ test("calls off: no number, no rows, and a number or a row with calls off fails 
   const on = callPage([], callsSelection, {}, true);
   assert.throws(() => parse({ ...on, counts: { ...on.counts, phone_call: null } }, callsSelection));
   // Звонки без права читать лиды невозможны; строка `phone_call` при выключенных звонках — тоже.
-  assert.throws(() => parse({ ...on, states: { ...on.states, lead: "forbidden" }, counts: { ...on.counts, website: null, whatsapp: null, phone_call: null } }, callsSelection));
+  assert.throws(() => parse({ ...on, states: { ...on.states, lead: "forbidden" }, counts: { ...on.counts, website: null, whatsapp: null, instagram: null, phone_call: null } }, callsSelection));
   assert.throws(() => parse({ ...page([callRow(1)], selection), counts: { ...page().counts, website: 1 } }, selection));
 });
 
@@ -215,10 +232,10 @@ test("377: page numbers — `page` in the address is an offset, never together w
   for (const bad of ["0", "01", "x", String(REQUESTS_MAX_PAGE + 1)]) assert.throws(() => parseRequestSelection({ page: bad }), undefined, bad);
   const rows = Array.from({ length: 3 }, (_, index) => row(index + 1, `2026-09-2${3 - index}T00:00:00.000000Z`));
   const selection3 = parseRequestSelection({ source: "website", status: "all", limit: "1", page: "3" });
-  const third3 = { ...page([rows[2]], selection3), latestAt: rows[0].occurredAt, counts: { website: 3, whatsapp: 0, phone_call: null, chinese_lesson: 0, application: 0, consultation: null }, offset: 2 };
+  const third3 = { ...page([rows[2]], selection3), latestAt: rows[0].occurredAt, counts: { website: 3, whatsapp: 0, instagram: 0, phone_call: null, chinese_lesson: 0, application: 0, consultation: null }, offset: 2 };
   assert.equal(parseRequestsQueue(third3, org, selection3, unexpectedKind, unexpectedKind).offset, 2);
   assert.throws(() => parseRequestsQueue({ ...third3, offset: 1 }, org, selection3, unexpectedKind, unexpectedKind), undefined, "offset must be the one asked for");
-  assert.throws(() => parseRequestsQueue({ ...third3, version: 3 }, org, selection3, unexpectedKind, unexpectedKind), undefined, "v3 answers are not read any more");
+  assert.throws(() => parseRequestsQueue({ ...third3, version: 4 }, org, selection3, unexpectedKind, unexpectedKind), undefined, "answers of the previous version are not read any more");
   const sql = readFileSync(new URL("../supabase/migrations/377_platform_requests_queue_page_numbers.sql", import.meta.url), "utf8");
   assert.match(sql, /FUNCTION platform\.staff_requests_queue_v4\(p_organization_id uuid, p_source text DEFAULT 'all'::text, p_status text DEFAULT 'waiting'::text, p_limit integer DEFAULT 50, p_cursor jsonb DEFAULT NULL::jsonb, p_offset integer DEFAULT 0\)/u);
   assert.match(sql, /OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 50000 OR \(p_offset > 0 AND p_cursor IS NOT NULL\) THEN/u);

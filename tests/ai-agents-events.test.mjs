@@ -93,6 +93,12 @@ test("events: статус запуска по пачке — окончания
   assert.deepEqual([dead.status, dead.errorCode], ["failed", "terminated"]);
   // Продолжение: running после completed возвращает работу.
   assert.equal(deriveRunState([{ type: "session.status_running", id: "r", processed_at: t(7) }], "completed").status, "running");
+  // Новое сообщение после конца прошлого хода: ответа ещё ждут, даже если оно пока в очереди (processed_at null).
+  const next = { type: "user.message", id: "n", processed_at: null, content: text("Ещё вопрос") };
+  assert.equal(deriveRunState([idle("end_turn"), next], "running").status, "running");
+  assert.equal(deriveRunState([next], "completed").status, "running");
+  // А ответ на него снова заканчивает ход.
+  assert.equal(deriveRunState([idle("end_turn"), next, { ...idle("end_turn"), id: "i2" }], "running").status, "completed");
   // Нет событий статуса — статус прежний.
   const same = deriveRunState([{ type: "agent.message", id: "m", processed_at: t(1), content: text("Привет") }], "running");
   assert.deepEqual([same.status, same.changed, same.lastAgentText], ["running", false, "Привет"]);

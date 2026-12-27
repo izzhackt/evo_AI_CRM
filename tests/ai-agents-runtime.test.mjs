@@ -851,6 +851,53 @@ test("опрос: пока агент работает — статус не м�
   assert.equal(next.poll.run.status, "running");
 });
 
+test("чат после «Стоп»: пока на новое сообщение нет ответа, опрос не заканчивается; ответ приходит сам", async () => {
+  // Строка запуска ведёт себя как в базе после 483: остановленный разговор снова может идти.
+  let status = "interrupted";
+  const events = [
+    { type: "user.message", id: "h1", processed_at: t(1), content: [{ type: "text", text: "Первый вопрос" }] },
+    { type: "session.status_running", id: "h2", processed_at: t(2) },
+    { type: "user.interrupt", id: "h3", processed_at: t(3) },
+    { type: "session.status_idle", id: "h4", processed_at: t(4), stop_reason: { type: "end_turn" } },
+  ];
+  const { ctx, deps } = runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status }), actions: [], drafts: [] } }) },
+    service: { ai_agent_runtime_run_update_v1: (args) => { status = args.p_patch.status ?? status; return { data: { ok: true } }; } },
+    routes: {
+      "GET /v1/sessions/sesn_1": SESSION_DONE,
+      // Сообщение сотрудника сначала стоит в очереди сессии.
+      "POST /v1/sessions/sesn_1/events": (call) => {
+        events.push({ ...call.body.events[0], id: "n1", processed_at: null });
+        return { data: [] };
+      },
+      "GET /v1/sessions/sesn_1/events": (call) => {
+        const since = call.query["created_at[gte]"];
+        return { data: events.filter((event) => !since || event.processed_at === null || event.processed_at >= since), next_page: null };
+      },
+    },
+  });
+  assert.deepEqual(await followUpAiAgentRun(ctx, { runId: RUN_ID, text: "Второй вопрос", requestId: REQ_ID }, deps), { ok: true });
+
+  // Чат открыт заново (курсора нет): в пачке и конец прошлого хода, и новое сообщение.
+  const first = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: null }, deps);
+  assert.deepEqual([first.poll.run.status, first.poll.done], ["running", false]);
+  // Агент ещё думает: новых событий нет — опрос продолжается.
+  const second = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: first.poll.cursor }, deps);
+  assert.deepEqual([second.poll.run.status, second.poll.done], ["running", false]);
+
+  events.at(-1).processed_at = t(10);
+  events.push(
+    { type: "session.status_running", id: "n2", processed_at: t(11) },
+    { type: "agent.message", id: "n3", processed_at: t(12), content: [{ type: "text", text: "Ответ на второй вопрос" }] },
+    { type: "session.status_idle", id: "n4", processed_at: t(13), stop_reason: { type: "end_turn" } },
+  );
+  const third = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: second.poll.cursor }, deps);
+  assert.ok(third.poll.events.some((event) => event.kind === "agent" && event.text === "Ответ на второй вопрос"));
+  assert.equal(third.poll.run.status, "completed");
+  const last = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: third.poll.cursor }, deps);
+  assert.equal(last.poll.done, true);
+});
+
 test("опрос: лимит расхода и остановка сотрудником ставят свои статусы; обрыв сессии — failed", async () => {
   const cases = [
     [[{ type: "session.status_idle", id: "z1", processed_at: t(7), stop_reason: { type: "budget_reached" } }], "budget_reached"],

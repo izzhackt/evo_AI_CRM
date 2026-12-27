@@ -191,7 +191,9 @@ function retryExhausted(retryStatus: unknown): boolean {
  * idle/end_turn → completed (interrupted, если перед этим было `user.interrupt`),
  * budget_reached → budget_reached, requires_action → needs_attention,
  * terminated → failed, session.error с исчерпанными повторами без дальнейшего
- * running → failed. `session.status_running` возвращает работу (продолжение разговора).
+ * running → failed. `session.status_running` возвращает работу (продолжение разговора),
+ * и `user.message` тоже: на новое сообщение ещё ждут ответа. Иначе «idle» прошлого хода
+ * закрыло бы запуск, пока агент не начал, и чат перестал бы спрашивать.
  */
 export function deriveRunState(events: readonly RawSessionEvent[], current: AiAgentRunStatus): RunDerivation {
   let status = current;
@@ -205,7 +207,7 @@ export function deriveRunState(events: readonly RawSessionEvent[], current: AiAg
     else if (type === "agent.message") {
       const text = eventText(event.content);
       if (text.trim()) lastAgentText = text;
-    } else if (type === "session.status_running") {
+    } else if (type === "user.message" || type === "session.status_running") {
       status = "running";
       errorCode = null;
       exhaustedError = null;

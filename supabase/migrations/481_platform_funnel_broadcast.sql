@@ -1,5 +1,6 @@
 -- 481 «Рассылка из воронки продаж» (решение владельца 27.12, ADR 0039; docs/design/v3/product.md «27.12»). Админ выбирает
--- людей на /pipeline и отправляет им один текст с рабочего номера WhatsApp (Wazzup): только тем, кто нам уже писал, по одному
+-- людей на /pipeline и отправляет им один текст с рабочего номера WhatsApp (Wazzup): только тем, кто нам уже писал и сейчас
+-- не ждёт нашего ответа, по одному
 -- с паузой 60-120 с, не больше 50 в сутки, только 09:00-20:00 по Бишкеку, одна рассылка за раз. Выключатель по умолчанию
 -- ВЫКЛЮЧЕН: после миграции ничего не уходит, пока админ не включит его и не заработает фоновый отправщик.
 --
@@ -196,6 +197,16 @@ CREATE FUNCTION platform_private.funnel_broadcast_chat_active(p_organization_id 
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT EXISTS (SELECT 1 FROM platform.communication_messages m
     WHERE m.organization_id = p_organization_id AND m.conversation_id = p_conversation_id AND m.created_at > p_since)
+$$;
+
+-- Клиент ждёт нашего ответа: последним в чате писал он (то же правило, что «ждёт ответа» в Inbox, 279). Таким не шлём:
+-- после рассылки чат выглядел бы отвеченным, и вопрос клиента потерялся бы (решение владельца 27.12, «Не слать им»).
+CREATE FUNCTION platform_private.funnel_broadcast_waiting(p_organization_id UUID, p_conversation_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE((SELECT m.direction = 'inbound' FROM platform.communication_messages m
+    WHERE m.organization_id = p_organization_id AND m.conversation_id = p_conversation_id
+    ORDER BY m.created_at DESC, m.id DESC
+    LIMIT 1), FALSE)
 $$;
 
 -- Тот же текст в этот чат ещё в пути или с неизвестным итогом: правило `duplicate_of_unresolved` ручного ответа (266).
@@ -443,6 +454,9 @@ BEGIN
       v_skip := 'no_chat';
     ELSIF platform_private.funnel_broadcast_chat_active(p_organization_id, v_conversation, v_broadcast.created_at) THEN
       v_skip := 'chat_active';
+    ELSIF platform_private.funnel_broadcast_waiting(p_organization_id, v_conversation) THEN
+      -- Сообщение клиента могло прийти с опозданием, со временем раньше запуска.
+      v_skip := 'waiting';
     ELSIF NOT platform_private.whatsapp_manual_send_allowed(p_organization_id, v_conversation) THEN
       v_skip := 'not_allowed';
     ELSIF platform_private.funnel_broadcast_unresolved_text(p_organization_id, v_conversation, v_hash) THEN
@@ -588,8 +602,12 @@ CREATE FUNCTION platform.funnel_broadcast_eligible_leads_v1(p_organization_id UU
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   PERFORM 1 FROM platform_private.require_admin_actor(p_organization_id, 'communication.manual.send');
-  RETURN jsonb_build_object('lead_ids', COALESCE(
-    (SELECT jsonb_agg(l.lead_id) FROM platform_private.funnel_broadcast_leads(p_organization_id, NULL) AS l), '[]'::JSONB));
+  -- Два списка: кому можно и кто ждёт ответа (экран пишет «Ждёт ответа», а не «Клиент не писал»).
+  RETURN (SELECT jsonb_build_object(
+      'lead_ids', COALESCE(jsonb_agg(l.lead_id) FILTER (WHERE NOT l.waiting), '[]'::JSONB),
+      'waiting_lead_ids', COALESCE(jsonb_agg(l.lead_id) FILTER (WHERE l.waiting), '[]'::JSONB))
+    FROM (SELECT b.lead_id, platform_private.funnel_broadcast_waiting(p_organization_id, b.conversation_id) AS waiting
+      FROM platform_private.funnel_broadcast_leads(p_organization_id, NULL) AS b) AS l);
 END
 $$;
 
@@ -651,6 +669,7 @@ BEGIN
   VALUES (v_id, p_organization_id, v_actor.actor_membership_id, v_text, p_request_id, v_input);
   WITH chosen AS (
     SELECT i.lead_id, i.ordinal::INTEGER AS position, l.conversation_id,
+      platform_private.funnel_broadcast_waiting(p_organization_id, l.conversation_id) AS waiting,
       row_number() OVER (PARTITION BY l.conversation_id ORDER BY i.ordinal) AS chat_rank
     FROM unnest(p_lead_ids) WITH ORDINALITY AS i(lead_id, ordinal)
     LEFT JOIN platform_private.funnel_broadcast_leads(p_organization_id, p_lead_ids) AS l ON l.lead_id = i.lead_id
@@ -658,9 +677,9 @@ BEGIN
     INSERT INTO platform_private.funnel_broadcast_recipients (organization_id, broadcast_id, position, lead_id, status,
       reason_code, settled_at)
     SELECT p_organization_id, v_id, c.position, c.lead_id,
-      CASE WHEN c.conversation_id IS NULL OR c.chat_rank > 1 THEN 'skipped' ELSE 'queued' END,
-      CASE WHEN c.conversation_id IS NULL THEN 'no_chat' WHEN c.chat_rank > 1 THEN 'duplicate_chat' END,
-      CASE WHEN c.conversation_id IS NULL OR c.chat_rank > 1 THEN statement_timestamp() END
+      CASE WHEN c.conversation_id IS NULL OR c.waiting OR c.chat_rank > 1 THEN 'skipped' ELSE 'queued' END,
+      CASE WHEN c.conversation_id IS NULL THEN 'no_chat' WHEN c.waiting THEN 'waiting' WHEN c.chat_rank > 1 THEN 'duplicate_chat' END,
+      CASE WHEN c.conversation_id IS NULL OR c.waiting OR c.chat_rank > 1 THEN statement_timestamp() END
     FROM chosen AS c
     RETURNING status
   )

@@ -59,6 +59,13 @@ export type FunnelBroadcastState = Readonly<{
   broadcast: FunnelBroadcast | null;
 }>;
 
+export type FunnelBroadcastEligibility = Readonly<{
+  /** Кому рассылка уйдёт. */
+  leadIds: readonly string[];
+  /** Ждут нашего ответа (последним писал клиент): им рассылка не уходит. */
+  waitingLeadIds: readonly string[];
+}>;
+
 export type FunnelBroadcastCreateInput = Readonly<{
   leadIds: readonly string[];
   text: string;
@@ -149,9 +156,10 @@ export function parseFunnelBroadcastState(value: unknown): FunnelBroadcastState 
   };
 }
 
-export function parseFunnelBroadcastEligibility(value: unknown): string[] | null {
+export function parseFunnelBroadcastEligibility(value: unknown): FunnelBroadcastEligibility | null {
   if (!isRow(value) || !Array.isArray(value.lead_ids)) return null;
-  return value.lead_ids.map(uuid).filter((id): id is string => id !== null);
+  const ids = (list: unknown[]) => list.map(uuid).filter((id): id is string => id !== null);
+  return { leadIds: ids(value.lead_ids), waitingLeadIds: Array.isArray(value.waiting_lead_ids) ? ids(value.waiting_lead_ids) : [] };
 }
 
 export function parseFunnelBroadcastCreated(value: unknown): FunnelBroadcastCreated | null {

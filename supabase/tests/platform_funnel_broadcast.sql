@@ -92,10 +92,11 @@ INSERT INTO platform_private.sales_lead_rotation(organization_id, membership_id,
   VALUES (pg_temp.a481_org(), pg_temp.a481_id(301), 1);
 
 CREATE FUNCTION pg_temp.a481_msg(p_id TEXT, p_chat TEXT, p_at TIMESTAMPTZ, p_channel UUID DEFAULT pg_temp.a481_wa(),
-  p_type TEXT DEFAULT 'whatsapp') RETURNS JSONB LANGUAGE SQL STABLE AS $$
+  p_type TEXT DEFAULT 'whatsapp', p_ours BOOLEAN DEFAULT FALSE) RETURNS JSONB LANGUAGE SQL STABLE AS $$
   SELECT jsonb_strip_nulls(jsonb_build_object('messageId', p_id, 'channelId', p_channel::TEXT, 'chatType', p_type,
     'chatId', p_chat, 'dateTime', to_char(p_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'type', 'text',
-    'isEcho', FALSE, 'text', 'Здравствуйте', 'status', 'inbound',
+    'isEcho', p_ours, 'text', 'Здравствуйте', 'status', CASE WHEN p_ours THEN 'sent' ELSE 'inbound' END,
+    'authorId', CASE WHEN p_ours THEN 'a481-staff' END,
     'contact', CASE WHEN p_type = 'instagram' THEN jsonb_build_object('name', 'A481 Instagram') END))
 $$;
 -- Persist one message and project it, as the webhook route does.
@@ -126,12 +127,15 @@ BEGIN
 END
 $$;
 
--- Leads 1..10 write first (two hours ago); lead 1 also writes from a second number later; chat 12 belongs to an ambiguous
--- client; an Instagram client writes; one lead has no chat at all.
+-- Leads 1..10 write first (two hours ago) and get our answer a minute later; lead 1 also writes from a second number later;
+-- chat 12 belongs to an ambiguous client; chat 13 (W) is still waiting for our answer; an Instagram client writes; one lead
+-- has no chat at all.
 CREATE TEMP TABLE a481_clock(t0 TIMESTAMPTZ NOT NULL);
 INSERT INTO a481_clock VALUES (date_trunc('second', clock_timestamp() - INTERVAL '2 hours'));
 SELECT count(pg_temp.a481_ingest(pg_temp.a481_msg('in-' || n, pg_temp.a481_digits(n), (SELECT t0 FROM a481_clock) + n * INTERVAL '1 second')))
-  AS a481_ingested FROM generate_series(1, 12) AS n \gset
+  AS a481_ingested FROM generate_series(1, 13) AS n \gset
+SELECT count(pg_temp.a481_ingest(pg_temp.a481_msg('our-' || n, pg_temp.a481_digits(n),
+  (SELECT t0 FROM a481_clock) + (60 + n) * INTERVAL '1 second', p_ours => TRUE))) AS a481_answered FROM generate_series(1, 11) AS n \gset
 SELECT pg_temp.a481_ingest(pg_temp.a481_msg('ig-1', 'a481.client', (SELECT t0 FROM a481_clock) + INTERVAL '30 seconds',
   pg_temp.a481_ig(), 'instagram')) AS a481_ig_in \gset
 CREATE TEMP TABLE a481_leads(key TEXT PRIMARY KEY, id UUID NOT NULL);
@@ -140,6 +144,7 @@ INSERT INTO a481_leads SELECT 'L' || n, c.canonical_lead_id FROM generate_series
 INSERT INTO a481_leads SELECT 'IG', c.canonical_lead_id FROM platform.communication_conversations c
   WHERE c.id = (SELECT b.conversation_id FROM platform_private.wazzup_chat_bindings b
     WHERE b.organization_id = pg_temp.a481_org() AND b.chat_digits = 'ig:a481.client');
+INSERT INTO a481_leads SELECT 'W', c.canonical_lead_id FROM platform.communication_conversations c WHERE c.id = pg_temp.a481_conv(13);
 INSERT INTO a481_leads VALUES ('NOCHAT', pg_temp.a481_id(600));
 CREATE FUNCTION pg_temp.a481_lead(p_key TEXT) RETURNS UUID LANGUAGE SQL STABLE AS $$ SELECT id FROM a481_leads WHERE key = p_key $$;
 CREATE FUNCTION pg_temp.a481_ids(VARIADIC p_keys TEXT[]) RETURNS UUID[] LANGUAGE SQL STABLE AS $$
@@ -158,7 +163,7 @@ UPDATE platform.communication_conversations c SET canonical_lead_id = l.id, cano
   FROM platform.leads l WHERE l.id = pg_temp.a481_lead('L1') AND c.id = pg_temp.a481_conv(11);
 UPDATE platform_private.wazzup_chat_bindings SET identity_state = 'ambiguous' WHERE conversation_id = pg_temp.a481_conv(12);
 SET LOCAL session_replication_role = origin;
-SELECT pg_temp.a481_assert((SELECT count(*) = 14 AND count(id) = 14 FROM a481_leads), 'fixture: every chat has its lead');
+SELECT pg_temp.a481_assert((SELECT count(*) = 15 AND count(id) = 15 FROM a481_leads), 'fixture: every chat has its lead');
 
 CREATE TEMP TABLE a481_text(n INTEGER PRIMARY KEY, body TEXT NOT NULL);
 INSERT INTO a481_text VALUES (1, E'Здравствуйте!\nA481 выдуманная рассылка 1'), (2, 'A481 выдуманная рассылка 2'),
@@ -247,10 +252,12 @@ SELECT pg_temp.a481_assert(bool_and(r ->> 'error' = '42501'), 'access: ' || json
 SELECT pg_temp.a481_assert((SELECT count(*) = 0 FROM platform_private.funnel_broadcast_settings WHERE organization_id = pg_temp.a481_org()),
   'a refused call leaves nothing');
 
--- 2. Eligible: every WhatsApp lead that wrote, once; not Instagram, not the ambiguous chat, not a lead without a chat.
+-- 2. Eligible: every WhatsApp lead that wrote and is not waiting for us, once; not Instagram, not the ambiguous chat, not a
+-- lead without a chat. The waiting one is named apart.
 SELECT pg_temp.a481_as(1, format('SELECT platform.funnel_broadcast_eligible_leads_v1(%L)', pg_temp.a481_org())) AS a481_el \gset
 SELECT pg_temp.a481_assert((SELECT array_agg(v::UUID ORDER BY v::UUID) FROM jsonb_array_elements_text(:'a481_el'::JSONB -> 'lead_ids') v)
-  = (SELECT array_agg(id ORDER BY id) FROM a481_leads WHERE key IN ('L1','L2','L3','L4','L5','L6','L7','L8','L9','L10')),
+  = (SELECT array_agg(id ORDER BY id) FROM a481_leads WHERE key IN ('L1','L2','L3','L4','L5','L6','L7','L8','L9','L10'))
+  AND :'a481_el'::JSONB -> 'waiting_lead_ids' = jsonb_build_array(pg_temp.a481_lead('W')),
   'eligible leads: ' || :'a481_el');
 
 -- 3. Off by default; the switch, then the sender's heartbeat, gate the start.
@@ -282,7 +289,7 @@ SELECT pg_temp.a481_create(ARRAY[]::UUID[], 'x', pg_temp.a481_rq()) AS a481_i1,
   pg_temp.a481_create(pg_temp.a481_ids('L1'), '📎 price.pdf', pg_temp.a481_rq()) AS a481_i8 \gset
 SELECT pg_temp.a481_assert(bool_and(r = '{"error":"22023","message":"funnel_broadcast_invalid"}'::JSONB), 'invalid input: ' || jsonb_agg(r)::TEXT)
   FROM unnest(ARRAY[:'a481_i1', :'a481_i2', :'a481_i3', :'a481_i4', :'a481_i5', :'a481_i6', :'a481_i7', :'a481_i8']::JSONB[]) AS r;
-SELECT pg_temp.a481_create(pg_temp.a481_ids('NOCHAT', 'IG', 'L12'), 'x', pg_temp.a481_rq()) AS a481_none \gset
+SELECT pg_temp.a481_create(pg_temp.a481_ids('NOCHAT', 'IG', 'L12', 'W'), 'x', pg_temp.a481_rq()) AS a481_none \gset
 SELECT pg_temp.a481_assert(:'a481_none'::JSONB ->> 'message' = 'funnel_broadcast_no_recipients'
   AND (SELECT count(*) = 0 FROM platform_private.funnel_broadcasts WHERE organization_id = pg_temp.a481_org())
   AND (SELECT count(*) = 0 FROM platform_private.funnel_broadcast_recipients WHERE organization_id = pg_temp.a481_org()),
@@ -502,8 +509,10 @@ SELECT pg_temp.a481_assert(pg_temp.a481_outcome(:'a481_b2', 'L9') = 'skipped:sto
   'the unclaimed one is never sent: ' || :'a481_t17' || :'a481_s6');
 
 -- 13. The switch pauses; it stays paused until «resume».
-SELECT pg_temp.a481_create(pg_temp.a481_ids('L4', 'L7'), (SELECT body FROM a481_text WHERE n = 3), pg_temp.a481_rq()) AS a481_c3 \gset
+SELECT pg_temp.a481_create(pg_temp.a481_ids('L4', 'L10', 'W'), (SELECT body FROM a481_text WHERE n = 3), pg_temp.a481_rq()) AS a481_c3 \gset
 SELECT (:'a481_c3'::JSONB ->> 'broadcast_id') AS a481_b3 \gset
+SELECT pg_temp.a481_assert(pg_temp.a481_outcome(:'a481_b3', 'W') = 'skipped:waiting' AND (:'a481_c3'::JSONB ->> 'queued')::INTEGER = 2,
+  'a waiting client gets nothing: ' || :'a481_c3');
 SELECT pg_temp.a481_switch(FALSE) AS a481_off2 \gset
 -- At once, before any tick of the sender.
 SELECT pg_temp.a481_assert((SELECT status = 'paused' AND hold_reason = 'switch_off' FROM platform_private.funnel_broadcasts
@@ -556,15 +565,16 @@ SELECT pg_temp.a481_assert(:'a481_t24'::JSONB ->> 'status' = 'send'
   AND :'a481_t24'::JSONB ->> 'recipient_id' = (pg_temp.a481_recipient(:'a481_b3', 'L4')).id::TEXT, 'a new day: ' || :'a481_t24');
 DELETE FROM platform_private.funnel_broadcast_recipients WHERE broadcast_id = :'a481_b2' AND position > 100;
 SELECT pg_temp.a481_deliver(:'a481_t24', 'succeeded');
+-- A message the client sent before this broadcast, delivered late by the webhook: the client is waiting, so nothing goes.
+SELECT pg_temp.a481_ingest(pg_temp.a481_msg('late-10', pg_temp.a481_digits(10),
+  (SELECT t0 FROM a481_clock) + INTERVAL '200 seconds')) AS a481_late10 \gset
 SELECT pg_temp.a481_due();
 SELECT pg_temp.a481_tick() AS a481_t25 \gset
-SELECT pg_temp.a481_deliver(:'a481_t25', 'succeeded');
-SELECT pg_temp.a481_tick() AS a481_t26 \gset
-SELECT pg_temp.a481_assert(pg_temp.a481_outcome(:'a481_b3', 'L4') = 'sent' AND pg_temp.a481_outcome(:'a481_b3', 'L7') = 'sent'
-  AND (SELECT status = 'finished' FROM platform_private.funnel_broadcasts WHERE id = :'a481_b3'), 'finished: ' || :'a481_t26');
+SELECT pg_temp.a481_assert(pg_temp.a481_outcome(:'a481_b3', 'L4') = 'sent' AND pg_temp.a481_outcome(:'a481_b3', 'L10') = 'skipped:waiting'
+  AND (SELECT status = 'finished' FROM platform_private.funnel_broadcasts WHERE id = :'a481_b3'), 'finished: ' || :'a481_t25');
 
 -- 16. A creator who is no longer a system admin stops the broadcast; nothing more goes in their name.
-SELECT pg_temp.a481_create(pg_temp.a481_ids('L1', 'L2'), (SELECT body FROM a481_text WHERE n = 4), pg_temp.a481_rq(), 2) AS a481_c4 \gset
+SELECT pg_temp.a481_create(pg_temp.a481_ids('L2', 'L5'), (SELECT body FROM a481_text WHERE n = 4), pg_temp.a481_rq(), 2) AS a481_c4 \gset
 SELECT (:'a481_c4'::JSONB ->> 'broadcast_id') AS a481_b4 \gset
 UPDATE platform.organization_memberships SET is_system_admin = FALSE WHERE id = pg_temp.a481_id(302);
 SELECT count(*) AS a481_authz FROM platform.manual_send_authorizations WHERE organization_id = pg_temp.a481_org() \gset
@@ -572,7 +582,7 @@ SELECT pg_temp.a481_due();
 SELECT pg_temp.a481_tick() AS a481_t27, pg_temp.a481_state() AS a481_s10, pg_temp.a481_state(2) AS a481_demoted \gset
 SELECT pg_temp.a481_assert(:'a481_t27'::JSONB ->> 'reason' = 'creator_not_admin'
   AND :'a481_s10'::JSONB #>> '{broadcast,status}' = 'stopped' AND :'a481_s10'::JSONB #>> '{broadcast,hold_reason}' = 'creator_not_admin'
-  AND pg_temp.a481_outcome(:'a481_b4', 'L1') = 'skipped:creator_not_admin' AND pg_temp.a481_outcome(:'a481_b4', 'L2') = 'skipped:creator_not_admin'
+  AND pg_temp.a481_outcome(:'a481_b4', 'L2') = 'skipped:creator_not_admin' AND pg_temp.a481_outcome(:'a481_b4', 'L5') = 'skipped:creator_not_admin'
   AND (SELECT count(*) FROM platform.manual_send_authorizations WHERE organization_id = pg_temp.a481_org()) = :a481_authz
   AND :'a481_demoted'::JSONB ->> 'error' = '42501', 'demoted creator: ' || :'a481_t27' || :'a481_s10');
 

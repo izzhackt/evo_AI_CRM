@@ -23,6 +23,7 @@ import {
   type FunnelBroadcastControl,
   type FunnelBroadcastCreated,
   type FunnelBroadcastCreateInput,
+  type FunnelBroadcastEligibility,
   type FunnelBroadcastErrorCode,
   type FunnelBroadcastResult,
   type FunnelBroadcastState,
@@ -103,11 +104,8 @@ export async function readFunnelBroadcastStateAction(): Promise<FunnelBroadcastR
   return callDatabase("funnel_broadcast_state_v1", {}, parseFunnelBroadcastState);
 }
 
-export async function readFunnelBroadcastEligibilityAction(): Promise<FunnelBroadcastResult<{ leadIds: string[] }>> {
-  return callDatabase("funnel_broadcast_eligible_leads_v1", {}, (data) => {
-    const leadIds = parseFunnelBroadcastEligibility(data);
-    return leadIds === null ? null : { leadIds };
-  });
+export async function readFunnelBroadcastEligibilityAction(): Promise<FunnelBroadcastResult<FunnelBroadcastEligibility>> {
+  return callDatabase("funnel_broadcast_eligible_leads_v1", {}, parseFunnelBroadcastEligibility);
 }
 
 export async function createFunnelBroadcastAction(

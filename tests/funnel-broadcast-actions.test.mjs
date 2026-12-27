@@ -77,11 +77,12 @@ test("state and eligibility: the administrator's own organisation, parsed answer
     enabled: true, sender_online: true, channel_ready: true, daily_limit: 50, sent_today: 3, window_start_hour: 9, window_end_hour: 20,
     broadcast: null, extra: "ignored",
   };
-  const calls = world({ answer: (fn) => ({ data: fn === "funnel_broadcast_state_v1" ? state : { lead_ids: [id(2), id(3)] }, error: null }) });
+  const calls = world({ answer: (fn) => ({ data: fn === "funnel_broadcast_state_v1" ? state : { lead_ids: [id(2), id(3)], waiting_lead_ids: [id(5)] }, error: null }) });
   assert.deepEqual(await actions.readFunnelBroadcastStateAction(), { ok: true, value: {
     enabled: true, senderOnline: true, channelReady: true, dailyLimit: 50, sentToday: 3, windowStartHour: 9, windowEndHour: 20, broadcast: null,
   } });
-  assert.deepEqual(await actions.readFunnelBroadcastEligibilityAction(), { ok: true, value: { leadIds: [id(2), id(3)] } });
+  assert.deepEqual(await actions.readFunnelBroadcastEligibilityAction(),
+    { ok: true, value: { leadIds: [id(2), id(3)], waitingLeadIds: [id(5)] } });
   assert.deepEqual(calls, [
     { schema: "platform", fn: "funnel_broadcast_state_v1", args: { p_organization_id: ORG } },
     { schema: "platform", fn: "funnel_broadcast_eligible_leads_v1", args: { p_organization_id: ORG } },

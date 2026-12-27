@@ -754,7 +754,7 @@ test("продолжение разговора: сессия idle получа�
   const sent = idle.claude.callsFor("POST", "/v1/sessions/sesn_1/events")[0];
   assert.equal(sent.queryAll.get("beta"), "true");
   assert.deepEqual(sent.body, { events: [{ type: "user.message", content: [{ type: "text", text: "А теперь по Китаю" }] }] });
-  assert.deepEqual(idle.serviceRpc.called("ai_agent_runtime_run_update_v1")[0].args.p_patch, { status: "running" });
+  assert.deepEqual(idle.serviceRpc.called("ai_agent_runtime_run_update_v1")[0].args.p_patch, { status: "running", lastReconciledAt: NOW_ISO });
   assert.equal(idle.staffRpc.called("ai_agents_run_authorize_v1")[0].args.p_key, "director");
 
   const busy = runSetup({ routes: { "GET /v1/sessions/sesn_1": { id: "sesn_1", status: "running" } } });
@@ -1177,6 +1177,49 @@ test("сверка: закрывает зависшие запуски по со
   clock += 61_000;
   await reconcileAiAgentRuns(ctx, {}, deps);
   assert.ok(service.calls.length + claude.calls.length > before);
+});
+
+test("продолжение после упавшего хода: обход, пока сессия не вышла из idle, не пишет «ошибку» поверх", async () => {
+  resetAiAgentReconcileMemory();
+  // Строка запуска как в базе: обход видит открытыми только starting и running.
+  const row = { status: "failed", lastReconciledAt: null };
+  const events = [
+    { type: "user.message", id: "r1", processed_at: t(1), content: [{ type: "text", text: "Первый вопрос" }] },
+    { type: "session.status_running", id: "r2", processed_at: t(2) },
+    { type: "session.status_idle", id: "r3", processed_at: t(3), stop_reason: { type: "retries_exhausted" } },
+  ];
+  const { ctx, deps, serviceRpc } = runSetup({
+    staff: {
+      ai_agents_list_v1: () => ({ data: { agents: [] } }),
+      ai_agents_run_get_v1: () => ({ data: { run: runRow({ status: row.status }), actions: [], drafts: [] } }),
+    },
+    service: {
+      ai_agent_runtime_run_update_v1: (args) => { Object.assign(row, args.p_patch); return { data: { ok: true } }; },
+      ai_agent_runtime_runs_open_v1: () => ({ data: ["starting", "running"].includes(row.status)
+        ? [{ runId: RUN_ID, agentKey: "director", sessionId: "sesn_1", status: row.status, startedAt: t(0), lastReconciledAt: row.lastReconciledAt }]
+        : [] }),
+    },
+    routes: {
+      // Claude принял сообщение, но статус сессии отстаёт: ещё «idle», и последний idle — от упавшего хода.
+      "GET /v1/sessions/sesn_1": { ...SESSION_DONE },
+      "POST /v1/sessions/sesn_1/events": (call) => { events.push({ ...call.body.events[0], id: "r4", processed_at: null }); return { data: [] }; },
+      "GET /v1/sessions/sesn_1/events": (call) => {
+        const types = call.queryAll.getAll("types[]");
+        if (types.includes("session.status_idle")) return { data: [events[2]], next_page: null };
+        if (types.includes("agent.message")) return { data: [], next_page: null };
+        const since = call.query["created_at[gte]"];
+        return { data: events.filter((event) => !since || event.processed_at === null || event.processed_at >= since), next_page: null };
+      },
+    },
+  });
+  // Чат открыт на упавшем запуске, затем сотрудник пишет продолжение.
+  const opened = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: null }, deps);
+  assert.deepEqual(await followUpAiAgentRun(ctx, { runId: RUN_ID, text: "Второй вопрос", requestId: REQ_ID }, deps), { ok: true });
+  await reconcileAiAgentRuns(ctx, {}, deps);
+  assert.ok(serviceRpc.called("ai_agent_runtime_runs_open_v1").length > 0, "обход видел открытый запуск");
+  assert.equal(row.status, "running");
+  const next = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: opened.poll.cursor }, deps);
+  assert.deepEqual([next.poll.run.status, next.poll.done], ["running", false]);
 });
 
 test("сверка: ход с исчерпанными попытками закрывается ошибкой, а не «готово»", async () => {

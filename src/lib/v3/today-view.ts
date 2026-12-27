@@ -115,7 +115,8 @@ export function todayLines({ departments, own }: TodayBoard, today: string): rea
 
 /**
  * Порядок, в котором читаются клиенты задач-перезвонов, — их число ограничено: верх общего списка, верх «Звонков», дальше звонки по
- * одному из списка каждого. Иначе один человек с длинным списком забрал бы все имена.
+ * одному из списка каждого. Иначе один человек с длинным списком забрал бы все имена. Последним — всё остальное: перезвоны на будущие
+ * дни стоят в «Ближайших», и без этого их строка оставалась без клиента и кнопки звонка.
  */
 export function todayItemsByView(board: TodayBoard, today: string, visible: number): readonly TodayItem[] {
   const callsOf = (rows: readonly TodayItem[]) => rows.filter((item) => item.band === "calls");
@@ -123,7 +124,7 @@ export function todayItemsByView(board: TodayBoard, today: string, visible: numb
   const lists = [...board.departments.flatMap((department) => department.lists), board.own].map((list) => callsOf(list.rows));
   const longest = Math.max(...lists.map((calls) => calls.length));
   const turns = Array.from({ length: longest }, (_, index) => lists.flatMap((calls) => calls.slice(index, index + 1)));
-  return [...new Set([...all.slice(0, visible), ...callsOf(all).slice(0, visible), ...turns.flat()])];
+  return [...new Set([...all.slice(0, visible), ...callsOf(all).slice(0, visible), ...turns.flat(), ...all])];
 }
 
 // --- Слова -----------------------------------------------------------------------

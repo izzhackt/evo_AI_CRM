@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type DragEven
 
 import { Icon } from "@/components/icons";
 import { btnCls } from "@/components/ui";
+import type { AiAgentKey } from "@/lib/ai-agents/contract";
 import {
   AI_UPLOAD_ACCEPT_ATTRIBUTE,
   AI_UPLOAD_ACCEPT_LABEL,
@@ -50,11 +51,17 @@ export function AiDocumentUpload({
   replace,
   cancelHref,
   featureOn,
+  agentKey = null,
+  onResult,
 }: Readonly<{
   requestId: string;
   replace: AiUploadReplace | null;
   cancelHref: string;
   featureOn: boolean;
+  /** Загрузка из «Мозга агента»: форма внутри его карточки, и спрашивает, увидит файл только он или все агенты. */
+  agentKey?: AiAgentKey | null;
+  /** Чем кончилась отправка: форму могли свернуть, пока файл шёл. */
+  onResult?: (saved: boolean) => void;
 }>) {
   const router = useRouter();
   const ids = useId();
@@ -66,6 +73,7 @@ export function AiDocumentUpload({
   const [audience, setAudience] = useState<"client" | "internal">("client");
   const [clientConfirmed, setClientConfirmed] = useState(false);
   const [companyMaterial, setCompanyMaterial] = useState(false);
+  const [onlyAgent, setOnlyAgent] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [attempted, setAttempted] = useState(false);
@@ -121,6 +129,7 @@ export function AiDocumentUpload({
     } else {
       body.set("audience", audience);
       body.set("client_confirmed", audience === "client" && clientConfirmed ? "true" : "false");
+      if (agentKey && onlyAgent) body.set("agent_key", agentKey);
     }
     const xhr = new XMLHttpRequest();
     xhrRef.current = xhr;
@@ -135,6 +144,7 @@ export function AiDocumentUpload({
       const response = (xhr.response ?? {}) as { error?: { code?: unknown; title?: unknown } };
       if (xhr.status === 201) {
         setPhase({ kind: "done", title: title.trim() });
+        onResult?.(true);
         setFile(null);
         setTitle("");
         setClientConfirmed(false);
@@ -157,10 +167,12 @@ export function AiDocumentUpload({
         router.refresh();
       }
       setPhase({ kind: "error", code, message: aiUploadErrorCopy(code, duplicate) });
+      onResult?.(false);
     };
     xhr.onerror = () => {
       xhrRef.current = null;
       setPhase({ kind: "error", code: "unavailable", message: aiUploadErrorCopy("unavailable") });
+      onResult?.(false);
     };
     setPhase({ kind: "sending", percent: 0 });
     xhr.send(body);
@@ -168,17 +180,18 @@ export function AiDocumentUpload({
 
   const headingId = `${ids}-title`;
   const missing = attempted && !ready && !busy;
+  const Heading = agentKey ? "h3" : "h2";
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-card border border-border bg-surface px-4 py-4 sm:px-5"
+      className={agentKey ? undefined : "rounded-card border border-border bg-surface px-4 py-4 sm:px-5"}
       data-testid="v3-ai-upload"
       data-mode={replace ? "replace" : "new"}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={headingId} className="t-section text-fg">
+        <Heading id={headingId} className={agentKey ? "sr-only" : "t-section text-fg"}>
           {replace ? <>Новая версия «{replace.title}»</> : "Загрузить материал"}
-        </h2>
+        </Heading>
         {replace ? (
           <Link href={cancelHref} className="inline-flex min-h-11 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg">
             Отменить
@@ -191,10 +204,10 @@ export function AiDocumentUpload({
         </p>
       ) : null}
       {!featureOn ? (
-        <p className="mt-1 max-w-[70ch] t-body-compact text-fg-2">ИИ-агент не подключён к CRM: файл сохранится и подождёт в очереди.</p>
+        <p className={`${agentKey ? "mb-2" : "mt-1"} max-w-[70ch] t-body-compact text-fg-2`}>ИИ-агент не подключён к CRM: файл сохранится и подождёт в очереди.</p>
       ) : null}
 
-      <form className="mt-3 space-y-4" onSubmit={submit} noValidate aria-busy={busy}>
+      <form className={agentKey ? "space-y-4 pt-1" : "mt-3 space-y-4"} onSubmit={submit} noValidate aria-busy={busy}>
         <label
           className="v3-ai-drop"
           data-dragging={dragging || undefined}
@@ -230,7 +243,7 @@ export function AiDocumentUpload({
         </label>
 
         {file ? (
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className={agentKey ? "grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_auto_auto] @4xl:gap-6" : "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}>
             <div className="min-w-0">
               <label htmlFor={`${ids}-name`} className="mb-1 block t-label text-fg-2">Название</label>
               <input
@@ -246,7 +259,7 @@ export function AiDocumentUpload({
             </div>
             {replace ? null : (
               <fieldset className="min-w-0">
-                <legend className="mb-1 block t-label text-fg-2">Аудитория</legend>
+                <legend className="mb-1 block t-label text-fg-2">{agentKey ? "Показывать клиентам?" : "Аудитория"}</legend>
                 <div className="flex flex-wrap gap-1" role="radiogroup">
                   {(["client", "internal"] as const).map((value) => (
                     <label key={value} className="v3-ai-choice inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-nav border border-border px-3 t-label text-fg-2">
@@ -259,7 +272,7 @@ export function AiDocumentUpload({
                         onChange={() => setAudience(value)}
                         className="size-4 accent-[var(--text)]"
                       />
-                      {value === "client" ? "Для клиентов" : "Внутреннее"}
+                      {agentKey ? (value === "client" ? "Да, можно" : "Нет, внутреннее") : value === "client" ? "Для клиентов" : "Внутреннее"}
                     </label>
                   ))}
                 </div>
@@ -268,11 +281,26 @@ export function AiDocumentUpload({
                 </p>
               </fieldset>
             )}
+            {agentKey ? (
+              <fieldset className="min-w-0">
+                <legend className="mb-1 block t-label text-fg-2">Какой агент увидит</legend>
+                <div className="flex flex-wrap gap-1" role="radiogroup">
+                  {([true, false] as const).map((only) => (
+                    <label key={String(only)} className="v3-ai-choice inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-nav border border-border px-3 t-label text-fg-2">
+                      <input type="radio" name={`${ids}-readers`} checked={onlyAgent === only} disabled={busy} onChange={() => setOnlyAgent(only)} className="size-4 accent-[var(--text)]" data-testid={only ? "v3-ai-upload-only" : "v3-ai-upload-all"} />
+                      {only ? "Только этот агент" : "Все агенты"}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1 t-meta text-fg-3">{onlyAgent ? "Остальных можно включить потом в самом файле." : "И помощник в чате ОП."}</p>
+              </fieldset>
+            ) : null}
           </div>
         ) : null}
 
         {file ? (
           <div className="space-y-1">
+            {agentKey ? <p className="t-label text-fg-2">Отметьте, без этого файл не загрузится</p> : null}
             {!replace && audience === "client" ? (
               <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 t-body-compact text-fg">
                 <input

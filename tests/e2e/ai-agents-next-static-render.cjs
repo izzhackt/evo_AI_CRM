@@ -126,6 +126,7 @@ export async function pollAiAgentRunAction(runId, cursor) {
 }
 export async function interruptAiAgentRunAction(runId) { rec("interrupt", { runId }); stopped = true; return { ok: true }; }
 export async function loadAiAgentRunTranscriptAction(runId) { rec("transcript", { runId }); await wait(80); return { ok: true, events: EVENTS, truncated: false }; }
+export async function setAiAgentBrainAction(_p, form) { rec("brain", form); await wait(120); return saved(form); }
 export async function decideAiAgentDraftAction(_p, form) {
   rec("decide", form); await wait(150);
   if (form.get("decision") === "discard") return saved(form, "Черновик отклонён.", { draftStatus: "discarded", failureCode: null });
@@ -201,7 +202,9 @@ if (fixture.path === "/ai-agents") {
   const base = F.detail(agent ?? "director");
   const detail = drafts ? { ...base, stats: { ...base.stats, draftsPending: Number(drafts) } } : base;
   // «На одобрение» несёт «Ещё N у других агентов» (страница агента читает список роли): здесь — администратор, все агенты.
-  const props = F.bodyProps(tab, { ...(agent || drafts ? { ...over, detail } : over), ...(tab === "drafts" ? { elsewhere: waitingElsewhere(F.LIST, detail.key) } : {}) });
+  const props = F.bodyProps(tab, { ...(agent || drafts ? { ...over, detail } : over), ...(tab === "drafts" ? { elsewhere: waitingElsewhere(F.LIST, detail.key) } : {}),
+    // «Мозг агента» на «Настройках»: ряд папок и пустая папка «Файлы».
+    ...(tab === "settings" ? { brain: { root: F.available(F.brain()), read: F.available(F.brain("files")), folder: "files", hasCatalog: true, featureOn: true, requestIds: { upload: crypto.randomUUID(), retry: {}, company: {}, remove: {} } } } : {}) });
   // «Чат» получает от страницы агентов роли для переключателя и черновики своих разговоров (здесь — администратор, черновик разговора 1).
   const chat = tab === "command" ? { agents: chatAgentOptions(F.LIST, { runtimeConfigured: true, preview: false, hasDefault: nextAgentsHasDefault() }), drafts: F.RUN_DETAIL.drafts } : undefined;
   page = h(NextAgentPage, { ...props, chat, defaults: nextAgentDefaults(props.detail.key, tab) });

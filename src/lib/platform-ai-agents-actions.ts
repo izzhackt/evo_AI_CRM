@@ -10,6 +10,7 @@ import {
   type AiAgentRunPoll,
   type AiAgentUiEvent,
 } from "./ai-agents/contract.ts";
+import { AI_AGENT_BRAIN_RPC, parseAiBrainChange } from "./ai-agents/brain.ts";
 import { AI_AGENT_DEFAULTS, effectiveAiAgentInstructions } from "../content/ai-agents/index.ts";
 import { isStaffPreview, staffCanAccessRoute } from "./platform-access.ts";
 import { resolvePlatformActor, type ActivePlatformActor } from "./platform-auth";
@@ -238,6 +239,35 @@ export async function saveAiAgentInstructionsAction(_previous: AiAgentsActionSta
     const standard = AI_AGENT_DEFAULTS[key].instructions.trim();
     const override = mode === "reset" || !text.trim() || text.trim() === standard ? null : text;
     return await applyUpdate(access, { key, expectedVersion: Number(expected), requestId, patch: { instructionsOverride: override } });
+  } catch {
+    return failed("unavailable", requestId);
+  }
+}
+
+/* ------------------------------------------------------------- мозг агента */
+
+/** «Агент видит» в «Мозге агента»: раздел, файл, папка, страница или факты. Право и охват проверяет ещё и база (486). */
+export async function setAiAgentBrainAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {
+  let requestId: string | null = null;
+  try {
+    const fields = exactActionStringFields(form, ["request_id", "key", "kind", "ref", "visible"]);
+    const rawRequest = fields?.get("request_id") ?? "";
+    if (!fields || !isAiAgentUuid(rawRequest)) return failed("invalid_input", null);
+    requestId = rawRequest;
+    const change = parseAiBrainChange({ key: fields.get("key"), kind: fields.get("kind"), ref: fields.get("ref"), visible: fields.get("visible") });
+    if (!change) return failed("invalid_input", requestId);
+    const access = await authorize();
+    if (!access.ok) return failed(access.code, requestId);
+    if (access.actor.systemRole !== "admin") return failed("forbidden", requestId);
+    const { data, error } = await access.ctx.staffClient.schema("platform").rpc(AI_AGENT_BRAIN_RPC.set, {
+      p_organization_id: access.actor.organizationId, p_agent_key: change.key, p_kind: change.kind, p_ref: change.ref,
+      p_visible: change.visible, p_request_id: requestId,
+    });
+    if (error) return failed(mapAiAgentsDbError(error as { code?: string; message?: string }), requestId);
+    const row = data !== null && typeof data === "object" ? data as Record<string, unknown> : null;
+    if (row?.status !== "saved" || row.visible !== change.visible) return failed("unavailable", requestId);
+    refresh(isAiAgentKey(change.key) ? change.key : undefined);
+    return { status: "saved", code: null, message: null, requestId };
   } catch {
     return failed("unavailable", requestId);
   }

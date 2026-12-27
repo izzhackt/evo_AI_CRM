@@ -2189,6 +2189,9 @@ const COMPANY_FACT_GROUP_TITLE: Readonly<Record<string, string>> = {
   metric: "Показатели",
 };
 
+/** Название группы фактов — первая часть темы («Курсы», «Виза»); незнакомая группа — «Другие факты». */
+export const companyFactGroupTitle = (group: string): string => COMPANY_FACT_GROUP_TITLE[group] ?? "Другие факты";
+
 /** Название темы факта словами: своё название, иначе слово группы («Курсы», «Календарь»), иначе «Факт». */
 export function companyFactTopicTitle(topic: string): string {
   const own = COMPANY_FACT_TOPIC_TITLE[topic];

@@ -299,7 +299,7 @@ test("ошибки: сообщения базы → коды → русские 
   assert.equal(mapAiAgentsDbError({ code: "P0002", message: "ai_agent_not_found" }), "not_found");
   assert.equal(mapAiAgentsDbError({ code: "XX000", message: "boom" }), "unavailable");
 
-  assert.deepEqual(parseAiAgentRoute({}), { tab: "command", runId: null, runsLimit: 30, draftsFilter: "pending", fresh: false });
+  assert.deepEqual(parseAiAgentRoute({}), { tab: "command", runId: null, runsLimit: 30, draftsFilter: "pending", fresh: false, folder: "files" });
   assert.equal(parseAiAgentRoute({ tab: "command", new: "1" })?.fresh, true, "?new=1 — «Новый разговор»");
   assert.equal(parseAiAgentRoute({ tab: "drafts", show: "all" })?.draftsFilter, "all");
   assert.equal(parseAiAgentRoute({ tab: "runs", run: "11111111-1111-4111-8111-111111111111" })?.runId, "11111111-1111-4111-8111-111111111111");

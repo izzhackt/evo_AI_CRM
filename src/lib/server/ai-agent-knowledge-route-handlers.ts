@@ -2,6 +2,8 @@ import "server-only";
 
 import { isStaffPreview, staffCanAccessRoute, staffHasPermission } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
+import { AI_AGENT_BRAIN_RPC } from "../ai-agents/brain.ts";
+import { isAiAgentKey, type AiAgentKey } from "../ai-agents/contract.ts";
 import { normalizeAiDocument } from "../v3/ai-agent.ts";
 import {
   AI_UPLOAD_MAX_BYTES,
@@ -50,6 +52,7 @@ import {
  *    Отказ базы — объект удаляется; неизвестный итог базы — объект остаётся
  *    для повтора тем же id запроса (id документа выводится из него и SHA-256
  *    файла); запрос, уже записанный с другим вводом, — 409 `already_uploaded`;
+ *    с `agent_key` («Мозг агента») файл сразу виден только этому агенту (486);
  *  - `GET …/documents/{doc}/pages/{n}/image` и `GET …/documents/{doc}/crops/{item}` —
  *    картинка страницы и вырезка: сессия → `ai_agent_document_v1` (право
  *    чтения решает база) → поток из Storage. Путь объекта CRM строит сама
@@ -198,6 +201,8 @@ type UploadForm = Readonly<{
   clientConfirmed: boolean;
   replacesId: string | null;
   replacesVersion: number | null;
+  /** Загрузка из «Мозга агента»: остальным агентам файл закрыт в той же транзакции. */
+  agentKey: AiAgentKey | null;
 }>;
 
 const NEW_FIELDS = ["file", "title", "company_material", "request_id", "audience", "client_confirmed"] as const;
@@ -208,7 +213,8 @@ function readUploadForm(form: FormData): UploadForm | string {
   const keys = [...form.keys()];
   if (new Set(keys).size !== keys.length) return "invalid_request";
   const isReplace = keys.includes("replaces_id");
-  const expected: readonly string[] = isReplace ? REPLACE_FIELDS : NEW_FIELDS;
+  const forAgent = !isReplace && keys.includes("agent_key");
+  const expected: readonly string[] = isReplace ? REPLACE_FIELDS : forAgent ? [...NEW_FIELDS, "agent_key"] : NEW_FIELDS;
   if (keys.length !== expected.length || keys.some((key) => !expected.includes(key))) return "invalid_request";
   const file = form.get("file");
   if (!(file instanceof File)) return "invalid_request";
@@ -227,15 +233,17 @@ function readUploadForm(form: FormData): UploadForm | string {
     if (!replacesId || !UUID.test(replacesId) || !replacesVersion || !VERSION.test(replacesVersion)) return "invalid_request";
     // Новая версия наследует аудиторию прежней (271): её здесь не выбирают.
     return { file, title, requestId: requestId.toLowerCase(), audience: null, clientConfirmed: false,
-      replacesId: replacesId.toLowerCase(), replacesVersion: Number(replacesVersion) };
+      replacesId: replacesId.toLowerCase(), replacesVersion: Number(replacesVersion), agentKey: null };
   }
+  const agentKey = forAgent ? string("agent_key") : null;
+  if (forAgent && !isAiAgentKey(agentKey)) return "invalid_request";
   const audience = string("audience");
   if (audience !== "client" && audience !== "internal") return "invalid_request";
   const confirmed = string("client_confirmed");
   if (confirmed !== "true" && confirmed !== "false") return "invalid_request";
   if (audience === "client" && confirmed !== "true") return "client_confirmation_required";
   return { file, title, requestId: requestId.toLowerCase(), audience, clientConfirmed: confirmed === "true",
-    replacesId: null, replacesVersion: null };
+    replacesId: null, replacesVersion: null, agentKey: isAiAgentKey(agentKey) ? agentKey : null };
 }
 
 const UPLOAD_STATUS: Readonly<Record<string, number>> = {
@@ -362,8 +370,9 @@ async function receiveUpload(
   const stored = await storage.putOriginal(path, bytes, check.format.mimeType);
   if (stored === "failed") return failure(503, "storage_unavailable");
 
-  const { data, error } = await dependencies.rpc("ai_agent_document_upload_v1", {
+  const { data, error } = await dependencies.rpc(upload.agentKey ? AI_AGENT_BRAIN_RPC.upload : "ai_agent_document_upload_v1", {
     p_organization_id: actor.organizationId,
+    ...(upload.agentKey ? { p_agent_key: upload.agentKey } : {}),
     p_document_id: documentId,
     p_title: upload.title,
     p_kind: check.format.kind,

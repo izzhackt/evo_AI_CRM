@@ -1,4 +1,6 @@
-import type { AgentBodyProps } from "@/components/staff/ai-agents/AgentBody";
+import type { AiDocumentRequestIds } from "@/components/staff/ai-agent-next/ai-agent-next-types";
+import type { AgentBodyProps, TabRead } from "@/components/staff/ai-agents/AgentBody";
+import type { AiAgentBrain } from "@/lib/ai-agents/brain";
 import type { AiAgentKey } from "@/lib/ai-agents/contract";
 
 import type { NextChatData } from "./chat-model";
@@ -24,7 +26,21 @@ export type NextAgentDefaults = Readonly<{
  * Свойства страницы агента в «Новом виде»: те же, что у `AgentBody`, плюс то, что она берёт из каталога текстов, и — только у
  * «Чата» — агенты роли для переключателя и черновики своих разговоров, у «На одобрение» — у каких ещё агентов роли ждут решения.
  */
-export type NextAgentPageProps = AgentBodyProps & Readonly<{ defaults: NextAgentDefaults; chat?: NextChatData; elsewhere?: readonly HubElsewhere[] }>;
+export type NextAgentPageProps = AgentBodyProps & Readonly<{ defaults: NextAgentDefaults; chat?: NextChatData; elsewhere?: readonly HubElsewhere[]; brain?: NextBrain }>;
+
+/** «Мозг агента» на «Настройках» — только администратору вне просмотра роли; у остальных его нет вовсе. */
+export type NextBrain = Readonly<{
+  /** Ряд папок: сколько в каждой и закрыта ли она. */
+  root: TabRead<AiAgentBrain>;
+  /** Что лежит в открытой папке. */
+  read: TabRead<AiAgentBrain>;
+  folder: string;
+  /** Агент умеет искать в каталоге университетов (список его инструментов читает сервер). */
+  hasCatalog: boolean;
+  /** Обработка файлов подключена к CRM. */
+  featureOn: boolean;
+  requestIds: AiDocumentRequestIds;
+}>;
 
 /**
  * Хаб: у какого агента есть инструкция по умолчанию (по ключу). Только у агентов, которых роль видит: про остальных браузеру

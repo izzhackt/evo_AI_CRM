@@ -15,6 +15,7 @@ import {
   type AiAgentsListResult,
   type AiAgentTriggerKind,
 } from "../ai-agents/contract.ts";
+import { AI_AGENT_BRAIN_RPC, parseAiAgentBrain, type AiAgentBrain } from "../ai-agents/brain.ts";
 import {
   aiAgentRunIsActive,
   aiAgentsListOnly,
@@ -102,6 +103,11 @@ export function readAiAgentDigests(
   return read(AI_AGENT_STAFF_RPC.digestsList, {
     p_organization_id: actor.organizationId, p_key: options.key, p_limit: options.limit,
   }, parseAiAgentDigests);
+}
+
+/** Папка «Мозга агента» («Настройки», только администратор), пустая строка — сам ряд папок. Право и охват решает база (486); папки нет — `missing`. */
+export function readAiAgentBrain(actor: ActivePlatformActor, key: AiAgentKey, folder: string): Promise<AiAgentsRead<AiAgentBrain>> {
+  return read(AI_AGENT_BRAIN_RPC.read, { p_organization_id: actor.organizationId, p_agent_key: key, p_folder: folder }, parseAiAgentBrain);
 }
 
 /** Что хаб показывает сверх списка агентов: чем занят работающий агент. */

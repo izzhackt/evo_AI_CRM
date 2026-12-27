@@ -1,5 +1,7 @@
 import "../../ai-agents.css";
 
+import { randomUUID } from "node:crypto";
+
 import { notFound, redirect } from "next/navigation";
 
 import { NextAgentPageLazy, NextAgentUnavailableLazy } from "@/components/staff/ai-agents-next/NextAgentsLazy";
@@ -7,10 +9,12 @@ import { agentGate } from "@/components/staff/ai-agents-next/agent-gate";
 import { chatAgentOptions, chatDraftsFor, type NextChatData } from "@/components/staff/ai-agents-next/chat-model";
 import { waitingElsewhere } from "@/components/staff/ai-agents-next/hub-wait";
 import { taskComposerAccess } from "@/components/staff/tasks/task-composer-access";
+import { AI_AGENT_TOOL_GRANTS } from "@/content/ai-agents/tool-grants.generated";
 import { AI_AGENT_CATALOG, isAiAgentKey } from "@/lib/ai-agents/contract";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { v3SectionTitle } from "@/lib/v3/navigation";
+import { aiAgentFeatureOn } from "@/lib/server/ai-agent-internal-auth";
 import { aiAgentAllowedFor } from "@/lib/server/ai-agents/agent-access";
 import { computeAiAgentConfigHash, resolveAiAgentsMcpUrl } from "@/lib/server/ai-agents/config-hash";
 import { nextAgentDefaults, nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
@@ -30,6 +34,7 @@ import {
 } from "@/lib/v3/ai-agents-view";
 import {
   readAiAgent,
+  readAiAgentBrain,
   readAiAgentDigests,
   readAiAgentDrafts,
   readAiAgentRun,
@@ -51,6 +56,7 @@ export async function generateMetadata({ params }: Readonly<{ params: Promise<{ 
 }
 
 type Query = Record<string, string | string[] | undefined>;
+const requestIdsFor = (ids: readonly string[]) => Object.fromEntries(ids.map((id) => [id, randomUUID()]));
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 
 /**
@@ -111,7 +117,7 @@ export default async function AiAgentPage({
   const tab = route.tab;
   const now = new Date().toISOString();
   const chat = tab === "command";
-  const [digestsRead, runsRead, runRead, draftsRead, conversationsRead, agentsRead, chatDraftsRead] = await Promise.all([
+  const [digestsRead, runsRead, runRead, draftsRead, conversationsRead, agentsRead, chatDraftsRead, brainRead] = await Promise.all([
     tab === "overview" ? readAiAgentDigests(actor, { key, limit: 6 }) : Promise.resolve(null),
     tab === "runs" && !route.runId ? readAiAgentRuns(actor, key, { limit: route.runsLimit + 1 }) : Promise.resolve(null),
     // Запуск по ссылке — только этого агента: запуск другого агента дальше этой строки не идёт («Такого запуска нет»).
@@ -123,6 +129,8 @@ export default async function AiAgentPage({
     chat || tab === "drafts" ? readAiAgents(actor) : Promise.resolve(null),
     // Черновики в ленте чата: последние черновики агента, дальше — только привязанные к своим разговорам (`chatDraftsFor`).
     chat ? readAiAgentDrafts(actor, { key, status: null, limit: 50 }) : Promise.resolve(null),
+    // «Мозг агента» читает и меняет только администратор: остальным папок не читаем и не отдаём.
+    tab === "settings" && canEdit ? Promise.all([readAiAgentBrain(actor, key, ""), readAiAgentBrain(actor, key, route.folder)]) : Promise.resolve(null),
   ]);
   const conversations = conversationsRead?.status === "available"
     ? ownCommandRuns(conversationsRead.data.runs, actor.membershipId, AI_AGENT_CONVERSATIONS_MAX)
@@ -150,6 +158,15 @@ export default async function AiAgentPage({
       runRead?.status === "available" && runRead.data.run.agentKey === key ? runRead.data.drafts : [],
       new Set([...conversations.map((row) => row.id), ...(resume.runId ? [resume.runId] : [])]),
     ),
+  } : undefined;
+  const [brainRoot, brainFolder] = brainRead ?? [null, null];
+  const hasCatalog = AI_AGENT_TOOL_GRANTS[key].includes("search_catalog");
+  const brainFiles = brainFolder?.status === "available" ? brainFolder.data.items.flatMap((item) => item.document ?? []) : [];
+  const failedFiles = brainFiles.filter((file) => file.status === "failed").map((file) => file.id);
+  const brain = brainRoot && brainFolder ? {
+    root: brainRoot, read: route.folder === "catalog" && !hasCatalog ? { status: "missing" as const } : brainFolder,
+    folder: route.folder, featureOn: aiAgentFeatureOn(), hasCatalog,
+    requestIds: { upload: randomUUID(), retry: requestIdsFor(failedFiles), company: requestIdsFor(failedFiles), remove: requestIdsFor(brainFiles.map((file) => file.id)) },
   } : undefined;
   const taskAccess = taskComposerAccess(actor);
   // Строка лимита на «Настройках»: расход и резерв из базы (то, что решает приём события); не прочиталось — расход из графика.
@@ -180,6 +197,7 @@ export default async function AiAgentPage({
     whatsappDailyCapCents: aiAgentsWhatsappDailyCapCents(),
     whatsappCapState,
     chat: chatData,
+    brain,
     // «На одобрение»: у каких ещё агентов роли ждут решения (чужих агентов в списке нет — они не называются).
     elsewhere: tab === "drafts" && agentsRead?.status === "available" ? waitingElsewhere(agentsRead.data, key) : undefined,
   };

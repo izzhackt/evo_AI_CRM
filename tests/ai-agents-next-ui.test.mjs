@@ -34,7 +34,10 @@ function Link(props) { const { href, prefetch, scroll, replace, children, ...res
 module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;`;
 const ACTION_STUB = `const f = async () => ({ status: "idle", code: null, message: null, requestId: null });
 module.exports = { updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
-  pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f };`;
+  pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f, setAiAgentBrainAction: f };`;
+/** Действия с файлами агента: «Мозг агента» зовёт их из браузера, а серверная часть (вход, база) в разметку не входит. */
+const FILE_ACTIONS_STUB = [...read("src/lib/platform-ai-agent-actions.ts").matchAll(/^export async function (\w+)/gmu)]
+  .map(([, name]) => `export const ${name} = async () => ({ status: "idle", requestId: null });`).join("\n");
 /** Границы данных и прав страниц: чтения возвращают синтетические данные, сверка и базы нет.  */
 const STUBS = {
   "@/lib/platform-guards": `export async function requireV3PageActor() { return globalThis.__world.actor; }`,
@@ -58,6 +61,8 @@ export const readAiAgentDigests = async () => F.available({ digests: F.DIGESTS }
 export const readAiAgentRuns = async () => F.available({ runs: F.RUNS, hasMore: false });
 export const readAiAgentRun = async () => F.available(F.RUN_DETAIL);
 export const readAiAgentDrafts = async () => F.available(F.DRAFTS);
+// «Мозг агента»: чьи папки страница спросила (globalThis.__brainCalls).
+export const readAiAgentBrain = async (_actor, key, folder) => { (globalThis.__brainCalls ??= []).push([key, folder]); return F.available(F.brain(folder)); };
 // Дочитывание хаба записывает свои вызовы (globalThis.__nowCalls) и отдаёт то, что отдаёт сервер.
 export const readAiAgentsHubNow = async (...args) => { (globalThis.__nowCalls ??= []).push(args); return globalThis.__world.now ?? F.HUB_NOW; };`,
   "next/navigation": `export function notFound() { throw new Error("NEXT_NOT_FOUND"); }
@@ -143,6 +148,8 @@ async function views() {
           b.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_SHIM, resolveDir: base, loader: "js" }));
           b.onResolve({ filter: /^@\/lib\/platform-ai-agents-actions$/ }, () => ({ path: "actions-stub", namespace: "actions" }));
           b.onLoad({ filter: /.*/, namespace: "actions" }, () => ({ contents: ACTION_STUB, loader: "js" }));
+          b.onResolve({ filter: /^@\/lib\/platform-ai-agent-actions$/ }, () => ({ path: "file-actions-stub", namespace: "file-actions" }));
+          b.onLoad({ filter: /.*/, namespace: "file-actions" }, () => ({ contents: FILE_ACTIONS_STUB, loader: "js" }));
           b.onResolve({ filter: /^(@\/lib\/platform-guards|@\/lib\/supabase\/server|@\/lib\/server\/ai-agents\/config-hash|@\/lib\/server\/ai-agents\/sync-badges|@\/lib\/server\/ai-agents\/runtime|@\/lib\/v3\/ai-agents-source|next\/headers|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
           b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], resolveDir: base, loader: "ts" }));
           b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
@@ -1563,6 +1570,27 @@ test("клиентский граф нового вида «ИИ-агентов�
   assert.match(read("src/lib/server/ai-agents/next-defaults.ts"), /^import "server-only";/u);
 });
 
+test("«Мозг агента»: папки читаются только администратору и только на «Настройках»; «Университеты» — у кого они есть", async () => {
+  const { agentPage, agentElement } = await views();
+  const open = async (actor, key, search, extra) => { globalThis.__brainCalls = []; const { props } = await agentElement(world(actor, "next", extra), key, search); return { brain: props.brain, calls: globalThis.__brainCalls }; };
+  const own = await open(ADMIN, "sales", { tab: "settings", folder: "facts" });
+  assert.deepEqual(own.calls, [["sales", ""], ["sales", "facts"]], "ряд папок и открытая папка");
+  assert.deepEqual([own.brain.folder, own.brain.read.status, own.brain.hasCatalog], ["facts", "available", true]);
+  assert.match(strip(await agentPage(world(ADMIN, "next"), "sales", { tab: "settings" })), /data-testid="v3-aia-brain"/u);
+  // У «Директора» поиска по вузам нет: папки в ряду нет, и её адрес ведёт к словам «Такой папки больше нет».
+  const director = await open(ADMIN, "director", { tab: "settings", folder: "catalog" });
+  assert.deepEqual([director.brain.hasCatalog, director.brain.read.status], [false, "missing"]);
+  assert.match(strip(await agentPage(world(ADMIN, "next"), "director", { tab: "settings", folder: "catalog" })), /Такой папки больше нет\./u);
+  for (const [label, actor, key, search, extra] of [
+    ["продажник", STAFF, "sales", { tab: "settings" }, STAFF_LIST], ["куратор", CURATOR, "curator-cn", { tab: "settings" }, STAFF_LIST],
+    ["просмотр роли", PREVIEW, "sales", { tab: "settings" }, undefined], ["другая вкладка", ADMIN, "sales", { tab: "instructions" }, undefined],
+  ]) {
+    const { brain, calls } = await open(actor, key, search, extra);
+    assert.deepEqual([brain, calls], [undefined, []], `${label}: в базу за папками не ходим и в браузер их не отдаём`);
+    assert.doesNotMatch(strip(await agentPage(world(actor, "next", extra), key, search)), /v3-aia-brain/u, label);
+  }
+});
+
 test("страница отдаёт новому виду из каталога только нужное: хаб — булевы, вкладка — свои тексты", async () => {
   const { AI_AGENT_DEFAULTS, AI_AGENT_PREAMBLE } = await import("../src/content/ai-agents/index.ts");
   const { hubElement, agentElement } = await views();
@@ -1626,7 +1654,8 @@ test("проверка сборки: файл для браузера с тек�
 
 test("исходники: каждый файл нового вида ≤150 строк, без обходов (сырой HTML, service-клиент), прежний каталог не тронут", () => {
   const dir = "src/components/staff/ai-agents-next";
-  const files = readdirSync(root(dir));
+  // Вместе с подпапками («Мозг агента» — `brain/`): правила вида у них те же.
+  const files = readdirSync(root(dir), { recursive: true }).map((file) => file.replaceAll("\\", "/")).filter((file) => /\.tsx?$/u.test(file));
   assert.ok(files.length >= 15, "виджеты разбиты по файлам");
   for (const file of files) {
     const text = read(`${dir}/${file}`);

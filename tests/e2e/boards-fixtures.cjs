@@ -291,6 +291,10 @@ const STUBS = {
   // «Неразобранное»: по умолчанию пусто, чтобы прежние замеры доски не менялись; строки задаёт `setUnsorted`.
   "@/lib/v3/sales-unsorted-source": { readSalesUnsorted: async () => { refusePreview("«Неразобранное»"); return state.unsorted; } },
   "@/lib/sales-unsorted-actions": { takeUnsortedLeadAction: async (previous) => previous },
+  // «Рассылка» (кнопка у администратора): на стендах досок действия ничего не читают и не пишут.
+  "@/lib/funnel-broadcast-actions": Object.fromEntries(["readFunnelBroadcastStateAction", "readFunnelBroadcastEligibilityAction",
+    "createFunnelBroadcastAction", "controlFunnelBroadcastAction", "setFunnelBroadcastEnabledAction"]
+    .map((name) => [name, async () => ({ ok: false, code: "unavailable" })])),
   "@/lib/platform-sales-actions": {
     updatePlatformSalesWorkflowAction: async (previous, form) => {
       if (!state.saveSucceeds) return previous;

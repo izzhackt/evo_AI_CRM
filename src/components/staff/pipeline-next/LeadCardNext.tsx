@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 
 import { DueWord } from "@/components/staff/blocks/DueWord";
 import { BOARD_CARD_CLASS } from "@/components/staff/board/Board";
+import { BroadcastCardMark, BroadcastPick } from "@/components/staff/pipeline-next/broadcast/BroadcastCardParts";
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { DueWordView } from "@/components/staff/queue/due-bucket";
 import { shortPersonName } from "@/components/staff/queue/person-name";
@@ -11,6 +12,9 @@ import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
 import { leadCreatedWord, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
+
+/** Отмеченную для рассылки карточку видно издалека: тёмное ребро и тёплая подложка. */
+const PICKED_CARD = "has-[[data-slot=checkbox][data-state=checked]]:border-fg has-[[data-slot=checkbox][data-state=checked]]:bg-surface-2";
 
 /**
  * Карточка лида, как в воронке amoCRM (просьба владельца 25.12.2026): три строки на своих местах у каждого лида. Имя и день, когда лид
@@ -35,22 +39,24 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
       data-testid="v3-pipeline-card"
       data-lead-id={lead.id}
       aria-current={selected ? "true" : undefined}
-      className={`${BOARD_CARD_CLASS} grid min-h-11 gap-0.5 aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2`}
+      className={`${BOARD_CARD_CLASS} grid min-h-11 gap-0.5 aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2 ${PICKED_CARD}`}
     >
       {/* Имя переносится рядом с днём создания; номер телефона не режется: если ему там тесно, день встаёт под ним. */}
       <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
-        <Link
-          href={href}
-          prefetch={false}
-          scroll={false}
-          onClick={onOpen}
-          title={leadLabel(lead)}
-          data-lead-link={lead.id}
-          className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl"
-        >
-          <UnbrokenPhone text={leadLabel(lead)} />
-          {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
-        </Link>
+        <BroadcastPick lead={lead} className="flex min-w-min max-w-max flex-1 items-center gap-2">
+          <Link
+            href={href}
+            prefetch={false}
+            scroll={false}
+            onClick={onOpen}
+            title={leadLabel(lead)}
+            data-lead-link={lead.id}
+            className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl group-has-[[data-broadcast-blocked]]:text-fg-3"
+          >
+            <UnbrokenPhone text={leadLabel(lead)} />
+            {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
+          </Link>
+        </BroadcastPick>
         <span className="ms-auto flex shrink-0 items-center gap-1.5">
           <LeadSourceIcon source={lead.source} />
           <time dateTime={lead.createdAt} className="whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.createdAt, today)}</time>
@@ -72,6 +78,7 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
           )}
         </p>
       )}
+      <BroadcastCardMark leadId={lead.id} />
     </article>
   );
 }

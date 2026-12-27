@@ -1,7 +1,7 @@
 import type { SalesRegisterRow } from "@/lib/platform-sales-register-contract";
 import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import {
-  SALES_NO_REMAINDER_TEXT, SALES_STATUS_MISSING_TEXT, salesDayParts, salesReportMonth, salesRowContractPaidAt, salesRowNoRemainder, salesRowRemainder,
+  SALES_NO_REMAINDER_TEXT, SALES_STATUS_MISSING_TEXT, salesReportMonth, salesRowContractPaidAt, salesRowNoRemainder, salesRowRemainder,
   salesRowReview, salesWithdrawalTone,
 } from "@/lib/sales-register-view";
 import { salesWithdrawalWord } from "@/lib/v3/wording";
@@ -9,6 +9,9 @@ import { salesWithdrawalWord } from "@/lib/v3/wording";
 import type { SalesRowData } from "./sales-next-types";
 
 const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+/** Как в таблице отдела: «1 900,00» — без валюты, она в своём столбце. */
+const amount = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const salesAmount = (minor: number | null): string | null => (minor === null ? null : amount.format(minor / 100));
 /** «120 000 KGS»; нет суммы или валюты — null (в ячейке «—»). */
 export const salesMoney = (minor: number | null, currency: string | null): string | null => (minor === null || !currency ? null : `${number.format(minor / 100)} ${currency}`);
 export const salesTidy = (value: string): string => value.trim().replace(/\s+/gu, " ");
@@ -18,7 +21,8 @@ export const salesTidy = (value: string): string => value.trim().replace(/\s+/gu
  * у оплаты в другой валюте, остаток или причина, почему его нет, «Уточнить: …» словами сервера, отказ (307) словом и тоном.
  */
 export function salesRowData(row: SalesRegisterRow, ctx: Readonly<{
-  year: number;
+  /** «№» строки в выборке. */
+  number: number;
   href: string;
   manager: string;
   showReportMonth: boolean;
@@ -38,23 +42,27 @@ export function salesRowData(row: SalesRegisterRow, ctx: Readonly<{
   const remainder = remainderMinor === null ? null : salesMoney(remainderMinor, row.serviceCostCurrency);
   const noRemainder = salesRowNoRemainder(row, ctx.rates);
   const why = noRemainder === null ? null : SALES_NO_REMAINDER_TEXT[noRemainder];
-  const day = row.signingDate ? salesDayParts(row.signingDate, ctx.year) : null;
   const word = row.withdrawal ? salesWithdrawalWord(row.withdrawal.kind) : null;
   return {
     id: row.id,
     href: ctx.href,
+    number: ctx.number,
     name: row.applicantName || "Имя не указано",
-    place: [row.country, row.program].map(salesTidy).filter(Boolean).join(" · "),
+    phone: salesTidy(row.phone),
     country: salesTidy(row.country),
     university: salesTidy(row.university),
     program: salesTidy(row.program),
+    direction: salesTidy(row.direction),
     intake: salesTidy(row.intake),
     status: salesTidy(row.statusRaw),
+    costAmount: salesAmount(row.serviceCostMinor),
+    costCurrency: row.serviceCostCurrency,
+    paidAmount: salesAmount(row.paidMinor),
+    paidCurrency: row.paidCurrency,
+    dateFull: row.signingDate ? row.signingDate.split("-").reverse().join(".") : null,
     debtMinor: remainderMinor,
     manager: ctx.manager,
     signingDate: row.signingDate,
-    dateDay: day?.day ?? null,
-    dateYear: day?.year ?? null,
     reportMonth: ctx.showReportMonth ? salesReportMonth(row.reportMonth) : null,
     cost,
     costMinor: row.serviceCostMinor,

@@ -13,8 +13,8 @@ import { SalesReportNextLazy } from "./SalesNextLazy";
 import { buildSalesSheet } from "./sales-next-sheet";
 import { salesRowData, salesMoney, salesTidy } from "./sales-next-rows";
 import { SALE_SLICE_TITLE } from "../SalesRegisterView";
-import { salesArchiveText, salesCashData } from "./sales-next-summary";
-import { salesBandData, salesManagersData } from "./sales-next-band";
+import { salesArchiveText } from "./sales-next-summary";
+import { salesSheetData } from "./sales-next-excel";
 import { salesToolbarInputs } from "./sales-next-toolbar";
 
 const dateLabel = (date: string | null) => (date ? date.split("-").reverse().join(".") : "Дата не указана");
@@ -22,7 +22,7 @@ const dateLabel = (date: string | null) => (date ? date.split("-").reverse().joi
 /**
  * «Отчёт продаж» нового вида (решение владельца 27.10.2026). Читает ровно то же, что прежний `SalesRegisterView` (`readSalesRegisterPage`:
  * те же чтения, права и порядок), готовит простые данные и серверные части (панель записи, форма плана, строка фильтров, «Динамика»,
- * «Звонки») и отдаёт их ленивому входу `SalesReportNextLazy`. Данные записи вне строки (телефон, заметки, источник) в клиентские
+ * «Звонки») и отдаёт их ленивому входу `SalesReportNextLazy`. Данные записи вне строки (заметки, источник) в клиентские
  * свойства не идут: их рисует панель на сервере.
  */
 export async function SalesRegisterNextView({ actor, query, dynamics = null, tabs }: Readonly<{ actor: ActivePlatformActor; query: SalesReportQuery; dynamics?: React.ReactNode; tabs?: React.ReactNode }>) {
@@ -47,7 +47,11 @@ export async function SalesRegisterNextView({ actor, query, dynamics = null, tab
   const managerName = (row: { managerKey: string | null; managerLabel: string }) => workspace?.managerOptions.find((option) => option.key === row.managerKey)?.name ?? salesTidy(row.managerLabel);
   const showAction = canManage && !archiveView;
   const rates = page.rates ?? {};
-  const rows = workspace?.rows.map((row) => salesRowData(row, { year, href: href({ record: row.id }), manager: managerName(row), showReportMonth, rates, actionRequestId: showAction && !row.archived ? randomUUID() : null })) ?? [];
+  // Как в таблице отдела: по порядку дат, если все записи на одной странице; сервер отдаёт сначала новые (между одной датой — тоже).
+  const ordered = workspace && offset === 0 && !workspace.hasMore
+    ? [...workspace.rows].reverse().sort((a, b) => (a.signingDate ?? "9").localeCompare(b.signingDate ?? "9"))
+    : workspace?.rows ?? [];
+  const rows = ordered.map((row, index) => salesRowData(row, { number: offset + index + 1, href: href({ record: row.id }), manager: managerName(row), showReportMonth, rates, actionRequestId: showAction && !row.archived ? randomUUID() : null }));
   const savedRow = page.saved;
   const yearOnly = month === undefined;
   const emptyTitle = offset > 0 ? "На этой странице записей нет." : hasFilters ? "По выбранным фильтрам записей не найдено." : "В выбранном периоде записей нет.";
@@ -64,18 +68,13 @@ export async function SalesRegisterNextView({ actor, query, dynamics = null, tab
         ...(writeAccess === "unavailable" ? [{ role: "alert" as const, text: "Не удалось проверить права на запись продажи. Обновите страницу перед добавлением или изменением." }] : []),
         ...((creating || editingRecord) && writeAccess === "denied" ? [{ role: "status" as const, text: "Добавление и исправление продаж доступны Sales Manager." }] : []),
       ]}
-      band={workspace && !archiveView ? salesBandData({ totals: page.totals, count: salesCount, workspace, rates: page.rates, target: month ? target?.targetCount ?? null : null,
-        planRead: page.management.status === "ready" && Boolean(month), filtered: hasFilters, undatedHref: page.saleSliceHref("undated"), rateEditable: page.canTarget }) : null}
-      bandActions={workspace && !archiveView ? { planForm, importHref, rates: page.canTarget ? rates : null, unavailable: page.managementUnavailable } : null}
+      summary={workspace && !archiveView ? salesSheetData({ rows: page.summaryRead?.rows, count: salesCount, workspace, rates: page.rates, ratesUpdatedAt: page.ratesUpdatedAt,
+        planMonth: month && !hasFilters ? reportMonth : null, filtered: hasFilters, undatedHref: page.saleSliceHref("undated"), rateEditable: page.canTarget, managerName }) : null}
+      summaryActions={workspace && !archiveView ? { planForm, importHref, rates: page.canTarget ? rates : null, unavailable: page.managementUnavailable } : null}
       saved={savedRow ? { name: savedRow.applicantName, facts: `${dateLabel(savedRow.signingDate)} · ${salesMoney(savedRow.serviceCostMinor, savedRow.serviceCostCurrency) ?? "Не уточнено"}`,
         caseCreated: page.savedCaseId !== null, openHref: page.canOpenSavedCase && page.savedCaseId ? `/profile?case=${encodeURIComponent(page.savedCaseId)}` : savedRow.leadId ? `/profile?id=${encodeURIComponent(savedRow.leadId)}` : null } : null}
       failure={workspace ? null : { text: searchQuery === null ? "Введите поисковый запрос до 200 символов без переносов строк." : valid ? "Не удалось загрузить отчёт. Проверьте подключение и повторите загрузку." : "Проверьте год, месяц и номер страницы.",
         link: { href: SALES_REPORT_HREF, label: "Открыть текущий месяц" } }}
-      managers={workspace && !archiveView ? {
-        data: page.summaryRead?.rows && page.totals ? salesManagersData(page.summaryRead.rows, page.totals, rates, managerName) : null,
-        caption: `Продажи, стоимость и долг каждого менеджера: ${headlinePeriod?.label ?? "выбранный период"}, по дате продажи, без архива и отказов. Суммы — в валюте договора; оплата в сомах пересчитана по курсу EVO, если менеджер не указал сумму в валюте договора.${hasFilters ? " Учтены выбранные фильтры." : ""}`,
-        note: page.summaryRead && page.summaryRead.rows === null ? "Сводка по менеджерам не показана: записей слишком много или их не удалось прочитать целиком. Выберите месяц." : null,
-      } : null}
       archive={workspace && archiveView ? salesArchiveText(workspace.totalCount, yearOnly, Boolean(searchQuery || query.manager || query.direction || query.review)) : null}
       toolbar={workspace ? (
         <SalesFilterBar workspace={workspace} query={query} params={page.params} searchQuery={searchQuery} hidden={tools.hidden}
@@ -91,7 +90,6 @@ export async function SalesRegisterNextView({ actor, query, dynamics = null, tab
       } : null}
       pagination={workspace && (offset > 0 || workspace.hasMore) ? { prevHref: offset > 0 ? href({ offset: String(Math.max(0, offset - SALES_PAGE_SIZE)) }) : null,
         nextHref: workspace.hasMore ? href({ offset: String(offset + SALES_PAGE_SIZE) }) : null, range: workspace.rows.length ? `${offset + 1}–${offset + workspace.rows.length} из ${workspace.totalCount}` : "" } : null}
-      cash={workspace && month ? salesCashData(page.cash) : null}
       plan={planForm || importHref || page.managementUnavailable ? { target: target?.targetCount ?? null, read: page.management.status === "ready" && Boolean(month) && !archiveView,
         form: planForm, importHref, unavailable: page.managementUnavailable } : null}
       dynamics={dynamics}

@@ -32,6 +32,16 @@ export function parseSalesEvoRates(value: unknown): SalesEvoRates | null {
   return rates;
 }
 
+/** День последнего изменения курса («2026-12-11T…») из того же ответа `staff_sales_fx_rates_v1`; нет — null. */
+export function parseSalesEvoRatesUpdatedAt(value: unknown): string | null {
+  if (!Array.isArray(value)) return null;
+  const dates = value.flatMap((item) => {
+    const raw = item && typeof item === "object" ? (item as Record<string, unknown>).updated_at : null;
+    return typeof raw === "string" && Number.isFinite(Date.parse(raw)) ? [raw] : [];
+  });
+  return dates.sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+}
+
 /** Курс для поля формы: «87,5» → 87.5; больше 4 знаков, ноль, больше 100 000 или не число — null. */
 export function parseSalesRateInput(value: string | null | undefined): number | null {
   const text = (value ?? "").trim().replace(/\s+/gu, "").replace(",", ".");

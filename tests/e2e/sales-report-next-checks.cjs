@@ -11,19 +11,21 @@
 const { join } = require("node:path");
 const { headerWrapViolations } = require("./layout-probes.cjs");
 
+/** Столбцы таблицы отдела по порядку (владелец 27.12.2026), плюс «Долг» и действие. */
+const COLUMNS = ["№", "ФИО", "Номер телефона аппликанта", "Страна", "ФИО родителей", "Номер телефона родителей", "Сумма договора", "Валюта договора", "Дата подписания договора",
+  "Сумма оплаты", "Валюта оплаты", "Дата оплаты", "Чек", "Университет", "Программа", "Направление", "Интейк", "Статус", "Менеджер", "Доп оплаты (чек прикрепите)", "Дата (доп оплаты)", "Долг", "Действие"];
+
 const VIEWPORTS = {
   d1440: { viewport: { width: 1440, height: 900 } },
   d1280: { viewport: { width: 1280, height: 800 } },
   m390: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
   m360: { viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
   m320: { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
-  // Окно уже ноутбука при открытом боковом меню (260 px): карточкам остаётся 420–750 px.
+  // Окно уже ноутбука при открытом боковом меню (260 px): сводке остаётся 420–750 px.
   t768: { viewport: { width: 768, height: 900 } },
   t820: { viewport: { width: 820, height: 900 } },
   t900: { viewport: { width: 900, height: 900 } },
   t1100: { viewport: { width: 1100, height: 900 } },
-  // Сразу за 64rem ширины таблицы (меню открыто): «Страна» раскрывается в «Страну и программу».
-  d1340: { viewport: { width: 1340, height: 900 } },
 };
 
 async function run({ outDir, bundleHydration, compileCss, fixtures, startServer, SEARCH }) {
@@ -59,8 +61,10 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
     // Ссылки и поля внутри строк — цели, которые строка и накладка карточки дают целиком; «?» увеличивает зону псевдоэлементом.
     return [...document.querySelectorAll(`${root} a, ${root} button, ${root} select, ${root} input:not([type=hidden]):not([type=radio]):not([type=checkbox])`)]
       .filter((element) => visible(element) && !element.matches("[aria-label^=Пояснение], [data-row-open], [data-card-open]") && !element.closest("[popover]:not(:popover-open)"))
-      .map((element) => ({ text: (element.textContent || element.getAttribute("aria-label") || element.tagName).trim().slice(0, 30), h: Math.round(element.getBoundingClientRect().height) }))
-      .filter((box) => box.h < 44);
+      // Таблица записей плотная, как в Excel отдела: кнопка в строке 32 px (десктоп; порог доступности WCAG 2.2 — 24 px).
+      .map((element) => ({ text: (element.textContent || element.getAttribute("aria-label") || element.tagName).trim().slice(0, 30), h: Math.round(element.getBoundingClientRect().height),
+        min: element.closest("[data-slot=data-table] [data-sale-action]") ? 32 : 44 }))
+      .filter((box) => box.h < box.min);
   }, scope);
   const rowOf = (page, key, title) => (key === "m390" ? page.locator("[data-slot=data-table-cards] > li").filter({ hasText: title }).first() : page.locator("[data-slot=data-table] tbody tr").filter({ hasText: title }).first());
 
@@ -80,18 +84,20 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
       report(`${name}: axe`, axe.length === 0, axe);
       const red = await page.evaluate(() => [...document.querySelectorAll("[data-testid=v3-sales-report] a, [data-testid=v3-sales-report] button")].filter((e) => getComputedStyle(e).backgroundColor === "rgb(215, 2, 23)" && e.getBoundingClientRect().width > 0).map((e) => e.textContent.trim()));
       report(`${name}: one red button (Добавить продажу)`, red.length === 1 && red[0] === "Добавить продажу", red);
-      // Сводка (11.12.2026): продажи, стоимость, оплачено, долг — одна карточка; предупреждения о данных и курс EVO на виду.
+      // Сводка как в таблице отдела (27.12.2026): план и факт по менеджерам, валюты, курс; предупреждения о данных на виду.
       const bandText = (await page.getByTestId("v3-sales-summary").innerText()).replace(/\s+/gu, " ");
-      report(`${name}: summary keeps the undated, refusal and «долг не посчитан» notes and the EVO rate visible`,
-        /Без даты продажи — 1 запись: в отчёт месяца не входят\./u.test(bandText) && /Отказ — 1 запись/u.test(bandText)
-        && /Долг не посчитан по 2 продажам: нет стоимости — 1, оплата не указана — 1\./u.test(bandText) && /Курс EVO: 1 USD = 87,5 KGS · EUR — не задан/u.test(bandText), bandText);
-      const facts = await page.evaluate(() => ({
-        sales: document.querySelector('[data-testid="v3-sales-summary"]')?.getAttribute("data-sales"),
-        cells: document.querySelectorAll('[data-testid="v3-sales-summary"] [data-sales-cell]').length,
-        rows: [...document.querySelectorAll("[data-slot=data-table] tbody tr, [data-slot=data-table-cards] > li")].filter((e) => e.getClientRects().length).length,
-        managers: Boolean(document.querySelector('[data-testid="sales-manager-summary"]')),
-        cash: Boolean(document.querySelector('[data-testid="sales-cash-totals"]')), dynamics: Boolean(document.querySelector("#sales-dynamics")),
-      }));
+      report(`${name}: summary keeps the undated, refusal and «оплата не указана» notes and the EVO rate visible`,
+        /Без даты продажи — 1 запись: в отчёт месяца не входят\./u.test(bandText) && /Отказ — 1 запись: в «Факт» не входят/u.test(bandText)
+        && /Оплата не указана — 2 записи: в поступления не вошли\./u.test(bandText) && /87,50/u.test(bandText), bandText);
+      const facts = await page.evaluate(() => {
+        const tableRows = (id) => [...document.querySelectorAll(`[data-testid="${id}"] tbody tr`)].map((row) => row.innerText.replace(/\s+/gu, " ").trim());
+        return {
+          sales: document.querySelector('[data-testid="v3-sales-summary"]')?.getAttribute("data-sales"),
+          plan: tableRows("sales-plan-table"), currencies: tableRows("sales-currency-table"), rates: tableRows("sales-rates-table"),
+          rows: [...document.querySelectorAll("[data-slot=data-table] tbody tr, [data-slot=data-table-cards] > li")].filter((e) => e.getClientRects().length).length,
+          dynamics: Boolean(document.querySelector("#sales-dynamics")),
+        };
+      });
       if (key !== "d1280") {
         // «Курс EVO»: панель с полем на валюту, заданный курс подставлен словами «87,5», Esc закрывает.
         await page.getByRole("button", { name: "Курс EVO" }).click();
@@ -105,68 +111,34 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
         await page.keyboard.press("Escape");
         report(`${name}: Escape closes «Курс EVO»`, !(await sheet.isVisible()), null);
       }
-      report(`${name}: summary number and four cells, rows of the month by sale date, managers, cash, dynamics`, facts.sales === "6" && facts.cells === 4 && facts.rows === 7 && facts.managers && facts.cash && facts.dynamics, facts);
+      report(`${name}: the sheet summary (plan and two managers, four currencies and «Всего», a rate row), rows of the month by sale date, dynamics`,
+        facts.sales === "6" && facts.plan.length === 3 && /^План продаж 35 6 29 252.500,00$/u.test(facts.plan[0]) && facts.currencies.length === 5 && facts.rates.length === 1 && facts.rows === 7 && facts.dynamics, facts);
       report(`${name}: console clean`, errors.length === 0, errors);
       await context.close();
     }
 
-    // 1b. Поступления на 1440, 1280, 390, 360 и 320: страница не шире окна; на широком экране — таблица целиком (стопки нет); на узком (карточка уже 34rem) —
-    // стопка «валюта: подпись — число», таблица скрыта. Ни одно число не обрезано краем карточки (раньше последний столбец, «Итого» и «Остаток», прятался за
-    // прокруткой без подсказки), а числа стопки те же, что в таблице.
-    for (const key of ["d1440", "d1280", "m390", "m360", "m320"]) {
+    // 1b. Сводка и таблица записей: страница не шире окна, таблицы сводки не обрезаны, широкая таблица записей листается внутри своей области.
+    for (const key of ["d1440", "d1280"]) {
       const { context, page, errors } = await open(`/finance?${SEARCH}`, key);
       const name = `report ${key}`;
-      const width = VIEWPORTS[key].viewport.width;
-      const phone = width < 600;
-      const fit = await page.evaluate((pairs) => {
-        const out = { page: [document.documentElement.scrollWidth, window.innerWidth], blocks: [] };
-        for (const [tableId, stackId] of pairs) {
-          const table = document.querySelector(`[data-testid="${tableId}"]`);
-          const region = table.parentElement;
-          const list = document.querySelector(`[data-testid="${stackId}"]`);
-          if (!list) { out.blocks.push({ tableId, missingStack: true }); continue; }
-          const card = table.closest('[data-slot="card"]');
-          const cardBox = card.getBoundingClientRect();
-          const tableShown = getComputedStyle(region).display !== "none" && region.getClientRects().length > 0;
-          const listShown = getComputedStyle(list).display !== "none" && list.getClientRects().length > 0;
-          const shown = tableShown ? region : list;
-          const edge = shown.getBoundingClientRect();
-          const rows = [...table.querySelectorAll("tbody tr")].map((row) => [...row.cells].slice(1).map((cell) => cell.textContent.trim()).filter(Boolean));
-          const blocks = [...list.querySelectorAll(":scope > li")].map((li) => [...li.querySelectorAll("dd")].map((dd) => dd.textContent.trim()).filter(Boolean));
-          const clipped = tableShown ? Math.max(0, region.scrollWidth - region.clientWidth) : [...list.querySelectorAll("dd, dt, p")].filter((node) => node.scrollWidth > node.clientWidth + 1 || node.getBoundingClientRect().right > cardBox.right - 1).length;
-          out.blocks.push({ tableId, tableShown, listShown, insideCard: Math.round(edge.right - cardBox.right), clipped, textOverflow: Math.max(0, ...[...card.querySelectorAll("p")].map((node) => Math.round(node.getBoundingClientRect().right - cardBox.right))),
-            same: JSON.stringify(rows) === JSON.stringify(blocks), rows: rows.length, blockCount: blocks.length, regionFocusable: region.tabIndex === 0 && region.getAttribute("role") === "region" });
-        }
-        return out;
-      }, [["sales-cash-totals", "sales-cash-stack"]]);
-      report(`${name}: page is not wider than the window (layout viewport stays ${width})`, fit.page[0] <= fit.page[1] + 1 && fit.page[1] <= width, fit.page);
-      report(`${name}: cash shows ${phone ? "a stack by currency (table hidden)" : "the whole table (stack hidden)"}, nothing cut by the card edge, the same numbers either way`,
-        fit.blocks.every((one) => one.tableShown === !phone && one.listShown === phone && one.insideCard <= 1 && one.clipped === 0 && one.textOverflow <= 1 && one.same && one.rows > 0 && one.rows === one.blockCount && one.regionFocusable), fit.blocks);
-      await shot(page, `report-${key}-fit`, { fullPage: true });
+      const fit = await page.evaluate(() => {
+        const panels = ["sales-plan-table", "sales-currency-table", "sales-rates-table"].map((id) => {
+          const node = document.querySelector(`[data-testid="${id}"]`);
+          return { id, cut: node.scrollWidth - node.clientWidth, focusable: node.tabIndex === 0 && node.getAttribute("role") === "region" && Boolean(node.getAttribute("aria-label")) };
+        });
+        const region = document.querySelector('[data-slot="data-table"] [role="region"]');
+        return { page: [document.documentElement.scrollWidth, window.innerWidth], panels, table: { scroll: region.scrollWidth - region.clientWidth, focusable: region.tabIndex === 0 } };
+      });
+      report(`${name}: summary tables are whole and focusable, the records table scrolls inside its own region, the page does not`,
+        fit.page[0] <= fit.page[1] + 1 && fit.panels.every((one) => one.cut <= 1 && one.focusable) && fit.table.scroll > 0 && fit.table.focusable, fit);
       // Шапки карточек: короткое действие стоит рядом с заголовком, пока им вместе хватает места.
       const wrapped = await page.evaluate(headerWrapViolations);
       report(`${name}: card headers keep a short action beside the title`, wrapped.length === 0, wrapped);
-      // Сводка («Мягкие карточки», 15.12.2026): 4 карточки в ряд на широкой области, 2×2 на средней, на телефоне столбиком; «Изменить план»
-      // в той же сводке; ни одна подпись и сумма не шире карточки.
-      const summary = await page.evaluate(() => {
-        const card = document.querySelector('[data-testid="v3-sales-summary"]');
-        const box = card.getBoundingClientRect();
-        const cells = [...card.querySelectorAll("[data-sales-cell]")];
-        const rects = cells.map((cell) => cell.getBoundingClientRect());
-        const tops = new Set(rects.map((rect) => Math.round(rect.top)));
-        const button = [...card.querySelectorAll("button")].find((one) => one.textContent.trim() === "Изменить план");
-        return { cells: cells.length, rows: tops.size, inside: [...card.querySelectorAll("p, button, span")].every((node) => node.getBoundingClientRect().right <= box.right + 1),
-          clipped: cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.dataset.salesCell), button: Boolean(button), cardWidth: Math.round(box.width) };
-      });
-      report(`${name}: summary — four cards (${phone ? "one column" : "one row or 2×2"}), «Изменить план» in the same summary, nothing past its edge`,
-        summary.cells === 4 && (phone ? summary.rows === 4 : summary.rows <= 2) && summary.inside && summary.clipped.length === 0 && summary.button, summary);
-      const axe = await axeOf(page, "[data-testid=v3-sales-report]");
-      report(`${name}: axe (scrollable regions are focusable)`, axe.length === 0, axe);
-      report(`${name}: console clean`, errors.length === 0, errors);
+      report(`${name}: console clean after scrolling`, errors.length === 0, errors);
       await context.close();
     }
 
-    // 1d. Средняя ширина (768–1100, меню открыто): кнопки плана не ложатся на числа сводки, «Сумма» менеджеров видна без прокрутки вбок.
+    // 1d. Средняя ширина (768–1100, меню открыто): таблицы сводки и кнопки не наезжают друг на друга, страница не листается вбок.
     // Продажник — обе кнопки плана («Изменить план» и «Перенос данных»), администратор — одна.
     for (const key of ["t768", "t820", "t900", "t1100"]) {
       for (const actor of ["admin", "staff"]) {
@@ -175,15 +147,13 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
           const card = document.querySelector('[data-testid="v3-sales-summary"]');
           const box = (node) => node.getBoundingClientRect();
           const meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-          const texts = [...card.querySelectorAll("[data-sales-cell] p")].map(box);
+          const panels = [...card.querySelectorAll(':scope [data-testid$="-table"]')].map(box);
           const buttons = [...card.querySelectorAll("a, button")].map(box);
-          const region = document.querySelector('[data-testid="sales-manager-summary"]');
-          return { overlaps: texts.filter((text) => buttons.some((button) => meets(text, button))).length, buttons: buttons.length,
-            inside: [...card.querySelectorAll("p, a, button")].every((node) => box(node).right <= box(card).right + 1),
-            managersScroll: region ? region.scrollWidth - region.clientWidth : null, page: document.documentElement.scrollWidth - window.innerWidth };
+          return { panels: panels.length, buttons: buttons.length, overlaps: panels.filter((panel, index) => panels.slice(index + 1).some((other) => meets(panel, other)) || buttons.some((button) => meets(panel, button))).length,
+            inside: panels.every((panel) => panel.right <= box(card).right + 1), page: document.documentElement.scrollWidth - window.innerWidth };
         });
-        report(`report ${key} ${actor}: summary buttons never cover the numbers; managers table fits its card; no page scroll`,
-          fit.buttons > 0 && fit.overlaps === 0 && fit.inside && (fit.managersScroll === null || fit.managersScroll <= 1) && fit.page <= 0, fit);
+        report(`report ${key} ${actor}: summary tables and buttons do not overlap or leave the summary; no page scroll`,
+          fit.panels === 3 && fit.buttons > 0 && fit.overlaps === 0 && fit.inside && fit.page <= 0, fit);
         if (actor === "staff") await shot(page, `report-${key}-staff-summary`, { clip: { x: 0, y: 0, width: VIEWPORTS[key].viewport.width, height: 700 } });
         await context.close();
       }
@@ -205,85 +175,46 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
       await context.close();
     }
 
-    // 1f. Таблица записей (15.11.2026, решение упростить отчёт): одиннадцать полей владельца — восемью колонками, родственные одной ячейкой двумя строками.
-    // «Страна» есть на любой ширине (и сортирует, как раньше); таблица от 64rem — колонка раскрывается в «Страну и программу» с университетом
-    // и интейком; статус оплаты — под «Оплачено». От 1100 px окна таблица целиком, без прокрутки вбок, и сразу за 64rem (1340) тоже; от 68rem
-    // заголовки в одну строку, уже — «Дата / подписания» двумя; имя и заметки переносятся, а не обрезаются; суммы не обрезаны и стоят на одной
-    // линии; «Страна» сортирует по стране, затем по программе. «Менеджер» — от 60rem, как раньше. Телефон — прежняя карточка.
-    const TABLE_HEADERS = {
-      d1440: ["ФИО студента", "Страна и программа", "Стоимость", "Дата подписания", "Оплачено", "Долг", "Менеджер", "Действие"],
-      d1340: ["ФИО студента", "Страна и программа", "Стоимость", "Дата подписания", "Оплачено", "Долг", "Менеджер", "Действие"],
-      d1280: ["ФИО студента", "Страна", "Стоимость", "Дата подписания", "Оплачено", "Долг", "Менеджер", "Действие"],
-      t1100: ["ФИО студента", "Страна", "Стоимость", "Дата подписания", "Оплачено", "Долг", "Действие"],
-      t900: ["ФИО студента", "Страна", "Стоимость", "Дата подписания", "Оплачено", "Долг", "Действие"],
-    };
-    for (const key of ["d1440", "d1340", "d1280", "t1100", "t900", "m390"]) {
+    // 1f. Таблица записей как в Excel отдела (27.12.2026): столбцы по порядку, строки плотные, «№» и «ФИО» закреплены при прокрутке вбок,
+    // «Страна» сортирует. Телефон — прежняя карточка: сумма договора, сумма оплаты, долг.
+    for (const key of ["d1440", "d1280", "t900", "m390"]) {
       const { context, page } = await open(`/finance?${SEARCH}`, key);
-      const wide = key === "d1440" || key === "d1340";
       const table = await page.evaluate(() => {
-        const shown = (node) => Boolean(node) && node.getClientRects().length > 0 && getComputedStyle(node).display !== "none";
-        const cut = (node) => node.scrollWidth > node.clientWidth + 1;
         const region = document.querySelector('[data-slot="data-table"] [role="region"]');
-        const visible = (node) => (shown(node) ? node.innerText.replace(/\s+/gu, " ").trim() : null);
-        if (!shown(region)) {
+        if (region.getClientRects().length === 0 || getComputedStyle(region).display === "none") {
           const card = [...document.querySelectorAll("[data-slot=data-table-cards] > li")].find((li) => li.textContent.includes("Алина Переданная"));
-          return { phone: true, labels: [...card.querySelectorAll("dt")].map((dt) => dt.textContent.trim()), status: visible(card.querySelector("[data-sale-status]")) };
+          return { phone: true, labels: [...card.querySelectorAll("dt")].map((dt) => dt.textContent.trim()) };
         }
-        const headers = [...region.querySelectorAll("thead th")].filter(shown);
-        const first = [...region.querySelectorAll("tbody tr")].find((row) => row.textContent.includes("Алина Переданная"));
-        // Строк в заголовке — по строкам его текста (высота ячейки не растёт: две строки помещаются в 44 px кнопки).
-        const lines = (th) => {
-          const tops = new Set();
-          const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
-          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            if (!node.textContent.trim() || !shown(node.parentElement)) continue;
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            for (const rect of range.getClientRects()) tops.add(Math.round(rect.top));
-          }
-          return tops.size;
-        };
-        const money = [...first.querySelectorAll("td")].filter((td) => td.classList.contains("text-right")).map((td) => {
-          const span = [...td.querySelectorAll("span")].find((one) => shown(one) && one.classList.contains("whitespace-nowrap"));
-          return span ? Math.round(span.getBoundingClientRect().top) : null;
-        });
         return {
-          overflow: region.scrollWidth - region.clientWidth,
-          headers: headers.map((th) => th.innerText.replace(/\s+/gu, " ").trim()),
-          twoLineHeaders: headers.filter((th) => lines(th) > 1).map((th) => th.innerText.replace(/\s+/gu, " ").trim()),
-          cutText: [...region.querySelectorAll("tbody td span")].filter((span) => shown(span) && !span.classList.contains("sr-only") && cut(span)).map((span) => span.textContent.trim().slice(0, 30)),
-          place: visible(first.querySelector("[data-sale-place]")), status: visible(first.querySelector("[data-sale-status]")),
-          moneyTops: money,
+          headers: [...region.querySelectorAll("thead th")].map((th) => th.innerText.replace(/\s+/gu, " ").trim()),
+          rowHeights: [...region.querySelectorAll("tbody tr")].map((row) => Math.round(row.getBoundingClientRect().height)),
+          cutMoney: [...region.querySelectorAll("tbody td span.tabular-nums")].filter((span) => span.scrollWidth > span.clientWidth + 1).length,
         };
       });
       if (table.phone) {
-        report(`report ${key}: the phone card is unchanged (cost, paid, debt; no payment status line)`, JSON.stringify(table.labels) === JSON.stringify(["Стоимость", "Оплачено", "Долг"]) && table.status === null, table);
-      } else {
-        const headers = TABLE_HEADERS[key];
-        const twoLine = key === "d1440" ? [] : ["Дата подписания"];
-        report(`report ${key}: the table has ${headers.length} columns${key === "t900" ? "" : " and no sideways scroll"}; ${twoLine.length ? "only «Дата подписания» is two lines" : "headers are one line"}; names, notes and sums are not cut; the three sums of a row stand on one line`,
-          JSON.stringify(table.headers) === JSON.stringify(headers) && (key === "t900" || table.overflow <= 1) && table.cutText.length === 0 && JSON.stringify(table.twoLineHeaders) === JSON.stringify(twoLine)
-            && table.moneyTops.length === 3 && new Set(table.moneyTops).size === 1, table);
-        report(`report ${key}: ${wide ? "every owner field is on screen — university and intake under «Страна и программа»" : "the country column shows the country (program, university, intake — in the record panel, as before)"}, the payment status under «Оплачено»`,
-          (wide ? /^Малайзия · Бакалавриат UCSI University · интейк 2027$/u.test((table.place ?? "").replace(/(Страна|Программа|Университет): /gu, ""))
-            : table.place === "Малайзия") && /Частично оплачено/u.test(table.status ?? ""), table);
+        report(`report ${key}: the phone card keeps the two sums and the debt`, JSON.stringify(table.labels) === JSON.stringify(["Сумма договора", "Сумма оплаты", "Долг"]), table);
+        await context.close();
+        continue;
       }
+      report(`report ${key}: the columns of the department's table in its order, dense rows, no cut sums`,
+        JSON.stringify(table.headers) === JSON.stringify(COLUMNS) && table.rowHeights.length === 7 && table.rowHeights.every((height) => height <= 40) && table.cutMoney === 0, table);
+      const pinned = await page.evaluate(async () => {
+        const region = document.querySelector('[data-slot="data-table"] [role="region"]');
+        const place = () => [...region.querySelectorAll("tbody tr:first-child td")].slice(0, 3).map((cell) => Math.round(cell.getBoundingClientRect().left - region.getBoundingClientRect().left));
+        const before = place();
+        region.scrollLeft = region.scrollWidth;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const after = place();
+        region.scrollLeft = 0;
+        return { before, after };
+      });
+      report(`report ${key}: «№» and «ФИО» stay at the left edge when the table is scrolled sideways, the next column moves away`,
+        pinned.after[0] === pinned.before[0] && pinned.after[1] === pinned.before[1] && pinned.after[2] < 0, pinned);
       await page.locator('[data-slot="data-table"]').screenshot({ path: join(outDir, `report-table-${key}.png`) });
-      if (wide) {
-        // Читалка: имя ячейки из дерева доступности самого Chrome (CDP; ariaSnapshot Playwright считает имя по-своему и склейки не видит) —
-        // поля через пробел, «UCSI University интейк 2027», а не «Universityинтейк».
-        const cdp = await context.newCDPSession(page);
-        await cdp.send("Accessibility.enable");
-        const { nodes } = await cdp.send("Accessibility.getFullAXTree");
-        const spoken = nodes.filter((node) => ["cell", "gridcell"].includes(node.role?.value) && /UCSI/u.test(node.name?.value ?? "")).map((node) => node.name.value);
-        report(`report ${key}: a screen reader hears the merged fields apart (Страна: Малайзия Программа: Бакалавриат Университет: UCSI University интейк 2027)`,
-          spoken.length === 1 && spoken[0] === "Страна: Малайзия Программа: Бакалавриат Университет: UCSI University интейк 2027", spoken);
-      }
-      if (key === "d1440" || key === "t1100") {
-        // «Страна» сортирует по стране, затем по программе (как прежняя колонка): первым — Китай.
+      if (key === "d1440") {
         await page.locator("[data-slot=data-table] thead button").filter({ hasText: "Страна" }).first().click();
-        const sorted = await page.evaluate(() => ({ order: [...document.querySelectorAll("[data-slot=data-table] tbody tr")].map((row) => (row.querySelector("[data-sale-place]")?.innerText ?? "").replace(/(Страна|Программа|Университет):\s*/gu, "").trim().split(/\s/u)[0]),
-          aria: [...document.querySelectorAll("[data-slot=data-table] thead th")].find((th) => /Страна/u.test(th.innerText))?.getAttribute("aria-sort") }));
+        const sorted = await page.evaluate(() => ({ order: [...document.querySelectorAll("[data-slot=data-table] tbody tr")].map((row) => row.cells[3].innerText.trim()),
+          aria: [...document.querySelectorAll("[data-slot=data-table] thead th")].find((th) => th.innerText.trim() === "Страна")?.getAttribute("aria-sort") }));
         report(`report ${key}: «Страна» sorts by country (Китай first, then the Малайзия rows)`, sorted.aria === "ascending" && sorted.order[0] === "Китай" && sorted.order.slice(1).every((one) => one === "Малайзия"), sorted);
       }
       await context.close();
@@ -297,7 +228,7 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
         return { input: Math.round(input.getBoundingClientRect().width), toolbar: Math.round(input.closest('[data-testid="sales-report-toolbar"]').getBoundingClientRect().width), clipped: input.scrollWidth > input.clientWidth };
       });
       if (key === "d1440") {
-        const plan = await page.evaluate(() => ({ tile: Boolean([...document.querySelectorAll('[data-testid="v3-sales-summary"] [data-sales-cell]')].find((cell) => /план\s*35/u.test(cell.textContent))),
+        const plan = await page.evaluate(() => ({ tile: /^План продаж 35 /u.test(document.querySelector('[data-testid="sales-plan-table"] [data-summary-row="total"]').innerText.replace(/\s+/gu, " ")),
           sentence: /План на месяц: 35/u.test(document.body.innerText), card: Boolean([...document.querySelectorAll("h2")].find((h) => h.textContent.trim() === "План месяца")) }));
         report("report plan: the number stands in the summary once; no separate «План месяца» card at the bottom", plan.tile && !plan.card && !plan.sentence, plan);
       }
@@ -380,7 +311,7 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
       await page.locator("[popover]:popover-open").getByRole("button", { name: "Убрать", exact: true }).click();
       await page.waitForFunction(() => [...document.querySelectorAll('[data-row-withdrawal]')].filter((e) => e.getClientRects().length).length === 2, null, { timeout: 10_000 });
       const calls = await page.evaluate(() => globalThis.__salesReportFixture?.calls ?? null);
-      report("report withdraw: the action runs with the same fields, the row shows the refusal word, the summary counts two", /Отказ — 2 записи/u.test(await page.getByTestId("v3-sales-summary").textContent()) && (await row.getByText("Отказ, без оплаты").count()) > 0, calls);
+      report("report withdraw: the action runs with the same fields, the row shows the refusal chip with its word, the summary counts two", /Отказ — 2 записи/u.test(await page.getByTestId("v3-sales-summary").textContent()) && (await row.locator('[data-row-withdrawal][title="Отказ, без оплаты"]').count()) === 1, calls);
       await row.getByRole("button", { name: /Вернуть в продажи: Тимур Образцов/u }).click();
       await page.waitForFunction(() => [...document.querySelectorAll('[data-row-withdrawal]')].filter((e) => e.getClientRects().length).length === 1, null, { timeout: 10_000 });
       report("report withdraw: «Вернуть» is one press and the row loses the refusal word", true, null);

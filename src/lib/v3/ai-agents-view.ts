@@ -1277,7 +1277,8 @@ export const AI_AGENTS_DRAFT_FAILURE_WORDS: Readonly<Record<string, string>> = {
   duplicate_unresolved: "такой же ответ ещё отправляется из этого чата — проверьте чат",
   already_sent: "такой ответ уже есть в чате",
   text_too_long: "ответ длиннее 3000 знаков — сократите",
-  not_sent: "сообщение не ушло — проверьте чат",
+  // Стоит после «Не отправлено: », поэтому без повтора этих слов.
+  not_sent: "проверьте чат",
 };
 
 export function draftTargetHref(draft: Pick<AiAgentDraftRow, "channel" | "conversationId" | "studentCaseId">): string | null {

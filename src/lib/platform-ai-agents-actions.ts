@@ -29,6 +29,7 @@ import {
 import { createSupabaseServerClient } from "./supabase/server";
 import {
   AI_AGENTS_DRAFT_FAILURE_WORDS,
+  AI_AGENTS_DRAFT_UNKNOWN_WORDS,
   aiAgentsErrorCopy,
   isAiAgentUuid,
   isValidCron,
@@ -390,7 +391,7 @@ export async function decideAiAgentDraftAction(_previous: AiAgentsActionState, f
     const message = result.status === "sent" ? "Отправлено."
       : result.status === "discarded" ? "Черновик отклонён."
         : result.status === "pending" ? `Не отправлено${reason ? `: ${reason}` : ""}. Черновик остаётся в очереди.`
-          : result.status === "failed" ? `Не отправлено${reason ? `: ${reason}` : ""}.`
+          : result.status === "failed" ? (result.failureCode === "unknown_result" ? `${AI_AGENTS_DRAFT_UNKNOWN_WORDS}.` : `Не отправлено${reason ? `: ${reason}` : ""}.`)
             : "Принято в отправку.";
     return {
       status: result.status === "failed" ? "failed" : "saved", code: result.failureCode, message, requestId,

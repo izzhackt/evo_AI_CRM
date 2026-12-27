@@ -32,22 +32,29 @@ const STUBS = {
   "platform-supabase-service-client": `export const createPlatformSupabaseServiceClient = () => ({});`,
   "server": `${FAKE} export const createSupabaseServerClient = async () => fake().client;`,
   "server-only": "",
+  // Только для решения по черновику агента (drafts.ts): шаг портала и клиент Claude здесь не нужны.
+  "whatsapp-send": `export const aiAgentSendStepId = () => "";`,
+  "anthropic": `export const createAnthropicClient = () => null;`,
 };
 const dir = mkdtempSync(join(tmpdir(), "chat-actions-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
-await build({
-  entryPoints: [root("src/lib/platform-provider-actions.ts")], outfile: join(dir, "actions.mjs"), bundle: true, format: "esm",
-  platform: "node", logLevel: "silent",
-  plugins: [{
-    name: "stubs",
-    setup(b) {
-      b.onResolve({ filter: /(platform-guards|platform-communications|platform-provider-workflows|platform-provider-orchestrator|platform-supabase-backend-config|platform-supabase-service-client|supabase\/server|^server-only)(\.ts)?$/ },
-        (args) => ({ path: args.path.split("/").at(-1).replace(/\.ts$/, ""), namespace: "stub" }));
-      b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], loader: "js" }));
-    },
-  }],
-});
-const actions = await import(pathToFileURL(join(dir, "actions.mjs")).href);
+const load = async (entry, outfile) => {
+  await build({
+    entryPoints: [root(entry)], outfile: join(dir, outfile), bundle: true, format: "esm",
+    platform: "node", logLevel: "silent",
+    plugins: [{
+      name: "stubs",
+      setup(b) {
+        b.onResolve({ filter: /(platform-guards|platform-communications|platform-provider-workflows|platform-provider-orchestrator|platform-supabase-backend-config|platform-supabase-service-client|supabase\/server|^server-only|\.\/whatsapp-send|\.\/anthropic)(\.ts)?$/ },
+          (args) => ({ path: args.path.split("/").at(-1).replace(/\.ts$/, ""), namespace: "stub" }));
+        b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], loader: "js" }));
+      },
+    }],
+  });
+  return import(pathToFileURL(join(dir, outfile)).href);
+};
+const actions = await load("src/lib/platform-provider-actions.ts", "actions.mjs");
+const drafts = await load("src/lib/server/ai-agents/drafts.ts", "drafts.mjs");
 
 const id = (n) => `${n}0000000-0000-4000-8000-000000000001`;
 const CLICK = { conversationId: id(2), sourceMessageId: id(3), requestId: id(4) };
@@ -163,4 +170,31 @@ test("reconciliation is send-free and names the exact attempt; neither action re
   assert.doesNotMatch(source, /revalidatePath/u);
   const chat = readFileSync(new URL("../src/components/staff/inbox/InboxChat.tsx", import.meta.url), "utf8");
   assert.match(chat, /startTransition\(\(\) => router\.refresh\(\)\)/u);
+});
+
+// «Одобрить и отправить» (27.12.2026): черновик агента доставляет это же действие чата, отдельного пути нет.
+test("an approved agent draft goes out through this action: the database's request id, one claim, then the draft is marked sent", async () => {
+  const sendRequestId = "50000000-0000-5000-8000-000000000001";
+  const sendText = "Да, программа есть: расскажу подробнее.\nНапишите класс.";
+  const marks = [];
+  const log = world({ attempts: [{ workItemId: id(8), status: "queued", attemptId: null, claimedAt: null }] });
+  const staffClient = { schema: () => ({ rpc: async (fn) => (fn === "ai_agents_draft_approve_send_v1"
+    ? { data: { channel: "whatsapp", status: "sending", authorized: true, conversationId: CLICK.conversationId,
+      sourceMessageId: CLICK.sourceMessageId, sendRequestId, sendText, approverMembershipId: id(6) }, error: null }
+    : { data: null, error: { code: "XX000", message: fn } }) }) };
+  const serviceClient = async () => ({ schema: () => ({ rpc: async (fn, args) => { marks.push({ fn, args }); return { data: { ok: true }, error: null }; } }) });
+  const actor = { organizationId: id(1), membershipId: id(6), systemRole: "staff", presentationRole: null, permissionKeys: ["ai.agent.manage", "communication.manual.send"] };
+
+  const decided = await drafts.decideAiAgentDraftImpl({ staffClient, actor }, { draftId: id(7), decision: "approve", requestId: id(4) }, { serviceClient, log: () => {} });
+
+  assert.deepEqual(decided, { ok: true, status: "sent", failureCode: null });
+  assert.equal(log.authorize.length, 1);
+  assert.deepEqual([log.authorize[0].requestId, log.authorize[0].finalText, log.authorize[0].sourceMessageId, log.authorize[0].reason, log.authorize[0].aiDraftId],
+    [sendRequestId, sendText, CLICK.sourceMessageId, "staff_chat_reply", null]);
+  assert.equal(log.authorize[0].businessKeySha256, createHash("sha256").update(JSON.stringify(["evo-platform-work-v2", "manual_whatsapp_send",
+    id(1), CLICK.conversationId, CLICK.sourceMessageId, "staff-authored", sendRequestId]), "utf8").digest("hex"),
+  "the same key bytes the database computed, so the request is a replay and not a second send");
+  assert.equal(log.execute.length, 1, "one provider call");
+  assert.deepEqual(marks.map(({ fn, args }) => [fn, args.p_status, args.p_sent_by_membership_id, args.p_provider]),
+    [["ai_agent_runtime_draft_mark_v1", "sent", id(6), { messageId: id(9) }]]);
 });

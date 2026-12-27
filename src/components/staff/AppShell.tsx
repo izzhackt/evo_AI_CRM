@@ -19,7 +19,6 @@ import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { isStaffPreview, staffHasPermission, staffHomeRoute } from "@/lib/platform-access";
 import type { StaffNotificationPage } from "@/lib/platform-staff-notifications-contract";
 import { logoutStaffAction, selectStaffRolePreviewAction } from "@/lib/staff-auth-actions";
-import { ViewAsBar } from "@/components/staff/view-as/ViewAsBar";
 import { ViewAsMenu, type ViewAsProps } from "@/components/staff/view-as/ViewAsMenu";
 import { EvoLogo } from "@/components/platform/brand/EvoLogo";
 import { Icon, type IconName } from "@/components/icons";
@@ -491,7 +490,7 @@ export function AppShell({
   menuCollapsed?: boolean;
   /** Непрочитанные сообщения студентов у «Переписки» до первого опроса колокольчика. */
   initialChatUnread?: number;
-  /** «Смотреть как» — только настоящему администратору; без значения ни кнопки, ни полосы нет. */
+  /** «Смотреть как» — только настоящему администратору: тогда имя внизу меню открывает список сотрудников. */
   viewAs?: ViewAsProps;
 }) {
   const pathname = usePathname();
@@ -612,6 +611,22 @@ export function AppShell({
     : [...new Set(actor.assignments.map((assignment) => assignment.label))].join(", ") || "Права ещё не назначены";
   const home = staffHomeRoute(actor);
   const unreadCount = unread && unread !== "0" ? unread : null;
+  // Имя и роль внизу меню; в просмотре чужими глазами — на тёмном фоне переключателя, со словом «Только просмотр».
+  const viewingNow = Boolean(viewAs?.viewing);
+  const identity = (
+    <>
+      <span className={cn("t-item block truncate", viewingNow ? "text-surface" : "text-fg")} title={displayName}>{displayName}</span>
+      <span
+        className={cn("t-meta mt-0.5 block truncate", viewingNow ? "text-surface" : "text-fg-3")}
+        title={accessLabel}
+        data-testid="active-role"
+        data-role={presentationRole ?? systemRole}
+        data-system-role={systemRole}
+      >
+        {viewingNow ? "Только просмотр" : accessLabel}
+      </span>
+    </>
+  );
   const settingsBadge: MenuBadge | null = deletionRequests && deletionRequests.open > 0
     ? {
       count: deletionRequests.open,
@@ -798,17 +813,6 @@ export function AppShell({
 
           {/* Аккаунт закреплён внизу и виден всегда: прокручивается список выше. */}
           <div data-shell-account="" className="shrink-0 border-t border-border">
-            {/* «Смотреть как» — только на ноутбуке (CRM desktop); остаётся и во время просмотра, чтобы сменить сотрудника. */}
-            {viewAs ? (
-              <div className={cn("px-3 pt-2 max-md:hidden", rail && "md:px-2")}>
-                <ViewAsMenu people={viewAs.people} pickAction={viewAs.pickAction} trigger={
-                  <button type="button" data-testid="view-as-open" className={cn(SEARCH_ROW, rail && "md:justify-center md:px-0")} {...hint("Смотреть как")}>
-                    <Icon name="eye" size={18} className="shrink-0" />
-                    <span className={cn("min-w-0 flex-1 truncate text-start", rail && "md:sr-only")}>Смотреть как</span>
-                  </button>
-                } />
-              </div>
-            ) : null}
             <div className={cn("flex items-center gap-1 px-3 pt-2", rail && "md:flex-col md:px-2")}>
               {navigation.settings ? (
                 <div className={cn("min-w-0 flex-1", rail && "md:w-full md:flex-none")}>
@@ -829,18 +833,13 @@ export function AppShell({
             </div>
             {/* «Набор виджетов» (/ui-kit) в меню не показывается (решение пользователя 07.11.2026): страница открывается по адресу, только администратору. */}
             {/* Имя и роль — во всю ширину строки (от края логотипа), каждая в одну строку; целиком — в подсказке. */}
-            <p className={cn("min-w-0 px-5 pb-3 pt-1", rail && "md:sr-only")}>
-              <span className="t-item block truncate text-fg" title={displayName}>{displayName}</span>
-              <span
-                className="t-meta mt-0.5 block truncate text-fg-3"
-                title={accessLabel}
-                data-testid="active-role"
-                data-role={presentationRole ?? systemRole}
-                data-system-role={systemRole}
-              >
-                {accessLabel}
-              </span>
-            </p>
+            {viewAs ? (
+              <div className="flex flex-col">
+                <ViewAsMenu {...viewAs} rail={rail}>{identity}</ViewAsMenu>
+              </div>
+            ) : (
+              <p className={cn("min-w-0 px-5 pb-3 pt-1", rail && "md:sr-only")}>{identity}</p>
+            )}
           </div>
         </nav>
 
@@ -882,9 +881,6 @@ export function AppShell({
           fill && "md:flex md:h-dvh md:flex-col",
         )}
       >
-        {viewAs && viewAs.viewing !== null ? (
-          <ViewAsBar name={viewAs.viewing} exitAction={viewAs.exitAction} />
-        ) : null}
         <div
           id={contentId}
           ref={contentRef}

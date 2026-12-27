@@ -6,29 +6,27 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 /**
- * Статический рендер «Сегодня» (Э3, 26.09.2026) — стартовой страницы с одной
- * очередью того, что пора сделать.
+ * Статический рендер «Сегодня» (по людям, 27.12.2026) и раздела «Динамика по дням» «Отчёта продаж».
  *
- * Очередь собирается НАСТОЯЩИМ кодом: `readTodayQueue` (права по ролям,
- * независимые чтения, пределы страниц) с подставленными читателями, затем
- * `buildTodayQueue`; страница — настоящий `TodayNextPage` внутри настоящего
- * `AppShell`. Данные СИНТЕТИЧЕСКИЕ: люди, задачи, лиды и переписки выдуманы
- * для проверки вёрстки и не являются записями EVO. Живой Supabase, права и
- * данные этот рендер не проверяет.
+ * «Сегодня» — НАСТОЯЩАЯ `main/page.tsx` с настоящими чтениями `readTodayQueue` (права по ролям, независимые источники,
+ * пределы страниц): подменены только её границы — кто вошёл, читатели очереди, набор телефонии, имена клиентов у перезвонов и
+ * часы. Данные СИНТЕТИЧЕСКИЕ: люди, задачи, лиды и переписки выдуманы для проверки вёрстки и не являются записями EVO. Живой
+ * Supabase, права и данные этот рендер не проверяет.
  *
+ *   node tests/e2e/today-static-render.cjs --page-json
+ *     → stdout: JSON [{ name, props, html, groups }] — страница по сценариям: свойства, которые она отдаёт браузеру
+ *       (сериализуемость проверяется), разметка, а у части — и она же с каждой открытой группой (для tests/ui-next-today.test.mjs).
+ *   node tests/e2e/today-static-render.cjs --next-props
+ *     → stdout: свойства страницы по сценариям (для tests/e2e/ui-next-today-client.cjs — тот же компонент в Chromium).
+ *   node tests/e2e/today-static-render.cjs --next [outDir] [--only a,b]
+ *     → снимки страниц с `AppShell` на 1440×900, 1280×800 и 390×844 и измерения.
  *   node tests/e2e/today-static-render.cjs --json
- *     → stdout: JSON [{ name, html }] — разметка страницы без оболочки
- *       (для tests/v3-today-queue.test.mjs).
+ *     → stdout: JSON [{ name, html }] — отчёт продаж без оболочки (для tests/v3-today-queue.test.mjs).
  *   node tests/e2e/today-static-render.cjs --screenshots [outDir]
- *     → страницы с AppShell, CSS из globals.css + staff.css (Tailwind v4 через
- *       @tailwindcss/postcss, как в сборке) и снимки Playwright Chromium
- *       1440×900, 1280×800 и 390×844, Admin ещё 320 (reflow), во весь рост и
- *       фокус клавиатуры на строке «Сегодня» и на строке задачи (1440 и 390);
- *       «Отчёт продаж» — настоящий `SalesRegisterView` с синтетическими
- *       записями: раздел «Динамика по дням» открыт (выбран период; 1440,
- *       1280, 390 во весь рост) и свёрнут по умолчанию под записями (1440 и
- *       390 во весь рост). По умолчанию outDir — .impeccable/review (не
- *       коммитится).
+ *     → отчёт продаж с AppShell, CSS страниц сотрудников (Tailwind v4 через @tailwindcss/postcss, как в сборке) и снимки
+ *       Playwright Chromium: настоящий `SalesRegisterView` с синтетическими записями, раздел «Динамика по дням» открыт
+ *       (выбран период; 1440, 1280, 390 во весь рост) и свёрнут по умолчанию под записями (1440 и 390 во весь рост).
+ *       По умолчанию outDir — .impeccable/review (не коммитится).
  */
 
 const { existsSync, mkdirSync, readFileSync, writeFileSync } = require("node:fs");
@@ -85,20 +83,35 @@ const { PathnameContext, SearchParamsContext } = require("next/dist/shared/lib/h
 const { ImageConfigContext } = require("next/dist/shared/lib/image-config-context.shared-runtime");
 const { imageConfigDefault } = require("next/dist/shared/lib/image-config");
 
-const { readTodayQueue, todayLinks, TodaySourceDenied } = require(join(ROOT, "src/lib/v3/today-source.ts"));
-const { staffCan } = require(join(ROOT, "src/lib/platform-access.ts"));
 const { staffRoleKeys } = require("./staff-role-templates.cjs");
-const { buildTodaySections } = require(join(ROOT, "src/lib/v3/today-queue.ts"));
-const { TodayNextPage } = require(join(ROOT, "src/components/staff/today-next/TodayNextPage.tsx"));
 
 // --- синтетические данные ---------------------------------------------------
 // «Сейчас» — суббота 26.09.2026, 10:00 по Бишкеку (04:00 UTC).
 const NOW = new Date("2026-09-26T04:00:00.000Z");
 const TODAY = "2026-09-26";
 const ORG = "eeeeeeee-4444-4444-8444-000000000000";
-const ME = "aaaaaaaa-1111-4111-8111-000000000001";
-const COLLEAGUE = "aaaaaaaa-1111-4111-8111-000000000002";
-const NAMES = { [ME]: "Айна Тестова", [COLLEAGUE]: "Бекболот Примеров" };
+const memberId = (n) => `aaaaaaaa-1111-4111-8111-${String(n).padStart(12, "0")}`;
+/** Смотрящая: администратор или руководитель отдела; ведёт и своих лидов, и своих студентов. */
+const ME = memberId(1);
+/** Куратор, продажник с полным днём, продажник без срочного и тот, кто не ведёт ни лидов, ни студентов. */
+const CURATOR = memberId(2);
+const SELLER = memberId(3);
+const QUIET = memberId(4);
+const OFFICE = memberId(5);
+/** Новенькие: ни лидов, ни студентов, ни задач у них ещё нет. */
+const NEW_SELLER = memberId(6);
+const NEW_CURATOR = memberId(7);
+const NAMES = {
+  [ME]: "Айна Тестова", [CURATOR]: "Бекболот Примеров", [SELLER]: "Марат Примеров", [QUIET]: "Динара Образцова", [OFFICE]: "Улан Черновиков",
+  [NEW_SELLER]: "Эсен Новичков", [NEW_CURATOR]: "Салтанат Новичкова",
+};
+/** Кто работает и кому можно назначить лид или студента. Второй администратор может всё, но сотрудник отдела от этого не он. */
+const PEOPLE = [
+  ...Object.entries(NAMES).map(([membershipId, displayName]) => ({
+    membershipId, displayName, role: null, sales: [ME, SELLER, QUIET, NEW_SELLER].includes(membershipId), admissions: [ME, CURATOR, NEW_CURATOR].includes(membershipId),
+  })),
+  { membershipId: memberId(8), displayName: "Азиз Главнов", role: "admin", sales: true, admissions: true },
+];
 const staffId = (n) => `bbbbbbbb-5555-4555-8555-${String(n).padStart(12, "0")}`;
 const caseTaskId = (n) => `cccccccc-6666-4666-8666-${String(n).padStart(12, "0")}`;
 const caseId = (n) => `dddddddd-2222-4222-8222-${String(n).padStart(12, "0")}`;
@@ -189,9 +202,10 @@ const STAFF_TASKS = [
 const CASE_TASKS = [
   caseTask(1, { title: "Записать на визу X1", student: "Нурай Образцова", dueOn: "2026-09-25", caseNo: 3 }),
   caseTask(2, { title: "Проверить перевод диплома", student: "Тимур Демонстров", dueOn: TODAY, caseNo: 4 }),
-  caseTask(3, { title: "Проверить сроки подачи в Варшаве", student: "Камила Вымыслова", dueOn: TODAY, assignee: COLLEAGUE, caseNo: 5 }),
+  caseTask(3, { title: "Проверить сроки подачи в Варшаве", student: "Камила Вымыслова", dueOn: TODAY, assignee: CURATOR, caseNo: 5 }),
   caseTask(4, { title: "Отправить анкету в UCSI", student: "Тимур Демонстров", dueOn: "2026-09-20", status: "done", caseNo: 4 }),
   caseTask(5, { title: "Уточнить дату прилёта и встречу в аэропорту", student: "Эмиль Пробный", dueAt: "2026-10-03T05:00:00.000Z", caseNo: 6 }),
+  caseTask(6, { title: "Проверить перевод", student: "Кирилл Чужой", dueOn: "2026-09-20", assignee: CURATOR, caseNo: 13 }),
 ];
 const MINE_ROWS = [
   caseRow(1, { name: "Алина Условная", step: "Собрать апостиль на аттестат", due: "2026-09-23" }),
@@ -202,15 +216,18 @@ const MINE_ROWS = [
   caseRow(9, { name: "Арсен Шаблонов", step: "Встретить в аэропорту", due: "2026-10-20", stage: "predeparture" }),
   caseRow(10, { name: "Мадина Пробная", step: "Дождаться решения по заявке", due: "2026-09-30", flags: ["overdue"], stage: "awaiting_decision" }),
 ];
-const DOC_ROWS = [
-  ...MINE_ROWS,
-  caseRow(21, { name: "Жибек Документова", stage: "documents", docs: 3, docsSince: "2026-09-20T05:00:00.000Z" }),
-  caseRow(22, { name: "Тилек Проверяев", step: "Сверить паспорт", due: TODAY, docs: 1, docsSince: "2026-09-25T05:00:00.000Z" }),
+/** Дела куратора: ждущее принятия, документы на проверке, без следующего шага. «Ждёт принятия» база ставит только делу в работе (450). */
+const CURATOR_ROWS = [
+  caseRow(11, { name: "Ильяс Новиков", stage: "new", step: "Познакомиться с семьёй", curator: CURATOR, flags: ["awaiting_ack"] }),
+  caseRow(13, { name: "Кирилл Чужой", step: "Проверить перевод", due: "2026-09-20", curator: CURATOR, flags: ["overdue"] }),
+  caseRow(21, { name: "Жибек Документова", step: "Собрать пакет", docs: 3, docsSince: "2026-09-20T05:00:00.000Z", curator: CURATOR }),
+  caseRow(22, { name: "Тилек Проверяев", step: "Сверить паспорт", due: TODAY, docs: 1, docsSince: "2026-09-25T05:00:00.000Z", curator: CURATOR }),
+  caseRow(23, { name: "Медина Набросова", stage: "shortlist", curator: CURATOR }),
 ];
-const ATTENTION_ROWS = [
-  caseRow(11, { name: "Ильяс Новиков", state: "pending", stage: "new", flags: ["awaiting_ack"] }),
+/** Дела без куратора: новое и то, которое уже в работе. */
+const UNCURATED = [
   caseRow(12, { name: "Жанна Вводная", state: "pending", stage: "new", curator: null, flags: ["needs_curator"] }),
-  caseRow(13, { name: "Кирилл Чужой", step: "Проверить перевод", due: "2026-09-20", curator: COLLEAGUE, flags: ["overdue"] }),
+  caseRow(14, { name: "Лейла Тестовая", step: "Собрать пакет", due: "2026-10-05", curator: null, flags: ["needs_curator"] }),
 ];
 const MY_LEADS = [
   lead(1, { name: "Асель Проектова", action: "Перезвонить после консультации", due: "2026-09-24" }),
@@ -223,10 +240,43 @@ const UNASSIGNED = [
   lead(6, { name: "Эльмира Формова", stage: "new", owner: null, source: "website", age: 0 }),
   lead(7, { name: "Амир Входящий", stage: "new", owner: null, source: "whatsapp", age: 3 }),
 ];
+/** Лиды коллег: у продажника по одному в «Просрочено», «Сегодня» и «Без шага» и один вне 14 дней, у второго — ничего срочного. */
+const TEAM_LEADS = [
+  lead(31, { name: "Сезим Условнова", owner: SELLER, action: "Позвонить после вебинара", due: "2026-09-25", stage: "qualified" }),
+  lead(32, { name: "Тилек Макетов", owner: SELLER, action: "Отправить список вузов", due: TODAY }),
+  lead(33, { name: "Аяна Эскизова", owner: SELLER, stage: "potential", age: 12 }),
+  lead(34, { name: "Бермет Вымыслова", owner: SELLER, action: "Встреча в офисе", due: "2026-10-28", stage: "meeting_scheduled" }),
+  lead(35, { name: "Канат Неспешнов", owner: QUIET, action: "Вернуться к разговору", due: "2026-11-20", stage: "potential" }),
+];
+/** Ничьих заявок больше, чем страница берёт у одного списка (30): 34 ждут разбора и звонок с незнакомого номера. */
+const ALL_UNASSIGNED = [
+  ...UNASSIGNED,
+  ...Array.from({ length: 32 }, (_, index) => lead(61 + index, { name: `Проба ${String(index + 1).padStart(2, "0")} Анкетова`, stage: "new", owner: null, age: 4 })),
+  lead(60, { name: "Звонок +996 ••• 00 01 23", source: "phone_call", stage: "new", owner: null, age: 1 }),
+];
 const CHATS = [
   chat(3, { name: "Нурай Образцова", at: "2026-09-25T12:00:00.000Z" }),
+  chat(13, { name: "Кирилл Чужой", at: "2026-09-24T09:00:00.000Z" }),
+  // У дела нет куратора, ответить некому: переписка остаётся у того, кто видит отдел.
   chat(14, { name: "Лейла Тестовая", at: "2026-09-22T08:30:00.000Z" }),
 ];
+/** Рабочие задачи коллег: два перезвона продажника и задача того, кто не ведёт ни лидов, ни студентов. */
+const TEAM_TASKS = [
+  staffTask(31, { title: "Перезвонить клиенту", assignee: SELLER, dueAt: "2026-09-26T09:30:00.000Z" }),
+  staffTask(32, { title: "Перезвонить клиенту: недозвон", assignee: SELLER, dueOn: "2026-09-24" }),
+  staffTask(33, { title: "Подготовить зал ко дню открытых дверей", assignee: OFFICE, dueOn: TODAY }),
+];
+/** Одни и те же записи для всех: чьи они и что из них видно, решают читатели и страница по смотрящему. */
+const WORLD = {
+  people: PEOPLE,
+  staff: [...STAFF_TASKS, ...TEAM_TASKS],
+  cases: CASE_TASKS,
+  students: [...MINE_ROWS, ...CURATOR_ROWS, ...UNCURATED],
+  leads: [...MY_LEADS, ...TEAM_LEADS, ...ALL_UNASSIGNED],
+  chats: CHATS,
+  /** Чей лид у перезвона (задача → лид); у «недозвона» 32 лид смотрящему не открыт, и база его не называет. */
+  taskLeads: { [staffId(31)]: leadId(34) },
+};
 
 // --- кто смотрит ------------------------------------------------------------
 const actor = (fields) => ({
@@ -245,58 +295,120 @@ const ACTORS = {
   sales: actor({
     displayName: "Менеджер продаж (синтетический)", systemRole: "staff", assignments: own("Sales Manager"), permissionKeys: staffRoleKeys("sales-manager"),
   }),
+  seller: actor({ membershipId: SELLER, displayName: NAMES[SELLER], systemRole: "staff", assignments: own("Sales"), permissionKeys: staffRoleKeys("sales") }),
+  curator: actor({ membershipId: CURATOR, displayName: NAMES[CURATOR], systemRole: "staff", assignments: own("Admissions"), permissionKeys: staffRoleKeys("admissions") }),
+  // Руководителя продаж отличает не роль («Sales Manager» носят и продажники), а отчёт звонков по всем; руководитель ОЗО назначает кураторов.
+  headSales: actor({
+    displayName: NAMES[ME], systemRole: "staff", assignments: own("Sales Manager"), permissionKeys: [...staffRoleKeys("sales-manager"), "telephony.report.read.all"],
+  }),
+  office: actor({ membershipId: OFFICE, displayName: NAMES[OFFICE], systemRole: "staff", assignments: own("Marketing"), permissionKeys: ["staff.task.complete", "staff.task.create", "staff.task.edit", "staff.task.read"] }),
+  headAdmissions: actor({ displayName: NAMES[ME], systemRole: "staff", assignments: own("Admissions Manager"), permissionKeys: staffRoleKeys("admissions-manager") }),
+  previewSales: actor({ displayName: "Администратор (синтетический)", systemRole: "admin", assignments: [], permissionKeys: [], presentationRole: "sales" }),
+  previewAdmissions: actor({ displayName: "Администратор (синтетический)", systemRole: "admin", assignments: [], permissionKeys: [], presentationRole: "admissions" }),
 };
 
-/** Читатели как у сервера: курсоры, отбор «Мои» у рабочих задач и граница срока у задач по студентам. */
-function readers(data) {
-  const fail = (key) => { if (data.fail?.includes(key)) throw new Error(`synthetic ${key} failure`); };
+/** Виды очереди студентов — как `case_queue_in_view` (245): «шаг не задан» и «ждёт ответа» тоже требуют действия. */
+const STUDENT_VIEWS = {
+  mine: (row, viewer) => row.state === "active" && row.currentCuratorMembershipId === viewer,
+  active: (row) => row.state === "active",
+  needs_curator: (row) => row.attentionFlags.includes("needs_curator"),
+  needs_action: (row, _viewer, chats) => row.attentionFlags.some((flag) => ["overdue", "awaiting_ack", "needs_curator"].includes(flag))
+    || (row.state === "active" && !row.nextAction) || chats.some((thread) => thread.studentCaseId === row.studentCaseId),
+};
+const LEAD_ASSIGNMENTS = { mine: (owner, viewer) => owner === viewer, unassigned: (owner) => owner === null, all: () => true };
+
+/**
+ * Читатели как у сервера: отбор вида — по смотрящему, курсоры, граница срока у задач по студентам. `fail` — чтение упало,
+ * `cut` — отдано не целиком; называют чтение (`tasks`, `leads`, `chats`, `teammates`) или вид очереди студентов (`needs_action`, `active`…).
+ */
+function readers(world, { fail = [], cut = [] }) {
+  const check = (name) => { if (fail.includes(name)) throw new Error(`synthetic ${name} failure`); };
   return {
-    async listStaffTaskPages() {
-      fail("tasks");
-      return { rows: (data.staff ?? []).filter((task) => task.assigneeMembershipId === ME && task.status !== "done"), complete: true };
+    async listStaffTaskPages(viewer, { view }) {
+      check("tasks");
+      const rows = world.staff.filter((task) => task.status !== "done" && (view === "all" || task.assigneeMembershipId === viewer.membershipId));
+      return { rows, complete: !cut.includes("tasks") };
     },
-    async listCaseTasks(_actor, options) {
-      fail("tasks");
-      const rows = (data.cases ?? []).filter((task) => (task.dueOn ?? task.dueAt?.slice(0, 10) ?? "9999") <= options.dueTo);
-      return { rows, nextCursor: null };
+    async listCaseTasks(_viewer, options) {
+      check("tasks");
+      return { rows: world.cases.filter((task) => (task.dueOn ?? task.dueAt?.slice(0, 10) ?? "9999") <= options.dueTo), nextCursor: null };
     },
-    async readStudentCaseQueue(_actor, request) {
-      if (data.denied?.includes("students")) throw new TodaySourceDenied();
-      if (request.view === "mine") {
-        fail("students");
-        return page("mine", data.mine ?? [], data.minePartial ? MINE_ROWS.at(-1).cursor : null);
-      }
-      fail("handoffs");
-      return page("needs_action", data.attention ?? [], data.attentionPartial ? ATTENTION_ROWS.at(-1).cursor : null);
+    async readStudentCaseQueue(viewer, { view, cursor }) {
+      check(view);
+      const rows = world.students.filter((row) => STUDENT_VIEWS[view](row, viewer.membershipId, world.chats))
+        .map((row) => ({ ...row, isMine: row.currentCuratorMembershipId === viewer.membershipId }));
+      return page(view, cursor ? [] : rows, cut.includes(view) ? rows.at(-1).cursor : null);
     },
-    async readLeads(_actor, assignment) {
-      fail(assignment === "mine" ? "leads" : "requests");
-      return { leads: assignment === "mine" ? data.leads ?? [] : data.unassigned ?? [], truncated: false };
+    async readLeads(viewer, assignment) {
+      check("leads");
+      return { leads: world.leads.filter((entry) => LEAD_ASSIGNMENTS[assignment](entry.workflow.currentOwnerMembershipId, viewer.membershipId)), truncated: cut.includes("leads") };
     },
     async readChats() {
-      fail("chats");
-      return { rows: data.chats ?? [], truncated: false };
+      check("chats");
+      return { rows: world.chats, truncated: cut.includes("chats") };
+    },
+    async readTeammates(_viewer, team) {
+      check("teammates");
+      const { todayTeammates } = require(join(ROOT, "src/lib/v3/today-team.ts"));
+      const assignable = (section) => new Set(world.people.filter((person) => team[section] && person[section]).map((person) => person.membershipId));
+      return todayTeammates(world.people, assignable("sales"), assignable("admissions"));
     },
   };
 }
 
+/** Клиенты перезвонов — как `staff_task_lead_refs_v1` (367): не больше 50 разных задач; чего смотрящему не видно, того в ответе нет. */
+function taskLeadRefs(world, ids) {
+  if (ids.length > 50 || new Set(ids).size !== ids.length) throw new Error("synthetic staff_task_lead_refs_invalid");
+  return ids.flatMap((taskId) => {
+    const found = world.leads.find((entry) => entry.id === world.taskLeads[taskId]);
+    return found ? [{ taskId, leadId: found.id, clientDisplayName: found.name, clientPhone: null }] : [];
+  });
+}
+
+const CALLS_OPEN = { status: "ready", mapped: true };
+/** Пустые дни: ни одной строки в 14 днях — задача без срока и лид в декабре; у куратора нет ничего. */
+const NOTHING = { people: PEOPLE, staff: [], cases: [], students: [], leads: [], chats: [], taskLeads: {} };
+const QUIET_DAY = {
+  ...NOTHING,
+  staff: [staffTask(9, { title: "Подготовить вопросы к планёрке", assignee: SELLER })],
+  leads: [lead(36, { name: "Олжас Декабрёв", owner: SELLER, action: "Вернуться к разговору", due: "2026-12-01", stage: "potential" })],
+};
+
+/** Кто смотрит, чей список (`who`) и какая группа (`group`) открыты и что с чтениями. Записи — общие (`WORLD`), если сценарий не дал своих. */
 const SCENARIOS = {
-  admin: { actor: "admin", data: { staff: STAFF_TASKS, cases: CASE_TASKS, mine: MINE_ROWS, attention: ATTENTION_ROWS, leads: MY_LEADS, unassigned: UNASSIGNED, chats: CHATS } },
-  admissions: { actor: "admissions", data: { staff: STAFF_TASKS.slice(1, 3), cases: CASE_TASKS, mine: MINE_ROWS, attention: ATTENTION_ROWS, chats: CHATS } },
-  sales: { actor: "sales", data: { staff: STAFF_TASKS, leads: MY_LEADS, unassigned: UNASSIGNED } },
-  // Ошибка переписок и неполное «Требуют действия» (как у Admin, когда таких дел больше 100): остальные
-  // источники видны, числа гаснут только у групп, которые от них зависят. Строки «Моих» сливаются со
-  // строками «Требуют действия», поэтому неполное чтение гасит и «Без следующего шага» с «Ближайшими»;
-  // «Просрочено» и «Сегодня» число сохраняют.
-  partial: { actor: "admissions", data: { staff: STAFF_TASKS, cases: CASE_TASKS, mine: MINE_ROWS, attention: ATTENTION_ROWS, attentionPartial: true, chats: CHATS, fail: ["chats"] } },
-  // Куратор (06.11.2026): свои студенты, документы на проверке (синтетические), перезвон продаж ему не показывается.
-  curator: { actor: "admissions", data: { staff: [...STAFF_TASKS.slice(1, 3), staffTask(20, { title: "Перезвонить клиенту", dueOn: "2026-08-01" })], cases: CASE_TASKS, mine: DOC_ROWS, attention: ATTENTION_ROWS, chats: CHATS } },
-  // Admin видит оба раздела отдельно, заявки без ответственного — с «Назначить».
-  both: { actor: "admin", data: { staff: [...STAFF_TASKS, staffTask(21, { title: "Перезвонить клиенту", dueOn: "2026-08-01" })], cases: CASE_TASKS, mine: DOC_ROWS, attention: ATTENTION_ROWS, leads: MY_LEADS, unassigned: UNASSIGNED, chats: CHATS } },
-  // Пустой день продаж: всё прочитано, пора делать нечего, ближайший срок — лид на чт 01.10.
-  empty: { actor: "sales", data: { staff: [staffTask(9, { title: "Подготовить вопросы к планёрке" })], leads: [MY_LEADS[3]], unassigned: [] } },
-  // Пустой день поступления: главное действие роли под «На сегодня всё».
-  "empty-admissions": { actor: "admissions", data: { staff: [], cases: [], mine: [], attention: [], chats: [] } },
+  employee: { actor: "seller" },
+  office: { actor: "office" },
+  // Перезвон продаж, назначенный куратору, ему не показывается.
+  curator: { actor: "curator", world: { ...WORLD, staff: [...WORLD.staff, staffTask(20, { title: "Перезвонить клиенту", assignee: CURATOR, dueOn: "2026-08-01" })] } },
+  // Назначает ответственных, но отделом не руководит.
+  "sales-manager": { actor: "sales" },
+  "head-sales": { actor: "headSales" },
+  "head-sales-person": { actor: "headSales", who: `sales-${SELLER}` },
+  "head-sales-quiet": { actor: "headSales", who: `sales-${QUIET}` },
+  "head-sales-nobody": { actor: "headSales", who: "sales-none" },
+  "head-sales-own": { actor: "headSales", who: "own" },
+  // Старая ссылка: этого человека в отделе уже нет, а такой группы не бывает.
+  "head-sales-stale": { actor: "headSales", who: `sales-${memberId(9)}`, group: "later" },
+  // В «Ждут» у него никого.
+  "head-sales-person-waiting": { actor: "headSales", who: `sales-${SELLER}`, group: "waiting" },
+  // Список сотрудников не прочитался: в отделе — все, чью работу отдал сервер.
+  "head-sales-unlisted": { actor: "headSales", fail: ["teammates"] },
+  "head-admissions": { actor: "headAdmissions" },
+  "head-admissions-person": { actor: "headAdmissions", who: `admissions-${CURATOR}` },
+  admin: { actor: "admin" },
+  "admin-sales": { actor: "admin", who: "sales" },
+  "admin-person": { actor: "admin", who: `sales-${SELLER}` },
+  "admin-work": { actor: "admin", who: "work" },
+  "admin-calls": { actor: "admin", group: "calls" },
+  "admin-calls-dial": { actor: "admin", group: "calls", dial: CALLS_OPEN },
+  // Ошибка переписок и неполное «Требуют действия»: остальное видно, числа гаснут только у групп, которые от них зависят.
+  partial: { actor: "curator", cut: ["needs_action"], fail: ["chats"] },
+  // Доска продаж отдана руководителю не целиком.
+  "head-partial": { actor: "headSales", cut: ["leads"] },
+  empty: { actor: "seller", world: QUIET_DAY },
+  "empty-admissions": { actor: "curator", world: NOTHING },
+  "preview-sales": { actor: "previewSales" },
+  "preview-admissions": { actor: "previewAdmissions" },
 };
 
 // --- рендер ------------------------------------------------------------------
@@ -320,26 +432,55 @@ function withContexts(node, search = "") {
   );
 }
 
+/** Часы страницы: «сейчас» она берёт сама. */
+async function atNow(run) {
+  const RealDate = Date;
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { if (args.length) super(...args); else super(NOW.getTime()); }
+    static now() { return NOW.getTime(); }
+  };
+  try { return await run(); } finally { globalThis.Date = RealDate; }
+}
+
+let realReadTodayQueue = null;
+
 /**
- * «Новый вид» (27.10.2026): та же очередь и те же права, страница — `TodayNextPage` (`PageShell` с
- * `TodayNext`: плитки и виджеты групп). Сборка повторяет `main/page.tsx`; саму страницу гоняет `--page-json`.
+ * «Сегодня» — настоящая `main/page.tsx`: подменены только её границы, поэтому своей копии сборки страницы у стенда нет. Подключается
+ * здесь, а не вверху: рендеру отчёта (`stubModule`) нужны ещё не загруженные модули. Что страница отдаёт ленивому входу
+ * (`TodayNextLazy`), обязано пройти границу сервер → клиент: функции и экземпляры классов — отказ.
  */
 async function buildNextPage(name) {
-  const scenario = SCENARIOS[name];
-  const who = ACTORS[scenario.actor];
-  const { access, reads } = await readTodayQueue(who, { now: NOW, readers: readers(scenario.data) });
-  const { queue, sections, headed } = buildTodaySections(reads, NOW, access.role);
-  const { mainAction } = todayLinks(who, access, { canReadReport: staffCan(who, "sales.report.read") });
-  const admin = who.systemRole === "admin";
-  const has = (key) => admin || who.permissionKeys.includes(key);
-  const permissions = {
-    actorMembershipId: ME, admin, preview: false, staffComplete: has("staff.task.complete"), staffEdit: has("staff.task.edit"),
-    caseManage: has("task.manage"), caseAssign: has("task.assign"),
-  };
-  const props = { queue, sections, headed, nowIso: NOW.toISOString(), permissions, mainAction };
-  // `TodayNextPage` — то, что страница подгружает лениво (`TodayNextLazy`): рамка и виджеты одним куском.
-  const node = createElement(TodayNextPage, props);
-  return { who, node, props };
+  const { actor: role, who: list = null, group = null, world = WORLD, dial = { status: "off" }, ...answers } = SCENARIOS[name];
+  const who = ACTORS[role];
+  const guards = require(join(ROOT, "src/lib/platform-guards.ts"));
+  const todaySource = require(join(ROOT, "src/lib/v3/today-source.ts"));
+  const dialSource = require(join(ROOT, "src/lib/v3/telephony-dial-source.ts"));
+  const taskRepository = require(join(ROOT, "src/lib/server/platform-staff-task-repository.ts"));
+  const { default: MainPart } = require(join(ROOT, "src/app/(staff)/main/page.tsx"));
+  realReadTodayQueue ??= todaySource.readTodayQueue;
+  guards.requireV3PageActor = async () => who;
+  dialSource.readDialOptions = async () => dial;
+  taskRepository.readStaffTaskLeadRefs = async (_viewer, ids) => taskLeadRefs(world, ids);
+  todaySource.readTodayQueue = (viewer, options) => realReadTodayQueue(viewer, { ...options, readers: readers(world, answers) });
+  const node = await atNow(() => MainPart({ searchParams: Promise.resolve({}) }));
+  assertFlightProps(node.props, `${name}: TodayNextLazy`);
+  return { who, node, props: node.props, selection: { who: list, group } };
+}
+
+let realAddress = null;
+
+/**
+ * Страница такой, какой её показывает браузер по адресу этого списка и группы (`todayHref`). Выбор стоит после «#», серверу он не виден:
+ * без выбора работает настоящий `useTodayAddress` (сервер отдаёт всё сразу), иначе стенд отвечает за браузер. Сам адрес — нажатия,
+ * «Назад», меню — проверяет tests/e2e/ui-next-today-client.cjs.
+ */
+function renderSelected(node, { who = null, group = null } = {}) {
+  const address = require(join(ROOT, "src/components/staff/today-next/useTodayAddress.ts"));
+  const { todayHref } = require(join(ROOT, "src/lib/v3/today-view.ts"));
+  realAddress ??= address.useTodayAddress;
+  const { hash } = new URL(todayHref(who, group), "https://crm.test");
+  address.useTodayAddress = hash ? () => hash : realAddress;
+  return renderSettled(withContexts(node));
 }
 
 /**
@@ -476,7 +617,7 @@ async function compileCss() {
     const dir = join(ROOT, "node_modules/@fontsource-variable", font);
     return readFileSync(join(dir, "wght.css"), "utf8").replaceAll("url(./files/", `url(${pathToFileURL(join(dir, "files")).href}/`);
   });
-  return [...fonts, result.css, readFileSync(join(ROOT, "src/app/(staff)/staff.css"), "utf8")].join("\n");
+  return [...fonts, result.css, ...["staff.css", "reports-overview.css"].map((file) => readFileSync(join(ROOT, "src/app/(staff)", file), "utf8"))].join("\n");
 }
 
 async function renderFullPage(name) {
@@ -494,13 +635,13 @@ async function renderFullPage(name) {
 
 async function renderNextFullPage(name) {
   const { AppShell } = require(join(ROOT, "src/components/staff/AppShell.tsx"));
-  const { who, node } = await buildNextPage(name);
+  const { who, node, selection } = await buildNextPage(name);
   const page = createElement(
     "div",
     { className: "v3-world", "data-surface": "staff", "data-ui": "next" },
     createElement(AppShell, { actor: who, initialNotifications: null }, node),
   );
-  return renderSettled(withContexts(page, ""));
+  return renderSelected(page, selection);
 }
 
 /**
@@ -631,67 +772,30 @@ async function screenshots() {
 // Вне запроса `cookies()` не работает; страница cookie не читает, поэтому заглушка пустая.
 require("next/headers").cookies = async () => ({ get: () => undefined });
 
-/**
- * Настоящая `main/page.tsx` для администратора, просмотра роли и сотрудника: подменены только границы — актёр страницы
- * и читатели очереди (как в `shell-static-render.cjs`). Имена сценариев «cookie» / «no-cookie» прежние (их читают тесты):
- * переключателя больше нет, вид один для всех.
- *   node tests/e2e/today-static-render.cjs --page-json
- */
+/** Страницы, которые отдаются ещё и с каждой открытой группой. */
+const WITH_GROUPS = ["sales-manager", "employee", "curator", "head-sales", "head-admissions", "admin"];
+
 async function pageJson() {
-  const guards = require(join(ROOT, "src/lib/platform-guards.ts"));
-  const todaySource = require(join(ROOT, "src/lib/v3/today-source.ts"));
-  const original = todaySource.readTodayQueue.harnessOriginal ?? todaySource.readTodayQueue;
-  const { default: MainPart } = require(join(ROOT, "src/app/(staff)/main/page.tsx"));
-  const RealDate = Date;
-  globalThis.Date = class extends RealDate {
-    constructor(...args) { if (args.length) super(...args); else super(NOW.getTime()); }
-    static now() { return NOW.getTime(); }
-  };
-  const preview = { ...ACTORS.admin, presentationRole: "sales" };
-  const cases = [
-    ["admin-cookie", ACTORS.admin, "admin"],
-    ["admin-no-cookie", ACTORS.admin, "admin"],
-    ["preview-cookie", preview, "sales"],
-    ["preview-no-cookie", preview, "sales"],
-    ["sales-cookie", ACTORS.sales, "sales"],
-    ["sales-no-cookie", ACTORS.sales, "sales"],
-  ];
-  const out = [];
-  try {
-    for (const [name, who, scenario] of cases) {
-      guards.requireV3PageActor = async () => who;
-      todaySource.readTodayQueue = Object.assign((actor, options) => original(actor, { ...options, readers: readers(SCENARIOS[scenario].data) }), { harnessOriginal: original });
-      const element = await MainPart({ searchParams: Promise.resolve({}) });
-      // Администратору страница отдаёт ленивый вход: его свойства пересекают границу сервер → клиент.
-      if (who.systemRole === "admin" && !who.presentationRole) assertFlightProps(element.props, `${name}: TodayNextLazy`);
-      out.push({ name, html: await renderSettled(withContexts(element)) });
-    }
-  } finally {
-    globalThis.Date = RealDate;
-  }
-  process.stdout.write(JSON.stringify(out));
-}
-
-/** «Новый вид»: свойства `TodayNext` по сценариям — для tests/e2e/ui-next-today-client.cjs (тот же компонент в Chromium). */
-async function nextProps() {
-  const out = {};
-  for (const name of ["admin", "partial", "empty-admissions"]) out[name] = (await buildNextPage(name)).props;
-  process.stdout.write(JSON.stringify(out));
-}
-
-/** «Новый вид»: разметка страницы без оболочки по сценариям (для tests/ui-next-today.test.mjs). */
-async function nextJson() {
   const out = [];
   for (const name of Object.keys(SCENARIOS)) {
-    const { node } = await buildNextPage(name);
-    out.push({ name: `next-${name}`, html: await renderSettled(withContexts(node)) });
+    const { node, props, selection } = await buildNextPage(name);
+    const groups = {};
+    for (const group of WITH_GROUPS.includes(name) ? props.board.bands : []) groups[group] = await renderSelected(node, { group });
+    out.push({ name, props, html: await renderSelected(node, selection), groups });
   }
   process.stdout.write(JSON.stringify(out));
 }
 
+/** Свойства страницы по сценариям — для tests/e2e/ui-next-today-client.cjs (тот же компонент в Chromium). */
+async function nextProps() {
+  const out = {};
+  for (const name of ["head-sales", "admin", "partial", "empty-admissions"]) out[name] = (await buildNextPage(name)).props;
+  process.stdout.write(JSON.stringify(out));
+}
+
 /**
- * «Новый вид»: снимки на 1440×900, 1280×800 и 390×844 (и во весь рост) и измерения — переполнение, высота страницы,
- * плитки, виджеты, строки, цели нажатия.
+ * «Сегодня»: снимки на 1440×900, 1280×800 и 390×844 (и во весь рост) и измерения — переполнение, высота страницы,
+ * вкладки, числа, строки, цели нажатия.
  *   node tests/e2e/today-static-render.cjs --next [outDir] [--only a,b]
  */
 async function nextScreenshots() {
@@ -707,7 +811,7 @@ async function nextScreenshots() {
   const { chromium } = require("playwright");
   const browser = await chromium.launch();
   const wanted = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1].split(",") : Object.keys(SCENARIOS);
-  // Боковая прокрутка страницы — отказ, а не строка в отчёте: плитка без числа раздвигала страницу на телефоне на 287 px.
+  // Боковая прокрутка страницы — отказ, а не строка в отчёте.
   const sideways = [];
   try {
     for (const name of wanted) {
@@ -738,8 +842,9 @@ async function nextScreenshots() {
             return {
               overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
               h1: document.querySelectorAll("h1").length,
-              tiles: main.querySelectorAll('[data-slot="stat-tile"]').length,
-              widgets: main.querySelectorAll("[data-slot=card][id^=today-band-]").length,
+              tabRows: main.querySelectorAll("[data-today-tabs] nav").length,
+              numbers: main.querySelectorAll("[data-today-numbers] > [data-today-number]").length,
+              tables: main.querySelectorAll("[data-today-table]").length,
               rows: [...main.querySelectorAll("[data-queue-row]")].filter(visible).length,
               rowHeights: [...new Set([...main.querySelectorAll("[data-queue-row]")].filter(visible).map((row) => Math.round(row.getBoundingClientRect().height)))].join("/") || null,
               textUnder12: small,
@@ -774,8 +879,6 @@ if (process.argv.includes("--page-json")) {
   pageJson().catch((error) => { console.error(error); process.exit(1); });
 } else if (process.argv.includes("--next-props")) {
   nextProps().catch((error) => { console.error(error); process.exit(1); });
-} else if (process.argv.includes("--next-json")) {
-  nextJson().catch((error) => { console.error(error); process.exit(1); });
 } else if (process.argv.includes("--next")) {
   nextScreenshots().catch((error) => { console.error(error); process.exit(1); });
 } else if (process.argv.includes("--json")) {
@@ -789,6 +892,6 @@ if (process.argv.includes("--page-json")) {
     process.exit(1);
   });
 } else {
-  console.error("usage: today-static-render.cjs --json | --screenshots [outDir]");
+  console.error("usage: today-static-render.cjs --page-json | --next-props | --next [outDir] [--only a,b] | --json | --screenshots [outDir]");
   process.exit(2);
 }

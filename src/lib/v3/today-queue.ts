@@ -27,11 +27,16 @@ import type { StaffTask } from "../platform-staff-task-contract.ts";
 import type { StudentCaseQueueRow } from "../platform-student-case-queue-contract.ts";
 import { dayInOrganizationTimezone, platformTaskDeadlineSortTime, projectPlatformTaskDeadline } from "../platform-task-deadline.ts";
 import { queueTaskFromCase, queueTaskFromStaff, taskIsOpen, type QueueTask } from "./task-queue.ts";
+import { admissionsStageTitle, salesStageTitle } from "./stages.ts";
 import { isCallbackTaskTitle } from "./telephony-dial.ts";
 import { leadDisplayName, source as sourceWord } from "./wording.ts";
 
-/** Группы очереди в порядке показа: от срочного к ближайшему. */
-export const TODAY_BANDS = ["overdue", "today", "waiting", "no_step", "upcoming"] as const;
+/**
+ * Группы очереди в порядке показа: от срочного к ближайшему. «Звонки» — своя группа (слова владельца 27.12.2026: «ждут вас, звонки, без
+ * следующего шага»): кому перезвонить сегодня и кому не перезвонили, и звонки с незнакомых номеров, которые никто не взял. В «Просрочено»,
+ * «Сегодня» и «Ждут вас» они не повторяются: каждая строка стоит в одной группе, и сумма групп — это все строки.
+ */
+export const TODAY_BANDS = ["overdue", "today", "calls", "waiting", "no_step", "upcoming"] as const;
 export type TodayBand = (typeof TODAY_BANDS)[number];
 
 /**
@@ -62,12 +67,12 @@ export function todayVisibleCount(total: number, expanded: boolean): number {
 
 /** В какие группы пишет каждый источник: по ним решается, есть ли у группы число. */
 export const TODAY_SOURCE_BANDS: Readonly<Record<TodaySource, readonly TodayBand[]>> = {
-  tasks: ["overdue", "today", "upcoming"],
+  tasks: ["overdue", "today", "calls", "upcoming"],
   // «Ждут вас» у студентов — документы на проверке куратора (`todayDocumentItem`); срочное несут задачи (миграция 450).
   students: ["waiting", "no_step"],
   handoffs: ["waiting"],
   leads: ["overdue", "today", "no_step", "upcoming"],
-  requests: ["waiting"],
+  requests: ["calls", "waiting"],
   chats: ["waiting"],
 };
 
@@ -103,6 +108,11 @@ export function todayBandsDependingOn(source: TodaySource): readonly TodayBand[]
   return TODAY_BANDS.filter((band) => own.includes(band) || pulled.includes(band));
 }
 
+/** Группы без числа: прочитано не целиком или не прочиталось то, от чего они зависят. */
+export function todayBlindBands(reads: readonly TodaySourceRead[]): ReadonlySet<TodayBand> {
+  return new Set(reads.filter((read) => read.state === "error" || read.state === "partial").flatMap((read) => todayBandsDependingOn(read.source)));
+}
+
 export type TodayWho = Readonly<{ name: string; href: string }>;
 
 /** Тихая ссылка страницы: главное действие пустого дня. */
@@ -123,6 +133,12 @@ export type TodayItem = Readonly<{
   who: TodayWho | null;
   /** Почему строка здесь — слово причины. */
   reason: string;
+  /** «Что сделать» рядом с именем человека (27.12.2026); null — всё сказано названием. */
+  note: string | null;
+  /** На каком этапе клиент: слово колонки доски. У задачи и переписки его находит страница среди прочитанных лидов и дел (`todayStages`). */
+  stage?: string | null;
+  /** «Без следующего шага»: сколько дней лид стоит на своём этапе; у дела студента чтение этого не даёт. */
+  stageDays?: number | null;
   /** Срок (правило дня Бишкека); null — у причины нет срока. */
   due: TodayDue | null;
   /** С какого момента ждёт (переписка); null — неизвестно. */
@@ -136,8 +152,8 @@ export type TodayItem = Readonly<{
   /** Существующая панель или страница записи. */
   openHref: string;
   /**
-   * Явное «Назначить» ответственного (заявка без ответственного, только тем, кто назначает: `lead.sales.owner.assign`):
-   * панель лида доски с полем «Ответственный». У остальных строк его нет.
+   * Явное «Назначить» ответственного — только тем, кто назначает: заявка без ответственного (`lead.sales.owner.assign`) открывает
+   * панель лида доски с полем «Ответственный», дело без куратора (`case.curator.assign`) — «Нужен куратор». У остальных строк его нет.
    */
   assignHref?: string;
   /** Особый вид строки; сейчас один — документы на проверке (знак «file-check»). */
@@ -146,13 +162,16 @@ export type TodayItem = Readonly<{
   task: QueueTask | null;
 }>;
 
+/**
+ * `denied` — сервер отказал в чтении этой роли; `preview` — просмотр роли,
+ * которому проекция не отдаёт записи. Такой источник не её: чисел он не гасит.
+ */
+export type TodaySourceFailure = Readonly<{ source: TodaySource; state: "error" | "denied" | "preview" }>;
+
 export type TodaySourceRead =
-  | Readonly<{ source: TodaySource; state: "complete" | "partial"; items: readonly TodayItem[] }>
-  /**
-   * `denied` — сервер отказал в чтении этой роли; `preview` — просмотр роли,
-   * которому проекция не отдаёт записи. Такой источник не её: чисел он не гасит.
-   */
-  | Readonly<{ source: TodaySource; state: "error" | "denied" | "preview" }>;
+  /** `all` — где смотреть всё, если прочитано шире своего (отдел); иначе ссылка источника из `SOURCE_COPY`. */
+  | Readonly<{ source: TodaySource; state: "complete" | "partial"; items: readonly TodayItem[]; all?: TodayLink }>
+  | TodaySourceFailure;
 
 export type TodayBandView = Readonly<{
   band: TodayBand;
@@ -209,7 +228,7 @@ export type TodayQueue = Readonly<{
 
 /**
  * Вся очередь без групп и строк: предупреждения источников, пустой день, «ближайший срок». Строки уходят в браузер один раз —
- * в разделах (`TodaySectionView.queue`): те же строки во второй раз, в «общей» очереди, клиенту не нужны (он берёт из неё только
+ * в разделах (`today-team.ts`, `TodayList.rows`): те же строки во второй раз, в «общей» очереди, клиенту не нужны (он берёт из неё только
  * эти поля), а раньше удваивали данные страницы.
  */
 export type TodayQueueSummary = Omit<TodayQueue, "bands">;
@@ -315,10 +334,10 @@ export function todayTaskItems(input: Readonly<{
     if (!taskIsOpen(task.status) || task.assigneeMembershipId !== input.actorMembershipId) continue;
     const bucket = dueBucket(task, input.now, true);
     const day = projectPlatformTaskDeadline(task.dueOn, task.dueAt, input.now).day;
-    const band: TodayBand | null = bucket === "overdue" ? "overdue"
-      : bucket === "today" ? "today"
-      : bucket === "none" || day === null || day > horizon ? null
-      : "upcoming";
+    const band: TodayBand | null = bucket === "none" || day === null || (bucket !== "overdue" && bucket !== "today" && day > horizon) ? null
+      : bucket !== "overdue" && bucket !== "today" ? "upcoming"
+      : task.kind === "staff" && isCallbackTaskTitle(task.title) ? "calls"
+      : bucket;
     if (band === null) continue;
     items.push(Object.freeze({
       key: task.key,
@@ -328,6 +347,7 @@ export function todayTaskItems(input: Readonly<{
       who: task.kind === "case" && task.studentCaseId && task.studentDisplayName
         ? { name: task.studentDisplayName, href: studentHref(task.studentCaseId) } : null,
       reason: task.kind === "case" ? "задача по студенту" : "рабочая задача",
+      note: task.kind === "case" && task.studentCaseId && task.studentDisplayName ? task.title : null,
       due: { dueOn: task.dueOn, dueAt: task.dueAt },
       since: null,
       waitingDays: null,
@@ -340,15 +360,20 @@ export function todayTaskItems(input: Readonly<{
   return Object.freeze(items);
 }
 
+/** Дело смотрящего (`null`: своё отмечает сервер, `isMine`) или названного куратора — для его руководителя. */
+function curatedBy(row: StudentCaseQueueRow, curator: string | null): boolean {
+  return curator === null ? row.isMine : row.currentCuratorMembershipId === curator;
+}
+
 /**
- * Мои дела (вид «Мои» чтения 241). С 16.12.2026 «просрочено» живёт только на задаче: следующий шаг дела — это задача
+ * Мои дела (вид «Мои» чтения 241) или дела названного куратора (`curator`). С 16.12.2026 «просрочено» живёт только на задаче: следующий шаг дела — это задача
  * (миграция 450) и приходит строкой задачи, дедлайны заявок и виз превращает в задачи сторож сроков. Здесь остаётся
  * то, чего задачей быть не может: «шаг не задан» и документы на проверке. Одна строка на дело.
  */
-export function todayStudentItems(rows: readonly StudentCaseQueueRow[], _today: string): readonly TodayItem[] {
+export function todayStudentItems(rows: readonly StudentCaseQueueRow[], _today: string, curator: string | null = null): readonly TodayItem[] {
   const items: TodayItem[] = [];
   for (const row of rows) {
-    if (row.state !== "active" || !row.isMine) continue;
+    if (row.state !== "active" || !curatedBy(row, curator)) continue;
     const documents = todayDocumentItem(row);
     if (documents) items.push(documents);
     if (row.dueBand !== "no_step") continue;
@@ -359,10 +384,12 @@ export function todayStudentItems(rows: readonly StudentCaseQueueRow[], _today: 
       title: "Задать следующий шаг",
       who: { name: row.studentDisplayName, href: studentHref(row.studentCaseId) },
       reason: "шаг не задан",
+      note: "Назначить шаг",
+      stage: admissionsStageTitle(row.pipelineStage, row.admissionsDirection),
       due: null,
       since: null,
       waitingDays: null,
-      openHref: queueHref("/profile", { view: "mine", open: row.studentCaseId }),
+      openHref: queueHref("/profile", curator === null ? { view: "mine", open: row.studentCaseId } : { view: "active", curator, open: row.studentCaseId }),
       task: null,
     }));
   }
@@ -393,6 +420,8 @@ function todayDocumentItem(row: StudentCaseQueueRow): TodayItem | null {
     title: "Проверить документы",
     who: { name: row.studentDisplayName, href: studentHref(row.studentCaseId) },
     reason: `на проверке: ${documentsWord(submitted)}`,
+    note: `Проверить: ${documentsWord(submitted)}`,
+    stage: admissionsStageTitle(row.pipelineStage, row.admissionsDirection),
     due: null,
     since: row.documents?.oldestSubmittedAt ?? null,
     waitingDays: null,
@@ -406,21 +435,22 @@ function todayDocumentItem(row: StudentCaseQueueRow): TodayItem | null {
  * тем, кто назначает кураторов (`coverage`), — дело без куратора. Чужие
  * просрочки этого вида — работа их кураторов, не «Сегодня» смотрящего.
  */
-export function todayHandoffItems(rows: readonly StudentCaseQueueRow[], options: Readonly<{ coverage: boolean }>): readonly TodayItem[] {
+export function todayHandoffItems(rows: readonly StudentCaseQueueRow[], options: Readonly<{ coverage: boolean; curator?: string | null }>): readonly TodayItem[] {
   const items: TodayItem[] = [];
   for (const row of rows) {
     const who = { name: row.studentDisplayName, href: studentHref(row.studentCaseId) };
-    if (row.attentionFlags.includes("awaiting_ack") && row.isMine) {
+    const stage = admissionsStageTitle(row.pipelineStage, row.admissionsDirection);
+    if (row.attentionFlags.includes("awaiting_ack") && curatedBy(row, options.curator ?? null)) {
       items.push(Object.freeze({
         key: `student:${row.studentCaseId}`, source: "handoffs", band: "waiting", title: "Принять дело", who,
-        reason: "ждёт принятия", due: null, since: null, waitingDays: null, task: null,
-        openHref: queueHref("/profile", { view: "needs_action", open: row.studentCaseId }),
+        reason: "ждёт принятия", note: "Принять дело", stage, due: null, since: null, waitingDays: null, task: null,
+        openHref: queueHref("/profile", { view: "needs_action", curator: options.curator ?? null, open: row.studentCaseId }),
       }));
     } else if (row.attentionFlags.includes("needs_curator") && options.coverage) {
+      const openHref = queueHref("/profile", { view: "needs_curator", open: row.studentCaseId });
       items.push(Object.freeze({
         key: `student:${row.studentCaseId}`, source: "handoffs", band: "waiting", title: "Назначить куратора", who,
-        reason: "нужен куратор", due: null, since: null, waitingDays: null, task: null,
-        openHref: queueHref("/profile", { view: "needs_curator", open: row.studentCaseId }),
+        reason: "нужен куратор", note: "Дело без куратора", stage, due: null, since: null, waitingDays: null, task: null, openHref, assignHref: openHref,
       }));
     }
   }
@@ -454,6 +484,9 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
         : band === "today" ? "действие на сегодня"
         : band === "no_step" ? lead.nextAction ? "срок не назначен" : "действие не назначено"
         : "следующее действие",
+      note: band !== "no_step" ? lead.nextAction : lead.nextAction ? `${lead.nextAction} · срока нет` : "Назначить шаг",
+      stage: salesStageTitle(lead.stageKey),
+      ...(band === "no_step" ? { stageDays: lead.stageAgeDays } : {}),
       due: dueOn ? { dueOn, dueAt: null } : null,
       since: null,
       waitingDays: null,
@@ -488,10 +521,13 @@ export function todayRequestItems(leads: readonly PipelineLead[], options: Reado
     items.push(Object.freeze({
       key: `lead:${lead.id}`,
       source: "requests",
-      band: "waiting",
+      band: lead.source === "phone_call" ? "calls" : "waiting",
       title: lead.stageKey === "new" ? "Новая заявка" : "Лид без ответственного",
       who: { name, href: queueHref("/profile", { id: lead.id }) },
       reason: from ? `нет ответственного · ${from}` : "нет ответственного",
+      note: [lead.stageKey === "new" ? "Новая заявка" : "Лид без ответственного", from].filter(Boolean).join(" · "),
+      // Первый этап доски называется «Лид распределён»: о заявке, которую никому не дали, это неправда.
+      stage: lead.stageKey === "new" ? null : salesStageTitle(lead.stageKey),
       due: null,
       since: null,
       waitingDays: lead.stageKey === "new" ? lead.stageAgeDays : null,
@@ -520,6 +556,7 @@ export function todayChatItems(rows: readonly CaseChatThreadRow[]): readonly Tod
     title: row.studentDisplayName,
     who: null,
     reason: "Переписка",
+    note: "Ответить в переписке",
     due: null,
     since: row.lastMessageAt,
     waitingDays: null,
@@ -547,12 +584,42 @@ function waitSortTime(item: TodayItem, today: string): number {
   return Number.POSITIVE_INFINITY;
 }
 
+/** Когда строка «Без следующего шага» встала: дольше всех стоящие на этапе — первыми, неизвестное — в конце. */
+function stageSortTime(item: TodayItem): number {
+  return item.stageDays == null ? Number.POSITIVE_INFINITY : -item.stageDays;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** «Звонки»: сперва сегодняшние по времени, потом пропущенные от свежих к давним (свежему ещё не поздно перезвонить); без дня — в конце. */
+function callSortTime(item: TodayItem, today: string): number {
+  const time = item.due ? dueSortTime(item) : waitSortTime(item, today);
+  const start = platformTaskDeadlineSortTime(today, null);
+  return time < start ? start + DAY_MS + (start - time) : time;
+}
+
+/** Момент строки для порядка. Помнится: при сортировке строку сравнивают много раз, а у руководителя их больше тысячи. */
+const SORT_TIMES = new WeakMap<TodayItem, Readonly<{ today: string; time: number }>>();
+
+function sortTime(item: TodayItem, today: string): number {
+  const known = SORT_TIMES.get(item);
+  if (known?.today === today) return known.time;
+  const time = item.band === "waiting" ? waitSortTime(item, today)
+    : item.band === "calls" ? callSortTime(item, today)
+    : item.band === "no_step" ? stageSortTime(item)
+      : dueSortTime(item);
+  SORT_TIMES.set(item, { today, time });
+  return time;
+}
+
 /**
- * Внутри группы: по сроку, у ждущих — дольше всех ждущие первыми; без
- * момента — в конце. Затем по источнику и названию.
+ * Порядок строк: группы от срочной к ближайшей, внутри группы — по сроку, у ждущих — дольше всех ждущие первыми, у «Без следующего
+ * шага» — дольше всех стоящие на этапе, у звонков — самые свежие; без момента — в конце. Затем по источнику и названию.
  */
-function compareItems(left: TodayItem, right: TodayItem, today: string): number {
-  const [a, b] = left.band === "waiting" ? [waitSortTime(left, today), waitSortTime(right, today)] : [dueSortTime(left), dueSortTime(right)];
+export function compareTodayItems(left: TodayItem, right: TodayItem, today: string): number {
+  if (left.band !== right.band) return BAND_RANK[left.band] - BAND_RANK[right.band];
+  const a = sortTime(left, today);
+  const b = sortTime(right, today);
   if (a !== b) return a < b ? -1 : 1;
   if (left.source !== right.source) return SOURCE_ORDER[left.source] - SOURCE_ORDER[right.source];
   const title = left.title.localeCompare(right.title, "ru");
@@ -589,6 +656,7 @@ export function todayBandLabel(band: TodayBand, today: string): string {
   switch (band) {
     case "overdue": return dueBandLabel("overdue", today);
     case "today": return dueBandLabel("today", today);
+    case "calls": return "Звонки";
     case "waiting": return "Ждут вас";
     case "no_step": return "Без следующего шага";
     case "upcoming": return `Ближайшие ${TODAY_HORIZON_DAYS} дней`;
@@ -598,7 +666,7 @@ export function todayBandLabel(band: TodayBand, today: string): string {
 function noticeFor(read: TodaySourceRead): TodayNotice | null {
   const copy = SOURCE_COPY[read.source];
   if (read.state === "error") return { source: read.source, kind: "error", text: copy.error, link: { label: "Повторить", href: TODAY_PATH } };
-  if (read.state === "partial") return { source: read.source, kind: "partial", text: copy.partial, link: copy.all };
+  if (read.state === "partial") return { source: read.source, kind: "partial", text: copy.partial, link: read.all ?? copy.all };
   if (read.state === "denied") return { source: read.source, kind: "denied", text: copy.denied, link: null };
   // Лиды и заявки — одно чтение доски: при просмотре роли о них одна строка.
   if (read.state === "preview") return read.source === "requests" ? null : { source: read.source, kind: "preview", text: copy.preview, link: null };
@@ -616,10 +684,10 @@ export function buildTodayQueue(reads: readonly TodaySourceRead[], now: Date): T
   const sources = new Set(reads.map((read) => read.source));
   if (sources.size !== reads.length) throw new Error("Today queue received a source twice.");
   const items = mergeItems(reads.flatMap((read) => read.state === "complete" || read.state === "partial" ? read.items : []));
-  const blocking = reads.filter((read) => read.state === "error" || read.state === "partial");
+  const blind = todayBlindBands(reads);
   const bands: TodayBandView[] = [];
   for (const band of TODAY_BANDS) {
-    const rows = items.filter((item) => item.band === band).sort((left, right) => compareItems(left, right, today));
+    const rows = items.filter((item) => item.band === band).sort((left, right) => compareTodayItems(left, right, today));
     // Пустая группа видна, только когда её источник относится к роли и прочитан целиком.
     const empty = TODAY_EMPTY_BANDS[band];
     if (rows.length === 0 && empty && reads.some((read) => read.source === empty.source && read.state === "complete")) {
@@ -627,7 +695,7 @@ export function buildTodayQueue(reads: readonly TodaySourceRead[], now: Date): T
       continue;
     }
     if (rows.length === 0) continue;
-    const known = !blocking.some((read) => todayBandsDependingOn(read.source).includes(band));
+    const known = !blind.has(band);
     // Число, которое чтение даёт завышенным, не показывается и при полном чтении.
     const uncounted = [...new Set(rows.map((item) => TODAY_UNCOUNTED[item.source]).filter((note): note is string => Boolean(note)))];
     bands.push(Object.freeze({
@@ -658,7 +726,7 @@ export function buildTodayQueue(reads: readonly TodaySourceRead[], now: Date): T
     emptyNote: lone?.note ?? null,
     notices: Object.freeze(reads.map(noticeFor).filter((notice): notice is TodayNotice => notice !== null)),
     applicable: reads.some((read) => read.state !== "denied" && read.state !== "preview"),
-    complete: blocking.length === 0,
+    complete: !reads.some((read) => read.state === "error" || read.state === "partial"),
     actionEmpty,
     nearest: nearestDay ? {
       day: nearestDay,
@@ -680,7 +748,8 @@ export type TodaySection = (typeof TODAY_SECTIONS)[number];
 
 export const TODAY_SECTION_TITLES: Readonly<Record<TodaySection, string>> = {
   sales: "Продажи",
-  admissions: "Студенты и документы",
+  // Слово владельца (27.12.2026): отдел зарубежного образования.
+  admissions: "ОЗО",
   work: "Рабочие задачи",
 };
 
@@ -723,40 +792,23 @@ function placeItem(item: Pick<TodayItem, "source" | "task">, role: TodayRoleSect
   return role.sales && !role.admissions ? "sales" : role.admissions && !role.sales ? "admissions" : "work";
 }
 
-export type TodaySectionView = Readonly<{
-  section: TodaySection;
-  title: string;
-  queue: TodayQueue;
-}>;
-
-export type TodaySections = Readonly<{
-  /** Вся очередь: предупреждения источников, пустой день, «роль без очереди». */
-  queue: TodayQueue;
-  /** Непустые разделы по порядку; один раздел — без заголовка (`headed` ложь). */
-  sections: readonly TodaySectionView[];
-  headed: boolean;
-}>;
+/** Чтения одного раздела: только его источники и только его строки; сбой источника остаётся сбоем. */
+export function todaySectionReads(reads: readonly TodaySourceRead[], section: TodaySection, role: TodayRoleSections): readonly TodaySourceRead[] {
+  return reads
+    .filter((read) => SECTION_SOURCES[section].includes(read.source))
+    .map((read): TodaySourceRead => read.state === "complete" || read.state === "partial"
+      ? { ...read, items: read.items.filter((item) => todayShowsItem(item, role) && placeItem(item, role) === section) }
+      : read);
+}
 
 /**
- * Очередь по разделам. Каждый раздел собирается тем же `buildTodayQueue` из своих строк, поэтому числа групп честны
- * по тем же правилам: неполное или упавшее чтение источника гасит числа тех разделов, куда он пишет. Строки и права
- * не меняются — меняется только расстановка; у роли с одним разделом страница выглядит как раньше.
+ * Своя очередь смотрящего одним списком: строки, которым место на его «Сегодня» (`todayShowsItem`). Деления на отделы у неё нет
+ * (27.12.2026): отделы видит руководитель — по людям (`today-team.ts`).
  */
-export function buildTodaySections(reads: readonly TodaySourceRead[], now: Date, role: TodayRoleSections): TodaySections {
-  const visible = reads.map((read): TodaySourceRead => read.state === "complete" || read.state === "partial"
+export function buildOwnTodayQueue(reads: readonly TodaySourceRead[], now: Date, role: TodayRoleSections): TodayQueue {
+  return buildTodayQueue(reads.map((read): TodaySourceRead => read.state === "complete" || read.state === "partial"
     ? { ...read, items: read.items.filter((item) => todayShowsItem(item, role)) }
-    : read);
-  const queue = buildTodayQueue(visible, now);
-  const sections = TODAY_SECTIONS.flatMap((section): TodaySectionView[] => {
-    const own = visible
-      .filter((read) => SECTION_SOURCES[section].includes(read.source))
-      .map((read): TodaySourceRead => read.state === "complete" || read.state === "partial"
-        ? { ...read, items: read.items.filter((item) => placeItem(item, role) === section) }
-        : read);
-    const sectionQueue = buildTodayQueue(own, now);
-    return sectionQueue.bands.length ? [{ section, title: TODAY_SECTION_TITLES[section], queue: sectionQueue }] : [];
-  });
-  return Object.freeze({ queue, sections: Object.freeze(sections), headed: sections.length > 1 });
+    : read), now);
 }
 
 // --- Слова строки и шапки ------------------------------------------------

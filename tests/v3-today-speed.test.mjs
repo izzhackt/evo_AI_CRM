@@ -1,5 +1,6 @@
 // Скорость «Сегодня» и «Финансов» (миграция 367): лиды задач-перезвонов одним чтением и начатым заранее; одинаковые чтения доски
-// и ссылки отчёта один раз за запрос; «Финансы» читает независимое вместе; страница не шлёт очередь дважды.
+// и ссылки отчёта один раз за запрос; «Финансы» читает независимое вместе; страница не шлёт очередь дважды. «Сегодня» по людям
+// (27.12.2026): руководителю доска и дела читаются один раз на два источника, а имена клиентов достаются всем его людям.
 // Все данные синтетические. Права по-прежнему решает база: SQL-границу доказывает supabase/tests/platform_today_finance_speed.sql.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -11,18 +12,19 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-/** Мини-загрузчик TS/TSX: границы сервера подменяются по тексту импорта. */
+const transpiled = new Map();
+/** Мини-загрузчик TS/TSX: границы сервера подменяются по тексту импорта. Каждый файл переводится в JS один раз на все тесты. */
 function loader(overrides = {}) {
   const cache = new Map();
   function load(path) {
     if (cache.has(path)) return cache.get(path).exports;
-    const code = ts.transpileModule(read(path), { fileName: path, compilerOptions: {
+    if (!transpiled.has(path)) transpiled.set(path, ts.transpileModule(read(path), { fileName: path, compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
-    } }).outputText;
+    } }).outputText);
     const compiled = { exports: {} };
     cache.set(path, compiled);
     const resolveFile = (base) => [`${base}.ts`, `${base}.tsx`, base, `${base}/index.ts`, `${base}/index.tsx`].find((file) => existsSync(new URL(`../${file}`, import.meta.url)) && /\.tsx?$/.test(file));
-    new Function("require", "module", "exports", code)((id) => {
+    new Function("require", "module", "exports", transpiled.get(path))((id) => {
       if (id in overrides) return overrides[id];
       if (id === "server-only") return {};
       if (id.endsWith(".json") && id.startsWith("@/")) return JSON.parse(read(join("src", id.slice(2))));
@@ -62,6 +64,7 @@ const base = { organizationId: ORG, presentationRole: null, platformAccessVersio
 const admin = { ...base, systemRole: "admin", permissionKeys: [] };
 const id = (n) => `36700000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const CALLBACK = "Перезвонить клиенту";
+const TODAY = "2026-11-21";
 
 /** Строка «Сегодня» с рабочей задачей (ключ `staff:<id>`). */
 const taskItem = (n, title = CALLBACK) => ({
@@ -82,18 +85,21 @@ function leadsSource(refsImpl, contextImpl = null) {
   });
   return { ...load("src/lib/v3/telephony-task-leads-source.ts"), calls };
 }
-const refsFor = (ids) => ids.map((taskId, index) => ({ taskId, leadId: id(5000 + index), clientDisplayName: `Клиент ${index + 1}` }));
-const bandOf = (items) => ({ bands: [{ band: "today", label: "Сегодня", count: items.length, danger: false, note: null, items }] });
+/** Клиент задачи N — «Клиент N», его лид — 5000 + N. */
+const refsFor = (ids) => ids.map((taskId) => {
+  const n = Number(taskId.slice(-12));
+  return { taskId, leadId: id(5000 + n), clientDisplayName: `Клиент ${n}` };
+});
 
-test("«Сегодня»: лиды видимых задач-перезвонов — ОДНО чтение базы вместо двух на задачу; прочие задачи не читаются", async () => {
+test("«Сегодня»: лиды задач-перезвонов — ОДНО чтение базы вместо двух на задачу; прочие задачи не читаются", async () => {
   const { readTodayTaskLeads, calls } = leadsSource(refsFor);
   const callbacks = [1, 2, 3].map((n) => taskItem(n));
-  const result = await readTodayTaskLeads(admin, bandOf([...callbacks, taskItem(4, "Подготовить документы"), taskItem(5, "Перезвонить родителям")]));
+  const result = await readTodayTaskLeads(admin, [...callbacks, taskItem(4, "Подготовить документы"), taskItem(5, "Перезвонить родителям")]);
   assert.deepEqual(calls.refs, [[id(1), id(2), id(3)]], "один вызов, только задачи самой телефонии");
   assert.equal(calls.leadContext, 0, "второго чтения на лид нет");
   assert.deepEqual(Object.keys(result), callbacks.map((item) => item.key));
   assert.equal(result[callbacks[0].key].name, "Клиент 1");
-  assert.equal(result[callbacks[0].key].href, `/profile?id=${encodeURIComponent(id(5000))}`);
+  assert.equal(result[callbacks[0].key].href, `/profile?id=${encodeURIComponent(id(5001))}`);
 });
 
 test("строка задачи-перезвона называет клиента неизвестного номера целиком, если база отдала номер (418)", async () => {
@@ -102,7 +108,7 @@ test("строка задачи-перезвона называет клиент
     taskId, leadId: id(5000 + index), clientDisplayName: mask, clientPhone: index === 0 ? "+996700124664" : index === 1 ? "+996700999999" : null,
   })));
   const callbacks = [1, 2, 3].map((n) => taskItem(n));
-  const today = await readTodayTaskLeads(admin, bandOf(callbacks));
+  const today = await readTodayTaskLeads(admin, callbacks);
   assert.equal(today[callbacks[0].key].name, "Номер +996 700 12 46 64", "номер клиента вместо маски");
   assert.equal(today[callbacks[1].key].name, "Номер +996 ••• 12 46 64", "чужой номер имени не подставляется");
   assert.equal(today[callbacks[2].key].name, "Номер +996 ••• 12 46 64", "нет номера — прежнее имя");
@@ -116,39 +122,51 @@ test("панель задачи (одно имя лида) называет кл
   assert.equal((await readLeadRef(admin, id(7))).name, "Номер +996 700 12 46 64");
   const { readLeadRef: withoutPhone } = leadsSource(refsFor, context(null));
   assert.equal((await withoutPhone(admin, id(7))).name, "Номер ••••4664");
+  const { readLeadRef: closed } = leadsSource(refsFor, async () => { throw new Error("rpc failed"); });
+  assert.equal(await closed(admin, id(7)), null, "лид закрыт или чтение не удалось — имени нет, панель не падает");
 });
 
-test("«Сегодня»: предел 15 строк сохранён, задача без записи ответа (лид закрыт или недоступен) остаётся без клиента", async () => {
-  const { readTodayTaskLeads, calls } = leadsSource((ids) => refsFor(ids).filter((_ref, index) => index !== 1));
-  const items = Array.from({ length: 20 }, (_, index) => taskItem(index + 1));
-  // Две группы по десять строк: каждая видна целиком (окно группы), вместе их больше предела.
-  const result = await readTodayTaskLeads(admin, { bands: [bandOf(items.slice(0, 10)).bands[0], bandOf(items.slice(10)).bands[0]] });
-  assert.equal(calls.refs.length, 1);
-  assert.equal(calls.refs[0].length, 15, "не больше TODAY_TASK_LEAD_CAP за один вызов базы");
-  assert.equal(Object.keys(result).length, 14);
+test("«Сегодня»: клиент назван у первых 300 перезвонов, база спрашивается по 50; задача без записи ответа (лид закрыт или недоступен) остаётся без клиента", async () => {
+  const items = Array.from({ length: 320 }, (_, index) => taskItem(index + 1));
+  const { readTodayTaskLeads, calls } = leadsSource((ids) => refsFor(ids).filter((ref) => ref.taskId !== id(2)));
+  const result = await readTodayTaskLeads(admin, items);
+  assert.deepEqual(calls.refs.map((ids) => ids.length), [50, 50, 50, 50, 50, 50], "не больше, чем база принимает за раз");
+  assert.deepEqual(calls.refs.flat(), items.slice(0, 300).map((item) => item.task.id), "первые по порядку строк");
+  assert.equal(Object.keys(result).length, 299);
   assert.equal(items[1].key in result, false, "строка, которой база имя не отдала, без клиента");
+});
+
+test("«Сегодня»: не удалось одно чтение из нескольких — без клиента остаются только его строки", async () => {
+  const items = Array.from({ length: 120 }, (_, index) => taskItem(index + 1));
+  const { readTodayTaskLeads } = leadsSource((ids) => { if (ids.includes(id(60))) throw new Error("rpc failed"); return refsFor(ids); });
+  const result = await readTodayTaskLeads(admin, items);
+  assert.deepEqual(Object.keys(result), [...items.slice(0, 50), ...items.slice(100)].map((item) => item.key));
 });
 
 test("«Сегодня»: сбой чтения лидов — пустой ответ, страница не падает", async () => {
   const { readTodayTaskLeads } = leadsSource(() => { throw new Error("rpc failed"); });
-  assert.deepEqual({ ...(await readTodayTaskLeads(admin, bandOf([taskItem(1)]))) }, {});
+  assert.deepEqual({ ...(await readTodayTaskLeads(admin, [taskItem(1)])) }, {});
 });
 
 test("лиды начинаются заранее: недостающие задачи дочитываются вторым вызовом, а лишние не попадают в ответ", async () => {
-  const { prefetchTodayTaskLeads, readTodayTaskLeads, calls, TODAY_TASK_LEAD_PREFETCH_CAP } = leadsSource(refsFor);
+  const { prefetchTodayTaskLeads, readTodayTaskLeads, calls } = leadsSource(refsFor);
   const tasks = Array.from({ length: 4 }, (_, index) => taskItem(index + 1));
-  const prefetch = prefetchTodayTaskLeads(admin, tasks);
-  assert.equal(calls.refs.length, 1, "чтение уже начато до сборки групп");
-  // Все видимые задачи уже в предзагрузке: больше ни одного вызова.
-  const first = await readTodayTaskLeads(admin, bandOf(tasks.slice(0, 2)), prefetch);
-  assert.deepEqual(Object.keys(first), [tasks[0].key, tasks[1].key], "в ответе только видимые строки, как раньше");
+  const prefetch = prefetchTodayTaskLeads(admin, tasks, TODAY);
+  assert.equal(calls.refs.length, 1, "чтение уже начато до сборки списков");
+  // Все строки уже в предзагрузке: больше ни одного вызова.
+  const first = await readTodayTaskLeads(admin, tasks.slice(0, 2), prefetch);
+  assert.deepEqual(Object.keys(first), [tasks[0].key, tasks[1].key], "в ответе только строки страницы");
   assert.equal(calls.refs.length, 1, "одно чтение на страницу");
-  // Видимая строка, которой не было в предзагрузке (например, из другого источника группы), дочитывается одним вызовом.
+  // Строка, которой не было в предзагрузке (у руководителя — задача его сотрудника), дочитывается одним вызовом.
   const late = taskItem(9);
-  const second = await readTodayTaskLeads(admin, bandOf([tasks[0], late]), prefetch);
+  const second = await readTodayTaskLeads(admin, [tasks[0], late], prefetch);
   assert.deepEqual(calls.refs.at(-1), [id(9)], "второй вызов — только недостающие");
   assert.deepEqual(Object.keys(second), [tasks[0].key, late.key]);
-  assert.equal(TODAY_TASK_LEAD_PREFETCH_CAP >= 15, true, "предзагрузка не уже предела видимых строк");
+});
+
+test("лиды задач читает только сервер: в код браузера модуль не попадает", () => {
+  const browser = loader({ get "server-only"() { throw new Error("client bundle"); } });
+  assert.throws(() => browser("src/lib/v3/telephony-task-leads-source.ts"), /client bundle/u);
 });
 
 test("повторяющиеся id задач не доходят до базы (она отказывает 22023): уходит каждая задача один раз", async () => {
@@ -169,97 +187,185 @@ test("список «Задач»: задачи-перезвоны одним ч
   assert.equal(Object.keys(result).length, 15);
 });
 
-/* ------------------------------------------------------------------ страница «Сегодня»: чтение лидов стартует рано */
+/* ------------------------------------------------------------------ страница «Сегодня»: чтения и разбор настоящие, подменена база */
 
-test("`/main`: лиды перезвонов начинаются, как только прочитан источник задач, а не после всей очереди; чтение одно", async () => {
-  const gate = deferred();
-  const refs = [];
-  const dial = { status: "ready", mapped: true };
-  const leads = loader({
-    "../server/platform-staff-task-repository.ts": {
-      STAFF_TASK_LEAD_REFS_LIMIT: 50,
-      readStaffTaskLeadRefs: async (_actor, ids) => { refs.push([...ids]); return refsFor(ids); },
-      readStaffTaskLeadContext: async () => { throw new Error("not used"); },
-    },
-  })("src/lib/v3/telephony-task-leads-source.ts");
-  const item = taskItem(1);
-  const view = { section: "sales", title: "Продажи", queue: bandOf([item]) };
-  const load = loader({
-    "@/lib/platform-guards": { requireV3PageActor: async () => admin },
-    "@/lib/v3/telephony-dial-source": { readDialOptions: async () => dial },
-    "@/lib/v3/telephony-task-leads-source": leads,
-    "@/lib/v3/today-source": {
-      todayLinks: () => ({ mainAction: null }),
-      // Источник задач готов сразу; остальные («доска продаж») ещё читаются: очередь ждёт ворота.
-      readTodayQueue: async (_actor, options) => {
-        options.onSourceRead({ source: "tasks", state: "complete", items: [item] });
-        await gate.promise;
-        return { access: { role: { sales: true, admissions: false } }, reads: [] };
-      },
-    },
-    "@/lib/v3/today-queue": {
-      buildTodaySections: () => ({ queue: { bands: [], notices: [], today: "2026-11-21" }, sections: [view], headed: false }),
-      todayQueueSummary: (queue) => queue,
-    },
-    "@/components/staff/today-next/TodayNextLazy": { TodayNextLazy: () => null },
-    "@/components/staff/sales-next/SalesTabView": { SalesTabView: () => null },
-    "next/navigation": { redirect: () => { throw new Error("NEXT_REDIRECT"); } },
-  });
-  const pending = load("src/app/(staff)/main/page.tsx").default({ searchParams: Promise.resolve({}) });
-  await flush();
-  assert.deepEqual(refs, [[id(1)]], "чтение лидов началось, хотя очередь ещё не дочитана");
-  gate.resolve();
-  const element = await pending;
-  assert.deepEqual(refs, [[id(1)]], "после очереди новых чтений нет");
-  assert.equal(element.props.taskLeads[item.key].name, "Клиент 1");
+const NOW = new Date(`${TODAY}T06:00:00.000Z`);
+/** Страница сама берёт «сейчас»: часы теста стоят на полудне `TODAY` по Бишкеку. */
+const stopClock = (t) => t.mock.timers.enable({ apis: ["Date"], now: NOW });
+const day = (shift) => new Date(Date.parse(`${TODAY}T00:00:00.000Z`) + shift * 86_400_000).toISOString().slice(0, 10);
+
+const staff = (membershipId, permissionKeys) => ({ ...base, membershipId, systemRole: "staff", permissionKeys });
+const SELLS = ["staff.task.read", "lead.read", "lead.sales.workflow.manage"];
+const seller = staff("m-seller", SELLS);
+const head = staff("m-head", [...SELLS, "telephony.report.read.all"]);
+const curator = staff("m-curator", ["staff.task.read", "task.manage", "case.read.full"]);
+
+/** Рабочая задача, доска и дело — как их отдаёт база после разбора. */
+const staffTask = (n, assignee, { title = CALLBACK, dueOn = TODAY, name = "Нурай Образцова" } = {}) => ({
+  id: id(n), organizationId: ORG, creatorMembershipId: assignee, creatorDisplayName: name, assigneeMembershipId: assignee, assigneeDisplayName: name,
+  title, description: null, status: "open", priority: "normal", dueOn, dueAt: null, version: "1", sourceMessageId: null,
+  createdAt: "2026-11-20T10:00:00.000Z", updatedAt: "2026-11-20T10:00:00.000Z",
+});
+const boardLead = (n, owner, stageKey = "no_answer") => ({
+  id: id(n), name: `Лид ${n}`, stageKey, source: "website", phone: null, nextAction: null, nextActionAt: null, due: "none", stageAgeDays: 1,
+  createdAt: "2026-11-20T10:00:00.000Z", latestNote: null, href: "",
+  workflow: { leadId: id(n), currentOwnerMembershipId: owner, currentOwnerDisplayName: null, stageKey, nextActionText: null, nextActionDueDate: null, workflowVersion: "1" },
+});
+const caseRow = (n, curatorId, fields = {}) => ({
+  studentCaseId: id(n), studentDisplayName: `Студент ${n}`, state: "active", admissionsDirection: "CN", targetCountry: null, targetDegree: null,
+  pipelineStage: "documents", pipelineHidden: false, nextAction: null, nextActionDueOn: null, dueBand: "undated", admissionsVersion: "1",
+  currentCuratorMembershipId: curatorId, currentCuratorDisplayName: "Марат Примеров", isMine: false, attentionFlags: [], needsReply: false,
+  overdueTaskCount: 0, documents: null, updatedAt: "2026-11-20T10:00:00.000Z", cursor: "", ...fields,
 });
 
-test("`/main`: набор закрыт этому сотруднику — лиды не читаются вовсе", async () => {
-  const refs = [];
-  const leads = loader({
+/**
+ * `/main` целиком. Подменены сессия, набор и база: она отдаёт «мои», ничьи или все строки — что страница попросила. Ответ — свойства,
+ * с которыми страница рисует «Сегодня», и ids каждого чтения лидов задач.
+ */
+function mainPage({ actor, dial = { status: "off" }, tasks = [], leads = [], boardReady = Promise.resolve(), refs = refsFor }) {
+  const asked = [];
+  const given = (owner, view) => view === "all" || owner === (view === "unassigned" ? null : actor.membershipId);
+  const load = loader({
+    "@/lib/platform-guards": { requireV3PageActor: async () => actor },
+    "@/lib/v3/telephony-dial-source": { readDialOptions: async () => dial },
     "../server/platform-staff-task-repository.ts": {
       STAFF_TASK_LEAD_REFS_LIMIT: 50,
-      readStaffTaskLeadRefs: async (_actor, ids) => { refs.push(ids); return []; },
-      readStaffTaskLeadContext: async () => null,
+      listStaffTaskPages: async (_actor, { view }) => ({ rows: tasks.filter((task) => given(task.assigneeMembershipId, view)), complete: true }),
+      readStaffTaskLeadRefs: async (_actor, ids) => { asked.push([...ids]); return refs(ids); },
+      readStaffTaskLeadContext: async () => { throw new Error("not used"); },
     },
-  })("src/lib/v3/telephony-task-leads-source.ts");
-  const item = taskItem(1);
-  const load = loader({
-    "@/lib/platform-guards": { requireV3PageActor: async () => admin },
-    "@/lib/v3/telephony-dial-source": { readDialOptions: async () => ({ status: "off" }) },
-    "@/lib/v3/telephony-task-leads-source": leads,
-    "@/lib/v3/today-source": {
-      todayLinks: () => ({ mainAction: null }),
-      readTodayQueue: async (_actor, options) => {
-        options.onSourceRead({ source: "tasks", state: "complete", items: [item] });
-        return { access: { role: { sales: true, admissions: false } }, reads: [] };
-      },
-    },
-    "@/lib/v3/today-queue": {
-      buildTodaySections: () => ({ queue: { bands: [] }, sections: [{ queue: bandOf([item]) }], headed: false }),
-      todayQueueSummary: (queue) => queue,
-    },
+    "./pipeline-source.ts": { readPipelineLeads: async (_actor, { assignment }) => {
+      await boardReady;
+      return { leads: leads.filter((lead) => given(lead.workflow.currentOwnerMembershipId, assignment)), truncated: false };
+    } },
+    // Дел, задач по студентам и переписок у продаж нет: эти чтения страница не зовёт.
+    "../platform-admissions-workspace.ts": {},
+    "../platform-student-case-queue.ts": {},
+    "./case-chat-source.ts": {},
     "@/components/staff/today-next/TodayNextLazy": { TodayNextLazy: () => null },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView: () => null },
     "next/navigation": { redirect: () => { throw new Error("NEXT_REDIRECT"); } },
   });
-  const element = await load("src/app/(staff)/main/page.tsx").default({ searchParams: Promise.resolve({}) });
-  assert.deepEqual(refs, []);
-  assert.equal(element.props.taskLeads, null);
+  return { asked, open: async () => (await load("src/app/(staff)/main/page.tsx").default({ searchParams: Promise.resolve({}) })).props };
+}
+
+test("`/main`: лиды перезвонов начинаются, как только прочитан источник задач, а не после всей очереди; чтение одно", async (t) => {
+  stopClock(t);
+  const gate = deferred();
+  const dial = { status: "ready", mapped: true };
+  const page = mainPage({ actor: seller, dial, tasks: [staffTask(1, seller.membershipId)], boardReady: gate.promise });
+  const pending = page.open();
+  await flush();
+  assert.deepEqual(page.asked, [[id(1)]], "чтение лидов началось, хотя доска продаж ещё не дочитана");
+  gate.resolve();
+  const props = await pending;
+  assert.deepEqual(page.asked, [[id(1)]], "после очереди новых чтений нет");
+  assert.equal(props.taskLeads[`staff:${id(1)}`].name, "Клиент 1");
+  assert.equal(props.dial, dial);
+});
+
+test("`/main`: набор закрыт этому сотруднику — клиент всё равно назван; видит ли он клиента, решает база по каждой задаче", async (t) => {
+  stopClock(t);
+  const dial = { status: "off" };
+  // Клиента второй задачи база этому сотруднику не отдаёт.
+  const page = mainPage({ actor: seller, dial, tasks: [1, 2].map((n) => staffTask(n, seller.membershipId)), refs: (ids) => refsFor(ids).filter((ref) => ref.taskId !== id(2)) });
+  const props = await page.open();
+  assert.deepEqual(page.asked, [[id(1), id(2)]], "страница спрашивает об обеих");
+  assert.deepEqual(Object.entries(props.taskLeads).map(([key, lead]) => [key, lead.name]), [[`staff:${id(1)}`, "Клиент 1"]]);
+  assert.deepEqual(props.board.own.rows.map((row) => row.key), [1, 2].map((n) => `staff:${id(n)}`), "строка без клиента остаётся в списке");
+  assert.equal(props.dial, dial, "есть ли «Позвонить», решает по-прежнему `dial`");
+});
+
+test("`/main`: у сотрудника назван клиент каждого перезвона — первые 30 в порядке его списка (сегодняшние, потом свежие пропущенные) начаты заранее, остальные дочитаны", async (t) => {
+  stopClock(t);
+  // Задача N просрочена на N − 1 дней, а база отдаёт самые давние первыми.
+  const tasks = Array.from({ length: 40 }, (_, index) => staffTask(40 - index, seller.membershipId, { dueOn: day(index - 39) }));
+  const page = mainPage({ actor: seller, tasks });
+  const props = await page.open();
+  const inOrder = Array.from({ length: 40 }, (_, index) => id(index + 1));
+  assert.deepEqual(page.asked, [inOrder.slice(0, 30), inOrder.slice(30)]);
+  assert.deepEqual(props.board.own.rows.map((row) => row.key), inOrder.map((taskId) => `staff:${taskId}`));
+  assert.deepEqual(props.board.own.rows.filter((row) => !(row.key in props.taskLeads)), [], "без клиента не осталась ни одна строка");
+});
+
+test("`/main`: у руководителя клиент назван в каждой строке страницы — и у человека с 400 перезвонами, и у остальных", async (t) => {
+  stopClock(t);
+  // Перезвоны «m-busy» — на сегодня, поэтому первые десять строк страницы его; у остальных и у самого руководителя — вчерашние.
+  const people = [["m-busy", "Нурай Образцова", 400], ["m-second", "Марат Примеров", 40], ["m-third", "Айжан Примерова", 3], ["m-fourth", "Тимур Образцов", 2], [head.membershipId, "Лейла Тестова", 5]];
+  let n = 0;
+  const tasks = people.flatMap(([who, name, count]) => Array.from({ length: count }, () => staffTask(n += 1, who, { name, dueOn: who === "m-busy" ? TODAY : day(-1) })));
+  const page = mainPage({ actor: head, tasks });
+  const props = await page.open();
+  const named = (who) => tasks.filter((task) => task.assigneeMembershipId === who && `staff:${task.id}` in props.taskLeads).map((task) => task.id);
+  // На страницу приходят первые 30 перезвонов каждого: они и названы.
+  assert.deepEqual(Object.fromEntries(people.map(([who]) => [who, named(who).length])), { "m-busy": 30, "m-second": 30, "m-third": 3, "m-fourth": 2, "m-head": 5 });
+  assert.deepEqual(props.board.departments.flatMap((department) => department.lists).flatMap((list) => list.rows).filter((row) => !(row.key in props.taskLeads)), []);
+  assert.deepEqual(page.asked.map((ids) => ids.length), [5, 50, 15], "свои — заранее, люди отдела — не больше 50 за чтение");
+});
+
+test("`/main`: у названного клиента стоит его этап, если его лид прочитан; иначе этапа нет", async (t) => {
+  stopClock(t);
+  const { salesStageTitle } = loader()("src/lib/v3/stages.ts");
+  const tasks = [1, 2].map((n) => staffTask(n, seller.membershipId));
+  // Лид второго клиента ведёт другой: в чтения сотрудника он не входит, а руководителю доска отдаёт оба.
+  const leads = [boardLead(5001, seller.membershipId, "no_answer"), boardLead(5002, "m-second", "qualified")];
+  const stagesFor = async (actor) => Object.values((await mainPage({ actor, tasks, leads }).open()).taskLeads).map((lead) => [lead.name, lead.stage]);
+  assert.deepEqual(await stagesFor(seller), [["Клиент 1", salesStageTitle("no_answer")], ["Клиент 2", null]]);
+  assert.deepEqual(await stagesFor(head), [["Клиент 1", salesStageTitle("no_answer")], ["Клиент 2", salesStageTitle("qualified")]]);
+});
+
+/** База, которая записывает, что у неё просили; без строк — пустая. */
+function recordingReaders({ leads = [], students = () => ({ rows: [], nextCursor: null }), ...overrides } = {}) {
+  const calls = { staff: [], cases: [], students: [], leads: [], chats: 0 };
+  return { calls, readers: {
+    listStaffTaskPages: async (_actor, options) => { calls.staff.push(options); return { rows: [], complete: true }; },
+    listCaseTasks: async (_actor, options) => { calls.cases.push(options); return { rows: [], nextCursor: null }; },
+    readStudentCaseQueue: async (_actor, request) => { calls.students.push(request); return students(request); },
+    readLeads: async (_actor, assignment) => { calls.leads.push(assignment); return { leads, truncated: false }; },
+    readChats: async () => { calls.chats += 1; return { rows: [], truncated: false }; },
+    ...overrides,
+  } };
+}
+
+test("`readTodayQueue`: администратору доска продаж и дела в работе читаются ОДИН раз, хотя каждое чтение нужно двум источникам", async () => {
+  const { readTodayQueue } = loader()("src/lib/v3/today-source.ts");
+  const { calls, readers } = recordingReaders({
+    leads: [boardLead(1, admin.membershipId), boardLead(2, null, "new")],
+    students: ({ view, cursor }) => view !== "active" ? { rows: [], nextCursor: null }
+      : cursor ? { rows: [caseRow(4, "m-curator", { attentionFlags: ["awaiting_ack"] })], nextCursor: null }
+      : { rows: [caseRow(3, "m-curator", { dueBand: "no_step" })], nextCursor: "next" },
+  });
+  const { reads, team } = await readTodayQueue(admin, { now: NOW, readers });
+  assert.deepEqual(calls.leads, ["all"]);
+  const views = Object.groupBy(calls.students, (request) => request.view);
+  assert.deepEqual(views.active.map((request) => request.cursor), [null, "next"], "каждая страница дел в работе — один раз");
+  assert.deepEqual([Object.keys(views).sort(), views.needs_curator.length], [["active", "needs_curator"], 1]);
+  // И каждый из двух источников свои строки получил.
+  const sourcesOf = (key) => team.flatMap((department) => department.lists).find((list) => list.key === key).rows.map((row) => row.source);
+  assert.deepEqual(reads.find((read) => read.source === "leads").items.map((item) => item.key), [`lead:${id(1)}`]);
+  assert.deepEqual(sourcesOf("sales-none"), ["requests"]);
+  assert.deepEqual(sourcesOf("admissions-m-curator"), ["handoffs", "students"]);
+});
+
+test("`readTodayQueue`: чтения сотрудника прежние — только своё и ничьё, без людей отдела", async () => {
+  const { readTodayQueue } = loader()("src/lib/v3/today-source.ts");
+  const own = { view: "mine", status: "active", maxPages: 10 };
+  const sales = recordingReaders();
+  assert.deepEqual((await readTodayQueue(seller, { now: NOW, readers: sales.readers })).team, []);
+  assert.deepEqual(sales.calls, { staff: [own], cases: [], students: [], leads: ["mine", "unassigned"], chats: 0 });
+  const admissions = recordingReaders();
+  assert.deepEqual((await readTodayQueue(curator, { now: NOW, readers: admissions.readers })).team, []);
+  assert.deepEqual(admissions.calls, {
+    staff: [own], cases: [{ pageSize: 100, cursor: null, dueTo: day(14) }],
+    students: [{ view: "mine", sort: "due", pageSize: 100 }, { view: "needs_action", sort: "due", pageSize: 100 }], leads: [], chats: 1,
+  });
 });
 
 test("`readTodayQueue`: `onSourceRead` зовётся по мере готовности источника; сбой обработчика чтение не ломает", async () => {
-  const { readTodayQueue } = loader({})("src/lib/v3/today-source.ts");
+  const { readTodayQueue } = loader()("src/lib/v3/today-source.ts");
   const seen = [];
-  const readers = {
-    listStaffTaskPages: async () => ({ rows: [], complete: true }),
-    listCaseTasks: async () => ({ rows: [], nextCursor: null }),
-    readStudentCaseQueue: async () => ({ rows: [], nextCursor: null, today: "2026-11-21" }),
-    readLeads: async () => { await flush(); return { leads: [], truncated: false }; },
-    readChats: async () => ({ rows: [], truncated: false }),
-  };
-  const actor = { ...admin, permissionKeys: ["staff.task.read", "lead.read", "lead.sales.workflow.manage", "case.read.full"] };
-  const result = await readTodayQueue(actor, { now: new Date("2026-11-21T06:00:00Z"), readers, onSourceRead: (read) => { seen.push(read.source); throw new Error("handler"); } });
+  const { readers } = recordingReaders({ readLeads: async () => { await flush(); return { leads: [], truncated: false }; } });
+  const result = await readTodayQueue(admin, { now: NOW, readers, onSourceRead: (read) => { seen.push(read.source); throw new Error("handler"); } });
   assert.ok(seen.indexOf("tasks") >= 0 && seen.indexOf("tasks") < seen.indexOf("leads"), "источник задач сообщён до медленной доски");
   assert.equal(seen.length, result.reads.length, "каждый источник сообщён один раз");
   assert.ok(result.reads.every((read) => read.state !== "error"), "сбой обработчика не стал сбоем источника");
@@ -378,14 +484,18 @@ test("`/finance`: роль без финансовых вкладок не чи�
 
 /* ------------------------------------------------------------------ данные страницы «Сегодня» идут один раз */
 
-test("очередь для клиента без строк: строки только в разделах, поля пустого дня и предупреждения остаются", () => {
-  const { todayQueueSummary } = loader({})("src/lib/v3/today-queue.ts");
-  const queue = { today: "2026-11-21", bands: bandOf([taskItem(1)]).bands, emptyNote: null, notices: [], applicable: true, complete: true, actionEmpty: false, nearest: null };
-  const summary = todayQueueSummary(queue);
+test("очередь для клиента без строк: строки только в списках, поля пустого дня и предупреждения остаются", async (t) => {
+  const { todayQueueSummary } = loader()("src/lib/v3/today-queue.ts");
+  const bands = [{ band: "today", label: "Сегодня", count: 1, danger: false, note: null, items: [taskItem(1)] }];
+  const summary = todayQueueSummary({ today: TODAY, bands, emptyNote: null, notices: [], applicable: true, complete: true, actionEmpty: false, nearest: null });
   assert.equal("bands" in summary, false);
-  assert.deepEqual({ ...summary }, { today: "2026-11-21", emptyNote: null, notices: [], applicable: true, complete: true, actionEmpty: false, nearest: null });
-  assert.ok(JSON.stringify(summary).length < JSON.stringify(queue).length);
-  assert.match(read("src/app/(staff)/main/page.tsx"), /queue=\{todayQueueSummary\(queue\)\} sections=\{sections\}/u);
+  assert.deepEqual({ ...summary }, { today: TODAY, emptyNote: null, notices: [], applicable: true, complete: true, actionEmpty: false, nearest: null });
+  // Так же на странице: из всех её свойств строку несёт одно.
+  stopClock(t);
+  const title = "Подготовить договор";
+  const props = await mainPage({ actor: seller, tasks: [staffTask(1, seller.membershipId, { title })] }).open();
+  assert.equal("bands" in props.queue, false);
+  assert.deepEqual(Object.keys(props).filter((name) => JSON.stringify(props[name])?.includes(title)), ["board"], "строка уходит в браузер один раз");
 });
 
 /* ------------------------------------------------------------------ задачи «Мои»: все страницы одним чтением (372) */

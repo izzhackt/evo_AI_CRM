@@ -966,15 +966,10 @@ test("a lead made by an unknown number is «Номер …» on the lead card, t
 
 // ------------------------------------------------------------ the task of a missed call names the client
 
-test("callback task: the Today row and the task panel name the client, and only for an employee whose dial is open", () => {
-  const source = read("src/lib/v3/telephony-task-leads-source.ts");
-  assert.match(source, /^import "server-only";/u);
-  assert.match(source, /readStaffTaskLeadRefs\(actor, /u, "the leads of the list rows come in ONE read (367) that calls the same two database functions per task");
-  assert.match(source, /readStaffTaskLeadContext\(actor, leadId\)/u, "and the panel's lead name from the lead read under the same session");
-  // Читаются только строки, видимые сразу (окно группы «Сегодня»), — клиент назван у каждой из них, а не у первых двенадцати.
-  assert.match(source, /todayVisibleCount\(band\.items\.length, false\)/u);
-  // Only the call-back tasks telephony itself creates (migration 298) are read; every other work task costs «Сегодня» no database read.
-  assert.match(source, /item\.task\?\.kind === "staff" && item\.task\.key === item\.key && isCallbackTaskTitle\(item\.task\.title\)/u);
+// «Сегодня» — which rows are read, how many, whose client is named and that a failed read breaks nothing — is behaviour through the real
+// page and modules: tests/v3-today-speed.test.mjs. Since 27.12.2026 its rows name the client with dial closed too; here is «Задачи».
+test("callback task: the task row and the task panel name the client, and only for an employee whose dial is open", () => {
+  // Only the call-back tasks telephony itself creates (migration 298) name a client: both sides know them by the same titles.
   for (const title of ["Перезвонить клиенту", "Перезвонить клиенту: недозвон"]) {
     assert.ok(read("supabase/migrations/298_platform_telephony_missed_tasks.sql").includes(`'${title}'`), `migration 298 writes «${title}»`);
     assert.equal(isCallbackTaskTitle(title), true, title);
@@ -982,11 +977,6 @@ test("callback task: the Today row and the task panel name the client, and only 
   for (const title of ["Перезвонить родителям", "Перезвонить клиенту завтра", "Подготовить документы", "перезвонить клиенту", ""]) {
     assert.equal(isCallbackTaskTitle(title), false, `«${title}» is not a telephony call-back task`);
   }
-  // The name of a lead made from an unknown number («Номер …», with the whole number since 418) is behaviour: tests/v3-today-speed.test.mjs.
-  assert.match(source, /catch \{\s*return null;/u, "a failed read leaves the row as it was");
-  const main = read("src/app/(staff)/main/page.tsx");
-  assert.match(main, /const taskLeads = dial\.status === "ready"\s*\? await readTodayTaskLeads\(actor, \{ bands: sections\.flatMap\(\(section\) => section\.queue\.bands\) \}, await early\.taskLeads\)\s*: null;/u, "no extra reads while dial is closed to this employee; the read starts early (see tests/v3-today-speed.test.mjs)");
-  assert.match(main, /taskLeads=\{taskLeads\}/u);
   const row = read("src/components/staff/tasks/TaskQueueRow.tsx");
   assert.match(row, /leadRef \? <>/u);
   assert.doesNotMatch(row, /Рабочая/u, "an ordinary work task no longer carries a «Рабочая» kind word: its row says nothing the list does not already say");

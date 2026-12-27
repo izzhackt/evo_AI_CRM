@@ -1,8 +1,7 @@
-// «Новый вид» (решение владельца 27.10.2026), поток «today»: «Сегодня» (`/main`) и «Заявки» (`/requests`).
-// Проверяется то, что обещано: новый вид выбирает переключатель и только настоящий администратор, прежний вид у
-// сотрудников и в просмотре роли — байт в байт тот же; данные, права, request_id и действия в новом виде те же, что в
-// прежнем; плитки честны («—» вместо выдуманного числа); экраны собраны из виджетов набора и короткими файлами.
-// Разметку даёт НАСТОЯЩИЕ страницы и компоненты с синтетическими данными (tests/e2e/today-static-render.cjs и
+// «Сегодня» (`/main`; по людям — решение владельца 27.12.2026) и «Заявки» (`/requests`) нового вида.
+// Проверяется то, что обещано: сотрудник видит свой список, руководитель и администратор — списки своих людей; число — ровно столько
+// строк, а неизвестное число — «—»; данные, права, request_id и действия «Заявок» те же; экраны собраны короткими файлами.
+// Разметку дают НАСТОЯЩИЕ страницы и компоненты с синтетическими данными (tests/e2e/today-static-render.cjs и
 // requests-static-render.cjs, отдельные node-процессы). Взаимодействия в браузере — tests/e2e/ui-next-today-client.cjs.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -11,33 +10,78 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const spawnJson = (script, flag) => new Map(JSON.parse(execFileSync(
+const spawnPages = (script, flag) => JSON.parse(execFileSync(
   process.execPath,
   [fileURLToPath(new URL(`./e2e/${script}`, import.meta.url)), flag],
   { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
-)).map((surface) => [surface.name, surface.html]));
+));
 
-const nextRequests = spawnJson("requests-static-render.cjs", "--next-json");
-const nextToday = spawnJson("today-static-render.cjs", "--next-json");
-const pageToday = spawnJson("today-static-render.cjs", "--page-json");
+const nextRequests = new Map(spawnPages("requests-static-render.cjs", "--next-json").map((surface) => [surface.name, surface.html]));
 // `--next-props` настоящей страницы «Заявок» бросает, если свойства `RequestsNextLazy` не сериализуются (`assertFlightProps`).
 const requestsNextPropsChecked = Object.keys(JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("./e2e/requests-static-render.cjs", import.meta.url)), "--next-props"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }))).length === 3;
 
 const count = (html, pattern) => [...html.matchAll(pattern)].length;
 const text = (html) => html.replace(/<[^>]+>/gu, " ").replace(/&#x27;/gu, "'").replace(/\s+/gu, " ").trim();
 
-/** Плитки и карточки виджетов нового вида (у прежнего вида тот же `id="today-band-…"` стоит на заголовке группы). */
-const WIDGETS = /data-slot="stat-tile"|data-slot="card"[^>]*id="today-band-/u;
-/** Плитки раздела по его атрибуту: у Admin два раздела, у роли с одним — один без заголовка. */
-const sectionOf = (html, name) => {
-  const start = html.indexOf(`data-today-section="${name}"`);
-  const next = html.indexOf("data-today-section=", start + 10);
-  return start < 0 ? "" : html.slice(start, next < 0 ? undefined : next);
-};
-const tilesOf = (html) => [...html.matchAll(/<li class="[^"]*"><a [^>]*data-slot="stat-tile"[^>]*>([\s\S]*?)<\/a><\/li>/gu)].map((match) => text(match[1]));
+const decode = (value) => value.replace(/&quot;/gu, '"').replace(/&#x27;/gu, "'").replace(/&gt;/gu, ">").replace(/&lt;/gu, "<").replace(/&amp;/gu, "&");
+/** Значение атрибута открывающего тега; null — атрибута нет. */
+const attr = (open, name) => { const found = new RegExp(`\\s${name}="([^"]*)"`, "u").exec(open); return found && decode(found[1]); };
+/** Элементы одного тега (без вложенных таких же): открывающий тег, содержимое и текст. */
+const elements = (html, tag) => [...html.matchAll(new RegExp(`(<${tag}(?:\\s[^>]*)?>)([\\s\\S]*?)</${tag}>`, "gu"))].map(([, open, inner]) => ({ open, inner, text: text(inner) }));
+
+/** Что на «Сегодня» видит человек: вкладки, числа, строки списка, предупреждения и пустое место — из настоящей разметки. */
+function readToday(html) {
+  const table = /<table\s[\s\S]*?<\/table>/u.exec(html)?.[0] ?? "";
+  const columns = elements(table, "th").map((cell) => cell.text);
+  const empty = /<div [^>]*data-testid="queue-empty"[\s\S]*?<\/main>/u.exec(html)?.[0] ?? null;
+  return {
+    tabs: elements(html, "nav").filter(({ open }) => attr(open, "data-testid") === "queue-view-tabs").map(({ open, inner }) => ({
+      label: attr(open, "aria-label"),
+      tabs: elements(inner, "a").map((link) => {
+        const [, name, number] = /^([^<]*)(?:<span[^>]*>(\d+)<\/span>)?/u.exec(link.inner);
+        return { name, count: number === undefined ? null : Number(number), title: attr(link.open, "title"), href: attr(link.open, "href"), current: attr(link.open, "aria-current") === "page" };
+      }),
+    })),
+    numbers: Object.fromEntries(elements(html, "li").filter(({ open }) => attr(open, "data-today-number")).map(({ open, inner }) => {
+      const [, tone = "", value] = /<span(?: class="([^"]*)")?>([^<>]*)<\/span>(?:<\/span>)*<\/(?:button|div)>$/u.exec(inner);
+      return [attr(open, "data-today-number"), { value, button: inner.startsWith("<button"), pressed: attr(inner.slice(0, inner.indexOf(">") + 1), "aria-pressed") === "true", red: /\btext-danger\b/u.test(tone) }];
+    })),
+    columns,
+    rows: elements(table, "tr").filter(({ open }) => attr(open, "data-queue-row")).map(({ open, inner }) => {
+      const cells = elements(inner, "td").map((cell) => cell.text);
+      const link = elements(inner, "a").find((entry) => attr(entry.open, "data-queue-open") !== null);
+      const assign = elements(inner, "a").find((entry) => attr(entry.open, "data-today-assign") !== null);
+      return {
+        key: attr(open, "data-queue-row"), source: attr(open, "data-today-source"), name: link.text, href: attr(link.open, "href"),
+        // «Срок» — без кнопок строки: они стоят в той же ячейке.
+        cells: Object.fromEntries(columns.map((column, index) => [column, column === "Срок" ? elements(inner, "time")[0]?.text ?? "" : cells[index]])),
+        assign: assign ? { label: attr(assign.open, "aria-label"), href: attr(assign.open, "href") } : null,
+      };
+    }),
+    more: Number(/<button [^>]*data-today-more[^>]*>\D*(\d+)<\/button>/u.exec(html)?.[1] ?? 0),
+    notices: elements(html, "p").filter(({ open }) => attr(open, "data-today-notice")).map(({ open, text: words }) => ({ kind: attr(open, "data-today-notice"), source: attr(open, "data-today-source"), words })),
+    empty: empty === null ? null : { words: text(empty), links: elements(empty, "a").map((link) => attr(link.open, "href")) },
+  };
+}
+
+/** Страницы «Сегодня» по сценариям стенда: разметка, она же глазами человека, она же с открытой группой и свойства настоящей страницы. */
+const today = new Map(spawnPages("today-static-render.cjs", "--page-json").map(({ name, html, groups, props }) => [name, {
+  html, props, view: readToday(html), groups: Object.fromEntries(Object.entries(groups).map(([band, page]) => [band, readToday(page)])),
+}]));
+const viewOf = (name) => today.get(name).view;
+const keysOf = ({ rows }) => rows.map((row) => row.key);
+const valuesOf = ({ numbers }) => Object.fromEntries(Object.entries(numbers).map(([band, { value }]) => [band, value]));
+const bandsWhere = ({ numbers }, is) => Object.keys(numbers).filter((band) => is(numbers[band]));
+const tabsOf = ({ tabs }, row = 0) => tabs[row].tabs.map(({ name, count: number }) => [name, number]);
+const currentOf = ({ tabs }) => tabs.map((row) => row.tabs.filter((tab) => tab.current).map((tab) => tab.name).join());
+/** Записи стенда: номер — последние цифры id. */
+const caseNo = (n) => `dddddddd-2222-4222-8222-${String(n).padStart(12, "0")}`;
+const leadNo = (n) => `ffffffff-3333-4333-8333-${String(n).padStart(12, "0")}`;
+
 const NEW_FILES = [
-  "src/components/staff/today-next/TodayNext.tsx", "src/components/staff/today-next/TodayDashboard.tsx", "src/components/staff/today-next/TodayBandWidget.tsx",
-  "src/components/staff/today-next/TodayTiles.tsx",
+  "src/components/staff/today-next/TodayNext.tsx", "src/components/staff/today-next/TodayDashboard.tsx", "src/components/staff/today-next/TodayTabs.tsx",
+  "src/components/staff/today-next/TodayNumbers.tsx", "src/components/staff/today-next/TodayTable.tsx", "src/components/staff/today-next/TodayLine.tsx",
+  "src/components/staff/today-next/TodayLineActions.tsx", "src/components/staff/today-next/useTodayView.ts", "src/components/staff/today-next/useTodayAddress.ts",
   "src/components/staff/requests-next/RequestsNextView.tsx", "src/components/staff/requests-next/RequestsNextTable.tsx",
   "src/components/staff/requests-next/RequestSheetBody.tsx", "src/components/staff/requests-next/requests-next-rows.tsx",
   "src/components/staff/requests-next/RequestsNextEmpty.tsx",
@@ -45,18 +89,18 @@ const NEW_FILES = [
   "src/components/staff/requests-next/RequestsNextPage.tsx", "src/components/staff/requests-next/RequestsNextLazy.tsx",
 ];
 
-/* ---------------------------------------------------------------- выбор вида: переключатель и только администратор */
+/* ---------------------------------------------------------------- один вид у каждой роли */
 
-test("«Сегодня»: настоящая страница рисует новый вид каждой роли (#1327): администратор с cookie и без, просмотр роли, продажи", () => {
-  const admin = pageToday.get("admin-cookie");
-  assert.match(admin, /data-testid="v3-operational-dashboard"/u);
-  assert.match(admin, /data-slot="stat-tile"/u, "плитки набора");
-  assert.match(admin, /data-slot="card"[^>]*id="today-band-sales-overdue"/u, "виджет группы продаж");
-  assert.match(admin, /data-slot="card"[^>]*id="today-band-admissions-overdue"/u, "виджет группы поступления");
-  assert.doesNotMatch(admin, /data-testid="queue-skeleton"/u);
-  for (const name of ["admin-no-cookie", "preview-cookie", "preview-no-cookie", "sales-cookie", "sales-no-cookie"]) {
-    assert.match(pageToday.get(name), WIDGETS, `${name}: новый вид`);
-    assert.match(pageToday.get(name), /data-testid="v3-operational-dashboard"/u, name);
+test("«Сегодня»: каждая роль получает страницу с числами; заголовок один, id и ключи строк не повторяются", () => {
+  for (const [name, { html, view, groups, props }] of today) {
+    assert.equal(count(html, /data-testid="v3-operational-dashboard"/gu), 1, name);
+    assert.equal(count(html, /<h1[ >]/gu), 1, `${name}: один h1`);
+    assert.ok(props.board.bands.length >= 3);
+    assert.deepEqual(Object.keys(view.numbers), props.board.bands, `${name}: число у каждой группы роли`);
+    assert.ok(count(html, /<table[ >]/gu) === (view.empty ? 0 : 1), `${name}: один список или честная пустота на его месте`);
+    const ids = [...html.matchAll(/\sid="([^"]+)"/gu)].map((match) => match[1]);
+    assert.equal(new Set(ids).size, ids.length, `${name}: id`);
+    for (const page of [view, ...Object.values(groups)]) assert.equal(new Set(keysOf(page)).size, page.rows.length, `${name}: ключи строк`);
   }
 });
 
@@ -122,47 +166,205 @@ test("«Заявки»: звонки — исход последнего зво�
   assert.match(html, /aria-describedby="[^"]*"/u);
 });
 
-/* ---------------------------------------------------------------- «Сегодня»: плитки честны, строки те же */
+/* ---------------------------------------------------------------- «Сегодня»: чей день (27.12.2026) */
 
-test("«Сегодня»: плитка на каждую группу, числа из чтения, «—» там, где числа нет; красное — только просроченное", () => {
-  const admin = nextToday.get("next-admin");
-  // Admin: продажи и поступление — два раздела, у каждого свои плитки. «Ждут вас» с числом: с 245 переписка не завышает его.
-  assert.deepEqual(tilesOf(sectionOf(admin, "sales")), ["Просрочено 1", "Сегодня 1", "Ждут вас 2", "Без следующего шага 1", "Ближайшие 14 дней 1"]);
-  assert.deepEqual(tilesOf(sectionOf(admin, "admissions")), ["Просрочено 1", "Сегодня 1", "Ждут вас 4", "Без следующего шага 1", "Ближайшие 14 дней 1"]);
-  const tiles = tilesOf(admin);
-  assert.equal(count(admin, /text-danger[^"]*t-figure|t-figure[^"]*text-danger/gu), 3, "красное число просроченного — по одному на раздел с просрочкой");
-  // Оговорки «Числа нет: часть переписок могла получить ответ» больше нет (сервер исправлен в 245).
-  assert.doesNotMatch(text(admin), /Числа нет: часть переписок/u);
-  // Название группы без даты: число дня стоит под заголовком страницы, а не в каждой плитке.
-  assert.doesNotMatch(tiles.join(" "), /26\.09/u);
-  assert.match(text(admin), /Суббота, 26 сентября/u);
-  // Неполное чтение: «—» у групп, которые от него зависят; сообщение о неполноте и его ссылка на виду.
-  const partial = nextToday.get("next-partial");
-  assert.match(partial, /data-testid="today-notices"/u);
-  assert.match(partial, /data-today-notice="error"/u);
-  assert.ok(count(partial, /нет данных/gu) >= 1, "плитки без числа показывают «—»");
-  assert.match(partial, /role="alert"/u);
-  for (const group of ["Просрочено", "Сегодня"]) assert.match(text(partial), new RegExp(group, "u"));
+test("«Сегодня» сотрудника: свой список, вкладок с людьми нет", () => {
+  const view = viewOf("employee");
+  assert.deepEqual(view.tabs, []);
+  assert.deepEqual(valuesOf(view), { overdue: "1", today: "1", calls: "3", waiting: "34", no_step: "1", upcoming: "0" });
+  // Своё и ничьи заявки; строк руководителя и второго продажника нет.
+  const foreign = [1, 2, 3, 4, 35].map((n) => `lead:${leadNo(n)}`);
+  const mine = today.get("employee").props.board;
+  assert.deepEqual(mine.departments, []);
+  assert.equal(mine.own.rows.some((row) => foreign.includes(row.key)), false);
+  assert.deepEqual(view.rows[0].cells, { Клиент: "Сезим Условнова", "Что сделать": "Позвонить после вебинара", Этап: "Лид квалифицирован", Срок: "прошёл 1 дн" });
 });
 
-test("«Сегодня»: строки в виджетах: задача — настоящая строка «Задач»", () => {
-  const admin = nextToday.get("next-admin");
-  assert.ok(count(admin, /data-kind="staff"/gu) >= 1, "рабочая задача рисуется строкой «Задач» с кругом завершения");
-  assert.match(admin, /aria-label="Завершить: /u);
-  assert.doesNotMatch(admin, /шаг просрочен/u, "шаг дела теперь задача: строки «шаг просрочен» у дел больше нет");
-  assert.equal(count(admin, /data-slot="card" data-size="default"/gu) >= 10, true, "виджеты — карточки набора, по группам каждого раздела");
+test("«Сегодня» руководителя продаж: один ряд вкладок — люди отдела, за ними ничьи заявки и свой список", () => {
+  const view = viewOf("head-sales");
+  assert.equal(view.tabs.length, 1);
+  assert.deepEqual(tabsOf(view), [["Весь отдел", 47], ["Динара О.", 0], ["Марат П.", 5], ["Эсен Н.", 0], ["Без ответственного", 35], ["Мой список", 7]]);
+  assert.equal(view.tabs[0].tabs[2].title, "Марат Примеров", "имя целиком — в подсказке");
+  assert.deepEqual(currentOf(view), ["Весь отдел"]);
+  // Открыт человек: его строки, отмечена его вкладка.
+  const person = viewOf("head-sales-person");
+  assert.deepEqual(currentOf(person), ["Марат П."]);
+  assert.equal(person.rows.length, 5);
 });
 
-test("«Сегодня»: пустой день говорит прежними словами; доски роли — кнопки шапки", () => {
-  const empty = text(nextToday.get("next-empty"));
-  assert.match(empty, /На сегодня всё/u);
-  assert.match(empty, /Ближайший срок — чт 01\.10/u);
-  const admissions = text(nextToday.get("next-empty-admissions"));
-  assert.match(admissions, /На сегодня всё/u);
-  // Решение владельца 30.10: воронки открываются из бокового меню, в шапке «Сегодня» их нет.
-  const admin = nextToday.get("next-admin");
-  assert.doesNotMatch(admin, /aria-label="Доски"/u);
-  assert.doesNotMatch(text(admin), /Воронка продаж|Воронка поступления/u);
+test("«Сегодня» руководителя ОЗО: кураторы и дела без куратора; лидов, заявок и перезвонов продаж нет", () => {
+  const view = viewOf("head-admissions");
+  assert.equal(view.tabs.length, 1);
+  assert.deepEqual(tabsOf(view), [["Весь отдел", 18], ["Бекболот П.", 7], ["Салтанат Н.", 0], ["Без куратора", 2], ["Мой список", 9]]);
+  const rows = Object.values(today.get("head-admissions").groups).flatMap((page) => page.rows);
+  assert.equal(rows.length, 18);
+  assert.equal(rows.some((row) => row.source === "leads" || row.source === "requests"), false);
+  assert.equal("calls" in view.numbers, false);
+  // Дело, которое ждёт, пока куратор его примет, видно и руководителю.
+  assert.equal(rows.find((row) => row.key === `student:${caseNo(11)}`)?.cells.Сотрудник, "Бекболот П.");
+});
+
+test("«Сегодня» администратора: сначала отделы без чисел, люди — вторым рядом и только в открытом отделе", () => {
+  const all = viewOf("admin");
+  assert.equal(all.tabs.length, 1);
+  assert.deepEqual(tabsOf(all), [["Все", null], ["Продажи", null], ["ОЗО", null], ["Рабочие задачи", null], ["Мой список", null]]);
+  const sales = viewOf("admin-sales");
+  assert.equal(sales.tabs.length, 2);
+  assert.deepEqual(tabsOf(sales, 1), [["Весь отдел", 40], ["Динара О.", 0], ["Марат П.", 5], ["Эсен Н.", 0], ["Без ответственного", 35]]);
+  assert.deepEqual(currentOf(sales), ["Продажи", "Весь отдел"]);
+  assert.deepEqual(currentOf(viewOf("admin-person")), ["Продажи", "Марат П."]);
+  // «Все» — это и продажи, и студенты, и рабочая задача того, кто не ведёт ни тех, ни других.
+  const owners = Object.values(today.get("admin").groups).flatMap((page) => page.rows.map((row) => row.cells.Сотрудник));
+  for (const owner of ["Марат П.", "Бекболот П.", "Улан Ч.", "Вы"]) assert.ok(owners.includes(owner), owner);
+});
+
+test("в отделе стоят все его сотрудники, даже без единого дела; второго администратора и чужих в нём нет", () => {
+  const names = (name, row = 0) => viewOf(name).tabs[row].tabs.map((tab) => tab.name);
+  // Эсен и Салтанат — новенькие без лидов, студентов и задач; Азиз — администратор, лид и студента назначить можно и ему.
+  assert.deepEqual(names("head-sales").filter((name) => name.endsWith(".")), ["Динара О.", "Марат П.", "Эсен Н."]);
+  assert.deepEqual(names("head-admissions").filter((name) => name.endsWith(".")), ["Бекболот П.", "Салтанат Н."]);
+  assert.deepEqual(names("admin-sales", 1).filter((name) => name.endsWith(".")), ["Динара О.", "Марат П.", "Эсен Н."]);
+  // Список сотрудников не прочитался: в отделе все, чью работу отдал сервер. Новенького не видно, зато ничья задача не пропала.
+  assert.deepEqual(tabsOf(viewOf("head-sales-unlisted")), [["Весь отдел", 48], ["Динара О.", 0], ["Марат П.", 5], ["Улан Ч.", 1], ["Без ответственного", 35], ["Мой список", 7]]);
+});
+
+test("список сотрудника у руководителя — те же строки и числа, что на его собственной странице", () => {
+  // Куратор: страница помещается целиком, поэтому сравнивается то, что видно.
+  const own = viewOf("curator");
+  const shown = viewOf("head-admissions-person");
+  assert.ok(own.rows.length > 0 && own.more === 0);
+  assert.deepEqual(shown.rows.map((row) => row.cells), own.rows.map((row) => row.cells));
+  assert.deepEqual(valuesOf(shown), valuesOf(own));
+  // Продажник: ничьи заявки стоят в его списке, а у руководителя — отдельной вкладкой; остальное совпадает.
+  const mine = today.get("employee").props.board.own;
+  const hers = today.get("head-sales").props.board.departments[0].lists.find((list) => list.name === "Марат Примеров");
+  assert.ok(hers.rows.length > 0);
+  assert.deepEqual(hers.rows.map((row) => row.key), mine.rows.filter((row) => row.source !== "requests").map((row) => row.key));
+});
+
+/* ---------------------------------------------------------------- «Сегодня»: числа и строки */
+
+test("число — ровно столько строк у группы; нажатое число оставляет в списке только её", () => {
+  for (const name of ["employee", "curator", "head-sales", "head-admissions", "admin"]) {
+    const { view, groups, props } = today.get(name);
+    const bandOf = new Map([...props.board.departments.flatMap((department) => department.lists), props.board.own].flatMap((list) => list.rows.map((row) => [row.key, row.band])));
+    assert.deepEqual(Object.keys(groups), Object.keys(view.numbers), name);
+    for (const [band, page] of Object.entries(groups)) {
+      const { value } = view.numbers[band];
+      assert.deepEqual(valuesOf(page), valuesOf(view), `${name}: сами числа от нажатия не меняются`);
+      if (value === "0") {
+        assert.deepEqual([keysOf(page), bandsWhere(page, (number) => number.pressed)], [keysOf(view), []], `${name}: ${band} пуста — открыто всё`);
+        continue;
+      }
+      assert.equal(page.rows.length + page.more, Number(value), `${name}: ${band}`);
+      assert.deepEqual(bandsWhere(page, (number) => number.pressed), [band], `${name}: нажато одно число`);
+      assert.ok(page.rows.every((row) => bandOf.get(row.key) === band), `${name}: в списке только ${band}`);
+    }
+    assert.equal(view.rows.length + view.more, Object.values(valuesOf(view)).reduce((sum, value) => sum + Number(value), 0), `${name}: без нажатого числа — всё сразу`);
+  }
+});
+
+test("открытая группа остаётся в адресах вкладок, а у имён стоит её число: видно, у кого сколько", () => {
+  const { overdue } = today.get("head-sales").groups;
+  assert.deepEqual(tabsOf(overdue), [["Весь отдел", 3], ["Динара О.", 0], ["Марат П.", 1], ["Эсен Н.", 0], ["Без ответственного", 0], ["Мой список", 2]]);
+  const groupsIn = (view) => new Set(view.tabs[0].tabs.map(({ href }) => new URLSearchParams(new URL(href, "https://crm.test").hash.slice(1)).get("group")));
+  assert.deepEqual(groupsIn(overdue), new Set(["overdue"]));
+  // У Марата в «Ждут» никого: открыты все его строки, а выбранная группа помнится — у следующего она откроется снова.
+  const none = viewOf("head-sales-person-waiting");
+  assert.deepEqual([none.rows.length, bandsWhere(none, (number) => number.pressed), groupsIn(none)], [5, [], new Set(["waiting"])]);
+  assert.deepEqual(tabsOf(none).filter(([, number]) => number > 0), [["Весь отдел", 34], ["Без ответственного", 34]]);
+});
+
+test("ноль — не кнопка; красное — только непустое «Просрочено»", () => {
+  for (const [name, { view }] of today) {
+    assert.deepEqual(bandsWhere(view, (number) => !number.button), bandsWhere(view, (number) => number.value === "0"), `${name}: не нажимается только ноль`);
+    assert.deepEqual(bandsWhere(view, (number) => number.red), /^[1-9]/u.test(view.numbers.overdue.value) ? ["overdue"] : [], `${name}: красное`);
+  }
+  assert.equal(viewOf("employee").numbers.overdue.red, true);
+  assert.equal(viewOf("empty").numbers.overdue.red, false);
+});
+
+test("неполное чтение: «—» вместо числа у зависящих от него групп, предупреждение и ссылка — на виду", () => {
+  const partial = viewOf("partial");
+  assert.deepEqual(valuesOf(partial), { overdue: "1", today: "1", waiting: "—", no_step: "—", upcoming: "0" });
+  assert.deepEqual(partial.notices.map(({ kind, source }) => [kind, source]), [["partial", "handoffs"], ["error", "chats"]]);
+  assert.match(today.get("partial").html, /<div role="alert"[^>]*data-testid="today-notices"/u);
+  assert.ok(partial.rows.length > 0, "прочитанное видно");
+  // Руководителю доска отдана не целиком: чисел нет ни над списком, ни у имён, и смотреть всё зовут на всю доску, а не на свои лиды.
+  const head = today.get("head-partial");
+  assert.ok(Object.values(valuesOf(head.view)).every((value) => value === "—"));
+  assert.ok(tabsOf(head.view).every(([, number]) => number === null));
+  assert.match(head.html, /href="\/pipeline\?assignment=all"/u);
+});
+
+test("строка ведёт на свою запись; «Назначить» — только у ничьих строк и называет, кому назначают", () => {
+  const { groups, view } = today.get("head-sales");
+  const rows = [...view.rows, ...Object.values(groups).flatMap((page) => page.rows)];
+  assert.ok(rows.some((row) => row.assign) && rows.some((row) => !row.assign));
+  for (const row of rows) {
+    assert.equal(row.assign !== null, row.source === "requests", row.name);
+    assert.ok(row.href.includes(row.key.split(":")[1]), `${row.name}: ${row.href}`);
+  }
+  const [request] = groups.waiting.rows;
+  assert.deepEqual(request.assign, { label: `Назначить ответственного: ${request.name}`, href: `/pipeline?lead=${request.key.slice("lead:".length)}` });
+  // У руководителя ОЗО так назначают куратора.
+  const uncurated = today.get("head-admissions").groups.waiting.rows.filter((row) => row.assign);
+  assert.deepEqual(uncurated.map((row) => row.name), ["Жанна Вводная", "Лейла Тестовая"]);
+  assert.equal(uncurated[0].assign.href, `/profile?view=needs_curator&open=${caseNo(12)}`);
+  // Назначать может и тот, кто отделом не руководит: ничьи заявки стоят в его собственном списке.
+  const own = today.get("sales-manager").groups.waiting.rows.filter((row) => row.source === "requests");
+  assert.ok(own.length > 0 && own.every((row) => row.assign));
+  // Кто не назначает, тому и кнопки нет.
+  assert.equal(count(today.get("employee").html + today.get("curator").html, /data-today-assign/gu), 0);
+});
+
+test("открыто несколько людей или ничьё — в строке «Сотрудник», один — «Этап» клиента", () => {
+  for (const name of ["head-sales", "head-admissions", "admin", "admin-sales", "admin-work", "head-sales-nobody"]) assert.ok(viewOf(name).columns.includes("Сотрудник") && !viewOf(name).columns.includes("Этап"), name);
+  for (const name of ["employee", "curator", "head-sales-person", "head-sales-own", "head-admissions-person", "admin-person"]) assert.ok(viewOf(name).columns.includes("Этап") && !viewOf(name).columns.includes("Сотрудник"), name);
+});
+
+test("первая колонка говорит, о ком строка: в продажах — клиент, у ОЗО — студент, в рабочих задачах — сама задача", () => {
+  assert.deepEqual(["head-sales", "admin-sales", "curator", "head-admissions"].map((name) => viewOf(name).columns[0]), ["Клиент", "Клиент", "Студент", "Студент"]);
+  // Название рабочей задачи и есть «что сделать», а этапа у неё нет: лишних колонок не стоит.
+  assert.deepEqual(viewOf("office").columns, ["Задача", "Срок"]);
+  assert.deepEqual(viewOf("admin-work").columns, ["Задача", "Сотрудник", "Срок"]);
+  assert.equal(viewOf("admin-work").tabs.length, 1, "человек с такими задачами один: второй ряд вкладок повторил бы первый");
+});
+
+test("ссылка на того, кого в отделе уже нет, и на неизвестную группу открывает весь отдел", () => {
+  const stale = viewOf("head-sales-stale");
+  assert.deepEqual(currentOf(stale), ["Весь отдел"]);
+  assert.deepEqual(bandsWhere(stale, (number) => number.pressed), []);
+  assert.deepEqual(keysOf(stale), keysOf(viewOf("head-sales")));
+});
+
+test("длинный список: первые десять строк и «Показать ещё» — сколько осталось", () => {
+  const nobody = viewOf("head-sales-nobody");
+  const [, total] = tabsOf(nobody).find(([name]) => name === "Без ответственного");
+  assert.equal(nobody.rows.length, 10);
+  assert.equal(nobody.more, total - 10);
+  assert.equal(viewOf("head-sales-person").more, 0, "короткий список — без кнопки");
+});
+
+test("перезвон называет клиента и тогда, когда звонить смотрящему нельзя; «Позвонить» — только с открытым набором", () => {
+  const dials = (name) => [...today.get(name).html.matchAll(/<button [^>]*data-testid="v3-dial-button"[^>]*>/gu)].map(([tag]) => attr(tag, "aria-label"));
+  for (const name of ["admin-calls", "admin-calls-dial"]) {
+    const [call, , missed] = viewOf(name).rows;
+    assert.deepEqual([call.name, call.cells["Что сделать"], call.cells.Срок], ["Бермет Вымыслова", "Перезвонить клиенту", "сегодня 15:30"], name);
+    assert.equal(missed.name, "Перезвонить клиенту: недозвон", `${name}: чей это лид, база не сказала — строка остаётся без клиента`);
+  }
+  assert.deepEqual(dials("admin-calls"), []);
+  assert.deepEqual(dials("admin-calls-dial"), ["Позвонить: Бермет Вымыслова", "Позвонить: Номер +996 ••• 00 01 23"]);
+  // Этап клиента — тоже его, а не задачи.
+  assert.equal(viewOf("head-sales-person").rows.find((row) => row.name === "Бермет Вымыслова").cells.Этап, "Назначена встреча");
+});
+
+test("пустой день: «На сегодня всё» и одно главное действие роли; у сотрудника, чей список открыл руководитель, действия нет", () => {
+  for (const [name, links] of [["empty", ["/pipeline"]], ["empty-admissions", ["/profile"]], ["head-sales-quiet", []]]) {
+    const { empty, rows } = viewOf(name);
+    assert.match(empty.words, /На сегодня всё/u, name);
+    assert.deepEqual([empty.links, rows], [links, []], name);
+  }
 });
 
 /* ---------------------------------------------------------------- устройство: виджеты набора, короткие файлы, токены */
@@ -176,23 +378,13 @@ test("новые файлы короче 150 строк, собраны из н�
     assert.doesNotMatch(source, /text-fg\/\d|bg-[a-z-]+\/\d|opacity-/u, `${file}: без прозрачности`);
     assert.doesNotMatch(source, /dark:/u, `${file}: CRM только светлая`);
   }
-  assert.match(read("src/components/staff/today-next/TodayBandWidget.tsx"), /WidgetCard/u);
-  assert.match(read("src/components/staff/today-next/TodayTiles.tsx"), /StatTile/u);
   assert.match(read("src/components/staff/requests-next/RequestsNextTable.tsx"), /DataTable[\s\S]*DetailSheet/u);
   assert.match(read("src/components/staff/requests-next/RequestsNextView.tsx"), /SectionTabs/u);
   assert.match(read("src/components/staff/requests-next/RequestsNextTable.tsx"), /^"use client";/u);
   assert.match(read("src/components/staff/today-next/TodayDashboard.tsx"), /^"use client";/u);
 });
 
-test("страницы всегда рисуют новый вид (#1327), читают и проверяют права как прежде", () => {
-  const main = read("src/app/(staff)/main/page.tsx");
-  assert.doesNotMatch(main, /isNextUi/u);
-  // Новый вид подгружается лениво и не импортируется статически.
-  assert.match(main, /return <TodayNextLazy queue=\{todayQueueSummary\(queue\)\} sections=\{sections\} headed=\{headed\} nowIso=\{now\.toISOString\(\)\} mainAction=\{mainAction\} dial=\{dial\} taskLeads=\{taskLeads\} permissions=\{permissions\} \/>;/u);
-  assert.doesNotMatch(main, /from "@\/components\/staff\/today-next\/Today(Next|Dashboard)"|from "@\/components\/kit"/u, "виджеты нового вида в первую загрузку страницы не входят");
-  assert.doesNotMatch(main, /<PartShell|<TodayScreen/u, "прежнего вида нет");
-  assert.match(main, /const taskLeads = dial\.status === "ready"\s*\? await readTodayTaskLeads\(actor, \{ bands: sections\.flatMap\(\(section\) => section\.queue\.bands\) \}, await early\.taskLeads\)\s*: null;/u, "чтения прежние, лиды перезвонов начаты раньше (одно чтение, миграция 367)");
-  assert.match(main, /buildTodaySections\(reads, now, access\.role\)/u, "разделы по роли");
+test("«Заявки» всегда рисуют новый вид (#1327), читают и проверяют права как прежде", () => {
   const requests = read("src/app/(staff)/requests/page.tsx");
   assert.doesNotMatch(requests, /isNextUi/u);
   assert.match(requests, /return \(\s*<ManualLeadDisclosure>\s*<RequestsNextLazy/u);
@@ -202,17 +394,15 @@ test("страницы всегда рисуют новый вид (#1327), чи
   assert.match(requests, /const \[read, owners, dial\] = await Promise\.all\(\[/u, "чтения прежние");
 });
 
-test("ленивые входы нового вида: «use client» и подгрузка настоящего вида, свойства страницы доходят целиком", () => {
-  const today = read("src/components/staff/today-next/TodayNextLazy.tsx");
-  assert.match(today, /^"use client";/u);
-  assert.match(today, /dynamic\(\(\) => import\("\.\/TodayNextPage"\)\.then\(\(module\) => module\.TodayNextPage\)\.catch\(onScreenLoadFailed\)\)/u);
+// Ленивый вход «Сегодня» проверяет поведением tests/ui-next-lazy.test.mjs, а разметка выше — это он со свойствами настоящей страницы.
+test("ленивые входы «Заявок»: «use client» и подгрузка настоящего вида, свойства страницы доходят целиком", () => {
   const requests = read("src/components/staff/requests-next/RequestsNextLazy.tsx");
   assert.match(requests, /^"use client";/u);
   assert.match(requests, /import\("\.\/RequestsNextPage"\)\.then\(\(module\) => module\.RequestsNextPage\)/u);
   assert.match(requests, /import\("\.\/RequestsNextPage"\)\.then\(\(module\) => module\.RequestsNextInvalid\)/u);
   // Свойства, которые страница отдаёт ленивому входу, проходят границу сервер → клиент: данные, а не функции и объекты классов.
   // Это проверяет сам стенд на настоящей странице (`tests/e2e/flight-props.cjs`): он бросает, а не пропускает.
-  assert.ok(pageToday.has("admin-cookie") && requestsNextPropsChecked, "стенды проверили свойства ленивых входов");
+  assert.ok(requestsNextPropsChecked, "стенд проверил свойства ленивых входов");
 });
 
 test("список карточек телефона занимает одну колонку: длинное слово не раздвигает карточки за экран", () => {
@@ -251,56 +441,32 @@ test("«Заявки»: в пустой очереди одно вторично
   assert.match(read("src/components/kit/KeyFacts.tsx"), /2: "grid-cols-1 @md:grid-cols-2"/u, "две колонки только от 28rem блока");
 });
 
-test("«Сегодня»: клавиатура очереди ↑/↓ — по всей сетке виджетов (с «Показать ещё»), строки виджета двухстрочные, плитки — по числу групп", () => {
-  const admin = nextToday.get("next-admin");
-  const region = admin.slice(admin.indexOf('data-today-queue=""'));
-  assert.equal(count(admin, /data-queue-list=/gu), 3, "область очереди — сетка каждого раздела (продажи, поступление, рабочие задачи)");
-  assert.ok(region.indexOf("data-queue-list") < region.indexOf('id="today-band-'), "область объемлет виджеты раздела");
-  assert.doesNotMatch(region.slice(region.indexOf("<ul")), /<ul[^>]*data-queue-list/u, "не на списке строк: кнопка «Показать ещё» стоит вне него");
-  // Строки виджета — без широкой раскладки от 32rem.
-  assert.equal(count(region, /@min-\[32rem\]/gu), 0, "в виджетах нет широкой сетки строки");
-  // Плитки: на каждую группу при нескольких группах; у единственной группы и у пустого дня с названным сроком — нет.
-  assert.equal(tilesOf(admin).length >= 10, true, "у каждого раздела свои плитки");
-  assert.match(admin, /data-testid="today-tiles"/u);
-  assert.match(admin, /md:grid-cols-\[repeat\(auto-fit,minmax\(11rem,1fr\)\)\]/u);
-  for (const name of ["next-empty", "next-empty-admissions"]) assert.doesNotMatch(nextToday.get(name), /data-testid="today-tiles"/u, `${name}: плиток нет`);
-  assert.match(text(nextToday.get("next-empty")), /Ближайший срок — чт 01\.10/u, "срок назван один раз, в панели");
-  assert.match(read("src/components/staff/today-next/TodayBandWidget.tsx"), /stacked/u);
-});
-
 /* ---------------------------------------------------------------- «Сегодня» по роли (06.11.2026) */
 
 test("«Сегодня» куратора: его студенты, документы на проверке и задачи; перезвонов и заявок продаж нет", () => {
-  const curator = nextToday.get("next-curator");
-  assert.equal(count(curator, /data-today-section="/gu), 1, "один раздел — без заголовка");
-  assert.doesNotMatch(curator, /<h2 id="today-section-/u);
-  assert.match(text(curator), /Проверить документы/u);
-  assert.match(text(curator), /на проверке: 3 документа/u);
-  assert.match(text(curator), /на проверке: 1 документ/u);
-  assert.match(curator, /href="\/profile\?case=dddddddd-2222-4222-8222-000000000021&amp;tab=documents"/u, "строка ведёт на вкладку «Документы» студента");
-  assert.doesNotMatch(text(curator), /Перезвонить клиенту|Нет ответственного|Новая заявка/u);
-  assert.equal(count(curator, /data-today-source="(leads|requests)"/gu), 0);
-  assert.equal(count(curator, /data-today-assign/gu), 0);
+  const { html, view, props } = today.get("curator");
+  assert.deepEqual(view.tabs, []);
+  assert.equal("calls" in view.numbers, false);
+  assert.deepEqual([...new Set(view.rows.map((row) => row.source))].sort(), ["chats", "handoffs", "students", "tasks"]);
+  // Перезвон продаж назначен ему, но показывать его здесь нечего.
+  assert.equal(props.board.own.rows.some((row) => /^Перезвонить клиенту/u.test(row.title)), false);
+  assert.doesNotMatch(text(html), /Перезвонить клиенту|Новая заявка/u);
+  const documents = view.rows.find((row) => row.key === `docs:${caseNo(21)}`);
+  assert.equal(documents.href, `/profile?case=${caseNo(21)}&tab=documents`, "строка ведёт на вкладку «Документы» студента");
+  assert.match(documents.cells["Что сделать"], /3 документа/u);
+  // Переписка чужого студента — не его дело.
+  assert.deepEqual(view.rows.filter((row) => row.source === "chats").map((row) => row.key), [`chat:${caseNo(13)}`]);
 });
 
-test("«Сегодня» администратора: продажи и «Студенты и документы» раздельно, у заявок без ответственного — «Назначить»", () => {
-  const both = nextToday.get("next-both");
-  assert.deepEqual([...both.matchAll(/<h2 id="today-section-(\w+)"[^>]*>([^<]+)</gu)].map((match) => [match[1], match[2]]),
-    [["sales", "Продажи"], ["admissions", "Студенты и документы"], ["work", "Рабочие задачи"]]);
-  const sales = sectionOf(both, "sales");
-  assert.match(text(sales), /Перезвонить клиенту/u, "перезвон — в продажах");
-  assert.doesNotMatch(text(sectionOf(both, "admissions")), /Перезвонить клиенту|Новая заявка/u);
-  assert.match(text(sectionOf(both, "admissions")), /Проверить документы/u);
-  assert.equal(count(sales, /data-today-assign/gu), 2, "«Назначить» у каждой из двух заявок без ответственного");
-  assert.match(sales, /aria-label="Назначить ответственного: Эльмира Формова"/u);
-  const assignTag = [...sales.matchAll(/<a [^>]*data-today-assign[^>]*>/gu)].map((match) => match[0]).find((tag) => tag.includes("Эльмира Формова"));
-  assert.match(assignTag, /href="\/pipeline\?lead=ffffffff-3333-4333-8333-000000000006"/u);
-  // Идентификаторы виджетов разных разделов не совпадают, плитки ведут к своему разделу.
-  const ids = [...both.matchAll(/id="(today-band-[\w-]+)"/gu)].map((match) => match[1]);
-  assert.equal(new Set(ids).size, ids.length);
-  assert.match(both, /aria-label="Числа: Продажи"/u);
-});
-
-test("«Сегодня» просмотра роли: «Поступление» — как у куратора, без продаж", () => {
-  assert.match(read("src/lib/v3/today-source.ts"), /role: Object\.freeze\(\{ sales, admissions: students \}\)/u);
+test("«Сегодня» в просмотре роли: одна страница роли без отделов и без действий; что роли не отдаётся, сказано словами", () => {
+  for (const [name, sources] of [["preview-sales", ["tasks"]], ["preview-admissions", ["chats", "students", "tasks"]]]) {
+    const { html, view, props } = today.get(name);
+    assert.deepEqual(view.tabs, [], name);
+    assert.deepEqual([...new Set(view.rows.map((row) => row.source))].sort(), sources, name);
+    assert.deepEqual([props.permissions.preview, props.permissions.admin], [true, false], name);
+    assert.equal(count(html, /aria-label="(?:Завершить|Действия)/gu), 0, `${name}: действий нет`);
+  }
+  assert.deepEqual(viewOf("preview-sales").notices.map(({ kind, source }) => [kind, source]), [["preview", "leads"]]);
+  assert.deepEqual(viewOf("preview-admissions").notices, []);
+  assert.equal("calls" in viewOf("preview-admissions").numbers, false, "«Поступление» — без звонков продаж");
 });

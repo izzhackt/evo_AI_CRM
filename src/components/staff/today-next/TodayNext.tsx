@@ -2,15 +2,17 @@ import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 import { EmptyState } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
-import type { TodayLink, TodayNotice, TodayQueue, TodayQueueSummary, TodaySectionView } from "@/lib/v3/today-queue";
+import type { TodayLink, TodayNotice, TodayQueueSummary } from "@/lib/v3/today-queue";
+import type { TodayBoard } from "@/lib/v3/today-team";
+import type { TodayTaskLead } from "@/lib/v3/today-view";
 
 import { QUEUE_QUIET_LINK } from "../queue/QueueStates";
 import type { TaskRowPermissions } from "../tasks/TaskQueueRow";
 import { TodayDashboard } from "./TodayDashboard";
 
 /**
- * Сбой и неполное чтение источника остаются на виду над виджетами: что не так и одна ссылка («Повторить» или
- * где посмотреть всё). Остальные источники видны как были; слова и ссылки те же, что в прежнем виде.
+ * Сбой и неполное чтение источника остаются на виду над числами: что не так и одна ссылка («Повторить» или
+ * где посмотреть всё). Остальные источники видны как были.
  */
 function Notices({ notices }: Readonly<{ notices: readonly TodayNotice[] }>) {
   const failed = notices.some((notice) => notice.kind === "error");
@@ -26,66 +28,38 @@ function Notices({ notices }: Readonly<{ notices: readonly TodayNotice[] }>) {
   );
 }
 
-/** Честная пустота дня: что именно пусто и одно подходящее действие или ближайший срок. */
-function Empty({ queue, mainAction }: Readonly<{ queue: TodayQueueSummary; mainAction: TodayLink | null }>) {
-  const link = mainAction ? <Button variant="outline" asChild><IntentPrefetchLink href={mainAction.href}>{mainAction.label}</IntentPrefetchLink></Button> : null;
-  const nearest = queue.nearest ? (
-    <p className="t-body-compact text-fg-2">
-      Ближайший срок — {queue.nearest.weekday} <time dateTime={queue.nearest.day} className="font-mono tabular-nums">{queue.nearest.date}</time>
-    </p>
-  ) : null;
-  const empty = !queue.applicable
-    ? <EmptyState title="Для вашей роли здесь пока нет очереди." action={link} />
-    : queue.actionEmpty
-      ? queue.complete
-        ? <EmptyState title="На сегодня всё" description={queue.emptyNote ?? undefined} action={nearest ?? link} />
-        : <EmptyState title="В прочитанной части на сегодня ничего нет." description={queue.emptyNote ?? undefined} />
-      : null;
-  return empty ? <div role="status" className="rounded-card border border-border bg-surface" data-testid="queue-empty">{empty}</div> : null;
+/** Честная пустота на месте списка: что именно пусто и, на своей странице, одно подходящее действие. */
+function Empty({ queue, action }: Readonly<{ queue: TodayQueueSummary; action: TodayLink | null }>) {
+  const link = action ? <Button variant="outline" asChild><IntentPrefetchLink href={action.href}>{action.label}</IntentPrefetchLink></Button> : null;
+  return (
+    <div role="status" className="rounded-card border border-border bg-surface" data-testid="queue-empty">
+      {!queue.applicable ? <EmptyState title="Для вашей роли здесь пока нет очереди." action={link} />
+        : queue.complete ? <EmptyState title="На сегодня всё" action={link} />
+          : <EmptyState title="В прочитанной части на сегодня ничего нет." />}
+    </div>
+  );
 }
 
 /**
- * Плитки нужны, когда групп несколько: у единственной группы число и так видно в её виджете, а у пустого дня
- * ближайший срок уже назван в панели «На сегодня всё» (три раза один факт в трёх размерах — лишнее).
+ * «Сегодня»: числа групп и один список под ними. Страница одна для всех: сотрудник видит своё, руководитель и администратор — те же
+ * списки своих людей вместе, а выбирают их вкладки в шапке (`TodayTabs`).
  */
-function showTiles(queue: TodayQueue): boolean {
-  if (queue.bands.length < 2) return false;
-  return !(queue.applicable && queue.actionEmpty && queue.complete && queue.nearest);
-}
-
-/**
- * «Сегодня» нового вида: ряд плиток с числами групп и под ним виджеты групп по срочности. Данные, группы, числа,
- * слова строк и их действия те же, что у прежнего вида (`TodayScreen`): меняется только расстановка.
- */
-export function TodayNext({
-  queue,
-  sections,
-  headed,
-  nowIso,
-  permissions,
-  mainAction,
-  dial = null,
-  taskLeads = null,
-}: Readonly<{
-  /** Вся очередь без строк: предупреждения источников и пустой день. Строки — в разделах. */
+export function TodayNext({ queue, board, nowIso, permissions, mainAction, dial = null, taskLeads = null }: Readonly<{
+  /** Своя очередь без строк: предупреждения источников и пустой день. Строки — в списках. */
   queue: TodayQueueSummary;
-  /** Разделы по роли (`buildTodaySections`): продажи и сопровождение студентов отдельно. */
-  sections: readonly TodaySectionView[];
-  headed: boolean;
+  board: TodayBoard;
   nowIso: string;
   permissions: TaskRowPermissions;
   /** Главное действие роли для пустого дня; null — у роли его нет. */
   mainAction: TodayLink | null;
   dial?: DialOptions | null;
-  taskLeads?: Readonly<Record<string, Readonly<{ leadId: string; name: string; href: string }>>> | null;
+  taskLeads?: Readonly<Record<string, TodayTaskLead>> | null;
 }>) {
+  const empty = <Empty queue={queue} action={board.departments.length ? null : mainAction} />;
   return (
     <>
       {queue.notices.length ? <Notices notices={queue.notices} /> : null}
-      <Empty queue={queue} mainAction={mainAction} />
-      {sections.length ? (
-        <TodayDashboard sections={sections} headed={headed} tiles={(section) => showTiles(section.queue)} nowIso={nowIso} permissions={permissions} dial={dial} taskLeads={taskLeads} />
-      ) : null}
+      {queue.applicable ? <TodayDashboard board={board} today={queue.today} nowIso={nowIso} permissions={permissions} dial={dial} taskLeads={taskLeads} empty={empty} /> : empty}
     </>
   );
 }

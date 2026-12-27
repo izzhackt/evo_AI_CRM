@@ -15,12 +15,15 @@ const useLinkStatus: () => Readonly<{ pending: boolean }> =
 /**
  * Ссылка вкладки-вида (`QueueViewTabs`): пока сервер отвечает, на ней крутится значок загрузки, а повторное нажатие (на
  * открывающуюся вкладку или на ту, где уже стоишь) нового запроса не шлёт. Нажатия с клавишами (новая вкладка браузера) —
- * как у обычной ссылки.
+ * как у обычной ссылки. С `onSelect` данные вкладки уже на странице: она переключает на месте, без запроса к серверу и без
+ * подгрузки заранее, но остаётся ссылкой с адресом.
  */
-export function QueueTabLink({ href, current, className, children }: Readonly<{
+export function QueueTabLink({ href, current, className, title, onSelect, children }: Readonly<{
   href: string;
   current: boolean;
   className: string;
+  title?: string;
+  onSelect?: () => void;
   children: ReactNode;
 }>) {
   const pending = useRef(false);
@@ -28,11 +31,15 @@ export function QueueTabLink({ href, current, className, children }: Readonly<{
     <Link
       href={href}
       scroll={false}
+      prefetch={onSelect ? false : undefined}
+      title={title}
       aria-current={current ? "page" : undefined}
       className={className}
       onClick={(event) => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        if (isRepeatTabClick({ pending: pending.current, href, here: window.location })) event.preventDefault();
+        const repeat = onSelect ? current : isRepeatTabClick({ pending: pending.current, href, here: window.location });
+        if (repeat || onSelect) event.preventDefault();
+        if (!repeat) onSelect?.();
       }}
     >
       {children}

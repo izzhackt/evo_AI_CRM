@@ -7,10 +7,13 @@ import { isStaffPreview, staffCan, staffCanSalesTab, staffHasPermission, staffPr
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { salesReportRedirectHref } from "@/lib/sales-register-navigation";
 import { v3SectionTitle } from "@/lib/v3/navigation";
-import { buildTodaySections, todayQueueSummary } from "@/lib/v3/today-queue";
+import { TODAY_WINDOW, todayQueueSummary } from "@/lib/v3/today-queue";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
 import { prefetchTodayTaskLeads, readTodayTaskLeads, type TodayTaskLeadPrefetch } from "@/lib/v3/telephony-task-leads-source";
 import { readTodayQueue, todayLinks } from "@/lib/v3/today-source";
+import { buildTodayBoard } from "@/lib/v3/today-team";
+import { todayItemsByView } from "@/lib/v3/today-view";
+import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -49,33 +52,33 @@ export default async function MainPart({
   if (query.view === "sales" && canReadSales) return <SalesTabView actor={actor} query={query} home="today" />;
 
   const now = new Date();
+  const today = dayInOrganizationTimezone(now);
   // «Позвонить» (Телефония, T7) читается рядом с очередью: сбой или выключенный набор — просто без кнопок.
   // Набор открыт этому сотруднику — значит, вкладка «Звонки» в «Заявках» точно читается: звонок с неизвестного номера открывает её.
   // Это лишь часть случаев: вкладке хватает включённого интерфейса телефонии, а набору ещё нужны право звонить и отсутствие паузы,
   // поэтому у сотрудника без набора звонок открывается, как раньше, в панели доски (там нет «Взять себе»).
   const dialRead = readDialOptions(actor);
-  // Лиды задач-перезвонов читаются одним запросом и стартуют, как только прочитан источник задач (и известно, что набор открыт),
-  // а не после всей очереди: остальные источники (доска продаж) идут дольше и это чтение не задерживают.
-  const early: { taskLeads: Promise<TodayTaskLeadPrefetch | null> | null } = { taskLeads: null };
-  const [{ access, reads }, dial] = await Promise.all([
+  // Лиды задач-перезвонов читаются одним запросом и стартуют, как только прочитан источник задач, а не после всей очереди:
+  // остальные источники (доска продаж) идут дольше и это чтение не задерживают.
+  const early: { taskLeads: TodayTaskLeadPrefetch | null } = { taskLeads: null };
+  const [read, dial] = await Promise.all([
     readTodayQueue(actor, {
       now,
       callsTab: dialRead.then((options) => options.status === "ready"),
-      onSourceRead: (read) => {
-        if (read.source !== "tasks" || (read.state !== "complete" && read.state !== "partial")) return;
-        early.taskLeads = dialRead.then((options) => (options.status === "ready" ? prefetchTodayTaskLeads(actor, read.items) : null), () => null);
+      onSourceRead: (source) => {
+        if (source.source === "tasks" && (source.state === "complete" || source.state === "partial")) early.taskLeads = prefetchTodayTaskLeads(actor, source.items, today);
       },
     }),
     dialRead,
   ]);
-  // «Сегодня» по роли (06.11.2026): продажи и сопровождение студентов — отдельные разделы; куратор без продаж видит своих студентов.
-  const { queue, sections, headed } = buildTodaySections(reads, now, access.role);
-  // Задача «Перезвонить клиенту» несёт лид: строка называет клиента, пока набор открыт этому сотруднику (иначе — как раньше).
-  const taskLeads = dial.status === "ready"
-    ? await readTodayTaskLeads(actor, { bands: sections.flatMap((section) => section.queue.bands) }, await early.taskLeads)
-    : null;
+  // «Сегодня» по роли (06.11.2026): куратор без продаж видит своих студентов. По людям (27.12.2026): руководителю и администратору —
+  // те же списки, что у самих сотрудников отдела, вместе и по одному.
+  const { queue, board } = buildTodayBoard(read, now);
+  // Задача «Перезвонить клиенту» несёт лид: строка называет клиента и его этап. Нет права на лид — строка остаётся без клиента.
+  const refs = await readTodayTaskLeads(actor, todayItemsByView(board, today, TODAY_WINDOW), early.taskLeads);
+  const taskLeads = Object.fromEntries(Object.entries(refs).map(([key, lead]) => [key, { ...lead, stage: read.stages.get(lead.leadId) ?? null }]));
   const preview = isStaffPreview(actor);
-  const { mainAction } = todayLinks(actor, access, { canReadReport });
+  const { mainAction } = todayLinks(actor, read.access, { canReadReport });
   const permissions = {
     actorMembershipId: actor.membershipId,
     admin: actor.systemRole === "admin" && !preview,
@@ -86,6 +89,6 @@ export default async function MainPart({
     caseAssign: staffHasPermission(actor, "task.assign"),
   };
 
-  // «Новый вид» (единственный вид, #1327): виджеты вместо ленты.
-  return <TodayNextLazy queue={todayQueueSummary(queue)} sections={sections} headed={headed} nowIso={now.toISOString()} mainAction={mainAction} dial={dial} taskLeads={taskLeads} permissions={permissions} />;
+  // «Новый вид» (единственный вид, #1327): числа и один список под ними.
+  return <TodayNextLazy queue={todayQueueSummary(queue)} board={board} nowIso={now.toISOString()} mainAction={mainAction} dial={dial} taskLeads={taskLeads} permissions={permissions} />;
 }

@@ -5,12 +5,12 @@ import { readStaffTaskLeadContext, readStaffTaskLeadRefs, STAFF_TASK_LEAD_REFS_L
 import { isCallbackTaskTitle } from "./telephony-dial.ts";
 import { callerDisplayName } from "./wording.ts";
 import type { QueueTask } from "./task-queue.ts";
-import { todayVisibleCount, type TodayItem, type TodayQueue } from "./today-queue.ts";
+import { compareTodayItems, type TodayItem } from "./today-queue.ts";
 
 /**
  * Чей лид у рабочей задачи («Телефония Beeline KG», срез T8: задача «Перезвонить клиенту» несёт лид).
  * Строка «Сегодня» и «Задач» и панель задачи называют клиента и дают позвонить. Панель одной задачи читает
- * `staff_task_lead_context` под сессией сотрудника; строки списков — ОДНИМ чтением `staff_task_lead_refs_v1` (миграция 367),
+ * `staff_task_lead_context` под сессией сотрудника; строки списков — чтением многих сразу, `staff_task_lead_refs_v1` (миграция 367),
  * которое внутри вызывает те же `staff_task_context` и `staff_task_lead_context`: чужой лид или закрытая задача не
  * отдают имени. Любой сбой — задача остаётся как была.
  */
@@ -32,33 +32,20 @@ export async function readLeadRef(actor: ActivePlatformActor, leadId: string): P
 }
 
 /**
- * Лиды рабочих задач по ключу строки одним чтением базы (не больше `STAFF_TASK_LEAD_REFS_LIMIT` задач); у задачи без лида
- * и у задачи или лида, которых сотрудник не читает, записи нет. Сбой чтения — пустой ответ: строки остаются без клиента.
+ * Лиды рабочих задач по ключу строки: одно чтение базы на каждые `STAFF_TASK_LEAD_REFS_LIMIT` задач, чтения идут рядом. У задачи
+ * без лида и у задачи или лида, которых сотрудник не читает, записи нет. Чтение не удалось — без клиента остаются только его строки.
  */
 export async function readTaskLeadRefs(actor: ActivePlatformActor, tasks: readonly Readonly<{ key: string; id: string }>[]): Promise<Readonly<Record<string, TaskLeadRef>>> {
-  if (tasks.length === 0) return Object.freeze({});
-  try {
-    // The database refuses repeated ids (22023): each task is asked once; a repeated row shares the answer.
-    const ids = [...new Set(tasks.map((task) => task.id.toLowerCase()))].slice(0, STAFF_TASK_LEAD_REFS_LIMIT);
-    const refs = await readStaffTaskLeadRefs(actor, ids);
-    const byTask = new Map<string, StaffTaskLeadRef>(refs.map((ref) => [ref.taskId, ref]));
-    return Object.freeze(Object.fromEntries(tasks.flatMap((task): [string, TaskLeadRef][] => {
-      const ref = byTask.get(task.id.toLowerCase());
-      return ref ? [[task.key, Object.freeze({ leadId: ref.leadId, name: callerDisplayName(ref.clientDisplayName, ref.clientPhone), href: leadCardHref(ref.leadId) })]] : [];
-    })));
-  } catch {
-    return Object.freeze({});
-  }
+  // The database refuses repeated ids (22023): each task is asked once; a repeated row shares the answer.
+  const ids = [...new Set(tasks.map((task) => task.id.toLowerCase()))];
+  const pages = Array.from({ length: Math.ceil(ids.length / STAFF_TASK_LEAD_REFS_LIMIT) }, (_, page) => ids.slice(page * STAFF_TASK_LEAD_REFS_LIMIT, (page + 1) * STAFF_TASK_LEAD_REFS_LIMIT));
+  const refs = await Promise.all(pages.map((page) => readStaffTaskLeadRefs(actor, page).catch((): readonly StaffTaskLeadRef[] => [])));
+  const byTask = new Map(refs.flat().map((ref) => [ref.taskId, ref]));
+  return Object.freeze(Object.fromEntries(tasks.flatMap((task): [string, TaskLeadRef][] => {
+    const ref = byTask.get(task.id.toLowerCase());
+    return ref ? [[task.key, Object.freeze({ leadId: ref.leadId, name: callerDisplayName(ref.clientDisplayName, ref.clientPhone), href: leadCardHref(ref.leadId) })]] : [];
+  })));
 }
-
-/**
- * Лиды рабочих задач «Сегодня» по ключу строки (`staff:<id>`): только у задач-перезвонов самой телефонии
- * (`isCallbackTaskTitle`) — остальные рабочие задачи не читаются вовсе, на «Сегодня» это не лишние чтения базы.
- * Читаются только строки, видимые сразу (окно группы, `todayVisibleCount`), и не больше `TODAY_TASK_LEAD_CAP` по
- * порядку групп. Строки за «Показать ещё» и сверх предела читаются без клиента — это дальняя часть очереди, а не её начало.
- * Все они читаются ОДНИМ запросом к базе, а не двумя на задачу.
- */
-export const TODAY_TASK_LEAD_CAP = 15;
 
 /** Задача-перезвон телефонии, которую строка «Сегодня» несёт сама (`staff:<id>`). */
 function callbackTask(item: Pick<TodayItem, "key" | "task">): boolean {
@@ -67,8 +54,8 @@ function callbackTask(item: Pick<TodayItem, "key" | "task">): boolean {
 
 /**
  * Лиды, начатые заранее: страница стартует чтение, как только прочитан источник задач, не дожидаясь остальных источников и
- * сборки групп. Группы ещё не известны, поэтому берутся задачи-перезвоны источника по порядку (не больше
- * `TODAY_TASK_LEAD_PREFETCH_CAP`); `readTodayTaskLeads` потом оставляет из них ровно те, что видны, и дочитывает недостающие.
+ * сборки групп. Берутся задачи-перезвоны в том порядке, в каком их увидят (не больше `TODAY_TASK_LEAD_PREFETCH_CAP`);
+ * `readTodayTaskLeads` потом дочитывает недостающие.
  */
 export type TodayTaskLeadPrefetch = Readonly<{
   /** Ключи строк, для которых чтение начато. */
@@ -78,32 +65,39 @@ export type TodayTaskLeadPrefetch = Readonly<{
 }>;
 
 export const TODAY_TASK_LEAD_PREFETCH_CAP = 30;
+/** Сколько перезвонов страница называет по клиенту: каждую свою строку, а у руководителя — до 30 у каждого из десяти человек. */
+export const TODAY_TASK_LEAD_LIMIT = 300;
 
-export function prefetchTodayTaskLeads(actor: ActivePlatformActor, items: readonly TodayItem[]): TodayTaskLeadPrefetch {
-  const tasks = items.filter(callbackTask).slice(0, TODAY_TASK_LEAD_PREFETCH_CAP).map((item) => ({ key: item.key, id: item.task!.id }));
+export function prefetchTodayTaskLeads(actor: ActivePlatformActor, items: readonly TodayItem[], today: string): TodayTaskLeadPrefetch {
+  const tasks = items.filter(callbackTask).sort((left, right) => compareTodayItems(left, right, today))
+    .slice(0, TODAY_TASK_LEAD_PREFETCH_CAP).map((item) => ({ key: item.key, id: item.task!.id }));
   return Object.freeze({ keys: new Set(tasks.map((task) => task.key)), refs: readTaskLeadRefs(actor, tasks) });
 }
 
+/**
+ * Лиды рабочих задач «Сегодня» по ключу строки (`staff:<id>`): только у задач-перезвонов самой телефонии
+ * (`isCallbackTaskTitle`) — остальные рабочие задачи не читаются вовсе. Строки приходят в том порядке, в каком их увидят
+ * (`todayItemsByView`): читаются первые `TODAY_TASK_LEAD_LIMIT`; дальше строка остаётся без клиента — это дальняя часть списка, а
+ * не его начало.
+ */
 export async function readTodayTaskLeads(
   actor: ActivePlatformActor,
-  queue: Pick<TodayQueue, "bands">,
+  items: readonly TodayItem[],
   prefetch: TodayTaskLeadPrefetch | null = null,
 ): Promise<Readonly<Record<string, TaskLeadRef>>> {
-  const tasks = queue.bands
-    .flatMap((band) => band.items.slice(0, todayVisibleCount(band.items.length, false)))
-    .filter(callbackTask)
-    .slice(0, TODAY_TASK_LEAD_CAP);
+  const callbacks = items.filter(callbackTask);
+  const tasks = callbacks.slice(0, TODAY_TASK_LEAD_LIMIT);
   const early = prefetch ? await prefetch.refs : {};
   const late = await readTaskLeadRefs(actor, tasks.filter((item) => !prefetch?.keys.has(item.key)).map((item) => ({ key: item.key, id: item.task!.id })));
   const found = { ...early, ...late };
-  return Object.freeze(Object.fromEntries(tasks.flatMap((item): [string, TaskLeadRef][] => (item.key in found ? [[item.key, found[item.key]]] : []))));
+  return Object.freeze(Object.fromEntries(callbacks.flatMap((item): [string, TaskLeadRef][] => (item.key in found ? [[item.key, found[item.key]]] : []))));
 }
 
 /**
  * Сколько задач списка «Задач» перечитывается за раз: первые по порядку списка; у остальных строка остаётся без клиента.
- * Как у «Сегодня» (`TODAY_TASK_LEAD_CAP`): одно чтение базы на весь список; больше 15 строк с клиентом не нужно.
+ * Одно чтение базы на весь список; больше 15 строк с клиентом не нужно.
  */
-const QUEUE_LEAD_LIMIT = TODAY_TASK_LEAD_CAP;
+const QUEUE_LEAD_LIMIT = 15;
 
 /**
  * Лиды задач-перезвонов в списке «Задач» по ключу строки (`staff:<id>`): строка называет клиента и даёт

@@ -11,7 +11,7 @@ import {
 } from "@/lib/platform-communications";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
-import { buildV3InboxHref, type V3InboxSort, type V3InboxTab } from "@/lib/v3/inbox-href";
+import { buildV3InboxHref, legacyWaitingHref, type V3InboxSort, type V3InboxTab } from "@/lib/v3/inbox-href";
 import { v3InboxProfileHref } from "@/lib/v3/inbox-profile-link";
 import { readV3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { InboxLeadPaneData } from "@/lib/v3/inbox-lead-pane";
@@ -29,7 +29,7 @@ type SearchParams = Readonly<{
   /** Прежняя ссылка «Только ждут ответа»: ведёт в «Неотвеченные». */
   waiting?: string | string[];
   sort?: string | string[];
-  /** Вкладка очереди: нет - «Все», `mine` - «Мои», `waiting` - «Ждут ответа». */
+  /** Вкладка очереди: нет - «Все», `mine` - «Мои»; прежняя `waiting` («Ждут ответа») ведёт в «Неотвеченные». */
   tab?: string | string[];
   conversation?: string | string[];
   before_at?: string | string[];
@@ -56,14 +56,15 @@ export default async function InboxPart({
   assertExpectedQueryKeys(query);
   const conversationId = parseConversationId(query.conversation);
   const inboxQuery = parseInboxQuery(query.q);
-  // «Только ждут ответа» заменила «Сортировка» (решение владельца 08.10.2026):
-  // прежняя ссылка открывает «Неотвеченные» с первой страницы.
-  if (parseLegacyWaiting(query.waiting)) {
-    redirect(buildV3InboxHref({
-      conversationId: conversationId ?? undefined,
-      filters: { query: inboxQuery, sort: "unanswered" },
-    }));
-  }
+  // «Только ждут ответа» заменила «Сортировка» (08.10.2026), вкладку «Ждут ответа» убрали (27.12.2026):
+  // прежние ссылки открывают «Неотвеченные».
+  const legacyHref = legacyWaitingHref({
+    waiting: parseLegacyWaiting(query.waiting),
+    tab: query.tab,
+    query: inboxQuery,
+    conversationId,
+  });
+  if (legacyHref) redirect(legacyHref);
   const sort = parseSort(query.sort);
   const tab = parseTab(query.tab);
   const queueCursor = parseQueueCursor(sort, query.before_at, query.before_id, query.before_waiting);
@@ -199,7 +200,7 @@ function parseSort(raw: string | string[] | undefined): V3InboxSort {
 function parseTab(raw: string | string[] | undefined): V3InboxTab {
   const value = singleValue(raw);
   if (value === undefined) return "all";
-  if (value !== "mine" && value !== "waiting") notFound();
+  if (value !== "mine") notFound();
   return value;
 }
 

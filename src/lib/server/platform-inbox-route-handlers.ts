@@ -95,9 +95,10 @@ export function createPlatformInboxPulseHandler(
     try {
       const authorization = await dependencies.authorize();
       if (authorization.status !== "authorized") return refusal(authorization.status);
-      // `waiting=1` — a tab opened before «Сортировка» (08.10.2026) replaced
-      // «Только ждут ответа»: it reads as «Неотвеченные», so its signature
-      // differs, the tab refreshes and the page moves it to `sort=unanswered`.
+      // `waiting=1` / `tab=waiting` — a tab opened before «Только ждут ответа»
+      // (08.10.2026) or the «Ждут ответа» tab (27.12.2026) was removed: it reads
+      // as «Неотвеченные», so its signature differs, the tab refreshes and the
+      // page moves it to `sort=unanswered`.
       const params = exactParams(new URL(request.url), ["conversation", "list", "q", "sort", "tab", "waiting"]);
       if (params === null) return json(400, { error: "invalid_request" });
       const rawConversation = params.get("conversation");
@@ -121,8 +122,8 @@ export function createPlatformInboxPulseHandler(
       const pulse = await dependencies.readPulse(authorization.actor, {
         conversationId,
         query: query || null,
-        sort: sort !== null || waiting !== null ? "unanswered" : "newest",
-        tab: tab === "mine" || tab === "waiting" ? tab : "all",
+        sort: sort !== null || waiting !== null || tab === "waiting" ? "unanswered" : "newest",
+        tab: tab === "mine" ? "mine" : "all",
         list: list === "1",
       });
       if (pulse === null) return json(404, { error: "not_found" });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { listPlatformConversations } from "../src/lib/platform-communications.ts";
-import { buildV3InboxHref, inboxTabListOptions } from "../src/lib/v3/inbox-href.ts";
+import { buildV3InboxHref, inboxTabListOptions, legacyWaitingHref } from "../src/lib/v3/inbox-href.ts";
 import {
   formatWaitShort,
   waitSpoken,
@@ -10,8 +10,8 @@ import {
   waitingMinutes,
 } from "../src/lib/v3/inbox-wait.ts";
 
-// «WhatsApp»: вкладки очереди «Мои · Ждут ответа · Все» и срок ожидания ответа (решение владельца 11.12.2026).
-// Данные выдуманы.
+// «WhatsApp»: вкладки очереди «Мои · Все» и срок ожидания ответа (решение владельца 11.12.2026; вкладку «Ждут ответа»
+// убрали 27.12.2026). Данные выдуманы.
 
 const MIN = 60_000;
 const SINCE = "2026-12-11T09:00:00.000Z";
@@ -60,15 +60,29 @@ test("вкладки: адрес хранит вкладку и порядок, 
   assert.equal(buildV3InboxHref({ filters }), "/inbox");
   assert.equal(buildV3InboxHref({ filters: { ...filters, tab: "all" } }), "/inbox", "«Все» открывается как раньше");
   assert.equal(buildV3InboxHref({ filters: { ...filters, tab: "mine" } }), "/inbox?tab=mine");
-  assert.equal(buildV3InboxHref({ filters: { ...filters, tab: "waiting", sort: "unanswered", query: "Анна" } }), "/inbox?q=%D0%90%D0%BD%D0%BD%D0%B0&tab=waiting&sort=unanswered");
+  assert.equal(buildV3InboxHref({ filters: { ...filters, tab: "mine", sort: "unanswered", query: "Анна" } }), "/inbox?q=%D0%90%D0%BD%D0%BD%D0%B0&tab=mine&sort=unanswered");
   const chat = "ffffffff-6666-4666-8666-000000000001";
   assert.match(buildV3InboxHref({ conversationId: chat, filters: { ...filters, tab: "mine" } }), /tab=mine&conversation=/u, "открытый чат остаётся открытым внутри вкладки");
 });
 
-test("вкладки: «Мои» и «Ждут ответа» дают разные параметры чтения, «Все» - прежние", () => {
+test("вкладки: «Мои» даёт свой параметр чтения, «Все» - прежние", () => {
   assert.deepEqual(inboxTabListOptions("all"), {});
   assert.deepEqual(inboxTabListOptions("mine"), { mineOnly: true });
-  assert.deepEqual(inboxTabListOptions("waiting"), { waitingOnly: true });
+});
+
+test("прежние «только ждущие» открывают «Неотвеченные», остальные адреса не трогают", () => {
+  const chat = "ffffffff-6666-4666-8666-000000000001";
+  const open = { waiting: false, tab: undefined, query: null, conversationId: null };
+  assert.equal(legacyWaitingHref({ ...open, tab: "waiting" }), "/inbox?sort=unanswered", "вкладка «Ждут ответа»");
+  assert.equal(legacyWaitingHref({ ...open, waiting: true }), "/inbox?sort=unanswered", "«Только ждут ответа»");
+  assert.equal(
+    legacyWaitingHref({ ...open, tab: "waiting", query: "Анна", conversationId: chat }),
+    `/inbox?q=%D0%90%D0%BD%D0%BD%D0%B0&sort=unanswered&conversation=${chat}`,
+    "поиск и открытый чат остаются",
+  );
+  assert.equal(legacyWaitingHref(open), null);
+  assert.equal(legacyWaitingHref({ ...open, tab: "mine" }), null);
+  assert.equal(legacyWaitingHref({ ...open, tab: ["waiting", "mine"] }), null, "двойной параметр дальше отклонит страница");
 });
 
 const ACTOR = Object.freeze({

@@ -6,7 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { DataTable, DetailSheet, EmptyState, SectionTabs, StatusBadge, type DataTableColumn } from "@/components/kit";
 import { AI_AGENT_DRAFT_CHANNEL_LABELS, type AiAgentDraftRow, type AiAgentDraftStatus, type AiAgentKey } from "@/lib/ai-agents/contract";
 import { aiAgentHref, draftStatusWords, formatDateTimeRu, plainPreview, pluralRu, relativeTimeRu } from "@/lib/v3/ai-agents-view";
-import { WAZZUP_READ_ONLY_LINE, isReceiveOnlyDraft } from "@/lib/v3/wazzup-words";
+import { isReceiveOnlyDraft } from "@/lib/v3/wazzup-words";
 
 import { FEW_ROWS } from "./buttons";
 import type { HubElsewhere } from "./hub-wait";
@@ -23,14 +23,14 @@ const reply = (draft: AiAgentDraftRow) => plainPreview(draft.editedText ?? draft
 /**
  * Состояние словом и под ним то, что нельзя пропустить, не открывая строку: почему черновик остался в очереди или не
  * ушёл («WhatsApp сейчас не подключён») и что срок близок. Полные слова и подсказка «Подключите WhatsApp…» — в панели.
- * Черновик WhatsApp, который EVO отправить не может (Wazzup, `receive_only`), - не сбой, а задуманное: строка говорит ту же
- * фразу «Только чтение…», что карточка в панели, и не тревожным цветом.
+ * Черновик WhatsApp, который EVO отправить не может (Wazzup, `receive_only`), - не сбой, а задуманное: под словом состояния
+ * у него ничего нет (решение владельца 27.12).
  */
 function StatusCell({ draft, now }: Readonly<{ draft: AiAgentDraftRow; now: string }>) {
   const words = draftStatusWords(draft);
   const receiveOnly = draft.status === "pending" && isReceiveOnlyDraft(draft.channel, draft.failureCode);
-  const note = receiveOnly ? WAZZUP_READ_ONLY_LINE : draft.status === "pending" || draft.status === "failed" ? words.note : null;
-  const noteTone = receiveOnly ? "text-fg-2" : words.tone === "danger" ? "text-danger" : "text-warn";
+  const note = !receiveOnly && (draft.status === "pending" || draft.status === "failed") ? words.note : null;
+  const noteTone = words.tone === "danger" ? "text-danger" : "text-warn";
   const soon = draft.status === "pending" && Date.parse(draft.expiresAt) - Date.parse(now) < SOON_MS;
   return (
     <span className="grid min-w-0 max-w-[18rem] justify-items-end gap-1 text-right md:justify-items-start md:text-left">

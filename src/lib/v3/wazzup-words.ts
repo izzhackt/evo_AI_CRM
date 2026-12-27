@@ -10,14 +10,14 @@ import type { PlatformWhatsAppTransport } from "../platform-whatsapp-transport.t
 
 export type WazzupTone = "ok" | "warn" | "danger";
 
-/** Первая - под лентой чата и у черновика агента, вторая - в карточке канала «Настроек»; в строке «WhatsApp · Wazzup» таблицы их нет (там `detail: null`). */
+/** Первая - под лентой чата (у черновика агента подписи нет), вторая - в карточке канала «Настроек»; в строке «WhatsApp · Wazzup» таблицы их нет (там `detail: null`). */
 export const WAZZUP_READ_ONLY_LINE = "Только чтение: отвечайте в amoCRM или Wazzup.";
 export const WAZZUP_FALLBACK_LINE = "Запасной путь WAHA выключен, пока работает Wazzup.";
 export const WAZZUP_TITLE = "WhatsApp продаж через Wazzup";
 
 /**
- * Черновик WhatsApp, который база оставила с кодом `receive_only` (путь Wazzup: EVO не отправляет, ответ уходит от продавца
- * вне EVO). Одно правило для карточки черновика (прежний и «Новый вид») и строки очереди «Нового вида»: «ждёт решения»
+ * Черновик WhatsApp, который база оставила с кодом `receive_only` (путь Wazzup: сам черновик не уходит, ответ отправляет
+ * сотрудник). Одно правило для карточки черновика (прежний и «Новый вид») и строки очереди «Нового вида»: «ждёт решения»
  * проверяет вызывающий, потому что карточка берёт код ещё и из ответа на «Одобрить».
  */
 export function isReceiveOnlyDraft(channel: string, failureCode: string | null | undefined): boolean {

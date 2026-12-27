@@ -506,14 +506,12 @@ test("«Новый вид»: WhatsApp из EVO уходит только тем�
   assert.match(chatDraft, /import \{ decideAiAgentDraftAction \} from "@\/lib\/platform-ai-agents-actions";/u);
   assert.match(chatDraft, /useAgentsAction\(decideAiAgentDraftAction\)/u);
   assert.match(chatDraft, /const receiveOnly = open && isReceiveOnlyDraft\(draft\.channel, failure\);/u);
-  assert.match(chatDraft, /\{receiveOnly \? <p [^>]*data-testid="v3-aia-draft-readonly">\{WAZZUP_READ_ONLY_LINE\}<\/p> : null\}/u);
   assert.match(chatDraft, /<NextChatDraftActions[\s\S]*?receiveOnly=\{receiveOnly\}/u);
   assert.match(read("src/components/staff/ai-agents-next/NextChatDraftActions.tsx"), /\{receiveOnly \? <span [^>]*><CopyTextButton text=\{text\} \/><\/span> : null\}/u);
   const drafts = read("src/components/staff/ai-agents-next/NextDrafts.tsx");
   assert.match(drafts, /<DraftCard key=\{current\.id\} draft=\{current\} canManage=\{canManage\} now=\{now\} bare \/>/u);
   // Строка очереди читает то же правило, что карточка.
   assert.match(drafts, /isReceiveOnlyDraft\(draft\.channel, draft\.failureCode\)/u);
-  assert.match(drafts, /receiveOnly \? WAZZUP_READ_ONLY_LINE :/u);
   const card = read("src/components/staff/ai-agents/DraftCard.tsx");
   assert.match(card, /decideAiAgentDraftAction/u, "the one decision action stays in the card");
   assert.match(card, /bare = false/u, "the new view's panel flag survives next to the receive_only rule");

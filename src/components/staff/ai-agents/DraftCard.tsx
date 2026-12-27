@@ -8,7 +8,7 @@ import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "@/components/staff/queue/queue-b
 import { AI_AGENT_DRAFT_CHANNEL_LABELS, AI_AGENT_LIMITS, type AiAgentDraftRow } from "@/lib/ai-agents/contract";
 import { decideAiAgentDraftAction } from "@/lib/platform-ai-agents-actions";
 import { draftStatusWords, draftTargetHref, formatDateTimeRu, relativeTimeRu } from "@/lib/v3/ai-agents-view";
-import { WAZZUP_READ_ONLY_LINE, isReceiveOnlyDraft } from "@/lib/v3/wazzup-words";
+import { isReceiveOnlyDraft } from "@/lib/v3/wazzup-words";
 
 import { CopyTextButton } from "./CopyTextButton";
 import { ActionMessage } from "./Notices";
@@ -49,7 +49,7 @@ export function DraftCard({
   const edited = text.trim() !== draft.text.trim();
   useDirtyGuard(effective && canManage && edited);
   const failure = state.failureCode ?? (draft.status === "pending" ? draft.failureCode : null);
-  // WhatsApp только на чтение (Wazzup, 325): база оставила черновик с этим кодом - отправит продавец вне EVO.
+  // Wazzup (325): сам черновик не уйдёт, база оставила его с этим кодом - даём «Копировать». Подписи об этом нет (владелец 27.12).
   const receiveOnly = isReceiveOnlyDraft(draft.channel, failure) && effective;
   const label = outcome
     ? draftStatusWords({ status: outcome, failureCode: state.failureCode ?? null, sentByAgent: false })
@@ -123,7 +123,6 @@ export function DraftCard({
       </div>
 
       {draft.reason && !decided ? <p className="mt-2 t-meta text-fg-3">Почему агент так ответил: {draft.reason}</p> : null}
-      {receiveOnly ? <p className="mt-2 t-body-compact text-fg-2" data-testid="v3-aia-draft-readonly">{WAZZUP_READ_ONLY_LINE}</p> : null}
       {words.note && draft.status !== "sent" && !decided && !receiveOnly ? <p className="mt-2 t-body-compact text-fg-2">{words.note}</p> : null}
       {draft.status === "sent" || draft.status === "discarded" ? (
         <p className="mt-1 t-meta text-fg-3">

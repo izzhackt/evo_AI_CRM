@@ -26,7 +26,7 @@ export function agentGate(input: Readonly<{
   const { detail, canEdit, preview, runtimeConfigured, defaultHasInstructions } = input;
   const hasInstructions = detail.hasInstructionsOverride || defaultHasInstructions;
   const synced = aiAgentIsRunnable(detail.sync);
-  const syncProblem = detail.enabled ? aiAgentSyncProblemText(detail.sync) : null;
+  const syncProblem = detail.enabled ? aiAgentSyncProblemText(detail.sync, true) : null;
   // Директору поручает только системный администратор (его инструменты читают данные организации целиком).
   const directorLocked = detail.key === "director" && !canEdit;
   const canRun = !preview && !directorLocked && runtimeConfigured && hasInstructions && detail.enabled && synced;

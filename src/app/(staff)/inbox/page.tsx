@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 
-import { inboxNotConnected } from "@/components/staff/Inbox";
 import { InboxNextLazy } from "@/components/staff/inbox-next/InboxNextLazy";
 import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
 import {
@@ -22,7 +21,7 @@ import { readDialOptions } from "@/lib/v3/telephony-dial-source";
 import { inboxAssistantConfig } from "@/lib/server/inbox-assistant";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "WhatsApp" };
+export const metadata = { title: "Inbox" };
 
 type SearchParams = Readonly<{
   q?: string | string[];
@@ -125,11 +124,7 @@ export default async function InboxPart({
   // база по каждому запросу. Без секрета агента окно говорит «не подключён».
   const assistant = inboxAssistantConfig(actor);
 
-  // Не подключён и пусто: считать нечего, числа в заголовке нет. Подключает
-  // Администратор — только ему ссылка на Настройки (не в просмотре роли).
-  const notConnected = inboxNotConnected(view);
-  // Число — размер страницы, не всех диалогов: со следующей страницей оно «50» вместо настоящего итога, поэтому числа нет.
-  const paged = view.queueOlderHref !== null || view.queueNewestHref !== null;
+  // Подключает Администратор — только ему ссылка на Настройки (не в просмотре роли).
   const settingsHref = actor.systemRole === "admin" && actor.presentationRole === null
     ? "/settings?section=integrations"
     : null;
@@ -152,7 +147,6 @@ export default async function InboxPart({
         realtime: getSupabasePublicConfig(),
       } : null}
       leadPane={leadPane}
-      count={notConnected || paged ? null : view.conversations.length}
     />
   );
 }

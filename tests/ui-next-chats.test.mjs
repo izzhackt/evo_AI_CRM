@@ -153,22 +153,13 @@ test("«Переписка»: те же очереди с числами, стр
 /** Кнопка «?» шапки: открывающий тег с `class`. */
 const helpButton = (html) => html.match(/<button[^>]*aria-label="Пояснение: [^"]*"[^>]*>/u)?.[0] ?? null;
 
-test("скрытая шапка: «?» уходит из порядка табуляции там, где шапку прячет узкий экран (открытый чат), и остаётся там, где шапка видна", () => {
-  // «WhatsApp»: заголовок сверху списка; на узком экране открытый диалог забирает окно, список уходит, заголовок остаётся для читалки — значит, и «?» прячется там же.
-  for (const scenario of ["chat", "chat-long-name", "chat-case-only", "wazzup-read-only"]) {
+test("скрытая шапка: у «Inbox» видимой шапки нет — один h1 для читалки; «?» «Переписки» прячется там же, где её шапка", () => {
+  // «Inbox»: над списком ни названия, ни «?», ни числа (владелец 27.12.2026).
+  for (const scenario of INBOX_SCENARIOS) {
     const html = page("inbox", scenario, "admin-cookie");
-    const button = helpButton(html);
-    assert.ok(button, `${scenario}: «?» есть`);
-    assert.match(button, /class="[^"]*@max-4xl:hidden/u, `${scenario}: «?» скрыт на узком экране вместе с заголовком (display: none, не sr-only)`);
-    assert.match(html, /<div class="[^"]*@max-4xl:sr-only[^"]*"><h1[^>]*>WhatsApp/u, `${scenario}: заголовок остаётся для читалки`);
-  }
-  for (const scenario of ["list", "empty", "empty-filtered"]) {
-    const html = page("inbox", scenario, "admin-cookie");
-    assert.doesNotMatch(helpButton(html), /hidden/u, `${scenario}: заголовок виден — «?» на месте`);
-    assert.doesNotMatch(html, /sr-only[^"]*"><h1/u, `${scenario}: заголовок виден`);
-  }
-  for (const scenario of ["chat", "list", "empty", "not-connected"]) {
-    assert.equal((page("inbox", scenario, "admin-cookie").match(/<h1[ >]/gu) ?? []).length, 1, `${scenario}: один h1`);
+    assert.equal((html.match(/<h1[ >]/gu) ?? []).length, 1, `${scenario}: один h1`);
+    assert.match(html, /<h1 class="[^"]*\bsr-only\b[^"]*">Inbox<\/h1>/u, `${scenario}: h1 только для читалки`);
+    assert.doesNotMatch(html, /aria-label="Пояснение: (?:Inbox|WhatsApp)"/u, `${scenario}: «?» над списком нет`);
   }
   // «Переписка»: открытая переписка прячет шапку (`@max-2xl:sr-only`) — «?» прячется на той же ширине контейнера.
   const thread = helpButton(page("messages", "thread", "admin-cookie"));
@@ -305,7 +296,7 @@ test("«Переписка»: дела, найденные только по т�
 
 /* ---------------------------------------------------------------- текст: на экране заголовки, данные и кнопки; пояснения за «?» */
 
-test("текст: пояснение «WhatsApp» ушло за «?», пустой список — одна строка с кнопкой; беды канала и «не подключён» остаются на виду", () => {
+test("текст: над «Inbox» пояснений нет, пустой список — одна строка с кнопкой; беды канала и «не подключён» остаются на виду", () => {
   const nextEmpty = text(page("inbox", "empty", "admin-cookie"));
   assert.match(nextEmpty, /Пока нет доступных диалогов/u);
   assert.doesNotMatch(nextEmpty, /Здесь отображаются/u, "пояснения на экране нет");
@@ -313,18 +304,18 @@ test("текст: пояснение «WhatsApp» ушло за «?», пуст�
   assert.match(filtered, /По выбранным условиям диалогов нет/u);
   assert.match(filtered, /Сбросить фильтры/u);
   assert.doesNotMatch(filtered, /Попробуйте другой запрос/u);
-  assert.match(page("inbox", "chat", "admin-cookie"), /aria-label="Пояснение: WhatsApp"/u);
   assert.match(page("messages", "cabinet", "admin-cookie"), /aria-label="Пояснение: Переписка"/u);
   // «Не подключён»: честное состояние, ссылка на настройки — только у администратора вне просмотра роли (её даёт страница).
   const notConnected = page("inbox", "not-connected", "admin-cookie");
   // Администратору — к нему: «подключите в настройках» (чек-лист 23.11), а не о нём в третьем лице.
   assert.match(text(notConnected), /WhatsApp не подключён — подключите в настройках/u);
   assert.match(notConnected, /href="\/settings\?section=integrations"[^>]*>Открыть настройки</u);
-  assert.doesNotMatch(notConnected, /<h1[^>]*>WhatsApp\s*<span[^>]*>\d/u, "числа у заголовка нет");
-  // Не администратору — прежняя строка о том, кто подключает; «подключите» и ссылки на настройки у него нет.
-  const notConnectedStaff = page("inbox", "not-connected", "sales-cookie");
-  assert.match(text(notConnectedStaff), /WhatsApp не подключён к CRM — подключает Администратор/u);
-  assert.doesNotMatch(notConnectedStaff, /Открыть настройки|подключите в настройках/u);
+  // Не администратору и администратору в просмотре роли — строка о том, кто подключает; «подключите» и ссылки на настройки нет.
+  for (const mode of ["sales-cookie", "preview-cookie"]) {
+    const html = page("inbox", "not-connected", mode);
+    assert.match(text(html), /WhatsApp не подключён к CRM — подключает Администратор/u, mode);
+    assert.doesNotMatch(html, /Открыть настройки|подключите в настройках/u, mode);
+  }
   const attention = read("src/components/staff/inbox-next/InboxNextList.tsx");
   assert.match(attention, /role="status" data-testid="v3-inbox-channel-status"/u);
   assert.match(attention, /bg-warn-weak/u);

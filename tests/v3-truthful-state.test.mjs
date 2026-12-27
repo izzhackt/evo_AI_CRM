@@ -123,7 +123,7 @@ test("settings: a configured but broken provider is the one warning, with its re
     amo: { status: "ready" },
   }, NOW));
   assert.equal(unverified.whatsapp.state, "подключён");
-  assert.deepEqual(unverified.whatsapp.action, { handoff: null, link: { label: "Открыть WhatsApp", href: "/inbox" } });
+  assert.deepEqual(unverified.whatsapp.action, { handoff: null, link: { label: "Открыть Inbox", href: "/inbox" } });
   assert.equal(unverified.gemini.action.handoff, "Передать техническому специалисту: проверить работу сервиса на сервере");
   assert.equal(unverified.amocrm.action.handoff, "Передать техническому специалисту: проверить синхронизацию на сервере");
   for (const row of [...Object.values(rows), ...Object.values(unverified)]) {
@@ -183,7 +183,7 @@ test("settings: a working WhatsApp session with intake switched off says so plai
   assert.equal(off.blocksWork, false, "a staged setup is not an alarm");
   assert.deepEqual(off.action, {
     handoff: "Передать техническому специалисту: включить приём сообщений на сервере",
-    link: { label: "Открыть WhatsApp", href: "/inbox" },
+    link: { label: "Открыть Inbox", href: "/inbox" },
   });
   // Switched on, or the fact not passed at all: «подключён» as before.
   for (const ingressEnabled of [true, undefined]) {
@@ -346,10 +346,8 @@ test("WhatsApp not connected: one honest state instead of «не подтвер�
   }
 });
 
-test("WhatsApp page: settings link only for Admin outside role preview, no count when there is nothing to count", () => {
-  const page = source("src/app/(staff)/inbox/page.tsx");
-  assert.match(page, /const settingsHref = actor\.systemRole === "admin" && actor\.presentationRole === null\s*\? "\/settings\?section=integrations"\s*: null;/u);
-  assert.match(page, /count=\{notConnected \|\| paged \? null : view\.conversations\.length\}/u);
+// Кому на странице «не подключён» видна ссылка на настройки, проверяет поведением ui-next-chats.
+test("«Inbox»: нет строки сессии — «не подключён», сбой чтения остаётся «недоступен»", () => {
   const adapter = source("src/lib/v3/inbox-source.ts");
   // No session row is «not connected»; a failed read stays «unavailable».
   assert.match(adapter, /health === null\s*\? "not_connected"/u);

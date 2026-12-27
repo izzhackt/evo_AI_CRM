@@ -73,7 +73,7 @@ const GROUPS: readonly Omit<V3NavigationGroup, "active">[] = [
     links: [
       REQUESTS,
       { id: "pipeline", href: "/pipeline", route: "/pipeline", label: "Воронка продаж" },
-      { id: "inbox", href: "/inbox", route: "/inbox", label: "WhatsApp" },
+      { id: "inbox", href: "/inbox", route: "/inbox", label: "Inbox" },
       // 26.12.2026: тексты и PDF для «/» в WhatsApp. Отдел продаж правит их здесь, не заходя в «Базу знаний»; видно с правом вести лиды.
       { id: "quick-replies", href: "/quick-replies", route: "/quick-replies", label: "Быстрые ответы" },
       // 06.11.2026: «Отчёт продаж» переехал во «Финансы»; роль, которая читает лиды, но не записи отчёта (поступление), «Финансы» не получает —

@@ -15,7 +15,7 @@ const ROUTE_LABELS: Record<FixedRoleRoute, string> = {
   "/main": "Сегодня",
   "/pipeline": "Воронка продаж",
   "/admissions-pipeline": "Воронка поступления",
-  "/inbox": "WhatsApp",
+  "/inbox": "Inbox",
   "/quick-replies": "Быстрые ответы",
   "/requests": "Заявки",
   "/profile": "Студенты",

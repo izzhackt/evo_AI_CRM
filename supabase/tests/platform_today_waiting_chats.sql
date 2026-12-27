@@ -170,14 +170,16 @@ INSERT INTO platform.leads(id, organization_id, client_id, current_owner_members
 VALUES (pg_temp.a485_id(704), pg_temp.a485_id(1), pg_temp.a485_id(504), NULL, 'new', 'whatsapp', 'open',
   clock_timestamp() - INTERVAL '20 days', clock_timestamp() - INTERVAL '2 days');
 
+-- A pending case is not handed off yet, a closed one carries its closing time (student_cases_state_shape_check).
 INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, current_curator_membership_id,
-  source_key, student_display_name, target_country, target_degree, operational_stage, state, handoff_at,
+  source_key, student_display_name, target_country, target_degree, operational_stage, state, handoff_at, closed_at,
   current_scope_id, current_scope_version, pipeline_stage, canonical_client_id, canonical_lead_id)
 SELECT pg_temp.a485_id(800 + c.n), pg_temp.a485_id(1), pg_temp.a485_id(302),
   CASE WHEN c.curator IS NULL THEN NULL ELSE pg_temp.a485_id(c.curator) END, 'synthetic:a485:' || c.n,
   'A485 Fictional student ' || c.n, 'MY', 'Bachelor', 'contract_confirmed', c.state::platform.student_case_state,
-  clock_timestamp() - INTERVAL '10 days', pg_temp.a485_id(401), 1, 'new', pg_temp.a485_id(500 + c.n),
-  pg_temp.a485_id(700 + c.n)
+  CASE WHEN c.state <> 'pending' THEN clock_timestamp() - INTERVAL '10 days' END,
+  CASE WHEN c.state = 'closed' THEN clock_timestamp() - INTERVAL '1 day' END,
+  pg_temp.a485_id(401), 1, 'new', pg_temp.a485_id(500 + c.n), pg_temp.a485_id(700 + c.n)
 FROM (VALUES (6, 304, 'active'), (7, 304, 'active'), (9, NULL::INTEGER, 'pending'), (10, 304, 'closed'))
   AS c(n, curator, state);
 
@@ -236,9 +238,11 @@ SELECT pg_temp.a485_assert(pg_temp.a485_nums(:'a485_a'::JSONB) = ARRAY[1,3,4,5,6
   AND NOT (:'a485_a'::JSONB ->> 'truncated')::BOOLEAN, 'the admin gets every unanswered chat: ' || :'a485_a');
 -- The same chats, and the same waiting_since, as «Сообщения» calls unanswered.
 SELECT pg_temp.a485_assert(
-  (SELECT array_agg((c ->> 'conversation_id') || ' ' || ((c ->> 'waiting_since')::TIMESTAMPTZ)::TEXT ORDER BY 1)
+  (SELECT array_agg((c ->> 'conversation_id') || ' ' || ((c ->> 'waiting_since')::TIMESTAMPTZ)::TEXT
+      ORDER BY c ->> 'conversation_id')
     FROM jsonb_array_elements(:'a485_a'::JSONB -> 'chats') c)
-  = (SELECT array_agg((r ->> 'conversation_id') || ' ' || ((r ->> 'waiting_since')::TIMESTAMPTZ)::TEXT ORDER BY 1)
+  = (SELECT array_agg((r ->> 'conversation_id') || ' ' || ((r ->> 'waiting_since')::TIMESTAMPTZ)::TEXT
+      ORDER BY r ->> 'conversation_id')
     FROM jsonb_array_elements(pg_temp.a485_call('authenticated', :'a485_admin', format(
       'SELECT jsonb_agg(to_jsonb(p)) FROM platform.staff_communication_page(%L, 100, NULL, NULL, NULL, NULL, NULL, NULL, true) AS p',
       pg_temp.a485_id(1)))) r),
@@ -272,10 +276,10 @@ SELECT pg_temp.a485_assert(pg_temp.a485_nums(:'a485_3'::JSONB) = ARRAY[3,4,5],
   'manager 303 gets own, unsorted and lead-less chats: ' || :'a485_3');
 SELECT pg_temp.a485_assert(pg_temp.a485_chat(:'a485_2'::JSONB, 4) ->> 'lead_id' = pg_temp.a485_id(704)::TEXT,
   'the unsorted lead is named to someone who may take it');
--- 4. The curator: own students; not another manager's lead and not the unsorted pool.
-SELECT pg_temp.a485_assert(pg_temp.a485_nums(:'a485_c'::JSONB) @> ARRAY[6,7]
-  AND NOT pg_temp.a485_nums(:'a485_c'::JSONB) && ARRAY[1,3,4,8,9,10],
-  'the curator gets own students and no sales lead: ' || :'a485_c');
+-- 4. The curator: own students, plus the sales chats everyone reads (261) whose lead is not hidden from them: the one with no
+-- lead and the one of their own closed case. Never another manager's lead, the unsorted pool or a student without a curator.
+SELECT pg_temp.a485_assert(pg_temp.a485_nums(:'a485_c'::JSONB) = ARRAY[5,6,7,10],
+  'the curator gets own students and only the sales chats they may read: ' || :'a485_c');
 
 -- 5. No client names, numbers or message texts anywhere in the answer.
 SELECT pg_temp.a485_assert(:'a485_a' !~ 'Fictional client|Fictional student|secret message text|\+99600000',

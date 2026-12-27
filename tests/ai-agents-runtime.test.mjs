@@ -851,6 +851,46 @@ test("опрос: пока агент работает — статус не м�
   assert.equal(next.poll.run.status, "running");
 });
 
+test("длинный остановленный или упавший чат при открытии: середина истории не открывает запуск заново", async () => {
+  // 305 событий: первый опрос читает не больше трёх страниц по 100 и не видит конца.
+  const at = (index) => new Date(Date.UTC(2026, 9, 22, 9, 0, index)).toISOString();
+  const work = [
+    { type: "user.message", id: "l0", processed_at: at(0), content: [{ type: "text", text: "Большой вопрос" }] },
+    { type: "session.status_running", id: "l1", processed_at: at(1) },
+    ...Array.from({ length: 301 }, (_, index) => ({ type: "span.model_request_end", id: `l${index + 2}`, processed_at: at(index + 2) })),
+  ];
+  const endings = {
+    interrupted: [{ type: "user.interrupt" }, { type: "session.status_idle", stop_reason: { type: "end_turn" } }],
+    failed: [{ type: "session.error", error: { type: "api_error", message: "boom", retry_status: { type: "exhausted" } } },
+      { type: "session.status_idle", stop_reason: { type: "retries_exhausted" } }],
+  };
+  for (const [status, ending] of Object.entries(endings)) {
+    const events = [...work, ...ending.map((event, index) => ({ ...event, id: `end${index}`, processed_at: at(400 + index) }))];
+    const { ctx, deps, serviceRpc } = runSetup({
+      staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status }), actions: [], drafts: [] } }) },
+      routes: {
+        "GET /v1/sessions/sesn_1": { ...SESSION_DONE },
+        "GET /v1/sessions/sesn_1/events": (call) => {
+          const since = call.query["created_at[gte]"];
+          const rows = since ? events.filter((event) => event.processed_at >= since) : events;
+          const from = Number(call.query.page ?? 0);
+          return { data: rows.slice(from, from + 100), next_page: from + 100 < rows.length ? String(from + 100) : null };
+        },
+      },
+    });
+    let cursor = null;
+    const seen = [];
+    for (let step = 0; step < 3; step += 1) {
+      const result = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor }, deps);
+      assert.equal(result.ok, true);
+      seen.push([result.poll.run.status, result.poll.done]);
+      cursor = result.poll.cursor;
+    }
+    assert.deepEqual(seen, [[status, false], [status, false], [status, true]], status);
+    assert.equal(serviceRpc.called("ai_agent_runtime_run_update_v1").length, 0, `${status}: в базу ничего не пишется`);
+  }
+});
+
 test("чат после «Стоп»: пока на новое сообщение нет ответа, опрос не заканчивается; ответ приходит сам", async () => {
   // Строка запуска ведёт себя как в базе после 484: остановленный разговор снова может идти.
   let status = "interrupted";

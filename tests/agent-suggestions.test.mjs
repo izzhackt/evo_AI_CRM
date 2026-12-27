@@ -5,7 +5,10 @@
 // node --conditions=react-server --experimental-strip-types --test tests/agent-suggestions.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   AI_AGENT_TOOLS,
@@ -371,4 +374,66 @@ test("предложение не прочиталось — об этом ск�
   assert.match(ui, /data-testid="v3-agent-unread">\{words\.suggestionUnread\}/u);
   assert.match(agentSuggestionWords.suggestionUnread, /Не удалось прочитать предложение агента/u);
   assert.match(read("supabase/migrations/383_platform_agent_suggestions.sql"), /\|aed\)\\y\)'\)\)/u, "денежная ветка словами кончается границей слова");
+});
+
+/* Настоящая панель «Предложить шаг» в Chromium; серверные действия и переход Next — заглушки. Без установленного Chromium
+ * проверка пропускается словами, а не зеленеет (в проверках PR Chromium обязателен: EVO_REQUIRE_BROWSER=1). */
+const PANEL_ENTRY = `
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { AgentNextStep } from "./src/components/staff/profile/AgentNextStep.tsx";
+function Page() {
+  const [suggestion, setSuggestion] = useState(null);
+  // Перечитанная страница: база отдаёт предложение, которое агент успел сохранить до ошибки.
+  window.__refresh = () => setSuggestion(window.__SAVED);
+  return <AgentNextStep studentCaseId="case" noStep editable version="1" suggestion={suggestion} unread={false} today="2026-12-27" requestId="request" onAccepted={() => {}} />;
+}
+createRoot(document.getElementById("root")).render(<Page />);`;
+const PANEL_STUBS = {
+  "@/lib/platform-agent-suggestions-actions": `export async function requestAgentWorkAction() { window.__starts += 1; return { status: "started", requestId: "next", message: null, runId: "run" }; }
+export async function pollAgentWorkAction() { return { state: "failed", message: "Ошибка запуска" }; }
+export async function decideAgentSuggestionAction() { return { status: "idle" }; }`,
+  "next/navigation": `const router = { refresh: () => window.__refresh(), push() {}, replace() {} };
+export function useRouter() { return router; }`,
+};
+
+test("панель: запуск упал после сохранённого предложения — оно видно без второго запуска", async (t) => {
+  const required = process.env.EVO_REQUIRE_BROWSER === "1";
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  let browser;
+  let script;
+  try {
+    const { chromium } = createRequire(join(root, "package.json"))("playwright");
+    const { build } = await import("esbuild");
+    const built = await build({
+      stdin: { contents: PANEL_ENTRY, resolveDir: root, sourcefile: "panel.jsx", loader: "jsx" },
+      write: false, bundle: true, format: "iife", platform: "browser", jsx: "automatic", tsconfig: join(root, "tsconfig.json"),
+      absWorkingDir: root, logLevel: "silent", define: { "process.env.NODE_ENV": '"production"' },
+      plugins: [{
+        name: "panel-stubs",
+        setup(b) {
+          b.onResolve({ filter: /^(@\/lib\/platform-agent-suggestions-actions|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
+          b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: PANEL_STUBS[args.path], loader: "js" }));
+        },
+      }],
+    });
+    script = built.outputFiles[0].text;
+    browser = await chromium.launch({ headless: true });
+  } catch (error) {
+    if (required) throw error;
+    t.skip(`Chromium не запустился: ${String(error?.message ?? error).split("\n")[0]}`);
+    return;
+  }
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<!doctype html><div id="root"></div>');
+  await page.evaluate((saved) => { window.__SAVED = saved; window.__starts = 0; }, {
+    id: RUN_ID, studentCaseId: "case", text: "Выдуманный шаг: запросить перевод аттестата", dueOn: null, assigneeMembershipId: null,
+    assigneeName: null, reason: "Выдуманная причина", agentKey: "curator-my", agentTitle: null,
+    createdAt: "2026-12-27T00:00:00.000Z", expiresAt: "2026-12-30T00:00:00.000Z",
+  });
+  await page.addScriptTag({ content: script });
+  await page.getByTestId("v3-agent-suggest").click();
+  await page.getByTestId("v3-agent-suggestion").waitFor({ timeout: 10_000 });
+  assert.equal(await page.evaluate(() => window.__starts), 1, "второй платный запуск не нужен");
 });

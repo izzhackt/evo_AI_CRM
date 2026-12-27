@@ -631,6 +631,7 @@ export async function pollAiAgentRunImpl(
     const cursor = decodeEventCursor(input.cursor);
     const raw: AnthropicJson[] = [];
     let page: string | undefined;
+    let moreLeft = false;
     for (let index = 0; index < 3; index += 1) {
       const response = await anthropic.sessions.listEvents(sessionId, {
         order: "asc",
@@ -639,6 +640,7 @@ export async function pollAiAgentRunImpl(
         ...(page ? { page } : {}),
       });
       raw.push(...response.data);
+      moreLeft = Boolean(response.nextPage);
       if (!response.nextPage) break;
       page = response.nextPage;
     }
@@ -649,7 +651,8 @@ export async function pollAiAgentRunImpl(
     const nextCursor = advanceCursor(cursor, fresh, names);
 
     const derived = deriveRunState(fresh, run.status);
-    if (derived.changed) {
+    // «Идёт» из неполной пачки — старое состояние из середины истории: такой запуск заново не открываем.
+    if (derived.changed && !(moreLeft && derived.status === "running")) {
       const client = await deps.serviceClient();
       let patch: Record<string, unknown>;
       if (isTerminalRunStatus(derived.status)) {

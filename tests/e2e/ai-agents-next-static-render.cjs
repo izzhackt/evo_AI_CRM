@@ -1010,7 +1010,8 @@ async function main() {
     report("d1280/rules: opens on the rendered view without a save button", (await page.getByTestId("v3-aia-instructions-view").count()) === 1 && (await save.count()) === 0, null);
     await page.getByRole("tab", { name: "Править" }).click();
     report("d1280/rules: save is off until the text changes", await save.isDisabled(), null);
-    report("d1280/rules: default text sheet is hidden while rules are the defaults", (await page.getByRole("button", { name: "Стандартные правила" }).count()) === 0 && (await page.getByRole("button", { name: "Общие правила EVO" }).count()) === 1, null);
+    report("d1280/rules: default text sheet is hidden while rules are the defaults", (await page.getByRole("button", { name: "Стандартные правила" }).count()) === 0 && (await page.getByRole("button", { name: "Общие правила EVO" }).count()) === 0, null);
+    report("d1280/rules: the one field holds the whole prompt, shared rules included", /^# Общие правила агентов EVO/u.test(await field.inputValue()) && /# Роль: /u.test(await field.inputValue()), null);
     await field.fill(`${await field.inputValue()}\n\nНовое правило.`);
     await save.click();
     await page.waitForFunction(() => window.__harness.calls.some((call) => call.name === "saveInstructions"));

@@ -11,11 +11,10 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { AI_AGENT_KEYS, AI_AGENT_TOOLS } from "../src/lib/ai-agents/contract.ts";
+import { AI_AGENT_KEYS, AI_AGENT_LIMITS, AI_AGENT_TOOLS } from "../src/lib/ai-agents/contract.ts";
 import {
   AI_AGENT_DEFAULTS,
   AI_AGENT_PREAMBLE,
-  buildAiAgentSystemPrompt,
   effectiveAiAgentInstructions,
 } from "../src/content/ai-agents/index.ts";
 import { AI_AGENT_PROMPT_SOURCES } from "../src/content/ai-agents/prompts.generated.ts";
@@ -43,6 +42,8 @@ const PLACEHOLDERS = ["curator-ae", "curator-tr"];
 const rawFile = (name) => readFileSync(path.join(CONTENT_DIR, name), "utf8");
 /** Сырой источник инструкции: role.md + rules.md в папке агента. */
 const rawAgent = (key) => rawFile(`${key}/role.md`) + "\n" + rawFile(`${key}/rules.md`);
+/** Роль агента без общих правил EVO: проверки содержания роли. */
+const roleText = (key) => AI_AGENT_PROMPT_SOURCES[key].instructions;
 const wordCount = (text) => text.split(/\s+/).filter(Boolean).length;
 
 /** Все тексты, которые уходят в промпт, плюс сырые .md (комментарии тоже проверяем: репозиторий публичный). */
@@ -111,24 +112,24 @@ test("размеры: пределы контракта и объём по ро�
   assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
   const ranges = { director: [800, 1500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
-    const words = wordCount(AI_AGENT_DEFAULTS[key].instructions);
+    const words = wordCount(roleText(key));
     assert.ok(words >= min && words <= max, `${key}: ${words} слов, ожидалось ${min}–${max}`);
   }
   for (const key of AI_AGENT_KEYS) {
-    const { instructions, schedulePrompt } = AI_AGENT_DEFAULTS[key];
+    const { instructions, schedulePrompt } = AI_AGENT_PROMPT_SOURCES[key];
     assert.ok(instructions.length <= LIMITS.instructionsMaxChars, key);
     assert.ok((schedulePrompt ?? "").length <= LIMITS.schedulePromptMaxChars, key);
   }
   for (const { label, text } of allTexts()) assert.equal(text.includes("\u0000"), false, label);
 });
 
-test("сборка system-промпта: преамбула, разделитель, инструкция; своя инструкция перекрывает", () => {
-  const prompt = buildAiAgentSystemPrompt("sales", null);
-  assert.equal(prompt, `${AI_AGENT_PREAMBLE}\n\n---\n\n${AI_AGENT_DEFAULTS.sales.instructions}`);
-  assert.equal(effectiveAiAgentInstructions("sales", "  своя инструкция  "), "своя инструкция");
+test("у агента один промпт: стандартный — общие правила и роль одним текстом, свой — целиком, без добавок из кода", () => {
+  assert.equal(effectiveAiAgentInstructions("sales", null), `${AI_AGENT_PREAMBLE}\n\n---\n\n${AI_AGENT_PROMPT_SOURCES.sales.instructions}`);
+  assert.equal(effectiveAiAgentInstructions("sales", null), AI_AGENT_DEFAULTS.sales.instructions, "поле в CRM показывает ровно то, что уходит в Claude");
   assert.equal(effectiveAiAgentInstructions("sales", "   "), AI_AGENT_DEFAULTS.sales.instructions);
-  assert.equal(effectiveAiAgentInstructions("sales", null), AI_AGENT_DEFAULTS.sales.instructions);
-  assert.ok(buildAiAgentSystemPrompt("curator-cn", "X").endsWith("\n\n---\n\nX"));
+  assert.equal(effectiveAiAgentInstructions("sales", "  свой промпт  "), "свой промпт");
+  for (const key of PLACEHOLDERS) assert.equal(effectiveAiAgentInstructions(key, null), "", `${key}: без роли промпта нет, одни общие правила агента не включают`);
+  for (const key of AI_AGENT_KEYS) assert.ok(AI_AGENT_DEFAULTS[key].instructions.length <= AI_AGENT_LIMITS.instructionsMaxChars, `${key}: стандартный текст помещается в поле`);
 });
 
 test("преамбула содержит обязательные красные линии и правила", () => {
@@ -143,18 +144,18 @@ test("преамбула содержит обязательные красны�
 test("структура ролей: обязательные разделы", () => {
   const common = ["## Кто ты и зачем", "## Что считать хорошей работой", "## Когда звать человека"];
   for (const key of WITH_INSTRUCTIONS) {
-    for (const heading of common) assert.ok(AI_AGENT_DEFAULTS[key].instructions.includes(heading), `${key}: нет «${heading}»`);
+    for (const heading of common) assert.ok(roleText(key).includes(heading), `${key}: нет «${heading}»`);
     for (const heading of ["## Рабочий порядок", "## Правила и границы", "## Примеры диалога"]) {
-      assert.ok(AI_AGENT_DEFAULTS[key].instructions.includes(heading), `${key}: нет «${heading}»`);
+      assert.ok(roleText(key).includes(heading), `${key}: нет «${heading}»`);
     }
   }
-  assert.match(AI_AGENT_DEFAULTS["curator-my"].instructions, /^# Роль: Куратор Малайзия\n\n## Основа инструкции: утверждённый регламент/);
-  assert.ok(AI_AGENT_DEFAULTS["curator-my"].instructions.includes("search_knowledge"));
+  assert.match(roleText("curator-my"), /^# Роль: Куратор Малайзия\n\n## Основа инструкции: утверждённый регламент/);
+  assert.ok(roleText("curator-my").includes("search_knowledge"));
 });
 
 test("ответы владельца 23.10: регламент Малайзии утверждён, другие версии не упоминаются, подаёт сама EVO", () => {
-  const my = AI_AGENT_DEFAULTS["curator-my"].instructions;
-  const cn = AI_AGENT_DEFAULTS["curator-cn"].instructions;
+  const my = roleText("curator-my");
+  const cn = roleText("curator-cn");
   // Малайзия: утверждённый регламент, прежние версии не действуют.
   assert.match(my, /утвердил его для работы ИИ-агентов 23 октября 2026/);
   assert.match(my, /Прежние инструкции и другие редакции регламента не действуют/);
@@ -175,7 +176,7 @@ test("ответы владельца 23.10: регламент Малайзии
 });
 
 test("Европа (решение владельца 04.12): основа — документы куратора по Италии, подаёт сама EVO, без гарантий; Чехия — без регламента", () => {
-  const eu = AI_AGENT_DEFAULTS["curator-eu"].instructions;
+  const eu = roleText("curator-eu");
   assert.match(eu, /^# Роль: Куратор Европа\n\n## Основа инструкции: документы куратора по Италии/);
   assert.match(eu, /«Регламент отдела продаж: Италия» и «SOP куратора: Италия»/);
   assert.match(eu, /Документы в университеты Италии подаёт сама EVO/);
@@ -195,7 +196,7 @@ test("Европа (решение владельца 04.12): основа — �
 });
 
 test("Европа (шаги владельца 05.12): Чехия и Польша в своих разделах, суммы в фактах, красные линии, без контактов", () => {
-  const eu = AI_AGENT_DEFAULTS["curator-eu"].instructions;
+  const eu = roleText("curator-eu");
   assert.match(eu, /## Чехия: шаги/);
   assert.match(eu, /## Польша: шаги/);
   assert.match(eu, /Шаги Чехия[^\n]*Шаги Польша/);
@@ -208,7 +209,7 @@ test("Европа (шаги владельца 05.12): Чехия и Польш
 });
 
 test("Малайзия: что такое «регламент» в правиле конфликта; пересказ не главнее полного текста", () => {
-  const my = AI_AGENT_DEFAULTS["curator-my"].instructions;
+  const my = roleText("curator-my");
   const section = my.slice(my.indexOf("## Основа инструкции"), my.indexOf("## Кто ты и зачем"));
   // Два вида одного документа названы явно; запись в базе знаний называется так же, как в runbook.
   assert.match(section, /Что здесь значит «регламент»/);
@@ -293,7 +294,7 @@ test("красные линии: опасные слова только в аб�
 });
 
 test("порядок eVisa: пароли и коды подтверждения не принимаются и не хранятся", () => {
-  const my = AI_AGENT_DEFAULTS["curator-my"].instructions;
+  const my = roleText("curator-my");
   assert.match(my, /сам студент/);
   assert.match(my, /никогда не просишь, не принимаешь и не записываешь пароли и коды/);
   assert.equal(/придумываем сами|записать в карточку/i.test(my), false);
@@ -326,27 +327,27 @@ test("инструменты в промптах существуют в рее�
   }
   assert.deepEqual([...unknown], [], `неизвестные имена в промптах: ${[...unknown].join(", ")}`);
   for (const key of WITH_INSTRUCTIONS) {
-    const used = [...toolNames].filter((name) => new RegExp(`\\b${name}\\b`).test(AI_AGENT_DEFAULTS[key].instructions));
+    const used = [...toolNames].filter((name) => new RegExp(`\\b${name}\\b`).test(roleText(key)));
     assert.ok(used.length >= 3, `${key}: в инструкции упомянуто слишком мало инструментов (${used.join(", ")})`);
   }
 });
 
 test("«Директор» не отправляет сообщения клиентам; кураторы и продажи пользуются send_message", () => {
-  assert.match(AI_AGENT_DEFAULTS.director.instructions, /`send_message` не используешь/);
+  assert.match(roleText("director"), /`send_message` не используешь/);
   for (const key of ["sales", "curator-cn", "curator-my"]) {
-    assert.ok(AI_AGENT_DEFAULTS[key].instructions.includes("send_message"), key);
+    assert.ok(roleText(key).includes("send_message"), key);
   }
 });
 
 test("«Продажи»: события, квалификация, курсы, передача куратору, нет гарантий", () => {
-  const sales = AI_AGENT_DEFAULTS.sales.instructions;
+  const sales = roleText("sales");
   for (const needle of ["новая заявка с сайта", "новое входящее сообщение", "IELTS", "SAT", "CSCA", "Возражения", "После договора", "гарантир"]) {
     assert.ok(sales.includes(needle), `в «Продажах» нет «${needle}»`);
   }
 });
 
 test("«Продажи»: курсы берутся из фактов, правила остаются в тексте", () => {
-  const sales = AI_AGENT_DEFAULTS.sales.instructions;
+  const sales = roleText("sales");
   // Цифры курсов в тексте не живут: ссылка на инструмент и на тему course.
   assert.match(sales, /`get_company_facts` \(`topic_prefix: course\.`/);
   assert.match(sales, /бесплатный пробный урок/i);
@@ -388,7 +389,7 @@ test("факты в инструменте, не в промпте: нет су�
   // Каждая роль с данными знает, где их брать; в преамбуле одна общая строка.
   assert.match(AI_AGENT_PREAMBLE, /Цифры, даты, цены и сроки — только из `get_company_facts` и досье, с датой проверки; в тексте инструкции их нет\./);
   for (const key of WITH_INSTRUCTIONS) assert.ok(AI_AGENT_TOOL_GRANTS[key].includes("get_company_facts"), `${key}: get_company_facts в наборе`);
-  const facts = (key) => AI_AGENT_DEFAULTS[key].instructions;
+  const facts = (key) => roleText(key);
   assert.match(facts("sales"), /topic_prefix: course\./);
   assert.match(facts("curator-cn"), /topic_prefix: calendar\.cn\./);
   assert.match(facts("curator-cn"), /topic_prefix: docs\.cn\./);
@@ -419,7 +420,7 @@ test("темы фактов в инструкциях: существуют в �
   // Умолчание инструмента: продажи видят клиентские факты, остальные роли клиентские и внутренние (both).
   const defaultAudience = (key) => (key === "sales" ? "client" : "both");
   for (const key of WITH_INSTRUCTIONS) {
-    const instructions = AI_AGENT_DEFAULTS[key].instructions;
+    const instructions = roleText(key);
     const lines = instructions.split("\n");
     const refs = [];
     for (const line of lines) {
@@ -439,7 +440,7 @@ test("темы фактов в инструкциях: существуют в �
     }
   }
   // Внутренние факты называют только роли, у которых к ним есть доступ.
-  assert.match(AI_AGENT_DEFAULTS.sales.instructions, /topic_prefix: course\.`, `audience: "both"`/);
+  assert.match(roleText("sales"), /topic_prefix: course\.`, `audience: "both"`/);
 });
 
 test("вузы живут в каталоге и фактах: в преамбуле и инструкциях нет вузов из каталога", () => {
@@ -456,7 +457,7 @@ test("вузы живут в каталоге и фактах: в преамбу
   assert.ok(keys.includes("inti") && keys.includes("taylors"), "короткие ключи вузов Малайзии есть в каталоге");
   const texts = [{ label: "преамбула", text: AI_AGENT_PREAMBLE }];
   for (const key of AI_AGENT_KEYS) {
-    texts.push({ label: key, text: `${AI_AGENT_DEFAULTS[key].instructions}\n${AI_AGENT_DEFAULTS[key].schedulePrompt ?? ""}` });
+    texts.push({ label: key, text: `${roleText(key)}\n${AI_AGENT_DEFAULTS[key].schedulePrompt ?? ""}` });
   }
   for (const { label, text } of texts) {
     const plain = text.replace(/`[^`\n]*`/g, " ").replace(/['’]/g, "").toLowerCase();
@@ -555,7 +556,7 @@ test("наборы инструментов агентов: сгенериров
 test("каждый инструмент, который инструкция или расписание велят вызвать, входит в набор агента", () => {
   const names = AI_AGENT_TOOLS.map((tool) => tool.name);
   for (const key of AI_AGENT_KEYS) {
-    const text = `${AI_AGENT_DEFAULTS[key].instructions}\n${AI_AGENT_DEFAULTS[key].schedulePrompt ?? ""}`;
+    const text = `${roleText(key)}\n${AI_AGENT_DEFAULTS[key].schedulePrompt ?? ""}`;
     // Запретительные упоминания («не открывай ...») — только в строках с пометкой отказа.
     const positive = text.split("\n").filter((line) => !/не открывай|не вызывай|не используешь|нет доступа/i.test(line)).join("\n");
     for (const name of names) {

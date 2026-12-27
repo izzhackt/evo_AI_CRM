@@ -27,7 +27,6 @@ export function InstructionsEditor({
   current,
   isOverride,
   defaultText,
-  preamble,
   canEdit,
   runtimeConfigured,
 }: Readonly<{
@@ -37,7 +36,6 @@ export function InstructionsEditor({
   current: string;
   isOverride: boolean;
   defaultText: string;
-  preamble: string;
   canEdit: boolean;
   runtimeConfigured: boolean;
 }>) {
@@ -125,12 +123,6 @@ export function InstructionsEditor({
         <details className="rounded-card border border-border bg-surface px-4">
           <summary className="cursor-pointer t-label text-fg-2">Показать стандартные правила</summary>
           <p className="max-h-96 overflow-auto whitespace-pre-wrap break-words pb-4 t-body-compact text-fg-2">{defaultText}</p>
-        </details>
-      ) : null}
-      {preamble.trim() ? (
-        <details className="rounded-card border border-border bg-surface px-4">
-          <summary className="cursor-pointer t-label text-fg-2">Общие правила EVO (всегда добавляются)</summary>
-          <p className="max-h-96 overflow-auto whitespace-pre-wrap break-words pb-4 t-body-compact text-fg-2">{preamble}</p>
         </details>
       ) : null}
     </section>

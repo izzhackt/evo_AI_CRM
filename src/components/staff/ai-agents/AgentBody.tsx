@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { AI_AGENT_DEFAULTS, AI_AGENT_PREAMBLE } from "@/content/ai-agents";
+import { AI_AGENT_DEFAULTS } from "@/content/ai-agents";
 import { type AiAgentDetail, type AiAgentDigestsListResult, type AiAgentDraftsListResult, type AiAgentRunGetResult, type AiAgentRunsListResult } from "@/lib/ai-agents/contract";
 import { spentTodayCents } from "@/lib/ai-agents/daily-cap";
 import {
@@ -182,7 +182,6 @@ export function AgentBody(props: AgentBodyProps) {
           current={effectiveInstructions}
           isOverride={Boolean(detail.instructionsOverride?.trim())}
           defaultText={defaults.instructions}
-          preamble={AI_AGENT_PREAMBLE}
           canEdit={canEdit}
           runtimeConfigured={runtimeConfigured}
         />

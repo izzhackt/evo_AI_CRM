@@ -7,14 +7,14 @@ import type { AiAgentTab } from "@/lib/v3/ai-agents-view";
 
 /**
  * Что страница агента отдаёт «Новому виду» из каталога текстов: булево всегда, текст — только вкладке, которой он нужен
- * («Инструкция» — инструкцию и преамбулу, «Настройки» — поручение по расписанию). Модуль серверный (`server-only`): клиентский
+ * («Правила агента» — весь промпт, «Настройки» — поручение по расписанию). Модуль серверный (`server-only`): клиентский
  * модуль, который его импортирует, не соберётся, и каталог не попадёт в файлы для браузера.
  */
 export function nextAgentDefaults(key: AiAgentKey, tab: AiAgentTab): NextAgentDefaults {
   const defaults = AI_AGENT_DEFAULTS[key];
   return {
     hasInstructions: defaults.hasInstructions,
-    ...(tab === "instructions" ? { instructions: defaults.instructions, preamble: AI_AGENT_PREAMBLE } : {}),
+    ...(tab === "instructions" ? { instructions: defaults.instructions, ...(defaults.hasInstructions ? {} : { starter: AI_AGENT_PREAMBLE }) } : {}),
     ...(tab === "settings" ? { schedulePrompt: defaults.schedulePrompt } : {}),
   };
 }

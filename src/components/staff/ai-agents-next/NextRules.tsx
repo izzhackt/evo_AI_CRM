@@ -40,31 +40,30 @@ function TextSheet({ title, text }: Readonly<{ title: string; text: string }>) {
 }
 
 /**
- * «Правила агента» в «Новом виде»: действующий текст — свой или стандартный из репозитория — в одной карточке.
+ * «Правила агента»: весь промпт агента одним полем — свой или стандартный (решение владельца 27.12.2026). Код к нему ничего не добавляет.
  * Текст показывается размеченным («Просмотр»), администратор правит его во вкладке «Править»; остальные только читают. Сохранение отправляет изменение в Claude само, «Сбросить на
- * стандартные» просит подтверждения на месте. Стандартные и общие правила EVO — в панелях. Серверное действие то же.
+ * стандартные» просит подтверждения на месте. Стандартные правила, когда их заменили, — в панели. Серверное действие то же.
  */
 export function NextRules({
-  agentKey, configVersion, current, isOverride, defaultText, preamble, canEdit, runtimeConfigured,
-}: Readonly<{ agentKey: AiAgentKey; configVersion: number; current: string; isOverride: boolean; defaultText: string; preamble: string; canEdit: boolean; runtimeConfigured: boolean }>) {
-  const [value, setValue] = useState(current);
+  agentKey, configVersion, current, isOverride, defaultText, starter, canEdit, runtimeConfigured,
+}: Readonly<{ agentKey: AiAgentKey; configVersion: number; current: string; isOverride: boolean; defaultText: string; starter: string; canEdit: boolean; runtimeConfigured: boolean }>) {
+  // У агента без правил поле начинается с общих правил EVO: к своему тексту их больше никто не добавит.
+  const initial = current.trim() ? current : starter;
+  const [value, setValue] = useState(initial);
   const [confirmReset, setConfirmReset] = useState(false);
   const [mode, setMode] = useState<"view" | "edit">(current.trim() ? "view" : "edit");
   const { state, pending, submit } = useAgentsAction(saveAiAgentInstructionsAction);
   // Сохранённый текст сменился (запись прошла) — поле показывает его.
   const [seen, setSeen] = useState(current);
-  if (seen !== current) { setSeen(current); setValue(current); }
+  if (seen !== current) { setSeen(current); setValue(initial); }
   const hasDefault = defaultText.trim() !== "";
-  const changed = value !== current;
+  const changed = value !== initial;
   useDirtyGuard(changed && canEdit);
   const save = (mode: "save" | "reset") => submit({ key: agentKey, expected_version: String(configVersion), mode, text: mode === "save" ? value : "" });
   const max = AI_AGENT_LIMITS.instructionsMaxChars;
   const nearMax = value.length >= max * COUNTER_FROM_SHARE;
   // Стандартные правила показывают, только когда свои их заменили: иначе это тот же текст, что в поле.
-  const sheets = [
-    isOverride && hasDefault ? <TextSheet key="default" title="Стандартные правила" text={defaultText} /> : null,
-    preamble.trim() ? <TextSheet key="preamble" title="Общие правила EVO" text={preamble} /> : null,
-  ].filter(Boolean);
+  const defaultSheet = isOverride && hasDefault ? <TextSheet title="Стандартные правила" text={defaultText} /> : undefined;
 
   return (
     <div className="grid gap-4" data-testid="v3-aia-instructions">
@@ -76,9 +75,9 @@ export function NextRules({
       <WidgetCard
         title="Правила агента"
         // Без ключа Claude — об этом плашка над вкладками; здесь только что будет с сохранённым, и за «?».
-        help={runtimeConfigured ? "Сохранение отправляет изменение в Claude само, если агент там уже есть." : "Изменение сохранится в CRM, а в Claude уйдёт после синхронизации."}
+        help={runtimeConfigured ? "Это весь промпт агента. Сохранение отправляет изменение в Claude само, если агент там уже есть." : "Это весь промпт агента. Изменение сохранится в CRM, а в Claude уйдёт после синхронизации."}
         actions={hasDefault || isOverride ? <StatusBadge label={isOverride ? "Свои правила" : "Стандартные правила EVO"} tone={isOverride ? "info" : "neutral"} /> : undefined}
-        footer={sheets.length > 0 ? <div className="flex flex-wrap gap-2">{sheets}</div> : undefined}
+        footer={defaultSheet}
       >
         {canEdit ? (
           <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); if (changed && !pending) save("save"); }}>

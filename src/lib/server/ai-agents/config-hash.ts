@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import {
   AI_AGENT_DEFAULTS,
-  buildAiAgentSystemPrompt,
+  effectiveAiAgentInstructions,
 } from "../../../content/ai-agents/index.ts";
 import {
   AI_AGENT_DISABLED_BUILTIN_TOOLS,
@@ -76,7 +76,7 @@ export function computeAiAgentConfigHash(input: AiAgentEffectiveConfigInput): st
     key: input.key,
     title: input.title,
     model: input.model,
-    system: buildAiAgentSystemPrompt(input.key, input.instructionsOverride),
+    system: effectiveAiAgentInstructions(input.key, input.instructionsOverride),
     mcpUrl: input.mcpUrl,
     toolsetVersion: ANTHROPIC_API.agentToolset,
     // Выключенные инструменты входят в хеш: уже синхронизированные агенты покажут «нужна синхронизация».

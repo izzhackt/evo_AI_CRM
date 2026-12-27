@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { effectiveAiAgentInstructions, buildAiAgentSystemPrompt } from "../../../content/ai-agents/index.ts";
+import { effectiveAiAgentInstructions } from "../../../content/ai-agents/index.ts";
 import {
   AI_AGENT_DISABLED_BUILTIN_TOOLS,
   AI_AGENTS_CLAUDE_MCP_SERVER_NAME,
@@ -519,7 +519,7 @@ export async function runAiAgentSync(
       name: config.title,
       description: config.roleLine,
       model: { id: config.model },
-      system: buildAiAgentSystemPrompt(key, config.instructionsOverride),
+      system: effectiveAiAgentInstructions(key, config.instructionsOverride),
       mcp_servers: [{ type: "url", name: AI_AGENTS_CLAUDE_MCP_SERVER_NAME, url: mcpUrl }],
       tools: [
         // Интернета у агентов нет (решение владельца 24.10.2026): web_search и web_fetch выключены поштучно,

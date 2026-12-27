@@ -13,7 +13,7 @@ import { useDirtyGuard } from "@/components/staff/ai-agents/useDirtyGuard";
 import { AI_AGENT_DRAFT_CHANNEL_LABELS, AI_AGENT_LIMITS, type AiAgentDraftRow } from "@/lib/ai-agents/contract";
 import { decideAiAgentDraftAction } from "@/lib/platform-ai-agents-actions";
 import { draftStatusWords, draftTargetHref, formatDateTimeRu, relativeTimeRu } from "@/lib/v3/ai-agents-view";
-import { WAZZUP_READ_ONLY_LINE, isReceiveOnlyDraft } from "@/lib/v3/wazzup-words";
+import { isReceiveOnlyDraft } from "@/lib/v3/wazzup-words";
 
 import { NextChatDraftActions } from "./NextChatDraftActions";
 
@@ -22,7 +22,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * Черновик ответа клиенту прямо в ответе агента (холст «Чат C v2», 28.11.2026): кому · канал · когда, что написал клиент (если
  * сообщение есть в данных), «Черновик» и решение. Действия и слова — те же, что у карточки «На одобрение» (`DraftCard`):
- * `decideAiAgentDraftAction` с правкой текста, «Отправлено» и причины словами, WhatsApp только на чтение, «действует до»,
+ * `decideAiAgentDraftAction` с правкой текста, «Отправлено» и причины словами, «Копировать» при Wazzup, «действует до»,
  * пока срок близок. Решать может только держатель `ai.agent.manage` вне просмотра роли — остальные видят состояние словом.
  * Результат («Отправлено», «Отклонён») — «живая» строка (`role="status"`), и фокус не пропадает вместе с кнопками: кто решал
  * с клавиатуры, оказывается на ней (при отказе — снова на «Одобрить и отправить»), а не на <body>; следующий черновик сам
@@ -98,7 +98,6 @@ export function NextChatDraft({ draft, canDecide, now }: Readonly<{ draft: AiAge
           )}
         </div>
         {draft.reason && open ? <p className="t-meta text-fg-3">Почему так: {draft.reason}</p> : null}
-        {receiveOnly ? <p className="t-body-compact text-fg-2" data-testid="v3-aia-draft-readonly">{WAZZUP_READ_ONLY_LINE}</p> : null}
         {soon ? <p className="t-meta text-warn">Действует до {formatDateTimeRu(draft.expiresAt, now)}</p> : null}
         {open && canDecide ? (
           <NextChatDraftActions

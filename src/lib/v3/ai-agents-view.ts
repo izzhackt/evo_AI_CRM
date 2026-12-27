@@ -719,6 +719,7 @@ const STOP_REASON_WORDS: Readonly<Record<string, string>> = {
   end_turn: "Готово",
   budget_reached: "Остановлен по лимиту расходов",
   requires_action: "Нужно внимание сотрудника",
+  retries_exhausted: "Остановлен из-за ошибки",
 };
 
 /**

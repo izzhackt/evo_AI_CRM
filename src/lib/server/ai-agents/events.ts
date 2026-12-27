@@ -190,8 +190,12 @@ function retryExhausted(retryStatus: unknown): boolean {
  * Статус запуска по пачке событий в порядке времени:
  * idle/end_turn → completed (interrupted, если перед этим было `user.interrupt`),
  * budget_reached → budget_reached, requires_action → needs_attention,
- * terminated → failed, session.error с исчерпанными повторами без дальнейшего
- * running → failed. `session.status_running` возвращает работу (продолжение разговора).
+ * terminated и idle/retries_exhausted (ход упал) → failed, session.error с исчерпанными
+ * повторами без дальнейшего running → failed. `session.status_running` и взятое в работу
+ * `user.message` возвращают работу (продолжение разговора).
+ * Сообщение в очереди (`processed_at` пуст) само работу не возвращает: после упавшего хода его
+ * никто не разберёт, и чат «думал» бы вечно. Но и конец прошлого хода не про него: статус
+ * остаётся тем, что в базе.
  */
 export function deriveRunState(events: readonly RawSessionEvent[], current: AiAgentRunStatus): RunDerivation {
   let status = current;
@@ -199,13 +203,16 @@ export function deriveRunState(events: readonly RawSessionEvent[], current: AiAg
   let lastAgentText: string | null = null;
   let interruptPending = false;
   let exhaustedError: string | null = null;
+  let queued = false;
   for (const event of events) {
     const type = str(event.type);
     if (type === "user.interrupt") interruptPending = true;
     else if (type === "agent.message") {
       const text = eventText(event.content);
       if (text.trim()) lastAgentText = text;
-    } else if (type === "session.status_running") {
+    } else if (type === "user.message" && str(event.processed_at) === null) {
+      queued = true;
+    } else if (type === "user.message" || type === "session.status_running") {
       status = "running";
       errorCode = null;
       exhaustedError = null;
@@ -213,7 +220,10 @@ export function deriveRunState(events: readonly RawSessionEvent[], current: AiAg
       const stop = isRecord(event.stop_reason) ? str(event.stop_reason.type) : null;
       if (stop === "budget_reached") status = "budget_reached";
       else if (stop === "requires_action") status = "needs_attention";
-      else status = interruptPending ? "interrupted" : "completed";
+      else if (stop === "retries_exhausted") {
+        status = "failed";
+        errorCode = exhaustedError ?? "retries_exhausted";
+      } else status = interruptPending ? "interrupted" : "completed";
       interruptPending = false;
       exhaustedError = null;
     } else if (type === "session.status_terminated") {
@@ -229,6 +239,7 @@ export function deriveRunState(events: readonly RawSessionEvent[], current: AiAg
     status = "failed";
     errorCode = exhaustedError;
   }
+  if (queued && (status === "completed" || status === "interrupted")) status = current;
   return { status, changed: status !== current, errorCode, lastAgentText };
 }
 

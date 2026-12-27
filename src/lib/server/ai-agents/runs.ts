@@ -643,6 +643,7 @@ export async function pollAiAgentRunImpl(
     const cursor = decodeEventCursor(input.cursor);
     const raw: AnthropicJson[] = [];
     let page: string | undefined;
+    let moreLeft = false;
     for (let index = 0; index < 3; index += 1) {
       const response = await anthropic.sessions.listEvents(sessionId, {
         order: "asc",
@@ -651,6 +652,7 @@ export async function pollAiAgentRunImpl(
         ...(page ? { page } : {}),
       });
       raw.push(...response.data);
+      moreLeft = Boolean(response.nextPage);
       if (!response.nextPage) break;
       page = response.nextPage;
     }
@@ -661,7 +663,8 @@ export async function pollAiAgentRunImpl(
     const nextCursor = advanceCursor(cursor, fresh, names);
 
     const derived = deriveRunState(fresh, run.status);
-    if (derived.changed) {
+    // «Идёт» из неполной пачки — старое состояние из середины истории: такой запуск заново не открываем.
+    if (derived.changed && !(moreLeft && derived.status === "running")) {
       const client = await deps.serviceClient();
       let patch: Record<string, unknown>;
       if (isTerminalRunStatus(derived.status)) {
@@ -684,7 +687,21 @@ export async function pollAiAgentRunImpl(
       deps.log({ op: "run_poll", status: updated.ok ? "ok" : "error", agent: run.agentKey, run_status: derived.status, run_id: run.id, session_id: sessionId });
     }
 
-    const done = isTerminalRunStatus(run.status) && fresh.length === 0;
+    // Ждать ещё нечего, только если нет новых обработанных событий и нет сообщения в очереди
+    // (после упавшего хода или лимита очередь не разберут, поэтому там её не ждём).
+    const arrived = fresh.some((event) => typeof event.processed_at === "string");
+    const awaited = run.status !== "failed" && run.status !== "budget_reached"
+      && fresh.some((event) => event.type === "user.message" && typeof event.processed_at !== "string");
+    let done = isTerminalRunStatus(run.status) && !arrived && !awaited;
+    if (done) {
+      // Окончательный статус в базе ещё не конец: обход раз в 5 минут мог прочитать сессию до нового
+      // сообщения и записать «готово» следом за ним. Пока сессия работает, опрос не заканчивается.
+      // «running» только на экран: сразу после idle статус сессии может запаздывать.
+      const session = await anthropic.sessions.get(sessionId).catch(() => null);
+      const busy = session?.status === "running" || session?.status === "rescheduling";
+      if (busy) run = { ...run, status: "running" };
+      done = session !== null && !busy;
+    }
     return {
       ok: true,
       poll: {
@@ -818,11 +835,13 @@ async function closeOpenRun(
       const stop = isRecord(idle.data[0]?.stop_reason) ? stringOrNull((idle.data[0]!.stop_reason as Record<string, unknown>).type) : null;
       if (stop === "budget_reached") status = "budget_reached";
       else if (stop === "requires_action") status = "needs_attention";
+      else if (stop === "retries_exhausted") status = "failed";
       summary = await lastAgentMessage(anthropic, entry.sessionId);
     } catch {
       // без причины остановки — «Готово»: сессия отработала
     }
-    const closed = await updateRun(client, organizationId, entry.runId, { ...terminalPatch(status, session, nowIso, { summary }), lastReconciledAt: nowIso });
+    const failure = status === "failed" ? { errorCode: "retries_exhausted", errorMessage: "Сессия Claude завершилась с ошибкой" } : {};
+    const closed = await updateRun(client, organizationId, entry.runId, { ...terminalPatch(status, session, nowIso, { summary, ...failure }), lastReconciledAt: nowIso });
     return closed.ok;
   }
   if (session.status === "terminated") {

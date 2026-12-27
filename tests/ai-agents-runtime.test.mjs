@@ -910,6 +910,143 @@ test("опрос: пока агент работает — статус не м�
   assert.equal(next.poll.run.status, "running");
 });
 
+test("длинный остановленный или упавший чат при открытии: середина истории не открывает запуск заново", async () => {
+  // 305 событий: первый опрос читает не больше трёх страниц по 100 и не видит конца.
+  const at = (index) => new Date(Date.UTC(2026, 9, 22, 9, 0, index)).toISOString();
+  const work = [
+    { type: "user.message", id: "l0", processed_at: at(0), content: [{ type: "text", text: "Большой вопрос" }] },
+    { type: "session.status_running", id: "l1", processed_at: at(1) },
+    ...Array.from({ length: 301 }, (_, index) => ({ type: "span.model_request_end", id: `l${index + 2}`, processed_at: at(index + 2) })),
+  ];
+  const endings = {
+    interrupted: [{ type: "user.interrupt" }, { type: "session.status_idle", stop_reason: { type: "end_turn" } }],
+    failed: [{ type: "session.error", error: { type: "api_error", message: "boom", retry_status: { type: "exhausted" } } },
+      { type: "session.status_idle", stop_reason: { type: "retries_exhausted" } }],
+  };
+  for (const [status, ending] of Object.entries(endings)) {
+    const events = [...work, ...ending.map((event, index) => ({ ...event, id: `end${index}`, processed_at: at(400 + index) }))];
+    const { ctx, deps, serviceRpc } = runSetup({
+      staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status }), actions: [], drafts: [] } }) },
+      routes: {
+        "GET /v1/sessions/sesn_1": { ...SESSION_DONE },
+        "GET /v1/sessions/sesn_1/events": (call) => {
+          const since = call.query["created_at[gte]"];
+          const rows = since ? events.filter((event) => event.processed_at >= since) : events;
+          const from = Number(call.query.page ?? 0);
+          return { data: rows.slice(from, from + 100), next_page: from + 100 < rows.length ? String(from + 100) : null };
+        },
+      },
+    });
+    let cursor = null;
+    const seen = [];
+    for (let step = 0; step < 3; step += 1) {
+      const result = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor }, deps);
+      assert.equal(result.ok, true);
+      seen.push([result.poll.run.status, result.poll.done]);
+      cursor = result.poll.cursor;
+    }
+    assert.deepEqual(seen, [[status, false], [status, false], [status, true]], status);
+    assert.equal(serviceRpc.called("ai_agent_runtime_run_update_v1").length, 0, `${status}: в базу ничего не пишется`);
+  }
+});
+
+test("чат после «Стоп»: пока на новое сообщение нет ответа, опрос не заканчивается; ответ приходит сам", async () => {
+  // Строка запуска ведёт себя как в базе после 484: остановленный разговор снова может идти.
+  let status = "interrupted";
+  let session = "idle";
+  const events = [
+    { type: "user.message", id: "h1", processed_at: t(1), content: [{ type: "text", text: "Первый вопрос" }] },
+    { type: "session.status_running", id: "h2", processed_at: t(2) },
+    { type: "user.interrupt", id: "h3", processed_at: t(3) },
+    { type: "session.status_idle", id: "h4", processed_at: t(4), stop_reason: { type: "end_turn" } },
+  ];
+  const { ctx, deps } = runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status }), actions: [], drafts: [] } }) },
+    service: { ai_agent_runtime_run_update_v1: (args) => { status = args.p_patch.status ?? status; return { data: { ok: true } }; } },
+    routes: {
+      "GET /v1/sessions/sesn_1": () => ({ ...SESSION_DONE, status: session }),
+      // Сообщение сотрудника сначала стоит в очереди сессии.
+      "POST /v1/sessions/sesn_1/events": (call) => {
+        events.push({ ...call.body.events[0], id: "n1", processed_at: null });
+        session = "running";
+        return { data: [] };
+      },
+      "GET /v1/sessions/sesn_1/events": (call) => {
+        const since = call.query["created_at[gte]"];
+        return { data: events.filter((event) => !since || event.processed_at === null || event.processed_at >= since), next_page: null };
+      },
+    },
+  });
+  assert.deepEqual(await followUpAiAgentRun(ctx, { runId: RUN_ID, text: "Второй вопрос", requestId: REQ_ID }, deps), { ok: true });
+
+  // Чат открыт заново (курсора нет): в пачке и конец прошлого хода, и новое сообщение.
+  const first = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: null }, deps);
+  assert.deepEqual([first.poll.run.status, first.poll.done], ["running", false]);
+  // Агент ещё думает: новых событий нет — опрос продолжается.
+  const second = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: first.poll.cursor }, deps);
+  assert.deepEqual([second.poll.run.status, second.poll.done], ["running", false]);
+
+  events.at(-1).processed_at = t(10);
+  events.push(
+    { type: "session.status_running", id: "n2", processed_at: t(11) },
+    { type: "agent.message", id: "n3", processed_at: t(12), content: [{ type: "text", text: "Ответ на второй вопрос" }] },
+    { type: "session.status_idle", id: "n4", processed_at: t(13), stop_reason: { type: "end_turn" } },
+  );
+  session = "idle";
+  const third = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: second.poll.cursor }, deps);
+  assert.ok(third.poll.events.some((event) => event.kind === "agent" && event.text === "Ответ на второй вопрос"));
+  assert.equal(third.poll.run.status, "completed");
+  const last = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: third.poll.cursor }, deps);
+  assert.equal(last.poll.done, true);
+});
+
+test("ход упал, а сообщение так и осталось в очереди: чат не «думает» вечно — ошибка и конец опроса", async () => {
+  let status = "running";
+  const events = [
+    { type: "user.message", id: "q1", processed_at: null, content: [{ type: "text", text: "Вопрос" }] },
+    { type: "session.error", id: "q2", processed_at: t(2), error: { type: "billing_error", retry_status: { type: "exhausted" } } },
+    { type: "session.status_idle", id: "q3", processed_at: t(3), stop_reason: { type: "retries_exhausted" } },
+  ];
+  const { ctx, deps, serviceRpc } = runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status }), actions: [], drafts: [] } }) },
+    service: { ai_agent_runtime_run_update_v1: (args) => { status = args.p_patch.status ?? status; return { data: { ok: true } }; } },
+    routes: {
+      "GET /v1/sessions/sesn_1": SESSION_DONE,
+      // Очередь Claude отдаёт на каждом опросе, какой бы ни был курсор.
+      "GET /v1/sessions/sesn_1/events": (call) => {
+        const since = call.query["created_at[gte]"];
+        return { data: events.filter((event) => !since || event.processed_at === null || event.processed_at >= since), next_page: null };
+      },
+    },
+  });
+  const first = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: null }, deps);
+  assert.deepEqual([first.poll.run.status, first.poll.done], ["failed", false]);
+  const second = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: first.poll.cursor }, deps);
+  assert.deepEqual([second.poll.run.status, second.poll.done], ["failed", true]);
+  assert.deepEqual(serviceRpc.called("ai_agent_runtime_run_update_v1").map((call) => call.args.p_patch.status), ["failed"]);
+});
+
+test("обход записал «готово» следом за новым сообщением: пока сессия работает, опрос не заканчивается", async () => {
+  let session = { ...SESSION_DONE, status: "running" };
+  const { ctx, deps, serviceRpc } = runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status: "completed" }), actions: [], drafts: [] } }) },
+    routes: {
+      "GET /v1/sessions/sesn_1": () => session,
+      "GET /v1/sessions/sesn_1/events": { data: [], next_page: null },
+    },
+  });
+  const cursor = Buffer.from(JSON.stringify({ t: t(5), ids: [], u: {}, n: 3 })).toString("base64url");
+  const waiting = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor }, deps);
+  assert.deepEqual([waiting.poll.run.status, waiting.poll.done, waiting.poll.pollAfterMs], ["running", false, 2000]);
+  // Сразу после idle статус сессии может запаздывать: в базу «running» не пишется.
+  assert.equal(serviceRpc.called("ai_agent_runtime_run_update_v1").length, 0);
+  session = claudeError(503, "overloaded_error", "later");
+  assert.equal((await pollAiAgentRun(ctx, { runId: RUN_ID, cursor }, deps)).poll.done, false, "не знаем — спросим ещё раз");
+  session = SESSION_DONE;
+  const over = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor }, deps);
+  assert.deepEqual([over.poll.run.status, over.poll.done], ["completed", true]);
+});
+
 test("опрос: лимит расхода и остановка сотрудником ставят свои статусы; обрыв сессии — failed", async () => {
   const cases = [
     [[{ type: "session.status_idle", id: "z1", processed_at: t(7), stop_reason: { type: "budget_reached" } }], "budget_reached"],
@@ -1040,6 +1177,26 @@ test("сверка: закрывает зависшие запуски по со
   clock += 61_000;
   await reconcileAiAgentRuns(ctx, {}, deps);
   assert.ok(service.calls.length + claude.calls.length > before);
+});
+
+test("сверка: ход с исчерпанными попытками закрывается ошибкой, а не «готово»", async () => {
+  resetAiAgentReconcileMemory();
+  const service = fakeRpc({
+    ai_agent_runtime_runs_open_v1: () => ({ data: [{ runId: RUN_A, agentKey: "director", sessionId: "sesn_a", status: "running", startedAt: t(1), lastReconciledAt: null }] }),
+    ai_agent_runtime_run_update_v1: () => ({ data: { ok: true } }),
+  });
+  const claude = fakeClaude({
+    "GET /v1/sessions/sesn_a": SESSION_DONE,
+    "GET /v1/sessions/:s/events": (call) => ({
+      data: call.queryAll.getAll("types[]").includes("agent.message") ? []
+        : [{ type: "session.status_idle", id: "i", processed_at: t(6), stop_reason: { type: "retries_exhausted" } }],
+      next_page: null,
+    }),
+  });
+  const { deps } = runtimeDeps({ claude, service, now: () => NOW });
+  await reconcileAiAgentRuns({ staffClient: fakeRpc({ ai_agents_list_v1: () => ({ data: { agents: [] } }) }).client, actor: actor() }, {}, deps);
+  const patch = service.called("ai_agent_runtime_run_update_v1")[0].args.p_patch;
+  assert.deepEqual([patch.status, patch.errorCode], ["failed", "retries_exhausted"]);
 });
 
 test("сверка: не бросает при сбоях и без ключа ничего не делает", async () => {

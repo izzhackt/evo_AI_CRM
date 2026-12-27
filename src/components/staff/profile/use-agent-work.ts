@@ -49,7 +49,8 @@ export function useAgentWork(input: Readonly<{
       misses.current = poll.state === "unavailable" ? misses.current + 1 : 0;
       if (misses.current >= 3) { setPhase({ kind: "lost" }); return; }
       if (poll.state === "done") { setPhase({ kind: "finished" }); startRefresh(() => router.refresh()); return; }
-      if (poll.state === "failed") { setPhase({ kind: "failed", message: poll.message }); return; }
+      // Агент мог сохранить предложение до ошибки: страницу перечитываем и тут, чтобы не запускать его второй раз.
+      if (poll.state === "failed") { setPhase({ kind: "failed", message: poll.message }); startRefresh(() => router.refresh()); return; }
       if (Date.now() - startedAt.current > POLL_LIMIT_MS) { setPhase({ kind: "slow" }); startRefresh(() => router.refresh()); return; }
       timer = setTimeout(tick, POLL_EVERY_MS);
     };

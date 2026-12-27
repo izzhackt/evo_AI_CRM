@@ -9078,6 +9078,32 @@ SQL
       exit 1
     fi
   fi
+  # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
+  # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
+  # marker.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_run_resume.sql ]]; then
+    run_resume_again_log="$(mktemp -t evo-run-resume-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$run_resume_again_log" 2>&1; then
+      echo "the run-resume migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a484_run_update_anchor_drift" "$run_resume_again_log"; then
+      echo "a second apply of the run-resume migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$run_resume_again_log" >&2
+      exit 1
+    fi
+    rm -f "$run_resume_again_log"
+    run_resume_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_run_resume.sql </dev/null)"
+    printf '%s\n' "$run_resume_log"
+    if ! grep -q 'A484_AI_AGENT_RUN_RESUME_SUITE_PASSED' <<<"$run_resume_log"; then
+      echo "platform_ai_agent_run_resume.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

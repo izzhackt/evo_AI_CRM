@@ -429,6 +429,13 @@ export const html = {
   unavailable: () => renderToStaticMarkup(<Unavailable what="агентов" retryHref="/ai-agents" />),
 };
 `;
+test("хроника: ход, упавший в Claude, не называется законченным", () => {
+  const line = (stopReason) => buildChatItems([{ id: stopReason, at: "2026-10-22T10:20:01.000Z", kind: "status", status: "idle", stopReason }])[0];
+  assert.notEqual(line("retries_exhausted").text, line("something_new").text, "не общая строка про законченный ход");
+  assert.notEqual(line("retries_exhausted").text, line("end_turn").text);
+  assert.equal(line("retries_exhausted").tone, "warn");
+});
+
 const LINK_SHIM = `const React = require("react");
 function Link(props) { const { href, prefetch, scroll, replace, children, ...rest } = props; return React.createElement("a", { ...rest, href: String(href) }, children); }
 module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;`;

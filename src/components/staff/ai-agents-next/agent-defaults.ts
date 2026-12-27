@@ -12,9 +12,10 @@ import type { HubElsewhere } from "./hub-wait";
 export type NextAgentDefaults = Readonly<{
   /** У агента есть инструкция по умолчанию. */
   hasInstructions: boolean;
-  /** Текст инструкции и общая преамбула — только на вкладке «Инструкция». */
+  /** Весь стандартный промпт агента — только на вкладке «Правила агента». */
   instructions?: string;
-  preamble?: string;
+  /** Заготовка поля (общие правила EVO) — там же и только у агента, для которого стандартного промпта ещё нет. */
+  starter?: string;
   /** Поручение по расписанию по умолчанию — только на «Настройках»; null — расписания нет. */
   schedulePrompt?: string | null;
 }>;

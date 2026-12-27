@@ -11,21 +11,30 @@ import { AI_AGENT_PREAMBLE_TEXT, AI_AGENT_PROMPT_SOURCES } from "./prompts.gener
 
 export type AiAgentDefault = Readonly<{
   key: AiAgentKey;
-  /** Инструкция по умолчанию (без общей преамбулы). Пусто — инструкции ещё нет. */
+  /** Весь промпт агента по умолчанию: общие правила EVO и его роль одним текстом. Пусто — роли ещё нет. */
   instructions: string;
   /** Текст поручения для запуска по расписанию и кнопки «Запустить по расписанию сейчас»; null — расписания нет. */
   schedulePrompt: string | null;
   hasInstructions: boolean;
 }>;
 
-/** Общая преамбула EVO: добавляется ко всем агентам перед их инструкцией. */
+/**
+ * Общие правила EVO. Это только начало стандартного текста каждого агента и заготовка для агента без роли:
+ * к своему тексту из CRM код их не добавляет (решение владельца 27.12.2026: у агента одно поле, в нём весь промпт).
+ */
 export const AI_AGENT_PREAMBLE: string = AI_AGENT_PREAMBLE_TEXT;
+
+/** Стандартный промпт: общие правила + роль. Без роли промпта нет: одних общих правил мало, чтобы включить агента. */
+function defaultPrompt(role: string): string {
+  if (role.trim() === "") return "";
+  return AI_AGENT_PREAMBLE ? `${AI_AGENT_PREAMBLE}\n\n---\n\n${role}` : role;
+}
 
 export const AI_AGENT_DEFAULTS: Readonly<Record<AiAgentKey, AiAgentDefault>> = Object.freeze(
   Object.fromEntries(
     AI_AGENT_KEYS.map((key) => {
       const source = AI_AGENT_PROMPT_SOURCES[key];
-      const instructions = source.instructions;
+      const instructions = defaultPrompt(source.instructions);
       return [
         key,
         Object.freeze({
@@ -39,14 +48,8 @@ export const AI_AGENT_DEFAULTS: Readonly<Record<AiAgentKey, AiAgentDefault>> = O
   ) as Record<AiAgentKey, AiAgentDefault>,
 );
 
-/** Инструкция, действующая сейчас: своя (если задана и не пуста) или из репозитория. */
+/** Весь system-промпт агента Claude, он же текст поля в CRM: свой (если задан и не пуст) или стандартный. Больше ничего не добавляется. */
 export function effectiveAiAgentInstructions(key: AiAgentKey, instructionsOverride: string | null): string {
   const own = instructionsOverride?.trim();
   return own ? own : AI_AGENT_DEFAULTS[key].instructions;
-}
-
-/** Полный system-промпт агента Claude: преамбула + разделитель + действующая инструкция. */
-export function buildAiAgentSystemPrompt(key: AiAgentKey, instructionsOverride: string | null): string {
-  const instructions = effectiveAiAgentInstructions(key, instructionsOverride);
-  return AI_AGENT_PREAMBLE ? `${AI_AGENT_PREAMBLE}\n\n---\n\n${instructions}` : instructions;
 }

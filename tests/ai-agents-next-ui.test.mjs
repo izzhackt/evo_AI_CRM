@@ -1202,6 +1202,9 @@ test("предупреждения остаются на виду во всех 
   const noRules = F.detail("curator-ae", { hasInstructionsOverride: false, enabled: false });
   const rules = strip(nextPage(F.bodyProps("instructions", { detail: noRules })));
   assert.match(rules, /data-testid="v3-aia-no-instructions"[\s\S]*Правил нет\. Без них агента не включить\./u);
+  // 27.12.2026: к своему тексту код общих правил не добавляет, поэтому поле агента без правил начинается с них; читателю заготовку не показывают.
+  assert.match(rules, /<textarea[^>]*>\s*# Общие правила агентов EVO/u);
+  assert.doesNotMatch(strip(nextPage(F.bodyProps("instructions", { detail: noRules, canEdit: false }))), /Общие правила агентов EVO/u);
   assert.match(strip(nextPage(F.bodyProps("overview", { detail: noRules }))), /data-testid="v3-aia-setup"[\s\S]*Агент не настроен/u, "три шага запуска вместо пустых блоков");
 });
 
@@ -1332,7 +1335,7 @@ test("«Правила агента» и «Настройки»: карточк�
   const rules = strip(nextPage(F.bodyProps("instructions")));
   assert.match(rules, /Правила агента/u);
   assert.match(rules, /Стандартные правила EVO/u);
-  assert.match(rules, /Общие правила EVO/u);
+  assert.doesNotMatch(rules, /Общие правила EVO/u, "27.12.2026: у агента одно поле, отдельных общих правил нет");
   // 13.11.2026: правила открываются размеченными («Просмотр»), поле — во вкладке «Править».
   assert.match(rules, /data-testid="v3-aia-instructions-view"/u);
   assert.match(rules, /data-testid="v3-aia-instructions-edit-tab"[^>]*>(?:<svg[^]*?<\/svg>)?Править</u);
@@ -1572,7 +1575,7 @@ test("страница отдаёт новому виду из каталога 
   assert.equal(hasText(hub), false, "хаб: в свойствах нет ни одного текста агента");
   for (const [search, expected] of [
     [{ tab: "overview" }, { hasInstructions: true }], [{ tab: "runs" }, { hasInstructions: true }], [{ tab: "drafts" }, { hasInstructions: true }], [{}, { hasInstructions: true }],
-    [{ tab: "instructions" }, { hasInstructions: true, instructions: AI_AGENT_DEFAULTS.director.instructions, preamble: AI_AGENT_PREAMBLE }],
+    [{ tab: "instructions" }, { hasInstructions: true, instructions: AI_AGENT_DEFAULTS.director.instructions }],
     [{ tab: "settings" }, { hasInstructions: true, schedulePrompt: AI_AGENT_DEFAULTS.director.schedulePrompt }],
   ]) {
     const props = (await agentElement(world(ADMIN, "next"), "director", search)).props;
@@ -1583,6 +1586,7 @@ test("страница отдаёт новому виду из каталога 
   const empty = (await agentElement(world(ADMIN, "next"), "curator-ae", { tab: "instructions" })).props.defaults;
   assert.equal(empty.hasInstructions, false);
   assert.equal(empty.instructions, "", "у curator-ae инструкции ещё нет");
+  assert.equal(empty.starter, AI_AGENT_PREAMBLE, "поле агента без правил начинается с общих правил EVO");
 });
 
 test("проверка сборки: файл для браузера с текстом агента — ошибка, чистая статика и несуществующий каталог — нет", async () => {

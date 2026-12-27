@@ -1,4 +1,4 @@
-// Funnel broadcast pass (migration 481): the real orchestrator and workflow parsers over a fake database client and a fake
+// Funnel broadcast pass (migration 483): the real orchestrator and workflow parsers over a fake database client and a fake
 // Wazzup provider - nothing here can reach the network or send a message - and the bundle the image runs.
 // node --conditions=react-server --experimental-strip-types --test tests/funnel-broadcast-worker.test.mjs
 import assert from "node:assert/strict";

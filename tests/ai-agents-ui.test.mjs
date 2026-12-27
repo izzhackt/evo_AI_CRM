@@ -291,6 +291,9 @@ test("ошибки: сообщения базы → коды → русские 
   assert.deepEqual(draftStatusWords({ status: "pending", failureCode: "whatsapp_unavailable", sentByAgent: false }), { label: "Ждёт решения", tone: "warn", note: "Остаётся в очереди: WhatsApp сейчас не подключён" });
   assert.equal(draftStatusWords({ status: "failed", failureCode: "conversation_moved_on", sentByAgent: false }).note, "Не отправлено: клиент написал ещё — ответ устарел");
   assert.equal(draftStatusWords({ status: "sent", failureCode: null, sentByAgent: true }).note, "Агент отправил сам (Авто)");
+  // Итог неизвестен (27.12): сообщение могло уйти — не называется неотправленным.
+  const unknown = draftStatusWords({ status: "failed", failureCode: "unknown_result", sentByAgent: false });
+  assert.deepEqual([unknown.label, unknown.tone, /Не отправлено/u.test(unknown.note)], ["Неизвестно", "warn", false]);
   assert.equal(draftTargetHref({ channel: "whatsapp", conversationId: "5d3b1a2c-1111-4222-8333-444455556666", studentCaseId: null }), "/inbox?conversation=5d3b1a2c-1111-4222-8333-444455556666");
   assert.equal(draftTargetHref({ channel: "portal", conversationId: null, studentCaseId: "7e3b1a2c-1111-4222-8333-444455556666" }), "/messages?case=7e3b1a2c-1111-4222-8333-444455556666");
   assert.equal(draftTargetHref({ channel: "portal", conversationId: null, studentCaseId: "не-uuid" }), null);

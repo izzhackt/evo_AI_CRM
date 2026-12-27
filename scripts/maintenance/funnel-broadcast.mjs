@@ -1,4 +1,4 @@
-// Entry of the funnel broadcast pass (migration 481, ADR 0039; docs/design/v3/product.md «27.12 — Рассылка из воронки продаж»).
+// Entry of the funnel broadcast pass (migration 483, ADR 0039; docs/design/v3/product.md «27.12 — Рассылка из воронки продаж»).
 // Bundled by scripts/maintenance/build-funnel-broadcast.mjs into .next/funnel-broadcast.mjs and run once a minute by the
 // systemd timer on the host (deploy/whatsapp-broadcast/) as `docker exec evo-crm-app-1 node /app/funnel-broadcast.mjs`.
 // One pass asks the database what is due (`platform.funnel_broadcast_tick_v1`, service only: the switch, the pause between

@@ -1,10 +1,22 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
+import { NextRequest, NextResponse } from "next/server.js";
 
 import {
   createPlatformCommunicationMediaDownloadHandler,
 } from "../src/lib/server/platform-communication-media-route-handlers.ts";
+import { createPlatformChatAvatarHandler } from "../src/lib/server/platform-chat-avatar-route-handlers.ts";
+import * as accountDeletion from "../src/lib/account-deletion-contract.ts";
+import * as origins from "../src/lib/platform-public-origin.ts";
+import * as routes from "../src/lib/platform-route-contract.ts";
+import * as requestIds from "../src/lib/request-id.ts";
+import * as requestTiming from "../src/lib/request-timing.ts";
+import * as sessionCookie from "../src/lib/session-cookie.ts";
+import * as callback from "../src/lib/student-invite-callback-contract.ts";
+import * as recoveryContract from "../src/lib/student-password-recovery-contract.ts";
+import * as signupContract from "../src/lib/student-signup-confirmation-contract.ts";
 
 const IDS = Object.freeze({
   organization: "11111111-1111-4111-8111-111111111111",
@@ -293,4 +305,179 @@ test("the canonical media API route exposes only the Node download handler", () 
   assert.match(route, /runtime = "nodejs"/);
   assert.match(route, /dynamic = "force-dynamic"/);
   assert.doesNotMatch(route, /service[_-]?key|bucket_id|object_name|publicUrl/i);
+});
+
+// ---------------------------------------------------------------- chat profile photo (migration 482)
+
+const CHAT = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
+const PHOTO_OBJECT = `cd/${"e".repeat(62)}`;
+const VERSION = "0123456789abcdef";
+const PHOTO = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 9, 8, 7]);
+const CHAT_ACTOR = Object.freeze({ ...ACTOR, systemRole: "staff", permissionKeys: ["communication.read.full"], presentationRole: null });
+const AVATAR_PATH = `/api/v3/inbox/conversations/${CHAT}/avatar`;
+
+function avatarHarness({
+  authorization = { status: "authorized", actor: CHAT_ACTOR },
+  visible = { data: [{ conversation_id: CHAT, version: VERSION }], error: null },
+  object = { data: { objectName: PHOTO_OBJECT, mimeType: "image/jpeg", version: VERSION }, error: null },
+  download = { data: new Blob([PHOTO]), error: null },
+} = {}) {
+  const calls = [];
+  const handler = createPlatformChatAvatarHandler({
+    authorize: async () => authorization,
+    createUserClient: async () => ({
+      schema: (schema) => ({
+        rpc: async (name, args, options) => { calls.push(["user", schema, name, args, options]); return visible; },
+      }),
+    }),
+    createServiceClient: () => ({
+      schema: (schema) => ({
+        rpc: async (name, args) => { calls.push(["service", schema, name, args]); return object; },
+      }),
+      storage: { from: (bucket) => ({ download: async (name) => { calls.push(["download", bucket, name]); return download; } }) },
+    }),
+  });
+  const get = (query = `?v=${VERSION}`, id = CHAT) => handler(
+    new Request(`https://crm.evoadmissions.com/api/v3/inbox/conversations/${id}/avatar${query}`),
+    { params: Promise.resolve({ conversationId: id }) },
+  );
+  return { get, calls };
+}
+
+test("a visible chat's photo is served from the private copy, cached by the browser only for the current version", async () => {
+  const { get, calls } = avatarHarness();
+  const response = await get();
+  assert.equal(response.status, 200);
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), PHOTO);
+  assert.equal(response.headers.get("content-type"), "image/jpeg");
+  assert.equal(response.headers.get("cache-control"), "private, max-age=86400");
+  assert.equal(response.headers.get("content-disposition"), "inline");
+  assert.equal(response.headers.get("content-security-policy"), "default-src 'none'");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(calls, [
+    ["user", "platform", "staff_conversation_avatars_v1", { p_organization_id: IDS.organization, p_conversation_ids: [CHAT] }, { get: true }],
+    ["service", "platform", "wazzup_avatar_object_v1", { p_organization_id: IDS.organization, p_conversation_id: CHAT }],
+    ["download", BUCKET, PHOTO_OBJECT],
+  ]);
+  for (const query of ["", `?v=${"f".repeat(16)}`]) {
+    const stale = await avatarHarness().get(query);
+    assert.equal(stale.status, 200, query);
+    assert.equal(stale.headers.get("cache-control"), "private, no-store", query);
+  }
+});
+
+test("the photo route refuses strangers and bad parameters before it touches any data", async () => {
+  for (const [status, code] of [["anonymous", 401], ["forbidden", 403], ["unavailable", 503]]) {
+    const { get, calls } = avatarHarness({ authorization: { status, actor: null } });
+    const response = await get();
+    assert.equal(response.status, code, status);
+    assert.equal(response.headers.get("cache-control"), "no-store", status);
+    assert.equal(calls.length, 0, status);
+  }
+  for (const [query, id] of [["?v=abc", CHAT], ["?download=1", CHAT], [`?v=${VERSION}&v=${VERSION}`, CHAT], [`?v=${VERSION}&x=1`, CHAT], ["", "not-a-chat"]]) {
+    const { get, calls } = avatarHarness();
+    const response = await get(query, id);
+    assert.equal(response.status, 400, `${query} ${id}`);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("a chat that is not visible or has no photo is 404 and the private copy is never read", async () => {
+  const hidden = avatarHarness({ visible: { data: [], error: null } });
+  assert.equal((await hidden.get()).status, 404);
+  assert.deepEqual(hidden.calls.map((call) => call[0]), ["user"], "nothing is read with the service key");
+
+  const gone = avatarHarness({ object: { data: null, error: null } });
+  const response = await gone.get();
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(gone.calls.map((call) => call[0]), ["user", "service"]);
+});
+
+test("a failed read or an unexpected object is a no-store 503 without any detail", async () => {
+  const stored = (values) => ({ data: { objectName: PHOTO_OBJECT, mimeType: "image/jpeg", version: VERSION, ...values }, error: null });
+  for (const options of [
+    { visible: { data: null, error: { code: "42501" } } },
+    { visible: { data: [{ conversation_id: IDS.media, version: VERSION }], error: null } },
+    { object: { data: null, error: { code: "XX000" } } },
+    { object: stored({ objectName: "../secret" }) },
+    { object: stored({ mimeType: "text/html" }) },
+    { object: stored({ version: "latest" }) },
+    { download: { data: null, error: { message: "made-up" } } },
+    { download: { data: new Blob([]), error: null } },
+    { download: { data: new Blob([new Uint8Array(1024 * 1024 + 1)]), error: null } },
+  ]) {
+    const response = await avatarHarness(options).get();
+    assert.equal(response.status, 503, JSON.stringify(options));
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { error: "unavailable" });
+  }
+});
+
+/** The real proxy with real routing; only Supabase and the authority reads are stubs. */
+function proxyHarness({ signedIn = true, role = "staff", renews = false } = {}) {
+  const output = ts.transpileModule(readFileSync(new URL("../src/proxy.ts", import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const claims = { sub: ACTOR.authUserId };
+  const dependencies = {
+    "next/server": { NextRequest, NextResponse },
+    "@/lib/platform-route-contract": routes,
+    "@/lib/platform-public-origin": origins,
+    "@/lib/request-id": requestIds,
+    "@/lib/session-cookie": sessionCookie,
+    "@/lib/request-timing": requestTiming,
+    "@/lib/account-deletion-contract": accountDeletion,
+    "@/lib/student-invite-callback-contract": callback,
+    "@/lib/student-signup-confirmation-contract": signupContract,
+    "@/lib/student-password-recovery-contract": recoveryContract,
+    "@/lib/supabase/config": { getSupabasePublicConfig: () => ({ url: ORIGIN, publishableKey: "synthetic-public-key" }) },
+    "@supabase/ssr": {
+      createServerClient: (_url, _key, { cookies }) => ({
+        auth: {
+          getClaims: async () => {
+            if (renews) cookies.setAll([{ name: "sb-test-auth-token", value: "renewed", options: {} }]);
+            return signedIn ? { data: { claims }, error: null } : { data: null, error: { message: "made-up" } };
+          },
+        },
+      }),
+    },
+    "@/lib/supabase/platform-authority": {
+      readPlatformAuthoritySnapshot: async () => ({ result: { status: role === "staff" ? "authenticated" : "invalid" }, rows: {} }),
+    },
+    "@/lib/supabase/student-portal-authority": {
+      readStudentPortalAuthorityRows: async () => ({ result: { status: role === "student" ? "authenticated" : "invalid" }, rows: {} }),
+      isStudentAuthorityRow: () => false,
+    },
+    "@/lib/supabase/access-handoff": { ACCESS_HANDOFF_HEADER: "x-evo-access-handoff", createAccessHandoff: async () => null },
+  };
+  const loaded = { exports: {} };
+  new Function("require", "module", "exports", output)((name) => {
+    if (!Object.hasOwn(dependencies, name)) throw new Error(`Unexpected dependency: ${name}`);
+    return dependencies[name];
+  }, loaded, loaded.exports);
+  return (path, method = "GET") => loaded.exports.proxy(new NextRequest(`https://crm.evoadmissions.com${path}`, {
+    method,
+    headers: { host: "crm.evoadmissions.com", cookie: "sb-test-auth-token=session" },
+  }));
+}
+
+test("the proxy leaves the photo route its own cache header and keeps every other answer private, no-store", async () => {
+  const photo = await proxyHarness()(`${AVATAR_PATH}?v=${VERSION}`);
+  assert.equal(photo.headers.get("x-middleware-next"), "1");
+  assert.equal(photo.headers.get("cache-control"), null, "the route's `private, max-age` reaches the browser");
+  assert.ok(photo.headers.get("x-request-id"));
+
+  const noStore = async (options, path, method) => {
+    const response = await proxyHarness(options)(path, method);
+    assert.equal(response.headers.get("cache-control"), "private, no-store", `${method ?? "GET"} ${path}`);
+    return response;
+  };
+  await noStore({}, `/api/v3/inbox/conversations/${CHAT}/messages`);
+  await noStore({}, AVATAR_PATH, "POST");
+  // A response that renews the session cookie is never cacheable.
+  await noStore({ renews: true }, AVATAR_PATH);
+  assert.equal((await noStore({ signedIn: false }, AVATAR_PATH)).status, 401);
+  assert.equal((await noStore({ role: "student" }, AVATAR_PATH)).status, 401);
 });

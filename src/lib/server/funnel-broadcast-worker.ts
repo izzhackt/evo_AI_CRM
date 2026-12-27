@@ -19,7 +19,7 @@ import {
 import { createPlatformSupabaseServiceClient } from "./platform-supabase-service-client.ts";
 
 /**
- * One pass of the funnel broadcast (migration 481, ADR 0039; product.md «27.12 — Рассылка из воронки продаж»), run
+ * One pass of the funnel broadcast (migration 483, ADR 0039; product.md «27.12 — Рассылка из воронки продаж»), run
  * once a minute by the host timer as `docker exec evo-crm-app-1 node /app/funnel-broadcast.mjs`.
  *
  * The database decides everything in `platform.funnel_broadcast_tick_v1` (the switch, the pause between messages, the hours,

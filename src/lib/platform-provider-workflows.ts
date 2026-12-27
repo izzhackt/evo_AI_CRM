@@ -297,7 +297,7 @@ const MANUAL_SEND_AUTHORIZATION_KEYS = Object.freeze([
 
 /**
  * A durable manual-send authorization as the database writes it: exactly these keys, every field checked, ready to claim.
- * The staff send reads it from its request; the funnel broadcast worker (migration 481) reads the same row from its tick.
+ * The staff send reads it from its request; the funnel broadcast worker (migration 483) reads the same row from its tick.
  */
 export function parseManualWhatsAppSendAuthorization(
   row: unknown,

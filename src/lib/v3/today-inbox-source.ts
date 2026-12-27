@@ -6,7 +6,7 @@ import { parseWaitingChats, withWaitingChatNames, type WaitingChats } from "./to
 import { readWhatsAppContacts } from "./whatsapp-contact-source.ts";
 
 /**
- * Все чаты без ответа под сессией сотрудника (485). `denied` — ему переписки не читать; сбой и кривой ответ — ошибка.
+ * Все чаты без ответа под сессией сотрудника (486). `denied` — ему переписки не читать; сбой и кривой ответ — ошибка.
  * Имя и номер (278) читаются здесь же, вместе с остальными чтениями страницы, а не после них; не прочитались — тема чата.
  */
 export async function readWaitingChats(actor: ActivePlatformActor): Promise<WaitingChats | "denied"> {

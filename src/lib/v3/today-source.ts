@@ -17,7 +17,7 @@ import { buildTodayTeam, todayCaseCurators, todayReadOf, todayRequestLeads, toda
 /**
  * Чтения «Сегодня» — только существующие: те же функции и параметры, что у
  * «Задач», «Студентов» (241/242), доски продаж и «Сообщений», плюс все чаты
- * без ответа одним чтением (485). Каждый
+ * без ответа одним чтением (486). Каждый
  * источник читается независимо: ошибка одного не прячет остальные. Права —
  * подсказка интерфейса; строки отбирает сервер.
  */
@@ -41,7 +41,7 @@ export type TodayReaders = Readonly<{
   readLeads: (actor: ActivePlatformActor, assignment: "mine" | "unassigned" | "all") => Promise<Readonly<{ leads: readonly PipelineLead[]; truncated: boolean }>>;
   /** Отказ сервера — `TodaySourceDenied`. */
   readChats: (actor: ActivePlatformActor) => Promise<Readonly<{ rows: readonly CaseChatThreadRow[]; truncated: boolean }>>;
-  /** Все чаты WhatsApp и Instagram без ответа (485). Отказ сервера — `TodaySourceDenied`. */
+  /** Все чаты WhatsApp и Instagram без ответа (486). Отказ сервера — `TodaySourceDenied`. */
   readWaitingChats: (actor: ActivePlatformActor) => Promise<WaitingChats>;
   /** Сотрудники отделов, которые видит смотрящий. */
   readTeammates: (actor: ActivePlatformActor, team: TodayRoleSections) => Promise<readonly TodayTeammate[]>;
@@ -256,7 +256,7 @@ export type TodayRead = Readonly<{
  * дней). Студенты — одна страница вида «Мои» и одна «Требуют действия»
  * (241/242). Лиды и заявки — чтение доски продаж с `assignment=mine` и
  * `unassigned`; переписки — очередь «Нужен ответ» «Сообщений»; чаты без ответа
- * — все сразу (485), они делятся по людям вместе с остальным.
+ * — все сразу (486), они делятся по людям вместе с остальным.
  *
  * У того, кто видит отдел по людям (`access.team`), те же чтения шире: рабочие задачи и студенты — «все», лиды — одно чтение
  * доски вместо двух; и список самих сотрудников — чтобы у каждого была вкладка. Разбор по людям — `today-team.ts`, один для своего

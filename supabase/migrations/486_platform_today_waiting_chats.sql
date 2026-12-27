@@ -1,5 +1,5 @@
 -- ============================================================
--- 485: «Сегодня» → «Ждут»: все чаты WhatsApp и Instagram без ответа (владелец 28.12.2026: «всее должны быть там»)
+-- 486: «Сегодня» → «Ждут»: все чаты WhatsApp и Instagram без ответа (владелец 28.12.2026: «всее должны быть там»)
 --
 -- Одно чтение сразу всех таких чатов (как задачи в 372): список «Сообщений» отдаёт по 100 строк и не называет ответственного.
 --  1. Какие переписки: те, что сам сотрудник читает в «Сообщениях» (`communication.read.full`, то же множество, что у
@@ -17,20 +17,20 @@
 
 BEGIN;
 
-DO $a485_guard$
+DO $a486_guard$
 BEGIN
   IF to_regprocedure('platform.staff_waiting_chats_v1(uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a485_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a486_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform_private.require_domain_actor_read(uuid,text)') IS NULL
     OR to_regprocedure('platform_private.staff_visible_ids_for_actor_v1(uuid,text,text,uuid[])') IS NULL
     OR to_regprocedure('platform_private.staff_readable_case_ids_for_actor_v1(uuid,uuid[])') IS NULL
     OR to_regprocedure('platform_private.sales_unsorted_actor()') IS NULL
     OR to_regclass('platform_private.wazzup_channels') IS NULL THEN
-    RAISE EXCEPTION 'a485_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a486_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
 END
-$a485_guard$;
+$a486_guard$;
 
 CREATE FUNCTION platform.staff_waiting_chats_v1(p_organization_id UUID)
 RETURNS JSONB
@@ -133,6 +133,6 @@ $$;
 REVOKE ALL ON FUNCTION platform.staff_waiting_chats_v1(UUID) FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION platform.staff_waiting_chats_v1(UUID) TO authenticated;
 COMMENT ON FUNCTION platform.staff_waiting_chats_v1(UUID) IS
-  'Migration 485: every WhatsApp/Instagram chat the member reads where the client is still unanswered, with who is responsible (case curator for students, else the lead owner); chats whose lead or case the member cannot read are left out; no client names, numbers or message text; at most 5000, newest first.';
+  'Migration 486: every WhatsApp/Instagram chat the member reads where the client is still unanswered, with who is responsible (case curator for students, else the lead owner); chats whose lead or case the member cannot read are left out; no client names, numbers or message text; at most 5000, newest first.';
 
 COMMIT;

@@ -9104,27 +9104,53 @@ SQL
       exit 1
     fi
   fi
-  # «Сегодня» → «Ждут»: все чаты без ответа (28.12.2026). Matched by name, not number. A second apply refuses
-  # (a485_already_applied), then the suite, insisting on its marker.
-  if [[ "$(basename "$migration")" == *_platform_today_waiting_chats.sql ]]; then
-    t485_again_log="$(mktemp -t evo-t485-again.XXXXXX)"
+  # «Маркетинг»: «Квалифицированы» и «Переданы» по тому, что с лидом сейчас (migration 485, 28.12.2026). Matched by name,
+  # not number. A second apply refuses (a485_cohort_anchor_drift), then the suite, insisting on its marker: every step and
+  # case shape answered lead by lead, never more handed off than qualified, rights unchanged.
+  if [[ "$(basename "$migration")" == *_platform_marketing_counts.sql ]]; then
+    marketing_counts_again_log="$(mktemp -t evo-marketing-counts-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t485_again_log" 2>&1; then
-      echo "migration 485 applied twice" >&2
+      -f "/workspace/$migration" >"$marketing_counts_again_log" 2>&1; then
+      echo "the marketing-counts migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a485_already_applied" "$t485_again_log"; then
-      echo "a second apply of migration 485 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t485_again_log" >&2
+    if ! grep -Fq "a485_cohort_anchor_drift" "$marketing_counts_again_log"; then
+      echo "a second apply of the marketing-counts migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$marketing_counts_again_log" >&2
       exit 1
     fi
-    rm -f "$t485_again_log"
+    rm -f "$marketing_counts_again_log"
+    marketing_counts_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_marketing_counts.sql </dev/null)"
+    printf '%s\n' "$marketing_counts_log"
+    if ! grep -q 'A485_MARKETING_COUNTS_SUITE_PASSED' <<<"$marketing_counts_log"; then
+      echo "platform_marketing_counts.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Сегодня» → «Ждут»: все чаты без ответа (28.12.2026). Matched by name, not number. A second apply refuses
+  # (a486_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_today_waiting_chats.sql ]]; then
+    t486_again_log="$(mktemp -t evo-t486-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t486_again_log" 2>&1; then
+      echo "migration 486 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a486_already_applied" "$t486_again_log"; then
+      echo "a second apply of migration 486 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t486_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t486_again_log"
     waiting_chats_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_today_waiting_chats.sql </dev/null)"
     printf '%s\n' "$waiting_chats_log"
-    if ! grep -q 'A485_TODAY_WAITING_CHATS_SUITE_PASSED' <<<"$waiting_chats_log"; then
+    if ! grep -q 'A486_TODAY_WAITING_CHATS_SUITE_PASSED' <<<"$waiting_chats_log"; then
       echo "platform_today_waiting_chats.sql did not reach its PASSED marker" >&2
       exit 1
     fi

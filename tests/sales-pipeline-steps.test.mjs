@@ -83,6 +83,17 @@ test("drift guard: the working keys equal the database CHECKs, the funnel order 
   assert.deepEqual(later, []);
 });
 
+test("drift guard: «Маркетинг» counts as qualified every step from «Лид квалифицирован» on (485)", () => {
+  const list = read("supabase/migrations/485_platform_marketing_counts.sql").match(/c\.stage_key IN \(([^)]*)\)/u)?.[1] ?? "";
+  assert.deepEqual([...list.matchAll(/'([a-z_]+)'/gu)].map(([, key]) => key),
+    PLATFORM_SALES_STAGES.slice(PLATFORM_SALES_STAGES.indexOf("qualified")));
+  // Функцию не переопределили позже: иначе тест сверял бы устаревший список.
+  const later = readdirSync(new URL("../supabase/migrations/", import.meta.url))
+    .filter((name) => /^\d{3}_/u.test(name) && Number(name.slice(0, 3)) > 485)
+    .filter((name) => /marketing_cohort/u.test(read(`supabase/migrations/${name}`)));
+  assert.deepEqual(later, []);
+});
+
 test("one seam: no screen keeps its own dictionary of sales stage words", () => {
   const roots = ["src/app", "src/components", "src/lib"];
   const offenders = [];

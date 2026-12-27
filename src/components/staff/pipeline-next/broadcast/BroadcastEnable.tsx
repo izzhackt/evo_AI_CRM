@@ -12,7 +12,7 @@ export function BroadcastEnable() {
   const { busy, enable } = broadcast.run;
   return (
     <BroadcastConfirm title="Включить рассылки?" confirmLabel="Включить" onConfirm={enable}
-      description="Администраторы смогут отправлять одно сообщение многим людям. WhatsApp может заблокировать номер."
+      description="Администраторы смогут отправлять одно сообщение многим людям."
       trigger={<Button type="button" variant="outline" disabled={busy}>Включить рассылки</Button>} />
   );
 }

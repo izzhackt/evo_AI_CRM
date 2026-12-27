@@ -94,10 +94,12 @@ test("«Настройки»: те же десять разделов с тем�
 test("«Сотрудники», «Роли и доступ», «Отделы»: те же люди, роли и отделы с теми же словами; панель открывает запись", () => {
   const staffNext = text(html("settings-staff:admin-cookie"));
   const staffLegacy = text(html("settings-staff:admin-no-cookie"));
-  for (const word of ["Айна Тестова", "Бекболот Примеров", "Данияр Макетов", "Доступ заблокирован", "Руководитель сопровождения", "Журнал доступа"]) {
+  for (const word of ["Айна Тестова", "Бекболот Примеров", "Доступ заблокирован", "Руководитель сопровождения", "Журнал доступа"]) {
     assert.match(staffNext, new RegExp(word, "u"), `новый: ${word}`);
     assert.match(staffLegacy, new RegExp(word, "u"), `прежний: ${word}`);
   }
+  // Заблокированный по умолчанию не в списке; фильтр «Доступ» его показывает — это проверяет браузерный сценарий admin-next-flows.
+  assert.doesNotMatch(staffNext, /Данияр Макетов/u, "заблокированный по умолчанию скрыт");
   assert.match(html("settings-staff:admin-cookie"), /aria-label="Список сотрудников"/u);
   // 25.11.2026: приглашение — выезжающая панель (форма в строке кнопок ломала раскладку), кнопка открывает диалог.
   assert.match(html("settings-staff:admin-cookie"), /aria-haspopup="dialog"[^>]*>(?:<svg.*?<\/svg>)?Пригласить сотрудника/su, "приглашение — панель, не форма в строке");

@@ -45,7 +45,7 @@ for (const role of ["admissions", "admissions-manager", "sales", "sales-manager"
     const { every, place } = menu(staff(keys));
     assert.equal(place("inbox"), "sales", role);
     assert.deepEqual(every.find((link) => link.id === "inbox"), {
-      id: "inbox", href: "/inbox", route: "/inbox", label: "WhatsApp",
+      id: "inbox", href: "/inbox", route: "/inbox", label: "Inbox",
     });
     assert.equal(every.filter((link) => link.id === "inbox").length, 1, "stands once");
     assert.equal(staffCanAccessRoute(staff(keys), "/inbox"), true);

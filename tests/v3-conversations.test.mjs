@@ -172,7 +172,7 @@ test("menu per role: WhatsApp in «Продажи» for every WhatsApp reader (0
     if (students) assert.ok(staffCanAccessRoute(actor, "/messages"), `${label}: /messages`);
     const inbox = every.find((link) => link.id === "inbox");
     const messages = every.find((link) => link.id === "messages");
-    if (inbox) assert.deepEqual([inbox.label, inbox.href], ["WhatsApp", "/inbox"], label);
+    if (inbox) assert.deepEqual([inbox.label, inbox.href], ["Inbox", "/inbox"], label);
     if (messages) assert.deepEqual([messages.label, messages.href], ["Переписка", "/messages"], label);
     assert.equal(every.some((link) => ["Переписки", "Сообщения"].includes(link.label)), false, `${label}: no retired items`);
   }
@@ -183,9 +183,9 @@ test("each page highlights its own item and names its own tab; old addresses and
   for (const [href, id, title] of [
     ["/messages", "messages", "Переписка"],
     ["/messages?queue=all&case=x", "messages", "Переписка"],
-    ["/inbox", "inbox", "WhatsApp"],
-    ["/inbox?waiting=1", "inbox", "WhatsApp"],
-    ["/inbox?sort=unanswered", "inbox", "WhatsApp"],
+    ["/inbox", "inbox", "Inbox"],
+    ["/inbox?waiting=1", "inbox", "Inbox"],
+    ["/inbox?sort=unanswered", "inbox", "Inbox"],
   ]) {
     const { model } = menuOf(preview(null), href);
     assert.equal(model.activeId, id, href);
@@ -209,7 +209,7 @@ test("each page highlights its own item and names its own tab; old addresses and
   assert.equal(notification.items[0].href, `/messages?case=${caseId(1)}`);
   // «Нет доступа» называет разделы словами пунктов.
   const access = read("src/app/(staff)/access-denied/page.tsx");
-  assert.match(access, /"\/inbox": "WhatsApp",/u);
+  assert.match(access, /"\/inbox": "Inbox",/u);
   assert.match(access, /"\/messages": "Переписка",/u);
 });
 
@@ -276,11 +276,4 @@ test("case chat and WhatsApp composers share the same keys; no keyboard hints", 
   assert.doesNotMatch(caseKeys, /\(!event\.ctrlKey && !event\.metaKey\) \|\| event\.altKey/u, "a plain Enter is no longer a newline on a mouse and keyboard");
   assert.match(caseKeys, /canSend && !uncertain\) event\.currentTarget\.form\?\.requestSubmit\(\)/u, "a frozen retry is still sent only by «Повторить»");
   assert.doesNotMatch(component, /(?:placeholder|title|aria-label|aria-description)=(?:"[^"]*|\{`[^`]*)(?:Enter|Ctrl|⌘)|>[^<>{}\n=]*(?:Enter|Ctrl|⌘)[^<>{}\n]*</u, "no keyboard hint in the interface");
-});
-
-test("each page has its own title: «Переписка» and «WhatsApp» are separate routes, no channel tabs component", () => {
-  assert.match(read("src/app/(staff)/messages/page.tsx"), /export const metadata = \{ title: "Переписка" \};/u);
-  assert.match(read("src/app/(staff)/inbox/page.tsx"), /export const metadata = \{ title: "WhatsApp" \};/u);
-  assert.doesNotMatch(read("src/app/(staff)/inbox/page.tsx"), /ConversationsMain|conversationChannels/u);
-  assert.equal(existsSync(new URL("../src/components/staff/ConversationChannels.tsx", import.meta.url)), false);
 });

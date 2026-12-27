@@ -162,7 +162,7 @@ test("tab labels fit one line: short label only where the full one does not, and
   // Owner decision 28.09.2026: the menu item itself is «Переписка» — the tab
   // needs no short label and no separate accessible name.
   assert.deepEqual(shellTabLabel({ id: "messages", label: "Переписка" }), { text: "Переписка", name: undefined });
-  assert.deepEqual(shellTabLabel({ id: "inbox", label: "WhatsApp" }), { text: "WhatsApp", name: undefined });
+  assert.deepEqual(shellTabLabel({ id: "inbox", label: "Inbox" }), { text: "Inbox", name: undefined });
 });
 
 test("menu groups open one at a time, except the group that holds the current page", () => {

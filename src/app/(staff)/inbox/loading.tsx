@@ -1,13 +1,13 @@
 import { SkeletonBlock } from "@/components/ui";
 
 /**
- * WhatsApp — пункт «Продаж»: пока идёт чтение, тот же каркас без отступов (`main.v3-inbox-frame`) и та же область
+ * «Inbox» — пункт «Продаж»: пока идёт чтение, тот же каркас без отступов (`main.v3-inbox-frame`) и та же область
  * (список 320 px слева, стол справа), что у страницы, — без прыжка раскладки.
  */
 export default function InboxLoading() {
   return (
     <main className="v3-inbox-frame flex w-full flex-col md:min-h-0 md:flex-1">
-      <h1 className="t-page-title sr-only">WhatsApp</h1>
+      <h1 className="t-page-title sr-only">Inbox</h1>
       <p role="status" className="sr-only">Загружаем диалоги…</p>
       <div
         aria-busy="true"

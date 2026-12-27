@@ -99,18 +99,18 @@ test("the two disclosure groups use the approved destinations and worklist remai
   // «Заявки» lead «Продажи» (owner decision 28.09.2026; «Общее» since Э6
   // until then): incoming requests are triaged before a lead joins the board.
   // Each department then holds its board and its own conversations (owner
-  // decision 27.09.2026): «Продажи» — WhatsApp, «Поступление» — «Переписка»
+  // decision 27.09.2026): «Продажи» — Inbox (renamed 27.12.2026), «Поступление» — «Переписка»
   // (short name, owner decision 28.09.2026: the long «Переписка со
   // студентами» wrapped to two lines). The two boards carry their department
   // in the label (UX quick win 2, 2026-09-24): an Admin sees both groups, and
   // two identical «Воронка» items were ambiguous.
   assert.deepEqual(model.groups.map((group) => [group.label, group.links.map((link) => [link.label, link.href])]), [
-    ["Продажи", [["Заявки", "/requests"], ["Воронка продаж", "/pipeline"], ["WhatsApp", "/inbox"], ["Быстрые ответы", "/quick-replies"]]],
+    ["Продажи", [["Заявки", "/requests"], ["Воронка продаж", "/pipeline"], ["Inbox", "/inbox"], ["Быстрые ответы", "/quick-replies"]]],
     ["Поступление", [["Воронка поступления", "/admissions-pipeline"], ["Переписка", "/messages"], ["Студенты", "/profile"], ["Университеты", "/universities"]]],
   ]);
   assert.deepEqual(navigation("sales").groups[1].links.map((link) => link.id), ["admissions-worklist", "universities"]);
   assert.deepEqual(navigation("admissions").groups.map((group) => group.id), ["sales", "admissions"]);
-  assert.deepEqual(navigation("admissions").groups[0].links.map((link) => link.id), ["inbox"], "06.10.2026: WhatsApp is the admissions role's only «Продажи» item");
+  assert.deepEqual(navigation("admissions").groups[0].links.map((link) => link.id), ["inbox"], "06.10.2026: Inbox is the admissions role's only «Продажи» item");
   assert.equal(model.settings?.href, "/settings");
 });
 
@@ -380,12 +380,12 @@ test("every role sees each sidebar label once and both boards name their departm
   for (const role of ["admin", "sales", "admissions"]) {
     const labels = links(navigation(role)).map((link) => link.label);
     assert.equal(new Set(labels).size, labels.length, `${role}: ${labels.join(", ")}`);
-    for (const retired of ["Воронка", "Inbox", "Входящие", "Сообщения", "Переписки"]) assert.ok(!labels.includes(retired), `${role}: ${retired}`);
+    for (const retired of ["Воронка", "Входящие", "Сообщения", "Переписки"]) assert.ok(!labels.includes(retired), `${role}: ${retired}`);
   }
   const admin = links(navigation("admin"));
   assert.equal(admin.find((link) => link.id === "pipeline")?.label, "Воронка продаж");
   assert.equal(admin.find((link) => link.id === "admissions-pipeline")?.label, "Воронка поступления");
-  assert.equal(admin.find((link) => link.id === "inbox")?.label, "WhatsApp");
+  assert.equal(admin.find((link) => link.id === "inbox")?.label, "Inbox");
   assert.equal(admin.find((link) => link.id === "messages")?.label, "Переписка");
 });
 
@@ -404,8 +404,8 @@ test("the browser tab names the sidebar item that the same address highlights", 
     // The former board subpages redirect to the board; the address itself still names it.
     ["/admissions-pipeline?view=documents", "Воронка поступления"],
     // 27.09.2026: each conversation page highlights its own item and names its own tab.
-    ["/inbox", "WhatsApp"],
-    ["/inbox?waiting=1", "WhatsApp"],
+    ["/inbox", "Inbox"],
+    ["/inbox?waiting=1", "Inbox"],
     ["/messages?queue=all", "Переписка"],
     ["/messages?case=record", "Переписка"],
   ]) {

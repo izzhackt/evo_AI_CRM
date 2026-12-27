@@ -302,7 +302,7 @@ async function pageFixtures() {
   const out = {};
   for (const name of Object.keys(fx.INBOX_SCENARIOS)) {
     const { element, scenario, search } = await buildPage("inbox", name, fx.ACTORS.admin);
-    out[`inbox-${name}`] = { kind: "inbox", title: "WhatsApp", pathname: "/inbox", search, props: element.props, rows: [], readAt: fx.READ_AT, scenario };
+    out[`inbox-${name}`] = { kind: "inbox", title: "Inbox", pathname: "/inbox", search, props: element.props, rows: [], readAt: fx.READ_AT, scenario };
   }
   for (const name of Object.keys(fx.MESSAGES_SCENARIOS)) {
     const { element, scenario, search } = await buildPage("messages", name, fx.ACTORS.admin);

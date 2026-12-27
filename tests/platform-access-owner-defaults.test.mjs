@@ -264,7 +264,7 @@ for (const label of ["Admissions", "Admissions Manager"]) {
     const everyLink = [...model.groups.flatMap((group) => group.links), ...model.common];
     assert.equal(everyLink.filter((link) => link.id === "inbox").length, 1, "WhatsApp stands once");
     assert.deepEqual(model.groups[0].links.find((link) => link.id === "inbox"), {
-      id: "inbox", href: "/inbox", route: "/inbox", label: "WhatsApp",
+      id: "inbox", href: "/inbox", route: "/inbox", label: "Inbox",
     });
     assert.equal(everyLink.some((link) => link.id === "pipeline"), false, "pipeline");
     assert.equal(everyLink.filter((link) => link.id === "requests").length, 1, "«Заявки» stands once");

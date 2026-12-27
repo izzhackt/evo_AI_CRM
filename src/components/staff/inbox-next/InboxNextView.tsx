@@ -8,11 +8,11 @@ import { InboxNextList } from "./InboxNextList";
 import { InboxNextThread, type InboxNextThreadProps } from "./InboxNextThread";
 
 /**
- * Рабочая область «WhatsApp» на весь экран (решение владельца 11.12.2026): без карточки и рамки, список 320 px слева,
+ * Рабочая область «Inbox» на весь экран (решение владельца 11.12.2026): без карточки и рамки, список 320 px слева,
  * диалог справа (на телефоне один слой: список, затем диалог с «Назад»). Классы `v3-inbox` и `data-inbox-open` —
  * зацепки правил оболочки для телефона (staff.css): область забирает экран между строкой логотипа и вкладками.
  */
-export function InboxNextView({ count, ...props }: Readonly<{ count: number | null }> & InboxNextThreadProps) {
+export function InboxNextView(props: InboxNextThreadProps) {
   const { view } = props;
   const open = view.selected;
   const hasConversations = view.conversations.length > 0;
@@ -29,7 +29,7 @@ export function InboxNextView({ count, ...props }: Readonly<{ count: number | nu
       data-source="supabase-platform"
       data-inbox-open={open ? "" : undefined}
     >
-      <InboxNextList view={view} count={count} />
+      <InboxNextList view={view} />
       {open ? <InboxNextThread {...props} /> : hasConversations ? <InboxNextIdle view={view} /> : null}
       {pane ? <LeadPaneAside model={pane} /> : null}
     </div>

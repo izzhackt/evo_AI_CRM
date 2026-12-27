@@ -77,15 +77,23 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       .filter((element) => element.getBoundingClientRect().height < 43.5 && element.tagName !== "TEXTAREA")
       .map((element) => (element.getAttribute("aria-label") ?? element.textContent.trim()).slice(0, 30) + `:${Math.round(element.getBoundingClientRect().height)}`);
     const texts = [...main.querySelectorAll("*")].filter((element) => visible(element) && [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim()));
+    // Заголовок только для читалки: он сам или его шапка обрезаны в точку 1×1 (`sr-only`).
+    const forReader = (element) => {
+      for (let node = element; node && node !== main; node = node.parentElement) {
+        const box = node.getBoundingClientRect();
+        if (getComputedStyle(node).overflow !== "visible" && (box.width <= 2 || box.height <= 2)) return true;
+      }
+      return false;
+    };
     return {
       overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       overflowY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
       h1: h1s.map((element) => element.textContent.trim()),
-      h1Shown: h1s.some((element) => element.parentElement.parentElement.getBoundingClientRect().height > 1),
+      h1Shown: h1s.some((element) => !forReader(element) && element.getBoundingClientRect().height > 1),
       small: targets,
       under12: texts.filter((element) => parseFloat(getComputedStyle(element).fontSize) < 12).map((element) => element.textContent.trim().slice(0, 20)),
       red: [...main.querySelectorAll("a, button")].filter((element) => visible(element) && getComputedStyle(element).backgroundColor === "rgb(215, 2, 23)").map((element) => element.textContent.trim().slice(0, 20)),
-      // «Переписка» — шапка страницы из набора; «WhatsApp» на весь экран — рамка без отступов, заголовок сверху списка.
+      // «Переписка» — шапка страницы из набора; «Inbox» на весь экран — рамка без отступов и без видимой шапки.
       headerRule: main.matches(":has(> div:first-child > div:first-child > h1.t-page-title)") || (main.classList.contains("v3-inbox-frame") && getComputedStyle(main).paddingTop === "0px" && getComputedStyle(main).maxWidth === "none"),
       world: Boolean(main.closest('.v3-world[data-ui="next"]')),
       textareas: [...document.querySelectorAll("main textarea")].filter(visible).length,
@@ -177,7 +185,9 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
       const phoneOpen = key === "m390" && (name.startsWith("inbox-") ? Boolean(fixtures[name].props.view?.selected) : fixtures[name].props.selectedCaseId);
       report(`${label}: no horizontal scroll`, m.overflowX <= 0, m.overflowX);
       report(`${label}: one h1 «${title}»`, m.h1.length === 1 && m.h1[0].startsWith(title), m.h1);
-      report(`${label}: h1 ${phoneOpen ? "only for the reader" : "shown"}`, m.h1Shown === !phoneOpen, m.h1Shown);
+      // «Inbox» без видимой шапки (владелец 27.12.2026); «Переписка» прячет свою только у открытой переписки на телефоне.
+      const reader = name.startsWith("inbox-") || Boolean(phoneOpen);
+      report(`${label}: h1 ${reader ? "only for the reader" : "shown"}`, m.h1Shown === !reader, m.h1Shown);
       report(`${label}: header matches shell rules, inside the new-view world`, m.headerRule && m.world, [m.headerRule, m.world]);
       report(`${label}: targets >= 44px`, m.small.length === 0, m.small);
       report(`${label}: text >= 12px`, m.under12.length === 0, m.under12);
@@ -217,7 +227,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     }
   }
 
-  // 2. «WhatsApp»: список, строки, «Сортировка», «?», поиск; строка открывает диалог.
+  // 2. «Inbox»: список, строки, «Сортировка», поиск; строка открывает диалог.
   for (const key of ["d1280", "m390"]) {
     const { context, page } = await open("inbox-list", key);
     const rows = await page.locator("[data-testid=v3-inbox-row]").count();
@@ -247,15 +257,8 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     await page.keyboard.press("Escape");
     await page.getByRole("menu").waitFor({ state: "detached" });
     report(`inbox list ${key}: Esc closes the sort menu and returns focus to its button`, await focusReturned(trigger), null);
-    // «?» шапки: пояснение уходит за значок, Esc закрывает и возвращает фокус.
-    const help = page.getByRole("button", { name: "Пояснение: WhatsApp" });
-    await help.click();
-    const popover = page.locator("[data-slot=popover-content]");
-    await popover.waitFor();
-    report(`inbox list ${key}: «?» opens the explanation`, /Неотвеченные/u.test(await popover.innerText()), await popover.innerText());
-    await page.keyboard.press("Escape");
-    await popover.waitFor({ state: "detached" });
-    report(`inbox list ${key}: Esc closes «?» and returns focus`, await focusReturned(help), null);
+    // Над списком нет ни названия, ни «?»: первым идёт ряд вкладок.
+    report(`inbox list ${key}: no header above the list`, await page.getByRole("button", { name: /^Пояснение/u }).count() === 0 && (await page.locator("[data-testid=v3-inbox-tabs]").boundingBox()).y - (await page.locator("main").boundingBox()).y < 2, await page.locator("[data-testid=v3-inbox-tabs]").boundingBox());
     await context.close();
   }
 
@@ -547,7 +550,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
         const stops = await hiddenStops(page);
         report(`${label}: no invisible tab stop in the page (the hidden header's «?» is out of the tab order)`, stops.length === 0, stops);
         const help = await helpState(page);
-        report(`${label}: the hidden header's «?» does not take focus`, help.present && !help.focusable, help);
+        report(`${label}: the hidden header's «?» does not take focus`, name.startsWith("inbox") ? !help.present : help.present && !help.focusable, help);
         const back = page.getByRole("link", { name: name.startsWith("inbox") ? "Назад к списку диалогов" : "К списку" });
         await back.focus();
         await page.keyboard.press("Shift+Tab");
@@ -560,7 +563,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
         await context.close();
       }
     }
-    for (const [name, key] of [["inbox-chat", "d1280"], ["inbox-chat", "d1440"], ["inbox-list", "m390"], ["messages-cabinet", "m390"], ["messages-thread", "d1280"], ["messages-thread", "d1440"]]) {
+    for (const [name, key] of [["messages-cabinet", "m390"], ["messages-thread", "d1280"], ["messages-thread", "d1440"]]) {
       const { context, page } = await open(name, key);
       const help = await helpState(page);
       report(`${name} ${key}: the visible header keeps its «?» (a visible, focusable button)`, help.present && help.focusable && help.width >= 24 && (await hiddenStops(page)).length === 0, help);

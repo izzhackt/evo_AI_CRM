@@ -115,8 +115,8 @@ const AMO_UNUSED: ReadonlySet<AmoBlockedReason> = new Set([
 const WHATSAPP_WITHOUT = "Входящие WhatsApp не приходят в CRM, ответить отсюда нельзя";
 /** Сессия может работать, а приём выключен: сказано прямо, живым не выглядит. */
 const INTAKE_OFF = "Приём сообщений выключен на сервере.";
-/** Страница WhatsApp: там видно то же состояние, что у сотрудников. */
-const OPEN_WHATSAPP = { label: "Открыть WhatsApp", href: "/inbox" } as const;
+/** Раздел «Inbox»: там видно то же состояние, что у сотрудников. */
+const OPEN_WHATSAPP = { label: "Открыть Inbox", href: "/inbox" } as const;
 /** Блок «Подключение WhatsApp» под таблицей: QR и код по номеру, только Администратор (20.10.2026). */
 const CONNECT_WHATSAPP = { label: "Подключить WhatsApp", href: `/settings?section=integrations#${WHATSAPP_CONNECT_ANCHOR}` } as const;
 /** Работа на сервере — у технического специалиста. */

@@ -14,6 +14,12 @@ import { sendingDays } from "./broadcast-model";
 
 /** Слова рассылки. Коды из базы на экран не попадают: здесь у каждого свои слова. */
 
+/** Кому из отмеченных колонок не уйдёт и почему; `null` — всем уйдёт. */
+export function notSentWords({ waiting, silent }: Readonly<{ waiting: number; silent: number }>): string | null {
+  const parts = [waiting ? `ждут ответа ${waiting}` : "", silent ? `не писали ${silent}` : ""].filter(Boolean);
+  return parts.length ? `Не уйдёт: ${parts.join(", ")}` : null;
+}
+
 export const peopleCount = (count: number): string => plural(count, "человек", "человека", "человек");
 export const toPeople = (count: number): string => plural(count, "человеку", "людям", "людям");
 

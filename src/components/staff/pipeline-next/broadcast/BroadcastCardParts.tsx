@@ -31,7 +31,7 @@ export function BroadcastPick({ lead, className, children }: Readonly<{ lead: Pi
   return children ? <span className={className}>{box}{children}</span> : box;
 }
 
-/** «Клиент не писал» при выборе и состояние сообщения этой рассылки. `inline` — внутри строки списка этапа. */
+/** Почему не выбрать («Ждёт ответа», «Клиент не писал») и состояние сообщения этой рассылки. `inline` — в строке списка этапа. */
 export function BroadcastCardMark({ leadId, inline = false }: Readonly<{ leadId: string; inline?: boolean }>) {
   const broadcast = useBroadcast();
   if (!broadcast) return null;
@@ -42,7 +42,7 @@ export function BroadcastCardMark({ leadId, inline = false }: Readonly<{ leadId:
   const Tag = inline ? "span" : "p";
   return (
     <Tag className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 t-meta", inline && "shrink-0")}>
-      {blocked ? <span className="text-fg-3" data-broadcast-blocked="">Клиент не писал</span> : null}
+      {blocked ? <span className="text-fg-3" data-broadcast-blocked="">{eligibility.waiting.has(leadId) ? "Ждёт ответа" : "Клиент не писал"}</span> : null}
       {recipient ? <StatusChip {...recipientChip(recipient)} size="sm" /> : null}
     </Tag>
   );

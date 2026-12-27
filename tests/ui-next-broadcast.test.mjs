@@ -19,7 +19,7 @@ import {
   sendBlocker,
   sendingDays,
   shownBroadcast,
-  skippedCount,
+  skippedCounts,
   toggleColumn,
   toggleLead,
 } from "../src/components/staff/pipeline-next/broadcast/broadcast-model.ts";
@@ -40,7 +40,9 @@ test("галочка колонки: выбирает всех, кому мож�
   const all = toggleColumn(EMPTY_SELECTION, leads, eligible);
   assert.deepEqual([...all.picked.keys()], ["a", "b"]);
   assert.equal(columnPickState(leads, eligible, all), "all");
-  assert.equal(skippedCount(all), 1);
+  assert.deepEqual(skippedCounts(all), { waiting: 0, silent: 1 });
+  assert.deepEqual(skippedCounts(toggleColumn(EMPTY_SELECTION, leads, eligible, new Set(["c"]))), { waiting: 1, silent: 0 },
+    "клиент, который ждёт ответа, в выбор не попадает");
 
   const one = toggleLead(all, person("a"));
   assert.equal(columnPickState(leads, eligible, one), "some");
@@ -48,17 +50,17 @@ test("галочка колонки: выбирает всех, кому мож�
 
   const none = toggleColumn(all, leads, eligible);
   assert.equal(none.picked.size, 0);
-  assert.equal(skippedCount(none), 0);
+  assert.deepEqual(skippedCounts(none), { waiting: 0, silent: 0 });
   assert.equal(none.skipped.size, 0);
 });
 
-test("«Клиент не писал» считается только по колонкам, где кто-то выбран; «по колонкам» идёт в порядке доски", () => {
+test("кому не уйдёт, считается только по колонкам, где кто-то выбран; «по колонкам» идёт в порядке доски", () => {
   let selection = toggleColumn(EMPTY_SELECTION, [person("a", "no_answer"), person("b", "no_answer")], new Set(["a"]));
-  selection = toggleColumn(selection, [person("c"), person("d")], new Set(["c"]));
-  assert.equal(skippedCount(selection), 2);
+  selection = toggleColumn(selection, [person("c"), person("d")], new Set(["c"]), new Set(["d"]));
+  assert.deepEqual(skippedCounts(selection), { waiting: 1, silent: 1 });
   assert.deepEqual(pickedByStage(selection, STAGES), [{ title: "Лид распределён", count: 1 }, { title: "Недозвон", count: 1 }]);
   selection = removeLead(selection, "a");
-  assert.equal(skippedCount(selection), 1, "из «Недозвона» никого не осталось — его «не писали» не считаются");
+  assert.deepEqual(skippedCounts(selection), { waiting: 1, silent: 0 }, "из «Недозвона» никого не осталось — его «не писали» не считаются");
   assert.deepEqual(pickedByStage(selection, STAGES), [{ title: "Лид распределён", count: 1 }]);
   assert.equal(removeLead(selection, "нет такого"), selection);
 });
@@ -129,7 +131,7 @@ function value({ run = {}, picks = {} } = {}) {
   return {
     stages: [{ key: "lead_assigned", title: "Лид распределён" }, { key: "no_answer", title: "Недозвон" }],
     run: { state: STATE, failed: false, current: null, recipients: new Map(), error: null, busy: false, refresh: noop, control: noop, enable: noop, disable: noop, dismiss: noop, ...run },
-    picks: { picking: false, eligibility: { status: "ready", ids: new Set() }, selection: { picked: new Map(), skipped: new Map() }, text: "", panelOpen: false,
+    picks: { picking: false, eligibility: { status: "ready", ids: new Set(), waiting: new Set() }, selection: { picked: new Map(), skipped: new Map() }, text: "", panelOpen: false,
       setText: noop, retry: noop, start: noop, stop: noop, toggle: noop, toggleColumn: noop, remove: noop, clear: noop, openPanel: noop, closePanel: noop, requestId: () => "id", ...picks },
   };
 }
@@ -138,7 +140,9 @@ const render = (over, node) => renderToStaticMarkup(over === null ? node : <Broa
 const anna = lead("a", "Анна");
 const boris = lead("b", "Борис");
 const picked = (...people) => new Map(people.map((p) => [p.id, { id: p.id, name: p.name, stageKey: p.stageKey }]));
-const picking = { picking: true, eligibility: { status: "ready", ids: new Set(["a"]) }, selection: { picked: picked(anna), skipped: new Map([["b", "lead_assigned"]]) } };
+const skippedMap = (...entries) => new Map(entries.map(([id, waiting]) => [id, { stageKey: "lead_assigned", waiting }]));
+const picking = { picking: true, eligibility: { status: "ready", ids: new Set(["a"]), waiting: new Set(["w"]) },
+  selection: { picked: picked(anna), skipped: skippedMap(["b", false], ["w", true]) } };
 const many = picked(...["Анна", "Борис", "Вера", "Гульнара", "Дмитрий", "Елена"].map((name, i) => lead("m" + i, name, i < 4 ? "lead_assigned" : "no_answer")));
 const scenarios = {
   outside: render(null, <><BroadcastButton /><BroadcastPick lead={anna}><a>Анна</a></BroadcastPick><BroadcastCardMark leadId="a" />
@@ -152,18 +156,19 @@ const scenarios = {
   pickB: render({ picks: picking }, <BroadcastPick lead={boris}><a>Борис</a></BroadcastPick>),
   markA: render({ picks: picking }, <BroadcastCardMark leadId="a" />),
   markB: render({ picks: picking }, <BroadcastCardMark leadId="b" />),
+  markW: render({ picks: picking }, <BroadcastCardMark leadId="w" />),
   column: render({ picks: picking }, <><BroadcastColumnPick title="Лид распределён" leads={[anna, boris]}><h2>Лид распределён</h2></BroadcastColumnPick>
     <BroadcastColumnNote leads={[anna, boris]} /><BroadcastColumnNote leads={null} /></>),
   stageRow: render({ picks: picking }, <BroadcastStageRow title="Недозвон" leads={[anna]} />),
   bar: render({ picks: picking }, <BroadcastBar />),
   barEmpty: render({ picks: { picking: true } }, <BroadcastBar />),
-  barFailed: render({ picks: { picking: true, eligibility: { status: "failed", ids: new Set() } } }, <BroadcastBar />),
+  barFailed: render({ picks: { picking: true, eligibility: { status: "failed", ids: new Set(), waiting: new Set() } } }, <BroadcastBar />),
   chips: ["sent", "replied", "failed"].map((key) => render({ run: { recipients: new Map([["a", { leadId: "a", ...RECIPIENT[key] }]]) } }, <BroadcastCardMark leadId="a" />)),
   stripRunning: render({ run: { current: running({ holdReason: "outside_hours" }) } }, <BroadcastStrip />),
   stripPaused: render({ run: { current: running({ status: "paused", holdReason: "failures" }) } }, <BroadcastStrip />),
   stripSwitchedOff: render({ run: { state: { ...STATE, enabled: false }, current: running({ status: "paused", holdReason: "switch_off" }) } }, <BroadcastStrip />),
   stripFinished: render({ run: { current: running({ status: "finished", counts: { queued: 0, sending: 0, sent: 7, failed: 1, unknown: 1, skipped: 1 } }) } }, <BroadcastStrip />),
-  panel: render({ picks: { selection: { picked: many, skipped: new Map([["x", "lead_assigned"]]) }, text: "Здравствуйте!\\nВторая строка" } },
+  panel: render({ picks: { selection: { picked: many, skipped: skippedMap(["x", false]) }, text: "Здравствуйте!\\nВторая строка" } },
     <><BroadcastPanelBody onMenuChange={noop} /><BroadcastPanelFooter /></>),
   panelOff: render({ run: { state: { ...STATE, enabled: false, senderOnline: false, channelReady: false } }, picks: { selection: { picked: picked(anna), skipped: new Map() } } },
     <><BroadcastPanelBody onMenuChange={noop} /><BroadcastPanelFooter /></>),
@@ -227,7 +232,7 @@ test("без администратора и вне доски рассылки 
   assert.match(text(html.idle), /^Рассылка Анна$/u, "вне режима выбора — кнопка и сама карточка");
 });
 
-test("режим выбора: галочка только тем, кто писал; остальным — «Клиент не писал»", () => {
+test("режим выбора: галочка только тем, кому уйдёт; остальным — почему нет («Клиент не писал», «Ждёт ответа»)", () => {
   const a = tag(html.pickA, "v3-broadcast-pick");
   assert.match(a, /aria-checked="true"/u);
   assert.match(a, /aria-label="Выбрать: Анна"/u);
@@ -237,6 +242,7 @@ test("режим выбора: галочка только тем, кто пис
   assert.match(b, /disabled=""/u);
   assert.equal(html.markA, "");
   assert.equal(text(html.markB), "Клиент не писал");
+  assert.equal(text(html.markW), "Ждёт ответа");
   const column = tag(html.column, "v3-broadcast-column-pick");
   assert.match(column, /aria-checked="true"/u, "все, кому можно, выбраны");
   assert.match(column, /aria-label="Выбрать всю колонку «Лид распределён»"/u);
@@ -245,7 +251,7 @@ test("режим выбора: галочка только тем, кто пис
 });
 
 test("нижняя полоса: счёт, кому не отправить, «Написать» доступна только с выбранными", () => {
-  assert.match(text(html.bar), /Выбрано: 1 .*Клиент не писал: 1, им не отправить .*Снять выбор .*Написать/u);
+  assert.match(text(html.bar), /Выбрано: 1 .*Не уйдёт: ждут ответа 1, не писали 1 .*Снять выбор .*Написать/u);
   assert.doesNotMatch(tag(html.bar, "v3-broadcast-write"), / disabled=""/u);
   assert.match(tag(html.barEmpty, "v3-broadcast-write"), /disabled=""/u);
   assert.doesNotMatch(text(html.barEmpty), /Снять выбор/u);
@@ -271,7 +277,7 @@ test("карточки получателей: состояние словом, 
 
 test("панель: кому, первые имена и «и ещё N», текст как увидит клиент, срок и риск, «Отправить N людям»", () => {
   const panel = text(html.panel);
-  assert.match(panel, /Кому: 6 человек Лид распределён: 4 · Недозвон: 2 Ещё 1 из этих колонок не писали нам, им не уйдёт\./u);
+  assert.match(panel, /Кому: 6 человек Лид распределён: 4 · Недозвон: 2 Не уйдёт: не писали 1\./u);
   assert.match(panel, /Анна .*Борис .*Вера .*Гульнара .*и ещё 2/u);
   assert.doesNotMatch(panel, /Дмитрий|Елена/u);
   assert.match(panel, /Так увидит клиент Здравствуйте! Вторая строка/u);

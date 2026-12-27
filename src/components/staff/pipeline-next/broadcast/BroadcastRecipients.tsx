@@ -3,8 +3,8 @@
 import { XIcon } from "lucide-react";
 
 import { useBroadcast } from "./broadcast-context";
-import { pickedByStage, skippedCount } from "./broadcast-model";
-import { peopleCount } from "./broadcast-words";
+import { pickedByStage, skippedCounts } from "./broadcast-model";
+import { notSentWords, peopleCount } from "./broadcast-words";
 
 const SHOWN_NAMES = 4;
 
@@ -15,13 +15,13 @@ export function BroadcastRecipients() {
   const { selection, remove } = broadcast.picks;
   const people = [...selection.picked.values()];
   const columns = pickedByStage(selection, broadcast.stages);
-  const skipped = skippedCount(selection);
+  const notSent = notSentWords(skippedCounts(selection));
   const rest = people.length - SHOWN_NAMES;
   return (
     <section aria-label="Кому" className="grid gap-1">
       <h3 className="t-item tabular-nums text-fg">Кому: {peopleCount(people.length)}</h3>
       {columns.length ? <p className="t-body-compact tabular-nums text-fg-2">{columns.map((column) => `${column.title}: ${column.count}`).join(" · ")}</p> : null}
-      {skipped ? <p className="t-meta text-fg-3">Ещё {skipped} из этих колонок не писали нам, им не уйдёт.</p> : null}
+      {notSent ? <p className="t-meta tabular-nums text-fg-3">{notSent}.</p> : null}
       {people.length ? (
         <ul className="flex flex-wrap items-center gap-1.5 pt-1">
           {people.slice(0, SHOWN_NAMES).map((person) => (

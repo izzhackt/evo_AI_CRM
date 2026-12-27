@@ -9,8 +9,8 @@ export type PickedLead = Readonly<{ id: string; name: string; stageKey: string }
 
 export type Selection = Readonly<{
   picked: ReadonlyMap<string, PickedLead>;
-  /** Клиенты, которые не писали, из колонок, отмеченных галочкой целиком: им не отправить. id лида → этап. */
-  skipped: ReadonlyMap<string, string>;
+  /** Кому не уйдёт из колонок, отмеченных галочкой целиком. id лида → этап и почему: ждёт ответа или не писал. */
+  skipped: ReadonlyMap<string, Readonly<{ stageKey: string; waiting: boolean }>>;
 }>;
 
 export const EMPTY_SELECTION: Selection = { picked: new Map(), skipped: new Map() };
@@ -37,8 +37,11 @@ export function removeLead(selection: Selection, leadId: string): Selection {
   return picked.delete(leadId) ? { picked, skipped: selection.skipped } : selection;
 }
 
+const NOBODY: ReadonlySet<string> = new Set();
+
 /** Все, кому можно, уже выбраны — колонка снимается; иначе выбираются все, кому можно. */
-export function toggleColumn(selection: Selection, leads: readonly PickedLead[], eligible: ReadonlySet<string>): Selection {
+export function toggleColumn(selection: Selection, leads: readonly PickedLead[], eligible: ReadonlySet<string>,
+  waiting: ReadonlySet<string> = NOBODY): Selection {
   const clear = columnPickState(leads, eligible, selection) === "all";
   const picked = new Map(selection.picked);
   const skipped = new Map(selection.skipped);
@@ -47,15 +50,17 @@ export function toggleColumn(selection: Selection, leads: readonly PickedLead[],
       picked.delete(lead.id);
       skipped.delete(lead.id);
     } else if (eligible.has(lead.id)) picked.set(lead.id, lead);
-    else skipped.set(lead.id, lead.stageKey);
+    else skipped.set(lead.id, { stageKey: lead.stageKey, waiting: waiting.has(lead.id) });
   }
   return { picked, skipped };
 }
 
-/** «Клиент не писал: M» — только по колонкам, где кто-то ещё выбран. */
-export function skippedCount(selection: Selection): number {
+/** Кому не уйдёт, по причинам — только по колонкам, где кто-то ещё выбран. */
+export function skippedCounts(selection: Selection): Readonly<{ waiting: number; silent: number }> {
   const stages = new Set([...selection.picked.values()].map((lead) => lead.stageKey));
-  return [...selection.skipped.values()].filter((stage) => stages.has(stage)).length;
+  const left = [...selection.skipped.values()].filter((lead) => stages.has(lead.stageKey));
+  const waiting = left.filter((lead) => lead.waiting).length;
+  return { waiting, silent: left.length - waiting };
 }
 
 /** «По колонкам»: порядок этапов доски, только непустые. */

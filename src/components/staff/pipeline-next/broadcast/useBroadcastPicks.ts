@@ -7,7 +7,7 @@ import { noteStaleDeployment } from "@/lib/stale-deployment";
 
 import { EMPTY_SELECTION, removeLead, requestFor, toggleColumn, toggleLead, type PickedLead, type RequestKey } from "./broadcast-model";
 
-type Eligibility = Readonly<{ status: "loading" | "ready" | "failed"; ids: ReadonlySet<string> }>;
+type Eligibility = Readonly<{ status: "loading" | "ready" | "failed"; ids: ReadonlySet<string>; waiting: ReadonlySet<string> }>;
 const NONE: ReadonlySet<string> = new Set();
 
 /**
@@ -16,7 +16,7 @@ const NONE: ReadonlySet<string> = new Set();
  */
 export function useBroadcastPicks() {
   const [picking, setPicking] = useState(false);
-  const [eligibility, setEligibility] = useState<Eligibility>({ status: "loading", ids: NONE });
+  const [eligibility, setEligibility] = useState<Eligibility>({ status: "loading", ids: NONE, waiting: NONE });
   const [selection, setSelection] = useState(EMPTY_SELECTION);
   const [text, setText] = useState("");
   const [panelOpen, setPanelOpen] = useState(false);
@@ -25,13 +25,13 @@ export function useBroadcastPicks() {
 
   const retry = useCallback(async () => {
     const mine = ++latest.current;
-    setEligibility({ status: "loading", ids: NONE });
-    let ids: ReadonlySet<string> | null = null;
+    setEligibility({ status: "loading", ids: NONE, waiting: NONE });
+    let next: Eligibility = { status: "failed", ids: NONE, waiting: NONE };
     try {
       const result = await readFunnelBroadcastEligibilityAction();
-      if (result.ok) ids = new Set(result.value.leadIds);
+      if (result.ok) next = { status: "ready", ids: new Set(result.value.leadIds), waiting: new Set(result.value.waitingLeadIds) };
     } catch (cause) { noteStaleDeployment(cause); }
-    if (mine === latest.current) setEligibility(ids ? { status: "ready", ids } : { status: "failed", ids: NONE });
+    if (mine === latest.current) setEligibility(next);
   }, []);
 
   return {
@@ -47,7 +47,7 @@ export function useBroadcastPicks() {
       setText("");
     },
     toggle: (lead: PickedLead) => setSelection((now) => toggleLead(now, lead)),
-    toggleColumn: (leads: readonly PickedLead[]) => setSelection((now) => toggleColumn(now, leads, eligibility.ids)),
+    toggleColumn: (leads: readonly PickedLead[]) => setSelection((now) => toggleColumn(now, leads, eligibility.ids, eligibility.waiting)),
     remove: (leadId: string) => setSelection((now) => removeLead(now, leadId)),
     clear: () => setSelection(EMPTY_SELECTION),
     openPanel: () => setPanelOpen(true),

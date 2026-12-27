@@ -52,22 +52,26 @@ VALUES
 
 -- 1. The conversation continues after «Стоп» and after an error. Each update is its own statement: an assertion in the
 -- same statement would read the rows as they were before it.
-SELECT pg_temp.a484_update(11, '{"status":"running"}') AS a484_u1 \gset
+-- The follow-up also stamps lastReconciledAt, so the sweep leaves the run alone while the session is still idle.
+SELECT pg_temp.a484_update(11, '{"status":"running","lastReconciledAt":"2026-12-27T10:00:00Z"}') AS a484_u1 \gset
 SELECT pg_temp.a484_assert(:'a484_u1' = 'ok'
-  AND (SELECT status = 'running' AND ended_at IS NULL FROM platform_private.ai_agent_runs WHERE id = pg_temp.a484_id(11)),
+  AND (SELECT status = 'running' AND ended_at IS NULL AND last_reconciled_at = TIMESTAMPTZ '2026-12-27 10:00:00+00'
+       FROM platform_private.ai_agent_runs WHERE id = pg_temp.a484_id(11)),
   'a stopped run runs again');
 SELECT pg_temp.a484_update(11, '{"status":"completed","costCents":5}') AS a484_u2 \gset
-SELECT pg_temp.a484_update(11, '{"status":"running"}') AS a484_u3 \gset
+SELECT pg_temp.a484_update(11, '{"status":"running","lastReconciledAt":"2026-12-27T11:00:00Z"}') AS a484_u3 \gset
 SELECT pg_temp.a484_update(11, '{"status":"completed","costCents":8}') AS a484_u4 \gset
 SELECT pg_temp.a484_assert(:'a484_u2' = 'ok' AND :'a484_u3' = 'ok' AND :'a484_u4' = 'ok'
   AND (SELECT status = 'completed' AND ended_at IS NOT NULL AND cost_cents = 8
+         AND last_reconciled_at = TIMESTAMPTZ '2026-12-27 11:00:00+00'
        FROM platform_private.ai_agent_runs WHERE id = pg_temp.a484_id(11))
   AND (SELECT count(*) = 1 FROM platform.audit_events e
        WHERE e.action = 'ai.agent.run.finish' AND e.resource_id = pg_temp.a484_id(11)),
   'and finishes again with one finish row');
-SELECT pg_temp.a484_update(12, '{"status":"running"}') AS a484_u5 \gset
+SELECT pg_temp.a484_update(12, '{"status":"running","lastReconciledAt":"2026-12-27T12:00:00Z"}') AS a484_u5 \gset
 SELECT pg_temp.a484_assert(:'a484_u5' = 'ok'
   AND (SELECT status = 'running' AND ended_at IS NULL AND error_code IS NULL AND error_message IS NULL
+         AND last_reconciled_at = TIMESTAMPTZ '2026-12-27 12:00:00+00'
        FROM platform_private.ai_agent_runs WHERE id = pg_temp.a484_id(12)),
   'a failed run runs again without the old error');
 

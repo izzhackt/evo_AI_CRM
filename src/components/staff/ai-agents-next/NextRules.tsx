@@ -124,8 +124,9 @@ export function NextRules({
                     maxLength={AI_AGENT_LIMITS.instructionsMaxChars}
                     disabled={pending}
                     onChange={(event) => setValue(event.target.value)}
-                    // Поле растёт по тексту: внутри него ничего не прокручивается.
+                    // Поле растёт по тексту: внутри него ничего не прокручивается. Атрибут держит запас прокрутки под «Сохранить».
                     className="field-sizing-content min-h-[70dvh]"
+                    data-aia-rules-editor=""
                     placeholder="Кто агент, чем занимается, как отвечает, чего не делает…"
                     data-testid="v3-aia-instructions-text"
                   />

@@ -29,6 +29,7 @@ import {
   todayVisibleCount,
   todayWhen,
 } from "../src/lib/v3/today-queue.ts";
+import { parseWaitingChats, withWaitingChatNames } from "../src/lib/v3/today-inbox.ts";
 import { TODAY_TEAM_READ_PAGES, TodaySourceDenied, readTodayQueue, todayAccess, todayLinks } from "../src/lib/v3/today-source.ts";
 import { TODAY_TEAM_ROWS, buildTodayBoard, todayTeammates } from "../src/lib/v3/today-team.ts";
 import { todayAddress, todayCounts, todayHref, todayItemsByView, todayLines, todayNote, todayRowWords, todaySelection, todaySubject, todayTabRows } from "../src/lib/v3/today-view.ts";
@@ -437,21 +438,21 @@ test("role scoping: each role reads only its own sources, on the real 173 role t
   // Шаблон Admissions несёт lead.read (видеть лид дела), но продаж не ведёт: лидов и заявок у неё нет.
   assert.ok(ADMISSIONS.includes("lead.read") && !ADMISSIONS.includes("lead.sales.workflow.manage") && !ADMISSIONS.includes("sales.register.read"));
   assert.deepEqual(todayAccess(actor({ systemRole: "admin" })), {
-    sources: ["tasks", "students", "handoffs", "leads", "requests", "chats"], coverage: true, preview: false,
+    sources: ["tasks", "students", "handoffs", "leads", "requests", "chats", "inbox"], coverage: true, preview: false,
     role: { sales: true, admissions: true }, team: { sales: true, admissions: true }, assign: true,
   });
   assert.deepEqual(todayAccess(actor({ permissionKeys: ADMISSIONS })), {
-    sources: ["tasks", "students", "handoffs", "chats"], coverage: false, preview: false,
+    sources: ["tasks", "students", "handoffs", "chats", "inbox"], coverage: false, preview: false,
     role: { sales: false, admissions: true }, team: { sales: false, admissions: false }, assign: false,
   });
   assert.deepEqual(todayAccess(actor({ permissionKeys: ADMISSIONS_MANAGER })), {
-    sources: ["tasks", "students", "handoffs", "chats"], coverage: true, preview: false,
+    sources: ["tasks", "students", "handoffs", "chats", "inbox"], coverage: true, preview: false,
     role: { sales: false, admissions: true }, team: { sales: false, admissions: true }, assign: false,
   });
   // Отдел по людям открывает не шаблон «Sales Manager», а отчёт звонков по всем.
   for (const [permissionKeys, head] of [[SALES, false], [SALES_MANAGER, false], [SALES_HEAD_KEYS, true]]) {
     assert.deepEqual(todayAccess(actor({ permissionKeys })), {
-      sources: ["tasks", "leads", "requests"], coverage: false, preview: false,
+      sources: ["tasks", "leads", "requests", "inbox"], coverage: false, preview: false,
       role: { sales: true, admissions: false }, team: { sales: head, admissions: false }, assign: permissionKeys.includes("lead.sales.owner.assign"),
     });
   }
@@ -463,10 +464,10 @@ test("role scoping: each role reads only its own sources, on the real 173 role t
   assert.deepEqual(todayAccess(actor({ permissionKeys: ["sales.register.read"] })).sources, [], "report-only role has no queue");
   // Просмотр роли «Продажи» у Admin: права роли, а не Admin; назначение кураторов не показывается.
   assert.deepEqual(todayAccess(actor({ systemRole: "admin", presentationRole: "sales" })), {
-    sources: ["tasks", "leads", "requests"], coverage: false, preview: true,
+    sources: ["tasks", "leads", "requests", "inbox"], coverage: false, preview: true,
     role: { sales: true, admissions: false }, team: { sales: false, admissions: false }, assign: false,
   });
-  assert.deepEqual(todayAccess(actor({ systemRole: "admin", presentationRole: "admissions" })).sources, ["tasks", "students", "handoffs", "chats"]);
+  assert.deepEqual(todayAccess(actor({ systemRole: "admin", presentationRole: "admissions" })).sources, ["tasks", "students", "handoffs", "chats", "inbox"]);
 });
 
 test("the empty-day action follows the role's sources, not lead.read alone; the header carries no board links", () => {
@@ -519,6 +520,7 @@ function fakeReaders(overrides = {}) {
       },
       async readLeads(_actor, assignment) { calls.push(["leads", assignment]); return { leads: [], truncated: false }; },
       async readChats() { calls.push(["chats"]); return { rows: [], truncated: false }; },
+      async readWaitingChats() { calls.push(["inbox"]); return { rows: [], truncated: false }; },
       async readTeammates(_actor, team) { calls.push(["teammates", team]); return []; },
       ...overrides,
     },
@@ -526,7 +528,7 @@ function fakeReaders(overrides = {}) {
 }
 
 test("readTodayQueue: existing reads with their own limits, each failing on its own", async () => {
-  // Сотрудник, который ведёт и лидов, и студентов: все шесть источников, и в каждом — только своё.
+  // Сотрудник, который ведёт и лидов, и студентов: все семь источников, и в каждом — только своё.
   const employee = actor({ permissionKeys: SALES_AND_ADMISSIONS });
   const studentRequests = [];
   const { readers, calls } = fakeReaders({
@@ -539,7 +541,7 @@ test("readTodayQueue: existing reads with their own limits, each failing on its 
   });
   const { reads, team } = await readTodayQueue(employee, { now: NOW, readers });
   assert.deepEqual(reads.map((entry) => [entry.source, entry.state]), [
-    ["tasks", "complete"], ["students", "partial"], ["handoffs", "denied"], ["leads", "complete"], ["requests", "complete"], ["chats", "error"],
+    ["tasks", "complete"], ["students", "partial"], ["handoffs", "denied"], ["leads", "complete"], ["requests", "complete"], ["chats", "error"], ["inbox", "complete"],
   ]);
   assert.deepEqual(team, []);
   assert.ok(!calls.some(([kind]) => kind === "teammates"), "список сотрудников отдела читает только руководитель");
@@ -554,29 +556,29 @@ test("readTodayQueue: existing reads with their own limits, each failing on its 
   const staffReads = [];
   const endless = fakeReaders({ async listStaffTaskPages(_actor, options) { staffReads.push(options.maxPages); return { rows: [], complete: false }; } });
   const sales = await readTodayQueue(actor({ permissionKeys: SALES }), { now: NOW, readers: endless.readers });
-  assert.deepEqual(sales.reads.map((entry) => [entry.source, entry.state]), [["tasks", "partial"], ["leads", "complete"], ["requests", "complete"]]);
+  assert.deepEqual(sales.reads.map((entry) => [entry.source, entry.state]), [["tasks", "partial"], ["leads", "complete"], ["requests", "complete"], ["inbox", "complete"]]);
   assert.deepEqual(staffReads, [TODAY_TEAM_READ_PAGES.staff], "one read, the same limit as a head's: his number for this person and her own are equal");
   assert.ok(!endless.calls.some(([kind]) => ["case", "students", "chats"].includes(kind)), "no read outside the role");
 
   // Просмотр роли: доска продаж не читается, её проекция просмотру отказывает.
   const preview = fakeReaders();
   const shown = await readTodayQueue(actor({ systemRole: "admin", presentationRole: "sales" }), { now: NOW, readers: preview.readers });
-  assert.deepEqual(shown.reads.map((entry) => [entry.source, entry.state]), [["tasks", "complete"], ["leads", "preview"], ["requests", "preview"]]);
-  assert.ok(!preview.calls.some(([kind]) => kind === "leads"));
+  assert.deepEqual(shown.reads.map((entry) => [entry.source, entry.state]), [["tasks", "complete"], ["leads", "preview"], ["requests", "preview"], ["inbox", "preview"]]);
+  assert.ok(!preview.calls.some(([kind]) => kind === "leads" || kind === "inbox"));
 });
 
 test("readTodayQueue: руководителю и администратору — те же источники шире, но доска и дела читаются один раз; чужой отдел не читается", async () => {
   for (const [name, who, expected] of [
-    ["администратор", { systemRole: "admin" }, { staff: ["all"], case: 1, students: ["active", "needs_curator"], leads: ["all"], chats: 1, teammates: [{ sales: true, admissions: true }] }],
-    ["руководитель продаж", { permissionKeys: SALES_HEAD_KEYS }, { staff: ["all"], case: 0, students: [], leads: ["all"], chats: 0, teammates: [{ sales: true, admissions: false }] }],
-    ["руководитель ОЗО", { permissionKeys: ADMISSIONS_MANAGER }, { staff: ["all"], case: 1, students: ["active", "needs_curator"], leads: [], chats: 1, teammates: [{ sales: false, admissions: true }] }],
+    ["администратор", { systemRole: "admin" }, { staff: ["all"], case: 1, students: ["active", "needs_curator"], leads: ["all"], chats: 1, inbox: 1, teammates: [{ sales: true, admissions: true }] }],
+    ["руководитель продаж", { permissionKeys: SALES_HEAD_KEYS }, { staff: ["all"], case: 0, students: [], leads: ["all"], chats: 0, inbox: 1, teammates: [{ sales: true, admissions: false }] }],
+    ["руководитель ОЗО", { permissionKeys: ADMISSIONS_MANAGER }, { staff: ["all"], case: 1, students: ["active", "needs_curator"], leads: [], chats: 1, inbox: 1, teammates: [{ sales: false, admissions: true }] }],
   ]) {
     const { readers, calls } = fakeReaders();
     const { reads } = await readTodayQueue(actor(who), { now: NOW, readers });
     const asked = (kind) => calls.filter(([entry]) => entry === kind).map(([, request]) => request);
     assert.deepEqual({
       staff: asked("staff").map((request) => request.view), case: asked("case").length, students: asked("students").map((request) => request.view).sort(),
-      leads: asked("leads"), chats: asked("chats").length, teammates: asked("teammates"),
+      leads: asked("leads"), chats: asked("chats").length, inbox: asked("inbox").length, teammates: asked("teammates"),
     }, expected, name);
     assert.ok(reads.every((entry) => entry.state === "complete"), name);
     assert.ok(asked("staff").every((request) => request.status === "active" && request.maxPages === TODAY_TEAM_READ_PAGES.staff), name);
@@ -848,6 +850,7 @@ function officeReaders({ membershipId: me }, { office = OFFICE, leak = false } =
       return { leads: office.leads.filter(({ workflow }) => leak || ownedBy[assignment](workflow.currentOwnerMembershipId)), truncated: false };
     },
     async readChats() { return { rows: office.threads, truncated: false }; },
+    async readWaitingChats() { return { rows: office.waiting ?? [], truncated: false }; },
     /** Кому назначают лиды и кому — студентов: с этими правами. Администратору можно всё, поэтому сервер называет и его. */
     async readTeammates(_actor, team) {
       const who = (asked, key) => new Set(office.people.filter(({ systemRole, permissionKeys }) => asked && (systemRole === "admin" || permissionKeys.includes(key))).map(({ membershipId }) => membershipId));
@@ -1278,4 +1281,110 @@ test("этап у задачи по студенту и у переписки �
   // По этим же этапам страница подписывает клиентов перезвонов; у заявки, которую никому не дали, этапа ещё нет.
   const { stages } = await pageOf(MARAT);
   assert.deepEqual([2, 9, 11].map((n) => stages.get(uuid("ffffffff", n))), [salesStageTitle("no_answer"), undefined, salesStageTitle("qualified")]);
+});
+
+/* ---------------------------------------------------------------- чаты WhatsApp и Instagram без ответа (28.12.2026) */
+
+const chatId = (n) => uuid("99999999", n);
+const chatKey = (n) => `wa:${chatId(n)}`;
+const waiting = (n, fields = {}) => ({
+  conversationId: chatId(n), waitingSince: fields.since ?? "2026-09-20T05:00:00.000Z", section: fields.section ?? "sales",
+  channel: fields.channel ?? "whatsapp", subject: fields.subject ?? `WhatsApp ••••${String(n).padStart(4, "0")}`, name: null,
+  studentCaseId: fields.case ? uuid("dddddddd", fields.case) : null, leadId: fields.lead ? uuid("ffffffff", fields.lead) : null,
+  ownerMembershipId: fields.owner?.membershipId ?? null, ownerName: fields.owner?.displayName ?? null,
+});
+const inboxRows = (list) => list.rows.filter((item) => item.source === "inbox");
+const inboxKeys = (list) => inboxRows(list).map((item) => item.key);
+
+test("чаты без ответа: лишние ключи не мешают, кривой ответ целиком не принимается", () => {
+  const raw = {
+    conversation_id: chatId(1), waiting_since: "2026-09-20T05:00:00+00:00", section: "sales", channel: "whatsapp", subject: "WhatsApp ••••0001",
+    student_case_id: null, lead_id: uuid("ffffffff", 1), owner_membership_id: null, owner_display_name: null, extra: "новый ключ",
+  };
+  const parsed = parseWaitingChats({ truncated: false, chats: [raw], more: true });
+  assert.deepEqual([parsed.truncated, parsed.rows.length, parsed.rows[0].leadId, parsed.rows[0].ownerMembershipId], [false, 1, uuid("ffffffff", 1), null]);
+  for (const broken of [{ channel: "sms" }, { section: "portal" }, { waiting_since: "вчера" }, { conversation_id: "1" }, { lead_id: undefined }, { subject: null }]) {
+    assert.equal(parseWaitingChats({ truncated: false, chats: [raw, { ...raw, ...broken }] }), null, JSON.stringify(broken));
+  }
+  assert.equal(parseWaitingChats({ chats: [] }), null);
+  assert.equal(parseWaitingChats(null), null);
+});
+
+test("чат без ответа стоит у того, кто отвечает за клиента; ничей — у отдела; все сразу, свежие сверху", async () => {
+  const office = {
+    ...NOTHING,
+    people: EVERYONE,
+    waiting: [
+      waiting(1, { owner: MARAT, lead: 1, since: "2026-08-01T05:00:00.000Z" }),
+      waiting(2, { owner: MARAT, lead: 2, since: "2026-09-26T03:00:00.000Z" }),
+      waiting(3, { lead: 3 }), // лид ещё никто не взял
+      waiting(4), // ничей и без лида: старая переписка
+      waiting(5, { section: "admissions", owner: NURAI, case: 1 }),
+      waiting(6, { section: "admissions", case: 2 }), // студент без куратора
+    ],
+  };
+
+  // Сотрудник видит свои и новые ничьи обращения; старую переписку без лида в свой список не получает.
+  const marat = (await pageOf(MARAT, { office })).board.own;
+  assert.deepEqual(inboxKeys(marat), [2, 3, 1].map(chatKey));
+  assert.deepEqual(marat.counts, { ...tally([]), waiting: 3 });
+  assert.deepEqual(inboxKeys((await pageOf(NURAI, { office })).board.own), [5, 6].map(chatKey).sort());
+
+  // Руководителю и администратору — по людям, ничьи отдельно; ни один чат не потерян и не стоит дважды.
+  const { board } = await pageOf(ADMIN, { office });
+  const byList = Object.fromEntries(listsOf(board).map((list) => [list.key, inboxKeys(list)]).filter(([, keys]) => keys.length));
+  assert.deepEqual(byList, {
+    [`sales-${MARAT.membershipId}`]: [2, 1].map(chatKey),
+    "sales-none": [3, 4].map(chatKey),
+    [`admissions-${NURAI.membershipId}`]: [chatKey(5)],
+    "admissions-none": [chatKey(6)],
+  });
+  assert.deepEqual(inboxKeys(board.own), []);
+  const owners = Object.fromEntries(todayLines(board, TODAY).map((line) => [line.key, line.owner]));
+  assert.deepEqual([3, 4, 6].map((n) => owners[chatKey(n)]), ["Без ответственного", "Без ответственного", "Без куратора"]);
+
+  // «Назначить» — только у ничьего лида и только у того, кто назначает.
+  const assignable = (page) => todayLines(page, TODAY).filter((line) => line.item.source === "inbox" && line.item.assignHref).map((line) => [line.key, line.item.assignHref]);
+  assert.deepEqual(assignable(board), [[chatKey(3), `/pipeline?lead=${uuid("ffffffff", 3)}`]]);
+  assert.deepEqual(assignable((await pageOf(MARAT, { office })).board), []);
+  const row = inboxRows(marat)[0];
+  assert.equal(row.openHref, `/inbox?conversation=${chatId(2)}`);
+});
+
+test("чат клиента, уже стоящего заявкой, второй строкой не идёт; звонок заявкой остаётся", async () => {
+  const office = {
+    ...NOTHING,
+    people: EVERYONE,
+    leads: [client(9, null, { stage: "new", age: 4 }), client(10, null, { stage: "new", age: 1, source: "phone_call" })],
+    waiting: [waiting(1, { lead: 9 }), waiting(2, { lead: 10 })],
+  };
+  const { own } = (await pageOf(MARAT, { office })).board;
+  assert.deepEqual(own.rows.map((item) => item.key).sort(), [leadKey(9), leadKey(10), chatKey(2)].sort());
+});
+
+test("у длинного списка чатов руководитель видит все, а не первые строки отдела", async () => {
+  const many = (count, from, fields) => Array.from({ length: count }, (_, index) => waiting(from + index, fields(index)));
+  const office = {
+    ...NOTHING,
+    people: EVERYONE,
+    waiting: [...many(TODAY_TEAM_ROWS + 15, 1, (index) => ({ owner: MARAT, lead: index + 1 })), ...many(TODAY_TEAM_ROWS + 10, 101, () => ({}))],
+  };
+  const { board } = await pageOf(SALES_HEAD, { office });
+  const [marat, nobody] = [`sales-${MARAT.membershipId}`, "sales-none"].map((key) => listsOf(board).find((list) => list.key === key));
+  assert.deepEqual([marat.rows.length, nobody.rows.length], [TODAY_TEAM_ROWS + 15, TODAY_TEAM_ROWS + 10]);
+  assert.deepEqual([marat.counts.waiting, nobody.counts.waiting], [TODAY_TEAM_ROWS + 15, TODAY_TEAM_ROWS + 10]);
+});
+
+test("чат называется именем из «Сообщений», а без него — темой", async () => {
+  const read = withWaitingChatNames({ rows: [waiting(1, { owner: MARAT, lead: 1 }), waiting(2, { owner: MARAT, lead: 2 })], truncated: false },
+    new Map([[chatId(1), "Клиент Выдуманный"]]));
+  const { own } = (await pageOf(MARAT, { office: { ...NOTHING, waiting: read.rows } })).board;
+  assert.deepEqual(Object.fromEntries(own.rows.map((item) => [item.key, item.title])), { [chatKey(1)]: "Клиент Выдуманный", [chatKey(2)]: "WhatsApp ••••0002" });
+});
+
+test("чаты прочитаны не все — число «Ждут» скрыто и сказано почему", async () => {
+  const office = { ...NOTHING, waiting: [waiting(1, { owner: MARAT, lead: 1 })] };
+  const { board, queue } = await pageOf(MARAT, { office, broken: { async readWaitingChats() { return { rows: office.waiting, truncated: true }; } } });
+  assert.equal(board.own.counts.waiting, null);
+  assert.deepEqual(queue.notices.map(({ source, kind }) => [source, kind]), [["inbox", "partial"]]);
 });

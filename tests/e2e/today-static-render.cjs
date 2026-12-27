@@ -347,6 +347,10 @@ function readers(world, { fail = [], cut = [] }) {
       check("chats");
       return { rows: world.chats, truncated: cut.includes("chats") };
     },
+    async readWaitingChats() {
+      check("inbox");
+      return { rows: world.waiting ?? [], truncated: cut.includes("inbox") };
+    },
     async readTeammates(_viewer, team) {
       check("teammates");
       const { todayTeammates } = require(join(ROOT, "src/lib/v3/today-team.ts"));

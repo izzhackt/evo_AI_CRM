@@ -41,6 +41,8 @@ The decision has these fixed boundaries:
 5. AI is draft-only in RU or EN. Staff review/edit/manual-send is mandatory.
    Uncertain language requires manual selection or handoff.
 6. There is no unattended outbound, auto-reply, broadcast or mass send.
+   Since 2026-12-27 one exception exists: the admin-started funnel broadcast of
+   ADR 0039 (off by default).
 7. Unknown send outcome is never retried automatically.
 
 ## Canonical data and handoff

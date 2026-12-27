@@ -1,0 +1,11 @@
+[Unit]
+Description=EVO funnel broadcast (at most one WhatsApp message per run)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# The database decides everything (the switch in the CRM, the pause between messages, the hours, the daily limit):
+# with broadcasts switched off a run sends nothing. A oneshot unit never overlaps itself: the timer waits for it to end.
+ExecStart=/usr/bin/docker exec evo-crm-app-1 node /app/funnel-broadcast.mjs
+TimeoutStartSec=120

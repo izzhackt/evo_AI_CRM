@@ -115,7 +115,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
                   completeLabel={completedData?.canComplete ? completedData.label : null} onComplete={setCompleting} />
               ))}
               {completedData ? (
-                <AdmissionsCompletedColumn data={{ ...completedData, rows: completedCards }} direction={board.direction} showCurator={board.showCurator}
+                <AdmissionsCompletedColumn data={{ ...completedData, rows: completedCards }} showCurator={board.showCurator}
                   visibleNarrow={board.narrowStage === ADMISSIONS_COMPLETED_COLUMN} returnTo={returnTo} />
               ) : null}
             </div>

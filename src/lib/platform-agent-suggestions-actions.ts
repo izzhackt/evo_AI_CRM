@@ -38,6 +38,7 @@ async function authorize(): Promise<Authorized> {
   if (result.status !== "authenticated") return { ok: false, code: "forbidden" };
   const actor = result.actor;
   if (isStaffPreview(actor)) return { ok: false, code: "preview_read_only" };
+  if (actor.viewOnly) return { ok: false, code: "preview_read_only" };
   // Те же держатели, что у записи шага дела; саму запись и право на дело решает база.
   if (!staffCan(actor, "admissions.write")) return { ok: false, code: "forbidden" };
   // Кнопки карточки дела поручают только агентам-кураторам (агента выбирает дело): остальные агенты контексту закрыты.

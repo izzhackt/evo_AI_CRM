@@ -11,6 +11,7 @@ import {
 } from "./platform-auth";
 import { portalTargetAfterSignIn } from "./portal/consent-gate-rpc";
 import { createSupabaseServerClient } from "./supabase/server";
+import { VIEW_AS_COOKIE } from "./view-as";
 import { SESSION_ONLY_COOKIE } from "./session-cookie";
 import { resolveStudentLoginEmail } from "./server/student-login";
 import { readVerifiedPlatformAuthority } from "./supabase/platform-authority";
@@ -45,8 +46,11 @@ function logStaffAuthFailure(
   );
 }
 
+/** Вход и выход начинают с чистого листа: ни просмотра роли, ни «Смотреть как» от прошлого входа. */
 async function clearAdminPreview(): Promise<void> {
-  (await cookies()).delete(ADMIN_ROLE_PREVIEW_COOKIE);
+  const store = await cookies();
+  store.delete(ADMIN_ROLE_PREVIEW_COOKIE);
+  store.delete(VIEW_AS_COOKIE);
 }
 
 export async function loginStaffAction(
@@ -174,7 +178,7 @@ export async function loginStaffAction(
 
 export async function logoutStaffAction(): Promise<void> {
   try {
-    const client = await createSupabaseServerClient();
+    const client = await createSupabaseServerClient({ ownIdentity: true });
     await client.auth.signOut({ scope: "local" });
   } finally {
     await clearAdminPreview();

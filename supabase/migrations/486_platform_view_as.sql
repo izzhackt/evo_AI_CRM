@@ -4,7 +4,7 @@
 --
 -- Как. PostgREST перед КАЖДЫМ запросом зовёт public.evo_pre_request() (pgrst.db_pre_request). Без заголовка x-evo-view-as
 -- функция выходит сразу. С заголовком:
---   * настоящий администратор с действующим просмотром (start_view_as_v1, 1 час): claims подменяются на те, что получил бы
+--   * настоящий администратор с действующим просмотром (start_view_as_v1, 8 часов): claims подменяются на те, что получил бы
 --     сам сотрудник при входе (тот же custom_access_token_hook), и транзакция становится только читающей;
 --   * администратор без действующего просмотра (кончился, заменён, сотрудник отключён): только чтение, без подмены, чтобы
 --     кнопка со старой вкладки не записала что-то уже от имени администратора;
@@ -32,13 +32,15 @@ BEGIN
 END
 $a486_anchor$;
 
--- Один действующий просмотр на администратора; он и даёт право подменить личность, пока не истёк.
+-- Начатые просмотры: они и дают право подменить личность, пока не истекли. По строке на пару, чтобы просмотр в другом
+-- браузере не обрывал этот.
 CREATE TABLE platform_private.view_as_grants (
-  admin_membership_id UUID PRIMARY KEY REFERENCES platform.organization_memberships(id) ON DELETE CASCADE,
+  admin_membership_id UUID NOT NULL REFERENCES platform.organization_memberships(id) ON DELETE CASCADE,
   organization_id UUID NOT NULL REFERENCES platform.organizations(id) ON DELETE CASCADE,
   target_membership_id UUID NOT NULL REFERENCES platform.organization_memberships(id) ON DELETE CASCADE,
   started_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
   expires_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (admin_membership_id, target_membership_id),
   CHECK (admin_membership_id <> target_membership_id)
 );
 ALTER TABLE platform_private.view_as_grants ENABLE ROW LEVEL SECURITY;
@@ -111,13 +113,13 @@ $$;
 -- Перехватчик выполняется под ролью каждого запроса: закрыть его значило бы закрыть весь API.
 GRANT EXECUTE ON FUNCTION public.evo_pre_request() TO PUBLIC;
 
--- Начать просмотр (или сменить сотрудника) на час. След в журнале: кто, чьими глазами, до какого времени.
+-- Начать просмотр на 8 часов. След в журнале: кто, чьими глазами, до какого времени.
 CREATE FUNCTION platform.start_view_as_v1(p_membership_id UUID)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_admin RECORD;
   v_target RECORD;
-  v_expires TIMESTAMPTZ := clock_timestamp() + INTERVAL '1 hour';
+  v_expires TIMESTAMPTZ := clock_timestamp() + INTERVAL '8 hours';
 BEGIN
   SELECT * INTO v_admin FROM platform_private.view_as_admin(auth.jwt());
   IF NOT FOUND THEN
@@ -129,8 +131,8 @@ BEGIN
   END IF;
   INSERT INTO platform_private.view_as_grants(admin_membership_id, organization_id, target_membership_id, expires_at)
   VALUES (v_admin.membership_id, v_admin.organization_id, p_membership_id, v_expires)
-  ON CONFLICT (admin_membership_id) DO UPDATE SET organization_id = EXCLUDED.organization_id,
-    target_membership_id = EXCLUDED.target_membership_id, started_at = clock_timestamp(), expires_at = EXCLUDED.expires_at;
+  ON CONFLICT (admin_membership_id, target_membership_id) DO UPDATE SET organization_id = EXCLUDED.organization_id,
+    started_at = clock_timestamp(), expires_at = EXCLUDED.expires_at;
   INSERT INTO platform.audit_events(organization_id, actor_kind, actor_profile_id, actor_principal, action,
     resource_type, resource_id, after_state, reason, request_id)
   VALUES (v_admin.organization_id, 'user', v_admin.profile_id, 'auth:' || v_admin.auth_user_id::TEXT, 'staff.viewas.start',
@@ -140,15 +142,80 @@ BEGIN
 END
 $$;
 
--- Что приложению знать в режиме просмотра: кто смотрит и чьими глазами. NULL — подмены в этом запросе нет.
-CREATE FUNCTION platform.view_as_context_v1()
-RETURNS JSONB LANGUAGE SQL STABLE SET search_path = '' AS $$
-  SELECT CASE WHEN NULLIF(current_setting('evo.view_as_admin', TRUE), '') IS NULL THEN NULL
-    ELSE jsonb_build_object('adminAuthUserId', current_setting('evo.view_as_admin', TRUE),
-      'authUserId', auth.uid(), 'email', auth.jwt() ->> 'email') END
+-- Для меню администратора: кого можно смотреть и подменена ли личность в этом запросе. Не администратору — NULL.
+CREATE FUNCTION platform.view_as_state_v1()
+RETURNS JSONB LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
+  -- Настоящий администратор: во время просмотра его помнит evo.view_as_admin, иначе это сам вызывающий.
+  WITH admin AS (
+    SELECT i.organization_id, i.membership_id
+    FROM platform.profiles p
+    JOIN platform.organization_memberships m ON m.profile_id = p.id
+    JOIN LATERAL platform_private.staff_membership_identity(m.organization_id, m.id) i ON TRUE
+    WHERE p.auth_user_id::TEXT = COALESCE(NULLIF(current_setting('evo.view_as_admin', TRUE), ''), auth.uid()::TEXT)
+      AND i.system_role = 'admin'
+    LIMIT 1
+  )
+  SELECT jsonb_build_object(
+    'viewing', CASE WHEN NULLIF(current_setting('evo.view_as_admin', TRUE), '') IS NOT NULL
+      THEN jsonb_build_object('authUserId', auth.uid(), 'email', auth.jwt() ->> 'email') END,
+    'people', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', t.display_name) ORDER BY t.display_name, m.id)
+      FROM platform.organization_memberships m
+      JOIN LATERAL platform_private.view_as_target(a.organization_id, m.id, a.membership_id) t ON TRUE
+      WHERE m.organization_id = a.organization_id), '[]'::JSONB))
+  FROM admin a
 $$;
-REVOKE ALL ON FUNCTION platform.start_view_as_v1(UUID), platform.view_as_context_v1() FROM PUBLIC, anon, service_role;
-GRANT EXECUTE ON FUNCTION platform.start_view_as_v1(UUID), platform.view_as_context_v1() TO authenticated;
+REVOKE ALL ON FUNCTION platform.start_view_as_v1(UUID), platform.view_as_state_v1() FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION platform.start_view_as_v1(UUID), platform.view_as_state_v1() TO authenticated;
+
+-- Три чтения по пути что-то записывают (напоминания о сроках, строки настроек при первом открытии). В транзакции только для
+-- чтения сама запись падает, даже пустая, поэтому там её пропускаем и отдаём то, что есть.
+DO $a486_reads$
+DECLARE
+  -- функция, место (встречается ровно один раз), чем его заменить
+  v_edits CONSTANT TEXT[][] := ARRAY[
+    ['platform.staff_notifications_page_v2(uuid,timestamptz,uuid)',
+     E'\n  INSERT INTO platform.staff_notifications (organization_id, recipient_membership_id, event_key, kind, staff_task_id)\n',
+     E'\n  IF current_setting(''transaction_read_only'') <> ''on'' THEN\n  INSERT INTO platform.staff_notifications (organization_id, recipient_membership_id, event_key, kind, staff_task_id)\n'],
+    ['platform.staff_notifications_page_v2(uuid,timestamptz,uuid)',
+     E'\n  SELECT count(*) INTO unread_count',
+     E'\n  END IF;\n  SELECT count(*) INTO unread_count'],
+    ['platform.telephony_manage_overview_v1(uuid)',
+     E'\n  INSERT INTO platform_private.telephony_settings (organization_id) VALUES (p_organization_id)\n  ON CONFLICT (organization_id) DO NOTHING;\n',
+     E'\n  IF current_setting(''transaction_read_only'') <> ''on'' THEN\n  INSERT INTO platform_private.telephony_settings (organization_id) VALUES (p_organization_id)\n  ON CONFLICT (organization_id) DO NOTHING;\n  END IF;\n'],
+    -- Общая проверка права берёт блокировку строк на случай записи; чтению под просмотром запись не грозит.
+    ['platform_private.require_domain_actor(uuid,text)',
+     E'\n PERFORM 1 FROM platform.organizations WHERE id=p_organization_id FOR UPDATE;\n',
+     E'\n IF current_setting(''transaction_read_only'') <> ''on'' THEN\n PERFORM 1 FROM platform.organizations WHERE id=p_organization_id FOR UPDATE;\n'],
+    ['platform_private.require_domain_actor(uuid,text)',
+     E'\n RETURN QUERY SELECT * FROM platform_private.require_domain_actor_read(',
+     E'\n END IF;\n RETURN QUERY SELECT * FROM platform_private.require_domain_actor_read('],
+    ['platform_private.ai_agents_ensure_rows(uuid)',
+     E'\n  IF p_organization_id IS NULL THEN\n    RETURN;\n  END IF;\n',
+     E'\n  IF p_organization_id IS NULL OR current_setting(''transaction_read_only'') = ''on'' THEN\n    RETURN;\n  END IF;\n']
+  ];
+  v_def TEXT;
+  i INTEGER;
+BEGIN
+  FOR i IN 1 .. array_length(v_edits, 1) LOOP
+    IF i = 1 OR v_edits[i][1] <> v_edits[i - 1][1] THEN
+      v_def := pg_catalog.pg_get_functiondef(v_edits[i][1]::REGPROCEDURE);
+    END IF;
+    IF (length(v_def) - length(replace(v_def, v_edits[i][2], ''))) / length(v_edits[i][2]) <> 1 THEN
+      RAISE EXCEPTION 'a486_anchor_drift' USING ERRCODE = '55000', DETAIL = v_edits[i][1];
+    END IF;
+    v_def := replace(v_def, v_edits[i][2], v_edits[i][3]);
+    IF i = array_length(v_edits, 1) OR v_edits[i][1] <> v_edits[i + 1][1] THEN
+      EXECUTE v_def;
+    END IF;
+  END LOOP;
+END
+$a486_reads$;
+
+-- Эти строки настроек заводит первое открытие страницы, а под просмотром записать нельзя: заводим их сразу.
+INSERT INTO platform_private.ai_settings (organization_id) SELECT id FROM platform.organizations
+ON CONFLICT (organization_id) DO NOTHING;
+INSERT INTO platform_private.ai_autosend_settings (organization_id) SELECT id FROM platform.organizations
+ON CONFLICT (organization_id) DO NOTHING;
 
 ALTER ROLE authenticator SET pgrst.db_pre_request = 'public.evo_pre_request';
 NOTIFY pgrst, 'reload config';

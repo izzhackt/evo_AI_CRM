@@ -63,7 +63,7 @@ $$;
 
 CREATE FUNCTION pg_temp.a486_who(p_actor INTEGER, p_view TEXT) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT pg_temp.a486_request(pg_temp.a486_claims_of(p_actor), p_view,
-    'SELECT jsonb_build_object(''snapshot'', platform.staff_access_snapshot(), ''context'', platform.view_as_context_v1(), '
+    'SELECT jsonb_build_object(''snapshot'', platform.staff_access_snapshot(), ''state'', platform.view_as_state_v1(), '
     || '''readOnly'', current_setting(''transaction_read_only''), ''claims'', auth.jwt())')
 $$;
 CREATE FUNCTION pg_temp.a486_write(p_actor INTEGER, p_view TEXT) RETURNS TEXT LANGUAGE SQL AS $$
@@ -82,7 +82,10 @@ SELECT pg_temp.a486_assert((SELECT bool_or(option = 'pgrst.db_pre_request=public
 
 -- Without the header nothing changes.
 SELECT pg_temp.a486_assert(x.v #>> '{snapshot,membershipId}' = pg_temp.a486_id(301)::TEXT AND x.v ->> 'readOnly' = 'off'
-  AND x.v -> 'context' = 'null'::JSONB, 'a normal admin request is untouched: ' || x.v::TEXT)
+  AND x.v #> '{state,viewing}' = 'null'::JSONB
+  AND (SELECT string_agg(person ->> 'name', ', ') FROM jsonb_array_elements(x.v #> '{state,people}') AS person)
+    = 'A486 Actor 2, A486 Actor 3',
+  'a normal admin request is untouched and lists who can be viewed (not self, not blocked, not another organization): ' || x.v::TEXT)
   FROM (SELECT pg_temp.a486_who(1, NULL) AS v) x;
 SELECT pg_temp.a486_assert(pg_temp.a486_write(1, NULL) = 'written' AND pg_temp.a486_write(2, NULL) = 'written', 'normal writes work');
 
@@ -100,8 +103,8 @@ SELECT pg_temp.a486_assert(count(*) = 1 AND bool_and(actor_profile_id = pg_temp.
 -- Viewing: the salesperson's identity and claims, read-only.
 SELECT pg_temp.a486_assert(x.v #>> '{snapshot,membershipId}' = pg_temp.a486_id(302)::TEXT
   AND x.v #>> '{snapshot,systemRole}' = 'staff' AND x.v ->> 'readOnly' = 'on'
-  AND x.v #>> '{context,adminAuthUserId}' = pg_temp.a486_id(101)::TEXT AND x.v #>> '{context,authUserId}' = pg_temp.a486_id(102)::TEXT
-  AND x.v #>> '{context,email}' = 'a486-2@example.invalid'
+  AND x.v #>> '{state,viewing,authUserId}' = pg_temp.a486_id(102)::TEXT AND x.v #>> '{state,viewing,email}' = 'a486-2@example.invalid'
+  AND jsonb_array_length(x.v #> '{state,people}') = 2
   AND (x.v -> 'claims') @> (pg_temp.a486_claims_of(2)::JSONB - 'sub') AND x.v #>> '{claims,sub}' = pg_temp.a486_id(102)::TEXT,
   'viewing gives exactly the salesperson''s own sign-in claims: ' || x.v::TEXT)
   FROM (SELECT pg_temp.a486_who(1, pg_temp.a486_id(302)::TEXT) AS v) x;
@@ -114,17 +117,45 @@ SELECT pg_temp.a486_assert(x.v #>> '{snapshot,membershipId}' = pg_temp.a486_id(3
 
 -- A header without a matching live view: no identity swap, and still nothing can be written.
 SELECT pg_temp.a486_assert(x.v #>> '{snapshot,membershipId}' = pg_temp.a486_id(301)::TEXT AND x.v ->> 'readOnly' = 'on'
-  AND x.v -> 'context' = 'null'::JSONB, 'another person than granted: own identity, read-only: ' || x.v::TEXT)
+  AND x.v #> '{state,viewing}' = 'null'::JSONB, 'another person than granted: own identity, read-only: ' || x.v::TEXT)
   FROM (SELECT pg_temp.a486_who(1, pg_temp.a486_id(303)::TEXT) AS v) x;
-SELECT pg_temp.a486_assert(x.v ->> 'readOnly' = 'on' AND x.v -> 'context' = 'null'::JSONB, 'another admin has no grant of their own')
+SELECT pg_temp.a486_assert(x.v ->> 'readOnly' = 'on' AND x.v #> '{state,viewing}' = 'null'::JSONB, 'another admin has no grant of their own')
   FROM (SELECT pg_temp.a486_who(3, pg_temp.a486_id(302)::TEXT) AS v) x;
 UPDATE platform_private.view_as_grants SET expires_at = clock_timestamp() - INTERVAL '1 second';
 SELECT pg_temp.a486_assert(x.v #>> '{snapshot,membershipId}' = pg_temp.a486_id(301)::TEXT AND x.v ->> 'readOnly' = 'on',
   'an expired view shows nothing of the other person and writes nothing: ' || x.v::TEXT)
   FROM (SELECT pg_temp.a486_who(1, pg_temp.a486_id(302)::TEXT) AS v) x;
 
+-- Reads that also write (reminders, first-open settings rows) still answer while viewing, without writing.
+SELECT pg_temp.a486_assert(pg_temp.a486_start(1, 2) ->> 'displayName' = 'A486 Actor 2', 'view again after it expired');
+SELECT pg_temp.a486_assert(x.v ->> 'access' = 'true', 'the bell reads while viewing: ' || x.v::TEXT)
+  FROM (SELECT pg_temp.a486_request(pg_temp.a486_claims_of(1), pg_temp.a486_id(302)::TEXT,
+    'SELECT platform.staff_notifications_state_v1()') AS v) x;
+SELECT pg_temp.a486_assert(pg_temp.a486_start(1, 3) ->> 'displayName' = 'A486 Actor 3', 'another admin can be viewed');
+SELECT pg_temp.a486_assert(x.v ->> 'error' IS NULL, 'the agent list reads while viewing: ' || x.v::TEXT)
+  FROM (SELECT pg_temp.a486_request(pg_temp.a486_claims_of(1), pg_temp.a486_id(303)::TEXT,
+    format('SELECT to_jsonb(platform.ai_agents_list_v1(%L))', pg_temp.a486_id(1))) AS v) x;
+SELECT pg_temp.a486_assert(x.v ->> 'error' IS NULL, 'telephony settings read while viewing: ' || x.v::TEXT)
+  FROM (SELECT pg_temp.a486_request(pg_temp.a486_claims_of(1), pg_temp.a486_id(303)::TEXT,
+    format('SELECT to_jsonb(platform.telephony_manage_overview_v1(%L))', pg_temp.a486_id(1))) AS v) x;
+SELECT pg_temp.a486_assert((SELECT count(*) FROM platform_private.view_as_grants) = 2, 'one view per pair, both live');
+
+-- The shared permission check locks rows for writers; under the view (read-only) it must answer, not fail on the lock.
+DO $$
+BEGIN
+  BEGIN
+    PERFORM set_config('request.jwt.claims', pg_temp.a486_claims_of(3), TRUE);
+    SET LOCAL transaction_read_only = on;
+    PERFORM platform_private.require_domain_actor(pg_temp.a486_id(1), 'catalog.read');
+    RAISE EXCEPTION 'a486_done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'a486_done' THEN RAISE; END IF;
+  END;
+END $$;
+
 -- Everyone else: the header gives nothing.
-SELECT pg_temp.a486_assert(x.v #>> '{snapshot,membershipId}' = pg_temp.a486_id(302)::TEXT AND x.v ->> 'readOnly' = 'off',
+SELECT pg_temp.a486_assert(x.v #>> '{snapshot,membershipId}' = pg_temp.a486_id(302)::TEXT AND x.v ->> 'readOnly' = 'off'
+  AND x.v -> 'state' = 'null'::JSONB,
   'a salesperson sending the header keeps their own identity: ' || x.v::TEXT)
   FROM (SELECT pg_temp.a486_who(2, pg_temp.a486_id(301)::TEXT) AS v) x;
 SELECT pg_temp.a486_assert(pg_temp.a486_request('{"role":"anon"}', pg_temp.a486_id(301)::TEXT,
@@ -138,6 +169,7 @@ SELECT pg_temp.a486_assert(
   AND has_function_privilege('service_role', 'public.evo_pre_request()', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'platform.start_view_as_v1(uuid)', 'EXECUTE')
   AND NOT has_function_privilege('service_role', 'platform.start_view_as_v1(uuid)', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'platform.view_as_state_v1()', 'EXECUTE')
   AND NOT has_table_privilege('authenticated', 'platform_private.view_as_grants', 'SELECT')
   AND NOT has_function_privilege('authenticated', 'platform_private.view_as_admin(jsonb)', 'EXECUTE'), 'rights');
 

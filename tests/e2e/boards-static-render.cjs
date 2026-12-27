@@ -238,6 +238,9 @@ const NEXT_SCENARIOS = {
   "next-admissions-my": { page: "admissions", search: "country=MY" },
   "next-admissions-my-completed": { page: "admissions", search: "country=MY&stage=completed" },
   "next-admissions-my-staff": { page: "admissions", search: "country=MY", actor: "staff" },
+  // 27.12.2026: колонка на каждой доске — у Чехии (шага «Прибыл» нет, дел в работе здесь нет) и в разделе «Европа».
+  "next-admissions-cz": { page: "admissions", search: "country=CZ" },
+  "next-admissions-europe": { page: "admissions", search: "country=EUROPE" },
   // Другие миры: сотрудник, просмотр роли и администратор (имена прежние).
   ...Object.fromEntries(["sales", "sales-closed", "admissions"].flatMap((name) => [
     [`staff-cookie-${name}`, { ...SCENARIOS[name], actor: "staff" }],

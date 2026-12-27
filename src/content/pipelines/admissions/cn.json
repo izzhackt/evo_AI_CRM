@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "direction": "CN",
   "entryStage": "documents",
+  "completedColumn": "Успешно завершённые",
   "steps": [
     {
       "key": "documents",

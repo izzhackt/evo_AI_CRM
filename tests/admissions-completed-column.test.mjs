@@ -5,7 +5,8 @@ import test from "node:test";
 
 /*
  * Колонка «Успешно завершённые» воронки поступления (владелец, 26.12.2026: «и воронку малайзию добавить - успешно
- * завершенные. в конце после прибыл»). Поведение: колонка есть только на доске Малайзии; адрес возврата её помнит;
+ * завершенные. в конце после прибыл»; 27.12.2026: «во всех странах добавь»). Поведение: колонка есть на каждой доске;
+ * подпись не повторяет шаг; адрес возврата её помнит;
  * дела читаются своей функцией базы с теми же фильтрами, что доска; «Завершить дело» с доски открывается только для
  * дела в работе, которое этому человеку разрешает завершить база. Supabase, сессия и next/cache подменены; SQL
  * проверяет supabase/tests/platform_admissions_completed_cases.sql.
@@ -36,7 +37,7 @@ registerHooks({ resolve(specifier, context, next) {
   return next(specifier, context);
 } });
 
-const { completedColumnLabel, parseAdmissionsPipelineFile } = await import("../src/lib/admissions-pipeline-steps.ts");
+const { ADMISSIONS_PIPELINE_DIRECTIONS, completedColumnLabel, parseAdmissionsPipelineFile } = await import("../src/lib/admissions-pipeline-steps.ts");
 const { parseAdmissionsBoardReturnTo } = await import("../src/lib/v3/admissions-board-return.ts");
 const { readAdmissionsCompletedCases } = await import("../src/lib/platform-admissions-pipeline.ts");
 const { caseCompletionCheckAction } = await import("../src/lib/platform-closure-actions.ts");
@@ -47,17 +48,19 @@ const actor = (systemRole, permissionKeys, presentationRole = null) =>
   ({ organizationId, systemRole, permissionKeys, presentationRole, assignments: [] });
 const json = (key) => JSON.parse(readFileSync(new URL(`../src/content/pipelines/admissions/${key}.json`, import.meta.url), "utf8"));
 
-test("the completed column is on the Malaysia board only", () => {
-  assert.ok(completedColumnLabel("MY"));
-  for (const direction of ["CN", "AE", "TR", "IT", "CZ", "PL", "AT", "DE", null]) {
-    assert.equal(completedColumnLabel(direction), null, String(direction));
+test("every board has the completed column under one name: each country, «Европа» and «Все страны»", () => {
+  assert.ok(ADMISSIONS_PIPELINE_DIRECTIONS.length > 1);
+  const label = completedColumnLabel("MY");
+  assert.ok(label);
+  // null — общий файл: «Все страны» и раздел «Европа». Новая страна без колонки не пройдёт здесь.
+  for (const direction of [...ADMISSIONS_PIPELINE_DIRECTIONS, null]) {
+    assert.equal(completedColumnLabel(direction), label, String(direction));
   }
 });
 
-test("a bad completed column breaks the file: on «Все страны», repeating a step name, or untrimmed", () => {
+test("a bad completed column breaks the file: repeating a step name, or untrimmed", () => {
   const my = json("my");
   assert.doesNotThrow(() => parseAdmissionsPipelineFile(my, "my"));
-  assert.throws(() => parseAdmissionsPipelineFile({ ...json("default"), completedColumn: my.completedColumn }, "default"), /completedColumn/u);
   assert.throws(() => parseAdmissionsPipelineFile({ ...my, completedColumn: my.steps[0].label }, "my"), /completedColumn/u);
   assert.throws(() => parseAdmissionsPipelineFile({ ...my, completedColumn: ` ${my.completedColumn}` }, "my"), /completedColumn/u);
 });

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "direction": "TR",
   "entryStage": "new",
+  "completedColumn": "Успешно завершённые",
   "steps": [
     {
       "key": "new",

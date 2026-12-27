@@ -152,7 +152,7 @@ COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/.next/whatsapp-healt
 # Wazzup operator commands (docs/runbooks/wazzup-whatsapp.md): the key arrives on stdin, never in argv; run as
 # `docker exec -i evo-crm-app-1 node /app/wazzup-ops.mjs <command>` only with the owner's go-ahead.
 COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/.next/wazzup-ops.mjs ./wazzup-ops.mjs
-# Funnel broadcast (migration 481): run by the host timer deploy/whatsapp-broadcast/ as
+# Funnel broadcast (migration 483): run by the host timer deploy/whatsapp-broadcast/ as
 # `docker exec evo-crm-app-1 node /app/funnel-broadcast.mjs`; sends nothing while broadcasts are switched off in the CRM.
 COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/.next/funnel-broadcast.mjs ./funnel-broadcast.mjs
 

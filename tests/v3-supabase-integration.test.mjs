@@ -54,7 +54,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "department-reports-view.ts", // 08.12.2026: чистые правила вкладки «Отделы» без Supabase
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "finance-entry-source.ts",
-    "funnel-broadcast-contract.ts", // «Рассылка» из воронки (481, 27.12.2026): договор сервера и браузера, без Supabase
+    "funnel-broadcast-contract.ts", // «Рассылка» из воронки (483, 27.12.2026): договор сервера и браузера, без Supabase
     "funnel-source.ts",
     "inbox-access.ts", // WhatsApp for every employee (06.10.2026): pure page decisions, no Supabase
     "inbox-calls-source.ts",

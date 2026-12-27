@@ -1,7 +1,7 @@
 # Рассылка из воронки продаж: таймер на сервере
 
 `evo-funnel-broadcast.service` и `.timer` примерно раз в минуту запускают внутри контейнера приложения
-`node /app/funnel-broadcast.mjs` (исходник — `scripts/maintenance/funnel-broadcast.mjs`, миграция 481, ADR 0039).
+`node /app/funnel-broadcast.mjs` (исходник — `scripts/maintenance/funnel-broadcast.mjs`, миграция 483, ADR 0039).
 
 Что делает один запуск:
 
@@ -17,7 +17,7 @@
 ## Установка
 
 Только после разрешения владельца: это разовый шаг на сервере, в выпуск он не входит. Сначала выпуск, в котором есть
-миграция 481 и этот файл в образе приложения.
+миграция 483 и этот файл в образе приложения.
 
 ```sh
 sudo install -m 0644 deploy/whatsapp-broadcast/evo-funnel-broadcast.service /etc/systemd/system/

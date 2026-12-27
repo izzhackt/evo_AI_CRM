@@ -9052,28 +9052,28 @@ SQL
       exit 1
     fi
   fi
-  # «Рассылка из воронки продаж» (migration 481, владелец 27.12, ADR 0039). Matched by name, not number. Right after the
-  # migration: it applies once (a481_already_applied), then the suite, insisting on its marker: off by default, admins only,
+  # «Рассылка из воронки продаж» (migration 483, владелец 27.12, ADR 0039). Matched by name, not number. Right after the
+  # migration: it applies once (a483_already_applied), then the suite, insisting on its marker: off by default, admins only,
   # one message at a time with the limits, the sender's claim and finish, no retry of an unknown result.
   if [[ "$(basename "$migration")" == *_platform_funnel_broadcast.sql ]]; then
-    t481_again_log="$(mktemp -t evo-t481-again.XXXXXX)"
+    t483_again_log="$(mktemp -t evo-t483-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t481_again_log" 2>&1; then
-      echo "migration 481 applied twice" >&2
+      -f "/workspace/$migration" >"$t483_again_log" 2>&1; then
+      echo "migration 483 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a481_already_applied" "$t481_again_log"; then
-      echo "a second apply of migration 481 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t481_again_log" >&2
+    if ! grep -Fq "a483_already_applied" "$t483_again_log"; then
+      echo "a second apply of migration 483 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t483_again_log" >&2
       exit 1
     fi
-    rm -f "$t481_again_log"
+    rm -f "$t483_again_log"
     funnel_broadcast_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_funnel_broadcast.sql </dev/null)"
     printf '%s\n' "$funnel_broadcast_log"
-    if ! grep -q 'A481_FUNNEL_BROADCAST_SUITE_PASSED' <<<"$funnel_broadcast_log"; then
+    if ! grep -q 'A483_FUNNEL_BROADCAST_SUITE_PASSED' <<<"$funnel_broadcast_log"; then
       echo "platform_funnel_broadcast.sql did not reach its PASSED marker" >&2
       exit 1
     fi

@@ -1,4 +1,4 @@
--- 481 «Рассылка из воронки продаж» (решение владельца 27.12, ADR 0039; docs/design/v3/product.md «27.12»). Админ выбирает
+-- 483 «Рассылка из воронки продаж» (решение владельца 27.12, ADR 0039; docs/design/v3/product.md «27.12»). Админ выбирает
 -- людей на /pipeline и отправляет им один текст с рабочего номера WhatsApp (Wazzup): только тем, кто нам уже писал и сейчас
 -- не ждёт нашего ответа, по одному
 -- с паузой 60-120 с, не больше 50 в сутки, только 09:00-20:00 по Бишкеку, одна рассылка за раз. Выключатель по умолчанию
@@ -9,10 +9,10 @@
 -- никогда; повторно предлагается только работа, которую никто не захватывал (провайдер её не видел), а брошенная такая работа
 -- снимается с очереди (приём 276), чтобы никто не отправил её позже; в чате сотрудника такая снятая работа не показывается
 -- (раздел 4 правит состояние чата 276 так же, как 276 скрывает снятые автоответы). Таблицы - в platform_private, прямого
--- доступа нет ни у кого. Повторный запуск отказывает `a481_already_applied`.
+-- доступа нет ни у кого. Повторный запуск отказывает `a483_already_applied`.
 BEGIN;
 
-DO $a481_anchor$
+DO $a483_anchor$
 BEGIN
   IF to_regclass('platform_private.wazzup_chat_bindings') IS NULL
     OR to_regclass('platform_private.wazzup_send_bindings') IS NULL
@@ -28,15 +28,15 @@ BEGIN
     OR to_regprocedure('platform_private.whatsapp_manual_send_allowed(uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.manual_whatsapp_send_not_found_settled(uuid,uuid)') IS NULL
   THEN
-    RAISE EXCEPTION 'a481_anchor_drift: the manual send over Wazzup (migrations 266, 276, 424) is not applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a483_anchor_drift: the manual send over Wazzup (migrations 266, 276, 424) is not applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.funnel_broadcast_settings') IS NOT NULL
     OR to_regprocedure('platform.funnel_broadcast_tick_v1(uuid,uuid)') IS NOT NULL
   THEN
-    RAISE EXCEPTION 'a481_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a483_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a481_anchor$;
+$a483_anchor$;
 
 -- ---------------------------------------------------------------------------
 -- 1. Таблицы.
@@ -861,7 +861,7 @@ $$;
 -- Разбор состояния чата в приложении принимает строку без попытки только со статусом `queued`; снятая работа без попытки дала бы
 -- `rejected` и сломала бы состояние всего чата. 276 скрывает такие строки у автоответа - здесь то же для любой авторизации:
 -- это сообщение никто не отправлял и отправить уже не сможет. Отправки с попыткой показываются как прежде.
-DO $a481_chat_state$
+DO $a483_chat_state$
 DECLARE
   v_signature CONSTANT TEXT := 'platform.staff_whatsapp_chat_state(uuid,uuid,integer)';
   v_old CONSTANT TEXT := $old$AND NOT (kind_row.kind = 'ai_autosend' AND attempt_state.attempt_id IS NULL
@@ -872,20 +872,20 @@ BEGIN
   IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p WHERE p.oid = v_signature::REGPROCEDURE)
     IS DISTINCT FROM '37a71e29479aa40bcc952221eb744326' -- определение из 276
   THEN
-    RAISE EXCEPTION 'a481_anchor_drift: % is not the definition of migration 276', v_signature USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a483_anchor_drift: % is not the definition of migration 276', v_signature USING ERRCODE = '55000';
   END IF;
   v_definition := pg_catalog.pg_get_functiondef(v_signature::REGPROCEDURE);
   IF position(v_old IN v_definition) = 0 OR position(v_old IN replace(v_definition, v_old, '')) <> 0 THEN
-    RAISE EXCEPTION 'a481_anchor_drift: expected one filter in %', v_signature USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a483_anchor_drift: expected one filter in %', v_signature USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(v_definition, v_old, v_new);
 END
-$a481_chat_state$;
+$a483_chat_state$;
 
 -- ---------------------------------------------------------------------------
 -- 5. Права и самопроверка.
 -- ---------------------------------------------------------------------------
-DO $a481_grants$
+DO $a483_grants$
 DECLARE f RECORD;
 BEGIN
   FOR f IN SELECT p.oid::regprocedure AS signature FROM pg_catalog.pg_proc p
@@ -895,13 +895,13 @@ BEGIN
       f.signature);
   END LOOP;
 END
-$a481_grants$;
+$a483_grants$;
 GRANT EXECUTE ON FUNCTION platform.funnel_broadcast_state_v1(UUID), platform.funnel_broadcast_eligible_leads_v1(UUID),
   platform.funnel_broadcast_create_v1(UUID, UUID[], TEXT, UUID), platform.funnel_broadcast_control_v1(UUID, UUID, TEXT, UUID),
   platform.funnel_broadcast_switch_v1(UUID, BOOLEAN, UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION platform.funnel_broadcast_tick_v1(UUID, UUID) TO service_role;
 
-DO $a481_verify$
+DO $a483_verify$
 DECLARE f RECORD; t TEXT; admin_functions CONSTANT TEXT[] := ARRAY['funnel_broadcast_state_v1',
   'funnel_broadcast_eligible_leads_v1', 'funnel_broadcast_create_v1', 'funnel_broadcast_control_v1', 'funnel_broadcast_switch_v1'];
 BEGIN
@@ -915,7 +915,7 @@ BEGIN
       OR has_function_privilege('authenticated', f.oid, 'EXECUTE') <> (f.exposed AND f.proname = ANY (admin_functions))
       OR has_function_privilege('service_role', f.oid, 'EXECUTE') <> (f.exposed AND f.proname = 'funnel_broadcast_tick_v1')
     THEN
-      RAISE EXCEPTION 'a481_verify_function: %', f.proname USING ERRCODE = '55000';
+      RAISE EXCEPTION 'a483_verify_function: %', f.proname USING ERRCODE = '55000';
     END IF;
   END LOOP;
   FOREACH t IN ARRAY ARRAY['platform_private.funnel_broadcast_settings', 'platform_private.funnel_broadcasts',
@@ -926,11 +926,11 @@ BEGIN
       OR has_table_privilege('authenticated', t, 'SELECT, INSERT, UPDATE, DELETE')
       OR has_table_privilege('service_role', t, 'SELECT, INSERT, UPDATE, DELETE')
     THEN
-      RAISE EXCEPTION 'a481_verify_table: %', t USING ERRCODE = '55000';
+      RAISE EXCEPTION 'a483_verify_table: %', t USING ERRCODE = '55000';
     END IF;
   END LOOP;
 END
-$a481_verify$;
+$a483_verify$;
 
 NOTIFY pgrst, 'reload schema';
 

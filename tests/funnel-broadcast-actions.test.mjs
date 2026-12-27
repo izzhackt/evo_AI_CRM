@@ -1,4 +1,4 @@
-// Server actions of the funnel broadcast (migration 481): the real module bundled with a fake signed-in actor and a fake
+// Server actions of the funnel broadcast (migration 483): the real module bundled with a fake signed-in actor and a fake
 // database client. What the database itself allows is proven by supabase/tests/platform_funnel_broadcast.sql.
 // node --conditions=react-server --experimental-strip-types --test tests/funnel-broadcast-actions.test.mjs
 import assert from "node:assert/strict";

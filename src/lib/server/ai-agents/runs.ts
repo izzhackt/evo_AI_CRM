@@ -523,7 +523,8 @@ export async function followUpAiAgentRunImpl(
     return fail(code);
   }
   const client = await deps.serviceClient();
-  await updateRunWithRetry(client, ctx.actor.organizationId, run.id, { status: "running" }, deps);
+  // Сразу после отправки сессия ещё «idle» с итогом прошлого хода: отметка сверки не даёт обходу минуту переписать запуск.
+  await updateRunWithRetry(client, ctx.actor.organizationId, run.id, { status: "running", lastReconciledAt: new Date(deps.now()).toISOString() }, deps);
   deps.log({
     op: "run_follow_up", status: "ok", agent: run.agentKey, run_id: run.id, session_id: run.sessionId,
     duration_ms: Math.max(0, deps.now() - startedMs), ...(newRules ? { rules_updated: true } : {}),

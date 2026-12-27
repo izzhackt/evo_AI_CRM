@@ -38,7 +38,7 @@ export function BroadcastBlocked() {
   );
 }
 
-/** Темп, срок и риск блокировки номера: коротко, объяснение паузы — за «?». */
+/** Темп и срок отправки: коротко, объяснение паузы — за «?». */
 export function BroadcastPace() {
   const broadcast = useBroadcast();
   if (!broadcast) return null;
@@ -48,9 +48,6 @@ export function BroadcastPace() {
         <p className="min-w-0 flex-1 t-body-compact tabular-nums text-fg-2">{paceLine(broadcast.run.state, broadcast.picks.selection.picked.size)}</p>
         <HelpTip label="Почему так медленно">Пауза нужна, чтобы WhatsApp не принял рассылку за спам.</HelpTip>
       </div>
-      <p className="rounded-ctl border border-border bg-warn-weak px-3 py-2 t-body-compact text-warn">
-        WhatsApp может заблокировать номер, особенно если получатели жалуются.
-      </p>
       <BroadcastDisable />
     </div>
   );

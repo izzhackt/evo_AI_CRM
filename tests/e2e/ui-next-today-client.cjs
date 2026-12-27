@@ -542,13 +542,14 @@ async function main() {
     report("d1440: console clean (row)", errors.length === 0, errors);
     await context.close();
   }
-  // Администратор: люди появляются вторым рядом, когда открыт отдел.
+  // Администратор: общей вкладки «Все» нет, сразу открыт первый отдел; люди открытого отдела — вторым рядом.
   {
     const { context, page, errors } = await open(todayPages.admin, "d1440", "#group=overdue");
     const strips = page.locator("[data-today-tabs] nav");
     const start = await stateOf(page);
-    report("d1440: the address opens its group; admin starts with departments only", (await strips.count()) === 1 && same(start.tabs, ["Все"]) && same(start.pressed, ["overdue"]) && same(start.rows.toSorted(), expected(today.admin, null, "overdue")), start);
     const [sales, admissions] = today.admin.board.departments;
+    const inSales = expected({ board: { departments: [sales], own: { key: "own", rows: [] } } }, null, "overdue");
+    report("d1440: the address opens its group; admin starts with the first department", (await strips.count()) === 2 && same(start.tabs, [sales.title, "Весь отдел"]) && same(start.pressed, ["overdue"]) && same(start.rows.toSorted(), inSales), start);
     for (const department of [sales, admissions]) {
       await tab(page, department.title).first().click();
       const state = await stateOf(page);

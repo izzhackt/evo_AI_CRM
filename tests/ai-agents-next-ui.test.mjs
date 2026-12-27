@@ -331,12 +331,12 @@ test("хаб C: старт «Что поручить агентам?» — ти�
   assert.equal((hub.match(/<h1/gu) ?? []).length, 1);
   assert.match(hub, /<h1 class="v3-aia-title t-page-title text-center text-fg">Что поручить агентам\?<\/h1>/u, "единственный h1 — вопрос по центру");
   // Холст P3 «Премиум» (выбор владельца 29.11.2026): фон — узор Эви, как у чата агента; сверху на компьютере — три тихие ссылки
-  // «Все агенты →», «Работа за 7 дней →», «Помощник в чате WhatsApp →»; на телефоне их строки нет, под примерами — одна «Все агенты →».
+  // «Все агенты →», «Работа за 7 дней →», «Помощник в чате ОП →»; на телефоне их строки нет, под примерами — одна «Все агенты →».
   assert.match(hub, /<main data-testid="v3-ai-agents" data-aia-view="start" class="v3-evi-bg /u, "фон старта — тот же узор, что у чата агента");
   assert.doesNotMatch(hub, /v3-aia-week-line|За 7 дней:|запусков ·|без ошибок/u, "строки чисел за 7 дней над стартом нет");
   assert.match(hub, /<div class="hidden min-w-0 flex-wrap items-center gap-x-6 @2xl:ms-auto @2xl:flex"><a\b[^>]*data-testid="v3-aia-all"[^>]*>Все агенты<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><\/a><a\b[^>]*data-testid="v3-aia-week-link"[^>]*>Работа за 7 дней<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><\/a><\/div>/u, "в верхней строке компьютера — две тихие ссылки со стрелкой");
   assert.equal(hrefOf(anchorOf(hub, "v3-aia-week-link")), "/ai-agents?view=week");
-  // Помощник в чате WhatsApp (решение владельца 26.12.2026) — плитка-ссылка в ряду агентов, только на компьютере; ссылки сверху нет.
+  // Помощник в чате ОП (решение владельца 26.12.2026) — плитка-ссылка в ряду агентов, только на компьютере; ссылки сверху нет.
   assert.equal(anchorOf(hub, "v3-aia-gemini"), "", "тихой ссылки на помощника на старте нет");
   const assistant = anchorOf(hub, "v3-aia-assistant");
   assert.equal(hrefOf(assistant), "/ai-agent", "плитка помощника ведёт на его страницу");
@@ -437,7 +437,7 @@ test("хаб C, «Все агенты и их работа» (`view=all`): св�
   assert.match(all, /<h1 class="t-page-title text-fg">Все агенты<\/h1>/u);
   assert.equal(hrefOf(anchorOf(all, "v3-aia-back")), "/ai-agents", "возврат — на старт");
   assert.doesNotMatch(all, /v3-aia-week-line|За 7 дней:/u, "числа недели — на своей странице");
-  assert.match(all, /<h1 class="t-page-title text-fg">Все агенты<\/h1><\/div><div class="flex flex-wrap items-center gap-x-5"><a\b[^>]*data-testid="v3-aia-week-link"[^>]*>Работа за 7 дней<svg[\s\S]*?<\/a><a\b[^>]*data-testid="v3-aia-gemini"[^>]*>Помощник в чате WhatsApp<svg/u, "в шапке рядом с заголовком — тихие ссылки «Работа за 7 дней →» и «Помощник в чате WhatsApp →» (на телефоне старта их нет)");
+  assert.match(all, /<h1 class="t-page-title text-fg">Все агенты<\/h1><\/div><div class="flex flex-wrap items-center gap-x-5"><a\b[^>]*data-testid="v3-aia-week-link"[^>]*>Работа за 7 дней<svg[\s\S]*?<\/a><a\b[^>]*data-testid="v3-aia-gemini"[^>]*>Помощник в чате ОП<svg/u, "в шапке рядом с заголовком — тихие ссылки «Работа за 7 дней →» и «Помощник в чате ОП →» (на телефоне старта их нет)");
   assert.equal(hrefOf(anchorOf(all, "v3-aia-week-link")), "/ai-agents?view=week");
   assert.equal(hrefOf(anchorOf(all, "v3-aia-gemini")), "/ai-agent");
   assert.doesNotMatch(all, /class="v3-evi-bg/u, "«Все агенты» — на обычном столе");

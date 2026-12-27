@@ -46,7 +46,7 @@ function Face({ pick }: Readonly<{ pick: HubPick }>) {
 }
 
 /**
- * «Помощник в чате WhatsApp» (решение владельца 26.12.2026): не агент каталога и поручений не берёт, поэтому плитка — ссылка на
+ * «Помощник в чате ОП» (решение владельца 26.12.2026, название 27.12): не агент каталога и поручений не берёт, поэтому плитка — ссылка на
  * его страницу `/ai-agent`, а не кнопка выбора. Только на компьютере: CRM — для ноутбука.
  */
 function AssistantTile() {
@@ -56,7 +56,7 @@ function AssistantTile() {
       <span className="mt-4 block max-w-full truncate text-sm leading-5 font-medium text-fg-2 group-hover/assistant:text-fg">
         <span className="sr-only">{ASSISTANT_TITLE}</span>
         <span aria-hidden="true" className="@4xl:hidden">Помощник</span>
-        <span aria-hidden="true" className="hidden @4xl:inline">Помощник в чате</span>
+        <span aria-hidden="true" className="hidden @4xl:inline">Помощник в чате ОП</span>
       </span>
       </Link>
   );

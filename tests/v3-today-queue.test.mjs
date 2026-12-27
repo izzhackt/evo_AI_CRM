@@ -873,9 +873,12 @@ const leadKey = (n) => `lead:${uuid("ffffffff", n)}`;
 const studentKey = (n, kind = "student") => `${kind}:${uuid("dddddddd", n)}`;
 
 test("список сотрудника у руководителя и администратора — тот же, что на его собственной странице: строки, группы, порядок и числа", async () => {
-  // Нарочно отличаются право назначать, этап (его знает тот, кто прочитал дело) и список, в котором открывается дело: у куратора — «Мои»,
-  // у руководителя — дела этого куратора. Открывают они одно и то же.
-  const opened = (href) => new URL(href, "https://crm.example.invalid").searchParams.get("open") ?? href;
+  // Нарочно отличаются право назначать, этап (его знает тот, кто прочитал дело) и место, где открывается запись: дело у куратора — в «Моих»,
+  // у руководителя — среди дел этого куратора; заявка у администратора — в «Заявках», у продажника — на воронке. Открывают они одно и то же.
+  const opened = (href) => {
+    const params = new URL(href, "https://crm.example.invalid").searchParams;
+    return params.get("open") ?? (params.has("lead") ? `lead:${params.get("lead")}` : href);
+  };
   const same = (item) => ({ ...item, stage: null, assignHref: null, openHref: opened(item.openHref) });
   const covered = new Set();
   for (const { viewer, sections, people } of [

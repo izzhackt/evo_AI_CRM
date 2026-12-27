@@ -247,25 +247,30 @@ test("switching records gives the panel a new instance: no draft, conflict or ta
   assert.match(take, /aria-label=\{inPanel \? undefined : `\$\{label\}: \$\{personName\}`\}[^>]*>\s*\{label\}\s*<\/button>/u);
 });
 
-test("«Сегодня»: website and WhatsApp requests open «Заявки», a phone call does so only while the «Звонки» tab is readable, other unowned leads keep the board panel", () => {
+test("«Сегодня»: for the admin website and WhatsApp requests open «Заявки», a phone call does so only while the «Звонки» tab is readable; everyone else gets the board panel", () => {
   const lead = (n, source) => ({
     id: `ffffffff-2222-4222-8222-${String(n).padStart(12, "0")}`, name: `Лид ${n}`, stageKey: "new", source, nextAction: null, nextActionAt: null,
     due: "none", stageAgeDays: 0, latestNote: null, href: "",
     workflow: { leadId: `ffffffff-2222-4222-8222-${String(n).padStart(12, "0")}`, currentOwnerMembershipId: null, currentOwnerDisplayName: null,
       stageKey: "new", nextActionText: null, nextActionDueDate: null, workflowVersion: "1" },
   });
-  const items = todayRequestItems([lead(1, "website"), lead(2, "whatsapp"), lead(3, "phone_call")]);
+  // Раздел «Заявки» с 28.12.2026 открыт только администратору (`requestsPage`).
+  const requestsPage = true;
+  const items = todayRequestItems([lead(1, "website"), lead(2, "whatsapp"), lead(3, "phone_call")], { requestsPage });
   assert.deepEqual(items.map((item) => item.openHref), [
     `/requests?source=website&open=lead%3A${lead(1).id}`, `/requests?source=whatsapp&open=lead%3A${lead(2).id}`, `/pipeline?lead=${lead(3).id}`,
   ]);
   // Телефония включена для сотрудников: звонок с неизвестного номера открывает вкладку «Звонки», где его берут себе.
-  assert.deepEqual(todayRequestItems([lead(3, "phone_call")], { callsTab: true }).map((item) => item.openHref),
+  assert.deepEqual(todayRequestItems([lead(3, "phone_call")], { requestsPage, callsTab: true }).map((item) => item.openHref),
     [`/requests?source=phone_call&open=lead%3A${lead(3).id}`]);
-  assert.deepEqual(todayRequestItems([lead(3, "phone_call")], { callsTab: false }).map((item) => item.openHref), [`/pipeline?lead=${lead(3).id}`]);
+  assert.deepEqual(todayRequestItems([lead(3, "phone_call")], { requestsPage, callsTab: false }).map((item) => item.openHref), [`/pipeline?lead=${lead(3).id}`]);
+  // Без раздела любая заявка — в панели доски: там же и читаемая вкладка «Звонки» ничего не меняет.
+  assert.deepEqual(todayRequestItems([lead(1, "website"), lead(2, "whatsapp"), lead(3, "phone_call")], { callsTab: true }).map((item) => item.openHref),
+    [1, 2, 3].map((n) => `/pipeline?lead=${lead(n).id}`));
   // Тот же адрес, что у «Открыть» строки «Заявок»: панель этого лида.
   assert.equal(items[0].openHref, requestsHref(parseRequestSelection({ source: "website" }), `lead:${lead(1).id}`));
   const queue = buildTodayQueue([{ source: "requests", state: "partial", items }], NOW);
-  assert.deepEqual(queue.notices.find((notice) => notice.source === "requests").link, { label: "Все заявки", href: "/requests" });
+  assert.deepEqual(queue.notices.find((notice) => notice.source === "requests").link, { label: "Без ответственного", href: "/pipeline?assignment=unassigned" });
 });
 
 test("migration 250 is forward-only, definer with an empty search path, and keeps v1 for the previous release", () => {

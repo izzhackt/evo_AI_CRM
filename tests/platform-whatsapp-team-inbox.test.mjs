@@ -55,16 +55,16 @@ for (const role of ["admissions", "admissions-manager", "sales", "sales-manager"
   });
 }
 
-test("rule D still hides the sales board from admissions roles; only WhatsApp joined «Заявки» and «Отчёт продаж»", () => {
+test("rule D still hides the sales board from admissions roles; they have WhatsApp and «Отчёт продаж», and «Заявки» are the admin's only", () => {
   for (const role of ["admissions", "admissions-manager"]) {
     const { model, every } = menu(staff(staffRoleKeys(role)));
     assert.deepEqual(model.groups.find((group) => group.id === "sales")?.links.map((link) => link.id),
-      ["requests", "inbox", "sales-dynamics"], role);
+      ["inbox", "sales-dynamics"], role);
     assert.equal(every.some((link) => link.id === "pipeline"), false, `${role}: no sales board`);
   }
   for (const role of ["sales", "sales-manager"]) {
     assert.deepEqual(menu(staff(staffRoleKeys(role))).model.groups[0].links.map((link) => link.id),
-      ["requests", "pipeline", "inbox", "quick-replies"], role);
+      ["pipeline", "inbox", "quick-replies"], role);
   }
 });
 

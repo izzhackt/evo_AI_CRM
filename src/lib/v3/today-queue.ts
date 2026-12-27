@@ -251,7 +251,7 @@ export function todayQueueSummary(queue: TodayQueue): TodayQueueSummary {
 }
 
 const TODAY_PATH = "/main";
-/** «Заявки» (Э3): очередь разбора, по умолчанию «Ждут разбора». */
+/** «Заявки» (Э3): очередь разбора, по умолчанию «Ждут разбора». С 28.12.2026 раздел открыт только администратору. */
 const TODAY_REQUESTS_PATH = "/requests";
 
 /**
@@ -298,7 +298,8 @@ const SOURCE_COPY: Readonly<Record<TodaySource, SourceCopy>> = {
     partial: "Показаны не все заявки — числа скрыты.",
     denied: "Заявки недоступны вашей роли.",
     preview: "При просмотре роли заявки не показываются.",
-    all: { label: "Все заявки", href: TODAY_REQUESTS_PATH },
+    // Раздел «Заявки» есть не у всех: администратору его ссылку подставляет чтение (`today-source.ts`).
+    all: { label: "Без ответственного", href: "/pipeline?assignment=unassigned" },
   },
   chats: {
     error: "Сообщения не загрузились.",
@@ -518,16 +519,18 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
  * Заявки без ответственного — чтение доски продаж `assignment=unassigned`.
  * Только рабочие этапы. Сколько ждёт — только у новой заявки: дни на этапе
  * «Новый» и есть дни с прихода. У лида дальше по воронке дни этапа — не время
- * без ответственного, поэтому слова срока у него нет. Заявка с сайта и из
- * WhatsApp открывает «Заявки» (Э3, 27.09): вкладку своего источника в
- * «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе;
- * лид не на первой странице — открыт список без панели. Звонок с неизвестного
- * номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка
- * заведомо читается (`callsTab`, T9: этому сотруднику открыт набор): без этого
- * звонок открывается, как раньше, в панели доски. Лид из других источников в
- * «Заявки» не входит и тоже открывается в панели доски.
+ * без ответственного, поэтому слова срока у него нет.
+ *
+ * Куда ведёт строка: в панель лида на «Воронке продаж», где выбирают ответственного. У администратора (`requestsPage`:
+ * раздел «Заявки» с 28.12.2026 открыт только ему) заявка с сайта и из WhatsApp открывает «Заявки» (Э3, 27.09): вкладку своего
+ * источника в «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе; лид не на первой странице — открыт
+ * список без панели. Звонок с неизвестного номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка заведомо
+ * читается (`callsTab`, T9: этому сотруднику открыт набор). Лид из других источников в «Заявки» не входит.
  */
-export function todayRequestItems(leads: readonly PipelineLead[], options: Readonly<{ callsTab?: boolean; assign?: boolean }> = {}): readonly TodayItem[] {
+export function todayRequestItems(
+  leads: readonly PipelineLead[],
+  options: Readonly<{ requestsPage?: boolean; callsTab?: boolean; assign?: boolean }> = {},
+): readonly TodayItem[] {
   const items: TodayItem[] = [];
   for (const lead of leads) {
     if (lead.stageKey === "handed_off" || lead.workflow.currentOwnerMembershipId !== null) continue;
@@ -548,7 +551,7 @@ export function todayRequestItems(leads: readonly PipelineLead[], options: Reado
       due: null,
       since: null,
       waitingDays: lead.stageKey === "new" ? lead.stageAgeDays : null,
-      openHref: lead.source === "website" || lead.source === "whatsapp" || (lead.source === "phone_call" && options.callsTab === true)
+      openHref: options.requestsPage === true && (lead.source === "website" || lead.source === "whatsapp" || (lead.source === "phone_call" && options.callsTab === true))
         ? queueHref(TODAY_REQUESTS_PATH, { source: lead.source, open: `lead:${lead.id}` })
         : queueHref("/pipeline", { lead: lead.id }),
       ...(options.assign ? { assignHref: queueHref("/pipeline", { lead: lead.id }) } : {}),

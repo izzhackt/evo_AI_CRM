@@ -260,12 +260,11 @@ test("the active V3 route policy exposes each exact presentation interface", () 
   assert.equal(fixedRoleCanAccessRoute("sales", "/settings"), false);
   assert.equal(fixedRoleCanAccessRoute("admissions", "/settings"), false);
 
-  // Unified workflow S1: «Заявки» is Продажи-only (sales.read), replacing the
-  // retired /admissions-requests (admissions.read). Admissions has no
-  // sales.read at all, so it stays denied even though the intake queue used
-  // to live in its own worklist.
+  // «Заявки» (unified workflow S1, replacing the retired /admissions-requests)
+  // are the admin's only since the owner decision of 28.12.2026 («чисто чтобы
+  // admin мог это видеть»): until then sales.read opened them.
   assert.equal(fixedRoleCanAccessRoute("admin", "/requests"), true);
-  assert.equal(fixedRoleCanAccessRoute("sales", "/requests"), true);
+  assert.equal(fixedRoleCanAccessRoute("sales", "/requests"), false);
   assert.equal(fixedRoleCanAccessRoute("admissions", "/requests"), false);
 });
 

@@ -1012,7 +1012,16 @@ async function main() {
     report("d1280/rules: save is off until the text changes", await save.isDisabled(), null);
     report("d1280/rules: default text sheet is hidden while rules are the defaults", (await page.getByRole("button", { name: "Стандартные правила" }).count()) === 0 && (await page.getByRole("button", { name: "Общие правила EVO" }).count()) === 0, null);
     report("d1280/rules: the one field holds the whole prompt, shared rules included", /^# Общие правила агентов EVO/u.test(await field.inputValue()) && /# Роль: /u.test(await field.inputValue()), null);
-    await field.fill(`${await field.inputValue()}\n\nНовое правило.`);
+    // Набор в конце длинного текста, как руками: поле растёт, и строка не должна уходить под прилипшую «Сохранить».
+    await field.evaluate((node) => { node.focus({ preventScroll: true }); node.setSelectionRange(node.value.length, node.value.length); });
+    for (let line = 0; line < 4; line += 1) await page.keyboard.press("Enter");
+    await page.keyboard.type("Новое правило.");
+    const room = await field.evaluate((node) => {
+      const bar = document.querySelector("[data-testid=v3-aia-instructions-save]").parentElement.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return Math.round(bar.top - (node.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth)));
+    });
+    report("d1280/rules: lines typed at the end stay above the sticky «Сохранить»", room >= 0, room);
     await save.click();
     await page.waitForFunction(() => window.__harness.calls.some((call) => call.name === "saveInstructions"));
     const saved = (await calls(page)).find((call) => call.name === "saveInstructions");

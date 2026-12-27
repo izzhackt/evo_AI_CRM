@@ -87,7 +87,7 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
             spentTodayCents: props.whatsappCapState?.spentCents ?? spentTodayCents(detail.charts.spendPerDay, Date.parse(now)),
             reservedCents: props.whatsappCapState?.reservedCents ?? 0,
           } : null}
-          sync={{ agentKey: key, sync: detail.sync, needsSync, runtimeConfigured, hasInstructions, canEdit: canEdit && !preview, now }}
+          sync={{ agentKey: key, sync: detail.sync, enabled: detail.enabled, needsSync, runtimeConfigured, hasInstructions, canEdit: canEdit && !preview, now }}
         />
       );
   }

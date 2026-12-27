@@ -25,12 +25,18 @@ function Inline({ nodes }: Readonly<{ nodes: readonly MdInline[] }>): ReactNode 
   });
 }
 
-function Block({ block }: Readonly<{ block: MdBlock }>): ReactNode {
+/** Заголовки в коротком отчёте и в длинном документе: там части и разделы крупнее текста, и воздуха над ними больше. */
+const HEADING = { 2: "t-section mt-5", 3: "t-item mt-4", 4: "t-item mt-4" } as const;
+const DOCUMENT_HEADING = { 2: "t-record-title mt-10", 3: "t-section mt-7", 4: "t-item mt-5" } as const;
+
+function Block({ block, headingIdPrefix }: Readonly<{ block: MdBlock; headingIdPrefix?: string }>): ReactNode {
   switch (block.t) {
-    case "heading":
-      return block.level === 2
-        ? <h3 className="t-section mt-5 max-w-[72ch] text-fg first:mt-0"><Inline nodes={block.children} /></h3>
-        : <h4 className="t-item mt-4 max-w-[72ch] text-fg first:mt-0"><Inline nodes={block.children} /></h4>;
+    case "heading": {
+      const Tag = block.level === 2 ? "h3" : "h4";
+      // Якорь для оглавления: по нему переходят, и фокус встаёт на заголовок.
+      const anchor = headingIdPrefix ? { id: `${headingIdPrefix}-${block.line}`, tabIndex: -1 } : {};
+      return <Tag {...anchor} className={`${(headingIdPrefix ? DOCUMENT_HEADING : HEADING)[block.level]} max-w-[72ch] text-fg first:mt-0`}><Inline nodes={block.children} /></Tag>;
+    }
     case "paragraph":
       return <p className="t-body mt-2 max-w-[72ch] text-fg-2 first:mt-0"><Inline nodes={block.children} /></p>;
     case "list": {
@@ -70,11 +76,12 @@ function Block({ block }: Readonly<{ block: MdBlock }>): ReactNode {
   }
 }
 
-export function Markdown({ source }: Readonly<{ source: string }>) {
+/** `headingIdPrefix` — длинный документ («Правила агента»): заголовки крупнее и получают `id` вида `<префикс>-<строка>`. */
+export function Markdown({ source, headingIdPrefix }: Readonly<{ source: string; headingIdPrefix?: string }>) {
   const blocks = parseMarkdown(source);
   return (
     <div data-testid="v3-aia-markdown">
-      {blocks.map((block, index) => <Block key={index} block={block} />)}
+      {blocks.map((block, index) => <Block key={index} block={block} headingIdPrefix={headingIdPrefix} />)}
     </div>
   );
 }

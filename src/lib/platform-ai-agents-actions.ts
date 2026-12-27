@@ -30,6 +30,7 @@ import { createSupabaseServerClient } from "./supabase/server";
 import {
   AI_AGENTS_DRAFT_FAILURE_WORDS,
   AI_AGENTS_DRAFT_UNKNOWN_WORDS,
+  aiAgentNotSentMessage,
   aiAgentsErrorCopy,
   isAiAgentUuid,
   isValidCron,
@@ -193,11 +194,9 @@ async function applyUpdate(
   if (sync.ok) {
     return { status: "saved", code: null, message: "Сохранено и отправлено в Claude.", requestId, warnings: sync.warnings };
   }
-  return {
-    status: "saved", code: sync.code,
-    message: `Сохранено, но в Claude пока не отправлено: ${aiAgentsErrorCopy(sync.code).replace(/\.$/u, "")}. Повторите в «Настройках → Синхронизация».`,
-    requestId,
-  };
+  const enabled = patch.enabled === true || (after.status === "available" && after.data.enabled);
+  const disabledNow = patch.enabled === false && changed.includes("enabled");
+  return { status: "saved", code: sync.code, message: aiAgentNotSentMessage({ code: sync.code, enabled, disabledNow }), requestId };
 }
 
 export async function updateAiAgentAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {

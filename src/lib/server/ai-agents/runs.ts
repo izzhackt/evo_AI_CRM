@@ -49,6 +49,7 @@ import {
   unseenEvents,
   type ToolNameMap,
 } from "./events.ts";
+import { sessionRulesUpdate } from "./session-rules.ts";
 
 /*
  * Запуски агентов (контракт §C.2.2–C.2.5): поручение сотрудника, продолжение
@@ -75,6 +76,7 @@ export const RUN_ERROR_MESSAGES: Readonly<Record<AiAgentRunErrorCode, string>> =
   session_unlinked: "Сессия Claude создана, но запуск не записан в CRM. Проверьте раздел «Запуски» и повторите поручение",
   create_unconfirmed: "Claude не подтвердил создание сессии — она могла запуститься. Проверьте раздел «Запуски» и повторите позже",
   not_run_owner: "Остановить или продолжить поручение могут только его автор и администратор",
+  rules_rejected: "Правила изменились, а этот чат их не принимает. Начните новый чат",
 });
 
 const fail = (code: AiAgentRunErrorCode, message?: string): { ok: false; code: AiAgentRunErrorCode; message: string } =>
@@ -500,22 +502,32 @@ export async function followUpAiAgentRunImpl(
   if (!authorized.ok) return authorizeFailure(authorized);
 
   const startedMs = deps.now();
+  let newRules: AnthropicJson | null = null;
   try {
     const session = await anthropic.sessions.get(run.sessionId);
     if (session.status === "running" || session.status === "rescheduling") return fail("run_in_progress");
     if (session.status === "terminated") return fail("unavailable", "Сессия Claude уже закрыта. Начните новое поручение");
-    await anthropic.sessions.sendEvents(run.sessionId, [userMessageEvent(input.text)]);
+    // Правила поправили после начала разговора — новая редакция уходит вместе с этим сообщением.
+    const rules = await sessionRulesUpdate({ anthropic, deps, organizationId: ctx.actor.organizationId, agentKey: run.agentKey, sessionId: run.sessionId, session });
+    if (!rules.ok) return fail("unavailable");
+    newRules = rules.event;
+    await anthropic.sessions.sendEvents(run.sessionId, newRules ? [userMessageEvent(input.text), newRules] : [userMessageEvent(input.text)]);
   } catch (error) {
     const failure = anthropicFailure(error);
+    // Claude не принял новые правила — по старым молча не продолжаем: в новом чате правила уже новые.
+    const code = newRules && failure.status === 400 ? "rules_rejected" : failure.code;
     deps.log({
-      op: "run_follow_up", status: "error", agent: run.agentKey, code: failure.code, http: failure.status,
+      op: "run_follow_up", status: "error", agent: run.agentKey, code, http: failure.status,
       run_id: run.id, session_id: run.sessionId, duration_ms: Math.max(0, deps.now() - startedMs), ...anthropicRequestIdField(error),
     });
-    return fail(failure.code);
+    return fail(code);
   }
   const client = await deps.serviceClient();
   await updateRunWithRetry(client, ctx.actor.organizationId, run.id, { status: "running" }, deps);
-  deps.log({ op: "run_follow_up", status: "ok", agent: run.agentKey, run_id: run.id, session_id: run.sessionId, duration_ms: Math.max(0, deps.now() - startedMs) });
+  deps.log({
+    op: "run_follow_up", status: "ok", agent: run.agentKey, run_id: run.id, session_id: run.sessionId,
+    duration_ms: Math.max(0, deps.now() - startedMs), ...(newRules ? { rules_updated: true } : {}),
+  });
   return { ok: true };
 }
 

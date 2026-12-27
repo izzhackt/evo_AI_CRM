@@ -409,6 +409,9 @@ const INBOX_PULSE_PATH = "/api/v3/inbox/pulse";
 // «Смотрит / печатает» в диалоге (POST): the route only forwards to the database ping, which decides access and fan-out (434).
 const INBOX_PRESENCE_PATH = "/api/v3/inbox/presence";
 const INBOX_OLDER_MESSAGES_PATH = /^\/api\/v3\/inbox\/conversations\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/messages$/i;
+// Фото профиля чата (GET, migration 481): the handler requires staff messaging.read and /inbox access, then the chat
+// must be among the member's visible chats with a stored copy. The proxy keeps the handler's own cache header.
+const INBOX_AVATAR_PATH = /^\/api\/v3\/inbox\/conversations\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/avatar$/i;
 // Chat media (GET): handler requires staff messaging.read; the authenticated
 // grant RPC checks communication.read.full and the media's conversation.
 const COMMUNICATION_MEDIA_PATH = /^\/api\/v3\/communication-media\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -426,6 +429,11 @@ const CONTRACT_PATH = "/api/v3/contract";
 // read authority).
 const CASE_CONTRACT_FILE_UPLOAD_PATH = /^\/api\/v2\/case-contract-files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CASE_CONTRACT_FILE_DOWNLOAD_PATH = /^\/api\/v2\/case-contract-files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/download$/i;
+
+/** The one staff API image the browser may keep (the route sets `private, max-age` for a current version). */
+export function isChatAvatarApi(path: string): boolean {
+  return INBOX_AVATAR_PATH.test(path);
+}
 
 export function isConnectedPlatformApi(path: string): boolean {
   return (
@@ -447,6 +455,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     path === INBOX_PULSE_PATH ||
     path === INBOX_PRESENCE_PATH ||
     INBOX_OLDER_MESSAGES_PATH.test(path) ||
+    isChatAvatarApi(path) ||
     TELEPHONY_CALL_RESULT_PATH.test(path) ||
     TELEPHONY_RECORDING_PATH.test(path) ||
     path === TELEPHONY_DIAL_PATH ||

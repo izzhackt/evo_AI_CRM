@@ -29,6 +29,9 @@ import { isPlatformWazzupIngressEnabled } from "./platform-wazzup-ingress-config
  *  - тип - только по сигнатуре файла: фото JPEG/PNG/GIF/WebP, голосовые Ogg, MP3/WAV и M4A, видео MP4, PDF, офисные документы
  *    (OOXML/старый Office) и простой текст как «документ». Остальное и несовпадение с заявленным типом Wazzup - отказ.
  * Журнал и ошибки - только фиксированные слова: ни адреса, ни имени файла, ни текста ответа.
+ *
+ * `downloadBounded` ходит и по ссылке фото профиля (platform-wazzup-avatar.ts, миграция 481) - со своим правилом адреса
+ * (`parseWazzupAvatarUrl`, только store.wazzup24.com) и своими пределами размера и времени.
  */
 
 export const WAZZUP_MEDIA_MAX_BYTES = CLAMD_MAX_SCAN_BYTES;
@@ -66,6 +69,12 @@ export function parseWazzupMediaUrl(raw: unknown): URL | null {
   if (!/^[a-z0-9.-]+$/u.test(host) || /^[0-9.]+$/u.test(host)) return null;
   const allowed = WAZZUP_MEDIA_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
   return allowed ? url : null;
+}
+
+/** Адрес фото профиля Wazzup: те же границы, что у файла, и хост ровно store.wazzup24.com; иначе null. */
+export function parseWazzupAvatarUrl(raw: unknown): URL | null {
+  const url = parseWazzupMediaUrl(raw);
+  return url?.hostname === "store.wazzup24.com" ? url : null;
 }
 
 export type WazzupMediaKind = "image" | "audio" | "video" | "pdf" | "file";
@@ -146,12 +155,18 @@ export function wazzupMediaFileName(
 
 type Downloaded = Readonly<{ bytes: Uint8Array; contentType: string | null; disposition: string | null; finalUrl: URL }>;
 
-async function downloadBounded(
+/**
+ * Скачивает не больше `maxBytes`. `rule` - другое правило адреса (для каждого редиректа) и другой общий таймаут;
+ * без него - правило и 90 секунд вложений. Начальный адрес проверяет вызывающий тем же правилом.
+ */
+export async function downloadBounded(
   start: URL,
   fetchImpl: (input: URL, init: RequestInit) => Promise<Response>,
   maxBytes: number,
+  rule: Readonly<{ parseUrl?: (raw: unknown) => URL | null; timeoutMs?: number }> = {},
 ): Promise<Downloaded> {
-  const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  const parseUrl = rule.parseUrl ?? parseWazzupMediaUrl;
+  const signal = AbortSignal.timeout(rule.timeoutMs ?? FETCH_TIMEOUT_MS);
   let url = start;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     let response: Response;
@@ -162,7 +177,7 @@ async function downloadBounded(
     }
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
-      const next = location === null ? null : parseWazzupMediaUrl(new URL(location, url).toString());
+      const next = location === null ? null : parseUrl(new URL(location, url).toString());
       void response.body?.cancel().catch(() => undefined);
       if (next === null) throw new WazzupMediaError("redirect_refused", false);
       url = next;

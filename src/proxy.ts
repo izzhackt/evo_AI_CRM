@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import {
   isLightPollApi,
+  isChatAvatarApi,
   isConnectedPlatformApi,
   isAppLinksAssociationFile,
   isDocumentSampleFile,
@@ -51,6 +52,18 @@ function nextResponse(requestHeaders: Headers) {
 function setResponseHeaders(response: NextResponse, id: string) {
   response.headers.set("x-request-id", id);
   response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
+
+/**
+ * The one staff response that keeps the route's own cache header: the chat profile photo (`private, max-age` for a
+ * current version). A header set here would replace it. A response that renews the session cookie is never cached.
+ */
+function staffResponse(request: NextRequest, response: NextResponse, id: string) {
+  if (request.method !== "GET" || !isChatAvatarApi(request.nextUrl.pathname) || response.cookies.getAll().length > 0) {
+    return setResponseHeaders(response, id);
+  }
+  response.headers.set("x-request-id", id);
   return response;
 }
 
@@ -578,7 +591,7 @@ export async function proxy(request: NextRequest) {
     }
     return redirectWithRefreshedCookies(request, session.response, id, "/");
   }
-  return setResponseHeaders(session.response, id);
+  return staffResponse(request, session.response, id);
 }
 
 export const config = {

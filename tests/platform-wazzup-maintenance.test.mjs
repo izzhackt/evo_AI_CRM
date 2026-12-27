@@ -120,7 +120,7 @@ function wazzupFake({ channels, error } = {}) {
   };
 }
 
-function run(db, { env = environment(), wazzup = wazzupFake(), now = at("2026-10-27T14:00:00"), amo = null, dispatch, media, overrides = {} } = {}) {
+function run(db, { env = environment(), wazzup = wazzupFake(), now = at("2026-10-27T14:00:00"), amo = null, dispatch, media, avatars, overrides = {} } = {}) {
   const dispatched = [];
   return runWazzupMaintenance({
     environment: env,
@@ -129,6 +129,7 @@ function run(db, { env = environment(), wazzup = wazzupFake(), now = at("2026-10
     readAmocrmInboundCount: async (day) => (typeof amo === "function" ? amo(day) : amo),
     dispatchAiAgents: dispatch ?? (async () => { dispatched.push(1); }),
     fetchWazzupMedia: media ?? (async () => ({ status: "idle", claimed: 0, archived: 0, retryable: 0, terminal: 0 })),
+    fetchWazzupAvatars: avatars ?? (async () => ({ status: "idle", claimed: 0, stored: 0, retryable: 0, refused: 0 })),
     now: () => now,
     rpcDeadlineMs: 2_000,
     ...overrides,
@@ -819,5 +820,42 @@ test("the media step does not run when the path is not Wazzup", async () => {
   let called = 0;
   const db = database({ whatsapp_transport_read_v1: () => ok(transportNone), wazzup_projection_sweep_v1: () => ok(sweepIdle) });
   await run(db, { media: async () => { called += 1; return { status: "ok", claimed: 1, archived: 1, retryable: 0, terminal: 0 }; } });
+  assert.equal(called, 0);
+});
+
+// ---------------------------------------------------------------- the profile photo step (migration 481)
+
+const avatarReport = (values) => async () => ({ status: "ok", claimed: 0, stored: 0, retryable: 0, refused: 0, ...values });
+
+test("the photo step runs last (a hung photo cannot take the AI start), is silent when idle and reports counters after work", async () => {
+  const order = [];
+  const idle = await run(withNewInbound(), {
+    media: async () => { order.push("media"); return { status: "idle", claimed: 0, archived: 0, retryable: 0, terminal: 0 }; },
+    dispatch: async () => { order.push("ai"); },
+    avatars: async () => { order.push("avatars"); return { status: "idle", claimed: 0, stored: 0, retryable: 0, refused: 0 }; },
+  });
+  assert.deepEqual(order, ["media", "ai", "avatars"]);
+  assert.equal(idle.report.log.avatar_status, undefined);
+  assert.equal(idle.report.log.status, "ok");
+
+  const worked = await run(quiet(), { avatars: avatarReport({ claimed: 4, stored: 2, retryable: 1, refused: 1 }) });
+  const { log } = worked.report;
+  assert.deepEqual([log.avatar_status, log.avatar_stored, log.avatar_retry, log.avatar_refused], ["ok", 2, 1, 1]);
+  assert.equal(log.status, "ok");
+});
+
+test("a broken photo step is named in the report and never degrades or fails the health pass", async () => {
+  for (const avatars of [avatarReport({ status: "failed" }), async () => { throw new Error("made-up failure"); }]) {
+    const { report } = await run(quiet(), { avatars });
+    assert.equal(report.log.avatar_status, "failed");
+    assert.equal(report.log.status, "ok", "a missing photo is not a WhatsApp problem");
+    assert.equal(report.exitCode, 0);
+  }
+});
+
+test("the photo step does not run when the path is not Wazzup", async () => {
+  let called = 0;
+  const db = database({ whatsapp_transport_read_v1: () => ok(transportNone), wazzup_projection_sweep_v1: () => ok(sweepIdle) });
+  await run(db, { avatars: async () => { called += 1; return { status: "idle", claimed: 0, stored: 0, retryable: 0, refused: 0 }; } });
   assert.equal(called, 0);
 });

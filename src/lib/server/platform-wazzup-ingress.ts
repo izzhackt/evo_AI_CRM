@@ -48,7 +48,8 @@ import {
  *      подтранзакции); действующий путь не Wazzup - 503 `transport_inactive`, ничего не записано; база недоступна - 503;
  *  10. встроенная проекция новых событий с общим бюджетом 5 с (`platform.wazzup_project_event_v1`); не успели или
  *      ошибка - ответ всё равно 200, остальное догрузит таймер;
- *  11. новое входящее при включённом в базе запуске ИИ - `scheduleAiAgentEvent`, как у WAHA.
+ *  11. новое входящее при включённом в базе запуске ИИ - `scheduleAiAgentEvent`, как у WAHA;
+ *  12-13. файл вложения и фото профиля спроецированного сообщения скачиваются после ответа, без ожидания.
  *
  * Журнал приложения - только слова и счётчики: без адреса запроса, токена, номеров и текстов.
  */
@@ -103,6 +104,8 @@ export type PlatformWazzupInboundDependencies = Readonly<{
   scheduleAiAgents(conversationIds: readonly string[]): void;
   /** Скачивание вложений в закрытую корзину после ответа Wazzup (миграция 423); не бросает и не ждёт. */
   scheduleMediaFetch(): void;
+  /** Фото профиля собеседника в закрытую корзину после ответа Wazzup (миграция 481); не бросает и не ждёт. */
+  scheduleAvatarFetch(): void;
 }>;
 
 function defaultLog(entry: Readonly<Record<string, LogValue>>): void {
@@ -136,6 +139,15 @@ function defaultScheduleMediaFetch(): void {
 
 function hasMediaLink(elements: readonly WazzupElement[]): boolean {
   return elements.some((item) => item.kind === "message" && isObject(item.element) && typeof item.element.contentUri === "string");
+}
+
+function defaultScheduleAvatarFetch(): void {
+  void import("./platform-wazzup-avatar.ts").then((avatar) => avatar.runWazzupAvatarFetch(), () => undefined).catch(() => undefined);
+}
+
+function hasAvatarLink(elements: readonly WazzupElement[]): boolean {
+  return elements.some((item) => item.kind === "message" && isObject(item.element) && isObject(item.element.contact)
+    && typeof item.element.contact.avatarUri === "string");
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -281,6 +293,7 @@ export function createPlatformWazzupInboundHandler(
     projectionBudgetMs: DEFAULT_PROJECTION_BUDGET_MS,
     scheduleAiAgents: defaultScheduleAiAgents,
     scheduleMediaFetch: defaultScheduleMediaFetch,
+    scheduleAvatarFetch: defaultScheduleAvatarFetch,
     ...overrides,
   };
 
@@ -518,6 +531,16 @@ export function createPlatformWazzupInboundHandler(
         context.media_scheduled = true;
       } catch {
         // Скачивание не меняет ответ Wazzup.
+      }
+    }
+
+    // 13. У спроецированного сообщения есть ссылка на фото профиля - так же в фоне (догонит тот же таймер).
+    if (projection.projected > 0 && hasAvatarLink(classified.elements)) {
+      try {
+        dependencies.scheduleAvatarFetch();
+        context.avatar_scheduled = true;
+      } catch {
+        // Фото не меняет ответ Wazzup.
       }
     }
 

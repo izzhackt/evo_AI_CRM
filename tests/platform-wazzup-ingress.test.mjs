@@ -70,8 +70,8 @@ function storedAnswer(portion, { firstEvent = 1000 } = {}) {
  * A handler wired to a recording fake of the platform RPC client. `rpc` maps a function name to
  * `(args, callNumber) => { data, error } | Promise`. Missing handlers fail the test loudly.
  */
-function harness({ env = environment(), rpc = {}, limiter, now, log, databaseDeadlineMs, requestBudgetMs, projectionBudgetMs, ai } = {}) {
-  const state = { calls: [], clients: 0, logs: [], schemas: [], ai: 0, media: 0 };
+function harness({ env = environment(), rpc = {}, limiter, now, log, databaseDeadlineMs, requestBudgetMs, projectionBudgetMs, ai, avatar } = {}) {
+  const state = { calls: [], clients: 0, logs: [], schemas: [], ai: 0, media: 0, avatars: 0 };
   const handler = createPlatformWazzupInboundHandler({
     environment: env,
     limiter: limiter ?? new WazzupFailureLimiter(),
@@ -82,6 +82,7 @@ function harness({ env = environment(), rpc = {}, limiter, now, log, databaseDea
     ...(projectionBudgetMs === undefined ? {} : { projectionBudgetMs }),
     scheduleAiAgents: ai ?? (() => { state.ai += 1; }),
     scheduleMediaFetch: () => { state.media += 1; },
+    scheduleAvatarFetch: avatar ?? (() => { state.avatars += 1; }),
     createServiceClient: () => {
       state.clients += 1;
       return {
@@ -860,4 +861,32 @@ test("a projected message with a file link starts the background media download 
   assert.equal(await run({ messages: [photo(1), photo(2)] }), 1);
   assert.equal(await run({ messages: [message(1), message(2)] }), 0, "text only: no download step");
   assert.equal(await run({ messages: [photo(1)], outcome: "deferred" }), 0, "not projected yet: the timer picks it up");
+});
+
+// ---------------------------------------------------------------- the profile photo download (migration 481)
+
+const withContactPhoto = (n) => message(n, { contact: { name: "Synthetic Person", avatarUri: "https://store.wazzup24.com/synthetic/avatar" } });
+const projects = (outcome = "projected") => ({
+  wazzup_webhook_persist_v1: (args) => ({ data: storedAnswer(args.p_elements), error: null }),
+  wazzup_project_event_v1: () => ({ data: { outcome, newInbound: true, aiTriggerEnabled: false }, error: null }),
+});
+
+test("a projected message with a contact photo link starts the background photo download once, and nothing else does", async () => {
+  const run = async ({ messages, outcome }) => {
+    const { handler, state } = harness({ rpc: projects(outcome) });
+    assert.equal((await handler(post({ messages }))).status, 200);
+    return state.avatars;
+  };
+  assert.equal(await run({ messages: [withContactPhoto(1), withContactPhoto(2)] }), 1);
+  assert.equal(await run({ messages: [message(1), message(2, { contact: { name: "No Photo" } })] }), 0, "no link: nothing to fetch");
+  assert.equal(await run({ messages: [withContactPhoto(1)], outcome: "deferred" }), 0, "not projected yet: the timer picks it up");
+});
+
+test("the webhook answer does not depend on the photo download: it may throw or never finish", async () => {
+  for (const avatar of [() => { throw new Error("made-up failure"); }, () => new Promise(() => undefined)]) {
+    const { handler } = harness({ rpc: projects(), avatar });
+    const response = await handler(post({ messages: [withContactPhoto(1)] }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await json(response), { ok: true, stored: 1, deduplicated: 0, unparsed: 0, filtered: 0, failed: 0, projected: 1, deferred: 0 });
+  }
 });

@@ -10,6 +10,7 @@ import type {
 } from "@/components/staff/Inbox";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import {
+  getPlatformConversationAvatars,
   getPlatformConversationCommandContext,
   getPlatformConversationLastMessages,
   getPlatformWahaSessionHealth,
@@ -179,6 +180,22 @@ async function readLastMessages(
   }
 }
 
+/**
+ * Фото профиля для строк списка и открытого чата (481): адрес своего маршрута с версией. Чтение украшает список:
+ * сбой, отказ или ещё не применённая миграция - пустой ответ, и чаты рисуются со значком человека.
+ */
+async function readAvatarUrls(
+  actor: ActivePlatformActor,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  try {
+    const versions = await getPlatformConversationAvatars(actor, ids);
+    return new Map([...versions].map(([id, version]) => [id, `/api/v3/inbox/conversations/${id}/avatar?v=${version}`]));
+  } catch {
+    return new Map();
+  }
+}
+
 function toInboxConversation(
   summary: PlatformConversationSummary,
   queueCursor: PlatformConversationQueueCursor | null,
@@ -186,6 +203,7 @@ function toInboxConversation(
   contact: PlatformWhatsAppContact | undefined,
   last: PlatformConversationLastMessage | undefined,
   readAt: string,
+  avatarUrl: string | undefined,
 ): InboxConversation {
   const title = whatsAppChatTitle(summary.subject, contact);
   return Object.freeze({
@@ -193,6 +211,7 @@ function toInboxConversation(
     person: title.name,
     phone: title.phone,
     ...(title.channel ? { channel: title.channel } : {}),
+    ...(avatarUrl ? { avatarUrl } : {}),
     queue: summary.queue,
     status: summary.status,
     updatedAt: formatInboxTime(summary.sortAt),
@@ -512,14 +531,21 @@ export async function readInbox(
     ...(thread ? [thread.conversation.id] : []),
   ]);
   const lastMessagesPromise = readLastMessages(actor, queue.rows.map((row) => row.id));
+  // Найденные по тексту сообщения идут без фото: только список и открытый чат.
+  const avatarsPromise = readAvatarUrls(actor, [
+    ...queue.rows.map((row) => row.id),
+    ...(thread ? [thread.conversation.id] : []),
+  ]);
   if (thread) {
-    const [{ context, channelStatus, chat }, contacts] = await Promise.all([
+    const [{ context, channelStatus, chat }, contacts, avatars] = await Promise.all([
       readThreadChat(actor, thread, channelStatusPromise, readAt),
       contactsPromise,
+      avatarsPromise,
     ]);
 
     selected = Object.freeze({
-      ...toInboxConversation(thread.conversation, options.queueCursor, filters, contacts.get(thread.conversation.id), undefined, readAt),
+      ...toInboxConversation(thread.conversation, options.queueCursor, filters, contacts.get(thread.conversation.id), undefined, readAt,
+        avatars.get(thread.conversation.id)),
       channelState: channelStatus.channelState,
       canonicalContext: Object.freeze({
         leadId: context.canonicalLeadId,
@@ -530,13 +556,16 @@ export async function readInbox(
     });
   }
 
-  const [channelStatus, contacts, lastMessages] = await Promise.all([channelStatusPromise, contactsPromise, lastMessagesPromise]);
+  const [channelStatus, contacts, lastMessages, avatars] = await Promise.all([
+    channelStatusPromise, contactsPromise, lastMessagesPromise, avatarsPromise,
+  ]);
   return Object.freeze({
     view: Object.freeze({
       channelState: channelStatus.channelState,
       conversations: Object.freeze(
         queue.rows.map((summary) =>
-          toInboxConversation(summary, options.queueCursor, filters, contacts.get(summary.id), lastMessages.get(summary.id), readAt),
+          toInboxConversation(summary, options.queueCursor, filters, contacts.get(summary.id), lastMessages.get(summary.id), readAt,
+            avatars.get(summary.id)),
         ),
       ),
       selected,

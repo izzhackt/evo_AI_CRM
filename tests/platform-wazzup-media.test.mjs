@@ -6,8 +6,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ClamdScanError } from "../src/lib/server/clamd-malware-scanner.ts";
+import { runWazzupAvatarFetch, WAZZUP_AVATAR_MAX_BYTES } from "../src/lib/server/platform-wazzup-avatar.ts";
 import {
   classifyWazzupMedia,
+  parseWazzupAvatarUrl,
   parseWazzupMediaUrl,
   runWazzupMediaFetch,
   WAZZUP_MEDIA_MAX_BYTES,
@@ -241,4 +243,151 @@ test("a photo, a voice note and a video are named by their kind; only documents 
   assert.deepEqual(v3InboxMediaTitle(media("application/octet-stream", null, "Файл")), { text: "Файл", showFileName: true });
   // Not yet downloaded: no preview, so the row keeps its name line (the kind until the file arrives).
   assert.deepEqual(v3InboxMediaTitle(media(null, null, "Файл", "processing")), { text: "Файл", showFileName: true });
+});
+
+// ---------------------------------------------------------------- profile photos (platform-wazzup-avatar.ts, migration 481)
+
+const AVATAR_URL = "https://store.wazzup24.com/synthetic/avatar";
+const CHAT = "77700000-0000-4000-8000-0000000000b1";
+const LEASE = "77700000-0000-4000-8000-0000000000b2";
+const PHOTO_OBJECT = `cd/${"e".repeat(62)}`;
+const OLD_OBJECT = `ab/${"f".repeat(62)}`;
+
+test("a profile photo link may only be https on store.wazzup24.com, without credentials or an odd port", () => {
+  assert.ok(parseWazzupAvatarUrl(AVATAR_URL));
+  assert.ok(parseWazzupAvatarUrl("https://store.wazzup24.com:443/a/b"));
+  for (const bad of [
+    "https://api.wazzup24.com/synthetic/avatar",
+    "https://cdn.wazzup24.ru/synthetic/avatar",
+    "https://wazzup24.com/synthetic/avatar",
+    "https://store.wazzup24.com.evil.example/a",
+    "http://store.wazzup24.com/a",
+    "https://store.wazzup24.com:8443/a",
+    "https://user:pw@store.wazzup24.com/a",
+    "https://127.0.0.1/a",
+    "https://scontent.cdninstagram.com/a",
+    "",
+    null,
+  ]) assert.equal(parseWazzupAvatarUrl(bad), null, String(bad));
+});
+
+const photoClaim = (overrides = {}) => ({ conversationId: CHAT, leaseId: LEASE, objectName: PHOTO_OBJECT, contentUri: AVATAR_URL, ...overrides });
+
+/** A recording database + storage + network for one photo pass. */
+function photoWorld({ claims = [photoClaim()], response = () => ok(JPEG), scan, upload, finish, previous = null, ...overrides } = {}) {
+  const state = { rpc: [], uploads: [], removed: [], fetched: [], scanned: 0 };
+  const queue = [...claims];
+  const client = {
+    schema(schema) {
+      assert.equal(schema, "platform");
+      return {
+        rpc(name, args) {
+          state.rpc.push({ name, args });
+          if (name === "claim_wazzup_avatar_fetch_v1") {
+            const next = queue.shift();
+            return Promise.resolve({ data: next ? { claimed: true, ...next } : { claimed: false }, error: null });
+          }
+          assert.equal(name, "finish_wazzup_avatar_fetch_v1");
+          if (finish) return Promise.resolve(finish);
+          const stored = args.p_outcome === "stored";
+          return Promise.resolve({ data: { state: args.p_outcome, previousObjectName: stored ? previous : null }, error: null });
+        },
+      };
+    },
+    storage: {
+      from(bucket) {
+        assert.equal(bucket, "platform-whatsapp-media");
+        return {
+          upload: async (name, bytes, options) => { state.uploads.push({ name, size: bytes.byteLength, options }); return { error: upload ?? null }; },
+          remove: async (names) => { state.removed.push(...names); return { error: null }; },
+        };
+      },
+    },
+  };
+  const dependencies = {
+    environment: ENV,
+    createServiceClient: () => client,
+    fetch: async (input) => { state.fetched.push(String(input)); return response(String(input)); },
+    scanFile: async () => { state.scanned += 1; if (scan) throw scan; return {}; },
+    ...overrides,
+  };
+  const finishes = () => state.rpc.filter((call) => call.name === "finish_wazzup_avatar_fetch_v1").map((call) => call.args);
+  return { state, finishes, run: () => runWazzupAvatarFetch(dependencies) };
+}
+
+test("a photo is downloaded, checked by its content, scanned, stored privately and the replaced copy is removed", async () => {
+  const w = photoWorld({ previous: OLD_OBJECT, response: () => ok(PNG, { "content-type": "application/octet-stream" }) });
+  const report = await w.run();
+  assert.deepEqual(report, { status: "ok", claimed: 1, stored: 1, retryable: 0, refused: 0 });
+  assert.equal(w.state.scanned, 1);
+  assert.deepEqual(w.state.fetched, [AVATAR_URL]);
+  assert.deepEqual(w.state.uploads.map((u) => [u.name, u.size, u.options.contentType, u.options.upsert]), [[PHOTO_OBJECT, PNG.byteLength, "image/png", true]]);
+  assert.deepEqual(w.finishes(), [{
+    p_organization_id: ORG, p_conversation_id: CHAT, p_lease_id: LEASE,
+    p_outcome: "stored", p_error_code: null, p_mime_type: "image/png", p_size_bytes: PNG.byteLength,
+  }]);
+  assert.deepEqual(w.state.removed, [OLD_OBJECT]);
+  // The report is safe to log: counters and a word, no link and no object name.
+  assert.ok(!JSON.stringify(report).includes("synthetic") && !JSON.stringify(report).includes(PHOTO_OBJECT));
+
+  const same = photoWorld({ previous: PHOTO_OBJECT });
+  await same.run();
+  assert.deepEqual(same.state.removed, [], "the object in use is never removed");
+});
+
+test("a photo that fails any check never reaches the bucket and is finished with a bounded word", async () => {
+  const tooBig = new Uint8Array(WAZZUP_AVATAR_MAX_BYTES + 1);
+  tooBig.set([0xff, 0xd8, 0xff]);
+  const redirectTo = (location) => (url) => (url === AVATAR_URL ? new Response(null, { status: 302, headers: { location } }) : ok(JPEG));
+  const cases = [
+    ["foreign host", { claims: [photoClaim({ contentUri: "https://attacker.example/a.jpg" })] }, "refused", "link-refused"],
+    ["another Wazzup host", { claims: [photoClaim({ contentUri: "https://api.wazzup24.com/a" })] }, "refused", "link-refused"],
+    ["redirect off the photo host", { response: redirectTo("https://api.wazzup24.com/real") }, "refused", "redirect-refused"],
+    ["redirect to an internal address", { response: redirectTo("http://169.254.169.254/latest") }, "refused", "redirect-refused"],
+    ["declared too large", { response: () => ok(JPEG, { "content-length": String(WAZZUP_AVATAR_MAX_BYTES + 1) }) }, "refused", "too-large"],
+    ["really too large", { response: () => ok(tooBig) }, "refused", "too-large"],
+    ["a PDF", { response: () => ok(PDF) }, "refused", "unsupported-type"],
+    ["HTML named as a picture", { response: () => ok(HTML, { "content-type": "image/png" }) }, "refused", "unsupported-type"],
+    ["infected", { scan: new ClamdScanError("infected") }, "refused", "infected"],
+    ["scanner down", { scan: new ClamdScanError("unavailable") }, "retry", "scan-unavailable"],
+    ["link expired", { response: () => new Response("x", { status: 404 }) }, "refused", "link-unavailable"],
+    ["host busy", { response: () => new Response("x", { status: 503 }) }, "retry", "provider-busy"],
+    ["bucket refused the upload", { upload: { message: "made-up" } }, "retry", "storage"],
+  ];
+  for (const [label, options, outcome, code] of cases) {
+    const w = photoWorld(options);
+    const report = await w.run();
+    assert.deepEqual([w.finishes()[0].p_outcome, w.finishes()[0].p_error_code, w.finishes()[0].p_mime_type], [outcome, code, null], label);
+    assert.equal(w.state.uploads.length, label.startsWith("bucket") ? 1 : 0, label);
+    assert.deepEqual([report.stored, outcome === "refused" ? report.refused : report.retryable], [0, 1], label);
+    assert.equal(w.state.removed.length, 0, label);
+  }
+  // Exactly the limit is still a photo.
+  const atLimit = photoWorld({ response: () => ok(tooBig.subarray(0, WAZZUP_AVATAR_MAX_BYTES)) });
+  assert.equal((await atLimit.run()).stored, 1);
+  // A redirect that stays on the photo host is followed.
+  const inside = photoWorld({ response: redirectTo("https://store.wazzup24.com/synthetic/real") });
+  assert.equal((await inside.run()).stored, 1);
+  assert.equal(inside.state.fetched.length, 2);
+});
+
+test("the photo pass is quiet behind the emergency stop, bounded per call and never throws", async () => {
+  const stopped = photoWorld({ environment: { ...ENV, EVO_PLATFORM_WAZZUP_INGRESS_ENABLED: "0" } });
+  assert.deepEqual(await stopped.run(), { status: "disabled", claimed: 0, stored: 0, retryable: 0, refused: 0 });
+  assert.equal(stopped.state.rpc.length, 0);
+
+  const empty = photoWorld({ claims: [] });
+  assert.equal((await empty.run()).status, "idle");
+
+  const many = photoWorld({ claims: Array.from({ length: 6 }, () => photoClaim()), maxItems: 3 });
+  assert.equal((await many.run()).claimed, 3);
+
+  let clock = 0;
+  const slow = photoWorld({ claims: [photoClaim(), photoClaim()], budgetMs: 8_000, now: () => (clock += 5_000) });
+  assert.equal((await slow.run()).claimed, 1, "no new photo after the time budget");
+
+  const rejected = photoWorld({ finish: { data: null, error: { code: "55000" } } });
+  assert.equal((await rejected.run()).status, "failed");
+  const broken = photoWorld({ createServiceClient: () => { throw new Error("made-up failure"); } });
+  assert.equal((await broken.run()).status, "failed");
 });

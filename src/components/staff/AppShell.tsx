@@ -19,6 +19,8 @@ import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { isStaffPreview, staffHasPermission, staffHomeRoute } from "@/lib/platform-access";
 import type { StaffNotificationPage } from "@/lib/platform-staff-notifications-contract";
 import { logoutStaffAction, selectStaffRolePreviewAction } from "@/lib/staff-auth-actions";
+import { ViewAsBar } from "@/components/staff/view-as/ViewAsBar";
+import { ViewAsPicker, type ViewAsProps } from "@/components/staff/view-as/ViewAsPicker";
 import { EvoLogo } from "@/components/platform/brand/EvoLogo";
 import { Icon, type IconName } from "@/components/icons";
 import { cn } from "@/components/ui";
@@ -473,6 +475,7 @@ export function AppShell({
   financeSection,
   menuCollapsed = false,
   initialChatUnread = 0,
+  viewAs,
 }: {
   children: ReactNode;
   actor: ActivePlatformActor;
@@ -488,6 +491,8 @@ export function AppShell({
   menuCollapsed?: boolean;
   /** Непрочитанные сообщения студентов у «Переписки» до первого опроса колокольчика. */
   initialChatUnread?: number;
+  /** «Смотреть как» — только настоящему администратору; без значения ни кнопки, ни полосы нет. */
+  viewAs?: ViewAsProps;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -495,7 +500,7 @@ export function AppShell({
   const navigation = buildV3Navigation(actor, pathname, query, { financeSection });
   const tabs = shellTabs(navigation);
   const previewing = isStaffPreview(actor);
-  const canCreateTask = !previewing && staffHasPermission(actor, "staff.task.create");
+  const canCreateTask = !previewing && !viewAs?.viewing && staffHasPermission(actor, "staff.task.create");
   const board = isBoardRoute(pathname);
   const [collapsed, setCollapsed] = useState(menuCollapsed);
   const rail = collapsed;
@@ -793,6 +798,17 @@ export function AppShell({
 
           {/* Аккаунт закреплён внизу и виден всегда: прокручивается список выше. */}
           <div data-shell-account="" className="shrink-0 border-t border-border">
+            {/* «Смотреть как» — только на ноутбуке (CRM desktop); во время просмотра вместо кнопки полоса над страницей. */}
+            {viewAs && viewAs.viewing === null ? (
+              <div className={cn("px-3 pt-2 max-md:hidden", rail && "md:px-2")}>
+                <ViewAsPicker groups={viewAs.groups} pickAction={viewAs.pickAction} trigger={
+                  <button type="button" data-testid="view-as-open" className={cn(SEARCH_ROW, rail && "md:justify-center md:px-0")} {...hint("Смотреть как")}>
+                    <Icon name="eye" size={18} className="shrink-0" />
+                    <span className={cn("min-w-0 flex-1 truncate text-start", rail && "md:sr-only")}>Смотреть как</span>
+                  </button>
+                } />
+              </div>
+            ) : null}
             <div className={cn("flex items-center gap-1 px-3 pt-2", rail && "md:flex-col md:px-2")}>
               {navigation.settings ? (
                 <div className={cn("min-w-0 flex-1", rail && "md:w-full md:flex-none")}>
@@ -866,6 +882,9 @@ export function AppShell({
           fill && "md:flex md:h-dvh md:flex-col",
         )}
       >
+        {viewAs && viewAs.viewing !== null ? (
+          <ViewAsBar name={viewAs.viewing} groups={viewAs.groups} pickAction={viewAs.pickAction} exitAction={viewAs.exitAction} />
+        ) : null}
         <div
           id={contentId}
           ref={contentRef}

@@ -93,12 +93,16 @@ test("events: статус запуска по пачке — окончания
   assert.deepEqual([dead.status, dead.errorCode], ["failed", "terminated"]);
   // Продолжение: running после completed возвращает работу.
   assert.equal(deriveRunState([{ type: "session.status_running", id: "r", processed_at: t(7) }], "completed").status, "running");
-  // Новое сообщение после конца прошлого хода: ответа ещё ждут, даже если оно пока в очереди (processed_at null).
+  // Сообщение в очереди (processed_at null): конец прошлого хода не про него — статус остаётся тем, что в базе,
+  // но само работу не возвращает: после упавшего хода оно так и останется в очереди.
   const next = { type: "user.message", id: "n", processed_at: null, content: text("Ещё вопрос") };
   assert.equal(deriveRunState([idle("end_turn"), next], "running").status, "running");
-  assert.equal(deriveRunState([next], "completed").status, "running");
-  // А ответ на него снова заканчивает ход.
-  assert.equal(deriveRunState([idle("end_turn"), next, { ...idle("end_turn"), id: "i2" }], "running").status, "completed");
+  assert.equal(deriveRunState([next], "completed").status, "completed");
+  assert.equal(deriveRunState([next], "failed").status, "failed");
+  // Взятое в работу — работа, а ответ на него снова заканчивает ход.
+  const taken = { ...next, processed_at: t(6) };
+  assert.equal(deriveRunState([taken], "completed").status, "running");
+  assert.equal(deriveRunState([idle("end_turn"), taken, { ...idle("end_turn"), id: "i2" }], "running").status, "completed");
   // Нет событий статуса — статус прежний.
   const same = deriveRunState([{ type: "agent.message", id: "m", processed_at: t(1), content: text("Привет") }], "running");
   assert.deepEqual([same.status, same.changed, same.lastAgentText], ["running", false, "Привет"]);
@@ -111,6 +115,11 @@ test("events: ошибка сессии с исчерпанными повтор
   // Повтор ещё идёт — статус не трогаем.
   const retrying = { ...exhausted, error: { type: "model_overloaded_error", retry_status: { type: "retrying" } } };
   assert.equal(deriveRunState([retrying], "running").status, "running");
+  // Ход упал и сессия встала: это ошибка, а не «готово»; сообщение в очереди её не отменяет.
+  const stopped = { type: "session.status_idle", id: "i", processed_at: t(5), stop_reason: { type: "retries_exhausted" } };
+  const gaveUp = deriveRunState([{ type: "user.message", id: "q", processed_at: null }, exhausted, stopped], "running");
+  assert.deepEqual([gaveUp.status, gaveUp.errorCode], ["failed", "model_overloaded_error"]);
+  assert.deepEqual([deriveRunState([stopped], "running").status, deriveRunState([stopped], "running").errorCode], ["failed", "retries_exhausted"]);
   // После ошибки сессия снова пошла — не failed.
   assert.equal(deriveRunState([exhausted, { type: "session.status_running", id: "r", processed_at: t(4) }], "running").status, "running");
 });

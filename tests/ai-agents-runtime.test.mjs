@@ -854,6 +854,7 @@ test("опрос: пока агент работает — статус не м�
 test("чат после «Стоп»: пока на новое сообщение нет ответа, опрос не заканчивается; ответ приходит сам", async () => {
   // Строка запуска ведёт себя как в базе после 483: остановленный разговор снова может идти.
   let status = "interrupted";
+  let session = "idle";
   const events = [
     { type: "user.message", id: "h1", processed_at: t(1), content: [{ type: "text", text: "Первый вопрос" }] },
     { type: "session.status_running", id: "h2", processed_at: t(2) },
@@ -864,10 +865,11 @@ test("чат после «Стоп»: пока на новое сообщени�
     staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status }), actions: [], drafts: [] } }) },
     service: { ai_agent_runtime_run_update_v1: (args) => { status = args.p_patch.status ?? status; return { data: { ok: true } }; } },
     routes: {
-      "GET /v1/sessions/sesn_1": SESSION_DONE,
+      "GET /v1/sessions/sesn_1": () => ({ ...SESSION_DONE, status: session }),
       // Сообщение сотрудника сначала стоит в очереди сессии.
       "POST /v1/sessions/sesn_1/events": (call) => {
         events.push({ ...call.body.events[0], id: "n1", processed_at: null });
+        session = "running";
         return { data: [] };
       },
       "GET /v1/sessions/sesn_1/events": (call) => {
@@ -891,11 +893,59 @@ test("чат после «Стоп»: пока на новое сообщени�
     { type: "agent.message", id: "n3", processed_at: t(12), content: [{ type: "text", text: "Ответ на второй вопрос" }] },
     { type: "session.status_idle", id: "n4", processed_at: t(13), stop_reason: { type: "end_turn" } },
   );
+  session = "idle";
   const third = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: second.poll.cursor }, deps);
   assert.ok(third.poll.events.some((event) => event.kind === "agent" && event.text === "Ответ на второй вопрос"));
   assert.equal(third.poll.run.status, "completed");
   const last = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: third.poll.cursor }, deps);
   assert.equal(last.poll.done, true);
+});
+
+test("ход упал, а сообщение так и осталось в очереди: чат не «думает» вечно — ошибка и конец опроса", async () => {
+  let status = "running";
+  const events = [
+    { type: "user.message", id: "q1", processed_at: null, content: [{ type: "text", text: "Вопрос" }] },
+    { type: "session.error", id: "q2", processed_at: t(2), error: { type: "billing_error", retry_status: { type: "exhausted" } } },
+    { type: "session.status_idle", id: "q3", processed_at: t(3), stop_reason: { type: "retries_exhausted" } },
+  ];
+  const { ctx, deps, serviceRpc } = runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status }), actions: [], drafts: [] } }) },
+    service: { ai_agent_runtime_run_update_v1: (args) => { status = args.p_patch.status ?? status; return { data: { ok: true } }; } },
+    routes: {
+      "GET /v1/sessions/sesn_1": SESSION_DONE,
+      // Очередь Claude отдаёт на каждом опросе, какой бы ни был курсор.
+      "GET /v1/sessions/sesn_1/events": (call) => {
+        const since = call.query["created_at[gte]"];
+        return { data: events.filter((event) => !since || event.processed_at === null || event.processed_at >= since), next_page: null };
+      },
+    },
+  });
+  const first = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: null }, deps);
+  assert.deepEqual([first.poll.run.status, first.poll.done], ["failed", false]);
+  const second = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor: first.poll.cursor }, deps);
+  assert.deepEqual([second.poll.run.status, second.poll.done], ["failed", true]);
+  assert.deepEqual(serviceRpc.called("ai_agent_runtime_run_update_v1").map((call) => call.args.p_patch.status), ["failed"]);
+});
+
+test("обход записал «готово» следом за новым сообщением: пока сессия работает, опрос не заканчивается", async () => {
+  let session = { ...SESSION_DONE, status: "running" };
+  const { ctx, deps, serviceRpc } = runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status: "completed" }), actions: [], drafts: [] } }) },
+    routes: {
+      "GET /v1/sessions/sesn_1": () => session,
+      "GET /v1/sessions/sesn_1/events": { data: [], next_page: null },
+    },
+  });
+  const cursor = Buffer.from(JSON.stringify({ t: t(5), ids: [], u: {}, n: 3 })).toString("base64url");
+  const waiting = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor }, deps);
+  assert.deepEqual([waiting.poll.run.status, waiting.poll.done, waiting.poll.pollAfterMs], ["running", false, 2000]);
+  // Сразу после idle статус сессии может запаздывать: в базу «running» не пишется.
+  assert.equal(serviceRpc.called("ai_agent_runtime_run_update_v1").length, 0);
+  session = claudeError(503, "overloaded_error", "later");
+  assert.equal((await pollAiAgentRun(ctx, { runId: RUN_ID, cursor }, deps)).poll.done, false, "не знаем — спросим ещё раз");
+  session = SESSION_DONE;
+  const over = await pollAiAgentRun(ctx, { runId: RUN_ID, cursor }, deps);
+  assert.deepEqual([over.poll.run.status, over.poll.done], ["completed", true]);
 });
 
 test("опрос: лимит расхода и остановка сотрудником ставят свои статусы; обрыв сессии — failed", async () => {
@@ -1028,6 +1078,26 @@ test("сверка: закрывает зависшие запуски по со
   clock += 61_000;
   await reconcileAiAgentRuns(ctx, {}, deps);
   assert.ok(service.calls.length + claude.calls.length > before);
+});
+
+test("сверка: ход с исчерпанными попытками закрывается ошибкой, а не «готово»", async () => {
+  resetAiAgentReconcileMemory();
+  const service = fakeRpc({
+    ai_agent_runtime_runs_open_v1: () => ({ data: [{ runId: RUN_A, agentKey: "director", sessionId: "sesn_a", status: "running", startedAt: t(1), lastReconciledAt: null }] }),
+    ai_agent_runtime_run_update_v1: () => ({ data: { ok: true } }),
+  });
+  const claude = fakeClaude({
+    "GET /v1/sessions/sesn_a": SESSION_DONE,
+    "GET /v1/sessions/:s/events": (call) => ({
+      data: call.queryAll.getAll("types[]").includes("agent.message") ? []
+        : [{ type: "session.status_idle", id: "i", processed_at: t(6), stop_reason: { type: "retries_exhausted" } }],
+      next_page: null,
+    }),
+  });
+  const { deps } = runtimeDeps({ claude, service, now: () => NOW });
+  await reconcileAiAgentRuns({ staffClient: fakeRpc({ ai_agents_list_v1: () => ({ data: { agents: [] } }) }).client, actor: actor() }, {}, deps);
+  const patch = service.called("ai_agent_runtime_run_update_v1")[0].args.p_patch;
+  assert.deepEqual([patch.status, patch.errorCode], ["failed", "retries_exhausted"]);
 });
 
 test("сверка: не бросает при сбоях и без ключа ничего не делает", async () => {

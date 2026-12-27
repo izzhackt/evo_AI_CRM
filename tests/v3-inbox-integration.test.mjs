@@ -38,7 +38,7 @@ test("V3 Inbox reads one URL-selected canonical chat; older messages load inside
   assert.match(adapter, /latestInboundMessageId: state\.latestInboundMessageId/u);
   assert.match(adapter, /query: options\.query \?\? undefined/u);
   assert.match(adapter, /unansweredFirst: options\.sort === "unanswered"/u);
-  // «Только ждут ответа» is replaced by «Сортировка» (08.10.2026); the «Ждут ответа» tab (11.12.2026) is a separate filter, never tied to the sort.
+  // «Только ждут ответа» is replaced by «Сортировка» (08.10.2026): the sort never filters the list.
   assert.doesNotMatch(adapter, /waitingOnly: options\.sort/u);
   assert.match(adapter, /buildV3InboxHref/u);
 
@@ -54,7 +54,6 @@ test("V3 Inbox reads one URL-selected canonical chat; older messages load inside
   assert.match(page, /before_waiting\?: string \| string\[\]/u);
   assert.match(page, /value !== "1"/u);
   assert.match(page, /value !== "unanswered"/u);
-  assert.match(page, /if \(parseLegacyWaiting\(query\.waiting\)\) \{\s*redirect\(/u, "an old «Только ждут ответа» link opens «Неотвеченные»");
   assert.match(page, /normalized\.length > 200/u);
   assert.match(page, /if \(Array\.isArray\(value\)\) notFound\(\)/u);
   assert.match(

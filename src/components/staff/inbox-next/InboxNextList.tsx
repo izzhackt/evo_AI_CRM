@@ -26,7 +26,6 @@ export function InboxNextList({ view, count }: Readonly<{ view: InboxView; count
   const title = view.queueNewestHref
     ? "На этой странице диалогов нет"
     : view.tab === "mine" && !view.searchQuery ? "За вами пока нет диалогов"
-    : view.tab === "waiting" && !view.searchQuery ? "Все клиенты получили ответ"
     : filtered ? "По выбранным условиям диалогов нет" : "Пока нет доступных диалогов";
   return (
     <section aria-label="Диалоги" className={cn("flex min-h-0 min-w-0 flex-col border-border @4xl:border-e", open && "@max-4xl:absolute @max-4xl:size-px @max-4xl:overflow-hidden")}>

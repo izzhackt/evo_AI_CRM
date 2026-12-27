@@ -66,6 +66,9 @@ const SOURCE_385 = readFileSync(new URL("../supabase/migrations/385_platform_lea
 const AUTO_SYNC_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agents_auto_sync.sql"));
 const SOURCE_AUTO_SYNC = readFileSync(new URL(`../supabase/migrations/${AUTO_SYNC_FILE[0]}`, import.meta.url), "utf8");
 const SUITE_322 = readFileSync(new URL("../supabase/tests/platform_ai_agents_daily_spend.sql", import.meta.url), "utf8");
+// «Одобрить и отправить» (27.12.2026): одна функция сотрудника. Файл ищется по имени — номер берётся свободный на момент слияния.
+const APPROVE_SEND_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_draft_approve_send.sql"));
+const SOURCE_APPROVE_SEND = readFileSync(new URL(`../supabase/migrations/${APPROVE_SEND_FILE[0]}`, import.meta.url), "utf8");
 // 382 adds the two dossier tools: two more rows of the registry, two more functions of schema platform, no replaced body.
 const SOURCE_382 = readFileSync(new URL("../supabase/migrations/382_platform_ai_agent_dossiers.sql", import.meta.url), "utf8");
 const DOSSIER_TOOLS = ["get_case_dossier", "get_lead_dossier"];
@@ -124,6 +127,9 @@ test("every RPC the contract names exists in the migration, in the right schema"
     [AI_AGENT_RUNTIME_RPC.syncStates, AI_AGENT_RUNTIME_RPC.syncClaim, AI_AGENT_RUNTIME_RPC.syncRelease].sort());
   assert.deepEqual([...created382].sort(), DOSSIER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), "382 adds exactly the two dossier functions");
   for (const name of created382) assert.ok(!created.has(name) && !created318.has(name), `${name} is new in 382`);
+  assert.equal(APPROVE_SEND_FILE.length, 1, "one approve-and-send migration");
+  const createdApproveSend = new Set([...SOURCE_APPROVE_SEND.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdApproveSend], [AI_AGENT_STAFF_RPC.draftApproveSend], "it adds exactly the approval that authorizes the send");
   for (const name of [
     ...Object.values(AI_AGENT_STAFF_RPC),
     ...Object.values(AI_AGENT_RUNTIME_RPC),
@@ -131,7 +137,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
     ...AI_AGENT_TOOLS.map((tool) => tool.rpc),
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
-      || created420.has(name) || createdAutoSync.has(name), `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420 or the auto-sync migration`);
+      || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name),
+      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync or the approve-and-send migration`);
   }
   // Nothing extra in the public schema: 9 + 14 + 3 + 24 functions in 317, the two environment-lease functions in 318.
   assert.equal(created.size, 9 + 14 + 3 + 24);

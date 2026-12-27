@@ -4946,6 +4946,31 @@ SQL
       exit 1
     fi
   fi
+  # «Одобрить и отправить» (27.12.2026): одобрение черновика агента — обычная ручная отправка утвердившего. Matched by
+  # name, not number. A second apply refuses (a481_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_draft_approve_send.sql ]]; then
+    draft_send_again_log="$(mktemp -t evo-draft-send-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$draft_send_again_log" 2>&1; then
+      echo "the approve-and-send migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a481_already_applied" "$draft_send_again_log"; then
+      echo "a second apply of the approve-and-send migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$draft_send_again_log" >&2
+      exit 1
+    fi
+    rm -f "$draft_send_again_log"
+    draft_send_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_draft_approve_send.sql </dev/null)"
+    printf '%s\n' "$draft_send_log"
+    if ! grep -q 'A481_DRAFT_APPROVE_SEND_SUITE_PASSED' <<<"$draft_send_log"; then
+      echo "platform_ai_agent_draft_approve_send.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «ИИ-агенты»: три мелкие правки по ревью #1290 (migration 318, PLAN_CHANGES 23.10.2026). Matched by name,
   # not number. Right after the migration: a second apply refuses (a318_already_applied), then the suite,
   # insisting on its marker. The suite proves: the posture of what 318 adds; a failed or pending re-sync does

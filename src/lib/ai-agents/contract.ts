@@ -192,6 +192,10 @@ export const AI_AGENT_DRAFT_FAILURE_LABELS: Readonly<Record<string, string>> = {
   provider_error: "Ошибка WhatsApp",
   sender_unavailable: "Отправитель не может писать в этот чат",
   receive_only: "WhatsApp подключён только на чтение — ответ отправит сотрудник вручную",
+  duplicate_unresolved: "Такой же ответ ещё отправляется из этого чата — проверьте чат",
+  already_sent: "Такой ответ уже есть в чате",
+  text_too_long: "Ответ длиннее 3000 знаков — сократите",
+  not_sent: "Сообщение не ушло — проверьте чат",
 };
 
 export const AI_AGENT_DIGEST_KINDS = ["weekly", "daily", "alert", "note"] as const;
@@ -296,6 +300,8 @@ export const AI_AGENT_STAFF_RPC = {
   runGet: "ai_agents_run_get_v1",
   draftsList: "ai_agents_drafts_list_v1",
   draftDecide: "ai_agents_draft_decide_v1",
+  /** Одобрение: то же решение и, для WhatsApp, разрешение отправки от имени утвердившего (481). */
+  draftApproveSend: "ai_agents_draft_approve_send_v1",
   digestsList: "ai_agents_digests_list_v1",
   runAuthorize: "ai_agents_run_authorize_v1",
 } as const;

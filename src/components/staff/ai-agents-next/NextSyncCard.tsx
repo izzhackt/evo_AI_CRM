@@ -21,13 +21,13 @@ const SYNC_TONE: Readonly<Record<AiAgentSyncInfo["status"], "neutral" | "warn" |
  * неотправленных изменениях и отсутствии ключа остаются на виду. Серверное действие то же (`syncAiAgentAction`).
  * `idField` — поле «ID агента в Claude» от «Настроек» (его значение — часть их формы): стоит первым в панели на месте строки «Агент в Claude».
  */
-export type NextSyncCardProps = Readonly<{ agentKey: AiAgentKey; sync: AiAgentSyncInfo; needsSync: boolean; runtimeConfigured: boolean; hasInstructions: boolean; canEdit: boolean; now: string; idField?: React.ReactNode }>;
+export type NextSyncCardProps = Readonly<{ agentKey: AiAgentKey; sync: AiAgentSyncInfo; enabled: boolean; needsSync: boolean; runtimeConfigured: boolean; hasInstructions: boolean; canEdit: boolean; now: string; idField?: React.ReactNode }>;
 
-export function NextSyncCard({ agentKey, sync, needsSync, runtimeConfigured, hasInstructions, canEdit, now, idField }: NextSyncCardProps) {
+export function NextSyncCard({ agentKey, sync, enabled, needsSync, runtimeConfigured, hasInstructions, canEdit, now, idField }: NextSyncCardProps) {
   const run = useAgentsAction(syncAiAgentAction);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const blocked = !runtimeConfigured || !hasInstructions || !canEdit || run.pending || !run.ready;
-  const problem = aiAgentSyncProblemText(sync);
+  const problem = aiAgentSyncProblemText(sync, enabled);
   const line = problem ?? (sync.status === "ok" && sync.syncedAt ? `${formatDateTimeRu(sync.syncedAt, now)}${sync.agentVersion !== null ? ` · версия ${sync.agentVersion}` : ""}` : "Агент ещё не создан в Claude.");
   return (
     <div data-testid="v3-aia-sync-panel">

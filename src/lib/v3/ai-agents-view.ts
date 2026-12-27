@@ -367,23 +367,39 @@ export function aiAgentIsRunnable(sync: AiAgentSyncInfo): boolean {
 }
 
 /**
- * Строка о незавершённой или неудавшейся синхронизации у включённого агента; null — нечего сказать. Причина — только
+ * Строка о незавершённой или неудавшейся синхронизации у агента; null — нечего сказать. Причина — только
  * словами `aiAgentSyncErrorReason`: технический текст Claude (`authentication_error … invalid x-api-key`) остаётся в БД.
+ * `autoRetries` — агент включён: CRM сама повторит отправку (автосинхронизация берёт только включённых), и просить
+ * об этом человека не нужно.
  */
-export function aiAgentSyncProblemText(sync: AiAgentSyncInfo): string | null {
+export function aiAgentSyncProblemText(sync: AiAgentSyncInfo, autoRetries = false): string | null {
   if (sync.status !== "error" && sync.status !== "pending") return null;
   const runnable = aiAgentIsRunnable(sync);
   const version = sync.agentVersion !== null ? ` (версия ${sync.agentVersion})` : "";
   if (sync.status === "error") {
     const reason = aiAgentSyncErrorReason(sync.error);
     const head = `Синхронизация с Claude не удалась${reason ? `: ${reason}` : ""}.`;
+    const next = autoRetries ? "CRM повторит отправку сама." : "Повторите синхронизацию.";
     return runnable
-      ? `${head} Агент продолжает работать по прежней настройке${version}. Повторите синхронизацию.`
-      : `${head} Агент не запустится, пока синхронизация не пройдёт.`;
+      ? `${head} Агент продолжает работать по прежней настройке${version}. ${next}`
+      : `${head} Агент не запустится, пока синхронизация не пройдёт.${autoRetries ? ` ${next}` : ""}`;
   }
+  const next = autoRetries ? "CRM доведёт её сама." : "повторите синхронизацию, если она сейчас не идёт.";
   return runnable
-    ? `Синхронизация с Claude не завершена. Агент работает по прежней настройке${version}; повторите синхронизацию, если она сейчас не идёт.`
-    : "Синхронизация с Claude не завершена, агент пока не запустится. Повторите синхронизацию, если она сейчас не идёт.";
+    ? `Синхронизация с Claude не завершена. Агент работает по прежней настройке${version}; ${next}`
+    : `Синхронизация с Claude не завершена, агент пока не запустится. ${next[0].toUpperCase()}${next.slice(1)}`;
+}
+
+/**
+ * Итог сохранения, когда в Claude отправить не вышло. Включённого агента досылает автосинхронизация (раз в 5 минут, после
+ * неудач реже); выключенного она не берёт — изменение уйдёт при включении. Само выключение должно дойти до Claude (пауза
+ * расписания), поэтому там повтор остаётся ручным.
+ */
+export function aiAgentNotSentMessage({ code, enabled, disabledNow }: Readonly<{ code: string; enabled: boolean; disabledNow: boolean }>): string {
+  if (code === "instructions_empty") return `Сохранено, но в Claude не отправлено. ${aiAgentsErrorCopy(code)}`;
+  const head = "Сохранено, но в Claude пока не отправлено";
+  if (disabledNow) return `${head}: ${aiAgentsErrorCopy(code).replace(/\.$/u, "")}. Повторите в «Настройках → Синхронизация».`;
+  return `${head}. ${enabled ? "CRM повторит отправку сама." : "CRM отправит изменение, когда агента включат."}`;
 }
 
 /**
@@ -545,7 +561,7 @@ export type MdInline =
   | Readonly<{ t: "code"; text: string }>
   | Readonly<{ t: "link"; href: string; children: readonly MdInline[] }>;
 export type MdBlock =
-  | Readonly<{ t: "heading"; level: 2 | 3 | 4; children: readonly MdInline[] }>
+  | Readonly<{ t: "heading"; level: 2 | 3 | 4; line: number; children: readonly MdInline[] }>
   | Readonly<{ t: "paragraph"; children: readonly MdInline[] }>
   | Readonly<{ t: "list"; ordered: boolean; items: readonly (readonly MdInline[])[] }>
   | Readonly<{ t: "quote"; children: readonly MdInline[] }>
@@ -606,7 +622,7 @@ export function parseMarkdown(source: string): readonly MdBlock[] {
     if (line.trim() === "") { flushParagraph(); continue; }
     if ((match = /^(#{1,4})\s+(.+?)\s*#*\s*$/u.exec(line))) {
       flushParagraph();
-      blocks.push({ t: "heading", level: Math.min(4, Math.max(2, match[1].length + 1)) as 2 | 3 | 4, children: parseMarkdownInline(match[2]) });
+      blocks.push({ t: "heading", level: Math.min(4, Math.max(2, match[1].length + 1)) as 2 | 3 | 4, line: i, children: parseMarkdownInline(match[2]) });
       continue;
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/u.test(line)) { flushParagraph(); blocks.push({ t: "rule" }); continue; }
@@ -647,6 +663,17 @@ export function parseMarkdown(source: string): readonly MdBlock[] {
   }
   flushParagraph();
   return blocks;
+}
+
+const inlineText = (nodes: readonly MdInline[]): string =>
+  nodes.map((node) => (node.t === "text" || node.t === "code" ? node.text : inlineText(node.children))).join("");
+
+/** Заголовок правил для оглавления: уровень, текст без разметки и номер строки в исходном тексте (с нуля). */
+export type MdHeading = Readonly<{ level: 2 | 3 | 4; line: number; text: string }>;
+
+/** Заголовки текста по порядку — из того же разбора, что и сам текст на экране. */
+export function markdownHeadings(source: string): readonly MdHeading[] {
+  return parseMarkdown(source).flatMap((block) => (block.t === "heading" ? [{ level: block.level, line: block.line, text: inlineText(block.children) }] : []));
 }
 
 /* ------------------------------------------------------------ хроника агента */
@@ -1171,6 +1198,7 @@ export function runErrorWords(code: string | null, message?: string | null): str
 export const AI_AGENTS_ERROR_COPY: Readonly<Record<string, string>> = {
   forbidden: "Нет права на это действие.",
   not_run_owner: "Остановить или продолжить поручение могут только его автор и администратор.",
+  rules_rejected: "Правила изменились, а этот чат их не принимает — начните новый чат.",
   preview_read_only: "В просмотре роли действия отключены.",
   api_key_missing: "Ключ Claude API не задан в CRM — его добавляет администратор.",
   agent_disabled: "Агент выключен — включите его в настройках.",

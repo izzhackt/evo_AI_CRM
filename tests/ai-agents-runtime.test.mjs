@@ -772,6 +772,65 @@ test("продолжение разговора: сессия idle получа�
   assert.equal((await followUpAiAgentRun(denied.ctx, { runId: RUN_ID, text: "Ещё", requestId: REQ_ID }, denied.deps)).code, "forbidden");
 });
 
+/** Открытый чат: сессия помнит правила на момент создания и присланные позже; в CRM лежит `saved`. */
+function talkWithRules({ started = "Старые правила.", saved, sent = null, post = { data: [] }, rulesRead } = {}) {
+  const setup = runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status: "completed" }), actions: [], drafts: [] } }) },
+    service: { ai_agent_runtime_get_v1: rulesRead ?? (() => ({ data: { instructionsOverride: saved } })) },
+    routes: {
+      "GET /v1/sessions/sesn_1": { id: "sesn_1", status: "idle", agent: { system: started } },
+      "GET /v1/sessions/sesn_1/events": { data: sent ? [sent] : [], next_page: null },
+      "POST /v1/sessions/sesn_1/events": post,
+    },
+  });
+  return {
+    ...setup,
+    say: (text = "Ещё вопрос") => followUpAiAgentRun(setup.ctx, { runId: RUN_ID, text, requestId: REQ_ID }, setup.deps),
+    posted: () => setup.claude.callsFor("POST", "/v1/sessions/sesn_1/events").map((call) => call.body.events),
+  };
+}
+
+test("правила поправили посреди разговора: новая редакция уходит вместе со следующим сообщением, один раз и без правил в журнале", async () => {
+  const first = talkWithRules({ saved: "Новые правила." });
+  assert.deepEqual(await first.say(), { ok: true });
+  const [events] = first.posted();
+  assert.deepEqual(events.map((event) => event.type), ["user.message", "system.message"], "system.message — последним, сразу после сообщения");
+  const update = events[1];
+  assert.ok(update.content[0].text.endsWith("Новые правила."), update.content[0].text);
+  const listed = first.claude.callsFor("GET", "/v1/sessions/sesn_1/events")[0].queryAll;
+  assert.deepEqual([listed.getAll("types[]"), listed.get("order"), listed.get("limit")], [["system.message"], "desc", "1"]);
+  assert.ok(!JSON.stringify(first.logs).includes("Новые правила"), "текст правил в журнал не попадает");
+
+  const again = talkWithRules({ saved: "Новые правила.", sent: update });
+  assert.deepEqual(await again.say(), { ok: true });
+  assert.deepEqual(again.posted()[0].map((event) => event.type), ["user.message"], "сессия уже получила эту редакцию");
+
+  // Вернули прежний текст — действующей всё ещё числится присланная редакция, прежнюю надо прислать заново.
+  const back = talkWithRules({ saved: "Старые правила.", sent: update });
+  assert.deepEqual(await back.say(), { ok: true });
+  assert.ok(back.posted()[0][1].content[0].text.endsWith("Старые правила."));
+});
+
+test("правила не менялись — только сообщение; CRM не прочитала правила — не отправляем; Claude не принял новые — чат не идёт по старым", async () => {
+  const same = talkWithRules({ started: "Правила.\nВторая строка.\n", saved: "Правила.\r\nВторая строка." });
+  assert.deepEqual(await same.say(), { ok: true });
+  assert.deepEqual(same.posted()[0].map((event) => event.type), ["user.message"], "разница в переносах и хвосте — не правка");
+
+  const blind = talkWithRules({ rulesRead: () => ({ error: { code: "XX000", message: "oops" } }) });
+  const unread = await blind.say();
+  assert.deepEqual([unread.ok, unread.code], [false, "unavailable"]);
+  assert.equal(blind.posted().length, 0);
+
+  const rejected = talkWithRules({ saved: "Новые правила.", post: claudeError(400, "invalid_request_error", "system.message is not accepted") });
+  const refused = await rejected.say();
+  assert.deepEqual([refused.ok, refused.code], [false, "rules_rejected"]);
+  assert.equal(rejected.serviceRpc.called("ai_agent_runtime_run_update_v1").length, 0, "запуск не помечен работающим");
+
+  // Тот же 400 без новых правил — обычная ошибка Claude.
+  const plain = talkWithRules({ saved: "Старые правила.", post: claudeError(400, "invalid_request_error", "bad") });
+  assert.equal((await plain.say()).code, "anthropic_error");
+});
+
 test("остановка: user.interrupt уходит в сессию запуска", async () => {
   const { claude, deps, ctx } = runSetup({ routes: { "POST /v1/sessions/sesn_1/events": { data: [] } } });
   assert.deepEqual(await interruptAiAgentRun(ctx, { runId: RUN_ID }, deps), { ok: true });

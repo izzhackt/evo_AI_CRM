@@ -30,6 +30,7 @@ import {
   aiAgentConsoleRestore,
   aiAgentIsRunnable,
   aiAgentNeedsSync,
+  aiAgentNotSentMessage,
   aiAgentRunIsActive,
   aiAgentStateChip,
   aiAgentSyncProblemText,
@@ -70,6 +71,7 @@ import {
   parseDigestMetrics,
   parseMarkdown,
   parseMarkdownInline,
+  markdownHeadings,
   plainPreview,
   relativeTimeRu,
   runErrorWords,
@@ -82,6 +84,7 @@ import {
   successShare,
   toolErrorWords,
 } from "../src/lib/v3/ai-agents-view.ts";
+import { lineOffset } from "../src/components/staff/ai-agents-next/rules-field.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path) => readFileSync(root(path), "utf8");
@@ -227,6 +230,27 @@ test("безопасный Markdown: известные блоки, ссылки
   assert.equal(inline.find((node) => node.t === "link").href, "https://crm.example/x");
   assert.ok(inline.some((node) => node.t === "text" && node.text.includes("<img src=x onerror=alert(1)>")), "HTML — обычный текст");
   assert.ok(!JSON.stringify(inline).includes("javascript:alert(1)\"") || !inline.some((node) => node.t === "link" && /javascript/u.test(node.href)));
+});
+
+test("оглавление правил: заголовки по порядку, со строкой источника и без разметки; в блоке кода заголовков нет", () => {
+  const source = "# Часть\n\nтекст\n\n## Раздел **жирный** и `код`\n\n```\n## не заголовок\n```\n### Подраздел";
+  assert.deepEqual(markdownHeadings(source), [
+    { level: 2, line: 0, text: "Часть" },
+    { level: 3, line: 4, text: "Раздел жирный и код" },
+    { level: 4, line: 9, text: "Подраздел" },
+  ]);
+  // Переход к разделу в поле правки: сколько знаков стоит перед строкой.
+  assert.equal(lineOffset(source, 0), 0);
+  assert.equal(source.slice(lineOffset(source, 4)).startsWith("## Раздел"), true);
+});
+
+test("сохранено, но в Claude не ушло: что дальше — по тому, досылает ли CRM сама", () => {
+  const message = (args) => aiAgentNotSentMessage({ code: "anthropic_error", enabled: true, disabledNow: false, ...args });
+  assert.match(message({}), /^Сохранено.*CRM повторит отправку сама\.$/u);
+  assert.match(message({ enabled: false }), /когда агента включат/u);
+  // Выключение должно дойти до Claude (пауза расписания), а выключенных автосинхронизация не берёт — повтор ручной.
+  assert.match(message({ enabled: false, disabledNow: true }), /Повторите в «Настройках/u);
+  assert.match(message({ code: "instructions_empty" }), /Правил пока нет/u);
 });
 
 test("хроника: результат склеивается со своим вызовом, статусы схлопываются, расход не показывается", () => {
@@ -551,6 +575,12 @@ test("агента можно запускать, пока у него есть 
   );
   assert.match(aiAgentSyncProblemText(sync({ status: "pending" })) ?? "", /не завершена\. Агент работает по прежней настройке \(версия 3\)/u);
   assert.match(aiAgentSyncProblemText(sync({ status: "pending", agentVersion: null })) ?? "", /агент пока не запустится/u);
+  // Включённого агента CRM досылает сама (27.12.2026): человека повторить не просят.
+  for (const state of [{ status: "error" }, { status: "error", agentVersion: null, claudeAgentId: null }, { status: "pending" }, { status: "pending", agentVersion: null }]) {
+    const text = aiAgentSyncProblemText(sync(state), true) ?? "";
+    assert.match(text, /CRM .*сама\./u, JSON.stringify(state));
+    assert.doesNotMatch(text, /[Пп]овторите/u, JSON.stringify(state));
+  }
 });
 
 test("страница агента: после неудачной повторной синхронизации «Поручить» открыто и показывает ошибку; без настройки в Claude — заперто", async () => {

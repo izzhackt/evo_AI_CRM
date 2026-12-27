@@ -33,7 +33,8 @@ export function StaffNext({ data, roles, organizationId, selectedMemberId }: Rea
   if (synced !== selectedMemberId) { setSynced(selectedMemberId); setOpenId(selectedMemberId ?? null); }
   const guard = useSheetGuard();
   const [departmentId, setDepartmentId] = useState("");
-  const [status, setStatus] = useState("");
+  // Ушедших (доступ заблокирован) по умолчанию не показываем: удалить запись нельзя, их показывает фильтр «Доступ».
+  const [status, setStatus] = useState("active");
   const lookup: StaffLookup = useMemo(() => ({
     departments: new Map(data.departments.map((department) => [department.id, department])),
     access: new Map(roles.members.map((member) => [member.membershipId, member])),

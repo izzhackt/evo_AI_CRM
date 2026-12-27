@@ -75,9 +75,11 @@ flow("settings-staff", async (env) => {
   await sheet(page).waitFor({ state: "visible" });
   report("settings-staff: Enter on the row button opens the sheet; the title takes focus", /Бекболот/u.test(await focusLabel(page) ?? "") || (await page.evaluate(() => document.activeElement?.closest("[data-slot=sheet-content]") !== null)), await focusLabel(page));
   await closeAndCheckFocus(env, page, "settings-staff keyboard", "Бекболот Примеров");
-  // Фильтр «Отдел».
+  // Фильтр «Отдел». Из двух человек отдела один заблокирован: по умолчанию его нет, «Любой доступ» его показывает.
   await page.getByLabel("Отдел", { exact: true }).selectOption({ label: "Продажи" });
-  report("settings-staff: the department filter leaves two people", (await page.locator("tbody tr").count()) === 2, await page.locator("tbody tr").count());
+  report("settings-staff: a blocked person is not listed by default", (await page.locator("tbody tr").count()) === 1, await page.locator("tbody tr").count());
+  await page.getByLabel("Доступ", { exact: true }).selectOption({ value: "" });
+  report("settings-staff: «Любой доступ» lists both people of the department", (await page.locator("tbody tr").count()) === 2, await page.locator("tbody tr").count());
   await page.getByLabel("Отдел", { exact: true }).selectOption({ value: "" });
   // «Пригласить сотрудника» — выезжающая панель (25.11.2026): форма в строке кнопок ломала раскладку.
   const invite = page.getByRole("button", { name: "Пригласить сотрудника" });

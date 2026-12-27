@@ -251,6 +251,7 @@ export default async function PipelinePart({
       <PipelineNextLazy
         count={board.truncated ? null : onScreen.length}
         actions={canCreateLead ? <ManualLeadTrigger compact /> : undefined}
+        canBroadcast={actor.systemRole === "admin" && !isStaffPreview(actor)}
         form={canCreateLead ? <ManualLeadForm requestId={randomUUID()} ownerId={actor.membershipId}
           owners={ownerRows.map(owner => ({ id: owner.membershipId, displayName: owner.displayLabel }))} /> : undefined}
         toolbar={toolbar}

@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 
 import { BoardColumnCard } from "@/components/staff/board-next/BoardColumnCard";
 import { BOARD_EMPTY } from "@/components/staff/board/Board";
+import { BroadcastStageRow } from "@/components/staff/pipeline-next/broadcast/BroadcastColumnParts";
 import { LeadCardNext } from "@/components/staff/pipeline-next/LeadCardNext";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
 import { PipelineStageList } from "@/components/staff/pipeline-next/PipelineStageList";
@@ -68,8 +69,8 @@ export function PipelineColumn({ column, spread, selectedId, showOwner, today, h
   );
   return (
     <section aria-label={stage.title} data-testid="v3-pipeline-column" data-stage={stage.key} className={cn("min-w-0", rows)}>
-      {spread ? <BoardColumnCard title={stage.title} count={inStage.length}>{list}</BoardColumnCard>
-        : <><PipelineColumnHead title={stage.title} count={inStage.length} />{list}</>}
+      {spread ? <BoardColumnCard title={stage.title} count={inStage.length}><BroadcastStageRow title={stage.title} leads={inStage} />{list}</BoardColumnCard>
+        : <><PipelineColumnHead title={stage.title} count={inStage.length} leads={inStage} />{list}</>}
     </section>
   );
 }

@@ -1191,6 +1191,20 @@ test("клиентов перезвонов читают с того, что в�
   assert.deepEqual([calls.length, new Set(items).size], [22, items.length], "каждый перезвон — один раз");
 });
 
+test("перезвон на будущий день тоже идёт на чтение клиента: в «Ближайших» строка не остаётся без имени", async () => {
+  const office = {
+    ...NOTHING,
+    staff: [
+      ...Array.from({ length: 6 }, (_, index) => work(index + 1, LEILA, `Сверка ${index}`, { dueOn: "2026-09-20" })),
+      work(41, MARAT, CALLBACK, { dueOn: "2026-09-28" }),
+    ],
+  };
+  const { board } = await pageOf(ADMIN, { office });
+  // Видимых строк — 5, все заняты просроченным: будущий перезвон всё равно в списке на чтение.
+  const later = todayItemsByView(board, TODAY, 5).filter((item) => item.band === "upcoming");
+  assert.deepEqual(later.map((item) => item.task.assigneeDisplayName), [MARAT.displayName]);
+});
+
 test("первая колонка названа тем, о ком строки открытого списка", async () => {
   for (const [who, asked, subject] of [
     [ADMIN, null, "Клиент"], [ADMIN, "sales", "Клиент"], [ADMIN, "admissions", "Студент"], [ADMIN, "work", "Задача"],

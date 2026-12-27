@@ -33,9 +33,11 @@ export function TodayNumbers({ bands, counts, group, onSelect }: Readonly<{
         const { icon: Icon, tone } = TILE[band];
         const { label, full } = TODAY_BAND_WORDS[band];
         const count = counts[band];
+        // Красное — только когда есть что просрочено: у нуля и у «—» значок обычный.
+        const iconTone = band === "overdue" && !count ? "bg-bg text-fg" : tone;
         const content = (
           <>
-            <span aria-hidden="true" className={cn("grid size-10 shrink-0 place-items-center rounded-card", tone)}><Icon size={20} strokeWidth={1.75} /></span>
+            <span aria-hidden="true" className={cn("grid size-10 shrink-0 place-items-center rounded-card", iconTone)}><Icon size={20} strokeWidth={1.75} /></span>
             <span className="min-w-0">
               <span className="block truncate t-label text-fg-2">{label}</span>
               <span className="v3-soft-figure block tabular-nums">

@@ -18,7 +18,7 @@ export type CardRow = { id: string; cells: readonly CardCell[]; onOpen?: () => v
  * пропускает нажатие строки таблицы (`INTERACTIVE` в `DataTableParts`). Кнопка не оборачивает ячейки:
  * вложенных интерактивных элементов нет, ссылка в ячейке не открывает запись, действие не нажимает карточку.
  */
-const INTERACTIVE_AUTO = "[&_:is(a,button,input,select,textarea,label,[role=checkbox],[role=switch],[role=menuitem])]:pointer-events-auto";
+const INTERACTIVE_AUTO = "[&_:is(a,button,input,select,textarea,label,summary,details,[role=checkbox],[role=switch],[role=menuitem])]:pointer-events-auto";
 
 const labelOf = (cell: CardCell) => {
   const header = cell.column.columnDef.header;

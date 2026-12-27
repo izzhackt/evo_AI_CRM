@@ -321,9 +321,30 @@ test("мышь по строке ставит фокус на кнопку за�
   assert.deepEqual(seen, [["[data-row-open],[data-queue-open]", { preventScroll: true }]], "кнопка «Открыть: …» или ссылка-название; страница не прокручивается");
   assert.doesNotThrow(() => focusRecordOpener(null));
   assert.doesNotThrow(() => focusRecordOpener({ querySelector: () => null }), "в записи нет кнопки — ничего не делаем");
-  // Строка таблицы зовёт это перед `onOpen`, но не для нажатия на ссылку, кнопку или поле внутри неё.
-  assert.match(read("src/components/kit/DataTableParts.tsx"), /if \(\(event\.target as HTMLElement\)\.closest\(INTERACTIVE\)\) return;\s*focusRecordOpener\(event\.currentTarget\);\s*onOpen\(\);/);
   assert.match(read("src/components/kit/DataTableCards.tsx"), /focusRecordOpener\(event\.currentTarget\.parentElement\); row\.onOpen\?\.\(\);/);
+});
+
+test("нажатие по строке: открывает запись, кроме кнопки, поля и раскрытия внутри самой строки", () => {
+  const { DataTableBodyRow } = loader()("src/components/kit/DataTableParts.tsx");
+  let opened = 0;
+  const row = DataTableBodyRow({ cells: [], label: "Заявка", onOpen: () => { opened += 1; }, renderCell: () => null });
+  // Узел дерева: `closest` и `contains` как в браузере, селектор — только имена тегов.
+  const up = (node) => (node ? [node, ...up(node.parent)] : []);
+  const el = (tag, parent = null) => {
+    const node = { tag, parent, querySelector: () => null };
+    node.closest = (selector) => up(node).find((item) => selector.split(",").includes(item.tag)) ?? null;
+    node.contains = (other) => up(other).includes(node);
+    return node;
+  };
+  const click = (target, tr) => { const before = opened; row.props.onClick({ target, currentTarget: tr }); return opened - before; };
+  const tr = el("tr"), cell = el("td", tr), details = el("details", cell), form = el("form", details);
+  assert.equal(click(el("summary", details), tr), 0, "«Указать» раскрывает выбор, а не карточку");
+  assert.equal(click(el("div", form), tr), 0, "пустое место раскрытой формы");
+  assert.equal(click(el("button", form), tr), 0);
+  assert.equal(click(el("span", cell), tr), 1, "обычное место строки открывает");
+  // Таблица, свёрнутая целиком в раскрытие: строки нажимаются как обычно.
+  const wrapped = el("tr", el("details"));
+  assert.equal(click(el("span", el("td", wrapped)), wrapped), 1);
 });
 
 test("DetailSheet: Shift+Tab с названия панели идёт на последний управляемый элемент панели (Radix круг от названия не замыкает)", () => {

@@ -67,7 +67,7 @@ export type AdmissionsPipelineConfig = Readonly<{
   /** Шаг, с которого начинается дело, заведённое из CRM. Всегда есть на доске. */
   entryStage: AdmissionsPipelineStage;
   steps: readonly AdmissionsPipelineStep[];
-  /** Подпись колонки с делами, завершёнными «Поступил» (26.12.2026); null — на этой доске такой колонки нет. */
+  /** Подпись последней колонки с делами, завершёнными «Поступил» (27.12.2026 — на каждой доске); null — в файле её нет. */
   completedColumn: string | null;
 }>;
 
@@ -141,8 +141,7 @@ export function parseAdmissionsPipelineFile(value: unknown, key: string): Admiss
   const entry = strictOneOf(ctx, root.entryStage, "$.entryStage", ADMISSIONS_PIPELINE_STAGES);
   if (!seenKeys.has(entry)) ctx.fail("$.entryStage", "not a step of this board");
   const completedColumn = root.completedColumn === undefined ? null : columnLabel(ctx, root.completedColumn, "$.completedColumn");
-  // Колонка завершённых — не на доске «Все страны»; её подпись не повторяет подпись шага.
-  if (completedColumn !== null && (general || seenLabels.has(completedColumn))) ctx.fail("$.completedColumn", "not allowed here");
+  if (completedColumn !== null && seenLabels.has(completedColumn)) ctx.fail("$.completedColumn", "repeats a step label");
   return Object.freeze({
     direction: general ? null : (direction as AdmissionsPipelineDirection),
     entryStage: entry,
@@ -184,7 +183,7 @@ export function entryStage(direction?: string | null): AdmissionsPipelineStage {
   return admissionsPipelineConfig(direction).entryStage;
 }
 
-/** Подпись колонки «завершённые «Поступил»» доски направления; null — колонки нет (26.12.2026). */
+/** Подпись колонки «завершённые «Поступил»» доски направления, «Европы» и «Все страны» (общий файл); null — колонки нет. */
 export function completedColumnLabel(direction?: string | null): string | null {
   return admissionsPipelineConfig(direction).completedColumn;
 }

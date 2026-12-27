@@ -211,7 +211,7 @@ test("«Воронка поступления»: одна доска без вк
   }
   const next = mainOf(nextBoards.get("next-admissions"));
   assert.doesNotMatch(next, /aria-label="Разделы воронки поступления"/u, "вкладок «Поступление» и «Виза и выезд» нет");
-  assert.equal(all(next, /data-student-case-id="([^"]+)"/gu).length, 12, "все двенадцать дел — на одной доске, и в шагах визы и выезда тоже");
+  assert.equal(count(next, /data-testid="v3-admissions-pipeline-card"/gu), 12, "все двенадцать дел — на одной доске, и в шагах визы и выезда тоже");
   assert.equal(count(next, RED), 1);
   assert.match(text(next), /Добавить студента/u);
   assert.doesNotMatch(text(next), /на проверку/u, "очередей проверки в шапке больше нет (EVO Docs убран, 17.11.2026)");
@@ -245,8 +245,20 @@ test("«Воронка поступления» Малайзии (26.12.2026): �
   assert.ok(menuItems(board) > 0);
   assert.equal(menuItems(nextBoards.get("next-admissions-my-staff")), 0);
   assert.match(nextBoards.get("next-admissions-my-staff"), /data-testid="v3-admissions-completed-column"/u, "колонку он видит");
-  // «Все страны» и Китай — без колонки.
-  for (const name of ["next-admissions", "next-admissions-cn"]) assert.doesNotMatch(nextBoards.get(name), /v3-admissions-completed-column/u, name);
+});
+
+test("«Успешно завершённые» (27.12.2026) — последняя колонка на каждой доске: только дела её страны, точка цвета колонки, число студентов сверху — дела в работе", () => {
+  for (const [name, completedCases] of [["next-admissions-cn", 1], ["next-admissions-cz", 1], ["next-admissions-my", 2], ["next-admissions-europe", 1], ["next-admissions", 4]]) {
+    const board = mainOf(nextBoards.get(name));
+    const kinds = all(board, /<section[^>]*data-testid="v3-admissions-(pipeline|completed)-column"/gu);
+    assert.equal(kinds.at(-1), "completed", `${name}: последняя`);
+    assert.equal(kinds.filter((kind) => kind === "completed").length, 1, name);
+    const completed = sectionOf(board, 'data-testid="v3-admissions-completed-column"');
+    assert.equal(count(completed, /data-testid="v3-admissions-completed-card"/gu), completedCases, name);
+    // У Чехии шага «Прибыл» нет: точка всё равно цвета колонки, а не соседнего шага.
+    const band = /data-stage-tone="([^"]+)"/u.exec(completed)?.[1];
+    assert.deepEqual([...new Set(all(completed, /data-stage-tone="([^"]+)" data-testid="v3-admissions-card-stage"/gu))], [band], name);
+  }
 });
 
 test("«Воронка поступления» на телефоне: этап из адреса `?stage=` открыт и выбран в «Этапе» — и «Успешно завершённые» тоже", () => {
@@ -261,7 +273,8 @@ test("«Воронка поступления» на телефоне: этап 
 });
 
 test("«Воронка поступления»: общее число студентов сверху совпадает со всеми делами под фильтром, включая скрытые за «Показать ещё»", () => {
-  const cards = (html) => all(html, /data-student-case-id="([^"]+)"/gu).length;
+  // Дела в работе: завершённые (своя колонка, 27.12.2026) в число сверху не входят.
+  const cards = (html) => count(html, /data-testid="v3-admissions-pipeline-card" data-student-case-id="/gu);
   const visibleCards = (html) => count(html, /data-testid="v3-admissions-pipeline-card"/gu);
   const total = (html) => {
     const at = html.indexOf('data-testid="v3-admissions-student-count"');
@@ -813,7 +826,7 @@ test("«Воронка поступления» (04.12.2026): у каждой к
       const stage = /data-stage="([^"]+)"/u.exec(tag)?.[1];
       assert.equal(/data-stage-tone="([^"]+)"/u.exec(tag)?.[1], stage, `${name}: цвет колонки — её этап`);
     }
-    assert.equal((html.match(/class="[^"]*v3-stage-band/gu) ?? []).length, columns.length, `${name}: полоса у каждой колонки`);
+    assert.equal((html.match(/class="[^"]*v3-stage-band/gu) ?? []).length, columns.length + 1, `${name}: полоса у каждой колонки — и у «Успешно завершённых»`);
     // Карточка: точка цвета её колонки (этап так, как его показывает доска направления), без слов только для читалки.
     for (const [, columnStage, body] of html.matchAll(/data-testid="v3-admissions-pipeline-column" data-stage="([^"]+)"([\s\S]*?)(?=data-testid="v3-admissions-pipeline-column"|$)/gu)) {
       for (const [, cardTone] of body.matchAll(/data-stage-tone="([^"]+)" data-testid="v3-admissions-card-stage"/gu)) {
@@ -822,6 +835,6 @@ test("«Воронка поступления» (04.12.2026): у каждой к
     }
     assert.doesNotMatch(html, /Этап: /u, `${name}: точка ничего не говорит словами — этап назван колонкой`);
   }
-  const dots = (nextBoards.get("next-admissions").match(/data-testid="v3-admissions-card-stage"/gu) ?? []).length;
-  assert.equal(dots, (nextBoards.get("next-admissions").match(/data-testid="v3-admissions-pipeline-card"/gu) ?? []).length, "точка у каждой карточки");
+  const board = nextBoards.get("next-admissions");
+  assert.equal(count(board, /data-testid="v3-admissions-card-stage"/gu), count(board, /data-testid="v3-admissions-(?:pipeline|completed)-card"/gu), "точка у каждой карточки");
 });

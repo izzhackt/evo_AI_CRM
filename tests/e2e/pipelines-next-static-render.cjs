@@ -82,7 +82,7 @@ async function main() {
     const visible = (element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden"; };
     // Имя в карточке — ссылка, растянутая на всю карточку (`after:inset-0`): целью служит карточка, её размер проверяется отдельно.
     return [...document.querySelectorAll(`${root} a, ${root} button, ${root} select, ${root} input:not([type=hidden]):not([type=radio]):not([type=checkbox])`)]
-      .filter((element) => visible(element) && !element.matches("[aria-label^=Пояснение], [data-lead-link], [data-testid=v3-admissions-pipeline-card] > p a") && !element.closest("[data-testid=v3-pipeline-card], [data-testid=v3-admissions-pipeline-card]") || element.matches("[data-testid=v3-admissions-pipeline-card] button"))
+      .filter((element) => visible(element) && !element.matches("[aria-label^=Пояснение], [data-lead-link], [data-testid=v3-admissions-pipeline-card] > p a") && !element.closest("[data-testid=v3-pipeline-card], [data-testid=v3-admissions-pipeline-card], [data-testid=v3-admissions-completed-card]") || element.matches("[data-testid=v3-admissions-pipeline-card] button"))
       .filter((element) => visible(element))
       .map((element) => ({ text: (element.textContent || element.getAttribute("aria-label") || element.tagName).trim().slice(0, 30), h: Math.round(element.getBoundingClientRect().height), w: Math.round(element.getBoundingClientRect().width) }))
       .filter((box) => box.h < 44 || box.w < 44 && !box.text);
@@ -462,6 +462,28 @@ async function main() {
       await context.close();
     }
 
+    // 7a. «Успешно завершённые» — последняя колонка у каждой страны и «Европы» (27.12.2026): в одном ряду с этапами, до неё можно долистать.
+    for (const country of ["CN", "CZ", "EUROPE"]) {
+      const { context, page, errors } = await open(`/admissions-pipeline?country=${country}`, "d1440");
+      const last = await page.evaluate(() => {
+        const field = document.querySelector('[data-testid="v3-admissions-pipeline-board"] [role="group"]');
+        const columns = [...field.querySelectorAll(":scope > section")];
+        field.scrollLeft = field.scrollWidth;
+        const box = columns.at(-1).getBoundingClientRect();
+        return { last: columns.at(-1).dataset.testid, rows: new Set(columns.map((column) => Math.round(column.getBoundingClientRect().top))).size,
+          inView: box.right <= field.getBoundingClientRect().right + 1, width: Math.round(box.width),
+          cards: [...columns.at(-1).querySelectorAll('[data-testid="v3-admissions-completed-card"]')].map((card) => Math.round(card.getBoundingClientRect().height)) };
+      });
+      await shot(page, `admissions-completed-${country}-d1440`);
+      report(`admissions ${country}: the completed column is the last one, in the same row and reachable`, last.last === "v3-admissions-completed-column" && last.rows === 1
+        && last.inView && last.width >= 208 && last.cards.length > 0 && last.cards.every((height) => height >= 44), last);
+      const axe = await axeOf(page, "[data-testid=v3-admissions-pipeline]");
+      // Подсказка Next.js о логотипе (LCP) на почти пустой доске — не ошибка экрана.
+      const faults = errors.filter((message) => !message.includes("Largest Contentful Paint"));
+      report(`admissions ${country}: axe and console clean`, axe.length === 0 && faults.length === 0, { axe, faults });
+      await context.close();
+    }
+
     // 8a. Китайское дело на доске «Все страны»: шага «Подбор вузов» у Китая нет — карточка остаётся, сервер не зовётся, причина строкой.
     {
       const { context, page, errors } = await open("/admissions-pipeline", "d1440");
@@ -658,7 +680,7 @@ async function main() {
       await select.selectOption({ label: options[2] });
       await page.waitForFunction(() => location.search.includes("stage="));
       const stage = await page.evaluate(() => ({ url: location.search, visible: [...document.querySelectorAll('[data-testid="v3-admissions-pipeline-column"]')].filter((c) => c.getClientRects().length).map((c) => c.getAttribute("data-stage")), cards: [...document.querySelectorAll('[data-testid="v3-admissions-pipeline-card"]')].filter((c) => c.getClientRects().length).length }));
-      report("admissions phone: «Этап» select shows one stage and writes ?stage= to the URL", options.length === DEFAULT_STEPS.length && stage.visible.length === 1 && stage.url.includes("stage=documents") && stage.cards === 2, { options, stage });
+      report("admissions phone: «Этап» select shows one stage and writes ?stage= to the URL", options.length === DEFAULT_STEPS.length + 1 && stage.visible.length === 1 && stage.url.includes("stage=documents") && stage.cards === 2, { options, stage });
       await shot(page, "admissions-stage-m390", { fullPage: true });
       const menu = page.locator('[data-testid="v3-admissions-pipeline-card"]').filter({ visible: true }).first().locator("button[popovertarget]");
       await menu.click();

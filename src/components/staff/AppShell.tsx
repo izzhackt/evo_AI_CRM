@@ -20,7 +20,7 @@ import { isStaffPreview, staffHasPermission, staffHomeRoute } from "@/lib/platfo
 import type { StaffNotificationPage } from "@/lib/platform-staff-notifications-contract";
 import { logoutStaffAction, selectStaffRolePreviewAction } from "@/lib/staff-auth-actions";
 import { ViewAsBar } from "@/components/staff/view-as/ViewAsBar";
-import { ViewAsPicker, type ViewAsProps } from "@/components/staff/view-as/ViewAsPicker";
+import { ViewAsMenu, type ViewAsProps } from "@/components/staff/view-as/ViewAsMenu";
 import { EvoLogo } from "@/components/platform/brand/EvoLogo";
 import { Icon, type IconName } from "@/components/icons";
 import { cn } from "@/components/ui";
@@ -798,10 +798,10 @@ export function AppShell({
 
           {/* Аккаунт закреплён внизу и виден всегда: прокручивается список выше. */}
           <div data-shell-account="" className="shrink-0 border-t border-border">
-            {/* «Смотреть как» — только на ноутбуке (CRM desktop); во время просмотра вместо кнопки полоса над страницей. */}
-            {viewAs && viewAs.viewing === null ? (
+            {/* «Смотреть как» — только на ноутбуке (CRM desktop); остаётся и во время просмотра, чтобы сменить сотрудника. */}
+            {viewAs ? (
               <div className={cn("px-3 pt-2 max-md:hidden", rail && "md:px-2")}>
-                <ViewAsPicker groups={viewAs.groups} pickAction={viewAs.pickAction} trigger={
+                <ViewAsMenu people={viewAs.people} pickAction={viewAs.pickAction} trigger={
                   <button type="button" data-testid="view-as-open" className={cn(SEARCH_ROW, rail && "md:justify-center md:px-0")} {...hint("Смотреть как")}>
                     <Icon name="eye" size={18} className="shrink-0" />
                     <span className={cn("min-w-0 flex-1 truncate text-start", rail && "md:sr-only")}>Смотреть как</span>
@@ -883,7 +883,7 @@ export function AppShell({
         )}
       >
         {viewAs && viewAs.viewing !== null ? (
-          <ViewAsBar name={viewAs.viewing} groups={viewAs.groups} pickAction={viewAs.pickAction} exitAction={viewAs.exitAction} />
+          <ViewAsBar name={viewAs.viewing} exitAction={viewAs.exitAction} />
         ) : null}
         <div
           id={contentId}

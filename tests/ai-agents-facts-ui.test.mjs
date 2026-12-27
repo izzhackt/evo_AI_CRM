@@ -288,6 +288,53 @@ test("the save action: preview and malformed forms are refused before the databa
   assert.deepEqual(await saveCompanyFactAction(PREVIOUS, form(SAVE_FIELDS({ mark_verified: "0" }))), { status: "verification_required", requestId: ID(200) });
 });
 
+/** То, что браузер отправит с отрисованной формы: каждый элемент с `name` и его начальное значение (для этих форм без HTML-сущностей). */
+function submitted(markup) {
+  const data = new FormData();
+  for (const [, tag, attrs, body = ""] of markup.matchAll(/<(input|textarea|select)\b([^>]*)>(?:([\s\S]*?)<\/\1>)?/gu)) {
+    const attr = (source, name) => new RegExp(`(?:^|\\s)${name}="([^"]*)"`, "u").exec(source)?.[1];
+    const name = attr(attrs, "name");
+    if (!name) continue;
+    const chosen = /<option\b([^>]*\sselected=""[^>]*)>/u.exec(body)?.[1] ?? /<option\b([^>]*)>/u.exec(body)?.[1] ?? "";
+    data.append(name, tag === "input" ? attr(attrs, "value") ?? "" : tag === "textarea" ? body.replace(/^\n/u, "") : attr(chosen, "value") ?? "");
+  }
+  return data;
+}
+
+test("«Изменить», «Проверено» и «Добавить факт»: сервер принимает ровно те поля, которые отправляет отрисованная форма", async () => {
+  const { saveCompanyFactAction } = await actions();
+  const { html } = await view();
+  const fact = FACT(3);
+  const patch = { statementRu: fact.statementRu, statementKy: null, statementEn: null, source: fact.source, sourceRef: fact.sourceRef };
+  globalThis.__actor = ACTOR;
+  const send = async (data) => {
+    globalThis.__rpc = { calls: [], next: { data: { factId: ID(9), status: "saved", changed: ["statementRu"] }, error: null } };
+    const { status } = await saveCompanyFactAction(PREVIOUS, data);
+    return { status, args: globalThis.__rpc.calls[0]?.args };
+  };
+
+  const edit = submitted(html.form(fact));
+  edit.set("statement_ru", "Исправленный текст");
+  edit.set("mark_verified", "1");
+  const edited = await send(edit);
+  assert.equal(edited.status, "saved", "правка действующего факта сохраняется");
+  assert.equal(edited.args.p_fact_id, fact.id);
+  assert.deepEqual(edited.args.p_patch, { ...patch, statementRu: "Исправленный текст", markVerified: true }, "тему и аудиторию правка не меняет");
+
+  const verified = await send(submitted(html.verify(fact)));
+  assert.equal(verified.status, "saved");
+  assert.deepEqual(verified.args.p_patch, { ...patch, markVerified: true });
+
+  const create = submitted(html.form(null));
+  create.set("topic", "promise.test");
+  create.set("statement_ru", "Новый факт");
+  const created = await send(create);
+  assert.equal(created.status, "saved");
+  assert.equal(created.args.p_fact_id, null);
+  assert.equal(created.args.p_patch.topic, "promise.test");
+  assert.equal(created.args.p_patch.audience, "client");
+});
+
 test("the retire action is refused in preview, needs both ids and reports the database outcome", async () => {
   const { retireCompanyFactAction } = await actions();
   globalThis.__actor = { ...ACTOR, presentationRole: "sales" };
@@ -380,7 +427,10 @@ test("the forms: a new fact asks for topic and audience; an edit keeps them fixe
   assert.match(created, /Подтверждаю: факт проверен сегодня/u);
   const edit = strip(html.form(FACT(1, { statementKy: "Кыргызча", sourceRef: "ref" })));
   assert.match(edit, /data-testid="v3-company-fact-form"/u);
-  assert.doesNotMatch(edit, /name="topic"|name="audience"/u, "topic and audience of an existing fact are not editable");
+  for (const name of ["topic", "audience"]) {
+    const controls = edit.match(new RegExp(`<[^>]*\\bname="${name}"[^>]*>`, "gu"));
+    assert.deepEqual(controls, [`<input type="hidden" name="${name}" value=""/>`], `${name} of an existing fact is not editable`);
+  }
   assert.match(edit, /Курс SAT: группа и цена/u);
   assert.match(edit, new RegExp(`name="fact_id" value="${ID(1)}"`, "u"));
   assert.match(edit, /name="mark_verified" value="0"/u, "an edit starts unverified; the box is ticked when the text changes");

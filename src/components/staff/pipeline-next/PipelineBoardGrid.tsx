@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { useBroadcast } from "@/components/staff/pipeline-next/broadcast/broadcast-context";
+import { boardExtra } from "@/components/staff/pipeline-next/broadcast/broadcast-model";
 import type { PipelineStageKey } from "@/components/staff/pipeline-next/types";
 
 /**
@@ -22,9 +24,11 @@ export function PipelineBoardGrid({ focus, columns, chips, children }: Readonly<
   children: ReactNode;
 }>) {
   const all = focus === "all";
+  const broadcast = useBroadcast();
+  const extra = boardExtra({ strip: Boolean(broadcast?.run.current), bar: Boolean(broadcast?.picks.picking) });
   return (
-    <div role="group" aria-label="Воронка продаж" data-testid="v3-pipeline-board" data-focus={focus} style={{ "--board-cols": columns } as CSSProperties} tabIndex={all ? 0 : undefined}
-      className={all ? `${chips ? ABOVE_WITH_CHIPS : ABOVE} relative grid min-w-0 gap-6 @[43.75rem]:scroll-pt-20 @[43.75rem]:max-h-[max(24rem,calc(100dvh-var(--shell-top)-var(--shell-tabbar)-var(--board-above)))] @[43.75rem]:grid-rows-[auto_1fr] @[43.75rem]:gap-x-3 @[43.75rem]:gap-y-2 @[43.75rem]:overflow-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(15rem,1fr))]` : "grid min-w-0 gap-3"}>
+    <div role="group" aria-label="Воронка продаж" data-testid="v3-pipeline-board" data-focus={focus} style={{ "--board-cols": columns, "--board-extra": extra } as CSSProperties} tabIndex={all ? 0 : undefined}
+      className={all ? `${chips ? ABOVE_WITH_CHIPS : ABOVE} relative grid min-w-0 gap-6 @[43.75rem]:scroll-pt-20 @[43.75rem]:max-h-[max(24rem,calc(100dvh-var(--shell-top)-var(--shell-tabbar)-var(--board-above)-var(--board-extra,0px)))] @[43.75rem]:grid-rows-[auto_1fr] @[43.75rem]:gap-x-3 @[43.75rem]:gap-y-2 @[43.75rem]:overflow-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(15rem,1fr))]` : "grid min-w-0 gap-3"}>
       {children}
     </div>
   );

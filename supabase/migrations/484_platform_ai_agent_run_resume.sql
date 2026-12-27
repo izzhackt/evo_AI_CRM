@@ -1,4 +1,4 @@
--- 483 Чат ИИ-агента не зависает после «Стоп» или ошибки: остановленный (`interrupted`) и упавший (`failed`) запуск снова
+-- 484 Чат ИИ-агента не зависает после «Стоп» или ошибки: остановленный (`interrupted`) и упавший (`failed`) запуск снова
 -- можно перевести в «идёт» (жалоба владельца 27.12.2026: ответ в чате «Куратор Малайзия» иногда не появляется).
 --
 -- Почему зависало. Сотрудник пишет в тот же разговор, сообщение уходит в сессию Claude, а строка запуска в базе остаётся
@@ -18,19 +18,19 @@
 
 BEGIN;
 
-DO $a483_anchor$
+DO $a484_anchor$
 BEGIN
   IF to_regprocedure('platform.ai_agent_runtime_run_update_v1(uuid,uuid,jsonb)') IS NULL THEN
-    RAISE EXCEPTION 'a483_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a484_missing' USING ERRCODE = '55000';
   END IF;
   IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc AS p
       WHERE p.oid = 'platform.ai_agent_runtime_run_update_v1(uuid,uuid,jsonb)'::regprocedure)
       IS DISTINCT FROM '845c0a4c936ae9e7ff3c25f263955349' THEN
-    RAISE EXCEPTION 'a483_run_update_anchor_drift: the function is not the definition 483 was written against'
+    RAISE EXCEPTION 'a484_run_update_anchor_drift: the function is not the definition 484 was written against'
       USING ERRCODE = '55000';
   END IF;
 END
-$a483_anchor$;
+$a484_anchor$;
 
 CREATE OR REPLACE FUNCTION platform.ai_agent_runtime_run_update_v1(p_organization_id UUID, p_run_id UUID, p_patch JSONB)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
@@ -66,7 +66,7 @@ BEGIN
   IF v_new NOT IN ('starting', 'running', 'completed', 'failed', 'budget_reached', 'interrupted', 'needs_attention') THEN
     RAISE EXCEPTION 'ai_agent_invalid_run' USING ERRCODE = '22023';
   END IF;
-  -- 483: продолжить можно и остановленный, и упавший разговор; `budget_reached` остаётся окончательным.
+  -- 484: продолжить можно и остановленный, и упавший разговор; `budget_reached` остаётся окончательным.
   IF v_new <> r.status AND NOT (
     (r.status = 'starting' AND v_new <> 'starting')
     OR (r.status = 'running' AND v_new = ANY (v_terminal))

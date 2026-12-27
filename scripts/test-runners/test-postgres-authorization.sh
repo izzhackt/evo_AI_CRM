@@ -9052,8 +9052,34 @@ SQL
       exit 1
     fi
   fi
+  # «Рассылка из воронки продаж» (migration 483, владелец 27.12, ADR 0039). Matched by name, not number. Right after the
+  # migration: it applies once (a483_already_applied), then the suite, insisting on its marker: off by default, admins only,
+  # one message at a time with the limits, the sender's claim and finish, no retry of an unknown result.
+  if [[ "$(basename "$migration")" == *_platform_funnel_broadcast.sql ]]; then
+    t483_again_log="$(mktemp -t evo-t483-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t483_again_log" 2>&1; then
+      echo "migration 483 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a483_already_applied" "$t483_again_log"; then
+      echo "a second apply of migration 483 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t483_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t483_again_log"
+    funnel_broadcast_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_funnel_broadcast.sql </dev/null)"
+    printf '%s\n' "$funnel_broadcast_log"
+    if ! grep -q 'A483_FUNNEL_BROADCAST_SUITE_PASSED' <<<"$funnel_broadcast_log"; then
+      echo "platform_funnel_broadcast.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
-  # Right after the migration: a second apply refuses (a483_run_update_anchor_drift), then the suite, insisting on its
+  # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.
   if [[ "$(basename "$migration")" == *_platform_ai_agent_run_resume.sql ]]; then
     run_resume_again_log="$(mktemp -t evo-run-resume-again.XXXXXX)"
@@ -9063,7 +9089,7 @@ SQL
       echo "the run-resume migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a483_run_update_anchor_drift" "$run_resume_again_log"; then
+    if ! grep -Fq "a484_run_update_anchor_drift" "$run_resume_again_log"; then
       echo "a second apply of the run-resume migration failed for the wrong reason" >&2
       sed -n '1,60p' "$run_resume_again_log" >&2
       exit 1
@@ -9073,7 +9099,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_ai_agent_run_resume.sql </dev/null)"
     printf '%s\n' "$run_resume_log"
-    if ! grep -q 'A483_AI_AGENT_RUN_RESUME_SUITE_PASSED' <<<"$run_resume_log"; then
+    if ! grep -q 'A484_AI_AGENT_RUN_RESUME_SUITE_PASSED' <<<"$run_resume_log"; then
       echo "platform_ai_agent_run_resume.sql did not reach its PASSED marker" >&2
       exit 1
     fi

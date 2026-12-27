@@ -367,11 +367,11 @@ test("доступ: раздел и пункт меню — право ai.agent.
   assert.equal(LINK_ICONS["ai-agents"], "sparkles");
   assert.equal(v3SectionTitle("/ai-agents"), "ИИ-агенты");
   assert.equal(v3SectionTitle("/ai-agents/director"), "ИИ-агенты");
-  assert.equal(v3SectionTitle("/ai-agent"), "Помощник в чате WhatsApp", "вкладка Gemini-страницы называет саму страницу так же, как хаб");
+  assert.equal(v3SectionTitle("/ai-agent"), "Помощник в чате ОП", "вкладка Gemini-страницы называет саму страницу так же, как хаб");
   assert.match(read("src/app/(staff)/access-denied/page.tsx"), /"\/ai-agents": "ИИ-агенты",/u);
 });
 
-test("раздел «Помощник в чате WhatsApp»: сообщение о согласии называет его как вкладка, а текст согласия привязан к своей версии", () => {
+test("раздел «Помощник в чате ОП»: сообщение о согласии называет его как вкладка, а текст согласия привязан к своей версии", () => {
   // Сообщение отправляет администратора в раздел: имя раздела берёт из того же `v3SectionTitle`, что заголовок страницы, вкладка браузера и строка на странице «ИИ-агенты».
   assert.equal(AI_ERROR_COPY.consent_required, `ИИ-агента включает администратор в разделе «${v3SectionTitle("/ai-agent")}».`);
   // Карточка согласия — текст, на который администратор отвечает «да»; журнал записывает его под версией `AI_CONSENT_TEXT_VERSION`.

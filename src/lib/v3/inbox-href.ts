@@ -14,15 +14,13 @@ export type V3InboxSort = "newest" | "unanswered";
 
 /**
  * Вкладки очереди (решение владельца 11.12.2026): «Все» - без параметра, «Мои» - `tab=mine` (ответственный - сам
- * сотрудник), «Ждут ответа» - `tab=waiting` (последнее сообщение клиента без ответа).
+ * сотрудник). Вкладку «Ждут ответа» владелец убрал 27.12.2026: это то же, что порядок «Неотвеченные».
  */
-export type V3InboxTab = "all" | "mine" | "waiting";
+export type V3InboxTab = "all" | "mine";
 
-/** Вкладка очереди -> параметры чтения списка: «Мои» - ответственный сам сотрудник (440), «Ждут ответа» - `p_waiting_only`. */
-export function inboxTabListOptions(tab: V3InboxTab): Readonly<{ mineOnly?: true; waitingOnly?: true }> {
-  if (tab === "mine") return { mineOnly: true };
-  if (tab === "waiting") return { waitingOnly: true };
-  return {};
+/** Вкладка очереди -> параметры чтения списка: «Мои» - ответственный сам сотрудник (440). */
+export function inboxTabListOptions(tab: V3InboxTab): Readonly<{ mineOnly?: true }> {
+  return tab === "mine" ? { mineOnly: true } : {};
 }
 
 export type V3InboxHrefFilters = Readonly<{
@@ -31,6 +29,25 @@ export type V3InboxHrefFilters = Readonly<{
   /** Нет значения - «Все». */
   tab?: V3InboxTab;
 }>;
+
+/**
+ * Прежние «только ждущие» — `waiting=1` (переключатель до 08.10.2026) и `tab=waiting` (вкладка до 27.12.2026) —
+ * открывают «Неотвеченные» с первой страницы. Обычный адрес — `null`.
+ */
+export function legacyWaitingHref({
+  waiting,
+  tab,
+  query,
+  conversationId,
+}: Readonly<{
+  waiting: boolean;
+  tab: string | string[] | undefined;
+  query: string | null;
+  conversationId: string | null;
+}>): string | null {
+  if (!waiting && tab !== "waiting") return null;
+  return buildV3InboxHref({ conversationId: conversationId ?? undefined, filters: { query, sort: "unanswered" } });
+}
 
 export function buildV3InboxHref({
   conversationId,
@@ -45,7 +62,7 @@ export function buildV3InboxHref({
 }>): string {
   const query = new URLSearchParams();
   if (filters.query) query.set("q", filters.query);
-  if (filters.tab === "mine" || filters.tab === "waiting") query.set("tab", filters.tab);
+  if (filters.tab === "mine") query.set("tab", filters.tab);
   if (filters.sort === "unanswered") query.set("sort", "unanswered");
   if (queueCursor) {
     query.set("before_at", queueCursor.sortAt);

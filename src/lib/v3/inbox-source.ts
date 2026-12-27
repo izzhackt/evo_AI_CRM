@@ -559,7 +559,6 @@ export async function readInbox(
       tabHrefs: Object.freeze({
         all: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "all" }) }),
         mine: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "mine" }) }),
-        waiting: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "waiting" }) }),
       }),
       queueCurrentHref: buildV3InboxHref({
         queueCursor: options.queueCursor,

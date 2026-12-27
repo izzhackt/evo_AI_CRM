@@ -250,7 +250,7 @@ const QUEUE_ROW = {
 // --- настоящие страницы с подменёнными чтениями -------------------------------------
 const NOT_CONNECTED_VIEW = Object.freeze({
   conversations: [], selected: null, queueCurrentHref: "/inbox", queueNewestHref: null, queueOlderHref: null,
-  searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?tab=waiting" }, sort: "newest", sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState: "not_connected",
+  searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine" }, sort: "newest", sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState: "not_connected",
   listPulse: null,
 });
 
@@ -967,7 +967,7 @@ function waView({ selected = true, chat = {}, row = 0, channelState = "ready", s
       chat: waChat(chat),
     } : null,
     queueCurrentHref: "/inbox", queueNewestHref: null, queueOlderHref: "/inbox?before_at=x&before_id=y",
-    searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine", waiting: "/inbox?tab=waiting" }, sort, sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState,
+    searchQuery: null, tab: "all", tabHrefs: { all: "/inbox", mine: "/inbox?tab=mine" }, sort, sortHrefs: { newest: "/inbox", unanswered: "/inbox?sort=unanswered" }, channelState,
     listPulse: "0000000000000002",
   };
 }

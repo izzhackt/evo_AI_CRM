@@ -295,44 +295,13 @@ const MANUAL_SEND_AUTHORIZATION_KEYS = Object.freeze([
   "waha_readiness_observed_at",
 ] as const);
 
-export async function requestManualWhatsAppSendWithAuthorization(
-  client: PlatformProviderRpcClient,
-  input: PlatformManualWhatsAppSendRequest,
-): Promise<PlatformManualWhatsAppSendAuthorization> {
-  const organizationId = requiredUuid(input.organizationId);
-  const conversationId = requiredUuid(input.conversationId);
-  const sourceMessageId = requiredUuid(input.sourceMessageId);
-  const aiDraftId = optionalUuid(input.aiDraftId);
-  const finalText = requiredTrimmedText(input.finalText, 1, 16_000);
-  const businessKeySha256 = requiredSha256(input.businessKeySha256);
-  const args = {
-    p_organization_id: organizationId,
-    p_conversation_id: conversationId,
-    p_source_message_id: sourceMessageId,
-    p_ai_draft_id: aiDraftId,
-    p_final_text: finalText,
-    p_reason: requiredReason(input.reason),
-    p_business_key_sha256: businessKeySha256,
-    p_request_id: requiredUuid(input.requestId),
-  };
-  let response: PlatformProviderRpcResponse;
-  try {
-    response = await client.schema("platform").rpc(
-      "request_manual_whatsapp_send_with_authorization",
-      args,
-    );
-  } catch {
-    return unavailable();
-  }
-  if (!isRecord(response) || !("data" in response) || !("error" in response)) {
-    return unavailable();
-  }
-  if (response.error !== null) {
-    const reason = classifyManualSendRefusal(response.error);
-    if (reason !== null) throw new PlatformManualSendRefusedError(reason);
-    return unavailable();
-  }
-  const row = response.data;
+/**
+ * A durable manual-send authorization as the database writes it: exactly these keys, every field checked, ready to claim.
+ * The staff send reads it from its request; the funnel broadcast worker (migration 481) reads the same row from its tick.
+ */
+export function parseManualWhatsAppSendAuthorization(
+  row: unknown,
+): PlatformManualWhatsAppSendAuthorization {
   if (!isRecord(row) || !hasExactKeys(row, MANUAL_SEND_AUTHORIZATION_KEYS)) {
     return unavailable();
   }
@@ -372,14 +341,59 @@ export async function requestManualWhatsAppSendWithAuthorization(
   });
 
   if (
+    result.authorizedByMembershipId !== result.requestedByMembershipId ||
+    result.wahaReadinessFresh !== true
+  ) {
+    return unavailable();
+  }
+  return result;
+}
+
+export async function requestManualWhatsAppSendWithAuthorization(
+  client: PlatformProviderRpcClient,
+  input: PlatformManualWhatsAppSendRequest,
+): Promise<PlatformManualWhatsAppSendAuthorization> {
+  const organizationId = requiredUuid(input.organizationId);
+  const conversationId = requiredUuid(input.conversationId);
+  const sourceMessageId = requiredUuid(input.sourceMessageId);
+  const aiDraftId = optionalUuid(input.aiDraftId);
+  const finalText = requiredTrimmedText(input.finalText, 1, 16_000);
+  const businessKeySha256 = requiredSha256(input.businessKeySha256);
+  const args = {
+    p_organization_id: organizationId,
+    p_conversation_id: conversationId,
+    p_source_message_id: sourceMessageId,
+    p_ai_draft_id: aiDraftId,
+    p_final_text: finalText,
+    p_reason: requiredReason(input.reason),
+    p_business_key_sha256: businessKeySha256,
+    p_request_id: requiredUuid(input.requestId),
+  };
+  let response: PlatformProviderRpcResponse;
+  try {
+    response = await client.schema("platform").rpc(
+      "request_manual_whatsapp_send_with_authorization",
+      args,
+    );
+  } catch {
+    return unavailable();
+  }
+  if (!isRecord(response) || !("data" in response) || !("error" in response)) {
+    return unavailable();
+  }
+  if (response.error !== null) {
+    const reason = classifyManualSendRefusal(response.error);
+    if (reason !== null) throw new PlatformManualSendRefusedError(reason);
+    return unavailable();
+  }
+  const result = parseManualWhatsAppSendAuthorization(response.data);
+  if (
     result.organizationId !== organizationId ||
     result.communicationConversationId !== conversationId ||
     result.sourceMessageId !== sourceMessageId ||
     result.aiDraftId !== aiDraftId ||
     result.finalText !== finalText ||
-    result.authorizedByMembershipId !== result.requestedByMembershipId ||
-    result.businessKeySha256 !== businessKeySha256 ||
-    result.wahaReadinessFresh !== true
+    result.businessKeySha256 !== businessKeySha256
   ) {
     return unavailable();
   }

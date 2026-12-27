@@ -360,7 +360,8 @@ instructions to run a full heavy suite for every change or release candidate.
   connection flow.
 - Keep the accepted human-reviewed Gemini, staff-controlled WhatsApp and
   explicit amoCRM command semantics in V3. Gemini never sends or changes CRM
-  state; WhatsApp has no autonomous/broadcast path or blind retry; amoCRM is an
+  state; WhatsApp has no autonomous path or blind retry, and no broadcast except
+  the admin-started funnel broadcast of ADR 0039 (off by default); amoCRM is an
   integration, never a competing business authority.
 - Active V3 reuses the private sales WAHA transport session `crm_primary`.
   Its `WORKING` proof from 2026-09-02 is historical: the 2026-09-07 read-only
@@ -516,7 +517,8 @@ into this public repository, issues or PR descriptions.
   `docs/plans/2026-10-27-wazzup-whatsapp-plan.md`. Intake is OFF until the
   owner enables it.
 - Agents never reset WAHA sessions, never request a QR or pairing code, never
-  log out or restart a session, and never enable broadcasts or auto-replies
+  log out or restart a session, and never enable broadcasts (the funnel broadcast
+  switch and its server timer included) or auto-replies
   without the owner's explicit permission. AI only writes drafts for staff
   review. The Admin links WhatsApp himself from «Настройки → Интеграции».
 - The WAHA key lives only in the Supabase Vault runtime binding (server file

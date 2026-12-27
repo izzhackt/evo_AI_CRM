@@ -2120,7 +2120,7 @@ const COMPANY_FACT_TOPIC_TITLE: Readonly<Record<string, string>> = {
   "course.exams.registration": "Курсы: регистрация на экзамены",
   "course.csca.prep": "Курс подготовки к CSCA",
   "course.schedule.source": "Курсы: даты и расписание потока",
-  "promise.admission": "Обещания: поступление и виза не гарантируются",
+  "promise.admission": "Обещания: поступление и виза",
   "promise.consultation.free": "Обещания: бесплатная консультация",
   "promise.refund_installment": "Обещания: возврат и рассрочка",
   "promise.discount_not_scholarship": "Обещания: скидка агента не стипендия",

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { buildV3Navigation } from "../src/lib/v3/navigation.ts";
 import { salesDynamicsCarry, salesDynamicsHref } from "../src/lib/sales-register-navigation.ts";
 import { salesBoardFunnel } from "../src/lib/v3/sales-board-funnel.ts";
+import { admissionsStageTitle, salesStageTitle } from "../src/lib/v3/stages.ts";
 import {
   TODAY_BANDS,
   TODAY_MERGED_SOURCES,
@@ -15,7 +16,7 @@ import {
   TODAY_SOURCES,
   TODAY_UNCOUNTED,
   buildTodayQueue,
-  buildTodaySections,
+  compareTodayItems,
   todaySectionOf,
   todayBandsDependingOn,
   todayChatItems,
@@ -28,14 +29,15 @@ import {
   todayVisibleCount,
   todayWhen,
 } from "../src/lib/v3/today-queue.ts";
-import { TodaySourceDenied, readTodayQueue, todayAccess, todayLinks } from "../src/lib/v3/today-source.ts";
+import { TODAY_TEAM_READ_PAGES, TodaySourceDenied, readTodayQueue, todayAccess, todayLinks } from "../src/lib/v3/today-source.ts";
+import { TODAY_TEAM_ROWS, buildTodayBoard, todayTeammates } from "../src/lib/v3/today-team.ts";
+import { todayAddress, todayCounts, todayHref, todayItemsByView, todayLines, todayNote, todayRowWords, todaySelection, todaySubject, todayTabRows } from "../src/lib/v3/today-view.ts";
 import roleTemplates from "./e2e/staff-role-templates.cjs";
 
 /**
- * «Сегодня» (Э3, 26.09.2026): одна очередь из существующих чтений. Логика
- * источников, групп, слияния и прав проверяется напрямую; разметка —
- * настоящим рендером (tests/e2e/today-static-render.cjs --json) в отдельном
- * node-процессе. Это не живая проверка Supabase, прав или данных.
+ * «Сегодня» (Э3, 26.09.2026): одна очередь из существующих чтений, с 27.12.2026 — по людям: сотруднику своё, руководителю списки его
+ * отдела. Логика источников, групп, слияния, прав и списков проверяется напрямую; разметка отчёта — настоящим рендером
+ * (tests/e2e/today-static-render.cjs --json) в отдельном node-процессе. Это не живая проверка Supabase, прав или данных.
  */
 
 // Суббота 26.09.2026, 10:00 по Бишкеку.
@@ -48,15 +50,15 @@ const uuid = (prefix, n) => `${prefix}-2222-4222-8222-${String(n).padStart(12, "
 
 const staffTask = (n, fields) => ({
   id: uuid("bbbbbbbb", n), organizationId: ORG, creatorMembershipId: ME, creatorDisplayName: "Я",
-  assigneeMembershipId: fields.assignee ?? ME, assigneeDisplayName: "Я", title: fields.title ?? `Рабочая ${n}`, description: null,
+  assigneeMembershipId: fields.assignee ?? ME, assigneeDisplayName: fields.assigneeName ?? "Я", title: fields.title ?? `Рабочая ${n}`, description: null,
   status: fields.status ?? "open", priority: "normal", dueOn: fields.dueOn ?? null, dueAt: fields.dueAt ?? null, version: "1",
   sourceMessageId: null, createdAt: "2026-09-20T05:00:00.000Z", updatedAt: "2026-09-20T05:00:00.000Z",
 });
 const caseTask = (n, fields) => ({
   sortAt: "2026-09-20T00:00:00+06:00", organizationId: ORG, caseTaskId: uuid("cccccccc", n), version: "1",
-  studentCaseId: uuid("dddddddd", n), studentDisplayName: `Студент ${n}`, caseState: "active", taskType: "follow_up",
+  studentCaseId: uuid("dddddddd", fields.case ?? n), studentDisplayName: `Студент ${fields.case ?? n}`, caseState: fields.caseState ?? "active", taskType: "follow_up",
   title: fields.title ?? `По студенту ${n}`, status: fields.status ?? "open", priority: "normal", dueOn: fields.dueOn ?? null,
-  dueAt: fields.dueAt ?? null, studentVisible: false, assigneeMembershipId: fields.assignee ?? ME, assigneeDisplayName: "Я",
+  dueAt: fields.dueAt ?? null, studentVisible: false, assigneeMembershipId: fields.assignee ?? ME, assigneeDisplayName: fields.assigneeName ?? "Я",
   createdAt: "2026-09-20T05:00:00.000Z", updatedAt: "2026-09-20T05:00:00.000Z",
 });
 const caseRow = (n, fields) => {
@@ -64,9 +66,9 @@ const caseRow = (n, fields) => {
   const due = step ? fields.due ?? null : null;
   return {
     studentCaseId: uuid("dddddddd", n), studentDisplayName: fields.name ?? `Студент ${n}`, state: fields.state ?? "active",
-    admissionsDirection: "CN", targetCountry: null, targetDegree: null, pipelineStage: "documents", pipelineHidden: false,
+    admissionsDirection: "CN", targetCountry: null, targetDegree: null, pipelineStage: fields.stage ?? "documents", pipelineHidden: false,
     nextAction: step, nextActionDueOn: due, dueBand: fields.band, admissionsVersion: "1",
-    currentCuratorMembershipId: fields.curator === undefined ? ME : fields.curator, currentCuratorDisplayName: null,
+    currentCuratorMembershipId: fields.curator === undefined ? ME : fields.curator, currentCuratorDisplayName: fields.curatorName ?? null,
     isMine: (fields.curator === undefined ? ME : fields.curator) === ME, attentionFlags: fields.flags ?? [],
     overdueTaskCount: fields.overdueTasks ?? 0, documents: null, updatedAt: "2026-09-20T05:00:00.000000Z",
     cursor: `due|0|2026-09-20|${uuid("dddddddd", n)}`,
@@ -76,7 +78,7 @@ const lead = (n, fields) => ({
   id: uuid("ffffffff", n), name: fields.name ?? `Лид ${n}`, stageKey: fields.stage ?? "no_answer", source: fields.source ?? "website",
   nextAction: fields.action ?? null, nextActionAt: null, due: fields.due ?? "none", stageAgeDays: fields.age === undefined ? 1 : fields.age, latestNote: null, href: "",
   workflow: {
-    leadId: uuid("ffffffff", n), currentOwnerMembershipId: fields.owner === undefined ? ME : fields.owner, currentOwnerDisplayName: null,
+    leadId: uuid("ffffffff", n), currentOwnerMembershipId: fields.owner === undefined ? ME : fields.owner, currentOwnerDisplayName: fields.ownerName ?? null,
     stageKey: "no_answer", nextActionText: fields.action ?? null, nextActionDueDate: fields.dueDate ?? null, workflowVersion: "1",
   },
 });
@@ -123,7 +125,7 @@ test("tasks: my open tasks by the Bishkek day rule, within 14 days, nothing else
 });
 
 test("students: only «шаг не задан»; a dated step, an overdue step and a deadline flag no longer make a row (they are tasks)", () => {
-  const items = todayStudentItems([
+  const rows = [
     caseRow(1, { step: "Апостиль", due: "2026-09-23", band: "overdue" }),
     caseRow(2, { step: "Позвонить", due: TODAY, band: "today" }),
     caseRow(3, { band: "no_step" }),
@@ -131,11 +133,14 @@ test("students: only «шаг не задан»; a dated step, an overdue step a
     caseRow(5, { step: "Без даты", band: "undated" }),
     caseRow(7, { step: "Решение", due: "2026-09-30", band: "later", flags: ["overdue"] }),
     caseRow(8, { band: "no_step", curator: OTHER }),
-  ], TODAY);
+  ];
+  const items = todayStudentItems(rows, TODAY);
   assert.deepEqual(items.map((item) => [item.title, item.band, item.reason, item.due]), [
     ["Задать следующий шаг", "no_step", "шаг не задан", null],
   ]);
   assert.equal(items[0].openHref, `/profile?view=mine&open=${uuid("dddddddd", 3)}`);
+  // Руководителю — дела названного куратора: «Мои» тут чужие, поэтому строка открывает «Все в работе» с этим куратором.
+  assert.deepEqual(todayStudentItems(rows, TODAY, OTHER).map((item) => item.openHref), [`/profile?view=active&curator=${OTHER}&open=${uuid("dddddddd", 8)}`]);
 });
 
 test("handoffs: only my acceptance, and «нужен куратор» only for those who assign curators", () => {
@@ -152,6 +157,9 @@ test("handoffs: only my acceptance, and «нужен куратор» only for t
     ["Назначить куратора", "нужен куратор", `/profile?view=needs_curator&open=${uuid("dddddddd", 3)}`],
   ]);
   assert.ok(coverage.every((item) => item.band === "waiting"));
+  // Руководителю — дело названного куратора, и открывается оно в списке этого куратора.
+  assert.deepEqual(todayHandoffItems(rows, { coverage: false, curator: OTHER }).map((item) => [item.key, item.openHref]),
+    [[`student:${uuid("dddddddd", 2)}`, `/profile?view=needs_action&curator=${OTHER}&open=${uuid("dddddddd", 2)}`]]);
 });
 
 test("leads and requests: working stages only, the board's due words, unowned requests", () => {
@@ -230,7 +238,7 @@ test("bands follow urgency; one case from two reads is one row in its most urgen
     read("leads", todayLeadItems([lead(1, {}), lead(2, { action: "Встреча", due: "later", dueDate: "2026-09-29" })], TODAY)),
   ], NOW);
   assert.deepEqual(queue.bands.map((band) => band.band), ["waiting", "no_step", "upcoming"]);
-  assert.deepEqual(TODAY_BANDS, ["overdue", "today", "waiting", "no_step", "upcoming"]);
+  assert.deepEqual(TODAY_BANDS, ["overdue", "today", "calls", "waiting", "no_step", "upcoming"]);
   // Дело без шага, ждущее принятия, — одна строка в самой срочной группе («Ждут вас»), а не две.
   assert.equal(bandOf(queue, "no_step").items.filter((item) => item.key === `student:${uuid("dddddddd", 1)}`).length, 0);
   assert.equal(bandOf(queue, "waiting").items.filter((item) => item.key === `student:${uuid("dddddddd", 1)}`).length, 1);
@@ -244,9 +252,49 @@ test("bands follow urgency; one case from two reads is one row in its most urgen
   assert.deepEqual(bandOf(mixed, "waiting").items.map((item) => item.key), [
     `chat:${uuid("dddddddd", 6)}`, `lead:${uuid("ffffffff", 21)}`, `lead:${uuid("ffffffff", 20)}`, `chat:${uuid("dddddddd", 5)}`,
   ]);
+  // Без шага: дольше всех стоящие на этапе — первыми; сколько стоит дело студента, чтение не говорит — оно в конце.
+  const still = buildTodayQueue([
+    read("students", mine),
+    read("leads", todayLeadItems([lead(1, { age: 2 }), lead(2, { age: 30 }), lead(3, { age: null })], TODAY)),
+  ], NOW);
+  assert.deepEqual(bandOf(still, "no_step").items.map((item) => item.key), [
+    `lead:${uuid("ffffffff", 2)}`, `lead:${uuid("ffffffff", 1)}`, `student:${uuid("dddddddd", 1)}`, `lead:${uuid("ffffffff", 3)}`,
+  ]);
   assert.equal(bandOf(queue, "upcoming").label, "Ближайшие 14 дней");
   assert.equal(buildTodayQueue([read("tasks", [])], NOW).bands.length, 0, "empty bands are not drawn");
   assert.throws(() => buildTodayQueue([read("tasks", []), read("tasks", [])], NOW), /twice/u);
+});
+
+test("«Звонки»: перезвон на сегодня и пропущенный — только здесь, будущий — в ближайших; ничей звонок — здесь, другие заявки ждут", () => {
+  const tasks = todayTaskItems({
+    staff: [
+      staffTask(1, { title: "Перезвонить клиенту", dueOn: "2026-09-20" }),
+      staffTask(2, { title: "Перезвонить клиенту: недозвон", dueOn: "2026-09-25" }),
+      staffTask(3, { title: "Перезвонить клиенту", dueAt: "2026-09-26T09:00:00.000Z" }), // сегодня 15:00
+      staffTask(4, { title: "Перезвонить клиенту: недозвон", dueAt: "2026-09-26T03:00:00.000Z" }), // сегодня 09:00 — время прошло
+      staffTask(5, { title: "Перезвонить клиенту", dueOn: "2026-09-27" }),
+      staffTask(6, { title: "Перезвонить клиенту", dueOn: "2026-10-30" }), // дальше горизонта
+      staffTask(7, { title: "Перезвонить родителям", dueOn: TODAY }), // обычная задача, её завёл человек
+    ],
+    cases: [caseTask(1, { title: "Перезвонить клиенту", dueOn: "2026-09-25" })], // задача по студенту
+    actorMembershipId: ME, now: NOW,
+  });
+  const requests = todayRequestItems([
+    lead(1, { stage: "new", owner: null, source: "phone_call", age: 3 }),
+    lead(2, { stage: "qualified", owner: null, source: "phone_call" }), // сколько ждёт, неизвестно
+    lead(3, { stage: "new", owner: null, source: "whatsapp", age: 3 }),
+  ]);
+  const staff = (n) => `staff:${uuid("bbbbbbbb", n)}`;
+  const request = (n) => `lead:${uuid("ffffffff", n)}`;
+  const queue = buildTodayQueue([read("tasks", tasks), read("requests", requests)], NOW);
+  assert.deepEqual(queue.bands.map(({ band, items }) => [band, items.map((item) => item.key)]), [
+    ["overdue", [`case:${uuid("cccccccc", 1)}`]],
+    ["today", [staff(7)]],
+    // Сегодняшние по времени, потом пропущенные от вчерашнего к давнему; неизвестно когда — в конце.
+    ["calls", [staff(4), staff(3), staff(2), request(1), staff(1), request(2)]],
+    ["waiting", [request(3)]],
+    ["upcoming", [staff(5)]],
+  ]);
 });
 
 test("no invented numbers: a band counts only when every read writing into it is complete", () => {
@@ -285,10 +333,9 @@ test("no invented numbers: a band counts only when every read writing into it is
   assert.equal(chatRow.reason, "Переписка");
   assert.equal(chatRow.who, null);
   assert.equal(chatRow.title, "Студент 1");
-  // Имя ссылки строки называет и причину: «Открыть: Студент 1 — Переписка» (куда ведёт, без «кто»).
-  assert.match(readFileSync(new URL("../src/components/staff/today/TodayRow.tsx", import.meta.url), "utf8"),
-    /aria-label=\{`Открыть: \$\{item\.title\} — \$\{item\.who\?\.name \?\? item\.reason\}`\}/u);
-  assert.notEqual(chatRow.title, "Ответить в переписке");
+  // «Ответить в переписке» — что сделать, а не второе имя строки.
+  const { name, note } = todayRowWords(chatRow, NOW, { lead: null, group: null });
+  assert.deepEqual([name, note], ["Студент 1", "Ответить в переписке"]);
   assert.equal(bandOf(withChats, "overdue").count, 1, "other bands keep their numbers");
   assert.equal(withChats.complete, true, "rows are all read: «На сегодня всё» is not blocked by the missing number");
   // Неполное чтение уже названо над очередью: у группы без числа своей строки нет.
@@ -320,9 +367,9 @@ test("merged rows: a partial read hides the numbers of every band its missing ro
   // Которые группы от какого чтения зависят — одна таблица; лиды и заявки сливаются так же, как дела.
   assert.deepEqual(todayBandsDependingOn("handoffs"), ["waiting", "no_step"]);
   assert.deepEqual(todayBandsDependingOn("students"), ["waiting", "no_step"]);
-  assert.deepEqual(todayBandsDependingOn("requests"), ["waiting", "no_step", "upcoming"]);
-  assert.deepEqual(todayBandsDependingOn("leads"), ["overdue", "today", "waiting", "no_step", "upcoming"]);
-  assert.deepEqual(todayBandsDependingOn("tasks"), ["overdue", "today", "upcoming"]);
+  assert.deepEqual(todayBandsDependingOn("requests"), ["calls", "waiting", "no_step", "upcoming"]);
+  assert.deepEqual(todayBandsDependingOn("leads"), TODAY_BANDS, "лид и заявка — одна строка, а заявка бывает и звонком");
+  assert.deepEqual(todayBandsDependingOn("tasks"), ["overdue", "today", "calls", "upcoming"]);
   assert.deepEqual(todayBandsDependingOn("chats"), ["waiting"]);
   for (const source of TODAY_SOURCES) {
     for (const other of TODAY_MERGED_SOURCES[source]) assert.ok(TODAY_MERGED_SOURCES[other].includes(source), `${source} ↔ ${other}`);
@@ -381,24 +428,34 @@ const ADMISSIONS = roleTemplates.staffRoleKeys("admissions");
 const ADMISSIONS_MANAGER = roleTemplates.staffRoleKeys("admissions-manager");
 const SALES = roleTemplates.staffRoleKeys("sales");
 const SALES_MANAGER = roleTemplates.staffRoleKeys("sales-manager");
+/** Ведёт и лидов, и студентов. */
+const SALES_AND_ADMISSIONS = [...new Set([...SALES, ...ADMISSIONS])];
+/** Руководитель продаж: видит звонки всех (миграция 291). «Sales Manager» — и обычный продажник, по этому шаблону его не узнать. */
+const SALES_HEAD_KEYS = [...SALES, "telephony.report.read.all"];
 
 test("role scoping: each role reads only its own sources, on the real 173 role templates", () => {
   // Шаблон Admissions несёт lead.read (видеть лид дела), но продаж не ведёт: лидов и заявок у неё нет.
   assert.ok(ADMISSIONS.includes("lead.read") && !ADMISSIONS.includes("lead.sales.workflow.manage") && !ADMISSIONS.includes("sales.register.read"));
   assert.deepEqual(todayAccess(actor({ systemRole: "admin" })), {
     sources: ["tasks", "students", "handoffs", "leads", "requests", "chats"], coverage: true, preview: false,
-    role: { sales: true, admissions: true }, assign: true,
+    role: { sales: true, admissions: true }, team: { sales: true, admissions: true }, assign: true,
   });
   assert.deepEqual(todayAccess(actor({ permissionKeys: ADMISSIONS })), {
     sources: ["tasks", "students", "handoffs", "chats"], coverage: false, preview: false,
-    role: { sales: false, admissions: true }, assign: false,
+    role: { sales: false, admissions: true }, team: { sales: false, admissions: false }, assign: false,
   });
   assert.deepEqual(todayAccess(actor({ permissionKeys: ADMISSIONS_MANAGER })), {
     sources: ["tasks", "students", "handoffs", "chats"], coverage: true, preview: false,
-    role: { sales: false, admissions: true }, assign: false,
+    role: { sales: false, admissions: true }, team: { sales: false, admissions: true }, assign: false,
   });
-  assert.deepEqual(todayAccess(actor({ permissionKeys: SALES })), { sources: ["tasks", "leads", "requests"], coverage: false, preview: false, role: { sales: true, admissions: false }, assign: SALES.includes("lead.sales.owner.assign") });
-  assert.deepEqual(todayAccess(actor({ permissionKeys: SALES_MANAGER })), { sources: ["tasks", "leads", "requests"], coverage: false, preview: false, role: { sales: true, admissions: false }, assign: SALES_MANAGER.includes("lead.sales.owner.assign") });
+  // Отдел по людям открывает не шаблон «Sales Manager», а отчёт звонков по всем.
+  for (const [permissionKeys, head] of [[SALES, false], [SALES_MANAGER, false], [SALES_HEAD_KEYS, true]]) {
+    assert.deepEqual(todayAccess(actor({ permissionKeys })), {
+      sources: ["tasks", "leads", "requests"], coverage: false, preview: false,
+      role: { sales: true, admissions: false }, team: { sales: head, admissions: false }, assign: permissionKeys.includes("lead.sales.owner.assign"),
+    });
+  }
+  assert.deepEqual(todayAccess(actor({ permissionKeys: ["telephony.report.read.all"] })).team, { sales: false, admissions: false }, "отчёт звонков без работы продаж отдела не открывает");
   // Одно lead.read — чтение, не работа продаж; назначение ответственных — работа продаж.
   assert.deepEqual(todayAccess(actor({ permissionKeys: ["lead.read"] })).sources, []);
   assert.deepEqual(todayAccess(actor({ permissionKeys: ["lead.read", "lead.sales.owner.assign"] })).sources, ["leads", "requests"]);
@@ -406,7 +463,8 @@ test("role scoping: each role reads only its own sources, on the real 173 role t
   assert.deepEqual(todayAccess(actor({ permissionKeys: ["sales.register.read"] })).sources, [], "report-only role has no queue");
   // Просмотр роли «Продажи» у Admin: права роли, а не Admin; назначение кураторов не показывается.
   assert.deepEqual(todayAccess(actor({ systemRole: "admin", presentationRole: "sales" })), {
-    sources: ["tasks", "leads", "requests"], coverage: false, preview: true, role: { sales: true, admissions: false }, assign: false,
+    sources: ["tasks", "leads", "requests"], coverage: false, preview: true,
+    role: { sales: true, admissions: false }, team: { sales: false, admissions: false }, assign: false,
   });
   assert.deepEqual(todayAccess(actor({ systemRole: "admin", presentationRole: "admissions" })).sources, ["tasks", "students", "handoffs", "chats"]);
 });
@@ -461,13 +519,15 @@ function fakeReaders(overrides = {}) {
       },
       async readLeads(_actor, assignment) { calls.push(["leads", assignment]); return { leads: [], truncated: false }; },
       async readChats() { calls.push(["chats"]); return { rows: [], truncated: false }; },
+      async readTeammates(_actor, team) { calls.push(["teammates", team]); return []; },
       ...overrides,
     },
   };
 }
 
 test("readTodayQueue: existing reads with their own limits, each failing on its own", async () => {
-  const admin = actor({ systemRole: "admin" });
+  // Сотрудник, который ведёт и лидов, и студентов: все шесть источников, и в каждом — только своё.
+  const employee = actor({ permissionKeys: SALES_AND_ADMISSIONS });
   const studentRequests = [];
   const { readers, calls } = fakeReaders({
     async readChats() { throw new Error("offline"); },
@@ -477,11 +537,13 @@ test("readTodayQueue: existing reads with their own limits, each failing on its 
       return { view: request.view, sort: "due", today: TODAY, rows: [], nextCursor: "due|0|2026-09-26|x" };
     },
   });
-  const { reads } = await readTodayQueue(admin, { now: NOW, readers });
+  const { reads, team } = await readTodayQueue(employee, { now: NOW, readers });
   assert.deepEqual(reads.map((entry) => [entry.source, entry.state]), [
     ["tasks", "complete"], ["students", "partial"], ["handoffs", "denied"], ["leads", "complete"], ["requests", "complete"], ["chats", "error"],
   ]);
-  assert.deepEqual(calls.find(([kind]) => kind === "staff")[1], { view: "mine", status: "active", maxPages: 4 }, "all staff pages in one read (372)");
+  assert.deepEqual(team, []);
+  assert.ok(!calls.some(([kind]) => kind === "teammates"), "список сотрудников отдела читает только руководитель");
+  assert.deepEqual(calls.find(([kind]) => kind === "staff")[1], { view: "mine", status: "active", maxPages: TODAY_TEAM_READ_PAGES.staff }, "all staff pages in one read (372)");
   assert.equal(calls.filter(([kind]) => kind === "staff").length, 1);
   assert.deepEqual(calls.find(([kind]) => kind === "case")[1], { pageSize: 100, cursor: null, dueTo: "2026-10-10" });
   assert.deepEqual(calls.filter(([kind]) => kind === "leads").map(([, assignment]) => assignment).sort(), ["mine", "unassigned"]);
@@ -493,7 +555,7 @@ test("readTodayQueue: existing reads with their own limits, each failing on its 
   const endless = fakeReaders({ async listStaffTaskPages(_actor, options) { staffReads.push(options.maxPages); return { rows: [], complete: false }; } });
   const sales = await readTodayQueue(actor({ permissionKeys: SALES }), { now: NOW, readers: endless.readers });
   assert.deepEqual(sales.reads.map((entry) => [entry.source, entry.state]), [["tasks", "partial"], ["leads", "complete"], ["requests", "complete"]]);
-  assert.deepEqual(staffReads, [4], "one read with the same 4-page limit as «Задачи»");
+  assert.deepEqual(staffReads, [TODAY_TEAM_READ_PAGES.staff], "one read, the same limit as a head's: his number for this person and her own are equal");
   assert.ok(!endless.calls.some(([kind]) => ["case", "students", "chats"].includes(kind)), "no read outside the role");
 
   // Просмотр роли: доска продаж не читается, её проекция просмотру отказывает.
@@ -501,6 +563,37 @@ test("readTodayQueue: existing reads with their own limits, each failing on its 
   const shown = await readTodayQueue(actor({ systemRole: "admin", presentationRole: "sales" }), { now: NOW, readers: preview.readers });
   assert.deepEqual(shown.reads.map((entry) => [entry.source, entry.state]), [["tasks", "complete"], ["leads", "preview"], ["requests", "preview"]]);
   assert.ok(!preview.calls.some(([kind]) => kind === "leads"));
+});
+
+test("readTodayQueue: руководителю и администратору — те же источники шире, но доска и дела читаются один раз; чужой отдел не читается", async () => {
+  for (const [name, who, expected] of [
+    ["администратор", { systemRole: "admin" }, { staff: ["all"], case: 1, students: ["active", "needs_curator"], leads: ["all"], chats: 1, teammates: [{ sales: true, admissions: true }] }],
+    ["руководитель продаж", { permissionKeys: SALES_HEAD_KEYS }, { staff: ["all"], case: 0, students: [], leads: ["all"], chats: 0, teammates: [{ sales: true, admissions: false }] }],
+    ["руководитель ОЗО", { permissionKeys: ADMISSIONS_MANAGER }, { staff: ["all"], case: 1, students: ["active", "needs_curator"], leads: [], chats: 1, teammates: [{ sales: false, admissions: true }] }],
+  ]) {
+    const { readers, calls } = fakeReaders();
+    const { reads } = await readTodayQueue(actor(who), { now: NOW, readers });
+    const asked = (kind) => calls.filter(([entry]) => entry === kind).map(([, request]) => request);
+    assert.deepEqual({
+      staff: asked("staff").map((request) => request.view), case: asked("case").length, students: asked("students").map((request) => request.view).sort(),
+      leads: asked("leads"), chats: asked("chats").length, teammates: asked("teammates"),
+    }, expected, name);
+    assert.ok(reads.every((entry) => entry.state === "complete"), name);
+    assert.ok(asked("staff").every((request) => request.status === "active" && request.maxPages === TODAY_TEAM_READ_PAGES.staff), name);
+  }
+
+  // Строк больше, чем страниц: каждый вид читается страница за страницей до своего предела, и источник честно неполный.
+  const pages = {};
+  const endless = (kind, cursor) => String((pages[kind] ??= []).push(cursor));
+  const { readers } = fakeReaders({
+    async listCaseTasks(_actor, { cursor }) { return { rows: [], nextCursor: endless("tasks", cursor) }; },
+    async readStudentCaseQueue(_actor, { view, cursor }) { return { view, sort: "due", today: TODAY, rows: [], nextCursor: endless(view, cursor) }; },
+  });
+  const { reads } = await readTodayQueue(actor({ systemRole: "admin" }), { now: NOW, readers });
+  const chain = (length) => [null, ...Array.from({ length: length - 1 }, (_, index) => String(index + 1))];
+  const { cases, students } = TODAY_TEAM_READ_PAGES;
+  assert.deepEqual(pages, { tasks: chain(cases), active: chain(students), needs_curator: chain(students) });
+  assert.deepEqual(reads.filter((entry) => entry.state === "partial").map((entry) => entry.source), ["tasks", "students", "handoffs"]);
 });
 
 test("the report funnel uses the board definition: a handed-off lead is «Переданы», never «Новый»", () => {
@@ -536,15 +629,17 @@ test("the page date names the Bishkek day in words", () => {
   assert.equal(todayDateLabel("2026-10-01"), "Четверг, 1 октября");
 });
 
-const surfaces = new Map(JSON.parse(execFileSync(
+let surfaces = null;
+/** Экраны отчёта рисуются один раз и только для своих тестов: сбой рендера не роняет проверки очереди. */
+const surfaceHtml = (name) => (surfaces ??= new Map(JSON.parse(execFileSync(
   process.execPath,
   [fileURLToPath(new URL("./e2e/today-static-render.cjs", import.meta.url)), "--json"],
   { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
-)).map((surface) => [surface.name, surface.html]));
+)).map((surface) => [surface.name, surface.html]))).get(name);
 const text = (html) => html.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ");
 
 test("report: the period cohort and the board never share a bare «Переданы»", () => {
-  const html = surfaces.get("report-dynamics");
+  const html = surfaceHtml("report-dynamics");
   const board = html.indexOf('aria-labelledby="sales-dynamics-board"');
   assert.ok(board > 0, "the board funnel is its own section");
   const period = html.slice(html.indexOf('aria-labelledby="sales-dynamics-period"'), board);
@@ -560,7 +655,7 @@ test("report: the period cohort and the board never share a bare «Переда�
 });
 
 test("report: a lead reader without the report gets «Отчёт продаж» of the open section only", () => {
-  const html = surfaces.get("report-lead-read");
+  const html = surfaceHtml("report-lead-read");
   assert.equal(html.match(/<h1\b/gu)?.length, 1);
   assert.match(html, /<h1 class="t-page-title text-fg">Отчёт продаж<\/h1><p class="t-meta mt-1 text-fg-3">Записи продаж вашей роли недоступны: здесь лиды за период и доска продаж\.<\/p>/u);
   assert.match(html, /<details id="sales-dynamics" open="" class=/u);
@@ -569,7 +664,7 @@ test("report: a lead reader without the report gets «Отчёт продаж» 
 });
 
 test("report: charts and funnel are ink; red stays with the page action", () => {
-  const html = surfaces.get("report-dynamics");
+  const html = surfaceHtml("report-dynamics");
   const dynamics = html.slice(html.indexOf('<details id="sales-dynamics"'));
   assert.doesNotMatch(dynamics, /var\(--accent\)|\bbg-accent\b|evo-trend-area|linearGradient/u);
   assert.match(dynamics, /preserveAspectRatio="none"/u);
@@ -577,15 +672,13 @@ test("report: charts and funnel are ink; red stays with the page action", () => 
   // Выбранный период — общий «выбрано», а не свой красный.
   assert.match(dynamics, /aria-current="page" class="v3-choice [^"]*"[^>]*>Неделя<\/a>/u);
   // Записи отчёта — выше раздела; без выбранного периода раздел свёрнут.
-  const collapsed = surfaces.get("report-collapsed");
+  const collapsed = surfaceHtml("report-collapsed");
   assert.ok(collapsed.indexOf('aria-label="Записи продаж"') < collapsed.indexOf('<details id="sales-dynamics"'));
   assert.match(collapsed, /<details id="sales-dynamics" class=/u);
   assert.match(html, /<details id="sales-dynamics" open="" class=/u);
 });
 
 // --- окно группы: «Показать ещё N» вместо стены из сотни строк ---------------------------
-
-const sourceText = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("a long group shows the first TODAY_WINDOW rows; a group within the slack shows everything; expanding shows all", () => {
   assert.equal(todayVisibleCount(0, false), 0);
@@ -594,27 +687,6 @@ test("a long group shows the first TODAY_WINDOW rows; a group within the slack s
   assert.equal(todayVisibleCount(TODAY_WINDOW + TODAY_WINDOW_SLACK + 1, false), TODAY_WINDOW);
   assert.equal(todayVisibleCount(38, false), TODAY_WINDOW);
   assert.equal(todayVisibleCount(38, true), 38);
-  const list = sourceText("src/components/staff/today/TodayQueueList.tsx");
-  assert.match(list, /rows: band\.rows\.slice\(0, visible\)\.map\(/u, "rows beyond the window are not rendered, so j/k never lands on a hidden row");
-  // Имя кнопки меняется вместе с состоянием, поэтому `aria-expanded` не нужен: одно из двух, не оба сразу.
-  assert.doesNotMatch(list, /aria-expanded/u);
-  assert.match(list, /\{open \? "Свернуть" : `Показать ещё \$\{hidden\}`\}/u);
-  // Клавиатура: после раскрытия фокус уходит на первую открывшуюся строку, а j/k от кнопки идут от конца её группы.
-  assert.match(list, /if \(!open\) requestAnimationFrame\(\(\) => focusQueueRow\(band\.rows\[hiddenFrom\]\.key\)\);/u);
-  assert.match(sourceText("src/components/staff/queue/useQueueKeyboard.ts"), /closest<HTMLElement>\("\[data-today-more\]"\)/u);
-  // Клиент у задачи-перезвона читается у видимых строк, но не больше предела (все они — одно чтение базы, миграция 367).
-  const leads = sourceText("src/lib/v3/telephony-task-leads-source.ts");
-  assert.match(leads, /band\.items\.slice\(0, todayVisibleCount\(band\.items\.length, false\)\)/u);
-  assert.match(leads, /export const TODAY_TASK_LEAD_CAP = 15;/u);
-  assert.match(leads, /\.filter\(callbackTask\)\s*\.slice\(0, TODAY_TASK_LEAD_CAP\);/u, "the cap applies to visible callback tasks in band order");
-  assert.doesNotMatch(leads, /TASK_LEAD_LIMIT/u);
-});
-
-test("the one reason of a whole «Ждут вас» group stands once under the heading, not on every row", () => {
-  const list = sourceText("src/components/staff/today/TodayQueueList.tsx");
-  assert.match(list, /band\.band !== "waiting" \|\| band\.note !== null \|\| band\.items\.length < SHARED_REASON_ROWS/u, "only «Ждут вас» without its own note");
-  assert.match(list, /band\.items\.some\(\(item\) => item\.task \|\| item\.reason !== reason\)/u, "every row must share it, and none is a task");
-  assert.match(sourceText("src/components/staff/today/TodayRow.tsx"), /\(hideReason \? \[\] : item\.reason\.split\(" · "\)\)/u);
 });
 
 /* ---------------------------------------------------------------- «Сегодня» по роли (06.11.2026) */
@@ -646,52 +718,31 @@ test("documents on review: one row per own active student with the count and a l
   assert.equal(queue.bands.find((band) => band.band === "waiting").count, null);
 });
 
-test("sections: a curator sees students, documents and case tasks, no sales callbacks; sales keep their blocks", () => {
+test("страница сотрудника — один его список: у куратора студенты, документы и задачи без перезвонов продаж, у продаж перезвоны на месте", () => {
   const callback = staffTask(1, { title: "Перезвонить клиенту", dueOn: "2026-08-01" });
-  const work = staffTask(2, { title: "Подготовить планёрку", dueOn: TODAY });
-  const tasks = todayTaskItems({ staff: [callback, work], cases: [caseTask(1, { dueOn: TODAY })], actorMembershipId: ME, now: NOW });
-  const reads = [
-    complete("tasks", tasks),
+  const plan = staffTask(2, { title: "Подготовить планёрку", dueOn: TODAY });
+  const tasksOf = (cases) => complete("tasks", todayTaskItems({ staff: [callback, plan], cases, actorMembershipId: ME, now: NOW }));
+  const page = (role, reads) => buildTodayBoard({ access: { role, team: { sales: false, admissions: false } }, reads, team: [], stages: new Map() }, NOW).board;
+  const titles = (board) => board.own.rows.map((item) => item.title);
+
+  const curator = page({ sales: false, admissions: true }, [
+    tasksOf([caseTask(1, { dueOn: TODAY })]),
     complete("students", todayStudentItems([withDocs(caseRow(1, { band: "no_step" }), 2)], TODAY)),
     complete("handoffs", []),
     complete("chats", []),
-  ];
-  const curator = buildTodaySections(reads, NOW, { sales: false, admissions: true });
-  assert.equal(curator.headed, false);
-  assert.deepEqual(curator.sections.map((section) => section.section), ["admissions"], "рабочая задача стоит в разделе куратора");
-  const titles = curator.sections[0].queue.bands.flatMap((band) => band.items.map((item) => item.title));
-  assert.ok(titles.includes("Проверить документы") && titles.includes("Подготовить планёрку") && titles.includes("По студенту 1"));
-  assert.ok(!titles.includes("Перезвонить клиенту"), "перезвон продаж куратору не показывается");
-  // Продажи: перезвон остаётся, задачи по студентам нет.
-  const salesTasks = todayTaskItems({ staff: [callback, work], cases: [], actorMembershipId: ME, now: NOW });
-  const sales = buildTodaySections([complete("tasks", salesTasks), complete("leads", []), complete("requests", [])], NOW, { sales: true, admissions: false });
-  assert.deepEqual(sales.sections.map((section) => section.section), ["sales"]);
-  const salesTitles = sales.sections[0].queue.bands.flatMap((band) => band.items.map((item) => item.title));
-  assert.ok(salesTitles.includes("Перезвонить клиенту") && salesTitles.includes("Подготовить планёрку"));
-});
+  ]);
+  assert.deepEqual([curator.departments, curator.home], [[], "admissions"]);
+  assert.deepEqual(titles(curator).sort(), ["Задать следующий шаг", "По студенту 1", "Подготовить планёрку", "Проверить документы"], "перезвон продаж куратору не показывается");
+  assert.ok(!curator.bands.includes("calls"), "и группы «Звонки» у него нет");
 
-test("sections: admin gets sales and admissions separately with headings; a failed source marks only the sections it feeds", () => {
-  const callback = staffTask(1, { title: "Перезвонить клиенту", dueOn: "2026-08-01" });
-  const tasks = todayTaskItems({ staff: [callback], cases: [caseTask(1, { dueOn: TODAY })], actorMembershipId: ME, now: NOW });
-  const both = { sales: true, admissions: true };
-  const reads = [
-    complete("tasks", tasks),
-    complete("students", todayStudentItems([withDocs(caseRow(1, { band: "no_step" }), 2)], TODAY)),
-    complete("leads", todayLeadItems([lead(1, { action: "Позвонить", due: "overdue", dueDate: "2026-09-20" })], TODAY)),
-    complete("requests", todayRequestItems([lead(2, { owner: null, stage: "new" })], { assign: true })),
-  ];
-  const result = buildTodaySections(reads, NOW, both);
-  assert.equal(result.headed, true);
-  assert.deepEqual(result.sections.map((section) => section.title), ["Продажи", "Студенты и документы"]);
-  const assignRows = result.sections[0].queue.bands.flatMap((band) => band.items).filter((item) => item.assignHref);
-  assert.equal(assignRows.length, 1);
-  assert.equal(assignRows[0].assignHref, `/pipeline?lead=${uuid("ffffffff", 2)}`);
-  assert.equal(todayRequestItems([lead(2, { owner: null, stage: "new" })])[0].assignHref, undefined, "без права назначать кнопки нет");
-  const failed = buildTodaySections(reads.map((read) => read.source === "leads" ? { source: "leads", state: "error" } : read), NOW, both);
-  const salesCounts = failed.sections[0].queue.bands.map((band) => band.count);
-  assert.ok(salesCounts.includes(null), "числа продаж погашены сбоем лидов");
-  assert.ok(failed.sections[1].queue.bands.every((band) => band.count !== null), "числа студентов не затронуты");
-  assert.equal(failed.queue.notices.length, 1);
+  // Продажи: перезвон остаётся и стоит в «Звонках»; ничьих заявок нет — нет и группы «Ждут».
+  const sales = page({ sales: true, admissions: false }, [tasksOf([]), complete("leads", []), complete("requests", [])]);
+  assert.deepEqual([sales.departments, sales.home], [[], "sales"]);
+  assert.deepEqual(sales.own.rows.map((item) => [item.title, item.band]), [["Подготовить планёрку", "today"], ["Перезвонить клиенту", "calls"]]);
+  assert.deepEqual(sales.bands, TODAY_BANDS.filter((band) => band !== "waiting"));
+
+  // Ни лидов, ни студентов: только рабочие задачи.
+  assert.equal(page({ sales: false, admissions: false }, [tasksOf([])]).home, "work");
 });
 
 test("section of an item follows its kind: callbacks are sales, case tasks are admissions, other work tasks are work", () => {
@@ -700,4 +751,517 @@ test("section of an item follows its kind: callbacks are sales, case tasks are a
   });
   const [caseItem] = todayTaskItems({ staff: [], cases: [caseTask(1, { dueOn: TODAY })], actorMembershipId: ME, now: NOW });
   assert.deepEqual([staffCallback, staffWork, caseItem].map(todaySectionOf), ["sales", "work", "admissions"]);
+});
+
+/* ---------------------------------------------------------------- «Сегодня» по людям (27.12.2026) */
+
+// Выдуманная команда: у каждого своя смесь работы, у руководителей и администратора — тоже.
+const person = (n, displayName, permissionKeys, fields) => actor({ membershipId: uuid("aaaaaaaa", n), displayName, permissionKeys, ...fields });
+const MARAT = person(11, "Марат Примеров", SALES);
+const ALIA = person(12, "Алия Учебная", SALES_MANAGER);
+const NURAI = person(13, "Нурай Образцова", ADMISSIONS);
+const KAMILA = person(14, "Камила Условная", ADMISSIONS);
+const TIMUR = person(15, "Тимур Макетов", SALES_AND_ADMISSIONS);
+const LEILA = person(16, "Лейла Тестовая", ["staff.task.read"]); // только рабочие задачи
+const SALES_HEAD = person(17, "Айдар Условный", SALES_HEAD_KEYS);
+const OZO_HEAD = person(18, "Мадина Условная", ADMISSIONS_MANAGER);
+const ADMIN = person(19, "Администратор Синтетический", [], { systemRole: "admin" });
+const EMPLOYEES = [MARAT, ALIA, NURAI, KAMILA, TIMUR, LEILA];
+const EVERYONE = [...EMPLOYEES, SALES_HEAD, OZO_HEAD, ADMIN];
+
+const CALLBACK = "Перезвонить клиенту";
+const work = (n, who, title, due) => staffTask(n, { assignee: who.membershipId, assigneeName: who.displayName, title, ...due });
+const study = (n, who, studentNumber, fields) => caseTask(n, { assignee: who.membershipId, assigneeName: who.displayName, case: studentNumber, ...fields });
+const student = (n, who, fields) => caseRow(n, { curator: who?.membershipId ?? null, curatorName: who?.displayName, band: "no_step", ...fields });
+const client = (n, who, fields) => lead(n, { owner: who?.membershipId ?? null, ownerName: who?.displayName, ...fields });
+const NOTHING = { people: [], staff: [], cases: [], students: [], leads: [], threads: [] };
+const OFFICE = {
+  people: EVERYONE,
+  staff: [
+    work(1, MARAT, CALLBACK, { dueAt: "2026-09-26T09:00:00.000Z" }),
+    work(2, MARAT, `${CALLBACK}: недозвон`, { dueOn: "2026-09-24" }),
+    work(3, MARAT, CALLBACK, { dueOn: "2026-09-29" }),
+    work(4, MARAT, "Сверить список", { dueOn: "2026-09-25" }),
+    work(5, ALIA, CALLBACK, { dueOn: TODAY }),
+    work(6, NURAI, "Собрать отзывы", { dueOn: TODAY }),
+    work(7, TIMUR, CALLBACK, { dueOn: "2026-09-25" }),
+    work(8, TIMUR, "Обновить шаблон", { dueOn: "2026-10-01" }),
+    work(9, LEILA, "Заказать бумагу", { dueOn: "2026-09-20" }),
+    work(10, LEILA, "Разобрать архив", {}), // без срока
+    work(11, SALES_HEAD, "Подвести итоги", { dueOn: TODAY }),
+    work(12, ADMIN, "Подписать счёт", { dueOn: TODAY }),
+  ],
+  cases: [
+    study(1, NURAI, 1, { dueOn: TODAY }),
+    study(2, NURAI, 2, { dueAt: "2026-09-26T03:00:00.000Z" }),
+    study(3, KAMILA, 1, { dueOn: "2026-09-30" }), // помогает с чужим студентом
+    study(4, KAMILA, 9, { dueOn: "2026-09-21", caseState: "closed" }),
+    study(5, TIMUR, 5, { dueOn: "2026-09-22" }),
+    study(6, OZO_HEAD, 3, { dueOn: TODAY }),
+  ],
+  students: [
+    withDocs(student(1, NURAI), 2),
+    student(2, NURAI, { step: "Подать на визу", due: TODAY, band: "today", stage: "visa" }),
+    student(3, KAMILA, { flags: ["awaiting_ack"] }),
+    student(4, KAMILA, { step: "Собрать справки", due: "2026-09-20", band: "overdue", flags: ["overdue"] }),
+    student(5, TIMUR, { flags: ["awaiting_ack"] }),
+    student(6, OZO_HEAD),
+    student(7, ADMIN),
+    student(8, null, { state: "pending", flags: ["needs_curator"] }),
+  ],
+  leads: [
+    client(1, MARAT, { action: "Отправить договор", due: "overdue", dueDate: "2026-09-24" }),
+    client(2, MARAT, { age: 12 }),
+    client(3, MARAT, { stage: "handed_off" }),
+    client(4, ALIA, { action: "Встреча", due: "today", dueDate: TODAY }),
+    client(5, ALIA, { action: "Напомнить", due: "later", dueDate: "2026-10-02" }),
+    client(6, TIMUR, { age: 3 }),
+    client(7, SALES_HEAD, { age: 5 }),
+    client(8, ADMIN, { action: "Позвонить партнёру", due: "today", dueDate: TODAY }),
+    client(9, null, { stage: "new", age: 4 }),
+    client(10, null, { stage: "new", age: 1, source: "phone_call" }),
+    client(11, null, { stage: "qualified", source: "whatsapp" }),
+  ],
+  threads: [thread(1), thread(4, { at: "2026-09-22T08:30:00.000Z" }), thread(5), thread(6), thread(7)],
+};
+
+/**
+ * База в памяти. Каждому отдаёт то же, что настоящая: «мои», ничьи или все строки — что страница попросила, — и помечает свои дела.
+ * Задачи по студентам и переписки приходят шире своего: их раскладывает уже страница. `leak` — отдаёт всё подряд, что ни спроси.
+ */
+function officeReaders({ membershipId: me }, { office = OFFICE, leak = false } = {}) {
+  const inView = {
+    mine: (row) => row.state === "active" && row.currentCuratorMembershipId === me,
+    active: (row) => row.state === "active",
+    needs_curator: (row) => row.attentionFlags.includes("needs_curator"),
+    needs_action: (row) => row.attentionFlags.length > 0 || row.dueBand === "no_step",
+  };
+  const ownedBy = { mine: (owner) => owner === me, unassigned: (owner) => owner === null, all: () => true };
+  return {
+    async listStaffTaskPages(_actor, { view }) { return { rows: office.staff.filter((task) => leak || view === "all" || task.assigneeMembershipId === me), complete: true }; },
+    async listCaseTasks() { return { rows: office.cases, nextCursor: null }; },
+    async readStudentCaseQueue(_actor, { view }) {
+      const rows = office.students.filter((row) => leak || inView[view](row)).map((row) => ({ ...row, isMine: row.currentCuratorMembershipId === me }));
+      return { view, sort: "due", today: TODAY, rows, nextCursor: null };
+    },
+    async readLeads(_actor, assignment) {
+      return { leads: office.leads.filter(({ workflow }) => leak || ownedBy[assignment](workflow.currentOwnerMembershipId)), truncated: false };
+    },
+    async readChats() { return { rows: office.threads, truncated: false }; },
+    /** Кому назначают лиды и кому — студентов: с этими правами. Администратору можно всё, поэтому сервер называет и его. */
+    async readTeammates(_actor, team) {
+      const who = (asked, key) => new Set(office.people.filter(({ systemRole, permissionKeys }) => asked && (systemRole === "admin" || permissionKeys.includes(key))).map(({ membershipId }) => membershipId));
+      const everyone = office.people.map(({ membershipId, displayName, systemRole }) => ({ membershipId, displayName, role: systemRole === "admin" ? "admin" : null }));
+      return todayTeammates(everyone, who(team.sales, "lead.sales.workflow.manage"), who(team.admissions, "task.manage"));
+    },
+  };
+}
+/** Страница `/main` этого человека: чтения и разбор настоящие. */
+async function pageOf(who, { broken = {}, ...options } = {}) {
+  const result = await readTodayQueue(who, { now: NOW, readers: { ...officeReaders(who, options), ...broken } });
+  return { stages: result.stages, ...buildTodayBoard(result, NOW) };
+}
+const listsOf = (board) => board.departments.flatMap((department) => department.lists);
+const listsAbout = (board, who) => listsOf(board).filter((list) => list.key.endsWith(who.membershipId));
+const tally = (rows) => Object.fromEntries(TODAY_BANDS.map((band) => [band, rows.filter((item) => item.band === band).length]));
+const staffKey = (n) => `staff:${uuid("bbbbbbbb", n)}`;
+const studyKey = (n) => `case:${uuid("cccccccc", n)}`;
+const leadKey = (n) => `lead:${uuid("ffffffff", n)}`;
+const studentKey = (n, kind = "student") => `${kind}:${uuid("dddddddd", n)}`;
+
+test("список сотрудника у руководителя и администратора — тот же, что на его собственной странице: строки, группы, порядок и числа", async () => {
+  // Нарочно отличаются право назначать, этап (его знает тот, кто прочитал дело) и список, в котором открывается дело: у куратора — «Мои»,
+  // у руководителя — дела этого куратора. Открывают они одно и то же.
+  const opened = (href) => new URL(href, "https://crm.example.invalid").searchParams.get("open") ?? href;
+  const same = (item) => ({ ...item, stage: null, assignHref: null, openHref: opened(item.openHref) });
+  const covered = new Set();
+  for (const { viewer, sections, people } of [
+    { viewer: ADMIN, sections: ["sales", "admissions", "work"], people: [...EMPLOYEES, SALES_HEAD, OZO_HEAD] },
+    { viewer: SALES_HEAD, sections: ["sales", "work"], people: [MARAT, ALIA, TIMUR, ADMIN] },
+    { viewer: OZO_HEAD, sections: ["admissions", "work"], people: [NURAI, KAMILA, TIMUR, ADMIN] },
+  ]) {
+    const { board } = await pageOf(viewer);
+    for (const who of people) {
+      const about = `${who.displayName} у «${viewer.displayName}»`;
+      const { own } = (await pageOf(who)).board;
+      assert.deepEqual(own.counts, tally(own.rows), `${who.displayName}: число — это строки`);
+      // Заявки без ответственного стоят в списке каждого продажника, а у руководителя — отдельно; остальное — работа самого человека.
+      const expected = own.rows.filter((item) => item.source !== "requests" && sections.includes(todaySectionOf(item)));
+      const lists = listsAbout(board, who);
+      const rows = lists.flatMap((list) => list.rows);
+      // Кто ведёт и лидов, и студентов, стоит в нескольких списках: вместе они — его страница.
+      if (lists.length > 1) rows.sort((left, right) => compareTodayItems(left, right, TODAY));
+      assert.ok(expected.length > 0, about);
+      assert.deepEqual(rows.map(same), expected.map(same), about);
+      assert.deepEqual(rows.map((item, index) => expected[index].stage && item.stage), expected.map((item) => item.stage), `${about}: этап, который видит сам сотрудник`);
+      assert.deepEqual(todayCounts(lists), tally(expected), about);
+      for (const item of expected) covered.add(item.task ? `${item.task.kind} ${todaySectionOf(item)}` : item.source);
+    }
+  }
+  assert.deepEqual([...covered].sort(), ["case admissions", "chats", "handoffs", "leads", "staff sales", "staff work", "students"], "в сравнении есть каждый вид работы");
+
+  // Ничьи заявки — те же, что видит у себя любой продажник.
+  const requests = (await pageOf(MARAT)).board.own.rows.filter((item) => item.source === "requests");
+  assert.deepEqual(requests.map((item) => item.key).sort(), [9, 10, 11].map(leadKey).sort());
+  for (const viewer of [ADMIN, SALES_HEAD]) {
+    const nobody = listsOf((await pageOf(viewer)).board).find((list) => list.key === "sales-none");
+    assert.deepEqual(nobody.rows.map(same), requests.map(same), viewer.displayName);
+    assert.deepEqual(nobody.counts, tally(requests), viewer.displayName);
+  }
+});
+
+test("кто кого видит: сотрудник — только себя, руководитель — свой отдел, администратор — оба и рабочие задачи", async () => {
+  // Люди — по алфавиту, ничьё — последним; кто ведёт и лидов, и студентов, стоит в обоих отделах.
+  const nobody = "ничьё";
+  for (const [viewer, expected] of [
+    [ADMIN, [
+      ["sales", "Айдар Условный", "Алия Учебная", "Марат Примеров", "Тимур Макетов", nobody],
+      ["admissions", "Камила Условная", "Мадина Условная", "Нурай Образцова", "Тимур Макетов", nobody],
+      ["work", "Лейла Тестовая", "Тимур Макетов"],
+    ]],
+    [SALES_HEAD, [["sales", "Администратор Синтетический", "Алия Учебная", "Марат Примеров", "Тимур Макетов", nobody]]],
+    [OZO_HEAD, [["admissions", "Администратор Синтетический", "Камила Условная", "Нурай Образцова", "Тимур Макетов", nobody]]],
+  ]) {
+    const { board } = await pageOf(viewer);
+    assert.deepEqual(board.departments.map(({ section, lists }) => [section, ...lists.map((list) => list.unassigned ? nobody : list.name)]), expected, viewer.displayName);
+    // Себя среди своих людей нет: своя работа — в своём списке.
+    assert.deepEqual(listsAbout(board, viewer), [], viewer.displayName);
+    assert.ok(board.own.rows.length > 0, viewer.displayName);
+  }
+
+  // Сотруднику отделы не показываются, даже если сервер отдаст лишнее; лишнее не попадает и в его список.
+  for (const who of EMPLOYEES) {
+    const usual = (await pageOf(who)).board;
+    const leaked = (await pageOf(who, { leak: true })).board;
+    assert.deepEqual([usual.departments, leaked.departments], [[], []], who.displayName);
+    assert.deepEqual(leaked.own.rows.map((item) => item.key), usual.own.rows.map((item) => item.key), who.displayName);
+  }
+  // Просмотр роли показывает страницу сотрудника, а не его людей.
+  for (const presentationRole of ["sales", "admissions"]) {
+    assert.deepEqual((await pageOf({ ...ADMIN, presentationRole }, { leak: true })).board.departments, [], presentationRole);
+  }
+});
+
+test("сотрудник отдела стоит в нём и без дел; администратор — нет", async () => {
+  const office = { ...NOTHING, people: [...EVERYONE, person(20, "Администратор Второй", [], { systemRole: "admin" })] };
+  for (const [viewer, expected] of [
+    [ADMIN, [["sales", "Айдар Условный", "Алия Учебная", "Марат Примеров", "Тимур Макетов"], ["admissions", "Камила Условная", "Мадина Условная", "Нурай Образцова", "Тимур Макетов"]]],
+    [SALES_HEAD, [["sales", "Алия Учебная", "Марат Примеров", "Тимур Макетов"]]],
+    [OZO_HEAD, [["admissions", "Камила Условная", "Нурай Образцова", "Тимур Макетов"]]],
+    [MARAT, []],
+  ]) {
+    const { board } = await pageOf(viewer, { office });
+    assert.deepEqual(board.departments.map(({ section, lists }) => [section, ...lists.map((list) => list.name)]), expected, viewer.displayName);
+    for (const list of listsOf(board)) assert.deepEqual([list.rows, list.counts], [[], tally([])], list.name);
+  }
+
+  // Чем человек занят, решает его отдел, а не доставшаяся задача: звонков продаж нет ни на странице куратора, ни у администратора.
+  const strayed = { ...NOTHING, people: [NURAI], staff: [work(1, NURAI, CALLBACK, { dueOn: TODAY })] };
+  assert.deepEqual((await pageOf(NURAI, { office: strayed })).board.own.rows, []);
+  assert.deepEqual(listsOf((await pageOf(ADMIN, { office: strayed })).board).map((list) => [list.name, list.rows]), [["Нурай Образцова", []]]);
+});
+
+test("список сотрудников не прочитался — страница цела: кто ведёт лидов или студентов, виден и без срочного, остальные — когда есть что показать", async () => {
+  const later = { due: "2026-12-01", band: "later" };
+  const office = {
+    ...NOTHING,
+    people: EVERYONE,
+    staff: [
+      work(1, LEILA, "Разобрать архив", {}), work(2, KAMILA, "Собрать отзывы", { dueOn: TODAY }),
+      work(3, ALIA, CALLBACK, { dueOn: TODAY }), work(4, ALIA, "Сверить список", { dueOn: TODAY }), work(5, TIMUR, "Обновить шаблон", { dueOn: TODAY }),
+    ],
+    cases: [study(1, TIMUR, 1, { dueOn: TODAY }), study(2, KAMILA, 1, { dueOn: TODAY, status: "done" })],
+    students: [student(1, NURAI, { step: "Ждать ответа вуза", ...later })],
+    leads: [
+      client(1, MARAT, { action: "Позвонить", due: "later", dueDate: "2026-12-01" }),
+      client(2, SALES_HEAD, { stage: "handed_off" }), // передан — работа продаж закончена
+      client(3, { membershipId: uuid("aaaaaaaa", 40) }), // имени в чтении нет, а лид есть
+    ],
+  };
+  const { board, queue } = await pageOf(ADMIN, { office, broken: { async readTeammates() { throw new Error("offline"); } } });
+  assert.deepEqual(queue.notices, []);
+  // Лидов у Алии нет, но перезвонить должна она; своих студентов у Тимура нет, но задача по чужому — его. Камила свою уже завершила.
+  assert.deepEqual(board.departments.map(({ section, lists }) => [section, ...lists.map((list) => list.name)]), [
+    ["sales", "Алия Учебная", "Без имени", "Марат Примеров"], ["admissions", "Нурай Образцова", "Тимур Макетов"], ["work", "Камила Условная"],
+  ]);
+  // Обычная рабочая задача стоит там же, где остальная работа человека, а не отдельно.
+  for (const [who, rows] of [[MARAT, 0], [NURAI, 0], [ALIA, 2], [TIMUR, 2]]) assert.deepEqual(listsAbout(board, who).map((list) => list.rows.length), [rows], who.displayName);
+});
+
+test("«Назначить» — только у ничьих строк и только у того, кто назначает", async () => {
+  const assignable = async (who) => Object.fromEntries(todayLines((await pageOf(who)).board, TODAY)
+    .filter((line) => line.item.assignHref).map((line) => [line.key, line.item.assignHref]));
+  const requests = Object.fromEntries([9, 10, 11].map((n) => [leadKey(n), `/pipeline?lead=${uuid("ffffffff", n)}`]));
+  const uncurated = { [studentKey(8)]: `/profile?view=needs_curator&open=${uuid("dddddddd", 8)}` };
+  for (const [who, expected] of [
+    [ADMIN, { ...requests, ...uncurated }], [ALIA, requests], [OZO_HEAD, uncurated], [SALES_HEAD, {}], [MARAT, {}], [NURAI, {}],
+  ]) assert.deepEqual(await assignable(who), expected, who.displayName);
+});
+
+test("источник не прочитан — без числа только группы, которые от него зависят: у человека, в его отделе и на его странице", async () => {
+  const offline = async () => { throw new Error("offline"); };
+  /** Последняя страница этих видов так и не пришла. */
+  const cutStudents = (...views) => (who) => ({
+    async readStudentCaseQueue(_actor, request) {
+      const page = await officeReaders(who).readStudentCaseQueue(who, request);
+      return views.includes(request.view) ? { ...page, rows: request.cursor ? [] : page.rows, nextCursor: "дальше" } : page;
+    },
+  });
+  const byTasks = ["overdue", "today", "calls", "upcoming"];
+  const byStudents = ["waiting", "no_step"];
+  const whole = (await pageOf(ADMIN)).board;
+  for (const [what, section, who, broken, blind, notices] of [
+    ["задачи не загрузились", "sales", MARAT, () => ({ listStaffTaskPages: offline }), byTasks, ["tasks"]],
+    ["задачи прочитаны не все", "sales", MARAT, () => ({ listStaffTaskPages: async () => ({ rows: OFFICE.staff, complete: false }) }), byTasks, ["tasks"]],
+    ["доска не загрузилась", "sales", MARAT, () => ({ readLeads: offline }), TODAY_BANDS, ["leads", "requests"]],
+    ["доска прочитана не вся", "sales", MARAT, () => ({ readLeads: async () => ({ leads: OFFICE.leads, truncated: true }) }), TODAY_BANDS, ["leads", "requests"]],
+    ["студенты прочитаны не все", "admissions", NURAI, cutStudents("active", "mine"), byStudents, ["students", "handoffs"]],
+    ["дела без куратора прочитаны не все", "admissions", NURAI, cutStudents("needs_curator", "needs_action"), byStudents, ["handoffs"]],
+    ["переписки не загрузились", "admissions", NURAI, () => ({ readChats: offline }), ["waiting"], ["chats"]],
+  ]) {
+    const { board, queue } = await pageOf(ADMIN, { broken: broken(ADMIN) });
+    const listsIn = (page, key) => page.departments.find((department) => department.section === key).lists;
+    const listsOfWho = (page) => listsIn(page, section).filter((list) => list.key.endsWith(who.membershipId));
+    assert.deepEqual(queue.notices.map((notice) => notice.source), notices, what);
+    for (const [where, counts, full] of [
+      ["у человека", todayCounts(listsOfWho(board)), todayCounts(listsOfWho(whole))],
+      ["в сумме отдела", todayCounts(listsIn(board, section)), todayCounts(listsIn(whole, section))],
+      ["на его странице", (await pageOf(who, { broken: broken(who) })).board.own.counts, (await pageOf(who)).board.own.counts],
+    ]) {
+      // Остальные числа — те же, что при полном чтении.
+      assert.deepEqual(counts, Object.fromEntries(TODAY_BANDS.map((band) => [band, blind.includes(band) ? null : full[band]])), `${what}: ${where}`);
+    }
+    // Ничьими бывают только заявки и дела: сбой задач и переписок их чисел не скрывает.
+    const nobody = (page) => listsIn(page, section).at(-1).counts;
+    if (["tasks", "chats"].includes(notices[0])) assert.deepEqual(nobody(board), nobody(whole), `${what}: ничьё`);
+    // Задачи есть у обоих отделов, остальные источники — только у своего: сосед чисел не теряет.
+    const other = section === "sales" ? "admissions" : "sales";
+    if (blind !== byTasks) assert.deepEqual(todayCounts(listsIn(board, other)), todayCounts(listsIn(whole, other)), `${what}: другой отдел`);
+  }
+  // Непрочитанные задачи — ещё не звонки: кому звонить не положено, у того нет и группы «Звонки» без числа.
+  for (const [who, shown] of [[NURAI, false], [OZO_HEAD, false], [MARAT, true], [SALES_HEAD, true], [ADMIN, true]]) {
+    const { board } = await pageOf(who, { broken: { listStaffTaskPages: offline } });
+    assert.deepEqual([board.bands.includes("calls"), board.bands.includes("overdue")], [shown, true], who.displayName);
+  }
+});
+
+test("число точное и у длинной группы: руководителю отдаются её первые строки, а на странице сотрудника — все", async () => {
+  const day = (index) => new Date(Date.UTC(2026, 7, 1 + index)).toISOString().slice(0, 10);
+  const many = (count, from, who, fields) => Array.from({ length: count }, (_, index) => client(from + index, who, fields(index)));
+  const office = {
+    ...NOTHING,
+    leads: [
+      ...many(45, 1, MARAT, (index) => ({ action: "Позвонить", due: "overdue", dueDate: day(index) })),
+      ...many(35, 51, MARAT, (index) => ({ age: index })),
+      ...many(40, 101, null, (index) => ({ stage: "new", age: index })),
+    ],
+  };
+  const { own } = (await pageOf(MARAT, { office })).board;
+  assert.deepEqual(own.counts, { ...tally([]), overdue: 45, no_step: 35, waiting: 40 });
+  assert.equal(own.rows.length, 120);
+
+  const { board } = await pageOf(SALES_HEAD, { office });
+  const [list, nobody] = listsOf(board);
+  for (const [shown, rows] of [
+    [list, own.rows.filter((item) => item.source !== "requests")],
+    [nobody, own.rows.filter((item) => item.source === "requests")],
+  ]) {
+    assert.deepEqual(shown.counts, tally(rows), shown.name);
+    const first = TODAY_BANDS.flatMap((band) => rows.filter((item) => item.band === band).slice(0, TODAY_TEAM_ROWS));
+    assert.deepEqual(shown.rows.map((item) => item.key), first.map((item) => item.key), shown.name);
+    assert.ok(first.length < rows.length, "отдано не всё");
+  }
+  assert.equal(nobody.unassigned, "/pipeline?assignment=unassigned", "остальные ничьи заявки — на доске");
+});
+
+test("чей список открыт: всё, отдел, человек или своё; чего на странице нет, открывает всё; ссылка на список его и открывает", async () => {
+  const { board } = await pageOf(ADMIN);
+  const [sales, admissions] = board.departments;
+  const all = { who: "all", department: null, lists: [...listsOf(board), board.own] };
+  const [marat] = listsAbout(board, MARAT);
+  for (const [asked, expected] of [
+    [null, all],
+    ["all", all],
+    [`sales-${uuid("aaaaaaaa", 99)}`, all], // у этого человека на сегодня ничего нет
+    ["sales", { who: "sales", department: sales, lists: sales.lists }],
+    [marat.key, { who: marat.key, department: sales, lists: [marat] }],
+    ["admissions-none", { who: "admissions-none", department: admissions, lists: [admissions.lists.at(-1)] }],
+    ["own", { who: "own", department: null, lists: [board.own] }],
+  ]) assert.deepEqual(todaySelection(board, asked), expected, String(asked));
+
+  // Отдел один — он и есть «всё»; у сотрудника выбирать не из чего.
+  const head = (await pageOf(SALES_HEAD)).board;
+  assert.deepEqual(todaySelection(head, "sales"), { who: "all", department: null, lists: [...listsOf(head), head.own] });
+  const own = (await pageOf(MARAT)).board;
+  for (const asked of [null, "own", "sales", marat.key]) assert.deepEqual(todaySelection(own, asked), { who: "all", department: null, lists: [own.own] }, String(asked));
+
+  // Своих строк у администратора нет — нет и «Моего списка».
+  const idle = (await pageOf(ADMIN, { office: { ...NOTHING, leads: [client(1, MARAT)] } })).board;
+  assert.equal(todaySelection(idle, "own").who, "all");
+
+  // Ссылку можно переслать: она открывает тот же список и ту же группу. «Всё» адрес не называет.
+  assert.deepEqual([todayHref(null, null), todayHref("all", null)], ["/main", "/main"]);
+  assert.deepEqual(todayAddress(""), { who: null, group: null });
+  for (const [who, group] of [["all", "calls"], ["sales", "overdue"], [marat.key, null], ["admissions-none", "waiting"], ["own", "no_step"]]) {
+    const address = todayAddress(new URL(todayHref(who, group), "https://crm.example.invalid").hash);
+    assert.deepEqual([todaySelection(board, address.who).who, address.group], [who, group]);
+  }
+});
+
+test("вкладки: сотруднику не нужны, руководителю — его люди, администратору — отделы и люди открытого; у имени — число открытой группы", async () => {
+  const rowsOf = (board, who = null, group = null) => todayTabRows(board, todaySelection(board, who), group);
+  const keysOf = (row) => row.tabs.map((tab) => tab.key);
+  const countsOf = (row) => row.tabs.map((tab) => tab.count);
+  const total = (lists, group) => lists.flatMap((list) => list.rows).filter((item) => group === null || item.band === group).length;
+
+  assert.deepEqual(rowsOf((await pageOf(MARAT)).board), []);
+
+  const head = (await pageOf(SALES_HEAD)).board;
+  const people = listsOf(head);
+  for (const [who, group] of [[null, null], [null, "calls"], [people[1].key, "overdue"], ["own", null]]) {
+    const rows = rowsOf(head, who, group);
+    assert.deepEqual(rows.map((row) => [row.value, keysOf(row)]), [[who ?? "all", ["all", ...people.map((list) => list.key), "own"]]]);
+    assert.deepEqual(countsOf(rows[0]), [total([...people, head.own], group), ...people.map((list) => total([list], group)), total([head.own], group)], `${who} ${group}`);
+  }
+  // Короткое имя — с полным в подсказке; что не сокращено, подсказки не просит.
+  const labels = new Map(rowsOf(head)[0].tabs.map((tab) => [tab.label, tab.title]));
+  assert.deepEqual([labels.get("Марат П."), labels.get("Без ответственного")], ["Марат Примеров", undefined]);
+  // Двое с одним коротким именем стоят полными: иначе их не различить.
+  const namesakes = [client(1, MARAT), client(2, person(31, "Марат Пробный", SALES)), client(3, ALIA)];
+  const twins = rowsOf((await pageOf(SALES_HEAD, { office: { ...NOTHING, leads: namesakes } })).board)[0].tabs.slice(1);
+  assert.deepEqual(twins.map((tab) => [tab.label, tab.title]), [["Алия У.", "Алия Учебная"], ["Марат Примеров", undefined], ["Марат Пробный", undefined]]);
+
+  const { board } = await pageOf(ADMIN);
+  const [sales] = board.departments;
+  const departments = ["all", "sales", "admissions", "work", "own"];
+  // Закрыты все отделы — один ряд; открыт отдел или человек в нём — второй ряд с его людьми.
+  for (const who of [null, "own"]) assert.deepEqual(rowsOf(board, who).map((row) => [row.value, keysOf(row)]), [[who ?? "all", departments]]);
+  for (const who of ["sales", sales.lists[1].key]) {
+    const [first, second, ...rest] = rowsOf(board, who, "calls");
+    assert.deepEqual([rest, first.value, keysOf(first), second.value, keysOf(second)], [[], "sales", departments, who, ["sales", ...sales.lists.map((list) => list.key)]]);
+    assert.ok(countsOf(first).every((count) => count === null), "у отделов чисел нет");
+    assert.deepEqual(countsOf(second), [total(sales.lists, "calls"), ...sales.lists.map((list) => total([list], "calls"))]);
+  }
+
+  // Один человек в отделе — второй ряд повторил бы первый; своих строк нет — нет и «Моего списка».
+  const small = (await pageOf(ADMIN, { office: { ...NOTHING, students: [student(1, NURAI)], leads: [client(1, MARAT), client(2, ALIA)] } })).board;
+  assert.deepEqual(rowsOf(small, "admissions").map((row) => [row.value, keysOf(row)]), [["admissions", ["all", "sales", "admissions"]]]);
+  assert.equal(rowsOf(small, "sales").length, 2);
+});
+
+test("строки страницы: группы от срочной к ближайшей, у каждой строки — чья она, и ни одна не повторяется", async () => {
+  const { board } = await pageOf(ADMIN);
+  const lines = todayLines(board, TODAY);
+  const rows = [...listsOf(board), board.own].flatMap((list) => list.rows);
+  assert.equal(lines.length, rows.length);
+  assert.equal(new Set(lines.map((line) => line.key)).size, lines.length, "ключ строки — один на всю страницу");
+  assert.deepEqual(lines.map((line) => line.item), rows.toSorted((left, right) => compareTodayItems(left, right, TODAY)), "порядок не зависит от того, чья строка");
+
+  const owners = (page) => Object.fromEntries(todayLines(page, TODAY).map((line) => [line.key, line.owner]));
+  const pick = (page, keys) => keys.map((key) => owners(page)[key]);
+  assert.deepEqual(pick(board, [leadKey(1), studentKey(1, "chat"), staffKey(9), leadKey(9), leadKey(10), studentKey(8), leadKey(8)]),
+    ["Марат П.", "Нурай О.", "Лейла Т.", "Без ответственного", "Без ответственного", "Без куратора", "Вы"]);
+  // На странице продажника ничьи заявки стоят рядом с его работой, но «его» не называются.
+  assert.deepEqual(pick((await pageOf(MARAT)).board, [leadKey(1), leadKey(9)]), ["Вы", "Без ответственного"]);
+
+  // Все страницы: ключи не повторяются ни у кого.
+  for (const who of [...EMPLOYEES, SALES_HEAD, OZO_HEAD]) {
+    const keys = todayLines((await pageOf(who)).board, TODAY).map((line) => line.key);
+    assert.equal(new Set(keys).size, keys.length, who.displayName);
+  }
+});
+
+test("клиентов перезвонов читают с того, что видно первым, потом по одному от каждого: длинный список не забирает все имена", async () => {
+  const office = {
+    ...NOTHING,
+    staff: [
+      ...Array.from({ length: 6 }, (_, index) => work(index + 1, LEILA, `Сверка ${index}`, { dueOn: "2026-09-20" })),
+      ...Array.from({ length: 20 }, (_, index) => work(index + 11, MARAT, CALLBACK, { dueOn: "2026-09-25" })),
+      work(41, ALIA, CALLBACK, { dueOn: "2026-09-21" }),
+      work(42, TIMUR, CALLBACK, { dueOn: "2026-09-20" }),
+    ],
+  };
+  const { board } = await pageOf(ADMIN, { office });
+  const items = todayItemsByView(board, TODAY, 5);
+  const lines = todayLines(board, TODAY).map((line) => line.item);
+  assert.deepEqual(items.slice(0, 5), lines.slice(0, 5), "верх страницы");
+  const calls = items.filter((item) => item.band === "calls");
+  assert.deepEqual(calls.slice(0, 5), lines.filter((item) => item.band === "calls").slice(0, 5), "верх «Звонков»");
+  assert.deepEqual(calls.slice(5, 7).map((item) => item.task.assigneeDisplayName), ["Алия Учебная", "Тимур Макетов"], "потом — первые строки остальных");
+  assert.deepEqual([calls.length, new Set(items).size], [22, items.length], "каждый перезвон — один раз");
+});
+
+test("первая колонка названа тем, о ком строки открытого списка", async () => {
+  for (const [who, asked, subject] of [
+    [ADMIN, null, "Клиент"], [ADMIN, "sales", "Клиент"], [ADMIN, "admissions", "Студент"], [ADMIN, "work", "Задача"],
+    [SALES_HEAD, null, "Клиент"], [OZO_HEAD, null, "Студент"], [MARAT, null, "Клиент"], [NURAI, null, "Студент"], [LEILA, null, "Задача"],
+  ]) {
+    const { board } = await pageOf(who);
+    assert.equal(todaySubject(board, todaySelection(board, asked)), subject, `${who.displayName}: ${asked}`);
+  }
+});
+
+test("слова строки: кто, что сделать, на каком этапе и когда; имя открытой группы строка не повторяет", () => {
+  const taskOf = (fields) => todayTaskItems({ staff: [staffTask(1, fields)], cases: [], actorMembershipId: ME, now: NOW })[0];
+  const studyOf = (fields) => todayTaskItems({ staff: [], cases: [caseTask(1, fields)], actorMembershipId: ME, now: NOW })[0];
+  const leadOf = (fields) => todayLeadItems([lead(1, fields)], TODAY)[0];
+  const requestOf = (fields) => todayRequestItems([lead(1, { stage: "new", owner: null, ...fields })])[0];
+  const [documents, noStep] = todayStudentItems([withDocs(caseRow(1, { band: "no_step" }), 3)], TODAY);
+  const [chat] = todayChatItems([thread(1, { at: "2026-09-22T08:30:00.000Z" })]);
+  const callback = taskOf({ title: CALLBACK, dueAt: "2026-09-26T09:00:00.000Z" });
+  const caller = { leadId: uuid("ffffffff", 7), name: "Клиент Пробный", href: "", stage: salesStageTitle("qualified") };
+  const [atLead, atCase] = [salesStageTitle("no_answer"), admissionsStageTitle("documents", "CN")];
+  for (const [what, item, { lead: taskLead = null, group = null }, expected] of [
+    ["лид, срок прошёл", leadOf({ action: "Отправить договор", due: "overdue", dueDate: "2026-09-24" }), {}, ["Лид 1", "Отправить договор", atLead, "прошёл 2 дн", "overdue"]],
+    ["лид без шага", leadOf({ age: 12 }), {}, ["Лид 1", "Назначить шаг", atLead, "12 дн на этапе", "upcoming"]],
+    ["лид, у действия нет срока", leadOf({ action: "Отправить договор", age: null }), {}, ["Лид 1", "Отправить договор · срока нет", atLead, "без шага", "upcoming"]],
+    ["студент без шага", noStep, {}, ["Студент 1", "Назначить шаг", atCase, "без шага", "upcoming"]],
+    ["документы на проверке", documents, {}, ["Студент 1", "Проверить: 3 документа", atCase, "ждёт 6 дн", "upcoming"]],
+    ["переписка", chat, {}, ["Студент 1", "Ответить в переписке", null, "ждёт 4 дн", "upcoming"]],
+    ["новая заявка", requestOf({ age: 1 }), {}, ["Лид 1", "Новая заявка · сайт", null, "ждёт 1 дн", "upcoming"]],
+    ["сегодняшняя заявка", requestOf({ age: 0 }), {}, ["Лид 1", "Новая заявка · сайт", null, "пришло сегодня", "upcoming"]],
+    ["ничей лид: сколько ждёт, неизвестно", requestOf({ stage: "qualified" }), {}, ["Лид 1", "Лид без ответственного · сайт", salesStageTitle("qualified"), "ждёт", "upcoming"]],
+    ["перезвон, клиент неизвестен", callback, {}, [CALLBACK, null, null, "сегодня 15:00", "today"]],
+    ["перезвон с клиентом", callback, { lead: caller }, ["Клиент Пробный", CALLBACK, caller.stage, "сегодня 15:00", "today"]],
+    ["рабочая задача", taskOf({ title: "Заказать бумагу", dueOn: "2026-09-27" }), {}, ["Заказать бумагу", null, null, "завтра", "upcoming"]],
+    ["задача по студенту, время прошло", studyOf({ dueAt: "2026-09-26T03:00:00.000Z" }), {}, ["Студент 1", "По студенту 1", null, "прошёл в 09:00", "overdue"]],
+    ["дело студента закрыто", studyOf({ dueOn: TODAY, caseState: "closed" }), {}, ["Студент 1", "По студенту 1 · дело закрыто", null, "сегодня", "today"]],
+    ["открыто «Сегодня»: только время", studyOf({ dueAt: "2026-09-26T09:00:00.000Z" }), { group: "today" }, ["Студент 1", "По студенту 1", null, "15:00", "upcoming"]],
+    ["открыто «Сегодня»: на весь день", studyOf({ dueOn: TODAY }), { group: "today" }, ["Студент 1", "По студенту 1", null, null, null]],
+    ["открыто «Без шага»: дни известны", leadOf({ age: 12 }), { group: "no_step" }, ["Лид 1", "Назначить шаг", atLead, "12 дн на этапе", "upcoming"]],
+    ["открыто «Без шага»: дни неизвестны", noStep, { group: "no_step" }, ["Студент 1", "Назначить шаг", atCase, null, null]],
+    ["открыто «Ждут»: сколько — известно", chat, { group: "waiting" }, ["Студент 1", "Ответить в переписке", null, "ждёт 4 дн", "upcoming"]],
+    ["открыто «Ждут»: сколько — неизвестно", requestOf({ stage: "qualified" }), { group: "waiting" }, ["Лид 1", "Лид без ответственного · сайт", salesStageTitle("qualified"), null, null]],
+  ]) {
+    const { name, note, stage, word } = todayRowWords(item, NOW, { lead: taskLead, group });
+    assert.deepEqual([name, note, stage, word?.text ?? null, word?.tone ?? null], expected, what);
+    assert.equal(todayNote(item, taskLead), note, what);
+  }
+  // Точная дата — в подсказке и для машин; чего не знаем, того не пишем.
+  const hint = (item) => { const { word } = todayRowWords(item, NOW, { lead: null, group: null }); return [word.title, word.dateTime]; };
+  assert.deepEqual([callback, leadOf({ action: "Позвонить", due: "overdue", dueDate: "2026-09-24" }), chat, noStep].map(hint), [
+    ["26.09 15:00", "2026-09-26T09:00:00.000Z"], ["24.09", "2026-09-24"], ["22.09", "2026-09-22T08:30:00.000Z"], [null, null],
+  ]);
+});
+
+test("этап у задачи по студенту и у переписки — из прочитанного дела; чего не прочитали, того не выдумываем", async () => {
+  const [documents, visa] = ["documents", "visa"].map((key) => admissionsStageTitle(key, "CN"));
+  const stageOf = (board, key) => todayRowWords(todayLines(board, TODAY).find((line) => line.key === key).item, NOW, { lead: null, group: null }).stage;
+  for (const [who, expected] of [
+    [NURAI, { [studyKey(1)]: documents, [studyKey(2)]: visa, [studentKey(1, "chat")]: documents, [staffKey(6)]: null }],
+    // Дело закрыто — среди дел в работе его нет.
+    [KAMILA, { [studyKey(4)]: null, [studentKey(4, "chat")]: documents }],
+    [ADMIN, { [studyKey(2)]: visa, [studentKey(1, "chat")]: documents, [studyKey(4)]: null, [staffKey(9)]: null }],
+  ]) {
+    const { board } = await pageOf(who);
+    for (const [key, stage] of Object.entries(expected)) assert.equal(stageOf(board, key), stage, `${who.displayName}: ${key}`);
+  }
+
+  // Студенты не загрузились: переписка остаётся у смотрящего, но этапа у неё нет.
+  const blind = await pageOf(NURAI, { broken: { async readStudentCaseQueue() { throw new Error("offline"); } } });
+  assert.equal(stageOf(blind.board, studentKey(1, "chat")), null);
+
+  // По этим же этапам страница подписывает клиентов перезвонов; у заявки, которую никому не дали, этапа ещё нет.
+  const { stages } = await pageOf(MARAT);
+  assert.deepEqual([2, 9, 11].map((n) => stages.get(uuid("ffffffff", n))), [salesStageTitle("no_answer"), undefined, salesStageTitle("qualified")]);
 });

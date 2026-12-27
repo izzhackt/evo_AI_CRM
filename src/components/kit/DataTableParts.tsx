@@ -7,7 +7,7 @@ import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 /** Нажатие внутри строки на ссылку, кнопку или поле — не нажатие на саму строку. */
-const INTERACTIVE = "a,button,input,select,textarea,label,[role=checkbox],[role=switch],[role=menuitem]";
+export const INTERACTIVE = "a,button,input,select,textarea,label,[role=checkbox],[role=switch],[role=menuitem]";
 const SORT_ICON = { asc: ArrowUpIcon, desc: ArrowDownIcon } as const;
 
 /**

@@ -91,7 +91,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     try { taskContext = await readStaffTaskContext(actor, selected.id); }
     catch { contextUnavailable = true; }
   }
-  // Набор читается один раз: от него зависит, называют ли панель и список клиента (как на «Сегодня»).
+  // Набор читается один раз: от него зависит, называют ли панель и список клиента («Сегодня» называет и без набора).
   let dialRead: ReturnType<typeof readDialOptions> | null = null;
   const dialOptions = () => (dialRead ??= readDialOptions(actor));
   // Задача «Перезвонить клиенту» несёт лид: пока набор открыт этому сотруднику, панель называет клиента и звонит.
@@ -123,7 +123,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   // Панель — часть адреса списка: закрытие возвращает те же вид, фильтры и поиск.
   const closeHref = listHref();
   const canReadTaskQueue = workspace.canReadStaffTasks || workspace.canReadCaseTasks;
-  // Задачи-перезвоны называют клиента в строке — только пока набор открыт этому сотруднику, как на «Сегодня»
+  // Задачи-перезвоны называют клиента в строке — только пока набор открыт этому сотруднику
   // (иначе список называл бы клиентов там, где панель не называет); у страницы «Задачи по лиду» списка нет.
   // Чтение не удалось — строка остаётся без клиента.
   const taskLeads = !sourceLead && canReadTaskQueue && workspace.canReadStaffTasks && (await dialOptions()).status === "ready"

@@ -22,6 +22,9 @@ import {
   sidePanelSplit,
 } from "../src/components/staff/panel/side-panel.ts";
 import { BOARD_PANEL_PX } from "../src/components/staff/board/board-tracks.ts";
+import { parseStudentsQueueParams } from "../src/components/staff/students/students-queue-view.ts";
+import { parseRequestOpen, parseRequestSelection } from "../src/lib/requests-queue-contract.ts";
+import { todayLeadItems, todayRequestItems, todayStudentItems, todayTaskItems } from "../src/lib/v3/today-queue.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const harness = (script, ...args) => new Map(JSON.parse(execFileSync(
@@ -123,12 +126,40 @@ test("URL-addressable: each page keeps its own parameter, and closing drops only
   assert.match(numbers.get("report-panel"), /href="\/finance\?tab=sales&amp;year=2026&amp;month=9&amp;record=78787878-5555-4555-8555-000000000001"/u);
   assert.match(numbers.get("report-panel"), /data-testid="sales-record-edit" href="\/finance\?tab=sales&amp;year=2026&amp;month=9&amp;record=78787878-5555-4555-8555-000000000002&amp;edit=true"/u);
   assert.match(read("src/components/staff/Pipeline.tsx"), /window\.history\.pushState\(null, "", href\)/u, "the board keeps ?lead= client-side");
-  // Переход из «Сегодня» — те же адреса панелей.
-  const today = read("src/lib/v3/today-queue.ts");
-  assert.match(today, /queueHref\("\/profile", \{ view: "mine", open: row\.studentCaseId \}\)/u);
-  assert.match(today, /queueHref\("\/pipeline", \{ lead: lead\.id \}\)/u);
-  assert.match(today, /queueHref\(TODAY_REQUESTS_PATH, \{ source: lead\.source, open: `lead:\$\{lead\.id\}` \}\)/u);
-  assert.match(today, /queueHref\("\/tasks", \{\}, \{ task: task\.id \}\)/u);
+});
+
+test("«Сегодня» opens the same panels: each row leads to the address its page keeps", () => {
+  const now = new Date("2026-09-26T04:00:00.000Z");
+  const today = "2026-09-26";
+  const [CASE, CURATOR, LEAD, TASK] = [1, 2, 3, 4].map((n) => `cccccccc-2222-4222-8222-00000000000${n}`);
+  const paramsOf = (href) => Object.fromEntries(new URL(href, "https://crm.example.test").searchParams);
+
+  // Дело без шага: сотруднику — в «Моих», руководителю — во «Всех в работе» с фильтром этого куратора.
+  const student = { studentCaseId: CASE, studentDisplayName: "Нурай Образцова", state: "active", isMine: true, currentCuratorMembershipId: CURATOR,
+    dueBand: "no_step", pipelineStage: "documents", admissionsDirection: "CN", documents: null };
+  const [mine] = todayStudentItems([student], today);
+  const [member] = todayStudentItems([{ ...student, isMine: false }], today, CURATOR);
+  assert.equal(mine.openHref, `/profile?view=mine&open=${CASE}`);
+  assert.equal(member.openHref, `/profile?view=active&curator=${CURATOR}&open=${CASE}`);
+  for (const [item, view, curator] of [[mine, "mine", null], [member, "active", CURATOR]]) {
+    const { kind, params } = parseStudentsQueueParams(paramsOf(item.openHref), { admin: false, coverage: curator !== null });
+    assert.deepEqual([kind, params.view, params.curator, params.open], ["ok", view, curator, CASE], `«Студенты» open this case in «${view}»`);
+  }
+
+  // Лид — панель доски, заявка — панель своей вкладки «Заявок», задача — панель «Задач».
+  const lead = { id: LEAD, name: "Марат Примеров", stageKey: "new", source: "website", nextAction: null, due: "none", stageAgeDays: 1,
+    workflow: { currentOwnerMembershipId: null, nextActionDueDate: null } };
+  assert.equal(todayLeadItems([lead], today)[0].openHref, `/pipeline?lead=${LEAD}`);
+  const [request] = todayRequestItems([lead]);
+  assert.equal(request.openHref, `/requests?source=website&open=${encodeURIComponent(`lead:${LEAD}`)}`);
+  assert.equal(parseRequestSelection(paramsOf(request.openHref)).source, "website");
+  assert.deepEqual(parseRequestOpen(paramsOf(request.openHref).open), { kind: "lead", id: LEAD });
+  const task = { title: "Подготовить договор", status: "open", priority: "normal", dueOn: today, dueAt: null, version: "1", assigneeMembershipId: CURATOR };
+  assert.deepEqual(todayTaskItems({
+    staff: [{ ...task, id: TASK, sourceMessageId: null }],
+    cases: [{ ...task, caseTaskId: TASK, studentCaseId: CASE, studentDisplayName: "Нурай Образцова", caseState: "active" }],
+    actorMembershipId: CURATOR, now,
+  }).map((item) => item.openHref), [`/tasks?task=${TASK}`, `/tasks?task=${TASK}&kind=case&case=${CASE}`]);
 });
 
 test("one header: record title, context line, «Открыть …», actions and close", () => {

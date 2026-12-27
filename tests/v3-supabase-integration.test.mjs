@@ -169,6 +169,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "timeline-videos-source.ts", // «Настройки → Видео» (390, 03.12.2026): RPC администратора от его имени; освобождённый объект удаляет service
     "today-queue.ts", // #1067 (26.09.2026)
     "today-source.ts", // #1067 (26.09.2026)
+    "today-team.ts", // «Сегодня» по людям (27.12.2026): чистый разбор прочитанных строк по сотрудникам, без Supabase
+    "today-view.ts", // «Сегодня» по людям (27.12.2026): чистая логика вкладок, чисел и слов строки, без Supabase
     "university-form-source.ts",
     "university-geo-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "university-source.ts",

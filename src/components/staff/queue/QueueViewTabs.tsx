@@ -4,6 +4,8 @@ import { QueueTabStrip } from "./QueueTabStrip";
 export type QueueTab = Readonly<{
   key: string;
   label: string;
+  /** Подсказка: полное имя, когда на вкладке короткое. */
+  title?: string;
   href: string;
   /** null — числа для этого вида нет в чтении; не выдумываем. */
   count: number | null;
@@ -17,9 +19,11 @@ export type QueueTab = Readonly<{
  * переносится (высота шапки не меняется, когда рядом открыта панель): лишнее
  * прокручивается вбок внутри ряда, текущая вкладка видна (`QueueTabStrip`).
  */
-export function QueueViewTabs({ label, tabs, id, focusable = false, pinnedKey }: Readonly<{
+export function QueueViewTabs({ label, tabs, onSelect, id, focusable = false, pinnedKey }: Readonly<{
   label: string;
   tabs: readonly QueueTab[];
+  /** Вкладка переключает на месте (данные уже на странице), адрес меняет сама страница. */
+  onSelect?: (key: string) => void;
   /** Якорь ряда вкладок (например, прежний адрес `#admissions-summary`). */
   id?: string;
   /** Вкладки профиля: ряд сам принимает фокус — на него возвращается фокус после ответа в панели (`QueueTabStrip`). */
@@ -39,7 +43,9 @@ export function QueueViewTabs({ label, tabs, id, focusable = false, pinnedKey }:
           <li key={tab.key} {...(tab.key === pinnedKey ? { "data-tab-pin": "", className: "@2xl:sticky @2xl:end-0 @2xl:bg-bg @2xl:ps-2" } : {})}>
             <QueueTabLink
               href={tab.href}
+              title={tab.title}
               current={tab.current}
+              onSelect={onSelect && (() => onSelect(tab.key))}
               className="v3-choice inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-nav px-3 t-label text-fg-2 hover:bg-surface-2 hover:text-fg"
             >
               {tab.label}

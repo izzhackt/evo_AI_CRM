@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 export type SectionTab = Readonly<{
   key: string;
   label: string;
+  /** Подсказка ссылки: полное имя, когда на вкладке короткое. */
+  title?: string;
   /** Число у вкладки; `null` — числа в данных нет, не рисуется. */
   count?: number | null;
   /** Адрес вкладки (`?tab=`): переход по ссылке. Если он есть у всех вкладок, это ряд ссылок. */
@@ -17,7 +19,8 @@ export type SectionTab = Readonly<{
  * Разделы карточки. Два вида:
  *  - у каждой вкладки есть `href` — ряд настоящих ссылок с `aria-current` (`QueueViewTabs`): вкладку можно
  *    переслать, вернуться кнопкой «Назад», открыть без JavaScript; текущую задаёт `value`. Так устроены
- *    профиль и страница агента, и CLAUDE.md требует оставить переходы ссылками;
+ *    профиль и страница агента, и CLAUDE.md требует оставить переходы ссылками. С `onValueChange` ссылка переключает на месте
+ *    («Сегодня»: списки людей уже на странице), а адрес меняет сама страница;
  *  - иначе — вкладки на месте (Radix): `content` у каждой, `value`/`onValueChange` или `defaultValue`.
  * Набор вкладок зависит от человека/записи: вкладку, которой нет, не передают (пустой вкладки с объяснением нет).
  */
@@ -49,7 +52,8 @@ export function SectionTabs({
           label={label}
           focusable={focusable}
           pinnedKey={pinnedKey}
-          tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, href: tab.href ?? "#", count: tab.count ?? null, current: tab.key === value }))}
+          onSelect={onValueChange}
+          tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, title: tab.title, href: tab.href ?? "#", count: tab.count ?? null, current: tab.key === value }))}
         />
       </div>
     );

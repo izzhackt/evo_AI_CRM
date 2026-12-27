@@ -1,11 +1,11 @@
 "use strict";
 
-// CJS-скрипт: собирает настоящие `RequestsNextView` и `TodayNext` esbuild'ом и гоняет их в Chromium. Серверные действия —
+// CJS-скрипт: собирает настоящие `RequestsNextView` и `TodayNextPage` esbuild'ом и гоняет их в Chromium. Серверные действия —
 // заглушки, которые записывают отправленные поля и ничего не сохраняют; данные — СИНТЕТИЧЕСКИЕ (люди и заявки выдуманы).
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 /**
- * «Новый вид» «Сегодня» и «Заявок» в браузере (27.10.2026): то, что статический рендер показать не может.
+ * «Сегодня» (по людям, 27.12.2026) и «Заявки» в браузере: то, что статический рендер показать не может.
  *
  *   node tests/e2e/ui-next-today-client.cjs [--screenshots <outDir>]
  *
@@ -15,9 +15,12 @@
  * Страницы очереди ведёт сервер: на 30 присланных строках у таблицы нет своих страниц и «из N», только ссылка сервера «Следующая
  * страница»; строка и фокус переживают открытие и закрытие панели (новая выдача сервера не сбрасывает таблицу); почта в панели
  * на телефоне не рвётся посреди домена.
- * «Сегодня»: плитки (один ряд; на телефоне листается вбок) и виджеты, «Показать ещё / Свернуть», завершение задачи на месте с
- * «Отменить», переход плитки к виджету; ↑/↓ работают с «Показать ещё»; на 1440 названия в строках виджета не обрезаны.
- * Сервер здесь — стенд: `router.push` через 120 мс перерисовывает тот же компонент с новым адресом.
+ * «Сегодня»: число оставляет в списке свою группу, второе нажатие возвращает всё; вкладка меняет список и не сбрасывает группу —
+ * на месте, без обращения к серверу; выбор живёт в адресе после «#» («Назад» возвращает прежний, «Сегодня» в меню — весь список);
+ * «Показать ещё» открывает 20 строк и ставит фокус на первую новую; завершённая рабочая задача стоит на своём месте с «Завершено» и
+ * «Отменить»; ↑/↓, Enter и нажатие по строке; колонки стоят под числами; доступность (axe).
+ * Сервер здесь — стенд: у «Заявок» `router.push` через 120 мс перерисовывает тот же компонент с новым адресом; «Сегодня» открыта на
+ * выдуманном сайте, за который отвечает сам Playwright (странице с диска адрес менять нельзя), — ни сервера, ни сети.
  * Нарушение — код выхода 1 и строка с фактами.
  */
 
@@ -76,15 +79,31 @@ import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { PageShell } from "@/components/kit";
-import { TodayNext } from "@/components/staff/today-next/TodayNext";
-const fixture = JSON.parse(document.getElementById("fixture").textContent);
-const router = { push() {}, refresh() { window.__refreshes = (window.__refreshes || 0) + 1; }, replace() {}, back() {}, forward() {}, prefetch() {}, hmrRefresh() {} };
-createRoot(document.getElementById("root")).render(
-  createElement(AppRouterContext.Provider, { value: router },
-    createElement(PathnameContext.Provider, { value: "/main" },
-      createElement(SearchParamsContext.Provider, { value: new URLSearchParams("") },
-        createElement(PageShell, { title: "Сегодня" }, createElement(TodayNext, fixture.props))))));
+import { TodayNextPage } from "@/components/staff/today-next/TodayNextPage";
+let { props } = JSON.parse(document.getElementById("fixture").textContent);
+const { board } = props;
+let page = createElement(TodayNextPage, props);
+const root = createRoot(document.getElementById("root"));
+window.__pushes = [];
+const router = { push(href) { window.__pushes.push(href); }, refresh() { window.__serve(); }, replace() {}, back() {}, forward() {}, prefetch() {}, hmrRefresh() {} };
+// Роутер Next: новый адрес доходит до useSearchParams, сама страница от этого не перерисовывается (тот же элемент).
+function render() {
+  root.render(
+    createElement(AppRouterContext.Provider, { value: router },
+      createElement(PathnameContext.Provider, { value: location.pathname },
+        createElement(SearchParamsContext.Provider, { value: new URLSearchParams(location.search) }, page))));
+}
+// Новая выдача сервера: задачи, которую здесь завершили, в списках уже нет.
+window.__serve = () => {
+  const status = new Map((window.__tasks || []).map((post) => [post.task_id, post.status]));
+  const left = (list) => list && { ...list, rows: list.rows.filter((row) => status.get(row.task?.id) !== "done") };
+  props = { ...props, board: { ...board, departments: board.departments.map((department) => ({ ...department, lists: department.lists.map(left) })), own: left(board.own) } };
+  page = createElement(TodayNextPage, props);
+  render();
+};
+// «Сегодня» в меню: адрес меняет роутер, событий popstate и hashchange при этом нет.
+window.__menu = () => { history.pushState(null, "", "/main"); render(); };
+render();
 requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.dataset.ready = "true"; }));
 `;
 
@@ -133,7 +152,7 @@ async function compileCss() {
     const dir = join(ROOT, "node_modules/@fontsource-variable", font);
     return readFileSync(join(dir, "wght.css"), "utf8").replaceAll("url(./files/", `url(${pathToFileURL(join(dir, "files")).href}/`);
   });
-  return [...fonts, result.css, readFileSync(join(ROOT, "src/app/(staff)/staff.css"), "utf8")].join("\n");
+  return [...fonts, result.css, ...["staff.css", "reports-overview.css"].map((file) => readFileSync(join(ROOT, "src/app/(staff)", file), "utf8"))].join("\n");
 }
 
 function writePage(outDir, name, css, bundleName, fixture) {
@@ -141,6 +160,14 @@ function writePage(outDir, name, css, bundleName, fixture) {
   writeFileSync(path, `<!DOCTYPE html><html lang="ru" data-theme="light" class="h-full antialiased"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Новый вид (синтетические данные)</title><style>${css}</style></head><body class="min-h-full"><div class="v3-world" data-surface="staff" data-ui="next"><div id="root"></div></div><script type="application/json" id="fixture">${JSON.stringify(fixture).replaceAll("<", "\\u003c")}</script><script src="${bundleName}"></script></body></html>`);
   return path;
 }
+
+/** Выдуманный сайт для «Сегодня»: страница, её код и шрифты отдаются с диска ответами Playwright. */
+const SITE = "https://crm.test";
+const FONTS = join(ROOT, "node_modules/@fontsource-variable");
+const answerFrom = (outDir, htmlPath) => (route) => {
+  const { pathname } = new URL(route.request().url());
+  return route.fulfill({ path: pathname === "/main" ? htmlPath : pathname.startsWith("/fonts/") ? join(FONTS, pathname.slice("/fonts/".length)) : join(outDir, pathname.slice(1)) });
+};
 
 const harness = (script) => JSON.parse(execFileSync(process.execPath, [join(__dirname, script), "--next-props"], { maxBuffer: 64 * 1024 * 1024 }));
 
@@ -158,15 +185,6 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   const requests = harness("requests-static-render.cjs");
   const today = harness("today-static-render.cjs");
-  // Группа «Ждут вас» из девяти строк: «Показать ещё» и «Свернуть» (клоны строк с другими ключами).
-  const longToday = structuredClone(today.admin);
-  const waiting = longToday.queue.bands.find((band) => band.band === "waiting");
-  const extra = Array.from({ length: 4 }, (_, index) => ({ ...waiting.items[index % waiting.items.length], key: `${waiting.items[index % waiting.items.length].key}:copy${index}`, title: `Копия ${index + 1}: ${waiting.items[index % waiting.items.length].title}` }));
-  waiting.items = [...waiting.items, ...extra];
-  // Клиентская проверка гоняет один раздел со всеми группами (вид без заголовков): очередь целиком — единственный раздел.
-  longToday.sections = [{ section: "sales", title: "Продажи", queue: longToday.queue }];
-  longToday.headed = false;
-
   // Страница сервера в 30 строк со ссылкой «Следующая страница»: 9 строк стенда и 21 копия лида с другими id и именами.
   const longRequests = structuredClone(requests["next-populated"]);
   const baseLead = longRequests.read.queue.rows.find((row) => row.kind === "lead" && row.take);
@@ -187,8 +205,9 @@ async function main() {
     requestsOpen: writePage(outDir, "ui-next-requests-open", css, "ui-next-requests-bundle.js", { props: requests["next-populated"], search: `status=all&open=${encodeURIComponent(`application:${requests["next-populated"].read.queue.rows.find((row) => row.kind === "application").id}`)}` }),
     requestsLong: writePage(outDir, "ui-next-requests-long", css, "ui-next-requests-bundle.js", { props: longRequests, search: "status=all" }),
     requestsMissing: writePage(outDir, "ui-next-requests-missing", css, "ui-next-requests-bundle.js", { props: requests["next-populated"], search: "status=all&open=lead:99999999-0000-4000-8000-000000000999" }),
-    today: writePage(outDir, "ui-next-today-page", css, "ui-next-today-bundle.js", { props: longToday }),
   };
+  const siteCss = css.replaceAll(pathToFileURL(FONTS).href, "/fonts");
+  const todayPages = Object.fromEntries(Object.entries(today).map(([name, props]) => [name, writePage(outDir, `ui-next-today-${name}`, siteCss, "ui-next-today-bundle.js", { props })]));
 
   const { chromium } = require("playwright");
   const AxeBuilder = require("@axe-core/playwright").default;
@@ -198,13 +217,15 @@ async function main() {
     if (!ok) failed = true;
     console.log(JSON.stringify({ check, ok, detail: ok ? undefined : detail }));
   };
-  const open = async (htmlPath, key) => {
+  /** `hash` — «Сегодня»: страница на своём сайте с этим адресом; без него — файл с диска. */
+  const open = async (htmlPath, key, hash = null) => {
     const context = await browser.newContext({ ...VIEWPORTS[key], reducedMotion: "reduce" });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-    await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
+    if (hash !== null) await context.route(`${SITE}/**`, answerFrom(outDir, htmlPath));
+    await page.goto(hash === null ? pathToFileURL(htmlPath).href : `${SITE}/main${hash}`, { waitUntil: "load" });
     await page.waitForSelector("html[data-ready=true]", { state: "attached", timeout: 15_000 });
     await lazySettled(page);
     await page.evaluate(() => document.fonts.ready);
@@ -381,101 +402,187 @@ async function main() {
   }
 
   // --- «Сегодня» -------------------------------------------------------------------------------------------------
-  for (const key of ["d1440", "m390"]) {
-    const { context, page, errors } = await open(pages.today, key);
-    const bands = longToday.queue.bands;
-    const tiles = page.locator("[data-slot=stat-tile]");
-    report(`${key}: a tile per band`, (await tiles.count()) === bands.length, await tiles.count());
-    const tileTexts = await tiles.allInnerTexts();
-    const honest = bands.every((band, index) => band.count === null ? /—|нет данных/u.test(tileTexts[index]) : tileTexts[index].includes(String(band.count)));
-    report(`${key}: tile numbers equal the read counts ("—" when unknown)`, honest, { tileTexts, counts: bands.map((band) => band.count) });
-    await shot(page, `tn-page-${key}`, { fullPage: true });
-    // Плитки — один ряд; на телефоне он листается вбок и не уводит строки ниже первого экрана.
-    const tileTops = await tiles.evaluateAll((elements) => [...new Set(elements.map((element) => Math.round(element.getBoundingClientRect().top)))]);
-    report(`${key}: tiles stand in one row`, tileTops.length === 1, tileTops);
-    if (key === "m390") {
-      const row = await page.getByTestId("today-tiles").evaluate((element) => ({ scrolls: element.scrollWidth > element.clientWidth, height: element.getBoundingClientRect().height, firstWidgetTop: document.getElementById("today-band-overdue").getBoundingClientRect().top + window.scrollY, page: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
-      report(`${key}: tile row scrolls sideways, is compact and the page does not`, row.scrolls && row.height < 110 && row.firstWidgetTop < 380 && row.page <= 0, row);
-    }
-    // Названия в строках виджета не обрезаны, строка двухстрочная (три колонки: знак, текст, действие), «ещё одна строка» не растёт.
-    {
-      const audit = await page.evaluate(() => [...document.querySelectorAll("[data-today-queue] [data-queue-row]")].map((row) => {
-        const title = row.querySelector("a[data-queue-open][title], p[title]");
-        const meta = row.querySelector("p.t-meta.flex");
-        return {
-          key: row.getAttribute("data-queue-row"),
-          clipped: Boolean(title && (title.scrollHeight > title.clientHeight + 1 || title.scrollWidth > title.clientWidth + 1)),
-          columns: getComputedStyle(row).gridTemplateColumns.trim().split(/\s+/u).length,
-          metaHeight: meta ? Math.round(meta.getBoundingClientRect().height) : 0,
-          facts: 1 + (meta ? [...meta.children].filter((child) => child.getClientRects().length > 0).length : 0),
-        };
-      }));
-      report(`${key}: no widget row title is clipped`, audit.every((row) => !row.clipped), audit.filter((row) => row.clipped));
-      report(`${key}: widget rows use the stacked three-column layout`, audit.every((row) => row.columns === 3), audit.filter((row) => row.columns !== 3));
-      // Вторая строка — одна на 1440 (виджет ~556 px); на телефоне части переносятся целиком, и это штатно.
-      if (key === "d1440") report(`${key}: widget row meta is a single line`, audit.every((row) => row.metaHeight <= 30), audit.filter((row) => row.metaHeight > 30));
-      console.log(JSON.stringify({ check: `${key}: widget rows with more than 4 data pieces (informational)`, rows: audit.filter((row) => row.facts > 4).map((row) => row.key) }));
-    }
-    await axe(page, `${key}: today`, "main");
-    // «Показать ещё»: длинная группа показывает пять строк, остальные — за кнопкой.
-    const widget = page.locator("#today-band-waiting");
-    const total = waiting.items.length;
-    const more = `Показать ещё ${total - 5}`;
-    report(`${key}: long group shows 5 rows and the button`, (await widget.locator("[data-queue-row]").count()) === 5 && (await widget.getByRole("button", { name: more }).count()) === 1, await widget.locator("[data-queue-row]").count());
-    // ↑ с кнопки «Показать ещё»: клавиатура очереди продолжает со строки, как у прежней ленты.
-    await widget.getByRole("button", { name: more }).focus();
-    await page.keyboard.press("ArrowUp");
-    report(`${key}: ArrowUp from "Показать ещё" moves focus to a row`, await page.evaluate(() => Boolean(document.activeElement && document.activeElement.closest("[data-queue-row]"))), await page.evaluate(() => document.activeElement && (document.activeElement.getAttribute("aria-label") || document.activeElement.tagName)));
-    await widget.getByRole("button", { name: more }).click();
-    await page.waitForTimeout(100);
-    report(`${key}: expanded shows all ${total} and moves focus to the 6th row`, (await widget.locator("[data-queue-row]").count()) === total && (await page.evaluate(() => document.activeElement && document.activeElement.closest("[data-queue-row]")?.dataset.queueRow)) === (await widget.locator("[data-queue-row]").nth(5).getAttribute("data-queue-row")), null);
-    await widget.getByRole("button", { name: "Свернуть" }).click();
-    report(`${key}: collapse returns to 5 rows`, (await widget.locator("[data-queue-row]").count()) === 5, null);
-    // Завершение задачи на месте и «Отменить» (настоящие useRecentCompletions и UndoToast).
-    const circle = page.getByRole("button", { name: /^Завершить: / }).first();
-    const title = (await circle.getAttribute("aria-label")).replace("Завершить: ", "");
-    await circle.click();
+  /** Что на странице сейчас: строки, нажатые числа, открытые вкладки, строка с фокусом, адрес. */
+  const stateOf = (page) => page.evaluate(() => ({
+    rows: [...document.querySelectorAll("[data-today-table] [data-queue-row]")].map((row) => row.dataset.queueRow),
+    pressed: [...document.querySelectorAll('[data-today-number] [aria-pressed="true"]')].map((button) => button.closest("[data-today-number]").dataset.todayNumber),
+    tabs: [...document.querySelectorAll('[data-today-tabs] [aria-current="page"]')].map((tab) => tab.firstChild.textContent),
+    focus: document.activeElement?.closest("[data-queue-row]")?.dataset.queueRow ?? null,
+    address: location.pathname + location.search + location.hash,
+  }));
+  const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+  /** Ключи строк, которые обязаны стоять в списке: у всех или у одного (`who`), во всех группах или в одной. */
+  const expected = ({ board }, who, band) => [...board.departments.flatMap((department) => department.lists), board.own].filter((list) => who === null || list.key === who)
+    .flatMap((list) => list.rows).filter((row) => band === null || row.band === band).map((row) => row.key).sort();
+  const number = (page, band) => page.locator(`[data-today-number=${band}] button`);
+  const tab = (page, name) => page.locator("[data-today-tabs] a", { hasText: name });
+  {
+    const props = today["head-sales"];
+    const seller = props.board.departments[0].lists.find((list) => list.counts.overdue > 0);
+    const { context, page, errors } = await open(todayPages["head-sales"], "d1440", "");
+    const start = await stateOf(page);
+    report("d1440: the day opens with everybody's first 10 rows, nothing pressed", start.rows.length === 10 && start.pressed.length === 0 && same(start.tabs, ["Весь отдел"]), start);
+    await shot(page, "tn-page-d1440", { fullPage: true });
+    await axe(page, "d1440: today", "main");
+    const edges = await page.evaluate(() => {
+      const box = (element) => element.getBoundingClientRect();
+      const cells = [...document.querySelectorAll("[data-today-number]")].map(box);
+      return { tops: new Set(cells.map((cell) => Math.round(cell.top))).size, columns: [...document.querySelectorAll("[data-today-table] th")].map((head) => Math.min(...cells.map((cell) => Math.abs(cell.left - box(head).left)))) };
+    });
+    report("d1440: the numbers stand in one row and every column starts under a number", edges.tops === 1 && edges.columns.length === 4 && edges.columns.every((gap) => gap <= 1), edges);
+
+    // Число: первое нажатие оставляет свою группу, второе возвращает всё.
+    await number(page, "overdue").click();
+    const overdue = await stateOf(page);
+    report("d1440: a pressed number leaves only its rows and is in the address", same(overdue.rows.toSorted(), expected(props, null, "overdue")) && same(overdue.pressed, ["overdue"]) && overdue.address === "/main#group=overdue", overdue);
+    await number(page, "overdue").click();
+    const all = await stateOf(page);
+    report("d1440: pressing it again returns everything", same(all.rows, start.rows) && all.pressed.length === 0 && all.address === "/main", all);
+
+    // Вкладка: другой список, та же группа; «Назад» возвращает прежний список.
+    await number(page, "overdue").click();
+    await tab(page, seller.label).click();
+    const person = await stateOf(page);
+    report("d1440: a tab changes the list and keeps the group", same(person.rows, expected(props, seller.key, "overdue")) && same(person.pressed, ["overdue"]) && same(person.tabs, [seller.label]) && person.address === `/main#who=${seller.key}&group=overdue`, person);
+    await page.goBack();
+    const back = await stateOf(page);
+    report("d1440: Back returns the previous list", same(back.rows, overdue.rows) && same(back.tabs, ["Весь отдел"]) && back.address === "/main#group=overdue", back);
+    report("d1440: neither a number nor a tab goes to the server", (await page.evaluate(() => window.__pushes.length)) === 0, await page.evaluate(() => window.__pushes));
+    await page.evaluate(() => window.__menu());
+    const menu = await stateOf(page);
+    report("d1440: «Сегодня» in the menu returns the whole list", same(menu.rows, start.rows) && menu.pressed.length === 0 && same(menu.tabs, ["Весь отдел"]) && menu.address === "/main", menu);
+
+    // «Показать ещё»: 20 строк и фокус на первой новой; у ничьих после последней отданной строки — ссылка на их список.
+    const more = page.locator("[data-today-more]");
+    const left = () => more.innerText().then((words) => Number(/\d+/u.exec(words)[0]));
+    const before = await left();
+    await more.click();
+    await page.waitForFunction(() => document.activeElement?.closest("[data-queue-row]"));
+    const longer = await stateOf(page);
+    report("d1440: «Показать ещё» reveals 20 more rows and moves focus to the first new one", longer.rows.length === 30 && same(longer.rows.slice(0, 10), start.rows) && longer.focus === longer.rows[10] && (await left()) === before - 20, { ...longer, before, after: await left() });
+    const nobody = props.board.departments[0].lists.find((list) => list.unassigned);
+    const held = expected(props, null, null).length;
+    await more.click();
+    report("d1440: with several people open the page says how many rows it holds", (await stateOf(page)).rows.length === held && (await page.getByText(`Показаны первые ${held} из ${before + 10}`).count()) === 1, await page.locator("[data-today-table]").innerText());
+    // У открытого человека в группе никого: видны все его строки, а у следующего группа открывается снова.
+    await number(page, "waiting").click();
+    await tab(page, seller.label).click();
+    const without = await stateOf(page);
+    await tab(page, nobody.label).click();
+    const again = await stateOf(page);
+    report("d1440: a group this person has nothing in shows all his rows and opens again at the next one", seller.counts.waiting === 0 && same(without.rows.toSorted(), expected(props, seller.key, null)) && without.pressed.length === 0 && same(again.pressed, ["waiting"]) && same(again.tabs, [nobody.label]), { without, again });
+    await more.click();
+    const rest = page.locator("[data-today-table] a", { hasText: "Остальные" });
+    const beyond = nobody.counts.waiting - expected(props, nobody.key, "waiting").length;
+    report("d1440: the rows the page does not hold are one link away", beyond > 0 && (await more.count()) === 0 && (await rest.innerText()) === `Остальные ${beyond}` && (await rest.getAttribute("href")) === nobody.unassigned, await page.locator("[data-today-table]").innerText());
+    report("d1440: console clean (numbers, tabs, more)", errors.length === 0, errors);
+    await context.close();
+  }
+  // Завершение рабочей задачи на месте и «Отменить» (настоящие useRecentCompletions и UndoToast).
+  {
+    const { context, page, errors } = await open(todayPages["head-sales"], "d1440", "");
+    const start = await stateOf(page);
+    const key = start.rows.find((row) => row.startsWith("staff:"));
+    const row = page.locator(`[data-queue-row="${key}"]`);
+    const title = await row.locator("[data-queue-open]").innerText();
+    const due = await row.locator("time").innerText();
+    await row.hover();
+    await shot(page, "tn-row-hover-d1440");
+    await row.getByRole("button", { name: `Завершить: ${title}` }).click();
     await page.getByRole("button", { name: "Отменить" }).waitFor();
     const done = await page.evaluate(() => window.__tasks);
-    report(`${key}: completing a task posts status done`, done?.length === 1 && done[0].status === "done", done);
-    report(`${key}: undo toast names the task`, (await page.getByText(`Задача «${title}» завершена.`).count()) >= 1, null);
+    report("d1440: completing a task posts status done", done?.length === 1 && done[0].status === "done" && `staff:${done[0].task_id}` === key, done);
+    report("d1440: undo toast names the task", (await page.getByText(`Задача «${title}» завершена.`).count()) >= 1, null);
+    await page.evaluate(() => window.__serve());
+    report("d1440: the completed row stays in its place with «Завершено», even after a fresh answer without it", same((await stateOf(page)).rows, start.rows) && (await row.innerText()).includes("Завершено"), await row.innerText());
+    await shot(page, "tn-completed-d1440");
+    await axe(page, "d1440: today with a completed row", "main");
     await page.getByRole("button", { name: "Отменить" }).click();
-    await page.waitForFunction(() => (window.__tasks || []).length === 2);
+    await page.waitForFunction(() => window.__tasks.length === 2);
+    await row.locator("time").waitFor({ state: "attached" });
+    await page.waitForTimeout(80);
     const undone = await page.evaluate(() => window.__tasks);
-    report(`${key}: undo posts the previous status`, undone[1].status === "open", undone);
-    // Плитка ведёт к виджету.
-    const targets = await tiles.evaluateAll((elements) => elements.map((element) => ({ href: element.getAttribute("href"), found: Boolean(document.getElementById((element.getAttribute("href") || "").slice(1))) })));
-    report(`${key}: every tile links to its widget on the page`, targets.length === bands.length && targets.every((target) => target.href?.startsWith("#today-band-") && target.found), targets);
-    report(`${key}: console clean (today)`, errors.length === 0, errors);
+    const after = await stateOf(page);
+    report("d1440: undo posts the previous status and the row is open again", undone[1].status === "open" && same(after.rows, start.rows) && (await row.locator("time").textContent()) === due, { undone, after });
+    report("d1440: focus returns to the reopened row", after.focus === key, after.focus);
+    report("d1440: console clean (completion)", errors.length === 0, errors);
+    await context.close();
+  }
+  // Клавиатура и мышь по строке.
+  {
+    const { context, page, errors } = await open(todayPages["head-sales"], "d1440", "");
+    const pushed = () => page.evaluate(() => window.__pushes.at(-1) ?? null);
+    const { rows } = await stateOf(page);
+    await page.keyboard.press("ArrowDown");
+    const first = (await stateOf(page)).focus;
+    await page.keyboard.press("ArrowDown");
+    const second = (await stateOf(page)).focus;
+    await page.keyboard.press("ArrowUp");
+    const again = (await stateOf(page)).focus;
+    report("d1440: ↓ and ↑ walk the rows", same([first, second, again], [rows[0], rows[1], rows[0]]), [first, second, again]);
+    await page.locator("[data-today-more]").focus();
+    await page.keyboard.press("ArrowUp");
+    const last = (await stateOf(page)).focus;
+    report("d1440: ↑ from «Показать ещё» returns to the end of the list", rows.slice(-2).includes(last), last);
+    await page.locator("[data-today-table] [data-queue-open]").first().focus();
+    await shot(page, "tn-row-focus-d1440");
+    const href = await page.locator("[data-today-table] [data-queue-open]").first().getAttribute("href");
+    await page.keyboard.press("Enter");
+    report("d1440: Enter opens the row's record", (await pushed()) === href, await pushed());
+    // Свободное место строки — то же, что имя; «Назначить» ведёт на своё и строку не открывает.
+    const unowned = page.locator("[data-today-table] [data-queue-row]", { has: page.locator("[data-today-assign]") }).first();
+    await unowned.locator("td").nth(1).click();
+    report("d1440: a click on the row opens the same record as its name", (await pushed()) === (await unowned.locator("[data-queue-open]").getAttribute("href")), await pushed());
+    const assign = unowned.getByRole("link", { name: /^Назначить ответственного: / });
+    const opened = await page.evaluate(() => window.__pushes.length);
+    await assign.click();
+    report("d1440: «Назначить» goes to its own place and does not open the row", (await pushed()) === (await assign.getAttribute("href")) && (await page.evaluate(() => window.__pushes.length)) === opened + 1, await page.evaluate(() => window.__pushes));
+    const { problems, rows: rowCount } = await rowA11yProblems(page);
+    report("d1440: rows are not tab stops and every focusable element in them has a role and a name", problems.length === 0 && rowCount > rows.length, { problems, rowCount });
+    report("d1440: console clean (row)", errors.length === 0, errors);
+    await context.close();
+  }
+  // Администратор: люди появляются вторым рядом, когда открыт отдел.
+  {
+    const { context, page, errors } = await open(todayPages.admin, "d1440", "#group=overdue");
+    const strips = page.locator("[data-today-tabs] nav");
+    const start = await stateOf(page);
+    report("d1440: the address opens its group; admin starts with departments only", (await strips.count()) === 1 && same(start.tabs, ["Все"]) && same(start.pressed, ["overdue"]) && same(start.rows.toSorted(), expected(today.admin, null, "overdue")), start);
+    const [sales, admissions] = today.admin.board.departments;
+    for (const department of [sales, admissions]) {
+      await tab(page, department.title).first().click();
+      const state = await stateOf(page);
+      const names = await strips.nth(1).locator("a").evaluateAll((links) => links.map((link) => link.firstChild.textContent));
+      report(`d1440: «${department.title}» shows its people and keeps the group`, same(state.tabs, [department.title, "Весь отдел"]) && same(names, ["Весь отдел", ...department.lists.map((list) => list.label)]) && same(state.pressed, ["overdue"]), { state, names });
+    }
+    await shot(page, "tn-page-admin-d1440", { fullPage: true });
+    await axe(page, "d1440: admin with a department open", "main");
+    report("d1440: console clean (admin)", errors.length === 0, errors);
     await context.close();
   }
   // Частичное чтение и пустой день: честные состояния на месте.
-  for (const [name, props] of [["partial", today.partial], ["empty-admissions", today["empty-admissions"]]]) {
-    const path = writePage(outDir, `ui-next-today-${name}`, css, "ui-next-today-bundle.js", { props });
-    const { context, page, errors } = await open(path, "d1440");
-    if (name === "partial") {
-      report("d1440: partial read keeps the notice visible", (await page.getByTestId("today-notices").count()) === 1 && (await page.getByTestId("today-notices").getAttribute("role")) !== null, null);
-      const unknown = props.queue.bands.filter((band) => band.count === null).length;
-      report("d1440: partial read shows — for unknown counts", (await page.locator("[data-slot=stat-tile]", { hasText: "нет данных" }).count()) === unknown, unknown);
-    } else {
-      report("d1440: empty day says so", (await page.getByText("На сегодня всё").count()) === 1, null);
-    }
-    await shot(page, `tn-page-${name}-d1440`);
-    report(`d1440: console clean (${name})`, errors.length === 0, errors);
-    await context.close();
+  {
+    const partial = await open(todayPages.partial, "d1440", "");
+    report("d1440: partial read keeps the notice visible", (await partial.page.getByTestId("today-notices").isVisible()) && (await partial.page.getByTestId("today-notices").getAttribute("role")) === "alert", null);
+    const unknown = Object.values(today.partial.board.own.counts).filter((count) => count === null).length;
+    report("d1440: partial read shows — for unknown counts", unknown > 0 && (await partial.page.locator("[data-today-number]", { hasText: "—" }).count()) === unknown, unknown);
+    await axe(partial.page, "d1440: partial read", "main");
+    await shot(partial.page, "tn-page-partial-d1440");
+    report("d1440: console clean (partial)", partial.errors.length === 0, partial.errors);
+    await partial.context.close();
+    const empty = await open(todayPages["empty-admissions"], "d1440", "");
+    report("d1440: empty day says so and has one action", (await empty.page.getByText("На сегодня всё").count()) === 1 && (await empty.page.getByTestId("queue-empty").getByRole("link").count()) === 1, null);
+    await axe(empty.page, "d1440: empty day", "main");
+    await shot(empty.page, "tn-page-empty-admissions-d1440");
+    report("d1440: console clean (empty-admissions)", empty.errors.length === 0, empty.errors);
+    await empty.context.close();
   }
-  // Телефон: ни «нет данных» в плитке без числа (скрытая подпись, абсолютная), ни ряд плиток не раздвигают страницу вбок.
-  // Частичное чтение — плитки без числа в самом ряду, который листается; обычный день — «Ждут вас» без числа.
-  for (const [name, props] of [["partial", today.partial], ["admin", longToday]]) {
-    const path = writePage(outDir, `ui-next-today-${name}-phone`, css, "ui-next-today-bundle.js", { props });
+  // Узкий экран: числа без значения, длинные имена и ряд вкладок не раздвигают страницу вбок.
+  for (const name of ["partial", "admin"]) {
     for (const key of ["m390", "m360", "m320"]) {
-      const { context, page, errors } = await open(path, key);
-      const facts = await page.evaluate(() => {
-        const root = document.documentElement;
-        const bar = document.querySelector("[data-testid=v3-bottom-tabs], nav.fixed");
-        return { overflow: root.scrollWidth - root.clientWidth, bar: bar ? Math.round(bar.getBoundingClientRect().width) : null, viewport: root.clientWidth };
-      });
-      report(`${key}: ${name} read has no sideways page scroll`, facts.overflow <= 0 && (facts.bar === null || facts.bar <= facts.viewport), facts);
+      const { context, page, errors } = await open(todayPages[name], key, name === "admin" ? "#who=sales" : "");
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      report(`${key}: ${name} has no sideways page scroll`, overflow <= 0, overflow);
       report(`${key}: console clean (${name} phone)`, errors.length === 0, errors);
       await context.close();
     }

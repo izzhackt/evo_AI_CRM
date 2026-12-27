@@ -9,20 +9,9 @@ import type { CaseChatThreadRow } from "../platform-case-chat-contract.ts";
 import type { StaffTask } from "../platform-staff-task-contract.ts";
 import type { StudentCaseQueuePage, StudentCaseQueueRequest } from "../platform-student-case-queue-contract.ts";
 import { shiftDay } from "../../components/staff/calendar/types.ts";
-import { CASE_QUEUE_PAGE_SIZE, TASK_QUEUE_READ_PAGES, taskQueueAccess } from "./staff-task-source.ts";
-import {
-  TODAY_HORIZON_DAYS,
-  todayChatItems,
-  todayHandoffItems,
-  todayLeadItems,
-  todayRequestItems,
-  todayStudentItems,
-  todayTaskItems,
-  type TodayLink,
-  type TodayRoleSections,
-  type TodaySource,
-  type TodaySourceRead,
-} from "./today-queue.ts";
+import { CASE_QUEUE_PAGE_SIZE, taskQueueAccess } from "./staff-task-source.ts";
+import { TODAY_HORIZON_DAYS, type TodayLink, type TodayRoleSections, type TodaySource, type TodaySourceRead } from "./today-queue.ts";
+import { buildTodayTeam, todayCaseCurators, todayReadOf, todayStages, todayTeammates, type TodayDepartment, type TodayRows, type TodayRowsContext, type TodayTeammate } from "./today-team.ts";
 
 /**
  * Чтения «Сегодня» — только существующие: те же функции и параметры, что у
@@ -41,27 +30,42 @@ export class TodaySourceDenied extends Error {
 
 export type TodayReaders = Readonly<{
   /** Every page of the staff task list in one read (migration 372); `complete` — the list ended within `maxPages`. */
-  listStaffTaskPages: (actor: ActivePlatformActor, options: Readonly<{ view: "mine"; status: "active"; maxPages: number }>) =>
+  listStaffTaskPages: (actor: ActivePlatformActor, options: Readonly<{ view: "mine" | "all"; status: "active"; maxPages: number }>) =>
     Promise<Readonly<{ rows: readonly StaffTask[]; complete: boolean }>>;
   listCaseTasks: (actor: ActivePlatformActor, options: Readonly<{ pageSize: number; cursor: PlatformAdmissionsTaskQueueCursor | null; dueTo: string }>) =>
     Promise<Readonly<{ rows: readonly PlatformAdmissionsTaskQueueRow[]; nextCursor: PlatformAdmissionsTaskQueueCursor | null }>>;
   /** Отказ сервера — `TodaySourceDenied`. */
   readStudentCaseQueue: (actor: ActivePlatformActor, request: StudentCaseQueueRequest) => Promise<StudentCaseQueuePage>;
-  readLeads: (actor: ActivePlatformActor, assignment: "mine" | "unassigned") => Promise<Readonly<{ leads: readonly PipelineLead[]; truncated: boolean }>>;
+  readLeads: (actor: ActivePlatformActor, assignment: "mine" | "unassigned" | "all") => Promise<Readonly<{ leads: readonly PipelineLead[]; truncated: boolean }>>;
   /** Отказ сервера — `TodaySourceDenied`. */
   readChats: (actor: ActivePlatformActor) => Promise<Readonly<{ rows: readonly CaseChatThreadRow[]; truncated: boolean }>>;
+  /** Сотрудники отделов, которые видит смотрящий. */
+  readTeammates: (actor: ActivePlatformActor, team: TodayRoleSections) => Promise<readonly TodayTeammate[]>;
 }>;
 
 /** Одно чтение 241/242 на вид: 100 дел по сроку, как самая длинная страница очереди. */
 export const TODAY_STUDENT_PAGE_SIZE = 100;
+/**
+ * Рабочие задачи — 10 страниц по 50 одним чтением (его предел, 372), задачи по студентам — 10 страниц по 100 (вместе с завершёнными).
+ * Пределы у своих и у отдела одни: у сотрудника те же числа, что видит у него руководитель. Студенты отдела — 5 страниц по 100.
+ */
+export const TODAY_TEAM_READ_PAGES = Object.freeze({ staff: 10, cases: 10, students: 5 });
+
+/** Где смотреть всё, когда прочитан отдел, а не своё. */
+const TEAM_ALL = {
+  tasks: { label: "Все задачи", href: "/tasks?view=all" },
+  students: { label: "Все в работе", href: "/profile?view=active" },
+  leads: { label: "Все лиды", href: "/pipeline?assignment=all" },
+} as const satisfies Partial<Record<TodaySource, TodayLink>>;
 
 async function productionReaders(): Promise<TodayReaders> {
-  const [staff, workspace, queue, pipeline, chat] = await Promise.all([
+  const [staff, workspace, queue, pipeline, chat, portal] = await Promise.all([
     import("../server/platform-staff-task-repository.ts"),
     import("../platform-admissions-workspace.ts"),
     import("../platform-student-case-queue.ts"),
     import("./pipeline-source.ts"),
     import("./case-chat-source.ts"),
+    import("../server/student-portal-curator-options.ts"),
   ]);
   return {
     listStaffTaskPages: (actor, options) => staff.listStaffTaskPages(actor, options),
@@ -85,6 +89,14 @@ async function productionReaders(): Promise<TodayReaders> {
         throw error;
       }
     },
+    readTeammates: async (actor, team) => {
+      const [everyone, sellers, curators] = await Promise.all([
+        staff.listStaffParticipants(actor),
+        team.sales ? pipeline.readPipelineOwnerOptions(actor).then((page) => page.rows) : [],
+        team.admissions ? portal.listStudentPortalActiveCurators(actor) : [],
+      ]);
+      return todayTeammates(everyone, new Set(sellers.map((person) => person.membershipId)), new Set(curators.map((person) => person.membershipId)));
+    },
   };
 }
 
@@ -100,6 +112,13 @@ export type TodayAccess = Readonly<{
    * роли: куратор без продаж не видит продаж; оба раздела отдельно видит только Admin (в том числе владелец): у Admissions Manager без прав продаж один раздел.
    */
   role: TodayRoleSections;
+  /**
+   * Чьи отделы смотрящий видит по людям (27.12.2026). Продажи — тот, кому открыт отчёт звонков по всем
+   * (`telephony.report.read.all`, миграция 291: «менеджер — свои, руководитель — все»): роль «Sales Manager» носят и обычные
+   * продажники, по ней руководителя не узнать. ОЗО — тот, кто назначает кураторов. Администратор — оба. Просмотр роли — ни одного.
+   * Это расстановка страницы, а не право: чужие строки отдаёт или не отдаёт сервер.
+   */
+  team: TodayRoleSections;
   /** Может назначать ответственных (`lead.sales.owner.assign`): у заявок без ответственного есть «Назначить». */
   assign: boolean;
 }>;
@@ -128,6 +147,7 @@ export function todayAccess(actor: ActivePlatformActor): TodayAccess {
   const admissions = staffPresentationCan(actor, "admissions.read");
   const students = admissions && staffHasPermission(actor, "case.read.full");
   const sales = worksSales(actor);
+  const coverage = !preview && staffHasPermission(actor, "case.curator.assign");
   const sources: TodaySource[] = [];
   if (tasks.canReadStaffTasks || tasks.canReadCaseTasks) sources.push("tasks");
   if (students) sources.push("students", "handoffs");
@@ -135,9 +155,13 @@ export function todayAccess(actor: ActivePlatformActor): TodayAccess {
   if (admissions) sources.push("chats");
   return Object.freeze({
     sources: Object.freeze(sources),
-    coverage: !preview && staffHasPermission(actor, "case.curator.assign"),
+    coverage,
     preview,
     role: Object.freeze({ sales, admissions: students }),
+    team: Object.freeze({
+      sales: !preview && sales && staffHasPermission(actor, "telephony.report.read.all"),
+      admissions: coverage && students,
+    }),
     assign: !preview && sales && staffHasPermission(actor, "lead.sales.owner.assign"),
   });
 }
@@ -179,7 +203,22 @@ async function readPages<Row, Cursor>(
   return { rows, complete: false };
 }
 
-async function settle(source: TodaySource, read: () => Promise<TodaySourceRead>): Promise<TodaySourceRead> {
+/** Одно чтение на два источника: второй ждёт тот же ответ, а не спрашивает базу снова. */
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let answer: Promise<T> | null = null;
+  return () => (answer ??= read());
+}
+
+/** Список людей — не источник строк: не прочитался — сотрудники видны по своим лидам, студентам и задачам. */
+async function teammatesOf(actor: ActivePlatformActor, readers: TodayReaders, team: TodayRoleSections): Promise<readonly TodayTeammate[]> {
+  try {
+    return await readers.readTeammates(actor, team);
+  } catch {
+    return [];
+  }
+}
+
+async function settle(source: TodaySource, read: () => Promise<TodayRows>): Promise<TodayRows> {
   try {
     return await read();
   } catch (error) {
@@ -189,16 +228,25 @@ async function settle(source: TodaySource, read: () => Promise<TodaySourceRead>)
 
 export type TodayRead = Readonly<{
   access: TodayAccess;
+  /** Своё — у каждого, в том числе у руководителя. */
   reads: readonly TodaySourceRead[];
+  /** Отделы по людям — у тех, кто их видит (`access.team`); иначе пусто. */
+  team: readonly TodayDepartment[];
+  /** Этап прочитанных клиентов по id лида или дела. */
+  stages: ReadonlyMap<string, string>;
 }>;
 
 /**
  * Все чтения «Сегодня» параллельно. Задачи — те же, что у «Задач» вида
- * «Мои»: рабочие (`staff_task_list`, 4 страницы по 50 одним чтением, миграция 372) и по студентам
- * (`staff_case_task_queue`, 3 страницы по 100 со сроком до сегодня + 14
+ * «Мои»: рабочие (`staff_task_list`, 10 страниц по 50 одним чтением, миграция 372) и по студентам
+ * (`staff_case_task_queue`, до 10 страниц по 100 со сроком до сегодня + 14
  * дней). Студенты — одна страница вида «Мои» и одна «Требуют действия»
  * (241/242). Лиды и заявки — чтение доски продаж с `assignment=mine` и
  * `unassigned`; переписки — очередь «Нужен ответ» «Сообщений».
+ *
+ * У того, кто видит отдел по людям (`access.team`), те же чтения шире: рабочие задачи и студенты — «все», лиды — одно чтение
+ * доски вместо двух; и список самих сотрудников — чтобы у каждого была вкладка. Разбор по людям — `today-team.ts`, один для своего
+ * списка и для строк сотрудников.
  */
 export async function readTodayQueue(
   actor: ActivePlatformActor,
@@ -222,56 +270,84 @@ export async function readTodayQueue(
   const readers = options.readers ?? await productionReaders();
   const today = dayInOrganizationTimezone(options.now);
   const taskAccess = taskQueueAccess(actor);
+  const { team } = access;
+  const wide = team.sales || team.admissions;
+  const teammates = wide ? teammatesOf(actor, readers, team) : null;
+  const teamLeads = once(() => readers.readLeads(actor, "all"));
+  const teamStudents = once(() => readPages(TODAY_TEAM_READ_PAGES.students, (cursor: string | null) =>
+    readers.readStudentCaseQueue(actor, { view: "active", sort: "due", pageSize: TODAY_STUDENT_PAGE_SIZE, cursor })));
 
-  const read = async (source: TodaySource): Promise<TodaySourceRead> => {
-    const result = await readSource(source);
-    try { options.onSourceRead?.(result); } catch { /* the page's early start is an optimisation, never a read failure */ }
-    return result;
-  };
-  const readSource = (source: TodaySource): Promise<TodaySourceRead> => settle(source, async () => {
+  const readRows = (source: TodaySource) => settle(source, async (): Promise<TodayRows> => {
     switch (source) {
       case "tasks": {
         const [staff, cases] = await Promise.all([
           taskAccess.canReadStaffTasks
-            ? readers.listStaffTaskPages(actor, { view: "mine", status: "active", maxPages: TASK_QUEUE_READ_PAGES.staff })
+            ? readers.listStaffTaskPages(actor, { view: wide ? "all" : "mine", status: "active", maxPages: TODAY_TEAM_READ_PAGES.staff })
             : Promise.resolve({ rows: [], complete: true }),
           taskAccess.canReadCaseTasks
-            ? readPages(TASK_QUEUE_READ_PAGES.case, (cursor: PlatformAdmissionsTaskQueueCursor | null) =>
+            ? readPages(TODAY_TEAM_READ_PAGES.cases, (cursor: PlatformAdmissionsTaskQueueCursor | null) =>
               readers.listCaseTasks(actor, { pageSize: CASE_QUEUE_PAGE_SIZE, cursor, dueTo: shiftDay(today, TODAY_HORIZON_DAYS) }))
             : Promise.resolve({ rows: [], complete: true }),
         ]);
-        return {
-          source, state: staff.complete && cases.complete ? "complete" : "partial",
-          items: todayTaskItems({ staff: staff.rows, cases: cases.rows, actorMembershipId: actor.membershipId, now: options.now }),
-        };
+        return { source, state: staff.complete && cases.complete ? "complete" : "partial", staff: staff.rows, cases: cases.rows, ...(wide ? { all: TEAM_ALL.tasks } : {}) };
       }
       case "students": {
+        if (team.admissions) {
+          const active = await teamStudents();
+          return { source, state: active.complete ? "complete" : "partial", students: active.rows, all: TEAM_ALL.students };
+        }
         const page = await readers.readStudentCaseQueue(actor, { view: "mine", sort: "due", pageSize: TODAY_STUDENT_PAGE_SIZE });
-        return { source, state: page.nextCursor ? "partial" : "complete", items: todayStudentItems(page.rows, page.today) };
+        return { source, state: page.nextCursor ? "partial" : "complete", students: page.rows };
       }
       case "handoffs": {
+        if (team.admissions) {
+          // «Ждёт принятия» уже отмечено у дел в работе; отдельно читаются только дела без куратора.
+          const [active, uncurated] = await Promise.all([
+            teamStudents(),
+            readPages(TODAY_TEAM_READ_PAGES.students, (cursor: string | null) =>
+              readers.readStudentCaseQueue(actor, { view: "needs_curator", sort: "due", pageSize: TODAY_STUDENT_PAGE_SIZE, cursor })),
+          ]);
+          return { source, state: active.complete && uncurated.complete ? "complete" : "partial", students: [...active.rows, ...uncurated.rows] };
+        }
         const page = await readers.readStudentCaseQueue(actor, { view: "needs_action", sort: "due", pageSize: TODAY_STUDENT_PAGE_SIZE });
-        return { source, state: page.nextCursor ? "partial" : "complete", items: todayHandoffItems(page.rows, { coverage: access.coverage }) };
+        return { source, state: page.nextCursor ? "partial" : "complete", students: page.rows };
       }
       case "leads":
       case "requests": {
         // Проекция передач отказывает просмотру роли: лиды он не видит, это не сбой.
         if (access.preview) return { source, state: "preview" };
         const [board, callsTab] = await Promise.all([
-          readers.readLeads(actor, source === "leads" ? "mine" : "unassigned"),
+          team.sales ? teamLeads() : readers.readLeads(actor, source === "leads" ? "mine" : "unassigned"),
           source === "requests" && options.callsTab ? options.callsTab.catch(() => false) : Promise.resolve(false),
         ]);
-        return {
-          source, state: board.truncated ? "partial" : "complete",
-          items: source === "leads" ? todayLeadItems(board.leads, today) : todayRequestItems(board.leads, { callsTab, assign: access.assign }),
-        };
+        const state = board.truncated ? "partial" : "complete";
+        return source === "requests" ? { source, state, leads: board.leads, callsTab }
+          : { source, state, leads: board.leads, ...(team.sales ? { all: TEAM_ALL.leads } : {}) };
       }
       case "chats": {
         const threads = await readers.readChats(actor);
-        return { source, state: threads.truncated ? "partial" : "complete", items: todayChatItems(threads.rows) };
+        return { source, state: threads.truncated ? "partial" : "complete", threads: threads.rows };
       }
     }
   });
 
-  return Object.freeze({ access, reads: Object.freeze(await Promise.all(access.sources.map(read))) });
+  const pending = access.sources.map((source) => ({ source, rows: readRows(source) }));
+  const students = pending.find((entry) => entry.source === "students")?.rows;
+  const context = async (source: TodaySource): Promise<TodayRowsContext> => ({
+    now: options.now, assign: access.assign, team,
+    // Чья переписка, видно только по студентам: ждут их одни переписки, остальные источники готовы сразу.
+    curators: todayCaseCurators(source === "chats" ? await students : null),
+  });
+  const reads = await Promise.all(pending.map(async ({ source, rows }) => {
+    const result = todayReadOf(await rows, { kind: "own", membershipId: actor.membershipId }, await context(source));
+    try { options.onSourceRead?.(result); } catch { /* the page's early start is an optimisation, never a read failure */ }
+    return result;
+  }));
+  const rows = await Promise.all(pending.map((entry) => entry.rows));
+  return Object.freeze({
+    access,
+    reads: Object.freeze(reads),
+    team: teammates ? buildTodayTeam(rows, actor.membershipId, await context("chats"), await teammates) : [],
+    stages: todayStages(rows),
+  });
 }

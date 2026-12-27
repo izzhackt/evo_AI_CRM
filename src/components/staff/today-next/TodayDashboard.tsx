@@ -1,103 +1,91 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 
 import type { DialOptions } from "@/lib/v3/telephony-dial";
-import type { TodayBandView, TodayItem, TodaySectionView } from "@/lib/v3/today-queue";
+import type { TodayBoard } from "@/lib/v3/today-team";
+import { TODAY_BAND_WORDS, todayLines, todaySubject, type TodayLine, type TodayTaskLead } from "@/lib/v3/today-view";
 
 import { UndoToast } from "../blocks/UndoToast";
-import { focusQueueRow, useQueueKeyboard } from "../queue/useQueueKeyboard";
+import { useQueueKeyboard } from "../queue/useQueueKeyboard";
+import { taskPanelHref } from "../tasks/TaskQueueList";
 import type { TaskRowPermissions } from "../tasks/TaskQueueRow";
+import { TaskTableProvider, type TaskTableValue } from "../tasks/next/TaskTableContext";
 import { useRecentCompletions, useUndoToasts, type CompletionBand } from "../tasks/useRecentCompletions";
 import { DialListHint } from "../telephony/DialButton";
-import { sharedReason } from "../today/TodayQueueList";
-import { TodayBandWidget, widgetVisibleCount } from "./TodayBandWidget";
-import { TodayTiles } from "./TodayTiles";
+import { TodayNumbers } from "./TodayNumbers";
+import { TodayTable } from "./TodayTable";
+import { openTodayView } from "./useTodayAddress";
+import { useTodayView } from "./useTodayView";
 
-type Props = Readonly<{
-  /** Разделы очереди; без заголовков (`headed` ложь) страница выглядит как прежняя единая сетка. */
-  sections: readonly TodaySectionView[];
-  headed: boolean;
-  /** Плитки раздела нужны, когда групп несколько и день не пуст с названным сроком. */
-  tiles: (section: TodaySectionView) => boolean;
+const NOTHING_SELECTED: ReadonlySet<string> = new Set();
+
+/**
+ * Числа и список под ними. Списки всех людей уже на странице: вкладка и число только выбирают строки. Жизненный цикл один на всю
+ * страницу: завершённая задача стоит на своём месте с «Отменить» 6 секунд, какой бы список ни был открыт, и клавиатура очереди
+ * (↑/↓, j/k, Enter) идёт по видимым строкам.
+ */
+export function TodayDashboard({ board, today, nowIso, permissions, dial, taskLeads, empty }: Readonly<{
+  board: TodayBoard;
+  today: string;
   /** Момент чтения сервера: одинаковые сроки при рендере и гидрации. */
   nowIso: string;
   permissions: TaskRowPermissions;
-  dial?: DialOptions | null;
-  taskLeads?: Readonly<Record<string, Readonly<{ leadId: string; name: string; href: string }>>> | null;
-}>;
-
-type Entry = Readonly<{ key: string; name: string; section: TodaySectionView; view: TodayBandView }>;
-
-/**
- * Виджеты групп «Сегодня» по разделам. Жизненный цикл тот же, что у прежнего списка: одна ссылка на группы, пока сервер не
- * прислал новые; завершение задачи на месте с «Отменить» на 6 секунд (`UndoToast`); клавиатура очереди (↑/↓, j/k, Enter)
- * работает по всем разделам. Ключ группы несёт раздел только при заголовках: у одного раздела адреса прежние.
- */
-export function TodayDashboard({ sections, headed, tiles, nowIso, permissions, dial = null, taskLeads = null }: Props) {
-  const entries = useMemo<readonly Entry[]>(() => sections.flatMap((section) => section.queue.bands.map((view) => ({
-    key: headed ? `${section.section}-${view.band}` : view.band, name: view.band as string, section, view,
-  }))), [sections, headed]);
-  const completionBands = useMemo<readonly CompletionBand<TodayItem>[]>(() => entries.map((entry) => ({
-    key: entry.key, label: entry.view.label, count: entry.view.count, danger: entry.view.danger, rows: entry.view.items,
-  })), [entries]);
-  const { recent, message, announce, undo, completed, shown, hold } = useRecentCompletions(completionBands);
+  dial: DialOptions | null;
+  taskLeads: Readonly<Record<string, TodayTaskLead>> | null;
+  /** Что стоит на месте списка, когда в нём нет строк. */
+  empty: ReactNode;
+}>) {
+  const router = useRouter();
+  const { selection, counts, group } = useTodayView(board);
+  const bands = useMemo<readonly CompletionBand<TodayLine>[]>(() => [{ key: "today", label: "Сегодня", count: null, danger: false, rows: todayLines(board, today) }], [board, today]);
+  const { recent, message, announce, undo, completed, shown, hold } = useRecentCompletions(bands);
   const toasts = useUndoToasts(recent, undo);
-  const byKey = useMemo(() => new Map(entries.map((entry) => [entry.key, entry])), [entries]);
-  const [expanded, setExpanded] = useState<readonly string[]>([]);
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const setError = useCallback((key: string, text: string | null) => setErrors((current) => {
+    const next = { ...current };
+    if (text) next[key] = text; else delete next[key];
+    return next;
+  }), []);
   useQueueKeyboard({ openKey: null });
 
+  const open = new Set(selection.lists.map((list) => list.key));
+  const mine = shown[0].rows.filter((line) => open.has(line.list));
+  const lines = group ? mine.filter((line) => line.item.band === group) : mine;
+  const unassigned = selection.lists.find((list) => list.unassigned)?.unassigned ?? null;
+  const extra = selection.lists.length > 1 || selection.who === selection.department?.section || unassigned ? "owner" : mine.some(({ key, item }) => item.assignHref ?? item.stage ?? taskLeads?.[key]?.stage) ? "stage" : null;
+  const onCompleted: TaskTableValue["onCompleted"] = (task, completion) => {
+    const index = bands[0].rows.findIndex((line) => line.key === task.key);
+    if (index >= 0) completed(bands[0].rows[index], bands[0], index, completion);
+  };
+
   return (
-    <>
+    <TaskTableProvider value={{
+      nowIso, open: true, permissions, recent, selection: null, selectable: NOTHING_SELECTED, dial, errors, setError, announce, onCompleted,
+      panelHref: (task, move) => taskPanelHref({}, task, move), navigate: (href) => router.push(href),
+    }}>
       <p role="status" aria-live="polite" className="sr-only">{message}</p>
       {/* Одно описание на все кнопки «Позвонить» страницы: читалка не повторяет его в каждой строке. */}
       {dial?.status === "ready" ? <DialListHint /> : null}
-      <div className="@container min-w-0 space-y-8" data-today-queue="">
-        {sections.map((section) => {
-          const own = shown.filter((band) => byKey.get(band.key)?.section === section);
-          const heading = `today-section-${section.section}`;
-          return (
-            <section key={section.section} aria-labelledby={headed ? heading : undefined} data-today-section={section.section} className="space-y-4">
-              {headed ? <h2 id={heading} className="border-b border-border pb-2 t-record-title text-fg">{section.title}</h2> : null}
-              {tiles(section) ? <TodayTiles bands={section.queue.bands} idPrefix={headed ? `${section.section}-` : ""} label={headed ? `Числа: ${section.title}` : undefined} /> : null}
-              {/* Область клавиатуры очереди — вся сетка раздела: ↑/↓ работают и с «Показать ещё», и со строки. */}
-              <div data-queue-list="" className="grid items-start gap-4 @min-[56rem]:grid-cols-2">
-                {own.map((band) => {
-                  const entry = byKey.get(band.key);
-                  if (!entry) return null;
-                  const open = expanded.includes(band.key);
-                  return (
-                    <TodayBandWidget
-                      key={band.key}
-                      band={band}
-                      bandName={entry.name}
-                      headingLevel={headed ? 3 : 2}
-                      note={entry.view.note ?? sharedReason(entry.view)}
-                      hoisted={sharedReason(entry.view) !== null}
-                      expanded={open}
-                      onToggle={(button) => {
-                        setExpanded((current) => open ? current.filter((key) => key !== band.key) : [...current, band.key]);
-                        // Свёрнутый список короче: кнопка уезжает вверх, и окно не должно остаться ниже конца страницы.
-                        if (open) requestAnimationFrame(() => button.scrollIntoView({ block: "nearest" }));
-                        // Раскрытый: клавиатура продолжает с первой открывшейся строки, а не с начала страницы.
-                        if (!open) requestAnimationFrame(() => focusQueueRow(band.rows[widgetVisibleCount(band.rows.length, false)].key));
-                      }}
-                      nowIso={nowIso}
-                      permissions={permissions}
-                      dial={dial}
-                      taskLeads={taskLeads}
-                      recent={recent}
-                      announce={announce}
-                      onCompleted={(item, index, completion) => completed(item, band, index, completion)}
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+      <div className="@container grid min-w-0 gap-4" data-today-queue="">
+        <TodayNumbers bands={board.bands} counts={counts} group={group} onSelect={(band) => openTodayView(selection.who, band)} />
+        {lines.length ? (
+          <TodayTable
+            key={`${selection.who}:${group}`}
+            label={group ? TODAY_BAND_WORDS[group].full ?? TODAY_BAND_WORDS[group].label : "Все строки"}
+            subject={todaySubject(board, selection)}
+            lines={lines}
+            leads={taskLeads}
+            group={group}
+            extra={extra}
+            cells={board.bands.length}
+            total={group ? counts[group] : Object.values(counts).reduce<number | null>((sum, count) => (sum === null || count === null ? null : sum + count), 0)}
+            rest={selection.lists.length === 1 ? unassigned : null}
+          />
+        ) : empty}
       </div>
       <UndoToast items={toasts} onHold={hold} />
-    </>
+    </TaskTableProvider>
   );
 }

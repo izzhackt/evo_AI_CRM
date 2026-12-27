@@ -101,6 +101,8 @@ export type WazzupMaintenanceDependencies = Readonly<{
   dispatchAiAgents(): Promise<void>;
   /** Скачивание вложений Wazzup в закрытую корзину (миграция 423, platform-wazzup-media.ts); не бросает. */
   fetchWazzupMedia(): Promise<Readonly<{ status: string; claimed: number; archived: number; retryable: number; terminal: number }>>;
+  /** Фото профиля собеседников в закрытую корзину (миграция 482, platform-wazzup-avatar.ts); не бросает. */
+  fetchWazzupAvatars(): Promise<Readonly<{ status: string; claimed: number; stored: number; retryable: number; refused: number }>>;
   now(): number;
   rpcDeadlineMs: number;
   sweepLimit: number;
@@ -139,6 +141,15 @@ export function defaultWazzupMaintenanceDependencies(): WazzupMaintenanceDepende
         return await media.runWazzupMediaFetch({ budgetMs: DEFAULT_MEDIA_BUDGET_MS, maxItems: DEFAULT_MEDIA_MAX_ITEMS });
       } catch {
         return { status: "failed", claimed: 0, archived: 0, retryable: 0, terminal: 0 };
+      }
+    },
+    async fetchWazzupAvatars() {
+      try {
+        const avatars = await import("./platform-wazzup-avatar.ts");
+        // Свои пределы модуля: до 10 фото, новые не дольше 8 с.
+        return await avatars.runWazzupAvatarFetch();
+      } catch {
+        return { status: "failed", claimed: 0, stored: 0, retryable: 0, refused: 0 };
       }
     },
     now: Date.now,
@@ -593,6 +604,21 @@ export async function runWazzupMaintenance(
       else log.sweep_ai_dispatch = "deadline";
     } finally {
       if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
+  // ---------------------------------------------------------------- д) фото профиля (последним, условия как у вложений)
+  // Украшение списка чатов: идёт после запуска ИИ, чтобы зависший вызов базы или хранилища не отнял у него проход.
+  // Сбой виден своим словом и проход `degraded` не делает.
+  if (intakeOpen && (view === null || view.active) && !overBudget()) {
+    const avatars = await dependencies.fetchWazzupAvatars().catch(() => null);
+    if (avatars === null || avatars.status === "failed") {
+      log.avatar_status = "failed";
+    } else if (avatars.status === "ok") {
+      log.avatar_status = "ok";
+      log.avatar_stored = avatars.stored;
+      if (avatars.retryable > 0) log.avatar_retry = avatars.retryable;
+      if (avatars.refused > 0) log.avatar_refused = avatars.refused;
     }
   }
 

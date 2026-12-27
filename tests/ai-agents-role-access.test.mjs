@@ -188,15 +188,18 @@ const runOf = (agentKey, over = {}) => ({
 
 /** Подставные база сотрудника, service и Claude: запуск `RUN` и черновик `DRAFT` агента `agentKey`; все вызовы записываются. */
 function world(agentKey, { draftRead, run } = {}) {
+  // Решение по черновику: «отклонить» и «одобрить» (481) отвечают одним и тем же черновиком кабинета.
+  const decision = () => ({ data: {
+    draftId: DRAFT, agentKey, channel: "portal", status: "approved", text: "Здравствуйте!", conversationId: null, studentCaseId: uuid(730), approverMembershipId: uuid(642),
+  } });
   const staffRpc = fakeRpc({
     ai_agents_run_get_v1: () => ({ data: { run: runOf(agentKey, run), actions: [], drafts: [] } }),
     ai_agents_run_authorize_v1: () => ({ data: {
       agentKey, title: "Агент синтетический", enabled: true, autoSend: false, model: "claude-sonnet-5-5", runBudgetUsd: 5, membershipId: uuid(641),
       claude: { agentId: "agent_role_1", agentVersion: 1, environmentId: "env_role_1", vaultId: "vlt_role_1" },
     } }),
-    ai_agents_draft_decide_v1: () => ({ data: {
-      draftId: DRAFT, agentKey, channel: "portal", status: "approved", text: "Здравствуйте!", conversationId: null, studentCaseId: uuid(730), approverMembershipId: uuid(642),
-    } }),
+    ai_agents_draft_decide_v1: decision,
+    ai_agents_draft_approve_send_v1: decision,
   });
   const service = fakeRpc({
     ai_agent_runtime_draft_get_v1: draftRead ?? (() => ({ data: { id: DRAFT, agentKey, channel: "portal", status: "pending", failureCode: null } })),
@@ -342,7 +345,7 @@ test("рантайм: одобрить, одобрить с правкой и о
   // Своего агента — решение и отправка, как прежде.
   const own = world("curator-cn");
   assert.deepEqual(await decideAiAgentDraft(roleCtx(CURATOR_CHINA, own), { draftId: DRAFT, decision: "approve", requestId: REQUEST }, own.deps), { ok: true, status: "sent", failureCode: null });
-  assert.equal(own.staffRpc.called("ai_agents_draft_decide_v1").length, 1);
+  assert.equal(own.staffRpc.called("ai_agents_draft_approve_send_v1").length, 1);
   // Черновик не прочитался (нет такого, база недоступна) — решения нет: неизвестно, чей он.
   for (const error of [{ code: "P0002", message: "ai_agent_draft_not_found" }, { code: "XX000", message: "db" }]) {
     const broken = world("curator-cn", { draftRead: () => ({ error }) });

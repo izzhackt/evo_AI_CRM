@@ -123,14 +123,19 @@ const waRow = (n, person, phone, updatedAt, listTime, lastMessage, waitingSince 
   waitingSinceIso: waitingSince ? agoIso(awaitingReplyFor) : null, awaitingReplyFor, href: `/inbox?conversation=${waId(n)}`,
 });
 const last = (mine, text, media = null) => ({ mine, text, media });
+// Фото собеседников (просьба владельца 27.12.2026) — нарисованные и ВЫДУМАННЫЕ, настоящих людей нет; `data:`, чтобы стенд не ходил в сеть.
+const photo = (background, hair, skin, shirt) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><rect width="80" height="80" fill="${background}"/><circle cx="40" cy="32" r="18" fill="${hair}"/><circle cx="40" cy="37" r="13" fill="${skin}"/><path d="M10 80c3-19 15-27 30-27s27 8 30 27z" fill="${shirt}"/></svg>`)}`;
+const PHOTOS = [photo("#e8b98c", "#3b2a20", "#f0c3a0", "#35507a"), photo("#9fc0d8", "#1f1a17", "#dca67f", "#2f6b52"), photo("#d8c7ee", "#5a3a22", "#eec1a2", "#8a3b5c"), photo("#2f4858", "#8b8178", "#d9a983", "#e0b646")];
+/** Адрес, по которому картинки нет: вместо неё остаётся значок человека. */
+const BROKEN_PHOTO = `/api/v3/inbox/conversations/${waId(5)}/avatar?v=0000000000000000`;
 const WA_ROWS = [
-  waRow(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "13:40", last(false, "Спасибо! Жду."), "06.10 13:40", "20 мин"),
+  { ...waRow(1, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:40", "13:40", last(false, "Спасибо! Жду."), "06.10 13:40", "20 мин"), avatarUrl: PHOTOS[0] },
   // Без имени: в строке вместо «WhatsApp» стоит номер; клиент прислал голосовое без текста.
   waRow(2, "WhatsApp", "+996 ••• 55 48 21", "06.10 12:05", "12:05", last(false, null, "audio")),
-  waRow(3, "Тимур Макетов", "+7 ••• 90 12 34", "06.10 09:12", "09:12", last(true, "Отправил подборку из трёх вузов с ценами.")),
-  waRow(4, "Мадина Условная", "+996 ••• 20 46 64", "05.10 18:30", "Вчера", last(false, "Хорошо, посмотрю документы вечером и вернусь с вопросами.")),
-  waRow(5, "WhatsApp", "+996 ••• 90 48 21", "05.10 11:02", "Вчера", last(true, null, "image")),
-  waRow(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45", "04.10", last(false, "Здравствуйте, подскажите пожалуйста, какие документы нужны для поступления в университет Малайзии и сколько стоит оформление визы для студента")),
+  { ...waRow(3, "Тимур Макетов", "+7 ••• 90 12 34", "06.10 09:12", "09:12", last(true, "Отправил подборку из трёх вузов с ценами.")), avatarUrl: PHOTOS[1] },
+  { ...waRow(4, "Мадина Условная", "Instagram @madina.example", "05.10 18:30", "Вчера", last(false, "Хорошо, посмотрю документы вечером и вернусь с вопросами.")), channel: "instagram", avatarUrl: PHOTOS[2] },
+  { ...waRow(5, "WhatsApp", "+996 ••• 90 48 21", "05.10 11:02", "Вчера", last(true, null, "image")), avatarUrl: BROKEN_PHOTO },
+  { ...waRow(6, "Нурсултан Бекмурзаевич Джумабаев-Осмоналиев", "+996 ••• 12 46 64", "04.10 16:45", "04.10", last(false, "Здравствуйте, подскажите пожалуйста, какие документы нужны для поступления в университет Малайзии и сколько стоит оформление визы для студента")), avatarUrl: PHOTOS[3] },
   waRow(7, "Жанна Вымыслова", null, "03.10 10:20", "03.10", null),
 ];
 const waMessage = (n, inbound, createdAt, body, extra = {}) => ({
@@ -255,7 +260,7 @@ const WA_WAIT_ROWS = [
   waRow(21, "Аружан Примерова", "+996 ••• 31 07 15", "06.10 13:52", "13:52", null, "06.10 13:52", "8 мин"),
   waRow(22, "Тимур Макетов", "+7 ••• 90 12 34", "06.10 13:40", "13:40", null, "06.10 13:40", "20 мин"),
   waRow(23, "Мадина Условная", "+996 ••• 20 46 64", "06.10 13:10", "13:10", null, "06.10 13:10", "45 мин"),
-  waRow(24, "Жанна Вымыслова", null, "06.10 09:58", "09:58", null, "06.10 09:58", "4 ч"),
+  { ...waRow(24, "Жанна Вымыслова", null, "06.10 09:58", "09:58", null, "06.10 09:58", "4 ч"), channel: "instagram" },
   waRow(25, "Эльдар Эскизов", "+996 ••• 12 46 64", "03.10 10:20", "03.10", null, "03.10 10:20", "3 дн"),
   waRow(26, "Нурия Образцова", "+996 ••• 77 03 58", "03.10 09:00", "03.10", null),
 ];
@@ -263,8 +268,11 @@ const WA_TAB_HREFS = { all: "/inbox", mine: "/inbox?tab=mine" };
 const WA_ANSWERED_ROWS = WA_ROWS.map((item) => ({ ...item, waitingSince: null, waitingSinceIso: null, awaitingReplyFor: null }));
 const INBOX_SCENARIOS = {
   chat: { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }) },
-  // Instagram (476): тот же помощник, что в WhatsApp, без ночного автоответчика.
-  "chat-instagram": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed", channel: "instagram" } }) },
+  // Instagram (476): тот же помощник, что в WhatsApp, без ночного автоответчика; в списке и шапке фото со значком Instagram.
+  "chat-instagram": {
+    search: { conversation: waId(4) }, inbox: waView({ row: 3, chat: { replyAccess: "allowed", channel: "instagram" } }),
+    leadPane: { ...WA_LEAD_PANE, name: "Мадина Условная", phone: null },
+  },
   // Присутствие других сотрудников в диалоге (готовый список вместо Realtime; сеть этот стенд не проверяет).
   "chat-presence": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }), presencePreview: [PEER_AIKUL] },
   "chat-presence-typing": { search: { conversation: WA_CONVERSATION }, inbox: waView({ chat: { replyAccess: "allowed" } }), presencePreview: [{ ...PEER_AIKUL, state: "typing" }, PEER_NURLAN] },

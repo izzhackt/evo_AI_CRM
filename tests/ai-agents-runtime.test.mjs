@@ -1000,11 +1000,11 @@ test("сверка: не бросает при сбоях и без ключа �
 const DECISION = { draftId: DRAFT_ID, agentKey: "sales", channel: "portal", status: "approved", text: "Здравствуйте!", conversationId: null, studentCaseId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", approverMembershipId: STAFF_ID };
 
 function draftSetup({ decide, service = {} } = {}) {
-  const staff = fakeRpc({ ai_agents_draft_decide_v1: decide ?? (() => ({ data: DECISION })) });
+  const answer = decide ?? (() => ({ data: DECISION }));
+  const staff = fakeRpc({ ai_agents_draft_decide_v1: answer, ai_agents_draft_approve_send_v1: answer });
   const serviceRpc = fakeRpc({
     ai_agent_runtime_portal_send_v1: () => ({ data: { messageId: "m1", sequenceId: 1 } }),
     ai_agent_runtime_draft_mark_v1: () => ({ data: { ok: true } }),
-    ai_agent_runtime_draft_get_v1: () => ({ data: { id: DRAFT_ID, status: "sent", failureCode: null } }),
     ...service,
   });
   const claude = fakeClaude({});
@@ -1012,60 +1012,96 @@ function draftSetup({ decide, service = {} } = {}) {
   return { staff, serviceRpc, deps, ctx: { staffClient: staff.client, actor: actor({ membershipId: STAFF_ID, systemRole: "staff" }) } };
 }
 
+const approve = (setup, extras, input = {}) =>
+  decideAiAgentDraft(setup.ctx, { draftId: DRAFT_ID, decision: "approve", requestId: REQ_ID, ...input }, setup.deps, extras);
+
 test("черновик: отклонить — только решение базы, ничего не отправляется", async () => {
   const { staff, serviceRpc, deps, ctx } = draftSetup({ decide: () => ({ data: { ...DECISION, status: "discarded" } }) });
   assert.deepEqual(await decideAiAgentDraft(ctx, { draftId: DRAFT_ID, decision: "discard", requestId: REQ_ID }, deps), { ok: true, status: "discarded", failureCode: null });
   assert.deepEqual(staff.called("ai_agents_draft_decide_v1")[0].args, { p_organization_id: ORG, p_draft_id: DRAFT_ID, p_decision: "discard", p_edited_text: null, p_request_id: REQ_ID });
+  assert.equal(staff.called("ai_agents_draft_approve_send_v1").length, 0);
   assert.equal(serviceRpc.calls.length, 0);
 });
 
 test("черновик: одобрить для кабинета — запись в чат дела от утвердившего, итог sent; пропавшее дело — failed", async () => {
   const sent = draftSetup();
-  assert.deepEqual(await decideAiAgentDraft(sent.ctx, { draftId: DRAFT_ID, decision: "approve", editedText: "Здравствуйте! Поправил текст.", requestId: REQ_ID }, sent.deps), { ok: true, status: "sent", failureCode: null });
-  assert.equal(sent.staff.called("ai_agents_draft_decide_v1")[0].args.p_edited_text, "Здравствуйте! Поправил текст.");
+  assert.deepEqual(await approve(sent, {}, { editedText: "Здравствуйте! Поправил текст." }), { ok: true, status: "sent", failureCode: null });
+  assert.deepEqual(sent.staff.called("ai_agents_draft_approve_send_v1")[0].args,
+    { p_organization_id: ORG, p_draft_id: DRAFT_ID, p_edited_text: "Здравствуйте! Поправил текст.", p_request_id: REQ_ID });
   const call = sent.serviceRpc.called("ai_agent_runtime_portal_send_v1")[0].args;
   assert.deepEqual([call.p_organization_id, call.p_draft_id, call.p_sender_membership_id], [ORG, DRAFT_ID, STAFF_ID]);
   assert.notEqual(call.p_request_id, REQ_ID, "для записи в чат — свой детерминированный id шага");
   assert.equal(call.p_request_id, aiAgentSendStepId(DRAFT_ID, REQ_ID, "portal"));
 
   const gone = draftSetup({ service: { ai_agent_runtime_portal_send_v1: () => ({ error: { code: "P0002", message: "target_not_found" } }) } });
-  assert.deepEqual(await decideAiAgentDraft(gone.ctx, { draftId: DRAFT_ID, decision: "approve", requestId: REQ_ID }, gone.deps), { ok: true, status: "failed", failureCode: "target_not_found" });
+  assert.deepEqual(await approve(gone), { ok: true, status: "failed", failureCode: "target_not_found" });
   const mark = gone.serviceRpc.called("ai_agent_runtime_draft_mark_v1")[0].args;
   assert.deepEqual([mark.p_status, mark.p_failure_code], ["failed", "target_not_found"]);
 
   const down = draftSetup({ service: { ai_agent_runtime_portal_send_v1: () => ({ error: { code: "XX000", message: "db" } }) } });
-  const result = await decideAiAgentDraft(down.ctx, { draftId: DRAFT_ID, decision: "approve", requestId: REQ_ID }, down.deps);
+  const result = await approve(down);
   assert.deepEqual([result.ok, result.code], [false, "unavailable"]);
 });
 
-test("черновик: одобрить для WhatsApp — отправка общим путём, итог и код отказа берутся из базы", async () => {
-  const calls = [];
-  const whatsapp = { ...DECISION, channel: "whatsapp", conversationId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", studentCaseId: null };
-  const back = draftSetup({
-    decide: () => ({ data: whatsapp }),
-    service: { ai_agent_runtime_draft_get_v1: () => ({ data: { id: DRAFT_ID, status: "pending", failureCode: "whatsapp_unavailable" } }) },
-  });
-  const result = await decideAiAgentDraft(back.ctx, { draftId: DRAFT_ID, decision: "approve", requestId: REQ_ID }, back.deps, {
-    sendWhatsApp: async (input) => { calls.push(input); return { status: "failed", failureCode: "whatsapp_unavailable" }; },
-  });
-  assert.deepEqual(result, { ok: true, status: "pending", failureCode: "whatsapp_unavailable" });
-  assert.deepEqual(calls, [{ organizationId: ORG, draftId: DRAFT_ID, senderMembershipId: STAFF_ID, requestId: REQ_ID }]);
+const CONVERSATION = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const SEND = { conversationId: CONVERSATION, sourceMessageId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", requestId: "ffffffff-ffff-5fff-8fff-ffffffffffff", text: "Здравствуйте!" };
+const WHATSAPP = { ...DECISION, channel: "whatsapp", conversationId: CONVERSATION, studentCaseId: null };
+const AUTHORIZED = { ...WHATSAPP, status: "sending", authorized: true, sourceMessageId: SEND.sourceMessageId, sendRequestId: SEND.requestId, sendText: SEND.text };
+const delivery = (status, fields = {}) => ({ status, workItemId: null, attemptId: null, messageId: null, ...fields });
 
-  const sent = draftSetup({ decide: () => ({ data: whatsapp }) });
-  const ok = await decideAiAgentDraft(sent.ctx, { draftId: DRAFT_ID, decision: "approve", requestId: REQ_ID }, sent.deps, {
-    sendWhatsApp: async () => ({ status: "sent", failureCode: null }),
-  });
-  assert.deepEqual(ok, { ok: true, status: "sent", failureCode: null });
+test("черновик: одобрить для WhatsApp — разрешённое базой доставляется обычной отправкой и отмечается от утвердившего", async () => {
+  const setup = draftSetup({ decide: () => ({ data: AUTHORIZED }) });
+  const sends = [];
+  const result = await approve(setup, { deliver: async (send) => { sends.push(send); return delivery("sent", { workItemId: "w1", messageId: "m1" }); } });
+  assert.deepEqual(result, { ok: true, status: "sent", failureCode: null });
+  assert.deepEqual(sends, [SEND], "текст, чат, сообщение клиента и ключ — те, что назвала база");
+  assert.deepEqual(setup.serviceRpc.called("ai_agent_runtime_draft_mark_v1").map((call) => call.args), [{
+    p_organization_id: ORG, p_draft_id: DRAFT_ID, p_status: "sent", p_failure_code: null, p_sent_by_membership_id: STAFF_ID, p_provider: { messageId: "m1" },
+  }]);
+  assert.equal(setup.serviceRpc.calls.length, 1, "агентского пути отправки нет");
+});
+
+test("черновик WhatsApp: отказ базы — ничего не доставляется и не отмечается, причина приходит из базы", async () => {
+  for (const [status, reason] of [["pending", "receive_only"], ["failed", "conversation_moved_on"], ["sent", null]]) {
+    const setup = draftSetup({ decide: () => ({ data: { ...WHATSAPP, status, authorized: false, reason } }) });
+    let sends = 0;
+    assert.deepEqual(await approve(setup, { deliver: async () => { sends += 1; return delivery("sent"); } }), { ok: true, status, failureCode: reason });
+    assert.equal(sends, 0, reason);
+    assert.equal(setup.serviceRpc.calls.length, 0, reason);
+  }
+});
+
+test("черновик WhatsApp: честный итог — не ушло, неизвестно или ещё отправляется", async () => {
+  for (const [label, outcome, failureCode] of [
+    ["WhatsApp отказал", delivery("rejected", { workItemId: "w1" }), "provider_error"],
+    ["итог неизвестен", delivery("unknown", { workItemId: "w1" }), "unknown_result"],
+    ["оборвалось после разрешения", delivery("unavailable", { workItemId: "w1" }), "unknown_result"],
+    ["оборвалось до разрешения", delivery("unavailable"), "not_sent"],
+    ["впереди другая отправка", delivery("queued", { workItemId: "w1" }), "not_sent"],
+    ["действие чата не приняло", delivery("invalid"), "not_sent"],
+  ]) {
+    const setup = draftSetup({ decide: () => ({ data: AUTHORIZED }) });
+    assert.deepEqual(await approve(setup, { deliver: async () => outcome }), { ok: true, status: "failed", failureCode }, label);
+    const mark = setup.serviceRpc.called("ai_agent_runtime_draft_mark_v1")[0].args;
+    assert.deepEqual([mark.p_status, mark.p_failure_code, mark.p_sent_by_membership_id, mark.p_provider], ["failed", failureCode, null, null], label);
+  }
+  const thrown = draftSetup({ decide: () => ({ data: AUTHORIZED }) });
+  assert.deepEqual(await approve(thrown, { deliver: async () => { throw new Error("socket"); } }), { ok: true, status: "failed", failureCode: "unknown_result" });
+  const busy = draftSetup({ decide: () => ({ data: AUTHORIZED }) });
+  assert.deepEqual(await approve(busy, { deliver: async () => delivery("sending", { workItemId: "w1" }) }), { ok: true, status: "sending", failureCode: null });
+  assert.equal(busy.serviceRpc.calls.length, 0, "отметит тот запрос, что отправляет");
 });
 
 test("черновик: отказы — не на рассмотрении, нет права, просмотр роли, плохой текст", async () => {
   const stale = draftSetup({ decide: () => ({ error: { code: "55000", message: "ai_agent_draft_not_pending" } }) });
-  assert.equal((await decideAiAgentDraft(stale.ctx, { draftId: DRAFT_ID, decision: "approve", requestId: REQ_ID }, stale.deps)).code, "not_pending");
+  assert.equal((await approve(stale)).code, "not_pending");
+  const other = draftSetup({ decide: () => ({ error: { code: "55000", message: "something else" } }) });
+  assert.equal((await approve(other)).code, "unavailable", "другой отказ базы не выдаётся за «уже обработано»");
   const denied = draftSetup({ decide: () => ({ error: { code: "42501", message: "ai_agent_forbidden" } }) });
-  assert.equal((await decideAiAgentDraft(denied.ctx, { draftId: DRAFT_ID, decision: "approve", requestId: REQ_ID }, denied.deps)).code, "forbidden");
+  assert.equal((await approve(denied)).code, "forbidden");
   const base = draftSetup();
   for (const editedText of ["", "   ", "bad\u0000text", "x".repeat(8_001)]) {
-    assert.equal((await decideAiAgentDraft(base.ctx, { draftId: DRAFT_ID, decision: "approve", editedText, requestId: REQ_ID }, base.deps)).code, "invalid_input");
+    assert.equal((await approve(base, {}, { editedText })).code, "invalid_input");
   }
   assert.equal((await decideAiAgentDraft(base.ctx, { draftId: DRAFT_ID, decision: "discard", editedText: "x", requestId: REQ_ID }, base.deps)).code, "invalid_input");
   assert.equal((await decideAiAgentDraft(base.ctx, { draftId: "bad", decision: "approve", requestId: REQ_ID }, base.deps)).code, "invalid_input");

@@ -69,10 +69,30 @@ export function readAiSettings(actor: ActivePlatformActor): Promise<AiRead<AiSet
   return read("ai_agent_settings_v1", { p_organization_id: actor.organizationId }, normalizeAiSettings);
 }
 
-export function readAiDocuments(actor: ActivePlatformActor): Promise<AiRead<Readonly<{
+/** База отдаёт до 200 материалов за раз; предел чтений — чтобы страница не читала бесконечно. */
+const AI_DOCUMENTS_PAGE = 200;
+const AI_DOCUMENTS_MAX_READS = 10;
+
+/**
+ * Все действующие материалы, а не первая порция: поиск, «Новая версия» и «Удалить» работают по этому списку. Дальше читаем от
+ * последней строки. Материал, изменённый между чтениями, второй раз не показываем. Сбой любой порции — сбой чтения целиком.
+ */
+export async function readAiDocuments(actor: ActivePlatformActor): Promise<AiRead<Readonly<{
   items: readonly AiDocument[]; hasMore: boolean; canManage: boolean; isAdmin: boolean;
 }>>> {
-  return read("ai_agent_documents_v1", { p_organization_id: actor.organizationId, p_query: { limit: 100 } }, normalizeAiDocuments);
+  const items = new Map<string, AiDocument>();
+  let cursor: Readonly<Record<string, string>> = {};
+  for (let reads = 1; ; reads += 1) {
+    const page: AiRead<ReturnType<typeof normalizeAiDocuments>> = await read("ai_agent_documents_v1",
+      { p_organization_id: actor.organizationId, p_query: { limit: AI_DOCUMENTS_PAGE, ...cursor } }, normalizeAiDocuments);
+    if (page.status !== "available") return page;
+    for (const item of page.data.items) if (!items.has(item.id)) items.set(item.id, item);
+    const last = page.data.items.at(-1);
+    if (!page.data.hasMore || !last || reads === AI_DOCUMENTS_MAX_READS) {
+      return { status: "available", data: { ...page.data, items: [...items.values()] } };
+    }
+    cursor = { beforeUpdatedAt: last.updatedAt, beforeId: last.id };
+  }
 }
 
 export function readAiRules(actor: ActivePlatformActor): Promise<AiRead<AiRules>> {

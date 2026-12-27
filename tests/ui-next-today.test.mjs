@@ -43,8 +43,9 @@ function readToday(html) {
       }),
     })),
     numbers: Object.fromEntries(elements(html, "li").filter(({ open }) => attr(open, "data-today-number")).map(({ open, inner }) => {
-      const [, tone = "", value] = /<span(?: class="([^"]*)")?>([^<>]*)<\/span>(?:<\/span>)*<\/(?:button|div)>$/u.exec(inner);
-      return [attr(open, "data-today-number"), { value, button: inner.startsWith("<button"), pressed: attr(inner.slice(0, inner.indexOf(">") + 1), "aria-pressed") === "true", red: /\btext-danger\b/u.test(tone) }];
+      const [, , value] = /<span(?: class="([^"]*)")?>([^<>]*)<\/span>(?:<\/span>)*<\/(?:button|div)>$/u.exec(inner);
+      // Красное в клетке — число или значок: оно значит «есть просроченное», поэтому у нуля и «—» его не должно быть нигде.
+      return [attr(open, "data-today-number"), { value, button: inner.startsWith("<button"), pressed: attr(inner.slice(0, inner.indexOf(">") + 1), "aria-pressed") === "true", red: /\b(?:text-danger|bg-danger-weak)\b/u.test(inner) }];
     })),
     columns,
     rows: elements(table, "tr").filter(({ open }) => attr(open, "data-queue-row")).map(({ open, inner }) => {

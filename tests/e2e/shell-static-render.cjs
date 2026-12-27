@@ -270,6 +270,9 @@ function homeReaders(actor) {
         truncated: false,
       };
     },
+    async readWaitingChats() {
+      return { rows: [], truncated: false };
+    },
   };
 }
 

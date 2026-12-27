@@ -323,6 +323,7 @@ function recordingReaders({ leads = [], students = () => ({ rows: [], nextCursor
     readStudentCaseQueue: async (_actor, request) => { calls.students.push(request); return students(request); },
     readLeads: async (_actor, assignment) => { calls.leads.push(assignment); return { leads, truncated: false }; },
     readChats: async () => { calls.chats += 1; return { rows: [], truncated: false }; },
+    readWaitingChats: async () => ({ rows: [], truncated: false }),
     ...overrides,
   } };
 }

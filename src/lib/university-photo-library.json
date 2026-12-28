@@ -1,21 +1,21 @@
 {
   "sunway": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Cmglee_Sunway_University_new_building.jpg/1280px-Cmglee_Sunway_University_new_building.jpg",
-    "author": "Cmglee",
-    "title": "Cmglee Sunway University new building",
-    "caption": "Корпус кампуса Sunway University",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cmglee_Sunway_University_new_building.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+    "path": "https://sunwayuniversity.edu.my/sites/default/files/contentbanner/2023-12/sunway-campus-drone01.jpg",
+    "author": "Sunway University — официальный сайт; фотограф не указан",
+    "title": "Кампус Sunway University",
+    "caption": "Кампус Sunway University, вид сверху; официальная фотография",
+    "sourceUrl": "https://sunwayuniversity.edu.my",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://sunwayuniversity.edu.my"
   },
   "mmu": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/CYBER.jpg/1280px-CYBER.jpg",
-    "author": "Dunhill1410",
-    "title": "CYBER.jpg",
-    "caption": "Кампус MMU в Cyberjaya, 2009",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:CYBER.jpg",
-    "license": "Public domain (PD-self)",
-    "licenseUrl": "https://commons.wikimedia.org/wiki/File:CYBER.jpg"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Multimedia_University.JPG/1920px-Multimedia_University.JPG",
+    "author": "Chongkian",
+    "title": "Multimedia University",
+    "caption": "Кампус Multimedia University в Малакке",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Multimedia_University.JPG",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "xjtlu": {
     "path": "https://www.xjtlu.edu.cn/wp-content/uploads/2026/03/Life-Sciences-Building-1.jpg",
@@ -45,13 +45,13 @@
     "path": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Taylor%27s_Lakeside_Campus%2C_Subang_Jaya%2C_Malaysia.jpg/960px-Taylor%27s_Lakeside_Campus%2C_Subang_Jaya%2C_Malaysia.jpg"
   },
   "inti": {
-    "title": "INTI refreshed Student Centre swimming pool",
-    "author": "INTI International University & Colleges",
+    "path": "https://newinti.edu.my/wp-content/uploads/2018/01/IU_campus.jpg",
+    "author": "INTI International University — официальный сайт; фотограф не указан",
+    "title": "Кампус INTI International University",
+    "caption": "Главное здание INTI International University; официальная фотография",
+    "sourceUrl": "https://newinti.edu.my/",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://newinti.edu.my/campus-enhancements-continue-across-inti-international-university/",
-    "caption": "Обновлённый бассейн студенческого центра INTI в Нилае; публикация университета — март 2025",
-    "sourceUrl": "https://newinti.edu.my/campus-enhancements-continue-across-inti-international-university/",
-    "path": "https://newinti.edu.my/wp-content/uploads/2025/03/INTI-1.jpg"
+    "licenseUrl": "https://newinti.edu.my/"
   },
   "ucsi": {
     "title": "UCSI main gate Taman Connaught (231105).jpg",
@@ -63,31 +63,31 @@
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/UCSI_main_gate_Taman_Connaught_%28231105%29.jpg/960px-UCSI_main_gate_Taman_Connaught_%28231105%29.jpg"
   },
   "xiamen-malaysia": {
-    "title": "XMUM entrance (211127).jpg",
-    "author": "*angys*",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "caption": "Вход и корпуса малайзийского кампуса Xiamen University, Сепанг, 2021",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:XMUM_entrance_(211127).jpg",
-    "path": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/XMUM_entrance_%28211127%29.jpg/960px-XMUM_entrance_%28211127%29.jpg"
+    "path": "https://www.xmu.edu.my/sites/default/files/2025-05/xmum-drone-cmyk-3.webp",
+    "author": "Xiamen University Malaysia — официальный сайт; фотограф не указан",
+    "title": "Кампус Xiamen University Malaysia",
+    "caption": "Кампус Xiamen University Malaysia, вид сверху; официальная фотография",
+    "sourceUrl": "https://www.xmu.edu.my",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://www.xmu.edu.my"
   },
   "monash-malaysia": {
-    "title": "Monash University Malaysia (221208) 01.jpg",
-    "author": "*angys*",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Cmglee_Sunway_Monash_University.jpg/1920px-Cmglee_Sunway_Monash_University.jpg",
+    "author": "Cmglee",
+    "title": "Cmglee Sunway Monash University",
+    "caption": "Кампус Monash University Malaysia",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cmglee_Sunway_Monash_University.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "caption": "Вход в Monash University Malaysia и соединённые переходом корпуса, 2022",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Monash_University_Malaysia_(221208)_01.jpg",
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Monash_University_Malaysia_%28221208%29_01.jpg/960px-Monash_University_Malaysia_%28221208%29_01.jpg"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "scut": {
-    "path": "https://www.scut.edu.cn/_upload/article/images/1e/30/7b1fc261498f85ec5b4f51bf3928/70484537-bf95-405e-a4b9-7b9be51624e2.jpg",
-    "author": "South China University of Technology — официальный сайт; фотограф не указан",
-    "title": "Библиотека международного кампуса South China University of Technology",
-    "caption": "Библиотека международного кампуса South China University of Technology; официальная фотография",
-    "sourceUrl": "https://www.scut.edu.cn/en/2025/1205/c744a58779/page.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.scut.edu.cn/en/2025/1205/c744a58779/page.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/South_China_University_of_Technology_South_Gate.jpg/1920px-South_China_University_of_Technology_South_Gate.jpg",
+    "author": "LPS.1",
+    "title": "South China University of Technology South Gate",
+    "caption": "Главный вход северного кампуса South China University of Technology",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:South_China_University_of_Technology_South_Gate.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   "zjut": {
     "title": "20250423 Zhejiang Gongye Daxue.jpg",
@@ -99,31 +99,31 @@
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/20250423_Zhejiang_Gongye_Daxue.jpg/960px-20250423_Zhejiang_Gongye_Daxue.jpg"
   },
   "gdut": {
-    "title": "广工大东风路校区南苑大门.jpg",
-    "author": "Lhzss8",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "caption": "Вход в южную часть Dongfeng Road Campus, Guangdong University of Technology, 2025",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E5%B9%BF%E5%B7%A5%E5%A4%A7%E4%B8%9C%E9%A3%8E%E8%B7%AF%E6%A0%A1%E5%8C%BA%E5%8D%97%E8%8B%91%E5%A4%A7%E9%97%A8.jpg",
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/%E5%B9%BF%E5%B7%A5%E5%A4%A7%E4%B8%9C%E9%A3%8E%E8%B7%AF%E6%A0%A1%E5%8C%BA%E5%8D%97%E8%8B%91%E5%A4%A7%E9%97%A8.jpg/960px-%E5%B9%BF%E5%B7%A5%E5%A4%A7%E4%B8%9C%E9%A3%8E%E8%B7%AF%E6%A0%A1%E5%8C%BA%E5%8D%97%E8%8B%91%E5%A4%A7%E9%97%A8.jpg"
+    "path": "https://photo.gdut.edu.cn/__local/B/18/E7/A6287B022FA76F82E87E66B06AD_F41F6899_CCBB5D.jpg",
+    "author": "Guangdong University of Technology — официальный сайт; фотограф не указан",
+    "title": "Кампус Guangdong University of Technology",
+    "caption": "Кампус Guangdong University of Technology; официальная фотография",
+    "sourceUrl": "https://photo.gdut.edu.cn/info/1026/2675.htm",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://photo.gdut.edu.cn/info/1026/2675.htm"
   },
   "upc-east-china": {
-    "title": "中国石油大学黄岛校区南侧.jpg",
-    "author": "Suginami",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "caption": "Южная сторона кампуса UPC (East China), Хуандао, Циндао, 2023",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E4%B8%AD%E5%9B%BD%E7%9F%B3%E6%B2%B9%E5%A4%A7%E5%AD%A6%E9%BB%84%E5%B2%9B%E6%A0%A1%E5%8C%BA%E5%8D%97%E4%BE%A7.jpg",
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/%E4%B8%AD%E5%9B%BD%E7%9F%B3%E6%B2%B9%E5%A4%A7%E5%AD%A6%E9%BB%84%E5%B2%9B%E6%A0%A1%E5%8C%BA%E5%8D%97%E4%BE%A7.jpg/960px-%E4%B8%AD%E5%9B%BD%E7%9F%B3%E6%B2%B9%E5%A4%A7%E5%AD%A6%E9%BB%84%E5%B2%9B%E6%A0%A1%E5%8C%BA%E5%8D%97%E4%BE%A7.jpg"
+    "path": "https://photo.upc.edu.cn/__local/B/8D/BF/8FA93DD1E09F9D91FE5737711E5_EBE32BB8_F2FFA.jpg",
+    "author": "China University of Petroleum (East China) — официальный сайт; фотограф не указан",
+    "title": "Кампус China University of Petroleum (East China)",
+    "caption": "Кампус China University of Petroleum (East China) в Циндао; официальная фотография",
+    "sourceUrl": "https://photo.upc.edu.cn/jlfj.htm",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://photo.upc.edu.cn/jlfj.htm"
   },
   "ecust": {
-    "title": "ECUST gate Xuhui.jpg",
-    "author": "4084470 0.smil",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "caption": "Главный вход ECUST, Xuhui Campus, Шанхай, 2020",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:ECUST_gate_Xuhui.jpg",
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/ECUST_gate_Xuhui.jpg/960px-ECUST_gate_Xuhui.jpg"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/ECUST_gate_Fengxian.jpg/1920px-ECUST_gate_Fengxian.jpg",
+    "author": "Flsxx",
+    "title": "ECUST gate Fengxian",
+    "caption": "Ворота кампуса Фэнсянь, East China University of Science and Technology",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:ECUST_gate_Fengxian.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "agh-university-of-krakow": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/AGH_kampus_02.jpg/1280px-AGH_kampus_02.jpg",
@@ -144,13 +144,13 @@
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   "ankara-university": {
-    "path": "https://upload.wikimedia.org/wikipedia/commons/3/37/Dil_ve_Tarih_Co%C4%9Frafya_Fak%C3%BCltesi_Binas%C4%B1%2C_Ankara.jpg",
-    "caption": "Ankara University — факультет языков, истории и географии, 2007",
-    "title": "Dil ve Tarih Coğrafya Fakültesi Binası, Ankara.jpg",
-    "author": "Avniyazici",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dil_ve_Tarih_Co%C4%9Frafya_Fak%C3%BCltesi_Binas%C4%B1%2C_Ankara.jpg",
-    "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Ankarahukuk.JPG/1920px-Ankarahukuk.JPG",
+    "author": "hukukmeydani.com",
+    "title": "Ankarahukuk",
+    "caption": "Юридический факультет Ankara University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ankarahukuk.JPG",
+    "license": "Public domain",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/File:Ankarahukuk.JPG"
   },
   "apu": {
     "path": "https://publicwebsite-media.apu.edu.my/assets/styles/webp/public/2022-07/banner_campus.jpg.webp?VersionId=joeSn8FW7p5uF50WWyAdwTIYOjRu2kuB&itok=MB4u101Q",
@@ -162,13 +162,13 @@
     "licenseUrl": "https://www.apu.edu.my/campus"
   },
   "bahcesehir-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Bah%C3%A7e%C5%9Fehir_University.jpg/960px-Bah%C3%A7e%C5%9Fehir_University.jpg",
-    "caption": "Главный корпус Bahçeşehir University, 2024",
-    "title": "Bahçeşehir University.jpg",
-    "author": "Vano111ru",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bah%C3%A7e%C5%9Fehir_University.jpg",
-    "license": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+    "path": "https://cdn.bau.edu.tr/gallery/7j75zxcvpu3y4-bau-hukuk-fakultesi-7.jpg",
+    "author": "Bahçeşehir University — официальный сайт; фотограф не указан",
+    "title": "Кампус Bahçeşehir University",
+    "caption": "Вход в здание Bahçeşehir University; официальная фотография",
+    "sourceUrl": "https://bau.edu.tr/galeri",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://bau.edu.tr/galeri"
   },
   "beijing-institute-of-technology-zhuhai-bit-zhuhai": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Beijing_Institute_of_Technology%2C_Zhuhai_20250920_06.jpg/960px-Beijing_Institute_of_Technology%2C_Zhuhai_20250920_06.jpg",
@@ -225,13 +225,13 @@
     "licenseUrl": "https://commons.wikimedia.org/wiki/File:Prague_Charles_University.JPG"
   },
   "czech-technical-university-ctu": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/CzechTech_Univ_Hq%2C_Prague_Dejvice.jpg/960px-CzechTech_Univ_Hq%2C_Prague_Dejvice.jpg",
-    "caption": "ČVUT headquarters, Dejvice, 2007",
-    "title": "CzechTech_Univ_Hq,_Prague_Dejvice.jpg",
-    "author": "Czech Wikipedia user Packa",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:CzechTech_Univ_Hq%2C_Prague_Dejvice.jpg",
-    "license": "CC BY-SA 2.5",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/CVUT_Karlovo_namesti.jpg/1280px-CVUT_Karlovo_namesti.jpg",
+    "author": "Petr Kadlec",
+    "title": "CVUT Karlovo namesti",
+    "caption": "Здание Чешского технического университета на Карловой площади в Праге",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:CVUT_Karlovo_namesti.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "czech-university-of-life-sciences-prague-czu": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Praha_Suchdol_CZU_kampus.jpg/960px-Praha_Suchdol_CZU_kampus.jpg",
@@ -252,13 +252,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
   },
   "hangzhou-normal-university-hznu": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/%E6%9D%AD%E5%B7%9E%E5%B8%88%E8%8C%83%E5%A4%A7%E5%AD%A6.jpg/960px-%E6%9D%AD%E5%B7%9E%E5%B8%88%E8%8C%83%E5%A4%A7%E5%AD%A6.jpg",
-    "caption": "Кампус Hangzhou Normal University, 2011",
-    "title": "杭州师范大学.jpg",
-    "author": "yukiabe",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E6%9D%AD%E5%B7%9E%E5%B8%88%E8%8C%83%E5%A4%A7%E5%AD%A6.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Hangzhou_Normal_University.jpg/1920px-Hangzhou_Normal_University.jpg",
+    "author": "Hello1276",
+    "title": "Hangzhou Normal University",
+    "caption": "Кампус Сяша, Hangzhou Normal University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hangzhou_Normal_University.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   "harbin-institute-of-technology-hit": {
     "path": "https://en.hit.edu.cn/_upload/column/2e/c0/11968/picture.jpg",
@@ -297,13 +297,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "kozminski-university": {
-    "path": "https://www.kozminski.edu.pl/sites/leon/files/styles/baner_desktop/public/baner/kampus.jpg.webp?itok=ykH0jxCR",
-    "author": "Kozminski University (official website; photographer not stated)",
-    "title": "Kozminski University campus",
-    "caption": "Корпус Kozminski University; фотография с официальной страницы кампуса",
-    "sourceUrl": "https://www.kozminski.edu.pl/en/campus",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.kozminski.edu.pl/en/campus"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Akademia_Leona_Ko%C5%BAmi%C5%84skiego_2014_01.JPG/1920px-Akademia_Leona_Ko%C5%BAmi%C5%84skiego_2014_01.JPG",
+    "author": "Adrian Grycuk",
+    "title": "Akademia Leona Koźmińskiego 2014 01",
+    "caption": "Кампус Kozminski University в Варшаве",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Akademia_Leona_Ko%C5%BAmi%C5%84skiego_2014_01.JPG",
+    "license": "CC BY-SA 3.0 pl",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/pl/deed.en"
   },
   "koc-university": {
     "path": "https://svcs-image.dreamapply.com/eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJkcmVhbS1hcHBseSIsImF1ZCI6ImRyZWFtLWltYWdlIiwicGxkIjp7InBhdGgiOiJkcmVhbS1hcHBseTpzaGFyZDExMDgvaW5zdGFuY2VfcGhvdG9zL2FiZDllOGJhLTc5ZDMtNDM3Mi04ZjI5LTZiYTJiNmYwMWE2MiIsInRyYW5zZm9ybWF0aW9ucyI6W3sibmFtZSI6ImxpbWl0IiwicGFyYW1zIjp7IndpZHRoIjoiMTI4MCIsInF1YWxpdHkiOiI3MCJ9fV0sImNhY2hlIjoibWF4LWFnZT0zMTUzNjAwMCwgcHVibGljIiwib3V0cHV0X2Zvcm1hdCI6InNhbWUiLCJhdHRhY2giOm51bGwsInNka192ZXJzaW9uIjoiMS4wIn19.YiHHy35cirlZrfaMCk4rqbwSLNY5oWhyDI7f3jKt4ZtMaVE5Hnzqf3fOo2dRKy4ew_QAmLtrQyFV74-_fSgcv6l6Ls9JUdLua3d9JHm78Mcbzw5CBxT-hvaUd9bg-F3zSbwNm67R2U3r1VwF4urleSyWmlEuY2CYS2iMDzgLf41avTCsxtp1BMEsPFMaTluv7r4pSeQOLHdXiDSrQMSQmvP5n5uzZ5dR4oCGbZWDWLZnT5hjSSaFObi6ftEeAhXJb0r001q2DQnaLOjm4_skgQHMOQic3mDrzgnPw5vCQylX29Wi2kxsZiFnXGVu7N8SS08xCFqJf9HCDb8apAHFww?M",
@@ -315,13 +315,13 @@
     "licenseUrl": "https://apply.ku.edu.tr/"
   },
   "msu": {
-    "path": "https://upload.wikimedia.org/wikipedia/commons/0/0d/MSU_Main_Campus.jpg",
-    "caption": "Главный кампус Management and Science University, 2015",
-    "title": "MSU Main Campus.jpg",
-    "author": "Drcool 25",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:MSU_Main_Campus.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://www.msu.edu.my/about-us/assets-blog/img/area/building-msu-latest.jpg",
+    "author": "Management and Science University — официальный сайт; фотограф не указан",
+    "title": "Кампус Management and Science University",
+    "caption": "Кампус Management and Science University; официальная фотография",
+    "sourceUrl": "https://www.msu.edu.my/about-us/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://www.msu.edu.my/about-us/"
   },
   "masaryk-university": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/ECON_MUNI_2026.jpg/1280px-ECON_MUNI_2026.jpg",
@@ -360,31 +360,31 @@
     "licenseUrl": "https://commons.wikimedia.org/wiki/File:MiddleEastTechnicalUniversityCampus800x470.jpg"
   },
   "near-east-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Yak%C4%B1n_Do%C4%9Fu_%C3%9Cniversitesi_Hukuk_Fak%C3%BCltesi.JPG/960px-Yak%C4%B1n_Do%C4%9Fu_%C3%9Cniversitesi_Hukuk_Fak%C3%BCltesi.JPG",
-    "caption": "Корпус Near East University, 2011",
-    "title": "Yakın Doğu Üniversitesi Hukuk Fakültesi.JPG",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Yak%C4%B1n_Do%C4%9Fu_%C3%9Cniversitesi_Hastanesi_ve_T%C4%B1p_Fak%C3%BCltesi.JPG/1920px-Yak%C4%B1n_Do%C4%9Fu_%C3%9Cniversitesi_Hastanesi_ve_T%C4%B1p_Fak%C3%BCltesi.JPG",
     "author": "Orhanozkilic",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Yak%C4%B1n_Do%C4%9Fu_%C3%9Cniversitesi_Hukuk_Fak%C3%BCltesi.JPG",
+    "title": "Yakın Doğu Üniversitesi Hastanesi ve Tıp Fakültesi",
+    "caption": "Больница и медицинский факультет Near East University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Yak%C4%B1n_Do%C4%9Fu_%C3%9Cniversitesi_Hastanesi_ve_T%C4%B1p_Fak%C3%BCltesi.JPG",
     "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "politecnico-di-milano": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/PoliMi_main_building.jpg/960px-PoliMi_main_building.jpg",
-    "caption": "Politecnico di Milano - Main Building, 2016",
-    "title": "PoliMi_main_building.jpg",
-    "author": "Pasafr",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:PoliMi_main_building.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Polimi_Rettorato_Campus_Leonardo.jpg/1920px-Polimi_Rettorato_Campus_Leonardo.jpg",
+    "author": "Marco Ausano Maria Introini",
+    "title": "Polimi Rettorato Campus Leonardo",
+    "caption": "Ректорат Politecnico di Milano, кампус Leonardo",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Polimi_Rettorato_Campus_Leonardo.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "poznan-university-of-technology": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Politechnika_Pozna%C5%84ska_z_k%C5%82adki_Berdychowskiej.jpg/1280px-Politechnika_Pozna%C5%84ska_z_k%C5%82adki_Berdychowskiej.jpg",
-    "author": "Msz2001",
-    "title": "Politechnika Poznańska z kładki Berdychowskiej.jpg",
-    "caption": "Современный кампус Познанской политехники со стороны моста Бердыховского, март 2025",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Politechnika_Pozna%C5%84ska_z_k%C5%82adki_Berdychowskiej.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Rektorat_Politechniki_Pozna%C5%84skiej_03.JPG/1920px-Rektorat_Politechniki_Pozna%C5%84skiej_03.JPG",
+    "author": "Nostrix",
+    "title": "Rektorat Politechniki Poznańskiej 03",
+    "caption": "Ректорат Poznań University of Technology",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rektorat_Politechniki_Pozna%C5%84skiej_03.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "prague-college": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Praha_Nove_Mesto_Biskupsky_dvur_6_Prague_City_University.jpg/960px-Praha_Nove_Mesto_Biskupsky_dvur_6_Prague_City_University.jpg",
@@ -396,13 +396,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
   },
   "sabanc-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/SabanciUniversity_DormView.jpg/960px-SabanciUniversity_DormView.jpg",
-    "caption": "Кампус Sabancı University, 2012",
-    "title": "SabanciUniversity_DormView.jpg",
-    "author": "Cerian",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:SabanciUniversity_DormView.jpg",
-    "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Sabanc%C4%B1_%C3%9Cniversitesi_Giri%C5%9F.jpg/1920px-Sabanc%C4%B1_%C3%9Cniversitesi_Giri%C5%9F.jpg",
+    "author": "Kadı",
+    "title": "Sabancı Üniversitesi Giriş",
+    "caption": "Главный вход Sabancı University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sabanc%C4%B1_%C3%9Cniversitesi_Giri%C5%9F.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "sapienza-university-of-rome": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Courtyard_of_Sant%27Ivo_alla_Sapienza_Church%2C_Piazza_Navona%2C_Rome%2C_Italy.jpg/960px-Courtyard_of_Sant%27Ivo_alla_Sapienza_Church%2C_Piazza_Navona%2C_Rome%2C_Italy.jpg",
@@ -414,13 +414,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
   },
   "technical-university-of-liberec": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Liberec-TUL-Rektorat-1.jpg/960px-Liberec-TUL-Rektorat-1.jpg",
-    "caption": "Ректорат Technical University of Liberec, 2020",
-    "title": "Liberec-TUL-Rektorat-1.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Liberec-TUL-Campus-1.jpg/1920px-Liberec-TUL-Campus-1.jpg",
     "author": "SchiDD",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Liberec-TUL-Rektorat-1.jpg",
+    "title": "Liberec-TUL-Campus-1",
+    "caption": "Кампус Technical University of Liberec",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Liberec-TUL-Campus-1.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "upm": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Anjung_Putra%2C_UPM.jpg/960px-Anjung_Putra%2C_UPM.jpg",
@@ -441,31 +441,31 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "university-of-bologna": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Archiginnasio_ora_blu_Bologna.jpg/960px-Archiginnasio_ora_blu_Bologna.jpg",
-    "caption": "Archiginnasio — историческое здание Болонского университета, ныне библиотека, 2017",
-    "title": "Archiginnasio_ora_blu_Bologna.jpg",
-    "author": "Wwikiwalter",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Archiginnasio_ora_blu_Bologna.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Palazzo_Poggi_Bologna.jpg/1920px-Palazzo_Poggi_Bologna.jpg",
+    "author": "Vlach Pavel",
+    "title": "Palazzo Poggi Bologna",
+    "caption": "Двор Палаццо Поджи, University of Bologna",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Palazzo_Poggi_Bologna.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   "university-of-chemistry-and-technology-prague-vscht": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Fakulta_chemicko-in%C5%BEen%C3%BDrsk%C3%A1_Vysok%C3%A9_%C5%A1koly_chemicko-technologick%C3%A9_v_Praze.jpg/960px-Fakulta_chemicko-in%C5%BEen%C3%BDrsk%C3%A1_Vysok%C3%A9_%C5%A1koly_chemicko-technologick%C3%A9_v_Praze.jpg",
-    "caption": "VU0160CHT - Fakulta chemicko-inženu00fdrsku00e1, 2019",
-    "title": "Fakulta_chemicko-inženýrská_Vysoké_školy_chemicko-technologické_v_Praze.jpg",
-    "author": "Aktron",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fakulta_chemicko-in%C5%BEen%C3%BDrsk%C3%A1_Vysok%C3%A9_%C5%A1koly_chemicko-technologick%C3%A9_v_Praze.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Technick%C3%A1%2C_V%C5%A0CHT%2C_budova_A.jpg/1920px-Technick%C3%A1%2C_V%C5%A0CHT%2C_budova_A.jpg",
+    "author": "ŠJů",
+    "title": "Technická, VŠCHT, budova A",
+    "caption": "Корпус A University of Chemistry and Technology Prague",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Technick%C3%A1,_V%C5%A0CHT,_budova_A.jpg",
     "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "university-of-cyprus": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/University_of_Cyprus_in_Nicosia_capital_of_the_Republic_of_Cyprus_4.jpg/960px-University_of_Cyprus_in_Nicosia_capital_of_the_Republic_of_Cyprus_4.jpg",
-    "caption": "Главный корпус University of Cyprus, 2011",
-    "title": "University of Cyprus in Nicosia capital of the Republic of Cyprus 4.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/University_of_Cyprus_in_Nicosia_capital_of_the_Republic_of_Cyprus_1.jpg/1920px-University_of_Cyprus_in_Nicosia_capital_of_the_Republic_of_Cyprus_1.jpg",
     "author": "UniversityofCypruspics",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:University_of_Cyprus_in_Nicosia_capital_of_the_Republic_of_Cyprus_4.jpg",
+    "title": "University of Cyprus in Nicosia capital of the Republic of Cyprus 1",
+    "caption": "Старый кампус University of Cyprus",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:University_of_Cyprus_in_Nicosia_capital_of_the_Republic_of_Cyprus_1.jpg",
     "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "university-of-economics-prague-vse": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/V%C5%A0E_budova_Italsk%C3%A1_1.jpg/1280px-V%C5%A0E_budova_Italsk%C3%A1_1.jpg",
@@ -540,13 +540,13 @@
     "licenseUrl": "https://vicas.univie.ac.at/"
   },
   "university-of-warsaw": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Warszawa_-_Wydzia%C5%82_Neofilologii_Uniwersytetu_Warszawskiego_-_06.10.2025_10-03-33.jpg/1280px-Warszawa_-_Wydzia%C5%82_Neofilologii_Uniwersytetu_Warszawskiego_-_06.10.2025_10-03-33.jpg",
-    "author": "Photographs by Radosław Drożdżewski (User:Zwiadowca21)",
-    "title": "Warszawa - Wydział Neofilologii Uniwersytetu Warszawskiego - 06.10.2025 10-03-33.jpg",
-    "caption": "Современный корпус факультета современных языков Варшавского университета, октябрь 2025",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Warszawa_-_Wydzia%C5%82_Neofilologii_Uniwersytetu_Warszawskiego_-_06.10.2025_10-03-33.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Inauguracja_WNPiSM_UW.jpg/1920px-Inauguracja_WNPiSM_UW.jpg",
+    "author": "Kubaka7",
+    "title": "Inauguracja WNPiSM UW",
+    "caption": "Аудиторный корпус University of Warsaw",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Inauguracja_WNPiSM_UW.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "university-of-wroc-aw": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Gmach_g%C5%82%C3%B3wny_Uniwersytetu_Wroc%C5%82awskiego_Wroc%C5%82aw_Polska_%282026-09-08%29.jpg/1280px-Gmach_g%C5%82%C3%B3wny_Uniwersytetu_Wroc%C5%82awskiego_Wroc%C5%82aw_Polska_%282026-09-08%29.jpg",
@@ -567,13 +567,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "warsaw-university-of-technology": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/2026_Warszawa_Gmach_G%C5%82%C3%B3wny_PW%2C_dziedziniec_p%C3%B3%C5%82nocno_zachodni%2C_2.jpg/1280px-2026_Warszawa_Gmach_G%C5%82%C3%B3wny_PW%2C_dziedziniec_p%C3%B3%C5%82nocno_zachodni%2C_2.jpg",
-    "author": "Cybularny",
-    "title": "2026 Warszawa Gmach Główny PW, dziedziniec północno zachodni, 2.jpg",
-    "caption": "Двор главного корпуса Warsaw University of Technology, апрель 2026",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:2026_Warszawa_Gmach_G%C5%82%C3%B3wny_PW,_dziedziniec_p%C3%B3%C5%82nocno_zachodni,_2.jpg",
-    "license": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Gmach_G%C5%82%C3%B3wny_Politechniki_Warszawskiej_2018.jpg/1920px-Gmach_G%C5%82%C3%B3wny_Politechniki_Warszawskiej_2018.jpg",
+    "author": "Adrian Grycuk",
+    "title": "Gmach Główny Politechniki Warszawskiej 2018",
+    "caption": "Главный корпус Warsaw University of Technology",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gmach_G%C5%82%C3%B3wny_Politechniki_Warszawskiej_2018.jpg",
+    "license": "CC BY-SA 3.0 pl",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/pl/deed.en"
   },
   "yeditepe-university": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Yeditepe_University_26_August_Campus_%282%29_20220315.jpg/960px-Yeditepe_University_26_August_Campus_%282%29_20220315.jpg",
@@ -594,11 +594,11 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "istanbul-teknik-universitesi-itu": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Istanbul_asv2020-02_img69_Ma%C3%A7ka_Armory.jpg/960px-Istanbul_asv2020-02_img69_Ma%C3%A7ka_Armory.jpg",
-    "caption": "Кампус İTÜ (Maçka), 2020",
-    "title": "Istanbul asv2020-02 img69 Maçka Armory.jpg",
-    "author": "A.Savin, Wikipedia",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Istanbul_asv2020-02_img69_Ma%C3%A7ka_Armory.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Istanbul_asv2021-10_img10_Ta%C5%9Fk%C4%B1%C5%9Fla.jpg/1920px-Istanbul_asv2021-10_img10_Ta%C5%9Fk%C4%B1%C5%9Fla.jpg",
+    "author": "A.Savin",
+    "title": "Istanbul asv2021-10 img10 Taşkışla",
+    "caption": "Корпус Ташкышла, İstanbul Teknik Üniversitesi",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Istanbul_asv2021-10_img10_Ta%C5%9Fk%C4%B1%C5%9Fla.jpg",
     "license": "FAL",
     "licenseUrl": "https://artlibre.org/licence/lal/en"
   },
@@ -612,13 +612,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "unikl": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Universiti_kuala_lumpur_city_campus_front.JPG/960px-Universiti_kuala_lumpur_city_campus_front.JPG",
-    "caption": "Фасад городского кампуса Universiti Kuala Lumpur, 2007",
-    "title": "Universiti kuala lumpur city campus front.JPG",
-    "author": "Daysra",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Universiti_kuala_lumpur_city_campus_front.JPG",
-    "license": "Public domain (author release)",
-    "licenseUrl": "https://commons.wikimedia.org/wiki/File:Universiti_kuala_lumpur_city_campus_front.JPG"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/UniKL_City_Campus.jpg/1920px-UniKL_City_Campus.jpg",
+    "author": "UniKL Resources sdn bhd",
+    "title": "UniKL City Campus",
+    "caption": "Городской кампус Universiti Kuala Lumpur",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:UniKL_City_Campus.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "nanjing-university": {
     "path": "https://nh.nju.edu.cn/en/images/26/01/23/1lnrqt8bq8/81.jpg",
@@ -666,13 +666,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "peking-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Yannan_Garden_of_Peking_University_in_early_autumn.jpg/960px-Yannan_Garden_of_Peking_University_in_early_autumn.jpg",
-    "caption": "Сад Yannan Garden, Peking University, Пекин, 2023",
-    "title": "Yannan Garden of Peking University in early autumn.jpg",
-    "author": "星外之神",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Yannan_Garden_of_Peking_University_in_early_autumn.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/PekingUniversityPic6.jpg/1920px-PekingUniversityPic6.jpg",
+    "author": "galaygobi",
+    "title": "PekingUniversityPic6",
+    "caption": "Вход в Пекинский университет",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:PekingUniversityPic6.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
   },
   "ocean-university-of-china-ouc": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/OUC_West_Coast_Campus_library.jpg/960px-OUC_West_Coast_Campus_library.jpg",
@@ -702,13 +702,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "university-of-shanghai-for-science-and-technology": {
-    "path": "https://www.usst.edu.cn/_upload/article/images/6e/f7/49b9625f4b879714006ef0ff32a3/38c1835a-5d7a-4271-9f9a-cfee1723b6bf.jpg",
-    "author": "University of Shanghai for Science and Technology — официальный сайт; фотограф не указан",
-    "title": "Цветение у исторического корпуса University of Shanghai for Science and Technology",
-    "caption": "Цветение у исторического корпуса University of Shanghai for Science and Technology; официальная фотография",
-    "sourceUrl": "https://www.usst.edu.cn/",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.usst.edu.cn/"
+    "path": "https://upload.wikimedia.org/wikipedia/commons/7/78/%E4%B8%8A%E6%B5%B7%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A64.jpg",
+    "author": "USST2016",
+    "title": "上海理工大学4",
+    "caption": "Кампус University of Shanghai for Science and Technology",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E4%B8%8A%E6%B5%B7%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A64.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "university-of-naples-federico-ii": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Universit%C3%A0_degli_Studi_di_Napoli_Federico_II_-_panoramio_%281%29.jpg/960px-Universit%C3%A0_degli_Studi_di_Napoli_Federico_II_-_panoramio_%281%29.jpg",
@@ -738,13 +738,13 @@
     "licenseUrl": "https://six.xisu.edu.cn/lxxwywz/My_XISU/Gallery.htm"
   },
   "university-of-calabria": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Centro_Aggregazione_Giovanile_Unical.jpg/1280px-Centro_Aggregazione_Giovanile_Unical.jpg",
-    "author": "Elp67",
-    "title": "Centro Aggregazione Giovanile Unical.jpg",
-    "caption": "Молодёжный центр кампуса University of Calabria, январь 2026",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Centro_Aggregazione_Giovanile_Unical.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Unical_cubi.jpg/1920px-Unical_cubi.jpg",
+    "author": "Pi3rCS",
+    "title": "Unical cubi",
+    "caption": "Корпус University of Calabria",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Unical_cubi.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "university-of-bergamo": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Universit%C3%A0_di_Bergamo%2C_campus_S._Agostino%2C_veduta_dall%27alto.jpg/1280px-Universit%C3%A0_di_Bergamo%2C_campus_S._Agostino%2C_veduta_dall%27alto.jpg",
@@ -765,13 +765,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "zhejiang-sci-tech-university": {
-    "path": "https://admission.zstu.edu.cn/upload/20220220/7227cbdc-dc34-461a-b2ef-703fa7580a0f.jpg",
-    "author": "Zhejiang Sci-Tech University — официальный сайт; фотограф не указан",
-    "title": "Кампус Zhejiang Sci-Tech University у воды, Ханчжоу",
-    "caption": "Кампус Zhejiang Sci-Tech University у воды, Ханчжоу; официальная фотография",
-    "sourceUrl": "https://admission.zstu.edu.cn/En",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://admission.zstu.edu.cn/En"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Zhejiang_Sci-Tech_University_27.JPG/1920px-Zhejiang_Sci-Tech_University_27.JPG",
+    "author": "Huandy618",
+    "title": "Zhejiang Sci-Tech University 27",
+    "caption": "Библиотека Zhejiang Sci-Tech University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Zhejiang_Sci-Tech_University_27.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "harbin-institute-of-technology-shenzhen": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Harbin_Institute_of_Technology_%28Shenzhen%29_Old_Building_%28Bachelor%29.jpg/960px-Harbin_Institute_of_Technology_%28Shenzhen%29_Old_Building_%28Bachelor%29.jpg",
@@ -783,13 +783,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "shanghai-jiao-tong-university": {
-    "path": "https://www.sjtu.edu.cn/resource/upload/202501/20250113_112126_766.png",
-    "author": "Shanghai Jiao Tong University — официальный сайт; фотограф не указан",
-    "title": "Главные ворота кампуса Xuhui Shanghai Jiao Tong University",
-    "caption": "Главные ворота кампуса Xuhui Shanghai Jiao Tong University; официальная фотография",
-    "sourceUrl": "https://www.sjtu.edu.cn/",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.sjtu.edu.cn/"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Shanghai_Jiao_Tong_University_1.jpg/1280px-Shanghai_Jiao_Tong_University_1.jpg",
+    "author": "This illustration was made by Peter Potrowl. Please credit this with : © Peter Potrowl in the immediate vicinity of the image. A link to my website sitemai.eu would be much appreciated but isn't manda",
+    "title": "Shanghai Jiao Tong University 1",
+    "caption": "Ворота Shanghai Jiao Tong University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Shanghai_Jiao_Tong_University_1.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
   },
   "tsinghua-university": {
     "path": "https://www.tsinghua.edu.cn/__local/1/F9/AB/76A4BA1F070CB4CEF8A6209841F_AE779678_DFFA3.jpg",
@@ -810,13 +810,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "university-of-camerino": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/UNICAM_2012_%283%29.jpg/960px-UNICAM_2012_%283%29.jpg",
-    "caption": "Историческое здание ректората University of Camerino, Palazzo Ducale, 2012",
-    "title": "UNICAM 2012 (3).jpg",
-    "author": "Marie Čcheidzeová",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:UNICAM_2012_(3).jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/ChIP_under_the_snow.jpeg/1920px-ChIP_under_the_snow.jpeg",
+    "author": "Robot8A",
+    "title": "ChIP under the snow",
+    "caption": "Исследовательский корпус ChIP, University of Camerino",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:ChIP_under_the_snow.jpeg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
   },
   "university-of-florence": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Rettorato_firenze%2C_aula_magna_02.JPG/960px-Rettorato_firenze%2C_aula_magna_02.JPG",
@@ -891,13 +891,13 @@
     "licenseUrl": "https://www.ecnu.edu.cn/"
   },
   "shanghai-university": {
-    "path": "https://www.shu.edu.cn/images/24/04/03/1rs7a13737/8.jpg",
-    "author": "Shanghai University — официальный сайт; фотограф не указан",
-    "title": "Учебный корпус Shanghai University, кампус Baoshan",
-    "caption": "Учебный корпус Shanghai University, кампус Baoshan; официальная фотография",
-    "sourceUrl": "https://www.shu.edu.cn/xyfj/bsxq.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.shu.edu.cn/xyfj/bsxq.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Shanghai_University.jpg/1920px-Shanghai_University.jpg",
+    "author": "Nolanzhu",
+    "title": "Shanghai University",
+    "caption": "Кампус Баошань, Shanghai University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Shanghai_University.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "shanghai-normal-university": {
     "path": "https://cls.shnu.edu.cn/_upload/article/images/d4/59/c63bc1bc464a9b324c159cfb35c8/411b3cf6-7730-40f8-8cb1-d7e342d13d4c.jpg",
@@ -918,31 +918,31 @@
     "licenseUrl": "https://sisutraining.shisu.edu.cn/a4/05/c16538a173061/page.htm"
   },
   "university-of-milan-universita-degli-studi-di-milano-statale": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/University_of_milan.jpg/960px-University_of_milan.jpg",
-    "caption": "Северный фасад University of Milan (Statale), 2017",
-    "title": "University of milan.jpg",
-    "author": "LingQin",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:University_of_milan.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Festa_del_Perdono_Facciata_Milano.jpg/1920px-Festa_del_Perdono_Facciata_Milano.jpg",
+    "author": "Goldmund100",
+    "title": "Festa del Perdono Facciata Milano",
+    "caption": "Главное здание University of Milan на улице Festa del Perdono",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Festa_del_Perdono_Facciata_Milano.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
   },
   "university-of-insubria": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/DBSV.insubria.jpg/960px-DBSV.insubria.jpg",
-    "caption": "Корпус биотехнологий и наук о жизни University of Insubria, Варезе, 2016",
-    "title": "DBSV.insubria.jpg",
-    "author": "Gianluca.molla",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:DBSV.insubria.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Via_Ravasi_2%2C_Varese..jpg/1920px-Via_Ravasi_2%2C_Varese..jpg",
+    "author": "Licia Barletta",
+    "title": "Via Ravasi 2, Varese.",
+    "caption": "Ректорат University of Insubria в Варезе",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Via_Ravasi_2,_Varese..jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "university-of-palermo": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/University_of_Palermo_-_Art_and_Architecture_building.jpg/960px-University_of_Palermo_-_Art_and_Architecture_building.jpg",
-    "caption": "Внутренний двор корпуса искусств и архитектуры University of Palermo",
-    "title": "University of Palermo - Art and Architecture building.jpg",
-    "author": "magnoid",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:University_of_Palermo_-_Art_and_Architecture_building.jpg",
-    "license": "CC BY-SA 2.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Edificio_19_Unipa.jpg/1920px-Edificio_19_Unipa.jpg",
+    "author": "http://www.unipa.it",
+    "title": "Edificio 19 Unipa",
+    "caption": "Корпус 19, University of Palermo",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Edificio_19_Unipa.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "university-of-turin": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Palazzo_dell%27Universit%C3%A0_%28Turin%29.jpg/960px-Palazzo_dell%27Universit%C3%A0_%28Turin%29.jpg",
@@ -972,31 +972,31 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "southwest-university": {
-    "path": "https://admissions.swu.edu.cn/dfiles/22419/r/cms/admissions/admissions/images/news/6374f1e30881e4c879f01c444db918d9.jpg",
+    "path": "https://www.swu.edu.cn/__local/5/F8/6B/B5FF6860C3076C4830DD2B9C6E2_B4280BCE_BFF584.jpg",
     "author": "Southwest University — официальный сайт; фотограф не указан",
-    "title": "Учебные корпуса Southwest University",
-    "caption": "Учебные корпуса Southwest University; официальная фотография",
-    "sourceUrl": "https://admissions.swu.edu.cn/",
+    "title": "Кампус Southwest University",
+    "caption": "Кампус Southwest University, вид сверху; официальная фотография",
+    "sourceUrl": "https://www.swu.edu.cn/xxgk/xxjj.htm",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://admissions.swu.edu.cn/"
+    "licenseUrl": "https://www.swu.edu.cn/xxgk/xxjj.htm"
   },
   "chang-an-university": {
-    "path": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/ChdUniversityLibrary.jpg/1280px-ChdUniversityLibrary.jpg",
-    "author": "Devymex",
-    "title": "ChdUniversityLibrary.jpg",
-    "caption": "Библиотека и площадь кампуса Вэйшуй, Chang’an University, май 2007",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:ChdUniversityLibrary.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/%E9%95%BF%E5%AE%89%E5%A4%A7%E5%AD%A6%EF%BC%8C%E9%80%B8%E5%A4%AB%E5%9B%BE%E4%B9%A6%E9%A6%86%EF%BC%8C2008-11-18.JPG/1920px-%E9%95%BF%E5%AE%89%E5%A4%A7%E5%AD%A6%EF%BC%8C%E9%80%B8%E5%A4%AB%E5%9B%BE%E4%B9%A6%E9%A6%86%EF%BC%8C2008-11-18.JPG",
+    "author": "THAAD",
+    "title": "长安大学，逸夫图书馆，2008-11-18",
+    "caption": "Библиотека Chang’an University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E9%95%BF%E5%AE%89%E5%A4%A7%E5%AD%A6%EF%BC%8C%E9%80%B8%E5%A4%AB%E5%9B%BE%E4%B9%A6%E9%A6%86%EF%BC%8C2008-11-18.JPG",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "university-of-milan-bicocca": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/U1_visto_da_piazza_della_Scienza%2C_Milano.jpg/960px-U1_visto_da_piazza_della_Scienza%2C_Milano.jpg",
-    "caption": "Корпус U1 University of Milan-Bicocca, Piazza della Scienza, 2013",
-    "title": "U1 visto da piazza della Scienza, Milano.jpg",
-    "author": "Fabio Visconti",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:U1_visto_da_piazza_della_Scienza%2C_Milano.jpg",
-    "license": "CC0",
-    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Bicocca_edificio_U12.jpg/1920px-Bicocca_edificio_U12.jpg",
+    "author": "Facquis",
+    "title": "Bicocca edificio U12",
+    "caption": "Корпус U12, University of Milan-Bicocca",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bicocca_edificio_U12.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "communication-university-of-zhejiang": {
     "path": "https://eng.cuz.edu.cn/images24/Nybg_ban052802.jpg",
@@ -1026,67 +1026,67 @@
     "licenseUrl": "https://www.hbuas.edu.cn/xxgk/xyfg.htm"
   },
   "hangzhou-city-university": {
-    "path": "https://english.hzcu.edu.cn/images/HZCUtushuguan.png",
+    "path": "https://www.hzcu.edu.cn/images/wangzhan-fengjingtu.jpg",
     "author": "Hangzhou City University — официальный сайт; фотограф не указан",
-    "title": "Библиотека Hangzhou City University",
-    "caption": "Библиотека Hangzhou City University; официальная фотография",
-    "sourceUrl": "https://english.hzcu.edu.cn/",
+    "title": "Кампус Hangzhou City University",
+    "caption": "Вход в Hangzhou City University; официальная фотография",
+    "sourceUrl": "https://www.hzcu.edu.cn/",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://english.hzcu.edu.cn/"
+    "licenseUrl": "https://www.hzcu.edu.cn/"
   },
   "tongji-university": {
-    "path": "https://www.tongji.edu.cn/images/DSC_1318.jpg?e=.jpg",
-    "author": "Tongji University — официальный сайт; фотограф не указан",
-    "title": "Корпуса и зелёный двор Tongji University",
-    "caption": "Корпуса и зелёный двор Tongji University; официальная фотография",
-    "sourceUrl": "https://www.tongji.edu.cn/",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.tongji.edu.cn/"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Tongjidaxue_Tushuguan.JPG/1920px-Tongjidaxue_Tushuguan.JPG",
+    "author": "Fayhoo",
+    "title": "Tongjidaxue Tushuguan",
+    "caption": "Библиотека Tongji University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tongjidaxue_Tushuguan.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "university-of-perugia": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Universit%C3%A0_degli_Studi_di_Perugia_-_panoramio.jpg/960px-Universit%C3%A0_degli_Studi_di_Perugia_-_panoramio.jpg",
-    "caption": "Корпус University of Perugia, 2008",
-    "title": "Università degli Studi di Perugia - panoramio.jpg",
-    "author": "Umbria.ws",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Universit%C3%A0_degli_Studi_di_Perugia_-_panoramio.jpg",
-    "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "path": "https://www.unipg.it/files/news/complesso-del-rettorato_palazzo-murena-e-aula-_magna.jpg",
+    "author": "University of Perugia — официальный сайт; фотограф не указан",
+    "title": "Кампус University of Perugia",
+    "caption": "Ректорат University of Perugia, вид сверху; официальная фотография",
+    "sourceUrl": "https://www.unipg.it/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://www.unipg.it/"
   },
   "university-of-pisa": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Palazzo_della_Sapienza_da_piazza_Dante1.jpg/960px-Palazzo_della_Sapienza_da_piazza_Dante1.jpg",
-    "caption": "Palazzo della Sapienza, University of Pisa, вид с Piazza Dante, 2019",
-    "title": "Palazzo della Sapienza da piazza Dante1.jpg",
-    "author": "Lombres",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Palazzo_della_Sapienza_da_piazza_Dante1.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Pisa_-_Palazzo_della_Sapienza_-_2025-09-20_20-51-15_003.jpg/1920px-Pisa_-_Palazzo_della_Sapienza_-_2025-09-20_20-51-15_003.jpg",
+    "author": "Sgado walter",
+    "title": "Pisa - Palazzo della Sapienza - 2025-09-20 20-51-15 003",
+    "caption": "Двор Палаццо делла Сапиенца, University of Pisa",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pisa_-_Palazzo_della_Sapienza_-_2025-09-20_20-51-15_003.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "university-of-parma": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/UNIPR_Centrale.jpg/960px-UNIPR_Centrale.jpg",
-    "caption": "Внутренний двор Palazzo dell’Università, University of Parma, 2015",
-    "title": "UNIPR Centrale.jpg",
-    "author": "Giovallo",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:UNIPR_Centrale.jpg",
-    "license": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Dipartimento_Matematica_Unipr.JPG/1920px-Dipartimento_Matematica_Unipr.JPG",
+    "author": "AMs at Italian Wikipedia",
+    "title": "Dipartimento Matematica Unipr",
+    "caption": "Корпус математики, University of Parma",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dipartimento_Matematica_Unipr.JPG",
+    "license": "Public domain",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/File:Dipartimento_Matematica_Unipr.JPG"
   },
   "university-of-trento": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/University_of_Trento_%281%29.jpg/960px-University_of_Trento_%281%29.jpg",
-    "caption": "Факультет естественных наук University of Trento, 2022",
-    "title": "University of Trento (1).jpg",
-    "author": "Turgidson",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:University_of_Trento_(1).jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Trento-university-science-faculty-2009.JPG/1920px-Trento-university-science-faculty-2009.JPG",
+    "author": "Robiminer",
+    "title": "Trento-university-science-faculty-2009",
+    "caption": "Корпус естественных наук University of Trento, 2009",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Trento-university-science-faculty-2009.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "xidian-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/North_Campus_Main_Gate_of_Xidian_University.jpg/960px-North_Campus_Main_Gate_of_Xidian_University.jpg",
-    "caption": "Главный вход северного кампуса Xidian University, 2024",
-    "title": "North Campus Main Gate of Xidian University.jpg",
-    "author": "Nishino Asuka",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:North_Campus_Main_Gate_of_Xidian_University.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "path": "https://www.xidian.edu.cn/__local/1/DC/86/24F3DBBF54DAB970EAEA923534D_48DBACA0_592F3.jpg",
+    "author": "Xidian University — официальный сайт; фотограф не указан",
+    "title": "Кампус Xidian University",
+    "caption": "Кампус Xidian University; официальная фотография",
+    "sourceUrl": "https://www.xidian.edu.cn/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://www.xidian.edu.cn/"
   },
   "university-of-catania": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Palazzo_dell%E2%80%99Universit%C3%A0_di_Catania.jpg/960px-Palazzo_dell%E2%80%99Universit%C3%A0_di_Catania.jpg",
@@ -1107,12 +1107,12 @@
     "licenseUrl": "https://sie.cjlu.edu.cn/"
   },
   "guangzhou-huashang-vocational-college": {
-    "path": "https://www.gzhsvc.edu.cn/images/xiaomen.jpeg",
-    "caption": "Главный вход в Guangzhou Huashang Vocational College, кампус в Гуанчжоу; официальная фотография",
-    "title": "Guangzhou campus main gate (广州校区正门)",
-    "author": "Guangzhou Huashang Vocational College (photographer not named)",
+    "path": "https://www.gzhsvc.edu.cn/images/1.jpg",
+    "author": "Guangzhou Huashang Vocational College — официальный сайт; фотограф не указан",
+    "title": "Кампус Guangzhou Huashang Vocational College",
+    "caption": "Стадион кампуса Guangzhou Huashang Vocational College; официальная фотография",
     "sourceUrl": "https://www.gzhsvc.edu.cn/xxgk/xyjy.htm",
-    "license": "All rights reserved; official-source embedding",
+    "license": "Official-source embedding; no reuse license stated",
     "licenseUrl": "https://www.gzhsvc.edu.cn/xxgk/xyjy.htm"
   },
   "scuola-politecnica-di-design": {
@@ -1134,22 +1134,22 @@
     "licenseUrl": "https://sie.zjgsu.edu.cn/_t19/399/listm3.htm"
   },
   "nanchang-university": {
-    "path": "https://www.ncu.edu.cn/images/ba.jpg",
-    "author": "Nanchang University — официальный сайт; фотограф не указан",
-    "title": "Кампус Nanchang University с высоты",
-    "caption": "Кампус Nanchang University с высоты; официальная фотография",
-    "sourceUrl": "https://www.ncu.edu.cn/",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.ncu.edu.cn/"
+    "path": "https://upload.wikimedia.org/wikipedia/commons/a/a6/%D0%92%D0%BE%D1%80%D0%BE%D1%82%D0%B0_%D0%9D%D0%B0%D0%BD%D1%8C%D1%87%D0%B0%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_%D0%A3%D0%BD%D0%B8%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%82%D0%B5%D1%82%D0%B0.jpg",
+    "author": "автор на странице файла не указан",
+    "title": "Ворота Наньчанский Университета",
+    "caption": "Ворота Nanchang University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%D0%92%D0%BE%D1%80%D0%BE%D1%82%D0%B0_%D0%9D%D0%B0%D0%BD%D1%8C%D1%87%D0%B0%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_%D0%A3%D0%BD%D0%B8%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%82%D0%B5%D1%82%D0%B0.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   "cyprus-university-of-technology": {
-    "path": "https://www.cut.ac.cy/digitalAssets/72/72970_1DSC_0036.jpg",
-    "caption": "Ректорат Cyprus University of Technology, Лимасол; официальная фотография",
-    "title": "CUT Rectorate (Πρυτανεία)",
-    "author": "Cyprus University of Technology (photographer not named)",
-    "sourceUrl": "https://www.cut.ac.cy/multimedia/photo-gallery/cut-buildings/gallery/?contentId=72970",
-    "license": "All rights reserved; official-source embedding",
-    "licenseUrl": "https://www.cut.ac.cy/about-this-website/"
+    "path": "https://upload.wikimedia.org/wikipedia/commons/9/97/Panepistimiou_Square.jpg",
+    "author": "Tech bro",
+    "title": "Panepistimiou Square",
+    "caption": "Университетская площадь в Лимассоле",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Panepistimiou_Square.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "southwestern-university-of-finance-and-economics": {
     "path": "https://international.swufe.edu.cn/english/images/d31823e63018420da24ebf96b3212e21.jpg",
@@ -1161,22 +1161,22 @@
     "licenseUrl": "https://international.swufe.edu.cn/EN/Home.htm"
   },
   "northwestern-polytechnical-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Northwestern_Polytechnical_University_1.jpg/960px-Northwestern_Polytechnical_University_1.jpg",
-    "caption": "Кампус Chang’an, Northwestern Polytechnical University, 2017",
-    "title": "Northwestern Polytechnical University 1.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Northwestern_Polytechnical_University_3.jpg/1920px-Northwestern_Polytechnical_University_3.jpg",
     "author": "星巴克女王",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Northwestern_Polytechnical_University_1.jpg",
+    "title": "Northwestern Polytechnical University 3",
+    "caption": "Корпус общежития Northwestern Polytechnical University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Northwestern_Polytechnical_University_3.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "zhejiang-international-studies-university": {
-    "path": "https://www.zisu.edu.cn/english/images/DSC06816.jpg",
+    "path": "https://ydylxy.zisu.edu.cn/__local/A/80/FF/080318836CBE5500225DEAE9CF4_ACA71097_17194.jpg",
     "author": "Zhejiang International Studies University — официальный сайт; фотограф не указан",
-    "title": "Учебный корпус Zhejiang International Studies University",
-    "caption": "Учебный корпус Zhejiang International Studies University; официальная фотография",
-    "sourceUrl": "https://www.zisu.edu.cn/english/index.htm",
+    "title": "Кампус Zhejiang International Studies University",
+    "caption": "Кампус Zhejiang International Studies University; официальная фотография",
+    "sourceUrl": "https://ydylxy.zisu.edu.cn/",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.zisu.edu.cn/english/index.htm"
+    "licenseUrl": "https://ydylxy.zisu.edu.cn/"
   },
   "shenyang-aerospace-university": {
     "path": "https://www.sau.edu.cn/__local/7/AE/D6/8585E30E2CC0740FEA907DF3FC0_AFE4D3C5_2A087.jpg",
@@ -1188,13 +1188,13 @@
     "licenseUrl": "https://www.sau.edu.cn/zjsh/xyfg.htm"
   },
   "schiller-international-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/SIU_Heidelberg_1.jpg/960px-SIU_Heidelberg_1.jpg",
-    "caption": "Кампус Schiller International University в Гейдельберге, историческая фотография 2012 года",
-    "title": "SIU Heidelberg 1.jpg",
-    "author": "SchillerParis",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:SIU_Heidelberg_1.jpg",
-    "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Schiller_International_University_Madrid_Campus.jpg/1920px-Schiller_International_University_Madrid_Campus.jpg",
+    "author": "Knightingale85",
+    "title": "Schiller International University Madrid Campus",
+    "caption": "Кампус Schiller International University в Мадриде",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Schiller_International_University_Madrid_Campus.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "gbs-global-banking-school-dubai-campus": {
     "path": "https://gbs.ac.ae/media/3v4pb0jc/dubai-campus-may-22-3.webp?width=1600&height=1200&v=1d977fbd6c8f0d0&format=webp&quality=75",
@@ -1224,13 +1224,13 @@
     "licenseUrl": "https://www.unicas.it/note-legali/"
   },
   "european-university-cyprus": {
-    "path": "https://euc.ac.cy/wp-content/uploads/2026/01/EUC_DRONE_2025_SR018-1.webp",
-    "caption": "Кампус European University Cyprus в Никосии; официальная аэрофотография",
-    "title": "European University Cyprus aerial campus",
-    "author": "European University Cyprus",
-    "sourceUrl": "https://euc.ac.cy/en/about-us/",
+    "path": "https://euc.ac.cy/wp-content/uploads/2026/02/642x428-EUC_Drone_2025_002-copy-1.webp",
+    "author": "European University Cyprus — официальный сайт; фотограф не указан",
+    "title": "Кампус European University Cyprus",
+    "caption": "Кампус European University Cyprus; официальная фотография",
+    "sourceUrl": "https://euc.ac.cy/en/",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://euc.ac.cy/en/about-us/"
+    "licenseUrl": "https://euc.ac.cy/en/"
   },
   "gbs-he-malta": {
     "path": "https://gbs.edu.mt/media/mpxmxom5/gbs-malta_real-estate_campus-photography_outdoors-01-1.jpg?width=2718&height=3623&quality=75",
@@ -1260,13 +1260,13 @@
     "licenseUrl": "https://www.icn-artem.com/"
   },
   "mla-college": {
-    "path": "https://www.engageworkplace.co.uk/images/607.jpg",
-    "caption": "Помещение MLA College в The Merchant, Плимут; проект Engage Workplace",
-    "title": "MLA College, Plymouth — The Merchant",
-    "author": "Engage Workplace (photographer not named)",
-    "sourceUrl": "https://www.engageworkplace.co.uk/portfolio/mla-college-plymouth",
-    "license": "© Rights holder; supplier-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.engageworkplace.co.uk/portfolio/mla-college-plymouth"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/The_Merchant%2C_Notte_Street%2C_Plymouth%2C_Devon_-_September_2024_%283%29.jpg/1920px-The_Merchant%2C_Notte_Street%2C_Plymouth%2C_Devon_-_September_2024_%283%29.jpg",
+    "author": "Mutney",
+    "title": "The Merchant, Notte Street, Plymouth, Devon - September 2024 (3)",
+    "caption": "Здание The Merchant в Плимуте, где находится MLA College",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Merchant,_Notte_Street,_Plymouth,_Devon_-_September_2024_(3).jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
   },
   "australian-performing-arts-conservatory": {
     "path": "https://apac.edu.au/media/srunjid3/image.jpg",
@@ -1314,40 +1314,40 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "alfa": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Alfa_University_College_building.jpg/1280px-Alfa_University_College_building.jpg",
-    "author": "Alfa university",
-    "title": "Alfa University College building",
-    "caption": "Здание ALFA University College, Субанг-Джая",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Alfa_University_College_building.jpg",
-    "license": "CC0",
-    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+    "path": "https://alfa.edu.my/wp-content/uploads/Grand-Alfa-University-Campus-Entrance-1.png",
+    "author": "ALFA University College — официальный сайт; фотограф не указан",
+    "title": "Кампус ALFA University College",
+    "caption": "Здание ALFA University College; официальная фотография",
+    "sourceUrl": "https://alfa.edu.my/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://alfa.edu.my/"
   },
   "inti-subang": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/INTI_Subang_-_Mapillary_%28FrFeVDhUppVU9dh1EVMB5W%29.jpg/1280px-INTI_Subang_-_Mapillary_%28FrFeVDhUppVU9dh1EVMB5W%29.jpg",
-    "author": "kaart_1 @ Mapillary.com",
-    "title": "INTI Subang - Mapillary (FrFeVDhUppVU9dh1EVMB5W)",
-    "caption": "Здание INTI International College Subang, Субанг-Джая",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:INTI_Subang_-_Mapillary_(FrFeVDhUppVU9dh1EVMB5W).jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+    "path": "https://newinti.edu.my/wp-content/uploads/2019/06/IICS_campus_pic.jpg",
+    "author": "INTI International College Subang — официальный сайт; фотограф не указан",
+    "title": "Кампус INTI International College Subang",
+    "caption": "Здание INTI International College Subang; официальная фотография",
+    "sourceUrl": "https://newinti.edu.my/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://newinti.edu.my/"
   },
   "inti-penang": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Cmglee_Inti_College_Penang.jpg/1280px-Cmglee_Inti_College_Penang.jpg",
-    "author": "Cmglee",
-    "title": "Cmglee Inti College Penang",
-    "caption": "Здание INTI International College Penang",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cmglee_Inti_College_Penang.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+    "path": "https://newinti.edu.my/wp-content/uploads/2019/06/IICP_campus_pic.jpg",
+    "author": "INTI International College Penang — официальный сайт; фотограф не указан",
+    "title": "Кампус INTI International College Penang",
+    "caption": "Здание INTI International College Penang; официальная фотография",
+    "sourceUrl": "https://newinti.edu.my/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://newinti.edu.my/"
   },
   "anhui-jianzhu-university": {
-    "path": "https://www.ahjzu.edu.cn/_upload/article/images/92/72/4729b07646b3b637b606d9532e86/353a184b-8c8f-4cdf-974f-e20c8bead367.jpg",
-    "author": "Anhui Jianzhu University — официальный сайт; фотограф не указан",
-    "title": "Панорама кампуса с высоты, город на горизонте, Anhui Jianzhu University",
-    "caption": "Панорама кампуса с высоты, город на горизонте, Anhui Jianzhu University, Хэфэй; официальная фотография",
-    "sourceUrl": "https://www.ahjzu.edu.cn/",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.ahjzu.edu.cn/"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Anhui_Jianzhu_University_South_Gate.jpg/1920px-Anhui_Jianzhu_University_South_Gate.jpg",
+    "author": "Perimeter Chou",
+    "title": "Anhui Jianzhu University South Gate",
+    "caption": "Южные ворота кампуса Anhui Jianzhu University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Anhui_Jianzhu_University_South_Gate.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   "anhui-normal-university": {
     "path": "https://www.ahnu.edu.cn/__local/E/05/96/463243E7C01DDBAE6C93376D173_43C0561F_B88C4.jpg",
@@ -1593,13 +1593,13 @@
     "licenseUrl": "https://en.jlu.edu.cn/Campus_Life.htm"
   },
   "lanzhou-jiaotong-university": {
-    "path": "https://en.lzjtu.edu.cn/__local/E/5B/A4/6AB11D4F58B3C39DF9CCB976BFD_B8A732F0_59D3DB.jpg",
-    "author": "Lanzhou Jiaotong University — официальный сайт; фотограф не указан",
-    "title": "Кампус с высоты, парк и высотные корпуса, Lanzhou Jiaotong University",
-    "caption": "Кампус с высоты, парк и высотные корпуса, Lanzhou Jiaotong University, Ланьчжоу; официальная фотография",
-    "sourceUrl": "https://en.lzjtu.edu.cn/About/lntroduction.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://en.lzjtu.edu.cn/About/lntroduction.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Lanzhou_Jiaotong_University_-_panoramio.jpg/1920px-Lanzhou_Jiaotong_University_-_panoramio.jpg",
+    "author": "Seksan Phonsuwan",
+    "title": "Lanzhou Jiaotong University - panoramio",
+    "caption": "Корпус Lanzhou Jiaotong University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lanzhou_Jiaotong_University_-_panoramio.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
   },
   "liaoning-petrochemical-university": {
     "path": "https://english.lnpu.edu.cn/__local/3/40/48/1AB507DECC02AEAF6879E1C01B0_FCFFF019_67801.jpg",
@@ -1620,13 +1620,13 @@
     "licenseUrl": "https://www.lyu.edu.cn/"
   },
   "lishui-university": {
-    "path": "https://lib.lsu.edu.cn/_upload/article/images/6f/a1/eb65ede94f42addacf1c702808b4/c992ece4-ad04-439b-8048-7d41d5b768d8.jpg",
-    "author": "Lishui University — официальный сайт; фотограф не указан",
-    "title": "Площадь и корпуса кампуса на фоне гор, Lishui University",
-    "caption": "Площадь и корпуса кампуса на фоне гор, Lishui University, Лишуй; официальная фотография",
-    "sourceUrl": "https://lib.lsu.edu.cn/main.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://lib.lsu.edu.cn/main.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/School_gate_of_Lishui_University%2C_picture2.jpg/1920px-School_gate_of_Lishui_University%2C_picture2.jpg",
+    "author": "Huangdan2060",
+    "title": "School gate of Lishui University, picture2",
+    "caption": "Главные ворота Lishui University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:School_gate_of_Lishui_University,_picture2.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   "nanchang-hangkong-university": {
     "path": "https://www.nchu.edu.cn/upload/main/contentmanage/article/image/2025/07/18/6.jpg",
@@ -1683,13 +1683,13 @@
     "licenseUrl": "https://en.sdut.edu.cn/2395/list.htm"
   },
   "shanghai-business-school": {
-    "path": "https://www.sbs.edu.cn/images/banner.png",
-    "author": "Shanghai Business School — официальный сайт; фотограф не указан",
-    "title": "Кампус с высоты среди зелени, Shanghai Business School",
-    "caption": "Кампус с высоты среди зелени, Shanghai Business School, Шанхай; официальная фотография",
-    "sourceUrl": "https://www.sbs.edu.cn/",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.sbs.edu.cn/"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Gate_of_Shanghai_Business_School.jpg/1920px-Gate_of_Shanghai_Business_School.jpg",
+    "author": "Flsxx",
+    "title": "Gate of Shanghai Business School",
+    "caption": "Ворота кампуса Фэнсянь, Shanghai Business School",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gate_of_Shanghai_Business_School.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "shanghai-ocean-university": {
     "path": "https://www.shou.edu.cn/_upload/article/c3/d5/37c477574f3d8f38aa474c7e3dd7/def84171-838f-4f16-8d43-17e7067676c6_d.jpg",
@@ -1737,13 +1737,13 @@
     "licenseUrl": "https://english.syuct.edu.cn/"
   },
   "shenzhen-university": {
-    "path": "https://en.szu.edu.cn/images/20/10/23/1fg0s01n4a/20171207145331_oqdy9l99js.jpg",
-    "author": "Shenzhen University — официальный сайт; фотограф не указан",
-    "title": "Футбольное поле на кампусе на фоне гор и города, Shenzhen University",
-    "caption": "Футбольное поле на кампусе на фоне гор и города, Shenzhen University, Шэньчжэнь; официальная фотография",
-    "sourceUrl": "https://en.szu.edu.cn/Campus_Life/Sports_Facilities.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://en.szu.edu.cn/Campus_Life/Sports_Facilities.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Central_Plaza_of_Yuehai_Campus%2C_Shenzhen_University.jpg/1280px-Central_Plaza_of_Yuehai_Campus%2C_Shenzhen_University.jpg",
+    "author": "NAN LIU",
+    "title": "Central Plaza of Yuehai Campus, Shenzhen University",
+    "caption": "Центральная площадь кампуса Юэхай, Shenzhen University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Central_Plaza_of_Yuehai_Campus,_Shenzhen_University.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
   },
   "sichuan-agricultural-university": {
     "path": "https://www.sicau.edu.cn/__local/A/29/37/AEAC28197A50A088516F7178602_CA203FD3_643752.jpg",
@@ -1800,13 +1800,13 @@
     "licenseUrl": "https://english.tzc.edu.cn/"
   },
   "tianjin-chengjian-university": {
-    "path": "https://en.tcu.edu.cn/over.jpg",
-    "author": "Tianjin Chengjian University — официальный сайт; фотограф не указан",
-    "title": "Панорама кампуса с озером и корпусами, Tianjin Chengjian University",
-    "caption": "Панорама кампуса с озером и корпусами, Tianjin Chengjian University, Тяньцзинь; официальная фотография",
-    "sourceUrl": "https://en.tcu.edu.cn/About_TCU.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://en.tcu.edu.cn/About_TCU.htm"
+    "path": "https://upload.wikimedia.org/wikipedia/commons/3/3a/%E5%A4%A9%E6%B4%A5%E5%9F%8E%E5%B8%82%E5%BB%BA%E8%AE%BE%E5%AD%A6%E9%99%A2%E7%8E%B0%E4%BB%A3%E6%95%99%E8%82%B2%E4%B8%AD%E5%BF%831.jpg",
+    "author": "Yaohua2k7",
+    "title": "天津城市建设学院现代教育中心1",
+    "caption": "Корпус Tianjin Chengjian University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E5%A4%A9%E6%B4%A5%E5%9F%8E%E5%B8%82%E5%BB%BA%E8%AE%BE%E5%AD%A6%E9%99%A2%E7%8E%B0%E4%BB%A3%E6%95%99%E8%82%B2%E4%B8%AD%E5%BF%831.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
   },
   "tianjin-foreign-studies-university": {
     "path": "https://www.tjfsu.edu.cn/_upload/article/images/0a/86/81b15f8240fd84064b340e0391d7/df54e96d-79d2-4cba-b755-8bdbf06cda30_d.jpg",
@@ -1917,13 +1917,13 @@
     "licenseUrl": "https://english.bigc.edu.cn/CampusLife/CampusFacilities/index.htm"
   },
   "beijing-wuzi-university": {
-    "path": "https://www.bwu.edu.cn/__local/5/7B/7B/96AE149CC3EA10D559345A88C7C_1FE61F89_491DC.jpg",
-    "author": "Beijing Wuzi University — официальный сайт; фотограф не указан",
-    "title": "Каменная стела у входа и учебные корпуса, Beijing Wuzi University",
-    "caption": "Каменная стела у входа и учебные корпуса, Beijing Wuzi University, Пекин; официальная фотография",
-    "sourceUrl": "https://www.bwu.edu.cn/xxgk/xyfg.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.bwu.edu.cn/xxgk/xyfg.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Beijing_Wuzi_University_-_distance_-_crop_2.jpg/1920px-Beijing_Wuzi_University_-_distance_-_crop_2.jpg",
+    "author": "維基小霸王",
+    "title": "Beijing Wuzi University - distance - crop 2",
+    "caption": "Корпус Beijing Wuzi University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Beijing_Wuzi_University_-_distance_-_crop_2.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "central-china-normal-university": {
     "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Science_Hall_in_CCNU.jpg/1280px-Science_Hall_in_CCNU.jpg",
@@ -1962,13 +1962,13 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "dali-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Dali_Yunnan_China_Dali-University-02.jpg/1280px-Dali_Yunnan_China_Dali-University-02.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Dali_Yunnan_China_Dali-University-03.jpg/1920px-Dali_Yunnan_China_Dali-University-03.jpg",
     "author": "CEphoto, Uwe Aranas",
-    "title": "Dali Yunnan China Dali-University-02.jpg",
-    "caption": "Скульптура у корпусов кампуса на фоне гор, Dali University, Дали, 2012",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dali_Yunnan_China_Dali-University-02.jpg",
+    "title": "Dali Yunnan China Dali-University-03",
+    "caption": "Въезд в кампус Dali University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dali_Yunnan_China_Dali-University-03.jpg",
     "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "dalian-polytechnic-university": {
     "path": "https://zsb.dep.dlpu.edu.cn/ueditor/php/upload/image/20230620/1687246614706080.jpg",
@@ -2097,22 +2097,22 @@
     "licenseUrl": "https://www.sdjzu.edu.cn/gjjlhz/index/xyfg.htm"
   },
   "shanghai-university-of-engineering-science": {
-    "path": "https://www.sues.edu.cn/_upload/article/images/de/ef/d23503ed4c459cf14f53f076739c/67e4c290-91d6-49b3-aaf1-d030f01f1476.jpg",
+    "path": "https://en.sues.edu.cn/_upload/article/images/f8/4b/17fcbf1d406ebb1cc0c5fd973108/cabdf313-3030-409c-9101-7387f6d27e85.jpg",
     "author": "Shanghai University of Engineering Science — официальный сайт; фотограф не указан",
-    "title": "Обзор кампуса с озером и корпусами с высоты, Shanghai University of Engineering Science",
-    "caption": "Обзор кампуса с озером и корпусами с высоты, Shanghai University of Engineering Science, Шанхай; официальная фотография",
-    "sourceUrl": "https://www.sues.edu.cn/_t812/26/list3.psp",
+    "title": "Кампус Shanghai University of Engineering Science",
+    "caption": "Кампус Shanghai University of Engineering Science; официальная фотография",
+    "sourceUrl": "https://en.sues.edu.cn/",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.sues.edu.cn/_t812/26/list3.psp"
+    "licenseUrl": "https://en.sues.edu.cn/"
   },
   "shantou-university": {
-    "path": "https://www.stu.edu.cn/__local/1/3C/DE/489A5764082638F95773E6802DE_C2CB1411_8E067.jpg",
-    "author": "Shantou University — официальный сайт; фотограф не указан",
-    "title": "Учебные корпуса на берегу моря с высоты, Shantou University",
-    "caption": "Учебные корпуса на берегу моря с высоты, Shantou University, Шаньтоу; официальная фотография",
-    "sourceUrl": "https://www.stu.edu.cn/info/1108/24456.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.stu.edu.cn/info/1108/24456.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Shantou_University_Auditorium.jpg/1920px-Shantou_University_Auditorium.jpg",
+    "author": "Ferox Seneca",
+    "title": "Shantou University Auditorium",
+    "caption": "Большой зал Shantou University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Shantou_University_Auditorium.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "shenyang-urban-construction-university": {
     "path": "https://www.syucu.edu.cn/images/ead6045e-3dd5-4858-82b9-8204545c20b1.jpg",
@@ -2133,22 +2133,22 @@
     "licenseUrl": "https://english.xsyu.edu.cn/info/1007/1270.htm"
   },
   "yanshan-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Gate_1_of_Yanshan_University_East_Campus_%2820240403111932%29.jpg/1280px-Gate_1_of_Yanshan_University_East_Campus_%2820240403111932%29.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/East_campus_of_Yanshan_University_%2820240403112209%29.jpg/1920px-East_campus_of_Yanshan_University_%2820240403112209%29.jpg",
     "author": "N509FZ",
-    "title": "Gate 1 of Yanshan University East Campus (20240403111932).jpg",
-    "caption": "Главные ворота университета, Yanshan University, Циньхуандао, 2024",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gate_1_of_Yanshan_University_East_Campus_(20240403111932).jpg",
+    "title": "East campus of Yanshan University (20240403112209)",
+    "caption": "Восточный кампус Yanshan University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:East_campus_of_Yanshan_University_(20240403112209).jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "weifang-university": {
-    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/20211011_%E6%BD%8D%E5%9D%8A%E5%AD%A6%E9%99%A2%E9%A9%AC%E5%85%8B%E6%80%9D%E4%B8%BB%E4%B9%89%E5%AD%A6%E9%99%A2%E9%97%A8%E5%8F%A3.jpg/1280px-20211011_%E6%BD%8D%E5%9D%8A%E5%AD%A6%E9%99%A2%E9%A9%AC%E5%85%8B%E6%80%9D%E4%B8%BB%E4%B9%89%E5%AD%A6%E9%99%A2%E9%97%A8%E5%8F%A3.jpg",
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Library_of_Weifang_University_2020-11-15_02.jpg/1920px-Library_of_Weifang_University_2020-11-15_02.jpg",
     "author": "Ngguls",
-    "title": "20211011 潍坊学院马克思主义学院门口.jpg",
-    "caption": "Учебный корпус среди зелени на кампусе, Weifang University, Вэйфан, 2021",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:20211011_%E6%BD%8D%E5%9D%8A%E5%AD%A6%E9%99%A2%E9%A9%AC%E5%85%8B%E6%80%9D%E4%B8%BB%E4%B9%89%E5%AD%A6%E9%99%A2%E9%97%A8%E5%8F%A3.jpg",
+    "title": "Library of Weifang University 2020-11-15 02",
+    "caption": "Библиотека Weifang University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Library_of_Weifang_University_2020-11-15_02.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "xi-an-technological-university": {
     "path": "https://www.xatu.edu.cn/__local/1/3F/63/0CE6804FF39BE89B7DF518F8C68_623787C9_6F3E2.jpg",
@@ -2169,22 +2169,22 @@
     "licenseUrl": "https://zsb.yznu.edu.cn/5918/list.htm"
   },
   "zhengzhou-university": {
-    "path": "https://ao.zzu.edu.cn/__local/2/62/61/6B3FCF758065201C28619852558_1F346780_64B5F.jpg",
+    "path": "https://english.zzu.edu.cn/img/attachement/jpg/site16/20250730/17538668072181.jpg",
     "author": "Zhengzhou University — официальный сайт; фотограф не указан",
-    "title": "Въезд на кампус и красные корпуса, Zhengzhou University",
-    "caption": "Въезд на кампус и красные корпуса, Zhengzhou University, Чжэнчжоу; официальная фотография",
-    "sourceUrl": "https://ao.zzu.edu.cn/",
+    "title": "Кампус Zhengzhou University",
+    "caption": "Колокольная башня Zhengzhou University; официальная фотография",
+    "sourceUrl": "https://english.zzu.edu.cn/",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://ao.zzu.edu.cn/"
+    "licenseUrl": "https://english.zzu.edu.cn/"
   },
   "harbin-institute-of-technology-shenzhen-campus": {
-    "path": "https://en.hitsz.edu.cn/__local/E/86/3A/AF99EDB30FB318C97603A3E457D_909ED554_E9776.jpg",
-    "author": "Harbin Institute of Technology, Shenzhen — официальный сайт; фотограф не указан",
-    "title": "Высотный корпус кампуса под голубым небом, Harbin Institute of Technology, Shenzhen",
-    "caption": "Высотный корпус кампуса под голубым небом, Harbin Institute of Technology, Shenzhen, Шэньчжэнь; официальная фотография",
-    "sourceUrl": "https://en.hitsz.edu.cn/Campus.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://en.hitsz.edu.cn/Campus.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Harbin_Institute_of_Technology_%28Shenzhen%29_Old_Building_%28Bachelor%29.jpg/1920px-Harbin_Institute_of_Technology_%28Shenzhen%29_Old_Building_%28Bachelor%29.jpg",
+    "author": "Sparktour",
+    "title": "Harbin Institute of Technology (Shenzhen) Old Building (Bachelor)",
+    "caption": "Площадь кампуса Harbin Institute of Technology, Shenzhen",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Harbin_Institute_of_Technology_(Shenzhen)_Old_Building_(Bachelor).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "china-west-normal-university": {
     "path": "https://media.china-admissions.com/uploads/school_pictures/China_West_Normal_University_(CWNU)_1.png",
@@ -2205,13 +2205,13 @@
     "licenseUrl": "https://apply.china-admissions.com/university/fujian-agriculture-and-forestry-university/"
   },
   "henan-university-of-science-and-technology": {
-    "path": "https://media.china-admissions.com/uploads/school_pictures/Henan_University_of_Science_and_Technology_(HAUST)_5.png",
-    "author": "Henan University of Science and Technology — фото с сайта агентства China Admissions; фотограф не указан",
-    "title": "Henan University of Science and Technology, фото с сайта агентства",
-    "caption": "Учебный корпус Henan University of Science and Technology с высоты; фотография с сайта агентства",
-    "sourceUrl": "https://apply.china-admissions.com/university/henan-university-of-science-and-technology/",
-    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
-    "licenseUrl": "https://apply.china-admissions.com/university/henan-university-of-science-and-technology/"
+    "path": "https://www.haust.edu.cn/images2025/about-bigpic.jpg",
+    "author": "Henan University of Science and Technology — официальный сайт; фотограф не указан",
+    "title": "Кампус Henan University of Science and Technology",
+    "caption": "Кампус Henan University of Science and Technology; официальная фотография",
+    "sourceUrl": "https://www.haust.edu.cn/xxgk/kdjj.htm",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://www.haust.edu.cn/xxgk/kdjj.htm"
   },
   "huanghuai-university": {
     "path": "https://media.china-admissions.com/uploads/school_pictures/Huanghuai_University_(HU)_2.png",
@@ -2271,18 +2271,13 @@
     }
   },
   "fuzhou-university-of-international-studies-and-trade": {
-    "path": "owner-file:fuzhou-university-of-international-studies-and-trade_studyinchina_1_upscaled.jpg",
-    "author": "Fuzhou University of International Studies and Trade — фото с сайта агентства studyinchina, прислал владелец; фотограф не указан",
-    "title": "Fuzhou University of International Studies and Trade, фото с сайта агентства",
-    "caption": "Кампус Fuzhou University of International Studies and Trade; фотография с сайта агентства",
-    "sourceUrl": "https://studyinchinas.com/",
-    "license": "Agency-source embedding; owner-accepted risk; no reuse license stated",
-    "licenseUrl": "https://studyinchinas.com/",
-    "ownerFile": {
-      "sha256": "f148f12c491b02dbd8b70d6c4f9f5666b45dcaa2e553027c7067bc2e3bc03776",
-      "site": "studyinchina",
-      "note": "увеличено из 375 px, 07.12.2026"
-    }
+    "path": "https://www.fzfu.com/__local/1/A3/69/8E03A94265D407912E3C62DBDD0_7FE773C1_820923.jpg",
+    "author": "Fuzhou University of International Studies and Trade — официальный сайт; фотограф не указан",
+    "title": "Кампус Fuzhou University of International Studies and Trade",
+    "caption": "Кампус Fuzhou University of International Studies and Trade; официальная фотография",
+    "sourceUrl": "https://www.fzfu.com/efzfu/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://www.fzfu.com/efzfu/"
   },
   "hebei-vocational-university-of-industry-and-technology": {
     "path": "https://www.hbcit.edu.cn/__local/C/F8/B2/BFF09A79B94965B1FD010353F11_CFB6F7C3_28B48.jpg",
@@ -2294,13 +2289,13 @@
     "licenseUrl": "https://www.hbcit.edu.cn/info/1055/6291.htm"
   },
   "hubei-university-of-technology": {
-    "path": "https://news.hbut.edu.cn/virtual_attach_file.vsb?afc=xLRnJVMmUYM49Zn07MkL8-4U4GaL8laPLlWkL8n7MR-8nRv0gihFp2hmCIa0LSysMShVM1h7L7rfM7LDUN-PM8nfLmC4nzC8LlM2ozARM4fFolLPMzl4nRMFMRN4n7UsgtXaQ4Oeo4xZ6s6ZgDTJQty0LzG4M1yPoz7bLYbw62P8c&oid=2023193082&tid=1036&nid=19193&e=.jpg",
+    "path": "https://en.hbut.edu.cn/virtual_attach_file.vsb?afc=5LzvCPUmN4nN7iMQ4AfUmG8M7UbnmLqPUmCYnRWRnNnRMRG0gihFp2hmCIa0MkysU1hVnSysozGsoRn7nzA7LN-ZM8-8UmnkL4NaMzW2UlQFL8liLmvanmMFLlCbM8lJqjfjo4OeoDA1QsTN_dTsgDTJQty0gzL0gzLJqdpnx&oid=1874234220&e=.jpg",
     "author": "Hubei University of Technology — официальный сайт; фотограф не указан",
-    "title": "Площадь перед библиотекой, Hubei University of Technology",
-    "caption": "Площадь перед библиотекой, Hubei University of Technology, Ухань; официальная фотография",
-    "sourceUrl": "https://news.hbut.edu.cn/info/1036/19193.htm",
+    "title": "Кампус Hubei University of Technology",
+    "caption": "Школа искусств и дизайна Hubei University of Technology; официальная фотография",
+    "sourceUrl": "https://en.hbut.edu.cn/",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://news.hbut.edu.cn/info/1036/19193.htm"
+    "licenseUrl": "https://en.hbut.edu.cn/"
   },
   "neusoft-institute-guangdong": {
     "path": "https://www.nuit.edu.cn/upload/main/contentmanage/photo/2023/08/22/202308221628508178.jpg",
@@ -2330,22 +2325,22 @@
     "licenseUrl": "https://www.syau.edu.cn/zjsn/xyfg.htm"
   },
   "shenyang-jianzhu-university": {
-    "path": "https://news.sjzu.edu.cn/__local/0/A2/E3/70A187D382B4D35940ED22BCCE6_2C5A7F71_90B0E.jpg",
+    "path": "https://www.sjzu.edu.cn/__local/F/78/E8/29E418C97A86CF9C805EB7AFAED_A7C87064_5DEA4.png",
     "author": "Shenyang Jianzhu University — официальный сайт; фотограф не указан",
-    "title": "Заснеженная аллея на кампусе, Shenyang Jianzhu University",
-    "caption": "Заснеженная аллея на кампусе, Shenyang Jianzhu University, Шэньян; официальная фотография",
-    "sourceUrl": "https://news.sjzu.edu.cn/info/1712/104371.htm",
+    "title": "Кампус Shenyang Jianzhu University",
+    "caption": "Кампус Shenyang Jianzhu University; официальная фотография",
+    "sourceUrl": "https://www.sjzu.edu.cn/",
     "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://news.sjzu.edu.cn/info/1712/104371.htm"
+    "licenseUrl": "https://www.sjzu.edu.cn/"
   },
   "southwest-petroleum-university": {
-    "path": "https://www.swpu.edu.cn/oice/img/2a.jpg",
-    "author": "Southwest Petroleum University — официальный сайт; фотограф не указан",
-    "title": "Корпуса кампуса и беговая дорожка, вид с высоты, Southwest Petroleum University",
-    "caption": "Корпуса кампуса и беговая дорожка, вид с высоты, Southwest Petroleum University, Чэнду; официальная фотография",
-    "sourceUrl": "https://www.swpu.edu.cn/oice/index.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://www.swpu.edu.cn/oice/index.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/%E8%A5%BF%E5%8D%97%E7%9F%B3%E6%B2%B9%E5%A4%A7%E5%AD%A6_-_panoramio.jpg/1920px-%E8%A5%BF%E5%8D%97%E7%9F%B3%E6%B2%B9%E5%A4%A7%E5%AD%A6_-_panoramio.jpg",
+    "author": "张志强（西海山人）",
+    "title": "西南石油大学 - panoramio",
+    "caption": "Вход в кампус Southwest Petroleum University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E8%A5%BF%E5%8D%97%E7%9F%B3%E6%B2%B9%E5%A4%A7%E5%AD%A6_-_panoramio.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   "zhejiang-normal-university": {
     "path": "https://www.zjnu.edu.cn/_upload/article/images/aa/0d/13fe233f42428877650048625767/c83d41fd-0672-4160-85a0-a035b178526e.jpg",
@@ -2366,13 +2361,13 @@
     "licenseUrl": "https://www.cqifs.edu.cn/channel_495.html"
   },
   "shandong-university-of-science-and-technology": {
-    "path": "https://cie.sdust.edu.cn/images/1.jpg",
-    "author": "Shandong University of Science and Technology — официальный сайт; фотограф не указан",
-    "title": "Панорама кампуса на закате, вид с высоты, Shandong University of Science and Technology",
-    "caption": "Панорама кампуса на закате, вид с высоты, Shandong University of Science and Technology, Циндао; официальная фотография",
-    "sourceUrl": "https://cie.sdust.edu.cn/index.htm",
-    "license": "Official-source embedding; no reuse license stated",
-    "licenseUrl": "https://cie.sdust.edu.cn/index.htm"
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/SDUST_campus.jpg/1920px-SDUST_campus.jpg",
+    "author": "Qsx753698",
+    "title": "SDUST campus",
+    "caption": "Кампус Shandong University of Science and Technology",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:SDUST_campus.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   "south-china-business-college-guangdong-university-of": {
     "path": "https://www.gwng.edu.cn/_upload/article/images/71/dd/b98f8d6b4752b08a6199cbee44f4/baa07def-67eb-4d46-b5dc-272c8759ceef_d.jpg",
@@ -2391,5 +2386,50 @@
     "sourceUrl": "https://www.bbgu.edu.cn/xxgk/xyfg.htm",
     "license": "Official-source embedding; no reuse license stated",
     "licenseUrl": "https://www.bbgu.edu.cn/xxgk/xyfg.htm"
+  },
+  "southwest-university-of-science-and-technology": {
+    "path": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Entrancestone.jpg",
+    "author": "Chen Xiaoman",
+    "title": "Entrancestone",
+    "caption": "Восточные ворота Southwest University of Science and Technology",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Entrancestone.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "yangzhou-university": {
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Yangzhou_University.jpg/1920px-Yangzhou_University.jpg",
+    "author": "Zhou Guanhuai",
+    "title": "Yangzhou University",
+    "caption": "Ворота Yangzhou University",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Yangzhou_University.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "inti-sabah": {
+    "path": "https://newinti.edu.my/wp-content/uploads/2024/09/ICS_Signboard_Bg.jpg",
+    "author": "INTI College Sabah — официальный сайт; фотограф не указан",
+    "title": "Кампус INTI College Sabah",
+    "caption": "Вывеска INTI College Sabah; официальная фотография",
+    "sourceUrl": "https://newinti.edu.my/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://newinti.edu.my/"
+  },
+  "xuzhou-university-of-technology": {
+    "path": "https://www.xzit.edu.cn/_upload/article/images/94/4b/b9190d9e4e69b373a0f30eacffcf/5b3c47e0-f5b6-4792-992d-0ac58c5cb839.jpg",
+    "author": "Xuzhou University of Technology — официальный сайт; фотограф не указан",
+    "title": "Кампус Xuzhou University of Technology",
+    "caption": "Главный корпус Xuzhou University of Technology; официальная фотография",
+    "sourceUrl": "https://www.xzit.edu.cn/",
+    "license": "Official-source embedding; no reuse license stated",
+    "licenseUrl": "https://www.xzit.edu.cn/"
+  },
+  "sunway-college": {
+    "path": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Sunway_Campus_%28221208%29.jpg/1920px-Sunway_Campus_%28221208%29.jpg",
+    "author": "*angys*",
+    "title": "Sunway Campus (221208)",
+    "caption": "Кампус Sunway College",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sunway_Campus_(221208).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   }
 }

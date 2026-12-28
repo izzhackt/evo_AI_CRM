@@ -47,11 +47,13 @@ function managedObjectPath(
   entries: Readonly<Record<string, UniversityPhotoManifestEntry>>,
 ): string | null {
   const entry = Object.hasOwn(entries, photoKey) ? entries[photoKey] : null;
-  // Require the flat, key-bound manifest filename; the final lookahead also rejects trailing newlines.
+  // Require the flat, key-bound manifest filename: `<key>.<ext>`, or `<key>-<12 hex of its sha256>.<ext>` for a picture that
+  // replaced an earlier one (the bucket never overwrites). The final lookahead also rejects trailing newlines.
   if (!entry || entry.status !== "verified" || entry.migrated !== true
     || typeof entry.objectPath !== "string"
     || !/^[a-z0-9][a-z0-9-]*\.(?:avif|gif|jpg|png|webp)(?![\s\S])/u.test(entry.objectPath)
-    || !entry.objectPath.startsWith(`${photoKey}.`)) {
+    || !entry.objectPath.startsWith(photoKey)
+    || !/^(?:-[0-9a-f]{12})?\./u.test(entry.objectPath.slice(photoKey.length))) {
     return null;
   }
   return entry.objectPath.split("/").map(encodeURIComponent).join("/");

@@ -8046,6 +8046,31 @@ SQL
       exit 1
     fi
   fi
+  # «Ключи фото пяти карточек каталога» (migration 500, 29.12.2026). Matched by name, not number. Right after it a second apply
+  # refuses (a500_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_university_photo_keys_catalog_103.sql ]]; then
+    t500_again_log="$(mktemp -t evo-t500-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t500_again_log" 2>&1; then
+      echo "migration 500 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a500_already_applied" "$t500_again_log"; then
+      echo "a second apply of migration 500 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t500_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t500_again_log"
+    photo_keys_catalog_103_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_university_photo_keys_catalog_103.sql </dev/null)"
+    printf '%s\n' "$photo_keys_catalog_103_log"
+    if ! grep -q 'A500_UNIVERSITY_PHOTO_KEYS_CATALOG_103_SUITE_PASSED' <<<"$photo_keys_catalog_103_log"; then
+      echo "platform_university_photo_keys_catalog_103.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Все исходящие WhatsApp видны в чате» (migration 429, владелец 11.12.2026). Matched by name. A second apply refuses
   # (a429_already_applied), then the suite on the seed above: the hidden replies are outgoing messages in order, the chat is
   # answered, the reply without a conversation waits, the amoCRM file is queued, a new reply projects, the helper stays closed.

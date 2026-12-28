@@ -28,13 +28,12 @@ test("seed has exactly the two published Malaysian cities with a photo and a Com
   }
 });
 
-test("each city links to an existing reviewed card; INTI Sabah has no photoKey", () => {
+test("each city links to an existing reviewed card", () => {
   for (const [city, cardKey] of Object.entries(CITY_INSTITUTIONS)) {
     const card = reviewed.find((item) => item.key === cardKey);
     assert.ok(card, `${city}: reviewed card ${cardKey}`);
     assert.equal(card.content.country, "MY");
   }
-  assert.equal(reviewed.find((item) => item.key === "inti-sabah").content.photoKey ?? null, null);
 });
 
 test("generated SQL is a dry run by default and writes only through the staff RPCs", () => {

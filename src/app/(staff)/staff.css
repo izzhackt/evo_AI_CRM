@@ -163,6 +163,7 @@
    закрашена середина: прозрачная рамка краску не берёт. */
 .v3-world .v3-segments { background: color-mix(in oklab, var(--accent-weak) 62%, var(--bg)); }
 .v3-world .v3-segments .v3-choice { border: 4px solid transparent; border-inline-width: 2px; background-clip: padding-box; }
+.v3-world .v3-segments [data-tab-ring] { gap: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .v3-world .v3-folder-papers { transition: transform 160ms ease-out; }

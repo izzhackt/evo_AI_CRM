@@ -38,11 +38,11 @@ export function QueueViewTabs({ label, tabs, onSelect, id, focusable = false, pi
   /** `segments` — короткий ряд одной плашкой у заголовка страницы («База знаний»). */
   look?: "segments";
 }>) {
-  return (
+  const strip = (
     <QueueTabStrip id={id} label={label} focusable={focusable}>
       {/* Без линии под рядом (14.11.2026, «выбранное выделено дважды»): выбранную вкладку отмечает одна нейтральная плашка.
           Ряд ровно по высоте вкладки, поэтому рамка фокуса рисуется внутри (`data-tab-ring`, staff.css) и не обрезается. */}
-      <ul className={cn("flex min-w-max items-center", look === "segments" ? "v3-segments w-fit rounded-ctl px-0.5" : "gap-1")} data-tab-ring="inset">
+      <ul className="flex min-w-max items-center gap-1" data-tab-ring="inset">
         {tabs.map((tab) => (
           <li key={tab.key} {...(tab.key === pinnedKey ? { "data-tab-pin": "", className: "@2xl:sticky @2xl:end-0 @2xl:bg-bg @2xl:ps-2" } : {})}>
             <QueueTabLink
@@ -60,4 +60,5 @@ export function QueueViewTabs({ label, tabs, onSelect, id, focusable = false, pi
       </ul>
     </QueueTabStrip>
   );
+  return look === "segments" ? <div className="v3-segments w-fit max-w-full rounded-ctl px-0.5">{strip}</div> : strip;
 }

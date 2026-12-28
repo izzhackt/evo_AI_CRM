@@ -1,3 +1,5 @@
+import { hasVisibleText } from "../visible-text.ts";
+
 /**
  * «Неразобранное» (владелец 26.12.2026, миграция 470): чатовые лиды первого этапа без ответственного. Разбор ответа
  * `platform.staff_sales_unsorted_v1` и правило, когда колонка стоит на доске. Чтение терпимо к новым ключам.
@@ -31,7 +33,7 @@ function parseRow(value: unknown): UnsortedLead | null {
     conversationId,
     channel: channel === "instagram" ? "instagram" : "whatsapp",
     lastAt,
-    name: typeof name === "string" && name.trim() ? name.trim() : "Лид без имени",
+    name: typeof name === "string" && hasVisibleText(name) ? name.trim() : "Лид без имени",
     lastText: typeof lastText === "string" && lastText.trim() ? lastText.trim() : null,
   };
 }

@@ -213,7 +213,7 @@ test("each page highlights its own item and names its own tab; old addresses and
   assert.match(access, /"\/messages": "Переписка",/u);
 });
 
-test("phone tabs: admissions roles keep «Переписка» (the menu item's own name since 28.09.2026); the sales WhatsApp lives in «Ещё»", () => {
+test("phone tabs: admissions roles keep «Переписка» (the menu item's own name since 28.09.2026) and find WhatsApp in «Ещё»; sales have it as a tab", () => {
   for (const actor of [preview(null), preview("admissions"), staff([...staffRoleKeys("admissions")])]) {
     const tabs = shellTabs(menuOf(actor).model);
     assert.equal(tabs.kind, "admissions");
@@ -221,13 +221,15 @@ test("phone tabs: admissions roles keep «Переписка» (the menu item's 
     assert.deepEqual(tabs.links.map((link) => shellTabLabel(link).text), ["Сегодня", "Студенты", "Задачи", "Переписка"]);
     assert.equal(shellTabLabel(tabs.links[3]).name, undefined, "the visible label is the accessible name");
     assert.equal(shellTabs(menuOf(actor, "/messages").model).currentInMore, false);
+    assert.equal(shellTabs(menuOf(actor, "/inbox").model).currentInMore, true, "«Ещё» lights up on WhatsApp");
   }
+  // «Заявки» are the admin's only since 28.12.2026: their slot went to WhatsApp, the next sales item.
   for (const actor of [preview("sales"), staff([...staffRoleKeys("sales-manager")])]) {
     const tabs = shellTabs(menuOf(actor).model);
     assert.equal(tabs.kind, "sales");
     assert.ok(tabs.links.length <= 4, "four slots plus «Ещё»");
-    assert.equal(tabs.links.some((link) => link.id === "inbox"), false, "WhatsApp is not a slot");
-    assert.equal(shellTabs(menuOf(actor, "/inbox").model).currentInMore, true, "«Ещё» lights up on WhatsApp");
+    assert.equal(tabs.links.some((link) => link.id === "inbox"), true, "WhatsApp is a slot");
+    assert.equal(shellTabs(menuOf(actor, "/inbox").model).currentInMore, false, "its own tab lights up");
   }
 });
 

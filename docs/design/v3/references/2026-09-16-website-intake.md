@@ -29,6 +29,8 @@ Add only `EVO_WEBSITE_INTAKE_OWNER_MEMBERSHIP_ID` (the explicitly selected real
 recipient) and `EVO_WEBSITE_INTAKE_EDGE_KEY` (43–128 base64url characters, generated
 and stored through the private runtime secret workflow). The owner must remain
 eligible for `lead.read` and `lead.sales.workflow.manage` scoped assignments.
+Since 28.12.2026 this membership is only checked: a new website lead has **no owner** and
+waits for triage like a lead from a chat (migration `platform_website_lead_unassigned`).
 No default employee, UUID, password or key is embedded. Missing/invalid setup
 returns503, not pretend success. Compose already consumes the private app env
 file; do not expose these variables as public/build arguments.
@@ -65,7 +67,7 @@ abuse control, not a claim of bot-proof protection.
 Creation reuses canonical client/lead helpers and the existing manual-intake
 phone lock. An existing active client is not renamed; its newest open lead is
 reused without changing ownership or stage. Multiple client matches fail closed.
-An existing client without an open lead receives a new website lead. Each receipt
+An existing client without an open lead receives a new website lead, unassigned. Each receipt
 preserves submitted name/phone/age/city/country/consent. Audit actor is service.
 Staff may read the latest10 inquiries only with live canonical lead authority;
 Student and unauthorized staff cannot read the private receipt table.

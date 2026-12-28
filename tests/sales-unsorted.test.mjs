@@ -19,6 +19,9 @@ test("a row keeps its chat and message; a file without a caption has no text; ne
   assert.equal(parseSalesUnsorted(answer([row(3, { channel: "instagram" })])).rows[0].channel, "instagram");
   assert.equal(parsed.rows[0].lastText, "Интересует Малайзия");
   assert.deepEqual([parsed.rows[1].lastText, parsed.rows[1].name], [null, "Лид без имени"]);
+  // Имя из одних невидимых знаков (заполнитель хангыля, вариант начертания) — тоже без имени; эмодзи — видимое имя.
+  assert.equal(parseSalesUnsorted(answer([row(4, { name: "\u3164 \ufe0f" })])).rows[0].name, "Лид без имени");
+  assert.equal(parseSalesUnsorted(answer([row(5, { name: "🦭" })])).rows[0].name, "🦭");
 });
 
 test("no column for someone who is not eligible or for a broken answer", () => {

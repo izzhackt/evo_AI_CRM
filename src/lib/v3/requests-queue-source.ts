@@ -18,8 +18,8 @@ export async function loadScopedRequestsQueue(actor: ActivePlatformActor, select
   // POST: no nullable timestamp/cursor strings in PostgREST's GET query.
   // Миграция 250 (Э3): ответственный, «можно взять», «Ждут разбора / Все» и числа всех вкладок;
   // телефония T9 (staff): лиды `phone_call` и вкладка «Звонки» при включённой телефонии.
-  // 377: v4 — то же чтение и смещение для номеров страниц.
-  const { data, error } = await client.schema("platform").rpc("staff_requests_queue_v4", {
+  // 377: смещение для номеров страниц. С 28.12.2026 — v5: ещё лиды из Instagram, и читает только администратор.
+  const { data, error } = await client.schema("platform").rpc("staff_requests_queue_v5", {
     p_organization_id: actor.organizationId,
     p_source: selection.source,
     p_status: selection.status,

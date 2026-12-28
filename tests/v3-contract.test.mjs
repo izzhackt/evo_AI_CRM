@@ -61,6 +61,13 @@ test("поля запроса читаются строго: ровно изве
   assert.equal(parseContractValues(null), null);
 });
 
+test("рублёвая сумма в договор не подставляется: шаблон знает доллары, евро и сомы", () => {
+  const result = contractDefaults({ lead, conditions: conditions({ serviceCostCurrency: "RUB", paidCurrency: "RUB" }), today: "2027-01-01" });
+  assert.deepEqual([result.currency, result.price, result.stage1], ["USD", "", ""]);
+  const mixed = contractDefaults({ lead, conditions: conditions({ serviceCostCurrency: "RUB", paidCurrency: "USD" }), today: "2027-01-01" });
+  assert.deepEqual([mixed.currency, mixed.price, mixed.stage1], ["USD", "", "500"]);
+});
+
 test("из лида и «Условий продажи» подставляется только известное; паспорт пуст", () => {
   const result = contractDefaults({ lead, conditions: conditions(), today: "2027-01-01" });
   assert.equal(result.clientName, "Тестов Тест Тестович");

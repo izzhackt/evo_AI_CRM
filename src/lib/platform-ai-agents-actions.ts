@@ -249,6 +249,32 @@ export async function updateAiAgentAction(_previous: AiAgentsActionState, form: 
   }
 }
 
+/**
+ * «Включён» прямо в списке «Все агенты» (решение владельца 28.12.2026: выключатель у каждого агента в списке). Версии
+ * настроек в списке нет, поэтому действие читает текущую само: патч меняет только `enabled` и чужие правки не затирает.
+ */
+export async function setAiAgentEnabledAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {
+  let requestId: string | null = null;
+  try {
+    const fields = exactActionStringFields(form, ["request_id", "key", "enabled"]);
+    const rawRequest = fields?.get("request_id") ?? "";
+    const key = fields?.get("key");
+    const enabled = fields?.get("enabled");
+    if (!fields || !isAiAgentUuid(rawRequest)) return failed("invalid_input", null);
+    requestId = rawRequest;
+    if (!isAiAgentKey(key) || (enabled !== "true" && enabled !== "false")) return failed("invalid_input", requestId);
+    const access = await authorize();
+    if (!access.ok) return failed(access.code, requestId);
+    if (access.actor.systemRole !== "admin") return failed("forbidden", requestId);
+    const current = await readAiAgent(access.actor, key);
+    if (current.status !== "available") return failed(current.status === "not_ready" ? "not_ready" : "unavailable", requestId);
+    const patch = { enabled: enabled === "true" };
+    return await applyUpdate(access, { key, expectedVersion: current.data.configVersion, requestId, patch });
+  } catch {
+    return failed("unavailable", requestId);
+  }
+}
+
 /** «Сохранить» / «Сбросить на стандартные» во вкладке «Правила агента»: тот же `update`, одно поле. */
 export async function saveAiAgentInstructionsAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {
   let requestId: string | null = null;

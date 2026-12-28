@@ -6,7 +6,7 @@
  */
 import type { SalesRegisterRow } from "./platform-sales-register-contract.ts";
 import type { SalesEvoRates } from "./sales-evo-rate.ts";
-import { salesRowContractPaidAt, salesRowNoRemainder, salesRowRemainder } from "./sales-register-view.ts";
+import { salesRowNoRemainder, salesRowPaidTotal, salesRowReceived, salesRowRemainder } from "./sales-register-view.ts";
 
 export type SalesAmount = Readonly<{ currency: string; minor: number }>;
 export type SalesReportTotals = Readonly<{
@@ -42,12 +42,12 @@ export function salesReportTotals(rows: readonly SalesRegisterRow[], rates: Sale
     if (why === "paid_unclear" || why === "paid_missing") { noDebt.paidUnknown += 1; continue; }
     if (why === "other_currency") {
       noDebt.noRate += 1;
-      for (const code of [row.paidCurrency, currency]) if (code && code !== "KGS" && !(code in rates)) missing.add(code);
+      for (const code of [currency, ...salesRowReceived(row).map((payment) => payment.currency)]) if (code !== "KGS" && !(code in rates)) missing.add(code);
       continue;
     }
-    const converted = salesRowContractPaidAt(row, rates);
-    if (converted?.byRate) byRate += 1;
-    add(paid, currency, converted?.minor ?? row.paidMinor!);
+    const total = salesRowPaidTotal(row, rates)!;
+    if (total.byRate) byRate += 1;
+    add(paid, currency, total.minor);
     const rest = salesRowRemainder(row, rates)!;
     if (rest > 0) add(debt, currency, rest);
   }

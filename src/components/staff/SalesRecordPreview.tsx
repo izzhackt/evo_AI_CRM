@@ -10,6 +10,7 @@ import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import { ORG_TIMEZONE } from "@/lib/v3/period";
 import { salesWithdrawalWord } from "@/lib/v3/wording";
 import { StatusChip } from "./blocks/StatusChip";
+import { SalesPaymentRows } from "./sales-next/SalesPaymentRows";
 
 const withdrawnOn = new Intl.DateTimeFormat("ru-RU", { timeZone: ORG_TIMEZONE, day: "2-digit", month: "2-digit" });
 
@@ -106,6 +107,8 @@ export function SalesRecordPreview({ record, backHref, editHref, panelHeadingId,
   const moneyRow = "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-2";
   const facts = [
     { label: "Телефон", value: record.phone },
+    { label: "ФИО родителей", value: record.parentName },
+    { label: "Телефон родителей", value: record.parentPhone },
     { label: "Страна", value: record.country },
     { label: "Университет", value: record.university },
     { label: "Программа", value: record.program },
@@ -152,6 +155,7 @@ export function SalesRecordPreview({ record, backHref, editHref, panelHeadingId,
         <dd className="text-right font-medium text-fg"><Amount minor={record.serviceCostMinor} currency={record.serviceCostCurrency} raw={record.serviceCostRaw} /></dd></div>
       <div className={moneyRow}><dt className="text-fg-2">Оплачено</dt>
         <dd className="text-right font-medium text-fg"><Amount minor={record.paidMinor} currency={record.paidCurrency} raw={record.paidRaw} /></dd></div>
+      <SalesPaymentRows record={record} year={year} rowClass={moneyRow} />
       {crossCurrency ? <div className={moneyRow} data-record-contract=""><dt className="text-fg-2">Оплачено в валюте договора</dt>
         <dd className="text-right font-medium text-fg">
           {contract !== null ? <span className="tabular-nums">{money(contract.minor, record.serviceCostCurrency!)}</span> : <span className="text-fg-2">не указано</span>}

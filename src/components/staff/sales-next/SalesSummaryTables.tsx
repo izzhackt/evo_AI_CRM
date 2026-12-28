@@ -72,7 +72,7 @@ export function SalesCurrencyTable({ summary }: Readonly<{ summary: SalesExcelSu
   );
 }
 
-/** Строка курсов: курс EVO на день последней правки; RUB, KZT и CNY в CRM не задаются. */
+/** Строка курсов: курсы EVO на день последней правки; не заданный курс — «—». */
 export function SalesRatesTable({ rates }: Readonly<{ rates: SalesSheetSummaryData["rates"] }>) {
   const value = (kgs: number | null) => (kgs === null ? "—" : rateFormat.format(kgs));
   return (
@@ -81,13 +81,13 @@ export function SalesRatesTable({ rates }: Readonly<{ rates: SalesSheetSummaryDa
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>Дата курса</TableHead>
-            {["USD", "EUR", "RUB", "KZT", "CNY"].map((currency) => <TableHead key={currency} className={HEAD}>{currency}</TableHead>)}
+            {rates.items.map(({ currency }) => <TableHead key={currency} className={HEAD}>{currency}</TableHead>)}
           </TableRow>
         </TableHeader>
         <TableBody>
           <TableRow>
             <TableCell className="t-meta tabular-nums">{rates.date ?? "—"}</TableCell>
-            {[rates.usd, rates.eur, null, null, null].map((kgs, index) => <TableCell key={index} className={`t-meta ${NUMBER}`}>{value(kgs)}</TableCell>)}
+            {rates.items.map(({ currency, kgs }) => <TableCell key={currency} className={`t-meta ${NUMBER}`}>{value(kgs)}</TableCell>)}
           </TableRow>
         </TableBody>
       </Table>

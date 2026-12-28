@@ -30,7 +30,7 @@ const CLOSED_HREF = "/pipeline?view=closed";
  * нет); «← Воронка продаж» и «Назад» возвращают с теми же фильтрами и `?lead=` — доска отмечает этого лида и листается к нему. Один этап
  * выбирают в «Фильтрах» (`?stage=`). Этап меняют в карточке, перетаскиванием или «⋯» на доске (владелец 28.12.2026), следующее действие — в карточке.
  */
-export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, handedExpanded, filteredStage, showOwner, today, unsorted: readUnsorted = null, canMove = false, trailing }: Readonly<{
+export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, handedExpanded, filteredStage, showOwner, today, unsorted: readUnsorted = null, canMove, trailing }: Readonly<{
   stages: readonly PipelineStage[];
   leads: readonly PipelineLead[];
   ownerOptions: readonly PlatformSalesOwnerOption[];
@@ -40,8 +40,8 @@ export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, hand
   today: string;
   /** «Неразобранное»: колонка перед этапами; `null` — роли не положена или фильтры её убрали. */
   unsorted?: (SalesUnsorted & Readonly<{ requestIds: Readonly<Record<string, string>> }>) | null;
-  /** Право менять этапы и настоящий вход, а не просмотр чужими глазами. Каждого лида ещё раз проверяет база. */
-  canMove?: boolean;
+  /** Право менять этапы и настоящий вход, а не просмотр чужими глазами. Каждого лида ещё раз проверяет база. Обязательное: забытое выключило бы перенос молча. */
+  canMove: boolean;
   /** Колонка после последнего этапа; карточек она не принимает. */
   trailing?: ReactNode;
 }>) {

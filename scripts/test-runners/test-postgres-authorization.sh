@@ -9260,6 +9260,32 @@ SQL
       exit 1
     fi
   fi
+  # «Заявки»: the earlier versions of the queue read are dropped (28.12.2026). Matched by name, not number. A second apply
+  # refuses (requests_queue_old_reads_already_dropped), then the suite, insisting on its marker: v1–v4 are gone, v5 answers
+  # the Admin as before.
+  if [[ "$(basename "$migration")" == *_platform_drop_old_requests_queue_reads.sql ]]; then
+    requests_old_reads_again_log="$(mktemp -t evo-requests-old-reads-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$requests_old_reads_again_log" 2>&1; then
+      echo "the migration that drops the earlier requests reads applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "requests_queue_old_reads_already_dropped" "$requests_old_reads_again_log"; then
+      echo "a second apply of the migration that drops the earlier requests reads failed for the wrong reason" >&2
+      sed -n '1,60p' "$requests_old_reads_again_log" >&2
+      exit 1
+    fi
+    rm -f "$requests_old_reads_again_log"
+    requests_old_reads_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_drop_old_requests_queue_reads.sql </dev/null)"
+    printf '%s\n' "$requests_old_reads_log"
+    if ! grep -q 'REQUESTS_QUEUE_OLD_READS_SUITE_PASSED' <<<"$requests_old_reads_log"; then
+      echo "platform_drop_old_requests_queue_reads.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

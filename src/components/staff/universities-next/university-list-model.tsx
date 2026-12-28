@@ -1,99 +1,105 @@
 /**
- * Список «Университетов» в «Новом виде»: страница читает каталог теми же чтениями, а здесь он превращается в строки таблицы,
- * меню «Страна» и «Уровень» и ссылки страниц. Серверный файл: фото (`UniversityPhoto`) и названия стран собирает сервер.
+ * «Университеты» карточками (28.12.2026): страница читает каталог, отбирает его `browseCatalogue`, а здесь результат превращается в
+ * карточки, меню фильтров и ссылки. Серверный файл: фото (`UniversityPhoto`) и названия стран собирает сервер.
  */
-import { UNIVERSITY_LEVELS, UNIVERSITY_LEVEL_LABELS, type UniversityFilters } from "@/lib/platform-university-catalog";
-import { staffUniversityCountryOptions } from "@/lib/university-staff-countries";
+import { UNIVERSITY_LEVELS, UNIVERSITY_LEVEL_LABELS, type UniversityLevel } from "@/lib/platform-university-catalog";
 import { isStudyCountryCode } from "@/lib/study-countries";
-import { universityCityName, type CityDirectory } from "@/lib/university-geo-groups";
-import { catalogueProgramCount, formatCatalogueDay, type CataloguePage } from "@/lib/v3/university-view";
+import { countryHref } from "@/lib/university-geo-groups";
+import { isTeachingLanguage, teachingLanguageLabel } from "@/lib/university-teaching-languages";
+import type { CatalogueBrowse, UniversityChoice } from "@/lib/v3/university-browse";
+import { programsWord, type CataloguePage, type UniversityCatalogueRow } from "@/lib/v3/university-view";
 
-import type { LinkFilterBarData } from "../list-next/link-filters-model";
-import { UniversityPhoto } from "../universities/UniversityPhoto";
+import type { LinkFilterMenu, LinkFilterOption } from "../list-next/link-filters-model";
 import { universityCountry } from "../universities/UniversityCatalogue";
-import type { UniversityListPage, UniversityListProps, UniversityListRow } from "./university-list-types";
+import { UniversityPhoto } from "../universities/UniversityPhoto";
+import type { UniversityCardData, UniversityLink, UniversityListProps } from "./university-list-types";
+import { universitiesWord } from "./UniversityGeoViews";
 
 const BASE = "/universities";
-const STALE_CARD_DAYS = 45;
-const DAY_MS = 86_400_000;
+/** На карточке — короткое слово; полное название уровня — в меню «Уровень» и на странице вуза. */
+const LEVEL_SHORT: Readonly<Record<UniversityLevel, string>> = { ...UNIVERSITY_LEVEL_LABELS, foundation: "Подготовка" };
+const HELP_LIMIT = "Каталог длиннее предела полного чтения: порядок — по названию, фильтры — только «Страна» и «Уровень».";
+const SORT_LABELS = { name: "По названию", programs: "Больше программ" } as const;
 
-/** Адрес каталога с фильтрами; пустые не пишутся, страница — смещением. */
-export function universitiesHref(filters: Readonly<{ query: string; country: string; level: string; sort?: string }>, offset = 0): string {
-  const params = new URLSearchParams({ ...(filters.query ? { q: filters.query } : {}), ...(filters.country ? { country: filters.country } : {}), ...(filters.level ? { level: filters.level } : {}), ...(filters.sort ? { sort: filters.sort } : {}) });
-  if (offset > 0) params.set("offset", String(offset));
+/** Адрес каталога с выбранными фильтрами; пустые не пишутся, страница — смещением. Смена любого фильтра открывает первую страницу. */
+export function universitiesHref(choice: UniversityChoice, next: Partial<UniversityChoice> = {}): string {
+  const { query, country, city, level, language, sort, offset } = { ...choice, offset: 0, ...next };
+  const params = new URLSearchParams(Object.entries({ q: query, country, city, level, language, sort: sort ?? "", offset: offset ? String(offset) : "" }).filter(([, value]) => value !== ""));
   const tail = params.toString();
   return tail ? `${BASE}?${tail}` : BASE;
 }
 
-function staleOn(verifiedOn: string, today: string): string | null {
-  const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${verifiedOn}T00:00:00Z`)) / DAY_MS;
-  return Number.isFinite(days) && days > STALE_CARD_DAYS ? formatCatalogueDay(verifiedOn, today) : null;
-}
-
-/**
- * Строки таблицы. Город — название из справочника городов (25.11.2026: «Шанхай» и «SHANGHAI» в одном каталоге): вуз со связью
- * с городом или с подписью, совпавшей с русским или английским названием города, показывает русское название; иначе — подпись
- * карточки, как прежде. Справочник не прочитался (`null`) — тоже подпись карточки.
- */
-export function universityListRows(page: CataloguePage, level: UniversityFilters["level"], today: string, directory: CityDirectory | null = null): UniversityListRow[] {
-  return page.rows.map(({ university }) => ({
-    id: university.id,
-    name: university.content.name,
-    city: universityCityName(university, directory),
-    country: universityCountry(university.content.country),
-    programs: catalogueProgramCount(university, level),
-    staleOn: staleOn(university.content.verifiedOn, today),
-    verifiedOn: university.content.verifiedOn,
-    hidden: !isStudyCountryCode(university.content.country),
-    thumb: <UniversityPhoto content={university.content} variant="thumb" />,
-  }));
-}
-
-const SORT_LABELS = { name: "По названию", programs: "Больше программ" } as const;
-
-/**
- * Меню фильтров каталога. «Порядок» (25.11.2026) — тоже ссылка: сортирует сервер весь прочитанный каталог, а не строки страницы;
- * у каталога длиннее предела полного чтения (`sortable: false`) порядок только по названию, и меню нет.
- */
-export function universityFilterBar(filters: UniversityFilters, countries: readonly string[], sortable = true): LinkFilterBarData {
-  const country = staffUniversityCountryOptions(countries, filters.country)
-    .map((option) => ({ code: option.code, label: `${universityCountry(option.code)}${option.unavailable ? " — нет опубликованных карточек" : ""}` }))
-    .sort((a, b) => a.label.localeCompare(b.label, "ru"));
-  const href = (next: Partial<Pick<UniversityFilters, "country" | "level" | "sort">>) => universitiesHref({ query: filters.query, country: filters.country, level: filters.level, sort: filters.sort, ...next });
-  const sort = filters.sort ?? "name";
+function universityCard({ university, city, programs }: UniversityCatalogueRow, choice: UniversityChoice): UniversityCardData {
+  const { content, levels } = university;
+  const place = [choice.city ? null : city?.label, choice.country ? null : universityCountry(content.country)].filter(Boolean).join(", ");
+  const known = UNIVERSITY_LEVELS.filter((level) => levels[level]).sort((a, b) => Number(b === choice.level) - Number(a === choice.level));
   return {
-    menus: [
-      { key: "country", label: "Страна", valueLabel: filters.country ? country.find((option) => option.code === filters.country)?.label ?? filters.country : null,
-        options: [{ key: "all", label: "Все страны", href: href({ country: "" }), selected: filters.country === "" },
-          ...country.map((option) => ({ key: option.code, label: option.label, href: href({ country: option.code }), selected: filters.country === option.code }))] },
-      { key: "level", label: "Уровень", valueLabel: filters.level ? UNIVERSITY_LEVEL_LABELS[filters.level] : null,
-        options: [{ key: "all", label: "Все уровни", href: href({ level: "" }), selected: filters.level === "" },
-          ...UNIVERSITY_LEVELS.map((level) => ({ key: level, label: UNIVERSITY_LEVEL_LABELS[level], href: href({ level }), selected: filters.level === level }))] },
-      ...(sortable ? [{ key: "sort", label: "Порядок", valueLabel: filters.sort ? SORT_LABELS[filters.sort].toLowerCase() : null,
-        options: (["name", "programs"] as const).map((key) => ({ key, label: SORT_LABELS[key], href: href({ sort: key === "name" ? undefined : key }), selected: sort === key })) }] : []),
-    ],
-    resetHref: filters.query || filters.country || filters.level || filters.sort ? BASE : null,
+    id: university.id, name: content.name, place: place || null, programs: `${programs} ${programsWord(programs)}`, levels: known.map((level) => LEVEL_SHORT[level]),
+    hidden: !isStudyCountryCode(content.country), photo: <UniversityPhoto content={content} variant="card" />,
   };
 }
 
-export function universityListProps(page: CataloguePage, filters: UniversityFilters, countries: readonly string[], canManage: boolean, today: string, directory: CityDirectory | null = null): UniversityListProps {
-  const filtered = Boolean(filters.query || filters.country || filters.level);
-  const paging: UniversityListPage = {
-    first: page.first, last: page.last, total: page.total, order: page.order,
-    previousHref: page.previousOffset !== null ? universitiesHref(filters, page.previousOffset) : null,
-    nextHref: page.nextOffset !== null ? universitiesHref(filters, page.nextOffset) : null,
-  };
+type Option = Readonly<{ key: string; label: string; count?: number }>;
+
+/**
+ * Меню фильтра: «Все …» и варианты. Выбранный вариант остаётся в меню, даже если под остальные фильтры он уже не подходит (0 вузов):
+ * иначе кнопка показывала бы пустое место.
+ */
+function filterMenu(field: "country" | "city" | "level" | "language", label: string, all: string, choice: UniversityChoice, options: readonly Option[],
+  chosen: Readonly<{ label: string; short?: string }>, link: LinkFilterMenu["link"] = null): LinkFilterMenu {
+  const value = choice[field];
+  const listed = !value || options.some((option) => option.key === value) ? options : [...options, { key: value, label: chosen.label, count: 0 }];
+  // Город живёт внутри страны: другая страна — другие города.
+  const href = (key: string) => universitiesHref(choice, { [field]: key, ...(field === "country" ? { city: "" } : {}) });
+  const item = (option: Option): LinkFilterOption => ({ ...option, href: href(option.key), selected: option.key === value });
+  return { key: field, label, valueLabel: value ? chosen.short ?? listed.find((option) => option.key === value)?.label ?? chosen.label : null, options: [item({ key: "", label: all }), ...listed.map(item)], link };
+}
+
+/** Меню «Страна», «Город», «Уровень» и «Язык обучения»; город и язык — только когда они прочитаны. */
+export function universityMenus(choice: UniversityChoice, browse: Pick<CatalogueBrowse, "countries" | "levels"> & Partial<CatalogueBrowse>): LinkFilterMenu[] {
+  const country = choice.country ? universityCountry(choice.country) : "";
+  const levels = browse.levels.map(({ key, count }) => ({ key, label: UNIVERSITY_LEVEL_LABELS[key], count }));
+  return [
+    filterMenu("country", "Страна", "Все страны", choice, browse.countries, { label: country }, { href: "/universities/country", label: "По странам и на карте" }),
+    ...(browse.cities ? [filterMenu("city", "Город", "Все города", choice, browse.cities, { label: "Другой город" }, country ? { href: countryHref(choice.country, "map"), label: `${country} на карте` } : null)] : []),
+    filterMenu("level", "Уровень", "Все уровни", choice, levels, choice.level ? { label: UNIVERSITY_LEVEL_LABELS[choice.level], short: LEVEL_SHORT[choice.level] } : { label: "" }),
+    ...(browse.languages ? [filterMenu("language", "Язык обучения", "Любой язык", choice, browse.languages, { label: isTeachingLanguage(choice.language) ? teachingLanguageLabel(choice.language) : "" })] : []),
+  ];
+}
+
+export function universityLinks(country: string, canManage: boolean): UniversityLink[] {
+  return [
+    { key: "countries", label: "По странам и на карте", href: "/universities/country" },
+    ...(country ? [{ key: "map" as const, label: `${universityCountry(country)} на карте`, href: countryHref(country, "map") }] : []),
+    ...(canManage ? [{ key: "cities" as const, label: "Города", href: "/universities/cities" }, { key: "rates" as const, label: "Курсы валют", href: "/universities/rates" }, { key: "manage" as const, label: "Управлять каталогом", href: "/universities/manage" }] : []),
+  ];
+}
+
+export function universityListProps(page: CataloguePage, choice: UniversityChoice, menus: readonly LinkFilterMenu[], catalogueSize: number | null, canManage: boolean): UniversityListProps {
+  const filtered = Boolean(choice.query || menus.some((menu) => menu.valueLabel));
+  const cards = page.rows.map((row) => universityCard(row, choice));
+  const allHidden = cards.length > 0 && cards.every((card) => card.hidden);
+  const previousHref = page.previousOffset === null ? null : universitiesHref(choice, { offset: page.previousOffset });
   return {
-    rows: universityListRows(page, filters.level, today, directory),
-    page: paging,
-    query: filters.query,
-    searchHidden: { country: filters.country || null, level: filters.level || null, sort: filters.sort ?? null },
-    filters: universityFilterBar(filters, countries, page.order === "full"),
-    canManage,
-    empty: {
-      title: page.first === 0 && page.previousOffset !== null ? "На этой странице университетов нет" : "Пока нет опубликованных карточек по этому запросу",
-      description: `${filtered ? "Попробуйте убрать фильтры." : ""}${canManage ? " В управлении каталогом можно проверить источники и опубликовать карточку." : " Новые сведения появятся после проверки и публикации."}`.trim(),
-      backHref: paging.previousHref,
+    cards: allHidden ? cards.map((card) => ({ ...card, hidden: false })) : cards,
+    total: catalogueSize,
+    found: filtered && page.total !== null ? `${page.total} ${universitiesWord(page.total)}` : null,
+    help: page.order === "server" ? HELP_LIMIT : null,
+    note: allHidden ? "Эти вузы не показываются студентам: страны нет в их списке." : null,
+    query: choice.query,
+    searchHidden: { country: choice.country, city: choice.city, level: choice.level, language: choice.language, sort: choice.sort ?? null },
+    menus,
+    order: page.order === "full" ? {
+      key: "sort", label: "Порядок", valueLabel: SORT_LABELS[choice.sort ?? "name"],
+      options: (["name", "programs"] as const).map((key) => ({ key, label: SORT_LABELS[key], href: universitiesHref(choice, { sort: key === "name" ? undefined : key }), selected: (choice.sort ?? "name") === key })),
+    } : null,
+    links: universityLinks(choice.country, canManage),
+    paging: {
+      range: page.first === 0 ? "" : `${page.first}–${page.last}${page.total === null ? "" : ` из ${page.total}`}`, previousHref,
+      nextHref: page.nextOffset === null ? null : universitiesHref(choice, { offset: page.nextOffset }),
     },
+    empty: previousHref && page.total !== 0 ? { title: "На этой странице университетов нет", description: "", action: { label: "К предыдущей странице", href: previousHref } }
+      : filtered ? { title: "Ничего не нашлось", description: "Уберите один из фильтров или измените запрос.", action: { label: "Сбросить фильтры", href: BASE } }
+        : { title: "В каталоге пока нет университетов", description: "Они появятся здесь после проверки и публикации.", action: canManage ? { label: "Управлять каталогом", href: "/universities/manage" } : null },
   };
 }

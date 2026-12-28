@@ -18,10 +18,12 @@ import { photoAuthorRu, photoLicenseRu } from "@/lib/v3/university-view";
  *   Нет фото — подпись «Проверенное фото кампуса пока не добавлено», как было.
  * - Фото категории «с сайта агентства» (`agency_media_owner_accepted`, решение владельца 07.12.2026) подписи не имеет вообще:
  *   «У фото нет подписей» (docs/design/v3/product.md); источник и дата лежат только в данных.
+ * - `card` — шапка карточки каталога (28.12.2026), 168 px во всю ширину. Название стоит под фото, поэтому `alt=""` и без строки
+ *   авторства, как у `thumb`; нет фото — нейтральное место той же высоты, чтобы ряд карточек не прыгал.
  * - `cover` — обложка карточки «Об университете» во всю её ширину (25.11.2026), та же строка авторства; нет фото
  *   или оно не загрузилось — места под него нет.
  */
-export function UniversityPhoto({ content, variant }: { content: Pick<UniversityContent, "photoKey">; variant: "thumb" | "side" | "cover" }) {
+export function UniversityPhoto({ content, variant }: { content: Pick<UniversityContent, "photoKey">; variant: "thumb" | "card" | "side" | "cover" }) {
   const photo = content.photoKey ? UNIVERSITY_PHOTOS[content.photoKey] : null;
   // PORT-9d: managed-URL после migrated=true в манифесте, иначе прежний hotlink; файл владельца без копии в бакете - null.
   const src = universityPhotoUrl(content.photoKey);
@@ -32,6 +34,15 @@ export function UniversityPhoto({ content, variant }: { content: Pick<University
     }
     return (
       <UniversityPhotoFrame src={src} srcSet={universityPhotoSrcSet(content.photoKey, [96, 160])} sizes="48px" alt="" className="size-12 shrink-0 overflow-hidden rounded-nav border border-border bg-surface-2" imageClassName="size-full object-cover" emptyClassName={empty} failedText="">
+        {null}
+      </UniversityPhotoFrame>
+    );
+  }
+  if (variant === "card") {
+    const empty = "grid h-42 place-items-center bg-surface-2 text-fg-3";
+    if (!photo || src === null) return <span aria-hidden="true" className={empty}><Icon name="building" size={32} /></span>;
+    return (
+      <UniversityPhotoFrame src={src} srcSet={universityPhotoSrcSet(content.photoKey, [320, 640, 960])} sizes="(min-width: 1024px) 320px, 50vw" alt="" className="h-42 bg-surface-2" imageClassName="size-full object-cover" emptyClassName={empty} failedText="">
         {null}
       </UniversityPhotoFrame>
     );

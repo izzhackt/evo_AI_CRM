@@ -69,14 +69,15 @@ function universities() {
   const { universityCountry } = src("components/staff/universities/UniversityCatalogue.tsx");
   const all = catalogue();
   const published = all.map(({ id, version, publishedAt, content }) => ({ id, version, publishedAt, content }));
-  const today = "2026-09-27";
   const { universityListItem } = src("lib/university-list-item.ts");
-  // 364: the list sorts the light rows of the SQL read; the same projection from the full cards.
-  const page = (items, filters, offset = 0) => view.catalogueSortedPage(view.sortCatalogueRows(items.map(universityListItem), filters.level), offset);
-  const countries = [...new Set(published.map((item) => item.content.country))].sort();
-  const props = (items, filters, offset = 0, day = today) => {
-    const filtered = list.universityListProps(page(items, filters, offset), { query: "", country: "", level: "", offset, ...filters }, countries, true, day);
-    return { ...filtered, rows: filtered.rows.map((row) => ({ ...row, thumb: null })) };
+  const { browseCatalogue, parseUniversityChoice } = src("lib/v3/university-browse.ts");
+  // Как страница: лёгкие строки каталога → отбор по адресу → карточки и меню. Фото собирает сервер, здесь его место пустое.
+  const items = published.map(universityListItem);
+  const listOf = (params) => {
+    const choice = parseUniversityChoice(params);
+    const browse = browseCatalogue(items, choice, null, universityCountry);
+    const props = list.universityListProps(view.catalogueSortedPage(browse.rows, choice.offset), choice, list.universityMenus(choice, browse), items.length, true);
+    return { ...props, cards: props.cards.map((card) => ({ ...card, photo: null })) };
   };
   const byName = (key) => published.find((item) => all.find((entry) => entry.key === key)?.id === item.id) ?? published[0];
   const detailOf = (item, canManage = true) => ({
@@ -87,12 +88,10 @@ function universities() {
   });
   const drafts = published.slice(0, 3).map((item, index) => ({ id: uuid("dddddddd-7777-4777-8777", index + 1), baseVersion: index + 1, content: item.content }));
   return {
-    list: props(published, { query: "", country: "", level: "", offset: 0 }),
-    // Через 56 дней после проверки карточки (10.09) все они «давно не проверялись».
-    stale: props(published, { query: "", country: "", level: "", offset: 0 }, 0, "2026-11-05"),
-    filtered: props(published.filter((item) => item.content.country === "MY"), { query: "", country: "MY", level: "bachelor", offset: 0 }),
-    empty: props([], { query: "zzz", country: "", level: "", offset: 0 }),
-    withPaging: (() => { const bundle = props(published, { query: "", country: "", level: "", offset: 30 }, 30); return bundle; })(),
+    list: listOf({}),
+    filtered: listOf({ country: "MY", level: "bachelor" }),
+    empty: listOf({ q: "zzz" }),
+    withPaging: listOf({ offset: "24" }),
     detail: detailOf(byName("utm")),
     detailUnconfirmed: detailOf(byName("apu"), false),
     manage: manage.manageIndexProps({ index: { q: "", cursor: null }, page: { items: drafts, nextCursor: JSON.stringify({ q: "", createdAt: "2026-09-20T10:00:00.123456Z", id: uuid("dddddddd-7777-4777-8777", 3) }) }, templates: all, countryLabel: universityCountry }),

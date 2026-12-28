@@ -7,10 +7,10 @@ import { fileURLToPath } from "node:url";
 import { UNIVERSITY_PHOTOS } from "../src/lib/platform-university-catalog.ts";
 import { isAgencyMediaLicense } from "../src/lib/university-photo-rights.ts";
 import { matchesSearch, searchPrograms } from "../src/lib/portal/university-search.ts";
-import { universityListItem } from "../src/lib/university-list-item.ts";
+import { listItemProgramCount, universityListItem } from "../src/lib/university-list-item.ts";
 import {
+  UNIVERSITY_CARDS_PAGE,
   UNIVERSITY_PAGE_SIZE,
-  catalogueProgramCount,
   catalogueServerPage,
   catalogueSortedPage,
   formatCatalogueDay,
@@ -22,7 +22,7 @@ import {
 
 /**
  * Э6 плана редизайна (27.09.2026) — справочные и служебные страницы:
- * «Университеты» таблицей со сроками, «Настройки» с одной таблицей
+ * «Университеты» карточками с фильтрами (28.12.2026), «Настройки» с одной таблицей
  * интеграций, постоянные места в меню. Чистые правила — напрямую; страницы —
  * настоящим рендером `tests/e2e/reference-static-render.cjs --json`
  * (синтетические сотрудники и состояние сервисов, каталог — проверенные
@@ -48,31 +48,30 @@ function university(name, programs) {
 
 /* ------------------------------------------------------------ Каталог */
 
-test("catalogue order: by name across the whole catalogue; «programs» puts the card with more programmes of the level first", () => {
-  const one = university("Яблоко", [["master", []]]);
-  const two = university("Альфа", [["bachelor", []], ["bachelor", []]]);
-  const none = university("Аист", [["bachelor", []]]);
-  // 364: the list sorts light rows (the same projection the SQL read returns).
-  const items = [one, two, none].map(universityListItem);
-  assert.deepEqual(sortCatalogueRows(items, "").map((row) => row.university.content.name), ["Аист", "Альфа", "Яблоко"]);
-  assert.deepEqual(sortCatalogueRows(items, "", "programs").map((row) => row.university.content.name), ["Альфа", "Аист", "Яблоко"]);
+/** Строки каталога под уровень — как их собирает `browseCatalogue`. */
+const rowsOf = (cards, level = "") => cards.map(universityListItem).map((item) => ({ university: item, city: null, programs: listItemProgramCount(item, level) }));
+
+test("catalogue order: by name across the whole catalogue; «programs» puts the card with more matching programmes first", () => {
+  const cards = [university("Яблоко", [["master", []]]), university("Альфа", [["bachelor", []], ["bachelor", []]]), university("Аист", [["bachelor", []]])];
+  const names = (rows) => rows.map((row) => row.university.content.name);
+  assert.deepEqual(names(sortCatalogueRows(rowsOf(cards))), ["Аист", "Альфа", "Яблоко"]);
+  assert.deepEqual(names(sortCatalogueRows(rowsOf(cards), "programs")), ["Альфа", "Аист", "Яблоко"]);
   // The level filter counts the programmes of that level only.
-  const byLevel = sortCatalogueRows(items, "bachelor", "programs");
-  assert.deepEqual(byLevel.map((row) => [row.university.content.name, catalogueProgramCount(row.university, "bachelor")]), [["Альфа", 2], ["Аист", 1], ["Яблоко", 0]]);
-  assert.equal("deadline" in sortCatalogueRows(items, "")[0], false, "the rows carry no deadline: catalogue intakes are gone");
+  assert.deepEqual(sortCatalogueRows(rowsOf(cards, "bachelor"), "programs").map((row) => [row.university.content.name, row.programs]), [["Альфа", 2], ["Аист", 1], ["Яблоко", 0]]);
 });
 
 test("catalogue pages: honest «N–M из K» from the complete read, none from the name-ordered server page", () => {
-  const rows = Array.from({ length: 65 }, (_, index) => ({ university: universityListItem(university(`В${index}`, [["bachelor", []]])) }));
-  assert.equal(UNIVERSITY_PAGE_SIZE, 30);
-  assert.deepEqual({ ...catalogueSortedPage(rows, 0), rows: undefined }, { rows: undefined, total: 65, first: 1, last: 30, previousOffset: null, nextOffset: 30, order: "full" });
-  assert.deepEqual({ ...catalogueSortedPage(rows, 60), rows: undefined }, { rows: undefined, total: 65, first: 61, last: 65, previousOffset: 30, nextOffset: null, order: "full" });
+  const rows = rowsOf(Array.from({ length: 65 }, (_, index) => university(`В${index}`, [["bachelor", []]])));
+  assert.equal(UNIVERSITY_CARDS_PAGE, 24, "a full last row of 2, 3 and 4 cards");
+  assert.deepEqual({ ...catalogueSortedPage(rows, 0), rows: undefined }, { rows: undefined, total: 65, first: 1, last: 24, previousOffset: null, nextOffset: 24, order: "full" });
+  assert.deepEqual({ ...catalogueSortedPage(rows, 48), rows: undefined }, { rows: undefined, total: 65, first: 49, last: 65, previousOffset: 24, nextOffset: null, order: "full" });
   // An address past the end is an empty page whose «Назад» leads to the last real page.
   const past = catalogueSortedPage(rows, 300);
   assert.equal(past.rows.length, 0);
   assert.equal(past.first, 0);
-  assert.equal(past.previousOffset, 60);
-  const server = catalogueServerPage(rows.slice(0, 30).map((row) => row.university), 30, 60);
+  assert.equal(past.previousOffset, 48);
+  assert.equal(UNIVERSITY_PAGE_SIZE, 30, "the page size of the SQL read stays its own");
+  const server = catalogueServerPage(rows.slice(0, 30), 30, 60);
   assert.equal(server.total, null, "no total without the complete read");
   assert.equal(server.order, "server");
   assert.deepEqual([server.first, server.last, server.previousOffset, server.nextOffset], [31, 60, 0, 60]);
@@ -121,78 +120,75 @@ const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/gu, "").replace(/<[^>]+
 // Каталог страниц — те же проверенные шаблоны карточек, что отдаёт стенд (`reference-static-render.cjs`): число вузов считается из них.
 const catalogueCards = ["china", "malaysia", "europe", "turkey", "international", "other"]
   .flatMap((name) => JSON.parse(source(`src/lib/server/university-catalog-reviewed-${name}.json`)));
-// Строки таблицы «Нового вида»: `DataTable` рисует `<tr>` без своих атрибутов, имя вуза — `div[data-university-row]` в первой ячейке.
-const tableRows = (html) => [...html.matchAll(/<tr[^>]*><td[^>]*><div data-university-row="[^"]+"[\s\S]*?<\/tr>/gu)].map((match) => match[0]);
+/** Карточка вуза — `<li data-university-row>`; внутри ещё один список (уровни), поэтому режем по началу следующей карточки. */
+const cardsOf = (html) => html.slice(0, html.includes('aria-label="Страницы каталога"') ? html.indexOf('aria-label="Страницы каталога"') : undefined).split(/(?=<li data-university-row=")/u).slice(1);
+const filterButton = (html, key) => html.match(new RegExp(`data-testid="filter-menu-${key}">[\\s\\S]*?<button[^>]*>`, "u"))?.[0] ?? assert.fail(key);
 
-test("«Университеты»: one dense table of 30 rows with the photo and an honest count", () => {
+test("«Университеты»: 24 cards with a photo, the name, the place and the number of programmes; an honest count of the whole catalogue", () => {
   const html = page("universities-list");
   // The count below comes from the same reviewed catalogue the harness renders; it proves «the full total, not the page
   // size» only while the catalogue is larger than one page.
-  assert.ok(catalogueCards.length > 30, `the catalogue is larger than one page (${catalogueCards.length})`);
+  assert.ok(catalogueCards.length > 24, `the catalogue is larger than one page (${catalogueCards.length})`);
   assert.match(html, new RegExp(`<h1 class="t-page-title[^"]*">Университеты<span[^>]*>${catalogueCards.length}</span></h1>`, "u"), "count from the complete read");
   assert.match(html, /data-testid="v3-universities-next"/u);
-  assert.match(html, /<div role="region" aria-label="Университеты"[^>]*><table/u);
-  const rows = tableRows(html);
-  assert.equal(rows.length, 30);
-  // Страна и город — вторая строка ячейки имени («Китай · Шанхай»), своей колонки у страны больше нет.
-  assert.deepEqual(text(html.match(/<thead[\s\S]*?<\/thead>/u)[0]).trim().split(" ").filter(Boolean),
-    ["Университет", "Программы"]);
-  assert.ok(rows.every((row) => /<span class="block truncate t-meta text-fg-2">[^<·]+ · [^<]+<\/span>/u.test(row)), "country · city under each name");
-  // Catalogue intakes are gone: no deadline column and no deadline placeholders in the list.
-  assert.doesNotMatch(html, /data-deadline=|Ближайший срок|Срок не подтверждён/u);
-  const names = rows.map((row) => row.match(/data-university-row="[^"]+"[\s\S]*?<a [^>]*title="([^"]+)"/u)[1]);
+  const cards = cardsOf(html);
+  assert.equal(cards.length, 24);
+  for (const card of cards) {
+    const name = card.match(/<a [^>]*title="([^"]+)"[^>]*href="\/universities\/[0-9a-f-]+"|<a [^>]*href="\/universities\/[0-9a-f-]+"[^>]*title="([^"]+)"/u);
+    assert.ok(name, "the name opens the university");
+    assert.match(card, /<figure class="h-42[^"]*"><img[^>]*alt=""|<span aria-hidden="true" class="grid h-42/u, "a photo or its neutral place of the same height");
+    assert.match(text(card), /\d+ программ[аы]?(?: |$)/u);
+    assert.match(card, /<p class="[^"]*truncate[^"]*">[^<]+<\/p>/u, "city and country under the name");
+  }
+  assert.doesNotMatch(html, /data-deadline=|Ближайший срок|Срок не подтверждён|<time/u, "no intakes and no dates in the list");
+  assert.doesNotMatch(html, /Фото: |Photo by/u, "no credits in the list");
+  const names = cards.map((card) => card.match(/title="([^"]+)"/u)[1]);
   const collator = new Intl.Collator("ru", { sensitivity: "base", numeric: true });
   assert.deepEqual(names, [...names].sort((a, b) => collator.compare(a, b)), "the default order is by name");
-  assert.ok(rows.every((row) => /<figure class="size-12[^"]*"><img[^>]*alt=""|<span aria-hidden="true" class="grid size-12/u.test(row)), "a 48 px photo or its neutral place in each row");
-  assert.match(html, new RegExp(`<nav aria-label="Страницы каталога"[\\s\\S]*?1–30</span> из <span class="tabular-nums">${catalogueCards.length}</span>`, "u"));
-  assert.match(html, /href="\/universities\?offset=30"/u);
-  // «Управлять каталогом» is a quiet outline button, not the page's red action.
-  const end = html.indexOf("Управлять каталогом</a>");
-  assert.ok(end > 0, "manage link");
-  const manage = html.slice(html.lastIndexOf("<a ", end), end);
-  assert.doesNotMatch(manage, /bg-accent|btn/u);
-  assert.doesNotMatch(html, /Фото: |Photo by|Сроки подачи — в карточке/u, "no credits and no placeholders in the list");
+  assert.match(html, new RegExp(`<nav aria-label="Страницы каталога"[\\s\\S]*?1–24 из ${catalogueCards.length}<`, "u"));
+  assert.match(html, /href="\/universities\?offset=24"[^>]*>Дальше</u);
 });
 
-test("«Университеты»: search runs by itself after a pause and without scripts is a plain GET form; filters are links with removable chips", () => {
-  // «Новый вид» (#1327) заменил строку из двух `select` и «Найти» (прежний `UniversityToolbar`): поиск `ListSearch` с `liveMs`, фильтры ссылками.
+test("«Университеты»: search is a plain GET form that keeps the filters; a chosen filter is a named button with its own link to remove it", () => {
   const html = page("universities-list-filtered");
-  // 25.11.2026: в заголовках таблицы нет стрелок сортировки (они переставляли 30 строк страницы); порядок — меню «Порядок».
-  assert.doesNotMatch(html.slice(html.indexOf("<thead"), html.indexOf("</thead>")), /aria-sort=/u);
   assert.match(html, /<form role="search" aria-label="Поиск университетов"[^>]*action="\/universities" method="get">/u, "works without scripts: a GET form");
   assert.match(html, /<input type="hidden" name="country" value="MY"\/><input type="hidden" name="level" value="bachelor"\/>/u, "the chosen filters ride along with a search");
-  assert.match(html, /data-testid="list-filters"/u);
-  // Each chosen filter is a chip whose link removes only that filter; none on the unfiltered list.
-  const chip = (label) => html.match(new RegExp(`<a [^>]*aria-label="Убрать фильтр: ${label}"[^>]*>`, "u"))?.[0] ?? assert.fail(label);
-  assert.match(chip("Страна: Малайзия"), /data-testid="list-filter-applied"[^>]*href="\/universities\?level=bachelor"/u);
-  assert.match(chip("Уровень: Бакалавриат"), /data-testid="list-filter-applied"[^>]*href="\/universities\?country=MY"/u);
+  assert.match(filterButton(html, "country"), /aria-label="Страна: Малайзия"/u);
+  assert.match(filterButton(html, "level"), /aria-label="Уровень: Бакалавриат"/u);
+  assert.doesNotMatch(filterButton(html, "city"), /aria-label=/u, "nothing chosen: the button is called by its own word");
+  const remove = (label) => html.match(new RegExp(`<a [^>]*aria-label="Убрать фильтр: ${label}"[^>]*>`, "u"))?.[0] ?? assert.fail(label);
+  assert.match(remove("Страна: Малайзия"), /href="\/universities\?level=bachelor"/u);
+  assert.match(remove("Уровень: Бакалавриат"), /href="\/universities\?country=MY"/u);
   assert.doesNotMatch(page("universities-list"), /data-testid="list-filter-applied"/u);
-  const list = source("src/components/staff/universities-next/UniversitiesListNext.tsx");
-  assert.match(list, /<ListSearch action="\/universities" value=\{query\} placeholder="Найти университет" label="Поиск университетов" hidden=\{searchHidden\} liveMs=\{400\} \/>/u, "search runs by itself after a pause");
-  assert.match(list, /<LinkFilters bar=\{filters\} \/>/u);
-  const search = source("src/components/staff/list-next/ListSearch.tsx");
-  assert.match(search, /timer\.current = setTimeout\(\(\) => go\(event\.target\.value, true\), liveMs\)/u);
-  assert.match(search, /router\.replace\(href, \{ scroll: false \}\)/u, "the pause search does not stack history entries");
-  // The Malaysian bachelor filters reached the read: as many rows as cards that match, no pagination.
+  // The whole catalogue in the header, what was found — beside the filters; no pagination for one page.
   const expected = catalogueCards.filter((card) => card.content.country === "MY" && card.content.programs.some((program) => program.level === "bachelor")).length;
-  assert.ok(expected > 0);
-  assert.match(html, new RegExp(`<h1 class="t-page-title[^"]*">Университеты<span[^>]*>${expected}</span></h1>`, "u"));
-  assert.equal(tableRows(html).length, expected);
+  assert.ok(expected > 0 && expected <= 24);
+  assert.match(html, new RegExp(`<h1 class="t-page-title[^"]*">Университеты<span[^>]*>${catalogueCards.length}</span></h1>`, "u"));
+  assert.match(html, new RegExp(`<p role="status"[^>]*>${expected} вуз(?:а|ов)?<`, "u"));
+  const cards = cardsOf(html);
+  assert.equal(cards.length, expected);
+  assert.doesNotMatch(cards.map(text).join(" "), /Малайзия/u, "the chosen country is not repeated on every card");
   assert.doesNotMatch(html, /aria-label="Страницы каталога"/u);
 });
 
 test("catalogue read (364): one light read per page, no paging of full cards, the old pages by name only past the limit", () => {
   const offsets = (name) => pages.find((entry) => entry.name === name).catalogueOffsets;
   assert.deepEqual(offsets("universities-list"), ["rows"], "the whole catalogue in one light call");
-  assert.deepEqual(offsets("universities-list-filtered"), ["rows"], "a filtered list: one call too");
-  // Past the limit the light read answers complete = false and the page reads the old server page by name, offset 0.
-  assert.deepEqual(offsets("universities-list-over-limit"), ["rows", 0], "past the limit: the old page by name");
-  assert.doesNotMatch(page("universities-list-over-limit"), /Не удалось загрузить каталог/u);
-  const reader = source("src/lib/v3/university-source.ts");
-  assert.match(reader, /rpc\("staff_university_catalog_rows_v1"/u);
-  assert.match(reader, /if \(read\.complete\) return \{ kind: "complete", items: read\.items \};\s*const page = await readStaffUniversities\(actor, filters\);/u,
-    "past the limit: the old server page by name");
-  assert.doesNotMatch(reader, /CATALOGUE_SORT_PAGES|CatalogueChangedError|readWholeCatalogue/u, "no batched reading of full cards");
+  assert.deepEqual(offsets("universities-list-filtered"), ["rows"], "a filtered list: one call too, the page filters it itself");
+  // Past the limit the light read answers complete = false: the same read with the filters, then the old server page by name.
+  assert.deepEqual(offsets("universities-list-over-limit"), ["rows", "rows", 0], "past the limit: the old page by name");
+  const html = page("universities-list-over-limit");
+  assert.doesNotMatch(html, /Не удалось загрузить каталог/u);
+  assert.equal(cardsOf(html).length, 30);
+  for (const key of ["city", "language", "sort"]) assert.doesNotMatch(html, new RegExp(`filter-menu-${key}"`, "u"), "only what the server can filter is offered");
+  assert.match(html, /<h1 class="t-page-title[^"]*">Университеты<\/h1>/u, "no total is invented");
+});
+
+test("«По странам»: a quiet page of its own with the way back to the catalogue", () => {
+  const html = page("universities-countries");
+  assert.match(html, /<h1 class="t-page-title[^"]*">Университеты по странам/u);
+  assert.match(html, /<a [^>]*href="\/universities"[^>]*>(?:<svg[\s\S]*?<\/svg>)?(?:<[^>]+>)*Все университеты/u);
+  assert.match(html, /href="\/universities\/country\/CN"/u);
 });
 
 const LEVEL_ORDER = ["language", "foundation", "diploma", "bachelor", "master", "doctorate"];

@@ -6,7 +6,7 @@ import { parseUniversityContent, parseUniversityDrafts, parseUniversityPage, uni
 import { createSupabaseServerClient } from "../supabase/server";
 import { parseStaffUniversityCountries } from "../university-staff-countries.ts";
 import { parseManageDraftPage, parseManageIndex, parseManageCursor, type ManageIndex } from "../university-manage-contract.ts";
-import { parseUniversityListRead, universityListItem, type UniversityListItem } from "../university-list-item.ts";
+import { parseUniversityListRead, universityListItem, type UniversityListItem, type UniversityListRead } from "../university-list-item.ts";
 import chinaContent from "../server/university-catalog-reviewed-china.json";
 import malaysiaContent from "../server/university-catalog-reviewed-malaysia.json";
 import europeContent from "../server/university-catalog-reviewed-europe.json";
@@ -39,6 +39,20 @@ export type StaffUniversityCatalogue =
  * 138–200 мс в базе и 3,14 МБ; лёгкое — один вызов на 91 КБ (замер после выпуска — docs/PLAN_CHANGES.md).
  */
 export async function readStaffUniversityCatalogue(actor: ActivePlatformActor, filters: UniversityFilters): Promise<StaffUniversityCatalogue> {
+  const read = await readCatalogueRows(actor, filters);
+  if (read.complete) return { kind: "complete", items: read.items };
+  const page = await readStaffUniversities(actor, filters);
+  return { kind: "server", items: page.items.map(universityListItem), nextOffset: page.nextOffset };
+}
+/**
+ * Весь каталог без фильтров одним лёгким вызовом: «Университеты» отбирают, считают числа в меню и делят на страницы сами
+ * (`university-browse.ts`). `null` — вузов больше предела: тогда страница читает `readStaffUniversityCatalogue` со своими фильтрами.
+ */
+export async function readWholeStaffCatalogue(actor: ActivePlatformActor): Promise<readonly UniversityListItem[] | null> {
+  const read = await readCatalogueRows(actor, EMPTY_UNIVERSITY_FILTERS);
+  return read.complete ? read.items : null;
+}
+async function readCatalogueRows(actor: ActivePlatformActor, filters: UniversityFilters): Promise<UniversityListRead> {
   if (!staffHasPermission(actor, "catalog.read")) throw new Error("Catalogue unavailable");
   const client = await createSupabaseServerClient();
   const { data, error } = await client.schema("platform").rpc("staff_university_catalog_rows_v1", {
@@ -46,9 +60,7 @@ export async function readStaffUniversityCatalogue(actor: ActivePlatformActor, f
   });
   const read = !error && parseUniversityListRead(data, actor.organizationId);
   if (!read) throw new Error("Catalogue unavailable");
-  if (read.complete) return { kind: "complete", items: read.items };
-  const page = await readStaffUniversities(actor, filters);
-  return { kind: "server", items: page.items.map(universityListItem), nextOffset: page.nextOffset };
+  return read;
 }
 export async function readStaffUniversityCountries(actor: ActivePlatformActor) {
   if (!staffHasPermission(actor, "catalog.read")) throw new Error("Catalogue unavailable");

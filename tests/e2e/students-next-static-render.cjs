@@ -74,7 +74,7 @@ const h = React.createElement;
 const fx = JSON.parse(document.getElementById("fixture").textContent);
 window.__harness = { pushes: [], calls: [], history: [fx.search] };
 
-const thumb = () => h("span", { "aria-hidden": "true", className: "grid size-12 shrink-0 place-items-center rounded-nav border border-border bg-surface-2 text-fg-3" }, h(Icon, { name: "building", size: 20 }));
+const cover = () => h("span", { "aria-hidden": "true", className: "grid h-42 place-items-center bg-surface-2 text-fg-3" }, h(Icon, { name: "building", size: 32 }));
 const photo = () => h("figure", { className: "min-w-0" }, h("div", { className: "flex aspect-[4/3] items-center justify-center rounded-card border border-border bg-surface-2 px-6 text-center t-body-compact text-fg-3" }, "Проверенное фото кампуса пока не добавлено"),
   h("figcaption", { className: "t-meta mt-1.5 text-fg-3" }, "Фото: автор · лицензия · кадрировано"));
 const geography = () => h("section", { "aria-label": "Город и стоимость", className: "rounded-card border border-border bg-surface p-5 t-body-compact text-fg-2" }, "Город и стоимость для портала студента (прежняя панель)");
@@ -82,7 +82,7 @@ const geography = () => h("section", { "aria-label": "Город и стоимо
 function body(search) {
   switch (fx.kind) {
     case "students": return h(StudentsNextPage, { input: fx.inputs[search] ?? fx.inputs[fx.search] });
-    case "universities": return h(UniversitiesListNext, { ...fx.data, rows: fx.data.rows.map((row) => ({ ...row, thumb: thumb() })) });
+    case "universities": return h(UniversitiesListNext, { ...fx.data, cards: fx.data.cards.map((card) => ({ ...card, photo: cover() })) });
     case "university": return h(UniversityDetailNext, { ...fx.data, photo: photo() }, fx.data.canManage ? geography() : null);
     case "manage": return h(UniversityFrame, {
       title: "Управление каталогом", back: h(UniversityBack, { href: "/universities", label: "Все университеты" }),
@@ -214,7 +214,6 @@ function pagesOf(fixtures) {
     curators: queue(students.curators),
     ...Object.fromEntries(Object.entries(students.states).map(([name, entry]) => [`state-${name}`, queue(entry)])),
     "uni-list": uni("universities", universities.list),
-    "uni-stale": uni("universities", universities.stale),
     "uni-filtered": uni("universities", universities.filtered),
     "uni-empty": uni("universities", universities.empty),
     "uni-paged": uni("universities", universities.withPaging),

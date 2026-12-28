@@ -183,6 +183,10 @@ const fakeSupabase = {
           return { data: { organizationId: ORG, countries: [...new Set(CATALOGUE.map((item) => item.content.country))].sort() }, error: null };
         }
         if (name === "staff_catalog_geography_read_v1") return { data: geographyFixture(), error: null };
+        if (name === "staff_catalog_country_photos_v1") {
+          const photo = { ...geographyFixture().cities[0].photo, path: "geography/countries/cn-0123456789ab.jpg" };
+          return { data: { organizationId: ORG, countries: [{ code: "CN", photo }] }, error: null };
+        }
         if (name === "staff_university_catalog_rows_v1") {
           const { universityListItem } = require(join(ROOT, "src/lib/university-list-item.ts"));
           const all = filterCatalogue({ query: args.p_query ?? "", country: args.p_country ?? "", level: args.p_level ?? "" });

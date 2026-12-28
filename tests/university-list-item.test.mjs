@@ -5,7 +5,7 @@ import test from "node:test";
 import { parseInstitutionGeography } from "../src/lib/catalog-geography.ts";
 import { UNIVERSITY_LEVELS, parseUniversityContent } from "../src/lib/platform-university-catalog.ts";
 import { listItemProgramCount, parseUniversityListRead, universityListItem } from "../src/lib/university-list-item.ts";
-import { catalogueProgramCount, sortCatalogueRows } from "../src/lib/v3/university-view.ts";
+import { sortCatalogueRows } from "../src/lib/v3/university-view.ts";
 
 /**
  * Лёгкая строка каталога (миграция 364): список, страны, страна и город сортируют и считают по ней то же, что прежде по
@@ -48,6 +48,8 @@ const SYNTHETIC = [
     ["o", "foundation", [intake({ applicationDeadline: "2026-11-24", verifiedOn: "2026-11-25" })]]]),
 ];
 const LEVELS = ["", ...UNIVERSITY_LEVELS];
+/** Строки каталога под уровень — как их собирает `browseCatalogue`. */
+const rowsOf = (items, level) => items.map((university) => ({ university, city: null, programs: listItemProgramCount(university, level) }));
 
 test("projection: counts by level, no long texts and no intakes", () => {
   const item = universityListItem(SYNTHETIC[0]);
@@ -70,6 +72,24 @@ test("parse: unknown extra keys are ignored, as the old SQL still sends deadline
   const read = parseUniversityListRead({ organizationId: ORG, complete: true, items: [withExtras] }, ORG);
   assert.deepEqual(read, { complete: true, items: [universityListItem(SYNTHETIC[1])] });
   assert.equal("deadlinePrograms" in read.items[0], false);
+});
+
+test("languages of teaching (492): counted by level from the card; a database without them or a broken list is «not known», not a failed read", () => {
+  const full = card("Языки", [["a", "bachelor", []], ["b", "bachelor", []], ["c", "master", []], ["d", "master", []]]);
+  full.content.programs[0].language = "Английский"; full.content.programs[1].language = "Английский"; full.content.programs[2].language = "Китайский";
+  const item = universityListItem(full);
+  assert.deepEqual(item.languages, [{ level: "bachelor", language: "Английский", count: 2 }, { level: "master", language: "Китайский", count: 1 }], "a programme without a language is not in the list");
+  const answer = (languages) => {
+    const row = JSON.parse(JSON.stringify(item));
+    if (languages === undefined) delete row.languages; else row.languages = languages;
+    return parseUniversityListRead({ organizationId: ORG, complete: true, items: [row] }, ORG)?.items[0].languages;
+  };
+  assert.deepEqual(answer(item.languages), item.languages);
+  assert.deepEqual(answer([]), [], "no programme names its language");
+  assert.equal(answer(undefined), null, "a database before 492: the catalogue still opens");
+  for (const broken of ["Английский", [{ level: "phd", language: "Английский", count: 1 }], [{ level: "bachelor", language: "Английский", count: 0 }], [{ level: "bachelor", count: 1 }]]) {
+    assert.equal(answer(broken), null, JSON.stringify(broken));
+  }
 });
 
 test("parse: a wrong answer is a failed read, not a shorter catalogue", () => {
@@ -98,9 +118,9 @@ test("the programme count and the order are the same from the light row and from
   const collator = new Intl.Collator("ru", { sensitivity: "base", numeric: true });
   for (const level of LEVELS) {
     for (const full of cards) {
-      assert.equal(catalogueProgramCount(universityListItem(full), level), level ? full.content.programs.filter((program) => program.level === level).length : full.content.programs.length);
+      assert.equal(listItemProgramCount(universityListItem(full), level), level ? full.content.programs.filter((program) => program.level === level).length : full.content.programs.length);
     }
-    const sorted = sortCatalogueRows(cards.map(universityListItem), level).map((row) => row.university.id);
+    const sorted = sortCatalogueRows(rowsOf(cards.map(universityListItem), level)).map((row) => row.university.id);
     const reference = cards.map((full) => ({ id: full.id, name: full.content.name }))
       .sort((a, b) => collator.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((row) => row.id);
     assert.deepEqual(sorted, reference, `order ${level || "all"}`);
@@ -134,14 +154,14 @@ test("«Порядок» в адресе сортирует весь прочи�
   const { parseUniversityFilters } = await import("../src/lib/platform-university-catalog.ts");
   const items = TEMPLATES.map(universityListItem);
   const collator = new Intl.Collator("ru", { sensitivity: "base", numeric: true });
-  const byName = sortCatalogueRows(items, "", "name").map((row) => row.university.content.name);
+  const byName = sortCatalogueRows(rowsOf(items, ""), "name").map((row) => row.university.content.name);
   assert.deepEqual(byName, [...byName].sort((a, b) => collator.compare(a, b)), "по названию — весь каталог, не страница");
   assert.equal(byName.length, items.length);
   for (const level of ["", "bachelor"]) {
-    const counts = sortCatalogueRows(items, level, "programs").map((row) => catalogueProgramCount(row.university, level));
+    const counts = sortCatalogueRows(rowsOf(items, level), "programs").map((row) => row.programs);
     assert.deepEqual(counts, [...counts].sort((a, b) => b - a), `больше программ выше (${level || "все уровни"})`);
   }
-  assert.deepEqual(sortCatalogueRows(items, "").map((row) => row.university.id), sortCatalogueRows(items, "", "name").map((row) => row.university.id), "без sort — по названию");
+  assert.deepEqual(sortCatalogueRows(rowsOf(items, "")).map((row) => row.university.id), sortCatalogueRows(rowsOf(items, ""), "name").map((row) => row.university.id), "без sort — по названию");
   assert.equal(parseUniversityFilters({ sort: "name" })?.sort, "name");
   assert.equal(parseUniversityFilters({ sort: "programs", level: "master" })?.sort, "programs");
   assert.equal(parseUniversityFilters({ sort: "deadline" }), null, "порядок по умолчанию в адрес не пишется");

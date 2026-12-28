@@ -429,12 +429,14 @@ const CATALOGUE = ["malaysia", "china", "turkey"]
 const published = CATALOGUE.map(({ id, version, publishedAt, content }) => ({ id, version, publishedAt, content }));
 const MANAGER = actorOf({ systemRole: "staff", assignments: [{ label: "Сотрудник поступления", scope: { kind: "own", key: null, resourceKind: null } }], permissionKeys: ["catalog.read", "catalog.import.manage", "case.read.full", "admissions.read"] });
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://supabase.evoadmissions.com";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "sb_publishable_synthetic_for_tests";
 
 const universityStubs = (cookie, who, overrides = {}) => ({
   ...browserStubs,
   "next/headers": cookiesOf(cookie),
   "src/lib/platform-guards.ts": { requireV3PageActor: async () => who },
   "src/lib/v3/university-source.ts": {
+    readWholeStaffCatalogue: async () => published.map(universityListItem),
     readStaffUniversityCatalogue: async () => ({ kind: "complete", items: published.map(universityListItem) }),
     readStaffUniversityCountries: async () => ({ countries: [...new Set(published.map((item) => item.content.country))].sort() }),
     readStaffUniversities: async (_actor, _filters, id) => ({ items: published.filter((item) => item.id === id), nextOffset: null }),
@@ -446,6 +448,7 @@ const universityStubs = (cookie, who, overrides = {}) => ({
     readStaffCatalogGeography: async () => ({ cities: [], countries: [], rates: [] }), geographyPhotoBase: () => null,
     readStaffInstitutionGeography: async () => ({ cities: [], countries: [], rates: [] }),
     readStaffCatalogGeographyBrowse: async () => ({ cities: [], institutions: [] }),
+    readStaffCountryPhotos: async () => new Map([["CN", { path: "geography/countries/cn-0123456789ab.jpg", width: 2000, height: 1333 }]]),
   },
   "src/components/staff/universities/geography/UniversityGeographyPanel.tsx": { UniversityGeographyPanel: () => createElement("section", { "data-testid": "geography-panel" }, "Город и стоимость") },
   "src/components/staff/universities/geography/FxRates.tsx": { FxRates: () => createElement("section", { "data-testid": "fx-rates" }, "Курсы") },
@@ -463,34 +466,59 @@ const universityPage = (path, cookie, who, params = {}, extra = {}) => {
 const MODES = [["администратор с cookie", "next", ADMIN, true], ["администратор без cookie", undefined, ADMIN, true],
   ["сотрудник с cookie", "next", MANAGER, true], ["администратор в просмотре роли с cookie", "next", PREVIEW, true]];
 
-test("«Университеты»: каталог в новом виде у каждой роли (#1327); управление каталогом — только тому, у кого есть право", async () => {
-  for (const [label, cookie, who, isNext] of MODES) {
+test("«Университеты»: карточки у каждой роли; «Города», «Курсы валют» и «Управлять каталогом» в «…» — только тому, у кого есть право", async () => {
+  for (const [label, cookie, who] of MODES) {
     const run = universityPage("page.tsx", cookie, who);
-    const html = await run.run();
-    assert.equal(/data-testid="v3-universities-next"/u.test(html), isNext, `${label}: новый вид ${isNext ? "есть" : "нет"}`);
-    assert.equal(/data-testid="v3-university-table"/u.test(html), !isNext, `${label}: прежняя таблица ${isNext ? "нет" : "есть"}`);
-    assert.equal(/data-slot="data-table"/u.test(html), isNext);
-    if (isNext) {
-      assertFlightProps((await run.element()).props, "UniversitiesListNextLazy");
-      assert.match(html, /<a [^>]*href="\/universities\/57ce9b97-43fb-4563-9c61-\d{12}"[^>]*>/u, "название — ссылка на карточку");
-      assert.match(html, /aria-label="Поиск университетов"/u);
-      if (who === PREVIEW) assert.doesNotMatch(html, /Управлять каталогом/u, `${label}: просмотр роли управлять не может`);
-      else assert.match(html, /<a [^>]*href="\/universities\/manage"[^>]*>[\s\S]*Управлять каталогом/u, `${label}: управление каталогом — тому, у кого есть право`);
-      const ids = new Set([...html.matchAll(/data-university-row="([^"]+)"/gu)].map((match) => match[1]));
-      assert.ok(ids.size > 0 && ids.size <= 30, "не больше страницы сервера");
-    }
+    const html = await run.run(), { props } = await run.element();
+    assert.match(html, /data-testid="v3-universities-next"/u, label);
+    assertFlightProps(props, "UniversitiesListNextLazy");
+    assert.match(html, /<a [^>]*href="\/universities\/57ce9b97-43fb-4563-9c61-\d{12}"[^>]*>/u, "название — ссылка на карточку");
+    assert.match(html, /aria-label="Поиск университетов"/u);
+    const manages = who !== PREVIEW; // просмотр роли управлять не может
+    assert.deepEqual(props.links.map((link) => link.href), ["/universities/country", ...(manages ? ["/universities/cities", "/universities/rates", "/universities/manage"] : [])], label);
+    const ids = new Set([...html.matchAll(/data-university-row="([^"]+)"/gu)].map((match) => match[1]));
+    assert.ok(ids.size > 0 && ids.size <= 24, "не больше одной страницы");
   }
-  const filteredHtml = await universityPage("page.tsx", "next", ADMIN, { country: "MY", level: "bachelor" }).run();
-  const filtered = text(filteredHtml);
-  assert.match(filtered, /Страна: Малайзия/u);
-  assert.match(filtered, /Уровень: Бакалавриат/u);
-  // «Сбросить» — внутри панели «Фильтры» (14.11.2026); на странице — точка на кнопке и чип с крестиком на каждый фильтр.
-  assert.match(filteredHtml, /aria-label="Фильтры: есть выбранные"/u);
-  assert.match(filteredHtml, /href="\/universities\?level=bachelor"[^>]*aria-label="Убрать фильтр: Страна: Малайзия"/u);
-  assert.match(filteredHtml, /aria-label="Убрать фильтр: Уровень: Бакалавриат"/u);
-  const failing = universityStubs("next", ADMIN, { "src/lib/v3/university-source.ts": { readStaffUniversityCatalogue: async () => { throw new Error("db"); }, readStaffUniversityCountries: async () => ({ countries: [] }) } });
-  const broken = text(await renderSettled(await loader(failing)("src/app/(staff)/universities/page.tsx").default({ searchParams: Promise.resolve({}) })));
-  assert.match(broken, /Не удалось загрузить каталог\. Обновите страницу\. Это не означает, что опубликованных университетов нет\./u, "ошибка чтения — на виду и в новом виде");
+  const filtered = universityPage("page.tsx", "next", ADMIN, { country: "MY", level: "bachelor" });
+  const html = await filtered.run(), { props } = await filtered.element();
+  assert.match(html, /aria-label="Страна: Малайзия"/u);
+  assert.match(html, /href="\/universities\?level=bachelor"[^>]*aria-label="Убрать фильтр: Страна: Малайзия"|aria-label="Убрать фильтр: Страна: Малайзия"[^>]*href="\/universities\?level=bachelor"/u);
+  assert.match(html, /aria-label="Убрать фильтр: Уровень: Бакалавриат"/u);
+  assert.ok(props.links.some((link) => link.label === "Малайзия на карте" && link.href === "/universities/country/MY?view=map"), "карта выбранной страны — в «…»");
+  // Меню: «Все …» первым, у вариантов — число вузов; город сбрасывается вместе со страной.
+  const inCity = (await universityPage("page.tsx", "next", ADMIN, { country: "CN", city: props.menus.length ? "~" : "" }).element()).props;
+  const country = inCity.menus.find((menu) => menu.key === "country");
+  assert.ok(country.options.every((option) => !/city=/u.test(option.href)), "другая страна — без прежнего города");
+  assert.ok(country.options.slice(1).every((option) => option.count > 0));
+  const failing = universityStubs("next", ADMIN, { "src/lib/v3/university-source.ts": { readWholeStaffCatalogue: async () => { throw new Error("db"); }, readStaffUniversityCatalogue: async () => { throw new Error("db"); }, readStaffUniversityCountries: async () => ({ countries: [] }) } });
+  const broken = await loader(failing)("src/app/(staff)/universities/page.tsx").default({ searchParams: Promise.resolve({}) });
+  assert.match(text(await renderSettled(broken)), /Не удалось загрузить каталог\. Обновите страницу\. Это не означает, что опубликованных университетов нет\./u, "ошибка чтения — на виду");
+  assert.ok(broken.props.links.some((link) => link.key === "manage"), "меню «…» остаётся и без каталога");
+});
+
+test("«Университеты»: ничего не нашлось и страница за концом — подсказка и куда идти; неизвестный фильтр в адресе — 404", async () => {
+  const empty = async (params) => (await universityPage("page.tsx", "next", ADMIN, params).element()).props;
+  const nothing = await empty({ q: "такого вуза нет" });
+  assert.deepEqual([nothing.cards.length, nothing.found, nothing.empty.title, nothing.empty.action.href], [0, "0 вузов", "Ничего не нашлось", "/universities"]);
+  const past = await empty({ country: "MY", offset: "960" });
+  assert.equal(past.cards.length, 0);
+  assert.equal(past.empty.title, "На этой странице университетов нет");
+  assert.match(past.empty.action.href, /^\/universities\?country=MY(?:&offset=\d+)?$/u, "«К предыдущей странице» ведёт на последнюю настоящую");
+  for (const params of [{ city: "Шанхай" }, { language: "Английский" }, { page: "2" }]) await assert.rejects(empty(params), JSON.stringify(params));
+});
+
+test("«Университеты по странам»: у страны фото из портала, без фото — место той же высоты; сбой чтения фото оставляет страны на месте", async () => {
+  const cards = (html) => [...html.matchAll(/<li data-country="([A-Z]{2})"[\s\S]*?<\/li>/gu)].map(([card, code]) => ({ code, card, words: text(card).trim() }));
+  const shown = cards(await universityPage("country/page.tsx", "next", ADMIN).run());
+  assert.deepEqual(shown.map((item) => item.code), ["CN", "MY", "TR"], "порядок стран продукта");
+  assert.match(shown[0].card, /<img [^>]*src="[^"]*\/portal-university-photos\/geography\/countries\/cn-0123456789ab\.jpg"[^>]*alt=""|<img [^>]*alt=""[^>]*src="[^"]*\/geography\/countries\/cn-0123456789ab\.jpg"/u);
+  assert.match(shown[0].card, /href="\/universities\/country\/CN"/u);
+  assert.ok(shown.every((item) => /\d+ вуз/u.test(item.words)), "число вузов у каждой страны");
+  const stubs = universityStubs("next", ADMIN);
+  const geography = { ...stubs["src/lib/v3/catalog-geography-source.ts"], readStaffCountryPhotos: async () => { throw new Error("no function yet"); } };
+  const without = cards(await universityPage("country/page.tsx", "next", ADMIN, {}, { "src/lib/v3/catalog-geography-source.ts": geography }).run());
+  assert.deepEqual(without.map((item) => item.words), shown.map((item) => item.words), "база без функции: те же страны и числа, только без снимков");
+  assert.ok(without.every((item) => !/cn-0123456789ab/u.test(item.card)));
 });
 
 test("«Университеты»: карточка вуза — программы без наборов; права на управление и панель города — те же", async () => {
@@ -618,18 +646,16 @@ test("списки «Нового вида» с клавишами очеред�
   assert.match(curators, /<QueueList keys=\{!selectedId \|\| sheet\.closed\}>/u, "клавиши списка молчат, пока открыта панель куратора");
 });
 
-test("«Университеты»: у давно не проверявшейся карточки машинная дата `<time>` — ISO, на экране — день и месяц", async () => {
-  const fresh = new Date().toISOString().slice(0, 10);
-  const items = published.slice(0, 5).map((item, index) => ({ ...item, content: { ...item.content, verifiedOn: index === 0 ? "2020-01-15" : fresh } }));
-  const base = universityStubs("next", ADMIN)["src/lib/v3/university-source.ts"];
-  const run = universityPage("page.tsx", "next", ADMIN, {}, { "src/lib/v3/university-source.ts": { ...base, readStaffUniversityCatalogue: async () => ({ kind: "complete", items: items.map(universityListItem) }) } });
-  const rows = (await run.element()).props.rows;
-  const old = rows.find((row) => row.id === items[0].id);
-  assert.deepEqual([old.staleOn, old.verifiedOn], ["15.01.20", "2020-01-15"], "текст — для глаз, ISO — для машины");
-  assert.ok(rows.filter((row) => row.id !== items[0].id).every((row) => row.staleOn === null && row.verifiedOn === fresh), "свежая карточка пометки не получает");
-  const html = await run.run();
-  assert.match(html, /<time[^>]*datetime="2020-01-15"[^>]*>15\.01\.20<\/time>/iu);
-  assert.doesNotMatch(html, /datetime="\d\d\.\d\d/iu, "в `dateTime` нет текста для глаз");
+test("«Университеты»: вузы страны, которой нет у студентов, помечены; если такие все — сказано один раз над карточками", async () => {
+  const items = published.slice(0, 3).map((item, index) => universityListItem({ ...item, content: { ...item.content, country: index === 0 ? "GB" : item.content.country } }));
+  const source = universityStubs("next", ADMIN)["src/lib/v3/university-source.ts"];
+  const listOf = async (params) => (await universityPage("page.tsx", "next", ADMIN, params, { "src/lib/v3/university-source.ts": { ...source, readWholeStaffCatalogue: async () => items } }).element()).props;
+  const all = await listOf({});
+  assert.deepEqual(all.cards.filter((card) => card.hidden).map((card) => card.id), [items[0].id]);
+  assert.equal(all.note, null);
+  const hidden = await listOf({ country: "GB" });
+  assert.deepEqual([hidden.cards.length, hidden.cards.some((card) => card.hidden)], [1, false]);
+  assert.match(hidden.note, /не показываются студентам/u);
 });
 
 /* ---------------------------------------------------------------- границы файлов */
@@ -691,7 +717,7 @@ test("«?» и текст: пояснения за «?», предупрежде
   assert.match(read("src/components/staff/students-next/CuratorsNext.tsx"), /Нагрузка сейчас недоступна\. Это не означает, что дел или задач нет\./u);
   assert.match(read("src/components/staff/universities-next/ManageIndexNext.tsx"), /Не удалось загрузить черновики\./u);
   assert.match(read("src/components/staff/universities-next/ManageIndexNext.tsx"), /help="Исходные материалы для проверки, не опубликованные записи;/u, "пояснение о подготовленных сведениях — за «?»");
-  assert.match(read("src/components/staff/universities-next/UniversitiesListNext.tsx"), /Каталог длиннее предела полного чтения: порядок — по названию/u);
+  assert.match(read("src/components/staff/universities-next/university-list-model.tsx"), /Каталог длиннее предела полного чтения: порядок — по названию/u);
 });
 
 test("«Воронка поступления»: фильтры тегов, набора, задач и кабинета — в панели и в адресе; доска получает только подходящие дела (04.12.2026)", async () => {

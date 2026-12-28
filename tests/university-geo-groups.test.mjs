@@ -151,7 +151,7 @@ test("адреса страны и города", () => {
 
 /* ------------------------------------------- ответ staff_catalog_geography_read_v1 (миграция 354) */
 
-import { parseBrowseGeography } from "../src/lib/catalog-geography.ts";
+import { parseBrowseGeography, parseCountryPhotos } from "../src/lib/catalog-geography.ts";
 
 const ORG = "35400000-0000-4000-8000-000000000001";
 const LINK = "35400000-0000-4000-8000-000000000701";
@@ -161,6 +161,14 @@ const browseCity = (key, extra = {}) => ({
   ...extra,
 });
 const browse = (extra = {}) => ({ organizationId: ORG, cities: [browseCity("alpha-city")], institutions: [{ id: LINK, cityKey: "alpha-city" }], ...extra });
+
+test("фото стран (492): свои берутся, лишний ключ и непонятная запись остальным не мешают, чужая организация — отказ", () => {
+  const { photo } = browseCity("alpha-city");
+  const answer = { organizationId: ORG, added: "later", countries: [{ code: "CN", photo, more: 1 }, { code: "MY", photo: { path: "x" } }, { code: "TR", photo: null }, null] };
+  assert.deepEqual([...parseCountryPhotos(answer, ORG)], [["CN", photo]]);
+  assert.equal(parseCountryPhotos({ organizationId: ORG, countries: [] }, ORG).size, 0);
+  for (const bad of [null, [], { organizationId: ORG }, { ...answer, organizationId: LINK }]) assert.equal(parseCountryPhotos(bad, ORG), null, JSON.stringify(bad));
+});
 
 test("ответ чтения городов: точный набор ключей, своя организация, связи только с городами ответа", () => {
   const ok = parseBrowseGeography(browse(), ORG);

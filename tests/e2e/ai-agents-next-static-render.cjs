@@ -108,6 +108,7 @@ const EVENTS = [
   { id: "e5", at: "2026-10-27T10:20:10.000Z", kind: "status", status: "idle", stopReason: "end_turn" },
 ];
 export async function updateAiAgentAction(_p, form) { rec("update", form); await wait(120); return saved(form, "Сохранено."); }
+export async function setAiAgentsPowerAction(_p, form) { rec("power", form); await wait(120); return saved(form, "Сохранено."); }
 export async function saveAiAgentInstructionsAction(_p, form) { rec("saveInstructions", form); await wait(120); return saved(form, "Правила сохранены."); }
 export async function syncAiAgentAction(_p, form) { rec("sync", form); await wait(120); return saved(form, "Агент синхронизирован с Claude."); }
 export async function startAiAgentRunAction(_p, form) { rec("start", form); await wait(120); return saved(form, null, { runId: "11111111-1111-4111-8111-000000000099" }); }
@@ -164,6 +165,7 @@ const runId = params.get("run");
 // unsynced (агенты включены, но ни один не синхронизирован),
 // preview (просмотр роли «Приёмная»), no-runs (за 7 дней агенты не запускались), unavailable / denied / not-ready (список агентов
 // не прочитался, нет доступа, раздел готовится); ?view=all — «Все агенты и их работа», ?view=week — «Работа агентов за 7 дней».
+// ?power=on|off — общий выключатель агентов (496): администратору кнопка, при off — строка «выключены».
 const query = new URLSearchParams(location.search);
 const agent = query.get("agent");
 const drafts = query.get("drafts");
@@ -187,14 +189,18 @@ if (fixture.path === "/ai-agents") {
             : hubMode === "unset" ? F.listVariant(Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, { hasInstructionsOverride: false }]))) : F.LIST;
   // Как отдаёт сервер (readAiAgents): сводка — суммы агентов списка; каждый видит только агентов своей роли: продажник — «Продажи»,
   // куратор одной страны — «Куратор Китай» (cur1) или «Куратор Европа», у которого правил ещё нет (unset-staff); просмотр роли
-  // «Приёмная» — агентов-кураторов (и тех, у кого правил ещё нет).
-  const keys = hubMode === "running-staff" || hubMode === "preview-sales" ? ["sales"] : hubMode === "cur1" ? ["curator-cn"] : hubMode === "unset-staff" ? ["curator-eu"]
-    : hubMode === "no-direction" ? []
+  // «Приёмная» — агентов-кураторов (и тех, у кого правил ещё нет). «Продажи (Closer)» — только руководителю продаж и
+  // администратору: у продажника (sales-staff) и просмотра «Продажи» агентов нет, помощник в чате остаётся.
+  const keys = hubMode === "running-staff" ? ["sales"] : hubMode === "cur1" ? ["curator-cn"] : hubMode === "unset-staff" ? ["curator-eu"]
+    : hubMode === "no-direction" || hubMode === "preview-sales" || hubMode === "sales-staff" ? []
     : AI_AGENT_CATALOG.filter((entry) => hubMode !== "preview" || entry.groupKey === "curators").map((entry) => entry.key);
-  const notAdmin = ["running-staff", "cur1", "unset-staff", "no-direction"].includes(hubMode);
+  const notAdmin = ["running-staff", "cur1", "unset-staff", "no-direction", "sales-staff"].includes(hubMode);
   const list = aiAgentsListOnly(notAdmin ? { ...base, isAdmin: false, canManage: false } : base, keys);
   const failure = { unavailable: "unavailable", denied: "denied", "not-ready": "not_ready" }[hubMode];
+  const powerParam = query.get("power");
+  const power = powerParam ? { off: powerParam === "off", canSwitch: !notAdmin, changedAt: powerParam === "off" ? "2026-12-28T05:00:00.000Z" : null, changedByName: powerParam === "off" ? "Администратор Пример" : null } : null;
   page = h(NextAgentsView, {
+    power,
     read: failure ? { status: failure } : F.available(list), view: hubView, running: F.HUB_NOW.running,
     runtimeConfigured: hubMode !== "key", preview: hubMode.startsWith("preview"), previewRole: hubMode === "preview" ? "Приёмная" : hubMode === "preview-sales" ? "Продажи" : null,
     hasDefault: hubMode === "unset" ? {} : nextAgentsHasDefault(keys),
@@ -210,7 +216,8 @@ if (fixture.path === "/ai-agents") {
     ...(tab === "settings" ? { brain: { root: F.available(F.brain()), read: F.available(F.brain("files")), folder: "files", hasCatalog: true, featureOn: true, requestIds: { upload: crypto.randomUUID(), retry: {}, company: {}, remove: {} } } } : {}) });
   // «Чат» получает от страницы агентов роли для переключателя и черновики своих разговоров (здесь — администратор, черновик разговора 1).
   const chat = tab === "command" ? { agents: chatAgentOptions(F.LIST, { runtimeConfigured: true, preview: false, hasDefault: nextAgentsHasDefault() }), drafts: F.RUN_DETAIL.drafts } : undefined;
-  page = h(NextAgentPage, { ...props, chat, defaults: nextAgentDefaults(props.detail.key, tab) });
+  const off = query.get("power") === "off";
+  page = h(NextAgentPage, { ...props, chat, defaults: nextAgentDefaults(props.detail.key, tab), power: off ? { off: true, canSwitch: true, changedAt: "2026-12-28T05:00:00.000Z", changedByName: "Администратор Пример" } : null });
 }
 createRoot(document.getElementById("root")).render(
   h(AppRouterContext.Provider, { value: router },

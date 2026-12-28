@@ -33,7 +33,7 @@ const LINK_SHIM = `const React = require("react");
 function Link(props) { const { href, prefetch, scroll, replace, children, ...rest } = props; return React.createElement("a", { ...rest, href: String(href) }, children); }
 module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;`;
 const ACTION_STUB = `const f = async () => ({ status: "idle", code: null, message: null, requestId: null });
-module.exports = { updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
+module.exports = { setAiAgentsPowerAction: f, updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
   pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f, setAiAgentBrainAction: f };`;
 /** Действия с файлами агента: «Мозг агента» зовёт их из браузера, а серверная часть (вход, база) в разметку не входит. */
 const FILE_ACTIONS_STUB = [...read("src/lib/platform-ai-agent-actions.ts").matchAll(/^export async function (\w+)/gmu)]
@@ -57,8 +57,9 @@ const F = fixtures.makeFixtures(AI_AGENT_CATALOG);
 // Как настоящие чтения: агентов сотрудника отбирает база (world.agents; администратору — все семь) и сводку считает по ним же, чужой
 // агент — отказ; в просмотре роли база отвечает администратору, лишних убирает настоящий aiAgentPreviewKeys.
 const allowed = (actor) => { const own = globalThis.__world.agents ?? AI_AGENT_CATALOG.map((entry) => entry.key); const preview = aiAgentPreviewKeys(actor); return preview ? own.filter((key) => preview.includes(key)) : own; };
+export const readAiAgentsPower = async () => globalThis.__world.power ?? null;
 export const readAiAgents = async (actor) => { const read = globalThis.__world.list ?? F.available(F.LIST); return read.status === "available" ? F.available(aiAgentsListOnly(read.data, allowed(actor))) : read; };
-export const readAiAgent = async (actor, key) => (allowed(actor).includes(key) ? F.available(F.detail(key)) : { status: "denied" });
+export const readAiAgent = async (actor, key) => (allowed(actor).includes(key) ? F.available(F.detail(key, globalThis.__world.detailOver)) : { status: "denied" });
 export const readAiAgentDigests = async () => F.available({ digests: F.DIGESTS });
 export const readAiAgentRuns = async () => F.available({ runs: F.RUNS, hasMore: false });
 export const readAiAgentRun = async () => F.available(F.RUN_DETAIL);
@@ -204,7 +205,7 @@ const assignment = (n, kind, key = null) => ({
   id: `cccccccc-5555-4555-8555-${String(n).padStart(12, "0")}`, roleId: `cccccccc-6666-4666-8666-${String(n).padStart(12, "0")}`,
   label: `Роль синтетическая ${n}`, bundleId: `cccccccc-7777-4777-8777-${String(n).padStart(12, "0")}`, bundleVersion: 1, scope: { kind, key, resourceKind: null },
 });
-/** Продажник: «Работа с лидами» (шаблон Sales миграции 173); просмотр лидов есть и у куратора и роль не различает. */
+/** Руководитель отдела продаж: «Продажи (Closer)» — только его и администратора (владелец 28.12.2026), рядовым продажникам база его не отдаёт. */
 const STAFF = { ...ACTOR, systemRole: "staff", presentationRole: null, displayName: "Сотрудник Синтетический", permissionKeys: ["ai.agent.use", "ai.agent.manage", "lead.read", "lead.sales.workflow.manage"], assignments: [assignment(1, "own")] };
 /** Куратор Китая: полный просмотр дела, назначение с областью «направление CN». */
 const CURATOR = { ...ACTOR, systemRole: "staff", presentationRole: null, displayName: "Куратор Синтетический", permissionKeys: ["ai.agent.use", "lead.read", "case.read.full", "profile.read.full"], assignments: [assignment(2, "direction", "CN")] };
@@ -235,7 +236,6 @@ test("хаб: новый вид у каждой роли — администр�
     strip(await hubPage(world(STAFF, "next", STAFF_LIST))),
     strip(await hubPage(world(STAFF, undefined, STAFF_LIST))),
     strip(await hubPage(world(CURATOR, "next", STAFF_LIST))),
-    strip(await hubPage(world(PREVIEW, "next"))),
   ].entries()) {
     // Числа недели — своей страницей (решение Айвара 29.11.2026): на старте у каждой роли только ссылка на неё.
     assert.equal(hrefOf(anchorOf(markup, "v3-aia-week-link")), "/ai-agents?view=week", `«Работа за 7 дней» у каждой роли (${index})`);
@@ -243,6 +243,8 @@ test("хаб: новый вид у каждой роли — администр�
     assert.match(markup, /data-testid="v3-aia-hub"/u);
     assert.equal((markup.match(/<h1/gu) ?? []).length, 1, `один h1 (${index})`);
   }
+  // Просмотр роли «Продажи»: Closer не для рядовых продажников, помощник в чате остаётся.
+  assert.match(strip(await hubPage(world(PREVIEW, "next"))), /Вам доступен помощник в чате ОП\./u);
 });
 
 test("страница агента: на каждой вкладке новый вид у каждой роли (#1327); менять может только администратор, остальные — только просмотр", async () => {
@@ -259,8 +261,8 @@ test("страница агента: на каждой вкладке новый
     const chat = marker === "v3-aia-workspace";
     if (chat) assert.doesNotMatch(on, /role="switch"/u, "в чате переключателей нет");
     else assert.match(on, /data-testid="v3-aia-switch-enabled"/u, `${JSON.stringify(search)}: администратор — настоящий переключатель`);
-    // Продажник и просмотр роли «Продажи» открывают своего агента — «Продажи (Closer)».
-    for (const [label, world_] of [["продажник", world(STAFF, "next")], ["продажник без cookie", world(STAFF, undefined)], ["просмотр роли", world(PREVIEW, "next")]]) {
+    // Руководитель отдела продаж открывает своего агента — «Продажи (Closer)».
+    for (const [label, world_] of [["руководитель продаж", world(STAFF, "next")], ["руководитель продаж без cookie", world(STAFF, undefined)]]) {
       const other = strip(await agentPage(world_, "sales", search));
       assert.match(other, new RegExp(`data-testid="${marker}`, "u"), `${JSON.stringify(search)}: ${label}: вкладка на месте`);
       assert.match(other, /data-slot="(?:card|switch|button)"/u, `${JSON.stringify(search)}: ${label}: новый вид`);
@@ -283,7 +285,7 @@ test("страница агента не своей роли не рисуетс
   for (const [label, actor, key] of [
     ["продажник → Директор", STAFF, "director"], ["продажник → Куратор Китай", STAFF, "curator-cn"],
     ["куратор Китая → Продажи", CURATOR, "sales"], ["куратор Китая → Директор", CURATOR, "director"], ["куратор Китая → Куратор Малайзия", CURATOR, "curator-my"],
-    ["просмотр «Продажи» → Куратор Китай", PREVIEW, "curator-cn"], ["просмотр «Сопровождение» → Продажи", PREVIEW_CURATOR, "sales"],
+    ["просмотр «Продажи» → Куратор Китай", PREVIEW, "curator-cn"], ["просмотр «Продажи» → Продажи", PREVIEW, "sales"], ["просмотр «Сопровождение» → Продажи", PREVIEW_CURATOR, "sales"],
     ["просмотр «Сопровождение» → Директор", PREVIEW_CURATOR, "director"], ["сотрудник без роли → Продажи", ACCOUNTANT, "sales"],
     ["куратор своих дел Малайзии → Куратор Китай", CURATOR_OWN, "curator-cn"], ["куратор своих дел Малайзии → Куратор Европа", CURATOR_OWN, "curator-eu"],
   ]) {
@@ -606,10 +608,12 @@ test("хаб C, честные состояния: без ключа Claude — 
   assert.doesNotMatch(denied, /Повторить|v3-aia-week-line|v3-aia-composer/u);
   assert.match(nextHub({ status: "unavailable" }, true, false), /Не удалось загрузить агентов\.[\s\S]*href="\/ai-agents"[^>]*>Повторить/u);
   assert.match(nextHub({ status: "unavailable" }, true, false, { view: "all" }), /href="\/ai-agents\?view=all"[^>]*>Повторить/u, "повтор — тот же вид");
-  // Сотрудник без агентов роли — честное «нет», без поля и «N ждут».
-  const none = strip(nextHub(F.available({ ...F.LIST, agents: [], summary: { enabled: 0, runs7d: 0, costCents7d: 0, draftsPending: 0 } }), true, false));
+  // Сотрудник без агентов роли — честное «нет», без поля и «N ждут»; кому открыт помощник в чате ОП — сказано про него.
+  const empty = F.available({ ...F.LIST, agents: [], summary: { enabled: 0, runs7d: 0, costCents7d: 0, draftsPending: 0 } });
+  const none = strip(nextHub(empty, true, false, { assistant: false }));
   assert.match(none, /Для вашей роли ИИ-агентов нет\./u);
   assert.doesNotMatch(none, /v3-aia-composer|v3-aia-pending|v3-aia-week-line|v3-aia-pick-/u);
+  assert.match(strip(nextHub(empty, true, false)), /Вам доступен помощник в чате ОП\./u);
 });
 
 test("хаб C по ролям (правило владельца 27.11.2026): плитки, «+», числа и «N ждут» — только агентов своей роли; на «Всех агентах» — те же агенты строками", async () => {
@@ -665,9 +669,8 @@ test("хаб C по ролям (правило владельца 27.11.2026): �
   assert.equal(anchorOf(uae, "v3-aia-rules-link"), "", "правила пишет администратор — не ему и ссылки нет");
   assert.equal(hrefOf(anchorOf(uae, "v3-aia-all")), "/ai-agents?view=all");
   const previewSales = strip(await hubPage(world(PREVIEW, "next")));
-  assert.deepEqual(pickKeys(previewSales), [], "просмотр роли «Продажи»: агент один — плиток нет");
-  assert.match(previewSales, /<label class="sr-only" for="[^"]+">Поручение агенту «Продажи \(Closer\)»<\/label>/u);
-  assert.match(previewSales, /Глазами роли «Продажи» · действия отключены/u);
+  assert.deepEqual(pickKeys(previewSales), [], "просмотр роли «Продажи»: агентов нет");
+  assert.match(previewSales, /Вам доступен помощник в чате ОП\./u);
   const previewCurator = strip(await hubPage(world(PREVIEW_CURATOR, "next")));
   assert.deepEqual(pickKeys(previewCurator), ["curator-cn", "curator-my", "curator-eu"]);
   assert.match(previewCurator, /Глазами роли «Приёмная» · действия отключены/u);
@@ -769,8 +772,7 @@ test("«Работа агентов за 7 дней» по ролям (прав�
   assert.deepEqual(weekKeys(curator), ["curator-cn"], "куратор Китая — только «Куратор Китай»");
   assert.doesNotMatch(curator, /Продажи|Директор|Малайзия/u);
   const previewSales = strip(await hubPage(world(PREVIEW, "next"), { view: "week" }));
-  assert.deepEqual(weekKeys(previewSales), ["sales"]);
-  assert.match(previewSales, /Глазами роли «Продажи» · действия отключены/u);
+  assert.match(previewSales, /Вам доступен помощник в чате ОП\./u);
   const previewCurator = strip(await hubPage(world(PREVIEW_CURATOR, "next"), { view: "week" }));
   assert.deepEqual(weekKeys(previewCurator), ["curator-cn", "curator-my"]);
   assert.deepEqual(totalsOf(previewCurator), [["Запусков", "34"], ["Без ошибок", "88%"], ["Расход", "8,24 $"]]);
@@ -1025,7 +1027,7 @@ test("главная дочитывает хаб (`readAiAgentsHubNow`) один
   // Роль получает булево «есть ли правила по умолчанию» только про своих агентов: про чужих браузеру не говорят ничего.
   assert.deepEqual(Object.keys((await hubElement(world(STAFF, "next", STAFF_LIST))).props.hasDefault), ["sales"], "продажнику — только «Продажи»");
   assert.deepEqual(Object.keys((await hubElement(world(CURATOR, "next", STAFF_LIST))).props.hasDefault), ["curator-cn"], "куратору Китая — только «Куратор Китай»");
-  assert.deepEqual(Object.keys((await hubElement(world(PREVIEW, "next"))).props.hasDefault), ["sales"], "просмотру роли «Продажи» — как самой роли");
+  assert.deepEqual(Object.keys((await hubElement(world(PREVIEW, "next"))).props.hasDefault), [], "просмотру роли «Продажи» — как самой роли: агентов нет");
   assert.deepEqual(Object.keys((await hubElement(world(ACCOUNTANT, "next", STAFF_LIST))).props.hasDefault), [], "без агентов — пусто");
   // Вид (`?view=all` — «Все агенты») и чьими глазами смотрит администратор — тоже простые данные.
   assert.equal(props.view, "start");
@@ -1052,8 +1054,8 @@ test("настоящие `readAiAgents` и `readAiAgentsHubNow` с подста�
   assert.deepEqual(globalThis.__rpc.calls, [{ schema: "platform", name: "ai_agents_list_v1", args: { p_organization_id: ADMIN.organizationId } }]);
   // Просмотр роли: база отвечает администратору всеми семью.
   const sales = await readAiAgents(PREVIEW);
-  assert.deepEqual(sales.data.agents.map((agent) => agent.key), ["sales"]);
-  assert.deepEqual(sales.data.summary, { enabled: 1, runs7d: 17, costCents7d: 412, draftsPending: 7 }, "сводка — по агентам роли, не по всем семи");
+  assert.deepEqual(sales.data.agents, []);
+  assert.deepEqual(sales.data.summary, { enabled: 0, runs7d: 0, costCents7d: 0, draftsPending: 0 }, "сводка — по агентам роли, не по всем семи");
   assert.equal((await readAiAgents(PREVIEW_CURATOR)).data.agents.every((agent) => agent.key.startsWith("curator-")), true);
   // Сотрудник: второго правила у приложения нет — что отдала база, то и на экране.
   const own = aiAgentsListOnly(F.LIST, ["curator-my"]);
@@ -1634,7 +1636,7 @@ test("«Мозг агента»: папки читаются только адм
   assert.match(strip(await agentPage(world(ADMIN, "next"), "director", { tab: "settings", folder: "catalog" })), /Такой папки больше нет\./u);
   for (const [label, actor, key, search, extra] of [
     ["продажник", STAFF, "sales", { tab: "settings" }, STAFF_LIST], ["куратор", CURATOR, "curator-cn", { tab: "settings" }, STAFF_LIST],
-    ["просмотр роли", PREVIEW, "sales", { tab: "settings" }, undefined], ["другая вкладка", ADMIN, "sales", { tab: "instructions" }, undefined],
+    ["просмотр роли", PREVIEW_CURATOR, "curator-cn", { tab: "settings" }, undefined], ["другая вкладка", ADMIN, "sales", { tab: "instructions" }, undefined],
   ]) {
     const { brain, calls } = await open(actor, key, search, extra);
     assert.deepEqual([brain, calls], [undefined, []], `${label}: в базу за папками не ходим и в браузер их не отдаём`);
@@ -1765,7 +1767,7 @@ test("«Чат»: агенту, которому сейчас нельзя да�
   assert.match(explicit, /data-aia-full=""[\s\S]*Писать агенту пока нельзя/u, "явный «Чат» — запертый чат со словами причины");
   assert.match(strip(await agentPage(noKey, "director", { run: "11111111-1111-4111-8111-000000000001" })), /data-aia-full=""/u, "разговор по ссылке `?run=` открывается в чате");
   // Просмотр роли считается как сама роль: агент роли готов — чат (запертый словами «в просмотре роли»), а не «Обзор».
-  assert.match(strip(await agentPage(world(PREVIEW, "next"), "sales", {})), /data-aia-full=""[\s\S]*В просмотре роли писать агенту нельзя\./u);
+  assert.match(strip(await agentPage(world(PREVIEW_CURATOR, "next"), "curator-my", {})), /data-aia-full=""[\s\S]*В просмотре роли писать агенту нельзя\./u);
 });
 
 test("«Настройки»: синхронизация без новой версии не поднимает «Сохранить настройки», правка человека — поднимает и переживает её", async () => {
@@ -1796,4 +1798,37 @@ test("«Настройки»: расписание сервера в друго�
   const state = m.openSettings(detail);
   assert.deepEqual(m.patch(state, detail), {}, "«00 9 * * 7» и «0 9 * * 0» — одно расписание");
   assert.deepEqual(m.patch({ ...state, form: { ...state.form, time: "10:00" } }, detail), { scheduleCron: "0 10 * * 0" });
+});
+
+test("выключатель всех агентов (владелец 28.12.2026): администратору кнопка и «Включить», остальным при выключенных — только строка, без плиток и поля", async () => {
+  const { hubPage } = await views();
+  const power = (off, canSwitch) => ({ off, canSwitch, changedAt: off ? "2026-12-28T05:00:00.000Z" : null, changedByName: off ? "Администратор Синтетический" : null });
+  const render = async (actor, extra, search) => strip(await hubPage(world(actor, "next", extra), search));
+
+  const on = await render(ADMIN, { power: power(false, true) });
+  assert.match(on, /data-testid="v3-aia-power-off"/u);
+  assert.doesNotMatch(on, /data-aia-off/u);
+  const offAdmin = await render(ADMIN, { power: power(true, true) });
+  assert.match(offAdmin, /data-testid="v3-aia-power-on"/u);
+  assert.match(offAdmin, /Все ИИ-агенты выключены/u);
+  assert.match(offAdmin, /data-testid="v3-aia-composer"/u, "администратор проверяет агентов и при выключенных");
+
+  for (const search of [undefined, { view: "all" }, { view: "week" }]) {
+    const offStaff = await render(STAFF, { ...STAFF_LIST, agents: [], power: power(true, false) }, search);
+    assert.match(offStaff, /ИИ-агенты выключены администратором\./u, JSON.stringify(search));
+    assert.doesNotMatch(offStaff, /data-testid="v3-aia-(?:power-on|power-off|composer|picks)"|агентов нет|Что поручить агентам/u, JSON.stringify(search));
+  }
+  const plainStaff = await render(STAFF, { ...STAFF_LIST, power: power(false, false) });
+  assert.doesNotMatch(plainStaff, /data-testid="v3-aia-power/u, "пока агенты включены, остальным выключателя не видно");
+
+  // Выключенный агент сам клиентам не пишет и по расписанию не идёт: ни старт, ни чат этого не обещают.
+  assert.match(on, /data-testid="v3-aia-note-auto"/u, "у «Продаж» включено «Авто»");
+  assert.doesNotMatch(offAdmin, /v3-aia-note-auto|Авто вкл|без одобрения/u);
+  assert.doesNotMatch(await render(ADMIN, { power: power(true, true) }, { view: "all" }), /data-testid="v3-aia-auto-|Следующий запуск/u);
+  const { agentPage } = await views();
+  const chat = async (extra) => strip(await agentPage(world(ADMIN, "next", { detailOver: { autoSend: true }, ...extra }), "sales", { tab: "command", new: "1" }));
+  assert.match(await chat({ power: power(false, true) }), /Авто вкл/u);
+  const chatOff = await chat({ power: power(true, true) });
+  assert.match(chatOff, /Все ИИ-агенты выключены/u);
+  assert.doesNotMatch(chatOff, /Авто вкл|data-testid="v3-aia-direct"/u);
 });

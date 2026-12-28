@@ -7,7 +7,7 @@ import { nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { aiAgentsRuntimeAvailability, reconcileAiAgentRuns } from "@/lib/server/ai-agents/runtime";
 import { readAiAgentSyncBadges } from "@/lib/server/ai-agents/sync-badges";
-import { readAiAgents, readAiAgentsHubNow } from "@/lib/v3/ai-agents-source";
+import { readAiAgents, readAiAgentsHubNow, readAiAgentsPower } from "@/lib/v3/ai-agents-source";
 import { roleTitle } from "@/lib/v3/wording";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +35,9 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
     // Дёшево (внутри ограничитель на агента) и не мешает показу: сбой сверки молчит.
     try { await reconcileAiAgentRuns({ staffClient: await createSupabaseServerClient(), actor }, {}); } catch { /* сверка ленивая */ }
   }
-  const list = await readAiAgents(actor);
+  const [list, powerRead] = await Promise.all([readAiAgents(actor), readAiAgentsPower(actor)]);
+  // Просмотр чужой роли база видит администратором: переключать в нём нечем, и выключенное выглядит как у самой роли.
+  const power = powerRead && preview && actor.presentationRole !== "admin" ? { ...powerRead, canSwitch: false } : powerRead;
   // «Работе за 7 дней» хватает чисел списка: чем занят агент, она не дочитывает. Кому черновики, хаб не читает нигде.
   // «Не синхронизирован» (03.12.2026): только агенты сотрудника, наружу — ключ и причина словами; сбой чтения — значков нет.
   const keys = list.status === "available" ? list.data.agents.map((agent) => agent.key) : [];
@@ -54,6 +56,7 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
       unsynced={unsynced}
       assistant={staffCanAccessRoute(actor, "/ai-agent")}
       needsDirection={!preview && staffCan(actor, "admissions.read")}
+      power={power}
     />
   );
 }

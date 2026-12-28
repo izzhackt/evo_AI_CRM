@@ -5,8 +5,10 @@ import { randomUUID } from "node:crypto";
 import type { CaseWorkAgent, CaseWorkChat, CaseWorkRead, CaseWorkRow, CaseWorkTasks } from "@/components/staff/profile/case-work-view";
 import { caseChatWork, caseOpenTasks } from "@/components/staff/profile/case-work-view";
 
+import { aiAgentsOffFor } from "../ai-agents/power";
 import { readAgentSuggestion } from "../platform-agent-suggestions";
 import { hasOpenAccountDeletionRequestForCase } from "../platform-account-deletion";
+import { readAiAgentsPower } from "./ai-agents-source";
 import { readCaseAiConsent } from "./ai-consent-source";
 import { readCaseAttentionFlags } from "../platform-admissions";
 import type { AdmissionsAttention } from "../platform-admissions-playbook-contract";
@@ -85,6 +87,12 @@ async function readCaseAgent(actor: ActivePlatformActor, target: CaseWorkTarget)
   });
 }
 
+/** Пока все агенты выключены (496), строки агента в деле нет ни у кого, кроме администратора. */
+async function readCaseAgentUnlessOff(actor: ActivePlatformActor, target: CaseWorkTarget): Promise<CaseWorkAgent | null> {
+  const [power, agent] = await Promise.all([readAiAgentsPower(actor), readCaseAgent(actor, target)]);
+  return aiAgentsOffFor(power) ? null : agent;
+}
+
 const NOT_READ = Object.freeze({ kind: "unavailable" } as const);
 const FORBIDDEN = Object.freeze({ kind: "forbidden" } as const);
 
@@ -115,7 +123,7 @@ export async function readCaseWork(
     // Чип «ИИ: ...» шапки (миграция 320): тому же читателю, что видит дело целиком; без права - без чипа.
     assignOnly ? null : readCaseAiConsent(actor, target.studentCaseId),
     // «Предложить шаг» (миграция 383).
-    assignOnly ? null : readCaseAgent(actor, target),
+    assignOnly ? null : readCaseAgentUnlessOff(actor, target),
   ]);
   // «Нужен куратор» — флаг строки очереди (как в списке); без строки тот, кто назначает
   // кураторов (Admin и `case.curator.assign`, миграция 248), читает его отдельно (182).

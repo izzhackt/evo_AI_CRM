@@ -1,6 +1,7 @@
 import { PageShell } from "@/components/kit";
 import { aiAgentRoleLine } from "@/lib/v3/ai-agents-view";
 
+import { AgentsPower } from "@/components/staff/ai-agents/AgentsPower";
 import { SyncNowButton } from "@/components/staff/ai-agents/SyncPanel";
 import type { NextAgentPageProps } from "./agent-defaults";
 import { agentGate } from "./agent-gate";
@@ -24,6 +25,7 @@ export function NextAgentPage(props: NextAgentPageProps) {
   const { detail, tab, now, canEdit, preview, runtimeConfigured, needsSync, defaults } = props;
   const gate = agentGate({ detail, canEdit, preview, runtimeConfigured, defaultHasInstructions: defaults.hasInstructions });
   const chat = tab === "command";
+  const off = props.power?.off === true;
   const roleLine = aiAgentRoleLine(detail.roleLine);
   const switches = <NextAgentSwitches agentKey={detail.key} enabled={detail.enabled} autoSend={detail.autoSend} configVersion={detail.configVersion} hasInstructions={gate.hasInstructions} canEdit={canEdit} />;
   // Первый несделанный шаг — «Отправка в Claude»: «Обзор» и закрытый чат уже несут эту же кнопку, второй такой же рядом с плашкой не нужен.
@@ -33,6 +35,7 @@ export function NextAgentPage(props: NextAgentPageProps) {
   const alerts = (
     <>
       {preview ? <NextPreviewLine /> : null}
+      {off ? <AgentsPower power={props.power} preview={preview} /> : null}
       {runtimeConfigured ? null : <NextApiKeyMissing />}
       {/* О синхронизации на «Настройках» говорит их карточка «Синхронизация с Claude» — второй раз та же фраза не нужна. */}
       {tab === "settings" ? null : gate.syncProblem ? (
@@ -61,7 +64,7 @@ export function NextAgentPage(props: NextAgentPageProps) {
     </div>
   );
 
-  if (chat) return <NextChat props={props} gate={gate} alerts={preview || !runtimeConfigured || gate.syncProblem || needsSync ? alerts : null} />;
+  if (chat) return <NextChat props={props} gate={gate} alerts={preview || off || !runtimeConfigured || gate.syncProblem || needsSync ? alerts : null} />;
   return (
     <PageShell title={detail.title} leading={<><NextBackArrow />{mascot}</>} help={roleLine} testId="v3-ai-agent-page" back={<NextBackLink phone="arrow" />}>
       <div className="grid min-w-0 gap-4" data-testid="v3-aia-agent" data-tab={tab}>

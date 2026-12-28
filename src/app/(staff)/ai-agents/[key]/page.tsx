@@ -39,6 +39,7 @@ import {
   readAiAgentRun,
   readAiAgentRuns,
   readAiAgents,
+  readAiAgentsPower,
 } from "@/lib/v3/ai-agents-source";
 
 export const dynamic = "force-dynamic";
@@ -89,7 +90,7 @@ export default async function AiAgentPage({
     try { await reconcileAiAgentRuns({ staffClient: await createSupabaseServerClient(), actor }, { key }); } catch { /* сверка ленивая */ }
   }
 
-  const read = await readAiAgent(actor, key);
+  const [read, power] = await Promise.all([readAiAgent(actor, key), readAiAgentsPower(actor)]);
   if (read.status === "missing") notFound();
   if (read.status === "denied") redirect(AI_AGENTS_HUB_HREF);
   if (read.status !== "available") return <NextAgentUnavailableLazy agentKey={key} status={read.status} />;
@@ -107,7 +108,8 @@ export default async function AiAgentPage({
   try {
     const current = computeAiAgentConfigHash({
       key, title: detail.title, model: detail.model, instructionsOverride: detail.instructionsOverride,
-      scheduleCron: detail.scheduleCron, scheduleTz: detail.scheduleTz, schedulePromptOverride: detail.schedulePromptOverride,
+      // Пока агенты выключены, в Claude уходит пустое расписание — с ним и сравниваем.
+      scheduleCron: power?.off ? null : detail.scheduleCron, scheduleTz: detail.scheduleTz, schedulePromptOverride: detail.schedulePromptOverride,
       enabled: detail.enabled, mcpUrl: resolveAiAgentsMcpUrl(),
     });
     needsSync = aiAgentNeedsSync(detail.sync.status, detail.sync.configHash, current);
@@ -197,6 +199,7 @@ export default async function AiAgentPage({
     whatsappCapState,
     chat: chatData,
     brain,
+    power,
     // «На одобрение»: у каких ещё агентов роли ждут решения (чужих агентов в списке нет — они не называются).
     elsewhere: tab === "drafts" && agentsRead?.status === "available" ? waitingElsewhere(agentsRead.data, key) : undefined,
   };

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { ActivePlatformActor } from "@/lib/platform-auth";
-import { inboxAssistantConfig } from "@/lib/server/inbox-assistant";
+import { readInboxAssistantConfig } from "@/lib/server/inbox-assistant";
 import { readLeadChat } from "@/lib/v3/inbox-source";
 
 import { LeadChatColumn } from "./LeadChatColumn";
@@ -18,7 +18,7 @@ export async function LeadChatFeed({ actor, conversationId, person, extras, task
   task: ReactNode;
   fallback: ReactNode;
 }>) {
-  const data = await readLeadChat(actor, conversationId).catch(() => null);
+  const [data, assistant] = await Promise.all([readLeadChat(actor, conversationId).catch(() => null), readInboxAssistantConfig(actor)]);
   if (!data) return fallback;
   return (
     <LeadChatColumn
@@ -28,7 +28,7 @@ export async function LeadChatFeed({ actor, conversationId, person, extras, task
       person={person}
       extras={extras}
       task={task}
-      assistant={inboxAssistantConfig(actor)}
+      assistant={assistant}
     />
   );
 }

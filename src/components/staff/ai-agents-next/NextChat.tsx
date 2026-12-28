@@ -22,13 +22,15 @@ export function NextChat({ props, gate, alerts }: Readonly<{ props: NextAgentPag
   const router = useRouter();
   const { detail, now, canManage, preview, runtimeConfigured } = props;
   const key = detail.key;
+  // Агенты выключены: клиентам уходит только то, что одобрил человек, — «Авто» и «Без черновика» не предлагаются и не обещаются.
+  const off = props.power?.off === true;
   return (
     <main data-testid="v3-ai-agent-page" data-aia-full="" className="flex h-dvh min-h-0 w-full min-w-0 bg-bg">
       <div className="flex min-h-0 min-w-0 flex-1" data-testid="v3-aia-agent" data-tab="command">
         <CommandWorkspace
-          agentKey={key} agentTitle={detail.title} autoSend={detail.autoSend} canRun={gate.canRun} blockedNote={gate.blockedNote}
-          noteAbove={!runtimeConfigured} canDirect={canManage && !preview} canMakeTasks={Boolean(props.canMakeTasks) && !preview} now={now}
-          conversations={props.conversations ?? []} resume={props.resume} starters={AI_AGENT_STARTERS[key]}
+          agentKey={key} agentTitle={detail.title} autoSend={detail.autoSend && !off} canRun={gate.canRun} blockedNote={gate.blockedNote}
+          noteAbove={!runtimeConfigured} canDirect={canManage && !preview && !off} canMakeTasks={Boolean(props.canMakeTasks) && !preview} now={now}
+          conversations={props.conversations ?? []} resume={off && props.resume ? { ...props.resume, sendAuthority: false } : props.resume} starters={AI_AGENT_STARTERS[key]}
           nextStep={gate.step ? <SetupAction step={gate.step} agentKey={key} configVersion={detail.configVersion} /> : null}
           glyph={hubGlyph(detail)} roleLine={aiAgentRoleLine(detail.roleLine)} agents={props.chat?.agents} drafts={props.chat?.drafts}
           canDecideDrafts={canManage && !preview} alerts={alerts} onDraftsChanged={() => router.refresh()}

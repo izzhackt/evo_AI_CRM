@@ -4,6 +4,7 @@ import { isStaffPreview, staffCanAccessRoute } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
 import { parsePlatformRouteUuid } from "../platform-communications.ts";
 import { AI_CONSENT_MISSING_CODE } from "../ai-agents/consent.ts";
+import { AI_AGENTS_OFF_CODE } from "../ai-agents/power.ts";
 import { normalizeAiAnswerView, type AiAnswerView, type AiIntent } from "../v3/ai-agent.ts";
 import { normalizeAiMemoryView, type AiMemoryView } from "../v3/ai-agent-memory.ts";
 import { normalizeAiAutosendChat, type AiAutosendChat } from "../v3/ai-agent-autosend.ts";
@@ -62,7 +63,7 @@ type Authorization =
 
 export type AiTicketResult =
   | Readonly<{ status: "issued"; ticket: string }>
-  | Readonly<{ status: "refused"; code: "consent_required" | "ai_consent_missing" | "rate_limited" | "forbidden" | "invalid_request" | "unavailable" }>;
+  | Readonly<{ status: "refused"; code: "consent_required" | "ai_consent_missing" | "ai_agents_off" | "rate_limited" | "forbidden" | "invalid_request" | "unavailable" }>;
 
 export type AiInsertResult = Readonly<{ status: "inserted"; text: string }>
   | Readonly<{ status: "stale" | "forbidden" | "not_found" | "invalid" | "unavailable" }>;
@@ -167,6 +168,8 @@ export function ticketRefusal(error: RpcError): AiTicketResult {
   if (error.code === "PT429") return { status: "refused", code: "rate_limited" };
   // Миграция 320: студент чата не разрешил ИИ-помощников (42501 с кодом в тексте) - не «нет доступа», а своя причина.
   if (error.code === "42501" && error.message === AI_CONSENT_MISSING_CODE) return { status: "refused", code: "ai_consent_missing" };
+  // Миграция 496: все агенты выключены администратором (вкладка, открытая до выключения).
+  if (error.code === "42501" && error.message === AI_AGENTS_OFF_CODE) return { status: "refused", code: "ai_agents_off" };
   if (error.code === "42501") return { status: "refused", code: "forbidden" };
   if (error.code === "22023") return { status: "refused", code: "invalid_request" };
   return { status: "refused", code: "unavailable" };
@@ -359,7 +362,7 @@ export function createAiAnswerStreamHandler(dependencies: AiAgentRouteDependenci
       if (!config) return failure(503, "ai_agent_off");
       const ticket = await dependencies.issueTicket(authorization.actor, { conversationId, refId });
       if (ticket.status !== "issued") {
-        const status = { consent_required: 412, ai_consent_missing: 403, rate_limited: 429, forbidden: 403, invalid_request: 400, unavailable: 503 }[ticket.code];
+        const status = { consent_required: 412, ai_consent_missing: 403, ai_agents_off: 403, rate_limited: 429, forbidden: 403, invalid_request: 400, unavailable: 503 }[ticket.code];
         return failure(status, ticket.code);
       }
 

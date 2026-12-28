@@ -174,6 +174,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "today-source.ts", // #1067 (26.09.2026)
     "today-team.ts", // «Сегодня» по людям (27.12.2026): чистый разбор прочитанных строк по сотрудникам, без Supabase
     "today-view.ts", // «Сегодня» по людям (27.12.2026): чистая логика вкладок, чисел и слов строки, без Supabase
+    "university-browse.ts", // «Университеты» карточками (28.12.2026): чистая логика фильтров, чисел и порядка, без Supabase
     "university-form-source.ts",
     "university-geo-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "university-source.ts",

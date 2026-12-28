@@ -48,15 +48,6 @@ test("карта грузится только в браузере и не тя�
   assert.match(canvas, /tiles\.openfreemap\.org\/styles\/positron/u);
 });
 
-test("таблица «Все вузы» остаётся и получает вкладки без изменения фильтров", () => {
-  const list = read("src/components/staff/universities-next/UniversitiesListNext.tsx");
-  assert.match(list, /tabs=\{<UniversityGeoTabs current="all" \/>\}/u);
-  assert.match(list, /<ListSearch action="\/universities"/u);
-  const tabs = read("src/components/staff/universities-next/UniversityGeoTabs.tsx");
-  assert.match(tabs, /href: "\/universities"/u);
-  assert.match(tabs, /href: "\/universities\/country"/u);
-});
-
 test("the proxy route contract lets the staff geography pages through and nothing around them", async () => {
   const { isConnectedPlatformPage } = await import("../src/lib/platform-route-contract.ts");
   const { cityHref, countryHref, labelCityKey } = await import("../src/lib/university-geo-groups.ts");

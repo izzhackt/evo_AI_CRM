@@ -1,40 +1,44 @@
 import type { ReactNode } from "react";
 
-import type { LinkFilterBarData } from "../list-next/link-filters-model";
+import type { LinkFilterMenu } from "../list-next/link-filters-model";
 
-/** Строка списка «Университетов»: только то, что рисует таблица (карточка вуза целиком в клиентский вид не уходит). */
-export type UniversityListRow = Readonly<{
+/** Карточка вуза в каталоге: только то, что на ней написано (карточка целиком в клиентский вид не уходит). */
+export type UniversityCardData = Readonly<{
   id: string;
   name: string;
-  city: string | null;
-  country: string;
-  programs: number;
-  /** День проверки карточки («09.08») на экране, если она давно не проверялась; иначе null. */
-  staleOn: string | null;
-  /** День проверки карточки, ISO («2026-08-09»): машинная дата для `<time dateTime>`. */
-  verifiedOn: string;
+  /** «Шанхай, Китай»; страна и город, выбранные фильтром, не повторяются. `null` — писать нечего. */
+  place: string | null;
+  /** «8 программ» — сколько подходит под выбранные уровень и язык. */
+  programs: string;
+  /** Уровни программ, короткими словами; выбранный — первым. */
+  levels: readonly string[];
   /** Страна вне единого списка: студенты карточку не видят. */
   hidden: boolean;
-  /** Фото 48 px, собранное на сервере (`UniversityPhoto`): список фото и адреса остаются у сервера. */
-  thumb: ReactNode;
+  /** Фото, собранное на сервере (`UniversityPhoto`): список фото и адреса остаются у сервера. */
+  photo: ReactNode;
 }>;
 
-export type UniversityListPage = Readonly<{
-  /** «1–30» и, если число известно, «из N». */
-  first: number;
-  last: number;
-  total: number | null;
-  previousHref: string | null;
-  nextHref: string | null;
-  order: "full" | "server";
-}>;
+/** Переход из меню «…»: редкие страницы раздела. */
+export type UniversityLink = Readonly<{ key: "countries" | "map" | "cities" | "rates" | "manage"; label: string; href: string }>;
 
 export type UniversityListProps = Readonly<{
-  rows: readonly UniversityListRow[];
-  page: UniversityListPage;
+  cards: readonly UniversityCardData[];
+  /** Сколько вузов в каталоге всего; `null` — каталог длиннее предела полного чтения. */
+  total: number | null;
+  /** «15 вузов» — сколько нашлось, когда что-то выбрано. */
+  found: string | null;
+  /** Пояснение за «?» шапки — только когда каталог длиннее предела полного чтения. */
+  help: string | null;
+  /** Одно на всю страницу, если так у каждой карточки: «Эти вузы не показываются студентам». */
+  note: string | null;
   query: string;
   searchHidden: Readonly<Record<string, string | null>>;
-  filters: LinkFilterBarData;
-  canManage: boolean;
-  empty: Readonly<{ title: string; description: string; backHref: string | null }>;
+  menus: readonly LinkFilterMenu[];
+  order: LinkFilterMenu | null;
+  links: readonly UniversityLink[];
+  paging: Readonly<{ range: string; previousHref: string | null; nextHref: string | null }>;
+  /** Нечего показать: причина и куда идти дальше. */
+  empty: Readonly<{ title: string; description: string; action: Readonly<{ label: string; href: string }> | null }>;
+  /** Каталог не прочитался: сообщение вместо фильтров и карточек. */
+  failure?: ReactNode;
 }>;

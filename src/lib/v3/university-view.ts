@@ -1,13 +1,15 @@
 import type { UniversityFilters } from "../platform-university-catalog.ts";
-import { listItemProgramCount, type UniversityListItem } from "../university-list-item.ts";
+import type { CityRef } from "../university-geo-groups.ts";
+import type { UniversityListItem } from "../university-list-item.ts";
 
 /**
- * «Университеты» сотрудников (Э6 плана редизайна, 27.09.2026): плотная
- * таблица вместо карточек. Чистые правила без чтений и без React:
- * порядок каталога, страницы и строка авторства фото по-русски. Сервер и тест зовут одни и те же функции.
+ * «Университеты» сотрудников: чистые правила без чтений и без React — порядок каталога, страницы и строка авторства фото
+ * по-русски. Сервер и тест зовут одни и те же функции. Отбор по фильтрам — `university-browse.ts`.
  */
 
-/** Строк на странице — как у чтения `staff_university_catalog` (30). */
+/** Карточек на странице (28.12.2026): делится на 2, 3 и 4 — последний ряд полный при любой ширине. */
+export const UNIVERSITY_CARDS_PAGE = 24;
+/** Страница сервера по названию — как у чтения `staff_university_catalog` (30). */
 export const UNIVERSITY_PAGE_SIZE = 30;
 
 /** «15.10»; год двумя цифрами — только если он не текущий: «15.01.27». */
@@ -16,26 +18,23 @@ export function formatCatalogueDay(day: string, today: string): string {
   return year === today.slice(0, 4) ? `${date}.${month}` : `${date}.${month}.${year.slice(2)}`;
 }
 
+/** Вуз на странице: его город и сколько программ подходит под выбранные уровень и язык. */
 export type UniversityCatalogueRow = Readonly<{
   university: UniversityListItem;
+  city: CityRef | null;
+  programs: number;
 }>;
 
 const byName = new Intl.Collator("ru", { sensitivity: "base", numeric: true });
 
 /**
  * Порядок по умолчанию — по названию А→Я (при равных названиях — по id). Порядок общий для всего прочитанного каталога,
- * а не внутри страницы. `sort` из адреса: «programs» — больше программ выбранного уровня выше, при равном числе — по названию.
+ * а не внутри страницы. `sort` из адреса: «programs» — больше подходящих программ выше, при равном числе — по названию.
  */
-export function sortCatalogueRows(
-  items: readonly UniversityListItem[],
-  level: UniversityFilters["level"],
-  sort: UniversityFilters["sort"] = undefined,
-): UniversityCatalogueRow[] {
+export function sortCatalogueRows(rows: readonly UniversityCatalogueRow[], sort: UniversityFilters["sort"] = undefined): UniversityCatalogueRow[] {
   const byNameThenId = (a: UniversityCatalogueRow, b: UniversityCatalogueRow) => byName.compare(a.university.content.name, b.university.content.name)
     || (a.university.id < b.university.id ? -1 : a.university.id > b.university.id ? 1 : 0);
-  const rows = items.map((university) => ({ university }));
-  if (sort === "programs") return rows.sort((a, b) => catalogueProgramCount(b.university, level) - catalogueProgramCount(a.university, level) || byNameThenId(a, b));
-  return rows.sort(byNameThenId);
+  return [...rows].sort((a, b) => (sort === "programs" ? b.programs - a.programs : 0) || byNameThenId(a, b));
 }
 
 export type CataloguePage = Readonly<{
@@ -52,39 +51,34 @@ export type CataloguePage = Readonly<{
 }>;
 
 /** Страница полного отсортированного каталога; смещение за концом — пустая страница с «Назад». */
-export function catalogueSortedPage(rows: readonly UniversityCatalogueRow[], offset: number): CataloguePage {
-  const slice = rows.slice(offset, offset + UNIVERSITY_PAGE_SIZE);
+export function catalogueSortedPage(rows: readonly UniversityCatalogueRow[], offset: number, size = UNIVERSITY_CARDS_PAGE): CataloguePage {
+  const slice = rows.slice(offset, offset + size);
   return {
     rows: slice,
     total: rows.length,
     first: slice.length ? offset + 1 : 0,
     last: offset + slice.length,
-    previousOffset: offset > 0 ? Math.max(0, Math.min(offset - UNIVERSITY_PAGE_SIZE, Math.floor(Math.max(rows.length - 1, 0) / UNIVERSITY_PAGE_SIZE) * UNIVERSITY_PAGE_SIZE)) : null,
-    nextOffset: offset + UNIVERSITY_PAGE_SIZE < rows.length ? offset + UNIVERSITY_PAGE_SIZE : null,
+    previousOffset: offset > 0 ? Math.max(0, Math.min(offset - size, Math.floor(Math.max(rows.length - 1, 0) / size) * size)) : null,
+    nextOffset: offset + size < rows.length ? offset + size : null,
     order: "full",
   };
 }
 
 /** Каталог больше предела полного чтения: прежние страницы сервера по названию; общего числа нет — его не выдумываем. */
 export function catalogueServerPage(
-  items: readonly UniversityListItem[],
+  rows: readonly UniversityCatalogueRow[],
   offset: number,
   nextOffset: number | null,
 ): CataloguePage {
   return {
-    rows: items.map((university) => ({ university })),
+    rows,
     total: null,
-    first: items.length ? offset + 1 : 0,
-    last: offset + items.length,
+    first: rows.length ? offset + 1 : 0,
+    last: offset + rows.length,
     previousOffset: offset > 0 ? Math.max(0, offset - UNIVERSITY_PAGE_SIZE) : null,
     nextOffset,
     order: "server",
   };
-}
-
-/** Сколько программ в карточке; с фильтром уровня — сколько программ этого уровня. */
-export function catalogueProgramCount(university: UniversityListItem, level: UniversityFilters["level"]): number {
-  return listItemProgramCount(university, level);
 }
 
 /** «1 программа», «3 программы», «12 программ». */

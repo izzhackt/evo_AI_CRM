@@ -3,13 +3,11 @@ import Link from "next/link";
 
 import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 import { Icon } from "@/components/icons";
-import { StatusBadge } from "@/components/kit/StatusBadge";
 import { CITY_PHOTO_PATH, type BrowseCity } from "@/lib/catalog-geography";
 import { UNIVERSITY_LEVEL_LABELS, UNIVERSITY_LEVELS } from "@/lib/platform-university-catalog";
-import type { UniversityListItem } from "@/lib/university-list-item";
-import { isStudyCountryCode } from "@/lib/study-countries";
-import { cityHref, countryHref, type CityGroup } from "@/lib/university-geo-groups";
-import { catalogueProgramCount, programsWord } from "@/lib/v3/university-view";
+import { listItemProgramCount, type UniversityListItem } from "@/lib/university-list-item";
+import { cityHref, type CityGroup } from "@/lib/university-geo-groups";
+import { programsWord } from "@/lib/v3/university-view";
 
 import { UniversityPhoto } from "../universities/UniversityPhoto";
 
@@ -28,24 +26,6 @@ export function BackLink({ href, children }: Readonly<{ href: string; children: 
     <Link href={href} className="inline-flex min-h-11 items-center gap-1.5 t-label text-fg-2 hover:text-fg hover:underline hover:underline-offset-4">
       <Icon name="arrow-left" size={16} />{children}
     </Link>
-  );
-}
-
-export type CountryCardModel = Readonly<{ code: string; name: string; count: number | null }>;
-
-export function CountryCards({ countries }: Readonly<{ countries: readonly CountryCardModel[] }>) {
-  return (
-    <ul className="grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3" data-testid="university-country-cards">
-      {countries.map((country) => (
-        <li key={country.code} className={`${CARD} gap-1 p-4`} data-country={country.code}>
-          <IntentPrefetchLink href={countryHref(country.code)} className={CARD_LINK}>{country.name}</IntentPrefetchLink>
-          <span className="t-meta text-fg-2">
-            {country.count === null ? "Число вузов не определено" : `${country.count} ${universitiesWord(country.count)}`}
-          </span>
-          {isStudyCountryCode(country.code) ? null : <span className="mt-1"><StatusBadge label="Не показывается студентам" /></span>}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -87,7 +67,7 @@ function levelsLine(university: UniversityListItem): string {
 }
 
 function UniversityRow({ university }: Readonly<{ university: UniversityListItem }>) {
-  const programs = catalogueProgramCount(university, "");
+  const programs = listItemProgramCount(university, "");
   const meta = [programs > 0 ? `${programs} ${programsWord(programs)}` : "", levelsLine(university)].filter(Boolean).join(" · ");
   return (
     <li data-university-row={university.id} className="relative flex min-w-0 items-center gap-3 border-b border-border py-2 last:border-b-0 hover:bg-surface-2">

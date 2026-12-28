@@ -2,7 +2,7 @@ import "server-only";
 
 import { isStaffPreview, staffHasPermission } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth";
-import { parseBrowseGeography, parseInstitutionGeography, parseStaffGeography, type BrowseGeography, type StaffGeography } from "../catalog-geography.ts";
+import { parseBrowseGeography, parseCountryPhotos, parseInstitutionGeography, parseStaffGeography, type BrowseGeography, type GeoPhoto, type StaffGeography } from "../catalog-geography.ts";
 import { getSupabasePublicConfig } from "../supabase/config";
 import { createSupabaseServerClient } from "../supabase/server";
 
@@ -55,6 +55,16 @@ export async function readStaffCatalogGeographyBrowse(actor: ActivePlatformActor
   const geography = !error && parseBrowseGeography(data, actor.organizationId);
   if (!geography) throw new Error("Geography unavailable");
   return geography;
+}
+
+/** Фото стран единого списка (миграция 495), те же, что в портале: право `catalog.read`. Сбой — ошибка, страница покажет страны без фото. */
+export async function readStaffCountryPhotos(actor: ActivePlatformActor): Promise<ReadonlyMap<string, GeoPhoto>> {
+  if (!staffHasPermission(actor, "catalog.read")) throw new Error("Country photos unavailable");
+  const client = await createSupabaseServerClient();
+  const { data, error } = await client.schema("platform").rpc("staff_catalog_country_photos_v1", { p_organization_id: actor.organizationId });
+  const photos = !error && parseCountryPhotos(data, actor.organizationId);
+  if (!photos) throw new Error("Country photos unavailable");
+  return photos;
 }
 
 /** Начало публичного адреса фото стран и городов в бакете `portal-university-photos` (контракт 2.5), с «/» в конце. */

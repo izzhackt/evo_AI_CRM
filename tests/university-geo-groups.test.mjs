@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -151,7 +152,7 @@ test("адреса страны и города", () => {
 
 /* ------------------------------------------- ответ staff_catalog_geography_read_v1 (миграция 354) */
 
-import { parseBrowseGeography } from "../src/lib/catalog-geography.ts";
+import { parseBrowseGeography, parseCountryPhotos } from "../src/lib/catalog-geography.ts";
 
 const ORG = "35400000-0000-4000-8000-000000000001";
 const LINK = "35400000-0000-4000-8000-000000000701";
@@ -161,6 +162,14 @@ const browseCity = (key, extra = {}) => ({
   ...extra,
 });
 const browse = (extra = {}) => ({ organizationId: ORG, cities: [browseCity("alpha-city")], institutions: [{ id: LINK, cityKey: "alpha-city" }], ...extra });
+
+test("фото стран (495): свои берутся, лишний ключ и непонятная запись остальным не мешают, чужая организация — отказ", () => {
+  const { photo } = browseCity("alpha-city");
+  const answer = { organizationId: ORG, added: "later", countries: [{ code: "CN", photo, more: 1 }, { code: "MY", photo: { path: "x" } }, { code: "TR", photo: null }, null] };
+  assert.deepEqual([...parseCountryPhotos(answer, ORG)], [["CN", photo]]);
+  assert.equal(parseCountryPhotos({ organizationId: ORG, countries: [] }, ORG).size, 0);
+  for (const bad of [null, [], { organizationId: ORG }, { ...answer, organizationId: LINK }]) assert.equal(parseCountryPhotos(bad, ORG), null, JSON.stringify(bad));
+});
 
 test("ответ чтения городов: точный набор ключей, своя организация, связи только с городами ответа", () => {
   const ok = parseBrowseGeography(browse(), ORG);
@@ -197,4 +206,16 @@ test("название города в строке и шапке: русско�
   // Латинская и русская подписи одного города — одна группа.
   const groups = groupCountryUniversities([latin, russian, linked], directory);
   assert.deepEqual(groups.map((group) => [group.label, group.items.length]), [["Гуанчжоу", 1], ["Шанхай", 2]]);
+});
+
+test("снимки стран в проекте: у каждого файла записаны автор, адрес и лицензия, лишних и изменённых файлов нет", () => {
+  const folder = new URL("../src/content/countries/", import.meta.url);
+  const { photos } = JSON.parse(readFileSync(new URL("photos.json", folder), "utf8"));
+  assert.deepEqual(photos.map((photo) => photo.file.path).sort(), readdirSync(new URL("photos/", folder)).map((name) => `photos/${name}`).sort());
+  for (const { country, author, authorUrl, sourceUrl, licence, licenceUrl, file } of photos) {
+    const bytes = readFileSync(new URL(file.path, folder));
+    assert.deepEqual([file.path, bytes.length, createHash("sha256").update(bytes).digest("hex")], [`photos/${country.toLowerCase()}.webp`, file.bytes, file.sha256], country);
+    assert.ok(author && licence, country);
+    for (const url of [authorUrl, sourceUrl, licenceUrl]) assert.equal(new URL(url).origin, "https://unsplash.com", country);
+  }
 });

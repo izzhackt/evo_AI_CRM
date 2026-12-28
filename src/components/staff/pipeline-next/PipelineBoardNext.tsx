@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { useBroadcast } from "@/components/staff/pipeline-next/broadcast/broadcast-context";
 import { pickedLead } from "@/components/staff/pipeline-next/broadcast/BroadcastCardParts";
@@ -26,7 +26,7 @@ const CLOSED_HREF = "/pipeline?view=closed";
  * нет); «← Воронка продаж» и «Назад» возвращают с теми же фильтрами и `?lead=` — доска отмечает этого лида и листается к нему. Один этап
  * выбирают в «Фильтрах» (`?stage=`). Этап и следующее действие меняют в карточке, перетаскивания в продажах нет.
  */
-export function PipelineBoardNext({ stages, leads, ownerOptions, handedExpanded, filteredStage, showOwner, today, unsorted = null }: Readonly<{
+export function PipelineBoardNext({ stages, leads, ownerOptions, handedExpanded, filteredStage, showOwner, today, unsorted = null, trailing }: Readonly<{
   stages: readonly PipelineStage[];
   leads: readonly PipelineLead[];
   ownerOptions: readonly PlatformSalesOwnerOption[];
@@ -36,6 +36,8 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, handedExpanded,
   today: string;
   /** «Неразобранное»: колонка перед этапами; `null` — роли не положена или фильтры её убрали. */
   unsorted?: (SalesUnsorted & Readonly<{ requestIds: Readonly<Record<string, string>> }>) | null;
+  /** Колонка после последнего этапа («Проваленные», 28.12.2026). */
+  trailing?: ReactNode;
 }>) {
   const search = useSearchParams();
   const pathname = usePathname() ?? "/pipeline";
@@ -104,7 +106,7 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, handedExpanded,
         </p>
       ) : null}
       {noResults ? <PipelineNoResults query={query} filtered={filtered} stage={filteredStage} leads={leads} handedFound={handedFound} href={href} resetHref={resetHref} />
-      : <OwnerToneProvider order={toneOrder}><PipelineBoardGrid focus={filteredStage} columns={columns.length + (unsorted ? 1 : 0)} chips={readFiltered}>
+      : <OwnerToneProvider order={toneOrder}><PipelineBoardGrid focus={filteredStage} columns={columns.length + (unsorted ? 1 : 0) + (trailing ? 1 : 0)} chips={readFiltered || Boolean(search?.get("stage"))}>
         {unsorted ? <UnsortedColumn unsorted={unsorted} requestIds={unsorted.requestIds} today={today} /> : null}
         {columns.map((column) => (
           <PipelineColumn key={column.stage.key} column={column} spread={filteredStage !== "all"} selectedId={selectedId} showOwner={showOwner} today={today}
@@ -112,6 +114,7 @@ export function PipelineBoardNext({ stages, leads, ownerOptions, handedExpanded,
             handedHref={(expanded) => href({ handed: expanded ? "all" : null })}
             onMore={() => showMore(column.stage.key, column.visible.length)} stageHref={href({ stage: column.stage.key, lead: null })} />
         ))}
+        {trailing}
       </PipelineBoardGrid></OwnerToneProvider>}
     </div>
   );

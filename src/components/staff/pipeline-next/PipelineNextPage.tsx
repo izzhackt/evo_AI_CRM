@@ -1,39 +1,90 @@
+"use client";
+
 import Link from "next/link";
+import { useDeferredValue, type ComponentProps, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
 import { PageShell } from "@/components/kit";
+import { chosenMenus } from "@/components/staff/list-next/link-filters-model";
 import { BroadcastBar } from "@/components/staff/pipeline-next/broadcast/BroadcastBar";
 import { BroadcastButton } from "@/components/staff/pipeline-next/broadcast/BroadcastButton";
 import { BroadcastPanel } from "@/components/staff/pipeline-next/broadcast/BroadcastPanel";
 import { BroadcastProvider } from "@/components/staff/pipeline-next/broadcast/BroadcastProvider";
 import { BroadcastStrip } from "@/components/staff/pipeline-next/broadcast/BroadcastStrip";
+import { ClosedLeadsColumn } from "@/components/staff/pipeline-next/ClosedLeadsColumn";
 import { PipelineBoardNext } from "@/components/staff/pipeline-next/PipelineBoardNext";
+import { ClosedNarrowedNote, PipelineChips, PipelineNoColumns } from "@/components/staff/pipeline-next/PipelineChips";
+import { PipelineSearch } from "@/components/staff/pipeline-next/PipelineSearch";
+import { StageTickList } from "@/components/staff/pipeline-next/StageTickList";
+import { pipelineFilterMenus, pipelineStageView, stageTickRows, stageViewWord } from "@/components/staff/pipeline-next/pipeline-stage-view";
+import type { PipelineLead, PipelineStage } from "@/components/staff/pipeline-next/types";
+import { useStageTicks } from "@/components/staff/pipeline-next/useStageTicks";
+import type { PlatformSalesOwnerOption } from "@/lib/platform-sales-contract";
+import { pipelineHref, type PipelineQuery } from "@/lib/v3/pipeline-query";
+import { closureWords } from "@/lib/v3/wording";
+
+const CLOSED_VIEW_PATH = "/pipeline?view=closed";
+const EMPTY_QUERY = { q: null, due: "all", assignment: "all", owner: null } as const;
+
+type Unsorted = ComponentProps<typeof PipelineBoardNext>["unsorted"];
 
 /**
- * «Воронка продаж» нового вида целиком. Над столбцами одна строка, как в amoCRM (25.12.2026): название с числом лидов на экране, поиск,
- * «Фильтры», «Закрытые», «Рассылка» (только у администратора) и «Добавить лида». Форма ручного лида, инструменты и чипы выбранных
- * фильтров приходят готовыми со страницы, ниже — ход рассылки и столбцы. Показывается через `PipelineNextLazy`.
+ * «Воронка продаж» нового вида целиком. Над столбцами одна строка, как в amoCRM (25.12.2026): название с числом лидов на экране, поиск с
+ * фильтрами под ним (28.12.2026), «Закрытые», «Рассылка» (только у администратора) и «Добавить лида»; ниже — чипы выбранного, ход рассылки
+ * и столбцы. Сервер отбирает поиском, сроком и ответственным и читает все этапы разом; отмеченные этапы доска отбирает здесь, без запроса.
+ * Показывается через `PipelineNextLazy`.
  */
-export function PipelineNextPage({ count, actions, form, toolbar, applied, notes, canBroadcast = false, ...board }: Readonly<{
-  count: number | null;
-  actions?: React.ReactNode;
-  form?: React.ReactNode;
-  toolbar: React.ReactNode;
-  /** Чипы выбранных фильтров — строкой под инструментами, только когда что-то выбрано. */
-  applied?: React.ReactNode;
-  notes?: React.ReactNode;
+export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, today, actions, form, notes, canBroadcast = false }: Readonly<{
+  query: PipelineQuery;
+  /** Прочитаны не все лиды: чисел нет, частичное не выдаётся за общее. */
+  truncated: boolean;
+  stages: readonly PipelineStage[];
+  leads: readonly PipelineLead[];
+  unsorted: Exclude<Unsorted, undefined>;
+  /** «Неразобранное» положено роли — даже когда фильтры его сейчас убрали. */
+  hasUnsorted: boolean;
+  ownerOptions: readonly PlatformSalesOwnerOption[];
+  today: string;
+  actions?: ReactNode;
+  form?: ReactNode;
+  notes?: ReactNode;
   /** «Рассылка» из воронки: только настоящий администратор и не в просмотре роли. */
   canBroadcast?: boolean;
-} & React.ComponentProps<typeof PipelineBoardNext>>) {
+}>) {
+  const ticks = useStageTicks(hasUnsorted);
+  const data = { stages, leads, unsorted, query, truncated };
+  const chosen = pipelineStageView(data, ticks.view);
+  // Галочка отвечает сразу, а сотни карточек доски перерисовываются следом, не задерживая следующее нажатие.
+  const board = pipelineStageView(data, useDeferredValue(ticks.view));
+  const rows = stageTickRows(data, ticks.view, hasUnsorted);
+  const menus = pipelineFilterMenus({ query, stage: ticks.param, dated: chosen.dated, truncated, owners: ownerOptions });
+  const resetHref = pipelineHref({ ...query, ...EMPTY_QUERY }, null);
+  const stageWord = stageViewWord(rows, ticks.view);
+  const toolbar = (
+    <div className="flex min-w-0 items-center gap-2 @2xl:gap-3">
+      <PipelineSearch query={query} stage={ticks.param} menus={menus} marked={stageWord !== null || chosenMenus(menus).length > 0} resetHref={resetHref}>
+        <StageTickList rows={rows} onToggle={ticks.toggle} onToggleAll={ticks.toggleAll} />
+      </PipelineSearch>
+      {/* Закрытые лиды списком, с «Вернуть в работу» (246). */}
+      <Link href={CLOSED_VIEW_PATH} prefetch={false} data-testid="v3-pipeline-closed-link"
+        className="inline-flex min-h-11 shrink-0 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg @2xl:ms-auto">
+        {closureWords.lead.closedList}
+      </Link>
+    </div>
+  );
   return (
-    <BroadcastProvider enabled={canBroadcast} stages={board.stages}>
-      <PageShell title="Воронка продаж" count={count} testId="v3-pipeline" width="full" toolbar={toolbar}
+    <BroadcastProvider enabled={canBroadcast} stages={stages}>
+      <PageShell title="Воронка продаж" count={chosen.count} testId="v3-pipeline" width="full" toolbar={toolbar}
         actions={canBroadcast ? <><BroadcastButton />{actions}</> : actions}>
         {form}
-        {applied}
+        <PipelineChips query={query} stage={ticks.param} stageWord={stageWord} menus={menus} resetHref={resetHref} />
         {notes}
+        {board.closedNarrowed ? <ClosedNarrowedNote /> : null}
         <BroadcastStrip />
-        <PipelineBoardNext {...board} />
+        {board.stages.length === 0 && !board.unsorted && !board.closed ? (board.nothingTicked || !board.closedNarrowed ? <PipelineNoColumns nothingTicked={board.nothingTicked} query={query} /> : null)
+        : <PipelineBoardNext stages={board.stages} leads={board.leads} unsorted={board.unsorted} filteredStage={board.focus} ownerOptions={ownerOptions}
+            handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today}
+            trailing={board.closed ? <ClosedLeadsColumn today={today} /> : undefined} />}
         <BroadcastBar />
         <BroadcastPanel />
       </PageShell>
@@ -46,7 +97,7 @@ export function PipelineClosedNextPage({ title, count, backLabel, children }: Re
   title: string;
   count: number | null;
   backLabel: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }>) {
   return (
     <PageShell title={title} count={count} testId="v3-pipeline-closed"
